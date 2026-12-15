@@ -195,7 +195,7 @@ func (p *timerPromises) setupExports() error {
 	if err != nil {
 		return err
 	}
-	if p.intervalProto, err = p.a.FunctionPrototype(); err != nil {
+	if p.intervalProto, err = p.a.FunctionPrototype("setInterval"); err != nil {
 		return err
 	}
 	if err := interval.DefineDataProperty("prototype", p.intervalProto, true, false, false); err != nil {

@@ -117,10 +117,18 @@ func (m *readableMod) iterTemplates() error {
 	if err != nil {
 		return err
 	}
+	if err := r.SetClassName(proto, "createAsyncIterator"); err != nil {
+		return err
+	}
 	for i, name := range []string{"next", "return", "throw"} {
-		kind := i
+		kind, site := i, r.FrameSite(name, "", 0, 0)
 		f, err := r.NewLentMethod(name, 1, func(c js.FunctionCall) (js.Value, error) {
-			return m.iterRequest(c.This, kind, c.Argument(0))
+			var p js.Value
+			err := r.InFrame(site, c.This, func() (err error) {
+				p, err = m.iterRequest(c.This, kind, c.Argument(0))
+				return err
+			})
+			return p, err
 		})
 		if err != nil {
 			return err

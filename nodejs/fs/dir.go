@@ -169,7 +169,7 @@ func (a *api) installDir() error {
 	}
 	m := a.fh.m
 	s.kEntries = m.Register(agen.Kind{Step: a.dirEntriesStep, Resume: a.dirEntriesResume})
-	if s.entriesProto, err = m.FunctionPrototype(); err != nil {
+	if s.entriesProto, err = m.FunctionPrototype("entries"); err != nil {
 		return err
 	}
 	s.entriesProto = s.entriesProto.Keep()

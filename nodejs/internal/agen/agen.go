@@ -17,6 +17,7 @@ type Machines struct {
 	promise           js.Value // %Promise%
 	symAsync, symSync js.Value
 	genProto          js.Value
+	protos            map[string]js.Value // the prototypes of Generator's named functions
 	stepOK, stepErr   js.Value
 	afsOK, afsErr     js.Value // an async-from-sync iterator's value reactions
 	kinds             []Kind
@@ -145,9 +146,14 @@ func newMachines(r *js.Runtime) (*Machines, error) {
 		return nil, err
 	}
 	for i, name := range []string{"next", "throw", "return"} {
-		kind := i
+		kind, site := i, r.FrameSite(name, "", 0, 0)
 		f, err := r.NewLentMethod(name, 1, func(c js.FunctionCall) (js.Value, error) {
-			return a.request(c.This, Completion{kind, c.Argument(0)})
+			var p js.Value
+			err := r.InFrame(site, c.This, func() (err error) {
+				p, err = a.request(c.This, Completion{kind, c.Argument(0)})
+				return err
+			})
+			return p, err
 		})
 		if err != nil {
 			return nil, err
@@ -239,15 +245,35 @@ func (a *Machines) EndErr(st js.Value, err error) error {
 	return a.End(st, c)
 }
 
-// Generator makes an async generator object, suspended at its start.
-func (a *Machines) Generator(kind, fields int) (js.Value, error) {
-	return a.GeneratorOf(kind, fields, a.genProto)
+// Generator makes an async generator object of the async generator function name ("" for an
+// anonymous one) of node's lib that no script sees, suspended at its start.
+func (a *Machines) Generator(kind, fields int, name string) (js.Value, error) {
+	proto := a.genProto
+	if name != "" {
+		if proto = a.protos[name]; proto.IsUndefined() {
+			p, err := a.FunctionPrototype(name)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if a.protos == nil {
+				a.protos = map[string]js.Value{}
+			}
+			proto = p.Keep()
+			a.protos[name] = proto
+		}
+	}
+	return a.GeneratorOf(kind, fields, proto)
 }
 
-// FunctionPrototype makes the prototype object of an async generator function, its instances'
-// prototype: one inheriting the generators' %AsyncGeneratorPrototype%.
-func (a *Machines) FunctionPrototype() (js.Value, error) {
-	return a.r.NewObjectWithPrototype(a.genProto)
+// FunctionPrototype makes the prototype object of the async generator function name, its instances'
+// prototype: one inheriting the generators' %AsyncGeneratorPrototype%, whose objects are named name
+// as V8 names a generator object by its function ("name.next (<anonymous>)" in a trace).
+func (a *Machines) FunctionPrototype(name string) (js.Value, error) {
+	p, err := a.r.NewObjectWithPrototype(a.genProto)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return p, a.r.SetClassName(p, name)
 }
 
 // GeneratorOf is Generator for an async generator function whose prototype is proto (made by

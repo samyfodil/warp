@@ -1181,7 +1181,7 @@ func (m *composeMod) fromAsyncGen(fn js.Value) (g, value js.Value, err error) {
 	if err != nil {
 		return js.Value{}, js.Value{}, err
 	}
-	if g, err = m.a.Generator(m.kSource, sgFieldsEnd-agen.MFields); err != nil {
+	if g, err = m.a.Generator(m.kSource, sgFieldsEnd-agen.MFields, ""); err != nil {
 		return js.Value{}, js.Value{}, err
 	}
 	if err := setFields(g, field{sgPromise, p}, field{sgResolve, p}, field{sgSignal, signal}, field{sgAC, ac}); err != nil {

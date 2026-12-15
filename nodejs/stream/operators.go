@@ -471,7 +471,7 @@ func (m *opsMod) mapOf(stream, fn, options js.Value) (js.Value, error) {
 	if err := errors.ValidateIntegerIn(r, r.Number(hwm), "options.highWaterMark", 0, maxSafeInteger); err != nil {
 		return js.Value{}, err
 	}
-	g, err := m.a.Generator(m.kMap, mgFieldsEnd-agen.MFields)
+	g, err := m.a.Generator(m.kMap, mgFieldsEnd-agen.MFields, "map")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -894,7 +894,7 @@ func (m *opsMod) flatMapOp(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	g, err := m.a.Generator(m.kFlat, fgFieldsEnd-agen.MFields)
+	g, err := m.a.Generator(m.kFlat, fgFieldsEnd-agen.MFields, "flatMap")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1032,10 +1032,10 @@ func (m *opsMod) flatClose(g js.Value, c agen.Completion) error {
 
 // drop and take
 
-func (m *opsMod) dropOp(c js.FunctionCall) (js.Value, error) { return m.dropTake(m.kDrop, c) }
-func (m *opsMod) takeOp(c js.FunctionCall) (js.Value, error) { return m.dropTake(m.kTake, c) }
+func (m *opsMod) dropOp(c js.FunctionCall) (js.Value, error) { return m.dropTake(m.kDrop, "drop", c) }
+func (m *opsMod) takeOp(c js.FunctionCall) (js.Value, error) { return m.dropTake(m.kTake, "take", c) }
 
-func (m *opsMod) dropTake(kind int, c js.FunctionCall) (js.Value, error) {
+func (m *opsMod) dropTake(kind int, name string, c js.FunctionCall) (js.Value, error) {
 	options := c.Argument(1)
 	if err := m.validateOptions(options); err != nil {
 		return js.Value{}, err
@@ -1044,7 +1044,7 @@ func (m *opsMod) dropTake(kind int, c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	g, err := m.a.Generator(kind, dgFieldsEnd-agen.MFields)
+	g, err := m.a.Generator(kind, dgFieldsEnd-agen.MFields, name)
 	if err != nil {
 		return js.Value{}, err
 	}

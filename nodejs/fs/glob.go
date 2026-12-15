@@ -282,7 +282,7 @@ func (a *api) globClass() (*globKinds, error) {
 	if err != nil {
 		return nil, err
 	}
-	genProto, err := m.FunctionPrototype()
+	genProto, err := m.FunctionPrototype("glob")
 	if err != nil {
 		return nil, err
 	}
@@ -1230,7 +1230,7 @@ func (a *api) globGlobStep(gen js.Value, phase int, ok bool, v js.Value) error {
 // iterate is this.#iterateSubpatterns(p, pt): its generator.
 func (g *glob) iterate(this js.Value, p string, pt *globPattern) (js.Value, error) {
 	a := g.a
-	gen, err := a.fh.m.Generator(a.globK.iterKind, giEnd-agen.MFields)
+	gen, err := a.fh.m.Generator(a.globK.iterKind, giEnd-agen.MFields, "#iterateSubpatterns")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1478,7 +1478,7 @@ func (a *api) installPromisesGlob(promises js.Value) error {
 	r, m := a.r, a.fh.m
 	k := a.globKinds()
 	var err error
-	if k.proto, err = m.FunctionPrototype(); err != nil {
+	if k.proto, err = m.FunctionPrototype("glob"); err != nil {
 		return err
 	}
 	k.proto = k.proto.Keep()

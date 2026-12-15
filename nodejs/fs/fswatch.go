@@ -696,7 +696,7 @@ func (a *api) installPromisesWatch(promises js.Value) error {
 	g := &watchGens{}
 	g.kWatch = m.Register(agen.Kind{Step: a.watchGenStep, Resume: a.watchGenResume})
 	var err error
-	if g.watchProto, err = m.FunctionPrototype(); err != nil {
+	if g.watchProto, err = m.FunctionPrototype("watch"); err != nil {
 		return err
 	}
 	g.watchProto = g.watchProto.Keep()
@@ -708,7 +708,7 @@ func (a *api) installPromisesWatch(promises js.Value) error {
 	}
 	a.watchGen = g
 	g.kDelegate = m.Register(agen.Kind{Step: a.watchDelegateStep, Resume: a.watchDelegateResume})
-	if g.delegateProto, err = m.FunctionPrototype(); err != nil {
+	if g.delegateProto, err = m.FunctionPrototype("_watch"); err != nil {
 		return err
 	}
 	g.delegateProto = g.delegateProto.Keep()
@@ -752,6 +752,9 @@ func (a *api) newWatchGen(filename, options js.Value) (js.Value, error) {
 }
 
 func (a *api) watchGenResume(g js.Value, c agen.Completion) error {
+	if err := a.fh.m.MarkAt(g, a.site(sWatchGenAwait), js.Value{}); err != nil {
+		return err
+	}
 	return a.in(sWatchGenAwait, js.Value{}, func() error { return a.watchGenResumeIn(g, c) })
 }
 
@@ -1009,26 +1012,43 @@ func (a *api) watchGenOnCancel(c js.FunctionCall) (js.Value, error) {
 // watchDelegateResume runs _watch: its checks, then yield* over a recursive watcher or watch.
 func (a *api) watchDelegateResume(g js.Value, c agen.Completion) error {
 	m := a.fh.m
+	this := g.Fields().Get(wdThis)
 	end := func(c agen.Completion) error { return m.Finish(g, c) }
 	if agen.IntField(g, agen.MPhase) != 0 {
-		return m.Delegate(g, wdIter, wdDelegate, c, end)
-	}
-	err := a.in(sPWatchOptions, g.Fields().Get(wdThis), func() error {
-		src, err := a.watchDelegateSource(g)
-		if err != nil {
+		at := watchDelegateSite(g)
+		if err := m.MarkAt(g, a.site(at), this); err != nil {
 			return err
 		}
-		return m.GetAsyncIterator(g, wdIter, src, true)
-	})
-	if err != nil {
-		return m.FinishErr(g, err)
+		return a.in(at, this, func() error { return m.Delegate(g, wdIter, wdDelegate, c, end) })
 	}
-	return m.Delegate(g, wdIter, wdDelegate, agen.Normal(js.Value{}), end)
+	return a.in(sPWatchOptions, this, func() error {
+		src, err := a.watchDelegateSource(g)
+		if err == nil {
+			err = m.GetAsyncIterator(g, wdIter, src, true)
+		}
+		if err != nil {
+			return m.FinishErr(g, err)
+		}
+		if err := m.MarkAt(g, a.site(watchDelegateSite(g)), this); err != nil {
+			return err
+		}
+		return m.Delegate(g, wdIter, wdDelegate, agen.Normal(js.Value{}), end)
+	})
 }
 
 func (a *api) watchDelegateStep(g js.Value, phase int, ok bool, v js.Value) error {
 	m := a.fh.m
-	return m.DelegateStep(g, wdDelegate, phase, ok, v, func(c agen.Completion) error { return m.Finish(g, c) })
+	return a.in(watchDelegateSite(g), g.Fields().Get(wdThis), func() error {
+		return m.DelegateStep(g, wdDelegate, phase, ok, v, func(c agen.Completion) error { return m.Finish(g, c) })
+	})
+}
+
+// watchDelegateSite is the yield* a _watch generator is at: over a recursive watcher or over watch.
+func watchDelegateSite(g js.Value) fsite {
+	if agen.IntField(g, wdAt) == 1 {
+		return sPWatchYieldRecursive
+	}
+	return sPWatchYield
 }
 
 // watchDelegateSource is what _watch delegates to: a started recursive watcher for a recursive
@@ -1064,7 +1084,7 @@ func (a *api) watchDelegateSource(g js.Value) (js.Value, error) {
 				return js.Value{}, err
 			}
 			a.at(sPWatchYieldRecursive)
-			return w, nil
+			return w, g.SetInternalFieldNumber(wdAt, 1)
 		}
 	}
 	a.at(sPWatchYield)
