@@ -19,12 +19,16 @@ import (
 const frameBuiltin uint32 = 1 << 2
 
 // hostAct is what a stack trace shows of a running call of a builtin with a frame: its function cell,
-// receiver, whether it is a [[Construct]], and the entry into JS it runs in (vm.jsEntry).
+// receiver, whether it is a [[Construct]], the entry into JS it runs in (vm.jsEntry), and the host
+// frames older than it (len(vm.hostFrames) when it began): a trace shows it under those its callbacks
+// pushed and over the one of its caller, as V8 shows `new Promise` between an executor's frame and
+// the frame of the function that made the promise.
 type hostAct struct {
 	cell  uint32
 	this  value.Value
 	entry uint64
 	ctor  bool
+	hf    int
 }
 
 // pushHostAct notes a host call of cell with receiver this in vm.hostActs when cell is a builtin with
@@ -35,7 +39,7 @@ type hostAct struct {
 func (vm *VM) pushHostAct(cell uint32, this value.Value, ctor bool) int {
 	n := len(vm.hostActs)
 	if cell != 0 && vm.readU32(cell, value.FuncFlagsOff)&value.FuncFlagBuiltinFrame != 0 {
-		vm.hostActs = append(vm.hostActs, hostAct{cell: cell, this: this, entry: vm.jsEntry, ctor: ctor})
+		vm.hostActs = append(vm.hostActs, hostAct{cell: cell, this: this, entry: vm.jsEntry, ctor: ctor, hf: len(vm.hostFrames)})
 	}
 	return n
 }
@@ -75,26 +79,13 @@ func (vm *VM) directBuiltin() bool {
 	return vm.hostCallDepth > 0 && n > 0 && vm.hostActs[n-1].entry == vm.jsEntry
 }
 
-// emitDirectBuiltins emits, when directBuiltin, the frames of the innermost builtin and of each builtin
-// that called the one above it with no JS between, as V8 shows a builtin calling a builtin; false
-// when emit stopped.
-func (vm *VM) emitDirectBuiltins(emit func(traceFrame) bool) bool {
-	if !vm.directBuiltin() {
-		return true
-	}
-	return vm.emitBuiltinsFrom(len(vm.hostActs)-1, emit)
-}
-
-// emitBuiltinsFrom emits the frame of hostActs[at] and of the builtins under it that called it
-// directly; false when emit stopped.
-func (vm *VM) emitBuiltinsFrom(at int, emit func(traceFrame) bool) bool {
+// builtinRun is the run of builtin calls ending at hostActs[at]: hostActs[lo..at], each of the others
+// having called the one above it with no JS between, as V8 shows a builtin calling a builtin.
+func (vm *VM) builtinRun(at int) (lo int) {
 	entry := vm.hostActs[at].entry
-	for i := at; i >= 0 && vm.hostActs[i].entry == entry; i-- {
-		if !vm.emitBuiltin(vm.hostActs[i], emit) {
-			return false
-		}
+	for lo = at; lo > 0 && vm.hostActs[lo-1].entry == entry; lo-- {
 	}
-	return true
+	return lo
 }
 
 // emitBuiltin emits the frame of builtin call act, unless its function has no name: an internal
@@ -108,20 +99,20 @@ func (vm *VM) emitBuiltin(act hostAct, emit func(traceFrame) bool) bool {
 	return emit(f)
 }
 
-// emitEnteringBuiltins emits the frames of the builtin whose entry into JS ran root frame, if one did,
-// and of the builtins that called it directly; false when emit stopped.
-func (vm *VM) emitEnteringBuiltins(frame mem.Ref, emit func(traceFrame) bool) bool {
+// enteringBuiltin reports the builtin call whose entry into JS ran root frame, if one did: at is its
+// index in hostActs while it runs, -1 once it has returned (a trace taken in a job it queued).
+func (vm *VM) enteringBuiltin(frame mem.Ref) (act hostAct, at int, found bool) {
 	for i := len(vm.builtinEntries) - 1; i >= 0; i-- {
 		e := &vm.builtinEntries[i]
 		if e.frame != frame {
 			continue
 		}
 		if e.at < len(vm.hostActs) && vm.hostActs[e.at] == e.act {
-			return vm.emitBuiltinsFrom(e.at, emit)
+			return e.act, e.at, true
 		}
-		return vm.emitBuiltin(e.act, emit)
+		return e.act, -1, true
 	}
-	return true
+	return hostAct{}, -1, false
 }
 
 // builtinFrameCell reports whether cell is the function cell of a builtin a trace shows.

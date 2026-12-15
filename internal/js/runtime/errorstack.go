@@ -420,6 +420,18 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 	vm.flushHost()
 	seen := map[mem.Ref]bool{}
 	first := true
+	// The builtin calls yet to show are hostActs[actLo..actHi]; each waits for the host frames newer
+	// than it, nextHF being the newest host frame not yet shown.
+	nextHF, actHi, actLo := len(vm.hostFrames)-1, -1, 0
+	showActs := func(above int) bool {
+		for ; actHi >= actLo && vm.hostActs[actHi].hf > above; actHi-- {
+			first = false
+			if !vm.emitBuiltin(vm.hostActs[actHi], emit) {
+				return false
+			}
+		}
+		return true
+	}
 	chain := func(frame mem.Ref, fn uint32, ip int32, native bool) bool {
 		for n := 0; n < stackWalkMax; n++ {
 			if int(fn) >= len(vm.fnMid) || seen[frame] {
@@ -440,8 +452,19 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 			if g, found := vm.genStepFrame(frame); found && !emit(g) {
 				return false
 			}
-			if !ok { // the segment's Go-entered root
-				return vm.emitEnteringBuiltins(frame, emit)
+			if !ok { // the segment's Go-entered root, under the builtin that entered it
+				act, at, found := vm.enteringBuiltin(frame)
+				switch {
+				case !found:
+					return true
+				case at < 0:
+					return vm.emitBuiltin(act, emit)
+				}
+				if !showActs(-1) {
+					return false
+				}
+				actHi, actLo = at, vm.builtinRun(at)
+				return showActs(nextHF)
 			}
 			frame, fn, ip, native = caller, cfn, cip, cnative
 		}
@@ -451,8 +474,12 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 	if topRef != 0 && !chain(topRef, top.fn, top.ip, true) {
 		return openTop
 	}
-	if topRef == 0 && !vm.emitDirectBuiltins(func(f traceFrame) bool { first = false; return emit(f) }) {
-		return openTop
+	if topRef == 0 && vm.directBuiltin() {
+		actHi = len(vm.hostActs) - 1
+		actLo = vm.builtinRun(actHi)
+		if !showActs(nextHF) {
+			return openTop
+		}
 	}
 	exits := vm.parkedExits()
 	segs := vm.stackSegs
@@ -469,6 +496,9 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 			hostLevel = k + 1
 			for i := len(vm.hostFrames) - 1; i >= 0; i-- {
 				if h := vm.hostFrames[i]; h.level == hostLevel {
+					if !showActs(i) {
+						return openTop
+					}
 					first = false
 					flags := frameHostCall
 					if vm.hostFrameMods[h.fn&^hostFrameBit].hostConstruct {
@@ -478,6 +508,12 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 						return openTop
 					}
 				}
+			}
+			for nextHF >= 0 && vm.hostFrames[nextHF].level >= hostLevel {
+				nextHF--
+			}
+			if !showActs(nextHF) {
+				return openTop
 			}
 		}
 		if e >= 0 && exits[e].off >= segTop {

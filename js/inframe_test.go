@@ -349,6 +349,91 @@ func TestInFrameOf(t *testing.T) {
 	}
 }
 
+// A builtin a host function calls shows under the host frames its callbacks push and over its
+// caller's, as V8 shows `new Promise` between an executor's frame and the frame of the function that
+// made the promise: in a trace taken in Go, and in one taken in JS the builtin entered.
+//
+// Ablate: show a builtin run whole, ahead of the host frames (showActs(-1) at the top and at a root).
+func TestInFrameBuiltin(t *testing.T) {
+	r := newRT(t)
+	if _, err := r.RunString(`
+		var out;
+		function inner() { out = new Error("js").stack; }
+		function viaGo() { direct(); return out; }
+		function viaJS() { entering(); return out; }`); err != nil {
+		t.Fatal(err)
+	}
+	promise, err := r.Get("Promise")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inner, err := r.Get("inner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	arr, err := r.RunString(`[1]`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mapFn, err := arr.Get("map")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fnSite, execSite := r.FrameSite("fn", "node:internal/util", 442, 12), r.FrameSite("", "node:internal/util", 456, 21)
+	promisified := func(name string, body func() error) {
+		executor, err := r.NewFunction("", func(FunctionCall) (Value, error) {
+			return Value{}, r.InFrame(execSite, Value{}, body)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, err := r.NewFunction(name, func(FunctionCall) (Value, error) {
+			return Value{}, r.InFrame(fnSite, Value{}, func() error {
+				_, err := r.New(promise, executor)
+				return err
+			})
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Set(name, f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	promisified("direct", func() error {
+		e, err := r.NewError("Error", "go")
+		if err != nil {
+			return err
+		}
+		s, err := e.Get("stack")
+		if err != nil {
+			return err
+		}
+		return r.Set("out", s)
+	})
+	promisified("entering", func() error {
+		_, err := mapFn.Call(arr, inner)
+		return err
+	})
+	tail := "    at node:internal/util:456:21\n    at new Promise (<anonymous>)\n    at fn (node:internal/util:442:12)"
+	v, err := r.RunString(`viaGo()`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(v.String(), "\n")
+	if len(lines) < 5 || strings.Join(lines[1:4], "\n") != tail || !strings.HasPrefix(lines[4], "    at viaGo (") {
+		t.Errorf("stack taken in Go =\n%s", v.String())
+	}
+	if v, err = r.RunString(`viaJS()`); err != nil {
+		t.Fatal(err)
+	}
+	lines = strings.Split(v.String(), "\n")
+	if len(lines) < 7 || !strings.HasPrefix(lines[1], "    at inner (") || lines[2] != "    at Array.map (<anonymous>)" ||
+		strings.Join(lines[3:6], "\n") != tail || !strings.HasPrefix(lines[6], "    at viaJS (") {
+		t.Errorf("stack taken in JS a builtin entered =\n%s", v.String())
+	}
+}
+
 // ForOfAt moves the host frame to the loop's positions: the iterable's [Symbol.iterator] runs at the
 // iterator's site, each next at the step's, and return, when the body throws, at the close's.
 func TestForOfAt(t *testing.T) {
