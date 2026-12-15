@@ -307,7 +307,12 @@ func newWritable(r *js.Runtime) (*writableMod, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			return m.invokeKey(st, m.u.symbol("kOnConstructed"), stream)
+			var v js.Value
+			err = m.r.InFrame(m.fr.constructed, c.This, func() (err error) {
+				v, err = m.invokeKey(st, m.u.symbol("kOnConstructed"), stream)
+				return err
+			})
+			return v, err
 		}},
 		{&m.finalDone, "", 1, func(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, m.r.InFrame(m.fr.finalDone, js.Value{}, func() error {

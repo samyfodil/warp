@@ -84,6 +84,7 @@ type writableFrames struct {
 	endFinished, endDestroyed, onFinishMultiple, onFinishCallbacks, onFinishError, onFinishEmit js.FrameSite
 	final, finalError, prefinishEmit, finalDone, prefinish, finishNow, finishTick, finishCalls  js.FrameSite
 	finishEmit, finishDestroy, callFinished, onwriteMultipleNew, onFinishMultipleNew            js.FrameSite
+	constructed, onConstructedClear, onConstructedFinish, destroy                               js.FrameSite
 }
 
 func newWritableFrames(r *js.Runtime) writableFrames {
@@ -116,7 +117,7 @@ func newWritableFrames(r *js.Runtime) writableFrames {
 		afterDrain:     site(aw, 703, 12), afterCb: site(aw, 708, 5), afterErrorBuffer: site(aw, 712, 5),
 		afterFinish:   site(aw, 716, 5),
 		errorBufferCb: site(eb, 731, 7), errorBufferFinished: site(eb, 736, 3),
-		writevCb:    site("", 764, 21),
+		writevCb:    site("callback", 764, 21),
 		clearWritev: site(cl, 773, 5), clearWrite: site(cl, 781, 7),
 		defaultWritev: site("Writable._write", 798, 10), defaultWrite: site("Writable._write", 800, 11),
 		endWrite: site(end, 821, 17), endUncork: site(end, 830, 10), endFinish: site(end, 843, 5),
@@ -128,7 +129,9 @@ func newWritableFrames(r *js.Runtime) writableFrames {
 		prefinish: site("finishMaybe", 928, 5), finishNow: site("finishMaybe", 941, 9),
 		finishTick:  site("", 934, 13),
 		finishCalls: site(fin, 951, 3), finishEmit: site(fin, 953, 10), finishDestroy: site(fin, 966, 14),
-		callFinished: site("callFinishedCallbacks", 980, 5),
+		callFinished: site("callFinishedCallbacks", 980, 25),
+		constructed:  site("", 431, 42), onConstructedClear: site("onConstructed", 382, 5),
+		onConstructedFinish: site("onConstructed", 386, 5), destroy: site("Writable.destroy", 1120, 11),
 	}
 }
 

@@ -471,15 +471,18 @@ func (m *writableMod) stateAccessors(proto js.Value) error {
 	}
 	onConstructed, err := goutil.LentFunction(r, "onConstructed", 1, func(c js.FunctionCall) (js.Value, error) {
 		stream, v := c.Argument(0), newWS(m, c.This)
-		if !v.has(wWriting) {
-			if err := m.clearBuffer(stream, v); err != nil {
-				return js.Value{}, err
+		return js.Value{}, m.r.InFrame(m.fr.onConstructedClear, c.This, func() error {
+			if !v.has(wWriting) {
+				if err := m.clearBuffer(stream, v); err != nil {
+					return err
+				}
 			}
-		}
-		if v.has(wEnding) {
-			return js.Value{}, m.finishMaybe(stream, v, false)
-		}
-		return js.Value{}, nil
+			if !v.has(wEnding) {
+				return nil
+			}
+			m.r.MoveFrame(m.fr.onConstructedFinish)
+			return m.finishMaybe(stream, v, false)
+		})
 	})
 	if err != nil {
 		return err

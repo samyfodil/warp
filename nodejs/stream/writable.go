@@ -1073,10 +1073,10 @@ func (m *writableMod) destroy(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	if _, err := m.d.destroy(js.FunctionCall{This: c.This, Arguments: c.Arguments}); err != nil {
-		return js.Value{}, err
-	}
-	return c.This, nil
+	return c.This, m.r.InFrame(m.fr.destroy, c.This, func() error {
+		_, err := m.d.destroy(js.FunctionCall{This: c.This, Arguments: c.Arguments})
+		return err
+	})
 }
 
 func (m *writableMod) asyncDispose(c js.FunctionCall) (js.Value, error) {
