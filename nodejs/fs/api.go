@@ -681,7 +681,7 @@ func (a *api) statSyncOf(op string, c js.FunctionCall) (js.Value, error) {
 	if err != nil || res == nil {
 		return js.Value{}, err
 	}
-	return a.newStats(res.([]float64), big)
+	return a.newStats(res.(statVals), big)
 }
 
 func (a *api) statSync(c js.FunctionCall) (js.Value, error)  { return a.statSyncOf("stat", c) }
@@ -701,7 +701,7 @@ func (a *api) fstatSync(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	return a.newStats(res.([]float64), big)
+	return a.newStats(res.(statVals), big)
 }
 
 func (a *api) statsCallback(cb, options js.Value) (func(any, error) error, error) {
@@ -713,7 +713,7 @@ func (a *api) statsCallback(cb, options js.Value) (func(any, error) error, error
 		return nil, err
 	}
 	return a.then(cb.Keep(), func(res any) ([]js.Value, error) {
-		s, err := a.newStats(res.([]float64), big)
+		s, err := a.newStats(res.(statVals), big)
 		return []js.Value{s}, err
 	}), nil
 }

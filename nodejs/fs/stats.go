@@ -255,7 +255,7 @@ func (a *api) dateFromMs(ms js.Value) (js.Value, error) {
 }
 
 // newStats is getStatsFromBinding(s, bigint): the binding's ten fields, then four (sec, nsec) times.
-func (a *api) newStats(s []float64, bigint bool) (js.Value, error) {
+func (a *api) newStats(s statVals, bigint bool) (js.Value, error) {
 	r := a.r
 	if !bigint {
 		o, err := r.NewObjectWithPrototype(a.statsProto)
@@ -263,12 +263,12 @@ func (a *api) newStats(s []float64, bigint bool) (js.Value, error) {
 			return js.Value{}, err
 		}
 		for i, f := range statsFields {
-			if err := o.Set(f, s[i]); err != nil {
+			if err := o.Set(f, s.num(i)); err != nil {
 				return js.Value{}, err
 			}
 		}
 		for i, t := range timeFields {
-			if err := o.Set(t.ms, s[10+2*i]*1000+s[11+2*i]/1e6); err != nil {
+			if err := o.Set(t.ms, s.num(10+2*i)*1000+s.num(11+2*i)/1e6); err != nil {
 				return js.Value{}, err
 			}
 		}
@@ -278,7 +278,7 @@ func (a *api) newStats(s []float64, bigint bool) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	b := func(i int) *big.Int { return big.NewInt(int64(math.Trunc(s[i]))) }
+	b := func(i int) *big.Int { return big.NewInt(s[i]) }
 	for i, f := range statsFields {
 		v, err := r.NewBigInt(b(i))
 		if err != nil {

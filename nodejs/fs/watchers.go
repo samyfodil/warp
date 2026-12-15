@@ -483,7 +483,14 @@ func (a *api) statOnchange(c js.FunctionCall) (js.Value, error) {
 // BigInt64Array, of the stat at offset.
 func (a *api) statsFromBinding(stats js.Value, offset int) (js.Value, error) {
 	big := a.r.TypedArrayName(stats) == "BigInt64Array"
-	s := make([]float64, statLen)
+	var s statVals
+	set := func(i int, f float64) {
+		if i < 10 {
+			s[i] = int64(uint64(f))
+		} else {
+			s[i] = int64(f)
+		}
+	}
 	b, ok := a.r.Bytes(stats)
 	if !ok || len(b) < 8*(offset+statLen) {
 		for i := range s {
@@ -491,18 +498,20 @@ func (a *api) statsFromBinding(stats js.Value, offset int) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if s[i], err = v.ToNumber(); err != nil {
+			f, err := v.ToNumber()
+			if err != nil {
 				return js.Value{}, err
 			}
+			set(i, f)
 		}
 		return a.newStats(s, big)
 	}
 	for i := range s {
 		x := binary.NativeEndian.Uint64(b[8*(offset+i):])
 		if big {
-			s[i] = float64(int64(x))
+			s[i] = int64(x)
 		} else {
-			s[i] = math.Float64frombits(x)
+			set(i, math.Float64frombits(x))
 		}
 	}
 	return a.newStats(s, big)
@@ -654,8 +663,8 @@ type statPoll struct {
 	interval time.Duration
 	start    time.Time
 	timer    *time.Timer
-	prev     []float64 // the last stat that succeeded; zero before one
-	status   int       // fs-poll's busy_polling: 0 before a poll, 1 after a stat, else the failure's errno
+	prev     statVals // the last stat that succeeded; zero before one
+	status   int      // fs-poll's busy_polling: 0 before a poll, 1 after a stat, else the failure's errno
 	untrack  func()
 	unhook   func()
 }
@@ -709,7 +718,7 @@ func (p *statPoll) begin(path string, ms uint32) {
 		ms = 1
 	}
 	p.active, p.path, p.interval = true, path, time.Duration(ms)*time.Millisecond
-	p.start, p.status, p.prev = time.Now(), 0, make([]float64, statLen)
+	p.start, p.status, p.prev = time.Now(), 0, statVals{}
 	p.syncRef()
 	go p.stat()
 }
@@ -720,7 +729,7 @@ func (p *statPoll) stat() {
 }
 
 // polled is fs-poll's poll_cb, on the loop.
-func (p *statPoll) polled(s []float64, serr error) error {
+func (p *statPoll) polled(s statVals, serr error) error {
 	if !p.active {
 		return nil
 	}
@@ -729,7 +738,7 @@ func (p *statPoll) polled(s []float64, serr error) error {
 		_, status := uvCode(serr)
 		if p.status != status {
 			p.status = status
-			err = p.changed(status, p.prev, make([]float64, statLen))
+			err = p.changed(status, p.prev, statVals{})
 		}
 	} else {
 		changed := p.status < 0 || p.status != 0 && !sameStat(p.prev, s)
@@ -746,7 +755,7 @@ func (p *statPoll) polled(s []float64, serr error) error {
 }
 
 // sameStat is fs-poll's statbuf_eq: what a poll compares, not the access time or the link count.
-func sameStat(a, b []float64) bool {
+func sameStat(a, b statVals) bool {
 	for _, i := range [...]int{0, 1, 3, 4, 7, 8, 12, 13, 14, 15, 16, 17} {
 		if a[i] != b[i] {
 			return false
@@ -757,18 +766,18 @@ func sameStat(a, b []float64) bool {
 
 // changed is node's StatWatcher::Callback: the stats array filled, curr then prev, and the
 // handle's onchange(status, stats).
-func (p *statPoll) changed(status int, prev, curr []float64) error {
+func (p *statPoll) changed(status int, prev, curr statVals) error {
 	ws := p.a.watch
 	v := &ws.statValues
 	if p.bigint {
 		v = &ws.bigintStatValues
 	}
 	b := v.Bytes()
-	for half, s := range [2][]float64{curr, prev} {
+	for half, s := range [2]statVals{curr, prev} {
 		for i, x := range s {
-			bits := math.Float64bits(x)
+			bits := math.Float64bits(s.num(i))
 			if p.bigint {
-				bits = uint64(int64(x))
+				bits = uint64(x)
 			}
 			binary.NativeEndian.PutUint64(b[8*(half*statLen+i):], bits)
 		}

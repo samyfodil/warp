@@ -20,7 +20,7 @@ const (
 // from what the host's stat carries: the type from the attributes (a reparse point only lstat
 // reports is a link), rw for everyone unless the file is read-only, ctime the change time and
 // birthtime the creation time. The host's stat has no allocation size: blocks count the size.
-func statFields(fi iofs.FileInfo) []float64 {
+func statFields(fi iofs.FileInfo) statVals {
 	s, ok := hostos.StatOf(fi)
 	if !ok {
 		return genericStat(fi)
@@ -41,26 +41,25 @@ func statFields(fi iofs.FileInfo) []float64 {
 		mode |= 0o666
 	}
 	mt := fi.ModTime()
-	return []float64{
-		float64(s.Dev), float64(mode), float64(s.Nlink), 0, 0, 0, 4096, float64(s.Ino), float64(size),
-		float64((size + 511) / 512),
-		float64(s.Atime.Unix()), float64(s.Atime.Nanosecond()), float64(mt.Unix()), float64(mt.Nanosecond()),
-		float64(s.Ctime.Unix()), float64(s.Ctime.Nanosecond()), float64(s.Birthtime.Unix()), float64(s.Birthtime.Nanosecond()),
+	return statVals{
+		int64(s.Dev), int64(mode), int64(s.Nlink), 0, 0, 0, 4096, int64(s.Ino), size, (size + 511) / 512,
+		s.Atime.Unix(), int64(s.Atime.Nanosecond()), mt.Unix(), int64(mt.Nanosecond()),
+		s.Ctime.Unix(), int64(s.Ctime.Nanosecond()), s.Birthtime.Unix(), int64(s.Birthtime.Nanosecond()),
 	}
 }
 
 // handleStatFields is fs__fstat_handle's: a console or a pipe has its type, one link, its device
 // type as rdev and its handle as ino; the NUL device is fs__stat_assign_statbuf_null's; a disk
 // file is statFields'.
-func handleStatFields(proc hostos.Process, fi iofs.FileInfo, h int) []float64 {
+func handleStatFields(proc hostos.Process, fi iofs.FileInfo, h int) statVals {
 	s, _ := hostos.StatOf(fi)
-	f := make([]float64, 18)
+	var f statVals
 	switch s.Mode & sIFMT {
 	case sIFIFO:
-		f[1], f[2], f[5], f[7] = sIFIFO, 1, fileDeviceNamedPipe<<16, float64(h)
+		f[1], f[2], f[5], f[7] = sIFIFO, 1, fileDeviceNamedPipe<<16, int64(h)
 	case sIFCHR:
 		if t, ok := proc.(hostos.TTY); ok && t.IsTerminal(h) {
-			f[1], f[2], f[5], f[7] = sIFCHR, 1, fileDeviceConsole<<16, float64(h)
+			f[1], f[2], f[5], f[7] = sIFCHR, 1, fileDeviceConsole<<16, int64(h)
 		} else {
 			f[1], f[2], f[5], f[6] = sIFCHR|0o666, 1, fileDeviceNull<<16, 4096
 		}

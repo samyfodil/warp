@@ -97,8 +97,21 @@ func constantsObject(r *js.Runtime) (js.Value, error) {
 	return o, nil
 }
 
+// statVals is a stat as node's binding fills its stats arrays (FillStatsArray): uv_stat_t's fields,
+// then each time's seconds and nanoseconds. Kept exact: Stats read them as a Float64Array holds
+// them, BigIntStats as the int64s of a BigInt64Array.
+type statVals [statLen]int64
+
+// num is field i as a Float64Array holds it: uv_stat_t's own fields unsigned, the times signed.
+func (s statVals) num(i int) float64 {
+	if i < 10 {
+		return float64(uint64(s[i]))
+	}
+	return float64(s[i])
+}
+
 // genericStat fills statFields' layout from an os.FileInfo alone.
-func genericStat(fi os.FileInfo) []float64 {
+func genericStat(fi os.FileInfo) statVals {
 	m := fi.Mode()
 	mode := uint32(m.Perm())
 	switch {
@@ -118,8 +131,8 @@ func genericStat(fi os.FileInfo) []float64 {
 		mode |= sIFREG
 	}
 	t := fi.ModTime()
-	s, ns := float64(t.Unix()), float64(t.Nanosecond())
-	return []float64{0, float64(mode), 1, 0, 0, 0, 4096, 0, float64(fi.Size()), float64((fi.Size() + 511) / 512),
+	s, ns := t.Unix(), int64(t.Nanosecond())
+	return statVals{0, int64(mode), 1, 0, 0, 0, 4096, 0, fi.Size(), (fi.Size() + 511) / 512,
 		s, ns, s, ns, s, ns, s, ns}
 }
 
@@ -572,7 +585,7 @@ func (b *binding) readdirStack(path string, withTypes bool) (any, error) {
 	return names, nil
 }
 
-func statResult(fields []float64, err error, syscallName, path string, throwIfNoEntry bool) (any, error) {
+func statResult(fields statVals, err error, syscallName, path string, throwIfNoEntry bool) (any, error) {
 	if err != nil {
 		if !throwIfNoEntry && (errors.Is(err, iofs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)) {
 			return nil, nil

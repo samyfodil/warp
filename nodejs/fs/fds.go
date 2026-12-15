@@ -114,10 +114,10 @@ func readAllFile(f hostos.File, limit bool) ([]byte, error) {
 
 // statPath is stat (lstat false) or lstat of path: the host's statx where it has one (libuv's stat
 // on Linux), else its Stat or Lstat.
-func (b *binding) statPath(path string, lstat bool) ([]float64, error) {
+func (b *binding) statPath(path string, lstat bool) (statVals, error) {
 	p, err := b.st.Abs(path)
 	if err != nil {
-		return nil, err
+		return statVals{}, err
 	}
 	h := b.st.Host
 	var fi iofs.FileInfo
@@ -130,7 +130,7 @@ func (b *binding) statPath(path string, lstat bool) ([]float64, error) {
 		fi, err = h.FS.Stat(p)
 	}
 	if err != nil {
-		return nil, err
+		return statVals{}, err
 	}
 	return statFields(fi), nil
 }
@@ -143,30 +143,30 @@ func (b *binding) lstat(p string) (iofs.FileInfo, error) {
 	return b.st.Host.FS.Stat(p)
 }
 
-func (b *binding) fstatFD(fd int) ([]float64, error) {
+func (b *binding) fstatFD(fd int) (statVals, error) {
 	d, err := b.st.Get(fd)
 	if err != nil {
-		return nil, err
+		return statVals{}, err
 	}
 	if hfd, ok := d.HostFd(); ok {
 		if fx, ok := b.st.Host.Proc.(hostos.FdStatxer); ok {
 			fi, err := fx.Fstatx(hfd)
 			if err != nil {
-				return nil, err
+				return statVals{}, err
 			}
 			return statFields(fi), nil
 		}
 		if hs, ok := b.st.Host.Proc.(hostos.HandleStater); ok {
 			fi, err := hs.StatHandle(uintptr(hfd))
 			if err != nil {
-				return nil, err
+				return statVals{}, err
 			}
 			return handleStatFields(b.st.Host.Proc, fi, hfd), nil
 		}
 	}
 	fi, err := d.File.Stat()
 	if err != nil {
-		return nil, err
+		return statVals{}, err
 	}
 	return statFields(fi), nil
 }

@@ -81,6 +81,15 @@ func (b *binding) toJS(res any) (js.Value, error) {
 		return v.toJS(b.r)
 	case []byte:
 		return buffer.WrapBytes(b.r, v)
+	case statVals:
+		items := make([]js.Value, len(v))
+		for i := range v {
+			var err error
+			if items[i], err = b.r.ToValue(v.num(i)); err != nil {
+				return js.Value{}, err
+			}
+		}
+		return b.r.NewArray(items...)
 	case []float64:
 		items := make([]js.Value, len(v))
 		for i, f := range v {

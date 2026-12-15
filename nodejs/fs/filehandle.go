@@ -984,7 +984,7 @@ func (a *api) hStat(this js.Value, args []js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	return a.promised("fstat", func(res any) (js.Value, error) { return a.newStats(res.([]float64), bigint) }, fd)
+	return a.promised("fstat", func(res any) (js.Value, error) { return a.newStats(res.(statVals), bigint) }, fd)
 }
 
 func (a *api) hTruncate(this js.Value, args []js.Value) (js.Value, error) {

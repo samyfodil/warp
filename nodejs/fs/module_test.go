@@ -1,6 +1,7 @@
 package fs_test
 
 import (
+	iofs "io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -61,6 +62,33 @@ func TestOpenAsBlob(t *testing.T) { check(t, "testdata/openasblob.js") }
 func TestWatchFile(t *testing.T) { check(t, "testdata/watchfile.js") }
 
 func TestWatch(t *testing.T) { check(t, "testdata/watch.js") }
+
+// BigIntStats hold what node's BigInt64Array does, exactly: an ino past 2**53 (an NTFS file id
+// often is) is not rounded through a double. Stats round it, as node's Float64Array does.
+func TestBigIntStatsExact(t *testing.T) {
+	h := hostos.Real()
+	h.FS = bigInoFS{h.FS}
+	vm := newVM(t, js.WithHost(h))
+	got := run(t, vm, `const fs = require("fs");
+		[fs.statSync(".", { bigint: true }).ino, fs.statSync(".").ino].join(" ")`)
+	if want := "1152921504606846977 1152921504606847000"; got != want {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+}
+
+type bigInoFS struct{ hostos.Fs }
+
+func (f bigInoFS) Stat(name string) (iofs.FileInfo, error) {
+	fi, err := f.Fs.Stat(name)
+	if err != nil {
+		return nil, err
+	}
+	return bigIno{fi}, nil
+}
+
+type bigIno struct{ iofs.FileInfo }
+
+func (bigIno) Sys() any { return hostos.StatSys{Mode: 0o40755, Nlink: 1, Ino: 1<<60 + 1} }
 
 // A FileHandle the program dropped while open closes its descriptor when collected, with node's
 // warnings. gc() is node --expose-gc's, recorded so; here it collects once the task that called it

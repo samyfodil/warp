@@ -291,7 +291,7 @@ func (a *api) pStat(op string) js.Func {
 			if err != nil {
 				return js.Value{}, err
 			}
-			return a.promised(op, func(res any) (js.Value, error) { return a.newStats(res.([]float64), big) }, p, true)
+			return a.promised(op, func(res any) (js.Value, error) { return a.newStats(res.(statVals), big) }, p, true)
 		})
 	}
 }
@@ -860,11 +860,11 @@ func (a *api) readFHStart(st, h, options js.Value) error {
 		return err
 	}
 	p, err := a.promised("fstat", func(res any) (js.Value, error) {
-		f := res.([]float64)
+		f := res.(statVals)
 		if uint32(f[1])&0o170000 != 0o100000 {
 			return a.val(0), nil
 		}
-		return a.val(f[8]), nil
+		return a.val(f.num(8)), nil
 	}, fd)
 	if err != nil {
 		return err
