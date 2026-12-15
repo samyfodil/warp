@@ -52,7 +52,7 @@ const changing = (path) => {
   throws('watch encoding', () => fs.watch(file, { encoding: 'bogus' }));
   throws('watch signal', () => fs.watch(file, { signal: 1 }));
   throws('watch recursive missing', () => fs.watch(missing, { recursive: true }));
-  throws('watch recursive option', () => fs.watch(file, { recursive: true, persistent: 1 }));
+  throws('watch recursive option', () => fs.watch(file, { recursive: true, persistent: 1 }).close());
 
   await new Promise((resolve) => {
     const stop = changing(file);

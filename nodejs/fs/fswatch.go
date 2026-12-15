@@ -656,10 +656,12 @@ func (a *api) installWatchClosures(ws *watchState) error {
 
 // ── fs.promises.watch ───────────────────────────────────────────────────────────────────────────
 
-// The fields of a watch generator (watchers.js's watch).
+// The fields of a watch generator (watchers.js's watch): its arguments and receiver, then its
+// variables.
 const (
 	wgFilename = agen.MFields + iota
 	wgOptions
+	wgThis
 	wgSignal
 	wgHandle
 	wgPromise  // the event awaited
@@ -669,8 +671,9 @@ const (
 
 const wgWait = 1 // the generator's await of an event
 
-// The fields of a _watch generator (fs/promises' watch): its arguments and receiver, the yield* it
-// is at, and the iterator that yield* delegates to.
+// The fields of a _watch generator (fs/promises' own watch where the recursive watch is not
+// libuv's): its arguments and receiver, the yield* it is at, and the iterator that yield* delegates
+// to.
 const (
 	wdFilename = agen.MFields + iota
 	wdOptions
@@ -707,25 +710,31 @@ func (a *api) installPromisesWatch(promises js.Value) error {
 		return err
 	}
 	a.watchGen = g
-	g.kDelegate = m.Register(agen.Kind{Step: a.watchDelegateStep, Resume: a.watchDelegateResume})
-	if g.delegateProto, err = m.FunctionPrototype("_watch"); err != nil {
-		return err
+	name, proto, body := "watch", g.watchProto, func(c js.FunctionCall) (js.Value, error) {
+		return a.newWatchGen(c.This, c.Argument(0), c.Argument(1))
 	}
-	g.delegateProto = g.delegateProto.Keep()
-	fn, err := r.NewScopedMethod("_watch", 1, func(c js.FunctionCall) (js.Value, error) {
-		gen, err := m.GeneratorOf(g.kDelegate, wdFieldsEnd-agen.MFields, g.delegateProto)
-		if err != nil {
-			return js.Value{}, err
+	if nonNativeRecursive {
+		g.kDelegate = m.Register(agen.Kind{Step: a.watchDelegateStep, Resume: a.watchDelegateResume})
+		if g.delegateProto, err = m.FunctionPrototype("_watch"); err != nil {
+			return err
 		}
-		if err := gen.Fields().Set(wdThis, c.This); err != nil {
-			return js.Value{}, err
+		g.delegateProto = g.delegateProto.Keep()
+		name, proto, body = "_watch", g.delegateProto, func(c js.FunctionCall) (js.Value, error) {
+			gen, err := m.GeneratorOf(g.kDelegate, wdFieldsEnd-agen.MFields, g.delegateProto)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if err := gen.Fields().Set(wdThis, c.This); err != nil {
+				return js.Value{}, err
+			}
+			return gen, a.setGenArgs(gen, wdFilename, c.Argument(0), c.Argument(1))
 		}
-		return gen, a.setGenArgs(gen, wdFilename, c.Argument(0), c.Argument(1))
-	})
+	}
+	fn, err := r.NewScopedMethod(name, 1, body)
 	if err != nil {
 		return err
 	}
-	if err := asyncGeneratorFunction(r, fn, g.delegateProto); err != nil {
+	if err := asyncGeneratorFunction(r, fn, proto); err != nil {
 		return err
 	}
 	return promises.Set("watch", fn)
@@ -743,19 +752,24 @@ func (a *api) setGenArgs(g js.Value, first int, filename, options js.Value) erro
 	return f.Set(first+1, options)
 }
 
-func (a *api) newWatchGen(filename, options js.Value) (js.Value, error) {
+// newWatchGen is watch(filename, options) called with this.
+func (a *api) newWatchGen(this, filename, options js.Value) (js.Value, error) {
 	g, err := a.fh.m.GeneratorOf(a.watchGen.kWatch, wgFieldsEnd-agen.MFields, a.watchGen.watchProto)
 	if err != nil {
+		return js.Value{}, err
+	}
+	if err := g.Fields().Set(wgThis, this); err != nil {
 		return js.Value{}, err
 	}
 	return g, a.setGenArgs(g, wgFilename, filename, options)
 }
 
 func (a *api) watchGenResume(g js.Value, c agen.Completion) error {
-	if err := a.fh.m.MarkAt(g, a.site(sWatchGenAwait), js.Value{}); err != nil {
+	this := g.Fields().Get(wgThis)
+	if err := a.fh.m.MarkAt(g, a.site(sWatchGenAwait), this); err != nil {
 		return err
 	}
-	return a.in(sWatchGenAwait, js.Value{}, func() error { return a.watchGenResumeIn(g, c) })
+	return a.in(sWatchGenAwait, this, func() error { return a.watchGenResumeIn(g, c) })
 }
 
 func (a *api) watchGenResumeIn(g js.Value, c agen.Completion) error {
@@ -777,7 +791,7 @@ func (a *api) watchGenResumeIn(g js.Value, c agen.Completion) error {
 
 func (a *api) watchGenStep(g js.Value, phase int, ok bool, v js.Value) error {
 	if !ok {
-		return a.in(sWatchGenAwait, js.Value{}, func() error { return a.watchGenFinally(g, agen.Throwing(v)) })
+		return a.in(sWatchGenAwait, g.Fields().Get(wgThis), func() error { return a.watchGenFinally(g, agen.Throwing(v)) })
 	}
 	return a.fh.m.Yield(g, v)
 }
@@ -1052,7 +1066,7 @@ func watchDelegateSite(g js.Value) fsite {
 }
 
 // watchDelegateSource is what _watch delegates to: a started recursive watcher for a recursive
-// watch where libuv's is not recursive, else watch(filename, options).
+// watch, else watch(filename, options).
 func (a *api) watchDelegateSource(g js.Value) (js.Value, error) {
 	r := a.r
 	f := g.Fields()
@@ -1069,7 +1083,7 @@ func (a *api) watchDelegateSource(g js.Value) (js.Value, error) {
 		if err := errors.ValidateBoolean(r, recursive, "options.recursive"); err != nil {
 			return js.Value{}, err
 		}
-		if recursive.ToBoolean() && nonNativeRecursive {
+		if recursive.ToBoolean() {
 			ws, err := a.watchers()
 			if err != nil {
 				return js.Value{}, err
@@ -1088,5 +1102,5 @@ func (a *api) watchDelegateSource(g js.Value) (js.Value, error) {
 		}
 	}
 	a.at(sPWatchYield)
-	return a.newWatchGen(filename, options)
+	return a.newWatchGen(js.Value{}, filename, options)
 }
