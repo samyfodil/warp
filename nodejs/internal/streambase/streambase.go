@@ -216,6 +216,54 @@ type HandleWrapped interface {
 	HasRef() bool
 }
 
+// CloseWrapped is the rest of HandleWrap::Close for a HandleWrapped whose handle stopped: cb, when
+// a function, kept on w's object under handle_onclose; then OnClose from the closing phase, in a
+// scope of its own: closed (the handle's own end), the callback, w made weak and its destroy
+// emitted.
+func CloseWrapped(r *js.Runtime, loop *eventloop.EventLoop, w *eventloop.AsyncWrap, cb js.Value, closed func()) error {
+	if cb.IsFunction() {
+		key, err := oncloseSymbol(r)
+		if err != nil {
+			return err
+		}
+		if err := w.Object().SetKey(key, cb); err != nil {
+			return err
+		}
+	}
+	loop.Closing(func() error {
+		return r.HandleScope(func() error {
+			if closed != nil {
+				closed()
+			}
+			key, err := oncloseSymbol(r)
+			if err != nil {
+				return err
+			}
+			obj := w.Object()
+			fn, err := obj.GetKey(key)
+			if err != nil {
+				return err
+			}
+			if fn.IsFunction() {
+				if _, err := loop.MakeCallback(w, obj, fn); err != nil {
+					return err
+				}
+			}
+			w.MakeWeak()
+			return loop.EmitDestroy(w.ID)
+		})
+	})
+	return nil
+}
+
+func oncloseSymbol(r *js.Runtime) (js.Value, error) {
+	sym, err := builtin.Binding(r, "symbols")
+	if err != nil {
+		return js.Value{}, err
+	}
+	return sym.Get("handle_onclose")
+}
+
 func handleWrappedOf(r *js.Runtime, v js.Value) (HandleWrapped, bool) {
 	d, ok := r.HostData(v)
 	if !ok {
@@ -854,13 +902,7 @@ func (st *Stream) Close(cb js.Value) error {
 }
 
 // oncloseKey is the handle_onclose symbol, the key Close keeps the close callback under.
-func (st *Stream) oncloseKey() (js.Value, error) {
-	sym, err := builtin.Binding(st.R, "symbols")
-	if err != nil {
-		return js.Value{}, err
-	}
-	return sym.Get("handle_onclose")
-}
+func (st *Stream) oncloseKey() (js.Value, error) { return oncloseSymbol(st.R) }
 
 // closed is Close's closing-phase half: the cancelled requests complete, the handle closes, and the
 // close callback runs.
@@ -980,20 +1022,14 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 		}
 		return nil
 	}
-	if err := methods(r, s.asyncProto, map[string]js.Func{
-		"getAsyncId": func(call js.FunctionCall) (js.Value, error) {
+	if err := methods(r, s.asyncProto, []method{
+		{"getAsyncId", func(call js.FunctionCall) (js.Value, error) {
 			if w := wrapOf(call.This); w != nil {
 				return r.ToValue(w.ID)
 			}
 			return r.ToValue(-1)
-		},
-		"getProviderType": func(call js.FunctionCall) (js.Value, error) {
-			if w := wrapOf(call.This); w != nil {
-				return r.ToValue(w.Provider)
-			}
-			return r.ToValue(0)
-		},
-		"asyncReset": func(call js.FunctionCall) (js.Value, error) {
+		}},
+		{"asyncReset", func(call js.FunctionCall) (js.Value, error) {
 			w := wrapOf(call.This)
 			if w == nil {
 				return js.Value{}, nil
@@ -1007,7 +1043,13 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 				id = f
 			}
 			return js.Value{}, w.Reset(call.Argument(0), id)
-		},
+		}},
+		{"getProviderType", func(call js.FunctionCall) (js.Value, error) {
+			if w := wrapOf(call.This); w != nil {
+				return r.ToValue(w.Provider)
+			}
+			return r.ToValue(0)
+		}},
 	}); err != nil {
 		return js.Value{}, err
 	}
@@ -1024,8 +1066,8 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 	if err := s.handleProto.SetPrototype(s.asyncProto); err != nil {
 		return js.Value{}, err
 	}
-	if err := methods(r, s.handleProto, map[string]js.Func{
-		"close": func(call js.FunctionCall) (js.Value, error) {
+	if err := methods(r, s.handleProto, []method{
+		{"close", func(call js.FunctionCall) (js.Value, error) {
 			if st, ok := Of(r, call.This); ok {
 				return js.Value{}, st.Close(call.Argument(0))
 			}
@@ -1033,26 +1075,8 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 				return js.Value{}, h.CloseHandle(call.Argument(0))
 			}
 			return js.Value{}, nil
-		},
-		"ref": func(call js.FunctionCall) (js.Value, error) {
-			if st, ok := Of(r, call.This); ok {
-				st.refWanted = true
-				st.syncRef()
-			} else if h, ok := handleWrappedOf(r, call.This); ok {
-				h.SetRef(true)
-			}
-			return js.Value{}, nil
-		},
-		"unref": func(call js.FunctionCall) (js.Value, error) {
-			if st, ok := Of(r, call.This); ok {
-				st.refWanted = false
-				st.syncRef()
-			} else if h, ok := handleWrappedOf(r, call.This); ok {
-				h.SetRef(false)
-			}
-			return js.Value{}, nil
-		},
-		"hasRef": func(call js.FunctionCall) (js.Value, error) {
+		}},
+		{"hasRef", func(call js.FunctionCall) (js.Value, error) {
 			if st, ok := Of(r, call.This); ok {
 				return r.ToValue(st.refWanted && !st.closing)
 			}
@@ -1060,7 +1084,25 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 				return r.ToValue(h.HasRef())
 			}
 			return r.ToValue(false)
-		},
+		}},
+		{"ref", func(call js.FunctionCall) (js.Value, error) {
+			if st, ok := Of(r, call.This); ok {
+				st.refWanted = true
+				st.syncRef()
+			} else if h, ok := handleWrappedOf(r, call.This); ok {
+				h.SetRef(true)
+			}
+			return js.Value{}, nil
+		}},
+		{"unref", func(call js.FunctionCall) (js.Value, error) {
+			if st, ok := Of(r, call.This); ok {
+				st.refWanted = false
+				st.syncRef()
+			} else if h, ok := handleWrappedOf(r, call.This); ok {
+				h.SetRef(false)
+			}
+			return js.Value{}, nil
+		}},
 	}); err != nil {
 		return js.Value{}, err
 	}
@@ -1075,6 +1117,9 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if err := s.streamProto.SetPrototype(s.handleProto); err != nil {
+		return js.Value{}, err
+	}
+	if err := methods(r, s.streamProto, []method{{"setBlocking", setBlockingMethod(r)}}); err != nil {
 		return js.Value{}, err
 	}
 	if err := AddStreamBaseMethods(r, s.streamProto); err != nil {
@@ -1105,20 +1150,40 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 	return o, nil
 }
 
-// AddStreamBaseMethods puts StreamBase's methods and accessors (StreamBase::AddMethods) on proto,
-// for a stream class whose objects' host data is a Base. They are scoped: a Base keeps the request
-// objects it is handed with Keep.
-func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
-	if err := proto.Set("isStreamBase", true); err != nil {
-		return err
+// baseOf is this's Base, or the TypeError of a method called on something else.
+func baseOf(r *js.Runtime, this js.Value) (Base, error) {
+	st, ok := BaseOf(r, this)
+	if !ok {
+		return nil, nerrors.Throw(r.NewError("TypeError", "Illegal invocation"))
 	}
-	stream := func(this js.Value) (Base, error) {
-		st, ok := BaseOf(r, this)
-		if !ok {
-			return nil, nerrors.Throw(r.NewError("TypeError", "Illegal invocation"))
+	return st, nil
+}
+
+// setBlockingMethod is LibuvStreamWrap.prototype.setBlocking.
+func setBlockingMethod(r *js.Runtime) js.Func {
+	return func(call js.FunctionCall) (js.Value, error) {
+		st, err := baseOf(r, call.This)
+		if err != nil {
+			return js.Value{}, err
 		}
-		return st, nil
+		if s, ok := st.(*Stream); ok && s.file != nil {
+			s.file.mu.Lock()
+			s.file.blocking = call.Argument(0).ToBoolean()
+			s.file.mu.Unlock()
+			return r.ToValue(0)
+		}
+		if err := setBlocking(r, st.FD(), call.Argument(0).ToBoolean()); err != nil {
+			return r.ToValue(uvCode(err))
+		}
+		return r.ToValue(0)
 	}
+}
+
+// AddStreamBaseMethods puts StreamBase's accessors and methods (StreamBase::AddMethods) on proto,
+// in node's order, for a stream class whose objects' host data is a Base. They are scoped: a Base
+// keeps the request objects it is handed with Keep.
+func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
+	stream := func(this js.Value) (Base, error) { return baseOf(r, this) }
 	var writevBuf []byte
 	writeString := func(enc string) js.Func {
 		return func(call js.FunctionCall) (js.Value, error) {
@@ -1133,22 +1198,44 @@ func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
 			return r.ToValue(n)
 		}
 	}
-	if err := methods(r, proto, map[string]js.Func{
-		"readStart": func(call js.FunctionCall) (js.Value, error) {
+	for _, a := range []struct {
+		name string
+		get  func(Base) any
+	}{
+		{"fd", func(st Base) any { return st.FD() }},
+		{"bytesRead", func(st Base) any { return st.Core().BytesRead }},
+		{"bytesWritten", func(st Base) any { return st.Core().BytesWritten }},
+	} {
+		getter, err := r.NewScopedFunction("get "+a.name, func(call js.FunctionCall) (js.Value, error) {
+			st, ok := BaseOf(r, call.This)
+			if !ok {
+				return js.Value{}, nil
+			}
+			return r.ToValue(a.get(st))
+		})
+		if err != nil {
+			return err
+		}
+		if err := proto.DefineAccessorProperty(a.name, getter, js.Value{}, false, true); err != nil {
+			return err
+		}
+	}
+	if err := methods(r, proto, []method{
+		{"readStart", func(call js.FunctionCall) (js.Value, error) {
 			st, err := stream(call.This)
 			if err != nil {
 				return js.Value{}, err
 			}
 			return r.ToValue(st.ReadStart())
-		},
-		"readStop": func(call js.FunctionCall) (js.Value, error) {
+		}},
+		{"readStop", func(call js.FunctionCall) (js.Value, error) {
 			st, err := stream(call.This)
 			if err != nil {
 				return js.Value{}, err
 			}
 			return r.ToValue(st.ReadStop())
-		},
-		"shutdown": func(call js.FunctionCall) (js.Value, error) {
+		}},
+		{"shutdown", func(call js.FunctionCall) (js.Value, error) {
 			st, err := stream(call.This)
 			if err != nil {
 				return js.Value{}, err
@@ -1158,27 +1245,16 @@ func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
 				return js.Value{}, err
 			}
 			return r.ToValue(n)
-		},
-		"useUserBuffer": func(call js.FunctionCall) (js.Value, error) {
+		}},
+		{"useUserBuffer", func(call js.FunctionCall) (js.Value, error) {
 			st, err := stream(call.This)
 			if err != nil {
 				return js.Value{}, err
 			}
 			st.Core().userBuf = call.Argument(0).Keep()
 			return js.Value{}, nil
-		},
-		"writeBuffer": func(call js.FunctionCall) (js.Value, error) {
-			st, err := stream(call.This)
-			if err != nil {
-				return js.Value{}, err
-			}
-			n, err := st.Write(call.Argument(0), writeData(r, call.Argument(1), "buffer"))
-			if err != nil {
-				return js.Value{}, err
-			}
-			return r.ToValue(n)
-		},
-		"writev": func(call js.FunctionCall) (js.Value, error) {
+		}},
+		{"writev", func(call js.FunctionCall) (js.Value, error) {
 			st, err := stream(call.This)
 			if err != nil {
 				return js.Value{}, err
@@ -1224,59 +1300,42 @@ func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
 				return js.Value{}, err
 			}
 			return r.ToValue(n)
-		},
-		"writeAsciiString":  writeString("latin1"),
-		"writeLatin1String": writeString("latin1"),
-		"writeUtf8String":   writeString("utf8"),
-		"writeUcs2String":   writeString("utf16le"),
-		"setBlocking": func(call js.FunctionCall) (js.Value, error) {
+		}},
+		{"writeBuffer", func(call js.FunctionCall) (js.Value, error) {
 			st, err := stream(call.This)
 			if err != nil {
 				return js.Value{}, err
 			}
-			if s, ok := st.(*Stream); ok && s.file != nil {
-				s.file.mu.Lock()
-				s.file.blocking = call.Argument(0).ToBoolean()
-				s.file.mu.Unlock()
-				return r.ToValue(0)
+			n, err := st.Write(call.Argument(0), writeData(r, call.Argument(1), "buffer"))
+			if err != nil {
+				return js.Value{}, err
 			}
-			if err := setBlocking(r, st.FD(), call.Argument(0).ToBoolean()); err != nil {
-				return r.ToValue(uvCode(err))
-			}
-			return r.ToValue(0)
-		},
+			return r.ToValue(n)
+		}},
+		{"writeAsciiString", writeString("latin1")},
+		{"writeUtf8String", writeString("utf8")},
+		{"writeUcs2String", writeString("utf16le")},
+		{"writeLatin1String", writeString("latin1")},
 	}); err != nil {
 		return err
 	}
-	for _, a := range []struct {
-		name string
-		get  func(Base) any
-	}{
-		{"bytesRead", func(st Base) any { return st.Core().BytesRead }},
-		{"bytesWritten", func(st Base) any { return st.Core().BytesWritten }},
-		{"fd", func(st Base) any { return st.FD() }},
-	} {
-		a := a
-		getter, err := r.NewScopedFunction("get "+a.name, func(call js.FunctionCall) (js.Value, error) {
-			st, ok := BaseOf(r, call.This)
-			if !ok {
-				return js.Value{}, nil
-			}
-			return r.ToValue(a.get(st))
-		})
+	return proto.Set("isStreamBase", true)
+}
+
+type method struct {
+	name string
+	fn   js.Func
+}
+
+// methods puts fns on proto in their order as node's SetProtoMethod does: enumerable, of length 0,
+// and refusing `new`.
+func methods(r *js.Runtime, proto js.Value, fns []method) error {
+	for _, m := range fns {
+		f, err := r.NewScopedMethod(m.name, 0, m.fn)
 		if err != nil {
 			return err
 		}
-		if err := proto.DefineAccessorProperty(a.name, getter, js.Value{}, false, true); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func methods(r *js.Runtime, proto js.Value, fns map[string]js.Func) error {
-	for name, f := range fns {
-		if err := goutil.SetScopedFunc(r, proto, name, f); err != nil {
+		if err := proto.Set(m.name, f); err != nil {
 			return err
 		}
 	}

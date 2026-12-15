@@ -262,10 +262,10 @@ func jsStreamBinding(r *js.Runtime) (js.Value, error) {
 		}
 		return js.Value{}, nil
 	}
-	if err := methods(r, proto, map[string]js.Func{
-		"finishWrite":    finish,
-		"finishShutdown": finish,
-		"readBuffer": func(call js.FunctionCall) (js.Value, error) {
+	if err := methods(r, proto, []method{
+		{"finishWrite", finish},
+		{"finishShutdown", finish},
+		{"readBuffer", func(call js.FunctionCall) (js.Value, error) {
 			j, err := self(call.This)
 			if err != nil {
 				return js.Value{}, err
@@ -280,14 +280,14 @@ func jsStreamBinding(r *js.Runtime) (js.Value, error) {
 			}
 			j.BytesRead += int64(len(data))
 			return js.Value{}, j.EmitRead(len(data), data)
-		},
-		"emitEOF": func(call js.FunctionCall) (js.Value, error) {
+		}},
+		{"emitEOF", func(call js.FunctionCall) (js.Value, error) {
 			j, err := self(call.This)
 			if err != nil {
 				return js.Value{}, err
 			}
 			return js.Value{}, j.EmitRead(uvErr("EOF"), nil)
-		},
+		}},
 	}); err != nil {
 		return js.Value{}, err
 	}
