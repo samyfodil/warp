@@ -96,6 +96,20 @@ func FixStack(r *js.Runtime, e js.Value) error {
 	return e.DefineDataProperty("stack", stack, true, false, true)
 }
 
+// Restack is FixStack for one of this port's coded errors whose stack was taken again
+// (Error.captureStackTrace), as node's stack formatting renders a NodeError's header; any other
+// error is left as it is.
+func Restack(r *js.Runtime, e js.Value) error {
+	fn, _ := r.Data(toStringKey{}).(js.Value)
+	if fn.IsUndefined() || !e.IsObject() {
+		return nil
+	}
+	if t, err := e.Get("toString"); err != nil || !t.StrictEquals(fn) {
+		return err
+	}
+	return FixStack(r, e)
+}
+
 // Throw returns the error that throws e from a host function, or err when e could not be built, so
 // `return v, errors.Throw(errors.NewTypeError(r, code, ...))` is a host function's throw.
 func Throw(e js.Value, err error) error {

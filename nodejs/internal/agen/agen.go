@@ -305,6 +305,16 @@ func (a *Machines) Await(st, v js.Value, phase int) error {
 	return a.r.React(p, a.stepOK, a.stepErr, st)
 }
 
+// AwaitAt is Await at the await at site of the async function st stands for, called with this: an
+// async trace through the await shows the function there (js.Runtime.AsyncFrame). The zero site is
+// a wait no async trace goes through, as a promise's then.
+func (a *Machines) AwaitAt(st, v js.Value, phase int, site js.FrameSite, this js.Value) error {
+	if err := a.r.AsyncFrame(st, site, this, Field(st, MPromise)); err != nil {
+		return err
+	}
+	return a.Await(st, v, phase)
+}
+
 func (a *Machines) step(st js.Value, ok bool, v js.Value) error {
 	phase := IntField(st, MPhase)
 	switch phase {
