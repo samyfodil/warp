@@ -906,9 +906,7 @@ func (a *api) fsCallCheck(name string, this js.Value) error {
 		}
 	}
 	if refs.IsUndefined() {
-		return errors.Coded(r, "Error", "ERR_INTERNAL_ASSERTION", "handle must be an instance of FileHandle\n"+
-			"This is caused by either a bug in Node.js or incorrect usage of Node.js internals.\n"+
-			"Please open an issue with this stack trace at https://github.com/nodejs/node/issues\n")
+		return a.internalAssertion("handle must be an instance of FileHandle")
 	}
 	fd, err := this.Get("fd")
 	if err != nil {

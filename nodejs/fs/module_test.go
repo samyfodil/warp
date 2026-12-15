@@ -60,6 +60,8 @@ func TestOpenAsBlob(t *testing.T) { check(t, "testdata/openasblob.js") }
 
 func TestWatchFile(t *testing.T) { check(t, "testdata/watchfile.js") }
 
+func TestWatch(t *testing.T) { check(t, "testdata/watch.js") }
+
 // A FileHandle the program dropped while open closes its descriptor when collected, with node's
 // warnings. gc() is node --expose-gc's, recorded so; here it collects once the task that called it
 // ends, as ReduceMemory does nothing while JS runs, and after a Go collection, which releases the
@@ -173,13 +175,11 @@ func TestStubs(t *testing.T) {
 	got := run(t, newVM(t), `
 		const fs = require("fs");
 		const out = [];
-		for (const [name, f] of [["watch", fs.watch], ["cpSync", fs.cpSync], ["promises.watch", fs.promises.watch]]) {
+		for (const [name, f] of [["cpSync", fs.cpSync]]) {
 			try { f("x"); out.push(name + ": no throw"); } catch (e) { out.push(e.code + " " + e.message); }
 		}
 		out.join("\n")`)
-	want := `ERR_METHOD_NOT_IMPLEMENTED The fs.watch() method is not implemented: warp has no file watcher
-ERR_METHOD_NOT_IMPLEMENTED The fs.cpSync() method is not implemented: recursive copy is not ported
-ERR_METHOD_NOT_IMPLEMENTED The fs.promises.watch() method is not implemented: warp has no file watcher`
+	want := `ERR_METHOD_NOT_IMPLEMENTED The fs.cpSync() method is not implemented: recursive copy is not ported`
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}

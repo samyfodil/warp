@@ -76,7 +76,7 @@ func (a *api) promisesList() []export {
 		{"readFile", 2, func(c js.FunctionCall) (js.Value, error) {
 			return a.asyncFn(func() (js.Value, error) { return a.promisesReadFile(c.Argument(0), c.Argument(1)) })
 		}},
-		{"watch", 1, a.notImplemented("fs.promises.watch()", "warp has no file watcher")},
+		{"watch", 1, nil}, // an async generator function, installPromisesWatch's
 	}
 }
 

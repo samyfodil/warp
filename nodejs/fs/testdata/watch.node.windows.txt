@@ -1,0 +1,55 @@
+watch 3 function 1
+number throws TypeError ERR_INVALID_ARG_TYPE undefined The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1) -
+missing throws Error ENOENT watch ENOENT: no such file or directory, watch '<dir>\nope' <dir>\nope
+opts number throws TypeError ERR_INVALID_ARG_TYPE undefined The "options" argument must be one of type string or object. Received type number (5) -
+bad encoding throws TypeError ERR_INVALID_ARG_VALUE undefined The argument 'encoding' is invalid encoding. Received 'nope' -
+bad signal throws TypeError ERR_INVALID_ARG_TYPE undefined The "options.signal" property must be an instance of AbortSignal. Received type number (1) -
+string opts ok FSWatcher
+listener only ok FSWatcher
+ctor FSWatcher 0 true true
+own _events,_eventsCount,_maxListeners,_handle Symbol(shapeMode)=false,Symbol(kCapture)=false
+proto start,close,ref,unref Symbol(kFSWatchStart)=fn
+start "" 0 undefined
+close "" 0 object
+ref "" 0 object
+unref "" 0 object
+handle FSEvent:initialized/owner/start > HandleWrap:close/hasRef/ref/unref > AsyncWrap:asyncReset/getAsyncId/getProviderType onchange function true true true number
+accessor initialized function undefined false false
+accessor owner function function false false
+unref false
+ref true
+create change:a.txt rename:a.txt
+append change:a.txt
+rename rename:a.txt rename:b.txt
+unlink rename:b.txt
+mkdir rename:sub
+nested (none)
+closed null false
+close event
+after close (none)
+file append change:g.txt
+file chmod (none)
+buffer rename:<buffer b1>
+hex rename:6831
+persistent 1 false
+signal closed null
+aborted at once true
+aborted closed null
+persistent str iterator function
+persistent str TypeError ERR_INVALID_ARG_TYPE undefined The "options.persistent" property must be of type boolean. Received type string ('x') -
+recursive str iterator function
+recursive str TypeError ERR_INVALID_ARG_TYPE undefined The "options.recursive" property must be of type boolean. Received type string ('x') -
+encoding bad iterator function
+encoding bad TypeError ERR_INVALID_ARG_VALUE undefined The argument 'encoding' is invalid encoding. Received 'nope' -
+opts null iterator function
+opts null TypeError ERR_INVALID_ARG_TYPE undefined The "options" argument must be of type object. Received null -
+aborted iterator function
+aborted AbortError ABORT_ERR undefined The operation was aborted -
+iterated false p1 string
+after abort AbortError ABORT_ERR
+recursive FSWatcher
+deep change:s change:s\deep rename:s\deep
+new dir rename:t
+in new dir change:t change:t\u rename:t\u
+recursive closed
+done

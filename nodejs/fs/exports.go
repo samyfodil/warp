@@ -64,7 +64,7 @@ func (a *api) exportList() []export {
 		{"unwatchFile", 2, a.unwatchFile},
 		{"unlink", 2, a.unlink}, {"unlinkSync", 1, a.unlinkSync},
 		{"utimes", 4, a.utimes}, {"utimesSync", 3, a.utimesSync},
-		{"watch", 0, a.notImplemented("fs.watch()", "warp has no file watcher")},
+		{"watch", 3, a.fsWatch},
 		{"watchFile", 3, a.watchFile},
 		{"writeFile", 4, a.writeFile}, {"writeFileSync", 3, a.writeFileSync},
 		{"write", 6, a.write}, {"writeSync", 5, a.writeSync},
@@ -337,6 +337,9 @@ func (a *api) build(module js.Value) error {
 		return err
 	}
 	if err := a.setFuncs(promises, a.promisesList(), r.NewScopedMethod); err != nil {
+		return err
+	}
+	if err := a.installPromisesWatch(promises); err != nil {
 		return err
 	}
 	// promisify(opendir) is a `function`, not an async function

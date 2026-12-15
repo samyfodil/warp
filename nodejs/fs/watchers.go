@@ -33,6 +33,16 @@ type watchState struct {
 	statValues, bigintStatValues js.View
 
 	statWatchers map[string]js.Value // by resolved path
+
+	fsEventCtor js.Value // internalBinding('fs_event_wrap').FSEvent
+	fsWatcher   js.Value // FSWatcher
+	nonNative   js.Value // recursive_watch.js's FSWatcher, where node uses it
+
+	kFSWatchStart, kResist, emitClose       js.Value
+	pathRelative, pathJoin, pathBasename    js.Value
+	fsOnchange, closeWatcher, unlistenAbort *js.FunctionTemplate
+	rwChange, rwNext, rwReturn, rwSelf      *js.FunctionTemplate
+	rwResolve, rwAbort                      *js.FunctionTemplate
 }
 
 func (a *api) watchers() (*watchState, error) {
@@ -65,7 +75,19 @@ func (a *api) installWatchers(ws *watchState) error {
 	if err != nil {
 		return err
 	}
-	if ws.resolve, err = pathMod.Get("resolve"); err != nil {
+	for _, f := range []struct {
+		dst  *js.Value
+		name string
+	}{{&ws.resolve, "resolve"}, {&ws.pathRelative, "relative"}, {&ws.pathJoin, "join"}, {&ws.pathBasename, "basename"}} {
+		if *f.dst, err = pathMod.Get(f.name); err != nil {
+			return err
+		}
+	}
+	et, err := builtin.Require(r, "internal/event_target")
+	if err != nil {
+		return err
+	}
+	if ws.kResist, err = et.Get("kResistStopPropagation"); err != nil {
 		return err
 	}
 	symbols, err := builtin.Binding(r, "symbols")
@@ -81,7 +103,7 @@ func (a *api) installWatchers(ws *watchState) error {
 	}{
 		{&ws.kOldStatus, "kOldStatus"}, {&ws.kUseBigint, "kUseBigint"}, {&ws.kStart, "kFSStatWatcherStart"},
 		{&ws.kRefCount, "KFSStatWatcherRefCount"}, {&ws.kMaxRefCount, "KFSStatWatcherMaxRefCount"},
-		{&ws.kAddOrCleanRef, "kFSStatWatcherAddOrCleanRef"},
+		{&ws.kAddOrCleanRef, "kFSStatWatcherAddOrCleanRef"}, {&ws.kFSWatchStart, "kFSWatchStart"},
 	} {
 		if *s.dst, err = r.NewSymbol(s.desc); err != nil {
 			return err
@@ -124,16 +146,7 @@ func (a *api) installWatchers(ws *watchState) error {
 		return err
 	}
 	ws.statWatcher = ctor
-	// The methods are assigned, so enumerable, and anonymous; start is an arrow function.
-	start, err := r.NewScopedMethod("", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
-	if err != nil {
-		return err
-	}
-	for _, m := range []struct {
-		key    any
-		length int
-		fn     js.Func
-	}{
+	if err := a.assign(proto, []assigned{
 		{ws.kStart, 3, func(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, a.statWatcherStart(ws, c.This, c.Argument(0), c.Argument(1), c.Argument(2))
 		}},
@@ -144,12 +157,44 @@ func (a *api) installWatchers(ws *watchState) error {
 		}},
 		{"ref", 0, func(c js.FunctionCall) (js.Value, error) { return a.statWatcherRef(ws, c.This) }},
 		{"unref", 0, func(c js.FunctionCall) (js.Value, error) { return a.statWatcherUnref(ws, c.This) }},
-	} {
-		f := start
-		if m.fn != nil {
-			if f, err = goutil.ScopedFunction(r, "", m.length, m.fn); err != nil {
-				return err
-			}
+	}); err != nil {
+		return err
+	}
+	if err := a.installFSEvent(ws); err != nil {
+		return err
+	}
+	if err := a.installWatchClosures(ws); err != nil {
+		return err
+	}
+	if err := a.installFSWatcher(ws, ee, eeProto); err != nil {
+		return err
+	}
+	if nonNativeRecursive {
+		return a.installRecursiveWatcher(ws, ee, eeProto)
+	}
+	return nil
+}
+
+// assigned is a method watchers.js assigns to a prototype: under a string or a symbol, and nil fn
+// for start, an arrow function that does nothing.
+type assigned struct {
+	key    any
+	length int
+	fn     js.Func
+}
+
+// assign puts methods on proto as an assignment does: enumerable and anonymous.
+func (a *api) assign(proto js.Value, methods []assigned) error {
+	for _, m := range methods {
+		var f js.Value
+		var err error
+		if m.fn == nil {
+			f, err = a.r.NewScopedMethod("", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
+		} else {
+			f, err = goutil.ScopedFunction(a.r, "", m.length, m.fn)
+		}
+		if err != nil {
+			return err
 		}
 		switch k := m.key.(type) {
 		case string:
@@ -643,18 +688,7 @@ func (p *statPoll) CloseHandle(cb js.Value) error {
 	if p.unhook != nil {
 		p.unhook()
 	}
-	w, loop := p.wrap, p.loop
-	loop.Closing(func() error {
-		p.untrack()
-		if cb.IsFunction() {
-			if _, err := loop.MakeCallback(w, w.Object(), cb); err != nil {
-				return err
-			}
-		}
-		w.MakeWeak()
-		return loop.EmitDestroy(w.ID)
-	})
-	return nil
+	return streambase.CloseWrapped(p.a.r, p.loop, p.wrap, cb, p.untrack)
 }
 
 func (p *statPoll) stop() {
@@ -790,7 +824,7 @@ func (a *api) installStatPoll(ws *watchState) error {
 	if err != nil {
 		return err
 	}
-	if err := proto.DefineDataProperty("start", start, true, false, true); err != nil {
+	if err := proto.Set("start", start); err != nil {
 		return err
 	}
 	ws.pollCtor = ctor

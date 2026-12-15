@@ -31,6 +31,7 @@ type api struct {
 	streamsLoaded                    bool
 	webFns                           *webStreamFns
 	watch                            *watchState
+	watchGen                         *watchGens
 
 	rmdirWarnChecked, rmdirWarned, templateWarned bool
 }
