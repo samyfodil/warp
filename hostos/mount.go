@@ -186,6 +186,26 @@ func (m *mountFS) Lstat(name string) (fs.FileInfo, error) {
 	return fi, m.hostErr(name, err)
 }
 
+// WatchPath watches a path outside the mount with base. The mount's files never change: a watch of
+// one reports what base has at the same path, when it has a directory there whose entries the
+// mount's join, and nothing otherwise.
+func (m *mountFS) WatchPath(name string, recursive bool, events func(PathEvent)) (func(), error) {
+	w, ok := m.base.(PathWatcher)
+	if _, in := m.rel(name); in {
+		if ok {
+			if stop, err := w.WatchPath(name, recursive, events); err == nil {
+				return stop, nil
+			}
+		}
+		return func() {}, nil
+	}
+	if !ok {
+		return nil, noSys("watch", name)
+	}
+	stop, err := w.WatchPath(name, recursive, events)
+	return stop, m.hostErr(name, err)
+}
+
 func (m *mountFS) Statx(name string, follow bool) (fs.FileInfo, error) {
 	if r, ok := m.rel(name); ok {
 		return m.stat(name, r)
