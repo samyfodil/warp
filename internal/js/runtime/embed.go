@@ -4,6 +4,7 @@ package runtime
 // mechanism the VM already runs internally; none adds behavior of its own.
 
 import (
+	"encoding/binary"
 	"strings"
 	"time"
 
@@ -275,6 +276,43 @@ func (vm *VM) BufferBytes(v value.Value) (b []byte, ok bool) {
 		return vm.abData(ab)[off : off+n], true
 	}
 	return nil, false
+}
+
+// FixedView is where the bytes of a typed array are, for a view the host keeps (V8's
+// BackingStore::Data()): the arena offsets of its buffer's flags and of the bytes, and their length.
+// ok is false unless v is a typed array that does not track its buffer's length, over an ArrayBuffer
+// of the arena's own (not shared, external or resizable): bytes that stay where they are in the
+// arena while the buffer lives.
+func (vm *VM) FixedView(v value.Value) (flagsAt, base, n uint32, ok bool) {
+	if !v.IsObjectLike() {
+		return 0, 0, 0, false
+	}
+	cell := vm.objInternal(v.Ref())
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagTypedArray ||
+		vm.readU32(cell, value.TAFlagsOff)&value.TALengthTracking != 0 {
+		return 0, 0, 0, false
+	}
+	ab, detached := vm.taBufferCell(cell)
+	if detached || vm.readU32(ab, value.ABFlagsOff)&(value.ABShared|value.ABExternal|value.ABResizable) != 0 {
+		return 0, 0, 0, false
+	}
+	off := vm.readU32(cell, value.TAOffsetOff)
+	n = vm.readU32(cell, value.TALengthOff) * taCodecs[vm.readU32(cell, value.TAKindOff)].width
+	if off+n > vm.abByteLen(ab) {
+		return 0, 0, 0, false
+	}
+	base = uint32(len(vm.mem.Bytes())-len(vm.abData(ab))) + off
+	return ab + mem.CellHeaderSize + value.ABFlagsOff, base, n, true
+}
+
+// ViewBytes is the bytes a FixedView found, nil once their buffer is detached: BufferBytes with
+// nothing to look up, small enough to inline into the host's read. abData's rule holds for the slice.
+func (vm *VM) ViewBytes(flagsAt, base, n uint32) []byte {
+	m := vm.mem.Bytes()
+	if binary.NativeEndian.Uint32(m[flagsAt:])&value.ABDetached != 0 {
+		return nil
+	}
+	return m[base : base+n : base+n]
 }
 
 // ErrorStackFrames returns the frames an Error recorded when it was created, rendered as its
