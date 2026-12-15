@@ -207,6 +207,24 @@ func HandlePrototype(r *js.Runtime) (js.Value, error) {
 // AsyncWrap (fs's FileHandle).
 type Wrapped interface{ AsyncWrap() *eventloop.AsyncWrap }
 
+// HandleWrapped is the host data of an object on HandlePrototype that is not a stream (fs's
+// StatWatcher): what HandleWrap.prototype's close, ref, unref and hasRef act on.
+type HandleWrapped interface {
+	Wrapped
+	CloseHandle(cb js.Value) error // HandleWrap::Close: cb, when a function, from the closing phase
+	SetRef(ref bool)
+	HasRef() bool
+}
+
+func handleWrappedOf(r *js.Runtime, v js.Value) (HandleWrapped, bool) {
+	d, ok := r.HostData(v)
+	if !ok {
+		return nil, false
+	}
+	h, ok := d.(HandleWrapped)
+	return h, ok
+}
+
 // AsyncWrapPrototype is AsyncWrap.prototype, for a request class (a connect request) to inherit.
 func AsyncWrapPrototype(r *js.Runtime) (js.Value, error) {
 	s, err := getState(r)
@@ -1011,12 +1029,17 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 			if st, ok := Of(r, call.This); ok {
 				return js.Value{}, st.Close(call.Argument(0))
 			}
+			if h, ok := handleWrappedOf(r, call.This); ok {
+				return js.Value{}, h.CloseHandle(call.Argument(0))
+			}
 			return js.Value{}, nil
 		},
 		"ref": func(call js.FunctionCall) (js.Value, error) {
 			if st, ok := Of(r, call.This); ok {
 				st.refWanted = true
 				st.syncRef()
+			} else if h, ok := handleWrappedOf(r, call.This); ok {
+				h.SetRef(true)
 			}
 			return js.Value{}, nil
 		},
@@ -1024,12 +1047,17 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 			if st, ok := Of(r, call.This); ok {
 				st.refWanted = false
 				st.syncRef()
+			} else if h, ok := handleWrappedOf(r, call.This); ok {
+				h.SetRef(false)
 			}
 			return js.Value{}, nil
 		},
 		"hasRef": func(call js.FunctionCall) (js.Value, error) {
 			if st, ok := Of(r, call.This); ok {
 				return r.ToValue(st.refWanted && !st.closing)
+			}
+			if h, ok := handleWrappedOf(r, call.This); ok {
+				return r.ToValue(h.HasRef())
 			}
 			return r.ToValue(false)
 		},

@@ -30,6 +30,7 @@ type api struct {
 	streamRead, streamWrite          js.Value // internal/fs/streams' classes
 	streamsLoaded                    bool
 	webFns                           *webStreamFns
+	watch                            *watchState
 
 	rmdirWarnChecked, rmdirWarned, templateWarned bool
 }

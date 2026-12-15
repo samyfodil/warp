@@ -1,0 +1,42 @@
+watchFile 3 unwatchFile 2
+no listener throws TypeError ERR_INVALID_ARG_TYPE The "listener" argument must be of type function. Received undefined
+bad listener throws TypeError ERR_INVALID_ARG_TYPE The "listener" argument must be of type function. Received type number (5)
+number path throws TypeError ERR_INVALID_ARG_TYPE The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+nul path throws TypeError ERR_INVALID_ARG_VALUE The argument 'path' must be a string, Uint8Array, or URL without null bytes. Received 'a\x00b'
+interval -1 throws RangeError ERR_OUT_OF_RANGE The value of "interval" is out of range. It must be >= 0 && <= 4294967295. Received -1
+interval str throws TypeError ERR_INVALID_ARG_TYPE The "interval" argument must be of type number. Received type string ('x')
+interval 1.5 throws RangeError ERR_OUT_OF_RANGE The value of "interval" is out of range. It must be an integer. Received 1.5
+unwatch none ok undefined
+unwatch number throws TypeError ERR_INVALID_ARG_TYPE The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+ctor StatWatcher 1 true true true
+own _events,_eventsCount,_maxListeners,_handle Symbol(shapeMode)=false,Symbol(kCapture)=false,Symbol(kOldStatus)=-1,Symbol(kUseBigint)=undefined,Symbol(KFSStatWatcherRefCount)=1,Symbol(KFSStatWatcherMaxRefCount)=1
+proto start,stop,ref,unref Symbol(kFSStatWatcherStart)=fn,Symbol(kFSStatWatcherAddOrCleanRef)=fn
+start "" 0 undefined
+stop "" 0 object
+ref "" 0 object
+unref "" 0 object
+start() undefined
+handle StatWatcher:start > HandleWrap:close/hasRef/ref/unref > AsyncWrap:asyncReset/getAsyncId/getProviderType onchange function true number 1
+same true true
+counts Symbol(shapeMode)=false,Symbol(kCapture)=false,Symbol(kOldStatus)=-1,Symbol(kUseBigint)=undefined,Symbol(KFSStatWatcherRefCount)=3,Symbol(KFSStatWatcherMaxRefCount)=3 3
+unref Symbol(shapeMode)=false,Symbol(kCapture)=false,Symbol(kOldStatus)=-1,Symbol(kUseBigint)=undefined,Symbol(KFSStatWatcherRefCount)=2,Symbol(KFSStatWatcherMaxRefCount)=3 true
+unref x4 Symbol(shapeMode)=false,Symbol(kCapture)=false,Symbol(kOldStatus)=-1,Symbol(kUseBigint)=undefined,Symbol(KFSStatWatcherRefCount)=0,Symbol(KFSStatWatcherMaxRefCount)=3 false
+ref Symbol(shapeMode)=false,Symbol(kCapture)=false,Symbol(kOldStatus)=-1,Symbol(kUseBigint)=undefined,Symbol(KFSStatWatcherRefCount)=1,Symbol(KFSStatWatcherMaxRefCount)=3 true
+ref x3 Symbol(shapeMode)=false,Symbol(kCapture)=false,Symbol(kOldStatus)=-1,Symbol(kUseBigint)=undefined,Symbol(KFSStatWatcherRefCount)=3,Symbol(KFSStatWatcherMaxRefCount)=3 true
+unwatch other Symbol(shapeMode)=false,Symbol(kCapture)=false,Symbol(kOldStatus)=-1,Symbol(kUseBigint)=undefined,Symbol(KFSStatWatcherRefCount)=3,Symbol(KFSStatWatcherMaxRefCount)=3 3 true
+unwatch l2 Symbol(shapeMode)=false,Symbol(kCapture)=false,Symbol(kOldStatus)=-1,Symbol(kUseBigint)=undefined,Symbol(KFSStatWatcherRefCount)=2,Symbol(KFSStatWatcherMaxRefCount)=2 2 true
+missing Stats 0 0 false false false | Stats 0 0 false false false Symbol(shapeMode)=false,Symbol(kCapture)=false,Symbol(kOldStatus)=-2,Symbol(kUseBigint)=undefined,Symbol(KFSStatWatcherRefCount)=2,Symbol(KFSStatWatcherMaxRefCount)=2
+created Stats 3 1 true true true | Stats 0 0 false false false
+grown Stats 6 1 true true true | Stats 3 1 true true true
+removed Stats 0 0 false false false | Stats 6 1 true true true
+again Stats 1 1 true true true | Stats 6 1 true true true
+unwatched null 0 Symbol(shapeMode)=false,Symbol(kCapture)=false,Symbol(kOldStatus)=0,Symbol(kUseBigint)=undefined,Symbol(KFSStatWatcherRefCount)=0,Symbol(KFSStatWatcherMaxRefCount)=0
+stop event
+stop again null
+new watcher true
+bigint BigIntStats 5 1 true true true bigint bigint | BigIntStats 2 1 true true true
+unwatch buffer throws TypeError ERR_INVALID_ARG_TYPE The "paths[0]" argument must be of type string. Received an instance of Buffer
+watch buffer throws TypeError ERR_INVALID_ARG_TYPE The "paths[0]" argument must be of type string. Received an instance of Buffer
+bigint 1 Stats 1 1 true true true number | Stats 5 1 true true true
+unpersistent false Symbol(shapeMode)=false,Symbol(kCapture)=false,Symbol(kOldStatus)=-1,Symbol(kUseBigint)=undefined,Symbol(KFSStatWatcherRefCount)=0,Symbol(KFSStatWatcherMaxRefCount)=1
+done
