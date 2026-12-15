@@ -198,8 +198,11 @@ func TestCallbackWithoutLoop(t *testing.T) {
 	}
 }
 
-// The watcher, Dir and cp APIs are stubs that say so.
 func TestCp(t *testing.T) { check(t, "testdata/cp.js") }
+
+// glob, globSync and promises.glob: patterns, exclude patterns and functions, withFileTypes,
+// symbolic links, cwd, node's own throws, and the generator protocol.
+func TestGlob(t *testing.T) { check(t, "testdata/glob.js") }
 
 // EACCES, which the recorded cases cannot produce portably: a file with no permissions (not
 // meaningful as root, which bypasses them).

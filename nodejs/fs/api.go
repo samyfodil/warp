@@ -33,6 +33,7 @@ type api struct {
 	watch                            *watchState
 	watchGen                         *watchGens
 	cp                               *cpState
+	globK                            *globKinds
 
 	rmdirWarnChecked, rmdirWarned, templateWarned bool
 }

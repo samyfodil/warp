@@ -1,0 +1,228 @@
+shape glob 3 globSync 2 glob 2 AsyncGeneratorFunction true
+sync number threw TypeError ERR_INVALID_ARG_TYPE | The "patterns" argument must be of type string. Received type number (1)
+warning ExperimentalWarning globSync is an experimental feature and might change at any time
+sync array of number threw TypeError ERR_INVALID_ARG_TYPE | The "patterns[1]" argument must be of type string. Received type number (1)
+sync options threw TypeError ERR_INVALID_ARG_TYPE | The "options" argument must be of type object. Received type string ('x')
+sync exclude threw TypeError ERR_INVALID_ARG_TYPE | The "options.exclude" property must be of type function or string[]. Received type number (1)
+sync exclude item threw TypeError ERR_INVALID_ARG_TYPE | The "options.exclude[1]" property must be of type string. Received type number (2)
+sync cwd number threw TypeError ERR_INVALID_ARG_TYPE | The "paths[0]" argument must be of type string. Received type number (5)
+sync cwd number exclude threw Error ERR_INTERNAL_ASSERTION | This is caused by either a bug in Node.js or incorrect usage of Node.js internals.
+Please open an issue with this stack trace at https://github.com/nodejs/node/issues
+
+sync cwd missing []
+sync cwd missing dot threw TypeError undefined | Cannot read properties of null (reading 'isDirectory')
+callback number threw TypeError ERR_INVALID_ARG_TYPE | The "patterns" argument must be of type string. Received type number (1)
+callback array of number threw TypeError ERR_INVALID_ARG_TYPE | The "patterns[1]" argument must be of type string. Received type number (1)
+callback options threw TypeError ERR_INVALID_ARG_TYPE | The "options" argument must be of type object. Received type string ('x')
+callback exclude threw TypeError ERR_INVALID_ARG_TYPE | The "options.exclude" property must be of type function or string[]. Received type number (1)
+callback exclude item threw TypeError ERR_INVALID_ARG_TYPE | The "options.exclude[1]" property must be of type string. Received type number (2)
+callback cwd number threw TypeError ERR_INVALID_ARG_TYPE | The "paths[0]" argument must be of type string. Received type number (5)
+callback cwd number exclude threw Error ERR_INTERNAL_ASSERTION | This is caused by either a bug in Node.js or incorrect usage of Node.js internals.
+Please open an issue with this stack trace at https://github.com/nodejs/node/issues
+
+warning ExperimentalWarning glob is an experimental feature and might change at any time
+callback cwd missing []
+callback cwd missing dot threw TypeError undefined | Cannot read properties of null (reading 'isDirectory')
+promises number [threw TypeError ERR_INVALID_ARG_TYPE | The "patterns" argument must be of type string. Received type number (1)]
+promises array of number [threw TypeError ERR_INVALID_ARG_TYPE | The "patterns[1]" argument must be of type string. Received type number (1)]
+promises options [threw TypeError ERR_INVALID_ARG_TYPE | The "options" argument must be of type object. Received type string ('x')]
+promises exclude [threw TypeError ERR_INVALID_ARG_TYPE | The "options.exclude" property must be of type function or string[]. Received type number (1)]
+promises exclude item [threw TypeError ERR_INVALID_ARG_TYPE | The "options.exclude[1]" property must be of type string. Received type number (2)]
+promises cwd number [threw TypeError ERR_INVALID_ARG_TYPE | The "paths[0]" argument must be of type string. Received type number (5)]
+promises cwd number exclude [threw Error ERR_INTERNAL_ASSERTION | This is caused by either a bug in Node.js or incorrect usage of Node.js internals.
+Please open an issue with this stack trace at https://github.com/nodejs/node/issues
+]
+promises cwd missing []
+promises cwd missing dot [threw TypeError undefined | Cannot read properties of null (reading 'isDirectory')]
+no callback TypeError ERR_INVALID_ARG_TYPE | The "cb" argument must be of type function. Received undefined
+no callback options TypeError ERR_INVALID_ARG_TYPE | The "cb" argument must be of type function. Received undefined
+sync "**" [. dl f.js fl g.txt empty a a/e.js a/b a/b/c.js a/b/d.txt a/b/deep a/b/deep/i.js]
+sync "*" [a dl empty f.js fl g.txt]
+sync "**/*.js" [f.js a/e.js a/b/c.js a/b/deep/i.js]
+sync "a/**" [a a/e.js a/b a/b/c.js a/b/d.txt a/b/deep a/b/deep/i.js]
+sync "a/**/*.js" [a/e.js a/b/c.js a/b/deep/i.js]
+sync "a/*/c.js" [a/b/c.js]
+sync "*.js" [f.js]
+sync "*.JS" [f.js]
+sync "a/b/../e.js" [a/e.js]
+sync "a/b/deep/../*.js" [a/b/c.js]
+sync "a/**/.." [a . a/b]
+sync "a/b/**/.." [a/b a]
+sync "./a/*" [a/b a/e.js]
+sync "../g/f.js" [../g/f.js]
+sync "a/" [a]
+sync "a/b/" [a/b]
+sync "{a,f.js}" [a f.js]
+sync "a/b/*.{js,txt}" [a/b/c.js a/b/d.txt]
+sync "**/b" [a/b]
+sync "**/b/*" [a/b/c.js a/b/d.txt a/b/deep]
+sync "**/*.txt" [g.txt a/b/d.txt]
+sync "nope/*" []
+sync "nope" []
+sync "f.js" [f.js]
+sync "" []
+sync "." []
+sync ".." []
+sync ".hidden/*" [.hidden/h.js]
+sync "**/.dot.js" []
+sync "a/.*" [a/.dot.js]
+sync "a/[b-c]*" [a/b]
+sync "a/?.js" [a/e.js]
+sync "empty/**" [empty]
+sync ["a/*.js","f.js","a/*.js"] [f.js a/e.js]
+sync ["**/c.js","a/b/**"] [a/b/c.js a/b a/b/d.txt a/b/deep a/b/deep/i.js]
+sync "dl" [dl]
+sync "dl/*" [dl/b dl/e.js]
+sync "dl/**" [dl dl/e.js dl/b dl/b/c.js dl/b/d.txt dl/b/deep dl/b/deep/i.js]
+sync "**/c.js" [a/b/c.js]
+sync "fl" [fl]
+sync "fl/**" [fl]
+sync "*/c.js" []
+sync "*/b/*" [a/b/c.js a/b/d.txt a/b/deep]
+sync absolute [<dir>/a/e.js]
+sync absolute globstar [<dir>/a/b <dir>/a/b/c.js <dir>/a/b/d.txt <dir>/a/b/deep <dir>/a/b/deep/i.js]
+sync cwd a [e.js b/c.js b/deep/i.js]
+sync exclude [. dl f.js fl empty a a/e.js a/b a/b/c.js]
+sync exclude dir [. dl f.js fl g.txt empty a a/e.js]
+sync exclude types [DirentFromStats:g@<tmp>:d Dirent:dl@<dir>:l Dirent:fl@<dir>:l Dirent:g.txt@<dir>:f Dirent:empty@<dir>:d Dirent:a@<dir>:d Dirent:b@<dir>/a:d Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d]
+sync exclude fn [. dl f.js fl g.txt empty a a/e.js]
+sync exclude fn calls a a dl empty empty f.js fl g.txt b e.js
+sync exclude fn types [Dirent:f.js@<dir>:f Dirent:e.js@<dir>/a:f Dirent:c.js@<dir>/a/b:f]
+sync exclude fn types calls Dirent:a@<dir>:d Dirent:dl@<dir>:l Dirent:empty@<dir>:d Dirent:f.js@<dir>:f Dirent:fl@<dir>:l Dirent:g.txt@<dir>:f Dirent:b@<dir>/a:d Dirent:e.js@<dir>/a:f Dirent:c.js@<dir>/a/b:f Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d
+sync types [DirentFromStats:g@<tmp>:d Dirent:dl@<dir>:l Dirent:f.js@<dir>:f Dirent:fl@<dir>:l Dirent:g.txt@<dir>:f Dirent:empty@<dir>:d Dirent:a@<dir>:d Dirent:e.js@<dir>/a:f Dirent:b@<dir>/a:d Dirent:c.js@<dir>/a/b:f Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d Dirent:i.js@<dir>/a/b/deep:f]
+sync types names [DirentFromStats:f.js@<dir>:f DirentFromStats:a@<dir>:d DirentFromStats:e.js@<dir>/a:f DirentFromStats:c.js@<dir>/a/b:f]
+sync types links [DirentFromStats:dl@<dir>:l DirentFromStats:fl@<dir>:l Dirent:b@<dir>/dl:d Dirent:e.js@<dir>/dl:f]
+sync process cwd [g.txt a/b/d.txt]
+sync chdir exclude fn types [DirentFromStats:a@.:d DirentFromStats:e.js@a:f DirentFromStats:b@a:d DirentFromStats:c.js@a/b:f DirentFromStats:d.txt@a/b:f DirentFromStats:deep@a/b:d DirentFromStats:i.js@a/b/deep:f]
+sync chdir exclude fn types calls DirentFromStats:a@.:d Dirent:b@<dir>/a:d DirentFromStats:b@a:d Dirent:e.js@<dir>/a:f Dirent:c.js@<dir>/a/b:f Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d DirentFromStats:deep@a/b:d Dirent:i.js@<dir>/a/b/deep:f
+sync chdir other cwd exclude fn types [DirentFromStats:b@a:d DirentFromStats:c.js@a/b:f DirentFromStats:d.txt@a/b:f DirentFromStats:deep@a/b:d DirentFromStats:i.js@a/b/deep:f]
+sync chdir other cwd exclude fn types calls Dirent:c.js@<dir>/a/b:f Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d Dirent:i.js@<dir>/a/b/deep:f
+callback "**" [. dl f.js fl g.txt empty a a/e.js a/b a/b/c.js a/b/d.txt a/b/deep a/b/deep/i.js]
+callback "*" [a dl empty f.js fl g.txt]
+callback "**/*.js" [f.js a/e.js a/b/c.js a/b/deep/i.js]
+callback "a/**" [a a/e.js a/b a/b/c.js a/b/d.txt a/b/deep a/b/deep/i.js]
+callback "a/**/*.js" [a/e.js a/b/c.js a/b/deep/i.js]
+callback "a/*/c.js" [a/b/c.js]
+callback "*.js" [f.js]
+callback "*.JS" [f.js]
+callback "a/b/../e.js" [a/e.js]
+callback "a/b/deep/../*.js" [a/b/c.js]
+callback "a/**/.." [a . a/b]
+callback "a/b/**/.." [a/b a]
+callback "./a/*" [a/b a/e.js]
+callback "../g/f.js" [../g/f.js]
+callback "a/" [a]
+callback "a/b/" [a/b]
+callback "{a,f.js}" [a f.js]
+callback "a/b/*.{js,txt}" [a/b/c.js a/b/d.txt]
+callback "**/b" [a/b]
+callback "**/b/*" [a/b/c.js a/b/d.txt a/b/deep]
+callback "**/*.txt" [g.txt a/b/d.txt]
+callback "nope/*" []
+callback "nope" []
+callback "f.js" [f.js]
+callback "" []
+callback "." []
+callback ".." []
+callback ".hidden/*" [.hidden/h.js]
+callback "**/.dot.js" []
+callback "a/.*" [a/.dot.js]
+callback "a/[b-c]*" [a/b]
+callback "a/?.js" [a/e.js]
+callback "empty/**" [empty]
+callback ["a/*.js","f.js","a/*.js"] [f.js a/e.js]
+callback ["**/c.js","a/b/**"] [a/b/c.js a/b a/b/d.txt a/b/deep a/b/deep/i.js]
+callback "dl" [dl]
+callback "dl/*" [dl/b dl/e.js]
+callback "dl/**" [dl dl/e.js dl/b dl/b/c.js dl/b/d.txt dl/b/deep dl/b/deep/i.js]
+callback "**/c.js" [a/b/c.js]
+callback "fl" [fl]
+callback "fl/**" threw TypeError undefined | Cannot read properties of null (reading 'length')
+callback "*/c.js" []
+callback "*/b/*" [a/b/c.js a/b/d.txt a/b/deep]
+callback absolute [<dir>/a/e.js]
+callback absolute globstar [<dir>/a/b <dir>/a/b/c.js <dir>/a/b/d.txt <dir>/a/b/deep <dir>/a/b/deep/i.js]
+callback cwd a [e.js b/c.js b/deep/i.js]
+callback exclude [. dl f.js fl empty a a/e.js a/b a/b/c.js]
+callback exclude dir [. dl f.js fl g.txt empty a a/e.js]
+callback exclude types [DirentFromStats:g@<tmp>:d Dirent:dl@<dir>:l Dirent:fl@<dir>:l Dirent:g.txt@<dir>:f Dirent:empty@<dir>:d Dirent:a@<dir>:d Dirent:b@<dir>/a:d Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d]
+callback exclude fn [. dl f.js fl g.txt empty a a/e.js]
+callback exclude fn calls a a dl empty empty f.js fl g.txt b e.js
+callback exclude fn types [Dirent:f.js@<dir>:f Dirent:e.js@<dir>/a:f Dirent:c.js@<dir>/a/b:f]
+callback exclude fn types calls Dirent:a@<dir>:d Dirent:dl@<dir>:l Dirent:empty@<dir>:d Dirent:f.js@<dir>:f Dirent:fl@<dir>:l Dirent:g.txt@<dir>:f Dirent:b@<dir>/a:d Dirent:e.js@<dir>/a:f Dirent:c.js@<dir>/a/b:f Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d
+callback types [DirentFromStats:g@<tmp>:d Dirent:dl@<dir>:l Dirent:f.js@<dir>:f Dirent:fl@<dir>:l Dirent:g.txt@<dir>:f Dirent:empty@<dir>:d Dirent:a@<dir>:d Dirent:e.js@<dir>/a:f Dirent:b@<dir>/a:d Dirent:c.js@<dir>/a/b:f Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d Dirent:i.js@<dir>/a/b/deep:f]
+callback types names [DirentFromStats:f.js@<dir>:f DirentFromStats:a@<dir>:d DirentFromStats:e.js@<dir>/a:f DirentFromStats:c.js@<dir>/a/b:f]
+callback types links [DirentFromStats:dl@<dir>:l DirentFromStats:fl@<dir>:l Dirent:b@<dir>/dl:d Dirent:e.js@<dir>/dl:f]
+callback process cwd [g.txt a/b/d.txt]
+callback chdir exclude fn types [DirentFromStats:a@<dir>:d Dirent:e.js@<dir>/a:f Dirent:b@<dir>/a:d Dirent:c.js@<dir>/a/b:f Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d Dirent:i.js@<dir>/a/b/deep:f]
+callback chdir exclude fn types calls DirentFromStats:a@.:d Dirent:b@<dir>/a:d DirentFromStats:b@a:d Dirent:e.js@<dir>/a:f Dirent:c.js@<dir>/a/b:f Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d DirentFromStats:deep@a/b:d Dirent:i.js@<dir>/a/b/deep:f
+callback chdir other cwd exclude fn types [DirentFromStats:b@<dir>/a:d Dirent:c.js@<dir>/a/b:f Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d Dirent:i.js@<dir>/a/b/deep:f]
+callback chdir other cwd exclude fn types calls Dirent:c.js@<dir>/a/b:f Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d Dirent:i.js@<dir>/a/b/deep:f
+promises "**" [. dl f.js fl g.txt empty a a/e.js a/b a/b/c.js a/b/d.txt a/b/deep a/b/deep/i.js]
+promises "*" [a dl empty f.js fl g.txt]
+promises "**/*.js" [f.js a/e.js a/b/c.js a/b/deep/i.js]
+promises "a/**" [a a/e.js a/b a/b/c.js a/b/d.txt a/b/deep a/b/deep/i.js]
+promises "a/**/*.js" [a/e.js a/b/c.js a/b/deep/i.js]
+promises "a/*/c.js" [a/b/c.js]
+promises "*.js" [f.js]
+promises "*.JS" [f.js]
+promises "a/b/../e.js" [a/e.js]
+promises "a/b/deep/../*.js" [a/b/c.js]
+promises "a/**/.." [a . a/b]
+promises "a/b/**/.." [a/b a]
+promises "./a/*" [a/b a/e.js]
+promises "../g/f.js" [../g/f.js]
+promises "a/" [a]
+promises "a/b/" [a/b]
+promises "{a,f.js}" [a f.js]
+promises "a/b/*.{js,txt}" [a/b/c.js a/b/d.txt]
+promises "**/b" [a/b]
+promises "**/b/*" [a/b/c.js a/b/d.txt a/b/deep]
+promises "**/*.txt" [g.txt a/b/d.txt]
+promises "nope/*" []
+promises "nope" []
+promises "f.js" [f.js]
+promises "" []
+promises "." []
+promises ".." []
+promises ".hidden/*" [.hidden/h.js]
+promises "**/.dot.js" []
+promises "a/.*" [a/.dot.js]
+promises "a/[b-c]*" [a/b]
+promises "a/?.js" [a/e.js]
+promises "empty/**" [empty]
+promises ["a/*.js","f.js","a/*.js"] [f.js a/e.js]
+promises ["**/c.js","a/b/**"] [a/b/c.js a/b a/b/d.txt a/b/deep a/b/deep/i.js]
+promises "dl" [dl]
+promises "dl/*" [dl/b dl/e.js]
+promises "dl/**" [dl dl/e.js dl/b dl/b/c.js dl/b/d.txt dl/b/deep dl/b/deep/i.js]
+promises "**/c.js" [a/b/c.js]
+promises "fl" [fl]
+promises "fl/**" [fl threw TypeError undefined | Cannot read properties of null (reading 'length')]
+promises "*/c.js" []
+promises "*/b/*" [a/b/c.js a/b/d.txt a/b/deep]
+promises absolute [<dir>/a/e.js]
+promises absolute globstar [<dir>/a/b <dir>/a/b/c.js <dir>/a/b/d.txt <dir>/a/b/deep <dir>/a/b/deep/i.js]
+promises cwd a [e.js b/c.js b/deep/i.js]
+promises exclude [. dl f.js fl empty a a/e.js a/b a/b/c.js]
+promises exclude dir [. dl f.js fl g.txt empty a a/e.js]
+promises exclude types [DirentFromStats:g@<tmp>:d Dirent:dl@<dir>:l Dirent:fl@<dir>:l Dirent:g.txt@<dir>:f Dirent:empty@<dir>:d Dirent:a@<dir>:d Dirent:b@<dir>/a:d Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d]
+promises exclude fn [. dl f.js fl g.txt empty a a/e.js]
+promises exclude fn calls a a dl empty empty f.js fl g.txt b e.js
+promises exclude fn types [Dirent:f.js@<dir>:f Dirent:e.js@<dir>/a:f Dirent:c.js@<dir>/a/b:f]
+promises exclude fn types calls Dirent:a@<dir>:d Dirent:dl@<dir>:l Dirent:empty@<dir>:d Dirent:f.js@<dir>:f Dirent:fl@<dir>:l Dirent:g.txt@<dir>:f Dirent:b@<dir>/a:d Dirent:e.js@<dir>/a:f Dirent:c.js@<dir>/a/b:f Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d
+promises types [DirentFromStats:g@<tmp>:d Dirent:dl@<dir>:l Dirent:f.js@<dir>:f Dirent:fl@<dir>:l Dirent:g.txt@<dir>:f Dirent:empty@<dir>:d Dirent:a@<dir>:d Dirent:e.js@<dir>/a:f Dirent:b@<dir>/a:d Dirent:c.js@<dir>/a/b:f Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d Dirent:i.js@<dir>/a/b/deep:f]
+promises types names [DirentFromStats:f.js@<dir>:f DirentFromStats:a@<dir>:d DirentFromStats:e.js@<dir>/a:f DirentFromStats:c.js@<dir>/a/b:f]
+promises types links [DirentFromStats:dl@<dir>:l DirentFromStats:fl@<dir>:l Dirent:b@<dir>/dl:d Dirent:e.js@<dir>/dl:f]
+promises process cwd [g.txt a/b/d.txt]
+promises chdir exclude fn types [DirentFromStats:a@<dir>:d Dirent:e.js@<dir>/a:f Dirent:b@<dir>/a:d Dirent:c.js@<dir>/a/b:f Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d Dirent:i.js@<dir>/a/b/deep:f]
+promises chdir exclude fn types calls DirentFromStats:a@.:d Dirent:b@<dir>/a:d DirentFromStats:b@a:d Dirent:e.js@<dir>/a:f Dirent:c.js@<dir>/a/b:f Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d DirentFromStats:deep@a/b:d Dirent:i.js@<dir>/a/b/deep:f
+promises chdir other cwd exclude fn types [DirentFromStats:b@<dir>/a:d Dirent:c.js@<dir>/a/b:f Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d Dirent:i.js@<dir>/a/b/deep:f]
+promises chdir other cwd exclude fn types calls Dirent:c.js@<dir>/a/b:f Dirent:d.txt@<dir>/a/b:f Dirent:deep@<dir>/a/b:d Dirent:i.js@<dir>/a/b/deep:f
+generator [object AsyncGenerator] function function
+first {"value":".","done":false}
+return {"value":"r","done":true}
+after {"done":true}
+throw Error undefined | boom
+after throw {"done":true}
+done

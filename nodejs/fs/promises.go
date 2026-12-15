@@ -39,7 +39,7 @@ func (a *api) promisesList() []export {
 		{"access", 1, a.pAccess},
 		{"copyFile", 3, a.pCopyFile},
 		{"cp", 3, a.pCp},
-		{"glob", 2, a.notImplemented("fs.promises.glob()", "glob is not ported")},
+		{"glob", 2, nil}, // an async generator function, installPromisesGlob's
 		{"open", 3, func(c js.FunctionCall) (js.Value, error) {
 			return a.asyncFn(func() (js.Value, error) { return a.openHandle(c.Argument(0), c.Argument(1), c.Argument(2)) })
 		}},

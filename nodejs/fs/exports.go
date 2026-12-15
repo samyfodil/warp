@@ -15,13 +15,6 @@ type export struct {
 	fn     js.Func
 }
 
-func (a *api) notImplemented(name, why string) js.Func {
-	return func(js.FunctionCall) (js.Value, error) {
-		return js.Value{}, errors.Coded(a.r, "Error", "ERR_METHOD_NOT_IMPLEMENTED",
-			"The "+name+" method is not implemented: "+why)
-	}
-}
-
 func (a *api) exportList() []export {
 	return []export{
 		{"appendFile", 4, a.appendFile}, {"appendFileSync", 3, a.appendFileSync},
@@ -41,6 +34,7 @@ func (a *api) exportList() []export {
 		{"fsync", 2, a.fsync}, {"fsyncSync", 1, a.fsyncSync},
 		{"ftruncate", 1, a.ftruncate}, {"ftruncateSync", 1, a.ftruncateSync},
 		{"futimes", 4, a.futimes}, {"futimesSync", 3, a.futimesSync},
+		{"glob", 3, a.glob}, {"globSync", 2, a.globSync},
 		{"lchown", 4, a.lchown}, {"lchownSync", 3, a.lchownSync},
 		{"lchmod", 3, ifSymlink(a.lchmod)}, {"lchmodSync", 2, ifSymlink(a.lchmodSync)},
 		{"link", 3, a.link}, {"linkSync", 2, a.linkSync},
@@ -340,6 +334,9 @@ func (a *api) build(module js.Value) error {
 		return err
 	}
 	if err := a.installPromisesWatch(promises); err != nil {
+		return err
+	}
+	if err := a.installPromisesGlob(promises); err != nil {
 		return err
 	}
 	// promisify(opendir) is a `function`, not an async function

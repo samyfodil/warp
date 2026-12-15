@@ -697,12 +697,11 @@ func (a *api) installPromisesWatch(promises js.Value) error {
 			return gen, a.setGenArgs(gen, wdFilename, c.Argument(0), c.Argument(1))
 		}
 	}
-	// An async generator function: no constructor, its generators' prototype its own.
 	fn, err := r.NewScopedMethod(name, 1, body)
 	if err != nil {
 		return err
 	}
-	if err := fn.DefineDataProperty("prototype", proto, true, false, false); err != nil {
+	if err := asyncGeneratorFunction(r, fn, proto); err != nil {
 		return err
 	}
 	return promises.Set("watch", fn)
