@@ -688,7 +688,7 @@ func loadUtils(r *js.Runtime, module js.Value) error {
 		{"willEmitClose", 1, func(c js.FunctionCall) js.Value { return u.willEmitClose(a(c, 0)) }},
 		{"isTransformStream", 1, func(c js.FunctionCall) js.Value { return u.bool(u.isTransformStream(a(c, 0))) }},
 	} {
-		fn, err := r.NewScopedMethod(f.name, f.length, u.wrap(f.fn))
+		fn, err := goutil.ScopedFunction(r, f.name, f.length, u.wrap(f.fn))
 		if err != nil {
 			return err
 		}
@@ -696,7 +696,7 @@ func loadUtils(r *js.Runtime, module js.Value) error {
 			return err
 		}
 	}
-	isIterable, err := r.NewScopedMethod("isIterable", 2, func(c js.FunctionCall) (js.Value, error) {
+	isIterable, err := goutil.ScopedFunction(r, "isIterable", 2, func(c js.FunctionCall) (js.Value, error) {
 		u.err = nil
 		ok, err := u.isIterable(c.Argument(0), c.Argument(1))
 		u.err = nil

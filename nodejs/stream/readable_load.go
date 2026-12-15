@@ -3,6 +3,7 @@ package stream
 import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/events"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/require"
 )
@@ -126,7 +127,15 @@ func (m *readableMod) getters(proto js.Value) error {
 		{"destroyed", bitGetter("destroyed", kDestroyed, &f), setState("destroyed", false)},
 		{"readableEnded", bitGetter("endEmitted", rEndEmitted, &f), nil},
 	} {
-		get, err := r.NewLentMethod("get", 0, g.get)
+		// node writes these accessors as `get: function()`, the others as `get()` methods.
+		accessor := r.NewLentMethod
+		switch g.name {
+		case "readableAborted", "readableBuffer", "readableDidRead", "readableFlowing", "readableHighWaterMark":
+			accessor = func(name string, length int, fn js.Func) (js.Value, error) {
+				return goutil.LentFunction(r, name, length, fn)
+			}
+		}
+		get, err := accessor("get", 0, g.get)
 		if err != nil {
 			return err
 		}
@@ -137,7 +146,7 @@ func (m *readableMod) getters(proto js.Value) error {
 		}
 		var set js.Value
 		if g.set != nil {
-			if set, err = r.NewLentMethod("set", 1, g.set); err != nil {
+			if set, err = accessor("set", 1, g.set); err != nil {
 				return err
 			}
 		}
@@ -549,7 +558,7 @@ func newReadable(r *js.Runtime) (*readableMod, error) {
 		return nil, err
 	}
 	for _, x := range methods {
-		fn, err := r.NewLentMethod("", x.length, x.fn)
+		fn, err := goutil.LentFunction(r, "", x.length, x.fn)
 		if err != nil {
 			return nil, err
 		}
@@ -612,7 +621,11 @@ func newReadable(r *js.Runtime) (*readableMod, error) {
 		}},
 		{"wrap", 2, func(c js.FunctionCall) (js.Value, error) { return m.wrapStatic(c.Argument(0), c.Argument(1)) }},
 	} {
-		fn, err := r.NewLentMethod("", s.length, s.fn)
+		name := ""
+		if s.name == "_fromList" {
+			name = "fromList"
+		}
+		fn, err := goutil.LentFunction(r, name, s.length, s.fn)
 		if err != nil {
 			return nil, err
 		}

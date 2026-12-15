@@ -2,6 +2,7 @@ package stream
 
 import (
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/goutil"
 )
 
 // ReadableState bits beyond the shared ones (readable.js), in its bits field.
@@ -304,16 +305,17 @@ func (m *readableMod) stateAccessors(proto js.Value) error {
 		{"multiAwaitDrain", bit(rMultiAwaitDrain)}, {"readingMore", bit(rReadingMore)},
 		{"dataEmitted", bit(rDataEmitted)},
 		{"errored", held(kErrored, rfErrored)},
-		{"decoder", held(rDecoder, rfDecoder)},
-		{"encoding", held(rEncoding, rfEncoding)},
 		{"defaultEncoding", acc{
 			get: func(v rs) (js.Value, error) { return v.defaultEncoding(), nil },
 			set: func(v rs, x js.Value) error { return v.setDefaultEncoding(x) },
 		}},
+		{"decoder", held(rDecoder, rfDecoder)},
+		{"encoding", held(rEncoding, rfEncoding)},
 		{"flowing", acc{
 			get: func(v rs) (js.Value, error) { return v.flowing(), nil },
 			set: func(v rs, x js.Value) error { v.setFlowing(x); return nil },
 		}},
+		{"pipesCount", acc{get: func(v rs) (js.Value, error) { return v.field(rfPipes).Get("length") }}},
 		{"paused", acc{
 			get: func(v rs) (js.Value, error) { return r.Bool(v.has(rPaused)), nil },
 			set: func(v rs, x js.Value) error {
@@ -327,7 +329,6 @@ func (m *readableMod) stateAccessors(proto js.Value) error {
 				return nil
 			},
 		}},
-		{"pipesCount", acc{get: func(v rs) (js.Value, error) { return v.field(rfPipes).Get("length") }}},
 		{"highWaterMark", num(rfHWM)}, {"length", num(rfLength)}, {"bufferIndex", num(rfBufferIndex)},
 		{"buffer", val(rfBuffer)}, {"pipes", val(rfPipes)}, {"awaitDrainWriters", val(rfAwaitDrain)},
 		{m.u.symbol("kState"), acc{
@@ -344,17 +345,13 @@ func (m *readableMod) stateAccessors(proto js.Value) error {
 	}
 	for _, a := range accs {
 		a := a
-		name := ""
-		if s, ok := a.key.(string); ok {
-			name = s
-		}
-		get, err := r.NewLentMethod("get "+name, 0, func(c js.FunctionCall) (js.Value, error) { return a.get(newRS(m, c.This)) })
+		get, err := r.NewLentMethod("get", 0, func(c js.FunctionCall) (js.Value, error) { return a.get(newRS(m, c.This)) })
 		if err != nil {
 			return err
 		}
 		var set js.Value
 		if a.set != nil {
-			if set, err = r.NewLentMethod("set "+name, 1, func(c js.FunctionCall) (js.Value, error) {
+			if set, err = r.NewLentMethod("set", 1, func(c js.FunctionCall) (js.Value, error) {
 				return js.Value{}, a.set(newRS(m, c.This), c.Argument(0))
 			}); err != nil {
 				return err
@@ -364,7 +361,7 @@ func (m *readableMod) stateAccessors(proto js.Value) error {
 			return err
 		}
 	}
-	onConstructed, err := r.NewLentMethod("onConstructed", 1, func(c js.FunctionCall) (js.Value, error) {
+	onConstructed, err := goutil.LentFunction(r, "onConstructed", 1, func(c js.FunctionCall) (js.Value, error) {
 		v := newRS(m, c.This)
 		if v.has(rNeedReadable) {
 			return js.Value{}, m.maybeReadMore(c.Argument(0), v)

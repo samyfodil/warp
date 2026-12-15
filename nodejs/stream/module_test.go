@@ -25,6 +25,10 @@ func TestReadableState(t *testing.T) { nodetest.Check(t, "testdata/readable_stat
 func TestWritableState(t *testing.T) { nodetest.Check(t, "testdata/writable_state.js", nil) }
 func TestDuplexState(t *testing.T)   { nodetest.Check(t, "testdata/duplex_state.js", nil) }
 
+// Every export, class static and prototype property, and each function's name, length, own keys and
+// constructibility.
+func TestShape(t *testing.T) { nodetest.Check(t, "testdata/shape.js", nil) }
+
 // _undestroy on readable, writable and one-sided duplex streams, before and after a destroy, and on
 // plain-object states.
 //

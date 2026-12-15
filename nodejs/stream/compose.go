@@ -236,11 +236,11 @@ func newCompose(r *js.Runtime) (*composeMod, error) {
 	if err := m.duplexifyClass(); err != nil {
 		return nil, err
 	}
-	compose, err := r.NewScopedMethod("compose", 0, m.composeCall)
+	compose, err := goutil.ScopedFunction(r, "compose", 0, m.composeCall)
 	if err != nil {
 		return nil, err
 	}
-	duplexify, err := r.NewScopedMethod("duplexify", 2, func(c js.FunctionCall) (js.Value, error) {
+	duplexify, err := goutil.ScopedFunction(r, "duplexify", 2, func(c js.FunctionCall) (js.Value, error) {
 		return m.duplexifyOf(c.Argument(0), c.Argument(1))
 	})
 	if err != nil {

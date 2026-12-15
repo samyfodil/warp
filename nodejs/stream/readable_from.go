@@ -3,6 +3,7 @@ package stream
 import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -602,7 +603,7 @@ func loadFrom(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	from, err := r.NewScopedMethod("from", 3, func(c js.FunctionCall) (js.Value, error) {
+	from, err := goutil.ScopedFunction(r, "from", 3, func(c js.FunctionCall) (js.Value, error) {
 		return m.from(c.Argument(0), c.Argument(1), c.Argument(2))
 	})
 	if err != nil {

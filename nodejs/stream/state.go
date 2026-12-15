@@ -6,6 +6,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -124,7 +125,7 @@ func loadState(r *js.Runtime, module js.Value) error {
 		length int
 		fn     js.Func
 	}{{"getHighWaterMark", 4, h.get}, {"getDefaultHighWaterMark", 1, h.getDefault}, {"setDefaultHighWaterMark", 2, h.setDefault}} {
-		fn, err := r.NewScopedMethod(f.name, f.length, f.fn)
+		fn, err := goutil.ScopedFunction(r, f.name, f.length, f.fn)
 		if err != nil {
 			return err
 		}

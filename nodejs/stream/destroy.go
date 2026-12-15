@@ -4,6 +4,7 @@ import (
 	stderrors "errors"
 
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -827,7 +828,7 @@ func loadDestroy(r *js.Runtime, module js.Value) error {
 			return js.Value{}, d.errorOrDestroy(c.Argument(0), c.Argument(1), c.Argument(2).ToBoolean())
 		}},
 	} {
-		fn, err := r.NewScopedMethod(f.name, f.length, f.fn)
+		fn, err := goutil.ScopedFunction(r, f.name, f.length, f.fn)
 		if err != nil {
 			return err
 		}

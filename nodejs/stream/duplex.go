@@ -2,6 +2,7 @@ package stream
 
 import (
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -637,7 +638,7 @@ func newDuplex(r *js.Runtime) (*duplexMod, error) {
 		{"toWeb", 1, func(a *adaptersMod, c js.FunctionCall) (js.Value, error) { return a.duplexToWeb(c.Argument(0)) }},
 	} {
 		fn := s.fn
-		static, err := r.NewLentMethod("", s.length, func(c js.FunctionCall) (js.Value, error) {
+		static, err := goutil.LentFunction(r, "", s.length, func(c js.FunctionCall) (js.Value, error) {
 			a, err := adaptersOf(r)
 			if err != nil {
 				return js.Value{}, err
@@ -651,7 +652,7 @@ func newDuplex(r *js.Runtime) (*duplexMod, error) {
 			return nil, err
 		}
 	}
-	from, err := r.NewLentMethod("", 1, func(c js.FunctionCall) (js.Value, error) {
+	from, err := goutil.LentFunction(r, "", 1, func(c js.FunctionCall) (js.Value, error) {
 		duplexify, err := builtin.Require(r, "internal/streams/duplexify")
 		if err != nil {
 			return js.Value{}, err
@@ -693,13 +694,13 @@ func (m *duplexMod) transformSetup() error {
 	if err := tctor.SetPrototype(m.ctor); err != nil {
 		return err
 	}
-	final, err := r.NewLentMethod("final", 1, func(c js.FunctionCall) (js.Value, error) {
+	final, err := goutil.LentFunction(r, "final", 1, func(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, m.finalFlush(c.This, c.Argument(0), true)
 	})
 	if err != nil {
 		return err
 	}
-	prefinish, err := r.NewLentMethod("prefinish", 0, func(c js.FunctionCall) (js.Value, error) {
+	prefinish, err := goutil.LentFunction(r, "prefinish", 0, func(c js.FunctionCall) (js.Value, error) {
 		f, err := c.This.Get("_final")
 		if err != nil || f.StrictEquals(m.final) {
 			return js.Value{}, err
@@ -726,7 +727,7 @@ func (m *duplexMod) transformSetup() error {
 		{"_write", 3, m.transformWrite},
 		{"_read", 0, m.transformRead},
 	} {
-		fn, err := r.NewLentMethod("", x.length, x.fn)
+		fn, err := goutil.LentFunction(r, "", x.length, x.fn)
 		if err != nil {
 			return err
 		}
@@ -756,7 +757,7 @@ func (m *duplexMod) transformSetup() error {
 	if err := pctor.SetPrototype(tctor); err != nil {
 		return err
 	}
-	passTransform, err := r.NewLentMethod("", 3, func(c js.FunctionCall) (js.Value, error) {
+	passTransform, err := goutil.LentFunction(r, "", 3, func(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, m.wm.call(c.Argument(2), m.u.null(), c.Argument(0))
 	})
 	if err != nil {
@@ -804,7 +805,7 @@ func (m *duplexMod) lazyTransform() (js.Value, error) {
 		return js.Value{}, err
 	}
 	for _, name := range []string{"_readableState", "_writableState"} {
-		get, err := r.NewLentMethod("", 0, func(c js.FunctionCall) (js.Value, error) {
+		get, err := goutil.LentFunction(r, "", 0, func(c js.FunctionCall) (js.Value, error) {
 			options, err := c.This.Get("_options")
 			if err != nil {
 				return js.Value{}, err
@@ -824,7 +825,7 @@ func (m *duplexMod) lazyTransform() (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		set, err := r.NewLentMethod("", 1, func(c js.FunctionCall) (js.Value, error) {
+		set, err := goutil.LentFunction(r, "", 1, func(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, c.This.DefineDataProperty(name, c.Argument(0), true, true, true)
 		})
 		if err != nil {

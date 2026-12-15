@@ -3,6 +3,7 @@ package stream
 import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/events"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/require"
 )
@@ -348,21 +349,21 @@ func loadLegacy(r *js.Runtime, module js.Value) error {
 	if err := l.pipeTemplates(); err != nil {
 		return err
 	}
-	pipe, err := r.NewScopedMethod("", 2, l.pipeMethod)
+	pipe, err := goutil.ScopedFunction(r, "", 2, l.pipeMethod)
 	if err != nil {
 		return err
 	}
 	if err := proto.Set("pipe", pipe); err != nil {
 		return err
 	}
-	eventNames, err := r.NewScopedMethod("eventNames", 0, l.eventNames)
+	eventNames, err := goutil.ScopedFunction(r, "eventNames", 0, l.eventNames)
 	if err != nil {
 		return err
 	}
 	if err := proto.Set("eventNames", eventNames); err != nil {
 		return err
 	}
-	prepend, err := r.NewScopedMethod("prependListener", 3, func(c js.FunctionCall) (js.Value, error) {
+	prepend, err := goutil.ScopedFunction(r, "prependListener", 3, func(c js.FunctionCall) (js.Value, error) {
 		return l.prependListener(c.Argument(0), c.Argument(1), c.Argument(2))
 	})
 	if err != nil {

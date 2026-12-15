@@ -3,6 +3,7 @@ package stream
 import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/webstreams"
 )
@@ -991,13 +992,13 @@ func loadEOS(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	m.abortError, m.prematureClose, m.emptyObject, m.nop = m.abortError.Keep(), m.prematureClose.Keep(), m.emptyObject.Keep(), nop.Keep()
-	eos, err := r.NewScopedMethod("eos", 3, func(c js.FunctionCall) (js.Value, error) {
+	eos, err := goutil.ScopedFunction(r, "eos", 3, func(c js.FunctionCall) (js.Value, error) {
 		return m.eos(c.Argument(0), c.Argument(1), c.Argument(2), len(c.Arguments) == 2)
 	})
 	if err != nil {
 		return err
 	}
-	finished, err := r.NewScopedMethod("finished", 2, m.finished)
+	finished, err := goutil.ScopedFunction(r, "finished", 2, m.finished)
 	if err != nil {
 		return err
 	}

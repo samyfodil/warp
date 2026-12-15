@@ -1,0 +1,266 @@
+stream fn "Stream"/1 new [length,name,prototype,isDestroyed,isDisturbed,isErrored,isReadable,isWritable,Readable,Writable,Duplex,Transform,PassThrough,duplexPair,pipeline,addAbortSignal,finished,destroy,compose,setDefaultHighWaterMark,getDefaultHighWaterMark,promises,Stream,_isArrayBufferView,_isUint8Array,_uint8ArrayToBuffer]
+  length --c number
+  name --c string
+  prototype -w- object
+  isDestroyed ewc fn "isDestroyed"/1 new [length,name,prototype]
+  isDisturbed ewc fn "isDisturbed"/1 new [length,name,prototype]
+  isErrored ewc fn "isErrored"/1 new [length,name,prototype]
+  isReadable ewc fn "isReadable"/1 new [length,name,prototype]
+  isWritable ewc fn "isWritable"/1 new [length,name,prototype]
+  Readable ewc fn "Readable"/1 new [length,name,prototype,ReadableState,_fromList,from,fromWeb,toWeb,wrap]
+  Writable ewc fn "Writable"/1 new [length,name,prototype,WritableState,fromWeb,toWeb,Symbol(Symbol.hasInstance)]
+  Duplex ewc fn "Duplex"/1 new [length,name,prototype,fromWeb,toWeb,from]
+  Transform ewc fn "Transform"/1 new [length,name,prototype]
+  PassThrough ewc fn "PassThrough"/1 new [length,name,prototype]
+  duplexPair ewc fn "duplexPair"/1 new [length,name,prototype]
+  pipeline ewc fn "pipeline"/0 new [length,name,prototype,Symbol(nodejs.util.promisify.custom)]
+  addAbortSignal ewc fn "addAbortSignal"/2 new [length,name,prototype]
+  finished ewc fn "eos"/3 new [length,name,prototype,finished,Symbol(nodejs.util.promisify.custom)]
+  destroy ewc fn "destroyer"/2 new [length,name,prototype]
+  compose ewc fn "compose"/0 new [length,name,prototype]
+  setDefaultHighWaterMark ewc fn "setDefaultHighWaterMark"/2 new [length,name,prototype]
+  getDefaultHighWaterMark ewc fn "getDefaultHighWaterMark"/1 new [length,name,prototype]
+  promises ec get fn "get"/0 [length,name] set undefined
+  Stream ewc fn "Stream"/1 new [length,name,prototype,isDestroyed,isDisturbed,isErrored,isReadable,isWritable,Readable,Writable,Duplex,Transform,PassThrough,duplexPair,pipeline,addAbortSignal,finished,destroy,compose,setDefaultHighWaterMark,getDefaultHighWaterMark,promises,Stream,_isArrayBufferView,_isUint8Array,_uint8ArrayToBuffer]
+  _isArrayBufferView ewc fn "isView"/1 [length,name]
+  _isUint8Array ewc fn "isUint8Array"/1 new [length,name,prototype]
+  _uint8ArrayToBuffer ewc fn "_uint8ArrayToBuffer"/1 new [length,name,prototype]
+Stream statics
+  length --c number
+  name --c string
+  prototype -w- object
+  isDestroyed ewc fn "isDestroyed"/1 new [length,name,prototype]
+  isDisturbed ewc fn "isDisturbed"/1 new [length,name,prototype]
+  isErrored ewc fn "isErrored"/1 new [length,name,prototype]
+  isReadable ewc fn "isReadable"/1 new [length,name,prototype]
+  isWritable ewc fn "isWritable"/1 new [length,name,prototype]
+  Readable ewc fn "Readable"/1 new [length,name,prototype,ReadableState,_fromList,from,fromWeb,toWeb,wrap]
+  Writable ewc fn "Writable"/1 new [length,name,prototype,WritableState,fromWeb,toWeb,Symbol(Symbol.hasInstance)]
+  Duplex ewc fn "Duplex"/1 new [length,name,prototype,fromWeb,toWeb,from]
+  Transform ewc fn "Transform"/1 new [length,name,prototype]
+  PassThrough ewc fn "PassThrough"/1 new [length,name,prototype]
+  duplexPair ewc fn "duplexPair"/1 new [length,name,prototype]
+  pipeline ewc fn "pipeline"/0 new [length,name,prototype,Symbol(nodejs.util.promisify.custom)]
+  addAbortSignal ewc fn "addAbortSignal"/2 new [length,name,prototype]
+  finished ewc fn "eos"/3 new [length,name,prototype,finished,Symbol(nodejs.util.promisify.custom)]
+  destroy ewc fn "destroyer"/2 new [length,name,prototype]
+  compose ewc fn "compose"/0 new [length,name,prototype]
+  setDefaultHighWaterMark ewc fn "setDefaultHighWaterMark"/2 new [length,name,prototype]
+  getDefaultHighWaterMark ewc fn "getDefaultHighWaterMark"/1 new [length,name,prototype]
+  promises ec get fn "get"/0 [length,name] set undefined
+  Stream ewc fn "Stream"/1 new [length,name,prototype,isDestroyed,isDisturbed,isErrored,isReadable,isWritable,Readable,Writable,Duplex,Transform,PassThrough,duplexPair,pipeline,addAbortSignal,finished,destroy,compose,setDefaultHighWaterMark,getDefaultHighWaterMark,promises,Stream,_isArrayBufferView,_isUint8Array,_uint8ArrayToBuffer]
+  _isArrayBufferView ewc fn "isView"/1 [length,name]
+  _isUint8Array ewc fn "isUint8Array"/1 new [length,name,prototype]
+  _uint8ArrayToBuffer ewc fn "_uint8ArrayToBuffer"/1 new [length,name,prototype]
+Stream prototype EventEmitter
+  constructor -wc fn "Stream"/1 new [length,name,prototype,isDestroyed,isDisturbed,isErrored,isReadable,isWritable,Readable,Writable,Duplex,Transform,PassThrough,duplexPair,pipeline,addAbortSignal,finished,destroy,compose,setDefaultHighWaterMark,getDefaultHighWaterMark,promises,Stream,_isArrayBufferView,_isUint8Array,_uint8ArrayToBuffer]
+  pipe ewc fn ""/2 new [length,name,prototype]
+  eventNames ewc fn "eventNames"/0 new [length,name,prototype]
+Readable statics
+  length --c number
+  name --c string
+  prototype -w- object
+  ReadableState ewc fn "ReadableState"/3 new [length,name,prototype]
+  _fromList ewc fn "fromList"/2 new [length,name,prototype]
+  from ewc fn ""/2 new [length,name,prototype]
+  fromWeb ewc fn ""/2 new [length,name,prototype]
+  toWeb ewc fn ""/2 new [length,name,prototype]
+  wrap ewc fn ""/2 new [length,name,prototype]
+Readable prototype Stream
+  constructor -wc fn "Readable"/1 new [length,name,prototype,ReadableState,_fromList,from,fromWeb,toWeb,wrap]
+  destroy ewc fn "destroy"/2 new [length,name,prototype]
+  _undestroy ewc fn "undestroy"/0 new [length,name,prototype]
+  _destroy ewc fn ""/2 new [length,name,prototype]
+  push ewc fn ""/2 new [length,name,prototype]
+  unshift ewc fn ""/2 new [length,name,prototype]
+  isPaused ewc fn ""/0 new [length,name,prototype]
+  setEncoding ewc fn ""/1 new [length,name,prototype]
+  read ewc fn ""/1 new [length,name,prototype]
+  _read ewc fn ""/1 new [length,name,prototype]
+  pipe ewc fn ""/2 new [length,name,prototype]
+  unpipe ewc fn ""/1 new [length,name,prototype]
+  on ewc fn ""/2 new [length,name,prototype]
+  addListener ewc fn ""/2 new [length,name,prototype]
+  removeListener ewc fn ""/2 new [length,name,prototype]
+  off ewc fn ""/2 new [length,name,prototype]
+  removeAllListeners ewc fn ""/1 new [length,name,prototype]
+  resume ewc fn ""/0 new [length,name,prototype]
+  pause ewc fn ""/0 new [length,name,prototype]
+  wrap ewc fn ""/1 new [length,name,prototype]
+  iterator ewc fn ""/1 new [length,name,prototype]
+  readable -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  readableDidRead -- get fn "get"/0 new [length,name,prototype] set undefined
+  readableAborted -- get fn "get"/0 new [length,name,prototype] set undefined
+  readableHighWaterMark -- get fn "get"/0 new [length,name,prototype] set undefined
+  readableBuffer -- get fn "get"/0 new [length,name,prototype] set undefined
+  readableFlowing -- get fn "get"/0 new [length,name,prototype] set fn "set"/1 new [length,name,prototype]
+  readableLength -- get fn "get"/0 [length,name] set undefined
+  readableObjectMode -- get fn "get"/0 [length,name] set undefined
+  readableEncoding -- get fn "get"/0 [length,name] set undefined
+  errored -- get fn "get"/0 [length,name] set undefined
+  closed -- get fn "get"/0 [length,name] set undefined
+  destroyed -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  readableEnded -- get fn "get"/0 [length,name] set undefined
+  drop -wc fn "drop"/1 new [length,name,prototype]
+  filter -wc fn "filter"/2 new [length,name,prototype]
+  flatMap -wc fn "flatMap"/2 new [length,name,prototype]
+  map -wc fn "map"/2 new [length,name,prototype]
+  take -wc fn "take"/1 new [length,name,prototype]
+  compose -wc fn "compose"/2 new [length,name,prototype]
+  every -wc fn "every"/1 new [length,name,prototype]
+  forEach -wc fn "forEach"/2 new [length,name,prototype]
+  reduce -wc fn "reduce"/3 new [length,name,prototype]
+  toArray -wc fn "toArray"/1 new [length,name,prototype]
+  some -wc fn "some"/1 new [length,name,prototype]
+  find -wc fn "find"/2 new [length,name,prototype]
+  Symbol(nodejs.rejection) ewc fn ""/1 new [length,name,prototype]
+  Symbol(Symbol.asyncDispose) ewc fn ""/0 new [length,name,prototype]
+  Symbol(Symbol.asyncIterator) ewc fn ""/0 new [length,name,prototype]
+Writable statics
+  length --c number
+  name --c string
+  prototype -w- object
+  WritableState ewc fn "WritableState"/3 new [length,name,prototype]
+  fromWeb ewc fn ""/2 new [length,name,prototype]
+  toWeb ewc fn ""/1 new [length,name,prototype]
+  Symbol(Symbol.hasInstance) --- fn "value"/1 new [length,name,prototype]
+Writable prototype Stream
+  constructor -wc fn "Writable"/1 new [length,name,prototype,WritableState,fromWeb,toWeb,Symbol(Symbol.hasInstance)]
+  pipe ewc fn ""/0 new [length,name,prototype]
+  write ewc fn ""/3 new [length,name,prototype]
+  cork ewc fn ""/0 new [length,name,prototype]
+  uncork ewc fn ""/0 new [length,name,prototype]
+  setDefaultEncoding ewc fn "setDefaultEncoding"/1 new [length,name,prototype]
+  _write ewc fn ""/3 new [length,name,prototype]
+  _writev ewc null
+  end ewc fn ""/3 new [length,name,prototype]
+  closed -- get fn "get"/0 [length,name] set undefined
+  destroyed -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  writable -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  writableFinished -- get fn "get"/0 [length,name] set undefined
+  writableObjectMode -- get fn "get"/0 [length,name] set undefined
+  writableBuffer -- get fn "get"/0 [length,name] set undefined
+  writableEnded -- get fn "get"/0 [length,name] set undefined
+  writableNeedDrain -- get fn "get"/0 [length,name] set undefined
+  writableHighWaterMark -- get fn "get"/0 [length,name] set undefined
+  writableCorked -- get fn "get"/0 [length,name] set undefined
+  writableLength -- get fn "get"/0 [length,name] set undefined
+  errored -- get fn "get"/0 [length,name] set undefined
+  writableAborted -- get fn "get"/0 new [length,name,prototype] set undefined
+  destroy ewc fn ""/2 new [length,name,prototype]
+  _undestroy ewc fn "undestroy"/0 new [length,name,prototype]
+  _destroy ewc fn ""/2 new [length,name,prototype]
+  Symbol(nodejs.rejection) ewc fn ""/1 new [length,name,prototype]
+  Symbol(Symbol.asyncDispose) ewc fn ""/0 new [length,name,prototype]
+Duplex statics
+  length --c number
+  name --c string
+  prototype -w- object
+  fromWeb ewc fn ""/2 new [length,name,prototype]
+  toWeb ewc fn ""/1 new [length,name,prototype]
+  from ewc fn ""/1 new [length,name,prototype]
+Duplex prototype Readable
+  constructor -wc fn "Duplex"/1 new [length,name,prototype,fromWeb,toWeb,from]
+  write ewc fn ""/3 new [length,name,prototype]
+  cork ewc fn ""/0 new [length,name,prototype]
+  uncork ewc fn ""/0 new [length,name,prototype]
+  setDefaultEncoding ewc fn "setDefaultEncoding"/1 new [length,name,prototype]
+  _write ewc fn ""/3 new [length,name,prototype]
+  _writev ewc null
+  end ewc fn ""/3 new [length,name,prototype]
+  destroy ewc fn ""/2 new [length,name,prototype]
+  writable -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  writableHighWaterMark -- get fn "get"/0 [length,name] set undefined
+  writableObjectMode -- get fn "get"/0 [length,name] set undefined
+  writableBuffer -- get fn "get"/0 [length,name] set undefined
+  writableLength -- get fn "get"/0 [length,name] set undefined
+  writableFinished -- get fn "get"/0 [length,name] set undefined
+  writableCorked -- get fn "get"/0 [length,name] set undefined
+  writableEnded -- get fn "get"/0 [length,name] set undefined
+  writableNeedDrain -- get fn "get"/0 [length,name] set undefined
+  destroyed -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+Transform statics
+  length --c number
+  name --c string
+  prototype -w- object
+Transform prototype Duplex
+  constructor -wc fn "Transform"/1 new [length,name,prototype]
+  _final ewc fn "final"/1 new [length,name,prototype]
+  _transform ewc fn ""/3 new [length,name,prototype]
+  _write ewc fn ""/3 new [length,name,prototype]
+  _read ewc fn ""/0 new [length,name,prototype]
+PassThrough statics
+  length --c number
+  name --c string
+  prototype -w- object
+PassThrough prototype Transform
+  constructor -wc fn "PassThrough"/1 new [length,name,prototype]
+  _transform ewc fn ""/3 new [length,name,prototype]
+ReadableState statics
+  length --c number
+  name --c string
+  prototype -w- object
+ReadableState prototype Object
+  constructor -wc fn "ReadableState"/3 new [length,name,prototype]
+  objectMode -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  ended -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  endEmitted -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  reading -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  constructed -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  sync -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  needReadable -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  emittedReadable -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  readableListening -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  resumeScheduled -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  errorEmitted -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  emitClose -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  autoDestroy -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  destroyed -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  closed -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  closeEmitted -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  multiAwaitDrain -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  readingMore -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  dataEmitted -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  errored -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  defaultEncoding -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  decoder -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  encoding -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  flowing -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  pipesCount -- get fn "get"/0 [length,name] set undefined
+  paused -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  Symbol(kOnConstructed) ewc fn "onConstructed"/1 new [length,name,prototype]
+WritableState statics
+  length --c number
+  name --c string
+  prototype -w- object
+WritableState prototype Object
+  constructor -wc fn "WritableState"/3 new [length,name,prototype]
+  objectMode -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  finalCalled -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  needDrain -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  ending -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  ended -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  finished -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  destroyed -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  decodeStrings -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  writing -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  sync -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  bufferProcessing -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  constructed -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  prefinished -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  errorEmitted -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  emitClose -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  autoDestroy -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  closed -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  closeEmitted -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  allBuffers -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  allNoop -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  errored -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  writable -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  defaultEncoding -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  writecb -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  afterWriteTickInfo -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  buffered -- get fn "get"/0 [length,name] set fn "set"/1 [length,name]
+  getBuffer ewc fn "getBuffer"/0 new [length,name,prototype]
+  bufferedRequestCount -- get fn "get"/0 [length,name] set undefined
+  Symbol(kOnConstructed) ewc fn "onConstructed"/1 new [length,name,prototype]

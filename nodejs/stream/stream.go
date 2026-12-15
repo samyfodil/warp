@@ -2,6 +2,7 @@ package stream
 
 import (
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -190,7 +191,7 @@ func loadStream(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	toBuffer, err := r.NewScopedMethod("_uint8ArrayToBuffer", 1, func(c js.FunctionCall) (js.Value, error) {
+	toBuffer, err := goutil.ScopedFunction(r, "_uint8ArrayToBuffer", 1, func(c js.FunctionCall) (js.Value, error) {
 		chunk := c.Argument(0)
 		var args [3]js.Value
 		for i, name := range []string{"buffer", "byteOffset", "byteLength"} {
@@ -313,7 +314,7 @@ func loadPromises(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	pipeline, err := r.NewScopedMethod("pipeline", 0, func(c js.FunctionCall) (js.Value, error) {
+	pipeline, err := goutil.ScopedFunction(r, "pipeline", 0, func(c js.FunctionCall) (js.Value, error) {
 		streams, err := r.NewArray(c.Arguments...)
 		if err != nil {
 			return js.Value{}, err

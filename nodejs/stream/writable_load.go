@@ -2,6 +2,7 @@ package stream
 
 import (
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/require"
 )
@@ -141,7 +142,14 @@ func (m *writableMod) getters(proto js.Value) error {
 			return r.Bool(b&(wHasWritable|wWritable) != wHasWritable && b&(kDestroyed|kErrored) != 0 && b&wFinished == 0), nil
 		}, nil},
 	} {
-		get, err := r.NewLentMethod("get "+g.name, 0, g.get)
+		var get js.Value
+		var err error
+		// node's writableAborted getter is a `get: function()`, the others are `get()` methods.
+		if g.name == "writableAborted" {
+			get, err = goutil.LentFunction(r, "get", 0, g.get)
+		} else {
+			get, err = r.NewLentMethod("get", 0, g.get)
+		}
 		if err != nil {
 			return err
 		}
@@ -152,7 +160,7 @@ func (m *writableMod) getters(proto js.Value) error {
 		}
 		var set js.Value
 		if g.set != nil {
-			if set, err = r.NewLentMethod("set "+g.name, 1, g.set); err != nil {
+			if set, err = r.NewLentMethod("set", 1, g.set); err != nil {
 				return err
 			}
 		}
@@ -245,7 +253,7 @@ func newWritable(r *js.Runtime) (*writableMod, error) {
 			return nil, err
 		}
 	}
-	nop, err := r.NewLentMethod("nop", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
+	nop, err := goutil.LentFunction(r, "nop", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
 	if err != nil {
 		return nil, err
 	}
@@ -390,7 +398,7 @@ func newWritable(r *js.Runtime) (*writableMod, error) {
 	if err != nil {
 		return nil, err
 	}
-	hasInstance, err := r.NewLentMethod("", 1, m.hasInstance)
+	hasInstance, err := goutil.LentFunction(r, "value", 1, m.hasInstance)
 	if err != nil {
 		return nil, err
 	}
@@ -425,6 +433,7 @@ func newWritable(r *js.Runtime) (*writableMod, error) {
 		{"_write", 3, m.defaultWrite},
 		{"_writev", 0, nil},
 		{"end", 3, m.end},
+		{"getters", 0, nil},
 		{"destroy", 2, m.destroy},
 		{"_undestroy", 0, nil},
 		{"_destroy", 2, func(c js.FunctionCall) (js.Value, error) {
@@ -438,8 +447,14 @@ func newWritable(r *js.Runtime) (*writableMod, error) {
 	} {
 		var fn js.Value
 		switch x.key {
+		case "getters":
+			// node defines its accessors between end and destroy.
+			if err := m.getters(proto); err != nil {
+				return nil, err
+			}
+			continue
 		case "write":
-			if fn, err = r.NewRawMethod("", x.length, m.write); err != nil {
+			if fn, err = goutil.RawFunction(r, "", x.length, m.write); err != nil {
 				return nil, err
 			}
 		case "_writev":
@@ -451,7 +466,7 @@ func newWritable(r *js.Runtime) (*writableMod, error) {
 			if x.key == "setDefaultEncoding" {
 				name = "setDefaultEncoding"
 			}
-			if fn, err = r.NewLentMethod(name, x.length, x.fn); err != nil {
+			if fn, err = goutil.LentFunction(r, name, x.length, x.fn); err != nil {
 				return nil, err
 			}
 		}
@@ -464,9 +479,6 @@ func newWritable(r *js.Runtime) (*writableMod, error) {
 		if err != nil {
 			return nil, err
 		}
-	}
-	if err := m.getters(proto); err != nil {
-		return nil, err
 	}
 	if err := ctor.Set("WritableState", stateCtor); err != nil {
 		return nil, err
@@ -482,7 +494,7 @@ func newWritable(r *js.Runtime) (*writableMod, error) {
 		{"toWeb", 1, func(a *adaptersMod, c js.FunctionCall) (js.Value, error) { return a.writableToWeb(c.Argument(0)) }},
 	} {
 		fn := s.fn
-		static, err := r.NewLentMethod("", s.length, func(c js.FunctionCall) (js.Value, error) {
+		static, err := goutil.LentFunction(r, "", s.length, func(c js.FunctionCall) (js.Value, error) {
 			a, err := adaptersOf(r)
 			if err != nil {
 				return js.Value{}, err

@@ -160,7 +160,7 @@ func loadDuplexPair(r *js.Runtime, module js.Value) error {
 			return err
 		}
 	}
-	duplexPair, err := r.NewScopedMethod("duplexPair", 1, func(c js.FunctionCall) (js.Value, error) {
+	duplexPair, err := goutil.ScopedFunction(r, "duplexPair", 1, func(c js.FunctionCall) (js.Value, error) {
 		var sides [2]js.Value
 		for i := range sides {
 			s, err := r.New(side, c.Argument(0))

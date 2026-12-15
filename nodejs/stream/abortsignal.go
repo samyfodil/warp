@@ -3,6 +3,7 @@ package stream
 import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -169,14 +170,14 @@ func loadAbortSignal(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	add, err := r.NewScopedMethod("addAbortSignal", 2, s.add)
+	add, err := goutil.ScopedFunction(r, "addAbortSignal", 2, s.add)
 	if err != nil {
 		return err
 	}
 	if err := exports.Set("addAbortSignal", add); err != nil {
 		return err
 	}
-	noValidate, err := r.NewScopedMethod("", 2, s.addNoValidate)
+	noValidate, err := goutil.ScopedFunction(r, "", 2, s.addNoValidate)
 	if err != nil {
 		return err
 	}

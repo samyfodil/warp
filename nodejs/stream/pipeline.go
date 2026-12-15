@@ -5,6 +5,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -1845,11 +1846,11 @@ func loadPipeline(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	impl, err := r.NewScopedMethod("pipelineImpl", 3, m.implCall)
+	impl, err := goutil.ScopedFunction(r, "pipelineImpl", 3, m.implCall)
 	if err != nil {
 		return err
 	}
-	pipeline, err := r.NewScopedMethod("pipeline", 0, m.pipelineCall)
+	pipeline, err := goutil.ScopedFunction(r, "pipeline", 0, m.pipelineCall)
 	if err != nil {
 		return err
 	}

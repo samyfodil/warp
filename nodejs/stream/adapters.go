@@ -3,6 +3,7 @@ package stream
 import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/agen"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodeutil"
@@ -400,7 +401,7 @@ func (m *adaptersMod) exportsObject() error {
 			return m.readableFromStreamBase(c.Argument(0), c.Argument(1), c.Argument(2))
 		}},
 	} {
-		fn, err := r.NewScopedMethod(f.name, f.length, f.fn)
+		fn, err := goutil.ScopedFunction(r, f.name, f.length, f.fn)
 		if err != nil {
 			return err
 		}

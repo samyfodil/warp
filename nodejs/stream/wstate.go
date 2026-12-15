@@ -2,6 +2,7 @@ package stream
 
 import (
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/goutil"
 )
 
 // WritableState bits beyond the shared ones (writable.js), in its bits field.
@@ -437,19 +438,28 @@ func (m *writableMod) stateAccessors(proto js.Value) error {
 			},
 		}},
 	}
+	getBuffer, err := goutil.LentFunction(r, "getBuffer", 0, func(c js.FunctionCall) (js.Value, error) {
+		v := newWS(m, c.This)
+		return v.entries(int64(v.num(wfBufferedIndex)), true)
+	})
+	if err != nil {
+		return err
+	}
 	for _, a := range accs {
 		a := a
-		name := ""
-		if s, ok := a.key.(string); ok {
-			name = s
+		// node defines getBuffer between buffered and bufferedRequestCount.
+		if a.key == "bufferedRequestCount" {
+			if err := proto.Set("getBuffer", getBuffer); err != nil {
+				return err
+			}
 		}
-		get, err := r.NewLentMethod("get "+name, 0, func(c js.FunctionCall) (js.Value, error) { return a.get(newWS(m, c.This)) })
+		get, err := r.NewLentMethod("get", 0, func(c js.FunctionCall) (js.Value, error) { return a.get(newWS(m, c.This)) })
 		if err != nil {
 			return err
 		}
 		var set js.Value
 		if a.set != nil {
-			if set, err = r.NewLentMethod("set "+name, 1, func(c js.FunctionCall) (js.Value, error) {
+			if set, err = r.NewLentMethod("set", 1, func(c js.FunctionCall) (js.Value, error) {
 				return js.Value{}, a.set(newWS(m, c.This), c.Argument(0))
 			}); err != nil {
 				return err
@@ -459,17 +469,7 @@ func (m *writableMod) stateAccessors(proto js.Value) error {
 			return err
 		}
 	}
-	getBuffer, err := r.NewLentMethod("getBuffer", 0, func(c js.FunctionCall) (js.Value, error) {
-		v := newWS(m, c.This)
-		return v.entries(int64(v.num(wfBufferedIndex)), true)
-	})
-	if err != nil {
-		return err
-	}
-	if err := proto.Set("getBuffer", getBuffer); err != nil {
-		return err
-	}
-	onConstructed, err := r.NewLentMethod("onConstructed", 1, func(c js.FunctionCall) (js.Value, error) {
+	onConstructed, err := goutil.LentFunction(r, "onConstructed", 1, func(c js.FunctionCall) (js.Value, error) {
 		stream, v := c.Argument(0), newWS(m, c.This)
 		if !v.has(wWriting) {
 			if err := m.clearBuffer(stream, v); err != nil {
