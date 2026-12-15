@@ -2618,6 +2618,16 @@ func (r *Runtime) ErrorFrames(v Value) (string, bool) {
 	return r.vm.ErrorStackFrames(r.own(v))
 }
 
+// ConstructorName is the name of the object v's constructor as V8's Object::GetConstructorName
+// finds it, running no JS: the function v was made by, an own @@toStringTag or a data "constructor"
+// on its prototype chain, else its class name ("Object").
+func (r *Runtime) ConstructorName(v Value) string {
+	if r.faultErr != nil {
+		return ""
+	}
+	return r.vm.ConstructorName(r.own(v))
+}
+
 // NoSideEffectsToString is a string for v that runs no JS (V8's Object::NoSideEffectsToString): a
 // primitive's string, an error's "Name: message", else "#<Ctor>".
 func (r *Runtime) NoSideEffectsToString(v Value) string {
@@ -2687,6 +2697,14 @@ func (r *Runtime) MethodFrameSite(name, method, script string, line, column int)
 // sees of the stack is what that function written in JS would have shown. The function is strict, as
 // a library's JS is: the stack trace API shows the receiver and function of no frame from it down.
 func (r *Runtime) InFrame(site FrameSite, this Value, fn func() error) error {
+	return r.InFrameOf(site, this, Value{}, fn)
+}
+
+// InFrameOf is InFrame for the frame of callee, the host function being called (the zero Value when
+// not known): its method call is named as V8 names one, by the key the receiver's prototype chain
+// holds callee under ("Object.readFileSync [as read]"), and Error.captureStackTrace(e, callee) leaves
+// out the frames from it up. With no callee the site's method key names it.
+func (r *Runtime) InFrameOf(site FrameSite, this, callee Value, fn func() error) error {
 	if r.faultErr != nil {
 		return r.faultErr
 	}
@@ -2694,7 +2712,14 @@ func (r *Runtime) InFrame(site FrameSite, this Value, fn func() error) error {
 	if err != nil {
 		return err
 	}
-	r.vm.PushHostFrame(site.id, recv)
+	fnObj, err := r.raw(callee)
+	if err != nil {
+		return err
+	}
+	if !fnObj.IsFunction() {
+		fnObj = value.Undefined
+	}
+	r.vm.PushHostFrame(site.id, recv, fnObj)
 	defer r.vm.PopHostFrame()
 	return fn()
 }
@@ -2708,7 +2733,8 @@ func (r *Runtime) MoveFrame(site FrameSite) { r.vm.MoveHostFrame(site.id) }
 // argument shows "at async Type.name (script:line:column)" there and goes on along promise's
 // reactions, as V8's async trace goes through the await of an async function written in JS; a trace
 // taken while such a reaction runs goes on from promise, as from a resumed async function's. Marking
-// st again moves it to another await.
+// st again moves it to another await; the zero FrameSite unmarks it, for a wait that is no await (a
+// promise's then).
 func (r *Runtime) AsyncFrame(st Value, site FrameSite, this, promise Value) error {
 	if r.faultErr != nil {
 		return r.faultErr

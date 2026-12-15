@@ -145,12 +145,21 @@ const hostAsyncKey = "\x00HostAsync.frame"
 // host's JS library, parked at site (HostSite) with receiver this, its promise promise. A trace that
 // meets a reaction bound to obj alone (PromiseReact) shows the function's async frame there and goes
 // on along promise's reactions, as V8's does at an async function's await; one taken in such a
-// reaction's job goes on from promise, as from a resumed async function's.
+// reaction's job goes on from promise, as from a resumed async function's. Site 0 unmarks obj.
 func (vm *VM) SetHostAsync(obj value.Value, site uint32, this, promise value.Value) error {
 	if !obj.IsObjectLike() {
 		return nil
 	}
 	rec := vm.slotGet(obj, hostAsyncKey)
+	if site == 0 {
+		if rec.IsObjectLike() {
+			elems := vm.arrayElements(rec.Ref())
+			vm.setElemAt(elems, 0, value.Undefined)
+			vm.setElemAt(elems, 1, value.Undefined)
+			vm.setElemAt(elems, 2, value.Undefined)
+		}
+		return nil
+	}
 	if !rec.IsObjectLike() {
 		arr, err := vm.newArray(3)
 		if err != nil {

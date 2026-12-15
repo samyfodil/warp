@@ -25,6 +25,7 @@ type hostFrame struct {
 	fn    uint32      // hostFrameBit | its site's vm.hostFrameMods index
 	level int         // len(vm.stackSegs) when it was pushed, with the pending host call's made
 	this  value.Value // the function's receiver, Undefined for none; a GC root
+	fnObj value.Value // the function object, Undefined when not known; a GC root
 }
 
 // HostSite is the site of a call function name of script makes at line and column (1-based; 0 for a
@@ -45,16 +46,17 @@ func (vm *VM) HostConstructSite(name, script string, line, column int) uint32 {
 	return hostFrameBit | vm.hostFrameUnit(name, "", script, line, column, true)
 }
 
-// PushHostFrame pushes a frame of the host function at site (HostSite) with receiver this;
-// PopHostFrame pops it. A pending host call is left pending: the frame's level counts the segment
-// making it adds (makeHost), which a trace and every call into JS make first, so a host function
-// whose frame only ever calls Go costs no activation.
-func (vm *VM) PushHostFrame(site uint32, this value.Value) {
+// PushHostFrame pushes a frame of the host function at site (HostSite) with receiver this, its
+// function object being fnObj (Undefined when not known); PopHostFrame pops it. A pending host call
+// is left pending: the frame's level counts the segment making it adds (makeHost), which a trace and
+// every call into JS make first, so a host function whose frame only ever calls Go costs no
+// activation.
+func (vm *VM) PushHostFrame(site uint32, this, fnObj value.Value) {
 	level := len(vm.stackSegs)
 	if vm.pendHost.set {
 		level++
 	}
-	vm.hostFrames = append(vm.hostFrames, hostFrame{fn: site, level: level, this: this})
+	vm.hostFrames = append(vm.hostFrames, hostFrame{fn: site, level: level, this: this, fnObj: fnObj})
 }
 
 // MoveHostFrame moves the newest host frame to site, another call its function makes.

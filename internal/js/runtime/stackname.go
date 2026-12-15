@@ -220,6 +220,9 @@ func (vm *VM) frameTypeName(f traceFrame) string {
 // Module.prototype has an accessor there).
 const initialCtorKey = "\x00initial.constructor"
 
+// ConstructorName is constructorName for an embedder, v8::Object::GetConstructorName.
+func (vm *VM) ConstructorName(v value.Value) string { return vm.constructorName(v) }
+
 // constructorName is V8's JSReceiver::GetConstructorName of ToObject(v): the debug name of the
 // function whose prototype v was made with, then the first string own @@toStringTag on its prototype
 // chain, or the compiled name of a function own "constructor" of an object past v on that chain (each
@@ -350,24 +353,31 @@ func (vm *VM) hasPrivateSlot(ref uint32, key string) bool {
 // frameMethodName is V8's CallSiteInfo::GetMethodName: the property of the receiver the frame's
 // function was reached through. The function's compiled name ("get "/"set " dropped) when the
 // receiver's chain holds the function under it, else the one enumerable string key on that chain
-// that holds it; "" (null) for none, several, or no receiver.
+// that holds it; "" (null) for none, several, or no receiver. A host frame's compiled name is its
+// site's; with no function object, its site's method key stands for the lookup.
 func (vm *VM) frameMethodName(f traceFrame) string {
-	if f.fn&hostFrameBit != 0 && f.recv != value.Undefined && f.recv != value.Null {
-		if m, _ := vm.frameProto(f); m.hostMethod != "" {
-			return m.hostMethod
-		}
-	}
 	if inlineRecvName(f.flags) != "" && f.fnObj.IsFunction() {
 		return vm.debugName(f.fnObj.Ref())
 	}
-	if f.recv == value.Undefined || f.recv == value.Null || !f.fnObj.IsFunction() {
+	if f.recv == value.Undefined || f.recv == value.Null {
 		return ""
 	}
-	fn := f.fnObj.Ref()
-	if vm.isFieldInitializer(fn) {
+	var name string
+	switch {
+	case f.fn&hostFrameBit != 0 && f.flags&frameBuiltin == 0:
+		m, idx := vm.frameProto(f)
+		if !f.fnObj.IsFunction() {
+			return m.hostMethod
+		}
+		name = m.art.Funcs[idx].Name
+	case !f.fnObj.IsFunction():
+		return ""
+	case vm.isFieldInitializer(f.fnObj.Ref()):
 		return "" // a class's field initializer is no method
+	default:
+		name = vm.sharedNameOf(f.fnObj.Ref())
 	}
-	name := vm.sharedNameOf(fn)
+	fn := f.fnObj.Ref()
 	if after, ok := strings.CutPrefix(name, "get "); ok {
 		name = after
 	} else if after, ok := strings.CutPrefix(name, "set "); ok {

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/value"
 )
 
 // A host frame at a site shows its position and, as V8 names a method call, its receiver's type;
@@ -31,7 +32,7 @@ func TestHostFrameSite(t *testing.T) {
 			t.Fatal(err)
 		}
 		v.mem.SetGCStress(stress)
-		v.PushHostFrame(v.HostSite("emit", "node:events", 507, 28), recv) // only the frame holds recv now
+		v.PushHostFrame(v.HostSite("emit", "node:events", 507, 28), recv, value.Undefined) // only the frame holds recv now
 		var got []string
 		for _, src := range []string{`[1, 2, 3].map((x) => ({ x })); trace()`, `site()`, ``} {
 			if src == "" {

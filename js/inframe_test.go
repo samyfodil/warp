@@ -280,6 +280,75 @@ func TestInFrameConstruct(t *testing.T) {
 	}
 }
 
+// InFrameOf's frame is its callee's: a method call of it is named by the key the receiver's chain
+// holds the callee under, as V8 names a JS function's frame, and Error.captureStackTrace(o, callee)
+// leaves out the frames from it up.
+//
+// Ablate: emit host frames with no function object (vm.hostFrames' emit in errorstack.go): the
+// "[as read]" and the arrow's ".native" go, and captureStackTrace keeps the host frame.
+func TestInFrameOf(t *testing.T) {
+	r := newRT(t)
+	if _, err := r.RunString(`
+		var where = (fn) => {
+			const top = new Error().stack.split('\n')[2].trim();
+			const o = {};
+			Error.captureStackTrace(o, fn);
+			return top + ' ; ' + o.stack.split('\n')[1].trim().split(' (')[0];
+		};
+		function realpathSync() {}`); err != nil {
+		t.Fatal(err)
+	}
+	where, err := r.Get("where")
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := func(name string, site FrameSite) Value {
+		var self Value
+		f, err := r.NewFunction(name, func(c FunctionCall) (Value, error) {
+			var s Value
+			err := r.InFrameOf(site, c.This, self, func() (err error) {
+				s, err = where.Call(Value{}, self)
+				return err
+			})
+			return s, err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		self = f.Keep()
+		return self
+	}
+	if err := r.Set("hostNamed", host("readFileSync", r.FrameSite("readFileSync", "node:fs", 2, 3))); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Set("hostArrow", host("", r.FrameSite("", "node:fs", 4, 5))); err != nil {
+		t.Fatal(err)
+	}
+	v, err := r.RunString(`
+		var fs = { readFileSync: hostNamed };
+		var other = { read: hostNamed };
+		realpathSync.native = hostArrow;
+		function viaFs() { return fs.readFileSync(); }
+		function viaOther() { return other.read(); }
+		function viaCall() { return hostNamed.call({}); }
+		function viaNative() { return realpathSync.native(); }
+		function viaArrowCall() { return realpathSync.native.call({}); }
+		[viaFs(), viaOther(), viaCall(), viaNative(), viaArrowCall()].join('\n')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"at Object.readFileSync (node:fs:2:3) ; at viaFs",
+		"at Object.readFileSync [as read] (node:fs:2:3) ; at viaOther",
+		"at Object.readFileSync (node:fs:2:3) ; at viaCall",
+		"at realpathSync.native (node:fs:4:5) ; at viaNative",
+		"at Object.<anonymous> (node:fs:4:5) ; at viaArrowCall",
+	}
+	if got := strings.Split(v.String(), "\n"); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("frames =\n%s\nwant\n%s", v.String(), strings.Join(want, "\n"))
+	}
+}
+
 // ForOfAt moves the host frame to the loop's positions: the iterable's [Symbol.iterator] runs at the
 // iterator's site, each next at the step's, and return, when the body throws, at the close's.
 func TestForOfAt(t *testing.T) {
