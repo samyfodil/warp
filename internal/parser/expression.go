@@ -255,12 +255,14 @@ func callableToken(tkn token.Token) bool {
 }
 
 func (self *_parser) parseDotMember(left ast.Expr, optional bool) ast.Expr {
+	dotIdx := self.idx
 	self.next() // consume `.` or `?.`
 	if self.token == token.PRIVATE_IDENTIFIER {
-		hashed := self.parsedLiteral.String()
+		hashed, nameIdx := self.parsedLiteral.String(), self.idx
 		self.next()
 		self.fniPush(hashed, fniLiteral)
-		return &ast.PrivateMemberExpr{Obj: left, Name: strings.TrimPrefix(hashed, "#"), Optional: optional}
+		return &ast.PrivateMemberExpr{Obj: left, Name: strings.TrimPrefix(hashed, "#"), Optional: optional,
+			Pos: ast.Pos(nameIdx), DotPos: ast.Pos(dotIdx)}
 	}
 	if !token.IsId(self.token) {
 		self.expect(token.IDENTIFIER)
@@ -913,7 +915,7 @@ func (self *_parser) parseAssignment(inState bool) ast.Expr {
 				return &ast.SuperMemberAssign{Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Value: val}
 			case *ast.PrivateMemberExpr:
 				val := self.parseAssignedValue()
-				return &ast.PrivateMemberAssign{Obj: l.Obj, Name: l.Name, Value: val}
+				return &ast.PrivateMemberAssign{Obj: l.Obj, Name: l.Name, Value: val, Pos: ast.Pos(idx)}
 			case *ast.CallExpr:
 				if !l.Optional {
 					val := self.parseAssignedValue()
@@ -953,7 +955,7 @@ func (self *_parser) parseAssignment(inState bool) ast.Expr {
 		case *ast.SuperMemberExpr:
 			return &ast.SuperMemberCompound{Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Op: op, Logical: logical, Value: rhs}
 		case *ast.PrivateMemberExpr:
-			return &ast.PrivateMemberAssign{Obj: l.Obj, Name: l.Name, Op: op, Logical: logical, Value: rhs}
+			return &ast.PrivateMemberAssign{Obj: l.Obj, Name: l.Name, Op: op, Logical: logical, Value: rhs, Pos: l.DotPos}
 		case *ast.CallExpr:
 			if !l.Optional && !logical {
 				return callTarget(l, errAssignTarget, rhs)

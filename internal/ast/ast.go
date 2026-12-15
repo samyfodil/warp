@@ -673,6 +673,16 @@ type PrivateMemberExpr struct {
 	Obj      Expr
 	Name     string
 	Optional bool // o?.#x — short-circuit the enclosing optional chain when Obj is nullish
+	Pos      Pos  // the private name, where a failed read points (V8's Property position)
+	DotPos   Pos  // the `.` or `?.`: an optional read's position, and a compound write's or update's
+}
+
+// ReadPos is where a failed read of the member points: the name, or the `?.` of an optional one.
+func (n *PrivateMemberExpr) ReadPos() Pos {
+	if n.Optional {
+		return n.DotPos
+	}
+	return n.Pos
 }
 
 // PrivateInExpr is the ergonomic-brand-check `#Name in Obj`: true iff Obj carries the private
@@ -691,6 +701,7 @@ type PrivateMemberAssign struct {
 	Value   Expr
 	Op      string
 	Logical bool
+	Pos     Pos // where a failed access points: a plain assignment's `=`, a compound one's `.`
 }
 
 // PrivateFieldInit is a COMPILER-SYNTHESIZED node (never produced by the parser): it installs a

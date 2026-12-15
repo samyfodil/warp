@@ -53,3 +53,33 @@ func TestPrivateMessage(t *testing.T) {
 		}
 	}
 }
+
+// privatePositionClass's members each fail on an object without P's private elements.
+const privatePositionClass = `class P { #x = 1; #m() {}
+  static r(o) { return o.#x }
+  static w(o) { o.#x = 2 }
+  static c(o) { return o.#m() }
+  static inc(o) { o.#x++ }
+  static ca(o) { o.#x += 1 }
+  static la(o) { o.#x ??= 1 }
+  static opt(o) { return o?.#x }
+  static fc(o) { return o.#x() }
+}
+`
+
+// A failed private access points where V8 points: a read at the private name (at the `?.` of an
+// optional one), a plain write at its `=`, a compound write or an update at the `.`. Each row is
+// node 23.11's line:column.
+func TestPrivatePosition(t *testing.T) {
+	for _, c := range []struct{ member, want string }{
+		{"r", "2:26"}, {"w", "3:22"}, {"c", "4:26"}, {"inc", "5:20"}, {"ca", "6:19"}, {"la", "7:19"},
+		{"opt", "8:27"}, {"fc", "9:27"},
+	} {
+		for _, tr := range stackTiers {
+			src := privatePositionClass + "var r; try { P." + c.member + "({}) } catch (e) { r = /:(\\d+:\\d+)\\)?$/.exec(e.stack.split('\\n')[1])[1] } r"
+			if got, _ := runStackProg(t, src, tr.opts...); got != c.want {
+				t.Errorf("%s [%s]: got %q, want %q", c.member, tr.name, got, c.want)
+			}
+		}
+	}
+}

@@ -9266,7 +9266,9 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			if method {
 				op = bytecode.OpGetPrivateMethod
 			}
+			restore := fc.markPoint(pm.ReadPos())
 			fc.e.Emit(op, fn, this, kr)
+			restore()
 			fc.popTo(fn + 1) // drop the key temp; args compile at base+2 next
 		} else if m, ok := n.Callee.(*ast.MemberExpr); ok && !m.Computed {
 			this := fc.compileExpr(m.Obj) // receiver → base (this)
@@ -9614,7 +9616,9 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		if method {
 			op = bytecode.OpGetPrivateMethod
 		}
+		restore := fc.markPoint(n.ReadPos())
 		fc.e.Emit(op, robj, robj, kr)
+		restore()
 		fc.popTo(robj + 1) // drop the key temp; robj holds the result
 		return robj
 
@@ -9681,7 +9685,9 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			rv := fc.compileExpr(n.Value) // robj+1
 			kr := fc.pushTemp()           // robj+2
 			fc.loadPrivKey(kr, n.Name)
+			restore := fc.markPoint(n.Pos)
 			fc.e.Emit(setOp, robj, kr, rv)
+			restore()
 			// Collapse onto the object's register, exactly as the compound form below does: the object is
 			// dead after the store, and compileExpr must consume ONE temp slot — returning rv at robj+1
 			// left a dead robj underneath, which shifted every consecutive-register window (`h(o.#x = 7, 5)`
@@ -9695,7 +9701,9 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		key := fc.pushTemp() // robj+1
 		fc.loadPrivKey(key, n.Name)
 		rcur := fc.pushTemp() // robj+2
+		restore := fc.markPoint(n.Pos)
 		fc.e.Emit(getOp, rcur, robj, key)
+		restore()
 		if n.Logical {
 			var jumpOp bytecode.Op
 			switch n.Op {
@@ -9844,7 +9852,9 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			key := fc.pushTemp() // robj+1 — stays live across the whole read-modify-write
 			fc.loadPrivKey(key, pm.Name)
 			rold := fc.pushTemp() // robj+2
+			restore := fc.markPoint(pm.DotPos)
 			fc.e.Emit(getOp, rold, robj, key)
+			restore()
 			fc.e.Emit(bytecode.OpToNumeric, rold, rold, 0) // numeric old value (postfix result; BigInt preserved)
 			rnew := fc.pushTemp()                          // robj+3
 			fc.e.Emit(bytecode.OpInc, rnew, rold, incC)    // new = old ± 1, typed
