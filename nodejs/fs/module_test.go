@@ -199,19 +199,7 @@ func TestCallbackWithoutLoop(t *testing.T) {
 }
 
 // The watcher, Dir and cp APIs are stubs that say so.
-func TestStubs(t *testing.T) {
-	got := run(t, newVM(t), `
-		const fs = require("fs");
-		const out = [];
-		for (const [name, f] of [["cpSync", fs.cpSync]]) {
-			try { f("x"); out.push(name + ": no throw"); } catch (e) { out.push(e.code + " " + e.message); }
-		}
-		out.join("\n")`)
-	want := `ERR_METHOD_NOT_IMPLEMENTED The fs.cpSync() method is not implemented: recursive copy is not ported`
-	if got != want {
-		t.Fatalf("got\n%s\nwant\n%s", got, want)
-	}
-}
+func TestCp(t *testing.T) { check(t, "testdata/cp.js") }
 
 // EACCES, which the recorded cases cannot produce portably: a file with no permissions (not
 // meaningful as root, which bypasses them).

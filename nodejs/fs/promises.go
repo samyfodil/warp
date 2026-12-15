@@ -38,7 +38,7 @@ func (a *api) promisesList() []export {
 	return []export{
 		{"access", 1, a.pAccess},
 		{"copyFile", 3, a.pCopyFile},
-		{"cp", 3, a.notImplemented("fs.promises.cp()", "recursive copy is not ported")},
+		{"cp", 3, a.pCp},
 		{"glob", 2, a.notImplemented("fs.promises.glob()", "glob is not ported")},
 		{"open", 3, func(c js.FunctionCall) (js.Value, error) {
 			return a.asyncFn(func() (js.Value, error) { return a.openHandle(c.Argument(0), c.Argument(1), c.Argument(2)) })

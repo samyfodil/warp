@@ -780,8 +780,8 @@ var ops = map[string]op{
 			}
 			if fi.IsDir() {
 				if !recursive {
-					return nil, &systemError{code: "ERR_FS_EISDIR", prefix: "Path is a directory",
-						uv: "EISDIR", uvMessage: "is a directory", errno: eisdir, syscall: "rm", path: path}
+					return nil, &systemError{code: "ERR_FS_EISDIR", ctx: []prop{{"code", "EISDIR"},
+						{"message", "is a directory"}, {"path", path}, {"syscall", "rm"}, {"errno", eisdir}}}
 				}
 				return nil, wrap(b.st.Host.RemoveAll(p), "rm", path)
 			}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	nodeerrors "github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 )
 
@@ -198,49 +199,55 @@ func jsError(r *js.Runtime, err error) (js.Value, error) {
 }
 
 // systemError is Node's SystemError, which a few operations throw instead of a uvException:
-// rm on a directory without recursive is ERR_FS_EISDIR, "Path is a directory: rm returned EISDIR
-// (is a directory) <path>".
+// new codes[code](context), the context's properties in the order node writes them (rm on a
+// directory without recursive is ERR_FS_EISDIR, "Path is a directory: rm returned EISDIR (is a
+// directory) <path>").
 type systemError struct {
-	code, prefix  string
-	uv, uvMessage string // the underlying code and its strerror text
-	errno         int
-	syscall, path string
+	code string
+	ctx  []prop
 }
 
-func (e *systemError) Error() string { return e.prefix + ": " + e.syscall + " " + e.path }
+type prop struct {
+	key string
+	v   any
+}
+
+func (e *systemError) Error() string {
+	msg := e.code
+	for _, p := range e.ctx {
+		if s, ok := p.v.(string); ok && p.key == "message" {
+			msg += ": " + s
+		}
+	}
+	return msg
+}
 
 func (e *systemError) toJS(r *js.Runtime) (js.Value, error) {
-	msg := e.prefix + ": " + e.syscall + " returned " + e.uv + " (" + e.uvMessage + ") " + e.path
-	v, err := nodeerrors.NewError(r, js.Value{}, e.code, "%s", msg)
+	codes, err := errorCodes(r)
 	if err != nil {
 		return js.Value{}, err
 	}
-	name, err := r.ToValue("SystemError")
+	ctor, err := codes.Get(e.code)
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := v.DefineDataProperty("name", name, true, false, true); err != nil {
-		return js.Value{}, err
-	}
-	info, err := r.NewObject()
+	ctx, err := r.NewObject()
 	if err != nil {
 		return js.Value{}, err
 	}
-	for _, p := range []struct {
-		key string
-		v   any
-	}{{"code", e.uv}, {"message", e.uvMessage}, {"path", e.path}, {"syscall", e.syscall}, {"errno", e.errno}} {
-		if err := info.Set(p.key, p.v); err != nil {
+	for _, p := range e.ctx {
+		if err := ctx.Set(p.key, p.v); err != nil {
 			return js.Value{}, err
 		}
 	}
-	for _, p := range []struct {
-		key string
-		v   any
-	}{{"info", info}, {"errno", e.errno}, {"syscall", e.syscall}, {"path", e.path}} {
-		if err := v.Set(p.key, p.v); err != nil {
-			return js.Value{}, err
-		}
+	return r.New(ctor, ctx)
+}
+
+// errorCodes is internal/errors' codes.
+func errorCodes(r *js.Runtime) (js.Value, error) {
+	errs, err := builtin.Require(r, "internal/errors")
+	if err != nil {
+		return js.Value{}, err
 	}
-	return v, nil
+	return errs.Get("codes")
 }

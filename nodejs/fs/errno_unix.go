@@ -62,8 +62,13 @@ func errnoCode(e syscall.Errno) (string, bool) {
 
 func uvErrno(code string) int { return codeErrnos[code] }
 
-// eisdir is the positive EISDIR that Node's ERR_FS_EISDIR SystemError carries.
-const eisdir = int(syscall.EISDIR)
+// The positive errnos node's SystemErrors carry (os.constants.errno).
+const (
+	eexist  = int(syscall.EEXIST)
+	einval  = int(syscall.EINVAL)
+	eisdir  = int(syscall.EISDIR)
+	enotdir = int(syscall.ENOTDIR)
+)
 
 // rmdirErr is the host's rmdir error, which libuv reports as it is on Unix.
 func rmdirErr(err error) error { return err }

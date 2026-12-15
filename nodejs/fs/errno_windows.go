@@ -78,8 +78,13 @@ func errnoCode(e syscall.Errno) (string, bool) {
 
 func uvErrno(code string) int { return uvErrnos[code] }
 
-// eisdir is the EISDIR Node's ERR_FS_EISDIR SystemError carries (the C runtime's, 21).
-const eisdir = 21
+// The errnos node's SystemErrors carry: the C runtime's (os.constants.errno).
+const (
+	eexist  = 17
+	enotdir = 20
+	eisdir  = 21
+	einval  = 22
+)
 
 const errorDirectory = 267 // ERROR_DIRECTORY
 
