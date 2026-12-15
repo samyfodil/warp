@@ -19,6 +19,12 @@ const t = (n, fn) => {
   }
 };
 const syms = (o) => Object.getOwnPropertySymbols(o).map((s) => `${String(s)}=${typeof o[s] === 'function' ? 'fn' : String(o[s])}`).join(',');
+// put writes a watched file at once: a poll between writeFileSync's truncate and its write would
+// see it empty.
+const put = (p, s) => {
+  fs.writeFileSync(`${p}.tmp`, s);
+  fs.renameSync(`${p}.tmp`, p);
+};
 const st = (s) => [s.constructor.name, s.size, s.nlink, s.isFile(), s.mtimeMs > 0, s.mode > 0].join(' ');
 
 print(fs.watchFile.name, fs.watchFile.length, fs.unwatchFile.name, fs.unwatchFile.length);
@@ -80,7 +86,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
 
   let [curr, prev] = await next(w);
   print('missing', st(curr), '|', st(prev), syms(w));
-  fs.writeFileSync(f, 'abc');
+  put(f, 'abc');
   [curr, prev] = await next(w);
   print('created', st(curr), '|', st(prev));
   fs.appendFileSync(f, 'def');
@@ -89,7 +95,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
   fs.unlinkSync(f);
   [curr, prev] = await next(w);
   print('removed', st(curr), '|', st(prev));
-  fs.writeFileSync(f, 'x');
+  put(f, 'x');
   [curr, prev] = await next(w);
   print('again', st(curr), '|', st(prev));
   const stopped = next(w, 'stop');
@@ -106,7 +112,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
   fs.writeFileSync(g, '12');
   const wb = fs.watchFile(g, { bigint: true, interval: 20 }, () => {});
   await settle();
-  fs.writeFileSync(g, '12345');
+  put(g, '12345');
   [curr, prev] = await next(wb);
   print('bigint', st(curr), typeof curr.size, typeof curr.mtimeNs, '|', st(prev));
   t('unwatch buffer', () => fs.unwatchFile(Buffer.from(g)));
@@ -114,7 +120,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
   fs.unwatchFile(g);
   const w1 = fs.watchFile(g, { bigint: 1, interval: 20 }, () => {});
   await settle();
-  fs.writeFileSync(g, '1');
+  put(g, '1');
   [curr, prev] = await next(w1);
   print('bigint 1', st(curr), typeof curr.size, '|', st(prev));
   fs.unwatchFile(g);
