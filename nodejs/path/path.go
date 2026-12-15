@@ -229,13 +229,23 @@ func (m *mod) posixCwd() (units, error) {
 	return out[len(out):], nil
 }
 
+// resolveArg is resolve's argument i, validated as resolve validates it: as its loop reaches it.
+func (m *mod) resolveArg(args []js.Value) func(int) (units, error) {
+	return func(i int) (units, error) { return m.validateString(args[i], "paths["+itoa(i)+"]") }
+}
+
 func (m *mod) win32Resolve(args []js.Value) (units, error) {
+	return m.win32ResolveOf(len(args), m.resolveArg(args))
+}
+
+// win32ResolveOf is win32.resolve of n arguments, arg giving each.
+func (m *mod) win32ResolveOf(n int, arg func(int) (units, error)) (units, error) {
 	var resolvedDevice, resolvedTail units
 	resolvedAbsolute := false
-	for i := len(args) - 1; i >= -1; i-- {
+	for i := n - 1; i >= -1; i-- {
 		var path units
 		if i >= 0 {
-			p, err := m.validateString(args[i], "paths["+itoa(i)+"]")
+			p, err := arg(i)
 			if err != nil {
 				return nil, err
 			}
@@ -485,16 +495,33 @@ func win32IsAbsolute(path units) bool {
 }
 
 func (m *mod) win32Join(args []js.Value) (units, error) {
-	if len(args) == 0 {
-		return units{'.'}, nil
+	parts, err := m.joinArgs(args)
+	if err != nil {
+		return nil, err
 	}
-	var joined, firstPart units
-	have := false
-	for _, a := range args {
-		arg, err := m.validateString(a, "path")
+	return win32JoinOf(parts), nil
+}
+
+// joinArgs is join's arguments, each validated.
+func (m *mod) joinArgs(args []js.Value) ([]units, error) {
+	parts := make([]units, len(args))
+	for i, a := range args {
+		p, err := m.validateString(a, "path")
 		if err != nil {
 			return nil, err
 		}
+		parts[i] = p
+	}
+	return parts, nil
+}
+
+func win32JoinOf(args []units) units {
+	if len(args) == 0 {
+		return units{'.'}
+	}
+	var joined, firstPart units
+	have := false
+	for _, arg := range args {
 		if len(arg) > 0 {
 			if !have {
 				joined, firstPart, have = arg, arg, true
@@ -504,7 +531,7 @@ func (m *mod) win32Join(args []js.Value) (units, error) {
 		}
 	}
 	if !have {
-		return units{'.'}, nil
+		return units{'.'}
 	}
 	// Keep a joined path from starting with two separators normalize would take for a UNC root,
 	// unless the first part plainly is one.
@@ -531,7 +558,7 @@ func (m *mod) win32Join(args []js.Value) (units, error) {
 			joined = cat(units{'\\'}, joined[slashCount:])
 		}
 	}
-	return win32Normalize(joined), nil
+	return win32Normalize(joined)
 }
 
 func split(p units, sep uint16) []units {
@@ -1034,10 +1061,15 @@ func (m *mod) win32ToNamespacedPath(v js.Value) (js.Value, error) {
 }
 
 func (m *mod) posixResolve(args []js.Value) (units, error) {
+	return m.posixResolveOf(len(args), m.resolveArg(args))
+}
+
+// posixResolveOf is posix.resolve of n arguments, arg giving each.
+func (m *mod) posixResolveOf(n int, arg func(int) (units, error)) (units, error) {
 	var resolvedPath units
 	resolvedAbsolute := false
-	for i := len(args) - 1; i >= 0 && !resolvedAbsolute; i-- {
-		path, err := m.validateString(args[i], "paths["+itoa(i)+"]")
+	for i := n - 1; i >= 0 && !resolvedAbsolute; i-- {
+		path, err := arg(i)
 		if err != nil {
 			return nil, err
 		}
@@ -1177,23 +1209,24 @@ func appendNormalizedASCII(dst, p []byte) []byte {
 }
 
 func (m *mod) posixJoin(args []js.Value) (units, error) {
-	if len(args) == 0 {
-		return units{'.'}, nil
+	parts, err := m.joinArgs(args)
+	if err != nil {
+		return nil, err
 	}
+	return posixJoinOf(parts), nil
+}
+
+func posixJoinOf(args []units) units {
 	var parts []units
-	for _, a := range args {
-		arg, err := m.validateString(a, "path")
-		if err != nil {
-			return nil, err
-		}
+	for _, arg := range args {
 		if len(arg) > 0 {
 			parts = append(parts, arg)
 		}
 	}
 	if len(parts) == 0 {
-		return units{'.'}, nil
+		return units{'.'}
 	}
-	return posixNormalize(join(parts, units{'/'})), nil
+	return posixNormalize(join(parts, units{'/'}))
 }
 
 func (m *mod) posixRelative(fromV, toV js.Value) (units, error) {

@@ -26,6 +26,7 @@ func Require(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	m := &mod{r: r, lower: lower}
+	r.SetData(modKey{}, m)
 	win32, err := m.namespace(true)
 	if err != nil {
 		return err

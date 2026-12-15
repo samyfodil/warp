@@ -72,6 +72,70 @@ func Match(r *js.Runtime, path, pattern units, o Options) (bool, error) {
 	return m.match(path, o.Partial)
 }
 
+// Minimatch is new Minimatch(pattern, options): a glob made into its patterns, one for each of
+// its braces' expansions, as node's fs glob walks them.
+type Minimatch struct{ m *mm }
+
+// New is new Minimatch(pattern, options), pattern a JS string's WTF-8.
+func New(r *js.Runtime, pattern string, o Options) (*Minimatch, error) {
+	m, err := newMinimatch(r, u(pattern), &o)
+	if err != nil {
+		return nil, err
+	}
+	// a Minimatch outlives the call that made it, and so its regexps must
+	for _, parts := range m.set {
+		for i := range parts {
+			if parts[i].kind == partRegExp {
+				parts[i].re = parts[i].re.Keep()
+			}
+		}
+	}
+	return &Minimatch{m}, nil
+}
+
+// Match is mm.match(path).
+func (x *Minimatch) Match(path string) (bool, error) { return x.m.match(u(path), x.m.o.Partial) }
+
+// Len is how many patterns there are (mm.set.length).
+func (x *Minimatch) Len() int { return len(x.m.set) }
+
+// Pattern is pattern i's portions (mm.set[i]).
+func (x *Minimatch) Pattern(i int) []Part {
+	ps := make([]Part, len(x.m.set[i]))
+	for j, p := range x.m.set[i] {
+		ps[j] = Part{p, x.m}
+	}
+	return ps
+}
+
+// GlobParts is pattern i's portions as the glob wrote them (mm.globParts[i]).
+func (x *Minimatch) GlobParts(i int) []string {
+	gs := make([]string, len(x.m.globParts[i]))
+	for j, g := range x.m.globParts[i] {
+		gs[j] = wtf8.Encode(g)
+	}
+	return gs
+}
+
+// Part is one portion of a pattern: a literal, globstar, or a regular expression.
+type Part struct {
+	p mmPart
+	m *mm
+}
+
+func (p Part) IsGlobstar() bool { return p.p.kind == partGlobstar }
+
+// Literal is a literal portion's string.
+func (p Part) Literal() (string, bool) {
+	if p.p.kind != partString {
+		return "", false
+	}
+	return wtf8.Encode(p.p.str), true
+}
+
+// Test is a regular expression portion's test(name): its fast test, or the RegExp's.
+func (p Part) Test(name string) (bool, error) { return p.p.test(p.m, u(name)) }
+
 func assertValidPattern(r *js.Runtime, pattern units) error {
 	if len(pattern) > maxPatternLength {
 		return r.ThrowTypeError("pattern is too long")
