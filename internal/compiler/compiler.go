@@ -7460,6 +7460,7 @@ func (fc *funcCompiler) bindPattern(pat ast.Pat, src uint16, decl bool) {
 				envRef, envRouted = fc.envLeafRef(identTarget.Name) // same step, `with` in an enclosing function
 			}
 			val := fc.pushTemp()
+			restoreLoad := fc.markPoint(prop.Pos)
 			if idx, ok := smallIndexKey(prop.Key); ok && !computedKey {
 				// `{0: a, 1: b} = pair`: an index read, which an array answers from its elements.
 				k := fc.pushTemp()
@@ -7471,6 +7472,7 @@ func (fc *funcCompiler) bindPattern(pat ast.Pat, src uint16, decl bool) {
 			} else {
 				fc.e.Emit(bytecode.OpGetProp, val, src, fc.c.propNameConst(prop.Key))
 			}
+			restoreLoad()
 			fc.applyDefault(val, prop.Default, patIdentName(prop.Value)) // 4. default when undefined
 			switch {                                                     // 5. store / bind
 			case isMember:

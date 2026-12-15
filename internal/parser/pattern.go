@@ -300,12 +300,13 @@ func (self *_parser) parseObjectRestTarget(mode patternMode) (string, ast.Pat) {
 func (self *_parser) parseObjectPatternProperty(mode patternMode) (ast.ObjPatProp, file.Idx) {
 	if self.token == token.LEFT_BRACKET {
 		self.next()
+		keyStart := self.idx
 		keyExpr := self.parseAssignmentExpression()
 		self.expect(token.RIGHT_BRACKET)
 		self.expect(token.COLON)
 		valueIdx := self.idx
 		target, def := self.parsePatternElementValue(mode)
-		return ast.ObjPatProp{KeyExpr: keyExpr, Computed: true, Value: target, Default: def}, valueIdx
+		return ast.ObjPatProp{KeyExpr: keyExpr, Computed: true, Value: target, Default: def, Pos: self.v8Pos(keyExpr, keyStart)}, valueIdx
 	}
 
 	tkn, literal, parsedLiteral, keyIdx := self.token, self.literal, self.parsedLiteral, self.idx
@@ -322,7 +323,7 @@ func (self *_parser) parseObjectPatternProperty(mode patternMode) (ast.ObjPatPro
 		target, def := self.parsePatternElementValue(mode)
 		return ast.ObjPatProp{
 			Key: key, KeyLegacyOctal: legacyOctal, KeyLegacyOctalEscape: legacyOctalEscape,
-			Value: target, Default: def,
+			Value: target, Default: def, Pos: ast.Pos(valueIdx),
 		}, valueIdx
 	}
 
@@ -333,7 +334,7 @@ func (self *_parser) parseObjectPatternProperty(mode patternMode) (ast.ObjPatPro
 	name := parsedLiteral.String()
 	self.fniPush(name, fniLiteral)
 	self.fniPush(name, fniVariable)
-	prop := ast.ObjPatProp{Key: name, Value: &ast.IdentPat{Name: name}}
+	prop := ast.ObjPatProp{Key: name, Value: &ast.IdentPat{Name: name}, Pos: ast.Pos(keyIdx)}
 	if self.token == token.ASSIGN {
 		self.next()
 		prop.Default = self.parseAssignmentExpression()

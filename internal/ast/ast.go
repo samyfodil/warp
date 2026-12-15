@@ -147,6 +147,9 @@ type ObjPatProp struct {
 	// KeyLegacyOctalEscape marks a non-computed STRING source key containing a LegacyOctalEscapeSequence
 	// or NonOctalDecimalEscapeSequence (`var {'\101': q} = o`) — see Property.KeyLegacyOctalEscape.
 	KeyLegacyOctalEscape bool
+	// Pos is where V8 puts the read of the source's property: the target, or the key expression when
+	// the key is computed.
+	Pos Pos
 }
 
 // ObjectPat destructures an object: `{Props..., ...Rest}`. Rest is the simple identifier rest name

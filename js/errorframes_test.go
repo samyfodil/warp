@@ -28,6 +28,44 @@ taken(made());
 	}
 }
 
+// A getter that throws while an object pattern reads the source puts the destructuring frame where
+// V8 does: at the property's target, or its key expression when computed, in every kind of pattern.
+// The script and answers are node 23.11.1's.
+func TestDestructureLoadPosition(t *testing.T) {
+	r := newRT(t)
+	v, err := r.RunScript("zdpos.js", `const o = { get a() { throw new Error('a'); }, get 0() { throw new Error('0'); }, get s() { throw new Error('s'); }, b: { get c() { throw new Error('c'); } } };
+const at = (f) => { try { f(); } catch (e) { return e.stack.split('\n')[2].trim().replace(/.*zdpos.js:/, ''); } };
+const k = 'a';
+const cases = {
+  shorthand: () => { const {a} = o; },
+  renamed: () => { const {a: x} = o; },
+  spaced: () => { const {  a  :  x  } = o; },
+  computed: () => { const {[k]: x} = o; },
+  dflt: () => { const {a = 1} = o; },
+  nested: () => { const {b: {c}} = o; },
+  second: () => { const {s: y, a} = o; },
+  assign: () => { let x; ({a: x} = o); },
+  member: () => { const t = {}; ({a: t.q} = o); },
+  index: () => { const {0: x} = o; },
+  str: () => { const {'s': x} = o; },
+  param: () => { (function ({a}) {})(o); },
+  arrowParam: () => { (({a}) => {})(o); },
+  forOf: () => { for (const {a} of [o]) {} },
+  rest: () => { const {a, ...r} = o; },
+  catchP: () => { try { throw o; } catch ({a}) {} },
+};
+Object.entries(cases).map(([n, f]) => n + " " + at(f)).join(" | ");
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "shorthand 5:29) | renamed 6:30) | spaced 7:34) | computed 8:29) | dflt 9:24) | nested 10:30) | second 11:29) | " +
+		"assign 12:31) | member 13:38) | index 14:28) | str 15:28) | param 16:30 | arrowParam 17:26 | forOf 18:30) | rest 19:24) | catchP 20:44)"
+	if got := v.String(); got != want {
+		t.Errorf("destructuring load positions:\n got %s\nwant %s", got, want)
+	}
+}
+
 // A stack trace names a method call's receiver as V8 does once its prototype changed: by the
 // constructor `new` made it with (its map's, which a prototype transition keeps), and by its chain
 // when no base constructor made it. The answers are node 23.11.1's.
