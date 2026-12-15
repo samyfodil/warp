@@ -3,12 +3,15 @@
 const fs = require('fs');
 
 const lib = (l) => l.includes('node:') && !l.includes('node:internal/modules/');
+// The V8 of node 23 names a method call on a function "Function" (at Function.concat); V8 14, whose
+// stack traces warp's engine has, names it by the function's name (at Buffer.concat).
+const v8Name = (l) => l.replace(/^Function\.(?=\S+ \(node:buffer:)/, 'Buffer.');
 const frames = (e) => {
   const lines = String(e && e.stack).split('\n').slice(1).map((l) => l.trim());
   let i = 0;
   while (i < lines.length && !lines[i].includes('node:')) i++;
   const out = [];
-  for (; i < lines.length && lib(lines[i]); i++) out.push(lines[i].replace(/^at /, ''));
+  for (; i < lines.length && lib(lines[i]); i++) out.push(v8Name(lines[i].replace(/^at /, '')));
   return out.join(' | ');
 };
 const head = (e) => (e ? String(e.stack).split('\n')[0].split(TMP).join('<tmp>').replace(/\/t\w{6}'/, "/tXXXXXX'") : String(e));
@@ -57,8 +60,7 @@ const run = (label, f) => new Promise((resolve) => {
       fs.readFile(fd, { signal: ac.signal }, cb);
       ac.abort();
     }],
-    // What Buffer.concat(null) throws has frames of node's buffer lib: its first line only.
-    ['readFile badfd', (cb) => fs.readFile(99999, (e) => cb(e && { stack: String(e.stack).split('\n')[0] }))],
+    ['readFile badfd', (cb) => fs.readFile(99999, cb)],
     ['read', (cb) => fs.read(fd, Buffer.alloc(1), 0, 1, 0, cb)],
     ['read empty', (cb) => fs.read(fd, Buffer.alloc(1), 0, 0, 0, cb)],
     ['read options', (cb) => fs.read(fd, { buffer: Buffer.alloc(1), position: 0 }, cb)],
