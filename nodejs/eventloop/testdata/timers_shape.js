@@ -113,7 +113,7 @@ for (const [label, f] of [
   ['enroll', () => timers.enroll({}, -1)], ['enroll NaN', () => timers.enroll({}, NaN)], ['enroll string', () => timers.enroll({}, '1')],
 ]) {
   try { f(); print(label, 'no throw'); } catch (e) {
-    print(label, e.name, e.code, e.message, e.stack.split('\n').slice(1, 4).map((l) => l.trim().replace(/\/\S*\//, '')).join(' | '));
+    print(label, e.name, e.code, e.message, e.stack.split('\n').slice(1, 4).map((l) => l.trim().replace(/(?:[A-Za-z]:)?[\\/]\S*[\\/]/, '')).join(' | '));
   }
 }
 
