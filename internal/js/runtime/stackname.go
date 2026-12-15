@@ -217,11 +217,26 @@ func (vm *VM) frameTypeName(f traceFrame) string {
 // initialCtorKey keeps, on the prototype object the engine made for a function, that function: what
 // V8 reads from the hidden class of an object `new F` made (its map's constructor), which names the
 // object in a stack trace even once a script redefined the prototype's "constructor" (node's
-// Module.prototype has an accessor there).
+// Module.prototype has an accessor there). On a prototype an embedder named (SetClassName) it keeps
+// the name.
 const initialCtorKey = "\x00initial.constructor"
 
 // ConstructorName is constructorName for an embedder, v8::Object::GetConstructorName.
 func (vm *VM) ConstructorName(v value.Value) string { return vm.constructorName(v) }
+
+// SetClassName names the objects of prototype proto name, as V8 names the instances of a
+// FunctionTemplate by its class name (v8::FunctionTemplate::SetClassName): the record
+// initialCtorKey keeps is the name itself.
+func (vm *VM) SetClassName(proto value.Value, name string) error {
+	if !proto.IsObjectLike() {
+		return vm.throwType("class name of a primitive")
+	}
+	s, err := vm.AllocString(name)
+	if err != nil {
+		return err
+	}
+	return vm.setPrivateSlot(proto.Ref(), initialCtorKey, s)
+}
 
 // constructorName is V8's JSReceiver::GetConstructorName of ToObject(v): the debug name of the
 // function whose prototype v was made with, then the first string own @@toStringTag on its prototype
@@ -242,9 +257,14 @@ func (vm *VM) constructorName(v value.Value) string {
 			return "Iterator" // V8 makes an iterator helper and Iterator.from's wrapper with %Iterator% as their constructor
 		}
 		if p := vm.readU32(v.Ref(), value.ObjProtoOff); p != 0 {
-			if c, _, ok := vm.privateSlot(p, initialCtorKey); ok && c.IsFunction() {
-				if name := vm.debugName(c.Ref()); name != "" && name != "Object" {
-					return name
+			if c, _, ok := vm.privateSlot(p, initialCtorKey); ok {
+				switch {
+				case c.IsString():
+					return vm.strContentBE(c.Ref())
+				case c.IsFunction():
+					if name := vm.debugName(c.Ref()); name != "" && name != "Object" {
+						return name
+					}
 				}
 			}
 		}

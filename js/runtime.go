@@ -2628,6 +2628,19 @@ func (r *Runtime) ConstructorName(v Value) string {
 	return r.vm.ConstructorName(r.own(v))
 }
 
+// SetClassName names the objects of prototype proto name, as V8 names the instances of a
+// FunctionTemplate whose class name is name (v8::FunctionTemplate::SetClassName): ConstructorName
+// is name, and so is the type of a method call on them in a stack trace. It is for objects the host
+// makes with prototype proto to stand for those a function of its JS library makes, such as the
+// generator objects of an async generator function it implements, named by that function.
+func (r *Runtime) SetClassName(proto Value, name string) error {
+	p, err := r.raw(proto)
+	if err != nil {
+		return err
+	}
+	return r.opErr(func() error { return r.vm.SetClassName(p, name) })
+}
+
 // NoSideEffectsToString is a string for v that runs no JS (V8's Object::NoSideEffectsToString): a
 // primitive's string, an error's "Name: message", else "#<Ctor>".
 func (r *Runtime) NoSideEffectsToString(v Value) string {
