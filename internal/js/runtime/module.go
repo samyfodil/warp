@@ -40,6 +40,8 @@ type module struct {
 	// when that realm is collected, after which nothing runs or marks the module (realm_collect.go).
 	realm            uint8
 	realmKnown, dead bool
+	// pins is the cells pinned for this module alone (pinOwned), unpinned when it dies.
+	pins []uint32
 	// resource is the name the embedder ran or registered the unit under (V8's ScriptOrigin
 	// resource name), which its frames report: stored code keeps the name it was compiled under, and
 	// runs under another. Empty when that is the compiled name.
@@ -475,6 +477,9 @@ func (vm *VM) buildModule(art *bytecode.Artifact, scopeObj uint32, deletable boo
 			}
 		}
 	}
+	var pins []uint32
+	vm.ownPins = &pins
+	defer func() { vm.ownPins = nil }()
 	constsRef, numConsts, gcacheRef, icCell, err := vm.buildConsts(art, scopeObj)
 	if err != nil {
 		return nil, err
@@ -491,7 +496,7 @@ func (vm *VM) buildModule(art *bytecode.Artifact, scopeObj uint32, deletable boo
 	if err != nil {
 		return nil, err
 	}
-	return &module{art: art, constsRef: constsRef, numConsts: numConsts, icRef: uint32(icCell), gcacheRef: gcacheRef, scopeObj: scopeObj, deletable: deletable, envShapes: shapes, sites: sites, callSites: callSites}, nil
+	return &module{art: art, constsRef: constsRef, numConsts: numConsts, icRef: uint32(icCell), gcacheRef: gcacheRef, scopeObj: scopeObj, deletable: deletable, envShapes: shapes, sites: sites, callSites: callSites, pins: pins}, nil
 }
 
 // resolveEnvShapes interns each EnvShape's compile-time name indices (into art.Strings) to canonical

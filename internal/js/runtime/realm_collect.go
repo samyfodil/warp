@@ -186,12 +186,36 @@ func (vm *VM) retireRealm(g uint32, r *realmFields) {
 	vm.realmFreeIDs = append(vm.realmFreeIDs, id)
 }
 
-// retireModule leaves module m dead: nothing of it is marked again, and no lookup finds it.
+// retireModule leaves module m dead: nothing of it is marked again, no lookup finds it, and what
+// it holds outside the cells the sweep frees goes: its functions' machine code and native table
+// entries, their second-tier state, and the cells pinned for it alone. Its artifact stays, for the
+// stack traces that name its functions.
 func (vm *VM) retireModule(m *module) {
 	m.dead = true
 	m.scopeObj, m.metaObj, m.envRef = 0, 0, 0
 	m.namespace, m.deferredNs, m.evalPromise, m.evalError, m.hostDefined =
 		value.Undefined, value.Undefined, value.Undefined, value.Undefined, value.Undefined
+	for _, c := range m.pins {
+		vm.heap.UnregisterShapeRefs(c)
+		vm.mem.Unpin(mem.Ref(c))
+	}
+	m.pins, m.siteCells, m.callSites, m.litPlans = nil, nil, nil, nil
+	m.constsRef, m.icRef, m.gcacheRef = 0, 0, 0
+	lo, hi := int(m.fnBase), int(m.fnBase)+len(m.art.Funcs)
+	for idx := lo; idx < hi; idx++ {
+		vm.releaseFnCode(idx)
+	}
+	if vm.modules[vm.curMid] == m {
+		vm.constsRef, vm.icRef = 0, 0
+	}
+}
+
+// pinOwned pins cell for the module buildModule is building, which unpins it when it dies.
+func (vm *VM) pinOwned(cell mem.Ref) {
+	vm.mem.Pin(cell)
+	if vm.ownPins != nil {
+		*vm.ownPins = append(*vm.ownPins, uint32(cell))
+	}
 }
 
 // holdRealm is the running realm, for restoreRealm to make running again once Go code has run

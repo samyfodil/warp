@@ -139,7 +139,7 @@ func (vm *VM) tier2Counters(art *bytecode.Artifact) (value.Value, error) {
 	if err != nil {
 		return value.Undefined, err
 	}
-	vm.mem.Pin(cell)
+	vm.pinOwned(cell)
 	for i := range n {
 		vm.mem.WriteUint32(cell+mem.CellHeaderSize+mem.Ref(i)*4, vm.t2.warm-1)
 	}
