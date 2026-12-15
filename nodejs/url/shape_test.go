@@ -11,6 +11,9 @@ import (
 // file-URL and domain helpers.
 func TestShape(t *testing.T) { nodetest.Check(t, "testdata/shape.js", nil) }
 
+// The frames of the errors URL's constructor throws and of the conversions it calls out for.
+func TestCtorFrames(t *testing.T) { nodetest.Check(t, "testdata/ctor_frames.js", nil) }
+
 // Inspecting URLs with showHidden more than once: the URLContext class is made when the module is.
 func TestInspectHidden(t *testing.T) { nodetest.Check(t, "testdata/inspect_hidden.js", nil) }
 

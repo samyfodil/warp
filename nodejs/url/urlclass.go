@@ -314,6 +314,20 @@ func (m *mod) installURL() error {
 		return err
 	}
 	m.urlBrand = brand.Keep()
+	// The frames of node's constructor where it throws or converts its arguments.
+	const script = "node:internal/url"
+	missingSite, inputSite := r.ConstructFrameSite("URL", script, 807, 13), r.ConstructFrameSite("URL", script, 811, 5)
+	baseSite, parseSite := r.ConstructFrameSite("URL", script, 814, 7), r.ConstructFrameSite("URL", script, 819, 25)
+	// str is `${v}` in the frame at site, which only a value that is no string may need.
+	str := func(this, v js.Value, site js.FrameSite) (s string, err error) {
+		if v.IsString() {
+			return v.String(), nil
+		}
+		return s, r.InFrame(site, this, func() (err error) {
+			s, err = v.ToString()
+			return err
+		})
+	}
 	ctor, proto, err := m.rawClass("URL", 1, func(c js.RawCall) (js.Raw, error) {
 		this := c.Lend(c.This())
 		if err := this.SetInternalFieldCount(fieldCount); err != nil {
@@ -326,15 +340,15 @@ func (m *mod) installURL() error {
 			return js.Raw{}, err
 		}
 		if c.Len() == 0 {
-			return js.Raw{}, errors.MissingArgs(r, "url")
+			return js.Raw{}, r.InFrame(missingSite, this, func() error { return errors.MissingArgs(r, "url") })
 		}
-		input, err := c.Lend(c.Arg(0)).ToString()
+		input, err := str(this, c.Lend(c.Arg(0)), inputSite)
 		if err != nil {
 			return js.Raw{}, err
 		}
 		var base *string
 		if b := c.Arg(1); !b.IsUndefined() {
-			s, err := c.Lend(b).ToString()
+			s, err := str(this, c.Lend(b), baseSite)
 			if err != nil {
 				return js.Raw{}, err
 			}
@@ -342,7 +356,7 @@ func (m *mod) installURL() error {
 		}
 		rec, ok := m.parseCached(input, base)
 		if !ok {
-			return js.Raw{}, throwInvalidURL(r, input, base)
+			return js.Raw{}, r.InFrame(parseSite, this, func() error { return throwInvalidURL(r, input, base) })
 		}
 		d := &urlData{}
 		if err := c.SetHostData(c.This(), d); err != nil {

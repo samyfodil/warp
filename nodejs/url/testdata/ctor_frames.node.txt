@@ -1,0 +1,11 @@
+no args TypeError ERR_MISSING_ARGS The "url" argument must be specified | at new URL (node:internal/url:807:13) | user | user
+symbol input TypeError undefined Cannot convert a Symbol value to a string | at new URL (node:internal/url:811:5) | user | user
+symbol base TypeError undefined Cannot convert a Symbol value to a string | at new URL (node:internal/url:814:7) | user | user
+invalid TypeError ERR_INVALID_URL Invalid URL | at new URL (node:internal/url:819:25) | user | user
+invalid with base TypeError ERR_INVALID_URL Invalid URL | at new URL (node:internal/url:819:25) | user | user
+throwing toString Error undefined boom | user | at new URL (node:internal/url:811:5) | user
+throwing base toString Error undefined boom | user | at new URL (node:internal/url:814:7) | user
+toString frames ok http://a/
+user | at new URL (node:internal/url:811:5) | user
+user | at new URL (node:internal/url:814:7) | user
+ok ok http://h/p?q

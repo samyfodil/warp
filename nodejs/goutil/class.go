@@ -38,7 +38,8 @@ var programs sync.Map
 
 // shell is the factory of the class name's shell: the class is named in its source, as V8 names it
 // in "Class constructor X cannot be invoked without 'new'". A shell for an init that reads new.target
-// hands it over first and the arguments as one array.
+// hands it over first and the arguments as one array. It is compiled as js.InternalScript: a stack
+// trace shows the frame its init runs in (a js.Runtime.ConstructFrameSite), not the shell's.
 func shell(r *js.Runtime, k kind, name string) (js.Value, error) {
 	key := classKey{k, name}
 	if f, ok := r.Data(key).(js.Value); ok {
@@ -68,7 +69,7 @@ func program(key classKey) (*js.Program, error) {
 	if key.kind == withTarget {
 		args = "[new.target, a]"
 	}
-	p, err := js.Compile("node:internal/goutil/class", "(init, apply) => class "+key.name+" { constructor(...a) { return apply(init, this, "+args+"); } }")
+	p, err := js.Compile(js.InternalScript, "(init, apply) => class "+key.name+" { constructor(...a) { return apply(init, this, "+args+"); } }")
 	if err != nil {
 		return nil, err
 	}
