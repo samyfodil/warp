@@ -46,8 +46,6 @@ func (a *api) exportList() []export {
 		{"mkdir", 3, a.mkdir}, {"mkdirSync", 2, a.mkdirSync},
 		{"mkdtemp", 3, a.mkdtemp}, {"mkdtempSync", 2, a.mkdtempSync},
 		{"open", 4, a.open}, {"openSync", 3, a.openSync},
-		{"opendir", 0, a.notImplemented("fs.opendir()", "Dir is not ported")},
-		{"opendirSync", 0, a.notImplemented("fs.opendirSync()", "Dir is not ported")},
 		{"readdir", 3, a.readdir}, {"readdirSync", 2, a.readdirSync},
 		{"read", 6, a.read}, {"readSync", 5, a.readSync},
 		{"readv", 4, a.readv}, {"readvSync", 3, a.readvSync},
@@ -148,6 +146,25 @@ func (a *api) streamAccessor(name string, slot *js.Value, enumerable bool) error
 	return a.exports.DefineAccessorProperty(name, get, set, enumerable, true)
 }
 
+// lazyExport is defineLazyProperties(fs, id, [name]): an accessor until the first get or set, which
+// leaves name a data property.
+func (a *api) lazyExport(name string, v js.Value) error {
+	settle := func(x js.Value) error { return a.exports.DefineDataProperty(name, x, true, true, true) }
+	set, err := a.r.NewScopedMethod("set "+name, 1, func(c js.FunctionCall) (js.Value, error) {
+		return js.Value{}, settle(c.Argument(0))
+	})
+	if err != nil {
+		return err
+	}
+	get, err := a.r.NewScopedMethod("get "+name, 0, func(js.FunctionCall) (js.Value, error) {
+		return v, settle(v)
+	})
+	if err != nil {
+		return err
+	}
+	return a.exports.DefineAccessorProperty(name, get, set, true, true)
+}
+
 // forInKeys is the keys for-in visits: enumerable string keys, own then inherited, each once.
 func forInKeys(o js.Value) ([]js.Value, error) {
 	seen := map[string]bool{}
@@ -237,6 +254,9 @@ func (a *api) build(module js.Value) error {
 	if err := a.installFileHandle(); err != nil {
 		return err
 	}
+	if err := a.installDir(); err != nil {
+		return err
+	}
 	consts, err := constantsObject(r)
 	if err != nil {
 		return err
@@ -317,6 +337,18 @@ func (a *api) build(module js.Value) error {
 			return err
 		}
 	}
+	for _, e := range []export{{"opendir", 3, a.opendir}, {"opendirSync", 2, a.opendirSync}} {
+		f, err := r.NewScopedMethod(e.name, e.length, e.fn)
+		if err != nil {
+			return err
+		}
+		if err := a.lazyExport(e.name, f); err != nil {
+			return err
+		}
+	}
+	if err := a.lazyExport("Dir", a.dir.ctor); err != nil {
+		return err
+	}
 	internals, err := a.internals()
 	if err != nil {
 		return err
@@ -341,20 +373,24 @@ func (b *binding) run(name string, args []js.Value, done func(res any, err error
 		}
 		return res, nil
 	}
+	return nil, b.later(work, done)
+}
+
+// later runs work off the loop and done with its outcome on the loop, in a callback scope as
+// FSReqCallback's MakeCallback calls; without a loop, work runs in place and done from a job.
+func (b *binding) later(work func() (any, error), done func(res any, err error) error) error {
 	var res any
 	var werr error
-	finish := func(*js.Runtime) error { return done(res, werr) }
 	if loop := eventloop.Get(b.r); loop != nil {
-		// FSReqCallback's MakeCallback: the callback in a callback scope
-		loop.RunAsyncErr(func() { res, werr = work() }, func(r *js.Runtime) error {
-			return loop.CallbackScope(func() error { return finish(r) })
+		loop.RunAsyncErr(func() { res, werr = work() }, func(*js.Runtime) error {
+			return loop.CallbackScope(func() error { return done(res, werr) })
 		})
-		return nil, nil
+		return nil
 	}
 	res, werr = work()
-	job, err := b.r.NewFunction("", func(js.FunctionCall) (js.Value, error) { return js.Value{}, finish(b.r) })
+	job, err := b.r.NewFunction("", func(js.FunctionCall) (js.Value, error) { return js.Value{}, done(res, werr) })
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return nil, b.r.QueueJob(job)
+	return b.r.QueueJob(job)
 }

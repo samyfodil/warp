@@ -6,6 +6,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
 // Stats, BigIntStats and Dirent: node's lib/internal/fs/utils.js.
@@ -394,6 +395,18 @@ func (a *api) installDirent() error {
 	if err != nil {
 		return err
 	}
+	util, err := builtin.Require(r, "internal/util")
+	if err != nil {
+		return err
+	}
+	deprecate, err := util.Get("deprecate")
+	if err != nil {
+		return err
+	}
+	if get, err = deprecate.Call(js.Value{}, get, a.val("dirent.path is deprecated in favor of dirent.parentPath"),
+		a.val("DEP0178")); err != nil {
+		return err
+	}
 	set, err := r.NewScopedMethod("set", 1, func(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, call.This.DefineDataProperty("path", call.Argument(0), true, true, true)
 	})
@@ -404,6 +417,56 @@ func (a *api) installDirent() error {
 		return err
 	}
 	a.dirent, a.direntProto = ctor.Keep(), proto.Keep()
+	return a.installDirentFromStats()
+}
+
+// installDirentFromStats makes DirentFromStats, the Dirent of an entry whose type the listing did
+// not give: of type null, each of Dirent's methods asking the entry's Stats.
+func (a *api) installDirentFromStats() error {
+	r := a.r
+	kStats, err := r.NewSymbol("stats")
+	if err != nil {
+		return err
+	}
+	kStats = kStats.Keep()
+	ctor, err := goutil.Class(r, "DirentFromStats", 3, r.NewScopedFunction, func(call js.FunctionCall) (js.Value, error) {
+		if err := a.initDirent(call.This, call.Argument(0), a.null(), call.Argument(2)); err != nil {
+			return js.Value{}, err
+		}
+		return js.Value{}, call.This.SetKey(kStats, call.Argument(1))
+	})
+	if err != nil {
+		return err
+	}
+	if err := goutil.Extends(ctor, a.dirent); err != nil {
+		return err
+	}
+	proto, err := ctor.Get("prototype")
+	if err != nil {
+		return err
+	}
+	// node's loop over Dirent.prototype's keys ran before the path accessor was there
+	for _, d := range direntTypes {
+		name := d.name
+		f, err := r.NewScopedMethod("", 0, func(call js.FunctionCall) (js.Value, error) {
+			st, err := call.This.GetKey(kStats)
+			if err != nil {
+				return js.Value{}, err
+			}
+			m, err := st.Get(name)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return m.Call(st)
+		})
+		if err != nil {
+			return err
+		}
+		if err := proto.Set(name, f); err != nil {
+			return err
+		}
+	}
+	a.direntStats = ctor.Keep()
 	return nil
 }
 

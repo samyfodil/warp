@@ -43,7 +43,7 @@ func (a *api) promisesList() []export {
 		{"open", 3, func(c js.FunctionCall) (js.Value, error) {
 			return a.asyncFn(func() (js.Value, error) { return a.openHandle(c.Argument(0), c.Argument(1), c.Argument(2)) })
 		}},
-		{"opendir", 3, a.notImplemented("fs.promises.opendir()", "Dir is not ported")},
+		{"opendir", 3, a.pOpendir},
 		{"rename", 2, a.pPaths("rename", "oldPath", "newPath")},
 		{"truncate", 1, func(c js.FunctionCall) (js.Value, error) {
 			return a.asyncFn(func() (js.Value, error) {

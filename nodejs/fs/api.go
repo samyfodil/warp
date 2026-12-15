@@ -21,8 +21,10 @@ type api struct {
 	stats, statsProto, bigStatsProto js.Value
 	statFsProto                      js.Value
 	dirent, direntProto, kType       js.Value
+	direntStats                      js.Value
 	fileHandle, fileHandleProto      js.Value
 	fh                               *fhState
+	dir                              *dirState
 	readStream, writeStream          js.Value
 	fileReadStream, fileWriteStream  js.Value
 	streamsLoaded                    bool

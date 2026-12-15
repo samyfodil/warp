@@ -1,0 +1,65 @@
+function Dir 3 function 3 2 3
+constructor,path,read,processReadResult,readSyncRecursive,readSync,close,closeSync,entries
+constructor function 3 false true true
+path get  false undefined true
+read function 1 false true true
+processReadResult function 2 false true true
+readSyncRecursive function 1 false true true
+readSync function 0 false true true
+close function 1 false true true
+closeSync function 0 false true true
+entries function 0 false true true
+asyncIterator true false true true entries object
+readSync on {} throws TypeError undefined: Cannot read private member #closed from an object whose class did not declare it
+closeSync on {} throws TypeError undefined: Cannot read private member #closed from an object whose class did not declare it
+read on {} throws TypeError undefined: Receiver must be an instance of class Dir
+processReadResult on {} ok 
+path on {} throws TypeError undefined: Cannot read private member #path from an object whose class did not declare it
+close on {} rejects TypeError undefined: Cannot read private member #closed from an object whose class did not declare it
+entries on {} rejects TypeError undefined: Cannot read private member #closePromisified from an object whose class did not declare it
+new Dir() throws TypeError ERR_MISSING_ARGS: The "handle" argument must be specified
+new Dir(null) throws TypeError ERR_MISSING_ARGS: The "handle" argument must be specified
+Dir() throws TypeError undefined: Class constructor Dir cannot be invoked without 'new'
+opendirSync missing throws Error ENOENT opendir: ENOENT: no such file or directory, opendir
+opendirSync file throws Error ENOTDIR opendir: ENOTDIR: not a directory, opendir
+opendirSync 1 throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+opendirSync bufferSize 0 throws RangeError ERR_OUT_OF_RANGE: The value of "options.bufferSize" is out of range. It must be >= 1 && <= 4294967295. Received 0
+opendirSync bufferSize x throws TypeError ERR_INVALID_ARG_TYPE: The "options.bufferSize" property must be of type number. Received type string ('x')
+opendirSync bufferSize 1.5 throws RangeError ERR_OUT_OF_RANGE: The value of "options.bufferSize" is out of range. It must be an integer. Received 1.5
+opendirSync options 5 throws TypeError ERR_INVALID_ARG_TYPE: The "options" argument must be one of type string or object. Received type number (5)
+opendirSync encoding bad throws TypeError ERR_INVALID_ARG_VALUE: The argument 'encoding' is invalid encoding. Received 'bogus'
+opendir no callback throws TypeError ERR_INVALID_ARG_TYPE: The "callback" argument must be of type function. Received undefined
+opendir bad path cb throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+opendir missing Error ENOENT opendir: ENOENT: no such file or directory, opendir '<dir>/nope' 
+opendir file Error ENOTDIR opendir: ENOTDIR: not a directory, opendir '<dir>/a' 
+promises.opendir missing rejects Error ENOENT opendir: ENOENT: no such file or directory, opendir '<dir>/nope'
+promises.opendir 1 rejects TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+sync Dir {} <dir> 0
+readSync .:a:f .:b:f .:c:f .:one:d .:sub:d null
+readSync closed throws Error ERR_DIR_CLOSED: Directory handle was closed
+closeSync closed throws Error ERR_DIR_CLOSED: Directory handle was closed
+read closed throws Error ERR_DIR_CLOSED: Directory handle was closed
+read cb closed throws Error ERR_DIR_CLOSED: Directory handle was closed
+close closed rejects Error ERR_DIR_CLOSED: Directory handle was closed
+close cb closed Error ERR_DIR_CLOSED: Directory handle was closed 
+close bad cb throws TypeError ERR_INVALID_ARG_TYPE: The "callback" argument must be of type function. Received type number (5)
+dirent true only <dir>/one <dir>/one true
+end null null
+buffer true only <dir>/one
+latin1 only
+callback dir true <dir>
+read cb .:a:f .:b:f .:c:f .:one:d .:sub:d
+read bad cb throws TypeError ERR_INVALID_ARG_TYPE: The "callback" argument must be of type function. Received type number (5)
+close cb ok 
+readSync during read throws Error ERR_DIR_CONCURRENT_OPERATION: Cannot do synchronous work on directory handle with concurrent asynchronous operations
+closeSync during read throws Error ERR_DIR_CONCURRENT_OPERATION: Cannot do synchronous work on directory handle with concurrent asynchronous operations
+queued cb:entry,p1:entry,closed
+for await .:a:f .:b:f .:c:f .:one:d .:sub:d
+readSync after for await throws Error ERR_DIR_CLOSED: Directory handle was closed
+entries Object [AsyncGenerator] {} [object AsyncGenerator]
+first false true
+return { value: 7, done: true }
+readSync after return throws Error ERR_DIR_CLOSED: Directory handle was closed
+recursive sync .:a:f .:b:f .:c:f .:one:d .:sub:d one:only:f sub/deep:y:f sub:deep:d sub:x:f
+recursive for await .:a:f .:b:f .:c:f .:one:d .:sub:d one:only:f sub/deep:y:f sub:deep:d sub:x:f
+recursive cb .:a:f .:b:f .:c:f .:one:d .:sub:d one:only:f sub/deep:y:f sub:deep:d sub:x:f
