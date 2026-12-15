@@ -1,6 +1,6 @@
 # 87. node's remaining lib in Go
 
-Status: step 1 done (12-14). Follows docs/84 (net), 85 (http) and 86 (fewer API operations),
+Status: steps 1 and 2 done (12-14). Follows docs/84 (net), 85 (http) and 86 (fewer API operations),
 under the decision that warp's node API is Go behind the host interface (11-07). node v23.11.1
 stays the oracle.
 
@@ -66,3 +66,33 @@ of Next and the plain server on .12, 3 rounds)
   commit before on .12, 3 rounds: the plain server and the http client flat (instructions a request
   -0.8% to +0.7%); Next +0.3/+0.9/+0.7% instructions (24.14M to 24.29M), cycles -0.8/+1.0/-0.7%,
   `/` 200 with 4172 bytes on both. Next pays its event targets' Go: the next step looks at where.
+- Step 2 (12-14): internal/timers, timers, timers/promises and internal/linkedlist are Go
+  (nodejs/eventloop timerlib.go, timerlists.go, timerpromises.go, 3.1K lines; the five JS files,
+  1,451 lines with priority_queue, deleted). A Timeout and an Immediate are born whole from object
+  templates, already linked into their list or the immediate queue; the lists, the heap of their
+  expiries (node's PriorityQueue, positions kept on the lists), knownTimersById and the immediate
+  queues live in Go, and the loop's timer and check phases call processTimers and processImmediate
+  as Go. The async hooks stay node's: with a JS hook on, init, before and after go through
+  internal/async_hooks and its frames; without one, the loop's Go context stack. timers/promises'
+  setInterval is an async generator on the agen engine streams' operators use (moved to
+  nodejs/internal/agen to be shared); being a host function, it inspects as `[Function:
+  setInterval]`, not node's `[AsyncGeneratorFunction: setInterval]`. streambase, net, http and
+  AbortSignal.timeout call the timers as Go (eventloop.TimersOf). Three things the first cut paid
+  for (Next +7.7% instructions): the loop's typed arrays JS shares (async_hook_fields,
+  async_id_fields, async_ids_stack, immediateInfo, timeoutInfo) were found through Runtime.Bytes
+  on every read, about 100 instructions each and some 40 an immediate; they are js.Views now
+  (node's AliasedBuffer: the bytes' place found once, a detached check and an inlined slice a
+  read). processImmediate and processTimers ran outside any handle scope, so every Value they made
+  was pinned (a Go allocation, weak batches); they run in one as node's CheckImmediate and
+  RunTimers do, each immediate and timer in its own (the queue's place kept in the queues' fields
+  across them). And each timer list's object was a Keep pin, freed only by Go's collector, and its
+  batch with it: under setTimeout/clearTimeout churn the heap grew 12 MB to 44 MB; a list holds a
+  js.Global now, Reset when the list is dropped. Three node-recorded fixtures in
+  both tiers: the classes, prototypes, properties and inspection of Timeout, Immediate and
+  TimersList and of the modules' functions, with every warning and error frame (timers_shape); how
+  they run, with refresh, intervals, a list growing while it runs, throws, immediates cleared from
+  the queue, async_hooks' view and the active resources (timers_run); the promise forms, their
+  signals and errors and scheduler (timers_promises). A/B against the commit before on .12, 3
+  rounds: the plain server -2.4% instructions a request (1.207M to 1.178M), the http client
+  keepAlive -2.3% (1.654M to 1.617M), without -2.6% (2.870M to 2.796M); Next -1.6/-1.2/+0.9%
+  instructions (24.34M to 24.19M), cycles -1.5/-0.6/+0.5%, `/` 200 with 4172 bytes on both.
