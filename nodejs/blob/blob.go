@@ -164,7 +164,7 @@ func get(r *js.Runtime) (*state, error) {
 	}
 	s := &state{r: r, stored: map[string]storedBlob{}}
 	r.SetData(stateKey{}, s)
-	if err := s.init(); err != nil {
+	if err := r.Unscoped(s.init); err != nil {
 		r.SetData(stateKey{}, nil)
 		return nil, err
 	}
@@ -509,34 +509,23 @@ func (s *state) read(d *Data, kind int) (js.Value, error) {
 	if b, ok := d.Bytes(); ok {
 		return p, settle(b, nil)
 	}
-	loop := eventloop.Get(r)
-	if loop == nil {
-		return js.Value{}, webidl.Throw(r, "Error", "reading a file blob needs an event loop")
-	}
-	h := loop.NewHandle()
-	fsys := nodehost.Of(r).Host.FS
+	hs := nodehost.Of(r)
 	parts := d.parts
-	go func() {
-		var out []byte
-		var rerr error
+	return p, later(r, func() ([]byte, error) {
+		out := make([]byte, 0, d.size)
 		for _, pt := range parts {
 			if pt.file == nil {
 				out = append(out, pt.data...)
 				continue
 			}
-			b, err := readPart(fsys, pt)
+			b, err := readFile(hs, pt.file, pt.off, pt.n)
 			if err != nil {
-				rerr = err
-				break
+				return nil, err
 			}
 			out = append(out, b...)
 		}
-		h.PostCallback(func(*js.Runtime) error {
-			h.Close()
-			return settle(out, rerr)
-		})
-	}()
-	return p, nil
+		return out, nil
+	}, settle)
 }
 
 func (s *state) as(b []byte, kind int) (js.Value, error) {
@@ -562,7 +551,11 @@ func (s *state) as(b []byte, kind int) (js.Value, error) {
 type streamState struct {
 	parts []part
 	next  int
+	off   int64 // how much of parts[next], a file's, was read
 }
+
+// fileChunk is how much of a file a blob's stream reads at a time, as node's file entries do.
+const fileChunk = 64 << 10
 
 // stream is Blob.stream(): a byte stream handing over the blob a part at a time.
 func (s *state) stream(d *Data) (js.Value, error) {
@@ -597,49 +590,66 @@ func (s *state) pullFn(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, webstreams.Close(r, controller)
 	}
 	pt := st.parts[st.next]
-	st.next++
 	if pt.file == nil {
+		st.next++
 		chunk, err := s.as(append([]byte(nil), pt.data...), readBytes)
 		if err != nil {
 			return js.Value{}, err
 		}
 		return js.Value{}, webstreams.Enqueue(r, controller, chunk)
 	}
-	loop := eventloop.Get(r)
-	if loop == nil {
-		return js.Value{}, webidl.Throw(r, "Error", "reading a file blob needs an event loop")
+	off, n := pt.off+st.off, min(pt.n-st.off, fileChunk)
+	if st.off += n; st.off >= pt.n {
+		st.next, st.off = st.next+1, 0
 	}
 	p, err := r.NewPendingPromise()
 	if err != nil {
 		return js.Value{}, err
 	}
-	h := loop.NewHandle()
-	fsys := nodehost.Of(r).Host.FS
-	go func() {
-		b, rerr := readPart(fsys, pt)
-		h.PostCallback(func(*js.Runtime) error {
-			h.Close()
-			if rerr != nil {
-				e, err := notReadable(r)
-				if err != nil {
-					return err
-				}
-				if err := webstreams.Error(r, controller, e); err != nil {
-					return err
-				}
-				return r.RejectPromise(p, e)
-			}
-			chunk, err := s.as(b, readBytes)
+	hs := nodehost.Of(r)
+	return p, later(r, func() ([]byte, error) { return readFile(hs, pt.file, off, n) }, func(b []byte, rerr error) error {
+		if rerr != nil {
+			e, err := notReadable(r)
 			if err != nil {
 				return err
 			}
-			if err := webstreams.Enqueue(r, controller, chunk); err != nil {
+			if err := webstreams.Error(r, controller, e); err != nil {
 				return err
 			}
-			return r.ResolvePromise(p, js.Value{})
+			return r.RejectPromise(p, e)
+		}
+		chunk, err := s.as(b, readBytes)
+		if err != nil {
+			return err
+		}
+		if err := webstreams.Enqueue(r, controller, chunk); err != nil {
+			return err
+		}
+		return r.ResolvePromise(p, js.Value{})
+	})
+}
+
+// later runs work off the loop and done with its outcome on the loop; without a loop, work runs
+// in place and done from a job.
+func later(r *js.Runtime, work func() ([]byte, error), done func([]byte, error) error) error {
+	loop := eventloop.Get(r)
+	if loop == nil {
+		b, err := work()
+		job, jerr := r.NewFunction("", func(js.FunctionCall) (js.Value, error) { return js.Value{}, done(b, err) })
+		if jerr != nil {
+			return jerr
+		}
+		return r.QueueJob(job)
+	}
+	h := loop.NewHandle()
+	go func() {
+		b, err := work()
+		h.PostCallback(func(*js.Runtime) error {
+			h.Close()
+			return done(b, err)
 		})
 	}()
-	return p, nil
+	return nil
 }
 
 // notReadable is the DOMException a failed read of a file's part rejects with.
@@ -663,44 +673,47 @@ func notReadable(r *js.Runtime) (js.Value, error) {
 	return r.New(ctor, msg, name)
 }
 
-// readPart reads a file part through the host; a file whose size or modification time changed
-// since the blob was made fails with EINVAL, as node's file entries refuse a modified file.
-func readPart(fsys hostos.Fs, p part) ([]byte, error) {
-	fi, err := fsys.Stat(p.file.path)
+// readFile reads n bytes at off of a file's part through the host, the path resolved against the
+// working directory of now; a file whose size or modification time changed since the blob was
+// made fails with EINVAL, as node's file entries refuse a modified file.
+func readFile(hs *nodehost.State, src *fileSource, off, n int64) ([]byte, error) {
+	p, err := hs.Abs(src.path)
 	if err != nil {
 		return nil, err
 	}
-	if fi.Size() != p.file.size || !fi.ModTime().Equal(p.file.modTime) {
+	fi, err := hs.Host.FS.Stat(p)
+	if err != nil {
+		return nil, err
+	}
+	if fi.Size() != src.size || !fi.ModTime().Equal(src.modTime) {
 		return nil, syscall.EINVAL
 	}
-	f, err := fsys.OpenFile(p.file.path, os.O_RDONLY, 0)
+	f, err := hs.Host.FS.OpenFile(p, os.O_RDONLY, 0)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	buf := make([]byte, p.n)
-	if _, err := f.ReadAt(buf, p.off); err != nil && err != io.EOF {
+	buf := make([]byte, n)
+	if _, err := f.ReadAt(buf, off); err != nil && err != io.EOF {
 		return nil, err
 	}
 	return buf, nil
 }
 
-// FromFile is a Blob over the file at path as it is now (fs.openAsBlob), of type typ.
+// FromFile is node_blob.cc's BlobFromFilePath (fs.openAsBlob): a Blob of type typ, as given, over
+// the file at path as it is now, read when the blob is; the error is the stat's.
 func FromFile(r *js.Runtime, path, typ string) (js.Value, error) {
-	st := nodehost.Of(r)
-	p, err := st.Abs(path)
+	hs := nodehost.Of(r)
+	p, err := hs.Abs(path)
 	if err != nil {
 		return js.Value{}, err
 	}
-	fi, err := st.Host.FS.Stat(p)
+	fi, err := hs.Host.FS.Stat(p)
 	if err != nil {
 		return js.Value{}, err
 	}
-	if fi.IsDir() {
-		return js.Value{}, syscall.EISDIR
-	}
-	src := &fileSource{path: p, size: fi.Size(), modTime: fi.ModTime()}
-	return New(r, &Data{parts: []part{{file: src, n: fi.Size()}}, size: fi.Size(), typ: normalizeType(typ)})
+	src := &fileSource{path: path, size: fi.Size(), modTime: fi.ModTime()}
+	return New(r, &Data{parts: []part{{file: src, n: fi.Size()}}, size: fi.Size(), typ: typ})
 }
 
 // ── blob: URLs ──────────────────────────────────────────────────────────────────────────────────
