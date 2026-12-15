@@ -268,7 +268,7 @@ func (a *api) installFSWatcher(ws *watchState, ee, eeProto js.Value) error {
 		return err
 	}
 	if ws.emitClose, err = goutil.ScopedFunction(r, "emitCloseNT", 1, func(c js.FunctionCall) (js.Value, error) {
-		return invoke(c.Argument(0), "emit", a.val("close"))
+		return inV(a, sEmitCloseNT, js.Value{}, func() (js.Value, error) { return invoke(c.Argument(0), "emit", a.val("close")) })
 	}); err != nil {
 		return err
 	}
@@ -290,11 +290,13 @@ func (a *api) installFSWatcher(ws *watchState, ee, eeProto js.Value) error {
 	}
 	ws.fsWatcher = ctor
 	return a.assign(proto, []assigned{
-		{ws.kFSWatchStart, 4, func(c js.FunctionCall) (js.Value, error) {
+		{ws.kFSWatchStart, 4, a.framed(sFSStartPath, func(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, a.fsWatcherStart(c.This, c.Argument(0), c.Argument(1), c.Argument(2), c.Argument(3))
-		}},
+		})},
 		{"start", 0, nil},
-		{"close", 0, func(c js.FunctionCall) (js.Value, error) { return js.Value{}, a.fsWatcherClose(ws, c.This) }},
+		{"close", 0, a.framed(sFSCloseAssert, func(c js.FunctionCall) (js.Value, error) {
+			return js.Value{}, a.fsWatcherClose(ws, c.This)
+		})},
 		{"ref", 0, func(c js.FunctionCall) (js.Value, error) { return a.fsWatcherRef(c.This, "ref") }},
 		{"unref", 0, func(c js.FunctionCall) (js.Value, error) { return a.fsWatcherRef(c.This, "unref") }},
 	})
@@ -325,6 +327,10 @@ func (a *api) fsWatcherInit(ws *watchState, this js.Value) error {
 // fsWatcherOnchange is an FSWatcher's handle's onchange(status, eventType, filename): an error
 // closes the handle and is emitted, a change is.
 func (a *api) fsWatcherOnchange(c js.FunctionCall) (js.Value, error) {
+	return inV(a, sFSOnchangeEmit, c.This, func() (js.Value, error) { return a.fsWatcherOnchangeIn(c) })
+}
+
+func (a *api) fsWatcherOnchangeIn(c js.FunctionCall) (js.Value, error) {
 	self := c.Data
 	status, eventType, filename := c.Argument(0), c.Argument(1), c.Argument(2)
 	if n, err := status.ToNumber(); err != nil {
@@ -337,6 +343,7 @@ func (a *api) fsWatcherOnchange(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if !h.IsNull() {
+		a.at(sFSOnchangeClose)
 		if _, err := invoke(h, "close"); err != nil {
 			return js.Value{}, err
 		}
@@ -344,10 +351,12 @@ func (a *api) fsWatcherOnchange(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
+	a.at(sFSOnchangeError)
 	e, err := a.watchError(status, filename, "")
 	if err != nil {
 		return js.Value{}, err
 	}
+	a.at(sFSOnchangeEmitErr)
 	return invoke(self, "emit", a.val("error"), e)
 }
 
@@ -390,14 +399,15 @@ func (a *api) startError(errno, filename js.Value) error {
 	return a.r.Throw(e)
 }
 
-// fsHandle is an FSWatcher's _handle, nil when closed, asserted to be an FSEvent.
-func (a *api) fsHandle(this js.Value) (js.Value, bool, error) {
+// fsHandle is an FSWatcher's _handle, nil when closed, asserted at assertAt to be an FSEvent.
+func (a *api) fsHandle(this js.Value, assertAt fsite) (js.Value, bool, error) {
 	h, err := this.Get("_handle")
 	if err != nil || h.IsNull() {
 		return js.Value{}, false, err
 	}
 	if _, ok := a.fsEventOf(h); !ok {
-		return js.Value{}, false, a.internalAssertion("handle must be a FSEvent")
+		a.at(assertAt)
+		return js.Value{}, false, a.in(sAssert, js.Value{}, func() error { return a.internalAssertion("handle must be a FSEvent") })
 	}
 	return h, true, nil
 }
@@ -405,7 +415,7 @@ func (a *api) fsHandle(this js.Value) (js.Value, bool, error) {
 // fsWatcherStart is FSWatcher.prototype[kFSWatchStart](filename, persistent, recursive, encoding):
 // nothing for a watcher closed or started.
 func (a *api) fsWatcherStart(this, filename, persistent, recursive, encoding js.Value) error {
-	h, ok, err := a.fsHandle(this)
+	h, ok, err := a.fsHandle(this, sFSStartAssert)
 	if err != nil || !ok {
 		return err
 	}
@@ -416,32 +426,37 @@ func (a *api) fsWatcherStart(this, filename, persistent, recursive, encoding js.
 	if err != nil {
 		return err
 	}
+	a.at(sFSStartPath)
 	p, err := a.validatedPath(pv, "filename")
 	if err != nil {
 		return err
 	}
+	a.at(sFSStartHandle)
 	res, err := invoke(h, "start", a.val(a.b.st.NamespacedPath(p)), persistent, recursive, encoding)
 	if err != nil || !res.ToBoolean() {
 		return err
 	}
+	a.at(sFSStartError)
 	return a.startError(res, pv)
 }
 
 // fsWatcherClose is FSWatcher.prototype.close(): its close event follows on the next tick.
 func (a *api) fsWatcherClose(ws *watchState, this js.Value) error {
-	h, ok, err := a.fsHandle(this)
+	h, ok, err := a.fsHandle(this, sFSCloseAssert)
 	if err != nil || !ok {
 		return err
 	}
 	if init, err := h.Get("initialized"); err != nil || !init.ToBoolean() {
 		return err
 	}
+	a.at(sFSCloseHandle)
 	if _, err := invoke(h, "close"); err != nil {
 		return err
 	}
 	if err := this.Set("_handle", a.null()); err != nil {
 		return err
 	}
+	a.at(sFSCloseTick)
 	return a.nextTick(ws.emitClose, this)
 }
 
@@ -513,6 +528,7 @@ func (a *api) fsWatch(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	a.at(sWatchCopy)
 	if o, err = a.copyObject(o); err != nil {
 		return js.Value{}, err
 	}
@@ -534,6 +550,7 @@ func (a *api) fsWatch(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	a.at(sWatchPath)
 	path, err := a.toPathIfFileURL(filename)
 	if err != nil {
 		return js.Value{}, err
@@ -547,13 +564,16 @@ func (a *api) fsWatch(c js.FunctionCall) (js.Value, error) {
 	}
 	var watcher js.Value
 	if recursive.ToBoolean() && nonNativeRecursive {
+		a.at(sWatchNewRecursive)
 		if watcher, err = r.New(ws.nonNative, o); err != nil {
 			return js.Value{}, err
 		}
+		a.at(sWatchStartRecursive)
 		if _, err := invoke(watcher, ws.kFSWatchStart, path); err != nil {
 			return js.Value{}, err
 		}
 	} else {
+		a.at(sWatchNew)
 		if watcher, err = r.New(ws.fsWatcher); err != nil {
 			return js.Value{}, err
 		}
@@ -565,11 +585,13 @@ func (a *api) fsWatch(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(sWatchStart)
 		if _, err := invoke(watcher, ws.kFSWatchStart, path, persistent, recursive, encoding); err != nil {
 			return js.Value{}, err
 		}
 	}
 	if listener.ToBoolean() {
+		a.at(sWatchListener)
 		if _, err := invoke(watcher, "addListener", a.val("change"), listener); err != nil {
 			return js.Value{}, err
 		}
@@ -587,12 +609,14 @@ func (a *api) fsWatch(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if aborted {
+		a.at(sWatchAborted)
 		return watcher, a.nextTick(closer)
 	}
 	opts, err := a.listenOptions(ws, false)
 	if err != nil {
 		return js.Value{}, err
 	}
+	a.at(sWatchAbortListen)
 	if _, err := invoke(signal, "addEventListener", a.val("abort"), closer, opts); err != nil {
 		return js.Value{}, err
 	}
@@ -604,6 +628,7 @@ func (a *api) fsWatch(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	a.at(sWatchOnce)
 	_, err = invoke(watcher, "once", a.val("close"), unlisten)
 	return watcher, err
 }
@@ -644,11 +669,13 @@ const (
 
 const wgWait = 1 // the generator's await of an event
 
-// The fields of a _watch generator (fs/promises' own where the recursive watch is not libuv's):
-// the iterator it delegates to.
+// The fields of a _watch generator (fs/promises' watch): its arguments and receiver, the yield* it
+// is at, and the iterator that yield* delegates to.
 const (
 	wdFilename = agen.MFields + iota
 	wdOptions
+	wdThis
+	wdAt
 	wdIter
 	wdFieldsEnd = wdIter + agen.ItFields
 )
@@ -680,28 +707,25 @@ func (a *api) installPromisesWatch(promises js.Value) error {
 		return err
 	}
 	a.watchGen = g
-	name, proto, body := "watch", g.watchProto, func(c js.FunctionCall) (js.Value, error) {
-		return a.newWatchGen(c.Argument(0), c.Argument(1))
+	g.kDelegate = m.Register(agen.Kind{Step: a.watchDelegateStep, Resume: a.watchDelegateResume})
+	if g.delegateProto, err = m.FunctionPrototype(); err != nil {
+		return err
 	}
-	if nonNativeRecursive {
-		g.kDelegate = m.Register(agen.Kind{Step: a.watchDelegateStep, Resume: a.watchDelegateResume})
-		if g.delegateProto, err = m.FunctionPrototype(); err != nil {
-			return err
+	g.delegateProto = g.delegateProto.Keep()
+	fn, err := r.NewScopedMethod("_watch", 1, func(c js.FunctionCall) (js.Value, error) {
+		gen, err := m.GeneratorOf(g.kDelegate, wdFieldsEnd-agen.MFields, g.delegateProto)
+		if err != nil {
+			return js.Value{}, err
 		}
-		g.delegateProto = g.delegateProto.Keep()
-		name, proto, body = "_watch", g.delegateProto, func(c js.FunctionCall) (js.Value, error) {
-			gen, err := m.GeneratorOf(g.kDelegate, wdFieldsEnd-agen.MFields, g.delegateProto)
-			if err != nil {
-				return js.Value{}, err
-			}
-			return gen, a.setGenArgs(gen, wdFilename, c.Argument(0), c.Argument(1))
+		if err := gen.Fields().Set(wdThis, c.This); err != nil {
+			return js.Value{}, err
 		}
-	}
-	fn, err := r.NewScopedMethod(name, 1, body)
+		return gen, a.setGenArgs(gen, wdFilename, c.Argument(0), c.Argument(1))
+	})
 	if err != nil {
 		return err
 	}
-	if err := asyncGeneratorFunction(r, fn, proto); err != nil {
+	if err := asyncGeneratorFunction(r, fn, g.delegateProto); err != nil {
 		return err
 	}
 	return promises.Set("watch", fn)
@@ -728,6 +752,10 @@ func (a *api) newWatchGen(filename, options js.Value) (js.Value, error) {
 }
 
 func (a *api) watchGenResume(g js.Value, c agen.Completion) error {
+	return a.in(sWatchGenAwait, js.Value{}, func() error { return a.watchGenResumeIn(g, c) })
+}
+
+func (a *api) watchGenResumeIn(g js.Value, c agen.Completion) error {
 	if agen.IntField(g, agen.MPhase) == 0 {
 		return a.watchGenStart(g)
 	}
@@ -746,7 +774,7 @@ func (a *api) watchGenResume(g js.Value, c agen.Completion) error {
 
 func (a *api) watchGenStep(g js.Value, phase int, ok bool, v js.Value) error {
 	if !ok {
-		return a.watchGenFinally(g, agen.Throwing(v))
+		return a.in(sWatchGenAwait, js.Value{}, func() error { return a.watchGenFinally(g, agen.Throwing(v)) })
 	}
 	return a.fh.m.Yield(g, v)
 }
@@ -762,11 +790,13 @@ func (a *api) watchGenStart(g js.Value) error {
 	}
 	var path, persistent, recursive, encoding, signal js.Value
 	err = func() error {
+		a.at(sWatchGenPath)
 		p, err := a.validatedPath(filename, "path")
 		if err != nil {
 			return err
 		}
 		path = a.val(a.b.st.NamespacedPath(p))
+		a.at(sWatchGenOptions)
 		if err := errors.ValidateObject(r, options, "options", 0); err != nil {
 			return err
 		}
@@ -782,16 +812,20 @@ func (a *api) watchGenStart(g js.Value) error {
 				*d.dst = a.val(d.def)
 			}
 		}
+		a.at(sWatchGenPersistent)
 		if err := errors.ValidateBoolean(r, persistent, "options.persistent"); err != nil {
 			return err
 		}
+		a.at(sWatchGenRecursive)
 		if err := errors.ValidateBoolean(r, recursive, "options.recursive"); err != nil {
 			return err
 		}
+		a.at(sWatchGenSignal)
 		if err := errors.ValidateAbortSignal(r, signal, "options.signal"); err != nil {
 			return err
 		}
 		if encoding.ToBoolean() && !a.isEncoding(encoding) {
+			a.at(sWatchGenEncoding)
 			return errors.ArgValue(r, "encoding", encoding, "is invalid encoding")
 		}
 		if signal.IsNullish() {
@@ -800,6 +834,7 @@ func (a *api) watchGenStart(g js.Value) error {
 		if ab, err := a.aborted(signal); err != nil || !ab {
 			return err
 		}
+		a.at(sWatchGenAborted)
 		e, err := a.abortError(signal)
 		if err != nil {
 			return err
@@ -846,6 +881,7 @@ func (a *api) watchGenTry(g js.Value, ws *watchState, path, persistent, recursiv
 		if err != nil {
 			return err
 		}
+		a.at(sWatchGenListen)
 		if _, err := invoke(signal, "addEventListener", a.val("abort"), f.Get(wgOnCancel), opts); err != nil {
 			return err
 		}
@@ -857,6 +893,7 @@ func (a *api) watchGenTry(g js.Value, ws *watchState, path, persistent, recursiv
 	if err := handle.Set("onchange", onchange); err != nil {
 		return err
 	}
+	a.at(sWatchGenStart)
 	res, err := invoke(handle, "start", path, persistent, recursive, encoding)
 	if err != nil || !res.ToBoolean() {
 		return err
@@ -865,10 +902,12 @@ func (a *api) watchGenTry(g js.Value, ws *watchState, path, persistent, recursiv
 	if n, _ := res.ToNumber(); int(n) == uvErrno("ENOSPC") {
 		msg = "System limit for number of file watchers reached"
 	}
+	a.at(sWatchGenError)
 	e, err := a.watchError(res, filename, msg)
 	if err != nil {
 		return err
 	}
+	a.at(sWatchGenClose)
 	if _, err := invoke(handle, "close"); err != nil {
 		return err
 	}
@@ -883,6 +922,7 @@ func (a *api) watchGenWhile(g js.Value) error {
 		ab, err := a.aborted(signal)
 		if err == nil && ab {
 			var e js.Value
+			a.at(sWatchGenAbort)
 			if e, err = a.abortError(signal); err == nil {
 				return a.watchGenFinally(g, agen.Throwing(e))
 			}
@@ -902,10 +942,12 @@ func (a *api) watchGenWhile(g js.Value) error {
 func (a *api) watchGenFinally(g js.Value, c agen.Completion) error {
 	m := a.fh.m
 	f := g.Fields()
+	a.at(sWatchGenFinally)
 	if _, err := invoke(f.Get(wgHandle), "close"); err != nil {
 		return m.FinishErr(g, err)
 	}
 	if signal := f.Get(wgSignal); !signal.IsNullish() {
+		a.at(sWatchGenUnlisten)
 		if _, err := invoke(signal, "removeEventListener", a.val("abort"), f.Get(wgOnCancel)); err != nil {
 			return m.FinishErr(g, err)
 		}
@@ -915,6 +957,10 @@ func (a *api) watchGenFinally(g js.Value, c agen.Completion) error {
 
 // watchGenOnchange is a watch generator's handle's onchange: the event awaited settles.
 func (a *api) watchGenOnchange(c js.FunctionCall) (js.Value, error) {
+	return inV(a, sWatchGenOnchange, c.This, func() (js.Value, error) { return a.watchGenOnchangeIn(c) })
+}
+
+func (a *api) watchGenOnchangeIn(c js.FunctionCall) (js.Value, error) {
 	r := a.r
 	f := c.Data.Fields()
 	status, eventType, filename := c.Argument(0), c.Argument(1), c.Argument(2)
@@ -925,6 +971,7 @@ func (a *api) watchGenOnchange(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(sWatchGenOnClose)
 		if _, err := invoke(f.Get(wgHandle), "close"); err != nil {
 			return js.Value{}, err
 		}
@@ -946,14 +993,17 @@ func (a *api) watchGenOnchange(c js.FunctionCall) (js.Value, error) {
 // watchGenOnCancel is oncancel: the handle closed and the event awaited rejected.
 func (a *api) watchGenOnCancel(c js.FunctionCall) (js.Value, error) {
 	f := c.Data.Fields()
-	if _, err := invoke(f.Get(wgHandle), "close"); err != nil {
-		return js.Value{}, err
-	}
-	e, err := a.abortError(f.Get(wgSignal))
-	if err != nil {
-		return js.Value{}, err
-	}
-	return js.Value{}, a.r.RejectPromise(f.Get(wgPromise), e)
+	return js.Value{}, a.in(sWatchGenCancelEnd, c.This, func() error {
+		if _, err := invoke(f.Get(wgHandle), "close"); err != nil {
+			return err
+		}
+		a.at(sWatchGenCancel)
+		e, err := a.abortError(f.Get(wgSignal))
+		if err != nil {
+			return err
+		}
+		return a.r.RejectPromise(f.Get(wgPromise), e)
+	})
 }
 
 // watchDelegateResume runs _watch: its checks, then yield* over a recursive watcher or watch.
@@ -963,11 +1013,14 @@ func (a *api) watchDelegateResume(g js.Value, c agen.Completion) error {
 	if agen.IntField(g, agen.MPhase) != 0 {
 		return m.Delegate(g, wdIter, wdDelegate, c, end)
 	}
-	src, err := a.watchDelegateSource(g)
+	err := a.in(sPWatchOptions, g.Fields().Get(wdThis), func() error {
+		src, err := a.watchDelegateSource(g)
+		if err != nil {
+			return err
+		}
+		return m.GetAsyncIterator(g, wdIter, src, true)
+	})
 	if err != nil {
-		return m.FinishErr(g, err)
-	}
-	if err := m.GetAsyncIterator(g, wdIter, src, true); err != nil {
 		return m.FinishErr(g, err)
 	}
 	return m.Delegate(g, wdIter, wdDelegate, agen.Normal(js.Value{}), end)
@@ -979,7 +1032,7 @@ func (a *api) watchDelegateStep(g js.Value, phase int, ok bool, v js.Value) erro
 }
 
 // watchDelegateSource is what _watch delegates to: a started recursive watcher for a recursive
-// watch, else watch(filename, options).
+// watch where libuv's is not recursive, else watch(filename, options).
 func (a *api) watchDelegateSource(g js.Value) (js.Value, error) {
 	r := a.r
 	f := g.Fields()
@@ -992,21 +1045,28 @@ func (a *api) watchDelegateSource(g js.Value) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if !recursive.IsNullish() {
+		a.at(sPWatchRecursive)
 		if err := errors.ValidateBoolean(r, recursive, "options.recursive"); err != nil {
 			return js.Value{}, err
 		}
-		if recursive.ToBoolean() {
+		if recursive.ToBoolean() && nonNativeRecursive {
 			ws, err := a.watchers()
 			if err != nil {
 				return js.Value{}, err
 			}
+			a.at(sPWatchNewRecursive)
 			w, err := r.New(ws.nonNative, options)
 			if err != nil {
 				return js.Value{}, err
 			}
-			_, err = invoke(w, ws.kFSWatchStart, filename)
-			return w, err
+			a.at(sPWatchStartRecursive)
+			if _, err = invoke(w, ws.kFSWatchStart, filename); err != nil {
+				return js.Value{}, err
+			}
+			a.at(sPWatchYieldRecursive)
+			return w, nil
 		}
 	}
+	a.at(sPWatchYield)
 	return a.newWatchGen(filename, options)
 }

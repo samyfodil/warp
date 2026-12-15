@@ -147,9 +147,9 @@ func (a *api) installWatchers(ws *watchState) error {
 	}
 	ws.statWatcher = ctor
 	if err := a.assign(proto, []assigned{
-		{ws.kStart, 3, func(c js.FunctionCall) (js.Value, error) {
+		{ws.kStart, 3, a.framed(sStatStartPath, func(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, a.statWatcherStart(ws, c.This, c.Argument(0), c.Argument(1), c.Argument(2))
-		}},
+		})},
 		{"start", 0, nil},
 		{"stop", 0, func(c js.FunctionCall) (js.Value, error) { return js.Value{}, a.statWatcherStop(ws, c.This) }},
 		{ws.kAddOrCleanRef, 1, func(c js.FunctionCall) (js.Value, error) {
@@ -300,12 +300,14 @@ func (a *api) statWatcherStart(ws *watchState, this, filename, persistent, inter
 	if err != nil {
 		return err
 	}
+	a.at(sStatStartInterval)
 	if err := errors.ValidateUint32(r, interval, "interval", false); err != nil {
 		return err
 	}
 	if h, err = this.Get("_handle"); err != nil {
 		return err
 	}
+	a.at(sStatStartHandle)
 	_, err = invoke(h, "start", a.val(a.b.st.NamespacedPath(p)), interval)
 	return err
 }
@@ -441,6 +443,10 @@ func (a *api) statWatcherUnref(ws *watchState, this js.Value) (js.Value, error) 
 // change event with the current and the previous Stats, except for a first poll that found as
 // little as an earlier one.
 func (a *api) statOnchange(c js.FunctionCall) (js.Value, error) {
+	return inV(a, sStatOnchange, c.This, func() (js.Value, error) { return a.statOnchangeIn(c) })
+}
+
+func (a *api) statOnchangeIn(c js.FunctionCall) (js.Value, error) {
 	ws := a.watch
 	self, err := c.This.GetKey(ws.owner)
 	if err != nil {
@@ -524,7 +530,7 @@ func (a *api) watchFile(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	filename, err := a.resolvedWatchPath(ws, c.Argument(0))
+	filename, err := a.resolvedWatchPath(ws, c.Argument(0), sWatchFileResolve)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -539,6 +545,7 @@ func (a *api) watchFile(c js.FunctionCall) (js.Value, error) {
 	if err := opts.CopyDataProperties(options); err != nil {
 		return js.Value{}, err
 	}
+	a.at(sWatchFileListener)
 	if err := errors.ValidateFunction(r, listener, "listener"); err != nil {
 		return js.Value{}, err
 	}
@@ -548,6 +555,7 @@ func (a *api) watchFile(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(sWatchFileNew)
 		if stat, err = r.New(ws.statWatcher, bigint); err != nil {
 			return js.Value{}, err
 		}
@@ -559,13 +567,18 @@ func (a *api) watchFile(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(sWatchFileStart)
 		if _, err := invoke(stat, ws.kStart, a.val(filename), persistent, interval); err != nil {
 			return js.Value{}, err
 		}
 		ws.statWatchers[filename] = stat.Keep()
-	} else if _, err := invoke(stat, ws.kAddOrCleanRef, a.val("add")); err != nil {
-		return js.Value{}, err
+	} else {
+		a.at(sWatchFileAddRef)
+		if _, err := invoke(stat, ws.kAddOrCleanRef, a.val("add")); err != nil {
+			return js.Value{}, err
+		}
 	}
+	a.at(sWatchFileAdd)
 	if _, err := invoke(stat, "addListener", a.val("change"), listener); err != nil {
 		return js.Value{}, err
 	}
@@ -578,7 +591,7 @@ func (a *api) unwatchFile(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	filename, err := a.resolvedWatchPath(ws, c.Argument(0))
+	filename, err := a.resolvedWatchPath(ws, c.Argument(0), sUnwatchFileResolve)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -587,7 +600,8 @@ func (a *api) unwatchFile(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, nil
 	}
 	change := a.val("change")
-	listeners := func() (float64, error) {
+	listeners := func(at fsite) (float64, error) {
+		a.at(at)
 		n, err := invoke(stat, "listenerCount", change)
 		if err != nil {
 			return 0, err
@@ -595,34 +609,39 @@ func (a *api) unwatchFile(c js.FunctionCall) (js.Value, error) {
 		return n.ToNumber()
 	}
 	if listener := c.Argument(1); listener.IsFunction() {
-		before, err := listeners()
+		before, err := listeners(sUnwatchFileBefore)
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(sUnwatchFileRemove)
 		if _, err := invoke(stat, "removeListener", change, listener); err != nil {
 			return js.Value{}, err
 		}
-		after, err := listeners()
+		after, err := listeners(sUnwatchFileAfter)
 		if err != nil {
 			return js.Value{}, err
 		}
 		if after < before {
+			a.at(sUnwatchFileClean)
 			if _, err := invoke(stat, ws.kAddOrCleanRef, a.val("clean")); err != nil {
 				return js.Value{}, err
 			}
 		}
 	} else {
+		a.at(sUnwatchFileRemoveAl)
 		if _, err := invoke(stat, "removeAllListeners", change); err != nil {
 			return js.Value{}, err
 		}
+		a.at(sUnwatchFileCleanAll)
 		if _, err := invoke(stat, ws.kAddOrCleanRef, a.val("cleanAll")); err != nil {
 			return js.Value{}, err
 		}
 	}
-	n, err := listeners()
+	n, err := listeners(sUnwatchFileCount)
 	if err != nil || n != 0 {
 		return js.Value{}, err
 	}
+	a.at(sUnwatchFileStop)
 	if _, err := invoke(stat, "stop"); err != nil {
 		return js.Value{}, err
 	}
@@ -630,8 +649,9 @@ func (a *api) unwatchFile(c js.FunctionCall) (js.Value, error) {
 	return js.Value{}, nil
 }
 
-// resolvedWatchPath is pathModule.resolve(getValidatedPath(filename)).
-func (a *api) resolvedWatchPath(ws *watchState, filename js.Value) (string, error) {
+// resolvedWatchPath is pathModule.resolve(getValidatedPath(filename)), the resolve called at
+// resolveAt.
+func (a *api) resolvedWatchPath(ws *watchState, filename js.Value, resolveAt fsite) (string, error) {
 	pv, err := a.toPathIfFileURL(filename)
 	if err != nil {
 		return "", err
@@ -639,6 +659,7 @@ func (a *api) resolvedWatchPath(ws *watchState, filename js.Value) (string, erro
 	if _, err := a.validatedPath(pv, "path"); err != nil {
 		return "", err
 	}
+	a.at(resolveAt)
 	p, err := ws.resolve.Call(js.Value{}, pv)
 	if err != nil {
 		return "", err

@@ -56,6 +56,13 @@ func inV[T any](a *api, s fsite, this js.Value, fn func() (T, error)) (T, error)
 // at moves the innermost frame to s, another call of its function.
 func (a *api) at(s fsite) { a.r.MoveFrame(a.site(s)) }
 
+// framed is fn run in the frame of node's function at s with the call's receiver.
+func (a *api) framed(s fsite, fn js.Func) js.Func {
+	return func(c js.FunctionCall) (js.Value, error) {
+		return inV(a, s, c.This, func() (js.Value, error) { return fn(c) })
+	}
+}
+
 // framedFn is the function mk makes of fn, run in the frame of node's function at s with the call's
 // receiver, the function being the frame's: an export whose frame starts at s.
 func (a *api) framedFn(mk funcMaker, name string, length int, s fsite, fn js.Func) (js.Value, error) {

@@ -20,6 +20,8 @@ const (
 	mUtilPublic
 	mAssert
 	mGlob
+	mWatchers
+	mRecWatch
 )
 
 var fsScripts = [...]string{
@@ -37,6 +39,8 @@ var fsScripts = [...]string{
 	mUtilPublic: "node:util",
 	mAssert:     "node:internal/assert",
 	mGlob:       "node:internal/fs/glob",
+	mWatchers:   "node:internal/fs/watchers",
+	mRecWatch:   "node:internal/fs/recursive_watch",
 }
 
 // fsSite is where a call is: the function making it in script, installed as method when that is
@@ -114,7 +118,126 @@ var exportFrames = map[string]fsite{
 	"createReadStream": sCreateReadStream, "createWriteStream": sCreateWriteStream,
 	"cp": sCpCallback, "cpSync": sCpSyncOptions,
 	"glob": sGlobMakeCallback, "globSync": sGlobSyncNew,
+	"watch": sWatchOptions, "watchFile": sWatchFilePath, "unwatchFile": sUnwatchFilePath,
 }
+
+// fs.watch, fs.watchFile and fs.unwatchFile; fs.promises.watch (_watch, over watchers.js's watch);
+// node:internal/fs/watchers' FSWatcher and StatWatcher, and recursive_watch's FSWatcher, which
+// fs.watch makes for a recursive watch on Linux.
+var (
+	sWatchOptions        = site(mFS, "watch", 2531, 13)
+	sWatchCopy           = site(mFS, "watch", 2534, 13)
+	sWatchPath           = site(mFS, "watch", 2541, 16)
+	sWatchNewRecursive   = site(mFS, "watch", 2547, 15)
+	sWatchStartRecursive = site(mFS, "watch", 2548, 36)
+	sWatchNew            = site(mFS, "watch", 2550, 15)
+	sWatchStart          = site(mFS, "watch", 2551, 36)
+	sWatchListener       = site(mFS, "watch", 2558, 13)
+	sWatchAborted        = site(mFS, "watch", 2562, 15)
+	sWatchAbortListen    = site(mFS, "watch", 2566, 22)
+	sWatchOnce           = site(mFS, "watch", 2567, 15)
+
+	sWatchFilePath     = site(mFS, "watchFile", 2594, 14)
+	sWatchFileResolve  = site(mFS, "watchFile", 2595, 25)
+	sWatchFileListener = site(mFS, "watchFile", 2612, 3)
+	sWatchFileNew      = site(mFS, "watchFile", 2617, 12)
+	sWatchFileStart    = site(mFS, "watchFile", 2618, 39)
+	sWatchFileAddRef   = site(mFS, "watchFile", 2622, 47)
+	sWatchFileAdd      = site(mFS, "watchFile", 2625, 8)
+
+	sUnwatchFilePath     = site(mFS, "unwatchFile", 2636, 14)
+	sUnwatchFileResolve  = site(mFS, "unwatchFile", 2637, 25)
+	sUnwatchFileBefore   = site(mFS, "unwatchFile", 2643, 38)
+	sUnwatchFileRemove   = site(mFS, "unwatchFile", 2644, 10)
+	sUnwatchFileAfter    = site(mFS, "unwatchFile", 2645, 14)
+	sUnwatchFileClean    = site(mFS, "unwatchFile", 2646, 49)
+	sUnwatchFileRemoveAl = site(mFS, "unwatchFile", 2648, 10)
+	sUnwatchFileCleanAll = site(mFS, "unwatchFile", 2649, 47)
+	sUnwatchFileCount    = site(mFS, "unwatchFile", 2652, 12)
+	sUnwatchFileStop     = site(mFS, "unwatchFile", 2653, 10)
+
+	sStatOnchange       = site(mWatchers, "onchange", 92, 8)
+	sStatStartPath      = site(mWatchers, "StatWatcher.<computed>", 118, 14)
+	sStatStartInterval  = site(mWatchers, "StatWatcher.<computed>", 119, 3)
+	sStatStartHandle    = site(mWatchers, "StatWatcher.<computed>", 120, 28)
+	sFSOnchangeClose    = site(mWatchers, "FSWatcher._handle.onchange", 204, 22)
+	sFSOnchangeError    = site(mWatchers, "FSWatcher._handle.onchange", 207, 21)
+	sFSOnchangeEmitErr  = site(mWatchers, "FSWatcher._handle.onchange", 213, 12)
+	sFSOnchangeEmit     = site(mWatchers, "FSWatcher._handle.onchange", 215, 12)
+	sFSStartAssert      = site(mWatchers, "FSWatcher.<computed>", 235, 3)
+	sFSStartPath        = site(mWatchers, "FSWatcher.<computed>", 240, 14)
+	sFSStartHandle      = site(mWatchers, "FSWatcher.<computed>", 242, 28)
+	sFSStartError       = site(mWatchers, "FSWatcher.<computed>", 247, 19)
+	sFSCloseAssert      = site(mWatchers, "close", 271, 3)
+	sFSCloseHandle      = site(mWatchers, "close", 275, 16)
+	sFSCloseTick        = site(mWatchers, "close", 277, 11)
+	sEmitCloseNT        = site(mWatchers, "emitCloseNT", 291, 8)
+	sWatchGenPath       = site(mWatchers, "watch", 305, 33)
+	sWatchGenOptions    = site(mWatchers, "watch", 306, 3)
+	sWatchGenPersistent = site(mWatchers, "watch", 315, 3)
+	sWatchGenRecursive  = site(mWatchers, "watch", 316, 3)
+	sWatchGenSignal     = site(mWatchers, "watch", 317, 3)
+	sWatchGenEncoding   = site(mWatchers, "watch", 321, 11)
+	sWatchGenAborted    = site(mWatchers, "watch", 325, 11)
+	sWatchGenCancelEnd  = site(mWatchers, "oncancel", 330, 12)
+	sWatchGenCancel     = site(mWatchers, "oncancel", 331, 12)
+	sWatchGenListen     = site(mWatchers, "watch", 337, 14)
+	sWatchGenOnchange   = site(mWatchers, "handle.onchange", 341, 23)
+	sWatchGenOnClose    = site(mWatchers, "handle.onchange", 347, 16)
+	sWatchGenStart      = site(mWatchers, "watch", 355, 24)
+	sWatchGenError      = site(mWatchers, "watch", 357, 21)
+	sWatchGenClose      = site(mWatchers, "watch", 365, 14)
+	sWatchGenAwait      = site(mWatchers, "watch", 370, 13)
+	sWatchGenAbort      = site(mWatchers, "watch", 373, 11)
+	sWatchGenFinally    = site(mWatchers, "watch", 375, 12)
+	sWatchGenUnlisten   = site(mWatchers, "watch", 376, 13)
+
+	sPWatchOptions        = methodSite(mPromises, "_watch", "watch", 1243, 3)
+	sPWatchRecursive      = methodSite(mPromises, "_watch", "watch", 1246, 5)
+	sPWatchNewRecursive   = methodSite(mPromises, "_watch", "watch", 1252, 23)
+	sPWatchStartRecursive = methodSite(mPromises, "_watch", "watch", 1253, 29)
+	sPWatchYieldRecursive = methodSite(mPromises, "_watch", "watch", 1254, 7)
+	sPWatchYield          = methodSite(mPromises, "_watch", "watch", 1259, 3)
+
+	sRWAssert     = constructSite(mRecWatch, "FSWatcher", 51, 5)
+	sRWRecursive  = constructSite(mRecWatch, "FSWatcher", 57, 7)
+	sRWPersistent = constructSite(mRecWatch, "FSWatcher", 61, 7)
+	sRWSignal     = constructSite(mRecWatch, "FSWatcher", 65, 7)
+	sRWEncoding   = constructSite(mRecWatch, "FSWatcher", 71, 13)
+
+	sRWCloseWatcher   = site(mRecWatch, "close", 86, 33)
+	sRWCloseEmit      = site(mRecWatch, "close", 92, 10)
+	sRWUnwatchWatcher = site(mRecWatch, "#unwatchFiles", 101, 39)
+	sRWFolderRead     = site(mRecWatch, "#watchFolder", 111, 21)
+	sRWFolderEmit     = site(mRecWatch, "#watchFolder", 123, 16)
+	sRWFolderLink     = site(mRecWatch, "#watchFolder", 125, 20)
+	sRWFolderWatch    = site(mRecWatch, "#watchFolder", 130, 28)
+	sRWFolderIsDir    = site(mRecWatch, "#watchFolder", 131, 22)
+	sRWFolderIsLink   = site(mRecWatch, "#watchFolder", 131, 45)
+	sRWFolderRecurse  = site(mRecWatch, "#watchFolder", 132, 32)
+	sRWFolderError    = site(mRecWatch, "#watchFolder", 143, 12)
+	sRWFileStat       = site(mRecWatch, "#watchFile", 159, 28)
+	sRWFileWatch      = site(mRecWatch, "#watchFile", 163, 21)
+
+	sRWChangeStat     = site(mRecWatch, "", 170, 24)
+	sRWChangeBirth    = site(mRecWatch, "", 176, 89)
+	sRWChangeClose    = site(mRecWatch, "", 180, 17)
+	sRWChangeEmit     = site(mRecWatch, "", 181, 14)
+	sRWChangeUnwatch  = site(mRecWatch, "", 182, 27)
+	sRWChangeEmitFile = site(mRecWatch, "", 185, 14)
+	sRWChangeEmitLink = site(mRecWatch, "", 189, 14)
+	sRWChangeIsDir    = site(mRecWatch, "", 190, 31)
+	sRWChangeFolder   = site(mRecWatch, "", 191, 26)
+	sRWChangeEmitChg  = site(mRecWatch, "", 194, 14)
+
+	sRWStartResolve = site(mRecWatch, "[kFSWatchStart]", 201, 16)
+	sRWStartPath    = site(mRecWatch, "[kFSWatchStart]", 201, 28)
+	sRWStartStat    = site(mRecWatch, "[kFSWatchStart]", 204, 37)
+	sRWStartIsFile  = site(mRecWatch, "[kFSWatchStart]", 208, 33)
+	sRWStartWatch   = site(mRecWatch, "[kFSWatchStart]", 210, 22)
+	sRWStartIsDir   = site(mRecWatch, "[kFSWatchStart]", 211, 16)
+	sRWStartFolder  = site(mRecWatch, "[kFSWatchStart]", 212, 26)
+)
 
 // fs.glob, fs.globSync and fs.promises.glob, and node:internal/fs/glob's Glob. A walk calls
 // #addSubpattern from #addSubpatterns in globSync, from #iterateSubpatterns in glob.

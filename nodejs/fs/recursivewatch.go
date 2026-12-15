@@ -106,9 +106,9 @@ func (a *api) installRecursiveWatcher(ws *watchState, ee, eeProto js.Value) erro
 			return err
 		}
 	}
-	ctor, err := goutil.Class(r, "FSWatcher", 0, r.NewScopedFunction, func(c js.FunctionCall) (js.Value, error) {
+	ctor, err := goutil.Class(r, "FSWatcher", 0, r.NewScopedFunction, a.framed(sRWAssert, func(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, a.rwInit(ws, c.This, c.Argument(0))
-	})
+	}))
 	if err != nil {
 		return err
 	}
@@ -128,10 +128,12 @@ func (a *api) installRecursiveWatcher(ws *watchState, ee, eeProto js.Value) erro
 		length int
 		fn     js.Func
 	}{
-		{"close", "close", 0, func(c js.FunctionCall) (js.Value, error) { return js.Value{}, a.rwClose(c.This) }},
-		{ws.kFSWatchStart, "[kFSWatchStart]", 1, func(c js.FunctionCall) (js.Value, error) {
+		{"close", "close", 0, a.framed(sRWCloseWatcher, func(c js.FunctionCall) (js.Value, error) {
+			return js.Value{}, a.rwClose(c.This)
+		})},
+		{ws.kFSWatchStart, "[kFSWatchStart]", 1, a.framed(sRWStartPath, func(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, a.rwStart(ws, c.This, c.Argument(0))
-		}},
+		})},
 		{"ref", "ref", 0, a.rwRef},
 		{"unref", "unref", 0, a.rwRef},
 		{a.fh.symAsyncIterator, "[Symbol.asyncIterator]", 0, func(c js.FunctionCall) (js.Value, error) {
@@ -163,7 +165,7 @@ func (a *api) rwInit(ws *watchState, this, options js.Value) error {
 		options = a.emptyObject
 	}
 	if !options.IsObject() && !options.IsNull() {
-		return a.internalAssertion("")
+		return a.in(sAssert, js.Value{}, func() error { return a.internalAssertion("") })
 	}
 	var persistent, recursive, signal, encoding js.Value
 	for _, d := range []struct {
@@ -177,21 +179,25 @@ func (a *api) rwInit(ws *watchState, this, options js.Value) error {
 		*d.dst = v
 	}
 	if !recursive.IsNullish() {
+		a.at(sRWRecursive)
 		if err := errors.ValidateBoolean(r, recursive, "options.recursive"); err != nil {
 			return err
 		}
 	}
 	if !persistent.IsNullish() {
+		a.at(sRWPersistent)
 		if err := errors.ValidateBoolean(r, persistent, "options.persistent"); err != nil {
 			return err
 		}
 	}
 	if !signal.IsNullish() {
+		a.at(sRWSignal)
 		if err := errors.ValidateAbortSignal(r, signal, "options.signal"); err != nil {
 			return err
 		}
 	}
 	if !encoding.IsNullish() && !encoding.IsString() {
+		a.at(sRWEncoding)
 		return errors.ArgValue(r, "options.encoding", encoding, "is invalid")
 	}
 	cwd, err := ws.resolve.Call(js.Value{})
@@ -220,24 +226,27 @@ func (a *api) rwClose(this js.Value) error {
 	s.closed = true
 	watchers := this.Fields().Get(rwWatchers)
 	for _, f := range slices.Clone(s.files) {
-		if err := a.rwUnwatch(watchers, f); err != nil {
+		if err := a.rwUnwatch(watchers, f, sRWCloseWatcher); err != nil {
 			return err
 		}
 	}
 	s.files = nil
 	clear(s.births)
 	clear(s.symbolic)
+	a.at(sRWCloseEmit)
 	_, err = invoke(this, "emit", a.val("close"))
 	return err
 }
 
-// rwUnwatch is `this.#watchers.get(file)?.close(); this.#watchers.delete(file)`.
-func (a *api) rwUnwatch(watchers js.Value, file string) error {
+// rwUnwatch is `this.#watchers.get(file)?.close(); this.#watchers.delete(file)`, the close called at
+// closeAt.
+func (a *api) rwUnwatch(watchers js.Value, file string, closeAt fsite) error {
 	w, err := watchers.Get(file)
 	if err != nil {
 		return err
 	}
 	if !w.IsNullish() {
+		a.at(closeAt)
 		if _, err := invoke(w, "close"); err != nil {
 			return err
 		}
@@ -249,18 +258,22 @@ func (a *api) rwUnwatch(watchers js.Value, file string) error {
 func (a *api) rwUnwatchFiles(this js.Value, s *rwState, file string) error {
 	delete(s.symbolic, file)
 	watchers := this.Fields().Get(rwWatchers)
-	for _, f := range slices.Clone(s.files) {
-		if strings.HasPrefix(f, file) {
-			s.remove(f)
-			if err := a.rwUnwatch(watchers, f); err != nil {
-				return err
+	return a.in(sRWUnwatchWatcher, this, func() error {
+		for _, f := range slices.Clone(s.files) {
+			if strings.HasPrefix(f, file) {
+				s.remove(f)
+				if err := a.rwUnwatch(watchers, f, sRWUnwatchWatcher); err != nil {
+					return err
+				}
 			}
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
-func (a *api) rwEmit(this js.Value, eventType, filename string) error {
+// rwEmit is this.emit('change', eventType, filename) called at s.
+func (a *api) rwEmit(s fsite, this js.Value, eventType, filename string) error {
+	a.at(s)
 	_, err := invoke(this, "emit", a.val("change"), a.val(eventType), a.val(filename))
 	return err
 }
@@ -293,6 +306,10 @@ func (a *api) fsOwn(name string, args ...js.Value) (js.Value, error) {
 // rwWatchFolder is #watchFolder(folder): a rename event for each entry not watched yet, and its
 // watch, below it too for a directory; a failure is the watcher's error event.
 func (a *api) rwWatchFolder(ws *watchState, this js.Value, s *rwState, folder string) error {
+	return a.in(sRWFolderRead, this, func() error { return a.rwWatchFolderIn(ws, this, s, folder) })
+}
+
+func (a *api) rwWatchFolderIn(ws *watchState, this js.Value, s *rwState, folder string) error {
 	err := func() error {
 		opts, err := a.r.NewObject()
 		if err != nil {
@@ -329,9 +346,10 @@ func (a *api) rwWatchFolder(ws *watchState, this js.Value, s *rwState, folder st
 			if err != nil {
 				return err
 			}
-			if err := a.rwEmit(this, "rename", rel); err != nil {
+			if err := a.rwEmit(sRWFolderEmit, this, "rename", rel); err != nil {
 				return err
 			}
+			a.at(sRWFolderLink)
 			link, err := invoke(file, "isSymbolicLink")
 			if err != nil {
 				return err
@@ -349,6 +367,7 @@ func (a *api) rwWatchFolder(ws *watchState, this js.Value, s *rwState, folder st
 	if !ok {
 		return err
 	}
+	a.at(sRWFolderError)
 	_, err = invoke(this, "emit", a.val("error"), ex)
 	return err
 }
@@ -356,17 +375,21 @@ func (a *api) rwWatchFolder(ws *watchState, this js.Value, s *rwState, folder st
 // rwWatchEntry is a folder entry's watch, and its own entries' for a directory, an ENOENT ignored.
 func (a *api) rwWatchEntry(ws *watchState, this js.Value, s *rwState, file js.Value, f string) error {
 	err := func() error {
+		a.at(sRWFolderWatch)
 		if err := a.rwWatchFile(ws, this, s, f); err != nil {
 			return err
 		}
+		a.at(sRWFolderIsDir)
 		dir, err := invoke(file, "isDirectory")
 		if err != nil || !dir.ToBoolean() {
 			return err
 		}
+		a.at(sRWFolderIsLink)
 		link, err := invoke(file, "isSymbolicLink")
 		if err != nil || link.ToBoolean() {
 			return err
 		}
+		a.at(sRWFolderRecurse)
 		return a.rwWatchFolder(ws, this, s, f)
 	}()
 	ex, ok := caught(err)
@@ -397,6 +420,10 @@ func (a *api) rwWatchFile(ws *watchState, this js.Value, s *rwState, file string
 	if s.closed || s.has(file) {
 		return nil
 	}
+	return a.in(sRWFileStat, this, func() error { return a.rwWatchFileIn(ws, this, s, file) })
+}
+
+func (a *api) rwWatchFileIn(ws *watchState, this js.Value, s *rwState, file string) error {
 	stats, err := a.fsOwn("statSync", a.val(file))
 	if err != nil {
 		return err
@@ -422,6 +449,7 @@ func (a *api) rwWatchFile(ws *watchState, this js.Value, s *rwState, file string
 	if err != nil {
 		return err
 	}
+	a.at(sRWFileWatch)
 	w, err := a.fsOwn("watch", a.val(file), opts, listener)
 	if err != nil {
 		return err
@@ -434,82 +462,92 @@ func (a *api) rwWatchFile(ws *watchState, this js.Value, s *rwState, file string
 
 // rwChange is a watch's listener: the file stated again, and what changed told.
 func (a *api) rwChange(c js.FunctionCall) (js.Value, error) {
+	return js.Value{}, a.in(sRWChangeStat, c.This, func() error { return a.rwChangeIn(c) })
+}
+
+func (a *api) rwChangeIn(c js.FunctionCall) error {
 	d := c.Data.Fields()
 	this, file, watcher := d.Get(rcOwner), d.Get(rcFile).String(), d.Get(rcWatcher)
 	s, err := a.rwOf(this, "#files", false)
 	if err != nil {
-		return js.Value{}, err
+		return err
 	}
 	ws := a.watch
 	existing, had := s.births[file]
 	stats, err := a.fsOwn("statSync", a.val(file))
 	present := err == nil
 	if _, ok := caught(err); err != nil && !ok {
-		return js.Value{}, err
+		return err
 	}
 	var birth float64
 	if present {
 		if birth, err = birthtime(stats); err != nil {
-			return js.Value{}, err
+			return err
 		}
 		s.set(file, birth)
 	}
 	if present && birth == 0 && !had {
-		return js.Value{}, a.r.ThrowTypeError("Cannot read properties of undefined (reading 'birthtimeMs')")
+		a.at(sRWChangeBirth)
+		return a.r.ThrowTypeError("Cannot read properties of undefined (reading 'birthtimeMs')")
 	}
 	switch {
 	case !present || birth == 0 && existing != 0:
 		s.remove(file)
 		watchers := this.Fields().Get(rwWatchers)
 		if err := watchers.Delete(file); err != nil {
-			return js.Value{}, err
+			return err
 		}
+		a.at(sRWChangeClose)
 		if _, err := invoke(watcher, "close"); err != nil {
-			return js.Value{}, err
+			return err
 		}
 		rel, err := a.pathFn(ws, "relative", s.rootPath, file)
 		if err != nil {
-			return js.Value{}, err
+			return err
 		}
-		if err := a.rwEmit(this, "rename", rel); err != nil {
-			return js.Value{}, err
+		if err := a.rwEmit(sRWChangeEmit, this, "rename", rel); err != nil {
+			return err
 		}
-		return js.Value{}, a.rwUnwatchFiles(this, s, file)
+		a.at(sRWChangeUnwatch)
+		return a.rwUnwatchFiles(this, s, file)
 	case file == s.rootPath && s.watchingFile:
 		base, err := a.pathFn(ws, "basename", file)
 		if err != nil {
-			return js.Value{}, err
+			return err
 		}
-		return js.Value{}, a.rwEmit(this, "change", base)
+		return a.rwEmit(sRWChangeEmitFile, this, "change", base)
 	case s.symbolic[file]:
 		rel, err := a.pathFn(ws, "relative", s.rootPath, file)
 		if err != nil {
-			return js.Value{}, err
+			return err
 		}
-		return js.Value{}, a.rwEmit(this, "rename", rel)
+		return a.rwEmit(sRWChangeEmitLink, this, "rename", rel)
 	}
+	a.at(sRWChangeIsDir)
 	dir, err := invoke(stats, "isDirectory")
 	if err != nil {
-		return js.Value{}, err
+		return err
 	}
 	if dir.ToBoolean() {
-		return js.Value{}, a.rwWatchFolder(ws, this, s, file)
+		a.at(sRWChangeFolder)
+		return a.rwWatchFolder(ws, this, s, file)
 	}
 	rel, err := a.pathFn(ws, "relative", s.rootPath, file)
 	if err != nil {
-		return js.Value{}, err
+		return err
 	}
-	return js.Value{}, a.rwEmit(this, "change", rel)
+	return a.rwEmit(sRWChangeEmitChg, this, "change", rel)
 }
 
 // rwStart is [kFSWatchStart](filename): the root's watch, and its tree's for a directory. Only a
 // missing root throws.
 func (a *api) rwStart(ws *watchState, this, filename js.Value) error {
-	root, err := a.resolvedWatchPath(ws, filename)
+	root, err := a.resolvedWatchPath(ws, filename, sRWStartResolve)
 	if err != nil {
 		return err
 	}
 	err = func() error {
+		a.at(sRWStartStat)
 		stats, err := a.fsOwn("statSync", a.val(root))
 		if err != nil {
 			return err
@@ -518,18 +556,22 @@ func (a *api) rwStart(ws *watchState, this, filename js.Value) error {
 		if err != nil {
 			return err
 		}
+		a.at(sRWStartIsFile)
 		isFile, err := invoke(stats, "isFile")
 		if err != nil {
 			return err
 		}
 		s.rootPath, s.closed, s.watchingFile = root, false, isFile.ToBoolean()
+		a.at(sRWStartWatch)
 		if err := a.rwWatchFile(ws, this, s, root); err != nil {
 			return err
 		}
+		a.at(sRWStartIsDir)
 		dir, err := invoke(stats, "isDirectory")
 		if err != nil || !dir.ToBoolean() {
 			return err
 		}
+		a.at(sRWStartFolder)
 		return a.rwWatchFolder(ws, this, s, root)
 	}()
 	ex, ok := caught(err)
