@@ -87,7 +87,7 @@ func (fc *funcCompiler) compileArrayMethodCall(n *ast.CallExpr, m *ast.MemberExp
 		}
 	}
 	jFast := fc.e.Emit(bytecode.OpJumpIfTrue, 0, g, 0)
-	fc.e.Emit(bytecode.OpGetProp, fn, this, fc.c.propNameConst(m.Key)) // the real [[Get]]
+	fc.getNamed(fn, this, m.Key) // the real [[Get]]
 	fc.e.PatchTarget(jFast, fc.here())
 	for _, a := range n.Args {
 		fc.compileExpr(a) // g+3 (cb), g+4 (thisArg / initialValue)
@@ -410,7 +410,7 @@ func (fc *funcCompiler) compileArrayMethodSpliced(n *ast.CallExpr, m *ast.Member
 	// The receiver is live again on this path; the method, then the arguments, go above it.
 	fc.reserveTo(this)
 	fn := fc.pushTemp()
-	fc.e.Emit(bytecode.OpGetProp, fn, this, fc.c.propNameConst(m.Key))
+	fc.getNamed(fn, this, m.Key)
 	for _, a := range n.Args {
 		fc.compileExpr(a)
 	}
@@ -673,7 +673,7 @@ func (fc *funcCompiler) compileArrayMethodNamedSplice(n *ast.CallExpr, m *ast.Me
 	// The receiver is live again on this path; the method, then the arguments, go above it.
 	fc.reserveTo(this)
 	fn := fc.pushTemp()
-	fc.e.Emit(bytecode.OpGetProp, fn, this, fc.c.propNameConst(m.Key))
+	fc.getNamed(fn, this, m.Key)
 	for _, a := range n.Args {
 		fc.compileExpr(a)
 	}

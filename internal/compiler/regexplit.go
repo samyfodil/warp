@@ -96,7 +96,7 @@ func (fc *funcCompiler) compileRegExpLitSplit(n *ast.CallExpr, lit *ast.RegExpLi
 	flags := fc.c.constIndex(value.StringConst(uint32(fc.c.stringIndex(lit.Flags))))
 	fc.e.Emit(bytecode.OpMethodGuard, fn, this, uint16(bytecode.MGStringSplit))
 	jFused := fc.e.Emit(bytecode.OpJumpIfNotNullish, 0, fn, 0)
-	fc.e.Emit(bytecode.OpGetProp, fn, this, fc.c.propNameConst(m.Key))
+	fc.getNamed(fn, this, m.Key)
 	arg := fc.pushTemp() // base+2
 	fc.e.Emit(bytecode.OpNewRegExp, arg, pat, flags)
 	fc.markPos(fc.e.Len(), n.Pos)
@@ -161,7 +161,7 @@ func (fc *funcCompiler) compileRegExpLitCall(n *ast.CallExpr, lit *ast.RegExpLit
 	fc.e.Emit(bytecode.OpMethodGuard, fn, this, uint16(row))
 	jArgs := fc.e.Emit(bytecode.OpJumpIfNotNullish, 0, fn, 0)
 	fc.e.Emit(bytecode.OpNewRegExp, this, pat, flags)
-	fc.e.Emit(bytecode.OpGetProp, fn, this, fc.c.propNameConst(m.Key))
+	fc.getNamed(fn, this, m.Key)
 	fc.e.PatchTarget(jArgs, fc.here())
 	if r := fc.compileExpr(n.Args[0]); r != base+2 {
 		fc.c.bail("%s on a regexp literal: argument register mismatch", m.Key)

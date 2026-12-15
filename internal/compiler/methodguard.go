@@ -39,7 +39,7 @@ func MethodGuardEnabled() bool { return enableMethodGuard }
 // a Proxy receiver, a subclass and a second realm behave as without the probe.
 func (fc *funcCompiler) emitMethodResolve(fn, this uint16, key string, row int, hasRow bool) {
 	realGet := func() {
-		fc.e.Emit(bytecode.OpGetProp, fn, this, fc.c.propNameConst(key))
+		fc.getNamed(fn, this, key)
 	}
 	if !enableMethodGuard || !hasRow {
 		realGet()

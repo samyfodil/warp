@@ -625,7 +625,7 @@ func (fc *funcCompiler) compileInlinedCall(n *ast.CallExpr, p *inlinePlan) uint1
 			fc.c.bail("inline: receiver register mismatch")
 		}
 		fn := fc.pushTemp() // base+1
-		fc.e.Emit(bytecode.OpGetProp, fn, this, fc.c.propNameConst(m.Key))
+		fc.getNamed(fn, this, m.Key)
 	} else {
 		this := fc.pushTemp() // base
 		fc.e.Emit(bytecode.OpLoadUndef, this, 0, 0)
