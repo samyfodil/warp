@@ -1,7 +1,7 @@
 # 85. node's http in Go
 
-Status: steps 0-5 done (12-12, reviewed 12-13): no node JavaScript is left in nodejs/http (lib/ is
-deleted). Follows docs/84 (net in Go), under the decision that warp's node API is Go behind the host
+Status: done (steps 0-5 12-12, reviewed 12-13, closed 12-14): no node JavaScript is left in
+nodejs/http (lib/ is deleted). Follows docs/84 (net in Go), under the decision that warp's node API is Go behind the host
 interface (11-07). node v23.11.1 stays the oracle.
 
 ## Why
@@ -182,3 +182,10 @@ docs/84's, unchanged:
   spread kernel a literal's spread runs (aff6ee2f8): the client loop on .12, 3 rounds, 1.694M to
   1.683M instructions a request with keepAlive (-0.6%) and 2.941M to 2.898M without (-1.5%),
   every round lower. What is left of the gap is the count of API operations a request: docs/86.
+- Close-out (12-14), main eb214016b against node 23.11.1 on .12 (JIT against JIT, vsnode.sh, 3
+  rounds): the plain server 1.203M to 1.208M instructions a request against node's 148K (8.1
+  times), 1.83M to 1.89M cycles against 371K to 376K, 932 to 974 requests a second against 3,483
+  to 3,713; Next 24.13M to 24.30M instructions against 16.92M to 17.03M (1.43 times), 48.6M to
+  49.4M cycles against 32.1M to 32.4M, 40.7 to 40.8 requests a second against 69.3 to 70.1, `/`
+  200 with 4172 bytes on both. Since step 5 (12-12): the plain server 1.263M to 1.205M (-4.6%),
+  Next 26.16M to 24.23M (-7.4%). The full batteries pass on eb214016b.
