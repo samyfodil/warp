@@ -765,6 +765,8 @@ func (a *api) installMachines() error {
 	s.kReadFH = m.Register(agen.Kind{Step: a.readFHStep})
 	s.kWriteFH = m.Register(agen.Kind{Step: a.writeFHStep})
 	s.kPathOp = m.Register(agen.Kind{Step: a.pathOpStep})
+	s.kGoAsync = m.Register(agen.Kind{Step: a.goAsyncStep})
+	s.conts = map[int]func(ok bool, v js.Value) error{}
 	g, err := r.GlobalObject()
 	if err != nil {
 		return err

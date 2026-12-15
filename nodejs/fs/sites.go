@@ -15,6 +15,10 @@ const (
 	mDir
 	mRimraf
 	mUtil
+	mCp
+	mCpSync
+	mUtilPublic
+	mAssert
 )
 
 var fsScripts = [...]string{
@@ -27,6 +31,10 @@ var fsScripts = [...]string{
 	mDir:        "node:internal/fs/dir",
 	mRimraf:     "node:internal/fs/rimraf",
 	mUtil:       "node:internal/util",
+	mCp:         "node:internal/fs/cp/cp",
+	mCpSync:     "node:internal/fs/cp/cp-sync",
+	mUtilPublic: "node:util",
+	mAssert:     "node:internal/assert",
 }
 
 // fsSite is where a call is: the function making it in script, installed as method when that is
@@ -102,7 +110,227 @@ var exportFrames = map[string]fsite{
 	"writeFile": sWriteFileCallback, "writeFileSync": sWriteFileSyncOptions,
 	"writev": sWritevFd, "writevSync": sWritevSyncFd,
 	"createReadStream": sCreateReadStream, "createWriteStream": sCreateWriteStream,
+	"cp": sCpCallback, "cpSync": sCpSyncOptions,
 }
+
+// fs.cp, fs.cpSync and fs.promises.cp, with util.callbackify's frames around cp's cpFn.
+var (
+	sCpCallback = site(mFS, "cp", 3108, 14)
+	sCpOptions  = site(mFS, "cp", 3109, 13)
+	sCpSrc      = site(mFS, "cp", 3110, 9)
+	sCpDest     = site(mFS, "cp", 3111, 10)
+	sCpFn       = site(mFS, "cp", 3113, 3)
+
+	sCpSyncOptions = site(mFS, "cpSync", 3125, 13)
+	sCpSyncSrc     = site(mFS, "cpSync", 3126, 9)
+	sCpSyncDest    = site(mFS, "cpSync", 3127, 10)
+	sCpSyncFn      = site(mFS, "cpSync", 3129, 3)
+
+	sPCpOptions = site(mPromises, "cp", 609, 13)
+	sPCpSrc     = site(mPromises, "cp", 610, 9)
+	sPCpDest    = site(mPromises, "cp", 611, 10)
+	sPCpFn      = site(mPromises, "cp", 612, 30)
+
+	sCallbackified         = site(mUtilPublic, "cpFnCallbackified", 242, 5)
+	sCallbackifyOnRejected = site(mUtilPublic, "callbackifyOnRejected", 219, 10)
+
+	sAssertFail = site(mAssert, "fail", 17, 9)
+)
+
+// The calls of node:internal/fs/cp/cp-sync, each function's own frame.
+var (
+	sCpsFilter        = site(mCpSync, "cpSyncFn", 49, 29)
+	sCpsFilterPromise = site(mCpSync, "cpSyncFn", 51, 13)
+	sCpsCheckPaths    = site(mCpSync, "cpSyncFn", 56, 13)
+	sCpsGetStats      = site(mCpSync, "cpSyncFn", 58, 10)
+
+	sCpsStatSrc     = site(mCpSync, "getStats", 64, 19)
+	sCpsStatDest    = site(mCpSync, "getStats", 65, 20)
+	sCpsOnDir       = site(mCpSync, "getStats", 68, 12)
+	sCpsOnFile      = site(mCpSync, "getStats", 72, 12)
+	sCpsOnLink      = site(mCpSync, "getStats", 74, 12)
+	sCpsUnreachable = site(mCpSync, "getStats", 79, 10)
+
+	sCpsOnFileCopy = site(mCpSync, "onFile", 83, 25)
+	sCpsOnFileMay  = site(mCpSync, "onFile", 84, 10)
+
+	sCpsMayUnlink = site(mCpSync, "mayCopyFile", 90, 5)
+	sCpsMayCopy   = site(mCpSync, "mayCopyFile", 91, 12)
+	sCpsMayExists = site(mCpSync, "mayCopyFile", 93, 11)
+
+	sCpsCopyFile       = site(mCpSync, "copyFile", 104, 3)
+	sCpsCopyTimestamps = site(mCpSync, "copyFile", 105, 32)
+	sCpsCopyMode       = site(mCpSync, "copyFile", 106, 10)
+
+	sCpsTimesWritable = site(mCpSync, "handleTimestamps", 113, 35)
+	sCpsTimesSet      = site(mCpSync, "handleTimestamps", 114, 10)
+	sCpsWritable      = site(mCpSync, "makeFileWritable", 122, 10)
+	sCpsSetMode       = site(mCpSync, "setDestMode", 126, 10)
+	sCpsSetTimesStat  = site(mCpSync, "setDestTimestamps", 133, 26)
+	sCpsSetTimes      = site(mCpSync, "setDestTimestamps", 134, 10)
+
+	sCpsOnDirMake = site(mCpSync, "onDir", 139, 25)
+	sCpsOnDirCopy = site(mCpSync, "onDir", 140, 10)
+	sCpsMkdir     = site(mCpSync, "mkDirAndCopy", 144, 3)
+	sCpsMkdirCopy = site(mCpSync, "mkDirAndCopy", 145, 3)
+	sCpsMkdirMode = site(mCpSync, "mkDirAndCopy", 146, 10)
+
+	sCpsOpendir          = site(mCpSync, "copyDir", 151, 15)
+	sCpsReadSync         = site(mCpSync, "copyDir", 156, 26)
+	sCpsJoinSrc          = site(mCpSync, "copyDir", 158, 23)
+	sCpsJoinDest         = site(mCpSync, "copyDir", 159, 24)
+	sCpsDirFilter        = site(mCpSync, "copyDir", 163, 27)
+	sCpsDirFilterPromise = site(mCpSync, "copyDir", 165, 17)
+	sCpsDirGetStats      = site(mCpSync, "copyDir", 170, 9)
+	sCpsCloseSync        = site(mCpSync, "copyDir", 174, 9)
+
+	sCpsReadlinkSrc  = site(mCpSync, "onLink", 180, 21)
+	sCpsIsAbsSrc     = site(mCpSync, "onLink", 181, 29)
+	sCpsDirnameSrc   = site(mCpSync, "onLink", 182, 27)
+	sCpsResolveSrc   = site(mCpSync, "onLink", 182, 19)
+	sCpsSymlinkNew   = site(mCpSync, "onLink", 185, 12)
+	sCpsReadlinkDest = site(mCpSync, "onLink", 189, 20)
+	sCpsSymlinkOver  = site(mCpSync, "onLink", 195, 14)
+	sCpsIsAbsDest    = site(mCpSync, "onLink", 199, 8)
+	sCpsDirnameDest  = site(mCpSync, "onLink", 200, 28)
+	sCpsResolveDest  = site(mCpSync, "onLink", 200, 20)
+	sCpsSubdir       = site(mCpSync, "onLink", 202, 7)
+	sCpsLinkSubdir   = site(mCpSync, "onLink", 203, 11)
+	sCpsLinkStat     = site(mCpSync, "onLink", 215, 7)
+	sCpsLinkDirSub   = site(mCpSync, "onLink", 215, 39)
+	sCpsLinkOverDir  = site(mCpSync, "onLink", 216, 11)
+	sCpsCopyLink     = site(mCpSync, "onLink", 224, 10)
+
+	sCpsCopyLinkUnlink  = site(mCpSync, "copyLink", 228, 3)
+	sCpsCopyLinkSymlink = site(mCpSync, "copyLink", 229, 10)
+)
+
+// The calls and awaits of node:internal/fs/cp/cp's functions: an await's site is its async
+// function's frame in an async trace.
+var (
+	sCpFnCheckPaths       = site(mCp, "cpFn", 65, 23)
+	sCpFnAwaitCheckPaths  = site(mCp, "cpFn", 65, 17)
+	sCpFnParentPaths      = site(mCp, "cpFn", 68, 9)
+	sCpFnAwaitParentPaths = site(mCp, "cpFn", 68, 3)
+	sCpFnParentDir        = site(mCp, "cpFn", 69, 10)
+
+	sCpCheckFilter      = site(mCp, "checkPaths", 73, 35)
+	sCpCheckAwaitFilter = site(mCp, "checkPaths", 73, 24)
+	sCpCheckStats       = site(mCp, "checkPaths", 76, 45)
+	sCpCheckAwaitStats  = site(mCp, "checkPaths", 76, 39)
+	sCpCheckSame        = site(mCp, "checkPaths", 79, 13)
+	sCpCheckDirToFile   = site(mCp, "checkPaths", 88, 13)
+	sCpCheckFileToDir   = site(mCp, "checkPaths", 98, 13)
+	sCpCheckSubdirCall  = site(mCp, "checkPaths", 109, 32)
+	sCpCheckSubdir      = site(mCp, "checkPaths", 110, 11)
+
+	sCpStatFunc       = site(mCp, "statFunc", 128, 15)
+	sCpLstatFunc      = site(mCp, "statFunc", 129, 15)
+	sCpGetStatsAll    = site(mCp, "getStats", 130, 10)
+	sCpGetStatsSrc    = site(mCp, "getStats", 131, 5)
+	sCpGetStatsThen   = site(mCp, "getStats", 132, 5)
+	sCpGetStatsDest   = site(mCp, "getStats", 132, 26)
+	sCpParentDirname  = site(mCp, "checkParentDir", 140, 22)
+	sCpParentExists   = site(mCp, "checkParentDir", 141, 27)
+	sCpParentAwait    = site(mCp, "checkParentDir", 141, 21)
+	sCpParentCopy     = site(mCp, "checkParentDir", 142, 25)
+	sCpParentMkdir    = site(mCp, "checkParentDir", 143, 9)
+	sCpParentAwaitDir = site(mCp, "checkParentDir", 143, 3)
+	sCpParentMadeCopy = site(mCp, "checkParentDir", 144, 10)
+	sCpExistsThen     = site(mCp, "pathExists", 148, 10)
+	sCpExistsStat     = site(mCp, "pathExists", 149, 5)
+
+	sCpPathsDirnameSrc  = site(mCp, "checkParentPaths", 159, 29)
+	sCpPathsResolveSrc  = site(mCp, "checkParentPaths", 159, 21)
+	sCpPathsDirnameDest = site(mCp, "checkParentPaths", 160, 30)
+	sCpPathsResolveDest = site(mCp, "checkParentPaths", 160, 22)
+	sCpPathsParse       = site(mCp, "checkParentPaths", 161, 50)
+	sCpPathsStat        = site(mCp, "checkParentPaths", 166, 22)
+	sCpPathsAwaitStat   = site(mCp, "checkParentPaths", 166, 16)
+	sCpPathsSubdir      = site(mCp, "checkParentPaths", 172, 11)
+	sCpPathsNext        = site(mCp, "checkParentPaths", 180, 10)
+
+	sCpSubdirSrc  = site(mCp, "isSrcSubdir", 189, 18)
+	sCpSubdirDest = site(mCp, "isSrcSubdir", 190, 19)
+	sCpNormalize  = site(mCp, "normalizePathToArray", 184, 45)
+
+	sCpForCopyStat      = site(mCp, "getStatsForCopy", 196, 25)
+	sCpForCopyAwaitStat = site(mCp, "getStatsForCopy", 196, 19)
+	sCpForCopyOnDir     = site(mCp, "getStatsForCopy", 198, 12)
+	sCpForCopyIsDir     = site(mCp, "getStatsForCopy", 200, 11)
+	sCpForCopyOnFile    = site(mCp, "getStatsForCopy", 210, 12)
+	sCpForCopyOnLink    = site(mCp, "getStatsForCopy", 212, 12)
+	sCpForCopySocket    = site(mCp, "getStatsForCopy", 214, 11)
+	sCpForCopyFIFO      = site(mCp, "getStatsForCopy", 222, 11)
+	sCpForCopyUnknown   = site(mCp, "getStatsForCopy", 230, 9)
+
+	sCpOnFileCopy = site(mCp, "onFile", 240, 25)
+	sCpOnFileMay  = site(mCp, "onFile", 241, 10)
+
+	sCpMayUnlink      = site(mCp, "mayCopyFile", 246, 11)
+	sCpMayAwaitUnlink = site(mCp, "mayCopyFile", 246, 5)
+	sCpMayCopy        = site(mCp, "mayCopyFile", 247, 12)
+	sCpMayExists      = site(mCp, "mayCopyFile", 249, 11)
+
+	sCpCopyFile      = site(mCp, "_copyFile", 260, 9)
+	sCpCopyAwaitFile = site(mCp, "_copyFile", 260, 3)
+	sCpCopyTimes     = site(mCp, "_copyFile", 262, 12)
+	sCpCopyMode      = site(mCp, "_copyFile", 264, 10)
+
+	sCpTimesWritable      = site(mCp, "handleTimestampsAndMode", 272, 11)
+	sCpTimesAwaitWritable = site(mCp, "handleTimestampsAndMode", 272, 5)
+	sCpTimesSet           = site(mCp, "handleTimestampsAndMode", 274, 10)
+	sCpWritable           = site(mCp, "makeFileWritable", 282, 10)
+	sCpTimesModeSet       = site(mCp, "setDestTimestampsAndMode", 286, 9)
+	sCpTimesModeAwaitSet  = site(mCp, "setDestTimestampsAndMode", 286, 3)
+	sCpTimesModeMode      = site(mCp, "setDestTimestampsAndMode", 287, 10)
+	sCpSetMode            = site(mCp, "setDestMode", 291, 10)
+	sCpSetTimesStat       = site(mCp, "setDestTimestamps", 298, 32)
+	sCpSetTimesAwaitStat  = site(mCp, "setDestTimestamps", 298, 26)
+	sCpSetTimes           = site(mCp, "setDestTimestamps", 299, 10)
+
+	sCpOnDirMake      = site(mCp, "onDir", 303, 25)
+	sCpOnDirCopy      = site(mCp, "onDir", 304, 10)
+	sCpMkdir          = site(mCp, "mkDirAndCopy", 308, 9)
+	sCpMkdirAwait     = site(mCp, "mkDirAndCopy", 308, 3)
+	sCpMkdirCopy      = site(mCp, "mkDirAndCopy", 309, 9)
+	sCpMkdirAwaitCopy = site(mCp, "mkDirAndCopy", 309, 3)
+	sCpMkdirMode      = site(mCp, "mkDirAndCopy", 310, 10)
+
+	sCpDirOpen         = site(mCp, "copyDir", 314, 21)
+	sCpDirAwaitOpen    = site(mCp, "copyDir", 314, 15)
+	sCpDirNext         = site(mCp, "copyDir", 316, 27)
+	sCpDirJoinSrc      = site(mCp, "copyDir", 317, 21)
+	sCpDirJoinDest     = site(mCp, "copyDir", 318, 22)
+	sCpDirCheck        = site(mCp, "copyDir", 319, 41)
+	sCpDirAwaitCheck   = site(mCp, "copyDir", 319, 35)
+	sCpDirForCopy      = site(mCp, "copyDir", 320, 25)
+	sCpDirAwaitForCopy = site(mCp, "copyDir", 320, 19)
+
+	sCpLinkReadSrc       = site(mCp, "onLink", 325, 27)
+	sCpLinkAwaitReadSrc  = site(mCp, "onLink", 325, 21)
+	sCpLinkIsAbsSrc      = site(mCp, "onLink", 326, 34)
+	sCpLinkDirnameSrc    = site(mCp, "onLink", 327, 27)
+	sCpLinkResolveSrc    = site(mCp, "onLink", 327, 19)
+	sCpLinkSymlinkNew    = site(mCp, "onLink", 330, 12)
+	sCpLinkReadDest      = site(mCp, "onLink", 334, 26)
+	sCpLinkAwaitReadDest = site(mCp, "onLink", 334, 20)
+	sCpLinkSymlinkOver   = site(mCp, "onLink", 340, 14)
+	sCpLinkIsAbsDest     = site(mCp, "onLink", 344, 8)
+	sCpLinkDirnameDest   = site(mCp, "onLink", 345, 28)
+	sCpLinkResolveDest   = site(mCp, "onLink", 345, 20)
+	sCpLinkSubdirCall    = site(mCp, "onLink", 347, 7)
+	sCpLinkSubdir        = site(mCp, "onLink", 348, 11)
+	sCpLinkStat          = site(mCp, "onLink", 360, 25)
+	sCpLinkAwaitStat     = site(mCp, "onLink", 360, 19)
+	sCpLinkDirSubCall    = site(mCp, "onLink", 361, 32)
+	sCpLinkOverDir       = site(mCp, "onLink", 362, 11)
+	sCpLinkCopy          = site(mCp, "onLink", 370, 10)
+
+	sCpCopyLinkUnlink      = site(mCp, "copyLink", 374, 9)
+	sCpCopyLinkAwaitUnlink = site(mCp, "copyLink", 374, 3)
+	sCpCopyLinkSymlink     = site(mCp, "copyLink", 375, 10)
+)
 
 // The streams of node:internal/fs/streams. A prototype method has the name V8 infers from its
 // assignment, "ReadStream._read"; a callback arrow none, its frame showing its position alone.
@@ -704,7 +932,7 @@ var promisesFrames = map[string]fsite{
 	"lchmod": sPLchmodMissing, "lchown": sPLchownPath, "chown": sPChownPath, "utimes": sPUtimesPath,
 	"lutimes": sPLutimesPath, "realpath": sPRealpathOptions, "mkdtemp": sPMkdtempOptions,
 	"truncate": sPTruncateOpen, "writeFile": sPWriteFileOptions, "appendFile": sPAppendFileOptions,
-	"readFile": sPReadFileOptions,
+	"readFile": sPReadFileOptions, "cp": sPCpOptions,
 }
 
 // The calls and awaits of fs.promises' async functions: an await's site is its frame's in an async

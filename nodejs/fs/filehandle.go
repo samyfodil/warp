@@ -37,6 +37,9 @@ type fhState struct {
 	m                      *agen.Machines
 	kFsCall, kReadFH       int
 	kWriteFH, kPathOp      int
+	kGoAsync               int
+	conts                  map[int]func(ok bool, v js.Value) error // asyncCall's continuations
+	nextCont               int
 
 	symIterator, symAsyncIterator        js.Value
 	arrayPush, arrayJoin                 js.Value // the primordials

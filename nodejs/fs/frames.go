@@ -170,9 +170,9 @@ func (a *api) hide(err error) error {
 	return err
 }
 
-// recapture is ErrorCaptureStackTrace(e): e's stack taken again, from here, under the header node
-// renders.
-func (a *api) recapture(e js.Value) error {
+// recapture is ErrorCaptureStackTrace(e[, fn]): e's stack taken again, from here (or below fn's
+// frame), under the header node renders.
+func (a *api) recapture(e js.Value, fn ...js.Value) error {
 	if a.captureStackTrace.IsUndefined() {
 		prim, err := builtin.Primordials(a.r)
 		if err != nil {
@@ -184,7 +184,7 @@ func (a *api) recapture(e js.Value) error {
 		}
 		a.captureStackTrace = capture.Keep()
 	}
-	if _, err := a.captureStackTrace.Call(js.Value{}, e); err != nil {
+	if _, err := a.captureStackTrace.Call(js.Value{}, append([]js.Value{e}, fn...)...); err != nil {
 		return err
 	}
 	return errors.Restack(a.r, e)
