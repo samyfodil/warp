@@ -451,8 +451,11 @@ type VM struct {
 	hostFrames    []hostFrame
 	hostFrameMods []*module
 	hostFrameIdx  map[string]uint32
-	emuFunc       uint32
-	stackFix      stackFix
+	// callFrames maps a host function whose fast path calls a function in place to the host frame
+	// site of that call (SetCallFrame).
+	callFrames map[uint32]uint32
+	emuFunc    uint32
+	stackFix   stackFix
 	// The interned keys of the realm's legacyCallerAcc / legacyArgumentsAcc, the two shared pinned accessor
 	// cells every non-strict ordinary function of the realm points its own caller/arguments entries at.
 	// The entries are non-configurable and read as data properties (isLegacyAcc), so no redefine

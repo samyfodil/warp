@@ -339,6 +339,81 @@ return out.join(" | ");
 	}
 }
 
+// TestCallFrameFastPath: a traceSync host function given a call frame (SetCallFrame) shows that
+// frame, with its receiver, under the function it calls on machine code, where FastTraceSync calls
+// it in place, as on the bytecode tier, where its Go makes the call in the frame.
+//
+// Ablate: drop the callFrame emit in walkStack's chain (the native tier fails).
+func TestCallFrameFastPath(t *testing.T) {
+	for _, tier := range []struct {
+		name string
+		opts []Option
+	}{{"native", nil}, {"bytecode", []Option{WithInterpreterOnly()}}} {
+		t.Run(tier.name, func(t *testing.T) {
+			r := newRT(t, tier.opts...)
+			setup, err := r.RunScript("setup.js", fastTraceSyncSetup)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var vals []Value
+			for i := 0; i < 4; i++ {
+				v, err := setup.GetKey(r.Number(float64(i)))
+				if err != nil {
+					t.Fatal(err)
+				}
+				vals = append(vals, v)
+			}
+			site := r.FrameSite("traceSync", "node:x", 322, 14)
+			calls := 0
+			fn, err := r.NewMethod("traceSync", 1, func(call FunctionCall) (Value, error) {
+				calls++
+				var res Value
+				err := r.InFrame(site, call.This, func() error {
+					var err error
+					res, err = call.Argument(0).Call(call.Argument(2))
+					return err
+				})
+				return res, err
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			keys := []string{"start", "end", "asyncStart", "asyncEnd", "error", "hasSubscribers"}
+			if err := r.SetFastPath(fn, FastTraceSync, FastPathData{Keys: keys, Values: vals}); err != nil {
+				t.Fatal(err)
+			}
+			if err := r.SetCallFrame(fn, site); err != nil {
+				t.Fatal(err)
+			}
+			if err := vals[0].Set("traceSync", fn); err != nil {
+				t.Fatal(err)
+			}
+			got, err := r.RunScript("trace.js", `(function(){
+"use strict";
+var tc = mk(), out = [];
+function below(s) { var l = s.split("\n"); return l[2].trim() + (l[3].indexOf("traceSync") < 0 ? "" : " twice"); }
+function body() { return below(new Error().stack); }
+var s; for (var i = 0; i < 300; i++) s = tc.traceSync(body);
+out.push(s);
+var a = mk([null, null, null, null, Object.create(ActiveP)]); out.push(a.traceSync(body));
+try { tc.traceSync(function boom() { throw new Error("x"); }); } catch (e) { out.push(below(e.stack)); }
+out.push(below(tc.traceSync(function spread() { return new Error().stack; }, ...[{}, null])));
+return out.join(" | ");
+})()`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			const want = "at Object.traceSync (node:x:322:14) | at Object.traceSync (node:x:322:14) | at Object.traceSync (node:x:322:14) | at Object.traceSync (node:x:322:14)"
+			if s := got.String(); s != want {
+				t.Fatalf("got  %s\nwant %s", s, want)
+			}
+			if tier.opts == nil && calls > 100 {
+				t.Fatalf("the Go function ran %d times: the fast path did not answer", calls)
+			}
+		})
+	}
+}
+
 // TestFastInstanceOf: a host function with FastInstanceOf answers its argument instanceof the function
 // as its Go function does, on machine code (the Go function running for few of the hot calls) and on
 // the bytecode tier: instances, a subclass's, Object.create's, primitives, null-prototype objects, a

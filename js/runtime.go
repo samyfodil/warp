@@ -2740,6 +2740,25 @@ func (r *Runtime) InFrameOf(site FrameSite, this, callee Value, fn func() error)
 // MoveFrame moves the innermost InFrame frame to site, another call its function makes.
 func (r *Runtime) MoveFrame(site FrameSite) { r.vm.MoveHostFrame(site.id) }
 
+// SetCallFrame gives host function fn, whose fast path (SetFastPath) calls a function in place as
+// Function.prototype.call's does, the frame of site for that call: a stack trace shows it, with the
+// call's receiver, between the called function's frame and its caller's, as it shows the frame of
+// fn's Go making the call in InFrame(site, this, ...).
+func (r *Runtime) SetCallFrame(fn Value, site FrameSite) error {
+	if r.faultErr != nil {
+		return r.faultErr
+	}
+	f, err := r.raw(fn)
+	if err != nil {
+		return err
+	}
+	if !f.IsFunction() {
+		return r.ThrowTypeError("SetCallFrame: not a function")
+	}
+	r.vm.SetCallFrame(f, site.id)
+	return nil
+}
+
 // AsyncFrame marks st as the state of host code that implements an async function of the host's own
 // JS library, parked at the await at site with receiver this (the zero Value for none), the promise
 // the function returned being promise. A trace that meets a reaction React made with st as its one

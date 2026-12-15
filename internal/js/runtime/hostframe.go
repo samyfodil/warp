@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 )
 
@@ -64,6 +65,43 @@ func (vm *VM) MoveHostFrame(site uint32) { vm.hostFrames[len(vm.hostFrames)-1].f
 
 // PopHostFrame pops the newest host frame.
 func (vm *VM) PopHostFrame() { vm.hostFrames = vm.hostFrames[:len(vm.hostFrames)-1] }
+
+// SetCallFrame gives host function fn, whose fast path calls a function in place as
+// Function.prototype.call's does, the host frame site of that call: a trace shows it, with the call's
+// receiver, between the called function's frame and its caller's, as it shows the frame of fn's Go
+// making the call in a host frame.
+func (vm *VM) SetCallFrame(fn value.Value, site uint32) {
+	if vm.callFrames == nil {
+		vm.callFrames = map[uint32]uint32{}
+	}
+	vm.callFrames[fn.Ref()] = site
+}
+
+// callFrame is the host frame of a call by instruction ip of flat function fn, running in caller, of a
+// host function with a call frame (SetCallFrame): the frame whose caller that call is was entered by
+// the host function's fast path, since its Go enters a function as a frame of its own.
+func (vm *VM) callFrame(caller mem.Ref, fn uint32, ip int32) (traceFrame, bool) {
+	if len(vm.callFrames) == 0 {
+		return traceFrame{}, false
+	}
+	p := vm.protoRef(fn)
+	if ip < 0 || uint32(ip)*bytecode.InstrSize >= p.Length {
+		return traceFrame{}, false
+	}
+	op, _, b, _ := bytecode.DecodeAt(vm.modules[vm.fnRefMid(fn)].art.Code, int(p.Entry)+int(ip)*bytecode.InstrSize)
+	if op != bytecode.OpCall && op != bytecode.OpCallSpread {
+		return traceFrame{}, false
+	}
+	callee := vm.getReg(caller, b+1)
+	if !callee.IsFunction() {
+		return traceFrame{}, false
+	}
+	site, ok := vm.callFrames[callee.Ref()]
+	if !ok {
+		return traceFrame{}, false
+	}
+	return traceFrame{fn: site, ip: -1, recv: vm.getReg(caller, b), fnObj: callee, flags: frameHostCall}, true
+}
 
 // hostFrameModule is the vm.hostFrameMods index of the unit whose function 1 is name in script.
 func (vm *VM) hostFrameModule(name, script string) uint32 {

@@ -466,6 +466,9 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 				actHi, actLo = at, vm.builtinRun(at)
 				return showActs(nextHF)
 			}
+			if cf, found := vm.callFrame(caller, cfn, cip); found && !emit(cf) {
+				return false
+			}
 			frame, fn, ip, native = caller, cfn, cip, cnative
 		}
 		return true
