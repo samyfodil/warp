@@ -295,10 +295,7 @@ func (a *api) cpAPI(c js.FunctionCall) (js.Value, error) {
 	if err := a.makeCallback(cb); err != nil {
 		return js.Value{}, err
 	}
-	cb = cb.Keep()
-	made, err := a.r.NewFunction("", func(c js.FunctionCall) (js.Value, error) {
-		return inV(a, sMadeCallback, js.Value{}, func() (js.Value, error) { return cb.Call(js.Value{}, c.Arguments...) })
-	})
+	made, err := a.madeCallback(cb)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -318,6 +315,14 @@ func (a *api) cpAPI(c js.FunctionCall) (js.Value, error) {
 			return err
 		}
 		return a.r.React(p, w.s.cbOK, w.s.cbErr, made)
+	})
+}
+
+// madeCallback is makeCallback's arrow over cb, which calls cb in its frame.
+func (a *api) madeCallback(cb js.Value) (js.Value, error) {
+	cb = cb.Keep()
+	return a.r.NewFunction("", func(c js.FunctionCall) (js.Value, error) {
+		return inV(a, sMadeCallback, js.Value{}, func() (js.Value, error) { return cb.Call(js.Value{}, c.Arguments...) })
 	})
 }
 

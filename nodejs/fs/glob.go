@@ -6,7 +6,9 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/agen"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/minimatch"
 	"github.com/samyfodil/warp/nodejs/internal/warning"
 	"github.com/samyfodil/warp/nodejs/path"
@@ -173,14 +175,13 @@ func (s *globSubs) set(p string, pts []*globPattern) {
 	s.m[p] = pts
 }
 
-// The modes a Glob runs in: globSync; a generator's glob(); fs.glob's ArrayFromAsync of it.
+// The modes a Glob walks in: its globSync, its glob.
 const (
 	globSyncMode = iota
-	globGenMode
-	globCollectMode
+	globAsyncMode
 )
 
-// glob is node's Glob.
+// glob is node's Glob: the Go state of a Glob instance, its host data.
 type glob struct {
 	a *api
 	p *path.Go
@@ -204,32 +205,52 @@ type glob struct {
 	subs        globSubs
 
 	mode int
-	// the async walk's place: the item whose patterns it is at, the frame it runs, and what a
-	// stat or readdir is wanted of, or what a yield gives
-	item      globItem
-	pi        int
-	itemOpen  bool
-	started   bool
-	frame     *globFrame
-	want      string
-	out       js.Value
-	collected []js.Value
-	cb        js.Value // fs.glob's callback
+	// Glob.glob's place: the item whose patterns it delegates to, the next of them, and whether
+	// the item's #subpatterns are still to be queued
+	item     globItem
+	pi       int
+	itemOpen bool
+	// what a step wants a stat or readdir of, or yields
+	want string
+	out  js.Value
 }
 
-// globKinds is the agen kind of a glob's machine and fs.promises.glob's generator prototype.
+// globKinds is the agen kind of fs.promises.glob's generator and its generators' prototype, and,
+// made on first use (globClass), node:internal/fs/glob's Glob: its prototype, the prototype of its
+// glob method's generators, the kinds of the machines of glob and #iterateSubpatterns, and the
+// ArrayFromAsync fs.glob collects a walk with.
 type globKinds struct {
 	kind  int
 	proto js.Value
+
+	made                           bool
+	globProto, genProto, fromAsync js.Value
+	globKind, iterKind             int
 }
 
 const globPhAwait = 1
 
-// The fields of fs.promises.glob's generator, after agen's: its arguments.
+// The fields of fs.promises.glob's generator, after agen's: its arguments and receiver, and the
+// iterator its yield* delegates to.
 const (
 	gfPattern = agen.MFields + iota
 	gfOptions
-	gfEnd
+	gfThis
+	gfIter
+	gfEnd = gfIter + agen.ItFields
+)
+
+// The fields of Glob.glob's generator: its Glob, and the #iterateSubpatterns its yield* is at.
+const (
+	ggThis = agen.MFields + iota
+	ggIter
+	ggEnd = ggIter + agen.ItFields
+)
+
+// The fields of #iterateSubpatterns' generator: its Glob. Its walk is its host data, a globFrame.
+const (
+	giThis = agen.MFields + iota
+	giEnd
 )
 
 func (a *api) globKinds() *globKinds {
@@ -240,14 +261,108 @@ func (a *api) globKinds() *globKinds {
 	return a.globK
 }
 
-// newGlob is new Glob(pattern, options).
-func (a *api) newGlob(pattern, options js.Value, mode int) (*glob, error) {
+// globClass is globKinds with Glob made.
+func (a *api) globClass() (*globKinds, error) {
+	k := a.globKinds()
+	if k.made {
+		return k, nil
+	}
+	r, m := a.r, a.fh.m
+	ctor, err := goutil.Class(r, "Glob", 1, r.NewScopedFunction, func(c js.FunctionCall) (js.Value, error) {
+		g, err := a.newGlob(c.This, c.Argument(0), c.Argument(1))
+		if err != nil {
+			return js.Value{}, err
+		}
+		return js.Value{}, r.SetHostData(c.This, g)
+	})
+	if err != nil {
+		return nil, err
+	}
+	proto, err := ctor.Get("prototype")
+	if err != nil {
+		return nil, err
+	}
+	genProto, err := m.FunctionPrototype()
+	if err != nil {
+		return nil, err
+	}
+	globSync, err := r.NewScopedMethod("globSync", 0, func(c js.FunctionCall) (js.Value, error) {
+		g, err := a.globOf(c.This)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return g.globSync(c.This)
+	})
+	if err != nil {
+		return nil, err
+	}
+	globFn, err := r.NewScopedMethod("glob", 0, func(c js.FunctionCall) (js.Value, error) { return a.globGen(c.This) })
+	if err != nil {
+		return nil, err
+	}
+	if err := asyncGeneratorFunction(r, globFn, genProto); err != nil {
+		return nil, err
+	}
+	if err := proto.DefineDataProperty("globSync", globSync, true, false, true); err != nil {
+		return nil, err
+	}
+	if err := proto.DefineDataProperty("glob", globFn, true, false, true); err != nil {
+		return nil, err
+	}
+	prim, err := builtin.Primordials(r)
+	if err != nil {
+		return nil, err
+	}
+	fromAsync, err := prim.Get("ArrayFromAsync")
+	if err != nil {
+		return nil, err
+	}
+	k.globProto, k.genProto, k.fromAsync = proto.Keep(), genProto.Keep(), fromAsync.Keep()
+	k.globKind = m.Register(agen.Kind{Step: a.globGlobStep, Resume: a.globGlobResume})
+	k.iterKind = m.Register(agen.Kind{Step: a.globIterStep, Resume: a.globIterResume})
+	k.made = true
+	return k, nil
+}
+
+// globOf is the Glob this is, as a private member's read checks it.
+func (a *api) globOf(this js.Value) (*glob, error) {
+	if d, ok := a.r.HostData(this); ok {
+		if g, ok := d.(*glob); ok {
+			return g, nil
+		}
+	}
+	return nil, a.r.ThrowTypeError("Cannot read private member #queue from an object whose class did not declare it")
+}
+
+// makeGlob is new Glob(pattern, options): the instance and its state.
+func (a *api) makeGlob(pattern, options js.Value) (js.Value, *glob, error) {
+	k, err := a.globClass()
+	if err != nil {
+		return js.Value{}, nil, err
+	}
+	this, err := a.r.NewObjectWithPrototype(k.globProto)
+	if err != nil {
+		return js.Value{}, nil, err
+	}
+	g, err := a.newGlob(this, pattern, options)
+	if err != nil {
+		return js.Value{}, nil, err
+	}
+	return this, g, a.r.SetHostData(this, g)
+}
+
+// newGlob is Glob's constructor, in its frame, this the instance being made.
+func (a *api) newGlob(this, pattern, options js.Value) (*glob, error) {
+	return inV(a, sGlobOptions, this, func() (*glob, error) { return a.globConstruct(pattern, options) })
+}
+
+func (a *api) globConstruct(pattern, options js.Value) (*glob, error) {
 	r := a.r
 	p, err := path.Of(r)
 	if err != nil {
 		return nil, err
 	}
-	g := &glob{a: a, p: p, mode: mode, root: ".", resultsRoot: ".",
+	g := &glob{a: a, p: p, root: ".", resultsRoot: ".",
 		seen: map[string]map[string]struct{}{}, stats: map[string]statSlot{}, dirs: map[string][]*globEntry{},
 		resultSet: map[string]struct{}{}, subs: globSubs{m: map[string][]*globPattern{}}}
 	var exclude, cwd, types js.Value
@@ -273,6 +388,7 @@ func (a *api) newGlob(pattern, options js.Value, mode int) (*glob, error) {
 	}
 	g.withTypes = types.ToBoolean()
 	if !exclude.IsNullish() {
+		a.at(sGlobExclude)
 		if exclude.IsArray() {
 			n, err := exclude.Length()
 			if err != nil {
@@ -290,7 +406,8 @@ func (a *api) newGlob(pattern, options js.Value, mode int) (*glob, error) {
 				items[i] = v.String()
 			}
 			if g.badRoot {
-				return nil, a.internalAssertion("")
+				a.at(sGlobAssert)
+				return nil, a.in(sAssert, js.Value{}, func() error { return a.internalAssertion("") })
 			}
 			for _, item := range items {
 				abs, err := p.Resolve(g.root, item)
@@ -312,6 +429,7 @@ func (a *api) newGlob(pattern, options js.Value, mode int) (*glob, error) {
 	}
 	var patterns []string
 	if pattern.IsObject() && !pattern.IsFunction() || pattern.IsNull() {
+		a.at(sGlobPatterns)
 		if err := errors.ValidateArray(r, pattern, "patterns", 0); err != nil {
 			return nil, err
 		}
@@ -330,6 +448,7 @@ func (a *api) newGlob(pattern, options js.Value, mode int) (*glob, error) {
 			patterns = append(patterns, v.String())
 		}
 	} else {
+		a.at(sGlobPattern)
 		if err := errors.ValidateString(r, pattern, "patterns"); err != nil {
 			return nil, err
 		}
@@ -389,11 +508,20 @@ func (g *glob) isExcluded(p string) (bool, error) {
 	return false, nil
 }
 
-// excludes is the exclude function's say on x, an entry (its Dirent with withFileTypes, else its
-// name) or a path.
-func (g *glob) excludes(x js.Value) (bool, error) {
-	v, err := g.exclude.Call(js.Value{}, x)
+// excludes is this.#exclude(x), the exclude function's say on x, an entry (its Dirent with
+// withFileTypes, else its name) or a path.
+func (g *glob) excludes(this, x js.Value) (bool, error) {
+	v, err := g.exclude.Call(this, x)
 	return v.ToBoolean(), err
+}
+
+// at moves the walk's frame, #addSubpatterns' or #iterateSubpatterns', to the call sync or async.
+func (g *glob) at(sync, async fsite) {
+	if g.mode == globSyncMode {
+		g.a.at(sync)
+	} else {
+		g.a.at(async)
+	}
 }
 
 // value is e's Dirent, made on first need; null for none.
@@ -548,8 +676,12 @@ func (g *glob) cacheAdd(p string, pt *globPattern) bool {
 	return len(set) != n+len(pt.indexes)
 }
 
-// addSubpattern is #addSubpattern: p queued for pt unless excluded.
-func (g *glob) addSubpattern(p string, pt *globPattern) error {
+// addSubpattern is #addSubpattern, in its frame: p queued for pt unless excluded.
+func (g *glob) addSubpattern(this js.Value, p string, pt *globPattern) error {
+	return g.a.in(sAddSubpatternResolve, this, func() error { return g.addSubpatternIn(this, p, pt) })
+}
+
+func (g *glob) addSubpatternIn(this js.Value, p string, pt *globPattern) error {
 	if ex, err := g.isExcluded(p); err != nil || ex {
 		return err
 	}
@@ -562,6 +694,7 @@ func (g *glob) addSubpattern(p string, pt *globPattern) error {
 		return err
 	}
 	if st == nil {
+		g.a.at(sAddSubpatternStat)
 		return g.a.r.ThrowTypeError("Cannot read properties of null (reading 'isDirectory')")
 	}
 	if st.isDir() {
@@ -571,6 +704,7 @@ func (g *glob) addSubpattern(p string, pt *globPattern) error {
 	}
 	if !g.exclude.IsUndefined() {
 		x := g.a.val(p)
+		g.a.at(sAddSubpatternExcludePath)
 		if g.withTypes {
 			// node stats p as it is, relative to the process's cwd, not the glob's
 			e, err := g.statSync(p)
@@ -580,9 +714,10 @@ func (g *glob) addSubpattern(p string, pt *globPattern) error {
 			if x, err = g.value(e); err != nil {
 				return err
 			}
+			g.a.at(sAddSubpatternExcludeStat)
 		}
 		if !x.IsNull() {
-			if ex, err := g.excludes(x); err != nil || ex {
+			if ex, err := g.excludes(this, x); err != nil || ex {
 				return err
 			}
 		}
@@ -606,6 +741,8 @@ func (g *glob) flushSubs() {
 // globFrame is one #addSubpatterns (#iterateSubpatterns in the async form): where it is, and
 // what it has, between the stats and readdirs it waits for and the results it yields.
 type globFrame struct {
+	g         *glob
+	site      fsite // where #iterateSubpatterns goes on from
 	path      string
 	pattern   *globPattern
 	pc        int
@@ -654,8 +791,9 @@ const (
 	pcChildEnd
 )
 
-// step runs f until it waits for a stat or readdir of g.want, yields g.out, or is done.
-func (g *glob) step(f *globFrame) (int, error) {
+// step runs f, of the Glob this, until it waits for a stat or readdir of g.want, yields g.out, or
+// is done.
+func (g *glob) step(f *globFrame, this js.Value) (int, error) {
 	r := g.a.r
 	for {
 		pt := f.pattern
@@ -664,6 +802,7 @@ func (g *glob) step(f *globFrame) (int, error) {
 			if g.cacheAdd(f.path, pt) {
 				return globDone, nil
 			}
+			g.at(sAddSubpatternsResolve, sIterateResolve)
 			full, err := g.resolve(f.path)
 			if err != nil {
 				return 0, err
@@ -684,15 +823,19 @@ func (g *glob) step(f *globFrame) (int, error) {
 				switch {
 				case runtime.GOOS == "windows" && strings.HasSuffix(first, ":"):
 					to = first + `\`
+					g.at(sAddSubpatternsDrive, sIterateDrive)
 				case first == "":
 					to = "/"
+					g.at(sAddSubpatternsRoot, sIterateRoot)
 				case first == "..":
 					to = "../"
+					g.at(sAddSubpatternsUp, sIterateUp)
 				case first == ".":
 					to = "."
+					g.at(sAddSubpatternsDot, sIterateDot)
 				}
 				if to != "" {
-					return globDone, g.addSubpattern(to, pt.child([]int{1}, nil))
+					return globDone, g.addSubpattern(this, to, pt.child([]int{1}, nil))
 				}
 			}
 			if last, ok := pt.literal(-1); f.isLast && ok {
@@ -744,6 +887,7 @@ func (g *glob) step(f *globFrame) (int, error) {
 
 		case pcRead:
 			if f.ents == nil {
+				g.a.at(sIterateLength)
 				return 0, r.ThrowTypeError("Cannot read properties of null (reading 'length')")
 			}
 			f.children, f.ci, f.pc = f.ents, 0, pcChild
@@ -784,7 +928,8 @@ func (g *glob) step(f *globFrame) (int, error) {
 						return 0, err
 					}
 				}
-				ex, err := g.excludes(x)
+				g.at(sAddSubpatternsExclude, sIterateExclude)
+				ex, err := g.excludes(this, x)
 				if err != nil {
 					return 0, err
 				}
@@ -923,7 +1068,8 @@ func (g *glob) step(f *globFrame) (int, error) {
 
 		case pcChildEnd:
 			if len(f.sub) > 0 {
-				if err := g.addSubpattern(f.entryPath, pt.child(f.sub, f.nSym)); err != nil {
+				g.at(sAddSubpatternsChild, sIterateChild)
+				if err := g.addSubpattern(this, f.entryPath, pt.child(f.sub, f.nSym)); err != nil {
 					return 0, err
 				}
 			}
@@ -933,30 +1079,42 @@ func (g *glob) step(f *globFrame) (int, error) {
 	}
 }
 
-// globSync is Glob's globSync.
-func (g *glob) globSync() (js.Value, error) {
+// globSync is Glob's globSync, in its frame, this the Glob.
+func (g *glob) globSync(this js.Value) (js.Value, error) {
+	g.mode = globSyncMode
+	return inV(g.a, sGlobSyncWalk, this, func() (js.Value, error) { return g.globSyncIn(this) })
+}
+
+// addSubpatterns is #addSubpatterns, in its frame.
+func (g *glob) addSubpatterns(this js.Value, f *globFrame) error {
+	return g.a.in(sAddSubpatternsResolve, this, func() error {
+		for {
+			act, err := g.step(f, this)
+			if err != nil {
+				return err
+			}
+			switch act {
+			case globDone:
+				return nil
+			case globStat:
+				if f.got, err = g.statSync(g.want); err != nil {
+					return err
+				}
+			case globReaddir:
+				f.ents = g.readdirSync(g.want)
+			}
+		}
+	})
+}
+
+func (g *glob) globSyncIn(this js.Value) (js.Value, error) {
 	g.queue = append(g.queue, globItem{".", g.patterns})
 	for len(g.queue) > 0 {
 		item := g.queue[len(g.queue)-1]
 		g.queue = g.queue[:len(g.queue)-1]
 		for _, pt := range item.patterns {
-			f := &globFrame{path: item.path, pattern: pt}
-		frame:
-			for {
-				act, err := g.step(f)
-				if err != nil {
-					return js.Value{}, err
-				}
-				switch act {
-				case globDone:
-					break frame
-				case globStat:
-					if f.got, err = g.statSync(g.want); err != nil {
-						return js.Value{}, err
-					}
-				case globReaddir:
-					f.ents = g.readdirSync(g.want)
-				}
+			if err := g.addSubpatterns(this, &globFrame{g: g, path: item.path, pattern: pt}); err != nil {
+				return js.Value{}, err
 			}
 		}
 		g.flushSubs()
@@ -982,82 +1140,199 @@ func (g *glob) globSync() (js.Value, error) {
 	return g.a.r.NewArray(items...)
 }
 
-// run goes on with the async walk of machine st until it awaits, yields, or ends.
-func (g *glob) run(st js.Value) error {
+// next is Glob.glob's loop on to its next yield*, over a #iterateSubpatterns of the item it is at,
+// or to its end.
+func (g *glob) next(gen, this js.Value) error {
 	m := g.a.fh.m
-	for {
-		if g.frame == nil {
-			if g.pi >= len(g.item.patterns) {
-				if g.itemOpen {
-					g.flushSubs()
-					g.itemOpen = false
-				}
-				if len(g.queue) == 0 {
-					return g.end(st, agen.Normal(js.Value{}))
-				}
-				g.item = g.queue[len(g.queue)-1]
-				g.queue = g.queue[:len(g.queue)-1]
-				g.pi, g.itemOpen = 0, true
-				continue
-			}
-			g.frame = &globFrame{path: g.item.path, pattern: g.item.patterns[g.pi]}
-			g.pi++
+	for g.pi >= len(g.item.patterns) {
+		if g.itemOpen {
+			g.flushSubs()
+			g.itemOpen = false
 		}
-		act, err := g.step(g.frame)
-		if err != nil {
-			c, err := agen.Thrown(err)
-			if err != nil {
-				return err
-			}
-			return g.end(st, c)
+		if len(g.queue) == 0 {
+			return m.Finish(gen, agen.Normal(js.Value{}))
 		}
-		switch act {
-		case globDone:
-			g.frame = nil
-		case globYield:
-			if g.mode == globGenMode {
-				return m.Yield(st, g.out)
-			}
-			g.collected = append(g.collected, g.out.Keep())
-		case globStat:
-			return g.awaitStat(st, g.want)
-		case globReaddir:
-			return g.awaitReaddir(st, g.want)
+		g.item = g.queue[len(g.queue)-1]
+		g.queue = g.queue[:len(g.queue)-1]
+		g.pi, g.itemOpen = 0, true
+	}
+	pt := g.item.patterns[g.pi]
+	g.pi++
+	it, err := g.iterate(this, g.item.path, pt)
+	if err != nil {
+		return m.FinishErr(gen, err)
+	}
+	if err := m.GetAsyncIterator(gen, ggIter, it, true); err != nil {
+		return m.FinishErr(gen, err)
+	}
+	return m.Delegate(gen, ggIter, 0, agen.Normal(js.Value{}), g.delegated(gen, this))
+}
+
+// delegated is how Glob.glob goes on once a yield* ends: on with its loop, or ended by a throw or
+// a return.
+func (g *glob) delegated(gen, this js.Value) func(agen.Completion) error {
+	return func(c agen.Completion) error {
+		if c.Type != agen.CompNormal {
+			return g.a.fh.m.Finish(gen, c)
 		}
+		return g.next(gen, this)
 	}
 }
 
+// globGen is Glob.prototype.glob called on this: its generator, whose body starts at its first
+// request.
+func (a *api) globGen(this js.Value) (js.Value, error) {
+	k, err := a.globClass()
+	if err != nil {
+		return js.Value{}, err
+	}
+	gen, err := a.fh.m.GeneratorOf(k.globKind, ggEnd-agen.MFields, k.genProto)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return gen, gen.SetInternalField(ggThis, this)
+}
+
+// globGlobResume runs Glob.glob from its start, or goes on with its yield* from a yield, in its
+// frame at the yield*, where an async trace through its wait shows it.
+func (a *api) globGlobResume(gen js.Value, c agen.Completion) error {
+	m := a.fh.m
+	this := agen.Field(gen, ggThis)
+	if err := m.MarkAt(gen, a.site(sGlobYield), this); err != nil {
+		return err
+	}
+	return a.in(sGlobYield, this, func() error {
+		g, err := a.globOf(this)
+		if err != nil {
+			return m.FinishErr(gen, err)
+		}
+		if !agen.Field(gen, ggIter+agen.ItIter).IsUndefined() {
+			return m.Delegate(gen, ggIter, 0, c, g.delegated(gen, this))
+		}
+		g.mode = globAsyncMode
+		g.queue = append(g.queue, globItem{".", g.patterns})
+		return g.next(gen, this)
+	})
+}
+
+func (a *api) globGlobStep(gen js.Value, phase int, ok bool, v js.Value) error {
+	m := a.fh.m
+	this := agen.Field(gen, ggThis)
+	return a.in(sGlobYield, this, func() error {
+		g, err := a.globOf(this)
+		if err != nil {
+			return m.FinishErr(gen, err)
+		}
+		return m.DelegateStep(gen, 0, phase, ok, v, g.delegated(gen, this))
+	})
+}
+
+// iterate is this.#iterateSubpatterns(p, pt): its generator.
+func (g *glob) iterate(this js.Value, p string, pt *globPattern) (js.Value, error) {
+	a := g.a
+	gen, err := a.fh.m.Generator(a.globK.iterKind, giEnd-agen.MFields)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := gen.SetInternalField(giThis, this); err != nil {
+		return js.Value{}, err
+	}
+	return gen, a.r.SetHostData(gen, &globFrame{g: g, site: sIterateResolve, path: p, pattern: pt})
+}
+
+func (a *api) globFrameOf(gen js.Value) *globFrame {
+	f, _ := a.r.HostData(gen)
+	return f.(*globFrame)
+}
+
+// globIterResume runs #iterateSubpatterns from its start or from a yield, which a throw or a
+// return ends.
+func (a *api) globIterResume(gen js.Value, c agen.Completion) error {
+	if c.Type != agen.CompNormal {
+		return a.fh.m.Finish(gen, c)
+	}
+	return a.globFrameOf(gen).run(gen)
+}
+
+func (a *api) globIterStep(gen js.Value, _ int, ok bool, v js.Value) error {
+	if !ok {
+		return a.fh.m.Finish(gen, agen.Throwing(v))
+	}
+	return a.globFrameOf(gen).run(gen)
+}
+
+// run goes on with #iterateSubpatterns in its frame until it awaits a stat or readdir, which
+// an async trace shows it at, yields, or ends.
+func (f *globFrame) run(gen js.Value) error {
+	g := f.g
+	a, m := g.a, g.a.fh.m
+	this := agen.Field(gen, giThis)
+	return a.in(f.site, this, func() error {
+		act, err := g.step(f, this)
+		if err != nil {
+			return m.FinishErr(gen, err)
+		}
+		switch act {
+		case globYield:
+			return m.Yield(gen, g.out)
+		case globStat, globReaddir:
+			f.site = f.awaitSite()
+			if err := m.MarkAt(gen, a.site(f.site), this); err != nil {
+				return err
+			}
+			if act == globStat {
+				return g.awaitStat(gen, f, g.want)
+			}
+			return g.awaitReaddir(gen, f, g.want)
+		}
+		return m.Finish(gen, agen.Normal(js.Value{}))
+	})
+}
+
+// awaitSite is the await of #iterateSubpatterns the step f waits at goes on from.
+func (f *globFrame) awaitSite() fsite {
+	switch f.pc {
+	case pcStatted:
+		return sIterateStat
+	case pcLastStatted:
+		return sIterateStatLast
+	case pcFirstStatted:
+		return sIterateStatFirst
+	}
+	return sIterateReaddir
+}
+
 // awaitStat is `await this.#cache.stat(p)`: a cached Dirent, or getDirent's, null on any failure.
-func (g *glob) awaitStat(st js.Value, p string) error {
+func (g *glob) awaitStat(gen js.Value, f *globFrame, p string) error {
 	if s, ok := g.stats[p]; ok && (s.promise || s.e != nil) {
-		g.frame.got = s.e
-		return g.a.fh.m.Await(st, js.Value{}, globPhAwait)
+		f.got = s.e
+		return g.a.fh.m.Await(gen, js.Value{}, globPhAwait)
 	}
 	b := g.a.b
-	return g.awaitOp(st, func() (any, error) { return b.statPath(p, true) }, func(res any, werr error) {
+	return g.awaitOp(gen, func() (any, error) { return b.statPath(p, true) }, func(res any, werr error) {
 		var e *globEntry
 		if werr == nil {
 			e = g.statEntry(p, res.(statVals))
 		}
 		g.stats[p] = statSlot{e: e, promise: true}
-		g.frame.got = e
+		f.got = e
 	})
 }
 
 // awaitReaddir is `await this.#cache.readdir(p)`: null for a directory that cannot be read.
-func (g *glob) awaitReaddir(st js.Value, p string) error {
+func (g *glob) awaitReaddir(gen js.Value, f *globFrame, p string) error {
 	if ents, ok := g.dirs[p]; ok {
-		g.frame.ents = ents
-		return g.a.fh.m.Await(st, js.Value{}, globPhAwait)
+		f.ents = ents
+		return g.a.fh.m.Await(gen, js.Value{}, globPhAwait)
 	}
 	b := g.a.b
-	return g.awaitOp(st, func() (any, error) { return b.readdir(p, true, false) }, func(res any, werr error) {
+	return g.awaitOp(gen, func() (any, error) { return b.readdir(p, true, false) }, func(res any, werr error) {
 		var ents []*globEntry
 		if werr == nil {
 			ents = g.direntsOf(res)
 		}
 		g.dirs[p] = ents
-		g.frame.ents = ents
+		f.ents = ents
 	})
 }
 
@@ -1078,130 +1353,124 @@ func (g *glob) awaitOp(st js.Value, work func() (any, error), done func(any, err
 	return g.a.fh.m.Await(st, p, globPhAwait)
 }
 
-// end ends the walk with c: the generator finishes, or fs.glob's callback gets the results.
-func (g *glob) end(st js.Value, c agen.Completion) error {
-	if g.mode == globGenMode {
-		return g.a.fh.m.Finish(st, c)
-	}
-	a := g.a
-	var err error
-	if c.Type == agen.CompThrow {
-		_, err = g.cb.Call(js.Value{}, c.Value)
-	} else {
-		var arr js.Value
-		if arr, err = a.r.NewArray(g.collected...); err == nil {
-			if _, err = g.cb.Call(js.Value{}, a.null(), arr); err != nil {
-				if v, ok := caught(err); ok {
-					_, err = g.cb.Call(js.Value{}, v)
-				}
-			}
-		}
-	}
-	v, ok := caught(err)
-	if !ok {
-		return err
-	}
-	// the async function's promise rejects with what its catch threw
-	p, err := a.r.NewPendingPromise()
-	if err != nil {
-		return err
-	}
-	return a.r.RejectPromise(p, v)
-}
-
-func (a *api) globOf(st js.Value) *glob {
-	g, _ := a.r.HostData(st)
-	return g.(*glob)
-}
-
-func (a *api) globStep(st js.Value, _ int, ok bool, v js.Value) error {
-	g := a.globOf(st)
-	if !ok {
-		return g.end(st, agen.Throwing(v))
-	}
-	return g.run(st)
-}
-
 // globResume runs fs.promises.glob's body from its start (its warning, then new Glob, which may
-// throw), or goes on from a yield; a throw or return there ends it.
+// throw, and the yield* over its glob()), or goes on with that yield* from a yield, in its frame at
+// the yield*, where an async trace through its wait shows it.
 func (a *api) globResume(st js.Value, c agen.Completion) error {
-	if g := a.globOf(st); g.started {
-		if c.Type != agen.CompNormal {
-			return a.fh.m.Finish(st, c)
-		}
-		return g.run(st)
-	}
-	if err := warning.Experimental(a.r, "glob"); err != nil {
-		return err
-	}
+	m := a.fh.m
 	f := st.Fields()
-	g, err := a.newGlob(f.Get(gfPattern), f.Get(gfOptions), globGenMode)
-	if err != nil {
-		return a.fh.m.FinishErr(st, err)
-	}
-	g.started = true
-	if err := a.r.SetHostData(st, g); err != nil {
+	this := f.Get(gfThis)
+	if err := m.MarkAt(st, a.site(sPGlobYield), this); err != nil {
 		return err
 	}
-	g.queue = append(g.queue, globItem{".", g.patterns})
-	return g.run(st)
+	end := func(c agen.Completion) error { return m.Finish(st, c) }
+	if !agen.Field(st, gfIter+agen.ItIter).IsUndefined() {
+		return a.in(sPGlobYield, this, func() error { return m.Delegate(st, gfIter, 0, c, end) })
+	}
+	return a.in(sPGlobNew, this, func() error {
+		if err := warning.Experimental(a.r, "glob"); err != nil {
+			return err
+		}
+		obj, _, err := a.makeGlob(f.Get(gfPattern), f.Get(gfOptions))
+		if err != nil {
+			return m.FinishErr(st, err)
+		}
+		gen, err := a.globGen(obj)
+		if err != nil {
+			return m.FinishErr(st, err)
+		}
+		a.at(sPGlobYield)
+		if err := m.GetAsyncIterator(st, gfIter, gen, true); err != nil {
+			return m.FinishErr(st, err)
+		}
+		return m.Delegate(st, gfIter, 0, agen.Normal(js.Value{}), end)
+	})
 }
 
-// globSync is fs.globSync(pattern[, options]).
+func (a *api) globStep(st js.Value, phase int, ok bool, v js.Value) error {
+	m := a.fh.m
+	return a.in(sPGlobYield, agen.Field(st, gfThis), func() error {
+		return m.DelegateStep(st, 0, phase, ok, v, func(c agen.Completion) error { return m.Finish(st, c) })
+	})
+}
+
+// globSync is fs.globSync(pattern[, options]): new Glob(pattern, options).globSync().
 func (a *api) globSync(c js.FunctionCall) (js.Value, error) {
 	if err := warning.Experimental(a.r, "globSync"); err != nil {
 		return js.Value{}, err
 	}
-	g, err := a.newGlob(c.Argument(0), c.Argument(1), globSyncMode)
+	this, g, err := a.makeGlob(c.Argument(0), c.Argument(1))
 	if err != nil {
 		return js.Value{}, err
 	}
-	return g.globSync()
+	a.at(sGlobSyncCall)
+	return g.globSync(this)
 }
 
-// glob is fs.glob(pattern[, options], callback): an async function's ArrayFromAsync of the walk,
-// its callback called from its try, a throw of new Glob's included, and from its catch.
+// glob is fs.glob(pattern[, options], callback): an async arrow, called at once, that awaits
+// ArrayFromAsync of new Glob(pattern, options).glob() and calls the callback from its try, then
+// from its catch with what the try threw.
 func (a *api) glob(c js.FunctionCall) (js.Value, error) {
 	if err := warning.Experimental(a.r, "glob"); err != nil {
 		return js.Value{}, err
 	}
-	options, cb := c.Argument(1), c.Argument(2)
+	pattern, options, cb := c.Argument(0), c.Argument(1), c.Argument(2)
 	if options.IsFunction() {
 		cb, options = options, js.Value{}
 	}
-	if err := a.validateFunction(cb); err != nil {
+	if err := a.makeCallback(cb); err != nil {
 		return js.Value{}, err
 	}
-	g, err := a.newGlob(c.Argument(0), options, globCollectMode)
+	made, err := a.madeCallback(cb)
 	if err != nil {
-		v, ok := caught(err)
-		if !ok {
-			return js.Value{}, err
+		return js.Value{}, err
+	}
+	made = made.Keep()
+	k, err := a.globClass()
+	if err != nil {
+		return js.Value{}, err
+	}
+	a.at(sGlobIIFE)
+	_, err = a.callAsync(sGlobNew, func(f asyncCall) error {
+		catchV := func(v js.Value) error {
+			a.at(sGlobCatch)
+			if _, err := made.Call(js.Value{}, v); err != nil {
+				return err
+			}
+			return f.ret(js.Value{})
 		}
-		if _, err := cb.Call(js.Value{}, v); err != nil {
+		catch := func(err error) error {
 			v, ok := caught(err)
 			if !ok {
-				return js.Value{}, err
+				return err
 			}
-			p, err := a.r.NewPendingPromise()
-			if err != nil {
-				return js.Value{}, err
-			}
-			return js.Value{}, a.r.RejectPromise(p, v)
+			return catchV(v)
 		}
-		return js.Value{}, nil
-	}
-	g.cb, g.started = cb.Keep(), true
-	st, err := a.fh.m.Machine(a.globKinds().kind, 0, js.Value{})
-	if err != nil {
-		return js.Value{}, err
-	}
-	if err := a.r.SetHostData(st, g); err != nil {
-		return js.Value{}, err
-	}
-	g.queue = append(g.queue, globItem{".", g.patterns})
-	// ArrayFromAsync's settling reaches the callback on a later job, whatever the walk meets first
-	return js.Value{}, a.fh.m.Await(st, js.Value{}, globPhAwait)
+		this, _, err := a.makeGlob(pattern, options)
+		if err != nil {
+			return catch(err)
+		}
+		gen, err := a.globGen(this)
+		if err != nil {
+			return catch(err)
+		}
+		a.at(sGlobFromAsync)
+		p, err := k.fromAsync.Call(js.Value{}, gen)
+		if err != nil {
+			return catch(err)
+		}
+		return f.await(p, sGlobAwait, func(ok bool, res js.Value) error {
+			if !ok {
+				return catchV(res)
+			}
+			a.at(sGlobCallback)
+			if _, err := made.Call(js.Value{}, a.null(), res); err != nil {
+				return catch(err)
+			}
+			return f.ret(js.Value{})
+		})
+	})
+	return js.Value{}, err
 }
 
 // installPromisesGlob puts the glob async generator function on promises.
@@ -1219,13 +1488,12 @@ func (a *api) installPromisesGlob(promises js.Value) error {
 			return js.Value{}, err
 		}
 		f := gen.Fields()
-		if err := f.Set(gfPattern, c.Argument(0)); err != nil {
-			return js.Value{}, err
+		for i, v := range []js.Value{c.Argument(0), c.Argument(1), c.This} {
+			if err := f.Set(gfPattern+i, v); err != nil {
+				return js.Value{}, err
+			}
 		}
-		if err := f.Set(gfOptions, c.Argument(1)); err != nil {
-			return js.Value{}, err
-		}
-		return gen, a.r.SetHostData(gen, &glob{a: a})
+		return gen, nil
 	})
 	if err != nil {
 		return err

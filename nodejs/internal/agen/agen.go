@@ -315,6 +315,15 @@ func (a *Machines) AwaitAt(st, v js.Value, phase int, site js.FrameSite, this js
 	return a.Await(st, v, phase)
 }
 
+// MarkAt marks the async generator g as parked at the await or yield* at site of its body, called
+// with this: an async trace through its wait shows it there and goes on along the promise of its
+// oldest request, as V8's goes on from an async generator's (js.Runtime.AsyncFrame). A wait serving
+// another request needs marking again.
+func (a *Machines) MarkAt(g js.Value, site js.FrameSite, this js.Value) error {
+	_, p, _ := a.head(g)
+	return a.r.AsyncFrame(g, site, this, p)
+}
+
 func (a *Machines) step(st js.Value, ok bool, v js.Value) error {
 	phase := IntField(st, MPhase)
 	switch phase {

@@ -19,6 +19,7 @@ const (
 	mCpSync
 	mUtilPublic
 	mAssert
+	mGlob
 )
 
 var fsScripts = [...]string{
@@ -35,6 +36,7 @@ var fsScripts = [...]string{
 	mCpSync:     "node:internal/fs/cp/cp-sync",
 	mUtilPublic: "node:util",
 	mAssert:     "node:internal/assert",
+	mGlob:       "node:internal/fs/glob",
 }
 
 // fsSite is where a call is: the function making it in script, installed as method when that is
@@ -111,7 +113,60 @@ var exportFrames = map[string]fsite{
 	"writev": sWritevFd, "writevSync": sWritevSyncFd,
 	"createReadStream": sCreateReadStream, "createWriteStream": sCreateWriteStream,
 	"cp": sCpCallback, "cpSync": sCpSyncOptions,
+	"glob": sGlobMakeCallback, "globSync": sGlobSyncNew,
 }
+
+// fs.glob, fs.globSync and fs.promises.glob, and node:internal/fs/glob's Glob. A walk calls
+// #addSubpattern from #addSubpatterns in globSync, from #iterateSubpatterns in glob.
+var (
+	sGlobMakeCallback = site(mFS, "glob", 3195, 14)
+	sGlobIIFE         = site(mFS, "glob", 3206, 5)
+	sGlobNew          = site(mFS, "", 3201, 40)
+	sGlobFromAsync    = site(mFS, "", 3201, 25)
+	sGlobAwait        = site(mFS, "", 3201, 19)
+	sGlobCallback     = site(mFS, "", 3202, 7)
+	sGlobCatch        = site(mFS, "", 3204, 7)
+	sGlobSyncNew      = site(mFS, "globSync", 3212, 10)
+	sGlobSyncCall     = site(mFS, "globSync", 3212, 37)
+	sPGlobNew         = site(mPromises, "glob", 1266, 10)
+	sPGlobYield       = site(mPromises, "glob", 1266, 3)
+
+	sGlobOptions  = constructSite(mGlob, "Glob", 269, 5)
+	sGlobExclude  = constructSite(mGlob, "Glob", 274, 7)
+	sGlobAssert   = constructSite(mGlob, "Glob", 276, 9)
+	sGlobPatterns = constructSite(mGlob, "Glob", 291, 7)
+	sGlobPattern  = constructSite(mGlob, "Glob", 294, 7)
+	sAssert       = site(mAssert, "assert", 11, 11)
+
+	sGlobSyncWalk = site(mGlob, "globSync", 312, 29)
+	sGlobYield    = site(mGlob, "glob", 543, 9)
+
+	sAddSubpatternResolve     = site(mGlob, "#addSubpattern", 331, 22)
+	sAddSubpatternStat        = site(mGlob, "#addSubpattern", 337, 40)
+	sAddSubpatternExcludeStat = site(mGlob, "#addSubpattern", 345, 28)
+	sAddSubpatternExcludePath = site(mGlob, "#addSubpattern", 349, 31)
+
+	sAddSubpatternsResolve = site(mGlob, "#addSubpatterns", 364, 22)
+	sAddSubpatternsDrive   = site(mGlob, "#addSubpatterns", 376, 26)
+	sAddSubpatternsRoot    = site(mGlob, "#addSubpatterns", 381, 26)
+	sAddSubpatternsUp      = site(mGlob, "#addSubpatterns", 386, 26)
+	sAddSubpatternsDot     = site(mGlob, "#addSubpatterns", 391, 26)
+	sAddSubpatternsExclude = site(mGlob, "#addSubpatterns", 448, 71)
+	sAddSubpatternsChild   = site(mGlob, "#addSubpatterns", 532, 28)
+
+	sIterateResolve   = site(mGlob, "#iterateSubpatterns", 555, 22)
+	sIterateStat      = site(mGlob, "#iterateSubpatterns", 556, 18)
+	sIterateDrive     = site(mGlob, "#iterateSubpatterns", 567, 26)
+	sIterateRoot      = site(mGlob, "#iterateSubpatterns", 572, 26)
+	sIterateUp        = site(mGlob, "#iterateSubpatterns", 577, 26)
+	sIterateDot       = site(mGlob, "#iterateSubpatterns", 582, 26)
+	sIterateStatLast  = site(mGlob, "#iterateSubpatterns", 589, 20)
+	sIterateStatFirst = site(mGlob, "#iterateSubpatterns", 619, 20)
+	sIterateReaddir   = site(mGlob, "#iterateSubpatterns", 627, 18)
+	sIterateLength    = site(mGlob, "#iterateSubpatterns", 630, 34)
+	sIterateExclude   = site(mGlob, "#iterateSubpatterns", 648, 71)
+	sIterateChild     = site(mGlob, "#iterateSubpatterns", 756, 28)
+)
 
 // fs.cp, fs.cpSync and fs.promises.cp, with util.callbackify's frames around cp's cpFn.
 var (

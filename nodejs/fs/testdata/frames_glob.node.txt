@@ -1,0 +1,31 @@
+globSync pattern type TypeError [ERR_INVALID_ARG_TYPE]: The "patterns" argument must be of type string. Received type number (1) | new Glob (node:internal/fs/glob:294:7) | Object.globSync (node:fs:3212:10)
+globSync patterns array TypeError [ERR_INVALID_ARG_TYPE]: The "patterns[1]" argument must be of type string. Received type number (1) | new Glob (node:internal/fs/glob:291:7) | Object.globSync (node:fs:3212:10)
+globSync options TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received type number (1) | new Glob (node:internal/fs/glob:269:5) | Object.globSync (node:fs:3212:10)
+globSync exclude type TypeError [ERR_INVALID_ARG_TYPE]: The "options.exclude" property must be of type function or string[]. Received type number (1) | new Glob (node:internal/fs/glob:274:7) | Object.globSync (node:fs:3212:10)
+globSync exclude array TypeError [ERR_INVALID_ARG_TYPE]: The "options.exclude[1]" property must be of type string. Received type number (1) | new Glob (node:internal/fs/glob:274:7) | Object.globSync (node:fs:3212:10)
+globSync exclude throws Error: excluded | #addSubpatterns (node:internal/fs/glob:448:71) | Glob.globSync (node:internal/fs/glob:312:29) | Object.globSync (node:fs:3212:37)
+globSync exclude sub throws Error: excluded | #addSubpattern (node:internal/fs/glob:349:31) | #addSubpatterns (node:internal/fs/glob:532:28) | Glob.globSync (node:internal/fs/glob:312:29) | Object.globSync (node:fs:3212:37)
+globSync exclude 1 | #addSubpatterns (node:internal/fs/glob:448:71) | Glob.globSync (node:internal/fs/glob:312:29) | Object.globSync (node:fs:3212:37)
+globSync exclude 2 | #addSubpattern (node:internal/fs/glob:349:31) | #addSubpatterns (node:internal/fs/glob:532:28) | Glob.globSync (node:internal/fs/glob:312:29) | Object.globSync (node:fs:3212:37)
+globSync exclude types 1 | #addSubpatterns (node:internal/fs/glob:448:71) | Glob.globSync (node:internal/fs/glob:312:29) | Object.globSync (node:fs:3212:37)
+globSync exclude types 2 | #addSubpatterns (node:internal/fs/glob:448:71) | Glob.globSync (node:internal/fs/glob:312:29) | Object.globSync (node:fs:3212:37)
+globSync exclude sub 1 | #addSubpattern (node:internal/fs/glob:349:31) | #addSubpatterns (node:internal/fs/glob:532:28) | Glob.globSync (node:internal/fs/glob:312:29) | Object.globSync (node:fs:3212:37)
+glob null | 1 | node:fs:189:23 | node:fs:3202:7
+glob pattern type TypeError [ERR_INVALID_ARG_TYPE]: The "patterns" argument must be of type string. Received type number (1) | new Glob (node:internal/fs/glob:294:7) | node:fs:3201:40 | Object.glob (node:fs:3206:5) | node:fs:189:23 | node:fs:3204:7 | Object.glob (node:fs:3206:5)
+glob exclude throws Error: excluded | #iterateSubpatterns (node:internal/fs/glob:648:71) | async Glob.glob (node:internal/fs/glob:543:9) | node:fs:189:23 | node:fs:3204:7
+glob exclude 1 | #iterateSubpatterns (node:internal/fs/glob:648:71) | async Glob.glob (node:internal/fs/glob:543:9)
+glob exclude 2 | #addSubpattern (node:internal/fs/glob:349:31) | #iterateSubpatterns (node:internal/fs/glob:756:28) | async Glob.glob (node:internal/fs/glob:543:9)
+glob exclude null | 3 | node:fs:189:23 | node:fs:3202:7
+glob exclude sub 1 | #addSubpattern (node:internal/fs/glob:349:31) | #iterateSubpatterns (node:internal/fs/glob:756:28) | async Glob.glob (node:internal/fs/glob:543:9)
+glob exclude sub null | 1 | node:fs:189:23 | node:fs:3202:7
+glob no callback TypeError [ERR_INVALID_ARG_TYPE]: The "cb" argument must be of type function. Received undefined | makeCallback (node:fs:187:3) | Object.glob (node:fs:3195:14)
+promises glob pattern type TypeError [ERR_INVALID_ARG_TYPE]: The "patterns" argument must be of type string. Received type number (1) | new Glob (node:internal/fs/glob:294:7) | Object.glob (node:internal/fs/promises:1266:10)
+iterated string
+promises glob exclude throws Error: excluded | #iterateSubpatterns (node:internal/fs/glob:648:71) | async Glob.glob (node:internal/fs/glob:543:9) | async Object.glob (node:internal/fs/promises:1266:3)
+iterated string
+promises glob exclude 1 | #iterateSubpatterns (node:internal/fs/glob:648:71) | async Glob.glob (node:internal/fs/glob:543:9) | async Object.glob (node:internal/fs/promises:1266:3)
+promises glob exclude 2 | #addSubpattern (node:internal/fs/glob:349:31) | #iterateSubpatterns (node:internal/fs/glob:756:28) | async Glob.glob (node:internal/fs/glob:543:9) | async Object.glob (node:internal/fs/promises:1266:3)
+iterated string
+iterated string
+promises glob exclude sub 1 | #addSubpattern (node:internal/fs/glob:349:31) | #iterateSubpatterns (node:internal/fs/glob:756:28) | async Glob.glob (node:internal/fs/glob:543:9) | async Object.glob (node:internal/fs/promises:1266:3)
+iterated string
