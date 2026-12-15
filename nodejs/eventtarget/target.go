@@ -95,7 +95,7 @@ func (m *mod) isEventTargetValue(obj js.Value) (js.Value, error) {
 	if obj.IsNullish() {
 		return js.Value{}, nil
 	}
-	c, err := obj.Get("constructor")
+	c, err := obj.GetProp(m.keys.constructor)
 	if err != nil || c.IsNullish() {
 		return js.Value{}, err
 	}
@@ -111,7 +111,7 @@ func (m *mod) isNodeEventTarget(obj js.Value) (bool, error) {
 	if obj.IsNullish() {
 		return false, nil
 	}
-	c, err := obj.Get("constructor")
+	c, err := obj.GetProp(m.keys.constructor)
 	if err != nil || c.IsNullish() {
 		return false, err
 	}
@@ -215,7 +215,7 @@ func (m *mod) addSize(root js.Value, by int) (int, error) {
 	f := root.Fields()
 	size := typeSize(f) + by
 	f.SetNumber(tySize, float64(size))
-	return size, root.SetProp(m.pSize, m.r.Number(float64(size)))
+	return size, root.SetProp(m.keys.size, m.r.Number(float64(size)))
 }
 
 // setNext is rec.next = next, rec a listener or a type record.
@@ -227,7 +227,7 @@ func (m *mod) setNext(rec, next js.Value) error {
 	if b, _ := f.Number(0); b != brandType {
 		return nil
 	}
-	return rec.SetProp(m.pNext, next)
+	return rec.SetProp(m.keys.next, next)
 }
 
 // typeSize is root.size.
@@ -393,11 +393,11 @@ func (m *mod) readOptions(options js.Value) (listenerOptions, error) {
 		}
 		for _, b := range [...]struct {
 			site js.FrameSite
-			key  string
+			key  js.PropKey
 			flag int
-		}{{s.optOnce, "once", flagOnce}, {s.optCapture, "capture", flagCapture}, {s.optPassive, "passive", flagPassive}} {
+		}{{s.optOnce, m.keys.once, flagOnce}, {s.optCapture, m.keys.capture, flagCapture}, {s.optPassive, m.keys.passive, flagPassive}} {
 			r.MoveFrame(b.site)
-			v, err := options.Get(b.key)
+			v, err := options.GetProp(b.key)
 			if err != nil {
 				return err
 			}
@@ -407,7 +407,7 @@ func (m *mod) readOptions(options js.Value) (listenerOptions, error) {
 		}
 		var err error
 		r.MoveFrame(s.optSignal)
-		if o.signal, err = options.Get("signal"); err != nil {
+		if o.signal, err = options.GetProp(m.keys.signal); err != nil {
 			return err
 		}
 		r.MoveFrame(s.optWeak)
@@ -445,7 +445,7 @@ func (m *mod) validateEventListener(listener js.Value) (bool, error) {
 	if !listener.IsNullish() {
 		var h js.Value
 		err := r.InFrame(s.validateHandleEvent, js.Value{}, func() (err error) {
-			h, err = listener.Get("handleEvent")
+			h, err = listener.GetProp(m.keys.handleEvent)
 			return err
 		})
 		if err != nil {
@@ -499,7 +499,7 @@ func (m *mod) addListener(this, typ, listener, options js.Value, parsed *listene
 		}
 		if o.signal.ToBoolean() {
 			r.MoveFrame(s.addAborted)
-			aborted, err := o.signal.Get("aborted")
+			aborted, err := o.signal.GetProp(m.keys.aborted)
 			if err != nil || aborted.ToBoolean() {
 				return err
 			}
@@ -631,7 +631,7 @@ func (m *mod) removeOnAbort(c js.FunctionCall) (js.Value, error) {
 	d := c.Data.Fields()
 	this, typ, listener := d.Get(1), d.Get(2), d.Get(3)
 	o := listenerOptions{flags: flagsOf(d, 4), signal: d.Get(5), weak: d.Get(6), kind: flagsOf(d, 7)}
-	f, own, err := m.method(this, m.str("removeEventListener"), m.removeEventListener)
+	f, own, err := m.method(this, m.keys.removeEventListener.Value(), m.removeEventListener)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -649,7 +649,7 @@ func (m *mod) removeOnAbort(c js.FunctionCall) (js.Value, error) {
 // addOn is target.addEventListener(typ, listener, options): the module's own method run as Go with
 // options o, any other called with the object makeOptions makes, or with no options for a nil one.
 func (m *mod) addOn(target, typ, listener js.Value, o *listenerOptions, makeOptions func() (js.Value, error)) error {
-	f, own, err := m.method(target, m.str("addEventListener"), m.addEventListener)
+	f, own, err := m.method(target, m.keys.addEventListener.Value(), m.addEventListener)
 	if err != nil {
 		return err
 	}
@@ -857,7 +857,7 @@ func (m *mod) removeWeak(this, typ, listener js.Value) error {
 	if lf, ok := fieldsOf(listener, liCount, brandListener); ok {
 		capture = flagsOf(lf, liFlags)&flagCapture != 0
 	} else {
-		c, err := listener.Get("capture")
+		c, err := listener.GetProp(m.keys.capture)
 		if err != nil {
 			return err
 		}
@@ -916,7 +916,7 @@ func (m *mod) dispatchOn(this js.Value, args []js.Value) (js.Value, error) {
 		}
 		if dispatching.ToBoolean() {
 			r.MoveFrame(s.dispatchRecursion)
-			typ, err := event.Get("type")
+			typ, err := event.GetProp(m.keys.typ)
 			if err != nil {
 				return err
 			}
@@ -932,7 +932,7 @@ func (m *mod) dispatchOn(this js.Value, args []js.Value) (js.Value, error) {
 			return err
 		}
 		r.MoveFrame(s.dispatchType)
-		typ, err := event.Get("type")
+		typ, err := event.GetProp(m.keys.typ)
 		if err != nil {
 			return err
 		}
@@ -945,7 +945,7 @@ func (m *mod) dispatchOn(this js.Value, args []js.Value) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		prevented, err := event.Get("defaultPrevented")
+		prevented, err := event.GetProp(m.keys.defaultPrevented)
 		if err != nil {
 			return err
 		}
@@ -1148,7 +1148,7 @@ func (m *mod) callHandleEvent(this, listener, arg js.Value) (js.Value, error) {
 		}
 	}
 	err = r.InFrame(s.handleEventRead, this, func() error {
-		h, err := listener.Get("handleEvent")
+		h, err := listener.GetProp(m.keys.handleEvent)
 		if err != nil {
 			return err
 		}
@@ -1156,7 +1156,7 @@ func (m *mod) callHandleEvent(this, listener, arg js.Value) (js.Value, error) {
 			_, err := resolve.Call(js.Value{})
 			return err
 		}
-		if h, err = listener.Get("handleEvent"); err != nil {
+		if h, err = listener.GetProp(m.keys.handleEvent); err != nil {
 			return err
 		}
 		args, err := r.NewArray(arg)
@@ -1367,7 +1367,7 @@ func (m *mod) installNodeTarget() error {
 	remove := func(call js.FrameSite) func(c js.FunctionCall) (js.Value, error) {
 		return func(c js.FunctionCall) (js.Value, error) {
 			r.MoveFrame(call)
-			f, err := goutil.Get(r, c.This, m.str("removeEventListener"))
+			f, err := goutil.Get(r, c.This, m.keys.removeEventListener.Value())
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -1568,7 +1568,7 @@ func (m *mod) defineEventHandlerFn(c js.FunctionCall) (js.Value, error) {
 			}
 			out = m.null
 			if !wrapper.IsNullish() {
-				h, err := goutil.Get(r, wrapper, m.str("handler"))
+				h, err := wrapper.GetProp(m.keys.handler)
 				if err != nil {
 					return err
 				}
@@ -1629,7 +1629,7 @@ func (m *mod) setHandler(this, event, value js.Value, at []js.FrameSite) error {
 		return err
 	}
 	if wrapper.ToBoolean() {
-		handler := m.str("handler")
+		handler := m.keys.handler.Value()
 		old, err := goutil.Get(r, wrapper, handler)
 		if err != nil {
 			return err
@@ -1677,7 +1677,7 @@ func (m *mod) setHandler(this, event, value js.Value, at []js.FrameSite) error {
 		if err := hf.Set(ehWrapper, wrapper); err != nil {
 			return err
 		}
-		if err := wrapper.Set("handler", value); err != nil {
+		if err := wrapper.SetProp(m.keys.handler, value); err != nil {
 			return err
 		}
 		r.MoveFrame(at[4])
@@ -1708,11 +1708,11 @@ func (m *mod) resize(this, event js.Value, by int) (int, error) {
 // this and args.
 func (m *mod) runEventHandler(c js.FunctionCall) (js.Value, error) {
 	wrapper := c.Data.Fields().Get(ehWrapper)
-	h, err := wrapper.Get("handler")
+	h, err := wrapper.GetProp(m.keys.handler)
 	if err != nil || !h.IsFunction() {
 		return js.Value{}, err
 	}
-	if h, err = wrapper.Get("handler"); err != nil {
+	if h, err = wrapper.GetProp(m.keys.handler); err != nil {
 		return js.Value{}, err
 	}
 	args, err := m.r.NewArray(c.Arguments...)

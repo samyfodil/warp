@@ -288,7 +288,7 @@ func (a *abortMod) installSignal() error {
 	if _, err := m.defineMethod(p, m.inspectCustom, symbolName(m.inspectCustom), 2, false, func(c js.FunctionCall) (js.Value, error) {
 		var aborted js.Value
 		err := r.InFrame(s.signalInspectRead, c.This, func() (err error) {
-			aborted, err = goutil.Get(r, c.This, m.str("aborted"))
+			aborted, err = goutil.Get(r, c.This, m.keys.aborted.Value())
 			return err
 		})
 		if err != nil {
@@ -406,7 +406,7 @@ func (a *abortMod) signalNewListener(this js.Value, size int, typ, weak js.Value
 	}
 	var aborted js.Value
 	if err := r.InFrame(s.signalNewAborted, this, func() (err error) {
-		aborted, err = goutil.Get(r, this, m.str("aborted"))
+		aborted, err = goutil.Get(r, this, m.keys.aborted.Value())
 		return err
 	}); err != nil || aborted.ToBoolean() || weak.ToBoolean() || size != 1 {
 		return err
@@ -577,13 +577,13 @@ func (a *abortMod) staticAny(c js.FunctionCall) (js.Value, error) {
 				return err
 			}
 			r.MoveFrame(s.anyAborted)
-			aborted, err := goutil.Get(r, signal, m.str("aborted"))
+			aborted, err := goutil.Get(r, signal, m.keys.aborted.Value())
 			if err != nil {
 				return err
 			}
 			if aborted.ToBoolean() {
 				r.MoveFrame(s.anyAbort)
-				reason, err := goutil.Get(r, signal, m.str("reason"))
+				reason, err := goutil.Get(r, signal, m.keys.reason.Value())
 				if err != nil {
 					return err
 				}
@@ -786,7 +786,7 @@ func (a *abortMod) transfer(c js.FunctionCall) (js.Value, error) {
 			return r.InFrame(s.validateThis, js.Value{}, func() error { return errors.InvalidThis(r, "AbortSignal") })
 		}
 		r.MoveFrame(s.transferAborted)
-		aborted, err := goutil.Get(r, this, m.str("aborted"))
+		aborted, err := goutil.Get(r, this, m.keys.aborted.Value())
 		if err != nil {
 			return err
 		}
@@ -795,7 +795,7 @@ func (a *abortMod) transfer(c js.FunctionCall) (js.Value, error) {
 			return err
 		}
 		if aborted.ToBoolean() {
-			reason, err := goutil.Get(r, this, m.str("reason"))
+			reason, err := goutil.Get(r, this, m.keys.reason.Value())
 			if err != nil {
 				return err
 			}
@@ -868,7 +868,7 @@ func (a *abortMod) sendAbort(c js.FunctionCall) (js.Value, error) {
 	m, r := a.m, a.m.r
 	d := c.Data.Fields()
 	this, port := d.Get(1), d.Get(2)
-	reason, err := goutil.Get(r, this, m.str("reason"))
+	reason, err := goutil.Get(r, this, m.keys.reason.Value())
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -893,7 +893,7 @@ func (a *abortMod) transferList(c js.FunctionCall) (js.Value, error) {
 	this := c.This
 	var aborted js.Value
 	if err := r.InFrame(s.transferList, this, func() (err error) {
-		aborted, err = goutil.Get(r, this, m.str("aborted"))
+		aborted, err = goutil.Get(r, this, m.keys.aborted.Value())
 		return err
 	}); err != nil {
 		return js.Value{}, err
@@ -1085,7 +1085,7 @@ func (a *abortMod) runAbort(signal js.Value) error {
 		return err
 	}
 	return r.InFrame(m.sites.runAbort, js.Value{}, func() error {
-		f, own, err := m.method(signal, m.str("dispatchEvent"), m.dispatchEvent)
+		f, own, err := m.method(signal, m.keys.dispatchEvent.Value(), m.dispatchEvent)
 		if err != nil {
 			return err
 		}
@@ -1135,7 +1135,7 @@ func (a *abortMod) installController() error {
 	if _, err := m.defineMethod(p, m.inspectCustom, symbolName(m.inspectCustom), 2, false, func(c js.FunctionCall) (js.Value, error) {
 		var signal js.Value
 		err := r.InFrame(s.controllerSignal, c.This, func() (err error) {
-			signal, err = goutil.Get(r, c.This, m.str("signal"))
+			signal, err = goutil.Get(r, c.This, m.keys.signal.Value())
 			return err
 		})
 		if err != nil {
@@ -1333,7 +1333,7 @@ func (a *abortMod) utilAborted(c js.FunctionCall) (js.Value, error) {
 			return err
 		}
 		r.MoveFrame(s.utilAbortedRead)
-		aborted, err := goutil.Get(r, signal, m.str("aborted"))
+		aborted, err := goutil.Get(r, signal, m.keys.aborted.Value())
 		if err != nil {
 			return err
 		}

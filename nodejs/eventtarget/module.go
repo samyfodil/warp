@@ -101,6 +101,11 @@ const (
 
 type modKey struct{}
 
+type propKeys struct {
+	size, next, constructor, typ, defaultPrevented, once, capture, passive, signal, handleEvent     js.PropKey
+	aborted, reason, handler, addEventListener, removeEventListener, dispatchEvent, stopPropagation js.PropKey
+}
+
 // mod is the module's state for one runtime.
 type mod struct {
 	r     *js.Runtime
@@ -126,7 +131,8 @@ type mod struct {
 
 	// A type record's own keys, which node's root object has: its size and next mirror its fields.
 	rootTemplate *js.ObjectTemplate
-	pSize, pNext js.PropKey
+	// The names the module reads and writes on its hot paths, interned once.
+	keys propKeys
 
 	eventTemplate, customTemplate, targetTemplate               *js.ObjectTemplate
 	signalRemover, eventHandlerTemplate                         *js.FunctionTemplate
@@ -291,11 +297,20 @@ func (m *mod) templates() error {
 		}
 	}
 	var err error
-	if m.pSize, err = r.PropKey("size"); err != nil {
-		return err
-	}
-	if m.pNext, err = r.PropKey("next"); err != nil {
-		return err
+	for _, k := range []struct {
+		dst  *js.PropKey
+		name string
+	}{
+		{&m.keys.size, "size"}, {&m.keys.next, "next"}, {&m.keys.constructor, "constructor"}, {&m.keys.typ, "type"},
+		{&m.keys.defaultPrevented, "defaultPrevented"}, {&m.keys.once, "once"}, {&m.keys.capture, "capture"},
+		{&m.keys.passive, "passive"}, {&m.keys.signal, "signal"}, {&m.keys.handleEvent, "handleEvent"},
+		{&m.keys.aborted, "aborted"}, {&m.keys.reason, "reason"}, {&m.keys.handler, "handler"},
+		{&m.keys.addEventListener, "addEventListener"}, {&m.keys.removeEventListener, "removeEventListener"},
+		{&m.keys.dispatchEvent, "dispatchEvent"}, {&m.keys.stopPropagation, "stopPropagation"},
+	} {
+		if *k.dst, err = r.PropKey(k.name); err != nil {
+			return err
+		}
 	}
 	if m.signalRemover, err = r.NewFunctionTemplate("", 0, m.removeOnAbort); err != nil {
 		return err

@@ -455,7 +455,7 @@ func (m *mod) stopImmediatePropagation(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	return js.Value{}, r.InFrame(s.stopImmediateCall, this, func() error {
-		f, own, err := m.method(this, m.str("stopPropagation"), m.stopPropagation)
+		f, own, err := m.method(this, m.keys.stopPropagation.Value(), m.stopPropagation)
 		if err != nil {
 			return err
 		}
