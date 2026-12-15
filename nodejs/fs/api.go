@@ -25,8 +25,9 @@ type api struct {
 	fileHandle, fileHandleProto      js.Value
 	fh                               *fhState
 	dir                              *dirState
-	readStream, writeStream          js.Value
+	readStream, writeStream          js.Value // fs.js's variables behind its stream accessors
 	fileReadStream, fileWriteStream  js.Value
+	streamRead, streamWrite          js.Value // internal/fs/streams' classes
 	streamsLoaded                    bool
 	webFns                           *webStreamFns
 

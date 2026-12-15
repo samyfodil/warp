@@ -1238,25 +1238,27 @@ func (a *api) streamOptions(this, options js.Value) (js.Value, error) {
 }
 
 func (a *api) fhCreateReadStream(c js.FunctionCall) (js.Value, error) {
-	if err := a.lazyStreams(); err != nil {
+	rs, _, err := a.fsStreams()
+	if err != nil {
 		return js.Value{}, err
 	}
 	o, err := a.streamOptions(c.This, c.Argument(0))
 	if err != nil {
 		return js.Value{}, err
 	}
-	return a.r.New(a.readStream, js.Value{}, o)
+	return a.r.New(rs, js.Value{}, o)
 }
 
 func (a *api) fhCreateWriteStream(c js.FunctionCall) (js.Value, error) {
-	if err := a.lazyStreams(); err != nil {
+	_, ws, err := a.fsStreams()
+	if err != nil {
 		return js.Value{}, err
 	}
 	o, err := a.streamOptions(c.This, c.Argument(0))
 	if err != nil {
 		return js.Value{}, err
 	}
-	return a.r.New(a.writeStream, js.Value{}, o)
+	return a.r.New(ws, js.Value{}, o)
 }
 
 func (a *api) fhReadLines(c js.FunctionCall) (js.Value, error) {

@@ -2,8 +2,11 @@ package fs
 
 import (
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/blob"
 	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/eventloop"
+	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
 type export struct {
@@ -45,7 +48,7 @@ func (a *api) exportList() []export {
 		{"lutimes", 4, a.lutimes}, {"lutimesSync", 3, a.lutimesSync},
 		{"mkdir", 3, a.mkdir}, {"mkdirSync", 2, a.mkdirSync},
 		{"mkdtemp", 3, a.mkdtemp}, {"mkdtempSync", 2, a.mkdtempSync},
-		{"open", 4, a.open}, {"openSync", 3, a.openSync},
+		{"open", 4, a.open}, {"openSync", 3, a.openSync}, {"openAsBlob", 1, a.openAsBlob},
 		{"readdir", 3, a.readdir}, {"readdirSync", 2, a.readdirSync},
 		{"read", 6, a.read}, {"readSync", 5, a.readSync},
 		{"readv", 4, a.readv}, {"readvSync", 3, a.readvSync},
@@ -69,13 +72,22 @@ func (a *api) exportList() []export {
 	}
 }
 
-// setFuncs sets each export as a method of o; one without a function is there as undefined.
-func (a *api) setFuncs(o js.Value, list []export) error {
+// funcMaker makes an export's function: a `function` declaration's shape (goutil.ScopedFunction)
+// or a method's, as an async function has no prototype (js.Runtime.NewScopedMethod).
+type funcMaker func(name string, length int, fn js.Func) (js.Value, error)
+
+func (a *api) function(name string, length int, fn js.Func) (js.Value, error) {
+	return goutil.ScopedFunction(a.r, name, length, fn)
+}
+
+// setFuncs sets each export as a function of o made by mk; one without a function is there as
+// undefined.
+func (a *api) setFuncs(o js.Value, list []export, mk funcMaker) error {
 	for _, e := range list {
 		var f js.Value
 		if e.fn != nil {
 			var err error
-			if f, err = a.r.NewScopedMethod(e.name, e.length, e.fn); err != nil {
+			if f, err = mk(e.name, e.length, e.fn); err != nil {
 				return err
 			}
 		}
@@ -94,18 +106,70 @@ func ifSymlink(fn js.Func) js.Func {
 	return nil
 }
 
+// fsStreams is internal/fs/streams' ReadStream and WriteStream, loaded at first use.
+func (a *api) fsStreams() (rs, ws js.Value, err error) {
+	if !a.streamsLoaded {
+		st := &streams{a: a, r: a.r}
+		if err := st.load(); err != nil {
+			return js.Value{}, js.Value{}, err
+		}
+		a.streamRead, a.streamWrite = st.readStream, st.writeStream
+		a.streamsLoaded = true
+	}
+	return a.streamRead, a.streamWrite, nil
+}
+
+// lazyStreams is fs.js's lazyLoadStreams: fs's stream classes are internal/fs/streams' unless
+// the program set fs.ReadStream first.
 func (a *api) lazyStreams() error {
-	if a.streamsLoaded {
+	if a.readStream.ToBoolean() {
 		return nil
 	}
-	st := &streams{a: a, r: a.r}
-	if err := st.load(); err != nil {
+	rs, ws, err := a.fsStreams()
+	if err != nil {
 		return err
 	}
-	a.readStream, a.writeStream = st.readStream, st.writeStream
-	a.fileReadStream, a.fileWriteStream = a.readStream, a.writeStream
-	a.streamsLoaded = true
+	a.readStream, a.writeStream = rs, ws
+	a.fileReadStream, a.fileWriteStream = rs, ws
 	return nil
+}
+
+// openAsBlob is fs.openAsBlob(path[, options]): a promise of a Blob over the file as it is now;
+// a file it cannot stat throws.
+func (a *api) openAsBlob(c js.FunctionCall) (js.Value, error) {
+	options := c.Argument(1)
+	if options.IsUndefined() {
+		options = a.emptyObject
+	}
+	if err := errors.ValidateObject(a.r, options, "options", 0); err != nil {
+		return js.Value{}, err
+	}
+	typ, err := options.Get("type")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if !typ.ToBoolean() {
+		typ = a.val("")
+	}
+	if err := errors.ValidateString(a.r, typ, "options.type"); err != nil {
+		return js.Value{}, err
+	}
+	p, err := a.validatedPath(c.Argument(0), "path")
+	if err != nil {
+		return js.Value{}, err
+	}
+	b, err := blob.FromFile(a.r, p, typ.String())
+	if err != nil {
+		if _, ok := caught(err); ok {
+			return js.Value{}, err
+		}
+		return js.Value{}, errors.Coded(a.r, "TypeError", "ERR_INVALID_ARG_VALUE", "Unable to open file as blob")
+	}
+	pr, err := a.r.NewPendingPromise()
+	if err != nil {
+		return js.Value{}, err
+	}
+	return pr, a.r.ResolvePromise(pr, b)
 }
 
 func (a *api) createReadStream(c js.FunctionCall) (js.Value, error) {
@@ -122,9 +186,10 @@ func (a *api) createWriteStream(c js.FunctionCall) (js.Value, error) {
 	return a.r.New(a.writeStream, c.Argument(0), c.Argument(1))
 }
 
-// streamAccessor defines the lazy ReadStream / WriteStream export name over *slot.
-func (a *api) streamAccessor(name string, slot *js.Value, enumerable bool) error {
-	get, err := a.r.NewScopedMethod("get", 0, func(js.FunctionCall) (js.Value, error) {
+// streamAccessor defines fs's accessor name over *slot: its getter loads the streams first, its
+// setter only sets the variable.
+func (a *api) streamAccessor(name string, slot *js.Value) error {
+	get, err := a.r.NewScopedMethod("get "+name, 0, func(js.FunctionCall) (js.Value, error) {
 		if err := a.lazyStreams(); err != nil {
 			return js.Value{}, err
 		}
@@ -133,31 +198,9 @@ func (a *api) streamAccessor(name string, slot *js.Value, enumerable bool) error
 	if err != nil {
 		return err
 	}
-	set, err := a.r.NewScopedMethod("set", 1, func(c js.FunctionCall) (js.Value, error) {
-		if err := a.lazyStreams(); err != nil {
-			return js.Value{}, err
-		}
+	set, err := a.r.NewScopedMethod("set "+name, 1, func(c js.FunctionCall) (js.Value, error) {
 		*slot = c.Argument(0).Keep()
 		return js.Value{}, nil
-	})
-	if err != nil {
-		return err
-	}
-	return a.exports.DefineAccessorProperty(name, get, set, enumerable, true)
-}
-
-// lazyExport is defineLazyProperties(fs, id, [name]): an accessor until the first get or set, which
-// leaves name a data property.
-func (a *api) lazyExport(name string, v js.Value) error {
-	settle := func(x js.Value) error { return a.exports.DefineDataProperty(name, x, true, true, true) }
-	set, err := a.r.NewScopedMethod("set "+name, 1, func(c js.FunctionCall) (js.Value, error) {
-		return js.Value{}, settle(c.Argument(0))
-	})
-	if err != nil {
-		return err
-	}
-	get, err := a.r.NewScopedMethod("get "+name, 0, func(js.FunctionCall) (js.Value, error) {
-		return v, settle(v)
 	})
 	if err != nil {
 		return err
@@ -212,7 +255,7 @@ func (a *api) internals() (js.Value, error) {
 			p, err := a.validatedPath(c.Argument(0), propName(c.Argument(1), "path"))
 			return a.val(p), err
 		}},
-	})
+	}, r.NewScopedMethod)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -267,19 +310,20 @@ func (a *api) build(module js.Value) error {
 		return err
 	}
 	a.exports = exports.Keep()
-	if err := a.setFuncs(exports, a.exportList()); err != nil {
+	if err := a.setFuncs(exports, a.exportList(), a.function); err != nil {
 		return err
 	}
+	// realpathSync.native and realpath.native are arrow functions, assigned with no name
 	for _, n := range []struct {
-		host, name string
-		length     int
-		fn         js.Func
-	}{{"realpathSync", "realpathSyncNative", 2, a.realpathSyncNative}, {"realpath", "realpathNative", 3, a.realpathNative}} {
+		host   string
+		length int
+		fn     js.Func
+	}{{"realpathSync", 2, a.realpathSyncNative}, {"realpath", 3, a.realpathNative}} {
 		host, err := exports.Get(n.host)
 		if err != nil {
 			return err
 		}
-		f, err := r.NewScopedMethod(n.name, n.length, n.fn)
+		f, err := r.NewScopedMethod("", n.length, n.fn)
 		if err != nil {
 			return err
 		}
@@ -292,61 +336,22 @@ func (a *api) build(module js.Value) error {
 	if err != nil {
 		return err
 	}
-	if err := a.setFuncs(promises, a.promisesList()); err != nil {
+	if err := a.setFuncs(promises, a.promisesList(), r.NewScopedMethod); err != nil {
+		return err
+	}
+	// promisify(opendir) is a `function`, not an async function
+	pOpendir, err := a.function("opendir", 3, a.pOpendir)
+	if err != nil {
+		return err
+	}
+	if err := promises.Set("opendir", pOpendir); err != nil {
 		return err
 	}
 	if err := promises.Set("constants", consts); err != nil {
 		return err
 	}
 	a.promises = promises.Keep()
-
-	for _, kv := range []struct {
-		name string
-		v    js.Value
-	}{{"Dirent", a.dirent}, {"Stats", a.stats}} {
-		if err := exports.Set(kv.name, kv.v); err != nil {
-			return err
-		}
-	}
-	for _, name := range []string{"F_OK", "R_OK", "W_OK", "X_OK"} {
-		v, err := consts.Get(name)
-		if err != nil {
-			return err
-		}
-		if err := exports.Set(name, v); err != nil {
-			return err
-		}
-	}
-	if err := exports.Set("constants", consts); err != nil {
-		return err
-	}
-	if err := exports.Set("promises", promises); err != nil {
-		return err
-	}
-	for _, s := range []struct {
-		name       string
-		slot       *js.Value
-		enumerable bool
-	}{
-		{"ReadStream", &a.readStream, true},
-		{"WriteStream", &a.writeStream, true},
-		{"FileReadStream", &a.fileReadStream, false},
-		{"FileWriteStream", &a.fileWriteStream, false},
-	} {
-		if err := a.streamAccessor(s.name, s.slot, s.enumerable); err != nil {
-			return err
-		}
-	}
-	for _, e := range []export{{"opendir", 3, a.opendir}, {"opendirSync", 2, a.opendirSync}} {
-		f, err := r.NewScopedMethod(e.name, e.length, e.fn)
-		if err != nil {
-			return err
-		}
-		if err := a.lazyExport(e.name, f); err != nil {
-			return err
-		}
-	}
-	if err := a.lazyExport("Dir", a.dir.ctor); err != nil {
+	if err := a.exportTail(consts); err != nil {
 		return err
 	}
 	internals, err := a.internals()
@@ -356,6 +361,84 @@ func (a *api) build(module js.Value) error {
 	a.r.SetData(internalsKey{}, internals.Keep())
 	a.r.SetData(apiKey{}, a)
 	return module.Set("exports", exports)
+}
+
+// exportTail is the end of fs.js's module.exports: Dirent, Stats (DEP0180's deprecate wrapper), the
+// stream accessors and _toUnixTimestamp in the object literal; Dir, opendir and opendirSync, which
+// defineLazyProperties adds and node's startup leaves resolved, plain properties; then F_OK to
+// X_OK, constants and the promises getter, as ObjectDefineProperties adds them.
+func (a *api) exportTail(consts js.Value) error {
+	r, exports := a.r, a.exports
+	util, err := builtin.Require(r, "internal/util")
+	if err != nil {
+		return err
+	}
+	deprecate, err := util.Get("deprecate")
+	if err != nil {
+		return err
+	}
+	stats, err := deprecate.Call(js.Value{}, a.stats, a.val("fs.Stats constructor is deprecated."), a.val("DEP0180"))
+	if err != nil {
+		return err
+	}
+	if err := exports.Set("Dirent", a.dirent); err != nil {
+		return err
+	}
+	if err := exports.Set("Stats", stats); err != nil {
+		return err
+	}
+	for _, s := range []struct {
+		name string
+		slot *js.Value
+	}{
+		{"ReadStream", &a.readStream}, {"WriteStream", &a.writeStream},
+		{"FileReadStream", &a.fileReadStream}, {"FileWriteStream", &a.fileWriteStream},
+	} {
+		if err := a.streamAccessor(s.name, s.slot); err != nil {
+			return err
+		}
+	}
+	toUnix, err := a.function("toUnixTimestamp", 1, func(c js.FunctionCall) (js.Value, error) {
+		name := "time"
+		if n := c.Argument(1); !n.IsUndefined() {
+			s, err := n.ToString()
+			if err != nil {
+				return js.Value{}, err
+			}
+			name = s
+		}
+		t, err := a.toUnixTimestamp(c.Argument(0), name)
+		return a.val(t), err
+	})
+	if err != nil {
+		return err
+	}
+	if err := exports.Set("_toUnixTimestamp", toUnix); err != nil {
+		return err
+	}
+	if err := exports.Set("Dir", a.dir.ctor); err != nil {
+		return err
+	}
+	if err := a.setFuncs(exports, []export{{"opendir", 3, a.opendir}, {"opendirSync", 2, a.opendirSync}}, a.function); err != nil {
+		return err
+	}
+	for _, name := range []string{"F_OK", "R_OK", "W_OK", "X_OK"} {
+		v, err := consts.Get(name)
+		if err != nil {
+			return err
+		}
+		if err := exports.DefineDataProperty(name, v, false, true, false); err != nil {
+			return err
+		}
+	}
+	if err := exports.DefineDataProperty("constants", consts, false, true, false); err != nil {
+		return err
+	}
+	get, err := r.NewScopedMethod("get", 0, func(js.FunctionCall) (js.Value, error) { return a.promises, nil })
+	if err != nil {
+		return err
+	}
+	return exports.DefineAccessorProperty("promises", get, js.Value{}, true, true)
 }
 
 // run runs binding op name on args: in place when done is nil, returning its result or throwing

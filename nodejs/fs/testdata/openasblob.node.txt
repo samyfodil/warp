@@ -1,0 +1,25 @@
+openAsBlob 1 object
+missing throws TypeError ERR_INVALID_ARG_VALUE Unable to open file as blob
+number throws TypeError ERR_INVALID_ARG_TYPE The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+opts null throws TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received null
+opts str throws TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type string ('x')
+opts array throws TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received an instance of Array
+type 5 throws TypeError ERR_INVALID_ARG_TYPE The "options.type" property must be of type string. Received type number (5)
+type 0 ok [object Promise]
+url ok [object Promise]
+dir blob Blob
+dir NotReadableError 0 The blob could not be read
+blob Blob 11 "Text/Plain" true
+text hello world
+slice world hello 2
+bytes 68656c6c6f20776f726c64
+before he
+changed NotReadableError 0 The blob could not be read
+changed slice NotReadableError 0 The blob could not be read
+changed stream NotReadableError 0 The blob could not be read
+removed NotReadableError 0 The blob could not be read
+empty 0 "" {"done":true}
+chunks 1 1 | 2,1,2 1
+chunks 65536 65536 | 2,65536,2 65536
+chunks 65537 65536,1 | 2,65536,1,2 65537
+chunks 300000 65536,65536,65536,65536,37856 | 2,65536,4464,2 300000

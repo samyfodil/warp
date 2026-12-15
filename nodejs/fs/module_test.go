@@ -56,6 +56,8 @@ func TestFileHandleShape(t *testing.T) { check(t, "testdata/filehandle_shape.js"
 
 func TestDir(t *testing.T) { check(t, "testdata/dir.js") }
 
+func TestOpenAsBlob(t *testing.T) { check(t, "testdata/openasblob.js") }
+
 // A FileHandle the program dropped while open closes its descriptor when collected, with node's
 // warnings. gc() is node --expose-gc's, recorded so; here it collects once the task that called it
 // ends, as ReduceMemory does nothing while JS runs, and after a Go collection, which releases the

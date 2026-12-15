@@ -594,35 +594,32 @@ func (a *api) toUnixTimestamp(t js.Value, name string) (float64, error) {
 			return f, nil
 		}
 	}
-	if t.IsObject() {
-		date, err := a.dateCtor()
+	if t.IsObject() && a.r.InternalClass(t) == "Date" {
+		prim, err := builtin.Primordials(a.r)
 		if err != nil {
 			return 0, err
 		}
-		if ok, err := a.r.InstanceOf(t, date); err != nil {
+		getTime, err := prim.Get("DatePrototypeGetTime")
+		if err != nil {
 			return 0, err
-		} else if ok {
-			getTime, err := t.Get("getTime")
-			if err != nil {
-				return 0, err
-			}
-			ms, err := getTime.Call(t)
-			if err != nil {
-				return 0, err
-			}
-			f, err := ms.ToNumber()
-			return f / 1000, err
 		}
+		ms, err := getTime.Call(js.Value{}, t)
+		if err != nil {
+			return 0, err
+		}
+		f, err := ms.ToNumber()
+		return f / 1000, err
 	}
 	return 0, errors.ArgType(a.r, name, []string{"Date", "Time in seconds"}, t)
 }
 
+// dateCtor is the primordial Date, which a program's own globalThis.Date does not replace.
 func (a *api) dateCtor() (js.Value, error) {
-	g, err := a.r.GlobalObject()
+	prim, err := builtin.Primordials(a.r)
 	if err != nil {
 		return js.Value{}, err
 	}
-	return g.Get("Date")
+	return prim.Get("Date")
 }
 
 // isUTF8Name is `encoding === 'utf8' || encoding === 'utf-8'`, the test of node's UTF-8 fast paths.

@@ -131,10 +131,11 @@ func loadStreams(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	a, _ := r.Data(apiKey{}).(*api)
-	if err := a.lazyStreams(); err != nil {
+	rs, ws, err := a.fsStreams()
+	if err != nil {
 		return err
 	}
-	exports, err := a.options("ReadStream", a.readStream, "WriteStream", a.writeStream)()
+	exports, err := a.options("ReadStream", rs, "WriteStream", ws)()
 	if err != nil {
 		return err
 	}
