@@ -963,6 +963,9 @@ func (vm *VM) ordinarySetProto(objRef uint32, proto value.Value) (bool, error) {
 	if vm.readU32(objRef, value.ObjFlagsOff)&value.ObjWatched != 0 && vm.forOfIterSelfWatched(objRef) {
 		vm.markIterSelfPatched() // the new chain may hold another @@iterator
 	}
+	if err := vm.keepCtorName(objRef); err != nil {
+		return false, err
+	}
 	vm.noteProtoChange(objRef)
 	vm.writeU32(objRef, value.ObjProtoOff, newProto)
 	vm.shapeDemote(objRef)

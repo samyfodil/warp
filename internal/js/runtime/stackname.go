@@ -221,6 +221,35 @@ func (vm *VM) frameTypeName(f traceFrame) string {
 // the name.
 const initialCtorKey = "\x00initial.constructor"
 
+// keptCtorKey keeps, on an object whose prototype changed, the record initialCtorKey left on its
+// first prototype: V8 names the object by its map's constructor, which a prototype transition carries
+// over, so a Channel given ActiveChannel's prototype is still a Channel. V8 has no such constructor
+// for an object that no `new` of a base constructor made (a literal's is Object; a derived class's
+// instance is named by its chain), so neither is kept. Keeping no hidden class, the engine cannot
+// tell an object Object.create made from one `new` made: it keeps its first prototype's name.
+const keptCtorKey = "\x00kept.constructor"
+
+// keepCtorName keeps on objRef, whose prototype is about to change, the name its prototype gives it.
+func (vm *VM) keepCtorName(objRef uint32) error {
+	p := vm.readU32(objRef, value.ObjProtoOff)
+	if p == 0 || vm.hasPrivateSlot(objRef, keptCtorKey) {
+		return nil
+	}
+	c, _, ok := vm.privateSlot(p, initialCtorKey)
+	if !ok {
+		return nil
+	}
+	if c.IsFunction() {
+		if fp := vm.jsFuncProto(c.Ref()); fp != nil && fp.DerivedCtor {
+			return nil
+		}
+		if name := vm.debugName(c.Ref()); name == "" || name == "Object" {
+			return nil
+		}
+	}
+	return vm.setPrivateSlot(objRef, keptCtorKey, c)
+}
+
 // ConstructorName is constructorName for an embedder, v8::Object::GetConstructorName.
 func (vm *VM) ConstructorName(v value.Value) string { return vm.constructorName(v) }
 
@@ -244,7 +273,8 @@ func (vm *VM) SetClassName(proto value.Value, name string) error {
 // name neither empty nor "Object"), else v's class name.
 //
 // Objects keep no hidden class here, so the first step reads the record initialCtorKey leaves on v's
-// prototype: an instance of a function whose prototype a script replaced is named by the chain. A
+// prototype, or the one v kept when its prototype changed (keptCtorKey): an instance of a function
+// whose prototype a script replaced is named by the chain. A
 // generator object is its generator function's, whatever its prototype.
 func (vm *VM) constructorName(v value.Value) string {
 	if v.IsObjectLike() && !vm.isProxyObject(v.Ref()) {
@@ -256,16 +286,17 @@ func (vm *VM) constructorName(v value.Value) string {
 		if vm.hasPrivateSlot(v.Ref(), iterHelperUnderlyingKey) || vm.hasPrivateSlot(v.Ref(), iterWrapUnderlyingKey) {
 			return "Iterator" // V8 makes an iterator helper and Iterator.from's wrapper with %Iterator% as their constructor
 		}
-		if p := vm.readU32(v.Ref(), value.ObjProtoOff); p != 0 {
-			if c, _, ok := vm.privateSlot(p, initialCtorKey); ok {
-				switch {
-				case c.IsString():
-					return vm.strContentBE(c.Ref())
-				case c.IsFunction():
-					if name := vm.debugName(c.Ref()); name != "" && name != "Object" {
-						return name
-					}
-				}
+		c, _, ok := vm.privateSlot(v.Ref(), keptCtorKey)
+		if p := vm.readU32(v.Ref(), value.ObjProtoOff); !ok && p != 0 {
+			c, _, ok = vm.privateSlot(p, initialCtorKey)
+		}
+		switch {
+		case !ok:
+		case c.IsString():
+			return vm.strContentBE(c.Ref())
+		case c.IsFunction():
+			if name := vm.debugName(c.Ref()); name != "" && name != "Object" {
+				return name
 			}
 		}
 	}
