@@ -13,12 +13,13 @@ func TestIntrinsic(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, src := range map[string]string{
-		"AsyncIteratorPrototype": "",
-		"IteratorPrototype":      `Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]()))`,
-		"ArrayPrototype":         `Array.prototype`,
-		"ErrorPrototype":         `Object.getPrototypeOf(RangeError.prototype)`,
-		"ArrayProto_values":      `Array.prototype.values`,
-		"AsyncFunctionPrototype": `Object.getPrototypeOf(async function () {})`,
+		"AsyncIteratorPrototype":          "",
+		"IteratorPrototype":               `Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]()))`,
+		"ArrayPrototype":                  `Array.prototype`,
+		"ErrorPrototype":                  `Object.getPrototypeOf(RangeError.prototype)`,
+		"ArrayProto_values":               `Array.prototype.values`,
+		"AsyncFunctionPrototype":          `Object.getPrototypeOf(async function () {})`,
+		"AsyncGeneratorFunctionPrototype": `Object.getPrototypeOf(async function* () {})`,
 	} {
 		w := want
 		if src != "" {

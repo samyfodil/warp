@@ -2844,7 +2844,8 @@ func (r *Runtime) Bytes(v Value) ([]byte, bool) {
 
 // Intrinsic returns one of the realm's intrinsics by V8's v8::Intrinsic name: "ArrayPrototype",
 // "AsyncIteratorPrototype", "ErrorPrototype", "IteratorPrototype" or "ArrayProto_values", or
-// "AsyncFunctionPrototype" (%AsyncFunction.prototype%); undefined for another name.
+// "AsyncFunctionPrototype" (%AsyncFunction.prototype%), or "AsyncGeneratorFunctionPrototype"
+// (%AsyncGeneratorFunction.prototype%); undefined for another name.
 func (r *Runtime) Intrinsic(name string) (Value, error) {
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
