@@ -655,13 +655,21 @@ func (v Value) Set(key string, x any) error {
 		return ErrZeroValue
 	}
 	if !v.IsObject() {
-		return v.r.ThrowTypeError("Cannot set property %s of %s", key, v.String())
+		return v.setError(key)
 	}
 	val, err := v.r.ToValue(x)
 	if err != nil {
 		return err
 	}
 	return v.r.convertErr(v.r.vm.SetProperty(v.val(), key, val.val()))
+}
+
+// setError is what strict code's v[key] = x throws for a v that is no object, in V8's words.
+func (v Value) setError(key string) error {
+	if v.IsNullish() {
+		return v.r.ThrowTypeError("Cannot set properties of %s (setting '%s')", v.String(), key)
+	}
+	return v.r.ThrowTypeError("Cannot create property '%s' on %s '%s'", key, v.TypeOf(), v.String())
 }
 
 // SetKey assigns v[key] = x for any property key.
@@ -725,7 +733,7 @@ func (v Value) SetValue(key string, x Value) error {
 		return ErrZeroValue
 	}
 	if !v.IsObject() {
-		return v.r.ThrowTypeError("Cannot set property %s of %s", key, v.String())
+		return v.setError(key)
 	}
 	val, err := v.r.raw(x)
 	if err != nil {
@@ -744,7 +752,7 @@ func (v Value) SetIndex(i int64, x Value) error {
 		return ErrZeroValue
 	}
 	if !v.IsObject() {
-		return v.r.ThrowTypeError("Cannot set property %d of %s", i, v.String())
+		return v.setError(strconv.FormatInt(i, 10))
 	}
 	raw, err := v.r.raw(x)
 	if err != nil {
