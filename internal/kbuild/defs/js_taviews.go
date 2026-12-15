@@ -44,7 +44,7 @@ func typedArraySubarray(b *kbuild.B) {
 	wholeAnswer(b)
 	numericArgOrWhole(b, 0, which)
 	numericArgOrWhole(b, 1, which)
-	t := typedArrayView(b, thisTypedArray(b, method), which)
+	t := typedArrayExtent(b, thisTypedArray(b, method), which)
 	n := t.length.Get()
 	begin := relativeArg(b, 0, n, b.Const(0))
 	end := relativeArg(b, 1, n, n)

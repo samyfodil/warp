@@ -37,7 +37,7 @@ func init() {
 		kbuild.Register(kbuild.Def{Name: g.name, Core: true, JS: []kbuild.Binding{{Holder: taHolder, Name: "get " + g.prop}},
 			Build: func(b *kbuild.B) {
 				wholeAnswer(b)
-				g.get(b, typedArrayView(b, thisTypedArray(b, "get "+g.prop), g.which))
+				g.get(b, typedArrayExtent(b, thisTypedArray(b, "get "+g.prop), g.which))
 			}})
 	}
 	kbuild.Register(kbuild.Def{Name: "TypedArrayBuffer", Core: true, JS: []kbuild.Binding{{Holder: taHolder, Name: "get buffer"}},
@@ -84,9 +84,21 @@ type taView struct {
 	length, oob              *kbuild.Var
 }
 
-// typedArrayView is the view of typed array cell ta. One over a shared buffer, whose length lives
-// outside the arena, is all of builtin which in Go.
+// typedArrayView is the view of typed array cell ta, for a kernel that reads or writes its elements.
+// One over a shared buffer, or over an external one that is not detached, whose bytes are not in the
+// arena cell taElemAt addresses, is all of builtin which in Go.
 func typedArrayView(b *kbuild.B, ta kbuild.V, which uint64) *taView {
+	t := typedArrayExtent(b, ta, which)
+	b.If(b.NonZero(t.ab), func() {
+		flags := b.And(b.Load32(t.ab, cellBody+value.ABFlagsOff), b.Const(uint64(value.ABExternal|value.ABDetached)))
+		b.If(b.Eq(flags, b.Const(uint64(value.ABExternal))), func() { whole(b, which) })
+	})
+	return t
+}
+
+// typedArrayExtent is the view of typed array cell ta, for a kernel that reads only its length and
+// offset. One over a shared buffer, whose length lives outside the arena, is all of builtin which in Go.
+func typedArrayExtent(b *kbuild.B, ta kbuild.V, which uint64) *taView {
 	t := &taView{ta: ta, kind: b.Load32(ta, cellBody+value.TAKindOff), off: b.Load32(ta, cellBody+value.TAOffsetOff),
 		ab: b.Load32(b.Load32(ta, cellBody+value.TABufferOff), objCell), length: b.Var(b.Const(0)), oob: b.Var(b.Const(1))}
 	t.width = taWidth(b, t.kind)
