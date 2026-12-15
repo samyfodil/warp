@@ -339,3 +339,104 @@ func TestForOfAt(t *testing.T) {
 		t.Errorf("ForOfAt saw\n%s\nitems %v, want\n%s", strings.Join(got, "\n"), items, strings.Join(want, "\n"))
 	}
 }
+
+// A host async function parked at an await (AsyncFrame) shows in an async trace as V8 shows an async
+// function of the host's JS: an error whose stack is captured in a job on the way to it (node's
+// handleErrorFromBinding) shows "at async Object.stat" and then its JS awaiter, and a trace taken
+// in the host function's own reaction goes on from its promise.
+//
+// Ablate: drop asyncStep's ReactBoundOne case (the async frame and its awaiter go).
+func TestAsyncFrame(t *testing.T) {
+	r := newRT(t)
+	if _, err := r.RunString(`
+		function handleErrorFromBinding(e) { Error.captureStackTrace(e, handleErrorFromBinding); return Promise.reject(e); }
+		var out = [];
+		async function user() { try { await stat(); } catch (e) { out.push(e.stack); } }`); err != nil {
+		t.Fatal(err)
+	}
+	g, err := r.GlobalObject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	handle, err := g.Get("handleErrorFromBinding")
+	if err != nil {
+		t.Fatal(err)
+	}
+	recv, err := r.NewObject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	await, resumed := r.FrameSite("stat", "node:fs", 30, 18), r.FrameSite("stat", "node:fs", 31, 3)
+	var binding Value
+	var resumedStack string
+	stat, err := r.NewFunction("stat", func(FunctionCall) (Value, error) {
+		p, err := r.NewPendingPromise()
+		if err != nil {
+			return Value{}, err
+		}
+		if binding, err = r.NewPendingPromise(); err != nil {
+			return Value{}, err
+		}
+		derived, err := r.PromiseThen(binding, Value{}, handle)
+		if err != nil {
+			return Value{}, err
+		}
+		st, err := r.NewObject()
+		if err != nil {
+			return Value{}, err
+		}
+		if err := r.AsyncFrame(st, await, recv, p); err != nil {
+			return Value{}, err
+		}
+		onErr, err := r.NewFunction("", func(c FunctionCall) (Value, error) {
+			err := r.InFrame(resumed, recv, func() error {
+				e, err := r.NewError("Error", "resumed")
+				if err != nil {
+					return err
+				}
+				s, err := e.Get("stack")
+				resumedStack = s.String()
+				return err
+			})
+			if err != nil {
+				return Value{}, err
+			}
+			return Value{}, r.RejectPromise(p, c.Argument(1))
+		})
+		if err != nil {
+			return Value{}, err
+		}
+		return p, r.React(derived, Value{}, onErr, st)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Set("stat", stat); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.RunString(`user()`); err != nil {
+		t.Fatal(err)
+	}
+	e, err := r.NewError("Error", "ENOENT")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.RejectPromise(binding, e); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.PerformMicrotaskCheckpoint(); err != nil {
+		t.Fatal(err)
+	}
+	v, err := r.RunString(`out.join("|")`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(v.String(), "\n")
+	if len(lines) != 3 || lines[1] != "    at async Object.stat (node:fs:30:18)" || !strings.HasPrefix(lines[2], "    at async user (") {
+		t.Errorf("stack recaptured on the way to a host async function =\n%s", v.String())
+	}
+	lines = strings.Split(resumedStack, "\n")
+	if len(lines) != 3 || lines[1] != "    at Object.stat (node:fs:31:3)" || !strings.HasPrefix(lines[2], "    at async user (") {
+		t.Errorf("stack in a host async function's reaction =\n%s", resumedStack)
+	}
+}

@@ -2702,6 +2702,32 @@ func (r *Runtime) InFrame(site FrameSite, this Value, fn func() error) error {
 // MoveFrame moves the innermost InFrame frame to site, another call its function makes.
 func (r *Runtime) MoveFrame(site FrameSite) { r.vm.MoveHostFrame(site.id) }
 
+// AsyncFrame marks st as the state of host code that implements an async function of the host's own
+// JS library, parked at the await at site with receiver this (the zero Value for none), the promise
+// the function returned being promise. A trace that meets a reaction React made with st as its one
+// argument shows "at async Type.name (script:line:column)" there and goes on along promise's
+// reactions, as V8's async trace goes through the await of an async function written in JS; a trace
+// taken while such a reaction runs goes on from promise, as from a resumed async function's. Marking
+// st again moves it to another await.
+func (r *Runtime) AsyncFrame(st Value, site FrameSite, this, promise Value) error {
+	if r.faultErr != nil {
+		return r.faultErr
+	}
+	s, err := r.raw(st)
+	if err != nil {
+		return err
+	}
+	recv, err := r.raw(this)
+	if err != nil {
+		return err
+	}
+	p, err := r.raw(promise)
+	if err != nil {
+		return err
+	}
+	return r.convertErr(r.vm.SetHostAsync(s, site.id, recv, p))
+}
+
 // PromiseState is a promise's [[PromiseState]].
 type PromiseState int
 

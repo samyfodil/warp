@@ -56,6 +56,8 @@ func (vm *VM) captureAsync(emit func(traceFrame) bool) {
 		if vm.readU32(job, value.ReactCapOff) == 0 {
 			prom = vm.readU32(job, value.ReactDerivedOff)
 		}
+	case value.ReactBoundOne:
+		_, _, prom, _ = vm.hostAsync(vm.readU32(job, value.ReactGenOff))
 	}
 	for n := 0; prom != 0 && n < stackWalkMax; n++ {
 		if vm.readU32(prom, value.PromStateOff) != value.PromisePending {
@@ -97,6 +99,12 @@ func (vm *VM) asyncStep(r uint32) (f traceFrame, ok bool, next uint32) {
 	case value.ReactAggElement:
 		idx := vm.readCellValue(r, value.ReactFulfillOff)
 		return vm.combinatorFrame("all", idx), true, vm.resolvingPromise(vm.readCellValue(r, value.ReactRejectOff))
+	case value.ReactBoundOne:
+		site, this, prom, ok := vm.hostAsync(vm.readU32(r, value.ReactGenOff))
+		if !ok {
+			return f, false, 0
+		}
+		return traceFrame{fn: site, ip: -1, recv: this, fnObj: value.Undefined, flags: frameAsync | frameHostCall}, true, prom
 	case value.ReactNormal:
 	default:
 		return f, false, 0
@@ -127,6 +135,55 @@ func (vm *VM) asyncStep(r uint32) (f traceFrame, ok bool, next uint32) {
 		return f, false, 0
 	}
 	return f, false, vm.readU32(r, value.ReactDerivedOff)
+}
+
+// hostAsyncKey is the private slot of a host async function's state (SetHostAsync): an Array of its
+// site's hostFrameMods index, its receiver and its promise.
+const hostAsyncKey = "\x00HostAsync.frame"
+
+// SetHostAsync marks obj as the state of a host function that implements an async function of the
+// host's JS library, parked at site (HostSite) with receiver this, its promise promise. A trace that
+// meets a reaction bound to obj alone (PromiseReact) shows the function's async frame there and goes
+// on along promise's reactions, as V8's does at an async function's await; one taken in such a
+// reaction's job goes on from promise, as from a resumed async function's.
+func (vm *VM) SetHostAsync(obj value.Value, site uint32, this, promise value.Value) error {
+	if !obj.IsObjectLike() {
+		return nil
+	}
+	rec := vm.slotGet(obj, hostAsyncKey)
+	if !rec.IsObjectLike() {
+		arr, err := vm.newArray(3)
+		if err != nil {
+			return err
+		}
+		if err := vm.slotSet(obj, hostAsyncKey, arr); err != nil {
+			return err
+		}
+		rec = arr
+	}
+	elems := vm.arrayElements(rec.Ref())
+	vm.setElemAt(elems, 0, value.Smi(int32(site&^hostFrameBit)))
+	vm.setElemAt(elems, 1, this)
+	vm.setElemAt(elems, 2, promise)
+	return nil
+}
+
+// hostAsync is what SetHostAsync recorded on the object ref: the site, the receiver and the promise's
+// cell; ok is false for an object it did not mark.
+func (vm *VM) hostAsync(ref uint32) (site uint32, this value.Value, prom uint32, ok bool) {
+	if ref == 0 {
+		return 0, value.Undefined, 0, false
+	}
+	rec := vm.slotGet(value.NewObject(ref), hostAsyncKey)
+	if !rec.IsObjectLike() {
+		return 0, value.Undefined, 0, false
+	}
+	elems := vm.arrayElements(rec.Ref())
+	idx, ok := intValue(vm.elemAt(elems, 0))
+	if !ok {
+		return 0, value.Undefined, 0, false
+	}
+	return hostFrameBit | uint32(idx), vm.elemAt(elems, 1), vm.promiseCellOf(vm.elemAt(elems, 2)), true
 }
 
 // asyncModule reports whether gen runs a module body with top-level await. V8 settles such a module's
@@ -170,7 +227,7 @@ func intValue(v value.Value) (int32, bool) {
 // combinatorName is the combinator a promise combinator frame stands for ("all", "allSettled",
 // "any"), or "" for any other frame.
 func (vm *VM) combinatorName(f traceFrame) string {
-	if f.flags&frameAsync == 0 || f.fn&hostFrameBit == 0 {
+	if f.flags&frameAsync == 0 || f.fn&hostFrameBit == 0 || f.flags&frameHostCall != 0 {
 		return ""
 	}
 	m, idx := vm.frameProto(f)
