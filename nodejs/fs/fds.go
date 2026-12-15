@@ -228,8 +228,11 @@ func (b *binding) fchmodFD(fd int, mode int64) error {
 
 // fchownFD is the host's fchown(2) of the descriptor; on Windows nothing, as libuv's fs__fchown.
 func (b *binding) fchownFD(fd, uid, gid int) error {
+	if isWindows {
+		return nil
+	}
 	d, err := b.st.Get(fd)
-	if err != nil || isWindows {
+	if err != nil {
 		return err
 	}
 	if o, ok := b.st.Host.Proc.(hostos.FdOwner); ok {

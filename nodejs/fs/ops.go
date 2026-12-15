@@ -321,33 +321,33 @@ func readAll(read func([]byte) (int, error), size int64) ([]byte, error) {
 }
 
 // mkdirp is mkdir -p with Node's result and errors: the first directory it created (or "" when it
-// created none), EEXIST when path exists and is not a directory, and the error names the path the
-// caller gave, not the ancestor that failed.
-func (b *binding) mkdirp(path string, mode os.FileMode) (string, error) {
-	err := b.mkdir(path, mode)
+// created none), EEXIST when path exists and is not a directory, and when it fails, the path it
+// failed at as well as why.
+func (b *binding) mkdirp(path string, mode os.FileMode) (first, failed string, err error) {
+	err = b.mkdir(path, mode)
 	if err == nil {
-		return path, nil
+		return path, "", nil
 	}
 	if errors.Is(err, iofs.ErrNotExist) {
 		parent := filepath.Dir(path)
 		if parent == path {
-			return "", err
+			return "", path, err
 		}
-		first, perr := b.mkdirp(parent, mode)
+		first, failed, perr := b.mkdirp(parent, mode)
 		if errors.Is(perr, iofs.ErrExist) {
 			perr = hostos.ErrNotDir // MKDirpSync's: a parent that is no directory
 		}
 		if perr != nil {
-			return "", perr
+			return "", failed, perr
 		}
 		if err = b.mkdir(path, mode); err == nil {
-			return first, nil
+			return first, "", nil
 		}
 	}
 	if fi, serr := b.stat(path); serr == nil && fi.IsDir() {
-		return "", nil
+		return "", "", nil
 	}
-	return "", err
+	return "", path, err
 }
 
 // The host's file system calls on a path resolved against the working directory.
@@ -373,7 +373,7 @@ func (b *binding) openFile(path string, flags int, perm os.FileMode) (hostos.Fil
 	if err != nil {
 		return nil, err
 	}
-	return b.st.Host.FS.OpenFile(p, flags, perm)
+	return b.st.OpenFile(p, flags, perm)
 }
 
 // symlinker is the host's file system with links; ENOSYS without them.
@@ -853,6 +853,7 @@ var ops = map[string]op{
 				defer f.Close()
 			}
 			data, inSize, err := readAllFile(f, !utf8)
+			err = fdIOError(err)
 			var ce *codedError
 			switch {
 			case errors.As(err, &ce):
@@ -927,14 +928,19 @@ var ops = map[string]op{
 			return b.readdir(path, withTypes, recursive)
 		}
 	}},
-	"mkdir": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+	// mkdir(path, mode, recursive): a recursive mkdir that fails names path when sync, and the path
+	// it failed at when not, which is req->path of MKDirpAsync's last uv call.
+	"mkdir": {3, func(b *binding, call *callArgs, async bool) func() (any, error) {
 		path, mode, recursive := call.str(0), fileMode(call.num(1)), call.boolean(2)
 		return func() (any, error) {
 			if !recursive {
 				return nil, wrap(b.mkdir(path, mode), "mkdir", path)
 			}
-			first, err := b.mkdirp(path, mode)
+			first, failed, err := b.mkdirp(path, mode)
 			if err != nil {
+				if async {
+					return nil, wrap(err, "mkdir", failed)
+				}
 				return nil, wrap(err, "mkdir", path)
 			}
 			if first == "" {

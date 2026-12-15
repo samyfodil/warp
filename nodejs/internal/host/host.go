@@ -164,12 +164,35 @@ func (s *State) Open(path string, flags int, perm os.FileMode) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	f, err := s.Host.FS.OpenFile(p, flags, perm)
+	f, err := s.OpenFile(p, flags, perm)
 	if err != nil {
 		return 0, err
 	}
 	return s.Install(f, flags&os.O_APPEND != 0), nil
 }
+
+// OpenFile is libuv's open of absolute path p. On Windows libuv opens with
+// FILE_FLAG_BACKUP_SEMANTICS, so a directory opens for writing too unless the open truncates it,
+// where the host's OpenFile fails with EISDIR.
+func (s *State) OpenFile(p string, flags int, perm os.FileMode) (hostos.File, error) {
+	f, err := s.Host.FS.OpenFile(p, flags, perm)
+	if err == nil || runtime.GOOS != "windows" || flags&os.O_TRUNC != 0 || !errors.Is(err, syscall.EISDIR) {
+		return f, err
+	}
+	d, derr := s.Host.FS.OpenFile(p, os.O_RDONLY, 0)
+	if derr != nil {
+		return nil, err
+	}
+	return dirForWrite{d}, nil
+}
+
+// dirForWrite is a directory libuv opened for writing on Windows: writing it fails with
+// ERROR_INVALID_FUNCTION (EISDIR), truncating it with ERROR_INVALID_PARAMETER (EINVAL).
+type dirForWrite struct{ hostos.File }
+
+func (dirForWrite) Write([]byte) (int, error)          { return 0, syscall.Errno(1) }
+func (dirForWrite) WriteAt([]byte, int64) (int, error) { return 0, syscall.Errno(1) }
+func (dirForWrite) Truncate(int64) error               { return syscall.Errno(87) }
 
 // Install gives host file f the lowest free descriptor.
 func (s *State) Install(f hostos.File, append bool) int {
