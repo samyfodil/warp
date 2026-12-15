@@ -1,10 +1,5 @@
 'use strict';
-
-// warp: Node v23.11.1's lib/internal/per_context/domexception.js. One change: V8's
-// Error.captureStackTrace renders the stack header ("Name: message") lazily, when .stack is first
-// read, while warp renders it at the call; so the constructor captures the stack after it has
-// recorded the name and message the header reads, not before.
-
+// warp: node v23.11.1's lib/internal/per_context/domexception.js, unchanged.
 const {
   ErrorCaptureStackTrace,
   ErrorPrototype,
@@ -55,6 +50,8 @@ const disusedNamesSet = new SafeSet()
 
 class DOMException {
   constructor(message = '', options = 'Error') {
+    ErrorCaptureStackTrace(this);
+
     if (options && typeof options === 'object') {
       const { name } = options;
       internalsMap.set(this, {
@@ -77,7 +74,6 @@ class DOMException {
         name: `${options}`,
       });
     }
-    ErrorCaptureStackTrace(this);
   }
 
   get name() {

@@ -12,16 +12,7 @@ const { getOptionValue } = require('internal/options');
 const { emitExperimentalWarning } = require('internal/util');
 
 const isEntryURL = getOptionValue('--entry-url');
-// warp: prepareMainThreadExecution's module part. warp builds the process object itself rather than
-// running node's bootstrap/node.js, so of prepareExecution it runs setupUserModules (the CommonJS
-// and ES module loaders, --require and --import, frozen intrinsics) and patchProcessObject's
-// resolution of the main entry.
-setupUserModules();
-let mainEntry = process.argv[1];
-if (!isEntryURL && mainEntry && mainEntry[0] !== '-') {
-  mainEntry = require('path').resolve(mainEntry);
-  process.argv[1] = mainEntry;
-}
+const mainEntry = prepareMainThreadExecution(!isEntryURL);
 
 markBootstrapComplete();
 
@@ -40,3 +31,17 @@ if (isEntryURL) {
  * undesirable and should be removed once the module customization hooks provide equivalent functionality.
  */
 require('internal/modules/cjs/loader').Module.runMain(mainEntry);
+
+// warp: prepareMainThreadExecution's module part, below node's lines so theirs keep their numbers.
+// warp builds the process object itself rather than running node's bootstrap/node.js, so of
+// prepareExecution it runs setupUserModules (the CommonJS and ES module loaders, --require and
+// --import, frozen intrinsics) and patchProcessObject's resolution of the main entry.
+function prepareMainThreadExecution(expandArgv1) {
+  setupUserModules();
+  let entry = process.argv[1];
+  if (expandArgv1 && entry && entry[0] !== '-') {
+    entry = require('path').resolve(entry);
+    process.argv[1] = entry;
+  }
+  return entry;
+}

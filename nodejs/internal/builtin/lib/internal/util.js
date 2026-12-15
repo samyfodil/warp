@@ -1,9 +1,5 @@
 'use strict';
-
-// warp: Node v23.11.1's lib/internal/util.js. Change: whether the build has crypto and TLS is the
-// config binding's hasOpenSSL, not process.versions.openssl: warp's are Go's, and it reports no
-// OpenSSL version it does not have.
-
+// warp: node v23.11.1's, its lines kept; noCrypto is the config binding's hasOpenSSL (Go's crypto).
 const {
   ArrayFrom,
   ArrayPrototypePush,

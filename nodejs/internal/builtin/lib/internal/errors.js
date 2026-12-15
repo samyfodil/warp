@@ -3,13 +3,7 @@
 /* eslint node-core/prefer-util-format-errors: "error" */
 
 'use strict';
-
-// warp: Node v23.11.1's lib/internal/errors.js. Changes: V8's stack formatting hooks are not
-// there, so a NodeError's stack header ("TypeError [CODE]: message") is written when it is built
-// (fixStack, from Go: the header its toString renders over the frames the engine recorded); the
-// startup-snapshot check, the arrow-message private symbol and util.getSystemErrorName (now
-// internal/util's) are adapted to what this port has.
-
+// warp: node v23.11.1's; a NodeError's stack header is written as it is built (fixStack), on node's lines.
 // The whole point behind this internal module is to allow Node.js to no
 // longer be forced to treat every error message change as a semver-major
 // change. The NodeError classes here all expose a `code` property whose
@@ -67,7 +61,6 @@ const {
 
 const kIsNodeError = Symbol('kIsNodeError');
 const { fixStack } = internalBinding('errors');
-
 const isWindows = process.platform === 'win32';
 
 const messages = new SafeMap();
@@ -247,6 +240,10 @@ function lazyBuffer() {
 function isErrorStackTraceLimitWritable() {
   // Do no touch Error.stackTraceLimit as V8 would attempt to install
   // it again during deserialization.
+  if (require('internal/v8/startup_snapshot').namespace.isBuildingSnapshot()) {
+    return false;
+  }
+
   const desc = ObjectGetOwnPropertyDescriptor(Error, 'stackTraceLimit');
   if (desc === undefined) {
     return ObjectIsExtensible(Error);
@@ -377,8 +374,7 @@ class SystemError extends Error {
         enumerable: true,
         configurable: true,
       });
-    }
-    fixStack(this);
+    } fixStack(this);
   }
 
   toString() {
@@ -444,8 +440,7 @@ function makeNodeErrorWithCode(Base, key) {
             `Code: ${key}; The provided arguments length (${args.length}) does not ` +
               `match the required ones (${expectedLength}).`,
           );
-          super(msg);
-          fixStack(this);
+          super(msg); fixStack(this);
         }
 
         // This is a workaround for wpt tests that expect that the error
@@ -476,8 +471,7 @@ function makeNodeErrorWithCode(Base, key) {
             enumerable: false,
             writable: true,
             configurable: true,
-          });
-          fixStack(this);
+          }); fixStack(this);
         }
 
         // This is a workaround for wpt tests that expect that the error
@@ -509,8 +503,7 @@ function makeNodeErrorWithCode(Base, key) {
           );
 
           ArrayPrototypeUnshift(args, msg);
-          super(ReflectApply(lazyInternalUtilInspect().format, null, args));
-          fixStack(this);
+          super(ReflectApply(lazyInternalUtilInspect().format, null, args)); fixStack(this);
         }
 
         // This is a workaround for wpt tests that expect that the error
@@ -734,7 +727,8 @@ class ErrnoException extends Error {
     // getSystemErrorName(err) to guard against invalid arguments from users.
     // This can be replaced with [ code ] = errmap.get(err) when this method
     // is no longer exposed to user land.
-    const code = lazyInternalUtil().getSystemErrorName(err);
+    util ??= lazyInternalUtil();
+    const code = util.getSystemErrorName(err);
     const message = original ?
       `${syscall} ${code} ${original}` : `${syscall} ${code}`;
 
@@ -767,7 +761,8 @@ class ExceptionWithHostPort extends Error {
     // getSystemErrorName(err) to guard against invalid arguments from users.
     // This can be replaced with [ code ] = errmap.get(err) when this method
     // is no longer exposed to user land.
-    const code = lazyInternalUtil().getSystemErrorName(err);
+    util ??= lazyInternalUtil();
+    const code = util.getSystemErrorName(err);
     let details = '';
     if (port && port > 0) {
       details = ` ${address}:${port}`;
@@ -937,7 +932,11 @@ const fatalExceptionStackEnhancers = {
   },
 };
 
-const arrow_message_private_symbol = Symbol('node:arrowMessage');
+const {
+  privateSymbols: {
+    arrow_message_private_symbol,
+  },
+} = internalBinding('util');
 // Ensures the printed error line is from user code.
 function setArrowMessage(err, arrowMessage) {
   err[arrow_message_private_symbol] = arrowMessage;

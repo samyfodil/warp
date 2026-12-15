@@ -1,7 +1,5 @@
-// warp: Node v23.11.1's lib/internal/util/inspect.js, unchanged. What it reads from V8 and ICU
-// (internalBinding 'util', 'types', 'config' and 'icu') is nodejs/internal/builtin's bindings.
 'use strict';
-
+// warp: node v23.11.1's, unchanged; what it reads from V8 and ICU is nodejs/internal/builtin's bindings.
 const {
   Array,
   ArrayBuffer,

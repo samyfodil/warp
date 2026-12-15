@@ -1,8 +1,5 @@
 'use strict';
-
-// warp: Node v23.11.1's lib/internal/util/debuglog.js. Change: the environment is read when this
-// module loads (initializeDebugEnv at the end), as warp runs no bootstrap/node.js that reads it.
-
+// warp: node v23.11.1's, but NODE_DEBUG is read as it loads (no bootstrap/node.js); lines as node's.
 const {
   MathFloor,
   Number,
@@ -512,9 +509,7 @@ function debugWithTimer(set, cb) {
     logTimer,
   };
 }
-
 initializeDebugEnv(process.env.NODE_DEBUG);
-
 module.exports = {
   kNone,
   kSkipLog,
