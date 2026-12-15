@@ -6,6 +6,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/agen"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -16,7 +17,7 @@ import (
 type composeMod struct {
 	r  *js.Runtime
 	u  *utils
-	a  *asyncMachines
+	a  *agen.Machines
 	d  *destroyMod
 	dm *duplexMod
 	pl *pipelineMod
@@ -55,7 +56,7 @@ const (
 
 // A web end's async _write, _final and _read.
 const (
-	waState = mFields + iota
+	waState = agen.MFields + iota
 	waChunk
 	waCallback
 	waFieldsEnd
@@ -64,8 +65,8 @@ const (
 // The async generator duplexify gives a function body, and the closures write, final and destroy
 // that feed it: resolve is the promise they resolve, the one the loop awaits.
 const (
-	sgPromise = mFields + iota // null once the loop took it
-	sgResolve                  // null once write or final resolved it
+	sgPromise = agen.MFields + iota // null once the loop took it
+	sgResolve                       // null once write or final resolved it
 	sgSignal
 	sgAC
 	sgFieldsEnd
@@ -73,7 +74,7 @@ const (
 
 // The async function a promise body's final waits in.
 const (
-	fwPromise = mFields + iota
+	fwPromise = agen.MFields + iota
 	fwCallback
 	fwFieldsEnd
 )
@@ -112,7 +113,7 @@ func newCompose(r *js.Runtime) (*composeMod, error) {
 	if m.u, err = utilsOf(r); err != nil {
 		return nil, err
 	}
-	if m.a, err = machinesOf(r); err != nil {
+	if m.a, err = agen.Of(r); err != nil {
 		return nil, err
 	}
 	if m.d, err = destroyOf(r); err != nil {
@@ -170,7 +171,7 @@ func newCompose(r *js.Runtime) (*composeMod, error) {
 		{&m.finished, "", 0, func(c js.FunctionCall) error { return m.take(c.Data, pdOnfinish) }},
 		{&m.readable, "", 0, func(c js.FunctionCall) error { return m.take(c.Data, pdOnreadable) }},
 		{&m.ended, "", 0, func(c js.FunctionCall) error {
-			_, err := invokeOn(field0(c.Data, pdD), "push", m.u.null())
+			_, err := invokeOn(agen.Field(c.Data, pdD), "push", m.u.null())
 			return err
 		}},
 		{&m.read, "", 0, m.readCall},
@@ -182,7 +183,7 @@ func newCompose(r *js.Runtime) (*composeMod, error) {
 		}},
 		{&m.sgFinal, "final", 1, func(c js.FunctionCall) error { return m.feed(c.Data, js.Value{}, true, c.Argument(0)) }},
 		{&m.sgDestroy, "destroy", 2, func(c js.FunctionCall) error {
-			if _, err := invokeOn(field0(c.Data, sgAC), "abort"); err != nil {
+			if _, err := invokeOn(agen.Field(c.Data, sgAC), "abort"); err != nil {
 				return err
 			}
 			_, err := c.Argument(1).Call(js.Value{}, c.Argument(0))
@@ -194,7 +195,7 @@ func newCompose(r *js.Runtime) (*composeMod, error) {
 			}
 			return nil
 		}},
-		{&m.thenErr, "", 1, func(c js.FunctionCall) error { return m.d.destroyer(field0(c.Data, tpD), c.Argument(0)) }},
+		{&m.thenErr, "", 1, func(c js.FunctionCall) error { return m.d.destroyer(agen.Field(c.Data, tpD), c.Argument(0)) }},
 		{&m.thenFinal, "final", 1, m.thenFinalCall},
 		{&m.bodyOK, "", 1, m.bodyOKCall},
 		{&m.noRead, "read", 0, func(js.FunctionCall) error { return nil }},
@@ -227,11 +228,11 @@ func newCompose(r *js.Runtime) (*composeMod, error) {
 		return nil, err
 	}
 	m.nop = nop.Keep()
-	m.kWebWrite = m.a.register(machineKind{step: m.webWriteStep})
-	m.kWebFinal = m.a.register(machineKind{step: m.webFinalStep})
-	m.kWebRead = m.a.register(machineKind{step: m.webReadStep})
-	m.kFinalWait = m.a.register(machineKind{step: m.finalWaitStep})
-	m.kSource = m.a.register(machineKind{step: m.sourceStep, resume: m.sourceResume})
+	m.kWebWrite = m.a.Register(agen.Kind{Step: m.webWriteStep})
+	m.kWebFinal = m.a.Register(agen.Kind{Step: m.webFinalStep})
+	m.kWebRead = m.a.Register(agen.Kind{Step: m.webReadStep})
+	m.kFinalWait = m.a.Register(agen.Kind{Step: m.finalWaitStep})
+	m.kSource = m.a.Register(agen.Kind{Step: m.sourceStep, Resume: m.sourceResume})
 	if err := m.duplexifyClass(); err != nil {
 		return nil, err
 	}
@@ -539,11 +540,11 @@ func (m *composeMod) nodeTail(st, d, tail js.Value) error {
 
 // onfinishedCall is the pipeline's callback in compose, and what _duplexify's streams' ends call.
 func (m *composeMod) onfinishedCall(st, err js.Value) error {
-	cb := field0(st, pdOnclose)
+	cb := agen.Field(st, pdOnclose)
 	if e := st.SetInternalField(pdOnclose, m.u.null()); e != nil {
 		return e
 	}
-	d := field0(st, pdD)
+	d := agen.Field(st, pdD)
 	switch flags := flagsOf(st, pdFlags); {
 	case cb.ToBoolean():
 		_, e := cb.Call(js.Value{}, err)
@@ -562,7 +563,7 @@ func (m *composeMod) onfinishedCall(st, err js.Value) error {
 // asks to wait.
 func (m *composeMod) writeCall(c js.FunctionCall) error {
 	st := c.Data
-	ok, err := invokeOn(field0(st, pdHead), "write", c.Argument(0), c.Argument(1))
+	ok, err := invokeOn(agen.Field(st, pdHead), "write", c.Argument(0), c.Argument(1))
 	if err != nil {
 		return err
 	}
@@ -575,7 +576,7 @@ func (m *composeMod) writeCall(c js.FunctionCall) error {
 
 func (m *composeMod) finalCall(c js.FunctionCall) error {
 	st := c.Data
-	if _, err := invokeOn(field0(st, pdHead), "end"); err != nil {
+	if _, err := invokeOn(agen.Field(st, pdHead), "end"); err != nil {
 		return err
 	}
 	return st.SetInternalField(pdOnfinish, c.Argument(0))
@@ -583,7 +584,7 @@ func (m *composeMod) finalCall(c js.FunctionCall) error {
 
 // take calls the callback held in field i once.
 func (m *composeMod) take(st js.Value, i int) error {
-	cb := field0(st, i)
+	cb := agen.Field(st, i)
 	if !cb.ToBoolean() {
 		return nil
 	}
@@ -598,7 +599,7 @@ func (m *composeMod) take(st js.Value, i int) error {
 // its next 'readable' reads again.
 func (m *composeMod) readCall(c js.FunctionCall) error {
 	st := c.Data
-	d, tail := field0(st, pdD), field0(st, pdTail)
+	d, tail := agen.Field(st, pdD), agen.Field(st, pdTail)
 	for {
 		buf, err := invokeOn(tail, "read")
 		if err != nil {
@@ -620,7 +621,7 @@ func (m *composeMod) readCall(c js.FunctionCall) error {
 
 func (m *composeMod) destroyCall(c js.FunctionCall) error {
 	st, err, callback := c.Data, c.Argument(0), c.Argument(1)
-	onclose := field0(st, pdOnclose)
+	onclose := agen.Field(st, pdOnclose)
 	if !err.ToBoolean() && !onclose.IsNull() {
 		e, nerr := m.r.New(m.abortError)
 		if nerr != nil {
@@ -634,7 +635,7 @@ func (m *composeMod) destroyCall(c js.FunctionCall) error {
 	}
 	compose := flagsOf(st, pdFlags)&pdfCompose != 0
 	if compose {
-		tail := field0(st, pdTail)
+		tail := agen.Field(st, pdTail)
 		node, e := m.u.is(func() bool { return m.u.isNode(tail) })
 		if e != nil {
 			return e
@@ -644,7 +645,7 @@ func (m *composeMod) destroyCall(c js.FunctionCall) error {
 				return e
 			}
 		}
-		onclose = field0(st, pdOnclose)
+		onclose = agen.Field(st, pdOnclose)
 	}
 	if onclose.IsNull() {
 		_, e := callback.Call(js.Value{}, err)
@@ -653,46 +654,46 @@ func (m *composeMod) destroyCall(c js.FunctionCall) error {
 	if e := st.SetInternalField(pdOnclose, callback); e != nil || compose {
 		return e
 	}
-	if e := m.d.destroyer(field0(st, pdHead), err); e != nil {
+	if e := m.d.destroyer(agen.Field(st, pdHead), err); e != nil {
 		return e
 	}
-	return m.d.destroyer(field0(st, pdTail), err)
+	return m.d.destroyer(agen.Field(st, pdTail), err)
 }
 
 // The web ends' async functions.
 
 func (m *composeMod) webAsync(kind int, c js.FunctionCall) (js.Value, js.Value, error) {
-	st, err := m.a.async(kind, waFieldsEnd-mFields)
+	st, err := m.a.Async(kind, waFieldsEnd-agen.MFields)
 	if err != nil {
 		return js.Value{}, js.Value{}, err
 	}
-	return st, field0(st, mPromise), setFields(st, field{waState, c.Data})
+	return st, agen.Field(st, agen.MPromise), setFields(st, field{waState, c.Data})
 }
 
 // awaitReady awaits the writer's ready, the callback taking what that throws.
 func (m *composeMod) awaitReady(st js.Value) error {
-	ready, err := field0(field0(st, waState), pdWriter).Get("ready")
+	ready, err := agen.Field(agen.Field(st, waState), pdWriter).Get("ready")
 	if err != nil {
 		return m.webCatchErr(st, err)
 	}
-	return m.a.await(st, ready, phAwaited)
+	return m.a.Await(st, ready, phAwaited)
 }
 
 // webCatch is a web _write's or _final's catch of e: the callback gets it.
 func (m *composeMod) webCatch(st, e js.Value) error {
-	if _, err := field0(st, waCallback).Call(js.Value{}, e); err != nil {
-		return m.a.endErr(st, err)
+	if _, err := agen.Field(st, waCallback).Call(js.Value{}, e); err != nil {
+		return m.a.EndErr(st, err)
 	}
-	return m.a.end(st, normal(js.Value{}))
+	return m.a.End(st, agen.Normal(js.Value{}))
 }
 
 // webCatchErr is webCatch of what err threw; an error that is no throw is Go's.
 func (m *composeMod) webCatchErr(st js.Value, err error) error {
-	c, err := thrown(err)
+	c, err := agen.Thrown(err)
 	if err != nil {
 		return err
 	}
-	return m.webCatch(st, c.v)
+	return m.webCatch(st, c.Value)
 }
 
 // writeAndForget is writer[method](...args).catch(() => {}).
@@ -720,14 +721,14 @@ func (m *composeMod) webWriteStep(st js.Value, _ int, ok bool, v js.Value) error
 	if !ok {
 		return m.webCatch(st, v)
 	}
-	writer := field0(field0(st, waState), pdWriter)
-	if err := m.writeAndForget(writer, "write", field0(st, waChunk)); err != nil {
+	writer := agen.Field(agen.Field(st, waState), pdWriter)
+	if err := m.writeAndForget(writer, "write", agen.Field(st, waChunk)); err != nil {
 		return m.webCatchErr(st, err)
 	}
-	if _, err := field0(st, waCallback).Call(js.Value{}); err != nil {
+	if _, err := agen.Field(st, waCallback).Call(js.Value{}); err != nil {
 		return m.webCatchErr(st, err)
 	}
-	return m.a.end(st, normal(js.Value{}))
+	return m.a.End(st, agen.Normal(js.Value{}))
 }
 
 func (m *composeMod) webFinalCall(c js.FunctionCall) (js.Value, error) {
@@ -745,14 +746,14 @@ func (m *composeMod) webFinalStep(st js.Value, _ int, ok bool, v js.Value) error
 	if !ok {
 		return m.webCatch(st, v)
 	}
-	pd := field0(st, waState)
-	if err := m.writeAndForget(field0(pd, pdWriter), "close"); err != nil {
+	pd := agen.Field(st, waState)
+	if err := m.writeAndForget(agen.Field(pd, pdWriter), "close"); err != nil {
 		return m.webCatchErr(st, err)
 	}
-	if err := pd.SetInternalField(pdOnfinish, field0(st, waCallback)); err != nil {
+	if err := pd.SetInternalField(pdOnfinish, agen.Field(st, waCallback)); err != nil {
 		return err
 	}
-	return m.a.end(st, normal(js.Value{}))
+	return m.a.End(st, agen.Normal(js.Value{}))
 }
 
 // webReadCall is a web tail's d._read: reads pushed on until d asks for no more or the stream is
@@ -766,25 +767,25 @@ func (m *composeMod) webReadCall(c js.FunctionCall) (js.Value, error) {
 }
 
 func (m *composeMod) webReadNext(st js.Value) error {
-	res, err := invokeOn(field0(field0(st, waState), pdReader), "read")
+	res, err := invokeOn(agen.Field(agen.Field(st, waState), pdReader), "read")
 	if err != nil {
 		return m.webReadDone(st, err)
 	}
-	return m.a.await(st, res, phAwaited)
+	return m.a.Await(st, res, phAwaited)
 }
 
 // webReadDone is the loop's catch, which returns: an exception ends the function, anything else is
 // Go's.
 func (m *composeMod) webReadDone(st js.Value, err error) error {
-	if _, err := thrown(err); err != nil {
+	if _, err := agen.Thrown(err); err != nil {
 		return err
 	}
-	return m.a.end(st, normal(js.Value{}))
+	return m.a.End(st, agen.Normal(js.Value{}))
 }
 
 func (m *composeMod) webReadStep(st js.Value, _ int, ok bool, res js.Value) error {
 	if !ok {
-		return m.a.end(st, normal(js.Value{}))
+		return m.a.End(st, agen.Normal(js.Value{}))
 	}
 	if res.IsNullish() {
 		return m.webReadDone(st, m.r.ThrowTypeError("Cannot destructure '(intermediate value)' as it is %s.", res.String()))
@@ -797,19 +798,19 @@ func (m *composeMod) webReadStep(st js.Value, _ int, ok bool, res js.Value) erro
 	if err != nil {
 		return m.webReadDone(st, err)
 	}
-	d := field0(field0(st, waState), pdD)
+	d := agen.Field(agen.Field(st, waState), pdD)
 	more, err := invokeOn(d, "push", value)
 	if err != nil {
 		return m.webReadDone(st, err)
 	}
 	if !more.ToBoolean() {
-		return m.a.end(st, normal(js.Value{}))
+		return m.a.End(st, agen.Normal(js.Value{}))
 	}
 	if done.ToBoolean() {
 		if _, err := invokeOn(d, "push", m.u.null()); err != nil {
 			return m.webReadDone(st, err)
 		}
-		return m.a.end(st, normal(js.Value{}))
+		return m.a.End(st, agen.Normal(js.Value{}))
 	}
 	return m.webReadNext(st)
 }
@@ -1076,45 +1077,45 @@ func (m *composeMod) thenFinalCall(c js.FunctionCall) error {
 	if err != nil {
 		return err
 	}
-	if err := setFields(hold, field{fwPromise, field0(tp, tpPromise)}, field{fwCallback, c.Argument(0)}); err != nil {
+	if err := setFields(hold, field{fwPromise, agen.Field(tp, tpPromise)}, field{fwCallback, c.Argument(0)}); err != nil {
 		return err
 	}
 	wait, err := m.finalWait.New(hold)
 	if err != nil {
 		return err
 	}
-	return m.feed(field0(tp, tpGen), js.Value{}, true, wait)
+	return m.feed(agen.Field(tp, tpGen), js.Value{}, true, wait)
 }
 
 func (m *composeMod) finalWaitCall(c js.FunctionCall) (js.Value, error) {
-	st, err := m.a.async(m.kFinalWait, fwFieldsEnd-mFields)
+	st, err := m.a.Async(m.kFinalWait, fwFieldsEnd-agen.MFields)
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := setFields(st, field{fwPromise, field0(c.Data, fwPromise)}, field{fwCallback, field0(c.Data, fwCallback)}); err != nil {
+	if err := setFields(st, field{fwPromise, agen.Field(c.Data, fwPromise)}, field{fwCallback, agen.Field(c.Data, fwCallback)}); err != nil {
 		return js.Value{}, err
 	}
-	return field0(st, mPromise), m.a.await(st, field0(st, fwPromise), phAwaited)
+	return agen.Field(st, agen.MPromise), m.a.Await(st, agen.Field(st, fwPromise), phAwaited)
 }
 
 func (m *composeMod) finalWaitStep(st js.Value, _ int, ok bool, v js.Value) error {
-	cb := field0(st, fwCallback)
+	cb := agen.Field(st, fwCallback)
 	arg := m.u.null()
 	if !ok {
 		arg = v
 	}
 	err := m.u.nextTick(cb, arg)
 	if err != nil && ok {
-		c, gerr := thrown(err)
+		c, gerr := agen.Thrown(err)
 		if gerr != nil {
 			return gerr
 		}
-		err = m.u.nextTick(cb, c.v)
+		err = m.u.nextTick(cb, c.Value)
 	}
 	if err != nil {
-		return m.a.endErr(st, err)
+		return m.a.EndErr(st, err)
 	}
-	return m.a.end(st, normal(js.Value{}))
+	return m.a.End(st, agen.Normal(js.Value{}))
 }
 
 // fromPromise is duplexify of a thenable: a readable Duplexify of the value it fulfills with.
@@ -1151,7 +1152,7 @@ func (m *composeMod) fromPromise(body, then js.Value) (js.Value, error) {
 }
 
 func (m *composeMod) bodyOKCall(c js.FunctionCall) error {
-	d, val := field0(c.Data, tpD), c.Argument(0)
+	d, val := agen.Field(c.Data, tpD), c.Argument(0)
 	if d.IsUndefined() {
 		return m.r.ThrowTypeError("Cannot read properties of undefined (reading 'push')")
 	}
@@ -1180,7 +1181,7 @@ func (m *composeMod) fromAsyncGen(fn js.Value) (g, value js.Value, err error) {
 	if err != nil {
 		return js.Value{}, js.Value{}, err
 	}
-	if g, err = m.a.generator(m.kSource, sgFieldsEnd-mFields); err != nil {
+	if g, err = m.a.Generator(m.kSource, sgFieldsEnd-agen.MFields); err != nil {
 		return js.Value{}, js.Value{}, err
 	}
 	if err := setFields(g, field{sgPromise, p}, field{sgResolve, p}, field{sgSignal, signal}, field{sgAC, ac}); err != nil {
@@ -1196,7 +1197,7 @@ func (m *composeMod) fromAsyncGen(fn js.Value) (g, value js.Value, err error) {
 
 // feed is write's and final's _resolve({ chunk, done, cb }).
 func (m *composeMod) feed(g, chunk js.Value, done bool, cb js.Value) error {
-	p := field0(g, sgResolve)
+	p := agen.Field(g, sgResolve)
 	if !p.IsObject() {
 		return m.r.ThrowTypeError("_resolve is not a function")
 	}
@@ -1217,80 +1218,80 @@ func (m *composeMod) feed(g, chunk js.Value, done bool, cb js.Value) error {
 }
 
 // sourceResume runs the generator's loop: from its start, or on from its yield.
-func (m *composeMod) sourceResume(g js.Value, c completion) error {
-	if intField(g, mPhase) != 0 && c.kind != compNormal {
-		return m.a.finish(g, c)
+func (m *composeMod) sourceResume(g js.Value, c agen.Completion) error {
+	if agen.IntField(g, agen.MPhase) != 0 && c.Type != agen.CompNormal {
+		return m.a.Finish(g, c)
 	}
-	p := field0(g, sgPromise)
+	p := agen.Field(g, sgPromise)
 	if err := g.SetInternalField(sgPromise, m.u.null()); err != nil {
 		return err
 	}
-	return m.a.await(g, p, phAwaited)
+	return m.a.Await(g, p, phAwaited)
 }
 
 func (m *composeMod) sourceStep(g js.Value, _ int, ok bool, v js.Value) error {
 	if !ok {
-		return m.a.finish(g, throwing(v))
+		return m.a.Finish(g, agen.Throwing(v))
 	}
 	c, yield, err := m.sourceGot(g, v)
 	if err != nil {
-		return m.a.finishErr(g, err)
+		return m.a.FinishErr(g, err)
 	}
 	if !yield {
-		return m.a.finish(g, c)
+		return m.a.Finish(g, c)
 	}
-	return m.a.yield(g, c.v)
+	return m.a.Yield(g, c.Value)
 }
 
 // sourceGot is the loop's body once the promise gave { chunk, done, cb }: the chunk to yield, or
 // how the generator ends.
-func (m *composeMod) sourceGot(g, v js.Value) (completion, bool, error) {
+func (m *composeMod) sourceGot(g, v js.Value) (agen.Completion, bool, error) {
 	r := m.r
 	if v.IsNullish() {
-		return completion{}, false, r.ThrowTypeError("Cannot destructure '(intermediate value)' as it is %s.", v.String())
+		return agen.Completion{}, false, r.ThrowTypeError("Cannot destructure '(intermediate value)' as it is %s.", v.String())
 	}
 	var got [3]js.Value
 	for i, k := range []string{"chunk", "done", "cb"} {
 		x, err := v.Get(k)
 		if err != nil {
-			return completion{}, false, err
+			return agen.Completion{}, false, err
 		}
 		got[i] = x
 	}
 	if err := m.u.nextTick(got[2]); err != nil {
-		return completion{}, false, err
+		return agen.Completion{}, false, err
 	}
 	if got[1].ToBoolean() {
-		return normal(js.Value{}), false, nil
+		return agen.Normal(js.Value{}), false, nil
 	}
-	signal := field0(g, sgSignal)
+	signal := agen.Field(g, sgSignal)
 	aborted, err := signal.Get("aborted")
 	if err != nil {
-		return completion{}, false, err
+		return agen.Completion{}, false, err
 	}
 	if aborted.ToBoolean() {
 		reason, err := signal.Get("reason")
 		if err != nil {
-			return completion{}, false, err
+			return agen.Completion{}, false, err
 		}
 		opts, err := literal(m.r, "cause", reason)
 		if err != nil {
-			return completion{}, false, err
+			return agen.Completion{}, false, err
 		}
 		e, err := r.New(m.abortError, js.Value{}, opts)
 		if err != nil {
-			return completion{}, false, err
+			return agen.Completion{}, false, err
 		}
-		return throwing(e), false, nil
+		return agen.Throwing(e), false, nil
 	}
 	p, err := r.NewPendingPromise()
 	if err != nil {
-		return completion{}, false, err
+		return agen.Completion{}, false, err
 	}
 	if err := setFields(g, field{sgPromise, p}, field{sgResolve, p}); err != nil {
-		return completion{}, false, err
+		return agen.Completion{}, false, err
 	}
-	return normal(got[0]), true, nil
+	return agen.Normal(got[0]), true, nil
 }
 
 // _duplexify
@@ -1391,7 +1392,7 @@ func (m *composeMod) eosSide(st js.Value, side int, err js.Value) error {
 		return e
 	}
 	if err.ToBoolean() {
-		if e := m.d.destroyer(field0(st, pdTail), err); e != nil {
+		if e := m.d.destroyer(agen.Field(st, pdTail), err); e != nil {
 			return e
 		}
 	}

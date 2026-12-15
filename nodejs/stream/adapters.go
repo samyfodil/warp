@@ -3,6 +3,7 @@ package stream
 import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/internal/agen"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodeutil"
 	"github.com/samyfodil/warp/nodejs/webstreams"
@@ -15,7 +16,7 @@ import (
 type adaptersMod struct {
 	r  *js.Runtime
 	u  *utils
-	a  *asyncMachines
+	a  *agen.Machines
 	d  *destroyMod
 	rm *readableMod
 	wm *writableMod
@@ -127,7 +128,7 @@ func newAdapters(r *js.Runtime) (*adaptersMod, error) {
 	if m.u, err = utilsOf(r); err != nil {
 		return nil, err
 	}
-	if m.a, err = machinesOf(r); err != nil {
+	if m.a, err = agen.Of(r); err != nil {
 		return nil, err
 	}
 	if m.d, err = destroyOf(r); err != nil {
@@ -269,7 +270,7 @@ func (m *adaptersMod) functions() error {
 		{&m.finalDone, "", 3, m.finalDoneCall},
 		{&m.readOK, "", 2, m.readOKCall},
 		{&m.readErr, "", 2, func(c js.FunctionCall) (js.Value, error) {
-			return js.Value{}, m.d.destroyer(field0(c.Argument(0), nsStream), c.Argument(1))
+			return js.Value{}, m.d.destroyer(agen.Field(c.Argument(0), nsStream), c.Argument(1))
 		}},
 		{&m.destroyDone, "", 4, func(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, m.destroyed(c.Argument(1), c.Argument(2))
@@ -312,7 +313,7 @@ func (m *adaptersMod) templates() error {
 		}},
 		{&m.twWrite, "write", 1, m.twWriteCall},
 		{&m.twAbort, "abort", 1, func(c js.FunctionCall) (js.Value, error) {
-			return js.Value{}, m.d.destroyer(field0(c.Data, twStream), c.Argument(0))
+			return js.Value{}, m.d.destroyer(agen.Field(c.Data, twStream), c.Argument(0))
 		}},
 		{&m.twClose, "close", 0, m.twCloseCall},
 		{&m.twClearBP, "", 0, func(c js.FunctionCall) (js.Value, error) {
@@ -324,14 +325,14 @@ func (m *adaptersMod) templates() error {
 			return js.Value{}, c.Data.SetInternalField(trController, c.Argument(0))
 		}},
 		{&m.trPull, "pull", 0, func(c js.FunctionCall) (js.Value, error) {
-			_, err := invokeOn(field0(c.Data, trStream), "resume")
+			_, err := invokeOn(agen.Field(c.Data, trStream), "resume")
 			return js.Value{}, err
 		}},
 		{&m.trCancel, "cancel", 1, func(c js.FunctionCall) (js.Value, error) {
 			if err := setFlag(c.Data, trFlags, trfCanceled, true); err != nil {
 				return js.Value{}, err
 			}
-			return js.Value{}, m.d.destroyer(field0(c.Data, trStream), c.Argument(0))
+			return js.Value{}, m.d.destroyer(agen.Field(c.Data, trStream), c.Argument(0))
 		}},
 		{&m.nsWritev, "writev", 2, m.nsWritevCall},
 		{&m.nsWrite, "write", 3, m.nsWriteCall},
@@ -349,7 +350,7 @@ func (m *adaptersMod) templates() error {
 			return js.Value{}, c.Data.SetInternalField(sbController, c.Argument(0))
 		}},
 		{&m.sbPull, "pull", 0, func(c js.FunctionCall) (js.Value, error) {
-			_, err := invokeOn(field0(c.Data, sbHandle), "readStart")
+			_, err := invokeOn(agen.Field(c.Data, sbHandle), "readStart")
 			return js.Value{}, err
 		}},
 		{&m.sbCancel, "cancel", 0, m.sbCancelCall},
@@ -542,11 +543,11 @@ func (m *adaptersMod) destroyed(e, callback js.Value) error {
 	if err == nil {
 		return nil
 	}
-	c, err := thrown(err)
+	c, err := agen.Thrown(err)
 	if err != nil {
 		return err
 	}
-	return m.u.nextTick(m.thrower, c.v)
+	return m.u.nextTick(m.thrower, c.Value)
 }
 
 // Writable.toWeb
@@ -654,7 +655,7 @@ func (m *adaptersMod) addMethods(o, st js.Value, kv ...any) error {
 }
 
 func (m *adaptersMod) twDrainCall(c js.FunctionCall) (js.Value, error) {
-	if bp := field0(c.Data, twBackpressure); !bp.IsUndefined() {
+	if bp := agen.Field(c.Data, twBackpressure); !bp.IsUndefined() {
 		return js.Value{}, m.r.ResolvePromise(bp, js.Value{})
 	}
 	return js.Value{}, nil
@@ -668,15 +669,15 @@ func (m *adaptersMod) twFinishedCall(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if _, err := field0(st, twCleanup).Call(js.Value{}); err != nil {
+	if _, err := agen.Field(st, twCleanup).Call(js.Value{}); err != nil {
 		return js.Value{}, err
 	}
-	if _, err := invokeOn(field0(st, twStream), "on", m.u.name("error"), m.nop); err != nil {
+	if _, err := invokeOn(agen.Field(st, twStream), "on", m.u.name("error"), m.nop); err != nil {
 		return js.Value{}, err
 	}
-	closed := field0(st, twClosed)
+	closed := agen.Field(st, twClosed)
 	if !e.IsNullish() {
-		if bp := field0(st, twBackpressure); !bp.IsUndefined() {
+		if bp := agen.Field(st, twBackpressure); !bp.IsUndefined() {
 			if err := r.RejectPromise(bp, e); err != nil {
 				return js.Value{}, err
 			}
@@ -689,7 +690,7 @@ func (m *adaptersMod) twFinishedCall(c js.FunctionCall) (js.Value, error) {
 				return js.Value{}, err
 			}
 		}
-		if err := m.callOn(field0(st, twController), "error", e); err != nil {
+		if err := m.callOn(agen.Field(st, twController), "error", e); err != nil {
 			return js.Value{}, err
 		}
 		return js.Value{}, st.SetInternalField(twController, js.Value{})
@@ -700,7 +701,7 @@ func (m *adaptersMod) twFinishedCall(c js.FunctionCall) (js.Value, error) {
 		}
 		return js.Value{}, st.SetInternalField(twClosed, js.Value{})
 	}
-	ctl := field0(st, twController)
+	ctl := agen.Field(st, twController)
 	if ctl.IsNullish() {
 		return js.Value{}, m.callOn(ctl, "error")
 	}
@@ -717,7 +718,7 @@ func (m *adaptersMod) twFinishedCall(c js.FunctionCall) (js.Value, error) {
 // twWriteCall is the sink's write: it waits for 'drain' when the node stream wants it.
 func (m *adaptersMod) twWriteCall(c js.FunctionCall) (js.Value, error) {
 	st := c.Data
-	sw := field0(st, twStream)
+	sw := agen.Field(st, twStream)
 	need, err := sw.Get("writableNeedDrain")
 	if err != nil {
 		return js.Value{}, err
@@ -744,8 +745,8 @@ func (m *adaptersMod) twWriteCall(c js.FunctionCall) (js.Value, error) {
 
 func (m *adaptersMod) twCloseCall(c js.FunctionCall) (js.Value, error) {
 	st := c.Data
-	sw := field0(st, twStream)
-	if field0(st, twClosed).IsUndefined() {
+	sw := agen.Field(st, twStream)
+	if agen.Field(st, twClosed).IsUndefined() {
 		ended, err := m.u.is(func() bool { t := m.u.isWritableEnded(sw); return t.ok && t.v })
 		if err != nil {
 			return js.Value{}, err
@@ -877,7 +878,7 @@ func (m *adaptersMod) trDataCall(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	ctl := field0(st, trController)
+	ctl := agen.Field(st, trController)
 	if err := m.callOn(ctl, "enqueue", chunk); err != nil {
 		return js.Value{}, err
 	}
@@ -888,7 +889,7 @@ func (m *adaptersMod) trDataCall(c js.FunctionCall) (js.Value, error) {
 	if n, err := ds.ToNumber(); err != nil {
 		return js.Value{}, err
 	} else if n <= 0 {
-		_, err = invokeOn(field0(st, trStream), "pause")
+		_, err = invokeOn(agen.Field(st, trStream), "pause")
 		return js.Value{}, err
 	}
 	return js.Value{}, nil
@@ -900,13 +901,13 @@ func (m *adaptersMod) trFinishedCall(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if _, err := field0(st, trCleanup).Call(js.Value{}); err != nil {
+	if _, err := agen.Field(st, trCleanup).Call(js.Value{}); err != nil {
 		return js.Value{}, err
 	}
-	if _, err := invokeOn(field0(st, trStream), "on", m.u.name("error"), m.nop); err != nil {
+	if _, err := invokeOn(agen.Field(st, trStream), "on", m.u.name("error"), m.nop); err != nil {
 		return js.Value{}, err
 	}
-	ctl := field0(st, trController)
+	ctl := agen.Field(st, trController)
 	if e.ToBoolean() {
 		return js.Value{}, m.callOn(ctl, "error", e)
 	}
@@ -1112,7 +1113,7 @@ func (m *adaptersMod) wClosedOKCall(c js.FunctionCall) (js.Value, error) {
 	if err := setFlag(st, nsFlags, nsfWritableClosed, true); err != nil {
 		return js.Value{}, err
 	}
-	stream := field0(st, nsStream)
+	stream := agen.Field(st, nsStream)
 	ended, err := m.u.is(func() bool { t := m.u.isWritableEnded(stream); return t.ok && t.v })
 	if err != nil || ended {
 		return js.Value{}, err
@@ -1129,12 +1130,12 @@ func (m *adaptersMod) closedErrCall(c js.FunctionCall) (js.Value, error) {
 	if err := setFlag(st, nsFlags, nsfWritableClosed|nsfReadableClosed, true); err != nil {
 		return js.Value{}, err
 	}
-	return js.Value{}, m.d.destroyer(field0(st, nsStream), c.Argument(1))
+	return js.Value{}, m.d.destroyer(agen.Field(st, nsStream), c.Argument(1))
 }
 
 func (m *adaptersMod) nsWritevCall(c js.FunctionCall) (js.Value, error) {
 	st := c.Data
-	ready, err := field0(st, nsWriter).Get("ready")
+	ready, err := agen.Field(st, nsWriter).Get("ready")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1145,7 +1146,7 @@ func (m *adaptersMod) nsWritevCall(c js.FunctionCall) (js.Value, error) {
 // writevReadyCall writes the chunks once the writer is ready (state, callback, chunks).
 func (m *adaptersMod) writevReadyCall(c js.FunctionCall) (js.Value, error) {
 	st := c.Argument(0)
-	mapFn := field0(st, nsWriteChunk)
+	mapFn := agen.Field(st, nsWriteChunk)
 	if mapFn.IsUndefined() {
 		var err error
 		if mapFn, err = m.nsWriteChunk.New(st); err != nil {
@@ -1167,7 +1168,7 @@ func (m *adaptersMod) nsWriteChunkCall(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	return invokeOn(field0(c.Data, nsWriter), "write", chunk)
+	return invokeOn(agen.Field(c.Data, nsWriter), "write", chunk)
 }
 
 // writevDoneCall is writev's done (state, callback, chunks, error): the errors among the writes'
@@ -1200,14 +1201,14 @@ func (m *adaptersMod) calledBack(st, callback, e js.Value, later bool) error {
 	if err == nil {
 		return nil
 	}
-	c, err := thrown(err)
+	c, err := agen.Thrown(err)
 	if err != nil {
 		return err
 	}
 	if later {
-		return m.u.nextTick(m.destroyLater, field0(st, nsStream), c.v)
+		return m.u.nextTick(m.destroyLater, agen.Field(st, nsStream), c.Value)
 	}
-	return m.d.destroyer(field0(st, nsStream), c.v)
+	return m.d.destroyer(agen.Field(st, nsStream), c.Value)
 }
 
 func (m *adaptersMod) nsWriteCall(c js.FunctionCall) (js.Value, error) {
@@ -1238,7 +1239,7 @@ func (m *adaptersMod) nsWriteCall(c js.FunctionCall) (js.Value, error) {
 			}
 		}
 	}
-	ready, err := field0(st, nsWriter).Get("ready")
+	ready, err := agen.Field(st, nsWriter).Get("ready")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1249,7 +1250,7 @@ func (m *adaptersMod) nsWriteCall(c js.FunctionCall) (js.Value, error) {
 // writeReadyCall writes the chunk once the writer is ready (state, callback, chunk).
 func (m *adaptersMod) writeReadyCall(c js.FunctionCall) (js.Value, error) {
 	st := c.Argument(0)
-	p, err := invokeOn(field0(st, nsWriter), "write", c.Argument(2))
+	p, err := invokeOn(agen.Field(st, nsWriter), "write", c.Argument(2))
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1265,7 +1266,7 @@ func (m *adaptersMod) nsFinalCall(c js.FunctionCall) (js.Value, error) {
 	if flagsOf(st, nsFlags)&nsfWritableClosed != 0 {
 		return js.Value{}, nil
 	}
-	p, err := invokeOn(field0(st, nsWriter), "close")
+	p, err := invokeOn(agen.Field(st, nsWriter), "close")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1279,7 +1280,7 @@ func (m *adaptersMod) finalDoneCall(c js.FunctionCall) (js.Value, error) {
 
 func (m *adaptersMod) nsReadCall(c js.FunctionCall) (js.Value, error) {
 	st := c.Data
-	p, err := invokeOn(field0(st, nsReader), "read")
+	p, err := invokeOn(agen.Field(st, nsReader), "read")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1300,7 +1301,7 @@ func (m *adaptersMod) readOKCall(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	_, err = invokeOn(field0(c.Argument(0), nsStream), "push", v)
+	_, err = invokeOn(agen.Field(c.Argument(0), nsStream), "push", v)
 	return js.Value{}, err
 }
 
@@ -1310,7 +1311,7 @@ func (m *adaptersMod) fwDestroyCall(c js.FunctionCall) (js.Value, error) {
 	if flagsOf(st, nsFlags)&nsfWritableClosed != 0 {
 		return js.Value{}, m.destroyed(e, cb)
 	}
-	writer := field0(st, nsWriter)
+	writer := agen.Field(st, nsWriter)
 	var p js.Value
 	var err error
 	if !e.IsNullish() {
@@ -1330,7 +1331,7 @@ func (m *adaptersMod) frDestroyCall(c js.FunctionCall) (js.Value, error) {
 	if flagsOf(st, nsFlags)&nsfReadableClosed != 0 {
 		return js.Value{}, m.destroyed(e, cb)
 	}
-	p, err := invokeOn(field0(st, nsReader), "cancel", e)
+	p, err := invokeOn(agen.Field(st, nsReader), "cancel", e)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1346,11 +1347,11 @@ func (m *adaptersMod) dfDestroyCall(c js.FunctionCall) (js.Value, error) {
 	if f&nsfWritableClosed != 0 && f&nsfReadableClosed != 0 {
 		return js.Value{}, m.destroyed(e, cb)
 	}
-	pw, err := m.closeSide(st, nsfWritableClosed, field0(st, nsWriter), "abort", e)
+	pw, err := m.closeSide(st, nsfWritableClosed, agen.Field(st, nsWriter), "abort", e)
 	if err != nil {
 		return js.Value{}, err
 	}
-	pr, err := m.closeSide(st, nsfReadableClosed, field0(st, nsReader), "cancel", e)
+	pr, err := m.closeSide(st, nsfReadableClosed, agen.Field(st, nsReader), "cancel", e)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1377,17 +1378,17 @@ func (m *adaptersMod) closeSide(st js.Value, closed int, side js.Value, method s
 		return p, r.ResolvePromise(p, js.Value{})
 	}
 	rejectWith := func(err error) (js.Value, error) {
-		c, err := thrown(err)
+		c, err := agen.Thrown(err)
 		if err != nil {
 			return js.Value{}, err
 		}
-		return p, r.RejectPromise(p, c.v)
+		return p, r.RejectPromise(p, c.Value)
 	}
 	v, err := invokeOn(side, method, e)
 	if err != nil {
 		return rejectWith(err)
 	}
-	q, err := m.a.promiseResolve(v)
+	q, err := m.a.PromiseResolve(v)
 	if err != nil {
 		return rejectWith(err)
 	}
@@ -1546,7 +1547,7 @@ func (m *adaptersMod) sbWriteCall(c js.FunctionCall) (js.Value, error) {
 	st, chunk, ctl := c.Data, c.Argument(0), c.Argument(1)
 	var p js.Value
 	var err error
-	if cur := field0(st, sbCurrent); !cur.IsUndefined() {
+	if cur := agen.Field(st, sbCurrent); !cur.IsUndefined() {
 		p, err = m.then(cur, m.sbWriteNext, m.sbWriteErr, st, chunk, ctl)
 	} else {
 		p, err = m.doWrite(st, chunk, ctl)
@@ -1560,7 +1561,7 @@ func (m *adaptersMod) sbWriteCall(c js.FunctionCall) (js.Value, error) {
 // doWrite is one write through a WriteWrap: settled now unless the write went async, when its
 // oncomplete settles it.
 func (m *adaptersMod) doWrite(st, chunk, ctl js.Value) (js.Value, error) {
-	r, sb, handle := m.r, m.sb, field0(st, sbHandle)
+	r, sb, handle := m.r, m.sb, agen.Field(st, sbHandle)
 	pwr, err := m.withResolvers.Call(js.Value{})
 	if err != nil {
 		return js.Value{}, err
@@ -1598,11 +1599,11 @@ func (m *adaptersMod) doWrite(st, chunk, ctl js.Value) (js.Value, error) {
 		return req.Set("async", r.Bool(async.ToBoolean()))
 	}()
 	if err != nil {
-		c, err := thrown(err)
+		c, err := agen.Thrown(err)
 		if err != nil {
 			return js.Value{}, err
 		}
-		if _, err := invokeOn(pwr, "reject", c.v); err != nil {
+		if _, err := invokeOn(pwr, "reject", c.Value); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -1660,7 +1661,7 @@ func (m *adaptersMod) writeCompleteCall(c js.FunctionCall) (js.Value, error) {
 	return js.Value{}, m.callOn(ctl, "error", e)
 }
 
-// shutdown is a ShutdownWrap through the handle's shutdown, its promise resolved on completion, or
+// shutdown is a ShutdownWrap through the handle's shutdown, its promise resolved on agen.Completion, or
 // at once when the handle reports there is nothing to shut down.
 func (m *adaptersMod) shutdown(handle, pwr js.Value) (js.Value, error) {
 	req, err := m.r.New(m.sb.shutdownWrap)
@@ -1691,7 +1692,7 @@ func (m *adaptersMod) sbCloseCall(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	return m.shutdown(field0(c.Data, sbHandle), pwr)
+	return m.shutdown(agen.Field(c.Data, sbHandle), pwr)
 }
 
 func (m *adaptersMod) readableFromStreamBase(handle, strategy, options js.Value) (js.Value, error) {
@@ -1764,7 +1765,7 @@ func (m *adaptersMod) sbOnreadCall(c js.FunctionCall) (js.Value, error) {
 	if nread.IsNumber() && n == 0 {
 		return js.Value{}, nil
 	}
-	handle, ctl := field0(st, sbHandle), field0(st, sbController)
+	handle, ctl := agen.Field(st, sbHandle), agen.Field(st, sbController)
 	err = func() error {
 		if nread.IsNumber() && n == sb.eof {
 			if err := m.callOn(ctl, "close"); err != nil {
@@ -1773,12 +1774,12 @@ func (m *adaptersMod) sbOnreadCall(c js.FunctionCall) (js.Value, error) {
 			if _, err := invokeOn(handle, "readStop"); err != nil {
 				return err
 			}
-			if _, err := field0(st, sbOndone).Call(js.Value{}); err != nil {
-				c, err := thrown(err)
+			if _, err := agen.Field(st, sbOndone).Call(js.Value{}); err != nil {
+				c, err := agen.Thrown(err)
 				if err != nil {
 					return err
 				}
-				return m.callOn(ctl, "error", c.v)
+				return m.callOn(ctl, "error", c.Value)
 			}
 			return nil
 		}
@@ -1800,11 +1801,11 @@ func (m *adaptersMod) sbOnreadCall(c js.FunctionCall) (js.Value, error) {
 	if err == nil {
 		return js.Value{}, nil
 	}
-	ex, err := thrown(err)
+	ex, err := agen.Thrown(err)
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := m.callOn(ctl, "error", ex.v); err != nil {
+	if err := m.callOn(ctl, "error", ex.Value); err != nil {
 		return js.Value{}, err
 	}
 	_, err = invokeOn(handle, "readStop")
@@ -1817,17 +1818,17 @@ func (m *adaptersMod) sbCancelCall(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if _, err := field0(st, sbOndone).Call(js.Value{}); err != nil {
-		c, err := thrown(err)
+	if _, err := agen.Field(st, sbOndone).Call(js.Value{}); err != nil {
+		c, err := agen.Thrown(err)
 		if err != nil {
 			return js.Value{}, err
 		}
-		if _, err := invokeOn(pwr, "reject", c.v); err != nil {
+		if _, err := invokeOn(pwr, "reject", c.Value); err != nil {
 			return js.Value{}, err
 		}
 		return pwr.Get("promise")
 	}
-	return m.shutdown(field0(st, sbHandle), pwr)
+	return m.shutdown(agen.Field(st, sbHandle), pwr)
 }
 
 func loadAdapters(r *js.Runtime, module js.Value) error {
