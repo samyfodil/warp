@@ -36,6 +36,10 @@ const (
 
 type module struct {
 	art *bytecode.Artifact
+	// realm is the number of the realm the module's code belongs to, once realmKnown; dead is set
+	// when that realm is collected, after which nothing runs or marks the module (realm_collect.go).
+	realm            uint8
+	realmKnown, dead bool
 	// resource is the name the embedder ran or registered the unit under (V8's ScriptOrigin
 	// resource name), which its frames report: stored code keeps the name it was compiled under, and
 	// runs under another. Empty when that is the compiled name.

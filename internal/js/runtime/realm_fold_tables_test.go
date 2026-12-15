@@ -379,6 +379,7 @@ func TestStaleGuardRefCannotMatchAReusedCell(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
+					v.SetHostRoot(0, g) // a realm lives while its global is held
 					tables := v.modules[0]
 					if leg == "new" {
 						if _, err := v.EvalInRealm(g.Ref(), `0`); err != nil {

@@ -685,9 +685,9 @@ func (vm *VM) CodeStatistics() (machine, bytecode, source int) {
 	return vm.nat.CodeBytes(), bytecode, source
 }
 
-// Realms is how many realms this VM runs (V8's native contexts): the main one and every one
-// CreateRealm made.
-func (vm *VM) Realms() int { return 1 + len(vm.realmsByGlobal) }
+// Realms is how many realms this VM runs (V8's native contexts): the main one and every live one
+// CreateRealm made. The main realm joins realmsByGlobal with the first of those.
+func (vm *VM) Realms() int { return max(1, len(vm.realmsByGlobal)) }
 
 func (vm *VM) HeapUsed() uintptr { return vm.mem.Used() }
 

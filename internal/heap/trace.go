@@ -16,6 +16,9 @@ type Tracer struct {
 	// Hook traces an internal cell of tag value.TagGenerator or value.TagArrayBuffer: both need the
 	// runtime's state. Nil means such cells are leaves.
 	Hook func(tag uint8, ref uint32)
+	// FuncCell receives each function cell the mark reaches, for the runtime to note the realm the
+	// function belongs to (a realm is live while any of its functions is). Nil means none is noted.
+	FuncCell func(cell uint32)
 	// Other receives a value of a kind no shared layout describes, for the runtime that owns the kind
 	// to trace. Nil means such values hold no refs.
 	Other func(v value.Value)
@@ -643,6 +646,9 @@ func (t *Tracer) MarkInternalCell(internal uint32) {
 		// with the array filled and its by-value boxes held nowhere else.
 		t.markUpvalBoxes(internal)
 	case value.TagFuncCell:
+		if t.FuncCell != nil && !t.noMark {
+			t.FuncCell(internal)
+		}
 		// A closure's captured environment: the home object and each upvalue box, a cell the closures
 		// and the defining frame share.
 		if home := t.H.ReadU32(internal, value.FuncHomeOff); home != 0 {

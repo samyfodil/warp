@@ -44,6 +44,7 @@ func (vm *VM) beginMarking() bool {
 	}
 	// The censuses describe this mark's live set: the steps add to them, the final pause reconciles.
 	vm.beginCensuses()
+	vm.beginRealmMark(true)
 	vm.mem.BeginMarking()
 	vm.mem.BeginStep()
 	vm.tracer.SetStepping(true)
@@ -75,6 +76,7 @@ func (vm *VM) dropMarking() {
 	vm.mem.DropMarking()
 	vm.tracer.DropWork()
 	vm.beginCensuses()
+	vm.beginRealmMark(false)
 }
 
 // beginCensuses empties what a mark gathers as it goes: the SharedArrayBuffer and external buffer

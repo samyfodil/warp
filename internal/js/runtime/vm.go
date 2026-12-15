@@ -248,6 +248,15 @@ type VM struct {
 	// the caller's env chain, which no longer exists then. runDirectEval saves and restores it.
 	annexBEval map[uint32]bool
 
+	// heldRealms is the numbers of the realms Go code has set aside to run another (holdRealm), which
+	// stay live until restored. realmFreeIDs is the numbers of collected realms, for CreateRealm to
+	// give again. realmSweep is set while a full mark may collect realms: realmLive is then the
+	// realms it found live, and realmReached those a marked function belongs to (realm_collect.go).
+	heldRealms              []uint8
+	realmFreeIDs            []uint8
+	realmSweep              bool
+	realmLive, realmReached [256]bool
+
 	// heap is the shared arena code's view of this VM's memory (docs/56 §7.44): the intern table
 	// and the routines over the shared cell layouts.
 	heap heap.Heap

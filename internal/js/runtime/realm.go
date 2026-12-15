@@ -290,7 +290,9 @@ func (vm *VM) CreateRealm() (value.Value, error) {
 	saved := vm.saveRealm()
 	anchors := len(vm.forOfAnchors)
 	id := realmNoDirect
-	if vm.realms < realmNoDirect-1 {
+	if n := len(vm.realmFreeIDs); n > 0 {
+		id, vm.realmFreeIDs = vm.realmFreeIDs[n-1], vm.realmFreeIDs[:n-1]
+	} else if vm.realms < realmNoDirect-1 {
 		vm.realms++
 		id = vm.realms
 	}
@@ -300,11 +302,13 @@ func (vm *VM) CreateRealm() (value.Value, error) {
 		// a latch would write flag bits into whatever later reuses those cells.
 		vm.forOfAnchors = vm.forOfAnchors[:anchors]
 		vm.loadRealm(&saved)
+		vm.giveBackRealmID(id)
 		return value.Undefined, err
 	}
 	if err := vm.ensureRealmProtoMirror(); err != nil {
 		vm.forOfAnchors = vm.forOfAnchors[:anchors]
 		vm.loadRealm(&saved)
+		vm.giveBackRealmID(id)
 		return value.Undefined, err
 	}
 	created := vm.saveRealm()
@@ -594,6 +598,7 @@ func (vm *VM) calleeRealmSwitch(fn value.Value) (saved *realmFields, swapped boo
 	} else {
 		saved = new(realmFields)
 	}
+	vm.heldRealms = append(vm.heldRealms, vm.realmID)
 	*saved = vm.saveRealm()
 	vm.loadRealm(rf)
 	return saved, true
@@ -605,6 +610,7 @@ func (vm *VM) calleeRealmSwitch(fn value.Value) (saved *realmFields, swapped boo
 //
 //go:noinline
 func (vm *VM) restoreCallerRealm(saved *realmFields) {
+	vm.releaseRealm(saved.realmID)
 	vm.loadRealm(saved)
 	vm.realmFree = append(vm.realmFree, saved)
 }
@@ -651,6 +657,7 @@ func (vm *VM) pushCalleeRealm(frame mem.Ref, fn value.Value) {
 	if swapped {
 		vm.realmSaves = append(vm.realmSaves, realmSave{frame, *saved})
 		vm.realmFree = append(vm.realmFree, saved)
+		vm.releaseRealm(saved.realmID)
 	}
 }
 
@@ -855,10 +862,10 @@ func (vm *VM) EvalInRealmHostDefined(globalRef uint32, name, src string, hostDef
 	if !found {
 		return value.Undefined, false, nil
 	}
-	saved := vm.saveRealm()
+	saved := vm.holdRealm()
 	vm.loadRealm(r)
 	res, err = vm.EvalScriptHostDefined(name, src, hostDefined)
-	vm.loadRealm(&saved)
+	vm.restoreRealm(&saved)
 	return res, true, err
 }
 
@@ -956,9 +963,9 @@ func (vm *VM) InRealm(globalRef uint32, f func() error) (ok bool, err error) {
 	if !found {
 		return false, nil
 	}
-	saved := vm.saveRealm()
+	saved := vm.holdRealm()
 	vm.loadRealm(r)
-	defer vm.loadRealm(&saved)
+	defer vm.restoreRealm(&saved)
 	return true, f()
 }
 
@@ -969,9 +976,9 @@ func (vm *VM) EvalInRealm(globalRef uint32, src string) (value.Value, error) {
 	if !ok {
 		return vm.EvalScript(src)
 	}
-	saved := vm.saveRealm()
+	saved := vm.holdRealm()
 	vm.loadRealm(r)
 	res, err := vm.EvalScript(src)
-	vm.loadRealm(&saved)
+	vm.restoreRealm(&saved)
 	return res, err
 }
