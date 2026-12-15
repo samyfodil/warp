@@ -312,6 +312,49 @@ func (a *api) newStats(s []float64, bigint bool) (js.Value, error) {
 	return o, nil
 }
 
+var statFsFields = []string{"type", "bsize", "blocks", "bfree", "bavail", "files", "ffree"}
+
+// installStatFs makes internal/fs/utils' StatFs class, which statfs results are instances of.
+func (a *api) installStatFs() error {
+	ctor, err := goutil.Class(a.r, "StatFs", len(statFsFields), a.r.NewScopedFunction, func(c js.FunctionCall) (js.Value, error) {
+		for i, f := range statFsFields {
+			if err := c.This.Set(f, c.Argument(i)); err != nil {
+				return js.Value{}, err
+			}
+		}
+		return js.Value{}, nil
+	})
+	if err != nil {
+		return err
+	}
+	proto, err := ctor.Get("prototype")
+	if err != nil {
+		return err
+	}
+	a.statFsProto = proto.Keep()
+	return nil
+}
+
+// newStatFs is getStatFsFromBinding: a StatFs of the binding's seven numbers, BigInts for bigint.
+func (a *api) newStatFs(s []float64, bigint bool) (js.Value, error) {
+	o, err := a.r.NewObjectWithPrototype(a.statFsProto)
+	if err != nil {
+		return js.Value{}, err
+	}
+	for i, f := range statFsFields {
+		v := a.val(s[i])
+		if bigint {
+			if v, err = a.r.NewBigInt(new(big.Int).SetUint64(uint64(s[i]))); err != nil {
+				return js.Value{}, err
+			}
+		}
+		if err := o.Set(f, v); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return o, nil
+}
+
 func (a *api) installDirent() error {
 	r := a.r
 	kType, err := r.NewSymbol("type")

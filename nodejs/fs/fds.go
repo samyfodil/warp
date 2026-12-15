@@ -96,14 +96,18 @@ func (b *binding) readAllFD(fd int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return readAllFile(d.File)
+	return readAllFile(d.File, false)
 }
 
-// readAllFile reads f to its end: in one read of its size when it is a regular file.
-func readAllFile(f hostos.File) ([]byte, error) {
+// readAllFile reads f to its end: in one read of its size when it is a regular file, which with
+// limit must be at most kIoMaxLength bytes (node's ERR_FS_FILE_TOO_LARGE).
+func readAllFile(f hostos.File, limit bool) ([]byte, error) {
 	var size int64
 	if fi, err := f.Stat(); err == nil && fi.Mode().IsRegular() {
 		size = fi.Size()
+	}
+	if limit && size > kIoMaxLength {
+		return nil, fileTooLarge(size)
 	}
 	return readAll(f.Read, size)
 }
@@ -182,6 +186,75 @@ func (b *binding) fchmodFD(fd int, mode int64) error {
 		}
 	}
 	return syscall.ENOSYS
+}
+
+// fchownFD is the host's fchown(2) of the descriptor; on Windows nothing, as libuv's fs__fchown.
+func (b *binding) fchownFD(fd, uid, gid int) error {
+	d, err := b.st.Get(fd)
+	if err != nil || isWindows {
+		return err
+	}
+	if o, ok := b.st.Host.Proc.(hostos.FdOwner); ok {
+		if hfd, ok := d.HostFd(); ok {
+			return o.Fchown(hfd, uid, gid)
+		}
+	}
+	if c, ok := d.File.(interface{ Chown(uid, gid int) error }); ok {
+		return c.Chown(uid, gid)
+	}
+	return syscall.ENOSYS
+}
+
+// fdatasyncFD is the host's fdatasync(2), else the file's Sync, as libuv falls back to fsync where
+// the system has no fdatasync (macOS's F_FULLFSYNC).
+func (b *binding) fdatasyncFD(fd int) error {
+	d, err := b.st.Get(fd)
+	if err != nil {
+		return err
+	}
+	if s, ok := b.st.Host.Proc.(hostos.DataSyncer); ok {
+		if hfd, ok := d.HostFd(); ok {
+			if err := s.Fdatasync(hfd); err != syscall.ENOSYS {
+				return err
+			}
+		}
+	}
+	return d.File.Sync()
+}
+
+func (b *binding) lutimes(path string, atime, mtime time.Time) error {
+	p, err := b.st.Abs(path)
+	if err != nil {
+		return err
+	}
+	l, ok := b.st.Host.FS.(hostos.Lutimeser)
+	if !ok {
+		return syscall.ENOSYS
+	}
+	return l.Lutimes(p, atime, mtime)
+}
+
+// statfs is libuv's uv_fs_statfs: f_type, f_bsize, f_blocks, f_bfree, f_bavail, f_files, f_ffree of
+// statfs(2), whose f_bsize macOS's statvfs reports as its fragment size.
+func (b *binding) statfs(path string) ([]float64, error) {
+	p, err := b.st.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	s, ok := b.st.Host.FS.(hostos.StatFSer)
+	if !ok {
+		return nil, syscall.ENOSYS
+	}
+	st, err := s.StatFS(p)
+	if err != nil {
+		return nil, err
+	}
+	bsize := st.Bsize
+	if runtime.GOOS == "darwin" {
+		bsize = st.Frsize
+	}
+	return []float64{float64(st.Type), float64(bsize), float64(st.Blocks), float64(st.Bfree), float64(st.Bavail),
+		float64(st.Files), float64(st.Ffree)}, nil
 }
 
 func (b *binding) ftruncateFD(fd int, size int64) error {

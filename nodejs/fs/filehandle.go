@@ -3,52 +3,54 @@ package fs
 import (
 	stderrors "errors"
 	"math"
+	"strconv"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/agen"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	"github.com/samyfodil/warp/nodejs/internal/streambase"
+	"github.com/samyfodil/warp/nodejs/internal/warning"
 )
 
-// FileHandle (lib/internal/fs/promises.js), an EventEmitter. Its state is in internal fields, as
-// node's is in the native FileHandle the JS class wraps.
-const (
-	fhFd = iota
-	fhClosePromise
-	fhRefs
-	fhCloseResolve
-	fhCloseReject
-	fhLocked
-	fhFields
-)
+// FileHandle (lib/internal/fs/promises.js) is an EventEmitter whose state is in symbol-keyed
+// properties, as node's is: the native handle (kHandle), its descriptor (kFd, -1 from the close
+// on), the references its operations hold (kRefs) and the close under way (kClosePromise). The
+// native handle is node_file.cc's FileHandle (nativeHandle).
 
-// promiseCtor is the global Promise.
-func (a *api) promiseCtor() (js.Value, error) {
+type fhKeys struct {
+	kHandle, kFd, kRefs, kClosePromise, kCloseResolve, kCloseReject, kLocked, kRef, kUnref js.Value
+	kTransfer, kTransferList, kDeserialize, transferMode                                   js.Value
+}
+
+// fhState is what FileHandle makes once.
+type fhState struct {
+	keys                   fhKeys
+	native, closeReq       js.Value // the native handle's prototype; a close request's
+	closeDone, finally     js.Value // (p, err) settling a close's promise; SafePromisePrototypeFinally
+	closeT, executorT      *js.FunctionTemplate
+	clearCloseT, clearAllT *js.FunctionTemplate
+	gcWarnT, gcFailT       *js.FunctionTemplate
+	gcWarned               bool // DEP0137 went out
+	m                      *agen.Machines
+	kFsCall, kReadFH       int
+	kWriteFH, kPathOp      int
+
+	symIterator, symAsyncIterator        js.Value
+	arrayPush, arrayJoin                 js.Value // the primordials
+	bufferCtor, bufferFrom, bufferConcat js.Value
+	stringDecoder                        js.Value // made on first use
+}
+
+// promiseStatic is Promise[method](v).
+func (a *api) promiseStatic(method string, v js.Value) (js.Value, error) {
 	g, err := a.r.GlobalObject()
 	if err != nil {
 		return js.Value{}, err
 	}
-	return g.Get("Promise")
-}
-
-// newPromise is new Promise((resolve, reject) => ...), handing out resolve and reject.
-func (a *api) newPromise() (p, resolve, reject js.Value, err error) {
-	ctor, err := a.promiseCtor()
-	if err != nil {
-		return
-	}
-	exec, err := a.r.NewScopedFunction("", func(c js.FunctionCall) (js.Value, error) {
-		resolve, reject = c.Argument(0).Keep(), c.Argument(1).Keep()
-		return js.Value{}, nil
-	})
-	if err != nil {
-		return
-	}
-	p, err = a.r.New(ctor, exec)
-	return
-}
-
-func (a *api) promiseStatic(method string, v js.Value) (js.Value, error) {
-	ctor, err := a.promiseCtor()
+	ctor, err := g.Get("Promise")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -59,41 +61,53 @@ func (a *api) promiseStatic(method string, v js.Value) (js.Value, error) {
 	return f.Call(ctor, v)
 }
 
-// async settles a promise with what fn returns, as an async function's: an exception rejects it.
+// async is an async function's promise of what fn returns: a thrown exception rejects it, and a
+// returned thenable is adopted.
 func (a *api) async(fn func() (js.Value, error)) (js.Value, error) {
+	p, err := a.r.NewPendingPromise()
+	if err != nil {
+		return js.Value{}, err
+	}
 	v, err := fn()
 	if err != nil {
 		var ex *js.Exception
-		if stderrors.As(err, &ex) {
-			return a.promiseStatic("reject", ex.Value())
+		if !stderrors.As(err, &ex) {
+			return js.Value{}, err
 		}
-		return js.Value{}, err
+		return p, a.r.RejectPromise(p, ex.Value())
 	}
-	return a.promiseStatic("resolve", v)
+	return p, a.r.ResolvePromise(p, v)
 }
 
 // promised runs binding op name off the loop, a promise of pick(result).
 func (a *api) promised(name string, pick func(res any) (js.Value, error), args ...any) (js.Value, error) {
-	p, resolve, reject, err := a.newPromise()
+	p, err := a.r.NewPendingPromise()
 	if err != nil {
 		return js.Value{}, err
 	}
+	kept := p.Keep()
 	_, err = a.run(name, func(res any, werr error) error {
 		if werr != nil {
 			e, err := a.errValue(werr)
 			if err != nil {
 				return err
 			}
-			return call(reject, e)
+			return a.r.RejectPromise(kept, e)
 		}
 		v, err := pick(res)
 		if err != nil {
+			var ex *js.Exception
+			if stderrors.As(err, &ex) {
+				return a.r.RejectPromise(kept, ex.Value())
+			}
 			return err
 		}
-		return call(resolve, v)
+		return a.r.ResolvePromise(kept, v)
 	}, args...)
 	return p, err
 }
+
+func (a *api) none(any) (js.Value, error) { return js.Value{}, nil }
 
 // count is a read or write's result: n || 0.
 func (a *api) count(res any) (js.Value, error) {
@@ -104,80 +118,410 @@ func (a *api) count(res any) (js.Value, error) {
 	return v, nil
 }
 
-// promisify is node's call(fn, args): fn, a callback-API function, called with args and a callback
-// settling the promise with its first value.
-func (a *api) promisify(fn js.Func, args []js.Value) (js.Value, error) {
-	p, resolve, reject, err := a.newPromise()
+// rejected is the promise an async function's body that threw err returns.
+func (a *api) rejected(err error) (js.Value, error) {
+	var ex *js.Exception
+	if !stderrors.As(err, &ex) {
+		return js.Value{}, err
+	}
+	return a.promiseStatic("reject", ex.Value())
+}
+
+// result is { __proto__: null, <countName>: n, <bufName>: buf }.
+func (a *api) result(countName string, n js.Value, bufName string, buf js.Value) (js.Value, error) {
+	o, err := a.r.NewObjectWithPrototype(a.null())
 	if err != nil {
 		return js.Value{}, err
 	}
-	cb, err := a.r.NewScopedFunction("", func(c js.FunctionCall) (js.Value, error) {
-		if e := c.Argument(0); e.ToBoolean() {
-			return js.Value{}, call(reject, e)
+	if err := o.Set(countName, n); err != nil {
+		return js.Value{}, err
+	}
+	return o, o.Set(bufName, buf)
+}
+
+// isFileHandle is v instanceof FileHandle.
+func (a *api) isFileHandle(v js.Value) (bool, error) {
+	if !v.IsObject() {
+		return false, nil
+	}
+	return a.r.InstanceOf(v, a.fileHandle)
+}
+
+// newFileHandle is new FileHandle(native).
+func (a *api) newFileHandle(native js.Value) (js.Value, error) {
+	return a.r.New(a.fileHandle, native)
+}
+
+// invokeKey is o[key]().
+func (a *api) invokeKey(o, key js.Value) error {
+	f, err := o.GetKey(key)
+	if err != nil {
+		return err
+	}
+	_, err = f.Call(o)
+	return err
+}
+
+// ── the native handle ───────────────────────────────────────────────────────────────────────────
+
+// nativeHandle is node_file.cc's FileHandle: the binding's descriptor until it is closed or released,
+// an async resource (FILEHANDLE) until its object is collected, which closes a descriptor the
+// program left open.
+type nativeHandle struct {
+	fd              int
+	closing, closed bool
+	wrap            *eventloop.AsyncWrap
+}
+
+// AsyncWrap is the handle's async resource, for AsyncWrap.prototype's methods.
+func (h *nativeHandle) AsyncWrap() *eventloop.AsyncWrap { return h.wrap }
+
+// fhClosing is the native handle's kClosingPromiseSlot: the promise of its close, from the close
+// on.
+var fhClosing = js.NewPrivate("filehandle_closing_promise")
+
+func (a *api) nativeOf(v js.Value) (*nativeHandle, error) {
+	if d, ok := a.r.HostData(v); ok {
+		if h, ok := d.(*nativeHandle); ok {
+			return h, nil
 		}
-		return js.Value{}, call(resolve, c.Argument(1))
+	}
+	return nil, a.r.ThrowTypeError("Illegal invocation")
+}
+
+// installNativeHandle makes the native FileHandle's class and its close request's, on
+// AsyncWrap.prototype as node's are; the handle's own methods come before its constructor, as a
+// template's prototype has them.
+func (a *api) installNativeHandle() error {
+	r, s := a.r, a.fh
+	asyncProto, err := streambase.AsyncWrapPrototype(r)
+	if err != nil {
+		return err
+	}
+	illegal := func(js.FunctionCall) (js.Value, error) { return js.Value{}, r.ThrowTypeError("Illegal constructor") }
+	ctor, err := goutil.Class(r, "FileHandle", 0, r.NewScopedFunction, illegal)
+	if err != nil {
+		return err
+	}
+	proto, err := ctor.Get("prototype")
+	if err != nil {
+		return err
+	}
+	if err := proto.SetPrototype(asyncProto); err != nil {
+		return err
+	}
+	if err := proto.Delete("constructor"); err != nil {
+		return err
+	}
+	for _, m := range []struct {
+		name string
+		fn   func(h *nativeHandle, this js.Value) (js.Value, error)
+	}{
+		{"close", a.nativeClose},
+		{"releaseFD", func(h *nativeHandle, _ js.Value) (js.Value, error) {
+			h.closing, h.closed, h.fd = false, true, -1
+			return js.Value{}, nil
+		}},
+	} {
+		fn := m.fn
+		f, err := r.NewScopedMethod(m.name, 0, func(c js.FunctionCall) (js.Value, error) {
+			h, err := a.nativeOf(c.This)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return fn(h, c.This)
+		})
+		if err != nil {
+			return err
+		}
+		if err := proto.DefineDataProperty(m.name, f, true, false, true); err != nil {
+			return err
+		}
+	}
+	getFd, err := r.NewScopedMethod("get fd", 0, func(c js.FunctionCall) (js.Value, error) {
+		h, err := a.nativeOf(c.This)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return a.val(h.fd), nil
 	})
 	if err != nil {
+		return err
+	}
+	if err := proto.DefineAccessorProperty("fd", getFd, js.Value{}, false, true); err != nil {
+		return err
+	}
+	if err := proto.DefineDataProperty("constructor", ctor, true, false, true); err != nil {
+		return err
+	}
+	s.native = proto.Keep()
+
+	reqCtor, err := goutil.Class(r, "FileHandleCloseReq", 0, r.NewScopedFunction, illegal)
+	if err != nil {
+		return err
+	}
+	if s.closeReq, err = reqCtor.Get("prototype"); err != nil {
+		return err
+	}
+	if err := s.closeReq.SetPrototype(asyncProto); err != nil {
+		return err
+	}
+	s.closeReq = s.closeReq.Keep()
+	closeDone, err := r.NewScopedMethod("", 2, func(c js.FunctionCall) (js.Value, error) {
+		if e := c.Argument(1); !e.IsUndefined() {
+			return js.Value{}, r.RejectPromise(c.Argument(0), e)
+		}
+		return js.Value{}, r.ResolvePromise(c.Argument(0), js.Value{})
+	})
+	if err != nil {
+		return err
+	}
+	s.closeDone = closeDone.Keep()
+	if s.gcWarnT, err = r.NewFunctionTemplate("", 0, a.gcWarning); err != nil {
+		return err
+	}
+	s.gcFailT, err = r.NewFunctionTemplate("", 0, func(c js.FunctionCall) (js.Value, error) {
+		e, err := c.Data.GetIndex(0)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return js.Value{}, r.Throw(e)
+	})
+	return err
+}
+
+// newNativeHandle is the native handle of fd, an open descriptor of the binding's.
+func (a *api) newNativeHandle(fd int) (js.Value, error) {
+	h := &nativeHandle{fd: fd}
+	obj, err := a.r.NewHostObject(a.fh.native, h)
+	if err != nil {
 		return js.Value{}, err
 	}
-	full := append(append(make([]js.Value, 0, len(args)+1), args...), cb)
-	if _, err := fn(js.FunctionCall{Arguments: full}); err != nil {
-		var ex *js.Exception
-		if !stderrors.As(err, &ex) {
-			return js.Value{}, err
-		}
-		if err := call(reject, ex.Value()); err != nil {
-			return js.Value{}, err
-		}
+	loop := eventloop.Get(a.r)
+	if loop == nil {
+		return obj, nil
 	}
-	return p, nil
+	if h.wrap, err = loop.NewAsyncWrap(obj, eventloop.Provider("FILEHANDLE")); err != nil {
+		return js.Value{}, err
+	}
+	h.wrap.MakeWeak()
+	return obj, loop.OnCollect(obj, func() error { return a.collectHandle(loop, h) })
 }
 
-func (a *api) field(this js.Value, i int) (js.Value, error) {
-	if !this.IsObject() || this.InternalFieldCount() != fhFields {
-		return js.Value{}, a.r.ThrowTypeError("Illegal invocation")
+// nativeClose is FileHandle::ClosePromise: the descriptor closed off the loop by a close request
+// (FILEHANDLECLOSEREQ), whose callback scope settles the promise; a second call has the first's
+// promise.
+func (a *api) nativeClose(h *nativeHandle, this js.Value) (js.Value, error) {
+	r := a.r
+	if p, err := this.GetPrivate(fhClosing); err != nil || p.IsPromise() {
+		return p, err
 	}
-	return this.GetInternalField(i)
-}
-
-func (a *api) fhNumber(this js.Value, i int) (int, error) {
-	v, err := a.field(this, i)
+	if h.closed || h.closing {
+		return js.Value{}, errors.Coded(r, "Error", "ERR_INVALID_STATE", "Invalid state: The FileHandle is closed")
+	}
+	p, err := r.NewPendingPromise()
 	if err != nil {
-		return 0, err
+		return js.Value{}, err
 	}
-	f, err := v.ToNumber()
-	return int(f), err
-}
-
-// check is the handle's fd for an operation, or node's "file closed" EBADF once it is closed.
-func (a *api) check(this js.Value, syscall string) (int, error) {
-	fd, err := a.fhNumber(this, fhFd)
+	h.closing = true
+	if err := this.SetPrivate(fhClosing, p); err != nil {
+		return js.Value{}, err
+	}
+	loop := eventloop.Get(r)
+	if loop == nil {
+		_, err := a.run("close", func(_ any, werr error) error {
+			h.closing, h.closed, h.fd = false, true, -1
+			return a.settleClose(werr, func(e js.Value) error {
+				_, err := a.fh.closeDone.Call(js.Value{}, p, e)
+				return err
+			})
+		}, h.fd)
+		return p, err
+	}
+	req, err := r.NewObjectWithPrototype(a.fh.closeReq)
 	if err != nil {
-		return 0, err
+		return js.Value{}, err
 	}
-	if fd == -1 {
-		e, err := a.r.NewError("Error", "file closed")
+	if err := req.SetPrivate(fhClosing, p); err != nil {
+		return js.Value{}, err
+	}
+	w, err := loop.NewAsyncWrap(req, eventloop.Provider("FILEHANDLECLOSEREQ"))
+	if err != nil {
+		return js.Value{}, err
+	}
+	untrack := loop.TrackRequestWrap(w)
+	_, err = a.run("close", func(_ any, werr error) error {
+		h.closing, h.closed, h.fd = false, true, -1
+		untrack()
+		req := w.Object()
+		p, err := req.GetPrivate(fhClosing)
 		if err != nil {
-			return 0, err
+			return err
 		}
-		if err := e.Set("code", "EBADF"); err != nil {
-			return 0, err
+		err = a.settleClose(werr, func(e js.Value) error {
+			_, err := loop.MakeCallback(w, req, a.fh.closeDone, p, e)
+			return err
+		})
+		w.MakeWeak()
+		if derr := loop.EmitDestroy(w.ID); err == nil {
+			err = derr
 		}
-		if err := e.Set("syscall", syscall); err != nil {
-			return 0, err
-		}
-		return 0, a.r.Throw(e)
-	}
-	return fd, nil
+		return err
+	}, h.fd)
+	return p, err
 }
 
-// newFileHandle is new FileHandle(fd).
-func (a *api) newFileHandle(fd js.Value) (js.Value, error) {
-	return a.r.New(a.fileHandle, fd)
+// settleClose settles a close with werr's UVException, or with no error.
+func (a *api) settleClose(werr error, settle func(e js.Value) error) error {
+	var e js.Value
+	if werr != nil {
+		var err error
+		if e, err = a.errValue(werr); err != nil {
+			return err
+		}
+	}
+	return settle(e)
 }
+
+// collectHandle is the native handle's destructor: its destroy hook, and the descriptor the
+// program left open closed at once, as FileHandle::Close does, with node's warning from an unref'd
+// immediate, or the close's error thrown from one.
+func (a *api) collectHandle(loop *eventloop.EventLoop, h *nativeHandle) error {
+	if h.wrap != nil {
+		if err := loop.EmitDestroy(h.wrap.ID); err != nil {
+			return err
+		}
+	}
+	if h.closed || h.closing {
+		return nil
+	}
+	fd := h.fd
+	cerr := a.b.closeFD(fd)
+	h.closed, h.fd = true, -1
+	if cerr != nil {
+		e, err := a.errValue(&fsError{err: cerr, syscall: "close",
+			msg: "Closing file descriptor " + strconv.Itoa(fd) + " on garbage collection failed"})
+		if err != nil {
+			return err
+		}
+		data, err := a.r.NewArray(e)
+		if err != nil {
+			return err
+		}
+		f, err := a.fh.gcFailT.New(data)
+		if err != nil {
+			return err
+		}
+		return loop.SetImmediate(f)
+	}
+	data, err := a.r.NewArray(a.val(fd))
+	if err != nil {
+		return err
+	}
+	f, err := a.fh.gcWarnT.New(data)
+	if err != nil {
+		return err
+	}
+	return loop.SetUnrefImmediate(f)
+}
+
+func (a *api) gcWarning(c js.FunctionCall) (js.Value, error) {
+	fd, err := c.Data.GetIndex(0)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := warning.Plain(a.r, "Closing file descriptor "+fd.String()+" on garbage collection"); err != nil {
+		return js.Value{}, err
+	}
+	if a.fh.gcWarned {
+		return js.Value{}, nil
+	}
+	a.fh.gcWarned = true
+	return js.Value{}, warning.Emit(a.r, "Closing a FileHandle object on garbage collection is deprecated. "+
+		"Please close FileHandle objects explicitly using FileHandle.prototype.close(). In the future, an error "+
+		"will be thrown if a file descriptor is closed during garbage collection.", "DeprecationWarning", "DEP0137")
+}
+
+// ── FileHandle ──────────────────────────────────────────────────────────────────────────────────
 
 func (a *api) installFileHandle() error {
 	r := a.r
+	a.fh = &fhState{}
+	s, k := a.fh, &a.fh.keys
+	for _, sym := range []struct {
+		dst  *js.Value
+		desc string
+	}{{&k.kHandle, "kHandle"}, {&k.kFd, "kFd"}, {&k.kRefs, "kRefs"}, {&k.kClosePromise, "kClosePromise"},
+		{&k.kCloseResolve, "kCloseResolve"}, {&k.kCloseReject, "kCloseReject"}, {&k.kLocked, "kLocked"},
+		{&k.kRef, "kRef"}, {&k.kUnref, "kUnref"}} {
+		v, err := r.NewSymbol(sym.desc)
+		if err != nil {
+			return err
+		}
+		*sym.dst = v.Keep()
+	}
+	syms, err := builtin.Binding(r, "symbols")
+	if err != nil {
+		return err
+	}
+	for _, sym := range []struct {
+		dst  *js.Value
+		name string
+	}{{&k.kTransfer, "messaging_transfer_symbol"}, {&k.kTransferList, "messaging_transfer_list_symbol"},
+		{&k.kDeserialize, "messaging_deserialize_symbol"}} {
+		v, err := syms.Get(sym.name)
+		if err != nil {
+			return err
+		}
+		*sym.dst = v.Keep()
+	}
+	mode, err := builtin.PrivateSymbol(r, "transfer_mode_private_symbol")
+	if err != nil {
+		return err
+	}
+	k.transferMode = mode.Keep()
+	prim, err := builtin.Primordials(r)
+	if err != nil {
+		return err
+	}
+	finally, err := prim.Get("SafePromisePrototypeFinally")
+	if err != nil {
+		return err
+	}
+	s.finally = finally.Keep()
+	if err := a.installNativeHandle(); err != nil {
+		return err
+	}
+	if err := a.installMachines(); err != nil {
+		return err
+	}
+	if s.closeT, err = r.NewFunctionTemplate("close", 0, a.fhClose); err != nil {
+		return err
+	}
+	if s.executorT, err = r.NewFunctionTemplate("", 2, func(c js.FunctionCall) (js.Value, error) {
+		if err := c.Data.SetKey(k.kCloseResolve, c.Argument(0)); err != nil {
+			return js.Value{}, err
+		}
+		return js.Value{}, c.Data.SetKey(k.kCloseReject, c.Argument(1))
+	}); err != nil {
+		return err
+	}
+	if s.clearCloseT, err = r.NewFunctionTemplate("", 0, func(c js.FunctionCall) (js.Value, error) {
+		return js.Value{}, c.Data.SetKey(k.kClosePromise, js.Value{})
+	}); err != nil {
+		return err
+	}
+	if s.clearAllT, err = r.NewFunctionTemplate("", 0, func(c js.FunctionCall) (js.Value, error) {
+		for _, key := range []js.Value{k.kClosePromise, k.kCloseReject, k.kCloseResolve} {
+			if err := c.Data.SetKey(key, js.Value{}); err != nil {
+				return js.Value{}, err
+			}
+		}
+		return js.Value{}, nil
+	}); err != nil {
+		return err
+	}
+
 	events, err := a.require("events")
 	if err != nil {
 		return err
@@ -187,11 +531,25 @@ func (a *api) installFileHandle() error {
 		if _, err := events.Call(this); err != nil {
 			return js.Value{}, err
 		}
-		if err := this.SetInternalFieldCount(fhFields); err != nil {
+		closeFn, err := s.closeT.New(this)
+		if err != nil {
 			return js.Value{}, err
 		}
-		for i, v := range []js.Value{c.Argument(0), a.null(), a.val(1)} {
-			if err := this.SetInternalField(i, v); err != nil {
+		if err := this.Set("close", closeFn); err != nil {
+			return js.Value{}, err
+		}
+		if err := this.SetKeyValue(k.transferMode, a.val(1)); err != nil {
+			return js.Value{}, err
+		}
+		handle := c.Argument(0)
+		fd := a.val(-1)
+		if handle.ToBoolean() {
+			if fd, err = handle.Get("fd"); err != nil {
+				return js.Value{}, err
+			}
+		}
+		for _, kv := range []struct{ k, v js.Value }{{k.kHandle, handle}, {k.kFd, fd}, {k.kRefs, a.val(1)}, {k.kClosePromise, a.null()}} {
+			if err := this.SetKey(kv.k, kv.v); err != nil {
 				return js.Value{}, err
 			}
 		}
@@ -209,26 +567,6 @@ func (a *api) installFileHandle() error {
 	}
 	a.fileHandle, a.fileHandleProto = ctor.Keep(), proto.Keep()
 
-	getFd, err := r.NewScopedMethod("get fd", 0, func(c js.FunctionCall) (js.Value, error) {
-		return a.field(c.This, fhFd)
-	})
-	if err != nil {
-		return err
-	}
-	if err := proto.DefineAccessorProperty("fd", getFd, js.Value{}, false, true); err != nil {
-		return err
-	}
-
-	kRef, err := r.NewSymbol("kRef")
-	if err != nil {
-		return err
-	}
-	kUnref, err := r.NewSymbol("kUnref")
-	if err != nil {
-		return err
-	}
-	a.kRef, a.kUnref = kRef.Keep(), kUnref.Keep()
-
 	asyncDispose, err := a.asyncDisposeSymbol()
 	if err != nil {
 		return err
@@ -239,53 +577,85 @@ func (a *api) installFileHandle() error {
 		length int
 		fn     js.Func
 	}
+	call := func(name string, fn func(this js.Value, args []js.Value) (js.Value, error)) js.Func {
+		return func(c js.FunctionCall) (js.Value, error) {
+			return a.fsCall(name, c.This, func() (js.Value, error) { return fn(c.This, c.Arguments) })
+		}
+	}
 	methods := []method{
-		{"close", "close", 0, a.fhClose},
-		{a.kRef, "[kRef]", 0, a.fhRef},
-		{a.kUnref, "[kUnref]", 0, a.fhUnref},
-		{"writev", "writev", 2, a.fhWritev},
+		{"getAsyncId", "getAsyncId", 0, func(c js.FunctionCall) (js.Value, error) {
+			h, err := c.This.GetKey(k.kHandle)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return a.invoke(h, "getAsyncId")
+		}},
+		{"appendFile", "appendFile", 2, call("writeFile", a.hWriteFile)},
+		{"chmod", "chmod", 1, call("fchmod", a.hChmod)},
+		{"chown", "chown", 2, call("fchown", a.hChown)},
+		{"datasync", "datasync", 0, call("fdatasync", a.hFdOp("fdatasync"))},
+		{"sync", "sync", 0, call("fsync", a.hFdOp("fsync"))},
+		{"read", "read", 4, call("read", a.hRead)},
+		{"readv", "readv", 2, call("readv", a.hReadv)},
+		{"readFile", "readFile", 1, call("readFile", func(this js.Value, args []js.Value) (js.Value, error) {
+			return a.promisesReadFile(this, arg(args, 0))
+		})},
+		{"readLines", "readLines", 0, a.fhReadLines},
+		{"stat", "stat", 1, call("fstat", a.hStat)},
+		{"truncate", "truncate", 0, call("ftruncate", a.hTruncate)},
+		{"utimes", "utimes", 2, call("futimes", a.hUtimes)},
+		{"write", "write", 4, call("write", a.hWrite)},
+		{"writev", "writev", 2, call("writev", a.hWritev)},
+		{"writeFile", "writeFile", 2, call("writeFile", a.hWriteFile)},
+		{asyncDispose, "[Symbol.asyncDispose]", 0, func(c js.FunctionCall) (js.Value, error) {
+			return a.async(func() (js.Value, error) { return a.invoke(c.This, "close") })
+		}},
+		{"readableWebStream", "readableWebStream", 0, a.fhReadableWebStream},
 		{"createReadStream", "createReadStream", 0, a.fhCreateReadStream},
 		{"createWriteStream", "createWriteStream", 0, a.fhCreateWriteStream},
-		{"readLines", "readLines", 0, a.fhReadLines},
-		{asyncDispose, "[Symbol.asyncDispose]", 0, func(c js.FunctionCall) (js.Value, error) {
-			return a.async(func() (js.Value, error) { return a.fhClose(c) })
+		{k.kTransfer, "[messaging_transfer_symbol]", 0, a.fhTransfer},
+		{k.kTransferList, "[messaging_transfer_list_symbol]", 0, func(c js.FunctionCall) (js.Value, error) {
+			h, err := c.This.GetKey(k.kHandle)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return r.NewArray(h)
 		}},
-		{"read", "read", 4, a.fhRead},
-		{"write", "write", 4, a.fhWrite},
-		{"readFile", "readFile", 1, a.fhReadFile},
-		{"writeFile", "writeFile", 2, a.fhWriteFile},
-		{"appendFile", "appendFile", 2, a.fhWriteFile},
-		{"stat", "stat", 1, a.fhPromisify("fstat", a.fstat, func(c js.FunctionCall) []js.Value {
-			o := c.Argument(0)
-			if o.IsNullish() {
-				o, _ = a.options("bigint", false)()
+		{k.kDeserialize, "[messaging_deserialize_symbol]", 1, func(c js.FunctionCall) (js.Value, error) {
+			h, err := c.Argument(0).Get("handle")
+			if err != nil {
+				return js.Value{}, err
 			}
-			return []js.Value{o}
-		})},
-		{"truncate", "truncate", 0, a.fhPromisify("ftruncate", a.ftruncate, func(c js.FunctionCall) []js.Value {
-			l := c.Argument(0)
-			if l.IsUndefined() {
-				l = a.val(0)
+			fd, err := h.Get("fd")
+			if err != nil {
+				return js.Value{}, err
 			}
-			return []js.Value{l}
-		})},
-		{"sync", "sync", 0, a.fhPromisify("fsync", a.fsyncFn, nil)},
-		{"datasync", "datasync", 0, a.fhPromisify("fdatasync", a.fsyncFn, nil)},
-		{"chmod", "chmod", 1, a.fhPromisify("fchmod", a.fchmod, func(c js.FunctionCall) []js.Value {
-			return []js.Value{c.Argument(0)}
-		})},
-		{"utimes", "utimes", 2, a.fhPromisify("futime", a.futimes, func(c js.FunctionCall) []js.Value {
-			return []js.Value{c.Argument(0), c.Argument(1)}
-		})},
-		{"readableWebStream", "readableWebStream", 0, a.fhReadableWebStream},
+			if err := c.This.SetKey(k.kHandle, h); err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, c.This.SetKey(k.kFd, fd)
+		}},
+		{k.kRef, "[kRef]", 0, a.fhRef},
+		{k.kUnref, "[kUnref]", 0, a.fhUnref},
 	}
-	for _, m := range methods {
+	for i, m := range methods {
 		f, err := r.NewScopedMethod(m.name, m.length, m.fn)
 		if err != nil {
 			return err
 		}
 		if err := proto.DefineDataProperty(m.key, f, true, false, true); err != nil {
 			return err
+		}
+		if i == 0 {
+			getFd, err := r.NewScopedMethod("get fd", 0, func(c js.FunctionCall) (js.Value, error) {
+				return c.This.GetKey(k.kFd)
+			})
+			if err != nil {
+				return err
+			}
+			if err := proto.DefineAccessorProperty("fd", getFd, js.Value{}, false, true); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -311,200 +681,547 @@ func (a *api) asyncDisposeSymbol() (js.Value, error) {
 	return forFn.Call(sym, a.val("nodejs.asyncDispose"))
 }
 
-// fhPromisify is an async method calling a callback-API function on the handle's fd.
-func (a *api) fhPromisify(syscall string, fn js.Func, args func(js.FunctionCall) []js.Value) js.Func {
-	return func(c js.FunctionCall) (js.Value, error) {
-		return a.async(func() (js.Value, error) {
-			fd, err := a.check(c.This, syscall)
-			if err != nil {
-				return js.Value{}, err
-			}
-			full := []js.Value{a.val(fd)}
-			if args != nil {
-				full = append(full, args(c)...)
-			}
-			return a.promisify(fn, full)
-		})
+// numberKey is this[key] as a number.
+func (a *api) numberKey(this, key js.Value) (float64, error) {
+	v, err := this.GetKey(key)
+	if err != nil {
+		return 0, err
 	}
+	return v.ToNumber()
 }
 
+// fhClose is an instance's own close, an arrow function of the instance (its data).
 func (a *api) fhClose(c js.FunctionCall) (js.Value, error) {
-	this := c.This
-	fd, err := a.fhNumber(this, fhFd)
+	this, s, k := c.Data, a.fh, &a.fh.keys
+	fd, err := this.GetKey(k.kFd)
 	if err != nil {
 		return js.Value{}, err
 	}
-	if fd == -1 {
+	if fd.StrictEquals(a.val(-1)) {
 		return a.promiseStatic("resolve", js.Value{})
 	}
-	if p, err := this.GetInternalField(fhClosePromise); err != nil || p.ToBoolean() {
+	if p, err := this.GetKey(k.kClosePromise); err != nil || p.ToBoolean() {
 		return p, err
 	}
-	refs, err := a.fhNumber(this, fhRefs)
+	refs, err := a.numberKey(this, k.kRefs)
 	if err != nil {
 		return js.Value{}, err
 	}
 	refs--
-	if err := this.SetInternalField(fhRefs, a.val(refs)); err != nil {
+	if err := this.SetKey(k.kRefs, a.val(refs)); err != nil {
 		return js.Value{}, err
 	}
-	var p js.Value
+	var p, onFinally js.Value
 	if refs == 0 {
-		if p, err = a.fhCloseNow(this); err != nil {
+		if err := this.SetKey(k.kFd, a.val(-1)); err != nil {
+			return js.Value{}, err
+		}
+		h, err := this.GetKey(k.kHandle)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if p, err = a.invoke(h, "close"); err != nil {
+			return js.Value{}, err
+		}
+		if onFinally, err = s.clearCloseT.New(this); err != nil {
 			return js.Value{}, err
 		}
 	} else {
-		var resolve, reject js.Value
-		if p, resolve, reject, err = a.newPromise(); err != nil {
+		exec, err := s.executorT.New(this)
+		if err != nil {
 			return js.Value{}, err
 		}
-		if err := this.SetInternalField(fhCloseResolve, resolve); err != nil {
+		g, err := a.r.GlobalObject()
+		if err != nil {
 			return js.Value{}, err
 		}
-		if err := this.SetInternalField(fhCloseReject, reject); err != nil {
+		ctor, err := g.Get("Promise")
+		if err != nil {
+			return js.Value{}, err
+		}
+		if p, err = a.r.New(ctor, exec); err != nil {
+			return js.Value{}, err
+		}
+		if onFinally, err = s.clearAllT.New(this); err != nil {
 			return js.Value{}, err
 		}
 	}
-	if err := this.SetInternalField(fhClosePromise, p); err != nil {
+	if p, err = s.finally.Call(js.Value{}, p, onFinally); err != nil {
 		return js.Value{}, err
 	}
-	emit, err := this.Get("emit")
-	if err != nil {
+	if err := this.SetKey(k.kClosePromise, p); err != nil {
 		return js.Value{}, err
 	}
-	if _, err := emit.Call(this, a.val("close")); err != nil {
+	if _, err := a.invoke(this, "emit", a.val("close")); err != nil {
 		return js.Value{}, err
 	}
-	return p, nil
-}
-
-// fhCloseNow closes the descriptor, which the handle gives up at once, as node's does.
-func (a *api) fhCloseNow(this js.Value) (js.Value, error) {
-	fd, err := a.fhNumber(this, fhFd)
-	if err != nil {
-		return js.Value{}, err
-	}
-	if err := this.SetInternalField(fhFd, a.val(-1)); err != nil {
-		return js.Value{}, err
-	}
-	p, resolve, reject, err := a.newPromise()
-	if err != nil {
-		return js.Value{}, err
-	}
-	this = this.Keep()
-	_, err = a.run("close", func(_ any, werr error) error {
-		if err := this.SetInternalField(fhClosePromise, a.null()); err != nil {
-			return err
-		}
-		if werr != nil {
-			e, err := a.errValue(werr)
-			if err != nil {
-				return err
-			}
-			return call(reject, e)
-		}
-		return call(resolve)
-	}, fd)
-	return p, err
+	return this.GetKey(k.kClosePromise)
 }
 
 func (a *api) fhRef(c js.FunctionCall) (js.Value, error) {
-	refs, err := a.fhNumber(c.This, fhRefs)
+	k := &a.fh.keys
+	refs, err := a.numberKey(c.This, k.kRefs)
 	if err != nil {
 		return js.Value{}, err
 	}
-	return js.Value{}, c.This.SetInternalField(fhRefs, a.val(refs+1))
+	return js.Value{}, c.This.SetKey(k.kRefs, a.val(refs+1))
 }
 
+// fhUnref drops a reference; the last closes the native handle, settling a close that waited.
 func (a *api) fhUnref(c js.FunctionCall) (js.Value, error) {
-	this := c.This
-	refs, err := a.fhNumber(this, fhRefs)
+	this, k := c.This, &a.fh.keys
+	refs, err := a.numberKey(this, k.kRefs)
 	if err != nil {
 		return js.Value{}, err
 	}
 	refs--
-	if err := this.SetInternalField(fhRefs, a.val(refs)); err != nil {
+	if err := this.SetKey(k.kRefs, a.val(refs)); err != nil {
 		return js.Value{}, err
 	}
-	closing, err := this.GetInternalField(fhClosePromise)
-	if err != nil {
-		return js.Value{}, err
-	}
-	resolve, err := this.GetInternalField(fhCloseResolve)
-	if err != nil {
-		return js.Value{}, err
-	}
-	if refs != 0 || !closing.ToBoolean() || !resolve.ToBoolean() {
+	if refs != 0 {
 		return js.Value{}, nil
 	}
-	reject, err := this.GetInternalField(fhCloseReject)
+	if err := this.SetKey(k.kFd, a.val(-1)); err != nil {
+		return js.Value{}, err
+	}
+	h, err := this.GetKey(k.kHandle)
 	if err != nil {
 		return js.Value{}, err
 	}
-	p, err := a.fhCloseNow(this)
+	p, err := a.invoke(h, "close")
 	if err != nil {
 		return js.Value{}, err
 	}
-	then, err := p.Get("then")
+	resolve, err := this.GetKey(k.kCloseResolve)
 	if err != nil {
 		return js.Value{}, err
 	}
-	_, err = then.Call(p, resolve, reject)
+	reject, err := this.GetKey(k.kCloseReject)
+	if err != nil {
+		return js.Value{}, err
+	}
+	_, err = a.r.PromiseThen(p, resolve, reject)
 	return js.Value{}, err
 }
 
-// result is { __proto__: null, <countName>: n, <bufName>: buf }.
-func (a *api) result(countName string, n js.Value, bufName string, buf js.Value) (js.Value, error) {
-	o, err := a.r.NewObjectWithPrototype(a.null())
+// fhTransfer is [kTransfer]: the native handle moves to the receiver, this handle closed.
+func (a *api) fhTransfer(c js.FunctionCall) (js.Value, error) {
+	r, this, k := a.r, c.This, &a.fh.keys
+	cp, err := this.GetKey(k.kClosePromise)
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := o.Set(countName, n); err != nil {
-		return js.Value{}, err
-	}
-	return o, o.Set(bufName, buf)
-}
-
-// then is p.then(fn), fn a Go function of the fulfilled value.
-func (a *api) thenGo(p js.Value, fn func(v js.Value) (js.Value, error)) (js.Value, error) {
-	f, err := a.r.NewScopedFunction("", func(c js.FunctionCall) (js.Value, error) { return fn(c.Argument(0)) })
+	refs, err := a.numberKey(this, k.kRefs)
 	if err != nil {
 		return js.Value{}, err
 	}
-	then, err := p.Get("then")
-	if err != nil {
-		return js.Value{}, err
-	}
-	return then.Call(p, f)
-}
-
-func (a *api) fhWritev(c js.FunctionCall) (js.Value, error) {
-	return a.async(func() (js.Value, error) {
-		buffers := c.Argument(0)
-		if err := a.validateBufferArray(buffers); err != nil {
+	if cp.ToBoolean() || refs > 1 {
+		dom, err := builtin.Require(r, "internal/per_context/domexception")
+		if err != nil {
 			return js.Value{}, err
 		}
-		if n, err := buffers.Length(); err != nil || n == 0 {
-			if err != nil {
+		ctor, err := dom.Get("DOMException")
+		if err != nil {
+			return js.Value{}, err
+		}
+		e, err := r.New(ctor, a.val("Cannot transfer FileHandle while in use"), a.val("DataCloneError"))
+		if err != nil {
+			return js.Value{}, err
+		}
+		return js.Value{}, r.Throw(e)
+	}
+	h, err := this.GetKey(k.kHandle)
+	if err != nil {
+		return js.Value{}, err
+	}
+	for _, kv := range []struct{ k, v js.Value }{{k.kFd, a.val(-1)}, {k.kHandle, a.null()}, {k.kRefs, a.val(0)}} {
+		if err := this.SetKey(kv.k, kv.v); err != nil {
+			return js.Value{}, err
+		}
+	}
+	data, err := a.options("handle", h)()
+	if err != nil {
+		return js.Value{}, err
+	}
+	return a.options("data", data, "deserializeInfo", "internal/fs/promises:FileHandle")()
+}
+
+// ── fsCall ──────────────────────────────────────────────────────────────────────────────────────
+
+// fsCall is node's fsCall(fn, handle, ...args), an async function: the handle's checks, then body
+// (fn's, a promise or what it threw) awaited between kRef and kUnref.
+func (a *api) fsCall(name string, this js.Value, body func() (js.Value, error)) (js.Value, error) {
+	m := a.fh.m
+	st, err := m.Async(a.fh.kFsCall, fcFields)
+	if err != nil {
+		return js.Value{}, err
+	}
+	p := agen.Field(st, agen.MPromise)
+	if err := a.fsCallCheck(name, this); err != nil {
+		return p, m.EndErr(st, err)
+	}
+	if err := a.invokeKey(this, a.fh.keys.kRef); err != nil {
+		return p, m.EndErr(st, err)
+	}
+	if err := st.SetInternalField(fcHandle, this); err != nil {
+		return js.Value{}, err
+	}
+	v, err := body()
+	if err != nil {
+		if v, err = a.rejected(err); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return p, m.Await(st, v, 0)
+}
+
+const (
+	fcHandle = agen.MFields + iota
+	fcEnd
+	fcFields = fcEnd - agen.MFields
+)
+
+func (a *api) fsCallStep(st js.Value, _ int, ok bool, v js.Value) error {
+	m := a.fh.m
+	if err := a.invokeKey(agen.Field(st, fcHandle), a.fh.keys.kUnref); err != nil {
+		return m.EndErr(st, err)
+	}
+	if !ok {
+		return m.End(st, agen.Throwing(v))
+	}
+	return m.End(st, agen.Normal(v))
+}
+
+// fsCallCheck is fsCall's assertion and its "file closed" EBADF, named for the function.
+func (a *api) fsCallCheck(name string, this js.Value) error {
+	r := a.r
+	if this.IsNullish() {
+		return r.ThrowTypeError("Cannot read properties of %s (reading 'Symbol(kRefs)')", this.String())
+	}
+	refs := js.Value{}
+	if this.IsObject() {
+		var err error
+		if refs, err = this.GetKey(a.fh.keys.kRefs); err != nil {
+			return err
+		}
+	}
+	if refs.IsUndefined() {
+		return errors.Coded(r, "Error", "ERR_INTERNAL_ASSERTION", "handle must be an instance of FileHandle\n"+
+			"This is caused by either a bug in Node.js or incorrect usage of Node.js internals.\n"+
+			"Please open an issue with this stack trace at https://github.com/nodejs/node/issues\n")
+	}
+	fd, err := this.Get("fd")
+	if err != nil {
+		return err
+	}
+	if !fd.StrictEquals(a.val(-1)) {
+		return nil
+	}
+	e, err := r.NewError("Error", "file closed")
+	if err != nil {
+		return err
+	}
+	if err := e.Set("code", "EBADF"); err != nil {
+		return err
+	}
+	if err := e.Set("syscall", name); err != nil {
+		return err
+	}
+	return r.Throw(e)
+}
+
+// handleFd is handle.fd, as node's functions of a FileHandle read it for the binding.
+func (a *api) handleFd(handle js.Value) (int, error) {
+	v, err := handle.Get("fd")
+	if err != nil {
+		return 0, err
+	}
+	n, err := v.ToInteger()
+	return int(n), err
+}
+
+// ── node's functions of a FileHandle: each an async function's body up to its binding call ──────
+
+func (a *api) hFdOp(op string) func(this js.Value, _ []js.Value) (js.Value, error) {
+	return func(this js.Value, _ []js.Value) (js.Value, error) {
+		fd, err := a.handleFd(this)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return a.promised(op, a.none, fd)
+	}
+}
+
+func (a *api) hChmod(this js.Value, args []js.Value) (js.Value, error) {
+	m, err := a.parseFileMode(arg(args, 0), "mode", 0, false)
+	if err != nil {
+		return js.Value{}, err
+	}
+	fd, err := a.handleFd(this)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return a.promised("fchmod", a.none, fd, m)
+}
+
+func (a *api) hChown(this js.Value, args []js.Value) (js.Value, error) {
+	for i, name := range []string{"uid", "gid"} {
+		if err := errors.ValidateIntegerIn(a.r, arg(args, i), name, -1, kMaxUserId); err != nil {
+			return js.Value{}, err
+		}
+	}
+	fd, err := a.handleFd(this)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return a.promised("fchown", a.none, fd, arg(args, 0), arg(args, 1))
+}
+
+func (a *api) hStat(this js.Value, args []js.Value) (js.Value, error) {
+	fd, err := a.handleFd(this)
+	if err != nil {
+		return js.Value{}, err
+	}
+	bigint, err := a.bigintOpt(arg(args, 0))
+	if err != nil {
+		return js.Value{}, err
+	}
+	return a.promised("fstat", func(res any) (js.Value, error) { return a.newStats(res.([]float64), bigint) }, fd)
+}
+
+func (a *api) hTruncate(this js.Value, args []js.Value) (js.Value, error) {
+	l := arg(args, 0)
+	if l.IsUndefined() {
+		l = a.val(0)
+	}
+	if err := errors.ValidateInteger(a.r, l, "len"); err != nil {
+		return js.Value{}, err
+	}
+	n, _ := l.ToNumber()
+	fd, err := a.handleFd(this)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return a.promised("ftruncate", a.none, fd, math.Max(0, n))
+}
+
+func (a *api) hUtimes(this js.Value, args []js.Value) (js.Value, error) {
+	at, err := a.toUnixTimestamp(arg(args, 0), "atime")
+	if err != nil {
+		return js.Value{}, err
+	}
+	mt, err := a.toUnixTimestamp(arg(args, 1), "mtime")
+	if err != nil {
+		return js.Value{}, err
+	}
+	fd, err := a.handleFd(this)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return a.promised("futimes", a.none, fd, at, mt)
+}
+
+// hRead is read(handle, bufferOrParams, offset, length, position).
+func (a *api) hRead(this js.Value, args []js.Value) (js.Value, error) {
+	r := a.r
+	buf, offset, length, position := arg(args, 0), arg(args, 1), arg(args, 2), arg(args, 3)
+	var err error
+	if !buf.IsArrayBufferView() {
+		params := buf
+		if !params.IsUndefined() {
+			if err := errors.ValidateObject(r, params, "options", errors.AllowNullable); err != nil {
 				return js.Value{}, err
 			}
-			return a.result("bytesWritten", a.val(0), "buffers", buffers)
 		}
-		b, n, err := a.concatViews(buffers)
+		if params.IsNullish() {
+			params = a.emptyObject
+		}
+		if buf, offset, length, position, err = a.readParams(params, js.Value{}, true); err != nil {
+			return js.Value{}, err
+		}
+		if err := a.validateBuffer(buf, "buffer"); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if offset.IsObject() {
+		if _, offset, length, position, err = a.readParams(offset, buf, false); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if offset.IsNullish() {
+		offset = a.val(0)
+	} else if err := errors.ValidateIntegerIn(r, offset, "offset", 0, 1<<53-1); err != nil {
+		return js.Value{}, err
+	}
+	bl, err := a.byteLengthOpt(buf)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if length.IsNullish() {
+		if length, err = a.subtract(a.val(bl), offset); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if length.StrictEquals(a.val(0)) {
+		return a.result("bytesRead", length, "buffer", buf)
+	}
+	if bl == 0 {
+		return js.Value{}, errors.ArgValue(r, "buffer", buf, "is empty and cannot be written")
+	}
+	off, _ := offset.ToNumber()
+	n, _ := length.ToNumber()
+	if err := a.offsetLengthRead(off, n, bl); err != nil {
+		return js.Value{}, err
+	}
+	if position.IsNullish() {
+		position = a.val(-1)
+	} else if err := a.validatePosition(position, "position"); err != nil {
+		return js.Value{}, err
+	}
+	fd, err := a.handleFd(this)
+	if err != nil {
+		return js.Value{}, err
+	}
+	view, err := a.asBytes(buf)
+	if err != nil {
+		return js.Value{}, err
+	}
+	kept := buf.Keep()
+	return a.promised("read", func(res any) (js.Value, error) {
+		n, err := a.count(res)
 		if err != nil {
 			return js.Value{}, err
 		}
-		fd, err := a.check(c.This, "write")
+		return a.result("bytesRead", n, "buffer", kept)
+	}, fd, view, off, n, positionNumber(position))
+}
+
+func (a *api) hReadv(this js.Value, args []js.Value) (js.Value, error) {
+	buffers := arg(args, 0)
+	if err := a.validateBufferArray(buffers); err != nil {
+		return js.Value{}, err
+	}
+	fd, err := a.handleFd(this)
+	if err != nil {
+		return js.Value{}, err
+	}
+	kept := buffers.Keep()
+	return a.promised("readv", func(res any) (js.Value, error) {
+		n, err := a.count(res)
 		if err != nil {
 			return js.Value{}, err
 		}
-		buffers = buffers.Keep()
-		p, err := a.promised("write", a.count, fd, b, 0, n, positionOrCurrent(c.Argument(1)))
+		return a.result("bytesRead", n, "buffers", kept)
+	}, fd, buffers, positionOrCurrent(arg(args, 1)))
+}
+
+// hWrite is write(handle, buffer, offsetOrOptions, length, position).
+func (a *api) hWrite(this js.Value, args []js.Value) (js.Value, error) {
+	r := a.r
+	buf, offset, length, position := arg(args, 0), arg(args, 1), arg(args, 2), arg(args, 3)
+	if !buf.IsNullish() {
+		bl, err := buf.Get("byteLength")
 		if err != nil {
 			return js.Value{}, err
 		}
-		return a.thenGo(p, func(v js.Value) (js.Value, error) { return a.result("bytesWritten", v, "buffers", buffers) })
-	})
+		if bl.StrictEquals(a.val(0)) {
+			return a.result("bytesWritten", a.val(0), "buffer", buf)
+		}
+	}
+	var view js.Value
+	var off, n, pos float64
+	if buf.IsArrayBufferView() {
+		if offset.IsObject() || offset.IsNull() {
+			params := offset
+			if params.IsNull() {
+				params = a.emptyObject
+			}
+			var err error
+			if _, offset, length, position, err = a.readParams(params, buf, false); err != nil {
+				return js.Value{}, err
+			}
+		}
+		if offset.IsNullish() {
+			offset = a.val(0)
+		} else if err := errors.ValidateIntegerIn(r, offset, "offset", 0, 1<<53-1); err != nil {
+			return js.Value{}, err
+		}
+		bl, err := a.byteLengthOpt(buf)
+		if err != nil {
+			return js.Value{}, err
+		}
+		off, _ = offset.ToNumber()
+		if !length.IsNumber() {
+			length = a.val(bl - off)
+		}
+		n, _ = length.ToNumber()
+		pos = positionOrCurrent(position)
+		if err := a.offsetLengthWrite(off, n, length, bl); err != nil {
+			return js.Value{}, err
+		}
+		if view, err = a.asBytes(buf); err != nil {
+			return js.Value{}, err
+		}
+	} else {
+		if err := a.validateStringAfterView(buf, "buffer"); err != nil {
+			return js.Value{}, err
+		}
+		if err := a.validateEncoding(buf, length); err != nil {
+			return js.Value{}, err
+		}
+		var err error
+		if view, n, err = a.stringBytes(buf, length); err != nil {
+			return js.Value{}, err
+		}
+		pos = positionOrCurrent(offset)
+	}
+	fd, err := a.handleFd(this)
+	if err != nil {
+		return js.Value{}, err
+	}
+	kept := buf.Keep()
+	return a.promised("write", func(res any) (js.Value, error) {
+		n, err := a.count(res)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return a.result("bytesWritten", n, "buffer", kept)
+	}, fd, view, off, n, pos)
+}
+
+func (a *api) hWritev(this js.Value, args []js.Value) (js.Value, error) {
+	buffers := arg(args, 0)
+	if err := a.validateBufferArray(buffers); err != nil {
+		return js.Value{}, err
+	}
+	pos := positionOrCurrent(arg(args, 1))
+	if n, err := buffers.Length(); err != nil || n == 0 {
+		if err != nil {
+			return js.Value{}, err
+		}
+		return a.result("bytesWritten", a.val(0), "buffers", buffers)
+	}
+	b, n, err := a.concatViews(buffers)
+	if err != nil {
+		return js.Value{}, err
+	}
+	fd, err := a.handleFd(this)
+	if err != nil {
+		return js.Value{}, err
+	}
+	kept := buffers.Keep()
+	return a.promised("write", func(res any) (js.Value, error) {
+		n, err := a.count(res)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return a.result("bytesWritten", n, "buffers", kept)
+	}, fd, b, 0, n, pos)
+}
+
+// hWriteFile is writeFile(handle, data, options) for a FileHandle.
+func (a *api) hWriteFile(this js.Value, args []js.Value) (js.Value, error) {
+	return a.promisesWriteFile(this, arg(args, 0), arg(args, 1))
 }
 
 func (a *api) streamOptions(this, options js.Value) (js.Value, error) {
@@ -551,11 +1268,7 @@ func (a *api) fhReadLines(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	createReadStream, err := c.This.Get("createReadStream")
-	if err != nil {
-		return js.Value{}, err
-	}
-	input, err := createReadStream.Call(c.This, c.Argument(0))
+	input, err := a.invoke(c.This, "createReadStream", c.Argument(0))
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -564,163 +1277,4 @@ func (a *api) fhReadLines(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	return a.r.New(iface, o)
-}
-
-func (a *api) fhRead(c js.FunctionCall) (js.Value, error) {
-	return a.async(func() (js.Value, error) {
-		buf, offset, length, position := c.Argument(0), c.Argument(1), c.Argument(2), c.Argument(3)
-		var err error
-		if buf.IsNullish() || !buf.IsArrayBufferView() {
-			options := a.emptyObject
-			if !buf.IsNullish() {
-				options = buf
-			} else if !offset.IsNullish() {
-				options = offset
-			}
-			if !options.SameAs(a.emptyObject) {
-				if err := errors.ValidateObject(a.r, options, "options", 0); err != nil {
-					return js.Value{}, err
-				}
-			}
-			if buf, offset, length, position, err = a.readParams(options, js.Value{}, true); err != nil {
-				return js.Value{}, err
-			}
-		} else if offset.IsObject() {
-			if _, offset, length, position, err = a.readParams(offset, buf, false); err != nil {
-				return js.Value{}, err
-			}
-		}
-		if err := a.validateBuffer(buf, "buffer"); err != nil {
-			return js.Value{}, err
-		}
-		if offset.IsNullish() {
-			offset = a.val(0)
-		} else if err := errors.ValidateIntegerIn(a.r, offset, "offset", 0, 1<<53-1); err != nil {
-			return js.Value{}, err
-		}
-		bl, err := a.byteLengthOpt(buf)
-		if err != nil {
-			return js.Value{}, err
-		}
-		if length.IsNullish() {
-			if length, err = a.subtract(a.val(bl), offset); err != nil {
-				return js.Value{}, err
-			}
-		}
-		if n, _ := length.ToNumber(); n == 0 {
-			return a.result("bytesRead", length, "buffer", buf)
-		}
-		off, _ := offset.ToNumber()
-		n, _ := length.ToNumber()
-		if err := a.offsetLengthRead(off, n, bl); err != nil {
-			return js.Value{}, err
-		}
-		if position.IsNullish() {
-			position = a.val(-1)
-		} else if err := a.validatePosition(position, "position"); err != nil {
-			return js.Value{}, err
-		}
-		fd, err := a.check(c.This, "read")
-		if err != nil {
-			return js.Value{}, err
-		}
-		view, err := a.asBytes(buf)
-		if err != nil {
-			return js.Value{}, err
-		}
-		buf = buf.Keep()
-		p, err := a.promised("read", a.count, fd, view, off, n, positionNumber(position))
-		if err != nil {
-			return js.Value{}, err
-		}
-		return a.thenGo(p, func(v js.Value) (js.Value, error) { return a.result("bytesRead", v, "buffer", buf) })
-	})
-}
-
-func (a *api) fhWrite(c js.FunctionCall) (js.Value, error) {
-	return a.async(func() (js.Value, error) {
-		buf := c.Argument(0)
-		b, off, n, pos, err := a.writeArgs(buf, c.Argument(1), c.Argument(2), c.Argument(3))
-		if err != nil {
-			return js.Value{}, err
-		}
-		if n == 0 {
-			return a.result("bytesWritten", a.val(0), "buffer", buf)
-		}
-		fd, err := a.check(c.This, "write")
-		if err != nil {
-			return js.Value{}, err
-		}
-		buf = buf.Keep()
-		p, err := a.promised("write", a.count, fd, b, off, n, pos)
-		if err != nil {
-			return js.Value{}, err
-		}
-		return a.thenGo(p, func(v js.Value) (js.Value, error) { return a.result("bytesWritten", v, "buffer", buf) })
-	})
-}
-
-func (a *api) fhReadFile(c js.FunctionCall) (js.Value, error) {
-	return a.async(func() (js.Value, error) {
-		options, err := a.getOptions(c.Argument(0), a.options("flag", "r"))
-		if err != nil {
-			return js.Value{}, err
-		}
-		fd, err := a.check(c.This, "read")
-		if err != nil {
-			return js.Value{}, err
-		}
-		signal, err := options.Get("signal")
-		if err != nil {
-			return js.Value{}, err
-		}
-		if err := a.throwIfAborted(signal); err != nil {
-			return js.Value{}, err
-		}
-		options = options.Keep()
-		return a.promised("readFile", func(res any) (js.Value, error) {
-			buf, err := a.b.toJS(res)
-			if err != nil {
-				return js.Value{}, err
-			}
-			enc, err := options.Get("encoding")
-			if err != nil {
-				return js.Value{}, err
-			}
-			return a.encodeData(buf, enc)
-		}, fd, 0, false)
-	})
-}
-
-func (a *api) fhWriteFile(c js.FunctionCall) (js.Value, error) {
-	return a.async(func() (js.Value, error) {
-		options, err := a.writeOptions(c.Argument(1), "w")
-		if err != nil {
-			return js.Value{}, err
-		}
-		d, err := a.dataBuffer(c.Argument(0), options)
-		if err != nil {
-			return js.Value{}, err
-		}
-		fd, err := a.check(c.This, "write")
-		if err != nil {
-			return js.Value{}, err
-		}
-		signal, err := options.Get("signal")
-		if err != nil {
-			return js.Value{}, err
-		}
-		if err := a.throwIfAborted(signal); err != nil {
-			return js.Value{}, err
-		}
-		return a.promised("writeFile", func(any) (js.Value, error) { return js.Value{}, nil }, fd, d, 0, 0, false)
-	})
-}
-
-// isFileHandle is v instanceof FileHandle.
-func (a *api) isFileHandle(v js.Value) (bool, error) {
-	if !v.IsObject() {
-		return false, nil
-	}
-	return a.r.InstanceOf(v, a.fileHandle)
 }

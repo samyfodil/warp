@@ -1,0 +1,57 @@
+FILEHANDLE
+FileHandle {
+  _events: [Object: null prototype] {},
+  _eventsCount: 0,
+  _maxListeners: undefined,
+  close: [Function: close],
+  [Symbol(shapeMode)]: false,
+  [Symbol(kCapture)]: false,
+  [Symbol(kHandle)]: FileHandle {},
+  [Symbol(kFd)]: N,
+  [Symbol(kRefs)]: 1,
+  [Symbol(kClosePromise)]: null
+}
+Symbol(shapeMode),Symbol(kCapture),Symbol(kHandle),Symbol(kFd),Symbol(kRefs),Symbol(kClosePromise)
+Symbol(Symbol.asyncDispose),Symbol(messaging_transfer_symbol),Symbol(messaging_transfer_list_symbol),Symbol(messaging_deserialize_symbol),Symbol(kRef),Symbol(kUnref)
+number true 0 [Function: close] [Function: readFile]
+true FileHandle 1
+constructor function 1 false true true
+getAsyncId function 0 false true true
+fd get  false undefined true
+appendFile function 2 false true true
+chmod function 1 false true true
+chown function 2 false true true
+datasync function 0 false true true
+sync function 0 false true true
+read function 4 false true true
+readv function 2 false true true
+readFile function 1 false true true
+readLines function 0 false true true
+stat function 1 false true true
+truncate function 0 false true true
+utimes function 2 false true true
+write function 4 false true true
+writev function 2 false true true
+writeFile function 2 false true true
+readableWebStream function 0 false true true
+createReadStream function 0 false true true
+createWriteStream function 0 false true true
+close own true true true
+function [Symbol.asyncDispose] 0
+FileHandle {} number true true
+close,releaseFD,fd true
+same close promise false 1
+FileHandle {
+  _events: [Object: null prototype] { close: [Function (anonymous)] },
+  _eventsCount: 1,
+  _maxListeners: undefined,
+  close: [Function: close],
+  [Symbol(shapeMode)]: false,
+  [Symbol(kCapture)]: false,
+  [Symbol(kHandle)]: FileHandle {},
+  [Symbol(kFd)]: N,
+  [Symbol(kRefs)]: 0,
+  [Symbol(kClosePromise)]: undefined
+} 1 -1
+after close undefined 1
+disposed -1

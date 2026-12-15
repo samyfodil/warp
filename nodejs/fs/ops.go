@@ -237,6 +237,43 @@ func (rr readResult) toJS(r *js.Runtime) (js.Value, error) {
 	return r.ToValue(len(rr.data))
 }
 
+// readvResult finishes a readv on the JS goroutine: what was read fills the views in turn.
+type readvResult struct {
+	views []js.Value
+	data  []byte
+}
+
+func (rr readvResult) toJS(r *js.Runtime) (js.Value, error) {
+	rest := rr.data
+	for _, v := range rr.views {
+		if len(rest) == 0 {
+			break
+		}
+		if p, ok := r.Bytes(v); ok {
+			rest = rest[copy(p, rest):]
+		}
+	}
+	return r.ToValue(len(rr.data))
+}
+
+// viewsOf is an array of ArrayBufferViews' elements and their total length; kept for an async
+// call, whose result fills them later.
+func viewsOf(r *js.Runtime, arr js.Value, keep bool) ([]js.Value, int) {
+	n, _ := arr.Length()
+	views := make([]js.Value, 0, n)
+	total := 0
+	for i := int64(0); i < n; i++ {
+		v, _ := arr.GetIndex(i)
+		p, _ := r.Bytes(v)
+		total += len(p)
+		if keep {
+			v = v.Keep()
+		}
+		views = append(views, v)
+	}
+	return views, total
+}
+
 // dirents is readdir's withFileTypes result: [name, type, parentPath] triples.
 type dirents [][3]any
 
@@ -462,17 +499,7 @@ func (b *binding) readdir(path string, withTypes, recursive bool) (any, error) {
 				rel, _ := filepath.Rel(path, filepath.Join(dir, e.Name()))
 				names = append(names, rel)
 			}
-			if !recursive {
-				continue
-			}
-			// Node descends into what stat (not lstat) calls a directory when listing names, and
-			// into what the dirent calls one when listing Dirents.
-			descend := t == direntDir
-			if !descend && !withTypes && t == direntLink {
-				fi, err := b.stat(filepath.Join(dir, e.Name()))
-				descend = err == nil && fi.IsDir()
-			}
-			if descend {
+			if recursive && b.descends(dir, e.Name(), t, withTypes) {
 				queue = append(queue, filepath.Join(dir, e.Name()))
 			}
 		}
@@ -482,6 +509,65 @@ func (b *binding) readdir(path string, withTypes, recursive bool) (any, error) {
 	}
 	if names == nil {
 		names = []string{}
+	}
+	return names, nil
+}
+
+// descends is whether a recursive listing reads entry name of dir, of dirent type t: Node descends
+// into what stat (not lstat) calls a directory when listing names, and into what the dirent calls
+// one when listing Dirents.
+func (b *binding) descends(dir, name string, t int, withTypes bool) bool {
+	if t == direntDir {
+		return true
+	}
+	if withTypes || t != direntLink {
+		return false
+	}
+	fi, err := b.stat(filepath.Join(dir, name))
+	return err == nil && fi.IsDir()
+}
+
+// readdirStack is fs/promises' readdirRecursive: a directory is read as the listing finds it, the
+// last one read is listed next, and one that cannot be read fails the listing.
+func (b *binding) readdirStack(path string, withTypes bool) (any, error) {
+	type listing struct {
+		dir     string
+		entries []os.DirEntry
+	}
+	read := func(dir string) (listing, error) {
+		entries, err := b.readDir(dir)
+		return listing{dir, entries}, wrap(err, "scandir", dir)
+	}
+	first, err := read(path)
+	if err != nil {
+		return nil, err
+	}
+	names := []string{}
+	var typed dirents
+	stack := []listing{first}
+	for len(stack) > 0 {
+		l := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		for _, e := range l.entries {
+			t := direntType(e.Type())
+			full := filepath.Join(l.dir, e.Name())
+			if withTypes {
+				typed = append(typed, [3]any{e.Name(), t, l.dir})
+			} else {
+				rel, _ := filepath.Rel(path, full)
+				names = append(names, rel)
+			}
+			if b.descends(l.dir, e.Name(), t, withTypes) {
+				sub, err := read(full)
+				if err != nil {
+					return nil, err
+				}
+				stack = append(stack, sub)
+			}
+		}
+	}
+	if withTypes {
+		return typed, nil
 	}
 	return names, nil
 }
@@ -577,7 +663,11 @@ var ops = map[string]op{
 				}
 				defer f.Close()
 			}
-			data, err := readAllFile(f)
+			data, err := readAllFile(f, !utf8)
+			var ce *codedError
+			if errors.As(err, &ce) {
+				return nil, err
+			}
 			if err != nil {
 				return nil, wrap(err, "read", "")
 			}
@@ -632,9 +722,16 @@ var ops = map[string]op{
 			return statResult(fields, err, "fstat", "", true)
 		}
 	}},
-	"readdir": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
-		path, withTypes, recursive := call.str(0), call.boolean(1), call.boolean(2)
-		return func() (any, error) { return b.readdir(path, withTypes, recursive) }
+	// readdir(path, withFileTypes, recursive, promises): a recursive listing in fs/promises' order
+	// when promises.
+	"readdir": {4, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path, withTypes, recursive, promises := call.str(0), call.boolean(1), call.boolean(2), call.boolean(3)
+		return func() (any, error) {
+			if recursive && promises {
+				return b.readdirStack(path, withTypes)
+			}
+			return b.readdir(path, withTypes, recursive)
+		}
 	}},
 	"mkdir": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
 		path, mode, recursive := call.str(0), fileMode(call.num(1)), call.boolean(2)
@@ -678,15 +775,31 @@ var ops = map[string]op{
 			return nil, wrap(b.st.Host.FS.Remove(p), "rm", path)
 		}
 	}},
+	// rmdir(path, recursive): recursive rmdirLstat removes a directory's tree once lstat finds a
+	// directory (node's validateRmOptions), rmdirStat once stat does (fs.promises.rmdir); what is
+	// not a directory, and every path for rmdirPlain, is rmdir(2)'s.
 	"rmdir": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
-		path, recursive := call.str(0), call.boolean(1)
+		path, recursive := call.str(0), int(call.num(1))
 		return func() (any, error) {
-			if recursive {
+			if recursive != rmdirPlain {
 				p, err := b.st.Abs(path)
-				if err != nil {
-					return nil, wrap(err, "rmdir", path)
+				var fi iofs.FileInfo
+				if err == nil {
+					if recursive == rmdirStat {
+						fi, err = b.st.Host.FS.Stat(p)
+					} else {
+						fi, err = b.lstat(p)
+					}
 				}
-				return nil, wrap(b.st.Host.RemoveAll(p), "rmdir", path)
+				if err != nil {
+					if recursive == rmdirStat {
+						return nil, wrap(err, "stat", path)
+					}
+					return nil, wrap(err, "lstat", path)
+				}
+				if fi.IsDir() {
+					return nil, wrap(b.st.Host.RemoveAll(p), "rmdir", path)
+				}
 			}
 			return nil, wrap(rmdirErr(b.rmdir(path)), "rmdir", path)
 		}
@@ -833,6 +946,60 @@ var ops = map[string]op{
 	"futimes": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
 		fd, atime, mtime := int(call.num(0)), seconds(call.flt(1)), seconds(call.flt(2))
 		return func() (any, error) { return nil, wrap(b.futimesFD(fd, atime, mtime), "futime", "") }
+	}},
+	// lutimes(path, atime, mtime), in seconds: a symbolic link's own times.
+	"lutimes": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path, atime, mtime := call.str(0), seconds(call.flt(1)), seconds(call.flt(2))
+		return func() (any, error) { return nil, wrap(b.lutimes(path, atime, mtime), "lutime", path) }
+	}},
+	"fchown": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		fd, uid, gid := int(call.num(0)), int(call.num(1)), int(call.num(2))
+		return func() (any, error) { return nil, wrap(b.fchownFD(fd, uid, gid), "fchown", "") }
+	}},
+	// lchmod(path, symlinkFlag, mode): fchmod of the link itself, opened O_WRONLY|O_SYMLINK
+	// (macOS); the chmod's error first, as node's lchmod.
+	"lchmod": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path, flags, mode := call.str(0), hostFlags(os.O_WRONLY|int(call.num(1))), call.num(2)
+		return func() (any, error) {
+			fd, err := b.openFD(path, flags, 0o666)
+			if err != nil {
+				return nil, wrap(err, "open", path)
+			}
+			err = wrap(b.fchmodFD(fd, mode), "fchmod", "")
+			if cerr := wrap(b.closeFD(fd), "close", ""); err == nil {
+				err = cerr
+			}
+			return nil, err
+		}
+	}},
+	"fdatasync": {1, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		fd := int(call.num(0))
+		return func() (any, error) { return nil, wrap(b.fdatasyncFD(fd), "fdatasync", "") }
+	}},
+	// statfs(path): libuv's uv_statfs_t, type to ffree.
+	"statfs": {1, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path := call.str(0)
+		return func() (any, error) {
+			s, err := b.statfs(path)
+			if err != nil {
+				return nil, wrap(err, "statfs", path)
+			}
+			return s, nil
+		}
+	}},
+	// readv(fd, buffers, position): one read filling the buffers in turn; position < 0 reads at the
+	// current position.
+	"readv": {3, func(b *binding, call *callArgs, async bool) func() (any, error) {
+		fd, pos := int(call.num(0)), call.offset(2)
+		views, total := viewsOf(b.r, call.Argument(1), async)
+		dst := make([]byte, total)
+		return func() (any, error) {
+			n, err := b.readFD(fd, dst, pos)
+			if err != nil {
+				return nil, wrap(err, "read", "")
+			}
+			return readvResult{views: views, data: dst[:n]}, nil
+		}
 	}},
 	"fsync": {1, func(b *binding, call *callArgs, _ bool) func() (any, error) {
 		fd := int(call.num(0))

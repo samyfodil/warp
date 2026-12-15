@@ -5,6 +5,7 @@ import (
 	iofs "io/fs"
 	"os"
 	"slices"
+	"strconv"
 	"syscall"
 
 	"github.com/samyfodil/warp/js"
@@ -67,7 +68,8 @@ type fsError struct {
 	err           error
 	syscall       string
 	path, dest    string
-	usePathErrors bool // take the path from err's *PathError (realpath reports the failing prefix)
+	usePathErrors bool   // take the path from err's *PathError (realpath reports the failing prefix)
+	msg           string // the message in place of uv_strerror's (UVException's msg)
 }
 
 func (e *fsError) Error() string { return e.syscall + ": " + e.err.Error() }
@@ -117,7 +119,24 @@ func uvCode(err error) (string, int) {
 }
 
 // jsError converts an error from an operation to the JS error Node throws for it.
+// codedError is a node error (lib/internal/errors.js) an operation fails with instead of a
+// uvException.
+type codedError struct{ kind, code, msg string }
+
+func (e *codedError) Error() string { return e.code + ": " + e.msg }
+
+// kIoMaxLength is the largest file node reads whole.
+const kIoMaxLength = 1<<31 - 1
+
+func fileTooLarge(size int64) error {
+	return &codedError{"RangeError", "ERR_FS_FILE_TOO_LARGE", "File size (" + strconv.FormatInt(size, 10) + ") is greater than 2 GiB"}
+}
+
 func jsError(r *js.Runtime, err error) (js.Value, error) {
+	var ce *codedError
+	if errors.As(err, &ce) {
+		return nodeerrors.NewKind(r, ce.kind, ce.code, "%s", ce.msg)
+	}
 	var se *systemError
 	if errors.As(err, &se) {
 		return se.toJS(r)
@@ -139,7 +158,10 @@ func jsError(r *js.Runtime, err error) (js.Value, error) {
 		path = nodehost.Of(r).ErrorPath(path)
 	}
 	msg := code + ": " + uvMessages[code]
-	if code == "UNKNOWN" {
+	switch {
+	case fe.msg != "":
+		msg = code + ": " + fe.msg
+	case code == "UNKNOWN":
 		msg = code + ": " + fe.err.Error()
 	}
 	if fe.syscall != "" {

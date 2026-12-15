@@ -1,0 +1,86 @@
+[Function: readFile] 2 3 3
+readFile fd TypeError ERR_INVALID_ARG_TYPE undefined: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (<fd>)
+readFile aborted AbortError ABORT_ERR undefined: The operation was aborted
+readFile missing Error ENOENT open: ENOENT: no such file or directory, open '<tmp>\nope'
+readFile dir Error EISDIR read: EISDIR: illegal operation on a directory, read
+readFile bad enc TypeError ERR_INVALID_ARG_VALUE undefined: The argument 'encoding' is invalid encoding. Received 'bogus'
+readFile buffer enc TypeError ERR_UNKNOWN_ENCODING undefined: Unknown encoding: buffer
+readFile opts 5 TypeError ERR_INVALID_ARG_TYPE undefined: The "options" argument must be one of type string or object. Received type number (5)
+readFile flag 1.5 RangeError ERR_OUT_OF_RANGE undefined: The value of "flags" is out of range. It must be an integer. Received 1.5
+readFile flag bad TypeError ERR_INVALID_ARG_VALUE undefined: The argument 'flags' is invalid. Received 'q'
+readFile hex ok '616263'
+readFile signal 1 TypeError ERR_INVALID_ARG_TYPE undefined: The "options.signal" property must be an instance of AbortSignal. Received type number (1)
+readFile signal ok 'abc'
+readFile signal dir Error EISDIR read: EISDIR: illegal operation on a directory, read
+writeFile array ok "abc"
+writeFile gen ok "xA"
+writeFile agen ok "yz"
+writeFile stream ok "r1r2"
+writeFile latin1 iter ok "é"
+writeFile view ok "abcd"
+writeFile empty ok ""
+writeFile num TypeError ERR_INVALID_ARG_TYPE undefined: The "data" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (123) ""
+writeFile obj TypeError ERR_INVALID_ARG_TYPE undefined: The "data" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received an instance of Object ""
+writeFile flush yes TypeError ERR_INVALID_ARG_TYPE undefined: The "options.flush" property must be of type boolean. Received type string ('yes') ""
+writeFile flush ok "fl"
+writeFile signal flush ok "sf"
+writeFile signal 1 TypeError ERR_INVALID_ARG_TYPE undefined: The "options.signal" property must be an instance of AbortSignal. Received type number (1) "sf"
+writeFile aborted new AbortError ABORT_ERR undefined: The operation was aborted Error ENOENT open: ENOENT: no such file or directory, open '<tmp>\g'
+writeFile iter num TypeError ERR_INVALID_ARG_TYPE undefined: The first argument must be of type string or an instance of Buffer, ArrayBuffer, or Array or an Array-like Object. Received type number (5) "a"
+writeFile iter throws Error undefined undefined: boom "part"
+writeFile abort mid AbortError ABORT_ERR undefined: The operation was aborted "one"
+closed true
+writeFile iter closed TypeError ERR_INVALID_ARG_TYPE undefined: The first argument must be of type string or an instance of Buffer, ArrayBuffer, or Array or an Array-like Object. Received type number (7)
+writeFile fd TypeError ERR_INVALID_ARG_TYPE undefined: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (<fd>)
+writeFile mode bad TypeError ERR_INVALID_ARG_VALUE undefined: The argument 'mode' must be a 32-bit unsigned integer or an octal string. Received 'zz'
+writeFile dir Error EISDIR open: EISDIR: illegal operation on a directory, open '<tmp>'
+appendFile ok "Z"
+appendFile flag w ok "W"
+appendFile latin1 ok "Wé"
+appendFile iter ok "Wéij"
+truncate ok "he"
+truncate len bad TypeError ERR_INVALID_ARG_TYPE undefined: The "len" argument must be of type number. Received type string ('x') "he"
+readdir recursive ok [
+  'a,b,c,b\\f2,b\\y,a\\x,a\\x\\f1',
+  'tree\\a,tree\\b,tree\\c,tree\\b\\f2,tree\\b\\y,tree\\a\\x,tree\\a\\x\\f1'
+]
+own _events,_eventsCount,_maxListeners,close function close true
+proto constructor,getAsyncId,fd,appendFile,chmod,chown,datasync,sync,read,readv,readFile,readLines,stat,truncate,utimes,write,writev,writeFile,readableWebStream,createReadStream,createWriteStream
+fh readFile hex ok '6865'
+fh readFile again ok ''
+fh readFile aborted AbortError ABORT_ERR undefined: The operation was aborted
+fh writeFile iter ok "\u0000\u0000pq"
+fh appendFile ok "\u0000\u0000pqA"
+fh stat ok 5
+fh stat null TypeError undefined undefined: Cannot read properties of null (reading 'bigint')
+fh write string ok 2 "stpqA"
+fh write hex odd TypeError ERR_INVALID_ARG_VALUE undefined: The argument 'encoding' is invalid for data of length 3. Received 'hex'
+fh write bad enc ok 2 "zzpqA"
+fh write offset str TypeError ERR_INVALID_ARG_TYPE undefined: The "offset" argument must be of type number. Received type string ('0')
+fh read empty ok [Object: null prototype] { bytesRead: 0, buffer: <Buffer > }
+fh read params ok [ 2, 'zz' ]
+fh readv ok [ 3, 'z|zp' ]
+fh writev ok 2 "zVWqA"
+read across close ok [ 3, 'zVW' ]
+closed readFile Error EBADF readFile: file closed
+closed writeFile Error EBADF writeFile: file closed
+closed appendFile Error EBADF writeFile: file closed
+closed read Error EBADF read: file closed
+closed write Error EBADF write: file closed
+closed stat Error EBADF fstat: file closed
+closed truncate Error EBADF ftruncate: file closed
+closed sync Error EBADF fsync: file closed
+closed datasync Error EBADF fdatasync: file closed
+closed chmod Error EBADF fchmod: file closed
+closed chown Error EBADF fchown: file closed
+closed utimes Error EBADF futimes: file closed
+closed readv Error EBADF readv: file closed
+closed writev Error EBADF writev: file closed
+closed close ok
+promises.readFile closed RangeError ERR_OUT_OF_RANGE undefined: The value of "fd" is out of range. It must be >= 0 && <= 2147483647. Received -1
+promises.writeFile closed Error EBADF write: EBADF: bad file descriptor, write
+promises.appendFile closed Error EBADF write: EBADF: bad file descriptor, write
+read on plain object Error ERR_INTERNAL_ASSERTION undefined: handle must be an instance of FileHandle
+This is caused by either a bug in Node.js or incorrect usage of Node.js internals.
+Please open an issue with this stack trace at https://github.com/nodejs/node/issues
+

@@ -67,28 +67,28 @@ func (a *api) invalidState(msg string) error {
 }
 
 func (a *api) fhReadableWebStream(c js.FunctionCall) (js.Value, error) {
-	r, this := a.r, c.This
-	fd, err := a.fhNumber(this, fhFd)
+	r, this, k := a.r, c.This, &a.fh.keys
+	fd, err := this.GetKey(k.kFd)
 	if err != nil {
 		return js.Value{}, err
 	}
-	closing, err := this.GetInternalField(fhClosePromise)
+	closing, err := this.GetKey(k.kClosePromise)
 	if err != nil {
 		return js.Value{}, err
 	}
-	locked, err := this.GetInternalField(fhLocked)
+	locked, err := this.GetKey(k.kLocked)
 	if err != nil {
 		return js.Value{}, err
 	}
 	switch {
-	case fd == -1:
+	case fd.StrictEquals(a.val(-1)):
 		return js.Value{}, a.invalidState("The FileHandle is closed")
 	case closing.ToBoolean():
 		return js.Value{}, a.invalidState("The FileHandle is closing")
 	case locked.ToBoolean():
 		return js.Value{}, a.invalidState("The FileHandle is locked")
 	}
-	if err := this.SetInternalField(fhLocked, a.val(true)); err != nil {
+	if err := this.SetKey(k.kLocked, true); err != nil {
 		return js.Value{}, err
 	}
 	if options := c.Argument(0); !options.IsUndefined() {
@@ -113,7 +113,7 @@ func (a *api) fhReadableWebStream(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	unref, err := this.GetKey(a.kUnref)
+	unref, err := this.GetKey(a.fh.keys.kUnref)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -171,7 +171,7 @@ func (a *api) fhReadableWebStream(c js.FunctionCall) (js.Value, error) {
 	if err := st.SetInternalField(wsStream, readable); err != nil {
 		return js.Value{}, err
 	}
-	ref, err := this.GetKey(a.kRef)
+	ref, err := this.GetKey(a.fh.keys.kRef)
 	if err != nil {
 		return js.Value{}, err
 	}

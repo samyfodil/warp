@@ -11,6 +11,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/buffer"
 	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	"github.com/samyfodil/warp/nodejs/internal/nodeutil"
 )
 
 // Argument handling: node's lib/internal/fs/utils.js.
@@ -267,6 +268,34 @@ func (a *api) assertEncoding(enc js.Value) error {
 	return nil
 }
 
+// validateEncoding is fs's validateEncoding(data, encoding): hex data of odd length is refused.
+func (a *api) validateEncoding(data, enc js.Value) error {
+	name, _, err := nodeutil.NormalizeEncoding(a.r, enc)
+	if err != nil || name != "hex" {
+		return err
+	}
+	n, err := data.Length()
+	if err != nil || n%2 == 0 {
+		return err
+	}
+	return errors.ArgValue(a.r, "encoding", enc, "is invalid for data of length "+strconv.FormatInt(n, 10))
+}
+
+// stringBytes is the binding's writeString's bytes of s: in encoding enc, UTF-8 when enc names
+// none (ParseEncoding's default).
+func (a *api) stringBytes(s, enc js.Value) (js.Value, float64, error) {
+	var c buffer.StringCodec
+	if enc.IsString() {
+		c = buffer.StringCodecByName(enc.String())
+	}
+	if c == nil {
+		c = buffer.StringCodecByName("utf8")
+	}
+	b := c.Decode(s.String())
+	v, err := buffer.WrapBytes(a.r, b)
+	return v, float64(len(b)), err
+}
+
 // getOptions is node's getOptions(options, defaultOptions): the options object fs reads from. def
 // makes the defaults object when one is needed (nil: kEmptyObject).
 func (a *api) getOptions(options js.Value, def func() (js.Value, error)) (js.Value, error) {
@@ -444,33 +473,36 @@ func (a *api) copyObject(src js.Value) (js.Value, error) {
 	return target, nil
 }
 
-// getValidMode is access's mode check.
-func (a *api) validMode(mode js.Value) (int, error) {
+const (
+	kMaximumAccessMode = 7 // F_OK | R_OK | W_OK | X_OK
+	kMaximumCopyMode   = 1 | 2 | 4
+)
+
+// validMode is the binding's access mode check, GetValidFileMode.
+func (a *api) validMode(mode js.Value) (int, error) { return a.validFileMode(mode, kMaximumAccessMode) }
+
+// copyMode is the binding's copyFile mode check, GetValidFileMode.
+func (a *api) copyMode(mode js.Value) (int, error) { return a.validFileMode(mode, kMaximumCopyMode) }
+
+// validFileMode is node_file.cc's GetValidFileMode: null or undefined for 0, else a number in
+// [0, max], read as V8's Int32::Value reads it: truncated, and NaN, the infinities and the numbers
+// past int32 INT32_MIN, as x86-64's conversion makes them.
+func (a *api) validFileMode(mode js.Value, max int) (int, error) {
 	if mode.IsNullish() {
 		return 0, nil
 	}
-	if err := errors.ValidateIntegerIn(a.r, mode, "mode", 0, 7); err != nil {
-		return 0, err
-	}
-	f, _ := mode.ToNumber()
-	return int(f), nil
-}
-
-const kMaximumCopyMode = 1 | 2 | 4
-
-// copyMode is the check node's C++ copyFile binding makes.
-func (a *api) copyMode(mode js.Value) (int, error) {
-	if mode.IsNullish() {
-		return 0, nil
-	}
-	f, _ := mode.ToNumber()
-	if !mode.IsNumber() || f != math.Trunc(f) || math.IsInf(f, 0) || f < math.MinInt32 || f > math.MaxInt32 {
+	if !mode.IsNumber() {
 		return 0, errors.Coded(a.r, "TypeError", "ERR_INVALID_ARG_TYPE", "mode must be int32 or null/undefined")
 	}
-	if f < 0 || f > kMaximumCopyMode {
-		return 0, errors.Coded(a.r, "RangeError", "ERR_OUT_OF_RANGE", "mode is out of range: >= 0 && <= "+strconv.Itoa(kMaximumCopyMode))
+	f, _ := mode.ToNumber()
+	m := math.MinInt32
+	if f > math.MinInt32-1 && f < math.MaxInt32+1 {
+		m = int(int32(f))
 	}
-	return int(f), nil
+	if m < 0 || m > max {
+		return 0, errors.Coded(a.r, "RangeError", "ERR_OUT_OF_RANGE", "mode is out of range: >= 0 && <= "+strconv.Itoa(max))
+	}
+	return m, nil
 }
 
 func (a *api) validateBuffer(buf js.Value, name string) error {

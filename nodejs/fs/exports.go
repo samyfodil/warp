@@ -31,15 +31,18 @@ func (a *api) exportList() []export {
 		{"cpSync", 0, a.notImplemented("fs.cpSync()", "recursive copy is not ported")},
 		{"createReadStream", 2, a.createReadStream}, {"createWriteStream", 2, a.createWriteStream},
 		{"exists", 2, a.exists}, {"existsSync", 1, a.existsSync},
+		{"fchown", 4, a.fchown}, {"fchownSync", 3, a.fchownSync},
 		{"fchmod", 3, a.fchmod}, {"fchmodSync", 2, a.fchmodSync},
-		{"fdatasync", 2, nil}, {"fdatasyncSync", 1, nil},
+		{"fdatasync", 2, a.fdatasync}, {"fdatasyncSync", 1, a.fdatasyncSync},
 		{"fstat", 1, a.fstat}, {"fstatSync", 1, a.fstatSync},
-		{"fsync", 2, nil}, {"fsyncSync", 1, nil},
+		{"fsync", 2, a.fsync}, {"fsyncSync", 1, a.fsyncSync},
 		{"ftruncate", 1, a.ftruncate}, {"ftruncateSync", 1, a.ftruncateSync},
 		{"futimes", 4, a.futimes}, {"futimesSync", 3, a.futimesSync},
 		{"lchown", 4, a.lchown}, {"lchownSync", 3, a.lchownSync},
+		{"lchmod", 3, ifSymlink(a.lchmod)}, {"lchmodSync", 2, ifSymlink(a.lchmodSync)},
 		{"link", 3, a.link}, {"linkSync", 2, a.linkSync},
 		{"lstat", 1, a.lstat}, {"lstatSync", 1, a.lstatSync},
+		{"lutimes", 4, a.lutimes}, {"lutimesSync", 3, a.lutimesSync},
 		{"mkdir", 3, a.mkdir}, {"mkdirSync", 2, a.mkdirSync},
 		{"mkdtemp", 3, a.mkdtemp}, {"mkdtempSync", 2, a.mkdtempSync},
 		{"open", 4, a.open}, {"openSync", 3, a.openSync},
@@ -47,13 +50,14 @@ func (a *api) exportList() []export {
 		{"opendirSync", 0, a.notImplemented("fs.opendirSync()", "Dir is not ported")},
 		{"readdir", 3, a.readdir}, {"readdirSync", 2, a.readdirSync},
 		{"read", 6, a.read}, {"readSync", 5, a.readSync},
+		{"readv", 4, a.readv}, {"readvSync", 3, a.readvSync},
 		{"readFile", 3, a.readFile}, {"readFileSync", 2, a.readFileSync},
 		{"readlink", 3, a.readlink}, {"readlinkSync", 2, a.readlinkSync},
 		{"realpath", 3, a.realpath}, {"realpathSync", 2, a.realpathSync},
 		{"rename", 3, a.rename}, {"renameSync", 2, a.renameSync},
 		{"rm", 3, a.rm}, {"rmSync", 2, a.rmSync},
 		{"rmdir", 3, a.rmdir}, {"rmdirSync", 2, a.rmdirSync},
-		{"stat", 1, a.stat}, {"statSync", 1, a.statSync},
+		{"stat", 1, a.stat}, {"statfs", 1, a.statfs}, {"statSync", 1, a.statSync}, {"statfsSync", 1, a.statfsSync},
 		{"symlink", 4, a.symlink}, {"symlinkSync", 3, a.symlinkSync},
 		{"truncate", 3, a.truncate}, {"truncateSync", 2, a.truncateSync},
 		{"unwatchFile", 0, a.notImplemented("fs.unwatchFile()", "warp has no file watcher")},
@@ -67,86 +71,27 @@ func (a *api) exportList() []export {
 	}
 }
 
-// promisesList is fs.promises: each callback-API function promisified, by node's call().
-func (a *api) promisesList() []export {
-	p := func(fn js.Func) js.Func {
-		return func(c js.FunctionCall) (js.Value, error) {
-			return a.promisify(fn, append([]js.Value(nil), c.Arguments...))
-		}
-	}
-	viaHandle := func(method string, fn js.Func) js.Func {
-		return func(c js.FunctionCall) (js.Value, error) {
-			fh, err := a.isFileHandle(c.Argument(0))
-			if err != nil {
-				return js.Value{}, err
-			}
-			if !fh {
-				return a.promisify(fn, append([]js.Value(nil), c.Arguments...))
-			}
-			m, err := c.Argument(0).Get(method)
-			if err != nil {
-				return js.Value{}, err
-			}
-			return m.Call(c.Argument(0), c.Arguments[1:]...)
-		}
-	}
-	return []export{
-		{"access", 0, p(a.access)},
-		{"appendFile", 3, viaHandle("appendFile", a.appendFile)},
-		{"chmod", 0, p(a.chmod)},
-		{"chown", 0, p(a.chown)},
-		{"copyFile", 0, p(a.copyFile)},
-		{"cp", 0, a.notImplemented("fs.promises.cp()", "recursive copy is not ported")},
-		{"lchown", 0, p(a.lchown)},
-		{"link", 0, p(a.link)},
-		{"lstat", 0, p(a.lstat)},
-		{"mkdir", 0, p(a.mkdir)},
-		{"mkdtemp", 0, p(a.mkdtemp)},
-		{"open", 3, a.promisesOpen},
-		{"opendir", 0, a.notImplemented("fs.promises.opendir()", "Dir is not ported")},
-		{"readdir", 0, p(a.readdir)},
-		{"readFile", 2, viaHandle("readFile", a.readFile)},
-		{"readlink", 0, p(a.readlink)},
-		{"realpath", 0, p(a.realpath)},
-		{"rename", 0, p(a.rename)},
-		{"rm", 0, p(a.rm)},
-		{"rmdir", 0, p(a.rmdir)},
-		{"stat", 0, p(a.stat)},
-		{"symlink", 0, p(a.symlink)},
-		{"truncate", 0, p(a.truncate)},
-		{"unlink", 0, p(a.unlink)},
-		{"utimes", 0, p(a.utimes)},
-		{"watch", 0, a.notImplemented("fs.promises.watch()", "warp has no file watcher")},
-		{"writeFile", 3, viaHandle("writeFile", a.writeFile)},
-	}
-}
-
-func (a *api) promisesOpen(c js.FunctionCall) (js.Value, error) {
-	return a.async(func() (js.Value, error) {
-		flags, mode := c.Argument(1), c.Argument(2)
-		if flags.IsNullish() {
-			flags = a.val("r")
-		}
-		if mode.IsNullish() {
-			mode = a.val(0o666)
-		}
-		p, err := a.promisify(a.open, []js.Value{c.Argument(0), flags, mode})
-		if err != nil {
-			return js.Value{}, err
-		}
-		return a.thenGo(p, a.newFileHandle)
-	})
-}
-
+// setFuncs sets each export as a method of o; one without a function is there as undefined.
 func (a *api) setFuncs(o js.Value, list []export) error {
 	for _, e := range list {
-		f, err := a.r.NewScopedMethod(e.name, e.length, e.fn)
-		if err != nil {
-			return err
+		var f js.Value
+		if e.fn != nil {
+			var err error
+			if f, err = a.r.NewScopedMethod(e.name, e.length, e.fn); err != nil {
+				return err
+			}
 		}
 		if err := o.Set(e.name, f); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// ifSymlink is fn where the system has O_SYMLINK, else nil: node defines lchmod only there.
+func ifSymlink(fn js.Func) js.Func {
+	if _, ok := oSymlink(); ok {
+		return fn
 	}
 	return nil
 }
@@ -254,7 +199,8 @@ func (a *api) internals() (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	promises, err := a.options("exports", a.promises, "FileHandle", a.fileHandle)()
+	promises, err := a.options("exports", a.promises, "FileHandle", a.fileHandle,
+		"kRef", a.fh.keys.kRef, "kUnref", a.fh.keys.kUnref)()
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -282,6 +228,9 @@ func (a *api) build(module js.Value) error {
 	if err := a.installStats(); err != nil {
 		return err
 	}
+	if err := a.installStatFs(); err != nil {
+		return err
+	}
 	if err := a.installDirent(); err != nil {
 		return err
 	}
@@ -293,34 +242,13 @@ func (a *api) build(module js.Value) error {
 		return err
 	}
 
-	fsync, err := r.NewScopedMethod("fsync", 2, a.fsyncFn)
-	if err != nil {
-		return err
-	}
-	fsyncSync, err := r.NewScopedMethod("fsyncSync", 1, a.fsyncSyncFn)
-	if err != nil {
-		return err
-	}
 	exports, err := r.NewObject()
 	if err != nil {
 		return err
 	}
 	a.exports = exports.Keep()
-	for _, e := range a.exportList() {
-		var f js.Value
-		switch e.name {
-		case "fdatasync", "fsync":
-			f = fsync
-		case "fdatasyncSync", "fsyncSync":
-			f = fsyncSync
-		default:
-			if f, err = r.NewScopedMethod(e.name, e.length, e.fn); err != nil {
-				return err
-			}
-		}
-		if err := exports.Set(e.name, f); err != nil {
-			return err
-		}
+	if err := a.setFuncs(exports, a.exportList()); err != nil {
+		return err
 	}
 	for _, n := range []struct {
 		host, name string

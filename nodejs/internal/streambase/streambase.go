@@ -203,6 +203,10 @@ func HandlePrototype(r *js.Runtime) (js.Value, error) {
 	return s.handleProto, nil
 }
 
+// Wrapped is the host data of an object on AsyncWrapPrototype that is not a stream: what holds its
+// AsyncWrap (fs's FileHandle).
+type Wrapped interface{ AsyncWrap() *eventloop.AsyncWrap }
+
 // AsyncWrapPrototype is AsyncWrap.prototype, for a request class (a connect request) to inherit.
 func AsyncWrapPrototype(r *js.Runtime) (js.Value, error) {
 	s, err := getState(r)
@@ -949,8 +953,11 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 			return st.Wrap
 		}
 		if d, ok := r.HostData(this); ok {
-			if w, ok := d.(*eventloop.AsyncWrap); ok {
+			switch w := d.(type) {
+			case *eventloop.AsyncWrap:
 				return w
+			case Wrapped:
+				return w.AsyncWrap()
 			}
 		}
 		return nil

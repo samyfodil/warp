@@ -1,0 +1,116 @@
+access:1 copyFile:3 open:3 rename:2 truncate:1 rm:2 rmdir:2 mkdir:2 readdir:2 readlink:2 symlink:3 lstat:1 stat:1 statfs:1 link:2 unlink:1 chmod:2 lchmod:2 lchown:3 chown:3 utimes:3 lutimes:3 realpath:2 mkdtemp:2 writeFile:3 appendFile:3 readFile:2 constants:object
+access path: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+access mode: TypeError ERR_INVALID_ARG_TYPE: mode must be int32 or null/undefined
+access mode 8: RangeError ERR_OUT_OF_RANGE: mode is out of range: >= 0 && <= 7
+access both: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+access ok: ok undefined
+copyFile src: TypeError ERR_INVALID_ARG_TYPE: The "src" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+copyFile dest: TypeError ERR_INVALID_ARG_TYPE: The "dest" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+copyFile mode: TypeError ERR_INVALID_ARG_TYPE: mode must be int32 or null/undefined
+copyFile mode 9: RangeError ERR_OUT_OF_RANGE: mode is out of range: >= 0 && <= 7
+copyFile all: TypeError ERR_INVALID_ARG_TYPE: The "src" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+open path: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+open flags: TypeError ERR_INVALID_ARG_VALUE: The argument 'flags' is invalid. Received 'q'
+open flags 1.5: RangeError ERR_OUT_OF_RANGE: The value of "flags" is out of range. It must be an integer. Received 1.5
+open mode: TypeError ERR_INVALID_ARG_VALUE: The argument 'mode' must be a 32-bit unsigned integer or an octal string. Received 'z'
+open all: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+rename old: TypeError ERR_INVALID_ARG_TYPE: The "oldPath" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+rename new: TypeError ERR_INVALID_ARG_TYPE: The "newPath" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+truncate path: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+truncate len: TypeError ERR_INVALID_ARG_TYPE: The "len" argument must be of type number. Received type string ('x')
+truncate missing len: Error ENOENT open: ENOENT: no such file or directory, open '<dir>\g'
+truncate ok: ok 'ab'
+rm path: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+rm options: TypeError ERR_INVALID_ARG_TYPE: The "options" argument must be of type object. Received type number (1)
+rm force: TypeError ERR_INVALID_ARG_TYPE: The "options.force" property must be of type boolean. Received type string ('x')
+rmdir path: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+rmdir options: TypeError ERR_INVALID_ARG_TYPE: The "options" argument must be of type object. Received type number (1)
+rmdir retryDelay: RangeError ERR_OUT_OF_RANGE: The value of "options.retryDelay" is out of range. It must be >= 0 && <= 2147483647. Received -1
+rmdir both: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+mkdir path: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+mkdir recursive: TypeError ERR_INVALID_ARG_TYPE: The "options.recursive" property must be of type boolean. Received type string ('x')
+mkdir mode: TypeError ERR_INVALID_ARG_VALUE: The argument 'mode' must be a 32-bit unsigned integer or an octal string. Received 'z'
+mkdir mode string: TypeError ERR_INVALID_ARG_VALUE: The argument 'mode' must be a 32-bit unsigned integer or an octal string. Received 'z'
+mkdir all: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+mkdir recursive ok: ok '<dir>\\d'
+readdir path: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+readdir options: TypeError ERR_INVALID_ARG_TYPE: The "options" argument must be one of type string or object. Received type number (1)
+readdir encoding: TypeError ERR_INVALID_ARG_VALUE: The argument 'encoding' is invalid encoding. Received 'bogus'
+readdir recursive yes: ok [ 'd', 'd\\e', 'f', 'link' ]
+readdir types: ok [ 'd', 'f', 'link' ]
+readlink path: TypeError ERR_INVALID_ARG_TYPE: The "oldPath" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+readlink options: TypeError ERR_INVALID_ARG_TYPE: The "options" argument must be one of type string or object. Received type number (1)
+readlink buffer: ok <Buffer 66>
+symlink type: TypeError ERR_INVALID_ARG_VALUE: The argument 'type' must be one of: 'dir', 'file', 'junction', null, undefined. Received 'x'
+symlink target: TypeError ERR_INVALID_ARG_TYPE: The "target" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+symlink path: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+symlink all: TypeError ERR_INVALID_ARG_VALUE: The argument 'type' must be one of: 'dir', 'file', 'junction', null, undefined. Received 'x'
+lstat path: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+lstat null: TypeError undefined: Cannot read properties of null (reading 'bigint')
+lstat both: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+stat null: TypeError undefined: Cannot read properties of null (reading 'bigint')
+stat bigint: ok 'bigint'
+statfs null: TypeError undefined: Cannot read properties of null (reading 'bigint')
+statfs: ok 'type:number,bsize:number,blocks:number,bfree:number,bavail:number,files:number,ffree:number'
+statfs bigint: ok 'type:bigint,bsize:bigint,blocks:bigint,bfree:bigint,bavail:bigint,files:bigint,ffree:bigint'
+statfs class: ok 'StatFs'
+link existing: TypeError ERR_INVALID_ARG_TYPE: The "existingPath" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+link new: TypeError ERR_INVALID_ARG_TYPE: The "newPath" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+unlink path: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+chmod path: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+chmod mode: TypeError ERR_INVALID_ARG_VALUE: The argument 'mode' must be a 32-bit unsigned integer or an octal string. Received 'z'
+chmod both: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+lchmod: Error ERR_METHOD_NOT_IMPLEMENTED: The lchmod() method is not implemented
+lchown path: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+lchown uid: TypeError ERR_INVALID_ARG_TYPE: The "uid" argument must be of type number. Received type string ('x')
+lchown gid: RangeError ERR_OUT_OF_RANGE: The value of "gid" is out of range. It must be >= -1 && <= 4294967295. Received -2
+chown both: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+chown uid: RangeError ERR_OUT_OF_RANGE: The value of "uid" is out of range. It must be >= -1 && <= 4294967295. Received 4294967296
+utimes path: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+utimes atime: TypeError ERR_INVALID_ARG_TYPE: The "time" argument must be an instance of Date or an Time in seconds. Received type string ('x')
+utimes mtime: TypeError ERR_INVALID_ARG_TYPE: The "time" argument must be an instance of Date or an Time in seconds. Received an instance of Object
+lutimes path: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+lutimes atime: TypeError ERR_INVALID_ARG_TYPE: The "time" argument must be an instance of Date or an Time in seconds. Received type string ('x')
+lutimes ok: ok [ 1000000, 2000000 ]
+lutimes missing: Error ENOENT lutime: ENOENT: no such file or directory, lutime '<dir>\g'
+realpath path: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+realpath options: TypeError ERR_INVALID_ARG_TYPE: The "options" argument must be one of type string or object. Received type number (1)
+realpath encoding: TypeError ERR_INVALID_ARG_VALUE: The argument 'encoding' is invalid encoding. Received 'bogus'
+mkdtemp prefix: TypeError ERR_INVALID_ARG_TYPE: The "prefix" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+mkdtemp options: TypeError ERR_INVALID_ARG_TYPE: The "options" argument must be one of type string or object. Received type number (1)
+mkdtemp both: TypeError ERR_INVALID_ARG_TYPE: The "options" argument must be one of type string or object. Received type number (1)
+fchown uid: throws TypeError ERR_INVALID_ARG_TYPE: The "uid" argument must be of type number. Received type string ('x')
+fchown cb: throws TypeError ERR_INVALID_ARG_TYPE: The "cb" argument must be of type function. Received type string ('x')
+fchown fd: throws TypeError ERR_INVALID_ARG_TYPE: The "fd" argument must be of type number. Received type string ('x')
+fchownSync gid: throws TypeError ERR_INVALID_ARG_TYPE: The "gid" argument must be of type number. Received type string ('x')
+fchownSync fd: throws RangeError ERR_OUT_OF_RANGE: The value of "fd" is out of range. It must be >= 0 && <= 2147483647. Received -1
+lutimes cb: throws TypeError ERR_INVALID_ARG_TYPE: The "cb" argument must be of type function. Received type string ('x')
+lutimes path: throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+lutimes time: throws TypeError ERR_INVALID_ARG_TYPE: The "time" argument must be an instance of Date or an Time in seconds. Received type string ('x')
+lutimes missing: Error ENOENT lutime: ENOENT: no such file or directory, lutime '<dir>\g'
+lutimesSync: ok [ 3000000, 4000000 ]
+lutimesSync time: throws TypeError ERR_INVALID_ARG_TYPE: The "time" argument must be an instance of Date or an Time in seconds. Received type string ('x')
+readv: ok 7 [ 'hel', 'lo w' ]
+readv no position: ok 2 [ 'he' ]
+readv fd: throws TypeError ERR_INVALID_ARG_TYPE: The "fd" argument must be of type number. Received type string ('x')
+readv buffers: throws TypeError ERR_INVALID_ARG_TYPE: The "buffers" argument must be an ArrayBufferView[]. Received an instance of Array
+readv cb: throws TypeError ERR_INVALID_ARG_TYPE: The "cb" argument must be of type function. Received type string ('x')
+readvSync: ok [ 5, 'world', '' ]
+readvSync buffers: throws TypeError ERR_INVALID_ARG_TYPE: The "buffers" argument must be an ArrayBufferView[]. Received type string ('x')
+readvSync end: ok 0
+fdatasync: ok 
+fdatasync cb: throws TypeError ERR_INVALID_ARG_TYPE: The "cb" argument must be of type function. Received undefined
+fdatasync fd: throws TypeError ERR_INVALID_ARG_TYPE: The "fd" argument must be of type number. Received type string ('x')
+fdatasyncSync: ok undefined
+fdatasyncSync fd: throws RangeError ERR_OUT_OF_RANGE: The value of "fd" is out of range. It must be >= 0 && <= 2147483647. Received -1
+distinct true fdatasync fdatasyncSync
+statfs: ok 'type,bsize,blocks,bfree,bavail,files,ffree'
+statfs options: ok 'bigint'
+statfs cb: throws TypeError ERR_INVALID_ARG_TYPE: The "cb" argument must be of type function. Received undefined
+statfs path: throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+statfs missing: Error ENOENT statfs: ENOENT: no such file or directory, statfs '<dir>\g'
+statfsSync: ok [ true, true, 'StatFs' ]
+statfsSync path: throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1)
+statfsSync null: throws TypeError undefined: Cannot read properties of null (reading 'bigint')
+statfsSync missing: throws Error ENOENT statfs: ENOENT: no such file or directory, statfs '<dir>\g'
+lchmod undefined undefined true

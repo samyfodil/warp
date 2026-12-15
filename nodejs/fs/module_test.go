@@ -8,6 +8,7 @@ import (
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 	_ "github.com/samyfodil/warp/nodejs/fs"
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
 	"github.com/samyfodil/warp/nodejs/require"
@@ -41,6 +42,37 @@ func TestCallback(t *testing.T) { check(t, "testdata/callback.js") }
 // error, validation errors rejecting, FileHandle (read / write / readFile / writeFile / stat /
 // truncate / sync / close, and "file closed" after close), and 32 operations under Promise.all.
 func TestPromises(t *testing.T) { check(t, "testdata/promises.js") }
+
+// Each fs.promises function's argument checks in node's order (not always its callback form's),
+// and the callback and sync forms of fchown, lutimes, readv, statfs, fdatasync and lchmod.
+func TestPromisesArgs(t *testing.T) { check(t, "testdata/promises_args.js") }
+
+// fs.promises' readFile, writeFile and appendFile of paths, FileHandles and iterables, and every
+// FileHandle method on a closed handle.
+func TestPromisesReadWrite(t *testing.T) { check(t, "testdata/promises_rw.js") }
+
+// FileHandle's shape: own close, symbol-keyed state, prototype, async resource, close.
+func TestFileHandleShape(t *testing.T) { check(t, "testdata/filehandle_shape.js") }
+
+// A FileHandle the program dropped while open closes its descriptor when collected, with node's
+// warnings. gc() is node --expose-gc's, recorded so; here it collects once the task that called it
+// ends, as ReduceMemory does nothing while JS runs, and after a Go collection, which releases the
+// Values Go dropped that still hold the handle.
+func TestFileHandleGC(t *testing.T) {
+	nodetest.Check(t, "testdata/filehandle_gc.js", func(vm *js.Runtime) error {
+		gc, err := vm.NewFunction("gc", func(js.FunctionCall) (js.Value, error) {
+			eventloop.Get(vm).RunOnLoop(func(vm *js.Runtime) {
+				runtime.GC()
+				vm.ReduceMemory()
+			})
+			return js.Value{}, nil
+		})
+		if err != nil {
+			return err
+		}
+		return vm.Set("gc", gc)
+	})
+}
 
 // The fs streams (node's lib/internal/fs/streams.js): ranged and chunked reads, encodings, the
 // open / ready / close events, errors, appending and positioned writes, cork into writev, pipe and

@@ -2,6 +2,7 @@ package fs
 
 import (
 	"math"
+	"strings"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
@@ -18,13 +19,16 @@ type api struct {
 
 	exports, emptyObject, promises   js.Value
 	stats, statsProto, bigStatsProto js.Value
+	statFsProto                      js.Value
 	dirent, direntProto, kType       js.Value
 	fileHandle, fileHandleProto      js.Value
-	kRef, kUnref                     js.Value
+	fh                               *fhState
 	readStream, writeStream          js.Value
 	fileReadStream, fileWriteStream  js.Value
 	streamsLoaded                    bool
 	webFns                           *webStreamFns
+
+	rmdirWarnChecked, rmdirWarned, templateWarned bool
 }
 
 func (a *api) require(id string) (js.Value, error) { return require.Require(a.r, id) }
@@ -635,31 +639,41 @@ func (a *api) access(c js.FunctionCall) (js.Value, error) {
 
 // ── stat / lstat / fstat ────────────────────────────────────────────────────────────────────────
 
+// bigintOpt is options.bigint of an options parameter defaulting to { bigint: false }, as the
+// binding takes it: true only for true.
 func (a *api) bigintOpt(options js.Value) (bool, error) {
-	b, err := a.opt(options, "bigint")
-	return b.ToBoolean(), err
+	if options.IsNull() {
+		return false, a.r.ThrowTypeError("Cannot read properties of null (reading 'bigint')")
+	}
+	if !options.IsObject() {
+		return false, nil
+	}
+	v, err := options.Get("bigint")
+	return v.IsBool() && v.ToBoolean(), err
 }
 
+// statSyncOf is statSync or lstatSync: the path, options.bigint, then options.throwIfNoEntry, which
+// only false turns off.
 func (a *api) statSyncOf(op string, c js.FunctionCall) (js.Value, error) {
 	options := c.Argument(1)
+	p, err := a.path(c.Argument(0))
+	if err != nil {
+		return js.Value{}, err
+	}
+	big, err := a.bigintOpt(options)
+	if err != nil {
+		return js.Value{}, err
+	}
 	throw := true
-	if !options.IsUndefined() {
-		t, err := a.opt(options, "throwIfNoEntry")
+	if options.IsObject() {
+		t, err := options.Get("throwIfNoEntry")
 		if err != nil {
 			return js.Value{}, err
 		}
 		throw = !(t.IsBool() && !t.ToBoolean())
 	}
-	p, err := a.path(c.Argument(0))
-	if err != nil {
-		return js.Value{}, err
-	}
 	res, err := a.run(op, nil, p, throw)
 	if err != nil || res == nil {
-		return js.Value{}, err
-	}
-	big, err := a.bigintOpt(options)
-	if err != nil {
 		return js.Value{}, err
 	}
 	return a.newStats(res.([]float64), big)
@@ -668,16 +682,17 @@ func (a *api) statSyncOf(op string, c js.FunctionCall) (js.Value, error) {
 func (a *api) statSync(c js.FunctionCall) (js.Value, error)  { return a.statSyncOf("stat", c) }
 func (a *api) lstatSync(c js.FunctionCall) (js.Value, error) { return a.statSyncOf("lstat", c) }
 
+// fstatSync reads options.bigint before the binding checks the fd.
 func (a *api) fstatSync(c js.FunctionCall) (js.Value, error) {
+	big, err := a.bigintOpt(c.Argument(1))
+	if err != nil {
+		return js.Value{}, err
+	}
 	fd, err := a.fd(c.Argument(0))
 	if err != nil {
 		return js.Value{}, err
 	}
 	res, err := a.run("fstat", nil, fd)
-	if err != nil {
-		return js.Value{}, err
-	}
-	big, err := a.bigintOpt(c.Argument(1))
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -726,6 +741,45 @@ func (a *api) statOf(op string, c js.FunctionCall) (js.Value, error) {
 func (a *api) stat(c js.FunctionCall) (js.Value, error)  { return a.statOf("stat", c) }
 func (a *api) lstat(c js.FunctionCall) (js.Value, error) { return a.statOf("lstat", c) }
 func (a *api) fstat(c js.FunctionCall) (js.Value, error) { return a.statOf("fstat", c) }
+
+func (a *api) statfsSync(c js.FunctionCall) (js.Value, error) {
+	p, err := a.path(c.Argument(0))
+	if err != nil {
+		return js.Value{}, err
+	}
+	big, err := a.bigintOpt(c.Argument(1))
+	if err != nil {
+		return js.Value{}, err
+	}
+	res, err := a.run("statfs", nil, p)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return a.newStatFs(res.([]float64), big)
+}
+
+func (a *api) statfs(c js.FunctionCall) (js.Value, error) {
+	options, cb := c.Argument(1), c.Argument(2)
+	if options.IsFunction() {
+		cb, options = options, a.emptyObject
+	}
+	if err := a.validateFunction(cb); err != nil {
+		return js.Value{}, err
+	}
+	p, err := a.path(c.Argument(0))
+	if err != nil {
+		return js.Value{}, err
+	}
+	big, err := a.bigintOpt(options)
+	if err != nil {
+		return js.Value{}, err
+	}
+	_, err = a.run("statfs", a.then(cb.Keep(), func(res any) ([]js.Value, error) {
+		s, err := a.newStatFs(res.([]float64), big)
+		return []js.Value{s}, err
+	}), p)
+	return js.Value{}, err
+}
 
 // ── readdir / mkdir / rm / rmdir / unlink / rename / copyFile ───────────────────────────────────
 
@@ -965,16 +1019,101 @@ func (a *api) rm(c js.FunctionCall) (js.Value, error) {
 	return js.Value{}, err
 }
 
+// The binding's rmdir modes.
+const (
+	rmdirPlain = iota
+	rmdirLstat
+	rmdirStat
+)
+
+// rmdirMode validates rmdir's options: rmdirPlain, or recursive (lstat- or stat-checked). A
+// truthy options?.recursive warns DEP0147, before the validation (warnFirst, the callback and sync
+// forms) or after it (fs.promises).
+func (a *api) rmdirMode(options js.Value, recursive int, warnFirst bool) (int, error) {
+	var rec js.Value
+	if options.IsObject() {
+		var err error
+		if rec, err = options.Get("recursive"); err != nil {
+			return 0, err
+		}
+	}
+	if warnFirst && rec.ToBoolean() {
+		if err := a.rmdirRecursiveWarning(); err != nil {
+			return 0, err
+		}
+	}
+	r, _, err := a.rmdirOptions(options, false)
+	if err != nil || !r {
+		return rmdirPlain, err
+	}
+	if !warnFirst {
+		if err := a.rmdirRecursiveWarning(); err != nil {
+			return 0, err
+		}
+	}
+	return recursive, nil
+}
+
+// rmdirRecursiveWarning is emitRecursiveRmdirWarning: DEP0147 once, never under
+// process.noDeprecation.
+func (a *api) rmdirRecursiveWarning() error {
+	if !a.rmdirWarnChecked {
+		a.rmdirWarnChecked = true
+		process, err := a.require("process")
+		if err != nil {
+			return err
+		}
+		nd, err := process.Get("noDeprecation")
+		if err != nil {
+			return err
+		}
+		a.rmdirWarned = nd.ToBoolean()
+	}
+	if a.rmdirWarned {
+		return nil
+	}
+	a.rmdirWarned = true
+	return a.emitWarning("In future versions of Node.js, fs.rmdir(path, { recursive: true }) will be removed. "+
+		"Use fs.rm(path, { recursive: true }) instead", "DeprecationWarning", "DEP0147")
+}
+
+// templateWarning is warnOnNonPortableTemplate: once, for a mkdtemp prefix ending in X.
+func (a *api) templateWarning(prefix string) error {
+	if a.templateWarned || !strings.HasSuffix(prefix, "X") {
+		return nil
+	}
+	a.templateWarned = true
+	return a.emitWarning("mkdtemp() templates ending with X are not portable. For details see: https://nodejs.org/api/fs.html")
+}
+
+// emitWarning is process.emitWarning(args...).
+func (a *api) emitWarning(args ...string) error {
+	process, err := a.require("process")
+	if err != nil {
+		return err
+	}
+	emit, err := process.Get("emitWarning")
+	if err != nil {
+		return err
+	}
+	vals := make([]js.Value, len(args))
+	for i, s := range args {
+		vals[i] = a.val(s)
+	}
+	_, err = emit.Call(process, vals...)
+	return err
+}
+
 func (a *api) rmdirSync(c js.FunctionCall) (js.Value, error) {
 	p, err := a.path(c.Argument(0))
 	if err != nil {
 		return js.Value{}, err
 	}
-	rec, _, err := a.rmdirOptions(c.Argument(1), false)
+	mode, err := a.rmdirMode(c.Argument(1), rmdirLstat, true)
 	if err != nil {
 		return js.Value{}, err
 	}
-	_, err = a.run("rmdir", nil, p, rec)
+	_, err = a.run("rmdir", nil, p, mode)
 	return js.Value{}, err
 }
 
@@ -990,11 +1129,11 @@ func (a *api) rmdir(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	rec, _, err := a.rmdirOptions(options, false)
+	mode, err := a.rmdirMode(options, rmdirLstat, true)
 	if err != nil {
 		return js.Value{}, err
 	}
-	_, err = a.run("rmdir", a.plain(cb.Keep()), p, rec)
+	_, err = a.run("rmdir", a.plain(cb.Keep()), p, mode)
 	return js.Value{}, err
 }
 
@@ -1094,6 +1233,11 @@ func (a *api) encodedSync(op, prop string, c js.FunctionCall, extra ...any) (js.
 	if err != nil {
 		return js.Value{}, err
 	}
+	if op == "mkdtemp" {
+		if err := a.templateWarning(p); err != nil {
+			return js.Value{}, err
+		}
+	}
 	res, err := a.run(op, nil, append([]any{p}, extra...)...)
 	if err != nil {
 		return js.Value{}, err
@@ -1114,6 +1258,11 @@ func (a *api) encodedAsync(op, prop string, path, options, cb js.Value, extra ..
 	p, err := a.validatedPath(path, prop)
 	if err != nil {
 		return err
+	}
+	if op == "mkdtemp" {
+		if err := a.templateWarning(p); err != nil {
+			return err
+		}
 	}
 	o = o.Keep()
 	_, err = a.run(op, a.then(cb.Keep(), func(res any) ([]js.Value, error) {
@@ -1566,9 +1715,13 @@ func (a *api) counted(cb, buf js.Value) func(any, error) error {
 func (a *api) writeArgs(buf, offsetOrOptions, length, position js.Value) (js.Value, float64, float64, float64, error) {
 	offset := offsetOrOptions
 	if buf.IsArrayBufferView() {
-		if offset.IsObject() {
+		if offset.IsObject() || offset.IsNull() {
+			params := offsetOrOptions
+			if params.IsNull() {
+				params = a.emptyObject
+			}
 			var err error
-			if _, offset, length, position, err = a.readParams(offsetOrOptions, buf, false); err != nil {
+			if _, offset, length, position, err = a.readParams(params, buf, false); err != nil {
 				return js.Value{}, 0, 0, 0, err
 			}
 		}
@@ -1576,8 +1729,10 @@ func (a *api) writeArgs(buf, offsetOrOptions, length, position js.Value) (js.Val
 		if err != nil {
 			return js.Value{}, 0, 0, 0, err
 		}
-		if !offset.IsNumber() {
+		if offset.IsNullish() {
 			offset = a.val(0)
+		} else if err := errors.ValidateIntegerIn(a.r, offset, "offset", 0, 1<<53-1); err != nil {
+			return js.Value{}, 0, 0, 0, err
 		}
 		off, _ := offset.ToNumber()
 		if !length.IsNumber() {
@@ -1597,24 +1752,11 @@ func (a *api) writeArgs(buf, offsetOrOptions, length, position js.Value) (js.Val
 	if err := a.validateStringAfterView(buf, "buffer"); err != nil {
 		return js.Value{}, 0, 0, 0, err
 	}
-	if !length.IsNullish() {
-		if err := a.assertEncoding(length); err != nil {
-			return js.Value{}, 0, 0, 0, err
-		}
-	}
-	bytes, _, err := a.toBuffer(buf, length)
-	if err != nil {
+	if err := a.validateEncoding(buf, length); err != nil {
 		return js.Value{}, 0, 0, 0, err
 	}
-	b, err := buffer.WrapBytes(a.r, bytes)
-	if err != nil {
-		return js.Value{}, 0, 0, 0, err
-	}
-	pos := -1.0
-	if offset.IsNumber() {
-		pos, _ = offset.ToNumber()
-	}
-	return b, 0, float64(len(bytes)), pos, nil
+	b, n, err := a.stringBytes(buf, length)
+	return b, 0, n, positionOrCurrent(offset), err
 }
 
 func (a *api) writeSync(c js.FunctionCall) (js.Value, error) {
@@ -1653,11 +1795,6 @@ func (a *api) write(c js.FunctionCall) (js.Value, error) {
 		}
 		if position.IsFunction() {
 			position = js.Value{}
-		}
-		if !offset.IsNullish() && !offset.IsObject() {
-			if err := errors.ValidateIntegerIn(a.r, offset, "offset", 0, 1<<53-1); err != nil {
-				return js.Value{}, err
-			}
 		}
 		b, off, n, pos, err = a.writeArgs(buf, offset, length, position)
 	} else {
@@ -1779,6 +1916,38 @@ func (a *api) writev(c js.FunctionCall) (js.Value, error) {
 	return js.Value{}, err
 }
 
+func (a *api) readvSync(c js.FunctionCall) (js.Value, error) {
+	fd, err := a.fd(c.Argument(0))
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := a.validateBufferArray(c.Argument(1)); err != nil {
+		return js.Value{}, err
+	}
+	res, err := a.run("readv", nil, fd, c.Argument(1), positionOrCurrent(c.Argument(2)))
+	if err != nil {
+		return js.Value{}, err
+	}
+	return a.b.toJS(res)
+}
+
+func (a *api) readv(c js.FunctionCall) (js.Value, error) {
+	fd, err := a.fd(c.Argument(0))
+	if err != nil {
+		return js.Value{}, err
+	}
+	buffers := c.Argument(1)
+	if err := a.validateBufferArray(buffers); err != nil {
+		return js.Value{}, err
+	}
+	cb, err := a.maybeCallback(or(c.Argument(3), c.Argument(2)))
+	if err != nil {
+		return js.Value{}, err
+	}
+	_, err = a.run("readv", a.counted(cb.Keep(), buffers.Keep()), fd, buffers, positionOrCurrent(c.Argument(2)))
+	return js.Value{}, err
+}
+
 // ── fsync / truncate / chmod / chown / utimes / symlink ─────────────────────────────────────────
 
 func (a *api) fdOp(op string, c js.FunctionCall, withCb bool) (js.Value, error) {
@@ -1798,8 +1967,12 @@ func (a *api) fdOp(op string, c js.FunctionCall, withCb bool) (js.Value, error) 
 	return js.Value{}, err
 }
 
-func (a *api) fsyncSyncFn(c js.FunctionCall) (js.Value, error) { return a.fdOp("fsync", c, false) }
-func (a *api) fsyncFn(c js.FunctionCall) (js.Value, error)     { return a.fdOp("fsync", c, true) }
+func (a *api) fsyncSync(c js.FunctionCall) (js.Value, error) { return a.fdOp("fsync", c, false) }
+func (a *api) fsync(c js.FunctionCall) (js.Value, error)     { return a.fdOp("fsync", c, true) }
+func (a *api) fdatasyncSync(c js.FunctionCall) (js.Value, error) {
+	return a.fdOp("fdatasync", c, false)
+}
+func (a *api) fdatasync(c js.FunctionCall) (js.Value, error) { return a.fdOp("fdatasync", c, true) }
 
 func (a *api) truncLen(len js.Value) (float64, error) {
 	if err := errors.ValidateInteger(a.r, len, "len"); err != nil {
@@ -1984,27 +2157,89 @@ func (a *api) chown(c js.FunctionCall) (js.Value, error)      { return a.chownOf
 func (a *api) lchownSync(c js.FunctionCall) (js.Value, error) { return a.chownOf("lchown", c, false) }
 func (a *api) lchown(c js.FunctionCall) (js.Value, error)     { return a.chownOf("lchown", c, true) }
 
-func (a *api) utimesSync(c js.FunctionCall) (js.Value, error) {
-	p, err := a.path(c.Argument(0))
+func (a *api) fchownOf(c js.FunctionCall, withCb bool) (js.Value, error) {
+	for i, name := range []string{"uid", "gid"} {
+		if err := errors.ValidateIntegerIn(a.r, c.Argument(1+i), name, -1, kMaxUserId); err != nil {
+			return js.Value{}, err
+		}
+	}
+	var done func(any, error) error
+	if withCb {
+		cb := c.Argument(3)
+		if err := a.validateFunction(cb); err != nil {
+			return js.Value{}, err
+		}
+		done = a.plain(cb.Keep())
+	}
+	fd, err := a.fd(c.Argument(0))
 	if err != nil {
 		return js.Value{}, err
 	}
-	at, err := a.toUnixTimestamp(c.Argument(1), "time")
-	if err != nil {
-		return js.Value{}, err
-	}
-	mt, err := a.toUnixTimestamp(c.Argument(2), "time")
-	if err != nil {
-		return js.Value{}, err
-	}
-	_, err = a.run("utimes", nil, p, at, mt)
+	_, err = a.run("fchown", done, fd, c.Argument(1), c.Argument(2))
 	return js.Value{}, err
 }
 
-func (a *api) utimes(c js.FunctionCall) (js.Value, error) {
-	cb := c.Argument(3)
+func (a *api) fchownSync(c js.FunctionCall) (js.Value, error) { return a.fchownOf(c, false) }
+func (a *api) fchown(c js.FunctionCall) (js.Value, error)     { return a.fchownOf(c, true) }
+
+// oSymlink is O_SYMLINK where the system has it (macOS): lchmod exists only there.
+func oSymlink() (int, bool) {
+	for _, f := range openFlags {
+		if f.name == "O_SYMLINK" {
+			return f.value, true
+		}
+	}
+	return 0, false
+}
+
+func (a *api) lchmodSync(c js.FunctionCall) (js.Value, error) {
+	p, err := a.path(c.Argument(0))
+	if err != nil {
+		return js.Value{}, err
+	}
+	m, err := a.parseFileMode(c.Argument(1), "mode", 0, false)
+	if err != nil {
+		return js.Value{}, err
+	}
+	sym, _ := oSymlink()
+	_, err = a.run("lchmod", nil, p, sym, m)
+	return js.Value{}, err
+}
+
+func (a *api) lchmod(c js.FunctionCall) (js.Value, error) {
+	cb := c.Argument(2)
 	if err := a.validateFunction(cb); err != nil {
 		return js.Value{}, err
+	}
+	m, err := a.parseFileMode(c.Argument(1), "mode", 0, false)
+	if err != nil {
+		return js.Value{}, err
+	}
+	p, err := a.path(c.Argument(0))
+	if err != nil {
+		return js.Value{}, err
+	}
+	sym, _ := oSymlink()
+	_, err = a.run("lchmod", a.plain(cb.Keep()), p, sym, m)
+	return js.Value{}, err
+}
+
+func (a *api) utimesSync(c js.FunctionCall) (js.Value, error) { return a.utimesOf("utimes", c, false) }
+func (a *api) utimes(c js.FunctionCall) (js.Value, error)     { return a.utimesOf("utimes", c, true) }
+func (a *api) lutimesSync(c js.FunctionCall) (js.Value, error) {
+	return a.utimesOf("lutimes", c, false)
+}
+func (a *api) lutimes(c js.FunctionCall) (js.Value, error) { return a.utimesOf("lutimes", c, true) }
+
+// utimesOf is utimes or lutimes: the callback, the path, then the two times.
+func (a *api) utimesOf(op string, c js.FunctionCall, withCb bool) (js.Value, error) {
+	var done func(any, error) error
+	if withCb {
+		cb := c.Argument(3)
+		if err := a.validateFunction(cb); err != nil {
+			return js.Value{}, err
+		}
+		done = a.plain(cb.Keep())
 	}
 	p, err := a.path(c.Argument(0))
 	if err != nil {
@@ -2018,7 +2253,7 @@ func (a *api) utimes(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	_, err = a.run("utimes", a.plain(cb.Keep()), p, at, mt)
+	_, err = a.run(op, done, p, at, mt)
 	return js.Value{}, err
 }
 

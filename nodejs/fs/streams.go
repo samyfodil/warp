@@ -362,7 +362,7 @@ func (s *streams) importHandle(stream, handle js.Value) (js.Value, error) {
 	if err := stream.SetKey(s.kFs, ops); err != nil {
 		return js.Value{}, err
 	}
-	ref, err := handle.GetKey(a.kRef)
+	ref, err := handle.GetKey(a.fh.keys.kRef)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1282,7 +1282,7 @@ func (s *streams) fhOpenOp(js.FunctionCall) (js.Value, error) {
 
 func (s *streams) fhCloseOp(c js.FunctionCall) (js.Value, error) {
 	handle := field(c, 0)
-	unref, err := handle.GetKey(s.a.kUnref)
+	unref, err := handle.GetKey(s.a.fh.keys.kUnref)
 	if err != nil {
 		return js.Value{}, err
 	}
