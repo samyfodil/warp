@@ -23,10 +23,15 @@ function show(v) {
   }
   return s;
 }
+// A result that arguments naming no drive reach through the working directory's drive (resolve('/')
+// on Windows, say) prints that drive as <drive>.
+const drive = process.platform === 'win32' ? /^[A-Za-z]:/.exec(cwd)?.[0] : undefined;
+const namesDrive = (args) => /[A-Za-z]:/.test(JSON.stringify(args));
 function call(ns, name, args) {
   let r;
   try {
     r = show(path[ns][name](...args));
+    if (drive && typeof r === 'string' && !namesDrive(args)) r = r.split(drive).join('<drive>');
   } catch (e) {
     r = `throws ${e.name} ${e.code} ${e.message}`;
   }
@@ -38,12 +43,14 @@ print('cross links', path.posix.win32 === path.win32, path.win32.posix === path.
 print('require path/posix', require('path/posix') === path.posix, require('path/win32') === path.win32, require('node:path') === path);
 print('seps', path.win32.sep, path.win32.delimiter, path.posix.sep, path.posix.delimiter);
 
+// The drive-relative paths are on Z:, where no test runs from: win32 resolves one against the
+// working directory when that is on its drive, and against the drive's root when not.
 const singles = [
   '', '.', '..', '/', '//', '///', 'a', 'a/', 'a//', '/a', '/a/', '//a', '///a', 'a/b', 'a/b/', '/a/b',
   '/a/b/', 'a/./b', 'a/../b', '/a/../..', '/../a', '../a', '../../a/b', './a', './', './/', 'a/..', 'a/../',
   '/a/b/c/../../d', 'a/b/../../..', '.a', '..a', 'a.', 'a..', '.a.b', 'a.b.c', 'a.b/', '/a.b/c', '/a/b.c.d',
-  'file.txt', '/file.txt/', '.bashrc', '/..', '/../', '/.', 'a\\b', 'a\\b\\', '\\', '\\\\', '\\a', 'C:',
-  'C:\\', 'C:/', 'C:a', 'C:\\a', 'C:\\a\\', 'C:/a/b', 'c:\\a\\..\\..', 'C:..\\a', '\\\\server\\share',
+  'file.txt', '/file.txt/', '.bashrc', '/..', '/../', '/.', 'a\\b', 'a\\b\\', '\\', '\\\\', '\\a', 'Z:',
+  'C:\\', 'C:/', 'Z:a', 'C:\\a', 'C:\\a\\', 'C:/a/b', 'c:\\a\\..\\..', 'Z:..\\a', '\\\\server\\share',
   '\\\\server\\share\\', '\\\\server\\share\\a\\b', '//server/share/a', '\\\\?\\C:\\a', '\\\\.\\pipe\\x',
   '\\\\server', '\\\\server\\', 'a:b', 'file:stream', '/a/b/c.', '/a/b/.c', 'x/..', '.../a', 'a/.../b',
   ' ', 'a b/c d.e', 'dir/file.tar.gz', '/foo/bar/baz/asdf/quux.html', 'C:\\path\\dir\\file.txt',
