@@ -98,6 +98,10 @@ func TestDiagnosticsChannel(t *testing.T) { nodetest.Check(t, "testdata/diagch.j
 // prototype swap, instanceof, argument errors, store transforms and the trace* edge cases.
 func TestDiagnosticsChannelMore(t *testing.T) { nodetest.Check(t, "testdata/diagch_more.js", nil) }
 
+// The frames of diagnostics_channel's functions: the trace methods with and without subscribers,
+// publish, runStores and a store's run and transform, the argument errors, and require's traceSync.
+func TestDiagnosticsChannelFrames(t *testing.T) { nodetest.Check(t, "testdata/diagch_frames.js", nil) }
+
 // async_hooks.createHook: init, before, after, destroy and promiseResolve for AsyncResource,
 // timers, immediates and promises, and the execution and trigger ids inside each.
 func TestAsyncHooks(t *testing.T) { nodetest.Check(t, "testdata/hooks.js", nil) }

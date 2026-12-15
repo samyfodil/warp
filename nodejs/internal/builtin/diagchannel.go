@@ -40,7 +40,8 @@ type dcMod struct {
 	p          map[string]js.Value // the primordials used
 	// fns are the shared host functions a call binds its state to (Runtime.Bind): one function per
 	// kind for the runtime, where a function per call would grow the VM's host function table.
-	fns map[string]js.Value
+	fns    map[string]js.Value
+	frames [numDcs]js.FrameSite
 }
 
 // share makes the scoped host function name, bound later to the state of each call.
@@ -275,7 +276,7 @@ func (m *dcMod) publish(this, data js.Value) error {
 		if !(float64(i) < limit) {
 			return nil
 		}
-		callErr := func() error {
+		callErr := m.in(dcsPublishCall, this, func() error {
 			onMessage, err := subs.Get(strconv.Itoa(i))
 			if err != nil {
 				return err
@@ -289,7 +290,7 @@ func (m *dcMod) publish(this, data js.Value) error {
 			}
 			_, err = onMessage.Call(js.Value{}, data, name)
 			return err
-		}()
+		})
 		if callErr != nil {
 			if err := m.uncaughtLater(callErr); err != nil {
 				return err
@@ -308,31 +309,38 @@ func (m *dcMod) wrapStoreRun(store, data, next, transform js.Value) (js.Value, e
 // storeRun is wrapStoreRun's function, with its state in the arguments.
 func (m *dcMod) storeRun(call js.FunctionCall) (js.Value, error) {
 	store, data, next, transform := call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3)
-	context := data
-	if !transform.IsUndefined() {
-		var err error
-		if transform.IsFunction() {
-			context, err = transform.Call(js.Value{}, data)
-		} else {
-			err = m.r.ThrowTypeError("transform is not a function")
-		}
-		if err != nil {
-			if err := m.uncaughtLater(err); err != nil {
-				return js.Value{}, err
+	return m.inV(dcsStoreTransform, js.Value{}, func() (js.Value, error) {
+		context := data
+		if !transform.IsUndefined() {
+			var err error
+			if transform.IsFunction() {
+				context, err = transform.Call(js.Value{}, data)
+			} else {
+				err = m.r.ThrowTypeError("transform is not a function")
 			}
-			return next.Call(js.Value{})
+			if err != nil {
+				if err := m.uncaughtLater(err); err != nil {
+					return js.Value{}, err
+				}
+				m.move(dcsStoreNext)
+				return next.Call(js.Value{})
+			}
 		}
-	}
-	return m.invoke(store, "run", "store.run", context, next)
+		m.move(dcsStoreRun)
+		return m.invoke(store, "run", "store.run", context, next)
+	})
 }
 
 // run is runStores' innermost function: publish data, then fn.apply(thisArg, args).
 func (m *dcMod) run(call js.FunctionCall) (js.Value, error) {
 	this, data, fn, thisArg, args := call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3), call.Argument(4)
-	if _, err := m.invoke(this, "publish", "this.publish", data); err != nil {
-		return js.Value{}, err
-	}
-	return m.apply(fn, thisArg, args)
+	return m.inV(dcsRunPublish, js.Value{}, func() (js.Value, error) {
+		if _, err := m.invoke(this, "publish", "this.publish", data); err != nil {
+			return js.Value{}, err
+		}
+		m.move(dcsRunApply)
+		return m.apply(fn, thisArg, args)
+	})
 }
 
 func (m *dcMod) runStores(call js.FunctionCall) (js.Value, error) {
@@ -367,7 +375,7 @@ func (m *dcMod) runStores(call js.FunctionCall) (js.Value, error) {
 	}); err != nil {
 		return js.Value{}, err
 	}
-	return run.Call(js.Value{})
+	return m.inV(dcsRunStoresRun, this, func() (js.Value, error) { return run.Call(js.Value{}) })
 }
 
 // class makes a class constructor named name: `new` only, its prototype non-writable.
@@ -419,7 +427,7 @@ func (m *dcMod) installActive() error {
 	}{
 		{"subscribe", 1, func(call js.FunctionCall) (js.Value, error) {
 			this, sub := call.This, call.Argument(0)
-			if err := nerrors.ValidateFunction(r, sub, "subscription"); err != nil {
+			if err := m.in(dcsSubscribeValidate, this, func() error { return nerrors.ValidateFunction(r, sub, "subscription") }); err != nil {
 				return js.Value{}, err
 			}
 			subs, err := m.get(this, "_subscribers")
@@ -598,12 +606,14 @@ func (m *dcMod) installChannel() error {
 	if err := ctor.DefineDataProperty(hasInstance, hi, true, false, true); err != nil {
 		return err
 	}
-	activate := func(name string, args int) js.Func {
+	activate := func(name string, args int, at dcs) js.Func {
 		return func(call js.FunctionCall) (js.Value, error) {
 			if err := m.markActive(call.This); err != nil {
 				return js.Value{}, err
 			}
-			return m.invoke(call.This, name, "this."+name, call.Arguments[:min(args, len(call.Arguments))]...)
+			return m.inV(at, call.This, func() (js.Value, error) {
+				return m.invoke(call.This, name, "this."+name, call.Arguments[:min(args, len(call.Arguments))]...)
+			})
 		}
 	}
 	never := func(js.FunctionCall) (js.Value, error) { return m.val(false), nil }
@@ -611,7 +621,8 @@ func (m *dcMod) installChannel() error {
 		name   string
 		length int
 		fn     js.Func
-	}{{"subscribe", 1, activate("subscribe", 1)}, {"unsubscribe", 0, never}, {"bindStore", 2, activate("bindStore", 2)}, {"unbindStore", 0, never}} {
+	}{{"subscribe", 1, activate("subscribe", 1, dcsSubscribeActivate)}, {"unsubscribe", 0, never},
+		{"bindStore", 2, activate("bindStore", 2, dcsBindStoreActivate)}, {"unbindStore", 0, never}} {
 		if err := m.method(proto, md.name, md.length, md.fn); err != nil {
 			return err
 		}
@@ -627,41 +638,52 @@ func (m *dcMod) installChannel() error {
 		if err != nil {
 			return js.Value{}, err
 		}
-		return m.apply(call.Argument(1), call.Argument(2), args)
+		return m.inV(dcsIdleRunStores, call.This, func() (js.Value, error) { return m.apply(call.Argument(1), call.Argument(2), args) })
 	})
 }
 
-// channel is diagnostics_channel.channel(name).
-func (m *dcMod) channel(name js.Value) (js.Value, error) {
+// channel is diagnostics_channel.channel(name), called with receiver this.
+func (m *dcMod) channel(name, this js.Value) (js.Value, error) {
 	ch, err := m.lookup(name)
 	if err != nil || ch.ToBoolean() {
 		return ch, err
 	}
 	if !name.IsString() && !name.IsSymbol() {
-		return js.Value{}, nerrors.ArgType(m.r, "channel", []string{"string", "symbol"}, name)
+		return js.Value{}, m.in(dcsChannelThrow, this, func() error {
+			return nerrors.ArgType(m.r, "channel", []string{"string", "symbol"}, name)
+		})
 	}
 	return m.r.Construct(m.channelCtor, m.channelCtor, name)
 }
 
 func (m *dcMod) tracingChannelFrom(nameOrChannels js.Value, name string) (js.Value, error) {
 	if nameOrChannels.IsString() {
-		return m.channel(m.val("tracing:" + nameOrChannels.String() + ":" + name))
+		return m.inV(dcsFromChannel, js.Value{}, func() (js.Value, error) {
+			return m.channel(m.val("tracing:"+nameOrChannels.String()+":"+name), js.Value{})
+		})
 	}
 	if nameOrChannels.IsObject() && !nameOrChannels.IsFunction() {
-		ch, err := nameOrChannels.Get(name)
-		if err != nil {
-			return js.Value{}, err
-		}
-		ok, err := m.r.InstanceOf(ch, m.channelCtor)
-		if err != nil {
-			return js.Value{}, err
-		}
-		if !ok {
-			return js.Value{}, nerrors.ArgType(m.r, "nameOrChannels."+name, []string{"Channel"}, ch)
-		}
-		return ch, nil
+		return m.inV(dcsFromGet, js.Value{}, func() (js.Value, error) {
+			ch, err := nameOrChannels.Get(name)
+			if err != nil {
+				return js.Value{}, err
+			}
+			m.move(dcsFromAssert)
+			ok, err := m.r.InstanceOf(ch, m.channelCtor)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if !ok {
+				return js.Value{}, m.in(dcsAssertThrow, js.Value{}, func() error {
+					return nerrors.ArgType(m.r, "nameOrChannels."+name, []string{"Channel"}, ch)
+				})
+			}
+			return ch, nil
+		})
 	}
-	return js.Value{}, nerrors.ArgType(m.r, "nameOrChannels", []string{"string", "object", "TracingChannel"}, nameOrChannels)
+	return js.Value{}, m.in(dcsFromThrow, js.Value{}, func() error {
+		return nerrors.ArgType(m.r, "nameOrChannels", []string{"string", "object", "TracingChannel"}, nameOrChannels)
+	})
 }
 
 // traced is a TracingChannel's channels, as `const { start, end, ... } = this` reads them.
@@ -696,24 +718,32 @@ func (m *dcMod) publishTo(ch js.Value, name string, context js.Value) error {
 }
 
 // guarded runs body as `try { body } catch (err) { context.error = err; error.publish(context);
-// throw err } finally { end.publish(context) }` does.
-func (m *dcMod) guarded(t traced, context js.Value, body func() (js.Value, error)) (js.Value, error) {
-	res, err := body()
-	if err != nil {
-		v, ok := thrown(err)
-		if !ok {
-			return js.Value{}, err
+// throw err } finally { end.publish(context) }` does, in the frame of the arrow node runs it in,
+// body starting at the call at.apply.
+func (m *dcMod) guarded(t traced, context js.Value, at guardSites, body func() (js.Value, error)) (js.Value, error) {
+	return m.inV(at.apply, js.Value{}, func() (js.Value, error) {
+		res, err := body()
+		if err != nil {
+			v, ok := thrown(err)
+			if !ok {
+				return js.Value{}, err
+			}
+			m.move(at.errorSet)
+			if cerr := m.set(context, "error", v); cerr != nil {
+				err = cerr
+			} else {
+				m.move(at.errorPublish)
+				if cerr := m.publishTo(t.error, "error", context); cerr != nil {
+					err = cerr
+				}
+			}
 		}
-		if cerr := m.set(context, "error", v); cerr != nil {
-			err = cerr
-		} else if cerr := m.publishTo(t.error, "error", context); cerr != nil {
-			err = cerr
+		m.move(at.end)
+		if ferr := m.publishTo(t.end, "end", context); ferr != nil {
+			return js.Value{}, ferr
 		}
-	}
-	if ferr := m.publishTo(t.end, "end", context); ferr != nil {
-		return js.Value{}, ferr
-	}
-	return res, err
+		return res, err
+	})
 }
 
 func (m *dcMod) hasSubscribers(this js.Value) (js.Value, error) {
@@ -755,11 +785,12 @@ func (m *dcMod) installShared() error {
 		{"traceSyncBody", func(call js.FunctionCall) (js.Value, error) {
 			t := traced{end: call.Argument(0), error: call.Argument(1)}
 			context, fn, thisArg, args := call.Argument(2), call.Argument(3), call.Argument(4), call.Argument(5)
-			return m.guarded(t, context, func() (js.Value, error) {
+			return m.guarded(t, context, traceSyncGuard, func() (js.Value, error) {
 				res, err := m.apply(fn, thisArg, args)
 				if err != nil {
 					return js.Value{}, err
 				}
+				m.move(dcsTraceSyncResult)
 				return res, m.set(context, "result", res)
 			})
 		}},
@@ -768,20 +799,23 @@ func (m *dcMod) installShared() error {
 			t := traced{end: call.Argument(0), error: call.Argument(1)}
 			context, fn, thisArg, args := call.Argument(2), call.Argument(3), call.Argument(4), call.Argument(5)
 			resolve, reject := call.Argument(6), call.Argument(7)
-			return m.guarded(t, context, func() (js.Value, error) {
+			return m.guarded(t, context, tracePromiseGuard, func() (js.Value, error) {
 				promise, err := m.apply(fn, thisArg, args)
 				if err != nil {
 					return js.Value{}, err
 				}
+				m.move(dcsTracePromiseInstanceOf)
 				isPromise, err := r.InstanceOf(promise, m.p["Promise"])
 				if err != nil {
 					return js.Value{}, err
 				}
 				if !isPromise {
+					m.move(dcsTracePromiseResolve)
 					if promise, err = m.prim("PromiseResolve", promise); err != nil {
 						return js.Value{}, err
 					}
 				}
+				m.move(dcsTracePromiseThen)
 				return m.prim("PromisePrototypeThen", promise, resolve, reject)
 			})
 		}},
@@ -789,30 +823,39 @@ func (m *dcMod) installShared() error {
 		{"tracePromiseReject", func(call js.FunctionCall) (js.Value, error) {
 			context, errorCh, asyncStart, asyncEnd := call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3)
 			e := call.Argument(4)
-			if err := m.set(context, "error", e); err != nil {
-				return js.Value{}, err
-			}
-			for _, p := range []struct {
-				ch   js.Value
-				name string
-			}{{errorCh, "error"}, {asyncStart, "asyncStart"}, {asyncEnd, "asyncEnd"}} {
-				if err := m.publishTo(p.ch, p.name, context); err != nil {
+			return m.inV(dcsRejectErrorSet, js.Value{}, func() (js.Value, error) {
+				if err := m.set(context, "error", e); err != nil {
 					return js.Value{}, err
 				}
-			}
-			return m.prim("PromiseReject", e)
+				for _, p := range []struct {
+					ch   js.Value
+					name string
+					at   dcs
+				}{{errorCh, "error", dcsRejectErrorPublish}, {asyncStart, "asyncStart", dcsRejectAsyncStart}, {asyncEnd, "asyncEnd", dcsRejectAsyncEnd}} {
+					m.move(p.at)
+					if err := m.publishTo(p.ch, p.name, context); err != nil {
+						return js.Value{}, err
+					}
+				}
+				m.move(dcsRejectPromise)
+				return m.prim("PromiseReject", e)
+			})
 		}},
 		// tracePromiseResolve(context, asyncStart, asyncEnd)(result)
 		{"tracePromiseResolve", func(call js.FunctionCall) (js.Value, error) {
 			context, asyncStart, asyncEnd := call.Argument(0), call.Argument(1), call.Argument(2)
 			res := call.Argument(3)
-			if err := m.set(context, "result", res); err != nil {
-				return js.Value{}, err
-			}
-			if err := m.publishTo(asyncStart, "asyncStart", context); err != nil {
-				return js.Value{}, err
-			}
-			return res, m.publishTo(asyncEnd, "asyncEnd", context)
+			return m.inV(dcsResolveResult, js.Value{}, func() (js.Value, error) {
+				if err := m.set(context, "result", res); err != nil {
+					return js.Value{}, err
+				}
+				m.move(dcsResolveAsyncStart)
+				if err := m.publishTo(asyncStart, "asyncStart", context); err != nil {
+					return js.Value{}, err
+				}
+				m.move(dcsResolveAsyncEnd)
+				return res, m.publishTo(asyncEnd, "asyncEnd", context)
+			})
 		}},
 	} {
 		if err := m.share(f.name, f.fn); err != nil {
@@ -825,16 +868,18 @@ func (m *dcMod) installShared() error {
 func (m *dcMod) installTracing() error {
 	r := m.r
 	ctor, proto, err := m.class("TracingChannel", 1, func(call js.FunctionCall) (js.Value, error) {
-		for _, n := range traceEvents {
-			ch, err := m.tracingChannelFrom(call.Argument(0), n)
-			if err != nil {
-				return js.Value{}, err
+		return js.Value{}, m.in(dcsTracingFrom, call.This, func() error {
+			for _, n := range traceEvents {
+				ch, err := m.tracingChannelFrom(call.Argument(0), n)
+				if err != nil {
+					return err
+				}
+				if err := call.This.DefineDataProperty(n, ch, false, false, false); err != nil {
+					return err
+				}
 			}
-			if err := call.This.DefineDataProperty(n, ch, false, false, false); err != nil {
-				return js.Value{}, err
-			}
-		}
-		return js.Value{}, nil
+			return nil
+		})
 	})
 	if err != nil {
 		return err
@@ -846,50 +891,63 @@ func (m *dcMod) installTracing() error {
 	if err != nil {
 		return err
 	}
-	handlerLoop := func(call js.FunctionCall, verb string, each func(ch, handler js.Value) (bool, error)) (bool, error) {
+	// handlerLoop is subscribe's and unsubscribe's loop, `this[name]?.verb(handlers[name])` for each
+	// handler set: whether every call answered true.
+	handlerLoop := func(call js.FunctionCall, verb string, at handlerSites) (bool, error) {
 		done := true
-		for _, n := range traceEvents {
-			h, err := m.get(call.Argument(0), n)
-			if err != nil {
-				return false, err
-			}
-			if !h.ToBoolean() {
-				continue
-			}
-			ch, err := m.get(call.This, n)
-			if err != nil {
-				return false, err
-			}
-			if h, err = m.get(call.Argument(0), n); err != nil {
-				return false, err
-			}
-			ok := false
-			if !ch.IsNullish() {
-				res, err := m.invoke(ch, verb, "this[name]?."+verb, h)
+		err := m.in(at.handler, call.This, func() error {
+			handlers := call.Argument(0)
+			for _, n := range traceEvents {
+				m.move(at.handler)
+				h, err := m.get(handlers, n)
 				if err != nil {
-					return false, err
+					return err
 				}
-				ok = res.ToBoolean()
-			}
-			if each != nil {
-				if _, err := each(ch, h); err != nil {
-					return false, err
+				if !h.ToBoolean() {
+					continue
+				}
+				m.move(at.this)
+				ch, err := m.get(call.This, n)
+				if err != nil {
+					return err
+				}
+				ok := false
+				if !ch.IsNullish() {
+					m.move(at.call)
+					f, err := m.get(ch, verb)
+					if err != nil {
+						return err
+					}
+					m.move(at.arg)
+					if h, err = m.get(handlers, n); err != nil {
+						return err
+					}
+					m.move(at.call)
+					if !f.IsFunction() {
+						return m.r.ThrowTypeError("this[name]?.%s is not a function", verb)
+					}
+					res, err := f.Call(ch, h)
+					if err != nil {
+						return err
+					}
+					ok = res.ToBoolean()
+				}
+				if !ok {
+					done = false
 				}
 			}
-			if !ok {
-				done = false
-			}
-		}
-		return done, nil
+			return nil
+		})
+		return done, err
 	}
 	if err := m.method(proto, "subscribe", 1, func(call js.FunctionCall) (js.Value, error) {
-		_, err := handlerLoop(call, "subscribe", nil)
+		_, err := handlerLoop(call, "subscribe", subscribeSites)
 		return js.Value{}, err
 	}); err != nil {
 		return err
 	}
 	if err := m.method(proto, "unsubscribe", 1, func(call js.FunctionCall) (js.Value, error) {
-		done, err := handlerLoop(call, "unsubscribe", nil)
+		done, err := handlerLoop(call, "unsubscribe", unsubscribeSites)
 		return m.val(done), err
 	}); err != nil {
 		return err
@@ -930,7 +988,7 @@ func (m *dcMod) installTracing() error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			return untraced(call, 3, fn, thisArg)
+			return m.inV(dcsTraceSyncApply, call.This, func() (js.Value, error) { return untraced(call, 3, fn, thisArg) })
 		}
 		context, err := contextArg(call.Argument(1))
 		if err != nil {
@@ -948,7 +1006,9 @@ func (m *dcMod) installTracing() error {
 		if err != nil {
 			return js.Value{}, err
 		}
-		return m.invoke(t.start, "runStores", "start.runStores", context, body)
+		return m.inV(dcsTraceSyncRunStores, call.This, func() (js.Value, error) {
+			return m.invoke(t.start, "runStores", "start.runStores", context, body)
+		})
 	}); err != nil {
 		return err
 	}
@@ -960,13 +1020,16 @@ func (m *dcMod) installTracing() error {
 	if err := r.SetFastPath(traceSync, js.FastTraceSync, js.FastPathData{Keys: keys, Values: []js.Value{proto, tracingGetter, m.channelProto, m.neverGetter}}); err != nil {
 		return err
 	}
+	if err := r.SetCallFrame(traceSync, m.site(dcsTraceSyncApply)); err != nil {
+		return err
+	}
 	if err := m.scopedMethod(proto, "tracePromise", 1, func(call js.FunctionCall) (js.Value, error) {
 		fn, thisArg := call.Argument(0), call.Argument(2)
 		if has, err := m.get(call.This, "hasSubscribers"); err != nil || !has.ToBoolean() {
 			if err != nil {
 				return js.Value{}, err
 			}
-			return untraced(call, 3, fn, thisArg)
+			return m.inV(dcsTracePromiseApply, call.This, func() (js.Value, error) { return untraced(call, 3, fn, thisArg) })
 		}
 		context, err := contextArg(call.Argument(1))
 		if err != nil {
@@ -992,7 +1055,9 @@ func (m *dcMod) installTracing() error {
 		if err != nil {
 			return js.Value{}, err
 		}
-		return m.invoke(t.start, "runStores", "start.runStores", context, body)
+		return m.inV(dcsTracePromiseRunStores, call.This, func() (js.Value, error) {
+			return m.invoke(t.start, "runStores", "start.runStores", context, body)
+		})
 	}); err != nil {
 		return err
 	}
@@ -1006,7 +1071,7 @@ func (m *dcMod) installTracing() error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			return untraced(call, 4, fn, thisArg)
+			return m.inV(dcsTraceCallbackApply, call.This, func() (js.Value, error) { return untraced(call, 4, fn, thisArg) })
 		}
 		context, err := contextArg(call.Argument(2))
 		if err != nil {
@@ -1024,37 +1089,47 @@ func (m *dcMod) installTracing() error {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if err := nerrors.ValidateFunction(r, callback, "callback"); err != nil {
+		if err := m.in(dcsTraceCallbackValidate, call.This, func() error { return nerrors.ValidateFunction(r, callback, "callback") }); err != nil {
 			return js.Value{}, err
 		}
 		wrapped, err := r.NewFunction("wrappedCallback", func(c js.FunctionCall) (js.Value, error) {
 			e, res := c.Argument(0), c.Argument(1)
-			if e.ToBoolean() {
-				if err := m.set(context, "error", e); err != nil {
-					return js.Value{}, err
+			return js.Value{}, m.in(dcsWrappedErrorSet, c.This, func() error {
+				if e.ToBoolean() {
+					if err := m.set(context, "error", e); err != nil {
+						return err
+					}
+					m.move(dcsWrappedErrorPublish)
+					if err := m.publishTo(t.error, "error", context); err != nil {
+						return err
+					}
+				} else {
+					m.move(dcsWrappedResult)
+					if err := m.set(context, "result", res); err != nil {
+						return err
+					}
 				}
-				if err := m.publishTo(t.error, "error", context); err != nil {
-					return js.Value{}, err
+				cbArgs, err := r.NewArray(c.Arguments...)
+				if err != nil {
+					return err
 				}
-			} else if err := m.set(context, "result", res); err != nil {
-				return js.Value{}, err
-			}
-			cbArgs, err := r.NewArray(c.Arguments...)
-			if err != nil {
-				return js.Value{}, err
-			}
-			body, err := r.NewMethod("", 0, func(js.FunctionCall) (js.Value, error) {
-				res, err := m.apply(callback, c.This, cbArgs)
-				if ferr := m.publishTo(t.asyncEnd, "asyncEnd", context); ferr != nil {
-					return js.Value{}, ferr
+				body, err := r.NewMethod("", 0, func(js.FunctionCall) (js.Value, error) {
+					return m.inV(dcsWrappedBodyApply, js.Value{}, func() (js.Value, error) {
+						res, err := m.apply(callback, c.This, cbArgs)
+						m.move(dcsWrappedBodyEnd)
+						if ferr := m.publishTo(t.asyncEnd, "asyncEnd", context); ferr != nil {
+							return js.Value{}, ferr
+						}
+						return res, err
+					})
+				})
+				if err != nil {
+					return err
 				}
-				return res, err
+				m.move(dcsWrappedRunStores)
+				_, err = m.invoke(t.asyncStart, "runStores", "asyncStart.runStores", context, body)
+				return err
 			})
-			if err != nil {
-				return js.Value{}, err
-			}
-			_, err = m.invoke(t.asyncStart, "runStores", "asyncStart.runStores", context, body)
-			return js.Value{}, err
 		})
 		if err != nil {
 			return js.Value{}, err
@@ -1065,8 +1140,10 @@ func (m *dcMod) installTracing() error {
 		if _, err := m.prim("ArrayPrototypeSplice", args, position, m.val(1), wrapped); err != nil {
 			return js.Value{}, err
 		}
-		return runStores(t.start, context, func(js.FunctionCall) (js.Value, error) {
-			return m.guarded(t, context, func() (js.Value, error) { return m.apply(fn, thisArg, args) })
+		return m.inV(dcsTraceCallbackRunStores, call.This, func() (js.Value, error) {
+			return runStores(t.start, context, func(js.FunctionCall) (js.Value, error) {
+				return m.guarded(t, context, traceCallbackGuard, func() (js.Value, error) { return m.apply(fn, thisArg, args) })
+			})
 		})
 	})
 }
@@ -1140,7 +1217,7 @@ func requireDiagnosticsChannel(r *js.Runtime, module js.Value) error {
 		length int
 		fn     js.Func
 	}{
-		{"channel", 1, func(call js.FunctionCall) (js.Value, error) { return m.channel(call.Argument(0)) }},
+		{"channel", 1, func(call js.FunctionCall) (js.Value, error) { return m.channel(call.Argument(0), call.This) }},
 		{"hasSubscribers", 1, func(call js.FunctionCall) (js.Value, error) {
 			ch, err := m.lookup(call.Argument(0))
 			if err != nil || !ch.ToBoolean() {
@@ -1149,21 +1226,29 @@ func requireDiagnosticsChannel(r *js.Runtime, module js.Value) error {
 			return ch.Get("hasSubscribers")
 		}},
 		{"subscribe", 2, func(call js.FunctionCall) (js.Value, error) {
-			ch, err := m.channel(call.Argument(0))
-			if err != nil {
-				return js.Value{}, err
-			}
-			return m.invoke(ch, "subscribe", "channel(...).subscribe", call.Argument(1))
+			return m.inV(dcsSubscribeChannel, call.This, func() (js.Value, error) {
+				ch, err := m.channel(call.Argument(0), js.Value{})
+				if err != nil {
+					return js.Value{}, err
+				}
+				m.move(dcsSubscribeCall)
+				return m.invoke(ch, "subscribe", "channel(...).subscribe", call.Argument(1))
+			})
 		}},
 		{"tracingChannel", 1, func(call js.FunctionCall) (js.Value, error) {
-			return r.Construct(m.tracingCtor, m.tracingCtor, call.Argument(0))
+			return m.inV(dcsTracingChannel, call.This, func() (js.Value, error) {
+				return r.Construct(m.tracingCtor, m.tracingCtor, call.Argument(0))
+			})
 		}},
 		{"unsubscribe", 2, func(call js.FunctionCall) (js.Value, error) {
-			ch, err := m.channel(call.Argument(0))
-			if err != nil {
-				return js.Value{}, err
-			}
-			return m.invoke(ch, "unsubscribe", "channel(...).unsubscribe", call.Argument(1))
+			return m.inV(dcsUnsubscribeChannel, call.This, func() (js.Value, error) {
+				ch, err := m.channel(call.Argument(0), js.Value{})
+				if err != nil {
+					return js.Value{}, err
+				}
+				m.move(dcsUnsubscribeCall)
+				return m.invoke(ch, "unsubscribe", "channel(...).unsubscribe", call.Argument(1))
+			})
 		}},
 	}
 	for _, f := range fns {
