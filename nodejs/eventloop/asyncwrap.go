@@ -1,9 +1,7 @@
 package eventloop
 
 import (
-	"encoding/binary"
 	"fmt"
-	"math"
 
 	"github.com/samyfodil/warp/js"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
@@ -65,12 +63,13 @@ func Provider(name string) int {
 	return 0
 }
 
-// asyncHooks is Environment::AsyncHooks.
+// asyncHooks is Environment::AsyncHooks. Its typed arrays are the binding's, which node's JS reads
+// and writes too; Go reads and writes them in place, as node's AliasedBuffers do.
 type asyncHooks struct {
 	binding     js.Value
-	fields      js.Value // Uint32Array(kFieldsCount)
-	idFields    js.Value // Float64Array(kUidFieldsCount)
-	idsStack    js.Value // Float64Array, grown by three when full
+	fields      js.View  // Uint32Array(kFieldsCount)
+	idFields    js.View  // Float64Array(kUidFieldsCount)
+	idsStack    js.View  // Float64Array, grown by three when full
 	jsResources js.Value // execution_async_resources, the JS side's
 	native      []js.Value
 
@@ -85,40 +84,30 @@ type asyncHooks struct {
 	scopeDepth int // async_callback_scope_depth
 }
 
-func (h *asyncHooks) u32(r *js.Runtime, arr js.Value, i int) uint32 {
-	b, ok := r.Bytes(arr)
-	if !ok || len(b) < 4*(i+1) {
-		return 0
+// newView is a new typed array made by the constructor ctor (a primordial) with n elements, as a
+// View.
+func newView(r *js.Runtime, ctor string, n int) (js.View, error) {
+	prim, err := builtin.Primordials(r)
+	if err != nil {
+		return js.View{}, err
 	}
-	return binary.NativeEndian.Uint32(b[4*i:])
-}
-
-func (h *asyncHooks) setU32(r *js.Runtime, arr js.Value, i int, v uint32) {
-	if b, ok := r.Bytes(arr); ok && len(b) >= 4*(i+1) {
-		binary.NativeEndian.PutUint32(b[4*i:], v)
+	c, err := prim.Get(ctor)
+	if err != nil {
+		return js.View{}, err
 	}
-}
-
-func (h *asyncHooks) f64(r *js.Runtime, arr js.Value, i int) float64 {
-	b, ok := r.Bytes(arr)
-	if !ok || len(b) < 8*(i+1) {
-		return 0
+	size, err := r.ToValue(n)
+	if err != nil {
+		return js.View{}, err
 	}
-	return math.Float64frombits(binary.NativeEndian.Uint64(b[8*i:]))
-}
-
-func (h *asyncHooks) setF64(r *js.Runtime, arr js.Value, i int, v float64) {
-	if b, ok := r.Bytes(arr); ok && len(b) >= 8*(i+1) {
-		binary.NativeEndian.PutUint64(b[8*i:], math.Float64bits(v))
+	arr, err := r.New(c, size)
+	if err != nil {
+		return js.View{}, err
 	}
-}
-
-func (h *asyncHooks) stackLen(r *js.Runtime) int {
-	b, ok := r.Bytes(h.idsStack)
+	v, ok := r.NewView(arr)
 	if !ok {
-		return 0
+		return js.View{}, fmt.Errorf("eventloop: no view of a new %s", ctor)
 	}
-	return len(b) / 8
+	return v, nil
 }
 
 // hooks is the loop's AsyncHooks, made with the binding.
@@ -143,28 +132,13 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	h.binding = o
-	prim, err := builtin.Primordials(r)
-	if err != nil {
+	if h.fields, err = newView(r, "Uint32Array", kFieldsCount); err != nil {
 		return js.Value{}, err
 	}
-	typed := func(name string, n int) (js.Value, error) {
-		ctor, err := prim.Get(name)
-		if err != nil {
-			return js.Value{}, err
-		}
-		size, err := r.ToValue(n)
-		if err != nil {
-			return js.Value{}, err
-		}
-		return r.New(ctor, size)
-	}
-	if h.fields, err = typed("Uint32Array", kFieldsCount); err != nil {
+	if h.idFields, err = newView(r, "Float64Array", kUidFieldsCount); err != nil {
 		return js.Value{}, err
 	}
-	if h.idFields, err = typed("Float64Array", kUidFieldsCount); err != nil {
-		return js.Value{}, err
-	}
-	if h.idsStack, err = typed("Float64Array", 16*2); err != nil {
+	if h.idsStack, err = newView(r, "Float64Array", 16*2); err != nil {
 		return js.Value{}, err
 	}
 	if h.jsResources, err = r.NewArray(); err != nil {
@@ -173,8 +147,8 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 	for _, kv := range []struct {
 		k string
 		v js.Value
-	}{{"async_hook_fields", h.fields}, {"async_id_fields", h.idFields}, {"async_ids_stack", h.idsStack},
-		{"execution_async_resources", h.jsResources}} {
+	}{{"async_hook_fields", h.fields.Array()}, {"async_id_fields", h.idFields.Array()},
+		{"async_ids_stack", h.idsStack.Array()}, {"execution_async_resources", h.jsResources}} {
 		if err := o.Set(kv.k, kv.v); err != nil {
 			return js.Value{}, err
 		}
@@ -253,9 +227,9 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 	if err := h.clearStack(r); err != nil {
 		return js.Value{}, err
 	}
-	h.setU32(r, h.fields, kCheck, 1)
-	h.setF64(r, h.idFields, kDefaultTriggerAsyncId, -1)
-	h.setF64(r, h.idFields, kAsyncIdCounter, 1)
+	h.fields.SetUint32(kCheck, 1)
+	h.idFields.SetFloat64(kDefaultTriggerAsyncId, -1)
+	h.idFields.SetFloat64(kAsyncIdCounter, 1)
 
 	fns := []struct {
 		name string
@@ -379,9 +353,9 @@ func (h *asyncHooks) clearStack(r *js.Runtime) error {
 		}
 	}
 	h.native = nil
-	h.setF64(r, h.idFields, kExecutionAsyncId, 0)
-	h.setF64(r, h.idFields, kTriggerAsyncId, 0)
-	h.setU32(r, h.fields, kStackLength, 0)
+	h.idFields.SetFloat64(kExecutionAsyncId, 0)
+	h.idFields.SetFloat64(kTriggerAsyncId, 0)
+	h.fields.SetUint32(kStackLength, 0)
 	return nil
 }
 
@@ -392,20 +366,20 @@ func (loop *EventLoop) pushAsyncContext(id, trigger float64, resource js.Value) 
 	if err != nil {
 		return err
 	}
-	if h.u32(r, h.fields, kCheck) > 0 && (!(id >= -1) || !(trigger >= -1)) {
+	if h.fields.Uint32(kCheck) > 0 && (!(id >= -1) || !(trigger >= -1)) {
 		return loop.Abort(134, fmt.Sprintf("Assertion failed: async_id >= -1 (async id %v, trigger %v)", id, trigger))
 	}
-	offset := int(h.u32(r, h.fields, kStackLength))
-	if offset*2 >= h.stackLen(r) {
+	offset := int(h.fields.Uint32(kStackLength))
+	if offset*2 >= len(h.idsStack.Bytes())/8 {
 		if err := h.grow(r); err != nil {
 			return err
 		}
 	}
-	h.setF64(r, h.idsStack, 2*offset, h.f64(r, h.idFields, kExecutionAsyncId))
-	h.setF64(r, h.idsStack, 2*offset+1, h.f64(r, h.idFields, kTriggerAsyncId))
-	h.setU32(r, h.fields, kStackLength, uint32(offset+1))
-	h.setF64(r, h.idFields, kExecutionAsyncId, id)
-	h.setF64(r, h.idFields, kTriggerAsyncId, trigger)
+	h.idsStack.SetFloat64(2*offset, h.idFields.Float64(kExecutionAsyncId))
+	h.idsStack.SetFloat64(2*offset+1, h.idFields.Float64(kTriggerAsyncId))
+	h.fields.SetUint32(kStackLength, uint32(offset+1))
+	h.idFields.SetFloat64(kExecutionAsyncId, id)
+	h.idFields.SetFloat64(kTriggerAsyncId, trigger)
 	if !resource.IsUndefined() {
 		for len(h.native) < offset+1 {
 			h.native = append(h.native, js.Value{})
@@ -419,52 +393,33 @@ func (loop *EventLoop) pushAsyncContext(id, trigger float64, resource js.Value) 
 
 // grow is AsyncHooks::grow_async_ids_stack: a stack three times the size, given to the binding.
 func (h *asyncHooks) grow(r *js.Runtime) error {
-	old, ok := r.Bytes(h.idsStack)
-	if !ok {
-		return nil
-	}
-	saved := append([]byte(nil), old...)
-	prim, err := builtin.Primordials(r)
+	saved := append([]byte(nil), h.idsStack.Bytes()...)
+	grown, err := newView(r, "Float64Array", len(saved)/8*3)
 	if err != nil {
 		return err
 	}
-	ctor, err := prim.Get("Float64Array")
-	if err != nil {
-		return err
-	}
-	size, err := r.ToValue(len(saved) / 8 * 3)
-	if err != nil {
-		return err
-	}
-	grown, err := r.New(ctor, size)
-	if err != nil {
-		return err
-	}
-	if b, ok := r.Bytes(grown); ok {
-		copy(b, saved)
-	}
-	h.idsStack = grown.Keep()
-	return h.binding.Set("async_ids_stack", grown)
+	copy(grown.Bytes(), saved)
+	h.idsStack = grown
+	return h.binding.Set("async_ids_stack", grown.Array())
 }
 
 // popAsyncContext is AsyncHooks::pop_async_context.
 func (loop *EventLoop) popAsyncContext(id float64) (bool, error) {
-	r := loop.vm
 	h, err := loop.hooks()
 	if err != nil {
 		return false, err
 	}
-	if h.u32(r, h.fields, kStackLength) == 0 {
+	if h.fields.Uint32(kStackLength) == 0 {
 		return false, nil
 	}
-	if h.u32(r, h.fields, kCheck) > 0 && h.f64(r, h.idFields, kExecutionAsyncId) != id {
+	if h.fields.Uint32(kCheck) > 0 && h.idFields.Float64(kExecutionAsyncId) != id {
 		return false, loop.Abort(1, fmt.Sprintf("Error: async hook stack has become corrupted (actual: %.f, expected: %.f)",
-			h.f64(r, h.idFields, kExecutionAsyncId), id))
+			h.idFields.Float64(kExecutionAsyncId), id))
 	}
-	offset := int(h.u32(r, h.fields, kStackLength)) - 1
-	h.setF64(r, h.idFields, kExecutionAsyncId, h.f64(r, h.idsStack, 2*offset))
-	h.setF64(r, h.idFields, kTriggerAsyncId, h.f64(r, h.idsStack, 2*offset+1))
-	h.setU32(r, h.fields, kStackLength, uint32(offset))
+	offset := int(h.fields.Uint32(kStackLength)) - 1
+	h.idFields.SetFloat64(kExecutionAsyncId, h.idsStack.Float64(2*offset))
+	h.idFields.SetFloat64(kTriggerAsyncId, h.idsStack.Float64(2*offset+1))
+	h.fields.SetUint32(kStackLength, uint32(offset))
 	if offset < len(h.native) {
 		clear(h.native[offset:])
 		h.native = h.native[:offset]
@@ -478,12 +433,12 @@ func (loop *EventLoop) popAsyncContext(id float64) (bool, error) {
 			return false, err
 		}
 	}
-	return h.u32(r, h.fields, kStackLength) > 0, nil
+	return h.fields.Uint32(kStackLength) > 0, nil
 }
 
 // emit calls a before or after hook with id when any is registered (AsyncWrap::Emit).
 func (loop *EventLoop) emit(h *asyncHooks, kind int, fn js.Value, id float64) error {
-	if h.u32(loop.vm, h.fields, kind) == 0 || !fn.IsFunction() {
+	if h.fields.Uint32(kind) == 0 || !fn.IsFunction() {
 		return nil
 	}
 	v, err := loop.vm.ToValue(id)
@@ -501,13 +456,13 @@ func (loop *EventLoop) EmitDestroy(id float64) error {
 	if err != nil {
 		return err
 	}
-	if h.u32(loop.vm, h.fields, kDestroy) == 0 {
+	if h.fields.Uint32(kDestroy) == 0 {
 		return nil
 	}
 	if len(h.destroyIds) == 0 {
 		loop.nativeImmediates = append(loop.nativeImmediates, func() error {
 			for len(h.destroyIds) > 0 {
-				if h.u32(loop.vm, h.fields, kDestroy) == 0 {
+				if h.fields.Uint32(kDestroy) == 0 {
 					h.destroyIds = nil
 					return nil
 				}
@@ -665,12 +620,12 @@ func (loop *EventLoop) AsyncReset(w *AsyncWrap, resource js.Value, executionID f
 		}
 	}
 	if executionID == -1 {
-		executionID = h.f64(r, h.idFields, kAsyncIdCounter) + 1
-		h.setF64(r, h.idFields, kAsyncIdCounter, executionID)
+		executionID = h.idFields.Float64(kAsyncIdCounter) + 1
+		h.idFields.SetFloat64(kAsyncIdCounter, executionID)
 	}
 	w.ID = executionID
 	w.TriggerID = loop.defaultTriggerID(h)
-	if h.u32(r, h.fields, kInit) == 0 || !h.init.IsFunction() {
+	if h.fields.Uint32(kInit) == 0 || !h.init.IsFunction() {
 		return nil
 	}
 	id, err := r.ToValue(w.ID)
@@ -690,11 +645,10 @@ func (loop *EventLoop) AsyncReset(w *AsyncWrap, resource js.Value, executionID f
 }
 
 func (loop *EventLoop) defaultTriggerID(h *asyncHooks) float64 {
-	r := loop.vm
-	if t := h.f64(r, h.idFields, kDefaultTriggerAsyncId); t >= 0 {
+	if t := h.idFields.Float64(kDefaultTriggerAsyncId); t >= 0 {
 		return t
 	}
-	return h.f64(r, h.idFields, kExecutionAsyncId)
+	return h.idFields.Float64(kExecutionAsyncId)
 }
 
 // WithDefaultTrigger runs fn with id as the default trigger id (DefaultTriggerAsyncIdScope).
@@ -703,11 +657,10 @@ func (loop *EventLoop) WithDefaultTrigger(id float64, fn func() error) error {
 	if err != nil {
 		return err
 	}
-	r := loop.vm
-	old := h.f64(r, h.idFields, kDefaultTriggerAsyncId)
-	h.setF64(r, h.idFields, kDefaultTriggerAsyncId, id)
+	old := h.idFields.Float64(kDefaultTriggerAsyncId)
+	h.idFields.SetFloat64(kDefaultTriggerAsyncId, id)
 	err = fn()
-	h.setF64(r, h.idFields, kDefaultTriggerAsyncId, old)
+	h.idFields.SetFloat64(kDefaultTriggerAsyncId, old)
 	return err
 }
 
@@ -763,7 +716,7 @@ func (loop *EventLoop) callbackScope(w *AsyncWrap, skipTicks, caught bool, recv,
 	useTrampoline := false
 	if h.trampoline.IsFunction() && !skipTicks {
 		skipHooks = true
-		useTrampoline = h.u32(r, h.fields, kBefore)+h.u32(r, h.fields, kAfter)+h.u32(r, h.fields, kUsesExecutionAsyncResource) > 0
+		useTrampoline = h.fields.Uint32(kBefore)+h.fields.Uint32(kAfter)+h.fields.Uint32(kUsesExecutionAsyncResource) > 0
 	}
 	h.scopeDepth++
 	defer func() { h.scopeDepth-- }()

@@ -1,0 +1,165 @@
+timers setTimeout=fn("setTimeout",2,true) wec | clearTimeout=fn("clearTimeout",1,true) wec | setImmediate=fn("setImmediate",1,true) wec | clearImmediate=fn("clearImmediate",1,true) wec | setInterval=fn("setInterval",2,true) wec | clearInterval=fn("clearInterval",1,true) wec | _unrefActive=fn("deprecated",0,true) wec | active=fn("deprecated",0,true) wec | unenroll=fn("deprecated",0,true) wec | enroll=fn("deprecated",0,true) wec | promises=get:fn("get",0,false) set:undefined ec
+timers inspect { setTimeout: [Function: setTimeout] { [Symbol(nodejs.util.promisify.custom)]: [Getter] }, clearTimeout: [Function: clearTimeout], setImmediate: [Function: setImmediate] { [Symbol(nodejs.util.promisify.custom)]: [Getter] }, clearImmediate: [Function: clearImmediate], setInterval: [Function: setInterval], clearInterval: [Function: clearInterval], _unrefActive: [Function: deprecated], active: [Function: deprecated], unenroll: [Function: deprecated], enroll: [Function: deprecated], promises: [Getter] }
+timers.setTimeout length=2 --c | name=setTimeout --c | prototype=object w-- | [nodejs.util.promisify.custom]=get:fn("get",0,false) set:undefined e-
+timers.setImmediate length=1 --c | name=setImmediate --c | prototype=object w-- | [nodejs.util.promisify.custom]=get:fn("get",0,false) set:undefined e-
+promisify true true true true true true
+timers/promises setTimeout=fn("setTimeout",2,true) wec | setImmediate=fn("setImmediate",1,true) wec | setInterval=fn("setInterval",2,true) wec | scheduler=object wec
+tp inspect { setTimeout: [Function: setTimeout], setImmediate: [Function: setImmediate], setInterval: [Function: setInterval], scheduler: Scheduler { [Symbol(kScheduler)]: true } }
+scheduler Scheduler { [Symbol(kScheduler)]: true } [object Object] [kScheduler]
+Scheduler.prototype constructor=fn("Scheduler",0,true) w-c | yield=fn("yield",0,false) w-c | wait=fn("wait",2,false) w-c
+Scheduler length=0 --c | name=Scheduler --c | prototype=object ---
+scheduler error TypeError ERR_ILLEGAL_CONSTRUCTOR Illegal constructor
+scheduler error TypeError ERR_INVALID_THIS Value of "this" must be of type Scheduler
+scheduler error TypeError ERR_INVALID_THIS Value of "this" must be of type Scheduler
+setInterval [Function: setInterval] [object Function] Object [AsyncGenerator] {} [object AsyncGenerator] function function true
+Timeout length=5 --c | name=Timeout --c | prototype=object ---
+Timeout.prototype constructor=fn("Timeout",5,true) w-c | refresh=fn("refresh",0,false) w-c | unref=fn("unref",0,false) w-c | ref=fn("ref",0,false) w-c | hasRef=fn("hasRef",0,false) w-c | close=fn("",0,true) wec | [nodejs.util.inspect.custom]=fn("[nodejs.util.inspect.custom]",2,false) w-c | [Symbol.dispose]=fn("",0,true) wec | [Symbol.toPrimitive]=fn("",0,true) wec
+timeout _idleTimeout=1000 wec | _idlePrev=object wec | _idleNext=object wec | _idleStart=N wec | _onTimeout=fn("",0,false) wec | _timerArgs=undefined wec | _repeat=null wec | _destroyed=false wec | [refed]=true wec | [kHasPrimitive]=false wec | [asyncId]=N wec | [triggerId]=N wec | [kAsyncContextFrame]=undefined wec
+timeout inspect Timeout {
+  _idleTimeout: 1000,
+  _idlePrev: [TimersList],
+  _idleNext: [TimersList],
+  _idleStart: N,
+  _onTimeout: [Function (anonymous)],
+  _timerArgs: undefined,
+  _repeat: null,
+  _destroyed: false,
+  [Symbol(refed)]: true,
+  [Symbol(kHasPrimitive)]: false,
+  [Symbol(asyncId)]: N,
+  [Symbol(triggerId)]: N,
+  [Symbol(kAsyncContextFrame)]: undefined
+}
+timeout nested {
+  t: Timeout {
+    _idleTimeout: 1000,
+    _idlePrev: [TimersList],
+    _idleNext: [TimersList],
+    _idleStart: N,
+    _onTimeout: [Function (anonymous)],
+    _timerArgs: undefined,
+    _repeat: null,
+    _destroyed: false,
+    [Symbol(refed)]: true,
+    [Symbol(kHasPrimitive)]: false,
+    [Symbol(asyncId)]: N,
+    [Symbol(triggerId)]: N,
+    [Symbol(kAsyncContextFrame)]: undefined
+  }
+} [
+  Timeout {
+    _idleTimeout: 1000,
+    _idlePrev: [TimersList],
+    _idleNext: [TimersList],
+    _idleStart: N,
+    _onTimeout: [Function (anonymous)],
+    _timerArgs: undefined,
+    _repeat: null,
+    _destroyed: false,
+    [Symbol(refed)]: true,
+    [Symbol(kHasPrimitive)]: false,
+    [Symbol(asyncId)]: N,
+    [Symbol(triggerId)]: N,
+    [Symbol(kAsyncContextFrame)]: undefined
+  }
+]
+timeout misc [object Object] true true true false true true
+list true TimersList 1000 number number 1
+list _idleNext=object wec | _idlePrev=object wec | expiry=N wec | id=N wec | msecs=1000 wec | priorityQueuePosition=1 wec
+TimersList.prototype constructor=fn("TimersList",2,true) w-c | [nodejs.util.inspect.custom]=fn("[nodejs.util.inspect.custom]",2,false) w-c
+list inspect TimersList {
+  _idleNext: [Timeout],
+  _idlePrev: [Timeout],
+  expiry: N,
+  id: N,
+  msecs: 1000,
+  priorityQueuePosition: 1
+}
+two true true true true
+cleared -1 null null true null true true
+cleared inspect Timeout {
+  _idleTimeout: -1,
+  _idlePrev: null,
+  _idleNext: null,
+  _idleStart: N,
+  _onTimeout: null,
+  _timerArgs: undefined,
+  _repeat: null,
+  _destroyed: true,
+  [Symbol(refed)]: true,
+  [Symbol(kHasPrimitive)]: false,
+  [Symbol(asyncId)]: N,
+  [Symbol(triggerId)]: N,
+  [Symbol(kAsyncContextFrame)]: undefined
+}
+interval 50 50 true Timeout {
+  _idleTimeout: 50,
+  _idlePrev: [TimersList],
+  _idleNext: [TimersList],
+  _idleStart: N,
+  _onTimeout: [Function (anonymous)],
+  _timerArgs: undefined,
+  _repeat: 50,
+  _destroyed: false,
+  [Symbol(refed)]: true,
+  [Symbol(kHasPrimitive)]: false,
+  [Symbol(asyncId)]: N,
+  [Symbol(triggerId)]: N,
+  [Symbol(kAsyncContextFrame)]: undefined
+}
+interval cleared 50 -1 true
+Immediate length=2 --c | name=Immediate --c | prototype=object ---
+Immediate.prototype constructor=fn("Immediate",2,true) w-c | ref=fn("ref",0,false) w-c | unref=fn("unref",0,false) w-c | hasRef=fn("hasRef",0,false) w-c | [Symbol.dispose]=fn("",0,true) wec
+immediate _idleNext=null wec | _idlePrev=null wec | _onImmediate=fn("",0,false) wec | _argv=undefined wec | _destroyed=false wec | [refed]=true wec | [asyncId]=N wec | [triggerId]=N wec | [kAsyncContextFrame]=undefined wec
+immediate inspect Immediate {
+  _idleNext: null,
+  _idlePrev: null,
+  _onImmediate: [Function (anonymous)],
+  _argv: undefined,
+  _destroyed: false,
+  [Symbol(refed)]: true,
+  [Symbol(asyncId)]: N,
+  [Symbol(triggerId)]: N,
+  [Symbol(kAsyncContextFrame)]: undefined
+}
+immediate misc true true false true true
+immediates true true null null 1,2
+immediate cleared true null null null null
+immediate cleared inspect Immediate {
+  _idleNext: null,
+  _idlePrev: null,
+  _onImmediate: null,
+  _argv: undefined,
+  _destroyed: true,
+  [Symbol(refed)]: null,
+  [Symbol(asyncId)]: N,
+  [Symbol(triggerId)]: N,
+  [Symbol(kAsyncContextFrame)]: undefined
+}
+primitive number true true true
+cleared by id true null
+closed true true
+disposed true true
+setTimeout TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received type string ('x') at setTimeout (node:timers:137:3) | at timers_shape.js:112:24 | at Object.<anonymous> (timers_shape.js:115:9)
+setInterval TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received null at setInterval (node:timers:181:3) | at timers_shape.js:112:64 | at Object.<anonymous> (timers_shape.js:115:9)
+setImmediate TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received type number (1) at setImmediate (node:timers:229:3) | at timers_shape.js:112:110 | at Object.<anonymous> (timers_shape.js:115:9)
+enroll RangeError ERR_OUT_OF_RANGE The value of "msecs" is out of range. It must be a non-negative finite number. Received -1 at getTimerDuration (node:internal/timers:425:11) | at Object.enroll (node:timers:117:11) | at Object.deprecated [as enroll] (node:internal/util:170:12)
+enroll NaN RangeError ERR_OUT_OF_RANGE The value of "msecs" is out of range. It must be a non-negative finite number. Received NaN at getTimerDuration (node:internal/timers:425:11) | at Object.enroll (node:timers:117:11) | at Object.deprecated [as enroll] (node:internal/util:170:12)
+enroll string TypeError ERR_INVALID_ARG_TYPE The "msecs" argument must be of type number. Received type string ('1') at getTimerDuration (node:internal/timers:423:3) | at Object.enroll (node:timers:117:11) | at Object.deprecated [as enroll] (node:internal/util:170:12)
+durations 1,1,1,1,1,10,1,1.7,1,1
+enrolled 5 true true
+active 5 number true [asyncId],[triggerId],[kAsyncContextFrame],[refed]
+unenrolled -1 true null
+enroll big 2147483647
+warning DeprecationWarning DEP0095 timers.enroll() is deprecated. Please use setTimeout instead.
+warning TimeoutOverflowWarning undefined 2147483648 does not fit into a 32-bit signed integer. / Timeout duration was set to 1.
+warning TimeoutNegativeWarning undefined -5 is a negative number. / Timeout duration was set to 1.
+warning TimeoutNaNWarning undefined NaN is not a number. / Timeout duration was set to 1.
+warning TimeoutOverflowWarning undefined Infinity does not fit into a 32-bit signed integer. / Timeout duration was set to 1.
+warning DeprecationWarning DEP0126 timers.active() is deprecated. Please use timeout.refresh() instead.
+warning DeprecationWarning DEP0127 timers._unrefActive() is deprecated. Please use timeout.refresh() instead.
+warning DeprecationWarning DEP0096 timers.unenroll() is deprecated. Please use clearTimeout instead.
+warning TimeoutOverflowWarning undefined 4294967296 does not fit into a 32-bit signed integer. / Timer duration was truncated to 2147483647.
+q not cleared by unknown id
+legacy fired true
+done

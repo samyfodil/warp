@@ -101,6 +101,18 @@ func TestAsyncHooks(t *testing.T) { nodetest.Check(t, "testdata/hooks.js", nil) 
 // querystring, constants, punycode, assert and assert/strict: node's own modules.
 func TestCoreModules(t *testing.T) { nodetest.Check(t, "testdata/coremods.js", nil) }
 
+// timers and timers/promises as scripts see them: exports, Timeout, Immediate and their lists,
+// inspection, coercion to an id, the legacy enroll API, errors and warnings.
+func TestTimersShape(t *testing.T) { nodetest.Check(t, "testdata/timers_shape.js", nil) }
+
+// How timers and immediates run: arguments, replaced callbacks, refresh, intervals, one list,
+// exceptions, clearing while the queue runs, async_hooks, the active resources.
+func TestTimersRun(t *testing.T) { nodetest.Check(t, "testdata/timers_run.js", nil) }
+
+// timers/promises: values, ref, order, argument errors, abort signals, setInterval's iterator and
+// the scheduler.
+func TestTimersPromises(t *testing.T) { nodetest.Check(t, "testdata/timers_promises.js", nil) }
+
 // A tracing channel's trace methods with no subscribers call fn directly, and traced once one subscribes.
 func TestDiagnosticsChannelUntraced(t *testing.T) {
 	nodetest.Check(t, "testdata/diagch_untraced.js", nil)

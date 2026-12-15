@@ -1,0 +1,46 @@
+--- values
+timeout v1 undefined u
+immediate v2 undefined
+promisify v3 v4
+ref false unref unref
+--- order
+order tick,p1,cb1,p2,pi
+--- errors
+delay string true
+delay string rejected TypeError ERR_INVALID_ARG_TYPE The "delay" argument must be of type number. Received type string ('1')
+options null true
+options null rejected TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received null
+options number true
+options number rejected TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (1)
+signal true
+signal rejected TypeError ERR_INVALID_ARG_TYPE The "options.signal" property must be an instance of AbortSignal. Received an instance of Object
+ref true
+ref rejected TypeError ERR_INVALID_ARG_TYPE The "options.ref" property must be of type boolean. Received type number (1)
+delay NaN true
+delay NaN ok undefined
+interval delay rejected TypeError ERR_INVALID_ARG_TYPE The "delay" argument must be of type number. Received type string ('x')
+interval options rejected TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type string ('o')
+interval ref rejected TypeError ERR_INVALID_ARG_TYPE The "options.ref" property must be of type boolean. Received type string ('x')
+--- abort
+aborted before rejected AbortError ABORT_ERR The operation was aborted cause=early
+aborted before immediate rejected AbortError ABORT_ERR The operation was aborted cause=early
+aborted before interval rejected AbortError ABORT_ERR The operation was aborted cause=early
+aborted during rejected AbortError ABORT_ERR The operation was aborted cause=Error: mid
+aborted immediate rejected AbortError ABORT_ERR The operation was aborted cause=AbortError: This operation was aborted
+not aborted ok fine
+listeners after 0
+--- interval
+yield iv 1
+yield iv 2
+yield iv 3
+next {"value":"manual","done":false} {"value":"manual","done":false}
+return {"value":"done","done":true} {"done":true}
+first {"value":"a","done":false}
+interval aborted rejected AbortError ABORT_ERR The operation was aborted cause=stop
+after abort {"done":true}
+interval throw rejected Error undefined thrown in
+loop aborted AbortError ABORT_ERR The operation was aborted cause=loop stop 2
+--- scheduler
+wait undefined undefined
+wait aborted rejected AbortError ABORT_ERR The operation was aborted cause=AbortError: This operation was aborted
+end

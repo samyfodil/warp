@@ -1,0 +1,62 @@
+--- args
+timeout args x y 2 Timeout 1
+timeout no args 0
+interval args z 1
+immediate args 1 2 3 3 Immediate
+immediate no args 0 function() { print('immediate no args', arguments.length, this._onImmediate); }
+--- replace
+a replaced
+c with args c arg
+d repeats 1 false 1
+e runs
+d repeats 2 false 2
+e true
+--- refresh
+refreshed fired 3
+--- interval
+tick 1 true
+tick 2 true
+tick 3 true
+tick 4 true
+cleared true -1
+--- one list
+order 0,1,2,3,first of 3,second of 3,added 3
+--- throw
+t1
+uncaught from t1
+t2
+tick after t1
+promise after t2
+i1
+uncaught from i1
+i2
+--- immediates
+b never
+a
+tick after a
+c
+d unref false
+queued from a
+--- hooks
+init Timeout true Timeout function undefined
+before Timeout true
+in timeout true true true
+init Immediate true Immediate undefined function
+after Timeout
+destroy Timeout
+before Immediate true
+in immediate true true
+init Timeout true Timeout function undefined
+init Immediate true Immediate undefined function
+init Timeout true Timeout function undefined
+after Immediate
+destroy Timeout
+destroy Immediate
+destroy Immediate
+before Timeout true
+--- resources
+active Timeout,Immediate
+swapped Timeout,Immediate
+none 
+unref fired
+--- unref only

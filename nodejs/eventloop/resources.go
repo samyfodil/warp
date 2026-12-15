@@ -77,41 +77,13 @@ func (loop *EventLoop) ActiveResourcesInfo() ([]string, error) {
 			names = append(names, res.name)
 		}
 	}
-	timeouts, err := loop.infoCount(loop.timeoutInfo, 0)
-	if err != nil {
-		return nil, err
-	}
-	immediates, err := loop.infoCount(loop.immediateInfo, kRefCount)
-	if err != nil {
-		return nil, err
-	}
-	for range timeouts {
+	for range int32(loop.timeoutInfo.Uint32(0)) {
 		names = append(names, "Timeout")
 	}
-	for range immediates {
+	for range loop.immediateInfo.Uint32(kRefCount) {
 		names = append(names, "Immediate")
 	}
 	return names, nil
-}
-
-func (loop *EventLoop) infoCount(info js.Value, i int) (int, error) {
-	if !info.IsObject() {
-		return 0, nil
-	}
-	v, err := info.GetKey(loop.index(i))
-	if err != nil {
-		return 0, err
-	}
-	n, err := v.ToInteger()
-	return int(n), err
-}
-
-func (loop *EventLoop) index(i int) js.Value {
-	v, err := loop.vm.ToValue(i)
-	if err != nil {
-		return js.Value{}
-	}
-	return v
 }
 
 // ActiveHandles is process._getActiveHandles(): the owners of the referenced handles.

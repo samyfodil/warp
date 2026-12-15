@@ -225,14 +225,10 @@ func (loop *EventLoop) OnGlobalUncaughtException(er js.Value, fromPromise bool) 
 		}
 		return false, nil
 	}
-	set, err := loop.timers.Get("setImmediate")
-	if err != nil {
-		return false, err
-	}
 	noop, err := vm.NewFunction("noop", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
 	if err != nil {
 		return false, err
 	}
-	_, err = vm.Call(set, js.Value{}, noop)
+	_, err = loop.tl.newImmediate(noop, js.Value{}, &loop.tl.sites.setImmediateNew)
 	return true, err
 }

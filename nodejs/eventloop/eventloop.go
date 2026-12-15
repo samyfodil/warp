@@ -79,13 +79,11 @@ type EventLoop struct {
 	// in the same context share instead of a pin each.
 	frame js.Value
 
-	// Node's timers are lib/internal/timers.js; the loop is their C++ side (src/timers.cc and
-	// Environment's timer handle, immediate check and idle handles).
-	timers           js.Value // the timers module
-	processTimers    js.Value // setupTimers' callbacks
-	processImmediate js.Value
-	immediateInfo    js.Value   // Uint32Array: kCount, kRefCount, kHasOutstanding
-	timeoutInfo      js.Value   // Int32Array: the refed timers
+	// The timers (timerlib.go) and their C++ side (src/timers.cc and Environment's timer handle,
+	// immediate check and idle handles).
+	tl               *Timers
+	immediateInfo    js.View    // Uint32Array: kCount, kRefCount, kHasOutstanding
+	timeoutInfo      js.View    // Int32Array: the refed timers
 	timer            uvTimer    // Environment's timer handle: processTimers' (scheduleTimer, toggleTimerRef)
 	uvTimers         []*uvTimer // the started libuv timers, the timer handle among them (uv__run_timers' heap)
 	timerSeq         uint64     // libuv's timer_counter: the start order that breaks an expiry tie

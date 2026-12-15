@@ -12,10 +12,10 @@ import (
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
-// The timers are node's own lib/timers.js and lib/internal/timers.js; what node's C++ does for them
-// (src/timers.cc, and Environment's timer handle and immediate check and idle handles in
-// src/env.cc) is here: internalBinding('timers'), the timers phase (RunTimers) and the check phase
-// (CheckImmediate).
+// What node's C++ does for the timers (src/timers.cc, and Environment's timer handle and immediate
+// check and idle handles in src/env.cc) is here: internalBinding('timers'), the timers phase
+// (RunTimers) and the check phase (CheckImmediate). Node's lib/timers.js and
+// lib/internal/timers.js are timerlib.go and timerlists.go.
 
 // Timer is a timeout set by SetTimeout: the loop's node Timeout, made on the loop.
 type Timer struct{ v js.Value }
@@ -43,70 +43,41 @@ func timersBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	prim, err := builtin.Primordials(r)
-	if err != nil {
+	if loop.immediateInfo, err = newView(r, "Uint32Array", 3); err != nil {
 		return js.Value{}, err
 	}
-	typed := func(name string, n int) (js.Value, error) {
-		ctor, err := prim.Get(name)
-		if err != nil {
-			return js.Value{}, err
-		}
-		size, err := r.ToValue(n)
-		if err != nil {
-			return js.Value{}, err
-		}
-		return r.New(ctor, size)
-	}
-	if loop.immediateInfo, err = typed("Uint32Array", 3); err != nil {
+	if loop.timeoutInfo, err = newView(r, "Int32Array", 1); err != nil {
 		return js.Value{}, err
 	}
-	if loop.timeoutInfo, err = typed("Int32Array", 1); err != nil {
+	if err := o.Set("immediateInfo", loop.immediateInfo.Array()); err != nil {
 		return js.Value{}, err
 	}
-	if err := o.Set("immediateInfo", loop.immediateInfo); err != nil {
-		return js.Value{}, err
-	}
-	if err := o.Set("timeoutInfo", loop.timeoutInfo); err != nil {
+	if err := o.Set("timeoutInfo", loop.timeoutInfo.Array()); err != nil {
 		return js.Value{}, err
 	}
 	fns := []struct {
 		name string
-		f    js.Func
 		raw  js.RawFunc
 	}{
-		{name: "setupTimers", f: func(call js.FunctionCall) (js.Value, error) {
-			loop.processImmediate, loop.processTimers = call.Argument(0).Keep(), call.Argument(1).Keep()
-			return js.Value{}, nil
-		}},
-		{name: "getLibuvNow", raw: func(js.RawCall) (js.Raw, error) { return js.NumberRaw(loop.getNow()), nil }},
-		{name: "scheduleTimer", raw: func(c js.RawCall) (js.Raw, error) {
+		{"getLibuvNow", func(js.RawCall) (js.Raw, error) { return js.NumberRaw(loop.getNow()), nil }},
+		{"scheduleTimer", func(c js.RawCall) (js.Raw, error) {
 			ms, err := c.ToNumber(c.Arg(0))
 			if err != nil {
 				return js.Raw{}, err
 			}
-			if math.IsNaN(ms) {
-				ms = 0
-			}
-			loop.scheduleTimer(max(min(math.Trunc(ms), math.MaxInt64), math.MinInt64)) // IntegerValue
+			loop.scheduleTimer(scheduleMs(ms))
 			return js.Raw{}, nil
 		}},
-		{name: "toggleTimerRef", raw: func(c js.RawCall) (js.Raw, error) {
+		{"toggleTimerRef", func(c js.RawCall) (js.Raw, error) {
 			loop.timer.refed = c.ToBoolean(c.Arg(0))
 			return js.Raw{}, nil
 		}},
-		{name: "toggleImmediateRef", raw: func(c js.RawCall) (js.Raw, error) {
+		{"toggleImmediateRef", func(c js.RawCall) (js.Raw, error) {
 			loop.immediateIdle = c.ToBoolean(c.Arg(0))
 			return js.Raw{}, nil
 		}},
 	}
 	for _, f := range fns {
-		if f.raw == nil {
-			if err := goutil.SetScopedFunc(r, o, f.name, f.f); err != nil {
-				return js.Value{}, err
-			}
-			continue
-		}
 		if err := goutil.SetRawFunc(r, o, f.name, f.raw); err != nil {
 			return js.Value{}, err
 		}
@@ -114,36 +85,12 @@ func timersBinding(r *js.Runtime) (js.Value, error) {
 	return o, nil
 }
 
-// installTimers is the timers part of node's bootstrap (lib/internal/bootstrap/node.js): the
-// callbacks the loop calls (getTimerCallbacks, with the checkpoint as runNextTicks), and the timer
-// globals.
+// installTimers is the timers part of node's bootstrap (lib/internal/bootstrap/node.js): the timers
+// the loop's phases call, and the timer globals.
 func (loop *EventLoop) installTimers() error {
 	vm := loop.vm
-	internal, err := builtin.Require(vm, "internal/timers")
+	t, err := TimersOf(vm)
 	if err != nil {
-		return err
-	}
-	getCallbacks, err := internal.Get("getTimerCallbacks")
-	if err != nil {
-		return err
-	}
-	runNextTicks, err := vm.NewScopedFunction("runNextTicks", func(js.FunctionCall) (js.Value, error) {
-		return js.Value{}, loop.runNextTicks()
-	})
-	if err != nil {
-		return err
-	}
-	cbs, err := getCallbacks.Call(js.Value{}, runNextTicks)
-	if err != nil {
-		return err
-	}
-	if loop.processImmediate, err = cbs.Get("processImmediate"); err != nil {
-		return err
-	}
-	if loop.processTimers, err = cbs.Get("processTimers"); err != nil {
-		return err
-	}
-	if loop.timers, err = builtin.Require(vm, "timers"); err != nil {
 		return err
 	}
 	g, err := vm.GlobalObject()
@@ -152,7 +99,7 @@ func (loop *EventLoop) installTimers() error {
 	}
 	// defineOperation: writable, enumerable and configurable.
 	for _, name := range []string{"clearInterval", "clearTimeout", "setInterval", "setTimeout", "clearImmediate", "setImmediate"} {
-		f, err := loop.timers.Get(name)
+		f, err := t.timers.Get(name)
 		if err != nil {
 			return err
 		}
@@ -265,23 +212,15 @@ func (loop *EventLoop) runTimers() {
 // The handle fires only when it is due: otherwise there is no callback scope, so no checkpoint runs
 // the ticks and promise jobs an uncaught exception left.
 func (loop *EventLoop) runTimerHandle() {
-	now, err := loop.vm.ToValue(loop.getNow())
-	if err != nil {
-		loop.HandleError(err)
-		return
-	}
+	now := loop.getNow()
 	loop.HandleError(loop.CallbackScope(func() error {
-		next, err := loop.processTimers.Call(loop.process, now)
+		expiry, err := loop.tl.processTimers(now)
 		for err != nil {
 			loop.uncaught(err) // TryCatchScope's verbose report, inside the scope
 			if loop.stopping() {
 				return nil
 			}
-			next, err = loop.processTimers.Call(loop.process, now)
-		}
-		expiry, err := next.ToNumber()
-		if err != nil {
-			return err
+			expiry, err = loop.tl.processTimers(now)
 		}
 		if expiry != 0 {
 			loop.scheduleTimer(max(math.Trunc(math.Abs(expiry))-loop.now, 1))
@@ -312,19 +251,16 @@ func (loop *EventLoop) runCheck() {
 		}
 		return nil
 	}))
-	if loop.stopping() || loop.info(loop.immediateInfo, kCount) == 0 {
+	if loop.stopping() || loop.immediateInfo.Uint32(kCount) == 0 {
 		return
 	}
 	for {
-		loop.HandleError(loop.CallbackScope(func() error {
-			_, err := loop.processImmediate.Call(loop.process)
-			return err
-		}))
-		if loop.info(loop.immediateInfo, kHasOutstanding) == 0 || loop.stopping() {
+		loop.HandleError(loop.CallbackScope(loop.tl.processImmediate))
+		if loop.immediateInfo.Uint32(kHasOutstanding) == 0 || loop.stopping() {
 			break
 		}
 	}
-	if loop.info(loop.immediateInfo, kRefCount) == 0 {
+	if loop.immediateInfo.Uint32(kRefCount) == 0 {
 		loop.immediateIdle = false
 	}
 }
@@ -340,72 +276,60 @@ func (loop *EventLoop) SetUnrefImmediate(fn js.Value) error {
 	return nil
 }
 
-// clearTimers clears every timer and immediate, for Terminate: each timer list's timers through
-// timers.clearTimeout, then the immediate queue's through timers.clearImmediate.
+// clearTimers clears every timer and immediate, for Terminate: each timer list's timers as
+// clearTimeout clears them, then the immediate queue's as clearImmediate does.
 func (loop *EventLoop) clearTimers() error {
-	internal, err := builtin.Require(loop.vm, "internal/timers")
-	if err != nil {
-		return err
+	t := loop.tl
+	if t == nil {
+		return nil
 	}
-	clear := func(fn string, x js.Value) error {
-		f, err := loop.timers.Get(fn)
-		if err != nil {
-			return err
-		}
-		_, err = loop.vm.Call(f, loop.timers, x)
-		return err
-	}
-	lists, err := internal.Get("timerListMap")
-	if err != nil {
-		return err
-	}
-	keys, err := lists.Keys()
-	if err != nil {
-		return err
-	}
-	for _, k := range keys {
-		list, err := lists.Get(k)
-		if err != nil {
-			return err
-		}
-		for list.IsObject() {
-			next, err := list.Get("_idleNext")
+	for len(t.queue) > 1 {
+		l := t.queue[len(t.queue)-1]
+		list := l.obj()
+		for {
+			next, err := list.GetProp(t.k.idleNext)
 			if err != nil {
 				return err
 			}
-			if next.SameAs(list) {
+			if next.SameAs(list) || !next.IsObject() {
 				break
 			}
-			if err := clear("clearTimeout", next); err != nil {
+			// clearTimeout's work, and the timer unlinked even where clearTimeout would leave it
+			// (no _onTimeout, or _destroyed set by a script).
+			if err := next.SetProp(t.k.onTimeout, t.null); err != nil {
+				return err
+			}
+			if err := t.unenroll(next); err != nil {
+				return err
+			}
+			if err := t.remove(next); err != nil {
 				return err
 			}
 		}
-	}
-	queue, err := internal.Get("immediateQueue")
-	if err != nil {
-		return err
-	}
-	for {
-		head, err := queue.Get("head")
-		if err != nil {
-			return err
+		if t.queue[len(t.queue)-1] == l {
+			if err := t.removeAt(l.pos); err != nil {
+				return err
+			}
+			t.dropList(l)
 		}
-		if head.IsNull() {
+	}
+	q := t.queues.Fields()
+	for {
+		head := q.Get(qHead)
+		if !head.IsObject() {
 			return nil
 		}
-		if err := clear("clearImmediate", head); err != nil {
+		if err := t.clearImmediate(head); err != nil {
+			return err
+		}
+		if err := t.removeImmediate(head); err != nil {
 			return err
 		}
 	}
 }
 
-// goTimer calls the timers module's setTimeout or setInterval with fn as the callback.
-func (loop *EventLoop) goTimer(name string, fn func(*js.Runtime), d time.Duration) js.Value {
-	set, err := loop.timers.Get(name)
-	if err != nil {
-		loop.HandleError(err)
-		return js.Value{}
-	}
+// goTimer sets a timeout, or an interval, whose callback runs fn.
+func (loop *EventLoop) goTimer(fn func(*js.Runtime), d time.Duration, repeat bool) js.Value {
 	cb, err := loop.vm.NewFunction("", func(js.FunctionCall) (js.Value, error) {
 		fn(loop.vm)
 		return js.Value{}, nil
@@ -414,27 +338,18 @@ func (loop *EventLoop) goTimer(name string, fn func(*js.Runtime), d time.Duratio
 		loop.HandleError(err)
 		return js.Value{}
 	}
-	ms, err := loop.vm.ToValue(float64(d) / float64(time.Millisecond))
-	if err != nil {
-		loop.HandleError(err)
-		return js.Value{}
-	}
-	v, err := set.Call(js.Value{}, cb, ms)
+	v, err := loop.tl.newTimeout(cb, loop.vm.Number(float64(d)/float64(time.Millisecond)), js.Value{}, repeat, true, nil)
 	if err != nil {
 		loop.HandleError(err)
 	}
 	return v
 }
 
-func (loop *EventLoop) goClear(name string, v js.Value) {
+func (loop *EventLoop) goClear(v js.Value) {
 	if v.IsUndefined() {
 		return
 	}
-	clear, err := loop.timers.Get(name)
-	if err == nil {
-		_, err = clear.Call(js.Value{}, v)
-	}
-	if err != nil {
+	if err := loop.tl.ClearTimeout(v); err != nil {
 		loop.HandleError(err)
 	}
 }
@@ -444,7 +359,7 @@ func (loop *EventLoop) goClear(name string, v js.Value) {
 // or outside the loop. Returns nil if the loop is terminated.
 func (loop *EventLoop) SetTimeout(fn func(*js.Runtime), timeout time.Duration) *Timer {
 	t := &Timer{}
-	if loop.addAuxJob(func() { t.v = loop.goTimer("setTimeout", fn, timeout) }) {
+	if loop.addAuxJob(func() { t.v = loop.goTimer(fn, timeout, false) }) {
 		return t
 	}
 	return nil
@@ -453,7 +368,7 @@ func (loop *EventLoop) SetTimeout(fn func(*js.Runtime), timeout time.Duration) *
 // ClearTimeout cancels a Timer returned by SetTimeout if it has not run yet.
 // ClearTimeout is safe to call inside or outside the loop.
 func (loop *EventLoop) ClearTimeout(t *Timer) {
-	loop.addJob(func() error { loop.goClear("clearTimeout", t.v); return nil }, true)
+	loop.addJob(func() error { loop.goClear(t.v); return nil }, true)
 }
 
 // SetInterval runs fn on the loop after every timeout period and returns an Interval for
@@ -461,7 +376,7 @@ func (loop *EventLoop) ClearTimeout(t *Timer) {
 // Safe to call inside or outside the loop. Returns nil if the loop is terminated.
 func (loop *EventLoop) SetInterval(fn func(*js.Runtime), timeout time.Duration) *Interval {
 	i := &Interval{}
-	if loop.addAuxJob(func() { i.v = loop.goTimer("setInterval", fn, timeout) }) {
+	if loop.addAuxJob(func() { i.v = loop.goTimer(fn, timeout, true) }) {
 		return i
 	}
 	return nil
@@ -470,5 +385,5 @@ func (loop *EventLoop) SetInterval(fn func(*js.Runtime), timeout time.Duration) 
 // ClearInterval cancels an Interval returned by SetInterval.
 // ClearInterval is safe to call inside or outside the loop.
 func (loop *EventLoop) ClearInterval(i *Interval) {
-	loop.addJob(func() error { loop.goClear("clearInterval", i.v); return nil }, true)
+	loop.addJob(func() error { loop.goClear(i.v); return nil }, true)
 }
