@@ -106,6 +106,10 @@ func TestDiagnosticsChannelFrames(t *testing.T) { nodetest.Check(t, "testdata/di
 // timers, immediates and promises, and the execution and trigger ids inside each.
 func TestAsyncHooks(t *testing.T) { nodetest.Check(t, "testdata/hooks.js", nil) }
 
+// async_hooks' surface: exports, AsyncHook, AsyncResource and AsyncLocalStorage (warp's default,
+// node's --experimental-async-context-frame), inspection, errors and their frames.
+func TestAsyncHooksAPI(t *testing.T) { nodetest.Check(t, "testdata/async_hooks_api.js", nil) }
+
 // querystring, constants, punycode, assert and assert/strict: node's own modules.
 func TestCoreModules(t *testing.T) { nodetest.Check(t, "testdata/coremods.js", nil) }
 

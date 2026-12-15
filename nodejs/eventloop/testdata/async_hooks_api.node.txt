@@ -1,0 +1,119 @@
+keys AsyncLocalStorage,createHook,executionAsyncId,triggerAsyncId,executionAsyncResource,asyncWrapProviders,AsyncResource
+export AsyncLocalStorage get=fn:get AsyncLocalStorage,set=undefined,enumerable=true,configurable=true
+export createHook value=fn:createHook,writable=true,enumerable=true,configurable=true
+export executionAsyncId value=fn:executionAsyncId,writable=true,enumerable=true,configurable=true
+export triggerAsyncId value=fn:triggerAsyncId,writable=true,enumerable=true,configurable=true
+export executionAsyncResource value=fn:executionAsyncResource,writable=true,enumerable=true,configurable=true
+export asyncWrapProviders value=object,writable=true,enumerable=true,configurable=true
+export AsyncResource value=fn:AsyncResource,writable=true,enumerable=true,configurable=true
+fn createHook function createHook 1
+fn executionAsyncId function executionAsyncId 0
+fn triggerAsyncId function triggerAsyncId 0
+fn executionAsyncResource function executionAsyncResource 0
+providers true null 63 0 26 40 62
+top ids 1 0
+top resource {} true true
+AsyncHook function AsyncHook 1 constructor{value=fn:AsyncHook,writable=true,enumerable=false,configurable=true} enable{value=fn:enable,writable=true,enumerable=false,configurable=true} disable{value=fn:disable,writable=true,enumerable=false,configurable=true}
+AsyncHook inspect AsyncHook {
+  [Symbol(init)]: undefined,
+  [Symbol(before)]: undefined,
+  [Symbol(after)]: undefined,
+  [Symbol(destroy)]: undefined,
+  [Symbol(promiseResolve)]: undefined,
+  [Symbol(kNoPromiseHook)]: false
+}
+AsyncHook symbols Symbol(init),Symbol(before),Symbol(after),Symbol(destroy),Symbol(promiseResolve),Symbol(kNoPromiseHook)
+enable true true true true
+createHook init 1 TypeError [ERR_ASYNC_CALLBACK]: hook.init must be a function | ERR_ASYNC_CALLBACK | new AsyncHook (node:async_hooks:78:13) | Object.createHook (node:async_hooks:158:10) | <anonymous>
+createHook before TypeError [ERR_ASYNC_CALLBACK]: hook.before must be a function | ERR_ASYNC_CALLBACK | new AsyncHook (node:async_hooks:80:13) | Object.createHook (node:async_hooks:158:10) | <anonymous>
+createHook after TypeError [ERR_ASYNC_CALLBACK]: hook.after must be a function | ERR_ASYNC_CALLBACK | new AsyncHook (node:async_hooks:82:13) | Object.createHook (node:async_hooks:158:10) | <anonymous>
+createHook destroy TypeError [ERR_ASYNC_CALLBACK]: hook.destroy must be a function | ERR_ASYNC_CALLBACK | new AsyncHook (node:async_hooks:84:13) | Object.createHook (node:async_hooks:158:10) | <anonymous>
+createHook promiseResolve TypeError [ERR_ASYNC_CALLBACK]: hook.promiseResolve must be a function | ERR_ASYNC_CALLBACK | new AsyncHook (node:async_hooks:86:13) | Object.createHook (node:async_hooks:158:10) | <anonymous>
+createHook undefined TypeError: Cannot destructure property 'init' of 'undefined' as it is undefined. | undefined | new AsyncHook (node:async_hooks:76:17) | Object.createHook (node:async_hooks:158:10) | <anonymous>
+createHook null TypeError: Cannot destructure property 'init' of 'object null' as it is null. | undefined | new AsyncHook (node:async_hooks:76:17) | Object.createHook (node:async_hooks:158:10) | <anonymous>
+new AsyncHook ok AsyncHook {
+  [Symbol(init)]: [Function: init],
+  [Symbol(before)]: undefined,
+  [Symbol(after)]: undefined,
+  [Symbol(destroy)]: undefined,
+  [Symbol(promiseResolve)]: undefined,
+  [Symbol(kNoPromiseHook)]: false
+}
+AsyncHook call TypeError: Class constructor AsyncHook cannot be invoked without 'new' | undefined | <anonymous>
+createHook getter Error: getter | undefined | <anonymous> | new AsyncHook (node:async_hooks:76:17) | Object.createHook (node:async_hooks:158:10) | <anonymous>
+AsyncResource function AsyncResource 1 constructor{value=fn:AsyncResource,writable=true,enumerable=false,configurable=true} runInAsyncScope{value=fn:runInAsyncScope,writable=true,enumerable=false,configurable=true} emitDestroy{value=fn:emitDestroy,writable=true,enumerable=false,configurable=true} asyncId{value=fn:asyncId,writable=true,enumerable=false,configurable=true} triggerAsyncId{value=fn:triggerAsyncId,writable=true,enumerable=false,configurable=true} bind{value=fn:bind,writable=true,enumerable=false,configurable=true}
+AsyncResource statics function bind 3 length,name,prototype,bind
+resource inspect AsyncResource {
+  [Symbol(context_frame)]: undefined,
+  [Symbol(async_id_symbol)]: N,
+  [Symbol(trigger_async_id_symbol)]: N
+}
+resource symbols Symbol(context_frame),Symbol(async_id_symbol),Symbol(trigger_async_id_symbol)
+resource ids true number true
+resource opts number 7 9 -1
+resource type 1 TypeError [ERR_INVALID_ARG_TYPE]: The "type" argument must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | new AsyncResource (node:async_hooks:169:5) | <anonymous>
+resource type missing TypeError [ERR_INVALID_ARG_TYPE]: The "type" argument must be of type string. Received undefined | ERR_INVALID_ARG_TYPE | new AsyncResource (node:async_hooks:169:5) | <anonymous>
+resource trigger -2 RangeError [ERR_INVALID_ASYNC_ID]: Invalid triggerAsyncId value: -2 | ERR_INVALID_ASYNC_ID | new AsyncResource (node:async_hooks:182:13) | <anonymous>
+resource trigger 1.5 RangeError [ERR_INVALID_ASYNC_ID]: Invalid triggerAsyncId value: 1.5 | ERR_INVALID_ASYNC_ID | new AsyncResource (node:async_hooks:182:13) | <anonymous>
+resource trigger str RangeError [ERR_INVALID_ASYNC_ID]: Invalid triggerAsyncId value: 3 | ERR_INVALID_ASYNC_ID | new AsyncResource (node:async_hooks:182:13) | <anonymous>
+resource opts null TypeError: Cannot read properties of null (reading 'triggerAsyncId') | undefined | new AsyncResource (node:async_hooks:174:29) | <anonymous>
+resource call TypeError: Class constructor AsyncResource cannot be invoked without 'new' | undefined | <anonymous>
+resource empty type ok AsyncResource {
+  [Symbol(context_frame)]: undefined,
+  [Symbol(async_id_symbol)]: N,
+  [Symbol(trigger_async_id_symbol)]: N
+}
+resource empty type hooked TypeError [ERR_ASYNC_TYPE]: Invalid name for async "type":  | ERR_ASYNC_TYPE | new AsyncResource (node:async_hooks:193:15) | <anonymous>
+run T,1,2,true,true
+run resource true
+run throws Error: inner | undefined | inner | AsyncResource.runInAsyncScope (node:async_hooks:214:14) | <anonymous>
+run not fn TypeError: Function.prototype.apply was called on 5, which is a number and not a function | undefined | AsyncResource.runInAsyncScope (node:async_hooks:214:14) | <anonymous>
+after throw ids 1 0
+emitDestroy true
+bind function bound 3 length{value=3,writable=false,enumerable=false,configurable=true} name{value=bound,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} asyncResource{get=fn:deprecated,set=fn:deprecated,enumerable=true,configurable=true}
+bind call self,1,2,3
+bind this function bound runInAsyncScope 1 fixed,4
+bind not fn TypeError [ERR_INVALID_ARG_TYPE]: The "fn" argument must be of type function. Received type number (1) | ERR_INVALID_ARG_TYPE | AsyncResource.bind (node:async_hooks:239:5) | <anonymous>
+static bind function bound 1 42 AsyncResource {
+  [Symbol(context_frame)]: undefined,
+  [Symbol(async_id_symbol)]: N,
+  [Symbol(trigger_async_id_symbol)]: N
+}
+static bind anon AsyncResource {
+  [Symbol(context_frame)]: undefined,
+  [Symbol(async_id_symbol)]: N,
+  [Symbol(trigger_async_id_symbol)]: N
+}
+static bind typed AsyncResource {
+  [Symbol(context_frame)]: undefined,
+  [Symbol(async_id_symbol)]: N,
+  [Symbol(trigger_async_id_symbol)]: N
+}
+static bind not fn TypeError [ERR_INVALID_ARG_TYPE]: The "fn" argument must be of type function. Received type number (3) | ERR_INVALID_ARG_TYPE | AsyncResource.bind (node:async_hooks:239:5) | AsyncResource.bind (node:async_hooks:276:62) | <anonymous>
+asyncResource set 5 true
+ALS function AsyncLocalStorage 0 constructor{value=fn:AsyncLocalStorage,writable=true,enumerable=false,configurable=true} disable{value=fn:disable,writable=true,enumerable=false,configurable=true} enterWith{value=fn:enterWith,writable=true,enumerable=false,configurable=true} run{value=fn:run,writable=true,enumerable=false,configurable=true} exit{value=fn:exit,writable=true,enumerable=false,configurable=true} getStore{value=fn:getStore,writable=true,enumerable=false,configurable=true}
+ALS statics length,name,prototype,bind,snapshot function bind 1 function snapshot 0
+ALS inspect AsyncLocalStorage {} 
+ALS store outside undefined
+ALS run not fn TypeError: Function.prototype.apply was called on 2, which is a number and not a function | undefined | AsyncLocalStorage.run (node:internal/async_local_storage/async_context_frame:32:14) | <anonymous>
+ALS exit not fn TypeError: Function.prototype.apply was called on 3, which is a number and not a function | undefined | AsyncLocalStorage.run (node:internal/async_local_storage/async_context_frame:32:14) | AsyncLocalStorage.exit (node:internal/async_local_storage/async_context_frame:39:17) | <anonymous>
+ALS run throws Error: t | undefined | thrower | AsyncLocalStorage.run (node:internal/async_local_storage/async_context_frame:32:14) | <anonymous>
+ALS after throw undefined AsyncLocalStorage {}
+ALS resource true 
+promise symbols Symbol(async_id_symbol),Symbol(trigger_async_id_symbol)
+promise symbol descs Symbol(async_id_symbol):truetruetrue,Symbol(trigger_async_id_symbol):truetruetrue
+promise inspect Promise {
+  1,
+  [Symbol(async_id_symbol)]: N,
+  [Symbol(trigger_async_id_symbol)]: N
+}
+nested 2,1
+exit undefined,1
+same store true
+snapshot function bound 1 arg:snap
+snapshot not fn TypeError: cb is not a function | undefined | node:internal/async_local_storage/async_context_frame:16:52 | AsyncResource.runInAsyncScope (node:async_hooks:214:14) | bound (node:async_hooks:245:16) | <anonymous>
+ALS bind function bound 0 bound
+enterWith entered 0
+after await entered
+disabled undefined AsyncLocalStorage {}
+ALS call TypeError: Class constructor AsyncLocalStorage cannot be invoked without 'new' | <anonymous>
