@@ -448,8 +448,8 @@ func (a *api) build(module js.Value) error {
 	if err := a.installPromisesGlob(promises); err != nil {
 		return err
 	}
-	// promisify(opendir) is a `function`, not an async function
-	pOpendir, err := a.function("opendir", 3, a.pOpendir)
+	// promisify(opendir) is a `function`, not an async function: promisify's fn
+	pOpendir, err := a.framedFn(a.function, "opendir", 3, sPromisifyFn, a.pOpendir)
 	if err != nil {
 		return err
 	}

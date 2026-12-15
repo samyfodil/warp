@@ -224,6 +224,8 @@ func TestFramesPromises(t *testing.T) { check(t, "testdata/frames_promises.js") 
 
 func TestFramesStreams(t *testing.T) { check(t, "testdata/frames_streams.js") }
 
+func TestFramesDir(t *testing.T) { check(t, "testdata/frames_dir.js") }
+
 // glob, globSync and promises.glob: patterns, exclude patterns and functions, withFileTypes,
 // symbolic links, cwd, node's own throws, and the generator protocol.
 func TestGlob(t *testing.T) { check(t, "testdata/glob.js") }

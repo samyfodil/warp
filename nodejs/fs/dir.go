@@ -48,9 +48,9 @@ const (
 
 type dirState struct {
 	ctor, native, reqProto, entriesProto js.Value
-	shift, push, join                    js.Value
+	shift, push, join, promise           js.Value
 	kEntries                             int
-	// settleT is promisify's callback: data the promise. completeT is a read request's oncomplete:
+	// settleT is promisify's callback: data [resolve, reject]. completeT is a read request's oncomplete:
 	// data [dir, callback]. opT is a queued operation: data [dir, kind, maybeSync, callback].
 	// drainT runs a Dir's queued operations: data the Dir.
 	settleT, completeT, opT, drainT *js.FunctionTemplate
@@ -146,7 +146,7 @@ func (a *api) installDir() error {
 	for _, p := range []struct {
 		dst  *js.Value
 		name string
-	}{{&s.shift, "ArrayPrototypeShift"}, {&s.push, "ArrayPrototypePush"}} {
+	}{{&s.shift, "ArrayPrototypeShift"}, {&s.push, "ArrayPrototypePush"}, {&s.promise, "Promise"}} {
 		v, err := prim.Get(p.name)
 		if err != nil {
 			return err
@@ -195,25 +195,32 @@ func (a *api) installDir() error {
 	for _, m := range []struct {
 		name   string
 		length int
+		site   fsite
 		fn     js.Func
 	}{
-		{"read", 1, func(c js.FunctionCall) (js.Value, error) {
+		{"read", 1, sDirRead, func(c js.FunctionCall) (js.Value, error) {
 			if !c.This.IsObject() || !c.This.HasPrivate(dirClosedField) {
 				return js.Value{}, r.ThrowTypeError("Receiver must be an instance of class Dir")
 			}
 			return a.dirReadImpl(c.This, true, c.Argument(0))
 		}},
-		{"processReadResult", 2, func(c js.FunctionCall) (js.Value, error) {
+		{"processReadResult", 2, 0, func(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, a.dirProcessReadResult(c.This, c.Argument(0), c.Argument(1))
 		}},
-		{"readSyncRecursive", 1, func(c js.FunctionCall) (js.Value, error) {
+		{"readSyncRecursive", 1, sDirRecurseOpen, func(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, a.dirReadSyncRecursive(c.This, c.Argument(0))
 		}},
-		{"readSync", 0, func(c js.FunctionCall) (js.Value, error) { return a.dirReadSync(c.This) }},
-		{"close", 1, func(c js.FunctionCall) (js.Value, error) { return a.dirClose(c.This, c.Argument(0)) }},
-		{"closeSync", 0, func(c js.FunctionCall) (js.Value, error) { return js.Value{}, a.dirCloseSync(c.This) }},
+		{"readSync", 0, sDirReadSyncRead, func(c js.FunctionCall) (js.Value, error) { return a.dirReadSync(c.This) }},
+		{"close", 1, sDirCloseHandle, func(c js.FunctionCall) (js.Value, error) { return a.dirClose(c.This, c.Argument(0)) }},
+		{"closeSync", 0, sDirCloseSyncHandle, func(c js.FunctionCall) (js.Value, error) { return js.Value{}, a.dirCloseSync(c.This) }},
 	} {
-		f, err := r.NewScopedMethod(m.name, m.length, m.fn)
+		var f js.Value
+		var err error
+		if m.site == 0 {
+			f, err = r.NewScopedMethod(m.name, m.length, m.fn)
+		} else {
+			f, err = a.framedFn(r.NewScopedMethod, m.name, m.length, m.site, m.fn)
+		}
 		if err != nil {
 			return err
 		}
@@ -298,15 +305,21 @@ func (a *api) installDirTemplates() error {
 	r, s := a.r, a.dir
 	var err error
 	if s.settleT, err = r.NewFunctionTemplate("", 2, func(c js.FunctionCall) (js.Value, error) {
-		if e := c.Argument(0); e.ToBoolean() {
-			return js.Value{}, r.RejectPromise(c.Data, e)
+		d, err := indices(c.Data, 2)
+		if err != nil {
+			return js.Value{}, err
 		}
-		return js.Value{}, r.ResolvePromise(c.Data, c.Argument(1))
+		if e := c.Argument(0); e.ToBoolean() {
+			return d[1].Call(js.Value{}, e)
+		}
+		return d[0].Call(js.Value{}, c.Argument(1))
 	}); err != nil {
 		return err
 	}
 	if s.completeT, err = r.NewFunctionTemplate("", 2, func(c js.FunctionCall) (js.Value, error) {
-		return js.Value{}, a.dirReadComplete(c.Data, c.Argument(0), c.Argument(1))
+		return js.Value{}, a.in(sDirReadEntry, c.This, func() error {
+			return a.dirReadComplete(c.Data, c.Argument(0), c.Argument(1))
+		})
 	}); err != nil {
 		return err
 	}
@@ -316,20 +329,19 @@ func (a *api) installDirTemplates() error {
 			return js.Value{}, err
 		}
 		if kind, _ := d[1].ToNumber(); kind == dirOpClose {
-			close, err := d[0].Get("close")
-			if err != nil {
-				return js.Value{}, err
-			}
-			_, err = close.Call(d[0], d[3])
-			return js.Value{}, err
+			return js.Value{}, a.in(sDirQueuedClose, js.Value{}, func() error {
+				_, err := a.invoke(d[0], "close", d[3])
+				return err
+			})
 		}
-		_, err = a.dirReadImpl(d[0], d[2].ToBoolean(), d[3])
-		return js.Value{}, err
+		return inV(a, sDirQueuedRead, js.Value{}, func() (js.Value, error) {
+			return a.dirReadImpl(d[0], d[2].ToBoolean(), d[3])
+		})
 	}); err != nil {
 		return err
 	}
 	if s.drainT, err = r.NewFunctionTemplate("", 0, func(c js.FunctionCall) (js.Value, error) {
-		return js.Value{}, a.dirDrain(c.Data)
+		return js.Value{}, a.in(sDirDrainOp, js.Value{}, func() error { return a.dirDrain(c.Data) })
 	}); err != nil {
 		return err
 	}
@@ -533,8 +545,12 @@ func (a *api) dirConcurrentErr() error {
 		"Cannot do synchronous work on directory handle with concurrent asynchronous operations")
 }
 
-// dirConstruct is Dir's constructor(handle, path, options).
+// dirConstruct is Dir's constructor(handle, path, options), in its frame.
 func (a *api) dirConstruct(c js.FunctionCall) (js.Value, error) {
+	return inV(a, sDirBufferSize, c.This, func() (js.Value, error) { return a.dirConstructIn(c) })
+}
+
+func (a *api) dirConstructIn(c js.FunctionCall) (js.Value, error) {
 	r, this := a.r, c.This
 	entries, err := r.NewArray()
 	if err != nil {
@@ -552,6 +568,7 @@ func (a *api) dirConstruct(c js.FunctionCall) (js.Value, error) {
 	}
 	handle := c.Argument(0)
 	if handle.IsNullish() {
+		a.at(sDirMissingHandle)
 		return js.Value{}, errors.MissingArgs(r, "handle")
 	}
 	if err := this.SetPrivate(dirHandleField, handle); err != nil {
@@ -560,6 +577,7 @@ func (a *api) dirConstruct(c js.FunctionCall) (js.Value, error) {
 	if err := this.SetPrivate(dirPathField, c.Argument(1)); err != nil {
 		return js.Value{}, err
 	}
+	a.at(sDirOptions)
 	options, err := a.getOptions(c.Argument(2), a.options("encoding", "utf8"))
 	if err != nil {
 		return js.Value{}, err
@@ -581,6 +599,7 @@ func (a *api) dirConstruct(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	a.at(sDirBufferSize)
 	if err := errors.ValidateUint32(r, size, "options.bufferSize", true); err != nil {
 		return js.Value{}, err
 	}
@@ -598,24 +617,31 @@ func (a *api) dirConstruct(c js.FunctionCall) (js.Value, error) {
 	return js.Value{}, this.SetPrivate(dirClosePField, close)
 }
 
-// promisified is a promisify'd call: fn given promisify's callback, a sync throw rejecting.
-func (a *api) promisified(fn func(cb js.Value) error) (js.Value, error) {
-	p, err := a.r.NewPendingPromise()
+// promisified is the body of a function promisify made: a new Promise whose executor calls fn with
+// promisify's callback, in the executor's frame; what fn throws rejects it. self, when not the zero
+// Value, is the function's receiver, and the call is in its frame (Dir's bound #readPromisified and
+// #closePromisified); else the caller is in that frame already.
+func (a *api) promisified(self js.Value, fn func(cb js.Value) error) (js.Value, error) {
+	executor, err := a.r.NewScopedMethod("", 2, func(c js.FunctionCall) (js.Value, error) {
+		return js.Value{}, a.in(sPromisifyCall, js.Value{}, func() error {
+			data, err := a.r.NewArray(c.Argument(0), c.Argument(1))
+			if err != nil {
+				return err
+			}
+			cb, err := a.dir.settleT.New(data)
+			if err != nil {
+				return err
+			}
+			return fn(cb)
+		})
+	})
 	if err != nil {
 		return js.Value{}, err
 	}
-	cb, err := a.dir.settleT.New(p)
-	if err != nil {
-		return js.Value{}, err
+	if self.IsUndefined() {
+		return a.r.New(a.dir.promise, executor)
 	}
-	if err := fn(cb); err != nil {
-		e, ok := caught(err)
-		if !ok {
-			return js.Value{}, err
-		}
-		return p, a.r.RejectPromise(p, e)
-	}
-	return p, nil
+	return inV(a, sPromisifyFn, self, func() (js.Value, error) { return a.r.New(a.dir.promise, executor) })
 }
 
 // dirReadPromisified is this.#readPromisified().
@@ -623,7 +649,7 @@ func (a *api) dirReadPromisified(this js.Value) (js.Value, error) {
 	if _, err := a.dirField(this, dirReadPField, "#readPromisified"); err != nil {
 		return js.Value{}, err
 	}
-	return a.promisified(func(cb js.Value) error {
+	return a.promisified(this, func(cb js.Value) error {
 		_, err := a.dirReadImpl(this, false, cb)
 		return err
 	})
@@ -635,7 +661,7 @@ func (a *api) dirClosePromisified(this js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	return a.promisified(func(cb js.Value) error {
+	return a.promisified(this, func(cb js.Value) error {
 		_, err := close.Call(this, cb)
 		return err
 	})
@@ -703,18 +729,25 @@ func (a *api) dirNext(this js.Value) (js.Value, error) {
 	return dirent, a.dirRecurse(this, dirent)
 }
 
-// dirReadImpl is Dir's #readImpl(maybeSync, callback).
+// dirReadImpl is Dir's #readImpl(maybeSync, callback), in its frame.
 func (a *api) dirReadImpl(this js.Value, maybeSync bool, cb js.Value) (js.Value, error) {
+	return inV(a, sDirReadImplRead, this, func() (js.Value, error) { return a.dirReadImplIn(this, maybeSync, cb) })
+}
+
+func (a *api) dirReadImplIn(this js.Value, maybeSync bool, cb js.Value) (js.Value, error) {
 	closed, err := a.dirField(this, dirClosedField, "#closed")
 	if err != nil {
 		return js.Value{}, err
 	}
 	if closed.StrictEquals(a.val(true)) {
+		a.at(sDirReadImplClosed)
 		return js.Value{}, a.dirClosedErr()
 	}
 	if cb.IsUndefined() {
+		a.at(sDirReadImplPromise)
 		return a.dirReadPromisified(this)
 	}
+	a.at(sDirReadImplCallback)
 	if err := errors.ValidateFunction(a.r, cb, "callback"); err != nil {
 		return js.Value{}, err
 	}
@@ -741,11 +774,13 @@ func (a *api) dirReadImpl(this js.Value, maybeSync bool, cb js.Value) (js.Value,
 	if n, err := entries.Length(); err != nil {
 		return js.Value{}, err
 	} else if n > 0 {
+		a.at(sDirReadImplRecurse)
 		dirent, err := a.dirNext(this)
 		if err == nil {
 			if maybeSync {
 				return js.Value{}, a.nextTick(cb, a.null(), dirent)
 			}
+			a.at(sDirReadImplBuffered)
 			if _, err = cb.Call(js.Value{}, a.null(), dirent); err == nil {
 				return js.Value{}, nil
 			}
@@ -754,6 +789,7 @@ func (a *api) dirReadImpl(this js.Value, maybeSync bool, cb js.Value) (js.Value,
 		if !ok {
 			return js.Value{}, err
 		}
+		a.at(sDirReadImplFailed)
 		return cb.Call(js.Value{}, e)
 	}
 	data, err := a.r.NewArray(this, cb)
@@ -787,6 +823,7 @@ func (a *api) dirReadImpl(this js.Value, maybeSync bool, cb js.Value) (js.Value,
 	if err != nil {
 		return js.Value{}, err
 	}
+	a.at(sDirReadImplRead)
 	_, err = read.Call(handle, enc, size, req)
 	return js.Value{}, err
 }
@@ -807,6 +844,7 @@ func (a *api) dirReadComplete(data, werr, result js.Value) error {
 		return err
 	}
 	if werr.ToBoolean() || result.IsNull() {
+		a.at(sDirReadDone)
 		_, err := cb.Call(js.Value{}, werr, result)
 		return err
 	}
@@ -819,13 +857,16 @@ func (a *api) dirReadComplete(data, werr, result js.Value) error {
 		if err != nil {
 			return err
 		}
+		a.at(sDirReadResult)
 		if _, err := process.Call(this, path, result); err != nil {
 			return err
 		}
+		a.at(sDirReadRecurse)
 		dirent, err := a.dirNext(this)
 		if err != nil {
 			return err
 		}
+		a.at(sDirReadEntry)
 		_, err = cb.Call(js.Value{}, a.null(), dirent)
 		return err
 	}()
@@ -833,6 +874,7 @@ func (a *api) dirReadComplete(data, werr, result js.Value) error {
 	if !ok {
 		return err
 	}
+	a.at(sDirReadFailed)
 	_, err = cb.Call(js.Value{}, e)
 	return err
 }
@@ -931,6 +973,7 @@ func (a *api) dirReadSyncRecursive(this, dirent js.Value) error {
 	if _, _, err := a.dirOptions(this); err != nil {
 		return err
 	}
+	a.at(sDirRecurseOpen)
 	h, err := a.b.openDir(path.String())
 	if err != nil {
 		return errors.Throw(jsError(a.r, wrap(err, "opendir", path.String())))
@@ -948,6 +991,7 @@ func (a *api) dirReadSyncRecursive(this, dirent js.Value) error {
 		if err != nil {
 			return err
 		}
+		a.at(sDirRecurseRead)
 		ents, err := h.read(max(int(n), 1))
 		if err != nil {
 			return errors.Throw(jsError(a.r, wrap(err, "readdir", "")))
@@ -963,23 +1007,27 @@ func (a *api) dirReadSyncRecursive(this, dirent js.Value) error {
 		if err != nil {
 			return err
 		}
+		a.at(sDirRecurseResult)
 		if _, err := process.Call(this, path, result); err != nil {
 			return err
 		}
 	}
+	a.at(sDirRecurseClose)
 	if err := h.close(); err != nil {
 		return errors.Throw(jsError(a.r, wrap(err, "closedir", "")))
 	}
 	return nil
 }
 
-// dirSyncCheck is readSync's and closeSync's start: not closed, nothing in flight.
-func (a *api) dirSyncCheck(this js.Value) error {
+// dirSyncCheck is readSync's and closeSync's start: not closed, nothing in flight, their errors
+// made at closedAt and concurrentAt.
+func (a *api) dirSyncCheck(this js.Value, closedAt, concurrentAt fsite) error {
 	closed, err := a.dirField(this, dirClosedField, "#closed")
 	if err != nil {
 		return err
 	}
 	if closed.StrictEquals(a.val(true)) {
+		a.at(closedAt)
 		return a.dirClosedErr()
 	}
 	queue, err := this.GetPrivate(dirQueueField)
@@ -987,6 +1035,7 @@ func (a *api) dirSyncCheck(this js.Value) error {
 		return err
 	}
 	if !queue.IsNull() {
+		a.at(concurrentAt)
 		return a.dirConcurrentErr()
 	}
 	return nil
@@ -994,7 +1043,7 @@ func (a *api) dirSyncCheck(this js.Value) error {
 
 // dirReadSync is readSync().
 func (a *api) dirReadSync(this js.Value) (js.Value, error) {
-	if err := a.dirSyncCheck(this); err != nil {
+	if err := a.dirSyncCheck(this, sDirReadSyncClosed, sDirReadSyncConcurrent); err != nil {
 		return js.Value{}, err
 	}
 	dirent, ok, err := a.dirShift(this)
@@ -1002,6 +1051,7 @@ func (a *api) dirReadSync(this js.Value) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if ok {
+		a.at(sDirReadSyncRecurse)
 		return dirent, a.dirRecurse(this, dirent)
 	}
 	handle, err := this.GetPrivate(dirHandleField)
@@ -1016,6 +1066,7 @@ func (a *api) dirReadSync(this js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	a.at(sDirReadSyncRead)
 	result, err := read.Call(handle, enc, size)
 	if err != nil || result.IsNull() {
 		return result, err
@@ -1028,9 +1079,11 @@ func (a *api) dirReadSync(this js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	a.at(sDirReadSyncResult)
 	if _, err := process.Call(this, path, result); err != nil {
 		return js.Value{}, err
 	}
+	a.at(sDirReadSyncRecurseNew)
 	return a.dirNext(this)
 }
 
@@ -1042,6 +1095,7 @@ func (a *api) dirClose(this, cb js.Value) (js.Value, error) {
 			return js.Value{}, err
 		}
 		if closed.StrictEquals(a.val(true)) {
+			a.at(sDirCloseClosedPromise)
 			e, ok := caught(a.dirClosedErr())
 			if !ok {
 				return js.Value{}, a.dirClosedErr()
@@ -1052,8 +1106,10 @@ func (a *api) dirClose(this, cb js.Value) (js.Value, error) {
 			}
 			return p, a.r.RejectPromise(p, e)
 		}
+		a.at(sDirClosePromisified)
 		return a.dirClosePromisified(this)
 	}
+	a.at(sDirCloseCallback)
 	if err := errors.ValidateFunction(a.r, cb, "callback"); err != nil {
 		return js.Value{}, err
 	}
@@ -1062,6 +1118,7 @@ func (a *api) dirClose(this, cb js.Value) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if closed.StrictEquals(a.val(true)) {
+		a.at(sDirCloseClosed)
 		e, ok := caught(a.dirClosedErr())
 		if !ok {
 			return js.Value{}, a.dirClosedErr()
@@ -1099,13 +1156,14 @@ func (a *api) dirClose(this, cb js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	a.at(sDirCloseHandle)
 	_, err = close.Call(handle, req)
 	return js.Value{}, err
 }
 
 // dirCloseSync is closeSync().
 func (a *api) dirCloseSync(this js.Value) error {
-	if err := a.dirSyncCheck(this); err != nil {
+	if err := a.dirSyncCheck(this, sDirCloseSyncClosed, sDirCloseSyncConcurrent); err != nil {
 		return err
 	}
 	if err := this.SetPrivate(dirClosedField, a.val(true)); err != nil {
@@ -1119,6 +1177,7 @@ func (a *api) dirCloseSync(this js.Value) error {
 	if err != nil {
 		return err
 	}
+	a.at(sDirCloseSyncHandle)
 	_, err = close.Call(handle)
 	return err
 }
@@ -1224,11 +1283,18 @@ func (a *api) opendir(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		d, err := a.r.New(a.dir.ctor, handle, pv, o)
+		req, err := a.reqObject()
 		if err != nil {
 			return err
 		}
-		return a.complete(viaOpendir.ok, cb, a.null(), d)
+		return a.in(sOpendirCallbackDir, req, func() error {
+			d, err := a.r.New(a.dir.ctor, handle, pv, o)
+			if err != nil {
+				return err
+			}
+			a.at(sOpendirCallbackOk)
+			return call(cb, a.null(), d)
+		})
 	})
 }
 
@@ -1247,12 +1313,13 @@ func (a *api) opendirSync(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	a.at(sOpendirSyncDir)
 	return a.r.New(a.dir.ctor, handle, pv, o)
 }
 
 // pOpendir is fs.promises.opendir: promisify(opendir), its callback after the arguments given.
 func (a *api) pOpendir(c js.FunctionCall) (js.Value, error) {
-	return a.promisified(func(cb js.Value) error {
+	return a.promisified(js.Value{}, func(cb js.Value) error {
 		return a.in(sOpendirCallback, c.This, func() error {
 			_, err := a.opendir(js.FunctionCall{This: c.This, Arguments: append(append([]js.Value(nil), c.Arguments...), cb)})
 			return err
