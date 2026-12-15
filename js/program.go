@@ -25,6 +25,11 @@ type SyntaxError struct{ Err error }
 func (e *SyntaxError) Error() string { return "SyntaxError: " + e.Err.Error() }
 func (e *SyntaxError) Unwrap() error { return e.Err }
 
+// InternalScript is the name of a script no stack trace shows, a host's own JS helpers that stand
+// for no function of its library: a frame of code compiled under it is skipped, as V8 skips the
+// frames of its non-user JavaScript.
+const InternalScript = jsruntime.InternalScriptName
+
 // Compile parses and compiles src as a Script. name is the file name its stack frames report.
 func Compile(name, src string) (*Program, error) {
 	art, err := jsruntime.CompileScriptArtifact(name, src)

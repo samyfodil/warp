@@ -470,7 +470,11 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 			for i := len(vm.hostFrames) - 1; i >= 0; i-- {
 				if h := vm.hostFrames[i]; h.level == hostLevel {
 					first = false
-					if !emit(traceFrame{fn: h.fn, ip: -1, recv: h.this, fnObj: value.Undefined, flags: frameHostCall}) {
+					flags := frameHostCall
+					if vm.hostFrameMods[h.fn&^hostFrameBit].hostConstruct {
+						flags |= frameConstruct
+					}
+					if !emit(traceFrame{fn: h.fn, ip: -1, recv: h.this, fnObj: value.Undefined, flags: flags}) {
 						return openTop
 					}
 				}

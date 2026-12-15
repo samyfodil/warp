@@ -2666,6 +2666,13 @@ func (r *Runtime) FrameSite(name, script string, line, column int) FrameSite {
 	return FrameSite{r.vm.HostSite(name, script, line, column)}
 }
 
+// ConstructFrameSite is FrameSite for a constructor new called: InFrame at it shows "new name
+// (script:line:column)", as V8 shows node's `new Event` frame ("Event", "node:internal/event_target",
+// 116, 13). this is the object being made.
+func (r *Runtime) ConstructFrameSite(name, script string, line, column int) FrameSite {
+	return FrameSite{r.vm.HostConstructSite(name, script, line, column)}
+}
+
 // MethodFrameSite is FrameSite for a function installed as the method key method, not under its
 // name: a method call of it shows as "Type.name [as method]", as V8 shows node's Transform.prototype
 // ._final, the function final.

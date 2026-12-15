@@ -45,6 +45,8 @@ type module struct {
 	// hostMethod is the key a host frame unit's function is installed under when that is not its name,
 	// what V8 shows as a method call's "[as method]"; "" for none.
 	hostMethod string
+	// hostConstruct makes a host frame unit's frames a [[Construct]] of its function: "new name".
+	hostConstruct bool
 	// names is what V8's FuncNameInferrer makes of art's functions (inferredName): nil until a stack
 	// trace shows an unnamed one.
 	names parser.Names

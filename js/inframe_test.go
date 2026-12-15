@@ -196,6 +196,90 @@ func TestInFrameSite(t *testing.T) {
 	}
 }
 
+// A host frame at a construct site shows as V8's construct frame ("new name"), its CallSite's
+// isConstructor true, at whichever of its function's sites it moved to, and under the frames of the
+// functions it calls. A class whose constructor is compiled as InternalScript leaves no frame of its
+// own under the host's.
+func TestInFrameConstruct(t *testing.T) {
+	r := newRT(t)
+	p, err := Compile(InternalScript, "(init) => class Event { constructor(...a) { return Reflect.apply(init, this, a); } }")
+	if err != nil {
+		t.Fatal(err)
+	}
+	factory, err := r.RunProgram(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newSite := r.ConstructFrameSite("Event", "node:internal/event_target", 116, 13)
+	newLater := r.ConstructFrameSite("Event", "node:internal/event_target", 123, 22)
+	helper := r.FrameSite("validate", "node:internal/validators", 9, 5)
+	var stacks []string
+	init, err := r.NewFunction("Event", func(c FunctionCall) (Value, error) {
+		where, err := r.Get("where")
+		if err != nil {
+			return Value{}, err
+		}
+		trace := func() error {
+			v, err := where.Call(Value{})
+			stacks = append(stacks, v.String())
+			return err
+		}
+		return Value{}, r.InFrame(newSite, c.This, func() error {
+			if err := trace(); err != nil {
+				return err
+			}
+			r.MoveFrame(newLater)
+			if err := trace(); err != nil {
+				return err
+			}
+			return r.InFrame(helper, Value{}, trace)
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	class, err := factory.Call(Value{}, init)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := r.GlobalObject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Set("Event", class); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.RunString(`
+		var where = () => {
+			Error.prepareStackTrace = (e, cs) => cs;
+			const cs = new Error().stack;
+			delete Error.prepareStackTrace;
+			const out = [];
+			for (const c of cs.slice(1)) {
+				if (c.getFunctionName() === 'make') break;
+				out.push(c.isConstructor() + ' ' + c);
+			}
+			return out.join(' | ') + ' | ' + (cs.find((c) => c.getFunctionName() === 'make') ? 'make' : 'no make');
+		};
+		function make() { return new Event(); }
+		make();`); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"true new Event (node:internal/event_target:116:13) | make",
+		"true new Event (node:internal/event_target:123:22) | make",
+		"false validate (node:internal/validators:9:5) | true new Event (node:internal/event_target:123:22) | make",
+	}
+	if len(stacks) != len(want) {
+		t.Fatalf("stacks = %q", stacks)
+	}
+	for i := range want {
+		if stacks[i] != want[i] {
+			t.Errorf("stack %d = %q, want %q", i, stacks[i], want[i])
+		}
+	}
+}
+
 // ForOfAt moves the host frame to the loop's positions: the iterable's [Symbol.iterator] runs at the
 // iterator's site, each next at the step's, and return, when the body throws, at the close's.
 func TestForOfAt(t *testing.T) {
