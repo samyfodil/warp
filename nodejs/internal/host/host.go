@@ -158,13 +158,13 @@ func (s *State) ErrorPath(p string) string {
 	return strings.TrimPrefix(n, `\\?\`)
 }
 
-// Open opens path on the host and gives it the lowest free descriptor.
+// Open opens path on the host as libuv does and gives it the lowest free descriptor.
 func (s *State) Open(path string, flags int, perm os.FileMode) (int, error) {
 	p, err := s.Abs(path)
 	if err != nil {
 		return 0, err
 	}
-	f, err := s.Host.FS.OpenFile(p, flags, perm)
+	f, err := hostos.OpenUV(s.Host.FS, p, flags, perm)
 	if err != nil {
 		return 0, err
 	}

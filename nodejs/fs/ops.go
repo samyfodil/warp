@@ -320,34 +320,75 @@ func readAll(read func([]byte) (int, error), size int64) ([]byte, error) {
 	}
 }
 
-// mkdirp is mkdir -p with Node's result and errors: the first directory it created (or "" when it
-// created none), EEXIST when path exists and is not a directory, and the error names the path the
-// caller gave, not the ancestor that failed.
-func (b *binding) mkdirp(path string, mode os.FileMode) (string, error) {
-	err := b.mkdir(path, mode)
-	if err == nil {
-		return path, nil
+// mkdirp is node's MKDirpSync, or with async its MKDirpAsync: mkdir of path, of a missing parent
+// first, walking up the separators of path (on Windows of the resolved path node walks). first is
+// the first directory it made ("" for none); a failure's at is the path of the request that failed,
+// what an async error names (req->path), where a sync one names the caller's path.
+func (b *binding) mkdirp(path string, mode os.FileMode, async bool) (first, at string, err error) {
+	seps := "/"
+	if isWindows {
+		if path, err = b.st.Abs(path); err != nil {
+			return "", path, err
+		}
+		seps = `\/`
 	}
-	if errors.Is(err, iofs.ErrNotExist) {
-		parent := filepath.Dir(path)
-		if parent == path {
-			return "", err
-		}
-		first, perr := b.mkdirp(parent, mode)
-		if errors.Is(perr, iofs.ErrExist) {
-			perr = hostos.ErrNotDir // MKDirpSync's: a parent that is no directory
-		}
-		if perr != nil {
-			return "", perr
-		}
-		if err = b.mkdir(path, mode); err == nil {
-			return first, nil
+	paths := []string{path}
+	for len(paths) > 0 {
+		next := paths[len(paths)-1]
+		paths = paths[:len(paths)-1]
+		err := b.mkdir(next, mode)
+		for {
+			code := ""
+			if err != nil {
+				code, _ = uvCode(err)
+			}
+			switch {
+			case err == nil:
+				if first == "" {
+					first = next
+				}
+				if len(paths) == 0 {
+					return first, "", nil
+				}
+			case code == "EACCES" || code == "ENOTDIR" || code == "EPERM" || code == "ENOSPC" && !async:
+				return "", next, err
+			case code == "ENOENT":
+				dir := next
+				if i := strings.LastIndexAny(next, seps); i >= 0 {
+					dir = next[:i]
+				}
+				if dir != next {
+					paths = append(paths, next, dir)
+				} else if len(paths) == 0 {
+					err = iofs.ErrExist
+					continue
+				}
+			default:
+				fi, serr := b.stat(next)
+				dir := serr == nil && fi.IsDir()
+				if code == "EEXIST" && len(paths) > 0 { // a parent made meanwhile, or a file
+					switch {
+					case dir:
+					case serr != nil && !async:
+						return "", next, serr
+					default:
+						return "", next, hostos.ErrNotDir
+					}
+					break
+				}
+				switch {
+				case serr != nil:
+					return "", next, serr
+				case !dir:
+					return "", next, iofs.ErrExist
+				case async: // MKDirpAsync is done once its stat finds a directory
+					return first, "", nil
+				}
+			}
+			break
 		}
 	}
-	if fi, serr := b.stat(path); serr == nil && fi.IsDir() {
-		return "", nil
-	}
-	return "", err
+	return first, "", nil
 }
 
 // The host's file system calls on a path resolved against the working directory.
@@ -373,7 +414,7 @@ func (b *binding) openFile(path string, flags int, perm os.FileMode) (hostos.Fil
 	if err != nil {
 		return nil, err
 	}
-	return b.st.Host.FS.OpenFile(p, flags, perm)
+	return hostos.OpenUV(b.st.Host.FS, p, flags, perm)
 }
 
 // symlinker is the host's file system with links; ENOSYS without them.
@@ -927,15 +968,18 @@ var ops = map[string]op{
 			return b.readdir(path, withTypes, recursive)
 		}
 	}},
-	"mkdir": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+	"mkdir": {3, func(b *binding, call *callArgs, async bool) func() (any, error) {
 		path, mode, recursive := call.str(0), fileMode(call.num(1)), call.boolean(2)
 		return func() (any, error) {
 			if !recursive {
 				return nil, wrap(b.mkdir(path, mode), "mkdir", path)
 			}
-			first, err := b.mkdirp(path, mode)
+			first, at, err := b.mkdirp(path, mode, async)
 			if err != nil {
-				return nil, wrap(err, "mkdir", path)
+				if !async {
+					at = path
+				}
+				return nil, wrap(err, "mkdir", at)
 			}
 			if first == "" {
 				return nil, nil

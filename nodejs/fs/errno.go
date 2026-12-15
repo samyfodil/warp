@@ -152,7 +152,7 @@ func jsError(r *js.Runtime, err error) (js.Value, error) {
 	code, errno := uvCode(fe.err)
 	path := fe.path
 	dest := nodehost.Of(r).ErrorPath(fe.dest)
-	if fe.syscall != "symlink" { // node namespaces a link's path, not its target
+	if fe.syscall != "symlink" && fe.syscall != "mkdtemp" { // node namespaces neither a link's target nor mkdtemp's template
 		path = nodehost.Of(r).ErrorPath(path)
 	}
 	msg := code + ": " + uvMessages[code]

@@ -545,7 +545,7 @@ func (a *api) cpSyncCheckPaths(srcV, destV js.Value, dereference, recursive bool
 		return a.nativeError("ERR_FS_CP_UNKNOWN", "Cannot copy an unknown file type: "+destPath)
 	}
 	if _, err := b.statPath(parent, false); derr != nil || err != nil {
-		b.mkdirp(parent, 0o777) // create_directories' error goes unread
+		b.mkdirp(parent, 0o777, false) // create_directories' error goes unread
 	}
 	return nil
 }

@@ -116,13 +116,13 @@ func (b *binding) readAllFD(fd int) ([]byte, error) {
 		return nil, err
 	}
 	data, _, err := readAllFile(d.File, false)
-	return data, fdIOError(err)
+	return data, err
 }
 
 // readAllFile reads f to its end, in one read of its size when it is a regular file. With sized it
 // reads as node's readFile in JS does: a regular file's size must be at most kIoMaxLength bytes
 // (ERR_FS_FILE_TOO_LARGE) and is all it reads. inSize is whether a read that failed was one of the
-// size's, node's first read loop.
+// size's, node's first read loop. A failed read's error is libuv's (fdIOError).
 func readAllFile(f hostos.File, sized bool) (data []byte, inSize bool, err error) {
 	var size int64
 	if fi, err := f.Stat(); err == nil && fi.Mode().IsRegular() {
@@ -130,7 +130,7 @@ func readAllFile(f hostos.File, sized bool) (data []byte, inSize bool, err error
 	}
 	if !sized || size == 0 {
 		data, err = readAll(f.Read, size)
-		return data, false, err
+		return data, false, fdIOError(err)
 	}
 	if size > kIoMaxLength {
 		return nil, false, fileTooLarge(size)
@@ -144,7 +144,7 @@ func readAllFile(f hostos.File, sized bool) (data []byte, inSize bool, err error
 			break
 		}
 		if err != nil {
-			return nil, true, err
+			return nil, true, fdIOError(err)
 		}
 	}
 	return buf[:pos], false, nil
@@ -226,10 +226,14 @@ func (b *binding) fchmodFD(fd int, mode int64) error {
 	return syscall.ENOSYS
 }
 
-// fchownFD is the host's fchown(2) of the descriptor; on Windows nothing, as libuv's fs__fchown.
+// fchownFD is the host's fchown(2) of the descriptor; on Windows nothing, not even a check of fd,
+// as libuv's fs__fchown.
 func (b *binding) fchownFD(fd, uid, gid int) error {
+	if isWindows {
+		return nil
+	}
 	d, err := b.st.Get(fd)
-	if err != nil || isWindows {
+	if err != nil {
 		return err
 	}
 	if o, ok := b.st.Host.Proc.(hostos.FdOwner); ok {
@@ -368,6 +372,9 @@ func (b *binding) access(path string, mode int) error {
 }
 
 func (b *binding) chown(path string, uid, gid int, follow bool) error {
+	if isWindows { // libuv's fs__chown and fs__lchown do nothing
+		return nil
+	}
 	p, err := b.st.Abs(path)
 	if err != nil {
 		return err
