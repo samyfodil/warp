@@ -1,6 +1,7 @@
 package builtin
 
 import (
+	"slices"
 	"sync"
 
 	"github.com/samyfodil/warp/js"
@@ -106,13 +107,40 @@ func RegisterConstants(name string, fn func(*js.Runtime) (js.Value, error)) {
 	constGroups[name] = fn
 }
 
+// nodeConstRank is where node_constants.cc puts group name, whichever package registers it first.
+func nodeConstRank(name string) int {
+	if i := slices.Index([]string{"os", "fs", "crypto", "zlib", "trace"}, name); i >= 0 {
+		return i
+	}
+	return 5
+}
+
+// ConstantsObject is an empty object as node_constants.cc makes each of its objects: with a null
+// prototype.
+func ConstantsObject(r *js.Runtime) (js.Value, error) {
+	null, err := r.ToValue(nil)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return r.NewObjectWithPrototype(null)
+}
+
+// DefineConstant defines o[name] = v as NODE_DEFINE_CONSTANT does: read-only and not deletable.
+func DefineConstant(r *js.Runtime, o js.Value, name string, v any) error {
+	val, err := r.ToValue(v)
+	if err != nil {
+		return err
+	}
+	return o.DefineDataProperty(name, val, false, true, false)
+}
+
 func object(r *js.Runtime, kv []namedInt) (js.Value, error) {
-	o, err := r.NewObject()
+	o, err := ConstantsObject(r)
 	if err != nil {
 		return js.Value{}, err
 	}
 	for _, e := range kv {
-		if err := o.Set(e.name, e.value); err != nil {
+		if err := DefineConstant(r, o, e.name, e.value); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -120,11 +148,11 @@ func object(r *js.Runtime, kv []namedInt) (js.Value, error) {
 }
 
 func osConstants(r *js.Runtime) (js.Value, error) {
-	o, err := r.NewObject()
+	o, err := ConstantsObject(r)
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := o.Set("UV_UDP_REUSEADDR", 4); err != nil {
+	if err := DefineConstant(r, o, "UV_UDP_REUSEADDR", 4); err != nil {
 		return js.Value{}, err
 	}
 	pri := make([]namedInt, len(priorities))
@@ -172,13 +200,16 @@ func UVMessage(name string) string {
 
 func init() {
 	RegisterConstants("os", osConstants)
+	RegisterConstants("crypto", cryptoConstants)
 	RegisterBinding("constants", func(r *js.Runtime) (js.Value, error) {
-		o, err := r.NewObject()
+		o, err := ConstantsObject(r)
 		if err != nil {
 			return js.Value{}, err
 		}
 		constMu.Lock()
-		order := append([]string(nil), constOrder...)
+		order := slices.SortedStableFunc(slices.Values(constOrder), func(a, b string) int {
+			return nodeConstRank(a) - nodeConstRank(b)
+		})
 		constMu.Unlock()
 		for _, name := range order {
 			group, err := constGroups[name](r)

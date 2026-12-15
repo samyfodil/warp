@@ -15,6 +15,7 @@ import (
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
 var isWindows = runtime.GOOS == "windows"
@@ -85,12 +86,12 @@ func constants() []fsConstant {
 }
 
 func constantsObject(r *js.Runtime) (js.Value, error) {
-	o, err := r.NewObject()
+	o, err := builtin.ConstantsObject(r)
 	if err != nil {
 		return js.Value{}, err
 	}
 	for _, c := range constants() {
-		if err := o.Set(c.name, c.value); err != nil {
+		if err := builtin.DefineConstant(r, o, c.name, c.value); err != nil {
 			return js.Value{}, err
 		}
 	}

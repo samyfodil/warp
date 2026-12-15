@@ -6,15 +6,29 @@ import (
 	"github.com/samyfodil/warp/nodejs/require"
 )
 
-const defaultCipherList = "TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-AES256-GCM-SHA384:DHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-SHA256:DHE-RSA-AES128-SHA256:ECDHE-RSA-AES256-SHA384:DHE-RSA-AES256-SHA384:ECDHE-RSA-AES256-SHA256:DHE-RSA-AES256-SHA256:HIGH:!aNULL:!eNULL:!EXPORT:!DES:!RC4:!MD5:!PSK:!SRP:!CAMELLIA"
-
-func (a *api) constants() (js.Value, error) {
-	return a.options(
-		"RSA_PKCS1_PADDING", 1, "RSA_NO_PADDING", 3, "RSA_PKCS1_OAEP_PADDING", 4, "RSA_X931_PADDING", 5,
-		"RSA_PKCS1_PSS_PADDING", 6, "RSA_PSS_SALTLEN_DIGEST", -1, "RSA_PSS_SALTLEN_MAX_SIGN", -2,
-		"RSA_PSS_SALTLEN_AUTO", -2, "POINT_CONVERSION_COMPRESSED", 2, "POINT_CONVERSION_UNCOMPRESSED", 4,
-		"POINT_CONVERSION_HYBRID", 6, "defaultCoreCipherList", defaultCipherList,
-		"defaultCipherList", defaultCipherList)
+// defaultCipherList is lib/crypto.js's accessor on constants: --tls-cipher-list, read when first
+// asked for. Reading or writing it leaves a plain data property.
+func defaultCipherList(r *js.Runtime, consts js.Value) error {
+	settle := func(c js.FunctionCall, v js.Value) error {
+		return c.This.DefineDataProperty("defaultCipherList", v, true, true, true)
+	}
+	get, err := r.NewScopedMethod("get", 0, func(c js.FunctionCall) (js.Value, error) {
+		v, err := r.ToValue(builtin.OptionValue("--tls-cipher-list"))
+		if err != nil {
+			return js.Value{}, err
+		}
+		return v, settle(c, v)
+	})
+	if err != nil {
+		return err
+	}
+	set, err := r.NewScopedMethod("set", 1, func(c js.FunctionCall) (js.Value, error) {
+		return js.Value{}, settle(c, c.Argument(0))
+	})
+	if err != nil {
+		return err
+	}
+	return consts.DefineAccessorProperty("defaultCipherList", get, set, true, true)
 }
 
 type export struct {
@@ -294,11 +308,18 @@ func (a *api) build(exports js.Value) error {
 			return err
 		}
 	}
-	consts, err := a.constants()
+	binding, err := builtin.Binding(r, "constants")
 	if err != nil {
 		return err
 	}
-	if err := exports.Set("constants", consts); err != nil {
+	consts, err := binding.Get("crypto")
+	if err != nil {
+		return err
+	}
+	if err := defaultCipherList(r, consts); err != nil {
+		return err
+	}
+	if err := exports.DefineDataProperty("constants", consts, false, true, false); err != nil {
 		return err
 	}
 	webcrypto, err := r.NewScopedMethod("get", 0, func(js.FunctionCall) (js.Value, error) { return a.lazyWebCrypto() })

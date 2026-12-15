@@ -1,0 +1,20 @@
+defaultCipherList before crypto false after true
+os true false true number e--, object ewc
+os.errno true false true number e--
+os.signals true false true number e--
+os.priority true false true number e--
+fs true false true number e--
+crypto true false true accessor ec, number e--, string e--
+zlib true false true number e--
+os.constants object e--
+fs.constants object e--
+crypto.constants object e--
+zlib.constants object e--
+os.dlopen true object ewc
+TypeError Cannot assign to read only property 'SIGINT' of object '[object Object]'
+TypeError Cannot delete property 'EPERM' of [object Object]
+no throw
+accessor get 0 false set 1 false true true defaultCipherList
+set string ewc A:B
+read true string ewc defaultCipherList
+written C false

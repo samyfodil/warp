@@ -86,6 +86,10 @@ func TestErrorStackShape(t *testing.T) { nodetest.Check(t, "testdata/errstack.js
 // constants: every os, fs and crypto constant in node's order, frozen.
 func TestConstants(t *testing.T) { nodetest.Check(t, "testdata/constants.js", nil) }
 
+// The constants objects of os, fs, crypto and zlib: null prototypes, read-only constants, and
+// crypto's defaultCipherList accessor.
+func TestConstantsShape(t *testing.T) { nodetest.Check(t, "testdata/constants_shape.js", nil) }
+
 // diagnostics_channel: channels, subscribe/unsubscribe, tracing channels over sync, promise and
 // callback functions, bindStore/runStores with AsyncLocalStorage, and a throwing subscriber.
 func TestDiagnosticsChannel(t *testing.T) { nodetest.Check(t, "testdata/diagch.js", nil) }

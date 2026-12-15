@@ -75,12 +75,12 @@ func constant(name string) float64 {
 
 // constants is internalBinding('constants').zlib, node's, in node's order (zlibconstants.gen.js).
 func constants(r *js.Runtime) (js.Value, error) {
-	o, err := r.NewObject()
+	o, err := builtin.ConstantsObject(r)
 	if err != nil {
 		return js.Value{}, err
 	}
 	for _, c := range constantList() {
-		if err := o.Set(c.name, c.value); err != nil {
+		if err := builtin.DefineConstant(r, o, c.name, c.value); err != nil {
 			return js.Value{}, err
 		}
 	}
