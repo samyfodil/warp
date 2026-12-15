@@ -2607,10 +2607,10 @@ func (r *Runtime) ErrorSite(v Value) (ThrowSite, bool) {
 	return r.vm.ErrorSite(r.own(v))
 }
 
-// ErrorFrames returns the frames the Error v recorded when it was created, rendered the way its
-// "stack" renders them after the header line ("\n    at f (file.js:1:2)" per frame). ok is false
-// when v is not an Error. A host building its own header (Node's "TypeError [CODE]: message") puts
-// it in front of these.
+// ErrorFrames returns the frames of the Error v's stack (those Error.captureStackTrace last took for
+// it, else those it recorded when it was created), rendered the way its "stack" renders them after
+// the header line ("\n    at f (file.js:1:2)" per frame). ok is false when v is not an Error. A host
+// building its own header (Node's "TypeError [CODE]: message") puts it in front of these.
 func (r *Runtime) ErrorFrames(v Value) (string, bool) {
 	if r.faultErr != nil {
 		return "", false

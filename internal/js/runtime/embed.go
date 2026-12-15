@@ -315,16 +315,23 @@ func (vm *VM) ViewBytes(flagsAt, base, n uint32) []byte {
 	return m[base : base+n : base+n]
 }
 
-// ErrorStackFrames returns the frames an Error recorded when it was created, rendered as its
-// default `stack` renders them after the "Name: message" line ("\n    at f (file:1:2)" per frame; ""
-// for none). ok is false for a value that is not an Error, or one created with a non-Number
-// Error.stackTraceLimit. A host uses it to put its own header on the same frames.
+// ErrorStackFrames returns the frames of an Error's stack, rendered as its default `stack` renders
+// them after the "Name: message" line ("\n    at f (file:1:2)" per frame; "" for none): those
+// Error.captureStackTrace last took for it, as V8 replaces an error's frames, else those it recorded
+// when it was created. ok is false for a value that is not an Error, or one created with a
+// non-Number Error.stackTraceLimit. A host uses it to put its own header on the same frames.
 func (vm *VM) ErrorStackFrames(v value.Value) (frames string, ok bool) {
 	if !v.IsObjectLike() {
 		return "", false
 	}
 	data, _, found := vm.privateSlot(v.Ref(), errorDataKey)
-	if !found || !data.IsObjectLike() {
+	if !found {
+		return "", false
+	}
+	if t, _, ok := vm.privateSlot(v.Ref(), capturedTraceKey); ok {
+		data = t
+	}
+	if !data.IsObjectLike() {
 		return "", false
 	}
 	return vm.renderFrames(vm.traceFrames(data)), true

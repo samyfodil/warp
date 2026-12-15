@@ -37,6 +37,20 @@ func (r *Runtime) ViewInfo(v Value) (buffer Value, byteOffset, byteLength int, o
 	return b, int(off), int(n), true
 }
 
+// ViewBuffer is V8's ArrayBufferView::Buffer of a TypedArray or DataView v, read from its internal
+// slot whatever its length or bounds, a detached buffer too. ok is false for any other value.
+func (r *Runtime) ViewBuffer(v Value) (Value, bool) {
+	if r.faultErr != nil {
+		return Value{}, false
+	}
+	buf, _, _, _, _, _, ok := r.vm.ViewInfo(r.own(v))
+	if !ok {
+		return Value{}, false
+	}
+	b, err := r.wrap(buf)
+	return b, err == nil
+}
+
 // TransferArrayBuffer detaches the ArrayBuffer ab and returns a fresh one holding its bytes, as V8's
 // ArrayBuffer::Detach hands its backing store on.
 func (r *Runtime) TransferArrayBuffer(ab Value) (Value, error) {
