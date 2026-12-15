@@ -124,7 +124,7 @@ func (a *api) installStats() error {
 			}
 		}
 		isBig := c.big
-		check, err := r.NewScopedFunction("", func(call js.FunctionCall) (js.Value, error) {
+		check, err := goutil.ScopedFunction(r, "", 1, func(call js.FunctionCall) (js.Value, error) {
 			prop, err := call.Argument(0).ToNumber()
 			if err != nil {
 				return js.Value{}, err

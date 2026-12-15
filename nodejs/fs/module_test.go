@@ -11,6 +11,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	_ "github.com/samyfodil/warp/nodejs/fs"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
 	"github.com/samyfodil/warp/nodejs/require"
 )
@@ -200,9 +201,32 @@ func TestCallbackWithoutLoop(t *testing.T) {
 
 func TestCp(t *testing.T) { check(t, "testdata/cp.js") }
 
+// fs's and fs.promises' keys in node's order, each property's attributes and each function's
+// shape; the constants' keys; the stream accessors; the exported classes' prototypes.
+func TestExportsShape(t *testing.T) { check(t, "testdata/exports_shape.js") }
+
 // glob, globSync and promises.glob: patterns, exclude patterns and functions, withFileTypes,
 // symbolic links, cwd, node's own throws, and the generator protocol.
 func TestGlob(t *testing.T) { check(t, "testdata/glob.js") }
+
+// internal/fs/sync_write_stream, process.stdout's class on a file. Node records it with
+// --expose-internals; here the test hands the module over.
+func TestSyncWriteStream(t *testing.T) {
+	nodetest.Check(t, "testdata/sync_write_stream.js", func(vm *js.Runtime) error {
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			return err
+		}
+		if err := vm.Set("TMP", dir); err != nil {
+			return err
+		}
+		m, err := builtin.Require(vm, "internal/fs/sync_write_stream")
+		if err != nil {
+			return err
+		}
+		return vm.Set("SyncWriteStream", m)
+	})
+}
 
 // EACCES, which the recorded cases cannot produce portably: a file with no permissions (not
 // meaningful as root, which bypasses them).

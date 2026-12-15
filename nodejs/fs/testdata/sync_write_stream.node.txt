@@ -1,0 +1,34 @@
+ctor SyncWriteStream 2 length:numberc name:stringc prototype:objectw
+chain true true
+proto constructor:functionwc _write:functionewc _destroy:functionewc destroySoon:functionewc true
+methods "" 3 "" 2 true
+fields fd,readable,autoClose true false true true
+returns true true true
+written abcde
+write finish fd null descriptor EBADF destroyed true
+file abcdef
+keep open finish fd null descriptor open destroyed true
+still open x
+options null true
+options zero true
+options empty string true
+options autoClose 0 0
+options autoClose undefined true
+options autoClose string "no"
+options getter 1 true
+patched finish fd null descriptor EBADF destroyed true
+file y
+write returns false
+read-only kept error EBADF fd null descriptor open destroyed true
+read-only closed error EBADF fd null descriptor EBADF destroyed true
+fd getter error fd getter fd getter descriptor open destroyed true
+destroySoon  fd null descriptor EBADF destroyed true
+file z
+destroy error error boom fd null descriptor EBADF destroyed true
+again 1 again
+null 1 null
+bad fd threw EBADF close
+bad fd write 1 EBADF
+object chunk 1 ERR_INVALID_ARG_TYPE
+plain call TypeError Cannot set properties of undefined (setting 'fd')
+done

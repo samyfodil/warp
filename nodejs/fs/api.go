@@ -34,6 +34,7 @@ type api struct {
 	watchGen                         *watchGens
 	cp                               *cpState
 	globK                            *globKinds
+	resolveT                         *js.FunctionTemplate // a promise's resolve, data the promise
 
 	rmdirWarnChecked, rmdirWarned, templateWarned bool
 }

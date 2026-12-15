@@ -12,13 +12,10 @@
 // The streams (createReadStream / createWriteStream, ReadStream / WriteStream,
 // FileHandle.createReadStream / createWriteStream) are node's lib/internal/fs/streams.js in Go
 // (streams.go); FileHandle.readLines is readline's Interface over such a stream, as in node.
-//
-// Stubbed (they need a watcher or are not ported): watch, watchFile, unwatchFile, opendir / Dir,
-// cp, fs.promises.watch. Each throws ERR_METHOD_NOT_IMPLEMENTED.
+// The watchers, Dir, cp and glob are node's in Go too, and so is internal/fs/sync_write_stream.
 package fs
 
 import (
-	"embed"
 	"io"
 	iofs "io/fs"
 	"path/filepath"
@@ -40,9 +37,6 @@ import (
 )
 
 const ModuleName = "fs"
-
-//go:embed lib
-var lib embed.FS
 
 type internalsKey struct{}
 
@@ -109,14 +103,9 @@ func Require(r *js.Runtime, module js.Value) error {
 }
 
 func init() {
-	builtin.RegisterFS(lib, "lib")
-	builtin.RegisterBinding("fs_internals", func(r *js.Runtime) (js.Value, error) {
-		if _, err := require.Require(r, ModuleName); err != nil { // the module makes them as it loads
-			return js.Value{}, err
-		}
-		v, _ := r.Data(internalsKey{}).(js.Value)
-		return v, nil
-	})
+	builtin.RegisterInternal("internal/fs/utils", loadInternals("utils"))
+	builtin.RegisterInternal("internal/fs/promises", loadInternals("promises"))
+	builtin.RegisterInternal("internal/fs/sync_write_stream", loadSyncWriteStream)
 	builtin.RegisterInternal("internal/fs/streams", loadStreams)
 	builtin.RegisterConstants("fs", constantsObject)
 	builtin.RegisterBinding("fs", fsBinding)

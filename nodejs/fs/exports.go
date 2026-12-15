@@ -261,6 +261,105 @@ func (a *api) internals() (js.Value, error) {
 	return a.options("utils", utils, "promises", promises)()
 }
 
+// promisifyMarks is what node's fs leaves for util.promisify: exists' own promise form, the names
+// read, readv, write and writev call back with, and promises.opendir as promisify(opendir) makes
+// it, its own custom form with opendir's prototype.
+func (a *api) promisifyMarks(exports, pOpendir js.Value) error {
+	r := a.r
+	util, err := builtin.Require(r, "internal/util")
+	if err != nil {
+		return err
+	}
+	args, err := util.Get("customPromisifyArgs")
+	if err != nil {
+		return err
+	}
+	promisify, err := util.Get("promisify")
+	if err != nil {
+		return err
+	}
+	custom, err := promisify.Get("custom")
+	if err != nil {
+		return err
+	}
+	for _, m := range []struct {
+		fn    string
+		names [2]string
+	}{
+		{"read", [2]string{"bytesRead", "buffer"}}, {"readv", [2]string{"bytesRead", "buffers"}},
+		{"write", [2]string{"bytesWritten", "buffer"}}, {"writev", [2]string{"bytesWritten", "buffer"}},
+	} {
+		fn, err := exports.Get(m.fn)
+		if err != nil {
+			return err
+		}
+		names, err := r.NewArray(a.val(m.names[0]), a.val(m.names[1]))
+		if err != nil {
+			return err
+		}
+		if err := fn.DefineDataProperty(args, names, false, false, false); err != nil {
+			return err
+		}
+	}
+	exists, err := exports.Get("exists")
+	if err != nil {
+		return err
+	}
+	if a.resolveT, err = r.NewFunctionTemplate("", 1, func(c js.FunctionCall) (js.Value, error) {
+		return js.Value{}, r.ResolvePromise(c.Data, c.Argument(0))
+	}); err != nil {
+		return err
+	}
+	existsP, err := goutil.ScopedFunction(r, "exists", 1, a.existsPromise)
+	if err != nil {
+		return err
+	}
+	if err := exists.DefineDataProperty(custom, existsP, false, false, false); err != nil {
+		return err
+	}
+	opendir, err := exports.Get("opendir")
+	if err != nil {
+		return err
+	}
+	proto, err := opendir.Get("prototype")
+	if err != nil {
+		return err
+	}
+	if err := pOpendir.DefineDataProperty("prototype", proto, true, false, false); err != nil {
+		return err
+	}
+	return pOpendir.DefineDataProperty(custom, pOpendir, false, false, true)
+}
+
+// existsPromise is new Promise((resolve) => fs.exists(path, resolve)).
+func (a *api) existsPromise(c js.FunctionCall) (js.Value, error) {
+	r := a.r
+	p, err := r.NewPendingPromise()
+	if err != nil {
+		return js.Value{}, err
+	}
+	resolve, err := a.resolveT.New(p)
+	if err != nil {
+		return js.Value{}, err
+	}
+	err = func() error {
+		f, err := a.member(a.exports, "exists")
+		if err != nil {
+			return err
+		}
+		_, err = a.call(a.exports, f, "fs.exists", c.Argument(0), resolve)
+		return err
+	}()
+	if err != nil {
+		v, ok := caught(err)
+		if !ok {
+			return js.Value{}, err
+		}
+		return p, r.RejectPromise(p, v)
+	}
+	return p, nil
+}
+
 func propName(v js.Value, def string) string {
 	if v.IsUndefined() {
 		return def
@@ -294,7 +393,11 @@ func (a *api) build(module js.Value) error {
 	if err := a.installDir(); err != nil {
 		return err
 	}
-	consts, err := constantsObject(r)
+	binding, err := builtin.Binding(r, "constants")
+	if err != nil {
+		return err
+	}
+	consts, err := binding.Get("fs")
 	if err != nil {
 		return err
 	}
@@ -352,6 +455,9 @@ func (a *api) build(module js.Value) error {
 	}
 	a.promises = promises.Keep()
 	if err := a.exportTail(consts); err != nil {
+		return err
+	}
+	if err := a.promisifyMarks(exports, pOpendir); err != nil {
 		return err
 	}
 	internals, err := a.internals()

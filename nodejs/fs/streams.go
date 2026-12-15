@@ -192,7 +192,7 @@ func (s *streams) load() error {
 		}
 		*o.slot = f.Keep()
 	}
-	construct, err := r.NewScopedMethod("_construct", 1, s.construct)
+	construct, err := goutil.ScopedFunction(r, "_construct", 1, s.construct)
 	if err != nil {
 		return err
 	}
@@ -271,7 +271,7 @@ func (s *streams) defineClass(name string, ctor js.Func, base, open js.Value, au
 			if fn, err = proto.Get("end"); err != nil {
 				return js.Value{}, err
 			}
-		} else if fn, err = r.NewScopedMethod(m.name, m.length, m.fn); err != nil {
+		} else if fn, err = goutil.ScopedFunction(r, m.name, m.length, m.fn); err != nil {
 			return js.Value{}, err
 		}
 		if err := proto.DefineDataProperty(m.key, fn, true, true, true); err != nil {

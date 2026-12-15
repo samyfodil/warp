@@ -1,6 +1,7 @@
 package fs
 
 import (
+	"errors"
 	"io"
 	iofs "io/fs"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/samyfodil/warp/hostos"
+	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 )
 
 // The descriptor and path operations, over the runtime's host (nodejs/internal/host, docs/57): the
@@ -42,7 +44,17 @@ func (b *binding) readFD(fd int, p []byte, pos int64) (int, error) {
 	if err == io.EOF {
 		err = nil
 	}
-	return n, err
+	return n, fdIOError(err)
+}
+
+// fdIOError is how libuv's fs__read and fs__write report a failed read or write on Windows: a
+// descriptor opened without the access the I/O needs fails with ERROR_ACCESS_DENIED, which they
+// report as ERROR_INVALID_FLAGS, EBADF, as unix's read(2) and write(2) do.
+func fdIOError(err error) error {
+	if isWindows && errors.Is(err, syscall.Errno(5)) {
+		return syscall.Errno(1004)
+	}
+	return err
 }
 
 // writeFD writes at pos, or at the descriptor's position for pos < 0. A positioned write to an
@@ -56,12 +68,19 @@ func (b *binding) writeFD(fd int, p []byte, pos int64) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	var n int
 	switch {
 	case pos < 0:
-		return d.File.Write(p)
+		n, err = d.File.Write(p)
 	case !d.Append:
-		return d.File.WriteAt(p, pos)
+		n, err = d.File.WriteAt(p, pos)
+	default:
+		n, err = b.pwriteAppend(d, p, pos)
 	}
+	return n, fdIOError(err)
+}
+
+func (b *binding) pwriteAppend(d *nodehost.FD, p []byte, pos int64) (int, error) {
 	if hfd, ok := d.HostFd(); ok {
 		if fio, ok := b.st.Host.Proc.(hostos.FdIO); ok {
 			return fio.Pwrite(hfd, p, pos)
@@ -88,7 +107,7 @@ func (b *binding) writeAllFD(fd int, p []byte) error {
 		return err
 	}
 	_, err = d.File.Write(p)
-	return err
+	return fdIOError(err)
 }
 
 func (b *binding) readAllFD(fd int) ([]byte, error) {
@@ -96,7 +115,8 @@ func (b *binding) readAllFD(fd int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return readAllFile(d.File, false)
+	data, err := readAllFile(d.File, false)
+	return data, fdIOError(err)
 }
 
 // readAllFile reads f to its end: in one read of its size when it is a regular file, which with
