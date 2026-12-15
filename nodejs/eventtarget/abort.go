@@ -3,6 +3,7 @@ package eventtarget
 import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
@@ -26,8 +27,9 @@ type abortMod struct {
 	gcPersistentSignals                js.Value
 
 	// Made on first need.
-	domException, setTimeout, clearTimeoutRegistry, messageChannel js.Value
-	dependantRegistry, sourceRegistry                              js.Value
+	domException, clearTimeoutRegistry, messageChannel js.Value
+	dependantRegistry, sourceRegistry                  js.Value
+	tm                                                 *eventloop.Timers
 
 	exports js.Value
 }
@@ -467,7 +469,7 @@ func (a *abortMod) staticTimeout(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	timeout, err := a.setTimeout.Call(js.Value{}, cb, delay)
+	timeout, err := a.tm.SetTimeout(cb, delay)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -484,18 +486,18 @@ func (a *abortMod) staticTimeout(c js.FunctionCall) (js.Value, error) {
 	return signal, nil
 }
 
-// loadTimers gets timers' setTimeout and the registry that clears a timeout once its signal is gone.
+// loadTimers gets the loop's timers and the registry that clears a timeout once its signal is gone.
 func (a *abortMod) loadTimers() error {
-	if a.setTimeout.IsObject() {
+	if a.tm != nil {
 		return nil
 	}
 	m, r := a.m, a.m.r
 	return r.Unscoped(func() error {
-		timers, err := builtin.Require(r, "timers")
+		tm, err := eventloop.TimersOf(r)
 		if err != nil {
 			return err
 		}
-		set, err := timers.Get("setTimeout")
+		timers, err := builtin.Require(r, "timers")
 		if err != nil {
 			return err
 		}
@@ -507,7 +509,7 @@ func (a *abortMod) loadTimers() error {
 		if err != nil {
 			return err
 		}
-		a.setTimeout, a.clearTimeoutRegistry = set.Keep(), registry.Keep()
+		a.tm, a.clearTimeoutRegistry = tm, registry.Keep()
 		return nil
 	})
 }

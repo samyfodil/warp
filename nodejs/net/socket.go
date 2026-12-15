@@ -18,6 +18,7 @@ import (
 type socketMod struct {
 	r    *js.Runtime
 	loop *eventloop.EventLoop
+	tm   *eventloop.Timers
 	dbg  *builtin.Debug
 	sbc  *streambase.Commons
 
@@ -31,7 +32,7 @@ type socketMod struct {
 	errnoException, genericNodeError, errInvalidArgValue, errInvalidArgType      js.Value
 	errInvalidFdType, errInvalidHandleType, errSocketClosed, errClosedBeforeConn js.Value
 	validateNumber, validateInt32, validateAbortSignal, isUint8Array             js.Value
-	guessHandleType, newAsyncID, defaultTriggerAsyncIDScope, clearTimeout        js.Value
+	guessHandleType, newAsyncID, defaultTriggerAsyncIDScope                      js.Value
 	queueMicrotask, makeSyncWrite, addAbortListener, isBlockList, byteLength     js.Value
 
 	noop, onReadableStreamEnd, writeAfterFIN, afterShutdown, emitCloseNT js.Value
@@ -159,8 +160,6 @@ func (m *socketMod) lookups() error {
 		{"internal/async_hooks", "defaultTriggerAsyncIdScope", &m.defaultTriggerAsyncIDScope},
 		{"internal/async_hooks", "symbols.async_id_symbol", &m.asyncID},
 		{"internal/async_hooks", "symbols.owner_symbol", &m.owner},
-		{"internal/timers", "kTimeout", &m.kTimeout},
-		{"timers", "clearTimeout", &m.clearTimeout},
 		{"internal/process/task_queues", "queueMicrotask", &m.queueMicrotask},
 		{"internal/net", "makeSyncWrite", &m.makeSyncWrite},
 		{"internal/events/abort_listener", "addAbortListener", &m.addAbortListener},
@@ -178,6 +177,10 @@ func (m *socketMod) lookups() error {
 		}
 		*x.dst = v.Keep()
 	}
+	if m.tm, err = eventloop.TimersOf(r); err != nil {
+		return err
+	}
+	m.kTimeout = m.tm.KTimeout()
 	if m.duplexProto, err = m.duplexCtor.Get("prototype"); err != nil {
 		return err
 	}

@@ -6,6 +6,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
@@ -23,8 +24,8 @@ type commons struct {
 	ownerSymbol, kHandle, kUpdateTimer, kAfterAsyncWrite, kMaybeDestroy js.Value
 	kSession, kBoundSession, kBuffer, kBufferCb, kBufferGen, kTimeout   js.Value
 	writeWrap, errnoException, bufferFrom, buffer, fastBuffer           js.Value
-	isUint8Array, setUnrefTimeout, getTimerDuration, clearTimeout       js.Value
-	validateFunction, null, fls                                         js.Value
+	isUint8Array, validateFunction, null, fls                           js.Value
+	tm                                                                  *eventloop.Timers
 
 	writeGeneric, writevGeneric, onStreamRead, onWriteComplete, setStreamTimeout js.Value
 
@@ -191,11 +192,7 @@ func (c *commons) init() error {
 		{"buffer", "Buffer", &c.buffer},
 		{"internal/buffer", "FastBuffer", &c.fastBuffer},
 		{"internal/async_hooks", "symbols.owner_symbol", &c.ownerSymbol},
-		{"internal/timers", "kTimeout", &c.kTimeout},
-		{"internal/timers", "setUnrefTimeout", &c.setUnrefTimeout},
-		{"internal/timers", "getTimerDuration", &c.getTimerDuration},
 		{"internal/util/types", "isUint8Array", &c.isUint8Array},
-		{"timers", "clearTimeout", &c.clearTimeout},
 		{"internal/validators", "validateFunction", &c.validateFunction},
 	} {
 		v, err := builtin.Require(r, x.module)
@@ -209,6 +206,11 @@ func (c *commons) init() error {
 		}
 		*x.dst = v.Keep()
 	}
+	tm, err := eventloop.TimersOf(r)
+	if err != nil {
+		return err
+	}
+	c.tm, c.kTimeout = tm, tm.KTimeout()
 	from, err := c.buffer.Get("from")
 	if err != nil {
 		return err
@@ -799,14 +801,14 @@ func (c *commons) setStreamTimeoutJS(call js.FunctionCall) (js.Value, error) {
 	if err := this.SetProp(c.k.timeout, msecs); err != nil {
 		return js.Value{}, err
 	}
-	if msecs, err = c.getTimerDuration.Call(js.Value{}, msecs, c.str("msecs")); err != nil {
+	if msecs, err = c.tm.TimerDuration(msecs, "msecs"); err != nil {
 		return js.Value{}, err
 	}
 	timer, err := this.GetKey(c.kTimeout)
 	if err != nil {
 		return js.Value{}, err
 	}
-	if _, err := c.clearTimeout.Call(js.Value{}, timer); err != nil {
+	if err := c.tm.ClearTimeout(timer); err != nil {
 		return js.Value{}, err
 	}
 	if n, _ := msecs.ToNumber(); n == 0 {
@@ -828,7 +830,7 @@ func (c *commons) setStreamTimeoutJS(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	t, err := c.setUnrefTimeout.Call(js.Value{}, bound, msecs)
+	t, err := c.tm.SetUnrefTimeout(bound, msecs)
 	if err != nil {
 		return js.Value{}, err
 	}

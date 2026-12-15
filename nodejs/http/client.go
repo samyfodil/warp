@@ -2,6 +2,7 @@ package http
 
 import (
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/events"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
@@ -16,9 +17,10 @@ type clientMod struct {
 	c   *commonMod
 	dbg *builtin.Debug
 	ee  events.Emitter
+	tm  *eventloop.Timers
 
 	ctor, proto, agentMod, net, process, null, emptyObject, objectProto, errorCtor    js.Value
-	urlCtor, urlToHTTPOptions, getTimerDuration, addAbortSignal, finished, once       js.Value
+	urlCtor, urlToHTTPOptions, addAbortSignal, finished, once                         js.Value
 	validateInteger, validateBoolean, objectAssign, reflectApply, defaultTriggerScope js.Value
 	hasObserver, startPerf, stopPerf, traceBegin, traceEnd, nextTrace                 js.Value
 	connReset, kClientStats, kError, kOutHeaders, kUniqueHeaders, kSocket             js.Value
@@ -155,13 +157,16 @@ func (c *clientMod) lookups() error {
 		v, err = builtin.Require(r, name)
 		return v
 	}
-	url, util, timers, validators, perf, ihttp, hooks, strm, dc :=
-		mod("internal/url"), mod("internal/util"), mod("internal/timers"), mod("internal/validators"),
+	url, util, validators, perf, ihttp, hooks, strm, dc :=
+		mod("internal/url"), mod("internal/util"), mod("internal/validators"),
 		mod("internal/perf/observe"), mod("internal/http"), mod("internal/async_hooks"), mod("stream"),
 		mod("diagnostics_channel")
 	c.agentMod = mod("_http_agent")
 	c.net = mod("net")
 	if err != nil {
+		return err
+	}
+	if c.tm, err = eventloop.TimersOf(r); err != nil {
 		return err
 	}
 	c.agentMod, c.net = c.agentMod.Keep(), c.net.Keep()
@@ -172,7 +177,7 @@ func (c *clientMod) lookups() error {
 	}{
 		{&c.urlCtor, url, []string{"URL"}}, {&c.urlToHTTPOptions, url, []string{"urlToHttpOptions"}},
 		{&c.emptyObject, util, []string{"kEmptyObject"}},
-		{&c.once, util, []string{"once"}}, {&c.getTimerDuration, timers, []string{"getTimerDuration"}},
+		{&c.once, util, []string{"once"}},
 		{&c.addAbortSignal, strm, []string{"addAbortSignal"}}, {&c.finished, strm, []string{"finished"}},
 		{&c.validateInteger, validators, []string{"validateInteger"}},
 		{&c.validateBoolean, validators, []string{"validateBoolean"}},

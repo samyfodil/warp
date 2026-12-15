@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
@@ -14,17 +15,18 @@ import (
 type commonMod struct {
 	r  *js.Runtime
 	in *incomingMod
+	tm *eventloop.Timers
 
-	parserCtor, methods, allMethods, parsers, kIncomingMessage, setImmediate, process js.Value
-	fl                                                                                *freeListMod
-	closeParserInstance, insecure, null, fls, empty, v10, v11, crlf                   js.Value
-	onHeaders, onHeadersComplete, onBody, onMessageComplete                           goutil.HostFn
-	methodNames                                                                       []js.Value
-	tru, fal                                                                          js.Raw
-	units                                                                             []uint16
-	warnedLenient                                                                     bool
-	k                                                                                 commonKeys
-	sites                                                                             commonSites
+	parserCtor, methods, allMethods, parsers, kIncomingMessage, process js.Value
+	fl                                                                  *freeListMod
+	closeParserInstance, insecure, null, fls, empty, v10, v11, crlf     js.Value
+	onHeaders, onHeadersComplete, onBody, onMessageComplete             goutil.HostFn
+	methodNames                                                         []js.Value
+	tru, fal                                                            js.Raw
+	units                                                               []uint16
+	warnedLenient                                                       bool
+	k                                                                   commonKeys
+	sites                                                               commonSites
 }
 
 // commonSites are the calls of _http_common's functions that may run JavaScript, at node's
@@ -112,14 +114,9 @@ func (c *commonMod) lookups() error {
 		}
 		c.methodNames[i] = v.Keep()
 	}
-	timers, err := builtin.Require(r, "timers")
-	if err != nil {
+	if c.tm, err = eventloop.TimersOf(r); err != nil {
 		return err
 	}
-	if c.setImmediate, err = timers.Get("setImmediate"); err != nil {
-		return err
-	}
-	c.setImmediate = c.setImmediate.Keep()
 	options, err := builtin.Require(r, "internal/options")
 	if err != nil {
 		return err
@@ -349,7 +346,7 @@ func (c *commonMod) freeParserJS(call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 		if freed.IsBool() && !freed.ToBoolean() {
-			_, err = c.setImmediate.Call(js.Value{}, c.closeParserInstance, parser)
+			_, err = c.tm.SetImmediate(c.closeParserInstance, parser)
 		} else {
 			_, err = invoke(c.r, parser, c.k.free)
 		}

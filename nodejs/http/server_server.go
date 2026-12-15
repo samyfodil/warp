@@ -345,7 +345,7 @@ func (s *serverMod) setupTrackingJS(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if old.ToBoolean() {
-		if _, err := s.callFn(ssTrackClear, this, s.clearInterval, old); err != nil {
+		if err := s.in(ssTrackClear, this, func() error { return s.tm.ClearTimeout(old) }); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -357,8 +357,11 @@ func (s *serverMod) setupTrackingJS(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	timer, err := s.callFn(ssTrackSet, this, s.setInterval, check, interval)
-	if err != nil {
+	var timer js.Value
+	if err := s.in(ssTrackSet, this, func() (err error) {
+		timer, err = s.tm.SetInterval(check, interval)
+		return err
+	}); err != nil {
 		return js.Value{}, err
 	}
 	timer, err = s.call(ssTrackUnref, this, timer, s.k.unref)
@@ -377,8 +380,7 @@ func (s *serverMod) preClose(server js.Value) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.callFn(ssPreClear, js.Value{}, s.clearInterval, timer)
-	return err
+	return s.in(ssPreClear, js.Value{}, func() error { return s.tm.ClearTimeout(timer) })
 }
 
 func (s *serverMod) preCloseJS(c js.FunctionCall) (js.Value, error) {

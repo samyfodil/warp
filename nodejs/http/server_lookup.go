@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/events"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
@@ -34,8 +35,6 @@ func (s *serverMod) lookups() error {
 		{"internal/validators", "validateBoolean", &s.validateBoolean},
 		{"internal/validators", "validateLinkHeaderValue", &s.validateLinkHeaderValue},
 		{"internal/validators", "validateObject", &s.validateObject},
-		{"timers", "setInterval", &s.setInterval},
-		{"timers", "clearInterval", &s.clearInterval},
 		{"internal/http", "traceBegin", &s.traceBegin},
 		{"internal/http", "traceEnd", &s.traceEnd},
 		{"internal/http", "getNextTraceEventId", &s.nextTraceID},
@@ -57,6 +56,11 @@ func (s *serverMod) lookups() error {
 		}
 		*x.dst = v.Keep()
 	}
+	tm, err := eventloop.TimersOf(r)
+	if err != nil {
+		return err
+	}
+	s.tm = tm
 	perf, err := builtin.Binding(r, "performance")
 	if err != nil {
 		return err

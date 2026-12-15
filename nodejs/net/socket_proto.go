@@ -585,7 +585,7 @@ func (m *socketMod) destroyJS(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if _, err := m.clearTimeout.Call(js.Value{}, t); err != nil {
+		if err := m.tm.ClearTimeout(t); err != nil {
 			return js.Value{}, err
 		}
 		if s, err = s.GetProp(m.k.parent); err != nil {

@@ -14,7 +14,7 @@ type connectState struct {
 	normalizedArgs, isIP, kReinitializeHandle, kPerfCtx, assert, dns                       js.Value
 	exceptionWithHostPort, aggregateError, errMissingArgs, errInvalidIP                    js.Value
 	errInvalidFamily, errIPBlocked, errConnTimeout, validateString, validatePort           js.Value
-	validateBoolean, validateFunction, tcpConnectWrap, pipeConnectWrap, setTimeout         js.Value
+	validateBoolean, validateFunction, tcpConnectWrap, pipeConnectWrap                     js.Value
 	hasObserver, startPerf, stopPerf                                                       js.Value
 	normalizeArgs, checkBindError, internalConnect, internalConnectMultiple                js.Value
 	multipleTimeout, connectErrorNT                                                        js.Value
@@ -58,7 +58,6 @@ func (m *socketMod) connectLookups() error {
 		{"internal/validators", "validatePort", &cn.validatePort},
 		{"internal/validators", "validateBoolean", &cn.validateBoolean},
 		{"internal/validators", "validateFunction", &cn.validateFunction},
-		{"timers", "setTimeout", &cn.setTimeout},
 		{"internal/perf/observe", "hasObserver", &cn.hasObserver},
 		{"internal/perf/observe", "startPerf", &cn.startPerf},
 		{"internal/perf/observe", "stopPerf", &cn.stopPerf},
@@ -1237,7 +1236,7 @@ func (m *socketMod) internalConnectMultipleGo(context js.Value, canceled bool) e
 	if err != nil {
 		return err
 	}
-	if _, err := m.clearTimeout.Call(js.Value{}, t); err != nil {
+	if err := m.tm.ClearTimeout(t); err != nil {
 		return err
 	}
 	self, err := context.GetProp(cn.k.socket)
@@ -1449,7 +1448,7 @@ func (m *socketMod) internalConnectMultipleGo(context js.Value, canceled bool) e
 	if h, err = m.handle(self); err != nil {
 		return err
 	}
-	timer, err := cn.setTimeout.Call(js.Value{}, cn.multipleTimeout, timeout, context, req, h)
+	timer, err := m.tm.SetTimeout(cn.multipleTimeout, timeout, context, req, h)
 	if err != nil {
 		return err
 	}
@@ -1541,7 +1540,7 @@ func (m *socketMod) afterConnectMultipleJS(c js.FunctionCall) (js.Value, error) 
 	if err != nil {
 		return js.Value{}, err
 	}
-	if _, err := m.clearTimeout.Call(js.Value{}, t); err != nil {
+	if err := m.tm.ClearTimeout(t); err != nil {
 		return js.Value{}, err
 	}
 	ok := isNumber(status, 0)

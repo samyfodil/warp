@@ -345,7 +345,7 @@ func (c *clientMod) setTimeoutJS(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if err := r.InFrame(c.fr[cSetTimeoutDuration], this, func() (err error) {
-		msecs, err = c.getTimerDuration.Call(js.Value{}, msecs, mustKey(r, "msecs"))
+		msecs, err = c.tm.TimerDuration(msecs, "msecs")
 		return err
 	}); err != nil {
 		return js.Value{}, err

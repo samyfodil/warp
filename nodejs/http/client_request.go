@@ -496,7 +496,7 @@ func (c *clientMod) build(this, input, options, cb js.Value) error {
 	var timeout js.Value
 	if withTimeout {
 		c.mv(cTimeout)
-		if timeout, err = c.getTimerDuration.Call(js.Value{}, timeoutOpt, c.str.timeout); err != nil {
+		if timeout, err = c.tm.TimerDuration(timeoutOpt, "timeout"); err != nil {
 			return err
 		}
 	}

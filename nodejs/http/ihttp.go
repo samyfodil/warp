@@ -2,6 +2,7 @@ package http
 
 import (
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
@@ -9,16 +10,17 @@ import (
 // ihttpMod is node's "internal/http" (lib/internal/http.js): the symbols the outgoing message's
 // fields use, the Date header's cache and the trace hooks.
 type ihttpMod struct {
-	r                         *js.Runtime
-	dateCtor, setUnrefTimeout js.Value
-	resetCache                js.Value
-	cache                     js.Value
-	enabled, trace            js.Value
-	begin, end, category      js.Value
-	traceEventID              float64
-	toUTCString, getMillis    js.PropKey
-	frUTCDate, frToUTC        js.FrameSite
-	frMillis, frTimeout       js.FrameSite
+	r                      *js.Runtime
+	tm                     *eventloop.Timers
+	dateCtor               js.Value
+	resetCache             js.Value
+	cache                  js.Value
+	enabled, trace         js.Value
+	begin, end, category   js.Value
+	traceEventID           float64
+	toUTCString, getMillis js.PropKey
+	frUTCDate, frToUTC     js.FrameSite
+	frMillis, frTimeout    js.FrameSite
 }
 
 type ihttpKey struct{}
@@ -45,10 +47,11 @@ func loadIHTTP(r *js.Runtime, module js.Value) error {
 	m.frToUTC = r.FrameSite("cache", "node:internal/http", 24, 16)
 	m.frMillis = r.FrameSite("cache", "node:internal/http", 25, 40)
 	m.frTimeout = r.FrameSite("cache", "node:internal/http", 25, 3)
-	timers, err := builtin.Require(r, "internal/timers")
+	tm, err := eventloop.TimersOf(r)
 	if err != nil {
 		return err
 	}
+	m.tm = tm
 	consts, err := builtin.Require(r, "internal/constants")
 	if err != nil {
 		return err
@@ -74,7 +77,7 @@ func loadIHTTP(r *js.Runtime, module js.Value) error {
 		o   js.Value
 		key string
 	}{
-		{&m.dateCtor, prim, "Date"}, {&m.setUnrefTimeout, timers, "setUnrefTimeout"},
+		{&m.dateCtor, prim, "Date"},
 		{&m.trace, binding, "trace"}, {&m.begin, consts, "CHAR_LOWERCASE_B"}, {&m.end, consts, "CHAR_LOWERCASE_E"},
 	} {
 		if *g.dst, err = g.o.Get(g.key); err != nil {
@@ -179,7 +182,7 @@ func (m *ihttpMod) fill() error {
 		return err
 	}
 	m.r.MoveFrame(m.frTimeout)
-	_, err = m.setUnrefTimeout.Call(js.Value{}, m.resetCache, m.r.Number(1000-n))
+	_, err = m.tm.SetUnrefTimeout(m.resetCache, m.r.Number(1000-n))
 	return err
 }
 
