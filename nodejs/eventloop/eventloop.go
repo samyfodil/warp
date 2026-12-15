@@ -98,6 +98,9 @@ type EventLoop struct {
 	collectRegister  js.Value
 	collectFns       map[float64]func() error
 	collectSeq       float64
+	cleanupHooks     map[uint64]func() // Environment's cleanup queue (cleanup.go)
+	cleanupSeq       uint64
+	freed            bool
 	mainResource     js.Value // the resource of the main script's callback scope
 
 	// performance: the milestones (ns on the hrtime clock, -1 unset) and the arrays node's lib

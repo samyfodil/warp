@@ -205,6 +205,23 @@ func (s *State) Close(fd int) error {
 	return d.File.Close()
 }
 
+// CloseAll closes every descriptor the program opened, as its process's exit closes them; the
+// embedding process's standard streams stay open.
+func (s *State) CloseAll() {
+	var open []hostos.File
+	s.mu.Lock()
+	for fd, d := range s.fds {
+		if d.File != hostos.File(os.Stdin) && d.File != hostos.File(os.Stdout) && d.File != hostos.File(os.Stderr) {
+			open = append(open, d.File)
+			delete(s.fds, fd)
+		}
+	}
+	s.mu.Unlock()
+	for _, f := range open {
+		f.Close()
+	}
+}
+
 // HostFd is the host's own descriptor under program descriptor fd, for the capabilities that take
 // one (hostos.FdTimer, FdOwner, FdStatxer); false for a file the host gave without one.
 func (d *FD) HostFd() (int, bool) {

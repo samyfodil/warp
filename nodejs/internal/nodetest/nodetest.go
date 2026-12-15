@@ -107,6 +107,9 @@ func Exec(t *testing.T, file string, setup func(*js.Runtime) error, opts ...js.O
 	if err != nil {
 		t.Fatal(err)
 	}
+	// what the case left open is released as its process's exit releases it, before the test's
+	// temporary directories are removed
+	defer loop.Close()
 	prepare := func(vm *js.Runtime) error {
 		if err := node.Enable(vm); err != nil {
 			return err
