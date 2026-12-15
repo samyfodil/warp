@@ -691,6 +691,104 @@ func (a *Machines) AsyncClose(st js.Value, base int, c Completion, phase int) (b
 	return true, nil
 }
 
+// A delegation's phases, from the first its generator gives it.
+const (
+	dpStep        = iota // the delegate's next or throw result
+	dpReturn             // its return result
+	dpReturnAwait        // the value a return ends the delegation with
+	dpThrowless          // its close, as it has no throw
+	DelegatePhases
+)
+
+// Delegate is one step of yield* over g's iterator at base (GetAsyncIterator with delegate true),
+// with the Completion c the generator received: normal undefined to begin. It awaits at phases
+// first to first+DelegatePhases-1, which the Kind's Step hands to DelegateStep. The yield* ends with
+// end: normal with the expression's value, a return the generator makes, or a throw at the yield*.
+func (a *Machines) Delegate(g js.Value, base, first int, c Completion, end func(Completion) error) error {
+	thrown := func(err error) error {
+		c, err := Thrown(err)
+		if err != nil {
+			return err
+		}
+		return end(c)
+	}
+	switch c.Type {
+	case CompNormal:
+		if err := a.IterNext(g, base, c.Value, true, first+dpStep); err != nil {
+			return thrown(err)
+		}
+		return nil
+	case CompThrow:
+		th, ok, err := a.IterMethod(g, base, "throw")
+		if err != nil {
+			return thrown(err)
+		}
+		if ok {
+			if err := a.IterCall(g, base, "throw", th, []js.Value{c.Value}, first+dpStep); err != nil {
+				return thrown(err)
+			}
+			return nil
+		}
+		waits, err := a.AsyncClose(g, base, Normal(js.Value{}), first+dpThrowless)
+		if err != nil {
+			return thrown(err)
+		}
+		if waits {
+			return nil
+		}
+		return thrown(a.r.ThrowTypeError("The iterator does not provide a 'throw' method."))
+	}
+	ret, ok, err := a.IterMethod(g, base, "return")
+	if err != nil {
+		return thrown(err)
+	}
+	if !ok {
+		return a.Await(g, c.Value, first+dpReturnAwait)
+	}
+	if err := a.IterCall(g, base, "return", ret, []js.Value{c.Value}, first+dpReturn); err != nil {
+		return thrown(err)
+	}
+	return nil
+}
+
+// DelegateStep goes on with a delegation after its await at phase settled (ok, v).
+func (a *Machines) DelegateStep(g js.Value, first, phase int, ok bool, v js.Value, end func(Completion) error) error {
+	switch phase - first {
+	case dpReturnAwait:
+		if !ok {
+			return end(Throwing(v))
+		}
+		return end(Completion{CompReturn, v})
+	case dpThrowless:
+		if c := a.Closed(Normal(js.Value{}), ok, v); c.Type == CompThrow {
+			return end(c)
+		}
+		c, err := Thrown(a.r.ThrowTypeError("The iterator does not provide a 'throw' method."))
+		if err != nil {
+			return err
+		}
+		return end(c)
+	}
+	if !ok {
+		return end(Throwing(v))
+	}
+	done, val, err := a.IterResult(v, true)
+	if err != nil {
+		c, err := Thrown(err)
+		if err != nil {
+			return err
+		}
+		return end(c)
+	}
+	switch {
+	case done && phase-first == dpReturn:
+		return a.Await(g, val, first+dpReturnAwait)
+	case done:
+		return end(Normal(val))
+	}
+	return a.YieldAwaited(g, val)
+}
+
 // Closed is what an AsyncIteratorClose whose await settled (ok, v) completes with, given the
 // Completion c it closed for.
 func (a *Machines) Closed(c Completion, ok bool, v js.Value) Completion {
