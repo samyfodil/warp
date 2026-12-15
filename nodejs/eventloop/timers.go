@@ -276,6 +276,21 @@ func (loop *EventLoop) SetUnrefImmediate(fn js.Value) error {
 	return nil
 }
 
+// SetImmediate is SetUnrefImmediate keeping the loop alive, and polling without blocking, until fn
+// has run: node's env->SetImmediate with kRefed.
+func (loop *EventLoop) SetImmediate(fn js.Value) error {
+	cb, err := loop.callback(fn, js.Value{}, nil)
+	if err != nil {
+		return err
+	}
+	loop.refedNatives++
+	loop.nativeImmediates = append(loop.nativeImmediates, func() error {
+		loop.refedNatives--
+		return cb()
+	})
+	return nil
+}
+
 // clearTimers clears every timer and immediate, for Terminate: each timer list's timers as
 // clearTimeout clears them, then the immediate queue's as clearImmediate does.
 func (loop *EventLoop) clearTimers() error {

@@ -89,6 +89,7 @@ type EventLoop struct {
 	timerSeq         uint64     // libuv's timer_counter: the start order that breaks an expiry tie
 	immediateIdle    bool       // toggleImmediateRef: refed immediates keep the loop from blocking or ending
 	nativeImmediates []func() error
+	refedNatives     int            // the native immediates that keep the loop alive (SetImmediate)
 	io               *poller        // the descriptors IOWatchers wait on (io.go)
 	closing          []func() error // close callbacks, run in the closing phase (uv__run_closing_handles)
 	feeds            []func() error // libuv's pending queue (uv__io_feed), run by runFeeds
@@ -711,7 +712,7 @@ func (loop *EventLoop) Terminate() {
 	for len(loop.uvTimers) > 0 {
 		loop.stopTimer(loop.uvTimers[0])
 	}
-	loop.immediateIdle, loop.nativeImmediates = false, nil
+	loop.immediateIdle, loop.nativeImmediates, loop.refedNatives = false, nil, 0
 	loop.closeIO()
 }
 
@@ -796,7 +797,7 @@ func (loop *EventLoop) setStopped() {
 
 // refs is what keeps the loop alive: refed timers and immediates, requests and host calls in flight.
 func (loop *EventLoop) refs() int {
-	n := loop.pendingAsync + loop.handleRefs + len(loop.closing) + len(loop.feeds) + loop.vm.PendingHostCalls()
+	n := loop.pendingAsync + loop.handleRefs + len(loop.closing) + len(loop.feeds) + loop.refedNatives + loop.vm.PendingHostCalls()
 	for _, t := range loop.uvTimers {
 		if t.refed {
 			n++
@@ -952,7 +953,7 @@ func (loop *EventLoop) poll() {
 // pollTimeout is uv__backend_timeout: no wait when an immediate is due or the loop is stopping,
 // until the next timer's expiry when there is one, else until something arrives (negative).
 func (loop *EventLoop) pollTimeout() (time.Duration, bool) {
-	if loop.stopping() || loop.immediateIdle || len(loop.closing) > 0 || len(loop.feeds) > 0 || !loop.alive() {
+	if loop.stopping() || loop.immediateIdle || loop.refedNatives > 0 || len(loop.closing) > 0 || len(loop.feeds) > 0 || !loop.alive() {
 		return 0, false
 	}
 	next := loop.nextTimer()
