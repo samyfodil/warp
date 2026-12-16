@@ -30,6 +30,7 @@ import (
 	"github.com/samyfodil/warp/hostos"
 	jsruntime "github.com/samyfodil/warp/internal/js/runtime"
 	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/wtf8"
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/node"
@@ -127,7 +128,10 @@ func Exec(t *testing.T, file string, setup func(*js.Runtime) error, opts ...js.O
 				if err != nil {
 					return js.Value{}, err
 				}
-				out.WriteString(s.String())
+				// as gen.js's writeFileSync of the lines writes them: a lone surrogate as U+FFFD
+				b := []byte(s.String())
+				wtf8.ReplaceSurrogates(b)
+				out.Write(b)
 			}
 			out.WriteByte('\n')
 			return js.Value{}, nil
