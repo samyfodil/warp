@@ -1,3 +1,5 @@
+// Package goutil holds what the host functions share: function and class makers, operators, and
+// the transferable registry.
 package goutil
 
 import "github.com/samyfodil/warp/js"

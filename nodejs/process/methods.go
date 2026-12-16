@@ -138,11 +138,11 @@ func (p *proc) methods(b *builder) {
 func (p *proc) dlopen(call js.FunctionCall) (js.Value, error) {
 	r := p.r
 	if len(call.Arguments) < 2 {
-		return js.Value{}, errors.Coded(r, "TypeError", "ERR_MISSING_ARGS", "process.dlopen needs at least 2 arguments")
+		return js.Value{}, errors.Throw(errors.NewNativeError(r, "TypeError", "ERR_MISSING_ARGS", "process.dlopen needs at least 2 arguments"))
 	}
 	if len(call.Arguments) > 2 {
 		if _, err := call.Argument(2).ToInteger(); err != nil {
-			return js.Value{}, errors.Coded(r, "TypeError", "ERR_INVALID_ARG_TYPE", "flag argument must be an integer.")
+			return js.Value{}, errors.Throw(errors.NewNativeError(r, "TypeError", "ERR_INVALID_ARG_TYPE", "flag argument must be an integer."))
 		}
 	}
 	module := call.Argument(0)
@@ -172,7 +172,7 @@ func (p *proc) dlopen(call js.FunctionCall) (js.Value, error) {
 func (p *proc) rawKill(call js.FunctionCall) (js.Value, error) {
 	r := p.r
 	if len(call.Arguments) < 2 {
-		return js.Value{}, errors.Coded(r, "TypeError", "ERR_MISSING_ARGS", "Bad argument.")
+		return js.Value{}, errors.Throw(errors.NewNativeError(r, "TypeError", "ERR_MISSING_ARGS", "Bad argument."))
 	}
 	pid, err := call.Argument(0).ToNumber()
 	if err != nil {
@@ -636,7 +636,7 @@ func (p *proc) loadEnvFile(call js.FunctionCall) (js.Value, error) {
 	data, err := io.ReadAll(f)
 	f.Close()
 	if err != nil {
-		return js.Value{}, errors.Coded(r, "TypeError", "ERR_INVALID_ARG_TYPE", "Contents of '"+path+"' should be a valid string.")
+		return js.Value{}, errors.Throw(errors.NewNativeError(r, "TypeError", "ERR_INVALID_ARG_TYPE", "Contents of '"+path+"' should be a valid string."))
 	}
 	for _, e := range dotenv.Parse(string(data)) {
 		if _, set := envValue(p.h.Env, e.Key); !set {

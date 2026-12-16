@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"strings"
@@ -781,7 +782,7 @@ func sslError(r *js.Runtime, err error) (js.Value, error) {
 		return e, e.Set("code", "ERR_SSL_"+strings.ToUpper(strings.NewReplacer(" ", "_", ":", "", "'", "").Replace(strings.TrimPrefix(msg, "tls: "))))
 	}
 	code := "ERR_SSL_" + strings.ToUpper(strings.ReplaceAll(reason, " ", "_"))
-	e, nerr := nerrors.NewError(r, js.Value{}, code, "error:%08X:SSL routines::%s", 0x0A000000|errno, reason)
+	e, nerr := nerrors.NewNativeError(r, "Error", code, fmt.Sprintf("error:%08X:SSL routines::%s", 0x0A000000|errno, reason))
 	if nerr != nil {
 		return js.Value{}, nerr
 	}

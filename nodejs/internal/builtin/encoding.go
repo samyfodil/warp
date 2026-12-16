@@ -48,7 +48,7 @@ func encodingBinding(r *js.Runtime) (js.Value, error) {
 	bufferArg := func(v js.Value, what string) ([]byte, error) {
 		b, ok := r.Bytes(v)
 		if !ok {
-			return nil, nerrors.Throw(nerrors.NewTypeError(r, "ERR_INVALID_ARG_TYPE", "The \"%s\" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.", what))
+			return nil, nerrors.Throw(nerrors.NewNativeError(r, "TypeError", "ERR_INVALID_ARG_TYPE", "The \""+what+"\" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView."))
 		}
 		return b, nil
 	}
@@ -104,7 +104,7 @@ func encodingBinding(r *js.Runtime) (js.Value, error) {
 			}
 			s, ok := decodeUTF8(b, call.Argument(1).ToBoolean(), call.Argument(2).ToBoolean())
 			if !ok {
-				return js.Value{}, nerrors.Throw(nerrors.NewTypeError(r, "ERR_ENCODING_INVALID_ENCODED_DATA", "The encoded data was not valid for encoding utf-8"))
+				return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "TypeError", "ERR_ENCODING_INVALID_ENCODED_DATA", "The encoded data was not valid for encoding utf-8"))
 			}
 			return r.ToValue(s)
 		},

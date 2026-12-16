@@ -65,6 +65,10 @@ type errMod struct {
 	assertFn, inspectMod   js.Value
 	uv, utilMod            js.Value
 	maxStack               *[2]js.Value
+	// preset is the message a Go module formatted for the coded error it makes (nodeErrorMessage),
+	// which the next NodeError constructor takes in place of formatting its arguments.
+	preset   js.Value
+	presetOn bool
 }
 
 func loadErrors(r *js.Runtime, module js.Value) error {
@@ -605,8 +609,28 @@ func (m *errMod) newNodeError(cls, base js.Value, key codeKey, tpl string, want 
 	case -1:
 		line, fieldLine = 467, 464
 	}
+	preset, presetOn := m.preset, m.presetOn
+	m.preset, m.presetOn = js.Value{}, false
 	err := m.inNew(name, line, col, cls, func() error {
 		var err error
+		if presetOn {
+			if want == -1 {
+				e, err = r.Construct(base, nt)
+			} else {
+				e, err = r.Construct(base, nt, preset)
+			}
+			if err != nil {
+				return err
+			}
+			m.toNew(name, fieldLine, 9)
+			if err := e.DefineDataProperty("code", key.val, true, true, true); err != nil {
+				return err
+			}
+			if want != -1 {
+				return nil
+			}
+			return e.DefineDataProperty("message", preset, true, false, true)
+		}
 		if want >= 0 {
 			ks := key.str
 			if !key.isStr {

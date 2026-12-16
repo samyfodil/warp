@@ -152,7 +152,7 @@ func modulesBinding(r *js.Runtime) (js.Value, error) {
 				}
 			}
 		}
-		return nerrors.Throw(nerrors.NewError(r, js.Value{}, "ERR_INVALID_PACKAGE_CONFIG", "%s", msg))
+		return nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_INVALID_PACKAGE_CONFIG", msg))
 	}
 	// get is GetPackageJSON: nil for a file that cannot be read.
 	get := func(path, specifier, base string) (*packageConfig, error) {
@@ -241,7 +241,7 @@ func modulesBinding(r *js.Runtime) (js.Value, error) {
 		"getPackageScopeConfig": func(call js.FunctionCall) (js.Value, error) {
 			resolved := call.Argument(0).String()
 			invalidURL := func(input string) error {
-				e, err := nerrors.NewTypeError(r, "ERR_INVALID_URL", "Invalid URL")
+				e, err := nerrors.NewNativeError(r, "TypeError", "ERR_INVALID_URL", "Invalid URL")
 				if err != nil {
 					return err
 				}

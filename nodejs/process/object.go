@@ -690,7 +690,7 @@ func (p *proc) mainThread(b *builder) {
 	b.method("_debugProcess", "_debugProcess", 0, func(call js.FunctionCall) (js.Value, error) {
 		// node starts another process's inspector by sending it SIGUSR1.
 		if len(call.Arguments) < 1 {
-			return js.Value{}, errors.Coded(r, "TypeError", "ERR_MISSING_ARGS", "Invalid number of arguments.")
+			return js.Value{}, errors.Throw(errors.NewNativeError(r, "TypeError", "ERR_MISSING_ARGS", "Invalid number of arguments."))
 		}
 		pid, err := call.Argument(0).ToInteger()
 		if err != nil {

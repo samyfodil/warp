@@ -5,7 +5,6 @@ import (
 
 	"github.com/samyfodil/warp/internal/wtf8"
 	"github.com/samyfodil/warp/js"
-	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
@@ -559,9 +558,6 @@ func (m *errMod) wrappedCall(c js.FunctionCall) (js.Value, error) {
 		m.to("wrappedFn", 539, 32)
 		if _, cerr := m.r.Call(m.captureFn, js.Value{}, e, w); cerr != nil {
 			return cerr
-		}
-		if rerr := nerrors.Restack(m.r, e); rerr != nil {
-			return rerr
 		}
 		return err
 	})

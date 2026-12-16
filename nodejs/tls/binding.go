@@ -132,7 +132,7 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 		"setSession": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
 			b, ok := r.Bytes(call.Argument(0))
 			if !ok {
-				return js.Value{}, nerrors.Throw(nerrors.NewTypeError(r, "ERR_INVALID_ARG_TYPE", "The \"session\" argument must be a buffer"))
+				return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "TypeError", "ERR_INVALID_ARG_TYPE", "The \"session\" argument must be a buffer"))
 			}
 			cs, err := decodeSession(b)
 			if err != nil {
@@ -239,7 +239,7 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 		"exportKeyingMaterial": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
 			st, ok := stateOf(w)
 			if !ok {
-				return js.Value{}, nerrors.Throw(nerrors.NewError(r, js.Value{}, "ERR_TLS_INVALID_STATE", "TLS socket connection must be securely established"))
+				return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_TLS_INVALID_STATE", "TLS socket connection must be securely established"))
 			}
 			n, err := call.Argument(0).ToInteger()
 			if err != nil {

@@ -293,5 +293,5 @@ func (b *binding) legacyMainResolve(call js.FunctionCall) (js.Value, error) {
 	if !ok {
 		return js.Value{}, errors.Throw(errors.NewTypeError(b.r, "ERR_INVALID_FILE_URL_PATH", "%s", reason))
 	}
-	return js.Value{}, errors.Throw(errors.NewError(b.r, js.Value{}, "ERR_MODULE_NOT_FOUND", "Cannot find package '%s' imported from %s", initial, from))
+	return js.Value{}, errors.Throw(errors.NewError(b.r, "ERR_MODULE_NOT_FOUND", "Cannot find package '%s' imported from %s", initial, from))
 }

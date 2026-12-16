@@ -393,7 +393,7 @@ func (m *mod) installURL() error {
 		}
 		rec, ok := updateRecord(d.rec.href, kHref, value)
 		if !ok {
-			return js.Value{}, invalidURL(r, value, nil)
+			return js.Value{}, invalidURL(r, value)
 		}
 		return js.Value{}, m.updateContext(call.This, d, rec, true)
 	}); err != nil {

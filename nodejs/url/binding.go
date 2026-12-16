@@ -201,10 +201,9 @@ func encodePathChars(path string, windows bool) string {
 	return b.String()
 }
 
-// invalidURL throws node's ERR_INVALID_URL, carrying the input and, when there was one, the base.
-func invalidURL(r *js.Runtime, input string, base *string) error {
-	e, err := nerrors.NewTypeError(r, "ERR_INVALID_URL", "Invalid URL")
-	return withInput(r, e, err, input, base)
+// invalidURL throws node's lib's ERR_INVALID_URL, carrying the input.
+func invalidURL(r *js.Runtime, input string) error {
+	return nerrors.ThrowNew(r, "", "ERR_INVALID_URL", input)
 }
 
 // throwInvalidURL is invalidURL as node's binding throws it (ThrowInvalidURL in node_url.cc).

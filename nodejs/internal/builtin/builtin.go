@@ -317,7 +317,7 @@ func compileFunction(r *js.Runtime, id string) (js.Value, error) {
 		})
 	}
 	if !require.IsCoreModule(id) {
-		return js.Value{}, errors.Throw(errors.NewError(r, js.Value{}, "ERR_UNKNOWN_BUILTIN_MODULE", "No such built-in module: %s", id))
+		return js.Value{}, errors.Throw(errors.NewNativeError(r, "Error", "ERR_UNKNOWN_BUILTIN_MODULE", "No such built-in module: "+id))
 	}
 	return r.NewFunction(id, func(call js.FunctionCall) (js.Value, error) {
 		exports, err := require.Require(r, id)

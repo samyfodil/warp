@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"github.com/samyfodil/warp/js"
-	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
@@ -351,9 +350,6 @@ func (m *validators) hide(err error, w js.Value) error {
 	m.r.MoveFrame(m.capture)
 	if _, cerr := m.r.Call(m.captureFn, js.Value{}, e, w); cerr != nil {
 		return cerr
-	}
-	if rerr := nerrors.Restack(m.r, e); rerr != nil {
-		return rerr
 	}
 	return err
 }

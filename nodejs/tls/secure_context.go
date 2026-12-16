@@ -101,7 +101,7 @@ type secureContext struct {
 // cryptoError is node's error for an OpenSSL failure: the message OpenSSL prints, and its code,
 // library and reason.
 func cryptoError(r *js.Runtime, code, errno, library, reason string) error {
-	e, err := nerrors.NewError(r, js.Value{}, code, "error:%s:%s::%s", errno, library, reason)
+	e, err := nerrors.NewNativeError(r, "Error", code, "error:"+errno+":"+library+"::"+reason)
 	if err != nil {
 		return err
 	}
@@ -269,7 +269,7 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 	ctor, err := r.NewConstructor("SecureContext", func(call js.FunctionCall) (js.Value, error) {
 		sc := &secureContext{}
 		if err := nodehost.ReadEntropy(r, sc.ticketKeys[:]); err != nil {
-			return js.Value{}, nerrors.Throw(nerrors.NewError(r, js.Value{}, "ERR_CRYPTO_OPERATION_FAILED", "Error generating ticket keys"))
+			return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_CRYPTO_OPERATION_FAILED", "Error generating ticket keys"))
 		}
 		return js.Value{}, r.SetHostData(call.This, sc)
 	})
@@ -291,7 +291,7 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 	}
 	intArg := func(v js.Value) (int64, error) { return v.ToInteger() }
 	protoMethod := func(msg string) error {
-		return nerrors.Throw(nerrors.NewError(r, js.Value{}, "ERR_TLS_INVALID_PROTOCOL_METHOD", "%s", msg))
+		return nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_TLS_INVALID_PROTOCOL_METHOD", msg))
 	}
 	fns := map[string]js.Func{
 		// init(secureProtocol, minVersion, maxVersion).
@@ -451,7 +451,7 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 			for _, n := range strings.Split(list, ":") {
 				id, ok := curves[n]
 				if !ok {
-					return js.Value{}, nerrors.Throw(nerrors.NewError(r, js.Value{}, "ERR_CRYPTO_OPERATION_FAILED", "Failed to set ECDH curve"))
+					return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_CRYPTO_OPERATION_FAILED", "Failed to set ECDH curve"))
 				}
 				ids = append(ids, id)
 			}
@@ -489,7 +489,7 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 		"setTicketKeys": method(func(sc *secureContext, call js.FunctionCall) (js.Value, error) {
 			b, ok := r.Bytes(call.Argument(0))
 			if !ok || len(b) != ticketKeysLen {
-				return js.Value{}, nerrors.Throw(nerrors.NewTypeError(r, "ERR_INVALID_ARG_VALUE", "Ticket keys length must be 48 bytes"))
+				return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "TypeError", "ERR_INVALID_ARG_VALUE", "Ticket keys length must be 48 bytes"))
 			}
 			copy(sc.ticketKeys[:], b)
 			return js.Value{}, nil
@@ -516,10 +516,10 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 		}),
 		// OpenSSL engines: Go's TLS has none, as node built without engine support has none.
 		"setEngineKey": func(call js.FunctionCall) (js.Value, error) {
-			return js.Value{}, nerrors.Throw(nerrors.NewError(r, js.Value{}, "ERR_CRYPTO_CUSTOM_ENGINE_NOT_SUPPORTED", "Custom engines not supported by this OpenSSL"))
+			return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_CRYPTO_CUSTOM_ENGINE_NOT_SUPPORTED", "Custom engines not supported by this OpenSSL"))
 		},
 		"setClientCertEngine": func(call js.FunctionCall) (js.Value, error) {
-			return js.Value{}, nerrors.Throw(nerrors.NewError(r, js.Value{}, "ERR_CRYPTO_CUSTOM_ENGINE_NOT_SUPPORTED", "Custom engines not supported by this OpenSSL"))
+			return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_CRYPTO_CUSTOM_ENGINE_NOT_SUPPORTED", "Custom engines not supported by this OpenSSL"))
 		},
 	}
 	for name, f := range fns {
