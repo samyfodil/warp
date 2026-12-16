@@ -176,8 +176,14 @@ pt2.addEventListener('u', null);
 print('nullish listener', events.getEventListeners(pt2, 'u').length);
 
 // Listeners' errors reach uncaughtException on later ticks, the promises' after a microtask, and
-// the warnings after them: all are in by a timer's turn.
-setTimeout(() => {
+// the warnings after them. Each handled uncaught exception costs a turn of the loop (node's
+// setImmediate(noop) after one), so a fixed timer races the five on a loaded machine: wait for them.
+let turns = 0;
+setTimeout(function report() {
+  if ((uncaught.length < 5 || warnings.length < 4) && ++turns < 1000) {
+    setTimeout(report, 5);
+    return;
+  }
   print('uncaught', uncaught.sort().join(' / '));
   print('warnings', warnings.join(' / '));
 }, 20);
