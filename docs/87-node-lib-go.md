@@ -96,3 +96,31 @@ of Next and the plain server on .12, 3 rounds)
   rounds: the plain server -2.4% instructions a request (1.207M to 1.178M), the http client
   keepAlive -2.3% (1.654M to 1.617M), without -2.6% (2.870M to 2.796M); Next -1.6/-1.2/+0.9%
   instructions (24.34M to 24.19M), cycles -1.5/-0.6/+0.5%, `/` 200 with 4172 bytes on both.
+- Step 3 (12-15): async_hooks, internal/async_hooks, internal/promise_hooks and both
+  internal/async_local_storage modules are Go (nodejs/eventloop, 3.4K lines; the five JS files,
+  1,215 lines, deleted). The hook registry, the fields, id fields and id stack node shares with
+  async_wrap (js.Views, as step 2's), AsyncResource, executionAsyncResource and the promise hooks live
+  in Go; nextTick and queueMicrotask are async resources as node's are, each with its ids, its
+  context around the call and its destroy hook. A tick's context is pushed only once something can
+  see it (an id read, a hook, a nested context): the ticks queued since the last look get their ids
+  in a batch, read off the callback queue's length. queueMicrotask has a fast variant machine code
+  calls; its job is a raw method that runs the callback in the resource's frames without making the
+  resource, unless a before or after hook is on or AsyncResource's runInAsyncScope or emitDestroy was
+  replaced. Under it, in the runtime and js: `new Promise` runs the init promise hook as V8's
+  PromiseConstructor does; observers of a callback queue's calls and QueueJobWith; a View read in
+  place and as typed slices; a data property or a Map entry read without running code; the frames a
+  raw body enters; a constructor with a fast variant; a job queued from a fast variant. Two
+  node-recorded fixtures check it in both tiers: the module's surface, errors and frames
+  (async_hooks_api), and the ids, triggers and hooks of ticks and microtasks (async_hooks_ticks).
+  A/B against the commit before on .12, 3 rounds: the plain server +0.6% instructions a request
+  (1.181M to 1.188M), the http client keepAlive flat (1.622M to 1.623M), without +2.1% (2.772M to
+  2.830M); Next +1.05% (24.23M to 24.48M), `/` 200 with 4172 bytes on both. By operation (.12,
+  instructions an operation): getStore 840 to 1,490, AsyncLocalStorage.run 10.2K to 11.5K, nextTick
+  3.5K to 4.2K, queueMicrotask 2.6K to 6.4K (a job of a Go method that calls the callback back, where
+  it was the callback's own job). Next pays about 88K instructions a request in the context
+  bookkeeping's small helpers (47 pushes and 48 pops, 168 tick flushes a request) and about 50 more
+  API calls a request. The first follow-up (12-16) makes AsyncLocalStorage.run a raw method that
+  makes its frame with one construct (AsyncContextFrame's body with the class as new.target, not
+  `new` of a host constructor that constructs the Map in turn), and reads the embedder's Map and Set
+  lookups in place, not through the builtin's machine code: run 11.5K to 7.9K instructions (below
+  the 10.2K before the step), getStore 1,490 to 1,190; Next -0.3% (24.51M to 24.44M), cycles -0.7%.
