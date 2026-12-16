@@ -49,3 +49,9 @@ func (vm *VM) Tier2Stats() (Tier2Stats, bool) { return Tier2Stats{}, false }
 func (vm *VM) tier2Counters(*bytecode.Artifact) (value.Value, error) { return value.Undefined, nil }
 
 func (vm *VM) tier2Yield(int, *shared.Fn, int) (*shared.Fn, int, bool) { return nil, 0, false }
+
+func (vm *VM) releaseFnCode(idx int) {
+	if idx < len(vm.nat.Fns) {
+		vm.nat.Fns[idx] = nil
+	}
+}

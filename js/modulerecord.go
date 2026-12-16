@@ -26,7 +26,12 @@ type Module struct {
 	key      string            // its name in the VM's module table: url, unless a module had it first
 	locals   map[string]string // a synthetic module's export → its binding
 	evaluate func(*Module) error
+	global   Value // the global of the context it was made in, which it runs in
 }
+
+// in runs f with the module's context entered, as V8 instantiates and evaluates a module in the
+// context it was compiled in: its imports are that context's.
+func (m *Module) in(f func() error) error { return m.r.InContext(m.global, f) }
 
 // ModuleStatus is a module record's state, V8's Module::Status.
 type ModuleStatus int
@@ -94,15 +99,19 @@ func (r *Runtime) addModule(art *bytecode.Artifact, url string, locals map[strin
 		return nil, r.faultErr
 	}
 	key := url
-	if _, taken := r.vm.ModuleRecordByURL(key); taken {
+	if _, taken := r.vm.ModuleRecordByURL(key); taken || r.records[key] != nil {
 		r.recordSeq++
 		key = url + "\x00" + strconv.Itoa(r.recordSeq)
+	}
+	global, err := r.GlobalObject()
+	if err != nil {
+		return nil, err
 	}
 	mid, err := r.vm.AddModuleRecord(art, key)
 	if err != nil {
 		return nil, r.convertErr(err)
 	}
-	m := &Module{r: r, mid: mid, url: url, key: key, locals: locals, evaluate: evaluate}
+	m := &Module{r: r, mid: mid, url: url, key: key, locals: locals, evaluate: evaluate, global: global}
 	if r.records == nil {
 		r.records = map[string]*Module{}
 	}
@@ -139,7 +148,13 @@ func (m *Module) Instantiate() error {
 	if r.faultErr != nil {
 		return r.faultErr
 	}
-	err := r.vm.InstantiateModuleRecord(m.mid)
+	var err error
+	if ierr := m.in(func() error {
+		err = r.vm.InstantiateModuleRecord(m.mid)
+		return nil
+	}); ierr != nil {
+		return ierr
+	}
 	var le *jsruntime.ModuleLinkError
 	if !errors.As(err, &le) {
 		return r.convertErr(err)
@@ -177,15 +192,18 @@ func (m *Module) Evaluate() (_ Value, err error) {
 		return Value{}, r.faultErr
 	}
 	defer r.endFault(r.armFault(), &err)
-	r.enter()
-	entry := r.enterJS()
-	res, err := r.vm.EvaluateModuleRecord(m.mid)
-	r.leaveJS(entry)
 	var out Value
-	if err == nil {
-		out, err = r.wrap(res)
-	}
-	if err = r.leave(err); err != nil {
+	err = m.in(func() error {
+		r.enter()
+		entry := r.enterJS()
+		res, err := r.vm.EvaluateModuleRecord(m.mid)
+		r.leaveJS(entry)
+		if err == nil {
+			out, err = r.wrap(res)
+		}
+		return r.leave(err)
+	})
+	if err != nil {
 		return Value{}, err
 	}
 	return out, nil
@@ -197,7 +215,13 @@ func (m *Module) Namespace() (Value, error) {
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
 	}
-	return r.wrapErr(r.vm.ModuleRecordNamespace(m.mid))
+	var ns Value
+	err := m.in(func() error {
+		var err error
+		ns, err = r.wrapErr(r.vm.ModuleRecordNamespace(m.mid))
+		return err
+	})
+	return ns, err
 }
 
 // Status is the module's state.

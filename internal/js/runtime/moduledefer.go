@@ -97,10 +97,8 @@ func (vm *VM) registerLoadedModule(art *bytecode.Artifact, resolved string) (int
 	}
 	m.path = resolved
 	m.status = modLinked
+	m.realm, m.realmKnown = vm.realmID, true
 	mid := vm.registerModule(m)
-	if vm.moduleByPath == nil {
-		vm.moduleByPath = make(map[string]int)
-	}
 	vm.moduleByPath[resolved] = mid
 	if err := vm.installNativeTable(); err != nil {
 		return 0, err

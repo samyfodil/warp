@@ -68,6 +68,7 @@ func (vm *VM) siteTable(m *module, fi int) (uint32, error) {
 		return 0, err
 	}
 	vm.mem.Pin(cell)
+	m.pins = append(m.pins, uint32(cell))
 	vm.registerICShapes(uint32(cell), n)
 	m.siteCells[fi] = uint32(cell)
 	return uint32(cell), nil
@@ -95,7 +96,7 @@ func (vm *VM) callSiteTables(art *bytecode.Artifact) ([]uint32, error) {
 	if err != nil {
 		return nil, err
 	}
-	vm.mem.Pin(cell)
+	vm.pinOwned(cell)
 	at := uint32(cell) + mem.CellHeaderSize
 	for i := range n {
 		vm.mem.WriteUint32(mem.Ref(at+4*i), 0xFFFFFFFF)
@@ -235,4 +236,30 @@ func (vm *VM) baselineLink(idx int) *shared.Fn {
 		vm.perfMapNote(idx, f, cf.EntryAddr(), cf.MappedBytes(), "b")
 	}
 	return f
+}
+
+// releaseFnCode drops flat function idx's machine code, which the code's finalizer then unmaps, its
+// native table entry and its second-tier state: idx's module died, so nothing calls it again.
+func (vm *VM) releaseFnCode(idx int) {
+	if idx < len(vm.nat.Fns) {
+		vm.nat.Fns[idx] = nil
+	}
+	if vm.nat.Tab != 0 && idx < vm.nat.TabEntries() {
+		e := int(vm.nat.Tab) + mem.CellHeaderSize + idx*mem.FnTabEntrySize
+		clear(vm.mem.Bytes()[e : e+mem.FnTabEntrySize])
+	}
+	if vm.base != nil {
+		delete(vm.base.refused, idx)
+	}
+	if t := vm.t2; t != nil {
+		if c, ok := t.cells[idx]; ok {
+			vm.heap.UnregisterShapeRefs(uint32(c))
+			vm.mem.Unpin(c)
+			delete(t.cells, idx)
+		}
+		delete(t.returns, idx)
+		if idx < len(t.state) {
+			t.state[idx] = t2Declined
+		}
+	}
 }

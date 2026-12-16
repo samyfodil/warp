@@ -139,6 +139,7 @@ func runForwardSteps(t *testing.T, native, stress bool) (string, int) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		v.SetHostRoot(len(v.hostRoots), g) // a realm lives while its global is held
 		return g.Ref()
 	}
 	globals := map[string]uint32{"main": main, "ctx": realm("sb"), "ctx2": realm("sb2")}

@@ -101,10 +101,10 @@ func hostShadowRealmEvaluate(vm *VM, this value.Value, args []value.Value) (valu
 		evalCachePut(evalCacheKey{src: vm.toString(src), disabled: vm.disabled}, e)
 	}
 	home := vm.globalObj // the realm evaluate() was called from
-	saved := vm.saveRealm()
+	saved := vm.holdRealm()
 	vm.loadRealm(vm.realmsByGlobal[realmGlobal])
 	res, rerr := vm.runArtFresh(e)
-	vm.loadRealm(&saved)
+	vm.restoreRealm(&saved)
 	if rerr != nil { // a runtime abrupt completion does NOT cross the boundary — it becomes a TypeError
 		return value.Undefined, vm.throwType("ShadowRealm evaluate threw")
 	}
@@ -236,11 +236,11 @@ func (vm *VM) callWrapped(wfCell uint32, args []value.Value) (value.Value, error
 
 	// A wrapped function's [[Realm]] is `home` (WrappedFunctionCreate), so its whole [[Call]] runs with
 	// that realm current (10.3.1): every boundary TypeError comes from the realm the wrapper lives in.
-	outer := vm.saveRealm()
+	outer := vm.holdRealm()
 	if r, ok := vm.realmsByGlobal[home]; ok {
 		vm.loadRealm(r)
 	}
-	defer vm.loadRealm(&outer)
+	defer vm.restoreRealm(&outer)
 
 	wrappedArgs := make([]value.Value, len(args))
 	for i, a := range args { // wrap each argument INTO the target's realm
@@ -251,12 +251,12 @@ func (vm *VM) callWrapped(wfCell uint32, args []value.Value) (value.Value, error
 		wrappedArgs[i] = wa
 	}
 	// Run the target in its own realm so its global accesses resolve against the right global.
-	saved := vm.saveRealm()
+	saved := vm.holdRealm()
 	if r, ok := vm.realmsByGlobal[targetRealm]; ok {
 		vm.loadRealm(r)
 	}
 	res, cerr := vm.Call(target, value.Undefined, wrappedArgs)
-	vm.loadRealm(&saved)
+	vm.restoreRealm(&saved)
 	if cerr != nil {
 		return value.Undefined, vm.throwType("WrappedFunction target threw")
 	}
@@ -316,7 +316,7 @@ func hostShadowRealmImportValue(vm *VM, this value.Value, args []value.Value) (v
 // evaluation promise rather than a namespace): the non-blocking fix belongs with opRequireModule's own
 // async handling, not a second copy of it here.
 func (vm *VM) shadowRealmImportValue(realmGlobal uint32, specifier, exportName string, home uint32) (value.Value, error) {
-	saved := vm.saveRealm()
+	saved := vm.holdRealm()
 	vm.loadRealm(vm.realmsByGlobal[realmGlobal])
 	ns, rerr := vm.resolveModule(vm.currentReferrer(), specifier, true, nil) // dynamic-import()-shaped root: run the static link check too; ShadowRealm.importValue takes no attributes
 	var result value.Value
@@ -335,7 +335,7 @@ func (vm *VM) shadowRealmImportValue(realmGlobal uint32, specifier, exportName s
 			}
 		}
 	}
-	vm.loadRealm(&saved)
+	vm.restoreRealm(&saved)
 	if rerr != nil {
 		return value.Undefined, rerr
 	}

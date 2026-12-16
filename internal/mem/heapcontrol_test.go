@@ -71,7 +71,11 @@ func TestMarkSpeedLeavesOutTheSweep(t *testing.T) {
 	m.BeginCollection()
 	time.Sleep(time.Millisecond)
 	m.sweepBegan = gcClock()
-	time.Sleep(6 * time.Millisecond)
+	// Waited out on gcClock: on Windows it is the performance counter, which a sleep timed by Go's
+	// coarser clock can end short of.
+	for gcClock()-m.sweepBegan < int64(6*time.Millisecond) {
+		time.Sleep(time.Millisecond)
+	}
 	m.endCollection(8<<20, 2<<20, false)
 	if m.markSpeed.n != 1 || m.markSpeed.bytes[0] != 2<<20 {
 		t.Fatalf("marking samples %d, bytes %v: want one of what the collection left live", m.markSpeed.n, m.markSpeed.bytes[0])

@@ -937,10 +937,10 @@ func (vm *VM) inRealm(globalRef uint32, f func() (value.Value, error)) (value.Va
 	if !found {
 		return value.Undefined, false, nil
 	}
-	saved := vm.saveRealm()
+	saved := vm.holdRealm()
 	vm.loadRealm(r)
 	res, err := f()
-	vm.loadRealm(&saved)
+	vm.restoreRealm(&saved)
 	return res, true, err
 }
 

@@ -121,6 +121,7 @@ func (vm *VM) collect() {
 	}
 	if !finishing {
 		vm.beginCensuses()
+		vm.beginRealmMark(!minor)
 	}
 	if minor {
 		vm.mem.BeginMinor()
@@ -145,6 +146,7 @@ func (vm *VM) collect() {
 	// about; reclaiming the bump region under it would hand that memory out twice (mem.SetNoShrink).
 	vm.pruneMapIters()
 	vm.mem.SetNoShrink(vm.gcLowered != nil)
+	vm.retireRealms()
 	vm.reclaimHostFuncs()
 	if minor {
 		vm.mem.SweepMinor()
@@ -175,6 +177,9 @@ func (vm *VM) markRoots() {
 	vm.markRootSet()
 	vm.markRemembered()
 	vm.tracer.MarkEphemerons()
+	for vm.markLiveRealms() {
+		vm.tracer.MarkEphemerons()
+	}
 }
 
 // markRootSet marks the roots themselves; markRoots adds the tenured cells the barrier caught.
@@ -204,24 +209,26 @@ func (vm *VM) markRootSet() {
 	// in-flight cross-realm call (10.2.1), and every realm CreateRealm registered. Both are reachable
 	// only from Go, so nothing else would keep a non-running realm's intrinsics alive — and a swept
 	// %TypeError% is exactly what a cross-realm return would restore into.
+	// In a mark that may collect realms only the live ones are marked here; markLiveRealms marks the
+	// others the mark reaches (realm_collect.go).
+	if vm.realmSweep {
+		vm.seedRealms()
+	}
 	for i := range vm.realmSaves {
 		vm.markRealm(&vm.realmSaves[i].saved)
 	}
 	for _, r := range vm.realmsByGlobal {
-		vm.markRealm(r)
+		if vm.keepsRealm(r.realmID) {
+			vm.markRealm(r)
+		}
 	}
 	// Module table: scope objects (their property boxes cover declared globals) + namespace caches.
 	// Const pools are pinned, their const strings/bigints individually pinned, so they need no marking;
 	// the scope-object slot and global boxes are reached via the scope object above.
 	for _, m := range vm.modules {
-		vm.markObjRef(m.scopeObj)
-		vm.markReachable(m.namespace)
-		vm.markReachable(m.deferredNs) // [[DeferredNamespace]]: cached per module, so it outlives every binding
-		vm.markReachable(m.evalPromise)
-		vm.markReachable(m.evalError) // [[EvaluationError]]: re-thrown by every later import
-		vm.markReachable(m.hostDefined)
-		vm.markObjRef(m.metaObj) // the lazily-created import.meta object
-		vm.markEnv(m.envRef)     // the Module Environment Record (0 until the module is linked)
+		if !m.dead && (!vm.realmSweep || vm.realmLive[vm.moduleRealm(m)]) {
+			vm.markModule(m)
+		}
 	}
 	// [[ModuleSource]] objects: cached per module RECORD (by resolved path), not per module table entry —
 	// a source-phase request never registers its target module, so these are reachable from nowhere else.
@@ -229,8 +236,10 @@ func (vm *VM) markRootSet() {
 		vm.markReachable(src)
 	}
 	// Realm tagged-template cache: each frozen template object outlives any single evaluation.
-	for _, ref := range vm.templateCache {
-		vm.markObjRef(ref)
+	for key, ref := range vm.templateCache {
+		if !vm.realmSweep || vm.realmLive[vm.moduleRealm(vm.modules[key>>32])] {
+			vm.markObjRef(ref)
+		}
 	}
 	for _, ref := range vm.objTemplates {
 		vm.markObjRef(ref)

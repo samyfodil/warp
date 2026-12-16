@@ -33,12 +33,14 @@ type ModuleRequest struct {
 	Attributes map[string]string
 }
 
-// ModuleHost resolves and loads the ES modules of a Runtime.
+// ModuleHost resolves and loads the ES modules of a Runtime. Each context has its own module map:
+// it asks the host for the modules it imports and gets its own instance of each, as each V8 context
+// does. The host's functions run with the importing context entered, so GlobalObject is its global.
 type ModuleHost struct {
-	// Resolve returns the key of the module req names: its identity (two requests with the same key
-	// get the same module instance), the Referrer its own requests carry, and the file name its stack
-	// frames report. An error rejects the import: an *Exception throws its value, any other error a
-	// TypeError carrying its message.
+	// Resolve returns the key of the module req names: its identity in the importing context (two
+	// requests there with the same key get the same module instance), the Referrer its own requests
+	// carry, and the file name its stack frames report. An error rejects the import: an *Exception
+	// throws its value, any other error a TypeError carrying its message.
 	Resolve func(req ModuleRequest) (key string, err error)
 	// Load returns the source text of the module key names, which the Runtime compiles as a Module. A
 	// syntax error in it is thrown as a SyntaxError; Load's own error as Resolve's is.
@@ -55,8 +57,8 @@ type ModuleHost struct {
 // TypeError, except for the modules DefineModule defined.
 func (r *Runtime) SetModuleHost(h ModuleHost) {
 	r.modHost = &h
-	r.modResolved = map[string]string{}
-	r.modArts = map[string]*bytecode.Artifact{}
+	r.modGen++
+	r.modCompiled = nil
 	r.installResolver()
 	r.installImportMeta()
 }
@@ -101,10 +103,11 @@ func (r *Runtime) installResolver() {
 }
 
 // SyntheticModule is an ES module whose exports are Go values, not source text (the spec's Synthetic
-// Module Record). Its namespace has exactly the names in Exports; Evaluate runs once, when the module
-// is first evaluated, and returns their values (a name it leaves out is undefined). Its error is the
-// module's evaluation error: an *Exception throws its value, any other error an Error carrying its
-// message, and every later import throws the same value.
+// Module Record). Its namespace has exactly the names in Exports; Evaluate runs once in each context
+// that imports it, when the module is first evaluated there, with that context entered, and returns
+// their values (a name it leaves out is undefined). Its error is the module's evaluation error: an
+// *Exception throws its value, any other error an Error carrying its message, and every later import
+// throws the same value.
 type SyntheticModule struct {
 	Exports  []string
 	Evaluate func() (map[string]Value, error)
@@ -231,6 +234,33 @@ func (r *Runtime) hostErr(err error) error {
 	return err
 }
 
+// moduleMemo is what a realm's imports asked the host: the key each request resolved to, and the
+// compiled form of each key. It is the realm's, kept in its host slot, so each realm asks the host for
+// its own modules and the memo goes with the realm.
+type moduleMemo struct {
+	gen      int
+	resolved map[string]string             // requestKey → module key
+	arts     map[string]*bytecode.Artifact // module key → its compiled form
+}
+
+// compiledModule is the source a key last loaded and its compiled form, which every context that
+// loads the same source under the key shares, as V8's compilation cache shares a script's.
+type compiledModule struct {
+	src string
+	art *bytecode.Artifact
+}
+
+// modules is the running realm's moduleMemo.
+func (r *Runtime) modules() *moduleMemo {
+	slot := r.vm.RealmHostSlot()
+	if m, ok := (*slot).(*moduleMemo); ok && m.gen == r.modGen {
+		return m
+	}
+	m := &moduleMemo{gen: r.modGen, resolved: map[string]string{}, arts: map[string]*bytecode.Artifact{}}
+	*slot = m
+	return m
+}
+
 // requestKey is the memo key of one request: the same (referrer, specifier, attributes) always names
 // the same module (HostLoadImportedModule must be idempotent), so the host is asked once.
 func requestKey(referrer, specifier string, attrs map[string]string) string {
@@ -262,8 +292,9 @@ func (r *Runtime) loadModule(referrer, specifier string, attrs map[string]string
 	if h == nil {
 		return "", nil, errors.New("modules are not supported by this host")
 	}
+	memo := r.modules()
 	rk := requestKey(referrer, specifier, attrs)
-	key, ok := r.modResolved[rk]
+	key, ok := memo.resolved[rk]
 	if !ok {
 		var err error
 		r.depth++ // the host may call into JS; it runs inside a VM operation, so nothing may drain
@@ -272,9 +303,9 @@ func (r *Runtime) loadModule(referrer, specifier string, attrs map[string]string
 		if err != nil {
 			return "", nil, err
 		}
-		r.modResolved[rk] = key
+		memo.resolved[rk] = key
 	}
-	if art, ok := r.modArts[key]; ok {
+	if art, ok := memo.arts[key]; ok {
 		return key, art, nil
 	}
 	if h.LoadProgram != nil {
@@ -288,7 +319,7 @@ func (r *Runtime) loadModule(referrer, specifier string, attrs map[string]string
 			if p.art.ModuleRecord == nil {
 				return "", nil, fmt.Errorf("%s: LoadProgram gave a Script, not a Module", key)
 			}
-			r.modArts[key] = p.art
+			memo.arts[key] = p.art
 			return key, p.art, nil
 		}
 	}
@@ -297,6 +328,10 @@ func (r *Runtime) loadModule(referrer, specifier string, attrs map[string]string
 	r.depth--
 	if err != nil {
 		return "", nil, err
+	}
+	if c, ok := r.modCompiled[key]; ok && c.src == src {
+		memo.arts[key] = c.art
+		return key, c.art, nil
 	}
 	prog, perr := parser.ParseModule(key, src, r.vm.ParseOptions()...)
 	if perr != nil {
@@ -312,7 +347,11 @@ func (r *Runtime) loadModule(referrer, specifier string, attrs map[string]string
 		}
 		return "", nil, cerr
 	}
-	r.modArts[key] = art
+	memo.arts[key] = art
+	if r.modCompiled == nil {
+		r.modCompiled = map[string]compiledModule{}
+	}
+	r.modCompiled[key] = compiledModule{src, art}
 	return key, art, nil
 }
 
@@ -415,7 +454,7 @@ func (w *graphWalk) walk(key string) error {
 		return nil
 	}
 	w.seen[key] = true
-	art := w.r.modArts[key]
+	art := w.r.modules().arts[key]
 	if art == nil {
 		return nil
 	}

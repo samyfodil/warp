@@ -29,6 +29,7 @@ func (vm *VM) AddModuleRecord(art *bytecode.Artifact, url string) (int, error) {
 	}
 	m := vm.modules[mid]
 	m.explicit = true
+	m.realm = realmNoDirect // the host holds the record, which the mark cannot see: it is never collected
 	m.deps = map[string]int{}
 	m.resource, _, _ = strings.Cut(url, "\x00") // the embedder's key for a second record of one URL
 	return mid, nil
@@ -255,7 +256,7 @@ func (vm *VM) SetModuleRecordExport(mid int, local string, v value.Value) error 
 	return nil
 }
 
-// ModuleRecordByURL is the id of the module loaded under url.
+// ModuleRecordByURL is the id of the module the running realm loaded under url.
 func (vm *VM) ModuleRecordByURL(url string) (int, bool) {
 	mid, ok := vm.moduleByPath[url]
 	return mid, ok

@@ -79,6 +79,12 @@ func TestEveryRealmFieldIsRooted(t *testing.T) {
 		t.Fatal(err)
 	}
 	rf.reLast.val = subject
+	src, err := v.newObject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rf.moduleSources["/m.js"] = src
+	rf.moduleByPath["/m.js"] = 0
 	v.markRoots()
 	defer v.mem.Sweep()
 	unmarked := func(ref uint32) bool {
@@ -130,6 +136,10 @@ func TestEveryRealmFieldIsRooted(t *testing.T) {
 			return // a number (the realm's id), no ref
 		case f.Kind() == reflect.Bool:
 			return // a flag (spliceArmed), no ref
+		case f.Kind() == reflect.Int:
+			return // a module's id (moduleByPath), no ref
+		case name == "hostSlot":
+			return // the host's own Go state
 		case f.Kind() == reflect.Array:
 			for i := 0; i < f.Len(); i++ {
 				check(name+"["+strconv.Itoa(i)+"]", f.Index(i))

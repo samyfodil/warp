@@ -36,6 +36,12 @@ const (
 
 type module struct {
 	art *bytecode.Artifact
+	// realm is the number of the realm the module's code belongs to, once realmKnown; dead is set
+	// when that realm is collected, after which nothing runs or marks the module (realm_collect.go).
+	realm            uint8
+	realmKnown, dead bool
+	// pins is the cells pinned for this module alone (pinOwned), unpinned when it dies.
+	pins []uint32
 	// resource is the name the embedder ran or registered the unit under (V8's ScriptOrigin
 	// resource name), which its frames report: stored code keeps the name it was compiled under, and
 	// runs under another. Empty when that is the compiled name.
@@ -471,6 +477,9 @@ func (vm *VM) buildModule(art *bytecode.Artifact, scopeObj uint32, deletable boo
 			}
 		}
 	}
+	var pins []uint32
+	vm.ownPins = &pins
+	defer func() { vm.ownPins = nil }()
 	constsRef, numConsts, gcacheRef, icCell, err := vm.buildConsts(art, scopeObj)
 	if err != nil {
 		return nil, err
@@ -487,7 +496,7 @@ func (vm *VM) buildModule(art *bytecode.Artifact, scopeObj uint32, deletable boo
 	if err != nil {
 		return nil, err
 	}
-	return &module{art: art, constsRef: constsRef, numConsts: numConsts, icRef: uint32(icCell), gcacheRef: gcacheRef, scopeObj: scopeObj, deletable: deletable, envShapes: shapes, sites: sites, callSites: callSites}, nil
+	return &module{art: art, constsRef: constsRef, numConsts: numConsts, icRef: uint32(icCell), gcacheRef: gcacheRef, scopeObj: scopeObj, deletable: deletable, envShapes: shapes, sites: sites, callSites: callSites, pins: pins}, nil
 }
 
 // resolveEnvShapes interns each EnvShape's compile-time name indices (into art.Strings) to canonical
@@ -525,9 +534,6 @@ func (vm *VM) RegisterMainModulePath(path string) {
 		return
 	}
 	vm.modules[0].path = path
-	if vm.moduleByPath == nil {
-		vm.moduleByPath = make(map[string]int)
-	}
 	vm.moduleByPath[path] = 0
 }
 
@@ -688,7 +694,7 @@ func hostAbstractModuleSourceToStringTagGet(vm *VM, this value.Value, _ []value.
 // The instance is an ordinary object whose [[Prototype]] is %AbstractModuleSource%.prototype (a real
 // host would interpose its own subclass prototype, e.g. WebAssembly.Module.prototype) carrying the
 // [[ModuleSourceClassName]] slot the @@toStringTag getter reads. It is created in the CURRENT realm,
-// which is also the realm that loaded the module — the module table is per-VM, not per-realm.
+// which is also the realm that loaded the module, and kept in that realm's moduleSources.
 func (vm *VM) moduleSourceObject(path, class string) (value.Value, bool, error) {
 	if class == "" {
 		return value.Undefined, false, nil
@@ -713,9 +719,6 @@ func (vm *VM) moduleSourceObject(path, class string) (value.Value, bool, error) 
 	}
 	if perr := vm.addPrivate(obj.Ref(), key, name); perr != nil {
 		return value.Undefined, false, perr
-	}
-	if vm.moduleSources == nil {
-		vm.moduleSources = map[string]value.Value{}
 	}
 	vm.moduleSources[path] = obj
 	return obj, true, nil

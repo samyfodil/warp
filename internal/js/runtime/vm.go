@@ -169,10 +169,9 @@ type VM struct {
 	throwSeq   uint64
 
 	// importResolver maps a (referrer, specifier, attrs) request to a runnable module artifact and a
-	// stable resolvedPath, used as the dedup key (moduleByPath) and as the referrer for nested imports.
-	// A resolver that wants different attribute values of the SAME specifier to be different modules must
-	// fold attrs into resolvedPath itself. nil means dynamic import is unsupported. moduleByPath is reset
-	// on reload.
+	// stable resolvedPath, used as the dedup key (the realm's moduleByPath) and as the referrer for nested
+	// imports. A resolver that wants different attribute values of the SAME specifier to be different
+	// modules must fold attrs into resolvedPath itself. nil means dynamic import is unsupported.
 	importResolver func(referrerPath, specifier string, attrs bytecode.ImportAttrs) (*bytecode.Artifact, string, error)
 	// classCallHook gives the error a class constructor called without new throws (SetClassCallHook).
 	classCallHook func(class value.Value) error
@@ -182,11 +181,6 @@ type VM struct {
 	syntheticHook func(art *bytecode.Artifact, path string, set func(local string, v value.Value) error) error
 	// dynamicImportHook is the host's HostLoadImportedModule for import() (SetDynamicImportHook).
 	dynamicImportHook func(mid int, specifier string, attrs bytecode.ImportAttrs) (value.Value, error)
-	moduleByPath      map[string]int
-	// moduleSources is the [[ModuleSource]] of every module record that has one, keyed by resolvedPath.
-	// It is separate from the module table because a source-phase request must not link or evaluate the
-	// target, and the object's identity is per module record. Rooted by markRoots, reset on reload.
-	moduleSources map[string]value.Value
 	// anyDeferredNs records that this VM has ever created a deferred module namespace (`import defer`);
 	// it gates the namespace MOP's evaluation trigger so other programs pay one bool load.
 	anyDeferredNs bool
@@ -247,6 +241,17 @@ type VM struct {
 	// decides, the reached-position copy in the eval body acts (envAssignVarEnv), and the decision needs
 	// the caller's env chain, which no longer exists then. runDirectEval saves and restores it.
 	annexBEval map[uint32]bool
+
+	// heldRealms is the numbers of the realms Go code has set aside to run another (holdRealm), which
+	// stay live until restored. realmFreeIDs is the numbers of collected realms, for CreateRealm to
+	// give again. realmSweep is set while a full mark may collect realms: realmLive is then the
+	// realms it found live, and realmReached those a marked function belongs to (realm_collect.go).
+	heldRealms              []uint8
+	realmFreeIDs            []uint8
+	realmSweep              bool
+	realmLive, realmReached [256]bool
+	// ownPins collects the cells pinOwned pins while buildModule builds a module.
+	ownPins *[]uint32
 
 	// heap is the shared arena code's view of this VM's memory (docs/56 §7.44): the intern table
 	// and the routines over the shared cell layouts.
@@ -1082,6 +1087,8 @@ func New(m *mem.Memory, opts ...Option) *VM {
 	// arena header (mem.HdrContinuation), where the native builtins read it: each reaction captures it
 	// when made and runs with it restored. Node's AsyncContextFrame is it.
 	vm.SetContinuationData(value.Undefined)
+	f := newRealmFields(0)
+	vm.moduleByPath, vm.moduleSources, vm.hostSlot = f.moduleByPath, f.moduleSources, f.hostSlot
 	vm.nat.M = m
 	vm.nat.SiteMiss = siteMiss()
 	vm.heap.Mem = m
@@ -1492,8 +1499,7 @@ func (vm *VM) load(art *bytecode.Artifact) error {
 	vm.fnMid = nil
 	vm.moduleByArt = nil
 	vm.callees = nil
-	vm.moduleByPath = nil
-	vm.moduleSources = nil   // the [[ModuleSource]] objects went with the module records
+	vm.forgetModulePaths()   // the modules and their [[ModuleSource]] objects went with the table
 	vm.anyDeferredNs = false // the deferred namespaces went with the module table
 	// Retire the native fn table BEFORE freeing the pages: an entry is a raw absolute address into an
 	// mmap'd page, and a stale one after munmap would be a wild jmp.
@@ -1522,7 +1528,7 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 	if err != nil {
 		return 0, 0, 0, 0, err
 	}
-	vm.mem.Pin(cell)
+	vm.pinOwned(cell)
 	put := func(idx int, v value.Value) {
 		vm.mem.WriteSlot(cell+mem.Ref(mem.CellHeaderSize)+mem.Ref(idx)*mem.SlotSize, v.Pair())
 	}
@@ -1543,7 +1549,7 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 			if berr != nil {
 				return value.Value{}, berr
 			}
-			vm.mem.Pin(mem.Ref(bv.Ref())) // a const survives GC, like const strings
+			vm.pinOwned(mem.Ref(bv.Ref())) // a const survives GC, like const strings
 			return bv, nil
 		}
 		if !k.IsStringConst() {
@@ -1584,7 +1590,7 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 	if terr != nil {
 		return 0, 0, 0, 0, terr
 	}
-	vm.mem.Pin(toCell)
+	vm.pinOwned(toCell)
 	for k := 0; k < value.TypeofSlots; k++ {
 		ref, ierr := vm.internPropKey(value.TypeofNameForKind(uint64(k)))
 		if ierr != nil {
@@ -1633,7 +1639,7 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 	if ltErr != nil {
 		return 0, 0, 0, 0, ltErr
 	}
-	vm.mem.Pin(ltCell)
+	vm.pinOwned(ltCell)
 	put(art.LitTemplateConst(), value.NewObject(uint32(ltCell)))
 	// The per-name property inline cache (NameICConst, module.icRef): one value.ICEntrySize entry per
 	// name-const, born cold. Pinned and ref-free.
@@ -1641,7 +1647,7 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 	if icErr != nil {
 		return 0, 0, 0, 0, icErr
 	}
-	vm.mem.Pin(icNames)
+	vm.pinOwned(icNames)
 	vm.registerICShapes(uint32(icNames), uint32(n))
 	put(art.NameICConst(), value.NewObject(uint32(icNames)))
 	counters, cErr := vm.tier2Counters(art)
@@ -1656,7 +1662,7 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 	if gerr != nil {
 		return 0, 0, 0, 0, gerr
 	}
-	vm.mem.Pin(gcCell)
+	vm.pinOwned(gcCell)
 	vm.mem.WriteU32(gcCell, value.GCacheGenOff, 1)
 	put(art.GlobalCacheConst(), value.NewObject(uint32(gcCell)))
 	if serr := vm.seedGlobalCache(uint32(gcCell), uint32(n), art, scopeObj); serr != nil {
@@ -1669,7 +1675,7 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 	if ferr != nil {
 		return 0, 0, 0, 0, ferr
 	}
-	vm.mem.Pin(fmCell)
+	vm.pinOwned(fmCell)
 	for off, key := range map[int]string{
 		value.FnMetaKeyLength: "length", value.FnMetaKeyName: "name",
 		value.FnMetaKeyPrototype: "prototype", value.FnMetaKeyConstructor: "constructor",
@@ -1701,7 +1707,7 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 	if mmErr != nil {
 		return 0, 0, 0, 0, mmErr
 	}
-	vm.mem.Pin(mmCell)
+	vm.pinOwned(mmCell)
 	for i := 0; i < value.MathTableSlots; i++ {
 		vm.mem.WriteU32(mmCell, i*4, vm.mathMethodRefs[i])
 	}
@@ -1730,7 +1736,7 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 	if pmErr != nil {
 		return 0, 0, 0, 0, pmErr
 	}
-	vm.mem.Pin(pmCell)
+	vm.pinOwned(pmCell)
 	for i := 0; i < value.PredTableSlots; i++ {
 		vm.mem.WriteU32(pmCell, i*4, vm.predMethodRefs[i])
 	}
@@ -1745,7 +1751,7 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 	if puErr != nil {
 		return 0, 0, 0, 0, puErr
 	}
-	vm.mem.Pin(puCell)
+	vm.pinOwned(puCell)
 	for i := 0; i < value.PushTableSlots; i++ {
 		vm.mem.WriteU32(puCell, i*4, vm.pushMethodRefs[i])
 	}
@@ -1757,7 +1763,7 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 	if foErr != nil {
 		return 0, 0, 0, 0, foErr
 	}
-	vm.mem.Pin(foCell)
+	vm.pinOwned(foCell)
 	for i := 0; i < value.ForOfTableSlots; i++ {
 		vm.mem.WriteU32(foCell, i*4, vm.forOfMethodRefs[i])
 	}
@@ -1794,7 +1800,7 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 	if fdErr != nil {
 		return 0, 0, 0, 0, fdErr
 	}
-	vm.mem.Pin(fdCell)
+	vm.pinOwned(fdCell)
 	for i := 0; i < bytecode.FoldTableSlots(); i++ {
 		vm.mem.WriteU32(fdCell, i*4, vm.foldRef(i))
 	}
@@ -1807,7 +1813,7 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 	if mgErr != nil {
 		return 0, 0, 0, 0, mgErr
 	}
-	vm.mem.Pin(mgCell)
+	vm.pinOwned(mgCell)
 	for i := 0; i < bytecode.MethodGuardTableSlots(); i++ {
 		vm.mem.WriteU32(mgCell, i*4, vm.methodGuardWord(i/bytecode.MGSlotsPerRow, i%bytecode.MGSlotsPerRow))
 	}

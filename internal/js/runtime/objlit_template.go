@@ -63,6 +63,7 @@ func (vm *VM) litTemplateCell(fi uint32) (uint32, []bytecode.LitPlan, []byte, er
 		return 0, plans, img, nil
 	}
 	vm.mem.Pin(cell)
+	m.pins = append(m.pins, uint32(cell))
 	copy(vm.mem.Body(cell), img)
 	vm.writeU32(dir, int(fi)*4, uint32(cell))
 	return uint32(cell), plans, nil, nil
