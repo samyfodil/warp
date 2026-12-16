@@ -24,6 +24,7 @@ import (
 	_ "github.com/samyfodil/warp/nodejs/fs"
 	_ "github.com/samyfodil/warp/nodejs/http"
 	_ "github.com/samyfodil/warp/nodejs/messaging"
+	_ "github.com/samyfodil/warp/nodejs/modules"
 	_ "github.com/samyfodil/warp/nodejs/net"
 	_ "github.com/samyfodil/warp/nodejs/os"
 	_ "github.com/samyfodil/warp/nodejs/path"

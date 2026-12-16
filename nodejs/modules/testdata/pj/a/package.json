@@ -1,0 +1,1 @@
+{"name":"a","main":"lib/index.js","type":"module","imports":{"#x":"./x.js"},"exports":{".":"./lib/index.js","./sub":"./sub.js"},"other":1}
