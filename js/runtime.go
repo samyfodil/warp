@@ -3236,6 +3236,8 @@ func (r *Runtime) ToValue(x any) (Value, error) {
 		return Value{r: r, v: value.Bool(v)}, nil
 	case nil:
 		return Value{r: r, v: value.Null}, nil
+	case string:
+		return r.alloc(func() (Value, error) { return r.wrapErr(r.str(v)) })
 	}
 	r.maybeCollect()
 	return r.toValue(x)
