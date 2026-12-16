@@ -220,8 +220,9 @@ func (vm *VM) frameTypeName(f traceFrame) string {
 // initialCtorKey keeps, on the prototype object the engine made for a function, that function: what
 // V8 reads from the hidden class of an object `new F` made (its map's constructor), which names the
 // object in a stack trace even once a script redefined the prototype's "constructor" (node's
-// Module.prototype has an accessor there). On a prototype an embedder named (SetClassName) it keeps
-// the name.
+// Module.prototype has an accessor there). A prototype a script gave a function before its first
+// construct keeps that function too (nameInitialProto). On a prototype an embedder named
+// (SetClassName) it keeps the name.
 const initialCtorKey = "\x00initial.constructor"
 
 // keptCtorKey keeps, on an object whose prototype changed, the record initialCtorKey left on its
@@ -256,6 +257,20 @@ func (vm *VM) constructedFor(res, target, newTarget value.Value) error {
 		return nil
 	}
 	return vm.setPrivateSlot(res.Ref(), keptCtorKey, value.Undefined)
+}
+
+// nameInitialProto records ctor on the prototype of objRef, the instance of ctor's first construct,
+// when that prototype is no function's (a script replaced ctor.prototype before it): V8 makes ctor's
+// initial map then, with ctor its constructor, so what ctor makes is named by it. A prototype another
+// function's record names keeps that name, where V8 names each function's instances by its own initial
+// map, and a prototype a script gives ctor after its first construct goes unrecorded, as the native
+// construct path takes no such step.
+func (vm *VM) nameInitialProto(objRef uint32, ctor value.Value) error {
+	p := vm.readU32(objRef, value.ObjProtoOff)
+	if p == 0 || vm.isProxyObject(p) || vm.hasPrivateSlot(p, initialCtorKey) {
+		return nil
+	}
+	return vm.setPrivateSlot(p, initialCtorKey, ctor)
 }
 
 // keepCtorName keeps on objRef, whose prototype is about to change, the name its prototype gives it.

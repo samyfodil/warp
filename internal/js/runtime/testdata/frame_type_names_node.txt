@@ -57,6 +57,8 @@ newTargetSelf: N0.m < <loc>
 newTargetOther: Object.m < <loc>
 newTargetError: Error.m < <loc>
 newTargetOtherProtoChanged: Object.m < <loc>
+replacedProto: RP.m < <loc>
+replacedNullProto: RN.thrower [as m] < <loc>
 getTypeName classStatic: A|m|m < null|null|null
 getTypeName userFnStatic: F|thrower|m < null|null|null
 getTypeName arrayFrom: null|null|null < Array|from|from

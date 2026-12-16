@@ -162,6 +162,17 @@ t('newTargetOther', () => Reflect.construct(Base0, [], N0).m());
 t('newTargetError', () => N0.prototype.m.call(Reflect.construct(Error, [], N0)));
 t('newTargetOtherProtoChanged', () => { const o = Reflect.construct(Base0, [], N0); Object.setPrototypeOf(o, N0.prototype); o.m(); });
 
+// A function whose prototype a script replaced before its first construct names what it makes, as
+// V8's initial map has the function as its constructor: a literal prototype and a null-prototype one.
+function RP() {}
+RP.prototype = { m() { throw new Error('x'); } };
+t('replacedProto', () => new RP().m());
+function RN() {}
+RN.prototype = Object.create(null);
+const i6 = new RN();
+i6.m = thrower;
+t('replacedNullProto', () => i6.m());
+
 const typeNames = (f) => {
   const p = Error.prepareStackTrace;
   Error.prepareStackTrace = (e, cs) => cs.slice(0, 2).map((c) => c.getTypeName() + '|' + c.getFunctionName() + '|' + c.getMethodName()).join(' < ');
