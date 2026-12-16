@@ -126,6 +126,33 @@ func (vm *VM) ObjectCreate(proto value.Value) (value.Value, error) {
 	return hostObjectCreate(vm, value.Undefined, []value.Value{proto})
 }
 
+// SetFunctionMeta gives the function f its own length and then its name, both configurable only, as
+// V8's Function::New gives them from the function's SharedFunctionInfo.
+func (vm *VM) SetFunctionMeta(f, name value.Value, length float64) error {
+	if err := vm.setFuncLength(f.Ref(), length); err != nil {
+		return err
+	}
+	return vm.defineOwnProp(f.Ref(), vm.nameKeyRef(), name, value.PropConfigurable)
+}
+
+// SetFunctionLength is SetFunctionLength(f, length): f's own length, configurable only.
+func (vm *VM) SetFunctionLength(f value.Value, length float64) error {
+	return vm.setFuncLength(f.Ref(), length)
+}
+
+// MakeConstructor is MakeConstructor(f): f's own prototype, writable only, an ordinary object of the
+// current realm whose own constructor, writable and configurable, is f.
+func (vm *VM) MakeConstructor(f value.Value) error {
+	proto, err := vm.ObjectCreate(value.Undefined)
+	if err != nil {
+		return err
+	}
+	if err := vm.defineOwnProp(proto.Ref(), vm.ctorKeyRef(), f, value.PropWritable|value.PropConfigurable); err != nil {
+		return err
+	}
+	return vm.defineOwnProp(f.Ref(), vm.protoKeyRef(), proto, value.PropWritable)
+}
+
 // ObjectNewWith is V8's Object::New(isolate, prototype_or_null, names, values, length): an object of
 // proto (an object or null, undefined for the current realm's %Object.prototype%) born with room for
 // len(keys) properties, keys[i] holding vals[i] as an enumerable, configurable and writable data

@@ -2223,14 +2223,14 @@ func (r *Runtime) NewLentMethod(name string, length int, fn Func) (Value, error)
 
 // asMethod gives the host function f its length and makes `new` refuse it.
 func (r *Runtime) asMethod(f Value, length int) (Value, error) {
-	l, err := r.ToValue(length)
+	x, err := r.raw(f)
 	if err != nil {
 		return Value{}, err
 	}
-	if err := f.DefineDataProperty("length", l, false, false, true); err != nil {
+	if err := r.opErr(func() error { return r.vm.SetFunctionLength(x, float64(length)) }); err != nil {
 		return Value{}, err
 	}
-	r.vm.MarkNonConstructor(f.v)
+	r.vm.MarkNonConstructor(x)
 	return f, nil
 }
 
@@ -2270,24 +2270,11 @@ func (r *Runtime) newFunctionRaw(name string, fn Func) (value.Value, error) {
 
 // nameFunction gives the host function f an own length 0 and name, configurable only.
 func (r *Runtime) nameFunction(f value.Value, name string) error {
-	for _, p := range []struct {
-		key string
-		val func() (value.Value, error)
-	}{{"length", func() (value.Value, error) { return value.Number(0), nil }}, {"name", func() (value.Value, error) { return r.str(name) }}} {
-		k, err := r.str(p.key)
-		if err != nil {
-			return err
-		}
-		v, err := p.val()
-		if err != nil {
-			return err
-		}
-		if err := r.vm.DefineOwnProperty(f, k, jsruntime.PropertyDescriptor{Value: v, Configurable: true,
-			HasValue: true, HasConfigurable: true}); err != nil {
-			return err
-		}
+	n, err := r.str(name)
+	if err != nil {
+		return err
 	}
-	return nil
+	return r.vm.SetFunctionMeta(f, n, 0)
 }
 
 // makeConstructor names the host function f and gives it a prototype object whose constructor is f,
@@ -2308,23 +2295,29 @@ func (r *Runtime) makeConstructor(f value.Value, name string, noHandler bool) er
 			}
 		}
 	}
-	proto, err := r.vm.ObjectCreate(value.Undefined)
+	return r.vm.MakeConstructor(f)
+}
+
+// MakeConstructor gives the host function f the length and the prototype a function expression of
+// that length is born with: SetFunctionLength(f, length), then MakeConstructor(f), whose prototype is
+// an ordinary object with f as its constructor.
+func (r *Runtime) MakeConstructor(f Value, length int) error {
+	if r.faultErr != nil {
+		return r.faultErr
+	}
+	x, err := r.raw(f)
 	if err != nil {
 		return err
 	}
-	ck, err := r.str("constructor")
-	if err != nil {
-		return err
+	if !x.IsFunction() {
+		return r.ThrowTypeError("MakeConstructor: not a function")
 	}
-	if err := r.vm.DefineOwnProperty(proto, ck, jsruntime.PropertyDescriptor{Value: f, Writable: true, Configurable: true,
-		HasValue: true, HasWritable: true, HasConfigurable: true}); err != nil {
-		return err
-	}
-	pk, err := r.str("prototype")
-	if err != nil {
-		return err
-	}
-	return r.vm.DefineOwnProperty(f, pk, jsruntime.PropertyDescriptor{Value: proto, Writable: true, HasValue: true, HasWritable: true})
+	return r.opErr(func() error {
+		if err := r.vm.SetFunctionLength(x, float64(length)); err != nil {
+			return err
+		}
+		return r.vm.MakeConstructor(x)
+	})
 }
 
 // NewConstructor makes a constructor named name, a host function as V8's FunctionTemplate makes one:
