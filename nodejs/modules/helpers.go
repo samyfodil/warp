@@ -21,15 +21,15 @@ type helpersMod struct {
 	f   *frames
 	fns map[string]js.Value // the exported functions, by name
 
-	prim, process, fs      js.Value
-	builtinModule          js.Value // realm's BuiltinModule
-	realpathCacheKey       js.Value
-	realpathCache          js.Value // node's realpathCache, a SafeMap
-	cjsConditions          js.Value // a SafeSet, once initializeCjsConditions ran
-	module                 js.Value // lazyModule's Module, once read
-	tmpdir                 js.Value // lazyTmpdir's, once read
-	fileScheme, one        js.Value
-	debug                  *builtin.Debug
+	prim, process, fs js.Value
+	builtinModule     js.Value // realm's BuiltinModule
+	realpathCacheKey  js.Value
+	realpathCache     js.Value // node's realpathCache, a SafeMap
+	cjsConditions     js.Value // a SafeSet, once initializeCjsConditions ran
+	module            js.Value // lazyModule's Module, once read
+	tmpdir            js.Value // lazyTmpdir's, once read
+	fileScheme, one   js.Value
+	debug             *builtin.Debug
 
 	startedCJS, startedESM bool
 
