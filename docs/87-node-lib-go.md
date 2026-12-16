@@ -48,6 +48,15 @@ of Next and the plain server on .12, 3 rounds)
    registry, executionAsyncId and triggerAsyncId over the Go event loop.
 4. validators, errors, util (internal/validators, internal/errors, internal/util, util,
    debuglog): the error classes and codes node's other modules throw, the validators' messages.
+   The five files are 4.4K lines, and 60 to 73 of the lib files still loaded require each of
+   internal/errors, internal/util and internal/validators, so each module keeps node's exports
+   whole for them, and goes in its own sub-step: (a) internal/util (deprecate, promisify, once and
+   the rest of its 56 exports; Go modules call Deprecate as Go: AsyncResource.prototype.bind wraps
+   its accessor with it twice a bind), (b) internal/validators, (c) internal/errors (283 codes,
+   their classes made as node's makeNodeErrorWithCode makes them, the exception factories, the
+   stack helpers), (d) internal/util/debuglog, (e) util, internal/util/types and colors. A fixture
+   per module checks every export under node with --expose-internals (the test hands warp the
+   module), and the public API on top of it without.
 5. perf (perf/observe, performance, usertiming, resource_timing, histogram, utils).
 6. The rest, the largest first: util/inspect, the cjs and esm loaders, _tls_wrap and tls, readline,
    dgram, child_process, assert, worker and messaging, dns, cluster, v8, vm, source maps.
@@ -124,3 +133,36 @@ of Next and the plain server on .12, 3 rounds)
   `new` of a host constructor that constructs the Map in turn), and reads the embedder's Map and Set
   lookups in place, not through the builtin's machine code: run 11.5K to 7.9K instructions (below
   the 10.2K before the step), getStore 1,490 to 1,190; Next -0.3% (24.51M to 24.44M), cycles -0.7%.
+  The second (12-16) is for the rest, AsyncLocalStorage.snapshot() (twice a request, 83K
+  instructions before the step, 161K after): a host function's length, name and prototype are
+  appended with the engine's keys (Runtime.MakeConstructor for goutil's function expressions), not
+  defined through the generic path, which looked each key up five times; and bind's deprecation
+  message and code are made once. snapshot 161K to 108K, AsyncResource.prototype.bind 141K to 98K;
+  Next -0.44% (24.44M to 24.33M), cycles -2.0%. Left against the commit before the step, +0.4%:
+  queueMicrotask's job, a Go method calling the callback (about 54K a request; taking it back
+  needs the native job drain to run the callback in the resource's frames), nextTick (about 26K),
+  and util.deprecate, still node's JavaScript, which each bind calls twice (step 4).
+- Step 4a (12-16): internal/util is Go (nodejs/util, 2.7K lines; the JS file, 896 lines, deleted),
+  its 53 exports in node's order and shapes. The wrappers it makes a call (deprecate's,
+  promisify's function and callback, once, getLazy, cachedResult, createClassWrapper, the lazy
+  accessors) are instances of function templates (js.Runtime.NewConstructorTemplate, V8's
+  default) whose arena data holds their state, run in node's frames with their callee (a method
+  call names them "[as m]", captureStackTrace starts past them). bind and timers call deprecate as
+  Go (util.Deprecate). Under it: process.emitWarning had no frames, so the warnings it made had
+  none (captureStackTrace started past a frame that was not there); emitWarning,
+  createWarningObject, emitWarningSync and doEmitWarning run in node's frames now, and
+  internal/process/warning is a Go module. Two node-recorded fixtures in both tiers: every export
+  of internal/util, its warnings and frames (internal_util), and emitWarning's frames
+  (warning_frames). The port alone moved bind 96.3K to 88.9K instructions and Next not at all
+  (+0.01/+0.00/+0.19%): node's deprecate cost about 20K a call, not the 40K step 3 guessed, and
+  the Go one about 17K, a dozen js API operations at thousands of instructions each. A profile of
+  bind found what they paid for, all generic: every host function made compared its code pointer
+  with twenty builtins' through reflection to find its trait (about 1K a function; a table built
+  once now); a define or `in` with a Go string key allocated the string the engine then interned
+  (interned directly now); ToValue of a string went the generic conversion; and [[DefineOwnProperty]]
+  of a key the object lacks looked it up five times (once now, defineAbsent). deprecate reads
+  fn.prototype through an interned key. Against the commit before the step on .12: bind 97.1K to
+  80.1K (83.7K before step 3), snapshot 108.9K to 91.4K; Next -0.66/-0.20/+0.10% instructions
+  (24.36M to 24.30M), cycles -0.4/+1.4/+1.1%, `/` 200 with 4172 bytes on both. test262 the same
+  with and without defineAbsent (51,605 of 51,692 pass), but for one timeout under load of a RegExp
+  test that takes 7.7s alone in both builds.
