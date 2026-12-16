@@ -2,6 +2,7 @@ package modules_test
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/samyfodil/warp/js"
@@ -33,4 +34,31 @@ func TestPackageJSONReader(t *testing.T) {
 
 func TestHelpers(t *testing.T) {
 	check(t, "testdata/helpers.js", "internal/modules/helpers", "modulesHelpers")
+}
+
+func TestTypeScript(t *testing.T) {
+	check(t, "testdata/typescript.js", "internal/modules/typescript", "modulesTypescript")
+}
+
+// TestTypeScriptWithoutAmaro holds what node's source does without amaro, which no official node
+// records: assertTypeScript (node:internal/util:204:11) throws in loadTypeScriptParser's
+// initializer, which getLazy calls (internal/util:761:15) and runs again on the next call.
+func TestTypeScriptWithoutAmaro(t *testing.T) {
+	const noTS = "Error [ERR_NO_TYPESCRIPT]: Node.js is not compiled with TypeScript support | " +
+		"assertTypeScript (node:internal/util:204:11) | node:internal/modules/typescript:45:3 | node:internal/util:761:15 | " +
+		"parseTypeScript (node:internal/modules/typescript:57:17) | processTypeScriptCode (node:internal/modules/typescript:129:42) | "
+	want := strings.Join([]string{
+		"amaro undefined",
+		"strip " + noTS + "Object.stripTypeScriptTypes (node:internal/modules/typescript:106:10)",
+		"strip again " + noTS + "Object.stripTypeScriptTypes (node:internal/modules/typescript:106:10)",
+		"module " + noTS + "Object.stripTypeScriptModuleTypes (node:internal/modules/typescript:196:22)",
+	}, "\n") + "\n"
+	got := nodetest.Run(t, "testdata/typescript_no_amaro.js", func(vm *js.Runtime) error {
+		m, err := builtin.Require(vm, "internal/modules/typescript")
+		if err != nil {
+			return err
+		}
+		return vm.Set("modulesTypescript", m)
+	})
+	nodetest.Diff(t, got, want)
 }
