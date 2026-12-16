@@ -241,3 +241,26 @@ of Next and the plain server on .12, 3 rounds)
   is no number (a proxy of an array reaching util.diff) runs numerically where node's `+`
   concatenates. A/B against step 4d on .12, 3 rounds (load 6 to 8): Next +0.36% instructions a
   request (24.40M to 24.49M: +0.67/-0.15/+0.58%), cycles +1.1%, `/` 200 with 4172 bytes on both.
+- Step 5 (12-16): node's perf files are Go, in the new nodejs/perf package, in three sub-steps.
+  (a) internal/perf/utils, performance_entry and observe: PerformanceEntry, PerformanceNodeEntry,
+  PerformanceObserver and PerformanceObserverEntryList with node's shapes, errors and frames; an
+  observer's #private fields are internal fields, kObservers, kPending, the timeline buffers and
+  the warned entry types the module's Go state, the observer counts written in the binding's
+  Uint32Array as node's are. A dispatch looks up takeRecords, [kDispatch] and [kMaybeBuffer] on the
+  observer as node does and runs Go when it finds the module's own. (b) perf_hooks,
+  internal/perf/performance, usertiming and nodetiming: Performance, PerformanceMark,
+  PerformanceMeasure and PerformanceNodeTiming; performance.now() is a fast method, which machine
+  code calls without a Go transition once `this` has the brand (Next calls it about 24 times a
+  request). (c) internal/histogram, event_loop_delay, event_loop_utilization, timerify and
+  resource_timing (922 lines of JS deleted): a histogram's state stays the binding's handle; a
+  timerified function is one of a constructor template whose data holds fn, the histogram and the
+  function, its frames named by the function ("timerified f", Runtime.CalleeFrameSite); the
+  utilization's arithmetic goes through goutil's operators (Mul and Div added), so strings, BigInts
+  and mixes throw where node's do. Under it, generic: a JS throw reaching Go renders its stack when
+  first read (5adbd5c0e), a function's prototype object is named by its chain (666255974), the
+  performance binding's now is a method (105320180), and goutil.Destructure words a pattern's
+  TypeError as V8 does. Fixtures perf_observe, perf_timing and perf_rest are node-recorded, run in
+  both tiers. A/B on .12, 3 rounds each, `/` 200 with 4172 bytes throughout: (a) against step 4e,
+  Next -0.1% instructions a request (24.44M to 24.42M), cycles -1.0%; (b) against (a), -0.3%
+  (24.50M to 24.42M), cycles -0.1%; (c) against (b), -0.13% (24.48M to 24.45M:
+  +0.14/+0.24/-0.77%), cycles -0.6% (-1.0/-0.1/-0.7%).
