@@ -2644,7 +2644,8 @@ func (r *Runtime) NoSideEffectsToString(v Value) string {
 }
 
 // StackFrame is one frame of the call stack: its function's name ("" for top-level and anonymous
-// code), its script's name, and its 1-based line and column (0 when unknown).
+// code), its script's name and id (V8's StackFrame::GetScriptId: a host frame site's script has one
+// too, shared by every site naming it), and its 1-based line and column (0 when unknown).
 type StackFrame = jsruntime.StackFrame
 
 // CurrentStack is the JS call stack now, innermost frame first, at most limit frames (V8's

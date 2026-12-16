@@ -456,6 +456,10 @@ type VM struct {
 	hostFrames    []hostFrame
 	hostFrameMods []*module
 	hostFrameIdx  map[string]uint32
+	// scriptIDs is the last script id given (V8's Script::Id): to each unit registered, and to each
+	// script a host frame site names; hostScriptIDs is the latter's, by script name.
+	scriptIDs     int
+	hostScriptIDs map[string]int
 	// callFrames maps a host function whose fast path calls a function in place to the host frame
 	// site of that call (SetCallFrame).
 	callFrames map[uint32]uint32

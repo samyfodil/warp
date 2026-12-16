@@ -130,9 +130,18 @@ func (vm *VM) hostFrameUnit(name, method, script string, line, column int, const
 	i, ok := vm.hostFrameIdx[key]
 	if !ok {
 		i = uint32(len(vm.hostFrameMods))
+		id, ok := vm.hostScriptIDs[script]
+		if !ok {
+			vm.scriptIDs++
+			id = vm.scriptIDs
+			if vm.hostScriptIDs == nil {
+				vm.hostScriptIDs = map[string]int{}
+			}
+			vm.hostScriptIDs[script] = id
+		}
 		vm.hostFrameMods = append(vm.hostFrameMods, &module{art: &bytecode.Artifact{SourceName: script,
-			Funcs: []bytecode.FuncProto{{}, {Name: name}}}, hostLine: line, hostColumn: column, hostMethod: method,
-			hostConstruct: construct})
+			Funcs: []bytecode.FuncProto{{}, {Name: name}}}, scriptID: id, hostLine: line, hostColumn: column,
+			hostMethod: method, hostConstruct: construct})
 		if vm.hostFrameIdx == nil {
 			vm.hostFrameIdx = map[string]uint32{}
 		}
