@@ -176,6 +176,12 @@ func (loop *EventLoop) HasUncaughtExceptionCaptureCallback() bool { return loop.
 func (loop *EventLoop) OnGlobalUncaughtException(er js.Value, fromPromise bool) (bool, error) {
 	vm := loop.vm
 	process := loop.process
+	h, err := loop.hooks()
+	if err != nil {
+		return false, err
+	}
+	// A constructor that threw may have left its default trigger id set.
+	h.idFields.SetFloat64(kDefaultTriggerAsyncId, -1)
 	kind := "uncaughtException"
 	if fromPromise {
 		kind = "unhandledRejection"
@@ -229,6 +235,27 @@ func (loop *EventLoop) OnGlobalUncaughtException(er js.Value, fromPromise bool) 
 	if err != nil {
 		return false, err
 	}
-	_, err = loop.tl.newImmediate(noop, js.Value{}, &loop.tl.sites.setImmediateNew)
-	return true, err
+	if _, err = loop.tl.newImmediate(noop, js.Value{}, &loop.tl.sites.setImmediateNew); err != nil {
+		return false, err
+	}
+	// The contexts the exception left are done: their after hooks run, and the stack empties.
+	if h.has(kAfter) {
+		if err := vm.InFrame(loop.fatalAfterSite, process, func() error {
+			for {
+				if id := h.idFields.Float64(kExecutionAsyncId); id == 0 {
+					if _, err := loop.popAsyncContext(0); err != nil {
+						return err
+					}
+				} else if err := loop.emitAfterScript(h, vm.Number(id)); err != nil {
+					return err
+				}
+				if !h.has(kStackLength) {
+					return nil
+				}
+			}
+		}); err != nil {
+			return false, err
+		}
+	}
+	return true, h.clearStack(vm)
 }

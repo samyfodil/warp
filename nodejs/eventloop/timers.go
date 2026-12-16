@@ -232,6 +232,20 @@ func (loop *EventLoop) runTimerHandle() {
 	}))
 }
 
+// immediateCallback is processImmediate as CheckImmediate's MakeCallback calls it on process: through
+// the callback trampoline while it is set and before or after hooks, or executionAsyncResource, are
+// in use.
+func (loop *EventLoop) immediateCallback() error {
+	h, err := loop.hooks()
+	if err != nil {
+		return err
+	}
+	if h.trampoline && h.fields.Uint32(kBefore)+h.fields.Uint32(kAfter)+h.fields.Uint32(kUsesExecutionAsyncResource) > 0 {
+		return loop.in(h, ahsTrampolineCall, loop.process, loop.tl.processImmediate)
+	}
+	return loop.tl.processImmediate()
+}
+
 // runCheck is the check phase, Environment::CheckImmediate: the native immediates first, in one
 // callback scope, an exception uncaught in it before the rest run, as RunAndClearNativeImmediates
 // drains them; then processImmediate, each call in its callback scope (MakeCallback's), whose close
@@ -255,7 +269,7 @@ func (loop *EventLoop) runCheck() {
 		return
 	}
 	for {
-		loop.HandleError(loop.CallbackScope(loop.tl.processImmediate))
+		loop.HandleError(loop.CallbackScope(loop.immediateCallback))
 		if loop.immediateInfo.Uint32(kHasOutstanding) == 0 || loop.stopping() {
 			break
 		}

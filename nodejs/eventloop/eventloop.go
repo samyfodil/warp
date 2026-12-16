@@ -149,6 +149,7 @@ type EventLoop struct {
 	// processPromiseRejections. And runNextTicks's: runMicrotasks, processTicksAndRejections.
 	tickSites                    []js.FrameSite
 	microtaskSite, rejectionSite js.FrameSite
+	fatalAfterSite               js.FrameSite // the after hooks of process._fatalException's handled exception
 	nextTicksSites               [2]js.FrameSite
 	// queueMicrotask, whose native builtin queues a callable job (installQueueMicrotask).
 	queueMicrotask js.Value
@@ -1101,6 +1102,7 @@ func (loop *EventLoop) installTaskQueue() error {
 // _fatalException. The process module calls it, and puts the loop's members on process (process.go).
 func (loop *EventLoop) AttachProcess(process js.Value) error {
 	loop.process = process
+	loop.fatalAfterSite = loop.vm.FrameSite("_fatalException", "node:internal/process/execution", 180, 11)
 	return nil
 }
 
