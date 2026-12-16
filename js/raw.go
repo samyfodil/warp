@@ -661,6 +661,16 @@ func (r *Runtime) Key(name string) (Value, error) {
 	})
 }
 
+// keyOf is a property key a method takes as any (a Go string, or a Value) as the Value it looks up:
+// a Go string interned, as Key makes it, where ToValue would allocate a string the engine then
+// interns.
+func (r *Runtime) keyOf(key any) (Value, error) {
+	if name, ok := key.(string); ok {
+		return r.Key(name)
+	}
+	return r.ToValue(key)
+}
+
 // ContinuationRaw is the current continuation-preserved data (ContinuationData), lent.
 func (r *Runtime) ContinuationRaw() Raw { return Raw{v: r.vm.ContinuationData(), ok: true} }
 

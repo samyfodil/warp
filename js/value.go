@@ -532,7 +532,7 @@ func (v Value) Has(key any) (bool, error) {
 	if v.r == nil {
 		return false, ErrZeroValue
 	}
-	kv, err := v.r.ToValue(key)
+	kv, err := v.r.keyOf(key)
 	if err != nil {
 		return false, err
 	}
@@ -821,7 +821,7 @@ func (v Value) DefineDataProperty(key any, val Value, writable, enumerable, conf
 		return ErrZeroValue
 	}
 	r := v.r
-	k, err := r.ToValue(key)
+	k, err := r.keyOf(key)
 	if err != nil {
 		return err
 	}
@@ -864,7 +864,7 @@ func (v Value) DefineAccessorProperty(key any, getter, setter Value, enumerable,
 		return ErrZeroValue
 	}
 	r := v.r
-	k, err := r.ToValue(key)
+	k, err := r.keyOf(key)
 	if err != nil {
 		return err
 	}
@@ -948,7 +948,7 @@ func (v Value) SetLazyDataProperty(key any, get func() (Value, error), enumerabl
 		return ErrZeroValue
 	}
 	r := v.r
-	k, err := r.ToValue(key)
+	k, err := r.keyOf(key)
 	if err != nil {
 		return err
 	}
@@ -980,7 +980,7 @@ func (v Value) SetNativeDataProperty(key any, get func() (Value, error), set fun
 		return ErrZeroValue
 	}
 	r := v.r
-	k, err := r.ToValue(key)
+	k, err := r.keyOf(key)
 	if err != nil {
 		return err
 	}
