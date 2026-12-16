@@ -115,6 +115,26 @@ func Get(r *js.Runtime, o, key js.Value) (js.Value, error) {
 	return o.GetKey(key)
 }
 
+// Destructure is a pattern { key, ... } taking v apart: v[key], or V8's TypeError for undefined or
+// null, which names v src, or by its value ('undefined', 'object null') for a parameter's pattern
+// when src is "".
+func Destructure(r *js.Runtime, v js.Value, key, src string) (js.Value, error) {
+	if !v.IsNullish() {
+		return v.Get(key)
+	}
+	what := "undefined"
+	if v.IsNull() {
+		what = "null"
+	}
+	if src == "" {
+		src = what
+		if v.IsNull() {
+			src = "object null"
+		}
+	}
+	return js.Value{}, r.ThrowTypeError("Cannot destructure property '%s' of '%s' as it is %s.", key, src, what)
+}
+
 // Set is strict-mode o[key] = v: assigning to undefined, null or another primitive throws V8's
 // TypeError.
 func Set(r *js.Runtime, o, key, v js.Value) error {

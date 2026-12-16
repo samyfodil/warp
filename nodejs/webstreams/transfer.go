@@ -110,7 +110,7 @@ func (m *realm) defineTransfer() error {
 		return err
 	}
 	if err := method(ts, m.kDeserialize, "[kDeserialize]", func(call js.FunctionCall) (js.Value, error) {
-		readable, err := destructure(r, call.Argument(0), "readable", "")
+		readable, err := goutil.Destructure(r, call.Argument(0), "readable", "")
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -272,7 +272,8 @@ func (m *realm) defineCloneableDOMException(x *transferIntrinsics) error {
 	deserialize, err := r.NewLentMethod("[kDeserialize]", 1, func(call js.FunctionCall) (js.Value, error) {
 		data := call.Argument(0)
 		if data.IsNullish() {
-			return js.Value{}, r.ThrowTypeError("Cannot destructure '%s' as it is %s.", nullish(data), nullish(data))
+			_, err := goutil.Destructure(r, data, "message", "")
+			return js.Value{}, err
 		}
 		for _, k := range []string{"message", "name", "code"} {
 			v, err := data.Get(k)
@@ -351,25 +352,6 @@ func (m *realm) portData(port js.Value) (js.Value, error) {
 		return js.Value{}, err
 	}
 	return o, o.Set("port", port)
-}
-
-// destructure is const { key } = v, v named src in the error, or by its value when src is "" (a
-// parameter's pattern).
-func destructure(r *js.Runtime, v js.Value, key, src string) (js.Value, error) {
-	if v.IsNullish() {
-		if src == "" {
-			src = nullish(v)
-		}
-		return js.Value{}, r.ThrowTypeError("Cannot destructure property '%s' of '%s' as it is %s.", key, src, nullish(v))
-	}
-	return v.Get(key)
-}
-
-func nullish(v js.Value) string {
-	if v.IsNull() {
-		return "null"
-	}
-	return "undefined"
 }
 
 func (m *realm) newChannel() (port1, port2 js.Value, err error) {
@@ -490,7 +472,7 @@ func (m *realm) transferTransform(this js.Value) (js.Value, error) {
 // deserializeReadable sets up a transferred ReadableStream over its port: a default controller with
 // a high-water mark of 0.
 func (m *realm) deserializeReadable(this, data js.Value) error {
-	port, err := destructure(m.r, data, "port", "")
+	port, err := goutil.Destructure(m.r, data, "port", "")
 	if err != nil {
 		return err
 	}
@@ -499,7 +481,7 @@ func (m *realm) deserializeReadable(this, data js.Value) error {
 
 // deserializeWritable sets up a transferred WritableStream over its port, with a high-water mark of 1.
 func (m *realm) deserializeWritable(this, data js.Value) error {
-	port, err := destructure(m.r, data, "port", "")
+	port, err := goutil.Destructure(m.r, data, "port", "")
 	if err != nil {
 		return err
 	}
@@ -733,11 +715,11 @@ func (m *realm) transferFns() map[string]js.Func {
 		// crossRealmReadableMessage(state, event) is the readable side's port.onmessage.
 		"crossRealmReadableMessage": func(call js.FunctionCall) (js.Value, error) {
 			state := call.Argument(0)
-			data, err := destructure(r, call.Argument(1), "data", "")
+			data, err := goutil.Destructure(r, call.Argument(1), "data", "")
 			if err != nil {
 				return js.Value{}, err
 			}
-			typ, err := destructure(r, data, "type", "data")
+			typ, err := goutil.Destructure(r, data, "type", "data")
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -784,7 +766,7 @@ func (m *realm) transferFns() map[string]js.Func {
 		// crossRealmWritableMessage(state, event) is the writable side's port.onmessage.
 		"crossRealmWritableMessage": func(call js.FunctionCall) (js.Value, error) {
 			state := call.Argument(0)
-			data, err := destructure(r, call.Argument(1), "data", "")
+			data, err := goutil.Destructure(r, call.Argument(1), "data", "")
 			if err != nil {
 				return js.Value{}, err
 			}
