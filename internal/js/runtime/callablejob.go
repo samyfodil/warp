@@ -18,6 +18,20 @@ func (vm *VM) QueueJob(fn value.Value) error {
 	return nil
 }
 
+// QueueJobWith queues a callable job that calls fn with arg (V8's EnqueueMicrotask of a callback
+// with its data), as QueueJob's calls fn with none.
+func (vm *VM) QueueJobWith(fn, arg value.Value) error {
+	if !fn.IsFunction() {
+		return vm.throwType("QueueJobWith: not a function")
+	}
+	react, err := vm.newReaction(value.ReactCallbackArg, 0, 0, 0, fn, arg)
+	if err != nil {
+		return err
+	}
+	vm.enqueueJob(react)
+	return nil
+}
+
 // SetJobErrorHandler makes handler the receiver of what a callable job throws (V8's message
 // listener; node reports it as an uncaught exception): the job run goes on unless handler returns
 // an error. With no handler, the exception ends the job run as a promise hook's does not.

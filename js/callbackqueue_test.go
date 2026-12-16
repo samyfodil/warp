@@ -1,6 +1,8 @@
 package js
 
 import (
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -97,5 +99,82 @@ func TestCallbackQueue(t *testing.T) {
 	}
 	if calls != 51 {
 		t.Fatalf("cleared: the Go function ran %d times, want 51", calls)
+	}
+}
+
+// TestCallbackQueueObserved: RunCallbacksObserved calls enter before each call and exit after it with
+// the call's index, CallbackAt reading the call there and CallbackCount counting the calls made and
+// not yet removed; exit hears of a throw, which leaves the rest queued; an error from enter removes
+// its call unmade.
+func TestCallbackQueueObserved(t *testing.T) {
+	r := newRT(t)
+	q, err := r.NewCallbackQueue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tick, err := r.NewMethod("tick", 1, func(call FunctionCall) (Value, error) {
+		return Value{}, r.QueueCallback(q, call.Argument(0), call.Arguments[1:]...)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.SetFastPath(tick, FastQueueCallback, FastPathData{Values: []Value{q}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Set("tick", tick); err != nil {
+		t.Fatal(err)
+	}
+	var log []string
+	refuse := ""
+	enter := func(i int) error {
+		fn, args, data, err := r.CallbackAt(q, i)
+		if err != nil {
+			return err
+		}
+		if !data.IsUndefined() {
+			return fmt.Errorf("call %d was queued under %s", i, data.String())
+		}
+		name, err := fn.Get("name")
+		if err != nil {
+			return err
+		}
+		n := "none"
+		if args.IsObject() {
+			n = "[" + args.String() + "]"
+		}
+		log = append(log, fmt.Sprintf("enter %d %s %s of %d", i, name.String(), n, r.CallbackCount(q)))
+		if name.String() == refuse {
+			return errors.New("refused")
+		}
+		return nil
+	}
+	exit := func(i int, failed bool) error {
+		log = append(log, fmt.Sprintf("exit %d %v", i, failed))
+		return nil
+	}
+	if _, err := r.RunScript("q.js", `function a() { tick(function c() {}); } function b() { throw new Error("boom"); } function d() {}
+		tick(a, 1, 2); tick(b); tick(d);`); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.RunCallbacksObserved(q, nil, enter, exit); err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Fatalf("run: %v", err)
+	}
+	if got := r.CallbackCount(q); got != 2 {
+		t.Fatalf("after the throw %d calls are queued, want 2 (d and c)", got)
+	}
+	refuse = "d"
+	if err := r.RunCallbacksObserved(q, nil, enter, exit); err == nil || !strings.Contains(err.Error(), "refused") {
+		t.Fatalf("refused run: %v", err)
+	}
+	refuse = ""
+	if err := r.RunCallbacksObserved(q, nil, enter, exit); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.CallbackCount(q); got != 0 {
+		t.Fatalf("%d calls left", got)
+	}
+	want := "enter 0 a [1,2] of 3|exit 0 false|enter 1 b none of 4|exit 1 true|enter 0 d none of 2|enter 0 c none of 1|exit 0 false"
+	if got := strings.Join(log, "|"); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
 	}
 }

@@ -530,6 +530,9 @@ func (vm *VM) reactionJob(react uint32) error {
 	case value.ReactCallback:
 		_, err := vm.Call(vm.readCellValue(react, value.ReactFulfillOff), value.Undefined, nil)
 		return vm.jobError(err)
+	case value.ReactCallbackArg:
+		_, err := vm.call1(vm.readCellValue(react, value.ReactFulfillOff), value.Undefined, vm.readCellValue(react, value.ReactRejectOff))
+		return vm.jobError(err)
 	}
 	source := vm.readU32(react, value.ReactSourceOff)
 	state := vm.readU32(source, value.PromStateOff)
