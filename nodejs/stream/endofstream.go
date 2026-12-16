@@ -196,9 +196,9 @@ func (e eosCall) onend(this js.Value) error {
 func (e eosCall) errored(stream js.Value) (js.Value, bool, error) {
 	u := e.m.u
 	u.err = nil
-	v := u.erroredOf(stream, "writableErrored", "_writableState")
+	v := u.isWritableErrored(stream)
 	if !v.ToBoolean() {
-		v = u.erroredOf(stream, "readableErrored", "_readableState")
+		v = u.isReadableErrored(stream)
 	}
 	err := u.err
 	u.err = nil

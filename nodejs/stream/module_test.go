@@ -163,3 +163,19 @@ func TestPromisesPipelineNoHostFunctionPerCall(t *testing.T) {
 		})
 	}
 }
+
+// internal/streams/utils' state predicates: the export order, what each answers for each kind of
+// stream-like value, its reads in order (into the stream and its states), and the frames of a
+// throw from each read, against node with --expose-internals.
+//
+// Ablate: in isErroredOf, read _writableState before _readableState for errorEmitted (the reads
+// and the 311:26 and 312:26 frames change).
+func TestUtilsPredicates(t *testing.T) {
+	nodetest.Check(t, "testdata/utils_predicates.js", func(vm *js.Runtime) error {
+		m, err := builtin.Require(vm, "internal/streams/utils")
+		if err != nil {
+			return err
+		}
+		return vm.Set("streamUtils", m)
+	})
+}

@@ -229,315 +229,6 @@ func (u *utils) getKey(o, key js.Value) js.Value {
 	return v
 }
 
-func (u *utils) isFn(o js.Value, name string) bool { return u.get(o, name).IsFunction() }
-
-func (u *utils) boolTyped(v js.Value) bool { return v.IsBool() }
-
-func (u *utils) isReadableNodeStream(obj js.Value, strict bool) bool {
-	if !obj.ToBoolean() || !u.isFn(obj, "pipe") || !u.isFn(obj, "on") {
-		return false
-	}
-	if strict && (!u.isFn(obj, "pause") || !u.isFn(obj, "resume")) {
-		return false
-	}
-	if ws := u.get(obj, "_writableState"); ws.ToBoolean() {
-		rs := u.get(obj, "_readableState")
-		if r := u.sget(rs, "readable"); r.IsBool() && !r.ToBoolean() {
-			return false
-		}
-		return rs.ToBoolean()
-	}
-	return true
-}
-
-func (u *utils) isWritableNodeStream(obj js.Value) bool {
-	if !obj.ToBoolean() || !u.isFn(obj, "write") || !u.isFn(obj, "on") {
-		return false
-	}
-	if u.get(obj, "_readableState").ToBoolean() {
-		w := u.get(u.get(obj, "_writableState"), "writable")
-		return !(w.IsBool() && !w.ToBoolean())
-	}
-	return true
-}
-
-func (u *utils) isDuplexNodeStream(obj js.Value) bool {
-	return obj.ToBoolean() && u.isFn(obj, "pipe") && u.get(obj, "_readableState").ToBoolean() &&
-		u.isFn(obj, "on") && u.isFn(obj, "write")
-}
-
-func (u *utils) isIterable(obj, isAsync js.Value) (bool, error) {
-	if obj.IsNullish() {
-		return false, nil
-	}
-	asyncIt, err := u.r.Symbol("asyncIterator")
-	if err != nil {
-		return false, err
-	}
-	it, err := u.r.Symbol("iterator")
-	if err != nil {
-		return false, err
-	}
-	if isAsync.IsBool() {
-		if isAsync.ToBoolean() {
-			return u.getKey(obj, asyncIt).IsFunction(), u.err
-		}
-		return u.getKey(obj, it).IsFunction(), u.err
-	}
-	return u.getKey(obj, asyncIt).IsFunction() || u.getKey(obj, it).IsFunction(), u.err
-}
-
-func (u *utils) state(stream js.Value) js.Value {
-	if ws := u.get(stream, "_writableState"); ws.ToBoolean() {
-		return ws
-	}
-	return u.get(stream, "_readableState")
-}
-
-// isDestroyed is node's: null for what is no node stream.
-func (u *utils) isDestroyed(stream js.Value) (bool, bool) {
-	if !u.isNode(stream) {
-		return false, false
-	}
-	return u.get(stream, "destroyed").ToBoolean() || u.getKey(stream, u.kIsDestroyed).ToBoolean() ||
-		u.sget(u.state(stream), "destroyed").ToBoolean(), true
-}
-
-// tri is a JS true / false / null result: ok false is null.
-type tri struct{ v, ok bool }
-
-func (u *utils) isWritableEnded(stream js.Value) tri {
-	if !u.isWritableNodeStream(stream) {
-		return tri{}
-	}
-	if e := u.get(stream, "writableEnded"); e.IsBool() && e.ToBoolean() {
-		return tri{true, true}
-	}
-	ws := u.get(stream, "_writableState")
-	if u.sget(ws, "errored").ToBoolean() {
-		return tri{false, true}
-	}
-	ended := u.sget(ws, "ended")
-	if !ended.IsBool() {
-		return tri{}
-	}
-	return tri{ended.ToBoolean(), true}
-}
-
-func (u *utils) isWritableFinished(stream, strict js.Value) tri {
-	if !u.isWritableNodeStream(stream) {
-		return tri{}
-	}
-	if f := u.get(stream, "writableFinished"); f.IsBool() && f.ToBoolean() {
-		return tri{true, true}
-	}
-	ws := u.get(stream, "_writableState")
-	if u.sget(ws, "errored").ToBoolean() {
-		return tri{false, true}
-	}
-	finished := u.sget(ws, "finished")
-	if !finished.IsBool() {
-		return tri{}
-	}
-	return tri{finished.ToBoolean() || u.endedEmpty(strict, ws), true}
-}
-
-// endedEmpty is strict === false && state.ended === true && state.length === 0.
-func (u *utils) endedEmpty(strict, state js.Value) bool {
-	if !strict.IsBool() || strict.ToBoolean() {
-		return false
-	}
-	if e := u.sget(state, "ended"); !e.IsBool() || !e.ToBoolean() {
-		return false
-	}
-	l := u.sget(state, "length")
-	n, _ := l.ToNumber()
-	return l.IsNumber() && n == 0
-}
-
-func (u *utils) isReadableEnded(stream js.Value) tri {
-	if !u.isReadableNodeStream(stream, false) {
-		return tri{}
-	}
-	if e := u.get(stream, "readableEnded"); e.IsBool() && e.ToBoolean() {
-		return tri{true, true}
-	}
-	rs := u.get(stream, "_readableState")
-	if !rs.ToBoolean() || u.sget(rs, "errored").ToBoolean() {
-		return tri{false, true}
-	}
-	ended := u.sget(rs, "ended")
-	if !ended.IsBool() {
-		return tri{}
-	}
-	return tri{ended.ToBoolean(), true}
-}
-
-func (u *utils) isReadableFinished(stream, strict js.Value) tri {
-	if !u.isReadableNodeStream(stream, false) {
-		return tri{}
-	}
-	rs := u.get(stream, "_readableState")
-	if u.sget(rs, "errored").ToBoolean() {
-		return tri{false, true}
-	}
-	ee := u.sget(rs, "endEmitted")
-	if !ee.IsBool() {
-		return tri{}
-	}
-	return tri{ee.ToBoolean() || u.endedEmpty(strict, rs), true}
-}
-
-// isReadable is node's: stream[kIsReadable] when set, else true / false / null.
-func (u *utils) isReadable(stream js.Value) js.Value {
-	if stream.ToBoolean() {
-		if v := u.getKey(stream, u.kIsReadable); !v.IsNullish() {
-			return v
-		}
-	}
-	readable := u.get(stream, "readable")
-	if !readable.IsBool() {
-		return u.null()
-	}
-	if d, _ := u.isDestroyed(stream); d {
-		return u.bool(false)
-	}
-	return u.bool(u.isReadableNodeStream(stream, false) && readable.ToBoolean() && !u.isReadableFinished(stream, js.Value{}).v)
-}
-
-func (u *utils) isWritable(stream js.Value) js.Value {
-	if stream.ToBoolean() {
-		if v := u.getKey(stream, u.kIsWritable); !v.IsNullish() {
-			return v
-		}
-	}
-	writable := u.get(stream, "writable")
-	if !writable.IsBool() {
-		return u.null()
-	}
-	if d, _ := u.isDestroyed(stream); d {
-		return u.bool(false)
-	}
-	return u.bool(u.isWritableNodeStream(stream) && writable.ToBoolean() && !u.isWritableEnded(stream).v)
-}
-
-func (u *utils) isFinished(stream, opts js.Value) js.Value {
-	if !u.isNode(stream) {
-		return u.null()
-	}
-	if d, _ := u.isDestroyed(stream); d {
-		return u.bool(true)
-	}
-	notFalse := func(name string) bool {
-		v := u.get(opts, name)
-		return !(v.IsBool() && !v.ToBoolean())
-	}
-	if notFalse("readable") && u.isReadable(stream).ToBoolean() {
-		return u.bool(false)
-	}
-	if notFalse("writable") && u.isWritable(stream).ToBoolean() {
-		return u.bool(false)
-	}
-	return u.bool(true)
-}
-
-func (u *utils) erroredOf(stream js.Value, own, state string) js.Value {
-	if !u.isNode(stream) {
-		return u.null()
-	}
-	if e := u.get(stream, own); e.ToBoolean() {
-		return e
-	}
-	if e := u.sget(u.get(stream, state), "errored"); !e.IsNullish() {
-		return e
-	}
-	return u.null()
-}
-
-func (u *utils) isClosed(stream js.Value) js.Value {
-	if !u.isNode(stream) {
-		return u.null()
-	}
-	if c := u.get(stream, "closed"); c.IsBool() {
-		return c
-	}
-	wc := u.sget(u.get(stream, "_writableState"), "closed")
-	rc := u.sget(u.get(stream, "_readableState"), "closed")
-	if wc.IsBool() || rc.IsBool() {
-		if wc.ToBoolean() {
-			return wc
-		}
-		return rc
-	}
-	if c := u.get(stream, "_closed"); c.IsBool() && u.isOutgoingMessage(stream) {
-		return c
-	}
-	return u.null()
-}
-
-func (u *utils) isOutgoingMessage(stream js.Value) bool {
-	for _, k := range []string{"_closed", "_defaultKeepAlive", "_removedConnection", "_removedContLen"} {
-		if !u.get(stream, k).IsBool() {
-			return false
-		}
-	}
-	return true
-}
-
-func (u *utils) isServerResponse(stream js.Value) bool {
-	return u.get(stream, "_sent100").IsBool() && u.isOutgoingMessage(stream)
-}
-
-func (u *utils) isServerRequest(stream js.Value) bool {
-	return u.get(stream, "_consuming").IsBool() && u.get(stream, "_dumped").IsBool() &&
-		u.get(u.get(stream, "req"), "upgradeOrConnect").IsUndefined()
-}
-
-func (u *utils) willEmitClose(stream js.Value) js.Value {
-	if !u.isNode(stream) {
-		return u.null()
-	}
-	state := u.state(stream)
-	if !state.ToBoolean() && u.isServerResponse(stream) {
-		return u.bool(true)
-	}
-	c := u.sget(state, "closed")
-	return u.bool(u.sget(state, "autoDestroy").ToBoolean() && u.sget(state, "emitClose").ToBoolean() && c.IsBool() && !c.ToBoolean())
-}
-
-func (u *utils) isDisturbed(stream js.Value) bool {
-	if !stream.ToBoolean() {
-		return false
-	}
-	if v := u.getKey(stream, u.kIsDisturbed); !v.IsNullish() {
-		return v.ToBoolean()
-	}
-	return u.get(stream, "readableDidRead").ToBoolean() || u.get(stream, "readableAborted").ToBoolean()
-}
-
-func (u *utils) isErrored(stream js.Value) bool {
-	if !stream.ToBoolean() {
-		return false
-	}
-	if v := u.getKey(stream, u.kIsErrored); !v.IsNullish() {
-		return v.ToBoolean()
-	}
-	rs, ws := u.get(stream, "_readableState"), u.get(stream, "_writableState")
-	for _, v := range []func() js.Value{
-		func() js.Value { return u.get(stream, "readableErrored") },
-		func() js.Value { return u.get(stream, "writableErrored") },
-		func() js.Value { return u.sget(rs, "errorEmitted") },
-		func() js.Value { return u.sget(ws, "errorEmitted") },
-		func() js.Value { return u.sget(rs, "errored") },
-		func() js.Value { return u.sget(ws, "errored") },
-	} {
-		if x := v(); !x.IsNullish() {
-			return x.ToBoolean()
-		}
-	}
-	return false
-}
-
 // is runs a predicate on u, returning the exception a property read in it threw.
 func (u *utils) is(f func() bool) (bool, error) {
 	u.err = nil
@@ -576,15 +267,7 @@ func (u *utils) null() js.Value {
 }
 
 func (u *utils) bool(b bool) js.Value {
-	v, _ := u.r.ToValue(b)
-	return v
-}
-
-func (u *utils) triValue(t tri) js.Value {
-	if !t.ok {
-		return u.null()
-	}
-	return u.bool(t.v)
+	return u.r.Bool(b)
 }
 
 // wrap runs fn with u's read error cleared, and returns it as fn's exception.
@@ -600,6 +283,63 @@ func (u *utils) wrap(fn func(c js.FunctionCall) js.Value) js.Func {
 	}
 }
 
+// utilsPred is a utils.js predicate called on this as callee with its first two arguments.
+type utilsPred struct {
+	length int
+	fn     func(this, callee, a, b js.Value) js.Value
+}
+
+// preds are utils.js's predicates, by name.
+func (u *utils) preds() map[string]utilsPred {
+	bv := u.bool
+	return map[string]utilsPred{
+		"isDestroyed": {1, func(t, c, a, _ js.Value) js.Value { return u.isDestroyedOf(t, c, a) }},
+		"isDisturbed": {1, func(t, c, a, _ js.Value) js.Value { return bv(u.isDisturbedOf(t, c, a)) }},
+		"isErrored":   {1, func(t, c, a, _ js.Value) js.Value { return bv(u.isErroredOf(t, c, a)) }},
+		"isReadable":  {1, func(t, c, a, _ js.Value) js.Value { return u.isReadableOf(t, c, a) }},
+		"isClosed":    {1, func(t, c, a, _ js.Value) js.Value { return u.isClosedOf(t, c, a) }},
+		"isDuplexNodeStream": {1, func(t, c, a, _ js.Value) js.Value {
+			return bv(u.isDuplexNodeStreamOf(t, c, a))
+		}},
+		"isFinished": {2, func(t, c, a, b js.Value) js.Value { return u.isFinishedOf(t, c, a, b) }},
+		"isIterable": {2, func(t, c, a, b js.Value) js.Value { return bv(u.isIterableOf(t, c, a, b)) }},
+		"isReadableNodeStream": {1, func(t, c, a, b js.Value) js.Value {
+			return bv(u.isReadableNodeStreamOf(t, c, a, b.ToBoolean()))
+		}},
+		"isReadableStream":   {1, func(t, c, a, _ js.Value) js.Value { return bv(u.isReadableStreamOf(t, c, a)) }},
+		"isReadableEnded":    {1, func(t, c, a, _ js.Value) js.Value { return u.isReadableEndedOf(t, c, a) }},
+		"isReadableFinished": {2, func(t, c, a, b js.Value) js.Value { return u.isReadableFinishedOf(t, c, a, b) }},
+		"isReadableErrored": {1, func(t, c, a, _ js.Value) js.Value {
+			return u.erroredOf(u.sites.readableErrored[:], t, c, a, "readableErrored", "_readableState")
+		}},
+		"isNodeStream": {1, func(t, c, a, _ js.Value) js.Value { return u.isNodeStreamOf(t, c, a) }},
+		"isWebStream":  {1, func(t, c, a, _ js.Value) js.Value { return bv(u.isWebStreamOf(t, c, a)) }},
+		"isWritable":   {1, func(t, c, a, _ js.Value) js.Value { return u.isWritableOf(t, c, a) }},
+		"isWritableNodeStream": {1, func(t, c, a, _ js.Value) js.Value {
+			return bv(u.isWritableNodeStreamOf(t, c, a))
+		}},
+		"isWritableStream":   {1, func(t, c, a, _ js.Value) js.Value { return bv(u.isWritableStreamOf(t, c, a)) }},
+		"isWritableEnded":    {1, func(t, c, a, _ js.Value) js.Value { return u.isWritableEndedOf(t, c, a) }},
+		"isWritableFinished": {2, func(t, c, a, b js.Value) js.Value { return u.isWritableFinishedOf(t, c, a, b) }},
+		"isWritableErrored": {1, func(t, c, a, _ js.Value) js.Value {
+			return u.erroredOf(u.sites.writableErrored[:], t, c, a, "writableErrored", "_writableState")
+		}},
+		"isServerRequest":   {1, func(t, c, a, _ js.Value) js.Value { return bv(u.isServerRequestOf(t, c, a)) }},
+		"isServerResponse":  {1, func(t, c, a, _ js.Value) js.Value { return bv(u.isServerResponseOf(t, c, a)) }},
+		"willEmitClose":     {1, func(t, c, a, _ js.Value) js.Value { return u.willEmitCloseOf(t, c, a) }},
+		"isTransformStream": {1, func(t, c, a, _ js.Value) js.Value { return bv(u.isTransformStreamOf(t, c, a)) }},
+	}
+}
+
+// utilsExports are utils.js's exports in its order, but for the bit constants after them.
+var utilsExports = []string{"kOnConstructed", "isDestroyed", "kIsDestroyed", "isDisturbed", "kIsDisturbed",
+	"isErrored", "kIsErrored", "isReadable", "kIsReadable", "kIsClosedPromise", "kControllerErrorFunction",
+	"kIsWritable", "isClosed", "isDuplexNodeStream", "isFinished", "isIterable", "isReadableNodeStream",
+	"isReadableStream", "isReadableEnded", "isReadableFinished", "isReadableErrored", "isNodeStream",
+	"isWebStream", "isWritable", "isWritableNodeStream", "isWritableStream", "isWritableEnded",
+	"isWritableFinished", "isWritableErrored", "isServerRequest", "isServerResponse", "willEmitClose",
+	"isTransformStream", "kState"}
+
 func loadUtils(r *js.Runtime, module js.Value) error {
 	u, err := utilsOf(r)
 	if err != nil {
@@ -609,90 +349,26 @@ func loadUtils(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	for _, s := range u.symbols {
-		if err := exports.Set(s.name, s.sym); err != nil {
-			return err
+	preds := u.preds()
+	for _, name := range utilsExports {
+		p, ok := preds[name]
+		if !ok {
+			if err := exports.Set(name, u.symbol(name)); err != nil {
+				return err
+			}
+			continue
 		}
-	}
-	a := func(c js.FunctionCall, i int) js.Value { return c.Argument(i) }
-	// of is a predicate with frames of its own, called on this as callee.
-	type of = func(this, callee, obj js.Value) js.Value
-	for _, f := range []struct {
-		name   string
-		length int
-		fn     func(c js.FunctionCall) js.Value
-		of     of
-	}{
-		{"isDestroyed", 1, func(c js.FunctionCall) js.Value {
-			d, ok := u.isDestroyed(a(c, 0))
-			return u.triValue(tri{d, ok})
-		}, nil},
-		{"isDisturbed", 1, func(c js.FunctionCall) js.Value { return u.bool(u.isDisturbed(a(c, 0))) }, nil},
-		{"isErrored", 1, func(c js.FunctionCall) js.Value { return u.bool(u.isErrored(a(c, 0))) }, nil},
-		{"isReadable", 1, func(c js.FunctionCall) js.Value { return u.isReadable(a(c, 0)) }, nil},
-		{"isClosed", 1, func(c js.FunctionCall) js.Value { return u.isClosed(a(c, 0)) }, nil},
-		{"isDuplexNodeStream", 1, func(c js.FunctionCall) js.Value { return u.bool(u.isDuplexNodeStream(a(c, 0))) }, nil},
-		{"isFinished", 2, func(c js.FunctionCall) js.Value { return u.isFinished(a(c, 0), a(c, 1)) }, nil},
-		{"isReadableNodeStream", 1, func(c js.FunctionCall) js.Value {
-			return u.bool(u.isReadableNodeStream(a(c, 0), a(c, 1).ToBoolean()))
-		}, nil},
-		{"isReadableStream", 1, nil, func(this, callee, obj js.Value) js.Value {
-			return u.bool(u.isReadableStreamOf(this, callee, obj))
-		}},
-		{"isReadableEnded", 1, func(c js.FunctionCall) js.Value { return u.triValue(u.isReadableEnded(a(c, 0))) }, nil},
-		{"isReadableFinished", 2, func(c js.FunctionCall) js.Value { return u.triValue(u.isReadableFinished(a(c, 0), a(c, 1))) }, nil},
-		{"isReadableErrored", 1, func(c js.FunctionCall) js.Value {
-			return u.erroredOf(a(c, 0), "readableErrored", "_readableState")
-		}, nil},
-		{"isNodeStream", 1, nil, u.isNodeStreamOf},
-		{"isWebStream", 1, nil, func(this, callee, obj js.Value) js.Value {
-			return u.bool(u.isWebStreamOf(this, callee, obj))
-		}},
-		{"isWritable", 1, func(c js.FunctionCall) js.Value { return u.isWritable(a(c, 0)) }, nil},
-		{"isWritableNodeStream", 1, func(c js.FunctionCall) js.Value { return u.bool(u.isWritableNodeStream(a(c, 0))) }, nil},
-		{"isWritableStream", 1, nil, func(this, callee, obj js.Value) js.Value {
-			return u.bool(u.isWritableStreamOf(this, callee, obj))
-		}},
-		{"isWritableEnded", 1, func(c js.FunctionCall) js.Value { return u.triValue(u.isWritableEnded(a(c, 0))) }, nil},
-		{"isWritableFinished", 2, func(c js.FunctionCall) js.Value { return u.triValue(u.isWritableFinished(a(c, 0), a(c, 1))) }, nil},
-		{"isWritableErrored", 1, func(c js.FunctionCall) js.Value {
-			return u.erroredOf(a(c, 0), "writableErrored", "_writableState")
-		}, nil},
-		{"isServerRequest", 1, func(c js.FunctionCall) js.Value { return u.bool(u.isServerRequest(a(c, 0))) }, nil},
-		{"isServerResponse", 1, func(c js.FunctionCall) js.Value { return u.bool(u.isServerResponse(a(c, 0))) }, nil},
-		{"willEmitClose", 1, func(c js.FunctionCall) js.Value { return u.willEmitClose(a(c, 0)) }, nil},
-		{"isTransformStream", 1, nil, func(this, callee, obj js.Value) js.Value {
-			return u.bool(u.isTransformStreamOf(this, callee, obj))
-		}},
-	} {
-		body := f.fn
 		var self js.Value
-		if pred := f.of; pred != nil {
-			body = func(c js.FunctionCall) js.Value { return pred(c.This, self, a(c, 0)) }
-		}
-		fn, err := goutil.ScopedFunction(r, f.name, f.length, u.wrap(body))
+		fn, err := goutil.ScopedFunction(r, name, p.length, u.wrap(func(c js.FunctionCall) js.Value {
+			return p.fn(c.This, self, c.Argument(0), c.Argument(1))
+		}))
 		if err != nil {
 			return err
 		}
 		self = fn.Keep()
-		if err := exports.Set(f.name, fn); err != nil {
+		if err := exports.Set(name, fn); err != nil {
 			return err
 		}
-	}
-	isIterable, err := goutil.ScopedFunction(r, "isIterable", 2, func(c js.FunctionCall) (js.Value, error) {
-		u.err = nil
-		ok, err := u.isIterable(c.Argument(0), c.Argument(1))
-		u.err = nil
-		if err != nil {
-			return js.Value{}, err
-		}
-		return u.bool(ok), nil
-	})
-	if err != nil {
-		return err
-	}
-	if err := exports.Set("isIterable", isIterable); err != nil {
-		return err
 	}
 	for i, name := range []string{"kObjectMode", "kErrorEmitted", "kAutoDestroy", "kEmitClose", "kDestroyed",
 		"kClosed", "kCloseEmitted", "kErrored", "kConstructed"} {
