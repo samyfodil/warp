@@ -434,19 +434,20 @@ func (r *Runtime) NewRawConstructor(name string, fn RawFunc) (Value, error) {
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
 	}
-	return r.alloc(func() (Value, error) { return r.newHostConstructor(name, r.rawHostFunc(fn), false) })
+	return r.alloc(func() (Value, error) { return r.newHostConstructor(name, r.rawHostFunc(fn), nil, false) })
 }
 
 // rawHostFunc is hostFunc for a RawFunc: the receiver and arguments are lent, not wrapped.
 func (r *Runtime) rawHostFunc(fn RawFunc) jsruntime.HostFunc {
 	return func(_ *jsruntime.VM, this value.Value, args []value.Value) (res value.Value, err error) {
 		r.depth++
-		frames, locals := len(r.bodies), r.vm.HostLocalCount()
-		// The body's end lets go of what it lent; a body that does not reach it, panicking, has the
-		// deferred call do so and recover.
+		frames, locals, entered := len(r.bodies), r.vm.HostLocalCount(), r.vm.HostFrameCount()
+		// The body's end lets go of what it lent and leaves the frames it entered; a body that does
+		// not reach it, panicking, has the deferred call do so and recover.
 		ended := false
 		defer func() {
 			if !ended {
+				r.vm.TruncateHostFrames(entered)
 				r.endRawBody(frames, locals)
 				if p := recover(); p != nil {
 					res, err = value.Undefined, r.fromPanic(p)
@@ -462,9 +463,38 @@ func (r *Runtime) rawHostFunc(fn RawFunc) jsruntime.HostFunc {
 			res = out.val()
 		}
 		ended = true
+		if r.vm.HostFrameCount() != entered {
+			r.vm.TruncateHostFrames(entered)
+		}
 		r.endRawBody(frames, locals)
 		return res, err
 	}
+}
+
+// EnterFrame is InFrame's frame for a run of the body's own: site's frame, with receiver this, is on
+// the stack for the calls the body makes until it leaves the frame (LeaveFrame), and the body's end
+// leaves every frame it entered.
+func (c RawCall) EnterFrame(site FrameSite, this Raw) {
+	c.r.vm.PushHostFrame(site.id, this.val(), value.Undefined)
+}
+
+// LeaveFrame leaves the frame the body entered last.
+func (c RawCall) LeaveFrame() { c.r.vm.PopHostFrame() }
+
+// NewFastConstructor is NewRawConstructor with a fast variant for its calls, NewFastFunction's.
+func (r *Runtime) NewFastConstructor(name string, fast FastFunc, slow RawFunc) (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	return r.alloc(func() (Value, error) {
+		return r.newHostConstructor(name, r.rawHostFunc(slow), r.fastHostFunc(fast), false)
+	})
+}
+
+// TryQueueJobWith is QueueJobWith for a fast variant: false when the job could not be queued (the
+// heap is full), with nothing queued, for the variant to decline.
+func (r *Runtime) TryQueueJobWith(callback Value, arg Raw) bool {
+	return r.faultErr == nil && callback.r == r && r.vm.QueueJobWith(callback.v, arg.val()) == nil
 }
 
 // FastFunc is a host function's fast variant, as V8's fast API calls (v8::CFunction) have one:

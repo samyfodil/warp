@@ -66,6 +66,12 @@ func (vm *VM) MoveHostFrame(site uint32) { vm.hostFrames[len(vm.hostFrames)-1].f
 // PopHostFrame pops the newest host frame.
 func (vm *VM) PopHostFrame() { vm.hostFrames = vm.hostFrames[:len(vm.hostFrames)-1] }
 
+// HostFrameCount is the number of host frames pushed.
+func (vm *VM) HostFrameCount() int { return len(vm.hostFrames) }
+
+// TruncateHostFrames pops the host frames past the first n.
+func (vm *VM) TruncateHostFrames(n int) { vm.hostFrames = vm.hostFrames[:n] }
+
 // SetCallFrame gives host function fn, whose fast path calls a function in place as
 // Function.prototype.call's does, the host frame site of that call: a trace shows it, with the call's
 // receiver, between the called function's frame and its caller's, as it shows the frame of fn's Go

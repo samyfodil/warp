@@ -258,3 +258,65 @@ objs`))
 		t.Error("a plain object answered")
 	}
 }
+
+// A fast constructor's variant answers its calls from machine code and its RawFunc its constructs,
+// a job the variant queues runs with its argument as the RawFunc's does, the frames a raw body enters
+// show in the stack traces of the calls it makes in them, and its end leaves the frames it did not,
+// returning or throwing.
+func TestFastConstructorJobsAndFrames(t *testing.T) {
+	r := newRT(t)
+	job := must(t)(r.RunString(`globalThis.seen = []; (function (x) { seen.push(x) })`))
+	fast := 0
+	mk := must(t)(r.NewFastConstructor("mk", func(c FastCall) (Raw, bool) {
+		x, ok := c.Arg(0).Number()
+		if !ok || !r.TryQueueJobWith(job, c.Arg(0)) {
+			return Raw{}, false
+		}
+		fast++
+		return NumberRaw(2 * x), true
+	}, func(c RawCall) (Raw, error) {
+		if !c.NewTarget().IsUndefined() {
+			return Raw{}, nil
+		}
+		if err := r.QueueJobWith(job, c.Lend(c.Arg(0))); err != nil {
+			return Raw{}, err
+		}
+		x, err := c.ToNumber(c.Arg(0))
+		return NumberRaw(2 * x), err
+	}))
+	outer, inner := r.FrameSite("outer", "lib.js", 3, 4), r.FrameSite("inner", "lib.js", 5, 6)
+	framed := must(t)(r.NewRawFunction("framed", func(c RawCall) (Raw, error) {
+		c.EnterFrame(outer, Raw{})
+		c.EnterFrame(inner, Raw{})
+		res, err := c.Call(c.Arg(0), Raw{})
+		if err != nil || c.ToBoolean(c.Arg(1)) {
+			return res, err
+		}
+		c.LeaveFrame()
+		c.LeaveFrame()
+		return res, nil
+	}))
+	if err := r.Set("mk", mk); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Set("framed", framed); err != nil {
+		t.Fatal(err)
+	}
+	got := must(t)(r.RunString(`function sum() { let s = 0; for (let i = 0; i < 100; i++) s += mk(i); return s }
+		const out = [sum(), typeof new mk(1), typeof mk.prototype];
+		const depth = () => new Error().stack.split("\n").length, d = depth();
+		const st = () => { const s = new Error().stack, i = s.indexOf("at inner (lib.js:5:6)"); return i > 0 && i < s.indexOf("at outer (lib.js:3:4)") };
+		out.push(framed(st, false), framed(st, true), depth() === d);
+		try { framed(() => { throw new Error("x") }, false) } catch (e) { out.push(e.message) }
+		out.push(depth() === d);
+		out.join("|")`)).String()
+	if want := "9900|object|object|true|true|true|x|true"; got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	if got := must(t)(r.RunString(`seen.length + ":" + seen.every((x, i) => x === i)`)).String(); got != "100:true" {
+		t.Errorf("jobs: %s", got)
+	}
+	if fast == 0 {
+		t.Error("the fast variant answered no call")
+	}
+}

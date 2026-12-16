@@ -2375,13 +2375,13 @@ func (r *Runtime) newConstructor(name string, fn Func, kind body) (Value, error)
 	case lentBody:
 		h = r.lentHostFunc(fn, true)
 	}
-	return r.newHostConstructor(name, h, noHandler)
+	return r.newHostConstructor(name, h, nil, noHandler)
 }
 
-// newHostConstructor makes h the constructor name.
-func (r *Runtime) newHostConstructor(name string, h jsruntime.HostFunc, noHandler bool) (Value, error) {
+// newHostConstructor makes h the constructor name, with fast its calls' fast variant when not nil.
+func (r *Runtime) newHostConstructor(name string, h jsruntime.HostFunc, fast jsruntime.FastHostFunc, noHandler bool) (Value, error) {
 	mark := r.vm.HostFuncCount()
-	f, err := r.vm.DefineHostFunc(h)
+	f, err := r.vm.DefineFastHostFunc(h, fast)
 	if err != nil {
 		return Value{}, r.convertErr(err)
 	}
