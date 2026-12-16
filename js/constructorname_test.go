@@ -16,6 +16,10 @@ func TestConstructorName(t *testing.T) {
 		{`Object.create({ constructor: function Named() {} })`, "Named"},
 		{`Object.create(Object.defineProperty({}, "constructor", { get() { throw new Error("ran"); } }))`, "Object"},
 		{`new Proxy({}, {})`, "Object"},
+		// A class's prototype is a prototype map to V8, named by its chain (node's frame of
+		// P.prototype.m() is "Tag.m"), not by its parent's constructor.
+		{`class E {}; class P extends E {}; Object.defineProperty(P.prototype, Symbol.toStringTag, { value: "Tag" }); P.prototype`, "Tag"},
+		{`class E2 {}; class Q extends E2 {}; Q.prototype`, "E2"},
 	} {
 		v, err := r.RunString(c.src)
 		if err != nil {

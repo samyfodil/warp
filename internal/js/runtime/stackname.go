@@ -302,7 +302,10 @@ func (vm *VM) SetClassName(proto value.Value, name string) error {
 // prototype, or the one v kept when its prototype changed (keptCtorKey): an instance of a function
 // whose prototype a script replaced is named by the chain. An instance of a derived class is named by
 // the chain too, as V8 skips the map's constructor of an object its base made for another new.target
-// (!new_target_is_base). A generator object is its generator function's, whatever its prototype.
+// (!new_target_is_base). A function's prototype object (one that keeps initialCtorKey itself) is named
+// by the chain, as V8 skips the map's constructor of a prototype map: a class's prototype by its own
+// @@toStringTag, not by its parent's constructor. A generator object is its generator function's,
+// whatever its prototype.
 func (vm *VM) constructorName(v value.Value) string {
 	if v.IsObjectLike() && !vm.isProxyObject(v.Ref()) {
 		if c := vm.objInternal(v.Ref()); c != 0 && vm.mem.Cell(mem.Ref(c)).Tag == value.TagGenerator {
@@ -313,9 +316,13 @@ func (vm *VM) constructorName(v value.Value) string {
 		if vm.hasPrivateSlot(v.Ref(), iterHelperUnderlyingKey) || vm.hasPrivateSlot(v.Ref(), iterWrapUnderlyingKey) {
 			return "Iterator" // V8 makes an iterator helper and Iterator.from's wrapper with %Iterator% as their constructor
 		}
-		c, _, ok := vm.privateSlot(v.Ref(), keptCtorKey)
-		if p := vm.readU32(v.Ref(), value.ObjProtoOff); !ok && p != 0 {
-			c, _, ok = vm.privateSlot(p, initialCtorKey)
+		var c value.Value
+		var ok bool
+		if !vm.hasPrivateSlot(v.Ref(), initialCtorKey) {
+			c, _, ok = vm.privateSlot(v.Ref(), keptCtorKey)
+			if p := vm.readU32(v.Ref(), value.ObjProtoOff); !ok && p != 0 {
+				c, _, ok = vm.privateSlot(p, initialCtorKey)
+			}
 		}
 		switch {
 		case !ok:
