@@ -2654,6 +2654,17 @@ func (r *Runtime) NoSideEffectsToString(v Value) string {
 // code), its script's name, and its 1-based line and column (0 when unknown).
 type StackFrame = jsruntime.StackFrame
 
+// IncumbentGlobal is the global object of the context whose code is running: that of the innermost
+// JS function on the stack, or of its script for top-level code, the running context's with none
+// (V8's Isolate::GetIncumbentContext). A host function, which runs in the context it was made in,
+// learns from it which context called it.
+func (r *Runtime) IncumbentGlobal() (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	return r.wrap(r.vm.IncumbentGlobal())
+}
+
 // CurrentStack is the JS call stack now, innermost frame first, at most limit frames (V8's
 // StackTrace::CurrentStackTrace).
 func (r *Runtime) CurrentStack(limit int) []StackFrame {

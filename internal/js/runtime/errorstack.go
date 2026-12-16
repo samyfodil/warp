@@ -733,6 +733,31 @@ func (vm *VM) CurrentStack(limit int) []StackFrame {
 	return out
 }
 
+// IncumbentGlobal is the global object of the realm whose code is running: the realm of the
+// innermost JS frame's function, or of its script for top-level code, as V8's
+// Isolate::GetIncumbentContext is the context of the script that called into the host. With no JS
+// frame, it is the running realm's.
+func (vm *VM) IncumbentGlobal() value.Value {
+	g := vm.globalObj
+	if vm.realmsByGlobal != nil {
+		vm.walkStack(func(f traceFrame) bool {
+			if f.flags&frameBuiltin != 0 || f.fn&hostFrameBit != 0 || int(f.fn) >= len(vm.fnMid) {
+				return true
+			}
+			if f.fnObj.IsFunction() {
+				g = vm.functionRealmOrCurrent(f.fnObj)
+			} else if m := vm.modules[vm.fnRefMid(f.fn)]; vm.realmsByGlobal[m.scopeObj] != nil {
+				g = m.scopeObj
+			}
+			return false
+		})
+	}
+	if g == 0 {
+		return value.Undefined
+	}
+	return value.NewObject(g)
+}
+
 // scriptDisplayName is how a frame names the script it is in. The engine's own anonymous units
 // (eval code, new Function, ShadowRealm evaluate, an unnamed Script) show as V8's "<anonymous>".
 // resourceName is the name m's frames report.
