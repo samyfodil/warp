@@ -48,7 +48,7 @@ const warnSize = 1e6
 // observeMod is internal/perf/observe.
 type observeMod struct {
 	kBuffer, kDispatch, kMaybeBuffer, kDeprecatedFields, kSkipThrow js.Value
-	ctor, proto, listCtor, listProto, supported                      js.Value
+	ctor, proto, listCtor, listProto, supported                     js.Value
 	// The module's own methods, which a lookup that finds them runs as Go.
 	maybeBufferFn, dispatchFn, takeRecordsFn, disconnectFn js.Value
 	immediateFn, fullFn, sorter                            js.Value

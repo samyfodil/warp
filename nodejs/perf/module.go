@@ -24,6 +24,10 @@ func init() {
 		{"internal/perf/utils", (*mod).utilsExports},
 		{"internal/perf/performance_entry", (*mod).entryExports},
 		{"internal/perf/observe", (*mod).observeExports},
+		{"internal/perf/usertiming", (*mod).timingExports},
+		{"internal/perf/nodetiming", (*mod).nodeTimingEntry},
+		{"internal/perf/performance", (*mod).performanceExports},
+		{"perf_hooks", (*mod).hooksExports},
 	} {
 		load := m.load
 		builtin.RegisterInternal(m.id, func(r *js.Runtime, module js.Value) error {
@@ -51,15 +55,19 @@ type mod struct {
 	sites sites
 
 	null, inspectCustom, toStringTag, emptyObject, objectProto js.Value
-	inspect, hasOwn, objectFreeze, arraySort, safeMap js.Value
-	lazyDOMException, process                        js.Value
-	binding, milestones, observerCounts, now         js.Value
-	objectTemplate                                   *js.ObjectTemplate // { name, entryType, startTime, duration }
-	nodeObjectTemplate                               *js.ObjectTemplate // and detail
+	inspect, hasOwn, objectFreeze, arraySort, safeMap          js.Value
+	lazyDOMException, process                                  js.Value
+	binding, milestones, observerCounts, now                   js.Value
+	objectTemplate                                             *js.ObjectTemplate // { name, entryType, startTime, duration }
+	nodeObjectTemplate                                         *js.ObjectTemplate // and detail
 
-	utils    js.Value
-	entry    *entryMod
-	observer *observeMod
+	utils      js.Value
+	entry      *entryMod
+	observer   *observeMod
+	ut         *timingMod
+	nodeTiming js.Value
+	perf       *perfMod
+	hooks      js.Value
 }
 
 func modOf(r *js.Runtime) (*mod, error) {

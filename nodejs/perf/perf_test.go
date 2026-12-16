@@ -34,3 +34,11 @@ func TestObserve(t *testing.T) {
 	nodetest.Check(t, "testdata/perf_observe.js", internals("perfInternals",
 		"utils", "internal/perf/utils", "entries", "internal/perf/performance_entry", "observe", "internal/perf/observe"))
 }
+
+// perf_hooks, internal/perf/performance, usertiming and nodetiming: the exports, the Performance
+// object, marks and measures, the node timing entry and the buffer-full event, and the frames of their
+// throws.
+func TestTiming(t *testing.T) {
+	nodetest.Check(t, "testdata/perf_timing.js", internals("perfInternals",
+		"usertiming", "internal/perf/usertiming", "entries", "internal/perf/performance_entry", "observe", "internal/perf/observe"))
+}

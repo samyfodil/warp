@@ -1,0 +1,238 @@
+perf_hooks Performance,PerformanceEntry,PerformanceMark,PerformanceMeasure,PerformanceObserver,PerformanceObserverEntryList,PerformanceResourceTiming,monitorEventLoopDelay,createHistogram,performance,constants
+  Performance function Performance 0 own:length/name/prototype ctor:true proto:constructor{value=fn:Performance,writable=true,enumerable=false,configurable=true}/clearMarks{value=fn:clearMarks,writable=true,enumerable=true,configurable=true}/clearMeasures{value=fn:clearMeasures,writable=true,enumerable=true,configurable=true}/clearResourceTimings{value=fn:clearResourceTimings,writable=true,enumerable=true,configurable=true}/getEntries{value=fn:getEntries,writable=true,enumerable=true,configurable=true}/getEntriesByName{value=fn:getEntriesByName,writable=true,enumerable=true,configurable=true}/getEntriesByType{value=fn:getEntriesByType,writable=true,enumerable=true,configurable=true}/mark{value=fn:mark,writable=true,enumerable=true,configurable=true}/measure{value=fn:measure,writable=true,enumerable=true,configurable=true}/now{value=fn:now,writable=true,enumerable=true,configurable=true}/setResourceTimingBufferSize{value=fn:setResourceTimingBufferSize,writable=true,enumerable=true,configurable=true}/timeOrigin{get=fn:get timeOrigin,set=undefined,enumerable=true,configurable=true}/toJSON{value=fn:toJSON,writable=true,enumerable=true,configurable=true}/eventLoopUtilization{value=fn:eventLoopUtilization,writable=true,enumerable=false,configurable=true}/nodeTiming{value=object,writable=true,enumerable=false,configurable=true}/markResourceTiming{value=fn:markResourceTiming,writable=true,enumerable=false,configurable=true}/timerify{value=fn:timerify,writable=true,enumerable=false,configurable=true}/onresourcetimingbufferfull{get=fn:get onresourcetimingbufferfull,set=fn:set onresourcetimingbufferfull,enumerable=true,configurable=true}/Symbol(nodejs.util.inspect.custom){value=fn:[nodejs.util.inspect.custom],writable=true,enumerable=false,configurable=true}/Symbol(Symbol.toStringTag){value=Performance,writable=false,enumerable=false,configurable=true} parent:EventTarget
+  PerformanceEntry function PerformanceEntry 0 own:length/name/prototype ctor:true proto:constructor{value=fn:PerformanceEntry,writable=true,enumerable=false,configurable=true}/name{get=fn:get name,set=undefined,enumerable=true,configurable=true}/entryType{get=fn:get entryType,set=undefined,enumerable=true,configurable=true}/startTime{get=fn:get startTime,set=undefined,enumerable=true,configurable=true}/duration{get=fn:get duration,set=undefined,enumerable=true,configurable=true}/toJSON{value=fn:toJSON,writable=true,enumerable=true,configurable=true}/Symbol(nodejs.util.inspect.custom){value=fn:[nodejs.util.inspect.custom],writable=true,enumerable=false,configurable=true} parent:Object
+  PerformanceMark function PerformanceMark 1 own:length/name/prototype ctor:true proto:constructor{value=fn:PerformanceMark,writable=true,enumerable=false,configurable=true}/detail{get=fn:get detail,set=undefined,enumerable=true,configurable=true}/toJSON{value=fn:toJSON,writable=true,enumerable=false,configurable=true}/Symbol(Symbol.toStringTag){value=PerformanceMark,writable=false,enumerable=false,configurable=true} parent:PerformanceEntry
+  PerformanceMeasure function PerformanceMeasure 0 own:length/name/prototype ctor:true proto:constructor{value=fn:PerformanceMeasure,writable=true,enumerable=false,configurable=true}/detail{get=fn:get detail,set=undefined,enumerable=true,configurable=true}/toJSON{value=fn:toJSON,writable=true,enumerable=false,configurable=true}/Symbol(Symbol.toStringTag){value=PerformanceMeasure,writable=false,enumerable=false,configurable=true} parent:PerformanceEntry
+  PerformanceObserver function PerformanceObserver 1 own:length/name/prototype/supportedEntryTypes ctor:true proto:constructor{value=fn:PerformanceObserver,writable=true,enumerable=false,configurable=true}/observe{value=fn:observe,writable=true,enumerable=true,configurable=true}/disconnect{value=fn:disconnect,writable=true,enumerable=true,configurable=true}/takeRecords{value=fn:takeRecords,writable=true,enumerable=true,configurable=true}/Symbol(kMaybeBuffer){value=fn:[kMaybeBuffer],writable=true,enumerable=false,configurable=true}/Symbol(kDispatch){value=fn:[kDispatch],writable=true,enumerable=false,configurable=true}/Symbol(nodejs.util.inspect.custom){value=fn:[nodejs.util.inspect.custom],writable=true,enumerable=false,configurable=true}/Symbol(Symbol.toStringTag){value=PerformanceObserver,writable=false,enumerable=false,configurable=true} parent:Object
+  PerformanceObserverEntryList function PerformanceObserverEntryList 0 own:length/name/prototype ctor:true proto:constructor{value=fn:PerformanceObserverEntryList,writable=true,enumerable=false,configurable=true}/getEntries{value=fn:getEntries,writable=true,enumerable=true,configurable=true}/getEntriesByType{value=fn:getEntriesByType,writable=true,enumerable=true,configurable=true}/getEntriesByName{value=fn:getEntriesByName,writable=true,enumerable=true,configurable=true}/Symbol(nodejs.util.inspect.custom){value=fn:[nodejs.util.inspect.custom],writable=true,enumerable=false,configurable=true}/Symbol(Symbol.toStringTag){value=PerformanceObserverEntryList,writable=false,enumerable=false,configurable=true} parent:Object
+  PerformanceResourceTiming function PerformanceResourceTiming 0 own:length/name/prototype ctor:true proto:constructor{value=fn:PerformanceResourceTiming,writable=true,enumerable=false,configurable=true}/name{get=fn:get name,set=undefined,enumerable=false,configurable=true}/startTime{get=fn:get startTime,set=undefined,enumerable=false,configurable=true}/duration{get=fn:get duration,set=undefined,enumerable=false,configurable=true}/initiatorType{get=fn:get initiatorType,set=undefined,enumerable=true,configurable=true}/workerStart{get=fn:get workerStart,set=undefined,enumerable=true,configurable=true}/redirectStart{get=fn:get redirectStart,set=undefined,enumerable=true,configurable=true}/redirectEnd{get=fn:get redirectEnd,set=undefined,enumerable=true,configurable=true}/fetchStart{get=fn:get fetchStart,set=undefined,enumerable=true,configurable=true}/domainLookupStart{get=fn:get domainLookupStart,set=undefined,enumerable=true,configurable=true}/domainLookupEnd{get=fn:get domainLookupEnd,set=undefined,enumerable=true,configurable=true}/connectStart{get=fn:get connectStart,set=undefined,enumerable=true,configurable=true}/connectEnd{get=fn:get connectEnd,set=undefined,enumerable=true,configurable=true}/secureConnectionStart{get=fn:get secureConnectionStart,set=undefined,enumerable=true,configurable=true}/nextHopProtocol{get=fn:get nextHopProtocol,set=undefined,enumerable=true,configurable=true}/requestStart{get=fn:get requestStart,set=undefined,enumerable=true,configurable=true}/responseStart{get=fn:get responseStart,set=undefined,enumerable=true,configurable=true}/responseEnd{get=fn:get responseEnd,set=undefined,enumerable=true,configurable=true}/encodedBodySize{get=fn:get encodedBodySize,set=undefined,enumerable=true,configurable=true}/decodedBodySize{get=fn:get decodedBodySize,set=undefined,enumerable=true,configurable=true}/transferSize{get=fn:get transferSize,set=undefined,enumerable=true,configurable=true}/deliveryType{get=fn:get deliveryType,set=undefined,enumerable=true,configurable=true}/responseStatus{get=fn:get responseStatus,set=undefined,enumerable=true,configurable=true}/toJSON{value=fn:toJSON,writable=true,enumerable=true,configurable=true}/Symbol(Symbol.toStringTag){value=PerformanceResourceTiming,writable=false,enumerable=false,configurable=true} parent:PerformanceEntry
+  monitorEventLoopDelay function monitorEventLoopDelay 0 own:length/name/prototype ctor:true proto:constructor{value=fn:monitorEventLoopDelay,writable=true,enumerable=false,configurable=true} parent:Object
+  createHistogram function createHistogram 0 own:length/name/prototype ctor:true proto:constructor{value=fn:createHistogram,writable=true,enumerable=false,configurable=true} parent:Object
+constants value=object,writable=false,enumerable=true,configurable=false NODE_PERFORMANCE_GC_MAJOR,NODE_PERFORMANCE_GC_MINOR,NODE_PERFORMANCE_GC_INCREMENTAL,NODE_PERFORMANCE_GC_WEAKCB,NODE_PERFORMANCE_GC_FLAGS_NO,NODE_PERFORMANCE_GC_FLAGS_CONSTRUCT_RETAINED,NODE_PERFORMANCE_GC_FLAGS_FORCED,NODE_PERFORMANCE_GC_FLAGS_SYNCHRONOUS_PHANTOM_PROCESSING,NODE_PERFORMANCE_GC_FLAGS_ALL_AVAILABLE_GARBAGE,NODE_PERFORMANCE_GC_FLAGS_ALL_EXTERNAL_MEMORY,NODE_PERFORMANCE_GC_FLAGS_SCHEDULE_IDLE
+usertiming PerformanceMark,PerformanceMeasure,clearMarkTimings,mark,measure
+  PerformanceMark function PerformanceMark 1 own:length/name/prototype ctor:true proto:constructor{value=fn:PerformanceMark,writable=true,enumerable=false,configurable=true}/detail{get=fn:get detail,set=undefined,enumerable=true,configurable=true}/toJSON{value=fn:toJSON,writable=true,enumerable=false,configurable=true}/Symbol(Symbol.toStringTag){value=PerformanceMark,writable=false,enumerable=false,configurable=true} parent:PerformanceEntry
+  PerformanceMeasure function PerformanceMeasure 0 own:length/name/prototype ctor:true proto:constructor{value=fn:PerformanceMeasure,writable=true,enumerable=false,configurable=true}/detail{get=fn:get detail,set=undefined,enumerable=true,configurable=true}/toJSON{value=fn:toJSON,writable=true,enumerable=false,configurable=true}/Symbol(Symbol.toStringTag){value=PerformanceMeasure,writable=false,enumerable=false,configurable=true} parent:PerformanceEntry
+  clearMarkTimings function clearMarkTimings 1 own:length/name/prototype ctor:true proto:constructor{value=fn:clearMarkTimings,writable=true,enumerable=false,configurable=true} parent:Object
+  mark function mark 2 own:length/name/prototype ctor:true proto:constructor{value=fn:mark,writable=true,enumerable=false,configurable=true} parent:Object
+  measure function measure 3 own:length/name/prototype ctor:true proto:constructor{value=fn:measure,writable=true,enumerable=false,configurable=true} parent:Object
+same true true true true true
+new Performance TypeError [ERR_ILLEGAL_CONSTRUCTOR]: Illegal constructor | ERR_ILLEGAL_CONSTRUCTOR | TypeError | new Performance (node:internal/perf/performance:53:11) | <anonymous>
+Performance() TypeError: Class constructor Performance cannot be invoked without 'new' | undefined | TypeError | <anonymous>
+perf own Symbol(kEvents),Symbol(events.maxEventTargetListeners),Symbol(events.maxEventTargetListenersWarned),Symbol(kHandlers),Symbol(performance)
+perf chain true true [object Performance]
+now number true true true
+timeOrigin number true
+nodeTiming true PerformanceNodeTiming
+json nodeTiming,timeOrigin,eventLoopUtilization idle,active,utilization
+inspect ok Performance {
+  nodeTiming: PerformanceNodeTiming {
+    name: 'node',
+    entryType: 'node',
+    startTime: N,
+    duration: N,
+    nodeStart: N,
+    vNStart: N,
+    bootstrapComplete: N,
+    environment: N,
+    loopStart: N,
+    loopExit: N,
+    idleTime: N
+  },
+  timeOrigin: N
+}
+inspect depth 0 ok Performance [Object]
+inspect nested ok { a: { b: [Performance] } }
+clearMarks on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of Performance. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | Object.clearMarks (node:internal/perf/performance:71:5) | <anonymous>
+clearMeasures on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of Performance. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | Object.clearMeasures (node:internal/perf/performance:80:5) | <anonymous>
+clearResourceTimings on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of Performance. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | Object.clearResourceTimings (node:internal/perf/performance:88:5) | <anonymous>
+getEntries on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of Performance. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | Object.getEntries (node:internal/perf/performance:96:5) | <anonymous>
+getEntriesByName on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of Performance. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | Object.getEntriesByName (node:internal/perf/performance:101:5) | <anonymous>
+getEntriesByType on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of Performance. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | Object.getEntriesByType (node:internal/perf/performance:113:5) | <anonymous>
+mark on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of Performance. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | Object.mark (node:internal/perf/performance:122:5) | <anonymous>
+measure on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of Performance. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | Object.measure (node:internal/perf/performance:130:5) | <anonymous>
+now on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of Performance. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | Object.now (node:internal/perf/performance:138:5) | <anonymous>
+setResourceTimingBufferSize on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of Performance. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | Object.setResourceTimingBufferSize (node:internal/perf/performance:143:5) | <anonymous>
+toJSON on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of Performance. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | Object.toJSON (node:internal/perf/performance:158:5) | <anonymous>
+timeOrigin on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of Performance. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | get timeOrigin (node:internal/perf/performance:153:5) | Reflect.get | <anonymous>
+now on proto TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of Performance. Received an instance of Performance | ERR_INVALID_ARG_TYPE | TypeError | Performance.now (node:internal/perf/performance:138:5) | <anonymous>
+now on undefined TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of Performance. Received undefined | ERR_INVALID_ARG_TYPE | TypeError | now (node:internal/perf/performance:138:5) | <anonymous>
+getEntriesByName() TypeError [ERR_MISSING_ARGS]: The "name" argument must be specified | ERR_MISSING_ARGS | TypeError | Performance.getEntriesByName (node:internal/perf/performance:103:13) | <anonymous>
+getEntriesByType() TypeError [ERR_MISSING_ARGS]: The "type" argument must be specified | ERR_MISSING_ARGS | TypeError | Performance.getEntriesByType (node:internal/perf/performance:115:13) | <anonymous>
+mark() TypeError [ERR_MISSING_ARGS]: The "name" argument must be specified | ERR_MISSING_ARGS | TypeError | Performance.mark (node:internal/perf/performance:124:13) | <anonymous>
+measure() TypeError [ERR_MISSING_ARGS]: The "name" argument must be specified | ERR_MISSING_ARGS | TypeError | Performance.measure (node:internal/perf/performance:132:13) | <anonymous>
+setResourceTimingBufferSize() TypeError [ERR_MISSING_ARGS]: The "maxSize" argument must be specified | ERR_MISSING_ARGS | TypeError | Performance.setResourceTimingBufferSize (node:internal/perf/performance:145:13) | <anonymous>
+setResourceTimingBufferSize sym TypeError: Cannot convert a Symbol value to a number | undefined | TypeError | convertToInt (node:internal/webidl:140:11) | Performance.setResourceTimingBufferSize (node:internal/perf/performance:148:15) | <anonymous>
+setResourceTimingBufferSize -1 ok undefined
+handler get=fn:get onresourcetimingbufferfull,set=fn:set onresourcetimingbufferfull,enumerable=true,configurable=true null
+mark a true true PerformanceMark a mark 4 0 null
+mark own Symbol(PerformanceEntry.Name),Symbol(PerformanceEntry.EntryType),Symbol(PerformanceEntry.StartTime),Symbol(PerformanceEntry.Duration),Symbol(kDetail) [object PerformanceMark]
+mark now n>=0 0 null
+mark json {"name":"a","entryType":"mark","startTime":4,"duration":0,"detail":null} name,entryType,startTime,duration,detail
+inspect mark ok PerformanceMark {
+  name: 'b',
+  entryType: 'mark',
+  startTime: 5,
+  duration: 0,
+  detail: { x: [Array] }
+}
+inspect mark depth ok [ [ [PerformanceMark] ] ]
+new mark true PerformanceMark d mark 1 0 {"z":1} 0
+mark detail null ok PerformanceMark e mark 2 0 null
+mark detail map ok Map(1) { 1 => 2 }
+mark detail fn DataCloneError: () => {} could not be cloned. | 25 | DataCloneError | new DOMException (node:internal/per_context/domexception:53:5) | structuredClone (node:internal/worker/js_transferable:126:26) | new PerformanceMark (node:internal/perf/usertiming:88:7) | mark (node:internal/perf/usertiming:168:16) | Performance.mark (node:internal/perf/performance:126:12) | <anonymous>
+mark detail sym DataCloneError: Symbol(s) could not be cloned. | 25 | DataCloneError | new DOMException (node:internal/per_context/domexception:53:5) | structuredClone (node:internal/worker/js_transferable:126:26) | new PerformanceMark (node:internal/perf/usertiming:88:7) | mark (node:internal/perf/usertiming:168:16) | Performance.mark (node:internal/perf/performance:126:12) | <anonymous>
+new PerformanceMark() TypeError [ERR_MISSING_ARGS]: The "name" argument must be specified | ERR_MISSING_ARGS | TypeError | new PerformanceMark (node:internal/perf/usertiming:72:13) | <anonymous>
+PerformanceMark() TypeError: Class constructor PerformanceMark cannot be invoked without 'new' | undefined | TypeError | <anonymous>
+mark nodeStart TypeError [ERR_INVALID_ARG_VALUE]: The argument 'name' is invalid. Received 'nodeStart' | ERR_INVALID_ARG_VALUE | TypeError | new PerformanceMark (node:internal/perf/usertiming:76:13) | mark (node:internal/perf/usertiming:168:16) | Performance.mark (node:internal/perf/performance:126:12) | <anonymous>
+mark loopExit TypeError [ERR_INVALID_ARG_VALUE]: The argument 'name' is invalid. Received 'loopExit' | ERR_INVALID_ARG_VALUE | TypeError | new PerformanceMark (node:internal/perf/usertiming:76:13) | <anonymous>
+mark options num TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received type number (5) | ERR_INVALID_ARG_TYPE | TypeError | new PerformanceMark (node:internal/perf/usertiming:78:7) | mark (node:internal/perf/usertiming:168:16) | Performance.mark (node:internal/perf/performance:126:12) | <anonymous>
+mark options str TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received type string ('str') | ERR_INVALID_ARG_TYPE | TypeError | new PerformanceMark (node:internal/perf/usertiming:78:7) | mark (node:internal/perf/usertiming:168:16) | Performance.mark (node:internal/perf/performance:126:12) | <anonymous>
+mark startTime str TypeError [ERR_INVALID_ARG_TYPE]: The "startTime" argument must be of type number. Received type string ('5') | ERR_INVALID_ARG_TYPE | TypeError | new PerformanceMark (node:internal/perf/usertiming:81:5) | mark (node:internal/perf/usertiming:168:16) | Performance.mark (node:internal/perf/performance:126:12) | <anonymous>
+mark startTime -1 TypeError [ERR_PERFORMANCE_INVALID_TIMESTAMP]: -1 is not a valid timestamp | ERR_PERFORMANCE_INVALID_TIMESTAMP | TypeError | new PerformanceMark (node:internal/perf/usertiming:83:13) | mark (node:internal/perf/usertiming:168:16) | Performance.mark (node:internal/perf/performance:126:12) | <anonymous>
+mark startTime NaN ok PerformanceMark g mark NaN 0 null
+mark name obj ok PerformanceMark obj mark 1 0 null
+mark name sym TypeError: Cannot convert a Symbol value to a string | undefined | TypeError | new PerformanceMark (node:internal/perf/usertiming:74:5) | mark (node:internal/perf/usertiming:168:16) | Performance.mark (node:internal/perf/performance:126:12) | <anonymous>
+mark name throws Error: boom | undefined | Error | Object.toString | new PerformanceMark (node:internal/perf/usertiming:74:5) | mark (node:internal/perf/usertiming:168:16) | Performance.mark (node:internal/perf/performance:126:12) | <anonymous>
+mark startTime throws Error: st | undefined | Error | <anonymous> | new PerformanceMark (node:internal/perf/usertiming:80:30) | mark (node:internal/perf/usertiming:168:16) | Performance.mark (node:internal/perf/performance:126:12) | <anonymous>
+mark detail throws Error: dt | undefined | Error | <anonymous> | new PerformanceMark (node:internal/perf/usertiming:86:25) | mark (node:internal/perf/usertiming:168:16) | Performance.mark (node:internal/perf/performance:126:12) | <anonymous>
+mark options null ok h
+mark options undefined ok h
+mark options fn TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received function  | ERR_INVALID_ARG_TYPE | TypeError | new PerformanceMark (node:internal/perf/usertiming:78:7) | mark (node:internal/perf/usertiming:168:16) | Performance.mark (node:internal/perf/performance:126:12) | <anonymous>
+detail on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceMark. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | get detail (node:internal/perf/usertiming:96:5) | Reflect.get | <anonymous>
+detail on proto TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceMark. Received an instance of PerformanceMark | ERR_INVALID_ARG_TYPE | TypeError | get detail (node:internal/perf/usertiming:96:5) | <anonymous>
+mark toJSON on {} ok {
+  name: undefined,
+  entryType: undefined,
+  startTime: undefined,
+  duration: undefined,
+  detail: undefined
+}
+mark toJSON inherited TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceEntry. Received an instance of PerformanceMark | ERR_INVALID_ARG_TYPE | TypeError | get name (node:internal/perf/performance_entry:52:5) | PerformanceMark.toJSON (node:internal/perf/usertiming:102:18) | <anonymous>
+subclass ok Sub sub mark 3 0 null true [object PerformanceMark]
+new PerformanceMeasure TypeError [ERR_ILLEGAL_CONSTRUCTOR]: Illegal constructor | ERR_ILLEGAL_CONSTRUCTOR | TypeError | new PerformanceMeasure (node:internal/perf/usertiming:129:13) | <anonymous>
+new PerformanceMeasure sym TypeError [ERR_ILLEGAL_CONSTRUCTOR]: Illegal constructor | ERR_ILLEGAL_CONSTRUCTOR | TypeError | new PerformanceMeasure (node:internal/perf/usertiming:129:13) | <anonymous>
+PerformanceMeasure() TypeError: Class constructor PerformanceMeasure cannot be invoked without 'new' | undefined | TypeError | <anonymous>
+measure detail on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceMeasure. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | get detail (node:internal/perf/usertiming:136:5) | Reflect.get | <anonymous>
+measure toJSON on {} ok {
+  name: undefined,
+  entryType: undefined,
+  startTime: undefined,
+  duration: undefined,
+  detail: undefined
+}
+measure s e ok PerformanceMeasure m1 measure 10 15 null
+measure s ok m2 10 n>=0 null
+measure none ok m3 0 n>=0 null
+measure opts start end ok PerformanceMeasure m4 measure 10 15 {"k":1}
+measure opts start duration ok PerformanceMeasure m5 measure 5 7 null
+measure opts end duration ok PerformanceMeasure m6 measure 20 5 null
+measure opts duration ok m7 0 n>=0 null
+measure opts start ok m7b 10 n>=0 null
+measure opts end ok PerformanceMeasure m7c measure 0 30 null
+measure opts all TypeError [ERR_PERFORMANCE_MEASURE_INVALID_OPTIONS]: Must not have options.start, options.end, and options.duration specified | ERR_PERFORMANCE_MEASURE_INVALID_OPTIONS | TypeError | calculateStartDuration (node:internal/perf/usertiming:195:13) | measure (node:internal/perf/usertiming:230:7) | Performance.measure (node:internal/perf/performance:134:12) | <anonymous>
+measure opts endMark TypeError [ERR_PERFORMANCE_MEASURE_INVALID_OPTIONS]: endMark must not be specified | ERR_PERFORMANCE_MEASURE_INVALID_OPTIONS | TypeError | calculateStartDuration (node:internal/perf/usertiming:186:13) | measure (node:internal/perf/usertiming:230:7) | Performance.measure (node:internal/perf/performance:134:12) | <anonymous>
+measure opts empty endMark ok PerformanceMeasure m9b measure 0 25 null
+measure missing mark SyntaxError: The "nope" performance mark has not been set | 12 | SyntaxError | getMark (node:internal/perf/usertiming:65:11) | calculateStartDuration (node:internal/perf/usertiming:212:13) | measure (node:internal/perf/usertiming:230:7) | Performance.measure (node:internal/perf/performance:134:12) | <anonymous>
+measure missing end SyntaxError: The "nope" performance mark has not been set | 12 | SyntaxError | getMark (node:internal/perf/usertiming:65:11) | calculateStartDuration (node:internal/perf/usertiming:202:11) | measure (node:internal/perf/usertiming:230:7) | Performance.measure (node:internal/perf/performance:134:12) | <anonymous>
+measure num start ok m12 0 n>=0 null
+measure end neg TypeError [ERR_PERFORMANCE_INVALID_TIMESTAMP]: -1 is not a valid timestamp | ERR_PERFORMANCE_INVALID_TIMESTAMP | TypeError | getMark (node:internal/perf/usertiming:57:13) | calculateStartDuration (node:internal/perf/usertiming:202:11) | measure (node:internal/perf/usertiming:230:7) | Performance.measure (node:internal/perf/performance:134:12) | <anonymous>
+measure end num ok PerformanceMeasure m14 measure 10 30 null
+measure start neg TypeError [ERR_PERFORMANCE_INVALID_TIMESTAMP]: -2 is not a valid timestamp | ERR_PERFORMANCE_INVALID_TIMESTAMP | TypeError | getMark (node:internal/perf/usertiming:57:13) | calculateStartDuration (node:internal/perf/usertiming:214:13) | measure (node:internal/perf/usertiming:230:7) | Performance.measure (node:internal/perf/performance:134:12) | <anonymous>
+measure duration neg TypeError [ERR_PERFORMANCE_INVALID_TIMESTAMP]: -3 is not a valid timestamp | ERR_PERFORMANCE_INVALID_TIMESTAMP | TypeError | getMark (node:internal/perf/usertiming:57:13) | calculateStartDuration (node:internal/perf/usertiming:206:28) | measure (node:internal/perf/usertiming:230:7) | Performance.measure (node:internal/perf/performance:134:12) | <anonymous>
+measure nodeStart ok number
+measure loopExit ok PerformanceMeasure m15b measure -1 26 null
+measure name num TypeError [ERR_INVALID_ARG_TYPE]: The "name" argument must be of type string. Received type number (5) | ERR_INVALID_ARG_TYPE | TypeError | measure (node:internal/perf/usertiming:226:3) | Performance.measure (node:internal/perf/performance:134:12) | <anonymous>
+measure start obj ok PerformanceMeasure m16 measure 10 15 null
+measure detail fn DataCloneError: () => 1 could not be cloned. | 25 | DataCloneError | new DOMException (node:internal/per_context/domexception:53:5) | structuredClone (node:internal/worker/js_transferable:126:26) | measure (node:internal/perf/usertiming:232:29) | Performance.measure (node:internal/perf/performance:134:12) | <anonymous>
+measure str detail ok m18 10 n>=0 null
+measure opts null ok m19 0 n>=0 null
+measure start throws Error: g | undefined | Error | <anonymous> | calculateStartDuration (node:internal/perf/usertiming:181:8) | measure (node:internal/perf/usertiming:230:7) | Performance.measure (node:internal/perf/performance:134:12) | <anonymous>
+measure mark throws Error: ts | undefined | Error | Object.toString | getMark (node:internal/perf/usertiming:60:3) | calculateStartDuration (node:internal/perf/usertiming:214:13) | measure (node:internal/perf/usertiming:230:7) | Performance.measure (node:internal/perf/performance:134:12) | <anonymous>
+measure detail throws Error: dt | undefined | Error | <anonymous> | measure (node:internal/perf/usertiming:231:37) | Performance.measure (node:internal/perf/performance:134:12) | <anonymous>
+measure end str ok PerformanceMeasure m21c measure 25 -15 null
+measure start bool ok m21d 0 n>=0 null
+entries measure:m15b,measure:m3,measure:m7,measure:m7c,measure:m9b,measure:m12,measure:m19,measure:m21d,measure:m5,mark:s,measure:m1,measure:m2,measure:m4,measure:m7b,measure:m14,measure:m16,measure:m18,measure:m6,mark:e,measure:m21c
+byType m15b,m3,m7,m7c,m9b,m12,m19,m21d,m5,m1,m2,m4,m7b,m14,m16,m18,m6,m21c 0
+byName 1 0 1 1
+byName sym TypeError: Cannot convert a Symbol value to a string | undefined | TypeError | Performance.getEntriesByName (node:internal/perf/performance:105:5) | <anonymous>
+byName type sym TypeError: Cannot convert a Symbol value to a string | undefined | TypeError | Performance.getEntriesByName (node:internal/perf/performance:107:7) | <anonymous>
+byType sym TypeError: Cannot convert a Symbol value to a string | undefined | TypeError | Performance.getEntriesByType (node:internal/perf/performance:117:5) | <anonymous>
+clearMarks nodeStart TypeError [ERR_INVALID_ARG_VALUE]: The argument 'name' is invalid. Received 'nodeStart' | ERR_INVALID_ARG_VALUE | TypeError | clearMarkTimings (node:internal/perf/usertiming:243:13) | Performance.clearMarks (node:internal/perf/performance:75:5) | <anonymous>
+clearMarks sym TypeError: Cannot convert a Symbol value to a string | undefined | TypeError | Performance.clearMarks (node:internal/perf/performance:73:7) | <anonymous>
+clearMeasures sym TypeError: Cannot convert a Symbol value to a string | undefined | TypeError | Performance.clearMeasures (node:internal/perf/performance:82:7) | <anonymous>
+measure after clear SyntaxError: The "s" performance mark has not been set | 12 | SyntaxError | getMark (node:internal/perf/usertiming:65:11) | calculateStartDuration (node:internal/perf/usertiming:212:13) | measure (node:internal/perf/usertiming:230:7) | Performance.measure (node:internal/perf/performance:134:12) | <anonymous>
+measures m15b,m3,m7,m7c,m9b,m12,m19,m21d,m5,m2,m4,m7b,m14,m16,m18,m6,m21c
+after clear 0
+measure own Symbol(PerformanceEntry.Name),Symbol(PerformanceEntry.EntryType),Symbol(PerformanceEntry.StartTime),Symbol(PerformanceEntry.Duration),Symbol(kDetail) [object PerformanceMeasure] true
+inspect measure ok PerformanceMeasure {
+  name: 'mm',
+  entryType: 'measure',
+  startTime: 1,
+  duration: 2,
+  detail: [ 1 ]
+}
+measure json {"name":"mm","entryType":"measure","startTime":1,"duration":2,"detail":[1]}
+ut.mark ok PerformanceMark ut mark 1 0 null
+ut.mark none ok PerformanceMark undefined mark N 0 null
+ut.measure ok PerformanceMeasure utm measure 1 0 null
+ut.measure opts ok 1
+ut.clearMarkTimings TypeError [ERR_INVALID_ARG_VALUE]: The argument 'name' is invalid. Received 'bootstrapComplete' | ERR_INVALID_ARG_VALUE | TypeError | Object.clearMarkTimings (node:internal/perf/usertiming:243:13) | <anonymous>
+ut.measure cleared SyntaxError: The "ut" performance mark has not been set | 12 | SyntaxError | getMark (node:internal/perf/usertiming:65:11) | calculateStartDuration (node:internal/perf/usertiming:212:13) | Object.measure (node:internal/perf/usertiming:230:7) | <anonymous>
+buffered mark:ut,measure:utm,measure:utm2,mark:undefined
+observed measure:o2,mark:o1
+buffered o1
+uncaught cb | PerformanceObserver.<anonymous> | [kDispatch] (node:internal/perf/observe:354:19) | Immediate.<anonymous> (node:internal/perf/observe:130:25)
+nt own name{value=node,writable=false,enumerable=true,configurable=true}/entryType{value=node,writable=false,enumerable=true,configurable=true}/startTime{value=0,writable=false,enumerable=true,configurable=true}/duration{get=fn:now,set=undefined,enumerable=true,configurable=true}/nodeStart{get=fn:get,set=undefined,enumerable=true,configurable=true}/v8Start{get=fn:get,set=undefined,enumerable=true,configurable=true}/environment{get=fn:get,set=undefined,enumerable=true,configurable=true}/loopStart{get=fn:get,set=undefined,enumerable=true,configurable=true}/loopExit{get=fn:get,set=undefined,enumerable=true,configurable=true}/bootstrapComplete{get=fn:get,set=undefined,enumerable=true,configurable=true}/idleTime{get=fn:loopIdleTime,set=undefined,enumerable=true,configurable=true}/uvMetricsInfo{get=fn:get,set=undefined,enumerable=true,configurable=true}
+nt proto constructor{value=fn:PerformanceNodeTiming,writable=true,enumerable=false,configurable=true}/toJSON{value=fn:toJSON,writable=true,enumerable=false,configurable=true}/Symbol(nodejs.util.inspect.custom){value=fn:[nodejs.util.inspect.custom],writable=true,enumerable=false,configurable=true}
+nt chain true true [object Object]
+nt ctor function PerformanceNodeTiming 0 own:length/name/prototype ctor:true proto:constructor{value=fn:PerformanceNodeTiming,writable=true,enumerable=false,configurable=true}/toJSON{value=fn:toJSON,writable=true,enumerable=false,configurable=true}/Symbol(nodejs.util.inspect.custom){value=fn:[nodejs.util.inspect.custom],writable=true,enumerable=false,configurable=true} parent:PerformanceEntry
+nt name node
+nt entryType node
+nt startTime n>=0
+nt duration n>=0
+nt nodeStart n>=0
+nt v8Start n>=0
+nt environment n>=0
+nt loopStart n>=0
+nt loopExit -1
+nt bootstrapComplete n>=0
+nt idleTime n>=0
+nt uv loopCount,events,eventsWaiting n>=0,n>=0,n>=0 true
+nt json name,entryType,startTime,duration,nodeStart,v8Start,bootstrapComplete,environment,loopStart,loopExit,idleTime "node" 0
+nt inspect ok PerformanceNodeTiming {
+  name: 'node',
+  entryType: 'node',
+  startTime: N,
+  duration: N,
+  nodeStart: N,
+  vNStart: N,
+  bootstrapComplete: N,
+  environment: N,
+  loopStart: N,
+  loopExit: N,
+  idleTime: N
+}
+nt inspect depth ok [ [PerformanceNodeTiming] ]
+nt getter on {} ok n>=0
+nt name via entry TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceEntry. Received an instance of PerformanceNodeTiming | ERR_INVALID_ARG_TYPE | TypeError | get name (node:internal/perf/performance_entry:52:5) | Reflect.get | <anonymous>
+nt toJSON on {} ok {
+  name: 'node',
+  entryType: 'node',
+  startTime: undefined,
+  duration: undefined,
+  nodeStart: undefined,
+  v8Start: undefined,
+  bootstrapComplete: undefined,
+  environment: undefined,
+  loopStart: undefined,
+  loopExit: undefined,
+  idleTime: undefined
+}
+nt toJSON on null TypeError: Cannot read properties of null (reading 'startTime') | undefined | TypeError | toJSON (node:internal/perf/nodetiming:158:23) | <anonymous>
+nt new ok name,entryType,startTime,duration,nodeStart,v8Start,environment,loopStart,loopExit,bootstrapComplete,idleTime,uvMetricsInfo node n>=0
+nt call TypeError: Class constructor PerformanceNodeTiming cannot be invoked without 'new' | undefined | TypeError | <anonymous>
+handler set function
+events resourcetimingbufferfull true true Event false false / handler resourcetimingbufferfull / resourcetimingbufferfull true true Event false false / handler resourcetimingbufferfull
+resources r1,r2,r3
+resources r2,r3
+done
