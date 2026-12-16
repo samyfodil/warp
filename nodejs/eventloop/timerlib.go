@@ -7,6 +7,7 @@ import (
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	"github.com/samyfodil/warp/nodejs/util"
 )
 
 // The modules internal/timers and timers in Go, over timerlists.go: Timeout, Immediate and
@@ -591,14 +592,6 @@ func (t *Timers) setupTimers() error {
 			return err
 		}
 	}
-	util, err := builtin.Require(r, "internal/util")
-	if err != nil {
-		return err
-	}
-	deprecate, err := util.Get("deprecate")
-	if err != nil {
-		return err
-	}
 	for _, d := range []struct {
 		export, name, msg, code string
 		fn                      js.Func
@@ -619,7 +612,7 @@ func (t *Timers) setupTimers() error {
 		if err != nil {
 			return err
 		}
-		wrapped, err := deprecate.Call(js.Value{}, fn, t.str(d.msg), t.str(d.code))
+		wrapped, err := util.Deprecate(r, fn, t.str(d.msg), t.str(d.code))
 		if err != nil {
 			return err
 		}

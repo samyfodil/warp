@@ -7,6 +7,7 @@ import (
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	"github.com/samyfodil/warp/nodejs/util"
 )
 
 // async_hooks (lib/async_hooks.js) in Go: AsyncHook and createHook over internal/async_hooks, and
@@ -161,15 +162,7 @@ func loadAsyncHooks(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	functionBind = functionBind.Keep()
-	util, err := builtin.Require(r, "internal/util")
-	if err != nil {
-		return err
-	}
-	deprecate, err := util.Get("deprecate")
-	if err != nil {
-		return err
-	}
-	dep := &boundDeprecation{fn: deprecate.Keep()}
+	dep := &boundDeprecation{}
 	if dep.msg, err = r.ToValue("The asyncResource property on bound functions is deprecated"); err != nil {
 		return err
 	}
@@ -511,9 +504,9 @@ func loadAsyncHooks(r *js.Runtime, module js.Value) error {
 	return module.Set("exports", exports)
 }
 
-// boundDeprecation is util.deprecate and the message and code it wraps a bound function's
-// asyncResource accessor with.
-type boundDeprecation struct{ fn, msg, code js.Value }
+// boundDeprecation is the message and code deprecate wraps a bound function's asyncResource accessor
+// with.
+type boundDeprecation struct{ msg, code js.Value }
 
 // bindResource is AsyncResource.prototype.bind(fn, thisArg) on resource: a function calling fn in
 // resource's scope, with this its own (thisArg undefined) or thisArg, fn's length, and the deprecated
@@ -573,10 +566,10 @@ func (loop *EventLoop) bindResource(h *asyncHooks, resource, fn, thisArg, functi
 	if err != nil {
 		return undefined, err
 	}
-	if get, err = dep.fn.Call(undefined, get, dep.msg, dep.code); err != nil {
+	if get, err = util.Deprecate(r, get, dep.msg, dep.code); err != nil {
 		return undefined, err
 	}
-	if set, err = dep.fn.Call(undefined, set, dep.msg, dep.code); err != nil {
+	if set, err = util.Deprecate(r, set, dep.msg, dep.code); err != nil {
 		return undefined, err
 	}
 	if err := bound.DefineAccessorProperty("asyncResource", get, set, true, true); err != nil {

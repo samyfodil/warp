@@ -8,18 +8,37 @@ import (
 
 type stateKey struct{}
 
+// ExperimentalWarnings is internal/util's experimentalWarnings, the Set of the features warned on.
+func ExperimentalWarnings(r *js.Runtime) (js.Value, error) {
+	if s, ok := r.Data(stateKey{}).(js.Value); ok {
+		return s, nil
+	}
+	s, err := r.NewSet()
+	if err != nil {
+		return js.Value{}, err
+	}
+	s = s.Keep()
+	r.SetData(stateKey{}, s)
+	return s, nil
+}
+
 // Experimental is node's emitExperimentalWarning: process.emitWarning("<feature> is an experimental
 // feature and might change at any time", "ExperimentalWarning"), once per feature per runtime.
 func Experimental(r *js.Runtime, feature string) error {
-	seen, _ := r.Data(stateKey{}).(map[string]bool)
-	if seen == nil {
-		seen = map[string]bool{}
-		r.SetData(stateKey{}, seen)
+	seen, err := ExperimentalWarnings(r)
+	if err != nil {
+		return err
 	}
-	if seen[feature] {
-		return nil
+	name, err := r.ToValue(feature)
+	if err != nil {
+		return err
 	}
-	seen[feature] = true
+	if has, err := seen.SetHas(name); err != nil || has {
+		return err
+	}
+	if err := seen.SetAdd(name); err != nil {
+		return err
+	}
 	process, err := require.Require(r, "process")
 	if err != nil {
 		return err
