@@ -1,0 +1,102 @@
+keys blue,green,white,red,gray,clear,reset,hasColors,shouldColorize,refresh,yellow
+export blue value="",writable=true,enumerable=true,configurable=true ""
+export green value="",writable=true,enumerable=true,configurable=true ""
+export white value="",writable=true,enumerable=true,configurable=true ""
+export red value="",writable=true,enumerable=true,configurable=true ""
+export gray value="",writable=true,enumerable=true,configurable=true ""
+export clear value="",writable=true,enumerable=true,configurable=true ""
+export reset value="",writable=true,enumerable=true,configurable=true ""
+export hasColors value=false,writable=true,enumerable=true,configurable=true false
+export shouldColorize value=fn:shouldColorize,writable=true,enumerable=true,configurable=true function shouldColorize 1 own:length/name ctor:false
+export refresh value=fn:refresh,writable=true,enumerable=true,configurable=true function refresh 0 own:length/name ctor:false
+export yellow value="",writable=true,enumerable=true,configurable=true ""
+proto true true
+codes blue="" green="" white="" yellow="" red="" gray="" clear="" reset="" hasColors=false
+should undefined ok undefined
+should null ok undefined
+should empty ok undefined
+should isTTY 0 ok 0
+should isTTY empty ok ""
+should isTTY NaN ok NaN
+should isTTY null ok null
+should isTTY false ok false
+should isTTY yes ok true
+should isTTY true ok true
+should isTTY 1n ok true
+should depth not fn ok true
+should depth null ok true
+getColorDepth false 0
+should depth 8 ok true
+getColorDepth false 0
+should depth 2 ok false
+getColorDepth false 0
+should depth 3 ok true
+getColorDepth false 0
+should depth "3" ok true
+getColorDepth false 0
+should depth "x" ok false
+getColorDepth false 0
+should depth 2n ok false
+getColorDepth false 0
+should depth 3n ok true
+getColorDepth false 0
+should depth NaN ok false
+getColorDepth false 0
+depth valueOf
+should depth obj ok true
+should string ok undefined
+should number ok undefined
+should true ok undefined
+should symbol ok undefined
+should function ok undefined
+should tty fn ok true
+should no args ok undefined
+should this ok true
+isTTY get
+should getter isTTY ok true
+getColorDepth get
+getColorDepth get
+should getter depth ok true
+should isTTY throws Error: tty | <anonymous> | Object.shouldColorize (node:internal/util/colors:22:18) | <anonymous>
+should depth throws Error: depth | Object.getColorDepth | Object.shouldColorize (node:internal/util/colors:24:16) | <anonymous>
+should depth getter throws Error: dg | <anonymous> | Object.shouldColorize (node:internal/util/colors:23:21) | <anonymous>
+getColorDepth false 0
+should depth symbol TypeError: Cannot convert a Symbol value to a number | Object.shouldColorize (node:internal/util/colors:24:32) | <anonymous>
+getColorDepth false 0
+should depth valueOf throws Error: vo | Object.valueOf | Object.shouldColorize (node:internal/util/colors:24:32) | <anonymous>
+proxy get isTTY
+proxy get getColorDepth
+should proxy ok true
+force "0" ok "false,false"
+force "1" ok "true,true"
+force "2" ok "true,true"
+force "3" ok "true,true"
+force "" ok "true,true"
+force "true" ok "true,true"
+force "false" ok "false,false"
+force "x" ok "false,false"
+force depth not called ok true
+getColorDepth false 0
+force deleted ok false
+patched true true 1
+refresh patched ok undefined
+codes blue="\u001b[34m" green="\u001b[32m" white="\u001b[39m" yellow="\u001b[33m" red="\u001b[31m" gray="\u001b[90m" clear="\u001bc" reset="\u001b[0m" hasColors=true
+keys after blue,green,white,red,gray,clear,reset,hasColors,shouldColorize,refresh,yellow
+refresh off ok undefined
+codes blue="" green="" white="" yellow="" red="" gray="" clear="" reset="" hasColors=false
+refresh not function TypeError: module.exports.shouldColorize is not a function | Object.refresh (node:internal/util/colors:27:24) | <anonymous>
+refresh throws Error: sc | colors.shouldColorize | Object.refresh (node:internal/util/colors:27:24) | <anonymous>
+refresh read only TypeError: Cannot assign to read only property 'gray' of object '#<Object>' | Object.refresh (node:internal/util/colors:33:27) | <anonymous>
+codes blue="\u001b[34m" green="\u001b[32m" white="\u001b[39m" yellow="\u001b[33m" red="\u001b[31m" gray="G" clear="" reset="" hasColors=false
+hasColors set true
+refresh setter ok undefined
+refresh unbound ok undefined
+codes blue="" green="" white="" yellow="" red="" gray="" clear="" reset="" hasColors=false
+refresh force 1 ok undefined
+codes blue="\u001b[34m" green="\u001b[32m" white="\u001b[39m" yellow="\u001b[33m" red="\u001b[31m" gray="\u001b[90m" clear="\u001bc" reset="\u001b[0m" hasColors=true
+refresh force 3 ok undefined
+codes blue="\u001b[34m" green="\u001b[32m" white="\u001b[39m" yellow="\u001b[33m" red="\u001b[31m" gray="\u001b[90m" clear="\u001bc" reset="\u001b[0m" hasColors=true
+refresh back ok undefined
+codes blue="" green="" white="" yellow="" red="" gray="" clear="" reset="" hasColors=false
+new shouldColorize TypeError: colors.shouldColorize is not a constructor | <anonymous>
+new refresh TypeError: colors.refresh is not a constructor | <anonymous>
