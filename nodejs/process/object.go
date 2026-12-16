@@ -275,7 +275,8 @@ func (p *proc) build() error {
 	b.data("features", p.features(b), false, true, false)
 	p.uncaught(b)
 	w := &warnings{r: r, process: o}
-	b.jsMethod("emitWarning", "emitWarning", 4, w.emitWarning)
+	w.emit = b.jsMethod("emitWarning", "emitWarning", 4, w.emitWarning).Keep()
+	r.SetData(warningsKey{}, w)
 	p.ticks(b)
 	p.sourceMaps(b)
 	b.jsMethod("getBuiltinModule", "getBuiltinModule", 1, p.getBuiltinModule)
