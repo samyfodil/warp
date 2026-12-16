@@ -3085,6 +3085,11 @@ func (r *Runtime) Iterate(v Value) ([]Value, error) {
 	return r.arrayItems(arr.val())
 }
 
+// BreakLoop, returned by a ForOf or ForOfAt callback, ends the loop as `break` does: the iterator
+// is closed with a normal completion, so a throw from its return() propagates, and the loop returns
+// nil otherwise.
+var BreakLoop = jsruntime.ErrBreak
+
 // ForOf runs fn on each value an iterable yields, one after another as `for (const x of v)` does;
 // an error from fn stops the loop and closes the iterator.
 func (r *Runtime) ForOf(v Value, fn func(item Value) error) error {

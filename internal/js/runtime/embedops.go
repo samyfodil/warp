@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"math/big"
 	"slices"
 
@@ -445,11 +446,18 @@ func (vm *VM) ForOfMoving(v value.Value, atIter, atNext, atClose uint32, fn func
 		}
 		if err := fn(x); err != nil {
 			vm.moveHostFrameTo(atClose)
+			if errors.Is(err, ErrBreak) {
+				return vm.iterClose(iter)
+			}
 			vm.iterCloseThrowCompletion(iter)
 			return err
 		}
 	}
 }
+
+// ErrBreak, returned by a ForOf callback, ends the loop as `break` does: the iterator is closed with
+// a normal completion, so a throw from its return() propagates.
+var ErrBreak = errors.New("break")
 
 // moveHostFrameTo is MoveHostFrame for a site that is not zero.
 func (vm *VM) moveHostFrameTo(site uint32) {
@@ -566,6 +574,32 @@ func (vm *VM) OwnPropertyNames(o value.Value, filter PropertyFilter, skipIndices
 		out = append(out, k)
 	}
 	return out, nil
+}
+
+// OwnPropertyDescriptor is V8's Object::GetOwnPropertyDescriptor: the complete descriptor object of
+// o's own property key (a proxy's from its getOwnPropertyDescriptor trap, checked against its
+// target), or undefined when o has none. key goes through ToPropertyKey.
+func (vm *VM) OwnPropertyDescriptor(o, key value.Value) (value.Value, error) {
+	if !o.IsObjectLike() {
+		return value.Undefined, vm.throwType("OwnPropertyDescriptor on a primitive")
+	}
+	keyRef, err := vm.propKeyOf(key)
+	if err != nil {
+		return value.Undefined, err
+	}
+	return vm.ownDescriptorResult(o.Ref(), keyRef)
+}
+
+// DescriptorFields reads a complete descriptor object OwnPropertyDescriptor made: its value, or its
+// get and set for an accessor, and its attributes.
+func (vm *VM) DescriptorFields(desc value.Value) (val, get, set value.Value, accessor, writable, enumerable, configurable bool) {
+	_, val = vm.descGet(desc, "value")
+	hasGet, g := vm.descGet(desc, "get")
+	hasSet, s := vm.descGet(desc, "set")
+	_, w := vm.descGet(desc, "writable")
+	_, e := vm.descGet(desc, "enumerable")
+	_, c := vm.descGet(desc, "configurable")
+	return val, g, s, hasGet || hasSet, vm.toBoolean(w), vm.toBoolean(e), vm.toBoolean(c)
 }
 
 // ordinaryOwnNames is OwnPropertyNames of an ordinary object (no internal cell, no namespace), whose
