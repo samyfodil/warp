@@ -4,9 +4,9 @@ package runtime
 // mechanism the VM already runs internally; none adds behavior of its own.
 
 import (
-	"encoding/binary"
 	"strings"
 	"time"
+	"unsafe"
 
 	"github.com/samyfodil/warp/internal/jitcore"
 	"github.com/samyfodil/warp/internal/mem"
@@ -309,7 +309,7 @@ func (vm *VM) FixedView(v value.Value) (flagsAt, base, n uint32, ok bool) {
 // nothing to look up, small enough to inline into the host's read. abData's rule holds for the slice.
 func (vm *VM) ViewBytes(flagsAt, base, n uint32) []byte {
 	m := vm.mem.Bytes()
-	if binary.NativeEndian.Uint32(m[flagsAt:])&value.ABDetached != 0 {
+	if *(*uint32)(unsafe.Pointer(&m[flagsAt]))&value.ABDetached != 0 { // the flags word, in place
 		return nil
 	}
 	return m[base : base+n : base+n]
