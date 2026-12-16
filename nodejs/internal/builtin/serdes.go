@@ -227,6 +227,9 @@ func serdesBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	if err := goutil.DropConstructor(serProto); err != nil {
+		return js.Value{}, err
+	}
 	for _, m := range serMethods {
 		fn := m.fn
 		f, err := r.NewMethod(m.name, 0, func(call js.FunctionCall) (js.Value, error) {
@@ -354,6 +357,9 @@ func serdesBinding(r *js.Runtime) (js.Value, error) {
 	}
 	desProto, err := des.Get("prototype")
 	if err != nil {
+		return js.Value{}, err
+	}
+	if err := goutil.DropConstructor(desProto); err != nil {
 		return js.Value{}, err
 	}
 	for _, m := range desMethods {

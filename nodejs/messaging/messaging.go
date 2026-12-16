@@ -1187,6 +1187,9 @@ func binding(r *js.Runtime) (js.Value, error) {
 	if b.proto, err = portCtor.Get("prototype"); err != nil {
 		return js.Value{}, err
 	}
+	if err := goutil.DropConstructor(b.proto); err != nil {
+		return js.Value{}, err
+	}
 	if err := b.proto.SetPrototype(handleProto); err != nil {
 		return js.Value{}, err
 	}

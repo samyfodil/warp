@@ -41,13 +41,15 @@ func SetContinuationFunc(r *js.Runtime, o js.Value, name string, set bool) error
 	return o.Set(name, f)
 }
 
-// ConstructorLast moves proto's constructor after the methods put on it, where V8 instantiating a
+// DropConstructor deletes the constructor of a prototype that has no other property yet, for
+// ConstructorLast to define after the methods. Deleting a property that is not an object's last takes
+// its shape away, so it goes before the methods, not after.
+func DropConstructor(proto js.Value) error { return proto.Delete("constructor") }
+
+// ConstructorLast defines proto's constructor after the methods put on it, where V8 instantiating a
 // FunctionTemplate puts it: its prototype template's properties first, constructor (writable,
-// configurable, not enumerable) last.
+// configurable, not enumerable) last. DropConstructor took the first one away.
 func ConstructorLast(proto, ctor js.Value) error {
-	if err := proto.Delete("constructor"); err != nil {
-		return err
-	}
 	return proto.DefineDataProperty("constructor", ctor, true, false, true)
 }
 

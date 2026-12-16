@@ -398,6 +398,9 @@ func handleClass(r *js.Runtime, o js.Value, name string, key any, newData func(j
 	if err != nil {
 		return err
 	}
+	if err := goutil.DropConstructor(proto); err != nil {
+		return err
+	}
 	for _, m := range methods {
 		if err := goutil.SetScopedFunc(r, proto, m.name, m.fn); err != nil {
 			return err

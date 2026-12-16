@@ -81,6 +81,9 @@ func streamClass(r *js.Runtime, name string, newCtx func(call js.FunctionCall) (
 	if err != nil {
 		return js.Value{}, err
 	}
+	if err := goutil.DropConstructor(proto); err != nil {
+		return js.Value{}, err
+	}
 	method := func(f func(s *stream, call js.FunctionCall) (js.Value, error)) js.Func {
 		return func(call js.FunctionCall) (js.Value, error) {
 			d, _ := r.HostData(call.This)

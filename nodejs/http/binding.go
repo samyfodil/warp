@@ -545,6 +545,9 @@ func parserBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	if err := goutil.DropConstructor(proto); err != nil {
+		return js.Value{}, err
+	}
 	if err := proto.SetPrototype(asyncProto); err != nil {
 		return js.Value{}, err
 	}
@@ -713,6 +716,9 @@ func parserBinding(r *js.Runtime) (js.Value, error) {
 	}
 	cproto, err := connCtor.Get("prototype")
 	if err != nil {
+		return js.Value{}, err
+	}
+	if err := goutil.DropConstructor(cproto); err != nil {
 		return js.Value{}, err
 	}
 	objects := func(list []*httpParser) (js.Value, error) {
