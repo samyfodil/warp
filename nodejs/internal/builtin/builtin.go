@@ -444,23 +444,9 @@ func init() {
 		}
 		return s.primordials.Get("ReflectApply")
 	}
-	// internalBinding('errors'): what lib/internal/errors.js needs from Go. newError builds an
-	// error the way every coded error of this port is built (errors.NewError: the code, the
-	// "Name [CODE]: message" toString and stack header).
+	// internalBinding('errors'): node's V8 error hooks and triggerUncaughtException.
 	RegisterBinding("errors", func(r *js.Runtime) (js.Value, error) {
 		o, err := r.NewObject()
-		if err != nil {
-			return js.Value{}, err
-		}
-		err = goutil.SetFunc(r, o, "newError", func(call js.FunctionCall) (js.Value, error) {
-			return errors.NewError(r, call.Argument(0), call.Argument(1).String(), "%s", call.Argument(2).String())
-		})
-		if err != nil {
-			return js.Value{}, err
-		}
-		err = goutil.SetFunc(r, o, "fixStack", func(call js.FunctionCall) (js.Value, error) {
-			return js.Value{}, errors.FixStack(r, call.Argument(0))
-		})
 		if err != nil {
 			return js.Value{}, err
 		}
