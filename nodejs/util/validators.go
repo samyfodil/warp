@@ -120,7 +120,7 @@ var vspecs = [numValidators]vspec{
 	ValidateUnion:            {"validateUnion", 3, false, false, 497, 8},
 	ValidateAbortSignal:      {"validateAbortSignal", 2, true, true, 446, 20},
 	ValidateLinkHeaderValue:  {"validateLinkHeaderValue", 1, true, false, 543, 14},
-	ValidateInternalField:    {"validateInternalField", 3, true, false, 530, 57},
+	ValidateInternalField:    {"validateInternalField", 3, true, true, 530, 57},
 	ValidateFiniteNumber:     {"validateFiniteNumber", 2, true, true, 589, 3},
 	CheckRangesOrGetDefault:  {"checkRangesOrGetDefault", 5, true, true, 601, 10},
 	validateLinkHeaderFormat: {"validateLinkHeaderFormat", 2, true, false, 519, 6},
@@ -520,6 +520,12 @@ func (m *validators) quick(id Validator, a *vargs) (q qres, ok bool) {
 		}
 		if f, ok := a[0].Number(); ok && !math.IsInf(f, 0) {
 			return qbool(!math.IsNaN(f)), true
+		}
+	case ValidateInternalField:
+		if a[0].IsObject() && !a[0].IsFunction() {
+			if has, ok := m.r.HasOwnProperty(a[0], a[1]); ok && has {
+				return q, true
+			}
 		}
 	case CheckRangesOrGetDefault:
 		if a[0].IsUndefined() {
