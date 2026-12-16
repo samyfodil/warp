@@ -786,14 +786,18 @@ const (
 	// TWO PASSES (pass 1: every f into a raw scratch buffer, holes = value.Missing; pass 2: reduce's h
 	// over the scratch), never building the array OBJECT. It folds only behind a run-time guard chain
 	// (fnMap===%Array.prototype.map%, %Array.prototype.reduce% pristine, a dense pristine-proto array,
-	// species pristine, f/h plain strict-or-arrow JS fns that cannot observe the elided array); ANY miss
-	// runs the REAL chain r=fnMap.call(a,[f]); r.reduce(h,init). The compiler emits it ONLY when h AND
-	// init are syntactically effect-free-and-value-stable (a function/arrow literal or a primitive
-	// literal) — the op evaluates all 5 operands up front, but the spec evaluates h/init AFTER the map
-	// call, so a side-effecting or map-mutable h/init would reorder. The op reads base..base+4 before
-	// writing base; the result folds → base. NOT lowerable (a loop over arbitrary JS): a function
+	// species pristine, f/h plain strict-or-arrow JS fns that cannot observe the elided array). R[A] is
+	// whether it folded; ANY miss leaves the frame alone for the REAL chain the compiler emits after it
+	// (r=fnMap.call(a,[f]); r.reduce(h,init)), which a JUMPIFTRUE on R[A] skips when it folded. C is the
+	// offsets from the op of that chain's map call (low byte) and reduce call (high byte): while pass 1
+	// runs, the frame stands at the map call, under an Array.map frame, and while pass 2 runs at the
+	// reduce call, under an Array.reduce frame, as the unfused chain's would. The compiler emits it ONLY
+	// when h AND init are syntactically effect-free-and-value-stable (a function/arrow literal or a
+	// primitive literal) — the op evaluates all 5 operands up front, but the spec evaluates h/init AFTER
+	// the map call, so a side-effecting or map-mutable h/init would reorder. The op reads base..base+4,
+	// then writes R[A] and, when it folded, base. NOT lowerable (a loop over arbitrary JS): a function
 	// containing it stays on the bytecode register VM tier, where the whole deforestation win lives.
-	OpMapReduce Op = 182 // A=dst=base B=base   R[base] = a.map(f).reduce(h,init)  intrinsic-guarded, frame [a, a.map, f, h, init]
+	OpMapReduce Op = 182 // A=folded B=base C=chain offsets   R[base] = a.map(f).reduce(h,init)  intrinsic-guarded, frame [a, a.map, f, h, init]
 
 	// OpForOfFastGuard is the entry-only runtime guard for the for-of→indexed-loop optimization
 	// OpForOfFastGuard is the entry-only runtime guard for the for-of to indexed-loop optimization.

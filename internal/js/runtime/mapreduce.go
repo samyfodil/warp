@@ -48,45 +48,37 @@ func (vm *VM) captureMapReduceRefs() {
 
 // mapReduceFold backs OpMapReduce — the `a.map(f).reduce(h,init)` fold. Over the frame [a, fnMap, f, h,
 // init]: `a` is the receiver, `fnMap` is the resolved a.map (R[base+1]), and f/h/init are the two callbacks
-// and the reduce seed. When every guard holds it runs the two-pass deforestation (mapReduceFused). ANY
-// guard miss runs the FULL FALLBACK — the real chain r = fnMap.call(a,[f]); r.reduce(h,init) — which
-// reproduces the unfused semantics verbatim (a monkeypatched map/reduce, a species override, a non-array
-// receiver, a non-foldable callback all land here with byte-identical results and error ordering). The
-// compiler emits OpMapReduce only when h AND init are syntactically effect-free-and-value-stable, so the
-// up-front evaluation of all five operands cannot reorder relative to the spec's evaluate-h/init-after-map.
-func (vm *VM) mapReduceFold(a, fnMap, f, h, init value.Value) (value.Value, error) {
-	if vm.mapReduceEligible(a, fnMap, f, h) {
-		internal := vm.objInternal(a.Ref())
-		length := int64(vm.readU32(internal, value.ElemLengthOff)) // one length snapshot, like hostArrayMap's seqLen
-		// Decline when the logical length outruns the dense storage. mapReduceFused sizes a scratch buffer
-		// by `length` on the Go heap, where the arena cap does not reach, and `length` can vastly exceed what
-		// the array holds (a 3-element array with `.length = 20000000` would allocate 20e6 x 16 B). The unfused
-		// chain already clamps (`physCap := min(n, maxDenseElems)`).
-		//
-		// Declining rather than shrinking the buffer: both passes index scratch[i] for i in [0, length), and
-		// clamping the loops to the dense cap would skip present sparse elements, which live in the named
-		// entries and which iterGetPresent does find. The full fallback below reproduces the unfused
-		// semantics verbatim, so a decline costs only the deforestation.
-		if cap := int64(vm.readU32(internal, value.ElemCapOff)); length <= cap {
-			return vm.mapReduceFused(a.Ref(), length, f, h, init)
-		}
+// and the reduce seed. When every guard holds it runs the two-pass deforestation (mapReduceFused) and
+// reports folded; on ANY guard miss it does nothing, and the real chain the compiler emits after the op
+// runs instead (a monkeypatched map/reduce, a species override, a non-array receiver, a non-foldable
+// callback). The compiler emits OpMapReduce only when h AND init are syntactically effect-free-and-value-
+// stable, so the up-front evaluation of all five operands cannot reorder relative to the spec's
+// evaluate-h/init-after-map.
+//
+// frame runs the op, and mapAt and reduceAt are the chain's map and reduce calls: a pass's callbacks
+// see their caller stand at the call it stands for.
+func (vm *VM) mapReduceFold(frame mem.Ref, mapAt, reduceAt int32, a, fnMap, f, h, init value.Value) (v value.Value, folded bool, err error) {
+	if !vm.mapReduceEligible(a, fnMap, f, h) {
+		return value.Undefined, false, nil
 	}
-	// FULL FALLBACK — the real chain, exactly as the unfused bytecode would run it (fnMap already
-	// resolved as a.map; h/init already evaluated, which is sound because the compiler restricted them
-	// to effect-free-and-value-stable expressions).
-	r, err := vm.call1(fnMap, a, f)
-	if err != nil {
-		return value.Undefined, err
+	internal := vm.objInternal(a.Ref())
+	length := int64(vm.readU32(internal, value.ElemLengthOff)) // one length snapshot, like hostArrayMap's seqLen
+	// Decline when the logical length outruns the dense storage. mapReduceFused sizes a scratch buffer
+	// by `length` on the Go heap, where the arena cap does not reach, and `length` can vastly exceed what
+	// the array holds (a 3-element array with `.length = 20000000` would allocate 20e6 x 16 B). The unfused
+	// chain already clamps (`physCap := min(n, maxDenseElems)`).
+	//
+	// Declining rather than shrinking the buffer: both passes index scratch[i] for i in [0, length), and
+	// clamping the loops to the dense cap would skip present sparse elements, which live in the named
+	// entries and which iterGetPresent does find. The real chain runs on a decline, so it costs only the
+	// deforestation.
+	if cap := int64(vm.readU32(internal, value.ElemCapOff)); length > cap {
+		return value.Undefined, false, nil
 	}
-	reduceKey, err := vm.internPropKey("reduce")
-	if err != nil {
-		return value.Undefined, err
-	}
-	red, err := vm.getMemberValue(r, reduceKey) // GetV: throws on a nullish r, boxes a primitive — exactly r.reduce
-	if err != nil {
-		return value.Undefined, err
-	}
-	return vm.call2(red, r, h, init)
+	ipFrame, ip := vm.callIPFrame, vm.callIP
+	v, err = vm.mapReduceFused(frame, mapAt, reduceAt, a.Ref(), length, f, h, init)
+	vm.callIPFrame, vm.callIP = ipFrame, ip
+	return v, true, err
 }
 
 // mapReduceEligible reports whether the exact deforestation fast path applies. The guard chain:
@@ -187,16 +179,22 @@ func (vm *VM) callbackFoldable(fn value.Value, maxParams uint16) bool {
 
 // mapReduceFused is the two-pass deforestation (see the file comment). length is the one snapshot taken
 // before either pass; scratch mirrors the intermediate array index-for-index (a hole = value.Missing).
-func (vm *VM) mapReduceFused(aRef uint32, length int64, f, h, init value.Value) (value.Value, error) {
+func (vm *VM) mapReduceFused(frame mem.Ref, mapAt, reduceAt int32, aRef uint32, length int64, f, h, init value.Value) (value.Value, error) {
 	vm.hostCallDepth++ // suppress GC for the whole fold + nested callbacks — scratch refs are not roots
-	defer func() { vm.hostCallDepth-- }()
+	acts := len(vm.hostActs)
+	defer func() {
+		vm.hostCallDepth--
+		vm.hostActs = vm.hostActs[:acts]
+	}()
 
 	aVal := vm.refValue(aRef)
 	scratch := make([]value.Value, length)
 
 	// PASS 1 — every f(a[i], i, a) left-to-right into scratch (a hole in a → a hole in scratch). This is
 	// hostArrayMap's loop verbatim (iterGetPresent + iterStepEl's mem-stack call window), storing into a
-	// raw Go buffer instead of CreateDataProperty into a JS array.
+	// raw Go buffer instead of CreateDataProperty into a JS array. f runs under the Array.map frame the
+	// real call would show, its caller at the map call.
+	vm.pushHostAct(vm.objInternal(vm.arrayMapRef), aVal, false)
 	for i := int64(0); i < length; i++ {
 		el, present, err := vm.iterGetPresent(aRef, i)
 		if err != nil {
@@ -206,25 +204,29 @@ func (vm *VM) mapReduceFused(aRef uint32, length int64, f, h, init value.Value) 
 			scratch[i] = value.Missing(0)
 			continue
 		}
+		vm.callIPFrame, vm.callIP = frame, mapAt
 		r, err := vm.iterStepEl(f, value.Undefined, aRef, i, el)
 		if err != nil {
 			return value.Undefined, err
 		}
 		scratch[i] = r
 	}
+	vm.hostActs = vm.hostActs[:acts]
 
 	// PASS 2 — reduce's h over scratch (init is always present: the fold only fires for the 2-arg reduce),
 	// skipping holes, exactly hostArrayReduce — but the 4 callback args (acc, mappedValue, index, array)
 	// travel on the mem stack (like iterStepEl) rather than a fresh Go slice, so the fold ALSO elides the
 	// per-element 4-value argument allocation the unfused reduce pays. The 4th arg is the ORIGINAL a's ref,
 	// unobservable to h (its param-count guard proved h cannot read arg index 3), standing in for the
-	// elided intermediate array.
+	// elided intermediate array. h runs under the Array.reduce frame, its caller at the reduce call.
+	vm.pushHostAct(vm.objInternal(vm.arrayReduceRef), aVal, false)
 	acc := init
 	for i := int64(0); i < length; i++ {
 		v := scratch[i]
 		if v.IsMissing() {
 			continue
 		}
+		vm.callIPFrame, vm.callIP = frame, reduceAt
 		argFrame, ferr := vm.pushFrame(4)
 		if ferr != nil {
 			return value.Undefined, ferr

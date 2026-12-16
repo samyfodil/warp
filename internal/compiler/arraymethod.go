@@ -87,7 +87,7 @@ func (fc *funcCompiler) compileArrayMethodCall(n *ast.CallExpr, m *ast.MemberExp
 		}
 	}
 	jFast := fc.e.Emit(bytecode.OpJumpIfTrue, 0, g, 0)
-	fc.e.Emit(bytecode.OpGetProp, fn, this, fc.c.propNameConst(m.Key)) // the real [[Get]]
+	fc.emitMethodGet(fn, this, m) // the real [[Get]]
 	fc.e.PatchTarget(jFast, fc.here())
 	for _, a := range n.Args {
 		fc.compileExpr(a) // g+3 (cb), g+4 (thisArg / initialValue)
@@ -410,7 +410,7 @@ func (fc *funcCompiler) compileArrayMethodSpliced(n *ast.CallExpr, m *ast.Member
 	// The receiver is live again on this path; the method, then the arguments, go above it.
 	fc.reserveTo(this)
 	fn := fc.pushTemp()
-	fc.e.Emit(bytecode.OpGetProp, fn, this, fc.c.propNameConst(m.Key))
+	fc.emitMethodGet(fn, this, m)
 	for _, a := range n.Args {
 		fc.compileExpr(a)
 	}
@@ -673,7 +673,7 @@ func (fc *funcCompiler) compileArrayMethodNamedSplice(n *ast.CallExpr, m *ast.Me
 	// The receiver is live again on this path; the method, then the arguments, go above it.
 	fc.reserveTo(this)
 	fn := fc.pushTemp()
-	fc.e.Emit(bytecode.OpGetProp, fn, this, fc.c.propNameConst(m.Key))
+	fc.emitMethodGet(fn, this, m)
 	for _, a := range n.Args {
 		fc.compileExpr(a)
 	}
@@ -815,7 +815,7 @@ func (fc *funcCompiler) compileApplyCall(m *ast.MemberExpr, args []ast.Expr) uin
 	fn := fc.pushTemp() // base+1
 	// The method GET through the method-guard probe: a function receiver's `apply` is inherited from
 	// %Function.prototype%, which the object IC does not cover.
-	fc.emitMethodResolve(fn, base, m.Key, bytecode.MGFunctionApply, true)
+	fc.emitMethodResolve(fn, base, m, bytecode.MGFunctionApply, true)
 	t, arr := fc.compileExpr(args[0]), fc.compileExpr(args[1])
 	if t != base+2 || arr != base+3 {
 		fc.c.bail("apply fold: argument register mismatch")

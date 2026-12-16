@@ -381,6 +381,9 @@ func (vm *VM) directOp(frame mem.Ref, idx int, fn *bytecode.FuncProto, op byteco
 		}
 		vm.setReg(frame, a, v)
 	case bytecode.OpBuiltinFold:
+		if fn := vm.getReg(frame, b+1); !fn.IsFunction() {
+			return vm.notCallableError(fn, vm.siteOf(idx, ip))
+		}
 		args, top := vm.regArgs(frame, b+2, bytecode.BuiltinFoldRowOf(int(c)).Argc)
 		v, err := vm.builtinFold(vm.getReg(frame, b), vm.getReg(frame, b+1), args, int(c))
 		vm.boundArgs = vm.boundArgs[:top]
