@@ -25,7 +25,7 @@ const show = (v) => {
   return `${Object.getPrototypeOf(v) === null ? '[null] ' : ''}{${keys.map((k) => {
     const d = Object.getOwnPropertyDescriptor(v, k);
     const val = 'value' in d ? d.value : '<accessor>';
-    const s = val !== null && typeof val === 'object' && !(val instanceof URL) ? show(val) : clean(typeof val === 'string' ? JSON.stringify(val) : val);
+    const s = val !== null && typeof val === 'object' && !(val instanceof URL) ? show(val) : typeof val === 'string' ? JSON.stringify(clean(val)) : clean(val);
     return `${String(k)}${d.writable && d.enumerable && d.configurable ? '' : `(${+!!d.writable}${+!!d.enumerable}${+!!d.configurable})`}: ${s}`;
   }).join(', ')}}`;
 };

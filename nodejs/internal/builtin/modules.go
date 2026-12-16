@@ -197,18 +197,21 @@ func modulesBinding(r *js.Runtime) (js.Value, error) {
 			}
 		}
 	}
+	// nearestPath is the namespaced path getNearestParentPackageJSON(Type) start from, as node's.
 	nearestPath := func(v js.Value) string {
 		p := v.String()
-		if strings.HasSuffix(p, string(filepath.Separator)) {
+		trailing := strings.HasSuffix(p, string(filepath.Separator))
+		p = host.NamespacedPath(p)
+		if trailing {
 			// A trailing separator names the directory itself, which TraverseParent starts above.
-			return p + "."
+			return strings.TrimSuffix(p, string(filepath.Separator)) + string(filepath.Separator) + "."
 		}
 		return p
 	}
 	fns := map[string]js.Func{
-		// readPackageJSON(path, isESM, base, specifier).
+		// readPackageJSON(path, isESM, base, specifier): the config's path is the namespaced one.
 		"readPackageJSON": func(call js.FunctionCall) (js.Value, error) {
-			path := call.Argument(0).String()
+			path := host.NamespacedPath(call.Argument(0).String())
 			var specifier, base string
 			if call.Argument(1).ToBoolean() {
 				if b := call.Argument(2); b.IsString() {

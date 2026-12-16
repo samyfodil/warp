@@ -1,0 +1,50 @@
+exports read,readPackage,getNearestParentPackageJSON,getPackageScopeConfig,getPackageType,getPackageJSONURL,findPackageJSON read/1,readPackage/1,getNearestParentPackageJSON/1,getPackageScopeConfig/1,getPackageType/1,getPackageJSONURL/2,findPackageJSON/1
+read a ok [null] {name: "a", main: "lib/index.js", type: "module", imports: {#x: "./x.js"}, exports: {.: "./lib/index.js", ./sub: "./sub.js"}, exists: true, pjsonPath: "\\\\?\\<cwd>\\pj\\a\\package.json"}
+read b ok [null] {name: "b", type: "none", imports: "#plain", exports: "./main.js", exists: true, pjsonPath: "\\\\?\\<cwd>\\pj\\b\\package.json"}
+read missing ok [null] {type: "none", exists: false, pjsonPath: "<cwd>\\pj\\nope\\package.json"}
+read bad Error [ERR_INVALID_PACKAGE_CONFIG]: Invalid package config \\?\<cwd>\pj\bad\package.json. | Object.read (node:internal/modules/package_json_reader:110:33) | <anonymous>
+read bad esm Error [ERR_INVALID_PACKAGE_CONFIG]: Invalid package config \\?\<cwd>\pj\bad\package.json while importing "bad" from <cwd>\pj\c\src\x.js. | Object.read (node:internal/modules/package_json_reader:110:33) | <anonymous>
+read bad base string Error [ERR_INVALID_PACKAGE_CONFIG]: Invalid package config \\?\<cwd>\pj\bad\package.json. | Object.read (node:internal/modules/package_json_reader:110:33) | <anonymous>
+read null options TypeError [undefined]: Cannot destructure property 'base' of '(intermediate value)(intermediate value)(intermediate value)' as it is null. | Object.read (node:internal/modules/package_json_reader:107:27) | <anonymous>
+read options base throws Error [undefined]: base ts | Object.toString | Object.read (node:internal/modules/package_json_reader:113:35) | <anonymous>
+read options getter Error [undefined]: isESM getter | <anonymous> | Object.read (node:internal/modules/package_json_reader:107:44) | <anonymous>
+readPackage a ok [null] {name: "a", main: "lib/index.js", type: "module", imports: {#x: "./x.js"}, exports: {.: "./lib/index.js", ./sub: "./sub.js"}, exists: true, pjsonPath: "\\\\?\\<cwd>\\pj\\a\\package.json"}
+readPackage rel ok [null] {name: "ne", main: "./ne.js", type: "none", exists: true, pjsonPath: "\\\\?\\<cwd>\\pj\\ne\\package.json"}
+readPackage missing ok [null] {type: "none", exists: false, pjsonPath: "<cwd>\\pj\\a\\lib\\package.json"}
+readPackage bad Error [ERR_INVALID_PACKAGE_CONFIG]: Invalid package config \\?\<cwd>\pj\bad\package.json. | read (node:internal/modules/package_json_reader:110:33) | Object.readPackage (node:internal/modules/package_json_reader:135:10) | <anonymous>
+readPackage number TypeError [ERR_INVALID_ARG_TYPE]: The "paths[0]" argument must be of type string. Received type number (5) | Object.resolve (node:path:182:9) | Object.readPackage (node:internal/modules/package_json_reader:135:20) | <anonymous>
+nearest deep ok {data: [null] {name: "a", main: "lib/index.js", type: "module", imports: {#x: "./x.js"}, exports: {.: "./lib/index.js", ./sub: "./sub.js"}}, exists: true, path: "\\\\?\\<cwd>\\pj\\a\\package.json"}
+nearest c ok {data: [null] {name: "@s/p", type: "commonjs"}, exists: true, path: "\\\\?\\<cwd>\\pj\\c\\node_modules\\@s\\p\\package.json"}
+nearest bad Error [ERR_INVALID_PACKAGE_CONFIG]: Invalid package config \\?\<cwd>\pj\bad\package.json. | Object.getNearestParentPackageJSON (node:internal/modules/package_json_reader:145:33) | <anonymous>
+scope url ok [null] {name: "a", main: "lib/index.js", type: "module", imports: {#x: "./x.js"}, exports: {.: "./lib/index.js", ./sub: "./sub.js"}, exists: true, pjsonPath: "<cwd>\\pj\\a\\package.json"}
+scope href ok [null] {name: "b", type: "none", imports: "#plain", exports: "./main.js", exists: true, pjsonPath: "<cwd>\\pj\\b\\package.json"}
+scope dep ok [null] {name: "dep", main: "m.js", type: "none", exists: true, pjsonPath: "<cwd>\\pj\\c\\node_modules\\dep\\package.json"}
+scope bad Error [ERR_INVALID_PACKAGE_CONFIG]: Invalid package config <cwd>\pj\bad\package.json. | Object.getPackageScopeConfig (node:internal/modules/package_json_reader:160:33) | <anonymous>
+scope toString throws Error [undefined]: resolved ts | Object.toString | Object.getPackageScopeConfig (node:internal/modules/package_json_reader:160:58) | <anonymous>
+type a ok module
+type scoped ok commonjs
+type none ok none
+json url dep ok {packageJSONUrl: <cwdurl>/pj/c/node_modules/dep/package.json, packageJSONPath: "<cwd>\\pj\\c\\node_modules\\dep\\package.json", packageSubpath: "."}
+json url dep sub ok {packageJSONUrl: <cwdurl>/pj/c/node_modules/dep/package.json, packageJSONPath: "<cwd>\\pj\\c\\node_modules\\dep\\package.json", packageSubpath: "./a/b.js"}
+json url scoped ok {packageJSONUrl: <cwdurl>/pj/c/node_modules/@s/p/package.json, packageJSONPath: "<cwd>\\pj\\c\\node_modules\\@s\\p\\package.json", packageSubpath: "./sub"}
+json url self ok {packageJSONUrl: <cwdurl>/pj/a/package.json, packageJSONPath: "<cwd>\\pj\\a\\package.json", packageSubpath: "./sub"}
+json url self no exports Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'ne' imported from <cwd>\pj\ne\x.js | Object.getPackageJSONURL (node:internal/modules/package_json_reader:267:9) | <anonymous>
+json url invalid .x TypeError [ERR_INVALID_MODULE_SPECIFIER]: Invalid module ".x" is not a valid package name imported from <cwd>\pj\c\src\x.js | parsePackageName (node:internal/modules/package_json_reader:222:11) | Object.getPackageJSONURL (node:internal/modules/package_json_reader:233:53) | <anonymous>
+json url invalid @s TypeError [ERR_INVALID_MODULE_SPECIFIER]: Invalid module "@s" is not a valid package name imported from <cwd>\pj\c\src\x.js | parsePackageName (node:internal/modules/package_json_reader:222:11) | Object.getPackageJSONURL (node:internal/modules/package_json_reader:233:53) | <anonymous>
+json url invalid a%b TypeError [ERR_INVALID_MODULE_SPECIFIER]: Invalid module "a%b" is not a valid package name imported from <cwd>\pj\c\src\x.js | parsePackageName (node:internal/modules/package_json_reader:222:11) | Object.getPackageJSONURL (node:internal/modules/package_json_reader:233:53) | <anonymous>
+json url invalid a\b TypeError [ERR_INVALID_MODULE_SPECIFIER]: Invalid module "a\b" is not a valid package name imported from <cwd>\pj\c\src\x.js | parsePackageName (node:internal/modules/package_json_reader:222:11) | Object.getPackageJSONURL (node:internal/modules/package_json_reader:233:53) | <anonymous>
+json url invalid @s\x/y TypeError [ERR_INVALID_MODULE_SPECIFIER]: Invalid module "@s\x/y" is not a valid package name imported from <cwd>\pj\c\src\x.js | parsePackageName (node:internal/modules/package_json_reader:222:11) | Object.getPackageJSONURL (node:internal/modules/package_json_reader:233:53) | <anonymous>
+find none TypeError [ERR_MISSING_ARGS]: The "specifier" argument must be specified | Object.findPackageJSON (node:internal/modules/package_json_reader:278:11) | <anonymous>
+find symbol TypeError [ERR_INVALID_ARG_TYPE]: The "specifier" argument must be of type string. Received type symbol (Symbol(s)) | Object.findPackageJSON (node:internal/modules/package_json_reader:283:5) | <anonymous>
+find base number TypeError [ERR_INVALID_ARG_TYPE]: The "base" argument must be of type string. Received type number (5) | Object.findPackageJSON (node:internal/modules/package_json_reader:288:5) | <anonymous>
+find bare ok <cwd>\pj\c\node_modules\dep\package.json
+find bare url ok <cwd>\pj\c\node_modules\@s\p\package.json
+find relative ok \\?\<cwd>\pj\a\package.json
+find relative href ok \\?\<cwd>\pj\a\package.json
+find dir ok \\?\<cwd>\pj\a\package.json
+find absolute url ok \\?\<cwd>\pj\a\package.json
+find missing Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<cwd>\pj\a\nope.js' imported from <cwd>\pj\a\package.json | finalizeResolution (node:internal/modules/esm/resolve:275:11) | moduleResolve (node:internal/modules/esm/resolve:860:10) | defaultResolve (node:internal/modules/esm/resolve:984:11) | Object.findPackageJSON (node:internal/modules/package_json_reader:307:22) | <anonymous>
+find builtin TypeError [ERR_INVALID_URL_SCHEME]: The URL must be of scheme file | fileURLToPath (node:internal/url:1510:11) | Object.findPackageJSON (node:internal/modules/package_json_reader:316:43) | <anonymous>
+find object ok \\?\<cwd>\pj\a\package.json
+find base relative TypeError [ERR_INVALID_URL]: Invalid URL | new URL (node:internal/url:819:25) | Object.findPackageJSON (node:internal/modules/package_json_reader:289:63) | <anonymous>
+module.findPackageJSON ok <cwd>\pj\c\node_modules\dep\package.json
