@@ -72,11 +72,16 @@ func (m *parseArgsMod) checkOptionLikeValue(t *paToken) (js.Value, error) {
 			return js.Value{}, err
 		}
 		m.at(f, 81, 21)
-		raw, err := t.rawName.ToString()
+		long, err := m.prim("StringPrototypeStartsWith", t.rawName, m.str("--"))
 		if err != nil {
 			return js.Value{}, err
 		}
-		long, err := m.prim("StringPrototypeStartsWith", t.rawName, m.str("--"))
+		line, col := 83, 43
+		if long.ToBoolean() {
+			line, col = 82, 17
+		}
+		m.at(f, line, col)
+		raw, err := t.rawName.ToString()
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -84,7 +89,17 @@ func (m *parseArgsMod) checkOptionLikeValue(t *paToken) (js.Value, error) {
 		if long.ToBoolean() {
 			example = "'" + raw + "=-XYZ'"
 		}
-		msg := "Option '" + raw + "' argument is ambiguous.\nDid you forget to specify the option argument for '" + raw +
+		m.at(f, 84, 43)
+		raw, err = t.rawName.ToString()
+		if err != nil {
+			return js.Value{}, err
+		}
+		m.at(f, 85, 60)
+		raw2, err := t.rawName.ToString()
+		if err != nil {
+			return js.Value{}, err
+		}
+		msg := "Option '" + raw + "' argument is ambiguous.\nDid you forget to specify the option argument for '" + raw2 +
 			"'?\nTo specify an option argument starting with a dash use " + example + "."
 		return js.Value{}, m.throwNew(f, 87, 11, "ERR_PARSE_ARGS_INVALID_OPTION_VALUE", m.str(msg))
 	})
@@ -145,6 +160,7 @@ func (m *parseArgsMod) checkOptionUsage(cfg *paConfig, t *paToken) (js.Value, er
 		}
 		shortAndLong := "--" + tokenName
 		if short.ToBoolean() {
+			m.at(f, 113, 39)
 			s, err := short.ToString()
 			if err != nil {
 				return js.Value{}, err
@@ -259,24 +275,20 @@ func (m *parseArgsMod) lenNum(f *paFn, line, col int, v js.Value) (float64, erro
 	return l.ToNumber()
 }
 
-func (m *parseArgsMod) argsToTokens(args, options js.Value) ([]*paToken, error) {
+// argsToTokens is argsToTokens of parse_args.js: the Go tokens, where a nil one stands for an
+// undefined element of the tokens array, and the tokens array.
+func (m *parseArgsMod) argsToTokens(args, options js.Value) ([]*paToken, js.Value, error) {
 	var tokens []*paToken
-	_, err := m.run(m.toTokens, 195, 25, func() (js.Value, error) {
+	tokenArr, err := m.r.NewArray()
+	if err != nil {
+		return nil, tokenArr, err
+	}
+	_, err = m.run(m.toTokens, 195, 25, func() (js.Value, error) {
 		f := m.toTokens
 		m.at(f, 195, 25)
-		arr, err := m.prim("ArrayPrototypeSlice", args)
+		rem, err := m.prim("ArrayPrototypeSlice", args)
 		if err != nil {
 			return js.Value{}, err
-		}
-		n, err := arr.Length()
-		if err != nil {
-			return js.Value{}, err
-		}
-		rem := make([]js.Value, n)
-		for i := range rem {
-			if rem[i], err = arr.GetIndex(int64(i)); err != nil {
-				return js.Value{}, err
-			}
 		}
 		index, group := -1, 0
 		truthy := func(v js.Value, err error) (bool, error) { return v.ToBoolean(), err }
@@ -284,12 +296,42 @@ func (m *parseArgsMod) argsToTokens(args, options js.Value) ([]*paToken, error) 
 			m.at(f, line, col)
 			return m.findLongOptionForShort(short, options)
 		}
-		for len(rem) > 0 {
-			arg := rem[0]
-			rem = rem[1:]
-			var next js.Value
-			if len(rem) > 0 {
-				next = rem[0]
+		push := func(arr js.Value, line, col int, v js.Value) error {
+			m.at(f, line, col)
+			_, err := m.prim("ArrayPrototypePush", arr, v)
+			return err
+		}
+		addToken := func(line, col int, t *paToken) error {
+			var err error
+			if t.obj, err = m.tokenObject(t); err != nil {
+				return err
+			}
+			if err := push(tokenArr, line, col, t.obj); err != nil {
+				return err
+			}
+			tokens = append(tokens, t)
+			return nil
+		}
+		shift := func(line, col int) (js.Value, error) {
+			m.at(f, line, col)
+			return m.prim("ArrayPrototypeShift", rem)
+		}
+		for {
+			more, err := m.lengthCmp(f, 196, 24, 31, rem, 0, false)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if !more {
+				break
+			}
+			arg, err := shift(197, 17)
+			if err != nil {
+				return js.Value{}, err
+			}
+			m.at(f, 198, 34)
+			next, err := rem.GetIndex(0)
+			if err != nil {
+				return js.Value{}, err
 			}
 			if group > 0 {
 				group--
@@ -297,10 +339,48 @@ func (m *parseArgsMod) argsToTokens(args, options js.Value) ([]*paToken, error) 
 				index++
 			}
 			if isStr(arg, "--") {
-				tokens = append(tokens, &paToken{kind: "option-terminator", index: index})
-				for _, v := range rem {
-					index++
-					tokens = append(tokens, &paToken{kind: "positional", index: index, value: v})
+				if err := addToken(208, 7, &paToken{kind: "option-terminator", index: index}); err != nil {
+					return js.Value{}, err
+				}
+				made := map[int]*paToken{}
+				cb, err := m.arrow(paMainScript, 1, func(self *paFn, c js.FunctionCall) (js.Value, error) {
+					return m.run(self, 211, 18, func() (js.Value, error) {
+						idx, err := c.Argument(1).ToNumber()
+						if err != nil {
+							return js.Value{}, err
+						}
+						index++
+						t := &paToken{kind: "positional", index: index, value: c.Argument(0)}
+						if t.obj, err = m.tokenObject(t); err != nil {
+							return js.Value{}, err
+						}
+						t.value, t.obj = t.value.Keep(), t.obj.Keep()
+						made[int(idx)] = t
+						return t.obj, nil
+					})
+				})
+				if err != nil {
+					return js.Value{}, err
+				}
+				m.at(f, 210, 17)
+				mapped, err := m.prim("ArrayPrototypeMap", rem, cb.v)
+				if err != nil {
+					return js.Value{}, err
+				}
+				before, err := tokenArr.Length()
+				if err != nil {
+					return js.Value{}, err
+				}
+				m.at(f, 209, 7)
+				if _, err := m.prim("ArrayPrototypePushApply", tokenArr, mapped); err != nil {
+					return js.Value{}, err
+				}
+				after, err := tokenArr.Length()
+				if err != nil {
+					return js.Value{}, err
+				}
+				for i := int64(0); i < after-before; i++ {
+					tokens = append(tokens, made[int(i)])
 				}
 				break
 			}
@@ -322,9 +402,14 @@ func (m *parseArgsMod) argsToTokens(args, options js.Value) ([]*paToken, error) 
 					return js.Value{}, err
 				}
 				if isStr(typ, "string") && !next.IsNullish() {
-					value, rem, inline = rem[0], rem[1:], m.r.Bool(false)
+					if value, err = shift(226, 17); err != nil {
+						return js.Value{}, err
+					}
+					inline = m.r.Bool(false)
 				}
-				tokens = append(tokens, &paToken{kind: "option", name: long.String(), rawName: arg, index: index, value: value, inline: inline})
+				if err := addToken(229, 7, &paToken{kind: "option", name: long.String(), rawName: arg, index: index, value: value, inline: inline}); err != nil {
+					return js.Value{}, err
+				}
 				if !value.IsNullish() {
 					index++
 				}
@@ -334,13 +419,17 @@ func (m *parseArgsMod) argsToTokens(args, options js.Value) ([]*paToken, error) 
 			if ok, err := truthy(m.isShortOptionGroup(arg, options)); err != nil {
 				return js.Value{}, err
 			} else if ok {
-				var expanded []js.Value
+				expanded, err := m.r.NewArray()
+				if err != nil {
+					return js.Value{}, err
+				}
+				count := 0
 				for i := 1; ; i++ {
-					l, err := m.lenNum(f, 240, 39, arg)
+					above, err := m.lengthAbove(f, 240, 39, 33, arg, float64(i))
 					if err != nil {
 						return js.Value{}, err
 					}
-					if !(float64(i) < l) {
+					if !above {
 						break
 					}
 					short, err := m.charAt(f, 241, 29, arg, i)
@@ -357,13 +446,15 @@ func (m *parseArgsMod) argsToTokens(args, options js.Value) ([]*paToken, error) 
 					}
 					last := false
 					if isStr(typ, "string") {
-						if l, err = m.lenNum(f, 244, 25, arg); err != nil {
+						if last, err = m.lengthIsLast(f, 244, 25, 32, arg, float64(i)); err != nil {
 							return js.Value{}, err
 						}
-						last = float64(i) == l-1
 					}
 					if !isStr(typ, "string") || last {
-						expanded = append(expanded, m.str("-"+short.String()))
+						if err := push(expanded, 246, 11, m.str("-"+short.String())); err != nil {
+							return js.Value{}, err
+						}
+						count++
 						continue
 					}
 					m.at(f, 250, 44)
@@ -371,11 +462,17 @@ func (m *parseArgsMod) argsToTokens(args, options js.Value) ([]*paToken, error) 
 					if err != nil {
 						return js.Value{}, err
 					}
-					expanded = append(expanded, m.str("-"+sl.String()))
+					if err := push(expanded, 250, 11, m.str("-"+sl.String())); err != nil {
+						return js.Value{}, err
+					}
+					count++
 					break
 				}
-				rem = append(expanded, rem...)
-				group = len(expanded)
+				m.at(f, 254, 7)
+				if _, err := m.prim("ArrayPrototypeUnshiftApply", rem, expanded); err != nil {
+					return js.Value{}, err
+				}
+				group = count
 				continue
 			}
 			m.at(f, 259, 9)
@@ -395,8 +492,10 @@ func (m *parseArgsMod) argsToTokens(args, options js.Value) ([]*paToken, error) 
 				if err != nil {
 					return js.Value{}, err
 				}
-				tokens = append(tokens, &paToken{kind: "option", name: long.String(), rawName: m.str("-" + short.String()),
-					index: index, value: value, inline: m.r.Bool(true)})
+				if err := addToken(264, 7, &paToken{kind: "option", name: long.String(), rawName: m.str("-" + short.String()),
+					index: index, value: value, inline: m.r.Bool(true)}); err != nil {
+					return js.Value{}, err
+				}
 				continue
 			}
 			m.at(f, 271, 9)
@@ -414,9 +513,14 @@ func (m *parseArgsMod) argsToTokens(args, options js.Value) ([]*paToken, error) 
 					return js.Value{}, err
 				}
 				if isStr(typ, "string") && !next.IsNullish() {
-					value, rem, inline = rem[0], rem[1:], m.r.Bool(false)
+					if value, err = shift(279, 17); err != nil {
+						return js.Value{}, err
+					}
+					inline = m.r.Bool(false)
 				}
-				tokens = append(tokens, &paToken{kind: "option", name: long.String(), rawName: arg, index: index, value: value, inline: inline})
+				if err := addToken(282, 7, &paToken{kind: "option", name: long.String(), rawName: arg, index: index, value: value, inline: inline}); err != nil {
+					return js.Value{}, err
+				}
 				if !value.IsNullish() {
 					index++
 				}
@@ -445,15 +549,19 @@ func (m *parseArgsMod) argsToTokens(args, options js.Value) ([]*paToken, error) 
 				if err != nil {
 					return js.Value{}, err
 				}
-				tokens = append(tokens, &paToken{kind: "option", name: long.String(), rawName: m.str("--" + long.String()),
-					index: index, value: value, inline: m.r.Bool(true)})
+				if err := addToken(295, 7, &paToken{kind: "option", name: long.String(), rawName: m.str("--" + long.String()),
+					index: index, value: value, inline: m.r.Bool(true)}); err != nil {
+					return js.Value{}, err
+				}
 				continue
 			}
-			tokens = append(tokens, &paToken{kind: "positional", index: index, value: arg})
+			if err := addToken(302, 5, &paToken{kind: "positional", index: index, value: arg}); err != nil {
+				return js.Value{}, err
+			}
 		}
 		return js.Value{}, nil
 	})
-	return tokens, err
+	return tokens, tokenArr, err
 }
 
 // entries is ObjectEntries(options) and the call of ArrayPrototypeForEach with cb, at the lines and
@@ -558,7 +666,7 @@ func (m *parseArgsMod) parseArgs(config js.Value) (js.Value, error) {
 			return js.Value{}, err
 		}
 		m.at(f, 368, 18)
-		toks, err := m.argsToTokens(args, options)
+		toks, tokenArr, err := m.argsToTokens(args, options)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -570,17 +678,6 @@ func (m *parseArgsMod) parseArgs(config js.Value) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		objs := make([]js.Value, len(toks))
-		for i, t := range toks {
-			if t.obj, err = m.tokenObject(t); err != nil {
-				return js.Value{}, err
-			}
-			objs[i] = t.obj
-		}
-		tokenArr, err := m.r.NewArray(objs...)
-		if err != nil {
-			return js.Value{}, err
-		}
 		cfg := &paConfig{options: options, allowNegative: allowNegative.ToBoolean(), allowPositionals: allowPositionals.ToBoolean()}
 		cb, err := m.arrow(paMainScript, 1, func(self *paFn, c js.FunctionCall) (js.Value, error) {
 			idx, err := c.Argument(1).ToNumber()
@@ -589,6 +686,9 @@ func (m *parseArgsMod) parseArgs(config js.Value) (js.Value, error) {
 			}
 			t := toks[int(idx)]
 			return m.run(self, 379, 15, func() (js.Value, error) {
+				if t == nil {
+					return js.Value{}, m.r.ThrowTypeError("Cannot read properties of undefined (reading 'kind')")
+				}
 				switch t.kind {
 				case "option":
 					if strict.ToBoolean() {

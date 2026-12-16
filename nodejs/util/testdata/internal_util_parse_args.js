@@ -204,3 +204,103 @@ U('optionsGetOwn', { a: null }, 'a', 'type');
 U('optionsGetOwn', { a: 1 }, 'a', 'type');
 U('optionsGetOwn', null, 'a', 'type');
 U('optionsGetOwn', { get a() { throw new Error('g'); } }, 'a', 'type');
+
+// review fixes
+show('hole after terminator', () => parseArgs({ args: ['--', 'a', , 'b'], allowPositionals: true }));
+show('hole in args', () => parseArgs({ args: ['--foo', , '--bar'], strict: false }));
+const big = (n, s) => ({ length: n, toString() { return s; } });
+show('bigint length group', () => parseArgs({ args: [big(3n, '--foo')], strict: false }));
+show('bigint length short group', () => parseArgs({ args: [big(3n, '-ab')], strict: false }));
+show('bigint length lone short', () => parseArgs({ args: [big(2n, '-a')], strict: false }));
+show('bigint length 4n', () => parseArgs({ args: [big(4n, '-abc'), 'x'], options: { c: { type: 'string' } }, strict: false }));
+show('isOptionLikeValue 2n', () => utils.isOptionLikeValue({ length: 2n }));
+show('isOptionLikeValue 1n', () => utils.isOptionLikeValue({ length: 1n }));
+show('isLoneLongOption 3n', () => utils.isLoneLongOption(big(3n, '--x')));
+show('isLongOptionAndValue 3n', () => utils.isLongOptionAndValue(big(3n, '--x=1')));
+show('isShortOptionGroup 3n', () => utils.isShortOptionGroup(big(3n, '-ab'), {}));
+show('isShortOptionGroup 2n', () => utils.isShortOptionGroup(big(2n, '-a'), {}));
+show('isShortOptionAndValue 3n', () => utils.isShortOptionAndValue(big(3n, '-ab'), {}));
+show('bigint length minus', () => {
+  const o = { a: { type: 'string', short: 'a' }, b: { type: 'boolean', short: 'b' } };
+  let n = 0;
+  const arg = { get length() { return n++ < 2 ? 3 : 3n; }, toString() { return '-ba'; } };
+  return parseArgs({ args: [arg], options: o });
+});
+const logProxy = (log) => new Proxy([], {
+  get(t, k, r) { log.push('get ' + String(k)); return Reflect.get(t, k, r); },
+  set(t, k, v, r) { log.push('set ' + String(k)); return Reflect.set(t, k, v, r); },
+  has(t, k) { log.push('has ' + String(k)); return Reflect.has(t, k); },
+  deleteProperty(t, k) { log.push('del ' + String(k)); return Reflect.deleteProperty(t, k); },
+  defineProperty(t, k, d) { log.push('def ' + String(k)); return Reflect.defineProperty(t, k, d); },
+});
+for (const argv of [['--foo', 'a'], ['-ab', 'x'], ['--', 'p', 'q'], ['-f', 'v', '--foo=1']]) {
+  show('species log ' + argv.join(' '), () => {
+    const log = [];
+    const args = [...argv];
+    args.constructor = { [Symbol.species]: function () { return logProxy(log); } };
+    const r = parseArgs({ args, strict: false, options: { foo: { type: 'string', short: 'f' }, a: { type: 'boolean', short: 'a' } }, tokens: true });
+    return { r, log: log.join(',') };
+  });
+}
+show('raw toString count', () => {
+  let n = 0;
+  const raw = { length: 2, toString() { n++; return '-f'; } };
+  const r = parseArgs({ args: [raw, '-x'], options: { foo: { type: 'string', short: 'f' } } });
+  return { r, n };
+});
+for (let k = 1; k <= 12; k++) {
+  show('raw toString throws at ' + k, () => {
+    let n = 0;
+    const raw = { length: 2, toString() { if (++n === k) throw new Error('t' + k); return '-f'; } };
+    return parseArgs({ args: [raw, '-x'], options: { foo: { type: 'string', short: 'f' } } });
+  });
+  show('raw long toString throws at ' + k, () => {
+    let n = 0;
+    const raw = { length: 5, toString() { if (++n === k) throw new Error('t' + k); return '--foo'; } };
+    return parseArgs({ args: [raw, '-x'], options: { foo: { type: 'string' } } });
+  });
+}
+show('useDefaultValueOption symbol undefined', () => utils.useDefaultValueOption(Symbol('s'), { default: 1 }, undefined));
+show('useDefaultValueOption object null', () => {
+  let n = 0;
+  const r = utils.useDefaultValueOption({ toString() { n++; return 'k'; } }, { default: 1 }, null);
+  return { r, n };
+});
+show('useDefaultValueOption object null throw', () => utils.useDefaultValueOption({ toString() { return 'k'; } }, { default: 1 }, null));
+show('useDefaultValueOption number undefined', () => utils.useDefaultValueOption(5, { default: 1 }, undefined));
+show('useDefaultValueOption string undefined', () => utils.useDefaultValueOption('k', { default: 1 }, undefined));
+for (let k = 1; k <= 3; k++) {
+  show('short toString throws at ' + k, () => {
+    let calls = 0;
+    const cfg = { type: 'boolean', get short() { return ++calls === 1 ? 'f' : { toString() { throw new Error('s'); } }; } };
+    return parseArgs({ args: ['--foo=1'], options: { foo: cfg } });
+  });
+}
+show('long toString of short throws', () => {
+  let calls = 0;
+  const cfg = { type: 'boolean', get short() { return ++calls === 1 ? 'f' : { toString() { throw new Error('s'); } }; } };
+  return parseArgs({ args: ['--foo=1'], options: { foo: cfg } });
+});
+show('length valueOf throws at group <', () => {
+  let n = 0;
+  const len = { valueOf() { if (++n === 2) throw new Error('v'); return 3; } };
+  const arg = { get length() { return len; }, toString() { return '-ab'; } };
+  return parseArgs({ args: [arg], strict: false });
+});
+show('length valueOf throws at group -', () => {
+  const o = { a: { type: 'string', short: 'a' }, b: { type: 'boolean', short: 'b' } };
+  let n = 0;
+  const len = { valueOf() { if (++n >= 5) throw new Error('v'); return 3; } };
+  const arg = { get length() { return len; }, toString() { return '-ba'; } };
+  return parseArgs({ args: [arg], options: o, strict: false });
+});
+show('array prototype setters', () => {
+  let sets = '';
+  Object.defineProperty(Array.prototype, '0', { configurable: true, set() { sets += 's'; } });
+  try {
+    const r = parseArgs({ args: ['-ab', 'p'], options: { a: { type: 'boolean', short: 'a' }, b: { type: 'boolean', short: 'b' } }, allowPositionals: true, tokens: true });
+    return { r, sets };
+  } finally {
+    delete Array.prototype[0];
+  }
+});

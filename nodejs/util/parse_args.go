@@ -239,14 +239,47 @@ func (m *parseArgsMod) lengthCmp(f *paFn, line, col, opCol int, v js.Value, n fl
 		return false, err
 	}
 	m.at(f, line, opCol)
-	x, err := l.ToNumber()
+	if !le {
+		return m.r.GreaterThan(l, m.r.Number(n))
+	}
+	x, err := m.r.ToNumeric(l)
 	if err != nil {
 		return false, err
 	}
-	if le {
-		return x <= n, nil
+	if x.IsBigInt() {
+		gt, err := m.r.GreaterThan(x, m.r.Number(n))
+		return !gt, err
 	}
-	return x > n, nil
+	f64, err := x.ToNumber()
+	return f64 <= n, err
+}
+
+// lengthAbove is i < v.length, the operator at opCol.
+func (m *parseArgsMod) lengthAbove(f *paFn, line, col, opCol int, v js.Value, i float64) (bool, error) {
+	l, err := m.length(f, line, col, v)
+	if err != nil {
+		return false, err
+	}
+	m.at(f, line, opCol)
+	return m.r.LessThan(m.r.Number(i), l)
+}
+
+// lengthIsLast is i === v.length - 1, the '-' at opCol.
+func (m *parseArgsMod) lengthIsLast(f *paFn, line, col, opCol int, v js.Value, i float64) (bool, error) {
+	l, err := m.length(f, line, col, v)
+	if err != nil {
+		return false, err
+	}
+	m.at(f, line, opCol)
+	x, err := m.r.ToNumeric(l)
+	if err != nil {
+		return false, err
+	}
+	if x.IsBigInt() {
+		return false, m.r.ThrowTypeError("Cannot mix BigInt and other types, use explicit conversions")
+	}
+	n, err := x.ToNumber()
+	return i == n-1, err
 }
 
 // charIs is StringPrototypeCharAt(v, i) === '-' (or !== '-' when ne) at line and column of f.
@@ -454,11 +487,10 @@ func (m *parseArgsMod) useDefaultValueOption(longOption, optionConfig, values js
 		}
 		m.at(m.useDefault, 182, 11)
 		if values.IsNullish() {
-			k, err := longOption.ToString()
-			if err != nil {
-				return js.Value{}, err
+			if longOption.IsObject() {
+				return js.Value{}, m.r.ThrowTypeError("Cannot read properties of %s", values.String())
 			}
-			return js.Value{}, m.r.ThrowTypeError("Cannot read properties of %s (reading '%s')", values.String(), k)
+			return js.Value{}, m.r.ThrowTypeError("Cannot read properties of %s (reading '%s')", values.String(), longOption.String())
 		}
 		v, err := values.GetKey(longOption)
 		return m.r.Bool(v.IsUndefined()), err
