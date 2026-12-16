@@ -926,9 +926,10 @@ func (r *Runtime) rawSlice(args []Value) ([]value.Value, error) {
 // (file.js:3:9)\n    ...". The string conversion is the value's own (a toString override shows, as
 // in goja), so it can differ from the header of Stack().
 //
-// One made by Throw renders these on the first call of Error, Message or Stack, as V8 formats a stack
-// only when it is read: a host function's throw that JS catches never pays for them. Call them on the
-// runtime's goroutine, before Close.
+// One made by Throw, or by a JS throw that reaches Go, renders these on the first call of Error,
+// Message or Stack, as V8 formats a stack only when it is read: a throw that JS catches never pays for
+// them. Call them on the runtime's goroutine, before Close; after it, a JS throw's still has its
+// message.
 type Exception struct {
 	val    Value
 	msg    string
@@ -987,7 +988,10 @@ func (r *Runtime) convertErr(err error) error {
 		if werr != nil {
 			return werr
 		}
-		return r.exception(val)
+		// V8 formats a stack when it is first read, its frames' method names looked up on their
+		// receivers then: a throw that Go hands back to JS never pays for it. The message is kept now,
+		// for a caller that reads it after Close.
+		return &Exception{val: val, msg: r.describe(r.own(val)), lazy: r}
 	}
 	var ee *EngineError
 	if errors.As(err, &ee) {
