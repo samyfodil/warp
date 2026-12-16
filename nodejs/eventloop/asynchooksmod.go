@@ -44,6 +44,53 @@ func getName(r *js.Runtime, o js.Value, name string) (js.Value, error) {
 	return o.Get(name)
 }
 
+// resourceClass is async_hooks' AsyncResource for the Go code that makes and runs one
+// (queueMicrotask's): the class, its runInAsyncScope, its context frame symbol, and whether async
+// context frames are on.
+type resourceClass struct {
+	ctor, runIn, contextFrame js.Value
+	frames                    bool
+}
+
+// runInScope is AsyncResource's runInAsyncScope on this with body for its ReflectApply: this's
+// context pushed and the before hooks, its context frame current, body, then the after hooks and the
+// context popped whatever body did.
+func (loop *EventLoop) runInScope(h *asyncHooks, this js.Value, body func() (js.Value, error)) (js.Value, error) {
+	r, j, rc := loop.vm, h.js, h.resource
+	id, err := goutil.Get(r, this, j.asyncID)
+	if err != nil {
+		return js.Value{}, err
+	}
+	trigger, err := this.GetKey(j.triggerID)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := loop.in(h, ahsRunBefore, this, func() error { return loop.emitBeforeScript(h, id, trigger, this) }); err != nil {
+		return js.Value{}, err
+	}
+	frame, err := this.GetKey(rc.contextFrame)
+	if err != nil {
+		return js.Value{}, err
+	}
+	var prior js.Value
+	if rc.frames {
+		if prior, err = r.ContinuationData(); err != nil {
+			return js.Value{}, err
+		}
+		r.SetContinuationData(frame)
+	}
+	res, err := loop.inV(h, ahsRunApply, this, body)
+	if rc.frames {
+		r.SetContinuationData(prior)
+	}
+	if h.has(kStackLength) {
+		if aerr := loop.in(h, ahsRunAfter, this, func() error { return loop.emitAfterScript(h, id) }); aerr != nil {
+			return js.Value{}, aerr
+		}
+	}
+	return res, err
+}
+
 // rest is the arguments from i on.
 func rest(call js.FunctionCall, i int) []js.Value {
 	if len(call.Arguments) > i {
@@ -270,41 +317,9 @@ func loadAsyncHooks(r *js.Runtime, module js.Value) error {
 		fn     js.Func
 	}{
 		{"runInAsyncScope", 2, func(call js.FunctionCall) (js.Value, error) {
-			this := call.This
-			id, err := goutil.Get(r, this, j.asyncID)
-			if err != nil {
-				return undefined, err
-			}
-			trigger, err := this.GetKey(j.triggerID)
-			if err != nil {
-				return undefined, err
-			}
-			if err := loop.in(h, ahsRunBefore, this, func() error { return loop.emitBeforeScript(h, id, trigger, this) }); err != nil {
-				return undefined, err
-			}
-			frame, err := this.GetKey(contextFrame)
-			if err != nil {
-				return undefined, err
-			}
-			var prior js.Value
-			if frames {
-				if prior, err = r.ContinuationData(); err != nil {
-					return undefined, err
-				}
-				r.SetContinuationData(frame)
-			}
-			res, err := loop.inV(h, ahsRunApply, this, func() (js.Value, error) {
+			return loop.runInScope(h, call.This, func() (js.Value, error) {
 				return apply(r, call.Argument(0), call.Argument(1), rest(call, 2))
 			})
-			if frames {
-				r.SetContinuationData(prior)
-			}
-			if h.has(kStackLength) {
-				if aerr := loop.in(h, ahsRunAfter, this, func() error { return loop.emitAfterScript(h, id) }); aerr != nil {
-					return undefined, aerr
-				}
-			}
-			return res, err
 		}},
 		{"emitDestroy", 0, func(call js.FunctionCall) (js.Value, error) {
 			this := call.This
@@ -338,6 +353,11 @@ func loadAsyncHooks(r *js.Runtime, module js.Value) error {
 			return err
 		}
 	}
+	runIn, err := resourceProto.Get("runInAsyncScope")
+	if err != nil {
+		return err
+	}
+	h.resource = &resourceClass{ctor: asyncResource, runIn: runIn.Keep(), contextFrame: contextFrame, frames: frames}
 	if err := method(r, asyncResource, "bind", 3, func(call js.FunctionCall) (js.Value, error) {
 		this, fn, typ := call.This, call.Argument(0), call.Argument(1)
 		if !typ.ToBoolean() {

@@ -150,6 +150,7 @@ func (loop *EventLoop) ranHooks(h *asyncHooks, err error) error {
 	}
 	if h.js.depth == 0 && h.js.tmpSet {
 		h.restoreActive()
+		return loop.updateTickFastPath()
 	}
 	return nil
 }
@@ -241,9 +242,32 @@ func (loop *EventLoop) emitDestroyScript(h *asyncHooks, id js.Value) error {
 
 // newAsyncID is newAsyncId: the id counter, incremented.
 func (h *asyncHooks) newAsyncID() float64 {
+	h.flushTicks()
+	return h.nextID()
+}
+
+// nextID is the id counter incremented, for an id taken after the ticks queued before it have
+// theirs.
+func (h *asyncHooks) nextID() float64 {
 	id := h.idFields.Float64(kAsyncIdCounter) + 1
 	h.idFields.SetFloat64(kAsyncIdCounter, id)
 	return id
+}
+
+// defaultTrigger is getDefaultTriggerAsyncId: the default trigger id when one is set, else the
+// execution id.
+func (h *asyncHooks) defaultTrigger() float64 {
+	if t := h.idFields.Float64(kDefaultTriggerAsyncId); t >= 0 {
+		return t
+	}
+	return h.idFields.Float64(kExecutionAsyncId)
+}
+
+// setDefaultTrigger sets the default trigger id, -1 for none, once the ticks queued before have
+// their contexts.
+func (h *asyncHooks) setDefaultTrigger(id float64) {
+	h.flushTicks()
+	h.idFields.SetFloat64(kDefaultTriggerAsyncId, id)
 }
 
 // getOrSetAsyncID is getOrSetAsyncId(object): its own async_id_symbol, given a new id when it has
@@ -277,6 +301,11 @@ func (loop *EventLoop) executionAsyncResource(h *asyncHooks) (js.Value, error) {
 	var resource js.Value
 	if index < len(h.native) {
 		resource = h.native[index]
+	}
+	if resource.IsUndefined() && h.ticks != nil {
+		if rt, ok := h.ticks.runningTickAt(index); ok {
+			return loop.tickResource(h, rt)
+		}
 	}
 	return h.publicResource(resource)
 }
@@ -350,6 +379,11 @@ func (loop *EventLoop) countHook(h *asyncHooks, hook js.Value, by float64) (chan
 		*list = append(*list, hook.Keep())
 	} else {
 		*list = slices.Delete(*list, i, i+1)
+	}
+	if !inTmp {
+		if err := loop.updateTickFastPath(); err != nil {
+			return false, 0, 0, false, err
+		}
 	}
 	return true, prev, total, ok, nil
 }
@@ -837,7 +871,7 @@ func loadInternalAsyncHooks(r *js.Runtime, module js.Value) error {
 			return undefined, loop.updatePromiseHookMode(h)
 		}},
 		{"clearDefaultTriggerAsyncId", 0, func(js.FunctionCall) (js.Value, error) {
-			h.idFields.SetFloat64(kDefaultTriggerAsyncId, -1)
+			h.setDefaultTrigger(-1)
 			return undefined, nil
 		}},
 		{"hasAsyncIdStack", 0, func(js.FunctionCall) (js.Value, error) {
@@ -990,8 +1024,8 @@ func (loop *EventLoop) defaultTriggerAsyncIDScope(h *asyncHooks, this, trigger, 
 		return js.Value{}, err
 	}
 	old := h.idFields.Float64(kDefaultTriggerAsyncId)
-	h.idFields.SetFloat64(kDefaultTriggerAsyncId, t)
+	h.setDefaultTrigger(t)
 	v, err := loop.inV(h, ahsScope, this, call)
-	h.idFields.SetFloat64(kDefaultTriggerAsyncId, old)
+	h.setDefaultTrigger(old)
 	return v, err
 }

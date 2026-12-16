@@ -904,10 +904,7 @@ func (t *Timers) inFrames(frames []frameAt, fn func() error) error {
 
 // newIDs is a new async id and the default trigger id.
 func (t *Timers) newIDs() (id, trigger float64) {
-	h := t.h
-	id = h.idFields.Float64(kAsyncIdCounter) + 1
-	h.idFields.SetFloat64(kAsyncIdCounter, id)
-	return id, t.loop.defaultTriggerID(h)
+	return t.h.newAsyncID(), t.h.defaultTrigger()
 }
 
 func (t *Timers) currentFrame() (js.Value, error) {

@@ -81,9 +81,11 @@ type asyncHooks struct {
 
 	scopeDepth int // async_callback_scope_depth
 
-	js      *jsHooks      // internal/async_hooks', once loaded
-	promise *promiseHooks // internal/promise_hooks', once loaded
-	sites   *[numAhs]js.FrameSite
+	js       *jsHooks      // internal/async_hooks', once loaded
+	promise  *promiseHooks // internal/promise_hooks', once loaded
+	sites    *[numAhs]js.FrameSite
+	ticks    *tickContexts  // the nextTick queue's
+	resource *resourceClass // async_hooks' AsyncResource, once loaded
 }
 
 // newView is a new typed array made by the constructor ctor (a primordial) with n elements, as a
@@ -229,6 +231,7 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 	h.fields.SetUint32(kCheck, 1)
 	h.idFields.SetFloat64(kDefaultTriggerAsyncId, -1)
 	h.idFields.SetFloat64(kAsyncIdCounter, 1)
+	h.ticks = loop.tickCtx // the ticks queued before now get their contexts at the next flush
 
 	fns := []struct {
 		name string
@@ -311,6 +314,7 @@ func (h *asyncHooks) setPromiseHooks(r *js.Runtime, hooks [numPromiseHooks]js.Va
 }
 
 func (h *asyncHooks) clearStack(r *js.Runtime) error {
+	h.flushTicks()
 	h.native = nil
 	h.idFields.SetFloat64(kExecutionAsyncId, 0)
 	h.idFields.SetFloat64(kTriggerAsyncId, 0)
@@ -333,6 +337,7 @@ func (loop *EventLoop) pushAsyncContext(id, trigger float64, resource js.Value) 
 // push is pushAsyncContext (lib/internal/async_hooks.js): push_async_context without its checks.
 // The context holds resource until it is popped.
 func (h *asyncHooks) push(r *js.Runtime, id, trigger float64, resource js.Value) error {
+	h.flushTicks()
 	offset := int(h.fields.Uint32(kStackLength))
 	if offset*2 >= len(h.idsStack.Bytes())/8 {
 		if err := h.grow(r); err != nil {
@@ -376,6 +381,7 @@ func (loop *EventLoop) popAsyncContext(id float64) (bool, error) {
 	if h.fields.Uint32(kStackLength) == 0 {
 		return false, nil
 	}
+	h.flushTicks()
 	if h.fields.Uint32(kCheck) > 0 && h.idFields.Float64(kExecutionAsyncId) != id {
 		return false, loop.Abort(1, fmt.Sprintf("Error: async hook stack has become corrupted (actual: %.f, expected: %.f)",
 			h.idFields.Float64(kExecutionAsyncId), id))
@@ -579,11 +585,10 @@ func (loop *EventLoop) AsyncReset(w *AsyncWrap, resource js.Value, executionID f
 		}
 	}
 	if executionID == -1 {
-		executionID = h.idFields.Float64(kAsyncIdCounter) + 1
-		h.idFields.SetFloat64(kAsyncIdCounter, executionID)
+		executionID = h.newAsyncID()
 	}
 	w.ID = executionID
-	w.TriggerID = loop.defaultTriggerID(h)
+	w.TriggerID = h.defaultTrigger()
 	if !h.hooked(kInit) {
 		return nil
 	}
@@ -594,12 +599,7 @@ func (loop *EventLoop) AsyncReset(w *AsyncWrap, resource js.Value, executionID f
 	return loop.emitInitNative(h, resource, r.Number(w.ID), typ, r.Number(w.TriggerID), resource)
 }
 
-func (loop *EventLoop) defaultTriggerID(h *asyncHooks) float64 {
-	if t := h.idFields.Float64(kDefaultTriggerAsyncId); t >= 0 {
-		return t
-	}
-	return h.idFields.Float64(kExecutionAsyncId)
-}
+func (loop *EventLoop) defaultTriggerID(h *asyncHooks) float64 { return h.defaultTrigger() }
 
 // WithDefaultTrigger runs fn with id as the default trigger id (DefaultTriggerAsyncIdScope).
 func (loop *EventLoop) WithDefaultTrigger(id float64, fn func() error) error {
@@ -608,9 +608,9 @@ func (loop *EventLoop) WithDefaultTrigger(id float64, fn func() error) error {
 		return err
 	}
 	old := h.idFields.Float64(kDefaultTriggerAsyncId)
-	h.idFields.SetFloat64(kDefaultTriggerAsyncId, id)
+	h.setDefaultTrigger(id)
 	err = fn()
-	h.idFields.SetFloat64(kDefaultTriggerAsyncId, old)
+	h.setDefaultTrigger(old)
 	return err
 }
 

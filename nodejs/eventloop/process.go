@@ -5,6 +5,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
 // The loop's side of the process object: the exit state behind process._exiting and
@@ -23,10 +24,7 @@ func (loop *EventLoop) SetExiting(b bool) error {
 		return nil
 	}
 	loop.exiting = b
-	if b {
-		return loop.vm.ClearFastPath(loop.nextTick)
-	}
-	return loop.vm.SetFastPath(loop.nextTick, js.FastQueueCallback, js.FastPathData{Values: []js.Value{loop.ticks}})
+	return loop.updateTickFastPath()
 }
 
 // ExitingAccessor is process._exiting's getter and setter, node's get() and set(value) over the flag.
@@ -66,7 +64,10 @@ func (loop *EventLoop) QueueTick(cb js.Value, args ...js.Value) error {
 	if loop.exiting && loop.process.IsObject() {
 		return nil
 	}
-	return loop.vm.QueueCallback(loop.ticks, cb, args...)
+	if err := loop.vm.QueueCallback(loop.ticks, cb, args...); err != nil {
+		return err
+	}
+	return loop.tickQueued(loop.process)
 }
 
 // installNextTick makes the nextTick queue and process.nextTick(callback, ...args) (node's
@@ -100,7 +101,10 @@ func (loop *EventLoop) installNextTick() error {
 		if len(call.Arguments) > 1 {
 			args = call.Arguments[1:]
 		}
-		return js.Value{}, vm.QueueCallback(loop.ticks, cb, args...)
+		if err := vm.QueueCallback(loop.ticks, cb, args...); err != nil {
+			return js.Value{}, err
+		}
+		return js.Value{}, loop.tickQueued(call.This)
 	})
 	if err != nil {
 		return err
@@ -113,20 +117,37 @@ func (loop *EventLoop) installNextTick() error {
 		return err
 	}
 	loop.nextTick = nextTick.Keep()
-	return vm.SetFastPath(loop.nextTick, js.FastQueueCallback, js.FastPathData{Values: []js.Value{loop.ticks}})
+	loop.installTicks()
+	return loop.updateTickFastPath()
 }
 
-// installQueueMicrotask makes queueMicrotask (node's lib/internal/process/task_queues.js): a Go plain
-// function whose native builtin queues its callback as a callable job (V8's EnqueueMicrotask), the
-// callback's exception an uncaught exception.
+// installQueueMicrotask makes queueMicrotask (node's lib/internal/process/task_queues.js), a Go plain
+// function: each callback gets an AsyncResource of type Microtask, destroyed by hand, and a callable
+// job (V8's EnqueueMicrotask) runs it in the resource's scope (runMicrotask), its exception an
+// uncaught exception.
 func (loop *EventLoop) installQueueMicrotask() error {
 	vm := loop.vm
+	const taskQueues = "node:internal/process/task_queues"
+	m := &loop.microtasks
+	m.queue = vm.FrameSite("queueMicrotask", taskQueues, 163, 25)
+	m.run = vm.FrameSite("runMicrotask", taskQueues, 148, 8)
+	m.call = vm.FrameSite("", taskQueues, 151, 7)
+	m.destroy = vm.FrameSite("", taskQueues, 153, 12)
+	run, err := vm.NewLentMethod("runMicrotask", 0, loop.runMicrotask)
+	if err != nil {
+		return err
+	}
+	m.runFn = run.Keep()
 	qm, err := vm.NewLentConstructor("queueMicrotask", func(call js.FunctionCall) (js.Value, error) {
 		cb := call.Argument(0)
 		if err := nerrors.ValidateFunction(vm, cb, "callback"); err != nil {
 			return js.Value{}, err
 		}
-		return js.Value{}, vm.QueueJob(cb)
+		res, err := loop.microtaskResource(cb)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return js.Value{}, vm.QueueJobWith(m.runFn, res)
 	})
 	if err != nil {
 		return err
@@ -140,7 +161,105 @@ func (loop *EventLoop) installQueueMicrotask() error {
 	}
 	loop.queueMicrotask = qm.Keep()
 	vm.SetJobErrorHandler(func(ex js.Value) error { return loop.TriggerUncaughtException(ex, false) })
-	return vm.SetFastPath(loop.queueMicrotask, js.FastQueueJob, js.FastPathData{})
+	return nil
+}
+
+// microtasks is queueMicrotask's state: the frames of the AsyncResource it makes and of
+// runMicrotask's steps, the job's function, and the resource's options, made at its first call.
+type microtasks struct {
+	queue, run, call, destroy js.FrameSite
+	runFn, opts               js.Value
+}
+
+// microtaskResource is queueMicrotask's new AsyncResource('Microtask', { requireManualDestroy: true })
+// with callback its callback.
+func (loop *EventLoop) microtaskResource(cb js.Value) (js.Value, error) {
+	r, m := loop.vm, &loop.microtasks
+	h, err := loop.hooks()
+	if err != nil {
+		return js.Value{}, err
+	}
+	if h.resource == nil {
+		if _, err := builtin.Require(r, "async_hooks"); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if m.opts.IsUndefined() {
+		opts, err := newObject(r, "requireManualDestroy", true)
+		if err != nil {
+			return js.Value{}, err
+		}
+		m.opts = opts.Keep()
+	}
+	typ, err := r.ToValue("Microtask")
+	if err != nil {
+		return js.Value{}, err
+	}
+	var res js.Value
+	if err := r.InFrame(m.queue, js.Value{}, func() (err error) {
+		res, err = r.New(h.resource.ctor, typ, m.opts)
+		return err
+	}); err != nil {
+		return js.Value{}, err
+	}
+	return res, res.Set("callback", cb)
+}
+
+// runMicrotask is the job of a callback queueMicrotask queued, its resource the argument:
+// this.runInAsyncScope(() => { const callback = this.callback; try { callback(); } finally {
+// this.emitDestroy(); } }), on the resource.
+func (loop *EventLoop) runMicrotask(call js.FunctionCall) (js.Value, error) {
+	r, m, h := loop.vm, &loop.microtasks, loop.async
+	res := call.Argument(0)
+	return js.Value{}, r.InFrame(m.run, res, func() error {
+		runIn, err := getName(r, res, "runInAsyncScope")
+		if err != nil {
+			return err
+		}
+		if runIn.StrictEquals(h.resource.runIn) {
+			_, err = loop.runInScope(h, res, func() (js.Value, error) { return js.Value{}, loop.microtaskBody(res) })
+			return err
+		}
+		if !runIn.IsFunction() {
+			return r.ThrowTypeError("this.runInAsyncScope is not a function")
+		}
+		res = res.Keep() // the arrow may outlive this call
+		arrow, err := r.NewLentMethod("", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, loop.microtaskBody(res) })
+		if err != nil {
+			return err
+		}
+		_, err = runIn.Call(res, arrow)
+		return err
+	})
+}
+
+// microtaskBody is runMicrotask's arrow on the resource res.
+func (loop *EventLoop) microtaskBody(res js.Value) error {
+	r, m := loop.vm, &loop.microtasks
+	return r.InFrame(m.call, js.Value{}, func() error {
+		cb, err := res.Get("callback")
+		if err != nil {
+			return err
+		}
+		if !cb.IsFunction() {
+			err = r.ThrowTypeError("callback is not a function")
+		} else {
+			_, err = cb.Call(js.Value{})
+		}
+		r.MoveFrame(m.destroy)
+		destroy, derr := res.Get("emitDestroy")
+		if derr == nil {
+			if !destroy.IsFunction() {
+				derr = r.ThrowTypeError("this.emitDestroy is not a function")
+			} else {
+				_, derr = destroy.Call(res)
+			}
+		}
+		if derr != nil {
+			return derr
+		}
+		return err
+	})
 }
 
 // RunNextTicks is node's runNextTicks (process._tickCallback): the microtasks when no tick is queued,
@@ -181,7 +300,7 @@ func (loop *EventLoop) OnGlobalUncaughtException(er js.Value, fromPromise bool) 
 		return false, err
 	}
 	// A constructor that threw may have left its default trigger id set.
-	h.idFields.SetFloat64(kDefaultTriggerAsyncId, -1)
+	h.setDefaultTrigger(-1)
 	kind := "uncaughtException"
 	if fromPromise {
 		kind = "unhandledRejection"

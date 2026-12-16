@@ -110,6 +110,9 @@ func TestAsyncHooks(t *testing.T) { nodetest.Check(t, "testdata/hooks.js", nil) 
 // node's --experimental-async-context-frame), inspection, errors and their frames.
 func TestAsyncHooksAPI(t *testing.T) { nodetest.Check(t, "testdata/async_hooks_api.js", nil) }
 
+// process.nextTick and queueMicrotask under async_hooks: ids, resources, hooks and their frames.
+func TestAsyncHooksTicks(t *testing.T) { nodetest.Check(t, "testdata/async_hooks_ticks.js", nil) }
+
 // querystring, constants, punycode, assert and assert/strict: node's own modules.
 func TestCoreModules(t *testing.T) { nodetest.Check(t, "testdata/coremods.js", nil) }
 
