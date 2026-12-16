@@ -320,3 +320,43 @@ func TestFastConstructorJobsAndFrames(t *testing.T) {
 		t.Error("the fast variant answered no call")
 	}
 }
+
+// Raw's kind predicates answer as V8's Value::IsNull, IsBoolean and IsTrue do, and Runtime.IsArray
+// as Array.isArray does wherever it can answer without running or throwing: a proxy it leaves to
+// the caller.
+func TestRawKinds(t *testing.T) {
+	r := newRT(t)
+	type kinds struct{ null, boolean, isTrue, array, ok bool }
+	cases := map[string]kinds{
+		`null`:                           {null: true, ok: true},
+		`undefined`:                      {ok: true},
+		`true`:                           {boolean: true, isTrue: true, ok: true},
+		`false`:                          {boolean: true, ok: true},
+		`Object(true)`:                   {ok: true},
+		`1`:                              {ok: true},
+		`"true"`:                         {ok: true},
+		`Symbol()`:                       {ok: true},
+		`({})`:                           {ok: true},
+		`(function () {})`:               {ok: true},
+		`[]`:                             {array: true, ok: true},
+		`Array.prototype`:                {array: true, ok: true},
+		`new (class extends Array {})()`: {array: true, ok: true},
+		`({ length: 0 })`:                {ok: true},
+		`new Proxy([], {})`:              {},
+		`new Proxy({}, {})`:              {},
+		`(() => { const p = Proxy.revocable([], {}); p.revoke(); return p.proxy; })()`: {},
+	}
+	for src, want := range cases {
+		x := must(t)(r.RunString(src)).Raw()
+		is, ok := r.IsArray(x)
+		if got := (kinds{x.IsNull(), x.IsBoolean(), x.IsTrue(), is, ok}); got != want {
+			t.Errorf("%s: got %+v, want %+v", src, got, want)
+		}
+	}
+	if x := (Raw{}); x.IsNull() || x.IsBoolean() || x.IsTrue() {
+		t.Error("the zero Raw is undefined")
+	}
+	if is, ok := r.IsArray(Raw{}); is || !ok {
+		t.Errorf("IsArray(Raw{}) = %v, %v", is, ok)
+	}
+}

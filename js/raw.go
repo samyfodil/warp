@@ -51,6 +51,31 @@ func (x Raw) IsString() bool { return x.ok && x.v.IsString() }
 // IsObject reports whether x is an object, functions included.
 func (x Raw) IsObject() bool { return x.ok && x.v.IsObjectLike() }
 
+// IsNull reports whether x is null (V8's Value::IsNull).
+func (x Raw) IsNull() bool { return x.ok && x.v.Kind == value.KindNull }
+
+// IsBoolean reports typeof x === "boolean" (V8's Value::IsBoolean).
+func (x Raw) IsBoolean() bool { return x.ok && x.v.Kind == value.KindBool }
+
+// IsTrue reports whether x is true (V8's Value::IsTrue).
+func (x Raw) IsTrue() bool { return x.ok && x.v == value.True }
+
+// IsArray is Array.isArray(x) where answering it can run nothing and throw nothing (ok): for a proxy,
+// which answers as its target and throws once revoked, ok is false.
+func (r *Runtime) IsArray(x Raw) (is, ok bool) {
+	if r.faultErr != nil {
+		return false, false
+	}
+	if !x.IsObject() {
+		return false, true
+	}
+	if _, _, proxy := r.vm.ProxyParts(x.v); proxy {
+		return false, false
+	}
+	is, err := r.vm.IsArray(x.v)
+	return is, err == nil
+}
+
 // NumberRaw is the number f as a Raw.
 func NumberRaw(f float64) Raw { return Raw{v: value.Number(f), ok: true} }
 
