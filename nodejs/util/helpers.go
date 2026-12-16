@@ -119,25 +119,15 @@ func (u *internalUtil) defineData(target, key, value js.Value, writable, enumera
 }
 
 func (u *internalUtil) assertCrypto(c js.FunctionCall) (js.Value, error) {
-	config, err := builtin.Binding(u.r, "config")
-	if err != nil {
-		return js.Value{}, err
-	}
-	has, err := config.Get("hasOpenSSL")
-	if err != nil || has.ToBoolean() {
-		return js.Value{}, err
+	if !u.noCrypto {
+		return js.Value{}, nil
 	}
 	return js.Value{}, u.throwCode(u.sites.assertCrypto, c.This, js.Value{}, "ERR_NO_CRYPTO")
 }
 
 func (u *internalUtil) assertTypeScript(c js.FunctionCall) (js.Value, error) {
-	versions, err := u.processGet("versions")
-	if err != nil {
-		return js.Value{}, err
-	}
-	amaro, err := goutil.Get(u.r, versions, u.str("amaro"))
-	if err != nil || amaro.ToBoolean() {
-		return js.Value{}, err
+	if !u.noTypeScript {
+		return js.Value{}, nil
 	}
 	return js.Value{}, u.throwCode(u.sites.assertTypeScript, c.This, js.Value{}, "ERR_NO_TYPESCRIPT")
 }

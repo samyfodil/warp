@@ -41,6 +41,9 @@ type internalUtil struct {
 	signals, cwdURL, structuredStack, internalGlobal, crossRealm, domException, uv js.Value
 	cwd                                                                            string
 	cwdKnown                                                                       bool
+
+	// node's noCrypto and noTypeScript: no process.versions.openssl, no .amaro, when the module loaded
+	noCrypto, noTypeScript bool
 }
 
 // namedSite is the call and construct frames of a function whose name property is another's.
@@ -309,9 +312,16 @@ func loadInternalUtil(r *js.Runtime, module js.Value) error {
 	}
 	platform := value(u.processGet("platform"))
 	utilBinding := value(builtin.Binding(r, "util"))
+	versions := value(u.processGet("versions"))
 	if err != nil {
 		return err
 	}
+	ssl := value(goutil.Get(r, versions, u.str("openssl")))
+	amaro := value(goutil.Get(r, versions, u.str("amaro")))
+	if err != nil {
+		return err
+	}
+	u.noCrypto, u.noTypeScript = !ssl.ToBoolean(), !amaro.ToBoolean()
 	fn("getLazy", 1, u.getLazy)
 	fn("assertCrypto", 0, u.assertCrypto)
 	fn("assertTypeScript", 0, u.assertTypeScript)
