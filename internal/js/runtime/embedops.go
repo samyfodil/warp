@@ -4,6 +4,7 @@ import (
 	"math/big"
 	"slices"
 
+	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -262,6 +263,12 @@ func (vm *VM) ToPrimitive(v value.Value) (value.Value, error) {
 // ToNumeric is ToNumeric(v) (V8's Value::ToNumeric): a BigInt stays one, anything else is
 // ToNumber(v). A Symbol throws, as an object's conversion may.
 func (vm *VM) ToNumeric(v value.Value) (value.Value, error) { return vm.toNumeric(v) }
+
+// LessThan is a < b (V8's Object::LessThan).
+func (vm *VM) LessThan(a, b value.Value) (bool, error) { return vm.relational(bytecode.OpLt, a, b) }
+
+// GreaterThan is a > b (V8's Object::GreaterThan).
+func (vm *VM) GreaterThan(a, b value.Value) (bool, error) { return vm.relational(bytecode.OpGt, a, b) }
 
 // DescriptiveString is String(v): a Symbol is "Symbol(desc)", anything else its ToString.
 func (vm *VM) DescriptiveString(v value.Value) (string, error) {

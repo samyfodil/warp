@@ -3028,6 +3028,34 @@ func (r *Runtime) ToNumeric(v Value) (Value, error) {
 	return r.value(value.Number(r.vm.ToNumber(x))), nil
 }
 
+// LessThan is a < b, IsLessThan: both through ToPrimitive with the hint "number", a first; two
+// strings compare by their code units, anything else by numeric value, a BigInt by its own; a NaN
+// makes it false. A throw from a conversion is returned as its *Exception (V8's Object::LessThan).
+func (r *Runtime) LessThan(a, b Value) (bool, error) { return r.relational(a, b, r.vm.LessThan) }
+
+// GreaterThan is a > b, as LessThan is a < b, a converted first.
+func (r *Runtime) GreaterThan(a, b Value) (bool, error) { return r.relational(a, b, r.vm.GreaterThan) }
+
+func (r *Runtime) relational(a, b Value, op func(x, y value.Value) (bool, error)) (bool, error) {
+	if r.faultErr != nil {
+		return false, r.faultErr
+	}
+	x, err := r.raw(a)
+	if err != nil {
+		return false, err
+	}
+	y, err := r.raw(b)
+	if err != nil {
+		return false, err
+	}
+	var out bool
+	err = r.opErr(func() (err error) {
+		out, err = op(x, y)
+		return err
+	})
+	return out, err
+}
+
 // Iterate collects the values an iterable yields ([...v]).
 func (r *Runtime) Iterate(v Value) ([]Value, error) {
 	if r.faultErr != nil {
