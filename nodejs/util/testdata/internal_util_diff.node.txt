@@ -1,0 +1,80 @@
+shape function diff 2 own:length/name/prototype ctor:true function myersDiff 2 own:length/name/prototype ctor:true function printMyersDiff 2 own:length/name/prototype ctor:true function printSimpleMyersDiff 1 own:length/name/prototype ctor:true
+exports myersDiff,printMyersDiff,printSimpleMyersDiff diff
+util.diff true function
+equal str ok ""
+equal arr ok "0:\"a\" 0:\"b\""
+empty arrs TypeError: Cannot convert undefined or null to object | reverse | diff (node:internal/util/diff:37:10) | <anonymous>
+empty str ok ""
+str vs empty ok "1:\"a\" 1:\"b\" 1:\"c\""
+empty vs str ok "-1:\"a\" -1:\"b\" -1:\"c\""
+arr vs empty ok "1:\"a\" 1:\"b\""
+empty vs arr ok "-1:\"a\" -1:\"b\""
+replace ok "0:\"a\" 0:\"b\" 1:\"c\" 1:\"d\" -1:\"X\" -1:\"Y\" 0:\"e\" 0:\"f\""
+insert run ok "0:\"a\" 0:\"b\" -1:\"c\" -1:\"d\" 0:\"e\" 0:\"f\""
+delete run ok "0:\"a\" 0:\"b\" 1:\"c\" 1:\"d\" 0:\"e\" 0:\"f\""
+arrays ok "0:\"a\" 1:\"b\" -1:\"x\" 0:\"c\" -1:\"y\" 0:\"d\""
+mixed str arr ok "0:\"a\" 0:\"b\" 0:\"c\""
+unicode ok "0:\"h\" 1:\"é\" -1:\"e\" 0:\"l\" 0:\"l\" 0:\"o\" 0:\" \" 0:\"w\" 1:\"ö\" -1:\"o\" 0:\"r\" 0:\"l\" 0:\"d\" 0:\" \" 1:\"✓\" -1:\"✗\""
+astral ok "0:\"😀\" 1:\"b\" -1:\"c\""
+lines ok "0:\"a\" 1:\"b\" -1:\"B\" 0:\"c\" -1:\"d\""
+long arrays ok "303 46 0:\"line 0\" 0:\"line 1\" 0:\"line 2\" 1:\"line 3\" 0:\"line 4\" 0:\"line 5\" 0:\"line 6\" 0:\"line 7\" 0:\"line 8\" 0:\"line 9\" 1:\"line 10\" 0:\"line 11\" 0:\"line 295\" 0:\"line 296\" 1:\"line 297\" 0:\"line 298\" 0:\"line 299\" -1:\"tail\""
+long strings ok "1410 870 0:\"a\" 0:\"b\" 0:\"c\" 0:\"d\" 0:\"e\" 1:\"f\" -1:\"X\" 0:\"g\" -1:\"m\" -1:\"n\" -1:\"o\" -1:\"k\" -1:\"l\" -1:\"m\" -1:\"n\" -1:\"o\""
+disjoint ok "1:\"a\" 1:\"b\" 1:\"c\" -1:\"x\" -1:\"y\" -1:\"z\""
+bad actual TypeError [ERR_INVALID_ARG_TYPE]: The "actual" argument must be of type string. Received type number (1) | validateInput (node:internal/util/diff:13:5) | diff (node:internal/util/diff:34:3) | <anonymous>
+bad expected TypeError [ERR_INVALID_ARG_TYPE]: The "expected" argument must be of type string. Received null | validateInput (node:internal/util/diff:13:5) | diff (node:internal/util/diff:35:3) | <anonymous>
+bad actual undefined TypeError [ERR_INVALID_ARG_TYPE]: The "actual" argument must be of type string. Received undefined | validateInput (node:internal/util/diff:13:5) | diff (node:internal/util/diff:34:3) | <anonymous>
+bad array item TypeError [ERR_INVALID_ARG_TYPE]: The "actual[1]" argument must be of type string. Received type number (1) | validateInput (node:internal/util/diff:17:3) | diff (node:internal/util/diff:34:3) | <anonymous>
+bad array item expected TypeError [ERR_INVALID_ARG_TYPE]: The "expected[1]" argument must be of type string. Received an instance of Object | validateInput (node:internal/util/diff:17:3) | diff (node:internal/util/diff:35:3) | <anonymous>
+object vs str TypeError [ERR_INVALID_ARG_TYPE]: The "actual" argument must be of type string. Received an instance of Object | validateInput (node:internal/util/diff:13:5) | diff (node:internal/util/diff:34:3) | <anonymous>
+same objects ok ""
+sparse array TypeError [ERR_INVALID_ARG_TYPE]: The "actual[0]" argument must be of type string. Received undefined | validateInput (node:internal/util/diff:17:3) | diff (node:internal/util/diff:34:3) | <anonymous>
+no args ok 
+myers str ok "-1:\"d\" 1:\"c\" 0:\"b\" 0:\"a\""
+myers arr ok "-1:\"c\" 1:\"b\" 0:\"a\""
+myers empty ok "undefined"
+myers comma ok "0:\"c,\" 0:\"b,\" 0:\"a,\""
+myers comma false ok "0:\"b\" -1:\"a\" 1:\"a,\""
+myers arraylike ok "-1:\"c\" 1:\"b\" 0:\"a\""
+myers nums ok "0:3 1:2 0:1"
+myers null TypeError: Cannot read properties of null (reading 'length') | Object.myersDiff (node:internal/assert/myers_diff:29:31) | <anonymous>
+myers undef expected TypeError: Cannot read properties of undefined (reading 'length') | Object.myersDiff (node:internal/assert/myers_diff:30:35) | <anonymous>
+myers getters ok "a.length e.length a.0 e.0 a.1 e.1 a.length e.length e.1 a.1 a.0"
+myers comma obj Error: boom | Object.toString | areLinesEqual (node:internal/assert/myers_diff:23:20) | Object.myersDiff (node:internal/assert/myers_diff:50:9) | <anonymous>
+myers comma sym TypeError: Cannot convert a Symbol value to a string | areLinesEqual (node:internal/assert/myers_diff:23:20) | Object.myersDiff (node:internal/assert/myers_diff:50:9) | <anonymous>
+myers endswith TypeError: Cannot convert a Symbol value to a string | areLinesEqual (node:internal/assert/myers_diff:23:20) | Object.myersDiff (node:internal/assert/myers_diff:50:9) | <anonymous>
+printSimple ok "\"\\nabxcd\""
+printSimple empty ok "\"\\n\""
+print ok "{\"message\":\"\\n  a\\n+ b\\n- x\\n  c\\n- d\",\"skipped\":false}"
+print partial ok "{\"message\":\"\\n  a\\n+ b\\n- x\\n  c\\n- d\",\"skipped\":false}"
+print empty ok "{\"message\":\"\\n\",\"skipped\":false}"
+print n=6 ok "{\"message\":\"\\n  l0\\n  l1\\n  l2\\n+ l3\\n- X3\\n  l4\\n  l5\",\"skipped\":false}"
+print ends n=6 ok "{\"message\":\"\\n+ l0\\n- X0\\n  l1\\n  l2\\n  l3\\n  l4\\n+ l5\\n- X5\",\"skipped\":false}"
+print n=7 ok "{\"message\":\"\\n  l0\\n  l1\\n  l2\\n+ l3\\n- X3\\n  l4\\n  l5\\n  l6\",\"skipped\":false}"
+print ends n=7 ok "{\"message\":\"\\n+ l0\\n- X0\\n  l1\\n  l2\\n  l3\\n  l4\\n  l5\\n+ l6\\n- X6\",\"skipped\":false}"
+print n=8 ok "{\"message\":\"\\n  l0\\n  l1\\n  l2\\n  l3\\n+ l4\\n- X4\\n  l5\\n  l6\\n  l7\",\"skipped\":false}"
+print ends n=8 ok "{\"message\":\"\\n+ l0\\n- X0\\n  l1\\n  l2\\n  l3\\n  l4\\n  l5\\n  l6\\n+ l7\\n- X7\",\"skipped\":false}"
+print n=9 ok "{\"message\":\"\\n  l0\\n  l1\\n  l2\\n  l3\\n+ l4\\n- X4\\n  l5\\n  l6\\n  l7\\n  l8\",\"skipped\":false}"
+print ends n=9 ok "{\"message\":\"\\n+ l0\\n- X0\\n  l1\\n  l2\\n  l3\\n  l4\\n  l5\\n  l6\\n  l7\\n+ l8\\n- X8\",\"skipped\":false}"
+print n=10 ok "{\"message\":\"\\n  l0\\n  l1\\n  l2\\n  l3\\n  l4\\n+ l5\\n- X5\\n  l6\\n  l7\\n  l8\\n  l9\",\"skipped\":false}"
+print ends n=10 ok "{\"message\":\"\\n+ l0\\n- X0\\n  l1\\n  l2\\n  l3\\n  l4\\n  l5\\n...\\n  l8\\n+ l9\\n- X9\",\"skipped\":true}"
+print n=12 ok "{\"message\":\"\\n  l0\\n  l1\\n  l2\\n  l3\\n  l4\\n  l5\\n+ l6\\n- X6\\n  l7\\n  l8\\n  l9\\n  l10\\n  l11\",\"skipped\":false}"
+print ends n=12 ok "{\"message\":\"\\n+ l0\\n- X0\\n  l1\\n  l2\\n  l3\\n  l4\\n  l5\\n...\\n  l10\\n+ l11\\n- X11\",\"skipped\":true}"
+print n=30 ok "{\"message\":\"\\n  l0\\n  l1\\n  l2\\n  l3\\n  l4\\n...\\n  l14\\n+ l15\\n- X15\\n  l16\\n  l17\\n  l18\\n  l19\\n  l20\",\"skipped\":true}"
+print ends n=30 ok "{\"message\":\"\\n+ l0\\n- X0\\n  l1\\n  l2\\n  l3\\n  l4\\n  l5\\n...\\n  l28\\n+ l29\\n- X29\",\"skipped\":true}"
+print null TypeError: Cannot read properties of null (reading 'length') | Object.printMyersDiff (node:internal/assert/myers_diff:136:27) | <anonymous>
+printSimple null TypeError: Cannot read properties of undefined (reading 'length') | Object.printSimpleMyersDiff (node:internal/assert/myers_diff:115:27) | <anonymous>
+print null elem TypeError: Cannot destructure property '0' of 'diff[diffIdx]' as it is null. | Object.printMyersDiff (node:internal/assert/myers_diff:137:16) | <anonymous>
+print obj value ok "{\"message\":\"\\n  OBJ\",\"skipped\":false}"
+print throwing value Error: tb | Object.toString | Object.printMyersDiff (node:internal/assert/myers_diff:159:55) | <anonymous>
+print symbol value TypeError: Cannot convert a Symbol value to a string | Object.printSimpleMyersDiff (node:internal/assert/myers_diff:125:27) | <anonymous>
+assert strictEqual lines ok "ERR_ASSERTION AssertionError\nExpected values to be strictly equal:\n+ actual - expected\n\n+ 'a\\nb\\nc\\nd'\n- 'a\\nB\\nc\\nd'\n      ^\n"
+assert strictEqual long ok "ERR_ASSERTION AssertionError\nExpected values to be strictly equal:\n+ actual - expected\n... Skipped lines\n\n  'line 0\\n' +\n    'line 1\\n' +\n    'line 2\\n' +\n    'line 3\\n' +\n    'line 4\\n' +\n...\n    'line 19\\n' +\n+   'line 20\\n' +\n-   'changed\\n' +\n    'line 21\\n' +\n    'line 22\\n' +\n    'line 23\\n' +\n    'line 24\\n' +\n    'line 25\\n' +\n"
+assert strictEqual single ok "ERR_ASSERTION AssertionError\nExpected values to be strictly equal:\n+ actual - expected\n\n+ 'hello world'\n- 'hello there'\n         ^\n"
+assert deepStrictEqual obj ok "ERR_ASSERTION AssertionError\nExpected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n    a: 1,\n    b: {\n      c: [\n        1,\n        2,\n+       3\n-       4\n      ]\n    }\n  }\n"
+assert deepStrictEqual arr ok "ERR_ASSERTION AssertionError\nExpected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  [\n    1,\n    2,\n    3,\n    4,\n...\n    11,\n+   12\n-   13\n  ]\n"
+assert deepStrictEqual big ok "ERR_ASSERTION AssertionError\nExpected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  [\n    {\n      id: 0\n    },\n    {\n...\n    {\n+     id: 15\n-     id: -1\n    },\n    {\n      id: 16\n    },\n    {\n"
+assert deepStrictEqual map ok "ERR_ASSERTION AssertionError\nExpected values to be strictly deep-equal:\n+ actual - expected\n\n  Map(1) {\n+   1 => 2\n-   1 => 3\n  }\n"
+assert deepStrictEqual types ok "ERR_ASSERTION AssertionError\nExpected values to be strictly deep-equal:\n+ actual - expected\n\n+ [\n+   1,\n+   2\n+ ]\n- {\n-   '0': 1,\n-   '1': 2,\n-   length: 2\n- }\n"
+assert notDeepStrictEqual ok "ERR_ASSERTION AssertionError\nExpected \"actual\" not to be strictly deep-equal to:\n\n{\n  a: 1\n}\n"
+assert partial ok "ERR_ASSERTION AssertionError\nExpected values to be partially and strictly deep-equal:\n+ actual - expected\n\n  {\n    a: 1,\n+   b: 2\n-   b: 3\n  }\n"
+assert equal ok "ERR_ASSERTION AssertionError\n1 == 2"
