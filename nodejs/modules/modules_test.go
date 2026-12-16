@@ -36,6 +36,12 @@ func TestHelpers(t *testing.T) {
 	check(t, "testdata/helpers.js", "internal/modules/helpers", "modulesHelpers")
 }
 
+func TestCustomizationHooks(t *testing.T) {
+	check(t, "testdata/customization_hooks.js", "internal/modules/customization_hooks", "modulesCustomizationHooks")
+}
+
+func TestRegisterHooks(t *testing.T) { nodetest.Check(t, "testdata/register_hooks.js", nil) }
+
 func TestTypeScript(t *testing.T) {
 	check(t, "testdata/typescript.js", "internal/modules/typescript", "modulesTypescript")
 }

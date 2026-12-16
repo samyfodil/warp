@@ -133,3 +133,24 @@ func (f *frames) method(name string, line, col int, this, callee js.Value, fn fu
 
 // at moves the running frame, name's, to line:col.
 func (f *frames) at(name string, line, col int) { f.r.MoveFrame(f.site(name, line, col)) }
+
+// constructSite is the frame of the class name's constructor, which new called, at line:col.
+func (f *frames) constructSite(name string, line, col int) js.FrameSite {
+	k := 1<<31 | uint32(line)<<12 | uint32(col)
+	s, ok := f.sites[k]
+	if !ok {
+		s = f.r.ConstructFrameSite(name, f.script, line, col)
+		f.sites[k] = s
+	}
+	return s
+}
+
+// construct runs fn in the frame of the class name's constructor making this, at line:col.
+func (f *frames) construct(name string, line, col int, this js.Value, fn func() error) error {
+	return f.r.InFrame(f.constructSite(name, line, col), this, fn)
+}
+
+// constructAt moves the running constructor's frame, name's, to line:col.
+func (f *frames) constructAt(name string, line, col int) {
+	f.r.MoveFrame(f.constructSite(name, line, col))
+}

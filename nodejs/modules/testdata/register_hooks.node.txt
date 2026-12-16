@@ -1,0 +1,15 @@
+virtual a, function, virtual:a
+{"k":[1,2]}
+function function
+dep function
+true
+resolve virtual:a short SafeSet require+node+node-addons+module-sync
+load virtual:a short commonjs
+resolve virtual:data.json short SafeSet require+node+node-addons+module-sync
+resolve node:os -> node:os undefined
+load node:os builtin -> builtin null
+resolve path -> node:path undefined
+load node:path builtin -> builtin null
+resolve ./register_hooks_dep.js -> file:register_hooks_dep.js undefined
+load file:register_hooks_dep.js undefined -> undefined string
+MODULE_NOT_FOUND 0
