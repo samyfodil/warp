@@ -211,44 +211,30 @@ const (
 	hostTraitAnyElement
 )
 
-// returnThisFns are the builtins whose answer is their receiver.
-var returnThisFns []HostFunc
+// builtinTraits is the trait of each builtin that has one, by its code pointer: a host function's
+// is found with one lookup when it is made, as every host function a host makes is.
+var builtinTraits = map[uintptr]uint8{}
 
 func init() {
-	returnThisFns = []HostFunc{arrayGetSpeciesFn, mapGetSpeciesFn, setGetSpeciesFn, promiseGetSpeciesFn, regExpGetSpeciesFn,
+	for _, fn := range []HostFunc{arrayGetSpeciesFn, mapGetSpeciesFn, setGetSpeciesFn, promiseGetSpeciesFn, regExpGetSpeciesFn,
 		arrayBufferGetSpeciesFn, sharedArrayBufferGetSpeciesFn, typedArrayGetSpeciesFn, iteratorPrototypeIteratorFn,
-		asyncIteratorPrototypeAsyncIteratorFn}
+		asyncIteratorPrototypeAsyncIteratorFn} {
+		builtinTraits[reflect.ValueOf(fn).Pointer()] = hostTraitReturnThis
+	}
+	for _, t := range []struct {
+		fn    HostFunc
+		trait uint8
+	}{
+		{hostFuncCall, hostTraitCall}, {hostPromiseThen, hostTraitPromiseThen}, {mapPrototypeSetFn, hostTraitMapSet},
+		{setPrototypeAddFn, hostTraitSetAdd}, {hostPromiseResolveStatic, hostTraitPromiseResolve},
+		{hostResolveCapability, hostTraitResolveCapability}, {hostRejectCapability, hostTraitRejectCapability},
+		{hostAggElement, hostTraitAggElement}, {hostAnyElement, hostTraitAnyElement},
+	} {
+		builtinTraits[reflect.ValueOf(t.fn).Pointer()] = t.trait
+	}
 }
 
-func hostTraitOf(fn HostFunc) uint8 {
-	p := reflect.ValueOf(fn).Pointer()
-	for _, r := range returnThisFns {
-		if p == reflect.ValueOf(r).Pointer() {
-			return hostTraitReturnThis
-		}
-	}
-	switch p {
-	case reflect.ValueOf(hostFuncCall).Pointer():
-		return hostTraitCall
-	case reflect.ValueOf(hostPromiseThen).Pointer():
-		return hostTraitPromiseThen
-	case reflect.ValueOf(mapPrototypeSetFn).Pointer():
-		return hostTraitMapSet
-	case reflect.ValueOf(setPrototypeAddFn).Pointer():
-		return hostTraitSetAdd
-	case reflect.ValueOf(hostPromiseResolveStatic).Pointer():
-		return hostTraitPromiseResolve
-	case reflect.ValueOf(hostResolveCapability).Pointer():
-		return hostTraitResolveCapability
-	case reflect.ValueOf(hostRejectCapability).Pointer():
-		return hostTraitRejectCapability
-	case reflect.ValueOf(hostAggElement).Pointer():
-		return hostTraitAggElement
-	case reflect.ValueOf(hostAnyElement).Pointer():
-		return hostTraitAnyElement
-	}
-	return hostTraitNone
-}
+func hostTraitOf(fn HostFunc) uint8 { return builtinTraits[reflect.ValueOf(fn).Pointer()] }
 
 // hostTrait is fn's host trait, hostTraitNone for anything but a host function.
 func (vm *VM) hostTrait(fn value.Value) uint8 {
