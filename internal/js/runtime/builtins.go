@@ -1307,12 +1307,18 @@ func (vm *VM) mathUnary(this, fn, x value.Value, methodID int) (value.Value, err
 
 // predUnary backs the `Array.isArray(x)` / `Number.isInteger(x)` folds over the call frame
 // [this, fn, x]. When fn is still the intrinsic the call equals the inline predicate, else it runs
-// the real fn(x) with this=namespace. isArray is proxy-aware (vm.isArray is the exact spec
-// predicate). predID is value.PredIsArrayID or value.PredIsIntegerID.
+// the real fn(x) with this=namespace. A proxy x runs the real Array.isArray too: its IsArray can
+// throw (a revoked proxy), and the throw shows Array.isArray's frame, as the call's does. predID is
+// value.PredIsArrayID or value.PredIsIntegerID.
 func (vm *VM) predUnary(this, fn, x value.Value, predID int) (value.Value, error) {
 	if vm.predMethodRefs[predID] != 0 && fn.IsFunction() && fn.Ref() == vm.predMethodRefs[predID] {
 		switch predID {
 		case value.PredIsArrayID:
+			if x.IsObjectLike() {
+				if _, _, proxy := vm.proxyParts(x.Ref()); proxy {
+					return vm.call1(fn, this, x)
+				}
+			}
 			ok, err := vm.isArray(x)
 			if err != nil {
 				return value.Undefined, err
