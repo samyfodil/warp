@@ -169,6 +169,19 @@ func (c *Class) setTag() error {
 	return c.Proto.DefineDataProperty(tag, n, false, false, true)
 }
 
+// TagLast moves the prototype's toStringTag after the members defined so far, where a node class
+// whose JS defines it last (TextEncoder, TextDecoder) has it.
+func (c *Class) TagLast() error {
+	tag, err := c.r.Symbol("toStringTag")
+	if err != nil {
+		return err
+	}
+	if err := c.Proto.DeleteKey(tag); err != nil {
+		return err
+	}
+	return c.setTag()
+}
+
 // Extends makes c inherit from parent: c's prototype from parent's, c from parent.
 func (c *Class) Extends(parent js.Value) error {
 	pp, err := parent.Get("prototype")
