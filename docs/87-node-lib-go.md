@@ -209,3 +209,35 @@ of Next and the plain server on .12, 3 rounds)
   on .12, 3 rounds: Next flat (+0.05% instructions a request, 24.28M to 24.30M:
   +0.25/-0.08/-0.01%), cycles +0.8% (+1.7/+1.5/-0.7%, the box's noise), `/` 200 with 4172 bytes on
   both.
+- Step 4d (12-16): internal/util/debuglog is Go (nodejs/util/debuglog.go; the JS file, 524 lines,
+  deleted), its ten exports in node's order and shapes, NODE_DEBUG read as it loads. debuglog's
+  logger is an arrow function with an enabled getter whose first call settles the section's debug
+  function, as node's does; debug writes through colors' shouldColorize, inspect's
+  formatWithOptions and process.stderr.write, each read off process at the call; formatTime
+  converts what is no number where node's operators do; the timers call their store, hrtime and
+  emitWarning as node's code does. console's own copy of formatTime is gone: it calls debuglog's.
+  Under it, generic: a member past a call or `?.` sits at its dot, a parenthesized optional chain
+  is "(intermediate value)", and a method call fails at V8's position with V8's message. One
+  node-recorded fixture (internal_debuglog) checks every export, the patterns, loggers, timers,
+  their output, warnings and frames, in both tiers. A/B against step 4c on .12, 3 rounds (the box
+  at load 9): Next +0.42% instructions a request (24.32M to 24.43M: +0.15/+0.88/+0.24%), cycles
+  -1.2% (-2.1/-0.9/-0.7%), `/` 200 with 4172 bytes on both.
+- Step 4e (12-16): util, internal/util/types, internal/util/colors, internal/util/parse_args,
+  internal/util/diff and internal/assert/myers_diff are Go (nodejs/util; lib/util.js, util/types.js,
+  colors.js, the parse_args files, diff.js and myers_diff.js deleted: nodejs/util embeds no JS). The
+  util module's exports are node's, in node's order and shapes, parseArgs, TextDecoder,
+  TextEncoder, MIMEType, MIMEParams and diff as node's lazy properties (builtin
+  DefineLazyProperties); each function runs in node's frames at the line and column of each
+  conversion, get and call that can run code or throw. types' predicates answer from the value's
+  kind, isKeyObject and isCryptoKey as crypto's keys.js does. The util binding gained getCallSites
+  (node_util.cc's, from Runtime.CurrentStack). Under it, generic: a stack frame carries its script's
+  id (V8's GetScriptId; a host frame's script has one too), Array.isArray folded to its predicate
+  makes the real call over a proxy so its frame shows on a revoked one's throw, and
+  internal/streams/utils' stream-kind predicates run in node's frames (isNodeStream read `on` before
+  `write`, node's order is the other). TextEncoder and TextDecoder define decode and encode before
+  their attributes and their toStringTag last, as node's prototypes have them. Fixtures
+  util_module, internal_util_types, internal_util_colors, internal_util_parse_args,
+  internal_util_diff and utils_frames are node-recorded, run in both tiers. One deviation stays: myers_diff over an input whose length
+  is no number (a proxy of an array reaching util.diff) runs numerically where node's `+`
+  concatenates. A/B against step 4d on .12, 3 rounds (load 6 to 8): Next +0.36% instructions a
+  request (24.40M to 24.49M: +0.67/-0.15/+0.58%), cycles +1.1%, `/` 200 with 4172 bytes on both.
