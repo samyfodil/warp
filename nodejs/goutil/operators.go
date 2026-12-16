@@ -43,6 +43,37 @@ func Sub(r *js.Runtime, a, b js.Value) (js.Value, error) {
 	return arith(r, a, b, func(x, y float64) float64 { return x - y }, (*big.Int).Sub)
 }
 
+// Mul is the * operator.
+func Mul(r *js.Runtime, a, b js.Value) (js.Value, error) {
+	if x, y, ok := numbers(a, b); ok {
+		return r.Number(x * y), nil
+	}
+	return arith(r, a, b, func(x, y float64) float64 { return x * y }, (*big.Int).Mul)
+}
+
+// Div is the / operator: a BigInt quotient truncates, and a zero BigInt divisor is a RangeError.
+func Div(r *js.Runtime, a, b js.Value) (js.Value, error) {
+	if x, y, ok := numbers(a, b); ok {
+		return r.Number(x / y), nil
+	}
+	na, err := r.ToNumeric(a)
+	if err != nil {
+		return js.Value{}, err
+	}
+	nb, err := r.ToNumeric(b)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if na.IsBigInt() && nb.IsBigInt() && nb.ToBigInt().Sign() == 0 {
+		e, err := r.NewError("RangeError", "Division by zero")
+		if err != nil {
+			return js.Value{}, err
+		}
+		return js.Value{}, r.Throw(e)
+	}
+	return arith(r, na, nb, func(x, y float64) float64 { return x / y }, (*big.Int).Quo)
+}
+
 // Positive is v > 0.
 func Positive(r *js.Runtime, v js.Value) (bool, error) {
 	n, err := r.ToNumeric(v)

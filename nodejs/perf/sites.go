@@ -46,12 +46,6 @@ func newSites(r *js.Runtime) sites {
 	e := func(fn string, line, column int) js.FrameSite { return r.FrameSite(fn, entryScript, line, column) }
 	o := func(fn string, line, column int) js.FrameSite { return r.FrameSite(fn, observeScript, line, column) }
 	const inspect = "[nodejs.util.inspect.custom]"
-	inspectAt := func(at func(string, int, int) js.FrameSite, depth, spread, call int, callCol int) inspectSites {
-		return inspectSites{
-			fn: at(inspect, depth, 9), depth: at(inspect, depth, 9), spread: at(inspect, spread, 7),
-			readDepth: at(inspect, spread+1, 22), minusDepth: at(inspect, spread+1, 53), call: at(inspect, call, callCol),
-		}
-	}
 	return sites{
 		newEntry: r.ConstructFrameSite("PerformanceEntry", entryScript, 42, 13), newNodeEntry: r.ConstructFrameSite("PerformanceNodeEntry", entryScript, 107, 1),
 		entryName: e("get name", 52, 5), entryType: e("get entryType", 57, 5), entryStart: e("get startTime", 62, 5),
@@ -104,7 +98,7 @@ func newSites(r *js.Runtime) sites {
 		stopType: o("stopPerf", 591, 9), stopNow: o("stopPerf", 593, 5), stopDetail: o("stopPerf", 594, 14),
 		stopContextDetail: o("stopPerf", 594, 33), stopCreate: o("stopPerf", 589, 17), stopEnqueue: o("stopPerf", 596, 3),
 
-		timingSites: newTimingSites(r, inspectAt),
+		timingSites: newTimingSites(r),
 	}
 }
 
@@ -138,7 +132,17 @@ type timingSites struct {
 	perfFullDispatch                                                                     js.FrameSite
 }
 
-func newTimingSites(r *js.Runtime, inspectAt func(at func(string, int, int) js.FrameSite, depth, spread, call int, callCol int) inspectSites) timingSites {
+// inspectAt is where a custom inspect of node's usual shape stands: `if (depth < 0)` at line depth,
+// `...options` at line spread and its depth read on the next, and inspect called at call, callCol.
+func inspectAt(at func(string, int, int) js.FrameSite, depth, spread, call, callCol int) inspectSites {
+	const inspect = "[nodejs.util.inspect.custom]"
+	return inspectSites{
+		fn: at(inspect, depth, 9), depth: at(inspect, depth, 9), spread: at(inspect, spread, 7),
+		readDepth: at(inspect, spread+1, 22), minusDepth: at(inspect, spread+1, 53), call: at(inspect, call, callCol),
+	}
+}
+
+func newTimingSites(r *js.Runtime) timingSites {
 	const (
 		utScript = "node:internal/perf/usertiming"
 		ntScript = "node:internal/perf/nodetiming"

@@ -51,8 +51,7 @@ func (m *mod) performance() (*perfMod, error) {
 		}
 	}
 	required := map[string]js.Value{}
-	for _, id := range []string{"internal/event_target", "internal/perf/resource_timing", "internal/perf/event_loop_utilization",
-		"internal/perf/timerify", "internal/webidl"} {
+	for _, id := range []string{"internal/event_target", "internal/webidl"} {
 		v, err := builtin.Require(r, id)
 		if err != nil {
 			return nil, err
@@ -364,19 +363,22 @@ func (m *mod) installPerformance(p *perfMod, nodeTiming js.Value, required map[s
 	if err := m.tag(proto, "Performance"); err != nil {
 		return err
 	}
-	elu, err := required["internal/perf/event_loop_utilization"].Get("eventLoopUtilization")
+	elu, err := m.utilization()
 	if err != nil {
 		return err
 	}
-	markResourceTiming, err := required["internal/perf/resource_timing"].Get("markResourceTiming")
+	rt, err := m.resourceTiming()
+	if err != nil {
+		return err
+	}
+	t, err := m.timerifier()
 	if err != nil {
 		return err
 	}
 	for _, d := range []struct {
 		key string
 		v   js.Value
-	}{{"eventLoopUtilization", elu}, {"nodeTiming", nodeTiming}, {"markResourceTiming", markResourceTiming},
-		{"timerify", required["internal/perf/timerify"]}} {
+	}{{"eventLoopUtilization", elu.public}, {"nodeTiming", nodeTiming}, {"markResourceTiming", rt.mark}, {"timerify", t.fn}} {
 		if err := proto.DefineDataProperty(d.key, d.v, true, false, true); err != nil {
 			return err
 		}
@@ -408,27 +410,18 @@ func (m *mod) hooksExports() (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	r := m.r
-	vals := []js.Value{p.ctor, m.entry.ctor, m.ut.markCtor, m.ut.measureCtor, m.observer.ctor, m.observer.listCtor}
-	for _, x := range []struct{ id, name string }{
-		{"internal/perf/resource_timing", "PerformanceResourceTiming"}, {"internal/perf/event_loop_delay", ""},
-		{"internal/histogram", "createHistogram"},
-	} {
-		v, err := builtin.Require(r, x.id)
-		if err != nil {
-			return js.Value{}, err
-		}
-		if x.name != "" {
-			if v, err = v.Get(x.name); err != nil {
-				return js.Value{}, err
-			}
-		}
-		vals = append(vals, v)
+	eld, err := m.eldExport()
+	if err != nil {
+		return js.Value{}, err
 	}
-	vals = append(vals, p.instance)
+	createHistogram, err := m.hist.exports.Get("createHistogram")
+	if err != nil {
+		return js.Value{}, err
+	}
 	hooks, err := m.exportsOf([]string{"Performance", "PerformanceEntry", "PerformanceMark", "PerformanceMeasure",
 		"PerformanceObserver", "PerformanceObserverEntryList", "PerformanceResourceTiming", "monitorEventLoopDelay",
-		"createHistogram", "performance"}, vals...)
+		"createHistogram", "performance"}, p.ctor, m.entry.ctor, m.ut.markCtor, m.ut.measureCtor, m.observer.ctor,
+		m.observer.listCtor, m.resource.ctor, eld, createHistogram, p.instance)
 	if err != nil {
 		return js.Value{}, err
 	}

@@ -26,6 +26,11 @@ func init() {
 		{"internal/perf/observe", (*mod).observeExports},
 		{"internal/perf/usertiming", (*mod).timingExports},
 		{"internal/perf/nodetiming", (*mod).nodeTimingEntry},
+		{"internal/histogram", (*mod).histogramExports},
+		{"internal/perf/event_loop_delay", (*mod).eldExport},
+		{"internal/perf/event_loop_utilization", (*mod).eluExports},
+		{"internal/perf/timerify", (*mod).timerifyExport},
+		{"internal/perf/resource_timing", (*mod).resourceExports},
 		{"internal/perf/performance", (*mod).performanceExports},
 		{"perf_hooks", (*mod).hooksExports},
 	} {
@@ -66,6 +71,11 @@ type mod struct {
 	observer   *observeMod
 	ut         *timingMod
 	nodeTiming js.Value
+	hist       *histMod
+	eld        js.Value
+	elu        *eluMod
+	timerify   *timerifyMod
+	resource   *resourceMod
 	perf       *perfMod
 	hooks      js.Value
 }

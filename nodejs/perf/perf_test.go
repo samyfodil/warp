@@ -42,3 +42,12 @@ func TestTiming(t *testing.T) {
 	nodetest.Check(t, "testdata/perf_timing.js", internals("perfInternals",
 		"usertiming", "internal/perf/usertiming", "entries", "internal/perf/performance_entry", "observe", "internal/perf/observe"))
 }
+
+// internal/histogram, internal/perf/event_loop_delay, timerify, event_loop_utilization and
+// resource_timing: the exports, histograms and their clones, the delay monitor, timerified functions,
+// event loop utilization and resource timing entries, and the frames of their throws.
+func TestRest(t *testing.T) {
+	nodetest.Check(t, "testdata/perf_rest.js", internals("perfInternals",
+		"histogram", "internal/histogram", "eld", "internal/perf/event_loop_delay", "timerify", "internal/perf/timerify",
+		"elu", "internal/perf/event_loop_utilization", "resource", "internal/perf/resource_timing"))
+}
