@@ -241,6 +241,20 @@ func forInKeys(o js.Value) ([]js.Value, error) {
 	return keys, nil
 }
 
+// cacheKey is internal/fs/utils' realpathCacheKey: realpathSync's options key for a cache of real
+// paths (realpathCache).
+func (a *api) cacheKey() (js.Value, error) {
+	if a.realpathCacheKey.IsSymbol() {
+		return a.realpathCacheKey, nil
+	}
+	key, err := a.r.NewSymbol("realpathCacheKey")
+	if err != nil {
+		return js.Value{}, err
+	}
+	a.realpathCacheKey = key.Keep()
+	return a.realpathCacheKey, nil
+}
+
 // internals is what node's lib files require from internal/fs/utils and
 // internal/fs/promises.
 func (a *api) internals() (js.Value, error) {
@@ -256,6 +270,13 @@ func (a *api) internals() (js.Value, error) {
 		}},
 	}, r.NewScopedMethod, nil)
 	if err != nil {
+		return js.Value{}, err
+	}
+	key, err := a.cacheKey()
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := utils.Set("realpathCacheKey", key); err != nil {
 		return js.Value{}, err
 	}
 	promises, err := a.options("exports", a.promises, "FileHandle", a.fileHandle,
