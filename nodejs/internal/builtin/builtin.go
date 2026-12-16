@@ -268,6 +268,28 @@ func source(id string) string {
 	return sources[id]
 }
 
+// Exists is BuiltinModule.exists(id): whether id is one of builtinIDs.
+func Exists(id string) bool {
+	mu.RLock()
+	_, ok := sources[id]
+	if !ok {
+		_, ok = internals[id]
+	}
+	mu.RUnlock()
+	if ok {
+		return true
+	}
+	if strings.HasPrefix(id, "node:") {
+		return false
+	}
+	for _, name := range require.CoreModuleNames() {
+		if name == id {
+			return true
+		}
+	}
+	return false
+}
+
 // builtinIDs are the ids of the builtin modules: node's lib files registered here, and the core
 // modules written in Go.
 func builtinIDs() []string {

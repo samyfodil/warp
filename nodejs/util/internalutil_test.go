@@ -22,3 +22,13 @@ func TestInternalUtil(t *testing.T) {
 		return vm.Set("internalUtil", m)
 	})
 }
+
+func TestInternalInspect(t *testing.T) {
+	nodetest.Check(t, "testdata/internal_inspect.js", func(vm *js.Runtime) error {
+		m, err := builtin.Require(vm, "internal/util/inspect")
+		if err != nil {
+			return err
+		}
+		return vm.Set("internalInspect", m)
+	})
+}
