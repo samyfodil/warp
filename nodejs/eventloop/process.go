@@ -143,7 +143,18 @@ func (loop *EventLoop) installQueueMicrotask() error {
 		if err := nerrors.ValidateFunction(vm, cb, "callback"); err != nil {
 			return js.Value{}, err
 		}
-		res, err := loop.microtaskResource(cb)
+		h, err := loop.hooks()
+		if err != nil {
+			return js.Value{}, err
+		}
+		if !h.has(kInit) {
+			if err := loop.resourceClass(h); err != nil {
+				return js.Value{}, err
+			}
+			m.ids = append(m.ids, microtaskIDs{h.newAsyncID(), h.defaultTrigger()})
+			return js.Value{}, vm.QueueJobWith(m.runFn, cb)
+		}
+		res, err := loop.microtaskResource(h, cb)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -166,23 +177,44 @@ func (loop *EventLoop) installQueueMicrotask() error {
 
 // microtasks is queueMicrotask's state: the frames of the AsyncResource it makes and of
 // runMicrotask's steps, the job's function, and the resource's options, made at its first call.
+//
+// With no init hook to see it, the AsyncResource is not made until something asks for it: the
+// microtask's ids, taken when it is queued, wait in ids for its job, which runs in the order the jobs
+// were queued, and its job's argument is its callback, not a resource. running are those running
+// so.
 type microtasks struct {
 	queue, run, call, destroy js.FrameSite
 	runFn, opts               js.Value
+	ids                       []microtaskIDs
+	head                      int
+	running                   []runningMicrotask
+}
+
+type microtaskIDs struct{ id, trigger float64 }
+
+// runningMicrotask is a microtask running with no AsyncResource made: its index on the async id
+// stack, its ids, callback and context frame, and its resource once executionAsyncResource made it.
+type runningMicrotask struct {
+	index               int
+	ids                 microtaskIDs
+	cb, frame, resource js.Value
+}
+
+// resourceClass makes sure async_hooks' AsyncResource is there.
+func (loop *EventLoop) resourceClass(h *asyncHooks) error {
+	if h.resource != nil {
+		return nil
+	}
+	_, err := builtin.Require(loop.vm, "async_hooks")
+	return err
 }
 
 // microtaskResource is queueMicrotask's new AsyncResource('Microtask', { requireManualDestroy: true })
 // with callback its callback.
-func (loop *EventLoop) microtaskResource(cb js.Value) (js.Value, error) {
+func (loop *EventLoop) microtaskResource(h *asyncHooks, cb js.Value) (js.Value, error) {
 	r, m := loop.vm, &loop.microtasks
-	h, err := loop.hooks()
-	if err != nil {
+	if err := loop.resourceClass(h); err != nil {
 		return js.Value{}, err
-	}
-	if h.resource == nil {
-		if _, err := builtin.Require(r, "async_hooks"); err != nil {
-			return js.Value{}, err
-		}
 	}
 	if m.opts.IsUndefined() {
 		opts, err := newObject(r, "requireManualDestroy", true)
@@ -205,12 +237,34 @@ func (loop *EventLoop) microtaskResource(cb js.Value) (js.Value, error) {
 	return res, res.Set("callback", cb)
 }
 
-// runMicrotask is the job of a callback queueMicrotask queued, its resource the argument:
-// this.runInAsyncScope(() => { const callback = this.callback; try { callback(); } finally {
-// this.emitDestroy(); } }), on the resource.
+// runMicrotask is the job of a callback queueMicrotask queued, its argument the callback's resource,
+// or the callback when the resource was not made: this.runInAsyncScope(() => { const callback =
+// this.callback; try { callback(); } finally { this.emitDestroy(); } }), on the resource.
 func (loop *EventLoop) runMicrotask(call js.FunctionCall) (js.Value, error) {
 	r, m, h := loop.vm, &loop.microtasks, loop.async
 	res := call.Argument(0)
+	if res.IsFunction() {
+		ids := m.ids[m.head]
+		if m.head++; m.head == len(m.ids) {
+			m.ids, m.head = m.ids[:0], 0
+		}
+		frame, err := r.ContinuationData()
+		if err != nil {
+			return js.Value{}, err
+		}
+		lean := !h.has(kBefore) && !h.has(kAfter)
+		if lean {
+			if lean, err = h.resource.builtins(); err != nil {
+				return js.Value{}, err
+			}
+		}
+		if lean {
+			return js.Value{}, loop.runLeanMicrotask(h, ids, res, frame)
+		}
+		if res, err = loop.madeMicrotaskResource(h, ids, res, frame); err != nil {
+			return js.Value{}, err
+		}
+	}
 	return js.Value{}, r.InFrame(m.run, res, func() error {
 		runIn, err := getName(r, res, "runInAsyncScope")
 		if err != nil {
@@ -223,14 +277,109 @@ func (loop *EventLoop) runMicrotask(call js.FunctionCall) (js.Value, error) {
 		if !runIn.IsFunction() {
 			return r.ThrowTypeError("this.runInAsyncScope is not a function")
 		}
-		res = res.Keep() // the arrow may outlive this call
-		arrow, err := r.NewLentMethod("", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, loop.microtaskBody(res) })
+		kept := res.Keep() // the arrow may outlive this call
+		arrow, err := r.NewLentMethod("", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, loop.microtaskBody(kept) })
 		if err != nil {
 			return err
 		}
-		_, err = runIn.Call(res, arrow)
+		_, err = runIn.Call(kept, arrow)
 		return err
 	})
+}
+
+// runLeanMicrotask is runMicrotask on a resource not made, with no before or after hook and
+// AsyncResource's own runInAsyncScope and emitDestroy to run: their frames and async context around
+// the callback, then the resource's emitDestroy if executionAsyncResource made it, else the
+// builtin's work.
+func (loop *EventLoop) runLeanMicrotask(h *asyncHooks, ids microtaskIDs, cb, frame js.Value) error {
+	r, m, rc := loop.vm, &loop.microtasks, h.resource
+	return r.InFrame(m.run, rc.stand, func() error {
+		return loop.in(h, ahsRunApply, rc.stand, func() error {
+			if err := h.push(r, ids.id, ids.trigger, js.Value{}); err != nil {
+				return err
+			}
+			n := len(m.running)
+			m.running = append(m.running, runningMicrotask{index: int(h.fields.Uint32(kStackLength)) - 1, ids: ids, cb: cb, frame: frame})
+			err := r.InFrame(m.call, js.Value{}, func() error {
+				_, err := cb.Call(js.Value{})
+				r.MoveFrame(m.destroy)
+				var derr error
+				if res := m.running[n].resource; res.IsObject() {
+					derr = loop.callEmitDestroy(res)
+				} else if h.has(kDestroy) {
+					derr = loop.EmitDestroy(ids.id)
+				}
+				if derr != nil {
+					return derr
+				}
+				return err
+			})
+			m.running = m.running[:n]
+			if h.has(kStackLength) {
+				if _, perr := loop.popAsyncContext(ids.id); perr != nil {
+					return perr
+				}
+			}
+			return err
+		})
+	})
+}
+
+// madeMicrotaskResource is the AsyncResource queueMicrotask would have made for callback cb with
+// ids, in context frame frame, made now.
+func (loop *EventLoop) madeMicrotaskResource(h *asyncHooks, ids microtaskIDs, cb, frame js.Value) (js.Value, error) {
+	r, rc := loop.vm, h.resource
+	res, err := r.NewObjectWithPrototype(rc.proto)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if !rc.frames {
+		frame = js.Value{}
+	}
+	if err := res.SetKeyValue(rc.contextFrame, frame); err != nil {
+		return js.Value{}, err
+	}
+	if err := res.SetKeyValue(h.js.asyncID, r.Number(ids.id)); err != nil {
+		return js.Value{}, err
+	}
+	if err := res.SetKeyValue(h.js.triggerID, r.Number(ids.trigger)); err != nil {
+		return js.Value{}, err
+	}
+	return res, res.Set("callback", cb)
+}
+
+// microtaskResourceAt is the resource of the microtask running at index on the async id stack with
+// none made, made now; ok is false when none runs there.
+func (loop *EventLoop) microtaskResourceAt(h *asyncHooks, index int) (res js.Value, ok bool, err error) {
+	m := &loop.microtasks
+	for i := len(m.running) - 1; i >= 0; i-- {
+		run := &m.running[i]
+		if run.index != index {
+			continue
+		}
+		if !run.resource.IsObject() {
+			res, err := loop.madeMicrotaskResource(h, run.ids, run.cb, run.frame)
+			if err != nil {
+				return js.Value{}, true, err
+			}
+			m.running[i].resource = res.Keep()
+		}
+		return m.running[i].resource, true, nil
+	}
+	return js.Value{}, false, nil
+}
+
+// callEmitDestroy is res.emitDestroy().
+func (loop *EventLoop) callEmitDestroy(res js.Value) error {
+	destroy, err := res.Get("emitDestroy")
+	if err != nil {
+		return err
+	}
+	if !destroy.IsFunction() {
+		return loop.vm.ThrowTypeError("this.emitDestroy is not a function")
+	}
+	_, err = destroy.Call(res)
+	return err
 }
 
 // microtaskBody is runMicrotask's arrow on the resource res.
@@ -247,15 +396,7 @@ func (loop *EventLoop) microtaskBody(res js.Value) error {
 			_, err = cb.Call(js.Value{})
 		}
 		r.MoveFrame(m.destroy)
-		destroy, derr := res.Get("emitDestroy")
-		if derr == nil {
-			if !destroy.IsFunction() {
-				derr = r.ThrowTypeError("this.emitDestroy is not a function")
-			} else {
-				_, derr = destroy.Call(res)
-			}
-		}
-		if derr != nil {
+		if derr := loop.callEmitDestroy(res); derr != nil {
 			return derr
 		}
 		return err
@@ -361,7 +502,7 @@ func (loop *EventLoop) OnGlobalUncaughtException(er js.Value, fromPromise bool) 
 	if h.has(kAfter) {
 		if err := vm.InFrame(loop.fatalAfterSite, process, func() error {
 			for {
-				if id := h.idFields.Float64(kExecutionAsyncId); id == 0 {
+				if id := h.executionID(); id == 0 {
 					if _, err := loop.popAsyncContext(0); err != nil {
 						return err
 					}

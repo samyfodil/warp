@@ -44,12 +44,34 @@ func getName(r *js.Runtime, o js.Value, name string) (js.Value, error) {
 	return o.Get(name)
 }
 
+// getProp is getName for key.
+func getProp(r *js.Runtime, o js.Value, key js.PropKey) (js.Value, error) {
+	if o.IsNullish() {
+		return js.Value{}, r.ThrowTypeError("Cannot read properties of %s (reading '%s')", o.String(), key.Name())
+	}
+	return o.GetProp(key)
+}
+
 // resourceClass is async_hooks' AsyncResource for the Go code that makes and runs one
-// (queueMicrotask's): the class, its runInAsyncScope, its context frame symbol, and whether async
-// context frames are on.
+// (queueMicrotask's): the class, its prototype and the methods it has there, their keys, its context
+// frame symbol, whether async context frames are on, and an instance that names the frames of one
+// not made yet.
 type resourceClass struct {
-	ctor, runIn, contextFrame js.Value
-	frames                    bool
+	ctor, proto, runIn, emitDestroy js.Value
+	runInKey, emitDestroyKey        js.PropKey
+	contextFrame, stand             js.Value
+	frames                          bool
+}
+
+// builtins reports whether the prototype's runInAsyncScope and emitDestroy are still its own: then
+// an instance whose own properties are the constructor's runs them.
+func (rc *resourceClass) builtins() (bool, error) {
+	runIn, err := rc.proto.GetProp(rc.runInKey)
+	if err != nil || !runIn.StrictEquals(rc.runIn) {
+		return false, err
+	}
+	destroy, err := rc.proto.GetProp(rc.emitDestroyKey)
+	return destroy.StrictEquals(rc.emitDestroy), err
 }
 
 // runInScope is AsyncResource's runInAsyncScope on this with body for its ReflectApply: this's
@@ -353,11 +375,28 @@ func loadAsyncHooks(r *js.Runtime, module js.Value) error {
 			return err
 		}
 	}
-	runIn, err := resourceProto.Get("runInAsyncScope")
+	rc := &resourceClass{ctor: asyncResource, proto: resourceProto.Keep(), contextFrame: contextFrame, frames: frames}
+	for _, k := range []struct {
+		name string
+		key  *js.PropKey
+		val  *js.Value
+	}{{"runInAsyncScope", &rc.runInKey, &rc.runIn}, {"emitDestroy", &rc.emitDestroyKey, &rc.emitDestroy}} {
+		key, err := r.PropKey(k.name)
+		if err != nil {
+			return err
+		}
+		v, err := resourceProto.GetProp(key)
+		if err != nil {
+			return err
+		}
+		*k.key, *k.val = key, v.Keep()
+	}
+	stand, err := r.NewObjectWithPrototype(resourceProto)
 	if err != nil {
 		return err
 	}
-	h.resource = &resourceClass{ctor: asyncResource, runIn: runIn.Keep(), contextFrame: contextFrame, frames: frames}
+	rc.stand = stand.Keep()
+	h.resource = rc
 	if err := method(r, asyncResource, "bind", 3, func(call js.FunctionCall) (js.Value, error) {
 		this, fn, typ := call.This, call.Argument(0), call.Argument(1)
 		if !typ.ToBoolean() {

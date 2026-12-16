@@ -260,6 +260,12 @@ func (h *asyncHooks) defaultTrigger() float64 {
 	if t := h.idFields.Float64(kDefaultTriggerAsyncId); t >= 0 {
 		return t
 	}
+	return h.executionID()
+}
+
+// executionID is the execution id, a running tick's as well.
+func (h *asyncHooks) executionID() float64 {
+	h.settleTicks()
 	return h.idFields.Float64(kExecutionAsyncId)
 }
 
@@ -294,6 +300,7 @@ func (loop *EventLoop) getOrSetAsyncID(h *asyncHooks, object js.Value) (js.Value
 // top-level resource outside any.
 func (loop *EventLoop) executionAsyncResource(h *asyncHooks) (js.Value, error) {
 	h.fields.SetUint32(kUsesExecutionAsyncResource, 1)
+	h.settleTicks()
 	index := int(h.fields.Uint32(kStackLength)) - 1
 	if index == -1 {
 		return h.js.topLevel, nil
@@ -305,6 +312,15 @@ func (loop *EventLoop) executionAsyncResource(h *asyncHooks) (js.Value, error) {
 	if resource.IsUndefined() && h.ticks != nil {
 		if rt, ok := h.ticks.runningTickAt(index); ok {
 			return loop.tickResource(h, rt)
+		}
+	}
+	if resource.IsUndefined() {
+		res, ok, err := loop.microtaskResourceAt(h, index)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if ok {
+			resource = res
 		}
 	}
 	return h.publicResource(resource)
@@ -337,6 +353,7 @@ func (h *asyncHooks) restoreActive() {
 // answers: whether hook was added or removed, and kTotals before (ok false when the copy's was unset)
 // and after.
 func (loop *EventLoop) countHook(h *asyncHooks, hook js.Value, by float64) (changed bool, prev, total float64, ok bool, err error) {
+	h.settleTicks() // a running tick's after hooks run if they are on when it ends
 	j := h.js
 	list := &j.active
 	inTmp := j.depth > 0
@@ -522,7 +539,7 @@ func (loop *EventLoop) promiseAfterHook(h *asyncHooks, promise js.Value) error {
 			return err
 		}
 	}
-	if n, ok := number(id); ok && n == h.idFields.Float64(kExecutionAsyncId) {
+	if n, ok := number(id); ok && n == h.executionID() {
 		_, err = loop.popAsyncContext(n)
 	}
 	return err
@@ -829,9 +846,10 @@ func loadInternalAsyncHooks(r *js.Runtime, module js.Value) error {
 	arg := func(call js.FunctionCall) js.Value { return call.Argument(0) }
 	fns := []libFn{
 		{"executionAsyncId", 0, func(js.FunctionCall) (js.Value, error) {
-			return r.Number(h.idFields.Float64(kExecutionAsyncId)), nil
+			return r.Number(h.executionID()), nil
 		}},
 		{"triggerAsyncId", 0, func(js.FunctionCall) (js.Value, error) {
+			h.settleTicks()
 			return r.Number(h.idFields.Float64(kTriggerAsyncId)), nil
 		}},
 		{"getHookArrays", 0, func(js.FunctionCall) (js.Value, error) {
@@ -875,6 +893,7 @@ func loadInternalAsyncHooks(r *js.Runtime, module js.Value) error {
 			return undefined, nil
 		}},
 		{"hasAsyncIdStack", 0, func(js.FunctionCall) (js.Value, error) {
+			h.settleTicks()
 			return r.Bool(h.has(kStackLength)), nil
 		}},
 		{"executionAsyncResource", 0, func(js.FunctionCall) (js.Value, error) {

@@ -338,17 +338,40 @@ func (loop *EventLoop) pushAsyncContext(id, trigger float64, resource js.Value) 
 // The context holds resource until it is popped.
 func (h *asyncHooks) push(r *js.Runtime, id, trigger float64, resource js.Value) error {
 	h.flushTicks()
-	offset := int(h.fields.Uint32(kStackLength))
-	if offset*2 >= len(h.idsStack.Bytes())/8 {
+	return h.pushFlushed(r, id, trigger, resource)
+}
+
+// pushFlushed is push with the ticks' contexts given out already.
+func (h *asyncHooks) pushFlushed(r *js.Runtime, id, trigger float64, resource js.Value) error {
+	if err := h.reserve(r, int(h.fields.Uint32(kStackLength))+1); err != nil {
+		return err
+	}
+	h.pushReserved(id, trigger, resource)
+	return nil
+}
+
+// reserve makes the stack room for n contexts.
+func (h *asyncHooks) reserve(r *js.Runtime, n int) error {
+	for n*2 > len(h.idsStack.Bytes())/8 {
 		if err := h.grow(r); err != nil {
 			return err
 		}
 	}
-	h.idsStack.SetFloat64(2*offset, h.idFields.Float64(kExecutionAsyncId))
-	h.idsStack.SetFloat64(2*offset+1, h.idFields.Float64(kTriggerAsyncId))
-	h.fields.SetUint32(kStackLength, uint32(offset+1))
-	h.idFields.SetFloat64(kExecutionAsyncId, id)
-	h.idFields.SetFloat64(kTriggerAsyncId, trigger)
+	return nil
+}
+
+// pushReserved is pushFlushed onto a stack with room for it.
+func (h *asyncHooks) pushReserved(id, trigger float64, resource js.Value) {
+	f, ids, stack := h.views()
+	if f == nil {
+		return
+	}
+	offset := int(f[kStackLength])
+	if 2*offset+1 < len(stack) {
+		stack[2*offset], stack[2*offset+1] = ids[kExecutionAsyncId], ids[kTriggerAsyncId]
+	}
+	f[kStackLength] = uint32(offset + 1)
+	ids[kExecutionAsyncId], ids[kTriggerAsyncId] = id, trigger
 	if !resource.IsUndefined() {
 		for len(h.native) < offset+1 {
 			h.native = append(h.native, js.Value{})
@@ -357,7 +380,6 @@ func (h *asyncHooks) push(r *js.Runtime, id, trigger float64, resource js.Value)
 		h.native = h.native[:offset+1]
 		h.native[offset] = resource
 	}
-	return nil
 }
 
 // grow is AsyncHooks::grow_async_ids_stack: a stack three times the size, given to the binding.
@@ -378,23 +400,37 @@ func (loop *EventLoop) popAsyncContext(id float64) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if h.fields.Uint32(kStackLength) == 0 {
+	h.flushTicks()
+	f, ids, stack := h.views()
+	if f == nil || f[kStackLength] == 0 {
 		return false, nil
 	}
-	h.flushTicks()
-	if h.fields.Uint32(kCheck) > 0 && h.idFields.Float64(kExecutionAsyncId) != id {
+	if f[kCheck] > 0 && ids[kExecutionAsyncId] != id {
 		return false, loop.Abort(1, fmt.Sprintf("Error: async hook stack has become corrupted (actual: %.f, expected: %.f)",
-			h.idFields.Float64(kExecutionAsyncId), id))
+			ids[kExecutionAsyncId], id))
 	}
-	offset := int(h.fields.Uint32(kStackLength)) - 1
-	h.idFields.SetFloat64(kExecutionAsyncId, h.idsStack.Float64(2*offset))
-	h.idFields.SetFloat64(kTriggerAsyncId, h.idsStack.Float64(2*offset+1))
-	h.fields.SetUint32(kStackLength, uint32(offset))
+	offset := int(f[kStackLength]) - 1
+	if 2*offset+1 < len(stack) {
+		ids[kExecutionAsyncId], ids[kTriggerAsyncId] = stack[2*offset], stack[2*offset+1]
+	} else {
+		ids[kExecutionAsyncId], ids[kTriggerAsyncId] = 0, 0
+	}
+	f[kStackLength] = uint32(offset)
 	if offset < len(h.native) {
 		clear(h.native[offset:])
 		h.native = h.native[:offset]
 	}
-	return h.fields.Uint32(kStackLength) > 0, nil
+	return offset > 0, nil
+}
+
+// views are the fields, the id fields and the id stack as their elements, valid until the next
+// allocation or JavaScript call; nil fields when a buffer was detached from under them.
+func (h *asyncHooks) views() (fields []uint32, ids, stack []float64) {
+	fields, ids = h.fields.Uint32s(), h.idFields.Float64s()
+	if len(fields) < kFieldsCount || len(ids) < kUidFieldsCount {
+		return nil, nil, nil
+	}
+	return fields, ids, h.idsStack.Float64s()
 }
 
 // emit runs the before or after hooks with id when there are any (AsyncWrap::EmitBefore and

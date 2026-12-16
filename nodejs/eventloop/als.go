@@ -151,6 +151,14 @@ func loadFrameStorage(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	var enterWithFn js.Value
+	enterWithKey, err := r.PropKey("enterWith")
+	if err != nil {
+		return err
+	}
+	getKey, err := r.PropKey("get")
+	if err != nil {
+		return err
+	}
 	methods := []struct {
 		name   string
 		length int
@@ -173,7 +181,7 @@ func loadFrameStorage(r *js.Runtime, module js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			fn, err := getName(r, this, "enterWith")
+			fn, err := getProp(r, this, enterWithKey)
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -210,23 +218,6 @@ func loadFrameStorage(r *js.Runtime, module js.Value) error {
 				return run.Call(this, append([]js.Value{{}}, call.Arguments...)...)
 			})
 		}},
-		{"getStore", 0, func(call js.FunctionCall) (js.Value, error) {
-			frame, err := current()
-			if err != nil || frame.IsNullish() {
-				return js.Value{}, err
-			}
-			get, err := frame.Get("get")
-			if err != nil {
-				return js.Value{}, err
-			}
-			if get.StrictEquals(mapGet) {
-				return frame.MapGet(call.This)
-			}
-			if !get.IsFunction() {
-				return js.Value{}, r.ThrowTypeError("AsyncContextFrame.current(...)?.get is not a function")
-			}
-			return get.Call(frame, call.This)
-		}},
 	}
 	for _, m := range methods {
 		f, err := r.NewLentMethod(m.name, m.length, m.fn)
@@ -239,6 +230,46 @@ func loadFrameStorage(r *js.Runtime, module js.Value) error {
 		if m.name == "enterWith" {
 			enterWithFn = f.Keep()
 		}
+	}
+	// getStore is AsyncContextFrame.current()?.get(this). Its fast variant answers when the frame's get
+	// is Map.prototype.get, read with no getter run, as the builtin's own lookup.
+	getStore, err := r.NewFastMethod("getStore", 0, func(c js.FastCall) (js.Raw, bool) {
+		if !enabled {
+			return js.Raw{}, true
+		}
+		frame := r.ContinuationRaw()
+		if frame.IsNullish() {
+			return js.Raw{}, true
+		}
+		if get, ok := r.DataProperty(frame, getKey); !ok || !get.SameObject(mapGet.Raw()) {
+			return js.Raw{}, false
+		}
+		return r.MapEntry(frame, c.This())
+	}, func(c js.RawCall) (js.Raw, error) {
+		frame, err := current()
+		if err != nil || frame.IsNullish() {
+			return js.Raw{}, err
+		}
+		get, err := frame.GetProp(getKey)
+		if err != nil {
+			return js.Raw{}, err
+		}
+		var v js.Value
+		switch this := c.Lend(c.This()); {
+		case get.StrictEquals(mapGet):
+			v, err = frame.MapGet(this)
+		case !get.IsFunction():
+			err = r.ThrowTypeError("AsyncContextFrame.current(...)?.get is not a function")
+		default:
+			v, err = get.Call(frame, this)
+		}
+		return v.Raw(), err
+	})
+	if err != nil {
+		return err
+	}
+	if err := proto.DefineDataProperty("getStore", getStore, true, false, true); err != nil {
+		return err
 	}
 	return module.Set("exports", als)
 }

@@ -19,10 +19,17 @@ type tickContext struct {
 }
 
 // A runningTick is a call being made: its index in the queue, the index of its context in the async
-// id stack, and the context.
+// id stack once pushed, and the context.
+//
+// With no before or after hook to see it, a tick's context is pushed only when something is about to
+// read or change the async context (settleTicks): a tick that does nothing of the kind runs with it
+// unpushed, and ends having queued its own ticks under it. Only JavaScript reading the binding's
+// async_id_fields or async_ids_stack itself (internalBinding('async_wrap'), --expose-internals) sees
+// the difference; settling on those arrays' reads would need the engine to watch them.
 type runningTick struct {
 	call, depth int
 	ctx         tickContext
+	pushed      bool
 }
 
 type tickContexts struct {
@@ -34,6 +41,7 @@ type tickContexts struct {
 	// The calls the run in progress has started, which stay in the queue until it ends.
 	started int
 	running []runningTick
+	lazy    int      // the running ticks with their contexts not pushed
 	frame   js.Value // the tick object's kAsyncContextFrame symbol, once made
 
 	before, after, init js.FrameSite // emitBefore's, emitAfter's and nextTick's emitInit's
@@ -48,14 +56,38 @@ func (h *asyncHooks) flushTicks() {
 	if t == nil {
 		return
 	}
-	n := t.r.CallbackCount(t.queue) - t.started - (len(t.pending) - t.head)
-	if n <= 0 {
-		return
+	h.settleTicks()
+	if n := t.unstamped(); n > 0 {
+		h.stampTicks(n, h.defaultTrigger())
 	}
-	trigger := h.defaultTrigger()
+}
+
+// unstamped is the number of calls queued since the last stamp.
+func (t *tickContexts) unstamped() int {
+	return t.r.CallbackCount(t.queue) - t.started - (len(t.pending) - t.head)
+}
+
+// stampTicks gives the n calls queued since the last stamp their contexts, with trigger.
+func (h *asyncHooks) stampTicks(n int, trigger float64) {
+	t := h.ticks
 	for ; n > 0; n-- {
 		t.pending = append(t.pending, tickContext{id: h.nextID(), trigger: trigger})
 	}
+}
+
+// settleTicks pushes the contexts of the running ticks that have none pushed, outermost first.
+func (h *asyncHooks) settleTicks() {
+	t := h.ticks
+	if t == nil || t.lazy == 0 {
+		return
+	}
+	for k := range t.running {
+		if rt := &t.running[k]; !rt.pushed {
+			rt.depth, rt.pushed = int(h.fields.Uint32(kStackLength)), true
+			h.pushReserved(rt.ctx.id, rt.ctx.trigger, rt.ctx.resource)
+		}
+	}
+	t.lazy = 0
 }
 
 // installTicks makes the loop's tick contexts, the hooks' once they exist.
@@ -105,10 +137,18 @@ func (loop *EventLoop) enterTick(i int) error {
 	}
 	t.started++
 	depth := int(h.fields.Uint32(kStackLength))
-	if err := h.push(loop.vm, c.id, c.trigger, c.resource); err != nil {
+	if !h.hooked(kBefore) && !h.hooked(kAfter) {
+		if err := h.reserve(loop.vm, depth+t.lazy+1); err != nil {
+			return err
+		}
+		t.running = append(t.running, runningTick{call: i, ctx: c})
+		t.lazy++
+		return nil
+	}
+	if err := h.pushFlushed(loop.vm, c.id, c.trigger, c.resource); err != nil {
 		return err
 	}
-	t.running = append(t.running, runningTick{call: i, depth: depth, ctx: c})
+	t.running = append(t.running, runningTick{call: i, depth: depth, ctx: c, pushed: true})
 	if !h.hooked(kBefore) {
 		return nil
 	}
@@ -123,11 +163,29 @@ func (loop *EventLoop) enterTick(i int) error {
 func (loop *EventLoop) exitTick(i int, failed bool) error {
 	h := loop.async
 	t := h.ticks
+	if failed {
+		h.settleTicks()
+	}
 	rt := t.running[len(t.running)-1]
 	t.running = t.running[:len(t.running)-1]
-	id := loop.vm.Number(rt.ctx.id)
-	if err := loop.emitDestroyScript(h, id); err != nil {
-		return err
+	if !rt.pushed {
+		t.lazy--
+		if n := t.unstamped(); n > 0 {
+			trigger := h.idFields.Float64(kDefaultTriggerAsyncId)
+			if trigger < 0 {
+				trigger = rt.ctx.id
+			}
+			h.stampTicks(n, trigger)
+		}
+		if h.has(kDestroy) {
+			return loop.EmitDestroy(rt.ctx.id)
+		}
+		return nil
+	}
+	if h.has(kDestroy) {
+		if err := loop.EmitDestroy(rt.ctx.id); err != nil {
+			return err
+		}
 	}
 	if failed {
 		if rt.depth < len(h.native) && h.native[rt.depth].IsObject() {
@@ -141,8 +199,10 @@ func (loop *EventLoop) exitTick(i int, failed bool) error {
 	}
 	if h.hooked(kAfter) {
 		loop.vm.MoveFrame(t.after)
+		return loop.emitAfterScript(h, loop.vm.Number(rt.ctx.id))
 	}
-	return loop.emitAfterScript(h, id)
+	_, err := loop.popAsyncContext(rt.ctx.id)
+	return err
 }
 
 // tickResource is the tick object of the running tick rt, made now and kept as its context's
