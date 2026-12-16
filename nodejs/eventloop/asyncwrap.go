@@ -63,25 +63,27 @@ func Provider(name string) int {
 	return 0
 }
 
-// asyncHooks is Environment::AsyncHooks. Its typed arrays are the binding's, which node's JS reads
-// and writes too; Go reads and writes them in place, as node's AliasedBuffers do.
+// asyncHooks is Environment::AsyncHooks. Its typed arrays are the binding's; Go reads and writes them
+// in place, as node's AliasedBuffers do. native holds the resource of each context on the stack
+// (node's native and JS execution_async_resources in one), until it is popped.
 type asyncHooks struct {
-	binding     js.Value
-	fields      js.View  // Uint32Array(kFieldsCount)
-	idFields    js.View  // Float64Array(kUidFieldsCount)
-	idsStack    js.View  // Float64Array, grown by three when full
-	jsResources js.Value // execution_async_resources, the JS side's
-	native      []js.Value
+	binding  js.Value
+	fields   js.View // Uint32Array(kFieldsCount)
+	idFields js.View // Float64Array(kUidFieldsCount)
+	idsStack js.View // Float64Array, grown by three when full
+	native   []js.Value
 
-	init, before, after, destroy js.Value
-	promiseResolve               js.Value
-	trampoline                   js.Value
-	promiseHooks                 [4]js.Value
+	trampoline   bool // async_hooks_callback_trampoline set: hooks are on
+	promiseHooks [numPromiseHooks]js.Value
 
 	destroyIds []float64
 	registry   js.Value // the FinalizationRegistry behind registerDestroyHook
 
 	scopeDepth int // async_callback_scope_depth
+
+	js      *jsHooks      // internal/async_hooks', once loaded
+	promise *promiseHooks // internal/promise_hooks', once loaded
+	sites   *[numAhs]js.FrameSite
 }
 
 // newView is a new typed array made by the constructor ctor (a primordial) with n elements, as a
@@ -141,14 +143,11 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 	if h.idsStack, err = newView(r, "Float64Array", 16*2); err != nil {
 		return js.Value{}, err
 	}
-	if h.jsResources, err = r.NewArray(); err != nil {
-		return js.Value{}, err
-	}
 	for _, kv := range []struct {
 		k string
 		v js.Value
 	}{{"async_hook_fields", h.fields.Array()}, {"async_id_fields", h.idFields.Array()},
-		{"async_ids_stack", h.idsStack.Array()}, {"execution_async_resources", h.jsResources}} {
+		{"async_ids_stack", h.idsStack.Array()}} {
 		if err := o.Set(kv.k, kv.v); err != nil {
 			return js.Value{}, err
 		}
@@ -235,27 +234,6 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 		name string
 		f    js.Func
 	}{
-		{"setupHooks", func(call js.FunctionCall) (js.Value, error) {
-			fns := call.Argument(0)
-			var err error
-			for _, p := range []struct {
-				k string
-				v *js.Value
-			}{{"init", &h.init}, {"before", &h.before}, {"after", &h.after}, {"destroy", &h.destroy},
-				{"promise_resolve", &h.promiseResolve}} {
-				if *p.v, err = fns.Get(p.k); err != nil {
-					return js.Value{}, err
-				}
-			}
-			return js.Value{}, nil
-		}},
-		{"setCallbackTrampoline", func(call js.FunctionCall) (js.Value, error) {
-			h.trampoline = js.Value{}
-			if fn := call.Argument(0); fn.IsFunction() {
-				h.trampoline = fn
-			}
-			return js.Value{}, nil
-		}},
 		{"pushAsyncContext", func(call js.FunctionCall) (js.Value, error) {
 			id, err := call.Argument(0).ToNumber()
 			if err != nil {
@@ -299,36 +277,10 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, loop.EmitDestroy(id)
 		}},
 		{"registerDestroyHook", func(call js.FunctionCall) (js.Value, error) {
-			id, err := call.Argument(1).ToNumber()
-			if err != nil {
-				return js.Value{}, err
-			}
-			held, err := r.NewObject()
-			if err != nil {
-				return js.Value{}, err
-			}
-			if err := held.Set("asyncId", id); err != nil {
-				return js.Value{}, err
-			}
-			if len(call.Arguments) > 2 {
-				if err := held.Set("propBag", call.Argument(2)); err != nil {
-					return js.Value{}, err
-				}
-			}
-			register, err := h.registry.Get("register")
-			if err != nil {
-				return js.Value{}, err
-			}
-			return register.Call(h.registry, call.Argument(0), held)
+			return js.Value{}, loop.registerDestroyHook(h, call.Argument(0), call.Argument(1), call.Argument(2), len(call.Arguments) > 2)
 		}},
 		{"setPromiseHooks", func(call js.FunctionCall) (js.Value, error) {
-			for i := range h.promiseHooks {
-				h.promiseHooks[i] = js.Value{}
-				if fn := call.Argument(i); fn.IsFunction() {
-					h.promiseHooks[i] = fn
-				}
-			}
-			return js.Value{}, r.SetPromiseHooks(h.promiseHooks[0], h.promiseHooks[1], h.promiseHooks[2], h.promiseHooks[3])
+			return js.Value{}, h.setPromiseHooks(r, [numPromiseHooks]js.Value{call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3)})
 		}},
 		{"getPromiseHooks", func(js.FunctionCall) (js.Value, error) {
 			out := make([]any, len(h.promiseHooks))
@@ -346,12 +298,19 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 	return o, nil
 }
 
-func (h *asyncHooks) clearStack(r *js.Runtime) error {
-	if h.jsResources.IsObject() {
-		if err := h.jsResources.Set("length", 0); err != nil {
-			return err
+// setPromiseHooks is the binding's setPromiseHooks(init, before, after, settled): the engine's
+// promise hooks, a non-function leaving one off.
+func (h *asyncHooks) setPromiseHooks(r *js.Runtime, hooks [numPromiseHooks]js.Value) error {
+	for i, fn := range hooks {
+		h.promiseHooks[i] = js.Value{}
+		if fn.IsFunction() {
+			h.promiseHooks[i] = fn.Keep()
 		}
 	}
+	return r.SetPromiseHooks(h.promiseHooks[phInit], h.promiseHooks[phBefore], h.promiseHooks[phAfter], h.promiseHooks[phSettled])
+}
+
+func (h *asyncHooks) clearStack(r *js.Runtime) error {
 	h.native = nil
 	h.idFields.SetFloat64(kExecutionAsyncId, 0)
 	h.idFields.SetFloat64(kTriggerAsyncId, 0)
@@ -361,7 +320,6 @@ func (h *asyncHooks) clearStack(r *js.Runtime) error {
 
 // pushAsyncContext is AsyncHooks::push_async_context.
 func (loop *EventLoop) pushAsyncContext(id, trigger float64, resource js.Value) error {
-	r := loop.vm
 	h, err := loop.hooks()
 	if err != nil {
 		return err
@@ -369,6 +327,12 @@ func (loop *EventLoop) pushAsyncContext(id, trigger float64, resource js.Value) 
 	if h.fields.Uint32(kCheck) > 0 && (!(id >= -1) || !(trigger >= -1)) {
 		return loop.Abort(134, fmt.Sprintf("Assertion failed: async_id >= -1 (async id %v, trigger %v)", id, trigger))
 	}
+	return h.push(loop.vm, id, trigger, resource)
+}
+
+// push is pushAsyncContext (lib/internal/async_hooks.js): push_async_context without its checks.
+// The context holds resource until it is popped.
+func (h *asyncHooks) push(r *js.Runtime, id, trigger float64, resource js.Value) error {
 	offset := int(h.fields.Uint32(kStackLength))
 	if offset*2 >= len(h.idsStack.Bytes())/8 {
 		if err := h.grow(r); err != nil {
@@ -424,29 +388,28 @@ func (loop *EventLoop) popAsyncContext(id float64) (bool, error) {
 		clear(h.native[offset:])
 		h.native = h.native[:offset]
 	}
-	n, err := h.jsResources.Get("length")
-	if err != nil {
-		return false, err
-	}
-	if l, err := n.ToInteger(); err == nil && int(l) > offset {
-		if err := h.jsResources.Set("length", offset); err != nil {
-			return false, err
-		}
-	}
 	return h.fields.Uint32(kStackLength) > 0, nil
 }
 
-// emit calls a before or after hook with id when any is registered (AsyncWrap::Emit).
-func (loop *EventLoop) emit(h *asyncHooks, kind int, fn js.Value, id float64) error {
-	if h.fields.Uint32(kind) == 0 || !fn.IsFunction() {
+// emit runs the before or after hooks with id when there are any (AsyncWrap::EmitBefore and
+// EmitAfter).
+func (loop *EventLoop) emit(h *asyncHooks, kind int, id float64) error {
+	if !h.hooked(kind) {
 		return nil
 	}
-	v, err := loop.vm.ToValue(id)
-	if err != nil {
-		return err
+	return loop.emitHook(h, kind, loop.vm.Number(id))
+}
+
+// hooked reports whether hooks of kind are on: counted, and internal/async_hooks, which runs them,
+// loaded.
+func (h *asyncHooks) hooked(kind int) bool { return h.js != nil && h.has(kind) }
+
+// keepTop keeps the resource of the innermost context, for a context that outlives the call that
+// pushed it, which failed before popping it.
+func (h *asyncHooks) keepTop() {
+	if n := len(h.native); n > 0 {
+		h.native[n-1] = h.native[n-1].Keep()
 	}
-	_, err = fn.Call(js.Value{}, v)
-	return err
 }
 
 // EmitDestroy queues id for the destroy hooks, which run from an unref'd native immediate
@@ -468,15 +431,11 @@ func (loop *EventLoop) EmitDestroy(id float64) error {
 				}
 				ids := h.destroyIds
 				h.destroyIds = nil
-				if !h.destroy.IsFunction() {
+				if h.js == nil {
 					return nil
 				}
 				for _, id := range ids {
-					v, err := loop.vm.ToValue(id)
-					if err != nil {
-						return err
-					}
-					if _, err := h.destroy.Call(js.Value{}, v); err != nil {
+					if err := loop.emitHook(h, kDestroy, loop.vm.Number(id)); err != nil {
 						return err
 					}
 				}
@@ -625,23 +584,14 @@ func (loop *EventLoop) AsyncReset(w *AsyncWrap, resource js.Value, executionID f
 	}
 	w.ID = executionID
 	w.TriggerID = loop.defaultTriggerID(h)
-	if h.fields.Uint32(kInit) == 0 || !h.init.IsFunction() {
+	if !h.hooked(kInit) {
 		return nil
-	}
-	id, err := r.ToValue(w.ID)
-	if err != nil {
-		return err
 	}
 	typ, err := r.ToValue(Providers[w.Provider])
 	if err != nil {
 		return err
 	}
-	trigger, err := r.ToValue(w.TriggerID)
-	if err != nil {
-		return err
-	}
-	_, err = h.init.Call(js.Value{}, id, typ, trigger, resource)
-	return err
+	return loop.emitInitNative(h, resource, r.Number(w.ID), typ, r.Number(w.TriggerID), resource)
 }
 
 func (loop *EventLoop) defaultTriggerID(h *asyncHooks) float64 {
@@ -714,7 +664,7 @@ func (loop *EventLoop) callbackScope(w *AsyncWrap, skipTicks, caught bool, recv,
 	}
 	skipHooks := false
 	useTrampoline := false
-	if h.trampoline.IsFunction() && !skipTicks {
+	if h.trampoline && !skipTicks {
 		skipHooks = true
 		useTrampoline = h.fields.Uint32(kBefore)+h.fields.Uint32(kAfter)+h.fields.Uint32(kUsesExecutionAsyncResource) > 0
 	}
@@ -729,7 +679,7 @@ func (loop *EventLoop) callbackScope(w *AsyncWrap, skipTicks, caught bool, recv,
 		return js.Value{}, err
 	}
 	if w.ID != 0 && !skipHooks {
-		if err := loop.emit(h, kBefore, h.before, w.ID); err != nil {
+		if err := loop.emit(h, kBefore, w.ID); err != nil {
 			loop.popAsyncContext(w.ID) // the scope closes on every path, as node's does
 			r.SetContinuationData(prior)
 			return js.Value{}, err
@@ -737,11 +687,7 @@ func (loop *EventLoop) callbackScope(w *AsyncWrap, skipTicks, caught bool, recv,
 	}
 	var ret js.Value
 	if useTrampoline {
-		id, err := r.ToValue(w.ID)
-		if err != nil {
-			return js.Value{}, err
-		}
-		ret, err = h.trampoline.Call(recv, append([]js.Value{id, w.Object(), fn}, args...)...)
+		ret, err = loop.callbackTrampoline(h, recv, w.ID, fn, body, args)
 	} else if body != nil {
 		ret, err = body(js.FunctionCall{This: recv, Arguments: args})
 	} else {
@@ -749,7 +695,7 @@ func (loop *EventLoop) callbackScope(w *AsyncWrap, skipTicks, caught bool, recv,
 	}
 	failed := err != nil
 	if !failed && w.ID != 0 && !skipHooks {
-		err = loop.emit(h, kAfter, h.after, w.ID)
+		err = loop.emit(h, kAfter, w.ID)
 		failed = err != nil
 	}
 	if failed && h.scopeDepth == 1 && !caught {
@@ -776,28 +722,11 @@ func (loop *EventLoop) callbackScope(w *AsyncWrap, skipTicks, caught bool, recv,
 	return ret, nil
 }
 
-// installAsyncHooks is the async_hooks part of node's bootstrap (lib/internal/bootstrap/node.js):
-// the callbacks AsyncWrap calls when there are hooks, set before anything can hijack setupHooks.
+// installAsyncHooks is the async_hooks part of node's bootstrap (lib/internal/bootstrap/node.js),
+// whose setupHooks gives AsyncWrap internal/async_hooks' native hooks: here AsyncWrap calls them in
+// Go. What is left is the resource of the main script's callback scope.
 func (loop *EventLoop) installAsyncHooks() error {
-	internal, err := builtin.Require(loop.vm, "internal/async_hooks")
-	if err != nil {
-		return err
-	}
-	native, err := internal.Get("nativeHooks")
-	if err != nil {
-		return err
-	}
-	binding, err := builtin.Binding(loop.vm, "async_wrap")
-	if err != nil {
-		return err
-	}
-	setup, err := binding.Get("setupHooks")
-	if err != nil {
-		return err
-	}
-	if _, err := setup.Call(binding, native); err != nil {
-		return err
-	}
+	var err error
 	loop.mainResource, err = loop.vm.NewObject()
 	return err
 }

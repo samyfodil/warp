@@ -572,7 +572,7 @@ func (t *Timers) runTimer(l *timerList, now float64, ran bool) (int, error) {
 		return 0, err
 	}
 	r.MoveFrame(s.listBefore)
-	jsHooks, err := t.emitBefore(timer, asyncID)
+	reread, err := t.emitBefore(timer, asyncID)
 	if err != nil {
 		return 0, err
 	}
@@ -584,15 +584,17 @@ func (t *Timers) runTimer(l *timerList, now float64, ran bool) (int, error) {
 	if repeat.ToBoolean() {
 		restart = t.loop.getNow()
 	}
-	cbErr := t.callTimeout(timer, cb, jsHooks)
+	cbErr := t.callTimeout(timer, cb, reread)
 	if err := t.timeoutRan(timer, asyncID, restart); err != nil {
+		t.h.keepTop()
 		return 0, err
 	}
 	if cbErr != nil {
+		t.h.keepTop()
 		return 0, cbErr
 	}
 	r.MoveFrame(s.listAfter)
-	if err := t.emitAfter(asyncID, jsHooks); err != nil {
+	if err := t.emitAfter(asyncID); err != nil {
 		return 0, err
 	}
 	t.setFrame(prior)
@@ -785,8 +787,7 @@ func (t *Timers) runImmediate(ran bool) (bool, error) {
 		return false, err
 	}
 	r.MoveFrame(s.immBefore)
-	jsHooks, err := t.emitBefore(immediate, asyncID)
-	if err != nil {
+	if _, err := t.emitBefore(immediate, asyncID); err != nil {
 		return false, err
 	}
 	cbErr := t.callImmediate(immediate)
@@ -806,10 +807,11 @@ func (t *Timers) runImmediate(ran bool) (bool, error) {
 		return false, err
 	}
 	if cbErr != nil {
+		t.h.keepTop()
 		return false, cbErr
 	}
 	r.MoveFrame(s.immAfter)
-	if err := t.emitAfter(asyncID, jsHooks); err != nil {
+	if err := t.emitAfter(asyncID); err != nil {
 		return false, err
 	}
 	t.setFrame(prior)
