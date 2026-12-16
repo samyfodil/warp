@@ -102,7 +102,27 @@ type mod struct {
 	querystring, path           js.Value
 	// parsed is the records the URL class parsed (parseCached), by input and base.
 	parsed map[parseKey]record
+
+	fileURLToPathFn js.Value
+	sites           map[uint32]js.FrameSite // internal/url's, by line and column
 }
+
+// site is the frame of internal/url's function name at line:col.
+func (m *mod) site(name string, line, col int) js.FrameSite {
+	k := uint32(line)<<12 | uint32(col)
+	s, ok := m.sites[k]
+	if !ok {
+		if m.sites == nil {
+			m.sites = map[uint32]js.FrameSite{}
+		}
+		s = m.r.FrameSite(name, "node:internal/url", line, col)
+		m.sites[k] = s
+	}
+	return s
+}
+
+// at moves the running frame, internal/url's function name's, to line:col.
+func (m *mod) at(name string, line, col int) { m.r.MoveFrame(m.site(name, line, col)) }
 
 func (m *mod) val(x any) js.Value {
 	v, err := m.r.ToValue(x)

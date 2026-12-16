@@ -5,7 +5,6 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/goutil"
-	"github.com/samyfodil/warp/nodejs/internal/webidl"
 	"github.com/samyfodil/warp/nodejs/require"
 )
 
@@ -145,7 +144,7 @@ func (m *mod) namespace(win bool) (js.Value, error) {
 		}
 	}
 	for _, f := range methods {
-		if err := m.define(ns, f); err != nil {
+		if err := m.define(ns, f, win); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -175,7 +174,7 @@ func (m *mod) namespace(win bool) (js.Value, error) {
 			return js.BoolRaw(ok), err
 		}},
 	} {
-		if err := m.define(ns, f); err != nil {
+		if err := m.define(ns, f, win); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -196,13 +195,35 @@ func (m *mod) namespace(win bool) (js.Value, error) {
 	return ns, nil
 }
 
-// define makes one of path's functions: raw, since they keep nothing past a call.
-func (m *mod) define(ns js.Value, f method) error {
-	fn, err := m.r.NewRawMethod(f.name, f.length, f.fn)
+// define makes one of path's functions: raw, since they keep nothing past a call. An argument of
+// the wrong type throws in the function's node frame.
+func (m *mod) define(ns js.Value, f method, win bool) error {
+	var callee js.Value
+	fn, err := m.r.NewRawMethod(f.name, f.length, func(c js.RawCall) (js.Raw, error) {
+		res, err := f.fn(c)
+		if err != nil {
+			return js.Raw{}, m.throwIn(err, win, f.name, c.Lend(c.This()), callee)
+		}
+		return res, nil
+	})
 	if err != nil {
 		return err
 	}
+	callee = fn
+	i := side(win)
+	if m.fns[i] == nil {
+		m.fns[i] = map[string]js.Value{}
+	}
+	m.fns[i][f.name], m.ns[i] = fn, ns
 	return ns.Set(f.name, fn)
+}
+
+// side is the index of path.win32 (1) or path.posix (0) in mod's fns and ns.
+func side(win bool) int {
+	if win {
+		return 1
+	}
+	return 0
 }
 
 // lendArgs is c's arguments as lent Values, on a stack the caller pops to top.
@@ -254,7 +275,14 @@ func (m *mod) parsedObject(p parsed) (js.Value, error) {
 // format is node's _format.bind(null, sep): the bound function, named "bound _format".
 func (m *mod) format(sep string) (js.Value, error) {
 	r := m.r
-	f, err := r.NewScopedFunction("_format", func(call js.FunctionCall) (js.Value, error) { return m.formatPath(call.Argument(0), call.Argument(1)) })
+	var f js.Value
+	f, err := r.NewScopedFunction("_format", func(call js.FunctionCall) (js.Value, error) {
+		v, err := m.formatPath(call.Argument(0), call.Argument(1))
+		if err != nil {
+			return js.Value{}, m.throwIn(err, sep == "\\", "_format", call.This, f)
+		}
+		return v, nil
+	})
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -283,7 +311,7 @@ func (m *mod) format(sep string) (js.Value, error) {
 func (m *mod) formatPath(sepV, pathObject js.Value) (js.Value, error) {
 	r := m.r
 	if !pathObject.IsObject() || pathObject.IsFunction() || pathObject.IsArray() {
-		return js.Value{}, webidl.InvalidArgType(r, "pathObject", "of type object", pathObject)
+		return js.Value{}, &argTypeErr{name: "pathObject", want: "of type object", v: pathObject}
 	}
 	or := func(a, b string) (js.Value, error) {
 		v, err := pathObject.Get(a)

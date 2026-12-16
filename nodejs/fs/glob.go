@@ -494,7 +494,7 @@ func globMatcher(r *js.Runtime, pattern string) (*minimatch.Minimatch, error) {
 
 func (g *glob) resolve(p string) (string, error) {
 	if g.badRoot {
-		return g.p.ResolveValue(g.rootV, p)
+		return g.p.ResolveValue(js.Value{}, g.rootV, p)
 	}
 	return g.p.Resolve(g.root, p)
 }

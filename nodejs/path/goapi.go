@@ -60,8 +60,20 @@ func (g *Go) Resolve(parts ...string) (string, error) {
 }
 
 // ResolveValue is path.resolve(first, ...rest) for a first argument that is any JS value, checked
-// as resolve checks it: only once its loop reaches it.
-func (g *Go) ResolveValue(first js.Value, rest ...string) (string, error) {
+// as resolve checks it: only once its loop reaches it, throwing in resolve's node frame. this is the
+// receiver of node's call: Module() for path.resolve(...), undefined for a destructured resolve(...).
+func (g *Go) ResolveValue(this, first js.Value, rest ...string) (string, error) {
+	s, err := g.resolveValue(first, rest)
+	if err != nil {
+		return "", g.m.throwIn(err, g.win, "resolve", this, g.m.fns[side(g.win)]["resolve"])
+	}
+	return s, nil
+}
+
+// Module is require('path').
+func (g *Go) Module() js.Value { return g.m.ns[side(g.win)] }
+
+func (g *Go) resolveValue(first js.Value, rest []string) (string, error) {
 	us := unitsOf(rest)
 	arg := func(i int) (units, error) {
 		if i == 0 {

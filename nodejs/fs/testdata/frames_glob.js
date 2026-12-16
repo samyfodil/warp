@@ -69,6 +69,8 @@ const thrower = () => {
   throws('globSync exclude array', () => fs.globSync('*', { exclude: ['a', 1] }));
   throws('globSync exclude throws', () => fs.globSync('**', { cwd: g, exclude: thrower }));
   throws('globSync exclude sub throws', () => fs.globSync('*/b', { cwd: g, exclude: thrower }));
+  throws('globSync cwd number', () => fs.globSync('*', { cwd: 5 }));
+  throws('globSync cwd number exclude', () => fs.globSync('*', { cwd: 5, exclude: ['a'] }));
   fs.globSync('**', { cwd: g, exclude: exclude('globSync exclude') });
   fs.globSync('**', { cwd: g, withFileTypes: true, exclude: exclude('globSync exclude types') });
   fs.globSync('*/b', { cwd: g, exclude: exclude('globSync exclude sub') });

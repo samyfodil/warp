@@ -32,3 +32,27 @@ err('toString frames', () => new URL({
 }));
 print(seen.join('\n'));
 err('ok', () => new URL('/p?q', 'http://h'));
+
+// fileURLToPath's errors and the reads it makes, in its frame and its posix and win32 helpers'.
+const { fileURLToPath } = require('url');
+const thrower = (k) => ({ get [k]() { throw new Error(`${k} getter`); } });
+const like = (o) => ({ href: 'file:///a', protocol: 'file:', hostname: '', pathname: '/a', ...o });
+err('fileURLToPath number', () => fileURLToPath(1));
+err('fileURLToPath scheme', () => fileURLToPath('http://a/'));
+err('fileURLToPath invalid', () => fileURLToPath('x'));
+err('fileURLToPath host', () => fileURLToPath('file://host/a'));
+err('fileURLToPath encoded', () => fileURLToPath('file:///a%2fb'));
+err('fileURLToPath bad escape', () => fileURLToPath('file:///a%E0'));
+err('fileURLToPath windows getter', () => fileURLToPath('file:///a', thrower('windows')));
+err('fileURLToPath win32 encoded', () => fileURLToPath('file:///C:/a%5cb', { windows: true }));
+err('fileURLToPath win32 relative', () => fileURLToPath('file:///a', { windows: true }));
+err('fileURLToPath win32 ok', () => fileURLToPath('file:///C:/a/b', { windows: true }));
+err('fileURLToPath like', () => fileURLToPath(like({})));
+for (const k of ['protocol', 'hostname', 'pathname']) {
+  const o = like({});
+  delete o[k];
+  err(`fileURLToPath ${k} getter`, () => fileURLToPath(Object.defineProperty(o, k, Object.getOwnPropertyDescriptor(thrower(k), k))));
+  const w = like({});
+  delete w[k];
+  err(`fileURLToPath win32 ${k} getter`, () => fileURLToPath(Object.defineProperty(w, k, Object.getOwnPropertyDescriptor(thrower(k), k)), { windows: true }));
+}
