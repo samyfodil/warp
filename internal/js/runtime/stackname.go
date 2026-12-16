@@ -145,6 +145,9 @@ func (vm *VM) frameFunctionName(f traceFrame) string {
 	case f.fn&hostFrameBit != 0:
 		m, idx := vm.frameProto(f)
 		name = m.art.Funcs[idx].Name
+		if m.hostCallee && f.fnObj.IsFunction() {
+			name = vm.debugName(f.fnObj.Ref())
+		}
 	case f.fnObj.IsFunction():
 		name = vm.debugName(f.fnObj.Ref())
 	case vm.fnRefIdx(f.fn) != 0:
@@ -458,6 +461,9 @@ func (vm *VM) frameMethodName(f traceFrame) string {
 			return m.hostMethod
 		}
 		name = m.art.Funcs[idx].Name
+		if m.hostCallee {
+			name = vm.sharedNameOf(f.fnObj.Ref())
+		}
 	case !f.fnObj.IsFunction():
 		return ""
 	case vm.isFieldInitializer(f.fnObj.Ref()):

@@ -2701,6 +2701,14 @@ func (r *Runtime) MethodFrameSite(name, method, script string, line, column int)
 	return FrameSite{r.vm.HostMethodSite(name, method, script, line, column)}
 }
 
+// CalleeFrameSite is FrameSite for a function whose frames V8 names as it names a JS function's: by
+// the function itself, its "name" when a script set one to a string (node's timerify defines its
+// functions' "name" as "timerified f"). InFrameOf with that function as callee shows "name
+// (script:line:column)"; construct makes the frame "new name".
+func (r *Runtime) CalleeFrameSite(script string, line, column int, construct bool) FrameSite {
+	return FrameSite{r.vm.HostCalleeSite(script, line, column, construct)}
+}
+
 // InFrame runs fn as the host's own JS function would run at site with receiver this (the zero Value
 // for none): stack traces taken while it runs show "at Type.name (script:line:column)" above the JS
 // frames below it and below the JS frames fn enters, the receiver's type naming a method call as V8

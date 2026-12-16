@@ -55,6 +55,9 @@ type module struct {
 	hostMethod string
 	// hostConstruct makes a host frame unit's frames a [[Construct]] of its function: "new name".
 	hostConstruct bool
+	// hostCallee names a host frame unit's frames by their function object, as V8 names a JS
+	// function's frame (JSFunction::GetDebugName): its "name" when a script set one.
+	hostCallee bool
 	// names is what V8's FuncNameInferrer makes of art's functions (inferredName): nil until a stack
 	// trace shows an unnamed one.
 	names parser.Names

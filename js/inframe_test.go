@@ -1,6 +1,7 @@
 package js
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -592,5 +593,72 @@ func TestAsyncFrame(t *testing.T) {
 	lines = strings.Split(resumedStack, "\n")
 	if len(lines) != 3 || lines[1] != "    at Object.stat (node:fs:31:3)" || !strings.HasPrefix(lines[2], "    at async user (") {
 		t.Errorf("stack in a host async function's reaction =\n%s", resumedStack)
+	}
+}
+
+// A frame at a CalleeFrameSite is named as V8 names a JS function's frame, by the function itself:
+// its "name" once a script defined one (node's timerified functions), with "[as key]" for a method
+// call through another key, and "new name" at a construct site.
+//
+// Ablate: drop the hostCallee case of frameFunctionName (stackname.go).
+func TestCalleeFrameSite(t *testing.T) {
+	r := newRT(t)
+	if _, err := r.RunString(`var where = () => new Error().stack.split('\n')[2].trim();`); err != nil {
+		t.Fatal(err)
+	}
+	where, err := r.Get("where")
+	if err != nil {
+		t.Fatal(err)
+	}
+	call, ctor := r.CalleeFrameSite("node:internal/perf/timerify", 76, 7, false), r.CalleeFrameSite("node:internal/perf/timerify", 75, 7, true)
+	mk := func(name string) Value {
+		var self Value
+		f, err := r.NewConstructor(name, func(c FunctionCall) (Value, error) {
+			site := call
+			if !c.NewTarget.IsUndefined() {
+				site = ctor
+			}
+			var s Value
+			err := r.InFrameOf(site, c.This, self, func() (err error) {
+				s, err = where.Call(Value{})
+				return err
+			})
+			if !c.NewTarget.IsUndefined() {
+				o, err2 := r.NewObject()
+				if err2 != nil {
+					return Value{}, err2
+				}
+				return o, errors.Join(err, o.Set("s", s))
+			}
+			return s, err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		self = f.Keep()
+		return self
+	}
+	if err := r.Set("timerified", mk("timerified")); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Set("plain", mk("plain")); err != nil {
+		t.Fatal(err)
+	}
+	v, err := r.RunString(`
+		Object.defineProperty(timerified, 'name', { value: 'timerified boom', configurable: false });
+		const o = { m: timerified, plain };
+		[timerified(), o.m(), new timerified().s, plain(), o.plain()].join('\n')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"at timerified boom (node:internal/perf/timerify:76:7)",
+		"at timerified boom [as m] (node:internal/perf/timerify:76:7)",
+		"at new timerified boom (node:internal/perf/timerify:75:7)",
+		"at plain (node:internal/perf/timerify:76:7)",
+		"at Object.plain (node:internal/perf/timerify:76:7)",
+	}
+	if got := v.String(); got != strings.Join(want, "\n") {
+		t.Errorf("frames =\n%s\nwant\n%s", got, strings.Join(want, "\n"))
 	}
 }
