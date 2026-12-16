@@ -29,6 +29,9 @@ func (x Raw) IsUndefined() bool { return !x.ok || x.v.Kind == value.KindUndefine
 // IsFunction reports whether x is callable.
 func (x Raw) IsFunction() bool { return x.ok && x.v.IsFunction() }
 
+// SameObject reports whether x and y are the same object.
+func (x Raw) SameObject(y Raw) bool { return x.IsObject() && y.ok && x.v == y.v }
+
 // Number is x's number, and whether x is one.
 func (x Raw) Number() (float64, bool) {
 	if !x.ok || !x.v.IsNumber() {
@@ -495,6 +498,41 @@ func (c FastCall) This() Raw { return Raw{v: c.this, ok: true} }
 // and slow where fast declines; every other caller calls slow.
 func (r *Runtime) NewFastFunction(name string, fast FastFunc, slow RawFunc) (Value, error) {
 	return r.newFastHostFunction(name, r.rawHostFunc(slow), r.fastHostFunc(fast))
+}
+
+// NewFastMethod is NewFastFunction for a method: of the given length, with no [[Construct]].
+func (r *Runtime) NewFastMethod(name string, length int, fast FastFunc, slow RawFunc) (Value, error) {
+	f, err := r.NewFastFunction(name, fast, slow)
+	if err != nil {
+		return Value{}, err
+	}
+	return r.asMethod(f, length)
+}
+
+// DataProperty is o's property k when reading it runs no code, V8's JSReceiver::GetDataProperty, for
+// a fast variant: the value of the data property found first up o's prototype chain. ok is false
+// where the read is not that (the walk meets a proxy or an accessor, or finds nothing), for the
+// caller to read it the ordinary way.
+func (r *Runtime) DataProperty(o Raw, k PropKey) (Raw, bool) {
+	p := k.k
+	if r.faultErr != nil || p == nil || p.ref == 0 {
+		return Raw{}, false
+	}
+	v, ok := r.vm.DataPropertyCached(o.val(), p.ref, &p.ic)
+	return Raw{v: v, ok: true}, ok
+}
+
+// MapEntry is Map m's value for key, V8's v8::Map::Get, which reads m's entries and runs no code:
+// undefined for a key m does not hold. ok is false when m is not a Map.
+func (r *Runtime) MapEntry(m, key Raw) (Raw, bool) {
+	if r.faultErr != nil || !r.vm.IsCollection(m.val(), true) {
+		return Raw{}, false
+	}
+	v, err := r.vm.MapGet(m.val(), key.val())
+	if err != nil {
+		return Raw{}, false
+	}
+	return Raw{v: v, ok: true}, true
 }
 
 // fastHostFunc is the runtime's fast variant for fast. It counts in the call depth as a host call

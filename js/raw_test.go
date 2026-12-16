@@ -196,3 +196,65 @@ func TestRawConstructorThisSurvivesCollection(t *testing.T) {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }
+
+// DataProperty answers a data property found up the prototype chain, before and after a write, and
+// declines with no code run where reading it would run some (an accessor, a proxy) or finds none;
+// MapEntry reads a Map's entries, a subclass's too, and declines for any other object.
+func TestDataPropertyAndMapEntry(t *testing.T) {
+	r := newRT(t)
+	k, err := r.PropKey("x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	objs := must(t)(r.RunString(`globalThis.calls = 0;
+const base = { x: 1 };
+const mid = Object.create(Object.create(base));
+const acc = Object.create({ get x() { calls++; return 2 } });
+const prox = Object.create(new Proxy({}, { get() { calls++; return 3 } }));
+const own = Object.defineProperty({}, "x", { get() { calls++; return 4 }, enumerable: true });
+class M extends Map {}
+globalThis.objs = [mid, acc, prox, own, {}, new Map([[base, 7]]), new M([[1, 8]]), base];
+objs`))
+	at := func(i int) Raw { return must(t)(objs.Get(string(rune('0' + i)))).Raw() }
+	num := func(x Raw, ok bool) float64 {
+		t.Helper()
+		n, isNum := x.Number()
+		if !ok || !isNum {
+			t.Fatalf("got ok %v, a number %v", ok, isNum)
+		}
+		return n
+	}
+	for range 2 {
+		if n := num(r.DataProperty(at(0), k)); n != 1 {
+			t.Errorf("inherited x = %v", n)
+		}
+	}
+	must(t)(r.RunString(`objs[7].x = 5`))
+	if n := num(r.DataProperty(at(0), k)); n != 5 {
+		t.Errorf("x after the write = %v", n)
+	}
+	for i := 1; i <= 4; i++ {
+		if _, ok := r.DataProperty(at(i), k); ok {
+			t.Errorf("object %d answered", i)
+		}
+	}
+	must(t)(r.RunString(`Object.defineProperty(objs[7], "x", { get() { calls++; return 6 } })`))
+	if _, ok := r.DataProperty(at(0), k); ok {
+		t.Error("answered through a getter")
+	}
+	if n := num(must(t)(r.RunString(`calls`)).Raw(), true); n != 0 {
+		t.Errorf("%v calls", n)
+	}
+	if n := num(r.MapEntry(at(5), at(7))); n != 7 {
+		t.Errorf("map entry = %v", n)
+	}
+	if x, ok := r.MapEntry(at(5), at(0)); !ok || !x.IsUndefined() {
+		t.Errorf("absent key: %v %v", x, ok)
+	}
+	if n := num(r.MapEntry(at(6), NumberRaw(1))); n != 8 {
+		t.Errorf("subclass entry = %v", n)
+	}
+	if _, ok := r.MapEntry(at(7), at(0)); ok {
+		t.Error("a plain object answered")
+	}
+}
