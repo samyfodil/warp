@@ -113,28 +113,14 @@ func loadAsyncContextFrame(r *js.Runtime, module js.Value) error {
 			return err
 		}
 	}
-	// AsyncContextFrame(store, data): super(AsyncContextFrame.current()), then this.set(store, data).
+	fc := &frameClass{mapCtor: mapCtor, setKey: setKey, enabled: enabled}
 	frame, frameProto, err := subclass(r, "AsyncContextFrame", 2, parent, parentProto, func(call js.RawCall) (js.Raw, error) {
-		var cur js.Raw
-		if enabled {
-			cur = r.ContinuationRaw()
-		}
-		f, err := call.Construct(mapCtor.Raw(), call.NewTarget(), cur)
-		if err != nil {
-			return js.Raw{}, err
-		}
-		setFn, err := call.Get(f, setKey)
-		if err != nil {
-			return js.Raw{}, err
-		}
-		if _, err := call.Call(setFn, f, call.Arg(0), call.Arg(1)); err != nil {
-			return js.Raw{}, err
-		}
-		return f, nil
+		return fc.construct(r, call, call.NewTarget(), call.Arg(0), call.Arg(1))
 	})
 	if err != nil {
 		return err
 	}
+	fc.ctor = frame.Keep()
 	if err := method(r, frameProto, "disable", 1, func(call js.FunctionCall) (js.Value, error) {
 		del, err := call.This.Get("delete")
 		if err != nil {
@@ -146,6 +132,54 @@ func loadAsyncContextFrame(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	return module.Set("exports", frame)
+}
+
+// frameClass is AsyncContextFrame, whose instances Go can make without calling it: its constructor
+// adds nothing to its body, and its prototype property cannot change.
+type frameClass struct {
+	ctor, mapCtor js.Value
+	setKey        js.PropKey
+	enabled       bool
+}
+
+// frameClassOf is the frameClass of ctor, the AsyncContextFrame its realm's module exported: the
+// Map it extends is its parent's [[Prototype]].
+func frameClassOf(r *js.Runtime, ctor js.Value) (*frameClass, error) {
+	parent, err := ctor.Prototype()
+	if err != nil {
+		return nil, err
+	}
+	mapCtor, err := parent.Prototype()
+	if err != nil {
+		return nil, err
+	}
+	setKey, err := r.PropKey("set")
+	if err != nil {
+		return nil, err
+	}
+	enabled := builtin.OptionValue("--experimental-async-context-frame") == true
+	return &frameClass{ctor: ctor.Keep(), mapCtor: mapCtor.Keep(), setKey: setKey, enabled: enabled}, nil
+}
+
+// construct is the body of new AsyncContextFrame(store, data) with new.target newTarget:
+// super(AsyncContextFrame.current()), then this.set(store, data).
+func (fc *frameClass) construct(r *js.Runtime, c js.RawCall, newTarget, store, data js.Raw) (js.Raw, error) {
+	var cur js.Raw
+	if fc.enabled {
+		cur = r.ContinuationRaw()
+	}
+	f, err := c.Construct(fc.mapCtor.Raw(), newTarget, cur)
+	if err != nil {
+		return js.Raw{}, err
+	}
+	setFn, err := c.Get(f, fc.setKey)
+	if err != nil {
+		return js.Raw{}, err
+	}
+	if _, err := c.Call(setFn, f, store, data); err != nil {
+		return js.Raw{}, err
+	}
+	return f, nil
 }
 
 // subclass makes class name extends base (whose prototype is baseProto): a raw constructor running

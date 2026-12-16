@@ -36,6 +36,24 @@ func apply(r *js.Runtime, fn, this js.Value, args []js.Value) (js.Value, error) 
 	return reflectApply.Call(js.Value{}, fn, this, list)
 }
 
+// applyRest is apply of fn on the raw call c's arguments from the i-th on.
+func applyRest(r *js.Runtime, c js.RawCall, fn js.Raw, this js.Value, i int) (js.Raw, error) {
+	if !fn.IsFunction() {
+		var args []js.Value
+		for ; i < c.Len(); i++ {
+			args = append(args, c.Lend(c.Arg(i)))
+		}
+		v, err := apply(r, c.Lend(fn), this, args)
+		return v.Raw(), err
+	}
+	var buf [6]js.Raw
+	args := buf[:0]
+	for ; i < c.Len(); i++ {
+		args = append(args, c.Arg(i))
+	}
+	return c.Call(fn, this.Raw(), args...)
+}
+
 // getName is strict-mode o[name]: reading off undefined or null throws V8's TypeError.
 func getName(r *js.Runtime, o js.Value, name string) (js.Value, error) {
 	if o.IsNullish() {

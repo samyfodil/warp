@@ -102,6 +102,10 @@ func loadFrameStorage(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	frameCtor = frameCtor.Keep()
+	fc, err := frameClassOf(r, frameCtor)
+	if err != nil {
+		return err
+	}
 	enabled := builtin.OptionValue("--experimental-async-context-frame") == true
 	mapCtor, err := r.Get("Map")
 	if err != nil {
@@ -159,10 +163,28 @@ func loadFrameStorage(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
+	// runEnter is run's this.enterWith(store) on another enterWith than the class's own.
+	runEnter := func(this, data js.Value) error {
+		fn, err := getProp(r, this, enterWithKey)
+		if err != nil {
+			return err
+		}
+		if fn.StrictEquals(enterWithFn) {
+			return enterWith(this, data)
+		}
+		return loop.in(h, ahsFrameRunEnter, this, func() error {
+			if !fn.IsFunction() {
+				return r.ThrowTypeError("this.enterWith is not a function")
+			}
+			_, err := fn.Call(this, data)
+			return err
+		})
+	}
 	methods := []struct {
 		name   string
 		length int
 		fn     js.Func
+		raw    js.RawFunc
 	}{
 		{"disable", 0, func(call js.FunctionCall) (js.Value, error) {
 			disable, err := frameCtor.Get("disable")
@@ -171,37 +193,30 @@ func loadFrameStorage(r *js.Runtime, module js.Value) error {
 			}
 			_, err = disable.Call(frameCtor, call.This)
 			return js.Value{}, err
-		}},
+		}, nil},
 		{"enterWith", 1, func(call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, enterWith(call.This, call.Argument(0))
-		}},
-		{"run", 2, func(call js.FunctionCall) (js.Value, error) {
-			this := call.This
+		}, nil},
+		{"run", 2, nil, func(c js.RawCall) (js.Raw, error) {
+			this := c.This()
 			prior, err := current()
 			if err != nil {
-				return js.Value{}, err
+				return js.Raw{}, err
 			}
-			fn, err := getProp(r, this, enterWithKey)
-			if err != nil {
-				return js.Value{}, err
-			}
-			if fn.StrictEquals(enterWithFn) {
-				err = enterWith(this, call.Argument(0))
+			if fn, ok := r.DataProperty(this, enterWithKey); ok && fn.SameObject(enterWithFn.Raw()) {
+				var frame js.Raw
+				if frame, err = fc.construct(r, c, fc.ctor.Raw(), this, c.Arg(0)); err == nil && enabled {
+					r.SetContinuationRaw(frame)
+				}
 			} else {
-				err = loop.in(h, ahsFrameRunEnter, this, func() error {
-					if !fn.IsFunction() {
-						return r.ThrowTypeError("this.enterWith is not a function")
-					}
-					_, err := fn.Call(this, call.Argument(0))
-					return err
-				})
+				err = runEnter(c.Lend(this), c.Lend(c.Arg(0)))
 			}
 			if err != nil {
-				return js.Value{}, err
+				return js.Raw{}, err
 			}
-			res, err := loop.inV(h, ahsFrameRun, this, func() (js.Value, error) {
-				return apply(r, call.Argument(1), h.js.null, rest(call, 2))
-			})
+			c.EnterFrame(h.sites[ahsFrameRun], this)
+			res, err := applyRest(r, c, c.Arg(1), h.js.null, 2)
+			c.LeaveFrame()
 			set(prior)
 			return res, err
 		}},
@@ -217,10 +232,15 @@ func loadFrameStorage(r *js.Runtime, module js.Value) error {
 				}
 				return run.Call(this, append([]js.Value{{}}, call.Arguments...)...)
 			})
-		}},
+		}, nil},
 	}
 	for _, m := range methods {
-		f, err := r.NewLentMethod(m.name, m.length, m.fn)
+		var f js.Value
+		if m.raw != nil {
+			f, err = r.NewRawMethod(m.name, m.length, m.raw)
+		} else {
+			f, err = r.NewLentMethod(m.name, m.length, m.fn)
+		}
 		if err != nil {
 			return err
 		}
