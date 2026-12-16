@@ -2,6 +2,7 @@ package crypto
 
 import (
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/require"
 )
@@ -363,15 +364,29 @@ func (a *api) build(exports js.Value) error {
 			return err
 		}
 	}
-	isKeyObject, err := r.NewScopedMethod("isKeyObject", 1, func(c js.FunctionCall) (js.Value, error) {
-		ok, err := a.isKeyObject(c.Argument(0))
-		return a.val(ok), err
-	})
-	if err != nil {
-		return err
+	var preds [2]js.Value
+	for i, p := range []struct {
+		name string
+		line int
+		test func(js.Value) (bool, error)
+	}{{"isKeyObject", 731, a.isKeyObject}, {"isCryptoKey", 894, a.isCryptoKey}} {
+		site := r.FrameSite(p.name, "node:internal/crypto/keys", p.line, 28)
+		f, err := goutil.ScopedFunction(r, p.name, 1, func(c js.FunctionCall) (js.Value, error) {
+			var ok bool
+			err := r.InFrameOf(site, c.This, preds[i], func() error {
+				var err error
+				ok, err = p.test(c.Argument(0))
+				return err
+			})
+			return r.Bool(ok), err
+		})
+		if err != nil {
+			return err
+		}
+		preds[i] = f.Keep()
 	}
 	ko, err := a.options("KeyObject", a.keyObject, "SecretKeyObject", a.secretKey, "PublicKeyObject", a.publicKey,
-		"PrivateKeyObject", a.privateKey, "isKeyObject", isKeyObject, "kKeyObject", a.kHandle)
+		"PrivateKeyObject", a.privateKey, "isKeyObject", preds[0], "isCryptoKey", preds[1], "kKeyObject", a.kHandle)
 	if err != nil {
 		return err
 	}

@@ -8,6 +8,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
 // ── KeyObject (lib/internal/crypto/keys.js) ─────────────────────────────────────────────────────
@@ -280,11 +281,33 @@ func (a *api) exportAsymmetric(public bool) js.Func {
 	}
 }
 
+// isKeyObject is keys.js's isKeyObject: v not nullish, with a key type under kKeyType.
 func (a *api) isKeyObject(v js.Value) (bool, error) {
-	if !v.IsObject() {
+	if v.IsNullish() {
 		return false, nil
 	}
-	return a.r.InstanceOf(v, a.keyObject)
+	t, err := v.GetKey(a.kKeyType)
+	return !t.IsUndefined(), err
+}
+
+// isCryptoKey is keys.js's isCryptoKey: v not nullish, with a KeyObject under kKeyObject.
+func (a *api) isCryptoKey(v js.Value) (bool, error) {
+	if v.IsNullish() {
+		return false, nil
+	}
+	if a.kKeyObject.IsUndefined() {
+		util, err := builtin.Require(a.r, "internal/crypto/util")
+		if err != nil {
+			return false, err
+		}
+		k, err := util.Get("kKeyObject")
+		if err != nil {
+			return false, err
+		}
+		a.kKeyObject = k.Keep()
+	}
+	k, err := v.GetKey(a.kKeyObject)
+	return !k.IsUndefined(), err
 }
 
 func option(name, objName string) string {
