@@ -166,3 +166,29 @@ of Next and the plain server on .12, 3 rounds)
   (24.36M to 24.30M), cycles -0.4/+1.4/+1.1%, `/` 200 with 4172 bytes on both. test262 the same
   with and without defineAbsent (51,605 of 51,692 pass), but for one timeout under load of a RegExp
   test that takes 7.7s alone in both builds.
+- Step 4b (12-16): internal/validators is Go (nodejs/util/validators.go, 1.5K lines; the JS file,
+  647 lines, deleted), its 35 exports in node's order and shapes: hideStackFrames' wrappedFn
+  (constructible, length 0, its arrow function as withoutStackTrace) for 24, a function
+  declaration's for five, and the six kValidateObject constants. A call that runs no code and throws
+  nothing is answered at once, in a fast variant machine code calls and first thing in the slow one;
+  any other runs the body as node's does, in node's frames (wrappedFn's at internal/errors 537:14
+  over the arrow function's, moved to the line and column of each call and conversion that can run
+  code or throw), and what it throws wrappedFn takes the stack of again from its caller after
+  reading Error.stackTraceLimit, as node's catch does. The errors are internal/errors'
+  HideStackFramesError classes. Go modules (net, http, console, the stream base, Web Crypto) call
+  util.Validate by the validator's id, not the JS function they looked up at load. Under it, all
+  generic: Error.captureStackTrace checks its target as V8 does (a primitive or any proxy is
+  invalid_argument with no trap run, a non-extensible target "Cannot define property stack, object
+  is not extensible" before a non-configurable stack's "Cannot redefine"), which the fixture found;
+  js has the relational operators (Runtime.LessThan and GreaterThan, V8's Object::LessThan), Raw's
+  null, boolean and array predicates, and Runtime.HasOwnProperty where answering runs no code.
+  internal/util's normalizeEncoding runs an encoding that is not a string in its and slowCases'
+  frames. One node-recorded fixture (validators) checks every export's shape, what each accepts,
+  returns and throws, the conversions they run and their frames, in both tiers. A/B against step 4a
+  on .12, 3 rounds: the plain server flat (+0.1% instructions a request, 1.187M to 1.188M), the
+  http client keepAlive -0.7% (1.633M to 1.622M), without -0.5% (2.812M to 2.797M); Next first
+  +0.50% (24.30M to 24.42M): a census found 24 validateInternalField calls a request
+  (performance's brand checks) running the body in its frames, where node's JIT inlines the check.
+  Answered at once now (the own property found through HasOwnProperty), Next is -0.38% (24.33M to
+  24.24M, -0.26/-0.34/-0.53%), cycles +0.2%, `/` 200 with 4172 bytes on both: 47 validator calls a
+  request, 46 from machine code, none through a body.
