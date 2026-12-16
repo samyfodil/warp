@@ -3,7 +3,6 @@ package util
 
 import (
 	"bytes"
-	"embed"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
@@ -11,11 +10,7 @@ import (
 
 const ModuleName = "util"
 
-//go:embed all:lib
-var lib embed.FS
-
 func init() {
-	builtin.RegisterFS(lib, "lib")
 	builtin.CoreModule(ModuleName, "util")
 	builtin.CoreModule("util/types", "util/types")
 }
