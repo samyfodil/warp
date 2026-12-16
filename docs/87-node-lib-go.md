@@ -192,3 +192,20 @@ of Next and the plain server on .12, 3 rounds)
   Answered at once now (the own property found through HasOwnProperty), Next is -0.38% (24.33M to
   24.24M, -0.26/-0.34/-0.53%), cycles +0.2%, `/` 200 with 4172 bytes on both: 47 validator calls a
   request, 46 from machine code, none through a body.
+- Step 4c (12-16): internal/errors is Go (nodejs/util/errors*.go; the JS file, 1.9K lines,
+  deleted), its 31 exports in node's order and shapes: the 284 codes of node's E table, each class
+  made as makeNodeErrorWithCode makes it the first time codes[CODE] is read; the 39 message
+  functions, run in node's frames at the line and column of each conversion, get and call that can
+  run code or throw; SystemError and the exception helpers (UVException, ErrnoException,
+  DNSException, AbortError, ...); the stack-trace callbacks and hideStackFrames. Go modules throw
+  internal/errors' own classes: a code in node's table is an instance of its class, made with
+  node's arguments or with the message the module formatted preset, and a code the table lacks has
+  node's C++ shape (the realm's error with a code property), as the binding sites that emulate C++
+  make it. The fake toString, FixStack, Restack and the goja-era argument helpers are gone. Under
+  it, generic: a method call's receiver is named by its prototype chain when its constructor was not
+  its new.target (a derived class's instance, Reflect.construct for another new.target), as V8 names
+  it. One node-recorded fixture (internal_errors) checks every export, every code's class and message
+  under each argument count, and the frames of every conversion, in both tiers. A/B against step 4b
+  on .12, 3 rounds: Next flat (+0.05% instructions a request, 24.28M to 24.30M:
+  +0.25/-0.08/-0.01%), cycles +0.8% (+1.7/+1.5/-0.7%, the box's noise), `/` 200 with 4172 bytes on
+  both.
