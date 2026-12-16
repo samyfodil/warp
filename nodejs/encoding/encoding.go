@@ -228,7 +228,7 @@ func (s *state) defineEncoder() error {
 	var err error
 	if s.encoderClass, err = webidl.NewScopedClass(r, "TextEncoder", 0, func(call js.FunctionCall) (any, error) {
 		return nil, call.This.SetPrivate(encoderBrand, r.Number(1))
-	}); err != nil {
+	}, webidl.TagLater); err != nil {
 		return err
 	}
 	this := func(call js.FunctionCall) error {
@@ -346,7 +346,7 @@ func (s *state) defineEncoder() error {
 	if err != nil {
 		return err
 	}
-	return c.TagLast()
+	return c.Tag()
 }
 
 func (s *state) defineDecoder() error {
@@ -360,7 +360,7 @@ func (s *state) defineDecoder() error {
 	}
 	if s.decoderClass, err = webidl.NewRawClass(r, "TextDecoder", 0, func(c js.RawCall) (any, error) {
 		return s.newDecoder(c, c.Arg(0), c.Arg(1))
-	}); err != nil {
+	}, webidl.TagLater); err != nil {
 		return err
 	}
 	this := func(call js.FunctionCall) (*decoder, error) {
@@ -458,7 +458,7 @@ func (s *state) defineDecoder() error {
 	if err != nil {
 		return err
 	}
-	return c.TagLast()
+	return c.Tag()
 }
 
 // ── streams ─────────────────────────────────────────────────────────────────────────────────────
