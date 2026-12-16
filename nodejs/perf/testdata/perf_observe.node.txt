@@ -1,0 +1,194 @@
+utils now,getMilestoneTimestamp,getTimeOriginTimestamp
+  now function now 0 own:length/name ctor:false
+  getMilestoneTimestamp function getMilestoneTimestamp 1 own:length/name/prototype ctor:true proto:constructor{value=fn:getMilestoneTimestamp,writable=true,enumerable=false,configurable=true} parent:Object
+  getTimeOriginTimestamp function getTimeOriginTimestamp 0 own:length/name/prototype ctor:true proto:constructor{value=fn:getTimeOriginTimestamp,writable=true,enumerable=false,configurable=true} parent:Object
+entries createPerformanceEntry,PerformanceEntry,isPerformanceEntry,PerformanceNodeEntry,createPerformanceNodeEntry,kSkipThrow
+  createPerformanceEntry function createPerformanceEntry 4 own:length/name/prototype ctor:true proto:constructor{value=fn:createPerformanceEntry,writable=true,enumerable=false,configurable=true} parent:Object
+  PerformanceEntry function PerformanceEntry 0 own:length/name/prototype ctor:true proto:constructor{value=fn:PerformanceEntry,writable=true,enumerable=false,configurable=true}/name{get=fn:get name,set=undefined,enumerable=true,configurable=true}/entryType{get=fn:get entryType,set=undefined,enumerable=true,configurable=true}/startTime{get=fn:get startTime,set=undefined,enumerable=true,configurable=true}/duration{get=fn:get duration,set=undefined,enumerable=true,configurable=true}/toJSON{value=fn:toJSON,writable=true,enumerable=true,configurable=true}/Symbol(nodejs.util.inspect.custom){value=fn:[nodejs.util.inspect.custom],writable=true,enumerable=false,configurable=true} parent:Object
+  isPerformanceEntry function isPerformanceEntry 1 own:length/name/prototype ctor:true proto:constructor{value=fn:isPerformanceEntry,writable=true,enumerable=false,configurable=true} parent:Object
+  PerformanceNodeEntry function PerformanceNodeEntry 0 own:length/name/prototype ctor:true proto:constructor{value=fn:PerformanceNodeEntry,writable=true,enumerable=false,configurable=true}/detail{get=fn:get detail,set=undefined,enumerable=false,configurable=true}/toJSON{value=fn:toJSON,writable=true,enumerable=false,configurable=true} parent:PerformanceEntry
+  createPerformanceNodeEntry function createPerformanceNodeEntry 5 own:length/name/prototype ctor:true proto:constructor{value=fn:createPerformanceNodeEntry,writable=true,enumerable=false,configurable=true} parent:Object
+  kSkipThrow symbol Symbol(kSkipThrow)
+observe PerformanceObserver,PerformanceObserverEntryList,enqueue,hasObserver,clearEntriesFromBuffer,filterBufferMapByNameAndType,startPerf,stopPerf,bufferUserTiming,bufferResourceTiming,setResourceTimingBufferSize,setDispatchBufferFull
+  PerformanceObserver function PerformanceObserver 1 own:length/name/prototype/supportedEntryTypes ctor:true proto:constructor{value=fn:PerformanceObserver,writable=true,enumerable=false,configurable=true}/observe{value=fn:observe,writable=true,enumerable=true,configurable=true}/disconnect{value=fn:disconnect,writable=true,enumerable=true,configurable=true}/takeRecords{value=fn:takeRecords,writable=true,enumerable=true,configurable=true}/Symbol(kMaybeBuffer){value=fn:[kMaybeBuffer],writable=true,enumerable=false,configurable=true}/Symbol(kDispatch){value=fn:[kDispatch],writable=true,enumerable=false,configurable=true}/Symbol(nodejs.util.inspect.custom){value=fn:[nodejs.util.inspect.custom],writable=true,enumerable=false,configurable=true}/Symbol(Symbol.toStringTag){value=PerformanceObserver,writable=false,enumerable=false,configurable=true} parent:Object
+  PerformanceObserverEntryList function PerformanceObserverEntryList 0 own:length/name/prototype ctor:true proto:constructor{value=fn:PerformanceObserverEntryList,writable=true,enumerable=false,configurable=true}/getEntries{value=fn:getEntries,writable=true,enumerable=true,configurable=true}/getEntriesByType{value=fn:getEntriesByType,writable=true,enumerable=true,configurable=true}/getEntriesByName{value=fn:getEntriesByName,writable=true,enumerable=true,configurable=true}/Symbol(nodejs.util.inspect.custom){value=fn:[nodejs.util.inspect.custom],writable=true,enumerable=false,configurable=true}/Symbol(Symbol.toStringTag){value=PerformanceObserverEntryList,writable=false,enumerable=false,configurable=true} parent:Object
+  enqueue function enqueue 1 own:length/name/prototype ctor:true proto:constructor{value=fn:enqueue,writable=true,enumerable=false,configurable=true} parent:Object
+  hasObserver function hasObserver 1 own:length/name/prototype ctor:true proto:constructor{value=fn:hasObserver,writable=true,enumerable=false,configurable=true} parent:Object
+  clearEntriesFromBuffer function clearEntriesFromBuffer 2 own:length/name/prototype ctor:true proto:constructor{value=fn:clearEntriesFromBuffer,writable=true,enumerable=false,configurable=true} parent:Object
+  filterBufferMapByNameAndType function filterBufferMapByNameAndType 2 own:length/name/prototype ctor:true proto:constructor{value=fn:filterBufferMapByNameAndType,writable=true,enumerable=false,configurable=true} parent:Object
+  startPerf function startPerf 2 own:length/name/prototype ctor:true proto:constructor{value=fn:startPerf,writable=true,enumerable=false,configurable=true} parent:Object
+  stopPerf function stopPerf 2 own:length/name/prototype ctor:true proto:constructor{value=fn:stopPerf,writable=true,enumerable=false,configurable=true} parent:Object
+  bufferUserTiming function bufferUserTiming 1 own:length/name/prototype ctor:true proto:constructor{value=fn:bufferUserTiming,writable=true,enumerable=false,configurable=true} parent:Object
+  bufferResourceTiming function bufferResourceTiming 1 own:length/name/prototype ctor:true proto:constructor{value=fn:bufferResourceTiming,writable=true,enumerable=false,configurable=true} parent:Object
+  setResourceTimingBufferSize function setResourceTimingBufferSize 1 own:length/name/prototype ctor:true proto:constructor{value=fn:setResourceTimingBufferSize,writable=true,enumerable=false,configurable=true} parent:Object
+  setDispatchBufferFull function setDispatchBufferFull 1 own:length/name/prototype ctor:true proto:constructor{value=fn:setDispatchBufferFull,writable=true,enumerable=false,configurable=true} parent:Object
+now number true true true
+origin true true
+milestone 0 number
+milestone 1 n>=0
+milestone 2 n>=0
+milestone 3 n>=0
+milestone 4 n>=0
+milestone 5 -1
+milestone 6 -1
+milestone 7 n>=0
+milestone str ok n>=0
+milestone none ok NaN
+kSkipThrow Symbol(kSkipThrow) true
+new PerformanceEntry TypeError [ERR_ILLEGAL_CONSTRUCTOR]: Illegal constructor | ERR_ILLEGAL_CONSTRUCTOR | new PerformanceEntry (node:internal/perf/performance_entry:42:13) | <anonymous>
+new PerformanceEntry sym TypeError [ERR_ILLEGAL_CONSTRUCTOR]: Illegal constructor | ERR_ILLEGAL_CONSTRUCTOR | new PerformanceEntry (node:internal/perf/performance_entry:42:13) | <anonymous>
+PerformanceEntry() TypeError: Class constructor PerformanceEntry cannot be invoked without 'new' | undefined | <anonymous>
+entry true Symbol(PerformanceEntry.Name)/Symbol(PerformanceEntry.EntryType)/Symbol(PerformanceEntry.StartTime)/Symbol(PerformanceEntry.Duration)
+entry n mark 1.5 2 {"name":"n","entryType":"mark","startTime":1.5,"duration":2} {"name":"n","entryType":"mark","startTime":1.5,"duration":2}
+inspect ok PerformanceEntry { name: 'n', entryType: 'mark', startTime: 1.5, duration: 2 }
+inspect depth ok { a: { b: [PerformanceEntry] } }
+inspect -1 ok [ [Array] ]
+raw undefined undefined undefined undefined 4 false
+getter name get name 0
+get name {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceEntry. Received an instance of Object | ERR_INVALID_ARG_TYPE | get name (node:internal/perf/performance_entry:52:5) | <anonymous>
+get name undefined TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceEntry. Received undefined | ERR_INVALID_ARG_TYPE | get name (node:internal/perf/performance_entry:52:5) | <anonymous>
+getter entryType get entryType 0
+get entryType {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceEntry. Received an instance of Object | ERR_INVALID_ARG_TYPE | get entryType (node:internal/perf/performance_entry:57:5) | <anonymous>
+get entryType undefined TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceEntry. Received undefined | ERR_INVALID_ARG_TYPE | get entryType (node:internal/perf/performance_entry:57:5) | <anonymous>
+getter startTime get startTime 0
+get startTime {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceEntry. Received an instance of Object | ERR_INVALID_ARG_TYPE | get startTime (node:internal/perf/performance_entry:62:5) | <anonymous>
+get startTime undefined TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceEntry. Received undefined | ERR_INVALID_ARG_TYPE | get startTime (node:internal/perf/performance_entry:62:5) | <anonymous>
+getter duration get duration 0
+get duration {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceEntry. Received an instance of Object | ERR_INVALID_ARG_TYPE | get duration (node:internal/perf/performance_entry:67:5) | <anonymous>
+get duration undefined TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceEntry. Received undefined | ERR_INVALID_ARG_TYPE | get duration (node:internal/perf/performance_entry:67:5) | <anonymous>
+toJSON {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceEntry. Received an instance of Object | ERR_INVALID_ARG_TYPE | Object.toJSON (node:internal/perf/performance_entry:83:5) | <anonymous>
+toJSON null TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceEntry. Received null | ERR_INVALID_ARG_TYPE | toJSON (node:internal/perf/performance_entry:83:5) | <anonymous>
+isPerformanceEntry 0 false
+isPerformanceEntry 1 false
+isPerformanceEntry 2 false
+isPerformanceEntry 3 false
+isPerformanceEntry 4 false
+isPerformanceEntry 5 true
+isPerformanceEntry 6 true
+isPerformanceEntry 7 true
+node entry true Symbol(PerformanceEntry.Name)/Symbol(PerformanceEntry.EntryType)/Symbol(PerformanceEntry.StartTime)/Symbol(PerformanceEntry.Duration)/Symbol(NodePerformanceEntry.Detail)
+node entry nn function {"x":1} {"name":"nn","entryType":"function","startTime":3,"duration":4,"detail":{"x":1}}
+node inspect ok PerformanceNodeEntry {
+  name: 'nn',
+  entryType: 'function',
+  startTime: 3,
+  duration: 4,
+  detail: { x: 1 }
+}
+node detail {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of NodePerformanceEntry. Received an instance of PerformanceEntry | ERR_INVALID_ARG_TYPE | get detail (node:internal/perf/performance_entry:109:5) | <anonymous>
+node toJSON {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceEntry. Received an instance of Object | ERR_INVALID_ARG_TYPE | Object.toJSON (node:internal/perf/performance_entry:114:5) | <anonymous>
+new PerformanceNodeEntry TypeError [ERR_ILLEGAL_CONSTRUCTOR]: Illegal constructor | ERR_ILLEGAL_CONSTRUCTOR | new PerformanceEntry (node:internal/perf/performance_entry:42:13) | new PerformanceNodeEntry (node:internal/perf/performance_entry:107:1) | <anonymous>
+new Sub TypeError [ERR_ILLEGAL_CONSTRUCTOR]: Illegal constructor | ERR_ILLEGAL_CONSTRUCTOR | new PerformanceEntry (node:internal/perf/performance_entry:42:13) | Sub | <anonymous>
+sub s true
+sub inspect ok Sub { name: 's', entryType: 't', startTime: 1, duration: 2 }
+odd object 7 1 null
+odd inspect ok PerformanceEntry {
+  name: { toString: [Function: toString] },
+  entryType: 7,
+  startTime: '1',
+  duration: null
+}
+noName false
+noName name ok undefined
+noName toJSON ok { name: undefined, entryType: 'mark', startTime: 0, duration: 0 }
+supportedEntryTypes ok [
+  'dns',      'function',
+  'gc',       'http',
+  'http2',    'mark',
+  'measure',  'net',
+  'resource'
+]
+frozen true true
+static get=fn:get supportedEntryTypes,set=undefined,enumerable=false,configurable=true
+new PO() TypeError [ERR_INVALID_ARG_TYPE]: The "callback" argument must be of type function. Received undefined | ERR_INVALID_ARG_TYPE | new PerformanceObserver (node:internal/perf/observe:250:5) | <anonymous>
+new PO(1) TypeError [ERR_INVALID_ARG_TYPE]: The "callback" argument must be of type function. Received type number (1) | ERR_INVALID_ARG_TYPE | new PerformanceObserver (node:internal/perf/observe:250:5) | <anonymous>
+PO() TypeError: Class constructor PerformanceObserver cannot be invoked without 'new' | undefined | <anonymous>
+new POEL TypeError [ERR_ILLEGAL_CONSTRUCTOR]: Illegal constructor | ERR_ILLEGAL_CONSTRUCTOR | new PerformanceObserverEntryList (node:internal/perf/observe:181:13) | <anonymous>
+inspect obs ok PerformanceObserver { connected: false, pending: false, entryTypes: [], buffer: [] }
+observe() TypeError [ERR_MISSING_ARGS]: The "options.entryTypes" and "options.type" arguments must be specified | ERR_MISSING_ARGS | PerformanceObserver.observe (node:internal/perf/observe:262:13) | <anonymous>
+observe(1) TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received type number (1) | ERR_INVALID_ARG_TYPE | PerformanceObserver.observe (node:internal/perf/observe:255:5) | <anonymous>
+observe null TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received null | ERR_INVALID_ARG_TYPE | PerformanceObserver.observe (node:internal/perf/observe:255:5) | <anonymous>
+observe {} TypeError [ERR_MISSING_ARGS]: The "options.entryTypes" and "options.type" arguments must be specified | ERR_MISSING_ARGS | PerformanceObserver.observe (node:internal/perf/observe:262:13) | <anonymous>
+observe both TypeError [ERR_INVALID_ARG_VALUE]: The property 'options.entryTypes' options.entryTypes can not set with options.type together. Received [ 'mark' ] | ERR_INVALID_ARG_VALUE | PerformanceObserver.observe (node:internal/perf/observe:264:13) | <anonymous>
+observe entryTypes str TypeError [ERR_INVALID_ARG_TYPE]: The "options.entryTypes" property must be string[]. Received type string ('mark') | ERR_INVALID_ARG_TYPE | PerformanceObserver.observe (node:internal/perf/observe:290:15) | <anonymous>
+observe both null InvalidModificationError: PerformanceObserver can not change to single observation | 13 | PerformanceObserver.observe (node:internal/perf/observe:282:17) | <anonymous>
+has gc=false,http=false,http2=false,net=false,dns=false,mark=false,x=false
+observe mark,http ok undefined
+has gc=false,http=true,net=true,mark=false
+inspect obs ok PerformanceObserver {
+  connected: true,
+  pending: false,
+  entryTypes: [ 'mark', 'http', 'net' ],
+  buffer: []
+}
+observe type InvalidModificationError: PerformanceObserver can not change to single observation | 13 | PerformanceObserver.observe (node:internal/perf/observe:282:17) | <anonymous>
+observe entryTypes again ok undefined
+has http=false,net=true
+takeRecords ok n1,n0
+enqueue 1 TypeError [ERR_INVALID_ARG_TYPE]: The "entry" argument must be an instance of PerformanceEntry. Received type number (1) | ERR_INVALID_ARG_TYPE | enqueue (node:internal/perf/observe:393:11) | <anonymous>
+enqueue {} TypeError [ERR_INVALID_ARG_TYPE]: The "entry" argument must be an instance of PerformanceEntry. Received an instance of Object | ERR_INVALID_ARG_TYPE | enqueue (node:internal/perf/observe:393:11) | <anonymous>
+enqueue undefined TypeError [ERR_INVALID_ARG_TYPE]: The "entry" argument must be an instance of PerformanceEntry. Received undefined | ERR_INVALID_ARG_TYPE | enqueue (node:internal/perf/observe:393:11) | <anonymous>
+enqueue inherited TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceEntry. Received an instance of PerformanceEntry | ERR_INVALID_ARG_TYPE | get entryType (node:internal/perf/performance_entry:57:5) | [kMaybeBuffer] (node:internal/perf/observe:343:37) | enqueue (node:internal/perf/observe:396:22) | <anonymous>
+callback true true net:n3:2,net:n2:9
+calls 1
+getEntries ok [ 'n3', 'n2' ]
+getEntries copy true
+getEntriesByType ok [ 'n3', 'n2' ]
+getEntriesByType() TypeError [ERR_MISSING_ARGS]: The "type" argument must be specified | ERR_MISSING_ARGS | PerformanceObserverEntryList.getEntriesByType (node:internal/perf/observe:195:13) | <anonymous>
+getEntriesByType obj ok 2
+getEntriesByName ok [ 'n2' ]
+getEntriesByName type ok 1
+getEntriesByName other type ok 0
+getEntriesByName null ok 1
+getEntriesByName() TypeError [ERR_MISSING_ARGS]: The "name" argument must be specified | ERR_MISSING_ARGS | PerformanceObserverEntryList.getEntriesByName (node:internal/perf/observe:206:13) | <anonymous>
+list inspect ok PerformanceObserverEntryList [
+  PerformanceEntry { name: 'n3', entryType: 'net', startTime: 2, duration: 1 },
+  PerformanceEntry { name: 'n2', entryType: 'net', startTime: 9, duration: 1 }
+]
+list inspect depth ok { a: [PerformanceObserverEntryList] }
+getEntries {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceObserverEntryList. Received an instance of Object | ERR_INVALID_ARG_TYPE | Object.getEntries (node:internal/perf/observe:188:5) | <anonymous>
+getEntriesByType {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceObserverEntryList. Received an instance of Object | ERR_INVALID_ARG_TYPE | Object.getEntriesByType (node:internal/perf/observe:193:5) | <anonymous>
+getEntriesByName {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceObserverEntryList. Received an instance of Object | ERR_INVALID_ARG_TYPE | Object.getEntriesByName (node:internal/perf/observe:204:5) | <anonymous>
+list keys ok [ 'Symbol(kBuffer)' ]
+obs keys ok []
+takeRecords other TypeError: Cannot read private member #buffer from an object whose class did not declare it | undefined | Object.takeRecords (node:internal/perf/observe:333:23) | <anonymous>
+observe other TypeError: Cannot read private member #type from an object whose class did not declare it | undefined | Object.observe (node:internal/perf/observe:269:18) | <anonymous>
+disconnect other TypeError: Cannot read private member #entryTypes from an object whose class did not declare it | undefined | Object.disconnect (node:internal/perf/observe:324:39) | <anonymous>
+has http=false,net=false
+inspect obs ok PerformanceObserver { connected: false, pending: false, entryTypes: [], buffer: [] }
+calls 1
+has http=false,net=false
+observe type unsupported ok undefined
+inspect single ok PerformanceObserver { connected: false, pending: false, entryTypes: [], buffer: [] }
+has dns=true,http=true
+observe entryTypes on single InvalidModificationError: PerformanceObserver can not change to multiple observations | 13 | PerformanceObserver.observe (node:internal/perf/observe:276:17) | <anonymous>
+startPerf type,name,detail,startTime n>=0 {"a":1}
+stopPerf null TypeError: Cannot read properties of null (reading 'k') | undefined | stopPerf (node:internal/perf/observe:584:21) | <anonymous>
+startPerf null TypeError: Cannot set properties of null (setting 'k') | undefined | startPerf (node:internal/perf/observe:577:15) | <anonymous>
+single h1,d1,g,req
+has dns=false,http=false
+uncaught cb | PerformanceObserver.<anonymous> | [kDispatch] (node:internal/perf/observe:354:19) | Immediate.<anonymous> (node:internal/perf/observe:130:25)
+filter all ok measure:a:0,measure:b:1,mark:c:2,mark:a:3,mark:plain:5
+filter mark ok mark:c:2,mark:a:3,mark:plain:5
+filter measure ok measure:a:0,measure:b:1
+filter a ok measure:a:0,mark:a:3
+filter a mark ok mark:a:3
+filter gc ok 
+filter resource ok 
+inspect buffered ok PerformanceObserver {
+  connected: true,
+  pending: true,
+  entryTypes: [ 'mark' ],
+  buffer: [ [PerformanceEntry], [PerformanceEntry], [Object] ]
+}
+buffered mark:c:2,mark:a:3,mark:plain:5
+after clear a ok measure:a:0,measure:b:1,mark:c:2,mark:plain:5
+after clear measure ok mark:c:2,mark:plain:5
+after clear mark ok 
+resource now ok resource:r0:0,resource:r1:1,resource:r2:2
+dispatch resourcetimingbufferfull 3
+dispatch resourcetimingbufferfull 3
+resource after ok resource:r1:1,resource:r2:2,resource:r3:3
+setResourceTimingBufferSize str ok undefined
+warning MaxPerformanceEntryBufferExceededWarning undefined mark 1000001 Possible perf_hooks memory leak detected. N mark entries added to the global performance entry buffer. Use performance.clearMarks to clear the buffer. | bufferUserTiming (node:internal/perf/observe:422:15) | step4 | main
+done

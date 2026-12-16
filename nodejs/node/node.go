@@ -27,6 +27,7 @@ import (
 	_ "github.com/samyfodil/warp/nodejs/net"
 	_ "github.com/samyfodil/warp/nodejs/os"
 	_ "github.com/samyfodil/warp/nodejs/path"
+	_ "github.com/samyfodil/warp/nodejs/perf"
 	_ "github.com/samyfodil/warp/nodejs/punycode"
 	_ "github.com/samyfodil/warp/nodejs/querystring"
 	_ "github.com/samyfodil/warp/nodejs/readline"
