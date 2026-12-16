@@ -371,7 +371,11 @@ func (vm *VM) Construct(ctor value.Value, args []value.Value, newTarget value.Va
 	if !vm.isConstructor(newTarget) {
 		return value.Undefined, vm.notConstructor(newTarget)
 	}
-	return vm.construct(ctor, args, newTarget)
+	res, err := vm.construct(ctor, args, newTarget)
+	if err != nil {
+		return res, err
+	}
+	return res, vm.constructedFor(res, ctor, newTarget)
 }
 
 // GlobalLexical reads the script-level let, const or class binding name: bound is false when there is

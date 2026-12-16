@@ -51,6 +51,12 @@ ctorPropRenamed: P.thrower [as m] < <loc>
 newDeleted: DD.thrower [as m] < <loc>
 newInferred: h2.K.thrower [as m] < <loc>
 classRenamed: CR.thrower [as m] < <loc>
+derivedNoCtor: Base0.m < <loc>
+derivedCtorGetter: Base0.m < <loc>
+newTargetSelf: N0.m < <loc>
+newTargetOther: Object.m < <loc>
+newTargetError: Error.m < <loc>
+newTargetOtherProtoChanged: Object.m < <loc>
 getTypeName classStatic: A|m|m < null|null|null
 getTypeName userFnStatic: F|thrower|m < null|null|null
 getTypeName arrayFrom: null|null|null < Array|from|from

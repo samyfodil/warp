@@ -227,7 +227,33 @@ const initialCtorKey = "\x00initial.constructor"
 // for an object that no `new` of a base constructor made (a literal's is Object; a derived class's
 // instance is named by its chain), so neither is kept. Keeping no hidden class, the engine cannot
 // tell an object Object.create made from one `new` made: it keeps its first prototype's name.
+// Undefined kept there marks an object a construct made for a new.target other than its target
+// (constructedFor): named by its chain, as V8's map of it is not new_target_is_base.
 const keptCtorKey = "\x00kept.constructor"
+
+// constructedFor marks res, which a construct of target made for newTarget, as named by its chain
+// when newTarget is another, base constructor whose prototype names res: V8 makes such an object a
+// map that is not new_target_is_base. A derived newTarget needs no mark: constructorName never names
+// an object by a derived constructor's record.
+func (vm *VM) constructedFor(res, target, newTarget value.Value) error {
+	if !res.IsObjectLike() || target.Ref() == newTarget.Ref() {
+		return nil
+	}
+	if fp := vm.jsFuncProto(newTarget.Ref()); fp != nil && fp.DerivedCtor {
+		return nil
+	}
+	if vm.isProxyObject(res.Ref()) || vm.hasPrivateSlot(res.Ref(), keptCtorKey) {
+		return nil
+	}
+	p := vm.readU32(res.Ref(), value.ObjProtoOff)
+	if p == 0 {
+		return nil
+	}
+	if c, _, ok := vm.privateSlot(p, initialCtorKey); !ok || !c.IsFunction() || c.Ref() != newTarget.Ref() {
+		return nil
+	}
+	return vm.setPrivateSlot(res.Ref(), keptCtorKey, value.Undefined)
+}
 
 // keepCtorName keeps on objRef, whose prototype is about to change, the name its prototype gives it.
 func (vm *VM) keepCtorName(objRef uint32) error {
@@ -274,8 +300,9 @@ func (vm *VM) SetClassName(proto value.Value, name string) error {
 //
 // Objects keep no hidden class here, so the first step reads the record initialCtorKey leaves on v's
 // prototype, or the one v kept when its prototype changed (keptCtorKey): an instance of a function
-// whose prototype a script replaced is named by the chain. A
-// generator object is its generator function's, whatever its prototype.
+// whose prototype a script replaced is named by the chain. An instance of a derived class is named by
+// the chain too, as V8 skips the map's constructor of an object its base made for another new.target
+// (!new_target_is_base). A generator object is its generator function's, whatever its prototype.
 func (vm *VM) constructorName(v value.Value) string {
 	if v.IsObjectLike() && !vm.isProxyObject(v.Ref()) {
 		if c := vm.objInternal(v.Ref()); c != 0 && vm.mem.Cell(mem.Ref(c)).Tag == value.TagGenerator {
@@ -295,6 +322,9 @@ func (vm *VM) constructorName(v value.Value) string {
 		case c.IsString():
 			return vm.strContentBE(c.Ref())
 		case c.IsFunction():
+			if p := vm.jsFuncProto(c.Ref()); p != nil && p.DerivedCtor {
+				break
+			}
 			if name := vm.debugName(c.Ref()); name != "" && name != "Object" {
 				return name
 			}

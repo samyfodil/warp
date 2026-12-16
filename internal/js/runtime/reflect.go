@@ -294,7 +294,10 @@ func hostReflectConstruct(vm *VM, _ value.Value, args []value.Value) (value.Valu
 	vm.hostLifted++ // a forwarding builtin's last act, as forwardCall
 	res, err := vm.construct(fn, list, newTarget)
 	vm.hostLifted--
-	return res, err
+	if err != nil {
+		return res, err
+	}
+	return res, vm.constructedFor(res, fn, newTarget)
 }
 
 // spreadArgList reads an array-like argumentsList into a Go slice (Reflect.apply/construct). A nullish
