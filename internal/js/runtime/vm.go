@@ -169,10 +169,9 @@ type VM struct {
 	throwSeq   uint64
 
 	// importResolver maps a (referrer, specifier, attrs) request to a runnable module artifact and a
-	// stable resolvedPath, used as the dedup key (moduleByPath) and as the referrer for nested imports.
-	// A resolver that wants different attribute values of the SAME specifier to be different modules must
-	// fold attrs into resolvedPath itself. nil means dynamic import is unsupported. moduleByPath is reset
-	// on reload.
+	// stable resolvedPath, used as the dedup key (the realm's moduleByPath) and as the referrer for nested
+	// imports. A resolver that wants different attribute values of the SAME specifier to be different
+	// modules must fold attrs into resolvedPath itself. nil means dynamic import is unsupported.
 	importResolver func(referrerPath, specifier string, attrs bytecode.ImportAttrs) (*bytecode.Artifact, string, error)
 	// classCallHook gives the error a class constructor called without new throws (SetClassCallHook).
 	classCallHook func(class value.Value) error
@@ -182,11 +181,6 @@ type VM struct {
 	syntheticHook func(art *bytecode.Artifact, path string, set func(local string, v value.Value) error) error
 	// dynamicImportHook is the host's HostLoadImportedModule for import() (SetDynamicImportHook).
 	dynamicImportHook func(mid int, specifier string, attrs bytecode.ImportAttrs) (value.Value, error)
-	moduleByPath      map[string]int
-	// moduleSources is the [[ModuleSource]] of every module record that has one, keyed by resolvedPath.
-	// It is separate from the module table because a source-phase request must not link or evaluate the
-	// target, and the object's identity is per module record. Rooted by markRoots, reset on reload.
-	moduleSources map[string]value.Value
 	// anyDeferredNs records that this VM has ever created a deferred module namespace (`import defer`);
 	// it gates the namespace MOP's evaluation trigger so other programs pay one bool load.
 	anyDeferredNs bool
@@ -1093,6 +1087,8 @@ func New(m *mem.Memory, opts ...Option) *VM {
 	// arena header (mem.HdrContinuation), where the native builtins read it: each reaction captures it
 	// when made and runs with it restored. Node's AsyncContextFrame is it.
 	vm.SetContinuationData(value.Undefined)
+	f := newRealmFields(0)
+	vm.moduleByPath, vm.moduleSources, vm.hostSlot = f.moduleByPath, f.moduleSources, f.hostSlot
 	vm.nat.M = m
 	vm.nat.SiteMiss = siteMiss()
 	vm.heap.Mem = m
@@ -1503,8 +1499,7 @@ func (vm *VM) load(art *bytecode.Artifact) error {
 	vm.fnMid = nil
 	vm.moduleByArt = nil
 	vm.callees = nil
-	vm.moduleByPath = nil
-	vm.moduleSources = nil   // the [[ModuleSource]] objects went with the module records
+	vm.forgetModulePaths()   // the modules and their [[ModuleSource]] objects went with the table
 	vm.anyDeferredNs = false // the deferred namespaces went with the module table
 	// Retire the native fn table BEFORE freeing the pages: an entry is a raw absolute address into an
 	// mmap'd page, and a stale one after munmap would be a wild jmp.

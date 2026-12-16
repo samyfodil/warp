@@ -47,6 +47,16 @@ type realmFields struct {
 	// and degrades to an indirect eval (language/expressions/call/eval-realm-indirect.js).
 	evalFnRef uint32
 
+	// moduleByPath is the realm's module map, the modules it loaded by resolvedPath: a realm imports
+	// its own instance of a module, as each V8 context does.
+	// moduleSources is the [[ModuleSource]] of each of them that has one, kept apart from the map
+	// because a source-phase request must not link or evaluate the target. hostSlot is what the
+	// host keeps for the realm (RealmHostSlot). The three are made with the realm and never
+	// replaced, so every copy of the fields shares them.
+	moduleByPath  map[string]int
+	moduleSources map[string]value.Value
+	hostSlot      *any
+
 	objectProto, arrayProto, funcProto, numberProto, stringProto, boolProto uint32
 	objectRoot                                                              uint32
 	resultShapes                                                            [value.ResultLayouts]uint32
@@ -136,6 +146,26 @@ type realmFields struct {
 }
 
 func (vm *VM) saveRealm() realmFields { return vm.realmFields }
+
+// newRealmFields are the fields of a realm numbered id before InstallBuiltins fills them: its own
+// module map and host slot, all else zero.
+func newRealmFields(id uint8) *realmFields {
+	return &realmFields{realmID: id, moduleByPath: map[string]int{}, moduleSources: map[string]value.Value{}, hostSlot: new(any)}
+}
+
+// RealmHostSlot is the running realm's slot for the host's own per-realm state, which goes with the
+// realm when it is collected.
+func (vm *VM) RealmHostSlot() *any { return vm.hostSlot }
+
+// forgetModulePaths empties every realm's module map, for a reload that drops the module table.
+func (vm *VM) forgetModulePaths() {
+	clear(vm.moduleByPath)
+	clear(vm.moduleSources)
+	for _, r := range vm.realmsByGlobal {
+		clear(r.moduleByPath)
+		clear(r.moduleSources)
+	}
+}
 
 // loadRealm makes r the running realm: its fields, and the machine-visible header words that mirror
 // them, the ones the realm table keeps (saveRealmEntry) stored for the realm it leaves and the one it
@@ -296,7 +326,7 @@ func (vm *VM) CreateRealm() (value.Value, error) {
 		vm.realms++
 		id = vm.realms
 	}
-	vm.loadRealm(&realmFields{realmID: id}) // zero the per-realm intrinsics so InstallBuiltins rebuilds a fresh set
+	vm.loadRealm(newRealmFields(id)) // zero the per-realm intrinsics so InstallBuiltins rebuilds a fresh set
 	if err := vm.InstallBuiltins(); err != nil {
 		// A half-built realm is not registered, so nothing roots it: its latch anchors must go too, or
 		// a latch would write flag bits into whatever later reuses those cells.
@@ -769,6 +799,9 @@ func (vm *VM) markRealm(r *realmFields) {
 	// (marking one as an object would walk its body as an entry table); their getters are rooted here.
 	for _, ref := range r.errProtos {
 		vm.markObjRef(ref)
+	}
+	for _, src := range r.moduleSources {
+		vm.markReachable(src)
 	}
 	// %Intl%.[[FallbackSymbol]] is a SYMBOL cell, not an object: marking it through markObjRef would
 	// walk its body as an entry table (an out-of-range Mark, a hard panic under GC stress).

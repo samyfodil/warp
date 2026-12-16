@@ -110,8 +110,8 @@ type Runtime struct {
 	memCap     int  // WithMemoryLimit
 
 	modHost      *ModuleHost                    // SetModuleHost
-	modResolved  map[string]string              // requestKey → module key
-	modArts      map[string]*bytecode.Artifact  // module key → its compiled form
+	modGen       int                            // SetModuleHost calls, which empty every realm's moduleMemo
+	modCompiled  map[string]compiledModule      // module key → what its last Load compiled to
 	synth        map[string]*syntheticDef       // DefineModule, by specifier
 	synthRecords map[*bytecode.Artifact]*Module // NewSyntheticModule, by artifact
 	records      map[string]*Module             // module records, by key

@@ -1,8 +1,11 @@
 package runtime
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
+	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -312,6 +315,63 @@ func TestShadowRealmKept(t *testing.T) {
 		fullCollection(v)
 		if n := v.Realms(); n != 1 {
 			t.Fatalf("%d realms once nothing holds the shadow realm, want 1", n)
+		}
+	})
+}
+
+// TestRealmModulesCollected: a realm imports its own instance of a module, on its own builtins, and
+// a dropped realm that imported modules is collected with them, while the main realm's instance of
+// the same modules stays.
+func TestRealmModulesCollected(t *testing.T) {
+	m := compileModuleArt(t, `import { ten } from "/n.js"; export const list = [1, 2]; export function sum() { return list.reduce((a, b) => a + b, ten()); }`)
+	n := compileModuleArt(t, `export function ten() { return [10].map(x => x)[0]; }`)
+	eachRealmMode(t, func(t *testing.T, v *VM) {
+		v.SetImportResolver(func(_, spec string) (*bytecode.Artifact, string, error) {
+			if spec == "/n.js" {
+				return n, spec, nil
+			}
+			return m, spec, nil
+		})
+		const use = `ns => outs.push(ns.sum() + ":" + (ns.list instanceof Array))`
+		realmEval(t, v, `var outs = [], main; import("/m.js").then(ns => { main = ns; (`+use+`)(ns); })`)
+		if err := v.RunJobs(); err != nil {
+			t.Fatal(err)
+		}
+		fullCollection(v)
+		base := v.HeapUsed()
+		count := 20
+		if stressed(v) {
+			count = 3
+		}
+		mg := mainGlobal(t, v)
+		for i := range count {
+			name := fmt.Sprintf("g%d", i)
+			g, _ := newTestRealm(t, v, name, "0")
+			outs, err := v.GetProperty(mg, "outs")
+			if err != nil {
+				t.Fatal(err)
+			}
+			setProp(t, v, g, "outs", outs)
+			if _, err := v.EvalInRealm(g.Ref(), `import("/m.js").then(`+use+`)`); err != nil {
+				t.Fatal(err)
+			}
+			if err := v.RunJobs(); err != nil {
+				t.Fatal(err)
+			}
+			setProp(t, v, mg, name, value.Undefined)
+		}
+		if got, want := realmEval(t, v, "outs.join()"), strings.Repeat("13:true,", count)+"13:true"; got != want {
+			t.Fatalf("outs %s, want %s", got, want)
+		}
+		fullCollection(v)
+		if r := v.Realms(); r != 1 {
+			t.Errorf("%d realms after dropping %d that imported modules, want 1", r, count)
+		}
+		if grew := v.HeapUsed() - base; grew > uintptr(count)*64<<10 {
+			t.Errorf("the heap grew %d KB over %d dropped realms", grew>>10, count)
+		}
+		if got := realmEval(t, v, `main.sum() + ":" + (main.list instanceof Array)`); got != "13:true" {
+			t.Errorf("main's instance gives %s after the realms went", got)
 		}
 	})
 }

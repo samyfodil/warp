@@ -534,9 +534,6 @@ func (vm *VM) RegisterMainModulePath(path string) {
 		return
 	}
 	vm.modules[0].path = path
-	if vm.moduleByPath == nil {
-		vm.moduleByPath = make(map[string]int)
-	}
 	vm.moduleByPath[path] = 0
 }
 
@@ -697,7 +694,7 @@ func hostAbstractModuleSourceToStringTagGet(vm *VM, this value.Value, _ []value.
 // The instance is an ordinary object whose [[Prototype]] is %AbstractModuleSource%.prototype (a real
 // host would interpose its own subclass prototype, e.g. WebAssembly.Module.prototype) carrying the
 // [[ModuleSourceClassName]] slot the @@toStringTag getter reads. It is created in the CURRENT realm,
-// which is also the realm that loaded the module — the module table is per-VM, not per-realm.
+// which is also the realm that loaded the module, and kept in that realm's moduleSources.
 func (vm *VM) moduleSourceObject(path, class string) (value.Value, bool, error) {
 	if class == "" {
 		return value.Undefined, false, nil
@@ -722,9 +719,6 @@ func (vm *VM) moduleSourceObject(path, class string) (value.Value, bool, error) 
 	}
 	if perr := vm.addPrivate(obj.Ref(), key, name); perr != nil {
 		return value.Undefined, false, perr
-	}
-	if vm.moduleSources == nil {
-		vm.moduleSources = map[string]value.Value{}
 	}
 	vm.moduleSources[path] = obj
 	return obj, true, nil
