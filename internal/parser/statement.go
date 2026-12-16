@@ -403,7 +403,7 @@ func (self *_parser) parseDecoratorMemberExpression() ast.Expr {
 	name, _ := self.parseIdentifierName()
 	var left ast.Expr = &ast.Ident{Name: name}
 	for self.token == token.PERIOD {
-		left = self.parseDotMember(left, false)
+		left = self.parseDotMember(left, false, false)
 	}
 	return left
 }

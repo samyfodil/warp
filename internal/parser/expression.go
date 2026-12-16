@@ -254,7 +254,10 @@ func callableToken(tkn token.Token) bool {
 	return tkn == token.IDENTIFIER || tkn == token.OF || tkn == token.SUPER || token.IsUnreservedWord(tkn)
 }
 
-func (self *_parser) parseDotMember(left ast.Expr, optional bool) ast.Expr {
+// parseDotMember parses `.name` or `?.name` on left. A chain past its first call or `?.` (called) puts
+// the member at its `.` or `?.`, before it at the name, as V8's parser does (ParseLeftHandSideContinuation
+// against ParseMemberExpressionContinuation): what a read there reports.
+func (self *_parser) parseDotMember(left ast.Expr, optional, called bool) ast.Expr {
 	dotIdx := self.idx
 	self.next() // consume `.` or `?.`
 	if self.token == token.PRIVATE_IDENTIFIER {
@@ -269,10 +272,13 @@ func (self *_parser) parseDotMember(left ast.Expr, optional bool) ast.Expr {
 		self.nextStatement()
 		return &ast.InvalidExpr{}
 	}
-	keyIdx := self.idx
+	pos := self.idx
+	if called {
+		pos = dotIdx
+	}
 	name, _ := self.parseIdentifierName()
 	self.fniPush(name, fniLiteral)
-	return &ast.MemberExpr{Obj: left, Key: name, Optional: optional, Pos: ast.Pos(keyIdx)}
+	return &ast.MemberExpr{Obj: left, Key: name, Optional: optional, Pos: ast.Pos(pos)}
 }
 
 // parseBracketMember parses `[key]` on left. named pushes the key on the name inferrer's stack, as V8
@@ -337,7 +343,7 @@ func (self *_parser) parseLeftHandSideExpression() ast.Expr {
 	for {
 		switch self.token {
 		case token.PERIOD:
-			left = self.parseDotMember(left, false)
+			left = self.parseDotMember(left, false, false)
 		case token.LEFT_BRACKET:
 			left = self.parseBracketMember(left, false, true)
 		case token.BACKTICK:
@@ -367,7 +373,7 @@ func (self *_parser) parseLeftHandSideExpressionAllowCall() ast.Expr {
 	for {
 		switch self.token {
 		case token.PERIOD:
-			left = self.parseDotMember(left, false)
+			left = self.parseDotMember(left, false, called)
 		case token.LEFT_BRACKET:
 			left = self.parseBracketMember(left, false, !called)
 		case token.LEFT_PARENTHESIS:
@@ -397,7 +403,7 @@ func (self *_parser) parseLeftHandSideExpressionAllowCall() ast.Expr {
 				self.scope.allowIn = allowIn
 				return &ast.InvalidExpr{}
 			default:
-				left = self.parseDotMember(left, true)
+				left = self.parseDotMember(left, true, true)
 			}
 		default:
 			self.scope.allowIn = allowIn
