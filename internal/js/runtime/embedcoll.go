@@ -25,13 +25,26 @@ func (vm *VM) IsCollection(v value.Value, isMap bool) bool {
 	return vm.mem.Cell(mem.Ref(cell)).Tag == want
 }
 
+// MapGet, MapHas and SetHas look the key up in place: a builtin's machine code is for compiled
+// callers, and reaching it from Go costs more than the lookup.
 func (vm *VM) MapGet(m, k value.Value) (value.Value, error) {
-	return mapPrototypeGetFn(vm, m, []value.Value{k})
+	_, table, err := vm.tableOf(m, value.TagMapTable, "Map.prototype.get")
+	if err != nil {
+		return value.Undefined, err
+	}
+	g := vm.geometry(table)
+	if i := vm.htFind(g, normalizeKey(k)); i != value.HTEmpty {
+		return vm.htValue(g.Ref, g.DataBase, g.Stride, i), nil
+	}
+	return value.Undefined, nil
 }
 
 func (vm *VM) MapHas(m, k value.Value) (bool, error) {
-	v, err := mapPrototypeHasFn(vm, m, []value.Value{k})
-	return v == value.True, err
+	_, table, err := vm.tableOf(m, value.TagMapTable, "Map.prototype.has")
+	if err != nil {
+		return false, err
+	}
+	return vm.htFind(vm.geometry(table), normalizeKey(k)) != value.HTEmpty, nil
 }
 
 func (vm *VM) MapDelete(m, k value.Value) (bool, error) {
@@ -45,8 +58,11 @@ func (vm *VM) MapClear(m value.Value) error {
 }
 
 func (vm *VM) SetHas(s, v value.Value) (bool, error) {
-	x, err := setPrototypeHasFn(vm, s, []value.Value{v})
-	return x == value.True, err
+	_, table, err := vm.tableOf(s, value.TagSetTable, "Set.prototype.has")
+	if err != nil {
+		return false, err
+	}
+	return vm.htFind(vm.geometry(table), normalizeKey(v)) != value.HTEmpty, nil
 }
 
 func (vm *VM) SetDelete(s, v value.Value) (bool, error) {
