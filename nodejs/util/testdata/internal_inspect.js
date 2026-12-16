@@ -259,6 +259,7 @@ t('null proto chain', () => inspect(Object.create(Object.create(null))));
 t('null proto chain deep', () => inspect({ a: { b: Object.create(Object.create(Object.create(null))) } }));
 t('complex proto', () => inspect({ a: { b: { c: Object.create(Object.create(Object.create(null))) } } }, { depth: 1 }));
 t('proto named', () => { class F {} return inspect(Object.setPrototypeOf(new F(), Object.create(null))); });
+t('proto replaced', () => { function F() {} F.prototype = Object.create(null); return inspect(new F()); });
 t('proto anon', () => { const o = Object.create({ x: 1 }); return inspect([o, Object.create(o)]); });
 t('anonymous class', () => inspect(new (class {})()));
 t('class extends null', () => inspect([class extends null {}, class A extends Array {}]));
