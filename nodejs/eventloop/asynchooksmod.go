@@ -169,7 +169,14 @@ func loadAsyncHooks(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	deprecate = deprecate.Keep()
+	dep := &boundDeprecation{fn: deprecate.Keep()}
+	if dep.msg, err = r.ToValue("The asyncResource property on bound functions is deprecated"); err != nil {
+		return err
+	}
+	if dep.code, err = r.ToValue("DEP0172"); err != nil {
+		return err
+	}
+	dep.msg, dep.code = dep.msg.Keep(), dep.code.Keep()
 	contextFrame, err := r.NewSymbol("context_frame")
 	if err != nil {
 		return err
@@ -387,7 +394,7 @@ func loadAsyncHooks(r *js.Runtime, module js.Value) error {
 			return goutil.Get(r, call.This, j.triggerID)
 		}},
 		{"bind", 2, func(call js.FunctionCall) (js.Value, error) {
-			return loop.bindResource(h, call.This, call.Argument(0), call.Argument(1), functionBind, deprecate)
+			return loop.bindResource(h, call.This, call.Argument(0), call.Argument(1), functionBind, dep)
 		}},
 	}
 	for _, m := range methods {
@@ -504,10 +511,14 @@ func loadAsyncHooks(r *js.Runtime, module js.Value) error {
 	return module.Set("exports", exports)
 }
 
+// boundDeprecation is util.deprecate and the message and code it wraps a bound function's
+// asyncResource accessor with.
+type boundDeprecation struct{ fn, msg, code js.Value }
+
 // bindResource is AsyncResource.prototype.bind(fn, thisArg) on resource: a function calling fn in
 // resource's scope, with this its own (thisArg undefined) or thisArg, fn's length, and the deprecated
 // asyncResource accessor.
-func (loop *EventLoop) bindResource(h *asyncHooks, resource, fn, thisArg, functionBind, deprecate js.Value) (js.Value, error) {
+func (loop *EventLoop) bindResource(h *asyncHooks, resource, fn, thisArg, functionBind js.Value, dep *boundDeprecation) (js.Value, error) {
 	r := loop.vm
 	var undefined js.Value
 	if err := loop.in(h, ahsBindValidate, resource, func() error { return nerrors.ValidateFunction(r, fn, "fn") }); err != nil {
@@ -562,18 +573,10 @@ func (loop *EventLoop) bindResource(h *asyncHooks, resource, fn, thisArg, functi
 	if err != nil {
 		return undefined, err
 	}
-	msg, err := r.ToValue("The asyncResource property on bound functions is deprecated")
-	if err != nil {
+	if get, err = dep.fn.Call(undefined, get, dep.msg, dep.code); err != nil {
 		return undefined, err
 	}
-	code, err := r.ToValue("DEP0172")
-	if err != nil {
-		return undefined, err
-	}
-	if get, err = deprecate.Call(undefined, get, msg, code); err != nil {
-		return undefined, err
-	}
-	if set, err = deprecate.Call(undefined, set, msg, code); err != nil {
+	if set, err = dep.fn.Call(undefined, set, dep.msg, dep.code); err != nil {
 		return undefined, err
 	}
 	if err := bound.DefineAccessorProperty("asyncResource", get, set, true, true); err != nil {

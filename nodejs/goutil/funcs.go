@@ -97,21 +97,7 @@ func RawFunction(r *js.Runtime, name string, length int, fn js.RawFunc) (js.Valu
 
 // asFunction gives the host function f its length and a prototype, as Function makes it.
 func asFunction(r *js.Runtime, f js.Value, length int) (js.Value, error) {
-	l, err := r.ToValue(length)
-	if err != nil {
-		return js.Value{}, err
-	}
-	if err := f.DefineDataProperty("length", l, false, false, true); err != nil {
-		return js.Value{}, err
-	}
-	proto, err := r.NewObject()
-	if err != nil {
-		return js.Value{}, err
-	}
-	if err := proto.DefineDataProperty("constructor", f, true, false, true); err != nil {
-		return js.Value{}, err
-	}
-	return f, f.DefineDataProperty("prototype", proto, true, false, false)
+	return f, r.MakeConstructor(f, length)
 }
 
 // keyName is how V8's messages name a property key.
