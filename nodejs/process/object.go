@@ -12,6 +12,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/events"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 	"github.com/samyfodil/warp/nodejs/require"
@@ -170,14 +171,7 @@ func (b *builder) define(name string, g js.Value, set js.Func, fn func(string, i
 	}
 }
 
-// platform and arch are node's names for the Go target.
-func platform() string {
-	if runtime.GOOS == "windows" {
-		return "win32"
-	}
-	return runtime.GOOS
-}
-
+// arch is node's process.arch for the Go target.
 func arch() string {
 	switch runtime.GOARCH {
 	case "amd64":
@@ -337,7 +331,7 @@ func (p *proc) createProcessObject(b *builder) error {
 	}
 	b.data("versions", versions, false, true, true)
 	b.data("arch", arch(), false, true, true)
-	b.data("platform", platform(), false, true, true)
+	b.data("platform", goutil.Platform(), false, true, true)
 	release, err := newRelease(r)
 	if err != nil {
 		return err

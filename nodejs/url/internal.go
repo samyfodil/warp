@@ -215,7 +215,7 @@ func (m *mod) pathFromURLPosix(u js.Value) (js.Value, error) {
 	}
 	if !h.IsString() || h.String() != "" {
 		m.at(fn, 1487, 11)
-		return js.Value{}, errors.Coded(m.r, "TypeError", "ERR_INVALID_FILE_URL_HOST", `File URL host must be "localhost" or empty on `+runtime.GOOS)
+		return js.Value{}, errors.Coded(m.r, "TypeError", "ERR_INVALID_FILE_URL_HOST", `File URL host must be "localhost" or empty on `+goutil.Platform())
 	}
 	m.at(fn, 1489, 24)
 	p, err := u.Get("pathname")

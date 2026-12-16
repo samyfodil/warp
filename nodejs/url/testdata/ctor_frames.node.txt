@@ -12,7 +12,7 @@ ok ok http://h/p?q
 fileURLToPath number TypeError ERR_INVALID_ARG_TYPE The "path" argument must be of type string or an instance of URL. Received type number (1) | at fileURLToPath (node:internal/url:1508:11) | user | user
 fileURLToPath scheme TypeError ERR_INVALID_URL_SCHEME The URL must be of scheme file | at fileURLToPath (node:internal/url:1510:11) | user | user
 fileURLToPath invalid TypeError ERR_INVALID_URL Invalid URL | at new URL (node:internal/url:819:25) | at fileURLToPath (node:internal/url:1506:12) | user
-fileURLToPath host TypeError ERR_INVALID_FILE_URL_HOST File URL host must be "localhost" or empty on linux | at getPathFromURLPosix (node:internal/url:1487:11) | at fileURLToPath (node:internal/url:1511:63) | user
+fileURLToPath host TypeError ERR_INVALID_FILE_URL_HOST File URL host must be "localhost" or empty on <platform> | at getPathFromURLPosix (node:internal/url:1487:11) | at fileURLToPath (node:internal/url:1511:63) | user
 fileURLToPath encoded TypeError ERR_INVALID_FILE_URL_PATH File URL path must not include encoded / characters | at getPathFromURLPosix (node:internal/url:1494:15) | at fileURLToPath (node:internal/url:1511:63) | user
 fileURLToPath bad escape URIError undefined URI malformed | user | at getPathFromURLPosix (node:internal/url:1500:10) | at fileURLToPath (node:internal/url:1511:63)
 fileURLToPath windows getter Error undefined windows getter | user | at fileURLToPath (node:internal/url:1504:26) | user
