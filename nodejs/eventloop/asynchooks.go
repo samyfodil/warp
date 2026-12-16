@@ -246,6 +246,21 @@ func (h *asyncHooks) newAsyncID() float64 {
 	return h.nextID()
 }
 
+// newIDs is newAsyncID and then defaultTrigger, a new resource's ids.
+func (h *asyncHooks) newIDs() (id, trigger float64) {
+	h.flushTicks()
+	ids := h.idFields.Float64s()
+	if len(ids) < kUidFieldsCount {
+		return h.nextID(), h.defaultTrigger()
+	}
+	id = ids[kAsyncIdCounter] + 1
+	ids[kAsyncIdCounter] = id
+	if trigger = ids[kDefaultTriggerAsyncId]; trigger < 0 {
+		trigger = ids[kExecutionAsyncId]
+	}
+	return id, trigger
+}
+
 // nextID is the id counter incremented, for an id taken after the ticks queued before it have
 // theirs.
 func (h *asyncHooks) nextID() float64 {

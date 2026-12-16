@@ -63,15 +63,17 @@ type resourceClass struct {
 	frames                          bool
 }
 
-// builtins reports whether the prototype's runInAsyncScope and emitDestroy are still its own: then
-// an instance whose own properties are the constructor's runs them.
-func (rc *resourceClass) builtins() (bool, error) {
-	runIn, err := rc.proto.GetProp(rc.runInKey)
-	if err != nil || !runIn.StrictEquals(rc.runIn) {
-		return false, err
+// builtins reports whether the prototype's runInAsyncScope and emitDestroy are still its own, read
+// where reading them runs no code (false where it would): then an instance whose own properties are
+// the constructor's runs them.
+func (rc *resourceClass) builtins(r *js.Runtime) bool {
+	proto := rc.proto.Raw()
+	runIn, ok := r.DataProperty(proto, rc.runInKey)
+	if !ok || !runIn.SameObject(rc.runIn.Raw()) {
+		return false
 	}
-	destroy, err := rc.proto.GetProp(rc.emitDestroyKey)
-	return destroy.StrictEquals(rc.emitDestroy), err
+	destroy, ok := r.DataProperty(proto, rc.emitDestroyKey)
+	return ok && destroy.SameObject(rc.emitDestroy.Raw())
 }
 
 // runInScope is AsyncResource's runInAsyncScope on this with body for its ReflectApply: this's

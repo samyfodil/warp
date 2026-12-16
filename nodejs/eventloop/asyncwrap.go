@@ -343,10 +343,19 @@ func (h *asyncHooks) push(r *js.Runtime, id, trigger float64, resource js.Value)
 
 // pushFlushed is push with the ticks' contexts given out already.
 func (h *asyncHooks) pushFlushed(r *js.Runtime, id, trigger float64, resource js.Value) error {
-	if err := h.reserve(r, int(h.fields.Uint32(kStackLength))+1); err != nil {
-		return err
+	f, ids, stack := h.views()
+	if f == nil {
+		return nil
 	}
-	h.pushReserved(id, trigger, resource)
+	if n := int(f[kStackLength]) + 1; n*2 > len(stack) {
+		if err := h.reserve(r, n); err != nil {
+			return err
+		}
+		if f, ids, stack = h.views(); f == nil {
+			return nil
+		}
+	}
+	h.pushOnto(f, ids, stack, id, trigger, resource)
 	return nil
 }
 
@@ -362,10 +371,13 @@ func (h *asyncHooks) reserve(r *js.Runtime, n int) error {
 
 // pushReserved is pushFlushed onto a stack with room for it.
 func (h *asyncHooks) pushReserved(id, trigger float64, resource js.Value) {
-	f, ids, stack := h.views()
-	if f == nil {
-		return
+	if f, ids, stack := h.views(); f != nil {
+		h.pushOnto(f, ids, stack, id, trigger, resource)
 	}
+}
+
+// pushOnto is pushReserved onto the views of a stack with room for it.
+func (h *asyncHooks) pushOnto(f []uint32, ids, stack []float64, id, trigger float64, resource js.Value) {
 	offset := int(f[kStackLength])
 	if 2*offset+1 < len(stack) {
 		stack[2*offset], stack[2*offset+1] = ids[kExecutionAsyncId], ids[kTriggerAsyncId]
