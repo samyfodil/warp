@@ -30,6 +30,7 @@ type internalUtil struct {
 
 	// the module's functions, each its own frames' callee
 	deprecateFn, pendingDeprecateFn, promisifyFn, onceFn, emitExperimentalFn, lazyDOMExceptionFn js.Value
+	normalizeEncodingFn                                                                          js.Value
 
 	promisifyCustom, promisifyArgs js.Value // kCustomPromisifiedSymbol, kCustomPromisifyArgsSymbol
 	protoKey                       js.PropKey
@@ -71,6 +72,8 @@ type utilSites struct {
 	lazyDOMException, lazyDOMExceptionPlain                                   js.FrameSite
 	regexpExec, regexpReplace, regexpSplit, weakReference                     js.FrameSite
 	assertCrypto, assertTypeScript, coverage                                  js.FrameSite
+	normalizeEncoding, slowCases                                              js.FrameSite
+	slowCasesLower                                                            [10]js.FrameSite // by enc.length
 }
 
 func newUtilSites(r *js.Runtime) utilSites {
@@ -104,7 +107,13 @@ func newUtilSites(r *js.Runtime) utilSites {
 		regexpSplit:   at("SideEffectFreeRegExpPrototypeSymbolSplit", 747, 35),
 		weakReference: r.ConstructFrameSite("WeakReference", utilScript, 802, 18),
 		assertCrypto:  at("assertCrypto", 199, 11), assertTypeScript: at("assertTypeScript", 204, 11),
-		coverage: at("setupCoverageHooks", 771, 53),
+		coverage:          at("setupCoverageHooks", 771, 53),
+		normalizeEncoding: at("normalizeEncoding", 215, 10), slowCases: at("slowCases", 219, 15),
+		slowCasesLower: [10]js.FrameSite{
+			3: at("slowCases", 229, 7), 4: at("slowCases", 223, 13), 5: at("slowCases", 238, 13),
+			6: at("slowCases", 248, 13), 7: at("slowCases", 254, 7), 8: at("slowCases", 259, 7),
+			9: at("slowCases", 264, 7),
+		},
 	}
 }
 
@@ -337,7 +346,7 @@ func loadInternalUtil(r *js.Runtime, module js.Value) error {
 	fn("join", 2, u.join)
 	u.lazyDOMExceptionFn = arrow("lazyDOMException", 2, u.lazyDOMException)
 	arrow("lazyDOMExceptionClass", 0, u.lazyDOMExceptionClass)
-	fn("normalizeEncoding", 1, u.normalizeEncoding)
+	u.normalizeEncodingFn = fn("normalizeEncoding", 1, u.normalizeEncoding)
 	u.onceFn = fn("once", 1, u.once)
 	u.promisifyFn = fn("promisify", 1, u.promisify)
 	if err == nil {

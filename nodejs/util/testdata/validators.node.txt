@@ -1,0 +1,465 @@
+keys isInt32 isUint32 parseFileMode validateArray validateStringArray validateBooleanArray validateAbortSignalArray validateBoolean validateBuffer validateDictionary validateEncoding validateFunction validateInt32 validateInteger validateNumber validateObject kValidateObjectNone kValidateObjectAllowNullable kValidateObjectAllowArray kValidateObjectAllowFunction kValidateObjectAllowObjects kValidateObjectAllowObjectsAndNull validateOneOf validatePlainFunction validatePort validateSignalName validateString validateUint32 validateUndefined validateUnion validateAbortSignal validateLinkHeaderValue validateInternalField validateFiniteNumber checkRangesOrGetDefault
+module true true
+isInt32 function 'isInt32' 1 | length{value=1,writable=false,enumerable=false,configurable=true} name{value=isInt32,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:isInt32,writable=true,enumerable=false,configurable=true} true
+isUint32 function 'isUint32' 1 | length{value=1,writable=false,enumerable=false,configurable=true} name{value=isUint32,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:isUint32,writable=true,enumerable=false,configurable=true} true
+parseFileMode function 'parseFileMode' 3 | length{value=3,writable=false,enumerable=false,configurable=true} name{value=parseFileMode,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:parseFileMode,writable=true,enumerable=false,configurable=true} true
+validateArray function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateStringArray function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateBooleanArray function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateAbortSignalArray function 'validateAbortSignalArray' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=validateAbortSignalArray,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:validateAbortSignalArray,writable=true,enumerable=false,configurable=true} true
+validateBoolean function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateBuffer function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 1 | length{value=1,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateDictionary function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateEncoding function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateFunction function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateInt32 function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateInteger function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateNumber function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateObject function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+kValidateObjectNone number 0 value=0,writable=true,enumerable=true,configurable=true
+kValidateObjectAllowNullable number 1 value=1,writable=true,enumerable=true,configurable=true
+kValidateObjectAllowArray number 2 value=2,writable=true,enumerable=true,configurable=true
+kValidateObjectAllowFunction number 4 value=4,writable=true,enumerable=true,configurable=true
+kValidateObjectAllowObjects number 6 value=6,writable=true,enumerable=true,configurable=true
+kValidateObjectAllowObjectsAndNull number 7 value=7,writable=true,enumerable=true,configurable=true
+validateOneOf function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 3 | length{value=3,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validatePlainFunction function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validatePort function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 1 | length{value=1,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateSignalName function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 1 | length{value=1,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateString function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateUint32 function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateUndefined function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateUnion function 'validateUnion' 3 | length{value=3,writable=false,enumerable=false,configurable=true} name{value=validateUnion,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:validateUnion,writable=true,enumerable=false,configurable=true} true
+validateAbortSignal function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateLinkHeaderValue function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 1 | length{value=1,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateInternalField function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 3 | length{value=3,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+validateFiniteNumber function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+checkRangesOrGetDefault function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value=wrappedFn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true} true
+  inner function '' 5 | length{value=5,writable=false,enumerable=false,configurable=true} name{value=,writable=false,enumerable=false,configurable=true} | undefined false
+shared wrapper false false
+new wrapper object
+new inner v.validateString.withoutStackTrace is not a constructor
+new isInt32 object
+isInt32(1) ok true
+isInt32(2147483648) ok false
+isInt32(-1) ok true
+isInt32(1.5) ok false
+isInt32("1") ok false
+isInt32(-0) ok true
+isUint32(-1) ok false
+isUint32(4294967295) ok true
+isUint32(4294967296) ok false
+isUint32("1") ok false
+parseFileMode("644", "mode") ok 420
+parseFileMode("0o644", "mode") TypeError [ERR_INVALID_ARG_VALUE]: The argument 'mode' must be a 32-bit unsigned integer or an octal string. Received '0o644' | ERR_INVALID_ARG_VALUE | TypeError | 
+parseFileMode(undefined, "mode", 511) ok 511
+parseFileMode(null, "mode", 384) ok 384
+parseFileMode(-1, "mode") RangeError [ERR_OUT_OF_RANGE]: The value of "mode" is out of range. It must be >= 0 && <= 4294967295. Received -1 | ERR_OUT_OF_RANGE | RangeError | parseFileMode (node:internal/validators:79:3) | plain | <anonymous>
+parseFileMode("x", "mode") TypeError [ERR_INVALID_ARG_VALUE]: The argument 'mode' must be a 32-bit unsigned integer or an octal string. Received 'x' | ERR_INVALID_ARG_VALUE | TypeError | 
+parseFileMode(1.5, "mode") RangeError [ERR_OUT_OF_RANGE]: The value of "mode" is out of range. It must be an integer. Received 1.5 | ERR_OUT_OF_RANGE | RangeError | parseFileMode (node:internal/validators:79:3) | plain | <anonymous>
+parseFileMode("777", "mode", 5) ok 511
+parseFileMode(4294967296, "mode") RangeError [ERR_OUT_OF_RANGE]: The value of "mode" is out of range. It must be >= 0 && <= 4294967295. Received 4294967296 | ERR_OUT_OF_RANGE | RangeError | parseFileMode (node:internal/validators:79:3) | plain | <anonymous>
+parseFileMode({}, "mode") TypeError [ERR_INVALID_ARG_TYPE]: The "mode" argument must be of type number. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | parseFileMode (node:internal/validators:79:3) | plain | <anonymous>
+parseFileMode(undefined, "mode") TypeError [ERR_INVALID_ARG_TYPE]: The "mode" argument must be of type number. Received undefined | ERR_INVALID_ARG_TYPE | TypeError | parseFileMode (node:internal/validators:79:3) | plain | <anonymous>
+validateArray([], "a") ok undefined
+validateArray("x", "a") TypeError [ERR_INVALID_ARG_TYPE]: The "a" argument must be an instance of Array. Received type string ('x') | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateArray([ 1 ], "a", 2) TypeError [ERR_INVALID_ARG_VALUE]: The argument 'a' must be longer than 2. Received [ 1 ] | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+validateArray({ length: 5 }, "a") TypeError [ERR_INVALID_ARG_TYPE]: The "a" argument must be an instance of Array. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateArray([ 1, 2 ], "a", 2) ok undefined
+validateStringArray([ 'a', 'b' ], "s") ok undefined
+validateStringArray([ 'a', 1 ], "s") TypeError [ERR_INVALID_ARG_TYPE]: The "s[1]" argument must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateStringArray("x", "s") TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be an instance of Array. Received type string ('x') | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateBooleanArray([ true, false ], "b") ok undefined
+validateBooleanArray([ true, 0 ], "b") TypeError [ERR_INVALID_ARG_TYPE]: The "b[1]" argument must be of type boolean. Received type number (0) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateBooleanArray({}, "b") TypeError [ERR_INVALID_ARG_TYPE]: The "b" argument must be an instance of Array. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateAbortSignalArray([], "sigs") ok undefined
+validateAbortSignalArray([ AbortSignal { aborted: true } ], "sigs") ok undefined
+validateAbortSignalArray([ null ], "sigs") TypeError [ERR_INVALID_ARG_TYPE]: The "sigs[0]" argument must be an instance of AbortSignal. Received null | ERR_INVALID_ARG_TYPE | TypeError | 
+validateAbortSignalArray([ AbortSignal { aborted: true }, {} ], "sigs") TypeError [ERR_INVALID_ARG_TYPE]: The "sigs[1]" argument must be an instance of AbortSignal. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | validateAbortSignalArray (node:internal/validators:364:5) | plain | <anonymous>
+validateAbortSignalArray("x", "sigs") TypeError [ERR_INVALID_ARG_TYPE]: The "sigs" argument must be an instance of Array. Received type string ('x') | ERR_INVALID_ARG_TYPE | TypeError | validateAbortSignalArray (node:internal/validators:357:3) | plain | <anonymous>
+validateAbortSignalArray([ undefined ], "sigs") TypeError [ERR_INVALID_ARG_TYPE]: The "sigs[0]" argument must be an instance of AbortSignal. Received undefined | ERR_INVALID_ARG_TYPE | TypeError | 
+validateBoolean(true, "b") ok undefined
+validateBoolean(1, "b") TypeError [ERR_INVALID_ARG_TYPE]: The "b" argument must be of type boolean. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateBuffer(<Buffer 00>) ok undefined
+validateBuffer(DataView { byteLength: 1, byteOffset: 0, buffer: ArrayBuffer { [Uint8Contents]: <00>, byteLength: 1 } }) ok undefined
+validateBuffer("x") TypeError [ERR_INVALID_ARG_TYPE]: The "buffer" argument must be an instance of Buffer, TypedArray, or DataView. Received type string ('x') | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateBuffer("x", "buf") TypeError [ERR_INVALID_ARG_TYPE]: The "buf" argument must be an instance of Buffer, TypedArray, or DataView. Received type string ('x') | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateBuffer(ArrayBuffer { [Uint8Contents]: <00>, byteLength: 1 }, "buf") TypeError [ERR_INVALID_ARG_TYPE]: The "buf" argument must be an instance of Buffer, TypedArray, or DataView. Received an instance of ArrayBuffer | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateDictionary(null, "d") ok undefined
+validateDictionary(undefined, "d") ok undefined
+validateDictionary(fn, "d") ok undefined
+validateDictionary(1, "d") TypeError [ERR_INVALID_ARG_TYPE]: The "d" argument must be a dictionary. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateDictionary("x", "d") TypeError [ERR_INVALID_ARG_TYPE]: The "d" argument must be a dictionary. Received type string ('x') | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateEncoding("ab", "hex") ok undefined
+validateEncoding("abc", "hex") TypeError [ERR_INVALID_ARG_VALUE]: The argument 'encoding' is invalid for data of length 3. Received 'hex' | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+validateEncoding("abc", "utf8") ok undefined
+validateEncoding("abc", "HEX") TypeError [ERR_INVALID_ARG_VALUE]: The argument 'encoding' is invalid for data of length 3. Received 'HEX' | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+validateEncoding({ length: 3 }, "hex") TypeError [ERR_INVALID_ARG_VALUE]: The argument 'encoding' is invalid for data of length 3. Received 'hex' | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+validateEncoding("abc", undefined) ok undefined
+validateEncoding("abc", "nope") ok undefined
+validateFunction(fn, "f") ok undefined
+validateFunction(1, "f") TypeError [ERR_INVALID_ARG_TYPE]: The "f" argument must be of type function. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateFunction(fn, "f") ok undefined
+validateInt32(1, "i") ok undefined
+validateInt32(2147483648, "i") RangeError [ERR_OUT_OF_RANGE]: The value of "i" is out of range. It must be >= -2147483648 && <= 2147483647. Received 2147483648 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateInt32(1.5, "i") RangeError [ERR_OUT_OF_RANGE]: The value of "i" is out of range. It must be an integer. Received 1.5 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateInt32("1", "i") TypeError [ERR_INVALID_ARG_TYPE]: The "i" argument must be of type number. Received type string ('1') | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateInt32(0, "i", 1) RangeError [ERR_OUT_OF_RANGE]: The value of "i" is out of range. It must be >= 1 && <= 2147483647. Received 0 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateInt32(5, "i", 1, 4) RangeError [ERR_OUT_OF_RANGE]: The value of "i" is out of range. It must be >= 1 && <= 4. Received 5 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateInt32(-0, "i") ok undefined
+validateInteger(1, "n") ok undefined
+validateInteger(9007199254740992, "n") RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be >= -9007199254740991 && <= 9007199254740991. Received 9_007_199_254_740_992 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateInteger(NaN, "n") RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be an integer. Received NaN | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateInteger(Infinity, "n") RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be an integer. Received Infinity | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateInteger(5, "n", 0, 4) RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be >= 0 && <= 4. Received 5 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateInteger(10n, "n") TypeError [ERR_INVALID_ARG_TYPE]: The "n" argument must be of type number. Received type bigint (10n) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateNumber(1, "n") ok undefined
+validateNumber("1", "n") TypeError [ERR_INVALID_ARG_TYPE]: The "n" argument must be of type number. Received type string ('1') | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateNumber(NaN, "n") ok undefined
+validateNumber(NaN, "n", 0) RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be >= 0. Received NaN | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateNumber(5, "n", 0, 4) RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be >= 0 && <= 4. Received 5 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateNumber(5, "n", undefined, 4) RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be <= 4. Received 5 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateNumber(-1, "n", 0) RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be >= 0. Received -1 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateNumber(5, "n", null, null) ok undefined
+validateNumber(NaN, "n", undefined, 1) RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be <= 1. Received NaN | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateNumber(0.5, "n", 1, 2.5) RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be >= 1 && <= 2.5. Received 0.5 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateObject({}, "o") ok undefined
+validateObject(null, "o") TypeError [ERR_INVALID_ARG_TYPE]: The "o" argument must be of type object. Received null | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateObject([], "o") TypeError [ERR_INVALID_ARG_TYPE]: The "o" argument must be of type object. Received an instance of Array | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateObject(fn, "o") TypeError [ERR_INVALID_ARG_TYPE]: The "o" argument must be of type object. Received function  | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateObject(null, "o", 1) ok undefined
+validateObject([], "o", 2) ok undefined
+validateObject(fn, "o", 4) ok undefined
+validateObject(1, "o", 7) TypeError [ERR_INVALID_ARG_TYPE]: The "o" argument must be of type object. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateObject(null, "o", 2) TypeError [ERR_INVALID_ARG_TYPE]: The "o" argument must be of type object. Received null | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateObject("x", "o", 6) TypeError [ERR_INVALID_ARG_TYPE]: The "o" argument must be of type object. Received type string ('x') | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateObject([], "o", 8) TypeError [ERR_INVALID_ARG_TYPE]: The "o" argument must be of type object. Received an instance of Array | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateOneOf("a", "x", [ 'a', 'b' ]) ok undefined
+validateOneOf("c", "x", [ 'a', 1, null, undefined ]) TypeError [ERR_INVALID_ARG_VALUE]: The argument 'x' must be one of: 'a', 1, null, undefined. Received 'c' | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+validateOneOf(NaN, "x", [ NaN ]) ok undefined
+validateOneOf(1, "x", []) TypeError [ERR_INVALID_ARG_VALUE]: The argument 'x' must be one of: . Received 1 | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+validatePlainFunction(fn, "f") ok undefined
+validatePlainFunction(fn, "f") TypeError [ERR_INVALID_ARG_TYPE]: The "f" argument must be of type function. Received function  | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validatePlainFunction(fn, "f") TypeError [ERR_INVALID_ARG_TYPE]: The "f" argument must be of type function. Received function g | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validatePlainFunction(fn, "f") ok undefined
+validatePort(80) ok 80
+validatePort("80") ok 80
+validatePort(" ") RangeError [ERR_SOCKET_BAD_PORT]: Port should be >= 0 and < 65536. Received type string (' '). | ERR_SOCKET_BAD_PORT | RangeError | plain | <anonymous>
+validatePort(65536) RangeError [ERR_SOCKET_BAD_PORT]: Port should be >= 0 and < 65536. Received type number (65536). | ERR_SOCKET_BAD_PORT | RangeError | plain | <anonymous>
+validatePort(0, "p", false) RangeError [ERR_SOCKET_BAD_PORT]: p should be > 0 and < 65536. Received type number (0). | ERR_SOCKET_BAD_PORT | RangeError | plain | <anonymous>
+validatePort(-1) RangeError [ERR_SOCKET_BAD_PORT]: Port should be >= 0 and < 65536. Received type number (-1). | ERR_SOCKET_BAD_PORT | RangeError | plain | <anonymous>
+validatePort("0x10") ok 16
+validatePort(1.5) RangeError [ERR_SOCKET_BAD_PORT]: Port should be >= 0 and < 65536. Received type number (1.5). | ERR_SOCKET_BAD_PORT | RangeError | plain | <anonymous>
+validatePort(null) RangeError [ERR_SOCKET_BAD_PORT]: Port should be >= 0 and < 65536. Received null. | ERR_SOCKET_BAD_PORT | RangeError | plain | <anonymous>
+validatePort(0) ok 0
+validatePort("  443  ") ok 443
+validatePort(65535, "Port") ok 65535
+validatePort("", "p") RangeError [ERR_SOCKET_BAD_PORT]: p should be >= 0 and < 65536. Received type string (''). | ERR_SOCKET_BAD_PORT | RangeError | plain | <anonymous>
+validatePort("1e3") ok 1000
+validateSignalName("SIGINT") ok undefined
+validateSignalName("sigint") TypeError [ERR_UNKNOWN_SIGNAL]: Unknown signal: sigint (signals must use all capital letters) | ERR_UNKNOWN_SIGNAL | TypeError | plain | <anonymous>
+validateSignalName("NOPE") TypeError [ERR_UNKNOWN_SIGNAL]: Unknown signal: NOPE | ERR_UNKNOWN_SIGNAL | TypeError | plain | <anonymous>
+validateSignalName(1, "sig") TypeError [ERR_INVALID_ARG_TYPE]: The "sig" argument must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateSignalName(1) TypeError [ERR_INVALID_ARG_TYPE]: The "signal" argument must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateString("s", "s") ok undefined
+validateString(1, "s") TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateString(Symbol(x), "s") TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be of type string. Received type symbol (Symbol(x)) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateString({}, "s") TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be of type string. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateString(Foo {}, "s") TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be of type string. Received an instance of Foo | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateString(null, "s") TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be of type string. Received null | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateString(1n, "s") TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be of type string. Received type bigint (1n) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateString(NaN, "s") TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be of type string. Received type number (NaN) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateString(fn, "s") TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be of type string. Received function  | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateUint32(1, "u") ok undefined
+validateUint32(-1, "u") RangeError [ERR_OUT_OF_RANGE]: The value of "u" is out of range. It must be >= 0 && <= 4294967295. Received -1 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateUint32(0, "u", true) RangeError [ERR_OUT_OF_RANGE]: The value of "u" is out of range. It must be >= 1 && <= 4294967295. Received 0 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateUint32(4294967296, "u") RangeError [ERR_OUT_OF_RANGE]: The value of "u" is out of range. It must be >= 0 && <= 4294967295. Received 4294967296 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateUint32("1", "u") TypeError [ERR_INVALID_ARG_TYPE]: The "u" argument must be of type number. Received type string ('1') | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateUint32(1.5, "u") RangeError [ERR_OUT_OF_RANGE]: The value of "u" is out of range. It must be an integer. Received 1.5 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateUndefined(undefined, "u") ok undefined
+validateUndefined(null, "u") TypeError [ERR_INVALID_ARG_TYPE]: The "u" argument must be undefined. Received null | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateUnion("a", "u", [ 'a', 'b' ]) ok undefined
+validateUnion("c", "u", [ 'a', 'b' ]) TypeError [ERR_INVALID_ARG_TYPE]: The "u" argument must be ('a|b'). Received type string ('c') | ERR_INVALID_ARG_TYPE | TypeError | 
+validateAbortSignal(undefined, "s") ok undefined
+validateAbortSignal(AbortSignal { aborted: true }, "s") ok undefined
+validateAbortSignal({ aborted: false }, "s") ok undefined
+validateAbortSignal(null, "s") TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be an instance of AbortSignal. Received null | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateAbortSignal({}, "s") TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be an instance of AbortSignal. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateAbortSignal(1, "s") TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be an instance of AbortSignal. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateLinkHeaderValue("</a>; rel=preload") ok '</a>; rel=preload'
+validateLinkHeaderValue([ '</a>; rel=preload', '</b>' ]) ok '</a>; rel=preload, </b>'
+validateLinkHeaderValue([]) ok ''
+validateLinkHeaderValue("bad") TypeError [ERR_INVALID_ARG_VALUE]: The argument 'hints' must be an array or string of format "</styles.css>; rel=preload; as=style". Received 'bad' | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+validateLinkHeaderValue([ '</a>', 'bad' ]) TypeError [ERR_INVALID_ARG_VALUE]: The argument 'hints' must be an array or string of format "</styles.css>; rel=preload; as=style". Received 'bad' | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+validateLinkHeaderValue(5) TypeError [ERR_INVALID_ARG_VALUE]: The argument 'hints' must be an array or string of format "</styles.css>; rel=preload; as=style". Received 5 | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+validateLinkHeaderValue(undefined) TypeError [ERR_INVALID_ARG_VALUE]: The argument 'hints' must be an array or string of format "</styles.css>; rel=preload; as=style". Received undefined | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+validateLinkHeaderValue([ '</a>', undefined ]) TypeError [ERR_INVALID_ARG_VALUE]: The argument 'hints' must be an array or string of format "</styles.css>; rel=preload; as=style". Received undefined | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+validateLinkHeaderValue("<a>; rel=\"x\"") ok '<a>; rel="x"'
+validateLinkHeaderValue("<a>; rel=\"x") TypeError [ERR_INVALID_ARG_VALUE]: The argument 'hints' must be an array or string of format "</styles.css>; rel=preload; as=style". Received '<a>; rel="x' | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+validateInternalField({ k: 1 }, "k", "C") ok undefined
+validateInternalField({}, "k", "C") TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of C. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateInternalField(null, "k", "C") TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of C. Received null | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateInternalField({}, "k", "C") TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of C. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateInternalField(fn, "k", "C") TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of C. Received function  | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateFiniteNumber(undefined, "f") ok false
+validateFiniteNumber(1, "f") ok true
+validateFiniteNumber(NaN, "f") ok false
+validateFiniteNumber(Infinity, "f") RangeError [ERR_OUT_OF_RANGE]: The value of "f" is out of range. It must be a finite number. Received Infinity | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+validateFiniteNumber("1", "f") TypeError [ERR_INVALID_ARG_TYPE]: The "f" argument must be of type number. Received type string ('1') | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+validateFiniteNumber(null, "f") TypeError [ERR_INVALID_ARG_TYPE]: The "f" argument must be of type number. Received null | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+checkRangesOrGetDefault(undefined, "c", 0, 10, 5) ok 5
+checkRangesOrGetDefault(3, "c", 0, 10, 5) ok 3
+checkRangesOrGetDefault(11, "c", 0, 10, 5) RangeError [ERR_OUT_OF_RANGE]: The value of "c" is out of range. It must be >= 0 and <= 10. Received 11 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+checkRangesOrGetDefault(-Infinity, "c", 0, 10, 5) RangeError [ERR_OUT_OF_RANGE]: The value of "c" is out of range. It must be a finite number. Received -Infinity | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+checkRangesOrGetDefault("x", "c", 0, 10, 5) TypeError [ERR_INVALID_ARG_TYPE]: The "c" argument must be of type number. Received type string ('x') | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+checkRangesOrGetDefault(NaN, "c", 0, 10, 5) ok 5
+method validateString TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | method | <anonymous>
+method validateUnion TypeError [ERR_INVALID_ARG_TYPE]: The "u" argument must be ('a'). Received type string ('c') | ERR_INVALID_ARG_TYPE | TypeError | 
+method parseFileMode RangeError [ERR_OUT_OF_RANGE]: The value of "mode" is out of range. It must be >= 0 && <= 4294967295. Received -1 | ERR_OUT_OF_RANGE | RangeError | Object.parseFileMode (node:internal/validators:79:3) | method | <anonymous>
+method validateAbortSignalArray TypeError [ERR_INVALID_ARG_TYPE]: The "sigs[0]" argument must be an instance of AbortSignal. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | Object.validateAbortSignalArray (node:internal/validators:364:5) | method | <anonymous>
+bare validateString TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | 
+bare validateStringArray TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be an instance of Array. Received type string ('x') | ERR_INVALID_ARG_TYPE | TypeError | node:internal/validators:319:3 | bare | <anonymous>
+bare validateLinkHeaderValue TypeError [ERR_INVALID_ARG_VALUE]: The argument 'hints' must be an array or string of format "</styles.css>; rel=preload; as=style". Received 5 | ERR_INVALID_ARG_VALUE | TypeError | 
+bare validatePort ok 80
+bare checkRangesOrGetDefault RangeError [ERR_OUT_OF_RANGE]: The value of "c" is out of range. It must be >= 0 and <= 10. Received 11 | ERR_OUT_OF_RANGE | RangeError | 
+called with this TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | <anonymous>
+destructured TypeError [ERR_INVALID_ARG_TYPE]: The "n" argument must be of type number. Received type string ('x') | ERR_INVALID_ARG_TYPE | TypeError | <anonymous>
+limit 0 TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | 
+limit 2 TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+limit deleted TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | 
+limit after {
+  value: undefined,
+  writable: true,
+  enumerable: true,
+  configurable: true
+}
+limit read-only TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+length trap Object.get | node:internal/validators:304:13 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+proxy array plain ok undefined
+length trap Object.get | Object.<anonymous> (node:internal/validators:304:13) | Object.wrappedFn [as validateArray] (node:internal/errors:537:14) | method | <anonymous>
+proxy array method TypeError [ERR_INVALID_ARG_VALUE]: The argument 'a' must be longer than 1. Received [] | ERR_INVALID_ARG_VALUE | TypeError | method | <anonymous>
+length trap Object.get | node:internal/validators:304:13 | bare | <anonymous>
+proxy array bare ok undefined
+element getter Array.get | node:internal/validators:323:21 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+accessor element ok undefined
+constructor getter 
+constructor getter 
+constructor getter 
+message getter TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be of type string. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+constructor getter 
+constructor getter 
+constructor getter 
+message getter bare TypeError [ERR_INVALID_ARG_TYPE]: The "s" argument must be of type string. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | 
+has trap aborted Object.has | node:internal/validators:446:20 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+has trap ok undefined
+gopd trap k Object.getOwnPropertyDescriptor | Proxy.hasOwnProperty | node:internal/validators:530:57 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+gopd trap TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of C. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+encoding toString Object.toString | String.toLowerCase | slowCases (node:internal/util:229:7) | normalizeEncoding (node:internal/util:215:10) | node:internal/validators:407:30 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+data length <anonymous> | node:internal/validators:408:23 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+encoding objects TypeError [ERR_INVALID_ARG_VALUE]: The argument 'encoding' is invalid for data of length 3. Received { length: 3, toString: [Function: toString] } | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+link toString Object.toString | RegExp.exec | withoutStackTrace (node:internal/validators:519:6) | node:internal/validators:553:32 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+link toString Object.toString | node:internal/validators:554:17 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+link object ok '</a>'
+port object RangeError [ERR_SOCKET_BAD_PORT]: Port should be >= 0 and < 65536. Received an instance of Object. | ERR_SOCKET_BAD_PORT | RangeError | plain | <anonymous>
+bound toString Object.toString | node:internal/validators:184:106 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+number bound RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be >= 0 && <= 3. Received 5 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+integer bound ok undefined
+oneOf toString Object.toString | String | node:internal/validators:202:45 | Array.map | node:internal/validators:201:7 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+oneOf element TypeError [ERR_INVALID_ARG_VALUE]: The argument 'x' must be one of: q. Received 'z' | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+union toString Object.toString | Array.join | validateUnion (node:internal/validators:498:47) | plain | <anonymous>
+union element TypeError [ERR_INVALID_ARG_TYPE]: The "x" argument must be ('q'). Received type string ('z') | ERR_INVALID_ARG_TYPE | TypeError | 
+signals length Object.get | node:internal/validators:304:13 | wrappedFn (node:internal/errors:537:14) | validateAbortSignalArray (node:internal/validators:357:3) | plain | <anonymous>
+signals length Object.get | validateAbortSignalArray (node:internal/validators:358:29) | plain | <anonymous>
+abort signal array ok undefined
+imin valueOf Object.valueOf | node:internal/validators:99:15 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+imax valueOf Object.valueOf | node:internal/validators:99:30 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+imin toString Object.toString | node:internal/validators:100:46 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+imax toString Object.toString | node:internal/validators:100:59 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+integer bounds RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be >= 0 && <= 4. Received 5 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+imin valueOf Object.valueOf | Object.<anonymous> (node:internal/validators:99:15) | Object.wrappedFn [as validateInteger] (node:internal/errors:537:14) | method | <anonymous>
+imin toString Object.toString | Object.<anonymous> (node:internal/validators:100:46) | Object.wrappedFn [as validateInteger] (node:internal/errors:537:14) | method | <anonymous>
+imax toString Object.toString | Object.<anonymous> (node:internal/validators:100:59) | Object.wrappedFn [as validateInteger] (node:internal/errors:537:14) | method | <anonymous>
+integer bounds method RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be >= 0 && <= 4. Received -1 | ERR_OUT_OF_RANGE | RangeError | method | <anonymous>
+i32min valueOf Object.valueOf | node:internal/validators:123:15 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+i32max valueOf Object.valueOf | node:internal/validators:123:30 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+i32min toString Object.toString | node:internal/validators:124:46 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+i32max toString Object.toString | node:internal/validators:124:59 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+int32 bounds RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be >= 0 && <= 4. Received 5 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+nmin valueOf Object.valueOf | node:internal/validators:180:29 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+nmax valueOf Object.valueOf | node:internal/validators:180:61 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+nmin toString Object.toString | node:internal/validators:184:30 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+nmax toString Object.toString | node:internal/validators:184:106 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+number bounds RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be >= 0 && <= 4. Received 5 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+nlow valueOf Object.valueOf | node:internal/validators:180:29 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+nlow toString Object.toString | node:internal/validators:184:30 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+number low RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be >= 0. Received -1 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+nnan valueOf Object.valueOf | node:internal/validators:180:29 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+nnan toString Object.toString | node:internal/validators:184:30 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+number NaN RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be >= 0. Received NaN | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+lower valueOf Object.valueOf | node:internal/validators:604:16 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+upper valueOf Object.valueOf | node:internal/validators:604:34 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+lower toString Object.toString | node:internal/validators:605:46 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+upper toString Object.toString | node:internal/validators:605:62 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+ranges RangeError [ERR_OUT_OF_RANGE]: The value of "c" is out of range. It must be >= 0 and <= 10. Received 11 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+lower2 valueOf Object.valueOf | node:internal/validators:604:16 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+lower2 toString Object.toString | node:internal/validators:605:46 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+upper2 toString Object.toString | node:internal/validators:605:62 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+ranges low RangeError [ERR_OUT_OF_RANGE]: The value of "c" is out of range. It must be >= 0 and <= 10. Received -1 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+minLength valueOf Object.valueOf | node:internal/validators:304:20 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+minLength toString Object.toString | node:internal/validators:305:43 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+array min TypeError [ERR_INVALID_ARG_VALUE]: The argument 'a' must be longer than 2. Received [ 1 ] | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+sname toString Object.toString | node:internal/validators:324:41 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+string array name TypeError [ERR_INVALID_ARG_TYPE]: The "0[1]" argument must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+bname toString Object.toString | node:internal/validators:343:41 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+boolean array name TypeError [ERR_INVALID_ARG_TYPE]: The "0[0]" argument must be of type boolean. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+aname toString Object.toString | validateAbortSignalArray (node:internal/validators:360:25) | plain | <anonymous>
+signal array name TypeError [ERR_INVALID_ARG_TYPE]: The "0[0]" argument must be an instance of AbortSignal. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | validateAbortSignalArray (node:internal/validators:364:5) | plain | <anonymous>
+anull toString Object.toString | validateAbortSignalArray (node:internal/validators:360:25) | plain | <anonymous>
+signal array null name TypeError [ERR_INVALID_ARG_TYPE]: The "0[0]" argument must be an instance of AbortSignal. Received null | ERR_INVALID_ARG_TYPE | TypeError | 
+options valueOf Object.valueOf | node:internal/validators:251:61 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+options valueOf Object.valueOf | node:internal/validators:257:55 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+options valueOf Object.valueOf | node:internal/validators:263:61 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+object options TypeError [ERR_INVALID_ARG_TYPE]: The "o" argument must be of type object. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+options7 valueOf Object.valueOf | node:internal/validators:251:61 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+options7 valueOf Object.valueOf | node:internal/validators:257:55 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+options7 valueOf Object.valueOf | node:internal/validators:263:61 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+object options set ok undefined
+key toString Object.toString | Object.hasOwnProperty | node:internal/validators:530:57 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+field key TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of C. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+key0 toString Object.toString | Object.hasOwnProperty | node:internal/validators:530:57 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+field key ok ok undefined
+field gopd Object.getOwnPropertyDescriptor | Proxy.hasOwnProperty | node:internal/validators:530:57 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+field proxy ok undefined
+toPrimitive number [Symbol.toPrimitive] | node:internal/validators:99:30 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+toPrimitive string [Symbol.toPrimitive] | node:internal/validators:100:59 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+toPrimitive hint RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be >= 0 && <= 3. Received 5 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+toPrimitive number [Symbol.toPrimitive] | node:internal/validators:304:20 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+toPrimitive length TypeError [ERR_INVALID_ARG_VALUE]: The argument 'a' must be longer than 4. Received [] | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+string length TypeError [ERR_INVALID_ARG_VALUE]: The argument 'a' must be longer than 9. Received [] | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+bigint bound RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be >= 1 && <= 4. Received 5 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+bigint length TypeError [ERR_INVALID_ARG_VALUE]: The argument 'a' must be longer than 2. Received [] | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+symbol bound TypeError: Cannot convert a Symbol value to a number | undefined | TypeError | plain | <anonymous>
+date bound RangeError [ERR_OUT_OF_RANGE]: The value of "n" is out of range. It must be >= Thu Jan 01 1970 00:00:00 GMT+0000 (Coordinated Universal Time). Received 5 | ERR_OUT_OF_RANGE | RangeError | plain | <anonymous>
+signal element Object.get | validateAbortSignalArray (node:internal/validators:359:25) | plain | <anonymous>
+signal element TypeError [ERR_INVALID_ARG_TYPE]: The "sigs[0]" argument must be an instance of AbortSignal. Received null | ERR_INVALID_ARG_TYPE | TypeError | 
+hints length Object.get | node:internal/validators:544:31 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+hints 0 Object.get | node:internal/validators:552:25 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+hints proxy ok '</a>'
+enc length <anonymous> | slowCases (node:internal/util:219:15) | normalizeEncoding (node:internal/util:215:10) | node:internal/validators:407:30 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+enc4 toString Object.toString | String.toLowerCase | slowCases (node:internal/util:223:13) | normalizeEncoding (node:internal/util:215:10) | node:internal/validators:407:30 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+encoding 4 ok undefined
+enc5 toString Object.toString | String.toLowerCase | slowCases (node:internal/util:238:13) | normalizeEncoding (node:internal/util:215:10) | node:internal/validators:407:30 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+encoding 5 ok undefined
+enc6 toString Object.toString | String.toLowerCase | slowCases (node:internal/util:248:13) | normalizeEncoding (node:internal/util:215:10) | node:internal/validators:407:30 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+encoding 6 ok undefined
+enc7 toString Object.toString | String.toLowerCase | slowCases (node:internal/util:254:7) | normalizeEncoding (node:internal/util:215:10) | node:internal/validators:407:30 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+encoding 7 ok undefined
+enc8 toString Object.toString | String.toLowerCase | slowCases (node:internal/util:259:7) | normalizeEncoding (node:internal/util:215:10) | node:internal/validators:407:30 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+encoding 8 ok undefined
+enc9 toString Object.toString | String.toLowerCase | slowCases (node:internal/util:264:7) | normalizeEncoding (node:internal/util:215:10) | node:internal/validators:407:30 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+encoding 9 ok undefined
+encm toString Object.toString | String.toLowerCase | slowCases (node:internal/util:229:7) | normalizeEncoding (node:internal/util:215:10) | Object.<anonymous> (node:internal/validators:407:30) | Object.wrappedFn [as validateEncoding] (node:internal/errors:537:14) | method | <anonymous>
+encoding method TypeError [ERR_INVALID_ARG_VALUE]: The argument 'encoding' is invalid for data of length 3. Received { length: 3, toString: [Function: toString] } | ERR_INVALID_ARG_VALUE | TypeError | method | <anonymous>
+encb toString Object.toString | String.toLowerCase | slowCases (node:internal/util:229:7) | normalizeEncoding (node:internal/util:215:10) | node:internal/validators:407:30 | bare | <anonymous>
+encoding bare TypeError [ERR_INVALID_ARG_VALUE]: The argument 'encoding' is invalid for data of length 3. Received { length: 3, toString: [Function: toString] } | ERR_INVALID_ARG_VALUE | TypeError | 
+encoding symbol ok undefined
+encoding throws Error: enc | undefined | Error | plain | <anonymous>
+length throws Error: len | undefined | Error | plain | <anonymous>
+data null TypeError: Cannot read properties of null (reading 'length') | undefined | TypeError | plain | <anonymous>
+sl valueOf Object.valueOf | node:internal/validators:304:20 | wrappedFn (node:internal/errors:537:14) | node:internal/validators:319:3 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+sl valueOf Object.valueOf | node:internal/validators:320:21 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+sl valueOf Object.valueOf | node:internal/validators:320:21 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+string array loop ok undefined
+bl valueOf Object.valueOf | node:internal/validators:304:20 | wrappedFn (node:internal/errors:537:14) | node:internal/validators:338:3 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+bl valueOf Object.valueOf | node:internal/validators:339:21 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+bl valueOf Object.valueOf | node:internal/validators:339:21 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+boolean array loop ok undefined
+al valueOf Object.valueOf | node:internal/validators:304:20 | wrappedFn (node:internal/errors:537:14) | validateAbortSignalArray (node:internal/validators:357:3) | plain | <anonymous>
+al valueOf Object.valueOf | validateAbortSignalArray (node:internal/validators:358:21) | plain | <anonymous>
+al valueOf Object.valueOf | validateAbortSignalArray (node:internal/validators:358:21) | plain | <anonymous>
+signal array loop ok undefined
+se read Object.get | node:internal/validators:323:21 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+se read Object.get | node:internal/validators:324:70 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+string element reads TypeError [ERR_INVALID_ARG_TYPE]: The "s[0]" argument must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+be read Object.get | node:internal/validators:342:14 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+be read Object.get | node:internal/validators:342:35 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+be read Object.get | node:internal/validators:343:71 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+boolean element reads TypeError [ERR_INVALID_ARG_TYPE]: The "b[0]" argument must be of type boolean. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | plain | <anonymous>
+bf read Object.get | node:internal/validators:342:14 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+bf read Object.get | node:internal/validators:342:35 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+boolean element ok ok undefined
+dlen valueOf Object.valueOf | node:internal/validators:410:46 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+dlen toString Object.toString | node:internal/validators:412:70 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+encoding length TypeError [ERR_INVALID_ARG_VALUE]: The argument 'encoding' is invalid for data of length 3. Received 'hex' | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+dlen2 valueOf Object.valueOf | node:internal/validators:410:46 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+encoding length even ok undefined
+hl valueOf Object.valueOf | node:internal/validators:551:23 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+hl valueOf Object.valueOf | node:internal/validators:556:29 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+hl valueOf Object.valueOf | node:internal/validators:551:23 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+hl valueOf Object.valueOf | node:internal/validators:556:29 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+hl valueOf Object.valueOf | node:internal/validators:551:23 | wrappedFn (node:internal/errors:537:14) | plain | <anonymous>
+hints loop ok '</a>, </a>'
+link symbol TypeError: Cannot convert a Symbol value to a string | undefined | TypeError | plain | <anonymous>
+link primitive TypeError [ERR_INVALID_ARG_VALUE]: The argument 'hints' must be an array or string of format "</styles.css>; rel=preload; as=style". Received 1 | ERR_INVALID_ARG_VALUE | TypeError | plain | <anonymous>
+throws error Error: inner | undefined | Error | plain | <anonymous>
+throws error bare Error: inner | undefined | Error | <anonymous>
+throws primitive TypeError: invalid_argument | undefined | TypeError | captureStackTrace | wrappedFn (node:internal/errors:539:32) | plain | <anonymous>
+throws null TypeError: invalid_argument | undefined | TypeError | captureStackTrace | wrappedFn (node:internal/errors:539:32) | plain | <anonymous>
+throws frozen TypeError: Cannot define property stack, object is not extensible | undefined | TypeError | captureStackTrace | wrappedFn (node:internal/errors:539:32) | plain | <anonymous>
+throws plain object Error | undefined | Object | plain | <anonymous>
+revoked array TypeError: Cannot perform 'IsArray' on a proxy that has been revoked | undefined | TypeError | plain | <anonymous>
+revoked object TypeError: Cannot perform 'IsArray' on a proxy that has been revoked | undefined | TypeError | plain | <anonymous>
+revoked union TypeError: Cannot perform 'get' on a proxy that has been revoked | undefined | TypeError | Proxy.includes | validateUnion (node:internal/validators:497:8) | plain | <anonymous>
+throws error limit 0 Error: inner0 | undefined | Error | 

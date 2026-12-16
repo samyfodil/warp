@@ -1165,23 +1165,43 @@ func (u *internalUtil) lazyDOMException(c js.FunctionCall) (js.Value, error) {
 // normalizeEncoding is normalizeEncoding(enc): the canonical name of an encoding node knows, in any
 // case, undefined for one it does not.
 func (u *internalUtil) normalizeEncoding(c js.FunctionCall) (js.Value, error) {
-	enc := c.Argument(0)
+	return u.normalizeEncodingOf(c.This, c.Argument(0))
+}
+
+// normalizeEncodingOf is normalizeEncoding(enc) called with this. An enc that is not a string runs
+// in its frames and slowCases', for the code reading its length and converting it runs.
+func (u *internalUtil) normalizeEncodingOf(this, enc js.Value) (js.Value, error) {
 	if enc.IsNullish() {
 		return u.str("utf8"), nil
 	}
+	var name string
 	if enc.IsString() {
 		if s := enc.String(); s == "utf8" || s == "utf-8" {
 			return u.str("utf8"), nil
 		}
+		var err error
+		if name, err = u.slowCases(enc); err != nil {
+			return js.Value{}, err
+		}
+	} else {
+		err := u.in(u.sites.normalizeEncoding, this, u.normalizeEncodingFn, func() error {
+			return u.in(u.sites.slowCases, js.Value{}, js.Value{}, func() (err error) {
+				name, err = u.slowCases(enc)
+				return err
+			})
+		})
+		if err != nil {
+			return js.Value{}, err
+		}
 	}
-	name, err := u.slowCases(enc)
-	if err != nil || name == "" {
-		return js.Value{}, err
+	if name == "" {
+		return js.Value{}, nil
 	}
 	return u.str(name), nil
 }
 
-// slowCases is normalizeEncoding's slowCases: "" for an encoding it does not know.
+// slowCases is normalizeEncoding's slowCases: "" for an encoding it does not know. An enc that is not
+// a string it runs in its frame.
 func (u *internalUtil) slowCases(enc js.Value) (string, error) {
 	var n float64
 	if enc.IsString() {
@@ -1214,7 +1234,12 @@ func (u *internalUtil) slowCases(enc js.Value) (string, error) {
 		}
 		return false
 	}
-	lower := func() (string, error) { return u.caseMap(enc, false) }
+	lower := func() (string, error) {
+		if !enc.IsString() {
+			u.r.MoveFrame(u.sites.slowCasesLower[int(n)])
+		}
+		return u.caseMap(enc, false)
+	}
 	// lowerIs is name when enc in lower case is name, "" otherwise.
 	lowerIs := func(name string) (string, error) {
 		l, err := lower()

@@ -104,11 +104,21 @@ func Restack(r *js.Runtime, e js.Value) error {
 	if fn.IsUndefined() || !e.IsObject() {
 		return nil
 	}
-	if t, err := e.Get("toString"); err != nil || !t.StrictEquals(fn) {
-		return err
+	k, ok := r.Data(toStringPropKey{}).(js.PropKey)
+	if !ok {
+		var err error
+		if k, err = r.PropKey("toString"); err != nil {
+			return err
+		}
+		r.SetData(toStringPropKey{}, k)
+	}
+	if t, ok := r.DataProperty(e.Raw(), k); !ok || !t.SameObject(fn.Raw()) {
+		return nil
 	}
 	return FixStack(r, e)
 }
+
+type toStringPropKey struct{}
 
 // Throw returns the error that throws e from a host function, or err when e could not be built, so
 // `return v, errors.Throw(errors.NewTypeError(r, code, ...))` is a host function's throw.
