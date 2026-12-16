@@ -303,6 +303,9 @@ func (p *proc) build() error {
 	return nil
 }
 
+// opensslVersion is the OpenSSL release node 23.11.1 builds with.
+const opensslVersion = "3.0.16"
+
 // createProcessObject is node's CreateProcessObject: version, versions, arch, platform, release,
 // _rawDebug.
 func (p *proc) createProcessObject(b *builder) error {
@@ -319,12 +322,17 @@ func (p *proc) createProcessObject(b *builder) error {
 		return err
 	}
 	b.data("version", eventloop.NodeVersion, false, true, true)
-	// versions lists only node: warp has no V8, libuv or OpenSSL whose versions it could report.
+	// versions lists node, and openssl for the crypto and TLS that stand in for node's OpenSSL
+	// build (config's hasOpenSSL, crypto.constants.OPENSSL_VERSION_NUMBER): node's lib and packages
+	// take versions.openssl for crypto support. Warp has no V8 or libuv whose versions it could report.
 	versions, err := r.NewObject()
 	if err != nil {
 		return err
 	}
 	if err := versions.DefineDataProperty("node", b.value(strings.TrimPrefix(eventloop.NodeVersion, "v")), false, true, true); err != nil {
+		return err
+	}
+	if err := versions.DefineDataProperty("openssl", b.value(opensslVersion), false, true, true); err != nil {
 		return err
 	}
 	b.data("versions", versions, false, true, true)
