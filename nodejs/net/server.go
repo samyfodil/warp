@@ -6,6 +6,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
 // serverMod is node's net.Server (lib/net.js, docs/84 step 4) in Go: the class, listen and its
@@ -16,11 +17,11 @@ type serverMod struct {
 	s *socketMod
 	r *js.Runtime
 
-	ctor, proto, eeCtor, eeProto, captureRejection, asyncDispose           js.Value
-	errAlreadyListen, errNotRunning, exceptionWithHostPort, uvExceptionHP  js.Value
-	validatePort, getDefaultHighWaterMark, promisify, kEmptyObject, assert js.Value
-	isIP, isIPv6, convertIpv6, socketChannel, listenChannel, cluster, dns  js.Value
-	isWindows                                                              bool
+	ctor, proto, eeCtor, eeProto, captureRejection, asyncDispose          js.Value
+	errAlreadyListen, errNotRunning, exceptionWithHostPort, uvExceptionHP js.Value
+	getDefaultHighWaterMark, promisify, kEmptyObject, assert              js.Value
+	isIP, isIPv6, convertIpv6, socketChannel, listenChannel, cluster, dns js.Value
+	isWindows                                                             bool
 
 	setupListenHandle, createServerHandle, emitErrorNT, emitListeningNT js.Value
 	onconnection                                                        goutil.HostFn
@@ -96,7 +97,6 @@ func (m *serverMod) lookups() error {
 		{"internal/errors", "codes.ERR_SERVER_NOT_RUNNING", &m.errNotRunning},
 		{"internal/errors", "ExceptionWithHostPort", &m.exceptionWithHostPort},
 		{"internal/errors", "UVExceptionWithHostPort", &m.uvExceptionHP},
-		{"internal/validators", "validatePort", &m.validatePort},
 		{"internal/streams/state", "getDefaultHighWaterMark", &m.getDefaultHighWaterMark},
 		{"internal/util", "promisify", &m.promisify},
 		{"internal/util", "kEmptyObject", &m.kEmptyObject},
@@ -411,7 +411,7 @@ func (m *serverMod) construct(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if !delay.IsUndefined() {
-		if _, err := s.validateNumber.Call(js.Value{}, delay, s.str("options.keepAliveInitialDelay")); err != nil {
+		if _, err := nutil.Validate(s.r, nutil.ValidateNumber, delay, s.str("options.keepAliveInitialDelay")); err != nil {
 			return js.Value{}, err
 		}
 		if f, _ := delay.ToNumber(); f < 0 {
@@ -425,7 +425,7 @@ func (m *serverMod) construct(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if !hwm.IsUndefined() {
-		if _, err := s.validateNumber.Call(js.Value{}, hwm, s.str("options.highWaterMark")); err != nil {
+		if _, err := nutil.Validate(s.r, nutil.ValidateNumber, hwm, s.str("options.highWaterMark")); err != nil {
 			return js.Value{}, err
 		}
 		if f, _ := hwm.ToNumber(); f < 0 {

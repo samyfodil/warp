@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/samyfodil/warp/js"
+	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
 // construct is ClientRequest(input, options, cb), as a constructor and as ClientRequest.call(this, ...).
@@ -549,7 +550,7 @@ func (c *clientMod) build(this, input, options, cb js.Value) error {
 	}
 	if !maxHeaderSize.IsUndefined() {
 		c.mv(cMaxHeaderSize)
-		if _, err := c.validateInteger.Call(js.Value{}, maxHeaderSize, c.str.maxHeaderSizeName, r.Number(0)); err != nil {
+		if _, err := nutil.Validate(c.r, nutil.ValidateInteger, maxHeaderSize, c.str.maxHeaderSizeName, r.Number(0)); err != nil {
 			return err
 		}
 	}
@@ -562,7 +563,7 @@ func (c *clientMod) build(this, input, options, cb js.Value) error {
 	}
 	if !insecure.IsUndefined() {
 		c.mv(cInsecure)
-		if _, err := c.validateBoolean.Call(js.Value{}, insecure, mustKey(r, "options.insecureHTTPParser")); err != nil {
+		if _, err := nutil.Validate(c.r, nutil.ValidateBoolean, insecure, mustKey(r, "options.insecureHTTPParser")); err != nil {
 			return err
 		}
 	}
@@ -579,7 +580,7 @@ func (c *clientMod) build(this, input, options, cb js.Value) error {
 			return err
 		}
 		c.mv(cJoin)
-		if _, err := c.validateBoolean.Call(js.Value{}, join, mustKey(r, "options.joinDuplicateHeaders")); err != nil {
+		if _, err := nutil.Validate(c.r, nutil.ValidateBoolean, join, mustKey(r, "options.joinDuplicateHeaders")); err != nil {
 			return err
 		}
 	}

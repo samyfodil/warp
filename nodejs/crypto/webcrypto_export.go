@@ -11,7 +11,6 @@ import (
 
 	"github.com/cloudflare/circl/sign/ed448"
 	"github.com/samyfodil/warp/js"
-	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
 // exportKey's formats (webcrypto.js's exportKeySpki, exportKeyPkcs8, exportKeyRaw, exportKeyJWK),
@@ -189,15 +188,6 @@ func (w *webCrypto) toCryptoKey(ko, algArg, extArg, usagesArg js.Value) (js.Valu
 		return js.Value{}, w.domException("Usages cannot be empty when importing a "+ck.typ+" key.", "SyntaxError", js.Value{})
 	}
 	return res, nil
-}
-
-// validator is node's validator name (internal/validators), for the errors it throws.
-func (b *binding) validator(name string) (js.Value, error) {
-	v, err := builtin.Require(b.r, "internal/validators")
-	if err != nil {
-		return js.Value{}, err
-	}
-	return v.Get(name)
 }
 
 // ── key generation ──────────────────────────────────────────────────────────────────────────────

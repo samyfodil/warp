@@ -5,6 +5,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/goutil"
+	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
 // serverClass makes Server and its prototype, whose properties come in node's order.
@@ -86,7 +87,7 @@ func (s *serverMod) serverJS(c js.FunctionCall) (js.Value, error) {
 	case options.IsNullish():
 		options = s.kEmptyObject
 	default:
-		if _, err := s.callFn(site(ssServerOptions), this, s.validateObject, options, s.str.options); err != nil {
+		if _, err := s.validateAt(site(ssServerOptions), this, nutil.ValidateObject, options, s.str.options); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -177,12 +178,12 @@ func (s *serverMod) storeOptions(this, options js.Value) error {
 	if err := this.SetKeyValue(s.kServerResponse, response); err != nil {
 		return err
 	}
-	validate := func(site ssite, f js.Value, v js.Value, name js.Value, min ...int) error {
+	validate := func(site ssite, f nutil.Validator, v js.Value, name js.Value, min ...int) error {
 		args := []js.Value{v, name}
 		for _, m := range min {
 			args = append(args, r.Number(float64(m)))
 		}
-		_, err := s.callFn(site, this, f, args...)
+		_, err := s.validateAt(site, this, f, args...)
 		return err
 	}
 	number := func(k js.PropKey) (float64, error) {
@@ -197,7 +198,7 @@ func (s *serverMod) storeOptions(this, options js.Value) error {
 		return err
 	}
 	if !maxHeaderSize.IsUndefined() {
-		if err := validate(ssStoreMaxHeader, s.validateInteger, maxHeaderSize, s.str.maxHeaderSize, 0); err != nil {
+		if err := validate(ssStoreMaxHeader, nutil.ValidateInteger, maxHeaderSize, s.str.maxHeaderSize, 0); err != nil {
 			return err
 		}
 	}
@@ -209,7 +210,7 @@ func (s *serverMod) storeOptions(this, options js.Value) error {
 		return err
 	}
 	if !insecure.IsUndefined() {
-		if err := validate(ssStoreInsecure, s.validateBoolean, insecure, s.str.insecureOpt); err != nil {
+		if err := validate(ssStoreInsecure, nutil.ValidateBoolean, insecure, s.str.insecureOpt); err != nil {
 			return err
 		}
 	}
@@ -221,7 +222,7 @@ func (s *serverMod) storeOptions(this, options js.Value) error {
 		return err
 	}
 	if !requestTimeout.IsUndefined() {
-		if err := validate(ssStoreRequest, s.validateInteger, requestTimeout, s.str.requestTimeoutName, 0); err != nil {
+		if err := validate(ssStoreRequest, nutil.ValidateInteger, requestTimeout, s.str.requestTimeoutName, 0); err != nil {
 			return err
 		}
 		err = this.SetProp(s.k.requestTimeout, requestTimeout)
@@ -236,7 +237,7 @@ func (s *serverMod) storeOptions(this, options js.Value) error {
 		return err
 	}
 	if !headersTimeout.IsUndefined() {
-		if err := validate(ssStoreHeaders, s.validateInteger, headersTimeout, s.str.headersTimeoutName, 0); err != nil {
+		if err := validate(ssStoreHeaders, nutil.ValidateInteger, headersTimeout, s.str.headersTimeoutName, 0); err != nil {
 			return err
 		}
 		err = this.SetProp(s.k.headersTimeout, headersTimeout)
@@ -266,12 +267,12 @@ func (s *serverMod) storeOptions(this, options js.Value) error {
 		label        js.Value
 		k            js.PropKey
 		def          js.Value
-		validateFunc js.Value
+		validateFunc nutil.Validator
 		min          bool
 	}{
-		{"keepAliveTimeout", ssStoreKeepAlive, s.str.keepAliveTimeoutName, s.k.keepAliveTimeout, r.Number(5000), s.validateInteger, true},
-		{"connectionsCheckingInterval", ssStoreInterval, s.str.intervalName, s.k.connectionsCheckingInterval, r.Number(30000), s.validateInteger, true},
-		{"requireHostHeader", ssStoreHost, s.str.requireHostOpt, s.k.requireHostHeader, r.Bool(true), s.validateBoolean, false},
+		{"keepAliveTimeout", ssStoreKeepAlive, s.str.keepAliveTimeoutName, s.k.keepAliveTimeout, r.Number(5000), nutil.ValidateInteger, true},
+		{"connectionsCheckingInterval", ssStoreInterval, s.str.intervalName, s.k.connectionsCheckingInterval, r.Number(30000), nutil.ValidateInteger, true},
+		{"requireHostHeader", ssStoreHost, s.str.requireHostOpt, s.k.requireHostHeader, r.Bool(true), nutil.ValidateBoolean, false},
 	} {
 		v, err := opt(o.name)
 		if err != nil {
@@ -296,7 +297,7 @@ func (s *serverMod) storeOptions(this, options js.Value) error {
 		return err
 	}
 	if !join.IsUndefined() {
-		if err := validate(ssStoreJoin, s.validateBoolean, join, s.str.joinOpt); err != nil {
+		if err := validate(ssStoreJoin, nutil.ValidateBoolean, join, s.str.joinOpt); err != nil {
 			return err
 		}
 	}
@@ -309,7 +310,7 @@ func (s *serverMod) storeOptions(this, options js.Value) error {
 	}
 	if reject.IsUndefined() {
 		reject = r.Bool(false)
-	} else if err := validate(ssStoreReject, s.validateBoolean, reject, s.str.rejectOpt); err != nil {
+	} else if err := validate(ssStoreReject, nutil.ValidateBoolean, reject, s.str.rejectOpt); err != nil {
 		return err
 	}
 	return this.SetProp(s.k.rejectNonStandard, reject)

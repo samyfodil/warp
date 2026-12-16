@@ -5,6 +5,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
 // httpMod is node's "http" (lib/http.js): createServer, request and get over the classes of the
@@ -12,7 +13,7 @@ import (
 type httpMod struct {
 	r                                             *js.Runtime
 	server, client, agentExports, parsers, undici js.Value
-	maxHeaderSize, validateInteger, maxName       js.Value
+	maxHeaderSize, maxName                        js.Value
 	fr                                            [2][nHSites]js.FrameSite // [1]: the function run by new
 	setMax, setMaxStore, agentGet, agentSet       js.FrameSite
 	globalAgent, parsersMax, endKey               js.PropKey
@@ -69,16 +70,12 @@ func loadHTTP(r *js.Runtime, module js.Value) error {
 	}
 	mods := map[string]js.Value{}
 	for _, id := range []string{"_http_agent", "_http_client", "_http_common", "_http_incoming",
-		"_http_outgoing", "_http_server", "internal/validators"} {
+		"_http_outgoing", "_http_server"} {
 		if mods[id], err = builtin.Require(r, id); err != nil {
 			return err
 		}
 	}
 	m.agentExports = mods["_http_agent"].Keep()
-	if m.validateInteger, err = mods["internal/validators"].Get("validateInteger"); err != nil {
-		return err
-	}
-	m.validateInteger = m.validateInteger.Keep()
 	get := func(id, name string) (js.Value, error) {
 		v, err := mods[id].Get(name)
 		return v.Keep(), err
@@ -333,7 +330,7 @@ func (m *httpMod) get(c js.FunctionCall) (req js.Value, err error) {
 // setMaxIdleHTTPParsers is setMaxIdleHTTPParsers(max): the parsers' pool's size.
 func (m *httpMod) setMaxIdleHTTPParsers(c js.FunctionCall) (js.Value, error) {
 	return js.Value{}, m.r.InFrame(m.setMax, c.This, func() error {
-		if _, err := m.validateInteger.Call(js.Value{}, c.Argument(0), m.maxName, m.r.Number(1)); err != nil {
+		if _, err := nutil.Validate(m.r, nutil.ValidateInteger, c.Argument(0), m.maxName, m.r.Number(1)); err != nil {
 			return err
 		}
 		m.r.MoveFrame(m.setMaxStore)

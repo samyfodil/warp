@@ -3,6 +3,7 @@ package http
 import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/goutil"
+	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
 // in runs fn in the frame of site, with this as the frame's receiver.
@@ -14,6 +15,15 @@ func (s *serverMod) in(site ssite, this js.Value, fn func() error) error {
 func (s *serverMod) call(site ssite, this, o js.Value, k js.PropKey, args ...js.Value) (ret js.Value, err error) {
 	err = s.in(site, this, func() (err error) {
 		ret, err = invoke(s.r, o, k, args...)
+		return err
+	})
+	return ret, err
+}
+
+// validateAt is internal/validators' v(...args) at site.
+func (s *serverMod) validateAt(site ssite, this js.Value, v nutil.Validator, args ...js.Value) (ret js.Value, err error) {
+	err = s.in(site, this, func() (err error) {
+		ret, err = nutil.Validate(s.r, v, args...)
 		return err
 	})
 	return ret, err

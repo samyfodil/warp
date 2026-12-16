@@ -10,6 +10,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodeutil"
 	"github.com/samyfodil/warp/nodejs/require"
+	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
 const ModuleName = "console"
@@ -218,13 +219,9 @@ func (s *state) throwCode(code string, args ...js.Value) error {
 	return s.r.Throw(e)
 }
 
-// validate calls node's validator name from internal/validators.
-func (s *state) validate(name string, args ...js.Value) error {
-	f, err := s.fn("internal/validators", name)
-	if err != nil {
-		return err
-	}
-	_, err = f.Call(js.Value{}, args...)
+// validate calls internal/validators' v.
+func (s *state) validate(v nutil.Validator, args ...js.Value) error {
+	_, err := nutil.Validate(s.r, v, args...)
 	return err
 }
 
@@ -400,16 +397,16 @@ func (s *state) construct(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := s.validate("validateOneOf", colorMode, s.val("colorMode"), oneOf); err != nil {
+	if err := s.validate(nutil.ValidateOneOf, colorMode, s.val("colorMode"), oneOf); err != nil {
 		return js.Value{}, err
 	}
 	if g := opt["groupIndentation"]; !g.IsUndefined() {
-		if err := s.validate("validateInteger", g, s.val("groupIndentation"), s.val(0), s.val(maxGroupIndentation)); err != nil {
+		if err := s.validate(nutil.ValidateInteger, g, s.val("groupIndentation"), s.val(0), s.val(maxGroupIndentation)); err != nil {
 			return js.Value{}, err
 		}
 	}
 	if io := opt["inspectOptions"]; !io.IsUndefined() {
-		if err := s.validate("validateObject", io, s.val("options.inspectOptions")); err != nil {
+		if err := s.validate(nutil.ValidateObject, io, s.val("options.inspectOptions")); err != nil {
 			return js.Value{}, err
 		}
 		colors, err := io.Get("colors")

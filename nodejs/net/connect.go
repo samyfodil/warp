@@ -4,6 +4,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
 // connectState is connect's part of the Socket (lib/net.js, docs/84 step 5): Socket.prototype.connect,
@@ -13,8 +14,8 @@ import (
 type connectState struct {
 	normalizedArgs, isIP, kReinitializeHandle, kPerfCtx, assert, dns                       js.Value
 	exceptionWithHostPort, aggregateError, errMissingArgs, errInvalidIP                    js.Value
-	errInvalidFamily, errIPBlocked, errConnTimeout, validateString, validatePort           js.Value
-	validateBoolean, validateFunction, tcpConnectWrap, pipeConnectWrap                     js.Value
+	errInvalidFamily, errIPBlocked, errConnTimeout                                         js.Value
+	tcpConnectWrap, pipeConnectWrap                                                        js.Value
 	hasObserver, startPerf, stopPerf                                                       js.Value
 	normalizeArgs, checkBindError, internalConnect, internalConnectMultiple                js.Value
 	multipleTimeout, connectErrorNT                                                        js.Value
@@ -54,10 +55,6 @@ func (m *socketMod) connectLookups() error {
 		{"internal/errors", "codes.ERR_INVALID_ADDRESS_FAMILY", &cn.errInvalidFamily},
 		{"internal/errors", "codes.ERR_IP_BLOCKED", &cn.errIPBlocked},
 		{"internal/errors", "codes.ERR_SOCKET_CONNECTION_TIMEOUT", &cn.errConnTimeout},
-		{"internal/validators", "validateString", &cn.validateString},
-		{"internal/validators", "validatePort", &cn.validatePort},
-		{"internal/validators", "validateBoolean", &cn.validateBoolean},
-		{"internal/validators", "validateFunction", &cn.validateFunction},
 		{"internal/perf/observe", "hasObserver", &cn.hasObserver},
 		{"internal/perf/observe", "startPerf", &cn.startPerf},
 		{"internal/perf/observe", "stopPerf", &cn.stopPerf},
@@ -180,7 +177,7 @@ func (m *socketMod) connectFunctions() error {
 		}},
 		{&cn.setDefaultFamily, "setDefaultAutoSelectFamily", 1, func(c js.FunctionCall) (js.Value, error) {
 			v := c.Argument(0)
-			if _, err := cn.validateBoolean.Call(js.Value{}, v, m.str("value")); err != nil {
+			if _, err := nutil.Validate(m.r, nutil.ValidateBoolean, v, m.str("value")); err != nil {
 				return js.Value{}, err
 			}
 			cn.autoSelectFamily = v.ToBoolean()
@@ -191,7 +188,7 @@ func (m *socketMod) connectFunctions() error {
 		}},
 		{&cn.setDefaultAttemptTimeout, "setDefaultAutoSelectFamilyAttemptTimeout", 1, func(c js.FunctionCall) (js.Value, error) {
 			v := c.Argument(0)
-			if _, err := m.validateInt32.Call(js.Value{}, v, m.str("value"), r.Number(1)); err != nil {
+			if _, err := nutil.Validate(m.r, nutil.ValidateInt32, v, m.str("value"), r.Number(1)); err != nil {
 				return js.Value{}, err
 			}
 			f, err := v.ToNumber()
@@ -505,7 +502,7 @@ func (m *socketMod) connectJS(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if pipe {
-		if _, err := cn.validateString.Call(js.Value{}, path, m.str("options.path")); err != nil {
+		if _, err := nutil.Validate(m.r, nutil.ValidateString, path, m.str("options.path")); err != nil {
 			return js.Value{}, err
 		}
 		return this, m.scoped(this, cn.internalConnect, this, path)
@@ -544,7 +541,7 @@ func (m *socketMod) lookupAndConnect(self, options js.Value) error {
 	if err != nil {
 		return err
 	}
-	if _, err := cn.validateString.Call(js.Value{}, host, m.str("options.host")); err != nil {
+	if _, err := nutil.Validate(m.r, nutil.ValidateString, host, m.str("options.host")); err != nil {
 		return err
 	}
 	if localAddress.ToBoolean() {
@@ -557,7 +554,7 @@ func (m *socketMod) lookupAndConnect(self, options js.Value) error {
 		}
 	}
 	if localPort.ToBoolean() {
-		if _, err := m.validateNumber.Call(js.Value{}, localPort, m.str("options.localPort")); err != nil {
+		if _, err := nutil.Validate(m.r, nutil.ValidateNumber, localPort, m.str("options.localPort")); err != nil {
 			return err
 		}
 	}
@@ -569,7 +566,7 @@ func (m *socketMod) lookupAndConnect(self, options js.Value) error {
 			}
 			return m.throw(m.errInvalidArgType, m.str("options.port"), types, port)
 		}
-		if _, err := cn.validatePort.Call(js.Value{}, port); err != nil {
+		if _, err := nutil.Validate(m.r, nutil.ValidatePort, port); err != nil {
 			return err
 		}
 	}
@@ -579,14 +576,14 @@ func (m *socketMod) lookupAndConnect(self, options js.Value) error {
 	}
 	port = r.Number(float64(toInt32(p)))
 	if !autoSelect.IsNullish() {
-		if _, err := cn.validateBoolean.Call(js.Value{}, autoSelect, m.str("options.autoSelectFamily")); err != nil {
+		if _, err := nutil.Validate(m.r, nutil.ValidateBoolean, autoSelect, m.str("options.autoSelectFamily")); err != nil {
 			return err
 		}
 	} else {
 		autoSelect = r.Bool(cn.autoSelectFamily)
 	}
 	if !timeout.IsNullish() {
-		if _, err := m.validateInt32.Call(js.Value{}, timeout, m.str("options.autoSelectFamilyAttemptTimeout"), r.Number(1)); err != nil {
+		if _, err := nutil.Validate(m.r, nutil.ValidateInt32, timeout, m.str("options.autoSelectFamilyAttemptTimeout"), r.Number(1)); err != nil {
 			return err
 		}
 		if t, _ := timeout.ToNumber(); t < 10 {
@@ -613,7 +610,7 @@ func (m *socketMod) lookupAndConnect(self, options js.Value) error {
 	if lookup, err := options.GetProp(cn.k.lookup); err != nil {
 		return err
 	} else if !lookup.IsNullish() {
-		if _, err := cn.validateFunction.Call(js.Value{}, lookup, m.str("options.lookup")); err != nil {
+		if _, err := nutil.Validate(m.r, nutil.ValidateFunction, lookup, m.str("options.lookup")); err != nil {
 			return err
 		}
 	}
