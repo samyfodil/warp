@@ -360,3 +360,60 @@ func TestRawKinds(t *testing.T) {
 		t.Errorf("IsArray(Raw{}) = %v, %v", is, ok)
 	}
 }
+
+// HasOwnProperty answers where hasOwnProperty runs no code, as it does, and leaves the rest (ok
+// false) without running a getter or a trap.
+func TestRawHasOwnProperty(t *testing.T) {
+	r := newRT(t)
+	must(t)(r.RunString(`var sym = Symbol("s"), touched = 0;
+		var plain = { a: 1, [sym]: 2 };
+		var acc = { get g() { touched++; return 1; } };
+		var arr = [1, 2];
+		function fn() {}
+		class C { #p = 1; m() {} }
+		var inst = new C();
+		var proxy = new Proxy({ a: 1 }, { getOwnPropertyDescriptor() { touched++; } });
+		var keyObj = { toString() { touched++; return "a"; } };`))
+	type res struct{ has, ok bool }
+	cases := []struct {
+		o, key string
+		want   res
+	}{
+		{"plain", `"a"`, res{true, true}},
+		{"plain", `"b"`, res{false, true}},
+		{"plain", `"toString"`, res{false, true}},
+		{"plain", "sym", res{true, true}},
+		{"plain", `Symbol("s")`, res{false, true}},
+		{"acc", `"g"`, res{true, true}},
+		{"arr", `"length"`, res{true, true}},
+		{"arr", `"0"`, res{}},
+		{"fn", `"name"`, res{true, true}},
+		{"fn", `"prototype"`, res{true, true}},
+		{"inst", `"m"`, res{false, true}},
+		{"C.prototype", `"m"`, res{true, true}},
+		{"proxy", `"a"`, res{}},
+		{"plain", "1", res{}},
+		{"plain", "keyObj", res{}},
+		{"1", `"a"`, res{}},
+		{`"ab"`, `"length"`, res{}},
+		{"undefined", `"a"`, res{}},
+	}
+	for _, c := range cases {
+		o := must(t)(r.RunString(c.o)).Raw()
+		k := must(t)(r.RunString(c.key)).Raw()
+		has, ok := r.HasOwnProperty(o, k)
+		if got := (res{has, ok}); got != c.want {
+			t.Errorf("%s, %s: got %+v, want %+v", c.o, c.key, got, c.want)
+		}
+		if !ok {
+			continue
+		}
+		js := must(t)(r.RunString("Object.prototype.hasOwnProperty.call(" + c.o + ", " + c.key + ")")).ToBoolean()
+		if js != has {
+			t.Errorf("%s, %s: %v, JS says %v", c.o, c.key, has, js)
+		}
+	}
+	if n, _ := must(t)(r.RunString("touched")).ToInteger(); n != 0 {
+		t.Errorf("ran code %d times", n)
+	}
+}

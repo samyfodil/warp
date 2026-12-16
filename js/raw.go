@@ -76,6 +76,16 @@ func (r *Runtime) IsArray(x Raw) (is, ok bool) {
 	return is, err == nil
 }
 
+// HasOwnProperty is Object.prototype.hasOwnProperty.call(o, key) where answering it can run nothing
+// and throw nothing (ok): o an object that is no proxy and no module namespace, key a symbol or a
+// string. For any other, ok is false.
+func (r *Runtime) HasOwnProperty(o, key Raw) (has, ok bool) {
+	if r.faultErr != nil || !o.IsObject() || !key.ok {
+		return false, false
+	}
+	return r.vm.HasOwnPropertyQuiet(o.v, key.v)
+}
+
 // NumberRaw is the number f as a Raw.
 func NumberRaw(f float64) Raw { return Raw{v: value.Number(f), ok: true} }
 

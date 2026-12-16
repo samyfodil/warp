@@ -238,6 +238,31 @@ func (vm *VM) DefineOwnProperty(o, key value.Value, d PropertyDescriptor) error 
 // IsArray is Array.isArray(v): a proxy answers for its target, and a revoked one throws.
 func (vm *VM) IsArray(v value.Value) (bool, error) { return vm.isArray(v) }
 
+// HasOwnPropertyQuiet is Object.prototype.hasOwnProperty.call(o, key) where answering runs no code
+// and throws nothing (V8's JSReceiver::HasOwnProperty of a JSObject): o an object that is no proxy
+// and no module namespace, key a symbol or a string. ok is false for any other.
+func (vm *VM) HasOwnPropertyQuiet(o, key value.Value) (has, ok bool) {
+	if !o.IsObjectLike() {
+		return false, false
+	}
+	ref := o.Ref()
+	if _, _, proxy := vm.proxyParts(ref); proxy {
+		return false, false
+	}
+	if vm.readU32(ref, value.ObjFlagsOff)&(value.ObjModuleNamespace|value.ObjDeferredNamespace) != 0 {
+		return false, false
+	}
+	if key.IsSymbol() {
+		_, _, _, found := vm.ownEntry(ref, key.Ref())
+		return found, true
+	}
+	keyRef, name, ok := vm.internedHasKey(key)
+	if !ok {
+		return false, false
+	}
+	return vm.hasOwnPropRef(ref, keyRef, name), true
+}
+
 // IsArrayBufferView is ArrayBuffer.isView(v) (V8's Value::IsArrayBufferView).
 func (vm *VM) IsArrayBufferView(v value.Value) bool {
 	res, err := arrayBufferIsViewFn(vm, value.Undefined, []value.Value{v})
