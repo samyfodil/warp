@@ -196,7 +196,8 @@ func (p printer) visit(e ast.Expr) string {
 	case *ast.CondExpr, *ast.AwaitExpr, *ast.YieldExpr:
 		return strings.Repeat(intermediate, partsOf(n))
 	case *ast.OptChainExpr:
-		return p.visit(n.Expr)
+		// A chain in parentheses: V8 visits it without printing (VisitOptionalChain's Find).
+		return intermediate
 	case *ast.MemberExpr:
 		return p.member(n.Obj, n.Key, n.KeyExpr, n.Computed, n.Optional)
 	case *ast.SuperMemberExpr:
