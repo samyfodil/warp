@@ -15,6 +15,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
+	"github.com/samyfodil/warp/nodejs/modules"
 	"github.com/samyfodil/warp/nodejs/require"
 )
 
@@ -273,7 +274,11 @@ func (p *proc) build() error {
 	r.SetData(warningsKey{}, w)
 	p.ticks(b)
 	p.sourceMaps(b)
-	b.jsMethod("getBuiltinModule", "getBuiltinModule", 1, p.getBuiltinModule)
+	if b.err == nil {
+		var getBuiltin js.Value
+		getBuiltin, b.err = modules.GetBuiltinModule(r)
+		b.set("getBuiltinModule", getBuiltin)
+	}
 	p.mainThread(b)
 	p.ownProcessState(b)
 	if b.err != nil {
@@ -665,24 +670,6 @@ func (p *proc) sourceMaps(b *builder) {
 		_, err = p.call(c, "setSourceMapsSupport", val, opts)
 		return js.Value{}, err
 	})
-}
-
-// getBuiltinModule is process.getBuiltinModule(id): the builtin module id names, with or without the
-// node: scheme (a node:-only module needs it), else undefined.
-func (p *proc) getBuiltinModule(call js.FunctionCall) (js.Value, error) {
-	id := call.Argument(0)
-	if err := errors.ValidateString(p.r, id, "id"); err != nil {
-		return js.Value{}, err
-	}
-	name := id.String()
-	if bare, ok := strings.CutPrefix(name, "node:"); ok {
-		if !require.IsCoreModule(bare) && !require.IsCoreModule(name) {
-			return js.Value{}, nil
-		}
-	} else if !require.IsCoreModule(name) {
-		return js.Value{}, nil
-	}
-	return require.Require(p.r, name)
 }
 
 // mainThread is bootstrap/switches/is_main_thread.js: the debugger and profiler hooks and the stdio

@@ -1,0 +1,113 @@
+exports addBuiltinLibsToObject,assertBufferSource,constants,enableCompileCache,flushCompileCache,getBuiltinModule,getCjsConditions,getCompileCacheDir,initializeCjsConditions,loadBuiltinModule,makeRequireFunction,normalizeReferrerURL,stringify,stripBOM,toRealPath,hasStartedUserCJSExecution,setHasStartedUserCJSExecution,hasStartedUserESMExecution,setHasStartedUserESMExecution,urlToFilename
+shapes addBuiltinLibsToObject/2 prototype assertBufferSource/3 prototype object enableCompileCache/1 prototype flushCompileCache/0 getBuiltinModule/1 prototype getCjsConditions/0 prototype getCompileCacheDir/0 prototype initializeCjsConditions/0 prototype loadBuiltinModule/1 prototype makeRequireFunction/1 prototype normalizeReferrerURL/1 prototype stringify/1 prototype stripBOM/1 prototype toRealPath/1 prototype hasStartedUserCJSExecution/0 setHasStartedUserCJSExecution/0 hasStartedUserESMExecution/0 setHasStartedUserESMExecution/0 urlToFilename/1 prototype
+process.getBuiltinModule true true true true
+constants true null compileCacheStatus true null {"FAILED":0,"ENABLED":1,"ALREADY_ENABLED":2,"DISABLED":3}
+stripBOM ok "a" "a﻿" "" ""
+stripBOM number ok 5
+stripBOM object ok x 2
+stripBOM throws Error [undefined]: ts | Object.toString | Object.charCodeAt (<anonymous>) | Object.stripBOM (node:internal/modules/helpers:178:7) | <anonymous>
+stripBOM call ok y
+cjs conditions ok false false require,node,node-addons,module-sync true
+cjs conditions again ok undefined false require,node,node-addons,module-sync
+loadBuiltinModule fs ok fs fs.js true undefined true
+loadBuiltinModule node:fs ok undefined
+loadBuiltinModule nope ok undefined
+loadBuiltinModule 5 ok undefined
+loadBuiltinModule util ok util
+loadBuiltinModule node:util ok undefined
+getBuiltinModule fs ok true
+getBuiltinModule node:fs ok true
+getBuiltinModule util ok true
+getBuiltinModule nope ok undefined
+getBuiltinModule node:nope ok undefined
+getBuiltinModule node: ok undefined
+getBuiltinModule number TypeError [ERR_INVALID_ARG_TYPE]: The "id" argument must be of type string. Received type number (5) | Object.getBuiltinModule (node:internal/modules/helpers:308:3) | <anonymous>
+process.getBuiltinModule number TypeError [ERR_INVALID_ARG_TYPE]: The "id" argument must be of type string. Received type number (5) | process.getBuiltinModule (node:internal/modules/helpers:308:3) | <anonymous>
+getBuiltinModule toString TypeError [ERR_INVALID_ARG_TYPE]: The "id" argument must be of type string. Received an instance of Object | Object.getBuiltinModule (node:internal/modules/helpers:308:3) | <anonymous>
+require require/1 prototype length:number001 name:string001 prototype:object100 resolve:function111 main:object111 extensions:object111 cache:object111
+require.resolve resolve/2 prototype length:number001 name:string001 prototype:object100 paths:function111
+require.resolve.paths paths/1 prototype length:number001 name:string001 prototype:object100
+require props true true true false false
+require fs ok true
+require new ok true
+require.resolve fs ok fs
+require.resolve paths ok null
+require.resolve.paths rel ok <cwd>\x
+require.resolve number TypeError [ERR_INVALID_ARG_TYPE]: The "request" argument must be of type string. Received type number (5) | require.resolve (node:internal/modules/helpers:144:5) | <anonymous>
+require.resolve.paths number TypeError [ERR_INVALID_ARG_TYPE]: The "request" argument must be of type string. Received type number (5) | resolve.paths (node:internal/modules/helpers:155:5) | <anonymous>
+require.resolve missing Error [MODULE_NOT_FOUND]: Cannot find module './nope'
+Require stack:
+- <cwd>\x\y.js | Module._resolveFilename (node:internal/modules/cjs/loader:1405:15) | require.resolve (node:internal/modules/helpers:145:19) | <anonymous>
+require.resolve options ok fs
+require missing Error [MODULE_NOT_FOUND]: Cannot find module './nope'
+Require stack:
+- <cwd>\x\y.js | Module._resolveFilename (node:internal/modules/cjs/loader:1405:15) | defaultResolveImpl (node:internal/modules/cjs/loader:1061:19) | resolveForCJSWithHooks (node:internal/modules/cjs/loader:1066:22) | Module._load (node:internal/modules/cjs/loader:1215:37) | TracingChannel.traceSync (node:diagnostics_channel:322:14) | wrapModuleLoad (node:internal/modules/cjs/loader:235:24) | Module.require (node:internal/modules/cjs/loader:1491:12) | require (node:internal/modules/helpers:135:16) | <anonymous>
+require patched ok true q mod.require | require (node:internal/modules/helpers:135:16) | <anonymous>
+require.resolve patched ok true 4 true false Module._resolveFilename | require.resolve (node:internal/modules/helpers:145:19) | <anonymous>
+require.resolve.paths patched ok true 2 true Module._resolveLookupPaths | resolve.paths (node:internal/modules/helpers:156:19) | <anonymous>
+makeRequireFunction object TypeError [ERR_INVALID_ARG_TYPE]: The "mod" argument must be an instance of Module. Received an instance of Object | Object.makeRequireFunction (node:internal/modules/helpers:131:11) | <anonymous>
+makeRequireFunction subclass ok require/1 prototype
+makeRequireFunction main ok true
+addBuiltinLibsToObject ok true false false 1 function false true function false true false 7 true
+addBuiltinLibsToObject names ok true true true
+addBuiltinLibsToObject frozen ok true
+normalizeReferrerURL null ok undefined
+normalizeReferrerURL undefined ok undefined
+normalizeReferrerURL <cwd>\a.js ok file://<cwd>/a.js
+normalizeReferrerURL file://x ok file://x
+normalizeReferrerURL http://a/b ok http://a/b
+normalizeReferrerURL rel ok undefined
+normalizeReferrerURL node:fs ok node:fs
+normalizeReferrerURL  ok undefined
+normalizeReferrerURL number Error [ERR_INTERNAL_ASSERTION]: Unreachable code reached by 5
+This is caused by either a bug in Node.js or incorrect usage of Node.js internals.
+Please open an issue with this stack trace at https://github.com/nodejs/node/issues
+ | assert.fail (node:internal/assert:17:9) | Object.normalizeReferrerURL (node:internal/modules/helpers:274:10) | <anonymous>
+normalizeReferrerURL object Error [ERR_INTERNAL_ASSERTION]: Unreachable code reached by { toString: [Function: toString] }
+This is caused by either a bug in Node.js or incorrect usage of Node.js internals.
+Please open an issue with this stack trace at https://github.com/nodejs/node/issues
+ | assert.fail (node:internal/assert:17:9) | Object.normalizeReferrerURL (node:internal/modules/helpers:274:10) | <anonymous>
+urlToFilename undefined ok undefined
+urlToFilename  ok 
+urlToFilename http://x ok http://x
+urlToFilename 5 ok 5
+urlToFilename file:///a/b TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute | getPathFromURLWin32 (node:internal/url:1480:11) | fileURLToPath (node:internal/url:1511:35) | Object.urlToFilename (node:internal/modules/helpers:283:12) | <anonymous>
+urlToFilename host ok \\host\a
+urlToFilename object TypeError [ERR_INVALID_ARG_TYPE]: The "path" argument must be of type string or an instance of URL. Received an instance of Object | fileURLToPath (node:internal/url:1508:11) | Object.urlToFilename (node:internal/modules/helpers:283:12) | <anonymous>
+urlToFilename object throws Error [undefined]: ts | Object.toString | Object.startsWith (<anonymous>) | Object.urlToFilename (node:internal/modules/helpers:282:14) | <anonymous>
+assertBufferSource string TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected array buffer, or typed array to be returned for the "source" from the "load" hook but got type string ('s'). | Object.assertBufferSource (node:internal/modules/helpers:340:9) | <anonymous>
+assertBufferSource string string ok ok undefined
+assertBufferSource u8 ok undefined
+assertBufferSource u8 string ok ok undefined
+assertBufferSource ab ok undefined
+assertBufferSource ab string ok ok undefined
+assertBufferSource sab ok undefined
+assertBufferSource sab string ok ok undefined
+assertBufferSource dv ok undefined
+assertBufferSource dv string ok ok undefined
+assertBufferSource number TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected array buffer, or typed array to be returned for the "source" from the "load" hook but got type number (5). | Object.assertBufferSource (node:internal/modules/helpers:340:9) | <anonymous>
+assertBufferSource number string ok TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected string, array buffer, or typed array to be returned for the "source" from the "resolve" hook but got type number (5). | Object.assertBufferSource (node:internal/modules/helpers:340:9) | <anonymous>
+assertBufferSource null TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected array buffer, or typed array to be returned for the "source" from the "load" hook but got null. | Object.assertBufferSource (node:internal/modules/helpers:340:9) | <anonymous>
+assertBufferSource null string ok TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected string, array buffer, or typed array to be returned for the "source" from the "resolve" hook but got null. | Object.assertBufferSource (node:internal/modules/helpers:340:9) | <anonymous>
+assertBufferSource object TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected array buffer, or typed array to be returned for the "source" from the "load" hook but got an instance of Object. | Object.assertBufferSource (node:internal/modules/helpers:340:9) | <anonymous>
+assertBufferSource object string ok TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected string, array buffer, or typed array to be returned for the "source" from the "resolve" hook but got an instance of Object. | Object.assertBufferSource (node:internal/modules/helpers:340:9) | <anonymous>
+assertBufferSource buffer ok undefined
+assertBufferSource buffer string ok ok undefined
+stringify string ok abc
+stringify bom ok "hé"
+stringify invalid ok "a��b�"
+stringify ab ok ok
+stringify number TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected array buffer, or typed array to be returned for the "source" from the "load" hook but got type number (5). | assertBufferSource (node:internal/modules/helpers:340:9) | Object.stringify (node:internal/modules/helpers:357:3) | <anonymous>
+toRealPath ok <cwd>
+toRealPath rel ok <cwd>
+toRealPath missing Error [ENOENT]: ENOENT: no such file or directory, lstat '<cwd>\nope' | Object.realpathSync (node:fs:2788:29) | Object.toRealPath (node:internal/modules/helpers:61:13) | <anonymous>
+toRealPath number Error [ENOENT]: ENOENT: no such file or directory, lstat '<cwd>\5' | Object.realpathSync (node:fs:2788:29) | Object.toRealPath (node:internal/modules/helpers:61:13) | <anonymous>
+toRealPath patched ok true p true 0 Symbol(realpathCacheKey) [object Map]
+flushCompileCache function flushCompileCache/0
+getCompileCacheDir ok undefined
+enableCompileCache number TypeError [ERR_INVALID_ARG_TYPE]: cacheDir should be a string | Object.enableCompileCache (node:internal/modules/helpers:375:24) | <anonymous>
+enableCompileCache ok status,directory 1 <tmp>\cc
+enableCompileCache again ok status,directory 2 true
+getCompileCacheDir enabled ok true
+started ok true false
+started esm ok true true
