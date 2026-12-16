@@ -27,6 +27,14 @@ func TestMethodCallSites(t *testing.T) {
 	checkNodeFixture(t, "method_call_sites")
 }
 
+// TestMemberReadSites checks where a member read that throws reports itself, against node: at the
+// property name until the chain has a call or a `?.`, at the `.` or `?.` after.
+//
+// Ablate: in parseDotMember, keep the name's position when called.
+func TestMemberReadSites(t *testing.T) {
+	checkNodeFixture(t, "member_read_sites")
+}
+
 // TestTDZPositions checks the message and frame of a binding read or written in its dead zone, of
 // `this` before super() and of a derived constructor's return, against node.
 func TestTDZPositions(t *testing.T) {
