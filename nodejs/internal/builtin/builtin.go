@@ -430,6 +430,29 @@ func Require(r *js.Runtime, id string) (js.Value, error) {
 	return r.Call(s.require, js.Value{}, n)
 }
 
+// DefineLazyProperties is node's DefineLazyProperties (internalBinding('util')): on target, a lazy
+// data property per key (V8's SetLazyDataProperty) whose value, on first read, is the builtin
+// module id's exports[key].
+func DefineLazyProperties(r *js.Runtime, target, id js.Value, keys []js.Value, enumerable bool) error {
+	s, err := get(r)
+	if err != nil {
+		return err
+	}
+	for _, key := range keys {
+		err := target.SetLazyDataProperty(key, func() (js.Value, error) {
+			mod, err := r.Call(s.require, js.Value{}, id)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return mod.GetKey(key)
+		}, enumerable)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func init() {
 	require.SourceMapsEnabled = func(r *js.Runtime) bool { return ErrorHooksOf(r).SourceMapsEnabled }
 	buffer.Builtin.PrivateSymbol = PrivateSymbol
