@@ -609,6 +609,8 @@ func (vm *VM) defineOwnDesc(objRef, keyRef uint32, name string, d descFields) (b
 	var mappedIdx uint32
 	if mappedBox != 0 {
 		mappedIdx, _ = canonicalIndexString(vm.mem.ReadString(keyRef))
+	} else if ok, done, err := vm.defineAbsent(objRef, keyRef, d); done {
+		return ok, err
 	}
 	// Reject an illegal redefine of an existing non-configurable property → false (Object throws).
 	if rerr := vm.validateRedefine(objRef, keyRef, d); rerr != nil {
@@ -690,6 +692,47 @@ func (vm *VM) defineOwnDesc(objRef, keyRef uint32, name string, d descFields) (b
 		vm.argUnmap(objRef, mappedIdx)
 	}
 	return true, nil
+}
+
+// defineAbsent is the ordinary [[DefineOwnProperty]] of a key objRef has no own entry for (and no
+// String exotic index): the object extensible, a new property with the descriptor's attributes, the
+// absent ones false (ValidateAndApplyPropertyDescriptor step 2). One lookup answers what the
+// redefine checks, the legacy and extensibility probes and the define would each look up again.
+// done is false for a key objRef has, which the full path defines.
+func (vm *VM) defineAbsent(objRef, keyRef uint32, d descFields) (ok, done bool, err error) {
+	if _, _, _, found := vm.ownEntry(objRef, keyRef); found {
+		return false, false, nil
+	}
+	if _, isStrIdx := vm.boxedStringIndexValue(objRef, keyRef); isStrIdx {
+		return false, false, nil
+	}
+	if !vm.isExtensible(objRef) {
+		return false, true, nil
+	}
+	flags := applyAttrBool(d.hasEnum, d.enumerable, 0, value.PropEnumerable)
+	flags = applyAttrBool(d.hasConfig, d.configurable, flags, value.PropConfigurable)
+	if d.hasGet || d.hasSet {
+		getter, setter := value.Undefined, value.Undefined
+		if d.hasGet {
+			getter = d.getter
+		}
+		if d.hasSet {
+			setter = d.setter
+		}
+		if err := vm.defineAccessor(objRef, keyRef, getter, setter, flags); err != nil {
+			return false, true, err
+		}
+		return true, true, nil
+	}
+	val := value.Undefined
+	if d.hasValue {
+		val = d.value
+	}
+	flags = applyAttrBool(d.hasWritable, d.writable, flags, value.PropWritable)
+	if err := vm.appendProp(objRef, keyRef, val, flags); err != nil {
+		return false, true, err
+	}
+	return true, true, nil
 }
 
 // namespaceStringDefine applies the Module Namespace [[DefineOwnProperty]] rule for a string key: a
