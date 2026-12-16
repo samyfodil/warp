@@ -150,3 +150,97 @@ show('assert deepStrictEqual types', () => msg(() => assert.deepStrictEqual([1, 
 show('assert notDeepStrictEqual', () => msg(() => assert.notDeepStrictEqual({ a: 1 }, { a: 1 })));
 show('assert partial', () => msg(() => assert.partialDeepStrictEqual?.({ a: 1, b: 2 }, { a: 1, b: 3 })));
 show('assert equal', () => msg(() => assert.equal(1, 2)));
+
+// Review findings: odd lengths, the throwing ArrayIsArray, [[Set]] versus literals, observable
+// String.prototype.trimEnd, color reads, frame columns, ToPrimitive in comma mode.
+const J = (v) => JSON.stringify(v);
+show('myers length -1', () => J(myers.myersDiff({ length: -1 }, [])));
+show('myers length Infinity', () => J(myers.myersDiff({ length: Infinity }, [])));
+show('myers length NaN', () => J(myers.myersDiff({ length: NaN }, [])));
+show('myers length 1.5', () => J(myers.myersDiff({ length: 1.5, 0: 'a', 1: 'b' }, ['a', 'b'])));
+show('myers length 1.5 equal', () => J(myers.myersDiff({ length: 1.5, 0: 'a', 1: 'b' }, ['a', 'b', 'c'])));
+show('myers length 2.5 and 0.5', () => J(myers.myersDiff({ length: 2.5, 0: 'a', 1: 'b' }, { length: 0.5, 0: 'a' })));
+show('myers length 1.2 and 0.8', () => J(myers.myersDiff({ length: 1.2, 0: 'a' }, { length: 0.8, 0: 'b' })));
+show('myers empty arrays', () => J(myers.myersDiff([], [])));
+show('myers empty strings', () => J(myers.myersDiff('', '')));
+{
+  const revoked = Proxy.revocable([], {});
+  revoked.revoke();
+  show('diff revoked actual', () => diff(revoked.proxy, ['b']));
+  show('diff revoked expected', () => diff(['b'], revoked.proxy));
+  show('myers after revoked', () => J(myers.myersDiff([Symbol()], ['b'], true)));
+}
+{
+  const log = [];
+  Object.defineProperty(Object.prototype, 'message', { configurable: true, set(v) { log.push('set message'); } });
+  show('print literal result', () => Object.keys(myers.printMyersDiff([[0, 'a']])).join() + ' ' + log.join());
+  delete Object.prototype.message;
+}
+{
+  const orig = String.prototype.trimEnd;
+  const log = [];
+  String.prototype.trimEnd = function () { log.push('trimEnd'); return 'TRIM'; };
+  show('print trimEnd', () => J(myers.printMyersDiff([[0, 'a']]).message) + ' ' + log.join());
+  String.prototype.trimEnd = function () { return { toString() { return 'OBJ'; } }; };
+  show('print trimEnd object', () => J(myers.printMyersDiff([[0, 'a']]).message));
+  String.prototype.trimEnd = function () { throw new Error('te'); };
+  show('print trimEnd throws', () => myers.printMyersDiff([[0, 'a']]));
+  String.prototype.trimEnd = orig;
+}
+{
+  const colors = globalThis.internalColors ?? require('internal/util/colors');
+  const real = {};
+  for (const k of ['white', 'green', 'red', 'blue', 'gray', 'hasColors']) real[k] = Object.getOwnPropertyDescriptor(colors, k);
+  const log = [];
+  const watch = (k) => Object.defineProperty(colors, k, { configurable: true, get() { log.push(`c.${k}`); return real[k].value ?? real[k].get?.call(this); } });
+  for (const k of ['white', 'green', 'red', 'blue', 'gray', 'hasColors']) watch(k);
+  show('printSimple color reads', () => { log.length = 0; myers.printSimpleMyersDiff([[1, 'a'], [-1, 'b'], [0, 'c']]); return log.join(); });
+  show('print color reads', () => { log.length = 0; myers.printMyersDiff([[1, 'a'], [-1, 'b'], [0, 'c']]); return log.join(); });
+  show('print partial color reads', () => { log.length = 0; myers.printMyersDiff([[1, 'a']], 'partialDeepStrictEqual'); return log.join(); });
+  for (const k of ['white', 'green', 'red', 'blue', 'gray', 'hasColors']) {
+    Object.defineProperty(colors, k, { configurable: true, get() { throw new Error(`get ${k}`); } });
+    show(`printSimple throwing ${k}`, () => myers.printSimpleMyersDiff([[1, 'a'], [-1, 'b'], [0, 'c']]));
+    show(`print throwing ${k}`, () => myers.printMyersDiff([[1, 'a'], [-1, 'b'], [0, 'c']], 'partialDeepStrictEqual'));
+    show(`print throwing ${k} 2`, () => myers.printMyersDiff(mkd(12, [3, 4, 5]), 'x'));
+    watch(k);
+  }
+  for (const k of ['white', 'green', 'red', 'blue', 'gray', 'hasColors']) Object.defineProperty(colors, k, real[k]);
+}
+{
+  const trap = (name) => new Proxy([[0, 'a'], [0, 'b'], [1, 'c']], { get(t, k, r) { if (k === name) throw new Error(`trap ${name}`); return Reflect.get(t, k, r); } });
+  show('print diff.length', () => myers.printMyersDiff(trap('length')));
+  show('print diff[1]', () => myers.printMyersDiff(trap('1')));
+  show('print diff[0]', () => myers.printMyersDiff(trap('0')));
+  const inner = (idx, key) => [[0, 'a'], [0, 'b'], [0, 'c']].map((p, i) => (i === idx ? new Proxy(p, { get(t, k, r) { if (k === key) throw new Error(`inner ${key}`); return Reflect.get(t, k, r); } }) : p));
+  show('print pair [0]', () => myers.printMyersDiff(inner(1, '0')));
+  show('print pair [1]', () => myers.printMyersDiff(inner(1, '1')));
+  show('print prev pair [0]', () => myers.printMyersDiff(inner(2, '0')));
+  show('printSimple pair [0]', () => myers.printSimpleMyersDiff(inner(1, '0')));
+  show('printSimple pair [1]', () => myers.printSimpleMyersDiff(inner(1, '1')));
+  const run = (n) => mkd(n, [n >> 1]).map((p, i) => p);
+  for (const [n, back] of [[8, 1], [9, 2], [12, 1]]) {
+    const d = mkd(n, [0]);
+    show(`collapse n=${n} throwing [1]`, () => {
+      const p = d.map((x) => new Proxy(x, { get(t, k, r) { if (k === '1') throw new Error('collapse'); return Reflect.get(t, k, r); } }));
+      return myers.printMyersDiff(p);
+    });
+  }
+  show('print null pair', () => myers.printMyersDiff([[0, 'a'], null, [0, 'c'], [0, 'd'], [0, 'e'], [0, 'f'], [0, 'g'], [0, 'h'], [1, 'z']]));
+}
+show('myers comma valueOf', () => J(myers.myersDiff([{ valueOf() { return 1; }, toString() { return 'x'; } }], ['1,'], true)));
+show('myers comma toPrimitive', () => J(myers.myersDiff(['1,'], [{ [Symbol.toPrimitive](h) { return h === 'default' ? '1' : 'x'; } }], true)));
+show('myers comma symbol', () => J(myers.myersDiff([Symbol()], ['b'], true)));
+{
+  const own = (self, k, v) => Object.defineProperty(self, k, { value: v, writable: true, configurable: true, enumerable: true });
+  let n0 = 0;
+  let n1 = 0;
+  Object.defineProperty(Array.prototype, '0', { configurable: true, set(v) { n0++; own(this, '0', v); } });
+  Object.defineProperty(Array.prototype, '1', { configurable: true, set(v) { n1++; own(this, '1', v); } });
+  show('myers array prototype setters', () => J(myers.myersDiff('a', 'b')) + ` ${n0} ${n1}`);
+  n0 = n1 = 0;
+  show('myers array prototype setters eq', () => J(myers.myersDiff('ab', 'ab')) + ` ${n0} ${n1}`);
+  n0 = n1 = 0;
+  show('myers array prototype setters arrays', () => J(myers.myersDiff(['a', 'c'], ['a', 'b', 'c'])) + ` ${n0} ${n1}`);
+  delete Array.prototype['0'];
+  delete Array.prototype['1'];
+}

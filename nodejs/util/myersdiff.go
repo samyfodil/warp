@@ -1,6 +1,8 @@
 package util
 
 import (
+	"encoding/binary"
+	"math"
 	"unicode/utf16"
 
 	"github.com/samyfodil/warp/js"
@@ -23,6 +25,7 @@ type myersMod struct {
 	u      *internalUtil
 	sites  map[siteKey]js.FrameSite
 	colors js.Value
+	int32  js.Value
 
 	myersDiffFn, backtrackFn, areLinesEqualFn, printFn, printSimpleFn js.Value
 }
@@ -48,7 +51,11 @@ func loadMyersDiff(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	m := &myersMod{r: r, u: u, sites: map[siteKey]js.FrameSite{}, colors: colors.Keep()}
+	int32, err := u.primordial("Int32Array")
+	if err != nil {
+		return err
+	}
+	m := &myersMod{r: r, u: u, sites: map[siteKey]js.FrameSite{}, colors: colors.Keep(), int32: int32.Keep()}
 	defs := []struct {
 		dst    *js.Value
 		name   string
@@ -99,15 +106,18 @@ type lines struct {
 	v     js.Value
 	units []uint16
 	str   bool
-	n     int
+	n     float64
 }
 
-// get is v[i].
-func (m *myersMod) get(l *lines, i int) (js.Value, error) {
+// get is v[f].
+func (m *myersMod) get(l *lines, f float64) (js.Value, error) {
 	if l.str {
-		return m.r.StringFromUnits(l.units[i : i+1])
+		if f != math.Floor(f) || f < 0 || f >= l.n {
+			return js.Value{}, nil
+		}
+		return m.r.StringFromUnits(l.units[int(f) : int(f)+1])
 	}
-	return l.v.GetIndex(int64(i))
+	return l.v.GetKey(m.r.Number(f))
 }
 
 // areLinesEqual is the JS function of that name.
@@ -140,18 +150,22 @@ func (m *myersMod) areLinesEqual(a, b js.Value, check bool) (bool, error) {
 	return eq, err
 }
 
-// plusComma is v + ','.
+// plusComma is v + ',': v through ToPrimitive, then its string joined with the comma.
 func (m *myersMod) plusComma(v js.Value) (js.Value, error) {
-	if !v.IsString() {
-		s, err := v.ToString()
+	p, err := m.r.ToPrimitive(v)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if !p.IsString() {
+		s, err := p.ToString()
 		if err != nil {
 			return js.Value{}, err
 		}
-		if v, err = m.r.ToValue(s); err != nil {
+		if p, err = m.r.ToValue(s); err != nil {
 			return js.Value{}, err
 		}
 	}
-	return m.r.Concat(v, m.u.str(","))
+	return m.r.Concat(p, m.u.str(","))
 }
 
 // input reads the length of v, at line and column.
@@ -162,7 +176,7 @@ func (m *myersMod) input(name string, v js.Value, line, col int) (*lines, error)
 		if err != nil {
 			return nil, err
 		}
-		l.str, l.units, l.n = true, units, len(units)
+		l.str, l.units, l.n = true, units, float64(len(units))
 		return l, nil
 	}
 	m.at(name, line, col)
@@ -173,12 +187,30 @@ func (m *myersMod) input(name string, v js.Value, line, col int) (*lines, error)
 	if err != nil {
 		return nil, err
 	}
-	f, err := n.ToNumber()
-	if err != nil {
+	if l.n, err = n.ToNumber(); err != nil {
 		return nil, err
 	}
-	l.n = int(f)
 	return l, nil
+}
+
+// snapshot is new Int32Array(v), pushed on the trace array.
+func (m *myersMod) snapshot(trace js.Value, v []int32) (js.Value, error) {
+	data := make([]byte, 4*len(v))
+	for i, x := range v {
+		binary.LittleEndian.PutUint32(data[4*i:], uint32(x))
+	}
+	buf, err := m.r.NewArrayBuffer(data)
+	if err != nil {
+		return js.Value{}, err
+	}
+	m.at("myersDiff", 36, 31)
+	arr, err := m.r.New(m.int32, buf)
+	if err != nil {
+		return js.Value{}, err
+	}
+	m.at("myersDiff", 36, 5)
+	_, err = m.u.callPrimordial("ArrayPrototypePush", trace, arr)
+	return arr, err
 }
 
 // myersDiff is the function of that name: the edit script from actual to expected as pairs of an
@@ -198,14 +230,37 @@ func (m *myersMod) myersDiff(this, actual, expected, checkArg js.Value) (js.Valu
 		if err != nil {
 			return js.Value{}, err
 		}
-		max := a.n + e.n
-		if max == 0 {
+		fmax := a.n + e.n
+		m.at(name, 32, 13)
+		if _, err := m.r.New(m.int32, m.r.Number(2*fmax+1)); err != nil {
+			return js.Value{}, err
+		}
+		trace, err := m.r.NewArray()
+		if err != nil {
+			return js.Value{}, err
+		}
+		if fmax != math.Floor(fmax) || fmax < 0 {
+			// No integer index is ever read or written, so no level finishes.
+			v := make([]int32, max(int(2*fmax+1), 0))
+			for d := 0; float64(d) <= fmax; d++ {
+				if _, err := m.snapshot(trace, v); err != nil {
+					return js.Value{}, err
+				}
+			}
 			return js.Value{}, nil
 		}
+		max := int(fmax)
 		v := make([]int32, 2*max+1)
-		var trace [][]int32
+		var snaps []js.Value
 		for d := 0; d <= max; d++ {
-			trace = append(trace, append([]int32(nil), v[max-d:max+d+1]...))
+			s, err := m.snapshot(trace, v)
+			if err != nil {
+				return js.Value{}, err
+			}
+			snaps = append(snaps, s)
+			if max == 0 {
+				break
+			}
 			for k := -d; k <= d; k += 2 {
 				off := k + max
 				var x int
@@ -215,7 +270,7 @@ func (m *myersMod) myersDiff(this, actual, expected, checkArg js.Value) (js.Valu
 					x = int(v[off-1]) + 1
 				}
 				y := x - k
-				for x < a.n && y < e.n {
+				for float64(x) < a.n && float64(y) < e.n {
 					eq, err := m.equalAt(a, e, x, y, check)
 					if err != nil {
 						return js.Value{}, err
@@ -227,8 +282,8 @@ func (m *myersMod) myersDiff(this, actual, expected, checkArg js.Value) (js.Valu
 					y++
 				}
 				v[off] = int32(x)
-				if x >= a.n && y >= e.n {
-					return m.backtrack(trace, a, e, check)
+				if float64(x) >= a.n && float64(y) >= e.n {
+					return m.backtrack(snaps, a, e, check)
 				}
 			}
 		}
@@ -244,14 +299,14 @@ func (m *myersMod) equalAt(a, e *lines, x, y int, check bool) (bool, error) {
 	if !a.str {
 		m.at("myersDiff", 50, 29)
 	}
-	av, err := m.get(a, x)
+	av, err := m.get(a, float64(x))
 	if err != nil {
 		return false, err
 	}
 	if !e.str {
 		m.at("myersDiff", 50, 42)
 	}
-	ev, err := m.get(e, y)
+	ev, err := m.get(e, float64(y))
 	if err != nil {
 		return false, err
 	}
@@ -259,16 +314,17 @@ func (m *myersMod) equalAt(a, e *lines, x, y int, check bool) (bool, error) {
 	return m.areLinesEqual(av, ev, check)
 }
 
-// level is v[k] of trace level d, zero outside the saved band.
-func level(t []int32, d, k int) int {
-	if k < -d || k > d {
-		return 0
+// levelAt is t[f] of a trace level as a number, NaN for undefined.
+func (m *myersMod) levelAt(t js.Value, f float64) (float64, error) {
+	x, err := t.GetKey(m.r.Number(f))
+	if err != nil || x.IsUndefined() {
+		return math.NaN(), err
 	}
-	return int(t[k+d])
+	return x.ToNumber()
 }
 
 // backtrack is the function of that name: the pairs of the shortest path the trace records.
-func (m *myersMod) backtrack(trace [][]int32, a, e *lines, check bool) (js.Value, error) {
+func (m *myersMod) backtrack(trace []js.Value, a, e *lines, check bool) (js.Value, error) {
 	const name = "backtrack"
 	return m.u.inV(m.site(name, 65, 1), js.Value{}, m.backtrackFn, func() (js.Value, error) {
 		la, err := m.input(name, a.v, 66, 31)
@@ -279,23 +335,48 @@ func (m *myersMod) backtrack(trace [][]int32, a, e *lines, check bool) (js.Value
 		if err != nil {
 			return js.Value{}, err
 		}
+		max := la.n + le.n
 		x, y := la.n, le.n
-		var items []js.Value
-		push := func(op int, value js.Value) error {
+		result, err := m.r.NewArray()
+		if err != nil {
+			return js.Value{}, err
+		}
+		push := func(line, col, op int, value js.Value) error {
 			p, err := m.r.NewArray(m.r.Number(float64(op)), value)
-			items = append(items, p)
+			if err != nil {
+				return err
+			}
+			m.at(name, line, col)
+			_, err = m.u.callPrimordial("ArrayPrototypePush", result, p)
 			return err
 		}
 		for d := len(trace) - 1; d >= 0; d-- {
 			t := trace[d]
+			fd := float64(d)
 			k := x - y
-			var prevK int
-			if k == -d || (k != d && level(t, d, k-1) < level(t, d, k+1)) {
+			off := k + max
+			var prevK float64
+			cond := k == -fd
+			if !cond && k != fd {
+				lo, err := m.levelAt(t, off-1)
+				if err != nil {
+					return js.Value{}, err
+				}
+				hi, err := m.levelAt(t, off+1)
+				if err != nil {
+					return js.Value{}, err
+				}
+				cond = lo < hi
+			}
+			if cond {
 				prevK = k + 1
 			} else {
 				prevK = k - 1
 			}
-			prevX := level(t, d, prevK)
+			prevX, err := m.levelAt(t, prevK+max)
+			if err != nil {
+				return js.Value{}, err
+			}
 			prevY := prevX - prevK
 			for x > prevX && y > prevY {
 				m.at(name, 93, 32)
@@ -317,7 +398,7 @@ func (m *myersMod) backtrack(trace [][]int32, a, e *lines, check bool) (js.Value
 						}
 					}
 				}
-				if err := push(0, value); err != nil {
+				if err := push(95, 7, 0, value); err != nil {
 					return js.Value{}, err
 				}
 				x--
@@ -331,7 +412,7 @@ func (m *myersMod) backtrack(trace [][]int32, a, e *lines, check bool) (js.Value
 					if err != nil {
 						return js.Value{}, err
 					}
-					if err := push(1, v); err != nil {
+					if err := push(102, 9, 1, v); err != nil {
 						return js.Value{}, err
 					}
 				} else {
@@ -341,13 +422,13 @@ func (m *myersMod) backtrack(trace [][]int32, a, e *lines, check bool) (js.Value
 					if err != nil {
 						return js.Value{}, err
 					}
-					if err := push(-1, v); err != nil {
+					if err := push(104, 9, -1, v); err != nil {
 						return js.Value{}, err
 					}
 				}
 			}
 		}
-		return m.r.NewArray(items...)
+		return result, nil
 	})
 }
 
@@ -380,6 +461,7 @@ func (b *msg) lit(s string) { b.units = append(b.units, utf16.Encode([]rune(s)).
 
 // color appends `${colors.key}`.
 func (b *msg) color(line, col int, key string) error {
+	b.m.at(b.name, line, col+7)
 	c, err := b.m.colors.Get(key)
 	if err != nil {
 		return err
@@ -399,9 +481,11 @@ func (m *myersMod) destructure(name string, diff js.Value, i int64, line, col in
 		err = m.r.ThrowTypeError("Cannot destructure property '0' of 'diff[diffIdx]' as it is %s.", e.String())
 		return
 	}
+	m.at(name, line, 16)
 	if op, err = e.GetIndex(0); err != nil {
 		return
 	}
+	m.at(name, line, 30)
 	value, err = e.GetIndex(1)
 	return
 }
@@ -434,13 +518,18 @@ func (m *myersMod) printSimple(this, diff js.Value) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			key := "white"
-			if op.StrictEquals(m.r.Number(1)) {
-				key = "green"
-			} else if op.StrictEquals(m.r.Number(-1)) {
-				key = "red"
+			m.at(name, 117, 24)
+			color, err := m.colors.Get("white")
+			if err != nil {
+				return js.Value{}, err
 			}
-			color, err := m.colors.Get(key)
+			if op.StrictEquals(m.r.Number(1)) {
+				m.at(name, 120, 22)
+				color, err = m.colors.Get("green")
+			} else if op.StrictEquals(m.r.Number(-1)) {
+				m.at(name, 122, 22)
+				color, err = m.colors.Get("red")
+			}
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -461,26 +550,18 @@ func (m *myersMod) printSimple(this, diff js.Value) (js.Value, error) {
 	})
 }
 
-// pairAt is diff[i][k], read at line and column.
-func (m *myersMod) pairAt(name string, diff js.Value, i int64, k int, line, col int) (js.Value, error) {
+// pairAt is diff[i][k], its two keyed reads at line and the columns col and col2.
+func (m *myersMod) pairAt(name string, diff js.Value, i int64, k int, line, col, col2 int) (js.Value, error) {
 	m.at(name, line, col)
 	e, err := diff.GetIndex(i)
 	if err != nil {
 		return js.Value{}, err
 	}
+	m.at(name, line, col2)
 	if e.IsNullish() {
 		return js.Value{}, m.r.ThrowTypeError("Cannot read properties of %s (reading '%d')", e.String(), k)
 	}
 	return e.GetIndex(int64(k))
-}
-
-// isSpace is whether r is JS whitespace or a line terminator, which trimEnd removes.
-func isSpace(r uint16) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200a
 }
 
 // print is printMyersDiff: the diff as lines, long runs of unchanged lines collapsed, and whether any
@@ -503,12 +584,12 @@ func (m *myersMod) print(this, diff, operator js.Value) (js.Value, error) {
 			}
 			prev := js.Value{}
 			hasPrev := false
-			cur, err := m.length(name, diff, 138, 41)
+			cur, err := m.length(name, diff, 138, 46)
 			if err != nil {
 				return js.Value{}, err
 			}
 			if i < cur-1 {
-				if prev, err = m.pairAt(name, diff, i+1, 0, 138, 59); err != nil {
+				if prev, err = m.pairAt(name, diff, i+1, 0, 138, 63, 76); err != nil {
 					return js.Value{}, err
 				}
 				hasPrev = true
@@ -548,6 +629,7 @@ func (m *myersMod) print(this, diff, operator js.Value) (js.Value, error) {
 					if err := b.color(157, 23, "gray"); err != nil {
 						return js.Value{}, err
 					}
+					m.at(name, 157, 44)
 					has, err := m.colors.Get("hasColors")
 					if err != nil {
 						return js.Value{}, err
@@ -606,13 +688,24 @@ func (m *myersMod) print(this, diff, operator js.Value) (js.Value, error) {
 				nopCount++
 			}
 		}
-		units := b.units
-		for len(units) > 0 && isSpace(units[len(units)-1]) {
-			units = units[:len(units)-1]
+		whole, err := m.r.StringFromUnits(b.units)
+		if err != nil {
+			return js.Value{}, err
+		}
+		m.at(name, 171, 21)
+		trimEnd, err := whole.Get("trimEnd")
+		if err != nil {
+			return js.Value{}, err
+		}
+		trimmed, err := m.r.Call(trimEnd, whole)
+		if err != nil {
+			return js.Value{}, err
 		}
 		text := &msg{m: m, name: name}
 		text.lit("\n")
-		text.units = append(text.units, units...)
+		if err := text.text(173, 21, trimmed); err != nil {
+			return js.Value{}, err
+		}
 		s, err := m.r.StringFromUnits(text.units)
 		if err != nil {
 			return js.Value{}, err
@@ -621,10 +714,10 @@ func (m *myersMod) print(this, diff, operator js.Value) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if err := res.Set("message", s); err != nil {
+		if err := res.DefineDataProperty("message", s, true, true, true); err != nil {
 			return js.Value{}, err
 		}
-		return res, res.Set("skipped", m.r.Bool(skipped))
+		return res, res.DefineDataProperty("skipped", m.r.Bool(skipped), true, true, true)
 	})
 }
 
@@ -634,7 +727,7 @@ func (m *myersMod) collapse(b *msg, diff js.Value, i int64, line, back int) erro
 		return err
 	}
 	b.lit("  ")
-	v, err := m.pairAt(b.name, diff, i+int64(back), 1, line, 41)
+	v, err := m.pairAt(b.name, diff, i+int64(back), 1, line, 44, 57)
 	if err != nil {
 		return err
 	}

@@ -77,14 +77,19 @@ func loadDiff(r *js.Runtime, module js.Value) error {
 func (m *diffMod) validateInput(this, value, name js.Value) error {
 	const fn = "validateInput"
 	return m.u.in(m.site(fn, 12, 7), this, m.validateInputFn, func() error {
+		m.at(fn, 12, 8)
+		is, err := m.u.callPrimordial("ArrayIsArray", value)
+		if err != nil {
+			return err
+		}
 		v := ValidateString
-		if value.IsArray() {
+		if is.ToBoolean() {
 			v = ValidateStringArray
 			m.at(fn, 17, 3)
 		} else {
 			m.at(fn, 13, 5)
 		}
-		_, err := Validate(m.r, v, value, name)
+		_, err = Validate(m.r, v, value, name)
 		return err
 	})
 }

@@ -78,3 +78,58 @@ assert deepStrictEqual types ok "ERR_ASSERTION AssertionError\nExpected values t
 assert notDeepStrictEqual ok "ERR_ASSERTION AssertionError\nExpected \"actual\" not to be strictly deep-equal to:\n\n{\n  a: 1\n}\n"
 assert partial ok "ERR_ASSERTION AssertionError\nExpected values to be partially and strictly deep-equal:\n+ actual - expected\n\n  {\n    a: 1,\n+   b: 2\n-   b: 3\n  }\n"
 assert equal ok "ERR_ASSERTION AssertionError\n1 == 2"
+myers length -1 RangeError: Invalid typed array length: -1 | Int32Array | Object.myersDiff (node:internal/assert/myers_diff:32:13) | <anonymous>
+myers length Infinity RangeError: Invalid typed array length: Infinity | Int32Array | Object.myersDiff (node:internal/assert/myers_diff:32:13) | <anonymous>
+myers length NaN ok undefined
+myers length 1.5 ok undefined
+myers length 1.5 equal ok undefined
+myers length 2.5 and 0.5 ok "[[1,null],[1,null],[0,null]]"
+myers length 1.2 and 0.8 ok undefined
+myers empty arrays ok undefined
+myers empty strings ok undefined
+diff revoked actual TypeError: Cannot perform 'IsArray' on a proxy that has been revoked | isArray | validateInput (node:internal/util/diff:12:8) | diff (node:internal/util/diff:34:3) | <anonymous>
+diff revoked expected TypeError: Cannot perform 'IsArray' on a proxy that has been revoked | isArray | validateInput (node:internal/util/diff:12:8) | diff (node:internal/util/diff:35:3) | <anonymous>
+myers after revoked TypeError: Cannot convert a Symbol value to a string | areLinesEqual (node:internal/assert/myers_diff:23:20) | Object.myersDiff (node:internal/assert/myers_diff:50:9) | <anonymous>
+print literal result ok "message,skipped "
+print trimEnd ok "\"\\nTRIM\" trimEnd"
+print trimEnd object ok "\"\\nOBJ\""
+print trimEnd throws Error: te | String.trimEnd | Object.printMyersDiff (node:internal/assert/myers_diff:171:21) | <anonymous>
+printSimple color reads ok "c.white,c.white,c.white,c.red,c.white,c.white,c.green,c.white"
+print color reads ok "c.white,c.red,c.white,c.green,c.white"
+print partial color reads ok "c.gray,c.hasColors,c.white"
+printSimple throwing white Error: get white | <anonymous> | Object.printSimpleMyersDiff (node:internal/assert/myers_diff:117:24) | <anonymous>
+print throwing white Error: get white | <anonymous> | Object.printMyersDiff (node:internal/assert/myers_diff:165:30) | <anonymous>
+print throwing white 2 Error: get white | <anonymous> | Object.printMyersDiff (node:internal/assert/myers_diff:165:30) | <anonymous>
+printSimple throwing green Error: get green | <anonymous> | Object.printSimpleMyersDiff (node:internal/assert/myers_diff:120:22) | <anonymous>
+print throwing green ok [object Object]
+print throwing green 2 Error: get green | <anonymous> | Object.printMyersDiff (node:internal/assert/myers_diff:159:30) | <anonymous>
+printSimple throwing red Error: get red | <anonymous> | Object.printSimpleMyersDiff (node:internal/assert/myers_diff:122:22) | <anonymous>
+print throwing red Error: get red | <anonymous> | Object.printMyersDiff (node:internal/assert/myers_diff:162:28) | <anonymous>
+print throwing red 2 Error: get red | <anonymous> | Object.printMyersDiff (node:internal/assert/myers_diff:162:28) | <anonymous>
+printSimple throwing blue ok "\ncba"
+print throwing blue ok [object Object]
+print throwing blue 2 ok [object Object]
+printSimple throwing gray ok "\ncba"
+print throwing gray Error: get gray | <anonymous> | Object.printMyersDiff (node:internal/assert/myers_diff:157:30) | <anonymous>
+print throwing gray 2 ok [object Object]
+printSimple throwing hasColors ok "\ncba"
+print throwing hasColors Error: get hasColors | <anonymous> | Object.printMyersDiff (node:internal/assert/myers_diff:157:44) | <anonymous>
+print throwing hasColors 2 ok [object Object]
+print diff.length Error: trap length | Object.get | Object.printMyersDiff (node:internal/assert/myers_diff:136:27) | <anonymous>
+print diff[1] Error: trap 1 | Object.get | Object.printMyersDiff (node:internal/assert/myers_diff:137:44) | <anonymous>
+print diff[0] Error: trap 0 | Object.get | Object.printMyersDiff (node:internal/assert/myers_diff:137:44) | <anonymous>
+print pair [0] Error: inner 0 | Object.get | Object.printMyersDiff (node:internal/assert/myers_diff:137:16) | <anonymous>
+print pair [1] Error: inner 1 | Object.get | Object.printMyersDiff (node:internal/assert/myers_diff:137:30) | <anonymous>
+print prev pair [0] Error: inner 0 | Object.get | Object.printMyersDiff (node:internal/assert/myers_diff:137:16) | <anonymous>
+printSimple pair [0] Error: inner 0 | Object.get | Object.printSimpleMyersDiff (node:internal/assert/myers_diff:116:16) | <anonymous>
+printSimple pair [1] Error: inner 1 | Object.get | Object.printSimpleMyersDiff (node:internal/assert/myers_diff:116:30) | <anonymous>
+collapse n=8 throwing [1] Error: collapse | Object.get | Object.printMyersDiff (node:internal/assert/myers_diff:137:30) | <anonymous>
+collapse n=9 throwing [1] Error: collapse | Object.get | Object.printMyersDiff (node:internal/assert/myers_diff:137:30) | <anonymous>
+collapse n=12 throwing [1] Error: collapse | Object.get | Object.printMyersDiff (node:internal/assert/myers_diff:137:30) | <anonymous>
+print null pair TypeError: Cannot destructure property '0' of 'diff[diffIdx]' as it is null. | Object.printMyersDiff (node:internal/assert/myers_diff:137:16) | <anonymous>
+myers comma valueOf ok "[[0,\"1,\"]]"
+myers comma toPrimitive ok "[[0,\"1,\"]]"
+myers comma symbol TypeError: Cannot convert a Symbol value to a string | areLinesEqual (node:internal/assert/myers_diff:23:20) | Object.myersDiff (node:internal/assert/myers_diff:50:9) | <anonymous>
+myers array prototype setters ok "[[-1,\"b\"],[1,\"a\"]] 2 2"
+myers array prototype setters eq ok "[[0,\"b\"],[0,\"a\"]] 2 1"
+myers array prototype setters arrays ok "[[0,\"c\"],[-1,\"b\"],[0,\"a\"]] 2 2"

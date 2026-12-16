@@ -12,7 +12,7 @@ import (
 // exports and the diffs assert prints, against node with --expose-internals.
 func TestInternalDiff(t *testing.T) {
 	nodetest.Check(t, "testdata/internal_util_diff.js", func(vm *js.Runtime) error {
-		for name, mod := range map[string]string{"internalMyers": "internal/assert/myers_diff", "internalDiff": "internal/util/diff"} {
+		for name, mod := range map[string]string{"internalMyers": "internal/assert/myers_diff", "internalDiff": "internal/util/diff", "internalColors": "internal/util/colors"} {
 			m, err := builtin.Require(vm, mod)
 			if err != nil {
 				return err
