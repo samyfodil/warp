@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -173,9 +174,6 @@ func (w *tlsWrap) Write(req js.Value, data []byte) (int, error) {
 	// writes started by then reaches it while the session still encrypts it.
 	w.finishing = append(w.finishing, finishing{req: req, wrap: wrap, seq: seq, upTo: -1})
 	w.writeQueued += len(data)
-	if err := w.updateQueue(); err != nil {
-		return 0, err
-	}
 	conn := w.conn
 	queued := !w.handshaken || w.jobsOut > 0
 	write := func() {
@@ -186,9 +184,6 @@ func (w *tlsWrap) Write(req js.Value, data []byte) (int, error) {
 			}
 			w.release()
 			w.writeQueued -= len(data)
-			if err := w.updateQueue(); err != nil {
-				return err
-			}
 			if werr == nil {
 				w.BytesWritten += int64(len(data))
 			}
@@ -291,8 +286,6 @@ func (w *tlsWrap) finishWrites() error {
 	}
 	return nil
 }
-
-func (w *tlsWrap) updateQueue() error { return w.Object().Set("writeQueueSize", w.writeQueued) }
 
 // complete calls req.oncomplete(status, handle, error), error being msg when there is one, which
 // req.error holds too, as StreamReq::Done sets it.
@@ -610,36 +603,64 @@ func (w *tlsWrap) clientHello(hello *tls.ClientHelloInfo) (*tls.Config, error) {
 		}
 	}
 	if alpnCb && len(hello.SupportedProtos) > 0 {
-		chosen, ok := w.ask(func() (any, error) {
-			info, err := w.R.NewObject()
-			if err != nil {
-				return nil, err
-			}
-			if err := info.Set("servername", hello.ServerName); err != nil {
-				return nil, err
-			}
-			if err := info.Set("protocols", hello.SupportedProtos); err != nil {
-				return nil, err
-			}
-			v, err := w.call("ALPNCallback", info)
-			if err != nil || v.IsUndefined() {
-				return "", err
-			}
-			return v.String(), nil
-		}).(string)
+		chosen, ok := w.ask(func() (any, error) { return w.selectALPN(hello.SupportedProtos) }).(alpnChoice)
 		if !ok {
 			return nil, net.ErrClosed
 		}
 		c := cfg.Clone()
-		if chosen == "" {
-			c.NextProtos = nil
-		} else {
-			c.NextProtos = []string{chosen}
+		c.NextProtos = []string{chosen.proto}
+		if !chosen.ok {
+			c.NextProtos = []string{unofferedProto(hello.SupportedProtos)}
 		}
 		cfg = c
 	}
 	cfg.CurvePreferences = serverCurves(cfg.CurvePreferences, hello.SupportedCurves)
 	return cfg, nil
+}
+
+// alpnChoice is what the ALPN callback chose: proto, or with ok false none of the client's.
+type alpnChoice struct {
+	proto string
+	ok    bool
+}
+
+// selectALPN is SelectALPNCallback with the callback enabled: handle.ALPNCallback gets a copy of
+// the client's protocol list in its wire form and returns the offset in it of the one it chose, or
+// undefined to refuse them all.
+func (w *tlsWrap) selectALPN(protos []string) (alpnChoice, error) {
+	var wire []byte
+	for _, p := range protos {
+		wire = append(wire, byte(len(p)))
+		wire = append(wire, p...)
+	}
+	buf, err := buffer.WrapBytes(w.R, wire)
+	if err != nil {
+		return alpnChoice{}, err
+	}
+	v, err := w.call("ALPNCallback", buf)
+	if err != nil || !v.IsNumber() {
+		return alpnChoice{}, err
+	}
+	n, err := v.ToNumber()
+	if err != nil {
+		return alpnChoice{}, err
+	}
+	off := int(n)
+	if off < 0 || off >= len(wire) || off+1+int(wire[off]) > len(wire) {
+		return alpnChoice{}, nil
+	}
+	return alpnChoice{proto: string(wire[off+1 : off+1+int(wire[off])]), ok: true}, nil
+}
+
+// unofferedProto is a protocol the client did not offer, nor h2 (which Go lets an http/1.1 client
+// past): a server offering only it ends the handshake with no_application_protocol, the fatal
+// alert OpenSSL sends when the ALPN callback refuses every protocol.
+func unofferedProto(offered []string) string {
+	p := "\x00"
+	for slices.Contains(offered, p) {
+		p += "\x00"
+	}
+	return p
 }
 
 func (w *tlsWrap) ocspResponseSet() bool {

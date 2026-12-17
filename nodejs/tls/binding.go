@@ -2,9 +2,11 @@ package tls
 
 import (
 	"crypto/tls"
+	"crypto/x509"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
+	ncrypto "github.com/samyfodil/warp/nodejs/crypto"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/goutil"
@@ -49,6 +51,21 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if err := streambase.AddStreamBaseMethods(r, proto); err != nil {
+		return js.Value{}, err
+	}
+	// writeQueueSize is the bytes written and not yet encrypted, as node's getter has them pending in
+	// the session's output BIO.
+	queueSize, err := r.NewScopedFunction("get writeQueueSize", func(call js.FunctionCall) (js.Value, error) {
+		w, err := wrapOf(r, call.This)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return r.Number(float64(w.writeQueued)), nil
+	})
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := proto.DefineAccessorProperty("writeQueueSize", queueSize, js.Value{}, true, false); err != nil {
 		return js.Value{}, err
 	}
 	method := func(f func(w *tlsWrap, call js.FunctionCall) (js.Value, error)) js.Func {
@@ -199,6 +216,23 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			}
 			return js.Value{}, nil
 		}),
+		"getPeerX509Certificate": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
+			st, ok := stateOf(w)
+			if !ok || len(st.PeerCertificates) == 0 {
+				return js.Value{}, nil
+			}
+			var issuer *x509.Certificate
+			if len(st.PeerCertificates) > 1 {
+				issuer = st.PeerCertificates[1]
+			}
+			return ncrypto.NewX509Handle(r, st.PeerCertificates[0], issuer)
+		}),
+		"getX509Certificate": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
+			if s := w.sc.current; s != nil && s.cert != nil {
+				return ncrypto.NewX509Handle(r, s.cert, nil)
+			}
+			return js.Value{}, nil
+		}),
 		"getCipher": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
 			st, ok := stateOf(w)
 			if !ok {
@@ -213,7 +247,8 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 		"getProtocol": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
 			st, ok := stateOf(w)
 			if !ok {
-				return js.Value{}, nil
+				// OpenSSL's SSL starts at TLS 1.3 whatever its context allows, and says so until a handshake.
+				return r.ToValue("TLSv1.3")
 			}
 			return r.ToValue(protocolNames[st.Version])
 		}),
@@ -361,9 +396,6 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			if err := w.begin(); err != nil {
 				return js.Value{}, err
 			}
-		}
-		if err := obj.Set("writeQueueSize", 0); err != nil {
-			return js.Value{}, err
 		}
 		return obj, nil
 	})
