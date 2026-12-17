@@ -238,3 +238,20 @@ func TestESMTranslators(t *testing.T) {
 		return nil
 	})
 }
+
+func TestESMResolve(t *testing.T) {
+	nodetest.Check(t, "testdata/esm_resolve.js", func(vm *js.Runtime) error {
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			return err
+		}
+		if err := vm.Set("TMP", dir); err != nil {
+			return err
+		}
+		m, err := builtin.Require(vm, "internal/modules/esm/resolve")
+		if err != nil {
+			return err
+		}
+		return vm.Set("esmResolve", m)
+	})
+}

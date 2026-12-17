@@ -283,15 +283,15 @@ func (b *binding) legacyMainResolve(call js.FunctionCall) (js.Value, error) {
 	}
 	base := call.Argument(2)
 	if !base.IsString() {
-		return js.Value{}, errors.Throw(errors.NewTypeError(b.r, "ERR_INVALID_ARG_TYPE", "The \"base\" argument must be of type string or an instance of URL."))
+		return js.Value{}, errors.Throw(errors.NewNativeError(b.r, "TypeError", "ERR_INVALID_ARG_TYPE", "The \"base\" argument must be of type string or an instance of URL."))
 	}
 	u, ok := whatwgurl.Parse(base.String(), nil)
 	if !ok {
-		return js.Value{}, errors.Throw(errors.NewTypeError(b.r, "ERR_INVALID_URL", "Invalid URL"))
+		return js.Value{}, errors.Throw(errors.NewNativeError(b.r, "TypeError", "ERR_INVALID_URL", "Invalid URL"))
 	}
 	from, reason, ok := whatwgurl.FileURLToPath(u, filepath.Separator == '\\')
 	if !ok {
-		return js.Value{}, errors.Throw(errors.NewTypeError(b.r, "ERR_INVALID_FILE_URL_PATH", "%s", reason))
+		return js.Value{}, errors.Throw(errors.NewNativeError(b.r, "TypeError", "ERR_INVALID_FILE_URL_PATH", reason))
 	}
-	return js.Value{}, errors.Throw(errors.NewError(b.r, "ERR_MODULE_NOT_FOUND", "Cannot find package '%s' imported from %s", initial, from))
+	return js.Value{}, errors.Throw(errors.NewNativeError(b.r, "Error", "ERR_MODULE_NOT_FOUND", "Cannot find package '"+initial+"' imported from "+from))
 }

@@ -315,7 +315,16 @@ of Next and the plain server on .12, 3 rounds)
   functions with prototypes, arrows without, the async wasm one), whose ModuleWraps' evaluation
   callbacks and the require and require.resolve of a CommonJS module compiled here are
   FunctionTemplate functions carrying what they close over. Left in (c): hooks, resolve, worker
-  and loader (3,124 lines).
+  and loader (3,124 lines). resolve followed (fixture esm_resolve): defaultResolve and the package
+  exports, imports and legacy main resolution, their deprecation warnings (once per package and
+  match, as emittedPackageWarnings keeps them), the realpath cache and the CommonJS hints of a
+  failure, every call in node's frame. String operations on strings run in Go over UTF-16 units; a
+  specifier that is no string goes through the primordials, as resolve.js does. Its segment
+  patterns are resolve.js's with the i flag spelled out, since Go's (?i) takes ſ for s, which JS's
+  non-unicode /i does not. The fixture found that fs's legacyMainResolve
+  threw its errors as JS's NodeErrors, with [code] in the stack header; node's C++ throws them
+  through THROW_ERR_*, so the stack header has no code. Left in (c): hooks, worker and loader
+  (2,078 lines).
   (d) internal/deps/cjs-module-lexer/lexer is require's port of the lexer (cjslexer.go), which warp's
   own loader already ran: parse, init and initSync. Its errors are lexer.js's, in its frames: the
   lexer follows its calls in a second lex of a source that failed, and parseCJS's catch adds where it
