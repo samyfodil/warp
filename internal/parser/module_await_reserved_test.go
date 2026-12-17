@@ -118,7 +118,7 @@ func TestScriptGoalStillAdmitsAwaitAsIdentifier(t *testing.T) {
 	if _, err := ParseEval("<eval>", `var await = 1;`, true); err != nil {
 		t.Errorf("strict eval: `var await = 1` must parse: %v", err)
 	}
-	if _, err := ParseEval("<eval>", `var yield = 1;`, true); err == nil || !strings.Contains(err.Error(), "yield") {
+	if _, err := ParseEval("<eval>", `var yield = 1;`, true); err == nil || !strings.Contains(err.Error(), "Unexpected strict mode reserved word") {
 		t.Errorf("strict eval: `var yield = 1` must be a SyntaxError, got %v", err)
 	}
 }

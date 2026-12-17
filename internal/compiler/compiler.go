@@ -551,7 +551,12 @@ func (c *compiler) bail(format string, args ...any) {
 // a SyntaxError before evaluation), not a coverage gap. Use it only where the rejection is correct per
 // the static semantics — the runner credits negative:parse tests that fail this way.
 func (c *compiler) earlyError(format string, args ...any) {
-	panic(bailout{err: &EarlyError{Msg: fmt.Sprintf(format, args...)}})
+	c.earlyErrorAt(0, 0, fmt.Sprintf(format, args...))
+}
+
+// earlyErrorAt is the early error msg, which V8 reports from pos to end.
+func (c *compiler) earlyErrorAt(pos, end ast.Pos, msg string) {
+	panic(bailout{err: &EarlyError{Msg: msg, Name: c.art.SourceName, Source: c.art.Source, Pos: pos, End: end}})
 }
 
 // run drives compileProgram, converting a bailout panic into a returned error.
@@ -873,14 +878,8 @@ func (c *compiler) compileProgram(p *ast.Program) {
 	// while a DIRECT eval carries its calling function's context (evalSuper* / evalNewTargetOK). A method's
 	// eval may use super.x but not super(); a plain function's eval may use new.target but no super; a
 	// global eval may use none. (super/new.target inside a nested method/class in the source is not in this
-	// governed region — evalLexicalUse does not descend into one.)
-	if prop, call, newTarget, args := evalLexicalUse(p.Body); (prop && !c.evalSuperPropOK) || (call && !c.evalSuperCallOK) {
-		c.earlyError("'super' keyword unexpected here")
-	} else if newTarget && !c.evalNewTargetOK {
-		c.earlyError("new.target expression is not allowed here")
-	} else if args && c.evalArgsForbidden {
-		c.earlyError("'arguments' is not allowed in a class field initializer")
-	}
+	// governed region — lexicalUse does not descend into one.)
+	c.lexicalUseErrors(p.Body)
 	fc := &funcCompiler{c: c, locals: map[string]uint16{}, captured: map[uint16]bool{}, tdzInit: map[uint16]bool{}, strict: c.strict, cptnReg: -1}
 	if c.evalEnv {
 		fc.envRole = bytecode.EnvResolved // a direct-eval unit resolves names through the caller's env chain
@@ -4538,7 +4537,7 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 	case *ast.BreakStmt:
 		lc := fc.breakTarget(n.Label)
 		if lc == nil {
-			fc.c.earlyError("break has no matching target") // ContainsUndefinedBreakTarget: a spec Early Error
+			fc.c.undefinedTarget(n.Label, "Illegal break statement") // ContainsUndefinedBreakTarget: a spec Early Error
 		}
 		// Leave every try handler between here and the target, balance the env chain, and jump to the
 		// break pad — all of it in emitAbruptJump, because a crossed finally does not finish the sequence
@@ -4549,7 +4548,7 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 	case *ast.ContinueStmt:
 		lc := fc.continueTarget(n.Label)
 		if lc == nil {
-			fc.c.earlyError("continue has no matching loop") // ContainsUndefinedContinueTarget: a spec Early Error
+			fc.c.undefinedTarget(n.Label, "Illegal continue statement: no surrounding iteration statement") // ContainsUndefinedContinueTarget
 		}
 		fc.emitAbruptJump(lc, true)
 
@@ -10837,4 +10836,44 @@ func litPropCount(props []ast.Property) uint16 {
 		}
 	}
 	return uint16(min(n, 0xFFFF))
+}
+
+// lexicalUseErrors reports the first use in a program's own scope of a super, new.target or
+// arguments its context does not allow, as V8 does: at that keyword.
+func (c *compiler) lexicalUseErrors(body []ast.Stmt) {
+	use := lexicalUse(body)
+	var at, end ast.Pos
+	msg := ""
+	note := func(pos ast.Pos, n int, m string) {
+		if msg == "" || pos != 0 && (at == 0 || pos < at) {
+			at, end, msg = pos, pos+ast.Pos(n), m
+		}
+	}
+	if use.prop && !c.evalSuperPropOK {
+		note(use.propAt, len("super"), "'super' keyword unexpected here")
+	}
+	if use.call && !c.evalSuperCallOK {
+		note(use.callAt, len("super"), "'super' keyword unexpected here")
+	}
+	if use.newTarget && !c.evalNewTargetOK {
+		note(use.newTargetAt, len("target"), "new.target expression is not allowed here")
+	}
+	if use.args && c.evalArgsForbidden {
+		note(use.argsAt, len("arguments"), "'arguments' is not allowed in class field initializer or static initialization block")
+	}
+	if msg != "" {
+		if at == 0 {
+			end = 0
+		}
+		c.earlyErrorAt(at, end, msg)
+	}
+}
+
+// undefinedTarget is the early error of a break or continue with no target: V8's for a label no
+// statement around it has, or msg.
+func (c *compiler) undefinedTarget(label string, msg string) {
+	if label != "" {
+		c.earlyError("Undefined label '%s'", label)
+	}
+	c.earlyError("%s", msg)
 }

@@ -1,131 +1,105 @@
 package parser
 
 import (
-	"fmt"
-
 	"github.com/samyfodil/warp/internal/ast"
 )
 
 // checkModuleEarlyErrors enforces the static (early-error) semantics specific to module code,
-// over the top-level statements:
+// over the top-level statements, as V8 reports them:
 //
-//   - export names must be unique (no duplicate `export`s of the same name);
-//   - a local named export (`export { x }` with no `from`) must name a top-level binding;
-//   - an import may not bind `eval` or `arguments` (module code is strict).
-//
-// These are SyntaxErrors the lenient grammar accepts.
+//   - at the top level of a module function declarations are lexical, so the LexicallyDeclaredNames
+//     (let/const/class/function, import locals, an `export default` expression's .default) must be
+//     unique and not among the VarDeclaredNames; checkScope, which runs first, finds the rest;
+//   - an import may not bind `eval` or `arguments` (module code is strict);
+//   - export names must be unique, and a local named export (`export { x }` with no `from`) must name
+//     a top-level binding: V8 checks both once the module is read, so they come after the others.
 func checkModuleEarlyErrors(body []ast.Stmt) error {
-	exported := map[string]bool{}
-	addExport := func(name string) error {
-		if exported[name] {
-			return fmt.Errorf("SyntaxError: duplicate export name '%s'", name)
+	declared := map[string]bool{} // the names local named exports must resolve to
+	vars := map[string]decl{}
+	lex := map[string]bool{}
+	var lexOrder []decl
+	var first error
+	noteLex := func(d decl) {
+		declared[d.name] = true
+		if lex[d.name] {
+			first = earlier(first, d.redeclared())
+			return
 		}
-		exported[name] = true
-		return nil
+		lex[d.name] = true
+		lexOrder = append(lexOrder, d)
 	}
-
-	// Top-level declared names: var/let/const/function/class bindings plus import locals. Local
-	// named exports must resolve to one of these.
-	declared := map[string]bool{}
-	noteDeclared := func(d ast.Stmt) {
-		for _, n := range declaredNames(d) {
-			declared[n] = true
+	noteLexName := func(name string, pos ast.Pos) { noteLex(nameDecl(name, pos)) }
+	noteVar := func(name string, pos ast.Pos) {
+		declared[name] = true
+		addVar(vars, nameDecl(name, pos))
+	}
+	noteImport := func(d decl, local ast.Pos) {
+		if d.name == "eval" || d.name == "arguments" {
+			first = earlier(first, strictBindErr(d.name, local))
 		}
+		noteLex(d)
 	}
-	// At a module's top level, function declarations are lexically scoped. So the module
-	// LexicallyDeclaredNames (let/const/class/function + import locals) must be unique and must
-	// not also appear among the VarDeclaredNames (`var`). In a script, function declarations are
-	// var-scoped and freely redeclarable, so checkScope is laxer — these are module-only errors.
-	varNames := map[string]bool{}
-	lexNames := map[string]bool{}
-	noteLex := func(name string) error {
-		if lexNames[name] {
-			return fmt.Errorf("SyntaxError: Identifier %q has already been declared", name)
-		}
-		lexNames[name] = true
-		return nil
-	}
-	for _, s := range body {
+	noteDecl := func(s ast.Stmt) {
 		switch n := s.(type) {
 		case *ast.VarDecl:
-			noteDeclared(n)
-			for _, nm := range declaredNames(n) {
+			for _, b := range n.Bindings {
 				if n.Kind == "var" {
-					varNames[nm] = true
-				} else if err := noteLex(nm); err != nil {
-					return err
+					walkPatternNames(b.Target, noteVar)
+				} else {
+					walkPatternNames(b.Target, noteLexName)
 				}
 			}
 		case *ast.FuncDecl:
-			declared[n.Name] = true
-			if err := noteLex(n.Name); err != nil {
-				return err
-			}
+			noteLex(funcDecl(n))
 		case *ast.ClassDecl:
-			declared[n.Name] = true
-			if err := noteLex(n.Name); err != nil {
-				return err
-			}
+			noteLex(classDecl(n))
+		}
+	}
+	for _, s := range body {
+		switch n := s.(type) {
+		case *ast.VarDecl, *ast.FuncDecl, *ast.ClassDecl:
+			noteDecl(n)
 		case *ast.ImportDecl:
+			// V8 places a default or namespace import from the import keyword through the name.
 			if n.Default != "" {
-				declared[n.Default] = true
-				if err := badStrictImport(n.Default); err != nil {
-					return err
-				}
-				if err := noteLex(n.Default); err != nil {
-					return err
-				}
+				noteImport(decl{name: n.Default, pos: n.Pos, last: n.DefaultPos}, n.DefaultPos)
 			}
 			if n.Namespace != "" {
-				declared[n.Namespace] = true
-				if err := badStrictImport(n.Namespace); err != nil {
-					return err
-				}
-				if err := noteLex(n.Namespace); err != nil {
-					return err
-				}
+				noteImport(decl{name: n.Namespace, pos: n.Pos, last: n.NamespacePos}, n.NamespacePos)
 			}
 			for _, sp := range n.Named {
-				declared[sp.Local] = true
-				if err := badStrictImport(sp.Local); err != nil {
-					return err
-				}
-				if err := noteLex(sp.Local); err != nil {
-					return err
-				}
+				noteImport(nameDecl(sp.Local, sp.LocalPos), sp.LocalPos)
 			}
 		case *ast.ExportDecl:
-			if n.Decl != nil {
-				noteDeclared(n.Decl)
-				switch d := n.Decl.(type) {
-				case *ast.VarDecl:
-					for _, nm := range declaredNames(d) {
-						if d.Kind == "var" {
-							varNames[nm] = true
-						} else if err := noteLex(nm); err != nil {
-							return err
-						}
-					}
-				case *ast.FuncDecl:
-					if err := noteLex(d.Name); err != nil {
-						return err
-					}
-				case *ast.ClassDecl:
-					if err := noteLex(d.Name); err != nil {
-						return err
-					}
-				}
+			switch {
+			case n.Decl != nil:
+				noteDecl(n.Decl)
+			case n.Default != nil:
+				noteLex(decl{name: ".default", pos: n.Pos, end: n.End})
 			}
 		}
 	}
-	for nm := range lexNames {
-		if varNames[nm] {
-			return fmt.Errorf("SyntaxError: Identifier %q has already been declared", nm)
+	for _, d := range lexOrder {
+		if v, ok := vars[d.name]; ok {
+			first = earlier(first, later(d, v).redeclared())
 		}
 	}
+	if first != nil {
+		return first
+	}
 
-	// Second pass: register export names (detecting duplicates) and validate local exports.
-	var localExportNames []string // local export specifiers whose source binding must exist
+	exported := map[string]bool{}
+	var dup error
+	addExport := func(name string, at decl) {
+		if exported[name] {
+			if dup == nil {
+				dup = &earlyError{msg: "Duplicate export of '" + name + "'", pos: at.pos, last: at.last, end: at.end}
+			}
+			return
+		}
+		exported[name] = true
+	}
+	var undefined error
 	for _, s := range body {
 		ed, ok := s.(*ast.ExportDecl)
 		if !ok {
@@ -133,45 +107,28 @@ func checkModuleEarlyErrors(body []ast.Stmt) error {
 		}
 		switch {
 		case ed.IsDefault:
-			if err := addExport("default"); err != nil {
-				return err
-			}
+			addExport("default", decl{pos: ed.Pos}) // the default keyword
 		case ed.Star && ed.StarAs != "":
-			if err := addExport(ed.StarAs); err != nil {
-				return err
-			}
+			addExport(ed.StarAs, decl{pos: ed.Pos, end: ed.End})
 		case ed.Star: // `export * from` adds no fixed name
 		case ed.Decl != nil:
 			for _, name := range declaredNames(ed.Decl) {
-				if err := addExport(name); err != nil {
-					return err
-				}
+				addExport(name, decl{pos: ed.Pos, end: ed.End})
 			}
 		default: // export { ... } [from ...]
 			for _, sp := range ed.Named {
-				if err := addExport(sp.Exported); err != nil {
-					return err
-				}
-				if ed.Source == "" { // a local export: its local name must be declared
-					localExportNames = append(localExportNames, sp.Local)
+				at := decl{pos: sp.Pos, end: sp.End}
+				addExport(sp.Exported, at)
+				if ed.Source == "" && !declared[sp.Local] && undefined == nil {
+					undefined = &earlyError{msg: "Export '" + sp.Local + "' is not defined in module", pos: at.pos, end: at.end}
 				}
 			}
 		}
 	}
-	for _, name := range localExportNames {
-		if !declared[name] {
-			return fmt.Errorf("SyntaxError: export '%s' is not defined in module", name)
-		}
+	if dup != nil {
+		return dup
 	}
-	return nil
-}
-
-// badStrictImport rejects an import that binds eval or arguments (illegal in strict code).
-func badStrictImport(local string) error {
-	if local == "eval" || local == "arguments" {
-		return fmt.Errorf("SyntaxError: cannot bind '%s' in an import", local)
-	}
-	return nil
+	return undefined
 }
 
 // declaredNames returns the names bound by a top-level declaration (var/let/const/function/class).
@@ -180,7 +137,7 @@ func declaredNames(d ast.Stmt) []string {
 	case *ast.VarDecl:
 		var names []string
 		for _, b := range n.Bindings {
-			walkPatternNames(b.Target, func(name string) { names = append(names, name) })
+			walkPatternNames(b.Target, func(name string, _ ast.Pos) { names = append(names, name) })
 		}
 		return names
 	case *ast.FuncDecl:

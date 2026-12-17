@@ -44,7 +44,7 @@ func (self *_parser) parsePrimaryExpression() ast.Expr {
 		return &ast.BoolLit{Value: value}
 	case token.STRING:
 		self.next()
-		return &ast.StringLit{Value: toUTF16(parsedLiteral), Raw: rawStringBody(literal)}
+		return &ast.StringLit{Value: toUTF16(parsedLiteral), Raw: rawStringBody(literal), Pos: ast.Pos(idx), Octal: stringOctal(literal, idx)}
 	case token.NUMBER:
 		self.next()
 		v, err := parseNumberLiteral(literal)
@@ -54,9 +54,9 @@ func (self *_parser) parsePrimaryExpression() ast.Expr {
 		}
 		switch v.kind {
 		case numInt:
-			return &ast.NumberLit{Value: float64(v.i), LegacyOctal: isLegacyOctalLiteral(literal)}
+			return &ast.NumberLit{Value: float64(v.i), Octal: numberOctal(literal, idx), Pos: ast.Pos(idx)}
 		case numFloat:
-			return &ast.NumberLit{Value: v.f, LegacyOctal: isLegacyOctalLiteral(literal)}
+			return &ast.NumberLit{Value: v.f, Octal: numberOctal(literal, idx), Pos: ast.Pos(idx)}
 		case numBig:
 			return &ast.BigIntLit{Value: v.big.String()}
 		default:
@@ -119,14 +119,14 @@ func (self *_parser) parseSuperProperty() ast.Expr {
 		keyIdx := self.idx
 		name, _ := self.parseIdentifierName()
 		self.fniPush(name, fniLiteral)
-		return &ast.SuperMemberExpr{Key: name, Pos: ast.Pos(keyIdx)}
+		return &ast.SuperMemberExpr{Key: name, Pos: ast.Pos(keyIdx), SuperPos: ast.Pos(idx)}
 	case token.LEFT_BRACKET:
 		bracketIdx := self.idx
 		self.next()
 		ke := self.parseExpression()
 		self.expect(token.RIGHT_BRACKET)
 		self.fniPushKey(ke)
-		return &ast.SuperMemberExpr{KeyExpr: ke, Computed: true, Pos: ast.Pos(bracketIdx)}
+		return &ast.SuperMemberExpr{KeyExpr: ke, Computed: true, Pos: ast.Pos(bracketIdx), SuperPos: ast.Pos(idx)}
 	case token.LEFT_PARENTHESIS:
 		args := self.parseArgumentList()
 		self.fniRemoveLast()
@@ -205,8 +205,12 @@ func (self *_parser) parseRegExpLiteral() ast.Expr {
 	} else {
 		self.next()
 	}
-	if verr := validateRegExp(pattern, flags); verr != nil {
-		self.error(idx, "%s", verr.Error())
+	if msg, overLiteral := validateRegExp(pattern, flags); msg != "" {
+		end := idx + 1
+		if overLiteral {
+			end = idx + file.Idx(len(pattern)+2+len(flags))
+		}
+		self.errorSpan(idx, end, msg)
 	}
 	return &ast.RegExpLit{Pattern: pattern, Flags: flags}
 }
@@ -313,8 +317,9 @@ func (self *_parser) parseNewExpression() ast.Expr {
 	if self.token == token.PERIOD {
 		self.next()
 		if self.literal == "target" {
+			targetIdx := self.idx
 			self.next()
-			return &ast.NewTargetExpr{}
+			return &ast.NewTargetExpr{Pos: ast.Pos(targetIdx)}
 		}
 		self.errorUnexpectedToken(token.IDENTIFIER)
 	}
@@ -390,7 +395,7 @@ func (self *_parser) parseLeftHandSideExpressionAllowCall() ast.Expr {
 			called = true
 		case token.BACKTICK:
 			if optionalChain {
-				self.error(self.idx, "Invalid template literal on optional chain")
+				self.errorSpan(self.idx, self.templateHeadEnd(self.idx), errOptionalTemplate)
 				self.nextStatement()
 				self.scope.allowIn = allowIn
 				return &ast.InvalidExpr{}
@@ -406,8 +411,8 @@ func (self *_parser) parseLeftHandSideExpressionAllowCall() ast.Expr {
 				self.next()
 				left = self.parseCallExpression(left, true)
 			case token.BACKTICK:
-				self.error(self.idx, "Invalid template literal on optional chain")
 				self.next()
+				self.errorSpan(self.idx, self.templateHeadEnd(self.idx), errOptionalTemplate)
 				self.nextStatement()
 				self.scope.allowIn = allowIn
 				return &ast.InvalidExpr{}
@@ -450,17 +455,21 @@ func (self *_parser) parseArgumentList() []ast.Expr {
 	return args
 }
 
-// validUpdateTarget reports whether operand is a legal ++/-- target, reporting the standard error
-// otherwise. Legal shapes: a plain identifier, a member expression, a private-member expression, or
-// a super-member expression.
-func (self *_parser) validUpdateTarget(idx file.Idx, operand ast.Expr) bool {
+// validUpdateTarget reports whether operand, from start to end, is a legal ++/-- target, reporting
+// V8's error over it otherwise. Legal shapes: a plain identifier, a member expression, a
+// private-member expression, or a super-member expression.
+func (self *_parser) validUpdateTarget(start, end file.Idx, operand ast.Expr, prefix bool) bool {
 	switch t := operand.(type) {
 	case *ast.Ident, *ast.MemberExpr, *ast.PrivateMemberExpr, *ast.SuperMemberExpr:
 		return true
 	case *ast.CallExpr:
 		return !t.Optional
 	}
-	self.error(idx, "Invalid left-hand side in assignment")
+	if prefix {
+		self.errorSpan(start, end, "Invalid left-hand side expression in prefix operation")
+	} else {
+		self.errorSpan(start, end, "Invalid left-hand side expression in postfix operation")
+	}
 	self.nextStatement()
 	return false
 }
@@ -475,13 +484,13 @@ func updateExprFor(op string, prefix bool, operand ast.Expr) ast.Expr {
 		}
 		return callTarget(t, "Invalid left-hand side expression in postfix operation", nil)
 	case *ast.Ident:
-		return &ast.UpdateExpr{Op: op, Prefix: prefix, Name: t.Name}
+		return &ast.UpdateExpr{Op: op, Prefix: prefix, Name: t.Name, NamePos: t.Pos}
 	case *ast.MemberExpr:
 		return &ast.UpdateExpr{Op: op, Prefix: prefix, Target: t}
 	case *ast.PrivateMemberExpr:
 		return &ast.UpdateExpr{Op: op, Prefix: prefix, PrivTarget: t}
 	case *ast.SuperMemberExpr:
-		return &ast.SuperMemberUpdate{Key: t.Key, KeyExpr: t.KeyExpr, Computed: t.Computed, Op: op, Prefix: prefix}
+		return &ast.SuperMemberUpdate{Key: t.Key, KeyExpr: t.KeyExpr, Computed: t.Computed, Op: op, Prefix: prefix, SuperPos: t.SuperPos}
 	}
 	return &ast.InvalidExpr{}
 }
@@ -490,23 +499,23 @@ func (self *_parser) parseUpdateExpression() ast.Expr {
 	switch self.token {
 	case token.INCREMENT, token.DECREMENT:
 		tkn := self.token
-		idx := self.idx
 		self.next()
+		start := self.idx
 		operand := self.parseUnaryExpression()
-		if !self.validUpdateTarget(idx, operand) {
+		if !self.validUpdateTarget(start, self.prevEnd, operand, true) {
 			return &ast.InvalidExpr{}
 		}
 		return updateExprFor(tkn.String(), true, operand)
 	default:
+		start := self.idx
 		operand := self.parseLeftHandSideExpressionAllowCall()
 		if self.token == token.INCREMENT || self.token == token.DECREMENT {
 			if self.implicitSemicolon {
 				return operand
 			}
-			tkn := self.token
-			idx := self.idx
+			tkn, end := self.token, self.prevEnd
 			self.next()
-			if !self.validUpdateTarget(idx, operand) {
+			if !self.validUpdateTarget(start, end, operand, false) {
 				return &ast.InvalidExpr{}
 			}
 			return updateExprFor(tkn.String(), false, operand)
@@ -627,7 +636,7 @@ func (self *_parser) parseRelationalExpression() ast.Expr {
 		self.scope.allowIn = allowIn
 		// `#x in o` is a RelationalExpression and may be the left operand of a further relational operator
 		// (`#x in o in {false:1}`).
-		left = &ast.PrivateInExpr{Name: name, Obj: right}
+		left = &ast.PrivateInExpr{Name: name, Obj: right, Pos: ast.Pos(privIdx)}
 	} else {
 		left = self.parseShiftExpression()
 	}
@@ -768,11 +777,11 @@ func (self *_parser) parseConditionalExpression() ast.Expr {
 
 // parseArrowFunction parses an arrow's `=> body`, its parameters parsed in the name inferrer's open
 // body (fniEnter).
-func (self *_parser) parseArrowFunction(start file.Idx, async bool, params []ast.Param, restName string) ast.Expr {
+func (self *_parser) parseArrowFunction(start file.Idx, async bool, params []ast.Param, restName string, restPos ast.Pos) ast.Expr {
 	self.expect(token.ARROW)
 	self.fniArrowBody(self.token == token.LEFT_BRACE)
 	body, end := self.parseArrowFunctionBody(async)
-	fl := &ast.FuncLit{IsArrow: true, Params: params, Rest: restName, Body: body, IsAsync: async, Source: self.slice(start, end),
+	fl := &ast.FuncLit{IsArrow: true, Params: params, Rest: restName, RestPos: restPos, Body: body, IsAsync: async, Source: self.slice(start, end),
 		StartPos: ast.Pos(start)}
 	self.fniLeaveFunc(fl, true)
 	return fl
@@ -788,10 +797,10 @@ func (self *_parser) parseSingleArgArrowFunction(start file.Idx, async bool) ast
 		self.scope.allowAwait = allowAwait
 		return &ast.InvalidExpr{}
 	}
-	name := self.parsedLiteral.String()
+	name, nameIdx := self.parsedLiteral.String(), self.idx
 	self.next()
 	self.fniEnter(fniArrow, false, 0)
-	fn := self.parseArrowFunction(start, async, []ast.Param{{Name: name}}, "")
+	fn := self.parseArrowFunction(start, async, []ast.Param{{Name: name, Pos: ast.Pos(nameIdx)}}, "", 0)
 	self.scope.allowAwait = allowAwait
 	return fn
 }
@@ -884,9 +893,10 @@ func (self *_parser) parseAssignment(inState bool) ast.Expr {
 		}
 		var params []ast.Param
 		var restName string
+		var restPos ast.Pos
 		ok, reparse, awaits := false, false, false
 		if id, isID := left.(*ast.Ident); isID {
-			params, ok = []ast.Param{{Name: id.Name}}, true
+			params, ok = []ast.Param{{Name: id.Name, Pos: id.Pos}}, true
 		} else if parenthesis || async {
 			if _, isCall := left.(*ast.CallExpr); parenthesis || isCall {
 				// An async arrow's parameters and body may await: the scope allows it until the arrow ends.
@@ -908,10 +918,10 @@ func (self *_parser) parseAssignment(inState bool) ast.Expr {
 		self.fniEnter(kind, false, 0)
 		if reparse {
 			self.fniArrowParams()
-			params, restName = self.parseFunctionParameterList()
+			params, restName, restPos = self.parseFunctionParameterList()
 			self.fniArrowParamsEnd()
 		}
-		fn := self.parseArrowFunction(start, async, params, restName)
+		fn := self.parseArrowFunction(start, async, params, restName, restPos)
 		if awaits {
 			self.scope.allowAwait = false
 		}
@@ -919,23 +929,23 @@ func (self *_parser) parseAssignment(inState bool) ast.Expr {
 	}
 
 	if operator != 0 {
-		idx := self.idx
+		idx, lhsEnd := self.idx, self.prevEnd
 		self.next()
 
 		if operator == token.ASSIGN {
 			switch l := left.(type) {
 			case *ast.Ident:
 				val := self.parseAssignedValue()
-				return &ast.AssignExpr{Name: l.Name, Value: val, LHSParen: parenthesis, Pos: ast.Pos(idx)}
+				return &ast.AssignExpr{Name: l.Name, Value: val, LHSParen: parenthesis, Pos: ast.Pos(idx), NamePos: l.Pos}
 			case *ast.MemberExpr:
 				val := self.parseAssignedValue()
 				return &ast.MemberAssignExpr{Obj: l.Obj, Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Value: val, Pos: ast.Pos(idx)}
 			case *ast.SuperMemberExpr:
 				val := self.parseAssignedValue()
-				return &ast.SuperMemberAssign{Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Value: val}
+				return &ast.SuperMemberAssign{Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Value: val, SuperPos: l.SuperPos}
 			case *ast.PrivateMemberExpr:
 				val := self.parseAssignedValue()
-				return &ast.PrivateMemberAssign{Obj: l.Obj, Name: l.Name, Value: val, Pos: ast.Pos(idx)}
+				return &ast.PrivateMemberAssign{Obj: l.Obj, Name: l.Name, Value: val, Pos: ast.Pos(idx), DotPos: l.DotPos}
 			case *ast.CallExpr:
 				if !l.Optional {
 					val := self.parseAssignedValue()
@@ -953,7 +963,7 @@ func (self *_parser) parseAssignment(inState bool) ast.Expr {
 					return &ast.DestructureAssign{Target: target, Value: val, Pos: ast.Pos(eq)}
 				}
 			}
-			self.error(idx, "Invalid left-hand side in assignment")
+			self.errorSpan(start, lhsEnd, errAssignTarget)
 			self.nextStatement()
 			return &ast.InvalidExpr{}
 		}
@@ -966,22 +976,22 @@ func (self *_parser) parseAssignment(inState bool) ast.Expr {
 		switch l := left.(type) {
 		case *ast.Ident:
 			if logical {
-				return self.binary(op, self.ident(l.Name, 0), &ast.AssignExpr{Name: l.Name, Value: rhs, LHSParen: parenthesis}, 0)
+				return self.binary(op, self.ident(l.Name, 0), &ast.AssignExpr{Name: l.Name, Value: rhs, LHSParen: parenthesis, NamePos: l.Pos}, 0)
 			}
 			read := self.ident(l.Name, 0)
-			return &ast.AssignExpr{Name: l.Name, CompoundRead: read, Value: self.binary(op, read, rhs, 0)}
+			return &ast.AssignExpr{Name: l.Name, CompoundRead: read, Value: self.binary(op, read, rhs, 0), NamePos: l.Pos}
 		case *ast.MemberExpr:
 			return &ast.CompoundMemberAssign{Obj: l.Obj, Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Op: op, Logical: logical, Value: rhs, Pos: ast.Pos(idx)}
 		case *ast.SuperMemberExpr:
-			return &ast.SuperMemberCompound{Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Op: op, Logical: logical, Value: rhs}
+			return &ast.SuperMemberCompound{Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Op: op, Logical: logical, Value: rhs, SuperPos: l.SuperPos}
 		case *ast.PrivateMemberExpr:
-			return &ast.PrivateMemberAssign{Obj: l.Obj, Name: l.Name, Op: op, Logical: logical, Value: rhs, Pos: l.DotPos}
+			return &ast.PrivateMemberAssign{Obj: l.Obj, Name: l.Name, Op: op, Logical: logical, Value: rhs, Pos: l.DotPos, DotPos: l.DotPos}
 		case *ast.CallExpr:
 			if !l.Optional && !logical {
 				return callTarget(l, errAssignTarget, rhs)
 			}
 		}
-		self.error(idx, "Invalid left-hand side in assignment")
+		self.errorSpan(start, lhsEnd, errAssignTarget)
 		self.nextStatement()
 		return &ast.InvalidExpr{}
 	}
@@ -1042,16 +1052,15 @@ func (self *_parser) fniCommaFunction() {
 // objKey is one PropertyName — an object-literal property, class element, or object-pattern
 // property key. Shared by all three via parseObjectPropertyKey/staticPatternKey.
 type objKey struct {
-	tkn               token.Token // ILLEGAL when computed
-	literal           string
-	parsedLiteral     unistring.String
-	key               string
-	keyExpr           ast.Expr
-	computed          bool
-	private           bool
-	legacyOctal       bool
-	legacyOctalEscape bool
-	ok                bool
+	tkn           token.Token // ILLEGAL when computed
+	literal       string
+	parsedLiteral unistring.String
+	key           string
+	keyExpr       ast.Expr
+	computed      bool
+	private       bool
+	octal         ast.Octal
+	ok            bool
 }
 
 func (self *_parser) parseObjectPropertyKey() objKey {
@@ -1061,16 +1070,16 @@ func (self *_parser) parseObjectPropertyKey() objKey {
 		self.expect(token.RIGHT_BRACKET)
 		return objKey{tkn: token.ILLEGAL, keyExpr: e, computed: true, ok: true}
 	}
-	tkn, literal, parsedLiteral := self.token, self.literal, self.parsedLiteral
+	tkn, literal, parsedLiteral, idx := self.token, self.literal, self.parsedLiteral, self.idx
 	self.next()
 	if tkn == token.PRIVATE_IDENTIFIER {
 		return objKey{tkn: tkn, key: strings.TrimPrefix(parsedLiteral.String(), "#"), private: true, ok: true}
 	}
-	key, legacyOctal, legacyOctalEscape, ok := staticPatternKey(tkn, literal, parsedLiteral)
+	key, octal, ok := staticPatternKey(tkn, literal, parsedLiteral, idx)
 	if !ok {
 		self.errorUnexpectedToken(tkn)
 	}
-	return objKey{tkn: tkn, literal: literal, parsedLiteral: parsedLiteral, key: key, legacyOctal: legacyOctal, legacyOctalEscape: legacyOctalEscape, ok: ok}
+	return objKey{tkn: tkn, literal: literal, parsedLiteral: parsedLiteral, key: key, octal: octal, ok: ok}
 }
 
 func keyedProperty(k objKey, kind string, value ast.Expr) ast.Property {
@@ -1078,7 +1087,7 @@ func keyedProperty(k objKey, kind string, value ast.Expr) ast.Property {
 		return ast.Property{KeyExpr: k.keyExpr, Computed: true, Value: value, Kind: kind}
 	}
 	return ast.Property{Key: k.key, Value: value, Kind: kind,
-		KeyLegacyOctal: k.legacyOctal, KeyLegacyOctalEscape: k.legacyOctalEscape}
+		KeyOctal: k.octal}
 }
 
 // parseObjectProperty parses one object-literal entry. ok is false for a malformed key that has
@@ -1142,7 +1151,7 @@ func (self *_parser) parseObjectPropertyAt(keyStart file.Idx) (ast.Property, boo
 					// restore()+reparse). Report tentatively — restore() erases it if reinterpreted.
 					self.error(self.idx, "Invalid shorthand property initializer")
 					self.next()
-					val = &ast.AssignExpr{Name: name, Value: self.parseAssignmentExpression()}
+					val = &ast.AssignExpr{Name: name, Value: self.parseAssignmentExpression(), NamePos: ast.Pos(keyStart)}
 				}
 				return ast.Property{Key: name, Value: val}, true
 			}
@@ -1192,21 +1201,12 @@ func (self *_parser) parseMethodDefinition(keyStart file.Idx, kind string, gener
 	idx1 := self.idx
 	allowAwait, allowYield := self.scope.allowAwait, self.scope.allowYield
 	self.scope.allowAwait, self.scope.allowYield = async, generator
-	params, restName := self.parseFunctionParameterList()
-	switch kind {
-	case "get":
-		if len(params) > 0 || restName != "" {
-			self.error(idx1, "Getter must not have any formal parameters.")
-		}
-	case "set":
-		if len(params) != 1 || restName != "" {
-			self.error(idx1, "Setter must have exactly one formal parameter.")
-		}
-	}
+	params, restName, restPos := self.parseFunctionParameterList()
+	self.accessorParams(kind, params, restName, idx1)
 	body, end := self.parseFunctionBody(async, async, generator)
 	self.scope.allowAwait, self.scope.allowYield = allowAwait, allowYield
-	fl := &ast.FuncLit{Params: params, Rest: restName, Body: body, IsGenerator: generator, IsAsync: async, Source: self.slice(keyStart, end),
-		StartPos: ast.Pos(idx1)}
+	fl := &ast.FuncLit{Params: params, Rest: restName, RestPos: restPos, Body: body, IsGenerator: generator, IsAsync: async,
+		Source: self.slice(keyStart, end), StartPos: ast.Pos(idx1)}
 	self.fniLeaveFunc(fl, computed)
 	return fl
 }
@@ -1291,13 +1291,13 @@ func (self *_parser) parseTemplateLiteralParts(tagged bool) ([]templatePart, []a
 	var parts []templatePart
 	var subs []ast.Expr
 	for {
-		literal, parsed, finished, parseErr, err := self.parseTemplateCharacters()
+		literal, parsed, finished, bad, err := self.parseTemplateCharacters()
 		if err != "" {
 			self.error(self.offset, "%s", err)
 		}
-		parts = append(parts, templatePart{literal: literal, parsed: parsed, valid: parseErr == ""})
-		if !tagged && parseErr != "" {
-			self.error(self.offset, "%s", parseErr)
+		parts = append(parts, templatePart{literal: literal, parsed: parsed, valid: bad.msg == ""})
+		if !tagged && bad.msg != "" {
+			self.errorSpan(self.idxOf(bad.start), self.idxOf(bad.end), bad.msg)
 		}
 		self.next()
 		if finished {
@@ -1350,4 +1350,25 @@ func callTarget(call *ast.CallExpr, msg string, value ast.Expr) ast.Expr {
 		return call
 	}
 	return &ast.SeqExpr{Exprs: []ast.Expr{call, value}}
+}
+
+const errOptionalTemplate = "Invalid tagged template on optional chain"
+
+// templateHeadEnd is where the template token V8 scans at the backtick at idx ends: past its closing
+// backtick, or past the ${ of its first substitution.
+func (self *_parser) templateHeadEnd(idx file.Idx) file.Idx {
+	s := self.str
+	for i := int(idx) - self.base + 1; i < len(s); i++ {
+		switch s[i] {
+		case '\\':
+			i++
+		case '`':
+			return self.idxOf(i + 1)
+		case '$':
+			if i+1 < len(s) && s[i+1] == '{' {
+				return self.idxOf(i + 2)
+			}
+		}
+	}
+	return self.idxOf(len(s))
 }

@@ -193,9 +193,15 @@ func patUsesSuper(p ast.Pat) bool {
 // an arrow inherits the binding, a non-arrow function establishes its own) — relevant inside a class
 // field initializer eval, where there is no `arguments` binding.
 func evalLexicalUse(body []ast.Stmt) (prop, call, newTarget, args bool) {
+	s := lexicalUse(body)
+	return s.prop, s.call, s.newTarget, s.args
+}
+
+// lexicalUse is evalLexicalUse with where each use is.
+func lexicalUse(body []ast.Stmt) *superScan {
 	s := &superScan{}
 	s.stmts(body)
-	return s.prop, s.call, s.newTarget, s.args
+	return s
 }
 
 // evalLexicalUseParams is evalLexicalUse over a function's PARAMETER initializers instead of its body.
@@ -212,7 +218,18 @@ func evalLexicalUseParams(params []ast.Param, restPat ast.Pat) (prop, call, newT
 	return s.prop, s.call, s.newTarget, s.args
 }
 
-type superScan struct{ prop, call, newTarget, args bool }
+// superScan is what a body uses of its function's lexical context, and where each is first used.
+type superScan struct {
+	prop, call, newTarget, args         bool
+	propAt, callAt, newTargetAt, argsAt ast.Pos
+}
+
+func firstAt(at, pos ast.Pos) ast.Pos {
+	if at == 0 {
+		return pos
+	}
+	return at
+}
 
 func (s *superScan) stmts(ss []ast.Stmt) {
 	for _, st := range ss {
@@ -286,35 +303,35 @@ func (s *superScan) expr(e ast.Expr) {
 		return
 	case *ast.Ident:
 		if n.Name == "arguments" { // an `arguments` IdentifierReference (ContainsArguments inside an initializer)
-			s.args = true
+			s.args, s.argsAt = true, firstAt(s.argsAt, n.Pos)
 		}
 	case *ast.SuperMemberExpr:
-		s.prop = true
+		s.prop, s.propAt = true, firstAt(s.propAt, n.SuperPos)
 		if n.Computed {
 			s.expr(n.KeyExpr)
 		}
 	case *ast.SuperMemberAssign:
-		s.prop = true
+		s.prop, s.propAt = true, firstAt(s.propAt, n.SuperPos)
 		if n.Computed {
 			s.expr(n.KeyExpr)
 		}
 		s.expr(n.Value)
 	case *ast.SuperMemberCompound:
-		s.prop = true
+		s.prop, s.propAt = true, firstAt(s.propAt, n.SuperPos)
 		if n.Computed {
 			s.expr(n.KeyExpr)
 		}
 		s.expr(n.Value)
 	case *ast.SuperMemberUpdate:
-		s.prop = true
+		s.prop, s.propAt = true, firstAt(s.propAt, n.SuperPos)
 		if n.Computed {
 			s.expr(n.KeyExpr)
 		}
 	case *ast.SuperCallExpr:
-		s.call = true
+		s.call, s.callAt = true, firstAt(s.callAt, n.Pos)
 		s.exprs(n.Args)
 	case *ast.NewTargetExpr:
-		s.newTarget = true
+		s.newTarget, s.newTargetAt = true, firstAt(s.newTargetAt, n.Pos)
 	case *ast.FuncLit:
 		if n.IsArrow { // an arrow inherits the surrounding super context — descend; a non-arrow does not
 			for _, p := range n.Params {
@@ -412,7 +429,7 @@ func (s *superScan) exprs(es []ast.Expr) {
 func (s *superScan) pat(p ast.Pat) {
 	switch n := p.(type) {
 	case *ast.SuperMemberPat:
-		s.prop = true
+		s.prop, s.propAt = true, firstAt(s.propAt, n.SuperPos)
 		if n.Computed {
 			s.expr(n.KeyExpr)
 		}

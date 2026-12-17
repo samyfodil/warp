@@ -71,6 +71,8 @@ type _parser struct {
 	// list (not within a nested Block) — where a `using`/`await using` declaration is an early Syntax
 	// Error (a CaseClause is not one of the allowed using containers). Cleared on entering a Block.
 	inCaseClause bool
+	// labelRun is how many of the innermost labels label the statement parseStatement parses next.
+	labelRun int
 
 	// sawSuper/sawPrivate are set when scan() produces a token.SUPER / token.PRIVATE_IDENTIFIER;
 	// checkSuperContext/checkPrivateNames have work only if the source contains one.
@@ -171,7 +173,7 @@ func (self *_parser) optionalSemicolon() {
 	}
 
 	if self.token != token.EOF && self.token != token.RIGHT_BRACE {
-		self.expect(token.SEMICOLON)
+		self.expectSemicolon()
 	}
 }
 
@@ -182,8 +184,22 @@ func (self *_parser) semicolon() {
 			return
 		}
 
-		self.expect(token.SEMICOLON)
+		self.expectSemicolon()
 	}
+}
+
+// expectSemicolon is V8's ExpectSemicolon past ASI: an await in a script that V8 read as an
+// identifier is blamed when no semicolon follows it.
+func (self *_parser) expectSemicolon() {
+	if self.token != token.SEMICOLON && self.awaitIsIdentifier() && self.prevSpelled("await") {
+		self.errorToken(self.prevIdx, "await is only valid in async functions and the top level bodies of modules")
+	}
+	self.expect(token.SEMICOLON)
+}
+
+// prevSpelled reports whether the token just consumed is spelled s.
+func (self *_parser) prevSpelled(s string) bool {
+	return self.str[int(self.prevIdx)-self.base:int(self.prevEnd)-self.base] == s
 }
 
 func (self *_parser) idxOf(offset int) file.Idx {

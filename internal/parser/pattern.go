@@ -71,7 +71,7 @@ func (self *_parser) parseArrayOrMemberPattern(mode patternMode) ast.Pat {
 	if p, ok := exprAsAssignPatLeaf(e); ok {
 		return p
 	}
-	self.error(startIdx, "Invalid destructuring assignment target")
+	self.errorSpan(startIdx, self.prevEnd, "Invalid destructuring assignment target")
 	return &ast.InvalidPat{}
 }
 
@@ -94,7 +94,7 @@ func (self *_parser) parseObjectOrMemberPattern(mode patternMode) ast.Pat {
 	if p, ok := exprAsAssignPatLeaf(e); ok {
 		return p
 	}
-	self.error(startIdx, "Invalid destructuring assignment target")
+	self.errorSpan(startIdx, self.prevEnd, "Invalid destructuring assignment target")
 	return &ast.InvalidPat{}
 }
 
@@ -115,7 +115,7 @@ func (self *_parser) parsePatternLeaf(mode patternMode) ast.Pat {
 	if p, ok := exprAsAssignPatLeaf(e); ok {
 		return p
 	}
-	self.error(startIdx, "Invalid destructuring assignment target")
+	self.errorSpan(startIdx, self.prevEnd, "Invalid destructuring assignment target")
 	return &ast.InvalidPat{}
 }
 
@@ -128,10 +128,10 @@ func (self *_parser) parseBindingIdentifierLeaf() ast.Pat {
 		self.nextStatement()
 		return &ast.InvalidPat{}
 	}
-	name := self.parsedLiteral.String()
+	name, idx := self.parsedLiteral.String(), self.idx
 	self.next()
 	self.fniPush(name, fniVariable)
-	return &ast.IdentPat{Name: name}
+	return &ast.IdentPat{Name: name, Pos: ast.Pos(idx)}
 }
 
 // exprAsAssignPatLeaf classifies an already-parsed expression as an assignment-pattern leaf — the
@@ -141,13 +141,13 @@ func (self *_parser) parseBindingIdentifierLeaf() ast.Pat {
 func exprAsAssignPatLeaf(e ast.Expr) (ast.Pat, bool) {
 	switch t := e.(type) {
 	case *ast.Ident:
-		return &ast.IdentPat{Name: t.Name}, true
+		return &ast.IdentPat{Name: t.Name, Pos: t.Pos}, true
 	case *ast.MemberExpr:
 		return &ast.MemberPat{Member: t}, true
 	case *ast.PrivateMemberExpr:
-		return &ast.PrivateMemberPat{Obj: t.Obj, Name: t.Name}, true
+		return &ast.PrivateMemberPat{Obj: t.Obj, Name: t.Name, DotPos: t.DotPos}, true
 	case *ast.SuperMemberExpr:
-		return &ast.SuperMemberPat{Key: t.Key, KeyExpr: t.KeyExpr, Computed: t.Computed}, true
+		return &ast.SuperMemberPat{Key: t.Key, KeyExpr: t.KeyExpr, Computed: t.Computed, SuperPos: t.SuperPos}, true
 	}
 	return nil, false
 }
@@ -177,6 +177,7 @@ func (self *_parser) parseArrayPattern(mode patternMode) ast.Pat {
 	start := self.expect(token.LEFT_BRACKET)
 	var elems []ast.PatEl
 	var rest string
+	var restPos ast.Pos
 	var restPat ast.Pat
 	for self.token != token.RIGHT_BRACKET && self.token != token.EOF {
 		if self.token == token.COMMA {
@@ -187,21 +188,16 @@ func (self *_parser) parseArrayPattern(mode patternMode) ast.Pat {
 		if self.token == token.ELLIPSIS {
 			ellipsisIdx := self.idx
 			self.next()
-			rest, restPat = self.parseArrayRestTarget(mode)
+			rest, restPos, restPat = self.parseArrayRestTarget(mode)
 			if self.token == token.COMMA {
-				commaIdx := self.idx
-				self.next()
-				if self.token == token.RIGHT_BRACKET {
-					self.error(commaIdx, "Comma is not allowed here")
-				} else {
-					self.error(ellipsisIdx, "Rest element must be last element")
-					for self.token != token.RIGHT_BRACKET && self.token != token.EOF {
-						if self.token == token.COMMA || self.token == token.ELLIPSIS {
-							self.next()
-							continue
-						}
-						self.parseAssignmentExpression()
+				e := self.error(ellipsisIdx, "Rest element must be last element")
+				e.end = self.prevEnd
+				for self.token != token.RIGHT_BRACKET && self.token != token.EOF {
+					if self.token == token.COMMA || self.token == token.ELLIPSIS {
+						self.next()
+						continue
 					}
+					self.parseAssignmentExpression()
 				}
 			}
 			break
@@ -212,7 +208,7 @@ func (self *_parser) parseArrayPattern(mode patternMode) ast.Pat {
 		}
 	}
 	end := self.expect(token.RIGHT_BRACKET)
-	return &ast.ArrayPat{Elems: elems, Rest: rest, RestPat: restPat, Pos: ast.Pos(start), End: ast.Pos(end)}
+	return &ast.ArrayPat{Elems: elems, Rest: rest, RestPos: restPos, RestPat: restPat, Pos: ast.Pos(start), End: ast.Pos(end)}
 }
 
 func (self *_parser) parsePatternElement(mode patternMode) ast.PatEl {
@@ -221,14 +217,14 @@ func (self *_parser) parsePatternElement(mode patternMode) ast.PatEl {
 	return ast.PatEl{Pat: target, Default: def, Pos: ast.Pos(idx)}
 }
 
-func (self *_parser) parseArrayRestTarget(mode patternMode) (string, ast.Pat) {
+func (self *_parser) parseArrayRestTarget(mode patternMode) (string, ast.Pos, ast.Pat) {
 	self.fniOpen()
 	p := self.parsePattern(mode)
 	self.fniClose()
 	if id, ok := p.(*ast.IdentPat); ok {
-		return id.Name, nil
+		return id.Name, id.Pos, nil
 	}
-	return "", p
+	return "", 0, p
 }
 
 // parseObjectPattern parses `{ key: target, ...shorthand, ...rest }`. Unlike an array pattern, the
@@ -238,19 +234,25 @@ func (self *_parser) parseObjectPattern(mode patternMode) ast.Pat {
 	pos := ast.Pos(self.expect(token.LEFT_BRACE))
 	var props []ast.ObjPatProp
 	var rest string
+	var restPos ast.Pos
 	var restPat ast.Pat
 	for self.token != token.RIGHT_BRACE && self.token != token.EOF {
 		self.fniOpen()
 		if self.token == token.ELLIPSIS {
 			self.next()
+			targetIdx := self.idx
 			if len(props) == 0 {
-				pos = ast.Pos(self.idx)
+				pos = ast.Pos(targetIdx)
 			}
 			self.fniOpen()
-			rest, restPat = self.parseObjectRestTarget(mode)
+			rest, restPos, restPat = self.parseObjectRestTarget(mode)
 			self.fniClose()
 			self.fniInfer()
 			self.fniClose()
+			if self.token == token.COMMA {
+				e := self.error(targetIdx, "Rest element must be last element")
+				e.end = self.prevEnd
+			}
 			break
 		}
 		keyIdx := self.idx
@@ -269,30 +271,30 @@ func (self *_parser) parseObjectPattern(mode patternMode) ast.Pat {
 		}
 	}
 	self.expect(token.RIGHT_BRACE)
-	return &ast.ObjectPat{Props: props, Rest: rest, RestPat: restPat, Pos: pos}
+	return &ast.ObjectPat{Props: props, Rest: rest, RestPos: restPos, RestPat: restPat, Pos: pos}
 }
 
-func (self *_parser) parseObjectRestTarget(mode patternMode) (string, ast.Pat) {
+func (self *_parser) parseObjectRestTarget(mode patternMode) (string, ast.Pos, ast.Pat) {
 	if mode == bindingPattern {
 		p := self.parseBindingIdentifierLeaf()
 		if id, ok := p.(*ast.IdentPat); ok {
-			return id.Name, nil
+			return id.Name, id.Pos, nil
 		}
-		return "", p
+		return "", 0, p
 	}
 	startIdx := self.idx
 	e := self.parseLeftHandSideExpressionAllowCall()
 	if _, ok := e.(*ast.InvalidExpr); ok {
-		return "", &ast.InvalidPat{}
+		return "", 0, &ast.InvalidPat{}
 	}
 	if p, ok := exprAsAssignPatLeaf(e); ok {
 		if id, ok := p.(*ast.IdentPat); ok {
-			return id.Name, nil
+			return id.Name, id.Pos, nil
 		}
-		return "", p
+		return "", 0, p
 	}
-	self.error(startIdx, "Invalid destructuring assignment target")
-	return "", &ast.InvalidPat{}
+	self.errorSpan(startIdx, self.prevEnd, "Invalid destructuring assignment target")
+	return "", 0, &ast.InvalidPat{}
 }
 
 // parseObjectPatternProperty parses one `key: target[=default]`, `[computed]: target[=default]`,
@@ -314,7 +316,7 @@ func (self *_parser) parseObjectPatternProperty(mode patternMode) (ast.ObjPatPro
 
 	if self.token == token.COLON {
 		self.next()
-		key, legacyOctal, legacyOctalEscape, ok := staticPatternKey(tkn, literal, parsedLiteral)
+		key, octal, ok := staticPatternKey(tkn, literal, parsedLiteral, keyIdx)
 		if !ok {
 			self.errorUnexpectedToken(tkn)
 		}
@@ -322,7 +324,7 @@ func (self *_parser) parseObjectPatternProperty(mode patternMode) (ast.ObjPatPro
 		valueIdx := self.idx
 		target, def := self.parsePatternElementValue(mode)
 		return ast.ObjPatProp{
-			Key: key, KeyLegacyOctal: legacyOctal, KeyLegacyOctalEscape: legacyOctalEscape,
+			Key: key, KeyOctal: octal,
 			Value: target, Default: def, Pos: ast.Pos(valueIdx),
 		}, valueIdx
 	}
@@ -334,7 +336,7 @@ func (self *_parser) parseObjectPatternProperty(mode patternMode) (ast.ObjPatPro
 	name := parsedLiteral.String()
 	self.fniPush(name, fniLiteral)
 	self.fniPush(name, fniVariable)
-	prop := ast.ObjPatProp{Key: name, Value: &ast.IdentPat{Name: name}, Pos: ast.Pos(keyIdx)}
+	prop := ast.ObjPatProp{Key: name, Value: &ast.IdentPat{Name: name, Pos: ast.Pos(keyIdx)}, Pos: ast.Pos(keyIdx)}
 	if self.token == token.ASSIGN {
 		self.next()
 		prop.Default = self.parseAssignmentExpression()
@@ -376,33 +378,33 @@ func (self *_parser) v8Pos(e ast.Expr, start file.Idx) ast.Pos {
 	return ast.Pos(self.idxOf(off))
 }
 
-// staticPatternKey mirrors staticKey/legacyOctalKey/legacyOctalEscapeKey (below, expression.go),
-// working directly off the raw token instead of a throwaway node.
-func staticPatternKey(tkn token.Token, literal string, parsedLiteral unistring.String) (key string, legacyOctal, legacyOctalEscape bool, ok bool) {
+// staticPatternKey is the key a static property name token spells, and its spelling strict mode
+// code may not have, working directly off the raw token at idx instead of a throwaway node.
+func staticPatternKey(tkn token.Token, literal string, parsedLiteral unistring.String, idx file.Idx) (key string, octal ast.Octal, ok bool) {
 	switch tkn {
 	case token.STRING:
 		// A property key is an engine string: WTF-8, so a lone surrogate stays itself.
-		return wtf8.Encode(toUTF16(parsedLiteral)), false, hasLegacyOctalEscape(rawStringBody(literal)), true
+		return wtf8.Encode(toUTF16(parsedLiteral)), stringOctal(literal, idx), true
 	case token.IDENTIFIER, token.KEYWORD, token.ESCAPED_RESERVED_WORD:
-		return parsedLiteral.String(), false, false, true
+		return parsedLiteral.String(), ast.Octal{}, true
 	case token.NUMBER:
 		num, err := parseNumberLiteral(literal)
 		if err != nil {
-			return "", false, false, false
+			return "", ast.Octal{}, false
 		}
 		switch num.kind {
 		case numInt:
-			return strconv.FormatInt(num.i, 10), isLegacyOctalLiteral(literal), false, true
+			return strconv.FormatInt(num.i, 10), numberOctal(literal, idx), true
 		case numFloat:
-			return value.NumberToString(num.f), isLegacyOctalLiteral(literal), false, true
+			return value.NumberToString(num.f), numberOctal(literal, idx), true
 		case numBig:
-			return num.big.String(), false, false, true
+			return num.big.String(), ast.Octal{}, true
 		}
-		return "", false, false, false
+		return "", ast.Octal{}, false
 	default:
 		if token.IsId(tkn) {
-			return literal, false, false, true
+			return literal, ast.Octal{}, true
 		}
-		return "", false, false, false
+		return "", ast.Octal{}, false
 	}
 }

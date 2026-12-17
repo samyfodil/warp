@@ -1,24 +1,17 @@
 package parser
 
 import (
-	"fmt"
-
 	"github.com/samyfodil/warp/internal/ast"
 )
 
-// checkClassErrors enforces class-body static (early) semantics over a translated ClassExpr:
+// checkClassErrors enforces the early errors of a class body that need all of it (the element's own
+// are the parser's, where it reads them):
 //
-//   - the constructor must be a plain method (a get/set/generator/async method named
-//     "constructor" is illegal; a plain one is already collapsed into HasCtor by the bridge);
-//   - no static class element may be named "prototype";
-//   - no class element may have the private name "#constructor", and an instance field may not
-//     be named "constructor";
 //   - private names must be unique (a get/set accessor pair sharing a name is allowed);
-//   - a field initializer may not contain `arguments` or a `super(...)` call;
+//   - a field initializer may not contain `arguments` (a `super(...)` call there is
+//     checkSuperContext's);
 //   - a static block may not contain `arguments` (ContainsArguments) or a `return` (its body is
 //     parsed [~Return]).
-//
-// These are all SyntaxErrors the lenient parser otherwise accepts.
 func checkClassErrors(ce *ast.ClassExpr) error {
 	// Private-name kinds seen so far, to detect duplicates. Bits: 1 = field/method, 2 = get, 4 = set,
 	// 8 = static (a get/set pair must agree on it).
@@ -35,12 +28,12 @@ func checkClassErrors(ce *ast.ClassExpr) error {
 		}
 	}
 	priv := make(map[string]int, privCount)
-	addPriv := func(name string, bit int, static bool) error {
+	addPriv := func(name string, bit int, static bool, last ast.Pos) error {
 		cur := priv[name]
 		// A duplicate is: any plain field/method clashing with anything, the same accessor half
 		// twice, or the halves of a pair differing in staticness. get+set (2|4) is the only legal pair.
 		if cur&1 != 0 || bit == 1 && cur != 0 || cur&bit != 0 || cur != 0 && (cur&8 != 0) != static {
-			return fmt.Errorf("SyntaxError: duplicate private name #%s in class", name)
+			return earlyAt(last, "Identifier '#%s' has already been declared", name)
 		}
 		if static {
 			bit |= 8
@@ -49,11 +42,14 @@ func checkClassErrors(ce *ast.ClassExpr) error {
 		return nil
 	}
 
-	for i := range ce.Methods {
-		m := &ce.Methods[i]
-		if m.Private {
-			if m.Name == "constructor" {
-				return fmt.Errorf("SyntaxError: classes may not declare a private member named '#constructor'")
+	// The elements in source order, as V8 declares their private names.
+	mi, fi := 0, 0
+	for mi < len(ce.Methods) || fi < len(ce.Fields) {
+		if fi == len(ce.Fields) || mi < len(ce.Methods) && ce.Methods[mi].Elem < ce.Fields[fi].Elem {
+			m := &ce.Methods[mi]
+			mi++
+			if !m.Private {
+				continue
 			}
 			bit := 1
 			if m.Kind == "get" {
@@ -61,58 +57,37 @@ func checkClassErrors(ce *ast.ClassExpr) error {
 			} else if m.Kind == "set" {
 				bit = 4
 			}
-			if err := addPriv(m.Name, bit, m.Static); err != nil {
+			if err := addPriv(m.Name, bit, m.Static, m.Last); err != nil {
 				return err
 			}
 			continue
 		}
-		if m.Computed {
-			continue
-		}
-		if m.Static && m.Name == "prototype" {
-			return fmt.Errorf("SyntaxError: a class may not have a static method or accessor named 'prototype'")
-		}
-		// A non-static method named "constructor" reaching here is an accessor/generator/async
-		// (a plain one was collapsed into the real constructor).
-		if !m.Static && m.Name == "constructor" {
-			return fmt.Errorf("SyntaxError: class constructor may not be an accessor, generator, or async method")
-		}
-	}
-
-	for i := range ce.Fields {
-		f := &ce.Fields[i]
-		if f.Block != nil { // static block
+		f := &ce.Fields[fi]
+		fi++
+		if f.Block != nil {
 			// ClassStaticBlockBody early errors: "It is a Syntax Error if ContainsArguments of
 			// ClassStaticBlockStatementList is true."
-			if stmtsContainArguments(f.Block) {
-				return fmt.Errorf("SyntaxError: a class static block may not contain 'arguments'")
+			if n := stmtsContainArguments(f.Block); n != nil {
+				return earlyAt(n.(*ast.Ident).Pos, "'arguments' is not allowed in class field initializer or static initialization block")
 			}
 			// The body is ClassStaticBlockStatementList : StatementList[~Yield, +Await, ~Return]opt —
 			// a ReturnStatement needs [+Return], so `return` is a Syntax Error.
-			if stmtsContainReturn(f.Block) {
-				return fmt.Errorf("SyntaxError: 'return' is not allowed in a class static block")
+			if n := stmtsContainReturn(f.Block); n != nil {
+				return earlyAt(n.(*ast.ReturnStmt).Pos, "Illegal return statement")
 			}
 			continue
 		}
 		if f.Private {
-			if f.Name == "constructor" {
-				return fmt.Errorf("SyntaxError: classes may not declare a private field named '#constructor'")
-			}
-			if err := addPriv(f.Name, 1, f.Static); err != nil {
+			if err := addPriv(f.Name, 1, f.Static, f.Last); err != nil {
 				return err
-			}
-		} else if !f.Computed {
-			if f.Static && f.Name == "prototype" {
-				return fmt.Errorf("SyntaxError: a class may not have a static field named 'prototype'")
-			}
-			if !f.Static && f.Name == "constructor" {
-				return fmt.Errorf("SyntaxError: classes may not have a field named 'constructor'")
 			}
 		}
 		// A field initializer is not a function scope: it may not reference `arguments`. (A
 		// `super(...)` there is checkSuperContext's.)
-		if f.Init != nil && exprContainsArguments(f.Init) {
-			return fmt.Errorf("SyntaxError: a class field initializer may not contain 'arguments'")
+		if f.Init != nil {
+			if n := exprContainsArguments(f.Init); n != nil {
+				return earlyAt(n.(*ast.Ident).Pos, "'arguments' is not allowed in class field initializer or static initialization block")
+			}
 		}
 	}
 	return nil
@@ -124,23 +99,23 @@ func isArgumentsRef(n ast.Expr) bool { id, ok := n.(*ast.Ident); return ok && id
 // isReturnStmt matches a `return` statement (with or without a value).
 func isReturnStmt(s ast.Stmt) bool { _, ok := s.(*ast.ReturnStmt); return ok }
 
-// exprContainsArguments reports whether e references `arguments` outside any nested non-arrow
+// exprContainsArguments is the reference to `arguments` e makes outside any nested non-arrow
 // function or class (which establish their own `arguments`). Arrows are transparent to it.
-func exprContainsArguments(e ast.Expr) bool {
+func exprContainsArguments(e ast.Expr) ast.Node {
 	return walkFind(e, nil, isArgumentsRef, nil, enterArrows)
 }
 
 // stmtsContainArguments is exprContainsArguments over a statement list — ContainsArguments of a
 // class static block's ClassStaticBlockStatementList.
-func stmtsContainArguments(body []ast.Stmt) bool {
+func stmtsContainArguments(body []ast.Stmt) ast.Node {
 	return walkFind(nil, body, isArgumentsRef, nil, enterArrows)
 }
 
-// stmtsContainReturn reports whether a statement list contains a `return` that BINDS to it — i.e.
+// stmtsContainReturn is a `return` a statement list contains that BINDS to it — i.e.
 // one not enclosed in a nested function. Unlike the search above, an arrow is opaque here:
 // `return` binds to the nearest function of any kind, so `static { (() => { return 1 })() }` is
 // perfectly legal and only a `return` in the block's own statements is the early error.
-func stmtsContainReturn(body []ast.Stmt) bool {
+func stmtsContainReturn(body []ast.Stmt) ast.Node {
 	return walkFind(nil, body, nil, isReturnStmt, enterNoFns)
 }
 
@@ -158,16 +133,16 @@ const (
 
 // walkFind walks seedExpr (or seedStmts) looking for a node matching epred (an expression) or spred
 // (a statement); either may be nil. descend selects which nested function bodies are walked.
-func walkFind(seedExpr ast.Expr, seedStmts []ast.Stmt, epred func(ast.Expr) bool, spred func(ast.Stmt) bool, descend fnDescent) bool {
-	found := false
+func walkFind(seedExpr ast.Expr, seedStmts []ast.Stmt, epred func(ast.Expr) bool, spred func(ast.Stmt) bool, descend fnDescent) ast.Node {
+	var found ast.Node
 	var we func(ast.Expr)
 	var ws func(ast.Stmt)
 	we = func(x ast.Expr) {
-		if x == nil || found {
+		if x == nil || found != nil {
 			return
 		}
 		if epred != nil && epred(x) {
-			found = true
+			found = x
 			return
 		}
 		switch n := x.(type) {
@@ -262,11 +237,11 @@ func walkFind(seedExpr ast.Expr, seedStmts []ast.Stmt, epred func(ast.Expr) bool
 		}
 	}
 	ws = func(s ast.Stmt) {
-		if s == nil || found {
+		if s == nil || found != nil {
 			return
 		}
 		if spred != nil && spred(s) {
-			found = true
+			found = s
 			return
 		}
 		switch n := s.(type) {

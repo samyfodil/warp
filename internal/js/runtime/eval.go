@@ -890,7 +890,7 @@ func CompileErrorMessage(err error, lineOffset, columnOffset int) (string, *pars
 	msg, site := parser.SyntaxError(err)
 	var early *compiler.EarlyError
 	if errors.As(err, &early) {
-		msg = early.Msg
+		msg, site = early.Msg, parser.SiteAt(early.Name, early.Source, early.Pos, 0, early.End)
 	}
 	if site != nil {
 		if site.Line == 1 {

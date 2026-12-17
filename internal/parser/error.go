@@ -27,6 +27,8 @@ type Error struct {
 	base int
 	idx  file.Idx
 	end  file.Idx // where the failing token ends; 0 for an error at a point
+	// last, where end is 0, is where the error's last token begins: site re-scans it for the end.
+	last file.Idx
 
 	msg       string
 	msgValues []interface{}
@@ -214,4 +216,18 @@ func (self ErrorList) Err() error {
 		return nil
 	}
 	return self
+}
+
+// errorSpan reports msg at the extent from idx to end.
+func (self *_parser) errorSpan(idx, end file.Idx, msg string) *Error {
+	e := self.error(idx, msg)
+	e.end = end
+	return e
+}
+
+// errorToken reports msg at the token that begins at idx: its extent is found when the site is.
+func (self *_parser) errorToken(idx file.Idx, msg string, msgValues ...interface{}) *Error {
+	e := self.error(idx, msg, msgValues...)
+	e.last = idx
+	return e
 }

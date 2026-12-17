@@ -47,22 +47,6 @@ func TestParseModuleExtraPaths(t *testing.T) {
 	wantErr3(t, "module eval-assign", err)
 }
 
-// ── disallowedBodyDecl dead-code paths ──────────────────────────────────────
-
-// These are not reachable via Parse() because an earlier check rejects them first, so we
-// call disallowedBodyDecl directly.
-func TestDisallowedBodyDeclDirect(t *testing.T) {
-	if err := disallowedBodyDecl(&ast.ClassDecl{Name: "C"}); err == nil {
-		t.Error("expected error for ClassDecl single-statement body")
-	}
-	if err := disallowedBodyDecl(&ast.VarDecl{Kind: "let"}); err == nil {
-		t.Error("expected error for let VarDecl single-statement body")
-	}
-	if err := disallowedBodyDecl(&ast.VarDecl{Kind: "const"}); err == nil {
-		t.Error("expected error for const VarDecl single-statement body")
-	}
-}
-
 // ── UsingDeclaration bindings error ─────────────────────────────────────────
 
 // The initialiser is a FunctionLiteral whose body holds an untranslatable class,
@@ -203,7 +187,7 @@ func TestWalkFindYieldExprDirect(t *testing.T) {
 		nil,
 		enterArrows,
 	)
-	if found {
+	if found != nil {
 		// Should not find arguments inside a YieldExpr whose arg is just "x".
 		t.Error("walkFind should not report found for YieldExpr{x}")
 	}

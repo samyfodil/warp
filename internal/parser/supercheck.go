@@ -1,8 +1,6 @@
 package parser
 
 import (
-	"fmt"
-
 	"github.com/samyfodil/warp/internal/ast"
 )
 
@@ -56,9 +54,9 @@ type superCtx struct{ home, call bool }
 
 type superCtxCheck struct{ err error }
 
-func (c *superCtxCheck) bad() {
+func (c *superCtxCheck) bad(super ast.Pos) {
 	if c.err == nil {
-		c.err = fmt.Errorf("SyntaxError: 'super' keyword unexpected here")
+		c.err = earlyAt(super, "'super' keyword unexpected here")
 	}
 }
 
@@ -188,29 +186,29 @@ func (c *superCtxCheck) expr(e ast.Expr, ctx superCtx) {
 	case nil:
 	case *ast.SuperMemberExpr:
 		if !ctx.home {
-			c.bad()
+			c.bad(n.SuperPos)
 		}
 		c.expr(n.KeyExpr, ctx)
 	case *ast.SuperMemberAssign:
 		if !ctx.home {
-			c.bad()
+			c.bad(n.SuperPos)
 		}
 		c.expr(n.KeyExpr, ctx)
 		c.expr(n.Value, ctx)
 	case *ast.SuperMemberCompound:
 		if !ctx.home {
-			c.bad()
+			c.bad(n.SuperPos)
 		}
 		c.expr(n.KeyExpr, ctx)
 		c.expr(n.Value, ctx)
 	case *ast.SuperMemberUpdate:
 		if !ctx.home {
-			c.bad()
+			c.bad(n.SuperPos)
 		}
 		c.expr(n.KeyExpr, ctx)
 	case *ast.SuperCallExpr:
 		if !ctx.call {
-			c.bad()
+			c.bad(n.Pos)
 		}
 		c.exprs(n.Args, ctx)
 	case *ast.FuncLit:
@@ -314,7 +312,7 @@ func (c *superCtxCheck) pat(p ast.Pat, ctx superCtx) {
 	case nil:
 	case *ast.SuperMemberPat:
 		if !ctx.home {
-			c.bad()
+			c.bad(n.SuperPos)
 		}
 		c.expr(n.KeyExpr, ctx)
 	case *ast.MemberPat:

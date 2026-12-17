@@ -227,11 +227,13 @@ func regExpCheck(source, flags string) (bits uint32, msg string) {
 	if ferr != nil {
 		return 0, "Invalid flags supplied to RegExp constructor '" + flags + "'"
 	}
-	if verr := regexp2.ValidateECMAScript(source, bits&value.ReUnicode != 0, bits&value.ReUnicodeSets != 0); verr != nil {
-		return 0, "Invalid regular expression: /" + source + "/: " + verr.Error()
+	unicode := bits&(value.ReUnicode|value.ReUnicodeSets) != 0
+	err := regexp2.ValidateECMAScript(source, bits&value.ReUnicode != 0, bits&value.ReUnicodeSets != 0)
+	if err == nil {
+		err = regexp2.Check(rePatternForMatcher(source, unicode), reCompileOpts(bits))
 	}
-	if perr := regexp2.Check(rePatternForMatcher(source, bits&(value.ReUnicode|value.ReUnicodeSets) != 0), reCompileOpts(bits)); perr != nil {
-		return 0, "Invalid regular expression: /" + source + "/: " + perr.Error()
+	if err != nil {
+		return 0, "Invalid regular expression: /" + source + "/" + regExpFlagsString(bits) + ": " + err.Error()
 	}
 	return bits, ""
 }
