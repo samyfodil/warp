@@ -1206,6 +1206,7 @@ func (c *compiler) compileProgram(p *ast.Program) {
 		for _, st := range p.Body {
 			if es, ok := st.(*ast.ExprStmt); ok {
 				fc.popTo(fc.tempBase)
+				fc.statementPos(es.Pos)
 				result = int(fc.compileExpr(es.X))
 				continue
 			}
@@ -8515,6 +8516,15 @@ func (fc *funcCompiler) effectFree(ip int, op bytecode.Op) bool {
 	return false
 }
 
+// commaPos is V8's SetExpressionAsStatementPosition for operand i of a comma sequence, which every
+// operand after the first gets: code in it with no position of its own, an import() among it,
+// reports the operand's.
+func (fc *funcCompiler) commaPos(n *ast.SeqExpr, i int) {
+	if i > 0 && i < len(n.OperandPos) {
+		fc.statementPos(n.OperandPos[i])
+	}
+}
+
 // markPoint gives the next instruction emitted the source position pos, the place a TypeError it
 // throws points to, and returns what puts the position before it back for the instructions after.
 func (fc *funcCompiler) markPoint(pos ast.Pos) func() {
@@ -10208,9 +10218,11 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		// effects, discard all but the last, and yield the last. Each intermediate result is
 		// released with popTo so only the final result is left live on top (top == result+1).
 		last := len(n.Exprs) - 1
-		for _, sub := range n.Exprs[:last] {
+		for i, sub := range n.Exprs[:last] {
+			fc.commaPos(n, i)
 			fc.compileExprDiscard(sub)
 		}
+		fc.commaPos(n, last)
 		return fc.compileExpr(n.Exprs[last])
 
 	case *ast.ImportCall:

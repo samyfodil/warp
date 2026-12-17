@@ -145,6 +145,7 @@ func (self *_parser) parseParenthesisedExpression() ast.Expr {
 	self.expect(token.LEFT_PARENTHESIS)
 	self.fniParen()
 	var list []ast.Expr
+	var pos []ast.Pos
 	if self.token != token.RIGHT_PARENTHESIS {
 		for {
 			if self.token == token.ELLIPSIS {
@@ -154,9 +155,11 @@ func (self *_parser) parseParenthesisedExpression() ast.Expr {
 				if rest, ok := self.parseAssignmentExpression().(*ast.Ident); ok {
 					self.fniPush(rest.Name, fniVariable)
 				}
-				list = append(list, &ast.InvalidExpr{})
+				list, pos = append(list, &ast.InvalidExpr{}), append(pos, 0)
 			} else {
-				list = append(list, self.parseAssignmentExpression())
+				start := self.idx
+				e := self.parseAssignmentExpression()
+				list, pos = append(list, e), append(pos, self.v8Pos(e, start))
 			}
 			if self.token != token.COMMA {
 				break
@@ -179,7 +182,7 @@ func (self *_parser) parseParenthesisedExpression() ast.Expr {
 		_ = opening
 		return &ast.InvalidExpr{}
 	}
-	return &ast.SeqExpr{Exprs: list}
+	return &ast.SeqExpr{Exprs: list, OperandPos: pos}
 }
 
 func (self *_parser) parseRegExpLiteral() ast.Expr {
@@ -1006,13 +1009,15 @@ func (self *_parser) parseExpression() ast.Expr {
 	if self.token != token.COMMA {
 		return left
 	}
-	exprs := []ast.Expr{left}
+	exprs, pos := []ast.Expr{left}, []ast.Pos{0}
 	for self.token == token.COMMA {
 		self.next()
 		self.fniCommaFunction()
-		exprs = append(exprs, self.parseAssignmentExpression())
+		start := self.idx
+		e := self.parseAssignmentExpression()
+		exprs, pos = append(exprs, e), append(pos, self.v8Pos(e, start))
 	}
-	return &ast.SeqExpr{Exprs: exprs}
+	return &ast.SeqExpr{Exprs: exprs, OperandPos: pos}
 }
 
 // fniCommaFunction is V8 passing the hint that a function is likely called on to the next function in

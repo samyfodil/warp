@@ -251,6 +251,10 @@ type DoWhileStmt struct {
 // SeqExpr is the comma operator: evaluate each in order, result is the last.
 type SeqExpr struct {
 	Exprs []Expr
+	// OperandPos holds V8's position for each of Exprs, which the comma makes a statement position
+	// for every operand after the first (SetExpressionAsStatementPosition); nil for a sequence the
+	// parser wrote.
+	OperandPos []Pos
 }
 
 // EmptyStmt is a lone semicolon.

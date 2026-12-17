@@ -241,6 +241,64 @@ same`, val("P"))
 	// The frame of the code an import() is in, where the hook runs. V8 gives the import no position
 	// of its own, so it reports the last one before it: its statement's, a comma operand's, a method
 	// read's. The wants are node 23.11.1's.
+	t.Run("import-site", func(t *testing.T) {
+		const o = "var o = { m(p) { globalThis.P = p; }, n: { m(p) { globalThis.P = p; } } };\n"
+		for _, c := range []struct{ src, want string }{
+			{`import("x")`, "1:1"},
+			{"1;\nimport(\"x\")", "2:1"},
+			{"var a = 1;\n  import(\"x\");", "2:3"},
+			{"var a = 1;\nvar p = import(\"x\")", "2:9"},
+			{"foo(import(\"x\"));\nfunction foo(p) {}", "1:1"},
+			{"if (1) import(\"x\")", "1:8"},
+			{"{\n  import(\"x\");\n}", "2:3"},
+			{"P = import(\n \"x\")", "1:1"},
+			{`P = [1, import("x")][1]`, "1:1"},
+			{`P = 1 && import("x")`, "1:1"},
+			{`P = true ? import("x") : 0`, "1:1"},
+			{`P = {a: import("x")}.a`, "1:9"},
+			{`P = (0, import("x"))`, "1:9"},
+			{`P = (0, 1, import("x"))`, "1:12"},
+			{`P = (0, import("x"), 1)`, "1:9"},
+			{`P = (0, [import("x")])[0]`, "1:9"},
+			{`P = (0, 1 + 1, [import("x")])[0]`, "1:16"},
+			{`P = (1 + 1, import("x"))`, "1:13"},
+			{`x => 1, import("x")`, "1:9"},
+			{`var q; P = (q = import("x"), 1)`, "1:8"},
+			{o + `o.m(import("x"))`, "2:3"},
+			{o + `o["m"](import("x"))`, "2:2"},
+			{o + `o.n.m(import("x"))`, "2:5"},
+			{o + `o?.m(import("x"))`, "2:2"},
+			{o + `P = o.m(import("x"))`, "2:7"},
+			{"(function f() {\n  return import(\"x\");\n})()", "f (/s/p.js:2:3)|/s/p.js:3:3"},
+			{"async function g() { await import(\"x\"); }\ng()", "g (/s/p.js:1:22)|/s/p.js:2:1"},
+			{`P = new Promise((r) => r(import("x")))`, "/s/p.js:1:24|/s/p.js:1:5"},
+		} {
+			var stack string
+			r.SetDynamicImport(func(ImportReferrer, string, map[string]string) (Value, error) {
+				v, err := r.RunScriptWith("/s/h.js", `new Error("x").stack`, Value{})
+				stack = v.String()
+				return v, err
+			})
+			if _, err := r.RunScriptWith("/s/p.js", c.src, Value{}); err != nil {
+				t.Fatal(err)
+			}
+			var frames []string
+			for _, l := range strings.Split(stack, "\n") {
+				if l = strings.TrimSpace(l); strings.Contains(l, "/s/p.js") {
+					frames = append(frames, strings.TrimPrefix(l, "at "))
+				}
+			}
+			want := c.want
+			if !strings.Contains(want, "/") {
+				want = "/s/p.js:" + want
+			}
+			if got := strings.Join(frames, "|"); got != want {
+				t.Errorf("%q: frames %q, want %q", c.src, got, want)
+			}
+		}
+		r.SetDynamicImport(nil)
+	})
+
 	t.Run("meta", func(t *testing.T) {
 		r.SetImportMeta(func(m *Module, meta Value) error { return meta.Set("url", m.URL()) })
 		defer r.SetImportMeta(nil)
