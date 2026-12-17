@@ -72,9 +72,9 @@ type cjsMod struct {
 
 	stat, readPackage, readPackageDefault js.Value // _stat and _readPackage
 	patched                               bool
-	wrap, wrapper                         js.Value // Module.wrap and Module.wrapper
-	modulePaths                           js.Value // an array, _resolveLookupPaths' own
-	relativeResolveCache                  map[string]string
+	wrap, wrapper                         js.Value              // Module.wrap and Module.wrapper
+	modulePaths                           js.Value              // an array, _resolveLookupPaths' own
+	relativeResolveCache                  map[string]js.PropKey // a filename by parent path and request, as a key of Module._cache
 	requireDepth                          int
 	isPreloading                          bool
 	statCache                             map[string]float64 // node's statCache, nil outside a top-level require
@@ -97,7 +97,7 @@ type cjsMod struct {
 func (m *mod) loaderLoad(module js.Value) error {
 	r := m.r
 	l := &cjsMod{m: m, r: r, f: newFrames(r, loaderScript), debug: builtin.Debuglog(r, "module"),
-		timer: builtin.Debuglog(r, "module_timer"), relativeResolveCache: map[string]string{}}
+		timer: builtin.Debuglog(r, "module_timer"), relativeResolveCache: map[string]js.PropKey{}}
 	m.cjs = l
 	if err := l.keys(); err != nil {
 		return err

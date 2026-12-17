@@ -884,12 +884,8 @@ func (l *cjsMod) load(c js.FunctionCall) (js.Value, error) {
 			}
 			relKey = d + "\x00" + req
 			filename, cached := l.relativeResolveCache[relKey]
-			fv := js.Value{}
-			if cached {
-				fv = l.str(filename)
-			}
 			l.f.at(fn, 1201, 5)
-			if err := l.reportRequiredModule(fv); err != nil {
+			if err := l.reportRequiredModule(filename.Value()); err != nil {
 				return js.Value{}, err
 			}
 			if cached {
@@ -899,7 +895,7 @@ func (l *cjsMod) load(c js.FunctionCall) (js.Value, error) {
 					return js.Value{}, err
 				}
 				l.f.at(fn, 1203, 41)
-				mod, err := goutil.Get(r, cache, fv)
+				mod, err := l.get(cache, filename)
 				if err != nil {
 					return js.Value{}, err
 				}
@@ -1011,7 +1007,11 @@ func (l *cjsMod) load(c js.FunctionCall) (js.Value, error) {
 			}
 		}
 		if !parent.IsUndefined() {
-			l.relativeResolveCache[relKey] = filename.String()
+			k, err := r.PropKey(filename.String())
+			if err != nil {
+				return js.Value{}, err
+			}
+			l.relativeResolveCache[relKey] = k
 		}
 		l.f.at(fn, 1286, 12)
 		_, loadErr := l.method(module, "load", filename)
