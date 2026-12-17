@@ -113,6 +113,33 @@ func testModuleRecord(t *testing.T, r *Runtime) {
 		}
 	})
 
+	t.Run("tla-capability", func(t *testing.T) {
+		// V8 14 settles the top-level capability with undefined a job after the body's promise, which
+		// the body's completion value never delays (V8 12 adopted it).
+		const ticks = `globalThis.k = 1; Promise.resolve().then(function t() { log("t" + k); if (k++ < 6) Promise.resolve().then(t); });`
+		for i, c := range []struct{ src, want string }{
+			{ticks + ` await null; log("end");`, "t1|end|t2|t3|evaluated undefined|t4|t5|t6"},
+			{ticks + ` await null; log("end"); Promise.resolve(1);`, "t1|end|t2|t3|evaluated undefined|t4|t5|t6"},
+			{ticks + ` await null; log("end"); ({ then(r) { log("then"); r(7); } });`, "t1|end|t2|t3|evaluated undefined|t4|t5|t6"},
+			{ticks + ` await null; log("end"); export function then(r) { log("then"); r(); }`, "t1|end|t2|t3|evaluated undefined|t4|t5|t6"},
+			{`log("end"); ` + ticks + ` await 0;`, "end|t1|t2|t3|evaluated undefined|t4|t5|t6"},
+		} {
+			log = nil
+			a := mod(fmt.Sprintf("file:///t/cap%d.mjs", i), c.src)
+			if err := a.Instantiate(); err != nil {
+				t.Fatal(err)
+			}
+			r.Set("evaluate", must(t)(r.NewFunction("evaluate", func(FunctionCall) (Value, error) { return a.Evaluate() })))
+			must(t)(r.RunString(`evaluate().then((v) => log("evaluated " + v))`))
+			if st, _ := settled(must(t)(a.Evaluate())); st != PromiseFulfilled {
+				t.Fatalf("state %v", st)
+			}
+			if got := strings.Join(log, "|"); got != c.want {
+				t.Errorf("%d: order %q, want %q", i, got, c.want)
+			}
+		}
+	})
+
 	t.Run("throw", func(t *testing.T) {
 		e := mod("file:///e/e.mjs", `export const x = 1; throw new RangeError("boom");`)
 		if err := e.Instantiate(); err != nil {

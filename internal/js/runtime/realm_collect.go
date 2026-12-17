@@ -86,6 +86,7 @@ func (vm *VM) markModule(m *module) {
 	vm.markReachable(m.namespace)
 	vm.markReachable(m.deferredNs) // [[DeferredNamespace]]: cached per module, so it outlives every binding
 	vm.markReachable(m.evalPromise)
+	vm.markReachable(m.topLevel)
 	vm.markReachable(m.evalError) // [[EvaluationError]]: re-thrown by every later import
 	vm.markReachable(m.hostDefined)
 	vm.markObjRef(m.metaObj) // the lazily-created import.meta object
@@ -193,8 +194,8 @@ func (vm *VM) retireRealm(g uint32, r *realmFields) {
 func (vm *VM) retireModule(m *module) {
 	m.dead = true
 	m.scopeObj, m.metaObj, m.envRef = 0, 0, 0
-	m.namespace, m.deferredNs, m.evalPromise, m.evalError, m.hostDefined =
-		value.Undefined, value.Undefined, value.Undefined, value.Undefined, value.Undefined
+	m.namespace, m.deferredNs, m.evalPromise, m.topLevel, m.evalError, m.hostDefined =
+		value.Undefined, value.Undefined, value.Undefined, value.Undefined, value.Undefined, value.Undefined
 	for _, c := range m.pins {
 		vm.heap.UnregisterShapeRefs(c)
 		vm.mem.Unpin(mem.Ref(c))

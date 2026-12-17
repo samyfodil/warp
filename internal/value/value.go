@@ -1293,6 +1293,9 @@ const (
 	// PromResolvedHookAux records that the embedder's resolve hook ran for the promise (when it was
 	// resolved with a thenable), so its settling does not run it again.
 	PromResolvedHookAux uint16 = 2
+	// PromPlainAux marks a promise that a resolution fulfills as it is, reading no then: an async
+	// module body's, which V8 settles with undefined where this engine's carries the module's exports.
+	PromPlainAux uint16 = 4
 )
 
 // ── Promise reaction / microtask job (TagReaction) ──────────────────────────────

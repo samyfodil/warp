@@ -264,6 +264,10 @@ func (vm *VM) resolvePromise(promCell uint32, v value.Value) error {
 	// An object resolution always reads `.then` (spec step 8) — even a native promise, whose `.then`
 	// may be overridden. A throwing getter rejects; a non-callable then fulfils with the object.
 	if v.IsObjectLike() {
+		if vm.mem.Cell(mem.Ref(promCell)).Aux&value.PromPlainAux != 0 {
+			vm.fulfillPromise(promCell, v)
+			return nil
+		}
 		then, terr := vm.getThen(v)
 		if terr != nil {
 			if te, ok := terr.(*ThrownError); ok { // a throwing `then` getter rejects the promise

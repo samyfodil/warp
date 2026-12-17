@@ -156,8 +156,9 @@ func (vm *VM) InstantiateModuleRecord(mid int) error {
 }
 
 // EvaluateModuleRecord is Module::Evaluate: the body (and its graph's) run once, and the result is
-// a promise: the evaluation promise of a graph with top-level await, else one already settled —
-// fulfilled, or rejected with what the evaluation threw (the same value on every later call).
+// a promise: the [[TopLevelCapability]] of a module with top-level await (topLevelPromise), the
+// evaluation promise of one waiting on its dependencies', else one already settled — fulfilled, or
+// rejected with what the evaluation threw (the same value on every later call).
 func (vm *VM) EvaluateModuleRecord(mid int) (value.Value, error) {
 	m := vm.modules[mid]
 	var err error
@@ -168,6 +169,9 @@ func (vm *VM) EvaluateModuleRecord(mid int) (value.Value, error) {
 		_, err = vm.evaluateModuleBody(mid)
 	}
 	if err == nil && m.status == modEvaluated && m.evalPromise.IsObjectLike() {
+		if m.art.Funcs[0].IsAsync {
+			return vm.topLevelPromise(m)
+		}
 		return m.evalPromise, nil
 	}
 	prom, cell, perr := vm.newPromise()
@@ -183,6 +187,29 @@ func (vm *VM) EvaluateModuleRecord(mid int) (value.Value, error) {
 	default:
 		return value.Undefined, err
 	}
+	return prom, nil
+}
+
+// topLevelPromise is the [[TopLevelCapability]] Module::Evaluate hands the host for m, a module with
+// top-level await, made the first time it is asked for. V8 settles it in a reaction to the promise of
+// the module's body (CallAsyncModuleFulfilled, CallAsyncModuleRejected), so a job after the body
+// settles: with undefined, or with the body's rejection. A module that is async only for its
+// dependencies needs none: V8 settles its capability in the job that runs its body.
+func (vm *VM) topLevelPromise(m *module) (value.Value, error) {
+	if m.topLevel.IsObjectLike() {
+		return m.topLevel, nil
+	}
+	prom, cell, err := vm.newPromise()
+	if err != nil {
+		return value.Undefined, err
+	}
+	body := vm.promiseCellOf(m.evalPromise)
+	react, err := vm.newReaction(value.ReactNormal, body, cell, 0, vm.boundHosts[bhReturnUndefined], value.Undefined)
+	if err != nil {
+		return value.Undefined, err
+	}
+	vm.addReaction(body, react)
+	m.topLevel = prom
 	return prom, nil
 }
 

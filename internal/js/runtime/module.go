@@ -101,6 +101,9 @@ type module struct {
 	// Evaluate state machine can carry both distinctly.
 	namespace   value.Value
 	evalPromise value.Value
+	// topLevel is V8's [[TopLevelCapability]] of a module with top-level await, which Module::Evaluate
+	// hands the host (topLevelPromise): undefined until it is first asked for.
+	topLevel value.Value
 	// deferredNs is the spec's [[DeferredNamespace]]: the DEFERRED Module Namespace exotic every
 	// `import defer` / `import.defer` of this module shares. It is a different object from namespace
 	// (GetModuleNamespace keys the cache on the phase), exists from the first deferred import, and
