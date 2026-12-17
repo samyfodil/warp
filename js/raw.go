@@ -587,6 +587,19 @@ func (r *Runtime) DataProperty(o Raw, k PropKey) (Raw, bool) {
 	return Raw{v: v, ok: true}, ok
 }
 
+// Getter is the getter of o's accessor property k with no code run, V8's LookupIterator in its
+// ACCESSOR state and the AccessorPair's getter: of the property found first up o's prototype chain,
+// for a caller that knows what a getter of its own answers. ok is false where the walk meets a
+// proxy or an exotic object, or finds a data property or nothing.
+func (r *Runtime) Getter(o Raw, k PropKey) (Raw, bool) {
+	p := k.k
+	if r.faultErr != nil || p == nil || p.ref == 0 {
+		return Raw{}, false
+	}
+	v, ok := r.vm.GetterCached(o.val(), p.ref, &p.ic)
+	return Raw{v: v, ok: true}, ok
+}
+
 // MapEntry is Map m's value for key, V8's v8::Map::Get, which reads m's entries and runs no code:
 // undefined for a key m does not hold. ok is false when m is not a Map.
 func (r *Runtime) MapEntry(m, key Raw) (Raw, bool) {

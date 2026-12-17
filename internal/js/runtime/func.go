@@ -1817,6 +1817,69 @@ func (vm *VM) DataPropertyCached(obj value.Value, keyRef uint32, c *PropCache) (
 	return value.Undefined, false
 }
 
+// GetterCached is the getter of the accessor property keyRef, a name PlainPropKey accepts, that the
+// walk up obj's prototype chain finds first, with no code run and GetPropertyCached's caches: V8's
+// LookupIterator in its ACCESSOR state and the AccessorPair's getter. ok is false where the walk
+// meets a proxy, an exotic object or a deferred namespace, or finds a data property or nothing.
+func (vm *VM) GetterCached(obj value.Value, keyRef uint32, c *PropCache) (value.Value, bool) {
+	if !obj.IsObjectLike() || vm.anyDeferredNs {
+		return value.Undefined, false
+	}
+	objRef := obj.Ref()
+	if in := vm.objInternal(objRef); in != 0 && !vm.entriesAnswer(in) {
+		return value.Undefined, false
+	}
+	if !vm.absentFor(c, objRef) {
+		cell, eOff, flags, found := vm.ownEntry(objRef, keyRef)
+		if found {
+			return vm.getterEntry(cell, eOff, flags)
+		}
+		vm.noteAbsent(c, objRef)
+	}
+	start := vm.readU32(objRef, value.ObjProtoOff)
+	if start == 0 {
+		return value.Undefined, false
+	}
+	if e := vm.chainSlot(start, keyRef); e != nil {
+		if e.holder == 0 {
+			return value.Undefined, false
+		}
+		if e.idx < vm.readU32(e.holder, value.ObjCountOff) {
+			cell, off := vm.heap.EntryAt(e.holder, e.idx)
+			flags := vm.readU32(cell, off+value.PropFlagsOff)
+			if vm.readU32(cell, off+value.PropNameOff) == keyRef && flags&(value.PropDeleted|value.PropPrivate) == 0 {
+				return vm.getterEntry(cell, off, flags)
+			}
+		}
+	}
+	for o := start; o != 0; o = vm.readU32(o, value.ObjProtoOff) {
+		if in := vm.objInternal(o); in != 0 && !vm.entriesAnswer(in) {
+			return value.Undefined, false
+		}
+		cell, off, flags, found := vm.ownEntry(o, keyRef)
+		if !found {
+			continue
+		}
+		vm.chainFill(start, o, keyRef, cell, off)
+		return vm.getterEntry(cell, off, flags)
+	}
+	vm.chainFill(start, 0, keyRef, 0, 0)
+	return value.Undefined, false
+}
+
+// getterEntry is the getter of the accessor entry at (cell, off) of flags: ok false for a data
+// entry, a deleted one, or a legacy one (which reads as data).
+func (vm *VM) getterEntry(cell uint32, off int, flags uint32) (value.Value, bool) {
+	if flags&(value.PropAccessor|value.PropDeleted) != value.PropAccessor {
+		return value.Undefined, false
+	}
+	acc := vm.entryPayload(cell, off)
+	if vm.isLegacyAcc(acc) {
+		return value.Undefined, false
+	}
+	return vm.accessorGetter(acc), true
+}
+
 // dataEntry is a data entry's value, ok false for a namespace's binding not yet initialized.
 func (vm *VM) dataEntry(cell uint32, off int) (value.Value, bool) {
 	v := vm.entryValue(cell, off)

@@ -2,6 +2,7 @@ package js
 
 import (
 	"errors"
+	"strconv"
 	"testing"
 )
 
@@ -256,6 +257,65 @@ objs`))
 	}
 	if _, ok := r.MapEntry(at(7), at(0)); ok {
 		t.Error("a plain object answered")
+	}
+}
+
+// Getter is the getter of the accessor a read of the key would call, found up the chain as the read
+// finds it and through the key's caches, with no getter run; it answers nothing for a data property,
+// an absent one, a proxy on the way or a sloppy function's legacy caller (data to a read).
+func TestGetter(t *testing.T) {
+	r := newRT(t)
+	k, err := r.PropKey("x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	objs := must(t)(r.RunString(`globalThis.calls = 0;
+globalThis.g1 = function () { calls++; return 1 };
+globalThis.g2 = function () { calls++; return 2 };
+const proto = Object.defineProperty({}, "x", { get: g1, configurable: true });
+const deep = Object.create(Object.create(proto));
+const own = Object.defineProperty({}, "x", { get: g2 });
+const shadow = Object.defineProperty(Object.create(proto), "x", { value: 3 });
+const prox = Object.create(new Proxy(proto, {}));
+const setOnly = Object.defineProperty({}, "x", { set(v) {} });
+const caller = (function sloppy() {});
+globalThis.objs = [deep, own, shadow, prox, { x: 4 }, {}, setOnly, proto];
+[...objs, caller]`))
+	at := func(i int) Raw { return must(t)(objs.Get(strconv.Itoa(i))).Raw() }
+	fn := func(name string) Raw { return must(t)(r.RunString(name)).Raw() }
+	for range 2 {
+		if g, ok := r.Getter(at(0), k); !ok || !g.SameObject(fn("g1")) {
+			t.Errorf("inherited getter: %v %v", g, ok)
+		}
+	}
+	if g, ok := r.Getter(at(1), k); !ok || !g.SameObject(fn("g2")) {
+		t.Errorf("own getter: %v %v", g, ok)
+	}
+	for i := 2; i <= 5; i++ {
+		if _, ok := r.Getter(at(i), k); ok {
+			t.Errorf("object %d answered", i)
+		}
+	}
+	if g, ok := r.Getter(at(6), k); !ok || !g.IsUndefined() {
+		t.Errorf("a setter's accessor: %v %v", g, ok)
+	}
+	callerKey, err := r.PropKey("caller")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := r.Getter(at(8), callerKey); ok {
+		t.Error("a sloppy function's caller answered")
+	}
+	must(t)(r.RunString(`Object.defineProperty(objs[7], "x", { get: g2, configurable: true })`))
+	if g, ok := r.Getter(at(0), k); !ok || !g.SameObject(fn("g2")) {
+		t.Errorf("getter after the redefinition: %v %v", g, ok)
+	}
+	must(t)(r.RunString(`Object.defineProperty(objs[7], "x", { value: 5 })`))
+	if _, ok := r.Getter(at(0), k); ok {
+		t.Error("answered for a data property")
+	}
+	if n, _ := must(t)(r.RunString(`calls`)).Raw().Number(); n != 0 {
+		t.Errorf("%v calls", n)
 	}
 }
 
