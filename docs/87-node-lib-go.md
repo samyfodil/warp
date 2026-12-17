@@ -310,7 +310,12 @@ of Next and the plain server on .12, 3 rounds)
   fixture found three engine bugs, fixed in the runtime first: a link error underlined the export
   name instead of V8's span, Module::Evaluate handed back an async module's body promise rather than
   its top-level capability a job later, and that body promise adopted an exported then. Left in
-  (c): hooks, resolve, translators, worker and loader (3,678 lines).
+  (c): hooks, resolve, translators, worker and loader (3,678 lines). translators followed (fixture
+  esm_translators): the map and its eleven translators, shaped as node's (named and anonymous
+  functions with prototypes, arrows without, the async wasm one), whose ModuleWraps' evaluation
+  callbacks and the require and require.resolve of a CommonJS module compiled here are
+  FunctionTemplate functions carrying what they close over. Left in (c): hooks, resolve, worker
+  and loader (3,124 lines).
   (d) internal/deps/cjs-module-lexer/lexer is require's port of the lexer (cjslexer.go), which warp's
   own loader already ran: parse, init and initSync. Its errors are lexer.js's, in its frames: the
   lexer follows its calls in a second lex of a source that failed, and parseCJS's catch adds where it

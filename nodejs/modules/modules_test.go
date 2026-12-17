@@ -211,3 +211,30 @@ func TestESMModuleJob(t *testing.T) {
 		return vm.Set("moduleWrapBinding", b)
 	})
 }
+
+// esm/translators: each translator over real sources, the ModuleWraps it makes evaluated, what it
+// leaves in the CommonJS cache, its warnings and its errors in their frames.
+func TestESMTranslators(t *testing.T) {
+	nodetest.Check(t, "testdata/esm_translators.js", func(vm *js.Runtime) error {
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			return err
+		}
+		if err := vm.Set("TMP", dir); err != nil {
+			return err
+		}
+		for _, g := range []struct{ global, id string }{
+			{"esmTranslators", "internal/modules/esm/translators"},
+			{"cjsLoaderInternal", "internal/modules/cjs/loader"},
+		} {
+			m, err := builtin.Require(vm, g.id)
+			if err != nil {
+				return err
+			}
+			if err := vm.Set(g.global, m); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
