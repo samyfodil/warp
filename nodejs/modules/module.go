@@ -30,6 +30,7 @@ type mod struct {
 	cjs   *cjsMod
 	esm   *esmMod
 	utils *esmUtils
+	async *asyncFns
 }
 
 func modOf(r *js.Runtime) (*mod, error) {

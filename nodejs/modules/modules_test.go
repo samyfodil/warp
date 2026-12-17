@@ -175,3 +175,12 @@ func TestESMDynamic(t *testing.T) {
 		return nil
 	})
 }
+
+// esm/load: the default load hook and its sync twin, what they read of the context in which order,
+// their ticks, and their errors in node's frames, the async ones through getSource's awaits.
+//
+// Ablate: drop the AsyncFrame of asyncCall.await (file missing loses its async getSource and
+// defaultLoad frames).
+func TestESMLoad(t *testing.T) {
+	check(t, "testdata/esm_load.js", "internal/modules/esm/load", "esmLoad")
+}
