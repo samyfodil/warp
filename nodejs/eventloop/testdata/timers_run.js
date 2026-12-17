@@ -143,7 +143,7 @@ cases.push(() => {
       clearTimeout(c);
       const ci = setImmediate(() => print('never'));
       clearImmediate(ci);
-      setTimeout(() => { hook.disable(); next(); }, 2);
+      setTimeout(() => { hook.disable(); next(); }, 30);
     });
   }, 1);
 });
