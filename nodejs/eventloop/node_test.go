@@ -128,6 +128,15 @@ func TestTimersRun(t *testing.T) { nodetest.Check(t, "testdata/timers_run.js", n
 // the scheduler.
 func TestTimersPromises(t *testing.T) { nodetest.Check(t, "testdata/timers_promises.js", nil) }
 
+// Whether the trace methods trace with hasSubscribers redefined or shadowed, on receivers whose
+// channels are accessors, null, plain objects or proxies; the getters run as often as node's do.
+//
+// Ablate: take a tracing channel as inactive in traced (diagchannel.go) once its own getter is the
+// tracing one, without its channels' (channel getter 1 fails: no result).
+func TestDiagnosticsChannelGetters(t *testing.T) {
+	nodetest.Check(t, "testdata/diagch_getters.js", nil)
+}
+
 // A tracing channel's trace methods with no subscribers call fn directly, and traced once one subscribes.
 func TestDiagnosticsChannelUntraced(t *testing.T) {
 	nodetest.Check(t, "testdata/diagch_untraced.js", nil)

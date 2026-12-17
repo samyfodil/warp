@@ -1,0 +1,35 @@
+plain sync: cb: promise: 0
+plain settled 
+tracing getter true sync:result cb:result promise: 3
+tracing getter true settled result
+tracing getter 0 sync: cb: promise: 3
+tracing getter 0 settled 
+channel getter 1 sync:result cb:result promise: 3
+channel getter 1 settled result
+channel getter empty sync: cb: promise: 15
+channel getter empty settled 
+own data 0 sync: cb: promise: 0
+own data 0 settled 
+own data true sync:result cb:result promise: 0
+own data true settled result
+channel own data sync:result cb:result promise: 0
+channel own data settled result
+like sync: cb: promise: 0
+like settled 
+channel accessor sync: cb: promise: 3
+channel accessor settled 
+null channels sync: cb: promise: 0
+null channels settled 
+object channel sync:result:end.publish is not a function cb:result:end.publish is not a function promise::end.publish is not a function 0
+falsy object channel sync: cb: promise: 0
+falsy object channel settled 
+proxy channel sync: cb: promise: 3
+proxy channel settled 
+no channels sync: cb: promise: 0
+no channels settled 
+proxy prototype sync: cb: promise: 0
+proxy prototype settled 
+subscribed sync:result cb:result promise: 0
+subscribed settled result
+unsubscribed sync: cb: promise: 0
+unsubscribed settled 
