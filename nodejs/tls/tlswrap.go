@@ -376,10 +376,6 @@ var lateJobs atomic.Int64
 
 // config is the session's tls.Config from the context sc and the TLSWrap's settings.
 func (w *tlsWrap) config(sc *secureContext) (*tls.Config, error) {
-	certs, err := sc.certificate()
-	if err != nil {
-		return nil, err
-	}
 	min, max := sc.versions()
 	curves := sc.curves
 	if curves == nil {
@@ -400,10 +396,11 @@ func (w *tlsWrap) config(sc *secureContext) (*tls.Config, error) {
 		cfg.KeyLogWriter = keylogWriter{w}
 	}
 	if w.server {
-		cfg.Certificates = certs
-		if len(certs) > 0 && w.ocspResponse != nil {
-			cfg.Certificates[0].OCSPStaple = w.ocspResponse
+		cfg.Certificates = sc.certificates()
+		for i := range cfg.Certificates {
+			cfg.Certificates[i].OCSPStaple = w.ocspResponse
 		}
+		cfg.ClientCAs = sc.clientCAPool()
 		cfg.SetSessionTicketKeys([][32]byte{sc.sessionTicketKey()})
 		if w.requestCert {
 			cfg.ClientAuth = tls.RequestClientCert
@@ -429,8 +426,8 @@ func (w *tlsWrap) config(sc *secureContext) (*tls.Config, error) {
 	if ip := net.ParseIP(w.servername); ip == nil {
 		cfg.ServerName = w.servername
 	}
-	if len(certs) > 0 {
-		cfg.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) { return &certs[0], nil }
+	if c := sc.clientCertificate(); c != nil {
+		cfg.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) { return c, nil }
 	}
 	cfg.ClientSessionCache = sessionCache{w}
 	cfg.VerifyConnection = func(cs tls.ConnectionState) error {

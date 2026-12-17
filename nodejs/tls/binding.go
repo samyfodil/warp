@@ -2,7 +2,6 @@ package tls
 
 import (
 	"crypto/tls"
-	"crypto/x509"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
@@ -192,17 +191,13 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			if !ok || len(st.PeerCertificates) == 0 {
 				return js.Value{}, nil
 			}
-			return certobj.PeerObject(r, st.PeerCertificates, w.sc.cas, call.Argument(0).ToBoolean())
+			return certobj.PeerObject(r, st.PeerCertificates, w.sc.store.certs, call.Argument(0).ToBoolean())
 		}),
 		"getCertificate": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
-			if len(w.sc.chain) == 0 {
-				return js.Value{}, nil
+			if s := w.sc.current; s != nil && s.cert != nil {
+				return certobj.Object(r, s.cert)
 			}
-			c, err := x509.ParseCertificate(w.sc.chain[0])
-			if err != nil {
-				return js.Value{}, nil
-			}
-			return certobj.Object(r, c)
+			return js.Value{}, nil
 		}),
 		"getCipher": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
 			st, ok := stateOf(w)

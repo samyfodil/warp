@@ -9,16 +9,21 @@ import (
 	_ "embed"
 	"encoding/pem"
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
+	"slices"
 	"strings"
 	"sync"
+	"syscall"
+	"time"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
-	"github.com/samyfodil/warp/nodejs/internal/pemkey"
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 )
 
 // SecureContext (src/crypto/crypto_context.cc): what a TLS session is configured from, as node's
@@ -80,16 +85,35 @@ func BundledRootPool() *x509.CertPool {
 	return pool
 }
 
+// certSlot is one of OpenSSL's certificate slots (CERT_PKEY): a context holds a certificate, its
+// chain and its key for each type of key, and a server picks among them.
+type certSlot struct {
+	cert  *x509.Certificate
+	chain []*x509.Certificate
+	key   crypto.PrivateKey
+}
+
+// slotTypes are the key types of the slots, in the order a server prefers them (OpenSSL's
+// signature algorithm order). Go parses no RSA-PSS or Ed448 key, so those slots get a certificate
+// but never its key.
+var slotTypes = []string{"EC", "ED25519", "ED448", "RSA-PSS", "RSA", "DSA"}
+
 type secureContext struct {
 	minVer, maxVer uint16
 	options        int64
 
-	chain   [][]byte // setCert's certificates, the leaf first
-	key     crypto.PrivateKey
-	pool    *x509.CertPool
-	cas     []*x509.Certificate
-	crls    []*x509.RevocationList
-	partial bool // setAllowPartialTrustChain: a CA certificate of the store anchors a chain
+	slots [6]certSlot
+	// current is CERT's key: the slot the last certificate or key went in.
+	current *certSlot
+	// leaf and issuer are node's cert_ and issuer_, which getCertificate and getIssuer return.
+	leaf, issuer *x509.Certificate
+
+	// store is the context's X509_STORE, and own the copy of it this context adds to
+	// (GetCertStoreOwnedByThisSecureContext), nil until it adds one.
+	store, own *certStore
+	// clientCAs are the CA names a server's certificate request lists (SSL_CTX_add_client_CA).
+	clientCAs []*x509.Certificate
+	partial   bool // setAllowPartialTrustChain: a CA certificate of the store anchors a chain
 
 	ciphers      []uint16 // nil: Go's default
 	curves       []tls.CurveID
@@ -98,105 +122,144 @@ type secureContext struct {
 	closed       bool
 }
 
-// cryptoError is node's error for an OpenSSL failure: the message OpenSSL prints, and its code,
-// library and reason.
-func cryptoError(r *js.Runtime, code, errno, library, reason string) error {
-	e, err := nerrors.NewNativeError(r, "Error", code, "error:"+errno+":"+library+"::"+reason)
-	if err != nil {
-		return err
+// slot is the slot of the key type t, or nil for a type OpenSSL has no slot for.
+func (sc *secureContext) slot(t string) *certSlot {
+	if i := slices.Index(slotTypes, t); i >= 0 && t != "" {
+		return &sc.slots[i]
 	}
-	for k, v := range map[string]string{"library": library, "reason": reason} {
-		if err := e.Set(k, v); err != nil {
-			return err
-		}
-	}
-	return r.Throw(e)
+	return nil
 }
 
-// pemBytes is the bytes of a PEM argument: a string or a buffer.
-func pemBytes(r *js.Runtime, v js.Value) []byte {
-	if b, ok := r.Bytes(v); ok {
-		return append([]byte(nil), b...)
+// ownedStore is GetCertStoreOwnedByThisSecureContext: the store the context adds CA certificates
+// and CRLs to, the root store copied first.
+func (sc *secureContext) ownedStore() *certStore {
+	if sc.own == nil {
+		if sc.store.roots {
+			sc.store = &certStore{certs: slices.Clone(sc.store.certs)}
+		}
+		sc.own = sc.store
 	}
-	return []byte(v.String())
+	return sc.own
 }
 
-// parseCerts is every certificate in the PEM data.
-func parseCerts(data []byte) ([]*x509.Certificate, error) {
-	var certs []*x509.Certificate
-	rest := data
-	for {
-		var b *pem.Block
-		b, rest = pem.Decode(rest)
-		if b == nil {
-			break
-		}
-		if b.Type != "CERTIFICATE" && b.Type != "TRUSTED CERTIFICATE" && b.Type != "X509 CERTIFICATE" {
-			continue
-		}
-		c, err := x509.ParseCertificate(b.Bytes)
-		if err != nil {
-			return nil, err
-		}
-		certs = append(certs, c)
-	}
-	if len(certs) == 0 {
-		return nil, errors.New("no certificate")
-	}
-	return certs, nil
-}
-
+// addCA is X509_STORE_add_cert to the owned store and SSL_CTX_add_client_CA.
 func (sc *secureContext) addCA(c *x509.Certificate) {
-	if sc.pool == nil {
-		sc.pool = x509.NewCertPool()
-	}
-	sc.pool.AddCert(c)
-	sc.cas = append(sc.cas, c)
+	sc.ownedStore().addCert(c)
+	sc.clientCAs = append(sc.clientCAs, c)
 }
 
-// keyMatches reports whether the context's key is the one its leaf certificate's.
-func (sc *secureContext) keyMatches() bool {
-	if sc.key == nil || len(sc.chain) == 0 {
-		return true
-	}
-	leaf, err := x509.ParseCertificate(sc.chain[0])
-	if err != nil {
-		return false
-	}
-	pub, ok := sc.key.(interface{ Public() crypto.PublicKey })
-	if !ok {
-		return false
-	}
-	eq, ok := pub.Public().(interface{ Equal(crypto.PublicKey) bool })
-	return ok && eq.Equal(leaf.PublicKey)
+// cryptoError throws node's error for the one error OpenSSL raised.
+func cryptoError(r *js.Runtime, lib ossl.Lib, reason string) error {
+	return throwOSSL(r, &ossl.Error{Lib: lib, Reason: reason}, "")
 }
 
-// certificate is the context's certificate and key as Go's TLS takes them, with the chain
-// completed from the CA store as OpenSSL's auto-chaining does.
-func (sc *secureContext) certificate() ([]tls.Certificate, error) {
-	if len(sc.chain) == 0 || sc.key == nil {
-		return nil, nil
+// errUnknownCertificateType and errKeyValuesMismatch are useCertificateChain's and usePrivateKey's
+// failures, which each caller throws its own way.
+var (
+	errUnknownCertificateType = errors.New("unknown certificate type")
+	errKeyValuesMismatch      = errors.New("key values mismatch")
+)
+
+// useCertificateChain is node's SSL_CTX_use_certificate_chain: c goes in its key type's slot, a
+// key there that is not its own dropped (ssl_set_cert), extra is added to the slot's chain, and
+// the issuer node keeps is the first of extra that issued c, else one of the store's.
+func (sc *secureContext) useCertificateChain(c *x509.Certificate, extra []*x509.Certificate) error {
+	s := sc.slot(keyType(c))
+	if s == nil {
+		return errUnknownCertificateType
 	}
-	chain := append([][]byte(nil), sc.chain...)
-	if len(chain) == 1 && len(sc.cas) > 0 {
-		if leaf, err := x509.ParseCertificate(chain[0]); err == nil {
-			for c := leaf; ; {
-				var issuer *x509.Certificate
-				for _, ca := range sc.cas {
-					if bytes.Equal(ca.RawSubject, c.RawIssuer) && !bytes.Equal(ca.Raw, c.Raw) && c.CheckSignatureFrom(ca) == nil {
-						issuer = ca
-						break
-					}
-				}
-				if issuer == nil || bytes.Equal(issuer.RawSubject, issuer.RawIssuer) || len(chain) > 10 {
+	if s.key != nil && !ossl.KeyMatches(c, s.key) {
+		s.key = nil
+	}
+	s.cert = c
+	sc.current = s
+	var issuer *x509.Certificate
+	for _, ca := range extra {
+		s.chain = append(s.chain, ca)
+		if issuer == nil && issued(ca, c) {
+			issuer = ca
+		}
+	}
+	if issuer == nil {
+		issuer = sc.store.issuer(c, time.Now())
+	}
+	sc.leaf, sc.issuer = c, issuer
+	return nil
+}
+
+// usePrivateKey is SSL_CTX_use_PrivateKey: k goes in its type's slot, which must not hold another
+// key's certificate.
+func (sc *secureContext) usePrivateKey(k crypto.PrivateKey) error {
+	s := sc.slot(privateKeyType(k))
+	if s == nil {
+		return errUnknownCertificateType
+	}
+	if s.cert != nil && !ossl.KeyMatches(s.cert, k) {
+		return errKeyValuesMismatch
+	}
+	s.key = k
+	sc.current = s
+	return nil
+}
+
+// certificates are the context's certificates and keys as Go's TLS takes them, in the order a
+// server prefers them; a certificate without chain certificates gets its chain from the CA store,
+// as OpenSSL's auto-chaining builds it.
+func (sc *secureContext) certificates() []tls.Certificate {
+	var out []tls.Certificate
+	for i := range sc.slots {
+		s := &sc.slots[i]
+		if s.cert != nil && s.key != nil {
+			out = append(out, sc.tlsCertificate(s))
+		}
+	}
+	return out
+}
+
+// clientCertificate is the certificate a client sends: the current slot's (a client does not
+// pick among its slots).
+func (sc *secureContext) clientCertificate() *tls.Certificate {
+	if s := sc.current; s != nil && s.cert != nil && s.key != nil {
+		c := sc.tlsCertificate(s)
+		return &c
+	}
+	return nil
+}
+
+func (sc *secureContext) tlsCertificate(s *certSlot) tls.Certificate {
+	chain := [][]byte{s.cert.Raw}
+	for _, c := range s.chain {
+		chain = append(chain, c.Raw)
+	}
+	if len(s.chain) == 0 {
+		for c := s.cert; len(chain) <= 10; {
+			var issuer *x509.Certificate
+			for _, ca := range sc.store.certs {
+				if bytes.Equal(ca.RawSubject, c.RawIssuer) && !bytes.Equal(ca.Raw, c.Raw) && c.CheckSignatureFrom(ca) == nil {
+					issuer = ca
 					break
 				}
-				chain = append(chain, issuer.Raw)
-				c = issuer
 			}
+			if issuer == nil || bytes.Equal(issuer.RawSubject, issuer.RawIssuer) {
+				break
+			}
+			chain = append(chain, issuer.Raw)
+			c = issuer
 		}
 	}
-	return []tls.Certificate{{Certificate: chain, PrivateKey: sc.key}}, nil
+	return tls.Certificate{Certificate: chain, PrivateKey: s.key, Leaf: s.cert}
+}
+
+// clientCAPool is the pool of the CA names a server's certificate request lists, nil for none.
+func (sc *secureContext) clientCAPool() *x509.CertPool {
+	if len(sc.clientCAs) == 0 {
+		return nil
+	}
+	pool := x509.NewCertPool()
+	for _, c := range sc.clientCAs {
+		pool.AddCert(c)
+	}
+	return pool
 }
 
 // versions are the context's protocol bounds with its NO_TLSv options applied.
@@ -227,8 +290,37 @@ func (sc *secureContext) sessionTicketKey() [32]byte {
 	return sha256.Sum256(sc.ticketKeys[:])
 }
 
-// extraCACerts are NODE_EXTRA_CA_CERTS' certificates, read through the host.
+// rootStore is node's root store (NewRootCertStore): the bundled root certificates and
+// NODE_EXTRA_CA_CERTS', read through the host.
+func rootStore(r *js.Runtime) *certStore {
+	_, roots := bundledRoots()
+	s := &certStore{roots: true, certs: slices.Clone(roots)}
+	for _, c := range extraCACerts(r) {
+		s.addCert(c)
+	}
+	return s
+}
+
+type extraCAKey struct{}
+
+// extraCACerts are NODE_EXTRA_CA_CERTS' certificates, read once as node reads them
+// (LoadCertsFromFile): with PEM_read_bio_X509 up to the first that fails, warning on stderr when
+// that is not the end of the file.
 func extraCACerts(r *js.Runtime) []*x509.Certificate {
+	if certs, ok := r.Data(extraCAKey{}).([]*x509.Certificate); ok {
+		return certs
+	}
+	certs, warning := loadExtraCACerts(r)
+	r.SetData(extraCAKey{}, certs)
+	if warning != "" {
+		if d, err := nodehost.Of(r).Get(2); err == nil {
+			d.File.Write([]byte(warning))
+		}
+	}
+	return certs
+}
+
+func loadExtraCACerts(r *js.Runtime) ([]*x509.Certificate, string) {
 	st := nodehost.Of(r)
 	var file string
 	for _, kv := range st.Host.Env.Environ() {
@@ -237,23 +329,49 @@ func extraCACerts(r *js.Runtime) []*x509.Certificate {
 		}
 	}
 	if file == "" {
-		return nil
+		return nil, ""
+	}
+	warn := func(reason string) string {
+		return "Warning: Ignoring extra certs from `" + file + "`, load failed: " + reason + "\n"
 	}
 	p, err := st.Abs(file)
 	if err != nil {
-		return nil
+		return nil, warn(sysError(err))
 	}
 	f, err := st.Host.FS.OpenFile(p, os.O_RDONLY, 0)
 	if err != nil {
-		return nil
+		return nil, warn(sysError(err))
 	}
 	defer f.Close()
 	var buf bytes.Buffer
 	if _, err := buf.ReadFrom(f); err != nil {
-		return nil
+		return nil, warn(sysError(err))
 	}
-	certs, _ := parseCerts(buf.Bytes())
-	return certs
+	certs, err := readCerts(buf.Bytes(), false)
+	if last, ok := lastError(err); ok && !endOfPEM(err) {
+		return certs, warn(last.String())
+	}
+	return certs, ""
+}
+
+// sysError is OpenSSL's string of a system error (ERR_LIB_SYS): its errno and strerror.
+func sysError(err error) string {
+	var errno syscall.Errno
+	if !errors.As(err, &errno) {
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			errno = syscall.ENOENT
+		case errors.Is(err, fs.ErrPermission):
+			errno = syscall.EACCES
+		default:
+			errno = syscall.EIO
+		}
+	}
+	msg := errno.Error()
+	if msg != "" {
+		msg = strings.ToUpper(msg[:1]) + msg[1:]
+	}
+	return fmt.Sprintf("error:%08X:system library::%s", 0x80000000|uint32(errno), msg)
 }
 
 func secureContextOf(r *js.Runtime, v js.Value) (*secureContext, error) {
@@ -267,7 +385,7 @@ func secureContextOf(r *js.Runtime, v js.Value) (*secureContext, error) {
 
 func secureContextClass(r *js.Runtime) (js.Value, error) {
 	ctor, err := r.NewConstructor("SecureContext", func(call js.FunctionCall) (js.Value, error) {
-		sc := &secureContext{}
+		sc := &secureContext{store: &certStore{}}
 		if err := nodehost.ReadEntropy(r, sc.ticketKeys[:]); err != nil {
 			return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_CRYPTO_OPERATION_FAILED", "Error generating ticket keys"))
 		}
@@ -292,6 +410,9 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 	intArg := func(v js.Value) (int64, error) { return v.ToInteger() }
 	protoMethod := func(msg string) error {
 		return nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_TLS_INVALID_PROTOCOL_METHOD", msg))
+	}
+	nodeError := func(ctor, code, msg string) error {
+		return nerrors.Throw(nerrors.NewNativeError(r, ctor, code, msg))
 	}
 	fns := map[string]js.Func{
 		// init(secureProtocol, minVersion, maxVersion).
@@ -353,71 +474,134 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 			_, max := sc.versions()
 			return r.ToValue(int(max))
 		}),
+		// setCert(cert): the first certificate (PEM_read_bio_X509_AUX) and the chain certificates
+		// after it.
 		"setCert": method(func(sc *secureContext, call js.FunctionCall) (js.Value, error) {
-			certs, err := parseCerts(pemBytes(r, call.Argument(0)))
+			data, ok := loadBIO(r, call.Argument(0))
+			if !ok {
+				return js.Value{}, nil
+			}
+			sc.leaf, sc.issuer = nil, nil
+			pr := ossl.NewPEMReader(data)
+			c, err := readCert(pr, true)
 			if err != nil {
-				return js.Value{}, cryptoError(r, "ERR_OSSL_PEM_NO_START_LINE", "0480006C", "PEM routines", "no start line")
+				return js.Value{}, throwOSSL(r, err, "SSL_CTX_use_certificate_chain")
 			}
-			sc.chain = nil
-			for _, c := range certs {
-				sc.chain = append(sc.chain, c.Raw)
+			var extra []*x509.Certificate
+			for {
+				ca, err := readCert(pr, false)
+				if err != nil {
+					if endOfPEM(err) {
+						break
+					}
+					return js.Value{}, throwOSSL(r, err, "SSL_CTX_use_certificate_chain")
+				}
+				extra = append(extra, ca)
 			}
-			if !sc.keyMatches() {
-				return js.Value{}, cryptoError(r, "ERR_OSSL_X509_KEY_VALUES_MISMATCH", "05800074", "x509 certificate routines", "key values mismatch")
+			if sc.useCertificateChain(c, extra) != nil {
+				return js.Value{}, cryptoError(r, ossl.LibSSL, "unknown certificate type")
 			}
 			return js.Value{}, nil
 		}),
 		// setKey(key, passphrase).
 		"setKey": method(func(sc *secureContext, call js.FunctionCall) (js.Value, error) {
-			var pass []byte
-			if p := call.Argument(1); !p.IsNullish() {
-				pass = pemBytes(r, p)
+			data, ok := loadBIO(r, call.Argument(0))
+			if !ok {
+				return js.Value{}, nil
 			}
-			k, err := pemkey.Parse(pemBytes(r, call.Argument(0)), pass)
-			switch {
-			case errors.Is(err, pemkey.ErrPassphrase):
-				return js.Value{}, cryptoError(r, "ERR_OSSL_BAD_DECRYPT", "1C800064", "Provider routines", "bad decrypt")
-			case err != nil:
-				return js.Value{}, cryptoError(r, "ERR_OSSL_UNSUPPORTED", "1E08010C", "DECODER routines", "unsupported")
+			pass := []byte{}
+			if p := call.Argument(1); p.IsString() {
+				pass = []byte(p.String())
 			}
-			sc.key = k
-			if !sc.keyMatches() {
-				sc.key = nil
-				return js.Value{}, cryptoError(r, "ERR_OSSL_X509_KEY_VALUES_MISMATCH", "05800074", "x509 certificate routines", "key values mismatch")
+			k, err := ossl.ReadPrivateKey(data, pass)
+			if err != nil {
+				return js.Value{}, throwOSSL(r, err, "PEM_read_bio_PrivateKey")
+			}
+			switch sc.usePrivateKey(k) {
+			case errUnknownCertificateType:
+				return js.Value{}, cryptoError(r, ossl.LibSSL, "unknown certificate type")
+			case errKeyValuesMismatch:
+				return js.Value{}, cryptoError(r, ossl.LibX509, "key values mismatch")
 			}
 			return js.Value{}, nil
 		}),
 		"addCACert": method(func(sc *secureContext, call js.FunctionCall) (js.Value, error) {
-			certs, err := parseCerts(pemBytes(r, call.Argument(0)))
-			if err != nil {
-				return js.Value{}, cryptoError(r, "ERR_OSSL_PEM_NO_START_LINE", "0480006C", "PEM routines", "no start line")
-			}
-			for _, c := range certs {
-				sc.addCA(c)
+			if data, ok := loadBIO(r, call.Argument(0)); ok {
+				certs, _ := readCerts(data, true)
+				for _, c := range certs {
+					sc.addCA(c)
+				}
 			}
 			return js.Value{}, nil
 		}),
+		// addRootCerts: the store becomes the root store, dropping what was added to the context's
+		// own. Node 23 keeps its own store cached and crashes adding to it after this; here the
+		// context copies the root store again.
 		"addRootCerts": method(func(sc *secureContext, call js.FunctionCall) (js.Value, error) {
-			_, roots := bundledRoots()
-			for _, c := range roots {
-				sc.addCA(c)
-			}
-			for _, c := range extraCACerts(r) {
-				sc.addCA(c)
-			}
+			sc.store, sc.own = rootStore(r), nil
 			return js.Value{}, nil
 		}),
 		"addCRL": method(func(sc *secureContext, call js.FunctionCall) (js.Value, error) {
-			data := pemBytes(r, call.Argument(0))
-			der := data
-			if b, _ := pem.Decode(data); b != nil {
-				der = b.Bytes
+			data, ok := loadBIO(r, call.Argument(0))
+			if !ok {
+				return js.Value{}, nil
 			}
-			crl, err := x509.ParseRevocationList(der)
+			b, err := ossl.NewPEMReader(data).ReadBytes([]byte{}, "X509 CRL")
 			if err != nil {
-				return js.Value{}, cryptoError(r, "ERR_OSSL_PEM_NO_START_LINE", "0480006C", "PEM routines", "no start line")
+				return js.Value{}, nodeError("Error", "ERR_CRYPTO_OPERATION_FAILED", "Failed to parse CRL")
 			}
-			sc.crls = append(sc.crls, crl)
+			crl, err := x509.ParseRevocationList(b.Data)
+			if err != nil {
+				return js.Value{}, nodeError("Error", "ERR_CRYPTO_OPERATION_FAILED", "Failed to parse CRL")
+			}
+			sc.ownedStore().addCRL(crl)
+			return js.Value{}, nil
+		}),
+		// loadPKCS12(pfx, passphrase): the key, certificate and CA certificates of a PKCS#12 file.
+		"loadPKCS12": method(func(sc *secureContext, call js.FunctionCall) (js.Value, error) {
+			if len(call.Arguments) < 1 {
+				return js.Value{}, nodeError("TypeError", "ERR_MISSING_ARGS", "PFX certificate argument is mandatory")
+			}
+			data, ok := loadBIO(r, call.Argument(0))
+			if !ok {
+				return js.Value{}, nodeError("Error", "ERR_CRYPTO_OPERATION_FAILED", "Unable to load PFX certificate")
+			}
+			var pass []byte
+			if len(call.Arguments) >= 2 {
+				b, ok := r.Bytes(call.Argument(1))
+				if !ok {
+					return js.Value{}, nodeError("TypeError", "ERR_INVALID_ARG_TYPE", "Pass phrase must be a buffer")
+				}
+				pass = append([]byte{}, b...)
+			}
+			sc.leaf, sc.issuer = nil, nil
+			pfx, err := ossl.ParsePKCS12(data, pass)
+			if err != nil {
+				e := err.(*ossl.Error)
+				if e.Unsupported {
+					return js.Value{}, nodeError("Error", "ERR_CRYPTO_UNSUPPORTED_OPERATION", "Unsupported PKCS12 PFX data")
+				}
+				if e.Reason == "" {
+					return js.Value{}, nerrors.Throw(r.NewError("Error", "Unknown error"))
+				}
+				return js.Value{}, nerrors.Throw(r.NewError("Error", e.Reason))
+			}
+			if pfx.Key == nil {
+				return js.Value{}, nodeError("Error", "ERR_CRYPTO_OPERATION_FAILED", "Unable to load private key from PFX data")
+			}
+			if pfx.Cert == nil {
+				return js.Value{}, nodeError("Error", "ERR_CRYPTO_OPERATION_FAILED", "Unable to load certificate from PFX data")
+			}
+			err = sc.useCertificateChain(pfx.Cert, pfx.CAs)
+			if err == nil {
+				err = sc.usePrivateKey(pfx.Key)
+			}
+			if err != nil {
+				return js.Value{}, nerrors.Throw(r.NewError("Error", err.Error()))
+			}
+			for _, ca := range pfx.CAs {
+				sc.addCA(ca)
+			}
 			return js.Value{}, nil
 		}),
 		"setAllowPartialTrustChain": method(func(sc *secureContext, call js.FunctionCall) (js.Value, error) {
@@ -428,7 +612,7 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 			list := call.Argument(0).String()
 			ids, ok := parseCipherList(list)
 			if !ok && strings.Trim(list, ": ") != "" {
-				return js.Value{}, cryptoError(r, "ERR_SSL_NO_CIPHER_MATCH", "0A0000B9", "SSL routines", "no cipher match")
+				return js.Value{}, cryptoError(r, ossl.LibSSL, "no cipher match")
 			}
 			sc.ciphers = ids
 			return js.Value{}, nil
@@ -437,7 +621,7 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 		// checked to name one of them.
 		"setCipherSuites": method(func(sc *secureContext, call js.FunctionCall) (js.Value, error) {
 			if list := call.Argument(0).String(); list != "" && !hasTLS13Suite(list) {
-				return js.Value{}, cryptoError(r, "ERR_SSL_NO_CIPHER_MATCH", "0A0000B9", "SSL routines", "no cipher match")
+				return js.Value{}, cryptoError(r, ossl.LibSSL, "no cipher match")
 			}
 			return js.Value{}, nil
 		}),
@@ -451,29 +635,53 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 			for _, n := range strings.Split(list, ":") {
 				id, ok := curves[n]
 				if !ok {
-					return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_CRYPTO_OPERATION_FAILED", "Failed to set ECDH curve"))
+					return js.Value{}, nodeError("Error", "ERR_CRYPTO_OPERATION_FAILED", "Failed to set ECDH curve")
 				}
 				ids = append(ids, id)
 			}
 			sc.curves = ids
 			return js.Value{}, nil
 		}),
-		// setDHParam: Go's TLS has no finite-field Diffie-Hellman suites, so DH parameters select
-		// nothing; they are checked to be DH parameters.
+		// setDHParam(dh): true for "auto", else PEM DH parameters, which are checked for size and
+		// silently dropped when they do not parse. Go's TLS has no finite-field Diffie-Hellman
+		// suites, so the parameters select nothing.
 		"setDHParam": method(func(sc *secureContext, call js.FunctionCall) (js.Value, error) {
 			v := call.Argument(0)
-			if v.IsBool() || v.String() == "auto" {
-				return r.ToValue(true)
+			if v.IsBool() && v.ToBoolean() {
+				return js.Value{}, nil
 			}
-			if b, _ := pem.Decode(pemBytes(r, v)); b == nil || b.Type != "DH PARAMETERS" {
-				return js.Value{}, cryptoError(r, "ERR_OSSL_UNSUPPORTED", "1E08010C", "DECODER routines", "unsupported")
+			data, ok := loadBIO(r, v)
+			if !ok {
+				return js.Value{}, nil
 			}
-			return r.ToValue(true)
+			b, err := ossl.NewPEMReader(data).ReadBytes(nil, "DH PARAMETERS", "X9.42 DH PARAMETERS")
+			if err != nil {
+				return js.Value{}, nil
+			}
+			dh, ok := ossl.ParseDHParams(b.Data, b.Name == "X9.42 DH PARAMETERS")
+			if !ok {
+				return js.Value{}, nil
+			}
+			if dh.PrimeBits < 1024 {
+				return js.Value{}, nodeError("TypeError", "ERR_INVALID_ARG_VALUE", "DH parameter is less than 1024 bits")
+			}
+			if dh.SecurityBits() < 80 {
+				return js.Value{}, nodeError("Error", "ERR_CRYPTO_OPERATION_FAILED", "Error setting temp DH parameter")
+			}
+			if dh.PrimeBits < 2048 {
+				return r.ToValue("DH parameter is less than 2048 bits")
+			}
+			return js.Value{}, nil
 		}),
-		// setSigalgs: Go's TLS chooses its signature schemes itself; a list is checked for form.
+		// setSigalgs(list): checked as OpenSSL parses it. Go's TLS picks its signature algorithms
+		// itself, so the list selects nothing.
 		"setSigalgs": method(func(sc *secureContext, call js.FunctionCall) (js.Value, error) {
-			if strings.TrimSpace(call.Argument(0).String()) == "" {
-				return js.Value{}, cryptoError(r, "ERR_SSL_NO_SUITABLE_SIGNATURE_ALGORITHM", "0A000076", "SSL routines", "no suitable signature algorithm")
+			list := call.Argument(0).String()
+			if i := strings.IndexByte(list, 0); i >= 0 {
+				list = list[:i]
+			}
+			if _, ok := sigalgsList(list); !ok {
+				return js.Value{}, nerrors.Throw(r.NewError("Error", "error:00000000:lib(0)::reason(0)"))
 			}
 			return js.Value{}, nil
 		}),
@@ -489,7 +697,7 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 		"setTicketKeys": method(func(sc *secureContext, call js.FunctionCall) (js.Value, error) {
 			b, ok := r.Bytes(call.Argument(0))
 			if !ok || len(b) != ticketKeysLen {
-				return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "TypeError", "ERR_INVALID_ARG_VALUE", "Ticket keys length must be 48 bytes"))
+				return js.Value{}, nodeError("TypeError", "ERR_INVALID_ARG_VALUE", "Ticket keys length must be 48 bytes")
 			}
 			copy(sc.ticketKeys[:], b)
 			return js.Value{}, nil
@@ -498,17 +706,16 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 			return buffer.WrapBytes(r, append([]byte(nil), sc.ticketKeys[:]...))
 		}),
 		"getCertificate": method(func(sc *secureContext, call js.FunctionCall) (js.Value, error) {
-			if len(sc.chain) == 0 {
-				return js.Value{}, nil
+			if sc.leaf == nil {
+				return r.ToValue(nil)
 			}
-			return buffer.WrapBytes(r, append([]byte(nil), sc.chain[0]...))
+			return buffer.WrapBytes(r, append([]byte(nil), sc.leaf.Raw...))
 		}),
 		"getIssuer": method(func(sc *secureContext, call js.FunctionCall) (js.Value, error) {
-			certs, err := sc.certificate()
-			if err != nil || len(certs) == 0 || len(certs[0].Certificate) < 2 {
-				return js.Value{}, err
+			if sc.issuer == nil {
+				return r.ToValue(nil)
 			}
-			return buffer.WrapBytes(r, append([]byte(nil), certs[0].Certificate[1]...))
+			return buffer.WrapBytes(r, append([]byte(nil), sc.issuer.Raw...))
 		}),
 		"close": method(func(sc *secureContext, call js.FunctionCall) (js.Value, error) {
 			sc.closed = true
@@ -516,10 +723,10 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 		}),
 		// OpenSSL engines: Go's TLS has none, as node built without engine support has none.
 		"setEngineKey": func(call js.FunctionCall) (js.Value, error) {
-			return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_CRYPTO_CUSTOM_ENGINE_NOT_SUPPORTED", "Custom engines not supported by this OpenSSL"))
+			return js.Value{}, nodeError("Error", "ERR_CRYPTO_CUSTOM_ENGINE_NOT_SUPPORTED", "Custom engines not supported by this OpenSSL")
 		},
 		"setClientCertEngine": func(call js.FunctionCall) (js.Value, error) {
-			return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_CRYPTO_CUSTOM_ENGINE_NOT_SUPPORTED", "Custom engines not supported by this OpenSSL"))
+			return js.Value{}, nodeError("Error", "ERR_CRYPTO_CUSTOM_ENGINE_NOT_SUPPORTED", "Custom engines not supported by this OpenSSL")
 		},
 	}
 	for name, f := range fns {

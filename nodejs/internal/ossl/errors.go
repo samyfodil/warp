@@ -1,0 +1,160 @@
+package ossl
+
+import (
+	"fmt"
+	"slices"
+)
+
+// Lib is an OpenSSL library, as ERR_GET_LIB has it.
+type Lib int
+
+const (
+	LibRSA     Lib = 4
+	LibEVP     Lib = 6
+	LibDSA     Lib = 10
+	LibPEM     Lib = 9
+	LibX509    Lib = 11
+	LibASN1    Lib = 13
+	LibCrypto  Lib = 15
+	LibEC      Lib = 16
+	LibSSL     Lib = 20
+	LibPKCS12  Lib = 35
+	LibProv    Lib = 57
+	LibDecoder Lib = 60
+)
+
+var libNames = map[Lib]string{
+	LibRSA: "rsa routines", LibEVP: "digital envelope routines", LibDSA: "dsa routines", LibPEM: "PEM routines",
+	LibX509: "x509 certificate routines", LibASN1: "asn1 encoding routines",
+	LibCrypto: "common libcrypto routines", LibEC: "elliptic curve routines", LibSSL: "SSL routines",
+	LibPKCS12: "PKCS12 routines", LibProv: "Provider routines", LibDecoder: "DECODER routines",
+}
+
+// Name is the library's name as ERR_lib_error_string has it.
+func (l Lib) Name() string { return libNames[l] }
+
+// Error is a failure: the first error OpenSSL raises for it, which node reports, and those raised
+// after it, which node lists newest first in opensslErrorStack. A zero Reason is a failure OpenSSL
+// raises no error for.
+type Error struct {
+	Lib    Lib
+	Reason string
+	// Unsupported is ERR_R_UNSUPPORTED: an algorithm OpenSSL 3.0 has only in its legacy provider,
+	// which node does not load.
+	Unsupported bool
+	Then        []Raised
+}
+
+// Raised is one error on OpenSSL's queue.
+type Raised struct {
+	Lib    Lib
+	Reason string
+}
+
+func (e *Error) Error() string { return e.Reason }
+
+// Errors are the errors raised, first to last.
+func (e *Error) Errors() []Raised {
+	if e.Reason == "" {
+		return e.Then
+	}
+	return append([]Raised{{e.Lib, e.Reason}}, e.Then...)
+}
+
+// raise is err with another error raised after it.
+func raise(err error, lib Lib, reason string) error {
+	e, ok := err.(*Error)
+	if !ok {
+		return err
+	}
+	n := *e
+	if n.Reason == "" {
+		n.Lib, n.Reason = lib, reason
+		return &n
+	}
+	n.Then = append(slices.Clip(e.Then), Raised{lib, reason})
+	return &n
+}
+
+// appendErrors is err with the errors of more raised after it.
+func appendErrors(err, more error) error {
+	if err == nil {
+		err = &Error{}
+	}
+	if m, ok := more.(*Error); ok {
+		for _, r := range m.Errors() {
+			err = raise(err, r.Lib, r.Reason)
+		}
+	}
+	return err
+}
+
+func fail(reason string) error { return &Error{Reason: reason} }
+
+func libError(lib Lib, reason string) error { return &Error{Lib: lib, Reason: reason} }
+
+var errUnsupported = &Error{Lib: LibEVP, Reason: "unsupported", Unsupported: true}
+
+// commonReasons are the reasons every library shares (ERR_R_*, ERR_RFLAG_COMMON set).
+var commonReasons = map[string]uint32{
+	"RSA lib": 0x80004, "DSA lib": 0x8000A, "EC lib": 0x80010, "ASN1 lib": 0x8000D, "nested asn1 error": 0x8010A,
+	"interrupted or cancelled": 0x80109, "unsupported": 0x8010C,
+}
+
+var reasons = map[Lib]map[string]uint32{
+	LibASN1: {
+		"aux error": 100, "bad object header": 102, "bmpstring is wrong length": 214,
+		"boolean is wrong length": 106, "data is wrong": 109, "decode error": 110,
+		"explicit length mismatch": 119, "explicit tag not constructed": 120, "field missing": 121,
+		"header too long": 123, "illegal negative value": 226, "illegal optional any": 126,
+		"illegal padding": 221, "illegal tagged any": 127, "illegal zero content": 222,
+		"invalid bit string bits left": 220, "invalid object encoding": 216, "missing eoc": 137,
+		"nested asn1 string": 197, "nested too deep": 201, "no matching choice type": 143,
+		"not enough data": 142, "null is wrong length": 144, "sequence length mismatch": 148,
+		"sequence not constructed": 149, "string too short": 152, "too long": 155, "too large": 223,
+		"too small": 224, "type not constructed": 156, "type not primitive": 195,
+		"unexpected eoc": 159, "universalstring is wrong length": 215, "wrong tag": 168,
+	},
+	LibPEM: {
+		"bad base64 decode": 100, "bad decrypt": 101, "bad end line": 102, "bad iv chars": 103,
+		"bad password read": 104, "not dek info": 105, "not encrypted": 106, "not proc type": 107,
+		"no start line": 108, "problems getting password": 109, "short header": 112,
+		"unsupported encryption": 114, "header too long": 128, "missing dek iv": 129,
+		"unexpected dek iv": 130,
+	},
+	LibEVP: {
+		"unsupported cipher": 107, "decode error": 114, "unsupported private key algorithm": 118,
+		"unknown pbe algorithm": 121, "cipher parameter error": 122, "unsupported keylength": 123,
+		"unsupported key derivation function": 124, "unsupported prf": 125,
+		"unsupported salt type": 126, "invalid key length": 130, "private key decode error": 145,
+		"unsupported algorithm": 156, "unknown cipher": 160, "unknown digest": 161,
+		"illegal scrypt parameters": 171, "memory limit exceeded": 172, "parameter too large": 187,
+	},
+	LibEC: {
+		"buffer too small": 100, "invalid encoding": 102, "point is not on curve": 107,
+		"invalid compressed point": 110, "ec group new by name failure": 119,
+		"missing private key": 125, "unknown group": 129, "decode error": 142,
+	},
+	LibPKCS12: {
+		"decode error": 101, "key gen error": 107, "parse error": 114, "pkcs12 cipherfinal error": 116,
+	},
+	LibProv:   {"bad decrypt": 100, "wrong final block length": 107, "unable to get passphrase": 159},
+	LibX509:   {"key values mismatch": 116},
+	LibSSL:    {"no cipher match": 185, "unknown certificate type": 247},
+	LibRSA:    {},
+	LibCrypto: {},
+}
+
+// Code is the error's number as ERR_get_error has it.
+func (r Raised) Code() uint32 {
+	n, ok := commonReasons[r.Reason]
+	if !ok {
+		n = reasons[r.Lib][r.Reason]
+	}
+	return uint32(r.Lib)<<23 | n
+}
+
+// String is the error as ERR_error_string_n has it.
+func (r Raised) String() string {
+	return fmt.Sprintf("error:%08X:%s::%s", r.Code(), r.Lib.Name(), r.Reason)
+}

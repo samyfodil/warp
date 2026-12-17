@@ -13,6 +13,11 @@ import (
 // certificate, cipher, protocol and ALPN, a hostname mismatch, a self-signed server, and https.get.
 func TestTLS(t *testing.T) { nodetest.Check(t, "testdata/tls.js", nil) }
 
+// tls's API besides the sockets: the exports, getCACertificates, convertALPNProtocols,
+// checkServerIdentity, SecureContext and createSecureContext's checks, and translatePeerCertificate,
+// with node's frames.
+func TestTLSAPI(t *testing.T) { nodetest.Check(t, "testdata/tls_api.js", nil) }
+
 // With the session's goroutine late, JS sees the same: the loop encrypts the writes and shuts the
 // session down when nothing is out on the goroutine, as node's loop does. A server's shutdown before
 // its handshake is done does not wait for it, so the server's tlsClientError comes before the next
