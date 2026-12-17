@@ -264,23 +264,28 @@ func (vm *VM) ModuleRecordByURL(url string) (int, bool) {
 
 // SetDynamicImportHook makes every import() call fn at the call, V8's
 // HostImportModuleDynamically: fn gets the referring unit (UnitHostDefined, UnitName), the
-// specifier and the attributes, and the import's promise adopts what it returns. A returned
-// *ThrownError rejects the import. nil restores the VM's own loading through the import resolver.
+// specifier and the attributes. A promise it returns is the import's own, as V8's import() returns
+// the embedder's promise; anything else resolves the import's promise, and a returned *ThrownError
+// rejects it. nil restores the VM's own loading through the import resolver.
 func (vm *VM) SetDynamicImportHook(fn func(mid int, specifier string, attrs bytecode.ImportAttrs) (value.Value, error)) {
 	vm.dynamicImportHook = fn
 }
 
-func (vm *VM) hostDynamicImport(promCell uint32, specifier string, attrs bytecode.ImportAttrs) error {
+// hostDynamicImport is the import() of the hook: its promise, or prom settled by what it returned.
+func (vm *VM) hostDynamicImport(prom value.Value, promCell uint32, specifier string, attrs bytecode.ImportAttrs) (value.Value, error) {
 	res, err := vm.dynamicImportHook(vm.referrerUnit(vm.curMid), specifier, attrs)
 	if err != nil {
 		var te *ThrownError
 		if errors.As(err, &te) {
 			vm.rejectPromise(promCell, te.Value)
-			return nil
+			return prom, nil
 		}
-		return err
+		return value.Undefined, err
 	}
-	return vm.resolvePromise(promCell, res)
+	if vm.promiseCellOf(res) != 0 {
+		return res, nil
+	}
+	return prom, vm.resolvePromise(promCell, res)
 }
 
 // referrerUnit is the unit an import() in unit mid's code reports: mid, or for eval code the

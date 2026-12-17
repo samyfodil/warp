@@ -265,8 +265,10 @@ type ImportReferrer struct {
 }
 
 // SetDynamicImport makes every import() call fn at the call, with the referrer, the specifier and the
-// attributes: the import's promise adopts what fn returns, and fn's error rejects it (an *Exception
-// with its value, any other error with a TypeError). nil restores the ModuleHost's loading.
+// attributes: a promise fn returns is the import's own, as V8's import() returns the embedder's promise
+// (HostImportModuleDynamically); anything else it returns resolves the import's promise, and fn's
+// error rejects it (an *Exception with its value, any other error with a TypeError). nil restores the
+// ModuleHost's loading.
 func (r *Runtime) SetDynamicImport(fn func(ref ImportReferrer, specifier string, attrs map[string]string) (Value, error)) {
 	if fn == nil {
 		r.vm.SetDynamicImportHook(nil)

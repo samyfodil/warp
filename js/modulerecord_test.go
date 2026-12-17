@@ -221,6 +221,26 @@ func testModuleRecord(t *testing.T, r *Runtime) {
 		}
 	})
 
+	// V8's import() returns the promise HostImportModuleDynamically returned, so a settled one's
+	// reactions run a turn later, not after an adoption's two more.
+	t.Run("dynamic-promise", func(t *testing.T) {
+		r.SetDynamicImport(func(ImportReferrer, string, map[string]string) (Value, error) {
+			return r.RunScriptWith("/s/hook.js", `globalThis.made = Promise.reject(new Error("r"))`, val("H"))
+		})
+		defer r.SetDynamicImport(nil)
+		got, err := r.RunScriptWith("/s/p.js", `var p = import("x"); var same = p === globalThis.made; p.catch(() => {});
+same`, val("P"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.ToBoolean() {
+			t.Fatal("import() is not the promise the hook returned")
+		}
+	})
+
+	// The frame of the code an import() is in, where the hook runs. V8 gives the import no position
+	// of its own, so it reports the last one before it: its statement's, a comma operand's, a method
+	// read's. The wants are node 23.11.1's.
 	t.Run("meta", func(t *testing.T) {
 		r.SetImportMeta(func(m *Module, meta Value) error { return meta.Set("url", m.URL()) })
 		defer r.SetImportMeta(nil)
