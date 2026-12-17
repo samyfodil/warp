@@ -292,6 +292,20 @@ var rgiEmojiComponents = []string{
 	"RGI_Emoji_Modifier_Sequence", "RGI_Emoji_Tag_Sequence", "RGI_Emoji_ZWJ_Sequence",
 }
 
+// IsStringProperty reports whether name is a property of strings: RGI_Emoji or one of its six
+// components, which only the v flag admits.
+func IsStringProperty(name string) bool {
+	if name == "RGI_Emoji" {
+		return true
+	}
+	for _, p := range rgiEmojiComponents {
+		if p == name {
+			return true
+		}
+	}
+	return false
+}
+
 // emojiStringPropertySet returns the CharSet for an ECMAScript "property of strings" (\p{RGI_Emoji}
 // and its six components, valid only under the `v` flag), or ok=false for any other property name.
 // Single code points become ranges; multi-code-point sequences become strings. The Unicode data is
@@ -786,6 +800,10 @@ func isECMAProperty(name string) bool {
 	_, ok := unicode17[name]
 	return ok
 }
+
+// IsECMAProperty reports whether name, the body of a \p{} escape (Name or Name=Value), is a
+// property ECMAScript's \p accepts.
+func IsECMAProperty(name string) bool { return isECMAProperty(name) }
 
 func isValidUnicodeCat(catName string) bool {
 	_, ok := lookupUnicodeCat(catName)
