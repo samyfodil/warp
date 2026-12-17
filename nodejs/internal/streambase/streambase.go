@@ -69,6 +69,12 @@ type Base interface {
 	FD() int
 }
 
+// A SyncReader is a Base whose ReadStart emits its reads before it returns, as HeapSnapshotStream
+// serializes the whole snapshot: what onread throws reaches readStart's caller.
+type SyncReader interface {
+	ReadStartSync() (int, error)
+}
+
 // Listener is a StreamListener pushed on a stream (an HTTP parser consuming its socket, a TLS
 // session over it): it gets every read, nread > 0 with the bytes, or a negative libuv code for the
 // end or an error.
@@ -1237,6 +1243,13 @@ func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
 			st, err := stream(call.This)
 			if err != nil {
 				return js.Value{}, err
+			}
+			if s, ok := st.(SyncReader); ok {
+				n, err := s.ReadStartSync()
+				if err != nil {
+					return js.Value{}, err
+				}
+				return r.ToValue(n)
 			}
 			return r.ToValue(st.ReadStart())
 		}},

@@ -50,26 +50,8 @@ func heapUtilsBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	proto, err := r.NewObject()
+	proto, err := snapshotPrototype(r)
 	if err != nil {
-		return js.Value{}, err
-	}
-	if err := goutil.SetFunc(r, proto, "readStart", func(call js.FunctionCall) (js.Value, error) {
-		d, _ := r.HostData(call.This)
-		s, ok := d.(*snapshotStream)
-		if !ok {
-			return js.Value{}, nil
-		}
-		if err := s.emit(); err != nil {
-			return js.Value{}, err
-		}
-		return r.ToValue(0)
-	}); err != nil {
-		return js.Value{}, err
-	}
-	if err := goutil.SetFunc(r, proto, "readStop", func(call js.FunctionCall) (js.Value, error) {
-		return r.ToValue(0)
-	}); err != nil {
 		return js.Value{}, err
 	}
 	// createHeapSnapshotStream takes a snapshot now; the stream's readStart hands it over.
@@ -105,9 +87,55 @@ type snapshotStream struct {
 	done bool
 }
 
-func (s *snapshotStream) emit() error {
+// snapshotPrototype is HeapSnapshotStream.prototype: AsyncWrap's, with StreamBase's methods.
+func snapshotPrototype(r *js.Runtime) (js.Value, error) {
+	asyncProto, err := streambase.AsyncWrapPrototype(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	ctor, err := r.NewConstructor("HeapSnapshotStream", func(js.FunctionCall) (js.Value, error) {
+		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
+	})
+	if err != nil {
+		return js.Value{}, err
+	}
+	proto, err := ctor.Get("prototype")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := proto.SetPrototype(asyncProto); err != nil {
+		return js.Value{}, err
+	}
+	return proto, streambase.AddStreamBaseMethods(r, proto)
+}
+
+func (s *snapshotStream) FD() int       { return -1 }
+func (s *snapshotStream) ReadStop() int { return 0 }
+
+// ReadStart is ReadStartSync for a caller with no way to throw: the stream's loop reports what
+// onread threw.
+func (s *snapshotStream) ReadStart() int {
+	n, err := s.ReadStartSync()
+	if err != nil {
+		s.Loop.HandleError(err)
+	}
+	return n
+}
+
+// Write and Shutdown fail: node's HeapSnapshotStream is read-only, its DoWrite and DoShutdown
+// unreachable from its JS.
+func (s *snapshotStream) Write(js.Value, []byte) (int, error) { return notSupported(), nil }
+func (s *snapshotStream) Shutdown(js.Value) (int, error)      { return notSupported(), nil }
+
+func notSupported() int {
+	n, _ := builtin.UVErrno("ENOTSUP")
+	return n
+}
+
+// ReadStartSync emits the snapshot in 64 KiB chunks, then the end, as node's ReadStart serializes it.
+func (s *snapshotStream) ReadStartSync() (int, error) {
 	if s.done {
-		return nil
+		return 0, nil
 	}
 	s.done = true
 	for len(s.data) > 0 {
@@ -115,11 +143,11 @@ func (s *snapshotStream) emit() error {
 		chunk := s.data[:n]
 		s.data = s.data[n:]
 		if err := s.EmitRead(n, chunk); err != nil {
-			return err
+			return 0, err
 		}
 	}
 	eof, _ := builtin.UVErrno("EOF")
-	return s.EmitRead(eof, nil)
+	return 0, s.EmitRead(eof, nil)
 }
 
 // writeSnapshotFile writes a snapshot to path through the host, as node's WriteSnapshot opens it
