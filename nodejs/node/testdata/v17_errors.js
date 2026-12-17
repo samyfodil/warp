@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const out = [];
 function show(e) {
-  return [e.constructor.name, e.name, e.message.replace(/\/[^ '"]*\//g, "<dir>/"), e.code, e.errno, e.syscall, typeof e.stack, e instanceof Error, Object.keys(e).sort().join("|")].join(";");
+  return [e.constructor.name, e.name, e.message.replace(/\/[^ '"]*\//g, "<dir>/").replace(/[A-Z]:\\/g, "<drive>\\"), e.code, e.errno, e.syscall, typeof e.stack, e instanceof Error, Object.keys(e).sort().join("|")].join(";");
 }
 function tryFs(p) { try { fs.readFileSync(p); return "ok"; } catch (e) { return show(e); } }
 let last;
