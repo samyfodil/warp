@@ -24,8 +24,9 @@ var a = pat(1), b = new Uint8Array(n), c = pat(2), d = pat(3), e = new Uint16Arr
 var cs = c.subarray(0, n - 1), ds = d.subarray(1)
 var f = new Float64Array(n), h = new Int32Array(n), g
 for (var i = 0; i < n; i++) { f[i] = (i * 7919) % 1000003 / 3 - 1e5; h[i] = (i * 7919) % 1000003 - 5e5 }
-var p = [], q = [], s = [], u = [], w = [], ws = [], x
-for (var i = 0; i < n; i++) { p.push(i); q.push(i); s.push(i + 0.5); u.push(i); w.push(i); ws.push("s" + i) }`
+var p = [], q = [], s = [], u = [], w = [], ws = [], x, ra = [], rh = []
+for (var i = 0; i < n; i++) { p.push(i); q.push(i); s.push(i + 0.5); u.push(i); w.push(i); ws.push("s" + i); ra.push(i); if (i % 3) rh[i] = i }
+rh.length = n`
 	if _, err := vm.EvalScript(setup); err != nil {
 		t.Fatal(err)
 	}
@@ -43,6 +44,10 @@ for (var i = 0; i < n; i++) { p.push(i); q.push(i); s.push(i + 0.5); u.push(i); 
 		{"array unshift", `u.unshift(-1, -2)`, `u.length === n + 2 && u.every((v, i) => v === (i < 2 ? -1 - i : i - 2))`},
 		{"array shift", `x = w.shift()`, `x === 0 && w.length === n - 1 && w.every((v, i) => v === i + 1)`},
 		{"array shift strings", `x = ws.shift()`, `x === "s0" && ws.length === n - 1 && ws.every((v, i) => v === "s" + (i + 1)) && !(n - 1 in ws)`},
+		{"array reverse", `ra.reverse()`, `ra.every((v, i) => v === n - 1 - i)`},
+		{"array reverse holey", `rh.reverse()`, `(function () {
+  for (var i = 0; i < n; i++) { var j = n - 1 - i; if ((i in rh) !== (j % 3 !== 0) || (i in rh && rh[i] !== j)) return false }
+  return rh.length === n })()`},
 	} {
 		fn, err := vm.EvalScript("(function () { return " + c.run + " })")
 		if err != nil {
