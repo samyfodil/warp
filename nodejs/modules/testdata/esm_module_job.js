@@ -349,6 +349,31 @@ async function sync() {
   flush('sync traced log');
 }
 
+// What is no function where a job calls one is named as V8 names it from the source.
+async function callees() {
+  const bad = { getModuleJobForImport: 1, getModuleJobForRequire: 1, loadCache: { set: 1 } };
+  const job = new ModuleJob(bad, url('nf1.mjs'), undefined, wrap('nf1.mjs', "import './x.mjs';"), false, false);
+  await attempt('callee import', () => job.linked);
+  try {
+    new ModuleJobSync(bad, url('nf2.mjs'), {}, wrap('nf2.mjs', ''), false, false);
+  } catch (e) {
+    print('callee loadCache', describe(e));
+  }
+  bad.loadCache = { set() {}, delete: 2 };
+  try {
+    new ModuleJobSync(bad, url('nf3.mjs'), {}, wrap('nf3.mjs', "import './y.mjs';"), false, false);
+  } catch (e) {
+    print('callee require', describe(e));
+  }
+  const w = wrap('nf4.mjs', '');
+  w.getModuleRequests = 4;
+  await attempt('callee module', () => new ModuleJob(loader({}), url('nf4.mjs'), undefined, w, false, false).linked);
+  const j5 = new ModuleJob(loader({}), url('nf5.mjs'), undefined, wrap('nf5.mjs', ''), false, false);
+  await j5.linked;
+  j5._instantiate = 5;
+  await attempt('callee own method', () => j5.instantiate());
+}
+
 async function main() {
   await null;
   await shapes();
@@ -358,6 +383,7 @@ async function main() {
   await evaluation();
   await runSync();
   await sync();
+  await callees();
 }
 // main runs as a tick, as it would under node after the warning internal/test/binding emits, so its
 // microtasks run in processTicksAndRejections under both.

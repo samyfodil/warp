@@ -283,8 +283,9 @@ func (j *moduleJob) assertWrap(o js.Value, name string, line, col int, ctor bool
 	return err
 }
 
-// callOn is o[name](args...), called at line:col of the function fn (a constructor's when ctor).
-func (j *moduleJob) callOn(o js.Value, name, fn string, line, col int, ctor bool, args ...js.Value) (js.Value, error) {
+// callOn is o[name](args...), called at line:col of the function fn (a constructor's when ctor); src is
+// o as the source has it, which V8's TypeError names when o[name] is no function.
+func (j *moduleJob) callOn(o js.Value, src, name, fn string, line, col int, ctor bool, args ...js.Value) (js.Value, error) {
 	f, err := goutil.Get(j.m.r, o, j.m.str(name))
 	if err != nil {
 		return js.Value{}, err
@@ -294,7 +295,15 @@ func (j *moduleJob) callOn(o js.Value, name, fn string, line, col int, ctor bool
 	} else {
 		j.f.at(fn, line, col)
 	}
-	return j.m.r.Call(f, o, args...)
+	return j.call(f, src+"."+name, o, args...)
+}
+
+// call is f(...args) on this, or V8's TypeError naming f by src when it is no function.
+func (j *moduleJob) call(f js.Value, src string, this js.Value, args ...js.Value) (js.Value, error) {
+	if !f.IsFunction() {
+		return js.Value{}, j.m.r.ThrowTypeError("%s is not a function", src)
+	}
+	return j.m.r.Call(f, this, args...)
 }
 
 // moduleCall is this.module[name](args...), called at line:col of the function fn.
@@ -303,7 +312,7 @@ func (j *moduleJob) moduleCall(this js.Value, name, fn string, line, col int, ct
 	if err != nil {
 		return js.Value{}, err
 	}
-	return j.callOn(module, name, fn, line, col, ctor, args...)
+	return j.callOn(module, "this.module", name, fn, line, col, ctor, args...)
 }
 
 // result is { __proto__: null, module: this.module }, with namespace when it is not the zero Value.
@@ -409,7 +418,7 @@ func (j *moduleJob) newJob(c js.FunctionCall) (out js.Value, err error) {
 		} else if err := out.Set("modulePromise", module); err != nil {
 			return err
 		}
-		linked, err := j.callOn(out, "_link", name, 101, 24, true)
+		linked, err := j.callOn(out, "this", "_link", name, 101, 24, true)
 		if err != nil {
 			return err
 		}
@@ -498,7 +507,7 @@ func (j *moduleJob) link(c js.FunctionCall) (js.Value, error) {
 					return err
 				}
 				j.f.at(fn, 137, 49)
-				depJob, err := r.Call(get, loader, specifier, url, attributes)
+				depJob, err := j.call(get, "this[#loader].getModuleJobForImport", loader, specifier, url, attributes)
 				if err != nil {
 					return err
 				}
@@ -624,7 +633,7 @@ func (j *moduleJob) instantiate(c js.FunctionCall) (out js.Value, err error) {
 			return err
 		}
 		if inst.IsUndefined() {
-			p, err := j.callOn(this, "_instantiate", fn, 157, 32, false)
+			p, err := j.callOn(this, "this", "_instantiate", fn, 157, 32, false)
 			if err != nil {
 				return err
 			}
@@ -735,7 +744,7 @@ func (j *moduleJob) instantiateModule(this js.Value) error {
 				return err
 			}
 			j.f.at(fn, 180, 9)
-			_, err = r.Call(pause, js.Value{}, inst, module)
+			_, err = j.call(pause, "initWrapper", js.Value{}, inst, module)
 			return err
 		}
 	}
@@ -814,7 +823,7 @@ func (j *moduleJob) decorateMissingExport(a asyncCall, this, e js.Value) error {
 	if err != nil {
 		return err
 	}
-	resolved, err := j.callOn(loader, "resolve", fn, 202, 58, false, childSpecifier, parentURL, j.m.emptyObject)
+	resolved, err := j.callOn(loader, "this[#loader]", "resolve", fn, 202, 58, false, childSpecifier, parentURL, j.m.emptyObject)
 	if err != nil {
 		return err
 	}
@@ -830,7 +839,7 @@ func (j *moduleJob) decorateMissingExport(a asyncCall, this, e js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			return j.callOn(loader, "load", fn, 213, 25, false, childURL)
+			return j.callOn(loader, "this[#loader]", "load", fn, 213, 25, false, childURL)
 		}()
 		hint := func() error {
 			if !is(format, "commonjs") {
@@ -1096,7 +1105,7 @@ func (j *moduleJob) run(c js.FunctionCall) (js.Value, error) {
 	r := j.m.r
 	this, isEntryPoint := c.This.Keep(), c.Argument(0).ToBoolean()
 	return j.m.callAsync(j.f.site(fn, 266, 16), this, j.runFn, func(a asyncCall) error {
-		p, err := j.callOn(this, "instantiate", fn, 266, 16, false)
+		p, err := j.callOn(this, "this", "instantiate", fn, 266, 16, false)
 		if err != nil {
 			return err
 		}
@@ -1271,7 +1280,7 @@ func (j *moduleJob) packageScope(this js.Value) (js.Value, error) {
 		return js.Value{}, err
 	}
 	j.f.at(fn, 288, 16)
-	return r.Call(get, reader, url)
+	return j.call(get, "require(...).getPackageScopeConfig", reader, url)
 }
 
 // newJobSync is ModuleJobSync's constructor(loader, url, importAttributes, moduleWrap, isMain,
@@ -1299,7 +1308,7 @@ func (j *moduleJob) newJobSync(c js.FunctionCall) (out js.Value, err error) {
 			return err
 		}
 		linkErr := j.linkSync(out, url)
-		if err := j.loadCache(loader, "delete", url, attrs, js.Value{}, 354, 14, 354, 53, 354, 24); err != nil {
+		if err := j.loadCache(loader, "delete", url, attrs, js.Value{}, 354, 14, 354, 53, 354, 30); err != nil {
 			return err
 		}
 		return linkErr
@@ -1328,9 +1337,9 @@ func (j *moduleJob) loadCache(loader js.Value, op string, url, attrs, job js.Val
 	}
 	j.f.constructAt(name, cline, ccol)
 	if job == (js.Value{}) {
-		_, err = r.Call(f, cache, url, typ)
+		_, err = j.call(f, "loader.loadCache."+op, cache, url, typ)
 	} else {
-		_, err = r.Call(f, cache, url, typ, job)
+		_, err = j.call(f, "loader.loadCache."+op, cache, url, typ, job)
 	}
 	return err
 }
@@ -1378,7 +1387,7 @@ func (j *moduleJob) linkSync(this, url js.Value) error {
 		if err != nil {
 			return err
 		}
-		job, err := j.callOn(loader, "getModuleJobForRequire", name, 344, 34, true, specifier, url, attributes)
+		job, err := j.callOn(loader, "this[#loader]", "getModuleJobForRequire", name, 344, 34, true, specifier, url, attributes)
 		if err != nil {
 			return err
 		}

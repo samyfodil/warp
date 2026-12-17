@@ -98,3 +98,8 @@ sync not a wrap Error | ERR_INTERNAL_ASSERTION | "This is caused by either a bug
 sync not a wrap log -
 sync traced attributes get type, get type true true
 sync traced log cache set file://TMP/sa.mjs css ModuleJobSync(file://TMP/sa.mjs) ; cache delete file://TMP/sa.mjs css
+callee import threw TypeError |  | "this[#loader].getModuleJobForImport is not a function" | "TypeError: this[#loader].getModuleJobForImport is not a function" | ModuleJob._link (node:internal/modules/esm/module_job:137:49) | process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+callee loadCache TypeError |  | "loader.loadCache.set is not a function" | "TypeError: loader.loadCache.set is not a function" | new ModuleJobSync (node:internal/modules/esm/module_job:334:22) | F
+callee require TypeError |  | "loader.loadCache.delete is not a function" | "TypeError: loader.loadCache.delete is not a function" | new ModuleJobSync (node:internal/modules/esm/module_job:354:30) | F
+callee module threw TypeError |  | "this.module.getModuleRequests is not a function" | "TypeError: this.module.getModuleRequests is not a function" | ModuleJob._link (node:internal/modules/esm/module_job:119:40) | process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+callee own method threw TypeError |  | "this._instantiate is not a function" | "TypeError: this._instantiate is not a function" | ModuleJob.instantiate (node:internal/modules/esm/module_job:157:32) | F
