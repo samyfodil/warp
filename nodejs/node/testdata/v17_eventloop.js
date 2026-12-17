@@ -18,11 +18,13 @@ setTimeout(() => order.push("c"), 100);
 const t = setTimeout(() => order.push("cleared"), 200);
 setTimeout(() => clearTimeout(t), 50);
 const r = setTimeout(() => order.push("refreshed"), 90);
-setTimeout(() => r.refresh(), 60);
+// The nested block is due 240ms after the refresh, so it runs after the refreshed timer however late
+// a busy machine runs the refresh.
+const nested = () => { setTimeout(() => order.push("nested-timeout"), 0); setImmediate(() => order.push("nested-immediate")); process.nextTick(() => order.push("nested-tick")); };
+setTimeout(() => { r.refresh(); setTimeout(nested, 240); }, 60);
 let n = 0;
 const ivs = [];
 const iv = setInterval(() => { ivs.push("iv" + n); if (++n == 3) clearInterval(iv); }, 45);
-setTimeout(() => { setTimeout(() => order.push("nested-timeout"), 0); setImmediate(() => order.push("nested-immediate")); process.nextTick(() => order.push("nested-tick")); }, 300);
 const un = setTimeout(() => order.push("unref'd should still run while loop alive"), 400); un.unref();
 
 let errs = [];
