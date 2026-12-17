@@ -85,6 +85,21 @@ type Common struct {
 
 	userBuf                 js.Value
 	BytesRead, BytesWritten int64
+
+	// onread is the handle's onread, the function its reads go to; onStream marks it as
+	// stream_base_commons' onStreamRead, which the commons keep.
+	onread   js.Value
+	onStream bool
+}
+
+// onreadFn is the handle's onread.
+func (c *Common) onreadFn() js.Value {
+	if c.onStream {
+		if cm := commonsOf(c.R); cm != nil {
+			return cm.onStreamRead
+		}
+	}
+	return c.onread
 }
 
 // Core is c itself, for a Base that embeds it.
@@ -523,10 +538,7 @@ func (st *Common) EmitToJS(nread int, data []byte) error {
 	if err != nil {
 		return err
 	}
-	onread, err := st.Object().Get("onread")
-	if err != nil {
-		return err
-	}
+	onread := st.onreadFn()
 	if !onread.IsFunction() {
 		return nil
 	}
@@ -1319,7 +1331,42 @@ func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
 	}); err != nil {
 		return err
 	}
-	return proto.Set("isStreamBase", true)
+	if err := proto.Set("isStreamBase", true); err != nil {
+		return err
+	}
+	return addOnread(r, proto)
+}
+
+// addOnread puts the onread accessor on proto: the function the stream's reads go to, kept in Go
+// as node keeps it in the handle's internal field.
+func addOnread(r *js.Runtime, proto js.Value) error {
+	getter, err := r.NewScopedFunction("get onread", func(call js.FunctionCall) (js.Value, error) {
+		st, ok := BaseOf(r, call.This)
+		if !ok {
+			return js.Value{}, nil
+		}
+		return st.Core().onreadFn(), nil
+	})
+	if err != nil {
+		return err
+	}
+	setter, err := r.NewScopedFunction("set onread", func(call js.FunctionCall) (js.Value, error) {
+		st, ok := BaseOf(r, call.This)
+		if !ok {
+			return js.Value{}, nil
+		}
+		c, v := st.Core(), call.Argument(0)
+		if cm := commonsOf(r); cm != nil && v.StrictEquals(cm.onStreamRead) {
+			c.onread, c.onStream = js.Value{}, true
+			return js.Value{}, nil
+		}
+		c.onread, c.onStream = v.Keep(), false
+		return js.Value{}, nil
+	})
+	if err != nil {
+		return err
+	}
+	return proto.DefineAccessorProperty("onread", getter, setter, false, false)
 }
 
 type method struct {
