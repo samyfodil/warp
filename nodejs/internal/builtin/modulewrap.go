@@ -124,7 +124,7 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 				w.m, err = r.NewSourceModule(url, src)
 			}
 			if err != nil {
-				return js.Value{}, err
+				return js.Value{}, compileFailed(r, err, 0, 0, false)
 			}
 			if err := w.m.SetHostDefined(id); err != nil {
 				return js.Value{}, err
@@ -394,28 +394,9 @@ func decorateLinkError(r *js.Runtime, err error) error {
 	if !errors.As(err, &le) || le.Line == 0 || !le.Value().IsObject() {
 		return err
 	}
-	sym, serr := PrivateSymbol(r, "arrow_message_private_symbol")
-	if serr != nil {
-		return serr
-	}
-	if v, gerr := le.Value().GetKey(sym); gerr != nil || v.IsString() {
-		return le.Exception
-	}
-	var b strings.Builder
-	b.WriteString(le.URL + ":" + strconv.Itoa(le.Line) + "\n" + le.SourceLine + "\n")
-	for i, c := range []rune(le.SourceLine) {
-		if i >= le.Column-1 {
-			break
-		}
-		if c == '\t' {
-			b.WriteByte('\t')
-		} else {
-			b.WriteByte(' ')
-		}
-	}
-	b.WriteString(strings.Repeat("^", le.Length) + "\n")
-	if serr := le.Value().SetKey(sym, b.String()); serr != nil {
-		return serr
+	site := js.SyntaxSite{Resource: le.URL, Line: le.Line, StartColumn: le.Column - 1, EndColumn: le.Column - 1 + le.Length, SourceLine: le.SourceLine}
+	if aerr := appendExceptionLine(r, le.Value(), errorSource(site, 0, 0)); aerr != nil {
+		return aerr
 	}
 	return le.Exception
 }

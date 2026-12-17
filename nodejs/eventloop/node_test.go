@@ -2,12 +2,14 @@ package eventloop_test
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
 	_ "github.com/samyfodil/warp/nodejs/fs"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
 )
 
@@ -40,6 +42,35 @@ func TestHistogram(t *testing.T) { nodetest.Check(t, "testdata/histogram.js", ni
 // source text, context extensions, a body that cannot close it early), and frames placed by a script
 // origin's offsets.
 func TestVMCompile(t *testing.T) { nodetest.Check(t, "testdata/vmcompile.js", nil) }
+
+// Compile errors as node reports them: V8's message, and the arrow of the source line under the
+// failing token, above the stack (vm.Script, vm.compileFunction, a CommonJS module) or only attached
+// (ModuleWrap), and none for eval and Function.
+func TestSyntaxErrors(t *testing.T) {
+	nodetest.Check(t, "testdata/syntaxerrors.js", func(r *js.Runtime) error {
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			return err
+		}
+		if err := r.Set("TMP", dir); err != nil {
+			return err
+		}
+		bindings, err := r.NewObject()
+		if err != nil {
+			return err
+		}
+		for _, name := range []string{"util", "module_wrap"} {
+			b, err := builtin.Binding(r, name)
+			if err != nil {
+				return err
+			}
+			if err := bindings.Set(name, b); err != nil {
+				return err
+			}
+		}
+		return r.Set("bindings", bindings)
+	})
+}
 
 // The language of node's V8: no newer feature's builtins or syntax, Intl.Locale's older getters.
 func TestEngineLanguage(t *testing.T) { nodetest.Check(t, "testdata/engine.js", nil) }

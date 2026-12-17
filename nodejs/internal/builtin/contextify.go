@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/samyfodil/warp/js"
@@ -143,7 +142,7 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			canParseAsESM := false
 			if cerr != nil {
 				if !isSyntaxError(cerr) || !shouldRetryAsESM(r, code) {
-					return js.Value{}, cerr
+					return js.Value{}, compileFailed(r, cerr, 0, 0, true)
 				}
 				canParseAsESM = true
 				if !detect {
@@ -153,7 +152,7 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 							return js.Value{}, err
 						}
 					}
-					return js.Value{}, cerr
+					return js.Value{}, compileFailed(r, cerr, 0, 0, true)
 				}
 			}
 			res, err := nullProtoObject(r)
@@ -224,7 +223,7 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			id := call.Argument(9)
 			fn, err := compileFunctionFrom(r, inContext, filename, code, params, exts, int(lineOff), int(colOff), id, nil)
 			if err != nil {
-				return js.Value{}, err
+				return js.Value{}, compileFailed(r, err, int(lineOff), int(colOff), true)
 			}
 			if err := fn.SetKey(hostDefinedSym, id); err != nil {
 				return js.Value{}, err
@@ -322,7 +321,7 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 		if s.prog == nil {
 			p, err := js.Compile(filename, code)
 			if err != nil {
-				return js.Value{}, nerrors.Throw(r.NewError("SyntaxError", strings.TrimPrefix(err.Error(), "SyntaxError: ")))
+				return js.Value{}, compileFailed(r, err, int(lineOff), int(colOff), true)
 			}
 			s.prog = p
 		}
