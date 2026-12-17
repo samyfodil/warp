@@ -59,14 +59,18 @@ func newCompiler() *compiler {
 
 // compileWith runs the compiler mk makes over p, and if p has more constants than an operand
 // reaches, a fresh one that loads into registers through WideConstants every constant no other
-// instruction names.
+// instruction names, and names by operands only the static property names it uses most. If the
+// other operand constants still overflow, the last one names no property name by an operand.
 func compileWith(p *ast.Program, mk func() *compiler) (*compiler, error) {
 	c := mk()
 	c.sizeTables(p)
 	err := c.run(p)
-	if errors.Is(err, errNarrowFull) {
+	for _, names := range [...]int{propNameOperands, 0} {
+		if !errors.Is(err, errNarrowFull) {
+			break
+		}
 		c = mk()
-		c.wide = true
+		c.wide, c.nameOperands = true, names
 		c.sizeTables(p)
 		err = c.run(p)
 	}
@@ -369,7 +373,10 @@ type compiler struct {
 	// loaded into a register goes to the artifact's WideConstants, those of wideConsts.
 	wide       bool
 	wideConsts map[value.Value]uint32
-	funcs      []funcEntry
+	// nameOperands is how many of a wide program's static property names get an operand
+	// (internPropNames).
+	nameOperands int
+	funcs        []funcEntry
 	// rowsFree are the position and hole tables of finished functions, emptied for the next ones to fill
 	// (encodeRows).
 	rowsFree [][]bytecode.PosEntry
@@ -578,6 +585,7 @@ func (c *compiler) run(p *ast.Program) (err error) {
 	}
 	if c.wide {
 		c.internTypeNames()
+		c.internPropNames(p)
 	}
 	c.compileProgram(p)
 	return nil
@@ -7163,6 +7171,17 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 				fc.e.Emit(bytecode.OpDefineIndex, target, rkey, rfn)
 			}
 			fc.e.Emit(bytecode.OpClearEnumIndex, target, rkey, 0)
+		} else if fc.c.keyedName(m.Name) {
+			rkey := fc.namedKey(m.Name)
+			switch m.Kind {
+			case "get":
+				fc.e.Emit(bytecode.OpDefineGetterIndex, target, rkey, rfn)
+			case "set":
+				fc.e.Emit(bytecode.OpDefineSetterIndex, target, rkey, rfn)
+			default:
+				fc.e.Emit(bytecode.OpDefineIndex, target, rkey, rfn)
+			}
+			fc.e.Emit(bytecode.OpClearEnumIndex, target, rkey, 0)
 		} else {
 			k := fc.c.propNameConst(m.Name)
 			switch m.Kind {
@@ -7490,7 +7509,7 @@ func (fc *funcCompiler) bindPattern(pat ast.Pat, src uint16, decl bool) {
 			} else if computedKey {
 				fc.e.Emit(bytecode.OpGetIndex, val, src, srcKeyReg) // 3. GetV(source, name)
 			} else {
-				fc.e.Emit(bytecode.OpGetProp, val, src, fc.c.propNameConst(prop.Key))
+				fc.getNamed(val, src, prop.Key)
 			}
 			restoreLoad()
 			fc.applyDefault(val, prop.Default, patIdentName(prop.Value)) // 4. default when undefined
@@ -7885,6 +7904,9 @@ func (fc *funcCompiler) evalAssignTargetRef(mp *ast.MemberPat) assignTargetRef {
 	obj := fc.compileExpr(m.Obj)
 	if m.Computed {
 		return assignTargetRef{obj: obj, computed: true, keyReg: fc.compileExpr(m.KeyExpr)}
+	}
+	if fc.c.keyedName(m.Key) {
+		return assignTargetRef{obj: obj, computed: true, keyReg: fc.namedKey(m.Key)}
 	}
 	return assignTargetRef{obj: obj, keyConst: fc.c.propNameConst(m.Key)}
 }
@@ -8585,7 +8607,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		if m, ok := n.Tag.(*ast.MemberExpr); ok && !m.Computed && !m.Optional {
 			this := fc.compileExpr(m.Obj) // tag's receiver → base (this)
 			tag := fc.pushTemp()          // base+1
-			fc.e.Emit(bytecode.OpGetProp, tag, this, fc.c.propNameConst(m.Key))
+			fc.getNamed(tag, this, m.Key)
 		} else {
 			this := fc.pushTemp() // base — a bare tag is called with this = undefined
 			fc.e.Emit(bytecode.OpLoadUndef, this, 0, 0)
@@ -8729,6 +8751,14 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 				} else {
 					rfReg = fc.compileExpr(p.Value)
 				}
+				if fc.c.keyedName(p.Key) {
+					op = bytecode.OpDefineGetterIndex
+					if p.Kind == "set" {
+						op = bytecode.OpDefineSetterIndex
+					}
+					fc.e.Emit(op, r, fc.namedKey(p.Key), rfReg)
+					break
+				}
 				fc.e.Emit(op, r, fc.c.propNameConst(p.Key), rfReg)
 			case p.Spread:
 				// { ...src }: copy src's own properties into r at runtime.
@@ -8774,7 +8804,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 					fc.e.Emit(bytecode.OpSetHome, rv, r, 0) // a concise method's [[HomeObject]] = the object literal (super.x)
 				}
 				fc.notePropFunc(p.Key, p.Value)
-				fc.e.Emit(bytecode.OpDefineProp, r, fc.c.propNameConst(p.Key), rv)
+				fc.defineNamed(r, p.Key, rv)
 			}
 			fc.popTo(mark)
 		}
@@ -8945,7 +8975,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 					fc.popTo(r + 1)
 					return r
 				}
-				fc.e.Emit(bytecode.OpGetProp, r, s, fc.c.propNameConst(n.Key))
+				fc.getNamed(r, s, n.Key)
 				return r
 			}
 		}
@@ -8959,7 +8989,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			fc.popTo(robj + 1) // drop the key; the result stays in robj
 			return robj
 		}
-		fc.e.Emit(bytecode.OpGetProp, robj, robj, fc.c.propNameConst(n.Key))
+		fc.getNamed(robj, robj, n.Key)
 		return robj
 
 	case *ast.MemberAssignExpr:
@@ -8992,14 +9022,14 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		if n.Computed {
 			fc.e.Emit(bytecode.OpGetIndex, rcur, robj, rkey)
 		} else {
-			fc.e.Emit(bytecode.OpGetProp, rcur, robj, fc.c.propNameConst(n.Key))
+			fc.getNamed(rcur, robj, n.Key)
 		}
 		store := func(src uint16) {
 			fc.expressionPos(n.Pos)
 			if n.Computed {
 				fc.e.Emit(bytecode.OpSetIndex, robj, rkey, src)
 			} else {
-				fc.e.Emit(bytecode.OpSetProp, robj, fc.c.propNameConst(n.Key), src)
+				fc.setNamed(robj, n.Key, src)
 			}
 		}
 		if n.Logical {
@@ -9272,7 +9302,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 				fc.e.Emit(bytecode.OpSuperGet, fn, rk, 1)
 				fc.popTo(fn + 1) // drop the key temp; fn in base+1, args go at base+2
 			} else {
-				fc.e.Emit(bytecode.OpSuperGet, fn, fc.c.propNameConst(sm.Key), 0)
+				fc.superGetNamed(fn, sm.Key)
 			}
 		} else if pm, ok := n.Callee.(*ast.PrivateMemberExpr); ok {
 			// obj.#m(args): this = obj, fn = the private method (chain-walked from obj's prototype).
@@ -9506,7 +9536,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			return r
 		}
 		fc.noteSuperThis()
-		fc.e.Emit(bytecode.OpSuperGet, r, fc.c.propNameConst(n.Key), 0)
+		fc.superGetNamed(r, n.Key)
 		return r
 
 	case *ast.SuperMemberAssign:
@@ -9524,7 +9554,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		}
 		fc.noteSuperThis()
 		rv := fc.compileExpr(n.Value)
-		fc.e.Emit(bytecode.OpSuperSet, fc.c.propNameConst(n.Key), rv, 0)
+		fc.superSetNamed(n.Key, rv)
 		return rv
 
 	case *ast.SuperMemberCompound:
@@ -9912,7 +9942,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			if m.Computed {
 				fc.e.Emit(bytecode.OpGetIndex, rold, robj, rkey)
 			} else {
-				fc.e.Emit(bytecode.OpGetProp, rold, robj, fc.c.propNameConst(m.Key))
+				fc.getNamed(rold, robj, m.Key)
 			}
 			fc.e.Emit(bytecode.OpToNumeric, rold, rold, 0) // numeric old value (postfix result; BigInt preserved)
 			rnew := fc.pushTemp()
@@ -9920,7 +9950,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			if m.Computed {
 				fc.e.Emit(bytecode.OpSetIndex, robj, rkey, rnew)
 			} else {
-				fc.e.Emit(bytecode.OpSetProp, robj, fc.c.propNameConst(m.Key), rnew)
+				fc.setNamed(robj, m.Key, rnew)
 			}
 			result := rnew
 			if !n.Prefix {
@@ -10012,7 +10042,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 					fc.e.Emit(bytecode.OpDeleteIndex, robj, robj, rkey)
 					fc.popTo(robj + 1) // drop the key; the boolean result stays in robj
 				} else {
-					fc.e.Emit(bytecode.OpDeleteProp, robj, robj, fc.c.propNameConst(x.Key))
+					fc.deleteNamed(robj, robj, x.Key)
 				}
 				return robj
 			case *ast.SuperMemberExpr:
@@ -10332,6 +10362,8 @@ func (fc *funcCompiler) compileMemberAssign(n *ast.MemberAssignExpr, discard boo
 	case n.Define: // public class field with a static name: CreateDataPropertyOrThrow via a register key
 		op, rkey = bytecode.OpDefineIndex, fc.pushTemp()
 		fc.loadName(rkey, n.Key)
+	case fc.c.keyedName(n.Key):
+		op, rkey = bytecode.OpSetIndex, fc.namedKey(n.Key)
 	}
 	rv, ok := fc.forwardableSlot(n.Value)
 	if !ok {
@@ -10340,9 +10372,11 @@ func (fc *funcCompiler) compileMemberAssign(n *ast.MemberAssignExpr, discard boo
 	if n.Computed && n.Define && isAnonFnDef(n.Value) {
 		fc.e.Emit(bytecode.OpSetFnName, rv, rkey, 0) // a computed class field's Named Evaluation: .name = the key
 	}
-	if op == bytecode.OpSetProp {
+	if !n.Computed && !n.Define {
 		fc.notePropFunc(n.Key, n.Value)
-		rkey = fc.c.propNameConst(n.Key)
+		if op == bytecode.OpSetProp {
+			rkey = fc.c.propNameConst(n.Key)
+		}
 	}
 	fc.expressionPos(n.Pos)
 	fc.e.Emit(op, robj, rkey, rv)

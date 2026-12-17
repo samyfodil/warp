@@ -56,7 +56,7 @@ func (fc *funcCompiler) emitMethodResolve(fn, this uint16, m *ast.MemberExpr, ro
 // whatever came before.
 func (fc *funcCompiler) emitMethodGet(fn, this uint16, m *ast.MemberExpr) {
 	restore := fc.markPoint(m.Pos)
-	fc.e.Emit(bytecode.OpGetProp, fn, this, fc.c.propNameConst(m.Key))
+	fc.getNamed(fn, this, m.Key)
 	restore()
 }
 
