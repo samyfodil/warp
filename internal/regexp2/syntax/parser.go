@@ -1509,7 +1509,7 @@ func (p *parser) scanBasicBackslash(scanOnly bool) (*regexNode, error) {
 	// Not backreference: must be char code
 
 	p.textto(backpos)
-	ch, err := p.scanCharEscape()
+	ch, err := p.scanCharEscape(false)
 	if err != nil {
 		return nil, err
 	}
@@ -1833,7 +1833,7 @@ func (p *parser) scanCharSet(caseInsensitive, scanOnly bool) (*CharSet, error) {
 					// Annex B: a literal "p"/"P", handled like any other IdentityEscape below.
 					p.moveLeft()
 					var err error
-					if ch, err = p.scanCharEscape(); err != nil {
+					if ch, err = p.scanCharEscape(true); err != nil {
 						return nil, err
 					}
 					fTranslatedChar = true
@@ -1863,7 +1863,7 @@ func (p *parser) scanCharSet(caseInsensitive, scanOnly bool) (*CharSet, error) {
 			default:
 				p.moveLeft()
 				var err error
-				ch, err = p.scanCharEscape() // non-literal character
+				ch, err = p.scanCharEscape(true) // non-literal character
 				if err != nil {
 					return nil, err
 				}
@@ -2321,7 +2321,7 @@ func (p *parser) scanClassSetEscape(caseInsensitive, scanOnly bool) (cc *CharSet
 		}
 		return s, 0, false, nil
 	default:
-		r, e := p.scanCharEscape()
+		r, e := p.scanCharEscape(true)
 		if e != nil {
 			return nil, 0, false, e
 		}
@@ -2358,7 +2358,7 @@ func (p *parser) scanClassStringDisjunction(scanOnly bool) ([][]rune, error) {
 			alts = append(alts, cur)
 			cur = []rune{}
 		case '\\':
-			r, err := p.scanCharEscape() // positioned just after '\', as scanCharEscape expects
+			r, err := p.scanCharEscape(true) // positioned just after '\', as scanCharEscape expects
 			if err != nil {
 				return nil, err
 			}
@@ -2444,8 +2444,8 @@ func (p *parser) scanOptions() {
 	}
 }
 
-// Scans \ code for escape codes that map to single unicode chars.
-func (p *parser) scanCharEscape() (r rune, err error) {
+// Scans \ code for escape codes that map to single unicode chars, in a class when inClass.
+func (p *parser) scanCharEscape(inClass bool) (r rune, err error) {
 
 	ch := p.moveRightGetChar()
 
@@ -2515,6 +2515,9 @@ func (p *parser) scanCharEscape() (r rune, err error) {
 	case 'v':
 		return '\u000B', nil
 	case 'c':
+		if p.useOptionE() {
+			return p.scanECMAControl(inClass), nil
+		}
 		r, err = p.scanControl()
 	default:
 		if !p.useOptionE() && !p.useRE2() && IsWordChar(ch) {
@@ -2527,6 +2530,21 @@ func (p *parser) scanCharEscape() (r rune, err error) {
 		return ch, nil
 	}
 	return
+}
+
+// scanECMAControl reads ECMAScript's \c past its c: an ASCII letter, or in a class Annex B's digit or
+// _, gives that character's low five bits; anything else leaves a lone \, with the c read next as
+// Annex B has it. The unicode modes refuse that \ before a pattern reaches this parser.
+func (p *parser) scanECMAControl(inClass bool) rune {
+	if p.charsRight() > 0 {
+		ch := p.rightChar(0)
+		if l := ch &^ ('a' ^ 'A'); l >= 'A' && l <= 'Z' || inClass && (ch >= '0' && ch <= '9' || ch == '_') {
+			p.moveRight(1)
+			return ch & 0x1F
+		}
+	}
+	p.moveLeft()
+	return '\\'
 }
 
 // Grabs and converts an ascii control character
