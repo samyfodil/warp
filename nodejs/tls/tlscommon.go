@@ -314,9 +314,7 @@ func (l *tlsLib) translatePeerCertificate(c js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	add, err := l.arrow("", 3, func(a js.FunctionCall) (js.Value, error) {
-		return js.Value{}, f.In("", 135, 28, func() error { return l.addInfoAccess(c, a.Argument(1), a.Argument(2)) })
-	})
+	add, err := l.closure(&l.infoAccessT, "", 3, l.infoAccessCall, c)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -370,4 +368,12 @@ func (l *tlsLib) addInfoAccess(c, key, val js.Value) error {
 		return err
 	}
 	return goutil.Set(r, access, key, list)
+}
+
+// infoAccessCall is translatePeerCertificate's replace callback (all, key, val), the certificate
+// the function's data.
+func (l *tlsLib) infoAccessCall(a js.FunctionCall) (js.Value, error) {
+	return js.Value{}, l.commonF.In("", 135, 28, func() error {
+		return l.addInfoAccess(a.Data, a.Argument(1), a.Argument(2))
+	})
 }

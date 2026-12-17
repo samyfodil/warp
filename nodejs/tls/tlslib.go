@@ -37,7 +37,7 @@ type tlsLib struct {
 	isArray, forEach, split js.Value
 	freeze, jsonParse       js.Value
 	fromCharCode            js.Value
-	arrayCtor, regExpCtor   js.Value
+	arrayCtor               js.Value
 	emptyObject             js.Value
 	tlsExports              js.Value
 
@@ -54,6 +54,12 @@ type tlsLib struct {
 
 	// secure-context's
 	toBuf js.Value
+
+	keys  map[string]js.Value   // interned constant strings and property names
+	props map[string]js.PropKey // property names with their inline caches
+
+	// templates of the functions made per call
+	isBadT, wildcardT, eachNameT, sumT, infoAccessT, caCertT, certT, pfxT *js.FunctionTemplate
 }
 
 func libOf(r *js.Runtime) (*tlsLib, error) {
@@ -69,6 +75,8 @@ func libOf(r *js.Runtime) (*tlsLib, error) {
 		tlsF:    goutil.NewFrames(r, tlsScript),
 		commonF: goutil.NewFrames(r, commonScript),
 		configF: goutil.NewFrames(r, configScript),
+		keys:    map[string]js.Value{},
+		props:   map[string]js.PropKey{},
 	}
 	for _, x := range []struct {
 		v    *js.Value
@@ -76,7 +84,7 @@ func libOf(r *js.Runtime) (*tlsLib, error) {
 	}{
 		{&l.isArray, "ArrayIsArray"}, {&l.forEach, "ArrayPrototypeForEach"}, {&l.split, "StringPrototypeSplit"},
 		{&l.freeze, "ObjectFreeze"}, {&l.jsonParse, "JSONParse"}, {&l.fromCharCode, "StringFromCharCode"},
-		{&l.arrayCtor, "Array"}, {&l.regExpCtor, "RegExp"},
+		{&l.arrayCtor, "Array"},
 	} {
 		v, err := p.Get(x.name)
 		if err != nil {
@@ -120,12 +128,46 @@ func (l *tlsLib) str(s string) js.Value {
 
 func (l *tlsLib) num(f float64) js.Value { return l.r.Number(f) }
 
+// key is the constant string s, interned (Runtime.Key) once: a property name or a literal of node's.
+func (l *tlsLib) key(s string) js.Value {
+	if v, ok := l.keys[s]; ok {
+		return v
+	}
+	v, err := l.r.Key(s)
+	if err != nil {
+		return l.str(s)
+	}
+	v = v.Keep()
+	l.keys[s] = v
+	return v
+}
+
+// prop is the property name with its inline cache.
+func (l *tlsLib) prop(name string) (js.PropKey, bool) {
+	if k, ok := l.props[name]; ok {
+		return k, true
+	}
+	k, err := l.r.PropKey(name)
+	if err != nil {
+		return js.PropKey{}, false
+	}
+	l.props[name] = k
+	return k, true
+}
+
 // get is strict-mode o[key].
-func (l *tlsLib) get(o js.Value, key string) (js.Value, error) { return goutil.Get(l.r, o, l.str(key)) }
+func (l *tlsLib) get(o js.Value, key string) (js.Value, error) {
+	if o.IsObject() {
+		if k, ok := l.prop(key); ok {
+			return o.GetProp(k)
+		}
+	}
+	return goutil.Get(l.r, o, l.key(key))
+}
 
 // set is strict-mode o[key] = v.
 func (l *tlsLib) set(o js.Value, key string, v js.Value) error {
-	return goutil.Set(l.r, o, l.str(key), v)
+	return goutil.Set(l.r, o, l.key(key), v)
 }
 
 // call is a call of fn, which the expression expr names in V8's TypeError when fn is no function.
@@ -147,7 +189,20 @@ func (l *tlsLib) invoke(o js.Value, name, expr string, args ...js.Value) (js.Val
 
 // regExp is a regular expression literal's object: a new one each time the literal runs.
 func (l *tlsLib) regExp(source, flags string) (js.Value, error) {
-	return l.r.Construct(l.regExpCtor, l.regExpCtor, l.str(source), l.str(flags))
+	return l.r.RegExpLiteral(source, flags)
+}
+
+// closure is a function of the template *t (made on first use from name, length and fn) carrying
+// data, the state a closure of node's has: a function per call costs an object.
+func (l *tlsLib) closure(t **js.FunctionTemplate, name string, length int, fn js.Func, data js.Value) (js.Value, error) {
+	if *t == nil {
+		tm, err := l.r.NewFunctionTemplate(name, length, fn)
+		if err != nil {
+			return js.Value{}, err
+		}
+		*t = tm
+	}
+	return (*t).New(data)
 }
 
 // arrayOf is ArrayIsArray(v) ? v : [v].

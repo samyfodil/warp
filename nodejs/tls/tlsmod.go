@@ -101,7 +101,7 @@ func loadTLS(r *js.Runtime, module js.Value) error {
 	if err := set("DEFAULT_CIPHERS", ciphers); err != nil {
 		return err
 	}
-	if err := set("DEFAULT_ECDH_CURVE", l.str("auto")); err != nil {
+	if err := set("DEFAULT_ECDH_CURVE", l.key("auto")); err != nil {
 		return err
 	}
 	min := "TLSv1.2"
@@ -220,7 +220,7 @@ func loadTLS(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	deprecated, err := l.invoke(util, "deprecate", "internalUtil.deprecate", createPair,
-		l.str("tls.createSecurePair() is deprecated. Please use tls.TLSSocket instead."), l.str("DEP0064"))
+		l.key("tls.createSecurePair() is deprecated. Please use tls.TLSSocket instead."), l.key("DEP0064"))
 	if err != nil {
 		return err
 	}
@@ -332,7 +332,7 @@ func (l *tlsLib) defaultCertificates() (js.Value, error) {
 // caCertificates is getCACertificates(type = 'default').
 func (l *tlsLib) caCertificates(typ js.Value) (js.Value, error) {
 	if typ.IsUndefined() {
-		typ = l.str("default")
+		typ = l.key("default")
 	}
 	if err := nerrors.ValidateString(l.r, typ, "type"); err != nil {
 		return js.Value{}, err
@@ -434,6 +434,39 @@ func (l *tlsLib) convertALPNProtocols(protocols, out js.Value) error {
 	return l.set(out, "ALPNProtocols", buf)
 }
 
+// protocolLength is convertProtocols' reduce callback (p, c, i): the byte length of protocol c,
+// checked and stored in lens (the function's data), added with its length byte to p.
+func (l *tlsLib) protocolLength(c js.FunctionCall) (out js.Value, err error) {
+	r, f := l.r, l.tlsF
+	p, name, i, lens := c.Argument(0), c.Argument(1), c.Argument(2), c.Data
+	return out, f.In("", 180, 24, func() error {
+		length, err := l.invoke(l.buffer, "byteLength", "Buffer.byteLength", name)
+		if err != nil {
+			return err
+		}
+		if over, err := less(l.num(255), length); err != nil {
+			return err
+		} else if over {
+			f.At("", 182, 13)
+			index, err := i.ToString()
+			if err != nil {
+				return err
+			}
+			msg := "The byte length of the protocol at index " + index + " exceeds the maximum length."
+			return nerrors.OutOfRange(r, msg, "<= 255", length, true)
+		}
+		f.At("", 185, 13)
+		if err := lens.SetKeyValue(i, length); err != nil {
+			return err
+		}
+		if out, err = goutil.Add(r, p, l.num(1)); err != nil {
+			return err
+		}
+		out, err = goutil.Add(r, out, length)
+		return err
+	})
+}
+
 // convertProtocols is the wire form of the protocol names: each one's byte length, then its UTF-8.
 func (l *tlsLib) convertProtocols(protocols js.Value) (js.Value, error) {
 	r, f := l.r, l.tlsF
@@ -456,35 +489,7 @@ func (l *tlsLib) convertProtocols(protocols js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	sum, err := l.arrow("", 3, func(c js.FunctionCall) (out js.Value, err error) {
-		p, name, i := c.Argument(0), c.Argument(1), c.Argument(2)
-		return out, f.In("", 180, 24, func() error {
-			length, err := l.invoke(l.buffer, "byteLength", "Buffer.byteLength", name)
-			if err != nil {
-				return err
-			}
-			if over, err := less(l.num(255), length); err != nil {
-				return err
-			} else if over {
-				f.At("", 182, 13)
-				index, err := i.ToString()
-				if err != nil {
-					return err
-				}
-				msg := "The byte length of the protocol at index " + index + " exceeds the maximum length."
-				return nerrors.OutOfRange(r, msg, "<= 255", length, true)
-			}
-			f.At("", 185, 13)
-			if err := lens.SetKeyValue(i, length); err != nil {
-				return err
-			}
-			if out, err = goutil.Add(r, p, l.num(1)); err != nil {
-				return err
-			}
-			out, err = goutil.Add(r, out, length)
-			return err
-		})
-	})
+	sum, err := l.closure(&l.sumT, "", 3, l.protocolLength, lens)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -551,7 +556,7 @@ func (l *tlsLib) unfqdn(host js.Value) (out js.Value, err error) {
 		if err != nil {
 			return err
 		}
-		out, err = l.invoke(host, "replace", "host.replace", re, l.str(""))
+		out, err = l.invoke(host, "replace", "host.replace", re, l.key(""))
 		return err
 	})
 }
@@ -592,7 +597,19 @@ func (l *tlsLib) splitHost(host js.Value) (out js.Value, err error) {
 			return err
 		}
 		f.At("splitHost", 225, 54)
-		out, err = l.invoke(lower, "split", "unfqdn(...).replace(...).split", l.str("."))
+		out, err = l.invoke(lower, "split", "unfqdn(...).replace(...).split", l.key("."))
+		return err
+	})
+}
+
+// isBad is check's `(s) => /[^\u0021-\u007F]/u.test(s)`.
+func (l *tlsLib) isBad(c js.FunctionCall) (out js.Value, err error) {
+	return out, l.tlsF.In("isBad", 246, 44, func() error {
+		re, err := l.regExp(`[^\u0021-\u007F]`, "u")
+		if err != nil {
+			return err
+		}
+		out, err = l.invoke(re, "test", "/[^\\u0021-\\u007F]/u.test", c.Argument(0))
 		return err
 	})
 }
@@ -625,20 +642,11 @@ func (l *tlsLib) check(hostParts, pattern js.Value, wildcards bool) (bool, error
 			return nil
 		}
 		at(239, 20)
-		empty, err := l.invoke(patternParts, "includes", "patternParts.includes", l.str(""))
+		empty, err := l.invoke(patternParts, "includes", "patternParts.includes", l.key(""))
 		if err != nil || empty.ToBoolean() {
 			return err
 		}
-		isBad, err := l.arrow("isBad", 1, func(c js.FunctionCall) (out js.Value, err error) {
-			return out, f.In("isBad", 246, 44, func() error {
-				re, err := l.regExp(`[^!-\u007F]`, "u")
-				if err != nil {
-					return err
-				}
-				out, err = l.invoke(re, "test", "/[^\\u0021-\\u007F]/u.test", c.Argument(0))
-				return err
-			})
-		})
+		isBad, err := l.closure(&l.isBadT, "isBad", 1, l.isBad, l.emptyObject)
 		if err != nil {
 			return err
 		}
@@ -688,7 +696,7 @@ func (l *tlsLib) check(hostParts, pattern js.Value, wildcards bool) (bool, error
 			return err
 		}
 		at(258, 50)
-		subParts, err := l.invoke(patternSub, "split", "patternSubdomain.split", l.str("*"), l.num(3))
+		subParts, err := l.invoke(patternSub, "split", "patternSubdomain.split", l.key("*"), l.num(3))
 		if err != nil {
 			return err
 		}
@@ -700,7 +708,7 @@ func (l *tlsLib) check(hostParts, pattern js.Value, wildcards bool) (bool, error
 		plain := n.StrictEquals(l.num(1))
 		if !plain {
 			at(264, 24)
-			idn, err := l.invoke(patternSub, "includes", "patternSubdomain.includes", l.str("xn--"))
+			idn, err := l.invoke(patternSub, "includes", "patternSubdomain.includes", l.key("xn--"))
 			if err != nil {
 				return err
 			}
@@ -781,7 +789,7 @@ func (l *tlsLib) splitEscapedAltNames(altNames js.Value) (out js.Value, err erro
 		if err != nil {
 			return err
 		}
-		token, offset := l.str(""), l.num(0)
+		token, offset := l.key(""), l.num(0)
 		minusOne := l.num(-1)
 		for {
 			at(303, 30)
@@ -793,12 +801,12 @@ func (l *tlsLib) splitEscapedAltNames(altNames js.Value) (out js.Value, err erro
 				break
 			}
 			at(304, 30)
-			nextSep, err := l.invoke(altNames, "indexOf", "altNames.indexOf", l.str(","), offset)
+			nextSep, err := l.invoke(altNames, "indexOf", "altNames.indexOf", l.key(","), offset)
 			if err != nil {
 				return err
 			}
 			at(305, 32)
-			nextQuote, err := l.invoke(altNames, "indexOf", "altNames.indexOf", l.str(`"`), offset)
+			nextQuote, err := l.invoke(altNames, "indexOf", "altNames.indexOf", l.key(`"`), offset)
 			if err != nil {
 				return err
 			}
@@ -868,7 +876,7 @@ func (l *tlsLib) splitEscapedAltNames(altNames js.Value) (out js.Value, err erro
 				if err := result.Push(token); err != nil {
 					return err
 				}
-				token = l.str("")
+				token = l.key("")
 				if offset, err = goutil.Add(r, nextSep, l.num(2)); err != nil {
 					return err
 				}
@@ -918,12 +926,12 @@ func (l *tlsLib) checkServerIdentity(hostname, cert js.Value) (js.Value, error) 
 		return js.Value{}, err
 	}
 	at(336, 17)
-	if hostname, err = goutil.Add(r, l.str(""), hostname); err != nil {
+	if hostname, err = goutil.Add(r, l.key(""), hostname); err != nil {
 		return js.Value{}, err
 	}
 	if altNames.ToBoolean() {
 		at(339, 36)
-		quoted, err := l.invoke(altNames, "includes", "altNames.includes", l.str(`"`))
+		quoted, err := l.invoke(altNames, "includes", "altNames.includes", l.key(`"`))
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -933,46 +941,16 @@ func (l *tlsLib) checkServerIdentity(hostname, cert js.Value) (js.Value, error) 
 			names, err = l.splitEscapedAltNames(altNames)
 		} else {
 			at(341, 16)
-			names, err = l.invoke(altNames, "split", "altNames.split", l.str(", "))
+			names, err = l.invoke(altNames, "split", "altNames.split", l.key(", "))
 		}
 		if err != nil {
 			return js.Value{}, err
 		}
-		each, err := l.arrow("", 1, func(c js.FunctionCall) (js.Value, error) {
-			name := c.Argument(0)
-			return js.Value{}, f.In("", 343, 16, func() error {
-				dns, err := l.invoke(name, "startsWith", "name.startsWith", l.str("DNS:"))
-				if err != nil {
-					return err
-				}
-				if dns.ToBoolean() {
-					f.At("", 344, 28)
-					s, err := l.invoke(name, "slice", "name.slice", l.num(4))
-					if err != nil {
-						return err
-					}
-					f.At("", 344, 18)
-					return dnsNames.Push(s)
-				}
-				f.At("", 345, 23)
-				ip, err := l.invoke(name, "startsWith", "name.startsWith", l.str("IP Address:"))
-				if err != nil || !ip.ToBoolean() {
-					return err
-				}
-				f.At("", 346, 38)
-				s, err := l.invoke(name, "slice", "name.slice", l.num(11))
-				if err != nil {
-					return err
-				}
-				f.At("", 346, 18)
-				canonical, err := r.Call(l.canonicalizeIP, js.Value{}, s)
-				if err != nil {
-					return err
-				}
-				f.At("", 346, 13)
-				return ips.Push(canonical)
-			})
-		})
+		lists, err := r.NewArray(dnsNames, ips)
+		if err != nil {
+			return js.Value{}, err
+		}
+		each, err := l.closure(&l.eachNameT, "", 1, l.altName, lists)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -982,7 +960,7 @@ func (l *tlsLib) checkServerIdentity(hostname, cert js.Value) (js.Value, error) 
 		}
 	}
 
-	valid, reason := false, l.str("Unknown reason")
+	valid, reason := false, l.key("Unknown reason")
 	at(354, 14)
 	if hostname, err = l.unfqdn(hostname); err != nil {
 		return js.Value{}, err
@@ -1019,7 +997,7 @@ func (l *tlsLib) checkServerIdentity(hostname, cert js.Value) (js.Value, error) 
 		}
 		if valid = found.ToBoolean(); !valid {
 			at(359, 68)
-			list, err := l.invoke(ips, "join", "ips.join", l.str(", "))
+			list, err := l.invoke(ips, "join", "ips.join", l.key(", "))
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -1033,7 +1011,7 @@ func (l *tlsLib) checkServerIdentity(hostname, cert js.Value) (js.Value, error) 
 			return js.Value{}, err
 		}
 		if !named {
-			reason = l.str("Cert does not contain a DNS name")
+			reason = l.key("Cert does not contain a DNS name")
 			break
 		}
 		at(361, 23)
@@ -1041,10 +1019,7 @@ func (l *tlsLib) checkServerIdentity(hostname, cert js.Value) (js.Value, error) 
 		if err != nil {
 			return js.Value{}, err
 		}
-		wildcard, err := l.arrow("wildcard", 1, func(c js.FunctionCall) (js.Value, error) {
-			ok, err := l.wildcard(hostParts, c.Argument(0))
-			return r.Bool(ok), err
-		})
+		wildcard, err := l.closure(&l.wildcardT, "wildcard", 1, l.wildcardCall, hostParts)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -1113,5 +1088,58 @@ func (l *tlsLib) wildcard(hostParts, pattern js.Value) (ok bool, err error) {
 	return ok, l.tlsF.In("wildcard", 362, 35, func() (err error) {
 		ok, err = l.check(hostParts, pattern, true)
 		return err
+	})
+}
+
+// wildcardCall is the function wildcard, its hostParts the function's data.
+func (l *tlsLib) wildcardCall(c js.FunctionCall) (js.Value, error) {
+	ok, err := l.wildcard(c.Data, c.Argument(0))
+	return l.r.Bool(ok), err
+}
+
+// altName is checkServerIdentity's forEach callback: a DNS name of the certificate's
+// subjectaltname added to dnsNames, an IP address canonicalized to ips, the arrays the function's
+// data holds.
+func (l *tlsLib) altName(c js.FunctionCall) (js.Value, error) {
+	f, name := l.tlsF, c.Argument(0)
+	dnsNames, err := c.Data.GetIndex(0)
+	if err != nil {
+		return js.Value{}, err
+	}
+	ips, err := c.Data.GetIndex(1)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return js.Value{}, f.In("", 343, 16, func() error {
+		dns, err := l.invoke(name, "startsWith", "name.startsWith", l.key("DNS:"))
+		if err != nil {
+			return err
+		}
+		if dns.ToBoolean() {
+			f.At("", 344, 28)
+			s, err := l.invoke(name, "slice", "name.slice", l.num(4))
+			if err != nil {
+				return err
+			}
+			f.At("", 344, 18)
+			return dnsNames.Push(s)
+		}
+		f.At("", 345, 23)
+		ip, err := l.invoke(name, "startsWith", "name.startsWith", l.key("IP Address:"))
+		if err != nil || !ip.ToBoolean() {
+			return err
+		}
+		f.At("", 346, 38)
+		s, err := l.invoke(name, "slice", "name.slice", l.num(11))
+		if err != nil {
+			return err
+		}
+		f.At("", 346, 18)
+		canonical, err := l.r.Call(l.canonicalizeIP, js.Value{}, s)
+		if err != nil {
+			return err
+		}
+		f.At("", 346, 13)
+		return ips.Push(canonical)
 	})
 }

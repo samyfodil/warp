@@ -70,17 +70,15 @@ func (l *tlsLib) validateKeyOrCertOption(name string, value js.Value) error {
 func (l *tlsLib) eachCert(fname string, line int, context, certs js.Value, name, method string) error {
 	f := l.configF
 	return f.In(fname, line, 3, func() error {
-		cb, err := l.arrow("", 1, func(c js.FunctionCall) (js.Value, error) {
-			cert := c.Argument(0)
-			return js.Value{}, f.In("", line+1, 5, func() error {
-				if err := l.validateKeyOrCertOption(name, cert); err != nil {
-					return err
-				}
-				f.At("", line+2, 13)
-				_, err := l.invoke(context, method, "context."+method, cert)
-				return err
-			})
-		})
+		data, err := l.r.NewArray(context, l.str(name))
+		if err != nil {
+			return err
+		}
+		t := &l.caCertT
+		if line != 61 {
+			t = &l.certT
+		}
+		cb, err := l.closure(t, "", 1, l.certCallback(line, method), data)
 		if err != nil {
 			return err
 		}
@@ -130,7 +128,7 @@ func (l *tlsLib) processCiphers(ciphers js.Value, name string) (list, suites str
 			}
 			f.At("processCiphers", 97, 13)
 		}
-		parts, err := l.r.Call(l.split, js.Value{}, ciphers, l.str(":"))
+		parts, err := l.r.Call(l.split, js.Value{}, ciphers, l.key(":"))
 		if err != nil {
 			return err
 		}
@@ -410,7 +408,7 @@ func (l *tlsLib) configure(context, options, nameV js.Value) error {
 		}
 		if warning.ToBoolean() {
 			at(258, 15)
-			if _, err := l.invoke(l.process, "emitWarning", "process.emitWarning", warning, l.str("SecurityWarning")); err != nil {
+			if _, err := l.invoke(l.process, "emitWarning", "process.emitWarning", warning, l.key("SecurityWarning")); err != nil {
 				return err
 			}
 		}
@@ -476,30 +474,11 @@ func (l *tlsLib) configure(context, options, nameV js.Value) error {
 		}
 		switch {
 		case is.ToBoolean():
-			cb, err := l.arrow("", 1, func(c js.FunctionCall) (js.Value, error) {
-				val := c.Argument(0)
-				return js.Value{}, f.In("", 281, 25, func() error {
-					raw, err := l.get(val, "buf")
-					if err != nil {
-						return err
-					}
-					if !raw.ToBoolean() {
-						raw = val
-					}
-					f.At("", 282, 26)
-					pass, err := l.get(val, "passphrase")
-					if err != nil {
-						return err
-					}
-					if !pass.ToBoolean() {
-						pass = o.passphrase
-					}
-					if pass.IsNullish() {
-						return l.loadPKCS12(context, "", 286, 19, 30, 0, raw, js.Value{})
-					}
-					return l.loadPKCS12(context, "", 284, 19, 30, 42, raw, pass)
-				})
-			})
+			data, err := r.NewArray(context, o.passphrase)
+			if err != nil {
+				return err
+			}
+			cb, err := l.closure(&l.pfxT, "", 1, l.pfxCallback, data)
 			if err != nil {
 				return err
 			}
@@ -596,7 +575,7 @@ func (l *tlsLib) defaultEcdhCurve() (js.Value, error) {
 	if err != nil || v.ToBoolean() {
 		return v, err
 	}
-	return l.str("auto"), nil
+	return l.key("auto"), nil
 }
 
 // loadPKCS12 is `context.loadPKCS12(toBuf(raw))`, or with toBuf(pass) when
@@ -626,4 +605,65 @@ func (l *tlsLib) loadPKCS12(context js.Value, fname string, line, col, rawCol, p
 	f.At(fname, line, col)
 	_, err = l.call(load, context, "context.loadPKCS12", args...)
 	return err
+}
+
+// certCallback is the forEach callback of the function at line (addCACerts, setCerts) handing
+// each certificate to context's method, after checking it as the option named; the function's data
+// holds the context and that name.
+func (l *tlsLib) certCallback(line int, method string) js.Func {
+	f := l.configF
+	return func(c js.FunctionCall) (js.Value, error) {
+		cert := c.Argument(0)
+		context, err := c.Data.GetIndex(0)
+		if err != nil {
+			return js.Value{}, err
+		}
+		name, err := c.Data.GetIndex(1)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return js.Value{}, f.In("", line+1, 5, func() error {
+			if err := l.validateKeyOrCertOption(name.String(), cert); err != nil {
+				return err
+			}
+			f.At("", line+2, 13)
+			_, err := l.invoke(context, method, "context."+method, cert)
+			return err
+		})
+	}
+}
+
+// pfxCallback is the forEach callback loading each of options.pfx into the context, with its own
+// passphrase or the options'; the function's data holds the context and that passphrase.
+func (l *tlsLib) pfxCallback(c js.FunctionCall) (js.Value, error) {
+	f, val := l.configF, c.Argument(0)
+	context, err := c.Data.GetIndex(0)
+	if err != nil {
+		return js.Value{}, err
+	}
+	passphrase, err := c.Data.GetIndex(1)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return js.Value{}, f.In("", 281, 25, func() error {
+		raw, err := l.get(val, "buf")
+		if err != nil {
+			return err
+		}
+		if !raw.ToBoolean() {
+			raw = val
+		}
+		f.At("", 282, 26)
+		pass, err := l.get(val, "passphrase")
+		if err != nil {
+			return err
+		}
+		if !pass.ToBoolean() {
+			pass = passphrase
+		}
+		if pass.IsNullish() {
+			return l.loadPKCS12(context, "", 286, 19, 30, 0, raw, js.Value{})
+		}
+		return l.loadPKCS12(context, "", 284, 19, 30, 42, raw, pass)
+	})
 }
