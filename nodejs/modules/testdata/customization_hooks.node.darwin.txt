@@ -1,0 +1,100 @@
+exports convertCJSFilenameToURL,convertURLToCJSFilename,loadHooks,loadWithHooks,registerHooks,resolveHooks,resolveWithHooks
+shapes convertCJSFilenameToURL/1 prototype convertURLToCJSFilename/1 prototype loadHooks:true/0 loadWithHooks/5 prototype registerHooks/1 prototype resolveHooks:true/0 resolveWithHooks/5 prototype
+register undefined TypeError [undefined]: Cannot destructure property 'resolve' of 'hooks' as it is undefined. | registerHooks (node:internal/modules/customization_hooks:113:11)
+register null TypeError [undefined]: Cannot destructure property 'resolve' of 'hooks' as it is null. | registerHooks (node:internal/modules/customization_hooks:113:11)
+register resolve number TypeError [ERR_INVALID_ARG_TYPE]: The "hooks.resolve" property must be of type function. Received type number (5) | registerHooks (node:internal/modules/customization_hooks:115:5)
+register load string TypeError [ERR_INVALID_ARG_TYPE]: The "hooks.load" property must be of type function. Received type string ('x') | registerHooks (node:internal/modules/customization_hooks:118:5)
+register getters ok ModuleHooks{resolve: undefined, load: 0, Symbol(kModuleHooksIdKey): Symbol(module-hook-0)}
+register getters resolve,load
+none lengths 0 0
+class ModuleHooks 2 constructor,deregister deregister 0 false
+instance true resolve,load,Symbol(kModuleHooksIdKey)
+call class TypeError [undefined]: Class constructor ModuleHooks cannot be invoked without 'new' | 
+lengths 2 2 true true true
+ids Symbol(kModuleHooksIdKey)=Symbol(module-hook-1) Symbol(kModuleHooksIdKey)=Symbol(module-hook-2) Symbol(kModuleHooksIdKey)=Symbol(module-hook-3) Symbol(kModuleHooksIdKey)=Symbol(module-hook-4)
+deregister ok undefined
+after deregister 1 2 true
+deregister again ok undefined
+deregister other ok undefined
+deregister undefined TypeError [undefined]: Cannot read properties of undefined (reading 'Symbol(kModuleHooksIdKey)') | deregister (node:internal/modules/customization_hooks:95:20)
+deregister h3 ok undefined
+deregister h2 ok undefined
+deregister none ok undefined
+emptied 0 0
+direct 1 true undefined
+deregister past null TypeError [undefined]: Cannot read properties of null (reading 'Symbol(kModuleHooksIdKey)') | node:internal/modules/customization_hooks:96:69 | <fixture> | ModuleHooks.deregister (node:internal/modules/customization_hooks:96:17)
+  defaultResolve "a" ModuleResolveContext{parentURL: "file:///p.js", importAttributes: undefined, conditions: Array{0: "node", 1: "require", length: 2}} true
+resolve no hooks ok Object{url: "file:///r/a", format: "commonjs", extra: 1}
+resolve no hooks default not function TypeError [undefined]: defaultResolve is not a function | Object.resolveWithHooks (node:internal/modules/customization_hooks:386:12)
+  hook "b" ModuleResolveContext{parentURL: undefined, importAttributes: Object{type: "json"}, conditions: Array{0: "node", 1: "require", length: 2}} nextStep 2 true
+  defaultResolve "b" ModuleResolveContext{parentURL: undefined, importAttributes: Object{type: "json"}, conditions: Array{0: "node", 1: "require", length: 2}} true
+resolve passthrough ok null{url: "file:///r/b", format: "commonjs", importAttributes: undefined}
+  defaultResolve "c!" ModuleResolveContext{parentURL: "file:///other.js", importAttributes: undefined, conditions: Array{0: "node", 1: "require", length: 2}, added: true} true
+  merged ModuleResolveContext{parentURL: "file:///other.js", importAttributes: undefined, conditions: Array{0: "node", 1: "require", length: 2}, added: true}
+resolve merge context ok null{url: "file:///r/c!", format: "commonjs", importAttributes: undefined}
+resolve short circuit ok null{url: "file:///x", format: "module", importAttributes: undefined}
+resolve no short circuit TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected true to be returned for the "shortCircuit" from the "resolve" hook but got undefined. | nextStep (node:internal/modules/customization_hooks:187:15) | Object.resolveWithHooks (node:internal/modules/customization_hooks:391:10)
+resolve shortCircuit 0 TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected true to be returned for the "shortCircuit" from the "resolve" hook but got type number (0). | nextStep (node:internal/modules/customization_hooks:187:15) | Object.resolveWithHooks (node:internal/modules/customization_hooks:391:10)
+resolve undefined result TypeError [undefined]: Cannot read properties of undefined (reading 'shortCircuit') | nextStep (node:internal/modules/customization_hooks:186:69) | Object.resolveWithHooks (node:internal/modules/customization_hooks:391:10)
+resolve default undefined TypeError [undefined]: Cannot destructure property 'url' of 'result' as it is undefined. | validateResolve (node:internal/modules/customization_hooks:217:11) | nextStep (node:internal/modules/customization_hooks:190:14) | <fixture> | nextStep (node:internal/modules/customization_hooks:185:26) | Object.resolveWithHooks (node:internal/modules/customization_hooks:391:10)
+resolve url number TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected a URL string to be returned for the "url" from the "resolve" hook but got type number (5). | validateResolve (node:internal/modules/customization_hooks:219:11) | nextStep (node:internal/modules/customization_hooks:190:14) | Object.resolveWithHooks (node:internal/modules/customization_hooks:391:10)
+resolve format number TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected a string to be returned for the "format" from the "resolve" hook but got type number (5). | validateResolve (node:internal/modules/customization_hooks:228:11) | nextStep (node:internal/modules/customization_hooks:190:14) | Object.resolveWithHooks (node:internal/modules/customization_hooks:391:10)
+resolve format empty ok null{url: "u", format: "", importAttributes: 0}
+resolve attributes string TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected an object to be returned for the "importAttributes" from the "resolve" hook but got type string ('x'). | validateResolve (node:internal/modules/customization_hooks:237:11) | nextStep (node:internal/modules/customization_hooks:190:14) | Object.resolveWithHooks (node:internal/modules/customization_hooks:391:10)
+resolve hook throws Error [undefined]: boom | <fixture> | nextStep (node:internal/modules/customization_hooks:185:26) | Object.resolveWithHooks (node:internal/modules/customization_hooks:391:10)
+  b e
+  a eb
+  defaultResolve "eba" ModuleResolveContext{parentURL: "file:///p.js", importAttributes: undefined, conditions: Array{0: "node", 1: "require", length: 2}} true
+resolve chain ok null{url: "file:///r/eba", format: "commonjs", importAttributes: undefined}
+resolve chain inner throws Error [undefined]: inner | <fixture> | nextStep (node:internal/modules/customization_hooks:185:26) | <fixture> | nextStep (node:internal/modules/customization_hooks:185:26) | Object.resolveWithHooks (node:internal/modules/customization_hooks:391:10)
+resolve null hook TypeError [undefined]: Cannot read properties of null (reading 'resolve') | buildHooks (node:internal/modules/customization_hooks:195:49) | Object.resolveWithHooks (node:internal/modules/customization_hooks:389:18)
+resolve getters ok null{url: "u", format: undefined, importAttributes: undefined}
+  defaultLoad "file:///a.js" ModuleLoadContext{format: "commonjs", importAttributes: undefined, conditions: Array{0: "node", 1: "require", length: 2}}
+load no hooks ok Object{source: "src", format: "commonjs"}
+  hook "file:///a.js" ModuleLoadContext{format: undefined, importAttributes: Object{type: "json"}, conditions: Array{0: "node", 1: "require", length: 2}} nextStep
+  defaultLoad "file:///a.js" ModuleLoadContext{format: "module", importAttributes: Object{type: "json"}, conditions: Array{0: "node", 1: "require", length: 2}}
+load passthrough ok null{format: "module", source: "src"}
+load buffer undefined ok null{format: undefined, source: "body"}
+load buffer module ok null{format: "module", source: "body"}
+load buffer commonjs ok null{format: "commonjs", source: "body"}
+load buffer json ok null{format: "json", source: "body"}
+load buffer module-typescript ok null{format: "module-typescript", source: "body"}
+load buffer commonjs-typescript ok null{format: "commonjs-typescript", source: "body"}
+load buffer typescript ok null{format: "typescript", source: "body"}
+load buffer wasm ok null{format: "wasm", source: Buffer(7)}
+load buffer builtin ok null{format: "builtin", source: Buffer(7)}
+load arraybuffer ok null{format: "module", source: "ab"}
+load uint16 view ok null{format: "json", source: "hi"}
+load bad utf8 ok null{format: undefined, source: "a�b"}
+load builtin null ok null{format: "builtin", source: null}
+load source number TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected a string, an ArrayBuffer, or a TypedArray to be returned for the "source" from the "load" hook but got type number (5). | validateLoad (node:internal/modules/customization_hooks:276:11) | nextStep (node:internal/modules/customization_hooks:190:14) | Object.loadWithHooks (node:internal/modules/customization_hooks:348:18)
+load format number TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected a string to be returned for the "format" from the "load" hook but got type number (5). | validateLoad (node:internal/modules/customization_hooks:285:11) | nextStep (node:internal/modules/customization_hooks:190:14) | Object.loadWithHooks (node:internal/modules/customization_hooks:348:18)
+load url number ok null{format: undefined, source: "x"}
+load url undefined TypeError [undefined]: String.prototype.startsWith called on null or undefined | <fixture> | validateLoad (node:internal/modules/customization_hooks:272:8) | nextStep (node:internal/modules/customization_hooks:190:14) | <fixture> | nextStep (node:internal/modules/customization_hooks:185:26) | Object.loadWithHooks (node:internal/modules/customization_hooks:348:18)
+load source getter TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected a string, an ArrayBuffer, or a TypedArray to be returned for the "source" from the "load" hook but got type string ('s'). | validateLoad (node:internal/modules/customization_hooks:276:11) | nextStep (node:internal/modules/customization_hooks:190:14) | Object.loadWithHooks (node:internal/modules/customization_hooks:348:18)
+load no short circuit TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected true to be returned for the "shortCircuit" from the "load" hook but got undefined. | nextStep (node:internal/modules/customization_hooks:187:15) | Object.loadWithHooks (node:internal/modules/customization_hooks:348:18)
+load default not function TypeError [undefined]: userHookOrDefault is not a function | nextStep (node:internal/modules/customization_hooks:185:26) | <fixture> | nextStep (node:internal/modules/customization_hooks:185:26) | Object.loadWithHooks (node:internal/modules/customization_hooks:348:18)
+load hook not function TypeError [undefined]: userHookOrDefault is not a function | nextStep (node:internal/modules/customization_hooks:185:26) | Object.loadWithHooks (node:internal/modules/customization_hooks:348:18)
+toURL "" ok ""
+toURL undefined ok undefined
+toURL null ok null
+toURL 0 ok 0
+toURL "fs" ok "node:fs"
+toURL "node:fs" ok "node:fs"
+toURL "node:sqlite" ok "node:sqlite"
+toURL "/a b/#x%.js" ok "file:///a%20b/%23x%25.js"
+toURL "rel/x.js" ok "rel/x.js"
+toURL "file:///y" ok "file:///y"
+toURL number TypeError [ERR_INVALID_ARG_TYPE]: The "path" argument must be of type string. Received type number (5) | isAbsolute (node:path:1247:5) | Object.convertCJSFilenameToURL (node:internal/modules/customization_hooks:135:7)
+toURL object TypeError [ERR_INVALID_ARG_TYPE]: The "path" argument must be of type string. Received an instance of Object | isAbsolute (node:path:1247:5) | Object.convertCJSFilenameToURL (node:internal/modules/customization_hooks:135:7)
+toFilename "" ok ""
+toFilename undefined ok undefined
+toFilename "fs" ok "fs"
+toFilename "node:fs" ok "fs"
+toFilename "file:///a%20b/%23x%25.js" ok "/a b/#x%.js"
+toFilename "https://x/y" ok "https://x/y"
+toFilename "rel" ok "rel"
+toFilename 5 ok 5
+toFilename host TypeError [ERR_INVALID_FILE_URL_HOST]: File URL host must be "localhost" or empty on darwin | getPathFromURLPosix (node:internal/url:1487:11) | fileURLToPath (node:internal/url:1511:63) | Object.convertURLToCJSFilename (node:internal/modules/customization_hooks:152:12)
+toFilename object TypeError [ERR_INVALID_ARG_TYPE]: The "path" argument must be of type string or an instance of URL. Received an instance of Object | fileURLToPath (node:internal/url:1508:11) | Object.convertURLToCJSFilename (node:internal/modules/customization_hooks:152:12)
+  resolve getters shortCircuit,url,format,importAttributes

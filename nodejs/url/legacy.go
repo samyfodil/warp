@@ -586,7 +586,7 @@ func (l *legacy) parse(call js.FunctionCall) (js.Value, error) {
 		if h := x.get(this, "hostname").String(); h != "" {
 			if ipv6 {
 				if strings.ContainsAny(h, "\x00\t\n\r #%/<>?@\\^|") {
-					return js.Value{}, invalidURL(r, url, nil)
+					return js.Value{}, invalidURL(r, url)
 				}
 			} else {
 				// IDNA: a domain with non-ASCII labels punycoded. A host that comes out empty, or
@@ -598,7 +598,7 @@ func (l *legacy) parse(call js.FunctionCall) (js.Value, error) {
 					if x.err != nil {
 						return js.Value{}, x.err
 					}
-					return js.Value{}, invalidURL(r, url, nil)
+					return js.Value{}, invalidURL(r, url)
 				}
 			}
 		}

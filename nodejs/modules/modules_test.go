@@ -1,0 +1,70 @@
+package modules_test
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	"github.com/samyfodil/warp/nodejs/internal/nodetest"
+)
+
+// check runs a fixture that is handed the internal module id as global, and TMP a fresh directory.
+func check(t *testing.T, file, id, global string) {
+	nodetest.Check(t, file, func(vm *js.Runtime) error {
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			return err
+		}
+		if err := vm.Set("TMP", dir); err != nil {
+			return err
+		}
+		m, err := builtin.Require(vm, id)
+		if err != nil {
+			return err
+		}
+		return vm.Set(global, m)
+	})
+}
+
+func TestPackageJSONReader(t *testing.T) {
+	check(t, "testdata/package_json_reader.js", "internal/modules/package_json_reader", "packageJsonReader")
+}
+
+func TestHelpers(t *testing.T) {
+	check(t, "testdata/helpers.js", "internal/modules/helpers", "modulesHelpers")
+}
+
+func TestCustomizationHooks(t *testing.T) {
+	check(t, "testdata/customization_hooks.js", "internal/modules/customization_hooks", "modulesCustomizationHooks")
+}
+
+func TestRegisterHooks(t *testing.T) { nodetest.Check(t, "testdata/register_hooks.js", nil) }
+
+func TestTypeScript(t *testing.T) {
+	check(t, "testdata/typescript.js", "internal/modules/typescript", "modulesTypescript")
+}
+
+// TestTypeScriptWithoutAmaro holds what node's source does without amaro, which no official node
+// records: assertTypeScript (node:internal/util:204:11) throws in loadTypeScriptParser's
+// initializer, which getLazy calls (internal/util:761:15) and runs again on the next call.
+func TestTypeScriptWithoutAmaro(t *testing.T) {
+	const noTS = "Error [ERR_NO_TYPESCRIPT]: Node.js is not compiled with TypeScript support | " +
+		"assertTypeScript (node:internal/util:204:11) | node:internal/modules/typescript:45:3 | node:internal/util:761:15 | " +
+		"parseTypeScript (node:internal/modules/typescript:57:17) | processTypeScriptCode (node:internal/modules/typescript:129:42) | "
+	want := strings.Join([]string{
+		"amaro undefined",
+		"strip " + noTS + "Object.stripTypeScriptTypes (node:internal/modules/typescript:106:10)",
+		"strip again " + noTS + "Object.stripTypeScriptTypes (node:internal/modules/typescript:106:10)",
+		"module " + noTS + "Object.stripTypeScriptModuleTypes (node:internal/modules/typescript:196:22)",
+	}, "\n") + "\n"
+	got := nodetest.Run(t, "testdata/typescript_no_amaro.js", func(vm *js.Runtime) error {
+		m, err := builtin.Require(vm, "internal/modules/typescript")
+		if err != nil {
+			return err
+		}
+		return vm.Set("modulesTypescript", m)
+	})
+	nodetest.Diff(t, got, want)
+}

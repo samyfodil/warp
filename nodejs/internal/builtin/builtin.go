@@ -268,6 +268,28 @@ func source(id string) string {
 	return sources[id]
 }
 
+// Exists is BuiltinModule.exists(id): whether id is one of builtinIDs.
+func Exists(id string) bool {
+	mu.RLock()
+	_, ok := sources[id]
+	if !ok {
+		_, ok = internals[id]
+	}
+	mu.RUnlock()
+	if ok {
+		return true
+	}
+	if strings.HasPrefix(id, "node:") {
+		return false
+	}
+	for _, name := range require.CoreModuleNames() {
+		if name == id {
+			return true
+		}
+	}
+	return false
+}
+
 // builtinIDs are the ids of the builtin modules: node's lib files registered here, and the core
 // modules written in Go.
 func builtinIDs() []string {
@@ -317,7 +339,7 @@ func compileFunction(r *js.Runtime, id string) (js.Value, error) {
 		})
 	}
 	if !require.IsCoreModule(id) {
-		return js.Value{}, errors.Throw(errors.NewError(r, js.Value{}, "ERR_UNKNOWN_BUILTIN_MODULE", "No such built-in module: %s", id))
+		return js.Value{}, errors.Throw(errors.NewNativeError(r, "Error", "ERR_UNKNOWN_BUILTIN_MODULE", "No such built-in module: "+id))
 	}
 	return r.NewFunction(id, func(call js.FunctionCall) (js.Value, error) {
 		exports, err := require.Require(r, id)
@@ -430,6 +452,29 @@ func Require(r *js.Runtime, id string) (js.Value, error) {
 	return r.Call(s.require, js.Value{}, n)
 }
 
+// DefineLazyProperties is node's DefineLazyProperties (internalBinding('util')): on target, a lazy
+// data property per key (V8's SetLazyDataProperty) whose value, on first read, is the builtin
+// module id's exports[key].
+func DefineLazyProperties(r *js.Runtime, target, id js.Value, keys []js.Value, enumerable bool) error {
+	s, err := get(r)
+	if err != nil {
+		return err
+	}
+	for _, key := range keys {
+		err := target.SetLazyDataProperty(key, func() (js.Value, error) {
+			mod, err := r.Call(s.require, js.Value{}, id)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return mod.GetKey(key)
+		}, enumerable)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func init() {
 	require.SourceMapsEnabled = func(r *js.Runtime) bool { return ErrorHooksOf(r).SourceMapsEnabled }
 	buffer.Builtin.PrivateSymbol = PrivateSymbol
@@ -444,23 +489,9 @@ func init() {
 		}
 		return s.primordials.Get("ReflectApply")
 	}
-	// internalBinding('errors'): what lib/internal/errors.js needs from Go. newError builds an
-	// error the way every coded error of this port is built (errors.NewError: the code, the
-	// "Name [CODE]: message" toString and stack header).
+	// internalBinding('errors'): node's V8 error hooks and triggerUncaughtException.
 	RegisterBinding("errors", func(r *js.Runtime) (js.Value, error) {
 		o, err := r.NewObject()
-		if err != nil {
-			return js.Value{}, err
-		}
-		err = goutil.SetFunc(r, o, "newError", func(call js.FunctionCall) (js.Value, error) {
-			return errors.NewError(r, call.Argument(0), call.Argument(1).String(), "%s", call.Argument(2).String())
-		})
-		if err != nil {
-			return js.Value{}, err
-		}
-		err = goutil.SetFunc(r, o, "fixStack", func(call js.FunctionCall) (js.Value, error) {
-			return js.Value{}, errors.FixStack(r, call.Argument(0))
-		})
 		if err != nil {
 			return js.Value{}, err
 		}

@@ -600,19 +600,11 @@ func (w *webCrypto) inspectCryptoKey(call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	inspect, err := nerrors.Internal(r)
+	s, err := nerrors.Inspect(r, shown, opts)
 	if err != nil {
 		return js.Value{}, err
 	}
-	f, err := inspect.Get("inspect")
-	if err != nil {
-		return js.Value{}, err
-	}
-	s, err := f.Call(js.Value{}, shown, opts)
-	if err != nil {
-		return js.Value{}, err
-	}
-	return w.val("CryptoKey " + s.String()), nil
+	return w.val("CryptoKey " + s), nil
 }
 
 // typedArrayTagGetter is %TypedArray%.prototype's @@toStringTag getter.

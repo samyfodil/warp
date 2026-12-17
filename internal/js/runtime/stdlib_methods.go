@@ -3384,10 +3384,16 @@ func (vm *VM) sortValues(vals []value.Value, cmp value.Value) error {
 	return nil
 }
 
+// badComparator is V8's kBadSortComparisonFunction TypeError, which every sort and toSorted throws
+// for a comparator that is no function.
+func (vm *VM) badComparator(cmp value.Value) error {
+	return vm.throwType("The comparison function must be either a function or undefined: " + vm.NoSideEffectsToString(cmp))
+}
+
 func hostArraySort(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	cmp := arg(args, 0)
 	if cmp != value.Undefined && !cmp.IsFunction() {
-		return value.Undefined, vm.throwType("comparator is not a function")
+		return value.Undefined, vm.badComparator(cmp)
 	}
 	objRef, length, err := vm.seqLen(this)
 	if err != nil {
@@ -3443,7 +3449,7 @@ func hostArraySort(vm *VM, this value.Value, args []value.Value) (value.Value, e
 func hostArrayToSorted(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	cmp := arg(args, 0)
 	if cmp != value.Undefined && !cmp.IsFunction() {
-		return value.Undefined, vm.throwType("comparator is not a function")
+		return value.Undefined, vm.badComparator(cmp)
 	}
 	objRef, length, err := vm.seqLen(this)
 	if err != nil {

@@ -7,6 +7,7 @@ import (
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	"github.com/samyfodil/warp/nodejs/util"
 )
 
 // The modules internal/timers and timers in Go, over timerlists.go: Timeout, Immediate and
@@ -155,7 +156,6 @@ type Timers struct {
 	internal, timers      js.Value // the modules' exports
 	promises              js.Value // timers/promises', once required
 	reflectApply, inspect js.Value
-	asyncHooksMod         js.Value
 	debugFn               js.Value
 	debugOn               int8 // 0 not known yet, 1 off, 2 on
 
@@ -592,14 +592,6 @@ func (t *Timers) setupTimers() error {
 			return err
 		}
 	}
-	util, err := builtin.Require(r, "internal/util")
-	if err != nil {
-		return err
-	}
-	deprecate, err := util.Get("deprecate")
-	if err != nil {
-		return err
-	}
 	for _, d := range []struct {
 		export, name, msg, code string
 		fn                      js.Func
@@ -620,7 +612,7 @@ func (t *Timers) setupTimers() error {
 		if err != nil {
 			return err
 		}
-		wrapped, err := deprecate.Call(js.Value{}, fn, t.str(d.msg), t.str(d.code))
+		wrapped, err := util.Deprecate(r, fn, t.str(d.msg), t.str(d.code))
 		if err != nil {
 			return err
 		}
@@ -905,10 +897,7 @@ func (t *Timers) inFrames(frames []frameAt, fn func() error) error {
 
 // newIDs is a new async id and the default trigger id.
 func (t *Timers) newIDs() (id, trigger float64) {
-	h := t.h
-	id = h.idFields.Float64(kAsyncIdCounter) + 1
-	h.idFields.SetFloat64(kAsyncIdCounter, id)
-	return id, t.loop.defaultTriggerID(h)
+	return t.h.newAsyncID(), t.h.defaultTrigger()
 }
 
 func (t *Timers) currentFrame() (js.Value, error) {
@@ -937,17 +926,12 @@ func (t *Timers) initAsyncResource(resource js.Value, typ string, frames []frame
 	if err := goutil.Set(r, resource, t.frameKey, frame); err != nil {
 		return err
 	}
-	if !t.initHooks() {
+	if !t.h.hooked(kInit) {
 		return nil
-	}
-	emit, err := t.asyncHooks("emitInit")
-	if err != nil {
-		return err
 	}
 	return t.inCaller(caller, func() error {
 		return t.inFrames(append(frames, frameAt{t.sites.initEmit, js.Value{}}), func() error {
-			_, err := r.Call(emit, js.Value{}, idV, t.str(typ), triggerV, resource)
-			return err
+			return t.loop.emitInitScript(t.h, idV, t.str(typ), triggerV, resource)
 		})
 	})
 }
@@ -1351,18 +1335,6 @@ func (t *Timers) insertGuarded(item js.Value, refed bool, frames []frameAt) erro
 func (t *Timers) initHooks() bool    { return t.h.fields.Uint32(kInit) > 0 }
 func (t *Timers) destroyHooks() bool { return t.h.fields.Uint32(kDestroy) > 0 }
 
-// asyncHooks is internal/async_hooks' export name.
-func (t *Timers) asyncHooks(name string) (js.Value, error) {
-	if !t.asyncHooksMod.IsObject() {
-		m, err := builtin.Require(t.r, "internal/async_hooks")
-		if err != nil {
-			return js.Value{}, err
-		}
-		t.asyncHooksMod = m.Keep()
-	}
-	return t.asyncHooksMod.Get(name)
-}
-
 // emitDestroy is emitDestroy(asyncId): queued for the destroy hooks.
 func (t *Timers) emitDestroy(id js.Value) error {
 	n, err := id.ToNumber()
@@ -1373,51 +1345,20 @@ func (t *Timers) emitDestroy(id js.Value) error {
 }
 
 // emitBefore is emitBefore(asyncId, resource[trigger_async_id_symbol], resource): the resource's
-// context pushed and the before hooks run. With before hooks, node's JS does it (jsHooks), and
-// emitAfter must be given that.
-func (t *Timers) emitBefore(resource, asyncID js.Value) (jsHooks bool, err error) {
+// context pushed and the before hooks run. ran reports whether there were any, whose JS may have
+// changed the resource. The context holds resource: a caller that fails before emitAfter keeps it
+// (keepTop).
+func (t *Timers) emitBefore(resource, asyncID js.Value) (ran bool, err error) {
 	trigger, err := resource.GetKey(t.triggerIDKey)
 	if err != nil {
 		return false, err
 	}
-	if t.h.fields.Uint32(kBefore) > 0 {
-		emit, err := t.asyncHooks("emitBefore")
-		if err != nil {
-			return false, err
-		}
-		_, err = t.r.Call(emit, js.Value{}, asyncID, trigger, resource)
-		return true, err
-	}
-	id, err := asyncID.ToNumber()
-	if err != nil {
-		return false, err
-	}
-	tr, err := trigger.ToNumber()
-	if err != nil {
-		return false, err
-	}
-	return false, t.loop.pushAsyncContext(id, tr, resource)
+	return t.h.hooked(kBefore), t.loop.emitBeforeScript(t.h, asyncID, trigger, resource)
 }
 
 // emitAfter is emitAfter(asyncId): the after hooks, and the context emitBefore pushed popped.
-func (t *Timers) emitAfter(asyncID js.Value, jsHooks bool) error {
-	if jsHooks {
-		emit, err := t.asyncHooks("emitAfter")
-		if err != nil {
-			return err
-		}
-		_, err = t.r.Call(emit, js.Value{}, asyncID)
-		return err
-	}
-	id, err := asyncID.ToNumber()
-	if err != nil {
-		return err
-	}
-	if err := t.loop.emit(t.h, kAfter, t.h.after, id); err != nil {
-		return err
-	}
-	_, err = t.loop.popAsyncContext(id)
-	return err
+func (t *Timers) emitAfter(asyncID js.Value) error {
+	return t.loop.emitAfterScript(t.h, asyncID)
 }
 
 // exchangeFrame makes the resource's async context frame current, returning the one it replaced.

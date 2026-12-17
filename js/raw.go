@@ -29,6 +29,9 @@ func (x Raw) IsUndefined() bool { return !x.ok || x.v.Kind == value.KindUndefine
 // IsFunction reports whether x is callable.
 func (x Raw) IsFunction() bool { return x.ok && x.v.IsFunction() }
 
+// SameObject reports whether x and y are the same object.
+func (x Raw) SameObject(y Raw) bool { return x.IsObject() && y.ok && x.v == y.v }
+
 // Number is x's number, and whether x is one.
 func (x Raw) Number() (float64, bool) {
 	if !x.ok || !x.v.IsNumber() {
@@ -47,6 +50,41 @@ func (x Raw) IsString() bool { return x.ok && x.v.IsString() }
 
 // IsObject reports whether x is an object, functions included.
 func (x Raw) IsObject() bool { return x.ok && x.v.IsObjectLike() }
+
+// IsNull reports whether x is null (V8's Value::IsNull).
+func (x Raw) IsNull() bool { return x.ok && x.v.Kind == value.KindNull }
+
+// IsBoolean reports typeof x === "boolean" (V8's Value::IsBoolean).
+func (x Raw) IsBoolean() bool { return x.ok && x.v.Kind == value.KindBool }
+
+// IsTrue reports whether x is true (V8's Value::IsTrue).
+func (x Raw) IsTrue() bool { return x.ok && x.v == value.True }
+
+// IsArray is Array.isArray(x) where answering it can run nothing and throw nothing (ok): for a proxy,
+// which answers as its target and throws once revoked, ok is false.
+func (r *Runtime) IsArray(x Raw) (is, ok bool) {
+	if r.faultErr != nil {
+		return false, false
+	}
+	if !x.IsObject() {
+		return false, true
+	}
+	if _, _, proxy := r.vm.ProxyParts(x.v); proxy {
+		return false, false
+	}
+	is, err := r.vm.IsArray(x.v)
+	return is, err == nil
+}
+
+// HasOwnProperty is Object.prototype.hasOwnProperty.call(o, key) where answering it can run nothing
+// and throw nothing (ok): o an object that is no proxy and no module namespace, key a symbol or a
+// string. For any other, ok is false.
+func (r *Runtime) HasOwnProperty(o, key Raw) (has, ok bool) {
+	if r.faultErr != nil || !o.IsObject() || !key.ok {
+		return false, false
+	}
+	return r.vm.HasOwnPropertyQuiet(o.v, key.v)
+}
 
 // NumberRaw is the number f as a Raw.
 func NumberRaw(f float64) Raw { return Raw{v: value.Number(f), ok: true} }
@@ -431,19 +469,20 @@ func (r *Runtime) NewRawConstructor(name string, fn RawFunc) (Value, error) {
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
 	}
-	return r.alloc(func() (Value, error) { return r.newHostConstructor(name, r.rawHostFunc(fn), false) })
+	return r.alloc(func() (Value, error) { return r.newHostConstructor(name, r.rawHostFunc(fn), nil, false) })
 }
 
 // rawHostFunc is hostFunc for a RawFunc: the receiver and arguments are lent, not wrapped.
 func (r *Runtime) rawHostFunc(fn RawFunc) jsruntime.HostFunc {
 	return func(_ *jsruntime.VM, this value.Value, args []value.Value) (res value.Value, err error) {
 		r.depth++
-		frames, locals := len(r.bodies), r.vm.HostLocalCount()
-		// The body's end lets go of what it lent; a body that does not reach it, panicking, has the
-		// deferred call do so and recover.
+		frames, locals, entered := len(r.bodies), r.vm.HostLocalCount(), r.vm.HostFrameCount()
+		// The body's end lets go of what it lent and leaves the frames it entered; a body that does
+		// not reach it, panicking, has the deferred call do so and recover.
 		ended := false
 		defer func() {
 			if !ended {
+				r.vm.TruncateHostFrames(entered)
 				r.endRawBody(frames, locals)
 				if p := recover(); p != nil {
 					res, err = value.Undefined, r.fromPanic(p)
@@ -459,9 +498,38 @@ func (r *Runtime) rawHostFunc(fn RawFunc) jsruntime.HostFunc {
 			res = out.val()
 		}
 		ended = true
+		if r.vm.HostFrameCount() != entered {
+			r.vm.TruncateHostFrames(entered)
+		}
 		r.endRawBody(frames, locals)
 		return res, err
 	}
+}
+
+// EnterFrame is InFrame's frame for a run of the body's own: site's frame, with receiver this, is on
+// the stack for the calls the body makes until it leaves the frame (LeaveFrame), and the body's end
+// leaves every frame it entered.
+func (c RawCall) EnterFrame(site FrameSite, this Raw) {
+	c.r.vm.PushHostFrame(site.id, this.val(), value.Undefined)
+}
+
+// LeaveFrame leaves the frame the body entered last.
+func (c RawCall) LeaveFrame() { c.r.vm.PopHostFrame() }
+
+// NewFastConstructor is NewRawConstructor with a fast variant for its calls, NewFastFunction's.
+func (r *Runtime) NewFastConstructor(name string, fast FastFunc, slow RawFunc) (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	return r.alloc(func() (Value, error) {
+		return r.newHostConstructor(name, r.rawHostFunc(slow), r.fastHostFunc(fast), false)
+	})
+}
+
+// TryQueueJobWith is QueueJobWith for a fast variant: false when the job could not be queued (the
+// heap is full), with nothing queued, for the variant to decline.
+func (r *Runtime) TryQueueJobWith(callback Value, arg Raw) bool {
+	return r.faultErr == nil && callback.r == r && r.vm.QueueJobWith(callback.v, arg.val()) == nil
 }
 
 // FastFunc is a host function's fast variant, as V8's fast API calls (v8::CFunction) have one:
@@ -495,6 +563,41 @@ func (c FastCall) This() Raw { return Raw{v: c.this, ok: true} }
 // and slow where fast declines; every other caller calls slow.
 func (r *Runtime) NewFastFunction(name string, fast FastFunc, slow RawFunc) (Value, error) {
 	return r.newFastHostFunction(name, r.rawHostFunc(slow), r.fastHostFunc(fast))
+}
+
+// NewFastMethod is NewFastFunction for a method: of the given length, with no [[Construct]].
+func (r *Runtime) NewFastMethod(name string, length int, fast FastFunc, slow RawFunc) (Value, error) {
+	f, err := r.NewFastFunction(name, fast, slow)
+	if err != nil {
+		return Value{}, err
+	}
+	return r.asMethod(f, length)
+}
+
+// DataProperty is o's property k when reading it runs no code, V8's JSReceiver::GetDataProperty, for
+// a fast variant: the value of the data property found first up o's prototype chain. ok is false
+// where the read is not that (the walk meets a proxy or an accessor, or finds nothing), for the
+// caller to read it the ordinary way.
+func (r *Runtime) DataProperty(o Raw, k PropKey) (Raw, bool) {
+	p := k.k
+	if r.faultErr != nil || p == nil || p.ref == 0 {
+		return Raw{}, false
+	}
+	v, ok := r.vm.DataPropertyCached(o.val(), p.ref, &p.ic)
+	return Raw{v: v, ok: true}, ok
+}
+
+// MapEntry is Map m's value for key, V8's v8::Map::Get, which reads m's entries and runs no code:
+// undefined for a key m does not hold. ok is false when m is not a Map.
+func (r *Runtime) MapEntry(m, key Raw) (Raw, bool) {
+	if r.faultErr != nil || !r.vm.IsCollection(m.val(), true) {
+		return Raw{}, false
+	}
+	v, err := r.vm.MapGet(m.val(), key.val())
+	if err != nil {
+		return Raw{}, false
+	}
+	return Raw{v: v, ok: true}, true
 }
 
 // fastHostFunc is the runtime's fast variant for fast. It counts in the call depth as a host call
@@ -591,6 +694,16 @@ func (r *Runtime) Key(name string) (Value, error) {
 		}
 		return r.wrap(k)
 	})
+}
+
+// keyOf is a property key a method takes as any (a Go string, or a Value) as the Value it looks up:
+// a Go string interned, as Key makes it, where ToValue would allocate a string the engine then
+// interns.
+func (r *Runtime) keyOf(key any) (Value, error) {
+	if name, ok := key.(string); ok {
+		return r.Key(name)
+	}
+	return r.ToValue(key)
 }
 
 // ContinuationRaw is the current continuation-preserved data (ContinuationData), lent.

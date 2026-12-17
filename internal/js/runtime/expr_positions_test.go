@@ -17,6 +17,24 @@ func TestFoldPositions(t *testing.T) {
 	checkNodeFixture(t, "fold_positions")
 }
 
+// TestMethodCallSites checks a method call whose method cannot be read or called, inside a function,
+// against node, whatever the call compiles to: the message names the callee as the source has it (a
+// builtin fold's refusal, too) and the read points at the property name.
+//
+// Ablate: in emitMethodGet, emit the GETPROP without its mark (reads take the receiver's column), or
+// drop the OpBuiltinFold arms' callable check (the folds' rows say "undefined is not a function").
+func TestMethodCallSites(t *testing.T) {
+	checkNodeFixture(t, "method_call_sites")
+}
+
+// TestMemberReadSites checks where a member read that throws reports itself, against node: at the
+// property name until the chain has a call or a `?.`, at the `.` or `?.` after.
+//
+// Ablate: in parseDotMember, keep the name's position when called.
+func TestMemberReadSites(t *testing.T) {
+	checkNodeFixture(t, "member_read_sites")
+}
+
 // TestTDZPositions checks the message and frame of a binding read or written in its dead zone, of
 // `this` before super() and of a derived constructor's return, against node.
 func TestTDZPositions(t *testing.T) {

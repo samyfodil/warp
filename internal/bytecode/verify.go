@@ -154,7 +154,7 @@ var opOperands = []struct {
 	{"wA rB..2 oC", []Op{OpBuiltinFold}},
 	{"wA..3 nB nC", []Op{OpRegExpLitTest, OpRegExpLitExec}},
 	{"rA wA nB nC", []Op{OpRegExpLitSplit}},
-	{"wA rB..5", []Op{OpMapReduce}},
+	{"wA rB..5 iC", []Op{OpMapReduce}},
 	{"wA wA+1 rB", []Op{OpYieldStar}},
 	{"wA wA+1 rB rB+1 rC rC+1", []Op{OpYieldStarResume}},
 	{"rA rA+1 wA wA+1 rB", []Op{OpDisposeMerge}},

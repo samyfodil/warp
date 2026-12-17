@@ -12,8 +12,10 @@ import (
 	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/events"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
+	"github.com/samyfodil/warp/nodejs/modules"
 	"github.com/samyfodil/warp/nodejs/require"
 )
 
@@ -170,14 +172,7 @@ func (b *builder) define(name string, g js.Value, set js.Func, fn func(string, i
 	}
 }
 
-// platform and arch are node's names for the Go target.
-func platform() string {
-	if runtime.GOOS == "windows" {
-		return "win32"
-	}
-	return runtime.GOOS
-}
-
+// arch is node's process.arch for the Go target.
 func arch() string {
 	switch runtime.GOARCH {
 	case "amd64":
@@ -275,10 +270,15 @@ func (p *proc) build() error {
 	b.data("features", p.features(b), false, true, false)
 	p.uncaught(b)
 	w := &warnings{r: r, process: o}
-	b.jsMethod("emitWarning", "emitWarning", 4, w.emitWarning)
+	w.emit = b.jsMethod("emitWarning", "emitWarning", 4, w.emitWarning).Keep()
+	r.SetData(warningsKey{}, w)
 	p.ticks(b)
 	p.sourceMaps(b)
-	b.jsMethod("getBuiltinModule", "getBuiltinModule", 1, p.getBuiltinModule)
+	if b.err == nil {
+		var getBuiltin js.Value
+		getBuiltin, b.err = modules.GetBuiltinModule(r)
+		b.set("getBuiltinModule", getBuiltin)
+	}
 	p.mainThread(b)
 	p.ownProcessState(b)
 	if b.err != nil {
@@ -302,6 +302,9 @@ func (p *proc) build() error {
 	return nil
 }
 
+// opensslVersion is the OpenSSL release node 23.11.1 builds with.
+const opensslVersion = "3.0.16"
+
 // createProcessObject is node's CreateProcessObject: version, versions, arch, platform, release,
 // _rawDebug.
 func (p *proc) createProcessObject(b *builder) error {
@@ -318,7 +321,9 @@ func (p *proc) createProcessObject(b *builder) error {
 		return err
 	}
 	b.data("version", eventloop.NodeVersion, false, true, true)
-	// versions lists only node: warp has no V8, libuv or OpenSSL whose versions it could report.
+	// versions lists node, and openssl for the crypto and TLS that stand in for node's OpenSSL
+	// build (config's hasOpenSSL, crypto.constants.OPENSSL_VERSION_NUMBER): node's lib and packages
+	// take versions.openssl for crypto support. Warp has no V8 or libuv whose versions it could report.
 	versions, err := r.NewObject()
 	if err != nil {
 		return err
@@ -326,9 +331,12 @@ func (p *proc) createProcessObject(b *builder) error {
 	if err := versions.DefineDataProperty("node", b.value(strings.TrimPrefix(eventloop.NodeVersion, "v")), false, true, true); err != nil {
 		return err
 	}
+	if err := versions.DefineDataProperty("openssl", b.value(opensslVersion), false, true, true); err != nil {
+		return err
+	}
 	b.data("versions", versions, false, true, true)
 	b.data("arch", arch(), false, true, true)
-	b.data("platform", platform(), false, true, true)
+	b.data("platform", goutil.Platform(), false, true, true)
 	release, err := newRelease(r)
 	if err != nil {
 		return err
@@ -664,24 +672,6 @@ func (p *proc) sourceMaps(b *builder) {
 	})
 }
 
-// getBuiltinModule is process.getBuiltinModule(id): the builtin module id names, with or without the
-// node: scheme (a node:-only module needs it), else undefined.
-func (p *proc) getBuiltinModule(call js.FunctionCall) (js.Value, error) {
-	id := call.Argument(0)
-	if err := errors.ValidateString(p.r, id, "id"); err != nil {
-		return js.Value{}, err
-	}
-	name := id.String()
-	if bare, ok := strings.CutPrefix(name, "node:"); ok {
-		if !require.IsCoreModule(bare) && !require.IsCoreModule(name) {
-			return js.Value{}, nil
-		}
-	} else if !require.IsCoreModule(name) {
-		return js.Value{}, nil
-	}
-	return require.Require(p.r, name)
-}
-
 // mainThread is bootstrap/switches/is_main_thread.js: the debugger and profiler hooks and the stdio
 // streams, made on first use.
 func (p *proc) mainThread(b *builder) {
@@ -689,7 +679,7 @@ func (p *proc) mainThread(b *builder) {
 	b.method("_debugProcess", "_debugProcess", 0, func(call js.FunctionCall) (js.Value, error) {
 		// node starts another process's inspector by sending it SIGUSR1.
 		if len(call.Arguments) < 1 {
-			return js.Value{}, errors.Coded(r, "TypeError", "ERR_MISSING_ARGS", "Invalid number of arguments.")
+			return js.Value{}, errors.Throw(errors.NewNativeError(r, "TypeError", "ERR_MISSING_ARGS", "Invalid number of arguments."))
 		}
 		pid, err := call.Argument(0).ToInteger()
 		if err != nil {

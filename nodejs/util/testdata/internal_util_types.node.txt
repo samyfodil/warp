@@ -1,0 +1,79 @@
+same as util/types true
+keys isExternal,isDate,isArgumentsObject,isBigIntObject,isBooleanObject,isNumberObject,isStringObject,isSymbolObject,isNativeError,isRegExp,isAsyncFunction,isGeneratorFunction,isGeneratorObject,isPromise,isMap,isSet,isMapIterator,isSetIterator,isWeakMap,isWeakSet,isArrayBuffer,isDataView,isSharedArrayBuffer,isProxy,isModuleNamespaceObject,isAnyArrayBuffer,isBoxedPrimitive,isArrayBufferView,isTypedArray,isUint8Array,isUint8ClampedArray,isUint16Array,isUint32Array,isInt8Array,isInt16Array,isInt32Array,isFloat32Array,isFloat64Array,isBigInt64Array,isBigUint64Array,isKeyObject,isCryptoKey
+proto true true false
+export isArrayBufferView value=fn:isView,writable=true,enumerable=true,configurable=true isView 1 own:length/name ctor:false
+export isTypedArray value=fn:isTypedArray,writable=true,enumerable=true,configurable=true isTypedArray 1 own:length/name/prototype ctor:true proto:writable=true,enumerable=false,configurable=false constructor
+export isUint8Array value=fn:isUint8Array,writable=true,enumerable=true,configurable=true isUint8Array 1 own:length/name/prototype ctor:true proto:writable=true,enumerable=false,configurable=false constructor
+export isUint8ClampedArray value=fn:isUint8ClampedArray,writable=true,enumerable=true,configurable=true isUint8ClampedArray 1 own:length/name/prototype ctor:true proto:writable=true,enumerable=false,configurable=false constructor
+export isUint16Array value=fn:isUint16Array,writable=true,enumerable=true,configurable=true isUint16Array 1 own:length/name/prototype ctor:true proto:writable=true,enumerable=false,configurable=false constructor
+export isUint32Array value=fn:isUint32Array,writable=true,enumerable=true,configurable=true isUint32Array 1 own:length/name/prototype ctor:true proto:writable=true,enumerable=false,configurable=false constructor
+export isInt8Array value=fn:isInt8Array,writable=true,enumerable=true,configurable=true isInt8Array 1 own:length/name/prototype ctor:true proto:writable=true,enumerable=false,configurable=false constructor
+export isInt16Array value=fn:isInt16Array,writable=true,enumerable=true,configurable=true isInt16Array 1 own:length/name/prototype ctor:true proto:writable=true,enumerable=false,configurable=false constructor
+export isInt32Array value=fn:isInt32Array,writable=true,enumerable=true,configurable=true isInt32Array 1 own:length/name/prototype ctor:true proto:writable=true,enumerable=false,configurable=false constructor
+export isFloat32Array value=fn:isFloat32Array,writable=true,enumerable=true,configurable=true isFloat32Array 1 own:length/name/prototype ctor:true proto:writable=true,enumerable=false,configurable=false constructor
+export isFloat64Array value=fn:isFloat64Array,writable=true,enumerable=true,configurable=true isFloat64Array 1 own:length/name/prototype ctor:true proto:writable=true,enumerable=false,configurable=false constructor
+export isBigInt64Array value=fn:isBigInt64Array,writable=true,enumerable=true,configurable=true isBigInt64Array 1 own:length/name/prototype ctor:true proto:writable=true,enumerable=false,configurable=false constructor
+export isBigUint64Array value=fn:isBigUint64Array,writable=true,enumerable=true,configurable=true isBigUint64Array 1 own:length/name/prototype ctor:true proto:writable=true,enumerable=false,configurable=false constructor
+export isKeyObject value=fn:value,writable=false,enumerable=true,configurable=false value 1 own:length/name ctor:false
+export isCryptoKey value=fn:value,writable=false,enumerable=true,configurable=false value 1 own:length/name ctor:false
+isArrayBufferView is ArrayBuffer.isView true
+isDate value=fn:isDate,writable=true,enumerable=true,configurable=true true
+is undefined 0000000000000
+is null 0000000000000
+is number 0000000000000
+is string 0000000000000
+is symbol 0000000000000
+is bigint 0000000000000
+is object 0000000000000
+is array 0000000000000
+is fake tag 0000000000000
+is ArrayBuffer 0000000000000
+is SharedArrayBuffer 0000000000000
+is DataView 1000000000000
+is Uint8Array 1110000000000
+is Uint8ClampedArray 1101000000000
+is Uint16Array 1100100000000
+is Uint32Array 1100010000000
+is Int8Array 1100001000000
+is Int16Array 1100000100000
+is Int32Array 1100000010000
+is Float32Array 1100000001000
+is Float64Array 1100000000100
+is BigInt64Array 1100000000010
+is BigUint64Array 1100000000001
+is Buffer 1110000000000
+is subclass 1110000000000
+is tag getter 1100000001000
+is proxy of Uint8Array 0000000000000
+is null proto u8 1110000000000
+is u8 proto 0000000000000
+is detached 1100000100000
+is length-tracking 1100010000000
+is function 0000000000000
+is Uint8Array ctor 0000000000000
+no args ok "false,false,false,false,false,false,false,false,false,false,false,false,false"
+extra args ok true
+this ok true
+detached call ok true
+new isUint8Array ok "object true"
+new isTypedArray ok "object"
+new isArrayBufferView TypeError: types.isArrayBufferView is not a constructor | <anonymous>
+prototype shared ok false
+tag getter itself ok "Uint8Array"
+typeof process.versions.openssl string
+key undefined false false
+key null false false
+key object false false
+key KeyObject true false
+key KeyObject proto false false
+key string false false
+isKeyObject no args ok false
+isCryptoKey this ok false
+isKeyObject proxy throws Error: trap | Object.get | isKeyObject | Object.value [as isKeyObject] (node:internal/util/types:91:14) | <anonymous>
+isCryptoKey proxy throws Error: trap | Object.get | isCryptoKey | Object.value [as isCryptoKey] (node:internal/util/types:107:14) | <anonymous>
+new isKeyObject TypeError: types.isKeyObject is not a constructor | <anonymous>
+assign isKeyObject TypeError: Cannot assign to read only property 'isKeyObject' of object '#<Object>' | <anonymous>
+delete isCryptoKey TypeError: Cannot delete property 'isCryptoKey' of #<Object> | <anonymous>
+redefine isKeyObject ok false
+CryptoKey false true
+writable own true true

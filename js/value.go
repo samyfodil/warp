@@ -532,7 +532,7 @@ func (v Value) Has(key any) (bool, error) {
 	if v.r == nil {
 		return false, ErrZeroValue
 	}
-	kv, err := v.r.ToValue(key)
+	kv, err := v.r.keyOf(key)
 	if err != nil {
 		return false, err
 	}
@@ -546,6 +546,42 @@ func (v Value) Has(key any) (bool, error) {
 		return err
 	})
 	return has, err
+}
+
+// PropertyDescriptor is an own property's complete descriptor: Value for a data property, Get and Set
+// for an accessor (Accessor true), and its attributes.
+type PropertyDescriptor struct {
+	Value, Get, Set                              Value
+	Accessor, Writable, Enumerable, Configurable bool
+}
+
+// OwnPropertyDescriptor is Object.getOwnPropertyDescriptor(v, key) as V8's
+// Object::GetOwnPropertyDescriptor reads it: ok is false when v has no own property key. A proxy's
+// comes from its getOwnPropertyDescriptor trap; a module namespace's export still in its TDZ throws.
+func (v Value) OwnPropertyDescriptor(key Value) (d PropertyDescriptor, ok bool, err error) {
+	if v.r != nil && v.r.faultErr != nil {
+		return d, false, v.r.faultErr
+	}
+	if v.r == nil {
+		return d, false, ErrZeroValue
+	}
+	r := v.r
+	k, err := r.raw(key)
+	if err != nil {
+		return d, false, err
+	}
+	desc, err := r.op(func() (value.Value, error) { return r.vm.OwnPropertyDescriptor(v.val(), k) })
+	if err != nil || desc.IsUndefined() {
+		return d, false, err
+	}
+	val, get, set, accessor, w, e, c := r.vm.DescriptorFields(desc.val())
+	d = PropertyDescriptor{Accessor: accessor, Writable: w, Enumerable: e, Configurable: c}
+	if accessor {
+		d.Get, d.Set = r.value(get), r.value(set)
+	} else {
+		d.Value = r.value(val)
+	}
+	return d, true, nil
 }
 
 // GetKey reads v[key] for any property key (a symbol, say).
@@ -821,7 +857,7 @@ func (v Value) DefineDataProperty(key any, val Value, writable, enumerable, conf
 		return ErrZeroValue
 	}
 	r := v.r
-	k, err := r.ToValue(key)
+	k, err := r.keyOf(key)
 	if err != nil {
 		return err
 	}
@@ -864,7 +900,7 @@ func (v Value) DefineAccessorProperty(key any, getter, setter Value, enumerable,
 		return ErrZeroValue
 	}
 	r := v.r
-	k, err := r.ToValue(key)
+	k, err := r.keyOf(key)
 	if err != nil {
 		return err
 	}
@@ -948,7 +984,7 @@ func (v Value) SetLazyDataProperty(key any, get func() (Value, error), enumerabl
 		return ErrZeroValue
 	}
 	r := v.r
-	k, err := r.ToValue(key)
+	k, err := r.keyOf(key)
 	if err != nil {
 		return err
 	}
@@ -980,7 +1016,7 @@ func (v Value) SetNativeDataProperty(key any, get func() (Value, error), set fun
 		return ErrZeroValue
 	}
 	r := v.r
-	k, err := r.ToValue(key)
+	k, err := r.keyOf(key)
 	if err != nil {
 		return err
 	}

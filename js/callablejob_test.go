@@ -2,6 +2,7 @@ package js
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -98,5 +99,59 @@ function quiet() {}`); err != nil {
 	t.Logf("the Go function ran %d times", calls)
 	if calls > 100 {
 		t.Fatalf("the Go function ran %d times: the fast path did not answer", calls)
+	}
+}
+
+// TestQueueJobWith: a job QueueJobWith queues calls its function with its argument and this
+// undefined, in order with the promise jobs and under the continuation-preserved data current when it
+// was queued, one function serving many jobs; a throw goes to the job error handler.
+func TestQueueJobWith(t *testing.T) {
+	r := newRT(t, WithManualJobs())
+	var log []string
+	run, err := r.NewMethod("run", 1, func(call FunctionCall) (Value, error) {
+		data, err := r.ContinuationData()
+		if err != nil {
+			return Value{}, err
+		}
+		x := call.Argument(0)
+		log = append(log, x.String()+":"+data.String()+":"+strconv.Itoa(len(call.Arguments))+":"+strconv.FormatBool(call.This.IsUndefined()))
+		if x.String() == "boom" {
+			return Value{}, r.ThrowTypeError("boom")
+		}
+		return Value{}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	qw, err := r.NewMethod("qw", 1, func(call FunctionCall) (Value, error) {
+		return Value{}, r.QueueJobWith(run, call.Argument(0))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Set("qw", qw); err != nil {
+		t.Fatal(err)
+	}
+	setData, err := r.NewContinuationFunction("setData", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Set("setData", setData); err != nil {
+		t.Fatal(err)
+	}
+	r.SetJobErrorHandler(func(ex Value) error {
+		log = append(log, "threw "+ex.String())
+		return nil
+	})
+	if _, err := r.RunScript("q.js", `setData("d"); qw({toString() { return "o"; }}); setData(undefined);
+		Promise.resolve().then(function () { qw("p"); }); qw("boom"); qw(7);`); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.PerformMicrotaskCheckpoint(); err != nil {
+		t.Fatal(err)
+	}
+	want := "o:d:1:true|boom:undefined:1:true|threw TypeError: boom|7:undefined:1:true|p:undefined:1:true"
+	if got := strings.Join(log, "|"); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
 	}
 }

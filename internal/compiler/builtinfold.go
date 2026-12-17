@@ -73,7 +73,7 @@ func (fc *funcCompiler) compileBuiltinFold(m *ast.MemberExpr, args []ast.Expr, i
 	// (holder, method) pair, the ordinary inline-IC GET otherwise. Either way `fn` holds the
 	// resolved method and the op's guard 0 re-checks its identity.
 	mgRow, hasMG := bytecode.MethodGuardForFold(id)
-	fc.emitMethodResolve(fn, this, m.Key, mgRow, hasMG)
+	fc.emitMethodResolve(fn, this, m, mgRow, hasMG)
 	for i, a := range args {
 		if r := fc.compileExpr(a); r != base+2+uint16(i) {
 			fc.c.bail("%s fold: argument %d register mismatch", m.Key, i)

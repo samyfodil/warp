@@ -1,0 +1,26 @@
+t1 1 0 callback=fn args=undefined Symbol(async_id_symbol)=number Symbol(trigger_async_id_symbol)=number Symbol(kAsyncContextFrame)=undefined proto true t1 | process.processTicksAndRejections (node:internal/process/task_queues:85:11)
+t2 1 2 callback=fn args=[1,2] Symbol(async_id_symbol)=number Symbol(trigger_async_id_symbol)=number Symbol(kAsyncContextFrame)=undefined proto true
+m1 3 0 AsyncResource function m1 | node:internal/process/task_queues:151:7 | AsyncResource.runInAsyncScope (node:async_hooks:214:14) | AsyncResource.runMicrotask (node:internal/process/task_queues:148:8) | process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+t3 1 0
+m2 2 0
+then 0 0
+init TickObject 1 0 callback=fn args=[7] Symbol(async_id_symbol)=number Symbol(trigger_async_id_symbol)=number Symbol(kAsyncContextFrame)=undefined proto true AsyncHook.init | emitInitNative (node:internal/async_hooks:202:43) | emitInitScript (node:internal/async_hooks:505:3) | process.nextTick (node:internal/process/task_queues:143:5) | <anonymous> | process.processImmediate (node:internal/timers:505:21)
+init Microtask 2 0 Symbol(context_frame)=undefined Symbol(async_id_symbol)=number Symbol(trigger_async_id_symbol)=number proto false AsyncHook.init | emitInitNative (node:internal/async_hooks:202:43) | emitInitScript (node:internal/async_hooks:505:3) | new AsyncResource (node:async_hooks:196:7) | queueMicrotask (node:internal/process/task_queues:163:25) | <anonymous>
+before TickObject 1 AsyncHook.before | emitHook (node:internal/async_hooks:235:38) | emitBeforeScript (node:internal/async_hooks:513:5) | process.processTicksAndRejections (node:internal/process/task_queues:80:7)
+t4 7 1 0 callback=fn args=[7] Symbol(async_id_symbol)=number Symbol(trigger_async_id_symbol)=number Symbol(kAsyncContextFrame)=undefined proto true t4 | process.processTicksAndRejections (node:internal/process/task_queues:89:21)
+init TickObject 4 1 callback=fn args=undefined Symbol(async_id_symbol)=number Symbol(trigger_async_id_symbol)=number Symbol(kAsyncContextFrame)=undefined proto true AsyncHook.init | emitInitNative (node:internal/async_hooks:202:43) | emitInitScript (node:internal/async_hooks:505:3) | process.nextTick (node:internal/process/task_queues:143:5) | t4 | process.processTicksAndRejections (node:internal/process/task_queues:89:21)
+after TickObject 1 AsyncHook.after | emitHook (node:internal/async_hooks:235:38) | emitAfterScript (node:internal/async_hooks:519:5) | process.processTicksAndRejections (node:internal/process/task_queues:101:7)
+before TickObject 4 AsyncHook.before | emitHook (node:internal/async_hooks:235:38) | emitBeforeScript (node:internal/async_hooks:513:5) | process.processTicksAndRejections (node:internal/process/task_queues:80:7)
+t5 4 1
+after TickObject 4 AsyncHook.after | emitHook (node:internal/async_hooks:235:38) | emitAfterScript (node:internal/async_hooks:519:5) | process.processTicksAndRejections (node:internal/process/task_queues:101:7)
+before Microtask 2 AsyncHook.before | emitHook (node:internal/async_hooks:235:38) | emitBeforeScript (node:internal/async_hooks:513:5) | AsyncResource.runInAsyncScope (node:async_hooks:209:5) | AsyncResource.runMicrotask (node:internal/process/task_queues:148:8) | process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+m3 2 0 m3 | node:internal/process/task_queues:151:7 | AsyncResource.runInAsyncScope (node:async_hooks:214:14) | AsyncResource.runMicrotask (node:internal/process/task_queues:148:8) | process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+init Microtask 5 2 Symbol(context_frame)=undefined Symbol(async_id_symbol)=number Symbol(trigger_async_id_symbol)=number proto false AsyncHook.init | emitInitNative (node:internal/async_hooks:202:43) | emitInitScript (node:internal/async_hooks:505:3) | new AsyncResource (node:async_hooks:196:7) | queueMicrotask (node:internal/process/task_queues:163:25) | m3
+after Microtask 2 AsyncHook.after | emitHook (node:internal/async_hooks:235:38) | emitAfterScript (node:internal/async_hooks:519:5) | AsyncResource.runInAsyncScope (node:async_hooks:218:9) | AsyncResource.runMicrotask (node:internal/process/task_queues:148:8) | process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+before Microtask 5 AsyncHook.before | emitHook (node:internal/async_hooks:235:38) | emitBeforeScript (node:internal/async_hooks:513:5) | AsyncResource.runInAsyncScope (node:async_hooks:209:5) | AsyncResource.runMicrotask (node:internal/process/task_queues:148:8) | process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+m4 5 2
+after Microtask 5 AsyncHook.after | emitHook (node:internal/async_hooks:235:38) | emitAfterScript (node:internal/async_hooks:519:5) | AsyncResource.runInAsyncScope (node:async_hooks:218:9) | AsyncResource.runMicrotask (node:internal/process/task_queues:148:8) | process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+destroy TickObject 1 AsyncHook.destroy | emitHook (node:internal/async_hooks:235:38)
+destroy TickObject 4 AsyncHook.destroy | emitHook (node:internal/async_hooks:235:38)
+destroy Microtask 2 AsyncHook.destroy | emitHook (node:internal/async_hooks:235:38)
+destroy Microtask 5 AsyncHook.destroy | emitHook (node:internal/async_hooks:235:38)

@@ -21,6 +21,7 @@ import (
 
 	"github.com/cloudflare/circl/sign/ed448"
 	"github.com/samyfodil/warp/js"
+	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
 // The algorithm modules of node's Web Crypto: aes.js, mac.js, keys.js's generic secret keys,
@@ -1047,7 +1048,7 @@ func (w *webCrypto) rsaSignVerify(key *cryptoKey, data []byte, alg *algorithm, s
 	pss := key.alg.name == "RSA-PSS"
 	if pss {
 		max := math.Ceil((key.alg.modulusLength-1)/8) - float64(digestSize(key.alg.hash)) - 2
-		if err := w.validate32("validateInt32", alg.members["saltLength"], "algorithm.saltLength", max); err != nil {
+		if err := w.validateInt32(alg.members["saltLength"], "algorithm.saltLength", max); err != nil {
 			e, ferr := w.opFailed(err)
 			if ferr != nil {
 				return js.Value{}, ferr
@@ -1080,14 +1081,10 @@ func verify2(k *keyData, data, sig []byte, o signOpts) (bool, error) {
 	return ok, nil
 }
 
-// validate32 runs node's validator on v (an IDL number) with bounds 0..max, for its error.
-func (w *webCrypto) validate32(name string, v any, what string, max float64) error {
-	f, err := w.b.validator(name)
-	if err != nil {
-		return err
-	}
+// validateInt32 is node's validateInt32 of v (an IDL number) with bounds 0..max, for its error.
+func (w *webCrypto) validateInt32(v any, what string, max float64) error {
 	n, _ := v.(float64)
-	_, err = f.Call(js.Value{}, w.val(n), w.val(what), w.val(0), w.val(max))
+	_, err := nutil.Validate(w.r, nutil.ValidateInt32, w.val(n), w.val(what), w.val(0), w.val(max))
 	return err
 }
 

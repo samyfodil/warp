@@ -370,7 +370,7 @@ func hostTAsort(vm *VM, this value.Value, args []value.Value) (value.Value, erro
 	}
 	cmp := arg(args, 0)
 	if cmp != value.Undefined && !cmp.IsFunction() {
-		return value.Undefined, vm.throwType("TypedArray.prototype.sort comparator is not a function")
+		return value.Undefined, vm.badComparator(cmp)
 	}
 	if cmp == value.Undefined {
 		done, err := vm.taSortInPlace(ta)
@@ -407,7 +407,7 @@ func hostTAtoSorted(vm *VM, this value.Value, args []value.Value) (value.Value, 
 	}
 	cmp := arg(args, 0)
 	if cmp != value.Undefined && !cmp.IsFunction() {
-		return value.Undefined, vm.throwType("TypedArray.prototype.toSorted comparator is not a function")
+		return value.Undefined, vm.badComparator(cmp)
 	}
 	kind := vm.readU32(ta, value.TAKindOff)
 	n := vm.taLength(ta)

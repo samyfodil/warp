@@ -2633,8 +2633,8 @@ func (fc *funcCompiler) compileNsMethod2(m *ast.MemberExpr, arg0, arg1 ast.Expr,
 	}
 	fn := fc.pushTemp() // base+1
 	row, hasRow := methodGuardRowForOp(op)
-	fc.emitMethodResolve(fn, this, m.Key, row, hasRow) // fn = Namespace.method (probe, else inline IC)
-	a := fc.compileExpr(arg0)                          // base+2
+	fc.emitMethodResolve(fn, this, m, row, hasRow) // fn = Namespace.method (probe, else inline IC)
+	a := fc.compileExpr(arg0)                      // base+2
 	if a != base+2 {
 		fc.c.bail("%s fold: arg0 register mismatch", m.Key)
 	}
@@ -2661,8 +2661,8 @@ func (fc *funcCompiler) compileNsMethod1(m *ast.MemberExpr, arg ast.Expr, op byt
 	}
 	fn := fc.pushTemp() // base+1
 	row, hasRow := methodGuardRowForOp(op)
-	fc.emitMethodResolve(fn, this, m.Key, row, hasRow) // fn = Namespace.method (probe, else inline IC)
-	x := fc.compileExpr(arg)                           // base+2
+	fc.emitMethodResolve(fn, this, m, row, hasRow) // fn = Namespace.method (probe, else inline IC)
+	x := fc.compileExpr(arg)                       // base+2
 	if x != base+2 {
 		fc.c.bail("%s fold: argument register mismatch", m.Key)
 	}
@@ -2705,14 +2705,18 @@ func (fc *funcCompiler) mapReduceSplices(f, h ast.Expr) bool {
 	return si != nil
 }
 
-// compileMapReduce emits the `a.map(f).reduce(h, init)` fold as OpMapReduce over the 5-register frame
-// [a=R[base], fnMap=R[base+1] (a.map read the normal inline-IC way), f=R[base+2], h=R[base+3],
-// init=R[base+4]] at base. The receiver, the map GET, f, h, and init all evaluate in source order (the op
-// then runs map internally, then reduce). The op reads base..base+4 before writing base; the result folds
-// onto base and top==base+1. mp is the `.map` member (mp.Obj is the array a); the four args are already
-// validated (non-spread, and h/init effect-free-stable) by the dispatch. Mirrors compileNsMethod1's frame
-// discipline. Any run-time guard miss inside the op defers to the real chain.
-func (fc *funcCompiler) compileMapReduce(mp *ast.MemberExpr, f, h, initExpr ast.Expr) uint16 {
+// compileMapReduce emits the `a.map(f).reduce(h, init)` fold, n the reduce call and mapCall the map
+// call, as OpMapReduce over the 5-register frame [a=R[base], fnMap=R[base+1] (a.map read the normal
+// inline-IC way), f=R[base+2], h=R[base+3], init=R[base+4]] at base. The receiver, the map GET, f, h, and
+// init all evaluate in source order; the dispatch has validated the arguments (non-spread, and h/init
+// effect-free-stable). The result lands in base and top==base+1.
+//
+// The op sets a flag when its guards held and it folded. Otherwise the real chain after it runs: r =
+// fnMap.call(a, f), then r.reduce(h, init), each call and the read at its own position, as the unfused
+// code has them. The op's C holds the offsets of the chain's two calls, which a callback the fold calls
+// reports its caller at (see OpMapReduce).
+func (fc *funcCompiler) compileMapReduce(n, mapCall *ast.CallExpr) uint16 {
+	red, mp := n.Callee.(*ast.MemberExpr), mapCall.Callee.(*ast.MemberExpr)
 	base := fc.top
 	a := fc.compileExpr(mp.Obj) // a → base
 	if a != base {
@@ -2720,17 +2724,33 @@ func (fc *funcCompiler) compileMapReduce(mp *ast.MemberExpr, f, h, initExpr ast.
 	}
 	fn := fc.pushTemp() // base+1
 	fc.e.Emit(bytecode.OpMov, fn, a, 0)
-	fc.e.Emit(bytecode.OpGetProp, fn, fn, fc.c.propNameConst("map")) // fnMap = a.map (inline IC)
-	if fr := fc.compileExpr(f); fr != base+2 {                       // f → base+2
+	fc.emitMethodGet(fn, fn, mp)                             // fnMap = a.map (inline IC)
+	if fr := fc.compileExpr(mapCall.Args[0]); fr != base+2 { // f → base+2
 		fc.c.bail("map.reduce fold: f register mismatch")
 	}
-	if hr := fc.compileExpr(h); hr != base+3 { // h → base+3
+	if hr := fc.compileExpr(n.Args[0]); hr != base+3 { // h → base+3
 		fc.c.bail("map.reduce fold: h register mismatch")
 	}
-	if ir := fc.compileExpr(initExpr); ir != base+4 { // init → base+4
+	if ir := fc.compileExpr(n.Args[1]); ir != base+4 { // init → base+4
 		fc.c.bail("map.reduce fold: init register mismatch")
 	}
-	fc.e.Emit(bytecode.OpMapReduce, base, base, 0)
+	g := fc.pushTemp() // base+5
+	op := fc.e.Emit(bytecode.OpMapReduce, g, base, 0)
+	jFolded := fc.e.Emit(bytecode.OpJumpIfTrue, 0, g, 0)
+	mapAt := fc.here()
+	restore := fc.markPoint(mapCall.Pos)
+	fc.e.Emit(bytecode.OpCall, base, base, 1) // r = a.map(f) → base
+	restore()
+	fc.e.Emit(bytecode.OpMov, base+2, base+3, 0)
+	fc.e.Emit(bytecode.OpMov, base+3, base+4, 0)
+	fc.emitMethodGet(fn, base, red)
+	reduceAt := fc.here()
+	fc.e.Emit(bytecode.OpCall, base, base, 2) // r.reduce(h, init) → base
+	fc.e.PatchTarget(jFolded, fc.here())
+	if reduceAt-op > 0xff {
+		fc.c.bail("map.reduce fold: chain too long")
+	}
+	fc.e.Patch(op, bytecode.OpMapReduce, g, base, uint16(mapAt-op)|uint16(reduceAt-op)<<8)
 	fc.popTo(base + 1)
 	return base
 }
@@ -9225,7 +9245,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 					if !fSpread && !hSpread && !iSpread &&
 						mapReduceStable(n.Args[0]) && mapReduceStable(n.Args[1]) &&
 						!fc.mapReduceSplices(mapCall.Args[0], n.Args[0]) {
-						return fc.compileMapReduce(mp, mapCall.Args[0], n.Args[0], n.Args[1])
+						return fc.compileMapReduce(n, mapCall)
 					}
 				}
 			}
@@ -9308,7 +9328,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 				fc.optShortCircuit(this)
 			}
 			fn := fc.pushTemp() // base+1
-			fc.getNamed(fn, this, m.Key)
+			fc.emitMethodGet(fn, this, m)
 		} else if m, ok := n.Callee.(*ast.MemberExpr); ok && m.Computed {
 			// o[k](args): this = o (evaluated once), fn = o[k]. The receiver must be bound as `this`,
 			// which the plain-callee path below would drop (a real bug for `obj[sym]()` dispatch).
@@ -9316,10 +9336,10 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			if m.Optional {               // a?.[k](): a nullish receiver short-circuits the chain
 				fc.optShortCircuit(this)
 			}
-			fn := fc.pushTemp()                            // base+1
-			rkey := fc.compileExpr(m.KeyExpr)              // base+2 (temp)
-			fc.e.Emit(bytecode.OpGetIndex, fn, this, rkey) // fn = receiver[key]
-			fc.popTo(fn + 1)                               // release the key temp; args start at base+2
+			fn := fc.pushTemp()                   // base+1
+			rkey := fc.compileExpr(m.KeyExpr)     // base+2 (temp)
+			fc.emitMethodIndex(fn, this, rkey, m) // fn = receiver[key]
+			fc.popTo(fn + 1)                      // release the key temp; args start at base+2
 		} else if oc, ok := n.Callee.(*ast.OptChainExpr); ok && isMemberExpr(oc.Expr) {
 			// (a?.b)(args) / (a?.[k])(args): a parenthesized optional chain ending in a member access is
 			// still a property reference, so the call binds `this` to that last member's base — exactly
@@ -9336,10 +9356,10 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			fn := fc.pushTemp() // base+1
 			if m.Computed {
 				rkey := fc.compileExpr(m.KeyExpr)
-				fc.e.Emit(bytecode.OpGetIndex, fn, this, rkey)
+				fc.emitMethodIndex(fn, this, rkey, m)
 				fc.popTo(fn + 1)
 			} else {
-				fc.getNamed(fn, this, m.Key)
+				fc.emitMethodGet(fn, this, m)
 			}
 			exits := fc.optChains[len(fc.optChains)-1]
 			fc.optChains = fc.optChains[:len(fc.optChains)-1]

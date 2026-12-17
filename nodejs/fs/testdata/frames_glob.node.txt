@@ -5,6 +5,8 @@ globSync exclude type TypeError [ERR_INVALID_ARG_TYPE]: The "options.exclude" pr
 globSync exclude array TypeError [ERR_INVALID_ARG_TYPE]: The "options.exclude[1]" property must be of type string. Received type number (1) | new Glob (node:internal/fs/glob:274:7) | Object.globSync (node:fs:3212:10)
 globSync exclude throws Error: excluded | #addSubpatterns (node:internal/fs/glob:448:71) | Glob.globSync (node:internal/fs/glob:312:29) | Object.globSync (node:fs:3212:37)
 globSync exclude sub throws Error: excluded | #addSubpattern (node:internal/fs/glob:349:31) | #addSubpatterns (node:internal/fs/glob:532:28) | Glob.globSync (node:internal/fs/glob:312:29) | Object.globSync (node:fs:3212:37)
+globSync cwd number TypeError [ERR_INVALID_ARG_TYPE]: The "paths[0]" argument must be of type string. Received type number (5) | resolve (node:path:1181:7) | #addSubpatterns (node:internal/fs/glob:364:22) | Glob.globSync (node:internal/fs/glob:312:29) | Object.globSync (node:fs:3212:37)
+globSync cwd number exclude Error [ERR_INTERNAL_ASSERTION]: This is caused by either a bug in Node.js or incorrect usage of Node.js internals. | assert (node:internal/assert:11:11) | new Glob (node:internal/fs/glob:276:9) | Object.globSync (node:fs:3212:10)
 globSync exclude 1 | #addSubpatterns (node:internal/fs/glob:448:71) | Glob.globSync (node:internal/fs/glob:312:29) | Object.globSync (node:fs:3212:37)
 globSync exclude 2 | #addSubpattern (node:internal/fs/glob:349:31) | #addSubpatterns (node:internal/fs/glob:532:28) | Glob.globSync (node:internal/fs/glob:312:29) | Object.globSync (node:fs:3212:37)
 globSync exclude types 1 | #addSubpatterns (node:internal/fs/glob:448:71) | Glob.globSync (node:internal/fs/glob:312:29) | Object.globSync (node:fs:3212:37)

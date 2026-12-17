@@ -5,6 +5,7 @@ package runtime
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -84,13 +85,19 @@ func TestTier2RelinkForced(t *testing.T) {
 
 // TestTier2Background: WithTier2 compiles a hot function on the background goroutine and the JS thread
 // installs it at a later tick, without waiting; the calls after it and the running loop move onto it.
+// On a loaded machine the program can end before the background goroutine has compiled anything, so
+// the test calls run again until code is installed and run: later ticks to install at, the JS thread
+// never waiting for a compile.
 func TestTier2Background(t *testing.T) {
 	defer SetTier2ForTest("", 0)()
 	defer SetTier2ThresholdsForTest(10, 100)()
-	src := `function step(x, i) { return (x * 31 + i) % 1000003; }
-		function run(n) { let x = 1; for (let i = 0; i < n; i++) x = step(x, i); return x; }
+	defs := `function step(x, i) { return (x * 31 + i) % 1000003; }
+		function run(n) { let x = 1; for (let i = 0; i < n; i++) x = step(x, i); return x; }`
+	src := defs + `
 		let r = 0; for (let k = 0; k < 40; k++) r = (r + run(20000)) % 1000003; String(r)`
 	want := evalStrTier(t, src)
+	wantRun := evalStrTier(t, defs+`
+		String(run(20000))`)
 	prog, err := parser.Parse("test.js", src)
 	if err != nil {
 		t.Fatal(err)
@@ -113,8 +120,23 @@ func TestTier2Background(t *testing.T) {
 	if s := v.strContentBE(got.Ref()); s != want {
 		t.Fatalf("tier 2 %q, bytecode %q", s, want)
 	}
+	run, err := v.getMember(v.GlobalThis().Ref(), "run")
+	if err != nil {
+		t.Fatal(err)
+	}
 	s, _ := v.Tier2Stats()
-	t.Logf("%+v", s)
+	calls := 0
+	for deadline := time.Now().Add(time.Minute); (s.Installed == 0 || s.Entries+s.OSR == 0) && time.Now().Before(deadline); calls++ {
+		got, err := v.Call(run, value.Undefined, []value.Value{value.Number(20000)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := strconv.FormatFloat(got.Number(), 'f', -1, 64); n != wantRun {
+			t.Fatalf("run(20000) %s on tier 2, bytecode %s", n, wantRun)
+		}
+		s, _ = v.Tier2Stats()
+	}
+	t.Logf("%+v after %d more calls", s, calls)
 	if s.Installed == 0 || s.Entries+s.OSR == 0 {
 		t.Fatalf("%+v: want an install and code run on it", s)
 	}

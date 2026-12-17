@@ -9,3 +9,20 @@ toString frames ok http://a/
 user | at new URL (node:internal/url:811:5) | user
 user | at new URL (node:internal/url:814:7) | user
 ok ok http://h/p?q
+fileURLToPath number TypeError ERR_INVALID_ARG_TYPE The "path" argument must be of type string or an instance of URL. Received type number (1) | at fileURLToPath (node:internal/url:1508:11) | user | user
+fileURLToPath scheme TypeError ERR_INVALID_URL_SCHEME The URL must be of scheme file | at fileURLToPath (node:internal/url:1510:11) | user | user
+fileURLToPath invalid TypeError ERR_INVALID_URL Invalid URL | at new URL (node:internal/url:819:25) | at fileURLToPath (node:internal/url:1506:12) | user
+fileURLToPath host TypeError ERR_INVALID_FILE_URL_HOST File URL host must be "localhost" or empty on <platform> | at getPathFromURLPosix (node:internal/url:1487:11) | at fileURLToPath (node:internal/url:1511:63) | user
+fileURLToPath encoded TypeError ERR_INVALID_FILE_URL_PATH File URL path must not include encoded / characters | at getPathFromURLPosix (node:internal/url:1494:15) | at fileURLToPath (node:internal/url:1511:63) | user
+fileURLToPath bad escape URIError undefined URI malformed | user | at getPathFromURLPosix (node:internal/url:1500:10) | at fileURLToPath (node:internal/url:1511:63)
+fileURLToPath windows getter Error undefined windows getter | user | at fileURLToPath (node:internal/url:1504:26) | user
+fileURLToPath win32 encoded TypeError ERR_INVALID_FILE_URL_PATH File URL path must not include encoded \ or / characters | at getPathFromURLWin32 (node:internal/url:1458:15) | at fileURLToPath (node:internal/url:1511:35) | user
+fileURLToPath win32 relative TypeError ERR_INVALID_FILE_URL_PATH File URL path must be absolute | at getPathFromURLWin32 (node:internal/url:1480:11) | at fileURLToPath (node:internal/url:1511:35) | user
+fileURLToPath win32 ok ok C:\a\b
+fileURLToPath like ok /a
+fileURLToPath protocol getter Error undefined protocol getter | user | at isURL (node:internal/url:772:37) | at fileURLToPath (node:internal/url:1507:13)
+fileURLToPath win32 protocol getter Error undefined protocol getter | user | at isURL (node:internal/url:772:37) | at fileURLToPath (node:internal/url:1507:13)
+fileURLToPath hostname getter Error undefined hostname getter | user | at getPathFromURLPosix (node:internal/url:1486:11) | at fileURLToPath (node:internal/url:1511:63)
+fileURLToPath win32 hostname getter Error undefined hostname getter | user | at getPathFromURLWin32 (node:internal/url:1451:24) | at fileURLToPath (node:internal/url:1511:35)
+fileURLToPath pathname getter Error undefined pathname getter | user | at getPathFromURLPosix (node:internal/url:1489:24) | at fileURLToPath (node:internal/url:1511:63)
+fileURLToPath win32 pathname getter Error undefined pathname getter | user | at getPathFromURLWin32 (node:internal/url:1452:22) | at fileURLToPath (node:internal/url:1511:35)

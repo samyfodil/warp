@@ -228,7 +228,7 @@ func (s *state) defineEncoder() error {
 	var err error
 	if s.encoderClass, err = webidl.NewScopedClass(r, "TextEncoder", 0, func(call js.FunctionCall) (any, error) {
 		return nil, call.This.SetPrivate(encoderBrand, r.Number(1))
-	}); err != nil {
+	}, webidl.TagLater); err != nil {
 		return err
 	}
 	this := func(call js.FunctionCall) error {
@@ -333,7 +333,7 @@ func (s *state) defineEncoder() error {
 			return err
 		}
 	}
-	return webidl.DefineInspect(r, c.Proto, webidl.InspectBare, func(this js.Value) (string, js.Value, error) {
+	err = webidl.DefineInspect(r, c.Proto, webidl.InspectBare, func(this js.Value) (string, js.Value, error) {
 		if !this.HasPrivate(encoderBrand) {
 			return "", js.Value{}, nil
 		}
@@ -343,6 +343,10 @@ func (s *state) defineEncoder() error {
 		}
 		return "TextEncoder", o, o.Set("encoding", "utf-8")
 	})
+	if err != nil {
+		return err
+	}
+	return c.Tag()
 }
 
 func (s *state) defineDecoder() error {
@@ -356,7 +360,7 @@ func (s *state) defineDecoder() error {
 	}
 	if s.decoderClass, err = webidl.NewRawClass(r, "TextDecoder", 0, func(c js.RawCall) (any, error) {
 		return s.newDecoder(c, c.Arg(0), c.Arg(1))
-	}); err != nil {
+	}, webidl.TagLater); err != nil {
 		return err
 	}
 	this := func(call js.FunctionCall) (*decoder, error) {
@@ -367,33 +371,6 @@ func (s *state) defineDecoder() error {
 		return d, nil
 	}
 	c := s.decoderClass
-	if err := c.Attribute("encoding", func(call js.FunctionCall) (js.Value, error) {
-		d, err := this(call)
-		if err != nil {
-			return js.Value{}, err
-		}
-		return r.ToValue(d.name)
-	}, nil); err != nil {
-		return err
-	}
-	if err := c.Attribute("fatal", func(call js.FunctionCall) (js.Value, error) {
-		d, err := this(call)
-		if err != nil {
-			return js.Value{}, err
-		}
-		return r.ToValue(d.fatal)
-	}, nil); err != nil {
-		return err
-	}
-	if err := c.Attribute("ignoreBOM", func(call js.FunctionCall) (js.Value, error) {
-		d, err := this(call)
-		if err != nil {
-			return js.Value{}, err
-		}
-		return r.ToValue(d.ignoreBOM)
-	}, nil); err != nil {
-		return err
-	}
 	streamKey, err := r.PropKey("stream")
 	if err != nil {
 		return err
@@ -432,7 +409,34 @@ func (s *state) defineDecoder() error {
 	}); err != nil {
 		return err
 	}
-	return webidl.DefineInspect(r, c.Proto, webidl.InspectAsGiven, func(this js.Value) (string, js.Value, error) {
+	if err := c.Attribute("encoding", func(call js.FunctionCall) (js.Value, error) {
+		d, err := this(call)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return r.ToValue(d.name)
+	}, nil); err != nil {
+		return err
+	}
+	if err := c.Attribute("fatal", func(call js.FunctionCall) (js.Value, error) {
+		d, err := this(call)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return r.ToValue(d.fatal)
+	}, nil); err != nil {
+		return err
+	}
+	if err := c.Attribute("ignoreBOM", func(call js.FunctionCall) (js.Value, error) {
+		d, err := this(call)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return r.ToValue(d.ignoreBOM)
+	}, nil); err != nil {
+		return err
+	}
+	err = webidl.DefineInspect(r, c.Proto, webidl.InspectAsGiven, func(this js.Value) (string, js.Value, error) {
 		d, ok := webidl.Data[*decoder](r, this)
 		if !ok {
 			return "", js.Value{}, nil
@@ -451,6 +455,10 @@ func (s *state) defineDecoder() error {
 		}
 		return "TextDecoder", o, nil
 	})
+	if err != nil {
+		return err
+	}
+	return c.Tag()
 }
 
 // ── streams ─────────────────────────────────────────────────────────────────────────────────────

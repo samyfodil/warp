@@ -1,0 +1,28 @@
+type TypeError [ERR_INVALID_ARG_TYPE]: The "type" argument must be of type string. Received type number (5) | ERR_INVALID_ARG_TYPE | process.emitWarning (node:internal/process/warning:157:5) | <anonymous>
+code TypeError [ERR_INVALID_ARG_TYPE]: The "code" argument must be of type string. Received type number (5) | ERR_INVALID_ARG_TYPE | process.emitWarning (node:internal/process/warning:162:5) | <anonymous>
+warning TypeError [ERR_INVALID_ARG_TYPE]: The "warning" argument must be of type string or an instance of Error. Received type number (5) | ERR_INVALID_ARG_TYPE | process.emitWarning (node:internal/process/warning:167:11) | <anonymous>
+opts ctor Error: ctor | undefined | <anonymous> | process.emitWarning (node:internal/process/warning:146:17) | <anonymous>
+opts code Error: code | undefined | <anonymous> | process.emitWarning (node:internal/process/warning:147:17) | <anonymous>
+opts detail Error: detail | undefined | <anonymous> | process.emitWarning (node:internal/process/warning:148:21) | <anonymous>
+opts type Error: type | undefined | <anonymous> | process.emitWarning (node:internal/process/warning:150:17) | <anonymous>
+opts detail again Error: detail again | undefined | <anonymous> | process.emitWarning (node:internal/process/warning:149:21) | <anonymous>
+error name Error: name | undefined | Error.get | process.emitWarning (node:internal/process/warning:169:15) | <anonymous>
+as method TypeError [ERR_INVALID_ARG_TYPE]: The "warning" argument must be of type string or an instance of Error. Received type number (5) | ERR_INVALID_ARG_TYPE | Object.emitWarning [as x] (node:internal/process/warning:167:11) | <anonymous>
+plain call TypeError [ERR_INVALID_ARG_TYPE]: The "warning" argument must be of type string or an instance of Error. Received type number (5) | ERR_INVALID_ARG_TYPE | emitWarning (node:internal/process/warning:167:11) | <anonymous>
+warning Warning undefined from a function undefined | emitsFrom
+warning Warning undefined trimmed undefined | outer
+warning T C ctor elsewhere undefined | 
+warning T C ctor bad undefined | createWarningObject (node:internal/process/warning:199:3) | process.emitWarning (node:internal/process/warning:165:15)
+warning Custom OPT options more | 
+warning T undefined code fn undefined | 
+noDeprecation again Error: noDeprecation again | undefined | process.get | process.emitWarning (node:internal/process/warning:170:17) | <anonymous>
+noDeprecation Error: noDeprecation | undefined | process.get | process.emitWarning (node:internal/process/warning:141:15) | <anonymous>
+throwDeprecation Error: throwDeprecation | undefined | process.get | process.emitWarning (node:internal/process/warning:172:17) | <anonymous>
+tick Error: tick | undefined | process.nextTick | process.emitWarning (node:internal/process/warning:180:11) | <anonymous>
+throw tick Error: tick | undefined | process.nextTick | process.emitWarning (node:internal/process/warning:175:22) | <anonymous>
+warning T S sync undefined | createWarningObject (node:internal/process/warning:199:3) | Object.emitWarningSync (node:internal/process/warning:184:27)
+warning T undefined sync trimmed undefined | 
+sync emit Error: emit | undefined | process.emit | Object.emitWarningSync (node:internal/process/warning:184:11) | <anonymous>
+exports emitWarning,emitWarningSync,onWarning,resetForSerialization true true
+warning Warning undefined to a throwing listener undefined | 
+uncaught listener | process.thrower | process.emit (node:events:519:35) | doEmitWarning (node:internal/process/warning:85:11)

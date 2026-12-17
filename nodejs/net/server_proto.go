@@ -10,6 +10,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
 // listenJS is node's Server.prototype.listen(...args).
@@ -130,7 +131,7 @@ func (m *serverMod) listenJS(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if port.IsNumber() || port.IsString() {
-		if _, err := m.validatePort.Call(js.Value{}, port, s.str("options.port")); err != nil {
+		if _, err := nutil.Validate(m.r, nutil.ValidatePort, port, s.str("options.port")); err != nil {
 			return js.Value{}, err
 		}
 		backlog, err := m.backlog(options, backlogFromArgs)
@@ -819,7 +820,7 @@ func (m *serverMod) addAbortSignalOption(self, options js.Value) error {
 	if signal, err = options.GetProp(s.k.signal); err != nil {
 		return err
 	}
-	if _, err := s.validateAbortSignal.Call(js.Value{}, signal, s.str("options.signal")); err != nil {
+	if _, err := nutil.Validate(s.r, nutil.ValidateAbortSignal, signal, s.str("options.signal")); err != nil {
 		return err
 	}
 	if signal, err = options.GetProp(s.k.signal); err != nil {

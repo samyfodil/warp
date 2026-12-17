@@ -452,7 +452,8 @@ func instrEffects(art *bytecode.Artifact, op bytecode.Op, a, b, c uint16, read f
 		read(a)
 		write(a)
 	case bytecode.OpMapReduce:
-		// A=dst=base, B=base; the fixed 5-register frame [a=base, fnMap=base+1, f=base+2, h=base+3, init=base+4].
+		// A=folded, B=base; the fixed 5-register frame [a=base, fnMap=base+1, f=base+2, h=base+3, init=base+4].
+		// The result is written only when the op folds; on a miss the chain after it reads the frame.
 		read(b)
 		read(b + 1)
 		read(b + 2)

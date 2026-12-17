@@ -456,6 +456,10 @@ type VM struct {
 	hostFrames    []hostFrame
 	hostFrameMods []*module
 	hostFrameIdx  map[string]uint32
+	// scriptIDs is the last script id given (V8's Script::Id): to each unit registered, and to each
+	// script a host frame site names; hostScriptIDs is the latter's, by script name.
+	scriptIDs     int
+	hostScriptIDs map[string]int
 	// callFrames maps a host function whose fast path calls a function in place to the host frame
 	// site of that call (SetCallFrame).
 	callFrames map[uint32]uint32
@@ -3964,7 +3968,14 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			// The generic fold arm (internal/bytecode/builtinfold.go): C names the row, which fixes the argument
 			// count, over the method-call frame [this=R[b], fn=R[b+1], args...=R[b+2...]]. a==b==base and the
 			// result folds onto R[base]. Every fast/slow choice lives in vm.builtinFold, the tier oracle; a miss
-			// runs the real fn(args...).
+			// runs the real fn(args...), which names a callee that is not callable as the call's source has it.
+			if fn := vm.getReg(frame, b+1); !fn.IsFunction() {
+				te := vm.notCallableError(fn, vm.siteAt(curFunc, pc, entry))
+				if catch(te) {
+					continue
+				}
+				return value.Undefined, te
+			}
 			fargs, top := vm.regArgs(frame, b+2, bytecode.BuiltinFoldRowOf(int(c)).Argc)
 			v, lerr := vm.builtinFold(vm.getReg(frame, b), vm.getReg(frame, b+1), fargs, int(c))
 			vm.boundArgs = vm.boundArgs[:top]
@@ -4004,16 +4015,20 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			vm.setReg(frame, a, v)
 		case bytecode.OpMapReduce:
 			// a.map(R[b+2]).reduce(R[b+3], R[b+4]) over the frame [a=R[b], fnMap=R[b+1], f=R[b+2], h=R[b+3],
-			// init=R[b+4]]. The two-pass deforestation fast path / real-chain fallback lives in mapReduceFold;
-			// a=b=base, the result folds onto R[base].
-			v, lerr := vm.mapReduceFold(vm.getReg(frame, b), vm.getReg(frame, b+1), vm.getReg(frame, b+2), vm.getReg(frame, b+3), vm.getReg(frame, b+4))
+			// init=R[b+4]]: the two-pass deforestation when its guards hold, the result onto R[b]. R[a] is
+			// whether it folded; the real chain after the op runs when it did not.
+			ip := int32((pc-entry)/bytecode.InstrSize - 1)
+			v, folded, lerr := vm.mapReduceFold(frame, ip+int32(c&0xff), ip+int32(c>>8), vm.getReg(frame, b), vm.getReg(frame, b+1), vm.getReg(frame, b+2), vm.getReg(frame, b+3), vm.getReg(frame, b+4))
 			if lerr != nil {
 				if catch(lerr) {
 					continue
 				}
 				return value.Undefined, lerr
 			}
-			vm.setReg(frame, a, v)
+			if folded {
+				vm.setReg(frame, b, v)
+			}
+			vm.setReg(frame, a, value.Bool(folded))
 		case bytecode.OpForOfFastClose:
 			// IteratorClose for an ELIDED array iterator, at a break/return/labeled exit out of the for-of fast
 			// path. A no-op unless a `return` became reachable after the entry guard passed.

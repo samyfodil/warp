@@ -222,7 +222,7 @@ func (fc *funcCompiler) tryFusedMapReduce(n *ast.CallExpr) (uint16, bool) {
 	// cost the fused loop its registers and the int spine (mapReduceStable holds: literals only). Its
 	// frame goes ABOVE the fused loop's registers, not over them: a bytecode register that is an f64
 	// accumulator here and a closure there carries both classes, and the allocator promotes neither.
-	slow := fc.compileMapReduce(mp, mapCall.Args[0], n.Args[0], n.Args[1])
+	slow := fc.compileMapReduce(n, mapCall)
 	fc.e.Emit(bytecode.OpMov, res, slow, 0)
 	fc.e.PatchTarget(jDone, fc.here())
 	fc.popTo(res + 1)

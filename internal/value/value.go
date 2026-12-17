@@ -1344,6 +1344,9 @@ const (
 	// ReactFulfillOff the function, called with no arguments and this undefined; its result goes
 	// nowhere and a throw is the job error handler's (runtime.VM.SetJobErrorHandler).
 	ReactCallback uint32 = 8
+	// ReactCallbackArg: ReactCallback with one argument, ReactRejectOff (V8's EnqueueMicrotask of a
+	// callback with its data). Machine code does not run it.
+	ReactCallbackArg uint32 = 9
 )
 
 // Inline-cache cell layout (TagInlineCache). ONE entry format serves both cells — the lowered

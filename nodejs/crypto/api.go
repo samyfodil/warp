@@ -26,6 +26,7 @@ type api struct {
 	bufferCtor                       js.Value
 	kHandle, kState, kFinalized      js.Value
 	kKeyType                         js.Value
+	kKeyObject                       js.Value // internal/crypto/util's, under which a CryptoKey holds its KeyObject
 	hash, hmac, cipheriv, decipheriv js.Value
 	sign, verify                     js.Value
 	writable                         js.Value // stream.Writable, which Sign and Verify call

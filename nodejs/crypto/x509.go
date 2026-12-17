@@ -352,7 +352,7 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 	err = goutil.SetFunc(r, o, "parseX509", func(call js.FunctionCall) (js.Value, error) {
 		data, ok := r.Bytes(call.Argument(0))
 		if !ok {
-			return js.Value{}, nerrors.Throw(nerrors.NewTypeError(r, "ERR_INVALID_ARG_TYPE", "The \"buffer\" argument must be a buffer"))
+			return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "TypeError", "ERR_INVALID_ARG_TYPE", "The \"buffer\" argument must be a buffer"))
 		}
 		der := data
 		if b, _ := pem.Decode(data); b != nil {
@@ -360,7 +360,7 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 		}
 		c, err := x509.ParseCertificate(der)
 		if err != nil {
-			e, nerr := nerrors.NewError(r, js.Value{}, "ERR_OSSL_ASN1_HEADER_TOO_LONG", "error:0680007B:asn1 encoding routines::header too long")
+			e, nerr := nerrors.NewNativeError(r, "Error", "ERR_OSSL_ASN1_HEADER_TOO_LONG", "error:0680007B:asn1 encoding routines::header too long")
 			return js.Value{}, nerrors.Throw(e, nerr)
 		}
 		return newHandle(&x509Handle{cert: c})

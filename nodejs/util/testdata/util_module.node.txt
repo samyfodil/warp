@@ -1,0 +1,192 @@
+-- exports
+keys _errnoException,_exceptionWithHostPort,_extend,callbackify,debug,debuglog,deprecate,format,styleText,formatWithOptions,getCallSite,getCallSites,getSystemErrorMap,getSystemErrorName,getSystemErrorMessage,inherits,inspect,isArray,isDeepStrictEqual,promisify,stripVTControlCharacters,toUSVString,transferableAbortSignal,transferableAbortController,aborted,types,parseEnv,parseArgs,TextDecoder,TextEncoder,MIMEType,MIMEParams,diff
+export _errnoException value=fn:_errnoException,writable=true,enumerable=true,configurable=true _errnoException 0 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export _exceptionWithHostPort value=fn:_exceptionWithHostPort,writable=true,enumerable=true,configurable=true _exceptionWithHostPort 0 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export _extend value=fn:deprecated,writable=true,enumerable=true,configurable=true deprecated 0 own:length/name/prototype ctor:true fproto:false proto:writable=true,enumerable=false,configurable=false constructor
+export callbackify value=fn:callbackify,writable=true,enumerable=true,configurable=true callbackify 1 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export debug value=fn:debuglog,writable=true,enumerable=true,configurable=true debuglog 2 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export debuglog value=fn:debuglog,writable=true,enumerable=true,configurable=true debuglog 2 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export deprecate value=fn:deprecate,writable=true,enumerable=true,configurable=true deprecate 4 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export format value=fn:format,writable=true,enumerable=true,configurable=true format 0 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export styleText value=fn:styleText,writable=true,enumerable=true,configurable=true styleText 2 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export formatWithOptions value=fn:formatWithOptions,writable=true,enumerable=true,configurable=true formatWithOptions 1 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export getCallSite value=fn:deprecated,writable=true,enumerable=true,configurable=true deprecated 0 own:length/name/prototype ctor:true fproto:false proto:writable=true,enumerable=false,configurable=false constructor
+export getCallSites value=fn:getCallSites,writable=true,enumerable=true,configurable=true getCallSites 0 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export getSystemErrorMap value=fn:getSystemErrorMap,writable=true,enumerable=true,configurable=true getSystemErrorMap 0 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export getSystemErrorName value=fn:getSystemErrorName,writable=true,enumerable=true,configurable=true getSystemErrorName 1 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export getSystemErrorMessage value=fn:getSystemErrorMessage,writable=true,enumerable=true,configurable=true getSystemErrorMessage 1 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export inherits value=fn:inherits,writable=true,enumerable=true,configurable=true inherits 2 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export inspect value=fn:inspect,writable=true,enumerable=true,configurable=true inspect 2 own:length/name/prototype/custom/defaultOptions/colors/styles ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export isArray value=fn:deprecated,writable=true,enumerable=true,configurable=true deprecated 0 own:length/name/prototype ctor:true fproto:false proto:writable=true,enumerable=false,configurable=false constructor
+export isDeepStrictEqual value=fn:isDeepStrictEqual,writable=true,enumerable=true,configurable=true isDeepStrictEqual 2 own:length/name ctor:false fproto:true
+export promisify value=fn:promisify,writable=true,enumerable=true,configurable=true promisify 1 own:length/name/prototype/custom ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export stripVTControlCharacters value=fn:stripVTControlCharacters,writable=true,enumerable=true,configurable=true stripVTControlCharacters 1 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export toUSVString value=fn:toUSVString,writable=true,enumerable=true,configurable=true toUSVString 1 own:length/name ctor:false fproto:true
+export transferableAbortSignal get=fn:get transferableAbortSignal,set=undefined,enumerable=true,configurable=true getter get transferableAbortSignal 0 own:length/name ctor:false fproto:true
+export transferableAbortController get=fn:get transferableAbortController,set=undefined,enumerable=true,configurable=true getter get transferableAbortController 0 own:length/name ctor:false fproto:true
+export aborted get=fn:get aborted,set=undefined,enumerable=true,configurable=true getter get aborted 0 own:length/name ctor:false fproto:true
+export types value=object,writable=true,enumerable=true,configurable=true 
+export parseEnv value=fn:parseEnv,writable=true,enumerable=true,configurable=true parseEnv 1 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+export parseArgs value=fn:parseArgs,writable=true,enumerable=true,configurable=true parseArgs 0 own:length/name ctor:false fproto:true
+export TextDecoder value=fn:TextDecoder,writable=true,enumerable=true,configurable=true TextDecoder 0 own:length/name/prototype ctor:true fproto:true proto:writable=false,enumerable=false,configurable=false constructor/decode/encoding/fatal/ignoreBOM/Symbol(nodejs.util.inspect.custom)/Symbol(Symbol.toStringTag)
+export TextEncoder value=fn:TextEncoder,writable=true,enumerable=true,configurable=true TextEncoder 0 own:length/name/prototype ctor:true fproto:true proto:writable=false,enumerable=false,configurable=false constructor/encoding/encode/encodeInto/Symbol(nodejs.util.inspect.custom)/Symbol(Symbol.toStringTag)
+export MIMEType value=fn:MIMEType,writable=true,enumerable=true,configurable=true MIMEType 1 own:length/name/prototype ctor:true fproto:true proto:writable=false,enumerable=false,configurable=false constructor/type/subtype/essence/params/toString/toJSON
+export MIMEParams value=fn:MIMEParams,writable=true,enumerable=true,configurable=true MIMEParams 0 own:length/name/prototype ctor:true fproto:true proto:writable=false,enumerable=false,configurable=false constructor/delete/get/has/set/entries/keys/values/toString/toJSON/Symbol(Symbol.iterator)
+export diff value=fn:diff,writable=true,enumerable=true,configurable=true diff 2 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor
+identity true,true,true,true,true,true,true,true,true,true,true,true
+getter results function function function
+lazy parseArgs value=fn:parseArgs,writable=true,enumerable=true,configurable=true => value=fn:parseArgs,writable=true,enumerable=true,configurable=true function
+lazy TextDecoder value=fn:TextDecoder,writable=true,enumerable=true,configurable=true => value=fn:TextDecoder,writable=true,enumerable=true,configurable=true function
+lazy TextEncoder value=fn:TextEncoder,writable=true,enumerable=true,configurable=true => value=fn:TextEncoder,writable=true,enumerable=true,configurable=true function
+lazy MIMEType value=fn:MIMEType,writable=true,enumerable=true,configurable=true => value=fn:MIMEType,writable=true,enumerable=true,configurable=true function
+lazy MIMEParams value=fn:MIMEParams,writable=true,enumerable=true,configurable=true => value=fn:MIMEParams,writable=true,enumerable=true,configurable=true function
+lazy diff value=fn:diff,writable=true,enumerable=true,configurable=true => value=fn:diff,writable=true,enumerable=true,configurable=true function
+TextDecoder is global true true
+-- styleText
+red ok "\u001b[31mx\u001b[39m"
+array ok "\u001b[1m\u001b[4m\u001b[31mx\u001b[39m\u001b[24m\u001b[22m"
+empty array ok "x"
+stdout not tty ok "x"
+no options ok "y"
+options undefined ok "y"
+options null TypeError: Cannot read properties of null (reading 'validateStream') | Object.styleText (node:util:118:36) | <anonymous>
+options number ok "y"
+tty stream ok "\u001b[32mz\u001b[39m"
+tty stream depth 1 ok "z"
+web stream ok "z"
+bad stream TypeError [ERR_INVALID_ARG_TYPE]: The "stream" argument must be an instance of ReadableStream, WritableStream, or Stream. Received an instance of Object | Object.styleText (node:util:129:13) | <anonymous>
+null stream TypeError [ERR_INVALID_ARG_TYPE]: The "stream" argument must be an instance of ReadableStream, WritableStream, or Stream. Received null | Object.styleText (node:util:129:13) | <anonymous>
+bad format TypeError [ERR_INVALID_ARG_VALUE]: The argument 'format' must be one of: 'reset', 'bold', 'dim', 'italic', 'underline', 'blink', 'inverse', 'hidden', 'strikethrough', 'doubleunderline', 'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white', 'bgBlack', 'bgRed', 'bgGreen', 'bgYellow', 'bgBlue', 'bgMagenta', 'bgCyan', 'bgWhite', 'framed', 'overlined', 'gray', 'redBright', 'greenBright', 'yellowBright', 'blueBright', 'magentaBright', 'cyanBright', 'whiteBright', 'bgGray', 'bgRedBright', 'bgGreenBright', 'bgYellowBright', 'bgBlueBright', 'bgMagentaBright', 'bgCyanBright', 'bgWhiteBright'. Received 'nope' | Object.styleText (node:util:145:7) | <anonymous>
+bad format in array TypeError [ERR_INVALID_ARG_VALUE]: The argument 'format' must be one of: 'reset', 'bold', 'dim', 'italic', 'underline', 'blink', 'inverse', 'hidden', 'strikethrough', 'doubleunderline', 'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white', 'bgBlack', 'bgRed', 'bgGreen', 'bgYellow', 'bgBlue', 'bgMagenta', 'bgCyan', 'bgWhite', 'framed', 'overlined', 'gray', 'redBright', 'greenBright', 'yellowBright', 'blueBright', 'magentaBright', 'cyanBright', 'whiteBright', 'bgGray', 'bgRedBright', 'bgGreenBright', 'bgYellowBright', 'bgBlueBright', 'bgMagentaBright', 'bgCyanBright', 'bgWhiteBright'. Received 'nope' | Object.styleText (node:util:145:7) | <anonymous>
+format number TypeError [ERR_INVALID_ARG_VALUE]: The argument 'format' must be one of: 'reset', 'bold', 'dim', 'italic', 'underline', 'blink', 'inverse', 'hidden', 'strikethrough', 'doubleunderline', 'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white', 'bgBlack', 'bgRed', 'bgGreen', 'bgYellow', 'bgBlue', 'bgMagenta', 'bgCyan', 'bgWhite', 'framed', 'overlined', 'gray', 'redBright', 'greenBright', 'yellowBright', 'blueBright', 'magentaBright', 'cyanBright', 'whiteBright', 'bgGray', 'bgRedBright', 'bgGreenBright', 'bgYellowBright', 'bgBlueBright', 'bgMagentaBright', 'bgCyanBright', 'bgWhiteBright'. Received 5 | Object.styleText (node:util:145:7) | <anonymous>
+format symbol TypeError [ERR_INVALID_ARG_VALUE]: The argument 'format' must be one of: 'reset', 'bold', 'dim', 'italic', 'underline', 'blink', 'inverse', 'hidden', 'strikethrough', 'doubleunderline', 'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white', 'bgBlack', 'bgRed', 'bgGreen', 'bgYellow', 'bgBlue', 'bgMagenta', 'bgCyan', 'bgWhite', 'framed', 'overlined', 'gray', 'redBright', 'greenBright', 'yellowBright', 'blueBright', 'magentaBright', 'cyanBright', 'whiteBright', 'bgGray', 'bgRedBright', 'bgGreenBright', 'bgYellowBright', 'bgBlueBright', 'bgMagentaBright', 'bgCyanBright', 'bgWhiteBright'. Received Symbol(s) | Object.styleText (node:util:145:7) | <anonymous>
+  key toString
+format object key ok "\u001b[31mx\u001b[39m"
+text number TypeError [ERR_INVALID_ARG_TYPE]: The "text" argument must be of type string. Received type number (5) | Object.styleText (node:util:119:3) | <anonymous>
+text missing TypeError [ERR_INVALID_ARG_TYPE]: The "text" argument must be of type string. Received undefined | Object.styleText (node:util:119:3) | <anonymous>
+validateStream string TypeError [ERR_INVALID_ARG_TYPE]: The "options.validateStream" property must be of type boolean. Received type string ('yes') | Object.styleText (node:util:120:3) | <anonymous>
+  get validateStream
+  get stream
+options getters ok "\u001b[31mx\u001b[39m"
+options getter throws Error: vs | <anonymous> | Object.styleText (node:util:118:36) | <anonymous>
+order text before validateStream TypeError [ERR_INVALID_ARG_TYPE]: The "text" argument must be of type string. Received type number (5) | Object.styleText (node:util:119:3) | <anonymous>
+FORCE_COLOR ok "\u001b[31mx\u001b[39m"
+custom color ok "\u001b[7mx\u001b[27m"
+color not array ok "\u001b[undefinedmx\u001b[undefinedm"
+color symbol TypeError: Cannot convert a Symbol value to a string | escapeStyleCode (node:util:107:20) | Object.styleText (node:util:148:13) | <anonymous>
+color undefined TypeError: Cannot read properties of undefined (reading '0') | Object.styleText (node:util:148:40) | <anonymous>
+stream getter Error: pipe | <anonymous> | isNodeStream (node:internal/streams/utils:75:19) | isReadableStream (node:internal/streams/utils:83:6) | Object.styleText (node:util:125:8) | <anonymous>
+new styleText ok "object"
+-- inherits
+inherits ok undefined
+super_ value=fn:A,writable=true,enumerable=false,configurable=true true hi
+ctor null TypeError [ERR_INVALID_ARG_TYPE]: The "ctor" argument must be of type function. Received null | Object.inherits (node:util:172:11) | <anonymous>
+ctor undefined TypeError [ERR_INVALID_ARG_TYPE]: The "ctor" argument must be of type function. Received undefined | Object.inherits (node:util:172:11) | <anonymous>
+super null TypeError [ERR_INVALID_ARG_TYPE]: The "superCtor" argument must be of type function. Received null | Object.inherits (node:util:175:11) | <anonymous>
+super no prototype TypeError [ERR_INVALID_ARG_TYPE]: The "superCtor.prototype" property must be of type object. Received undefined | Object.inherits (node:util:178:11) | <anonymous>
+super prototype null ok undefined
+ctor arrow TypeError: Object.setPrototypeOf called on null or undefined | setPrototypeOf | Object.inherits (node:util:187:3) | <anonymous>
+ctor object ok true
+ctor string TypeError: Object.defineProperty called on non-object | defineProperty | Object.inherits (node:util:181:3) | <anonymous>
+ctor frozen TypeError: Cannot define property super_, object is not extensible | defineProperty | Object.inherits (node:util:181:3) | <anonymous>
+  get super prototype
+  get super prototype
+super getter ok undefined
+  get ctor prototype
+ctor getter ok undefined
+  get super prototype
+  get super prototype
+super getter undefined TypeError [ERR_INVALID_ARG_TYPE]: The "superCtor.prototype" property must be of type object. Received undefined | Object.inherits (node:util:178:11) | <anonymous>
+super getter throws Error: sp | <anonymous> | Object.inherits (node:util:177:17) | <anonymous>
+cycle TypeError: Cyclic __proto__ value | setPrototypeOf | Object.inherits (node:util:187:3) | <anonymous>
+-- extend
+_extend ok {a:1,c:3,b:2}
+  get y
+  get x
+_extend order ok {y:2,x:1}
+_extend source null ok {a:1}
+_extend source string ok {a:1}
+_extend source function ok {a:1}
+_extend target null TypeError: Cannot set properties of null (setting 'a') | Object._extend (node:util:205:21) | Object.deprecated [as _extend] (node:internal/util:170:12) | <anonymous>
+_extend target frozen TypeError: Cannot add property a, object is not extensible | Object._extend (node:util:205:21) | Object.deprecated [as _extend] (node:internal/util:170:12) | <anonymous>
+_extend getter throws Error: ga | <anonymous> | Object._extend (node:util:205:29) | Object.deprecated [as _extend] (node:internal/util:170:12) | <anonymous>
+_extend name deprecated 0
+-- callbackify
+callbackified afCallbackified 3 own:length/name/prototype ctor:true fproto:true proto:writable=true,enumerable=false,configurable=false constructor value="afCallbackified",writable=false,enumerable=false,configurable=true value=3,writable=false,enumerable=false,configurable=true
+weird value=5,writable=false,enumerable=false,configurable=true value="x",writable=true,enumerable=false,configurable=true
+extra own length/name/prototype/arguments/caller/custom
+callbackify no length TypeError: Cannot read properties of undefined (reading 'value') | Object.callbackify (node:util:250:33) | <anonymous>
+callbackify no name TypeError: Cannot read properties of undefined (reading 'value') | Object.callbackify (node:util:253:31) | <anonymous>
+callbackify anonymous ok "Callbackified"
+callbackify not function TypeError [ERR_INVALID_ARG_TYPE]: The "original" argument must be of type function. Received type number (5) | Object.callbackify (node:util:231:3) | <anonymous>
+no callback TypeError [ERR_INVALID_ARG_TYPE]: The last argument must be of type function. Received type number (2) | afCallbackified (node:util:238:5) | <anonymous>
+callback not function TypeError [ERR_INVALID_ARG_TYPE]: The last argument must be of type function. Received type number (3) | afCallbackified (node:util:238:5) | <anonymous>
+returns non-promise TypeError: ReflectApply(...).then is not a function | plainCallbackified (node:util:243:8) | <anonymous>
+returns undefined TypeError: Cannot read properties of undefined (reading 'then') | plainCallbackified (node:util:243:7) | <anonymous>
+throws sync Error: sync | thrower | throwerCallbackified (node:util:242:5) | <anonymous>
+new callbackified ok afCallbackified {}
+  thenable then function function
+warning DeprecationWarning DEP0060 The `util._extend` API is deprecated. Please use Object.assign() instead.
+cb thenable null t
+cb resolve null 3 false
+cb this null recv true
+cb reject Error: boom
+cb falsy Error [ERR_FALSY_VALUE_REJECTION]: Promise was rejected with falsy value null process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+cb zero Error [ERR_FALSY_VALUE_REJECTION]: Promise was rejected with falsy value 0
+-- system errors
+name -2 ok "ENOENT"
+message -2 ok "no such file or directory"
+name unknown ok "Unknown system error -99999"
+message unknown ok "Unknown system error -99999"
+name 0 RangeError [ERR_OUT_OF_RANGE]: The value of "err" is out of range. It must be a negative integer. Received 0 | Object.getSystemErrorName (node:util:285:11) | <anonymous>
+name 1 RangeError [ERR_OUT_OF_RANGE]: The value of "err" is out of range. It must be a negative integer. Received 1 | Object.getSystemErrorName (node:util:285:11) | <anonymous>
+name -1.5 RangeError [ERR_OUT_OF_RANGE]: The value of "err" is out of range. It must be a negative integer. Received -1.5 | Object.getSystemErrorName (node:util:285:11) | <anonymous>
+name -Infinity RangeError [ERR_OUT_OF_RANGE]: The value of "err" is out of range. It must be a negative integer. Received -Infinity | Object.getSystemErrorName (node:util:285:11) | <anonymous>
+name NaN RangeError [ERR_OUT_OF_RANGE]: The value of "err" is out of range. It must be a negative integer. Received NaN | Object.getSystemErrorName (node:util:285:11) | <anonymous>
+name string TypeError [ERR_INVALID_ARG_TYPE]: The "err" argument must be of type number. Received type string ('-2') | Object.getSystemErrorName (node:util:283:3) | <anonymous>
+message string TypeError [ERR_INVALID_ARG_TYPE]: The "err" argument must be of type number. Received type string ('-2') | Object.getSystemErrorMessage (node:util:271:3) | <anonymous>
+message 2 RangeError [ERR_OUT_OF_RANGE]: The value of "err" is out of range. It must be a negative integer. Received 2 | Object.getSystemErrorMessage (node:util:273:11) | <anonymous>
+map ok ["ENOENT","no such file or directory"]
+-- errno
+_errnoException ok "Error [ENOENT]: open ENOENT file.txt -2 open undefined stack:\"\""
+_exceptionWithHostPort ok "Error [ECONNREFUSED]: connect ECONNREFUSED 127.0.0.1:80 - Local (extra) -111 connect 127.0.0.1 80 stack:\"<anonymous>\""
+limit restored ok 50
+_errnoException limit not writable ok "Error [ENOENT]: open ENOENT stack:\"Object._errnoException (node:util:299:10) | <anonymous>\""
+-- parseEnv
+parseEnv ok {A:"1",B:"two words",C:"3",D:"x",E
+F:"a",G:"multi\nline"}
+parseEnv empty ok {}
+parseEnv number TypeError [ERR_INVALID_ARG_TYPE]: The "content" argument must be of type string. Received type number (5) | Object.parseEnv (node:util:320:3) | <anonymous>
+parseEnv object TypeError [ERR_INVALID_ARG_TYPE]: The "content" argument must be of type string. Received an instance of Object | Object.parseEnv (node:util:320:3) | <anonymous>
+-- call sites
+getCallSites ok ["here@300:27:27:string:true","show@41:28:28:string:true"]
+getCallSites keys ok "functionName,scriptId,scriptName,lineNumber,columnNumber,column"
+getCallSites object ok true
+getCallSites none ok true
+getCallSites 0 RangeError [ERR_OUT_OF_RANGE]: The value of "frameCount" is out of range. It must be >= 1 && <= 200. Received 0 | Object.getCallSites (node:util:408:3) | <anonymous>
+getCallSites 201 RangeError [ERR_OUT_OF_RANGE]: The value of "frameCount" is out of range. It must be >= 1 && <= 200. Received 201 | Object.getCallSites (node:util:408:3) | <anonymous>
+getCallSites string TypeError [ERR_INVALID_ARG_TYPE]: The "frameCount" argument must be of type number. Received type string ('2') | Object.getCallSites (node:util:408:3) | <anonymous>
+getCallSites null options TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received null | Object.getCallSites (node:util:401:5) | <anonymous>
+getCallSites bad sourceMap TypeError [ERR_INVALID_ARG_TYPE]: The "options.sourceMap" property must be of type boolean. Received type number (1) | Object.getCallSites (node:util:403:7) | <anonymous>
+getCallSites object bad sourceMap TypeError [ERR_INVALID_ARG_TYPE]: The "options.sourceMap" property must be of type boolean. Received type string ('x') | Object.getCallSites (node:util:392:9) | <anonymous>
+getCallSites array TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received an instance of Array | Object.getCallSites (node:util:390:7) | <anonymous>
+  get sourceMap
+  get sourceMap
+getCallSites options getter ok 1
+getCallSites sourceMap ok ""
+getCallSite deprecated ok 1
+-- misc
+isDeepStrictEqual ok "true,false"
+toUSVString ok "a�b�"
+toUSVString number ok "12"
+  toString
+toUSVString object ok "o"
+toUSVString symbol TypeError: Cannot convert a Symbol value to a string | Object.toUSVString (node:util:454:43) | <anonymous>
+toUSVString this ok "x"
+new toUSVString TypeError: util.toUSVString is not a constructor | <anonymous>
+new isDeepStrictEqual TypeError: util.isDeepStrictEqual is not a constructor | <anonymous>
+isArray ok "true,false"
+monkeypatch ok "\u001b[31mx\u001b[39m"
+warning ExperimentalWarning undefined The `util.getCallSite` API has been renamed to `util.getCallSites()`.
+warning DeprecationWarning DEP0044 The `util.isArray` API is deprecated. Please use `Array.isArray()` instead.
+-- again

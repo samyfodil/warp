@@ -179,10 +179,16 @@ func performanceBinding(r *js.Runtime) (js.Value, error) {
 	if err := histogramClasses(r, o); err != nil {
 		return js.Value{}, err
 	}
-	if err := goutil.SetRawFunc(r, o, "now", func(js.RawCall) (js.Raw, error) {
-		return js.NumberRaw(float64(nodehost.Hrtime()) / 1e6), nil
-	}); err != nil {
+	now, err := r.NewFastMethod("now", 0, func(js.FastCall) (js.Raw, bool) { return Now(), true },
+		func(js.RawCall) (js.Raw, error) { return Now(), nil })
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := o.Set("now", now); err != nil {
 		return js.Value{}, err
 	}
 	return o, nil
 }
+
+// Now is the binding's now(): the milliseconds since the time origin.
+func Now() js.Raw { return js.NumberRaw(float64(nodehost.Hrtime()) / 1e6) }

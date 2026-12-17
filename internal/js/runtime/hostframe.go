@@ -32,19 +32,19 @@ type hostFrame struct {
 // HostSite is the site of a call function name of script makes at line and column (1-based; 0 for a
 // frame that shows no position), for PushHostFrame.
 func (vm *VM) HostSite(name, script string, line, column int) uint32 {
-	return hostFrameBit | vm.hostFrameUnit(name, "", script, line, column, false)
+	return hostFrameBit | vm.hostFrameUnit(name, "", script, line, column, 0)
 }
 
 // HostMethodSite is HostSite for a function installed as method: its method calls show as
 // "Type.name [as method]".
 func (vm *VM) HostMethodSite(name, method, script string, line, column int) uint32 {
-	return hostFrameBit | vm.hostFrameUnit(name, method, script, line, column, false)
+	return hostFrameBit | vm.hostFrameUnit(name, method, script, line, column, 0)
 }
 
 // HostConstructSite is HostSite for a constructor new called: its frames show as "new name", as V8
 // shows a construct frame (CallSiteInfo::IsConstructor).
 func (vm *VM) HostConstructSite(name, script string, line, column int) uint32 {
-	return hostFrameBit | vm.hostFrameUnit(name, "", script, line, column, true)
+	return hostFrameBit | vm.hostFrameUnit(name, "", script, line, column, hostUnitConstruct)
 }
 
 // PushHostFrame pushes a frame of the host function at site (HostSite) with receiver this, its
@@ -65,6 +65,12 @@ func (vm *VM) MoveHostFrame(site uint32) { vm.hostFrames[len(vm.hostFrames)-1].f
 
 // PopHostFrame pops the newest host frame.
 func (vm *VM) PopHostFrame() { vm.hostFrames = vm.hostFrames[:len(vm.hostFrames)-1] }
+
+// HostFrameCount is the number of host frames pushed.
+func (vm *VM) HostFrameCount() int { return len(vm.hostFrames) }
+
+// TruncateHostFrames pops the host frames past the first n.
+func (vm *VM) TruncateHostFrames(n int) { vm.hostFrames = vm.hostFrames[:n] }
 
 // SetCallFrame gives host function fn, whose fast path calls a function in place as
 // Function.prototype.call's does, the host frame site of that call: a trace shows it, with the call's
@@ -105,18 +111,40 @@ func (vm *VM) callFrame(caller mem.Ref, fn uint32, ip int32) (traceFrame, bool) 
 
 // hostFrameModule is the vm.hostFrameMods index of the unit whose function 1 is name in script.
 func (vm *VM) hostFrameModule(name, script string) uint32 {
-	return vm.hostFrameUnit(name, "", script, 0, 0, false)
+	return vm.hostFrameUnit(name, "", script, 0, 0, 0)
+}
+
+// hostUnitConstruct and hostUnitCallee are kinds of host frame unit: one whose frames are a
+// [[Construct]] of its function ("new name"), one whose frames are named by their function object.
+const (
+	hostUnitConstruct = 1 << iota
+	hostUnitCallee
+)
+
+// HostCalleeSite is HostSite for a function whose frames V8 names as it names a JS function's, by
+// the function object itself (JSFunction::GetDebugName: its "name" when a script set one to a
+// string), which PushHostFrame hands it; construct makes them a [[Construct]] of it.
+func (vm *VM) HostCalleeSite(script string, line, column int, construct bool) uint32 {
+	kind := hostUnitCallee
+	if construct {
+		kind |= hostUnitConstruct
+	}
+	return hostFrameBit | vm.hostFrameUnit("", "", script, line, column, kind)
 }
 
 // hostFrameUnit is the vm.hostFrameMods index of the unit whose function 1 is name in script,
-// installed as method ("" for its name), its frames at line and column, constructs when construct.
-func (vm *VM) hostFrameUnit(name, method, script string, line, column int, construct bool) uint32 {
+// installed as method ("" for its name), its frames at line and column, of kind (hostUnitConstruct,
+// hostUnitCallee).
+func (vm *VM) hostFrameUnit(name, method, script string, line, column, kind int) uint32 {
 	key := script + "\x00" + name
 	if method != "" {
 		key += "\x00as " + method
 	}
-	if construct {
+	if kind&hostUnitConstruct != 0 {
 		key += "\x00new"
+	}
+	if kind&hostUnitCallee != 0 {
+		key += "\x00callee"
 	}
 	if line != 0 {
 		key += "\x00" + strconv.Itoa(line) + ":" + strconv.Itoa(column)
@@ -124,9 +152,18 @@ func (vm *VM) hostFrameUnit(name, method, script string, line, column int, const
 	i, ok := vm.hostFrameIdx[key]
 	if !ok {
 		i = uint32(len(vm.hostFrameMods))
+		id, ok := vm.hostScriptIDs[script]
+		if !ok {
+			vm.scriptIDs++
+			id = vm.scriptIDs
+			if vm.hostScriptIDs == nil {
+				vm.hostScriptIDs = map[string]int{}
+			}
+			vm.hostScriptIDs[script] = id
+		}
 		vm.hostFrameMods = append(vm.hostFrameMods, &module{art: &bytecode.Artifact{SourceName: script,
-			Funcs: []bytecode.FuncProto{{}, {Name: name}}}, hostLine: line, hostColumn: column, hostMethod: method,
-			hostConstruct: construct})
+			Funcs: []bytecode.FuncProto{{}, {Name: name}}}, scriptID: id, hostLine: line, hostColumn: column,
+			hostMethod: method, hostConstruct: kind&hostUnitConstruct != 0, hostCallee: kind&hostUnitCallee != 0})
 		if vm.hostFrameIdx == nil {
 			vm.hostFrameIdx = map[string]uint32{}
 		}

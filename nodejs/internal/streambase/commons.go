@@ -9,6 +9,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
 // commons is node's lib/internal/stream_base_commons.js (docs/84): what a JS stream over a stream
@@ -24,7 +25,7 @@ type commons struct {
 	ownerSymbol, kHandle, kUpdateTimer, kAfterAsyncWrite, kMaybeDestroy js.Value
 	kSession, kBoundSession, kBuffer, kBufferCb, kBufferGen, kTimeout   js.Value
 	writeWrap, errnoException, bufferFrom, buffer, fastBuffer           js.Value
-	isUint8Array, validateFunction, null, fls                           js.Value
+	isUint8Array, null, fls                                             js.Value
 	tm                                                                  *eventloop.Timers
 
 	writeGeneric, writevGeneric, onStreamRead, onWriteComplete, setStreamTimeout js.Value
@@ -193,7 +194,6 @@ func (c *commons) init() error {
 		{"internal/buffer", "FastBuffer", &c.fastBuffer},
 		{"internal/async_hooks", "symbols.owner_symbol", &c.ownerSymbol},
 		{"internal/util/types", "isUint8Array", &c.isUint8Array},
-		{"internal/validators", "validateFunction", &c.validateFunction},
 	} {
 		v, err := builtin.Require(r, x.module)
 		if err != nil {
@@ -813,7 +813,7 @@ func (c *commons) setStreamTimeoutJS(call js.FunctionCall) (js.Value, error) {
 	}
 	if n, _ := msecs.ToNumber(); n == 0 {
 		if !callback.IsUndefined() {
-			if _, err := c.validateFunction.Call(js.Value{}, callback, c.str("callback")); err != nil {
+			if _, err := nutil.Validate(c.r, nutil.ValidateFunction, callback, c.str("callback")); err != nil {
 				return js.Value{}, err
 			}
 			if _, err := invoke(this, c.k.removeListener, c.str("timeout"), callback); err != nil {
@@ -849,7 +849,7 @@ func (c *commons) setStreamTimeoutJS(call js.FunctionCall) (js.Value, error) {
 		}
 	}
 	if !callback.IsUndefined() {
-		if _, err := c.validateFunction.Call(js.Value{}, callback, c.str("callback")); err != nil {
+		if _, err := nutil.Validate(c.r, nutil.ValidateFunction, callback, c.str("callback")); err != nil {
 			return js.Value{}, err
 		}
 		if _, err := invoke(this, c.k.once, c.str("timeout"), callback); err != nil {

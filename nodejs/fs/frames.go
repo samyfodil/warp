@@ -1,10 +1,9 @@
 package fs
 
 import (
-	stderrors "errors"
+	"errors"
 
 	"github.com/samyfodil/warp/js"
-	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
@@ -161,7 +160,7 @@ func (a *api) callsIn(sites []fsite, cb js.Value, args []js.Value) error {
 // Error.stackTraceLimit is 0.
 func (a *api) hide(err error) error {
 	var ex *js.Exception
-	if !stderrors.As(err, &ex) {
+	if !errors.As(err, &ex) {
 		return err
 	}
 	limit, gerr := goutil.Global(a.r, "Error", "stackTraceLimit")
@@ -178,7 +177,7 @@ func (a *api) hide(err error) error {
 }
 
 // recapture is ErrorCaptureStackTrace(e[, fn]): e's stack taken again, from here (or below fn's
-// frame), under the header node renders.
+// frame).
 func (a *api) recapture(e js.Value, fn ...js.Value) error {
 	if a.captureStackTrace.IsUndefined() {
 		prim, err := builtin.Primordials(a.r)
@@ -191,10 +190,8 @@ func (a *api) recapture(e js.Value, fn ...js.Value) error {
 		}
 		a.captureStackTrace = capture.Keep()
 	}
-	if _, err := a.captureStackTrace.Call(js.Value{}, append([]js.Value{e}, fn...)...); err != nil {
-		return err
-	}
-	return errors.Restack(a.r, e)
+	_, err := a.captureStackTrace.Call(js.Value{}, append([]js.Value{e}, fn...)...)
+	return err
 }
 
 // awaited is an async function of node's fs/promises at an await: "at async <this>.<name> (site)" in

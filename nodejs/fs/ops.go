@@ -448,16 +448,71 @@ type rootMissing struct {
 
 func (e rootMissing) Unwrap() error { return e.error }
 
+// realpathCache is the cache realpathSync takes as options[realpathCacheKey]: a path known real
+// maps to itself, a link to the path it resolves to. A Map is read and written as V8's Map::Get and
+// Map::Set do (node's own cache is a SafeMap, whose get and set are Map's), another object through
+// its get and set methods, as node's cache?.get and cache?.set call them.
+type realpathCache struct {
+	r *js.Runtime
+	v js.Value
+}
+
+// cacheFailure is a walk stopped by what its cache's get or set threw.
+type cacheFailure struct{ err error }
+
+func (e cacheFailure) Error() string { return e.err.Error() }
+func (e cacheFailure) Unwrap() error { return e.err }
+
+// get is cache.get(p).
+func (c *realpathCache) get(p string) (js.Value, error) {
+	k, err := c.r.ToValue(p)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if c.v.IsMap() {
+		return c.v.MapGet(k)
+	}
+	return c.call("get", k)
+}
+
+// set is cache.set(k, v).
+func (c *realpathCache) set(k, v string) error {
+	kv, err := c.r.ToValue(k)
+	if err != nil {
+		return err
+	}
+	vv, err := c.r.ToValue(v)
+	if err != nil {
+		return err
+	}
+	if c.v.IsMap() {
+		return c.v.MapSet(kv, vv)
+	}
+	_, err = c.call("set", kv, vv)
+	return err
+}
+
+func (c *realpathCache) call(name string, args ...js.Value) (js.Value, error) {
+	fn, err := c.v.Get(name)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return c.r.Call(fn, c.v, args...)
+}
+
 // realpathWalk is node's realpathSync and realpath in JS, of absolute path p: each prefix lstat'ed
 // (and each Windows root), a link stat'ed and read once (by dev and ino, but on Windows) and the
 // path resolved again from its root through the link. A failure is that call's, of that prefix.
-func (b *binding) realpathWalk(p string) (realpathEnd, error) {
+// With a cache (realpathSync's), a prefix it maps to itself is real and a link it maps is resolved
+// without a call; the walk adds each prefix it finds real, each link it reads, and p's real path.
+func (b *binding) realpathWalk(p string, cache *realpathCache) (realpathEnd, error) {
 	win := runtime.GOOS == "windows"
 	type linkID struct{ dev, ino int64 }
 	seen := map[linkID]string{}
 	known := map[string]bool{}
 	var end realpathEnd
 	var mode int64 // the last link's stat mode, node's statValues
+	original := p
 	current := splitRoot(p)
 	base, pos := current, len(current)
 	if win {
@@ -478,7 +533,15 @@ func (b *binding) realpathWalk(p string) (realpathEnd, error) {
 			base = previous + p[pos:i]
 			pos = i + 1
 		}
-		if known[base] {
+		hard := known[base]
+		if !hard && cache != nil {
+			v, err := cache.get(base)
+			if err != nil {
+				return end, cacheFailure{err}
+			}
+			hard = v.IsString() && v.String() == base
+		}
+		if hard {
 			if t := mode & sIFMT; t == sIFIFO || t == sIFSOCK {
 				end.fifo = true
 				break
@@ -486,33 +549,54 @@ func (b *binding) realpathWalk(p string) (realpathEnd, error) {
 			end.root = 0
 			continue
 		}
-		st, err := b.statPath(base, true)
-		if err != nil {
-			return end, wrap(err, "lstat", base)
-		}
-		if st[1]&sIFMT != sIFLNK {
-			known[base] = true
-			end.root = 0
-			continue
-		}
-		id := linkID{st[0], st[7]}
-		target, ok := seen[id]
-		if win || !ok {
-			lst, err := b.statPath(base, false)
+		var resolved string
+		if cache != nil {
+			v, err := cache.get(base)
 			if err != nil {
-				return end, wrap(err, "stat", base)
+				return end, cacheFailure{err}
 			}
-			mode = lst[1]
-			if target, err = b.readlinkPath(base); err != nil {
-				return end, wrap(err, "readlink", base)
+			if v.ToBoolean() {
+				resolved = v.String()
 			}
 		}
-		if !win {
-			seen[id] = target
-		}
-		resolved, err := b.resolveLink(previous, target)
-		if err != nil {
-			return end, wrap(err, "lstat", base)
+		if resolved == "" {
+			st, err := b.statPath(base, true)
+			if err != nil {
+				return end, wrap(err, "lstat", base)
+			}
+			if st[1]&sIFMT != sIFLNK {
+				known[base] = true
+				if cache != nil {
+					if err := cache.set(base, base); err != nil {
+						return end, cacheFailure{err}
+					}
+				}
+				end.root = 0
+				continue
+			}
+			id := linkID{st[0], st[7]}
+			target, ok := seen[id]
+			if win || !ok {
+				lst, err := b.statPath(base, false)
+				if err != nil {
+					return end, wrap(err, "stat", base)
+				}
+				mode = lst[1]
+				if target, err = b.readlinkPath(base); err != nil {
+					return end, wrap(err, "readlink", base)
+				}
+			}
+			if resolved, err = b.resolveLink(previous, target); err != nil {
+				return end, wrap(err, "lstat", base)
+			}
+			if cache != nil {
+				if err := cache.set(base, resolved); err != nil {
+					return end, cacheFailure{err}
+				}
+			}
+			if !win {
+				seen[id] = target
+			}
 		}
 		p = filepath.Join(resolved, p[pos:])
 		current = splitRoot(p)
@@ -524,6 +608,11 @@ func (b *binding) realpathWalk(p string) (realpathEnd, error) {
 			}
 			known[base] = true
 			end.root = rootLink
+		}
+	}
+	if cache != nil {
+		if err := cache.set(original, p); err != nil {
+			return end, cacheFailure{err}
 		}
 	}
 	end.path = p
@@ -1065,17 +1154,22 @@ var ops = map[string]op{
 		src, dest, mode := call.str(0), call.str(1), call.num(2)
 		return func() (any, error) { return nil, wrap2(b.copyFile(src, dest, mode), "copyfile", src, dest) }
 	}},
-	// realpath(path, native): the native one is realpath(3) of the whole path, a string; the other
-	// is the walk of node's realpath in JS (realpathWalk).
-	"realpath": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+	// realpath(path, native[, cache]): the native one is realpath(3) of the whole path, a string; the
+	// other is the walk of node's realpath in JS (realpathWalk), with realpathSync's cache when run in
+	// place.
+	"realpath": {2, func(b *binding, call *callArgs, async bool) func() (any, error) {
 		path, native := call.str(0), call.boolean(1)
+		var cache *realpathCache
+		if c := call.Argument(2); !async && !c.IsNullish() {
+			cache = &realpathCache{r: b.r, v: c}
+		}
 		return func() (any, error) {
 			abs, err := b.st.Abs(path)
 			if !native {
 				if err != nil {
 					return nil, wrap(err, "lstat", path)
 				}
-				return b.realpathWalk(abs)
+				return b.realpathWalk(abs, cache)
 			}
 			if err == nil {
 				abs, err = b.st.Host.Realpath(abs)

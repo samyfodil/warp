@@ -211,44 +211,30 @@ const (
 	hostTraitAnyElement
 )
 
-// returnThisFns are the builtins whose answer is their receiver.
-var returnThisFns []HostFunc
+// builtinTraits is the trait of each builtin that has one, by its code pointer: a host function's
+// is found with one lookup when it is made, as every host function a host makes is.
+var builtinTraits = map[uintptr]uint8{}
 
 func init() {
-	returnThisFns = []HostFunc{arrayGetSpeciesFn, mapGetSpeciesFn, setGetSpeciesFn, promiseGetSpeciesFn, regExpGetSpeciesFn,
+	for _, fn := range []HostFunc{arrayGetSpeciesFn, mapGetSpeciesFn, setGetSpeciesFn, promiseGetSpeciesFn, regExpGetSpeciesFn,
 		arrayBufferGetSpeciesFn, sharedArrayBufferGetSpeciesFn, typedArrayGetSpeciesFn, iteratorPrototypeIteratorFn,
-		asyncIteratorPrototypeAsyncIteratorFn}
+		asyncIteratorPrototypeAsyncIteratorFn} {
+		builtinTraits[reflect.ValueOf(fn).Pointer()] = hostTraitReturnThis
+	}
+	for _, t := range []struct {
+		fn    HostFunc
+		trait uint8
+	}{
+		{hostFuncCall, hostTraitCall}, {hostPromiseThen, hostTraitPromiseThen}, {mapPrototypeSetFn, hostTraitMapSet},
+		{setPrototypeAddFn, hostTraitSetAdd}, {hostPromiseResolveStatic, hostTraitPromiseResolve},
+		{hostResolveCapability, hostTraitResolveCapability}, {hostRejectCapability, hostTraitRejectCapability},
+		{hostAggElement, hostTraitAggElement}, {hostAnyElement, hostTraitAnyElement},
+	} {
+		builtinTraits[reflect.ValueOf(t.fn).Pointer()] = t.trait
+	}
 }
 
-func hostTraitOf(fn HostFunc) uint8 {
-	p := reflect.ValueOf(fn).Pointer()
-	for _, r := range returnThisFns {
-		if p == reflect.ValueOf(r).Pointer() {
-			return hostTraitReturnThis
-		}
-	}
-	switch p {
-	case reflect.ValueOf(hostFuncCall).Pointer():
-		return hostTraitCall
-	case reflect.ValueOf(hostPromiseThen).Pointer():
-		return hostTraitPromiseThen
-	case reflect.ValueOf(mapPrototypeSetFn).Pointer():
-		return hostTraitMapSet
-	case reflect.ValueOf(setPrototypeAddFn).Pointer():
-		return hostTraitSetAdd
-	case reflect.ValueOf(hostPromiseResolveStatic).Pointer():
-		return hostTraitPromiseResolve
-	case reflect.ValueOf(hostResolveCapability).Pointer():
-		return hostTraitResolveCapability
-	case reflect.ValueOf(hostRejectCapability).Pointer():
-		return hostTraitRejectCapability
-	case reflect.ValueOf(hostAggElement).Pointer():
-		return hostTraitAggElement
-	case reflect.ValueOf(hostAnyElement).Pointer():
-		return hostTraitAnyElement
-	}
-	return hostTraitNone
-}
+func hostTraitOf(fn HostFunc) uint8 { return builtinTraits[reflect.ValueOf(fn).Pointer()] }
 
 // hostTrait is fn's host trait, hostTraitNone for anything but a host function.
 func (vm *VM) hostTrait(fn value.Value) uint8 {
@@ -1763,6 +1749,78 @@ func (vm *VM) GetPropertyCached(obj value.Value, keyRef uint32, c *PropCache) (v
 		return v, err
 	}
 	return vm.readMember(obj, objRef, keyRef)
+}
+
+// DataPropertyCached is [[Get]] of keyRef, a name PlainPropKey accepts, on obj with no code run, V8's
+// JSReceiver::GetDataProperty, and with GetPropertyCached's caches: the value of the data property
+// the walk up obj's prototype chain finds first. ok is false where the read would not be that: the
+// walk meets a proxy or a deferred namespace, finds an accessor or a binding not yet initialized, or
+// finds nothing.
+func (vm *VM) DataPropertyCached(obj value.Value, keyRef uint32, c *PropCache) (value.Value, bool) {
+	if !obj.IsObjectLike() || vm.anyDeferredNs {
+		return value.Undefined, false
+	}
+	objRef := obj.Ref()
+	if in := vm.objInternal(objRef); in != 0 && vm.mem.Cell(mem.Ref(in)).Tag == value.TagProxy {
+		return value.Undefined, false
+	}
+	if cell, eOff, ok := vm.slotEntry(objRef, c.idx); ok {
+		if v, ok := vm.cachedData(cell, eOff, keyRef); ok {
+			return v, true
+		}
+	}
+	if !vm.absentFor(c, objRef) {
+		cell, eOff, flags, found := vm.ownEntry(objRef, keyRef)
+		if found {
+			if flags&(value.PropAccessor|value.PropDeleted) != 0 {
+				return value.Undefined, false
+			}
+			c.idx = vm.entrySlot(objRef, cell, eOff)
+			return vm.dataEntry(cell, eOff)
+		}
+		vm.noteAbsent(c, objRef)
+	}
+	start := vm.readU32(objRef, value.ObjProtoOff)
+	if start == 0 {
+		return value.Undefined, false
+	}
+	if e := vm.chainSlot(start, keyRef); e != nil {
+		if e.holder == 0 {
+			return value.Undefined, false
+		}
+		if e.idx < vm.readU32(e.holder, value.ObjCountOff) {
+			cell, off := vm.heap.EntryAt(e.holder, e.idx)
+			flags := vm.readU32(cell, off+value.PropFlagsOff)
+			if vm.readU32(cell, off+value.PropNameOff) == keyRef && flags&(value.PropDeleted|value.PropPrivate) == 0 {
+				if flags&value.PropAccessor != 0 {
+					return value.Undefined, false
+				}
+				return vm.dataEntry(cell, off)
+			}
+		}
+	}
+	for o := start; o != 0; o = vm.readU32(o, value.ObjProtoOff) {
+		if in := vm.objInternal(o); in != 0 && vm.mem.Cell(mem.Ref(in)).Tag == value.TagProxy {
+			return value.Undefined, false
+		}
+		cell, off, flags, found := vm.ownEntry(o, keyRef)
+		if !found {
+			continue
+		}
+		vm.chainFill(start, o, keyRef, cell, off)
+		if flags&value.PropAccessor != 0 {
+			return value.Undefined, false
+		}
+		return vm.dataEntry(cell, off)
+	}
+	vm.chainFill(start, 0, keyRef, 0, 0)
+	return value.Undefined, false
+}
+
+// dataEntry is a data entry's value, ok false for a namespace's binding not yet initialized.
+func (vm *VM) dataEntry(cell uint32, off int) (value.Value, bool) {
+	v := vm.entryValue(cell, off)
+	return v, !v.IsMissing()
 }
 
 // entriesAnswer is whether an object with internal cell in has its own properties of the keys

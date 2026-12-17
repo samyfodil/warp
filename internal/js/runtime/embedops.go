@@ -1,9 +1,11 @@
 package runtime
 
 import (
+	"errors"
 	"math/big"
 	"slices"
 
+	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -126,6 +128,33 @@ func (vm *VM) ObjectCreate(proto value.Value) (value.Value, error) {
 	return hostObjectCreate(vm, value.Undefined, []value.Value{proto})
 }
 
+// SetFunctionMeta gives the function f its own length and then its name, both configurable only, as
+// V8's Function::New gives them from the function's SharedFunctionInfo.
+func (vm *VM) SetFunctionMeta(f, name value.Value, length float64) error {
+	if err := vm.setFuncLength(f.Ref(), length); err != nil {
+		return err
+	}
+	return vm.defineOwnProp(f.Ref(), vm.nameKeyRef(), name, value.PropConfigurable)
+}
+
+// SetFunctionLength is SetFunctionLength(f, length): f's own length, configurable only.
+func (vm *VM) SetFunctionLength(f value.Value, length float64) error {
+	return vm.setFuncLength(f.Ref(), length)
+}
+
+// MakeConstructor is MakeConstructor(f): f's own prototype, writable only, an ordinary object of the
+// current realm whose own constructor, writable and configurable, is f.
+func (vm *VM) MakeConstructor(f value.Value) error {
+	proto, err := vm.ObjectCreate(value.Undefined)
+	if err != nil {
+		return err
+	}
+	if err := vm.defineOwnProp(proto.Ref(), vm.ctorKeyRef(), f, value.PropWritable|value.PropConfigurable); err != nil {
+		return err
+	}
+	return vm.defineOwnProp(f.Ref(), vm.protoKeyRef(), proto, value.PropWritable)
+}
+
 // ObjectNewWith is V8's Object::New(isolate, prototype_or_null, names, values, length): an object of
 // proto (an object or null, undefined for the current realm's %Object.prototype%) born with room for
 // len(keys) properties, keys[i] holding vals[i] as an enumerable, configurable and writable data
@@ -210,6 +239,31 @@ func (vm *VM) DefineOwnProperty(o, key value.Value, d PropertyDescriptor) error 
 // IsArray is Array.isArray(v): a proxy answers for its target, and a revoked one throws.
 func (vm *VM) IsArray(v value.Value) (bool, error) { return vm.isArray(v) }
 
+// HasOwnPropertyQuiet is Object.prototype.hasOwnProperty.call(o, key) where answering runs no code
+// and throws nothing (V8's JSReceiver::HasOwnProperty of a JSObject): o an object that is no proxy
+// and no module namespace, key a symbol or a string. ok is false for any other.
+func (vm *VM) HasOwnPropertyQuiet(o, key value.Value) (has, ok bool) {
+	if !o.IsObjectLike() {
+		return false, false
+	}
+	ref := o.Ref()
+	if _, _, proxy := vm.proxyParts(ref); proxy {
+		return false, false
+	}
+	if vm.readU32(ref, value.ObjFlagsOff)&(value.ObjModuleNamespace|value.ObjDeferredNamespace) != 0 {
+		return false, false
+	}
+	if key.IsSymbol() {
+		_, _, _, found := vm.ownEntry(ref, key.Ref())
+		return found, true
+	}
+	keyRef, name, ok := vm.internedHasKey(key)
+	if !ok {
+		return false, false
+	}
+	return vm.hasOwnPropRef(ref, keyRef, name), true
+}
+
 // IsArrayBufferView is ArrayBuffer.isView(v) (V8's Value::IsArrayBufferView).
 func (vm *VM) IsArrayBufferView(v value.Value) bool {
 	res, err := arrayBufferIsViewFn(vm, value.Undefined, []value.Value{v})
@@ -235,6 +289,12 @@ func (vm *VM) ToPrimitive(v value.Value) (value.Value, error) {
 // ToNumeric is ToNumeric(v) (V8's Value::ToNumeric): a BigInt stays one, anything else is
 // ToNumber(v). A Symbol throws, as an object's conversion may.
 func (vm *VM) ToNumeric(v value.Value) (value.Value, error) { return vm.toNumeric(v) }
+
+// LessThan is a < b (V8's Object::LessThan).
+func (vm *VM) LessThan(a, b value.Value) (bool, error) { return vm.relational(bytecode.OpLt, a, b) }
+
+// GreaterThan is a > b (V8's Object::GreaterThan).
+func (vm *VM) GreaterThan(a, b value.Value) (bool, error) { return vm.relational(bytecode.OpGt, a, b) }
 
 // DescriptiveString is String(v): a Symbol is "Symbol(desc)", anything else its ToString.
 func (vm *VM) DescriptiveString(v value.Value) (string, error) {
@@ -312,7 +372,11 @@ func (vm *VM) Construct(ctor value.Value, args []value.Value, newTarget value.Va
 	if !vm.isConstructor(newTarget) {
 		return value.Undefined, vm.notConstructor(newTarget)
 	}
-	return vm.construct(ctor, args, newTarget)
+	res, err := vm.construct(ctor, args, newTarget)
+	if err != nil {
+		return res, err
+	}
+	return res, vm.constructedFor(res, ctor, newTarget)
 }
 
 // GlobalLexical reads the script-level let, const or class binding name: bound is false when there is
@@ -382,11 +446,18 @@ func (vm *VM) ForOfMoving(v value.Value, atIter, atNext, atClose uint32, fn func
 		}
 		if err := fn(x); err != nil {
 			vm.moveHostFrameTo(atClose)
+			if errors.Is(err, ErrBreak) {
+				return vm.iterClose(iter)
+			}
 			vm.iterCloseThrowCompletion(iter)
 			return err
 		}
 	}
 }
+
+// ErrBreak, returned by a ForOf callback, ends the loop as `break` does: the iterator is closed with
+// a normal completion, so a throw from its return() propagates.
+var ErrBreak = errors.New("break")
 
 // moveHostFrameTo is MoveHostFrame for a site that is not zero.
 func (vm *VM) moveHostFrameTo(site uint32) {
@@ -503,6 +574,32 @@ func (vm *VM) OwnPropertyNames(o value.Value, filter PropertyFilter, skipIndices
 		out = append(out, k)
 	}
 	return out, nil
+}
+
+// OwnPropertyDescriptor is V8's Object::GetOwnPropertyDescriptor: the complete descriptor object of
+// o's own property key (a proxy's from its getOwnPropertyDescriptor trap, checked against its
+// target), or undefined when o has none. key goes through ToPropertyKey.
+func (vm *VM) OwnPropertyDescriptor(o, key value.Value) (value.Value, error) {
+	if !o.IsObjectLike() {
+		return value.Undefined, vm.throwType("OwnPropertyDescriptor on a primitive")
+	}
+	keyRef, err := vm.propKeyOf(key)
+	if err != nil {
+		return value.Undefined, err
+	}
+	return vm.ownDescriptorResult(o.Ref(), keyRef)
+}
+
+// DescriptorFields reads a complete descriptor object OwnPropertyDescriptor made: its value, or its
+// get and set for an accessor, and its attributes.
+func (vm *VM) DescriptorFields(desc value.Value) (val, get, set value.Value, accessor, writable, enumerable, configurable bool) {
+	_, val = vm.descGet(desc, "value")
+	hasGet, g := vm.descGet(desc, "get")
+	hasSet, s := vm.descGet(desc, "set")
+	_, w := vm.descGet(desc, "writable")
+	_, e := vm.descGet(desc, "enumerable")
+	_, c := vm.descGet(desc, "configurable")
+	return val, g, s, hasGet || hasSet, vm.toBoolean(w), vm.toBoolean(e), vm.toBoolean(c)
 }
 
 // ordinaryOwnNames is OwnPropertyNames of an ordinary object (no internal cell, no namespace), whose

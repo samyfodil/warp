@@ -152,11 +152,7 @@ func validateID(r *js.Runtime, id js.Value, name string) error {
 }
 
 func unknownCredential(r *js.Runtime, kind string, id js.Value) error {
-	s, err := id.ToString()
-	if err != nil {
-		return err
-	}
-	return nerrors.Coded(r, "Error", "ERR_UNKNOWN_CREDENTIAL", kind+" identifier does not exist: "+s)
+	return nerrors.ThrowNew(r, "", "ERR_UNKNOWN_CREDENTIAL", kind, id)
 }
 
 func (p *proc) uidOf(id js.Value) (int, bool) {

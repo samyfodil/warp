@@ -146,6 +146,33 @@ const i5 = new CR0();
 i5.m = thrower;
 t('classRenamed', () => i5.m());
 
+// An object a constructor made for another new.target is named by its chain (V8's map of it is not
+// new_target_is_base): a derived class's instance, and Reflect.construct's.
+class Base0 {}
+class D0 extends Base0 { m() { throw new Error('x'); } }
+delete D0.prototype.constructor;
+t('derivedNoCtor', () => new D0().m());
+class D1 extends Base0 { m() { throw new Error('x'); } }
+Object.defineProperty(D1.prototype, 'constructor', { get() { return Base0; } });
+t('derivedCtorGetter', () => new D1().m());
+class N0 { m() { throw new Error('x'); } }
+delete N0.prototype.constructor;
+t('newTargetSelf', () => Reflect.construct(N0, [], N0).m());
+t('newTargetOther', () => Reflect.construct(Base0, [], N0).m());
+t('newTargetError', () => N0.prototype.m.call(Reflect.construct(Error, [], N0)));
+t('newTargetOtherProtoChanged', () => { const o = Reflect.construct(Base0, [], N0); Object.setPrototypeOf(o, N0.prototype); o.m(); });
+
+// A function whose prototype a script replaced before its first construct names what it makes, as
+// V8's initial map has the function as its constructor: a literal prototype and a null-prototype one.
+function RP() {}
+RP.prototype = { m() { throw new Error('x'); } };
+t('replacedProto', () => new RP().m());
+function RN() {}
+RN.prototype = Object.create(null);
+const i6 = new RN();
+i6.m = thrower;
+t('replacedNullProto', () => i6.m());
+
 const typeNames = (f) => {
   const p = Error.prepareStackTrace;
   Error.prepareStackTrace = (e, cs) => cs.slice(0, 2).map((c) => c.getTypeName() + '|' + c.getFunctionName() + '|' + c.getMethodName()).join(' < ');

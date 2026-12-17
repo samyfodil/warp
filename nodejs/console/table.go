@@ -6,6 +6,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
 // table is console.table (https://console.spec.whatwg.org/#table) as constructor.js lays it out:
@@ -16,7 +17,7 @@ func (s *state) table(call js.FunctionCall) (js.Value, error) {
 	this := call.This
 	data, properties := call.Argument(0), call.Argument(1)
 	if !properties.IsUndefined() {
-		if err := s.validate("validateArray", properties, s.val("properties")); err != nil {
+		if err := s.validate(nutil.ValidateArray, properties, s.val("properties")); err != nil {
 			return js.Value{}, err
 		}
 	}

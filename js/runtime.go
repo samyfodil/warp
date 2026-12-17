@@ -926,9 +926,10 @@ func (r *Runtime) rawSlice(args []Value) ([]value.Value, error) {
 // (file.js:3:9)\n    ...". The string conversion is the value's own (a toString override shows, as
 // in goja), so it can differ from the header of Stack().
 //
-// One made by Throw renders these on the first call of Error, Message or Stack, as V8 formats a stack
-// only when it is read: a host function's throw that JS catches never pays for them. Call them on the
-// runtime's goroutine, before Close.
+// One made by Throw, or by a JS throw that reaches Go, renders these on the first call of Error,
+// Message or Stack, as V8 formats a stack only when it is read: a throw that JS catches never pays for
+// them. Call them on the runtime's goroutine, before Close; after it, a JS throw's still has its
+// message.
 type Exception struct {
 	val    Value
 	msg    string
@@ -987,7 +988,10 @@ func (r *Runtime) convertErr(err error) error {
 		if werr != nil {
 			return werr
 		}
-		return r.exception(val)
+		// V8 formats a stack when it is first read, its frames' method names looked up on their
+		// receivers then: a throw that Go hands back to JS never pays for it. The message is kept now,
+		// for a caller that reads it after Close.
+		return &Exception{val: val, msg: r.describe(r.own(val)), lazy: r}
 	}
 	var ee *EngineError
 	if errors.As(err, &ee) {
@@ -2223,14 +2227,14 @@ func (r *Runtime) NewLentMethod(name string, length int, fn Func) (Value, error)
 
 // asMethod gives the host function f its length and makes `new` refuse it.
 func (r *Runtime) asMethod(f Value, length int) (Value, error) {
-	l, err := r.ToValue(length)
+	x, err := r.raw(f)
 	if err != nil {
 		return Value{}, err
 	}
-	if err := f.DefineDataProperty("length", l, false, false, true); err != nil {
+	if err := r.opErr(func() error { return r.vm.SetFunctionLength(x, float64(length)) }); err != nil {
 		return Value{}, err
 	}
-	r.vm.MarkNonConstructor(f.v)
+	r.vm.MarkNonConstructor(x)
 	return f, nil
 }
 
@@ -2270,24 +2274,11 @@ func (r *Runtime) newFunctionRaw(name string, fn Func) (value.Value, error) {
 
 // nameFunction gives the host function f an own length 0 and name, configurable only.
 func (r *Runtime) nameFunction(f value.Value, name string) error {
-	for _, p := range []struct {
-		key string
-		val func() (value.Value, error)
-	}{{"length", func() (value.Value, error) { return value.Number(0), nil }}, {"name", func() (value.Value, error) { return r.str(name) }}} {
-		k, err := r.str(p.key)
-		if err != nil {
-			return err
-		}
-		v, err := p.val()
-		if err != nil {
-			return err
-		}
-		if err := r.vm.DefineOwnProperty(f, k, jsruntime.PropertyDescriptor{Value: v, Configurable: true,
-			HasValue: true, HasConfigurable: true}); err != nil {
-			return err
-		}
+	n, err := r.str(name)
+	if err != nil {
+		return err
 	}
-	return nil
+	return r.vm.SetFunctionMeta(f, n, 0)
 }
 
 // makeConstructor names the host function f and gives it a prototype object whose constructor is f,
@@ -2308,23 +2299,29 @@ func (r *Runtime) makeConstructor(f value.Value, name string, noHandler bool) er
 			}
 		}
 	}
-	proto, err := r.vm.ObjectCreate(value.Undefined)
+	return r.vm.MakeConstructor(f)
+}
+
+// MakeConstructor gives the host function f the length and the prototype a function expression of
+// that length is born with: SetFunctionLength(f, length), then MakeConstructor(f), whose prototype is
+// an ordinary object with f as its constructor.
+func (r *Runtime) MakeConstructor(f Value, length int) error {
+	if r.faultErr != nil {
+		return r.faultErr
+	}
+	x, err := r.raw(f)
 	if err != nil {
 		return err
 	}
-	ck, err := r.str("constructor")
-	if err != nil {
-		return err
+	if !x.IsFunction() {
+		return r.ThrowTypeError("MakeConstructor: not a function")
 	}
-	if err := r.vm.DefineOwnProperty(proto, ck, jsruntime.PropertyDescriptor{Value: f, Writable: true, Configurable: true,
-		HasValue: true, HasWritable: true, HasConfigurable: true}); err != nil {
-		return err
-	}
-	pk, err := r.str("prototype")
-	if err != nil {
-		return err
-	}
-	return r.vm.DefineOwnProperty(f, pk, jsruntime.PropertyDescriptor{Value: proto, Writable: true, HasValue: true, HasWritable: true})
+	return r.opErr(func() error {
+		if err := r.vm.SetFunctionLength(x, float64(length)); err != nil {
+			return err
+		}
+		return r.vm.MakeConstructor(x)
+	})
 }
 
 // NewConstructor makes a constructor named name, a host function as V8's FunctionTemplate makes one:
@@ -2375,13 +2372,13 @@ func (r *Runtime) newConstructor(name string, fn Func, kind body) (Value, error)
 	case lentBody:
 		h = r.lentHostFunc(fn, true)
 	}
-	return r.newHostConstructor(name, h, noHandler)
+	return r.newHostConstructor(name, h, nil, noHandler)
 }
 
-// newHostConstructor makes h the constructor name.
-func (r *Runtime) newHostConstructor(name string, h jsruntime.HostFunc, noHandler bool) (Value, error) {
+// newHostConstructor makes h the constructor name, with fast its calls' fast variant when not nil.
+func (r *Runtime) newHostConstructor(name string, h jsruntime.HostFunc, fast jsruntime.FastHostFunc, noHandler bool) (Value, error) {
 	mark := r.vm.HostFuncCount()
-	f, err := r.vm.DefineHostFunc(h)
+	f, err := r.vm.DefineFastHostFunc(h, fast)
 	if err != nil {
 		return Value{}, r.convertErr(err)
 	}
@@ -2651,7 +2648,8 @@ func (r *Runtime) NoSideEffectsToString(v Value) string {
 }
 
 // StackFrame is one frame of the call stack: its function's name ("" for top-level and anonymous
-// code), its script's name, and its 1-based line and column (0 when unknown).
+// code), its script's name and id (V8's StackFrame::GetScriptId: a host frame site's script has one
+// too, shared by every site naming it), and its 1-based line and column (0 when unknown).
 type StackFrame = jsruntime.StackFrame
 
 // CurrentStack is the JS call stack now, innermost frame first, at most limit frames (V8's
@@ -2701,6 +2699,14 @@ func (r *Runtime) ConstructFrameSite(name, script string, line, column int) Fram
 // ._final, the function final.
 func (r *Runtime) MethodFrameSite(name, method, script string, line, column int) FrameSite {
 	return FrameSite{r.vm.HostMethodSite(name, method, script, line, column)}
+}
+
+// CalleeFrameSite is FrameSite for a function whose frames V8 names as it names a JS function's: by
+// the function itself, its "name" when a script set one to a string (node's timerify defines its
+// functions' "name" as "timerified f"). InFrameOf with that function as callee shows "name
+// (script:line:column)"; construct makes the frame "new name".
+func (r *Runtime) CalleeFrameSite(script string, line, column int, construct bool) FrameSite {
+	return FrameSite{r.vm.HostCalleeSite(script, line, column, construct)}
 }
 
 // InFrame runs fn as the host's own JS function would run at site with receiver this (the zero Value
@@ -3035,6 +3041,34 @@ func (r *Runtime) ToNumeric(v Value) (Value, error) {
 	return r.value(value.Number(r.vm.ToNumber(x))), nil
 }
 
+// LessThan is a < b, IsLessThan: both through ToPrimitive with the hint "number", a first; two
+// strings compare by their code units, anything else by numeric value, a BigInt by its own; a NaN
+// makes it false. A throw from a conversion is returned as its *Exception (V8's Object::LessThan).
+func (r *Runtime) LessThan(a, b Value) (bool, error) { return r.relational(a, b, r.vm.LessThan) }
+
+// GreaterThan is a > b, as LessThan is a < b, a converted first.
+func (r *Runtime) GreaterThan(a, b Value) (bool, error) { return r.relational(a, b, r.vm.GreaterThan) }
+
+func (r *Runtime) relational(a, b Value, op func(x, y value.Value) (bool, error)) (bool, error) {
+	if r.faultErr != nil {
+		return false, r.faultErr
+	}
+	x, err := r.raw(a)
+	if err != nil {
+		return false, err
+	}
+	y, err := r.raw(b)
+	if err != nil {
+		return false, err
+	}
+	var out bool
+	err = r.opErr(func() (err error) {
+		out, err = op(x, y)
+		return err
+	})
+	return out, err
+}
+
 // Iterate collects the values an iterable yields ([...v]).
 func (r *Runtime) Iterate(v Value) ([]Value, error) {
 	if r.faultErr != nil {
@@ -3050,6 +3084,11 @@ func (r *Runtime) Iterate(v Value) ([]Value, error) {
 	}
 	return r.arrayItems(arr.val())
 }
+
+// BreakLoop, returned by a ForOf or ForOfAt callback, ends the loop as `break` does: the iterator
+// is closed with a normal completion, so a throw from its return() propagates, and the loop returns
+// nil otherwise.
+var BreakLoop = jsruntime.ErrBreak
 
 // ForOf runs fn on each value an iterable yields, one after another as `for (const x of v)` does;
 // an error from fn stops the loop and closes the iterator.
@@ -3243,6 +3282,8 @@ func (r *Runtime) ToValue(x any) (Value, error) {
 		return Value{r: r, v: value.Bool(v)}, nil
 	case nil:
 		return Value{r: r, v: value.Null}, nil
+	case string:
+		return r.alloc(func() (Value, error) { return r.wrapErr(r.str(v)) })
 	}
 	r.maybeCollect()
 	return r.toValue(x)

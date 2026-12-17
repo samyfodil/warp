@@ -48,6 +48,15 @@ of Next and the plain server on .12, 3 rounds)
    registry, executionAsyncId and triggerAsyncId over the Go event loop.
 4. validators, errors, util (internal/validators, internal/errors, internal/util, util,
    debuglog): the error classes and codes node's other modules throw, the validators' messages.
+   The five files are 4.4K lines, and 60 to 73 of the lib files still loaded require each of
+   internal/errors, internal/util and internal/validators, so each module keeps node's exports
+   whole for them, and goes in its own sub-step: (a) internal/util (deprecate, promisify, once and
+   the rest of its 56 exports; Go modules call Deprecate as Go: AsyncResource.prototype.bind wraps
+   its accessor with it twice a bind), (b) internal/validators, (c) internal/errors (283 codes,
+   their classes made as node's makeNodeErrorWithCode makes them, the exception factories, the
+   stack helpers), (d) internal/util/debuglog, (e) util, internal/util/types and colors. A fixture
+   per module checks every export under node with --expose-internals (the test hands warp the
+   module), and the public API on top of it without.
 5. perf (perf/observe, performance, usertiming, resource_timing, histogram, utils).
 6. The rest, the largest first: util/inspect, the cjs and esm loaders, _tls_wrap and tls, readline,
    dgram, child_process, assert, worker and messaging, dns, cluster, v8, vm, source maps.
@@ -96,3 +105,190 @@ of Next and the plain server on .12, 3 rounds)
   rounds: the plain server -2.4% instructions a request (1.207M to 1.178M), the http client
   keepAlive -2.3% (1.654M to 1.617M), without -2.6% (2.870M to 2.796M); Next -1.6/-1.2/+0.9%
   instructions (24.34M to 24.19M), cycles -1.5/-0.6/+0.5%, `/` 200 with 4172 bytes on both.
+- Step 3 (12-15): async_hooks, internal/async_hooks, internal/promise_hooks and both
+  internal/async_local_storage modules are Go (nodejs/eventloop, 3.4K lines; the five JS files,
+  1,215 lines, deleted). The hook registry, the fields, id fields and id stack node shares with
+  async_wrap (js.Views, as step 2's), AsyncResource, executionAsyncResource and the promise hooks live
+  in Go; nextTick and queueMicrotask are async resources as node's are, each with its ids, its
+  context around the call and its destroy hook. A tick's context is pushed only once something can
+  see it (an id read, a hook, a nested context): the ticks queued since the last look get their ids
+  in a batch, read off the callback queue's length. queueMicrotask has a fast variant machine code
+  calls; its job is a raw method that runs the callback in the resource's frames without making the
+  resource, unless a before or after hook is on or AsyncResource's runInAsyncScope or emitDestroy was
+  replaced. Under it, in the runtime and js: `new Promise` runs the init promise hook as V8's
+  PromiseConstructor does; observers of a callback queue's calls and QueueJobWith; a View read in
+  place and as typed slices; a data property or a Map entry read without running code; the frames a
+  raw body enters; a constructor with a fast variant; a job queued from a fast variant. Two
+  node-recorded fixtures check it in both tiers: the module's surface, errors and frames
+  (async_hooks_api), and the ids, triggers and hooks of ticks and microtasks (async_hooks_ticks).
+  A/B against the commit before on .12, 3 rounds: the plain server +0.6% instructions a request
+  (1.181M to 1.188M), the http client keepAlive flat (1.622M to 1.623M), without +2.1% (2.772M to
+  2.830M); Next +1.05% (24.23M to 24.48M), `/` 200 with 4172 bytes on both. By operation (.12,
+  instructions an operation): getStore 840 to 1,490, AsyncLocalStorage.run 10.2K to 11.5K, nextTick
+  3.5K to 4.2K, queueMicrotask 2.6K to 6.4K (a job of a Go method that calls the callback back, where
+  it was the callback's own job). Next pays about 88K instructions a request in the context
+  bookkeeping's small helpers (47 pushes and 48 pops, 168 tick flushes a request) and about 50 more
+  API calls a request. The first follow-up (12-16) makes AsyncLocalStorage.run a raw method that
+  makes its frame with one construct (AsyncContextFrame's body with the class as new.target, not
+  `new` of a host constructor that constructs the Map in turn), and reads the embedder's Map and Set
+  lookups in place, not through the builtin's machine code: run 11.5K to 7.9K instructions (below
+  the 10.2K before the step), getStore 1,490 to 1,190; Next -0.3% (24.51M to 24.44M), cycles -0.7%.
+  The second (12-16) is for the rest, AsyncLocalStorage.snapshot() (twice a request, 83K
+  instructions before the step, 161K after): a host function's length, name and prototype are
+  appended with the engine's keys (Runtime.MakeConstructor for goutil's function expressions), not
+  defined through the generic path, which looked each key up five times; and bind's deprecation
+  message and code are made once. snapshot 161K to 108K, AsyncResource.prototype.bind 141K to 98K;
+  Next -0.44% (24.44M to 24.33M), cycles -2.0%. Left against the commit before the step, +0.4%:
+  queueMicrotask's job, a Go method calling the callback (about 54K a request; taking it back
+  needs the native job drain to run the callback in the resource's frames), nextTick (about 26K),
+  and util.deprecate, still node's JavaScript, which each bind calls twice (step 4).
+- Step 4a (12-16): internal/util is Go (nodejs/util, 2.7K lines; the JS file, 896 lines, deleted),
+  its 53 exports in node's order and shapes. The wrappers it makes a call (deprecate's,
+  promisify's function and callback, once, getLazy, cachedResult, createClassWrapper, the lazy
+  accessors) are instances of function templates (js.Runtime.NewConstructorTemplate, V8's
+  default) whose arena data holds their state, run in node's frames with their callee (a method
+  call names them "[as m]", captureStackTrace starts past them). bind and timers call deprecate as
+  Go (util.Deprecate). Under it: process.emitWarning had no frames, so the warnings it made had
+  none (captureStackTrace started past a frame that was not there); emitWarning,
+  createWarningObject, emitWarningSync and doEmitWarning run in node's frames now, and
+  internal/process/warning is a Go module. Two node-recorded fixtures in both tiers: every export
+  of internal/util, its warnings and frames (internal_util), and emitWarning's frames
+  (warning_frames). The port alone moved bind 96.3K to 88.9K instructions and Next not at all
+  (+0.01/+0.00/+0.19%): node's deprecate cost about 20K a call, not the 40K step 3 guessed, and
+  the Go one about 17K, a dozen js API operations at thousands of instructions each. A profile of
+  bind found what they paid for, all generic: every host function made compared its code pointer
+  with twenty builtins' through reflection to find its trait (about 1K a function; a table built
+  once now); a define or `in` with a Go string key allocated the string the engine then interned
+  (interned directly now); ToValue of a string went the generic conversion; and [[DefineOwnProperty]]
+  of a key the object lacks looked it up five times (once now, defineAbsent). deprecate reads
+  fn.prototype through an interned key. Against the commit before the step on .12: bind 97.1K to
+  80.1K (83.7K before step 3), snapshot 108.9K to 91.4K; Next -0.66/-0.20/+0.10% instructions
+  (24.36M to 24.30M), cycles -0.4/+1.4/+1.1%, `/` 200 with 4172 bytes on both. test262 the same
+  with and without defineAbsent (51,605 of 51,692 pass), but for one timeout under load of a RegExp
+  test that takes 7.7s alone in both builds.
+- Step 4b (12-16): internal/validators is Go (nodejs/util/validators.go, 1.5K lines; the JS file,
+  647 lines, deleted), its 35 exports in node's order and shapes: hideStackFrames' wrappedFn
+  (constructible, length 0, its arrow function as withoutStackTrace) for 24, a function
+  declaration's for five, and the six kValidateObject constants. A call that runs no code and throws
+  nothing is answered at once, in a fast variant machine code calls and first thing in the slow one;
+  any other runs the body as node's does, in node's frames (wrappedFn's at internal/errors 537:14
+  over the arrow function's, moved to the line and column of each call and conversion that can run
+  code or throw), and what it throws wrappedFn takes the stack of again from its caller after
+  reading Error.stackTraceLimit, as node's catch does. The errors are internal/errors'
+  HideStackFramesError classes. Go modules (net, http, console, the stream base, Web Crypto) call
+  util.Validate by the validator's id, not the JS function they looked up at load. Under it, all
+  generic: Error.captureStackTrace checks its target as V8 does (a primitive or any proxy is
+  invalid_argument with no trap run, a non-extensible target "Cannot define property stack, object
+  is not extensible" before a non-configurable stack's "Cannot redefine"), which the fixture found;
+  js has the relational operators (Runtime.LessThan and GreaterThan, V8's Object::LessThan), Raw's
+  null, boolean and array predicates, and Runtime.HasOwnProperty where answering runs no code.
+  internal/util's normalizeEncoding runs an encoding that is not a string in its and slowCases'
+  frames. One node-recorded fixture (validators) checks every export's shape, what each accepts,
+  returns and throws, the conversions they run and their frames, in both tiers. A/B against step 4a
+  on .12, 3 rounds: the plain server flat (+0.1% instructions a request, 1.187M to 1.188M), the
+  http client keepAlive -0.7% (1.633M to 1.622M), without -0.5% (2.812M to 2.797M); Next first
+  +0.50% (24.30M to 24.42M): a census found 24 validateInternalField calls a request
+  (performance's brand checks) running the body in its frames, where node's JIT inlines the check.
+  Answered at once now (the own property found through HasOwnProperty), Next is -0.38% (24.33M to
+  24.24M, -0.26/-0.34/-0.53%), cycles +0.2%, `/` 200 with 4172 bytes on both: 47 validator calls a
+  request, 46 from machine code, none through a body.
+- Step 4c (12-16): internal/errors is Go (nodejs/util/errors*.go; the JS file, 1.9K lines,
+  deleted), its 31 exports in node's order and shapes: the 284 codes of node's E table, each class
+  made as makeNodeErrorWithCode makes it the first time codes[CODE] is read; the 39 message
+  functions, run in node's frames at the line and column of each conversion, get and call that can
+  run code or throw; SystemError and the exception helpers (UVException, ErrnoException,
+  DNSException, AbortError, ...); the stack-trace callbacks and hideStackFrames. Go modules throw
+  internal/errors' own classes: a code in node's table is an instance of its class, made with
+  node's arguments or with the message the module formatted preset, and a code the table lacks has
+  node's C++ shape (the realm's error with a code property), as the binding sites that emulate C++
+  make it. The fake toString, FixStack, Restack and the goja-era argument helpers are gone. Under
+  it, generic: a method call's receiver is named by its prototype chain when its constructor was not
+  its new.target (a derived class's instance, Reflect.construct for another new.target), as V8 names
+  it. One node-recorded fixture (internal_errors) checks every export, every code's class and message
+  under each argument count, and the frames of every conversion, in both tiers. A/B against step 4b
+  on .12, 3 rounds: Next flat (+0.05% instructions a request, 24.28M to 24.30M:
+  +0.25/-0.08/-0.01%), cycles +0.8% (+1.7/+1.5/-0.7%, the box's noise), `/` 200 with 4172 bytes on
+  both.
+- Step 4d (12-16): internal/util/debuglog is Go (nodejs/util/debuglog.go; the JS file, 524 lines,
+  deleted), its ten exports in node's order and shapes, NODE_DEBUG read as it loads. debuglog's
+  logger is an arrow function with an enabled getter whose first call settles the section's debug
+  function, as node's does; debug writes through colors' shouldColorize, inspect's
+  formatWithOptions and process.stderr.write, each read off process at the call; formatTime
+  converts what is no number where node's operators do; the timers call their store, hrtime and
+  emitWarning as node's code does. console's own copy of formatTime is gone: it calls debuglog's.
+  Under it, generic: a member past a call or `?.` sits at its dot, a parenthesized optional chain
+  is "(intermediate value)", and a method call fails at V8's position with V8's message. One
+  node-recorded fixture (internal_debuglog) checks every export, the patterns, loggers, timers,
+  their output, warnings and frames, in both tiers. A/B against step 4c on .12, 3 rounds (the box
+  at load 9): Next +0.42% instructions a request (24.32M to 24.43M: +0.15/+0.88/+0.24%), cycles
+  -1.2% (-2.1/-0.9/-0.7%), `/` 200 with 4172 bytes on both.
+- Step 4e (12-16): util, internal/util/types, internal/util/colors, internal/util/parse_args,
+  internal/util/diff and internal/assert/myers_diff are Go (nodejs/util; lib/util.js, util/types.js,
+  colors.js, the parse_args files, diff.js and myers_diff.js deleted: nodejs/util embeds no JS). The
+  util module's exports are node's, in node's order and shapes, parseArgs, TextDecoder,
+  TextEncoder, MIMEType, MIMEParams and diff as node's lazy properties (builtin
+  DefineLazyProperties); each function runs in node's frames at the line and column of each
+  conversion, get and call that can run code or throw. types' predicates answer from the value's
+  kind, isKeyObject and isCryptoKey as crypto's keys.js does. The util binding gained getCallSites
+  (node_util.cc's, from Runtime.CurrentStack). Under it, generic: a stack frame carries its script's
+  id (V8's GetScriptId; a host frame's script has one too), Array.isArray folded to its predicate
+  makes the real call over a proxy so its frame shows on a revoked one's throw, and
+  internal/streams/utils' stream-kind predicates run in node's frames (isNodeStream read `on` before
+  `write`, node's order is the other). TextEncoder and TextDecoder define decode and encode before
+  their attributes and their toStringTag last, as node's prototypes have them. Fixtures
+  util_module, internal_util_types, internal_util_colors, internal_util_parse_args,
+  internal_util_diff and utils_frames are node-recorded, run in both tiers. One deviation stays: myers_diff over an input whose length
+  is no number (a proxy of an array reaching util.diff) runs numerically where node's `+`
+  concatenates. A/B against step 4d on .12, 3 rounds (load 6 to 8): Next +0.36% instructions a
+  request (24.40M to 24.49M: +0.67/-0.15/+0.58%), cycles +1.1%, `/` 200 with 4172 bytes on both.
+- Step 5 (12-16): node's perf files are Go, in the new nodejs/perf package, in three sub-steps.
+  (a) internal/perf/utils, performance_entry and observe: PerformanceEntry, PerformanceNodeEntry,
+  PerformanceObserver and PerformanceObserverEntryList with node's shapes, errors and frames; an
+  observer's #private fields are internal fields, kObservers, kPending, the timeline buffers and
+  the warned entry types the module's Go state, the observer counts written in the binding's
+  Uint32Array as node's are. A dispatch looks up takeRecords, [kDispatch] and [kMaybeBuffer] on the
+  observer as node does and runs Go when it finds the module's own. (b) perf_hooks,
+  internal/perf/performance, usertiming and nodetiming: Performance, PerformanceMark,
+  PerformanceMeasure and PerformanceNodeTiming; performance.now() is a fast method, which machine
+  code calls without a Go transition once `this` has the brand (Next calls it about 24 times a
+  request). (c) internal/histogram, event_loop_delay, event_loop_utilization, timerify and
+  resource_timing (922 lines of JS deleted): a histogram's state stays the binding's handle; a
+  timerified function is one of a constructor template whose data holds fn, the histogram and the
+  function, its frames named by the function ("timerified f", Runtime.CalleeFrameSite); the
+  utilization's arithmetic goes through goutil's operators (Mul and Div added), so strings, BigInts
+  and mixes throw where node's do. Under it, generic: a JS throw reaching Go renders its stack when
+  first read (5adbd5c0e), a function's prototype object is named by its chain (666255974), the
+  performance binding's now is a method (105320180), and goutil.Destructure words a pattern's
+  TypeError as V8 does. Fixtures perf_observe, perf_timing and perf_rest are node-recorded, run in
+  both tiers. A/B on .12, 3 rounds each, `/` 200 with 4172 bytes throughout: (a) against step 4e,
+  Next -0.1% instructions a request (24.44M to 24.42M), cycles -1.0%; (b) against (a), -0.3%
+  (24.50M to 24.42M), cycles -0.1%; (c) against (b), -0.13% (24.48M to 24.45M:
+  +0.14/+0.24/-0.77%), cycles -0.6% (-1.0/-0.1/-0.7%).
+- Step 6, in progress (12-16). (a) internal/util/inspect (2,494 lines) is Go in nodejs/util:
+  inspect, format and formatWithOptions and the rest of its exports, every place node runs a
+  caller's code (options' getters, custom inspectors, stylize, constructor names, getters,
+  @@toStringTag, iterators, proxy traps through the real primordials, errors' fields and stacks)
+  in node's order and frames; output built as Go strings. Under it, generic: an own property's
+  descriptor and ForOf's BreakLoop in the js API, V8's TypeError for a sort comparator that is no
+  function, and a prototype given a function before its first construct naming its instances as
+  V8's initial map does. Deviations: a custom inspector or stylize gets a snapshot of the context;
+  a patched Array.prototype method is not seen by the few loops node writes with plain array
+  methods; getStringWidth of a non-string with a positive length throws without calling its
+  charCodeAt. Fixture internal_inspect, node-recorded, both tiers. path and internal/url throw in
+  node's frames (path's validate calls, fileURLToPath and its helpers).
+  (b) The module loaders, in a new package, nodejs/modules: package_json_reader (its seven exports
+  reading through the modules binding, the binding namespacing a package.json's path on Windows
+  as node's ToNamespacedPath does), helpers (makeRequireFunction's require, resolve and
+  resolve.paths from function templates whose data is the module; getBuiltinModule one function
+  per runtime, process.getBuiltinModule helpers' own; toRealPath through node's realpath cache,
+  which fs.realpathSync now takes under realpathCacheKey), typescript (warp is a build without
+  amaro: past the validation assertTypeScript throws ERR_NO_TYPESCRIPT; internal/util reads
+  noCrypto and noTypeScript once, as node does) and customization_hooks (module.registerHooks'
+  ModuleHooks, the resolve and load chains, their validation and the buffer decoding; the hook
+  lists stay the JS arrays the loaders read). 1,388 lines of JS deleted. Fixtures
+  package_json_reader, helpers, typescript, customization_hooks (node-recorded, under
+  --expose-internals, with Windows and darwin recordings where paths or the platform show) and
+  register_hooks (module.registerHooks through require). Left in (b): cjs/loader and run_main,
+  the ESM loader's files, lexer.js for cjslexer.go.
+  Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
+  domain, http2, inspector, repl, sys, trace_events, wasi, node:test, node:sqlite and node:sea.

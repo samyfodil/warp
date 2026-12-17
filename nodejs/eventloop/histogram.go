@@ -325,6 +325,9 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 		if err != nil {
 			return nil, err
 		}
+		if err := goutil.DropConstructor(p); err != nil {
+			return nil, err
+		}
 		c := &histogramClass{proto: p.Keep()}
 		for _, m := range own {
 			f, err := r.NewScopedFunction(m.name, m.fn)

@@ -10,6 +10,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodeutil"
 	"github.com/samyfodil/warp/nodejs/require"
+	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
 const ModuleName = "console"
@@ -45,9 +46,9 @@ type state struct {
 	noop, errorHandler, lazyGet, lazySet, consoleCall js.Value
 	colorOpts, noColorOpts                            js.Value
 
-	bind, unshift, apply, repeat, slice, toFixed, padStart js.Value
-	objectKeys, objectValues, ownKeys, hasOwn, isArray     js.Value
-	getOwnPropertyDescriptor, arrayFrom, toStringTag       js.Value
+	bind, unshift, apply, repeat, slice                js.Value
+	objectKeys, objectValues, ownKeys, hasOwn, isArray js.Value
+	getOwnPropertyDescriptor, arrayFrom, toStringTag   js.Value
 
 	mods map[string]js.Value
 }
@@ -120,8 +121,6 @@ func (s *state) init() error {
 		{&s.getOwnPropertyDescriptor, []string{"Reflect", "getOwnPropertyDescriptor"}},
 		{&s.repeat, []string{"String", "prototype", "repeat"}},
 		{&s.slice, []string{"String", "prototype", "slice"}},
-		{&s.padStart, []string{"String", "prototype", "padStart"}},
-		{&s.toFixed, []string{"Number", "prototype", "toFixed"}},
 		{&s.objectKeys, []string{"Object", "keys"}},
 		{&s.objectValues, []string{"Object", "values"}},
 		{&s.hasOwn, []string{"Object", "hasOwn"}},
@@ -218,13 +217,9 @@ func (s *state) throwCode(code string, args ...js.Value) error {
 	return s.r.Throw(e)
 }
 
-// validate calls node's validator name from internal/validators.
-func (s *state) validate(name string, args ...js.Value) error {
-	f, err := s.fn("internal/validators", name)
-	if err != nil {
-		return err
-	}
-	_, err = f.Call(js.Value{}, args...)
+// validate calls internal/validators' v.
+func (s *state) validate(v nutil.Validator, args ...js.Value) error {
+	_, err := nutil.Validate(s.r, v, args...)
 	return err
 }
 
@@ -400,16 +395,16 @@ func (s *state) construct(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := s.validate("validateOneOf", colorMode, s.val("colorMode"), oneOf); err != nil {
+	if err := s.validate(nutil.ValidateOneOf, colorMode, s.val("colorMode"), oneOf); err != nil {
 		return js.Value{}, err
 	}
 	if g := opt["groupIndentation"]; !g.IsUndefined() {
-		if err := s.validate("validateInteger", g, s.val("groupIndentation"), s.val(0), s.val(maxGroupIndentation)); err != nil {
+		if err := s.validate(nutil.ValidateInteger, g, s.val("groupIndentation"), s.val(0), s.val(maxGroupIndentation)); err != nil {
 			return js.Value{}, err
 		}
 	}
 	if io := opt["inspectOptions"]; !io.IsUndefined() {
-		if err := s.validate("validateObject", io, s.val("options.inspectOptions")); err != nil {
+		if err := s.validate(nutil.ValidateObject, io, s.val("options.inspectOptions")); err != nil {
 			return js.Value{}, err
 		}
 		colors, err := io.Get("colors")
@@ -986,96 +981,13 @@ func (s *state) timeLogImpl(this js.Value, label string, lv js.Value, implementa
 	}
 	a, _ := sec.ToNumber()
 	b, _ := nsec.ToNumber()
-	formatted, err := s.formatTime(a*1000 + b/1e6)
+	formatted, err := nutil.FormatTime(s.r, a*1000+b/1e6)
 	if err != nil {
 		return false, err
 	}
 	args := append([]js.Value{s.val("%s: %s"), lv, s.val(formatted)}, data...)
 	_, err = s.invoke(this, "log", args...)
 	return true, err
-}
-
-func (s *state) fixed(x float64, digits int) (string, error) {
-	v, err := s.toFixed.Call(s.val(x), s.val(digits))
-	if err != nil {
-		return "", err
-	}
-	return v.String(), nil
-}
-
-func (s *state) pad(v string) (string, error) {
-	p, err := s.padStart.Call(s.val(v), s.val(2), s.val("0"))
-	if err != nil {
-		return "", err
-	}
-	return p.String(), nil
-}
-
-// formatTime is debuglog.js's formatTime.
-func (s *state) formatTime(ms float64) (string, error) {
-	const second, minute, hour = 1000, 60 * 1000, 60 * 60 * 1000
-	hours, minutes, seconds := 0.0, 0.0, 0.0
-	if ms >= second {
-		if ms >= minute {
-			if ms >= hour {
-				hours = float64(int64(ms / hour))
-				ms = mod(ms, hour)
-			}
-			minutes = float64(int64(ms / minute))
-			ms = mod(ms, minute)
-		}
-		seconds = ms / second
-	}
-	if hours != 0 || minutes != 0 {
-		f, err := s.fixed(seconds, 3)
-		if err != nil {
-			return "", err
-		}
-		secPart, msPart := f, ""
-		for i := 0; i < len(f); i++ {
-			if f[i] == '.' {
-				secPart, msPart = f[:i], f[i+1:]
-				break
-			}
-		}
-		res := s.val(minutes).String()
-		unit := "m:ss.mmm"
-		if hours != 0 {
-			pm, err := s.pad(s.val(minutes).String())
-			if err != nil {
-				return "", err
-			}
-			res = s.val(hours).String() + ":" + pm
-			unit = "h:mm:ss.mmm"
-		}
-		ps, err := s.pad(secPart)
-		if err != nil {
-			return "", err
-		}
-		return res + ":" + ps + "." + msPart + " (" + unit + ")", nil
-	}
-	if seconds != 0 {
-		f, err := s.fixed(seconds, 3)
-		return f + "s", err
-	}
-	f, err := s.fixed(ms, 3)
-	if err != nil {
-		return "", err
-	}
-	n, err := s.r.Call(s.numberCtor(), js.Value{}, s.val(f))
-	if err != nil {
-		return "", err
-	}
-	return n.String() + "ms", nil
-}
-
-func mod(a, b float64) float64 {
-	return a - b*float64(int64(a/b))
-}
-
-func (s *state) numberCtor() js.Value {
-	n, _ := s.r.Get("Number")
-	return n
 }
 
 func (s *state) trace(call js.FunctionCall) (js.Value, error) {

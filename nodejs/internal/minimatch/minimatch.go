@@ -5,10 +5,10 @@ package minimatch
 
 import (
 	"errors"
-	"runtime"
 
 	"github.com/samyfodil/warp/internal/wtf8"
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/goutil"
 )
 
 // Options are minimatch's options node uses.
@@ -143,20 +143,13 @@ func assertValidPattern(r *js.Runtime, pattern units) error {
 	return nil
 }
 
-func processPlatform() string {
-	if runtime.GOOS == "windows" {
-		return "win32"
-	}
-	return runtime.GOOS
-}
-
 func newMinimatch(r *js.Runtime, pattern units, o *Options) (*mm, error) {
 	if err := assertValidPattern(r, pattern); err != nil {
 		return nil, err
 	}
 	platform := o.Platform
 	if platform == "" {
-		platform = processPlatform()
+		platform = goutil.Platform()
 	}
 	m := &mm{r: r, o: o, pattern: pattern, isWindows: platform == "win32"}
 	m.windowsPathsNoEscape = o.WindowsPathsNoEscape

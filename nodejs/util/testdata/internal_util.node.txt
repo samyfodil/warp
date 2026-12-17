@@ -1,0 +1,158 @@
+keys getLazy,assertCrypto,assertTypeScript,cachedResult,convertToValidSignal,createClassWrapper,decorateErrorStack,defineOperation,defineLazyProperties,defineReplaceableLazyAttribute,deprecate,emitExperimentalWarning,encodingsMap,exposeInterface,exposeLazyInterfaces,exposeNamespace,exposeGetterAndSetter,filterDuplicateStrings,filterOwnProperties,getConstructorOf,getCWDURL,getInternalGlobal,getStructuredStack,getSystemErrorMap,getSystemErrorName,getSystemErrorMessage,guessHandleType,isError,isUnderNodeModules,isMacOS,isWindows,join,lazyDOMException,lazyDOMExceptionClass,normalizeEncoding,once,promisify,SideEffectFreeRegExpPrototypeExec,SideEffectFreeRegExpPrototypeSymbolReplace,SideEffectFreeRegExpPrototypeSymbolSplit,sleep,spliceOne,setupCoverageHooks,removeColors,customPromisifyArgs,customInspectSymbol,kIsEncodingSymbol,kVmBreakFirstLineSymbol,kEmptyObject,kEnumerableProperty,setOwnProperty,pendingDeprecate,WeakReference
+export getLazy value=fn:getLazy,writable=true,enumerable=true,configurable=true function getLazy 1 own:length/name/prototype proto:constructor
+export assertCrypto value=fn:assertCrypto,writable=true,enumerable=true,configurable=true function assertCrypto 0 own:length/name/prototype proto:constructor
+export assertTypeScript value=fn:assertTypeScript,writable=true,enumerable=true,configurable=true function assertTypeScript 0 own:length/name/prototype proto:constructor
+export cachedResult value=fn:cachedResult,writable=true,enumerable=true,configurable=true function cachedResult 1 own:length/name/prototype proto:constructor
+export convertToValidSignal value=fn:convertToValidSignal,writable=true,enumerable=true,configurable=true function convertToValidSignal 1 own:length/name/prototype proto:constructor
+export createClassWrapper value=fn:createClassWrapper,writable=true,enumerable=true,configurable=true function createClassWrapper 1 own:length/name/prototype proto:constructor
+export decorateErrorStack value=fn:decorateErrorStack,writable=true,enumerable=true,configurable=true function decorateErrorStack 1 own:length/name/prototype proto:constructor
+export defineOperation value=fn:defineOperation,writable=true,enumerable=true,configurable=true function defineOperation 3 own:length/name/prototype proto:constructor
+export defineLazyProperties value=fn:defineLazyProperties,writable=true,enumerable=true,configurable=true function defineLazyProperties 0 own:length/name
+export defineReplaceableLazyAttribute value=fn:defineReplaceableLazyAttribute,writable=true,enumerable=true,configurable=true function defineReplaceableLazyAttribute 3 own:length/name/prototype proto:constructor
+export deprecate value=fn:deprecate,writable=true,enumerable=true,configurable=true function deprecate 4 own:length/name/prototype proto:constructor
+export emitExperimentalWarning value=fn:emitExperimentalWarning,writable=true,enumerable=true,configurable=true function emitExperimentalWarning 4 own:length/name/prototype proto:constructor
+export encodingsMap value=object,writable=true,enumerable=true,configurable=true object
+export exposeInterface value=fn:exposeInterface,writable=true,enumerable=true,configurable=true function exposeInterface 3 own:length/name/prototype proto:constructor
+export exposeLazyInterfaces value=fn:exposeLazyInterfaces,writable=true,enumerable=true,configurable=true function exposeLazyInterfaces 3 own:length/name/prototype proto:constructor
+export exposeNamespace value=fn:exposeNamespace,writable=true,enumerable=true,configurable=true function exposeNamespace 3 own:length/name/prototype proto:constructor
+export exposeGetterAndSetter value=fn:exposeGetterAndSetter,writable=true,enumerable=true,configurable=true function exposeGetterAndSetter 3 own:length/name/prototype proto:constructor
+export filterDuplicateStrings value=fn:filterDuplicateStrings,writable=true,enumerable=true,configurable=true function filterDuplicateStrings 2 own:length/name/prototype proto:constructor
+export filterOwnProperties value=fn:filterOwnProperties,writable=true,enumerable=true,configurable=true function filterOwnProperties 2 own:length/name/prototype proto:constructor
+export getConstructorOf value=fn:getConstructorOf,writable=true,enumerable=true,configurable=true function getConstructorOf 1 own:length/name/prototype proto:constructor
+export getCWDURL value=fn:getCWDURL,writable=true,enumerable=true,configurable=true function getCWDURL 0 own:length/name/prototype proto:constructor
+export getInternalGlobal value=fn:getInternalGlobal,writable=true,enumerable=true,configurable=true function getInternalGlobal 0 own:length/name/prototype proto:constructor
+export getStructuredStack value=fn:getStructuredStack,writable=true,enumerable=true,configurable=true function getStructuredStack 0 own:length/name/prototype proto:constructor
+export getSystemErrorMap value=fn:getSystemErrorMap,writable=true,enumerable=true,configurable=true function getSystemErrorMap 0 own:length/name/prototype proto:constructor
+export getSystemErrorName value=fn:getSystemErrorName,writable=true,enumerable=true,configurable=true function getSystemErrorName 1 own:length/name/prototype proto:constructor
+export getSystemErrorMessage value=fn:getSystemErrorMessage,writable=true,enumerable=true,configurable=true function getSystemErrorMessage 1 own:length/name/prototype proto:constructor
+export guessHandleType value=fn:guessHandleType,writable=true,enumerable=true,configurable=true function guessHandleType 1 own:length/name/prototype proto:constructor
+export isError value=fn:isError,writable=true,enumerable=true,configurable=true function isError 1 own:length/name/prototype proto:constructor
+export isUnderNodeModules value=fn:isUnderNodeModules,writable=true,enumerable=true,configurable=true function isUnderNodeModules 1 own:length/name/prototype proto:constructor
+export isMacOS value=false,writable=true,enumerable=true,configurable=true boolean
+export isWindows value=false,writable=true,enumerable=true,configurable=true boolean
+export join value=fn:join,writable=true,enumerable=true,configurable=true function join 2 own:length/name/prototype proto:constructor
+export lazyDOMException value=fn:lazyDOMException,writable=true,enumerable=true,configurable=true function lazyDOMException 2 own:length/name
+export lazyDOMExceptionClass value=fn:lazyDOMExceptionClass,writable=true,enumerable=true,configurable=true function lazyDOMExceptionClass 0 own:length/name
+export normalizeEncoding value=fn:normalizeEncoding,writable=true,enumerable=true,configurable=true function normalizeEncoding 1 own:length/name/prototype proto:constructor
+export once value=fn:once,writable=true,enumerable=true,configurable=true function once 1 own:length/name/prototype proto:constructor
+export promisify value=fn:promisify,writable=true,enumerable=true,configurable=true function promisify 1 own:length/name/prototype/custom proto:constructor
+export SideEffectFreeRegExpPrototypeExec value=fn:SideEffectFreeRegExpPrototypeExec,writable=true,enumerable=true,configurable=true function SideEffectFreeRegExpPrototypeExec 2 own:length/name/prototype proto:constructor
+export SideEffectFreeRegExpPrototypeSymbolReplace value=fn:SideEffectFreeRegExpPrototypeSymbolReplace,writable=true,enumerable=true,configurable=true function SideEffectFreeRegExpPrototypeSymbolReplace 3 own:length/name/prototype proto:constructor
+export SideEffectFreeRegExpPrototypeSymbolSplit value=fn:SideEffectFreeRegExpPrototypeSymbolSplit,writable=true,enumerable=true,configurable=true function SideEffectFreeRegExpPrototypeSymbolSplit 2 own:length/name/prototype proto:constructor
+export sleep value=fn:sleep,writable=true,enumerable=true,configurable=true function sleep 1 own:length/name/prototype proto:constructor
+export spliceOne value=fn:spliceOne,writable=true,enumerable=true,configurable=true function spliceOne 2 own:length/name/prototype proto:constructor
+export setupCoverageHooks value=fn:setupCoverageHooks,writable=true,enumerable=true,configurable=true function setupCoverageHooks 1 own:length/name/prototype proto:constructor
+export removeColors value=fn:removeColors,writable=true,enumerable=true,configurable=true function removeColors 1 own:length/name/prototype proto:constructor
+export customPromisifyArgs value=Symbol(customPromisifyArgs),writable=true,enumerable=true,configurable=true symbol
+export customInspectSymbol value=Symbol(nodejs.util.inspect.custom),writable=true,enumerable=true,configurable=true symbol
+export kIsEncodingSymbol value=Symbol(kIsEncodingSymbol),writable=true,enumerable=true,configurable=true symbol
+export kVmBreakFirstLineSymbol value=Symbol(kVmBreakFirstLineSymbol),writable=true,enumerable=true,configurable=true symbol
+export kEmptyObject value=object,writable=true,enumerable=true,configurable=true object
+export kEnumerableProperty value=object,writable=true,enumerable=true,configurable=true object
+export setOwnProperty value=fn:setOwnProperty,writable=true,enumerable=true,configurable=true function setOwnProperty 3 own:length/name/prototype proto:constructor
+export pendingDeprecate value=fn:pendingDeprecate,writable=true,enumerable=true,configurable=true function pendingDeprecate 3 own:length/name/prototype proto:constructor
+export WeakReference value=fn:WeakReference,writable=true,enumerable=true,configurable=true function WeakReference 1 own:length/name/prototype proto:constructor/incRef/decRef/get
+customInspectSymbol true
+symbols Symbol(customPromisifyArgs) Symbol(kIsEncodingSymbol) Symbol(kVmBreakFirstLineSymbol) undefined
+kEmptyObject true null 0
+kEnumerableProperty true null enumerable{value=true,writable=false,enumerable=true,configurable=false}
+platform true true
+encodingsMap null {"ascii":0,"utf8":1,"base64":2,"utf16le":3,"latin1":4,"hex":5,"buffer":6,"base64url":7}
+promisify.custom true value=Symbol(nodejs.util.promisify.custom),writable=true,enumerable=true,configurable=true
+public true true
+deprecate fn function deprecated 0 length{value=0,writable=false,enumerable=false,configurable=true} name{value=deprecated,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} true true 1
+deprecate call ["t",1,2,true]
+warning DeprecationWarning DEP_X1 target is deprecated | 
+deprecate again [null,3,null,true]
+warning DeprecationWarning undefined no code | 
+deprecate arrow function deprecated 0 true object constructor
+deprecate class true 5 true true
+deprecate subclass true 7
+deprecate class call TypeError: Class constructor K cannot be invoked without 'new' | undefined | deprecated (node:internal/util:170:12) | <anonymous>
+warning DeprecationWarning DEP_X2 K is deprecated | 
+deprecate badcode TypeError [ERR_INVALID_ARG_TYPE]: The "code" argument must be of type string. Received type number (5) | ERR_INVALID_ARG_TYPE | Object.deprecate (node:internal/util:156:5) | <anonymous>
+deprecate throws Error: inner | undefined | inner | deprecated (node:internal/util:170:12) | <anonymous>
+deprecate ctor throws Error: ctor | undefined | Thrower | new deprecated (node:internal/util:168:14) | <anonymous>
+deprecate method Error: inner | undefined | Object.inner | Object.deprecated [as m] (node:internal/util:170:12) | <anonymous>
+warning DeprecationWarning DEP_X3 m | <anonymous>
+warning ExperimentalWarning undefined experimental | 
+warning DeprecationWarning DEP_X5 sync emit | 
+after sync emit
+deprecate nonfn TypeError: Object prototype may only be an Object or null: 5 | undefined | setPrototypeOf | Object.deprecate (node:internal/util:174:3) | <anonymous>
+deprecate nonfn call TypeError: Function.prototype.apply was called on #<Object>, which is an object and not a function | undefined | deprecated (node:internal/util:170:12) | <anonymous>
+warning DeprecationWarning DEP_X7 m | <anonymous>
+pendingDeprecate function deprecated 0 true true [null,1,null,true]
+pendingDeprecate throws Error: p | undefined | inner | deprecated (node:internal/util:142:12) | <anonymous>
+pendingDeprecate new ok 'number'
+warning ExperimentalWarning undefined Feature X is an experimental feature and might change at any time | Object.emitExperimentalWarning (node:internal/util:285:11)
+warning ExperimentalWarning CODE_Y Prefix: Feature Y is an experimental feature and might change at any time | Object.emitExperimentalWarning (node:internal/util:285:11)
+promisify fn function cbfn 2 true length{value=2,writable=false,enumerable=false,configurable=true} name{value=cbfn,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} arguments{value=null,writable=false,enumerable=false,configurable=false} caller{value=null,writable=false,enumerable=false,configurable=false} own{value=own,writable=true,enumerable=true,configurable=true} Symbol(nodejs.util.promisify.custom){value=fn:cbfn,writable=false,enumerable=false,configurable=true} true
+promisify ok x!
+promisify err bad
+promisify again new true
+promisify args {"a":1,"b":2}
+promisify args one 1
+promisify custom true value=fn:custom,writable=false,enumerable=false,configurable=true
+promisify bad custom TypeError [ERR_INVALID_ARG_TYPE]: The "util.promisify.custom" property must be of type function. Received type number (5) | ERR_INVALID_ARG_TYPE | Object.promisify (node:internal/util:429:5) | <anonymous>
+promisify nonfn TypeError [ERR_INVALID_ARG_TYPE]: The "original" argument must be of type function. Received type number (1) | ERR_INVALID_ARG_TYPE | Object.promisify (node:internal/util:424:3) | <anonymous>
+promisify sync throw sync | thrower | node:internal/util:456:21 | Promise | thrower (node:internal/util:442:12)
+promisify returns promise true
+warning DeprecationWarning DEP0174 Calling promisify on a function that returns a Promise is likely a mistake. | node:internal/util:457:17 | Promise | returnsPromise (node:internal/util:442:12)
+promisify proto true
+once function  0 true [1,2] undefined
+once preserve 8 8
+once null opts TypeError: Cannot read properties of null (reading 'preserveReturnValue') | undefined | Object.once (node:internal/util:539:27) | <anonymous>
+once throws Error: once | undefined | inner | node:internal/util:545:20 | <anonymous>
+once new ok '{"a":1}'
+getLazy function  0 true 1 1 1
+getLazy throws Error: lazy | undefined | inner | node:internal/util:761:15 | <anonymous>
+cachedResult throws Error: cached | undefined | inner | node:internal/util:306:16 | <anonymous>
+cachedResult function  0 false true [1,2]
+cachedResult undefined TypeError: Cannot convert undefined or null to object | undefined | slice | node:internal/util:307:12 | <anonymous>
+createClassWrapper function K 1 length{value=1,writable=false,enumerable=false,configurable=true} name{value=K,writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} true true true 2
+createClassWrapper sub true 3
+createClassWrapper throws Error: ctor | undefined | Thrower | Thrower (node:internal/util:319:12) | <anonymous>
+createClassWrapper new throws Error: ctor | undefined | Thrower | new Thrower (node:internal/util:319:12) | <anonymous>
+warning ExperimentalWarning undefined Feature Z is an experimental feature and might change at any time | 
+convertToValidSignal 15 9 9
+convertToValidSignal bad TypeError [ERR_UNKNOWN_SIGNAL]: Unknown signal: NOPE | ERR_UNKNOWN_SIGNAL | Object.convertToValidSignal (node:internal/util:353:9) | <anonymous>
+convertToValidSignal num TypeError [ERR_UNKNOWN_SIGNAL]: Unknown signal: 1000 | ERR_UNKNOWN_SIGNAL | Object.convertToValidSignal (node:internal/util:353:9) | <anonymous>
+convertToValidSignal obj TypeError [ERR_UNKNOWN_SIGNAL]: Unknown signal: {} | ERR_UNKNOWN_SIGNAL | Object.convertToValidSignal (node:internal/util:353:9) | <anonymous>
+getConstructorOf true null false null true
+getSystemErrorMap true true ["ENOENT","no such file or directory"]
+getSystemErrorName ENOENT Unknown system error -99999 Unknown system error 1
+getSystemErrorMessage no such file or directory
+join  a a-1-null
+spliceOne [1,3]
+filterDuplicateStrings ["A","b","c"] ["a","b","c"]
+filterOwnProperties null {"a":1}
+setOwnProperty true k{value=1,writable=true,enumerable=true,configurable=true}
+define helpers k{value=1,writable=true,enumerable=true,configurable=true} op{value=fn:target,writable=true,enumerable=true,configurable=true} If{value=fn:K,writable=true,enumerable=false,configurable=true} ns{value=object,writable=true,enumerable=false,configurable=true} gs{get=fn:,set=undefined,enumerable=false,configurable=true} gs2{get=fn:,set=fn:,enumerable=false,configurable=true}
+isUnderNodeModules true true false  undefined
+removeColors "red b"
+isError true true false false
+normalizeEncoding undefined=utf8 null=utf8 utf8=utf8 utf-8=utf8 UTF8=utf8 UTF-8=utf8 Utf8=utf8 ucs2=utf16le UCS-2=utf16le utf16le=utf16le UTF-16LE=utf16le utf-16le=utf16le latin1=latin1 binary=latin1 BINARY=latin1 Latin1=latin1 base64=base64 Base64=base64 base64url=base64url BASE64URL=base64url hex=hex HeX=hex ascii=ascii ASCII=ascii AsCii=ascii =utf8 nope=undefined utf32=undefined 5=undefined
+normalizeEncoding obj ok undefined
+guessHandleType FILE
+defineReplaceableLazyAttribute sep{get=fn:get sep,set=fn:set sep,enumerable=true,configurable=true} delimiter{get=fn:get delimiter,set=fn:set delimiter,enumerable=true,configurable=true} posix{get=fn:get posix,set=undefined,enumerable=true,configurable=true}
+lazy get true true
+lazy set X
+lazy fns function get sep 0 function set sep 1 true
+lazy readonly set TypeError: Cannot set property posix of #<Object> which has only a getter | undefined | <anonymous>
+lazy check TypeError: check | undefined | Object.<anonymous> | get sep (node:internal/util:614:9) | <anonymous>
+exposeLazyInterfaces sep{value=/,writable=true,enumerable=false,configurable=true} true sep{value=/,writable=true,enumerable=false,configurable=true}
+defineLazyProperties delimiter{value=:,writable=true,enumerable=true,configurable=true} true delimiter{value=:,writable=true,enumerable=true,configurable=true}
+lazyDOMExceptionClass true
+lazyDOMException true AbortError 20 msg | 
+SideEffectFreeExec ["ab","b"] true false 1
+SideEffectFreeReplace aXcX 0
+SideEffectFreeSplit ["a","b","c"] ["a","b"]
+getInternalGlobal object false true false
+getStructuredStack true true structured-stack structuredStack number
+getCWDURL true true
+sleep ok undefined
+sleep bad RangeError [ERR_OUT_OF_RANGE]: The value of "msec" is out of range. It must be >= 0 && <= 4294967295. Received -1 | ERR_OUT_OF_RANGE | Object.sleep (node:internal/util:558:3) | <anonymous>
+assertCrypto ok undefined
+decorateErrorStack true
+WeakReference constructor{value=fn:WeakReference,writable=true,enumerable=false,configurable=true} incRef{value=fn:incRef,writable=true,enumerable=false,configurable=true} decRef{value=fn:decRef,writable=true,enumerable=false,configurable=true} get{value=fn:get,writable=true,enumerable=false,configurable=true} true 1 2 1 0
+WeakReference call TypeError: Class constructor WeakReference cannot be invoked without 'new' | undefined | <anonymous>

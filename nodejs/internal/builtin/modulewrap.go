@@ -102,7 +102,7 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 			src := call.Argument(2).String()
 			if opt := call.Argument(5); !opt.IsUndefined() && !opt.IsSymbol() {
 				// A V8 code cache: this engine's compiled form is not V8's, so every one is rejected.
-				return js.Value{}, nerrors.Throw(nerrors.NewError(r, js.Value{}, "ERR_VM_MODULE_CACHED_DATA_REJECTED", "cachedData buffer was rejected"))
+				return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_VM_MODULE_CACHED_DATA_REJECTED", "cachedData buffer was rejected"))
 			}
 			id := call.Argument(5)
 			if !id.IsSymbol() {
@@ -176,7 +176,7 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 		if f := call.Argument(0); f.IsString() {
 			msg += "\n  Requiring " + f.String()
 		}
-		return nerrors.Throw(nerrors.NewError(r, js.Value{}, "ERR_REQUIRE_ASYNC_MODULE", "%s", msg))
+		return nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_REQUIRE_ASYNC_MODULE", msg))
 	}
 	fns := map[string]js.Func{
 		"link": method(func(w *moduleWrap, call js.FunctionCall) (js.Value, error) {
@@ -254,7 +254,7 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 				return err
 			})
 			if errors.Is(err, context.DeadlineExceeded) {
-				return js.Value{}, nerrors.Throw(nerrors.NewError(r, js.Value{}, "ERR_SCRIPT_EXECUTION_TIMEOUT", "Script execution timed out after %dms", timeout))
+				return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_SCRIPT_EXECUTION_TIMEOUT", "Script execution timed out after "+strconv.FormatInt(timeout, 10)+"ms"))
 			}
 			return res, err
 		}),

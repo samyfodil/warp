@@ -18,11 +18,13 @@ func TestInlinedCalls(t *testing.T) { checkNodeFixture(t, "inlined_calls") }
 // Number(x) folded to their conversions, the ArrayIterator a for-of or a destructuring over an array
 // never made, and a generator's step ("at gen.next (<anonymous>)") however it was resumed, with the
 // builtin that resumed it through next under it. A builtin V8 shows no frame for (Error, next) leaves
-// the builtin that called it on top. The want is node 26's output.
+// the builtin that called it on top; Array.isArray folded to its predicate still shows its frame over
+// a revoked proxy's throw. The want is node 26's output.
 //
 // Ablate: return emit(f) at the top of emitInlined (the inlined-call lines fail); return false from
 // genStepFrame (the generator lines fail); have pushHostAct push the call of a builtin without a frame
-// too (map-cb, filter and the other lines that make an Error show "new Error" on top).
+// too (map-cb, filter and the other lines that make an Error show "new Error" on top); leave out
+// predUnary's real call for a proxy (the isArray-revoked lines lose Array.isArray on bytecode).
 func TestInlinedFrames(t *testing.T) {
 	const src = `(() => {
   const out = [];
@@ -50,6 +52,8 @@ func TestInlinedFrames(t *testing.T) {
   t('destr-getter', () => { const a = [1]; Object.defineProperty(a, 0, { get() { throw new Error('dg'); } }); const [q] = a; });
   t('map-Error', () => { throw [1].map(Error)[0]; });
   t('iter-nonobj', () => { for (const x of { [Symbol.iterator]() { return { next() { return 1; } }; } }) ; });
+  t('isArray-revoked', () => { const { proxy, revoke } = Proxy.revocable([], {}); revoke(); Array.isArray(proxy); });
+  t('isArray-revoked-deep', () => { const { proxy, revoke } = Proxy.revocable([], {}); revoke(); Array.isArray(new Proxy(proxy, {})); });
   const o = Error.prepareStackTrace;
   Error.prepareStackTrace = (_, s) => s;
   let cs;
@@ -78,6 +82,8 @@ forof-getter -> Array.get 23:88 | Array Iterator.next (<anonymous>) | 23:122
 destr-getter -> Array.get 24:88 | Array Iterator.next (<anonymous>) | 24:118
 map-Error -> Array.map (<anonymous>) | 25:36 | t 4:35
 iter-nonobj -> 26:39 | t 4:35 | 26:3
+isArray-revoked -> Array.isArray (<anonymous>) | 27:99 | t 4:35
+isArray-revoked-deep -> Array.isArray (<anonymous>) | 28:104 | t 4:35
 cs -> ,,,true,object,false | Array,map,map,false,undefined,false`
 	bc, nat := runStringTiers(t, src)
 	if d := lineDiff(want, bc); d != "" {

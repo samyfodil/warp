@@ -527,7 +527,7 @@ func (c *channel) setServers(r *js.Runtime, arr js.Value) (js.Value, error) {
 func (c *channel) setLocalAddress(r *js.Runtime, a0, a1 js.Value) error {
 	ip0, err := netip.ParseAddr(a0.String())
 	if err != nil {
-		return nerrors.Throw(nerrors.NewTypeError(r, "ERR_INVALID_ARG_VALUE", "Invalid IP address."))
+		return nerrors.Throw(nerrors.NewNativeError(r, "TypeError", "ERR_INVALID_ARG_VALUE", "Invalid IP address."))
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -541,13 +541,13 @@ func (c *channel) setLocalAddress(r *js.Runtime, a0, a1 js.Value) error {
 	}
 	ip1, err := netip.ParseAddr(a1.String())
 	if err != nil {
-		return nerrors.Throw(nerrors.NewTypeError(r, "ERR_INVALID_ARG_VALUE", "Invalid IP address."))
+		return nerrors.Throw(nerrors.NewNativeError(r, "TypeError", "ERR_INVALID_ARG_VALUE", "Invalid IP address."))
 	}
 	switch {
 	case ip1.Is4() && ip0.Is4():
-		return nerrors.Throw(nerrors.NewTypeError(r, "ERR_INVALID_ARG_VALUE", "Cannot specify two IPv4 addresses."))
+		return nerrors.Throw(nerrors.NewNativeError(r, "TypeError", "ERR_INVALID_ARG_VALUE", "Cannot specify two IPv4 addresses."))
 	case ip1.Is6() && ip0.Is6():
-		return nerrors.Throw(nerrors.NewTypeError(r, "ERR_INVALID_ARG_VALUE", "Cannot specify two IPv6 addresses."))
+		return nerrors.Throw(nerrors.NewNativeError(r, "TypeError", "ERR_INVALID_ARG_VALUE", "Cannot specify two IPv6 addresses."))
 	case ip1.Is4():
 		c.local4 = ip1
 	default:

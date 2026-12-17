@@ -1,11 +1,10 @@
 package buffer
 
 import (
-	stderrors "errors"
+	"errors"
 	"math/big"
 
 	"github.com/samyfodil/warp/js"
-	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
 )
 
@@ -76,7 +75,7 @@ func (s *state) opsObject() js.Value {
 // Error.stackTraceLimit is set, as node's throw there has it.
 func (s *state) thrown(err error, this js.Value, chain ...bsite) error {
 	var ex *js.Exception
-	if !stderrors.As(err, &ex) {
+	if !errors.As(err, &ex) {
 		return err
 	}
 	limit, gerr := goutil.Global(s.r, "Error", "stackTraceLimit")
@@ -92,8 +91,7 @@ func (s *state) thrown(err error, this js.Value, chain ...bsite) error {
 	return err
 }
 
-// recapture is ErrorCaptureStackTrace(e): e's stack taken again from here, under the header node
-// renders.
+// recapture is ErrorCaptureStackTrace(e): e's stack taken again from here.
 func (s *state) recapture(e js.Value) error {
 	if s.captureStackTrace.IsUndefined() {
 		prim, err := Builtin.Primordials(s.r)
@@ -106,10 +104,8 @@ func (s *state) recapture(e js.Value) error {
 		}
 		s.captureStackTrace = capture.Keep()
 	}
-	if _, err := s.captureStackTrace.Call(js.Value{}, e); err != nil {
-		return err
-	}
-	return errors.Restack(s.r, e)
+	_, err := s.captureStackTrace.Call(js.Value{}, e)
+	return err
 }
 
 // mayRun is whether converting v to a primitive or a number can run the program's code or throw:

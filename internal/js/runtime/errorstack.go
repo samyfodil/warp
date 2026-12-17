@@ -663,10 +663,12 @@ func (vm *VM) frameVisible(fn uint32) bool {
 }
 
 // StackFrame is one frame of a stack trace: its function's name ("" for top-level and anonymous
-// code), the script it is in as a trace names it, and the 1-based line and column (0 when unknown).
+// code), the script it is in as a trace names it and that script's id (V8's StackFrame::GetScriptId),
+// and the 1-based line and column (0 when unknown).
 type StackFrame struct {
 	FunctionName string
 	ScriptName   string
+	ScriptID     int
 	Line, Column int
 }
 
@@ -674,7 +676,8 @@ type StackFrame struct {
 // names it.
 func (vm *VM) frameInfo(f traceFrame) StackFrame {
 	m, _ := vm.frameProto(f)
-	sf := StackFrame{FunctionName: vm.frameFunctionName(f), ScriptName: scriptDisplayName(m.resourceName())}
+	sf := StackFrame{FunctionName: vm.frameFunctionName(f), ScriptName: scriptDisplayName(m.resourceName()),
+		ScriptID: m.scriptID}
 	if m.hostLine != 0 {
 		sf.Line, sf.Column = m.hostLine, m.hostColumn
 	} else if f.ip >= 0 && m.art.Source != "" {
@@ -717,7 +720,8 @@ func (vm *VM) renderFrame(f traceFrame) string {
 }
 
 // CurrentStack is the current call stack, innermost first, at most limit frames of it (V8's
-// StackTrace::CurrentStackTrace).
+// StackTrace::CurrentStackTrace). A frame of a script with no name (eval code, new Function) has
+// ScriptName "", as V8's StackFrame::GetScriptName gives such a frame no name.
 func (vm *VM) CurrentStack(limit int) []StackFrame {
 	var out []StackFrame
 	vm.walkStack(func(f traceFrame) bool {
@@ -727,7 +731,11 @@ func (vm *VM) CurrentStack(limit int) []StackFrame {
 		if len(out) >= limit {
 			return false
 		}
-		out = append(out, vm.frameInfo(f))
+		sf := vm.frameInfo(f)
+		if m, _ := vm.frameProto(f); anonymousUnit(m.resourceName()) {
+			sf.ScriptName = ""
+		}
+		out = append(out, sf)
 		return true
 	})
 	return out

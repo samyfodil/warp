@@ -1,0 +1,152 @@
+isNodeStream undefined und ok undefined
+isNodeStream object nul ok null
+isNodeStream number 0 ok 0
+isNodeStream string  ok ""
+isNodeStream string str ok false
+isNodeStream number 1 ok false
+isNodeStream function ()  ok false
+isNodeStream empty ok "false reads _readableState,_writableState,write,pipe"
+isNodeStream write on ok "true reads _readableState,_writableState,write,on"
+isNodeStream write ok "false reads _readableState,_writableState,write,on,pipe"
+isNodeStream pipe on ok "true reads _readableState,_writableState,write,pipe,on"
+isNodeStream pipe ok "false reads _readableState,_writableState,write,pipe,on"
+isNodeStream readableState ok "object reads _readableState"
+isNodeStream writableState ok "object reads _readableState,_writableState"
+isNodeStream falsy states ok "true reads _readableState,_writableState,write,on"
+isNodeStream readable web ok "false reads _readableState,_writableState,write,pipe"
+isNodeStream readable web no cancel ok "false reads _readableState,_writableState,write,pipe"
+isNodeStream writable web ok "false reads _readableState,_writableState,write,pipe"
+isNodeStream transform web ok "false reads _readableState,_writableState,write,pipe"
+isNodeStream transform null ok "false reads _readableState,_writableState,write,pipe"
+isNodeStream transform fn ok "false reads _readableState,_writableState,write,pipe"
+isNodeStream node and web ok "true reads _readableState,_writableState,write,on"
+isReadableStream undefined und ok false
+isReadableStream object nul ok false
+isReadableStream number 0 ok false
+isReadableStream string  ok false
+isReadableStream string str ok false
+isReadableStream number 1 ok false
+isReadableStream function ()  ok false
+isReadableStream empty ok "false reads _readableState,_writableState,write,pipe,pipeThrough"
+isReadableStream write on ok "false reads _readableState,_writableState,write,on"
+isReadableStream write ok "false reads _readableState,_writableState,write,on,pipe,pipeThrough"
+isReadableStream pipe on ok "false reads _readableState,_writableState,write,pipe,on"
+isReadableStream pipe ok "false reads _readableState,_writableState,write,pipe,on,pipeThrough"
+isReadableStream readableState ok "false reads _readableState"
+isReadableStream writableState ok "false reads _readableState,_writableState"
+isReadableStream falsy states ok "false reads _readableState,_writableState,write,on"
+isReadableStream readable web ok "true reads _readableState,_writableState,write,pipe,pipeThrough,getReader,cancel"
+isReadableStream readable web no cancel ok "false reads _readableState,_writableState,write,pipe,pipeThrough,getReader,cancel"
+isReadableStream writable web ok "false reads _readableState,_writableState,write,pipe,pipeThrough"
+isReadableStream transform web ok "false reads _readableState,_writableState,write,pipe,pipeThrough"
+isReadableStream transform null ok "false reads _readableState,_writableState,write,pipe,pipeThrough"
+isReadableStream transform fn ok "false reads _readableState,_writableState,write,pipe,pipeThrough"
+isReadableStream node and web ok "false reads _readableState,_writableState,write,on"
+isWritableStream undefined und ok false
+isWritableStream object nul ok false
+isWritableStream number 0 ok false
+isWritableStream string  ok false
+isWritableStream string str ok false
+isWritableStream number 1 ok false
+isWritableStream function ()  ok false
+isWritableStream empty ok "false reads _readableState,_writableState,write,pipe,getWriter"
+isWritableStream write on ok "false reads _readableState,_writableState,write,on"
+isWritableStream write ok "false reads _readableState,_writableState,write,on,pipe,getWriter"
+isWritableStream pipe on ok "false reads _readableState,_writableState,write,pipe,on"
+isWritableStream pipe ok "false reads _readableState,_writableState,write,pipe,on,getWriter"
+isWritableStream readableState ok "false reads _readableState"
+isWritableStream writableState ok "false reads _readableState,_writableState"
+isWritableStream falsy states ok "false reads _readableState,_writableState,write,on"
+isWritableStream readable web ok "false reads _readableState,_writableState,write,pipe,getWriter"
+isWritableStream readable web no cancel ok "false reads _readableState,_writableState,write,pipe,getWriter"
+isWritableStream writable web ok "true reads _readableState,_writableState,write,pipe,getWriter,abort"
+isWritableStream transform web ok "false reads _readableState,_writableState,write,pipe,getWriter"
+isWritableStream transform null ok "false reads _readableState,_writableState,write,pipe,getWriter"
+isWritableStream transform fn ok "false reads _readableState,_writableState,write,pipe,getWriter"
+isWritableStream node and web ok "false reads _readableState,_writableState,write,on"
+isTransformStream undefined und ok false
+isTransformStream object nul ok false
+isTransformStream number 0 ok false
+isTransformStream string  ok false
+isTransformStream string str ok false
+isTransformStream number 1 ok false
+isTransformStream function ()  ok false
+isTransformStream empty ok "false reads _readableState,_writableState,write,pipe,readable"
+isTransformStream write on ok "false reads _readableState,_writableState,write,on"
+isTransformStream write ok "false reads _readableState,_writableState,write,on,pipe,readable"
+isTransformStream pipe on ok "false reads _readableState,_writableState,write,pipe,on"
+isTransformStream pipe ok "false reads _readableState,_writableState,write,pipe,on,readable"
+isTransformStream readableState ok "false reads _readableState"
+isTransformStream writableState ok "false reads _readableState,_writableState"
+isTransformStream falsy states ok "false reads _readableState,_writableState,write,on"
+isTransformStream readable web ok "false reads _readableState,_writableState,write,pipe,readable"
+isTransformStream readable web no cancel ok "false reads _readableState,_writableState,write,pipe,readable"
+isTransformStream writable web ok "false reads _readableState,_writableState,write,pipe,readable"
+isTransformStream transform web ok "true reads _readableState,_writableState,write,pipe,readable,writable"
+isTransformStream transform null ok "true reads _readableState,_writableState,write,pipe,readable,writable"
+isTransformStream transform fn ok "false reads _readableState,_writableState,write,pipe,readable"
+isTransformStream node and web ok "false reads _readableState,_writableState,write,on"
+isWebStream undefined und ok false
+isWebStream object nul ok false
+isWebStream number 0 ok false
+isWebStream string  ok false
+isWebStream string str ok false
+isWebStream number 1 ok false
+isWebStream function ()  ok false
+isWebStream empty ok "false reads _readableState,_writableState,write,pipe,pipeThrough,_readableState,_writableState,write,pipe,getWriter,_readableState,_writableState,write,pipe,readable"
+isWebStream write on ok "false reads _readableState,_writableState,write,on,_readableState,_writableState,write,on,_readableState,_writableState,write,on"
+isWebStream write ok "false reads _readableState,_writableState,write,on,pipe,pipeThrough,_readableState,_writableState,write,on,pipe,getWriter,_readableState,_writableState,write,on,pipe,readable"
+isWebStream pipe on ok "false reads _readableState,_writableState,write,pipe,on,_readableState,_writableState,write,pipe,on,_readableState,_writableState,write,pipe,on"
+isWebStream pipe ok "false reads _readableState,_writableState,write,pipe,on,pipeThrough,_readableState,_writableState,write,pipe,on,getWriter,_readableState,_writableState,write,pipe,on,readable"
+isWebStream readableState ok "false reads _readableState,_readableState,_readableState"
+isWebStream writableState ok "false reads _readableState,_writableState,_readableState,_writableState,_readableState,_writableState"
+isWebStream falsy states ok "false reads _readableState,_writableState,write,on,_readableState,_writableState,write,on,_readableState,_writableState,write,on"
+isWebStream readable web ok "true reads _readableState,_writableState,write,pipe,pipeThrough,getReader,cancel"
+isWebStream readable web no cancel ok "false reads _readableState,_writableState,write,pipe,pipeThrough,getReader,cancel,_readableState,_writableState,write,pipe,getWriter,_readableState,_writableState,write,pipe,readable"
+isWebStream writable web ok "true reads _readableState,_writableState,write,pipe,pipeThrough,_readableState,_writableState,write,pipe,getWriter,abort"
+isWebStream transform web ok "true reads _readableState,_writableState,write,pipe,pipeThrough,_readableState,_writableState,write,pipe,getWriter,_readableState,_writableState,write,pipe,readable,writable"
+isWebStream transform null ok "true reads _readableState,_writableState,write,pipe,pipeThrough,_readableState,_writableState,write,pipe,getWriter,_readableState,_writableState,write,pipe,readable,writable"
+isWebStream transform fn ok "false reads _readableState,_writableState,write,pipe,pipeThrough,_readableState,_writableState,write,pipe,getWriter,_readableState,_writableState,write,pipe,readable"
+isWebStream node and web ok "false reads _readableState,_writableState,write,on,_readableState,_writableState,write,on,_readableState,_writableState,write,on"
+throw isNodeStream _readableState plain _readableState | Object.get | isNodeStream (node:internal/streams/utils:72:11) | <anonymous>
+throw isNodeStream _readableState method _readableState | Object.get | Object.isNodeStream (node:internal/streams/utils:72:11) | <anonymous>
+throw isNodeStream _writableState plain _writableState | Object.get | isNodeStream (node:internal/streams/utils:73:11) | <anonymous>
+throw isNodeStream _writableState method _writableState | Object.get | Object.isNodeStream (node:internal/streams/utils:73:11) | <anonymous>
+throw isNodeStream write plain write | Object.get | isNodeStream (node:internal/streams/utils:74:19) | <anonymous>
+throw isNodeStream write method write | Object.get | Object.isNodeStream (node:internal/streams/utils:74:19) | <anonymous>
+throw isNodeStream on plain on | Object.get | isNodeStream (node:internal/streams/utils:74:54) | <anonymous>
+throw isNodeStream on method on | Object.get | Object.isNodeStream (node:internal/streams/utils:74:54) | <anonymous>
+throw isNodeStream pipe plain pipe | Object.get | isNodeStream (node:internal/streams/utils:75:19) | <anonymous>
+throw isNodeStream pipe method pipe | Object.get | Object.isNodeStream (node:internal/streams/utils:75:19) | <anonymous>
+throw isNodeStream on plain on | Object.get | isNodeStream (node:internal/streams/utils:75:53) | <anonymous>
+throw isNodeStream on method on | Object.get | Object.isNodeStream (node:internal/streams/utils:75:53) | <anonymous>
+throw isReadableStream _readableState plain _readableState | Object.get | isNodeStream (node:internal/streams/utils:72:11) | isReadableStream (node:internal/streams/utils:83:6) | <anonymous>
+throw isReadableStream _readableState method _readableState | Object.get | isNodeStream (node:internal/streams/utils:72:11) | Object.isReadableStream (node:internal/streams/utils:83:6) | <anonymous>
+throw isReadableStream pipeThrough plain pipeThrough | Object.get | isReadableStream (node:internal/streams/utils:84:16) | <anonymous>
+throw isReadableStream pipeThrough method pipeThrough | Object.get | Object.isReadableStream (node:internal/streams/utils:84:16) | <anonymous>
+throw isReadableStream getReader plain getReader | Object.get | isReadableStream (node:internal/streams/utils:85:16) | <anonymous>
+throw isReadableStream getReader method getReader | Object.get | Object.isReadableStream (node:internal/streams/utils:85:16) | <anonymous>
+throw isReadableStream cancel plain cancel | Object.get | isReadableStream (node:internal/streams/utils:86:16) | <anonymous>
+throw isReadableStream cancel method cancel | Object.get | Object.isReadableStream (node:internal/streams/utils:86:16) | <anonymous>
+throw isWritableStream pipe plain pipe | Object.get | isNodeStream (node:internal/streams/utils:75:19) | isWritableStream (node:internal/streams/utils:93:6) | <anonymous>
+throw isWritableStream pipe method pipe | Object.get | isNodeStream (node:internal/streams/utils:75:19) | Object.isWritableStream (node:internal/streams/utils:93:6) | <anonymous>
+throw isWritableStream getWriter plain getWriter | Object.get | isWritableStream (node:internal/streams/utils:94:16) | <anonymous>
+throw isWritableStream getWriter method getWriter | Object.get | Object.isWritableStream (node:internal/streams/utils:94:16) | <anonymous>
+throw isWritableStream abort plain abort | Object.get | isWritableStream (node:internal/streams/utils:95:16) | <anonymous>
+throw isWritableStream abort method abort | Object.get | Object.isWritableStream (node:internal/streams/utils:95:16) | <anonymous>
+throw isTransformStream _writableState plain _writableState | Object.get | isNodeStream (node:internal/streams/utils:73:11) | isTransformStream (node:internal/streams/utils:102:6) | <anonymous>
+throw isTransformStream _writableState method _writableState | Object.get | isNodeStream (node:internal/streams/utils:73:11) | Object.isTransformStream (node:internal/streams/utils:102:6) | <anonymous>
+throw isTransformStream readable plain readable | Object.get | isTransformStream (node:internal/streams/utils:103:16) | <anonymous>
+throw isTransformStream readable method readable | Object.get | Object.isTransformStream (node:internal/streams/utils:103:16) | <anonymous>
+throw isTransformStream writable plain writable | Object.get | isTransformStream (node:internal/streams/utils:104:16) | <anonymous>
+throw isTransformStream writable method writable | Object.get | Object.isTransformStream (node:internal/streams/utils:104:16) | <anonymous>
+throw isWebStream _readableState plain _readableState | Object.get | isNodeStream (node:internal/streams/utils:72:11) | isReadableStream (node:internal/streams/utils:83:6) | isWebStream (node:internal/streams/utils:109:10) | <anonymous>
+throw isWebStream _readableState method _readableState | Object.get | isNodeStream (node:internal/streams/utils:72:11) | isReadableStream (node:internal/streams/utils:83:6) | Object.isWebStream (node:internal/streams/utils:109:10) | <anonymous>
+throw isWebStream getWriter plain getWriter | Object.get | isWritableStream (node:internal/streams/utils:94:16) | isWebStream (node:internal/streams/utils:109:35) | <anonymous>
+throw isWebStream getWriter method getWriter | Object.get | isWritableStream (node:internal/streams/utils:94:16) | Object.isWebStream (node:internal/streams/utils:109:35) | <anonymous>
+throw isWebStream abort plain abort | Object.get | isWritableStream (node:internal/streams/utils:95:16) | isWebStream (node:internal/streams/utils:109:35) | <anonymous>
+throw isWebStream abort method abort | Object.get | isWritableStream (node:internal/streams/utils:95:16) | Object.isWebStream (node:internal/streams/utils:109:35) | <anonymous>
+throw isWebStream readable plain readable | Object.get | isTransformStream (node:internal/streams/utils:103:16) | isWebStream (node:internal/streams/utils:109:60) | <anonymous>
+throw isWebStream readable method readable | Object.get | isTransformStream (node:internal/streams/utils:103:16) | Object.isWebStream (node:internal/streams/utils:109:60) | <anonymous>
+throw isWebStream writable plain writable | Object.get | isTransformStream (node:internal/streams/utils:104:16) | isWebStream (node:internal/streams/utils:109:60) | <anonymous>
+throw isWebStream writable method writable | Object.get | isTransformStream (node:internal/streams/utils:104:16) | Object.isWebStream (node:internal/streams/utils:109:60) | <anonymous>

@@ -40,6 +40,7 @@ type api struct {
 	captureStackTrace                js.Value
 	req                              js.Value // the receiver of a callback's oncomplete frame
 	rfContext                        js.Value // the receiver of ReadFileContext's frames
+	realpathCacheKey                 js.Value // internal/fs/utils' Symbol('realpathCacheKey')
 
 	rmdirWarnChecked, rmdirWarned, templateWarned bool
 	truncateWarned                                bool
@@ -1959,9 +1960,26 @@ func (a *api) realpathSync(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	key, err := a.cacheKey()
+	if err != nil {
+		return js.Value{}, err
+	}
+	cache, err := o.GetKey(key)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if abs, aerr := a.b.st.Abs(p); aerr == nil && !cache.IsNullish() {
+		hit, err := (&realpathCache{r: a.r, v: cache}).get(abs)
+		if err != nil || hit.ToBoolean() {
+			return hit, err
+		}
+	}
 	res, err := a.runFailing("realpath", func(fail error, throw func() error) error {
 		var root rootMissing
+		var cf cacheFailure
 		switch {
+		case stderrors.As(fail, &cf):
+			return cf.err
 		case stderrors.As(fail, &root) && root.first:
 			a.at(sRealpathSyncRoot)
 		case stderrors.As(fail, &root):
@@ -1974,7 +1992,7 @@ func (a *api) realpathSync(c js.FunctionCall) (js.Value, error) {
 			a.at(sRealpathSyncLstat)
 		}
 		return throw()
-	}, p, false)
+	}, p, false, cache)
 	if err != nil {
 		return js.Value{}, err
 	}

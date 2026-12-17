@@ -27,7 +27,6 @@ type serverMod struct {
 	netServer, netServerProto, netSocketProto, kEmptyObject, promisify, errorCtor                              js.Value
 	connResetException, errSocketAssigned, errHeadersSent, errStatusCode, errRequestTimeout                    js.Value
 	errSocketEncoding, errOutOfRange, connectionsList, parserRequest                                           js.Value
-	validateInteger, validateBoolean, validateLinkHeaderValue, validateObject                                  js.Value
 	traceBegin, traceEnd, nextTraceID                                                                          js.Value
 	scopeID, getOrSetAsyncID, startPerf, stopPerf                                                              js.Value
 	requestStart, responseCreated, responseFinish, kIncomingMessage, kUniqueHeaders, inactiveChannel, kCapture js.Value

@@ -9,6 +9,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/events"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
 // agentMod is node's "_http_agent" (lib/_http_agent.js, docs/85 step 4): Agent and globalAgent in Go.
@@ -21,7 +22,7 @@ type agentMod struct {
 
 	ctor, proto, net, eventEmitter, null, emptyObject, asyncResource, reusedProto js.Value
 	kOnKeylog, kRequestOptions, kRequestAsyncResource, asyncID                    js.Value
-	validateOneOf, validateNumber, validateString, schedulings                    js.Value
+	schedulings                                                                   js.Value
 	freeErrorListener, maybeKeylog                                                js.Value
 	str                                                                           agentStrings
 
@@ -276,10 +277,6 @@ func (m *agentMod) lookups() error {
 	if err != nil {
 		return err
 	}
-	validators, err := builtin.Require(r, "internal/validators")
-	if err != nil {
-		return err
-	}
 	hooks, err := builtin.Require(r, "internal/async_hooks")
 	if err != nil {
 		return err
@@ -297,8 +294,7 @@ func (m *agentMod) lookups() error {
 		o    js.Value
 		name string
 	}{
-		{&m.emptyObject, util, "kEmptyObject"}, {&m.validateOneOf, validators, "validateOneOf"},
-		{&m.validateNumber, validators, "validateNumber"}, {&m.validateString, validators, "validateString"},
+		{&m.emptyObject, util, "kEmptyObject"},
 		{&m.asyncID, symbols, "async_id_symbol"}, {&m.asyncResource, asyncHooks, "AsyncResource"},
 	} {
 		v, err := g.o.Get(g.name)
@@ -556,6 +552,15 @@ func (m *agentMod) callFn(s asite, this, fn js.Value, args ...js.Value) (ret js.
 	return ret, err
 }
 
+// validateAt is internal/validators' v(...args) at site s.
+func (m *agentMod) validateAt(s asite, this js.Value, v nutil.Validator, args ...js.Value) (ret js.Value, err error) {
+	err = m.in(s, this, func() (err error) {
+		ret, err = nutil.Validate(m.r, v, args...)
+		return err
+	})
+	return ret, err
+}
+
 // callOwn is o[h.K](...args) at site s, for a method of Agent.prototype: its Go body runs with no JS
 // call in between while o's method is still it.
 func (m *agentMod) callOwn(s asite, this js.Value, h goutil.HostFn, o js.Value, args ...js.Value) (ret js.Value, err error) {
@@ -737,11 +742,11 @@ func (m *agentMod) init(this, options js.Value, isNew bool) error {
 	if err != nil {
 		return err
 	}
-	if _, err := m.callFn(site(asValidOne), js.Value{}, m.validateOneOf, scheduling, m.str.scheduling, m.schedulings); err != nil {
+	if _, err := m.validateAt(site(asValidOne), js.Value{}, nutil.ValidateOneOf, scheduling, m.str.scheduling, m.schedulings); err != nil {
 		return err
 	}
 	if !maxTotal.IsUndefined() {
-		if _, err := m.callFn(site(asValidNum), js.Value{}, m.validateNumber, maxTotal, m.str.maxTotalSockets, r.Number(1)); err != nil {
+		if _, err := m.validateAt(site(asValidNum), js.Value{}, nutil.ValidateNumber, maxTotal, m.str.maxTotalSockets, r.Number(1)); err != nil {
 			return err
 		}
 	} else if err := setProp(r, this, k.maxTotalSockets, r.Number(math.Inf(1))); err != nil {
@@ -1165,7 +1170,7 @@ func (m *agentMod) calculateServerName(options, req js.Value) (js.Value, error) 
 		return js.Value{}, err
 	}
 	if header.ToBoolean() {
-		if _, err := m.callFn(asServerValidate, js.Value{}, m.validateString, header, m.str.hostHeader); err != nil {
+		if _, err := m.validateAt(asServerValidate, js.Value{}, nutil.ValidateString, header, m.str.hostHeader); err != nil {
 			return js.Value{}, err
 		}
 		h := header.String()

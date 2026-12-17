@@ -145,6 +145,9 @@ func (vm *VM) frameFunctionName(f traceFrame) string {
 	case f.fn&hostFrameBit != 0:
 		m, idx := vm.frameProto(f)
 		name = m.art.Funcs[idx].Name
+		if m.hostCallee && f.fnObj.IsFunction() {
+			name = vm.debugName(f.fnObj.Ref())
+		}
 	case f.fnObj.IsFunction():
 		name = vm.debugName(f.fnObj.Ref())
 	case vm.fnRefIdx(f.fn) != 0:
@@ -217,8 +220,9 @@ func (vm *VM) frameTypeName(f traceFrame) string {
 // initialCtorKey keeps, on the prototype object the engine made for a function, that function: what
 // V8 reads from the hidden class of an object `new F` made (its map's constructor), which names the
 // object in a stack trace even once a script redefined the prototype's "constructor" (node's
-// Module.prototype has an accessor there). On a prototype an embedder named (SetClassName) it keeps
-// the name.
+// Module.prototype has an accessor there). A prototype a script gave a function before its first
+// construct keeps that function too (nameInitialProto). On a prototype an embedder named
+// (SetClassName) it keeps the name.
 const initialCtorKey = "\x00initial.constructor"
 
 // keptCtorKey keeps, on an object whose prototype changed, the record initialCtorKey left on its
@@ -227,7 +231,47 @@ const initialCtorKey = "\x00initial.constructor"
 // for an object that no `new` of a base constructor made (a literal's is Object; a derived class's
 // instance is named by its chain), so neither is kept. Keeping no hidden class, the engine cannot
 // tell an object Object.create made from one `new` made: it keeps its first prototype's name.
+// Undefined kept there marks an object a construct made for a new.target other than its target
+// (constructedFor): named by its chain, as V8's map of it is not new_target_is_base.
 const keptCtorKey = "\x00kept.constructor"
+
+// constructedFor marks res, which a construct of target made for newTarget, as named by its chain
+// when newTarget is another, base constructor whose prototype names res: V8 makes such an object a
+// map that is not new_target_is_base. A derived newTarget needs no mark: constructorName never names
+// an object by a derived constructor's record.
+func (vm *VM) constructedFor(res, target, newTarget value.Value) error {
+	if !res.IsObjectLike() || target.Ref() == newTarget.Ref() {
+		return nil
+	}
+	if fp := vm.jsFuncProto(newTarget.Ref()); fp != nil && fp.DerivedCtor {
+		return nil
+	}
+	if vm.isProxyObject(res.Ref()) || vm.hasPrivateSlot(res.Ref(), keptCtorKey) {
+		return nil
+	}
+	p := vm.readU32(res.Ref(), value.ObjProtoOff)
+	if p == 0 {
+		return nil
+	}
+	if c, _, ok := vm.privateSlot(p, initialCtorKey); !ok || !c.IsFunction() || c.Ref() != newTarget.Ref() {
+		return nil
+	}
+	return vm.setPrivateSlot(res.Ref(), keptCtorKey, value.Undefined)
+}
+
+// nameInitialProto records ctor on the prototype of objRef, the instance of ctor's first construct,
+// when that prototype is no function's (a script replaced ctor.prototype before it): V8 makes ctor's
+// initial map then, with ctor its constructor, so what ctor makes is named by it. A prototype another
+// function's record names keeps that name, where V8 names each function's instances by its own initial
+// map, and a prototype a script gives ctor after its first construct goes unrecorded, as the native
+// construct path takes no such step.
+func (vm *VM) nameInitialProto(objRef uint32, ctor value.Value) error {
+	p := vm.readU32(objRef, value.ObjProtoOff)
+	if p == 0 || vm.isProxyObject(p) || vm.hasPrivateSlot(p, initialCtorKey) {
+		return nil
+	}
+	return vm.setPrivateSlot(p, initialCtorKey, ctor)
+}
 
 // keepCtorName keeps on objRef, whose prototype is about to change, the name its prototype gives it.
 func (vm *VM) keepCtorName(objRef uint32) error {
@@ -274,8 +318,12 @@ func (vm *VM) SetClassName(proto value.Value, name string) error {
 //
 // Objects keep no hidden class here, so the first step reads the record initialCtorKey leaves on v's
 // prototype, or the one v kept when its prototype changed (keptCtorKey): an instance of a function
-// whose prototype a script replaced is named by the chain. A
-// generator object is its generator function's, whatever its prototype.
+// whose prototype a script replaced is named by the chain. An instance of a derived class is named by
+// the chain too, as V8 skips the map's constructor of an object its base made for another new.target
+// (!new_target_is_base). A function's prototype object (one that keeps initialCtorKey itself) is named
+// by the chain, as V8 skips the map's constructor of a prototype map: a class's prototype by its own
+// @@toStringTag, not by its parent's constructor. A generator object is its generator function's,
+// whatever its prototype.
 func (vm *VM) constructorName(v value.Value) string {
 	if v.IsObjectLike() && !vm.isProxyObject(v.Ref()) {
 		if c := vm.objInternal(v.Ref()); c != 0 && vm.mem.Cell(mem.Ref(c)).Tag == value.TagGenerator {
@@ -286,15 +334,22 @@ func (vm *VM) constructorName(v value.Value) string {
 		if vm.hasPrivateSlot(v.Ref(), iterHelperUnderlyingKey) || vm.hasPrivateSlot(v.Ref(), iterWrapUnderlyingKey) {
 			return "Iterator" // V8 makes an iterator helper and Iterator.from's wrapper with %Iterator% as their constructor
 		}
-		c, _, ok := vm.privateSlot(v.Ref(), keptCtorKey)
-		if p := vm.readU32(v.Ref(), value.ObjProtoOff); !ok && p != 0 {
-			c, _, ok = vm.privateSlot(p, initialCtorKey)
+		var c value.Value
+		var ok bool
+		if !vm.hasPrivateSlot(v.Ref(), initialCtorKey) {
+			c, _, ok = vm.privateSlot(v.Ref(), keptCtorKey)
+			if p := vm.readU32(v.Ref(), value.ObjProtoOff); !ok && p != 0 {
+				c, _, ok = vm.privateSlot(p, initialCtorKey)
+			}
 		}
 		switch {
 		case !ok:
 		case c.IsString():
 			return vm.strContentBE(c.Ref())
 		case c.IsFunction():
+			if p := vm.jsFuncProto(c.Ref()); p != nil && p.DerivedCtor {
+				break
+			}
 			if name := vm.debugName(c.Ref()); name != "" && name != "Object" {
 				return name
 			}
@@ -421,6 +476,9 @@ func (vm *VM) frameMethodName(f traceFrame) string {
 			return m.hostMethod
 		}
 		name = m.art.Funcs[idx].Name
+		if m.hostCallee {
+			name = vm.sharedNameOf(f.fnObj.Ref())
+		}
 	case !f.fnObj.IsFunction():
 		return ""
 	case vm.isFieldInitializer(f.fnObj.Ref()):

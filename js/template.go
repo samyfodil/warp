@@ -15,9 +15,38 @@ import (
 // and the cycles they close (an emitter, its listener and the emitter in the listener's data) are
 // the collector's to break. fn keeps per-function state in the data, never in Go.
 type FunctionTemplate struct {
-	r     *Runtime
-	proto Value
+	r       *Runtime
+	proto   Value
+	ctor    bool
+	noProto bool
 }
+
+// NewConstructorTemplate is NewFunctionTemplate for functions `new` may call, as V8's
+// FunctionTemplate makes them by default (ConstructorBehavior::kAllow): a construct's call sees its
+// new.target as NewTarget, and New gives each function a prototype whose constructor it is, as a
+// function expression is born with, unless RemovePrototype was called.
+func (r *Runtime) NewConstructorTemplate(name string, length int, fn Func) (*FunctionTemplate, error) {
+	body := func(c FunctionCall) (Value, error) {
+		c.Data = r.scoped(r.vm.HostData())
+		return fn(c)
+	}
+	proto, err := r.newDirectFunction(name, r.scopedHostFunc(body, true), &direct{fn: body, kind: scopedBody})
+	if err != nil {
+		return nil, err
+	}
+	x, err := r.raw(proto)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.opErr(func() error { return r.vm.SetFunctionLength(x, float64(length)) }); err != nil {
+		return nil, err
+	}
+	return &FunctionTemplate{r: r, proto: proto.Keep(), ctor: true}, nil
+}
+
+// RemovePrototype is V8's FunctionTemplate::RemovePrototype: the functions of a constructor template
+// are born without a prototype, for one the host gives them itself.
+func (t *FunctionTemplate) RemovePrototype() { t.noProto = true }
 
 // NewFunctionTemplate makes the template for functions named name, of length length, that `new`
 // refuses, calling fn as scoped host functions (NewScopedFunction).
@@ -43,7 +72,13 @@ func (t *FunctionTemplate) New(data Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.alloc(func() (Value, error) { return r.wrapErr(r.vm.NewHostInstance(p, d)) })
+	return r.alloc(func() (Value, error) {
+		f, err := r.vm.NewHostInstance(p, d)
+		if err == nil && t.ctor && !t.noProto {
+			err = r.vm.MakeConstructor(f)
+		}
+		return r.wrapErr(f, err)
+	})
 }
 
 // An ObjectTemplate makes objects with the hooks of V8's ObjectTemplate (docs/81): named and indexed

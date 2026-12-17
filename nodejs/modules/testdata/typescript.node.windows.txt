@@ -1,0 +1,26 @@
+exports stripTypeScriptModuleTypes,stripTypeScriptTypes
+shapes stripTypeScriptModuleTypes/2 prototype stripTypeScriptTypes/1 prototype
+code number TypeError [ERR_INVALID_ARG_TYPE]: The "code" argument must be of type string. Received type number (5) | stripTypeScriptTypes (node:internal/modules/typescript:87:3)
+code object TypeError [ERR_INVALID_ARG_TYPE]: The "code" argument must be of type string. Received an instance of Object | stripTypeScriptTypes (node:internal/modules/typescript:87:3)
+options number TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received type number (5) | stripTypeScriptTypes (node:internal/modules/typescript:88:3)
+options null TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received null | stripTypeScriptTypes (node:internal/modules/typescript:88:3)
+options array TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received an instance of Array | stripTypeScriptTypes (node:internal/modules/typescript:88:3)
+options function TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received function  | stripTypeScriptTypes (node:internal/modules/typescript:88:3)
+mode bad TypeError [ERR_INVALID_ARG_VALUE]: The property 'options.mode' must be one of: 'strip', 'transform'. Received 'bad' | stripTypeScriptTypes (node:internal/modules/typescript:95:3)
+mode number TypeError [ERR_INVALID_ARG_VALUE]: The property 'options.mode' must be one of: 'strip', 'transform'. Received 5 | stripTypeScriptTypes (node:internal/modules/typescript:95:3)
+mode inherited TypeError [ERR_INVALID_ARG_VALUE]: The property 'options.mode' must be one of: 'strip', 'transform'. Received 'nope' | stripTypeScriptTypes (node:internal/modules/typescript:95:3)
+sourceMap number TypeError [ERR_INVALID_ARG_TYPE]: The "options.sourceMap" property must be of type boolean. Received type number (5) | stripTypeScriptTypes (node:internal/modules/typescript:96:3)
+sourceUrl number TypeError [ERR_INVALID_ARG_TYPE]: The "options.sourceUrl" property must be of type string. Received type number (5) | stripTypeScriptTypes (node:internal/modules/typescript:97:3)
+strip sourceMap TypeError [ERR_INVALID_ARG_VALUE]: The property 'options.sourceMap' must be one of: false, undefined. Received true | stripTypeScriptTypes (node:internal/modules/typescript:99:5)
+strip sourceMap mode TypeError [ERR_INVALID_ARG_VALUE]: The property 'options.sourceMap' must be one of: false, undefined. Received true | stripTypeScriptTypes (node:internal/modules/typescript:99:5)
+transform sourceUrl TypeError [ERR_INVALID_ARG_TYPE]: The "options.sourceUrl" property must be of type string. Received type number (7) | stripTypeScriptTypes (node:internal/modules/typescript:97:3)
+getter order TypeError [ERR_INVALID_ARG_VALUE]: The property 'options.mode' must be one of: 'strip', 'transform'. Received 'bad' | stripTypeScriptTypes (node:internal/modules/typescript:95:3)
+getter order sourceMap,sourceUrl,mode
+getter throws Error [undefined]: g | stripTypeScriptTypes (node:internal/modules/typescript:92:5)
+module source number Error [ERR_INTERNAL_ASSERTION]: This is caused by either a bug in Node.js or incorrect usage of Node.js internals.
+Please open an issue with this stack trace at https://github.com/nodejs/node/issues
+ | assert (node:internal/assert:11:11) | stripTypeScriptModuleTypes (node:internal/modules/typescript:168:3)
+module node_modules Error [ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING]: Stripping types is currently unsupported for files under node_modules, for "C:\a\node_modules\b.ts" | stripTypeScriptModuleTypes (node:internal/modules/typescript:170:11)
+module node_modules warn Error [ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING]: Stripping types is currently unsupported for files under node_modules, for "C:\a\node_modules\c.ts" | stripTypeScriptModuleTypes (node:internal/modules/typescript:170:11)
+warning ExperimentalWarning stripTypeScriptTypes is an experimental feature and might change at any time
+warning ExperimentalWarning Type Stripping is an experimental feature and might change at any time

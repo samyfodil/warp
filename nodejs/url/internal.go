@@ -44,25 +44,43 @@ func (m *mod) installObjectURLMethods() error {
 
 // isURL reports whether v has the shape of a WHATWG URL: an href and a protocol, and no auth or
 // path (which a legacy url.parse object has), read as node reads them.
-func (m *mod) isURL(v js.Value) (bool, error) {
+func (m *mod) isURL(v js.Value) (ok bool, err error) {
 	if v.IsNullish() {
 		return false, nil
 	}
-	for i, k := range []string{"href", "protocol", "auth", "path"} {
-		x, err := goutil.Get(m.r, v, m.val(k))
-		if err != nil {
-			return false, err
+	err = m.r.InFrame(m.site("isURL", 772, 22), js.Value{}, func() error {
+		for i, k := range [...]struct {
+			key string
+			col int
+		}{{"href", 22}, {"protocol", 37}, {"auth", 54}, {"path", 81}} {
+			m.at("isURL", 772, k.col)
+			x, err := goutil.Get(m.r, v, m.val(k.key))
+			if err != nil {
+				return err
+			}
+			if i < 2 && !x.ToBoolean() || i >= 2 && !x.IsUndefined() {
+				return nil
+			}
 		}
-		if i < 2 && !x.ToBoolean() || i >= 2 && !x.IsUndefined() {
-			return false, nil
-		}
-	}
-	return true, nil
+		ok = true
+		return nil
+	})
+	return ok, err
 }
 
+// fileURLToPath is node's fileURLToPath(path, options = kEmptyObject), in its frame.
 func (m *mod) fileURLToPath(call js.FunctionCall) (js.Value, error) {
+	var out js.Value
+	err := m.r.InFrameOf(m.site("fileURLToPath", 1504, 26), call.This, m.fileURLToPathFn, func() (err error) {
+		out, err = m.fileURLToPathIn(call.Argument(0), call.Argument(1))
+		return err
+	})
+	return out, err
+}
+
+func (m *mod) fileURLToPathIn(path, options js.Value) (js.Value, error) {
+	const fn = "fileURLToPath"
 	r := m.r
-	path, options := call.Argument(0), call.Argument(1)
 	var windows js.Value
 	if !options.IsNullish() {
 		var err error
@@ -71,29 +89,51 @@ func (m *mod) fileURLToPath(call js.FunctionCall) (js.Value, error) {
 		}
 	}
 	if path.IsString() {
+		m.at(fn, 1506, 12)
 		var err error
 		if path, err = r.Construct(m.urlCtor, m.urlCtor, path); err != nil {
 			return js.Value{}, err
 		}
-	} else if ok, err := m.isURL(path); err != nil {
-		return js.Value{}, err
-	} else if !ok {
-		return js.Value{}, errors.ArgType(r, "path", []string{"string", "URL"}, path)
+	} else {
+		m.at(fn, 1507, 13)
+		ok, err := m.isURL(path)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if !ok {
+			m.at(fn, 1508, 11)
+			return js.Value{}, errors.ArgType(r, "path", []string{"string", "URL"}, path)
+		}
 	}
+	m.at(fn, 1509, 12)
 	protocol, err := path.Get("protocol")
 	if err != nil {
 		return js.Value{}, err
 	}
 	if protocol.String() != "file:" || !protocol.IsString() {
+		m.at(fn, 1510, 11)
 		return js.Value{}, errors.Coded(r, "TypeError", "ERR_INVALID_URL_SCHEME", "The URL must be of scheme file")
 	}
+	var out js.Value
 	if windows.IsNullish() && runtime.GOOS == "windows" || windows.ToBoolean() {
-		return m.pathFromURLWin32(path)
+		m.at(fn, 1511, 35)
+		err = r.InFrame(m.site("getPathFromURLWin32", 1451, 24), js.Value{}, func() (err error) {
+			out, err = m.pathFromURLWin32(path)
+			return err
+		})
+	} else {
+		m.at(fn, 1511, 63)
+		err = r.InFrame(m.site("getPathFromURLPosix", 1486, 11), js.Value{}, func() (err error) {
+			out, err = m.pathFromURLPosix(path)
+			return err
+		})
 	}
-	return m.pathFromURLPosix(path)
+	return out, err
 }
 
-func (m *mod) urlParts(u js.Value) (hostname, pathname string, err error) {
+// urlParts reads url.hostname at line:col and url.pathname at line2:col2 of name's frame.
+func (m *mod) urlParts(u js.Value, name string, line, col, line2, col2 int) (hostname, pathname string, err error) {
+	m.at(name, line, col)
 	h, err := u.Get("hostname")
 	if err != nil {
 		return "", "", err
@@ -101,6 +141,7 @@ func (m *mod) urlParts(u js.Value) (hostname, pathname string, err error) {
 	if hostname, err = h.ToString(); err != nil {
 		return "", "", err
 	}
+	m.at(name, line2, col2)
 	p, err := u.Get("pathname")
 	if err != nil {
 		return "", "", err
@@ -138,14 +179,18 @@ func encodedSeparator(pathname string, windows bool) bool {
 	return false
 }
 
+// pathFromURLWin32 is node's getPathFromURLWin32(url), in its frame.
 func (m *mod) pathFromURLWin32(u js.Value) (js.Value, error) {
-	hostname, pathname, err := m.urlParts(u)
+	const fn = "getPathFromURLWin32"
+	hostname, pathname, err := m.urlParts(u, fn, 1451, 24, 1452, 22)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if encodedSeparator(pathname, true) {
+		m.at(fn, 1458, 15)
 		return js.Value{}, m.invalidFilePath("must not include encoded \\ or / characters")
 	}
+	m.at(fn, 1465, 14)
 	if pathname, err = m.decodeURIComponent(strings.ReplaceAll(pathname, "/", "\\")); err != nil {
 		return js.Value{}, err
 	}
@@ -154,22 +199,38 @@ func (m *mod) pathFromURLWin32(u js.Value) (js.Value, error) {
 		return m.val(`\\` + domainTo(hostname, true) + pathname), nil
 	}
 	if len(pathname) < 3 || pathname[1]|0x20 < 'a' || pathname[1]|0x20 > 'z' || pathname[2] != ':' {
+		m.at(fn, 1480, 11)
 		return js.Value{}, m.invalidFilePath("must be absolute")
 	}
 	return m.val(pathname[1:]), nil
 }
 
+// pathFromURLPosix is node's getPathFromURLPosix(url), in its frame.
 func (m *mod) pathFromURLPosix(u js.Value) (js.Value, error) {
-	hostname, pathname, err := m.urlParts(u)
+	const fn = "getPathFromURLPosix"
+	m.at(fn, 1486, 11)
+	h, err := u.Get("hostname")
 	if err != nil {
 		return js.Value{}, err
 	}
-	if hostname != "" {
-		return js.Value{}, errors.Coded(m.r, "TypeError", "ERR_INVALID_FILE_URL_HOST", `File URL host must be "localhost" or empty on `+runtime.GOOS)
+	if !h.IsString() || h.String() != "" {
+		m.at(fn, 1487, 11)
+		return js.Value{}, errors.Coded(m.r, "TypeError", "ERR_INVALID_FILE_URL_HOST", `File URL host must be "localhost" or empty on `+goutil.Platform())
+	}
+	m.at(fn, 1489, 24)
+	p, err := u.Get("pathname")
+	if err != nil {
+		return js.Value{}, err
+	}
+	pathname, err := p.ToString()
+	if err != nil {
+		return js.Value{}, err
 	}
 	if encodedSeparator(pathname, false) {
+		m.at(fn, 1494, 15)
 		return js.Value{}, m.invalidFilePath("must not include encoded / characters")
 	}
+	m.at(fn, 1500, 10)
 	s, err := m.decodeURIComponent(pathname)
 	if err != nil {
 		return js.Value{}, err
@@ -372,12 +433,19 @@ func loadInternalURL(r *js.Runtime, module js.Value) error {
 		}
 		return v
 	}
-	toPath := fn("toPathIfFileURL", 1, func(call js.FunctionCall) (js.Value, error) {
+	toPath := fn("toPathIfFileURL", 1, func(call js.FunctionCall) (out js.Value, err error) {
 		v := call.Argument(0)
-		if ok, err := m.isURL(v); err != nil || !ok {
-			return v, err
-		}
-		return m.fileURLToPath(js.FunctionCall{This: js.Value{}, Arguments: []js.Value{v}})
+		err = r.InFrame(m.site("toPathIfFileURL", 1557, 8), js.Value{}, func() error {
+			if ok, err := m.isURL(v); err != nil || !ok {
+				out = v
+				return err
+			}
+			m.at("toPathIfFileURL", 1559, 10)
+			var err error
+			out, err = m.fileURLToPath(js.FunctionCall{This: js.Value{}, Arguments: []js.Value{v}})
+			return err
+		})
+		return out, err
 	})
 	install := fn("installObjectURLMethods", 0, func(js.FunctionCall) (js.Value, error) {
 		return js.Value{}, m.installObjectURLMethods()
@@ -449,11 +517,12 @@ func loadInternalURL(r *js.Runtime, module js.Value) error {
 		}
 		return m.val(u.Origin()), nil
 	})
+	m.fileURLToPathFn = fn("fileURLToPath", 1, m.fileURLToPath)
 	for _, kv := range []struct {
 		k string
 		v js.Value
 	}{
-		{"fileURLToPath", fn("fileURLToPath", 1, m.fileURLToPath)},
+		{"fileURLToPath", m.fileURLToPathFn},
 		{"pathToFileURL", fn("pathToFileURL", 1, m.pathToFileURL)},
 		{"toPathIfFileURL", toPath},
 		{"installObjectURLMethods", install},

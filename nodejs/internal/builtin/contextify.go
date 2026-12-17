@@ -3,6 +3,7 @@ package builtin
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -111,7 +112,7 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			return err
 		})
 		if errors.Is(err, context.DeadlineExceeded) {
-			return js.Value{}, nerrors.Throw(nerrors.NewError(r, js.Value{}, "ERR_SCRIPT_EXECUTION_TIMEOUT", "Script execution timed out after %dms", timeout))
+			return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_SCRIPT_EXECUTION_TIMEOUT", "Script execution timed out after "+strconv.FormatInt(timeout, 10)+"ms"))
 		}
 		return res, err
 	}

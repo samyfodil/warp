@@ -9,6 +9,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/streambase"
+	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
 // socketMod is node's net.Socket (lib/net.js, docs/84): the class and what it does with its handle,
@@ -31,7 +32,7 @@ type socketMod struct {
 
 	errnoException, genericNodeError, errInvalidArgValue, errInvalidArgType      js.Value
 	errInvalidFdType, errInvalidHandleType, errSocketClosed, errClosedBeforeConn js.Value
-	validateNumber, validateInt32, validateAbortSignal, isUint8Array             js.Value
+	isUint8Array                                                                 js.Value
 	guessHandleType, newAsyncID, defaultTriggerAsyncIDScope                      js.Value
 	queueMicrotask, makeSyncWrite, addAbortListener, isBlockList, byteLength     js.Value
 
@@ -151,9 +152,6 @@ func (m *socketMod) lookups() error {
 		{"internal/errors", "codes.ERR_INVALID_HANDLE_TYPE", &m.errInvalidHandleType},
 		{"internal/errors", "codes.ERR_SOCKET_CLOSED", &m.errSocketClosed},
 		{"internal/errors", "codes.ERR_SOCKET_CLOSED_BEFORE_CONNECTION", &m.errClosedBeforeConn},
-		{"internal/validators", "validateNumber", &m.validateNumber},
-		{"internal/validators", "validateInt32", &m.validateInt32},
-		{"internal/validators", "validateAbortSignal", &m.validateAbortSignal},
 		{"internal/util/types", "isUint8Array", &m.isUint8Array},
 		{"internal/util", "guessHandleType", &m.guessHandleType},
 		{"internal/async_hooks", "newAsyncId", &m.newAsyncID},
@@ -803,7 +801,7 @@ func (m *socketMod) checkOptions(options js.Value) error {
 	if delay, err = get(options, m.k.keepAliveInitialDelay); err != nil {
 		return err
 	}
-	if _, err := m.validateNumber.Call(js.Value{}, delay, m.str("options.keepAliveInitialDelay")); err != nil {
+	if _, err := nutil.Validate(m.r, nutil.ValidateNumber, delay, m.str("options.keepAliveInitialDelay")); err != nil {
 		return err
 	}
 	if delay, err = options.GetProp(m.k.keepAliveInitialDelay); err != nil {
@@ -994,7 +992,7 @@ func (m *socketMod) asyncIDOf(h js.Value) (js.Value, error) {
 
 // newHandle is node's createHandle(fd, isServer).
 func (m *socketMod) newHandle(fd js.Value, isServer bool) (js.Value, error) {
-	if _, err := m.validateInt32.Call(js.Value{}, fd, m.str("fd"), m.r.Number(0)); err != nil {
+	if _, err := nutil.Validate(m.r, nutil.ValidateInt32, fd, m.str("fd"), m.r.Number(0)); err != nil {
 		return js.Value{}, err
 	}
 	typ, err := m.guessHandleType.Call(js.Value{}, fd)
@@ -1083,7 +1081,7 @@ func (m *socketMod) addClientAbortSignalOption(self, options js.Value) error {
 	if err != nil {
 		return err
 	}
-	if _, err := m.validateAbortSignal.Call(js.Value{}, signal, m.str("options.signal")); err != nil {
+	if _, err := nutil.Validate(m.r, nutil.ValidateAbortSignal, signal, m.str("options.signal")); err != nil {
 		return err
 	}
 	if signal, err = options.GetProp(m.k.signal); err != nil {

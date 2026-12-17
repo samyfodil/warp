@@ -1,0 +1,281 @@
+utils keys findLongOptionForShort,isLoneLongOption,isLoneShortOption,isLongOptionAndValue,isOptionValue,isOptionLikeValue,isShortOptionAndValue,isShortOptionGroup,useDefaultValueOption,objectGetOwn,optionsGetOwn
+utils findLongOptionForShort function findLongOptionForShort 2 own:length/name/prototype ctor:true
+utils isLoneLongOption function isLoneLongOption 1 own:length/name/prototype ctor:true
+utils isLoneShortOption function isLoneShortOption 1 own:length/name/prototype ctor:true
+utils isLongOptionAndValue function isLongOptionAndValue 1 own:length/name/prototype ctor:true
+utils isOptionValue function isOptionValue 1 own:length/name/prototype ctor:true
+utils isOptionLikeValue function isOptionLikeValue 1 own:length/name/prototype ctor:true
+utils isShortOptionAndValue function isShortOptionAndValue 2 own:length/name/prototype ctor:true
+utils isShortOptionGroup function isShortOptionGroup 2 own:length/name/prototype ctor:true
+utils useDefaultValueOption function useDefaultValueOption 3 own:length/name/prototype ctor:true
+utils objectGetOwn function objectGetOwn 2 own:length/name/prototype ctor:true
+utils optionsGetOwn function optionsGetOwn 3 own:length/name/prototype ctor:true
+main keys parseArgs function parseArgs 0 own:length/name ctor:false
+[] {} ok {"values":{},"positionals":[]}
+["--foo","x","--bar"] {} ok {"values":{"foo":"x","bar":true},"positionals":[]}
+["--foo=x","-b"] {} ok {"values":{"foo":"x","bar":true},"positionals":[]}
+["-f","x","-bf","y"] {} ok {"values":{"foo":"y","bar":true},"positionals":[]}
+["-bfx"] {} ok {"values":{"bar":true,"foo":"x"},"positionals":[]}
+["-fx"] {} ok {"values":{"foo":"x"},"positionals":[]}
+["--baz","a","--baz=b","--baz","c"] {} ok {"values":{"baz":["a","b","c"]},"positionals":[]}
+["--foo","--bar"] {} TypeError [ERR_PARSE_ARGS_INVALID_OPTION_VALUE]: Option '--foo' argument is ambiguous. | ERR_PARSE_ARGS_INVALID_OPTION_VALUE | checkOptionLikeValue (node:internal/util/parse_args/parse_args:87:11) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+["--foo","-x"] {"strict":false} ok {"values":{"foo":"-x"},"positionals":[]}
+["--","--foo","x"] {} TypeError [ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL]: Unexpected argument '--foo'. This command does not take positional arguments | ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL | node:internal/util/parse_args/parse_args:387:15 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+["-"] {} TypeError [ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL]: Unexpected argument '-'. This command does not take positional arguments | ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL | node:internal/util/parse_args/parse_args:387:15 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+["x"] {"allowPositionals":true} ok {"values":{},"positionals":["x"]}
+["x"] {} TypeError [ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL]: Unexpected argument 'x'. This command does not take positional arguments | ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL | node:internal/util/parse_args/parse_args:387:15 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+["--unknown"] {} TypeError [ERR_PARSE_ARGS_UNKNOWN_OPTION]: Unknown option '--unknown' | ERR_PARSE_ARGS_UNKNOWN_OPTION | checkOptionUsage (node:internal/util/parse_args/parse_args:107:13) | node:internal/util/parse_args/parse_args:381:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+["--unknown"] {"allowPositionals":true} TypeError [ERR_PARSE_ARGS_UNKNOWN_OPTION]: Unknown option '--unknown'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- "--unknown" | ERR_PARSE_ARGS_UNKNOWN_OPTION | checkOptionUsage (node:internal/util/parse_args/parse_args:107:13) | node:internal/util/parse_args/parse_args:381:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+["-z"] {} TypeError [ERR_PARSE_ARGS_UNKNOWN_OPTION]: Unknown option '-z' | ERR_PARSE_ARGS_UNKNOWN_OPTION | checkOptionUsage (node:internal/util/parse_args/parse_args:107:13) | node:internal/util/parse_args/parse_args:381:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+["--bar=1"] {} TypeError [ERR_PARSE_ARGS_INVALID_OPTION_VALUE]: Option '-b, --bar' does not take an argument | ERR_PARSE_ARGS_INVALID_OPTION_VALUE | checkOptionUsage (node:internal/util/parse_args/parse_args:120:11) | node:internal/util/parse_args/parse_args:381:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+["--foo"] {} TypeError [ERR_PARSE_ARGS_INVALID_OPTION_VALUE]: Option '-f, --foo <value>' argument missing | ERR_PARSE_ARGS_INVALID_OPTION_VALUE | checkOptionUsage (node:internal/util/parse_args/parse_args:116:11) | node:internal/util/parse_args/parse_args:381:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+["-f"] {} TypeError [ERR_PARSE_ARGS_INVALID_OPTION_VALUE]: Option '-f, --foo <value>' argument missing | ERR_PARSE_ARGS_INVALID_OPTION_VALUE | checkOptionUsage (node:internal/util/parse_args/parse_args:116:11) | node:internal/util/parse_args/parse_args:381:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+["--foo=-x"] {} ok {"values":{"foo":"-x"},"positionals":[]}
+["--foo","-x"] {} TypeError [ERR_PARSE_ARGS_INVALID_OPTION_VALUE]: Option '--foo' argument is ambiguous. | ERR_PARSE_ARGS_INVALID_OPTION_VALUE | checkOptionLikeValue (node:internal/util/parse_args/parse_args:87:11) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+["-f","-x"] {} TypeError [ERR_PARSE_ARGS_INVALID_OPTION_VALUE]: Option '-f' argument is ambiguous. | ERR_PARSE_ARGS_INVALID_OPTION_VALUE | checkOptionLikeValue (node:internal/util/parse_args/parse_args:87:11) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+["--no-bar"] {"allowNegative":true} ok {"values":{"bar":false},"positionals":[]}
+["--no-bar"] {"allowNegative":false} TypeError [ERR_PARSE_ARGS_UNKNOWN_OPTION]: Unknown option '--no-bar' | ERR_PARSE_ARGS_UNKNOWN_OPTION | checkOptionUsage (node:internal/util/parse_args/parse_args:107:13) | node:internal/util/parse_args/parse_args:381:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+["--no-foo"] {"allowNegative":true} TypeError [ERR_PARSE_ARGS_UNKNOWN_OPTION]: Unknown option '--no-foo' | ERR_PARSE_ARGS_UNKNOWN_OPTION | checkOptionUsage (node:internal/util/parse_args/parse_args:103:15) | node:internal/util/parse_args/parse_args:381:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+["--no-nope"] {"allowNegative":true} TypeError [ERR_PARSE_ARGS_UNKNOWN_OPTION]: Unknown option '--no-nope' | ERR_PARSE_ARGS_UNKNOWN_OPTION | checkOptionUsage (node:internal/util/parse_args/parse_args:103:15) | node:internal/util/parse_args/parse_args:381:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+["--bar","--no-bar"] {"allowNegative":true,"tokens":true} ok {"values":{"bar":false},"positionals":[],"tokens":[{"kind":"option","name":"bar","rawName":"--bar","index":0,"value":"#undef","inlineValue":"#undef"},{"kind":"option","name":"bar","rawName":"--no-bar","index":1,"value":"#undef","inlineValue":"#undef"}]}
+["--foo","x","-b","--","p","-q"] {"tokens":true,"allowPositionals":true} ok {"values":{"foo":"x","bar":true},"positionals":["p","-q"],"tokens":[{"kind":"option","name":"foo","rawName":"--foo","index":0,"value":"x","inlineValue":false},{"kind":"option","name":"bar","rawName":"-b","index":2,"value":"#undef","inlineValue":"#undef"},{"kind":"option-terminator","index":3},{"kind":"positional","index":4,"value":"p"},{"kind":"positional","index":5,"value":"-q"}]}
+["-bf","v","--baz=z","pos","--","--k"] {"tokens":true,"strict":false} ok {"values":{"bar":true,"foo":"v","baz":["z"]},"positionals":["pos","--k"],"tokens":[{"kind":"option","name":"bar","rawName":"-b","index":0,"value":"#undef","inlineValue":"#undef"},{"kind":"option","name":"foo","rawName":"-f","index":0,"value":"v","inlineValue":false},{"kind":"option","name":"baz","rawName":"--baz","index":2,"value":"z","inlineValue":true},{"kind":"positional","index":3,"value":"pos"},{"kind":"option-terminator","index":4},{"kind":"positional","index":5,"value":"--k"}]}
+["-abc","--x=1","--y","--__proto__=1","--__proto__"] {"strict":false,"tokens":true} ok {"values":{"a":true,"bar":true,"c":true,"x":"1","y":true},"positionals":[],"tokens":[{"kind":"option","name":"a","rawName":"-a","index":0,"value":"#undef","inlineValue":"#undef"},{"kind":"option","name":"bar","rawName":"-b","index":0,"value":"#undef","inlineValue":"#undef"},{"kind":"option","name":"c","rawName":"-c","index":0,"value":"#undef","inlineValue":"#undef"},{"kind":"option","name":"x","rawName":"--x","index":1,"value":"1","inlineValue":true},{"kind":"option","name":"y","rawName":"--y","index":2,"value":"#undef","inlineValue":"#undef"},{"kind":"option","name":"__proto__","rawName":"--__proto__","index":3,"value":"1","inlineValue":true},{"kind":"option","name":"__proto__","rawName":"--__proto__","index":4,"value":"#undef","inlineValue":"#undef"}]}
+[1,null] {"strict":false} TypeError: Cannot read properties of null (reading 'length') | undefined | isLoneShortOption (node:internal/util/parse_args/utils:71:14) | argsToTokens (node:internal/util/parse_args/parse_args:217:9) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+[null] {"strict":false} TypeError: Cannot read properties of undefined (reading 'length') | undefined | isLoneShortOption (node:internal/util/parse_args/utils:71:14) | argsToTokens (node:internal/util/parse_args/parse_args:217:9) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+[{"0":"-","1":"x","length":2}] {"strict":false} ok {"values":{"x":true},"positionals":[]}
+["--foo=a=b"] {"tokens":true} ok {"values":{"foo":"a=b"},"positionals":[],"tokens":[{"kind":"option","name":"foo","rawName":"--foo","index":0,"value":"a=b","inlineValue":true}]}
+defaults ok {"values":{"a":"d","b":true,"c":["x","y"],"d":[false]},"positionals":[]}
+defaults override ok {"values":{"a":"1","b":"2"},"positionals":[]}
+default proto ok {"values":{},"positionals":[]}
+default bad string TypeError [ERR_INVALID_ARG_TYPE]: The "options.a.default" property must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | node:internal/util/parse_args/parse_args:362:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:324:3) | <anonymous>
+default bad bool TypeError [ERR_INVALID_ARG_TYPE]: The "options.a.default" property must be of type boolean. Received type string ('x') | ERR_INVALID_ARG_TYPE | node:internal/util/parse_args/parse_args:362:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:324:3) | <anonymous>
+default bad str array TypeError [ERR_INVALID_ARG_TYPE]: The "options.a.default" property must be an instance of Array. Received type string ('x') | ERR_INVALID_ARG_TYPE | node:internal/util/parse_args/parse_args:362:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:324:3) | <anonymous>
+default bad str array el TypeError [ERR_INVALID_ARG_TYPE]: The "options.a.default[0]" property must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | node:internal/util/parse_args/parse_args:362:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:324:3) | <anonymous>
+default bad bool array TypeError [ERR_INVALID_ARG_TYPE]: The "options.a.default[0]" property must be of type boolean. Received type number (1) | ERR_INVALID_ARG_TYPE | node:internal/util/parse_args/parse_args:362:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:324:3) | <anonymous>
+default bad bool array 2 TypeError [ERR_INVALID_ARG_TYPE]: The "options.a.default" property must be an instance of Array. Received type boolean (true) | ERR_INVALID_ARG_TYPE | node:internal/util/parse_args/parse_args:362:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:324:3) | <anonymous>
+no config ok {"values":{},"positionals":[]}
+config null TypeError: Cannot convert undefined or null to object | undefined | hasOwnProperty | objectGetOwn (node:internal/util/parse_args/utils:27:7) | parseArgs (node:internal/util/parse_args/parse_args:308:16) | <anonymous> | withProc | <anonymous>
+config number ok {"values":{},"positionals":[]}
+config str ok {"values":{},"positionals":[]}
+args not array TypeError [ERR_INVALID_ARG_TYPE]: The "args" argument must be an instance of Array. Received type string ('x') | ERR_INVALID_ARG_TYPE | parseArgs (node:internal/util/parse_args/parse_args:318:3) | <anonymous>
+strict not bool TypeError [ERR_INVALID_ARG_TYPE]: The "strict" argument must be of type boolean. Received type number (1) | ERR_INVALID_ARG_TYPE | parseArgs (node:internal/util/parse_args/parse_args:319:3) | <anonymous>
+allowPositionals not bool TypeError [ERR_INVALID_ARG_TYPE]: The "allowPositionals" argument must be of type boolean. Received type number (1) | ERR_INVALID_ARG_TYPE | parseArgs (node:internal/util/parse_args/parse_args:320:3) | <anonymous>
+tokens not bool TypeError [ERR_INVALID_ARG_TYPE]: The "tokens" argument must be of type boolean. Received type number (1) | ERR_INVALID_ARG_TYPE | parseArgs (node:internal/util/parse_args/parse_args:321:3) | <anonymous>
+allowNegative not bool TypeError [ERR_INVALID_ARG_TYPE]: The "allowNegative" argument must be of type boolean. Received type number (1) | ERR_INVALID_ARG_TYPE | parseArgs (node:internal/util/parse_args/parse_args:322:3) | <anonymous>
+options not object TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received type number (1) | ERR_INVALID_ARG_TYPE | parseArgs (node:internal/util/parse_args/parse_args:323:3) | <anonymous>
+options null ok {"values":{},"positionals":[]}
+options array TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received an instance of Array | ERR_INVALID_ARG_TYPE | parseArgs (node:internal/util/parse_args/parse_args:323:3) | <anonymous>
+option not object TypeError [ERR_INVALID_ARG_TYPE]: The "options.a" property must be of type object. Received type number (1) | ERR_INVALID_ARG_TYPE | node:internal/util/parse_args/parse_args:327:7 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:324:3) | <anonymous>
+option no type TypeError [ERR_INVALID_ARG_TYPE]: The "options.a.type" property must be ('string|boolean'). Received undefined | ERR_INVALID_ARG_TYPE | 
+option bad type TypeError [ERR_INVALID_ARG_TYPE]: The "options.a.type" property must be ('string|boolean'). Received type string ('number') | ERR_INVALID_ARG_TYPE | 
+short not string TypeError [ERR_INVALID_ARG_TYPE]: The "options.a.short" property must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | node:internal/util/parse_args/parse_args:335:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:324:3) | <anonymous>
+short long TypeError [ERR_INVALID_ARG_VALUE]: The property 'options.a.short' must be a single character. Received 'ab' | ERR_INVALID_ARG_VALUE | node:internal/util/parse_args/parse_args:337:17 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:324:3) | <anonymous>
+short empty TypeError [ERR_INVALID_ARG_VALUE]: The property 'options.a.short' must be a single character. Received '' | ERR_INVALID_ARG_VALUE | node:internal/util/parse_args/parse_args:337:17 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:324:3) | <anonymous>
+multiple not bool TypeError [ERR_INVALID_ARG_TYPE]: The "options.a.multiple" property must be of type boolean. Received type number (1) | ERR_INVALID_ARG_TYPE | node:internal/util/parse_args/parse_args:347:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:324:3) | <anonymous>
+inherited fields ignored TypeError [ERR_INVALID_ARG_TYPE]: The "options.a.type" property must be ('string|boolean'). Received undefined | ERR_INVALID_ARG_TYPE | 
+inherited config ok {"values":{},"positionals":[]}
+proto option inherited TypeError [ERR_PARSE_ARGS_UNKNOWN_OPTION]: Unknown option '--toString' | ERR_PARSE_ARGS_UNKNOWN_OPTION | checkOptionUsage (node:internal/util/parse_args/parse_args:107:13) | node:internal/util/parse_args/parse_args:381:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+multiple bool ok {"values":{"a":[true,true]},"positionals":[]}
+positional tokens ok {"values":{},"positionals":["a","b"],"tokens":[{"kind":"positional","index":0,"value":"a"},{"kind":"positional","index":1,"value":"b"}]}
+getter order ok "args,strict,allowPositionals,tokens,allowNegative,options,type,short,multiple,default,short,type,multiple,default {\"values\":{\"a\":\"1\"},\"positionals\":[]}"
+throwing args Error: boom args | undefined | <anonymous> | objectGetOwn (node:internal/util/parse_args/utils:28:15) | parseArgs (node:internal/util/parse_args/parse_args:308:16) | <anonymous>
+throwing strict Error: boom strict | undefined | <anonymous> | objectGetOwn (node:internal/util/parse_args/utils:28:15) | parseArgs (node:internal/util/parse_args/parse_args:309:18) | <anonymous>
+throwing allowPositionals Error: boom allowPositionals | undefined | <anonymous> | objectGetOwn (node:internal/util/parse_args/utils:28:15) | parseArgs (node:internal/util/parse_args/parse_args:310:28) | <anonymous>
+throwing tokens Error: boom tokens | undefined | <anonymous> | objectGetOwn (node:internal/util/parse_args/utils:28:15) | parseArgs (node:internal/util/parse_args/parse_args:311:24) | <anonymous>
+throwing allowNegative Error: boom allowNegative | undefined | <anonymous> | objectGetOwn (node:internal/util/parse_args/utils:28:15) | parseArgs (node:internal/util/parse_args/parse_args:312:25) | <anonymous>
+throwing options Error: boom options | undefined | <anonymous> | objectGetOwn (node:internal/util/parse_args/utils:28:15) | parseArgs (node:internal/util/parse_args/parse_args:313:19) | <anonymous>
+throwing type Error: boom type | undefined | <anonymous> | objectGetOwn (node:internal/util/parse_args/utils:28:15) | node:internal/util/parse_args/parse_args:330:26 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:324:3) | <anonymous>
+throwing default Error: boom default | undefined | <anonymous> | objectGetOwn (node:internal/util/parse_args/utils:28:15) | node:internal/util/parse_args/parse_args:350:28 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:324:3) | <anonymous>
+throwing short Error: boom short | undefined | <anonymous> | node:internal/util/parse_args/parse_args:334:42 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:324:3) | <anonymous>
+throwing multiple Error: boom multiple | undefined | <anonymous> | objectGetOwn (node:internal/util/parse_args/utils:28:15) | node:internal/util/parse_args/parse_args:345:30 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:324:3) | <anonymous>
+throwing option Error: boom a | undefined | <anonymous> | entries | parseArgs (node:internal/util/parse_args/parse_args:325:5) | <anonymous>
+throwing arg toString Error: boom arg | undefined | Object.toString | Object.charAt | isLoneShortOption (node:internal/util/parse_args/utils:72:5) | argsToTokens (node:internal/util/parse_args/parse_args:217:9) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+throwing arg length Error: boom len | undefined | <anonymous> | isLoneShortOption (node:internal/util/parse_args/utils:71:14) | argsToTokens (node:internal/util/parse_args/parse_args:217:9) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+proxy options ownKeys Error: trap ownKeys | undefined | Object.ownKeys | entries | parseArgs (node:internal/util/parse_args/parse_args:325:5) | <anonymous>
+proxy options getOwnPropertyDescriptor Error: trap getOwnPropertyDescriptor | undefined | Object.getOwnPropertyDescriptor | entries | parseArgs (node:internal/util/parse_args/parse_args:325:5) | <anonymous>
+proxy options get Error: trap get | undefined | Object.get | entries | parseArgs (node:internal/util/parse_args/parse_args:325:5) | <anonymous>
+proxy options has ok {"values":{"a":"1","b":true},"positionals":[]}
+proxy config ok "args,strict,allowPositionals,tokens,allowNegative,options,type,short,multiple,default,short,type,multiple,default,gopd args,get args,gopd strict,get strict,gopd allowPositionals,gopd tokens,gopd allowNegative,gopd options"
+proxy args Error: args length | undefined | parseArgs (node:internal/util/parse_args/parse_args:318:3) | <anonymous>
+proxy option config Error: gopd | undefined | Object.getOwnPropertyDescriptor | Proxy.hasOwnProperty | objectGetOwn (node:internal/util/parse_args/utils:27:7) | node:internal/util/parse_args/parse_args:330:26 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:324:3) | <anonymous>
+argv default ok {"values":{"a":true},"positionals":["x"]}
+argv -e ok {"values":{"a":true},"positionals":["x"]}
+argv --eval ok {"values":{"a":true},"positionals":["x"]}
+argv -p ok {"values":{"a":true},"positionals":["x"]}
+argv --print ok {"values":{"a":true},"positionals":["x"]}
+argv other flag ok {"values":{"a":true},"positionals":[]}
+argv missing TypeError: Cannot convert undefined or null to object | undefined | includes | getMainArgs (node:internal/util/parse_args/parse_args:63:7) | parseArgs (node:internal/util/parse_args/parse_args:308:48) | <anonymous> | withProc | <anonymous>
+argv not array ok {"values":{},"positionals":[]}
+argv args null ok {"values":{},"positionals":["q"]}
+utils.isLoneShortOption "a" ok false
+utils.isLoneLongOption "a" ok false
+utils.isLongOptionAndValue "a" ok false
+utils.isShortOptionGroup "a" ["foo","bar"] ok false
+utils.isShortOptionAndValue "a" ["foo","bar"] ok false
+utils.isLoneShortOption "-a" ok true
+utils.isLoneLongOption "-a" ok false
+utils.isLongOptionAndValue "-a" ok false
+utils.isShortOptionGroup "-a" ["foo","bar"] ok false
+utils.isShortOptionAndValue "-a" ["foo","bar"] ok false
+utils.isLoneShortOption "-ab" ok false
+utils.isLoneLongOption "-ab" ok false
+utils.isLongOptionAndValue "-ab" ok false
+utils.isShortOptionGroup "-ab" ["foo","bar"] ok true
+utils.isShortOptionAndValue "-ab" ["foo","bar"] ok false
+utils.isLoneShortOption "--foo" ok false
+utils.isLoneLongOption "--foo" ok true
+utils.isLongOptionAndValue "--foo" ok false
+utils.isShortOptionGroup "--foo" ["foo","bar"] ok false
+utils.isShortOptionAndValue "--foo" ["foo","bar"] ok false
+utils.isLoneShortOption "--foo=bar" ok false
+utils.isLoneLongOption "--foo=bar" ok false
+utils.isLongOptionAndValue "--foo=bar" ok true
+utils.isShortOptionGroup "--foo=bar" ["foo","bar"] ok false
+utils.isShortOptionAndValue "--foo=bar" ["foo","bar"] ok false
+utils.isLoneShortOption "--" ok false
+utils.isLoneLongOption "--" ok false
+utils.isLongOptionAndValue "--" ok false
+utils.isShortOptionGroup "--" ["foo","bar"] ok false
+utils.isShortOptionAndValue "--" ["foo","bar"] ok false
+utils.isLoneShortOption "-" ok false
+utils.isLoneLongOption "-" ok false
+utils.isLongOptionAndValue "-" ok false
+utils.isShortOptionGroup "-" ["foo","bar"] ok false
+utils.isShortOptionAndValue "-" ["foo","bar"] ok false
+utils.isLoneShortOption "" ok false
+utils.isLoneLongOption "" ok false
+utils.isLongOptionAndValue "" ok false
+utils.isShortOptionGroup "" ["foo","bar"] ok false
+utils.isShortOptionAndValue "" ["foo","bar"] ok false
+utils.isLoneShortOption "---" ok false
+utils.isLoneLongOption "---" ok true
+utils.isLongOptionAndValue "---" ok false
+utils.isShortOptionGroup "---" ["foo","bar"] ok false
+utils.isShortOptionAndValue "---" ["foo","bar"] ok false
+utils.isLoneShortOption "-fx" ok false
+utils.isLoneLongOption "-fx" ok false
+utils.isLongOptionAndValue "-fx" ok false
+utils.isShortOptionGroup "-fx" ["foo","bar"] ok false
+utils.isShortOptionAndValue "-fx" ["foo","bar"] ok true
+utils.isLoneShortOption "-bf" ok false
+utils.isLoneLongOption "-bf" ok false
+utils.isLongOptionAndValue "-bf" ok false
+utils.isShortOptionGroup "-bf" ["foo","bar"] ok true
+utils.isShortOptionAndValue "-bf" ["foo","bar"] ok false
+utils.isLoneShortOption "--=x" ok false
+utils.isLoneLongOption "--=x" ok true
+utils.isLongOptionAndValue "--=x" ok false
+utils.isShortOptionGroup "--=x" ["foo","bar"] ok false
+utils.isShortOptionAndValue "--=x" ["foo","bar"] ok false
+utils.isLoneShortOption "--a=" ok false
+utils.isLoneLongOption "--a=" ok false
+utils.isLongOptionAndValue "--a=" ok true
+utils.isShortOptionGroup "--a=" ["foo","bar"] ok false
+utils.isShortOptionAndValue "--a=" ["foo","bar"] ok false
+utils.isOptionValue undefined ok false
+utils.isOptionLikeValue undefined ok false
+utils.isOptionValue null ok false
+utils.isOptionLikeValue null ok false
+utils.isOptionValue "" ok true
+utils.isOptionLikeValue "" ok false
+utils.isOptionValue "-" ok true
+utils.isOptionLikeValue "-" ok false
+utils.isOptionValue "-v" ok true
+utils.isOptionLikeValue "-v" ok true
+utils.isOptionValue "v" ok true
+utils.isOptionLikeValue "v" ok false
+utils.isOptionValue "--foo" ok true
+utils.isOptionLikeValue "--foo" ok true
+utils.isOptionValue 5 ok true
+utils.isOptionLikeValue 5 ok false
+utils.findLongOptionForShort "f" ["foo","bar"] ok "foo"
+utils.findLongOptionForShort "b" ["foo","bar"] ok "bar"
+utils.findLongOptionForShort "x" ["foo","bar"] ok "x"
+utils.findLongOptionForShort "f" null TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received null | ERR_INVALID_ARG_TYPE | Object.findLongOptionForShort (node:internal/util/parse_args/utils:165:3) | <anonymous>
+utils.findLongOptionForShort "f" 1 TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received type number (1) | ERR_INVALID_ARG_TYPE | Object.findLongOptionForShort (node:internal/util/parse_args/utils:165:3) | <anonymous>
+utils.findLongOptionForShort "f" ["a"] ok "f"
+utils.findLongOptionForShort "f" ["a"] TypeError: Cannot convert undefined or null to object | undefined | hasOwnProperty | objectGetOwn (node:internal/util/parse_args/utils:27:7) | node:internal/util/parse_args/utils:168:30 | Array.find | Object.findLongOptionForShort (node:internal/util/parse_args/utils:166:27) | <anonymous>
+utils.findLongOptionForShort "f" ["a"] ok "a"
+utils.isShortOptionAndValue "-fx" null TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received null | ERR_INVALID_ARG_TYPE | Object.isShortOptionAndValue (node:internal/util/parse_args/utils:144:3) | <anonymous>
+utils.isLoneShortOption null TypeError: Cannot read properties of null (reading 'length') | undefined | Object.isLoneShortOption (node:internal/util/parse_args/utils:71:14) | <anonymous>
+utils.isLoneShortOption undefined TypeError: Cannot read properties of undefined (reading 'length') | undefined | Object.isLoneShortOption (node:internal/util/parse_args/utils:71:14) | <anonymous>
+utils.isLoneLongOption null TypeError: Cannot read properties of null (reading 'length') | undefined | Object.isLoneLongOption (node:internal/util/parse_args/utils:85:14) | <anonymous>
+utils.isLongOptionAndValue undefined TypeError: Cannot read properties of undefined (reading 'length') | undefined | Object.isLongOptionAndValue (node:internal/util/parse_args/utils:97:14) | <anonymous>
+utils.isShortOptionGroup null [] TypeError: Cannot read properties of null (reading 'length') | undefined | Object.isShortOptionGroup (node:internal/util/parse_args/utils:125:11) | <anonymous>
+utils.isShortOptionGroup "-ab" null TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received null | ERR_INVALID_ARG_TYPE | findLongOptionForShort (node:internal/util/parse_args/utils:165:3) | Object.isShortOptionGroup (node:internal/util/parse_args/utils:130:22) | <anonymous>
+utils.isShortOptionGroup "-ab" ["a"] ok false
+utils.useDefaultValueOption "a" ["default"] [] ok true
+utils.useDefaultValueOption "a" ["default"] ["a"] ok false
+utils.useDefaultValueOption "a" [] [] ok false
+utils.useDefaultValueOption "a" null [] TypeError: Cannot convert undefined or null to object | undefined | hasOwnProperty | objectGetOwn (node:internal/util/parse_args/utils:27:7) | Object.useDefaultValueOption (node:internal/util/parse_args/utils:181:10) | <anonymous>
+utils.useDefaultValueOption "a" ["default"] null TypeError: Cannot read properties of null (reading 'a') | undefined | Object.useDefaultValueOption (node:internal/util/parse_args/utils:182:11) | <anonymous>
+utils.objectGetOwn ["a"] "a" ok 1
+utils.objectGetOwn ["a"] "b" ok undefined
+utils.objectGetOwn [] "a" ok undefined
+utils.objectGetOwn null "a" TypeError: Cannot convert undefined or null to object | undefined | hasOwnProperty | Object.objectGetOwn (node:internal/util/parse_args/utils:27:7) | <anonymous>
+utils.objectGetOwn undefined "a" TypeError: Cannot convert undefined or null to object | undefined | hasOwnProperty | Object.objectGetOwn (node:internal/util/parse_args/utils:27:7) | <anonymous>
+utils.objectGetOwn "str" "length" ok 3
+utils.objectGetOwn 5 "a" ok undefined
+utils.objectGetOwn ["a"] "a" Error: g | undefined | <anonymous> | Object.objectGetOwn (node:internal/util/parse_args/utils:28:15) | <anonymous>
+utils.optionsGetOwn ["a"] "a" "type" ok "x"
+utils.optionsGetOwn ["a"] "b" "type" ok undefined
+utils.optionsGetOwn ["a"] "a" "type" TypeError: Cannot convert undefined or null to object | undefined | hasOwnProperty | objectGetOwn (node:internal/util/parse_args/utils:27:7) | Object.optionsGetOwn (node:internal/util/parse_args/utils:36:12) | <anonymous>
+utils.optionsGetOwn ["a"] "a" "type" ok undefined
+utils.optionsGetOwn null "a" "type" TypeError: Cannot convert undefined or null to object | undefined | hasOwnProperty | Object.optionsGetOwn (node:internal/util/parse_args/utils:35:7) | <anonymous>
+utils.optionsGetOwn ["a"] "a" "type" Error: g | undefined | <anonymous> | Object.optionsGetOwn (node:internal/util/parse_args/utils:36:32) | <anonymous>
+hole after terminator TypeError: Cannot read properties of undefined (reading 'kind') | undefined | node:internal/util/parse_args/parse_args:379:15 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+hole in args TypeError: Cannot read properties of undefined (reading 'length') | undefined | isLoneShortOption (node:internal/util/parse_args/utils:71:14) | argsToTokens (node:internal/util/parse_args/parse_args:217:9) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+bigint length group ok {"values":{"foo":true},"positionals":[]}
+bigint length short group ok {"values":{"a":true,"b":true},"positionals":[]}
+bigint length lone short TypeError: Do not know how to serialize a BigInt | undefined | JSON.stringify | str
+bigint length 4n TypeError: Cannot mix BigInt and other types, use explicit conversions | undefined | argsToTokens (node:internal/util/parse_args/parse_args:244:32) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+isOptionLikeValue 2n ok false
+isOptionLikeValue 1n ok false
+isLoneLongOption 3n ok true
+isLongOptionAndValue 3n ok true
+isShortOptionGroup 3n ok true
+isShortOptionGroup 2n ok false
+isShortOptionAndValue 3n ok false
+bigint length minus TypeError: Cannot mix BigInt and other types, use explicit conversions | undefined | argsToTokens (node:internal/util/parse_args/parse_args:244:32) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+species log --foo a ok {"r":{"values":{"foo":"a"},"positionals":[],"tokens":[{"kind":"option","name":"foo","rawName":"--foo","index":0,"value":"a","inlineValue":false}]},"log":"def 0,def 1,set length,def length,get length,get length,get 0,has 1,get 1,set 0,def 0,del 1,set length,def length,get 0,get length,get 0,del 0,set length,def length,get length"}
+species log -ab x ok {"r":{"values":{"a":true,"b":true},"positionals":["x"],"tokens":[{"kind":"option","name":"a","rawName":"-a","index":0,"value":"#undef","inlineValue":"#undef"},{"kind":"option","name":"b","rawName":"-b","index":0,"value":"#undef","inlineValue":"#undef"},{"kind":"positional","index":1,"value":"x"}]},"log":"def 0,def 1,set length,def length,get length,get length,get 0,has 1,get 1,set 0,def 0,del 1,set length,def length,get 0,get length,has 0,get 0,set 2,def 2,set 0,def 0,set 1,def 1,set length,def length,get length,get length,get 0,has 1,get 1,set 0,def 0,has 2,get 2,set 1,def 1,del 2,set length,def length,get 0,get length,get length,get 0,has 1,get 1,set 0,def 0,del 1,set length,def length,get 0,get length,get length,get 0,del 0,set length,def length,get 0,get length"}
+species log -- p q ok {"r":{"values":{},"positionals":["p","q"],"tokens":[{"kind":"option-terminator","index":0},{"kind":"positional","index":1,"value":"p"},{"kind":"positional","index":2,"value":"q"}]},"log":"def 0,def 1,def 2,set length,def length,get length,get length,get 0,has 1,get 1,set 0,def 0,has 2,get 2,set 1,def 1,del 2,set length,def length,get 0,get length,get constructor,has 0,get 0,has 1,get 1"}
+species log -f v --foo=1 ok {"r":{"values":{"foo":"1"},"positionals":[],"tokens":[{"kind":"option","name":"foo","rawName":"-f","index":0,"value":"v","inlineValue":false},{"kind":"option","name":"foo","rawName":"--foo","index":2,"value":"1","inlineValue":true}]},"log":"def 0,def 1,def 2,set length,def length,get length,get length,get 0,has 1,get 1,set 0,def 0,has 2,get 2,set 1,def 1,del 2,set length,def length,get 0,get length,get 0,has 1,get 1,set 0,def 0,del 1,set length,def length,get length,get length,get 0,del 0,set length,def length,get 0,get length"}
+raw toString count TypeError [ERR_PARSE_ARGS_INVALID_OPTION_VALUE]: Option '-f' argument is ambiguous. | ERR_PARSE_ARGS_INVALID_OPTION_VALUE | checkOptionLikeValue (node:internal/util/parse_args/parse_args:87:11) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+raw toString throws at 1 Error: t1 | undefined | Object.toString | Object.charAt | isLoneShortOption (node:internal/util/parse_args/utils:72:5) | argsToTokens (node:internal/util/parse_args/parse_args:217:9) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+raw long toString throws at 1 Error: t1 | undefined | Object.toString | Object.charAt | isShortOptionGroup (node:internal/util/parse_args/utils:126:7) | argsToTokens (node:internal/util/parse_args/parse_args:237:9) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+raw toString throws at 2 Error: t2 | undefined | Object.toString | Object.charAt | isLoneShortOption (node:internal/util/parse_args/utils:73:5) | argsToTokens (node:internal/util/parse_args/parse_args:217:9) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+raw long toString throws at 2 Error: t2 | undefined | Object.toString | Object.charAt | isShortOptionGroup (node:internal/util/parse_args/utils:127:7) | argsToTokens (node:internal/util/parse_args/parse_args:237:9) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+raw toString throws at 3 Error: t3 | undefined | Object.toString | Object.charAt | argsToTokens (node:internal/util/parse_args/parse_args:219:27) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+raw long toString throws at 3 Error: t3 | undefined | Object.toString | Object.charAt | isShortOptionAndValue (node:internal/util/parse_args/utils:147:7) | argsToTokens (node:internal/util/parse_args/parse_args:259:9) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+raw toString throws at 4 Error: t4 | undefined | Object.toString | Object.startsWith | checkOptionLikeValue (node:internal/util/parse_args/parse_args:81:21) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+raw long toString throws at 4 Error: t4 | undefined | Object.toString | Object.charAt | isShortOptionAndValue (node:internal/util/parse_args/utils:148:7) | argsToTokens (node:internal/util/parse_args/parse_args:259:9) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+raw toString throws at 5 Error: t5 | undefined | Object.toString | checkOptionLikeValue (node:internal/util/parse_args/parse_args:83:43) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+raw long toString throws at 5 Error: t5 | undefined | Object.toString | Object.startsWith | isLoneLongOption (node:internal/util/parse_args/utils:86:5) | argsToTokens (node:internal/util/parse_args/parse_args:271:9) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+raw toString throws at 6 Error: t6 | undefined | Object.toString | checkOptionLikeValue (node:internal/util/parse_args/parse_args:84:43) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+raw long toString throws at 6 Error: t6 | undefined | Object.toString | Object.includes | isLoneLongOption (node:internal/util/parse_args/utils:87:6) | argsToTokens (node:internal/util/parse_args/parse_args:271:9) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+raw toString throws at 7 Error: t7 | undefined | Object.toString | checkOptionLikeValue (node:internal/util/parse_args/parse_args:85:60) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+raw long toString throws at 7 Error: t7 | undefined | Object.toString | Object.slice | argsToTokens (node:internal/util/parse_args/parse_args:273:26) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+raw toString throws at 8 TypeError [ERR_PARSE_ARGS_INVALID_OPTION_VALUE]: Option '-f' argument is ambiguous. | ERR_PARSE_ARGS_INVALID_OPTION_VALUE | checkOptionLikeValue (node:internal/util/parse_args/parse_args:87:11) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+raw long toString throws at 8 Error: t8 | undefined | Object.toString | Object.startsWith | checkOptionLikeValue (node:internal/util/parse_args/parse_args:81:21) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+raw toString throws at 9 TypeError [ERR_PARSE_ARGS_INVALID_OPTION_VALUE]: Option '-f' argument is ambiguous. | ERR_PARSE_ARGS_INVALID_OPTION_VALUE | checkOptionLikeValue (node:internal/util/parse_args/parse_args:87:11) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+raw long toString throws at 9 Error: t9 | undefined | Object.toString | checkOptionLikeValue (node:internal/util/parse_args/parse_args:82:17) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+raw toString throws at 10 TypeError [ERR_PARSE_ARGS_INVALID_OPTION_VALUE]: Option '-f' argument is ambiguous. | ERR_PARSE_ARGS_INVALID_OPTION_VALUE | checkOptionLikeValue (node:internal/util/parse_args/parse_args:87:11) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+raw long toString throws at 10 Error: t10 | undefined | Object.toString | checkOptionLikeValue (node:internal/util/parse_args/parse_args:84:43) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+raw toString throws at 11 TypeError [ERR_PARSE_ARGS_INVALID_OPTION_VALUE]: Option '-f' argument is ambiguous. | ERR_PARSE_ARGS_INVALID_OPTION_VALUE | checkOptionLikeValue (node:internal/util/parse_args/parse_args:87:11) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+raw long toString throws at 11 Error: t11 | undefined | Object.toString | checkOptionLikeValue (node:internal/util/parse_args/parse_args:85:60) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+raw toString throws at 12 TypeError [ERR_PARSE_ARGS_INVALID_OPTION_VALUE]: Option '-f' argument is ambiguous. | ERR_PARSE_ARGS_INVALID_OPTION_VALUE | checkOptionLikeValue (node:internal/util/parse_args/parse_args:87:11) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+raw long toString throws at 12 TypeError [ERR_PARSE_ARGS_INVALID_OPTION_VALUE]: Option '--foo' argument is ambiguous. | ERR_PARSE_ARGS_INVALID_OPTION_VALUE | checkOptionLikeValue (node:internal/util/parse_args/parse_args:87:11) | node:internal/util/parse_args/parse_args:382:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+useDefaultValueOption symbol undefined TypeError: Cannot read properties of undefined (reading 'Symbol(s)') | undefined | Object.useDefaultValueOption (node:internal/util/parse_args/utils:182:11) | <anonymous>
+useDefaultValueOption object null TypeError: Cannot read properties of null | undefined | Object.useDefaultValueOption (node:internal/util/parse_args/utils:182:11) | <anonymous>
+useDefaultValueOption object null throw TypeError: Cannot read properties of null | undefined | Object.useDefaultValueOption (node:internal/util/parse_args/utils:182:11) | <anonymous>
+useDefaultValueOption number undefined TypeError: Cannot read properties of undefined (reading '5') | undefined | Object.useDefaultValueOption (node:internal/util/parse_args/utils:182:11) | <anonymous>
+useDefaultValueOption string undefined TypeError: Cannot read properties of undefined (reading 'k') | undefined | Object.useDefaultValueOption (node:internal/util/parse_args/utils:182:11) | <anonymous>
+short toString throws at 1 Error: s | undefined | Object.toString | checkOptionUsage (node:internal/util/parse_args/parse_args:113:39) | node:internal/util/parse_args/parse_args:381:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+short toString throws at 2 Error: s | undefined | Object.toString | checkOptionUsage (node:internal/util/parse_args/parse_args:113:39) | node:internal/util/parse_args/parse_args:381:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+short toString throws at 3 Error: s | undefined | Object.toString | checkOptionUsage (node:internal/util/parse_args/parse_args:113:39) | node:internal/util/parse_args/parse_args:381:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+long toString of short throws Error: s | undefined | Object.toString | checkOptionUsage (node:internal/util/parse_args/parse_args:113:39) | node:internal/util/parse_args/parse_args:381:9 | Array.forEach | parseArgs (node:internal/util/parse_args/parse_args:378:3) | <anonymous>
+length valueOf throws at group < Error: v | undefined | Object.valueOf | argsToTokens (node:internal/util/parse_args/parse_args:240:33) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+length valueOf throws at group - Error: v | undefined | Object.valueOf | argsToTokens (node:internal/util/parse_args/parse_args:240:33) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>
+array prototype setters TypeError: Cannot read properties of undefined (reading 'length') | undefined | isLoneShortOption (node:internal/util/parse_args/utils:71:14) | argsToTokens (node:internal/util/parse_args/parse_args:217:9) | parseArgs (node:internal/util/parse_args/parse_args:368:18) | <anonymous>

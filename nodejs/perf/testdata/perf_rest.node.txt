@@ -1,0 +1,285 @@
+histogram Histogram,RecordableHistogram,ClonedHistogram,ClonedRecordableHistogram,isHistogram,kDestroy,kHandle,kMap,createHistogram
+  Histogram function Histogram 0 own:length/name/prototype ctor:true proto:constructor{value=fn:Histogram,writable=true,enumerable=false,configurable=true}/count{get=fn:get count,set=undefined,enumerable=false,configurable=true}/countBigInt{get=fn:get countBigInt,set=undefined,enumerable=false,configurable=true}/min{get=fn:get min,set=undefined,enumerable=false,configurable=true}/minBigInt{get=fn:get minBigInt,set=undefined,enumerable=false,configurable=true}/max{get=fn:get max,set=undefined,enumerable=false,configurable=true}/maxBigInt{get=fn:get maxBigInt,set=undefined,enumerable=false,configurable=true}/mean{get=fn:get mean,set=undefined,enumerable=false,configurable=true}/exceeds{get=fn:get exceeds,set=undefined,enumerable=false,configurable=true}/exceedsBigInt{get=fn:get exceedsBigInt,set=undefined,enumerable=false,configurable=true}/stddev{get=fn:get stddev,set=undefined,enumerable=false,configurable=true}/percentile{value=fn:percentile,writable=true,enumerable=false,configurable=true}/percentileBigInt{value=fn:percentileBigInt,writable=true,enumerable=false,configurable=true}/percentiles{get=fn:get percentiles,set=undefined,enumerable=false,configurable=true}/percentilesBigInt{get=fn:get percentilesBigInt,set=undefined,enumerable=false,configurable=true}/reset{value=fn:reset,writable=true,enumerable=false,configurable=true}/toJSON{value=fn:toJSON,writable=true,enumerable=false,configurable=true}/Symbol(nodejs.util.inspect.custom){value=fn:[nodejs.util.inspect.custom],writable=true,enumerable=false,configurable=true}/Symbol(messaging_clone_symbol){value=fn:[messaging_clone_symbol],writable=true,enumerable=false,configurable=true}/Symbol(messaging_deserialize_symbol){value=fn:[messaging_deserialize_symbol],writable=true,enumerable=false,configurable=true} parent:Object
+  RecordableHistogram function RecordableHistogram 0 own:length/name/prototype ctor:true proto:constructor{value=fn:RecordableHistogram,writable=true,enumerable=false,configurable=true}/record{value=fn:record,writable=true,enumerable=false,configurable=true}/recordDelta{value=fn:recordDelta,writable=true,enumerable=false,configurable=true}/add{value=fn:add,writable=true,enumerable=false,configurable=true}/Symbol(messaging_clone_symbol){value=fn:[messaging_clone_symbol],writable=true,enumerable=false,configurable=true}/Symbol(messaging_deserialize_symbol){value=fn:[messaging_deserialize_symbol],writable=true,enumerable=false,configurable=true} parent:Histogram
+  ClonedHistogram function ClonedHistogram 1 own:length/name/prototype ctor:true proto:constructor{value=fn:ClonedHistogram,writable=true,enumerable=false,configurable=true}/Symbol(messaging_deserialize_symbol){value=fn:,writable=true,enumerable=true,configurable=true} parent:Object
+  ClonedRecordableHistogram function ClonedRecordableHistogram 1 own:length/name/prototype ctor:true proto:constructor{value=fn:ClonedRecordableHistogram,writable=true,enumerable=false,configurable=true}/Symbol(messaging_deserialize_symbol){value=fn:,writable=true,enumerable=true,configurable=true} parent:Object
+  isHistogram function isHistogram 1 own:length/name/prototype ctor:true proto:constructor{value=fn:isHistogram,writable=true,enumerable=false,configurable=true} parent:Object
+  kDestroy symbol Symbol(kDestroy)
+  kHandle symbol Symbol(kHandle)
+  kMap symbol Symbol(kMap)
+  createHistogram function createHistogram 0 own:length/name/prototype ctor:true proto:constructor{value=fn:createHistogram,writable=true,enumerable=false,configurable=true} parent:Object
+eld function monitorEventLoopDelay 0 own:length/name/prototype ctor:true proto:constructor{value=fn:monitorEventLoopDelay,writable=true,enumerable=false,configurable=true} parent:Object
+timerify function timerify 1 own:length/name/prototype ctor:true proto:constructor{value=fn:timerify,writable=true,enumerable=false,configurable=true} parent:Object
+elu internalEventLoopUtilization,eventLoopUtilization
+  internalEventLoopUtilization function internalEventLoopUtilization 4 own:length/name/prototype ctor:true proto:constructor{value=fn:internalEventLoopUtilization,writable=true,enumerable=false,configurable=true} parent:Object
+  eventLoopUtilization function eventLoopUtilization 2 own:length/name/prototype ctor:true proto:constructor{value=fn:eventLoopUtilization,writable=true,enumerable=false,configurable=true} parent:Object
+resource PerformanceResourceTiming,markResourceTiming
+  PerformanceResourceTiming function PerformanceResourceTiming 0 own:length/name/prototype ctor:true proto:constructor{value=fn:PerformanceResourceTiming,writable=true,enumerable=false,configurable=true}/name{get=fn:get name,set=undefined,enumerable=false,configurable=true}/startTime{get=fn:get startTime,set=undefined,enumerable=false,configurable=true}/duration{get=fn:get duration,set=undefined,enumerable=false,configurable=true}/initiatorType{get=fn:get initiatorType,set=undefined,enumerable=true,configurable=true}/workerStart{get=fn:get workerStart,set=undefined,enumerable=true,configurable=true}/redirectStart{get=fn:get redirectStart,set=undefined,enumerable=true,configurable=true}/redirectEnd{get=fn:get redirectEnd,set=undefined,enumerable=true,configurable=true}/fetchStart{get=fn:get fetchStart,set=undefined,enumerable=true,configurable=true}/domainLookupStart{get=fn:get domainLookupStart,set=undefined,enumerable=true,configurable=true}/domainLookupEnd{get=fn:get domainLookupEnd,set=undefined,enumerable=true,configurable=true}/connectStart{get=fn:get connectStart,set=undefined,enumerable=true,configurable=true}/connectEnd{get=fn:get connectEnd,set=undefined,enumerable=true,configurable=true}/secureConnectionStart{get=fn:get secureConnectionStart,set=undefined,enumerable=true,configurable=true}/nextHopProtocol{get=fn:get nextHopProtocol,set=undefined,enumerable=true,configurable=true}/requestStart{get=fn:get requestStart,set=undefined,enumerable=true,configurable=true}/responseStart{get=fn:get responseStart,set=undefined,enumerable=true,configurable=true}/responseEnd{get=fn:get responseEnd,set=undefined,enumerable=true,configurable=true}/encodedBodySize{get=fn:get encodedBodySize,set=undefined,enumerable=true,configurable=true}/decodedBodySize{get=fn:get decodedBodySize,set=undefined,enumerable=true,configurable=true}/transferSize{get=fn:get transferSize,set=undefined,enumerable=true,configurable=true}/deliveryType{get=fn:get deliveryType,set=undefined,enumerable=true,configurable=true}/responseStatus{get=fn:get responseStatus,set=undefined,enumerable=true,configurable=true}/toJSON{value=fn:toJSON,writable=true,enumerable=true,configurable=true}/Symbol(Symbol.toStringTag){value=PerformanceResourceTiming,writable=false,enumerable=false,configurable=true} parent:PerformanceEntry
+  markResourceTiming function markResourceTiming 7 own:length/name/prototype ctor:true proto:constructor{value=fn:markResourceTiming,writable=true,enumerable=false,configurable=true} parent:Object
+same true true true true true true
+perf proto eventLoopUtilization{value=fn:eventLoopUtilization,writable=true,enumerable=false,configurable=true} nodeTiming{value=object,writable=true,enumerable=false,configurable=true} markResourceTiming{value=fn:markResourceTiming,writable=true,enumerable=false,configurable=true} timerify{value=fn:timerify,writable=true,enumerable=false,configurable=true}
+new Histogram TypeError [ERR_ILLEGAL_CONSTRUCTOR]: Illegal constructor | ERR_ILLEGAL_CONSTRUCTOR | TypeError | new Histogram (node:internal/histogram:60:13) | <anonymous>
+Histogram() TypeError: Class constructor Histogram cannot be invoked without 'new' | undefined | TypeError | <anonymous>
+new RecordableHistogram TypeError [ERR_ILLEGAL_CONSTRUCTOR]: Illegal constructor | ERR_ILLEGAL_CONSTRUCTOR | TypeError | new RecordableHistogram (node:internal/histogram:273:13) | <anonymous>
+RecordableHistogram() TypeError: Class constructor RecordableHistogram cannot be invoked without 'new' | undefined | TypeError | <anonymous>
+count on {} TypeError [ERR_INVALID_THIS]: Value of "this" must be of type Histogram | ERR_INVALID_THIS | TypeError | get count (node:internal/histogram:90:13) | <anonymous>
+count on undefined TypeError [ERR_INVALID_THIS]: Value of "this" must be of type Histogram | ERR_INVALID_THIS | TypeError | get count (node:internal/histogram:90:13) | <anonymous>
+min on {} TypeError [ERR_INVALID_THIS]: Value of "this" must be of type Histogram | ERR_INVALID_THIS | TypeError | get min (node:internal/histogram:110:13) | <anonymous>
+min on undefined TypeError [ERR_INVALID_THIS]: Value of "this" must be of type Histogram | ERR_INVALID_THIS | TypeError | get min (node:internal/histogram:110:13) | <anonymous>
+maxBigInt on {} TypeError [ERR_INVALID_THIS]: Value of "this" must be of type Histogram | ERR_INVALID_THIS | TypeError | get maxBigInt (node:internal/histogram:140:13) | <anonymous>
+maxBigInt on undefined TypeError [ERR_INVALID_THIS]: Value of "this" must be of type Histogram | ERR_INVALID_THIS | TypeError | get maxBigInt (node:internal/histogram:140:13) | <anonymous>
+percentiles on {} TypeError [ERR_INVALID_THIS]: Value of "this" must be of type Histogram | ERR_INVALID_THIS | TypeError | get percentiles (node:internal/histogram:218:13) | <anonymous>
+percentiles on undefined TypeError [ERR_INVALID_THIS]: Value of "this" must be of type Histogram | ERR_INVALID_THIS | TypeError | get percentiles (node:internal/histogram:218:13) | <anonymous>
+count on trap Error: trap Symbol(kHandle) | undefined | Error | get | isHistogram (node:internal/histogram:52:18) | get count (node:internal/histogram:89:10) | <anonymous>
+reset on 1 TypeError [ERR_INVALID_THIS]: Value of "this" must be of type Histogram | ERR_INVALID_THIS | TypeError | Number.reset (node:internal/histogram:241:13) | <anonymous>
+percentile on {} TypeError [ERR_INVALID_THIS]: Value of "this" must be of type Histogram | ERR_INVALID_THIS | TypeError | Object.percentile (node:internal/histogram:190:13) | <anonymous>
+isHistogram ok [ false, false, true, true ]
+stats 1 999 211 394.43884190074385 5 0 0,1,50,3,75,50,87.5,999,100,999
+own ok constructor,kRecordable,kMap,kHandle
+ctor own ok [
+  'value=fn:RecordableHistogram,writable=true,enumerable=true,configurable=true',
+  'constructor'
+]
+percentile x TypeError [ERR_INVALID_ARG_TYPE]: The "percentile" argument must be of type number. Received type string ('x') | ERR_INVALID_ARG_TYPE | TypeError | RecordableHistogram.percentile (node:internal/histogram:191:5) | <anonymous>
+percentile NaN RangeError [ERR_OUT_OF_RANGE]: The value of "percentile" is out of range. It must be > 0 && <= 100. Received NaN | ERR_OUT_OF_RANGE | RangeError | RecordableHistogram.percentile (node:internal/histogram:193:13) | <anonymous>
+percentile 0 RangeError [ERR_OUT_OF_RANGE]: The value of "percentile" is out of range. It must be > 0 && <= 100. Received 0 | ERR_OUT_OF_RANGE | RangeError | RecordableHistogram.percentile (node:internal/histogram:193:13) | <anonymous>
+percentileBigInt 101 RangeError [ERR_OUT_OF_RANGE]: The value of "percentile" is out of range. It must be > 0 && <= 100. Received 101 | ERR_OUT_OF_RANGE | RangeError | RecordableHistogram.percentileBigInt (node:internal/histogram:207:13) | <anonymous>
+percentile 50 ok [ 3, 999n ]
+record on {} TypeError [ERR_INVALID_THIS]: Value of "this" must be of type RecordableHistogram | ERR_INVALID_THIS | TypeError | Object.record (node:internal/histogram:285:13) | <anonymous>
+record on undefined TypeError: Cannot read properties of undefined (reading 'Symbol(kRecordable)') | undefined | TypeError | record (node:internal/histogram:284:13) | <anonymous>
+record x TypeError [ERR_INVALID_ARG_TYPE]: The "val" argument must be of type number. Received type string ('x') | ERR_INVALID_ARG_TYPE | TypeError | RecordableHistogram.record (node:internal/histogram:291:5) | <anonymous>
+record 0 RangeError [ERR_OUT_OF_RANGE]: The value of "val" is out of range. It must be >= 1 && <= 9007199254740991. Received 0 | ERR_OUT_OF_RANGE | RangeError | RecordableHistogram.record (node:internal/histogram:291:5) | <anonymous>
+record 1.5 RangeError [ERR_OUT_OF_RANGE]: The value of "val" is out of range. It must be an integer. Received 1.5 | ERR_OUT_OF_RANGE | RangeError | RecordableHistogram.record (node:internal/histogram:291:5) | <anonymous>
+record 2**53 RangeError [ERR_OUT_OF_RANGE]: The value of "val" is out of range. It must be >= 1 && <= 9007199254740991. Received 9_007_199_254_740_992 | ERR_OUT_OF_RANGE | RangeError | RecordableHistogram.record (node:internal/histogram:291:5) | <anonymous>
+record -1n RangeError: value is out of range | ERR_OUT_OF_RANGE | RangeError | RecordableHistogram.record (node:internal/histogram:287:22) | <anonymous>
+record 5n ok 6
+recordDelta on {} TypeError [ERR_INVALID_THIS]: Value of "this" must be of type RecordableHistogram | ERR_INVALID_THIS | TypeError | Object.recordDelta (node:internal/histogram:301:13) | <anonymous>
+add on {} TypeError [ERR_INVALID_THIS]: Value of "this" must be of type RecordableHistogram | ERR_INVALID_THIS | TypeError | Object.add (node:internal/histogram:310:13) | <anonymous>
+add {} TypeError [ERR_INVALID_ARG_TYPE]: The "other" argument must be an instance of RecordableHistogram. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | RecordableHistogram.add (node:internal/histogram:312:13) | <anonymous>
+add undefined TypeError: Cannot read properties of undefined (reading 'Symbol(kRecordable)') | undefined | TypeError | RecordableHistogram.add (node:internal/histogram:311:14) | <anonymous>
+add ok [ 7, 1, 999 ]
+json ok {"count":6,"min":1,"max":999,"mean":176.66666666666666,"exceeds":0,"stddev":368.1651199605356,"percentiles":{"0":1,"50":3,"75":50,"100":999,"87.5":999}}
+toJSON on {} TypeError: Method Map.prototype.entries called on incompatible receiver undefined | undefined | TypeError | entries | Object.toJSON (node:internal/histogram:265:38) | <anonymous>
+toJSON on map ok {
+  count: 1,
+  min: undefined,
+  max: undefined,
+  mean: undefined,
+  exceeds: undefined,
+  stddev: undefined,
+  percentiles: { '1': 2 }
+}
+inspect ok Histogram {
+  min: 1,
+  max: 999,
+  mean: 176.66666666666666,
+  exceeds: 0,
+  stddev: 368.1651199605356,
+  count: 6,
+  percentiles: SafeMap(5) [Map] {
+    0 => 1,
+    50 => 3,
+    75 => 50,
+    87.5 => 999,
+    100 => 999
+  }
+}
+inspect nested ok { a: [RecordableHistogram] }
+inspect deep ok { a: { b: [RecordableHistogram] } }
+inspect direct ok Histogram {
+  min: 1,
+  max: 999,
+  mean: 176.66666666666666,
+  exceeds: 0,
+  stddev: 368.1651199605356,
+  count: 6,
+  percentiles: SafeMap(5) [Map] {
+    0 => 1,
+    50 => 3,
+    75 => 50,
+    87.5 => 999,
+    100 => 999
+  }
+}
+inspect direct -1 ok true
+inspect direct no options TypeError: Cannot read properties of undefined (reading 'depth') | undefined | TypeError | [nodejs.util.inspect.custom] (node:internal/histogram:70:22) | <anonymous>
+reset ok [ 0, 9223372036854776000, 0 ]
+create null TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received null | ERR_INVALID_ARG_TYPE | TypeError | createHistogram (node:internal/histogram:367:3) | <anonymous>
+create lowest 0 RangeError [ERR_OUT_OF_RANGE]: The value of "options.lowest" is out of range. It must be >= 1 && <= 9007199254740991. Received 0 | ERR_OUT_OF_RANGE | RangeError | createHistogram (node:internal/histogram:374:5) | <anonymous>
+create lowest 1.5 RangeError [ERR_OUT_OF_RANGE]: The value of "options.lowest" is out of range. It must be an integer. Received 1.5 | ERR_OUT_OF_RANGE | RangeError | createHistogram (node:internal/histogram:374:5) | <anonymous>
+create lowest x TypeError [ERR_INVALID_ARG_TYPE]: The "options.lowest" property must be of type number. Received type string ('1') | ERR_INVALID_ARG_TYPE | TypeError | createHistogram (node:internal/histogram:374:5) | <anonymous>
+create lowest 2**53 RangeError [ERR_OUT_OF_RANGE]: The value of "options.lowest" is out of range. It must be >= 1 && <= 9007199254740991. Received 9_007_199_254_740_992 | ERR_OUT_OF_RANGE | RangeError | createHistogram (node:internal/histogram:374:5) | <anonymous>
+create highest RangeError [ERR_OUT_OF_RANGE]: The value of "options.highest" is out of range. It must be >= 20 && <= 9007199254740991. Received 15 | ERR_OUT_OF_RANGE | RangeError | createHistogram (node:internal/histogram:376:5) | <anonymous>
+create lowest 10n highest 15 TypeError: Cannot mix BigInt and other types, use explicit conversions | undefined | TypeError | createHistogram (node:internal/histogram:377:23) | <anonymous>
+create lowest 10 highest 15n TypeError: Cannot mix BigInt and other types, use explicit conversions | undefined | TypeError | createHistogram (node:internal/histogram:378:27) | <anonymous>
+create lowest 10n highest 15n RangeError [ERR_INVALID_ARG_VALUE]: The property 'options.highest' is invalid. Received 15n | ERR_INVALID_ARG_VALUE | RangeError | createHistogram (node:internal/histogram:379:11) | <anonymous>
+create lowest 10n highest 25n ok [ 1, 8 ]
+create figures 0 RangeError [ERR_OUT_OF_RANGE]: The value of "options.figures" is out of range. It must be >= 1 && <= 5. Received 0 | ERR_OUT_OF_RANGE | RangeError | createHistogram (node:internal/histogram:381:3) | <anonymous>
+create figures 6 RangeError [ERR_OUT_OF_RANGE]: The value of "options.figures" is out of range. It must be >= 1 && <= 5. Received 6 | ERR_OUT_OF_RANGE | RangeError | createHistogram (node:internal/histogram:381:3) | <anonymous>
+create getter Error: lowest getter | undefined | Error | <anonymous> | createHistogram (node:internal/histogram:369:5) | <anonymous>
+create highest getter Error: highest getter | undefined | Error | <anonymous> | createHistogram (node:internal/histogram:370:5) | <anonymous>
+create figures getter Error: figures getter | undefined | Error | <anonymous> | createHistogram (node:internal/histogram:371:5) | <anonymous>
+create reads lowest,highest,figures
+cloned TypeError [ERR_INVALID_THIS]: Value of "this" must be of type Histogram | ERR_INVALID_THIS | TypeError | get count (node:internal/histogram:90:13) | <anonymous>
+cloned call ok [ true, 'kHandle,kMap', true, 'undefined' ]
+cloned recordable ok [
+  true,
+  'constructor,kRecordable,kMap,kHandle',
+  'value=fn:RecordableHistogram,writable=true,enumerable=true,configurable=true',
+  true
+]
+cloned proto ok [
+  'constructor,messaging_deserialize_symbol',
+  'constructor,messaging_deserialize_symbol'
+]
+cloned deserialize ok [
+  '',
+  0,
+  undefined,
+  'value=fn:,writable=true,enumerable=true,configurable=true'
+]
+clone ok [ 'RecordableHistogram', true, 'constructor,kRecordable,kMap,kHandle' ]
+deserialize ok [
+  'nodejs.util.inspect.custom,messaging_clone_symbol,messaging_deserialize_symbol',
+  true
+]
+deserialize undefined TypeError: Cannot destructure property 'handle' of 'undefined' as it is undefined. | undefined | TypeError | [messaging_deserialize_symbol] (node:internal/histogram:253:20) | <anonymous>
+deserialize null TypeError: Cannot destructure property 'handle' of 'object null' as it is null. | undefined | TypeError | [messaging_deserialize_symbol] (node:internal/histogram:324:20) | <anonymous>
+kClone ok [
+  'data,deserializeInfo',
+  'internal/histogram:ClonedRecordableHistogram',
+  true,
+  'internal/histogram:ClonedRecordableHistogram',
+  'handle'
+]
+ELDHistogram function ELDHistogram 1 own:length/name/prototype ctor:true proto:constructor{value=fn:ELDHistogram,writable=true,enumerable=false,configurable=true}/enable{value=fn:enable,writable=true,enumerable=false,configurable=true}/disable{value=fn:disable,writable=true,enumerable=false,configurable=true} parent:Histogram
+new ELDHistogram TypeError [ERR_ILLEGAL_CONSTRUCTOR]: Illegal constructor | ERR_ILLEGAL_CONSTRUCTOR | TypeError | new ELDHistogram (node:internal/perf/event_loop_delay:42:11) | <anonymous>
+ELDHistogram() TypeError: Class constructor ELDHistogram cannot be invoked without 'new' | undefined | TypeError | <anonymous>
+monitor null TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received null | ERR_INVALID_ARG_TYPE | TypeError | monitorEventLoopDelay (node:internal/perf/event_loop_delay:77:3) | <anonymous>
+monitor 0 RangeError [ERR_OUT_OF_RANGE]: The value of "options.resolution" is out of range. It must be >= 1 && <= 9007199254740991. Received 0 | ERR_OUT_OF_RANGE | RangeError | monitorEventLoopDelay (node:internal/perf/event_loop_delay:80:3) | <anonymous>
+monitor x TypeError [ERR_INVALID_ARG_TYPE]: The "options.resolution" property must be of type number. Received type string ('x') | ERR_INVALID_ARG_TYPE | TypeError | monitorEventLoopDelay (node:internal/perf/event_loop_delay:80:3) | <anonymous>
+monitor 1.5 RangeError [ERR_OUT_OF_RANGE]: The value of "options.resolution" is out of range. It must be an integer. Received 1.5 | ERR_OUT_OF_RANGE | RangeError | monitorEventLoopDelay (node:internal/perf/event_loop_delay:80:3) | <anonymous>
+monitor getter Error: resolution getter | undefined | Error | <anonymous> | monitorEventLoopDelay (node:internal/perf/event_loop_delay:79:11) | <anonymous>
+own ok kEnabled,kHandle,kMap
+enable on {} TypeError [ERR_INVALID_THIS]: Value of "this" must be of type ELDHistogram | ERR_INVALID_THIS | TypeError | Object.enable (node:internal/perf/event_loop_delay:50:13) | <anonymous>
+enable on undefined TypeError: Cannot read properties of undefined (reading 'Symbol(kEnabled)') | undefined | TypeError | enable (node:internal/perf/event_loop_delay:49:13) | <anonymous>
+disable on {} TypeError [ERR_INVALID_THIS]: Value of "this" must be of type ELDHistogram | ERR_INVALID_THIS | TypeError | Object.disable (node:internal/perf/event_loop_delay:62:13) | <anonymous>
+disable on null TypeError: Cannot read properties of null (reading 'Symbol(kEnabled)') | undefined | TypeError | disable (node:internal/perf/event_loop_delay:61:13) | <anonymous>
+toggle ok [ false, true, false, true, false ]
+record ok undefined
+stats ok [ 0, 9223372036854776000, 0, 'NaN', 0 ]
+inspect ok Histogram {
+  min: 9223372036854776000,
+  max: 0,
+  mean: NaN,
+  exceeds: 0,
+  stddev: NaN,
+  count: 0,
+  percentiles: SafeMap(1) [Map] { 100 => 0 }
+}
+clone ok [ 'Histogram', 'kHandle,kMap', 'undefined' ]
+timerify() TypeError [ERR_INVALID_ARG_TYPE]: The "fn" argument must be of type function. Received undefined | ERR_INVALID_ARG_TYPE | TypeError | timerify (node:internal/perf/timerify:56:3) | <anonymous>
+timerify 1 TypeError [ERR_INVALID_ARG_TYPE]: The "fn" argument must be of type function. Received type number (1) | ERR_INVALID_ARG_TYPE | TypeError | timerify (node:internal/perf/timerify:56:3) | <anonymous>
+timerify null options TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received null | ERR_INVALID_ARG_TYPE | TypeError | timerify (node:internal/perf/timerify:58:3) | <anonymous>
+timerify bad histogram TypeError [ERR_INVALID_ARG_TYPE]: The "options.histogram" property must be an instance of RecordableHistogram. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | timerify (node:internal/perf/timerify:65:11) | <anonymous>
+timerify eld histogram TypeError [ERR_INVALID_ARG_TYPE]: The "options.histogram" property must be an instance of RecordableHistogram. Received an instance of ELDHistogram | ERR_INVALID_ARG_TYPE | TypeError | timerify (node:internal/perf/timerify:65:11) | <anonymous>
+timerify histogram getter Error: histogram getter | undefined | Error | <anonymous> | timerify (node:internal/perf/timerify:60:5) | <anonymous>
+timerify name getter Error: name getter | undefined | Error | get | timerify (node:internal/perf/timerify:102:31) | <anonymous>
+timerify symbol name TypeError: Cannot convert a Symbol value to a string | undefined | TypeError | timerify (node:internal/perf/timerify:102:31) | <anonymous>
+timerify length getter Error: length getter | undefined | Error | get | timerify (node:internal/perf/timerify:96:17) | <anonymous>
+timerify record trap Error: record getter | undefined | Error | <anonymous> | timerify (node:internal/perf/timerify:64:52) | <anonymous>
+timerified function timerified add 2 own:length/name/prototype ctor:true proto:constructor{value=fn:timerified add,writable=true,enumerable=false,configurable=true} parent:Object value=timerified add,writable=false,enumerable=true,configurable=false value=2,writable=false,enumerable=true,configurable=false
+anonymous "timerified " timerified timerified add
+same twice false
+call 3 13
+construct ok [ 5, true, true ]
+call class TypeError: Class constructor K cannot be invoked without 'new' | undefined | TypeError | timerified K (node:internal/perf/timerify:76:7) | <anonymous>
+construct throws Error: ctor | undefined | Error | Bad | new timerified Bad (node:internal/perf/timerify:75:7) | <anonymous>
+construct fn throws Error: ctor2 | undefined | Error | Bad2 | new timerified Bad2 (node:internal/perf/timerify:75:7) | <anonymous>
+construct arrow TypeError: () => {} is not a constructor | undefined | TypeError | new timerified  (node:internal/perf/timerify:75:7) | <anonymous>
+construct this ok [ 3, false, 'Pt' ]
+throws Error: boom | undefined | Error | boom | timerified boom (node:internal/perf/timerify:76:7) | <anonymous>
+throws method Error: boom | undefined | Error | boom | timerified boom [as m] (node:internal/perf/timerify:76:7) | <anonymous>
+histogram 2 true
+async true 42
+finally fin bound processComplete 0 length,name
+finally throws Error: finally | undefined | Error | finally | timerified  (node:internal/perf/timerify:78:28) | <anonymous>
+finally getter Error: finally getter | undefined | Error | <anonymous> | timerified  (node:internal/perf/timerify:77:44) | <anonymous>
+finally not fn ok { finally: 1 }
+record throws Error: record | undefined | Error | record | processComplete (node:internal/perf/timerify:40:15) | timerified add (node:internal/perf/timerify:87:5) | <anonymous>
+entries 9
+  PerformanceNodeEntry add function n>=0 n>=0 [ 1, 2 ] 0,1,Symbol(PerformanceEntry.Name),Symbol(PerformanceEntry.EntryType),Symbol(PerformanceEntry.StartTime),Symbol(PerformanceEntry.Duration),Symbol(NodePerformanceEntry.Detail) 1,2
+  PerformanceNodeEntry add function n>=0 n>=0 [ 1, 2 ] 0,1,Symbol(PerformanceEntry.Name),Symbol(PerformanceEntry.EntryType),Symbol(PerformanceEntry.StartTime),Symbol(PerformanceEntry.Duration),Symbol(NodePerformanceEntry.Detail) 1,2
+  PerformanceNodeEntry K function n>=0 n>=0 [ 5 ] 0,Symbol(PerformanceEntry.Name),Symbol(PerformanceEntry.EntryType),Symbol(PerformanceEntry.StartTime),Symbol(PerformanceEntry.Duration),Symbol(NodePerformanceEntry.Detail) 5,undefined
+  PerformanceNodeEntry Pt function n>=0 n>=0 [ 3 ] 0,Symbol(PerformanceEntry.Name),Symbol(PerformanceEntry.EntryType),Symbol(PerformanceEntry.StartTime),Symbol(PerformanceEntry.Duration),Symbol(NodePerformanceEntry.Detail) 3,undefined
+  PerformanceNodeEntry add function n>=0 n>=0 [ 1, 1 ] 0,1,Symbol(PerformanceEntry.Name),Symbol(PerformanceEntry.EntryType),Symbol(PerformanceEntry.StartTime),Symbol(PerformanceEntry.Duration),Symbol(NodePerformanceEntry.Detail) 1,1
+  PerformanceNodeEntry add function n>=0 n>=0 [ 2, 2 ] 0,1,Symbol(PerformanceEntry.Name),Symbol(PerformanceEntry.EntryType),Symbol(PerformanceEntry.StartTime),Symbol(PerformanceEntry.Duration),Symbol(NodePerformanceEntry.Detail) 2,2
+  PerformanceNodeEntry later function n>=0 n>=0 [ 21 ] 0,Symbol(PerformanceEntry.Name),Symbol(PerformanceEntry.EntryType),Symbol(PerformanceEntry.StartTime),Symbol(PerformanceEntry.Duration),Symbol(NodePerformanceEntry.Detail) 21,undefined
+  PerformanceNodeEntry thenable function n>=0 n>=0 [ 1 ] 0,Symbol(PerformanceEntry.Name),Symbol(PerformanceEntry.EntryType),Symbol(PerformanceEntry.StartTime),Symbol(PerformanceEntry.Duration),Symbol(NodePerformanceEntry.Detail) 1,undefined
+  PerformanceNodeEntry  function n>=0 n>=0 [] Symbol(PerformanceEntry.Name),Symbol(PerformanceEntry.EntryType),Symbol(PerformanceEntry.StartTime),Symbol(PerformanceEntry.Duration),Symbol(NodePerformanceEntry.Detail) undefined,undefined
+at start {"idle":0,"active":0,"utilization":0} {"idle":0,"active":0,"utilization":0}
+after start ok idle=n>=0 active=n>=0 utilization=n>=0
+after start util ok { idle: 1, active: 1, utilization: 0.5 }
+internal 0 ok { idle: 0, active: 0, utilization: 0 }
+internal -1 ok { idle: 0, active: 0, utilization: 0 }
+internal two ok { idle: 2, active: 3, utilization: 0.6 }
+internal bigint ok { idle: 2n, active: 3n, utilization: 0n }
+internal bigint zero RangeError: Division by zero | undefined | RangeError | internalEventLoopUtilization (node:internal/perf/event_loop_utilization:30:48) | <anonymous>
+internal mixed TypeError: Cannot mix BigInt and other types, use explicit conversions | undefined | TypeError | internalEventLoopUtilization (node:internal/perf/event_loop_utilization:28:29) | <anonymous>
+internal no util1 TypeError: Cannot read properties of undefined (reading 'idle') | undefined | TypeError | internalEventLoopUtilization (node:internal/perf/event_loop_utilization:28:24) | <anonymous>
+internal getter Error: idle getter | undefined | Error | <anonymous> | internalEventLoopUtilization (node:internal/perf/event_loop_utilization:28:24) | <anonymous>
+internal strings ok { idle: 2, active: 3, utilization: 0.6 }
+in loop ok idle=n>=0 active=n>=0 utilization=n>=0
+in loop two ok { idle: 4, active: 5, utilization: 0.5555555555555556 }
+in loop one ok idle,active,utilization n>=0 n>=0
+in loop util1 getter Error: util1 getter | undefined | Error | <anonymous> | internalEventLoopUtilization (node:internal/perf/event_loop_utilization:47:42) | eventLoopUtilization (node:internal/perf/event_loop_utilization:14:10) | <anonymous>
+in loop this ok true
+hrtime calls 1
+hrtime throws Error: hrtime | undefined | Error | hrtime | internalEventLoopUtilization (node:internal/perf/event_loop_utilization:36:23) | eventLoopUtilization (node:internal/perf/event_loop_utilization:14:10) | <anonymous>
+hrtime bigint TypeError: Cannot mix BigInt and other types, use explicit conversions | undefined | TypeError | internalEventLoopUtilization (node:internal/perf/event_loop_utilization:37:25) | eventLoopUtilization (node:internal/perf/event_loop_utilization:14:10) | <anonymous>
+toJSON keys ok nodeTiming,timeOrigin,eventLoopUtilization idle,active,utilization
+new PRT TypeError [ERR_ILLEGAL_CONSTRUCTOR]: Illegal constructor | ERR_ILLEGAL_CONSTRUCTOR | TypeError | new PerformanceResourceTiming (node:internal/perf/resource_timing:30:13) | <anonymous>
+PRT() TypeError: Class constructor PerformanceResourceTiming cannot be invoked without 'new' | undefined | TypeError | <anonymous>
+entry PerformanceResourceTiming true Symbol(PerformanceEntry.Name),Symbol(PerformanceEntry.EntryType),Symbol(PerformanceEntry.StartTime),Symbol(PerformanceEntry.Duration),Symbol(kInitiatorType),Symbol(kRequestedUrl),Symbol(kTimingInfo),Symbol(kCacheMode),Symbol(kDeliveryType),Symbol(kResponseStatus)
+getters name=https://example.com/a entryType=resource startTime=10 duration=15 initiatorType=fetch workerStart=1 redirectStart=2 redirectEnd=3 fetchStart=11 domainLookupStart=12 domainLookupEnd=12.5 connectStart=13 connectEnd=13.5 secureConnectionStart=13.2 nextHopProtocol=http/1.1 requestStart=14 responseStart=18 responseEnd=25 encodedBodySize=100 decodedBodySize=200 transferSize=400 deliveryType=cache responseStatus=200
+toJSON ok {"name":"https://example.com/a","entryType":"resource","startTime":10,"duration":15,"initiatorType":"fetch","nextHopProtocol":"http/1.1","workerStart":1,"redirectStart":2,"redirectEnd":3,"fetchStart":11,"domainLookupStart":12,"domainLookupEnd":12.5,"connectStart":13,"connectEnd":13.5,"secureConnectionStart":13.2,"requestStart":14,"responseStart":18,"responseEnd":25,"transferSize":400,"encodedBodySize":100,"decodedBodySize":200,"deliveryType":"cache","responseStatus":200}
+inspect ok PerformanceResourceTiming {
+  name: 'https://example.com/a',
+  entryType: 'resource',
+  startTime: 10,
+  duration: 15,
+  initiatorType: 'fetch',
+  nextHopProtocol: 'http/1.1',
+  workerStart: 1,
+  redirectStart: 2,
+  redirectEnd: 3,
+  fetchStart: 11,
+  domainLookupStart: 12,
+  domainLookupEnd: 12.5,
+  connectStart: 13,
+  connectEnd: 13.5,
+  secureConnectionStart: 13.2,
+  requestStart: 14,
+  responseStart: 18,
+  responseEnd: 25,
+  transferSize: 400,
+  encodedBodySize: 100,
+  decodedBodySize: 200,
+  deliveryType: 'cache',
+  responseStatus: 200
+}
+local ok 0
+no connection ok [ undefined, undefined, 305, '', undefined ]
+bad cache Error [ERR_INTERNAL_ASSERTION]: cache must be an empty string or 'local' | ERR_INTERNAL_ASSERTION | Error | assert (node:internal/assert:11:11) | Performance.markResourceTiming (node:internal/perf/resource_timing:245:3) | <anonymous>
+timing getter Error: startTime getter | undefined | Error | <anonymous> | get startTime (node:internal/perf/resource_timing:43:30) | <anonymous>
+timing undefined TypeError: Cannot read properties of undefined (reading 'endTime') | undefined | TypeError | get duration (node:internal/perf/resource_timing:48:30) | <anonymous>
+name on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceResourceTiming. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | get name (node:internal/perf/resource_timing:37:5) | <anonymous>
+startTime on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceResourceTiming. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | get startTime (node:internal/perf/resource_timing:42:5) | <anonymous>
+duration on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceResourceTiming. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | get duration (node:internal/perf/resource_timing:47:5) | <anonymous>
+initiatorType on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceResourceTiming. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | get initiatorType (node:internal/perf/resource_timing:52:5) | <anonymous>
+transferSize on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceResourceTiming. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | get transferSize (node:internal/perf/resource_timing:134:5) | <anonymous>
+responseStatus on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceResourceTiming. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | get responseStatus (node:internal/perf/resource_timing:147:5) | <anonymous>
+toJSON on {} TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceResourceTiming. Received an instance of Object | ERR_INVALID_ARG_TYPE | TypeError | Object.toJSON (node:internal/perf/resource_timing:152:5) | <anonymous>
+toJSON on entry TypeError [ERR_INVALID_ARG_TYPE]: The "this" argument must be an instance of PerformanceResourceTiming. Received function PerformanceObserver | ERR_INVALID_ARG_TYPE | TypeError | PerformanceObserver.toJSON (node:internal/perf/resource_timing:152:5) | <anonymous>
+by type u2,u3,https://example.com/a
+observed https://example.com/a,u2,u3,u5,u6 0

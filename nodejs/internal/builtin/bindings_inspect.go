@@ -3,7 +3,6 @@ package builtin
 import (
 	_ "embed"
 	"math/big"
-	"slices"
 	"unicode"
 
 	"golang.org/x/text/width"
@@ -198,7 +197,6 @@ func utilIntrospection(r *js.Runtime, o js.Value) error {
 	if err := o.Set("constants", constants); err != nil {
 		return err
 	}
-	builtinKinds := []string{"Map", "Set", "WeakMap", "WeakSet", "Promise", "Date", "RegExp", "ArrayBuffer", "DataView"}
 	fns := []struct {
 		name string
 		fn   js.Func
@@ -259,29 +257,7 @@ func utilIntrospection(r *js.Runtime, o js.Value) error {
 			return r.NewArray(list, isKeyValue)
 		}},
 		{"getConstructorName", func(call js.FunctionCall) (js.Value, error) {
-			v := call.Argument(0)
-			name := "Object"
-			switch class := r.InternalClass(v); {
-			case v.IsArray():
-				name = "Array"
-			case v.IsFunction():
-				name = "Function"
-			case slices.Contains(builtinKinds, class) && !r.IsSharedArrayBuffer(v):
-				name = class
-			case r.IsSharedArrayBuffer(v):
-				name = "SharedArrayBuffer"
-			case r.TypedArrayName(v) != "":
-				name = r.TypedArrayName(v)
-			case r.IsNativeError(v):
-				name = "Error"
-			default:
-				if p, ok, err := r.BoxedPrimitive(v); err != nil {
-					return js.Value{}, err
-				} else if ok {
-					name = map[string]string{"number": "Number", "string": "String", "boolean": "Boolean", "bigint": "BigInt", "symbol": "Symbol"}[p.TypeOf()]
-				}
-			}
-			return r.ToValue(name)
+			return r.ToValue(r.ConstructorName(call.Argument(0)))
 		}},
 		{"getExternalValue", func(js.FunctionCall) (js.Value, error) { return r.ToValue(big.NewInt(0)) }},
 	}
@@ -293,11 +269,11 @@ func utilIntrospection(r *js.Runtime, o js.Value) error {
 	return nil
 }
 
-// stringWidth is node's icu.getStringWidth(str) with its defaults (ambiguous characters narrow,
+// StringWidth is node's icu.getStringWidth(str) with its defaults (ambiguous characters narrow,
 // emoji sequences expanded): the sum of each code point's column width, as node_i18n.cc's
 // GetColumnWidth gives it. East Asian Wide and Fullwidth are two columns; control, format, enclosing
 // and nonspacing marks are none (the soft hyphen aside); everything else is one.
-func stringWidth(s string) int {
+func StringWidth(s string) int {
 	n := 0
 	for _, c := range s {
 		switch width.LookupRune(c).Kind() {
@@ -322,7 +298,7 @@ func init() {
 			return js.Value{}, err
 		}
 		err = goutil.SetFunc(r, o, "getStringWidth", func(call js.FunctionCall) (js.Value, error) {
-			return r.ToValue(stringWidth(call.Argument(0).String()))
+			return r.ToValue(StringWidth(call.Argument(0).String()))
 		})
 		return o, err
 	})

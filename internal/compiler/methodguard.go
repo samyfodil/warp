@@ -1,6 +1,9 @@
 package compiler
 
-import "github.com/samyfodil/warp/internal/bytecode"
+import (
+	"github.com/samyfodil/warp/internal/ast"
+	"github.com/samyfodil/warp/internal/bytecode"
+)
 
 // enableMethodGuard gates the method-guard probe's compiler half: whether a fold site emits
 // OpMethodGuard ahead of its method GET (internal/bytecode/methodguard.go is the registry,
@@ -37,18 +40,31 @@ func MethodGuardEnabled() bool { return enableMethodGuard }
 // and cannot throw, and a probe that cannot prove the answer performs the real [[Get]] where it was.
 // The fold op still ref-compares `fn` against its own registered intrinsic, so a monkeypatched method,
 // a Proxy receiver, a subclass and a second realm behave as without the probe.
-func (fc *funcCompiler) emitMethodResolve(fn, this uint16, key string, row int, hasRow bool) {
-	realGet := func() {
-		fc.getNamed(fn, this, key)
-	}
+func (fc *funcCompiler) emitMethodResolve(fn, this uint16, m *ast.MemberExpr, row int, hasRow bool) {
 	if !enableMethodGuard || !hasRow {
-		realGet()
+		fc.emitMethodGet(fn, this, m)
 		return
 	}
 	fc.e.Emit(bytecode.OpMethodGuard, fn, this, uint16(row))
 	jFast := fc.e.Emit(bytecode.OpJumpIfNotNullish, 0, fn, 0)
-	realGet()
+	fc.emitMethodGet(fn, this, m)
 	fc.e.PatchTarget(jFast, fc.here())
+}
+
+// emitMethodGet is fn = this.<m.Key>, the method a call of m reads. The read is at m's property
+// name, as V8's is: reading it from null or undefined, or a getter's frame, points there, not at
+// whatever came before.
+func (fc *funcCompiler) emitMethodGet(fn, this uint16, m *ast.MemberExpr) {
+	restore := fc.markPoint(m.Pos)
+	fc.getNamed(fn, this, m.Key)
+	restore()
+}
+
+// emitMethodIndex is emitMethodGet for a computed member, fn = this[R[key]].
+func (fc *funcCompiler) emitMethodIndex(fn, this, key uint16, m *ast.MemberExpr) {
+	restore := fc.markPoint(m.Pos)
+	fc.e.Emit(bytecode.OpGetIndex, fn, this, key)
+	restore()
 }
 
 // methodGuardRowForOp is the registry lookup for a fold OPCODE — see bytecode.MethodGuardForOp.

@@ -5,6 +5,7 @@ package path
 
 import (
 	"bytes"
+	"errors"
 	"runtime"
 
 	"github.com/samyfodil/warp/internal/wtf8"
@@ -163,6 +164,9 @@ type mod struct {
 	// lower is String.prototype.toLowerCase as path found it, as node's primordials hold it.
 	lower js.Value
 	args  []js.Value
+	// fns are path.win32's ([1]) and path.posix's ([0]) functions, by name, and ns the namespaces.
+	fns [2]map[string]js.Value
+	ns  [2]js.Value
 }
 
 func (m *mod) str(p units) (js.Value, error) { return m.r.StringFromUnits(p) }
@@ -182,11 +186,65 @@ func (m *mod) toLower(p units) (units, error) {
 	return u(l.String()), nil
 }
 
+// argTypeErr is an argument of path's that is not of its type. The JS function that took it throws
+// its ERR_INVALID_ARG_TYPE in that function's node frame (define); throwArg throws it as is.
+type argTypeErr struct {
+	name, want string
+	v          js.Value
+}
+
+func (e *argTypeErr) Error() string { return "path: invalid argument " + e.name }
+
 func (m *mod) validateString(v js.Value, name string) (units, error) {
 	if !v.IsString() {
-		return nil, webidl.InvalidArgType(m.r, name, "of type string", v)
+		return nil, &argTypeErr{name: name, want: "of type string", v: v}
 	}
 	return v.AppendUnits(nil)
+}
+
+// throwArg throws err's ERR_INVALID_ARG_TYPE when it is an argTypeErr, and returns any other error.
+func (m *mod) throwArg(err error) error {
+	var ae *argTypeErr
+	if errors.As(err, &ae) {
+		return webidl.InvalidArgType(m.r, ae.name, ae.want, ae.v)
+	}
+	return err
+}
+
+// argSites are the frames node's lib/path.js (v23.11.1) throws an argument's ERR_INVALID_ARG_TYPE
+// in: the line and column of the validate call, by win32, function and argument ("" for any).
+var argSites = map[bool]map[string]map[string][2]int{
+	true: {
+		"resolve": {"": {182, 9}}, "normalize": {"path": {326, 5}}, "isAbsolute": {"path": {446, 5}},
+		"join": {"path": {472, 7}}, "relative": {"from": {540, 5}, "to": {541, 5}},
+		"dirname": {"path": {733, 5}}, "basename": {"suffix": {830, 7}, "path": {831, 5}},
+		"extname": {"path": {916, 5}}, "parse": {"path": {992, 5}}, "_format": {"pathObject": {157, 3}},
+	},
+	false: {
+		"resolve": {"": {1181, 7}}, "normalize": {"path": {1218, 5}}, "isAbsolute": {"path": {1247, 5}},
+		"join": {"path": {1263, 7}}, "relative": {"from": {1281, 5}, "to": {1282, 5}},
+		"dirname": {"path": {1366, 5}}, "basename": {"suffix": {1398, 7}, "path": {1399, 5}},
+		"extname": {"path": {1476, 5}}, "parse": {"path": {1540, 5}}, "_format": {"pathObject": {157, 3}},
+	},
+}
+
+// throwIn throws err, from the call of path's function name (callee) on this, in that function's
+// node frame when err is an argument's ERR_INVALID_ARG_TYPE.
+func (m *mod) throwIn(err error, win bool, name string, this, callee js.Value) error {
+	var ae *argTypeErr
+	if !errors.As(err, &ae) {
+		return err
+	}
+	sites := argSites[win][name]
+	at, ok := sites[ae.name]
+	if !ok {
+		at, ok = sites[""]
+	}
+	if !ok {
+		return m.throwArg(err)
+	}
+	site := m.r.FrameSite(name, "node:path", at[0], at[1])
+	return m.r.InFrameOf(site, this, callee, func() error { return m.throwArg(err) })
 }
 
 func (m *mod) process() (js.Value, error) { return require.Require(m.r, "process") }

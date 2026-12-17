@@ -17,6 +17,7 @@ type kind int
 const (
 	plain kind = iota
 	withTarget
+	derived
 	raw
 )
 
@@ -65,11 +66,14 @@ func program(key classKey) (*js.Program, error) {
 	if !identifier.MatchString(key.name) {
 		return nil, fmt.Errorf("goutil: %q is not a class name", key.name)
 	}
-	args := "a"
-	if key.kind == withTarget {
-		args = "[new.target, a]"
+	src := "(init, apply) => class " + key.name + " { constructor(...a) { return apply(init, this, a); } }"
+	switch key.kind {
+	case withTarget:
+		src = "(init, apply) => class " + key.name + " { constructor(...a) { return apply(init, this, [new.target, a]); } }"
+	case derived:
+		src = "(init, apply, base) => class " + key.name + " extends base { constructor(...a) { return apply(init, new.target, a); } }"
 	}
-	p, err := js.Compile(js.InternalScript, "(init, apply) => class "+key.name+" { constructor(...a) { return apply(init, this, "+args+"); } }")
+	p, err := js.Compile(js.InternalScript, src)
 	if err != nil {
 		return nil, err
 	}
@@ -134,6 +138,33 @@ func RawClass(r *js.Runtime, name string, length int, init js.RawFunc) (js.Value
 		return js.Value{}, err
 	}
 	return build(r, raw, name, length, f)
+}
+
+// Subclass makes name a JS class extending base, as node's lib writes `class name extends base`:
+// calling it without new throws, its prototype inherits base's, and util.inspect prints [class name
+// extends base]. A construct runs init with NewTarget the construct's new.target; init makes the
+// instance and returns it, as super(...) would (js.Runtime.Construct of base with that new.target).
+func Subclass(r *js.Runtime, name string, length int, base js.Value, mk FuncMaker, init js.Func) (js.Value, error) {
+	f, err := mk(name, func(c js.FunctionCall) (js.Value, error) {
+		c.NewTarget, c.This = c.This, js.Value{}
+		return init(c)
+	})
+	if err != nil {
+		return js.Value{}, err
+	}
+	factory, err := shell(r, derived, name)
+	if err != nil {
+		return js.Value{}, err
+	}
+	apply, err := reflectApply(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	ctor, err := factory.Call(js.Value{}, f, apply, base)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return ctor, ctor.DefineDataProperty("length", r.Number(float64(length)), false, false, true)
 }
 
 // Extends makes class c inherit from super: c's prototype from super's, c from super. It is for a

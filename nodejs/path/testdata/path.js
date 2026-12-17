@@ -143,3 +143,19 @@ for (const ns of ['posix', 'win32']) {
   call(ns, 'dirname', [true]);
   call(ns, 'toNamespacedPath', [42]);
 }
+
+// The frame each validation error is thrown in, node's path.js function at its validate call.
+for (const ns of ['posix', 'win32']) {
+  for (const [name, args] of [
+    ['join', ['a', 1]], ['resolve', ['a', null]], ['normalize', []], ['isAbsolute', [1]], ['dirname', [true]],
+    ['basename', ['a', 1]], ['basename', [1]], ['extname', [1]], ['parse', [1]], ['relative', [{}, 'a']],
+    ['relative', ['a', {}]], ['format', [null]],
+  ]) {
+    try {
+      path[ns][name](...args);
+      print(`${ns}.${name} frame: no throw`);
+    } catch (e) {
+      print(`${ns}.${name} frame:`, String(e.stack).split('\n').find((l) => l.trim().startsWith('at ')).trim());
+    }
+  }
+}

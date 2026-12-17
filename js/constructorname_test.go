@@ -16,6 +16,10 @@ func TestConstructorName(t *testing.T) {
 		{`Object.create({ constructor: function Named() {} })`, "Named"},
 		{`Object.create(Object.defineProperty({}, "constructor", { get() { throw new Error("ran"); } }))`, "Object"},
 		{`new Proxy({}, {})`, "Object"},
+		// A class's prototype is a prototype map to V8, named by its chain (node's frame of
+		// P.prototype.m() is "Tag.m"), not by its parent's constructor.
+		{`class E {}; class P extends E {}; Object.defineProperty(P.prototype, Symbol.toStringTag, { value: "Tag" }); P.prototype`, "Tag"},
+		{`class E2 {}; class Q extends E2 {}; Q.prototype`, "E2"},
 	} {
 		v, err := r.RunString(c.src)
 		if err != nil {
@@ -72,5 +76,34 @@ func TestSetClassName(t *testing.T) {
 	}
 	if err := r.SetClassName(r.Number(1), "x"); err == nil {
 		t.Error("SetClassName of a primitive succeeded")
+	}
+}
+
+// Construct for a new.target other than the constructor makes an object named by its chain, as
+// Reflect.construct does: V8's map of it is not new_target_is_base. node v23.11.1 names
+// Reflect.construct(Base, [], N) "Object" when N.prototype has no constructor.
+//
+// Ablate: drop the constructedFor call in VM.Construct.
+func TestConstructorNameOtherNewTarget(t *testing.T) {
+	r := newRT(t)
+	base, err := r.RunString(`(class Base {})`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nt, err := r.RunString(`(() => { class N {} delete N.prototype.constructor; return N; })()`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		ctor Value
+		want string
+	}{{nt, "N"}, {base, "Object"}} {
+		v, err := r.Construct(c.ctor, nt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := r.ConstructorName(v); got != c.want {
+			t.Errorf("ConstructorName = %q, want %q", got, c.want)
+		}
 	}
 }

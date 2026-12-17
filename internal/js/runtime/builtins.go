@@ -1307,12 +1307,18 @@ func (vm *VM) mathUnary(this, fn, x value.Value, methodID int) (value.Value, err
 
 // predUnary backs the `Array.isArray(x)` / `Number.isInteger(x)` folds over the call frame
 // [this, fn, x]. When fn is still the intrinsic the call equals the inline predicate, else it runs
-// the real fn(x) with this=namespace. isArray is proxy-aware (vm.isArray is the exact spec
-// predicate). predID is value.PredIsArrayID or value.PredIsIntegerID.
+// the real fn(x) with this=namespace. A proxy x runs the real Array.isArray too: its IsArray can
+// throw (a revoked proxy), and the throw shows Array.isArray's frame, as the call's does. predID is
+// value.PredIsArrayID or value.PredIsIntegerID.
 func (vm *VM) predUnary(this, fn, x value.Value, predID int) (value.Value, error) {
 	if vm.predMethodRefs[predID] != 0 && fn.IsFunction() && fn.Ref() == vm.predMethodRefs[predID] {
 		switch predID {
 		case value.PredIsArrayID:
+			if x.IsObjectLike() {
+				if _, _, proxy := vm.proxyParts(x.Ref()); proxy {
+					return vm.call1(fn, this, x)
+				}
+			}
 			ok, err := vm.isArray(x)
 			if err != nil {
 				return value.Undefined, err
@@ -2107,10 +2113,20 @@ func hostErrorIsError(vm *VM, _ value.Value, args []value.Value) (value.Value, e
 // accessor (non-enumerable, configurable) whose getter formats them when first read
 // (callsite.go), and returns undefined. target does not gain [[ErrorData]]. A non-callable
 // constructorOpt is ignored, as in V8 and JSC.
+//
+// As V8's ErrorCaptureStackTrace does, a target that is no JSObject throws "invalid_argument": a
+// primitive, and a proxy, whose traps do not run; and a non-extensible target throws before its
+// "stack" is looked at, even one it could redefine.
 func hostErrorCaptureStackTrace(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
 	target := arg(args, 0)
-	if !target.IsObjectLike() { // step 1: a non-Object target is a TypeError on both oracles
+	if !target.IsObjectLike() {
 		return value.Undefined, vm.throwType("invalid_argument") // sic: V8's
+	}
+	if _, _, isProxy := vm.proxyParts(target.Ref()); isProxy {
+		return value.Undefined, vm.throwType("invalid_argument")
+	}
+	if !vm.isExtensible(target.Ref()) {
+		return value.Undefined, vm.typeErr("Cannot define property stack, object is not extensible")
 	}
 	trace, err := vm.captureTraceFor(arg(args, 1))
 	if err != nil {
@@ -2124,31 +2140,15 @@ func hostErrorCaptureStackTrace(vm *VM, _ value.Value, args []value.Value) (valu
 	if err != nil {
 		return value.Undefined, err
 	}
-	// DefinePropertyOrThrow, so a proxy target sees its defineProperty trap and a non-extensible one
-	// throws. (V8 throws on a frozen target; JSC swallows it. The Throw arm is the spec-shaped one.)
-	if t, h, ok := vm.proxyParts(target.Ref()); ok {
-		desc, derr := vm.makeAccessorDescriptor(getter, setter, value.PropConfigurable)
-		if derr != nil {
-			return value.Undefined, derr
-		}
-		defined, derr := vm.proxyDefineOwnProperty(t, h, k, desc)
-		if derr != nil {
-			return value.Undefined, derr
-		}
-		if !defined {
-			return value.Undefined, vm.defineFailure(target.Ref(), k)
-		}
-	} else {
-		defined, err := vm.defineOwnDesc(target.Ref(), k, "stack", descFields{
-			hasGet: true, hasSet: true, hasEnum: true, hasConfig: true,
-			getter: getter, setter: setter, enumerable: false, configurable: true,
-		})
-		if err != nil {
-			return value.Undefined, err
-		}
-		if !defined {
-			return value.Undefined, vm.defineFailure(target.Ref(), k)
-		}
+	defined, err := vm.defineOwnDesc(target.Ref(), k, "stack", descFields{
+		hasGet: true, hasSet: true, hasEnum: true, hasConfig: true,
+		getter: getter, setter: setter, enumerable: false, configurable: true,
+	})
+	if err != nil {
+		return value.Undefined, err
+	}
+	if !defined {
+		return value.Undefined, vm.defineFailure(target.Ref(), k)
 	}
 	return value.Undefined, vm.setPrivateSlot(target.Ref(), capturedTraceKey, trace)
 }

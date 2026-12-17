@@ -1,9 +1,6 @@
 package js
 
-import (
-	"encoding/binary"
-	"math"
-)
+import "unsafe"
 
 // A View is the bytes of a typed array, found once, that Go reads and writes in place: what node's
 // AliasedBuffer keeps over V8's BackingStore::Data(). Where Bytes looks the array and its buffer up
@@ -41,11 +38,33 @@ func (w *View) Bytes() []byte {
 	return w.r.vm.ViewBytes(w.flagsAt, w.base, w.n)
 }
 
-// Uint32 is the i-th uint32 of the view's bytes, in the platform's byte order as a Uint32Array's
-// elements are; 0 out of range.
+// Uint32s is the view's bytes as uint32s, as a Uint32Array's elements are, for a run of reads and
+// writes that would find the bytes again at each element; nil once its buffer is detached. As with
+// Bytes, the slice is valid until the next allocation or JavaScript call.
+func (w *View) Uint32s() []uint32 {
+	b := w.Bytes()
+	if len(b) < 4 {
+		return nil
+	}
+	return unsafe.Slice((*uint32)(unsafe.Pointer(&b[0])), len(b)/4)
+}
+
+// Float64s is Uint32s for float64s, as a Float64Array's elements are.
+func (w *View) Float64s() []float64 {
+	b := w.Bytes()
+	if len(b) < 8 {
+		return nil
+	}
+	return unsafe.Slice((*float64)(unsafe.Pointer(&b[0])), len(b)/8)
+}
+
+// The accessors load and store the element in place, in the platform's byte order as the typed
+// array's elements are: binary.NativeEndian's work, cheap enough for the accessors to inline.
+
+// Uint32 is the i-th uint32 of the view's bytes, as a Uint32Array's elements are; 0 out of range.
 func (w *View) Uint32(i int) uint32 {
 	if b := w.Bytes(); uint(i) < uint(len(b)/4) {
-		return binary.NativeEndian.Uint32(b[4*i:])
+		return *(*uint32)(unsafe.Pointer(&b[4*i]))
 	}
 	return 0
 }
@@ -53,14 +72,14 @@ func (w *View) Uint32(i int) uint32 {
 // SetUint32 writes the i-th uint32 of the view's bytes; nothing out of range.
 func (w *View) SetUint32(i int, x uint32) {
 	if b := w.Bytes(); uint(i) < uint(len(b)/4) {
-		binary.NativeEndian.PutUint32(b[4*i:], x)
+		*(*uint32)(unsafe.Pointer(&b[4*i])) = x
 	}
 }
 
 // Float64 is the i-th float64 of the view's bytes, as a Float64Array's elements are; 0 out of range.
 func (w *View) Float64(i int) float64 {
 	if b := w.Bytes(); uint(i) < uint(len(b)/8) {
-		return math.Float64frombits(binary.NativeEndian.Uint64(b[8*i:]))
+		return *(*float64)(unsafe.Pointer(&b[8*i]))
 	}
 	return 0
 }
@@ -68,6 +87,6 @@ func (w *View) Float64(i int) float64 {
 // SetFloat64 writes the i-th float64 of the view's bytes; nothing out of range.
 func (w *View) SetFloat64(i int, x float64) {
 	if b := w.Bytes(); uint(i) < uint(len(b)/8) {
-		binary.NativeEndian.PutUint64(b[8*i:], math.Float64bits(x))
+		*(*float64)(unsafe.Pointer(&b[8*i])) = x
 	}
 }

@@ -46,6 +46,8 @@ type module struct {
 	// resource name), which its frames report: stored code keeps the name it was compiled under, and
 	// runs under another. Empty when that is the compiled name.
 	resource string
+	// scriptID is the id of the script the unit is (V8's Script::Id), which its frames report.
+	scriptID int
 	// hostLine and hostColumn are where a host frame unit's frames are (hostFrameUnit), 0 for none.
 	hostLine, hostColumn int
 	// hostMethod is the key a host frame unit's function is installed under when that is not its name,
@@ -53,6 +55,9 @@ type module struct {
 	hostMethod string
 	// hostConstruct makes a host frame unit's frames a [[Construct]] of its function: "new name".
 	hostConstruct bool
+	// hostCallee names a host frame unit's frames by their function object, as V8 names a JS
+	// function's frame (JSFunction::GetDebugName): its "name" when a script set one.
+	hostCallee bool
 	// names is what V8's FuncNameInferrer makes of art's functions (inferredName): nil until a stack
 	// trace shows an unnamed one.
 	names parser.Names
@@ -581,6 +586,8 @@ func (vm *VM) registerModule(m *module) int {
 	}
 	mid := len(vm.modules)
 	m.fnBase = uint32(len(vm.fnMid))
+	vm.scriptIDs++
+	m.scriptID = vm.scriptIDs
 	vm.modules = append(vm.modules, m)
 	for range m.art.Funcs {
 		vm.fnMid = append(vm.fnMid, uint32(mid))

@@ -2,6 +2,7 @@ package builtin
 
 import (
 	"bytes"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,33 +25,14 @@ func init() {
 		if err := utilIntrospection(r, o); err != nil {
 			return js.Value{}, err
 		}
-		s, err := get(r)
-		if err != nil {
-			return js.Value{}, err
-		}
-		// defineLazyProperties(target, id, keys, enumerable = true): node's DefineLazyProperties, a lazy
-		// data property per key whose value is require(id)[key].
+		// defineLazyProperties(target, id, keys, enumerable = true): node's DefineLazyProperties.
 		err = goutil.SetFunc(r, o, "defineLazyProperties", func(call js.FunctionCall) (js.Value, error) {
-			target, id := call.Argument(0), call.Argument(1)
-			enumerable := call.Argument(3).IsUndefined() || call.Argument(3).ToBoolean()
 			keys, err := arrayItems(call.Argument(2))
 			if err != nil {
 				return js.Value{}, err
 			}
-			for _, key := range keys {
-				key := key
-				err := target.SetLazyDataProperty(key, func() (js.Value, error) {
-					mod, err := r.Call(s.require, js.Value{}, id)
-					if err != nil {
-						return js.Value{}, err
-					}
-					return mod.GetKey(key)
-				}, enumerable)
-				if err != nil {
-					return js.Value{}, err
-				}
-			}
-			return js.Value{}, nil
+			enumerable := call.Argument(3).IsUndefined() || call.Argument(3).ToBoolean()
+			return js.Value{}, DefineLazyProperties(r, call.Argument(0), call.Argument(1), keys, enumerable)
 		})
 		if err != nil {
 			return js.Value{}, err
@@ -103,6 +85,16 @@ func init() {
 				return js.Value{}, err
 			}
 			return r.ToValue(IsInsideNodeModules(r, int(limit), call.Argument(1).ToBoolean()))
+		})
+		if err != nil {
+			return js.Value{}, err
+		}
+		err = goutil.SetFunc(r, o, "getCallSites", func(call js.FunctionCall) (js.Value, error) {
+			frames, err := call.Argument(0).ToInteger()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return CallSites(r, int(frames))
 		})
 		if err != nil {
 			return js.Value{}, err
@@ -192,6 +184,41 @@ func IsInsideNodeModules(r *js.Runtime, limit int, def bool) bool {
 		}
 	}
 	return false
+}
+
+// CallSites is the util binding's getCallSites(frames), node's GetCallSites: the frames of the
+// current stack below the first (node:util's getCallSites), at most frames of them, each a
+// null-prototype object of its function's name, its script's id (a string) and name, and its line
+// and column.
+func CallSites(r *js.Runtime, frames int) (js.Value, error) {
+	stack := r.CurrentStack(frames + 1)
+	if len(stack) > 0 {
+		stack = stack[1:]
+	}
+	null, err := r.ToValue(nil)
+	if err != nil {
+		return js.Value{}, err
+	}
+	sites := make([]js.Value, len(stack))
+	for i, f := range stack {
+		o, err := r.NewObjectWithPrototype(null)
+		if err != nil {
+			return js.Value{}, err
+		}
+		for _, kv := range []struct {
+			k string
+			v any
+		}{
+			{"functionName", f.FunctionName}, {"scriptId", strconv.Itoa(f.ScriptID)}, {"scriptName", f.ScriptName},
+			{"lineNumber", f.Line}, {"columnNumber", f.Column}, {"column", f.Column},
+		} {
+			if err := o.Set(kv.k, kv.v); err != nil {
+				return js.Value{}, err
+			}
+		}
+		sites[i] = o
+	}
+	return r.NewArray(sites...)
 }
 
 // ── string_decoder (src/string_decoder.cc) ────────────────────────────────────────────────────────

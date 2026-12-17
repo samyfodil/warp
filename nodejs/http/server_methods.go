@@ -2,6 +2,7 @@ package http
 
 import (
 	"github.com/samyfodil/warp/js"
+	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
 // finishJS is _finish(): the observer's end of the response, OutgoingMessage's _finish, and the
@@ -222,7 +223,7 @@ func (s *serverMod) writeProcessingJS(c js.FunctionCall) (js.Value, error) {
 func (s *serverMod) writeEarlyHintsJS(c js.FunctionCall) (js.Value, error) {
 	this, hints, cb := c.This, c.Argument(0), c.Argument(1)
 	r := s.r
-	if _, err := s.callFn(ssHintsObject, this, s.validateObject, hints, s.str.hints); err != nil {
+	if _, err := s.validateAt(ssHintsObject, this, nutil.ValidateObject, hints, s.str.hints); err != nil {
 		return js.Value{}, err
 	}
 	link, err := hints.GetProp(s.k.link)
@@ -235,7 +236,7 @@ func (s *serverMod) writeEarlyHintsJS(c js.FunctionCall) (js.Value, error) {
 	if link, err = hints.GetProp(s.k.link); err != nil {
 		return js.Value{}, err
 	}
-	link, err = s.callFn(ssHintsLink, this, s.validateLinkHeaderValue, link)
+	link, err = s.validateAt(ssHintsLink, this, nutil.ValidateLinkHeaderValue, link)
 	if err != nil {
 		return js.Value{}, err
 	}

@@ -46,14 +46,8 @@ func (e *nodeError) toJS(vm *js.Runtime) (js.Value, error) {
 		if err = v.Set("code", e.code); err != nil {
 			return js.Value{}, err
 		}
-	} else {
-		ctor, err := vm.Get(e.ctor)
-		if err != nil {
-			return js.Value{}, err
-		}
-		if v, err = nerrors.NewError(vm, ctor, e.code, "%s", e.msg); err != nil {
-			return js.Value{}, err
-		}
+	} else if v, err = nerrors.NewKind(vm, e.ctor, e.code, "%s", e.msg); err != nil {
+		return js.Value{}, err
 	}
 	if e.url != "" {
 		if err := v.Set("url", e.url); err != nil {

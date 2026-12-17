@@ -1,0 +1,333 @@
+keys kNone,kSkipLog,kSkipTrace,formatTime,time,timeEnd,timeLog,debuglog,debugWithTimer,initializeDebugEnv
+export kNone value=1,writable=true,enumerable=true,configurable=true 1
+export kSkipLog value=2,writable=true,enumerable=true,configurable=true 2
+export kSkipTrace value=4,writable=true,enumerable=true,configurable=true 4
+export formatTime value=fn:formatTime,writable=true,enumerable=true,configurable=true function formatTime 1 own:length/name/prototype ctor:true proto:constructor
+export time value=fn:time,writable=true,enumerable=true,configurable=true function time 4 own:length/name/prototype ctor:true proto:constructor
+export timeEnd value=fn:timeEnd,writable=true,enumerable=true,configurable=true function timeEnd 5 own:length/name/prototype ctor:true proto:constructor
+export timeLog value=fn:timeLog,writable=true,enumerable=true,configurable=true function timeLog 5 own:length/name/prototype ctor:true proto:constructor
+export debuglog value=fn:debuglog,writable=true,enumerable=true,configurable=true function debuglog 2 own:length/name/prototype ctor:true proto:constructor
+export debugWithTimer value=fn:debugWithTimer,writable=true,enumerable=true,configurable=true function debugWithTimer 2 own:length/name/prototype ctor:true proto:constructor
+export initializeDebugEnv value=fn:initializeDebugEnv,writable=true,enumerable=true,configurable=true function initializeDebugEnv 1 own:length/name/prototype ctor:true proto:constructor
+formatTime number 0 ok '0ms'
+formatTime number 0 ok '0ms'
+formatTime number 0.0004 ok '0ms'
+formatTime number 0.0005 ok '0.001ms'
+formatTime number 0.5 ok '0.5ms'
+formatTime number 1 ok '1ms'
+formatTime number 1.0625 ok '1.063ms'
+formatTime number 1.23456 ok '1.235ms'
+formatTime number 999.9995 ok '1000ms'
+formatTime number 999.9999 ok '1000ms'
+formatTime number 1000 ok '1.000s'
+formatTime number 1000.0001 ok '1.000s'
+formatTime number 1062.5 ok '1.063s'
+formatTime number 1500.5 ok '1.500s'
+formatTime number 59999.9999 ok '60.000s'
+formatTime number 60000 ok '1:00.000 (m:ss.mmm)'
+formatTime number 61234.5678 ok '1:01.235 (m:ss.mmm)'
+formatTime number 599999 ok '9:59.999 (m:ss.mmm)'
+formatTime number 3599999.9996 ok '59:60.000 (m:ss.mmm)'
+formatTime number 3600000 ok '1:00:00.000 (h:mm:ss.mmm)'
+formatTime number 3723004.5 ok '1:02:03.005 (h:mm:ss.mmm)'
+formatTime number 172800000 ok '48:00:00.000 (h:mm:ss.mmm)'
+formatTime number 360000000000 ok '100000:00:00.000 (h:mm:ss.mmm)'
+formatTime number -5 ok '-5ms'
+formatTime number -1000 ok '-1000ms'
+formatTime number -61000 ok '-61000ms'
+formatTime number NaN ok 'NaNms'
+formatTime number Infinity ok 'Infinity:NaN:NaN.undefined (h:mm:ss.mmm)'
+formatTime number -Infinity ok '-Infinityms'
+formatTime number 1e+21 ok '277777777777777:46:40.000 (h:mm:ss.mmm)'
+formatTime number 5e-7 ok '0ms'
+formatTime number 9007199254740992 ok '2501999792:59:00.992 (h:mm:ss.mmm)'
+formatTime string 1500 ok '1.500s'
+formatTime string  TypeError: Number.prototype.toFixed requires that 'this' be a Number | undefined | String.toFixed | Object.formatTime (node:internal/util/debuglog:175:20) | <anonymous>
+formatTime boolean true TypeError: Number.prototype.toFixed requires that 'this' be a Number | undefined | Boolean.toFixed | Object.formatTime (node:internal/util/debuglog:175:20) | <anonymous>
+formatTime boolean false TypeError: Number.prototype.toFixed requires that 'this' be a Number | undefined | Boolean.toFixed | Object.formatTime (node:internal/util/debuglog:175:20) | <anonymous>
+formatTime object null TypeError: Number.prototype.toFixed requires that 'this' be a Number | undefined | toFixed | Object.formatTime (node:internal/util/debuglog:175:20) | <anonymous>
+formatTime undefined  TypeError: Number.prototype.toFixed requires that 'this' be a Number | undefined | toFixed | Object.formatTime (node:internal/util/debuglog:175:20) | <anonymous>
+formatTime string  TypeError: Number.prototype.toFixed requires that 'this' be a Number | undefined | String.toFixed | Object.formatTime (node:internal/util/debuglog:175:20) | <anonymous>
+formatTime bigint  TypeError: Number.prototype.toFixed requires that 'this' be a Number | undefined | BigInt.toFixed | Object.formatTime (node:internal/util/debuglog:175:20) | <anonymous>
+formatTime bigint  TypeError: Cannot mix BigInt and other types, use explicit conversions | undefined | Object.formatTime (node:internal/util/debuglog:158:18) | <anonymous>
+formatTime symbol  TypeError: Cannot convert a Symbol value to a number | undefined | Object.formatTime (node:internal/util/debuglog:149:10) | <anonymous>
+formatTime object  TypeError: Number.prototype.toFixed requires that 'this' be a Number | undefined | Object.toFixed | Object.formatTime (node:internal/util/debuglog:175:20) | <anonymous>
+formatTime object array TypeError: Number.prototype.toFixed requires that 'this' be a Number | undefined | Array.toFixed | Object.formatTime (node:internal/util/debuglog:175:20) | <anonymous>
+formatTime object array ok '1:01.000 (m:ss.mmm)'
+c500 valueOf
+formatTime counting 500 TypeError: Number.prototype.toFixed requires that 'this' be a Number | undefined | Object.toFixed | Object.formatTime (node:internal/util/debuglog:175:20) | <anonymous>
+c2000 valueOf
+c2000 valueOf
+c2000 valueOf
+formatTime counting 2000 ok '2.000s'
+c61000 valueOf
+c61000 valueOf
+c61000 valueOf
+c61000 valueOf
+c61000 valueOf
+formatTime counting 61000 ok '1:01.000 (m:ss.mmm)'
+c3700000 valueOf
+c3700000 valueOf
+c3700000 valueOf
+c3700000 valueOf
+c3700000 valueOf
+formatTime counting 3700000 ok '1:01:40.000 (h:mm:ss.mmm)'
+formatTime throwing valueOf Error: vo | undefined | Object.valueOf | Object.formatTime (node:internal/util/debuglog:149:10) | <anonymous>
+formatTime throwing third valueOf Error: vo3 | undefined | Object.valueOf | Object.formatTime (node:internal/util/debuglog:151:14) | <anonymous>
+Array.prototype[1] get
+formatTime proto index NaN ok 'Infinity:NaN:NaN.P (h:mm:ss.mmm)'
+formatTime proto index big ok '2777777777777778000:26:09.664 (h:mm:ss.mmm)'
+init number TypeError: debugEnv.replace is not a function | undefined | Object.initializeDebugEnv (node:internal/util/debuglog:36:25) | <anonymous>
+replace true [|\\{}()[\]^$+?.] g 0 \$& false
+replaceAll * .*
+replaceAll , $|^
+init object ok undefined
+init object enabled ok [ true, false ]
+init replace not function TypeError: debugEnv.replace is not a function | undefined | Object.initializeDebugEnv (node:internal/util/debuglog:36:25) | <anonymous>
+init replaceAll throws Error: ra | undefined | Object.replaceAll | Object.initializeDebugEnv (node:internal/util/debuglog:37:8) | <anonymous>
+init empty ok undefined
+init empty enabled ok false
+init undefined ok undefined
+init undefined enabled ok false
+init zero ok undefined
+init patterns ok undefined
+enabled "zqfoo" ok true
+enabled "ZQFOO" ok true
+enabled "zqFo" ok false
+enabled "zqfoox" ok false
+enabled "xzqfoo" ok false
+enabled "zqba" ok true
+enabled "zqbar" ok true
+enabled "zqbaz9" ok true
+enabled "zqb" ok false
+enabled "zq.x" ok true
+enabled "zqxx" ok false
+enabled "zqa|zqb" ok true
+enabled "zqa" ok false
+enabled "zqb" ok false
+enabled "(zqx)" ok true
+enabled "zqx" ok false
+enabled "[zqy]{2}^$+?\\zqz" ok true
+enabled "ZQSS" ok false
+enabled "zqß" ok false
+enabled "ZQİ" ok false
+enabled "zqi̇" ok true
+enabled "zqfoo,zqba" ok false
+enabled star ok [ true, true, false ]
+enabled comma edge ok [ true, true ]
+logger function logger 0 own:length/name/enabled ctor:false get=fn:get,set=undefined,enumerable=true,configurable=true
+enabled getter function get 0 own:length/name ctor:false false false
+prototype true
+cb off function noop 0 own:length/name ctor:false false 1
+off call undefined undefined undefined
+off enabled false 1 undefined
+off enabled first false
+off call after enabled undefined
+on enabled true
+cb on function debug 0 own:length/name/prototype ctor:true proto:constructor
+on calls undefined undefined undefined undefined undefined
+on written ["ZQON PID: one\n","ZQON PID: two b\n","ZQON PID: three 3 { y: [ 2 ] }\n","ZQON PID: \n","ZQON PID: 5% extra\n"]
+cb on 2 true
+on written 2 ["ZQON PID: second logger\n"]
+impl direct undefined undefined true
+impl written ["ZQON PID: direct {\"z\":1}\n","ZQON PID: this\n","ZQON PID: constructed\n"]
+new logger TypeError: log is not a constructor | undefined | <anonymous>
+after reinit enabled true false
+after reinit written ["ZQON PID: after reinit\n"]
+set undefined TypeError: String.prototype.toUpperCase called on null or undefined | undefined | toUpperCase | init (node:internal/util/debuglog:89:11) | debug (node:internal/util/debuglog:93:5) | logger (node:internal/util/debuglog:115:22) | <anonymous>
+set undefined enabled TypeError: String.prototype.toUpperCase called on null or undefined | undefined | toUpperCase | init (node:internal/util/debuglog:89:11) | test (node:internal/util/debuglog:107:5) | logger.get [as enabled] (node:internal/util/debuglog:123:14) | <anonymous>
+set null cb TypeError: String.prototype.toUpperCase called on null or undefined | undefined | toUpperCase | init (node:internal/util/debuglog:89:11) | debug (node:internal/util/debuglog:93:5) | logger (node:internal/util/debuglog:115:22) | <anonymous>
+set symbol TypeError: Cannot convert a Symbol value to a string | undefined | Symbol.toUpperCase | init (node:internal/util/debuglog:89:11) | debug (node:internal/util/debuglog:93:5) | logger (node:internal/util/debuglog:116:22) | <anonymous>
+set symbol three TypeError: Cannot convert a Symbol value to a string | undefined | Symbol.toUpperCase | init (node:internal/util/debuglog:89:11) | debug (node:internal/util/debuglog:93:5) | logger (node:internal/util/debuglog:117:23) | <anonymous>
+setobj toString
+set object ok undefined
+set object written ["ZQON PID: via object\n"]
+set number ok false
+set toString throws Error: ts | undefined | Object.toString | Object.toUpperCase | init (node:internal/util/debuglog:89:11) | test (node:internal/util/debuglog:107:5) | logger.get [as enabled] (node:internal/util/debuglog:123:14) | <anonymous>
+cb throws Error: cb | undefined | <anonymous> | debug (node:internal/util/debuglog:98:7) | logger (node:internal/util/debuglog:115:22) | <anonymous>
+cb throws written []
+cb throws off Error: cb off | undefined | <anonymous> | debug (node:internal/util/debuglog:98:7) | logger (node:internal/util/debuglog:116:22) | <anonymous>
+cb not function ok undefined
+cb not function written ["ZQON PID: not fn\n"]
+inspect throws Error: insp | undefined | [nodejs.util.inspect.custom] | formatValue (node:internal/util/inspect:850:19) | inspect (node:internal/util/inspect:387:10) | formatWithOptionsInternal (node:internal/util/inspect:2366:40) | formatWithOptions (node:internal/util/inspect:2228:10) | debug (node:internal/util/debuglog:72:21) | debug (node:internal/util/debuglog:100:22) | logger (node:internal/util/debuglog:115:22) | <anonymous>
+inspect throws two Error: insp2 | undefined | [nodejs.util.inspect.custom] | formatValue (node:internal/util/inspect:850:19) | inspect (node:internal/util/inspect:387:10) | formatWithOptionsInternal (node:internal/util/inspect:2366:40) | formatWithOptions (node:internal/util/inspect:2228:10) | debug (node:internal/util/debuglog:72:21) | debug (node:internal/util/debuglog:102:23) | logger (node:internal/util/debuglog:117:23) | <anonymous>
+toString throws %s Error: ts2 | undefined | Object.toString | String | formatWithOptionsInternal (node:internal/util/inspect:2274:27) | formatWithOptions (node:internal/util/inspect:2228:10) | debug (node:internal/util/debuglog:72:21) | debug (node:internal/util/debuglog:101:22) | logger (node:internal/util/debuglog:116:22) | <anonymous>
+write throws Error: write | undefined | stderr.write | debug (node:internal/util/debuglog:74:24) | debug (node:internal/util/debuglog:100:22) | logger (node:internal/util/debuglog:115:22) | <anonymous>
+write not function TypeError: process.stderr.write is not a function | undefined | debug (node:internal/util/debuglog:74:24) | debug (node:internal/util/debuglog:100:22) | logger (node:internal/util/debuglog:115:22) | <anonymous>
+write written []
+http ok undefined
+warning Warning undefined Setting the NODE_DEBUG environment variable to 'http' can expose sensitive data (such as passwords, tokens and authentication headers) in the resulting log. | emitWarningIfNeeded (node:internal/util/debuglog:50:13) | debuglogImpl (node:internal/util/debuglog:69:7) | debug (node:internal/util/debuglog:96:13) | logger (node:internal/util/debuglog:116:22) | <anonymous>
+http again ok undefined
+http2 ok undefined
+warning Warning undefined Setting the NODE_DEBUG environment variable to 'http2' can expose sensitive data (such as passwords, tokens and authentication headers) in the resulting log. | emitWarningIfNeeded (node:internal/util/debuglog:50:13) | debuglogImpl (node:internal/util/debuglog:69:7) | debug (node:internal/util/debuglog:96:13) | logger (node:internal/util/debuglog:115:22) | <anonymous>
+http written ["HTTP PID: http msg\n","(node:PID) Warning: Setting the NODE_DEBUG environment variable to 'http' can expose sensitive data (such as passwords, tokens and authentication headers) in the resulting log.\n(Use `node --trace-warnings ...` to show where the warning was created)\n","HTTP PID: again\n","HTTP2 PID: h2\n","(node:PID) Warning: Setting the NODE_DEBUG environment variable to 'http2' can expose sensitive data (such as passwords, tokens and authentication headers) in the resulting log.\n"]
+http stub ok undefined
+http emitWarning not function ok undefined
+http stub written ["HTTP PID: stub\n","HTTP PID: nf\n"]
+color ok undefined
+color after ok undefined
+color written ["ZQCOLOR \u001b[33mPID\u001b[39m: c str 42 { a: [ \u001b[33m1\u001b[39m, \u001b[32m'x'\u001b[39m, [length]: \u001b[33m2\u001b[39m ] } \u001b[1mnull\u001b[22m\n","ZQCOLOR PID: plain 1\n"]
+timer object true startTimer,endTimer,logTimer value=fn:startTimer,writable=true,enumerable=true,configurable=true
+timer fn startTimer function startTimer 2 own:length/name ctor:false
+timer fn endTimer function endTimer 2 own:length/name ctor:false
+timer fn logTimer function logTimer 3 own:length/name ctor:false
+timer cb 3 false 1
+start undefined
+timer internal function internalStartTimer 2 own:length/name/prototype ctor:true proto:constructor
+timer internal function internalEndTimer 2 own:length/name/prototype ctor:true proto:constructor
+timer internal function internalLogTimer 3 own:length/name/prototype ctor:true proto:constructor
+timer cb 3 false 2
+start again undefined
+warning Warning undefined Label 'a' already exists for debuglog.time | time (node:internal/util/debuglog:234:13) | internalStartTimer (node:internal/util/debuglog:402:5) | Object.startTimer (node:internal/util/debuglog:483:7)
+timer cb 3 false 3
+hrtime [ 7, 700 ]
+log undefined
+timer cb 3 false 4
+hrtime [ 7, 700 ]
+log args undefined
+timer cb 3 false 5
+hrtime [ 7, 700 ]
+log min undefined
+timer cb 3 false 6
+hrtime [ 7, 700 ]
+end undefined
+timer cb 3 false 7
+end again undefined
+timer cb 3 false 8
+log missing undefined
+warning Warning undefined No such label 'a' for debuglog.timeEnd | timeLogImpl (node:internal/util/debuglog:198:13) | timeEnd (node:internal/util/debuglog:275:5) | internalEndTimer (node:internal/util/debuglog:422:5) | Object.endTimer (node:internal/util/debuglog:493:7)
+warning Warning undefined No such label 'zz' for debuglog.timeLog | timeLogImpl (node:internal/util/debuglog:198:13) | timeLog (node:internal/util/debuglog:317:5) | internalLogTimer (node:internal/util/debuglog:443:5) | Object.logTimer (node:internal/util/debuglog:503:7)
+timer cb 3 false 9
+timer cb 3 false 10
+hrtime [ 7, 700 ]
+start default undefined undefined
+timer cb 3 false 11
+label toString
+trace toString
+timer cb 3 false 12
+hrtime [ 7, 700 ]
+start object undefined undefined
+cb count 12 true
+timer written ["(node:PID) Warning: Label 'a' already exists for debuglog.time\n","ZQTIMED PID a: 2.5ms\n","ZQTIMED PID a: 1.500s\n 1 { b: 2 }","ZQTIMED PID a: 1:02.000 (m:ss.mmm)\n","ZQTIMED PID a: 1:02:05.005 (h:mm:ss.mmm)\n","(node:PID) Warning: No such label 'a' for debuglog.timeEnd\n","(node:PID) Warning: No such label 'zz' for debuglog.timeLog\n","ZQTIMED PID default: 1.5ms\n","ZQTIMED PID obj: 1.5ms\n"]
+timer cb 3 false 13
+start symbol TypeError: Cannot convert a Symbol value to a string | undefined | time (node:internal/util/debuglog:225:3) | internalStartTimer (node:internal/util/debuglog:402:5) | Object.startTimer (node:internal/util/debuglog:483:7) | <anonymous>
+timer cb 3 false 14
+end symbol TypeError: Cannot convert a Symbol value to a string | undefined | timeEnd (node:internal/util/debuglog:266:3) | internalEndTimer (node:internal/util/debuglog:422:5) | Object.endTimer (node:internal/util/debuglog:493:7) | <anonymous>
+timer cb 3 false 15
+log symbol TypeError: Cannot convert a Symbol value to a string | undefined | timeLog (node:internal/util/debuglog:308:3) | internalLogTimer (node:internal/util/debuglog:443:5) | Object.logTimer (node:internal/util/debuglog:503:7) | <anonymous>
+timer cb 3 false 16
+start symbol trace TypeError: Cannot convert a Symbol value to a string | undefined | time (node:internal/util/debuglog:228:5) | internalStartTimer (node:internal/util/debuglog:402:5) | Object.startTimer (node:internal/util/debuglog:483:7) | <anonymous>
+internal start ok undefined
+hrtime [ 7, 700 ]
+internal end ok undefined
+internal log ok undefined
+warning Warning undefined No such label 'nope' for debuglog.timeLog | timeLogImpl (node:internal/util/debuglog:198:13) | timeLog (node:internal/util/debuglog:317:5) | Array.internalLogTimer (node:internal/util/debuglog:443:5) | <anonymous>
+internal written ["ZQTIMED PID direct: 1.5ms\n","(node:PID) Warning: No such label 'nope' for debuglog.timeLog\n"]
+off timers undefined undefined undefined undefined 4
+off timers written []
+timer set undefined TypeError: String.prototype.toUpperCase called on null or undefined | undefined | toUpperCase | Object.debugWithTimer (node:internal/util/debuglog:350:9) | <anonymous>
+timer set symbol TypeError: Cannot convert a Symbol value to a string | undefined | Symbol.toUpperCase | Object.debugWithTimer (node:internal/util/debuglog:350:9) | <anonymous>
+timer cb not function TypeError: cb is not a function | undefined | init (node:internal/util/debuglog:473:5) | Object.startTimer (node:internal/util/debuglog:480:5) | <anonymous>
+timer cb throws Error: tcb | undefined | <anonymous> | init (node:internal/util/debuglog:473:5) | Object.endTimer (node:internal/util/debuglog:490:5) | <anonymous>
+hrtime [ 7, 700 ]
+timer http ok undefined
+warning Warning undefined Setting the NODE_DEBUG environment variable to 'http' can expose sensitive data (such as passwords, tokens and authentication headers) in the resulting log. | emitWarningIfNeeded (node:internal/util/debuglog:50:13) | init (node:internal/util/debuglog:459:5) | Object.startTimer (node:internal/util/debuglog:480:5) | <anonymous>
+warning Warning undefined Setting the NODE_DEBUG environment variable to 'http' can expose sensitive data (such as passwords, tokens and authentication headers) in the resulting log. | emitWarningIfNeeded (node:internal/util/debuglog:50:13) | init (node:internal/util/debuglog:459:5) | Object.endTimer (node:internal/util/debuglog:490:5) | <anonymous>
+timer http written ["HTTP PID h: 1.5ms\n","(node:PID) Warning: Setting the NODE_DEBUG environment variable to 'http' can expose sensitive data (such as passwords, tokens and authentication headers) in the resulting log.\n","(node:PID) Warning: Setting the NODE_DEBUG environment variable to 'http' can expose sensitive data (such as passwords, tokens and authentication headers) in the resulting log.\n"]
+s has default
+s set default [ 7, 700 ]
+time ok undefined
+s has L
+s set L [ 7, 700 ]
+time labels ok undefined
+s has L
+time again ok undefined
+warning Warning undefined Label 'L' already exists for impl | Object.time (node:internal/util/debuglog:234:13) | <anonymous>
+s has null
+s set null [ 7, 700 ]
+time null ok undefined
+s has 7
+s set 7 [ 7, 700 ]
+time number ok undefined
+s has tr"a\ce
+replaceAll "tr\"a\\ce" \ \\
+replaceAll "tr\"a\\\\ce" " \"
+s set tr"a\ce [ 7, 700 ]
+time traced ok undefined
+s has x
+replaceAll "q\"t" \ \\
+replaceAll "q\"t" " \"
+s set x [ 7, 700 ]
+time traced label ok undefined
+s has fo
+flags valueOf
+s set fo [ 7, 700 ]
+time flags object ok undefined
+s get tr"a\ce
+hrtime [ 7, 700 ]
+logImpl 2 ["tr\"a\\ce","1.5ms"] false
+replaceAll "tr\"a\\ce" \ \\
+replaceAll "tr\"a\\\\ce" " \"
+s delete tr"a\ce
+timeEnd traced ok undefined
+s has big
+time flags bigint TypeError: Cannot mix BigInt and other types, use explicit conversions | undefined | Object.time (node:internal/util/debuglog:238:19) | <anonymous>
+s has sym
+time flags symbol TypeError: Cannot convert a Symbol value to a number | undefined | Object.time (node:internal/util/debuglog:238:19) | <anonymous>
+s get L
+hrtime [ 7, 700 ]
+logImpl 2 ["L","1.5ms"] false
+s delete L
+timeEnd ok undefined
+s get default
+hrtime [ 7, 700 ]
+logImpl 3 ["default","1.5ms",[1,2]] false
+timeLog ok undefined
+s get default
+hrtime [ 7, 700 ]
+logImpl 2 ["default","1.5ms"] false
+timeLog no args ok undefined
+s get null
+hrtime [ 7, 700 ]
+logImpl 3 ["null","1.5ms","str"] false
+timeLog args not array ok undefined
+s delete null
+timeEnd skip all ok undefined
+s get missing
+s delete missing
+timeEnd missing ok undefined
+s get missing
+timeLog missing ok undefined
+warning Warning undefined No such label 'missing' for impl | timeLogImpl (node:internal/util/debuglog:198:13) | Object.timeEnd (node:internal/util/debuglog:275:5) | <anonymous>
+warning Warning undefined No such label 'missing' for impl | timeLogImpl (node:internal/util/debuglog:198:13) | Object.timeLog (node:internal/util/debuglog:317:5) | <anonymous>
+s get default
+hrtime [ 7, 700 ]
+timeEnd logImpl not function TypeError: logImp is not a function | undefined | timeLogImpl (node:internal/util/debuglog:208:5) | Object.timeEnd (node:internal/util/debuglog:275:5) | <anonymous>
+s get 7
+hrtime [ 7, 700 ]
+timeLog logImpl throws Error: li | undefined | <anonymous> | timeLogImpl (node:internal/util/debuglog:208:5) | Object.timeLog (node:internal/util/debuglog:317:5) | <anonymous>
+time undefined store TypeError: Cannot read properties of undefined (reading 'has') | undefined | Object.time (node:internal/util/debuglog:233:18) | <anonymous>
+time store no has TypeError: timesStore.has is not a function | undefined | Object.time (node:internal/util/debuglog:233:18) | <anonymous>
+timeEnd store no get TypeError: timesStore.get is not a function | undefined | timeLogImpl (node:internal/util/debuglog:196:27) | Object.timeEnd (node:internal/util/debuglog:275:5) | <anonymous>
+timeEnd store no delete TypeError: timesStore.delete is not a function | undefined | Object.timeEnd (node:internal/util/debuglog:283:20) | <anonymous>
+time store set throws Error: set | undefined | Object.set | Object.time (node:internal/util/debuglog:243:14) | <anonymous>
+time label symbol TypeError: Cannot convert a Symbol value to a string | undefined | Object.time (node:internal/util/debuglog:225:3) | <anonymous>
+time trace symbol TypeError: Cannot convert a Symbol value to a string | undefined | Object.time (node:internal/util/debuglog:228:5) | <anonymous>
+timeLog label throws Error: lbl | undefined | Object.toString | Object.timeLog (node:internal/util/debuglog:308:3) | <anonymous>
+h has h
+time hrtime not function TypeError: process.hrtime is not a function | undefined | Object.time (node:internal/util/debuglog:243:36) | <anonymous>
+h2 has h
+time hrtime throws Error: hr | undefined | process.hrtime | Object.time (node:internal/util/debuglog:243:36) | <anonymous>
+s2 has odd
+s2 set odd [ 0, 0 ]
+s2 get odd
+logImpl 2 ["odd","NaNms"] false
+s2 delete odd
+timeEnd odd duration ok undefined
+s3 has obj
+s3 set obj [ 0, 0 ]
+s3 get obj
+logImpl 2 ["obj","2.001s"] false
+s3 delete obj
+timeEnd object duration ok undefined
+done 3

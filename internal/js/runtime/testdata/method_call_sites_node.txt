@@ -1,0 +1,147 @@
+pop0 undefined: TypeError: Cannot read properties of undefined (reading 'pop') @ 22:29
+pop0 null: TypeError: Cannot read properties of null (reading 'pop') @ 22:29
+pop0 empty: TypeError: s.pop is not a function @ 22:29
+pop0 number: TypeError: s.pop is not a function @ 22:29
+pop1 undefined: TypeError: Cannot read properties of undefined (reading 'pop') @ 23:29
+pop1 null: TypeError: Cannot read properties of null (reading 'pop') @ 23:29
+pop1 empty: TypeError: s.pop is not a function @ 23:29
+pop1 number: TypeError: s.pop is not a function @ 23:29
+hasOwn1 undefined: TypeError: Cannot read properties of undefined (reading 'hasOwnProperty') @ 24:32
+hasOwn1 null: TypeError: Cannot read properties of null (reading 'hasOwnProperty') @ 24:32
+hasOwn1 empty: no throw
+hasOwn1 number: TypeError: s.hasOwnProperty is not a function @ 24:32
+hasOwn0 undefined: TypeError: Cannot read properties of undefined (reading 'hasOwnProperty') @ 25:32
+hasOwn0 null: TypeError: Cannot read properties of null (reading 'hasOwnProperty') @ 25:32
+hasOwn0 empty: no throw
+hasOwn0 number: TypeError: s.hasOwnProperty is not a function @ 25:32
+slice2 undefined: TypeError: Cannot read properties of undefined (reading 'slice') @ 26:31
+slice2 null: TypeError: Cannot read properties of null (reading 'slice') @ 26:31
+slice2 empty: TypeError: s.slice is not a function @ 26:31
+slice2 number: TypeError: s.slice is not a function @ 26:31
+slice1 undefined: TypeError: Cannot read properties of undefined (reading 'slice') @ 27:31
+slice1 null: TypeError: Cannot read properties of null (reading 'slice') @ 27:31
+slice1 empty: TypeError: s.slice is not a function @ 27:31
+slice1 number: TypeError: s.slice is not a function @ 27:31
+indexOf1 undefined: TypeError: Cannot read properties of undefined (reading 'indexOf') @ 28:33
+indexOf1 null: TypeError: Cannot read properties of null (reading 'indexOf') @ 28:33
+indexOf1 empty: TypeError: s.indexOf is not a function @ 28:33
+indexOf1 number: TypeError: s.indexOf is not a function @ 28:33
+indexOf2 undefined: TypeError: Cannot read properties of undefined (reading 'indexOf') @ 29:33
+indexOf2 null: TypeError: Cannot read properties of null (reading 'indexOf') @ 29:33
+indexOf2 empty: TypeError: s.indexOf is not a function @ 29:33
+indexOf2 number: TypeError: s.indexOf is not a function @ 29:33
+shift0 undefined: TypeError: Cannot read properties of undefined (reading 'shift') @ 30:31
+shift0 null: TypeError: Cannot read properties of null (reading 'shift') @ 30:31
+shift0 empty: TypeError: s.shift is not a function @ 30:31
+shift0 number: TypeError: s.shift is not a function @ 30:31
+get1 undefined: TypeError: Cannot read properties of undefined (reading 'get') @ 31:29
+get1 null: TypeError: Cannot read properties of null (reading 'get') @ 31:29
+get1 empty: TypeError: s.get is not a function @ 31:29
+get1 number: TypeError: s.get is not a function @ 31:29
+get0 undefined: TypeError: Cannot read properties of undefined (reading 'get') @ 32:29
+get0 null: TypeError: Cannot read properties of null (reading 'get') @ 32:29
+get0 empty: TypeError: s.get is not a function @ 32:29
+get0 number: TypeError: s.get is not a function @ 32:29
+set2 undefined: TypeError: Cannot read properties of undefined (reading 'set') @ 33:29
+set2 null: TypeError: Cannot read properties of null (reading 'set') @ 33:29
+set2 empty: TypeError: s.set is not a function @ 33:29
+set2 number: TypeError: s.set is not a function @ 33:29
+set1 undefined: TypeError: Cannot read properties of undefined (reading 'set') @ 34:29
+set1 null: TypeError: Cannot read properties of null (reading 'set') @ 34:29
+set1 empty: TypeError: s.set is not a function @ 34:29
+set1 number: TypeError: s.set is not a function @ 34:29
+has1 undefined: TypeError: Cannot read properties of undefined (reading 'has') @ 35:26
+has1 null: TypeError: Cannot read properties of null (reading 'has') @ 35:26
+has1 empty: TypeError: s.has is not a function @ 35:26
+has1 number: TypeError: s.has is not a function @ 35:26
+has2 undefined: TypeError: Cannot read properties of undefined (reading 'has') @ 36:29
+has2 null: TypeError: Cannot read properties of null (reading 'has') @ 36:29
+has2 empty: TypeError: s.has is not a function @ 36:29
+has2 number: TypeError: s.has is not a function @ 36:29
+hasConst undefined: TypeError: Cannot read properties of undefined (reading 'has') @ 37:36
+hasConst null: TypeError: Cannot read properties of null (reading 'has') @ 37:36
+hasConst empty: TypeError: s.has is not a function @ 37:36
+hasConst number: TypeError: s.has is not a function @ 37:36
+plain0 undefined: TypeError: Cannot read properties of undefined (reading 'f') @ 38:31
+plain0 null: TypeError: Cannot read properties of null (reading 'f') @ 38:31
+plain0 empty: TypeError: s.f is not a function @ 38:31
+plain0 number: TypeError: s.f is not a function @ 38:31
+plain1 undefined: TypeError: Cannot read properties of undefined (reading 'f') @ 39:31
+plain1 null: TypeError: Cannot read properties of null (reading 'f') @ 39:31
+plain1 empty: TypeError: s.f is not a function @ 39:31
+plain1 number: TypeError: s.f is not a function @ 39:31
+plain2 undefined: TypeError: Cannot read properties of undefined (reading 'f') @ 40:31
+plain2 null: TypeError: Cannot read properties of null (reading 'f') @ 40:31
+plain2 empty: TypeError: s.f is not a function @ 40:31
+plain2 number: TypeError: s.f is not a function @ 40:31
+keyed1 undefined: TypeError: Cannot read properties of undefined (reading 'has') @ 43:30
+keyed1 null: TypeError: Cannot read properties of null (reading 'has') @ 43:30
+keyed1 empty: TypeError: s.has is not a function @ 43:37
+keyed1 number: TypeError: s.has is not a function @ 43:37
+keyedVar undefined: TypeError: Cannot read properties of undefined (reading 'get') @ 44:49
+keyedVar null: TypeError: Cannot read properties of null (reading 'get') @ 44:49
+keyedVar empty: TypeError: s[k] is not a function @ 44:52
+keyedVar number: TypeError: s[k] is not a function @ 44:52
+optParen undefined: TypeError: (intermediate value) is not a function @ 45:39
+optParen null: TypeError: (intermediate value) is not a function @ 45:39
+optParen empty: TypeError: (intermediate value) is not a function @ 45:39
+optParen number: TypeError: (intermediate value) is not a function @ 45:39
+optParenKeyed undefined: TypeError: (intermediate value) is not a function @ 46:48
+optParenKeyed null: TypeError: (intermediate value) is not a function @ 46:48
+optParenKeyed empty: TypeError: (intermediate value) is not a function @ 46:48
+optParenKeyed number: TypeError: (intermediate value) is not a function @ 46:48
+pop0 getter: Error: getter pop @ 20:68 < 22:29
+hasOwn1 getter: Error: getter hasOwnProperty @ 20:68 < 24:32
+slice2 getter: Error: getter slice @ 20:68 < 26:31
+indexOf1 getter: Error: getter indexOf @ 20:68 < 28:33
+shift0 getter: Error: getter shift @ 20:68 < 30:31
+get1 getter: Error: getter get @ 20:68 < 31:29
+set2 getter: Error: getter set @ 20:68 < 33:29
+has1 getter: Error: getter has @ 20:68 < 35:26
+plain1 getter: Error: getter f @ 20:68 < 39:31
+keyed1 getter: Error: getter has @ 20:68 < 43:30
+nested1 empty: TypeError: Cannot read properties of undefined (reading 'has') @ 41:34
+nested1 deep: TypeError: s.x.has is not a function @ 41:34
+nested0 empty: TypeError: Cannot read properties of undefined (reading 'y') @ 42:34
+nested0 deep: TypeError: s.x.y is not a function @ 42:34
+nsFloor undefined: TypeError: Cannot read properties of undefined (reading 'floor') @ 47:38
+nsFloor empty: TypeError: Math.floor is not a function @ 47:38
+nsMax undefined: TypeError: Cannot read properties of undefined (reading 'max') @ 48:36
+nsMax empty: TypeError: Math.max is not a function @ 48:36
+forEach1 undefined: TypeError: Cannot read properties of undefined (reading 'forEach') @ 49:26
+forEach1 empty: TypeError: a.forEach is not a function @ 49:26
+reduce2 empty: TypeError: a.reduce is not a function @ 50:32
+apply2 empty: TypeError: Cannot read properties of undefined (reading 'apply') @ 51:33
+apply2 undefined: TypeError: Cannot read properties of undefined (reading 'apply') @ 51:33
+mapReduce empty: TypeError: a.map is not a function @ 52:34
+mapReduce undefined: TypeError: Cannot read properties of undefined (reading 'map') @ 52:34
+split1 undefined: TypeError: Cannot read properties of undefined (reading 'split') @ 53:31
+split1 empty: TypeError: s.split is not a function @ 53:31
+test1 undefined: TypeError: Cannot read properties of undefined (reading 'test') @ 54:33
+test1 empty: TypeError: o.re.test is not a function @ 54:33
+mrThrowF: Error: f | at <anon>:109:65 < at Array.map <anonymous> < at mrThrowF 109:33
+mrThrowH: Error: h | at <anon>:110:85 < at Array.reduce <anonymous> < at mrThrowH 110:47
+mrOk: 12
+mrOk holes: 8
+mrCall: 123
+mrThrowF user map: Error: m | at Object.map 119:59 < at mrThrowF 109:33
+mrOk map {}: TypeError: a.map(...).reduce is not a function | at mrOk 111:47
+mrOk map undefined: TypeError: Cannot read properties of undefined (reading 'reduce') | at mrOk 111:46
+mrOk reduce getter: Error: rg | at get reduce 122:80 < at mrOk 111:46
+mrOk reduce 5: TypeError: a.map(...).reduce is not a function | at mrOk 111:47
+mrOk reduce own: 7
+mrOk empty: TypeError: a.map is not a function | at mrOk 111:29
+mrOk undefined: TypeError: Cannot read properties of undefined (reading 'map') | at mrOk 111:29
+mrThrowF: Error: f | at <anon>:109:65 < at Array.map <anonymous> < at mrThrowF 109:33
+mrThrowH: Error: h | at <anon>:110:85 < at Array.reduce <anonymous> < at mrThrowH 110:47
+mrOk: 12
+mrOk holes: 8
+mrCall: 123
+mrThrowF user map: Error: m | at Object.map 119:59 < at mrThrowF 109:33
+mrOk map {}: TypeError: a.map(...).reduce is not a function | at mrOk 111:47
+mrOk map undefined: TypeError: Cannot read properties of undefined (reading 'reduce') | at mrOk 111:46
+mrOk reduce getter: Error: rg | at get reduce 122:80 < at mrOk 111:46
+mrOk reduce 5: TypeError: a.map(...).reduce is not a function | at mrOk 111:47
+mrOk reduce own: 7
+mrOk empty: TypeError: a.map is not a function | at mrOk 111:29
+mrOk undefined: TypeError: Cannot read properties of undefined (reading 'map') | at mrOk 111:29

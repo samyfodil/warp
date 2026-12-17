@@ -19,15 +19,15 @@ type clientMod struct {
 	ee  events.Emitter
 	tm  *eventloop.Timers
 
-	ctor, proto, agentMod, net, process, null, emptyObject, objectProto, errorCtor    js.Value
-	urlCtor, urlToHTTPOptions, addAbortSignal, finished, once                         js.Value
-	validateInteger, validateBoolean, objectAssign, reflectApply, defaultTriggerScope js.Value
-	hasObserver, startPerf, stopPerf, traceBegin, traceEnd, nextTrace                 js.Value
-	connReset, kClientStats, kError, kOutHeaders, kUniqueHeaders, kSocket             js.Value
-	created, start, errCh, finish                                                     js.Value // diagnostics channels
-	resourceProto                                                                     js.Value
-	nop                                                                               js.Value
-	inactive                                                                          js.Value
+	ctor, proto, agentMod, net, process, null, emptyObject, objectProto, errorCtor js.Value
+	urlCtor, urlToHTTPOptions, addAbortSignal, finished, once                      js.Value
+	objectAssign, reflectApply, defaultTriggerScope                                js.Value
+	hasObserver, startPerf, stopPerf, traceBegin, traceEnd, nextTrace              js.Value
+	connReset, kClientStats, kError, kOutHeaders, kUniqueHeaders, kSocket          js.Value
+	created, start, errCh, finish                                                  js.Value // diagnostics channels
+	resourceProto                                                                  js.Value
+	nop                                                                            js.Value
+	inactive                                                                       js.Value
 
 	socketCloseListener, socketErrorListener, socketOnEnd, socketOnData, ondrain, onIncoming js.Value
 	responseOnEnd, responseOnTimeout, requestOnFinish, emitRequestTimeout, emitFreeNT        js.Value
@@ -157,8 +157,8 @@ func (c *clientMod) lookups() error {
 		v, err = builtin.Require(r, name)
 		return v
 	}
-	url, util, validators, perf, ihttp, hooks, strm, dc :=
-		mod("internal/url"), mod("internal/util"), mod("internal/validators"),
+	url, util, perf, ihttp, hooks, strm, dc :=
+		mod("internal/url"), mod("internal/util"),
 		mod("internal/perf/observe"), mod("internal/http"), mod("internal/async_hooks"), mod("stream"),
 		mod("diagnostics_channel")
 	c.agentMod = mod("_http_agent")
@@ -179,8 +179,6 @@ func (c *clientMod) lookups() error {
 		{&c.emptyObject, util, []string{"kEmptyObject"}},
 		{&c.once, util, []string{"once"}},
 		{&c.addAbortSignal, strm, []string{"addAbortSignal"}}, {&c.finished, strm, []string{"finished"}},
-		{&c.validateInteger, validators, []string{"validateInteger"}},
-		{&c.validateBoolean, validators, []string{"validateBoolean"}},
 		{&c.hasObserver, perf, []string{"hasObserver"}}, {&c.startPerf, perf, []string{"startPerf"}},
 		{&c.stopPerf, perf, []string{"stopPerf"}},
 		{&c.traceBegin, ihttp, []string{"traceBegin"}},

@@ -1,0 +1,333 @@
+--- exports
+identicalSequenceRange,inspect,inspectDefaultOptions,format,formatWithOptions,getStringWidth,stripVTControlCharacters,isZeroWidthCodePoint
+identicalSequenceRange function identicalSequenceRange 2 own:length/name/prototype ctor:true proto:constructor
+inspect function inspect 2 own:length/name/prototype/custom/defaultOptions/colors/styles ctor:true proto:constructor
+inspectDefaultOptions object
+format function format 0 own:length/name/prototype ctor:true proto:constructor
+formatWithOptions function formatWithOptions 1 own:length/name/prototype ctor:true proto:constructor
+getStringWidth function getStringWidth 1 own:length/name/prototype ctor:true proto:constructor
+stripVTControlCharacters function stripVTControlCharacters 1 own:length/name/prototype ctor:true proto:constructor
+isZeroWidthCodePoint function isZeroWidthCodePoint 1 own:length/name/prototype ctor:true proto:constructor
+inspect own length,name,prototype,custom,defaultOptions,colors,styles
+inspect.custom value=Symbol(nodejs.util.inspect.custom),writable=true,enumerable=true,configurable=true
+inspect.defaultOptions get=fn:get,set=fn:set,enumerable=false,configurable=false
+inspect.colors value=object,writable=true,enumerable=true,configurable=true
+inspect.styles value=object,writable=true,enumerable=true,configurable=true
+defaultOptions {"showHidden":false,"depth":2,"colors":false,"customInspect":true,"showProxy":false,"maxArrayLength":100,"maxStringLength":10000,"breakLength":80,"compact":3,"sorted":false,"getters":false,"numericSeparator":false} true true
+colors proto null reset,bold,dim,italic,underline,blink,inverse,hidden,strikethrough,doubleunderline,black,red,green,yellow,blue,magenta,cyan,white,bgBlack,bgRed,bgGreen,bgYellow,bgBlue,bgMagenta,bgCyan,bgWhite,framed,overlined,gray,redBright,greenBright,yellowBright,blueBright,magentaBright,cyanBright,whiteBright,bgGray,bgRedBright,bgGreenBright,bgYellowBright,bgBlueBright,bgMagentaBright,bgCyanBright,bgWhiteBright
+colors hidden grey,blackBright,bgGrey,bgBlackBright,faint,crossedout,strikeThrough,crossedOut,conceal,swapColors,swapcolors,doubleUnderline
+alias get=fn:get,set=fn:set,enumerable=false,configurable=true true
+styles null {"special":"cyan","number":"yellow","bigint":"yellow","boolean":"yellow","undefined":"grey","null":"bold","string":"green","symbol":"green","date":"magenta","regexp":"red","module":"underline"}
+util true true true true
+--- the helpers
+"abc" 3 3 "abc"
+"\u001b[31mred\u001b[39m" 3 11 "red"
+"中文" 4 4 "中文"
+"é" 1 1 "é"
+"​zero" 4 4 "​zero"
+"😀" 2 2 "😀"
+"a\u0000b" 2 2 "a\u0000b"
+"👨‍👩" 4 4 "👨‍👩"
+"ｱｲ" 2 2 "ｱｲ"
+"1mX" 1 3 "X"
+zw 0 true
+zw 1f true
+zw 20 false
+zw 7f true
+zw 9f true
+zw a0 false
+zw 300 true
+zw 36f true
+zw 200b true
+zw 2010 false
+zw fe0f true
+zw e0100 true
+zw 41 false
+getStringWidth(5) TypeError [ERR_INVALID_ARG_TYPE]: The "str" argument must be of type string. Received type number (5) | ERR_INVALID_ARG_TYPE | stripVTControlCharacters (node:internal/util/inspect:2480:3) | Object.getStringWidth (node:internal/util/inspect:2396:13) | <anonymous>
+getStringWidth(5,false) ok 0
+stripVT(1) TypeError [ERR_INVALID_ARG_TYPE]: The "str" argument must be of type string. Received type number (1) | ERR_INVALID_ARG_TYPE | Object.stripVTControlCharacters (node:internal/util/inspect:2480:3) | <anonymous>
+stripVT obj TypeError [ERR_INVALID_ARG_TYPE]: The "str" argument must be of type string. Received an instance of Object | ERR_INVALID_ARG_TYPE | Object.stripVTControlCharacters (node:internal/util/inspect:2480:3) | <anonymous>
+isr {"len":5,"offset":1}
+isr {"len":0,"offset":0}
+isr {"len":4,"offset":1}
+isr undefined TypeError: Cannot read properties of undefined (reading 'length') | undefined | Object.identicalSequenceRange (node:internal/util/inspect:1268:25) | <anonymous>
+isr getter Error: len | undefined | boom | <anonymous> | Object.identicalSequenceRange (node:internal/util/inspect:1268:25) | <anonymous>
+--- inspect options
+opts ownKeys Error: ownKeys | undefined | boom | Object.ownKeys | keys (<anonymous>) | inspect (node:internal/util/inspect:367:23) | <anonymous>
+opts getter Error: depth get | undefined | boom | <anonymous> | inspect (node:internal/util/inspect:376:26) | <anonymous>
+opts proxy get Error: get depth | undefined | boom | Object.get | inspect (node:internal/util/inspect:376:26) | <anonymous>
+legacy ok "{ a: [Object] }"
+legacy depth ok "{\n  a: { b: { c: { d: 1 } } }\n}"
+legacy undefined ok "{ a: { b: { c: \u001b[36m[Object]\u001b[39m } } }"
+depth valueOf Error: depth valueOf | undefined | boom | Object.valueOf | formatRaw (node:internal/util/inspect:1087:20) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+depth valueOf count ok "{ a: { b: [Object] }, d: [ 1, [Object] ] }"
+valueOf calls 5
+depth string ok "{ a: { b: [Object] } }"
+depth null ok "{\n  a: {\n    b: { c: { d: { e: {} } } }\n  }\n}"
+depth -1 ok "[Object]"
+depth Infinity ok "[\n  [\n    [\n      [ [ [ 1 ] ] ]\n    ]\n  ]\n]"
+maxArrayLength valueOf Error: mal | undefined | boom | Object.valueOf | max (<anonymous>) | formatArray (node:internal/util/inspect:1806:23) | formatRaw (node:internal/util/inspect:1100:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+maxArrayLength 1n TypeError: Cannot convert a BigInt value to a number | undefined | max (<anonymous>) | formatArray (node:internal/util/inspect:1806:23) | formatRaw (node:internal/util/inspect:1100:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+maxArrayLength set ok "Set(3) { 1, ... 2 more items }"
+maxArrayLength map ok "Map(2) { ... 2 more items }"
+maxArrayLength null ok 414
+maxArrayLength -1 ok "[ ... 2 more items ]"
+maxArrayLength str ok "[ 1, 2, ... 1 more item ]"
+maxStringLength valueOf Error: msl | undefined | boom | Object.valueOf | formatPrimitive (node:internal/util/inspect:1686:22) | formatValue (node:internal/util/inspect:815:12) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+maxStringLength 2 ok "'ab'... 4 more characters"
+maxStringLength null ok "'abcdef'"
+maxStringLength pair ok "'a\\ud83d'... 2 more characters"
+breakLength valueOf Error: bl | undefined | boom | Object.valueOf | isBelowBreakLength (node:internal/util/inspect:2079:35) | reduceToSingleString (node:internal/util/inspect:2128:13) | formatRaw (node:internal/util/inspect:1140:15) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+breakLength 10 ok "{\n  alpha: 1,\n  beta: 2,\n  gamma: 3\n}"
+breakLength Infinity ok "{ a: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', b: [ 'yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy' ] }"
+compact x ok "{\n  a: {\n    b: 1\n  }\n}"
+compact false ok "{\n  a: {\n    b: 1\n  },\n  c: [\n    1,\n    2\n  ]\n}"
+compact true ok "{ a: { b: 1 },\n  c: [ 1, 2 ],\n  d:\n   'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' }"
+compact 1 ok "{\n  a: {\n    b: { c: 1 }\n  }\n}"
+compact true long ok "{ key: 'vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv',\n  other: 'wwwwwwwwww' }"
+sorted throws Error: cmp | undefined | boom | sorted | Array.sort (<anonymous>) | formatRaw (node:internal/util/inspect:1132:7) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+sorted 1 TypeError: The comparison function must be either a function or undefined: 1 | undefined | Array.sort (<anonymous>) | formatRaw (node:internal/util/inspect:1132:7) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+sorted fn ok "{ c: 3, b: 1, a: 2 }"
+sorted array ok "[ 3, 1, a: 2, b: 1 ]"
+sorted set ok "Set(2) { 'a', 'b' }"
+sorted map ok "Map(2) { 'a' => 2, 'b' => 1 }"
+getters throw ok "{ x: [Getter: <Inspection threw (gx)>] }"
+getters frames ok "{\n  x: [Getter: 'where | <anonymous> | formatProperty (node:internal/util/inspect:2021:21) | formatRaw (node:internal/util/inspect:1104:9) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>']\n}"
+getters get ok "{ x: [Getter: 1], y: [Getter/Setter] }"
+getters set ok "{ x: [Getter], y: [Getter/Setter] { z: 2 } }"
+getters null ok "{ x: [Getter: null] }"
+getters obj ok "{ x: [Getter] { a: [ 1 ] } }"
+getters str ok "{ x: [Getter: 'q'] }"
+getters other ok "{ x: [Getter] }"
+setter only ok "{ x: [Setter] }"
+stylize ok "{\n  <name:a>: <number:1>,\n  <name:b>: <string:'x'>,\n  <name:c>: [ <null:null>, <undefined:undefined> ]\n}"
+stylize throws Error: stylize | undefined | boom | stylize | formatNumber (node:internal/util/inspect:1653:12) | formatPrimitive (node:internal/util/inspect:1708:12) | formatValue (node:internal/util/inspect:815:12) | formatProperty (node:internal/util/inspect:2008:11) | formatRaw (node:internal/util/inspect:1104:9) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+stylize frames ok "[\n  where | stylize | formatNumber (node:internal/util/inspect:1653:12) | formatPrimitive (node:internal/util/inspect:1708:12) | formatValue (node:internal/util/inspect:815:12) | formatProperty (node:internal/util/inspect:2008:11) | formatArray (node:internal/util/inspect:1815:32) | formatRaw (node:internal/util/inspect:1100:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>\n]"
+colors ok "{\n  a: \u001b[33m1\u001b[39m,\n  b: \u001b[32m'x'\u001b[39m,\n  c: \u001b[1mnull\u001b[22m,\n  d: \u001b[90mundefined\u001b[39m,\n  e: \u001b[32mSymbol(s)\u001b[39m,\n  f: \u001b[33m1n\u001b[39m,\n  g: \u001b[35m1970-01-01T00:00:00.000Z\u001b[39m,\n  h: \u001b[31m/x/\u001b[39m,\n  i: \u001b[33mtrue\u001b[39m,\n  j: []\n}"
+colors nested ok "{ k: { l: { m: \u001b[36m[Object]\u001b[39m } }, f: \u001b[36m[Function: f]\u001b[39m, s: Set(1) { \u001b[33m1\u001b[39m } }"
+styles changed ok "[ \u001b[31m1\u001b[39m, \u001b[32m'a'\u001b[39m ]"
+styles unknown color ok "[ 1 ]"
+colors getter Error: yellow | undefined | boom | <anonymous> | stylizeWithColor (node:internal/util/inspect:586:33) | formatNumber (node:internal/util/inspect:1653:12) | formatPrimitive (node:internal/util/inspect:1708:12) | formatValue (node:internal/util/inspect:815:12) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+styles replaced ok "[ \u001b[32m1\u001b[39m, 'a' ]"
+alias set 1,2
+defaultOptions 5 TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received type number (5) | ERR_INVALID_ARG_TYPE | inspect.set (node:internal/util/inspect:397:5) | <anonymous>
+defaultOptions null TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received null | ERR_INVALID_ARG_TYPE | inspect.set (node:internal/util/inspect:397:5) | <anonymous>
+defaultOptions nope TypeError: Cannot add property nope, object is not extensible | undefined | assign (<anonymous>) | inspect.set (node:internal/util/inspect:398:12) | <anonymous>
+defaultOptions getter Error: dep | undefined | boom | <anonymous> | assign (<anonymous>) | inspect.set (node:internal/util/inspect:398:12) | <anonymous>
+defaultOptions depth 0 ok "{ a: [Object] }"
+defaultOptions depth 0 format ok "{ a: [Object] } { a: [Object] }"
+defaultOptions breakLength ok "{\n  alpha: 1,\n  beta: 2,\n  gamma: 3\n}"
+customInspect false ok "{\n  [Symbol(nodejs.util.inspect.custom)]: [Function: [nodejs.util.inspect.custom]]\n}"
+showProxy ok "Proxy [ { a: 1 }, { get: [Function: get] } ]"
+showProxy nested ok "Proxy [ Proxy [Array], {} ]"
+showProxy revoked ok "<Revoked Proxy>"
+revoked ok "<Revoked Proxy>"
+numericSeparator ok "[ 1_234_567.891, -1_234_567, 12_345n, 0.000_123_4, 1e+21, NaN, 0, 123 ]"
+numericSeparator typed ok "Float64Array(1) [ 1_234.567_8 ]"
+--- custom inspect
+custom args ok "number 2 stylize/showHidden/depth/colors/customInspect/showProxy/maxArrayLength/maxStringLength/breakLength/compact/sorted/getters/numericSeparator function stylizeNoColor true true 1"
+custom nested depth ok "{ a: { b: d=0 } }"
+custom depth null ok "{ a: d=null }"
+custom depth Infinity ok "{ a: d=Infinity }"
+custom throws Error: custom | undefined | boom | [nodejs.util.inspect.custom] | formatValue (node:internal/util/inspect:850:19) | formatProperty (node:internal/util/inspect:2008:11) | formatRaw (node:internal/util/inspect:1104:9) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+custom frames ok "{\n  a: [\n    where | [nodejs.util.inspect.custom] | formatValue (node:internal/util/inspect:850:19) | formatProperty (node:internal/util/inspect:2008:11) | formatArray (node:internal/util/inspect:1815:32) | formatRaw (node:internal/util/inspect:1100:14) | formatValue (node:internal/util/inspect:885:10) | formatProperty (node:internal/util/inspect:2008:11) | formatRaw (node:internal/util/inspect:1104:9) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>\n  ]\n}"
+custom getter Error: custom get | undefined | boom | <anonymous> | formatValue (node:internal/util/inspect:839:30) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+custom null proto ok " showHidden/depth/colors/customInspect/showProxy/maxArrayLength/maxStringLength/breakLength/compact/sorted/getters/numericSeparator/stylize   2 a false"
+custom null proto stylize frames ok "where | Object.stylize | Object.stylize (node:internal/util/inspect:311:27) | [nodejs.util.inspect.custom] | formatValue (node:internal/util/inspect:850:19) | inspect (node:internal/util/inspect:387:10) | <anonymous>"
+custom null proto stylize throws ok "a"
+custom null proto stylize obj ok "TS"
+custom null proto stylize num ok "string"
+custom returns object ok "{ a: { z: [ 1, 2 ] } }"
+custom returns this ok "{\n  a: {\n    q: 1,\n    [Symbol(nodejs.util.inspect.custom)]: [Function: [nodejs.util.inspect.custom]]\n  }\n}"
+custom returns lines ok "{\n  a: {\n    b: x\n    y\n    z\n  }\n}"
+custom returns number ok "{ a: 42 }"
+custom user options ok "getters/numericSeparator/foo 7"
+custom user options getter Error: foo | undefined | boom | <anonymous> | getUserOptions (node:internal/util/inspect:292:12) | formatValue (node:internal/util/inspect:854:9) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+custom user options frames ok "x"
+custom on proto ok "[ C!, {} ]"
+custom is inspect ok "{\n  a: 1,\n  [Symbol(nodejs.util.inspect.custom)]: [Function: inspect] {\n    custom: Symbol(nodejs.util.inspect.custom),\n    colors: [Object: null prototype] {\n      reset: [Array],\n      bold: [Array],\n      dim: [Array],\n      italic: [Array],\n      underline: [Array],\n      blink: [Array],\n      inverse: [Array],\n      hidden: [Array],\n      strikethrough: [Array],\n      doubleunderline: [Array],\n      black: [Array],\n      red: [Array],\n      green: [Array],\n      yellow: [Array],\n      blue: [Array],\n      magenta: [Array],\n      cyan: [Array],\n      white: [Array],\n      bgBlack: [Array],\n      bgRed: [Array],\n      bgGreen: [Array],\n      bgYellow: [Array],\n      bgBlue: [Array],\n      bgMagenta: [Array],\n      bgCyan: [Array],\n      bgWhite: [Array],\n      framed: [Array],\n      overlined: [Array],\n      gray: [Array],\n      redBright: [Array],\n      greenBright: [Array],\n      yellowBright: [Array],\n      blueBright: [Array],\n      magentaBright: [Array],\n      cyanBright: [Array],\n      whiteBright: [Array],\n      bgGray: [Array],\n      bgRedBright: [Array],\n      bgGreenBright: [Array],\n      bgYellowBright: [Array],\n      bgBlueBright: [Array],\n      bgMagentaBright: [Array],\n      bgCyanBright: [Array],\n      bgWhiteBright: [Array]\n    },\n    styles: [Object: null prototype] {\n      special: 'cyan',\n      number: 'yellow',\n      bigint: 'yellow',\n      boolean: 'yellow',\n      undefined: 'grey',\n      null: 'bold',\n      string: 'green',\n      symbol: 'green',\n      date: 'magenta',\n      regexp: 'red',\n      module: 'underline'\n    }\n  }\n}"
+custom on proxy ok "proxy false null"
+custom this proxy ok "this is proxy true"
+custom proxy getPrototypeOf ok "c"
+custom ctor proto getter Error: ctor proto | undefined | boom | <anonymous> | formatValue (node:internal/util/inspect:844:68) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+custom depth valueOf ok "d=3"
+custom depth string ok "d=3"
+custom depth throw Error: dv | undefined | boom | Object.valueOf | formatValue (node:internal/util/inspect:847:59) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+--- constructors
+name getter throws Error: name | undefined | boom | <anonymous> | getConstructorName (node:internal/util/inspect:638:26) | formatRaw (node:internal/util/inspect:895:23) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+name getter count ok "Bee {}"
+name reads 2
+name getter count hidden ok "Bee {}"
+name reads hidden 3
+name frames ok "where | <anonymous> | getConstructorName (node:internal/util/inspect:646:38) | formatRaw (node:internal/util/inspect:895:23) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous> {}"
+name object ok "Obj {}"
+name object throws Error: nts | undefined | boom | Object.toString | String (<anonymous>) | getConstructorName (node:internal/util/inspect:646:14) | formatRaw (node:internal/util/inspect:895:23) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+name empty ok "{}"
+hasInstance getter ok "{}"
+hasInstance where | <anonymous> | isInstanceof (node:internal/util/inspect:604:19) | getConstructorName (node:internal/util/inspect:639:9) | formatRaw (node:internal/util/inspect:895:23) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+hasInstance frames ok "A {}"
+hasInstance false ok "[ {}, {} ]"
+proto proxy gopd Error: gopd | undefined | boom | Object.getOwnPropertyDescriptor | getOwnPropertyDescriptor (<anonymous>) | getConstructorName (node:internal/util/inspect:635:24) | formatRaw (node:internal/util/inspect:895:23) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+proto proxy gpo Error: gpo2 | undefined | boom | Object.getPrototypeOf | getPrototypeOf (<anonymous>) | getConstructorName (node:internal/util/inspect:649:11) | formatRaw (node:internal/util/inspect:895:23) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+proto proxy has Error: has | undefined | boom | Object.has | formatRaw (node:internal/util/inspect:925:22) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+null proto ok "[ [Object: null prototype] {}, [Object: null prototype] { a: 1 } ]"
+null proto chain ok "Object <[Object: null prototype] {}> {}"
+null proto chain deep ok "{ a: { b: Object <Object <Complex prototype>> {} } }"
+complex proto ok "{ a: { b: [Object] } }"
+proto named ok "F <[Object: null prototype] {}> {}"
+proto replaced ok "F <[Object: null prototype] {}> {}"
+proto anon ok "[ {}, {} ]"
+anonymous class ok "{}"
+class extends null ok "[ [class (anonymous)], [class A extends Array] ]"
+showHidden proto props ok "B { w: 6, [g]: [Getter], v: 5 }"
+showHidden proto colors ok "A { \u001b[2mv: \u001b[33m5\u001b[39m\u001b[22m }"
+wellKnown tampered ok "[ [ 1 ], Map(0) {}, {} ]"
+Object ctor tampered ok "{ a: 1 }"
+--- raw
+toStringTag getter Error: tag | undefined | boom | <anonymous> | formatRaw (node:internal/util/inspect:901:18) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+toStringTag proto ok "[ A [Tagged] {}, [Object: null prototype] [T] {} ]"
+toStringTag own ok "[ { [Symbol(Symbol.toStringTag)]: 'Own' }, Object [Hidden] {} ]"
+toStringTag frames ok "A [where | <anonymous> | formatRaw (node:internal/util/inspect:901:18) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>] {}"
+iterator in proxy Error: has Symbol(Symbol.iterator) | undefined | boom | Object.has | formatRaw (node:internal/util/inspect:925:22) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+typed length own Error: tlen | undefined | boom | Uint8Array.get | formatRaw (node:internal/util/inspect:970:17) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+typed length proto Error: ulen | undefined | boom | <anonymous> | formatRaw (node:internal/util/inspect:970:17) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+typed hidden ok "Uint8Array(2) [\n  1,\n  2,\n  [BYTES_PER_ELEMENT]: 1,\n  [length]: 2,\n  [byteLength]: 2,\n  [byteOffset]: 0,\n  [buffer]: ArrayBuffer { byteLength: 2 }\n]"
+typed null proto ok "[Int16Array(2): null prototype] [ 1, -2 ]"
+typed bigint ok "[ BigInt64Array(2) [ 1n, -2n ], Float32Array(0) [] ]"
+regexp source getter Error: src | undefined | boom | RegExp.get | RegExp.toString (<anonymous>) | formatRaw (node:internal/util/inspect:1008:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+regexp flags frames ok "/x/where | RegExp.get | RegExp.toString (<anonymous>) | formatRaw (node:internal/util/inspect:1008:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>"
+regexp null proto ok "[RegExp: null prototype] /a+/gi"
+regexp keys ok "[ /x/, /x/ ]"
+date ok "[\n  1970-01-01T00:00:00.000Z,\n  Invalid Date,\n  1970-01-01T00:00:00.000Z { k: 1 },\n  [Date: null prototype] 1970-01-01T00:00:00.000Z\n]"
+url like Error: href | undefined | boom | <anonymous> | isURL (node:internal/util/inspect:185:23) | formatRaw (node:internal/util/inspect:1070:16) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+url like count ok "U2 {}"
+href reads 1
+url ok "[\n  URL {\n    href: 'http://a/b?c',\n    origin: 'http://a',\n    protocol: 'http:',\n    username: '',\n    password: '',\n    host: 'a',\n    hostname: 'a',\n    port: '',\n    pathname: '/b',\n    search: '?c',\n    searchParams: URLSearchParams { 'c' => '' },\n    hash: ''\n  },\n  URL {\n    href: 'http://x/',\n    origin: 'http://x',\n    protocol: 'http:',\n    username: '',\n    password: '',\n    host: 'x',\n    hostname: 'x',\n    port: '',\n    pathname: '/',\n    search: '',\n    searchParams: URLSearchParams {},\n    hash: ''\n  }\n]"
+url depth ok "{ a: [Object] }"
+arraybuffer ok "[\n  ArrayBuffer { [Uint8Contents]: <00 00 00>, byteLength: 3 },\n  SharedArrayBuffer { [Uint8Contents]: <00 00>, byteLength: 2 },\n  DataView {\n    byteLength: 1,\n    byteOffset: 1,\n    buffer: ArrayBuffer { [Uint8Contents]: <00 00>, byteLength: 2 }\n  }\n]"
+arraybuffer max ok "ArrayBuffer {\n  [Uint8Contents]: <00 00 ... 3 more bytes>,\n  byteLength: 5\n}"
+arraybuffer detached ok "ArrayBuffer { (detached), byteLength: 0 }"
+arraybuffer byteLength ok "Uint8Array(2) [\n  0,\n  0,\n  [BYTES_PER_ELEMENT]: 1,\n  [length]: 2,\n  [byteLength]: 2,\n  [byteOffset]: 0,\n  [buffer]: ArrayBuffer { byteLength: 2 }\n]"
+arraybuffer null proto ok "[ArrayBuffer: null prototype] {\n  [Uint8Contents]: <00>,\n  byteLength: undefined\n}"
+dataview ok "DataView {\n  byteLength: 1,\n  byteOffset: 0,\n  buffer: ArrayBuffer { [Uint8Contents]: <00>, byteLength: 1 },\n  x: 1\n}"
+promise ok "[\n  Promise { 1 },\n  Promise { <pending> },\n  Promise { { a: [Array] }, k: 1 }\n]"
+promise rejected ok "Promise { <rejected> 3 }"
+weak ok "[ WeakMap { <items unknown> }, WeakSet { <items unknown> } ]"
+weak hidden ok "[ WeakMap { { k: 1 } => 1 }, WeakSet { { k: 1 } }, [length]: 2 ]"
+iterators ok "[\n  [Map Iterator] { 1, 3 },\n  [Map Iterator] { 2, 4 },\n  [Map Entries] { [ 1, 2 ], [ 3, 4 ] },\n  [Set Iterator] { 5, 6 },\n  [Set Entries] { [ 5, 5 ], [ 6, 6 ] },\n  [Map Entries] { [ 1, 2 ], [ 3, 4 ] }\n]"
+iterator tag ok "[Custom] [Map Iterator] { 1 }"
+arguments ok "[Arguments] { '0': 1, '1': 'a' }"
+boxed ok "[\n  [Number: -0],\n  [String: 'ab'],\n  [Boolean: false],\n  [BigInt: 1n],\n  [Symbol: Symbol(q)],\n  [String: 'x'] { k: 1 }\n]"
+boxed null proto ok "[Number (null prototype): 3]"
+boxed tag ok "[Number: 3] [Tag]"
+boxed colors ok "[ \u001b[33m[Number: 3]\u001b[39m, [String: 'ab'] { k: \u001b[33m1\u001b[39m } ]"
+functions ok "[\n  [Function: f],\n  [Function (anonymous)],\n  [AsyncFunction: a],\n  [GeneratorFunction: g],\n  [AsyncGeneratorFunction: ag],\n  [class K],\n  [Function: max]\n]"
+function props ok "[Function: f] { a: 1 }"
+function null proto ok "[Function (null prototype): f]"
+function name object ok "[Function: {\n  n: 1\n}]"
+function name getter Error: fname | undefined | boom | f.get | getFunctionBase (node:internal/util/inspect:1252:13) | formatRaw (node:internal/util/inspect:994:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+class name getter Error: cname | undefined | boom | <anonymous> | getClassBase (node:internal/util/inspect:1209:34) | getFunctionBase (node:internal/util/inspect:1238:14) | formatRaw (node:internal/util/inspect:994:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+class super name Error: super name | undefined | boom | A.get | getClassBase (node:internal/util/inspect:1218:50) | getFunctionBase (node:internal/util/inspect:1238:14) | formatRaw (node:internal/util/inspect:994:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+class comment ok "[class C]"
+class tag ok "[class C [T]]"
+function tag ok "[Function: f] [T]"
+--- errors
+error ok "Error: m\n    at f (/x/y.js:1:1)\n    at g (/x/z.js:2:2)"
+error name getter Error: ename | undefined | boom | Error.get | formatError (node:internal/util/inspect:1434:20) | formatRaw (node:internal/util/inspect:1030:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+error stack getter Error: estack | undefined | boom | Error.get | getStackString (node:internal/util/inspect:1291:13) | formatError (node:internal/util/inspect:1435:15) | formatRaw (node:internal/util/inspect:1030:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+error stack frames ok "[where | Error.get | getStackString (node:internal/util/inspect:1293:20) | formatError (node:internal/util/inspect:1435:15) | formatRaw (node:internal/util/inspect:1030:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>]"
+error message getter Error: emsg | undefined | boom | Error.get | formatError (node:internal/util/inspect:1453:18) | formatRaw (node:internal/util/inspect:1030:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+error cause getter ok "Error: m\n    at f (/x/y.js:1:1)\n    at g (/x/z.js:2:2) {\n  [cause]: [Getter]\n}"
+error cause getter enumerable ok "Error: m\n    at f (/x/y.js:1:1)\n    at g (/x/z.js:2:2) {\n  cause: [Getter]\n}"
+error errors getter Error: eerrors | undefined | boom | Error.get | formatError (node:internal/util/inspect:1445:24) | formatRaw (node:internal/util/inspect:1030:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+error cause ok "Error: outer\n    at f (/x/y.js:1:1)\n    at g (/x/z.js:2:2) {\n  cause: Error: inner\n      at f (/x/y.js:1:1)\n      at g (/x/z.js:2:2)\n}"
+error cause same stack ok "Error: out\n    at z (/f.js:9:1)\n    at a (/f.js:1:1)\n    ... 3 lines matching cause stack trace ...\n    at e (/f.js:5:1) {\n  [cause]: Error: in\n      at a (/f.js:1:1)\n      at b (/f.js:2:1)\n      at c (/f.js:3:1)\n      at d (/f.js:4:1)\n      at e (/f.js:5:1)\n}"
+error aggregate ok "AggregateError: agg\n    at q (/q.js:1:1) {\n  [errors]: [\n    Error: a\n        at f (/x/y.js:1:1)\n        at g (/x/z.js:2:2),\n    2\n  ]\n}"
+error no stack ok "[TypeError: t]"
+error stack object ok "[{\n  s: 1\n}]"
+error stack empty ok "[Error: t]"
+error renamed ok "TypeError: t\n    at x (/a.js:1:1) {\n  name: 'Custom'\n}"
+error name symbol TypeError: Cannot convert a Symbol value to a string | undefined | improveStack (node:internal/util/inspect:1336:10) | formatError (node:internal/util/inspect:1450:11) | formatRaw (node:internal/util/inspect:1030:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+error name object Error: name ts | undefined | boom | Object.toString | Error.toString (<anonymous>) | defaultPrepareStackTrace (node:internal/errors:104:19) | Error.ErrorPrepareStackTrace (node:internal/errors:162:10) | prepareStackTraceCallback (node:internal/errors:144:29) | getStackString (node:internal/util/inspect:1291:13) | formatError (node:internal/util/inspect:1435:15) | formatRaw (node:internal/util/inspect:1030:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+error null proto ok "[Error: null prototype]: np\n    at x (/a.js:1:1)"
+error class ok "MyError: mine\n    at x (/a.js:1:1)"
+error keys ok "Error: k\n    at f (/x/y.js:1:1)\n    at g (/x/z.js:2:2) {\n  code: 'C',\n  extra: { a: 1 }\n}"
+error indent ok "{\n  nested: {\n    e: Error: ind\n        at f (/x/y.js:1:1)\n        at g (/x/z.js:2:2)\n  }\n}"
+error tag ok "Error [Tag]: tg\n    at f (/x/y.js:1:1)\n    at g (/x/z.js:2:2)"
+error message not in stack ok "Other\n    at x (/a.js:1:1)"
+error colors ok "Error: c\n\u001b[90m    at x (node:fs:1:1)\u001b[39m\n    at y \u001b[90m(<cwd>/\u001b[39mnode_modules/\u001b[4mpkg\u001b[24m/i.js:1:1\u001b[90m)\u001b[39m\n    at z \u001b[90m(file://<cwd>/\u001b[39ma.js:1:1\u001b[90m)\u001b[39m\n    at w (/elsewhere/node_modules/\u001b[4m@s\u001b[24m/p/i.js:1:1)"
+error colors core ok "Error: c\n    at node:internal/main:1:1\n    at x (node:nope:1:1)"
+error hidden ok "Error: h\n    at f (/x/y.js:1:1)\n    at g (/x/z.js:2:2) {\n  [stack]: [Getter/Setter],\n  [message]: 'h'\n}"
+--- collections
+set iterator ok "S(1) [Set] { 'own' }"
+set iterator throws Error: siter | undefined | boom | [Symbol.iterator] | formatSet (node:internal/util/inspect:1862:19) | formatRaw (node:internal/util/inspect:1100:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+set iterator frames ok "S(1) [Set] {\n  'where | [Symbol.iterator] | [Symbol.iterator].next (<anonymous>) | formatSet (node:internal/util/inspect:1862:14) | formatRaw (node:internal/util/inspect:1100:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>'\n}"
+set size getter Error: size | undefined | boom | <anonymous> | formatSet (node:internal/util/inspect:1856:24) | formatRaw (node:internal/util/inspect:1100:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+map entries ok "M(1) [Map] { 'k' => 'v' }"
+map entries undefined TypeError: Cannot destructure property '0' of '.for' as it is undefined. | undefined | formatMap (node:internal/util/inspect:1881:19) | formatRaw (node:internal/util/inspect:1100:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+map entries getter Error: k0 | undefined | boom | <anonymous> | formatMap (node:internal/util/inspect:1881:19) | formatRaw (node:internal/util/inspect:1100:14) | formatValue (node:internal/util/inspect:885:10) | inspect (node:internal/util/inspect:387:10) | <anonymous>
+return called
+set break return ok "S(3) [Set] { 0, 1, ... 1 more item }"
+null proto set ok "[Set(1): null prototype] { 1 }"
+null proto map ok "[Map(1): null prototype] { 1 => 2 }"
+set keys ok "Set(1) { 1, k: 1 }"
+array getter element ok "[ [Getter], 2 ]"
+array getter element shown ok "[ [Getter], 2 ]"
+array group typeof getter ok "[ 0, 1, 2, [Getter: 3], 4, 5, 6, 7 ] reads=1"
+array group ok "[\n  '',       'x',      'xx',     'xxx',\n  'xxxx',   'xxxxx',  'xxxxxx', '',\n  'x',      'xx',     'xxx',    'xxxx',\n  'xxxxx',  'xxxxxx', '',       'x',\n  'xx',     'xxx',    'xxxx',   'xxxxx',\n  'xxxxxx', '',       'x',      'xx',\n  'xxx',    'xxxx',   'xxxxx',  'xxxxxx',\n  '',       'x'\n]"
+array group numbers ok "[\n    0,  13,  26,  39,  52,  65,  78,\n   91, 104, 117, 130, 143, 156, 169,\n  182, 195, 208, 221, 234, 247, 260,\n  273, 286, 299, 312, 325, 338, 351,\n  364, 377\n]"
+array group colors ok "[\n    \u001b[33m0\u001b[39m,  \u001b[33m13\u001b[39m,  \u001b[33m26\u001b[39m,  \u001b[33m39\u001b[39m,  \u001b[33m52\u001b[39m,  \u001b[33m65\u001b[39m,  \u001b[33m78\u001b[39m,\n   \u001b[33m91\u001b[39m, \u001b[33m104\u001b[39m, \u001b[33m117\u001b[39m, \u001b[33m130\u001b[39m, \u001b[33m143\u001b[39m, \u001b[33m156\u001b[39m, \u001b[33m169\u001b[39m,\n  \u001b[33m182\u001b[39m, \u001b[33m195\u001b[39m, \u001b[33m208\u001b[39m, \u001b[33m221\u001b[39m, \u001b[33m234\u001b[39m, \u001b[33m247\u001b[39m, \u001b[33m260\u001b[39m,\n  \u001b[33m273\u001b[39m, \u001b[33m286\u001b[39m, \u001b[33m299\u001b[39m, \u001b[33m312\u001b[39m, \u001b[33m325\u001b[39m, \u001b[33m338\u001b[39m, \u001b[33m351\u001b[39m,\n  \u001b[33m364\u001b[39m, \u001b[33m377\u001b[39m\n]"
+array group wide ok "[\n  '',         '中',       '中中',\n  '中中中',   '中中中中', '',\n  '中',       '中中',     '中中中',\n  '中中中中', '',         '中',\n  '中中',     '中中中',   '中中中中',\n  '',         '中',       '中中',\n  '中中中',   '中中中中', '',\n  '中',       '中中',     '中中中',\n  '中中中中', '',         '中',\n  '中中',     '中中中',   '中中中中'\n]"
+array sparse ok "[ 1, <2 empty items>, 4, <1 empty item>, ... 7 more items ]"
+array sparse max ok "[ <2 empty items>, 1, ... 2 more items ]"
+array huge index ok "[ 1, <4294967293 empty items>, 2 ]"
+array proxy elem ok "[ [ 1, 2 ], { a: 1 } ]"
+array extra keys ok "[ 1, 2, 'a-b': 1, __proto__x: 3, [Symbol(s)]: 2 ]"
+keys quoting ok "{\n  '0': 4,\n  'a b': 1,\n  \"it's\": 2,\n  '': 3,\n  '01': 5,\n  ['__proto__']: 6,\n  'é': 7,\n  a_1: 8\n}"
+symbol keys ok "{ [Symbol(a\\nb)]: 1, [Symbol()]: 2, [Symbol(Symbol.iterator)]: 3 }"
+nonenumerable ok "{ [h\\nx]: 1 }"
+circular ok "[\n  <ref *1> { x: 1, self: [Circular *1] },\n  <ref *2> [ <ref *1> { x: 1, self: [Circular *1] }, [Circular *2] ]\n]"
+circular compact true ok "<ref *1> { x: 1, self: [Circular *1] }"
+circular map ok "<ref *1> Map(1) { [Circular *1] => [Circular *1] }"
+--- format
+%s toString ok "TS"
+%s toString throws Error: ts | undefined | boom | Object.toString | String (<anonymous>) | formatWithOptionsInternal (node:internal/util/inspect:2274:27) | format (node:internal/util/inspect:2223:10) | <anonymous>
+%s toPrimitive getter Error: tp | undefined | boom | <anonymous> | hasBuiltInToString (node:internal/util/inspect:2170:19) | formatWithOptionsInternal (node:internal/util/inspect:2273:27) | format (node:internal/util/inspect:2223:10) | <anonymous>
+%s toString getter Error: tsg | undefined | boom | <anonymous> | hasBuiltInToString (node:internal/util/inspect:2175:20) | formatWithOptionsInternal (node:internal/util/inspect:2273:27) | format (node:internal/util/inspect:2223:10) | <anonymous>
+%s class instance ok "A! A!"
+%s builtin ok "{ a: 1 }|[ 1, [Array] ]|e|Thu Jan 01 1970 00:00:00 GMT+0000 (Coordinated Universal Time)"
+%s proxy ok "{ a: 1 }"
+%s revoked ok "<Revoked Proxy>"
+%s null proto ok "[Object: null prototype] {}"
+%s symbol bigint ok "Symbol(q) 5n -0 null"
+%d ok "1.5 42 5n NaN NaN"
+%d valueOf throws Error: dv | undefined | boom | Object.valueOf | Number (<anonymous>) | formatWithOptionsInternal (node:internal/util/inspect:2295:47) | format (node:internal/util/inspect:2223:10) | <anonymous>
+%i ok "1 16 7n NaN"
+%i toString throws Error: it | undefined | boom | Object.toString | parseInt (<anonymous>) | formatWithOptionsInternal (node:internal/util/inspect:2318:19) | format (node:internal/util/inspect:2223:10) | <anonymous>
+%f ok "1500 NaN NaN"
+%f toString throws Error: ft | undefined | boom | Object.toString | parseFloat (<anonymous>) | formatWithOptionsInternal (node:internal/util/inspect:2328:19) | format (node:internal/util/inspect:2223:10) | <anonymous>
+%j ok "{\"a\":[1]} \"x\""
+%j circular ok "[Circular]"
+%j toJSON throws Error: tj | undefined | boom | Object.toJSON | stringify (<anonymous>) | tryStringify (node:internal/util/inspect:2202:12) | formatWithOptionsInternal (node:internal/util/inspect:2286:25) | format (node:internal/util/inspect:2223:10) | <anonymous>
+%j bigint TypeError: Do not know how to serialize a BigInt | undefined | stringify (<anonymous>) | tryStringify (node:internal/util/inspect:2202:12) | formatWithOptionsInternal (node:internal/util/inspect:2286:25) | format (node:internal/util/inspect:2223:10) | <anonymous>
+%j renamed TypeError ok "[Circular]"
+%o ok "{\n  a: [ 1, { b: 2 }, [length]: 2 ],\n  f: [Function: f] { [length]: 0, [name]: 'f' }\n}"
+%O ok "{ a: { b: { c: [Object] } } }"
+%c %% ok "a % %x %"
+extra args ok "a b 1 { c: 1 }"
+not string ok "1 b { c: 1 }"
+no args ok ""
+one ok "%s"
+trailing % ok "100% 1"
+%%s ok "%s x"
+formatWithOptions 5 TypeError [ERR_INVALID_ARG_TYPE]: The "inspectOptions" argument must be of type object. Received type number (5) | ERR_INVALID_ARG_TYPE | formatWithOptions (node:internal/util/inspect:2227:3) | <anonymous>
+formatWithOptions null TypeError [ERR_INVALID_ARG_TYPE]: The "inspectOptions" argument must be of type object. Received null | ERR_INVALID_ARG_TYPE | formatWithOptions (node:internal/util/inspect:2227:3) | <anonymous>
+formatWithOptions array ok "1"
+formatWithOptions colors ok "a { b: \u001b[33m1\u001b[39m } 3"
+formatWithOptions numericSeparator getter Error: ns | undefined | boom | <anonymous> | formatNumberNoColor (node:internal/util/inspect:2235:12) | formatWithOptionsInternal (node:internal/util/inspect:2295:27) | formatWithOptions (node:internal/util/inspect:2228:10) | <anonymous>
+formatWithOptions numericSeparator ok "12_345 12_345 12_345.6 12_345 12_345n"
+formatWithOptions spread getter Error: sd | undefined | boom | <anonymous> | formatWithOptionsInternal (node:internal/util/inspect:2277:22) | formatWithOptions (node:internal/util/inspect:2228:10) | <anonymous>
+formatWithOptions %o ok "{ a: { b: 1 } }"
+format frames ok "where | Object.toString | String (<anonymous>) | formatWithOptionsInternal (node:internal/util/inspect:2274:27) | format (node:internal/util/inspect:2223:10) | <anonymous>"
+format j frames ok "\"where | Object.toJSON | stringify (<anonymous>) | tryStringify (node:internal/util/inspect:2202:12) | formatWithOptionsInternal (node:internal/util/inspect:2286:25) | format (node:internal/util/inspect:2223:10) | <anonymous>\""
+inspect frames ok "{ [Symbol(nodejs.util.inspect.custom)]: [Getter] }"

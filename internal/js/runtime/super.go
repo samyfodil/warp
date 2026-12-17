@@ -293,12 +293,19 @@ func (vm *VM) construct(ctor value.Value, args []value.Value, newTarget value.Va
 	thisVal := value.Missing(0)
 	if !callee.DerivedCtor {
 		bodySize := uint32(value.ObjBodySize)
+		first := false
 		if newTarget == ctor && (callee.FieldInit == 0 || callee.FieldInitsInBody) {
+			first = vm.readU32(cell, value.FuncFlagsOff)>>value.FuncFlagCtorCapShift == 0
 			bodySize = value.PlainBodySize(vm.ctorInstanceCap(cell, target))
 		}
 		t, err := vm.ordinaryCreateSized(newTarget, ctor, bodySize)
 		if err != nil {
 			return value.Undefined, err
+		}
+		if first {
+			if err := vm.nameInitialProto(t.Ref(), ctor); err != nil {
+				return value.Undefined, err
+			}
 		}
 		// The instance takes the root of the prototype new.target gave it; each store of the
 		// constructor then transitions. A host constructor's instance is left unshaped: most get an

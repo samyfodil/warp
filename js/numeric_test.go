@@ -2,6 +2,7 @@ package js
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"strings"
 	"testing"
@@ -183,6 +184,46 @@ func TestToInt32(t *testing.T) {
 		var ex *Exception
 		if !errors.As(err, &ex) || !strings.HasPrefix(ex.Message(), want) {
 			t.Errorf("ToInt32(%s) = %v, want a throw of %q", src, err, want)
+		}
+	}
+}
+
+// LessThan and GreaterThan answer as JS's < and > do on the same operands, converting them in the
+// same order with the same hint.
+func TestRelational(t *testing.T) {
+	r := newRT(t)
+	must(t)(r.RunString(`var log = [];
+		var obj = (n, v) => ({ valueOf() { log.push(n + ".valueOf"); return v; }, toString() { log.push(n + ".toString"); return "z"; } });
+		var hint = (n, v) => ({ [Symbol.toPrimitive](h) { log.push(n + ":" + h); return v; } });`))
+	operands := []string{
+		`1`, `2`, `NaN`, `-0`, `Infinity`, `"10"`, `"9"`, `"a"`, `"b"`, `"\u{1F600}"`, `"￿"`, `""`, `1n`, `10n`,
+		`"x"`, `null`, `undefined`, `true`, `obj("a", 3)`, `obj("b", "5")`, `hint("h", 2)`, `new Date(5)`, `[2]`,
+	}
+	for _, a := range operands {
+		for _, b := range operands {
+			for _, op := range []string{"<", ">"} {
+				must(t)(r.RunString(`log.length = 0`))
+				want := must(t)(r.RunString(`String(` + a + ` ` + op + ` ` + b + `) + " " + log.join()`)).String()
+				must(t)(r.RunString(`log.length = 0`))
+				x, y := must(t)(r.RunString(a)), must(t)(r.RunString(b))
+				must(t)(r.RunString(`log.length = 0`))
+				f := r.LessThan
+				if op == ">" {
+					f = r.GreaterThan
+				}
+				got, err := f(x, y)
+				if err != nil {
+					t.Fatalf("%s %s %s: %v", a, op, b, err)
+				}
+				if g := fmt.Sprint(got) + " " + must(t)(r.RunString(`log.join()`)).String(); g != want {
+					t.Errorf("%s %s %s = %q, want %q", a, op, b, g, want)
+				}
+			}
+		}
+	}
+	for _, src := range []string{`Symbol("s")`, `({ valueOf() { throw new RangeError("v"); } })`} {
+		if _, err := r.LessThan(r.Number(1), must(t)(r.RunString(src))); err == nil {
+			t.Errorf("1 < %s did not throw", src)
 		}
 	}
 }

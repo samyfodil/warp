@@ -1,3 +1,5 @@
+// Package goutil holds what the host functions share: function and class makers, operators, and
+// the transferable registry.
 package goutil
 
 import "github.com/samyfodil/warp/js"
@@ -39,13 +41,15 @@ func SetContinuationFunc(r *js.Runtime, o js.Value, name string, set bool) error
 	return o.Set(name, f)
 }
 
-// ConstructorLast moves proto's constructor after the methods put on it, where V8 instantiating a
+// DropConstructor deletes the constructor of a prototype that has no other property yet, for
+// ConstructorLast to define after the methods. Deleting a property that is not an object's last takes
+// its shape away, so it goes before the methods, not after.
+func DropConstructor(proto js.Value) error { return proto.Delete("constructor") }
+
+// ConstructorLast defines proto's constructor after the methods put on it, where V8 instantiating a
 // FunctionTemplate puts it: its prototype template's properties first, constructor (writable,
-// configurable, not enumerable) last.
+// configurable, not enumerable) last. DropConstructor took the first one away.
 func ConstructorLast(proto, ctor js.Value) error {
-	if err := proto.Delete("constructor"); err != nil {
-		return err
-	}
 	return proto.DefineDataProperty("constructor", ctor, true, false, true)
 }
 
@@ -97,21 +101,7 @@ func RawFunction(r *js.Runtime, name string, length int, fn js.RawFunc) (js.Valu
 
 // asFunction gives the host function f its length and a prototype, as Function makes it.
 func asFunction(r *js.Runtime, f js.Value, length int) (js.Value, error) {
-	l, err := r.ToValue(length)
-	if err != nil {
-		return js.Value{}, err
-	}
-	if err := f.DefineDataProperty("length", l, false, false, true); err != nil {
-		return js.Value{}, err
-	}
-	proto, err := r.NewObject()
-	if err != nil {
-		return js.Value{}, err
-	}
-	if err := proto.DefineDataProperty("constructor", f, true, false, true); err != nil {
-		return js.Value{}, err
-	}
-	return f, f.DefineDataProperty("prototype", proto, true, false, false)
+	return f, r.MakeConstructor(f, length)
 }
 
 // keyName is how V8's messages name a property key.
@@ -123,6 +113,26 @@ func Get(r *js.Runtime, o, key js.Value) (js.Value, error) {
 		return js.Value{}, r.ThrowTypeError("Cannot read properties of %s (reading '%s')", o.String(), keyName(key))
 	}
 	return o.GetKey(key)
+}
+
+// Destructure is a pattern { key, ... } taking v apart: v[key], or V8's TypeError for undefined or
+// null, which names v src, or by its value ('undefined', 'object null') for a parameter's pattern
+// when src is "".
+func Destructure(r *js.Runtime, v js.Value, key, src string) (js.Value, error) {
+	if !v.IsNullish() {
+		return v.Get(key)
+	}
+	what := "undefined"
+	if v.IsNull() {
+		what = "null"
+	}
+	if src == "" {
+		src = what
+		if v.IsNull() {
+			src = "object null"
+		}
+	}
+	return js.Value{}, r.ThrowTypeError("Cannot destructure property '%s' of '%s' as it is %s.", key, src, what)
 }
 
 // Set is strict-mode o[key] = v: assigning to undefined, null or another primitive throws V8's
