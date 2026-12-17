@@ -55,21 +55,32 @@ func TestSyntaxErrors(t *testing.T) {
 		if err := r.Set("TMP", dir); err != nil {
 			return err
 		}
-		bindings, err := r.NewObject()
+		return setBindings(r, "util", "module_wrap")
+	})
+}
+
+// Early errors as node's V8 reports them: the message, and the arrow under the place V8 gives.
+func TestEarlyErrors(t *testing.T) {
+	nodetest.Check(t, "testdata/earlyerrors.js", func(r *js.Runtime) error { return setBindings(r, "util", "module_wrap") })
+}
+
+// setBindings gives a case the internal bindings it names as globalThis.bindings, where node's run of
+// it takes them from internalBinding.
+func setBindings(r *js.Runtime, names ...string) error {
+	bindings, err := r.NewObject()
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		b, err := builtin.Binding(r, name)
 		if err != nil {
 			return err
 		}
-		for _, name := range []string{"util", "module_wrap"} {
-			b, err := builtin.Binding(r, name)
-			if err != nil {
-				return err
-			}
-			if err := bindings.Set(name, b); err != nil {
-				return err
-			}
+		if err := bindings.Set(name, b); err != nil {
+			return err
 		}
-		return r.Set("bindings", bindings)
-	})
+	}
+	return r.Set("bindings", bindings)
 }
 
 // The language of node's V8: no newer feature's builtins or syntax, Intl.Locale's older getters.
