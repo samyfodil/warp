@@ -264,3 +264,31 @@ of Next and the plain server on .12, 3 rounds)
   Next -0.1% instructions a request (24.44M to 24.42M), cycles -1.0%; (b) against (a), -0.3%
   (24.50M to 24.42M), cycles -0.1%; (c) against (b), -0.13% (24.48M to 24.45M:
   +0.14/+0.24/-0.77%), cycles -0.6% (-1.0/-0.1/-0.7%).
+- Step 6, in progress (12-16). (a) internal/util/inspect (2,494 lines) is Go in nodejs/util:
+  inspect, format and formatWithOptions and the rest of its exports, every place node runs a
+  caller's code (options' getters, custom inspectors, stylize, constructor names, getters,
+  @@toStringTag, iterators, proxy traps through the real primordials, errors' fields and stacks)
+  in node's order and frames; output built as Go strings. Under it, generic: an own property's
+  descriptor and ForOf's BreakLoop in the js API, V8's TypeError for a sort comparator that is no
+  function, and a prototype given a function before its first construct naming its instances as
+  V8's initial map does. Deviations: a custom inspector or stylize gets a snapshot of the context;
+  a patched Array.prototype method is not seen by the few loops node writes with plain array
+  methods; getStringWidth of a non-string with a positive length throws without calling its
+  charCodeAt. Fixture internal_inspect, node-recorded, both tiers. path and internal/url throw in
+  node's frames (path's validate calls, fileURLToPath and its helpers).
+  (b) The module loaders, in a new package, nodejs/modules: package_json_reader (its seven exports
+  reading through the modules binding, the binding namespacing a package.json's path on Windows
+  as node's ToNamespacedPath does), helpers (makeRequireFunction's require, resolve and
+  resolve.paths from function templates whose data is the module; getBuiltinModule one function
+  per runtime, process.getBuiltinModule helpers' own; toRealPath through node's realpath cache,
+  which fs.realpathSync now takes under realpathCacheKey), typescript (warp is a build without
+  amaro: past the validation assertTypeScript throws ERR_NO_TYPESCRIPT; internal/util reads
+  noCrypto and noTypeScript once, as node does) and customization_hooks (module.registerHooks'
+  ModuleHooks, the resolve and load chains, their validation and the buffer decoding; the hook
+  lists stay the JS arrays the loaders read). 1,388 lines of JS deleted. Fixtures
+  package_json_reader, helpers, typescript, customization_hooks (node-recorded, under
+  --expose-internals, with Windows and darwin recordings where paths or the platform show) and
+  register_hooks (module.registerHooks through require). Left in (b): cjs/loader and run_main,
+  the ESM loader's files, lexer.js for cjslexer.go.
+  Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
+  domain, http2, inspector, repl, sys, trace_events, wasi, node:test, node:sqlite and node:sea.
