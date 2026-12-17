@@ -298,7 +298,17 @@ of Next and the plain server on .12, 3 rounds)
   types.isAsyncFunction, util.inspect, validatePlainFunction and the promise hooks' check see
   them as node's). Fixtures esm_leaves, esm_module_map and esm_utils, node-recorded,
   both tiers, with node's frames and microtask counts. Left in (c): create_dynamic_module, hooks,
-  load, module_job, resolve, translators, worker and loader (4,417 lines), then lexer.js for
-  cjslexer.go.
+  load, module_job, resolve, translators, worker and loader (4,417 lines).
+  (d) internal/deps/cjs-module-lexer/lexer is require's port of the lexer (cjslexer.go), which warp's
+  own loader already ran: parse, init and initSync. Its errors are lexer.js's, in its frames: the
+  lexer follows its calls in a second lex of a source that failed, and parseCJS's catch adds where it
+  stopped and loc. Fixed on the way to node's behaviour: its stacks grow as the JS arrays do (no
+  "Nesting too deep."), an unterminated template is the ReferenceError of lexer.js's undefined
+  syntaxError, quoted names decode as its sloppy eval does (octal escapes, \8 and \9, line
+  continuations, \u{D800} dropped) and the source is read in UTF-16 code units, lone surrogates
+  included. A non-string source fails as lexer.js's catch does; one with a charCodeAt of its own is
+  lexed as the string it converts to. Deviation: lexer.js is sloppy-mode code, so its catch ignores
+  a message or loc it cannot assign (on what a replaced global Error makes); here that throws.
+  Fixture cjs_lexer, node-recorded, both tiers.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, sys, trace_events, wasi, node:test, node:sqlite and node:sea.

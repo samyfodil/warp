@@ -35,7 +35,7 @@ var CJSParams = []string{"exports", "require", "module", "__filename", "__dirnam
 // LexCommonJS is cjs-module-lexer over a CommonJS module's source: the names it exports, and the
 // specifiers it re-exports, as an ES module importing it sees them.
 func LexCommonJS(src string) (exports, reexports []string, err error) {
-	res, err := parseCJS(src)
+	res, err := parseCJS(src, false)
 	return res.exports, res.reexports, err
 }
 

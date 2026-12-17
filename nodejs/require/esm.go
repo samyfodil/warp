@@ -694,7 +694,7 @@ func (r *RequireModule) cjsExportNames(path string, seen map[string]bool) []stri
 	} else {
 		buf, err := r.source(path)
 		if err == nil {
-			res, err = parseCJS(string(buf))
+			res, err = parseCJS(string(buf), false)
 		}
 		if err != nil {
 			res = cjsExports{}

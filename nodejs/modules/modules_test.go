@@ -143,3 +143,12 @@ func TestESMModuleMap(t *testing.T) {
 func TestESMUtils(t *testing.T) {
 	check(t, "testdata/esm_utils.js", "internal/modules/esm/utils", "esmUtils")
 }
+
+// cjs-module-lexer: the names a CommonJS module offers an importer, and the errors of a source the
+// lexer cannot read, in lexer.js's frames, with where it stopped.
+//
+// Ablate: drop the l.call/l.ret pair around tryParseRequire's stringLiteral (require("abc fails: no
+// tryParseRequire frame); make decodeJSString's \8 return ok false (the escapes line fails: no "8").
+func TestCJSLexer(t *testing.T) {
+	check(t, "testdata/cjs_lexer.js", "internal/deps/cjs-module-lexer/lexer", "cjsLexer")
+}
