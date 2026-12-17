@@ -28,7 +28,8 @@ const show = (what, f) => {
 };
 
 for (const src of ['var a = 1;\n  (', 'a b', 'function () {}', 'function* () {}', '}', 'if (a) }',
-  'x = ☃', 'x = 💩', 'x = #', 'x ☃ y', '1 +', 'var 1', 'a.b c', 'f(1 2)', '[1, 2', '({ a: 1 b })', 'x = `a', 'x = "a\n"', 'x\ty z']) {
+  'x = ☃', 'x = 💩', 'x = #', 'x ☃ y', '1 +', 'var 1', 'a.b c', 'f(1 2)', '[1, 2', '({ a: 1 b })', 'x = `a', 'x = "a\n"', 'x\ty z',
+  'new a?.b()', 'new a?.b', 'new a()?.b', 'new new a()?.b']) {
   show('script ' + JSON.stringify(src), () => new vm.Script(src, { filename: '/s/p.js' }));
 }
 show('script offsets', () => new vm.Script('a b', { filename: '/s/o.js', lineOffset: 3, columnOffset: 5 }));
@@ -42,6 +43,10 @@ show('indirect eval', () => (0, eval)('('));
 show('Function', () => new Function('a b'));
 show('ModuleWrap', () => new ModuleWrap('file:///z.mjs', undefined, 'export const a = (', 0, 0));
 show('ModuleWrap token', () => new ModuleWrap('file:///z.mjs', undefined, 'import x from\nexport y', 0, 0));
+for (const src of ['import { "a" } from "x";', 'import { if } from "x";', 'import { let } from "x";', 'import { await } from "x";',
+  'import { implements } from "x";', 'import { "a" as a, b, c as if2 } from "x";']) {
+  show('ModuleWrap ' + JSON.stringify(src), () => new ModuleWrap('file:///z.mjs', undefined, src, 0, 0));
+}
 
 fs.writeFileSync(path.join(TMP, 'bad.js'), 'module.exports = {\n  a: 1\n  b: 2\n};\n');
 show('require', () => require(path.join(TMP, 'bad.js')));

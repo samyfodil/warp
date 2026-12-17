@@ -17,6 +17,10 @@ script "({ a: 1 b })" | SyntaxError | "Unexpected identifier 'b'" | "/s/p.js:1\n
 script "x = `a" | SyntaxError | "Unexpected end of input" | "/s/p.js:1\nx = `a\n      \n" | true | "/s/p.js:1\nx = `a\n      \n\nSyntaxError: Unexpected end of input" | at new Script (node:vm:117:7)
 script "x = \"a\n\"" | SyntaxError | "Invalid or unexpected token" | "/s/p.js:1\nx = \"a\n    ^^\n" | true | "/s/p.js:1\nx = \"a\n    ^^\n\nSyntaxError: Invalid or unexpected token" | at new Script (node:vm:117:7)
 script "x\ty z" | SyntaxError | "Unexpected identifier 'y'" | "/s/p.js:1\nx\ty z\n \t^\n" | true | "/s/p.js:1\nx\ty z\n \t^\n\nSyntaxError: Unexpected identifier 'y'" | at new Script (node:vm:117:7)
+script "new a?.b()" | SyntaxError | "Invalid optional chain from new expression" | "/s/p.js:1\nnew a?.b()\n     ^^\n" | true | "/s/p.js:1\nnew a?.b()\n     ^^\n\nSyntaxError: Invalid optional chain from new expression" | at new Script (node:vm:117:7)
+script "new a?.b" | SyntaxError | "Invalid optional chain from new expression" | "/s/p.js:1\nnew a?.b\n     ^^\n" | true | "/s/p.js:1\nnew a?.b\n     ^^\n\nSyntaxError: Invalid optional chain from new expression" | at new Script (node:vm:117:7)
+script "new a()?.b" no throw
+script "new new a()?.b" | SyntaxError | "Invalid optional chain from new expression" | "/s/p.js:1\nnew new a()?.b\n           ^^\n" | true | "/s/p.js:1\nnew new a()?.b\n           ^^\n\nSyntaxError: Invalid optional chain from new expression" | at new Script (node:vm:117:7)
 script offsets | SyntaxError | "Unexpected identifier 'b'" | "/s/o.js:4\na b\n  ^\n" | true | "/s/o.js:4\na b\n  ^\n\nSyntaxError: Unexpected identifier 'b'" | at new Script (node:vm:117:7)
 script offsets line 2 | SyntaxError | "Unexpected identifier 'b'" | "/s/o.js:5\n a b\n   ^\n" | true | "/s/o.js:5\n a b\n   ^\n\nSyntaxError: Unexpected identifier 'b'" | at new Script (node:vm:117:7)
 runInThisContext | SyntaxError | "Unexpected identifier 'b'" | "/s/r.js:1\na b\n  ^\n" | true | "/s/r.js:1\na b\n  ^\n\nSyntaxError: Unexpected identifier 'b'" | at new Script (node:vm:117:7)
@@ -28,5 +32,11 @@ indirect eval | SyntaxError | "Unexpected end of input" | "undefined" | false | 
 Function | SyntaxError | "Unexpected identifier 'b'" | "undefined" | false | "SyntaxError: Unexpected identifier 'b'" | <fixture>
 ModuleWrap | SyntaxError | "Unexpected end of input" | "file:///z.mjs:1\nexport const a = (\n                  \n" | false | "SyntaxError: Unexpected end of input" | <fixture>
 ModuleWrap token | SyntaxError | "Unexpected token 'export'" | "file:///z.mjs:2\nexport y\n^^^^^^\n" | false | "SyntaxError: Unexpected token 'export'" | <fixture>
+ModuleWrap "import { \"a\" } from \"x\";" | SyntaxError | "Unexpected reserved word" | "file:///z.mjs:1\nimport { \"a\" } from \"x\";\n         ^^^\n" | false | "SyntaxError: Unexpected reserved word" | <fixture>
+ModuleWrap "import { if } from \"x\";" | SyntaxError | "Unexpected reserved word" | "file:///z.mjs:1\nimport { if } from \"x\";\n         ^^\n" | false | "SyntaxError: Unexpected reserved word" | <fixture>
+ModuleWrap "import { let } from \"x\";" | SyntaxError | "Unexpected reserved word" | "file:///z.mjs:1\nimport { let } from \"x\";\n         ^^^\n" | false | "SyntaxError: Unexpected reserved word" | <fixture>
+ModuleWrap "import { await } from \"x\";" | SyntaxError | "Unexpected reserved word" | "file:///z.mjs:1\nimport { await } from \"x\";\n         ^^^^^\n" | false | "SyntaxError: Unexpected reserved word" | <fixture>
+ModuleWrap "import { implements } from \"x\";" | SyntaxError | "Unexpected reserved word" | "file:///z.mjs:1\nimport { implements } from \"x\";\n         ^^^^^^^^^^\n" | false | "SyntaxError: Unexpected reserved word" | <fixture>
+ModuleWrap "import { \"a\" as a, b, c as if2 } from \"x\";" no throw
 require | SyntaxError | "Unexpected identifier 'b'" | "<tmp>/bad.js:3\n  b: 2\n  ^\n" | true | "<tmp>/bad.js:3\n  b: 2\n  ^\n\nSyntaxError: Unexpected identifier 'b'" | at wrapSafe (node:internal/modules/cjs/loader:1666:18)
 import | SyntaxError | "Unexpected token ';'" | "file://<tmp>/bad.mjs:2\nexport const b = ;\n                 ^\n" | false | "SyntaxError: Unexpected token ';'" | at compileSourceTextModule (node:internal/modules/esm/utils:344:16)

@@ -87,11 +87,14 @@ func (self *_parser) parseNamedImports(decl *ast.ImportDecl) {
 	self.expect(token.LEFT_BRACE)
 	for self.token != token.RIGHT_BRACE && self.token != token.EOF {
 		pos := ast.Pos(self.idx)
+		tkn, lit := self.token, self.literal
 		imported := self.parseModuleExportName()
 		local := imported
 		if self.isContextual("as") {
 			self.next()
 			local = self.parseImportedBinding()
+		} else if tkn != token.IDENTIFIER || strictReserved[lit] || lit == "await" {
+			self.errorAtPrevToken("Unexpected reserved word")
 		}
 		decl.Named = append(decl.Named, ast.ImportSpec{Imported: imported, Local: local, Pos: pos})
 		if self.token != token.COMMA {

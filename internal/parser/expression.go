@@ -327,6 +327,12 @@ func (self *_parser) parseNewExpression() ast.Expr {
 	if _, bad := callee.(*ast.InvalidExpr); bad {
 		return callee
 	}
+	if self.token == token.QUESTION_DOT {
+		e := self.error(self.idx, "Invalid optional chain from new expression")
+		e.end = self.idxOf(self.chrOffset)
+		self.nextStatement()
+		return &ast.InvalidExpr{}
+	}
 	var args []ast.Expr
 	if self.token == token.LEFT_PARENTHESIS {
 		args = self.parseArgumentList()
