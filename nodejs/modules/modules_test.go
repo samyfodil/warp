@@ -42,6 +42,39 @@ func TestCustomizationHooks(t *testing.T) {
 
 func TestRegisterHooks(t *testing.T) { nodetest.Check(t, "testdata/register_hooks.js", nil) }
 
+// The leaves of node's ES module loader: shared_constants, formats, assert, initialize_import_meta
+// and get_format, handed to the fixture as globals.
+//
+// Ablate: give every protocol in defaultGetFormat the fast path's switch (protocol object fails:
+// one toString, not two).
+func TestESMLeaves(t *testing.T) {
+	nodetest.Check(t, "testdata/esm_leaves.js", func(vm *js.Runtime) error {
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			return err
+		}
+		if err := vm.Set("TMP", dir); err != nil {
+			return err
+		}
+		for _, g := range []struct{ global, id string }{
+			{"esmSharedConstants", "internal/modules/esm/shared_constants"},
+			{"esmFormats", "internal/modules/esm/formats"},
+			{"esmAssert", "internal/modules/esm/assert"},
+			{"esmInitializeImportMeta", "internal/modules/esm/initialize_import_meta"},
+			{"esmGetFormat", "internal/modules/esm/get_format"},
+		} {
+			m, err := builtin.Require(vm, g.id)
+			if err != nil {
+				return err
+			}
+			if err := vm.Set(g.global, m); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 func TestCJSLoader(t *testing.T) { nodetest.CheckProcess(t, "testdata/cjs_loader.js", false) }
 
 // Module.runMain (run_main's executeUserEntryPoint) on CommonJS and ES module entry points.

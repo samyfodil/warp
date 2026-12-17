@@ -359,21 +359,40 @@ func (p *pjsonMod) scopeConfigOf(resolved js.Value) (js.Value, error) {
 	return o, nil
 }
 
-func (p *pjsonMod) packageTypeCall(c js.FunctionCall) (js.Value, error) {
-	var out js.Value
-	err := p.f.method("getPackageType", 189, 10, c.This, p.packageTypeFn, func() error {
-		var config js.Value
-		if err := p.f.in("getPackageScopeConfig", 160, 55, func() (err error) {
-			config, err = p.scopeConfigOf(c.Argument(0))
-			return err
-		}); err != nil {
-			return err
-		}
-		var err error
-		out, err = config.Get("type")
+// scopeConfigIn is a plain call of getPackageScopeConfig(resolved), in its frame.
+func (p *pjsonMod) scopeConfigIn(resolved js.Value) (out js.Value, err error) {
+	err = p.f.in("getPackageScopeConfig", 160, 55, func() (err error) {
+		out, err = p.scopeConfigOf(resolved)
 		return err
 	})
 	return out, err
+}
+
+func (p *pjsonMod) packageTypeCall(c js.FunctionCall) (js.Value, error) {
+	var out js.Value
+	err := p.f.method("getPackageType", 189, 10, c.This, p.packageTypeFn, func() (err error) {
+		out, err = p.packageTypeOf(c.Argument(0))
+		return err
+	})
+	return out, err
+}
+
+// packageTypeIn is a plain call of getPackageType(url), in its frame.
+func (p *pjsonMod) packageTypeIn(url js.Value) (out js.Value, err error) {
+	err = p.f.in("getPackageType", 189, 10, func() (err error) {
+		out, err = p.packageTypeOf(url)
+		return err
+	})
+	return out, err
+}
+
+// packageTypeOf is node's getPackageType(url): getPackageScopeConfig(url).type.
+func (p *pjsonMod) packageTypeOf(url js.Value) (js.Value, error) {
+	config, err := p.scopeConfigIn(url)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return config.Get("type")
 }
 
 // parsePackageName is node's parsePackageName(specifier, base), in its frame: the package's name
