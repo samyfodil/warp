@@ -149,6 +149,19 @@ func (m *mod) object(proto js.Value, fields ...any) (js.Value, error) {
 	return o, nil
 }
 
+// invoke is o[key](...args), or V8's TypeError naming o[key] by src, as the source spells it, when it
+// is no function.
+func (m *mod) invoke(o js.Value, key, src string, args ...js.Value) (js.Value, error) {
+	f, err := goutil.Get(m.r, o, m.str(key))
+	if err != nil {
+		return js.Value{}, err
+	}
+	if !f.IsFunction() {
+		return js.Value{}, m.r.ThrowTypeError("%s is not a function", src)
+	}
+	return m.r.Call(f, o, args...)
+}
+
 // function makes a strict-mode `function name(...)` of fn.
 func (e *esmMod) function(dst *js.Value, name string, length int, fn js.Func) error {
 	f, err := goutil.Function(e.m.r, name, length, fn)

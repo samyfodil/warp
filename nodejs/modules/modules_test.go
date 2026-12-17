@@ -255,3 +255,20 @@ func TestESMResolve(t *testing.T) {
 		return vm.Set("esmResolve", m)
 	})
 }
+
+func TestESMHooks(t *testing.T) {
+	nodetest.Check(t, "testdata/esm_hooks.js", func(vm *js.Runtime) error {
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			return err
+		}
+		if err := vm.Set("TMP", dir); err != nil {
+			return err
+		}
+		m, err := builtin.Require(vm, "internal/modules/esm/hooks")
+		if err != nil {
+			return err
+		}
+		return vm.Set("esmHooks", m)
+	})
+}

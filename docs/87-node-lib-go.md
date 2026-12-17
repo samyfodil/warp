@@ -323,8 +323,13 @@ of Next and the plain server on .12, 3 rounds)
   patterns are resolve.js's with the i flag spelled out, since Go's (?i) takes ſ for s, which JS's
   non-unicode /i does not. The fixture found that fs's legacyMainResolve
   threw its errors as JS's NodeErrors, with [code] in the stack header; node's C++ throws them
-  through THROW_ERR_*, so the stack header has no code. Left in (c): hooks, worker and loader
-  (2,078 lines).
+  through THROW_ERR_*, so the stack header has no code. hooks followed (fixture esm_hooks).
+  Hooks' chains of resolve and load hooks are JS objects behind private keys. Each nextResolve or
+  nextLoad is an async host function that checks what its hook hands on and returns, in node's
+  frames. That includes the importAssertions alias and its one-time warning, pluckHooks'
+  globalPreload warning, and register, internal or imported. HooksProxy is ported whole. Its
+  constructor still stops where hooks.js stopped, at InternalWorker, since warp runs no worker
+  threads yet. Left in (c): worker and loader (1,316 lines).
   (d) internal/deps/cjs-module-lexer/lexer is require's port of the lexer (cjslexer.go), which warp's
   own loader already ran: parse, init and initSync. Its errors are lexer.js's, in its frames: the
   lexer follows its calls in a second lex of a source that failed, and parseCJS's catch adds where it

@@ -240,18 +240,6 @@ func (t *esmResolve) call(f js.Value, args ...js.Value) (js.Value, error) {
 	return t.m.r.Call(f, js.Value{}, args...)
 }
 
-// invoke is o[key](...args), src naming o[key] in V8's TypeError when it is no function.
-func (t *esmResolve) invoke(o js.Value, key, src string, args ...js.Value) (js.Value, error) {
-	f, err := goutil.Get(t.m.r, o, t.m.str(key))
-	if err != nil {
-		return js.Value{}, err
-	}
-	if !f.IsFunction() {
-		return js.Value{}, t.m.r.ThrowTypeError("%s is not a function", src)
-	}
-	return t.m.r.Call(f, o, args...)
-}
-
 func (t *esmResolve) get(o js.Value, key string) (js.Value, error) {
 	return goutil.Get(t.m.r, o, t.m.str(key))
 }
@@ -1090,7 +1078,7 @@ func (t *esmResolve) reportDependency(path, resolved js.Value) error {
 		return err
 	}
 	t.f.at(fn, 267, 15)
-	_, err = t.invoke(t.process, "send", "process.send", msg)
+	_, err = t.m.invoke(t.process, "send", "process.send", msg)
 	return err
 }
 
@@ -1486,7 +1474,7 @@ func (t *esmResolve) resolveTarget(pjURL, target js.Value, subpath string, packa
 		for _, key := range keys {
 			if key != "default" {
 				t.f.at(fn, 532, 43)
-				has, err := t.invoke(conditions, "has", "conditions.has", t.m.str(key))
+				has, err := t.m.invoke(conditions, "has", "conditions.has", t.m.str(key))
 				if err != nil {
 					return js.Value{}, err
 				}
@@ -1785,7 +1773,7 @@ func (t *esmResolve) packageImports(name, base, conditions js.Value) (js.Value, 
 	}
 	var pjURL js.Value
 	t.f.at(fn, 701, 43)
-	config, err := t.invoke(t.pjsonReader, "getPackageScopeConfig", "packageJsonReader.getPackageScopeConfig", base)
+	config, err := t.m.invoke(t.pjsonReader, "getPackageScopeConfig", "packageJsonReader.getPackageScopeConfig", base)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1870,7 +1858,7 @@ func (t *esmResolve) packageResolve(specifier, base, conditions js.Value) (js.Va
 	const fn = "packageResolve"
 	r := t.m.r
 	t.f.at(fn, 764, 21)
-	builtinID, err := t.invoke(t.builtinModule, "canBeRequiredWithoutScheme", "BuiltinModule.canBeRequiredWithoutScheme",
+	builtinID, err := t.m.invoke(t.builtinModule, "canBeRequiredWithoutScheme", "BuiltinModule.canBeRequiredWithoutScheme",
 		specifier)
 	if err != nil {
 		return js.Value{}, err
@@ -1884,7 +1872,7 @@ func (t *esmResolve) packageResolve(specifier, base, conditions js.Value) (js.Va
 		return t.newURL(u)
 	}
 	t.f.at(fn, 768, 81)
-	res, err := t.invoke(t.pjsonReader, "getPackageJSONURL", "packageJsonReader.getPackageJSONURL", specifier, base)
+	res, err := t.m.invoke(t.pjsonReader, "getPackageJSONURL", "packageJsonReader.getPackageJSONURL", specifier, base)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1904,7 +1892,7 @@ func (t *esmResolve) packageResolve(specifier, base, conditions js.Value) (js.Va
 		return js.Value{}, err
 	}
 	t.f.at(fn, 770, 43)
-	config, err := t.invoke(t.pjsonReader, "read", "packageJsonReader.read", pjsonPath, options)
+	config, err := t.m.invoke(t.pjsonReader, "read", "packageJsonReader.read", pjsonPath, options)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -2005,7 +1993,7 @@ func (t *esmResolve) moduleResolve(specifier, base, conditions js.Value, preserv
 		}
 		if isData {
 			t.f.at(fn, 849, 36)
-			builtinID, err := t.invoke(t.builtinModule, "canBeRequiredWithoutScheme",
+			builtinID, err := t.m.invoke(t.builtinModule, "canBeRequiredWithoutScheme",
 				"BuiltinModule.canBeRequiredWithoutScheme", specifier)
 			if err != nil {
 				return js.Value{}, err
@@ -2062,7 +2050,7 @@ func (t *esmResolve) commonJSFound(specifier, parentURL js.Value) (js.Value, err
 		return js.Value{}, err
 	}
 	t.f.at(fn, 873, 33)
-	paths, err := t.invoke(t.cjsModule, "_nodeModulePaths", "CJSModule._nodeModulePaths", parent)
+	paths, err := t.m.invoke(t.cjsModule, "_nodeModulePaths", "CJSModule._nodeModulePaths", parent)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -2071,7 +2059,7 @@ func (t *esmResolve) commonJSFound(specifier, parentURL js.Value) (js.Value, err
 		return js.Value{}, err
 	}
 	t.f.at(fn, 875, 27)
-	found, err := t.invoke(t.cjsModule, "_resolveFilename", "CJSModule._resolveFilename", specifier, tmp, r.Bool(false))
+	found, err := t.m.invoke(t.cjsModule, "_resolveFilename", "CJSModule._resolveFilename", specifier, tmp, r.Bool(false))
 	if err != nil {
 		return js.Value{}, err
 	}

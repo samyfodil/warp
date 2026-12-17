@@ -467,6 +467,15 @@ func Primordials(r *js.Runtime) (js.Value, error) {
 	return s.primordials, nil
 }
 
+// RequireBuiltin is the realm's requireBuiltin: the require each module of node's lib is given.
+func RequireBuiltin(r *js.Runtime) (js.Value, error) {
+	s, err := get(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return s.require, nil
+}
+
 // Require returns the exports of the builtin module id, loading it on first use: node's
 // requireBuiltin. It returns what the module threw, as require.Require does.
 func Require(r *js.Runtime, id string) (js.Value, error) {

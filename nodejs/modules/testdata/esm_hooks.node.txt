@@ -1,0 +1,156 @@
+exports Hooks,HooksProxy
+Hooks function "Hooks" 0 prototype data null
+  Hooks.prototype.constructor data w c true
+  Hooks.prototype.register data w c async "register" 4 no-prototype
+  Hooks.prototype.addCustomLoader data w c function "addCustomLoader" 3 no-prototype
+  Hooks.prototype.resolve data w c async "resolve" 2 no-prototype
+  Hooks.prototype.resolveSync data w c function "resolveSync" 3 no-prototype
+  Hooks.prototype.load data w c async "load" 1 no-prototype
+  Hooks.prototype.forceLoadHooks data w c function "forceLoadHooks" 0 no-prototype
+  Hooks.prototype.importMetaInitialize data w c function "importMetaInitialize" 3 no-prototype
+HooksProxy function "HooksProxy" 0 prototype data null
+  HooksProxy.prototype.constructor data w c true
+  HooksProxy.prototype.waitForWorker data w c function "waitForWorker" 0 no-prototype
+  HooksProxy.prototype.makeAsyncRequest data w c async "makeAsyncRequest" 2 no-prototype
+  HooksProxy.prototype.makeSyncRequest data w c function "makeSyncRequest" 2 no-prototype
+  HooksProxy.prototype.importMetaInitialize data w c function "importMetaInitialize" 3 no-prototype
+Hooks() TypeError Class constructor Hooks cannot be invoked without 'new'
+HooksProxy() TypeError Class constructor HooksProxy cannot be invoked without 'new'
+new Hooks allowImportMetaResolve data w e c false true
+resolve ok null-proto {format: 'module', importAttributes: undefined, url: 'file://TMP/a.mjs'}
+resolve attributes ok null-proto {format: 'json', importAttributes: undefined, url: 'file://TMP/b.json'}
+resolve no parent ok null-proto {format: 'module', importAttributes: undefined, url: 'file://TMP/a.mjs'}
+resolve bad parent TypeError | ERR_INVALID_ARG_TYPE | "The \"parentURL\" argument must be of type string or an instance of URL. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"parentURL\" argument must be of type string or an instance of URL. Received type number (5)" | throwIfInvalidParentURL (node:internal/modules/esm/resolve:927:11) | Hooks.resolve (node:internal/modules/esm/hooks:204:5)
+resolve missing Error | ERR_MODULE_NOT_FOUND | "Cannot find module 'TMP/none.mjs' imported from TMP/main.mjs" | "Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'TMP/none.mjs' imported from TMP/main.mjs" | finalizeResolution (node:internal/modules/esm/resolve:275:11) | moduleResolve (node:internal/modules/esm/resolve:860:10) | defaultResolve (node:internal/modules/esm/resolve:984:11) | nextResolve (node:internal/modules/esm/hooks:748:28) | Hooks.resolve (node:internal/modules/esm/hooks:240:30)
+resolve bare Error | ERR_MODULE_NOT_FOUND | "Cannot find package 'nope-pkg' imported from TMP/main.mjs" | "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'nope-pkg' imported from TMP/main.mjs" | Object.getPackageJSONURL (node:internal/modules/package_json_reader:267:9) | packageResolve (node:internal/modules/esm/resolve:768:81) | moduleResolve (node:internal/modules/esm/resolve:854:18) | defaultResolve (node:internal/modules/esm/resolve:984:11) | nextResolve (node:internal/modules/esm/hooks:748:28) | Hooks.resolve (node:internal/modules/esm/hooks:240:30)
+resolve builtin ok null-proto {format: undefined, importAttributes: undefined, url: 'node:fs'}
+load TypeError |  | "emitImportAssertionWarning is not a function" | "TypeError: emitImportAssertionWarning is not a function" | defaultLoad (node:internal/modules/esm/load:92:5) | nextLoad (node:internal/modules/esm/hooks:748:28) | Hooks.load (node:internal/modules/esm/hooks:385:26)
+load no context TypeError |  | "emitImportAssertionWarning is not a function" | "TypeError: emitImportAssertionWarning is not a function" | defaultLoad (node:internal/modules/esm/load:92:5) | nextLoad (node:internal/modules/esm/hooks:748:28) | Hooks.load (node:internal/modules/esm/hooks:385:26)
+load json ok null-proto {format: 'json', responseURL: 'file://TMP/b.json', source: [object Uint8Array]("{\"b\":1}\n")}
+load missing TypeError |  | "emitImportAssertionWarning is not a function" | "TypeError: emitImportAssertionWarning is not a function" | defaultLoad (node:internal/modules/esm/load:92:5) | nextLoad (node:internal/modules/esm/hooks:748:28) | Hooks.load (node:internal/modules/esm/hooks:385:26)
+load data TypeError |  | "emitImportAssertionWarning is not a function" | "TypeError: emitImportAssertionWarning is not a function" | defaultLoad (node:internal/modules/esm/load:92:5) | nextLoad (node:internal/modules/esm/hooks:748:28) | Hooks.load (node:internal/modules/esm/hooks:385:26)
+load builtin TypeError |  | "emitImportAssertionWarning is not a function" | "TypeError: emitImportAssertionWarning is not a function" | defaultLoad (node:internal/modules/esm/load:92:5) | nextLoad (node:internal/modules/esm/hooks:748:28) | Hooks.load (node:internal/modules/esm/hooks:385:26)
+load unknown extension TypeError |  | "emitImportAssertionWarning is not a function" | "TypeError: emitImportAssertionWarning is not a function" | defaultLoad (node:internal/modules/esm/load:92:5) | nextLoad (node:internal/modules/esm/hooks:748:28) | Hooks.load (node:internal/modules/esm/hooks:385:26)
+resolveSync Error | ERR_METHOD_NOT_IMPLEMENTED | "The resolveSync() method is not implemented" | "Error [ERR_METHOD_NOT_IMPLEMENTED]: The resolveSync() method is not implemented" | Hooks.resolveSync (node:internal/modules/esm/hooks:323:11)
+forceLoadHooks ok undefined
+importMetaInitialize ok [true, 'dirname,filename,url']
+importMetaInitialize resolve TypeError |  | "Cannot read properties of null (reading 'resolveSync')" | "TypeError: Cannot read properties of null (reading 'resolveSync')" | Object.resolve (node:internal/modules/esm/initialize_import_meta:33:25)
+addCustomLoader 42
+resolveHook ./a.mjs conditions,importAttributes,parentURL,importAssertions ['node', 'import', 'module-sync', 'node-addons'] {type: 'x'} file://TMP/main.mjs async "nextResolve" 0 no-prototype
+importAssertions accessor c function "get" 0 no-prototype function "set" 1 no-prototype
+importAssertions get {type: 'x'}
+importAttributes after set {type: 'x'} conditions,importAttributes,parentURL,importAssertions
+custom resolve ok null-proto {format: 'module', importAttributes: undefined, url: 'file://TMP/a.mjs'}
+loadHook file://TMP/a.mjs importAssertions undefined async "nextLoad" 0 no-prototype
+custom load TypeError |  | "emitImportAssertionWarning is not a function" | "TypeError: emitImportAssertionWarning is not a function" | defaultLoad (node:internal/modules/esm/load:92:5) | nextLoad (node:internal/modules/esm/hooks:748:28) | loadHook (esm_hooks.js:165:12) | nextLoad (node:internal/modules/esm/hooks:748:28) | Hooks.load (node:internal/modules/esm/hooks:385:26)
+loadHook file://TMP/a.mjs format,extra,importAssertions 'commonjs' async "nextLoad" 0 no-prototype
+custom load context TypeError |  | "emitImportAssertionWarning is not a function" | "TypeError: emitImportAssertionWarning is not a function" | defaultLoad (node:internal/modules/esm/load:92:5) | nextLoad (node:internal/modules/esm/hooks:748:28) | loadHook (esm_hooks.js:165:12) | nextLoad (node:internal/modules/esm/hooks:748:28) | Hooks.load (node:internal/modules/esm/hooks:385:26)
+high ./a.mjs
+low ./a.mjs conditions,importAttributes,parentURL,importAssertions,extra 1
+chain ok null-proto {format: 'module', importAttributes: undefined, url: 'file://TMP/a.mjs'}
+chain low result TypeError | ERR_INVALID_RETURN_VALUE | "Expected an object to be returned from the \"file:///lowbad.mjs 'resolve' hook's nextResolve()\" function but got type number (5)." | "TypeError [ERR_INVALID_RETURN_VALUE]: Expected an object to be returned from the \"file:///lowbad.mjs 'resolve' hook's nextResolve()\" function but got type number (5)." | validateOutput (node:internal/modules/esm/hooks:230:15) | nextResolve (node:internal/modules/esm/hooks:749:7)
+chain high result TypeError | ERR_INVALID_RETURN_VALUE | "Expected an object to be returned from the \"file:///highbad.mjs 'resolve' hook's nextResolve()\" function but got type string ('done')." | "TypeError [ERR_INVALID_RETURN_VALUE]: Expected an object to be returned from the \"file:///highbad.mjs 'resolve' hook's nextResolve()\" function but got type string ('done')." | validateOutput (node:internal/modules/esm/hooks:230:15) | nextResolve (node:internal/modules/esm/hooks:749:7) | async Hooks.resolve (node:internal/modules/esm/hooks:240:24)
+next non-string TypeError | ERR_INVALID_ARG_TYPE | "The \"node:internal/modules/esm/resolve 'resolve' hook's nextResolve() specifier\" argument must be of type string. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"node:internal/modules/esm/resolve 'resolve' hook's nextResolve() specifier\" argument must be of type string. Received type number (5)" | validateArgs (node:internal/modules/esm/hooks:221:7) | nextResolve (node:internal/modules/esm/hooks:737:7) | nonStringHook (esm_hooks.js:208:82) | nextResolve (node:internal/modules/esm/hooks:748:28) | Hooks.resolve (node:internal/modules/esm/hooks:240:30)
+next bad context TypeError | ERR_INVALID_ARG_TYPE | "The \"node:internal/modules/esm/resolve 'resolve' hook's nextResolve() context\" argument must be of type object. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"node:internal/modules/esm/resolve 'resolve' hook's nextResolve() context\" argument must be of type object. Received type number (5)" | validateArgs (node:internal/modules/esm/hooks:226:18) | nextResolve (node:internal/modules/esm/hooks:737:7) | contextHook (esm_hooks.js:209:81) | nextResolve (node:internal/modules/esm/hooks:748:28) | Hooks.resolve (node:internal/modules/esm/hooks:240:30)
+next null context ok null-proto {format: 'module', importAttributes: undefined, url: 'file://TMP/a.mjs'}
+non-object TypeError | ERR_INVALID_RETURN_VALUE | "Expected an object to be returned from the \"file:///bad.mjs 'resolve' hook's nextResolve()\" function but got type number (5)." | "TypeError [ERR_INVALID_RETURN_VALUE]: Expected an object to be returned from the \"file:///bad.mjs 'resolve' hook's nextResolve()\" function but got type number (5)." | validateOutput (node:internal/modules/esm/hooks:230:15) | nextResolve (node:internal/modules/esm/hooks:749:7) | async Hooks.resolve (node:internal/modules/esm/hooks:240:24)
+null TypeError | ERR_INVALID_RETURN_VALUE | "Expected an object to be returned from the \"file:///bad.mjs 'resolve' hook's nextResolve()\" function but got null." | "TypeError [ERR_INVALID_RETURN_VALUE]: Expected an object to be returned from the \"file:///bad.mjs 'resolve' hook's nextResolve()\" function but got null." | validateOutput (node:internal/modules/esm/hooks:230:15) | nextResolve (node:internal/modules/esm/hooks:749:7) | async Hooks.resolve (node:internal/modules/esm/hooks:240:24)
+incomplete Error | ERR_LOADER_CHAIN_INCOMPLETE | "\"file:///bad.mjs 'resolve'\" did not call the next hook in its chain and did not explicitly signal a short circuit. If this is intentional, include `shortCircuit: true` in the hook's return." | "Error [ERR_LOADER_CHAIN_INCOMPLETE]: \"file:///bad.mjs 'resolve'\" did not call the next hook in its chain and did not explicitly signal a short circuit. If this is intentional, include `shortCircuit: true` in the hook's return." | Hooks.resolve (node:internal/modules/esm/hooks:248:13)
+short circuit ok null-proto {format: undefined, importAttributes: undefined, url: 'file://TMP/a.mjs'}
+url number TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected a URL string to be returned for the \"url\" from the \"file:///bad.mjs 'resolve'\" hook but got type number (5)." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected a URL string to be returned for the \"url\" from the \"file:///bad.mjs 'resolve'\" hook but got type number (5)." | Hooks.resolve (node:internal/modules/esm/hooks:260:13)
+url invalid TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected a URL string to be returned for the \"url\" from the \"file:///bad.mjs 'resolve'\" hook but got type string ('not a url')." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected a URL string to be returned for the \"url\" from the \"file:///bad.mjs 'resolve'\" hook but got type string ('not a url')." | Hooks.resolve (node:internal/modules/esm/hooks:272:15)
+assertions ok null-proto {format: undefined, importAttributes: {type: 'json'}, url: 'file:///x.mjs'}
+assertions and attributes ok null-proto {format: undefined, importAttributes: {type: 'css'}, url: 'file:///x.mjs'}
+attributes number TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected an object to be returned for the \"importAttributes\" from the \"file:///bad.mjs 'resolve'\" hook but got type number (5)." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected an object to be returned for the \"importAttributes\" from the \"file:///bad.mjs 'resolve'\" hook but got type number (5)." | Hooks.resolve (node:internal/modules/esm/hooks:294:13)
+format number TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected a string to be returned for the \"format\" from the \"file:///bad.mjs 'resolve'\" hook but got type number (5)." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected a string to be returned for the \"format\" from the \"file:///bad.mjs 'resolve'\" hook but got type number (5)." | Hooks.resolve (node:internal/modules/esm/hooks:306:13)
+format null ok null-proto {format: null, importAttributes: undefined, url: 'file:///x.mjs'}
+next then spread ok null-proto {format: 'module', importAttributes: undefined, url: 'file://TMP/a.mjs'}
+throws RangeError |  | "hook boom" | "RangeError: hook boom" | throwHook (esm_hooks.js:234:58) | nextResolve (node:internal/modules/esm/hooks:748:28) | Hooks.resolve (node:internal/modules/esm/hooks:240:30)
+throws sync RangeError |  | "sync boom" | "RangeError: sync boom" | syncThrowHook (esm_hooks.js:235:61) | nextResolve (node:internal/modules/esm/hooks:748:28) | Hooks.resolve (node:internal/modules/esm/hooks:240:30)
+sync result ok null-proto {format: 'module', importAttributes: undefined, url: 'file://TMP/a.mjs'}
+plain result ok null-proto {format: 'module', importAttributes: undefined, url: 'file:///p.mjs'}
+get shortCircuit
+get shortCircuit
+get format
+get url
+get importAttributes
+getters ok null-proto {format: 'module', importAttributes: undefined, url: 'file:///g.mjs'}
+next twice ok null-proto {format: 'json', importAttributes: undefined, url: 'file://TMP/b.json'}
+load next non-string TypeError | ERR_INVALID_ARG_TYPE | "The \"node:internal/modules/esm/load 'load' hook's nextLoad() url\" argument must be an a URL string. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"node:internal/modules/esm/load 'load' hook's nextLoad() url\" argument must be an a URL string. Received type number (5)" | validateArgs (node:internal/modules/esm/hooks:350:15) | nextLoad (node:internal/modules/esm/hooks:737:7) | urlTypeHook (esm_hooks.js:259:85) | nextLoad (node:internal/modules/esm/hooks:748:28) | Hooks.load (node:internal/modules/esm/hooks:385:26)
+load next invalid TypeError | ERR_INVALID_ARG_VALUE | "The argument 'node:internal/modules/esm/load 'load' hook's nextLoad() url' should be a URL string. Received 'nope'" | "TypeError [ERR_INVALID_ARG_VALUE]: The argument 'node:internal/modules/esm/load 'load' hook's nextLoad() url' should be a URL string. Received 'nope'" | validateArgs (node:internal/modules/esm/hooks:361:17) | nextLoad (node:internal/modules/esm/hooks:737:7) | urlValueHook (esm_hooks.js:260:83) | nextLoad (node:internal/modules/esm/hooks:748:28) | Hooks.load (node:internal/modules/esm/hooks:385:26)
+load next bad context TypeError | ERR_INVALID_ARG_TYPE | "The \"node:internal/modules/esm/load 'load' hook's nextLoad() context\" argument must be of type object. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"node:internal/modules/esm/load 'load' hook's nextLoad() context\" argument must be of type object. Received type number (5)" | validateArgs (node:internal/modules/esm/hooks:371:18) | nextLoad (node:internal/modules/esm/hooks:737:7) | loadContextHook (esm_hooks.js:261:90) | nextLoad (node:internal/modules/esm/hooks:748:28) | Hooks.load (node:internal/modules/esm/hooks:385:26)
+load next format TypeError |  | "emitImportAssertionWarning is not a function" | "TypeError: emitImportAssertionWarning is not a function" | defaultLoad (node:internal/modules/esm/load:92:5) | nextLoad (node:internal/modules/esm/hooks:748:28) | nextFormatHook (esm_hooks.js:262:84) | nextLoad (node:internal/modules/esm/hooks:748:28) | Hooks.load (node:internal/modules/esm/hooks:385:26)
+load non-object TypeError | ERR_INVALID_RETURN_VALUE | "Expected an object to be returned from the \"file:///badload.mjs 'load' hook's nextLoad()\" function but got type string ('x')." | "TypeError [ERR_INVALID_RETURN_VALUE]: Expected an object to be returned from the \"file:///badload.mjs 'load' hook's nextLoad()\" function but got type string ('x')." | validateOutput (node:internal/modules/esm/hooks:375:15) | nextLoad (node:internal/modules/esm/hooks:749:7) | async Hooks.load (node:internal/modules/esm/hooks:385:20)
+load incomplete Error | ERR_LOADER_CHAIN_INCOMPLETE | "\"file:///badload.mjs 'load'\" did not call the next hook in its chain and did not explicitly signal a short circuit. If this is intentional, include `shortCircuit: true` in the hook's return." | "Error [ERR_LOADER_CHAIN_INCOMPLETE]: \"file:///badload.mjs 'load'\" did not call the next hook in its chain and did not explicitly signal a short circuit. If this is intentional, include `shortCircuit: true` in the hook's return." | Hooks.load (node:internal/modules/esm/hooks:393:13)
+load short circuit ok null-proto {format: 'module', responseURL: 'file://TMP/a.mjs', source: 'export {}'}
+responseURL ok null-proto {format: 'module', responseURL: 'file:///r.mjs', source: 'export {}'}
+responseURL relative TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected undefined or a fully resolved URL string to be returned for the \"responseURL\" from the \"file:///badload.mjs 'load'\" hook but got type string ('r.mjs')." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected undefined or a fully resolved URL string to be returned for the \"responseURL\" from the \"file:///badload.mjs 'load'\" hook but got type string ('r.mjs')." | Hooks.load (node:internal/modules/esm/hooks:412:13)
+responseURL number TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected undefined or a fully resolved URL string to be returned for the \"responseURL\" from the \"file:///badload.mjs 'load'\" hook but got type number (5)." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected undefined or a fully resolved URL string to be returned for the \"responseURL\" from the \"file:///badload.mjs 'load'\" hook but got type number (5)." | Hooks.load (node:internal/modules/esm/hooks:412:13)
+responseURL unnormalized TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected undefined or a fully resolved URL string to be returned for the \"responseURL\" from the \"file:///badload.mjs 'load'\" hook but got type string ('FILE:///r.mjs')." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected undefined or a fully resolved URL string to be returned for the \"responseURL\" from the \"file:///badload.mjs 'load'\" hook but got type string ('FILE:///r.mjs')." | Hooks.load (node:internal/modules/esm/hooks:412:13)
+responseURL null TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected undefined or a fully resolved URL string to be returned for the \"responseURL\" from the \"file:///badload.mjs 'load'\" hook but got null." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected undefined or a fully resolved URL string to be returned for the \"responseURL\" from the \"file:///badload.mjs 'load'\" hook but got null." | Hooks.load (node:internal/modules/esm/hooks:412:13)
+format undefined RangeError | ERR_UNKNOWN_MODULE_FORMAT | "Unknown module format: undefined for URL file://TMP/a.mjs" | "RangeError [ERR_UNKNOWN_MODULE_FORMAT]: Unknown module format: undefined for URL file://TMP/a.mjs" | Object.throwUnknownModuleFormat (node:internal/modules/esm/load:225:9) | Hooks.load (node:internal/modules/esm/hooks:421:44)
+format null RangeError | ERR_UNKNOWN_MODULE_FORMAT | "Unknown module format: null for URL file://TMP/c.txt" | "RangeError [ERR_UNKNOWN_MODULE_FORMAT]: Unknown module format: null for URL file://TMP/c.txt" | Object.throwUnknownModuleFormat (node:internal/modules/esm/load:225:9) | Hooks.load (node:internal/modules/esm/hooks:421:44)
+format number TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected a string to be returned for the \"format\" from the \"file:///badload.mjs 'load'\" hook but got type number (5)." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected a string to be returned for the \"format\" from the \"file:///badload.mjs 'load'\" hook but got type number (5)." | Hooks.load (node:internal/modules/esm/hooks:425:13)
+format unknown ok null-proto {format: 'weird', responseURL: 'file://TMP/a.mjs', source: 'export {}'}
+source number TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected a string, an ArrayBuffer, or a TypedArray to be returned for the \"source\" from the \"file:///badload.mjs 'load'\" hook but got type number (5)." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected a string, an ArrayBuffer, or a TypedArray to be returned for the \"source\" from the \"file:///badload.mjs 'load'\" hook but got type number (5)." | Hooks.load (node:internal/modules/esm/hooks:439:13)
+source null ok null-proto {format: 'module', responseURL: 'file://TMP/a.mjs', source: null}
+source Uint8Array ok null-proto {format: 'module', responseURL: 'file://TMP/a.mjs', source: [object Uint8Array]("export {}")}
+source ArrayBuffer ok null-proto {format: 'module', responseURL: 'file://TMP/a.mjs', source: [object ArrayBuffer]("export {}")}
+source DataView ok null-proto {format: 'module', responseURL: 'file://TMP/a.mjs', source: [object DataView]("export {}")}
+source SharedArrayBuffer ok null-proto {format: 'module', responseURL: 'file://TMP/a.mjs', source: [object SharedArrayBuffer]("\u0000\u0000")}
+source object TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected a string, an ArrayBuffer, or a TypedArray to be returned for the \"source\" from the \"file:///badload.mjs 'load'\" hook but got an instance of Object." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected a string, an ArrayBuffer, or a TypedArray to be returned for the \"source\" from the \"file:///badload.mjs 'load'\" hook but got an instance of Object." | Hooks.load (node:internal/modules/esm/hooks:439:13)
+load throws TypeError |  | "load boom" | "TypeError: load boom" | loadThrowHook (esm_hooks.js:285:67) | nextLoad (node:internal/modules/esm/hooks:748:28) | Hooks.load (node:internal/modules/esm/hooks:385:26)
+load context format,extra,importAttributes,importAssertions {a: 'b'} 2
+load context TypeError | ERR_IMPORT_ATTRIBUTE_UNSUPPORTED | "Import attribute \"a\" with value \"b\" is not supported" | "TypeError [ERR_IMPORT_ATTRIBUTE_UNSUPPORTED]: Import attribute \"a\" with value \"b\" is not supported" | validateAttributes (node:internal/modules/esm/assert:60:13) | defaultLoad (node:internal/modules/esm/load:129:3) | async nextLoad (node:internal/modules/esm/hooks:748:22) | async nextLoad (node:internal/modules/esm/hooks:748:22) | async Hooks.load (node:internal/modules/esm/hooks:385:20)
+get shortCircuit
+get shortCircuit
+get format
+get source
+get responseURL
+load getters ok null-proto {format: 'module', responseURL: 'file://TMP/a.mjs', source: 'export {}'}
+globalPreload ok undefined
+globalPreload again ok undefined
+globalPreload and initialize ok 'kept'
+null exports TypeError |  | "Cannot destructure property 'globalPreload' of 'object null' as it is null." | "TypeError: Cannot destructure property 'globalPreload' of 'object null' as it is null." | pluckHooks (node:internal/modules/esm/hooks:658:3) | Hooks.addCustomLoader (node:internal/modules/esm/hooks:173:9)
+undefined exports TypeError |  | "Cannot destructure property 'globalPreload' of 'undefined' as it is undefined." | "TypeError: Cannot destructure property 'globalPreload' of 'undefined' as it is undefined." | pluckHooks (node:internal/modules/esm/hooks:658:3) | Hooks.addCustomLoader (node:internal/modules/esm/hooks:173:9)
+primitive exports ok undefined
+get globalPreload
+get initialize
+get resolve
+get load
+getter order ok undefined
+initialize promise ok 'data'
+initialize throws Error |  | "init boom" | "Error: init boom" | initializeThrowHook (esm_hooks.js:319:56) | Hooks.addCustomLoader (node:internal/modules/esm/hooks:183:24)
+initialize non-function TypeError |  | "initialize is not a function" | "TypeError: initialize is not a function" | Hooks.addCustomLoader (node:internal/modules/esm/hooks:183:24)
+falsy hooks ok undefined
+non-function resolve TypeError |  | "hook is not a function" | "TypeError: hook is not a function" | nextResolve (node:internal/modules/esm/hooks:748:28) | Hooks.resolve (node:internal/modules/esm/hooks:240:30)
+url toString
+url toString
+url object TypeError | ERR_INVALID_RETURN_VALUE | "Expected an object to be returned from the \"file:///obj.mjs 'resolve' hook's nextResolve()\" function but got type number (5)." | "TypeError [ERR_INVALID_RETURN_VALUE]: Expected an object to be returned from the \"file:///obj.mjs 'resolve' hook's nextResolve()\" function but got type number (5)." | validateOutput (node:internal/modules/esm/hooks:230:15) | nextResolve (node:internal/modules/esm/hooks:749:7) | async Hooks.resolve (node:internal/modules/esm/hooks:240:24)
+loader initialize {"n":1}
+register ok undefined
+loader resolve virtual:x
+registered resolve ok null-proto {format: undefined, importAttributes: undefined, url: 'file:///virtual/x.mjs'}
+loader resolve ./a.mjs
+registered resolve through ok null-proto {format: 'module', importAttributes: undefined, url: 'file://TMP/a.mjs'}
+loader load file:///virtual/x.mjs
+registered load ok null-proto {format: 'module', responseURL: 'file:///virtual/x.mjs', source: 'export default 7'}
+loader initialize undefined
+register relative ok undefined
+register missing Error | ERR_MODULE_NOT_FOUND | "Cannot find module 'TMP/none.mjs' imported from TMP/main.mjs" | "Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'TMP/none.mjs' imported from TMP/main.mjs" | finalizeResolution (node:internal/modules/esm/resolve:275:11) | moduleResolve (node:internal/modules/esm/resolve:860:10) | defaultResolve (node:internal/modules/esm/resolve:984:11) | ModuleLoader.defaultResolve (node:internal/modules/esm/loader:780:12) | #cachedDefaultResolve (node:internal/modules/esm/loader:704:25) | ModuleLoader.resolve (node:internal/modules/esm/loader:687:38) | ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:305:38) | onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:643:36) | TracingChannel.tracePromise (node:diagnostics_channel:344:14) | ModuleLoader.import (node:internal/modules/esm/loader:642:21) | Hooks.register (node:internal/modules/esm/hooks:152:34)
+register internal ok undefined
+register internal missing TypeError |  | "Missing internal module 'internal/nope'" | "TypeError: Missing internal module 'internal/nope'" | requireBuiltin (node:internal/bootstrap/realm:433:19) | Hooks.register (node:internal/modules/esm/hooks:151:7)
+addHook 3 file://TMP/loader.mjs initialize,load,resolve 3
+register own addCustomLoader ok undefined
+register no addCustomLoader TypeError |  | "this.addCustomLoader is not a function" | "TypeError: this.addCustomLoader is not a function" | Object.register (node:internal/modules/esm/hooks:157:16)
+waitForWorker brand TypeError |  | "Cannot read private member #isReady from an object whose class did not declare it" | "TypeError: Cannot read private member #isReady from an object whose class did not declare it" | Object.waitForWorker (node:internal/modules/esm/hooks:520:15)
+makeSyncRequest brand TypeError |  | "this.waitForWorker is not a function" | "TypeError: this.waitForWorker is not a function" | Object.makeSyncRequest (node:internal/modules/esm/hooks:599:10)
+makeAsyncRequest brand TypeError |  | "this.waitForWorker is not a function" | "TypeError: this.waitForWorker is not a function" | Object.makeAsyncRequest (node:internal/modules/esm/hooks:544:10)
+importMetaInitialize brand TypeError |  | "Cannot read private member #importMetaInitializer from an object whose class did not declare it" | "TypeError: Cannot read private member #importMetaInitializer from an object whose class did not declare it" | Object.importMetaInitialize (node:internal/modules/esm/hooks:644:10)
+Hooks resolve brand TypeError |  | "Cannot read private member #chains from an object whose class did not declare it" | "TypeError: Cannot read private member #chains from an object whose class did not declare it" | Object.resolve (node:internal/modules/esm/hooks:206:24)
+Hooks load brand TypeError |  | "Cannot read private member #chains from an object whose class did not declare it" | "TypeError: Cannot read private member #chains from an object whose class did not declare it" | Object.load (node:internal/modules/esm/hooks:337:24)
+Hooks addCustomLoader brand TypeError |  | "Cannot read private member #chains from an object whose class did not declare it" | "TypeError: Cannot read private member #chains from an object whose class did not declare it" | Object.addCustomLoader (node:internal/modules/esm/hooks:176:25)
+Hooks addCustomLoader brand no hooks ok undefined
+Hooks importMetaInitialize any ok 'url'
+warning ExperimentalWarning undefined "Use `importAttributes` instead of `importAssertions`" | emitImportAssertionWarning (node:internal/modules/esm/hooks:74:13) | Object.get (node:internal/modules/esm/hooks:83:7) | resolveHook (esm_hooks.js:158:48) | nextResolve (node:internal/modules/esm/hooks:748:28) | Hooks.resolve (node:internal/modules/esm/hooks:240:30)
+warning UnsupportedWarning undefined "`globalPreload` has been removed; use `initialize` instead." | pluckHooks (node:internal/modules/esm/hooks:675:13) | Hooks.addCustomLoader (node:internal/modules/esm/hooks:173:9)
