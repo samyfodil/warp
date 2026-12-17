@@ -207,10 +207,6 @@ type awaited struct {
 // throwAt is the async function resumed and throwing at s, called with this.
 func throwAt(s fsite, this js.Value) awaited { return awaited{site: s, this: this, thrown: true} }
 
-// lastAwait is the async function at its await at s, called with no receiver, whose promise no
-// async function awaits (handleFdClose's then): an async trace ends there.
-func (a *api) lastAwait(s fsite) awaited { return awaited{site: s, promise: a.fh.unawaited} }
-
 // rejectAwaited rejects p with e, its binding's failure, as node's async functions do, chain the
 // functions awaiting it from the innermost, each awaiting the next's promise, the outermost's being p:
 // e rejects the binding's promise, handleErrorFromBinding recaptures its stack in its job (an async

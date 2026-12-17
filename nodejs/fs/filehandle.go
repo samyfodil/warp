@@ -48,7 +48,6 @@ type fhState struct {
 
 	handleErrorFromBinding js.Value
 	rejectWith             js.Value // (p, e) rejecting p with e
-	unawaited              js.Value // a pending promise nothing reacts to, where an async trace ends
 }
 
 // promiseStatic is Promise[method](v).

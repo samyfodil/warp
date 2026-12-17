@@ -287,3 +287,12 @@ EACCES -13 open EACCES: permission denied, open '<f>'`
 // FileHandle.readableWebStream: the file as a byte stream, the handle's states, the options check,
 // a close or a cancel while streaming, and a read the program replaced.
 func TestReadableWebStream(t *testing.T) { check(t, "testdata/webstream.js") }
+
+// An async trace past readFile's and writeFile's last await goes on to what awaits them. It fails a
+// write on /dev/full and an fsync on /dev/null, which only Linux has as it needs them.
+func TestFramesFdClose(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("needs /dev/full, and an fsync of /dev/null that fails")
+	}
+	check(t, "testdata/frames_fdclose.js")
+}
