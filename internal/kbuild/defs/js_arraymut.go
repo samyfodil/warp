@@ -498,41 +498,75 @@ func arrayFill(b *kbuild.B) {
 	b.Answer(r.Kind, r.Payload)
 }
 
-// arrayReverse is reverse(): each pair of indexes from the ends in swaps its slots when both are
-// plain elements of a dense array, else CallArraySwap makes the pair's HasProperty, Get, Set and
-// DeletePropertyOrThrow steps.
+// arrayReverse is reverse(): a dense array whose slots are all plain elements swaps each pair of
+// indexes from the ends in place; any other receiver swaps a pair of plain elements in place and
+// makes any other pair's HasProperty, Get, Set and DeletePropertyOrThrow steps by CallArraySwap. A
+// run swaps pairs only where the run made again resumes after them, as a swap made twice undoes
+// itself: a run from machine code takes the in-place path of at most pollChunk elements, the one
+// that never polls, or declines before it swaps (V8 takes its fast path or its generic one before
+// the first step too).
 func arrayReverse(b *kbuild.B) {
 	obj := arrThis(b)
 	st := arrLength(b, obj, arrNever(b))
 	length := st.length
 	lo := b.Var(b.Const(0))
 	b.If(b.Eq(st.phase, b.Const(arrSwap)), func() { lo.Set(b.Add(st.idx, b.Const(1))) })
+	b.If(b.Eq(st.phase, b.Const(arrPolled)), func() { lo.Set(st.idx) })
+	from := b.Var(lo.Get())
 	v := newArrView(b, obj)
+	swap := func(i, j kbuild.V) {
+		e := v.elems.Get()
+		b.IfElse(v.stride8(), func() {
+			p, q := b.Add(e, b.Shl(i, 3)), b.Add(e, b.Shl(j, 3))
+			x, y := b.Load64(p, elemCellBase+8), b.Load64(q, elemCellBase+8)
+			b.Store64(p, elemCellBase+8, y)
+			b.Store64(q, elemCellBase+8, x)
+		}, func() {
+			p, q := b.Add(e, b.Shl(i, 4)), b.Add(e, b.Shl(j, 4))
+			xk, xp := b.Load64(p, elemCellBase), b.Load64(p, elemCellBase+8)
+			yk, yp := b.Load64(q, elemCellBase), b.Load64(q, elemCellBase+8)
+			b.Store64(p, elemCellBase, yk)
+			b.Store64(p, elemCellBase+8, yp)
+			b.Store64(q, elemCellBase, xk)
+			b.Store64(q, elemCellBase+8, xp)
+		})
+	}
+	// pollAt polls every pollChunk pairs past the first a run swaps, the run made again resuming at
+	// the pair it stopped at.
+	pollAt := func(i kbuild.V) {
+		b.If(b.And2(b.Zero(b.And(i, b.Const(pollChunk-1))), b.Ne(i, from.Get())), func() {
+			b.PollAt(arrStateWord(b, i, arrPolled), length)
+		})
+	}
+	b.If(b.NonZero(v.elems.Get()), func() {
+		e := v.elems.Get()
+		// A run resumed after callbacks works with the length read before them.
+		within := b.And2(b.LeU(length, b.Load32(e, cellBody+value.ElemLengthOff)), b.LeU(length, b.Load32(e, cellBody+value.ElemCapOff)))
+		b.If(within, func() {
+			b.If(b.NonZero(arrPlainRun(b, v, length)), func() {
+				b.If(b.And2(b.NotC(b.InGo()), b.GtU(length, b.Const(pollChunk))), b.Decline)
+				b.Loop(func(l *kbuild.Loop) {
+					hi := b.Sub(b.Sub(length, b.Const(1)), lo.Get())
+					b.If(b.Ge(lo.Get(), hi), l.Break)
+					pollAt(lo.Get())
+					swap(lo.Get(), hi)
+					lo.Set(b.Add(lo.Get(), b.Const(1)))
+				})
+				r := b.Recv()
+				b.Answer(r.Kind, r.Payload)
+			})
+		})
+	})
+	b.If(b.NotC(b.InGo()), b.Decline)
 	s1, s2 := newArrSlot(b), newArrSlot(b)
 	b.Loop(func(l *kbuild.Loop) {
 		hi := b.Sub(b.Sub(length, b.Const(1)), lo.Get())
 		b.If(b.Ge(lo.Get(), hi), l.Break)
-		b.Poll()
+		pollAt(lo.Get())
 		v.load(s1, lo.Get())
 		v.load(s2, hi)
 		both := b.And2(b.And2(b.NonZero(s1.ok.Get()), b.NonZero(s1.present.Get())), b.And2(b.NonZero(s2.ok.Get()), b.NonZero(s2.present.Get())))
-		b.IfElse(both, func() {
-			e := v.elems.Get()
-			b.IfElse(v.stride8(), func() {
-				p, q := b.Add(e, b.Shl(lo.Get(), 3)), b.Add(e, b.Shl(hi, 3))
-				x, y := b.Load64(p, elemCellBase+8), b.Load64(q, elemCellBase+8)
-				b.Store64(p, elemCellBase+8, y)
-				b.Store64(q, elemCellBase+8, x)
-			}, func() {
-				p, q := b.Add(e, b.Shl(lo.Get(), 4)), b.Add(e, b.Shl(hi, 4))
-				xk, xp := b.Load64(p, elemCellBase), b.Load64(p, elemCellBase+8)
-				yk, yp := b.Load64(q, elemCellBase), b.Load64(q, elemCellBase+8)
-				b.Store64(p, elemCellBase, yk)
-				b.Store64(p, elemCellBase+8, yp)
-				b.Store64(q, elemCellBase, xk)
-				b.Store64(q, elemCellBase+8, xp)
-			})
-		}, func() {
+		b.IfElse(both, func() { swap(lo.Get(), hi) }, func() {
 			b.Callback(coreout.CallArraySwap, arrStateWord(b, lo.Get(), arrSwap), length, arrUndefined(b),
 				kbuild.Pair{Kind: hi, Payload: lo.Get()})
 		})

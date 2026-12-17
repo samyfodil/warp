@@ -271,3 +271,51 @@ for (var i = 0; i < n; i++) b[i] = i & 255`); err != nil {
 		}
 	}
 }
+
+// TestJSArrayReverseFromMachineCode runs Array.prototype.reverse's kernel as compiled code does. A
+// swap made twice undoes itself, and compiled code runs a declined call again from the Go entry's
+// start: an array the kernel needs a callback for (a hole, test262's S15.4.4.8_A1_T2), or one past
+// a poll's chunk with an interrupt requested, declines before it swaps; a dense one of plain
+// elements short of a chunk is answered, reversed, interrupt or not.
+//
+// Ablate: the kernel's swaps in place for any pair of plain elements in a run from machine code
+// (holey fails: h[0] is "-1", the first pair swapped before the decline).
+func TestJSArrayReverseFromMachineCode(t *testing.T) {
+	vm := New(mem.New(64<<20, 1<<16))
+	if err := vm.InstallBuiltins(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := vm.EvalScript(`var h = []; h[0] = true; h[2] = Infinity; h[4] = undefined; h[5] = undefined; h[8] = "NaN"; h[9] = "-1"
+var long = []; for (var i = 0; i < (1 << 16) + 5; i++) long.push(i)
+var short = [1, "b", 3.5, {}, null]`); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, array, check  string
+		interrupt, declines bool
+	}{
+		{"holey", "h", `h[0] === true && h[2] === Infinity && h[8] === "NaN" && h[9] === "-1" && !(1 in h) && h.length === 10`, false, true},
+		{"long", "long", `long.every((v, i) => v === i)`, true, true},
+		{"short", "short", `short[0] === null && short[2] === 3.5 && short[4] === 1 && short.length === 5`, true, false},
+	} {
+		a, err := vm.EvalScript(c.array)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.interrupt {
+			vm.mem.WriteUint32(mem.HdrInterrupt, 1)
+		}
+		region := []value.Value{a, value.Undefined}
+		declined := jitcore.Call(jitcore.GenArrayReverse, vm.mem.Bytes(), region, 0)
+		out := vm.mem.ReadUint64(mem.HdrCoreOut)
+		vm.mem.WriteUint64(mem.HdrCoreOut, 0)
+		vm.mem.WriteUint32(mem.HdrInterrupt, 0)
+		vm.mem.CloseRoom()
+		if declined != c.declines || declined && out != uint64(coreout.OutNone) {
+			t.Errorf("%s: declined %v with outcome %#x, want %v", c.name, declined, out, c.declines)
+		}
+		if ok, err := vm.EvalScript(c.check); err != nil || ok != value.True {
+			t.Errorf("%s: wrong elements after the run (%v, %v)", c.name, ok, err)
+		}
+	}
+}
