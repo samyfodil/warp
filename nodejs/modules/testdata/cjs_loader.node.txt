@@ -130,7 +130,7 @@ Require stack:
 - <cwd>/cjs_loader.js | Module._resolveFilename (node:internal/modules/cjs/loader:1405:15) | require.resolve (node:internal/modules/helpers:145:19)
 cached a "<tmp>/proj/a.js" true "<tmp>/proj/a.js" true ["<tmp>/proj/node_modules", "<tmp>/node_modules"] ["id", "path", "exports", "filename", "loaded", "children", "paths"]
 reloaded a true 2
-path cache <tmp>/proj/requirer.js| ; <tmp>/proj/a.js| ; <tmp>/proj/a| ; <tmp>/proj/b.json| ; <tmp>/proj/bad.json| ; ./main|<tmp>/proj ; ./index|<tmp>/proj ; ./index/|<tmp>/proj ; ./badmain|<tmp>/proj ; ./throws|<tmp>/proj ; ./syntax|<tmp>/proj ; ./circ1|<tmp>/proj ; ./circ2|<tmp>/proj ; plain|<tmp>/proj/node_modules|<tmp>/node_modules|/tmp/node_modules|/node_modules|<home>/.node_modules|<home>/.node_libraries|<prefix>/lib/node ; <tmp>/proj/self/user.js| ; selfpkg/x|<tmp>/proj/self/node_modules|<tmp>/proj/node_modules|<tmp>/node_modules|/tmp/node_modules|/node_modules|<home>/.node_modules|<home>/.node_libraries|<prefix>/lib/node ; <tmp>/proj/self/missing.js|
+path cache <tmp>/proj/requirer.js| ; <tmp>/proj/a.js| ; <tmp>/proj/a| ; <tmp>/proj/b.json| ; <tmp>/proj/bad.json| ; ./main|<tmp>/proj ; ./index|<tmp>/proj ; ./index/|<tmp>/proj ; ./badmain|<tmp>/proj ; ./throws|<tmp>/proj ; ./syntax|<tmp>/proj ; ./circ1|<tmp>/proj ; ./circ2|<tmp>/proj ; plain|<tmp>/proj/node_modules|<tmp>/node_modules ; <tmp>/proj/self/user.js| ; selfpkg/x|<tmp>/proj/self/node_modules|<tmp>/proj/node_modules|<tmp>/node_modules ; <tmp>/proj/self/missing.js|
 require multi-dot ext ok "custom a.test.js"
 require txt ok "text body"
 require txt bare ok "custom a.test.js"

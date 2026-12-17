@@ -15,9 +15,11 @@ process.on('exit', () => fs.rmSync(TMP, { recursive: true, force: true }));
 const home = process.env[win ? 'USERPROFILE' : 'HOME'];
 const prefix = win ? path.resolve(process.execPath, '..') : path.resolve(process.execPath, '..', '..');
 const cwd = process.cwd();
+// TMP's URL and, on Windows, its namespaced form name it too.
+const tmpForms = [[require('url').pathToFileURL(TMP).href, 'file://<tmp>'], [path.toNamespacedPath(TMP), '<tmp>'], [TMP, '<tmp>']];
 const clean = (v) => {
   let s = String(v);
-  for (const [from, to] of [[TMP, '<tmp>'], [cwd, '<cwd>'], [prefix, '<prefix>'], [home, '<home>']]) s = s.split(from).join(to);
+  for (const [from, to] of [...tmpForms, [cwd, '<cwd>'], [prefix, '<prefix>'], [home, '<home>']]) s = s.split(from).join(to);
   return win ? s.replace(/\\/g, '/').replace(/^[A-Z]:/, '').replace(/([ ,\[:'"(])[A-Z]:\//g, '$1/') : s;
 };
 const v8Name = (l) => l.replace(/^Function\.(?=\S+ \(node:internal\/modules\/cjs\/loader:)/, 'Module.')
@@ -171,7 +173,9 @@ t('require dot', () => require.resolve('.'));
   delete require.cache[path.join(dir, 'a.js')];
   print('reloaded a', require(path.join(dir, 'a.js')) !== m.exports, module.children.filter((c) => c.id.endsWith('a.js')).length);
 }
-print('path cache', Object.keys(Module._pathCache).filter((k) => k.includes('proj')).map((k) => clean(k.replace(/\x00/g, '|'))).join(' ; '));
+// A key's lookup paths past the fixture's tree, TMP's ancestors' and the global ones, differ by machine.
+const inTmp = (p) => !path.isAbsolute(p) || p.startsWith(TMP);
+print('path cache', Object.keys(Module._pathCache).filter((k) => k.includes('proj')).map((k) => clean(k.split('\x00').filter(inTmp).join('|'))).join(' ; '));
 
 // extensions
 Module._extensions['.test.js'] = (m, filename) => { m.exports = `custom ${path.basename(filename)}`; };
