@@ -10,7 +10,11 @@ const resolve = globalThis.esmResolve ?? require('internal/modules/esm/resolve')
 Error.stackTraceLimit = 50;
 const dir = fs.realpathSync(TMP);
 const base = pathToFileURL(dir).href;
-const clean = (s) => String(s).replaceAll(base, 'file://TMP').replaceAll(JSON.stringify(dir).slice(1, -1), 'TMP').replaceAll(dir, 'TMP');
+// clean names the directory TMP in each of its spellings: its file URL, the URL's pathname (/C:/... on
+// Windows), JSON-quoted and plain, in any case (on Windows a raw path parses as a c: URL).
+const spellings = [[base, 'file://TMP'], [new URL(base).pathname, 'TMP'], [JSON.stringify(dir).slice(1, -1), 'TMP'],
+  [dir, 'TMP']].map(([s, to]) => [new RegExp(s.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'), 'gi'), to]);
+const clean = (s) => spellings.reduce((acc, [re, to]) => acc.replace(re, to), String(s));
 // The V8 of node 23 names a method call on a function "Function" (at Function._load); V8 14, whose
 // stack traces warp's engine has, names it by the function's name (at Module._load).
 const v8Name = (l) => l.replace(/^Function\.(?=_\w+ \(node:internal\/modules\/cjs\/loader:)/, 'Module.');

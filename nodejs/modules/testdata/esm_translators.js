@@ -12,7 +12,7 @@ const CJSModule = cjs.Module;
 Error.stackTraceLimit = 50;
 const dir = fs.realpathSync(TMP);
 const base = pathToFileURL(dir).href;
-const clean = (s) => String(s).replaceAll(base, 'file://TMP').replaceAll(dir, 'TMP');
+const clean = (s) => String(s).replaceAll(base, 'file://TMP').replaceAll(JSON.stringify(dir).slice(1, -1), 'TMP').replaceAll(dir, 'TMP');
 // The V8 of node 23 names a method call on a function "Function" (at Function._load); V8 14, whose
 // stack traces warp's engine has, names it by the function's name (at Module._load).
 const v8Name = (l) => l.replace(/^Function\.(?=_\w+ \(node:internal\/modules\/cjs\/loader:)/, 'Module.')

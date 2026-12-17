@@ -17,7 +17,7 @@ const frames = (e) => {
   }
   return out.join(' | ');
 };
-const clean = (s) => String(s).replaceAll(pathToFileURL(dir).href, 'file://TMP').replaceAll(dir, 'TMP');
+const clean = (s) => String(s).replaceAll(pathToFileURL(dir).href, 'file://TMP').replaceAll(JSON.stringify(dir).slice(1, -1), 'TMP').replaceAll(dir, 'TMP');
 const describe = (e) => clean([e?.name, e?.code, JSON.stringify(e?.message),
   JSON.stringify(String(e?.stack).split('\n    at ')[0]), frames(e)].join(' | '));
 const show = (v) => {
