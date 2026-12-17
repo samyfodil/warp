@@ -11,12 +11,12 @@ import (
 	"github.com/samyfodil/warp/internal/parser"
 )
 
-// linkBenchFiles are four of node's lib modules, real code of the kind a server loads (net.js:
-// node's lib/net.js, kept as compiler testdata since warp's net is Go).
+// linkBenchFiles are four of node's lib modules, real code of the kind a server loads, kept as
+// compiler testdata since warp's are Go.
 var linkBenchFiles = []string{
-	"../../nodejs/internal/builtin/lib/internal/util/inspect.js",
-	"../../nodejs/internal/builtin/lib/internal/errors.js",
-	"../../nodejs/internal/builtin/lib/internal/modules/cjs/loader.js",
+	"../compiler/testdata/inspect.js",
+	"../compiler/testdata/errors.js",
+	"../compiler/testdata/loader.js",
 	"../compiler/testdata/net.js",
 }
 
