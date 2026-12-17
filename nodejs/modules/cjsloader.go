@@ -493,8 +493,8 @@ func (l *cjsMod) statics() error {
 // experimentalSet is the setter of Module._stat or Module._readPackage: the experimental warning,
 // then the new value.
 func (l *cjsMod) experimentalSet(feature string, line int, dst *js.Value, c js.FunctionCall) (js.Value, error) {
-	return js.Value{}, l.f.method("set", line-1, 3, c.This, js.Value{}, func() error {
-		l.f.at("set", line, 5)
+	return js.Value{}, l.f.Method("set", line-1, 3, c.This, js.Value{}, func() error {
+		l.f.At("set", line, 5)
 		if _, err := l.r.Call(l.emitExperimentalWarning, js.Value{}, l.str(feature)); err != nil {
 			return err
 		}
@@ -536,7 +536,7 @@ func (l *cjsMod) wrappers() error {
 	}{{"set", 4, 359, reflectSet}, {"defineProperty", 3, 364, define}} {
 		trap, err := r.NewScopedMethod(t.name, t.length, func(c js.FunctionCall) (js.Value, error) {
 			var out js.Value
-			err := l.f.method(t.name, t.line, 12, c.This, js.Value{}, func() (err error) {
+			err := l.f.Method(t.name, t.line, 12, c.This, js.Value{}, func() (err error) {
 				l.patched = true
 				out, err = r.Call(t.fn, js.Value{}, c.Arguments...)
 				return err
@@ -583,12 +583,12 @@ func (l *cjsMod) wrappers() error {
 // wrapCall is the first Module.wrap(script): Module.wrapper[0] + script + Module.wrapper[1].
 func (l *cjsMod) wrapCall(c js.FunctionCall) (js.Value, error) {
 	var out js.Value
-	err := l.f.method("wrap", 346, 17, c.This, js.Value{}, func() error {
+	err := l.f.Method("wrap", 346, 17, c.This, js.Value{}, func() error {
 		w, err := l.module.Get("wrapper")
 		if err != nil {
 			return err
 		}
-		l.f.at("wrap", 346, 24)
+		l.f.At("wrap", 346, 24)
 		head, err := goutil.Get(l.r, w, l.num(0))
 		if err != nil {
 			return err
@@ -596,11 +596,11 @@ func (l *cjsMod) wrapCall(c js.FunctionCall) (js.Value, error) {
 		if out, err = goutil.Add(l.r, head, c.Argument(0)); err != nil {
 			return err
 		}
-		l.f.at("wrap", 346, 46)
+		l.f.At("wrap", 346, 46)
 		if w, err = l.module.Get("wrapper"); err != nil {
 			return err
 		}
-		l.f.at("wrap", 346, 53)
+		l.f.At("wrap", 346, 53)
 		tail, err := goutil.Get(l.r, w, l.num(1))
 		if err != nil {
 			return err
@@ -617,7 +617,7 @@ func (l *cjsMod) parentAccessor() error {
 	r := l.r
 	get, err := goutil.ScopedFunction(r, "getModuleParent", 0, func(c js.FunctionCall) (js.Value, error) {
 		var out js.Value
-		err := l.f.method("getModuleParent", 401, 14, c.This, js.Value{}, func() (err error) {
+		err := l.f.Method("getModuleParent", 401, 14, c.This, js.Value{}, func() (err error) {
 			out, err = goutil.Get(r, c.This, l.kModuleParent)
 			return err
 		})
@@ -627,7 +627,7 @@ func (l *cjsMod) parentAccessor() error {
 		return err
 	}
 	set, err := goutil.ScopedFunction(r, "setModuleParent", 1, func(c js.FunctionCall) (js.Value, error) {
-		return js.Value{}, l.f.method("setModuleParent", 410, 23, c.This, js.Value{}, func() error {
+		return js.Value{}, l.f.Method("setModuleParent", 410, 23, c.This, js.Value{}, func() error {
 			return goutil.Set(r, c.This, l.kModuleParent, c.Argument(0))
 		})
 	})
@@ -651,9 +651,9 @@ func (l *cjsMod) moduleCall(c js.FunctionCall) (js.Value, error) {
 	r := l.r
 	this := c.This
 	construct := !c.NewTarget.IsUndefined()
-	at := l.f.at
+	at := l.f.At
 	if construct {
-		at = l.f.constructAt
+		at = l.f.ConstructAt
 	}
 	body := func() error {
 		id := c.Argument(0)
@@ -708,9 +708,9 @@ func (l *cjsMod) moduleCall(c js.FunctionCall) (js.Value, error) {
 		return l.set(this, l.kChildren, children)
 	}
 	if construct {
-		return js.Value{}, l.f.construct("Module", 318, 11, this, body)
+		return js.Value{}, l.f.Construct("Module", 318, 11, this, body)
 	}
-	return js.Value{}, l.f.method("Module", 318, 11, this, l.module, body)
+	return js.Value{}, l.f.Method("Module", 318, 11, this, l.module, body)
 }
 
 // newModule is new Module(id, parent).
@@ -728,12 +728,12 @@ func (l *cjsMod) initializeCJS(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 442, 39)
+		l.f.At(fn, 442, 39)
 		if err := l.module.Set("builtinModules", modules); err != nil {
 			return js.Value{}, err
 		}
 		if on, _ := builtin.OptionValue("--experimental-quic").(bool); !on {
-			l.f.at(fn, 444, 23)
+			l.f.At(fn, 444, 23)
 			notQuic, err := r.NewScopedFunction("", func(c js.FunctionCall) (js.Value, error) {
 				return l.bool(c.Argument(0).String() != "node:quic" || !c.Argument(0).IsString()), nil
 			})
@@ -744,15 +744,15 @@ func (l *cjsMod) initializeCJS(c js.FunctionCall) (js.Value, error) {
 				return js.Value{}, err
 			}
 		}
-		l.f.at(fn, 446, 27)
+		l.f.At(fn, 446, 27)
 		if modules, err = l.primordial("ObjectFreeze", modules); err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 446, 25)
+		l.f.At(fn, 446, 25)
 		if err := l.module.Set("builtinModules", modules); err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 448, 3)
+		l.f.At(fn, 448, 3)
 		if _, err := r.Call(l.initCjsConditions, js.Value{}); err != nil {
 			return js.Value{}, err
 		}
@@ -760,33 +760,33 @@ func (l *cjsMod) initializeCJS(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 450, 8)
+		l.f.At(fn, 450, 8)
 		embedder, err := l.method(options, "getEmbedderOptions")
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 450, 29)
+		l.f.At(fn, 450, 29)
 		noGlobal, err := goutil.Get(r, embedder, l.str("noGlobalSearchPaths"))
 		if err != nil {
 			return js.Value{}, err
 		}
 		if !noGlobal.ToBoolean() {
-			l.f.at(fn, 451, 12)
+			l.f.At(fn, 451, 12)
 			if _, err := l.method(l.module, "_initPaths"); err != nil {
 				return js.Value{}, err
 			}
 		}
-		l.f.at(fn, 456, 5)
+		l.f.At(fn, 456, 5)
 		runMain, err := builtin.Require(r, "internal/modules/run_main")
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 456, 42)
+		l.f.At(fn, 456, 42)
 		entry, err := runMain.Get("executeUserEntryPoint")
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 455, 18)
+		l.f.At(fn, 455, 18)
 		if err := l.module.Set("runMain", entry); err != nil {
 			return js.Value{}, err
 		}
@@ -805,7 +805,7 @@ func (l *cjsMod) initializeCJS(c js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			l.f.at(fn, e.line, e.col)
+			l.f.At(fn, e.line, e.col)
 			if err := goutil.Set(r, exts, l.str(e.ext), e.fn); err != nil {
 				return js.Value{}, err
 			}
@@ -829,23 +829,23 @@ func (l *cjsMod) createRequire(c js.FunctionCall) (js.Value, error) {
 		var filepath string
 		switch {
 		case isURL.ToBoolean() || filename.IsString() && !l.m.path.IsAbsolute(filename.String()):
-			l.f.at(fn, 1964, 18)
+			l.f.At(fn, 1964, 18)
 			p, err := r.Call(l.fileURLToPath, js.Value{}, filename)
 			if err != nil {
 				if _, ok := thrown(err); !ok {
 					return js.Value{}, err
 				}
-				l.f.at(fn, 1966, 13)
+				l.f.At(fn, 1966, 13)
 				return js.Value{}, nerrors.ThrowNew(r, "", "ERR_INVALID_ARG_VALUE", "filename", filename, reason)
 			}
 			filepath = p.String()
 		case !filename.IsString():
-			l.f.at(fn, 1970, 11)
+			l.f.At(fn, 1970, 11)
 			return js.Value{}, nerrors.ThrowNew(r, "", "ERR_INVALID_ARG_VALUE", "filename", filename, reason)
 		default:
 			filepath = filename.String()
 		}
-		l.f.at(fn, 1974, 10)
+		l.f.At(fn, 1974, 10)
 		return l.createRequireFromPath(filepath)
 	})
 }
@@ -863,7 +863,7 @@ func (l *cjsMod) createRequireFromPath(filename string) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 1943, 14)
+		l.f.At(fn, 1943, 14)
 		if err := m.SetProp(l.kFilename, p); err != nil {
 			return js.Value{}, err
 		}
@@ -871,16 +871,16 @@ func (l *cjsMod) createRequireFromPath(filename string) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 1945, 20)
+		l.f.At(fn, 1945, 20)
 		paths, err := l.method(l.module, "_nodeModulePaths", dir)
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 1945, 11)
+		l.f.At(fn, 1945, 11)
 		if err := m.SetProp(l.kPaths, paths); err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 1946, 10)
+		l.f.At(fn, 1946, 10)
 		return l.r.Call(l.makeRequireFunction, js.Value{}, m, l.m.null)
 	})
 }
@@ -894,7 +894,7 @@ func (l *cjsMod) initPaths(c js.FunctionCall) (js.Value, error) {
 		var home, nodePath js.Value
 		var err error
 		if isWindows {
-			l.f.at(fn, 1998, 39)
+			l.f.At(fn, 1998, 39)
 			env, err := l.process.Get("env")
 			if err != nil {
 				return js.Value{}, err
@@ -902,7 +902,7 @@ func (l *cjsMod) initPaths(c js.FunctionCall) (js.Value, error) {
 			if home, err = goutil.Get(r, env, l.str("USERPROFILE")); err != nil {
 				return js.Value{}, err
 			}
-			l.f.at(fn, 1999, 40)
+			l.f.At(fn, 1999, 40)
 			if env, err = l.process.Get("env"); err != nil {
 				return js.Value{}, err
 			}
@@ -913,7 +913,7 @@ func (l *cjsMod) initPaths(c js.FunctionCall) (js.Value, error) {
 			if home, err = r.Call(l.safeGetenv, js.Value{}, l.str("HOME")); err != nil {
 				return js.Value{}, err
 			}
-			l.f.at(fn, 1999, 56)
+			l.f.At(fn, 1999, 56)
 			if nodePath, err = r.Call(l.safeGetenv, js.Value{}, l.str("NODE_PATH")); err != nil {
 				return js.Value{}, err
 			}
@@ -924,10 +924,10 @@ func (l *cjsMod) initPaths(c js.FunctionCall) (js.Value, error) {
 		}
 		var prefix string
 		if isWindows {
-			l.f.at(fn, 2004, 10)
+			l.f.At(fn, 2004, 10)
 			prefix, err = l.m.path.ResolveValue(l.path, execPath, "..")
 		} else {
-			l.f.at(fn, 2005, 10)
+			l.f.At(fn, 2005, 10)
 			prefix, err = l.m.path.ResolveValue(l.path, execPath, "..", "..")
 		}
 		if err != nil {
@@ -940,7 +940,7 @@ func (l *cjsMod) initPaths(c js.FunctionCall) (js.Value, error) {
 		paths := []js.Value{l.str(lib)}
 		if home.ToBoolean() {
 			for i, d := range []string{".node_libraries", ".node_modules"} {
-				l.f.at(fn, 2010+i, 39)
+				l.f.At(fn, 2010+i, 39)
 				p, err := l.m.path.ResolveValue(l.path, home, d)
 				if err != nil {
 					return js.Value{}, err
@@ -949,7 +949,7 @@ func (l *cjsMod) initPaths(c js.FunctionCall) (js.Value, error) {
 			}
 		}
 		if nodePath.ToBoolean() {
-			l.f.at(fn, 2016, 7)
+			l.f.At(fn, 2016, 7)
 			delimiter, err := l.path.Get("delimiter")
 			if err != nil {
 				return js.Value{}, err
@@ -983,7 +983,7 @@ func (l *cjsMod) initPaths(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 2024, 22)
+		l.f.At(fn, 2024, 22)
 		return js.Value{}, l.module.Set("globalPaths", global)
 	})
 }
@@ -999,18 +999,18 @@ func (l *cjsMod) preloadModules(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, nil
 		}
 		l.isPreloading = true
-		l.f.at(fn, 2039, 18)
+		l.f.At(fn, 2039, 18)
 		parent, err := l.newModule(l.str("internal/preload"), l.m.null)
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 2041, 52)
+		l.f.At(fn, 2041, 52)
 		cwd, err := l.method(l.process, "cwd")
 		if err == nil {
-			l.f.at(fn, 2041, 27)
+			l.f.At(fn, 2041, 27)
 			var paths js.Value
 			if paths, err = l.method(l.module, "_nodeModulePaths", cwd); err == nil {
-				l.f.at(fn, 2041, 18)
+				l.f.At(fn, 2041, 18)
 				err = parent.SetProp(l.kPaths, paths)
 			}
 		}
@@ -1019,7 +1019,7 @@ func (l *cjsMod) preloadModules(c js.FunctionCall) (js.Value, error) {
 			if !ok {
 				return js.Value{}, err
 			}
-			l.f.at(fn, 2043, 11)
+			l.f.At(fn, 2043, 11)
 			code, gerr := goutil.Get(r, e, l.str("code"))
 			if gerr != nil {
 				return js.Value{}, gerr
@@ -1030,7 +1030,7 @@ func (l *cjsMod) preloadModules(c js.FunctionCall) (js.Value, error) {
 			}
 		}
 		for n := int64(0); ; n++ {
-			l.f.at(fn, 2048, 32)
+			l.f.At(fn, 2048, 32)
 			length, err := requests.Length()
 			if err != nil {
 				return js.Value{}, err
@@ -1038,12 +1038,12 @@ func (l *cjsMod) preloadModules(c js.FunctionCall) (js.Value, error) {
 			if n >= length {
 				break
 			}
-			l.f.at(fn, 2049, 28)
+			l.f.At(fn, 2049, 28)
 			req, err := requests.GetIndex(n)
 			if err != nil {
 				return js.Value{}, err
 			}
-			l.f.at(fn, 2049, 12)
+			l.f.At(fn, 2049, 12)
 			if _, err := l.method(parent, "require", req); err != nil {
 				return js.Value{}, err
 			}
@@ -1084,18 +1084,18 @@ func (l *cjsMod) syncBuiltinESMExports(c js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			l.f.at(fn, 2060, 54)
+			l.f.At(fn, 2060, 54)
 			id, err := mod.Get("id")
 			if err != nil {
 				return js.Value{}, err
 			}
-			l.f.at(fn, 2060, 23)
+			l.f.At(fn, 2060, 23)
 			can, err := l.method(l.builtinModule, "canBeRequiredWithoutScheme", id)
 			if err != nil {
 				return js.Value{}, err
 			}
 			if can.ToBoolean() {
-				l.f.at(fn, 2061, 11)
+				l.f.At(fn, 2061, 11)
 				if _, err := l.method(mod, "syncExports"); err != nil {
 					return js.Value{}, err
 				}
@@ -1109,7 +1109,7 @@ func (l *cjsMod) syncBuiltinESMExports(c js.FunctionCall) (js.Value, error) {
 // line:col.
 func (l *cjsMod) call(name string, line, col int, c js.FunctionCall, callee js.Value, fn func() (js.Value, error)) (js.Value, error) {
 	var out js.Value
-	err := l.f.method(name, line, col, c.This, callee, func() (err error) {
+	err := l.f.Method(name, line, col, c.This, callee, func() (err error) {
 		out, err = fn()
 		return err
 	})
@@ -1119,7 +1119,7 @@ func (l *cjsMod) call(name string, line, col int, c js.FunctionCall, callee js.V
 // in runs fn in the frame of the module's function name, plainly called, at line:col.
 func (l *cjsMod) in(name string, line, col int, fn func() (js.Value, error)) (js.Value, error) {
 	var out js.Value
-	err := l.f.in(name, line, col, func() (err error) {
+	err := l.f.In(name, line, col, func() (err error) {
 		out, err = fn()
 		return err
 	})

@@ -205,7 +205,7 @@ func (e *esmMod) makeFormats() error {
 		return err
 	}
 	return e.function(&e.extensionlessFn, "getFormatOfExtensionlessFile", 1, func(c js.FunctionCall) (out js.Value, err error) {
-		err = e.formatsF.method("getFormatOfExtensionlessFile", 60, 3, c.This, e.extensionlessFn, func() (err error) {
+		err = e.formatsF.Method("getFormatOfExtensionlessFile", 60, 3, c.This, e.extensionlessFn, func() (err error) {
 			out, err = e.extensionless(c.Argument(0))
 			return err
 		})
@@ -232,7 +232,7 @@ func (e *esmMod) mimeToFormatCall(c js.FunctionCall) (js.Value, error) {
 		return e.mimeToFormat(s, mime.IsString()), nil
 	}
 	var out js.Value
-	err := e.formatsF.method("mimeToFormat", 43, 5, c.This, e.mimeToFormatFn, func() error {
+	err := e.formatsF.Method("mimeToFormat", 43, 5, c.This, e.mimeToFormatFn, func() error {
 		match, err := e.m.r.Call(e.exec, js.Value{}, e.mimeRe, mime)
 		if err != nil {
 			return err
@@ -337,12 +337,12 @@ func (e *esmMod) extensionless(url js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	e.formatsF.at("getFormatOfExtensionlessFile", 61, 16)
+	e.formatsF.At("getFormatOfExtensionlessFile", 61, 16)
 	path, err := r.Call(validated, js.Value{}, url)
 	if err != nil {
 		return js.Value{}, err
 	}
-	e.formatsF.at("getFormatOfExtensionlessFile", 62, 22)
+	e.formatsF.At("getFormatOfExtensionlessFile", 62, 22)
 	fn, err := e.m.fsBinding.Get("getFormatOfExtensionlessFile")
 	if err != nil {
 		return js.Value{}, err
@@ -415,7 +415,7 @@ func (e *esmMod) defaultGetFormat(c js.FunctionCall, callee js.Value, name strin
 	ignoreErrors bool) (js.Value, error) {
 	r := e.m.r
 	var out js.Value
-	err := e.getFormatF.method(name, protocolLine, 24, c.This, callee, func() error {
+	err := e.getFormatF.Method(name, protocolLine, 24, c.This, callee, func() error {
 		url, context := c.Argument(0), c.Argument(1)
 		protocol, err := goutil.Get(r, url, e.m.str("protocol"))
 		if err != nil {
@@ -426,28 +426,28 @@ func (e *esmMod) defaultGetFormat(c js.FunctionCall, callee js.Value, name strin
 			out = e.m.null
 			switch protocol.String() {
 			case "data:":
-				e.getFormatF.at(name, callLine, 36)
+				e.getFormatF.At(name, callLine, 36)
 				out, err = e.dataFormat(e.protocolHandlers, url)
 			case "file:":
-				e.getFormatF.at(name, callLine, 36)
+				e.getFormatF.At(name, callLine, 36)
 				out, err = e.fileFormat(e.protocolHandlers, url, context, ignore)
 			case "node:":
 				out = e.m.str("builtin")
 			}
 			return err
 		}
-		e.getFormatF.at(name, protocolLine+1, 8)
+		e.getFormatF.At(name, protocolLine+1, 8)
 		has, err := r.Call(e.hasOwn, js.Value{}, e.protocolHandlers, protocol)
 		if err != nil || !has.ToBoolean() {
 			out = e.m.null
 			return err
 		}
-		e.getFormatF.at(name, callLine, 26)
+		e.getFormatF.At(name, callLine, 26)
 		handler, err := e.protocolHandlers.GetKey(protocol)
 		if err != nil {
 			return err
 		}
-		e.getFormatF.at(name, callLine, 36)
+		e.getFormatF.At(name, callLine, 36)
 		out, err = r.Call(handler, e.protocolHandlers, url, context, ignore)
 		return err
 	})
@@ -463,7 +463,7 @@ func (e *esmMod) dataCall(c js.FunctionCall) (js.Value, error) {
 func (e *esmMod) dataFormat(this, parsed js.Value) (js.Value, error) {
 	r := e.m.r
 	var out js.Value
-	err := e.getFormatF.method("getDataProtocolModuleFormat", 49, 12, this, e.dataFn, func() error {
+	err := e.getFormatF.Method("getDataProtocolModuleFormat", 49, 12, this, e.dataFn, func() error {
 		pathname, err := goutil.Get(r, parsed, e.m.str("pathname"))
 		if err != nil {
 			return err
@@ -479,7 +479,7 @@ func (e *esmMod) dataFormat(this, parsed js.Value) (js.Value, error) {
 			}
 			return nil
 		}
-		e.getFormatF.at("getDataProtocolModuleFormat", 47, 23)
+		e.getFormatF.At("getDataProtocolModuleFormat", 47, 23)
 		match, err := r.Call(e.exec, js.Value{}, e.dataRe, pathname)
 		if err != nil {
 			return err
@@ -517,7 +517,7 @@ func dataMIME(s string) (string, bool) {
 
 func (e *esmMod) extnameCall(c js.FunctionCall) (js.Value, error) {
 	var out js.Value
-	err := e.getFormatF.method("extname", 66, 11, c.This, e.extnameFn, func() (err error) {
+	err := e.getFormatF.Method("extname", 66, 11, c.This, e.extnameFn, func() (err error) {
 		out, err = e.extname(c.Argument(0))
 		return err
 	})
@@ -526,7 +526,7 @@ func (e *esmMod) extnameCall(c js.FunctionCall) (js.Value, error) {
 
 // extnameIn is a plain call of extname(url), in its frame.
 func (e *esmMod) extnameIn(url js.Value) (out js.Value, err error) {
-	err = e.getFormatF.in("extname", 66, 11, func() (err error) {
+	err = e.getFormatF.In("extname", 66, 11, func() (err error) {
 		out, err = e.extname(url)
 		return err
 	})
@@ -556,7 +556,7 @@ func (e *esmMod) extname(url js.Value) (js.Value, error) {
 		}
 		return e.m.str(""), nil
 	}
-	e.getFormatF.at("extname", 67, 25)
+	e.getFormatF.At("extname", 67, 25)
 	length, err := goutil.Get(r, pathname, e.m.str("length"))
 	if err != nil {
 		return js.Value{}, err
@@ -573,7 +573,7 @@ func (e *esmMod) extname(url js.Value) (js.Value, error) {
 		return c.ToNumber()
 	}
 	for i := n - 1; i > 0; i-- {
-		e.getFormatF.at("extname", 68, 13)
+		e.getFormatF.At("extname", 68, 13)
 		c, err := code(i)
 		if err != nil {
 			return js.Value{}, err
@@ -582,12 +582,12 @@ func (e *esmMod) extname(url js.Value) (js.Value, error) {
 		case '/':
 			return e.m.str(""), nil
 		case '.':
-			e.getFormatF.at("extname", 73, 16)
+			e.getFormatF.At("extname", 73, 16)
 			prev, err := code(i - 1)
 			if err != nil || prev == '/' {
 				return e.m.str(""), err
 			}
-			e.getFormatF.at("extname", 73, 81)
+			e.getFormatF.At("extname", 73, 81)
 			return r.Call(e.slice, js.Value{}, pathname, r.Number(i))
 		}
 	}
@@ -602,7 +602,7 @@ func (e *esmMod) fileCall(c js.FunctionCall) (js.Value, error) {
 // called on this: the format of a file: URL by its extension, its package's type and its source.
 func (e *esmMod) fileFormat(this, url, context, ignoreErrors js.Value) (js.Value, error) {
 	var out js.Value
-	err := e.getFormatF.method("getFileProtocolModuleFormat", 112, 11, this, e.fileFn, func() (err error) {
+	err := e.getFormatF.Method("getFileProtocolModuleFormat", 112, 11, this, e.fileFn, func() (err error) {
 		out, err = e.fileFormatIn(url, context, ignoreErrors)
 		return err
 	})
@@ -619,7 +619,7 @@ func (e *esmMod) fileFormatIn(url, context, ignoreErrors js.Value) (js.Value, er
 			return js.Value{}, err
 		}
 	}
-	f.at(fn, 113, 15)
+	f.At(fn, 113, 15)
 	extV, err := e.extnameIn(url)
 	if err != nil {
 		return js.Value{}, err
@@ -630,7 +630,7 @@ func (e *esmMod) fileFormatIn(url, context, ignoreErrors js.Value) (js.Value, er
 	}
 	// scope is getPackageScopeConfig(url)'s type, pjsonPath and exists.
 	scope := func(line int) (typ, pjsonPath js.Value, exists bool, err error) {
-		f.at(fn, line, 72)
+		f.At(fn, line, 72)
 		config, err := p.scopeConfigIn(url)
 		if err != nil {
 			return
@@ -651,13 +651,13 @@ func (e *esmMod) fileFormatIn(url, context, ignoreErrors js.Value) (js.Value, er
 		if err != nil || !isNone(typ) {
 			return typ, err
 		}
-		f.at(fn, 125, 20)
+		f.At(fn, 125, 20)
 		format, err := e.detectModuleFormat(source, url)
 		if err != nil {
 			return js.Value{}, err
 		}
 		if format.String() == "module" && exists {
-			f.at(fn, 129, 7)
+			f.At(fn, 129, 7)
 			if err := e.warnTypeless(pjsonPath, url); err != nil {
 				return js.Value{}, err
 			}
@@ -679,27 +679,27 @@ func (e *esmMod) fileFormatIn(url, context, ignoreErrors js.Value) (js.Value, er
 		if err != nil {
 			return js.Value{}, err
 		}
-		f.at(fn, 147, 28)
+		f.At(fn, 147, 28)
 		detected, err := e.detectModuleFormat(parsed, url)
 		if err != nil {
 			return js.Value{}, err
 		}
 		format := detected.String() + "-typescript"
 		if format == "module-typescript" && exists {
-			f.at(fn, 152, 7)
+			f.At(fn, 152, 7)
 			if err := e.warnTypeless(pjsonPath, url); err != nil {
 				return js.Value{}, err
 			}
 		}
 		return e.m.str(format), nil
 	case ext == "":
-		f.at(fn, 158, 25)
+		f.At(fn, 158, 25)
 		typ, err := p.packageTypeIn(url)
 		if err != nil {
 			return js.Value{}, err
 		}
 		if typ.IsString() && typ.String() == "module" {
-			f.at(fn, 160, 14)
+			f.At(fn, 160, 14)
 			return e.extensionlessIn(url)
 		}
 		if !isNone(typ) {
@@ -708,15 +708,15 @@ func (e *esmMod) fileFormatIn(url, context, ignoreErrors js.Value) (js.Value, er
 		if !source.ToBoolean() {
 			return e.m.null, nil
 		}
-		f.at(fn, 170, 20)
+		f.At(fn, 170, 20)
 		format, err := e.extensionlessIn(url)
 		if err != nil || format.String() == "wasm" {
 			return format, err
 		}
-		f.at(fn, 174, 12)
+		f.At(fn, 174, 12)
 		return e.detectModuleFormat(source, url)
 	}
-	f.at(fn, 177, 36)
+	f.At(fn, 177, 36)
 	format, err := e.extensionFormatMap.Get(ext)
 	if err != nil || format.ToBoolean() {
 		return format, err
@@ -724,12 +724,12 @@ func (e *esmMod) fileFormatIn(url, context, ignoreErrors js.Value) (js.Value, er
 	if ignoreErrors.ToBoolean() {
 		return js.Value{}, nil
 	}
-	f.at(fn, 182, 20)
+	f.At(fn, 182, 20)
 	filepath, err := r.Call(e.fileURLToPath, js.Value{}, url)
 	if err != nil {
 		return js.Value{}, err
 	}
-	f.at(fn, 183, 9)
+	f.At(fn, 183, 9)
 	return js.Value{}, nerrors.ThrowNew(r, "", "ERR_UNKNOWN_FILE_EXTENSION", ext, filepath)
 }
 
@@ -738,7 +738,7 @@ func isNone(typ js.Value) bool { return typ.IsString() && typ.String() == "none"
 
 // extensionlessIn is a plain call of formats' getFormatOfExtensionlessFile(url), in its frame.
 func (e *esmMod) extensionlessIn(url js.Value) (out js.Value, err error) {
-	err = e.formatsF.in("getFormatOfExtensionlessFile", 60, 3, func() (err error) {
+	err = e.formatsF.In("getFormatOfExtensionlessFile", 60, 3, func() (err error) {
 		out, err = e.extensionless(url)
 		return err
 	})
@@ -766,17 +766,17 @@ func (e *esmMod) stripTypeScript(source, url js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	f.at(fn, 145, 31)
+	f.At(fn, 145, 31)
 	s, err := r.Call(stringify, js.Value{}, source)
 	if err != nil {
 		return js.Value{}, err
 	}
-	f.at(fn, 146, 72)
+	f.At(fn, 146, 72)
 	path, err := r.Call(e.fileURLToPath, js.Value{}, url)
 	if err != nil {
 		return js.Value{}, err
 	}
-	f.at(fn, 146, 26)
+	f.At(fn, 146, 26)
 	return r.Call(strip, js.Value{}, s, path)
 }
 
@@ -794,7 +794,7 @@ func (e *esmMod) detectModuleFormat(source, url js.Value) (out js.Value, err err
 	}
 	const fn = "detectModuleFormat"
 	r, f := e.m.r, e.getFormatF
-	err = f.in(fn, 39, 34, func() error {
+	err = f.In(fn, 39, 34, func() error {
 		s := source
 		if !s.IsString() {
 			str, err := s.ToString()
@@ -803,12 +803,12 @@ func (e *esmMod) detectModuleFormat(source, url js.Value) (out js.Value, err err
 			}
 			s = e.m.str(str)
 		}
-		f.at(fn, 39, 44)
+		f.At(fn, 39, 44)
 		path, err := r.Call(e.fileURLToPath, js.Value{}, url)
 		if err != nil {
 			return err
 		}
-		f.at(fn, 39, 10)
+		f.At(fn, 39, 10)
 		has, err := r.Call(e.containsSyntax, js.Value{}, s, path, url)
 		if err != nil {
 			return err
@@ -827,12 +827,12 @@ func (e *esmMod) detectModuleFormat(source, url js.Value) (out js.Value, err err
 func (e *esmMod) warnTypeless(pjsonPath, url js.Value) error {
 	const fn = "warnTypelessPackageJsonFile"
 	r, f := e.m.r, e.getFormatF
-	return f.in(fn, 94, 8, func() error {
+	return f.In(fn, 94, 8, func() error {
 		under, err := e.underNodeModules(url)
 		if err != nil || under || e.warned[pjsonPath.String()] {
 			return err
 		}
-		f.at(fn, 95, 39)
+		f.At(fn, 95, 39)
 		u, err := url.ToString()
 		if err != nil {
 			return err
@@ -844,7 +844,7 @@ func (e *esmMod) warnTypeless(pjsonPath, url js.Value) error {
 		if err != nil {
 			return err
 		}
-		f.at(fn, 98, 13)
+		f.At(fn, 98, 13)
 		emit, err := goutil.Get(r, e.process, e.m.str("emitWarning"))
 		if err != nil {
 			return err
@@ -862,12 +862,12 @@ func (e *esmMod) warnTypeless(pjsonPath, url js.Value) error {
 func (e *esmMod) underNodeModules(url js.Value) (under bool, err error) {
 	const fn = "underNodeModules"
 	r, f := e.m.r, e.getFormatF
-	err = f.in(fn, 86, 11, func() error {
+	err = f.In(fn, 86, 11, func() error {
 		protocol, err := goutil.Get(r, url, e.m.str("protocol"))
 		if err != nil || !protocol.IsString() || protocol.String() != "file:" {
 			return err
 		}
-		f.at(fn, 88, 38)
+		f.At(fn, 88, 38)
 		pathname, err := goutil.Get(r, url, e.m.str("pathname"))
 		if err != nil {
 			return err
@@ -876,7 +876,7 @@ func (e *esmMod) underNodeModules(url js.Value) (under bool, err error) {
 			under = strings.Contains(pathname.String(), "/node_modules/")
 			return nil
 		}
-		f.at(fn, 88, 10)
+		f.At(fn, 88, 10)
 		has, err := r.Call(e.includes, js.Value{}, pathname, e.m.str("/node_modules/"))
 		under = has.ToBoolean()
 		return err

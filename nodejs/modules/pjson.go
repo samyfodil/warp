@@ -201,7 +201,7 @@ func (p *pjsonMod) str(name string, line, col int, v js.Value) (js.Value, error)
 	if v.IsString() {
 		return v, nil
 	}
-	p.f.at(name, line, col)
+	p.f.At(name, line, col)
 	s, err := v.ToString()
 	if err != nil {
 		return js.Value{}, err
@@ -211,7 +211,7 @@ func (p *pjsonMod) str(name string, line, col int, v js.Value) (js.Value, error)
 
 func (p *pjsonMod) readCall(c js.FunctionCall) (js.Value, error) {
 	var out js.Value
-	err := p.f.method("read", 110, 33, c.This, p.readFn, func() (err error) {
+	err := p.f.Method("read", 110, 33, c.This, p.readFn, func() (err error) {
 		out, err = p.read(c.Argument(0), c.Argument(1))
 		return err
 	})
@@ -231,7 +231,7 @@ func (p *pjsonMod) read(jsonPath, options js.Value) (js.Value, error) {
 		key string
 		col int
 	}{{&base, "base", 27}, {&specifier, "specifier", 33}, {&isESM, "isESM", 44}} {
-		p.f.at("read", 107, d.col)
+		p.f.At("read", 107, d.col)
 		v, err := goutil.Destructure(r, options, d.key, "(intermediate value)(intermediate value)(intermediate value)")
 		if err != nil {
 			return js.Value{}, err
@@ -253,7 +253,7 @@ func (p *pjsonMod) read(jsonPath, options js.Value) (js.Value, error) {
 	} else {
 		specifier = js.Value{}
 	}
-	p.f.at("read", 110, 33)
+	p.f.At("read", 110, 33)
 	parsed, err := r.Call(p.readPackageJSON, p.m.modulesBinding, jsonPath, isESM, base, specifier)
 	if err != nil {
 		return js.Value{}, err
@@ -267,7 +267,7 @@ func (p *pjsonMod) read(jsonPath, options js.Value) (js.Value, error) {
 
 func (p *pjsonMod) readPackageCall(c js.FunctionCall) (js.Value, error) {
 	var out js.Value
-	err := p.f.method("readPackage", 135, 20, c.This, p.readPackageFn, func() (err error) {
+	err := p.f.Method("readPackage", 135, 20, c.This, p.readPackageFn, func() (err error) {
 		out, err = p.readPackage(c.Argument(0))
 		return err
 	})
@@ -285,9 +285,9 @@ func (p *pjsonMod) readPackage(requestPath js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	p.f.at("readPackage", 135, 10)
+	p.f.At("readPackage", 135, 10)
 	var out js.Value
-	err = p.f.in("read", 110, 33, func() (err error) {
+	err = p.f.In("read", 110, 33, func() (err error) {
 		out, err = p.read(resolved, js.Value{})
 		return err
 	})
@@ -296,7 +296,7 @@ func (p *pjsonMod) readPackage(requestPath js.Value) (js.Value, error) {
 
 func (p *pjsonMod) nearestCall(c js.FunctionCall) (js.Value, error) {
 	var out js.Value
-	err := p.f.method("getNearestParentPackageJSON", 145, 33, c.This, p.nearestFn, func() (err error) {
+	err := p.f.Method("getNearestParentPackageJSON", 145, 33, c.This, p.nearestFn, func() (err error) {
 		out, err = p.nearest(c.Argument(0))
 		return err
 	})
@@ -318,7 +318,7 @@ func (p *pjsonMod) nearest(checkPath js.Value) (js.Value, error) {
 
 func (p *pjsonMod) scopeConfigCall(c js.FunctionCall) (js.Value, error) {
 	var out js.Value
-	err := p.f.method("getPackageScopeConfig", 160, 55, c.This, p.scopeConfigFn, func() (err error) {
+	err := p.f.Method("getPackageScopeConfig", 160, 55, c.This, p.scopeConfigFn, func() (err error) {
 		out, err = p.scopeConfigOf(c.Argument(0))
 		return err
 	})
@@ -332,7 +332,7 @@ func (p *pjsonMod) scopeConfigOf(resolved js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	p.f.at("getPackageScopeConfig", 160, 33)
+	p.f.At("getPackageScopeConfig", 160, 33)
 	res, err := r.Call(p.scopeConfig, p.m.modulesBinding, s)
 	if err != nil {
 		return js.Value{}, err
@@ -361,7 +361,7 @@ func (p *pjsonMod) scopeConfigOf(resolved js.Value) (js.Value, error) {
 
 // scopeConfigIn is a plain call of getPackageScopeConfig(resolved), in its frame.
 func (p *pjsonMod) scopeConfigIn(resolved js.Value) (out js.Value, err error) {
-	err = p.f.in("getPackageScopeConfig", 160, 55, func() (err error) {
+	err = p.f.In("getPackageScopeConfig", 160, 55, func() (err error) {
 		out, err = p.scopeConfigOf(resolved)
 		return err
 	})
@@ -370,7 +370,7 @@ func (p *pjsonMod) scopeConfigIn(resolved js.Value) (out js.Value, err error) {
 
 func (p *pjsonMod) packageTypeCall(c js.FunctionCall) (js.Value, error) {
 	var out js.Value
-	err := p.f.method("getPackageType", 189, 10, c.This, p.packageTypeFn, func() (err error) {
+	err := p.f.Method("getPackageType", 189, 10, c.This, p.packageTypeFn, func() (err error) {
 		out, err = p.packageTypeOf(c.Argument(0))
 		return err
 	})
@@ -379,7 +379,7 @@ func (p *pjsonMod) packageTypeCall(c js.FunctionCall) (js.Value, error) {
 
 // packageTypeIn is a plain call of getPackageType(url), in its frame.
 func (p *pjsonMod) packageTypeIn(url js.Value) (out js.Value, err error) {
-	err = p.f.in("getPackageType", 189, 10, func() (err error) {
+	err = p.f.In("getPackageType", 189, 10, func() (err error) {
 		out, err = p.packageTypeOf(url)
 		return err
 	})
@@ -419,12 +419,12 @@ func (p *pjsonMod) parsePackageName(specifier, base js.Value) (name, subpath str
 		valid = false
 	}
 	if !valid {
-		p.f.at("parsePackageName", 223, 49)
+		p.f.At("parsePackageName", 223, 49)
 		path, err := p.urlCall("fileURLToPath", base)
 		if err != nil {
 			return "", "", false, err
 		}
-		p.f.at("parsePackageName", 222, 11)
+		p.f.At("parsePackageName", 222, 11)
 		return "", "", false, nerrors.ThrowNew(p.m.r, "TypeError", "ERR_INVALID_MODULE_SPECIFIER", specifier, "is not a valid package name", path)
 	}
 	subpath = "."
@@ -458,7 +458,7 @@ func (p *pjsonMod) newURL(input string, base js.Value) (js.Value, error) {
 
 func (p *pjsonMod) jsonURLCall(c js.FunctionCall) (js.Value, error) {
 	var out js.Value
-	err := p.f.method("getPackageJSONURL", 233, 53, c.This, p.jsonURLFn, func() (err error) {
+	err := p.f.Method("getPackageJSONURL", 233, 53, c.This, p.jsonURLFn, func() (err error) {
 		out, err = p.jsonURL(c.Argument(0), c.Argument(1))
 		return err
 	})
@@ -472,7 +472,7 @@ func (p *pjsonMod) jsonURL(specifier, base js.Value) (js.Value, error) {
 	const fn = "getPackageJSONURL"
 	var name, subpath string
 	var scoped bool
-	if err := p.f.in("parsePackageName", 199, 20, func() (err error) {
+	if err := p.f.In("parsePackageName", 199, 20, func() (err error) {
 		name, subpath, scoped, err = p.parsePackageName(specifier, base)
 		return err
 	}); err != nil {
@@ -493,9 +493,9 @@ func (p *pjsonMod) jsonURL(specifier, base js.Value) (js.Value, error) {
 		}
 		return o, nil
 	}
-	p.f.at(fn, 236, 25)
+	p.f.At(fn, 236, 25)
 	var config js.Value
-	if err := p.f.in("getPackageScopeConfig", 160, 55, func() (err error) {
+	if err := p.f.In("getPackageScopeConfig", 160, 55, func() (err error) {
 		config, err = p.scopeConfigOf(base)
 		return err
 	}); err != nil {
@@ -520,7 +520,7 @@ func (p *pjsonMod) jsonURL(specifier, base js.Value) (js.Value, error) {
 				if err != nil {
 					return js.Value{}, err
 				}
-				p.f.at(fn, 240, 32)
+				p.f.At(fn, 240, 32)
 				url, err := p.urlCall("pathToFileURL", path)
 				if err != nil {
 					return js.Value{}, err
@@ -529,12 +529,12 @@ func (p *pjsonMod) jsonURL(specifier, base js.Value) (js.Value, error) {
 			}
 		}
 	}
-	p.f.at(fn, 244, 24)
+	p.f.At(fn, 244, 24)
 	url, err := p.newURL("./node_modules/"+name+"/package.json", base)
 	if err != nil {
 		return js.Value{}, err
 	}
-	p.f.at(fn, 245, 25)
+	p.f.At(fn, 245, 25)
 	path, err := p.urlCall("fileURLToPath", url)
 	if err != nil {
 		return js.Value{}, err
@@ -549,7 +549,7 @@ func (p *pjsonMod) jsonURL(specifier, base js.Value) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		p.f.at(fn, 248, 36)
+		p.f.At(fn, 248, 36)
 		stat, err := r.Call(p.internalModuleStat, p.m.fsBinding, p.m.fsBinding, dir)
 		if err != nil {
 			return js.Value{}, err
@@ -558,11 +558,11 @@ func (p *pjsonMod) jsonURL(specifier, base js.Value) (js.Value, error) {
 			return result(url, path)
 		}
 		last := s
-		p.f.at(fn, 255, 24)
+		p.f.At(fn, 255, 24)
 		if url, err = p.newURL(up, url); err != nil {
 			return js.Value{}, err
 		}
-		p.f.at(fn, 259, 25)
+		p.f.At(fn, 259, 25)
 		if path, err = p.urlCall("fileURLToPath", url); err != nil {
 			return js.Value{}, err
 		}
@@ -570,18 +570,18 @@ func (p *pjsonMod) jsonURL(specifier, base js.Value) (js.Value, error) {
 			break
 		}
 	}
-	p.f.at(fn, 267, 47)
+	p.f.At(fn, 267, 47)
 	basePath, err := p.urlCall("fileURLToPath", base)
 	if err != nil {
 		return js.Value{}, err
 	}
-	p.f.at(fn, 267, 9)
+	p.f.At(fn, 267, 9)
 	return js.Value{}, nerrors.ThrowNew(r, "Error", "ERR_MODULE_NOT_FOUND", name, basePath, nil)
 }
 
 func (p *pjsonMod) findCall(c js.FunctionCall) (js.Value, error) {
 	var out js.Value
-	err := p.f.method("findPackageJSON", 278, 11, c.This, p.findFn, func() (err error) {
+	err := p.f.Method("findPackageJSON", 278, 11, c.This, p.findFn, func() (err error) {
 		out, err = p.find(c.Arguments)
 		return err
 	})
@@ -607,13 +607,13 @@ func (p *pjsonMod) find(args []js.Value) (js.Value, error) {
 		}
 	}
 	if !specifier.IsString() {
-		p.f.at(fn, 281, 5)
+		p.f.At(fn, 281, 5)
 		s, err := specifier.ToString()
 		if err != nil {
 			if _, ok := thrown(err); !ok {
 				return js.Value{}, err
 			}
-			p.f.at(fn, 283, 5)
+			p.f.At(fn, 283, 5)
 			if _, err := util.Validate(r, util.ValidateString, specifier, p.str2("specifier")); err != nil {
 				return js.Value{}, err
 			}
@@ -623,21 +623,21 @@ func (p *pjsonMod) find(args []js.Value) (js.Value, error) {
 		}
 	}
 	parentURL := base
-	p.f.at(fn, 287, 8)
+	p.f.At(fn, 287, 8)
 	isURL, err := p.urlCall("isURL", base)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if !isURL.ToBoolean() {
-		p.f.at(fn, 288, 5)
+		p.f.At(fn, 288, 5)
 		if _, err := util.Validate(r, util.ValidateString, base, p.str2("base")); err != nil {
 			return js.Value{}, err
 		}
 		if p.m.path.IsAbsolute(base.String()) {
-			p.f.at(fn, 289, 41)
+			p.f.At(fn, 289, 41)
 			parentURL, err = p.urlCall("pathToFileURL", base)
 		} else {
-			p.f.at(fn, 289, 63)
+			p.f.At(fn, 289, 63)
 			ctor, gerr := p.m.url.Get("URL")
 			if gerr != nil {
 				return js.Value{}, gerr
@@ -650,15 +650,15 @@ func (p *pjsonMod) find(args []js.Value) (js.Value, error) {
 	}
 	s := specifier.String()
 	if s != "" && !strings.HasPrefix(s, ".") && !strings.HasPrefix(s, "/") {
-		p.f.at(fn, 292, 69)
+		p.f.At(fn, 292, 69)
 		can, err := r.Call(p.m.urlCanParse, js.Value{}, specifier)
 		if err != nil {
 			return js.Value{}, err
 		}
 		if !can.ToBoolean() {
-			p.f.at(fn, 294, 33)
+			p.f.At(fn, 294, 33)
 			var res js.Value
-			if err := p.f.in("getPackageJSONURL", 233, 53, func() (err error) {
+			if err := p.f.In("getPackageJSONURL", 233, 53, func() (err error) {
 				res, err = p.jsonURL(specifier, parentURL)
 				return err
 			}); err != nil {
@@ -668,12 +668,12 @@ func (p *pjsonMod) find(args []js.Value) (js.Value, error) {
 		}
 	}
 	if p.defaultResolve.IsUndefined() || !p.defaultResolve.IsFunction() {
-		p.f.at(fn, 299, 22)
+		p.f.At(fn, 299, 22)
 		resolve, err := builtin.Require(r, "internal/modules/esm/resolve")
 		if err != nil {
 			return js.Value{}, err
 		}
-		p.f.at(fn, 299, 60)
+		p.f.At(fn, 299, 60)
 		if p.defaultResolve, err = resolve.Get("defaultResolve"); err != nil {
 			return js.Value{}, err
 		}
@@ -690,10 +690,10 @@ func (p *pjsonMod) find(args []js.Value) (js.Value, error) {
 	if err := ctx.Set("parentURL", pu); err != nil {
 		return js.Value{}, err
 	}
-	p.f.at(fn, 307, 22)
+	p.f.At(fn, 307, 22)
 	res, err := r.Call(p.defaultResolve, js.Value{}, specifier, ctx)
 	if err == nil {
-		p.f.at(fn, 307, 77)
+		p.f.At(fn, 307, 77)
 		target, err = goutil.Get(r, res, p.str2("url"))
 	}
 	if err != nil {
@@ -701,7 +701,7 @@ func (p *pjsonMod) find(args []js.Value) (js.Value, error) {
 		if !ok {
 			return js.Value{}, err
 		}
-		p.f.at(fn, 309, 13)
+		p.f.At(fn, 309, 13)
 		code, gerr := goutil.Get(r, thrown, p.str2("code"))
 		if gerr != nil {
 			return js.Value{}, gerr
@@ -709,19 +709,19 @@ func (p *pjsonMod) find(args []js.Value) (js.Value, error) {
 		if !code.IsString() || code.String() != "ERR_UNSUPPORTED_DIR_IMPORT" {
 			return js.Value{}, err
 		}
-		p.f.at(fn, 310, 28)
+		p.f.At(fn, 310, 28)
 		if target, err = thrown.Get("url"); err != nil {
 			return js.Value{}, err
 		}
 	}
-	p.f.at(fn, 316, 43)
+	p.f.At(fn, 316, 43)
 	path, err := p.urlCall("fileURLToPath", target)
 	if err != nil {
 		return js.Value{}, err
 	}
-	p.f.at(fn, 316, 15)
+	p.f.At(fn, 316, 15)
 	var pkg js.Value
-	if err := p.f.in("getNearestParentPackageJSON", 145, 33, func() (err error) {
+	if err := p.f.In("getNearestParentPackageJSON", 145, 33, func() (err error) {
 		pkg, err = p.nearest(path)
 		return err
 	}); err != nil {
@@ -730,7 +730,7 @@ func (p *pjsonMod) find(args []js.Value) (js.Value, error) {
 	if pkg.IsNullish() {
 		return js.Value{}, nil
 	}
-	p.f.at(fn, 318, 13)
+	p.f.At(fn, 318, 13)
 	return pkg.Get("path")
 }
 

@@ -146,16 +146,16 @@ func (t *tsMod) parsingModeInit(js.FunctionCall) (js.Value, error) {
 // transformSync.
 func (t *tsMod) loadParserInit(js.FunctionCall) (js.Value, error) {
 	var out js.Value
-	err := t.f.in("", 45, 3, func() error {
+	err := t.f.In("", 45, 3, func() error {
 		if _, err := t.utilFn("assertTypeScript"); err != nil {
 			return err
 		}
-		t.f.at("", 46, 17)
+		t.f.At("", 46, 17)
 		amaro, err := builtin.Require(t.m.r, "internal/deps/amaro/dist/index")
 		if err != nil {
 			return err
 		}
-		t.f.at("", 47, 16)
+		t.f.At("", 47, 16)
 		out, err = amaro.Get("transformSync")
 		return err
 	})
@@ -168,12 +168,12 @@ func (t *tsMod) parse(source, options js.Value) (js.Value, error) {
 	r := t.m.r
 	const fn = "parseTypeScript"
 	var out js.Value
-	err := t.f.in(fn, 57, 17, func() error {
+	err := t.f.In(fn, 57, 17, func() error {
 		parse, err := r.Call(t.loadParser, js.Value{})
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 59, 12)
+		t.f.At(fn, 59, 12)
 		res, err := r.Call(parse, js.Value{}, source, options)
 		if err == nil {
 			out = res
@@ -195,20 +195,20 @@ func (t *tsMod) parse(source, options js.Value) (js.Value, error) {
 		case code.IsString() && code.String() == "InvalidSyntax":
 			return t.syntaxError(thrownErr, 69, "ERR_INVALID_TYPESCRIPT_SYNTAX")
 		case thrownErr.IsString():
-			t.f.at(fn, 72, 49)
+			t.f.At(fn, 72, 49)
 			_, err := t.call(t.assert, "fail", thrownErr)
 			return err
 		}
 		ok = !thrownErr.IsNullish()
 		if ok {
-			t.f.at(fn, 73, 33)
+			t.f.At(fn, 73, 33)
 			has, err := r.Call(t.hasOwn, js.Value{}, thrownErr, t.str("message"))
 			if err != nil {
 				return err
 			}
 			ok = has.ToBoolean()
 		}
-		t.f.at(fn, 73, 9)
+		t.f.At(fn, 73, 9)
 		if _, err := r.Call(t.assert, js.Value{}, r.Bool(ok)); err != nil {
 			return err
 		}
@@ -216,7 +216,7 @@ func (t *tsMod) parse(source, options js.Value) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 74, 16)
+		t.f.At(fn, 74, 16)
 		_, err = t.call(t.assert, "fail", msg)
 		return err
 	})
@@ -229,7 +229,7 @@ func (t *tsMod) syntaxError(e js.Value, line int, code string) error {
 	if err != nil {
 		return err
 	}
-	t.f.at("parseTypeScript", line, 15)
+	t.f.At("parseTypeScript", line, 15)
 	return nerrors.ThrowNew(t.m.r, "", code, msg)
 }
 
@@ -239,23 +239,23 @@ func (t *tsMod) process(code, options js.Value) (js.Value, error) {
 	r := t.m.r
 	const fn = "processTypeScriptCode"
 	var out js.Value
-	err := t.f.in(fn, 129, 42, func() error {
+	err := t.f.In(fn, 129, 42, func() error {
 		res, err := t.parse(code, options)
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 129, 11)
+		t.f.At(fn, 129, 11)
 		transformed, err := goutil.Destructure(r, res, "code", "parseTypeScript(...)")
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 129, 34)
+		t.f.At(fn, 129, 34)
 		sourceMap, err := res.Get("map")
 		if err != nil {
 			return err
 		}
 		if sourceMap.ToBoolean() {
-			t.f.at(fn, 132, 12)
+			t.f.At(fn, 132, 12)
 			out, err = t.addSourceMap(transformed, sourceMap)
 			return err
 		}
@@ -292,7 +292,7 @@ func (t *tsMod) addSourceMap(code, sourceMap js.Value) (js.Value, error) {
 	r := t.m.r
 	const fn = "addSourceMap"
 	var out js.Value
-	err := t.f.in(fn, 218, 34, func() error {
+	err := t.f.In(fn, 218, 34, func() error {
 		buffer, err := builtin.Require(r, "buffer")
 		if err != nil {
 			return err
@@ -305,7 +305,7 @@ func (t *tsMod) addSourceMap(code, sourceMap js.Value) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 218, 50)
+		t.f.At(fn, 218, 50)
 		b64, err := t.call(buf, "toString", t.str("base64"))
 		if err != nil {
 			return err
@@ -338,7 +338,7 @@ func (t *tsMod) stripTypes(c js.FunctionCall) (js.Value, error) {
 	r := t.m.r
 	const fn = "stripTypeScriptTypes"
 	var out js.Value
-	err := t.f.method(fn, 86, 3, c.This, t.stripFn, func() error {
+	err := t.f.Method(fn, 86, 3, c.This, t.stripFn, func() error {
 		code, options := c.Argument(0), c.Argument(1)
 		if options.IsUndefined() {
 			options = t.m.emptyObject
@@ -346,11 +346,11 @@ func (t *tsMod) stripTypes(c js.FunctionCall) (js.Value, error) {
 		if _, err := t.utilFn("emitExperimentalWarning", t.str(fn)); err != nil {
 			return err
 		}
-		t.f.at(fn, 87, 3)
+		t.f.At(fn, 87, 3)
 		if _, err := util.Validate(r, util.ValidateString, code, t.str("code")); err != nil {
 			return err
 		}
-		t.f.at(fn, 88, 3)
+		t.f.At(fn, 88, 3)
 		if _, err := util.Validate(r, util.ValidateObject, options, t.str("options")); err != nil {
 			return err
 		}
@@ -366,7 +366,7 @@ func (t *tsMod) stripTypes(c js.FunctionCall) (js.Value, error) {
 			{&sourceURL, "sourceUrl", 92, 5, t.str("")},
 			{&mode, "mode", 94, 9, t.str("strip")},
 		} {
-			t.f.at(fn, d.line, d.col)
+			t.f.At(fn, d.line, d.col)
 			v, err := options.Get(d.key)
 			if err != nil {
 				return err
@@ -385,13 +385,13 @@ func (t *tsMod) stripTypes(c js.FunctionCall) (js.Value, error) {
 			{96, util.ValidateBoolean, []js.Value{sourceMap, t.str("options.sourceMap")}},
 			{97, util.ValidateString, []js.Value{sourceURL, t.str("options.sourceUrl")}},
 		} {
-			t.f.at(fn, v.line, 3)
+			t.f.At(fn, v.line, 3)
 			if _, err := util.Validate(r, v.fn, v.args...); err != nil {
 				return err
 			}
 		}
 		if mode.IsString() && mode.String() == "strip" {
-			t.f.at(fn, 99, 5)
+			t.f.At(fn, 99, 5)
 			if _, err := util.Validate(r, util.ValidateOneOf, sourceMap, t.str("options.sourceMap"), t.sourceMaps); err != nil {
 				return err
 			}
@@ -401,7 +401,7 @@ func (t *tsMod) stripTypes(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 106, 10)
+		t.f.At(fn, 106, 10)
 		out, err = t.process(code, options)
 		return err
 	})
@@ -414,28 +414,28 @@ func (t *tsMod) stripModuleTypes(c js.FunctionCall) (js.Value, error) {
 	r := t.m.r
 	const fn = "stripTypeScriptModuleTypes"
 	var out js.Value
-	err := t.f.method(fn, 166, 5, c.This, t.stripModuleFn, func() error {
+	err := t.f.Method(fn, 166, 5, c.This, t.stripModuleFn, func() error {
 		source, filename, emitWarning := c.Argument(0), c.Argument(1), c.Argument(2)
 		if emitWarning.IsUndefined() || emitWarning.ToBoolean() {
 			if _, err := t.utilFn("emitExperimentalWarning", t.str("Type Stripping")); err != nil {
 				return err
 			}
 		}
-		t.f.at(fn, 168, 3)
+		t.f.At(fn, 168, 3)
 		if _, err := r.Call(t.assert, js.Value{}, r.Bool(source.IsString())); err != nil {
 			return err
 		}
-		t.f.at(fn, 169, 7)
+		t.f.At(fn, 169, 7)
 		under, err := t.utilFn("isUnderNodeModules", filename)
 		if err != nil {
 			return err
 		}
 		if under.ToBoolean() {
-			t.f.at(fn, 170, 11)
+			t.f.At(fn, 170, 11)
 			return nerrors.ThrowNew(r, "", "ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING", filename)
 		}
 		sourceMaps, _ := builtin.OptionValue("--enable-source-maps").(bool)
-		t.f.at(fn, 174, 16)
+		t.f.At(fn, 174, 16)
 		mode, err := r.Call(t.parsingMode, js.Value{})
 		if err != nil {
 			return err
@@ -449,7 +449,7 @@ func (t *tsMod) stripModuleTypes(c js.FunctionCall) (js.Value, error) {
 		}
 		var cached js.Value
 		if filename.ToBoolean() {
-			t.f.at(fn, 185, 30)
+			t.f.At(fn, 185, 30)
 			if cached, err = r.Call(t.getEntry, js.Value{}, source, filename, typ); err != nil {
 				return err
 			}
@@ -468,7 +468,7 @@ func (t *tsMod) stripModuleTypes(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 196, 22)
+		t.f.At(fn, 196, 22)
 		transpiled, err := t.process(source, options)
 		if err != nil {
 			return err
@@ -478,7 +478,7 @@ func (t *tsMod) stripModuleTypes(c js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return err
 			}
-			t.f.at(fn, 203, 5)
+			t.f.At(fn, 203, 5)
 			if _, err := r.Call(t.saveEntry, js.Value{}, external, transpiled); err != nil {
 				return err
 			}

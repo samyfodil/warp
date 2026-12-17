@@ -50,7 +50,7 @@ func (l *cjsLexer) parse(c js.FunctionCall) (out js.Value, err error) {
 	if name.IsUndefined() {
 		name = l.m.str("@")
 	}
-	err = l.f.method("parseCJS", 43, 5, c.This, l.parseFn, func() error {
+	err = l.f.Method("parseCJS", 43, 5, c.This, l.parseFn, func() error {
 		src, ok, err := l.sourceString(source)
 		if err == nil && !ok {
 			src, ok, err = l.notString(source, name)
@@ -121,12 +121,12 @@ func (l *cjsLexer) lexError(src string, name js.Value, e *require.LexError) erro
 func (l *cjsLexer) rethrow(thrown, name js.Value, place func() (line, col string, err error), loc int) error {
 	r := l.m.r
 	key := l.m.str("message")
-	l.f.at("parseCJS", 46, 5)
+	l.f.At("parseCJS", 46, 5)
 	msg, err := goutil.Get(r, thrown, key)
 	if err != nil {
 		return err
 	}
-	l.f.at("parseCJS", 46, 28)
+	l.f.At("parseCJS", 46, 28)
 	where, err := name.ToString()
 	if err != nil {
 		return err
@@ -138,11 +138,11 @@ func (l *cjsLexer) rethrow(thrown, name js.Value, place func() (line, col string
 	if msg, err = goutil.Add(r, msg, l.m.str("\n  at "+where+":"+line+":"+col)); err != nil {
 		return err
 	}
-	l.f.at("parseCJS", 46, 5)
+	l.f.At("parseCJS", 46, 5)
 	if err := goutil.Set(r, thrown, key, msg); err != nil {
 		return err
 	}
-	l.f.at("parseCJS", 47, 5)
+	l.f.At("parseCJS", 47, 5)
 	if err := goutil.Set(r, thrown, l.m.str("loc"), r.Number(float64(loc))); err != nil {
 		return err
 	}
@@ -155,7 +155,7 @@ func (l *cjsLexer) inCalls(calls []require.LexCall, fn func() error) error {
 		return fn()
 	}
 	c := calls[0]
-	return l.f.in(c.Fn, c.Line, c.Col, func() error { return l.inCalls(calls[1:], fn) })
+	return l.f.In(c.Fn, c.Line, c.Col, func() error { return l.inCalls(calls[1:], fn) })
 }
 
 // makeError is the error lexer.js makes for e, in its frame: new Error(msg) of the global Error,
@@ -174,7 +174,7 @@ func (l *cjsLexer) makeError(e *require.LexError) (js.Value, error) {
 	if err != nil || e.Kind != require.LexESMSyntax {
 		return v, err
 	}
-	l.f.at("esmSyntaxErr", 1153, 17)
+	l.f.At("esmSyntaxErr", 1153, 17)
 	object, err := goutil.Global(r, "Object")
 	if err != nil {
 		return js.Value{}, err
@@ -217,11 +217,11 @@ func lexPlace(units []uint16, pos int) (line, col int) {
 func (l *cjsLexer) notString(source, name js.Value) (src string, ok bool, err error) {
 	r := l.m.r
 	key := func(s string) js.Value { return l.m.str(s) }
-	err = l.f.in("parseSource", 88, 9, func() error {
+	err = l.f.In("parseSource", 88, 9, func() error {
 		if _, err := goutil.Get(r, source, key("length")); err != nil {
 			return err
 		}
-		l.f.at("parseSource", 92, 14)
+		l.f.At("parseSource", 92, 14)
 		charCodeAt, err := goutil.Get(r, source, key("charCodeAt"))
 		if err != nil {
 			return err
@@ -241,17 +241,17 @@ func (l *cjsLexer) notString(source, name js.Value) (src string, ok bool, err er
 		return "", false, err
 	}
 	return "", false, l.rethrow(thrown, name, func() (string, string, error) {
-		l.f.at("parseCJS", 46, 43)
+		l.f.At("parseCJS", 46, 43)
 		part, err := l.invoke(source, "slice", "source.slice", r.Number(0), r.Number(-1))
 		if err != nil {
 			return "", "", err
 		}
-		l.f.at("parseCJS", 46, 57)
+		l.f.At("parseCJS", 46, 57)
 		lines, err := l.invoke(part, "split", "source.slice(...).split", key("\n"))
 		if err != nil {
 			return "", "", err
 		}
-		l.f.at("parseCJS", 46, 69)
+		l.f.At("parseCJS", 46, 69)
 		n, err := goutil.Get(r, lines, key("length"))
 		if err != nil {
 			return "", "", err
@@ -260,12 +260,12 @@ func (l *cjsLexer) notString(source, name js.Value) (src string, ok bool, err er
 		if err != nil {
 			return "", "", err
 		}
-		l.f.at("parseCJS", 46, 92)
+		l.f.At("parseCJS", 46, 92)
 		last, err := l.invoke(source, "lastIndexOf", "source.lastIndexOf", key("\n"), r.Number(-2))
 		if err != nil {
 			return "", "", err
 		}
-		l.f.at("parseCJS", 46, 83)
+		l.f.At("parseCJS", 46, 83)
 		col, err := goutil.Sub(r, r.Number(-1), last)
 		if err != nil {
 			return "", "", err

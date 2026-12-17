@@ -75,7 +75,7 @@ func (m *mod) moduleMapExports() (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			mm.f.at("get", 68, 51)
+			mm.f.At("get", 68, 51)
 			return goutil.Get(r, entry, c.Argument(0))
 		}},
 		{&mm.rSet, "set", 3, 77, 10, func(c js.FunctionCall) (js.Value, error) {
@@ -83,7 +83,7 @@ func (m *mod) moduleMapExports() (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			mm.f.at("set", 77, 60)
+			mm.f.At("set", 77, 60)
 			return c.This, goutil.Set(r, entry, c.Argument(0), c.Argument(2))
 		}},
 		{&mm.rHas, "has", 2, 82, 34, func(c js.FunctionCall) (js.Value, error) {
@@ -91,7 +91,7 @@ func (m *mod) moduleMapExports() (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			mm.f.at("has", 82, 26)
+			mm.f.At("has", 82, 26)
 			has, err := entry.Has(c.Argument(0))
 			return r.Bool(has), err
 		}},
@@ -105,7 +105,7 @@ func (m *mod) moduleMapExports() (js.Value, error) {
 			if err != nil || entry.IsNullish() {
 				return js.Value{}, err
 			}
-			mm.f.at("get", 94, 28)
+			mm.f.At("get", 94, 28)
 			return goutil.Get(r, entry, mm.typeOf(c))
 		}},
 		{&mm.lSet, "set", 1, 97, 5, mm.loadSet},
@@ -114,7 +114,7 @@ func (m *mod) moduleMapExports() (js.Value, error) {
 			if err != nil || entry.IsNullish() {
 				return r.Bool(false), err
 			}
-			mm.f.at("has", 115, 28)
+			mm.f.At("has", 115, 28)
 			job, err := goutil.Get(r, entry, mm.typeOf(c))
 			return r.Bool(!job.IsUndefined()), err
 		}},
@@ -123,7 +123,7 @@ func (m *mod) moduleMapExports() (js.Value, error) {
 			if err != nil || !cached.ToBoolean() {
 				return js.Value{}, err
 			}
-			mm.f.at("delete", 120, 20)
+			mm.f.At("delete", 120, 20)
 			return js.Value{}, goutil.Set(r, cached, mm.typeOf(c), js.Value{})
 		}},
 	})
@@ -147,7 +147,7 @@ type method struct {
 func (mm *moduleMap) class(name string, line int, brand bool, ms []method) (js.Value, error) {
 	r := mm.r
 	c, err := goutil.Subclass(r, name, 1, mm.safeMap, r.NewScopedFunction, func(c js.FunctionCall) (out js.Value, err error) {
-		err = mm.f.construct(name, line, 20, js.Value{}, func() (err error) {
+		err = mm.f.Construct(name, line, 20, js.Value{}, func() (err error) {
 			out, err = r.Construct(mm.safeMap, c.NewTarget, c.Argument(0))
 			return err
 		})
@@ -165,7 +165,7 @@ func (mm *moduleMap) class(name string, line int, brand bool, ms []method) (js.V
 	}
 	for _, m := range ms {
 		f, err := r.NewScopedMethod(m.name, m.length, func(c js.FunctionCall) (out js.Value, err error) {
-			err = mm.f.method(m.name, m.line, m.col, c.This, *m.dst, func() (err error) {
+			err = mm.f.Method(m.name, m.line, m.col, c.This, *m.dst, func() (err error) {
 				out, err = m.fn(c)
 				return err
 			})
@@ -196,10 +196,10 @@ func (mm *moduleMap) serializeKey(specifier, attrs js.Value) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if n == 0 {
-		f.at(fn, 44, 24)
+		f.At(fn, 44, 24)
 		return mm.withColons(specifier)
 	}
-	f.at(fn, 47, 22)
+	f.At(fn, 47, 22)
 	head, err := mm.withColons(specifier)
 	if err != nil {
 		return js.Value{}, err
@@ -207,7 +207,7 @@ func (mm *moduleMap) serializeKey(specifier, attrs js.Value) (js.Value, error) {
 	if keys, err = r.Call(mm.sort, js.Value{}, keys); err != nil {
 		return js.Value{}, err
 	}
-	f.at(fn, 48, 7)
+	f.At(fn, 48, 7)
 	entries, err := r.Call(mm.mapArray, js.Value{}, keys, mm.entryFn, attrs)
 	if err != nil {
 		return js.Value{}, err
@@ -231,18 +231,18 @@ func (mm *moduleMap) withColons(specifier js.Value) (js.Value, error) {
 // which ArrayPrototypeMap calls with the attributes as this.
 func (mm *moduleMap) serializeEntry(c js.FunctionCall) (out js.Value, err error) {
 	r, f := mm.r, mm.f
-	err = f.in("", 50, 18, func() error {
+	err = f.In("", 50, 18, func() error {
 		key := c.Argument(0)
 		k, err := r.Call(mm.toJSON, js.Value{}, key)
 		if err != nil {
 			return err
 		}
-		f.at("", 50, 69)
+		f.At("", 50, 69)
 		v, err := goutil.Get(r, c.This, key)
 		if err != nil {
 			return err
 		}
-		f.at("", 50, 39)
+		f.At("", 50, 39)
 		if v, err = r.Call(mm.toJSON, js.Value{}, v); err != nil {
 			return err
 		}
@@ -257,7 +257,7 @@ func (mm *moduleMap) serializeEntry(c js.FunctionCall) (out js.Value, err error)
 func (mm *moduleMap) cachedImports(fn string, line, col int, this, parentURL js.Value) (js.Value, error) {
 	r := mm.r
 	if !this.IsObject() || !this.HasPrivate(resolveBrand) {
-		mm.f.at(fn, line, col)
+		mm.f.At(fn, line, col)
 		if this.IsNullish() {
 			return js.Value{}, r.ThrowTypeError("Cannot read properties of %s (reading 'ResolveCache')", this.String())
 		}
@@ -288,11 +288,11 @@ func (mm *moduleMap) jobs(fn string, line, getLine int, c js.FunctionCall) (js.V
 	if _, err := util.Validate(r, util.ValidateString, url, mm.e.m.str("url")); err != nil {
 		return js.Value{}, err
 	}
-	f.at(fn, line+1, 5)
+	f.At(fn, line+1, 5)
 	if _, err := util.Validate(r, util.ValidateString, mm.typeOf(c), mm.e.m.str("type")); err != nil {
 		return js.Value{}, err
 	}
-	f.at(fn, getLine, 18)
+	f.At(fn, getLine, 18)
 	return mm.superGet(c.This, url)
 }
 
@@ -315,7 +315,7 @@ func (mm *moduleMap) loadSet(c js.FunctionCall) (js.Value, error) {
 	if _, err := util.Validate(r, util.ValidateString, url, mm.e.m.str("url")); err != nil {
 		return js.Value{}, err
 	}
-	f.at(fn, 98, 5)
+	f.At(fn, 98, 5)
 	if _, err := util.Validate(r, util.ValidateString, typ, mm.e.m.str("type")); err != nil {
 		return js.Value{}, err
 	}
@@ -327,17 +327,17 @@ func (mm *moduleMap) loadSet(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	f.at(fn, 101, 13)
+	f.At(fn, 101, 13)
 	is, err := r.InstanceOf(job, base)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if !is && !job.IsFunction() {
-		f.at(fn, 103, 13)
+		f.At(fn, 103, 13)
 		return js.Value{}, nerrors.ThrowNew(r, "", "ERR_INVALID_ARG_TYPE", "job", "ModuleJob", job)
 	}
 	if mm.debug.On() {
-		f.at(fn, 105, 5)
+		f.At(fn, 105, 5)
 		kind := typ.String()
 		if kind == kImplicitTypeAttribute {
 			kind = "implicit type"
@@ -346,7 +346,7 @@ func (mm *moduleMap) loadSet(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	f.at(fn, 108, 36)
+	f.At(fn, 108, 36)
 	cached, err := mm.superGet(c.This, url)
 	if err != nil {
 		return js.Value{}, err
@@ -356,11 +356,11 @@ func (mm *moduleMap) loadSet(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	f.at(fn, 109, 28)
+	f.At(fn, 109, 28)
 	if err := goutil.Set(r, cached, typ, job); err != nil {
 		return js.Value{}, err
 	}
-	f.at(fn, 110, 18)
+	f.At(fn, 110, 18)
 	if c.This.IsMap() {
 		return c.This, c.This.MapSet(url, cached)
 	}

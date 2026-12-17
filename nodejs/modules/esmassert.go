@@ -22,7 +22,7 @@ func (e *esmMod) makeAssert() error {
 		return err
 	}
 	return e.function(&e.validateAttributesFn, "validateAttributes", 2, func(c js.FunctionCall) (out js.Value, err error) {
-		err = e.assertF.method("validateAttributes", 57, 16, c.This, e.validateAttributesFn, func() (err error) {
+		err = e.assertF.Method("validateAttributes", 57, 16, c.This, e.validateAttributesFn, func() (err error) {
 			out, err = e.validateAttributes(c.Argument(0), c.Argument(1), c.Argument(2))
 			return err
 		})
@@ -45,12 +45,12 @@ func (e *esmMod) validateAttributes(url, format, attrs js.Value) (js.Value, erro
 	r, f := e.m.r, e.assertF
 	yes := r.Bool(true)
 	if attrs.IsUndefined() {
-		f.at(fn, 63, 34)
+		f.At(fn, 63, 34)
 		validType, err := e.formatTypeMap.GetKey(format)
 		if err != nil || !validType.IsString() || validType.String() == kImplicitTypeAttribute {
 			return yes, err
 		}
-		f.at(fn, 88, 15)
+		f.At(fn, 88, 15)
 		return js.Value{}, nerrors.ThrowNew(r, "", "ERR_IMPORT_ATTRIBUTE_MISSING", url, "type", validType)
 	}
 	keys, err := r.Call(e.objectKeys, js.Value{}, attrs)
@@ -69,31 +69,31 @@ func (e *esmMod) validateAttributes(url, format, attrs js.Value) (js.Value, erro
 		if k.String() == "type" {
 			continue
 		}
-		f.at(fn, 60, 75)
+		f.At(fn, 60, 75)
 		v, err := attrs.GetKey(k)
 		if err != nil {
 			return js.Value{}, err
 		}
-		f.at(fn, 60, 13)
+		f.At(fn, 60, 13)
 		return js.Value{}, nerrors.ThrowNew(r, "", "ERR_IMPORT_ATTRIBUTE_UNSUPPORTED", k, v)
 	}
-	f.at(fn, 63, 34)
+	f.At(fn, 63, 34)
 	validType, err := e.formatTypeMap.GetKey(format)
 	if err != nil || !validType.IsString() {
 		return yes, err
 	}
 	hasType := func(line int) (bool, error) {
-		f.at(fn, line, 12)
+		f.At(fn, line, 12)
 		has, err := r.Call(e.hasOwn, js.Value{}, attrs, e.m.str("type"))
 		return has.ToBoolean(), err
 	}
 	invalid := func(line int) (js.Value, error) {
-		f.at(fn, line, 54)
+		f.At(fn, line, 54)
 		typ, err := attrs.Get("type")
 		if err != nil {
 			return js.Value{}, err
 		}
-		f.at(fn, line, 14)
+		f.At(fn, line, 14)
 		return js.Value{}, e.invalidType(url, typ)
 	}
 	if validType.String() == kImplicitTypeAttribute {
@@ -102,7 +102,7 @@ func (e *esmMod) validateAttributes(url, format, attrs js.Value) (js.Value, erro
 		}
 		return invalid(77)
 	}
-	f.at(fn, 79, 27)
+	f.At(fn, 79, 27)
 	typ, err := attrs.Get("type")
 	if err != nil || typ.StrictEquals(validType) {
 		return yes, err
@@ -111,7 +111,7 @@ func (e *esmMod) validateAttributes(url, format, attrs js.Value) (js.Value, erro
 		if err != nil {
 			return js.Value{}, err
 		}
-		f.at(fn, 88, 15)
+		f.At(fn, 88, 15)
 		return js.Value{}, nerrors.ThrowNew(r, "", "ERR_IMPORT_ATTRIBUTE_MISSING", url, "type", validType)
 	}
 	return invalid(90)
@@ -122,15 +122,15 @@ func (e *esmMod) validateAttributes(url, format, attrs js.Value) (js.Value, erro
 func (e *esmMod) invalidType(url, typ js.Value) error {
 	const fn = "handleInvalidType"
 	r, f := e.m.r, e.assertF
-	return f.in(fn, 101, 3, func() error {
+	return f.In(fn, 101, 3, func() error {
 		if _, err := util.Validate(r, util.ValidateString, typ, e.m.str("type")); err != nil {
 			return err
 		}
 		if typ.String() != "json" {
-			f.at(fn, 105, 11)
+			f.At(fn, 105, 11)
 			return nerrors.ThrowNew(r, "", "ERR_IMPORT_ATTRIBUTE_UNSUPPORTED", "type", typ)
 		}
-		f.at(fn, 109, 9)
+		f.At(fn, 109, 9)
 		return nerrors.ThrowNew(r, "", "ERR_IMPORT_ATTRIBUTE_TYPE_INCOMPATIBLE", url, typ)
 	})
 }

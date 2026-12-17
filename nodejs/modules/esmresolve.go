@@ -175,13 +175,13 @@ func (t *esmResolve) setup() error {
 }
 
 func (t *esmResolve) decorateCall(c js.FunctionCall) (js.Value, error) {
-	return js.Value{}, t.f.method("decorateErrorWithCommonJSHints", 1019, 17, c.This, t.decorateFn, func() error {
+	return js.Value{}, t.f.Method("decorateErrorWithCommonJSHints", 1019, 17, c.This, t.decorateFn, func() error {
 		return t.decorate(c.Argument(0), c.Argument(1), c.Argument(2))
 	})
 }
 
 func (t *esmResolve) defaultResolveCall(c js.FunctionCall) (out js.Value, err error) {
-	err = t.f.method("defaultResolve", 940, 9, c.This, t.defaultResolveFn, func() (err error) {
+	err = t.f.Method("defaultResolve", 940, 9, c.This, t.defaultResolveFn, func() (err error) {
 		out, err = t.defaultResolve(c.Argument(0), c.Argument(1))
 		return err
 	})
@@ -189,7 +189,7 @@ func (t *esmResolve) defaultResolveCall(c js.FunctionCall) (out js.Value, err er
 }
 
 func (t *esmResolve) legacyMainCall(c js.FunctionCall) (out js.Value, err error) {
-	err = t.f.method("legacyMainResolve", 199, 10, c.This, t.legacyMainFn, func() (err error) {
+	err = t.f.Method("legacyMainResolve", 199, 10, c.This, t.legacyMainFn, func() (err error) {
 		out, err = t.legacyMain(c.Argument(0), c.Argument(1), c.Argument(2))
 		return err
 	})
@@ -197,7 +197,7 @@ func (t *esmResolve) legacyMainCall(c js.FunctionCall) (out js.Value, err error)
 }
 
 func (t *esmResolve) exportsCall(c js.FunctionCall) (out js.Value, err error) {
-	err = t.f.method("packageExportsResolve", 589, 9, c.This, t.exportsFn, func() (err error) {
+	err = t.f.Method("packageExportsResolve", 589, 9, c.This, t.exportsFn, func() (err error) {
 		out, err = t.packageExports(c.Argument(0), c.Argument(1), c.Argument(2), c.Argument(3), c.Argument(4))
 		return err
 	})
@@ -205,7 +205,7 @@ func (t *esmResolve) exportsCall(c js.FunctionCall) (out js.Value, err error) {
 }
 
 func (t *esmResolve) importsCall(c js.FunctionCall) (out js.Value, err error) {
-	err = t.f.method("packageImportsResolve", 695, 23, c.This, t.importsFn, func() (err error) {
+	err = t.f.Method("packageImportsResolve", 695, 23, c.This, t.importsFn, func() (err error) {
 		out, err = t.packageImports(c.Argument(0), c.Argument(1), c.Argument(2))
 		return err
 	})
@@ -213,7 +213,7 @@ func (t *esmResolve) importsCall(c js.FunctionCall) (out js.Value, err error) {
 }
 
 func (t *esmResolve) packageCall(c js.FunctionCall) (out js.Value, err error) {
-	err = t.f.method("packageResolve", 764, 21, c.This, t.packageFn, func() (err error) {
+	err = t.f.Method("packageResolve", 764, 21, c.This, t.packageFn, func() (err error) {
 		out, err = t.packageResolve(c.Argument(0), c.Argument(1), c.Argument(2))
 		return err
 	})
@@ -221,14 +221,14 @@ func (t *esmResolve) packageCall(c js.FunctionCall) (out js.Value, err error) {
 }
 
 func (t *esmResolve) throwIfCall(c js.FunctionCall) (js.Value, error) {
-	return js.Value{}, t.f.method("throwIfInvalidParentURL", 926, 41, c.This, t.throwIfFn, func() error {
+	return js.Value{}, t.f.Method("throwIfInvalidParentURL", 926, 41, c.This, t.throwIfFn, func() error {
 		return t.throwIfInvalidParentURL(c.Argument(0))
 	})
 }
 
 // value runs fn, a function of this file a plain call made, in its frame at line:col.
 func (t *esmResolve) value(name string, line, col int, fn func() (js.Value, error)) (out js.Value, err error) {
-	err = t.f.in(name, line, col, func() (err error) {
+	err = t.f.In(name, line, col, func() (err error) {
 		out, err = fn()
 		return err
 	})
@@ -469,7 +469,7 @@ func (t *esmResolve) at(fn string, line, col int, v js.Value, i int) (js.Value, 
 		}
 		return js.Value{}, nil
 	}
-	t.f.at(fn, line, col)
+	t.f.At(fn, line, col)
 	return goutil.Get(t.m.r, v, t.m.str(strconv.Itoa(i)))
 }
 
@@ -481,7 +481,7 @@ func (t *esmResolve) isRelativeSpecifier(spec js.Value) (bool, error) {
 	}
 	const fn = "isRelativeSpecifier"
 	var out bool
-	err := t.f.in(fn, 801, 16, func() error {
+	err := t.f.In(fn, 801, 16, func() error {
 		c, err := t.at(fn, 801, 16, spec, 0)
 		if err != nil || !is(c, ".") {
 			return err
@@ -497,7 +497,7 @@ func (t *esmResolve) isRelativeSpecifier(spec js.Value) (bool, error) {
 					return err
 				}
 			}
-			t.f.at(fn, site[0], site[1])
+			t.f.At(fn, site[0], site[1])
 			length, err := t.get(spec, "length")
 			if err != nil {
 				return err
@@ -533,13 +533,13 @@ func (t *esmResolve) isRelativeOrAbsolute(spec js.Value) (bool, error) {
 	}
 	const fn = "shouldBeTreatedAsRelativeOrAbsolutePath"
 	var out bool
-	err := t.f.in(fn, 816, 16, func() error {
+	err := t.f.In(fn, 816, 16, func() error {
 		c, err := t.at(fn, 816, 16, spec, 0)
 		if err != nil || is(c, "/") {
 			out = err == nil
 			return err
 		}
-		t.f.at(fn, 817, 10)
+		t.f.At(fn, 817, 10)
 		out, err = t.isRelativeSpecifier(spec)
 		return err
 	})
@@ -554,7 +554,7 @@ func (t *esmResolve) isBareSpecifier(spec js.Value) (bool, error) {
 	}
 	const fn = "isBareSpecifier"
 	var out bool
-	err := t.f.in(fn, 793, 19, func() error {
+	err := t.f.In(fn, 793, 19, func() error {
 		for _, col := range []int{19, 35, 59} {
 			c, err := t.at(fn, 793, col, spec, 0)
 			if err != nil {
@@ -581,7 +581,7 @@ func (t *esmResolve) isBareSpecifier(spec js.Value) (bool, error) {
 // warn is process.emitWarning(message, 'DeprecationWarning', code) at line:col of fn.
 func (t *esmResolve) warn(fn string, line, col int, code string, message func() (string, error)) error {
 	r := t.m.r
-	t.f.at(fn, line, col)
+	t.f.At(fn, line, col)
 	emit, err := goutil.Get(r, t.process, t.m.str("emitWarning"))
 	if err != nil {
 		return err
@@ -590,7 +590,7 @@ func (t *esmResolve) warn(fn string, line, col int, code string, message func() 
 	if err != nil {
 		return err
 	}
-	t.f.at(fn, line, col)
+	t.f.At(fn, line, col)
 	if !emit.IsFunction() {
 		return r.ThrowTypeError("process.emitWarning is not a function")
 	}
@@ -600,7 +600,7 @@ func (t *esmResolve) warn(fn string, line, col int, code string, message func() 
 
 // deprecationsOff is process.noDeprecation, read at line:15 of fn.
 func (t *esmResolve) deprecationsOff(fn string, line int) (bool, error) {
-	t.f.at(fn, line, 15)
+	t.f.At(fn, line, 15)
 	v, err := t.get(t.process, "noDeprecation")
 	return v.ToBoolean(), err
 }
@@ -611,7 +611,7 @@ func (t *esmResolve) importedFrom(fn string, line, col int, base js.Value) (stri
 	if !base.ToBoolean() {
 		return "", nil
 	}
-	t.f.at(fn, line, col)
+	t.f.At(fn, line, col)
 	p, err := t.toPath(base)
 	if err != nil {
 		return "", err
@@ -628,7 +628,7 @@ func (t *esmResolve) emitTrailingSlashPatternDeprecation(match, pjsonURL, base j
 	if off, err := t.deprecationsOff(fn, 72); err != nil || off {
 		return err
 	}
-	t.f.at(fn, 75, 21)
+	t.f.At(fn, 75, 21)
 	pjsonPath, err := t.toPath(pjsonURL)
 	if err != nil {
 		return err
@@ -673,12 +673,12 @@ func (t *esmResolve) emitInvalidSegmentDeprecation(target string, request, match
 	if off, err := t.deprecationsOff(fn, 101); err != nil || off {
 		return err
 	}
-	t.f.at(fn, 104, 21)
+	t.f.At(fn, 104, 21)
 	pjsonPath, err := t.toPath(pjsonURL)
 	if err != nil {
 		return err
 	}
-	t.f.at(fn, 105, 18)
+	t.f.At(fn, 105, 18)
 	subject := target
 	if !isTarget {
 		if subject, err = text(request); err != nil {
@@ -735,12 +735,12 @@ func (t *esmResolve) emitLegacyIndexDeprecation(url js.Value, path string, pkgPa
 		}
 		t.getFormat = g.Keep()
 	}
-	t.f.at(fn, 130, 18)
+	t.f.At(fn, 130, 18)
 	format, err := t.call(t.getFormat, url)
 	if err != nil || !is(format, "module") {
 		return err
 	}
-	t.f.at(fn, 132, 20)
+	t.f.At(fn, 132, 20)
 	basePath, err := t.toPath(base)
 	if err != nil {
 		return err
@@ -750,7 +750,7 @@ func (t *esmResolve) emitLegacyIndexDeprecation(url js.Value, path string, pkgPa
 		return err
 	}
 	entry := func(line int) (string, error) {
-		t.f.at(fn, line, 9)
+		t.f.At(fn, line, 9)
 		return u16Slice(path, wtf8.CountUnits(pkg), 0, true), nil
 	}
 	if !main.ToBoolean() {
@@ -765,7 +765,7 @@ func (t *esmResolve) emitLegacyIndexDeprecation(url js.Value, path string, pkgPa
 				".\nDefault \"index\" lookups for the main are deprecated for ES modules.", err
 		})
 	}
-	t.f.at(fn, 142, 14)
+	t.f.At(fn, 142, 14)
 	var resolved string
 	if main.IsString() {
 		if resolved, err = t.m.path.Resolve(pkg, main.String()); err != nil {
@@ -802,42 +802,42 @@ func (t *esmResolve) emitLegacyIndexDeprecation(url js.Value, path string, pkgPa
 func (t *esmResolve) legacyMain(pjURL, config, base js.Value) (js.Value, error) {
 	const fn = "legacyMainResolve"
 	r := t.m.r
-	t.f.at(fn, 199, 10)
+	t.f.At(fn, 199, 10)
 	isURL, err := t.call(t.isURL, pjURL)
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 199, 3)
+	t.f.At(fn, 199, 3)
 	if _, err := t.call(t.assert, isURL); err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 200, 33)
+	t.f.At(fn, 200, 33)
 	dot, err := t.newURL(t.m.str("."), pjURL)
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 200, 19)
+	t.f.At(fn, 200, 19)
 	pkgPath, err := t.toPath(dot)
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 202, 27)
+	t.f.At(fn, 202, 27)
 	if isURL, err = t.call(t.isURL, base); err != nil {
 		return js.Value{}, err
 	}
 	baseArg := base
 	if isURL.ToBoolean() {
-		t.f.at(fn, 202, 46)
+		t.f.At(fn, 202, 46)
 		if baseArg, err = t.get(base, "href"); err != nil {
 			return js.Value{}, err
 		}
 	}
-	t.f.at(fn, 204, 69)
+	t.f.At(fn, 204, 69)
 	main, err := t.get(config, "main")
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 204, 26)
+	t.f.At(fn, 204, 26)
 	option, err := t.call(t.legacyMainResolve, pkgPath, main, baseArg)
 	if err != nil {
 		return js.Value{}, err
@@ -848,7 +848,7 @@ func (t *esmResolve) legacyMain(pjURL, config, base js.Value) (js.Value, error) 
 	}
 	maybeMain := t.m.str("")
 	if n <= kResolvedByMainIndexNode {
-		t.f.at(fn, 207, 19)
+		t.f.At(fn, 207, 19)
 		if maybeMain, err = t.get(config, "main"); err != nil {
 			return js.Value{}, err
 		}
@@ -864,22 +864,22 @@ func (t *esmResolve) legacyMain(pjURL, config, base js.Value) (js.Value, error) 
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 208, 24)
+	t.f.At(fn, 208, 24)
 	resolvedPath, err := t.m.path.Resolve(pkgPath.String(), joined.String())
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 209, 23)
+	t.f.At(fn, 209, 23)
 	resolvedURL, err := t.call(t.pathToFileURL, t.m.str(resolvedPath))
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 211, 86)
+	t.f.At(fn, 211, 86)
 	if main, err = t.get(config, "main"); err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 211, 3)
-	if err := t.f.in("emitLegacyIndexDeprecation", 127, 15, func() error {
+	t.f.At(fn, 211, 3)
+	if err := t.f.In("emitLegacyIndexDeprecation", 127, 15, func() error {
 		return t.emitLegacyIndexDeprecation(resolvedURL, resolvedPath, pkgPath, base, main)
 	}); err != nil {
 		return js.Value{}, err
@@ -889,7 +889,7 @@ func (t *esmResolve) legacyMain(pjURL, config, base js.Value) (js.Value, error) 
 
 // basePath is a finalizeResolution's try of fileURLToPath(base) at line:18, or base when it throws.
 func (t *esmResolve) basePath(line int, base js.Value) (js.Value, error) {
-	t.f.at("finalizeResolution", line, 18)
+	t.f.At("finalizeResolution", line, 18)
 	p, err := t.toPath(base)
 	if err == nil {
 		return p, nil
@@ -905,12 +905,12 @@ func (t *esmResolve) basePath(line int, base js.Value) (js.Value, error) {
 func (t *esmResolve) finalize(resolved, base js.Value, preserve bool) (js.Value, error) {
 	const fn = "finalizeResolution"
 	r := t.m.r
-	t.f.at(fn, 229, 53)
+	t.f.At(fn, 229, 53)
 	pathname, err := t.get(resolved, "pathname")
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 229, 7)
+	t.f.At(fn, 229, 7)
 	ps, err := text(pathname)
 	if err != nil {
 		return js.Value{}, err
@@ -920,15 +920,15 @@ func (t *esmResolve) finalize(resolved, base js.Value, preserve bool) (js.Value,
 		if err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 237, 16)
+		t.f.At(fn, 237, 16)
 		if pathname, err = t.get(resolved, "pathname"); err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 236, 11)
+		t.f.At(fn, 236, 11)
 		return js.Value{}, t.throwError("ERR_INVALID_MODULE_SPECIFIER", pathname,
 			t.m.str(`must not include encoded "/" or "\" characters`), basePath)
 	}
-	t.f.at(fn, 243, 12)
+	t.f.At(fn, 243, 12)
 	path, err := t.toPath(resolved)
 	if err != nil {
 		e, ok := goutil.Thrown(err)
@@ -940,12 +940,12 @@ func (t *esmResolve) finalize(resolved, base js.Value, preserve bool) (js.Value,
 			v   js.Value
 			col int
 		}{{"input", resolved, 37}, {"module", base, 38}} {
-			t.f.at(fn, 245+p.col-37, p.col)
+			t.f.At(fn, 245+p.col-37, p.col)
 			s, err := text(p.v)
 			if err != nil {
 				return js.Value{}, err
 			}
-			t.f.at(fn, 245+p.col-37, 5)
+			t.f.At(fn, 245+p.col-37, 5)
 			if _, err := t.call(t.setOwnProperty, e, t.m.str(p.key), t.m.str(s)); err != nil {
 				return js.Value{}, err
 			}
@@ -954,7 +954,7 @@ func (t *esmResolve) finalize(resolved, base js.Value, preserve bool) (js.Value,
 	}
 	// resolve.js strips a trailing "/" when StringPrototypeEndsWith(internalFsBinding, path, '/'),
 	// "[object Object]".endsWith(path): never for the absolute path fileURLToPath gives.
-	t.f.at(fn, 250, 35)
+	t.f.At(fn, 250, 35)
 	stats, err := r.Call(t.internalModuleStat, t.m.fsBinding, t.m.fsBinding, path)
 	if err != nil {
 		return js.Value{}, err
@@ -966,12 +966,12 @@ func (t *esmResolve) finalize(resolved, base js.Value, preserve bool) (js.Value,
 		if err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 263, 58)
+		t.f.At(fn, 263, 58)
 		s, err := resolved.ToString()
 		if err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 263, 11)
+		t.f.At(fn, 263, 11)
 		return js.Value{}, t.throwError("ERR_UNSUPPORTED_DIR_IMPORT", path, basePath, t.m.str(s))
 	case !stats.IsNumber() || n != 0:
 		if err := t.reportDependency(path, resolved); err != nil {
@@ -983,18 +983,18 @@ func (t *esmResolve) finalize(resolved, base js.Value, preserve bool) (js.Value,
 		}
 		missing := path
 		if !path.ToBoolean() {
-			t.f.at(fn, 276, 24)
+			t.f.At(fn, 276, 24)
 			if missing, err = t.get(resolved, "pathname"); err != nil {
 				return js.Value{}, err
 			}
 		}
-		t.f.at(fn, 275, 11)
+		t.f.At(fn, 275, 11)
 		return js.Value{}, t.throwError("ERR_MODULE_NOT_FOUND", missing, basePath, resolved)
 	}
 	if preserve {
 		return resolved, nil
 	}
-	t.f.at(fn, 281, 19)
+	t.f.At(fn, 281, 19)
 	key, err := t.get(t.internalFS, "realpathCacheKey")
 	if err != nil {
 		return js.Value{}, err
@@ -1006,22 +1006,22 @@ func (t *esmResolve) finalize(resolved, base js.Value, preserve bool) (js.Value,
 	if err := goutil.Set(r, options, key, t.realpathCache); err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 280, 18)
+	t.f.At(fn, 280, 18)
 	real, err := t.call(t.realpathSync, path, options)
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 283, 11)
+	t.f.At(fn, 283, 11)
 	search, err := goutil.Destructure(r, resolved, "search", "resolved")
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 283, 19)
+	t.f.At(fn, 283, 19)
 	hash, err := goutil.Destructure(r, resolved, "hash", "resolved")
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 285, 31)
+	t.f.At(fn, 285, 31)
 	slash := ""
 	if u16HasSuffix(path.String(), t.sep) {
 		slash = "/"
@@ -1030,15 +1030,15 @@ func (t *esmResolve) finalize(resolved, base js.Value, preserve bool) (js.Value,
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 285, 9)
+	t.f.At(fn, 285, 9)
 	if resolved, err = t.call(t.pathToFileURL, full); err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 286, 14)
+	t.f.At(fn, 286, 14)
 	if err := goutil.Set(r, resolved, t.m.str("search"), search); err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 287, 14)
+	t.f.At(fn, 287, 14)
 	return resolved, goutil.Set(r, resolved, t.m.str("hash"), hash)
 }
 
@@ -1047,24 +1047,24 @@ func (t *esmResolve) finalize(resolved, base js.Value, preserve bool) (js.Value,
 func (t *esmResolve) reportDependency(path, resolved js.Value) error {
 	const fn = "finalizeResolution"
 	r := t.m.r
-	t.f.at(fn, 266, 17)
+	t.f.At(fn, 266, 17)
 	env, err := t.get(t.process, "env")
 	if err != nil {
 		return err
 	}
-	t.f.at(fn, 266, 21)
+	t.f.At(fn, 266, 21)
 	watch, err := t.get(env, "WATCH_REPORT_DEPENDENCIES")
 	if err != nil || !watch.ToBoolean() {
 		return err
 	}
-	t.f.at(fn, 266, 58)
+	t.f.At(fn, 266, 58)
 	send, err := t.get(t.process, "send")
 	if err != nil || !send.ToBoolean() {
 		return err
 	}
 	file := path
 	if !path.ToBoolean() {
-		t.f.at(fn, 267, 57)
+		t.f.At(fn, 267, 57)
 		if file, err = t.get(resolved, "pathname"); err != nil {
 			return err
 		}
@@ -1077,7 +1077,7 @@ func (t *esmResolve) reportDependency(path, resolved js.Value) error {
 	if err != nil {
 		return err
 	}
-	t.f.at(fn, 267, 15)
+	t.f.At(fn, 267, 15)
 	_, err = t.m.invoke(t.process, "send", "process.send", msg)
 	return err
 }
@@ -1087,34 +1087,34 @@ func (t *esmResolve) importNotDefined(specifier, pjURL, base js.Value) (js.Value
 	const fn = "importNotDefined"
 	pkg := pjURL
 	if pjURL.ToBoolean() {
-		t.f.at(fn, 302, 48)
+		t.f.At(fn, 302, 48)
 		dot, err := t.newURL(t.m.str("."), pjURL)
 		if err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 302, 34)
+		t.f.At(fn, 302, 34)
 		if pkg, err = t.toPath(dot); err != nil {
 			return js.Value{}, err
 		}
 	}
-	t.f.at(fn, 303, 5)
+	t.f.At(fn, 303, 5)
 	basePath, err := t.toPath(base)
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 301, 10)
+	t.f.At(fn, 301, 10)
 	return t.newError("ERR_PACKAGE_IMPORT_NOT_DEFINED", specifier, pkg, basePath)
 }
 
 // packageDir is fileURLToPath(new URL('.', packageJSONUrl)), new at line:col of fn and the call at
 // line:pcol.
 func (t *esmResolve) packageDir(fn string, line, col, pcol int, pjURL js.Value) (js.Value, error) {
-	t.f.at(fn, line, col)
+	t.f.At(fn, line, col)
 	dot, err := t.newURL(t.m.str("."), pjURL)
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, line, pcol)
+	t.f.At(fn, line, pcol)
 	return t.toPath(dot)
 }
 
@@ -1123,7 +1123,7 @@ func (t *esmResolve) basePathOf(fn string, line, col int, base js.Value) (js.Val
 	if !base.ToBoolean() {
 		return base, nil
 	}
-	t.f.at(fn, line, col)
+	t.f.At(fn, line, col)
 	return t.toPath(base)
 }
 
@@ -1138,13 +1138,13 @@ func (t *esmResolve) exportsNotFound(subpath, pjURL, base js.Value) (js.Value, e
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 314, 10)
+	t.f.At(fn, 314, 10)
 	return t.newError("ERR_PACKAGE_PATH_NOT_EXPORTED", pkg, subpath, basePath)
 }
 
 // throwExportsNotFound is `throw exportsNotFound(subpath, packageJSONUrl, base)` at line:col of fn.
 func (t *esmResolve) throwExportsNotFound(fn string, line, col int, subpath, pjURL, base js.Value) error {
-	t.f.at(fn, line, col)
+	t.f.At(fn, line, col)
 	return t.throwFrom("exportsNotFound", 315, 19, func() (js.Value, error) {
 		return t.exportsNotFound(subpath, pjURL, base)
 	})
@@ -1161,7 +1161,7 @@ func (t *esmResolve) throwInvalidSubpath(request, match, pjURL js.Value, interna
 	if internal {
 		field = "imports"
 	}
-	t.f.at(fn, 331, 5)
+	t.f.At(fn, 331, 5)
 	p, err := t.toPath(pjURL)
 	if err != nil {
 		return err
@@ -1175,7 +1175,7 @@ func (t *esmResolve) throwInvalidSubpath(request, match, pjURL js.Value, interna
 	if err != nil {
 		return err
 	}
-	t.f.at(fn, 332, 9)
+	t.f.At(fn, 332, 9)
 	return t.throwError("ERR_INVALID_MODULE_SPECIFIER", request, t.m.str(reason), basePath)
 }
 
@@ -1185,12 +1185,12 @@ func (t *esmResolve) invalidPackageTarget(subpath, target, pjURL js.Value, inter
 	const fn = "invalidPackageTarget"
 	var err error
 	if target.TypeOf() == "object" && !target.IsNull() {
-		t.f.at(fn, 348, 14)
+		t.f.At(fn, 348, 14)
 		if target, err = t.call(t.jsonStringify, target, t.m.null, t.m.str("")); err != nil {
 			return js.Value{}, err
 		}
 	} else {
-		t.f.at(fn, 350, 14)
+		t.f.At(fn, 350, 14)
 		s, err := text(target)
 		if err != nil {
 			return js.Value{}, err
@@ -1205,14 +1205,14 @@ func (t *esmResolve) invalidPackageTarget(subpath, target, pjURL js.Value, inter
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 352, 10)
+	t.f.At(fn, 352, 10)
 	return t.newError("ERR_INVALID_PACKAGE_TARGET", pkg, subpath, target, t.m.r.Bool(internal), basePath)
 }
 
 // throwInvalidTarget is `throw invalidPackageTarget(...)` at line:col of fn.
 func (t *esmResolve) throwInvalidTarget(fn string, line, col int, subpath, target, pjURL js.Value, internal bool,
 	base js.Value) error {
-	t.f.at(fn, line, col)
+	t.f.At(fn, line, col)
 	return t.throwFrom("invalidPackageTarget", 347, 3, func() (js.Value, error) {
 		return t.invalidPackageTarget(subpath, target, pjURL, internal, base)
 	})
@@ -1222,7 +1222,7 @@ func (t *esmResolve) throwInvalidTarget(fn string, line, col int, subpath, targe
 // by subpath for a pattern, else match + subpath.
 func (t *esmResolve) request(fn string, line, col int, match js.Value, subpath string, pattern bool) (js.Value, error) {
 	if pattern {
-		t.f.at(fn, line, col)
+		t.f.At(fn, line, col)
 		return t.m.str(strings.Replace(match.String(), "*", subpath, 1)), nil
 	}
 	return goutil.Add(t.m.r, match, t.m.str(subpath))
@@ -1243,7 +1243,7 @@ func (t *esmResolve) resolveTargetString(target, subpath string, match, pjURL, b
 	}
 	if !strings.HasPrefix(target, "./") {
 		if internal && !strings.HasPrefix(target, "/") && !strings.HasPrefix(target, "../") {
-			t.f.at(fn, 397, 12)
+			t.f.At(fn, 397, 12)
 			can, err := t.call(t.m.urlCanParse, targetV)
 			if err != nil {
 				return js.Value{}, err
@@ -1251,10 +1251,10 @@ func (t *esmResolve) resolveTargetString(target, subpath string, match, pjURL, b
 			if !can.ToBoolean() {
 				exportTarget := target + subpath
 				if pattern {
-					t.f.at(fn, 399, 11)
+					t.f.At(fn, 399, 11)
 					exportTarget = strings.ReplaceAll(target, "*", subpath)
 				}
-				t.f.at(fn, 401, 16)
+				t.f.At(fn, 401, 16)
 				return t.value("packageResolve", 764, 21, func() (js.Value, error) {
 					return t.packageResolve(t.m.str(exportTarget), pjURL, conditions)
 				})
@@ -1273,38 +1273,38 @@ func (t *esmResolve) resolveTargetString(target, subpath string, match, pjURL, b
 			}
 			resolvedTarget := target
 			if pattern {
-				t.f.at(fn, 415, 11)
+				t.f.At(fn, 415, 11)
 				resolvedTarget = strings.ReplaceAll(target, "*", subpath)
 			}
-			t.f.at(fn, 417, 9)
-			if err := t.f.in("emitInvalidSegmentDeprecation", 101, 15, func() error {
+			t.f.At(fn, 417, 9)
+			if err := t.f.In("emitInvalidSegmentDeprecation", 101, 15, func() error {
 				return t.emitInvalidSegmentDeprecation(resolvedTarget, req, match, pjURL, internal, base, true)
 			}); err != nil {
 				return js.Value{}, err
 			}
 		}
 	}
-	t.f.at(fn, 424, 20)
+	t.f.At(fn, 424, 20)
 	resolved, err := t.newURL(targetV, pjURL)
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 425, 33)
+	t.f.At(fn, 425, 33)
 	resolvedPath, err := t.get(resolved, "pathname")
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 426, 23)
+	t.f.At(fn, 426, 23)
 	dot, err := t.newURL(t.m.str("."), pjURL)
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 426, 52)
+	t.f.At(fn, 426, 52)
 	packagePath, err := t.get(dot, "pathname")
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 428, 8)
+	t.f.At(fn, 428, 8)
 	var inside bool
 	if resolvedPath.IsString() && packagePath.IsString() {
 		inside = u16HasPrefix(resolvedPath.String(), packagePath.String())
@@ -1327,19 +1327,19 @@ func (t *esmResolve) resolveTargetString(target, subpath string, match, pjURL, b
 			return js.Value{}, err
 		}
 		if deprecatedInvalidSegmentRe.MatchString(subpath) {
-			t.f.at(fn, 444, 7)
-			return js.Value{}, t.f.in("throwInvalidSubpath", 331, 5, func() error {
+			t.f.At(fn, 444, 7)
+			return js.Value{}, t.f.In("throwInvalidSubpath", 331, 5, func() error {
 				return t.throwInvalidSubpath(req, match, pjURL, internal, base)
 			})
 		}
 		if !isPathMap {
 			resolvedTarget := target
 			if pattern {
-				t.f.at(fn, 439, 11)
+				t.f.At(fn, 439, 11)
 				resolvedTarget = strings.ReplaceAll(target, "*", subpath)
 			}
-			t.f.at(fn, 441, 9)
-			if err := t.f.in("emitInvalidSegmentDeprecation", 101, 15, func() error {
+			t.f.At(fn, 441, 9)
+			if err := t.f.In("emitInvalidSegmentDeprecation", 101, 15, func() error {
 				return t.emitInvalidSegmentDeprecation(resolvedTarget, req, match, pjURL, internal, base, false)
 			}); err != nil {
 				return js.Value{}, err
@@ -1347,20 +1347,20 @@ func (t *esmResolve) resolveTargetString(target, subpath string, match, pjURL, b
 		}
 	}
 	if pattern {
-		t.f.at(fn, 450, 59)
+		t.f.At(fn, 450, 59)
 		href, err := t.get(resolved, "href")
 		if err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 450, 7)
+		t.f.At(fn, 450, 7)
 		h, err := text(href)
 		if err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 449, 12)
+		t.f.At(fn, 449, 12)
 		return t.newURL(t.m.str(strings.ReplaceAll(h, "*", subpath)))
 	}
-	t.f.at(fn, 454, 10)
+	t.f.At(fn, 454, 10)
 	return r.Construct(t.urlCtor, js.Value{}, t.m.str(subpath), resolved)
 }
 
@@ -1384,20 +1384,20 @@ func (t *esmResolve) resolveTarget(pjURL, target js.Value, subpath string, packa
 	const fn = "resolvePackageTarget"
 	r := t.m.r
 	again := func(line, col int, target js.Value) (js.Value, error) {
-		t.f.at(fn, line, col)
+		t.f.At(fn, line, col)
 		return t.value(fn, 483, 7, func() (js.Value, error) {
 			return t.resolveTarget(pjURL, target, subpath, packageSubpath, base, pattern, internal, isPathMap, conditions)
 		})
 	}
 	switch {
 	case target.IsString():
-		t.f.at(fn, 484, 12)
+		t.f.At(fn, 484, 12)
 		return t.value("resolvePackageTargetString", 388, 43, func() (js.Value, error) {
 			return t.resolveTargetString(target.String(), subpath, packageSubpath, pjURL, base, pattern, internal,
 				isPathMap, conditions)
 		})
 	case target.IsArray():
-		t.f.at(fn, 488, 16)
+		t.f.At(fn, 488, 16)
 		n, err := t.get(target, "length")
 		if err != nil {
 			return js.Value{}, err
@@ -1407,7 +1407,7 @@ func (t *esmResolve) resolveTarget(pjURL, target js.Value, subpath string, packa
 		}
 		var last js.Value
 		for i := 0; ; i++ {
-			t.f.at(fn, 493, 32)
+			t.f.At(fn, 493, 32)
 			more, err := less(i, target)
 			if err != nil {
 				return js.Value{}, err
@@ -1415,7 +1415,7 @@ func (t *esmResolve) resolveTarget(pjURL, target js.Value, subpath string, packa
 			if !more {
 				break
 			}
-			t.f.at(fn, 494, 32)
+			t.f.At(fn, 494, 32)
 			item, err := target.GetIndex(int64(i))
 			if err != nil {
 				return js.Value{}, err
@@ -1427,7 +1427,7 @@ func (t *esmResolve) resolveTarget(pjURL, target js.Value, subpath string, packa
 					return js.Value{}, err
 				}
 				last = e
-				t.f.at(fn, 502, 15)
+				t.f.At(fn, 502, 15)
 				code, err := goutil.Get(r, e, t.m.str("code"))
 				if err != nil {
 					return js.Value{}, err
@@ -1450,7 +1450,7 @@ func (t *esmResolve) resolveTarget(pjURL, target js.Value, subpath string, packa
 		}
 		return js.Value{}, r.Throw(last)
 	case target.TypeOf() == "object" && !target.IsNull():
-		t.f.at(fn, 521, 18)
+		t.f.At(fn, 521, 18)
 		keys, err := t.ownNamesOf(target)
 		if err != nil {
 			return js.Value{}, err
@@ -1461,19 +1461,19 @@ func (t *esmResolve) resolveTarget(pjURL, target js.Value, subpath string, packa
 				return js.Value{}, err
 			}
 			if index {
-				t.f.at(fn, 526, 11)
+				t.f.At(fn, 526, 11)
 				p, err := t.toPath(pjURL)
 				if err != nil {
 					return js.Value{}, err
 				}
-				t.f.at(fn, 525, 15)
+				t.f.At(fn, 525, 15)
 				return js.Value{}, t.throwError("ERR_INVALID_PACKAGE_CONFIG", p, base,
 					t.m.str(`"exports" cannot contain numeric property keys.`))
 			}
 		}
 		for _, key := range keys {
 			if key != "default" {
-				t.f.at(fn, 532, 43)
+				t.f.At(fn, 532, 43)
 				has, err := t.m.invoke(conditions, "has", "conditions.has", t.m.str(key))
 				if err != nil {
 					return js.Value{}, err
@@ -1482,7 +1482,7 @@ func (t *esmResolve) resolveTarget(pjURL, target js.Value, subpath string, packa
 					continue
 				}
 			}
-			t.f.at(fn, 533, 41)
+			t.f.At(fn, 533, 41)
 			conditional, err := goutil.Get(r, target, t.m.str(key))
 			if err != nil {
 				return js.Value{}, err
@@ -1509,14 +1509,14 @@ func (t *esmResolve) isSugar(exports, pjURL, base js.Value) (bool, error) {
 	if exports.IsString() {
 		return true, nil
 	}
-	t.f.at(fn, 556, 38)
+	t.f.At(fn, 556, 38)
 	if exports.IsArray() {
 		return true, nil
 	}
 	if exports.TypeOf() != "object" || exports.IsNull() {
 		return false, nil
 	}
-	t.f.at(fn, 559, 16)
+	t.f.At(fn, 559, 16)
 	keys, err := t.ownNamesOf(exports)
 	if err != nil {
 		return false, err
@@ -1527,12 +1527,12 @@ func (t *esmResolve) isSugar(exports, pjURL, base js.Value) (bool, error) {
 		if i == 0 {
 			sugar = cur
 		} else if sugar != cur {
-			t.f.at(fn, 569, 9)
+			t.f.At(fn, 569, 9)
 			p, err := t.toPath(pjURL)
 			if err != nil {
 				return false, err
 			}
-			t.f.at(fn, 568, 13)
+			t.f.At(fn, 568, 13)
 			return false, t.throwError("ERR_INVALID_PACKAGE_CONFIG", p, base, t.m.str(`"exports" cannot contain some keys `+
 				`starting with '.' and some not. The exports object must either be an object of package subpath keys `+
 				`or an object of main entry condition name keys only.`))
@@ -1589,7 +1589,7 @@ var (
 // bestMatch is the key of a pattern of obj, an exports or imports map, that name matches most
 // specifically, and the part of name its * stands for.
 func (t *esmResolve) bestMatch(fn string, s matchSites, obj, name, pjURL, base js.Value) (best, sub string, err error) {
-	t.f.at(fn, s.keys[0], s.keys[1])
+	t.f.At(fn, s.keys[0], s.keys[1])
 	keys, err := t.ownNamesOf(obj)
 	if err != nil {
 		return "", "", err
@@ -1599,7 +1599,7 @@ func (t *esmResolve) bestMatch(fn string, s matchSites, obj, name, pjURL, base j
 		if pi == -1 {
 			continue
 		}
-		t.f.at(fn, s.starts[0], s.starts[1])
+		t.f.At(fn, s.starts[0], s.starts[1])
 		ok, err := t.startsWith(name, u16Slice(key, 0, pi, false))
 		if err != nil {
 			return "", "", err
@@ -1608,14 +1608,14 @@ func (t *esmResolve) bestMatch(fn string, s matchSites, obj, name, pjURL, base j
 			continue
 		}
 		if s.warnSlash[0] != 0 {
-			t.f.at(fn, s.warnSlash[0], s.warnSlash[1])
+			t.f.At(fn, s.warnSlash[0], s.warnSlash[1])
 			slash, err := t.endsWith(name, "/")
 			if err != nil {
 				return "", "", err
 			}
 			if slash {
-				t.f.at(fn, s.emit[0], s.emit[1])
-				if err := t.f.in("emitTrailingSlashPatternDeprecation", 72, 15, func() error {
+				t.f.At(fn, s.emit[0], s.emit[1])
+				if err := t.f.In("emitTrailingSlashPatternDeprecation", 72, 15, func() error {
 					return t.emitTrailingSlashPatternDeprecation(name, pjURL, base)
 				}); err != nil {
 					return "", "", err
@@ -1623,7 +1623,7 @@ func (t *esmResolve) bestMatch(fn string, s matchSites, obj, name, pjURL, base j
 			}
 		}
 		trailer := u16Slice(key, pi+1, 0, true)
-		t.f.at(fn, s.lengths[0], s.lengths[1])
+		t.f.At(fn, s.lengths[0], s.lengths[1])
 		n, err := t.length(name)
 		if err != nil {
 			return "", "", err
@@ -1631,7 +1631,7 @@ func (t *esmResolve) bestMatch(fn string, s matchSites, obj, name, pjURL, base j
 		if !(n >= float64(wtf8.CountUnits(key))) {
 			continue
 		}
-		t.f.at(fn, s.endsTrailer[0], s.endsTrailer[1])
+		t.f.At(fn, s.endsTrailer[0], s.endsTrailer[1])
 		if ok, err = t.endsWith(name, trailer); err != nil {
 			return "", "", err
 		}
@@ -1639,11 +1639,11 @@ func (t *esmResolve) bestMatch(fn string, s matchSites, obj, name, pjURL, base j
 			continue
 		}
 		best = key
-		t.f.at(fn, s.sliceLengths[0], s.sliceLengths[1])
+		t.f.At(fn, s.sliceLengths[0], s.sliceLengths[1])
 		if n, err = t.length(name); err != nil {
 			return "", "", err
 		}
-		t.f.at(fn, s.slice[0], s.slice[1])
+		t.f.At(fn, s.slice[0], s.slice[1])
 		v, err := t.slice(name, float64(pi), n-float64(wtf8.CountUnits(trailer)), false)
 		if err != nil {
 			return "", "", err
@@ -1658,14 +1658,14 @@ func (t *esmResolve) bestMatch(fn string, s matchSites, obj, name, pjURL, base j
 func (t *esmResolve) packageExports(pjURL, packageSubpath, config, base, conditions js.Value) (js.Value, error) {
 	const fn = "packageExportsResolve"
 	r := t.m.r
-	t.f.at(fn, 589, 9)
+	t.f.At(fn, 589, 9)
 	exports, err := goutil.Destructure(r, config, "exports", "packageConfig")
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 590, 7)
+	t.f.At(fn, 590, 7)
 	var sugar bool
-	if err := t.f.in("isConditionalExportsMainSugar", 556, 38, func() (err error) {
+	if err := t.f.In("isConditionalExportsMainSugar", 556, 38, func() (err error) {
 		sugar, err = t.isSugar(exports, pjURL, base)
 		return err
 	}); err != nil {
@@ -1676,31 +1676,31 @@ func (t *esmResolve) packageExports(pjURL, packageSubpath, config, base, conditi
 			return js.Value{}, err
 		}
 	}
-	t.f.at(fn, 594, 7)
+	t.f.At(fn, 594, 7)
 	own, err := t.call(t.hasOwn, exports, packageSubpath)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if own.ToBoolean() {
-		t.f.at(fn, 595, 8)
+		t.f.At(fn, 595, 8)
 		star, err := t.includes(packageSubpath, "*")
 		if err != nil {
 			return js.Value{}, err
 		}
 		slash := false
 		if !star {
-			t.f.at(fn, 596, 8)
+			t.f.At(fn, 596, 8)
 			if slash, err = t.endsWith(packageSubpath, "/"); err != nil {
 				return js.Value{}, err
 			}
 		}
 		if !star && !slash {
-			t.f.at(fn, 597, 27)
+			t.f.At(fn, 597, 27)
 			target, err := goutil.Get(r, exports, packageSubpath)
 			if err != nil {
 				return js.Value{}, err
 			}
-			t.f.at(fn, 598, 27)
+			t.f.At(fn, 598, 27)
 			res, err := t.value("resolvePackageTarget", 483, 7, func() (js.Value, error) {
 				return t.resolveTarget(pjURL, target, "", packageSubpath, base, false, false, false, conditions)
 			})
@@ -1718,17 +1718,17 @@ func (t *esmResolve) packageExports(pjURL, packageSubpath, config, base, conditi
 		return js.Value{}, err
 	}
 	if best != "" {
-		t.f.at(fn, 643, 27)
+		t.f.At(fn, 643, 27)
 		target, err := goutil.Get(r, exports, t.m.str(best))
 		if err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 652, 7)
+		t.f.At(fn, 652, 7)
 		pathMap, err := t.endsWith(packageSubpath, "/")
 		if err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 644, 27)
+		t.f.At(fn, 644, 27)
 		res, err := t.value("resolvePackageTarget", 483, 7, func() (js.Value, error) {
 			return t.resolveTarget(pjURL, target, sub, t.m.str(best), base, true, false, pathMap, conditions)
 		})
@@ -1750,34 +1750,34 @@ func (t *esmResolve) packageImports(name, base, conditions js.Value) (js.Value, 
 	bad := is(name, "#")
 	var err error
 	if !bad {
-		t.f.at(fn, 695, 23)
+		t.f.At(fn, 695, 23)
 		if bad, err = t.startsWith(name, "#/"); err != nil {
 			return js.Value{}, err
 		}
 	}
 	if !bad {
-		t.f.at(fn, 696, 7)
+		t.f.At(fn, 696, 7)
 		if bad, err = t.endsWith(name, "/"); err != nil {
 			return js.Value{}, err
 		}
 	}
 	if bad {
-		t.f.at(fn, 698, 58)
+		t.f.At(fn, 698, 58)
 		basePath, err := t.toPath(base)
 		if err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 698, 11)
+		t.f.At(fn, 698, 11)
 		return js.Value{}, t.throwError("ERR_INVALID_MODULE_SPECIFIER", name,
 			t.m.str("is not a valid internal imports specifier name"), basePath)
 	}
 	var pjURL js.Value
-	t.f.at(fn, 701, 43)
+	t.f.At(fn, 701, 43)
 	config, err := t.m.invoke(t.pjsonReader, "getPackageScopeConfig", "packageJsonReader.getPackageScopeConfig", base)
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 702, 21)
+	t.f.At(fn, 702, 21)
 	exists, err := t.get(config, "exists")
 	if err != nil {
 		return js.Value{}, err
@@ -1787,7 +1787,7 @@ func (t *esmResolve) packageImports(name, base, conditions js.Value) (js.Value, 
 			return res, err
 		}
 	}
-	t.f.at(fn, 751, 9)
+	t.f.At(fn, 751, 9)
 	return js.Value{}, t.throwFrom("importNotDefined", 302, 48, func() (js.Value, error) {
 		return t.importNotDefined(name, pjURL, base)
 	})
@@ -1798,28 +1798,28 @@ func (t *esmResolve) packageImports(name, base, conditions js.Value) (js.Value, 
 func (t *esmResolve) fromImports(config, name, base, conditions js.Value, pjURL *js.Value) (js.Value, error) {
 	const fn = "packageImportsResolve"
 	r := t.m.r
-	t.f.at(fn, 703, 50)
+	t.f.At(fn, 703, 50)
 	pjsonPath, err := t.get(config, "pjsonPath")
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 703, 22)
+	t.f.At(fn, 703, 22)
 	if *pjURL, err = t.call(t.pathToFileURL, pjsonPath); err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 704, 35)
+	t.f.At(fn, 704, 35)
 	imports, err := t.get(config, "imports")
 	if err != nil || !imports.ToBoolean() {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 706, 11)
+	t.f.At(fn, 706, 11)
 	own, err := t.call(t.hasOwn, imports, name)
 	if err != nil {
 		return js.Value{}, err
 	}
 	direct := own.ToBoolean()
 	if direct {
-		t.f.at(fn, 707, 12)
+		t.f.At(fn, 707, 12)
 		star, err := t.includes(name, "*")
 		if err != nil {
 			return js.Value{}, err
@@ -1827,12 +1827,12 @@ func (t *esmResolve) fromImports(config, name, base, conditions js.Value, pjURL 
 		direct = !star
 	}
 	if direct {
-		t.f.at(fn, 709, 34)
+		t.f.At(fn, 709, 34)
 		target, err := goutil.Get(r, imports, name)
 		if err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 708, 31)
+		t.f.At(fn, 708, 31)
 		return t.value("resolvePackageTarget", 483, 7, func() (js.Value, error) {
 			return t.resolveTarget(*pjURL, target, "", name, base, false, true, false, conditions)
 		})
@@ -1841,12 +1841,12 @@ func (t *esmResolve) fromImports(config, name, base, conditions js.Value, pjURL 
 	if err != nil || best == "" {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 739, 33)
+	t.f.At(fn, 739, 33)
 	target, err := goutil.Get(r, imports, t.m.str(best))
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 740, 33)
+	t.f.At(fn, 740, 33)
 	return t.value("resolvePackageTarget", 483, 7, func() (js.Value, error) {
 		return t.resolveTarget(*pjURL, target, sub, t.m.str(best), base, true, true, false, conditions)
 	})
@@ -1857,7 +1857,7 @@ func (t *esmResolve) fromImports(config, name, base, conditions js.Value, pjURL 
 func (t *esmResolve) packageResolve(specifier, base, conditions js.Value) (js.Value, error) {
 	const fn = "packageResolve"
 	r := t.m.r
-	t.f.at(fn, 764, 21)
+	t.f.At(fn, 764, 21)
 	builtinID, err := t.m.invoke(t.builtinModule, "canBeRequiredWithoutScheme", "BuiltinModule.canBeRequiredWithoutScheme",
 		specifier)
 	if err != nil {
@@ -1868,10 +1868,10 @@ func (t *esmResolve) packageResolve(specifier, base, conditions js.Value) (js.Va
 		if err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 765, 12)
+		t.f.At(fn, 765, 12)
 		return t.newURL(u)
 	}
-	t.f.at(fn, 768, 81)
+	t.f.At(fn, 768, 81)
 	res, err := t.m.invoke(t.pjsonReader, "getPackageJSONURL", "packageJsonReader.getPackageJSONURL", specifier, base)
 	if err != nil {
 		return js.Value{}, err
@@ -1881,7 +1881,7 @@ func (t *esmResolve) packageResolve(specifier, base, conditions js.Value) (js.Va
 		key string
 		col int
 	}{{"packageJSONUrl", 11}, {"packageJSONPath", 27}, {"packageSubpath", 44}} {
-		t.f.at(fn, 768, d.col)
+		t.f.At(fn, 768, d.col)
 		if parts[i], err = goutil.Destructure(r, res, d.key, "packageJsonReader.getPackageJSONURL(...)"); err != nil {
 			return js.Value{}, err
 		}
@@ -1891,29 +1891,29 @@ func (t *esmResolve) packageResolve(specifier, base, conditions js.Value) (js.Va
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 770, 43)
+	t.f.At(fn, 770, 43)
 	config, err := t.m.invoke(t.pjsonReader, "read", "packageJsonReader.read", pjsonPath, options)
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 773, 21)
+	t.f.At(fn, 773, 21)
 	exports, err := t.get(config, "exports")
 	if err != nil {
 		return js.Value{}, err
 	}
 	if !exports.IsNullish() {
-		t.f.at(fn, 774, 12)
+		t.f.At(fn, 774, 12)
 		return t.value("packageExportsResolve", 589, 9, func() (js.Value, error) {
 			return t.packageExports(pjURL, subpath, config, base, conditions)
 		})
 	}
 	if is(subpath, ".") {
-		t.f.at(fn, 778, 12)
+		t.f.At(fn, 778, 12)
 		return t.value("legacyMainResolve", 199, 10, func() (js.Value, error) {
 			return t.legacyMain(pjURL, config, base)
 		})
 	}
-	t.f.at(fn, 785, 10)
+	t.f.At(fn, 785, 10)
 	return t.newURL(subpath, pjURL)
 }
 
@@ -1921,12 +1921,12 @@ func (t *esmResolve) packageResolve(specifier, base, conditions js.Value) (js.Va
 // line:col of moduleResolve and its cause set on the next line.
 func (t *esmResolve) unsupported(line, col int, specifier, base, cause js.Value) error {
 	const fn = "moduleResolve"
-	t.f.at(fn, line, col)
+	t.f.At(fn, line, col)
 	e, err := t.newError("ERR_UNSUPPORTED_RESOLVE_REQUEST", specifier, base)
 	if err != nil {
 		return err
 	}
-	t.f.at(fn, line+1, col-14)
+	t.f.At(fn, line+1, col-14)
 	if _, err := t.call(t.setOwnProperty, e, t.m.str("cause"), cause); err != nil {
 		return err
 	}
@@ -1943,13 +1943,13 @@ func (t *esmResolve) moduleResolve(specifier, base, conditions js.Value, preserv
 		b := base.String()
 		protocol = t.m.str(u16Slice(b, 0, u16Index(b, ":")+1, false))
 	} else {
-		t.f.at(fn, 830, 10)
+		t.f.At(fn, 830, 10)
 		if protocol, err = t.get(base, "protocol"); err != nil {
 			return js.Value{}, err
 		}
 	}
 	isData := is(protocol, "data:")
-	t.f.at(fn, 835, 7)
+	t.f.At(fn, 835, 7)
 	rel, err := t.isRelativeOrAbsolute(specifier)
 	if err != nil {
 		return js.Value{}, err
@@ -1957,7 +1957,7 @@ func (t *esmResolve) moduleResolve(specifier, base, conditions js.Value, preserv
 	var resolved js.Value
 	switch {
 	case rel:
-		t.f.at(fn, 837, 18)
+		t.f.At(fn, 837, 18)
 		if resolved, err = t.newURL(specifier, base); err != nil {
 			cause, ok := goutil.Thrown(err)
 			if !ok {
@@ -1975,7 +1975,7 @@ func (t *esmResolve) moduleResolve(specifier, base, conditions js.Value, preserv
 			hash = is(c, "#")
 		}
 		if hash {
-			t.f.at(fn, 844, 16)
+			t.f.At(fn, 844, 16)
 			if resolved, err = t.value("packageImportsResolve", 695, 23, func() (js.Value, error) {
 				return t.packageImports(specifier, base, conditions)
 			}); err != nil {
@@ -1983,7 +1983,7 @@ func (t *esmResolve) moduleResolve(specifier, base, conditions js.Value, preserv
 			}
 			break
 		}
-		t.f.at(fn, 847, 18)
+		t.f.At(fn, 847, 18)
 		if resolved, err = t.newURL(specifier); err == nil {
 			break
 		}
@@ -1992,7 +1992,7 @@ func (t *esmResolve) moduleResolve(specifier, base, conditions js.Value, preserv
 			return js.Value{}, err
 		}
 		if isData {
-			t.f.at(fn, 849, 36)
+			t.f.At(fn, 849, 36)
 			builtinID, err := t.m.invoke(t.builtinModule, "canBeRequiredWithoutScheme",
 				"BuiltinModule.canBeRequiredWithoutScheme", specifier)
 			if err != nil {
@@ -2002,14 +2002,14 @@ func (t *esmResolve) moduleResolve(specifier, base, conditions js.Value, preserv
 				return js.Value{}, t.unsupported(850, 23, specifier, base, cause)
 			}
 		}
-		t.f.at(fn, 854, 18)
+		t.f.At(fn, 854, 18)
 		if resolved, err = t.value("packageResolve", 764, 21, func() (js.Value, error) {
 			return t.packageResolve(specifier, base, conditions)
 		}); err != nil {
 			return js.Value{}, err
 		}
 	}
-	t.f.at(fn, 857, 16)
+	t.f.At(fn, 857, 16)
 	p, err := t.get(resolved, "protocol")
 	if err != nil {
 		return js.Value{}, err
@@ -2017,7 +2017,7 @@ func (t *esmResolve) moduleResolve(specifier, base, conditions js.Value, preserv
 	if !is(p, "file:") {
 		return resolved, nil
 	}
-	t.f.at(fn, 860, 10)
+	t.f.At(fn, 860, 10)
 	return t.value("finalizeResolution", 229, 53, func() (js.Value, error) {
 		return t.finalize(resolved, base, preserve)
 	})
@@ -2039,61 +2039,61 @@ func (t *esmResolve) resolveAsCommonJS(specifier, parentURL js.Value) (js.Value,
 func (t *esmResolve) commonJSFound(specifier, parentURL js.Value) (js.Value, error) {
 	const fn = "resolveAsCommonJS"
 	r := t.m.r
-	t.f.at(fn, 871, 20)
+	t.f.At(fn, 871, 20)
 	parent, err := t.toPath(parentURL)
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 872, 23)
+	t.f.At(fn, 872, 23)
 	tmp, err := r.Construct(t.cjsModule, js.Value{}, parent, t.m.null)
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 873, 33)
+	t.f.At(fn, 873, 33)
 	paths, err := t.m.invoke(t.cjsModule, "_nodeModulePaths", "CJSModule._nodeModulePaths", parent)
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 873, 15)
+	t.f.At(fn, 873, 15)
 	if err := goutil.Set(r, tmp, t.m.str("paths"), paths); err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 875, 27)
+	t.f.At(fn, 875, 27)
 	found, err := t.m.invoke(t.cjsModule, "_resolveFilename", "CJSModule._resolveFilename", specifier, tmp, r.Bool(false))
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 879, 9)
+	t.f.At(fn, 879, 9)
 	rel, err := t.isRelativeSpecifier(specifier)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if rel {
-		t.f.at(fn, 880, 24)
+		t.f.At(fn, 880, 24)
 		u, err := t.call(t.pathToFileURL, found)
 		if err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 880, 45)
+		t.f.At(fn, 880, 45)
 		foundURL, err := t.get(u, "pathname")
 		if err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 882, 59)
+		t.f.At(fn, 882, 59)
 		slash, err := t.lastIndexOf(parentURL, "/")
 		if err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 882, 9)
+		t.f.At(fn, 882, 9)
 		dir, err := t.slice(parentURL, float64(len("file://")), float64(slash), false)
 		if err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 881, 15)
+		t.f.At(fn, 881, 15)
 		if found, err = t.call(t.relativePosix, dir, foundURL); err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 889, 12)
+		t.f.At(fn, 889, 12)
 		up, err := t.startsWith(found, "../")
 		if err != nil {
 			return js.Value{}, err
@@ -2107,19 +2107,19 @@ func (t *esmResolve) commonJSFound(specifier, parentURL js.Value) (js.Value, err
 		}
 		return found, nil
 	}
-	t.f.at(fn, 892, 16)
+	t.f.At(fn, 892, 16)
 	bare, err := t.isBareSpecifier(specifier)
 	if err != nil || !bare {
 		return found, err
 	}
-	t.f.at(fn, 895, 17)
+	t.f.At(fn, 895, 17)
 	i, err := t.indexOf(specifier, "/")
 	if err != nil {
 		return js.Value{}, err
 	}
 	pkg := specifier
 	if i != -1 {
-		t.f.at(fn, 896, 42)
+		t.f.At(fn, 896, 42)
 		if pkg, err = t.slice(specifier, 0, float64(i), false); err != nil {
 			return js.Value{}, err
 		}
@@ -2129,13 +2129,13 @@ func (t *esmResolve) commonJSFound(specifier, parentURL js.Value) (js.Value, err
 		return js.Value{}, err
 	}
 	needle := t.sep + "node_modules" + t.sep + ps + t.sep
-	t.f.at(fn, 898, 21)
+	t.f.At(fn, 898, 21)
 	index, err := t.lastIndexOf(found, needle)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if index == -1 {
-		t.f.at(fn, 909, 20)
+		t.f.At(fn, 909, 20)
 		u, err := t.call(t.pathToFileURL, found)
 		if err != nil {
 			return js.Value{}, err
@@ -2143,13 +2143,13 @@ func (t *esmResolve) commonJSFound(specifier, parentURL js.Value) (js.Value, err
 		s, err := text(u)
 		return t.m.str(s), err
 	}
-	t.f.at(fn, 902, 34)
+	t.f.At(fn, 902, 34)
 	rest, err := t.slice(found, float64(index+wtf8.CountUnits(needle)), 0, true)
 	if err != nil {
 		return js.Value{}, err
 	}
 	parts := strings.Split(rest.String(), t.sep)
-	t.f.at(fn, 901, 11)
+	t.f.At(fn, 901, 11)
 	for i, p := range parts {
 		enc, err := t.call(t.encodeURIComponent, t.m.str(p), r.Number(float64(i)))
 		if err != nil {
@@ -2171,12 +2171,12 @@ func (t *esmResolve) throwIfInvalidParentURL(parentURL js.Value) error {
 	if parentURL.IsUndefined() || parentURL.IsString() {
 		return nil
 	}
-	t.f.at(fn, 926, 41)
+	t.f.At(fn, 926, 41)
 	ok, err := t.call(t.isURL, parentURL)
 	if err != nil || ok.ToBoolean() {
 		return err
 	}
-	t.f.at(fn, 927, 11)
+	t.f.At(fn, 927, 11)
 	return nerrors.ArgType(t.m.r, "parentURL", []string{"string", "URL"}, parentURL)
 }
 
@@ -2191,40 +2191,40 @@ func (t *esmResolve) defaultResolve(specifier, context js.Value) (js.Value, erro
 			return js.Value{}, err
 		}
 	}
-	t.f.at(fn, 940, 9)
+	t.f.At(fn, 940, 9)
 	parentURL, err := goutil.Destructure(r, context, "parentURL", "context")
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 940, 20)
+	t.f.At(fn, 940, 20)
 	conditions, err := goutil.Destructure(r, context, "conditions", "context")
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, 941, 3)
-	if err := t.f.in("throwIfInvalidParentURL", 926, 41, func() error {
+	t.f.At(fn, 941, 3)
+	if err := t.f.In("throwIfInvalidParentURL", 926, 41, func() error {
 		return t.throwIfInvalidParentURL(parentURL)
 	}); err != nil {
 		return js.Value{}, err
 	}
 	var parsedParent js.Value
 	if parentURL.ToBoolean() {
-		t.f.at(fn, 945, 23)
+		t.f.At(fn, 945, 23)
 		if parsedParent, err = t.call(t.urlParse, parentURL); err != nil {
 			return js.Value{}, err
 		}
 	}
-	t.f.at(fn, 949, 7)
+	t.f.At(fn, 949, 7)
 	rel, err := t.isRelativeOrAbsolute(specifier)
 	if err != nil {
 		return js.Value{}, err
 	}
 	var parsed js.Value
 	if rel {
-		t.f.at(fn, 950, 14)
+		t.f.At(fn, 950, 14)
 		parsed, err = t.call(t.urlParse, specifier, parsedParent)
 	} else {
-		t.f.at(fn, 952, 14)
+		t.f.At(fn, 952, 14)
 		parsed, err = t.call(t.urlParse, specifier)
 	}
 	if err != nil {
@@ -2232,12 +2232,12 @@ func (t *esmResolve) defaultResolve(specifier, context js.Value) (js.Value, erro
 	}
 	var protocol js.Value
 	if !parsed.IsNullish() {
-		t.f.at(fn, 957, 23)
+		t.f.At(fn, 957, 23)
 		if protocol, err = t.get(parsed, "protocol"); err != nil {
 			return js.Value{}, err
 		}
 		if is(protocol, "data:") {
-			t.f.at(fn, 960, 45)
+			t.f.At(fn, 960, 45)
 			href, err := t.get(parsed, "href")
 			if err != nil {
 				return js.Value{}, err
@@ -2246,7 +2246,7 @@ func (t *esmResolve) defaultResolve(specifier, context js.Value) (js.Value, erro
 		}
 	}
 	if protocol.IsNullish() && !parsed.IsNullish() {
-		t.f.at(fn, 964, 24)
+		t.f.At(fn, 964, 24)
 		if protocol, err = t.get(parsed, "protocol"); err != nil {
 			return js.Value{}, err
 		}
@@ -2256,21 +2256,21 @@ func (t *esmResolve) defaultResolve(specifier, context js.Value) (js.Value, erro
 	}
 	isMain := parentURL.IsUndefined()
 	if isMain {
-		t.f.at(fn, 970, 17)
+		t.f.At(fn, 970, 17)
 		cwd, err := t.call(t.getCWDURL)
 		if err != nil {
 			return js.Value{}, err
 		}
-		t.f.at(fn, 970, 29)
+		t.f.At(fn, 970, 29)
 		if parentURL, err = t.get(cwd, "href"); err != nil {
 			return js.Value{}, err
 		}
 		if t.inputType {
-			t.f.at(fn, 978, 32)
+			t.f.At(fn, 978, 32)
 			return js.Value{}, t.throwError("ERR_INPUT_TYPE_NOT_ALLOWED")
 		}
 	}
-	t.f.at(fn, 981, 16)
+	t.f.At(fn, 981, 16)
 	if conditions, err = t.call(t.getConditionsSet, conditions); err != nil {
 		return js.Value{}, err
 	}
@@ -2278,7 +2278,7 @@ func (t *esmResolve) defaultResolve(specifier, context js.Value) (js.Value, erro
 	if isMain {
 		preserve = t.preserveSymlinksMain
 	}
-	t.f.at(fn, 984, 11)
+	t.f.At(fn, 984, 11)
 	url, err := t.value("moduleResolve", 829, 35, func() (js.Value, error) {
 		return t.moduleResolve(specifier, parentURL, conditions, preserve)
 	})
@@ -2292,7 +2292,7 @@ func (t *esmResolve) defaultResolve(specifier, context js.Value) (js.Value, erro
 		}
 		return js.Value{}, r.Throw(e)
 	}
-	t.f.at(fn, 1007, 14)
+	t.f.At(fn, 1007, 14)
 	href, err := t.get(url, "href")
 	if err != nil {
 		return js.Value{}, err
@@ -2308,7 +2308,7 @@ func (t *esmResolve) defaultResolve(specifier, context js.Value) (js.Value, erro
 		}
 		t.getFormat = g.Keep()
 	}
-	t.f.at(fn, 1008, 13)
+	t.f.At(fn, 1008, 13)
 	format, err := t.call(t.getFormat, url, context)
 	if err != nil {
 		return js.Value{}, err
@@ -2321,30 +2321,30 @@ func (t *esmResolve) defaultResolve(specifier, context js.Value) (js.Value, erro
 func (t *esmResolve) hint(e, specifier, parentURL js.Value) error {
 	const fn = "defaultResolve"
 	r := t.m.r
-	t.f.at(fn, 993, 15)
+	t.f.At(fn, 993, 15)
 	code, err := goutil.Get(r, e, t.m.str("code"))
 	if err != nil {
 		return err
 	}
 	if !is(code, "ERR_MODULE_NOT_FOUND") {
-		t.f.at(fn, 994, 15)
+		t.f.At(fn, 994, 15)
 		if code, err = goutil.Get(r, e, t.m.str("code")); err != nil || !is(code, "ERR_UNSUPPORTED_DIR_IMPORT") {
 			return err
 		}
 	}
-	t.f.at(fn, 995, 11)
+	t.f.At(fn, 995, 11)
 	file, err := t.startsWith(specifier, "file://")
 	if err != nil {
 		return err
 	}
 	if file {
-		t.f.at(fn, 996, 21)
+		t.f.At(fn, 996, 21)
 		if specifier, err = t.toPath(specifier); err != nil {
 			return err
 		}
 	}
-	t.f.at(fn, 998, 7)
-	return t.f.in("decorateErrorWithCommonJSHints", 1019, 17, func() error {
+	t.f.At(fn, 998, 7)
+	return t.f.In("decorateErrorWithCommonJSHints", 1019, 17, func() error {
 		return t.decorate(e, specifier, parentURL)
 	})
 }
@@ -2354,24 +2354,24 @@ func (t *esmResolve) hint(e, specifier, parentURL js.Value) error {
 func (t *esmResolve) decorate(e, specifier, parentURL js.Value) error {
 	const fn = "decorateErrorWithCommonJSHints"
 	r := t.m.r
-	t.f.at(fn, 1019, 17)
+	t.f.At(fn, 1019, 17)
 	found, err := t.value("resolveAsCommonJS", 871, 20, func() (js.Value, error) {
 		return t.resolveAsCommonJS(specifier, parentURL)
 	})
 	if err != nil || !found.ToBoolean() || found.StrictEquals(specifier) {
 		return err
 	}
-	t.f.at(fn, 1022, 57)
+	t.f.At(fn, 1022, 57)
 	stack, err := t.get(e, "stack")
 	if err != nil {
 		return err
 	}
-	t.f.at(fn, 1022, 28)
+	t.f.At(fn, 1022, 28)
 	eol, err := t.indexOf(stack, "\n")
 	if err != nil {
 		return err
 	}
-	t.f.at(fn, 1023, 44)
+	t.f.At(fn, 1023, 44)
 	quoted, err := t.call(t.jsonStringify, found)
 	if err != nil {
 		return err
@@ -2387,23 +2387,23 @@ func (t *esmResolve) decorate(e, specifier, parentURL js.Value) error {
 		start, end float64
 		noEnd      bool
 	}{{1025, 0, float64(eol), false}, {1027, float64(eol), 0, true}} {
-		t.f.at(fn, at.line, 34)
+		t.f.At(fn, at.line, 34)
 		s, err := t.get(e, "stack")
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, at.line, 7)
+		t.f.At(fn, at.line, 7)
 		v, err := t.slice(s, at.start, at.end, at.noEnd)
 		if err != nil {
 			return err
 		}
 		halves[i] = v.String()
 	}
-	t.f.at(fn, 1024, 11)
+	t.f.At(fn, 1024, 11)
 	if err := goutil.Set(r, e, t.m.str("stack"), t.m.str(halves[0]+"\n"+hint+halves[1])); err != nil {
 		return err
 	}
-	t.f.at(fn, 1028, 11)
+	t.f.At(fn, 1028, 11)
 	msg, err := t.get(e, "message")
 	if err != nil {
 		return err

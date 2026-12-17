@@ -79,7 +79,7 @@ func (d *esmDynamic) create(c js.FunctionCall) (out js.Value, err error) {
 	if url.IsUndefined() {
 		url = d.m.str("")
 	}
-	err = d.f.method(fn, 52, 3, js.Value{}, d.createFn, func() error {
+	err = d.f.Method(fn, 52, 3, js.Value{}, d.createFn, func() error {
 		if d.debug.On() {
 			if err := d.debug.Log(d.m.str("creating ESM facade for %s with exports: %j"), url, exports); err != nil {
 				return err
@@ -105,12 +105,12 @@ func (d *esmDynamic) create(c js.FunctionCall) (out js.Value, err error) {
 		if err != nil {
 			return err
 		}
-		d.f.at(fn, 59, 40)
+		d.f.At(fn, 59, 40)
 		name, err := url.ToString()
 		if err != nil {
 			return err
 		}
-		d.f.at(fn, 59, 13)
+		d.f.At(fn, 59, 13)
 		m, err := r.Call(compile, js.Value{}, d.m.str(name),
 			d.m.str("\n"+importLines+"\n"+exportLines+"\nimport.meta.done();\n"))
 		if err != nil {
@@ -135,7 +135,7 @@ func (d *esmDynamic) create(c js.FunctionCall) (out js.Value, err error) {
 		if err := data.SetInternalField(dynReflect, reflect); err != nil {
 			return err
 		}
-		d.f.at(fn, 68, 15)
+		d.f.At(fn, 68, 15)
 		n, err := goutil.Get(r, imports, d.m.str("length"))
 		if err != nil {
 			return err
@@ -156,7 +156,7 @@ func (d *esmDynamic) create(c js.FunctionCall) (out js.Value, err error) {
 		if err != nil {
 			return err
 		}
-		d.f.at(fn, 71, 3)
+		d.f.At(fn, 71, 3)
 		if _, err := r.Call(registerModule, js.Value{}, m, registry); err != nil {
 			return err
 		}
@@ -192,12 +192,12 @@ func (d *esmDynamic) data(evaluate js.Value) (js.Value, error) {
 // lines is ArrayPrototypeJoin(ArrayPrototypeMap(list, each), '\n'), on line of the source template.
 func (d *esmDynamic) lines(list, each js.Value, line int) (string, error) {
 	r := d.m.r
-	d.f.at("createDynamicModule", line, 22)
+	d.f.At("createDynamicModule", line, 22)
 	mapped, err := r.Call(d.arrayMap, js.Value{}, list, each)
 	if err != nil {
 		return "", err
 	}
-	d.f.at("createDynamicModule", line, 3)
+	d.f.At("createDynamicModule", line, 3)
 	joined, err := r.Call(d.arrayJoin, js.Value{}, mapped, d.m.str("\n"))
 	if err != nil {
 		return "", err
@@ -207,7 +207,7 @@ func (d *esmDynamic) lines(list, each js.Value, line int) (string, error) {
 
 // createImport is the source of import impt, the index'th: its namespace, put in import.meta.imports.
 func (d *esmDynamic) createImport(c js.FunctionCall) (out js.Value, err error) {
-	err = d.f.method("createImport", 20, 20, c.This, d.importFn, func() error {
+	err = d.f.Method("createImport", 20, 20, c.This, d.importFn, func() error {
 		path, index, err := d.literal(c)
 		if err == nil {
 			out = d.m.str("import * as $import_" + index + " from " + path + ";\nimport.meta.imports[" + path +
@@ -221,7 +221,7 @@ func (d *esmDynamic) createImport(c js.FunctionCall) (out js.Value, err error) {
 // createExport is the source of export expt, the index'th: a binding exported under its name, whose
 // get and set are put in import.meta.exports.
 func (d *esmDynamic) createExport(c js.FunctionCall) (out js.Value, err error) {
-	err = d.f.method("createExport", 31, 25, c.This, d.exportFn, func() error {
+	err = d.f.Method("createExport", 31, 25, c.This, d.exportFn, func() error {
 		name, index, err := d.literal(c)
 		if err == nil {
 			v := "$export_" + index
@@ -275,7 +275,7 @@ func (d *esmDynamic) initializeImportMeta(c js.FunctionCall) (js.Value, error) {
 	const fn = "initializeImportMeta"
 	r := d.m.r
 	meta, data := c.Argument(0), c.Data
-	return js.Value{}, d.f.in(fn, 74, 30, func() error {
+	return js.Value{}, d.f.In(fn, 74, 30, func() error {
 		reflect, err := data.GetInternalField(dynReflect)
 		if err != nil {
 			return err
@@ -284,22 +284,22 @@ func (d *esmDynamic) initializeImportMeta(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		d.f.at(fn, 74, 22)
+		d.f.At(fn, 74, 22)
 		if err := goutil.Set(r, meta, d.m.str("exports"), exports); err != nil {
 			return err
 		}
 		key := d.m.str("imports")
-		d.f.at(fn, 75, 19)
+		d.f.At(fn, 75, 19)
 		imports, err := goutil.Get(r, reflect, key)
 		if err != nil {
 			return err
 		}
 		if imports.ToBoolean() {
-			d.f.at(fn, 76, 32)
+			d.f.At(fn, 76, 32)
 			if imports, err = goutil.Get(r, reflect, key); err != nil {
 				return err
 			}
-			d.f.at(fn, 76, 24)
+			d.f.At(fn, 76, 24)
 			if err := goutil.Set(r, meta, key, imports); err != nil {
 				return err
 			}
@@ -308,7 +308,7 @@ func (d *esmDynamic) initializeImportMeta(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		d.f.at(fn, 78, 19)
+		d.f.At(fn, 78, 19)
 		return goutil.Set(r, meta, d.m.str("done"), done)
 	})
 }
@@ -319,7 +319,7 @@ func (d *esmDynamic) done(c js.FunctionCall) (js.Value, error) {
 	const fn = "meta.done"
 	r := d.m.r
 	data := c.Data
-	return js.Value{}, d.f.in(fn, 79, 9, func() error {
+	return js.Value{}, d.f.In(fn, 79, 9, func() error {
 		reflect, err := data.GetInternalField(dynReflect)
 		if err != nil {
 			return err
@@ -338,7 +338,7 @@ func (d *esmDynamic) done(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		d.f.at(fn, 80, 25)
+		d.f.At(fn, 80, 25)
 		if err := goutil.Set(r, reflect, d.m.str("onReady"), now); err != nil {
 			return err
 		}
@@ -365,7 +365,7 @@ func (d *esmDynamic) done(c js.FunctionCall) (js.Value, error) {
 			if err := ready.SetIndex(i, data); err != nil {
 				return err
 			}
-			d.f.at(fn, 83, 11)
+			d.f.At(fn, 83, 11)
 			if !cb.IsFunction() {
 				return r.ThrowTypeError("fn is not a function")
 			}
@@ -379,7 +379,7 @@ func (d *esmDynamic) done(c js.FunctionCall) (js.Value, error) {
 // onReadyNow is reflect.onReady once the module is evaluated: cb(reflect).
 func (d *esmDynamic) onReadyNow(c js.FunctionCall) (out js.Value, err error) {
 	r := d.m.r
-	err = d.f.in("reflect.onReady", 80, 35, func() error {
+	err = d.f.In("reflect.onReady", 80, 35, func() error {
 		reflect, err := c.Data.GetInternalField(dynReflect)
 		if err != nil {
 			return err

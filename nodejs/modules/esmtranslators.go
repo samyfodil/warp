@@ -199,7 +199,7 @@ func (t *esmTranslators) setup() error {
 		}
 	}
 	if t.importModule, err = r.NewScopedMethod("", 1, func(c js.FunctionCall) (out js.Value, err error) {
-		err = t.f.in("", 506, 25, func() error {
+		err = t.f.In("", 506, 25, func() error {
 			out, err = goutil.Destructure(r, c.Argument(0), "module", "")
 			return err
 		})
@@ -208,7 +208,7 @@ func (t *esmTranslators) setup() error {
 		return err
 	}
 	if t.exportName, err = r.NewScopedMethod("", 1, func(c js.FunctionCall) (out js.Value, err error) {
-		err = t.f.in("", 509, 23, func() error {
+		err = t.f.In("", 509, 23, func() error {
 			out, err = goutil.Destructure(r, c.Argument(0), "name", "")
 			return err
 		})
@@ -337,12 +337,12 @@ func fields(d js.Value, n int) ([]js.Value, error) {
 
 // cache is CJSModule._cache[key], its _cache read at line:col and its key at kline:kcol of fn.
 func (t *esmTranslators) cache(fn string, line, col, kline, kcol int, key js.Value) (js.Value, error) {
-	t.f.at(fn, line, col)
+	t.f.At(fn, line, col)
 	cache, err := t.cjsModule.Get("_cache")
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, kline, kcol)
+	t.f.At(fn, kline, kcol)
 	return goutil.Get(t.m.r, cache, key)
 }
 
@@ -350,7 +350,7 @@ func (t *esmTranslators) cache(fn string, line, col, kline, kcol int, key js.Val
 func (t *esmTranslators) getSource(url js.Value) (out js.Value, err error) {
 	const fn = "getSource"
 	r := t.m.r
-	err = t.f.in(fn, 68, 21, func() error {
+	err = t.f.In(fn, 68, 21, func() error {
 		if t.getSourceSync.IsNullish() {
 			load, err := builtin.Require(r, "internal/modules/esm/load")
 			if err != nil {
@@ -362,7 +362,7 @@ func (t *esmTranslators) getSource(url js.Value) (out js.Value, err error) {
 			}
 			t.getSourceSync = g.Keep()
 		}
-		t.f.at(fn, 69, 10)
+		t.f.At(fn, 69, 10)
 		out, err = t.call(t.getSourceSync, "getSourceSync", js.Value{}, url)
 		return err
 	})
@@ -374,7 +374,7 @@ func (t *esmTranslators) initCJSParseSync() error {
 	if !t.cjsParse.IsUndefined() {
 		return nil
 	}
-	return t.f.in("initCJSParseSync", 81, 16, func() error {
+	return t.f.In("initCJSParseSync", 81, 16, func() error {
 		lexer, err := builtin.Require(t.m.r, "internal/deps/cjs-module-lexer/lexer")
 		if err != nil {
 			return err
@@ -392,7 +392,7 @@ func (t *esmTranslators) initCJSParseSync() error {
 func (t *esmTranslators) errPath(url js.Value) (out js.Value, err error) {
 	const fn = "errPath"
 	r := t.m.r
-	err = t.f.in(fn, 93, 18, func() error {
+	err = t.f.In(fn, 93, 18, func() error {
 		parsed, err := r.Construct(t.urlCtor, js.Value{}, url)
 		if err != nil {
 			return err
@@ -405,7 +405,7 @@ func (t *esmTranslators) errPath(url js.Value) (out js.Value, err error) {
 			out = url
 			return nil
 		}
-		t.f.at(fn, 95, 12)
+		t.f.At(fn, 95, 12)
 		out, err = r.Call(t.fileURLToPath, js.Value{}, parsed)
 		return err
 	})
@@ -416,7 +416,7 @@ func (t *esmTranslators) errPath(url js.Value) (out js.Value, err error) {
 // at line:col of fn and the message stored at line:scol.
 func (t *esmTranslators) withPath(fn string, line, col, scol int, url, e js.Value) error {
 	r := t.m.r
-	t.f.at(fn, line, col)
+	t.f.At(fn, line, col)
 	p, err := t.errPath(url)
 	if err != nil {
 		return err
@@ -433,7 +433,7 @@ func (t *esmTranslators) withPath(fn string, line, col, scol int, url, e js.Valu
 	if err != nil {
 		return err
 	}
-	t.f.at(fn, line, scol)
+	t.f.At(fn, line, scol)
 	if err := goutil.Set(r, e, t.m.str("message"), full); err != nil {
 		return err
 	}
@@ -445,20 +445,20 @@ func (t *esmTranslators) moduleStrategy(c js.FunctionCall) (out js.Value, err er
 	const fn = "moduleStrategy"
 	r := t.m.r
 	url, source := c.Argument(0), c.Argument(1)
-	err = t.f.method(fn, 102, 3, c.This, t.moduleFn, func() error {
+	err = t.f.Method(fn, 102, 3, c.This, t.moduleFn, func() error {
 		if _, err := r.Call(t.assertBufferSource, js.Value{}, source, r.Bool(true), t.m.str("load")); err != nil {
 			return err
 		}
-		t.f.at(fn, 103, 12)
+		t.f.At(fn, 103, 12)
 		src, err := r.Call(t.stringify, js.Value{}, source)
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 104, 3)
+		t.f.At(fn, 104, 3)
 		if err := t.log("Translating StandardModule ", url, ""); err != nil {
 			return err
 		}
-		t.f.at(fn, 105, 39)
+		t.f.At(fn, 105, 39)
 		utils, err := builtin.Require(r, "internal/modules/esm/utils")
 		if err != nil {
 			return err
@@ -467,7 +467,7 @@ func (t *esmTranslators) moduleStrategy(c js.FunctionCall) (out js.Value, err er
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 106, 18)
+		t.f.At(fn, 106, 18)
 		out, err = t.call(compile, "compileSourceTextModule", js.Value{}, url, src, c.This)
 		return err
 	})
@@ -478,9 +478,9 @@ func (t *esmTranslators) moduleStrategy(c js.FunctionCall) (out js.Value, err er
 func (t *esmTranslators) loadCJS(kind int, module, source, url, filename, isMain js.Value) error {
 	switch kind {
 	case loadCJSCached:
-		return t.f.in("", 281, 5, func() error { return t.loadCached("", 281, module, filename, t.m.null, isMain) })
+		return t.f.In("", 281, 5, func() error { return t.loadCached("", 281, module, filename, t.m.null, isMain) })
 	case loadCJSNull:
-		return t.f.in("cjsLoader", 314, 5, func() error {
+		return t.f.In("cjsLoader", 314, 5, func() error {
 			return t.loadCached("cjsLoader", 314, module, filename, js.Value{}, isMain)
 		})
 	}
@@ -495,11 +495,11 @@ func (t *esmTranslators) loadCached(fn string, line int, module, filename, paren
 	if err != nil {
 		return err
 	}
-	t.f.at(fn, line, 5)
+	t.f.At(fn, line, 5)
 	if _, err := r.Call(t.assert, js.Value{}, r.Bool(module.StrictEquals(cached))); err != nil {
 		return err
 	}
-	t.f.at(fn, line+1, 5)
+	t.f.At(fn, line+1, 5)
 	_, err = r.Call(t.wrapModuleLoad, js.Value{}, filename, parent, isMain)
 	return err
 }
@@ -509,7 +509,7 @@ func (t *esmTranslators) loadCached(fn string, line int, module, filename, paren
 func (t *esmTranslators) loadCJSModule(module, source, url, filename, isMain js.Value) error {
 	const fn = "loadCJSModule"
 	r := t.m.r
-	return t.f.in(fn, 122, 25, func() error {
+	return t.f.In(fn, 122, 25, func() error {
 		res, err := r.Call(t.compileForCJS, js.Value{}, source, filename, r.Bool(false), r.Bool(false))
 		if err != nil {
 			return err
@@ -523,13 +523,13 @@ func (t *esmTranslators) loadCJSModule(module, source, url, filename, isMain js.
 			return err
 		}
 		if sourceMapURL.ToBoolean() {
-			t.f.at(fn, 127, 5)
+			t.f.At(fn, 127, 5)
 			if _, err := r.Call(t.maybeCacheSourceMap, js.Value{}, url, source, module, r.Bool(false), js.Value{},
 				sourceMapURL); err != nil {
 				return err
 			}
 		}
-		t.f.at(fn, 130, 26)
+		t.f.At(fn, 130, 26)
 		esmLoader, err := builtin.Require(r, "internal/modules/esm/loader")
 		if err != nil {
 			return err
@@ -538,12 +538,12 @@ func (t *esmTranslators) loadCJSModule(module, source, url, filename, isMain js.
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 130, 65)
+		t.f.At(fn, 130, 65)
 		loader, err := t.call(get, "require(...).getOrInitializeCascadedLoader", esmLoader)
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 131, 11)
+		t.f.At(fn, 131, 11)
 		dir, err := r.Call(t.dirname, js.Value{}, filename)
 		if err != nil {
 			return err
@@ -556,7 +556,7 @@ func (t *esmTranslators) loadCJSModule(module, source, url, filename, isMain js.
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 153, 3)
+		t.f.At(fn, 153, 3)
 		if _, err := r.Call(t.setOwnProperty, js.Value{}, requireFn, t.m.str("resolve"), resolveFn); err != nil {
 			return err
 		}
@@ -564,7 +564,7 @@ func (t *esmTranslators) loadCJSModule(module, source, url, filename, isMain js.
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 163, 3)
+		t.f.At(fn, 163, 3)
 		if _, err := r.Call(t.setOwnProperty, js.Value{}, requireFn, t.m.str("main"), main); err != nil {
 			return err
 		}
@@ -580,11 +580,11 @@ func (t *esmTranslators) loadCJSModule(module, source, url, filename, isMain js.
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 165, 3)
+		t.f.At(fn, 165, 3)
 		if _, err := r.Call(t.reflectApply, js.Value{}, compiled, this, args); err != nil {
 			return err
 		}
-		t.f.at(fn, 167, 3)
+		t.f.At(fn, 167, 3)
 		_, err = r.Call(t.setOwnProperty, js.Value{}, module, t.m.str("loaded"), r.Bool(true))
 		return err
 	})
@@ -605,7 +605,7 @@ func (t *esmTranslators) fnWithSelf(tp *js.FunctionTemplate, module, url, loader
 
 // toURL is `${pathToFileURL(path)}`, called at line:col of fn.
 func (t *esmTranslators) toURL(fn string, line, col int, path js.Value) (js.Value, error) {
-	t.f.at(fn, line, col)
+	t.f.At(fn, line, col)
 	u, err := t.m.r.Call(t.pathToURL, js.Value{}, path)
 	if err != nil {
 		return js.Value{}, err
@@ -628,25 +628,25 @@ func (t *esmTranslators) require(c js.FunctionCall) (out js.Value, err error) {
 	}
 	module, url, loader := d[rqModule], d[rqURL], d[rqLoader]
 	specifier := c.Argument(0)
-	err = t.f.method(fn, 135, 10, c.This, d[rqSelf], func() error {
+	err = t.f.Method(fn, 135, 10, c.This, d[rqSelf], func() error {
 		attrs := t.kEmptyObject
 		node, err := t.startsWith(specifier, "node:")
 		if err != nil {
 			return err
 		}
 		if !node {
-			t.f.at(fn, 135, 74)
+			t.f.At(fn, 135, 74)
 			id, err := t.invoke(t.builtinModule, "normalizeRequirableId", "BuiltinModule.normalizeRequirableId", specifier)
 			if err != nil {
 				return err
 			}
 			if !id.ToBoolean() {
-				t.f.at(fn, 137, 30)
+				t.f.At(fn, 137, 30)
 				path, err := t.invoke(t.cjsModule, "_resolveFilename", "CJSModule._resolveFilename", specifier, module)
 				if err != nil {
 					return err
 				}
-				t.f.at(fn, 138, 15)
+				t.f.At(fn, 138, 15)
 				ext, err := r.Call(t.extname, js.Value{}, path)
 				if err != nil {
 					return err
@@ -657,7 +657,7 @@ func (t *esmTranslators) require(c js.FunctionCall) (out js.Value, err error) {
 						return err
 					}
 				case is(ext, ".node"):
-					t.f.at(fn, 143, 18)
+					t.f.At(fn, 143, 18)
 					out, err = r.Call(t.wrapModuleLoad, js.Value{}, specifier, module)
 					return err
 				}
@@ -666,13 +666,13 @@ func (t *esmTranslators) require(c js.FunctionCall) (out js.Value, err error) {
 				}
 			}
 		}
-		t.f.at(fn, 149, 32)
+		t.f.At(fn, 149, 32)
 		job, err := t.invoke(loader, "getModuleJobForRequireInImportedCJS",
 			"cascadedLoader.getModuleJobForRequireInImportedCJS", specifier, url, attrs)
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 150, 9)
+		t.f.At(fn, 150, 9)
 		if _, err := t.invoke(job, "runSync", "job.runSync"); err != nil {
 			return err
 		}
@@ -684,12 +684,12 @@ func (t *esmTranslators) require(c js.FunctionCall) (out js.Value, err error) {
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 151, 21)
+		t.f.At(fn, 151, 21)
 		cached, err := t.call(get, "cjsCache.get", t.cjsCache, jobURL)
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 151, 34)
+		t.f.At(fn, 151, 34)
 		out, err = goutil.Get(r, cached, t.m.str("exports"))
 		return err
 	})
@@ -706,13 +706,13 @@ func (t *esmTranslators) resolve(c js.FunctionCall) (out js.Value, err error) {
 	}
 	module, url, loader := d[rqModule], d[rqURL], d[rqLoader]
 	specifier := c.Argument(0)
-	err = t.f.method(fn, 154, 10, c.This, d[rqSelf], func() error {
+	err = t.f.Method(fn, 154, 10, c.This, d[rqSelf], func() error {
 		node, err := t.startsWith(specifier, "node:")
 		if err != nil {
 			return err
 		}
 		if !node {
-			t.f.at(fn, 155, 30)
+			t.f.At(fn, 155, 30)
 			path, err := t.invoke(t.cjsModule, "_resolveFilename", "CJSModule._resolveFilename", specifier, module)
 			if err != nil {
 				return err
@@ -723,7 +723,7 @@ func (t *esmTranslators) resolve(c js.FunctionCall) (out js.Value, err error) {
 				}
 			}
 		}
-		t.f.at(fn, 160, 49)
+		t.f.At(fn, 160, 49)
 		res, err := t.invoke(loader, "resolveSync", "cascadedLoader.resolveSync", specifier, url, t.kEmptyObject)
 		if err != nil {
 			return err
@@ -732,7 +732,7 @@ func (t *esmTranslators) resolve(c js.FunctionCall) (out js.Value, err error) {
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 161, 12)
+		t.f.At(fn, 161, 12)
 		out, err = r.Call(t.urlToFilename, js.Value{}, resolved)
 		return err
 	})
@@ -744,45 +744,45 @@ func (t *esmTranslators) resolve(c js.FunctionCall) (out js.Value, err error) {
 func (t *esmTranslators) createCJSModuleWrap(url, source, isMain js.Value, format string, load int) (out js.Value, err error) {
 	const fn = "createCJSModuleWrap"
 	r := t.m.r
-	err = t.f.in(fn, 182, 3, func() error {
+	err = t.f.In(fn, 182, 3, func() error {
 		if err := t.log("Translating CJSModule ", url, ""); err != nil {
 			return err
 		}
-		t.f.at(fn, 184, 20)
+		t.f.At(fn, 184, 20)
 		filename, err := r.Call(t.urlToFilename, js.Value{}, url)
 		if err != nil {
 			return err
 		}
 		if source.IsNullish() {
-			t.f.at(fn, 186, 42)
+			t.f.At(fn, 186, 42)
 			u, err := r.Construct(t.urlCtor, js.Value{}, url)
 			if err != nil {
 				return err
 			}
-			t.f.at(fn, 186, 32)
+			t.f.At(fn, 186, 32)
 			got, err := t.getSource(u)
 			if err != nil {
 				return err
 			}
-			t.f.at(fn, 186, 56)
+			t.f.At(fn, 186, 56)
 			if source, err = goutil.Get(r, got, t.m.str("source")); err != nil {
 				return err
 			}
 		}
-		t.f.at(fn, 186, 12)
+		t.f.At(fn, 186, 12)
 		if source, err = r.Call(t.stringify, js.Value{}, source); err != nil {
 			return err
 		}
-		t.f.at(fn, 188, 35)
+		t.f.At(fn, 188, 35)
 		module, exportNames, err := t.preparse(filename, source, t.m.str(format))
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 189, 12)
+		t.f.At(fn, 189, 12)
 		if _, err := t.invoke(t.cjsCache, "set", "cjsCache.set", url, module); err != nil {
 			return err
 		}
-		t.f.at(fn, 191, 25)
+		t.f.At(fn, 191, 25)
 		names, err := r.Iterate(exportNames)
 		if err != nil {
 			return err
@@ -792,20 +792,20 @@ func (t *esmTranslators) createCJSModuleWrap(url, source, isMain js.Value, forma
 			return err
 		}
 		for i, name := range []string{"default", "module.exports"} {
-			t.f.at(fn, 192+3*i, 20)
+			t.f.At(fn, 192+3*i, 20)
 			has, err := t.invoke(exportNames, "has", "exportNames.has", t.m.str(name))
 			if err != nil {
 				return err
 			}
 			if !has.ToBoolean() {
-				t.f.at(fn, 193+3*i, 5)
+				t.f.At(fn, 193+3*i, 5)
 				if _, err := r.Call(t.arrayPush, js.Value{}, wrapperNames, t.m.str(name)); err != nil {
 					return err
 				}
 			}
 		}
 		if isMain.ToBoolean() {
-			t.f.at(fn, 200, 5)
+			t.f.At(fn, 200, 5)
 			if _, err := r.Call(t.setOwnProperty, js.Value{}, t.process, t.m.str("mainModule"), module); err != nil {
 				return err
 			}
@@ -818,7 +818,7 @@ func (t *esmTranslators) createCJSModuleWrap(url, source, isMain js.Value, forma
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 203, 10)
+		t.f.At(fn, 203, 10)
 		out, err = r.Construct(t.moduleWrap, js.Value{}, url, js.Value{}, wrapperNames, cb, module)
 		return err
 	})
@@ -845,7 +845,7 @@ func (t *esmTranslators) exportsOf(module js.Value) (js.Value, error) {
 // next line.
 func (t *esmTranslators) setExports(fn string, line, col int, this, exports js.Value) error {
 	for i, name := range []string{"default", "module.exports"} {
-		t.f.at(fn, line+i, col)
+		t.f.At(fn, line+i, col)
 		if _, err := t.invoke(this, "setExport", "this.setExport", t.m.str(name), exports); err != nil {
 			return err
 		}
@@ -863,7 +863,7 @@ func (t *esmTranslators) cjsEvaluate(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	module, this := d[ceModule], c.This
-	return js.Value{}, t.f.method(fn, 204, 5, this, js.Value{}, func() error {
+	return js.Value{}, t.f.Method(fn, 204, 5, this, js.Value{}, func() error {
 		if err := t.log("Loading CJSModule ", d[ceURL], ""); err != nil {
 			return err
 		}
@@ -876,7 +876,7 @@ func (t *esmTranslators) cjsEvaluate(c js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return err
 			}
-			t.f.at(fn, 207, 7)
+			t.f.At(fn, 207, 7)
 			if err := t.loadCJS(int(kind), module, d[ceSource], d[ceURL], d[ceFilename],
 				r.Bool(d[ceIsMain].ToBoolean())); err != nil {
 				return err
@@ -886,12 +886,12 @@ func (t *esmTranslators) cjsEvaluate(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 217, 30)
+		t.f.At(fn, 217, 30)
 		if err := r.ForOf(d[ceExportNames], func(name js.Value) error {
 			if is(name, "default") || is(name, "module.exports") {
 				return nil
 			}
-			t.f.at(fn, 219, 12)
+			t.f.At(fn, 219, 12)
 			own, err := r.Call(t.hasOwn, js.Value{}, exports, name)
 			if err != nil {
 				return err
@@ -906,7 +906,7 @@ func (t *esmTranslators) cjsEvaluate(c js.FunctionCall) (js.Value, error) {
 				}
 				value = js.Value{}
 			}
-			t.f.at(fn, 229, 12)
+			t.f.At(fn, 229, 12)
 			_, err = t.invoke(this, "setExport", "this.setExport", name, value)
 			return err
 		}); err != nil {
@@ -921,26 +921,26 @@ func (t *esmTranslators) cjsEvaluate(c js.FunctionCall) (js.Value, error) {
 func (t *esmTranslators) createCJSNoSourceModuleWrap(url, isMain js.Value) (out js.Value, err error) {
 	const fn = "createCJSNoSourceModuleWrap"
 	r := t.m.r
-	err = t.f.in(fn, 243, 3, func() error {
+	err = t.f.In(fn, 243, 3, func() error {
 		if err := t.log("Translating CJSModule without source ", url, ""); err != nil {
 			return err
 		}
-		t.f.at(fn, 245, 20)
+		t.f.At(fn, 245, 20)
 		filename, err := r.Call(t.urlToFilename, js.Value{}, url)
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 247, 18)
+		t.f.At(fn, 247, 18)
 		module, err := t.emplace(filename)
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 248, 12)
+		t.f.At(fn, 248, 12)
 		if _, err := t.invoke(t.cjsCache, "set", "cjsCache.set", url, module); err != nil {
 			return err
 		}
 		if isMain.ToBoolean() {
-			t.f.at(fn, 251, 5)
+			t.f.At(fn, 251, 5)
 			if _, err := r.Call(t.setOwnProperty, js.Value{}, t.process, t.m.str("mainModule"), module); err != nil {
 				return err
 			}
@@ -957,7 +957,7 @@ func (t *esmTranslators) createCJSNoSourceModuleWrap(url, isMain js.Value) (out 
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 256, 10)
+		t.f.At(fn, 256, 10)
 		out, err = r.Construct(t.moduleWrap, js.Value{}, url, js.Value{}, names, cb, module)
 		return err
 	})
@@ -973,7 +973,7 @@ func (t *esmTranslators) cjsNoSourceEvaluate(c js.FunctionCall) (js.Value, error
 		return js.Value{}, err
 	}
 	module, url, filename, isMain := d[0], d[1], d[2], d[3]
-	return js.Value{}, t.f.method(fn, 257, 5, c.This, js.Value{}, func() error {
+	return js.Value{}, t.f.Method(fn, 257, 5, c.This, js.Value{}, func() error {
 		if err := t.log("Loading CJSModule ", url, ""); err != nil {
 			return err
 		}
@@ -982,7 +982,7 @@ func (t *esmTranslators) cjsNoSourceEvaluate(c js.FunctionCall) (js.Value, error
 			return err
 		}
 		if !loaded.ToBoolean() {
-			t.f.at(fn, 260, 7)
+			t.f.At(fn, 260, 7)
 			if _, err := r.Call(t.wrapModuleLoad, js.Value{}, filename, t.m.null, isMain); err != nil {
 				return err
 			}
@@ -999,11 +999,11 @@ func (t *esmTranslators) cjsNoSourceEvaluate(c js.FunctionCall) (js.Value, error
 // CJSModule.
 func (t *esmTranslators) requireCommonJS(c js.FunctionCall) (out js.Value, err error) {
 	const fn = "requireCommonJS"
-	err = t.f.method(fn, 278, 3, c.This, t.requireCJSFn, func() error {
+	err = t.f.Method(fn, 278, 3, c.This, t.requireCJSFn, func() error {
 		if err := t.initCJSParseSync(); err != nil {
 			return err
 		}
-		t.f.at(fn, 280, 10)
+		t.f.At(fn, 280, 10)
 		out, err = t.createCJSModuleWrap(c.Argument(0), c.Argument(1), c.Argument(2), "commonjs", loadCJSCached)
 		return err
 	})
@@ -1015,15 +1015,15 @@ func (t *esmTranslators) requireCommonJS(c js.FunctionCall) (out js.Value, err e
 func (t *esmTranslators) requireCommonJSArrow(c js.FunctionCall) (out js.Value, err error) {
 	const fn = ""
 	r := t.m.r
-	err = t.f.method(fn, 289, 3, c.This, t.requireCJSArrow, func() error {
+	err = t.f.Method(fn, 289, 3, c.This, t.requireCJSArrow, func() error {
 		if err := t.initCJSParseSync(); err != nil {
 			return err
 		}
-		t.f.at(fn, 290, 3)
+		t.f.At(fn, 290, 3)
 		if _, err := r.Call(t.assert, js.Value{}, t.cjsParse); err != nil {
 			return err
 		}
-		t.f.at(fn, 292, 10)
+		t.f.At(fn, 292, 10)
 		out, err = t.createCJSModuleWrap(c.Argument(0), c.Argument(1), c.Argument(2), "commonjs", loadCJSModule)
 		return err
 	})
@@ -1034,12 +1034,12 @@ func (t *esmTranslators) requireCommonJSArrow(c js.FunctionCall) (out js.Value, 
 // fn and the stripping at line:scol.
 func (t *esmTranslators) stripped(fn string, line, col, scol int, source, url js.Value) (js.Value, error) {
 	r := t.m.r
-	t.f.at(fn, line, col)
+	t.f.At(fn, line, col)
 	s, err := r.Call(t.stringify, js.Value{}, source)
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at(fn, line, scol)
+	t.f.At(fn, line, scol)
 	return r.Call(t.stripTypeScript, js.Value{}, s, url)
 }
 
@@ -1048,7 +1048,7 @@ func (t *esmTranslators) requireCommonJSTypeScript(c js.FunctionCall) (out js.Va
 	const fn = ""
 	r := t.m.r
 	url := c.Argument(0)
-	err = t.f.method(fn, 298, 3, c.This, t.requireCJSTSArrow, func() error {
+	err = t.f.Method(fn, 298, 3, c.This, t.requireCJSTSArrow, func() error {
 		if _, err := r.Call(t.assert, js.Value{}, t.cjsParse); err != nil {
 			return err
 		}
@@ -1056,7 +1056,7 @@ func (t *esmTranslators) requireCommonJSTypeScript(c js.FunctionCall) (out js.Va
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 300, 10)
+		t.f.At(fn, 300, 10)
 		out, err = t.createCJSModuleWrap(url, code, c.Argument(2), "commonjs-typescript", loadCJSModule)
 		return err
 	})
@@ -1069,7 +1069,7 @@ func (t *esmTranslators) commonjsStrategy(c js.FunctionCall) (out js.Value, err 
 	const fn = "commonjsStrategy"
 	r := t.m.r
 	url, source := c.Argument(0), c.Argument(1)
-	err = t.f.method(fn, 307, 5, c.This, t.commonjsFn, func() error {
+	err = t.f.Method(fn, 307, 5, c.This, t.commonjsFn, func() error {
 		if !t.cjsParse.ToBoolean() {
 			if err := t.initCJSParseSync(); err != nil {
 				return err
@@ -1078,10 +1078,10 @@ func (t *esmTranslators) commonjsStrategy(c js.FunctionCall) (out js.Value, err 
 		load := loadCJSModule
 		if source.IsNullish() {
 			load = loadCJSNull
-			t.f.at(fn, 320, 29)
+			t.f.At(fn, 320, 29)
 			u, err := r.Construct(t.urlCtor, js.Value{}, url)
 			if err == nil {
-				t.f.at(fn, 320, 16)
+				t.f.At(fn, 320, 16)
 				var s js.Value
 				if s, err = r.Call(t.readFileSync, js.Value{}, u, t.m.str("utf8")); err == nil {
 					source = s
@@ -1093,7 +1093,7 @@ func (t *esmTranslators) commonjsStrategy(c js.FunctionCall) (out js.Value, err 
 				}
 			}
 		}
-		t.f.at(fn, 324, 10)
+		t.f.At(fn, 324, 10)
 		out, err = t.createCJSModuleWrap(url, source, c.Argument(2), "commonjs", load)
 		return err
 	})
@@ -1105,7 +1105,7 @@ func (t *esmTranslators) commonjsStrategy(c js.FunctionCall) (out js.Value, err 
 func (t *esmTranslators) emplace(filename js.Value) (out js.Value, err error) {
 	const fn = "cjsEmplaceModuleCacheEntry"
 	r := t.m.r
-	err = t.f.in(fn, 334, 26, func() error {
+	err = t.f.In(fn, 334, 26, func() error {
 		cached, err := t.cache(fn, 334, 26, 334, 32, filename)
 		if err != nil {
 			return err
@@ -1114,12 +1114,12 @@ func (t *esmTranslators) emplace(filename js.Value) (out js.Value, err error) {
 			out = cached
 			return nil
 		}
-		t.f.at(fn, 339, 12)
+		t.f.At(fn, 339, 12)
 		m, err := r.Construct(t.cjsModule, js.Value{}, filename)
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 340, 10)
+		t.f.At(fn, 340, 10)
 		if err := goutil.Set(r, m, t.m.str("filename"), filename); err != nil {
 			return err
 		}
@@ -1127,29 +1127,29 @@ func (t *esmTranslators) emplace(filename js.Value) (out js.Value, err error) {
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 341, 52)
+		t.f.At(fn, 341, 52)
 		path, err := goutil.Get(r, m, t.m.str("path"))
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 341, 28)
+		t.f.At(fn, 341, 28)
 		if paths, err = t.call(paths, "CJSModule._nodeModulePaths", t.cjsModule, path); err != nil {
 			return err
 		}
-		t.f.at(fn, 341, 10)
+		t.f.At(fn, 341, 10)
 		if err := goutil.Set(r, m, t.m.str("paths"), paths); err != nil {
 			return err
 		}
-		t.f.at(fn, 342, 9)
+		t.f.At(fn, 342, 9)
 		if err := goutil.Set(r, m, t.kIsCachedByESMLoader, r.Bool(true)); err != nil {
 			return err
 		}
-		t.f.at(fn, 343, 13)
+		t.f.At(fn, 343, 13)
 		cache, err := t.cjsModule.Get("_cache")
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 343, 19)
+		t.f.At(fn, 343, 19)
 		if err := goutil.Set(r, cache, filename, m); err != nil {
 			return err
 		}
@@ -1164,22 +1164,22 @@ func (t *esmTranslators) emplace(filename js.Value) (out js.Value, err error) {
 func (t *esmTranslators) preparse(filename, source, format js.Value) (module, names js.Value, err error) {
 	const fn = "cjsPreparseModuleExports"
 	r := t.m.r
-	err = t.f.in(fn, 355, 18, func() error {
+	err = t.f.In(fn, 355, 18, func() error {
 		var err error
 		if module, err = t.emplace(filename); err != nil {
 			return err
 		}
-		t.f.at(fn, 356, 13)
+		t.f.At(fn, 356, 13)
 		if names, err = module.GetKey(t.kModuleExportNames); err != nil {
 			return err
 		}
 		if !names.IsUndefined() {
-			t.f.at(fn, 357, 41)
+			t.f.At(fn, 357, 41)
 			names, err = module.GetKey(t.kModuleExportNames)
 			return err
 		}
 		if source.IsUndefined() {
-			t.f.at(fn, 361, 19)
+			t.f.At(fn, 361, 19)
 			res, err := r.Call(t.loadSourceForCJSWithHooks, js.Value{}, module, filename, format)
 			if err != nil {
 				return err
@@ -1188,11 +1188,11 @@ func (t *esmTranslators) preparse(filename, source, format js.Value) (module, na
 				return err
 			}
 		}
-		t.f.at(fn, 363, 9)
+		t.f.At(fn, 363, 9)
 		if err := goutil.Set(r, module, t.kModuleSource, source); err != nil {
 			return err
 		}
-		t.f.at(fn, 365, 3)
+		t.f.At(fn, 365, 3)
 		if err := t.log("Preparsing exports of ", filename, ""); err != nil {
 			return err
 		}
@@ -1200,20 +1200,20 @@ func (t *esmTranslators) preparse(filename, source, format js.Value) (module, na
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 374, 35)
+		t.f.At(fn, 374, 35)
 		it, err := r.Construct(t.safeArrayIterator, js.Value{}, exports)
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 374, 23)
+		t.f.At(fn, 374, 23)
 		if names, err = r.Construct(t.safeSet, js.Value{}, it); err != nil {
 			return err
 		}
-		t.f.at(fn, 377, 9)
+		t.f.At(fn, 377, 9)
 		if err := goutil.Set(r, module, t.kModuleExportNames, names); err != nil {
 			return err
 		}
-		t.f.at(fn, 381, 17)
+		t.f.At(fn, 381, 17)
 		n, err := goutil.Get(r, reexports, t.m.str("length"))
 		if err != nil {
 			return err
@@ -1225,7 +1225,7 @@ func (t *esmTranslators) preparse(filename, source, format js.Value) (module, na
 			return err
 		}
 		for i := 0; ; i++ {
-			t.f.at(fn, 385, 35)
+			t.f.At(fn, 385, 35)
 			more, err := less(i, reexports)
 			if err != nil {
 				return err
@@ -1249,7 +1249,7 @@ func (t *esmTranslators) parse(source js.Value) (exports, reexports js.Value, er
 	if !source.ToBoolean() {
 		arg = t.m.str("")
 	}
-	t.f.at("cjsPreparseModuleExports", 368, 31)
+	t.f.At("cjsPreparseModuleExports", 368, 31)
 	res, err := t.call(t.cjsParse, "cjsParse", js.Value{}, arg)
 	if err == nil {
 		if exports, err = goutil.Destructure(r, res, "exports", "cjsParse(...)"); err == nil {
@@ -1279,7 +1279,7 @@ func (t *esmTranslators) defaultPaths(module, filename js.Value) error {
 		return err
 	}
 	if cur.IsNullish() {
-		t.f.at(fn, 382, 12)
+		t.f.At(fn, 382, 12)
 		if err := goutil.Set(r, module, t.m.str("filename"), filename); err != nil {
 			return err
 		}
@@ -1291,16 +1291,16 @@ func (t *esmTranslators) defaultPaths(module, filename js.Value) error {
 	if err != nil {
 		return err
 	}
-	t.f.at(fn, 383, 49)
+	t.f.At(fn, 383, 49)
 	dir, err := r.Call(t.dirname, js.Value{}, filename)
 	if err != nil {
 		return err
 	}
-	t.f.at(fn, 383, 32)
+	t.f.At(fn, 383, 32)
 	if paths, err = t.call(paths, "CJSModule._nodeModulePaths", t.cjsModule, dir); err != nil {
 		return err
 	}
-	t.f.at(fn, 383, 12)
+	t.f.At(fn, 383, 12)
 	return goutil.Set(r, module, t.m.str("paths"), paths)
 }
 
@@ -1309,7 +1309,7 @@ func (t *esmTranslators) defaultPaths(module, filename js.Value) error {
 func (t *esmTranslators) reexport(module, names, filename, reexports js.Value, i int) error {
 	const fn = "cjsPreparseModuleExports"
 	r := t.m.r
-	t.f.at(fn, 386, 7)
+	t.f.At(fn, 386, 7)
 	if err := t.log("Preparsing re-exports of '", filename, "'"); err != nil {
 		return err
 	}
@@ -1317,7 +1317,7 @@ func (t *esmTranslators) reexport(module, names, filename, reexports js.Value, i
 	if err != nil {
 		return err
 	}
-	t.f.at(fn, 391, 43)
+	t.f.At(fn, 391, 43)
 	res, err := r.Call(t.resolveForCJSWithHooks, js.Value{}, re, module, r.Bool(false))
 	var format, resolved js.Value
 	if err == nil {
@@ -1330,18 +1330,18 @@ func (t *esmTranslators) reexport(module, names, filename, reexports js.Value, i
 		if !ok {
 			return err
 		}
-		t.f.at(fn, 393, 9)
+		t.f.At(fn, 393, 9)
 		return t.log("Failed to resolve '", re, "', skipping", e)
 	}
 	ok := is(format, "commonjs")
 	if !ok {
-		t.f.at(fn, 398, 25)
+		t.f.At(fn, 398, 25)
 		id, err := t.invoke(t.builtinModule, "normalizeRequirableId", "BuiltinModule.normalizeRequirableId", resolved)
 		if err != nil {
 			return err
 		}
 		if !id.ToBoolean() {
-			t.f.at(fn, 398, 60)
+			t.f.At(fn, 398, 60)
 			ext, err := r.Call(t.findLongestRegisteredExtension, js.Value{}, resolved)
 			if err != nil {
 				return err
@@ -1352,14 +1352,14 @@ func (t *esmTranslators) reexport(module, names, filename, reexports js.Value, i
 	if !ok {
 		return nil
 	}
-	t.f.at(fn, 399, 48)
+	t.f.At(fn, 399, 48)
 	_, reexportNames, err := t.preparse(resolved, js.Value{}, format)
 	if err != nil {
 		return err
 	}
-	t.f.at(fn, 400, 28)
+	t.f.At(fn, 400, 28)
 	return r.ForOf(reexportNames, func(name js.Value) error {
-		t.f.at(fn, 401, 23)
+		t.f.At(fn, 401, 23)
 		_, err := t.invoke(names, "add", "exportNames.add", name)
 		return err
 	})
@@ -1370,42 +1370,42 @@ func (t *esmTranslators) builtinStrategy(c js.FunctionCall) (out js.Value, err e
 	const fn = "builtinStrategy"
 	r := t.m.r
 	url := c.Argument(0)
-	err = t.f.method(fn, 413, 3, c.This, t.builtinFn, func() error {
+	err = t.f.Method(fn, 413, 3, c.This, t.builtinFn, func() error {
 		if err := t.log("Translating BuiltinModule ", url, ""); err != nil {
 			return err
 		}
-		t.f.at(fn, 415, 14)
+		t.f.At(fn, 415, 14)
 		id, err := r.Call(t.strSlice, js.Value{}, url, r.Number(5))
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 416, 18)
+		t.f.At(fn, 416, 18)
 		module, err := r.Call(t.loadBuiltinModule, js.Value{}, id, url)
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 417, 12)
+		t.f.At(fn, 417, 12)
 		if _, err := t.invoke(t.cjsCache, "set", "cjsCache.set", url, module); err != nil {
 			return err
 		}
-		t.f.at(fn, 418, 8)
+		t.f.At(fn, 418, 8)
 		node, err := t.startsWith(url, "node:")
 		if err != nil {
 			return err
 		}
 		if !node || !module.ToBoolean() {
-			t.f.at(fn, 419, 11)
+			t.f.At(fn, 419, 11)
 			e, err := r.Construct(t.errUnknownBuiltinModule, js.Value{}, url)
 			if err != nil {
 				return err
 			}
 			return r.Throw(e)
 		}
-		t.f.at(fn, 421, 3)
+		t.f.At(fn, 421, 3)
 		if err := t.log("Loading BuiltinModule ", url, ""); err != nil {
 			return err
 		}
-		t.f.at(fn, 422, 17)
+		t.f.At(fn, 422, 17)
 		out, err = t.invoke(module, "getESMFacade", "module.getESMFacade")
 		return err
 	})
@@ -1418,22 +1418,22 @@ func (t *esmTranslators) jsonStrategy(c js.FunctionCall) (out js.Value, err erro
 	const fn = "jsonStrategy"
 	r := t.m.r
 	url, source := c.Argument(0), c.Argument(1)
-	err = t.f.method(fn, 427, 3, c.This, t.jsonFn, func() error {
+	err = t.f.Method(fn, 427, 3, c.This, t.jsonFn, func() error {
 		if _, err := r.Call(t.assertBufferSource, js.Value{}, source, r.Bool(true), t.m.str("load")); err != nil {
 			return err
 		}
-		t.f.at(fn, 428, 3)
+		t.f.At(fn, 428, 3)
 		if err := t.log("Loading JSONModule ", url, ""); err != nil {
 			return err
 		}
-		t.f.at(fn, 429, 20)
+		t.f.At(fn, 429, 20)
 		file, err := t.startsWith(url, "file:")
 		if err != nil {
 			return err
 		}
 		pathname := t.m.null
 		if file {
-			t.f.at(fn, 430, 5)
+			t.f.At(fn, 430, 5)
 			if pathname, err = r.Call(t.fileURLToPath, js.Value{}, url); err != nil {
 				return err
 			}
@@ -1446,7 +1446,7 @@ func (t *esmTranslators) jsonStrategy(c js.FunctionCall) (out js.Value, err erro
 			if !should {
 				break
 			}
-			t.f.at(fn, 433, p.col)
+			t.f.At(fn, 433, p.col)
 			has, err := r.Call(t.strIncludes, js.Value{}, url, t.m.str(p.s))
 			if err != nil {
 				return err
@@ -1455,7 +1455,7 @@ func (t *esmTranslators) jsonStrategy(c js.FunctionCall) (out js.Value, err erro
 		}
 		modulePath := pathname
 		if should && t.isWindows.ToBoolean() {
-			t.f.at(fn, 438, 7)
+			t.f.At(fn, 438, 7)
 			if modulePath, err = r.Call(t.strReplaceAll, js.Value{}, pathname, t.m.str("/"), t.m.str(`\`)); err != nil {
 				return err
 			}
@@ -1466,7 +1466,7 @@ func (t *esmTranslators) jsonStrategy(c js.FunctionCall) (out js.Value, err erro
 				return err
 			}
 		}
-		t.f.at(fn, 447, 12)
+		t.f.At(fn, 447, 12)
 		if source, err = r.Call(t.stringify, js.Value{}, source); err != nil {
 			return err
 		}
@@ -1475,10 +1475,10 @@ func (t *esmTranslators) jsonStrategy(c js.FunctionCall) (out js.Value, err erro
 				return err
 			}
 		}
-		t.f.at(fn, 462, 31)
+		t.f.At(fn, 462, 31)
 		exports, err := r.Call(t.stripBOM, js.Value{}, source)
 		if err == nil {
-			t.f.at(fn, 462, 21)
+			t.f.At(fn, 462, 21)
 			exports, err = r.Call(t.jsonParse, js.Value{}, exports)
 		}
 		if err != nil {
@@ -1493,17 +1493,17 @@ func (t *esmTranslators) jsonStrategy(c js.FunctionCall) (out js.Value, err erro
 			return err
 		}
 		if should {
-			t.f.at(fn, 476, 15)
+			t.f.At(fn, 476, 15)
 			cache, err := t.cjsModule.Get("_cache")
 			if err != nil {
 				return err
 			}
-			t.f.at(fn, 476, 21)
+			t.f.At(fn, 476, 21)
 			if err := goutil.Set(r, cache, modulePath, module); err != nil {
 				return err
 			}
 		}
-		t.f.at(fn, 478, 12)
+		t.f.At(fn, 478, 12)
 		if _, err := t.invoke(t.cjsCache, "set", "cjsCache.set", url, module); err != nil {
 			return err
 		}
@@ -1554,7 +1554,7 @@ func (t *esmTranslators) newWrap(fn string, line, col int, url, cb js.Value, out
 	if err != nil {
 		return err
 	}
-	t.f.at(fn, line, col)
+	t.f.At(fn, line, col)
 	*out, err = r.Construct(t.moduleWrap, js.Value{}, url, js.Value{}, names, cb)
 	return err
 }
@@ -1565,7 +1565,7 @@ func (t *esmTranslators) jsonCachedEvaluate(c js.FunctionCall) (js.Value, error)
 	if err != nil {
 		return js.Value{}, err
 	}
-	return js.Value{}, t.f.method("", 443, 14, c.This, js.Value{}, func() error {
+	return js.Value{}, t.f.Method("", 443, 14, c.This, js.Value{}, func() error {
 		_, err := t.invoke(c.This, "setExport", "this.setExport", t.m.str("default"), exports)
 		return err
 	})
@@ -1580,7 +1580,7 @@ func (t *esmTranslators) jsonEvaluate(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	module, url := d[0], d[1]
-	return js.Value{}, t.f.method(fn, 480, 5, c.This, js.Value{}, func() error {
+	return js.Value{}, t.f.Method(fn, 480, 5, c.This, js.Value{}, func() error {
 		if err := t.log("Parsing JSONModule ", url, ""); err != nil {
 			return err
 		}
@@ -1592,7 +1592,7 @@ func (t *esmTranslators) jsonEvaluate(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 481, 10)
+		t.f.At(fn, 481, 10)
 		_, err = t.call(set, "this.setExport", c.This, t.m.str("default"), exports)
 		return err
 	})
@@ -1604,15 +1604,15 @@ func (t *esmTranslators) wasmStrategy(c js.FunctionCall) (js.Value, error) {
 	const fn = ""
 	r := t.m.r
 	url, source, this := c.Argument(0).Keep(), c.Argument(1).Keep(), c.This.Keep()
-	return t.m.callAsync(t.f.site(fn, 487, 3), this, t.wasmFn, func(a asyncCall) error {
+	return t.m.callAsync(t.f.Site(fn, 487, 3), this, t.wasmFn, func(a asyncCall) error {
 		if _, err := r.Call(t.emitExperimentalWarning, js.Value{}, t.m.str("Importing WebAssembly modules")); err != nil {
 			return err
 		}
-		t.f.at(fn, 489, 3)
+		t.f.At(fn, 489, 3)
 		if _, err := r.Call(t.assertBufferSource, js.Value{}, source, r.Bool(false), t.m.str("load")); err != nil {
 			return err
 		}
-		t.f.at(fn, 491, 3)
+		t.f.At(fn, 491, 3)
 		if err := t.log("Translating WASMModule ", url, ""); err != nil {
 			return err
 		}
@@ -1620,12 +1620,12 @@ func (t *esmTranslators) wasmStrategy(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return t.wasmCaught(err, url)
 		}
-		t.f.at(fn, 498, 34)
+		t.f.At(fn, 498, 34)
 		p, err := t.call(compile, "WebAssembly.compile", t.webAssembly, source)
 		if err != nil {
 			return t.wasmCaught(err, url)
 		}
-		return a.await(p, t.f.site(fn, 498, 16), this, func(ok bool, v js.Value) error {
+		return a.await(p, t.f.Site(fn, 498, 16), this, func(ok bool, v js.Value) error {
 			if !ok {
 				return t.withPath(fn, 500, 19, 9, url, v)
 			}
@@ -1638,7 +1638,7 @@ func (t *esmTranslators) wasmStrategy(c js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return err
 			}
-			t.f.at(fn, 511, 31)
+			t.f.At(fn, 511, 31)
 			create, err := builtin.Require(r, "internal/modules/esm/create_dynamic_module")
 			if err != nil {
 				return err
@@ -1651,12 +1651,12 @@ func (t *esmTranslators) wasmStrategy(c js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return err
 			}
-			t.f.at(fn, 513, 10)
+			t.f.At(fn, 513, 10)
 			res, err := t.call(create, "createDynamicModule", js.Value{}, imports, exports, url, evaluate)
 			if err != nil {
 				return err
 			}
-			t.f.at(fn, 518, 6)
+			t.f.At(fn, 518, 6)
 			module, err := goutil.Get(r, res, t.m.str("module"))
 			if err != nil {
 				return err
@@ -1683,12 +1683,12 @@ func (t *esmTranslators) wasmNames(which string, line, col, mcol int, compiled, 
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at("", line, col)
+	t.f.At("", line, col)
 	list, err := t.invoke(module, which, "WebAssembly.Module."+which, compiled)
 	if err != nil {
 		return js.Value{}, err
 	}
-	t.f.at("", line, mcol)
+	t.f.At("", line, mcol)
 	return r.Call(t.arrayMap, js.Value{}, list, pick)
 }
 
@@ -1702,7 +1702,7 @@ func (t *esmTranslators) wasmEvaluate(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	reflect := c.Argument(0)
-	return js.Value{}, t.f.method(fn, 514, 25, c.This, js.Value{}, func() error {
+	return js.Value{}, t.f.Method(fn, 514, 25, c.This, js.Value{}, func() error {
 		instance, err := goutil.Get(r, t.webAssembly, t.m.str("Instance"))
 		if err != nil {
 			return err
@@ -1711,7 +1711,7 @@ func (t *esmTranslators) wasmEvaluate(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 514, 25)
+		t.f.At(fn, 514, 25)
 		inst, err := r.Construct(instance, js.Value{}, compiled, imports)
 		if err != nil {
 			return err
@@ -1720,7 +1720,7 @@ func (t *esmTranslators) wasmEvaluate(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, 515, 24)
+		t.f.At(fn, 515, 24)
 		keys, err := r.Call(t.objectKeys, js.Value{}, exports)
 		if err != nil {
 			return err
@@ -1742,7 +1742,7 @@ func (t *esmTranslators) wasmEvaluate(c js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return err
 			}
-			t.f.at(fn, 516, 29)
+			t.f.At(fn, 516, 29)
 			_, err = t.call(set, "reflect.exports[expt].set", slot, v)
 			return err
 		})
@@ -1755,12 +1755,12 @@ func (t *esmTranslators) translateAddon(c js.FunctionCall) (out js.Value, err er
 	const fn = "translateAddon"
 	r := t.m.r
 	url, source := c.Argument(0), c.Argument(1)
-	err = t.f.method(fn, 523, 3, c.This, t.addonFn, func() error {
+	err = t.f.Method(fn, 523, 3, c.This, t.addonFn, func() error {
 		if _, err := r.Call(t.emitExperimentalWarning, js.Value{}, t.m.str("Importing addons")); err != nil {
 			return err
 		}
 		if !source.IsNull() {
-			t.f.at(fn, 528, 11)
+			t.f.At(fn, 528, 11)
 			e, err := r.Construct(t.errInvalidReturnPropertyValue, js.Value{}, t.m.str("null"), t.m.str("load"),
 				t.m.str("source"), source)
 			if err != nil {
@@ -1768,11 +1768,11 @@ func (t *esmTranslators) translateAddon(c js.FunctionCall) (out js.Value, err er
 			}
 			return r.Throw(e)
 		}
-		t.f.at(fn, 535, 3)
+		t.f.At(fn, 535, 3)
 		if err := t.log("Translating addon ", url, ""); err != nil {
 			return err
 		}
-		t.f.at(fn, 537, 10)
+		t.f.At(fn, 537, 10)
 		out, err = t.createCJSNoSourceModuleWrap(url, c.Argument(2))
 		return err
 	})
@@ -1785,7 +1785,7 @@ func (t *esmTranslators) typeScript(c js.FunctionCall, callee js.Value, format s
 	const fn = ""
 	r := t.m.r
 	url, source := c.Argument(0), c.Argument(1)
-	err = t.f.method(fn, line, 3, c.This, callee, func() error {
+	err = t.f.Method(fn, line, 3, c.This, callee, func() error {
 		if _, err := r.Call(t.assertBufferSource, js.Value{}, source, r.Bool(true), t.m.str("load")); err != nil {
 			return err
 		}
@@ -1793,16 +1793,16 @@ func (t *esmTranslators) typeScript(c js.FunctionCall, callee js.Value, format s
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, line+2, 3)
+		t.f.At(fn, line+2, 3)
 		if err := t.log("Translating TypeScript ", url, ""); err != nil {
 			return err
 		}
-		t.f.at(fn, line+3, 44)
+		t.f.At(fn, line+3, 44)
 		translator, err := t.invoke(t.translators, "get", "translators.get", t.m.str(format))
 		if err != nil {
 			return err
 		}
-		t.f.at(fn, line+3, 10)
+		t.f.At(fn, line+3, 10)
 		out, err = r.Call(t.functionCall, js.Value{}, translator, c.This, url, code, r.Bool(false))
 		return err
 	})

@@ -102,30 +102,30 @@ func (l *esmLoad) defaultLoad(c js.FunctionCall) (js.Value, error) {
 	if context.IsUndefined() {
 		context = l.m.emptyObject
 	}
-	return l.m.callAsync(l.f.site(fn, 86, 5), this, l.defaultLoadFn, func(a asyncCall) error {
+	return l.m.callAsync(l.f.Site(fn, 86, 5), this, l.defaultLoadFn, func(a asyncCall) error {
 		responseURL := url
 		importAttributes, err := goutil.Destructure(r, context, "importAttributes", "context")
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 87, 5)
+		l.f.At(fn, 87, 5)
 		format, err := context.Get("format")
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 88, 5)
+		l.f.At(fn, 88, 5)
 		source, err := context.Get("source")
 		if err != nil {
 			return err
 		}
 		if importAttributes.IsNullish() {
-			l.f.at(fn, 91, 56)
+			l.f.At(fn, 91, 56)
 			has, err := context.Has("importAttributes")
 			if err != nil {
 				return err
 			}
 			if !has {
-				l.f.at(fn, 91, 90)
+				l.f.At(fn, 91, 90)
 				if has, err = context.Has("importAssertions"); err != nil {
 					return err
 				}
@@ -137,18 +137,18 @@ func (l *esmLoad) defaultLoad(c js.FunctionCall) (js.Value, error) {
 			}
 		}
 		context, importAttributes, format, source = context.Keep(), importAttributes.Keep(), format.Keep(), source.Keep()
-		l.f.at(fn, 101, 23)
+		l.f.At(fn, 101, 23)
 		urlInstance, err := r.Construct(l.urlCtor, js.Value{}, url)
 		if err != nil {
 			return err
 		}
 		urlInstance = urlInstance.Keep()
-		l.f.at(fn, 103, 3)
+		l.f.At(fn, 103, 3)
 		if err := l.throwIfUnsupportedURLScheme(urlInstance); err != nil {
 			return err
 		}
 		finish := func() error {
-			l.f.at(fn, 129, 3)
+			l.f.At(fn, 129, 3)
 			if _, err := r.Call(l.validateAttributes, js.Value{}, url, format, importAttributes); err != nil {
 				return err
 			}
@@ -162,19 +162,19 @@ func (l *esmLoad) defaultLoad(c js.FunctionCall) (js.Value, error) {
 			if !format.IsNullish() {
 				return finish()
 			}
-			l.f.at(fn, 119, 22)
+			l.f.At(fn, 119, 22)
 			v, err := r.Call(l.getFormat, js.Value{}, urlInstance, context)
 			if err != nil {
 				return err
 			}
-			return a.then(v, l.f.site(fn, 119, 16), this, func(v js.Value) error {
+			return a.then(v, l.f.Site(fn, 119, 16), this, func(v js.Value) error {
 				if format = v.Keep(); is(format, "commonjs") {
 					source = l.m.null
 				}
 				return finish()
 			})
 		}
-		l.f.at(fn, 105, 19)
+		l.f.At(fn, 105, 19)
 		protocol, err := goutil.Get(r, urlInstance, l.m.str("protocol"))
 		if err != nil {
 			return err
@@ -191,13 +191,13 @@ func (l *esmLoad) defaultLoad(c js.FunctionCall) (js.Value, error) {
 			if !source.IsNullish() {
 				return getFormat()
 			}
-			l.f.at(fn, 113, 40)
+			l.f.At(fn, 113, 40)
 			p, err := l.getSource(urlInstance, context)
 			if err != nil {
 				return err
 			}
-			return a.then(p, l.f.site(fn, 113, 34), this, func(res js.Value) error {
-				l.f.at(fn, 113, 7)
+			return a.then(p, l.f.Site(fn, 113, 34), this, func(res js.Value) error {
+				l.f.At(fn, 113, 7)
 				v, err := res.Get("responseURL")
 				if err != nil {
 					return err
@@ -226,19 +226,19 @@ func (l *esmLoad) defaultLoad(c js.FunctionCall) (js.Value, error) {
 func (l *esmLoad) assertions(context js.Value) (js.Value, js.Value, error) {
 	const fn = "defaultLoad"
 	r := l.m.r
-	l.f.at(fn, 92, 5)
+	l.f.At(fn, 92, 5)
 	if !l.emitImportAssertionWarning.IsFunction() {
 		return js.Value{}, js.Value{}, r.ThrowTypeError("emitImportAssertionWarning is not a function")
 	}
 	if _, err := r.Call(l.emitImportAssertionWarning, js.Value{}); err != nil {
 		return js.Value{}, js.Value{}, err
 	}
-	l.f.at(fn, 93, 32)
+	l.f.At(fn, 93, 32)
 	attributes, err := goutil.Get(r, context, l.m.str("importAssertions"))
 	if err != nil {
 		return js.Value{}, js.Value{}, err
 	}
-	l.f.at(fn, 96, 7)
+	l.f.At(fn, 96, 7)
 	spread, err := r.NewObject()
 	if err != nil {
 		return js.Value{}, js.Value{}, err
@@ -254,12 +254,12 @@ func (l *esmLoad) assertions(context js.Value) (js.Value, js.Value, error) {
 func (l *esmLoad) getSource(url, context js.Value) (js.Value, error) {
 	const fn = "getSource"
 	r := l.m.r
-	return l.m.callAsync(l.f.site(fn, 33, 11), js.Value{}, js.Value{}, func(a asyncCall) error {
+	return l.m.callAsync(l.f.Site(fn, 33, 11), js.Value{}, js.Value{}, func(a asyncCall) error {
 		protocol, err := goutil.Destructure(r, url, "protocol", "url")
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 33, 21)
+		l.f.At(fn, 33, 21)
 		responseURL, err := url.Get("href")
 		if err != nil {
 			return err
@@ -279,13 +279,13 @@ func (l *esmLoad) getSource(url, context js.Value) (js.Value, error) {
 			if err != nil {
 				return err
 			}
-			l.f.at(fn, 38, 20)
+			l.f.At(fn, 38, 20)
 			p, err := r.Call(readFile, js.Value{}, url)
 			if err != nil {
 				return err
 			}
 			responseURL = responseURL.Keep()
-			return a.then(p, l.f.site(fn, 38, 14), js.Value{}, func(source js.Value) error {
+			return a.then(p, l.f.Site(fn, 38, 14), js.Value{}, func(source js.Value) error {
 				out, err := l.m.object(l.m.null, "responseURL", responseURL, "source", source)
 				if err != nil {
 					return err
@@ -297,7 +297,7 @@ func (l *esmLoad) getSource(url, context js.Value) (js.Value, error) {
 				return err
 			}
 		default:
-			l.f.at(fn, 47, 11)
+			l.f.At(fn, 47, 11)
 			return l.unsupported(url, "file", "data")
 		}
 		out, err := l.m.object(l.m.null, "responseURL", responseURL, "source", source)
@@ -312,25 +312,25 @@ func (l *esmLoad) getSource(url, context js.Value) (js.Value, error) {
 // the body of what it makes as a Buffer, or new ERR_INVALID_URL(responseURL, ...base) thrown.
 func (l *esmLoad) dataSource(fn string, line int, url, responseURL js.Value, base ...js.Value) (js.Value, error) {
 	r := l.m.r
-	l.f.at(fn, line, 20)
+	l.f.At(fn, line, 20)
 	result, err := r.Call(l.dataURLProcessor, js.Value{}, url)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if is(result, "failure") {
-		l.f.at(fn, line+2, 13)
+		l.f.At(fn, line+2, 13)
 		args := []any{responseURL}
 		for _, b := range base {
 			args = append(args, b)
 		}
 		return js.Value{}, nerrors.ThrowNew(r, "", "ERR_INVALID_URL", args...)
 	}
-	l.f.at(fn, line+4, 32)
+	l.f.At(fn, line+4, 32)
 	body, err := goutil.Get(r, result, l.m.str("body"))
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, line+4, 14)
+	l.f.At(fn, line+4, 14)
 	return r.Call(l.bufferFrom, js.Value{}, body)
 }
 
@@ -353,12 +353,12 @@ func (l *esmLoad) unsupported(url js.Value, schemes ...string) error {
 func (l *esmLoad) getSourceSync(this, url js.Value) (out js.Value, err error) {
 	const fn = "getSourceSync"
 	r := l.m.r
-	err = l.f.method(fn, 58, 11, this, l.getSourceSyncFn, func() error {
+	err = l.f.Method(fn, 58, 11, this, l.getSourceSyncFn, func() error {
 		protocol, err := goutil.Destructure(r, url, "protocol", "url")
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 58, 21)
+		l.f.At(fn, 58, 21)
 		responseURL, err := url.Get("href")
 		if err != nil {
 			return err
@@ -366,12 +366,12 @@ func (l *esmLoad) getSourceSync(this, url js.Value) (out js.Value, err error) {
 		var source js.Value
 		switch {
 		case is(protocol, "file:"):
-			l.f.at(fn, 62, 14)
+			l.f.At(fn, 62, 14)
 			source, err = r.Call(l.readFileSync, js.Value{}, url)
 		case is(protocol, "data:"):
 			source, err = l.dataSource(fn, 64, url, responseURL)
 		default:
-			l.f.at(fn, 71, 11)
+			l.f.At(fn, 71, 11)
 			return l.unsupported(url, "file", "data")
 		}
 		if err != nil {
@@ -392,32 +392,32 @@ func (l *esmLoad) defaultLoadSync(c js.FunctionCall) (out js.Value, err error) {
 	if context.IsUndefined() {
 		context = l.m.emptyObject
 	}
-	err = l.f.method(fn, 159, 11, c.This, l.defaultLoadSyncFn, func() error {
+	err = l.f.Method(fn, 159, 11, c.This, l.defaultLoadSyncFn, func() error {
 		responseURL := url
 		importAttributes, err := goutil.Destructure(r, context, "importAttributes", "context")
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 161, 5)
+		l.f.At(fn, 161, 5)
 		format, err := goutil.Destructure(r, context, "format", "context")
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 162, 5)
+		l.f.At(fn, 162, 5)
 		source, err := context.Get("source")
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 165, 23)
+		l.f.At(fn, 165, 23)
 		urlInstance, err := r.Construct(l.urlCtor, js.Value{}, url)
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 167, 3)
+		l.f.At(fn, 167, 3)
 		if err := l.throwIfUnsupportedURLScheme(urlInstance); err != nil {
 			return err
 		}
-		l.f.at(fn, 169, 19)
+		l.f.At(fn, 169, 19)
 		protocol, err := goutil.Get(r, urlInstance, l.m.str("protocol"))
 		if err != nil {
 			return err
@@ -425,30 +425,30 @@ func (l *esmLoad) defaultLoadSync(c js.FunctionCall) (out js.Value, err error) {
 		if is(protocol, "node:") {
 			source = l.m.null
 		} else if source.IsNullish() {
-			l.f.at(fn, 172, 32)
+			l.f.At(fn, 172, 32)
 			res, err := l.getSourceSync(js.Value{}, urlInstance)
 			if err != nil {
 				return err
 			}
-			l.f.at(fn, 172, 5)
+			l.f.At(fn, 172, 5)
 			if responseURL, err = res.Get("responseURL"); err != nil {
 				return err
 			}
 			if source, err = res.Get("source"); err != nil {
 				return err
 			}
-			l.f.at(fn, 173, 20)
+			l.f.At(fn, 173, 20)
 			if err := goutil.Set(r, context, l.m.str("source"), source); err != nil {
 				return err
 			}
 		}
 		if format.IsNullish() {
-			l.f.at(fn, 176, 14)
+			l.f.At(fn, 176, 14)
 			if format, err = r.Call(l.getFormat, js.Value{}, urlInstance, context); err != nil {
 				return err
 			}
 		}
-		l.f.at(fn, 178, 3)
+		l.f.At(fn, 178, 3)
 		if _, err := r.Call(l.validateAttributes, js.Value{}, url, format, importAttributes); err != nil {
 			return err
 		}
@@ -461,7 +461,7 @@ func (l *esmLoad) defaultLoadSync(c js.FunctionCall) (out js.Value, err error) {
 // throwIfUnsupportedURLScheme throws for a URL whose protocol the default loader cannot load from.
 func (l *esmLoad) throwIfUnsupportedURLScheme(parsed js.Value) error {
 	const fn = "throwIfUnsupportedURLScheme"
-	return l.f.in(fn, 196, 28, func() error {
+	return l.f.In(fn, 196, 28, func() error {
 		var protocol js.Value
 		if !parsed.IsNullish() {
 			var err error
@@ -477,7 +477,7 @@ func (l *esmLoad) throwIfUnsupportedURLScheme(parsed js.Value) error {
 				return nil
 			}
 		}
-		l.f.at(fn, 208, 11)
+		l.f.At(fn, 208, 11)
 		return l.unsupported(parsed, "file", "data", "node")
 	})
 }
@@ -488,18 +488,18 @@ func (l *esmLoad) throwUnknownModuleFormat(c js.FunctionCall) (js.Value, error) 
 	const fn = "throwUnknownModuleFormat"
 	r := l.m.r
 	url, format := c.Argument(0), c.Argument(1)
-	return js.Value{}, l.f.method(fn, 220, 19, c.This, l.throwUnknownFn, func() error {
+	return js.Value{}, l.f.Method(fn, 220, 19, c.This, l.throwUnknownFn, func() error {
 		match, err := r.Call(l.regExpExec, js.Value{}, l.dataURL, url)
 		if err != nil {
 			return err
 		}
 		if match.ToBoolean() {
-			l.f.at(fn, 226, 15)
+			l.f.At(fn, 226, 15)
 			if format, err = match.GetIndex(1); err != nil {
 				return err
 			}
 		}
-		l.f.at(fn, 225, 9)
+		l.f.At(fn, 225, 9)
 		return nerrors.ThrowNew(r, "", "ERR_UNKNOWN_MODULE_FORMAT", format, url)
 	})
 }

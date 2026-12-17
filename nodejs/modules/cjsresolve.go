@@ -12,7 +12,7 @@ import (
 // statCall is the JS function stat(filename), _stat's first value.
 func (l *cjsMod) statCall(c js.FunctionCall) (js.Value, error) {
 	var out js.Value
-	err := l.f.method("stat", 251, 3, c.This, l.statFn, func() (err error) {
+	err := l.f.Method("stat", 251, 3, c.This, l.statFn, func() (err error) {
 		out, err = l.statOf(c.Argument(0))
 		return err
 	})
@@ -27,7 +27,7 @@ func (l *cjsMod) statOf(filename js.Value) (js.Value, error) {
 	}
 	name := filename
 	if isWindows {
-		l.f.at("stat", 253, 19)
+		l.f.At("stat", 253, 19)
 		var err error
 		if name, err = l.m.path.ToNamespacedPath(filename); err != nil {
 			return js.Value{}, err
@@ -39,7 +39,7 @@ func (l *cjsMod) statOf(filename js.Value) (js.Value, error) {
 			return l.num(rc), nil
 		}
 	}
-	l.f.at("stat", 258, 36)
+	l.f.At("stat", 258, 36)
 	result, err := l.r.Call(l.internalModuleStat, l.fsBinding, l.fsBinding, name)
 	if err != nil {
 		return js.Value{}, err
@@ -56,7 +56,7 @@ func (l *cjsMod) statOf(filename js.Value) (js.Value, error) {
 func (l *cjsMod) callStat(p js.Value) (js.Value, error) {
 	if l.stat.SameAs(l.statFn) {
 		var out js.Value
-		err := l.f.in("stat", 251, 3, func() (err error) {
+		err := l.f.In("stat", 251, 3, func() (err error) {
 			out, err = l.statOf(p)
 			return err
 		})
@@ -88,11 +88,11 @@ func (l *cjsMod) tryFile(requestPath js.Value, isMain bool) (js.Value, error) {
 			flag = "--preserve-symlinks-main"
 		}
 		if on, _ := builtin.OptionValue(flag).(bool); on {
-			l.f.at(fn, 546, 17)
+			l.f.At(fn, 546, 17)
 			p, err := l.m.path.ResolveValue(l.path, requestPath)
 			return l.str(p), err
 		}
-		l.f.at(fn, 548, 10)
+		l.f.At(fn, 548, 10)
 		return l.r.Call(l.toRealPath, js.Value{}, requestPath)
 	})
 }
@@ -104,7 +104,7 @@ func (l *cjsMod) tryExtensions(basePath string, exts js.Value, isMain bool) (js.
 	return l.in(fn, 558, 28, func() (js.Value, error) {
 		base := l.str(basePath)
 		for i := int64(0); ; i++ {
-			l.f.at(fn, 558, 28)
+			l.f.At(fn, 558, 28)
 			n, err := goutil.Get(l.r, exts, l.str("length"))
 			if err != nil {
 				return js.Value{}, err
@@ -120,7 +120,7 @@ func (l *cjsMod) tryExtensions(basePath string, exts js.Value, isMain bool) (js.
 			if err != nil {
 				return js.Value{}, err
 			}
-			l.f.at(fn, 559, 22)
+			l.f.At(fn, 559, 22)
 			filename, err := l.tryFile(p, isMain)
 			if err != nil {
 				return js.Value{}, err
@@ -135,7 +135,7 @@ func (l *cjsMod) tryExtensions(basePath string, exts js.Value, isMain bool) (js.
 // findLongestRegisteredExtensionCall is the exported findLongestRegisteredExtension(filename).
 func (l *cjsMod) findLongestRegisteredExtensionCall(c js.FunctionCall) (js.Value, error) {
 	var out js.Value
-	err := l.f.method("findLongestRegisteredExtension", 573, 21, c.This, l.findExtFn, func() (err error) {
+	err := l.f.Method("findLongestRegisteredExtension", 573, 21, c.This, l.findExtFn, func() (err error) {
 		out, err = l.findLongestExtension(c.Argument(0))
 		return err
 	})
@@ -167,12 +167,12 @@ func (l *cjsMod) findLongestExtension(filename js.Value) (js.Value, error) {
 			continue
 		}
 		ext := l.str(name[index:])
-		l.f.at(fn, 581, 16)
+		l.f.At(fn, 581, 16)
 		exts, err := l.module.GetProp(l.kExtensions)
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 581, 27)
+		l.f.At(fn, 581, 27)
 		handler, err := goutil.Get(l.r, exts, ext)
 		if err != nil {
 			return js.Value{}, err
@@ -196,13 +196,13 @@ func (l *cjsMod) trySelfParentPath(parent js.Value) (js.Value, error) {
 		if err != nil || filename.ToBoolean() {
 			return filename, err
 		}
-		l.f.at(fn, 595, 21)
+		l.f.At(fn, 595, 21)
 		id, err := l.get(parent, l.kID)
 		if err != nil {
 			return js.Value{}, err
 		}
 		if !isString(id, "<repl>") {
-			l.f.at(fn, 595, 45)
+			l.f.At(fn, 595, 45)
 			if id, err = l.get(parent, l.kID); err != nil {
 				return js.Value{}, err
 			}
@@ -210,7 +210,7 @@ func (l *cjsMod) trySelfParentPath(parent js.Value) (js.Value, error) {
 				return js.Value{}, nil
 			}
 		}
-		l.f.at(fn, 597, 22)
+		l.f.At(fn, 597, 22)
 		cwd, err := l.method(l.process, "cwd")
 		if err != nil {
 			if _, ok := thrown(err); ok {
@@ -218,7 +218,7 @@ func (l *cjsMod) trySelfParentPath(parent js.Value) (js.Value, error) {
 			}
 			return js.Value{}, err
 		}
-		l.f.at(fn, 597, 35)
+		l.f.At(fn, 597, 35)
 		sep, err := l.path.Get("sep")
 		if err != nil {
 			if _, ok := thrown(err); ok {
@@ -244,12 +244,12 @@ func (l *cjsMod) esmResolve(name string) (js.Value, error) {
 
 // pkgField is pkg.data[name] of a package.json reader's result, strict.
 func (l *cjsMod) pkgField(pkg js.Value, name string, dataCol, col int, fn string, line int) (js.Value, error) {
-	l.f.at(fn, line, dataCol)
+	l.f.At(fn, line, dataCol)
 	data, err := goutil.Get(l.r, pkg, l.str("data"))
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, line, col)
+	l.f.At(fn, line, col)
 	return goutil.Get(l.r, data, l.str(name))
 }
 
@@ -294,7 +294,7 @@ func (l *cjsMod) trySelf(parentPath, request, conditions js.Value) (js.Value, er
 			if prefix, err = goutil.Add(r, prefix, l.str("/")); err != nil {
 				return js.Value{}, err
 			}
-			l.f.at(fn, 620, 14)
+			l.f.At(fn, 620, 14)
 			starts, err := l.primordial("StringPrototypeStartsWith", request, prefix)
 			if err != nil {
 				return js.Value{}, err
@@ -305,12 +305,12 @@ func (l *cjsMod) trySelf(parentPath, request, conditions js.Value) (js.Value, er
 			if name, err = l.pkgField(pkg, "name", 57, 62, fn, 621); err != nil {
 				return js.Value{}, err
 			}
-			l.f.at(fn, 621, 67)
+			l.f.At(fn, 621, 67)
 			n, err := goutil.Get(r, name, l.str("length"))
 			if err != nil {
 				return js.Value{}, err
 			}
-			l.f.at(fn, 621, 23)
+			l.f.At(fn, 621, 23)
 			rest, err := l.primordial("StringPrototypeSlice", request, n)
 			if err != nil {
 				return js.Value{}, err
@@ -327,7 +327,7 @@ func (l *cjsMod) trySelf(parentPath, request, conditions js.Value) (js.Value, er
 		if !ok {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 632, 11)
+		l.f.At(fn, 632, 11)
 		code, cerr := goutil.Get(r, e, l.str("code"))
 		if cerr != nil {
 			return js.Value{}, cerr
@@ -335,12 +335,12 @@ func (l *cjsMod) trySelf(parentPath, request, conditions js.Value) (js.Value, er
 		if !isString(code, "ERR_MODULE_NOT_FOUND") {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 633, 47)
+		l.f.At(fn, 633, 47)
 		pkgPath, perr := goutil.Get(r, pkg, l.str("path"))
 		if perr != nil {
 			return js.Value{}, perr
 		}
-		l.f.at(fn, 633, 13)
+		l.f.At(fn, 633, 13)
 		return js.Value{}, l.throwEsmNotFound(request, pkgPath)
 	})
 }
@@ -349,46 +349,46 @@ func (l *cjsMod) trySelf(parentPath, request, conditions js.Value) (js.Value, er
 func (l *cjsMod) selfExports(pkg, expansion, parentPath, conditions js.Value) (js.Value, error) {
 	const fn = "trySelf"
 	r := l.r
-	l.f.at(fn, 627, 39)
+	l.f.At(fn, 627, 39)
 	resolve, err := builtin.Require(r, "internal/modules/esm/resolve")
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 627, 11)
+	l.f.At(fn, 627, 11)
 	exportsResolve, err := resolve.Get("packageExportsResolve")
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 629, 25)
+	l.f.At(fn, 629, 25)
 	pkgPath, err := goutil.Get(r, pkg, l.str("path"))
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 629, 7)
+	l.f.At(fn, 629, 7)
 	pkgURL, err := r.Call(l.pathToFileURL, js.Value{}, pkgPath)
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 629, 47)
+	l.f.At(fn, 629, 47)
 	data, err := goutil.Get(r, pkg, l.str("data"))
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 630, 7)
+	l.f.At(fn, 630, 7)
 	parentURL, err := r.Call(l.pathToFileURL, js.Value{}, parentPath)
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 628, 34)
+	l.f.At(fn, 628, 34)
 	resolved, err := r.Call(exportsResolve, js.Value{}, pkgURL, expansion, data, parentURL, conditions)
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 630, 63)
+	l.f.At(fn, 630, 63)
 	if pkgPath, err = goutil.Get(r, pkg, l.str("path")); err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 628, 12)
+	l.f.At(fn, 628, 12)
 	return l.finalizeEsmResolution(resolved, parentPath, pkgPath)
 }
 
@@ -451,22 +451,22 @@ func (l *cjsMod) resolveExports(nmPath, request, conditions js.Value) (js.Value,
 		if !ok || name == "" {
 			return js.Value{}, nil
 		}
-		l.f.at(fn, 656, 24)
+		l.f.At(fn, 656, 24)
 		pkgPath, err := l.m.path.ResolveValue(l.path, nmPath, name)
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 657, 15)
+		l.f.At(fn, 657, 15)
 		pkg, err := r.Call(l.readPackage, js.Value{}, l.str(pkgPath))
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 658, 11)
+		l.f.At(fn, 658, 11)
 		exists, err := goutil.Get(r, pkg, l.str("exists"))
 		if err != nil || !exists.ToBoolean() {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 658, 25)
+		l.f.At(fn, 658, 25)
 		exports, err := goutil.Get(r, pkg, l.str("exports"))
 		if err != nil || exports.IsNullish() {
 			return js.Value{}, err
@@ -480,7 +480,7 @@ func (l *cjsMod) resolveExports(nmPath, request, conditions js.Value) (js.Value,
 		if !ok {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 665, 13)
+		l.f.At(fn, 665, 13)
 		code, cerr := goutil.Get(r, e, l.str("code"))
 		if cerr != nil {
 			return js.Value{}, cerr
@@ -488,7 +488,7 @@ func (l *cjsMod) resolveExports(nmPath, request, conditions js.Value) (js.Value,
 		if !isString(code, "ERR_MODULE_NOT_FOUND") {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 666, 15)
+		l.f.At(fn, 666, 15)
 		return js.Value{}, l.throwEsmNotFound(request, jsonPath)
 	})
 }
@@ -497,22 +497,22 @@ func (l *cjsMod) resolveExports(nmPath, request, conditions js.Value) (js.Value,
 func (l *cjsMod) packageExports(jsonPath js.Value, expansion string, pkg, conditions, pkgPath js.Value) (js.Value, error) {
 	const fn = "resolveExports"
 	r := l.r
-	l.f.at(fn, 660, 41)
+	l.f.At(fn, 660, 41)
 	exportsResolve, err := l.esmResolve("packageExportsResolve")
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 662, 9)
+	l.f.At(fn, 662, 9)
 	url, err := r.Call(l.pathToFileURL, js.Value{}, jsonPath)
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 661, 36)
+	l.f.At(fn, 661, 36)
 	resolved, err := r.Call(exportsResolve, js.Value{}, url, l.str("."+expansion), pkg, l.m.null, conditions)
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 661, 14)
+	l.f.At(fn, 661, 14)
 	return l.finalizeEsmResolution(resolved, l.m.null, pkgPath)
 }
 
@@ -526,7 +526,7 @@ func (l *cjsMod) getDefaultExtensions() (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 675, 20)
+		l.f.At(fn, 675, 20)
 		keys, err := l.primordial("ObjectKeys", exts)
 		if err != nil {
 			return js.Value{}, err
@@ -613,7 +613,7 @@ func (l *cjsMod) findPath(c js.FunctionCall) (js.Value, error) {
 				return js.Value{}, err
 			}
 		}
-		l.f.at(fn, 706, 32)
+		l.f.At(fn, 706, 32)
 		var absolute bool
 		if request.IsString() {
 			absolute = l.m.path.IsAbsolute(request.String())
@@ -633,7 +633,7 @@ func (l *cjsMod) findPath(c js.FunctionCall) (js.Value, error) {
 			if !paths.ToBoolean() {
 				return l.bool(false), nil
 			}
-			l.f.at(fn, 709, 30)
+			l.f.At(fn, 709, 30)
 			n, err := goutil.Get(r, paths, l.str("length"))
 			if err != nil {
 				return js.Value{}, err
@@ -646,7 +646,7 @@ func (l *cjsMod) findPath(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 713, 39)
+		l.f.At(fn, 713, 39)
 		joined, err := l.primordial("ArrayPrototypeJoin", paths, l.str("\x00"))
 		if err != nil {
 			return js.Value{}, err
@@ -654,12 +654,12 @@ func (l *cjsMod) findPath(c js.FunctionCall) (js.Value, error) {
 		if key, err = goutil.Add(r, key, joined); err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 714, 24)
+		l.f.At(fn, 714, 24)
 		pathCache, err := l.module.GetProp(l.kPathCache)
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 714, 34)
+		l.f.At(fn, 714, 34)
 		entry, err := goutil.Get(r, pathCache, key)
 		if err != nil || entry.ToBoolean() {
 			return entry, err
@@ -675,7 +675,7 @@ func (l *cjsMod) findPath(c js.FunctionCall) (js.Value, error) {
 		var exts js.Value
 		defaults := func(line, col int) error {
 			if exts.IsUndefined() {
-				l.f.at(fn, line, col)
+				l.f.At(fn, line, col)
 				var err error
 				exts, err = l.getDefaultExtensions()
 				return err
@@ -683,7 +683,7 @@ func (l *cjsMod) findPath(c js.FunctionCall) (js.Value, error) {
 			return nil
 		}
 		for i := int64(0); ; i++ {
-			l.f.at(fn, 742, 29)
+			l.f.At(fn, 742, 29)
 			n, err := goutil.Get(r, paths, l.str("length"))
 			if err != nil {
 				return js.Value{}, err
@@ -691,17 +691,17 @@ func (l *cjsMod) findPath(c js.FunctionCall) (js.Value, error) {
 			if f, err := n.ToNumber(); err != nil || !(float64(i) < f) {
 				return l.bool(false), err
 			}
-			l.f.at(fn, 744, 26)
+			l.f.At(fn, 744, 26)
 			curPath, err := goutil.Get(r, paths, l.num(float64(i)))
 			if err != nil {
 				return js.Value{}, err
 			}
 			if !curPath.IsString() {
-				l.f.at(fn, 746, 13)
+				l.f.At(fn, 746, 13)
 				return js.Value{}, nerrors.ThrowNew(r, "", "ERR_INVALID_ARG_TYPE", "paths", "array of strings", paths)
 			}
 			if insidePath && curPath.String() != "" {
-				l.f.at(fn, 748, 34)
+				l.f.At(fn, 748, 34)
 				rc, err := l.callStat(curPath)
 				if err != nil {
 					return js.Value{}, err
@@ -713,7 +713,7 @@ func (l *cjsMod) findPath(c js.FunctionCall) (js.Value, error) {
 				}
 			}
 			if !absolute {
-				l.f.at(fn, 753, 31)
+				l.f.At(fn, 753, 31)
 				resolved, err := l.resolveExports(curPath, request, conditions)
 				if err != nil {
 					return js.Value{}, err
@@ -722,13 +722,13 @@ func (l *cjsMod) findPath(c js.FunctionCall) (js.Value, error) {
 					return resolved, nil
 				}
 			}
-			l.f.at(fn, 759, 27)
+			l.f.At(fn, 759, 27)
 			basePath, err := l.m.path.Resolve(curPath.String(), req)
 			if err != nil {
 				return js.Value{}, err
 			}
 			base := l.str(basePath)
-			l.f.at(fn, 762, 16)
+			l.f.At(fn, 762, 16)
 			rc, err := l.callStat(base)
 			if err != nil {
 				return js.Value{}, err
@@ -741,14 +741,14 @@ func (l *cjsMod) findPath(c js.FunctionCall) (js.Value, error) {
 						flag, resolveLine, resolveCol, realLine, realCol = "--preserve-symlinks-main", 780, 27, 782, 22
 					}
 					if on, _ := builtin.OptionValue(flag).(bool); on {
-						l.f.at(fn, resolveLine, resolveCol)
+						l.f.At(fn, resolveLine, resolveCol)
 						p, err := l.m.path.Resolve(basePath)
 						if err != nil {
 							return js.Value{}, err
 						}
 						filename = l.str(p)
 					} else {
-						l.f.at(fn, realLine, realCol)
+						l.f.At(fn, realLine, realCol)
 						if filename, err = r.Call(l.toRealPath, js.Value{}, base); err != nil {
 							return js.Value{}, err
 						}
@@ -758,7 +758,7 @@ func (l *cjsMod) findPath(c js.FunctionCall) (js.Value, error) {
 					if err := defaults(789, 18); err != nil {
 						return js.Value{}, err
 					}
-					l.f.at(fn, 791, 20)
+					l.f.At(fn, 791, 20)
 					if filename, err = l.tryExtensions(basePath, exts, isMain); err != nil {
 						return js.Value{}, err
 					}
@@ -768,18 +768,18 @@ func (l *cjsMod) findPath(c js.FunctionCall) (js.Value, error) {
 				if err := defaults(798, 16); err != nil {
 					return js.Value{}, err
 				}
-				l.f.at(fn, 800, 18)
+				l.f.At(fn, 800, 18)
 				if filename, err = l.tryPackage(basePath, exts, isMain, request); err != nil {
 					return js.Value{}, err
 				}
 			}
 			if filename.ToBoolean() {
-				l.f.at(fn, 804, 14)
+				l.f.At(fn, 804, 14)
 				pathCache, err := l.module.GetProp(l.kPathCache)
 				if err != nil {
 					return js.Value{}, err
 				}
-				l.f.at(fn, 804, 35)
+				l.f.At(fn, 804, 35)
 				if err := goutil.Set(r, pathCache, key, filename); err != nil {
 					return js.Value{}, err
 				}
@@ -800,7 +800,7 @@ func (l *cjsMod) findPath(c js.FunctionCall) (js.Value, error) {
 						extensions = append(extensions, e)
 					}
 				}
-				l.f.at(fn, 812, 5)
+				l.f.At(fn, 812, 5)
 				if err := l.reportNotFound(basePath, extensions); err != nil {
 					return js.Value{}, err
 				}
@@ -819,7 +819,7 @@ func (l *cjsMod) tryPackage(requestPath string, exts js.Value, isMain bool, orig
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 501, 9)
+		l.f.At(fn, 501, 9)
 		pkg, err := goutil.Destructure(r, res, "main", "_readPackage(...)")
 		if err != nil {
 			return js.Value{}, err
@@ -829,29 +829,29 @@ func (l *cjsMod) tryPackage(requestPath string, exts js.Value, isMain bool, orig
 			return js.Value{}, err
 		}
 		index := func(dir string, line, resolveCol, tryCol int) (js.Value, error) {
-			l.f.at(fn, line, resolveCol)
+			l.f.At(fn, line, resolveCol)
 			p, err := l.m.path.Resolve(dir, "index")
 			if err != nil {
 				return js.Value{}, err
 			}
-			l.f.at(fn, line, tryCol)
+			l.f.At(fn, line, tryCol)
 			return l.tryExtensions(p, exts, isMain)
 		}
 		if !pkg.ToBoolean() {
 			return index(requestPath, 504, 31, 12)
 		}
-		l.f.at(fn, 507, 25)
+		l.f.At(fn, 507, 25)
 		filename, err := l.m.path.ResolveValue(l.path, l.str(requestPath), pkg.String())
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 508, 16)
+		l.f.At(fn, 508, 16)
 		actual, err := l.tryFile(l.str(filename), isMain)
 		if err != nil {
 			return js.Value{}, err
 		}
 		if !actual.ToBoolean() {
-			l.f.at(fn, 509, 5)
+			l.f.At(fn, 509, 5)
 			if actual, err = l.tryExtensions(filename, exts, isMain); err != nil {
 				return js.Value{}, err
 			}
@@ -868,7 +868,7 @@ func (l *cjsMod) tryPackage(requestPath string, exts js.Value, isMain bool, orig
 			return js.Value{}, err
 		}
 		if !actual.ToBoolean() {
-			l.f.at(fn, 515, 19)
+			l.f.At(fn, 515, 19)
 			msg := "Cannot find module '" + filename + "'. Please verify that the package.json has a valid \"main\" entry"
 			e, err := r.NewError("Error", msg)
 			if err != nil {
@@ -883,7 +883,7 @@ func (l *cjsMod) tryPackage(requestPath string, exts js.Value, isMain bool, orig
 					return js.Value{}, err
 				}
 			}
-			l.f.at(fn, 523, 7)
+			l.f.At(fn, 523, 7)
 			return js.Value{}, r.Throw(e)
 		}
 		pkgText, err := pkg.ToString()
@@ -894,7 +894,7 @@ func (l *cjsMod) tryPackage(requestPath string, exts js.Value, isMain bool, orig
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 525, 15)
+		l.f.At(fn, 525, 15)
 		msg := "Invalid 'main' field in '" + pjsonText + "' of '" + pkgText + "'. Please either fix that or report it to the module author"
 		if _, err := l.method(l.process, "emitWarning", l.str(msg), l.str("DeprecationWarning"), l.str("DEP0128")); err != nil {
 			return js.Value{}, err
@@ -1000,14 +1000,14 @@ func (l *cjsMod) resolveLookupPaths(c js.FunctionCall) (js.Value, error) {
 		}
 		if builtinID.ToBoolean() {
 			if l.debug.On() {
-				l.f.at(fn, 926, 5)
+				l.f.At(fn, 926, 5)
 				if err := l.debug.Log(l.str("looking for %j in []"), request); err != nil {
 					return js.Value{}, err
 				}
 			}
 			return l.m.null, nil
 		}
-		l.f.at(fn, 931, 7)
+		l.f.At(fn, 931, 7)
 		first, err := l.charAt(request, 0)
 		if err != nil {
 			return js.Value{}, err
@@ -1027,38 +1027,38 @@ func (l *cjsMod) resolveLookupPaths(c js.FunctionCall) (js.Value, error) {
 			}
 		}
 		if bare {
-			l.f.at(fn, 939, 15)
+			l.f.At(fn, 939, 15)
 			own, err := parent.Get("paths")
 			if err != nil {
 				return js.Value{}, err
 			}
-			l.f.at(fn, 939, 22)
+			l.f.At(fn, 939, 22)
 			n, err := own.Get("length")
 			if err != nil {
 				return js.Value{}, err
 			}
 			paths := l.modulePaths
 			if n.ToBoolean() {
-				l.f.at(fn, 940, 15)
+				l.f.At(fn, 940, 15)
 				if paths, err = l.primordial("ArrayPrototypeSlice", l.modulePaths); err != nil {
 					return js.Value{}, err
 				}
-				l.f.at(fn, 941, 41)
+				l.f.At(fn, 941, 41)
 				if own, err = goutil.Get(r, parent, l.str("paths")); err != nil {
 					return js.Value{}, err
 				}
-				l.f.at(fn, 941, 7)
+				l.f.At(fn, 941, 7)
 				if _, err := l.primordial("ArrayPrototypeUnshiftApply", paths, own); err != nil {
 					return js.Value{}, err
 				}
 			}
 			if l.debug.On() {
-				l.f.at(fn, 946, 5)
+				l.f.At(fn, 946, 5)
 				if err := l.debug.Log(l.str("looking for %j in %j"), request, paths); err != nil {
 					return js.Value{}, err
 				}
 			}
-			l.f.at(fn, 947, 18)
+			l.f.At(fn, 947, 18)
 			length, err := paths.Get("length")
 			if err != nil {
 				return js.Value{}, err
@@ -1070,14 +1070,14 @@ func (l *cjsMod) resolveLookupPaths(c js.FunctionCall) (js.Value, error) {
 		}
 		main := !parent.ToBoolean()
 		if !main {
-			l.f.at(fn, 951, 26)
+			l.f.At(fn, 951, 26)
 			id, err := l.get(parent, l.kID)
 			if err != nil {
 				return js.Value{}, err
 			}
 			main = !id.ToBoolean()
 			if !main {
-				l.f.at(fn, 951, 40)
+				l.f.At(fn, 951, 40)
 				filename, err := l.get(parent, l.kFilename)
 				if err != nil {
 					return js.Value{}, err
@@ -1091,30 +1091,30 @@ func (l *cjsMod) resolveLookupPaths(c js.FunctionCall) (js.Value, error) {
 				return js.Value{}, err
 			}
 			if l.debug.On() {
-				l.f.at(fn, 956, 5)
+				l.f.At(fn, 956, 5)
 				if err := l.debug.Log(l.str("looking for %j in %j"), request, mainPaths); err != nil {
 					return js.Value{}, err
 				}
 			}
 			return mainPaths, nil
 		}
-		l.f.at(fn, 960, 46)
+		l.f.At(fn, 960, 46)
 		id, err := l.get(parent, l.kID)
 		if err != nil {
 			return js.Value{}, err
 		}
 		if l.debug.On() {
-			l.f.at(fn, 960, 3)
+			l.f.At(fn, 960, 3)
 			if err := l.debug.Log(l.str("RELATIVE: requested: %s from parent.id %s"), request, id); err != nil {
 				return js.Value{}, err
 			}
 		}
-		l.f.at(fn, 962, 42)
+		l.f.At(fn, 962, 42)
 		filename, err := l.get(parent, l.kFilename)
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 962, 27)
+		l.f.At(fn, 962, 27)
 		dir, err := l.dirname(filename)
 		if err != nil {
 			return js.Value{}, err
@@ -1124,7 +1124,7 @@ func (l *cjsMod) resolveLookupPaths(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 		if l.debug.On() {
-			l.f.at(fn, 963, 3)
+			l.f.At(fn, 963, 3)
 			if err := l.debug.Log(l.str("looking for %j"), parentDir); err != nil {
 				return js.Value{}, err
 			}
@@ -1148,24 +1148,24 @@ func (l *cjsMod) resolveFilename(c js.FunctionCall) (js.Value, error) {
 		if builtinID.ToBoolean() {
 			return request, nil
 		}
-		l.f.at(fn, 1326, 30)
+		l.f.At(fn, 1326, 30)
 		conditions, err := options.Get("conditions")
 		if err != nil {
 			return js.Value{}, err
 		}
 		if !conditions.ToBoolean() {
-			l.f.at(fn, 1326, 47)
+			l.f.At(fn, 1326, 47)
 			if conditions, err = r.Call(l.getCjsConditions, js.Value{}); err != nil {
 				return js.Value{}, err
 			}
 		}
 		lookup := func(line, col int, parent js.Value) (js.Value, error) {
-			l.f.at(fn, line, col)
+			l.f.At(fn, line, col)
 			return l.method(l.module, "_resolveLookupPaths", request, parent)
 		}
 		var paths js.Value
 		if options.IsObject() && !options.IsFunction() {
-			l.f.at(fn, 1331, 30)
+			l.f.At(fn, 1331, 30)
 			optPaths, err := options.Get("paths")
 			if err != nil {
 				return js.Value{}, err
@@ -1181,7 +1181,7 @@ func (l *cjsMod) resolveFilename(c js.FunctionCall) (js.Value, error) {
 					rel = isRelative(s)
 				}
 				if rel {
-					l.f.at(fn, 1333, 25)
+					l.f.At(fn, 1333, 25)
 					if paths, err = options.Get("paths"); err != nil {
 						return js.Value{}, err
 					}
@@ -1195,17 +1195,17 @@ func (l *cjsMod) resolveFilename(c js.FunctionCall) (js.Value, error) {
 					return js.Value{}, err
 				}
 			default:
-				l.f.at(fn, 1354, 48)
+				l.f.At(fn, 1354, 48)
 				if optPaths, err = options.Get("paths"); err != nil {
 					return js.Value{}, err
 				}
-				l.f.at(fn, 1354, 13)
+				l.f.At(fn, 1354, 13)
 				return js.Value{}, nerrors.ThrowNew(r, "", "ERR_INVALID_ARG_VALUE", "options.paths", optPaths)
 			}
 		} else if paths, err = lookup(1357, 20, parent); err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 1360, 14)
+		l.f.At(fn, 1360, 14)
 		first, err := goutil.Get(r, request, l.str("0"))
 		if err != nil {
 			return js.Value{}, err
@@ -1216,12 +1216,12 @@ func (l *cjsMod) resolveFilename(c js.FunctionCall) (js.Value, error) {
 				return out, err
 			}
 		}
-		l.f.at(fn, 1381, 22)
+		l.f.At(fn, 1381, 22)
 		parentPath, err := l.trySelfParentPath(parent)
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 1382, 24)
+		l.f.At(fn, 1382, 24)
 		self, err := l.trySelf(parentPath, request, conditions)
 		if err != nil {
 			return js.Value{}, err
@@ -1231,17 +1231,17 @@ func (l *cjsMod) resolveFilename(c js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			l.f.at(fn, 1385, 17)
+			l.f.At(fn, 1385, 17)
 			n, err := goutil.Get(r, paths, l.str("length"))
 			if err != nil {
 				return js.Value{}, err
 			}
 			var tail js.Value
 			if isNumber(n, 1) {
-				l.f.at(fn, 1385, 37)
+				l.f.At(fn, 1385, 37)
 				tail, err = goutil.Get(r, paths, l.num(0))
 			} else {
-				l.f.at(fn, 1385, 43)
+				l.f.At(fn, 1385, 43)
 				tail, err = l.primordial("ArrayPrototypeJoin", paths, l.str("\x00"))
 			}
 			if err != nil {
@@ -1250,18 +1250,18 @@ func (l *cjsMod) resolveFilename(c js.FunctionCall) (js.Value, error) {
 			if key, err = goutil.Add(r, key, tail); err != nil {
 				return js.Value{}, err
 			}
-			l.f.at(fn, 1386, 12)
+			l.f.At(fn, 1386, 12)
 			pathCache, err := l.module.GetProp(l.kPathCache)
 			if err != nil {
 				return js.Value{}, err
 			}
-			l.f.at(fn, 1386, 33)
+			l.f.At(fn, 1386, 33)
 			if err := goutil.Set(r, pathCache, key, self); err != nil {
 				return js.Value{}, err
 			}
 			return self, nil
 		}
-		l.f.at(fn, 1391, 27)
+		l.f.At(fn, 1391, 27)
 		filename, err := l.method(l.module, "_findPath", request, paths, isMain, conditions)
 		if err != nil || filename.ToBoolean() {
 			return filename, err
@@ -1269,13 +1269,13 @@ func (l *cjsMod) resolveFilename(c js.FunctionCall) (js.Value, error) {
 		var stack []js.Value
 		var lines []string
 		for cursor := parent; cursor.ToBoolean(); {
-			l.f.at(fn, 1397, 45)
+			l.f.At(fn, 1397, 45)
 			name, err := l.get(cursor, l.kFilename)
 			if err != nil {
 				return js.Value{}, err
 			}
 			if !name.ToBoolean() {
-				l.f.at(fn, 1397, 64)
+				l.f.At(fn, 1397, 64)
 				if name, err = l.get(cursor, l.kID); err != nil {
 					return js.Value{}, err
 				}
@@ -1288,7 +1288,7 @@ func (l *cjsMod) resolveFilename(c js.FunctionCall) (js.Value, error) {
 				}
 			}
 			lines = append(lines, s)
-			l.f.at(fn, 1396, 20)
+			l.f.At(fn, 1396, 20)
 			if cursor, err = goutil.Get(r, cursor, l.kModuleParent); err != nil {
 				return js.Value{}, err
 			}
@@ -1301,7 +1301,7 @@ func (l *cjsMod) resolveFilename(c js.FunctionCall) (js.Value, error) {
 		if len(lines) > 0 {
 			message += "\nRequire stack:\n- " + strings.Join(lines, "\n- ")
 		}
-		l.f.at(fn, 1405, 15)
+		l.f.At(fn, 1405, 15)
 		e, err := r.NewError("Error", message)
 		if err != nil {
 			return js.Value{}, err
@@ -1316,7 +1316,7 @@ func (l *cjsMod) resolveFilename(c js.FunctionCall) (js.Value, error) {
 		if err := e.Set("requireStack", requireStack); err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 1408, 3)
+		l.f.At(fn, 1408, 3)
 		return js.Value{}, r.Throw(e)
 	})
 }
@@ -1326,7 +1326,7 @@ func (l *cjsMod) resolveFilename(c js.FunctionCall) (js.Value, error) {
 func (l *cjsMod) pathsFromOptions(request, options js.Value) (js.Value, error) {
 	const fn = "" // Module._resolveFilename, anonymous
 	r := l.r
-	l.f.at(fn, 1335, 28)
+	l.f.At(fn, 1335, 28)
 	fake, err := l.newModule(l.str(""), l.m.null)
 	if err != nil {
 		return js.Value{}, err
@@ -1336,12 +1336,12 @@ func (l *cjsMod) pathsFromOptions(request, options js.Value) (js.Value, error) {
 		return js.Value{}, err
 	}
 	for i := int64(0); ; i++ {
-		l.f.at(fn, 1339, 37)
+		l.f.At(fn, 1339, 37)
 		optPaths, err := options.Get("paths")
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 1339, 43)
+		l.f.At(fn, 1339, 43)
 		n, err := goutil.Get(r, optPaths, l.str("length"))
 		if err != nil {
 			return js.Value{}, err
@@ -1349,31 +1349,31 @@ func (l *cjsMod) pathsFromOptions(request, options js.Value) (js.Value, error) {
 		if f, err := n.ToNumber(); err != nil || !(float64(i) < f) {
 			return paths, err
 		}
-		l.f.at(fn, 1340, 32)
+		l.f.At(fn, 1340, 32)
 		if optPaths, err = options.Get("paths"); err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 1340, 37)
+		l.f.At(fn, 1340, 37)
 		p, err := goutil.Get(r, optPaths, l.num(float64(i)))
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 1341, 37)
+		l.f.At(fn, 1341, 37)
 		nm, err := l.method(l.module, "_nodeModulePaths", p)
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 1341, 28)
+		l.f.At(fn, 1341, 28)
 		if err := fake.SetProp(l.kPaths, nm); err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 1342, 38)
+		l.f.At(fn, 1342, 38)
 		lookupPaths, err := l.method(l.module, "_resolveLookupPaths", request, fake)
 		if err != nil {
 			return js.Value{}, err
 		}
 		for j := int64(0); ; j++ {
-			l.f.at(fn, 1344, 43)
+			l.f.At(fn, 1344, 43)
 			m, err := goutil.Get(r, lookupPaths, l.str("length"))
 			if err != nil {
 				return js.Value{}, err
@@ -1384,22 +1384,22 @@ func (l *cjsMod) pathsFromOptions(request, options js.Value) (js.Value, error) {
 				}
 				break
 			}
-			l.f.at(fn, 1345, 59)
+			l.f.At(fn, 1345, 59)
 			lp, err := goutil.Get(r, lookupPaths, l.num(float64(j)))
 			if err != nil {
 				return js.Value{}, err
 			}
-			l.f.at(fn, 1345, 18)
+			l.f.At(fn, 1345, 18)
 			has, err := l.primordial("ArrayPrototypeIncludes", paths, lp)
 			if err != nil {
 				return js.Value{}, err
 			}
 			if !has.ToBoolean() {
-				l.f.at(fn, 1346, 52)
+				l.f.At(fn, 1346, 52)
 				if lp, err = goutil.Get(r, lookupPaths, l.num(float64(j))); err != nil {
 					return js.Value{}, err
 				}
-				l.f.at(fn, 1346, 15)
+				l.f.At(fn, 1346, 15)
 				if err := paths.Push(lp); err != nil {
 					return js.Value{}, err
 				}
@@ -1413,29 +1413,29 @@ func (l *cjsMod) pathsFromOptions(request, options js.Value) (js.Value, error) {
 func (l *cjsMod) resolveImports(request, parent, conditions js.Value) (out js.Value, done bool, err error) {
 	const fn = "" // Module._resolveFilename, anonymous
 	r := l.r
-	l.f.at(fn, 1360, 36)
+	l.f.At(fn, 1360, 36)
 	parentPath, err := parent.Get("filename")
 	if err != nil {
 		return js.Value{}, false, err
 	}
 	if !parentPath.ToBoolean() {
-		l.f.at(fn, 1360, 56)
+		l.f.At(fn, 1360, 56)
 		id, err := parent.Get("id")
 		if err != nil || !isString(id, "<repl>") {
 			return js.Value{}, false, err
 		}
 	}
-	l.f.at(fn, 1361, 30)
+	l.f.At(fn, 1361, 30)
 	if parentPath, err = parent.Get("filename"); err != nil {
 		return js.Value{}, false, err
 	}
 	if parentPath.IsNullish() {
-		l.f.at(fn, 1361, 52)
+		l.f.At(fn, 1361, 52)
 		cwd, err := l.method(l.process, "cwd")
 		if err != nil {
 			return js.Value{}, false, err
 		}
-		l.f.at(fn, 1361, 65)
+		l.f.At(fn, 1361, 65)
 		sep, err := l.path.Get("sep")
 		if err != nil {
 			return js.Value{}, false, err
@@ -1444,7 +1444,7 @@ func (l *cjsMod) resolveImports(request, parent, conditions js.Value) (out js.Va
 			return js.Value{}, false, err
 		}
 	}
-	l.f.at(fn, 1362, 35)
+	l.f.At(fn, 1362, 35)
 	pkg, err := l.method(l.pjson, "getNearestParentPackageJSON", parentPath)
 	if err != nil || pkg.IsNullish() {
 		return js.Value{}, false, err
@@ -1461,7 +1461,7 @@ func (l *cjsMod) resolveImports(request, parent, conditions js.Value) (out js.Va
 	if !ok {
 		return js.Value{}, true, err
 	}
-	l.f.at(fn, 1372, 15)
+	l.f.At(fn, 1372, 15)
 	code, cerr := goutil.Get(r, e, l.str("code"))
 	if cerr != nil {
 		return js.Value{}, true, cerr
@@ -1469,7 +1469,7 @@ func (l *cjsMod) resolveImports(request, parent, conditions js.Value) (out js.Va
 	if !isString(code, "ERR_MODULE_NOT_FOUND") {
 		return js.Value{}, true, err
 	}
-	l.f.at(fn, 1373, 17)
+	l.f.At(fn, 1373, 17)
 	return js.Value{}, true, l.throwEsmNotFound(request, js.Value{})
 }
 
@@ -1477,27 +1477,27 @@ func (l *cjsMod) resolveImports(request, parent, conditions js.Value) (out js.Va
 func (l *cjsMod) importsTry(request, parentPath, conditions, pkg js.Value) (js.Value, error) {
 	const fn = "" // Module._resolveFilename, anonymous
 	r := l.r
-	l.f.at(fn, 1365, 43)
+	l.f.At(fn, 1365, 43)
 	importsResolve, err := l.esmResolve("packageImportsResolve")
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 1367, 42)
+	l.f.At(fn, 1367, 42)
 	url, err := r.Call(l.pathToFileURL, js.Value{}, parentPath)
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 1367, 11)
+	l.f.At(fn, 1367, 11)
 	resolved, err := r.Call(importsResolve, js.Value{}, request, url, conditions)
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 1369, 15)
+	l.f.At(fn, 1369, 15)
 	pkgPath, err := goutil.Get(r, pkg, l.str("path"))
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 1366, 16)
+	l.f.At(fn, 1366, 16)
 	return l.finalizeEsmResolution(resolved, parentPath, pkgPath)
 }
 
@@ -1511,32 +1511,32 @@ func (l *cjsMod) finalizeEsmResolution(resolved, parentPath, pkgPath js.Value) (
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 1421, 7)
+		l.f.At(fn, 1421, 7)
 		match, err := l.primordial("RegExpPrototypeExec", re, resolved)
 		if err != nil {
 			return js.Value{}, err
 		}
 		if !match.IsNull() {
-			l.f.at(fn, 1422, 11)
+			l.f.At(fn, 1422, 11)
 			return js.Value{}, nerrors.ThrowNew(r, "", "ERR_INVALID_MODULE_SPECIFIER", resolved,
 				`must not include encoded "/" or "\" characters`, parentPath)
 		}
-		l.f.at(fn, 1425, 20)
+		l.f.At(fn, 1425, 20)
 		filename, err := r.Call(l.fileURLToPath, js.Value{}, resolved)
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 1426, 18)
+		l.f.At(fn, 1426, 18)
 		actual, err := l.tryFile(filename, false)
 		if err != nil || actual.ToBoolean() {
 			return actual, err
 		}
-		l.f.at(fn, 1430, 15)
+		l.f.At(fn, 1430, 15)
 		e, err := l.createEsmNotFoundErr(filename, pkgPath)
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 1431, 3)
+		l.f.At(fn, 1431, 3)
 		return js.Value{}, r.Throw(e)
 	})
 }
@@ -1554,7 +1554,7 @@ func (l *cjsMod) throwEsmNotFound(request, path js.Value) error {
 // with path when given.
 func (l *cjsMod) createEsmNotFoundErr(request, path js.Value) (js.Value, error) {
 	var e js.Value
-	err := l.f.in("createEsmNotFoundErr", 1441, 15, func() error {
+	err := l.f.In("createEsmNotFoundErr", 1441, 15, func() error {
 		req, err := request.ToString()
 		if err != nil {
 			return err

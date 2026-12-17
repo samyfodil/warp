@@ -19,7 +19,7 @@ func (e *esmMod) makeImportMeta() error {
 		return err
 	}
 	return e.function(&e.importMetaFn, "initializeImportMeta", 3, func(c js.FunctionCall) (out js.Value, err error) {
-		err = e.metaF.method("initializeImportMeta", 57, 11, c.This, e.importMetaFn, func() (err error) {
+		err = e.metaF.Method("initializeImportMeta", 57, 11, c.This, e.importMetaFn, func() (err error) {
 			out, err = e.initializeImportMeta(c.Argument(0), c.Argument(1), c.Argument(2))
 			return err
 		})
@@ -48,7 +48,7 @@ func (e *esmMod) initializeImportMeta(meta, context, loader js.Value) (js.Value,
 	if url.IsString() {
 		file = strings.HasPrefix(url.String(), "file:")
 	} else {
-		f.at(fn, 60, 7)
+		f.At(fn, 60, 7)
 		starts, err := r.Call(e.startsWith, js.Value{}, url, e.m.str("file:"))
 		if err != nil {
 			return js.Value{}, err
@@ -56,23 +56,23 @@ func (e *esmMod) initializeImportMeta(meta, context, loader js.Value) (js.Value,
 		file = starts.StrictEquals(r.Bool(true))
 	}
 	if file {
-		f.at(fn, 63, 22)
+		f.At(fn, 63, 22)
 		path, err := r.Call(e.fileURLToPath, js.Value{}, url)
 		if err != nil {
 			return js.Value{}, err
 		}
-		f.at(fn, 64, 18)
+		f.At(fn, 64, 18)
 		if err := goutil.Set(r, meta, e.m.str("dirname"), e.m.str(e.m.path.Dirname(path.String()))); err != nil {
 			return js.Value{}, err
 		}
-		f.at(fn, 65, 19)
+		f.At(fn, 65, 19)
 		if err := goutil.Set(r, meta, e.m.str("filename"), path); err != nil {
 			return js.Value{}, err
 		}
 	}
 	allow := !loader.ToBoolean()
 	if !allow {
-		f.at(fn, 68, 25)
+		f.At(fn, 68, 25)
 		v, err := loader.Get("allowImportMetaResolve")
 		if err != nil {
 			return js.Value{}, err
@@ -88,12 +88,12 @@ func (e *esmMod) initializeImportMeta(meta, context, loader js.Value) (js.Value,
 		if err != nil {
 			return js.Value{}, err
 		}
-		f.at(fn, 69, 18)
+		f.At(fn, 69, 18)
 		if err := goutil.Set(r, meta, e.m.str("resolve"), resolve); err != nil {
 			return js.Value{}, err
 		}
 	}
-	f.at(fn, 72, 12)
+	f.At(fn, 72, 12)
 	if err := goutil.Set(r, meta, e.m.str("url"), url); err != nil {
 		return js.Value{}, err
 	}
@@ -119,7 +119,7 @@ func (e *esmMod) resolveCall(c js.FunctionCall) (js.Value, error) {
 		parentURL = defaultParentURL
 	}
 	var out js.Value
-	err = f.method(fn, 33, 25, c.This, js.Value{}, func() error {
+	err = f.Method(fn, 33, 25, c.This, js.Value{}, func() error {
 		url, err := e.resolveSync(loader, specifier, parentURL)
 		if err == nil {
 			out = url
@@ -129,7 +129,7 @@ func (e *esmMod) resolveCall(c js.FunctionCall) (js.Value, error) {
 		if !ok || thrown.IsNullish() {
 			return err
 		}
-		f.at(fn, 36, 22)
+		f.At(fn, 36, 22)
 		code, cerr := thrown.Get("code")
 		if cerr != nil {
 			return cerr
@@ -137,7 +137,7 @@ func (e *esmMod) resolveCall(c js.FunctionCall) (js.Value, error) {
 		if !code.IsString() || (code.String() != "ERR_UNSUPPORTED_DIR_IMPORT" && code.String() != "ERR_MODULE_NOT_FOUND") {
 			return err
 		}
-		f.at(fn, 39, 14)
+		f.At(fn, 39, 14)
 		url, uerr := thrown.Get("url")
 		if uerr != nil {
 			return uerr
@@ -165,6 +165,6 @@ func (e *esmMod) resolveSync(loader, specifier, parentURL js.Value) (js.Value, e
 	if err != nil {
 		return js.Value{}, err
 	}
-	e.metaF.at("resolve", 33, 10)
+	e.metaF.At("resolve", 33, 10)
 	return goutil.Destructure(r, res, "url", "loader.resolveSync(...)")
 }

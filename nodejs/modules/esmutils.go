@@ -145,7 +145,7 @@ func (m *mod) utilsExports() (js.Value, error) {
 // getDefaultConditions is node's getDefaultConditions(): the frozen default conditions, which
 // initializeESM makes.
 func (u *esmUtils) getDefaultConditions(c js.FunctionCall) (out js.Value, err error) {
-	err = u.f.method("getDefaultConditions", 56, 3, c.This, u.getConditionsFn, func() error {
+	err = u.f.Method("getDefaultConditions", 56, 3, c.This, u.getConditionsFn, func() error {
 		out = u.conditions
 		return u.assertMade(u.conditions)
 	})
@@ -166,8 +166,8 @@ func (u *esmUtils) defaultConditions(fn string, line, col int) (js.Value, error)
 	if !u.conditions.IsUndefined() {
 		return u.conditions, nil
 	}
-	u.f.at(fn, line, col)
-	return u.conditions, u.f.in("getDefaultConditions", 56, 3, func() error { return u.assertMade(u.conditions) })
+	u.f.At(fn, line, col)
+	return u.conditions, u.f.In("getDefaultConditions", 56, 3, func() error { return u.assertMade(u.conditions) })
 }
 
 // getConditionsSet is node's getConditionsSet(conditions): the default conditions' set for none or
@@ -175,33 +175,33 @@ func (u *esmUtils) defaultConditions(fn string, line, col int) (js.Value, error)
 func (u *esmUtils) getConditionsSet(c js.FunctionCall) (out js.Value, err error) {
 	const fn = "getConditionsSet"
 	r, conditions := u.m.r, c.Argument(0)
-	err = u.f.method(fn, 94, 50, c.This, u.getConditionsSetFn, func() error {
+	err = u.f.Method(fn, 94, 50, c.This, u.getConditionsSetFn, func() error {
 		if !conditions.IsUndefined() {
 			def, err := u.defaultConditions(fn, 94, 50)
 			if err != nil {
 				return err
 			}
 			if !conditions.StrictEquals(def) {
-				u.f.at(fn, 95, 10)
+				u.f.At(fn, 95, 10)
 				isArray, err := r.Call(u.isArray, js.Value{}, conditions)
 				if err != nil {
 					return err
 				}
 				if !isArray.ToBoolean() {
-					u.f.at(fn, 96, 13)
+					u.f.At(fn, 96, 13)
 					return nerrors.ThrowNew(r, "", "ERR_INVALID_ARG_VALUE", "conditions", conditions, "expected an array")
 				}
-				u.f.at(fn, 99, 12)
+				u.f.At(fn, 99, 12)
 				out, err = r.Construct(u.safeSet, u.safeSet, conditions)
 				return err
 			}
 		}
-		u.f.at(fn, 101, 10)
+		u.f.At(fn, 101, 10)
 		out = u.conditionsSet
 		if !out.IsUndefined() {
 			return nil
 		}
-		return u.f.in("getDefaultConditionsSet", 66, 3, func() error { return u.assertMade(out) })
+		return u.f.In("getDefaultConditionsSet", 66, 3, func() error { return u.assertMade(out) })
 	})
 	return out, err
 }
@@ -211,19 +211,19 @@ func (u *esmUtils) getConditionsSet(c js.FunctionCall) (out js.Value, err error)
 func (u *esmUtils) initializeESM(c js.FunctionCall) (js.Value, error) {
 	const fn = "initializeESM"
 	r := u.m.r
-	return js.Value{}, u.f.method(fn, 284, 3, c.This, u.initializeESMFn, func() error {
+	return js.Value{}, u.f.Method(fn, 284, 3, c.This, u.initializeESMFn, func() error {
 		u.forceDefault = c.Argument(0)
 		if u.forceDefault.IsUndefined() {
 			u.forceDefault = r.Bool(false)
 		}
-		if err := u.f.in("initializeDefaultConditions", 79, 23, u.initializeDefaultConditions); err != nil {
+		if err := u.f.In("initializeDefaultConditions", 79, 23, u.initializeDefaultConditions); err != nil {
 			return err
 		}
-		u.f.at(fn, 287, 3)
+		u.f.At(fn, 287, 3)
 		if _, err := r.Call(u.setMetaCallback, js.Value{}, u.importMetaFn); err != nil {
 			return err
 		}
-		u.f.at(fn, 288, 3)
+		u.f.At(fn, 288, 3)
 		_, err := r.Call(u.setImportCallback, js.Value{}, u.importFn)
 		return err
 	})
@@ -252,7 +252,7 @@ func (u *esmUtils) initializeDefaultConditions() error {
 	if u.conditions, err = r.Call(u.freeze, js.Value{}, a); err != nil {
 		return err
 	}
-	u.f.at("initializeDefaultConditions", 86, 26)
+	u.f.At("initializeDefaultConditions", 86, 26)
 	u.conditionsSet, err = r.Construct(u.safeSet, u.safeSet, u.conditions)
 	return err
 }
@@ -267,7 +267,7 @@ func (u *esmUtils) registerModule(c js.FunctionCall) (js.Value, error) {
 	const fn = "registerModule"
 	r := u.m.r
 	referrer, registry := c.Argument(0), c.Argument(1)
-	return js.Value{}, u.f.method(fn, 167, 28, c.This, u.registerFn, func() error {
+	return js.Value{}, u.f.Method(fn, 167, 28, c.This, u.registerFn, func() error {
 		id, err := goutil.Get(r, referrer, u.hdo)
 		if err != nil {
 			return err
@@ -277,19 +277,19 @@ func (u *esmUtils) registerModule(c js.FunctionCall) (js.Value, error) {
 				return nil
 			}
 		}
-		u.f.at(fn, 179, 3)
+		u.f.At(fn, 179, 3)
 		key := u.m.str("callbackReferrer")
 		cb, err := goutil.Get(r, registry, key)
 		if err != nil {
 			return err
 		}
 		if cb.IsNullish() {
-			u.f.at(fn, 179, 29)
+			u.f.At(fn, 179, 29)
 			if err := goutil.Set(r, registry, key, referrer); err != nil {
 				return err
 			}
 		}
-		u.f.at(fn, 180, 20)
+		u.f.At(fn, 180, 20)
 		_, err = r.Call(u.weakMapSet, js.Value{}, u.registries, id, registry)
 		return err
 	})
@@ -301,21 +301,21 @@ func (u *esmUtils) initializeImportMetaObject(c js.FunctionCall) (js.Value, erro
 	const fn = "initializeImportMetaObject"
 	r := u.m.r
 	symbol, meta, wrap := c.Argument(0), c.Argument(1), c.Argument(2)
-	return js.Value{}, u.f.in(fn, 200, 14, func() error {
+	return js.Value{}, u.f.In(fn, 200, 14, func() error {
 		if symbol.StrictEquals(u.sourceTextDefault) {
-			u.f.at(fn, 201, 5)
-			return u.f.in("defaultInitializeImportMetaForModule", 189, 65, func() error {
+			u.f.At(fn, 201, 5)
+			return u.f.In("defaultInitializeImportMetaForModule", 189, 65, func() error {
 				loader, err := u.cascadedLoader()
 				if err != nil {
 					return err
 				}
 				const def = "defaultInitializeImportMetaForModule"
-				u.f.at(def, 190, 25)
+				u.f.At(def, 190, 25)
 				init, err := goutil.Get(r, loader, u.m.str("importMetaInitialize"))
 				if err != nil {
 					return err
 				}
-				u.f.at(def, 190, 64)
+				u.f.At(def, 190, 64)
 				url, err := goutil.Get(r, wrap, u.m.str("url"))
 				if err != nil {
 					return err
@@ -324,18 +324,18 @@ func (u *esmUtils) initializeImportMetaObject(c js.FunctionCall) (js.Value, erro
 				if err != nil {
 					return err
 				}
-				u.f.at(def, 190, 25)
+				u.f.At(def, 190, 25)
 				_, err = r.Call(init, loader, meta, context)
 				return err
 			})
 		}
-		u.f.at(fn, 204, 33)
+		u.f.At(fn, 204, 33)
 		data, err := r.Call(u.weakMapGet, js.Value{}, u.registries, symbol)
 		if err != nil {
 			return err
 		}
 		if !data.ToBoolean() {
-			u.f.at(fn, 205, 3)
+			u.f.At(fn, 205, 3)
 			url, err := goutil.Get(r, wrap, u.m.str("url"))
 			if err != nil {
 				return err
@@ -351,17 +351,17 @@ func (u *esmUtils) initializeImportMetaObject(c js.FunctionCall) (js.Value, erro
 			_, err = r.Call(u.assert, js.Value{}, data, msg)
 			return err
 		}
-		u.f.at(fn, 206, 11)
+		u.f.At(fn, 206, 11)
 		init, err := goutil.Get(r, data, u.m.str("initializeImportMeta"))
 		if err != nil {
 			return err
 		}
-		u.f.at(fn, 206, 33)
+		u.f.At(fn, 206, 33)
 		callbackReferrer, err := goutil.Get(r, data, u.m.str("callbackReferrer"))
 		if err != nil || init.IsUndefined() {
 			return err
 		}
-		u.f.at(fn, 208, 12)
+		u.f.At(fn, 208, 12)
 		_, err = r.Call(init, js.Value{}, meta, callbackReferrer)
 		return err
 	})
@@ -393,57 +393,57 @@ func (u *esmUtils) importModuleDynamically(c js.FunctionCall) (js.Value, error) 
 func (u *esmUtils) importModuleDynamicallyBody(symbol, specifier, attributes, referrerName js.Value) (out js.Value, err error) {
 	const fn = "importModuleDynamicallyCallback"
 	r := u.m.r
-	err = u.f.in(fn, 249, 23, func() (err error) {
+	err = u.f.In(fn, 249, 23, func() (err error) {
 		switch {
 		case symbol.StrictEquals(u.mainContextDefault):
-			u.f.at(fn, 250, 5)
+			u.f.At(fn, 250, 5)
 			if _, err := r.Call(u.emitExperimentalWarning, js.Value{}, u.m.str("vm.USE_MAIN_CONTEXT_DEFAULT_LOADER")); err != nil {
 				return err
 			}
-			u.f.at(fn, 251, 12)
+			u.f.At(fn, 251, 12)
 			out, err = u.importForScript(specifier, attributes, referrerName)
 			return err
 		case symbol.StrictEquals(u.internalDefault):
-			u.f.at(fn, 256, 12)
+			u.f.At(fn, 256, 12)
 			out, err = u.importForScript(specifier, attributes, referrerName)
 			return err
 		case symbol.StrictEquals(u.sourceTextDefault):
-			u.f.at(fn, 260, 12)
+			u.f.At(fn, 260, 12)
 			out, err = u.importForModule(specifier, attributes, referrerName)
 			return err
 		}
-		u.f.at(fn, 263, 24)
+		u.f.At(fn, 263, 24)
 		has, err := r.Call(u.weakMapHas, js.Value{}, u.registries, symbol)
 		if err != nil {
 			return err
 		}
 		if has.ToBoolean() {
-			u.f.at(fn, 264, 76)
+			u.f.At(fn, 264, 76)
 			data, err := r.Call(u.weakMapGet, js.Value{}, u.registries, symbol)
 			if err != nil {
 				return err
 			}
-			u.f.at(fn, 264, 13)
+			u.f.At(fn, 264, 13)
 			importDynamically, err := data.Get("importModuleDynamically")
 			if err != nil {
 				return err
 			}
-			u.f.at(fn, 264, 38)
+			u.f.At(fn, 264, 38)
 			callbackReferrer, err := data.Get("callbackReferrer")
 			if err != nil {
 				return err
 			}
 			if !importDynamically.IsUndefined() {
-				u.f.at(fn, 266, 14)
+				u.f.At(fn, 266, 14)
 				out, err = r.Call(importDynamically, js.Value{}, specifier, callbackReferrer, attributes)
 				return err
 			}
 		}
 		if symbol.StrictEquals(u.missingFlag) {
-			u.f.at(fn, 270, 11)
+			u.f.At(fn, 270, 11)
 			return nerrors.ThrowNew(r, "", "ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING_FLAG")
 		}
-		u.f.at(fn, 272, 9)
+		u.f.At(fn, 272, 9)
 		return nerrors.ThrowNew(r, "", "ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING")
 	})
 	return out, err
@@ -454,17 +454,17 @@ func (u *esmUtils) importModuleDynamicallyBody(symbol, specifier, attributes, re
 func (u *esmUtils) importForScript(specifier, attributes, referrerName js.Value) (out js.Value, err error) {
 	const fn = "defaultImportModuleDynamicallyForScript"
 	r := u.m.r
-	err = u.f.in(fn, 232, 21, func() error {
+	err = u.f.In(fn, 232, 21, func() error {
 		parentURL, err := r.Call(u.normalizeReferrerURL, js.Value{}, referrerName)
 		if err != nil {
 			return err
 		}
-		u.f.at(fn, 233, 65)
+		u.f.At(fn, 233, 65)
 		loader, err := u.cascadedLoader()
 		if err != nil {
 			return err
 		}
-		u.f.at(fn, 234, 31)
+		u.f.At(fn, 234, 31)
 		out, err = u.loaderImport(loader, specifier, parentURL, attributes)
 		return err
 	})
@@ -475,12 +475,12 @@ func (u *esmUtils) importForScript(specifier, attributes, referrerName js.Value)
 // referrerName): the default loader's import, from the module's URL.
 func (u *esmUtils) importForModule(specifier, attributes, referrerName js.Value) (out js.Value, err error) {
 	const fn = "defaultImportModuleDynamicallyForModule"
-	err = u.f.in(fn, 220, 65, func() error {
+	err = u.f.In(fn, 220, 65, func() error {
 		loader, err := u.cascadedLoader()
 		if err != nil {
 			return err
 		}
-		u.f.at(fn, 221, 31)
+		u.f.At(fn, 221, 31)
 		out, err = u.loaderImport(loader, specifier, referrerName, attributes)
 		return err
 	})
@@ -506,7 +506,7 @@ func (u *esmUtils) initializeHooks(c js.FunctionCall) (js.Value, error) {
 	var hooks js.Value
 	var loaders []any
 	var parentURL js.Value
-	err := u.f.method(fn, 306, 21, c.This, u.initializeHooksFn, func() error {
+	err := u.f.Method(fn, 306, 21, c.This, u.initializeHooksFn, func() error {
 		loaders, _ = builtin.OptionValue("--experimental-loader").([]any)
 		mod, err := builtin.Require(r, "internal/modules/esm/hooks")
 		if err != nil {
@@ -516,16 +516,16 @@ func (u *esmUtils) initializeHooks(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		u.f.at(fn, 307, 65)
+		u.f.At(fn, 307, 65)
 		loader, err := u.cascadedLoader()
 		if err != nil {
 			return err
 		}
-		u.f.at(fn, 309, 17)
+		u.f.At(fn, 309, 17)
 		if hooks, err = r.Construct(ctor, ctor); err != nil {
 			return err
 		}
-		u.f.at(fn, 310, 18)
+		u.f.At(fn, 310, 18)
 		set, err := goutil.Get(r, loader, u.m.str("setCustomizations"))
 		if err != nil {
 			return err
@@ -533,20 +533,20 @@ func (u *esmUtils) initializeHooks(c js.FunctionCall) (js.Value, error) {
 		if _, err := r.Call(set, loader, hooks); err != nil {
 			return err
 		}
-		u.f.at(fn, 319, 3)
+		u.f.At(fn, 319, 3)
 		if _, err := r.Call(u.loadPreloadModules, js.Value{}); err != nil {
 			return err
 		}
-		u.f.at(fn, 320, 3)
+		u.f.At(fn, 320, 3)
 		if _, err := r.Call(u.initializeFrozenIntrinsics, js.Value{}); err != nil {
 			return err
 		}
-		u.f.at(fn, 322, 21)
+		u.f.At(fn, 322, 21)
 		cwd, err := r.Call(u.getCWDURL, js.Value{})
 		if err != nil {
 			return err
 		}
-		u.f.at(fn, 322, 32)
+		u.f.At(fn, 322, 32)
 		parentURL, err = goutil.Get(r, cwd, u.m.str("href"))
 		return err
 	})
@@ -568,7 +568,7 @@ func (u *esmUtils) registerLoaders(p, hooks, parentURL js.Value, loaders []any) 
 		return r.ResolvePromise(p, hooks)
 	}
 	var registered js.Value
-	err := u.f.in("initializeHooks", 324, 17, func() error {
+	err := u.f.In("initializeHooks", 324, 17, func() error {
 		register, err := goutil.Get(r, hooks, u.m.str("register"))
 		if err != nil {
 			return err
@@ -598,7 +598,7 @@ func (u *esmUtils) compileSourceTextModule(c js.FunctionCall) (out js.Value, err
 	const fn = "compileSourceTextModule"
 	r := u.m.r
 	url, source, loader := c.Argument(0), c.Argument(1), c.Argument(2)
-	err = u.f.method(fn, 344, 16, c.This, u.compileFn, func() error {
+	err = u.f.Method(fn, 344, 16, c.This, u.compileFn, func() error {
 		hdo := js.Value{}
 		if loader.ToBoolean() {
 			hdo = u.sourceTextDefault
@@ -610,17 +610,17 @@ func (u *esmUtils) compileSourceTextModule(c js.FunctionCall) (out js.Value, err
 		if !loader.ToBoolean() {
 			return nil
 		}
-		u.f.at(fn, 350, 12)
+		u.f.At(fn, 350, 12)
 		key := u.m.str("sourceMapURL")
 		sourceMapURL, err := out.GetKey(key)
 		if err != nil || !sourceMapURL.ToBoolean() {
 			return err
 		}
-		u.f.at(fn, 351, 63)
+		u.f.At(fn, 351, 63)
 		if sourceMapURL, err = out.GetKey(key); err != nil {
 			return err
 		}
-		u.f.at(fn, 351, 5)
+		u.f.At(fn, 351, 5)
 		_, err = r.Call(u.maybeCacheSourceMap, js.Value{}, url, source, out, r.Bool(false), js.Value{}, sourceMapURL)
 		return err
 	})

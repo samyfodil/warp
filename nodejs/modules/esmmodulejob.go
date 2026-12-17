@@ -275,9 +275,9 @@ func (j *moduleJob) assertWrap(o js.Value, name string, line, col int, ctor bool
 		return err
 	}
 	if ctor {
-		j.f.constructAt(name, line, col)
+		j.f.ConstructAt(name, line, col)
 	} else {
-		j.f.at(name, line, col)
+		j.f.At(name, line, col)
 	}
 	_, err = r.Call(j.assert, js.Value{}, r.Bool(ok))
 	return err
@@ -291,9 +291,9 @@ func (j *moduleJob) callOn(o js.Value, src, name, fn string, line, col int, ctor
 		return js.Value{}, err
 	}
 	if ctor {
-		j.f.constructAt(fn, line, col)
+		j.f.ConstructAt(fn, line, col)
 	} else {
-		j.f.at(fn, line, col)
+		j.f.At(fn, line, col)
 	}
 	return j.call(f, src+"."+name, o, args...)
 }
@@ -372,7 +372,7 @@ func (j *moduleJob) append(e js.Value, key, s, fn string, line, col int) error {
 	if err != nil {
 		return err
 	}
-	j.f.at(fn, line, col)
+	j.f.At(fn, line, col)
 	return goutil.Set(j.m.r, e, j.m.str(key), v)
 }
 
@@ -388,7 +388,7 @@ func (j *moduleJob) newJob(c js.FunctionCall) (out js.Value, err error) {
 		}
 	}
 	forRequire := c.Argument(6).ToBoolean()
-	err = j.f.construct(name, 88, 5, js.Value{}, func() error {
+	err = j.f.Construct(name, 88, 5, js.Value{}, func() error {
 		var err error
 		if out, err = r.Construct(j.base, c.NewTarget, url, attrs, c.Argument(4), c.Argument(5)); err != nil {
 			return err
@@ -407,7 +407,7 @@ func (j *moduleJob) newJob(c js.FunctionCall) (out js.Value, err error) {
 			if err != nil {
 				return err
 			}
-			j.f.constructAt(name, 95, 28)
+			j.f.ConstructAt(name, 95, 28)
 			p, err := r.Call(j.promiseResolve, js.Value{}, module)
 			if err != nil {
 				return err
@@ -428,7 +428,7 @@ func (j *moduleJob) newJob(c js.FunctionCall) (out js.Value, err error) {
 		if linked, err = out.Get("linked"); err != nil {
 			return err
 		}
-		j.f.constructAt(name, 104, 5)
+		j.f.ConstructAt(name, 104, 5)
 		if _, err := r.Call(j.promiseThen, js.Value{}, linked, js.Value{}, j.noop); err != nil {
 			return err
 		}
@@ -443,12 +443,12 @@ func (j *moduleJob) link(c js.FunctionCall) (js.Value, error) {
 	const fn = "_link"
 	r := j.m.r
 	this := c.This.Keep()
-	return j.m.callAsync(j.f.site(fn, 116, 30), this, j.linkFn, func(a asyncCall) error {
+	return j.m.callAsync(j.f.Site(fn, 116, 30), this, j.linkFn, func(a asyncCall) error {
 		modulePromise, err := this.Get("modulePromise")
 		if err != nil {
 			return err
 		}
-		return a.then(modulePromise, j.f.site(fn, 116, 19), this, func(module js.Value) error {
+		return a.then(modulePromise, j.f.Site(fn, 116, 19), this, func(module js.Value) error {
 			if err := goutil.Set(r, this, j.m.str("module"), module); err != nil {
 				return err
 			}
@@ -506,7 +506,7 @@ func (j *moduleJob) link(c js.FunctionCall) (js.Value, error) {
 				if err != nil {
 					return err
 				}
-				j.f.at(fn, 137, 49)
+				j.f.At(fn, 137, 49)
 				depJob, err := j.call(get, "this[#loader].getModuleJobForImport", loader, specifier, url, attributes)
 				if err != nil {
 					return err
@@ -515,7 +515,7 @@ func (j *moduleJob) link(c js.FunctionCall) (js.Value, error) {
 				if err != nil {
 					return err
 				}
-				j.f.at(fn, 140, 29)
+				j.f.At(fn, 140, 29)
 				p, err := r.Call(j.promiseThen, js.Value{}, depJob, step)
 				if err != nil {
 					return err
@@ -527,13 +527,13 @@ func (j *moduleJob) link(c js.FunctionCall) (js.Value, error) {
 					return err
 				}
 			}
-			j.f.at(fn, 149, 27)
+			j.f.At(fn, 149, 27)
 			all, err := r.Call(j.allArrayLike, js.Value{}, modulePromises)
 			if err != nil {
 				return err
 			}
 			jobs, specifiers = jobs.Keep(), specifiers.Keep()
-			return a.then(all, j.f.site(fn, 149, 21), this, func(modules js.Value) error {
+			return a.then(all, j.f.Site(fn, 149, 21), this, func(modules js.Value) error {
 				if _, err := j.moduleCall(this, "link", fn, 150, 17, false, specifiers, modules); err != nil {
 					return err
 				}
@@ -571,7 +571,7 @@ func (j *moduleJob) linkStepFor(jobs js.Value, idx int, specifier, this js.Value
 func (j *moduleJob) linkStepCall(c js.FunctionCall) (out js.Value, err error) {
 	r := j.m.r
 	job, data := c.Argument(0), c.Data
-	err = j.f.in("", 141, 9, func() error {
+	err = j.f.In("", 141, 9, func() error {
 		this, err := data.GetInternalField(lsThis)
 		if err != nil {
 			return err
@@ -591,7 +591,7 @@ func (j *moduleJob) linkStepCall(c js.FunctionCall) (out js.Value, err error) {
 		if err := jobs.SetIndex(int64(idx), job); err != nil {
 			return err
 		}
-		j.f.at("", 143, 20)
+		j.f.At("", 143, 20)
 		out, err = goutil.Get(r, job, j.m.str("modulePromise"))
 		return err
 	})
@@ -627,7 +627,7 @@ func (j *moduleJob) logf(arg js.Value, a string, b js.Value, c string, d js.Valu
 func (j *moduleJob) instantiate(c js.FunctionCall) (out js.Value, err error) {
 	const fn = "instantiate"
 	this := c.This
-	err = j.f.method(fn, 156, 14, this, j.instantiateFn, func() error {
+	err = j.f.Method(fn, 156, 14, this, j.instantiateFn, func() error {
 		inst, err := goutil.Get(j.m.r, this, j.m.str("instantiated"))
 		if err != nil {
 			return err
@@ -654,7 +654,7 @@ func (j *moduleJob) instantiateImpl(c js.FunctionCall) (js.Value, error) {
 	const fn = "_instantiate"
 	r := j.m.r
 	this := c.This.Keep()
-	return j.m.callAsync(j.f.site(fn, 163, 25), this, j.instantiateImplFn, func(a asyncCall) error {
+	return j.m.callAsync(j.f.Site(fn, 163, 25), this, j.instantiateImplFn, func(a asyncCall) error {
 		set, err := r.Construct(j.safeSet, js.Value{})
 		if err != nil {
 			return err
@@ -679,13 +679,13 @@ func (j *moduleJob) instantiateImpl(c js.FunctionCall) (js.Value, error) {
 				return err
 			}
 		}
-		j.f.at(fn, 174, 11)
+		j.f.At(fn, 174, 11)
 		p, err := r.Call(add, js.Value{}, this)
 		if err != nil {
 			return err
 		}
 		list = list.Keep()
-		return a.then(p, j.f.site(fn, 174, 5), this, func(js.Value) error {
+		return a.then(p, j.f.Site(fn, 174, 5), this, func(js.Value) error {
 			if err := j.instantiateModule(this); err != nil {
 				e, ok := goutil.Thrown(err)
 				if !ok {
@@ -702,7 +702,7 @@ func (j *moduleJob) instantiateImpl(c js.FunctionCall) (js.Value, error) {
 				if err != nil {
 					return err
 				}
-				j.f.at(fn, 245, 34)
+				j.f.At(fn, 245, 34)
 				if err := goutil.Set(r, job, j.m.str("instantiated"), j.resolvedPromise); err != nil {
 					return err
 				}
@@ -743,7 +743,7 @@ func (j *moduleJob) instantiateModule(this js.Value) error {
 			if module, err = this.Get("module"); err != nil {
 				return err
 			}
-			j.f.at(fn, 180, 9)
+			j.f.At(fn, 180, 9)
 			_, err = j.call(pause, "initWrapper", js.Value{}, inst, module)
 			return err
 		}
@@ -757,11 +757,11 @@ func (j *moduleJob) instantiateModule(this js.Value) error {
 func (j *moduleJob) decorateMissingExport(a asyncCall, this, e js.Value) error {
 	const fn = "_instantiate"
 	r := j.m.r
-	j.f.at(fn, 185, 7)
+	j.f.At(fn, 185, 7)
 	if _, err := r.Call(j.decorateErrorStack, js.Value{}, e); err != nil {
 		return err
 	}
-	j.f.at(fn, 190, 12)
+	j.f.At(fn, 190, 12)
 	support, err := r.Call(j.getSourceMapsSupport, js.Value{})
 	if err != nil {
 		return err
@@ -777,7 +777,7 @@ func (j *moduleJob) decorateMissingExport(a asyncCall, this, e js.Value) error {
 	if err != nil {
 		return err
 	}
-	j.f.at(fn, 191, 11)
+	j.f.At(fn, 191, 11)
 	has, err := r.Call(j.strIncludes, js.Value{}, msg, j.m.str(" does not provide an export named"))
 	if err != nil {
 		return err
@@ -789,7 +789,7 @@ func (j *moduleJob) decorateMissingExport(a asyncCall, this, e js.Value) error {
 	if err != nil {
 		return err
 	}
-	j.f.at(fn, 193, 28)
+	j.f.At(fn, 193, 28)
 	split, err := r.Call(j.strSplit, js.Value{}, stack, j.m.str("\n"), r.Number(2))
 	if err != nil {
 		return err
@@ -798,7 +798,7 @@ func (j *moduleJob) decorateMissingExport(a asyncCall, this, e js.Value) error {
 	if err != nil {
 		return err
 	}
-	j.f.at(fn, 194, 31)
+	j.f.At(fn, 194, 31)
 	parentURL, err := r.Call(j.regExpReplace, js.Value{}, j.lineSuffix, first, j.m.str(""))
 	if err != nil {
 		return err
@@ -806,7 +806,7 @@ func (j *moduleJob) decorateMissingExport(a asyncCall, this, e js.Value) error {
 	if msg, err = e.Get("message"); err != nil {
 		return err
 	}
-	j.f.at(fn, 199, 48)
+	j.f.At(fn, 199, 48)
 	match, err := r.Call(j.regExpExec, js.Value{}, j.exportNamed, msg)
 	if err != nil {
 		return err
@@ -828,7 +828,7 @@ func (j *moduleJob) decorateMissingExport(a asyncCall, this, e js.Value) error {
 		return err
 	}
 	split, childSpecifier, name = split.Keep(), childSpecifier.Keep(), name.Keep()
-	return a.then(resolved, j.f.site(fn, 202, 39), this, func(resolved js.Value) error {
+	return a.then(resolved, j.f.Site(fn, 202, 39), this, func(resolved js.Value) error {
 		childURL, err := goutil.Destructure(r, resolved, "url", "(intermediate value)")
 		if err != nil {
 			return err
@@ -853,7 +853,7 @@ func (j *moduleJob) decorateMissingExport(a asyncCall, this, e js.Value) error {
 			}
 			return hint()
 		}
-		return a.await(loaded, j.f.site(fn, 213, 13), this, func(ok bool, v js.Value) error {
+		return a.await(loaded, j.f.Site(fn, 213, 13), this, func(ok bool, v js.Value) error {
 			if ok {
 				f, err := goutil.Destructure(r, v, "format", "")
 				if _, thrown := goutil.Thrown(err); err != nil && !thrown {
@@ -877,14 +877,14 @@ func (j *moduleJob) commonJSHint(e, split, childSpecifier, name js.Value) error 
 	if err != nil {
 		return err
 	}
-	j.f.at(fn, 224, 39)
+	j.f.At(fn, 224, 39)
 	named, err := r.Call(j.regExpExec, js.Value{}, j.braces, statement)
 	if err != nil {
 		return err
 	}
 	assignment := named
 	if named.ToBoolean() {
-		j.f.at(fn, 226, 13)
+		j.f.At(fn, 226, 13)
 		if assignment, err = r.Call(j.regExpReplace, js.Value{}, j.as, named, j.m.str(": ")); err != nil {
 			return err
 		}
@@ -908,7 +908,7 @@ func (j *moduleJob) commonJSHint(e, split, childSpecifier, name js.Value) error 
 	msg := "Named export '" + nameStr + "' not found. The requested module '" + spec + "' is a CommonJS module, " +
 		"which may not support all module.exports as named exports.\nCommonJS modules can always be imported via " +
 		"the default export, for example using:\n\nimport pkg from '" + spec + "';\n" + tail
-	j.f.at(fn, 227, 21)
+	j.f.At(fn, 227, 21)
 	if err := goutil.Set(r, e, j.m.str("message"), j.m.str(msg)); err != nil {
 		return err
 	}
@@ -916,7 +916,7 @@ func (j *moduleJob) commonJSHint(e, split, childSpecifier, name js.Value) error 
 	if err != nil {
 		return err
 	}
-	j.f.at(fn, 234, 28)
+	j.f.At(fn, 234, 28)
 	lines, err := r.Call(j.strSplit, js.Value{}, stack, j.m.str("\n"))
 	if err != nil {
 		return err
@@ -932,12 +932,12 @@ func (j *moduleJob) commonJSHint(e, split, childSpecifier, name js.Value) error 
 	if err := lines.SetIndex(3, j.m.str("SyntaxError: "+curStr)); err != nil {
 		return err
 	}
-	j.f.at(fn, 236, 21)
+	j.f.At(fn, 236, 21)
 	joined, err := r.Call(j.arrJoin, js.Value{}, lines, j.m.str("\n"))
 	if err != nil {
 		return err
 	}
-	j.f.at(fn, 236, 19)
+	j.f.At(fn, 236, 19)
 	if err := goutil.Set(r, e, j.m.str("stack"), joined); err != nil {
 		return err
 	}
@@ -954,7 +954,7 @@ func (j *moduleJob) addJobsToGraph(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	return j.m.callAsync(j.f.site(fn, 165, 7), js.Value{}, self, func(a asyncCall) error {
+	return j.m.callAsync(j.f.Site(fn, 165, 7), js.Value{}, self, func(a asyncCall) error {
 		this, err := data.GetInternalField(agThis)
 		if err != nil {
 			return err
@@ -966,7 +966,7 @@ func (j *moduleJob) addJobsToGraph(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		j.f.at(fn, 167, 23)
+		j.f.At(fn, 167, 23)
 		has, err := r.Call(j.setHas, set, moduleJob)
 		if err != nil {
 			return err
@@ -974,7 +974,7 @@ func (j *moduleJob) addJobsToGraph(c js.FunctionCall) (js.Value, error) {
 		if has.ToBoolean() {
 			return a.ret(js.Value{})
 		}
-		j.f.at(fn, 170, 19)
+		j.f.At(fn, 170, 19)
 		if _, err := r.Call(j.setAdd, set, moduleJob); err != nil {
 			return err
 		}
@@ -989,14 +989,14 @@ func (j *moduleJob) addJobsToGraph(c js.FunctionCall) (js.Value, error) {
 		if err := list.SetIndex(n, moduleJob); err != nil {
 			return err
 		}
-		j.f.at(fn, 171, 46)
+		j.f.At(fn, 171, 46)
 		linked, err := goutil.Get(r, moduleJob, j.m.str("linked"))
 		if err != nil {
 			return err
 		}
 		self := self.Keep()
-		return a.then(linked, j.f.site(fn, 171, 30), js.Value{}, func(deps js.Value) error {
-			j.f.at(fn, 172, 14)
+		return a.then(linked, j.f.Site(fn, 171, 30), js.Value{}, func(deps js.Value) error {
+			j.f.At(fn, 172, 14)
 			p, err := r.Call(j.allVoid, js.Value{}, deps, self)
 			if err != nil {
 				return err
@@ -1012,12 +1012,12 @@ func (j *moduleJob) runSync(c js.FunctionCall) (out js.Value, err error) {
 	const fn = "runSync"
 	r := j.m.r
 	this, parent := c.This, c.Argument(0)
-	err = j.f.method(fn, 250, 5, this, j.runSyncFn, func() error {
+	err = j.f.Method(fn, 250, 5, this, j.runSyncFn, func() error {
 		phase, err := goutil.Get(r, this, j.m.str("phase"))
 		if err != nil {
 			return err
 		}
-		j.f.at(fn, 250, 5)
+		j.f.At(fn, 250, 5)
 		if _, err := r.Call(j.assert, js.Value{}, r.Bool(phase.StrictEquals(j.kEvaluationPhase))); err != nil {
 			return err
 		}
@@ -1035,7 +1035,7 @@ func (j *moduleJob) runSync(c js.FunctionCall) (out js.Value, err error) {
 		if _, err := j.moduleCall(this, "instantiate", fn, 256, 17, false); err != nil {
 			return err
 		}
-		j.f.at(fn, 257, 25)
+		j.f.At(fn, 257, 25)
 		p, err := r.Call(j.promiseResolve, js.Value{})
 		if err != nil {
 			return err
@@ -1043,7 +1043,7 @@ func (j *moduleJob) runSync(c js.FunctionCall) (out js.Value, err error) {
 		if err := this.Set("instantiated", p); err != nil {
 			return err
 		}
-		j.f.at(fn, 258, 5)
+		j.f.At(fn, 258, 5)
 		if _, err := r.Call(j.setHasStarted, js.Value{}); err != nil {
 			return err
 		}
@@ -1072,7 +1072,7 @@ func (j *moduleJob) filenames(this, parent js.Value, fn string, line, col, pline
 				return err
 			}
 		}
-		j.f.at(fn, pline, pcol)
+		j.f.At(fn, pline, pcol)
 		parentFilename, err = r.Call(j.urlToFilename, js.Value{}, pf)
 		return err
 	}
@@ -1081,7 +1081,7 @@ func (j *moduleJob) filenames(this, parent js.Value, fn string, line, col, pline
 		if err != nil {
 			return err
 		}
-		j.f.at(fn, line, col)
+		j.f.At(fn, line, col)
 		filename, err = r.Call(j.urlToFilename, js.Value{}, url)
 		return err
 	}
@@ -1104,12 +1104,12 @@ func (j *moduleJob) run(c js.FunctionCall) (js.Value, error) {
 	const fn = "run"
 	r := j.m.r
 	this, isEntryPoint := c.This.Keep(), c.Argument(0).ToBoolean()
-	return j.m.callAsync(j.f.site(fn, 266, 16), this, j.runFn, func(a asyncCall) error {
+	return j.m.callAsync(j.f.Site(fn, 266, 16), this, j.runFn, func(a asyncCall) error {
 		p, err := j.callOn(this, "this", "instantiate", fn, 266, 16, false)
 		if err != nil {
 			return err
 		}
-		return a.then(p, j.f.site(fn, 266, 5), this, func(js.Value) error {
+		return a.then(p, j.f.Site(fn, 266, 5), this, func(js.Value) error {
 			if isEntryPoint {
 				module, err := this.Get("module")
 				if err != nil {
@@ -1119,12 +1119,12 @@ func (j *moduleJob) run(c js.FunctionCall) (js.Value, error) {
 				if err != nil {
 					return err
 				}
-				j.f.at(fn, 268, 7)
+				j.f.At(fn, 268, 7)
 				if err := global.SetKey(j.entryPoint, module); err != nil {
 					return err
 				}
 			}
-			j.f.at(fn, 272, 5)
+			j.f.At(fn, 272, 5)
 			if _, err := r.Call(j.setHasStarted, js.Value{}); err != nil {
 				return err
 			}
@@ -1136,7 +1136,7 @@ func (j *moduleJob) run(c js.FunctionCall) (js.Value, error) {
 				}
 				return j.commonJSGlobal(this, e)
 			}
-			return a.await(evaluated, j.f.site(fn, 274, 7), this, func(ok bool, v js.Value) error {
+			return a.await(evaluated, j.f.Site(fn, 274, 7), this, func(ok bool, v js.Value) error {
 				if !ok {
 					return j.commonJSGlobal(this, v)
 				}
@@ -1191,7 +1191,7 @@ func (j *moduleJob) commonJSGlobal(this, e js.Value) error {
 	if msg, err = e.Get("message"); err != nil {
 		return err
 	}
-	j.f.at(fn, 280, 13)
+	j.f.At(fn, 280, 13)
 	starts, err := r.Call(j.strStartsWith, js.Value{}, msg, j.m.str("require "))
 	if err != nil {
 		return err
@@ -1227,7 +1227,7 @@ func (j *moduleJob) commonJSGlobal(this, e js.Value) error {
 		if err != nil {
 			return err
 		}
-		j.f.at(fn, 290, 21)
+		j.f.At(fn, 290, 21)
 		if err := goutil.Set(r, e, j.m.str("message"), v); err != nil {
 			return err
 		}
@@ -1251,7 +1251,7 @@ func (j *moduleJob) packageScope(this js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	j.f.at(fn, 285, 11)
+	j.f.At(fn, 285, 11)
 	file, err := r.Call(j.strStartsWith, js.Value{}, url, j.m.str("file://"))
 	if err != nil || !file.ToBoolean() {
 		return file, err
@@ -1259,7 +1259,7 @@ func (j *moduleJob) packageScope(this js.Value) (js.Value, error) {
 	if url, err = moduleURL(); err != nil {
 		return js.Value{}, err
 	}
-	j.f.at(fn, 286, 13)
+	j.f.At(fn, 286, 13)
 	ext, err := r.Call(j.regExpExec, js.Value{}, j.jsExt, url)
 	if err != nil {
 		return js.Value{}, err
@@ -1267,7 +1267,7 @@ func (j *moduleJob) packageScope(this js.Value) (js.Value, error) {
 	if ext.IsNull() {
 		return r.Bool(false), nil
 	}
-	j.f.at(fn, 287, 13)
+	j.f.At(fn, 287, 13)
 	reader, err := builtin.Require(r, "internal/modules/package_json_reader")
 	if err != nil {
 		return js.Value{}, err
@@ -1279,7 +1279,7 @@ func (j *moduleJob) packageScope(this js.Value) (js.Value, error) {
 	if url, err = moduleURL(); err != nil {
 		return js.Value{}, err
 	}
-	j.f.at(fn, 288, 16)
+	j.f.At(fn, 288, 16)
 	return j.call(get, "require(...).getPackageScopeConfig", reader, url)
 }
 
@@ -1290,7 +1290,7 @@ func (j *moduleJob) newJobSync(c js.FunctionCall) (out js.Value, err error) {
 	const name = "ModuleJobSync"
 	r := j.m.r
 	loader, url, attrs := c.Argument(0), c.Argument(1), c.Argument(2)
-	err = j.f.construct(name, 326, 5, js.Value{}, func() error {
+	err = j.f.Construct(name, 326, 5, js.Value{}, func() error {
 		var err error
 		if out, err = r.Construct(j.base, c.NewTarget, url, attrs, c.Argument(4), c.Argument(5), r.Bool(true)); err != nil {
 			return err
@@ -1321,7 +1321,7 @@ func (j *moduleJob) newJobSync(c js.FunctionCall) (out js.Value, err error) {
 func (j *moduleJob) loadCache(loader js.Value, op string, url, attrs, job js.Value, line, col, tline, tcol, cline, ccol int) error {
 	const name = "ModuleJobSync"
 	r := j.m.r
-	j.f.constructAt(name, line, col)
+	j.f.ConstructAt(name, line, col)
 	cache, err := goutil.Get(r, loader, j.m.str("loadCache"))
 	if err != nil {
 		return err
@@ -1330,12 +1330,12 @@ func (j *moduleJob) loadCache(loader js.Value, op string, url, attrs, job js.Val
 	if err != nil {
 		return err
 	}
-	j.f.constructAt(name, tline, tcol)
+	j.f.ConstructAt(name, tline, tcol)
 	typ, err := goutil.Get(r, attrs, j.m.str("type"))
 	if err != nil {
 		return err
 	}
-	j.f.constructAt(name, cline, ccol)
+	j.f.ConstructAt(name, cline, ccol)
 	if job == (js.Value{}) {
 		_, err = j.call(f, "loader.loadCache."+op, cache, url, typ)
 	} else {
@@ -1394,7 +1394,7 @@ func (j *moduleJob) linkSync(this, url js.Value) error {
 		if err := specifiers.SetIndex(int64(i), specifier); err != nil {
 			return err
 		}
-		j.f.constructAt(name, 346, 26)
+		j.f.ConstructAt(name, 346, 26)
 		module, err := goutil.Get(r, job, j.m.str("module"))
 		if err != nil {
 			return err
@@ -1415,7 +1415,7 @@ func (j *moduleJob) linkSync(this, url js.Value) error {
 // syncModulePromise is ModuleJobSync's get modulePromise(): PromiseResolve(this.module).
 func (j *moduleJob) syncModulePromise(c js.FunctionCall) (out js.Value, err error) {
 	const fn = "get modulePromise"
-	err = j.f.method(fn, 359, 12, c.This, j.syncModulePromiseFn, func() error {
+	err = j.f.Method(fn, 359, 12, c.This, j.syncModulePromiseFn, func() error {
 		module, err := c.This.Get("module")
 		if err != nil {
 			return err
@@ -1432,7 +1432,7 @@ func (j *moduleJob) syncRun(c js.FunctionCall) (js.Value, error) {
 	const fn = "run"
 	r := j.m.r
 	this := c.This.Keep()
-	return j.m.callAsync(j.f.site(fn, 364, 32), this, j.syncRunFn, func(a asyncCall) error {
+	return j.m.callAsync(j.f.Site(fn, 364, 32), this, j.syncRunFn, func(a asyncCall) error {
 		status, err := j.moduleCall(this, "getStatus", fn, 364, 32, false)
 		if err != nil {
 			return err
@@ -1464,7 +1464,7 @@ func (j *moduleJob) syncRun(c js.FunctionCall) (js.Value, error) {
 			if p, err = this.Get("evaluationPromise"); err != nil {
 				return err
 			}
-			return a.then(p, j.f.site(fn, 367, 9), this, done)
+			return a.then(p, j.f.Site(fn, 367, 9), this, done)
 		case status.StrictEquals(j.kInstantiated):
 			p, err := j.moduleCall(this, "evaluate", fn, 375, 44, false, r.Number(-1), r.Bool(false))
 			if err != nil {
@@ -1476,7 +1476,7 @@ func (j *moduleJob) syncRun(c js.FunctionCall) (js.Value, error) {
 			if p, err = this.Get("evaluationPromise"); err != nil {
 				return err
 			}
-			return a.then(p, j.f.site(fn, 376, 7), this, func(js.Value) error {
+			return a.then(p, j.f.Site(fn, 376, 7), this, func(js.Value) error {
 				if err := this.Set("evaluationPromise", js.Value{}); err != nil {
 					return err
 				}
@@ -1487,7 +1487,7 @@ func (j *moduleJob) syncRun(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		j.f.at(fn, 381, 12)
+		j.f.At(fn, 381, 12)
 		_, err = r.Call(j.assertFail, j.assert, j.m.str("Unexpected status of a module that is imported again after being required. Status = "+ss))
 		return err
 	})
@@ -1499,7 +1499,7 @@ func (j *moduleJob) syncRunSync(c js.FunctionCall) (out js.Value, err error) {
 	const fn = "runSync"
 	r := j.m.r
 	this, parent := c.This, c.Argument(0)
-	err = j.f.method(fn, 387, 5, this, j.syncRunSyncFn, func() error {
+	err = j.f.Method(fn, 387, 5, this, j.syncRunSyncFn, func() error {
 		target, err := this.Get("module")
 		if err != nil {
 			return err
@@ -1508,7 +1508,7 @@ func (j *moduleJob) syncRunSync(c js.FunctionCall) (out js.Value, err error) {
 		if err != nil {
 			return err
 		}
-		j.f.at(fn, 387, 23)
+		j.f.At(fn, 387, 23)
 		if err := goutil.Set(r, target, j.m.str("async"), async); err != nil {
 			return err
 		}
@@ -1525,7 +1525,7 @@ func (j *moduleJob) syncRunSync(c js.FunctionCall) (out js.Value, err error) {
 		}
 		if async.ToBoolean() {
 			if print, _ := builtin.OptionValue("--experimental-print-required-tla").(bool); !print {
-				j.f.at(fn, 397, 13)
+				j.f.At(fn, 397, 13)
 				e, err := r.Construct(j.errRequireAsync, js.Value{}, filename, parentFilename)
 				if err != nil {
 					return err
@@ -1533,7 +1533,7 @@ func (j *moduleJob) syncRunSync(c js.FunctionCall) (out js.Value, err error) {
 				return r.Throw(e)
 			}
 		}
-		j.f.at(fn, 399, 5)
+		j.f.At(fn, 399, 5)
 		if _, err := r.Call(j.setHasStarted, js.Value{}); err != nil {
 			return err
 		}

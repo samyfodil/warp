@@ -250,7 +250,7 @@ func (l *esmLoader) classes() error {
 func (l *esmLoader) newLoader(c js.FunctionCall) (js.Value, error) {
 	const name = "ModuleLoader"
 	r, this, customizations := l.m.r, c.This, c.Argument(0)
-	return js.Value{}, l.f.construct(name, 148, 24, this, func() error {
+	return js.Value{}, l.f.Construct(name, 148, 24, this, func() error {
 		if this.HasPrivate(loaderBrand) {
 			return r.ThrowTypeError("Cannot initialize private methods of class ModuleLoader twice on the same object")
 		}
@@ -264,7 +264,7 @@ func (l *esmLoader) newLoader(c js.FunctionCall) (js.Value, error) {
 		if err := initPrivate(r, this, loaderConditions, "#defaultConditions", conditions); err != nil {
 			return err
 		}
-		l.f.constructAt(name, 153, 19)
+		l.f.ConstructAt(name, 153, 19)
 		resolveCache, err := l.newCache("ResolveCache")
 		if err != nil {
 			return err
@@ -272,7 +272,7 @@ func (l *esmLoader) newLoader(c js.FunctionCall) (js.Value, error) {
 		if err := initPrivate(r, this, loaderResolveCache, "#resolveCache", resolveCache); err != nil {
 			return err
 		}
-		l.f.constructAt(name, 158, 15)
+		l.f.ConstructAt(name, 158, 15)
 		loadCache, err := l.newCache("LoadCache")
 		if err != nil {
 			return err
@@ -280,7 +280,7 @@ func (l *esmLoader) newLoader(c js.FunctionCall) (js.Value, error) {
 		if err := this.DefineDataProperty("loadCache", loadCache, true, true, true); err != nil {
 			return err
 		}
-		l.f.constructAt(name, 163, 17)
+		l.f.ConstructAt(name, 163, 17)
 		translators, err := l.translators()
 		if err != nil {
 			return err
@@ -294,7 +294,7 @@ func (l *esmLoader) newLoader(c js.FunctionCall) (js.Value, error) {
 		if err := initPrivate(r, this, loaderCustomizations, "#customizations", l.m.undefined); err != nil {
 			return err
 		}
-		l.f.constructAt(name, 185, 10)
+		l.f.ConstructAt(name, 185, 10)
 		_, err = l.m.invoke(this, "setCustomizations", "this.setCustomizations", customizations)
 		return err
 	})
@@ -328,7 +328,7 @@ func (l *esmLoader) translators() (js.Value, error) {
 // jobClass is require('internal/modules/esm/module_job')[name], required at line:col of fn's frame.
 func (l *esmLoader) jobClass(name, fn string, line, col int) (js.Value, error) {
 	if l.moduleJobExports.IsNullish() {
-		l.f.at(fn, line, col)
+		l.f.At(fn, line, col)
 		j, err := l.m.r.Call(l.requireBuiltin, js.Value{}, l.m.str("internal/modules/esm/module_job"))
 		if err != nil {
 			return js.Value{}, err
@@ -343,7 +343,7 @@ func (l *esmLoader) lazy(v *js.Value, id, name, fn string, line, col int) error 
 	if !v.IsNullish() {
 		return nil
 	}
-	l.f.at(fn, line, col)
+	l.f.At(fn, line, col)
 	exports, err := l.m.r.Call(l.requireBuiltin, js.Value{}, l.m.str(id))
 	if err != nil {
 		return err
@@ -359,7 +359,7 @@ func (l *esmLoader) lazy(v *js.Value, id, name, fn string, line, col int) error 
 // private is this.#name read at line:col of fn's frame.
 func (l *esmLoader) private(this js.Value, p js.Private, name, fn string, line, col int) (js.Value, error) {
 	if !this.IsObject() || !this.HasPrivate(p) {
-		l.f.at(fn, line, col)
+		l.f.At(fn, line, col)
 	}
 	return privateField(l.m.r, this, p, name)
 }
@@ -369,7 +369,7 @@ func (l *esmLoader) brand(this js.Value, fn string, line, col int) error {
 	if this.IsObject() && this.HasPrivate(loaderBrand) {
 		return nil
 	}
-	l.f.at(fn, line, col)
+	l.f.At(fn, line, col)
 	return l.m.r.ThrowTypeError("Receiver must be an instance of class ModuleLoader")
 }
 
@@ -378,7 +378,7 @@ func (l *esmLoader) text(v js.Value, fn string, line, col int) (js.Value, error)
 	if v.IsString() {
 		return v, nil
 	}
-	l.f.at(fn, line, col)
+	l.f.At(fn, line, col)
 	s, err := v.ToString()
 	if err != nil {
 		return js.Value{}, err
@@ -390,7 +390,7 @@ func (l *esmLoader) text(v js.Value, fn string, line, col int) (js.Value, error)
 // fn's frame.
 func (l *esmLoader) destructure(v js.Value, key, src, fn string, line, col int) (js.Value, error) {
 	if v.IsNullish() {
-		l.f.at(fn, line, col)
+		l.f.At(fn, line, col)
 	}
 	return goutil.Destructure(l.m.r, v, key, src)
 }
@@ -413,7 +413,7 @@ func (l *esmLoader) throw(code string, args ...js.Value) error {
 
 // fail is assert.fail(message) at line:col of fn's frame.
 func (l *esmLoader) fail(message, fn string, line, col int) error {
-	l.f.at(fn, line, col)
+	l.f.At(fn, line, col)
 	_, err := l.m.invoke(l.assert, "fail", "assert.fail", l.m.str(message))
 	return err
 }
@@ -423,7 +423,7 @@ func (l *esmLoader) check(ok bool, fn string, line, col int, message ...js.Value
 	if ok {
 		return nil
 	}
-	l.f.at(fn, line, col)
+	l.f.At(fn, line, col)
 	_, err := l.m.r.Call(l.assert, js.Value{}, append([]js.Value{l.m.r.Bool(false)}, message...)...)
 	return err
 }
@@ -450,14 +450,14 @@ func requireModuleOn() bool {
 func (l *esmLoader) loadCacheCall(this js.Value, op, fn string, line, cacheCol, opCol, typeCol int, url, attrs js.Value, rest ...js.Value) (js.Value, error) {
 	r := l.m.r
 	if this.IsNullish() {
-		l.f.at(fn, line, cacheCol)
+		l.f.At(fn, line, cacheCol)
 	}
 	cache, err := goutil.Get(r, this, l.m.str("loadCache"))
 	if err != nil {
 		return js.Value{}, err
 	}
 	if cache.IsNullish() {
-		l.f.at(fn, line, opCol)
+		l.f.At(fn, line, opCol)
 	}
 	f, err := goutil.Get(r, cache, l.m.str(op))
 	if err != nil {
@@ -466,14 +466,14 @@ func (l *esmLoader) loadCacheCall(this js.Value, op, fn string, line, cacheCol, 
 	typ := attrs
 	if typeCol > 0 {
 		if attrs.IsNullish() {
-			l.f.at(fn, line, typeCol)
+			l.f.At(fn, line, typeCol)
 		}
 		if typ, err = goutil.Get(r, attrs, l.m.str("type")); err != nil {
 			return js.Value{}, err
 		}
 	}
 	if !f.IsFunction() {
-		l.f.at(fn, line, opCol)
+		l.f.At(fn, line, opCol)
 		return js.Value{}, r.ThrowTypeError("this.loadCache.%s is not a function", op)
 	}
 	return r.Call(f, cache, append([]js.Value{url, typ}, rest...)...)
@@ -487,7 +487,7 @@ func (l *esmLoader) watchImport(fn string, line int, url js.Value) error {
 	if err != nil {
 		return err
 	}
-	l.f.at(fn, line, 21)
+	l.f.At(fn, line, 21)
 	report, err := goutil.Get(r, env, l.m.str("WATCH_REPORT_DEPENDENCIES"))
 	if err != nil || !report.ToBoolean() {
 		return err
@@ -504,7 +504,7 @@ func (l *esmLoader) watchImport(fn string, line int, url js.Value) error {
 	if err != nil {
 		return err
 	}
-	l.f.at(fn, line+1, 15)
+	l.f.At(fn, line+1, 15)
 	_, err = l.m.invoke(l.process, "send", "process.send", msg)
 	return err
 }
@@ -526,7 +526,7 @@ func (l *esmLoader) log(msg string, args func() ([]js.Value, error)) error {
 func (l *esmLoader) setCustomizations(c js.FunctionCall) (js.Value, error) {
 	const fn = "setCustomizations"
 	r, this, customizations := l.m.r, c.This, c.Argument(0)
-	return l.m.undefined, l.f.method(fn, 237, 26, this, l.setCustomizationsFn, func() error {
+	return l.m.undefined, l.f.Method(fn, 237, 26, this, l.setCustomizationsFn, func() error {
 		if !this.IsObject() || !this.HasPrivate(loaderCustomizations) {
 			return r.ThrowTypeError("Cannot write private member #customizations to an object whose class did not declare it")
 		}
@@ -535,21 +535,21 @@ func (l *esmLoader) setCustomizations(c js.FunctionCall) (js.Value, error) {
 		}
 		allow, line := r.Bool(true), 241
 		if customizations.ToBoolean() {
-			l.f.at(fn, 239, 52)
+			l.f.At(fn, 239, 52)
 			var err error
 			if allow, err = goutil.Get(r, customizations, l.m.str("allowImportMetaResolve")); err != nil {
 				return err
 			}
 			line = 239
 		}
-		l.f.at(fn, line, 12)
+		l.f.At(fn, line, 12)
 		return goutil.Set(r, this, l.m.str("allowImportMetaResolve"), allow)
 	})
 }
 
 // createModuleWrap is ModuleLoader's createModuleWrap(source, url): the module source compiles to.
 func (l *esmLoader) createModuleWrap(c js.FunctionCall) (out js.Value, err error) {
-	err = l.f.method("createModuleWrap", 252, 12, c.This, l.createModuleWrapFn, func() error {
+	err = l.f.Method("createModuleWrap", 252, 12, c.This, l.createModuleWrapFn, func() error {
 		out, err = l.m.r.Call(l.compileSourceTextModule, js.Value{}, c.Argument(1), c.Argument(0), c.This)
 		return err
 	})
@@ -561,7 +561,7 @@ func (l *esmLoader) createModuleWrap(c js.FunctionCall) (out js.Value, err error
 func (l *esmLoader) executeModuleJob(c js.FunctionCall) (js.Value, error) {
 	const fn = "executeModuleJob"
 	r, this := l.m.r, c.This.Keep()
-	return l.m.callAsync(l.f.site(fn, 263, 27), this, l.executeModuleJobFn, func(a asyncCall) error {
+	return l.m.callAsync(l.f.Site(fn, 263, 27), this, l.executeModuleJobFn, func(a asyncCall) error {
 		entry := c.Argument(2)
 		if entry.IsUndefined() {
 			entry = r.Bool(false)
@@ -570,7 +570,7 @@ func (l *esmLoader) executeModuleJob(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 264, 35)
+		l.f.At(fn, 264, 35)
 		arrow, err := r.Bind(l.executeArrowFn, 0, this, c.Argument(0), c.Argument(1), entry, jobClass)
 		if err != nil {
 			return err
@@ -583,8 +583,8 @@ func (l *esmLoader) executeModuleJob(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		return a.then(p, l.f.site(fn, 264, 20), this, func(module js.Value) error {
-			l.f.at(fn, 278, 25)
+		return a.then(p, l.f.Site(fn, 264, 20), this, func(module js.Value) error {
+			l.f.At(fn, 278, 25)
 			ns, err := l.m.invoke(module, "getNamespace", "module.getNamespace")
 			if err != nil {
 				return err
@@ -603,7 +603,7 @@ func (l *esmLoader) executeModuleJob(c js.FunctionCall) (js.Value, error) {
 func (l *esmLoader) executeArrow(c js.FunctionCall) (js.Value, error) {
 	r := l.m.r
 	this, url, wrap, entry, jobClass := c.Argument(0), c.Argument(1), c.Argument(2), c.Argument(3), c.Argument(4)
-	return l.m.callAsync(l.f.site(traceArrow, 265, 19), js.Value{}, l.executeArrowFn, func(a asyncCall) error {
+	return l.m.callAsync(l.f.Site(traceArrow, 265, 19), js.Value{}, l.executeArrowFn, func(a asyncCall) error {
 		job, err := r.Construct(jobClass, js.Value{}, this, url, l.m.undefined, wrap, r.Bool(false), r.Bool(false))
 		if err != nil {
 			return err
@@ -611,12 +611,12 @@ func (l *esmLoader) executeArrow(c js.FunctionCall) (js.Value, error) {
 		if _, err := l.loadCacheCall(this, "set", traceArrow, 267, 12, 22, 0, url, l.m.undefined, job); err != nil {
 			return err
 		}
-		l.f.at(traceArrow, 268, 36)
+		l.f.At(traceArrow, 268, 36)
 		p, err := l.m.invoke(job, "run", "job.run", entry)
 		if err != nil {
 			return err
 		}
-		return a.then(p, l.f.site(traceArrow, 268, 26), js.Value{}, func(res js.Value) error {
+		return a.then(p, l.f.Site(traceArrow, 268, 26), js.Value{}, func(res js.Value) error {
 			module, err := l.destructure(res, "module", "(intermediate value)", traceArrow, 268, 15)
 			if err != nil {
 				return err
@@ -631,7 +631,7 @@ func (l *esmLoader) executeArrow(c js.FunctionCall) (js.Value, error) {
 func (l *esmLoader) eval(c js.FunctionCall) (out js.Value, err error) {
 	const fn = "eval"
 	this := c.This
-	err = l.f.method(fn, 291, 23, this, l.evalFn, func() error {
+	err = l.f.Method(fn, 291, 23, this, l.evalFn, func() error {
 		wrap, err := l.m.invoke(this, "createModuleWrap", "this.createModuleWrap", c.Argument(0), c.Argument(1))
 		if err != nil {
 			return err
@@ -640,7 +640,7 @@ func (l *esmLoader) eval(c js.FunctionCall) (out js.Value, err error) {
 		if entry.IsUndefined() {
 			entry = l.m.r.Bool(false)
 		}
-		l.f.at(fn, 292, 17)
+		l.f.At(fn, 292, 17)
 		out, err = l.m.invoke(this, "executeModuleJob", "this.executeModuleJob", c.Argument(1), wrap, entry)
 		return err
 	})
@@ -653,16 +653,16 @@ func (l *esmLoader) getModuleJobForImport(c js.FunctionCall) (js.Value, error) {
 	const fn = "getModuleJobForImport"
 	this := c.This.Keep()
 	parent, attrs := c.Argument(1).Keep(), c.Argument(2).Keep()
-	return l.m.callAsync(l.f.site(fn, 305, 38), this, l.forImportFn, func(a asyncCall) error {
+	return l.m.callAsync(l.f.Site(fn, 305, 38), this, l.forImportFn, func(a asyncCall) error {
 		p, err := l.m.invoke(this, "resolve", "this.resolve", c.Argument(0), parent, attrs)
 		if err != nil {
 			return err
 		}
-		return a.then(p, l.f.site(fn, 305, 27), this, func(resolved js.Value) error {
+		return a.then(p, l.f.Site(fn, 305, 27), this, func(resolved js.Value) error {
 			if err := l.brand(this, fn, 306, 17); err != nil {
 				return err
 			}
-			l.f.at(fn, 306, 41)
+			l.f.At(fn, 306, 41)
 			job, err := l.jobFromResolveResult(this, resolved, parent, attrs, false)
 			if err != nil {
 				return err
@@ -678,7 +678,7 @@ func (l *esmLoader) getModuleJobForImport(c js.FunctionCall) (js.Value, error) {
 func (l *esmLoader) getModuleJobForRequireInImportedCJS(c js.FunctionCall) (out js.Value, err error) {
 	const fn = "getModuleJobForRequireInImportedCJS"
 	this, parent, attrs := c.This, c.Argument(1), c.Argument(2)
-	err = l.f.method(fn, 319, 32, this, l.forRequireInCJSFn, func() error {
+	err = l.f.Method(fn, 319, 32, this, l.forRequireInCJSFn, func() error {
 		resolved, err := l.m.invoke(this, "resolveSync", "this.resolveSync", c.Argument(0), parent, attrs)
 		if err != nil {
 			return err
@@ -686,7 +686,7 @@ func (l *esmLoader) getModuleJobForRequireInImportedCJS(c js.FunctionCall) (out 
 		if err := l.brand(this, fn, 320, 17); err != nil {
 			return err
 		}
-		l.f.at(fn, 320, 41)
+		l.f.At(fn, 320, 41)
 		out, err = l.jobFromResolveResult(this, resolved, parent, attrs, true)
 		return err
 	})
@@ -698,7 +698,7 @@ func (l *esmLoader) getModuleJobForRequireInImportedCJS(c js.FunctionCall) (out 
 func (l *esmLoader) jobFromResolveResult(this, resolved, parent, attrs js.Value, forRequire bool) (out js.Value, err error) {
 	const fn = "#getJobFromResolveResult"
 	r := l.m.r
-	err = l.f.in(fn, 333, 13, func() error {
+	err = l.f.In(fn, 333, 13, func() error {
 		url, err := l.destructure(resolved, "url", "resolveResult", fn, 333, 13)
 		if err != nil {
 			return err
@@ -722,7 +722,7 @@ func (l *esmLoader) jobFromResolveResult(this, resolved, parent, attrs js.Value,
 			if err := l.brand(this, fn, 338, 18); err != nil {
 				return err
 			}
-			l.f.at(fn, 338, 34)
+			l.f.At(fn, 338, 34)
 			if job, err = l.createModuleJob(this, url, resolvedAttrs, parent, format, r.Bool(forRequire)); err != nil {
 				return err
 			}
@@ -739,12 +739,12 @@ func (l *esmLoader) importSyncForRequire(c js.FunctionCall) (out js.Value, err e
 	const fn = "importSyncForRequire"
 	r, this := l.m.r, c.This
 	mod, filename, source, isMain, parent := c.Argument(0), c.Argument(1), c.Argument(2), c.Argument(3), c.Argument(4)
-	err = l.f.method(fn, 355, 17, this, l.importSyncFn, func() error {
+	err = l.f.Method(fn, 355, 17, this, l.importSyncFn, func() error {
 		fileURL, err := r.Call(l.pathToFileURL, js.Value{}, filename)
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 355, 41)
+		l.f.At(fn, 355, 41)
 		url, err := goutil.Get(r, fileURL, l.m.str("href"))
 		if err != nil {
 			return err
@@ -763,7 +763,7 @@ func (l *esmLoader) importSyncForRequire(c js.FunctionCall) (out js.Value, err e
 			out, err = l.requiredJob(job, mod, filename, parent)
 			return err
 		}
-		l.f.at(fn, 420, 18)
+		l.f.At(fn, 420, 18)
 		wrap, err := r.Call(l.compileSourceTextModule, js.Value{}, url, source, this)
 		if err != nil {
 			return err
@@ -773,7 +773,7 @@ func (l *esmLoader) importSyncForRequire(c js.FunctionCall) (out js.Value, err e
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 424, 11)
+		l.f.At(fn, 424, 11)
 		if job, err = r.Construct(jobSync, js.Value{}, this, url, l.emptyObject, wrap, isMain, inspectBrk); err != nil {
 			return err
 		}
@@ -784,7 +784,7 @@ func (l *esmLoader) importSyncForRequire(c js.FunctionCall) (out js.Value, err e
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 427, 47)
+		l.f.At(fn, 427, 47)
 		ran, err := l.m.invoke(job, "runSync", "job.runSync", parent)
 		if err != nil {
 			return err
@@ -814,7 +814,7 @@ func (l *esmLoader) requiredModule(job, mod js.Value, fn string, line, col int) 
 		return js.Value{}, err
 	}
 	if !mod.IsObject() {
-		l.f.at(fn, line, col)
+		l.f.At(fn, line, col)
 	}
 	return module, goutil.Set(l.m.r, mod, l.kRequiredModule, module)
 }
@@ -832,7 +832,7 @@ func (l *esmLoader) requiredJob(job, mod, filename, parent js.Value) (js.Value, 
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 372, 30)
+	l.f.At(fn, 372, 30)
 	parentFilename, err := r.Call(l.urlToFilename, js.Value{}, pf)
 	if err != nil {
 		return js.Value{}, err
@@ -851,10 +851,10 @@ func (l *esmLoader) requiredJob(job, mod, filename, parent js.Value) (js.Value, 
 		return js.Value{}, err
 	}
 	if async.ToBoolean() {
-		l.f.at(fn, 378, 15)
+		l.f.At(fn, 378, 15)
 		return js.Value{}, l.throw("ERR_REQUIRE_ASYNC_MODULE", filename, parentFilename)
 	}
-	l.f.at(fn, 380, 33)
+	l.f.At(fn, 380, 33)
 	status, err := l.m.invoke(module, "getStatus", "job.module.getStatus")
 	if err != nil {
 		return js.Value{}, err
@@ -864,7 +864,7 @@ func (l *esmLoader) requiredJob(job, mod, filename, parent js.Value) (js.Value, 
 	}
 	switch {
 	case status.StrictEquals(l.kEvaluated):
-		l.f.at(fn, 383, 58)
+		l.f.At(fn, 383, 58)
 		ns, err := l.m.invoke(module, "getNamespaceSync", "job.module.getNamespaceSync", filename, parentFilename)
 		if err != nil {
 			return js.Value{}, err
@@ -874,7 +874,7 @@ func (l *esmLoader) requiredJob(job, mod, filename, parent js.Value) (js.Value, 
 		if module, err = l.requiredModule(job, mod, fn, 392, 36); err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 393, 35)
+		l.f.At(fn, 393, 35)
 		ran, err := l.m.invoke(job, "runSync", "job.runSync", parent)
 		if err != nil {
 			return js.Value{}, err
@@ -884,7 +884,7 @@ func (l *esmLoader) requiredJob(job, mod, filename, parent js.Value) (js.Value, 
 			return js.Value{}, err
 		}
 		if !ns.ToBoolean() {
-			l.f.at(fn, 394, 71)
+			l.f.At(fn, 394, 71)
 			if ns, err = l.m.invoke(module, "getNamespace", "job.module.getNamespace"); err != nil {
 				return js.Value{}, err
 			}
@@ -896,7 +896,7 @@ func (l *esmLoader) requiredJob(job, mod, filename, parent js.Value) (js.Value, 
 		return js.Value{}, err
 	}
 	if instantiated.ToBoolean() {
-		l.f.at(fn, 401, 9)
+		l.f.At(fn, 401, 9)
 		if _, err := r.Call(l.throwIfPromiseRejected, js.Value{}, instantiated); err != nil {
 			return js.Value{}, err
 		}
@@ -929,7 +929,7 @@ func (l *esmLoader) requiredJob(job, mod, filename, parent js.Value) (js.Value, 
 	message += "A cycle involving require(esm) is disallowed to maintain " +
 		"invariants madated by the ECMAScript specification" +
 		"Try making at least part of the dependency in the graph lazily loaded."
-	l.f.at(fn, 414, 13)
+	l.f.At(fn, 414, 13)
 	return js.Value{}, l.throw("ERR_REQUIRE_CYCLE_MODULE", l.m.str(message))
 }
 
@@ -956,8 +956,8 @@ func (l *esmLoader) raceMessage(filename, parentFilename js.Value, fn string, li
 	if filename.IsString() && (parentFilename.IsString() || !parentFilename.ToBoolean()) {
 		return msg, body()
 	}
-	l.f.at(fn, line, col)
-	return msg, l.f.in(race, 106, 51, body)
+	l.f.At(fn, line, col)
+	return msg, l.f.In(race, 106, 51, body)
 }
 
 // getModuleJobForRequire is ModuleLoader's getModuleJobForRequire(specifier, parentURL,
@@ -966,7 +966,7 @@ func (l *esmLoader) getModuleJobForRequire(c js.FunctionCall) (out js.Value, err
 	const fn = "getModuleJobForRequire"
 	r, this := l.m.r, c.This
 	specifier, parent, attrs := c.Argument(0), c.Argument(1), c.Argument(2)
-	err = l.f.method(fn, 439, 20, this, l.forRequireFn, func() error {
+	err = l.f.Method(fn, 439, 20, this, l.forRequireFn, func() error {
 		parsed, err := r.Call(l.urlParse, js.Value{}, specifier)
 		if err != nil {
 			return err
@@ -977,7 +977,7 @@ func (l *esmLoader) getModuleJobForRequire(c js.FunctionCall) (out js.Value, err
 				return err
 			}
 			if isString(protocol, "https:") || isString(protocol, "http:") {
-				l.f.at(fn, 443, 15)
+				l.f.At(fn, 443, 15)
 				return l.throw("ERR_NETWORK_IMPORT_DISALLOWED", specifier, parent,
 					l.m.str("ES modules cannot be loaded by require() from the network"))
 			}
@@ -988,7 +988,7 @@ func (l *esmLoader) getModuleJobForRequire(c js.FunctionCall) (out js.Value, err
 		if err := l.brand(this, fn, 451, 32); err != nil {
 			return err
 		}
-		l.f.at(fn, 451, 50)
+		l.f.At(fn, 451, 50)
 		resolved, err := l.cachedResolve(this, "#cachedResolveSync", "resolveSync", 718, specifier, parent, attrs)
 		if err != nil {
 			return err
@@ -1002,7 +1002,7 @@ func (l *esmLoader) getModuleJobForRequire(c js.FunctionCall) (out js.Value, err
 			return err
 		}
 		if !requireModuleOn() {
-			l.f.at(fn, 454, 13)
+			l.f.At(fn, 454, 13)
 			return l.throw("ERR_REQUIRE_ESM", url, r.Bool(true))
 		}
 		resolvedAttrs, err := resolved.Get("importAttributes")
@@ -1035,12 +1035,12 @@ func (l *esmLoader) cachedForRequire(job, specifier, parent js.Value) error {
 	if err != nil {
 		return err
 	}
-	l.f.at(fn, 461, 22)
+	l.f.At(fn, 461, 22)
 	status, err := l.m.invoke(module, "getStatus", "job.module.getStatus")
 	if err != nil || !status.StrictEquals(l.kEvaluating) {
 		return err
 	}
-	l.f.at(fn, 462, 32)
+	l.f.At(fn, 462, 32)
 	parentFilename, err := r.Call(l.urlToFilename, js.Value{}, parent)
 	if err != nil {
 		return err
@@ -1063,7 +1063,7 @@ func (l *esmLoader) cycle(what string, specifier, parentFilename js.Value, fn st
 		}
 		message += " (from " + p.String() + ")"
 	}
-	l.f.at(fn, errLine, 15)
+	l.f.At(fn, errLine, 15)
 	return l.throw("ERR_REQUIRE_CYCLE_MODULE", l.m.str(message))
 }
 
@@ -1079,13 +1079,13 @@ func (l *esmLoader) newJobForRequire(this, url, format, specifier, parent, attrs
 	if err := l.brand(this, fn, 476, 29); err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 476, 38)
+	l.f.At(fn, 476, 38)
 	loaded, err := l.loadSync(this, url, ctx)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if loaded.IsNullish() {
-		l.f.at(fn, 479, 36)
+		l.f.At(fn, 479, 36)
 	}
 	finalFormat, err := goutil.Get(r, loaded, l.m.str("format"))
 	if err != nil {
@@ -1107,7 +1107,7 @@ func (l *esmLoader) newJobForRequire(this, url, format, specifier, parent, attrs
 	if err := l.brand(this, fn, 487, 23); err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 487, 33)
+	l.f.At(fn, 487, 33)
 	wrap, err := l.translate(this, url, finalFormat, source, isMain)
 	if err != nil {
 		return js.Value{}, err
@@ -1131,7 +1131,7 @@ func (l *esmLoader) newJobForRequire(this, url, format, specifier, parent, attrs
 			return js.Value{}, err
 		}
 		if executing.ToBoolean() {
-			l.f.at(fn, 499, 32)
+			l.f.At(fn, 499, 32)
 			parentFilename, err := r.Call(l.urlToFilename, js.Value{}, parent)
 			if err != nil {
 				return js.Value{}, err
@@ -1144,7 +1144,7 @@ func (l *esmLoader) newJobForRequire(this, url, format, specifier, parent, attrs
 	if err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 510, 11)
+	l.f.At(fn, 510, 11)
 	job, err := r.Construct(jobSync, js.Value{}, this, url, attrs, wrap, isMain, inspectBrk)
 	if err != nil {
 		return js.Value{}, err
@@ -1174,25 +1174,25 @@ func (l *esmLoader) checkWrap(wrap, url js.Value, fn string, line int) error {
 func (l *esmLoader) translate(this, url, format, source, isMain js.Value) (out js.Value, err error) {
 	const fn = "#translate"
 	r := l.m.r
-	err = l.f.in(fn, 527, 10, func() error {
+	err = l.f.In(fn, 527, 10, func() error {
 		if _, err := l.m.invoke(this, "validateLoadResult", "this.validateLoadResult", url, format); err != nil {
 			return err
 		}
-		l.f.at(fn, 528, 24)
+		l.f.At(fn, 528, 24)
 		translators, err := l.translators()
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 528, 41)
+		l.f.At(fn, 528, 41)
 		translator, err := l.m.invoke(translators, "get", "getTranslators(...).get", format)
 		if err != nil {
 			return err
 		}
 		if !translator.ToBoolean() {
-			l.f.at(fn, 531, 13)
+			l.f.At(fn, 531, 13)
 			return l.throw("ERR_UNKNOWN_MODULE_FORMAT", format, url)
 		}
-		l.f.at(fn, 534, 12)
+		l.f.At(fn, 534, 12)
 		out, err = r.Call(translator, this, url, source, isMain)
 		return err
 	})
@@ -1205,11 +1205,11 @@ func (l *esmLoader) translate(this, url, format, source, isMain js.Value) (out j
 func (l *esmLoader) loadAndTranslateForRequireInImportedCJS(c js.FunctionCall) (out js.Value, err error) {
 	const fn = "loadAndTranslateForRequireInImportedCJS"
 	r, this, url, isMain := l.m.r, c.This, c.Argument(0), c.Argument(2)
-	err = l.f.method(fn, 546, 53, this, l.translateForRequireFn, func() error {
+	err = l.f.Method(fn, 546, 53, this, l.translateForRequireFn, func() error {
 		if err := l.brand(this, fn, 546, 53); err != nil {
 			return err
 		}
-		l.f.at(fn, 546, 62)
+		l.f.At(fn, 546, 62)
 		loaded, err := l.loadSync(this, url, c.Argument(1))
 		if err != nil {
 			return err
@@ -1223,11 +1223,11 @@ func (l *esmLoader) loadAndTranslateForRequireInImportedCJS(c js.FunctionCall) (
 			return err
 		}
 		if isString(format, "wasm") {
-			l.f.at(fn, 549, 13)
+			l.f.At(fn, 549, 13)
 			return l.throw("ERR_UNKNOWN_MODULE_FORMAT", format, url)
 		}
 		if (isString(format, "module") || isString(format, "module-typescript")) && !requireModuleOn() {
-			l.f.at(fn, 554, 15)
+			l.f.At(fn, 554, 15)
 			return l.throw("ERR_REQUIRE_ESM", url, r.Bool(true))
 		}
 		finalFormat := format
@@ -1240,7 +1240,7 @@ func (l *esmLoader) loadAndTranslateForRequireInImportedCJS(c js.FunctionCall) (
 		if err := l.brand(this, fn, 566, 23); err != nil {
 			return err
 		}
-		l.f.at(fn, 566, 33)
+		l.f.At(fn, 566, 33)
 		wrap, err := l.translate(this, url, finalFormat, source, isMain)
 		if err != nil {
 			return err
@@ -1257,12 +1257,12 @@ func (l *esmLoader) loadAndTranslate(c js.FunctionCall) (js.Value, error) {
 	const fn = "loadAndTranslate"
 	this := c.This.Keep()
 	url, isMain := c.Argument(0).Keep(), c.Argument(2).Keep()
-	return l.m.callAsync(l.f.site(fn, 580, 43), this, l.loadAndTranslateFn, func(a asyncCall) error {
+	return l.m.callAsync(l.f.Site(fn, 580, 43), this, l.loadAndTranslateFn, func(a asyncCall) error {
 		p, err := l.m.invoke(this, "load", "this.load", url, c.Argument(1))
 		if err != nil {
 			return err
 		}
-		return a.then(p, l.f.site(fn, 580, 32), this, func(loaded js.Value) error {
+		return a.then(p, l.f.Site(fn, 580, 32), this, func(loaded js.Value) error {
 			format, err := l.destructure(loaded, "format", "(intermediate value)", fn, 580, 13)
 			if err != nil {
 				return err
@@ -1274,7 +1274,7 @@ func (l *esmLoader) loadAndTranslate(c js.FunctionCall) (js.Value, error) {
 			if err := l.brand(this, fn, 581, 17); err != nil {
 				return err
 			}
-			l.f.at(fn, 581, 27)
+			l.f.At(fn, 581, 27)
 			out, err := l.translate(this, url, format, source, isMain)
 			if err != nil {
 				return err
@@ -1289,7 +1289,7 @@ func (l *esmLoader) loadAndTranslate(c js.FunctionCall) (js.Value, error) {
 func (l *esmLoader) createModuleJob(this, url, attrs, parent, format, forRequire js.Value) (out js.Value, err error) {
 	const fn = "#createModuleJob"
 	r := l.m.r
-	err = l.f.in(fn, 597, 21, func() error {
+	err = l.f.In(fn, 597, 21, func() error {
 		ctx, err := l.m.object(js.Value{}, "format", format, "importAttributes", attrs)
 		if err != nil {
 			return err
@@ -1297,10 +1297,10 @@ func (l *esmLoader) createModuleJob(this, url, attrs, parent, format, forRequire
 		isMain := r.Bool(parent.IsUndefined())
 		var module js.Value
 		if forRequire.ToBoolean() {
-			l.f.at(fn, 602, 36)
+			l.f.At(fn, 602, 36)
 			module, err = l.m.invoke(this, "loadAndTranslateForRequireInImportedCJS", "this.loadAndTranslateForRequireInImportedCJS", url, ctx, isMain)
 		} else {
-			l.f.at(fn, 604, 36)
+			l.f.At(fn, 604, 36)
 			module, err = l.m.invoke(this, "loadAndTranslate", "this.loadAndTranslate", url, ctx, isMain)
 		}
 		if err != nil {
@@ -1314,7 +1314,7 @@ func (l *esmLoader) createModuleJob(this, url, attrs, parent, format, forRequire
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 617, 17)
+		l.f.At(fn, 617, 17)
 		job, err := r.Construct(jobClass, js.Value{}, this, url, attrs, module, isMain, inspectBrk, forRequire)
 		if err != nil {
 			return err
@@ -1333,7 +1333,7 @@ func (l *esmLoader) createModuleJob(this, url, attrs, parent, format, forRequire
 func (l *esmLoader) importCall(c js.FunctionCall) (js.Value, error) {
 	const fn = "import"
 	r, this := l.m.r, c.This
-	return l.m.callAsync(l.f.site(fn, 642, 21), this, l.importFn, func(a asyncCall) error {
+	return l.m.callAsync(l.f.Site(fn, 642, 21), this, l.importFn, func(a asyncCall) error {
 		entry := c.Argument(3)
 		if entry.IsUndefined() {
 			entry = r.Bool(false)
@@ -1358,23 +1358,23 @@ func (l *esmLoader) importCall(c js.FunctionCall) (js.Value, error) {
 // isEntryPoint): the job of the request run, for its module's namespace.
 func (l *esmLoader) importArrow(c js.FunctionCall) (js.Value, error) {
 	this, entry := c.Argument(0), c.Argument(4).Keep()
-	return l.m.callAsync(l.f.site(traceArrow, 643, 36), js.Value{}, l.importArrowFn, func(a asyncCall) error {
+	return l.m.callAsync(l.f.Site(traceArrow, 643, 36), js.Value{}, l.importArrowFn, func(a asyncCall) error {
 		p, err := l.m.invoke(this, "getModuleJobForImport", "this.getModuleJobForImport", c.Argument(1), c.Argument(2), c.Argument(3))
 		if err != nil {
 			return err
 		}
-		return a.then(p, l.f.site(traceArrow, 643, 25), js.Value{}, func(job js.Value) error {
-			l.f.at(traceArrow, 644, 42)
+		return a.then(p, l.f.Site(traceArrow, 643, 25), js.Value{}, func(job js.Value) error {
+			l.f.At(traceArrow, 644, 42)
 			p, err := l.m.invoke(job, "run", "moduleJob.run", entry)
 			if err != nil {
 				return err
 			}
-			return a.then(p, l.f.site(traceArrow, 644, 26), js.Value{}, func(res js.Value) error {
+			return a.then(p, l.f.Site(traceArrow, 644, 26), js.Value{}, func(res js.Value) error {
 				module, err := l.destructure(res, "module", "(intermediate value)", traceArrow, 644, 15)
 				if err != nil {
 					return err
 				}
-				l.f.at(traceArrow, 645, 21)
+				l.f.At(traceArrow, 645, 21)
 				ns, err := l.m.invoke(module, "getNamespace", "module.getNamespace")
 				if err != nil {
 					return err
@@ -1390,18 +1390,18 @@ func (l *esmLoader) importArrow(c js.FunctionCall) (js.Value, error) {
 func (l *esmLoader) register(c js.FunctionCall) (out js.Value, err error) {
 	const fn = "register"
 	r, this := l.m.r, c.This
-	err = l.f.method(fn, 657, 15, this, l.registerFn, func() error {
+	err = l.f.Method(fn, 657, 15, this, l.registerFn, func() error {
 		customizations, err := l.private(this, loaderCustomizations, "#customizations", fn, 657, 15)
 		if err != nil {
 			return err
 		}
 		if !customizations.ToBoolean() {
-			l.f.at(fn, 662, 30)
+			l.f.At(fn, 662, 30)
 			customized, err := r.Construct(l.customizedClass, js.Value{})
 			if err != nil {
 				return err
 			}
-			l.f.at(fn, 662, 12)
+			l.f.At(fn, 662, 12)
 			if _, err := l.m.invoke(this, "setCustomizations", "this.setCustomizations", customized); err != nil {
 				return err
 			}
@@ -1409,7 +1409,7 @@ func (l *esmLoader) register(c js.FunctionCall) (out js.Value, err error) {
 		if customizations, err = l.private(this, loaderCustomizations, "#customizations", fn, 664, 17); err != nil {
 			return err
 		}
-		l.f.at(fn, 664, 33)
+		l.f.At(fn, 664, 33)
 		f, err := goutil.Get(r, customizations, l.m.str("register"))
 		if err != nil {
 			return err
@@ -1422,7 +1422,7 @@ func (l *esmLoader) register(c js.FunctionCall) (out js.Value, err error) {
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 664, 33)
+		l.f.At(fn, 664, 33)
 		if !f.IsFunction() {
 			return r.ThrowTypeError("this[#customizations].register is not a function")
 		}
@@ -1437,7 +1437,7 @@ func (l *esmLoader) register(c js.FunctionCall) (out js.Value, err error) {
 func (l *esmLoader) resolve(c js.FunctionCall) (out js.Value, err error) {
 	const fn = "resolve"
 	this := c.This
-	err = l.f.method(fn, 679, 5, this, l.resolveFn, func() error {
+	err = l.f.Method(fn, 679, 5, this, l.resolveFn, func() error {
 		specifier, err := l.text(c.Argument(0), fn, 679, 5)
 		if err != nil {
 			return err
@@ -1448,7 +1448,7 @@ func (l *esmLoader) resolve(c js.FunctionCall) (out js.Value, err error) {
 			return err
 		}
 		if hooks > 0 {
-			l.f.at(fn, 682, 19)
+			l.f.At(fn, 682, 19)
 			out, err = l.m.invoke(this, "resolveSync", "this.resolveSync", specifier, parent, attrs)
 			return err
 		}
@@ -1457,14 +1457,14 @@ func (l *esmLoader) resolve(c js.FunctionCall) (out js.Value, err error) {
 			return err
 		}
 		if customizations.ToBoolean() {
-			l.f.at(fn, 685, 35)
+			l.f.At(fn, 685, 35)
 			out, err = l.m.invoke(customizations, "resolve", "this[#customizations].resolve", specifier, parent, attrs)
 			return err
 		}
 		if err := l.brand(this, fn, 687, 17); err != nil {
 			return err
 		}
-		l.f.at(fn, 687, 38)
+		l.f.At(fn, 687, 38)
 		out, err = l.cachedResolve(this, "#cachedDefaultResolve", "defaultResolve", 699, specifier, parent, attrs)
 		return err
 	})
@@ -1475,7 +1475,7 @@ func (l *esmLoader) resolve(c js.FunctionCall) (out js.Value, err error) {
 // importAttributes), whose body starts at line: the result #resolveCache has, or this[method]'s,
 // cached.
 func (l *esmLoader) cachedResolve(this js.Value, fn, method string, line int, specifier, parent, attrs js.Value) (out js.Value, err error) {
-	err = l.f.in(fn, line, 43, func() error {
+	err = l.f.In(fn, line, 43, func() error {
 		cache, err := l.private(this, loaderResolveCache, "#resolveCache", fn, line, 29)
 		if err != nil {
 			return err
@@ -1484,7 +1484,7 @@ func (l *esmLoader) cachedResolve(this js.Value, fn, method string, line int, sp
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, line+1, 45)
+		l.f.At(fn, line+1, 45)
 		cached, err := l.m.invoke(cache, "get", "this[#resolveCache].get", key, parent)
 		if err != nil {
 			return err
@@ -1493,11 +1493,11 @@ func (l *esmLoader) cachedResolve(this js.Value, fn, method string, line int, sp
 			out = cached
 			return nil
 		}
-		l.f.at(fn, line+5, 25)
+		l.f.At(fn, line+5, 25)
 		if out, err = l.m.invoke(this, method, "this."+method, specifier, parent, attrs); err != nil {
 			return err
 		}
-		l.f.at(fn, line+6, 24)
+		l.f.At(fn, line+6, 24)
 		_, err = l.m.invoke(cache, "set", "this[#resolveCache].set", key, parent, out)
 		return err
 	})
@@ -1509,13 +1509,13 @@ func (l *esmLoader) cachedResolve(this js.Value, fn, method string, line int, sp
 func (l *esmLoader) resolveOnThread(this, specifier, context js.Value) (out js.Value, err error) {
 	const fn = "#resolveAndMaybeBlockOnLoaderThread"
 	r := l.m.r
-	err = l.f.in(fn, 736, 14, func() error {
+	err = l.f.In(fn, 736, 14, func() error {
 		customizations, err := l.private(this, loaderCustomizations, "#customizations", fn, 736, 14)
 		if err != nil {
 			return err
 		}
 		if context.IsNullish() {
-			l.f.at(fn, 737, 66)
+			l.f.At(fn, 737, 66)
 		}
 		parent, err := goutil.Get(r, context, l.m.str("parentURL"))
 		if err != nil {
@@ -1526,14 +1526,14 @@ func (l *esmLoader) resolveOnThread(this, specifier, context js.Value) (out js.V
 			return err
 		}
 		if customizations.ToBoolean() {
-			l.f.at(fn, 737, 35)
+			l.f.At(fn, 737, 35)
 			out, err = l.m.invoke(customizations, "resolveSync", "this[#customizations].resolveSync", specifier, parent, attrs)
 			return err
 		}
 		if err := l.brand(this, fn, 739, 17); err != nil {
 			return err
 		}
-		l.f.at(fn, 739, 38)
+		l.f.At(fn, 739, 38)
 		out, err = l.cachedResolve(this, "#cachedDefaultResolve", "defaultResolve", 699, specifier, parent, attrs)
 		return err
 	})
@@ -1545,7 +1545,7 @@ func (l *esmLoader) resolveOnThread(this, specifier, context js.Value) (out js.V
 func (l *esmLoader) resolveSync(c js.FunctionCall) (out js.Value, err error) {
 	const fn = "resolveSync"
 	r, this := l.m.r, c.This
-	err = l.f.method(fn, 756, 5, this, l.resolveSyncFn, func() error {
+	err = l.f.Method(fn, 756, 5, this, l.resolveSyncFn, func() error {
 		parent, attrs := c.Argument(1), c.Argument(2)
 		var err error
 		if attrs.IsUndefined() {
@@ -1569,12 +1569,12 @@ func (l *esmLoader) resolveSync(c js.FunctionCall) (out js.Value, err error) {
 			if err := l.brand(this, fn, 760, 36); err != nil {
 				return err
 			}
-			l.f.at(fn, 760, 72)
+			l.f.At(fn, 760, 72)
 			next, err := l.m.invoke(l.resolveOnThreadFn, "bind", "this[#resolveAndMaybeBlockOnLoaderThread].bind", this)
 			if err != nil {
 				return err
 			}
-			l.f.at(fn, 759, 14)
+			l.f.At(fn, 759, 14)
 			out, err = r.Call(l.resolveWithHooks, js.Value{}, specifier, parent, attrs, conditions, next)
 			return err
 		}
@@ -1585,7 +1585,7 @@ func (l *esmLoader) resolveSync(c js.FunctionCall) (out js.Value, err error) {
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 762, 52)
+		l.f.At(fn, 762, 52)
 		out, err = l.resolveOnThread(this, specifier, ctx)
 		return err
 	})
@@ -1597,7 +1597,7 @@ func (l *esmLoader) resolveSync(c js.FunctionCall) (out js.Value, err error) {
 func (l *esmLoader) defaultResolveCall(c js.FunctionCall) (out js.Value, err error) {
 	const fn = "defaultResolve"
 	r, this := l.m.r, c.This
-	err = l.f.method(fn, 771, 24, this, l.defaultResolveFn, func() error {
+	err = l.f.Method(fn, 771, 24, this, l.defaultResolveFn, func() error {
 		if err := l.lazy(&l.defaultResolve, "internal/modules/esm/resolve", "defaultResolve", fn, 771, 24); err != nil {
 			return err
 		}
@@ -1609,7 +1609,7 @@ func (l *esmLoader) defaultResolveCall(c js.FunctionCall) (out js.Value, err err
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 780, 12)
+		l.f.At(fn, 780, 12)
 		out, err = r.Call(l.defaultResolve, js.Value{}, c.Argument(0), ctx)
 		return err
 	})
@@ -1622,7 +1622,7 @@ func (l *esmLoader) load(c js.FunctionCall) (js.Value, error) {
 	const fn = "load"
 	this := c.This
 	url, context := c.Argument(0), c.Argument(1)
-	return l.m.callAsync(l.f.site(fn, 791, 19), this, l.loadFn, func(a asyncCall) error {
+	return l.m.callAsync(l.f.Site(fn, 791, 19), this, l.loadFn, func(a asyncCall) error {
 		out, err := l.loadBody(this, url, context)
 		if err != nil {
 			return err
@@ -1641,7 +1641,7 @@ func (l *esmLoader) loadBody(this, url, context js.Value) (js.Value, error) {
 		if err := l.brand(this, fn, 793, 17); err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 793, 28)
+		l.f.At(fn, 793, 28)
 		return l.loadSync(this, url, context)
 	}
 	customizations, err := l.private(this, loaderCustomizations, "#customizations", fn, 795, 14)
@@ -1649,13 +1649,13 @@ func (l *esmLoader) loadBody(this, url, context js.Value) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if customizations.ToBoolean() {
-		l.f.at(fn, 796, 35)
+		l.f.At(fn, 796, 35)
 		return l.m.invoke(customizations, "load", "this[#customizations].load", url, context)
 	}
 	if err := l.lazy(&l.defaultLoad, "internal/modules/esm/load", "defaultLoad", fn, 799, 21); err != nil {
 		return js.Value{}, err
 	}
-	l.f.at(fn, 800, 12)
+	l.f.At(fn, 800, 12)
 	return l.m.r.Call(l.defaultLoad, js.Value{}, url, context)
 }
 
@@ -1663,20 +1663,20 @@ func (l *esmLoader) loadBody(this, url, context js.Value) (js.Value, error) {
 // the default synchronous load.
 func (l *esmLoader) loadOnThread(this, url, context js.Value) (out js.Value, err error) {
 	const fn = "#loadAndMaybeBlockOnLoaderThread"
-	err = l.f.in(fn, 811, 14, func() error {
+	err = l.f.In(fn, 811, 14, func() error {
 		customizations, err := l.private(this, loaderCustomizations, "#customizations", fn, 811, 14)
 		if err != nil {
 			return err
 		}
 		if customizations.ToBoolean() {
-			l.f.at(fn, 812, 35)
+			l.f.At(fn, 812, 35)
 			out, err = l.m.invoke(customizations, "loadSync", "this[#customizations].loadSync", url, context)
 			return err
 		}
 		if err := l.lazy(&l.defaultLoadSync, "internal/modules/esm/load", "defaultLoadSync", fn, 814, 25); err != nil {
 			return err
 		}
-		l.f.at(fn, 815, 12)
+		l.f.At(fn, 815, 12)
 		out, err = l.m.r.Call(l.defaultLoadSync, js.Value{}, url, context)
 		return err
 	})
@@ -1687,14 +1687,14 @@ func (l *esmLoader) loadOnThread(this, url, context js.Value) (out js.Value, err
 func (l *esmLoader) loadSync(this, url, context js.Value) (out js.Value, err error) {
 	const fn = "#loadSync"
 	r := l.m.r
-	err = l.f.in(fn, 830, 19, func() error {
+	err = l.f.In(fn, 830, 19, func() error {
 		hooks, err := l.loadHooks.Length()
 		if err != nil {
 			return err
 		}
 		if hooks > 0 {
 			if context.IsNullish() {
-				l.f.at(fn, 834, 41)
+				l.f.At(fn, 834, 41)
 			}
 			format, err := goutil.Get(r, context, l.m.str("format"))
 			if err != nil {
@@ -1711,19 +1711,19 @@ func (l *esmLoader) loadSync(this, url, context js.Value) (out js.Value, err err
 			if err := l.brand(this, fn, 835, 33); err != nil {
 				return err
 			}
-			l.f.at(fn, 835, 66)
+			l.f.At(fn, 835, 66)
 			next, err := l.m.invoke(l.loadOnThreadFn, "bind", "this[#loadAndMaybeBlockOnLoaderThread].bind", this)
 			if err != nil {
 				return err
 			}
-			l.f.at(fn, 834, 14)
+			l.f.At(fn, 834, 14)
 			out, err = r.Call(l.loadWithHooks, js.Value{}, url, format, attrs, conditions, next)
 			return err
 		}
 		if err := l.brand(this, fn, 837, 17); err != nil {
 			return err
 		}
-		l.f.at(fn, 837, 49)
+		l.f.At(fn, 837, 49)
 		out, err = l.loadOnThread(this, url, context)
 		return err
 	})
@@ -1738,12 +1738,12 @@ func (l *esmLoader) validateLoadResult(c js.FunctionCall) (js.Value, error) {
 	if !format.IsNullish() {
 		return l.m.undefined, nil
 	}
-	return l.m.undefined, l.f.method(fn, 842, 7, c.This, l.validateFn, func() error {
+	return l.m.undefined, l.f.Method(fn, 842, 7, c.This, l.validateFn, func() error {
 		load, err := r.Call(l.requireBuiltin, js.Value{}, l.m.str("internal/modules/esm/load"))
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 842, 44)
+		l.f.At(fn, 842, 44)
 		_, err = l.m.invoke(load, "throwUnknownModuleFormat", "require(...).throwUnknownModuleFormat", url, format)
 		return err
 	})
@@ -1754,20 +1754,20 @@ func (l *esmLoader) validateLoadResult(c js.FunctionCall) (js.Value, error) {
 func (l *esmLoader) importMetaInitialize(c js.FunctionCall) (out js.Value, err error) {
 	const fn = "importMetaInitialize"
 	r, this, meta, context := l.m.r, c.This, c.Argument(0), c.Argument(1)
-	err = l.f.method(fn, 847, 14, this, l.metaFn, func() error {
+	err = l.f.Method(fn, 847, 14, this, l.metaFn, func() error {
 		customizations, err := l.private(this, loaderCustomizations, "#customizations", fn, 847, 14)
 		if err != nil {
 			return err
 		}
 		if customizations.ToBoolean() {
-			l.f.at(fn, 848, 35)
+			l.f.At(fn, 848, 35)
 			out, err = l.m.invoke(customizations, "importMetaInitialize", "this[#customizations].importMetaInitialize", meta, context, this)
 			return err
 		}
 		if err := l.lazy(&l.importMetaInitializer, "internal/modules/esm/initialize_import_meta", "initializeImportMeta", fn, 850, 31); err != nil {
 			return err
 		}
-		l.f.at(fn, 851, 12)
+		l.f.At(fn, 851, 12)
 		out, err = r.Call(l.importMetaInitializer, js.Value{}, meta, context, this)
 		return err
 	})
@@ -1779,12 +1779,12 @@ func (l *esmLoader) importMetaInitialize(c js.FunctionCall) (out js.Value, err e
 func (l *esmLoader) forceLoadHooks(c js.FunctionCall) (js.Value, error) {
 	const fn = "forceLoadHooks"
 	this := c.This
-	return l.m.undefined, l.f.method(fn, 859, 10, this, l.forceFn, func() error {
+	return l.m.undefined, l.f.Method(fn, 859, 10, this, l.forceFn, func() error {
 		customizations, err := l.private(this, loaderCustomizations, "#customizations", fn, 859, 10)
 		if err != nil || customizations.IsNullish() {
 			return err
 		}
-		l.f.at(fn, 859, 27)
+		l.f.At(fn, 859, 27)
 		_, err = l.m.invoke(customizations, "forceLoadHooks", "this[#customizations]?.forceLoadHooks")
 		return err
 	})
@@ -1795,7 +1795,7 @@ func (l *esmLoader) forceLoadHooks(c js.FunctionCall) (js.Value, error) {
 func (l *esmLoader) newCustomized(c js.FunctionCall) (js.Value, error) {
 	const name = "CustomizedModuleLoader"
 	this := c.This
-	return js.Value{}, l.f.construct(name, 872, 5, this, func() error {
+	return js.Value{}, l.f.Construct(name, 872, 5, this, func() error {
 		if err := this.DefineDataProperty("allowImportMetaResolve", l.m.r.Bool(true), true, true, true); err != nil {
 			return err
 		}
@@ -1813,7 +1813,7 @@ func (l *esmLoader) customizedRequest(fn, hook string, line int, sync bool, tran
 		method = "makeSyncRequest"
 	}
 	return func(c js.FunctionCall) (out js.Value, err error) {
-		err = l.f.method(fn, line, 23, c.This, js.Value{}, func() error {
+		err = l.f.Method(fn, line, 23, c.This, js.Value{}, func() error {
 			list := l.m.undefined
 			if transfer >= 0 {
 				list = c.Argument(transfer)
@@ -1832,7 +1832,7 @@ func (l *esmLoader) customizedRequest(fn, hook string, line int, sync bool, tran
 // customizedImportMetaInitialize is CustomizedModuleLoader's importMetaInitialize(meta, context,
 // loader).
 func (l *esmLoader) customizedImportMetaInitialize(c js.FunctionCall) (js.Value, error) {
-	return l.m.undefined, l.f.method("importMetaInitialize", 923, 16, c.This, js.Value{}, func() error {
+	return l.m.undefined, l.f.Method("importMetaInitialize", 923, 16, c.This, js.Value{}, func() error {
 		_, err := l.m.invoke(l.hooksProxy, "importMetaInitialize", "hooksProxy.importMetaInitialize", c.Argument(0), c.Argument(1), c.Argument(2))
 		return err
 	})
@@ -1840,7 +1840,7 @@ func (l *esmLoader) customizedImportMetaInitialize(c js.FunctionCall) (js.Value,
 
 // customizedForceLoadHooks is CustomizedModuleLoader's forceLoadHooks(): the hooks worker waited for.
 func (l *esmLoader) customizedForceLoadHooks(c js.FunctionCall) (js.Value, error) {
-	return l.m.undefined, l.f.method("forceLoadHooks", 927, 16, c.This, js.Value{}, func() error {
+	return l.m.undefined, l.f.Method("forceLoadHooks", 927, 16, c.This, js.Value{}, func() error {
 		_, err := l.m.invoke(l.hooksProxy, "waitForWorker", "hooksProxy.waitForWorker")
 		return err
 	})
@@ -1849,7 +1849,7 @@ func (l *esmLoader) customizedForceLoadHooks(c js.FunctionCall) (js.Value, error
 // createModuleLoader is createModuleLoader(): a ModuleLoader, customized by the hooks thread when
 // --experimental-loader names loaders.
 func (l *esmLoader) createModuleLoader(c js.FunctionCall) (out js.Value, err error) {
-	err = l.f.method("createModuleLoader", 943, 8, c.This, l.createFn, func() error {
+	err = l.f.Method("createModuleLoader", 943, 8, c.This, l.createFn, func() error {
 		out, err = l.create()
 		return err
 	})
@@ -1873,13 +1873,13 @@ func (l *esmLoader) create() (js.Value, error) {
 				}
 				l.emittedLoaderFlagWarning = true
 			}
-			l.f.at(fn, 965, 24)
+			l.f.At(fn, 965, 24)
 			if customizations, err = r.Construct(l.customizedClass, js.Value{}); err != nil {
 				return js.Value{}, err
 			}
 		}
 	}
-	l.f.at(fn, 969, 10)
+	l.f.At(fn, 969, 10)
 	return r.Construct(l.loaderClass, js.Value{}, customizations)
 }
 
@@ -1894,12 +1894,12 @@ func (l *esmLoader) loaderFlagWarning(paths []any) error {
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 958, 90)
+		l.f.At(fn, 958, 90)
 		json, err := r.Call(l.jsonStringify, js.Value{}, v)
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 954, 11)
+		l.f.At(fn, 954, 11)
 		encoded, err := r.Call(l.encodeURIComponent, js.Value{}, json)
 		if err != nil {
 			return err
@@ -1912,7 +1912,7 @@ func (l *esmLoader) loaderFlagWarning(paths []any) error {
 	msg := "`--experimental-loader` may be removed in the future; instead use `register()`:\n" +
 		`--import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; ` +
 		strings.Join(calls, "; ") + ";'"
-	l.f.at(fn, 955, 17)
+	l.f.At(fn, 955, 17)
 	_, err := l.m.invoke(l.process, "emitWarning", "process.emitWarning", l.m.str(msg), l.m.str("ExperimentalWarning"))
 	return err
 }
@@ -1923,7 +1923,7 @@ func (l *esmLoader) getHooksProxy(this js.Value) (js.Value, error) {
 	if l.hooksProxy.ToBoolean() {
 		return l.hooksProxy, nil
 	}
-	err := l.f.method(fn, 979, 28, this, l.getHooksProxyFn, func() error {
+	err := l.f.Method(fn, 979, 28, this, l.getHooksProxyFn, func() error {
 		hooks, err := l.m.r.Call(l.requireBuiltin, js.Value{}, l.m.str("internal/modules/esm/hooks"))
 		if err != nil {
 			return err
@@ -1932,7 +1932,7 @@ func (l *esmLoader) getHooksProxy(this js.Value) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		l.f.at(fn, 980, 18)
+		l.f.At(fn, 980, 18)
 		proxy, err := l.m.r.Construct(class, js.Value{})
 		if err != nil {
 			return err
@@ -1949,9 +1949,9 @@ func (l *esmLoader) getOrInitializeCascadedLoader(this js.Value) (js.Value, erro
 	if !l.cascaded.IsNullish() {
 		return l.cascaded, nil
 	}
-	err := l.f.method("getOrInitializeCascadedLoader", 999, 22, this, l.cascadedFn, func() error {
+	err := l.f.Method("getOrInitializeCascadedLoader", 999, 22, this, l.cascadedFn, func() error {
 		var loader js.Value
-		err := l.f.method("createModuleLoader", 943, 8, js.Value{}, l.createFn, func() (err error) {
+		err := l.f.Method("createModuleLoader", 943, 8, js.Value{}, l.createFn, func() (err error) {
 			loader, err = l.create()
 			return err
 		})
@@ -1972,7 +1972,7 @@ func (l *esmLoader) registerExport(c js.FunctionCall) (js.Value, error) {
 	const fn = "register"
 	r := l.m.r
 	specifier, parent, options := c.Argument(0), c.Argument(1), c.Argument(2)
-	return l.m.undefined, l.f.method(fn, 1033, 62, c.This, l.registerExportFn, func() error {
+	return l.m.undefined, l.f.Method(fn, 1033, 62, c.This, l.registerExportFn, func() error {
 		if !parent.IsNullish() && parent.TypeOf() == "object" {
 			url, err := r.Call(l.isURL, js.Value{}, parent)
 			if err != nil {
@@ -1985,7 +1985,7 @@ func (l *esmLoader) registerExport(c js.FunctionCall) (js.Value, error) {
 				}
 			}
 		}
-		l.f.at(fn, 1037, 3)
+		l.f.At(fn, 1037, 3)
 		loader, err := l.getOrInitializeCascadedLoader(js.Value{})
 		if err != nil {
 			return err
@@ -1995,16 +1995,16 @@ func (l *esmLoader) registerExport(c js.FunctionCall) (js.Value, error) {
 		}
 		data, transfer := l.m.undefined, l.m.undefined
 		if !options.IsNullish() {
-			l.f.at(fn, 1040, 14)
+			l.f.At(fn, 1040, 14)
 			if data, err = options.Get("data"); err != nil {
 				return err
 			}
-			l.f.at(fn, 1041, 14)
+			l.f.At(fn, 1041, 14)
 			if transfer, err = options.Get("transferList"); err != nil {
 				return err
 			}
 		}
-		l.f.at(fn, 1037, 35)
+		l.f.At(fn, 1037, 35)
 		_, err = l.m.invoke(loader, "register", "getOrInitializeCascadedLoader(...).register", specifier, parent, data, transfer)
 		return err
 	})
