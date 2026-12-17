@@ -63,6 +63,9 @@ func init() {
 	}
 	// ZZ_GC=eager collects in one generation and one pause, the mode the default is not.
 	js.ZZEagerCollection = os.Getenv("ZZ_GC") == "eager"
+	// gen.js records node on UTC; a runner elsewhere (GitHub's Windows arm64 runners keep Pacific
+	// time) would print its own local dates.
+	os.Setenv("TZ", "UTC")
 	os.Unsetenv("ZZ_GEN") // the scripts' process.env is compared with node's
 	os.Unsetenv("ZZ_INC")
 	os.Unsetenv("ZZ_GC")

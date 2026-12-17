@@ -30,11 +30,11 @@ func TestCaptureRejectionFrames(t *testing.T) { nodetest.Check(t, "testdata/capt
 // An unnamed function's frame shows the name V8's FuncNameInferrer gave it: what it was assigned or
 // passed to, as the parse that compiled it saw them, after the name of the function V8 compiled that
 // code as when that starts with an uppercase letter; none for a function V8 compiles eagerly, which
-// all of node's own are.
+// all of those in node's snapshot are.
 //
-// Ablate: return "" from Inferred.Of (every case but internal fails); drop the EagerCompile of
-// builtinOrigin (internal fails); drop the Eager check of a function in module.inferredName (edges
-// fails at paren-fn).
+// Ablate: return "" from Inferred.Of (every case but internal fails); compile every builtin eagerly
+// in builtinOrigin (internal fails at the ES module loader's frame), or none (at webidl's); drop the
+// Eager check of a function in module.inferredName (edges fails at paren-fn).
 func TestInferredNames(t *testing.T) {
 	for _, c := range []string{"inferred_names.js", "inferred_names_units.js", "inferred_names_units_esm.mjs", "inferred_names_edges.js",
 		"inferred_names_frames.js", "inferred_names_arrows.js", "inferred_names_params.js", "inferred_names_leftover.js",

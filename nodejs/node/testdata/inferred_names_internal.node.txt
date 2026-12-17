@@ -1,3 +1,14 @@
 Module._compile
 Object..js
 Module.load
+at codedTypeError (node:internal/webidl:217:15)
+at makeException (node:internal/webidl:226:10)
+at node:internal/webidl:54:11
+at node:internal/webidl:361:19
+at Object.StructuredSerializeOptions (node:internal/webidl:314:32)
+at structuredClone (node:internal/worker/js_transferable:117:40)
+at Module._compile (node:internal/modules/cjs/loader:1734:14)
+at Object..js (node:internal/modules/cjs/loader:1899:10)
+at Module.load (node:internal/modules/cjs/loader:1469:32)
+at ModuleJob.run (node:internal/modules/esm/module_job:274:25)
+at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:644:26)

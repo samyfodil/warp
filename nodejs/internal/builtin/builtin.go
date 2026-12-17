@@ -314,10 +314,39 @@ func builtinIDs() []string {
 // builtinParams are a builtin module's parameters.
 var builtinParams = []string{"exports", "require", "module", "process", "internalBinding", "primordials"}
 
-// builtinOrigin is the origin of builtin module id. Node compiles its own modules eagerly (the code
-// cache it ships is made with ScriptCompiler::kEagerCompile), so their frames show no inferred names.
+// inSnapshot are the builtin modules node 23 builds into its startup snapshot, the per-context
+// scripts and internalBinding('builtins').getCacheUsage().compiledInSnapshot. Its snapshot builder
+// compiles them with ScriptCompiler::kEagerCompile, so their functions keep no inferred name (the
+// loader's `Module._extensions['.js'] = function` shows as "Object..js"). The code cache of the rest
+// it makes compiling lazily, so theirs are what V8 infers in any script (esm/loader's
+// `onImport.tracePromise(async () => {...}, { __proto__: null, ... })` shows as
+// "onImport.tracePromise.__proto__").
+var inSnapshot = map[string]bool{
+	"internal/per_context/primordials": true, "internal/per_context/domexception": true, "internal/per_context/messageport": true,
+	"async_hooks": true, "buffer": true, "diagnostics_channel": true, "events": true, "fs": true, "internal/assert": true,
+	"internal/async_context_frame": true, "internal/async_hooks": true, "internal/blob": true, "internal/bootstrap/node": true,
+	"internal/bootstrap/realm": true, "internal/bootstrap/switches/does_own_process_state": true,
+	"internal/bootstrap/switches/is_main_thread": true, "internal/bootstrap/web/exposed-wildcard": true,
+	"internal/bootstrap/web/exposed-window-or-worker": true, "internal/buffer": true, "internal/console/constructor": true,
+	"internal/console/global": true, "internal/constants": true, "internal/dns/utils": true, "internal/encoding": true,
+	"internal/errors": true, "internal/event_target": true, "internal/events/abort_listener": true, "internal/fixed_queue": true,
+	"internal/fs/utils": true, "internal/inspector_async_hook": true, "internal/linkedlist": true,
+	"internal/modules/cjs/loader": true, "internal/modules/customization_hooks": true, "internal/modules/esm/utils": true,
+	"internal/modules/helpers": true, "internal/modules/package_json_reader": true, "internal/modules/run_main": true,
+	"internal/modules/typescript": true, "internal/net": true, "internal/options": true, "internal/perf/utils": true,
+	"internal/priority_queue": true, "internal/process/execution": true, "internal/process/per_thread": true,
+	"internal/process/permission": true, "internal/process/pre_execution": true, "internal/process/promises": true,
+	"internal/process/signal": true, "internal/process/task_queues": true, "internal/process/warning": true,
+	"internal/querystring": true, "internal/source_map/source_map_cache": true, "internal/streams/utils": true,
+	"internal/timers": true, "internal/url": true, "internal/util": true, "internal/util/debuglog": true,
+	"internal/util/inspect": true, "internal/util/inspector": true, "internal/util/types": true,
+	"internal/v8/startup_snapshot": true, "internal/validators": true, "internal/vm": true, "internal/webidl": true,
+	"internal/worker/js_transferable": true, "path": true, "querystring": true, "timers": true, "url": true, "util": true,
+}
+
+// builtinOrigin is the origin of builtin module id: compiled eagerly when node's snapshot holds it.
 func builtinOrigin(id string) js.ScriptOrigin {
-	return js.ScriptOrigin{Name: "node:" + id, EagerCompile: true}
+	return js.ScriptOrigin{Name: "node:" + id, EagerCompile: inSnapshot[id]}
 }
 
 // compileFunction is BuiltinLoader::LookupAndCompile: the function that runs builtin module id,

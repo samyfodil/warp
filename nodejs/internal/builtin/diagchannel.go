@@ -29,8 +29,11 @@ type dcMod struct {
 	channelCtor, channelProto js.Value
 	activeProto               js.Value
 	tracingCtor               js.Value
-	// neverGetter is the inactive channel's hasSubscribers getter, which js.FastTraceSync compares with.
-	neverGetter js.Value
+	// neverGetter is the inactive channel's hasSubscribers getter, which js.FastTraceSync compares with;
+	// tracingGetter the tracing channel's.
+	neverGetter, tracingGetter js.Value
+	kHasSubscribers            js.PropKey
+	kEvents                    [len(traceEvents)]js.PropKey
 	// channels maps a name to its entry's id, a SafeMap as node's is, so names compare as node's do
 	// (SameValueZero).
 	channels   js.Value
@@ -630,6 +633,7 @@ func (m *dcMod) installChannel() error {
 	if m.neverGetter, err = m.getter(proto, "hasSubscribers", never); err != nil {
 		return err
 	}
+	m.neverGetter = m.neverGetter.Keep()
 	if err := m.scopedMethod(proto, "publish", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil }); err != nil {
 		return err
 	}
@@ -744,6 +748,35 @@ func (m *dcMod) guarded(t traced, context js.Value, at guardSites, body func() (
 		}
 		return res, err
 	})
+}
+
+// traced is this.hasSubscribers for a tracing channel this, as a trace method reads it: what the
+// getters answer, told without running them where they are the tracing and inactive channels' own
+// (the check js.FastTraceSync makes), the channels data properties.
+func (m *dcMod) traced(this js.Value) (bool, error) {
+	r := m.r
+	if g, ok := r.Getter(this.Raw(), m.kHasSubscribers); ok && g.SameObject(m.tracingGetter.Raw()) {
+		inactive := true
+		for _, k := range m.kEvents {
+			ch, ok := r.DataProperty(this.Raw(), k)
+			if !ok {
+				inactive = false
+				break
+			}
+			if ch.IsNullish() {
+				continue
+			}
+			if g, ok := r.Getter(ch, m.kHasSubscribers); !ok || !g.SameObject(m.neverGetter.Raw()) {
+				inactive = false
+				break
+			}
+		}
+		if inactive {
+			return false, nil
+		}
+	}
+	has, err := m.get(this, "hasSubscribers")
+	return has.ToBoolean(), err
 }
 
 func (m *dcMod) hasSubscribers(this js.Value) (js.Value, error) {
@@ -891,6 +924,7 @@ func (m *dcMod) installTracing() error {
 	if err != nil {
 		return err
 	}
+	m.tracingGetter = tracingGetter.Keep()
 	// handlerLoop is subscribe's and unsubscribe's loop, `this[name]?.verb(handlers[name])` for each
 	// handler set: whether every call answered true.
 	handlerLoop := func(call js.FunctionCall, verb string, at handlerSites) (bool, error) {
@@ -984,7 +1018,7 @@ func (m *dcMod) installTracing() error {
 	}
 	if err := m.scopedMethod(proto, "traceSync", 1, func(call js.FunctionCall) (js.Value, error) {
 		fn, thisArg := call.Argument(0), call.Argument(2)
-		if has, err := m.get(call.This, "hasSubscribers"); err != nil || !has.ToBoolean() {
+		if has, err := m.traced(call.This); err != nil || !has {
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -1025,7 +1059,7 @@ func (m *dcMod) installTracing() error {
 	}
 	if err := m.scopedMethod(proto, "tracePromise", 1, func(call js.FunctionCall) (js.Value, error) {
 		fn, thisArg := call.Argument(0), call.Argument(2)
-		if has, err := m.get(call.This, "hasSubscribers"); err != nil || !has.ToBoolean() {
+		if has, err := m.traced(call.This); err != nil || !has {
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -1067,7 +1101,7 @@ func (m *dcMod) installTracing() error {
 		if position.IsUndefined() {
 			position = m.val(-1)
 		}
-		if has, err := m.get(call.This, "hasSubscribers"); err != nil || !has.ToBoolean() {
+		if has, err := m.traced(call.This); err != nil || !has {
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -1154,6 +1188,14 @@ func requireDiagnosticsChannel(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	m := &dcMod{r: r, entries: map[float64]*dcEntry{}, p: map[string]js.Value{}, fns: map[string]js.Value{}}
+	if m.kHasSubscribers, err = r.PropKey("hasSubscribers"); err != nil {
+		return err
+	}
+	for i, n := range traceEvents {
+		if m.kEvents[i], err = r.PropKey(n); err != nil {
+			return err
+		}
+	}
 	for _, name := range []string{"ArrayPrototypeAt", "ArrayPrototypeIndexOf", "ArrayPrototypePush", "ArrayPrototypePushApply",
 		"ArrayPrototypeSlice", "ArrayPrototypeSplice", "ObjectGetPrototypeOf", "Promise", "PromisePrototypeThen", "PromiseReject",
 		"PromiseResolve", "ReflectApply", "SafeFinalizationRegistry", "SafeMap", "SafeWeakRef"} {

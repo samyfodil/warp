@@ -29,6 +29,7 @@ type helpersMod struct {
 	module            js.Value // lazyModule's Module, once read
 	tmpdir            js.Value // lazyTmpdir's, once read
 	fileScheme, one   js.Value
+	kRequire          js.PropKey
 	debug             *builtin.Debug
 
 	startedCJS, startedESM bool
@@ -120,6 +121,9 @@ func (m *mod) helpersExports() (js.Value, error) {
 func (h *helpersMod) setup() error {
 	r := h.m.r
 	var err error
+	if h.kRequire, err = r.PropKey("require"); err != nil {
+		return err
+	}
 	if h.prim, err = builtin.Primordials(r); err != nil {
 		return err
 	}
@@ -420,7 +424,11 @@ func (h *helpersMod) makeRequireFunction(c js.FunctionCall) (js.Value, error) {
 func (h *helpersMod) require(c js.FunctionCall) (js.Value, error) {
 	var out js.Value
 	err := h.f.method("require", 135, 16, c.This, js.Value{}, func() (err error) {
-		out, err = h.method(c.Data, "require", c.Argument(0))
+		fn, err := c.Data.GetProp(h.kRequire)
+		if err != nil {
+			return err
+		}
+		out, err = h.m.r.Call(fn, c.Data, c.Argument(0))
 		return err
 	})
 	return out, err

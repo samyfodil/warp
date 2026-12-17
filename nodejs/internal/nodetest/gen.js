@@ -6,10 +6,13 @@
 // process.exit, an exit code). Each runs as its own node process, with the same print and TMP; what
 // it printed goes to <case>.node.txt, and <case>.node.err gets "exit <code>" and then its stderr,
 // with the case's directory written as $DIR (and its file URL as file://$DIR) and node's pid as $PID. Its stdin is a pipe carrying
-// <case>.stdin when that file exists, and empty otherwise.
+// <case>.stdin when that file exists, and empty otherwise. Either mode runs node on UTC (TZ), as
+// nodetest runs warp.
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+
+process.env.TZ = 'UTC';
 
 if (process.argv[2] === '--process') {
   const cp = require('child_process');

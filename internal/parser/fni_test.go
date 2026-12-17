@@ -94,6 +94,17 @@ func TestInferredNames(t *testing.T) {
 		{"shorthand-default", `({ a = [function () {}][0] } = {});`, `"a.a"`},
 		{"logical", `o.u = o.u || function () {};`, `"o.u"`},
 		{"getter", `o.g = { get x() { return function () {}; } };`, `-|-`},
+		// A function argument waits for a name until the call's end, so a later argument's object
+		// literal names it after its first property (node's `onImport.tracePromise(async () => {}, {
+		// __proto__: null, ... })`, "onImport.tracePromise.__proto__").
+		{"arg-literal", `f(function () {}, { a: 1 });`, `"f.a"`},
+		{"arg-proto", `o.t(() => {}, { __proto__: null, b: 1 });`, `"o.t.__proto__"`},
+		{"arg-nested", `o.t(() => {}, { e: { f: 1 } });`, `"o.t.e.f"`},
+		{"arg-array", `o.t(() => {}, 5, [{ d: 1 }]);`, `"o.t.d"`},
+		{"arg-computed", `o.t(() => {}, { ["g"]: 1 });`, `"o.t"`},
+		{"arg-spread", `o.t(() => {}, { ...{}, i: 1 });`, `"o.t"`},
+		{"arg-var", `var v = o.t(() => {}, { j: 1 });`, `"o.t.j"`},
+		{"arg-alone", `o.t(() => {});`, `-`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -57,7 +57,14 @@ func TestStringCursorLoopIsLinear(t *testing.T) {
 			}
 			return best
 		}
-		small, large := cost(1<<14), cost(1<<16)
+		// A busy machine can slow one measurement past the bar; a walk from the start misses it on
+		// every one.
+		var small, large time.Duration
+		for range 3 {
+			if small, large = cost(1<<14), cost(1<<16); large <= 8*small {
+				break
+			}
+		}
 		if large > 8*small {
 			t.Errorf("native %v: %d units took %v, %d took %v", len(opts) > 0, 1<<14, small, 1<<16, large)
 		}

@@ -1,0 +1,1202 @@
+keys AbortError aggregateTwoErrors NodeAggregateError codes ConnResetException DNSException determineSpecificType E ErrnoException ExceptionWithHostPort fatalExceptionStackEnhancers formatList genericNodeError getMessage hideInternalStackFrames hideStackFrames inspectWithNoCustomRetry isErrorStackTraceLimitWritable isStackOverflowError kEnhanceStackBeforeInspector kIsNodeError defaultPrepareStackTrace setInternalPrepareStackTrace overrideStackTrace prepareStackTraceCallback ErrorPrepareStackTrace setArrowMessage SystemError uvErrmapGet UVException UVExceptionWithHostPort
+AbortError function 'AbortError' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value="AbortError",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=false,enumerable=false,configurable=false}
+  prototype constructor{value=fn:AbortError,writable=true,enumerable=false,configurable=true}
+  extends Error Error
+aggregateTwoErrors function 'aggregateTwoErrors' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value="aggregateTwoErrors",writable=false,enumerable=false,configurable=true}
+NodeAggregateError function 'NodeAggregateError' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value="NodeAggregateError",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=false,enumerable=false,configurable=false}
+  prototype constructor{get=fn:get constructor,set=undefined,enumerable=false,configurable=true} Symbol(kIsNodeError){get=fn:get [kIsNodeError],set=undefined,enumerable=false,configurable=true}
+  extends AggregateError AggregateError
+codes object  value=object,writable=true,enumerable=true,configurable=true
+ConnResetException function 'ConnResetException' 1 | length{value=1,writable=false,enumerable=false,configurable=true} name{value="ConnResetException",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=false,enumerable=false,configurable=false}
+  prototype constructor{get=fn:get constructor,set=undefined,enumerable=false,configurable=true}
+  extends Error Error
+DNSException function 'DNSException' 3 | length{value=3,writable=false,enumerable=false,configurable=true} name{value="DNSException",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=false,enumerable=false,configurable=false}
+  prototype constructor{get=fn:get constructor,set=undefined,enumerable=false,configurable=true}
+  extends Error Error
+determineSpecificType function 'determineSpecificType' 1 | length{value=1,writable=false,enumerable=false,configurable=true} name{value="determineSpecificType",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:determineSpecificType,writable=true,enumerable=false,configurable=true}
+  extends Object Function
+E function 'E' 3 | length{value=3,writable=false,enumerable=false,configurable=true} name{value="E",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:E,writable=true,enumerable=false,configurable=true}
+  extends Object Function
+ErrnoException function 'ErrnoException' 3 | length{value=3,writable=false,enumerable=false,configurable=true} name{value="ErrnoException",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=false,enumerable=false,configurable=false}
+  prototype constructor{get=fn:get constructor,set=undefined,enumerable=false,configurable=true}
+  extends Error Error
+ExceptionWithHostPort function 'ExceptionWithHostPort' 5 | length{value=5,writable=false,enumerable=false,configurable=true} name{value="ExceptionWithHostPort",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=false,enumerable=false,configurable=false}
+  prototype constructor{get=fn:get constructor,set=undefined,enumerable=false,configurable=true}
+  extends Error Error
+fatalExceptionStackEnhancers object object value=object,writable=true,enumerable=true,configurable=true
+formatList function 'formatList' 1 | length{value=1,writable=false,enumerable=false,configurable=true} name{value="formatList",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:formatList,writable=true,enumerable=false,configurable=true}
+  extends Object Function
+genericNodeError function 'wrappedFn' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value="wrappedFn",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:genericNodeError,writable=true,enumerable=true,configurable=true}
+  prototype constructor{value=fn:wrappedFn,writable=true,enumerable=false,configurable=true}
+  extends Object Function
+getMessage function 'getMessage' 3 | length{value=3,writable=false,enumerable=false,configurable=true} name{value="getMessage",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:getMessage,writable=true,enumerable=false,configurable=true}
+  extends Object Function
+hideInternalStackFrames function 'hideInternalStackFrames' 1 | length{value=1,writable=false,enumerable=false,configurable=true} name{value="hideInternalStackFrames",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:hideInternalStackFrames,writable=true,enumerable=false,configurable=true}
+  extends Object Function
+hideStackFrames function 'hideStackFrames' 1 | length{value=1,writable=false,enumerable=false,configurable=true} name{value="hideStackFrames",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:hideStackFrames,writable=true,enumerable=false,configurable=true}
+  extends Object Function
+inspectWithNoCustomRetry function 'inspectWithNoCustomRetry' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value="inspectWithNoCustomRetry",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:inspectWithNoCustomRetry,writable=true,enumerable=false,configurable=true}
+  extends Object Function
+isErrorStackTraceLimitWritable function 'isErrorStackTraceLimitWritable' 0 | length{value=0,writable=false,enumerable=false,configurable=true} name{value="isErrorStackTraceLimitWritable",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:isErrorStackTraceLimitWritable,writable=true,enumerable=false,configurable=true}
+  extends Object Function
+isStackOverflowError function 'isStackOverflowError' 1 | length{value=1,writable=false,enumerable=false,configurable=true} name{value="isStackOverflowError",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:isStackOverflowError,writable=true,enumerable=false,configurable=true}
+  extends Object Function
+kEnhanceStackBeforeInspector symbol Symbol(kEnhanceStackBeforeInspector) value=Symbol(kEnhanceStackBeforeInspector),writable=true,enumerable=true,configurable=true
+kIsNodeError symbol Symbol(kIsNodeError) value=Symbol(kIsNodeError),writable=true,enumerable=true,configurable=true
+defaultPrepareStackTrace function 'defaultPrepareStackTrace' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value="defaultPrepareStackTrace",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:defaultPrepareStackTrace,writable=true,enumerable=false,configurable=true}
+  extends Object Function
+setInternalPrepareStackTrace function 'setInternalPrepareStackTrace' 1 | length{value=1,writable=false,enumerable=false,configurable=true} name{value="setInternalPrepareStackTrace",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:setInternalPrepareStackTrace,writable=true,enumerable=false,configurable=true}
+  extends Object Function
+overrideStackTrace object object value=object,writable=true,enumerable=true,configurable=true
+prepareStackTraceCallback function 'prepareStackTraceCallback' 3 | length{value=3,writable=false,enumerable=false,configurable=true} name{value="prepareStackTraceCallback",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:prepareStackTraceCallback,writable=true,enumerable=false,configurable=true}
+  extends Object Function
+ErrorPrepareStackTrace function 'ErrorPrepareStackTrace' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value="ErrorPrepareStackTrace",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:ErrorPrepareStackTrace,writable=true,enumerable=false,configurable=true}
+  extends Object Function
+setArrowMessage function 'setArrowMessage' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value="setArrowMessage",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:setArrowMessage,writable=true,enumerable=false,configurable=true}
+  extends Object Function
+SystemError function 'SystemError' 2 | length{value=2,writable=false,enumerable=false,configurable=true} name{value="SystemError",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=false,enumerable=false,configurable=false}
+  prototype constructor{value=fn:SystemError,writable=true,enumerable=false,configurable=true} toString{value=fn:toString,writable=true,enumerable=false,configurable=true} Symbol(nodejs.util.inspect.custom){value=fn:[nodejs.util.inspect.custom],writable=true,enumerable=false,configurable=true}
+  extends Error Error
+uvErrmapGet function 'uvErrmapGet' 1 | length{value=1,writable=false,enumerable=false,configurable=true} name{value="uvErrmapGet",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false}
+  prototype constructor{value=fn:uvErrmapGet,writable=true,enumerable=false,configurable=true}
+  extends Object Function
+UVException function 'UVException' 1 | length{value=1,writable=false,enumerable=false,configurable=true} name{value="UVException",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=false,enumerable=false,configurable=false}
+  prototype constructor{get=fn:get constructor,set=undefined,enumerable=false,configurable=true}
+  extends Error Error
+UVExceptionWithHostPort function 'UVExceptionWithHostPort' 4 | length{value=4,writable=false,enumerable=false,configurable=true} name{value="UVExceptionWithHostPort",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=false,enumerable=false,configurable=false}
+  prototype constructor{get=fn:get constructor,set=undefined,enumerable=false,configurable=true}
+  extends Error Error
+codes true 284
+kIsNodeError Symbol(kIsNodeError) kEnhanceStackBeforeInspector Symbol(kEnhanceStackBeforeInspector)
+fatalExceptionStackEnhancers beforeInspector{value=fn:beforeInspector,writable=true,enumerable=true,configurable=true} afterInspector{value=fn:afterInspector,writable=true,enumerable=true,configurable=true}
+ERR_ACCESS_DENIED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_AMBIGUOUS_ARGUMENT function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_ARG_NOT_ITERABLE function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_ASSERTION function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_ASYNC_CALLBACK function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_ASYNC_TYPE function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_BROTLI_INVALID_PARAM function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_BUFFER_OUT_OF_BOUNDS function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_BUFFER_TOO_LARGE function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CANNOT_WATCH_SIGINT function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CHILD_CLOSED_BEFORE_REPLY function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CHILD_PROCESS_IPC_REQUIRED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CHILD_PROCESS_STDIO_MAXBUFFER function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CONSOLE_WRITABLE_STREAM function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CONTEXT_NOT_INITIALIZED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CRYPTO_CUSTOM_ENGINE_NOT_SUPPORTED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CRYPTO_ECDH_INVALID_FORMAT function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CRYPTO_ENGINE_UNKNOWN function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CRYPTO_FIPS_FORCED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CRYPTO_FIPS_UNAVAILABLE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CRYPTO_HASH_FINALIZED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CRYPTO_HASH_UPDATE_FAILED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CRYPTO_INCOMPATIBLE_KEY function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CRYPTO_INVALID_DIGEST function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CRYPTO_INVALID_JWK function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CRYPTO_INVALID_STATE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CRYPTO_PBKDF2_ERROR function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CRYPTO_SCRYPT_NOT_SUPPORTED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_CRYPTO_SIGN_KEY_REQUIRED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_DEBUGGER_ERROR function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_DEBUGGER_STARTUP_ERROR function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_DIR_CLOSED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_DIR_CONCURRENT_OPERATION function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_DNS_SET_SERVERS_FAILED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_DOMAIN_CALLBACK_NOT_AVAILABLE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_DOMAIN_CANNOT_SET_UNCAUGHT_EXCEPTION_CAPTURE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_DUPLICATE_STARTUP_SNAPSHOT_MAIN_FUNCTION function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_ENCODING_INVALID_ENCODED_DATA function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_ENCODING_NOT_SUPPORTED function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_EVAL_ESM_CANNOT_PRINT function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_EVENT_RECURSION function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_FALSY_VALUE_REJECTION function 'NodeError' 0 base Error | HideStackFramesError | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/ HideStackFramesError=fn:HideStackFramesError/wec
+   HideStackFramesError function 'HideStackFramesError' 0 base NodeError true | constructor=get:get constructor/c
+ERR_FEATURE_UNAVAILABLE_ON_PLATFORM function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_FS_CP_DIR_TO_NON_DIR function 'NodeError' 1 base SystemError |  | constructor=fn:NodeError/wc | length=number/c name=string/c prototype=object/
+ERR_FS_CP_EEXIST function 'NodeError' 1 base SystemError |  | constructor=fn:NodeError/wc | length=number/c name=string/c prototype=object/
+ERR_FS_CP_EINVAL function 'NodeError' 1 base SystemError |  | constructor=fn:NodeError/wc | length=number/c name=string/c prototype=object/
+ERR_FS_CP_FIFO_PIPE function 'NodeError' 1 base SystemError |  | constructor=fn:NodeError/wc | length=number/c name=string/c prototype=object/
+ERR_FS_CP_NON_DIR_TO_DIR function 'NodeError' 1 base SystemError |  | constructor=fn:NodeError/wc | length=number/c name=string/c prototype=object/
+ERR_FS_CP_SOCKET function 'NodeError' 1 base SystemError |  | constructor=fn:NodeError/wc | length=number/c name=string/c prototype=object/
+ERR_FS_CP_SYMLINK_TO_SUBDIRECTORY function 'NodeError' 1 base SystemError |  | constructor=fn:NodeError/wc | length=number/c name=string/c prototype=object/
+ERR_FS_CP_UNKNOWN function 'NodeError' 1 base SystemError |  | constructor=fn:NodeError/wc | length=number/c name=string/c prototype=object/
+ERR_FS_EISDIR function 'NodeError' 1 base SystemError | HideStackFramesError | constructor=fn:NodeError/wc | length=number/c name=string/c prototype=object/ HideStackFramesError=fn:HideStackFramesError/wec
+   HideStackFramesError function 'HideStackFramesError' 0 base NodeError true | constructor=get:get constructor/c
+ERR_FS_FILE_TOO_LARGE function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_ALTSVC_INVALID_ORIGIN function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_ALTSVC_LENGTH function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_CONNECT_AUTHORITY function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_CONNECT_PATH function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_CONNECT_SCHEME function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_GOAWAY_SESSION function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_HEADERS_AFTER_RESPOND function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_HEADERS_SENT function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_HEADER_SINGLE_VALUE function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_INFO_STATUS_NOT_ALLOWED function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_INVALID_CONNECTION_HEADERS function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_INVALID_HEADER_VALUE function 'NodeError' 0 base TypeError | HideStackFramesError | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/ HideStackFramesError=fn:HideStackFramesError/wec
+   HideStackFramesError function 'HideStackFramesError' 0 base NodeError true | constructor=get:get constructor/c
+ERR_HTTP2_INVALID_INFO_STATUS function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_INVALID_ORIGIN function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_INVALID_PACKED_SETTINGS_LENGTH function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_INVALID_PSEUDOHEADER function 'NodeError' 0 base TypeError | HideStackFramesError | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/ HideStackFramesError=fn:HideStackFramesError/wec
+   HideStackFramesError function 'HideStackFramesError' 0 base NodeError true | constructor=get:get constructor/c
+ERR_HTTP2_INVALID_SESSION function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_INVALID_SETTING_VALUE function 'NodeError' 0 base TypeError | RangeError,HideStackFramesError | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/ RangeError=fn:NodeError/wec HideStackFramesError=fn:HideStackFramesError/wec
+   RangeError function 'NodeError' 0 base RangeError false | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c
+   HideStackFramesError function 'HideStackFramesError' 0 base NodeError true | constructor=get:get constructor/c
+ERR_HTTP2_INVALID_STREAM function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_MAX_PENDING_SETTINGS_ACK function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_NESTED_PUSH function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_NO_MEM function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_NO_SOCKET_MANIPULATION function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_ORIGIN_LENGTH function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_OUT_OF_STREAMS function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_PAYLOAD_FORBIDDEN function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_PING_CANCEL function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_PING_LENGTH function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_PSEUDOHEADER_NOT_ALLOWED function 'NodeError' 0 base TypeError | HideStackFramesError | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/ HideStackFramesError=fn:HideStackFramesError/wec
+   HideStackFramesError function 'HideStackFramesError' 0 base NodeError true | constructor=get:get constructor/c
+ERR_HTTP2_PUSH_DISABLED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_SEND_FILE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_SEND_FILE_NOSEEK function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_SESSION_ERROR function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_SETTINGS_CANCEL function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_SOCKET_BOUND function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_SOCKET_UNBOUND function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_STATUS_101 function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_STATUS_INVALID function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_STREAM_CANCEL function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_STREAM_ERROR function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_STREAM_SELF_DEPENDENCY function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_TOO_MANY_CUSTOM_SETTINGS function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_TOO_MANY_INVALID_FRAMES function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_TRAILERS_ALREADY_SENT function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_TRAILERS_NOT_READY function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP2_UNSUPPORTED_PROTOCOL function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP_BODY_NOT_ALLOWED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP_CONTENT_LENGTH_MISMATCH function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP_HEADERS_SENT function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP_INVALID_HEADER_VALUE function 'NodeError' 0 base TypeError | HideStackFramesError | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/ HideStackFramesError=fn:HideStackFramesError/wec
+   HideStackFramesError function 'HideStackFramesError' 0 base NodeError true | constructor=get:get constructor/c
+ERR_HTTP_INVALID_STATUS_CODE function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP_REQUEST_TIMEOUT function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP_SOCKET_ASSIGNED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP_SOCKET_ENCODING function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_HTTP_TRAILER_INVALID function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_ILLEGAL_CONSTRUCTOR function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_IMPORT_ATTRIBUTE_MISSING function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_IMPORT_ATTRIBUTE_TYPE_INCOMPATIBLE function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_IMPORT_ATTRIBUTE_UNSUPPORTED function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INCOMPATIBLE_OPTION_PAIR function 'NodeError' 0 base TypeError | HideStackFramesError | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/ HideStackFramesError=fn:HideStackFramesError/wec
+   HideStackFramesError function 'HideStackFramesError' 0 base NodeError true | constructor=get:get constructor/c
+ERR_INPUT_TYPE_NOT_ALLOWED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INSPECTOR_ALREADY_ACTIVATED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INSPECTOR_ALREADY_CONNECTED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INSPECTOR_CLOSED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INSPECTOR_COMMAND function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INSPECTOR_NOT_ACTIVE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INSPECTOR_NOT_AVAILABLE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INSPECTOR_NOT_CONNECTED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INSPECTOR_NOT_WORKER function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INTERNAL_ASSERTION function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_ADDRESS_FAMILY function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_ARG_TYPE function 'NodeError' 0 base TypeError | HideStackFramesError | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/ HideStackFramesError=fn:HideStackFramesError/wec
+   HideStackFramesError function 'HideStackFramesError' 0 base NodeError true | constructor=get:get constructor/c
+ERR_INVALID_ARG_VALUE function 'NodeError' 0 base TypeError | RangeError,HideStackFramesError | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/ RangeError=fn:NodeError/wec HideStackFramesError=fn:HideStackFramesError/wec
+   RangeError function 'NodeError' 0 base RangeError false | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c
+   HideStackFramesError function 'HideStackFramesError' 0 base NodeError true | constructor=get:get constructor/c
+ERR_INVALID_ASYNC_ID function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_BUFFER_SIZE function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_CHAR function 'NodeError' 0 base TypeError | HideStackFramesError | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/ HideStackFramesError=fn:HideStackFramesError/wec
+   HideStackFramesError function 'HideStackFramesError' 0 base NodeError true | constructor=get:get constructor/c
+ERR_INVALID_CURSOR_POS function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_FD function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_FD_TYPE function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_FILE_URL_HOST function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_FILE_URL_PATH function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_HANDLE_TYPE function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_HTTP_TOKEN function 'NodeError' 0 base TypeError | HideStackFramesError | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/ HideStackFramesError=fn:HideStackFramesError/wec
+   HideStackFramesError function 'HideStackFramesError' 0 base NodeError true | constructor=get:get constructor/c
+ERR_INVALID_IP_ADDRESS function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_MIME_SYNTAX function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_MODULE_SPECIFIER function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_PACKAGE_CONFIG function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_PACKAGE_TARGET function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_PROTOCOL function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_REPL_EVAL_CONFIG function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_REPL_INPUT function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_RETURN_PROPERTY function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_RETURN_PROPERTY_VALUE function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_RETURN_VALUE function 'NodeError' 0 base TypeError | RangeError | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/ RangeError=fn:NodeError/wec
+   RangeError function 'NodeError' 0 base RangeError false | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c
+ERR_INVALID_STATE function 'NodeError' 0 base Error | TypeError,RangeError | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/ TypeError=fn:NodeError/wec RangeError=fn:NodeError/wec
+   TypeError function 'NodeError' 0 base TypeError false | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c
+   RangeError function 'NodeError' 0 base RangeError false | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c
+ERR_INVALID_SYNC_FORK_INPUT function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_THIS function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_TUPLE function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_TYPESCRIPT_SYNTAX function 'NodeError' 0 base SyntaxError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_URI function 'NodeError' 0 base URIError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_URL function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_INVALID_URL_SCHEME function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_IPC_CHANNEL_CLOSED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_IPC_DISCONNECTED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_IPC_ONE_PIPE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_IPC_SYNC_FORK function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_IP_BLOCKED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_LOADER_CHAIN_INCOMPLETE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_METHOD_NOT_IMPLEMENTED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_MISSING_ARGS function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_MISSING_OPTION function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_MODULE_NOT_FOUND function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_MULTIPLE_CALLBACK function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_NAPI_CONS_FUNCTION function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_NAPI_INVALID_DATAVIEW_ARGS function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_NAPI_INVALID_TYPEDARRAY_ALIGNMENT function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_NAPI_INVALID_TYPEDARRAY_LENGTH function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_NOT_BUILDING_SNAPSHOT function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_NOT_IN_SINGLE_EXECUTABLE_APPLICATION function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_NOT_SUPPORTED_IN_SNAPSHOT function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_NO_CRYPTO function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_NO_ICU function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_NO_TYPESCRIPT function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_OPERATION_FAILED function 'NodeError' 0 base Error | TypeError | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/ TypeError=fn:NodeError/wec
+   TypeError function 'NodeError' 0 base TypeError false | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c
+ERR_OUT_OF_RANGE function 'NodeError' 0 base RangeError | HideStackFramesError | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/ HideStackFramesError=fn:HideStackFramesError/wec
+   HideStackFramesError function 'HideStackFramesError' 0 base NodeError true | constructor=get:get constructor/c
+ERR_PACKAGE_IMPORT_NOT_DEFINED function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_PACKAGE_PATH_NOT_EXPORTED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_PARSE_ARGS_INVALID_OPTION_VALUE function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_PARSE_ARGS_UNKNOWN_OPTION function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_PERFORMANCE_INVALID_TIMESTAMP function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_PERFORMANCE_MEASURE_INVALID_OPTIONS function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_QUIC_APPLICATION_ERROR function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_QUIC_CONNECTION_FAILED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_QUIC_ENDPOINT_CLOSED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_QUIC_OPEN_STREAM_FAILED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_QUIC_TRANSPORT_ERROR function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_QUIC_VERSION_NEGOTIATION_ERROR function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_REQUIRE_ASYNC_MODULE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_REQUIRE_CYCLE_MODULE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_REQUIRE_ESM function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SCRIPT_EXECUTION_INTERRUPTED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SERVER_ALREADY_LISTEN function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SERVER_NOT_RUNNING function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SINGLE_EXECUTABLE_APPLICATION_ASSET_NOT_FOUND function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SOCKET_ALREADY_BOUND function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SOCKET_BAD_BUFFER_SIZE function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SOCKET_BAD_PORT function 'NodeError' 0 base RangeError | HideStackFramesError | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/ HideStackFramesError=fn:HideStackFramesError/wec
+   HideStackFramesError function 'HideStackFramesError' 0 base NodeError true | constructor=get:get constructor/c
+ERR_SOCKET_BAD_TYPE function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SOCKET_BUFFER_SIZE function 'NodeError' 1 base SystemError |  | constructor=fn:NodeError/wc | length=number/c name=string/c prototype=object/
+ERR_SOCKET_CLOSED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SOCKET_CLOSED_BEFORE_CONNECTION function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SOCKET_CONNECTION_TIMEOUT function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SOCKET_DGRAM_IS_CONNECTED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SOCKET_DGRAM_NOT_CONNECTED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SOCKET_DGRAM_NOT_RUNNING function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SOURCE_MAP_CORRUPT function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SOURCE_MAP_MISSING_SOURCE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SRI_PARSE function 'NodeError' 0 base SyntaxError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_STREAM_ALREADY_FINISHED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_STREAM_CANNOT_PIPE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_STREAM_DESTROYED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_STREAM_NULL_VALUES function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_STREAM_PREMATURE_CLOSE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_STREAM_PUSH_AFTER_EOF function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_STREAM_UNABLE_TO_PIPE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_STREAM_UNSHIFT_AFTER_END_EVENT function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_STREAM_WRAP function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_STREAM_WRITE_AFTER_END function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SYNTHETIC function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_SYSTEM_ERROR function 'NodeError' 1 base SystemError | HideStackFramesError | constructor=fn:NodeError/wc | length=number/c name=string/c prototype=object/ HideStackFramesError=fn:HideStackFramesError/wec
+   HideStackFramesError function 'HideStackFramesError' 0 base NodeError true | constructor=get:get constructor/c
+ERR_TEST_FAILURE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_TLS_ALPN_CALLBACK_INVALID_RESULT function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_TLS_ALPN_CALLBACK_WITH_PROTOCOLS function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_TLS_CERT_ALTNAME_FORMAT function 'NodeError' 0 base SyntaxError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_TLS_CERT_ALTNAME_INVALID function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_TLS_DH_PARAM_SIZE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_TLS_HANDSHAKE_TIMEOUT function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_TLS_INVALID_CONTEXT function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_TLS_INVALID_PROTOCOL_VERSION function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_TLS_INVALID_STATE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_TLS_PROTOCOL_VERSION_CONFLICT function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_TLS_RENEGOTIATION_DISABLED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_TLS_REQUIRED_SERVER_NAME function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_TLS_SESSION_ATTACK function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_TLS_SNI_FROM_SERVER function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_TRACE_EVENTS_CATEGORY_REQUIRED function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_TRACE_EVENTS_UNAVAILABLE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_TTY_INIT_FAILED function 'NodeError' 1 base SystemError |  | constructor=fn:NodeError/wc | length=number/c name=string/c prototype=object/
+ERR_UNAVAILABLE_DURING_EXIT function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_UNCAUGHT_EXCEPTION_CAPTURE_ALREADY_SET function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_UNESCAPED_CHARACTERS function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_UNHANDLED_ERROR function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_UNKNOWN_BUILTIN_MODULE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_UNKNOWN_CREDENTIAL function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_UNKNOWN_ENCODING function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_UNKNOWN_FILE_EXTENSION function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_UNKNOWN_MODULE_FORMAT function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_UNKNOWN_SIGNAL function 'NodeError' 0 base TypeError | HideStackFramesError | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/ HideStackFramesError=fn:HideStackFramesError/wec
+   HideStackFramesError function 'HideStackFramesError' 0 base NodeError true | constructor=get:get constructor/c
+ERR_UNSUPPORTED_DIR_IMPORT function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_UNSUPPORTED_ESM_URL_SCHEME function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_UNSUPPORTED_RESOLVE_REQUEST function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX function 'NodeError' 0 base SyntaxError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_USE_AFTER_CLOSE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_VALID_PERFORMANCE_ENTRY_TYPE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING_FLAG function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_VM_MODULE_ALREADY_LINKED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_VM_MODULE_CANNOT_CREATE_CACHED_DATA function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_VM_MODULE_DIFFERENT_CONTEXT function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_VM_MODULE_LINK_FAILURE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_VM_MODULE_NOT_MODULE function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_VM_MODULE_STATUS function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_WASI_ALREADY_STARTED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_WEBASSEMBLY_RESPONSE function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_WORKER_INIT_FAILED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_WORKER_INVALID_EXEC_ARGV function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_WORKER_MESSAGING_ERRORED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_WORKER_MESSAGING_FAILED function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_WORKER_MESSAGING_SAME_THREAD function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_WORKER_MESSAGING_TIMEOUT function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_WORKER_NOT_RUNNING function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_WORKER_OUT_OF_MEMORY function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_WORKER_PATH function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_WORKER_UNSERIALIZABLE_ERROR function 'NodeError' 0 base Error |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_WORKER_UNSUPPORTED_OPERATION function 'NodeError' 0 base TypeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+ERR_ZSTD_INVALID_PARAM function 'NodeError' 0 base RangeError |  | constructor=get:get constructor/c toString=fn:toString/wc @kIsNodeError=get:get [kIsNodeError]/c | length=number/c name=string/c prototype=object/
+instanceof true true true true
+kIsNodeError true true true
+ownKeys stack,code,message
+toString TypeError [ERR_INVALID_ARG_TYPE]: The "a" argument must be of type string. Received type number (1) N [ERR_INVALID_ARG_TYPE]: m
+stack TypeError [ERR_INVALID_ARG_TYPE]: The "a" argument must be of type string. Received type number (1) TypeError ERR_INVALID_ARG_TYPE
+hide true false stack,code,message 1 TypeError [ERR_INVALID_ARG_TYPE]: The "a" argument must be of type string. Received type number (1)
+hide unwritable limit 4 3
+subclass true false TypeError [ERR_INVALID_ARG_TYPE]: The "a" argument must be of type string. Received type number (1) ERR_INVALID_ARG_TYPE
+changed Renamed [ERR_INVALID_ARG_TYPE]: changed TypeError [ERR_INVALID_ARG_TYPE]: The "a" argument must be of type string. Received type number (1)
+frames maker
+e.E function 'E' 3
+UVException Error: ENOENT: msg, open '/a' -> '/b' | Error Error | message=(hidden) errno=-2 syscall="open" code="ENOENT" path="/a" dest="/b" | errno,syscall,code,path,dest
+UVException nopath Error: EACCES: permission denied, read | Error Error | message=(hidden) errno=-13 syscall="read" code="EACCES" | errno,syscall,code
+UVException unknown Error: UNKNOWN: unknown error, x | Error Error | message=(hidden) errno=-99999 syscall="x" code="UNKNOWN" | errno,syscall,code
+UVExceptionWithHostPort Error: connect UNKNOWN: unknown error 127.0.0.1:80 | Error Error | message=(hidden) code="UNKNOWN" errno=-111 syscall="connect" address="127.0.0.1" port=80 | code,errno,syscall,address,port
+UVExceptionWithHostPort noport Error: connect UNKNOWN: unknown error ::1 | Error Error | message=(hidden) code="UNKNOWN" errno=-111 syscall="connect" address="::1" | code,errno,syscall,address
+ErrnoException Error: open ENOENT orig | Error Error | message=(hidden) errno=-2 code="ENOENT" syscall="open" | errno,code,syscall
+ErrnoException noorig Error: bind Unknown system error -98 | Error Error | message=(hidden) errno=-98 code="Unknown system error -98" syscall="bind" | errno,code,syscall
+ExceptionWithHostPort Error: listen Unknown system error -98 0.0.0.0:8080 - Local (more) | Error Error | message=(hidden) errno=-98 code="Unknown system error -98" syscall="listen" address="0.0.0.0" port=8080 | errno,code,syscall,address,port
+ExceptionWithHostPort noport Error: listen Unknown system error -98 0.0.0.0 | Error Error | message=(hidden) errno=-98 code="Unknown system error -98" syscall="listen" address="0.0.0.0" | errno,code,syscall,address
+DNSException Error: getaddrinfo ENOTFOUND nohost.invalid | Error Error | message=(hidden) errno=undefined code="ENOTFOUND" syscall="getaddrinfo" hostname="nohost.invalid" | errno,code,syscall,hostname
+DNSException number Error: getaddrinfo ENOTFOUND h | Error Error | message=(hidden) errno=-3008 code="ENOTFOUND" syscall="getaddrinfo" hostname="h" | errno,code,syscall,hostname
+DNSException nohost Error: queryA ETIMEOUT | Error Error | message=(hidden) errno=undefined code="ETIMEOUT" syscall="queryA" | errno,code,syscall
+ConnResetException Error: socket hang up | Error Error | message=(hidden) code="ECONNRESET" | code
+AbortError AbortError: The operation was aborted | AbortError AbortError | message=(hidden) code="ABORT_ERR" name="AbortError" | code,name
+AbortError opts AbortError: stop | AbortError AbortError | message=(hidden) cause="why"(hidden) code="ABORT_ERR" name="AbortError" | code,name
+AbortError bad opts throws TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received type number (1) | ERR_INVALID_ARG_TYPE
+NodeAggregateError AggregateError [undefined]: all | AggregateError AggregateError | message=(hidden) errors=[object,object](hidden) code=undefined | code
+aggregateTwoErrors AggregateError: outer | AggregateError AggregateError | message=(hidden) errors=[object,object](hidden) code=undefined | code
+aggregateTwoErrors same Error: one | Error Error | message=(hidden) | 
+aggregateTwoErrors no inner Error: outer | Error Error | message=(hidden) | 
+aggregateTwoErrors no outer Error: inner | Error Error | message=(hidden) | 
+aggregateTwoErrors agg AggregateError: outer | AggregateError AggregateError | message=(hidden) errors=[object,object](hidden) | 
+genericNodeError Error: gen | Error Error | message=(hidden) code="C" extra=1 | code,extra
+SystemError SystemError [ERR_SYSTEM_ERROR]: A system error occurred: call returned ESOME (went wrong) /p => /d | NodeError NodeError | code="ERR_SYSTEM_ERROR" name="SystemError"(hidden) message=(hidden) info=object errno=get:function/set:function syscall=get:function/set:function path=get:function/set:function dest=get:function/set:function Symbol(kIsNodeError)=true(hidden) | code,info,errno,syscall,path,dest
+SystemError tty SystemError [ERR_TTY_INIT_FAILED]: TTY initialization failed: uv_tty_init returned EBADF (bad fd) | NodeError NodeError | code="ERR_TTY_INIT_FAILED" name="SystemError"(hidden) message=(hidden) info=object errno=get:function/set:function syscall=get:function/set:function Symbol(kIsNodeError)=true(hidden) | code,info,errno,syscall
+SystemError accessors -9 uv_tty_init undefined object
+SystemError set 7 s2 7 s2
+SystemError path /x /y false
+SystemError path set p2 true
+SystemError inspect SystemError [ERR_SYSTEM_ERROR]: A system error occurred: s returned E (m) /x => /y /   code: 'ERR_SYSTEM_ERROR', /   info: { /     code: 'E', /     message: 'm', /     syscall: 's', /     path: [Buffer [Uint8Array]], /     dest: '/y' /   }, /   errno: [Getter/Setter: undefined], /   syscall: [Getter/Setter: 's'], /   path: [Getter/Setter: 'p2'], /   dest: [Getter/Setter: '/y'] / }
+SystemError toString SystemError [ERR_SYSTEM_ERROR]: A system error occurred: s returned E (m) /x => /y code,info,errno,syscall,path,dest
+determineSpecificType undefined ok "undefined"
+determineSpecificType object ok "null"
+determineSpecificType boolean ok "type boolean (true)"
+determineSpecificType number ok "type number (1)"
+determineSpecificType number ok "type number (-0)"
+determineSpecificType bigint ok "type bigint (1n)"
+determineSpecificType string ok "type string ('short')"
+determineSpecificType string ok "type string ('xxxxxxxxxxxxxxxxxxxxxxxxx...')"
+determineSpecificType symbol ok "type symbol (Symbol(s))"
+determineSpecificType function ok "function named"
+determineSpecificType function ok "function "
+determineSpecificType function ok "function K"
+determineSpecificType object ok "an instance of Object"
+determineSpecificType object ok "an instance of Array"
+determineSpecificType object ok "an instance of Map"
+determineSpecificType object ok "[Object: null prototype] {}"
+determineSpecificType object ok "an instance of Foo"
+determineSpecificType object throws TypeError: Cannot use 'in' operator to search for 'name' in x | undefined
+determineSpecificType object ok "an instance of Error"
+determineSpecificType number ok "type number (NaN)"
+determineSpecificType number ok "type number (Infinity)"
+formatList 0 undefined ok ""
+formatList 1 undefined ok "a"
+formatList 2 undefined ok "a and b"
+formatList 3 undefined ok "a, b, and c"
+formatList 3 or ok "a, b, or c"
+formatList 2 or ok "a or b"
+getMessage ok "The \"a\" argument must be of type string. Received type number (1)"
+getMessage str ok "The m method is not implemented"
+uvErrmapGet ok [ 'ENOENT', 'no such file or directory' ]
+uvErrmapGet none ok undefined
+isErrorStackTraceLimitWritable ok true
+isStackOverflowError ok false
+isStackOverflowError real ok true
+inspectWithNoCustomRetry ok "{\n  a: 1,\n  [Symbol(nodejs.util.inspect.custom)]: [Function: [nodejs.util.inspect.custom]]\n}"
+inspectWithNoCustomRetry ok ok "{ a: [ 1, 2 ] }"
+hideStackFrames function 'wrappedFn' 0 length{value=0,writable=false,enumerable=false,configurable=true} name{value="wrappedFn",writable=false,enumerable=false,configurable=true} prototype{value=object,writable=true,enumerable=false,configurable=false} withoutStackTrace{value=fn:inner,writable=true,enumerable=true,configurable=true} function inner
+hideStackFrames call ok [String: 't']
+hideStackFrames throws throws Error: in | undefined
+setArrowMessage stack,message
+hideInternalStackFrames ok undefined
+defaultPrepareStackTrace ok "Error: d"
+defaultPrepareStackTrace frames ok "TypeError: d\n    at f (a.js:1:2)\n    at g (b.js:3:4)"
+defaultPrepareStackTrace node ok "TypeError [ERR_INVALID_ARG_TYPE]: The \"a\" argument must be of type string. Received type number (1)\n    at f (a.js:1:2)"
+ErrorPrepareStackTrace ok "RangeError: r\n    at h (c.js:5:6)"
+overrideStackTrace ok "function"
+fatal before ok [ 'string', 'Error: b' ]
+fatal after ok "Error: a"
+E new code ok [ 'NodeError', 'RangeError', 'fixture m', 'RangeError' ]
+s toString Object.toString | String | formatWithOptionsInternal (node:internal/util/inspect:2274:27) | format (node:internal/util/inspect:2223:10) | new NodeError (node:internal/errors:506:17) | <anonymous>
+format %s ok Error [ERR_ASSERTION]: str | <anonymous>
+a toString Object.toString | String | formatWithOptionsInternal (node:internal/util/inspect:2274:27) | format (node:internal/util/inspect:2223:10) | new NodeError (node:internal/errors:506:17) | <anonymous>
+b toString Object.toString | String | formatWithOptionsInternal (node:internal/util/inspect:2274:27) | format (node:internal/util/inspect:2223:10) | new NodeError (node:internal/errors:506:17) | <anonymous>
+format two ok TypeError [ERR_AMBIGUOUS_ARGUMENT]: The "A" argument is ambiguous. B | <anonymous>
+d toString Object.toString | String | formatWithOptionsInternal (node:internal/util/inspect:2274:27) | format (node:internal/util/inspect:2223:10) | new NodeError (node:internal/errors:506:17) | <anonymous>
+format %d ok TypeError [ERR_INVALID_FD_TYPE]: Unsupported fd type: D | <anonymous>
+t toString Object.toString | RangeError.<anonymous> (node:internal/errors:1367:37) | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous>
+h toString Object.toString | RangeError.<anonymous> (node:internal/errors:1367:52) | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous>
+p toString Object.toString | RangeError.<anonymous> (node:internal/errors:1367:60) | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous>
+fn template ok RangeError [ERR_INVALID_ADDRESS_FAMILY]: Invalid address family: IPv9 host:port | <anonymous>
+m toString Object.toString | defaultPrepareStackTrace (node:internal/errors:102:59) | ErrorPrepareStackTrace (node:internal/errors:162:10) | prepareStackTraceCallback (node:internal/errors:144:29) | head
+fn this ok Error [ERR_ACCESS_DENIED]: msg | <anonymous>
+n toString Object.toString | TypeError.<anonymous> (node:internal/errors:1455:39) | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous>
+f toString Object.toString | TypeError.<anonymous> (node:internal/errors:1457:20) | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous>
+fn arrow ok TypeError [ERR_INVALID_CHAR]: Invalid character in name ["field"] | <anonymous>
+fn length throws Error [ERR_INTERNAL_ASSERTION]: Code: ERR_INVALID_ADDRESS_FAMILY; The provided arguments length (1) does not match the required ones (3). | ERR_INTERNAL_ASSERTION | assert (node:internal/assert:11:11) | getMessage (node:internal/errors:593:5) | new NodeError (node:internal/errors:470:20) | <anonymous>
+constructor get <anonymous> | determineSpecificType (node:internal/errors:1023:17) | TypeError.<anonymous> (node:internal/errors:1436:26) | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous>
+constructor get <anonymous> | determineSpecificType (node:internal/errors:1023:48) | TypeError.<anonymous> (node:internal/errors:1436:26) | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous>
+constructor get <anonymous> | determineSpecificType (node:internal/errors:1024:40) | TypeError.<anonymous> (node:internal/errors:1436:26) | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous>
+arg type specific ok TypeError [ERR_INVALID_ARG_TYPE]: The "a" argument must be of type string. Received an instance of Ctor | <anonymous>
+nullproto inspect [nodejs.util.inspect.custom] | formatValue (node:internal/util/inspect:850:19) | Object.inspect (node:internal/util/inspect:387:10) | determineSpecificType (node:internal/errors:1026:43) | TypeError.<anonymous> (node:internal/errors:1436:26) | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous>
+arg type inspect ok TypeError [ERR_INVALID_ARG_TYPE]: The "a" argument must be of type string. Received x | <anonymous>
+arg type bad name throws Error [ERR_INTERNAL_ASSERTION]: 'name' must be a string | ERR_INTERNAL_ASSERTION | assert (node:internal/assert:11:11) | TypeError.<anonymous> (node:internal/errors:1371:5) | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous>
+arg type bad expected throws Error [ERR_INTERNAL_ASSERTION]: All expected entries have to be of type string | ERR_INTERNAL_ASSERTION | assert (node:internal/assert:11:11) | TypeError.<anonymous> (node:internal/errors:1391:7) | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous>
+arg type object ok TypeError [ERR_INVALID_ARG_TYPE]: The "a" argument must be of type object. Received type number (1) | <anonymous>
+v inspect [nodejs.util.inspect.custom] | formatValue (node:internal/util/inspect:850:19) | Object.inspect (node:internal/util/inspect:387:10) | TypeError.<anonymous> (node:internal/errors:1441:45) | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous>
+arg value inspect ok TypeError [ERR_INVALID_ARG_VALUE]: The argument 'a' is invalid. Received V | <anonymous>
+r toString Object.toString | RangeError.<anonymous> (node:internal/errors:1446:35) | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous>
+arg value range ok RangeError [ERR_INVALID_ARG_VALUE]: The argument 'a' is bad. Received 1 | <anonymous>
+n toString Object.toString | RangeError.<anonymous> (node:internal/errors:1614:24) | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous>
+r toString Object.toString | RangeError.<anonymous> (node:internal/errors:1627:27) | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous>
+out of range ok RangeError [ERR_OUT_OF_RANGE]: The value of "num" is out of range. It must be >= 0. Received 5 | <anonymous>
+hide ok TypeError [ERR_INVALID_ARG_TYPE]: The "a" argument must be of type string. Received an instance of Object | 
+hide frames ok [1]
+ctx get syscall <anonymous> | new SystemError (node:internal/errors:279:41) | new NodeError (node:internal/errors:396:7) | <anonymous>
+ctx get code <anonymous> | new SystemError (node:internal/errors:280:30) | new NodeError (node:internal/errors:396:7) | <anonymous>
+ctx get message <anonymous> | new SystemError (node:internal/errors:280:47) | new NodeError (node:internal/errors:396:7) | <anonymous>
+ctx get path <anonymous> | new SystemError (node:internal/errors:282:17) | new NodeError (node:internal/errors:396:7) | <anonymous>
+ctx get path <anonymous> | new SystemError (node:internal/errors:283:30) | new NodeError (node:internal/errors:396:7) | <anonymous>
+ctx get dest <anonymous> | new SystemError (node:internal/errors:284:17) | new NodeError (node:internal/errors:396:7) | <anonymous>
+ctx get dest <anonymous> | new SystemError (node:internal/errors:285:33) | new NodeError (node:internal/errors:396:7) | <anonymous>
+ctx get path <anonymous> | new SystemError (node:internal/errors:342:17) | new NodeError (node:internal/errors:396:7) | <anonymous>
+ctx get dest <anonymous> | new SystemError (node:internal/errors:363:17) | new NodeError (node:internal/errors:396:7) | <anonymous>
+system ok SystemError [ERR_SYSTEM_ERROR]: A system error occurred: s returned E (m) /p => /d | <anonymous>
+system plain ok SystemError [ERR_TTY_INIT_FAILED]: TTY initialization failed: s returned E (m) | <anonymous>
+uv get errno <anonymous> | new UVException (node:internal/errors:640:51) | <anonymous>
+uv get message <anonymous> | new UVException (node:internal/errors:641:35) | <anonymous>
+uv get syscall <anonymous> | new UVException (node:internal/errors:641:60) | <anonymous>
+uv get path <anonymous> | new UVException (node:internal/errors:645:13) | <anonymous>
+uv get path <anonymous> | new UVException (node:internal/errors:646:18) | <anonymous>
+p toString Object.toString | new UVException (node:internal/errors:646:23) | <anonymous>
+uv get dest <anonymous> | new UVException (node:internal/errors:649:13) | <anonymous>
+uv get dest <anonymous> | new UVException (node:internal/errors:650:18) | <anonymous>
+d toString Object.toString | new UVException (node:internal/errors:650:23) | <anonymous>
+uv get errno <anonymous> | new UVException (node:internal/errors:660:23) | <anonymous>
+uv get syscall <anonymous> | new UVException (node:internal/errors:660:23) | <anonymous>
+uv get extra <anonymous> | new UVException (node:internal/errors:660:23) | <anonymous>
+uv ok Error: ENOENT: no such file or directory, open '/p' -> '/d' | <anonymous>
+s toString Object.toString | new UVExceptionWithHostPort (node:internal/errors:691:21) | <anonymous>
+p valueOf Object.valueOf | new UVExceptionWithHostPort (node:internal/errors:694:22) | <anonymous>
+a toString Object.toString | new UVExceptionWithHostPort (node:internal/errors:695:21) | <anonymous>
+p toString Object.toString | new UVExceptionWithHostPort (node:internal/errors:695:32) | <anonymous>
+uv host port ok Error: connect UNKNOWN: unknown error 1.2.3.4:80 | <anonymous>
+s toString Object.toString | new ErrnoException (node:internal/errors:733:10) | <anonymous>
+o toString Object.toString | new ErrnoException (node:internal/errors:733:29) | <anonymous>
+errno ok Error: open ENOENT orig | <anonymous>
+errno bad throws TypeError [ERR_INVALID_ARG_TYPE]: The "err" argument must be of type number. Received type string ('x') | ERR_INVALID_ARG_TYPE | Object.getSystemErrorName (node:util:283:3) | new ErrnoException (node:internal/errors:731:23) | <anonymous>
+errno positive throws RangeError [ERR_OUT_OF_RANGE]: The value of "err" is out of range. It must be a negative integer. Received 2 | ERR_OUT_OF_RANGE | Object.getSystemErrorName (node:util:285:11) | new ErrnoException (node:internal/errors:731:23) | <anonymous>
+a toString Object.toString | new ExceptionWithHostPort (node:internal/errors:768:21) | <anonymous>
+x toString Object.toString | new ExceptionWithHostPort (node:internal/errors:773:31) | <anonymous>
+s toString Object.toString | new ExceptionWithHostPort (node:internal/errors:776:14) | <anonymous>
+host port ok Error: listen Unknown system error -98 addr:8 - Local (more) | <anonymous>
+s toString Object.toString | new DNSException (node:internal/errors:817:14) | <anonymous>
+h toString Object.toString | new DNSException (node:internal/errors:817:47) | <anonymous>
+dns ok Error: getaddrinfo ENOTFOUND host | <anonymous>
+c toString Object.toString | new DNSException (node:internal/errors:817:25) | <anonymous>
+dns code ok Error: q ECODE | <anonymous>
+dns nodata ok Error: q ENOTFOUND | <anonymous>
+m toString Object.toString | Error | new ConnResetException (node:internal/errors:833:5) | <anonymous>
+conn reset ok Error: gone | <anonymous>
+m toString Object.toString | Error | new AbortError (node:internal/errors:969:5) | <anonymous>
+opts get cause <anonymous> | Error | new AbortError (node:internal/errors:969:5) | <anonymous>
+abort ok AbortError: stop | <anonymous>
+abort bad throws TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received type string ('str') | ERR_INVALID_ARG_TYPE | new AbortError (node:internal/errors:967:13) | <anonymous>
+outer get errors <anonymous> | Object.aggregateTwoErrors (node:internal/errors:167:33) | <anonymous>
+outer get message 
+outer get code <anonymous> | Object.aggregateTwoErrors (node:internal/errors:190:27) | <anonymous>
+aggregate ok AggregateError: om | <anonymous>
+aggregate list ok 1 | 
+m toString Object.toString | AggregateError | new NodeAggregateError (node:internal/errors:198:5) | <anonymous>
+first get code <anonymous> | new NodeAggregateError (node:internal/errors:199:26) | <anonymous>
+node aggregate ok AggregateError [FC]: agg | <anonymous>
+m toString Object.toString | Error | Object.genericNodeError (node:internal/errors:983:15) | Object.wrappedFn [as genericNodeError] (node:internal/errors:537:14) | <anonymous>
+props get a <anonymous> | assign | Object.genericNodeError (node:internal/errors:984:3) | Object.wrappedFn [as genericNodeError] (node:internal/errors:537:14) | <anonymous>
+props get b <anonymous> | assign | Object.genericNodeError (node:internal/errors:984:3) | Object.wrappedFn [as genericNodeError] (node:internal/errors:537:14) | <anonymous>
+generic ok Error: gen | Object.genericNodeError (node:internal/errors:983:15) | Object.wrappedFn [as genericNodeError] (node:internal/errors:537:14) | <anonymous>
+generic frames ok Error: gen | Object.genericNodeError (node:internal/errors:983:15) | Object.wrappedFn [as genericNodeError] (node:internal/errors:537:14) | <anonymous>
+user fn user | wrappedFn (node:internal/errors:537:14) | <anonymous>
+hideStackFrames throws Error: u | undefined | <anonymous>
+hideStackFrames limit 0 throws TypeError: v | undefined | 
+determine ctor <anonymous> | Object.determineSpecificType (node:internal/errors:1023:17) | <anonymous>
+determine ctor <anonymous> | Object.determineSpecificType (node:internal/errors:1023:48) | <anonymous>
+determine ctor <anonymous> | Object.determineSpecificType (node:internal/errors:1024:40) | <anonymous>
+determine name <anonymous> | Object.determineSpecificType (node:internal/errors:1024:52) | <anonymous>
+determine ok an instance of N | 
+so name <anonymous> | Object.isStackOverflowError (node:internal/errors:863:21) | <anonymous>
+isStackOverflowError ok true | 
+enhance [kEnhanceStackBeforeInspector] | Object.beforeInspector (node:internal/errors:892:56) | <anonymous>
+beforeInspector ok S | 
+g toString Object.toString | Object.<anonymous> (node:internal/errors:1455:39) | Object.getMessage (node:internal/errors:598:12) | <anonymous>
+getMessage fn ok Invalid character in G | 
+getMessage short throws Error [ERR_INTERNAL_ASSERTION]: Code: ERR_INVALID_ADDRESS_FAMILY; The provided arguments length (1) does not match the required ones (3). | ERR_INTERNAL_ASSERTION | assert (node:internal/assert:11:11) | Object.getMessage (node:internal/errors:593:5) | <anonymous>
+t toString Object.toString | String | formatWithOptionsInternal (node:internal/util/inspect:2274:27) | format (node:internal/util/inspect:2223:10) | Object.getMessage (node:internal/errors:611:10) | <anonymous>
+getMessage template ok T | 
+getMessage bad throws Error [ERR_INTERNAL_ASSERTION]: Code: ERR_ASSERTION; The provided arguments length (0) does not match the required ones (1). | ERR_INTERNAL_ASSERTION | assert (node:internal/assert:11:11) | Object.getMessage (node:internal/errors:602:3) | <anonymous>
+throwing toString throws RangeError: from toString | undefined | Object.toString | String | formatWithOptionsInternal (node:internal/util/inspect:2274:27) | format (node:internal/util/inspect:2223:10) | new NodeError (node:internal/errors:506:17) | <anonymous>
+prepare Error.prepareStackTrace | prepareStackTraceCallback (node:internal/errors:144:29) | <anonymous> true object
+prepareStackTrace ok prepared | 
+prepareStackTraceCallback ok Error: q
+    at f (a.js:1:2) | 
+global prepare Object.prepareStackTrace | Object.prepareStackTraceCallback (node:internal/errors:144:29) | <anonymous>
+prepareStackTraceCallback global ok g | 
+override <anonymous> | prepareStackTraceCallback (node:internal/errors:136:12) | <anonymous> true
+overrideStackTrace ok overridden | 
+setInternalPrepareStackTrace ok internal i 2 | 
+hideInternalStackFrames ok ["Error: hidden","<anonymous>"]
+E fn Mine.<anonymous> | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous> true
+E fn TypeError.<anonymous> | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous> false
+E user ok ["fn x","fn y",true]
+E system ok SystemError [ERR_FIXTURE_SYS]: fixture sys: s returned C (m) | <anonymous>
+E hide ok TypeError,HideStackFramesError | 
+inspect class ok [class NodeError extends TypeError] {
+  HideStackFramesError: [class HideStackFramesError extends NodeError]
+} | 
+inspect class plain ok [class NodeError extends RangeError] | 
+inspect error ok TypeError [ERR_INVALID_ARG_TYPE]: The "a" argument must be of type string. Received type number (1) | 
+call without new throws TypeError: Class constructor NodeError cannot be invoked without 'new' | undefined | <anonymous>
+system call without new throws TypeError: Class constructor NodeError cannot be invoked without 'new' | undefined | <anonymous>
+ERR_ACCESS_DENIED 1 Error [ERR_ACCESS_DENIED]: x | Error Error | code="ERR_ACCESS_DENIED" permission="" resource="" message=(hidden) | code,permission,resource
+ERR_ACCESS_DENIED wants1:0 1:shown 2:"x" 3:"x" 4:"name" 5:"name" 6:5 7:{"code":"ENOENT","errno":-2,"syscall":"open"}
+ERR_AMBIGUOUS_ARGUMENT 2 TypeError [ERR_AMBIGUOUS_ARGUMENT]: The "x" argument is ambiguous. y | TypeError TypeError | message=(hidden) code="ERR_AMBIGUOUS_ARGUMENT" | code
+ERR_AMBIGUOUS_ARGUMENT wants2:0,1,3,4,5,6,7 2:shown
+ERR_ARG_NOT_ITERABLE 1 TypeError [ERR_ARG_NOT_ITERABLE]: x must be iterable | TypeError TypeError | message=(hidden) code="ERR_ARG_NOT_ITERABLE" | code
+ERR_ARG_NOT_ITERABLE wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' } must be iterable"
+ERR_ASSERTION 1 Error [ERR_ASSERTION]: x | Error Error | message=(hidden) code="ERR_ASSERTION" | code
+ERR_ASSERTION wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_ASYNC_CALLBACK 1 TypeError [ERR_ASYNC_CALLBACK]: x must be a function | TypeError TypeError | message=(hidden) code="ERR_ASYNC_CALLBACK" | code
+ERR_ASYNC_CALLBACK wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' } must be a function"
+ERR_ASYNC_TYPE 1 TypeError [ERR_ASYNC_TYPE]: Invalid name for async "type": x | TypeError TypeError | message=(hidden) code="ERR_ASYNC_TYPE" | code
+ERR_ASYNC_TYPE wants1:0,2,3,4,5,6 1:shown 7:"Invalid name for async \"type\": { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_BROTLI_INVALID_PARAM 1 RangeError [ERR_BROTLI_INVALID_PARAM]: x is not a valid Brotli parameter | RangeError RangeError | message=(hidden) code="ERR_BROTLI_INVALID_PARAM" | code
+ERR_BROTLI_INVALID_PARAM wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' } is not a valid Brotli parameter"
+ERR_BUFFER_OUT_OF_BOUNDS 0 RangeError [ERR_BUFFER_OUT_OF_BOUNDS]: Attempt to access memory outside buffer bounds | RangeError RangeError | code="ERR_BUFFER_OUT_OF_BOUNDS" message=(hidden) | code
+ERR_BUFFER_OUT_OF_BOUNDS 0:shown 1:"\"x\" is outside of buffer bounds" 2:"\"x\" is outside of buffer bounds" 3:"\"x\" is outside of buffer bounds" 4:"\"name\" is outside of buffer bounds" 5:"\"name\" is outside of buffer bounds" 6:"\"5\" is outside of buffer bounds" 7:"\"[object Object]\" is outside of buffer bounds"
+ERR_BUFFER_TOO_LARGE 1 RangeError [ERR_BUFFER_TOO_LARGE]: Cannot create a Buffer larger than x bytes | RangeError RangeError | message=(hidden) code="ERR_BUFFER_TOO_LARGE" | code
+ERR_BUFFER_TOO_LARGE wants1:0,2,3,4,5,6 1:shown 7:"Cannot create a Buffer larger than { code: 'ENOENT', errno: -2, syscall: 'open' } bytes"
+ERR_CANNOT_WATCH_SIGINT 0 Error [ERR_CANNOT_WATCH_SIGINT]: Cannot watch for SIGINT signals | Error Error | message=(hidden) code="ERR_CANNOT_WATCH_SIGINT" | code
+ERR_CANNOT_WATCH_SIGINT wants0:1,2,3,4,5,6,7 0:shown
+ERR_CHILD_CLOSED_BEFORE_REPLY 0 Error [ERR_CHILD_CLOSED_BEFORE_REPLY]: Child closed before reply received | Error Error | message=(hidden) code="ERR_CHILD_CLOSED_BEFORE_REPLY" | code
+ERR_CHILD_CLOSED_BEFORE_REPLY wants0:1,2,3,4,5,6,7 0:shown
+ERR_CHILD_PROCESS_IPC_REQUIRED 1 Error [ERR_CHILD_PROCESS_IPC_REQUIRED]: Forked processes must have an IPC channel, missing value 'ipc' in x | Error Error | message=(hidden) code="ERR_CHILD_PROCESS_IPC_REQUIRED" | code
+ERR_CHILD_PROCESS_IPC_REQUIRED wants1:0,2,3,4,5,6 1:shown 7:"Forked processes must have an IPC channel, missing value 'ipc' in { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_CHILD_PROCESS_STDIO_MAXBUFFER 1 RangeError [ERR_CHILD_PROCESS_STDIO_MAXBUFFER]: x maxBuffer length exceeded | RangeError RangeError | message=(hidden) code="ERR_CHILD_PROCESS_STDIO_MAXBUFFER" | code
+ERR_CHILD_PROCESS_STDIO_MAXBUFFER wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' } maxBuffer length exceeded"
+ERR_CONSOLE_WRITABLE_STREAM 1 TypeError [ERR_CONSOLE_WRITABLE_STREAM]: Console expects a writable stream instance for x | TypeError TypeError | message=(hidden) code="ERR_CONSOLE_WRITABLE_STREAM" | code
+ERR_CONSOLE_WRITABLE_STREAM wants1:0,2,3,4,5,6 1:shown 7:"Console expects a writable stream instance for { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_CONTEXT_NOT_INITIALIZED 0 Error [ERR_CONTEXT_NOT_INITIALIZED]: context used is not initialized | Error Error | message=(hidden) code="ERR_CONTEXT_NOT_INITIALIZED" | code
+ERR_CONTEXT_NOT_INITIALIZED wants0:1,2,3,4,5,6,7 0:shown
+ERR_CRYPTO_CUSTOM_ENGINE_NOT_SUPPORTED 0 Error [ERR_CRYPTO_CUSTOM_ENGINE_NOT_SUPPORTED]: Custom engines not supported by this OpenSSL | Error Error | message=(hidden) code="ERR_CRYPTO_CUSTOM_ENGINE_NOT_SUPPORTED" | code
+ERR_CRYPTO_CUSTOM_ENGINE_NOT_SUPPORTED wants0:1,2,3,4,5,6,7 0:shown
+ERR_CRYPTO_ECDH_INVALID_FORMAT 1 TypeError [ERR_CRYPTO_ECDH_INVALID_FORMAT]: Invalid ECDH format: x | TypeError TypeError | message=(hidden) code="ERR_CRYPTO_ECDH_INVALID_FORMAT" | code
+ERR_CRYPTO_ECDH_INVALID_FORMAT wants1:0,2,3,4,5,6 1:shown 7:"Invalid ECDH format: { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY 0 Error [ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY]: Public key is not valid for specified curve | Error Error | message=(hidden) code="ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY" | code
+ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY wants0:1,2,3,4,5,6,7 0:shown
+ERR_CRYPTO_ENGINE_UNKNOWN 1 Error [ERR_CRYPTO_ENGINE_UNKNOWN]: Engine "x" was not found | Error Error | message=(hidden) code="ERR_CRYPTO_ENGINE_UNKNOWN" | code
+ERR_CRYPTO_ENGINE_UNKNOWN wants1:0,2,3,4,5,6 1:shown 7:"Engine \"{ code: 'ENOENT', errno: -2, syscall: 'open' }\" was not found"
+ERR_CRYPTO_FIPS_FORCED 0 Error [ERR_CRYPTO_FIPS_FORCED]: Cannot set FIPS mode, it was forced with --force-fips at startup. | Error Error | message=(hidden) code="ERR_CRYPTO_FIPS_FORCED" | code
+ERR_CRYPTO_FIPS_FORCED wants0:1,2,3,4,5,6,7 0:shown
+ERR_CRYPTO_FIPS_UNAVAILABLE 0 Error [ERR_CRYPTO_FIPS_UNAVAILABLE]: Cannot set FIPS mode in a non-FIPS build. | Error Error | message=(hidden) code="ERR_CRYPTO_FIPS_UNAVAILABLE" | code
+ERR_CRYPTO_FIPS_UNAVAILABLE wants0:1,2,3,4,5,6,7 0:shown
+ERR_CRYPTO_HASH_FINALIZED 0 Error [ERR_CRYPTO_HASH_FINALIZED]: Digest already called | Error Error | message=(hidden) code="ERR_CRYPTO_HASH_FINALIZED" | code
+ERR_CRYPTO_HASH_FINALIZED wants0:1,2,3,4,5,6,7 0:shown
+ERR_CRYPTO_HASH_UPDATE_FAILED 0 Error [ERR_CRYPTO_HASH_UPDATE_FAILED]: Hash update failed | Error Error | message=(hidden) code="ERR_CRYPTO_HASH_UPDATE_FAILED" | code
+ERR_CRYPTO_HASH_UPDATE_FAILED wants0:1,2,3,4,5,6,7 0:shown
+ERR_CRYPTO_INCOMPATIBLE_KEY 2 Error [ERR_CRYPTO_INCOMPATIBLE_KEY]: Incompatible x: y | Error Error | message=(hidden) code="ERR_CRYPTO_INCOMPATIBLE_KEY" | code
+ERR_CRYPTO_INCOMPATIBLE_KEY wants2:0,1,3,4,5,6,7 2:shown
+ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS 2 Error [ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS]: The selected key encoding x y. | Error Error | message=(hidden) code="ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS" | code
+ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS wants2:0,1,3,4,5,6,7 2:shown
+ERR_CRYPTO_INVALID_DIGEST 1 TypeError [ERR_CRYPTO_INVALID_DIGEST]: Invalid digest: x | TypeError TypeError | message=(hidden) code="ERR_CRYPTO_INVALID_DIGEST" | code
+ERR_CRYPTO_INVALID_DIGEST wants1:0,2,3,4,5,6 1:shown 7:"Invalid digest: { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_CRYPTO_INVALID_JWK 0 TypeError [ERR_CRYPTO_INVALID_JWK]: Invalid JWK data | TypeError TypeError | message=(hidden) code="ERR_CRYPTO_INVALID_JWK" | code
+ERR_CRYPTO_INVALID_JWK wants0:1,2,3,4,5,6,7 0:shown
+ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE 2 TypeError [ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE]: Invalid key object type x, expected y. | TypeError TypeError | message=(hidden) code="ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE" | code
+ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE wants2:0,1,3,4,5,6,7 2:shown
+ERR_CRYPTO_INVALID_STATE 1 Error [ERR_CRYPTO_INVALID_STATE]: Invalid state for operation x | Error Error | message=(hidden) code="ERR_CRYPTO_INVALID_STATE" | code
+ERR_CRYPTO_INVALID_STATE wants1:0,2,3,4,5,6 1:shown 7:"Invalid state for operation { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_CRYPTO_PBKDF2_ERROR 0 Error [ERR_CRYPTO_PBKDF2_ERROR]: PBKDF2 error | Error Error | message=(hidden) code="ERR_CRYPTO_PBKDF2_ERROR" | code
+ERR_CRYPTO_PBKDF2_ERROR wants0:1,2,3,4,5,6,7 0:shown
+ERR_CRYPTO_SCRYPT_NOT_SUPPORTED 0 Error [ERR_CRYPTO_SCRYPT_NOT_SUPPORTED]: Scrypt algorithm not supported | Error Error | message=(hidden) code="ERR_CRYPTO_SCRYPT_NOT_SUPPORTED" | code
+ERR_CRYPTO_SCRYPT_NOT_SUPPORTED wants0:1,2,3,4,5,6,7 0:shown
+ERR_CRYPTO_SIGN_KEY_REQUIRED 0 Error [ERR_CRYPTO_SIGN_KEY_REQUIRED]: No key provided to sign | Error Error | message=(hidden) code="ERR_CRYPTO_SIGN_KEY_REQUIRED" | code
+ERR_CRYPTO_SIGN_KEY_REQUIRED wants0:1,2,3,4,5,6,7 0:shown
+ERR_DEBUGGER_ERROR 1 Error [ERR_DEBUGGER_ERROR]: x | Error Error | message=(hidden) code="ERR_DEBUGGER_ERROR" | code
+ERR_DEBUGGER_ERROR wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_DEBUGGER_STARTUP_ERROR 1 Error [ERR_DEBUGGER_STARTUP_ERROR]: x | Error Error | message=(hidden) code="ERR_DEBUGGER_STARTUP_ERROR" | code
+ERR_DEBUGGER_STARTUP_ERROR wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_DIR_CLOSED 0 Error [ERR_DIR_CLOSED]: Directory handle was closed | Error Error | message=(hidden) code="ERR_DIR_CLOSED" | code
+ERR_DIR_CLOSED wants0:1,2,3,4,5,6,7 0:shown
+ERR_DIR_CONCURRENT_OPERATION 0 Error [ERR_DIR_CONCURRENT_OPERATION]: Cannot do synchronous work on directory handle with concurrent asynchronous operations | Error Error | message=(hidden) code="ERR_DIR_CONCURRENT_OPERATION" | code
+ERR_DIR_CONCURRENT_OPERATION wants0:1,2,3,4,5,6,7 0:shown
+ERR_DNS_SET_SERVERS_FAILED 2 Error [ERR_DNS_SET_SERVERS_FAILED]: c-ares failed to set servers: "x" [y] | Error Error | message=(hidden) code="ERR_DNS_SET_SERVERS_FAILED" | code
+ERR_DNS_SET_SERVERS_FAILED wants2:0,1,3,4,5,6,7 2:shown
+ERR_DOMAIN_CALLBACK_NOT_AVAILABLE 0 Error [ERR_DOMAIN_CALLBACK_NOT_AVAILABLE]: A callback was registered through process.setUncaughtExceptionCaptureCallback(), which is mutually exclusive with using the `domain` module | Error Error | message=(hidden) code="ERR_DOMAIN_CALLBACK_NOT_AVAILABLE" | code
+ERR_DOMAIN_CALLBACK_NOT_AVAILABLE wants0:1,2,3,4,5,6,7 0:shown
+ERR_DOMAIN_CANNOT_SET_UNCAUGHT_EXCEPTION_CAPTURE 0 Error [ERR_DOMAIN_CANNOT_SET_UNCAUGHT_EXCEPTION_CAPTURE]: The `domain` module is in use, which is mutually exclusive with calling process.setUncaughtExceptionCaptureCallback() | Error Error | message=(hidden) code="ERR_DOMAIN_CANNOT_SET_UNCAUGHT_EXCEPTION_CAPTURE" | code
+ERR_DOMAIN_CANNOT_SET_UNCAUGHT_EXCEPTION_CAPTURE wants0:1,2,3,4,5,6,7 0:shown
+ERR_DUPLICATE_STARTUP_SNAPSHOT_MAIN_FUNCTION 0 Error [ERR_DUPLICATE_STARTUP_SNAPSHOT_MAIN_FUNCTION]: Deserialize main function is already configured. | Error Error | message=(hidden) code="ERR_DUPLICATE_STARTUP_SNAPSHOT_MAIN_FUNCTION" | code
+ERR_DUPLICATE_STARTUP_SNAPSHOT_MAIN_FUNCTION wants0:1,2,3,4,5,6,7 0:shown
+ERR_ENCODING_INVALID_ENCODED_DATA 2 TypeError [ERR_ENCODING_INVALID_ENCODED_DATA]: The encoded data was not valid for encoding x | TypeError TypeError | code="ERR_ENCODING_INVALID_ENCODED_DATA" errno="y" message=(hidden) | code,errno
+ERR_ENCODING_INVALID_ENCODED_DATA wants2:0,1,7 2:shown 3:"The encoded data was not valid for encoding x" 4:"The encoded data was not valid for encoding name" 5:"The encoded data was not valid for encoding name" 6:"The encoded data was not valid for encoding 5"
+ERR_ENCODING_NOT_SUPPORTED 1 RangeError [ERR_ENCODING_NOT_SUPPORTED]: The "x" encoding is not supported | RangeError RangeError | message=(hidden) code="ERR_ENCODING_NOT_SUPPORTED" | code
+ERR_ENCODING_NOT_SUPPORTED wants1:0,2,3,4,5,6 1:shown 7:"The \"{ code: 'ENOENT', errno: -2, syscall: 'open' }\" encoding is not supported"
+ERR_EVAL_ESM_CANNOT_PRINT 0 Error [ERR_EVAL_ESM_CANNOT_PRINT]: --print cannot be used with ESM input | Error Error | message=(hidden) code="ERR_EVAL_ESM_CANNOT_PRINT" | code
+ERR_EVAL_ESM_CANNOT_PRINT wants0:1,2,3,4,5,6,7 0:shown
+ERR_EVENT_RECURSION 1 Error [ERR_EVENT_RECURSION]: The event "x" is already being dispatched | Error Error | message=(hidden) code="ERR_EVENT_RECURSION" | code
+ERR_EVENT_RECURSION wants1:0,2,3,4,5,6 1:shown 7:"The event \"{ code: 'ENOENT', errno: -2, syscall: 'open' }\" is already being dispatched"
+ERR_FALSY_VALUE_REJECTION 1 Error [ERR_FALSY_VALUE_REJECTION]: Promise was rejected with falsy value | Error Error | code="ERR_FALSY_VALUE_REJECTION" reason="x" message=(hidden) | code,reason
+ERR_FALSY_VALUE_REJECTION wants1:0 1:shown 2:"Promise was rejected with falsy value" 3:"Promise was rejected with falsy value" 4:"Promise was rejected with falsy value" 5:"Promise was rejected with falsy value" 6:"Promise was rejected with falsy value" 7:"Promise was rejected with falsy value"
+ERR_FEATURE_UNAVAILABLE_ON_PLATFORM 1 TypeError [ERR_FEATURE_UNAVAILABLE_ON_PLATFORM]: The feature x is unavailable on the current platform, which is being used to run Node.js | TypeError TypeError | message=(hidden) code="ERR_FEATURE_UNAVAILABLE_ON_PLATFORM" | code
+ERR_FEATURE_UNAVAILABLE_ON_PLATFORM wants1:0,2,3,4,5,6 1:shown 7:"The feature { code: 'ENOENT', errno: -2, syscall: 'open' } is unavailable on the current platform, which is being used to run Node.js"
+ERR_FS_CP_DIR_TO_NON_DIR 1 SystemError [ERR_FS_CP_DIR_TO_NON_DIR]: Cannot overwrite non-directory with directory: undefined returned undefined (undefined) | NodeError NodeError | code="ERR_FS_CP_DIR_TO_NON_DIR" name="SystemError"(hidden) message=(hidden) info="x" errno=get:function/set:function syscall=get:function/set:function Symbol(kIsNodeError)=true(hidden) | code,info,errno,syscall
+ERR_FS_CP_DIR_TO_NON_DIR 0:throws TypeError: Cannot read properties of undefined (reading 'syscall') undefined 1:shown 2:"Cannot overwrite non-directory with directory: undefined returned undefined (undefined)" 3:"Cannot overwrite non-directory with directory: undefined returned undefined (undefined)" 4:"Cannot overwrite non-directory with directory: undefined returned undefined (undefined)" 5:"Cannot overwrite non-directory with directory: undefined returned undefined (undefined)" 6:"Cannot overwrite non-directory with directory: undefined returned undefined (undefined)" 7:"Cannot overwrite non-directory with directory: open returned ENOENT (undefined)"
+ERR_FS_CP_EEXIST 1 SystemError [ERR_FS_CP_EEXIST]: Target already exists: undefined returned undefined (undefined) | NodeError NodeError | code="ERR_FS_CP_EEXIST" name="SystemError"(hidden) message=(hidden) info="x" errno=get:function/set:function syscall=get:function/set:function Symbol(kIsNodeError)=true(hidden) | code,info,errno,syscall
+ERR_FS_CP_EEXIST 0:throws TypeError: Cannot read properties of undefined (reading 'syscall') undefined 1:shown 2:"Target already exists: undefined returned undefined (undefined)" 3:"Target already exists: undefined returned undefined (undefined)" 4:"Target already exists: undefined returned undefined (undefined)" 5:"Target already exists: undefined returned undefined (undefined)" 6:"Target already exists: undefined returned undefined (undefined)" 7:"Target already exists: open returned ENOENT (undefined)"
+ERR_FS_CP_EINVAL 1 SystemError [ERR_FS_CP_EINVAL]: Invalid src or dest: undefined returned undefined (undefined) | NodeError NodeError | code="ERR_FS_CP_EINVAL" name="SystemError"(hidden) message=(hidden) info="x" errno=get:function/set:function syscall=get:function/set:function Symbol(kIsNodeError)=true(hidden) | code,info,errno,syscall
+ERR_FS_CP_EINVAL 0:throws TypeError: Cannot read properties of undefined (reading 'syscall') undefined 1:shown 2:"Invalid src or dest: undefined returned undefined (undefined)" 3:"Invalid src or dest: undefined returned undefined (undefined)" 4:"Invalid src or dest: undefined returned undefined (undefined)" 5:"Invalid src or dest: undefined returned undefined (undefined)" 6:"Invalid src or dest: undefined returned undefined (undefined)" 7:"Invalid src or dest: open returned ENOENT (undefined)"
+ERR_FS_CP_FIFO_PIPE 1 SystemError [ERR_FS_CP_FIFO_PIPE]: Cannot copy a FIFO pipe: undefined returned undefined (undefined) | NodeError NodeError | code="ERR_FS_CP_FIFO_PIPE" name="SystemError"(hidden) message=(hidden) info="x" errno=get:function/set:function syscall=get:function/set:function Symbol(kIsNodeError)=true(hidden) | code,info,errno,syscall
+ERR_FS_CP_FIFO_PIPE 0:throws TypeError: Cannot read properties of undefined (reading 'syscall') undefined 1:shown 2:"Cannot copy a FIFO pipe: undefined returned undefined (undefined)" 3:"Cannot copy a FIFO pipe: undefined returned undefined (undefined)" 4:"Cannot copy a FIFO pipe: undefined returned undefined (undefined)" 5:"Cannot copy a FIFO pipe: undefined returned undefined (undefined)" 6:"Cannot copy a FIFO pipe: undefined returned undefined (undefined)" 7:"Cannot copy a FIFO pipe: open returned ENOENT (undefined)"
+ERR_FS_CP_NON_DIR_TO_DIR 1 SystemError [ERR_FS_CP_NON_DIR_TO_DIR]: Cannot overwrite directory with non-directory: undefined returned undefined (undefined) | NodeError NodeError | code="ERR_FS_CP_NON_DIR_TO_DIR" name="SystemError"(hidden) message=(hidden) info="x" errno=get:function/set:function syscall=get:function/set:function Symbol(kIsNodeError)=true(hidden) | code,info,errno,syscall
+ERR_FS_CP_NON_DIR_TO_DIR 0:throws TypeError: Cannot read properties of undefined (reading 'syscall') undefined 1:shown 2:"Cannot overwrite directory with non-directory: undefined returned undefined (undefined)" 3:"Cannot overwrite directory with non-directory: undefined returned undefined (undefined)" 4:"Cannot overwrite directory with non-directory: undefined returned undefined (undefined)" 5:"Cannot overwrite directory with non-directory: undefined returned undefined (undefined)" 6:"Cannot overwrite directory with non-directory: undefined returned undefined (undefined)" 7:"Cannot overwrite directory with non-directory: open returned ENOENT (undefined)"
+ERR_FS_CP_SOCKET 1 SystemError [ERR_FS_CP_SOCKET]: Cannot copy a socket file: undefined returned undefined (undefined) | NodeError NodeError | code="ERR_FS_CP_SOCKET" name="SystemError"(hidden) message=(hidden) info="x" errno=get:function/set:function syscall=get:function/set:function Symbol(kIsNodeError)=true(hidden) | code,info,errno,syscall
+ERR_FS_CP_SOCKET 0:throws TypeError: Cannot read properties of undefined (reading 'syscall') undefined 1:shown 2:"Cannot copy a socket file: undefined returned undefined (undefined)" 3:"Cannot copy a socket file: undefined returned undefined (undefined)" 4:"Cannot copy a socket file: undefined returned undefined (undefined)" 5:"Cannot copy a socket file: undefined returned undefined (undefined)" 6:"Cannot copy a socket file: undefined returned undefined (undefined)" 7:"Cannot copy a socket file: open returned ENOENT (undefined)"
+ERR_FS_CP_SYMLINK_TO_SUBDIRECTORY 1 SystemError [ERR_FS_CP_SYMLINK_TO_SUBDIRECTORY]: Cannot overwrite symlink in subdirectory of self: undefined returned undefined (undefined) | NodeError NodeError | code="ERR_FS_CP_SYMLINK_TO_SUBDIRECTORY" name="SystemError"(hidden) message=(hidden) info="x" errno=get:function/set:function syscall=get:function/set:function Symbol(kIsNodeError)=true(hidden) | code,info,errno,syscall
+ERR_FS_CP_SYMLINK_TO_SUBDIRECTORY 0:throws TypeError: Cannot read properties of undefined (reading 'syscall') undefined 1:shown 2:"Cannot overwrite symlink in subdirectory of self: undefined returned undefined (undefined)" 3:"Cannot overwrite symlink in subdirectory of self: undefined returned undefined (undefined)" 4:"Cannot overwrite symlink in subdirectory of self: undefined returned undefined (undefined)" 5:"Cannot overwrite symlink in subdirectory of self: undefined returned undefined (undefined)" 6:"Cannot overwrite symlink in subdirectory of self: undefined returned undefined (undefined)" 7:"Cannot overwrite symlink in subdirectory of self: open returned ENOENT (undefined)"
+ERR_FS_CP_UNKNOWN 1 SystemError [ERR_FS_CP_UNKNOWN]: Cannot copy an unknown file type: undefined returned undefined (undefined) | NodeError NodeError | code="ERR_FS_CP_UNKNOWN" name="SystemError"(hidden) message=(hidden) info="x" errno=get:function/set:function syscall=get:function/set:function Symbol(kIsNodeError)=true(hidden) | code,info,errno,syscall
+ERR_FS_CP_UNKNOWN 0:throws TypeError: Cannot read properties of undefined (reading 'syscall') undefined 1:shown 2:"Cannot copy an unknown file type: undefined returned undefined (undefined)" 3:"Cannot copy an unknown file type: undefined returned undefined (undefined)" 4:"Cannot copy an unknown file type: undefined returned undefined (undefined)" 5:"Cannot copy an unknown file type: undefined returned undefined (undefined)" 6:"Cannot copy an unknown file type: undefined returned undefined (undefined)" 7:"Cannot copy an unknown file type: open returned ENOENT (undefined)"
+ERR_FS_EISDIR 1 SystemError [ERR_FS_EISDIR]: Path is a directory: undefined returned undefined (undefined) | NodeError NodeError | code="ERR_FS_EISDIR" name="SystemError"(hidden) message=(hidden) info="x" errno=get:function/set:function syscall=get:function/set:function Symbol(kIsNodeError)=true(hidden) | code,info,errno,syscall
+ERR_FS_EISDIR 0:throws TypeError: Cannot read properties of undefined (reading 'syscall') undefined 1:shown 2:"Path is a directory: undefined returned undefined (undefined)" 3:"Path is a directory: undefined returned undefined (undefined)" 4:"Path is a directory: undefined returned undefined (undefined)" 5:"Path is a directory: undefined returned undefined (undefined)" 6:"Path is a directory: undefined returned undefined (undefined)" 7:"Path is a directory: open returned ENOENT (undefined)"
+ERR_FS_FILE_TOO_LARGE 1 RangeError [ERR_FS_FILE_TOO_LARGE]: File size (x) is greater than 2 GiB | RangeError RangeError | message=(hidden) code="ERR_FS_FILE_TOO_LARGE" | code
+ERR_FS_FILE_TOO_LARGE wants1:0,2,3,4,5,6 1:shown 7:"File size ({ code: 'ENOENT', errno: -2, syscall: 'open' }) is greater than 2 GiB"
+ERR_HTTP2_ALTSVC_INVALID_ORIGIN 0 TypeError [ERR_HTTP2_ALTSVC_INVALID_ORIGIN]: HTTP/2 ALTSVC frames require a valid origin | TypeError TypeError | message=(hidden) code="ERR_HTTP2_ALTSVC_INVALID_ORIGIN" | code
+ERR_HTTP2_ALTSVC_INVALID_ORIGIN wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_ALTSVC_LENGTH 0 TypeError [ERR_HTTP2_ALTSVC_LENGTH]: HTTP/2 ALTSVC frames are limited to 16382 bytes | TypeError TypeError | message=(hidden) code="ERR_HTTP2_ALTSVC_LENGTH" | code
+ERR_HTTP2_ALTSVC_LENGTH wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_CONNECT_AUTHORITY 0 Error [ERR_HTTP2_CONNECT_AUTHORITY]: :authority header is required for CONNECT requests | Error Error | message=(hidden) code="ERR_HTTP2_CONNECT_AUTHORITY" | code
+ERR_HTTP2_CONNECT_AUTHORITY wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_CONNECT_PATH 0 Error [ERR_HTTP2_CONNECT_PATH]: The :path header is forbidden for CONNECT requests | Error Error | message=(hidden) code="ERR_HTTP2_CONNECT_PATH" | code
+ERR_HTTP2_CONNECT_PATH wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_CONNECT_SCHEME 0 Error [ERR_HTTP2_CONNECT_SCHEME]: The :scheme header is forbidden for CONNECT requests | Error Error | message=(hidden) code="ERR_HTTP2_CONNECT_SCHEME" | code
+ERR_HTTP2_CONNECT_SCHEME wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_GOAWAY_SESSION 0 Error [ERR_HTTP2_GOAWAY_SESSION]: New streams cannot be created after receiving a GOAWAY | Error Error | message=(hidden) code="ERR_HTTP2_GOAWAY_SESSION" | code
+ERR_HTTP2_GOAWAY_SESSION wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_HEADERS_AFTER_RESPOND 0 Error [ERR_HTTP2_HEADERS_AFTER_RESPOND]: Cannot specify additional headers after response initiated | Error Error | message=(hidden) code="ERR_HTTP2_HEADERS_AFTER_RESPOND" | code
+ERR_HTTP2_HEADERS_AFTER_RESPOND wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_HEADERS_SENT 0 Error [ERR_HTTP2_HEADERS_SENT]: Response has already been initiated. | Error Error | message=(hidden) code="ERR_HTTP2_HEADERS_SENT" | code
+ERR_HTTP2_HEADERS_SENT wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_HEADER_SINGLE_VALUE 1 TypeError [ERR_HTTP2_HEADER_SINGLE_VALUE]: Header field "x" must only have a single value | TypeError TypeError | message=(hidden) code="ERR_HTTP2_HEADER_SINGLE_VALUE" | code
+ERR_HTTP2_HEADER_SINGLE_VALUE wants1:0,2,3,4,5,6 1:shown 7:"Header field \"{ code: 'ENOENT', errno: -2, syscall: 'open' }\" must only have a single value"
+ERR_HTTP2_INFO_STATUS_NOT_ALLOWED 0 RangeError [ERR_HTTP2_INFO_STATUS_NOT_ALLOWED]: Informational status codes cannot be used | RangeError RangeError | message=(hidden) code="ERR_HTTP2_INFO_STATUS_NOT_ALLOWED" | code
+ERR_HTTP2_INFO_STATUS_NOT_ALLOWED wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_INVALID_CONNECTION_HEADERS 1 TypeError [ERR_HTTP2_INVALID_CONNECTION_HEADERS]: HTTP/1 Connection specific headers are forbidden: "x" | TypeError TypeError | message=(hidden) code="ERR_HTTP2_INVALID_CONNECTION_HEADERS" | code
+ERR_HTTP2_INVALID_CONNECTION_HEADERS wants1:0,2,3,4,5,6 1:shown 7:"HTTP/1 Connection specific headers are forbidden: \"{ code: 'ENOENT', errno: -2, syscall: 'open' }\""
+ERR_HTTP2_INVALID_HEADER_VALUE 2 TypeError [ERR_HTTP2_INVALID_HEADER_VALUE]: Invalid value "x" for header "y" | TypeError TypeError | message=(hidden) code="ERR_HTTP2_INVALID_HEADER_VALUE" | code
+ERR_HTTP2_INVALID_HEADER_VALUE wants2:0,1,3,4,5,6,7 2:shown
+ERR_HTTP2_INVALID_INFO_STATUS 1 RangeError [ERR_HTTP2_INVALID_INFO_STATUS]: Invalid informational status code: x | RangeError RangeError | message=(hidden) code="ERR_HTTP2_INVALID_INFO_STATUS" | code
+ERR_HTTP2_INVALID_INFO_STATUS wants1:0,2,3,4,5,6 1:shown 7:"Invalid informational status code: { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_HTTP2_INVALID_ORIGIN 0 TypeError [ERR_HTTP2_INVALID_ORIGIN]: HTTP/2 ORIGIN frames require a valid origin | TypeError TypeError | message=(hidden) code="ERR_HTTP2_INVALID_ORIGIN" | code
+ERR_HTTP2_INVALID_ORIGIN wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_INVALID_PACKED_SETTINGS_LENGTH 0 RangeError [ERR_HTTP2_INVALID_PACKED_SETTINGS_LENGTH]: Packed settings length must be a multiple of six | RangeError RangeError | message=(hidden) code="ERR_HTTP2_INVALID_PACKED_SETTINGS_LENGTH" | code
+ERR_HTTP2_INVALID_PACKED_SETTINGS_LENGTH wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_INVALID_PSEUDOHEADER 1 TypeError [ERR_HTTP2_INVALID_PSEUDOHEADER]: "x" is an invalid pseudoheader or is used incorrectly | TypeError TypeError | message=(hidden) code="ERR_HTTP2_INVALID_PSEUDOHEADER" | code
+ERR_HTTP2_INVALID_PSEUDOHEADER wants1:0,2,3,4,5,6 1:shown 7:"\"{ code: 'ENOENT', errno: -2, syscall: 'open' }\" is an invalid pseudoheader or is used incorrectly"
+ERR_HTTP2_INVALID_SESSION 0 Error [ERR_HTTP2_INVALID_SESSION]: The session has been destroyed | Error Error | message=(hidden) code="ERR_HTTP2_INVALID_SESSION" | code
+ERR_HTTP2_INVALID_SESSION wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_INVALID_SETTING_VALUE 2 TypeError [ERR_HTTP2_INVALID_SETTING_VALUE]: Invalid value for setting "x": y | TypeError TypeError | code="ERR_HTTP2_INVALID_SETTING_VALUE" actual="y" message=(hidden) | code,actual
+ERR_HTTP2_INVALID_SETTING_VALUE wants2:0,1,7 2:shown 3:"Invalid value for setting \"x\": y" 4:"Invalid value for setting \"name\": string" 5:"Invalid value for setting \"name\": string,Buffer,null" 6:"Invalid value for setting \"5\": range"
+ERR_HTTP2_INVALID_STREAM 0 Error [ERR_HTTP2_INVALID_STREAM]: The stream has been destroyed | Error Error | message=(hidden) code="ERR_HTTP2_INVALID_STREAM" | code
+ERR_HTTP2_INVALID_STREAM wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_MAX_PENDING_SETTINGS_ACK 0 Error [ERR_HTTP2_MAX_PENDING_SETTINGS_ACK]: Maximum number of pending settings acknowledgements | Error Error | message=(hidden) code="ERR_HTTP2_MAX_PENDING_SETTINGS_ACK" | code
+ERR_HTTP2_MAX_PENDING_SETTINGS_ACK wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_NESTED_PUSH 0 Error [ERR_HTTP2_NESTED_PUSH]: A push stream cannot initiate another push stream. | Error Error | message=(hidden) code="ERR_HTTP2_NESTED_PUSH" | code
+ERR_HTTP2_NESTED_PUSH wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_NO_MEM 0 Error [ERR_HTTP2_NO_MEM]: Out of memory | Error Error | message=(hidden) code="ERR_HTTP2_NO_MEM" | code
+ERR_HTTP2_NO_MEM wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_NO_SOCKET_MANIPULATION 0 Error [ERR_HTTP2_NO_SOCKET_MANIPULATION]: HTTP/2 sockets should not be directly manipulated (e.g. read and written) | Error Error | message=(hidden) code="ERR_HTTP2_NO_SOCKET_MANIPULATION" | code
+ERR_HTTP2_NO_SOCKET_MANIPULATION wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_ORIGIN_LENGTH 0 TypeError [ERR_HTTP2_ORIGIN_LENGTH]: HTTP/2 ORIGIN frames are limited to 16382 bytes | TypeError TypeError | message=(hidden) code="ERR_HTTP2_ORIGIN_LENGTH" | code
+ERR_HTTP2_ORIGIN_LENGTH wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_OUT_OF_STREAMS 0 Error [ERR_HTTP2_OUT_OF_STREAMS]: No stream ID is available because maximum stream ID has been reached | Error Error | message=(hidden) code="ERR_HTTP2_OUT_OF_STREAMS" | code
+ERR_HTTP2_OUT_OF_STREAMS wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_PAYLOAD_FORBIDDEN 1 Error [ERR_HTTP2_PAYLOAD_FORBIDDEN]: Responses with x status must not have a payload | Error Error | message=(hidden) code="ERR_HTTP2_PAYLOAD_FORBIDDEN" | code
+ERR_HTTP2_PAYLOAD_FORBIDDEN wants1:0,2,3,4,5,6 1:shown 7:"Responses with { code: 'ENOENT', errno: -2, syscall: 'open' } status must not have a payload"
+ERR_HTTP2_PING_CANCEL 0 Error [ERR_HTTP2_PING_CANCEL]: HTTP2 ping cancelled | Error Error | message=(hidden) code="ERR_HTTP2_PING_CANCEL" | code
+ERR_HTTP2_PING_CANCEL wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_PING_LENGTH 0 RangeError [ERR_HTTP2_PING_LENGTH]: HTTP2 ping payload must be 8 bytes | RangeError RangeError | message=(hidden) code="ERR_HTTP2_PING_LENGTH" | code
+ERR_HTTP2_PING_LENGTH wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_PSEUDOHEADER_NOT_ALLOWED 0 TypeError [ERR_HTTP2_PSEUDOHEADER_NOT_ALLOWED]: Cannot set HTTP/2 pseudo-headers | TypeError TypeError | message=(hidden) code="ERR_HTTP2_PSEUDOHEADER_NOT_ALLOWED" | code
+ERR_HTTP2_PSEUDOHEADER_NOT_ALLOWED wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_PUSH_DISABLED 0 Error [ERR_HTTP2_PUSH_DISABLED]: HTTP/2 client has disabled push streams | Error Error | message=(hidden) code="ERR_HTTP2_PUSH_DISABLED" | code
+ERR_HTTP2_PUSH_DISABLED wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_SEND_FILE 0 Error [ERR_HTTP2_SEND_FILE]: Directories cannot be sent | Error Error | message=(hidden) code="ERR_HTTP2_SEND_FILE" | code
+ERR_HTTP2_SEND_FILE wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_SEND_FILE_NOSEEK 0 Error [ERR_HTTP2_SEND_FILE_NOSEEK]: Offset or length can only be specified for regular files | Error Error | message=(hidden) code="ERR_HTTP2_SEND_FILE_NOSEEK" | code
+ERR_HTTP2_SEND_FILE_NOSEEK wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_SESSION_ERROR 1 Error [ERR_HTTP2_SESSION_ERROR]: Session closed with error code x | Error Error | message=(hidden) code="ERR_HTTP2_SESSION_ERROR" | code
+ERR_HTTP2_SESSION_ERROR wants1:0,2,3,4,5,6 1:shown 7:"Session closed with error code { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_HTTP2_SETTINGS_CANCEL 0 Error [ERR_HTTP2_SETTINGS_CANCEL]: HTTP2 session settings canceled | Error Error | message=(hidden) code="ERR_HTTP2_SETTINGS_CANCEL" | code
+ERR_HTTP2_SETTINGS_CANCEL wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_SOCKET_BOUND 0 Error [ERR_HTTP2_SOCKET_BOUND]: The socket is already bound to an Http2Session | Error Error | message=(hidden) code="ERR_HTTP2_SOCKET_BOUND" | code
+ERR_HTTP2_SOCKET_BOUND wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_SOCKET_UNBOUND 0 Error [ERR_HTTP2_SOCKET_UNBOUND]: The socket has been disconnected from the Http2Session | Error Error | message=(hidden) code="ERR_HTTP2_SOCKET_UNBOUND" | code
+ERR_HTTP2_SOCKET_UNBOUND wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_STATUS_101 0 Error [ERR_HTTP2_STATUS_101]: HTTP status code 101 (Switching Protocols) is forbidden in HTTP/2 | Error Error | message=(hidden) code="ERR_HTTP2_STATUS_101" | code
+ERR_HTTP2_STATUS_101 wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_STATUS_INVALID 1 RangeError [ERR_HTTP2_STATUS_INVALID]: Invalid status code: x | RangeError RangeError | message=(hidden) code="ERR_HTTP2_STATUS_INVALID" | code
+ERR_HTTP2_STATUS_INVALID wants1:0,2,3,4,5,6 1:shown 7:"Invalid status code: { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_HTTP2_STREAM_CANCEL 1 Error [ERR_HTTP2_STREAM_CANCEL]: The pending stream has been canceled | Error Error | code="ERR_HTTP2_STREAM_CANCEL" cause="x" message=(hidden) | code,cause
+ERR_HTTP2_STREAM_CANCEL wants1:0 1:shown 2:"The pending stream has been canceled" 3:"The pending stream has been canceled" 4:"The pending stream has been canceled" 5:"The pending stream has been canceled" 6:"The pending stream has been canceled" 7:"The pending stream has been canceled"
+ERR_HTTP2_STREAM_ERROR 1 Error [ERR_HTTP2_STREAM_ERROR]: Stream closed with error code x | Error Error | message=(hidden) code="ERR_HTTP2_STREAM_ERROR" | code
+ERR_HTTP2_STREAM_ERROR wants1:0,2,3,4,5,6 1:shown 7:"Stream closed with error code { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_HTTP2_STREAM_SELF_DEPENDENCY 0 Error [ERR_HTTP2_STREAM_SELF_DEPENDENCY]: A stream cannot depend on itself | Error Error | message=(hidden) code="ERR_HTTP2_STREAM_SELF_DEPENDENCY" | code
+ERR_HTTP2_STREAM_SELF_DEPENDENCY wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_TOO_MANY_CUSTOM_SETTINGS 0 Error [ERR_HTTP2_TOO_MANY_CUSTOM_SETTINGS]: Number of custom settings exceeds MAX_ADDITIONAL_SETTINGS | Error Error | message=(hidden) code="ERR_HTTP2_TOO_MANY_CUSTOM_SETTINGS" | code
+ERR_HTTP2_TOO_MANY_CUSTOM_SETTINGS wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_TOO_MANY_INVALID_FRAMES 0 Error [ERR_HTTP2_TOO_MANY_INVALID_FRAMES]: Too many invalid HTTP/2 frames | Error Error | message=(hidden) code="ERR_HTTP2_TOO_MANY_INVALID_FRAMES" | code
+ERR_HTTP2_TOO_MANY_INVALID_FRAMES wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_TRAILERS_ALREADY_SENT 0 Error [ERR_HTTP2_TRAILERS_ALREADY_SENT]: Trailing headers have already been sent | Error Error | message=(hidden) code="ERR_HTTP2_TRAILERS_ALREADY_SENT" | code
+ERR_HTTP2_TRAILERS_ALREADY_SENT wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_TRAILERS_NOT_READY 0 Error [ERR_HTTP2_TRAILERS_NOT_READY]: Trailing headers cannot be sent until after the wantTrailers event is emitted | Error Error | message=(hidden) code="ERR_HTTP2_TRAILERS_NOT_READY" | code
+ERR_HTTP2_TRAILERS_NOT_READY wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP2_UNSUPPORTED_PROTOCOL 1 Error [ERR_HTTP2_UNSUPPORTED_PROTOCOL]: protocol "x" is unsupported. | Error Error | message=(hidden) code="ERR_HTTP2_UNSUPPORTED_PROTOCOL" | code
+ERR_HTTP2_UNSUPPORTED_PROTOCOL wants1:0,2,3,4,5,6 1:shown 7:"protocol \"{ code: 'ENOENT', errno: -2, syscall: 'open' }\" is unsupported."
+ERR_HTTP_BODY_NOT_ALLOWED 0 Error [ERR_HTTP_BODY_NOT_ALLOWED]: Adding content for this request method or response status is not allowed. | Error Error | message=(hidden) code="ERR_HTTP_BODY_NOT_ALLOWED" | code
+ERR_HTTP_BODY_NOT_ALLOWED wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP_CONTENT_LENGTH_MISMATCH 2 Error [ERR_HTTP_CONTENT_LENGTH_MISMATCH]: Response body's content-length of x byte(s) does not match the content-length of y byte(s) set in header | Error Error | message=(hidden) code="ERR_HTTP_CONTENT_LENGTH_MISMATCH" | code
+ERR_HTTP_CONTENT_LENGTH_MISMATCH wants2:0,1,3,4,5,6,7 2:shown
+ERR_HTTP_HEADERS_SENT 1 Error [ERR_HTTP_HEADERS_SENT]: Cannot x headers after they are sent to the client | Error Error | message=(hidden) code="ERR_HTTP_HEADERS_SENT" | code
+ERR_HTTP_HEADERS_SENT wants1:0,2,3,4,5,6 1:shown 7:"Cannot { code: 'ENOENT', errno: -2, syscall: 'open' } headers after they are sent to the client"
+ERR_HTTP_INVALID_HEADER_VALUE 2 TypeError [ERR_HTTP_INVALID_HEADER_VALUE]: Invalid value "x" for header "y" | TypeError TypeError | message=(hidden) code="ERR_HTTP_INVALID_HEADER_VALUE" | code
+ERR_HTTP_INVALID_HEADER_VALUE wants2:0,1,3,4,5,6,7 2:shown
+ERR_HTTP_INVALID_STATUS_CODE 1 RangeError [ERR_HTTP_INVALID_STATUS_CODE]: Invalid status code: x | RangeError RangeError | message=(hidden) code="ERR_HTTP_INVALID_STATUS_CODE" | code
+ERR_HTTP_INVALID_STATUS_CODE wants1:0,2,3,4,5,6 1:shown 7:"Invalid status code: { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_HTTP_REQUEST_TIMEOUT 0 Error [ERR_HTTP_REQUEST_TIMEOUT]: Request timeout | Error Error | message=(hidden) code="ERR_HTTP_REQUEST_TIMEOUT" | code
+ERR_HTTP_REQUEST_TIMEOUT wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP_SOCKET_ASSIGNED 0 Error [ERR_HTTP_SOCKET_ASSIGNED]: ServerResponse has an already assigned socket | Error Error | message=(hidden) code="ERR_HTTP_SOCKET_ASSIGNED" | code
+ERR_HTTP_SOCKET_ASSIGNED wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP_SOCKET_ENCODING 0 Error [ERR_HTTP_SOCKET_ENCODING]: Changing the socket encoding is not allowed per RFC7230 Section 3. | Error Error | message=(hidden) code="ERR_HTTP_SOCKET_ENCODING" | code
+ERR_HTTP_SOCKET_ENCODING wants0:1,2,3,4,5,6,7 0:shown
+ERR_HTTP_TRAILER_INVALID 0 Error [ERR_HTTP_TRAILER_INVALID]: Trailers are invalid with this transfer encoding | Error Error | message=(hidden) code="ERR_HTTP_TRAILER_INVALID" | code
+ERR_HTTP_TRAILER_INVALID wants0:1,2,3,4,5,6,7 0:shown
+ERR_ILLEGAL_CONSTRUCTOR 0 TypeError [ERR_ILLEGAL_CONSTRUCTOR]: Illegal constructor | TypeError TypeError | message=(hidden) code="ERR_ILLEGAL_CONSTRUCTOR" | code
+ERR_ILLEGAL_CONSTRUCTOR wants0:1,2,3,4,5,6,7 0:shown
+ERR_IMPORT_ATTRIBUTE_MISSING 3 TypeError [ERR_IMPORT_ATTRIBUTE_MISSING]: Module "x" needs an import attribute of "y: z" | TypeError TypeError | message=(hidden) code="ERR_IMPORT_ATTRIBUTE_MISSING" | code
+ERR_IMPORT_ATTRIBUTE_MISSING wants3:0,1,2,7 3:shown 4:"Module \"name\" needs an import attribute of \"string: 42\"" 5:"Module \"name\" needs an import attribute of \"[ 'string', 'Buffer', 'null' ]: { a: 1 }\"" 6:"Module \"5\" needs an import attribute of \"range: 1234567\""
+ERR_IMPORT_ATTRIBUTE_TYPE_INCOMPATIBLE 2 TypeError [ERR_IMPORT_ATTRIBUTE_TYPE_INCOMPATIBLE]: Module "x" is not of type "y" | TypeError TypeError | message=(hidden) code="ERR_IMPORT_ATTRIBUTE_TYPE_INCOMPATIBLE" | code
+ERR_IMPORT_ATTRIBUTE_TYPE_INCOMPATIBLE wants2:0,1,3,4,5,6,7 2:shown
+ERR_IMPORT_ATTRIBUTE_UNSUPPORTED 2 TypeError [ERR_IMPORT_ATTRIBUTE_UNSUPPORTED]: Import attribute "x" with value "y" is not supported | TypeError TypeError | message=(hidden) code="ERR_IMPORT_ATTRIBUTE_UNSUPPORTED" | code
+ERR_IMPORT_ATTRIBUTE_UNSUPPORTED wants2:0,1,3,4,5,6,7 2:shown
+ERR_INCOMPATIBLE_OPTION_PAIR 2 TypeError [ERR_INCOMPATIBLE_OPTION_PAIR]: Option "x" cannot be used in combination with option "y" | TypeError TypeError | message=(hidden) code="ERR_INCOMPATIBLE_OPTION_PAIR" | code
+ERR_INCOMPATIBLE_OPTION_PAIR wants2:0,1,3,4,5,6,7 2:shown
+ERR_INPUT_TYPE_NOT_ALLOWED 0 Error [ERR_INPUT_TYPE_NOT_ALLOWED]: --input-type can only be used with string input via --eval, --print, or STDIN | Error Error | message=(hidden) code="ERR_INPUT_TYPE_NOT_ALLOWED" | code
+ERR_INPUT_TYPE_NOT_ALLOWED wants0:1,2,3,4,5,6,7 0:shown
+ERR_INSPECTOR_ALREADY_ACTIVATED 0 Error [ERR_INSPECTOR_ALREADY_ACTIVATED]: Inspector is already activated. Close it with inspector.close() before activating it again. | Error Error | message=(hidden) code="ERR_INSPECTOR_ALREADY_ACTIVATED" | code
+ERR_INSPECTOR_ALREADY_ACTIVATED wants0:1,2,3,4,5,6,7 0:shown
+ERR_INSPECTOR_ALREADY_CONNECTED 1 Error [ERR_INSPECTOR_ALREADY_CONNECTED]: x is already connected | Error Error | message=(hidden) code="ERR_INSPECTOR_ALREADY_CONNECTED" | code
+ERR_INSPECTOR_ALREADY_CONNECTED wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' } is already connected"
+ERR_INSPECTOR_CLOSED 0 Error [ERR_INSPECTOR_CLOSED]: Session was closed | Error Error | message=(hidden) code="ERR_INSPECTOR_CLOSED" | code
+ERR_INSPECTOR_CLOSED wants0:1,2,3,4,5,6,7 0:shown
+ERR_INSPECTOR_COMMAND 2 Error [ERR_INSPECTOR_COMMAND]: Inspector error NaN: y | Error Error | message=(hidden) code="ERR_INSPECTOR_COMMAND" | code
+ERR_INSPECTOR_COMMAND wants2:0,1,3,4,5,6,7 2:shown
+ERR_INSPECTOR_NOT_ACTIVE 0 Error [ERR_INSPECTOR_NOT_ACTIVE]: Inspector is not active | Error Error | message=(hidden) code="ERR_INSPECTOR_NOT_ACTIVE" | code
+ERR_INSPECTOR_NOT_ACTIVE wants0:1,2,3,4,5,6,7 0:shown
+ERR_INSPECTOR_NOT_AVAILABLE 0 Error [ERR_INSPECTOR_NOT_AVAILABLE]: Inspector is not available | Error Error | message=(hidden) code="ERR_INSPECTOR_NOT_AVAILABLE" | code
+ERR_INSPECTOR_NOT_AVAILABLE wants0:1,2,3,4,5,6,7 0:shown
+ERR_INSPECTOR_NOT_CONNECTED 0 Error [ERR_INSPECTOR_NOT_CONNECTED]: Session is not connected | Error Error | message=(hidden) code="ERR_INSPECTOR_NOT_CONNECTED" | code
+ERR_INSPECTOR_NOT_CONNECTED wants0:1,2,3,4,5,6,7 0:shown
+ERR_INSPECTOR_NOT_WORKER 0 Error [ERR_INSPECTOR_NOT_WORKER]: Current thread is not a worker | Error Error | message=(hidden) code="ERR_INSPECTOR_NOT_WORKER" | code
+ERR_INSPECTOR_NOT_WORKER wants0:1,2,3,4,5,6,7 0:shown
+ERR_INTERNAL_ASSERTION 1 Error [ERR_INTERNAL_ASSERTION]: x | Error Error | code="ERR_INTERNAL_ASSERTION" message=(hidden) | code
+ERR_INTERNAL_ASSERTION wants1:0 1:shown 2:"x\nThis is caused by either a bug in Node.js or incorrect usage of Node.js internals.\nPlease open an issue with this stack trace at https://github.com/nodejs/node/issues\n" 3:"x\nThis is caused by either a bug in Node.js or incorrect usage of Node.js internals.\nPlease open an issue with this stack trace at https://github.com/nodejs/node/issues\n" 4:"name\nThis is caused by either a bug in Node.js or incorrect usage of Node.js internals.\nPlease open an issue with this stack trace at https://github.com/nodejs/node/issues\n" 5:"name\nThis is caused by either a bug in Node.js or incorrect usage of Node.js internals.\nPlease open an issue with this stack trace at https://github.com/nodejs/node/issues\n" 6:"5\nThis is caused by either a bug in Node.js or incorrect usage of Node.js internals.\nPlease open an issue with this stack trace at https://github.com/nodejs/node/issues\n" 7:"[object Object]\nThis is caused by either a bug in Node.js or incorrect usage of Node.js internals.\nPlease open an issue with this stack trace at https://github.com/nodejs/node/issues\n"
+ERR_INVALID_ADDRESS_FAMILY 3 RangeError [ERR_INVALID_ADDRESS_FAMILY]: Invalid address family: x y:z | RangeError RangeError | code="ERR_INVALID_ADDRESS_FAMILY" host="y" port="z" message=(hidden) | code,host,port
+ERR_INVALID_ADDRESS_FAMILY wants3:0,1,2,7 3:shown 4:"Invalid address family: name string:42" 5:"Invalid address family: name string,Buffer,null:[object Object]" 6:"Invalid address family: 5 range:1234567"
+ERR_INVALID_ARG_TYPE 3 TypeError [ERR_INVALID_ARG_TYPE]: The "x" argument must be y. Received type string ('z') | TypeError TypeError | code="ERR_INVALID_ARG_TYPE" message=(hidden) | code
+ERR_INVALID_ARG_TYPE wants3:0,1,2,7 3:shown 4:"The \"name\" argument must be of type string. Received type number (42)" 5:"The \"name\" argument must be of type string or an instance of Buffer or null. Received an instance of Object" 6:throws Error [ERR_INTERNAL_ASSERTION]: 'name' must be a string ERR_INTERNAL_ASSERTION
+ERR_INVALID_ARG_VALUE 2 TypeError [ERR_INVALID_ARG_VALUE]: The argument 'x' is invalid. Received 'y' | TypeError TypeError | code="ERR_INVALID_ARG_VALUE" message=(hidden) | code
+ERR_INVALID_ARG_VALUE wants2:0,1,7 2:shown 3:"The argument 'x' z. Received 'y'" 4:"The argument 'name' 42. Received 'string'" 5:"The argument 'name' [object Object]. Received [ 'string', 'Buffer', 'null' ]" 6:"The argument '5' 1234567. Received 'range'"
+ERR_INVALID_ASYNC_ID 2 RangeError [ERR_INVALID_ASYNC_ID]: Invalid x value: y | RangeError RangeError | message=(hidden) code="ERR_INVALID_ASYNC_ID" | code
+ERR_INVALID_ASYNC_ID wants2:0,1,3,4,5,6,7 2:shown
+ERR_INVALID_BUFFER_SIZE 1 RangeError [ERR_INVALID_BUFFER_SIZE]: Buffer size must be a multiple of x | RangeError RangeError | message=(hidden) code="ERR_INVALID_BUFFER_SIZE" | code
+ERR_INVALID_BUFFER_SIZE wants1:0,2,3,4,5,6 1:shown 7:"Buffer size must be a multiple of { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_INVALID_CHAR 1 TypeError [ERR_INVALID_CHAR]: Invalid character in x | TypeError TypeError | code="ERR_INVALID_CHAR" message=(hidden) | code
+ERR_INVALID_CHAR wants1:0 1:shown 2:"Invalid character in x [\"y\"]" 3:"Invalid character in x [\"y\"]" 4:"Invalid character in name [\"string\"]" 5:"Invalid character in name [\"string,Buffer,null\"]" 6:"Invalid character in 5 [\"range\"]" 7:"Invalid character in [object Object]"
+ERR_INVALID_CURSOR_POS 0 TypeError [ERR_INVALID_CURSOR_POS]: Cannot set cursor row without setting its column | TypeError TypeError | message=(hidden) code="ERR_INVALID_CURSOR_POS" | code
+ERR_INVALID_CURSOR_POS wants0:1,2,3,4,5,6,7 0:shown
+ERR_INVALID_FD 1 RangeError [ERR_INVALID_FD]: "fd" must be a positive integer: x | RangeError RangeError | message=(hidden) code="ERR_INVALID_FD" | code
+ERR_INVALID_FD wants1:0,2,3,4,5,6 1:shown 7:"\"fd\" must be a positive integer: { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_INVALID_FD_TYPE 1 TypeError [ERR_INVALID_FD_TYPE]: Unsupported fd type: x | TypeError TypeError | message=(hidden) code="ERR_INVALID_FD_TYPE" | code
+ERR_INVALID_FD_TYPE wants1:0,2,3,4,5,6 1:shown 7:"Unsupported fd type: { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_INVALID_FILE_URL_HOST 1 TypeError [ERR_INVALID_FILE_URL_HOST]: File URL host must be "localhost" or empty on x | TypeError TypeError | message=(hidden) code="ERR_INVALID_FILE_URL_HOST" | code
+ERR_INVALID_FILE_URL_HOST wants1:0,2,3,4,5,6 1:shown 7:"File URL host must be \"localhost\" or empty on { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_INVALID_FILE_URL_PATH 1 TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path x | TypeError TypeError | message=(hidden) code="ERR_INVALID_FILE_URL_PATH" | code
+ERR_INVALID_FILE_URL_PATH wants1:0,2,3,4,5,6 1:shown 7:"File URL path { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_INVALID_HANDLE_TYPE 0 TypeError [ERR_INVALID_HANDLE_TYPE]: This handle type cannot be sent | TypeError TypeError | message=(hidden) code="ERR_INVALID_HANDLE_TYPE" | code
+ERR_INVALID_HANDLE_TYPE wants0:1,2,3,4,5,6,7 0:shown
+ERR_INVALID_HTTP_TOKEN 2 TypeError [ERR_INVALID_HTTP_TOKEN]: x must be a valid HTTP token ["y"] | TypeError TypeError | message=(hidden) code="ERR_INVALID_HTTP_TOKEN" | code
+ERR_INVALID_HTTP_TOKEN wants2:0,1,3,4,5,6,7 2:shown
+ERR_INVALID_IP_ADDRESS 1 TypeError [ERR_INVALID_IP_ADDRESS]: Invalid IP address: x | TypeError TypeError | message=(hidden) code="ERR_INVALID_IP_ADDRESS" | code
+ERR_INVALID_IP_ADDRESS wants1:0,2,3,4,5,6 1:shown 7:"Invalid IP address: { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_INVALID_MIME_SYNTAX 3 TypeError [ERR_INVALID_MIME_SYNTAX]: The MIME syntax for a x in "y" is invalid at z | TypeError TypeError | code="ERR_INVALID_MIME_SYNTAX" message=(hidden) | code
+ERR_INVALID_MIME_SYNTAX wants3:0,1,2,7 3:shown 4:"The MIME syntax for a name in \"string\" is invalid at 42" 5:"The MIME syntax for a name in \"string,Buffer,null\" is invalid at [object Object]" 6:"The MIME syntax for a 5 in \"range\" is invalid at 1234567"
+ERR_INVALID_MODULE_SPECIFIER 2 TypeError [ERR_INVALID_MODULE_SPECIFIER]: Invalid module "x" y | TypeError TypeError | code="ERR_INVALID_MODULE_SPECIFIER" message=(hidden) | code
+ERR_INVALID_MODULE_SPECIFIER wants2:0,1,7 2:shown 3:"Invalid module \"x\" y imported from z" 4:"Invalid module \"name\" string imported from 42" 5:"Invalid module \"name\" string,Buffer,null imported from [object Object]" 6:"Invalid module \"5\" range imported from 1234567"
+ERR_INVALID_PACKAGE_CONFIG 3 Error [ERR_INVALID_PACKAGE_CONFIG]: Invalid package config x while importing y. z | Error Error | code="ERR_INVALID_PACKAGE_CONFIG" message=(hidden) | code
+ERR_INVALID_PACKAGE_CONFIG wants3:0,1,2,7 3:shown 4:"Invalid package config name while importing string. 42" 5:"Invalid package config name while importing string,Buffer,null. [object Object]" 6:"Invalid package config 5 while importing range. 1234567"
+ERR_INVALID_PACKAGE_TARGET 3 Error [ERR_INVALID_PACKAGE_TARGET]: Invalid "exports" target "z" defined for 'y' in the package config xpackage.json; targets must start with "./" | Error Error | code="ERR_INVALID_PACKAGE_TARGET" message=(hidden) | code
+ERR_INVALID_PACKAGE_TARGET wants3:0,1,2,7 3:shown 4:"Invalid \"exports\" target 42 defined for 'string' in the package config namepackage.json" 5:"Invalid \"exports\" target {\"a\":1} defined for 'string,Buffer,null' in the package config namepackage.json" 6:"Invalid \"exports\" target 1234567 defined for 'range' in the package config 5package.json"
+ERR_INVALID_PROTOCOL 2 TypeError [ERR_INVALID_PROTOCOL]: Protocol "x" not supported. Expected "y" | TypeError TypeError | message=(hidden) code="ERR_INVALID_PROTOCOL" | code
+ERR_INVALID_PROTOCOL wants2:0,1,3,4,5,6,7 2:shown
+ERR_INVALID_REPL_EVAL_CONFIG 0 TypeError [ERR_INVALID_REPL_EVAL_CONFIG]: Cannot specify both "breakEvalOnSigint" and "eval" for REPL | TypeError TypeError | message=(hidden) code="ERR_INVALID_REPL_EVAL_CONFIG" | code
+ERR_INVALID_REPL_EVAL_CONFIG wants0:1,2,3,4,5,6,7 0:shown
+ERR_INVALID_REPL_INPUT 1 TypeError [ERR_INVALID_REPL_INPUT]: x | TypeError TypeError | message=(hidden) code="ERR_INVALID_REPL_INPUT" | code
+ERR_INVALID_REPL_INPUT wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_INVALID_RETURN_PROPERTY wants4:0,1,2,3,4,5,6,7 
+ERR_INVALID_RETURN_PROPERTY_VALUE wants4:0,1,2,3,4,5,6,7 
+ERR_INVALID_RETURN_VALUE 3 TypeError [ERR_INVALID_RETURN_VALUE]: Expected x to be returned from the "y" function but got type string ('z'). | TypeError TypeError | code="ERR_INVALID_RETURN_VALUE" message=(hidden) | code
+ERR_INVALID_RETURN_VALUE wants3:0,1,2,7 3:shown 4:"Expected name to be returned from the \"string\" function but got type number (42)." 5:"Expected name to be returned from the \"string,Buffer,null\" function but got an instance of Object." 6:"Expected 5 to be returned from the \"range\" function but got type number (1234567)."
+ERR_INVALID_STATE 1 Error [ERR_INVALID_STATE]: Invalid state: x | Error Error | message=(hidden) code="ERR_INVALID_STATE" | code
+ERR_INVALID_STATE wants1:0,2,3,4,5,6 1:shown 7:"Invalid state: { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_INVALID_SYNC_FORK_INPUT 1 TypeError [ERR_INVALID_SYNC_FORK_INPUT]: Asynchronous forks do not support Buffer, TypedArray, DataView or string input: x | TypeError TypeError | message=(hidden) code="ERR_INVALID_SYNC_FORK_INPUT" | code
+ERR_INVALID_SYNC_FORK_INPUT wants1:0,2,3,4,5,6 1:shown 7:"Asynchronous forks do not support Buffer, TypedArray, DataView or string input: { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_INVALID_THIS 1 TypeError [ERR_INVALID_THIS]: Value of "this" must be of type x | TypeError TypeError | message=(hidden) code="ERR_INVALID_THIS" | code
+ERR_INVALID_THIS wants1:0,2,3,4,5,6 1:shown 7:"Value of \"this\" must be of type { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_INVALID_TUPLE 2 TypeError [ERR_INVALID_TUPLE]: x must be an iterable y tuple | TypeError TypeError | message=(hidden) code="ERR_INVALID_TUPLE" | code
+ERR_INVALID_TUPLE wants2:0,1,3,4,5,6,7 2:shown
+ERR_INVALID_TYPESCRIPT_SYNTAX 1 SyntaxError [ERR_INVALID_TYPESCRIPT_SYNTAX]: x | SyntaxError SyntaxError | message=(hidden) code="ERR_INVALID_TYPESCRIPT_SYNTAX" | code
+ERR_INVALID_TYPESCRIPT_SYNTAX wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_INVALID_URI 0 URIError [ERR_INVALID_URI]: URI malformed | URIError URIError | message=(hidden) code="ERR_INVALID_URI" | code
+ERR_INVALID_URI wants0:1,2,3,4,5,6,7 0:shown
+ERR_INVALID_URL 1 TypeError [ERR_INVALID_URL]: Invalid URL | TypeError TypeError | code="ERR_INVALID_URL" input="x" message=(hidden) | code,input
+ERR_INVALID_URL wants1:0 1:shown 2:"Invalid URL" 3:"Invalid URL" 4:"Invalid URL" 5:"Invalid URL" 6:"Invalid URL" 7:"Invalid URL"
+ERR_INVALID_URL_SCHEME 1 TypeError [ERR_INVALID_URL_SCHEME]: The URL must be of scheme x | TypeError TypeError | code="ERR_INVALID_URL_SCHEME" message=(hidden) | code
+ERR_INVALID_URL_SCHEME wants1:0 1:shown 2:"The URL must be of scheme x" 3:"The URL must be of scheme x" 4:"The URL must be of scheme name" 5:"The URL must be of scheme name" 6:throws Error [ERR_INTERNAL_ASSERTION]: This is caused by either a bug in Node.js or incorrect usage of Node.js internals. ERR_INTERNAL_ASSERTION 7:throws Error [ERR_INTERNAL_ASSERTION]: This is caused by either a bug in Node.js or incorrect usage of Node.js internals. ERR_INTERNAL_ASSERTION
+ERR_IPC_CHANNEL_CLOSED 0 Error [ERR_IPC_CHANNEL_CLOSED]: Channel closed | Error Error | message=(hidden) code="ERR_IPC_CHANNEL_CLOSED" | code
+ERR_IPC_CHANNEL_CLOSED wants0:1,2,3,4,5,6,7 0:shown
+ERR_IPC_DISCONNECTED 0 Error [ERR_IPC_DISCONNECTED]: IPC channel is already disconnected | Error Error | message=(hidden) code="ERR_IPC_DISCONNECTED" | code
+ERR_IPC_DISCONNECTED wants0:1,2,3,4,5,6,7 0:shown
+ERR_IPC_ONE_PIPE 0 Error [ERR_IPC_ONE_PIPE]: Child process can have only one IPC pipe | Error Error | message=(hidden) code="ERR_IPC_ONE_PIPE" | code
+ERR_IPC_ONE_PIPE wants0:1,2,3,4,5,6,7 0:shown
+ERR_IPC_SYNC_FORK 0 Error [ERR_IPC_SYNC_FORK]: IPC cannot be used with synchronous forks | Error Error | message=(hidden) code="ERR_IPC_SYNC_FORK" | code
+ERR_IPC_SYNC_FORK wants0:1,2,3,4,5,6,7 0:shown
+ERR_IP_BLOCKED 1 Error [ERR_IP_BLOCKED]: IP(x) is blocked by net.BlockList | Error Error | code="ERR_IP_BLOCKED" message=(hidden) | code
+ERR_IP_BLOCKED wants1:0 1:shown 2:"IP(x) is blocked by net.BlockList" 3:"IP(x) is blocked by net.BlockList" 4:"IP(name) is blocked by net.BlockList" 5:"IP(name) is blocked by net.BlockList" 6:"IP(5) is blocked by net.BlockList" 7:"IP([object Object]) is blocked by net.BlockList"
+ERR_LOADER_CHAIN_INCOMPLETE 1 Error [ERR_LOADER_CHAIN_INCOMPLETE]: "x" did not call the next hook in its chain and did not explicitly signal a short circuit. If this is intentional, include `shortCircuit: true` in the hook's return. | Error Error | message=(hidden) code="ERR_LOADER_CHAIN_INCOMPLETE" | code
+ERR_LOADER_CHAIN_INCOMPLETE wants1:0,2,3,4,5,6 1:shown 7:"\"{ code: 'ENOENT', errno: -2, syscall: 'open' }\" did not call the next hook in its chain and did not explicitly signal a short circuit. If this is intentional, include `shortCircuit: true` in the hook's return."
+ERR_METHOD_NOT_IMPLEMENTED 1 Error [ERR_METHOD_NOT_IMPLEMENTED]: The x method is not implemented | Error Error | message=(hidden) code="ERR_METHOD_NOT_IMPLEMENTED" | code
+ERR_METHOD_NOT_IMPLEMENTED wants1:0,2,3,4,5,6 1:shown 7:"The { code: 'ENOENT', errno: -2, syscall: 'open' } method is not implemented"
+ERR_MISSING_ARGS 1 TypeError [ERR_MISSING_ARGS]: The "x" argument must be specified | TypeError TypeError | code="ERR_MISSING_ARGS" message=(hidden) | code
+ERR_MISSING_ARGS 0:throws Error [ERR_INTERNAL_ASSERTION]: At least one arg needs to be specified ERR_INTERNAL_ASSERTION 1:shown 2:"The \"x\" and \"y\" arguments must be specified" 3:"The \"x\", \"y\", and \"z\" arguments must be specified" 4:"The \"name\", \"string\", and \"42\" arguments must be specified" 5:"The \"name\", \"string\" or \"Buffer\" or \"null\", and \"[object Object]\" arguments must be specified" 6:"The \"5\", \"range\", and \"1234567\" arguments must be specified" 7:"The \"[object Object]\" argument must be specified"
+ERR_MISSING_OPTION 1 TypeError [ERR_MISSING_OPTION]: x is required | TypeError TypeError | message=(hidden) code="ERR_MISSING_OPTION" | code
+ERR_MISSING_OPTION wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' } is required"
+ERR_MODULE_NOT_FOUND 3 Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'x' imported from y | Error Error | code="ERR_MODULE_NOT_FOUND" url="z" message=(hidden) | code,url
+ERR_MODULE_NOT_FOUND wants3:0,1,2,7 3:shown 4:"Cannot find module 'name' imported from string" 5:"Cannot find module 'name' imported from string,Buffer,null" 6:"Cannot find module '5' imported from range"
+ERR_MULTIPLE_CALLBACK 0 Error [ERR_MULTIPLE_CALLBACK]: Callback called multiple times | Error Error | message=(hidden) code="ERR_MULTIPLE_CALLBACK" | code
+ERR_MULTIPLE_CALLBACK wants0:1,2,3,4,5,6,7 0:shown
+ERR_NAPI_CONS_FUNCTION 0 TypeError [ERR_NAPI_CONS_FUNCTION]: Constructor must be a function | TypeError TypeError | message=(hidden) code="ERR_NAPI_CONS_FUNCTION" | code
+ERR_NAPI_CONS_FUNCTION wants0:1,2,3,4,5,6,7 0:shown
+ERR_NAPI_INVALID_DATAVIEW_ARGS 0 RangeError [ERR_NAPI_INVALID_DATAVIEW_ARGS]: byte_offset + byte_length should be less than or equal to the size in bytes of the array passed in | RangeError RangeError | message=(hidden) code="ERR_NAPI_INVALID_DATAVIEW_ARGS" | code
+ERR_NAPI_INVALID_DATAVIEW_ARGS wants0:1,2,3,4,5,6,7 0:shown
+ERR_NAPI_INVALID_TYPEDARRAY_ALIGNMENT 2 RangeError [ERR_NAPI_INVALID_TYPEDARRAY_ALIGNMENT]: start offset of x should be a multiple of y | RangeError RangeError | message=(hidden) code="ERR_NAPI_INVALID_TYPEDARRAY_ALIGNMENT" | code
+ERR_NAPI_INVALID_TYPEDARRAY_ALIGNMENT wants2:0,1,3,4,5,6,7 2:shown
+ERR_NAPI_INVALID_TYPEDARRAY_LENGTH 0 RangeError [ERR_NAPI_INVALID_TYPEDARRAY_LENGTH]: Invalid typed array length | RangeError RangeError | message=(hidden) code="ERR_NAPI_INVALID_TYPEDARRAY_LENGTH" | code
+ERR_NAPI_INVALID_TYPEDARRAY_LENGTH wants0:1,2,3,4,5,6,7 0:shown
+ERR_NOT_BUILDING_SNAPSHOT 0 Error [ERR_NOT_BUILDING_SNAPSHOT]: Operation cannot be invoked when not building startup snapshot | Error Error | message=(hidden) code="ERR_NOT_BUILDING_SNAPSHOT" | code
+ERR_NOT_BUILDING_SNAPSHOT wants0:1,2,3,4,5,6,7 0:shown
+ERR_NOT_IN_SINGLE_EXECUTABLE_APPLICATION 0 Error [ERR_NOT_IN_SINGLE_EXECUTABLE_APPLICATION]: Operation cannot be invoked when not in a single-executable application | Error Error | message=(hidden) code="ERR_NOT_IN_SINGLE_EXECUTABLE_APPLICATION" | code
+ERR_NOT_IN_SINGLE_EXECUTABLE_APPLICATION wants0:1,2,3,4,5,6,7 0:shown
+ERR_NOT_SUPPORTED_IN_SNAPSHOT 1 Error [ERR_NOT_SUPPORTED_IN_SNAPSHOT]: x is not supported in startup snapshot | Error Error | message=(hidden) code="ERR_NOT_SUPPORTED_IN_SNAPSHOT" | code
+ERR_NOT_SUPPORTED_IN_SNAPSHOT wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' } is not supported in startup snapshot"
+ERR_NO_CRYPTO 0 Error [ERR_NO_CRYPTO]: Node.js is not compiled with OpenSSL crypto support | Error Error | message=(hidden) code="ERR_NO_CRYPTO" | code
+ERR_NO_CRYPTO wants0:1,2,3,4,5,6,7 0:shown
+ERR_NO_ICU 1 TypeError [ERR_NO_ICU]: x is not supported on Node.js compiled without ICU | TypeError TypeError | message=(hidden) code="ERR_NO_ICU" | code
+ERR_NO_ICU wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' } is not supported on Node.js compiled without ICU"
+ERR_NO_TYPESCRIPT 0 Error [ERR_NO_TYPESCRIPT]: Node.js is not compiled with TypeScript support | Error Error | message=(hidden) code="ERR_NO_TYPESCRIPT" | code
+ERR_NO_TYPESCRIPT wants0:1,2,3,4,5,6,7 0:shown
+ERR_OPERATION_FAILED 1 Error [ERR_OPERATION_FAILED]: Operation failed: x | Error Error | message=(hidden) code="ERR_OPERATION_FAILED" | code
+ERR_OPERATION_FAILED wants1:0,2,3,4,5,6 1:shown 7:"Operation failed: { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_OUT_OF_RANGE 3 RangeError [ERR_OUT_OF_RANGE]: The value of "x" is out of range. It must be y. Received 'z' | RangeError RangeError | code="ERR_OUT_OF_RANGE" message=(hidden) | code
+ERR_OUT_OF_RANGE wants3:0,1,2,7 3:shown 4:"The value of \"name\" is out of range. It must be string. Received 42" 5:"The value of \"name\" is out of range. It must be string,Buffer,null. Received { a: 1 }" 6:"The value of \"5\" is out of range. It must be range. Received 1234567"
+ERR_PACKAGE_IMPORT_NOT_DEFINED 3 TypeError [ERR_PACKAGE_IMPORT_NOT_DEFINED]: Package import specifier "x" is not defined in package ypackage.json imported from z | TypeError TypeError | code="ERR_PACKAGE_IMPORT_NOT_DEFINED" message=(hidden) | code
+ERR_PACKAGE_IMPORT_NOT_DEFINED wants3:0,1,2,7 3:shown 4:"Package import specifier \"name\" is not defined in package stringpackage.json imported from 42" 5:"Package import specifier \"name\" is not defined in package string,Buffer,nullpackage.json imported from [object Object]" 6:"Package import specifier \"5\" is not defined in package rangepackage.json imported from 1234567"
+ERR_PACKAGE_PATH_NOT_EXPORTED 2 Error [ERR_PACKAGE_PATH_NOT_EXPORTED]: Package subpath 'y' is not defined by "exports" in xpackage.json | Error Error | code="ERR_PACKAGE_PATH_NOT_EXPORTED" message=(hidden) | code
+ERR_PACKAGE_PATH_NOT_EXPORTED wants2:0,1,7 2:shown 3:"Package subpath 'y' is not defined by \"exports\" in xpackage.json imported from z" 4:"Package subpath 'string' is not defined by \"exports\" in namepackage.json imported from 42" 5:"Package subpath 'string,Buffer,null' is not defined by \"exports\" in namepackage.json imported from [object Object]" 6:"Package subpath 'range' is not defined by \"exports\" in 5package.json imported from 1234567"
+ERR_PARSE_ARGS_INVALID_OPTION_VALUE 1 TypeError [ERR_PARSE_ARGS_INVALID_OPTION_VALUE]: x | TypeError TypeError | message=(hidden) code="ERR_PARSE_ARGS_INVALID_OPTION_VALUE" | code
+ERR_PARSE_ARGS_INVALID_OPTION_VALUE wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL 1 TypeError [ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL]: Unexpected argument 'x'. This command does not take positional arguments | TypeError TypeError | message=(hidden) code="ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL" | code
+ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL wants1:0,2,3,4,5,6 1:shown 7:"Unexpected argument '{ code: 'ENOENT', errno: -2, syscall: 'open' }'. This command does not take positional arguments"
+ERR_PARSE_ARGS_UNKNOWN_OPTION 2 TypeError [ERR_PARSE_ARGS_UNKNOWN_OPTION]: Unknown option 'x'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- "x" | TypeError TypeError | code="ERR_PARSE_ARGS_UNKNOWN_OPTION" message=(hidden) | code
+ERR_PARSE_ARGS_UNKNOWN_OPTION wants2:0,1,7 2:shown 3:"Unknown option 'x'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- \"x\"" 4:"Unknown option 'name'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- \"name\"" 5:"Unknown option 'name'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- \"name\"" 6:"Unknown option '5'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- 5"
+ERR_PERFORMANCE_INVALID_TIMESTAMP 1 TypeError [ERR_PERFORMANCE_INVALID_TIMESTAMP]: NaN is not a valid timestamp | TypeError TypeError | message=(hidden) code="ERR_PERFORMANCE_INVALID_TIMESTAMP" | code
+ERR_PERFORMANCE_INVALID_TIMESTAMP wants1:0,2,3,4,5,6 1:shown 7:"NaN is not a valid timestamp"
+ERR_PERFORMANCE_MEASURE_INVALID_OPTIONS 1 TypeError [ERR_PERFORMANCE_MEASURE_INVALID_OPTIONS]: x | TypeError TypeError | message=(hidden) code="ERR_PERFORMANCE_MEASURE_INVALID_OPTIONS" | code
+ERR_PERFORMANCE_MEASURE_INVALID_OPTIONS wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_QUIC_APPLICATION_ERROR 2 Error [ERR_QUIC_APPLICATION_ERROR]: A QUIC application error occurred. NaN [y] | Error Error | message=(hidden) code="ERR_QUIC_APPLICATION_ERROR" | code
+ERR_QUIC_APPLICATION_ERROR wants2:0,1,3,4,5,6,7 2:shown
+ERR_QUIC_CONNECTION_FAILED 0 Error [ERR_QUIC_CONNECTION_FAILED]: QUIC connection failed | Error Error | message=(hidden) code="ERR_QUIC_CONNECTION_FAILED" | code
+ERR_QUIC_CONNECTION_FAILED wants0:1,2,3,4,5,6,7 0:shown
+ERR_QUIC_ENDPOINT_CLOSED 2 Error [ERR_QUIC_ENDPOINT_CLOSED]: QUIC endpoint closed: x (NaN) | Error Error | message=(hidden) code="ERR_QUIC_ENDPOINT_CLOSED" | code
+ERR_QUIC_ENDPOINT_CLOSED wants2:0,1,3,4,5,6,7 2:shown
+ERR_QUIC_OPEN_STREAM_FAILED 0 Error [ERR_QUIC_OPEN_STREAM_FAILED]: Failed to open QUIC stream | Error Error | message=(hidden) code="ERR_QUIC_OPEN_STREAM_FAILED" | code
+ERR_QUIC_OPEN_STREAM_FAILED wants0:1,2,3,4,5,6,7 0:shown
+ERR_QUIC_TRANSPORT_ERROR 2 Error [ERR_QUIC_TRANSPORT_ERROR]: A QUIC transport error occurred. NaN [y] | Error Error | message=(hidden) code="ERR_QUIC_TRANSPORT_ERROR" | code
+ERR_QUIC_TRANSPORT_ERROR wants2:0,1,3,4,5,6,7 2:shown
+ERR_QUIC_VERSION_NEGOTIATION_ERROR 0 Error [ERR_QUIC_VERSION_NEGOTIATION_ERROR]: The QUIC session requires version negotiation | Error Error | message=(hidden) code="ERR_QUIC_VERSION_NEGOTIATION_ERROR" | code
+ERR_QUIC_VERSION_NEGOTIATION_ERROR wants0:1,2,3,4,5,6,7 0:shown
+ERR_REQUIRE_ASYNC_MODULE 2 Error [ERR_REQUIRE_ASYNC_MODULE]: require() cannot be used on an ESM graph with top-level await. Use import() instead. To see where the top-level await comes from, use --experimental-print-required-tla. | Error Error | code="ERR_REQUIRE_ASYNC_MODULE" message=(hidden) | code
+ERR_REQUIRE_ASYNC_MODULE wants2:0,1,7 2:shown 3:"require() cannot be used on an ESM graph with top-level await. Use import() instead. To see where the top-level await comes from, use --experimental-print-required-tla.\n  From y \n  Requiring x " 4:"require() cannot be used on an ESM graph with top-level await. Use import() instead. To see where the top-level await comes from, use --experimental-print-required-tla.\n  From string \n  Requiring name " 5:"require() cannot be used on an ESM graph with top-level await. Use import() instead. To see where the top-level await comes from, use --experimental-print-required-tla.\n  From string,Buffer,null \n  Requiring name " 6:"require() cannot be used on an ESM graph with top-level await. Use import() instead. To see where the top-level await comes from, use --experimental-print-required-tla.\n  From range \n  Requiring 5 "
+ERR_REQUIRE_CYCLE_MODULE 1 Error [ERR_REQUIRE_CYCLE_MODULE]: x | Error Error | message=(hidden) code="ERR_REQUIRE_CYCLE_MODULE" | code
+ERR_REQUIRE_CYCLE_MODULE wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_REQUIRE_ESM 2 Error [ERR_REQUIRE_ESM]: require() of ES Module x not supported. | Error Error | code="ERR_REQUIRE_ESM" message=(hidden) | code
+ERR_REQUIRE_ESM wants2:0,1,7 2:shown 3:"require() of ES Module x from z not supported." 4:"require() of ES Module name from 42 not supported." 5:"require() of ES Module name from [object Object] not supported." 6:"require() of ES Module 5 from 1234567 not supported."
+ERR_SCRIPT_EXECUTION_INTERRUPTED 0 Error [ERR_SCRIPT_EXECUTION_INTERRUPTED]: Script execution was interrupted by `SIGINT` | Error Error | message=(hidden) code="ERR_SCRIPT_EXECUTION_INTERRUPTED" | code
+ERR_SCRIPT_EXECUTION_INTERRUPTED wants0:1,2,3,4,5,6,7 0:shown
+ERR_SERVER_ALREADY_LISTEN 0 Error [ERR_SERVER_ALREADY_LISTEN]: Listen method has been called more than once without closing. | Error Error | message=(hidden) code="ERR_SERVER_ALREADY_LISTEN" | code
+ERR_SERVER_ALREADY_LISTEN wants0:1,2,3,4,5,6,7 0:shown
+ERR_SERVER_NOT_RUNNING 0 Error [ERR_SERVER_NOT_RUNNING]: Server is not running. | Error Error | message=(hidden) code="ERR_SERVER_NOT_RUNNING" | code
+ERR_SERVER_NOT_RUNNING wants0:1,2,3,4,5,6,7 0:shown
+ERR_SINGLE_EXECUTABLE_APPLICATION_ASSET_NOT_FOUND 1 Error [ERR_SINGLE_EXECUTABLE_APPLICATION_ASSET_NOT_FOUND]: Cannot find asset x for the single executable application | Error Error | message=(hidden) code="ERR_SINGLE_EXECUTABLE_APPLICATION_ASSET_NOT_FOUND" | code
+ERR_SINGLE_EXECUTABLE_APPLICATION_ASSET_NOT_FOUND wants1:0,2,3,4,5,6 1:shown 7:"Cannot find asset { code: 'ENOENT', errno: -2, syscall: 'open' } for the single executable application"
+ERR_SOCKET_ALREADY_BOUND 0 Error [ERR_SOCKET_ALREADY_BOUND]: Socket is already bound | Error Error | message=(hidden) code="ERR_SOCKET_ALREADY_BOUND" | code
+ERR_SOCKET_ALREADY_BOUND wants0:1,2,3,4,5,6,7 0:shown
+ERR_SOCKET_BAD_BUFFER_SIZE 0 TypeError [ERR_SOCKET_BAD_BUFFER_SIZE]: Buffer size must be a positive integer | TypeError TypeError | message=(hidden) code="ERR_SOCKET_BAD_BUFFER_SIZE" | code
+ERR_SOCKET_BAD_BUFFER_SIZE wants0:1,2,3,4,5,6,7 0:shown
+ERR_SOCKET_BAD_PORT 2 RangeError [ERR_SOCKET_BAD_PORT]: x should be >= 0 and < 65536. Received type string ('y'). | RangeError RangeError | code="ERR_SOCKET_BAD_PORT" message=(hidden) | code
+ERR_SOCKET_BAD_PORT wants2:0,1,7 2:shown 3:throws Error [ERR_INTERNAL_ASSERTION]: The 'allowZero' argument must be of type boolean. ERR_INTERNAL_ASSERTION 4:throws Error [ERR_INTERNAL_ASSERTION]: The 'allowZero' argument must be of type boolean. ERR_INTERNAL_ASSERTION 5:throws Error [ERR_INTERNAL_ASSERTION]: The 'allowZero' argument must be of type boolean. ERR_INTERNAL_ASSERTION 6:throws Error [ERR_INTERNAL_ASSERTION]: The 'allowZero' argument must be of type boolean. ERR_INTERNAL_ASSERTION
+ERR_SOCKET_BAD_TYPE 0 TypeError [ERR_SOCKET_BAD_TYPE]: Bad socket type specified. Valid types are: udp4, udp6 | TypeError TypeError | message=(hidden) code="ERR_SOCKET_BAD_TYPE" | code
+ERR_SOCKET_BAD_TYPE wants0:1,2,3,4,5,6,7 0:shown
+ERR_SOCKET_BUFFER_SIZE 1 SystemError [ERR_SOCKET_BUFFER_SIZE]: Could not get or set buffer size: undefined returned undefined (undefined) | NodeError NodeError | code="ERR_SOCKET_BUFFER_SIZE" name="SystemError"(hidden) message=(hidden) info="x" errno=get:function/set:function syscall=get:function/set:function Symbol(kIsNodeError)=true(hidden) | code,info,errno,syscall
+ERR_SOCKET_BUFFER_SIZE 0:throws TypeError: Cannot read properties of undefined (reading 'syscall') undefined 1:shown 2:"Could not get or set buffer size: undefined returned undefined (undefined)" 3:"Could not get or set buffer size: undefined returned undefined (undefined)" 4:"Could not get or set buffer size: undefined returned undefined (undefined)" 5:"Could not get or set buffer size: undefined returned undefined (undefined)" 6:"Could not get or set buffer size: undefined returned undefined (undefined)" 7:"Could not get or set buffer size: open returned ENOENT (undefined)"
+ERR_SOCKET_CLOSED 0 Error [ERR_SOCKET_CLOSED]: Socket is closed | Error Error | message=(hidden) code="ERR_SOCKET_CLOSED" | code
+ERR_SOCKET_CLOSED wants0:1,2,3,4,5,6,7 0:shown
+ERR_SOCKET_CLOSED_BEFORE_CONNECTION 0 Error [ERR_SOCKET_CLOSED_BEFORE_CONNECTION]: Socket closed before the connection was established | Error Error | message=(hidden) code="ERR_SOCKET_CLOSED_BEFORE_CONNECTION" | code
+ERR_SOCKET_CLOSED_BEFORE_CONNECTION wants0:1,2,3,4,5,6,7 0:shown
+ERR_SOCKET_CONNECTION_TIMEOUT 0 Error [ERR_SOCKET_CONNECTION_TIMEOUT]: Socket connection timeout | Error Error | message=(hidden) code="ERR_SOCKET_CONNECTION_TIMEOUT" | code
+ERR_SOCKET_CONNECTION_TIMEOUT wants0:1,2,3,4,5,6,7 0:shown
+ERR_SOCKET_DGRAM_IS_CONNECTED 0 Error [ERR_SOCKET_DGRAM_IS_CONNECTED]: Already connected | Error Error | message=(hidden) code="ERR_SOCKET_DGRAM_IS_CONNECTED" | code
+ERR_SOCKET_DGRAM_IS_CONNECTED wants0:1,2,3,4,5,6,7 0:shown
+ERR_SOCKET_DGRAM_NOT_CONNECTED 0 Error [ERR_SOCKET_DGRAM_NOT_CONNECTED]: Not connected | Error Error | message=(hidden) code="ERR_SOCKET_DGRAM_NOT_CONNECTED" | code
+ERR_SOCKET_DGRAM_NOT_CONNECTED wants0:1,2,3,4,5,6,7 0:shown
+ERR_SOCKET_DGRAM_NOT_RUNNING 0 Error [ERR_SOCKET_DGRAM_NOT_RUNNING]: Not running | Error Error | message=(hidden) code="ERR_SOCKET_DGRAM_NOT_RUNNING" | code
+ERR_SOCKET_DGRAM_NOT_RUNNING wants0:1,2,3,4,5,6,7 0:shown
+ERR_SOURCE_MAP_CORRUPT 1 Error [ERR_SOURCE_MAP_CORRUPT]: The source map for 'x' does not exist or is corrupt. | Error Error | message=(hidden) code="ERR_SOURCE_MAP_CORRUPT" | code
+ERR_SOURCE_MAP_CORRUPT wants1:0,2,3,4,5,6 1:shown 7:"The source map for '{ code: 'ENOENT', errno: -2, syscall: 'open' }' does not exist or is corrupt."
+ERR_SOURCE_MAP_MISSING_SOURCE 2 Error [ERR_SOURCE_MAP_MISSING_SOURCE]: Cannot find 'x' imported from the source map for 'y' | Error Error | message=(hidden) code="ERR_SOURCE_MAP_MISSING_SOURCE" | code
+ERR_SOURCE_MAP_MISSING_SOURCE wants2:0,1,3,4,5,6,7 2:shown
+ERR_SRI_PARSE 3 SyntaxError [ERR_SRI_PARSE]: Subresource Integrity string "x" had an unexpected "y" at position NaN | SyntaxError SyntaxError | message=(hidden) code="ERR_SRI_PARSE" | code
+ERR_SRI_PARSE wants3:0,1,2,7 3:shown 4:"Subresource Integrity string \"name\" had an unexpected \"string\" at position 42" 5:"Subresource Integrity string \"name\" had an unexpected [\"string\",\"Buffer\",\"null\"] at position NaN" 6:"Subresource Integrity string 5 had an unexpected \"range\" at position 1234567"
+ERR_STREAM_ALREADY_FINISHED 1 Error [ERR_STREAM_ALREADY_FINISHED]: Cannot call x after a stream was finished | Error Error | message=(hidden) code="ERR_STREAM_ALREADY_FINISHED" | code
+ERR_STREAM_ALREADY_FINISHED wants1:0,2,3,4,5,6 1:shown 7:"Cannot call { code: 'ENOENT', errno: -2, syscall: 'open' } after a stream was finished"
+ERR_STREAM_CANNOT_PIPE 0 Error [ERR_STREAM_CANNOT_PIPE]: Cannot pipe, not readable | Error Error | message=(hidden) code="ERR_STREAM_CANNOT_PIPE" | code
+ERR_STREAM_CANNOT_PIPE wants0:1,2,3,4,5,6,7 0:shown
+ERR_STREAM_DESTROYED 1 Error [ERR_STREAM_DESTROYED]: Cannot call x after a stream was destroyed | Error Error | message=(hidden) code="ERR_STREAM_DESTROYED" | code
+ERR_STREAM_DESTROYED wants1:0,2,3,4,5,6 1:shown 7:"Cannot call { code: 'ENOENT', errno: -2, syscall: 'open' } after a stream was destroyed"
+ERR_STREAM_NULL_VALUES 0 TypeError [ERR_STREAM_NULL_VALUES]: May not write null values to stream | TypeError TypeError | message=(hidden) code="ERR_STREAM_NULL_VALUES" | code
+ERR_STREAM_NULL_VALUES wants0:1,2,3,4,5,6,7 0:shown
+ERR_STREAM_PREMATURE_CLOSE 0 Error [ERR_STREAM_PREMATURE_CLOSE]: Premature close | Error Error | message=(hidden) code="ERR_STREAM_PREMATURE_CLOSE" | code
+ERR_STREAM_PREMATURE_CLOSE wants0:1,2,3,4,5,6,7 0:shown
+ERR_STREAM_PUSH_AFTER_EOF 0 Error [ERR_STREAM_PUSH_AFTER_EOF]: stream.push() after EOF | Error Error | message=(hidden) code="ERR_STREAM_PUSH_AFTER_EOF" | code
+ERR_STREAM_PUSH_AFTER_EOF wants0:1,2,3,4,5,6,7 0:shown
+ERR_STREAM_UNABLE_TO_PIPE 0 Error [ERR_STREAM_UNABLE_TO_PIPE]: Cannot pipe to a closed or destroyed stream | Error Error | message=(hidden) code="ERR_STREAM_UNABLE_TO_PIPE" | code
+ERR_STREAM_UNABLE_TO_PIPE wants0:1,2,3,4,5,6,7 0:shown
+ERR_STREAM_UNSHIFT_AFTER_END_EVENT 0 Error [ERR_STREAM_UNSHIFT_AFTER_END_EVENT]: stream.unshift() after end event | Error Error | message=(hidden) code="ERR_STREAM_UNSHIFT_AFTER_END_EVENT" | code
+ERR_STREAM_UNSHIFT_AFTER_END_EVENT wants0:1,2,3,4,5,6,7 0:shown
+ERR_STREAM_WRAP 0 Error [ERR_STREAM_WRAP]: Stream has StringDecoder set or is in objectMode | Error Error | message=(hidden) code="ERR_STREAM_WRAP" | code
+ERR_STREAM_WRAP wants0:1,2,3,4,5,6,7 0:shown
+ERR_STREAM_WRITE_AFTER_END 0 Error [ERR_STREAM_WRITE_AFTER_END]: write after end | Error Error | message=(hidden) code="ERR_STREAM_WRITE_AFTER_END" | code
+ERR_STREAM_WRITE_AFTER_END wants0:1,2,3,4,5,6,7 0:shown
+ERR_SYNTHETIC 0 Error [ERR_SYNTHETIC]: JavaScript Callstack | Error Error | message=(hidden) code="ERR_SYNTHETIC" | code
+ERR_SYNTHETIC wants0:1,2,3,4,5,6,7 0:shown
+ERR_SYSTEM_ERROR 1 SystemError [ERR_SYSTEM_ERROR]: A system error occurred: undefined returned undefined (undefined) | NodeError NodeError | code="ERR_SYSTEM_ERROR" name="SystemError"(hidden) message=(hidden) info="x" errno=get:function/set:function syscall=get:function/set:function Symbol(kIsNodeError)=true(hidden) | code,info,errno,syscall
+ERR_SYSTEM_ERROR 0:throws TypeError: Cannot read properties of undefined (reading 'syscall') undefined 1:shown 2:"A system error occurred: undefined returned undefined (undefined)" 3:"A system error occurred: undefined returned undefined (undefined)" 4:"A system error occurred: undefined returned undefined (undefined)" 5:"A system error occurred: undefined returned undefined (undefined)" 6:"A system error occurred: undefined returned undefined (undefined)" 7:"A system error occurred: open returned ENOENT (undefined)"
+ERR_TEST_FAILURE 2 Error [ERR_TEST_FAILURE]: x | Error Error | code="ERR_TEST_FAILURE" failureType="y" cause="x" message=(hidden) | code,failureType,cause
+ERR_TEST_FAILURE wants2:0,1,7 2:shown 3:"x" 4:"name" 5:throws Error [ERR_INTERNAL_ASSERTION]: The 'failureType' argument must be of type string or symbol. ERR_INTERNAL_ASSERTION 6:"5"
+ERR_TLS_ALPN_CALLBACK_INVALID_RESULT 5 TypeError [ERR_TLS_ALPN_CALLBACK_INVALID_RESULT]: ALPN callback returned a value (name) that did not match any of the client's offered protocols (string, Buffer, null) | TypeError TypeError | code="ERR_TLS_ALPN_CALLBACK_INVALID_RESULT" message=(hidden) | code
+ERR_TLS_ALPN_CALLBACK_INVALID_RESULT wants2:0,1,7 2:throws TypeError: protocols.join is not a function undefined 3:throws TypeError: protocols.join is not a function undefined 4:throws TypeError: protocols.join is not a function undefined 5:shown 6:throws TypeError: protocols.join is not a function undefined
+ERR_TLS_ALPN_CALLBACK_WITH_PROTOCOLS 0 TypeError [ERR_TLS_ALPN_CALLBACK_WITH_PROTOCOLS]: The ALPNCallback and ALPNProtocols TLS options are mutually exclusive | TypeError TypeError | message=(hidden) code="ERR_TLS_ALPN_CALLBACK_WITH_PROTOCOLS" | code
+ERR_TLS_ALPN_CALLBACK_WITH_PROTOCOLS wants0:1,2,3,4,5,6,7 0:shown
+ERR_TLS_CERT_ALTNAME_FORMAT 0 SyntaxError [ERR_TLS_CERT_ALTNAME_FORMAT]: Invalid subject alternative name string | SyntaxError SyntaxError | message=(hidden) code="ERR_TLS_CERT_ALTNAME_FORMAT" | code
+ERR_TLS_CERT_ALTNAME_FORMAT wants0:1,2,3,4,5,6,7 0:shown
+ERR_TLS_CERT_ALTNAME_INVALID 3 Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: x | Error Error | code="ERR_TLS_CERT_ALTNAME_INVALID" reason="x" host="y" cert="z" message=(hidden) | code,reason,host,cert
+ERR_TLS_CERT_ALTNAME_INVALID wants3:0,1,2,7 3:shown 4:"Hostname/IP does not match certificate's altnames: name" 5:"Hostname/IP does not match certificate's altnames: name" 6:"Hostname/IP does not match certificate's altnames: 5"
+ERR_TLS_DH_PARAM_SIZE 1 Error [ERR_TLS_DH_PARAM_SIZE]: DH parameter size x is less than 2048 | Error Error | message=(hidden) code="ERR_TLS_DH_PARAM_SIZE" | code
+ERR_TLS_DH_PARAM_SIZE wants1:0,2,3,4,5,6 1:shown 7:"DH parameter size { code: 'ENOENT', errno: -2, syscall: 'open' } is less than 2048"
+ERR_TLS_HANDSHAKE_TIMEOUT 0 Error [ERR_TLS_HANDSHAKE_TIMEOUT]: TLS handshake timeout | Error Error | message=(hidden) code="ERR_TLS_HANDSHAKE_TIMEOUT" | code
+ERR_TLS_HANDSHAKE_TIMEOUT wants0:1,2,3,4,5,6,7 0:shown
+ERR_TLS_INVALID_CONTEXT 1 TypeError [ERR_TLS_INVALID_CONTEXT]: x must be a SecureContext | TypeError TypeError | message=(hidden) code="ERR_TLS_INVALID_CONTEXT" | code
+ERR_TLS_INVALID_CONTEXT wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' } must be a SecureContext"
+ERR_TLS_INVALID_PROTOCOL_VERSION 2 TypeError [ERR_TLS_INVALID_PROTOCOL_VERSION]: "x" is not a valid y TLS protocol version | TypeError TypeError | message=(hidden) code="ERR_TLS_INVALID_PROTOCOL_VERSION" | code
+ERR_TLS_INVALID_PROTOCOL_VERSION wants2:0,1,3,4,5,6,7 2:shown
+ERR_TLS_INVALID_STATE 0 Error [ERR_TLS_INVALID_STATE]: TLS socket connection must be securely established | Error Error | message=(hidden) code="ERR_TLS_INVALID_STATE" | code
+ERR_TLS_INVALID_STATE wants0:1,2,3,4,5,6,7 0:shown
+ERR_TLS_PROTOCOL_VERSION_CONFLICT 2 TypeError [ERR_TLS_PROTOCOL_VERSION_CONFLICT]: TLS protocol version "x" conflicts with secureProtocol "y" | TypeError TypeError | message=(hidden) code="ERR_TLS_PROTOCOL_VERSION_CONFLICT" | code
+ERR_TLS_PROTOCOL_VERSION_CONFLICT wants2:0,1,3,4,5,6,7 2:shown
+ERR_TLS_RENEGOTIATION_DISABLED 0 Error [ERR_TLS_RENEGOTIATION_DISABLED]: TLS session renegotiation disabled for this socket | Error Error | message=(hidden) code="ERR_TLS_RENEGOTIATION_DISABLED" | code
+ERR_TLS_RENEGOTIATION_DISABLED wants0:1,2,3,4,5,6,7 0:shown
+ERR_TLS_REQUIRED_SERVER_NAME 0 Error [ERR_TLS_REQUIRED_SERVER_NAME]: "servername" is required parameter for Server.addContext | Error Error | message=(hidden) code="ERR_TLS_REQUIRED_SERVER_NAME" | code
+ERR_TLS_REQUIRED_SERVER_NAME wants0:1,2,3,4,5,6,7 0:shown
+ERR_TLS_SESSION_ATTACK 0 Error [ERR_TLS_SESSION_ATTACK]: TLS session renegotiation attack detected | Error Error | message=(hidden) code="ERR_TLS_SESSION_ATTACK" | code
+ERR_TLS_SESSION_ATTACK wants0:1,2,3,4,5,6,7 0:shown
+ERR_TLS_SNI_FROM_SERVER 0 Error [ERR_TLS_SNI_FROM_SERVER]: Cannot issue SNI from a TLS server-side socket | Error Error | message=(hidden) code="ERR_TLS_SNI_FROM_SERVER" | code
+ERR_TLS_SNI_FROM_SERVER wants0:1,2,3,4,5,6,7 0:shown
+ERR_TRACE_EVENTS_CATEGORY_REQUIRED 0 TypeError [ERR_TRACE_EVENTS_CATEGORY_REQUIRED]: At least one category is required | TypeError TypeError | message=(hidden) code="ERR_TRACE_EVENTS_CATEGORY_REQUIRED" | code
+ERR_TRACE_EVENTS_CATEGORY_REQUIRED wants0:1,2,3,4,5,6,7 0:shown
+ERR_TRACE_EVENTS_UNAVAILABLE 0 Error [ERR_TRACE_EVENTS_UNAVAILABLE]: Trace events are unavailable | Error Error | message=(hidden) code="ERR_TRACE_EVENTS_UNAVAILABLE" | code
+ERR_TRACE_EVENTS_UNAVAILABLE wants0:1,2,3,4,5,6,7 0:shown
+ERR_TTY_INIT_FAILED 1 SystemError [ERR_TTY_INIT_FAILED]: TTY initialization failed: undefined returned undefined (undefined) | NodeError NodeError | code="ERR_TTY_INIT_FAILED" name="SystemError"(hidden) message=(hidden) info="x" errno=get:function/set:function syscall=get:function/set:function Symbol(kIsNodeError)=true(hidden) | code,info,errno,syscall
+ERR_TTY_INIT_FAILED 0:throws TypeError: Cannot read properties of undefined (reading 'syscall') undefined 1:shown 2:"TTY initialization failed: undefined returned undefined (undefined)" 3:"TTY initialization failed: undefined returned undefined (undefined)" 4:"TTY initialization failed: undefined returned undefined (undefined)" 5:"TTY initialization failed: undefined returned undefined (undefined)" 6:"TTY initialization failed: undefined returned undefined (undefined)" 7:"TTY initialization failed: open returned ENOENT (undefined)"
+ERR_UNAVAILABLE_DURING_EXIT 0 Error [ERR_UNAVAILABLE_DURING_EXIT]: Cannot call function in process exit handler | Error Error | message=(hidden) code="ERR_UNAVAILABLE_DURING_EXIT" | code
+ERR_UNAVAILABLE_DURING_EXIT wants0:1,2,3,4,5,6,7 0:shown
+ERR_UNCAUGHT_EXCEPTION_CAPTURE_ALREADY_SET 0 Error [ERR_UNCAUGHT_EXCEPTION_CAPTURE_ALREADY_SET]: `process.setupUncaughtExceptionCapture()` was called while a capture callback was already active | Error Error | message=(hidden) code="ERR_UNCAUGHT_EXCEPTION_CAPTURE_ALREADY_SET" | code
+ERR_UNCAUGHT_EXCEPTION_CAPTURE_ALREADY_SET wants0:1,2,3,4,5,6,7 0:shown
+ERR_UNESCAPED_CHARACTERS 1 TypeError [ERR_UNESCAPED_CHARACTERS]: x contains unescaped characters | TypeError TypeError | message=(hidden) code="ERR_UNESCAPED_CHARACTERS" | code
+ERR_UNESCAPED_CHARACTERS wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' } contains unescaped characters"
+ERR_UNHANDLED_ERROR 0 Error [ERR_UNHANDLED_ERROR]: Unhandled error. | Error Error | code="ERR_UNHANDLED_ERROR" message=(hidden) | code
+ERR_UNHANDLED_ERROR 0:shown 1:"Unhandled error. (x)" 2:"Unhandled error. (x)" 3:"Unhandled error. (x)" 4:"Unhandled error. (name)" 5:"Unhandled error. (name)" 6:"Unhandled error. (5)" 7:"Unhandled error. ([object Object])"
+ERR_UNKNOWN_BUILTIN_MODULE 1 Error [ERR_UNKNOWN_BUILTIN_MODULE]: No such built-in module: x | Error Error | message=(hidden) code="ERR_UNKNOWN_BUILTIN_MODULE" | code
+ERR_UNKNOWN_BUILTIN_MODULE wants1:0,2,3,4,5,6 1:shown 7:"No such built-in module: { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_UNKNOWN_CREDENTIAL 2 Error [ERR_UNKNOWN_CREDENTIAL]: x identifier does not exist: y | Error Error | message=(hidden) code="ERR_UNKNOWN_CREDENTIAL" | code
+ERR_UNKNOWN_CREDENTIAL wants2:0,1,3,4,5,6,7 2:shown
+ERR_UNKNOWN_ENCODING 1 TypeError [ERR_UNKNOWN_ENCODING]: Unknown encoding: x | TypeError TypeError | message=(hidden) code="ERR_UNKNOWN_ENCODING" | code
+ERR_UNKNOWN_ENCODING wants1:0,2,3,4,5,6 1:shown 7:"Unknown encoding: { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_UNKNOWN_FILE_EXTENSION 2 TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension "x" for y | TypeError TypeError | message=(hidden) code="ERR_UNKNOWN_FILE_EXTENSION" | code
+ERR_UNKNOWN_FILE_EXTENSION wants2:0,1,3,4,5,6,7 2:shown
+ERR_UNKNOWN_MODULE_FORMAT 2 RangeError [ERR_UNKNOWN_MODULE_FORMAT]: Unknown module format: x for URL y | RangeError RangeError | message=(hidden) code="ERR_UNKNOWN_MODULE_FORMAT" | code
+ERR_UNKNOWN_MODULE_FORMAT wants2:0,1,3,4,5,6,7 2:shown
+ERR_UNKNOWN_SIGNAL 1 TypeError [ERR_UNKNOWN_SIGNAL]: Unknown signal: x | TypeError TypeError | message=(hidden) code="ERR_UNKNOWN_SIGNAL" | code
+ERR_UNKNOWN_SIGNAL wants1:0,2,3,4,5,6 1:shown 7:"Unknown signal: { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_UNSUPPORTED_DIR_IMPORT 3 Error [ERR_UNSUPPORTED_DIR_IMPORT]: Directory import 'x' is not supported resolving ES modules imported from y | Error Error | code="ERR_UNSUPPORTED_DIR_IMPORT" url="z" message=(hidden) | code,url
+ERR_UNSUPPORTED_DIR_IMPORT wants3:0,1,2,7 3:shown 4:"Directory import 'name' is not supported resolving ES modules imported from string" 5:"Directory import 'name' is not supported resolving ES modules imported from string,Buffer,null" 6:"Directory import '5' is not supported resolving ES modules imported from range"
+ERR_UNSUPPORTED_ESM_URL_SCHEME 2 Error [ERR_UNSUPPORTED_ESM_URL_SCHEME]: Only URLs with a scheme in: y are supported by the default ESM loader. Received protocol 'undefined' | Error Error | code="ERR_UNSUPPORTED_ESM_URL_SCHEME" message=(hidden) | code
+ERR_UNSUPPORTED_ESM_URL_SCHEME wants2:0,1,7 2:shown 3:"Only URLs with a scheme in: y are supported by the default ESM loader. Received protocol 'undefined'" 4:"Only URLs with a scheme in: s, t, r, i, n, and g are supported by the default ESM loader. Received protocol 'undefined'" 5:"Only URLs with a scheme in: string, Buffer, and null are supported by the default ESM loader. Received protocol 'undefined'" 6:"Only URLs with a scheme in: r, a, n, g, and e are supported by the default ESM loader. Received protocol 'undefined'"
+ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING 1 Error [ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING]: Stripping types is currently unsupported for files under node_modules, for "x" | Error Error | message=(hidden) code="ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING" | code
+ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING wants1:0,2,3,4,5,6 1:shown 7:"Stripping types is currently unsupported for files under node_modules, for \"{ code: 'ENOENT', errno: -2, syscall: 'open' }\""
+ERR_UNSUPPORTED_RESOLVE_REQUEST 2 TypeError [ERR_UNSUPPORTED_RESOLVE_REQUEST]: Failed to resolve module specifier "x" from "y": Invalid relative URL or base scheme is not hierarchical. | TypeError TypeError | message=(hidden) code="ERR_UNSUPPORTED_RESOLVE_REQUEST" | code
+ERR_UNSUPPORTED_RESOLVE_REQUEST wants2:0,1,3,4,5,6,7 2:shown
+ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX 1 SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]: x | SyntaxError SyntaxError | message=(hidden) code="ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX" | code
+ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_USE_AFTER_CLOSE 1 Error [ERR_USE_AFTER_CLOSE]: x was closed | Error Error | message=(hidden) code="ERR_USE_AFTER_CLOSE" | code
+ERR_USE_AFTER_CLOSE wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' } was closed"
+ERR_VALID_PERFORMANCE_ENTRY_TYPE 0 Error [ERR_VALID_PERFORMANCE_ENTRY_TYPE]: At least one valid performance entry type is required | Error Error | message=(hidden) code="ERR_VALID_PERFORMANCE_ENTRY_TYPE" | code
+ERR_VALID_PERFORMANCE_ENTRY_TYPE wants0:1,2,3,4,5,6,7 0:shown
+ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING 0 TypeError [ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING]: A dynamic import callback was not specified. | TypeError TypeError | message=(hidden) code="ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING" | code
+ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING wants0:1,2,3,4,5,6,7 0:shown
+ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING_FLAG 0 TypeError [ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING_FLAG]: A dynamic import callback was invoked without --experimental-vm-modules | TypeError TypeError | message=(hidden) code="ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING_FLAG" | code
+ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING_FLAG wants0:1,2,3,4,5,6,7 0:shown
+ERR_VM_MODULE_ALREADY_LINKED 0 Error [ERR_VM_MODULE_ALREADY_LINKED]: Module has already been linked | Error Error | message=(hidden) code="ERR_VM_MODULE_ALREADY_LINKED" | code
+ERR_VM_MODULE_ALREADY_LINKED wants0:1,2,3,4,5,6,7 0:shown
+ERR_VM_MODULE_CANNOT_CREATE_CACHED_DATA 0 Error [ERR_VM_MODULE_CANNOT_CREATE_CACHED_DATA]: Cached data cannot be created for a module which has been evaluated | Error Error | message=(hidden) code="ERR_VM_MODULE_CANNOT_CREATE_CACHED_DATA" | code
+ERR_VM_MODULE_CANNOT_CREATE_CACHED_DATA wants0:1,2,3,4,5,6,7 0:shown
+ERR_VM_MODULE_DIFFERENT_CONTEXT 0 Error [ERR_VM_MODULE_DIFFERENT_CONTEXT]: Linked modules must use the same context | Error Error | message=(hidden) code="ERR_VM_MODULE_DIFFERENT_CONTEXT" | code
+ERR_VM_MODULE_DIFFERENT_CONTEXT wants0:1,2,3,4,5,6,7 0:shown
+ERR_VM_MODULE_LINK_FAILURE 2 Error [ERR_VM_MODULE_LINK_FAILURE]: x | Error Error | code="ERR_VM_MODULE_LINK_FAILURE" cause="y" message=(hidden) | code,cause
+ERR_VM_MODULE_LINK_FAILURE wants2:0,1,7 2:shown 3:"x" 4:"name" 5:"name" 6:5
+ERR_VM_MODULE_NOT_MODULE 0 Error [ERR_VM_MODULE_NOT_MODULE]: Provided module is not an instance of Module | Error Error | message=(hidden) code="ERR_VM_MODULE_NOT_MODULE" | code
+ERR_VM_MODULE_NOT_MODULE wants0:1,2,3,4,5,6,7 0:shown
+ERR_VM_MODULE_STATUS 1 Error [ERR_VM_MODULE_STATUS]: Module status x | Error Error | message=(hidden) code="ERR_VM_MODULE_STATUS" | code
+ERR_VM_MODULE_STATUS wants1:0,2,3,4,5,6 1:shown 7:"Module status { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_WASI_ALREADY_STARTED 0 Error [ERR_WASI_ALREADY_STARTED]: WASI instance has already started | Error Error | message=(hidden) code="ERR_WASI_ALREADY_STARTED" | code
+ERR_WASI_ALREADY_STARTED wants0:1,2,3,4,5,6,7 0:shown
+ERR_WEBASSEMBLY_RESPONSE 1 TypeError [ERR_WEBASSEMBLY_RESPONSE]: WebAssembly response x | TypeError TypeError | message=(hidden) code="ERR_WEBASSEMBLY_RESPONSE" | code
+ERR_WEBASSEMBLY_RESPONSE wants1:0,2,3,4,5,6 1:shown 7:"WebAssembly response { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_WORKER_INIT_FAILED 1 Error [ERR_WORKER_INIT_FAILED]: Worker initialization failure: x | Error Error | message=(hidden) code="ERR_WORKER_INIT_FAILED" | code
+ERR_WORKER_INIT_FAILED wants1:0,2,3,4,5,6 1:shown 7:"Worker initialization failure: { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_WORKER_INVALID_EXEC_ARGV 1 Error [ERR_WORKER_INVALID_EXEC_ARGV]: Initiated Worker with invalid execArgv flags: x | Error Error | code="ERR_WORKER_INVALID_EXEC_ARGV" message=(hidden) | code
+ERR_WORKER_INVALID_EXEC_ARGV wants1:0 1:shown 2:"Initiated Worker with y: x" 3:"Initiated Worker with y: x" 4:"Initiated Worker with string: n, a, m, e" 5:"Initiated Worker with string,Buffer,null: n, a, m, e" 6:"Initiated Worker with range: " 7:"Initiated Worker with invalid execArgv flags: "
+ERR_WORKER_MESSAGING_ERRORED 0 Error [ERR_WORKER_MESSAGING_ERRORED]: The destination thread threw an error while processing the message | Error Error | message=(hidden) code="ERR_WORKER_MESSAGING_ERRORED" | code
+ERR_WORKER_MESSAGING_ERRORED wants0:1,2,3,4,5,6,7 0:shown
+ERR_WORKER_MESSAGING_FAILED 0 Error [ERR_WORKER_MESSAGING_FAILED]: Cannot find the destination thread or listener | Error Error | message=(hidden) code="ERR_WORKER_MESSAGING_FAILED" | code
+ERR_WORKER_MESSAGING_FAILED wants0:1,2,3,4,5,6,7 0:shown
+ERR_WORKER_MESSAGING_SAME_THREAD 0 Error [ERR_WORKER_MESSAGING_SAME_THREAD]: Cannot sent a message to the same thread | Error Error | message=(hidden) code="ERR_WORKER_MESSAGING_SAME_THREAD" | code
+ERR_WORKER_MESSAGING_SAME_THREAD wants0:1,2,3,4,5,6,7 0:shown
+ERR_WORKER_MESSAGING_TIMEOUT 0 Error [ERR_WORKER_MESSAGING_TIMEOUT]: Sending a message to another thread timed out | Error Error | message=(hidden) code="ERR_WORKER_MESSAGING_TIMEOUT" | code
+ERR_WORKER_MESSAGING_TIMEOUT wants0:1,2,3,4,5,6,7 0:shown
+ERR_WORKER_NOT_RUNNING 0 Error [ERR_WORKER_NOT_RUNNING]: Worker instance not running | Error Error | message=(hidden) code="ERR_WORKER_NOT_RUNNING" | code
+ERR_WORKER_NOT_RUNNING wants0:1,2,3,4,5,6,7 0:shown
+ERR_WORKER_OUT_OF_MEMORY 1 Error [ERR_WORKER_OUT_OF_MEMORY]: Worker terminated due to reaching memory limit: x | Error Error | message=(hidden) code="ERR_WORKER_OUT_OF_MEMORY" | code
+ERR_WORKER_OUT_OF_MEMORY wants1:0,2,3,4,5,6 1:shown 7:"Worker terminated due to reaching memory limit: { code: 'ENOENT', errno: -2, syscall: 'open' }"
+ERR_WORKER_PATH 1 TypeError [ERR_WORKER_PATH]: The worker script or module filename must be an absolute path or a relative path starting with './' or '../'. Received "x" | TypeError TypeError | code="ERR_WORKER_PATH" message=(hidden) | code
+ERR_WORKER_PATH wants1:0 1:shown 2:"The worker script or module filename must be an absolute path or a relative path starting with './' or '../'. Received \"x\"" 3:"The worker script or module filename must be an absolute path or a relative path starting with './' or '../'. Received \"x\"" 4:"The worker script or module filename must be an absolute path or a relative path starting with './' or '../'. Received \"name\"" 5:"The worker script or module filename must be an absolute path or a relative path starting with './' or '../'. Received \"name\"" 6:"The worker script or module filename must be an absolute path or a relative path starting with './' or '../'. Received \"5\"" 7:"The worker script or module filename must be an absolute path or a relative path starting with './' or '../'. Received \"[object Object]\""
+ERR_WORKER_UNSERIALIZABLE_ERROR 0 Error [ERR_WORKER_UNSERIALIZABLE_ERROR]: Serializing an uncaught exception failed | Error Error | message=(hidden) code="ERR_WORKER_UNSERIALIZABLE_ERROR" | code
+ERR_WORKER_UNSERIALIZABLE_ERROR wants0:1,2,3,4,5,6,7 0:shown
+ERR_WORKER_UNSUPPORTED_OPERATION 1 TypeError [ERR_WORKER_UNSUPPORTED_OPERATION]: x is not supported in workers | TypeError TypeError | message=(hidden) code="ERR_WORKER_UNSUPPORTED_OPERATION" | code
+ERR_WORKER_UNSUPPORTED_OPERATION wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' } is not supported in workers"
+ERR_ZSTD_INVALID_PARAM 1 RangeError [ERR_ZSTD_INVALID_PARAM]: x is not a valid zstd parameter | RangeError RangeError | message=(hidden) code="ERR_ZSTD_INVALID_PARAM" | code
+ERR_ZSTD_INVALID_PARAM wants1:0,2,3,4,5,6 1:shown 7:"{ code: 'ENOENT', errno: -2, syscall: 'open' } is not a valid zstd parameter"
+ERR_FIXTURE_ONLY 1 TypeError [ERR_FIXTURE_ONLY]: fixture x | TypeError TypeError | message=(hidden) code="ERR_FIXTURE_ONLY" | code
+ERR_FIXTURE_ONLY wants1:0,2,3,4,5,6 1:shown 7:"fixture { code: 'ENOENT', errno: -2, syscall: 'open' }"
+E fn Mine.<anonymous> | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous> | Array.forEach | messages true
+ERR_FIXTURE_FN 1 Error [ERR_FIXTURE_FN]: fn x | Mine Mine | code="ERR_FIXTURE_FN" message=(hidden) | code
+E fn Mine.<anonymous> | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous> | Array.forEach | messages true
+E fn Mine.<anonymous> | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous> | Array.forEach | messages true
+E fn Mine.<anonymous> | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous> | Array.forEach | messages true
+E fn Mine.<anonymous> | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous> | Array.forEach | messages true
+E fn Mine.<anonymous> | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous> | Array.forEach | messages true
+E fn Mine.<anonymous> | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | <anonymous> | Array.forEach | messages true
+ERR_FIXTURE_FN wants1:0 1:shown 2:"fn x" 3:"fn x" 4:"fn name" 5:"fn name" 6:"fn 5" 7:"fn [object Object]"
+ERR_FIXTURE_SYS 1 SystemError [ERR_FIXTURE_SYS]: fixture sys: undefined returned undefined (undefined) | NodeError NodeError | code="ERR_FIXTURE_SYS" name="SystemError"(hidden) message=(hidden) info="x" errno=get:function/set:function syscall=get:function/set:function Symbol(kIsNodeError)=true(hidden) | code,info,errno,syscall
+ERR_FIXTURE_SYS 0:throws TypeError: Cannot read properties of undefined (reading 'syscall') undefined 1:shown 2:"fixture sys: undefined returned undefined (undefined)" 3:"fixture sys: undefined returned undefined (undefined)" 4:"fixture sys: undefined returned undefined (undefined)" 5:"fixture sys: undefined returned undefined (undefined)" 6:"fixture sys: undefined returned undefined (undefined)" 7:"fixture sys: open returned ENOENT (undefined)"
+ERR_FIXTURE_HIDE 1 RangeError [ERR_FIXTURE_HIDE]: hide x | RangeError RangeError | message=(hidden) code="ERR_FIXTURE_HIDE" | code
+ERR_FIXTURE_HIDE wants1:0,2,3,4,5,6 1:shown 7:"hide { code: 'ENOENT', errno: -2, syscall: 'open' }"

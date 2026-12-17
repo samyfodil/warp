@@ -1,0 +1,169 @@
+Module function Module 0 true true
+ static length: value number w0 e0 c1
+ static name: value string w0 e0 c1
+ static prototype: value object w1 e0 c0
+ static _stat: get get set set e0 c1
+ static _cache: value object w1 e1 c1
+ static _pathCache: value object w1 e1 c1
+ static _extensions: value object w1 e1 c1
+ static globalPaths: value object w1 e1 c1
+ static wrap: get get set set e0 c0
+ static wrapper: get get set set e0 c0
+ static _debug: value function deprecated/0 w1 e1 c1
+ static isBuiltin: value function isBuiltin/1 w1 e1 c1
+ static _readPackage: get get set set e0 c1
+ static _findPath: value function /3 w1 e1 c1
+ static _nodeModulePaths: value function /1 w1 e1 c1
+ static _resolveLookupPaths: value function /2 w1 e1 c1
+ static _load: value function /3 w1 e1 c1
+ static _resolveFilename: value function /4 w1 e1 c1
+ static createRequire: value function createRequire/1 w1 e1 c1
+ static _initPaths: value function /0 w1 e1 c1
+ static _preloadModules: value function /1 w1 e1 c1
+ static syncBuiltinESMExports: value function syncBuiltinESMExports/0 w1 e1 c1
+ static Module: value function Module/0 w1 e1 c1
+ static registerHooks: value function registerHooks/1 w1 e1 c1
+ static builtinModules: value object w1 e1 c1
+ static runMain: value function executeUserEntryPoint/0 w1 e1 c1
+ static register: value function register/1 w1 e1 c1
+ static constants: value object w1 e1 c1
+ static enableCompileCache: value function enableCompileCache/1 w1 e1 c1
+ static findPackageJSON: value function findPackageJSON/1 w1 e1 c1
+ static flushCompileCache: value function flushCompileCache/0 w1 e1 c1
+ static getCompileCacheDir: value function getCompileCacheDir/0 w1 e1 c1
+ static stripTypeScriptTypes: value function stripTypeScriptTypes/1 w1 e1 c1
+ static findSourceMap: value function findSourceMap/1 w1 e1 c1
+ static SourceMap: value function SourceMap/1 w1 e1 c1
+ static getSourceMapsSupport: value function getSourceMapsSupport/0 w1 e1 c1
+ static setSourceMapsSupport: value function setSourceMapsSupport/1 w1 e1 c1
+ proto constructor: get get set undefined e0 c0
+ proto isPreloading: get get set undefined e0 c0
+ proto parent: get deprecated set deprecated e0 c0
+ proto load: value function /1 w1 e1 c1
+ proto require: value function /1 w1 e1 c1
+ proto _compile: value function /3 w1 e1 c1
+ ext .js: value function /2 w1 e1 c1
+ ext .json: value function /2 w1 e1 c1
+ ext .node: value function /2 w1 e1 c1
+ ext .cts: value function loadCTS/2 w1 e1 c1
+ ext .ts: value function loadTS/2 w1 e1 c1
+ ext .mts: value function loadMTS/2 w1 e1 c1
+null protos null null null
+builtinModules true true true
+isBuiltin true true false registerHooks
+wrapper ["(function (exports, require, module, __filename, __dirname) { ","\n});"] true (function (exports, require, module, __filename, __dirname) { X
+});
+main true . true false null []
+module keys id,path,exports,filename,loaded,children,paths,Symbol(kIsMainSymbol),Symbol(kIsCachedByESMLoader),Symbol(kURL),Symbol(kFormat),Symbol(kIsExecuting)
+preloading false get
+new Module {id: "/a/b/c.js", path: "/a/b", exports: {}, filename: null, loaded: false, children: []} id,path,exports,filename,loaded,children null true
+child true true
+children not array "/"
+default id {id: "", path: ".", exports: {}, filename: null, loaded: false, children: []}
+Module call TypeError [undefined]: Cannot set properties of undefined (setting 'id') | Module (node:internal/modules/cjs/loader:318:11)
+Module id number TypeError [ERR_INVALID_ARG_TYPE]: The "path" argument must be of type string. Received type number (5) | Object.dirname (node:path:1366:5) | new Module (node:internal/modules/cjs/loader:319:20)
+Module parent getter Error [undefined]: children | <fixture> | updateChildren (node:internal/modules/cjs/loader:285:26) | new Module (node:internal/modules/cjs/loader:322:3)
+_debug ok "function"
+_stat set ok false
+_readPackage set ok true
+_nodeModulePaths "/" ok ["/node_modules"]
+_nodeModulePaths "/a/b" ok ["/a/b/node_modules", "/a/node_modules", "/node_modules"]
+_nodeModulePaths "/a/node_modules/b" ok ["/a/node_modules/b/node_modules", "/a/node_modules", "/node_modules"]
+_nodeModulePaths "/node_modules" ok ["/node_modules"]
+_nodeModulePaths "/a/b/" ok ["/a/b/node_modules", "/a/node_modules", "/node_modules"]
+_nodeModulePaths "/a//b" ok ["/a/b/node_modules", "/a/node_modules", "/node_modules"]
+_nodeModulePaths "/a/b/.." ok ["/a/node_modules", "/node_modules"]
+_nodeModulePaths relative ok ["<cwd>/rel/node_modules", "<cwd>/node_modules"]
+_nodeModulePaths number TypeError [ERR_INVALID_ARG_TYPE]: The "paths[0]" argument must be of type string. Received type number (5) | Object.resolve (node:path:1181:7) | Module._nodeModulePaths (node:internal/modules/cjs/loader:880:17)
+lookup "fs" ok null
+lookup "node:fs" ok null
+lookup "node:nope" ok ["/p/node_modules", "/node_modules", "<home>/.node_modules", "<home>/.node_libraries", "<prefix>/lib/node"]
+lookup "x" ok ["/p/node_modules", "/node_modules", "<home>/.node_modules", "<home>/.node_libraries", "<prefix>/lib/node"]
+lookup "./x" ok ["/p"]
+lookup "../x" ok ["/p"]
+lookup "." ok ["/p"]
+lookup ".." ok ["/p"]
+lookup ".x" ok ["/p/node_modules", "/node_modules", "<home>/.node_modules", "<home>/.node_libraries", "<prefix>/lib/node"]
+lookup ".\\x" ok ["/p/node_modules", "/node_modules", "<home>/.node_modules", "<home>/.node_libraries", "<prefix>/lib/node"]
+lookup "/abs" ok ["/p/node_modules", "/node_modules", "<home>/.node_modules", "<home>/.node_libraries", "<prefix>/lib/node"]
+lookup no parent ok ["."]
+lookup no parent bare ok ["<home>/.node_modules", "<home>/.node_libraries", "<prefix>/lib/node"]
+lookup parent no paths ok ["<home>/.node_modules", "<home>/.node_libraries", "<prefix>/lib/node"]
+lookup parent no filename ok ["."]
+lookup number ok ["/p/node_modules", "/node_modules", "<home>/.node_modules", "<home>/.node_libraries", "<prefix>/lib/node"]
+require a ok {a: 1, dirname: "<tmp>/proj", args: 5, self: true}
+require a again ok true
+require json ok {b: 2}
+require bad json SyntaxError [undefined]: <tmp>/proj/bad.json: Unexpected end of JSON input | <fixture> | Object..json (node:internal/modules/cjs/loader:1911:39) | Module.load (node:internal/modules/cjs/loader:1469:32) | Module._load (node:internal/modules/cjs/loader:1286:12) | TracingChannel.traceSync (node:diagnostics_channel:322:14) | wrapModuleLoad (node:internal/modules/cjs/loader:235:24) | Module.require (node:internal/modules/cjs/loader:1491:12) | require (node:internal/modules/helpers:135:16)
+require main ok "start"
+require index ok "index"
+require index slash ok "index"
+require badmain ok "badmain index"
+require nomain Error [MODULE_NOT_FOUND]: Cannot find module '<tmp>/proj/nomain/nope.js'. Please verify that the package.json has a valid "main" entry | tryPackage (node:internal/modules/cjs/loader:515:19) | Module._findPath (node:internal/modules/cjs/loader:800:18) | Module._resolveFilename (node:internal/modules/cjs/loader:1391:27) | defaultResolveImpl (node:internal/modules/cjs/loader:1061:19) | resolveForCJSWithHooks (node:internal/modules/cjs/loader:1066:22) | Module._load (node:internal/modules/cjs/loader:1215:37) | TracingChannel.traceSync (node:diagnostics_channel:322:14) | wrapModuleLoad (node:internal/modules/cjs/loader:235:24) | Module.require (node:internal/modules/cjs/loader:1491:12) | require (node:internal/modules/helpers:135:16)
+require throws Error [undefined]: top level | <fixture> | Module._compile (node:internal/modules/cjs/loader:1734:14) | Object..js (node:internal/modules/cjs/loader:1899:10) | Module.load (node:internal/modules/cjs/loader:1469:32) | Module._load (node:internal/modules/cjs/loader:1286:12) | TracingChannel.traceSync (node:diagnostics_channel:322:14) | wrapModuleLoad (node:internal/modules/cjs/loader:235:24) | Module.require (node:internal/modules/cjs/loader:1491:12) | require (node:internal/modules/helpers:135:16)
+require syntax ok "SyntaxError true | wrapSafe (node:internal/modules/cjs/loader:1666:18) | Module._compile (node:internal/modules/cjs/loader:1708:20) | Object..js (node:internal/modules/cjs/loader:1899:10) | Module.load (node:internal/modules/cjs/loader:1469:32) | Module._load (node:internal/modules/cjs/loader:1286:12) | TracingChannel.traceSync (node:diagnostics_channel:322:14) | wrapModuleLoad (node:internal/modules/cjs/loader:235:24) | Module.require (node:internal/modules/cjs/loader:1491:12) | require (node:internal/modules/helpers:135:16)"
+require circular ok {early: 1, late: 2, seen: "1,,,,false"}
+require pkg ok "pkg main"
+require pkg sub ok "pkg sub"
+require pkg missing Error [ERR_PACKAGE_PATH_NOT_EXPORTED]: Package subpath './nope' is not defined by "exports" in <tmp>/proj/node_modules/pkg/package.json | exportsNotFound (node:internal/modules/esm/resolve:314:10) | packageExportsResolve (node:internal/modules/esm/resolve:661:9) | resolveExports (node:internal/modules/cjs/loader:661:36) | Module._findPath (node:internal/modules/cjs/loader:753:31) | Module._resolveFilename (node:internal/modules/cjs/loader:1391:27) | defaultResolveImpl (node:internal/modules/cjs/loader:1061:19) | resolveForCJSWithHooks (node:internal/modules/cjs/loader:1066:22) | Module._load (node:internal/modules/cjs/loader:1215:37) | TracingChannel.traceSync (node:diagnostics_channel:322:14) | wrapModuleLoad (node:internal/modules/cjs/loader:235:24) | Module.require (node:internal/modules/cjs/loader:1491:12) | require (node:internal/modules/helpers:135:16)
+require plain ok "plain"
+require self ok ["self x", "self i"]
+require missing import TypeError [ERR_PACKAGE_IMPORT_NOT_DEFINED]: Package import specifier "#nope" is not defined in package <tmp>/proj/self/package.json imported from <tmp>/proj/self/missing.js | importNotDefined (node:internal/modules/esm/resolve:301:10) | packageImportsResolve (node:internal/modules/esm/resolve:751:9) | Module._resolveFilename (node:internal/modules/cjs/loader:1367:11) | defaultResolveImpl (node:internal/modules/cjs/loader:1061:19) | resolveForCJSWithHooks (node:internal/modules/cjs/loader:1066:22) | Module._load (node:internal/modules/cjs/loader:1215:37) | TracingChannel.traceSync (node:diagnostics_channel:322:14) | wrapModuleLoad (node:internal/modules/cjs/loader:235:24) | Module.require (node:internal/modules/cjs/loader:1491:12) | require (node:internal/modules/helpers:135:16) | <fixture> | Module._compile (node:internal/modules/cjs/loader:1734:14) | Object..js (node:internal/modules/cjs/loader:1899:10) | Module.load (node:internal/modules/cjs/loader:1469:32) | Module._load (node:internal/modules/cjs/loader:1286:12) | TracingChannel.traceSync (node:diagnostics_channel:322:14) | wrapModuleLoad (node:internal/modules/cjs/loader:235:24) | Module.require (node:internal/modules/cjs/loader:1491:12) | require (node:internal/modules/helpers:135:16)
+require missing Error [MODULE_NOT_FOUND]: Cannot find module './nope'
+Require stack:
+- <tmp>/proj/requirer.js
+- <cwd>/cjs_loader.js | Module._resolveFilename (node:internal/modules/cjs/loader:1405:15) | defaultResolveImpl (node:internal/modules/cjs/loader:1061:19) | resolveForCJSWithHooks (node:internal/modules/cjs/loader:1066:22) | Module._load (node:internal/modules/cjs/loader:1215:37) | TracingChannel.traceSync (node:diagnostics_channel:322:14) | wrapModuleLoad (node:internal/modules/cjs/loader:235:24) | Module.require (node:internal/modules/cjs/loader:1491:12) | require (node:internal/modules/helpers:135:16)
+require missing bare Error [MODULE_NOT_FOUND]: Cannot find module 'nope-pkg'
+Require stack:
+- <tmp>/proj/requirer.js
+- <cwd>/cjs_loader.js | Module._resolveFilename (node:internal/modules/cjs/loader:1405:15) | defaultResolveImpl (node:internal/modules/cjs/loader:1061:19) | resolveForCJSWithHooks (node:internal/modules/cjs/loader:1066:22) | Module._load (node:internal/modules/cjs/loader:1215:37) | TracingChannel.traceSync (node:diagnostics_channel:322:14) | wrapModuleLoad (node:internal/modules/cjs/loader:235:24) | Module.require (node:internal/modules/cjs/loader:1491:12) | require (node:internal/modules/helpers:135:16)
+require empty TypeError [ERR_INVALID_ARG_VALUE]: The argument 'id' must be a non-empty string. Received '' | Module.require (node:internal/modules/cjs/loader:1486:11) | require (node:internal/modules/helpers:135:16)
+require number TypeError [ERR_INVALID_ARG_TYPE]: The "id" argument must be of type string. Received type number (5) | Module.require (node:internal/modules/cjs/loader:1484:3) | require (node:internal/modules/helpers:135:16)
+require node:nope Error [ERR_UNKNOWN_BUILTIN_MODULE]: No such built-in module: node:nope | defaultResolveImpl (node:internal/modules/cjs/loader:1055:15) | resolveForCJSWithHooks (node:internal/modules/cjs/loader:1066:22) | Module._load (node:internal/modules/cjs/loader:1215:37) | TracingChannel.traceSync (node:diagnostics_channel:322:14) | wrapModuleLoad (node:internal/modules/cjs/loader:235:24) | Module.require (node:internal/modules/cjs/loader:1491:12) | require (node:internal/modules/helpers:135:16)
+require node:fs ok true
+require dir trailing Error [MODULE_NOT_FOUND]: Cannot find module './dir/'
+Require stack:
+- <tmp>/proj/requirer.js
+- <cwd>/cjs_loader.js | Module._resolveFilename (node:internal/modules/cjs/loader:1405:15) | defaultResolveImpl (node:internal/modules/cjs/loader:1061:19) | resolveForCJSWithHooks (node:internal/modules/cjs/loader:1066:22) | Module._load (node:internal/modules/cjs/loader:1215:37) | TracingChannel.traceSync (node:diagnostics_channel:322:14) | wrapModuleLoad (node:internal/modules/cjs/loader:235:24) | Module.require (node:internal/modules/cjs/loader:1491:12) | require (node:internal/modules/helpers:135:16)
+require dot Error [MODULE_NOT_FOUND]: Cannot find module '.'
+Require stack:
+- <cwd>/cjs_loader.js | Module._resolveFilename (node:internal/modules/cjs/loader:1405:15) | require.resolve (node:internal/modules/helpers:145:19)
+cached a "<tmp>/proj/a.js" true "<tmp>/proj/a.js" true ["<tmp>/proj/node_modules", "<tmp>/node_modules"] ["id", "path", "exports", "filename", "loaded", "children", "paths"]
+reloaded a true 2
+path cache <tmp>/proj/requirer.js| ; <tmp>/proj/a.js| ; <tmp>/proj/a| ; <tmp>/proj/b.json| ; <tmp>/proj/bad.json| ; ./main|<tmp>/proj ; ./index|<tmp>/proj ; ./index/|<tmp>/proj ; ./badmain|<tmp>/proj ; ./throws|<tmp>/proj ; ./syntax|<tmp>/proj ; ./circ1|<tmp>/proj ; ./circ2|<tmp>/proj ; plain|<tmp>/proj/node_modules|<tmp>/node_modules ; <tmp>/proj/self/user.js| ; selfpkg/x|<tmp>/proj/self/node_modules|<tmp>/proj/node_modules|<tmp>/node_modules ; <tmp>/proj/self/missing.js|
+require multi-dot ext ok "custom a.test.js"
+require txt ok "text body"
+require txt bare ok "custom a.test.js"
+_findPath abs ok "<tmp>/proj/a.js"
+_findPath rel ok "<tmp>/proj/a.js"
+_findPath none ok false
+_findPath bad paths TypeError [ERR_INVALID_ARG_TYPE]: The "paths" argument must be array of strings. Received an instance of Array | Module._findPath (node:internal/modules/cjs/loader:746:13)
+_findPath missing ok false
+_resolveFilename builtin ok "fs"
+_resolveFilename paths ok "<tmp>/proj/node_modules/plain/index.js"
+_resolveFilename rel paths ok "<tmp>/proj/a.js"
+_resolveFilename bad paths TypeError [ERR_INVALID_ARG_VALUE]: The property 'options.paths' is invalid. Received 'nope' | Module._resolveFilename (node:internal/modules/cjs/loader:1354:13)
+_resolveFilename stack Error [MODULE_NOT_FOUND]: Cannot find module 'zz'
+Require stack:
+- /p.js | Module._resolveFilename (node:internal/modules/cjs/loader:1405:15)
+_compile ok ["function", true]
+load twice Error [ERR_INTERNAL_ASSERTION]: This is caused by either a bug in Node.js or incorrect usage of Node.js internals.
+Please open an issue with this stack trace at https://github.com/nodejs/node/issues
+ | assert (node:internal/assert:11:11) | Module.load (node:internal/modules/cjs/loader:1457:3)
+patched wrap ok {patched: true, y: 1}
+createRequire <tmp>/proj/x.js ok 1
+createRequire <tmp>/proj/ ok 1
+createRequire file://<tmp>/proj/x.js ok 1
+createRequire file://<tmp>/proj/x.js ok 1
+createRequire relative TypeError [ERR_INVALID_ARG_VALUE]: The argument 'filename' must be a file URL object, file URL string, or absolute path string. Received 'rel.js' | Module.createRequire (node:internal/modules/cjs/loader:1966:13)
+createRequire number TypeError [ERR_INVALID_ARG_VALUE]: The argument 'filename' must be a file URL object, file URL string, or absolute path string. Received 5 | Module.createRequire (node:internal/modules/cjs/loader:1970:11)
+globalPaths ["/np1", "/np2", "<home>/.node_modules", "<home>/.node_libraries", "<prefix>/lib/node"]
+globalPaths reset ["<home>/.node_modules", "<home>/.node_libraries", "<prefix>/lib/node"]
+_preloadModules ok false
+_preloadModules not array ok undefined
+syncBuiltinESMExports ok undefined
+warning ExperimentalWarning undefined Module._stat is an experimental feature and might change at any time
+warning ExperimentalWarning undefined Module._readPackage is an experimental feature and might change at any time
+warning DeprecationWarning DEP0128 Invalid 'main' field in '<tmp>/proj/badmain/package.json' of 'nope.js'. Please either fix that or report it to the module author
+warning Warning undefined Accessing non-existent property 'late' of module exports inside circular dependency
+warning Warning undefined Accessing non-existent property 'missing' of module exports inside circular dependency

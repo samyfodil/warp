@@ -27,6 +27,7 @@ type mod struct {
 	urlCanParse               js.Value
 
 	pjson *pjsonMod
+	cjs   *cjsMod
 }
 
 func modOf(r *js.Runtime) (*mod, error) {
