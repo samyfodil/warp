@@ -184,3 +184,30 @@ func TestESMDynamic(t *testing.T) {
 func TestESMLoad(t *testing.T) {
 	check(t, "testdata/esm_load.js", "internal/modules/esm/load", "esmLoad")
 }
+
+// esm/module_job: ModuleJob, ModuleJobSync and ModuleJobBase over real ModuleWraps and a fake
+// loader: what they ask the loader in which order, their ticks, the errors they decorate (a
+// CommonJS module's missing export, a CommonJS global in ES module scope) and their frames.
+func TestESMModuleJob(t *testing.T) {
+	nodetest.Check(t, "testdata/esm_module_job.js", func(vm *js.Runtime) error {
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			return err
+		}
+		if err := vm.Set("TMP", dir); err != nil {
+			return err
+		}
+		m, err := builtin.Require(vm, "internal/modules/esm/module_job")
+		if err != nil {
+			return err
+		}
+		if err := vm.Set("esmModuleJob", m); err != nil {
+			return err
+		}
+		b, err := builtin.Binding(vm, "module_wrap")
+		if err != nil {
+			return err
+		}
+		return vm.Set("moduleWrapBinding", b)
+	})
+}

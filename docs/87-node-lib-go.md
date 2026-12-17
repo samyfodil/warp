@@ -303,8 +303,14 @@ of Next and the plain server on .12, 3 rounds)
   followed (fixture esm_load): defaultLoad is an async function as fs's are, on agen machines whose
   awaits resume in its frames (asyncfn.go), so its ticks and async traces are node's; node 23.11.1's
   load.js names an emitImportAssertionWarning that esm/assert does not export, and the port reads it
-  as load.js does, so an importAssertions context throws the TypeError node throws. Left in (c):
-  hooks, module_job, resolve, translators, worker and loader (4,086 lines).
+  as load.js does, so an importAssertions context throws the TypeError node throws. module_job
+  followed (fixture esm_module_job): ModuleJob, ModuleJobSync and ModuleJobBase, whose async methods
+  and _instantiate's addJobsToDependencyGraph run on the same machines, its per-request link
+  callbacks and that arrow FunctionTemplate functions whose data holds what they close over. Its
+  fixture found three engine bugs, fixed in the runtime first: a link error underlined the export
+  name instead of V8's span, Module::Evaluate handed back an async module's body promise rather than
+  its top-level capability a job later, and that body promise adopted an exported then. Left in
+  (c): hooks, resolve, translators, worker and loader (3,678 lines).
   (d) internal/deps/cjs-module-lexer/lexer is require's port of the lexer (cjslexer.go), which warp's
   own loader already ran: parse, init and initSync. Its errors are lexer.js's, in its frames: the
   lexer follows its calls in a second lex of a source that failed, and parseCJS's catch adds where it
