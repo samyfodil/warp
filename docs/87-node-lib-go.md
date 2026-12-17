@@ -329,7 +329,16 @@ of Next and the plain server on .12, 3 rounds)
   frames. That includes the importAssertions alias and its one-time warning, pluckHooks'
   globalPreload warning, and register, internal or imported. HooksProxy is ported whole. Its
   constructor still stops where hooks.js stopped, at InternalWorker, since warp runs no worker
-  threads yet. Left in (c): worker and loader (1,316 lines).
+  threads yet. loader followed (fixture esm_loader). ModuleLoader keeps its private fields and
+  methods behind private keys: a private method's brand check gives V8's "Receiver must be an
+  instance" error, and its frame shows the bare #name. The async arrows that import and
+  executeModuleJob hand onImport.tracePromise are one host function each, bound to the call's
+  state, so each call makes no Go closure. Their frames have V8's inferred name. The fixture found
+  two engine bugs, fixed in the runtime. A module's frame showed while its dependencies were being
+  evaluated, which V8 does before it enters the module. A module instantiated but not yet
+  evaluated had no namespace (V8's GetModuleNamespace has one from instantiation): reading one
+  now views placeholder bindings that the module's prologue adopts. Left in (c): worker (266
+  lines).
   (d) internal/deps/cjs-module-lexer/lexer is require's port of the lexer (cjslexer.go), which warp's
   own loader already ran: parse, init and initSync. Its errors are lexer.js's, in its frames: the
   lexer follows its calls in a second lex of a source that failed, and parseCJS's catch adds where it

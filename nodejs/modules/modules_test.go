@@ -272,3 +272,20 @@ func TestESMHooks(t *testing.T) {
 		return vm.Set("esmHooks", m)
 	})
 }
+
+func TestESMLoader(t *testing.T) {
+	nodetest.Check(t, "testdata/esm_loader.js", func(vm *js.Runtime) error {
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			return err
+		}
+		if err := vm.Set("TMP", dir); err != nil {
+			return err
+		}
+		m, err := builtin.Require(vm, "internal/modules/esm/loader")
+		if err != nil {
+			return err
+		}
+		return vm.Set("esmLoader", m)
+	})
+}

@@ -883,3 +883,20 @@ func (e *esmMod) underNodeModules(url js.Value) (under bool, err error) {
 	})
 	return under, err
 }
+
+// privateField is this.#name: this's private p, or the TypeError reading it off an object of another
+// class throws.
+func privateField(r *js.Runtime, this js.Value, p js.Private, name string) (js.Value, error) {
+	if !this.IsObject() || !this.HasPrivate(p) {
+		return js.Value{}, r.ThrowTypeError("Cannot read private member %s from an object whose class did not declare it", name)
+	}
+	return this.GetPrivate(p)
+}
+
+// initPrivate is a class field's definition of this.#name.
+func initPrivate(r *js.Runtime, this js.Value, p js.Private, name string, v js.Value) error {
+	if this.HasPrivate(p) {
+		return r.ThrowTypeError("Cannot initialize %s twice on the same object", name)
+	}
+	return this.SetPrivate(p, v)
+}

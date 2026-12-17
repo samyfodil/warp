@@ -223,23 +223,6 @@ func (h *esmHooks) throwError(code string, args ...js.Value) error {
 	return nerrors.Throw(nerrors.New(h.m.r, "", code, args...))
 }
 
-// own is this.#name: this's private p, or the TypeError reading it off an object of another class
-// throws.
-func (h *esmHooks) own(this js.Value, p js.Private, name string) (js.Value, error) {
-	if !this.IsObject() || !this.HasPrivate(p) {
-		return js.Value{}, h.m.r.ThrowTypeError("Cannot read private member %s from an object whose class did not declare it", name)
-	}
-	return this.GetPrivate(p)
-}
-
-// initPrivate is a class field's definition of this.#name.
-func (h *esmHooks) initPrivate(this js.Value, p js.Private, name string, v js.Value) error {
-	if this.HasPrivate(p) {
-		return h.m.r.ThrowTypeError("Cannot initialize %s twice on the same object", name)
-	}
-	return this.SetPrivate(p, v)
-}
-
 // log is debug(msg, ...args) of the esm section, its arguments made only when it is on.
 func (h *esmHooks) log(msg string, args func() ([]js.Value, error)) error {
 	if !h.debug.On() {
@@ -285,7 +268,7 @@ func (h *esmHooks) newHooks(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		if err := h.initPrivate(this, hooksChains, "#chains", chains); err != nil {
+		if err := initPrivate(h.m.r, this, hooksChains, "#chains", chains); err != nil {
 			return err
 		}
 		h.f.constructAt("Hooks", 137, 19)
@@ -293,7 +276,7 @@ func (h *esmHooks) newHooks(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		if err := h.initPrivate(this, hooksValidated, "#validatedUrls", validated); err != nil {
+		if err := initPrivate(h.m.r, this, hooksValidated, "#validatedUrls", validated); err != nil {
 			return err
 		}
 		return this.DefineDataProperty("allowImportMetaResolve", r.Bool(false), true, true, true)
@@ -364,7 +347,7 @@ func (h *esmHooks) addCustomLoader(c js.FunctionCall) (out js.Value, err error) 
 				continue
 			}
 			h.f.at(fn, k.line, 25)
-			chains, err := h.own(this, hooksChains, "#chains")
+			chains, err := privateField(h.m.r, this, hooksChains, "#chains")
 			if err != nil {
 				return err
 			}
@@ -530,7 +513,7 @@ func (h *esmHooks) validateArgs(meta *hookMeta, id string, arg0, ctx js.Value) e
 			return h.throwError("ERR_INVALID_ARG_TYPE", h.m.str(id+" url"), h.m.str("a URL string"), arg0)
 		}
 		h.f.at(fn, 358, 18)
-		validated, err := h.own(meta.hooks, hooksValidated, "#validatedUrls")
+		validated, err := privateField(h.m.r, meta.hooks, hooksValidated, "#validatedUrls")
 		if err != nil {
 			return err
 		}
@@ -712,7 +695,7 @@ func (h *esmHooks) nextHook(c js.FunctionCall, self js.Value, meta *hookMeta, e 
 // chainOf is this.#chains[kind], read at line:col of fn.
 func (h *esmHooks) chainOf(this js.Value, kind, fn string, line, col int) (js.Value, error) {
 	h.f.at(fn, line, col)
-	chains, err := h.own(this, hooksChains, "#chains")
+	chains, err := privateField(h.m.r, this, hooksChains, "#chains")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -820,7 +803,7 @@ func (h *esmHooks) resolve(c js.FunctionCall) (js.Value, error) {
 				return h.badProperty(fn, 260, "a URL string", id, "url", url)
 			}
 			h.f.at(fn, 269, 16)
-			validated, err := h.own(this, hooksValidated, "#validatedUrls")
+			validated, err := privateField(h.m.r, this, hooksValidated, "#validatedUrls")
 			if err != nil {
 				return err
 			}
@@ -1036,7 +1019,7 @@ func (h *esmHooks) newProxy(c js.FunctionCall) (js.Value, error) {
 			{proxyPending, "#numberOfPendingAsyncResponses", r.Number(0)},
 			{proxyReady, "#isReady", r.Bool(false)},
 		} {
-			if err := h.initPrivate(this, p.key, p.name, p.v); err != nil {
+			if err := initPrivate(h.m.r, this, p.key, p.name, p.v); err != nil {
 				return err
 			}
 		}
@@ -1049,7 +1032,7 @@ func (h *esmHooks) newProxy(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		if err := h.initPrivate(this, proxyMeta, "#importMetaInitializer", initializer); err != nil {
+		if err := initPrivate(h.m.r, this, proxyMeta, "#importMetaInitializer", initializer); err != nil {
 			return err
 		}
 		h.f.constructAt(fn, 500, 32)
@@ -1134,7 +1117,7 @@ func (h *esmHooks) waitForWorker(c js.FunctionCall) (js.Value, error) {
 	const fn = "waitForWorker"
 	r, this := h.m.r, c.This
 	return js.Value{}, h.f.method(fn, 520, 15, this, h.waitFn, func() error {
-		ready, err := h.own(this, proxyReady, "#isReady")
+		ready, err := privateField(h.m.r, this, proxyReady, "#isReady")
 		if err != nil || ready.ToBoolean() {
 			return err
 		}
@@ -1516,7 +1499,7 @@ func (h *esmHooks) status(fn string, line int, response js.Value) (js.Value, err
 func (h *esmHooks) unwrapMessage(this, response js.Value) (out js.Value, err error) {
 	const fn = "#unwrapMessage"
 	r := h.m.r
-	err = h.f.method(fn, 624, 18, this, js.Value{}, func() error {
+	err = h.f.in(fn, 624, 18, func() error {
 		status, err := h.status(fn, 624, response)
 		if err != nil {
 			return err
@@ -1586,7 +1569,7 @@ func (h *esmHooks) proxyImportMetaInitialize(c js.FunctionCall) (js.Value, error
 	const fn = "importMetaInitialize"
 	this := c.This
 	return js.Value{}, h.f.method(fn, 644, 10, this, h.proxyMetaFn, func() error {
-		initializer, err := h.own(this, proxyMeta, "#importMetaInitializer")
+		initializer, err := privateField(h.m.r, this, proxyMeta, "#importMetaInitializer")
 		if err != nil {
 			return err
 		}
