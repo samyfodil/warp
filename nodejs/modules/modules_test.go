@@ -44,6 +44,11 @@ func TestRegisterHooks(t *testing.T) { nodetest.Check(t, "testdata/register_hook
 
 func TestCJSLoader(t *testing.T) { nodetest.CheckProcess(t, "testdata/cjs_loader.js", false) }
 
+// Module.runMain (run_main's executeUserEntryPoint) on CommonJS and ES module entry points.
+//
+// Ablate: AwaitAt the callback at 98:6 in runmain.go (the ES module entries' async frame fails).
+func TestRunMain(t *testing.T) { nodetest.CheckProcess(t, "testdata/run_main.js", false) }
+
 func TestTypeScript(t *testing.T) {
 	check(t, "testdata/typescript.js", "internal/modules/typescript", "modulesTypescript")
 }
