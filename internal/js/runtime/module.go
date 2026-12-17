@@ -42,6 +42,13 @@ type module struct {
 	realmKnown, dead bool
 	// pins is the cells pinned for this module alone (pinOwned), unpinned when it dies.
 	pins []uint32
+	// placeholders are boxes for top-level bindings, by interned name, made for a namespace read
+	// between the module's instantiation and the start of its body (V8 makes a module's bindings
+	// when it instantiates the module). The prologue adopts them when it publishes its bindings.
+	placeholders map[uint32]uint32
+	// bodyStartAt caches bodyStart once bodyStartSet.
+	bodyStartAt  int32
+	bodyStartSet bool
 	// resource is the name the embedder ran or registered the unit under (V8's ScriptOrigin
 	// resource name), which its frames report: stored code keeps the name it was compiled under, and
 	// runs under another. Empty when that is the compiled name.

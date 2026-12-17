@@ -363,16 +363,23 @@ same`, val("P"))
 	})
 
 	t.Run("early-namespace", func(t *testing.T) {
-		m := mod("file:///z/m.mjs", `export const x = 1; export function f() {}`)
+		m := mod("file:///z/m.mjs", `export const x = 1; export var v = 2; export function f() {}`)
+		if _, err := m.Namespace(); err == nil || !strings.Contains(err.Error(), "ReferenceError") {
+			t.Fatalf("namespace before instantiation: %v", err)
+		}
 		if err := m.Instantiate(); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := m.Namespace(); err == nil || !strings.Contains(err.Error(), "ReferenceError") {
-			t.Fatalf("namespace before evaluation: %v", err)
+		early := must(t)(m.Namespace())
+		if _, err := early.Get("x"); err == nil || !strings.Contains(err.Error(), "ReferenceError") {
+			t.Fatalf("x before evaluation: %v", err)
+		}
+		if !early.tGet(t, "v").IsUndefined() {
+			t.Fatal("v before evaluation")
 		}
 		settled(must(t)(m.Evaluate()))
 		ns := must(t)(m.Namespace())
-		if ns.tGet(t, "x").tInt(t) != 1 || !must(t)(m.Namespace()).StrictEquals(ns) {
+		if !ns.StrictEquals(early) || ns.tGet(t, "x").tInt(t) != 1 || ns.tGet(t, "v").tInt(t) != 2 || !ns.tGet(t, "f").IsFunction() {
 			t.Fatal("namespace after evaluation")
 		}
 	})

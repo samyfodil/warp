@@ -136,7 +136,7 @@ func (vm *VM) builtinTraceFrame(act hostAct) traceFrame {
 // topScriptFrame is the innermost frame a trace shows, past a builtin's.
 func (vm *VM) topScriptFrame() (top traceFrame, found bool) {
 	vm.walkStack(func(f traceFrame) bool {
-		if f.flags&frameBuiltin != 0 || f.fn&hostFrameBit == 0 && !vm.frameVisible(f.fn) {
+		if f.flags&frameBuiltin != 0 || f.fn&hostFrameBit == 0 && !vm.frameVisible(f.fn, f.ip) {
 			return true
 		}
 		top, found = f, true

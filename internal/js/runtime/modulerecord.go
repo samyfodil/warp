@@ -213,14 +213,15 @@ func (vm *VM) topLevelPromise(m *module) (value.Value, error) {
 	return prom, nil
 }
 
-// ModuleRecordNamespace is the record's module namespace object, once its evaluation has begun: the
-// bindings a namespace views are made by the module's body, so before that there is none to build.
+// ModuleRecordNamespace is the record's module namespace object (V8's Module::GetModuleNamespace),
+// once the record is instantiated. Before its body runs, the namespace views placeholder bindings,
+// which the body's prologue adopts (adoptPlaceholders).
 func (vm *VM) ModuleRecordNamespace(mid int) (value.Value, error) {
 	m := vm.modules[mid]
-	if m.status < modEvaluating {
-		return value.Undefined, vm.makeThrow("ReferenceError", "the namespace of module "+m.path+" is read before the module is evaluated")
+	if m.status < modEvaluating && !m.instantiated {
+		return value.Undefined, vm.makeThrow("ReferenceError", "the namespace of module "+m.path+" is read before the module is instantiated")
 	}
-	return vm.buildModuleNamespace(mid)
+	return vm.buildNamespace(mid, m.status < modEvaluating)
 }
 
 // ModuleRecordStatus is V8's Module::Status for the record: 0 uninstantiated, 1 instantiating,

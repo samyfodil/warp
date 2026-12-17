@@ -918,6 +918,9 @@ func (vm *VM) opEnvPublish(frame mem.Ref, curFunc int) {
 	if !env.IsEnv() {
 		return
 	}
+	if curFunc == 0 && vm.modules[vm.curMid].placeholders != nil {
+		vm.adoptPlaceholders(vm.curMid, frame, sh)
+	}
 	envRef := env.Ref()
 	for i, reg := range sh.regs {
 		if box := vm.getReg(frame, reg); box.IsBox() {

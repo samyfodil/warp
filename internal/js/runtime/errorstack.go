@@ -630,7 +630,7 @@ func (vm *VM) captureTrace(limit int, skip traceSkip) (frames []traceFrame, open
 			}
 			return true
 		}
-		if f.fn&hostFrameBit == 0 && !vm.frameVisible(f.fn) {
+		if f.fn&hostFrameBit == 0 && !vm.frameVisible(f.fn, f.ip) {
 			return true
 		}
 		if len(frames) >= limit {
@@ -657,9 +657,48 @@ func (vm *VM) captureTrace(limit int, skip traceSkip) (frames []traceFrame, open
 	return frames, openTop
 }
 
-// frameVisible hides the frames of a host's internal helper scripts (InternalScriptName).
-func (vm *VM) frameVisible(fn uint32) bool {
-	return vm.modules[vm.fnRefMid(fn)].art.SourceName != InternalScriptName
+// frameVisible hides the frames of a host's internal helper scripts (InternalScriptName), and a
+// module's top level at ip while it has not reached its body. V8 evaluates the modules a module
+// requests before it runs the module (InnerModuleEvaluation), so no frame of the module is on the
+// stack then. This engine's module <main> requests them from its prologue.
+func (vm *VM) frameVisible(fn uint32, ip int32) bool {
+	m := vm.modules[vm.fnRefMid(fn)]
+	if m.art.SourceName == InternalScriptName {
+		return false
+	}
+	return ip < 0 || vm.fnRefIdx(fn) != 0 || ip >= m.bodyStart()
+}
+
+// bodyStart is the instruction index where the module's <main> starts its body: past the prologue
+// that requests its dependencies, OpGenStart, and the loop after it that awaits the pending ones (the
+// compiler's module prologue). 0 for code that requests no module.
+func (m *module) bodyStart() int32 {
+	if m.bodyStartSet {
+		return m.bodyStartAt
+	}
+	m.bodyStartSet = true
+	if m.art.ModuleRecord == nil || len(m.art.ModuleRecord.Requested) == 0 || len(m.art.Funcs) == 0 {
+		return 0
+	}
+	main := &m.art.Funcs[0]
+	code := m.art.Code[main.Entry : main.Entry+main.Length]
+	n := int32(len(code) / bytecode.InstrSize)
+	start := int32(-1)
+	for i := int32(0); i < n; i++ {
+		op, _, _, _ := bytecode.DecodeAt(code, int(i)*bytecode.InstrSize)
+		if start < 0 {
+			if op == bytecode.OpGenStart {
+				start = i + 1
+				m.bodyStartAt = start
+			}
+			continue
+		}
+		if op == bytecode.OpJump && int32(bytecode.TargetAt(code, int(i)*bytecode.InstrSize)/bytecode.InstrSize) == start {
+			m.bodyStartAt = i + 1
+			break
+		}
+	}
+	return m.bodyStartAt
 }
 
 // StackFrame is one frame of a stack trace: its function's name ("" for top-level and anonymous
@@ -725,7 +764,7 @@ func (vm *VM) renderFrame(f traceFrame) string {
 func (vm *VM) CurrentStack(limit int) []StackFrame {
 	var out []StackFrame
 	vm.walkStack(func(f traceFrame) bool {
-		if f.flags&frameBuiltin != 0 || f.fn&hostFrameBit == 0 && !vm.frameVisible(f.fn) {
+		if f.flags&frameBuiltin != 0 || f.fn&hostFrameBit == 0 && !vm.frameVisible(f.fn, f.ip) {
 			return true // V8's detailed traces show no builtin
 		}
 		if len(out) >= limit {

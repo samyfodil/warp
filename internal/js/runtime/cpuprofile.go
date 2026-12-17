@@ -202,7 +202,7 @@ func (vm *VM) profSample(top *traceFrame, topRef mem.Ref, host bool) {
 			node = p.node(node, profKey{fn: f.fn, host: name.FunctionName}, ProfileNode{FunctionName: name.FunctionName, ScriptName: name.ScriptName})
 			continue
 		}
-		if int(f.fn) >= len(vm.fnMid) || !vm.frameVisible(f.fn) {
+		if int(f.fn) >= len(vm.fnMid) || !vm.frameVisible(f.fn, f.ip) {
 			continue
 		}
 		if i, ok := p.children[profKey{parent: node, fn: f.fn}]; ok {
