@@ -186,16 +186,9 @@ func Require(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	abortListener := al.fn
-	once, err := r.NewMethod("once", 2, m.onceStatic)
+	// node's once is an async function.
+	once, err := goutil.AsyncFunction(r, "once", 2, m.onceStatic)
 	if err != nil {
-		return err
-	}
-	// node's once is an async function: it inherits from AsyncFunction.prototype.
-	asyncFunctionProto, err := r.Intrinsic("AsyncFunctionPrototype")
-	if err != nil {
-		return err
-	}
-	if err := once.SetPrototype(asyncFunctionProto); err != nil {
 		return err
 	}
 	on, err := m.fn("on", 2, m.onStatic)

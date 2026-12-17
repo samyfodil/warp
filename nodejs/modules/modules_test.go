@@ -137,3 +137,9 @@ func TestESMModuleMap(t *testing.T) {
 		return nil
 	})
 }
+
+// esm/utils: the loader's conditions and module registries, and the callbacks of import() and
+// import.meta, through files, builtins, vm scripts and functions.
+func TestESMUtils(t *testing.T) {
+	check(t, "testdata/esm_utils.js", "internal/modules/esm/utils", "esmUtils")
+}

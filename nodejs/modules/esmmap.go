@@ -130,7 +130,7 @@ func (m *mod) moduleMapExports() (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	return e.object(js.Value{}, "LoadCache", loadCache, "ResolveCache", resolveCache)
+	return e.m.object(js.Value{}, "LoadCache", loadCache, "ResolveCache", resolveCache)
 }
 
 // method is a method of one of module_map's classes: fn runs in its frame, at line:col.
@@ -212,19 +212,19 @@ func (mm *moduleMap) serializeKey(specifier, attrs js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	joined, err := r.Call(mm.join, js.Value{}, entries, mm.e.str(","))
+	joined, err := r.Call(mm.join, js.Value{}, entries, mm.e.m.str(","))
 	if err != nil {
 		return js.Value{}, err
 	}
-	return mm.e.str(head.String() + joined.String()), nil
+	return mm.e.m.str(head.String() + joined.String()), nil
 }
 
 // withColons is specifier + '::'.
 func (mm *moduleMap) withColons(specifier js.Value) (js.Value, error) {
 	if specifier.IsString() {
-		return mm.e.str(specifier.String() + "::"), nil
+		return mm.e.m.str(specifier.String() + "::"), nil
 	}
-	return goutil.Add(mm.r, specifier, mm.e.str("::"))
+	return goutil.Add(mm.r, specifier, mm.e.m.str("::"))
 }
 
 // serializeEntry is serializeKey's (key) => JSONStringify(key) + JSONStringify(importAttributes[key]),
@@ -278,18 +278,18 @@ func (mm *moduleMap) typeOf(c js.FunctionCall) js.Value {
 	if t := c.Argument(1); !t.IsUndefined() {
 		return t
 	}
-	return mm.e.str(kImplicitTypeAttribute)
+	return mm.e.m.str(kImplicitTypeAttribute)
 }
 
 // jobs validates a LoadCache method's url and type, at line, and is super.get(url), at getLine.
 func (mm *moduleMap) jobs(fn string, line, getLine int, c js.FunctionCall) (js.Value, error) {
 	r, f := mm.r, mm.f
 	url := c.Argument(0)
-	if _, err := util.Validate(r, util.ValidateString, url, mm.e.str("url")); err != nil {
+	if _, err := util.Validate(r, util.ValidateString, url, mm.e.m.str("url")); err != nil {
 		return js.Value{}, err
 	}
 	f.at(fn, line+1, 5)
-	if _, err := util.Validate(r, util.ValidateString, mm.typeOf(c), mm.e.str("type")); err != nil {
+	if _, err := util.Validate(r, util.ValidateString, mm.typeOf(c), mm.e.m.str("type")); err != nil {
 		return js.Value{}, err
 	}
 	f.at(fn, getLine, 18)
@@ -312,11 +312,11 @@ func (mm *moduleMap) loadSet(c js.FunctionCall) (js.Value, error) {
 	r, f := mm.r, mm.f
 	url, job := c.Argument(0), c.Argument(2)
 	typ := mm.typeOf(c)
-	if _, err := util.Validate(r, util.ValidateString, url, mm.e.str("url")); err != nil {
+	if _, err := util.Validate(r, util.ValidateString, url, mm.e.m.str("url")); err != nil {
 		return js.Value{}, err
 	}
 	f.at(fn, 98, 5)
-	if _, err := util.Validate(r, util.ValidateString, typ, mm.e.str("type")); err != nil {
+	if _, err := util.Validate(r, util.ValidateString, typ, mm.e.m.str("type")); err != nil {
 		return js.Value{}, err
 	}
 	moduleJob, err := builtin.Require(r, "internal/modules/esm/module_job")
@@ -342,7 +342,7 @@ func (mm *moduleMap) loadSet(c js.FunctionCall) (js.Value, error) {
 		if kind == kImplicitTypeAttribute {
 			kind = "implicit type"
 		}
-		if err := mm.debug.Log(mm.e.str("Storing " + url.String() + " (" + kind + ") in ModuleLoadMap")); err != nil {
+		if err := mm.debug.Log(mm.e.m.str("Storing " + url.String() + " (" + kind + ") in ModuleLoadMap")); err != nil {
 			return js.Value{}, err
 		}
 	}

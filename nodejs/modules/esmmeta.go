@@ -32,7 +32,7 @@ func (m *mod) importMetaExports() (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	return e.object(js.Value{}, "initializeImportMeta", e.importMetaFn)
+	return e.m.object(js.Value{}, "initializeImportMeta", e.importMetaFn)
 }
 
 // initializeImportMeta is node's initializeImportMeta(meta, context, loader): meta given a file's
@@ -49,7 +49,7 @@ func (e *esmMod) initializeImportMeta(meta, context, loader js.Value) (js.Value,
 		file = strings.HasPrefix(url.String(), "file:")
 	} else {
 		f.at(fn, 60, 7)
-		starts, err := r.Call(e.startsWith, js.Value{}, url, e.str("file:"))
+		starts, err := r.Call(e.startsWith, js.Value{}, url, e.m.str("file:"))
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -62,11 +62,11 @@ func (e *esmMod) initializeImportMeta(meta, context, loader js.Value) (js.Value,
 			return js.Value{}, err
 		}
 		f.at(fn, 64, 18)
-		if err := goutil.Set(r, meta, e.str("dirname"), e.str(e.m.path.Dirname(path.String()))); err != nil {
+		if err := goutil.Set(r, meta, e.m.str("dirname"), e.m.str(e.m.path.Dirname(path.String()))); err != nil {
 			return js.Value{}, err
 		}
 		f.at(fn, 65, 19)
-		if err := goutil.Set(r, meta, e.str("filename"), path); err != nil {
+		if err := goutil.Set(r, meta, e.m.str("filename"), path); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -89,12 +89,12 @@ func (e *esmMod) initializeImportMeta(meta, context, loader js.Value) (js.Value,
 			return js.Value{}, err
 		}
 		f.at(fn, 69, 18)
-		if err := goutil.Set(r, meta, e.str("resolve"), resolve); err != nil {
+		if err := goutil.Set(r, meta, e.m.str("resolve"), resolve); err != nil {
 			return js.Value{}, err
 		}
 	}
 	f.at(fn, 72, 12)
-	if err := goutil.Set(r, meta, e.str("url"), url); err != nil {
+	if err := goutil.Set(r, meta, e.m.str("url"), url); err != nil {
 		return js.Value{}, err
 	}
 	return meta, nil
@@ -154,7 +154,7 @@ func (e *esmMod) resolveCall(c js.FunctionCall) (js.Value, error) {
 // resolveSync is resolve's ({ url } = loader.resolveSync(specifier, parentURL)).
 func (e *esmMod) resolveSync(loader, specifier, parentURL js.Value) (js.Value, error) {
 	r := e.m.r
-	method, err := goutil.Get(r, loader, e.str("resolveSync"))
+	method, err := goutil.Get(r, loader, e.m.str("resolveSync"))
 	if err != nil {
 		return js.Value{}, err
 	}

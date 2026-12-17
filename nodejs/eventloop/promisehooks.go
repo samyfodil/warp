@@ -69,7 +69,7 @@ func (p *promiseHooks) use(kind int, hook js.Value) (func() error, error) {
 	if !hook.IsFunction() {
 		return nil, nerrors.ArgType(r, promiseHookNames[kind]+"Hook", []string{"function"}, hook)
 	}
-	if _, async := r.FunctionKind(hook); async {
+	if goutil.IsAsyncFunction(r, hook) {
 		return nil, nerrors.ArgType(r, promiseHookNames[kind]+"Hook", []string{"function"}, hook)
 	}
 	hook = hook.Keep()

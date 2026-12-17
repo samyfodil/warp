@@ -138,7 +138,7 @@ func typesBinding(r *js.Runtime) (js.Value, error) {
 		{"isSymbolObject", boxed("symbol")},
 		{"isNativeError", r.IsNativeError},
 		{"isRegExp", class("RegExp")},
-		{"isAsyncFunction", func(v js.Value) bool { _, async := r.FunctionKind(v); return async }},
+		{"isAsyncFunction", func(v js.Value) bool { return goutil.IsAsyncFunction(r, v) }},
 		{"isGeneratorFunction", func(v js.Value) bool { gen, _ := r.FunctionKind(v); return gen }},
 		{"isGeneratorObject", class("Generator", "AsyncGenerator")},
 		{"isPromise", class("Promise")},

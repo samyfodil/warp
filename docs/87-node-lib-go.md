@@ -288,7 +288,17 @@ of Next and the plain server on .12, 3 rounds)
   lists stay the JS arrays the loaders read). 1,388 lines of JS deleted. Fixtures
   package_json_reader, helpers, typescript, customization_hooks (node-recorded, under
   --expose-internals, with Windows and darwin recordings where paths or the platform show) and
-  register_hooks (module.registerHooks through require). Left in (b): cjs/loader and run_main,
-  the ESM loader's files, lexer.js for cjslexer.go.
+  register_hooks (module.registerHooks through require). cjs/loader and run_main followed
+  (fixtures cjs_loader, run_main).
+  (c) The ESM loader, from its leaves up: assert, formats, get_format, initialize_import_meta and
+  shared_constants, then module_map's LoadCache and ResolveCache, then utils (the default
+  conditions, the registries of vm's import() and import.meta callbacks under their referrers'
+  symbols, and the callbacks module_wrap calls; initializeHooks and the import() callback are
+  host functions shaped as async functions, which goutil.AsyncFunction brands so that
+  types.isAsyncFunction, util.inspect, validatePlainFunction and the promise hooks' check see
+  them as node's). Fixtures esm_leaves, esm_module_map and esm_utils, node-recorded,
+  both tiers, with node's frames and microtask counts. Left in (c): create_dynamic_module, hooks,
+  load, module_job, resolve, translators, worker and loader (4,417 lines), then lexer.js for
+  cjslexer.go.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, sys, trace_events, wasi, node:test, node:sqlite and node:sea.

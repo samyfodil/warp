@@ -852,7 +852,8 @@ func (m *inspectMod) getFunctionBase(ctx *inspectCtx, value js.Value, constructo
 			}
 		}
 		typ := "Function"
-		generator, async := m.r.FunctionKind(value)
+		generator, _ := m.r.FunctionKind(value)
+		async := goutil.IsAsyncFunction(m.r, value)
 		if generator {
 			typ = "Generator" + typ
 		}

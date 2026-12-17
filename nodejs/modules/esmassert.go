@@ -17,7 +17,7 @@ func init() { register("internal/modules/esm/assert", (*mod).assertExports) }
 // that validateAttributes reads by the format, as a property key.
 func (e *esmMod) makeAssert() error {
 	var err error
-	if e.formatTypeMap, err = e.object(e.m.null, "builtin", kImplicitTypeAttribute, "commonjs", kImplicitTypeAttribute,
+	if e.formatTypeMap, err = e.m.object(e.m.null, "builtin", kImplicitTypeAttribute, "commonjs", kImplicitTypeAttribute,
 		"json", "json", "module", kImplicitTypeAttribute, "wasm", kImplicitTypeAttribute); err != nil {
 		return err
 	}
@@ -35,7 +35,7 @@ func (m *mod) assertExports() (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	return e.object(js.Value{}, "kImplicitTypeAttribute", kImplicitTypeAttribute, "validateAttributes", e.validateAttributesFn)
+	return e.m.object(js.Value{}, "kImplicitTypeAttribute", kImplicitTypeAttribute, "validateAttributes", e.validateAttributesFn)
 }
 
 // validateAttributes is node's validateAttributes(url, format, importAttributes = { __proto__: null }):
@@ -84,7 +84,7 @@ func (e *esmMod) validateAttributes(url, format, attrs js.Value) (js.Value, erro
 	}
 	hasType := func(line int) (bool, error) {
 		f.at(fn, line, 12)
-		has, err := r.Call(e.hasOwn, js.Value{}, attrs, e.str("type"))
+		has, err := r.Call(e.hasOwn, js.Value{}, attrs, e.m.str("type"))
 		return has.ToBoolean(), err
 	}
 	invalid := func(line int) (js.Value, error) {
@@ -123,7 +123,7 @@ func (e *esmMod) invalidType(url, typ js.Value) error {
 	const fn = "handleInvalidType"
 	r, f := e.m.r, e.assertF
 	return f.in(fn, 101, 3, func() error {
-		if _, err := util.Validate(r, util.ValidateString, typ, e.str("type")); err != nil {
+		if _, err := util.Validate(r, util.ValidateString, typ, e.m.str("type")); err != nil {
 			return err
 		}
 		if typ.String() != "json" {

@@ -29,6 +29,7 @@ type mod struct {
 	pjson *pjsonMod
 	cjs   *cjsMod
 	esm   *esmMod
+	utils *esmUtils
 }
 
 func modOf(r *js.Runtime) (*mod, error) {

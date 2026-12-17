@@ -13,6 +13,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/eventloop"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/webidl"
 	"github.com/samyfodil/wazy"
@@ -331,29 +332,8 @@ func wazyMessage(err error) string {
 
 // ── promises ────────────────────────────────────────────────────────────────────────────────────
 
-func thrown(err error) (js.Value, bool) {
-	ex, ok := err.(*js.Exception)
-	if !ok {
-		return js.Value{}, false
-	}
-	return ex.Value(), true
-}
-
 // settle is an async function's completion: v resolved, or what err throws rejected.
-func (s *realm) settle(v js.Value, err error) (js.Value, error) {
-	p, perr := s.r.NewPendingPromise()
-	if perr != nil {
-		return js.Value{}, perr
-	}
-	if err != nil {
-		x, ok := thrown(err)
-		if !ok {
-			return js.Value{}, err
-		}
-		return p, s.r.RejectPromise(p, x)
-	}
-	return p, s.r.ResolvePromise(p, v)
-}
+func (s *realm) settle(v js.Value, err error) (js.Value, error) { return goutil.Settle(s.r, v, err) }
 
 // offLoop runs work off the event loop, then done on it, settling the promise it returns with done's
 // result, as V8's asynchronous compile resolves.
@@ -365,7 +345,7 @@ func (s *realm) offLoop(work func(), done func() (js.Value, error)) (js.Value, e
 	finish := func(r *js.Runtime) error {
 		v, err := done()
 		if err != nil {
-			x, ok := thrown(err)
+			x, ok := goutil.Thrown(err)
 			if !ok {
 				return err
 			}
