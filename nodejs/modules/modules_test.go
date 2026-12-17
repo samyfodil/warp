@@ -115,3 +115,25 @@ func TestTypeScriptWithoutAmaro(t *testing.T) {
 	})
 	nodetest.Diff(t, got, want)
 }
+
+// module_map's ResolveCache and LoadCache: their classes, keys, entries and errors.
+//
+// Ablate: drop the brand check in cachedImports (ResolveCache iterable fails: the Map constructor's
+// set succeeds).
+func TestESMModuleMap(t *testing.T) {
+	nodetest.Check(t, "testdata/esm_module_map.js", func(vm *js.Runtime) error {
+		for _, g := range []struct{ global, id string }{
+			{"esmModuleMap", "internal/modules/esm/module_map"},
+			{"esmModuleJob", "internal/modules/esm/module_job"},
+		} {
+			m, err := builtin.Require(vm, g.id)
+			if err != nil {
+				return err
+			}
+			if err := vm.Set(g.global, m); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}

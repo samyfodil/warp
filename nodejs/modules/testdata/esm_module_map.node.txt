@@ -1,0 +1,121 @@
+exports LoadCache,ResolveCache
+ResolveCache 1 [class ResolveCache extends SafeMap] SafeMap true
+ResolveCache statics length=1 c, name="ResolveCache" c, prototype=[object Map]
+ResolveCache prototype constructor=fn ResolveCache/1 p w c, serializeKey=fn serializeKey/2 w c, get=fn get/2 w c, set=fn set/3 w c, has=fn has/2 w c
+ResolveCache call TypeError [undefined]: Class constructor ResolveCache cannot be invoked without 'new' | 
+ResolveCache new ok [object Map]
+LoadCache 1 [class LoadCache extends SafeMap] SafeMap true
+LoadCache statics length=1 c, name="LoadCache" c, prototype=[object Map]
+LoadCache prototype constructor=fn LoadCache/1 p w c, get=fn get/1 w c, set=fn set/1 w c, has=fn has/1 w c, delete=fn delete/1 w c
+LoadCache call TypeError [undefined]: Class constructor LoadCache cannot be invoked without 'new' | 
+LoadCache new ok [object Map]
+ResolveCache iterable TypeError [undefined]: Receiver must be an instance of class ResolveCache | ResolveCache.set (node:internal/modules/esm/module_map:77:10) | new Map (<anonymous>) | new SafeMap (node:internal/per_context/primordials:409:22) | new ResolveCache (node:internal/modules/esm/module_map:26:20)
+ResolveCache empty iterable ok [object Map]
+LoadCache iterable TypeError [ERR_INVALID_ARG_TYPE]: The "job" argument must be an instance of ModuleJob. Received undefined | LoadCache.set (node:internal/modules/esm/module_map:103:13) | new Map (<anonymous>) | new SafeMap (node:internal/per_context/primordials:409:22) | new LoadCache (node:internal/modules/esm/module_map:90:20)
+LoadCache iterable job TypeError [ERR_INVALID_ARG_TYPE]: The "job" argument must be an instance of ModuleJob. Received undefined | LoadCache.set (node:internal/modules/esm/module_map:103:13) | new Map (<anonymous>) | new SafeMap (node:internal/per_context/primordials:409:22) | new LoadCache (node:internal/modules/esm/module_map:90:20)
+LoadCache empty iterable ok [object Map]
+serializeKey empty ok "a::"
+serializeKey type ok "a::\"type\"\"json\""
+serializeKey sorted ok "./x.js::\"10\"\"4\",\"9\"\"5\",\"B\"\"3\",\"a\"\"2\",\"b\"\"1\""
+serializeKey values ok "s::\"f\"undefined,\"n\"1,\"nul\"null,\"o\"{\"z\":[1,\"x\"]},\"s\"\"q\\\"\\n \",\"sym\"undefined,\"u\"undefined"
+serializeKey toJSON ok "s::\"k\"\"J\""
+toJSON log toJSON 
+serializeKey number specifier ok "5::"
+serializeKey null specifier ok "null::\"a\"\"b\""
+serializeKey object specifier ok "V::"
+object specifier log valueOf
+serializeKey symbol specifier TypeError [undefined]: Cannot convert a Symbol value to a string | ResolveCache.serializeKey (node:internal/modules/esm/module_map:44:24)
+serializeKey null attributes TypeError [undefined]: Cannot convert undefined or null to object | keys (<anonymous>) | ResolveCache.serializeKey (node:internal/modules/esm/module_map:41:18)
+serializeKey string attributes ok "a::\"0\"\"x\",\"1\"\"y\""
+serializeKey bigint value TypeError [undefined]: Do not know how to serialize a BigInt | stringify (<anonymous>) | node:internal/modules/esm/module_map:50:39 | Array.map (<anonymous>) | ResolveCache.serializeKey (node:internal/modules/esm/module_map:48:7)
+serializeKey getter ok "a::\"k\"\"v\""
+getter log get k
+serializeKey throwing getter RangeError [undefined]: k | node:internal/modules/esm/module_map:50:69 | Array.map (<anonymous>) | ResolveCache.serializeKey (node:internal/modules/esm/module_map:48:7)
+serializeKey symbol specifier attrs TypeError [undefined]: Cannot convert a Symbol value to a string | ResolveCache.serializeKey (node:internal/modules/esm/module_map:47:22)
+symbol specifier attrs log 
+serializeKey throwing ownKeys RangeError [undefined]: ownKeys | keys (<anonymous>) | ResolveCache.serializeKey (node:internal/modules/esm/module_map:41:18)
+serializeKey throwing valueOf RangeError [undefined]: valueOf | ResolveCache.serializeKey (node:internal/modules/esm/module_map:47:22)
+serializeKey array attributes ok "a::\"0\"\"x\",\"1\"\"y\""
+serializeKey supplementary order ok "a::\"z\"\"3\",\"😀\"\"1\",\"�\"\"2\""
+serializeKey proxy ok "a::\"a\"\"2\",\"b\"\"1\""
+proxy log ownKeys gopd b gopd a get a get b
+serializeKey shape serializeKey 2 false
+set ok true
+get ok true
+get other key ok undefined
+get other parent ok undefined
+has ok true
+has other ok false
+size ok 2
+map entry ok null
+map entry keys ok "k::"
+has __proto__ ok false
+has toString ok false
+object key ok 1
+object key log key toString
+symbol key ok "2 true"
+object parent ok "3 undefined"
+number entry ok undefined
+number entry set TypeError [undefined]: Cannot create property 'a' on number '0' | ResolveCache.set (node:internal/modules/esm/module_map:77:60)
+number entry has TypeError [undefined]: Cannot use 'in' operator to search for 'a' in 0 | ResolveCache.has (node:internal/modules/esm/module_map:82:26)
+null entry ok 4
+false entry ok undefined
+inherited delete ok "true false"
+brand get TypeError [undefined]: Receiver must be an instance of class ResolveCache | Object.get (node:internal/modules/esm/module_map:68:17)
+brand set TypeError [undefined]: Receiver must be an instance of class ResolveCache | Map.set (node:internal/modules/esm/module_map:77:10)
+brand has TypeError [undefined]: Cannot read properties of undefined (reading 'ResolveCache') | has (node:internal/modules/esm/module_map:82:34)
+brand serializeKey ok "k::"
+brand get number TypeError [undefined]: Receiver must be an instance of class ResolveCache | Number.get (node:internal/modules/esm/module_map:68:17)
+brand set null TypeError [undefined]: Cannot read properties of null (reading 'ResolveCache') | set (node:internal/modules/esm/module_map:77:10)
+brand proxy TypeError [undefined]: Receiver must be an instance of class ResolveCache | Proxy.has (node:internal/modules/esm/module_map:82:34)
+frozen entry TypeError [undefined]: Cannot add property k, object is not extensible | ResolveCache.set (node:internal/modules/esm/module_map:77:60)
+proxy entry RangeError [undefined]: get | ResolveCache.get (node:internal/modules/esm/module_map:68:51)
+proxy entry has RangeError [undefined]: has | ResolveCache.has (node:internal/modules/esm/module_map:82:26)
+symbol key on number TypeError [undefined]: Cannot use 'in' operator to search for 'Symbol(q)' in 0 | ResolveCache.has (node:internal/modules/esm/module_map:82:26)
+brand load TypeError [undefined]: Receiver must be an instance of class ResolveCache | LoadCache.get (node:internal/modules/esm/module_map:68:17)
+subclass ok 5
+Map.prototype.get patched ok undefined
+patched log 
+load get missing ok undefined
+load set fn ok true
+load get ok fn job
+load get javascript ok fn job
+load get json ok undefined
+load has ok true
+load has json ok false
+load set json ModuleJob ok true
+load get json ok true
+load entry ok "null javascript,json"
+load delete json ok undefined
+load has json after delete ok false
+load entry after delete ok "javascript,json"
+load delete default ok undefined
+load delete missing ok undefined
+load delete number ok undefined
+load delete object type ok false
+delete log type toString
+load size ok 2
+load get number TypeError [ERR_INVALID_ARG_TYPE]: The "url" argument must be of type string. Received type number (5) | LoadCache.get (node:internal/modules/esm/module_map:92:5)
+load get type number TypeError [ERR_INVALID_ARG_TYPE]: The "type" argument must be of type string. Received type number (5) | LoadCache.get (node:internal/modules/esm/module_map:93:5)
+load set number TypeError [ERR_INVALID_ARG_TYPE]: The "url" argument must be of type string. Received type number (5) | LoadCache.set (node:internal/modules/esm/module_map:97:5)
+load set type symbol TypeError [ERR_INVALID_ARG_TYPE]: The "type" argument must be of type string. Received type symbol (Symbol(t)) | LoadCache.set (node:internal/modules/esm/module_map:98:5)
+load has number TypeError [ERR_INVALID_ARG_TYPE]: The "url" argument must be of type string. Received null | LoadCache.has (node:internal/modules/esm/module_map:113:5)
+load has type TypeError [ERR_INVALID_ARG_TYPE]: The "type" argument must be of type string. Received an instance of Object | LoadCache.has (node:internal/modules/esm/module_map:114:5)
+load set object job TypeError [ERR_INVALID_ARG_TYPE]: The "job" argument must be an instance of ModuleJob. Received an instance of Object | LoadCache.set (node:internal/modules/esm/module_map:103:13)
+load set null job TypeError [ERR_INVALID_ARG_TYPE]: The "job" argument must be an instance of ModuleJob. Received null | LoadCache.set (node:internal/modules/esm/module_map:103:13)
+load set string job TypeError [ERR_INVALID_ARG_TYPE]: The "job" argument must be an instance of ModuleJob. Received type string ('job') | LoadCache.set (node:internal/modules/esm/module_map:103:13)
+load set class job ok true
+load set proxy job ok true
+proxy job log getPrototypeOf
+load brand get TypeError [undefined]: Method Map.prototype.get called on incompatible receiver #<Object> | Object.get (<anonymous>) | Object.get (node:internal/modules/esm/module_map:94:18)
+load brand set ok [object Map]
+load brand delete TypeError [undefined]: Method Map.prototype.get called on incompatible receiver #<Object> | Object.get (<anonymous>) | Object.delete (node:internal/modules/esm/module_map:118:26)
+load brand has undefined TypeError [undefined]: Method Map.prototype.get called on incompatible receiver undefined | get (<anonymous>) | has (node:internal/modules/esm/module_map:115:18)
+load on map ok 7
+load get prototype type ok undefined
+load get proxy entry RangeError [undefined]: px | LoadCache.get (node:internal/modules/esm/module_map:94:28)
+load has proxy entry RangeError [undefined]: px | LoadCache.has (node:internal/modules/esm/module_map:115:28)
+load set frozen entry TypeError [undefined]: Cannot add property x, object is not extensible | LoadCache.set (node:internal/modules/esm/module_map:109:28)
+load delete frozen entry TypeError [undefined]: Cannot add property x, object is not extensible | LoadCache.delete (node:internal/modules/esm/module_map:120:20)
+load set primitive entry TypeError [undefined]: Cannot create property 'x' on string 'str' | LoadCache.set (node:internal/modules/esm/module_map:109:28)
+load get primitive entry ok 3
