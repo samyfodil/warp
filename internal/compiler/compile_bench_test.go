@@ -9,11 +9,12 @@ import (
 )
 
 // benchFiles are four of node's lib modules, real code of the kind a server loads, each wrapped as a
-// CommonJS module is. testdata/net.js is node's lib/net.js, which warp's net (Go) no longer carries.
+// CommonJS module is: lib/internal/util/inspect.js, lib/internal/errors.js,
+// lib/internal/modules/cjs/loader.js and lib/net.js, which warp's (Go) no longer carry.
 var benchFiles = []string{
-	"../../nodejs/internal/builtin/lib/internal/util/inspect.js",
-	"../../nodejs/internal/builtin/lib/internal/errors.js",
-	"../../nodejs/internal/builtin/lib/internal/modules/cjs/loader.js",
+	"testdata/inspect.js",
+	"testdata/errors.js",
+	"testdata/loader.js",
 	"testdata/net.js",
 }
 
@@ -21,7 +22,7 @@ func benchSources(b *testing.B) (srcs []string, bytes int) {
 	for _, f := range benchFiles {
 		src, err := os.ReadFile(f)
 		if err != nil {
-			b.Skip(err)
+			b.Fatal(err)
 		}
 		srcs = append(srcs, "(function (exports, require, module, process, internalBinding, primordials) {"+string(src)+"\n})")
 		bytes += len(src)
