@@ -1113,7 +1113,7 @@ func forStmtHeadNames(init ast.Stmt) []string {
 func noLetBinding(names []string) error {
 	for _, name := range names {
 		if name == "let" {
-			return fmt.Errorf("SyntaxError: 'let' is disallowed as a lexically declared name")
+			return fmt.Errorf("SyntaxError: let is disallowed as a lexically bound name")
 		}
 	}
 	return nil

@@ -46,7 +46,8 @@ func (vm *VM) hostLoadModule(referrer, specifier string, attrs bytecode.ImportAt
 			return nil, "", te // the host built the error itself (node's ERR_MODULE_NOT_FOUND, say)
 		}
 		if errors.Is(rerr, ErrModuleSyntax) {
-			return nil, "", vm.makeThrow("SyntaxError", rerr.Error())
+			_, terr := vm.throwCompileError(rerr, 0, 0)
+			return nil, "", terr
 		}
 		return nil, "", vm.makeThrow("TypeError", rerr.Error())
 	}

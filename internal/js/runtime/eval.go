@@ -15,6 +15,7 @@ package runtime
 // collector, since a module is referenced by escaped closures, live frames and IC sites.)
 
 import (
+	"errors"
 	"strings"
 	"sync"
 	"time"
@@ -252,7 +253,7 @@ func (vm *VM) evalSourceNamed(name, source string, deletable bool, origin unitOr
 			prog, perr = parser.Parse(parseName, source, opts...)
 		}
 		if perr != nil {
-			return vm.throwSyntaxError(perr.Error())
+			return vm.throwCompileError(perr, origin.lineOffset, origin.columnOffset)
 		}
 		// eval code's top-level let/const are eval-scoped (CompileEvalCode); a Script's ($262.evalScript,
 		// deletable=false) are global lexicals (Compile).
@@ -262,7 +263,7 @@ func (vm *VM) evalSourceNamed(name, source string, deletable bool, origin unitOr
 		}
 		a, cerr := compileFn(prog)
 		if cerr != nil {
-			return vm.throwSyntaxError(cerr.Error())
+			return vm.throwCompileError(cerr, origin.lineOffset, origin.columnOffset)
 		}
 		if persist {
 			storeUnit(store, key, a)
@@ -574,11 +575,11 @@ func (vm *VM) directEvalString(source string, callerLex, callerThis, callerNewTa
 		// and may reference an enclosing class's private names (ParseEval skips that check).
 		prog, perr := parser.ParseEval("<eval>", source, callerStrict, vm.ParseOptions()...)
 		if perr != nil {
-			return vm.throwSyntaxError(perr.Error())
+			return vm.throwCompileError(perr, 0, 0)
 		}
 		a, cerr := compiler.CompileEvalEnv(prog, callerStrict, superPropOK, superCallOK, newTargetOK, argsForbidden, privateNames)
 		if cerr != nil {
-			return vm.throwSyntaxError(cerr.Error())
+			return vm.throwCompileError(cerr, 0, 0)
 		}
 		art = a
 		directEvalCachePut(key, art)
@@ -860,13 +861,52 @@ func (vm *VM) runDirectEval(mid int, lexEnv, varEnv, callerThis, callerNewTarget
 	return res, rerr
 }
 
-// throwSyntaxError throws a JS SyntaxError carrying msg — eval's response to a parse/compile failure.
+// throwSyntaxError throws a JS SyntaxError carrying msg.
 func (vm *VM) throwSyntaxError(msg string) (value.Value, error) {
 	thrown, terr := vm.newError("SyntaxError", msg)
 	if terr != nil {
 		return value.Undefined, terr
 	}
 	return value.Undefined, &ThrownError{Value: thrown}
+}
+
+// throwCompileError throws the SyntaxError a failed parse or compile is, as V8 throws it: the first
+// error's text, and where it is as the throw's Site, in the coordinates of a script whose source
+// starts lineOffset lines and (on its first line) columnOffset columns into its resource.
+func (vm *VM) throwCompileError(err error, lineOffset, columnOffset int) (value.Value, error) {
+	msg, site := CompileErrorMessage(err, lineOffset, columnOffset)
+	thrown, terr := vm.newError("SyntaxError", msg)
+	if terr != nil {
+		return value.Undefined, terr
+	}
+	return value.Undefined, &ThrownError{Value: thrown, Site: site}
+}
+
+// CompileErrorMessage is the message and site of the SyntaxError a parse or compile failing with err
+// throws, as V8 reports it: the first error's text, and where it is, in the coordinates of a script
+// whose source starts lineOffset lines and (on its first line) columnOffset columns into its
+// resource; a nil site for an early error that records none.
+func CompileErrorMessage(err error, lineOffset, columnOffset int) (string, *parser.Site) {
+	msg, site := parser.SyntaxError(err)
+	var early *compiler.EarlyError
+	if errors.As(err, &early) {
+		msg = early.Msg
+	}
+	if site != nil {
+		if site.Line == 1 {
+			site.StartCol += columnOffset
+			site.EndCol += columnOffset
+		}
+		site.Line += lineOffset
+	}
+	return msg, site
+}
+
+// CompileError is the error a host's compile failing with err throws: the SyntaxError, with its
+// Site.
+func (vm *VM) CompileError(err error) error {
+	_, terr := vm.throwCompileError(err, 0, 0)
+	return terr
 }
 
 // CompileScriptArtifact parses and compiles source as a Script, with no VM: the artifact can be run

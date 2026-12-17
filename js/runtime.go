@@ -53,6 +53,7 @@ import (
 	"github.com/samyfodil/warp/internal/bytecode"
 	jsruntime "github.com/samyfodil/warp/internal/js/runtime"
 	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/parser"
 	"github.com/samyfodil/warp/internal/unitcache"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -936,6 +937,7 @@ type Exception struct {
 	frames string
 	stack  string
 	lazy   *Runtime
+	site   *parser.Site
 }
 
 func (e *Exception) render() {
@@ -991,7 +993,7 @@ func (r *Runtime) convertErr(err error) error {
 		// V8 formats a stack when it is first read, its frames' method names looked up on their
 		// receivers then: a throw that Go hands back to JS never pays for it. The message is kept now,
 		// for a caller that reads it after Close.
-		return &Exception{val: val, msg: r.describe(r.own(val)), lazy: r}
+		return &Exception{val: val, msg: r.describe(r.own(val)), lazy: r, site: te.Site}
 	}
 	var ee *EngineError
 	if errors.As(err, &ee) {

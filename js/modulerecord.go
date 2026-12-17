@@ -53,12 +53,12 @@ func (r *Runtime) NewSourceModule(url, source string) (*Module, error) {
 		if errors.Is(err, parser.ErrUnsupported) {
 			return nil, err
 		}
-		return nil, r.hostThrow(fmt.Errorf("%w: %v", jsruntime.ErrModuleSyntax, err))
+		return nil, r.hostThrow(fmt.Errorf("%w: %w", jsruntime.ErrModuleSyntax, err))
 	}
 	art, err := compiler.CompileModule(prog)
 	if err != nil {
 		if errors.Is(err, compiler.ErrEarlySyntax) {
-			return nil, r.hostThrow(fmt.Errorf("%w: %v", jsruntime.ErrModuleSyntax, err))
+			return nil, r.hostThrow(fmt.Errorf("%w: %w", jsruntime.ErrModuleSyntax, err))
 		}
 		return nil, err
 	}

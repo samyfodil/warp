@@ -551,7 +551,7 @@ func (c *compiler) bail(format string, args ...any) {
 // a SyntaxError before evaluation), not a coverage gap. Use it only where the rejection is correct per
 // the static semantics — the runner credits negative:parse tests that fail this way.
 func (c *compiler) earlyError(format string, args ...any) {
-	panic(bailout{err: fmt.Errorf("%w: %s", ErrEarlySyntax, fmt.Sprintf(format, args...))})
+	panic(bailout{err: &EarlyError{Msg: fmt.Sprintf(format, args...)}})
 }
 
 // run drives compileProgram, converting a bailout panic into a returned error.

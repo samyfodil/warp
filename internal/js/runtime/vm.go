@@ -26,6 +26,7 @@ import (
 	"github.com/samyfodil/warp/internal/jitcore"
 	"github.com/samyfodil/warp/internal/load"
 	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/parser"
 	"github.com/samyfodil/warp/internal/regexp2"
 	"github.com/samyfodil/warp/internal/value"
 	"github.com/samyfodil/warp/internal/warpfile"
@@ -60,6 +61,9 @@ type ThrownError struct {
 	// finds the condition through Unwrap.
 	Cause error
 	sited bool // its throw site is recorded (noteThrow)
+	// Site is, for the SyntaxError a compile throws, where its source is wrong: V8's Message for
+	// it, which an embedder draws the source line from. nil for any other throw.
+	Site *parser.Site
 }
 
 func (e *ThrownError) Error() string { return "uncaught exception" }

@@ -3,15 +3,17 @@ package parser
 import (
 	"fmt"
 	"sort"
+	"unicode/utf8"
 
 	"github.com/samyfodil/warp/internal/parser/file"
 	"github.com/samyfodil/warp/internal/parser/token"
 )
 
 const (
-	err_UnexpectedToken      = "Unexpected token %v"
-	err_UnexpectedEndOfInput = "Unexpected end of input"
-	err_UnexpectedEscape     = "Unexpected escape"
+	err_UnexpectedToken          = "Unexpected token '%v'"
+	err_UnexpectedEndOfInput     = "Unexpected end of input"
+	err_UnexpectedEscape         = "Unexpected escape"
+	err_InvalidOrUnexpectedToken = "Invalid or unexpected token"
 )
 
 // A SyntaxError is a description of an ECMAScript syntax error.
@@ -24,6 +26,7 @@ type Error struct {
 	file *file.File
 	base int
 	idx  file.Idx
+	end  file.Idx // where the failing token ends; 0 for an error at a point
 
 	msg       string
 	msgValues []interface{}
@@ -97,31 +100,57 @@ func (self *_parser) errorUnexpected(idx file.Idx, chr rune) error {
 	if chr == -1 {
 		return self.error(idx, err_UnexpectedEndOfInput)
 	}
-	return self.error(idx, err_UnexpectedToken, token.ILLEGAL)
+	e := self.error(idx, err_InvalidOrUnexpectedToken)
+	// V8's scanner takes an ASCII character it cannot scan as the token; it stops before any other,
+	// past the lead unit of a surrogate pair (one UTF-16 column: site counts the cut byte as one).
+	if chr < utf8.RuneSelf || chr >= 0x10000 {
+		e.end = e.idx + 1
+	}
+	return e
 }
 
+// errorAtPrevToken reports msg at the token just consumed, V8's ReportMessage.
+func (self *_parser) errorAtPrevToken(msg string) *Error {
+	e := self.error(self.prevIdx, msg)
+	e.end = self.prevEnd
+	return e
+}
+
+// errorUnexpectedToken reports the current token, tkn, as V8's ReportUnexpectedToken does: the
+// message for its kind, at its extent.
 func (self *_parser) errorUnexpectedToken(tkn token.Token) error {
-	switch tkn {
-	case token.EOF:
+	if tkn == token.EOF {
 		return self.error(file.Idx(0), err_UnexpectedEndOfInput)
 	}
-	value := tkn.String()
+	var e *Error
 	switch tkn {
-	case token.BOOLEAN, token.NULL:
-		value = self.literal
-	case token.IDENTIFIER:
-		return self.error(self.idx, "Unexpected identifier")
-	case token.KEYWORD:
-		// TODO Might be a future reserved word
-		return self.error(self.idx, "Unexpected reserved word")
-	case token.ESCAPED_RESERVED_WORD:
-		return self.error(self.idx, "Keyword must not contain escaped characters")
 	case token.NUMBER:
-		return self.error(self.idx, "Unexpected number")
+		e = self.error(self.idx, "Unexpected number")
 	case token.STRING:
-		return self.error(self.idx, "Unexpected string")
+		e = self.error(self.idx, "Unexpected string")
+	case token.IDENTIFIER, token.PRIVATE_IDENTIFIER:
+		e = self.error(self.idx, "Unexpected identifier '%s'", self.literal)
+	case token.KEYWORD, token.AWAIT:
+		e = self.error(self.idx, "Unexpected reserved word")
+	case token.LET, token.STATIC, token.YIELD:
+		if self.isModule || self.strictEval {
+			e = self.error(self.idx, "Unexpected strict mode reserved word")
+		} else {
+			e = self.error(self.idx, "Unexpected identifier '%s'", tkn.String())
+		}
+	case token.ESCAPED_RESERVED_WORD:
+		e = self.error(self.idx, "Keyword must not contain escaped characters")
+	case token.BACKTICK:
+		e = self.error(self.idx, "Unexpected template string")
+	case token.ILLEGAL:
+		e = self.error(self.idx, err_InvalidOrUnexpectedToken)
+	case token.BOOLEAN, token.NULL:
+		e = self.error(self.idx, err_UnexpectedToken, self.literal)
+	default:
+		e = self.error(self.idx, err_UnexpectedToken, tkn.String())
 	}
-	return self.error(self.idx, err_UnexpectedToken, value)
+	e.end = self.idxOf(self.chrOffset)
+	return e
 }
 
 // ErrorList is a list of *Errors.

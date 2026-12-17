@@ -302,6 +302,8 @@ func (self *_parser) parseFunction(declaration, async bool, start file.Idx) ast.
 	name := ""
 	if self.token == token.IDENTIFIER {
 		name, _ = self.parseIdentifierName()
+	} else if declaration && self.token == token.LEFT_PARENTHESIS {
+		self.errorAtPrevToken("Function statements require a function name")
 	} else if declaration {
 		self.expect(token.IDENTIFIER)
 	}

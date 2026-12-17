@@ -24,7 +24,7 @@ func ParseWrapped(filename, src string, params []string, extensions int, opts ..
 	fparams := make([]ast.Param, len(params))
 	for i, name := range params {
 		if !isParamName(name) {
-			return nil, fmt.Errorf("%s: Line 1:1 Unexpected token in parameter name '%s'", filename, name)
+			return nil, fmt.Errorf("SyntaxError: Unexpected token in parameter name '%s'", name)
 		}
 		fparams[i] = ast.Param{Name: name}
 	}

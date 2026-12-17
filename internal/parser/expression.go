@@ -435,6 +435,11 @@ func (self *_parser) parseArgumentList() []ast.Expr {
 		}
 		self.next()
 	}
+	if self.token != token.RIGHT_PARENTHESIS && len(args) > 0 {
+		self.errorAtPrevToken("missing ) after argument list")
+		self.next()
+		return args
+	}
 	self.expect(token.RIGHT_PARENTHESIS)
 	return args
 }
