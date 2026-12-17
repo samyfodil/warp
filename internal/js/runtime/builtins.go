@@ -1450,7 +1450,7 @@ func (vm *VM) installErrorCtor(name string, parentProto uint32, displayName stri
 // newError builds an Error-family instance of the given kind ("TypeError", "ReferenceError", …)
 // with message msg. With builtins installed it is a real object whose [[Prototype]] is the
 // kind's prototype (so .name is inherited and `e instanceof TypeError` holds); otherwise it
-// falls back to the "Kind: msg" message string.
+// falls back to the "Kind: msg" message string. Its message is non-enumerable, as the constructor's.
 func (vm *VM) newError(kind, msg string) (value.Value, error) {
 	if proto, ok := vm.errProtos[kind]; ok && proto != 0 {
 		obj, err := vm.newObject()
@@ -1465,7 +1465,7 @@ func (vm *VM) newError(kind, msg string) (value.Value, error) {
 		if err != nil {
 			return value.Undefined, err
 		}
-		if err := vm.SetProperty(obj, "message", msgV); err != nil {
+		if err := vm.defineOwnProp(obj.Ref(), vm.mustKey("message"), msgV, value.PropWritable|value.PropConfigurable); err != nil {
 			return value.Undefined, err
 		}
 		return obj, nil
