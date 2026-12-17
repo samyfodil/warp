@@ -55,4 +55,12 @@ func TestZZOne(t *testing.T) {
 	_, rerr := v.Run()
 	t.Logf("RUN ERROR: %v", rerr)
 	t.Logf("  type: %T", rerr)
+	var te *jsruntime.ThrownError
+	if errors.As(rerr, &te) {
+		msg := v.ToString(te.Value)
+		if m, _ := v.GetProperty(te.Value, "message"); m.IsString() {
+			msg, _ = v.StringContent(m)
+		}
+		t.Logf("  thrown %s: %s", errName(v, te.Value), msg)
+	}
 }
