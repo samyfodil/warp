@@ -35,38 +35,29 @@ func (l *cjsMod) wrapModuleLoad(request, parent, isMain js.Value) (js.Value, err
 func (l *cjsMod) wrapModuleLoadBody(request, parent, isMain js.Value) (js.Value, error) {
 	const fn = "wrapModuleLoad"
 	r := l.r
+	id := js.Value{}
+	if !parent.IsNullish() {
+		l.f.at(fn, 229, 30)
+		var err error
+		if id, err = l.get(parent, l.kID); err != nil {
+			return js.Value{}, err
+		}
+	}
+	// The labels' template literals run a script only for an id that is an object or a symbol.
+	var idText string
+	if id.ToBoolean() && (l.timer.On() || id.IsObject() || id.IsSymbol()) {
+		var err error
+		if idText, err = id.ToString(); err != nil {
+			return js.Value{}, err
+		}
+	}
 	var logLabel, traceLabel js.Value
 	if l.timer.On() {
-		id, err := parent.Get("id")
+		req, err := request.ToString()
 		if err != nil {
 			return js.Value{}, err
 		}
-		if !id.ToBoolean() {
-			id = l.str("")
-		}
-		for _, p := range []struct {
-			dst  *js.Value
-			a, b string
-			v    js.Value
-		}{{&logLabel, "[", "] [", id}, {&traceLabel, "require('", "", js.Value{}}} {
-			s, err := goutil.Add(r, l.str(p.a), p.v)
-			if p.v.IsUndefined() {
-				s, err = goutil.Add(r, l.str(p.a), request)
-				if err == nil {
-					s, err = goutil.Add(r, s, l.str("')"))
-				}
-			} else if err == nil {
-				if s, err = goutil.Add(r, s, l.str(p.b)); err == nil {
-					if s, err = goutil.Add(r, s, request); err == nil {
-						s, err = goutil.Add(r, s, l.str("]"))
-					}
-				}
-			}
-			if err != nil {
-				return js.Value{}, err
-			}
-			*p.dst = s
-		}
+		logLabel, traceLabel = l.str("["+idText+"] ["+req+"]"), l.str("require('"+req+"')")
 		if err := l.timers(); err != nil {
 			return js.Value{}, err
 		}
@@ -103,27 +94,24 @@ func (l *cjsMod) traceLoad(request, parent, isMain js.Value) (js.Value, error) {
 		l.onRequire = ch.Keep()
 	}
 	l.f.at(fn, 235, 24)
-	traceSync, err := l.onRequire.Get("traceSync")
+	traceSync, err := l.onRequire.GetProp(l.kTraceSync)
 	if err != nil {
 		return js.Value{}, err
 	}
 	l.f.at(fn, 235, 41)
-	load, err := l.module.Get("_load")
+	load, err := l.module.GetProp(l.kUnderLoad)
 	if err != nil {
 		return js.Value{}, err
 	}
-	ctx, err := r.NewObjectWithPrototype(l.m.null)
+	var parentFilename js.Value
+	if !parent.IsNullish() {
+		l.f.at(fn, 237, 29)
+		if parentFilename, err = l.get(parent, l.kFilename); err != nil {
+			return js.Value{}, err
+		}
+	}
+	ctx, err := r.NewObjectWith(l.m.null, []js.PropKey{l.kParentFilename, l.kID}, []js.Value{parentFilename, request})
 	if err != nil {
-		return js.Value{}, err
-	}
-	parentFilename, err := parent.Get("filename")
-	if err != nil {
-		return js.Value{}, err
-	}
-	if err := ctx.Set("parentFilename", parentFilename); err != nil {
-		return js.Value{}, err
-	}
-	if err := ctx.Set("id", request); err != nil {
 		return js.Value{}, err
 	}
 	l.f.at(fn, 235, 24)
@@ -177,37 +165,24 @@ func (l *cjsMod) timers() error {
 func (l *cjsMod) updateChildren(parent, child js.Value, scan bool) error {
 	const fn = "updateChildren"
 	return l.f.in(fn, 285, 26, func() error {
-		children, err := parent.Get("children")
+		if parent.IsNullish() {
+			return nil
+		}
+		children, err := l.get(parent, l.kChildren)
 		if err != nil || !children.ToBoolean() {
 			return err
 		}
-		if children.IsArray() {
-			if scan {
-				n, err := children.Length()
-				if err != nil {
-					return err
-				}
-				for i := int64(0); i < n; i++ {
-					c, err := children.GetIndex(i)
-					if err != nil {
-						return err
-					}
-					if c.StrictEquals(child) {
-						return nil
-					}
-				}
-			}
-			l.f.at(fn, 287, 5)
-			return children.Push(child)
-		}
 		if scan {
 			l.f.at(fn, 286, 29)
-			has, err := l.primordial("ArrayPrototypeIncludes", children, child)
+			has, err := l.r.Call(l.includes, js.Value{}, children, child)
 			if err != nil || has.ToBoolean() {
 				return err
 			}
 		}
 		l.f.at(fn, 287, 5)
+		if children.IsArray() {
+			return children.Push(child)
+		}
 		_, err = l.primordial("ArrayPrototypePush", children, child)
 		return err
 	})
@@ -877,18 +852,18 @@ func (l *cjsMod) loadBuiltinWithHooks(id, url, format js.Value) (js.Value, error
 // load is Module._load(request, parent, isMain): a module's exports, from the cache, a builtin's,
 // or the module's file loaded.
 func (l *cjsMod) load(c js.FunctionCall) (js.Value, error) {
-	const fn = "_load"
+	const fn = "" // Module._load, anonymous
 	return l.call(fn, 1215, 37, c, l.loadFn, func() (js.Value, error) {
 		r := l.r
 		request, parent, isMain := c.Argument(0), c.Argument(1), c.Argument(2)
 		relKey := "undefined"
 		if parent.ToBoolean() {
+			l.f.at(fn, 1195, 65)
+			id, err := l.get(parent, l.kID)
+			if err != nil {
+				return js.Value{}, err
+			}
 			if l.debug.On() {
-				l.f.at(fn, 1195, 65)
-				id, err := l.get(parent, l.kID)
-				if err != nil {
-					return js.Value{}, err
-				}
 				l.f.at(fn, 1195, 5)
 				if err := l.debug.Log(l.str("Module._load REQUEST %s parent: %s"), request, id); err != nil {
 					return js.Value{}, err
@@ -1090,7 +1065,7 @@ func (l *cjsMod) load(c js.FunctionCall) (js.Value, error) {
 // cacheNew is _load's bookkeeping of a module it made: the main module's ids, the cache entry, and
 // the URL and format resolution gave it.
 func (l *cjsMod) cacheNew(module, filename, url, format, isMain js.Value) error {
-	const fn = "_load"
+	const fn = "" // Module._load, anonymous
 	r := l.r
 	if isMain.ToBoolean() {
 		l.f.at(fn, 1263, 7)
@@ -1164,7 +1139,7 @@ func (l *cjsMod) cacheNew(module, filename, url, format, isMain js.Value) error 
 // unload is _load's finally after a load threw: the module out of the cache and its parent's
 // children.
 func (l *cjsMod) unload(module, parent, filename js.Value, relKey string) error {
-	const fn = "_load"
+	const fn = "" // Module._load, anonymous
 	l.f.at(fn, 1290, 21)
 	cache, err := l.module.GetProp(l.kCache)
 	if err != nil {
@@ -1177,7 +1152,7 @@ func (l *cjsMod) unload(module, parent, filename js.Value, relKey string) error 
 		return nil
 	}
 	delete(l.relativeResolveCache, relKey)
-	l.f.at(fn, 1293, 34)
+	l.f.at(fn, 1293, 32)
 	children, err := parent.Get("children")
 	if err != nil || !children.IsArray() {
 		return err
@@ -1198,16 +1173,16 @@ func (l *cjsMod) unload(module, parent, filename js.Value, relKey string) error 
 // protoLoad is Module.prototype.load(filename): the module's file loaded by the handler of its
 // longest registered extension.
 func (l *cjsMod) protoLoad(c js.FunctionCall) (js.Value, error) {
-	const fn = "load"
+	const fn = "" // Module.prototype.load, anonymous
 	return l.call(fn, 1457, 3, c, l.protoLoadFn, func() (js.Value, error) {
 		r := l.r
 		this, filename := c.This, c.Argument(0)
+		l.f.at(fn, 1455, 49)
+		id, err := l.get(this, l.kID)
+		if err != nil {
+			return js.Value{}, err
+		}
 		if l.debug.On() {
-			l.f.at(fn, 1455, 49)
-			id, err := l.get(this, l.kID)
-			if err != nil {
-				return js.Value{}, err
-			}
 			l.f.at(fn, 1455, 3)
 			if err := l.debug.Log(l.str("load %j for module %j"), filename, id); err != nil {
 				return js.Value{}, err
@@ -1313,7 +1288,7 @@ func (l *cjsMod) protoLoad(c js.FunctionCall) (js.Value, error) {
 
 // protoRequire is Module.prototype.require(id): the exports of the module id names for this one.
 func (l *cjsMod) protoRequire(c js.FunctionCall) (js.Value, error) {
-	const fn = "require"
+	const fn = "" // Module.prototype.require, anonymous
 	return l.call(fn, 1484, 3, c, l.protoRequireFn, func() (js.Value, error) {
 		r := l.r
 		id := c.Argument(0)
@@ -1563,7 +1538,7 @@ func (l *cjsMod) requireModuleWarning(mod, parent js.Value) error {
 			prefix = s
 		}
 	}
-	l.f.at(fn, 1558, 41)
+	l.f.at(fn, 1558, 39)
 	req, err := parent.Get("require")
 	if err != nil {
 		return err
@@ -1720,7 +1695,7 @@ func (l *cjsMod) wrapPatched(filename, content, mod js.Value) (js.Value, error) 
 // its wrapper with exports, require, module, __filename and __dirname; an ES module's through
 // loadESMFromCJS.
 func (l *cjsMod) protoCompile(c js.FunctionCall) (js.Value, error) {
-	const fn = "_compile"
+	const fn = "" // Module.prototype._compile, anonymous
 	return l.call(fn, 1708, 20, c, l.protoCompileFn, func() (js.Value, error) {
 		r := l.r
 		this, content, filename, format := c.This, c.Argument(0), c.Argument(1), c.Argument(2)
@@ -2033,7 +2008,7 @@ func (l *cjsMod) loadTS(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		typ, err := l.packageType(fn, 1807, 30, 35, pkg)
+		typ, err := l.packageType(fn, 1807, 28, 34, pkg)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -2139,12 +2114,12 @@ func (l *cjsMod) getRequireESMError(mod, pkg, content, filename js.Value) (js.Va
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 1853, 30)
+		l.f.at(fn, 1853, 28)
 		parentPath, err := parent.Get("filename")
 		if err != nil {
 			return js.Value{}, err
 		}
-		l.f.at(fn, 1854, 32)
+		l.f.at(fn, 1854, 30)
 		pjsonPath, err := pkg.Get("path")
 		if err != nil {
 			return js.Value{}, err
@@ -2241,7 +2216,7 @@ func (l *cjsMod) loadJS(c js.FunctionCall) (js.Value, error) {
 					if pkg, err = l.method(l.pjson, "getNearestParentPackageJSON", filename); err != nil {
 						return js.Value{}, err
 					}
-					typ, err := l.packageType(fn, 1888, 32, 37, pkg)
+					typ, err := l.packageType(fn, 1888, 30, 36, pkg)
 					if err != nil {
 						return js.Value{}, err
 					}

@@ -49,6 +49,13 @@ func TestCJSLoader(t *testing.T) { nodetest.CheckProcess(t, "testdata/cjs_loader
 // Ablate: AwaitAt the callback at 98:6 in runmain.go (the ES module entries' async frame fails).
 func TestRunMain(t *testing.T) { nodetest.CheckProcess(t, "testdata/run_main.js", false) }
 
+// The loader's functions node assigns unnamed, called on other receivers than node's; the reads of
+// a parent's id node's debug arguments and labels make whether or not they print.
+//
+// Ablate: name Module.prototype.require "require" in protoRequire (require fails: "Object.require");
+// read the id in Module._load only under l.debug.On() (id reads fails: 1).
+func TestCJSReceivers(t *testing.T) { nodetest.Check(t, "testdata/cjs_receivers.js", nil) }
+
 func TestTypeScript(t *testing.T) {
 	check(t, "testdata/typescript.js", "internal/modules/typescript", "modulesTypescript")
 }

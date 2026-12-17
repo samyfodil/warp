@@ -1,0 +1,13 @@
+require filename | at wrapModuleLoad (node:internal/modules/cjs/loader:237:29) | at Object.<anonymous> (node:internal/modules/cjs/loader:1491:12) | at Module._compile (node:internal/modules/cjs/loader:1734:14)
+require on module ERR_INVALID_ARG_TYPE | at Module.require (node:internal/modules/cjs/loader:1484:3) | at Module._compile (node:internal/modules/cjs/loader:1734:14) | at Object..js (node:internal/modules/cjs/loader:1899:10)
+_load path | at Object.<anonymous> (node:internal/modules/cjs/loader:1199:43) | at Module._compile (node:internal/modules/cjs/loader:1734:14) | at Object..js (node:internal/modules/cjs/loader:1899:10)
+_load on Module path | at Module._load (node:internal/modules/cjs/loader:1199:43) | at Module._compile (node:internal/modules/cjs/loader:1734:14) | at Object..js (node:internal/modules/cjs/loader:1899:10)
+load ENOENT | at defaultLoadImpl (node:internal/modules/cjs/loader:1128:17) | at loadSource (node:internal/modules/cjs/loader:1761:20) | at Object..js (node:internal/modules/cjs/loader:1893:44)
+_compile ERR_INVALID_ARG_TYPE | at Object.<anonymous> (node:internal/modules/cjs/loader:1721:19) | at Module._compile (node:internal/modules/cjs/loader:1734:14) | at Object..js (node:internal/modules/cjs/loader:1899:10)
+_resolveFilename paths | at Module._resolveLookupPaths (node:internal/modules/cjs/loader:939:15) | at Object.<anonymous> (node:internal/modules/cjs/loader:1357:20) | at Module._compile (node:internal/modules/cjs/loader:1734:14)
+_resolveLookupPaths paths | at Object.<anonymous> (node:internal/modules/cjs/loader:939:15) | at Module._compile (node:internal/modules/cjs/loader:1734:14) | at Object..js (node:internal/modules/cjs/loader:1899:10)
+id reads 2
+id toString ts | at wrapModuleLoad (node:internal/modules/cjs/loader:229:30) | at Object.<anonymous> (node:internal/modules/cjs/loader:1491:12) | at Module._compile (node:internal/modules/cjs/loader:1734:14)
+load id ENOENT | at defaultLoadImpl (node:internal/modules/cjs/loader:1128:17) | at loadSource (node:internal/modules/cjs/loader:1761:20) | at Object..js (node:internal/modules/cjs/loader:1893:44)
+load id reads 1
+lookup ["/a"] 2

@@ -269,7 +269,7 @@ func (l *cjsMod) trySelf(parentPath, request, conditions js.Value) (js.Value, er
 		if pkg.IsNullish() {
 			return l.bool(false), nil
 		}
-		exports, err := l.pkgField(pkg, "exports", 12, 17, fn, 613)
+		exports, err := l.pkgField(pkg, "exports", 10, 16, fn, 613)
 		if err != nil || exports.IsUndefined() {
 			return l.bool(false), err
 		}
@@ -603,7 +603,7 @@ func isRelative(p string) bool {
 // findPath is Module._findPath(request, paths, isMain, conditions = getCjsConditions()): the file
 // request names in one of paths, or false.
 func (l *cjsMod) findPath(c js.FunctionCall) (js.Value, error) {
-	const fn = "_findPath"
+	const fn = "" // Module._findPath, anonymous
 	return l.call(fn, 705, 66, c, l.findPathFn, func() (js.Value, error) {
 		r := l.r
 		request, paths, isMain, conditions := c.Argument(0), c.Argument(1), c.Argument(2).ToBoolean(), c.Argument(3)
@@ -906,7 +906,7 @@ func (l *cjsMod) tryPackage(requestPath string, exts js.Value, isMain bool, orig
 // nodeModulePaths is Module._nodeModulePaths(from): the node_modules directories from looks in,
 // from its own up to the root's.
 func (l *cjsMod) nodeModulePaths(c js.FunctionCall) (js.Value, error) {
-	const fn = "_nodeModulePaths"
+	const fn = "" // Module._nodeModulePaths, anonymous
 	line := 880
 	if isWindows {
 		line = 828
@@ -990,7 +990,7 @@ func (l *cjsMod) charAt(v js.Value, i int) (string, error) {
 // resolveLookupPaths is Module._resolveLookupPaths(request, parent): null for a builtin, the
 // node_modules paths for a package request, else parent's directory (or '.').
 func (l *cjsMod) resolveLookupPaths(c js.FunctionCall) (js.Value, error) {
-	const fn = "_resolveLookupPaths"
+	const fn = "" // Module._resolveLookupPaths, anonymous
 	return l.call(fn, 925, 21, c, l.resolveLookupPathsFn, func() (js.Value, error) {
 		r := l.r
 		request, parent := c.Argument(0), c.Argument(1)
@@ -1027,12 +1027,12 @@ func (l *cjsMod) resolveLookupPaths(c js.FunctionCall) (js.Value, error) {
 			}
 		}
 		if bare {
-			l.f.at(fn, 939, 17)
+			l.f.at(fn, 939, 15)
 			own, err := parent.Get("paths")
 			if err != nil {
 				return js.Value{}, err
 			}
-			l.f.at(fn, 939, 24)
+			l.f.at(fn, 939, 22)
 			n, err := own.Get("length")
 			if err != nil {
 				return js.Value{}, err
@@ -1098,12 +1098,12 @@ func (l *cjsMod) resolveLookupPaths(c js.FunctionCall) (js.Value, error) {
 			}
 			return mainPaths, nil
 		}
+		l.f.at(fn, 960, 46)
+		id, err := l.get(parent, l.kID)
+		if err != nil {
+			return js.Value{}, err
+		}
 		if l.debug.On() {
-			l.f.at(fn, 960, 46)
-			id, err := l.get(parent, l.kID)
-			if err != nil {
-				return js.Value{}, err
-			}
 			l.f.at(fn, 960, 3)
 			if err := l.debug.Log(l.str("RELATIVE: requested: %s from parent.id %s"), request, id); err != nil {
 				return js.Value{}, err
@@ -1137,7 +1137,7 @@ func (l *cjsMod) resolveLookupPaths(c js.FunctionCall) (js.Value, error) {
 // builtin id) request names for parent, through its imports, its own package's exports, then the
 // lookup paths; else MODULE_NOT_FOUND with the require stack.
 func (l *cjsMod) resolveFilename(c js.FunctionCall) (js.Value, error) {
-	const fn = "_resolveFilename"
+	const fn = "" // Module._resolveFilename, anonymous
 	return l.call(fn, 1323, 21, c, l.resolveFilenameFn, func() (js.Value, error) {
 		r := l.r
 		request, parent, isMain, options := c.Argument(0), c.Argument(1), c.Argument(2), c.Argument(3)
@@ -1148,7 +1148,7 @@ func (l *cjsMod) resolveFilename(c js.FunctionCall) (js.Value, error) {
 		if builtinID.ToBoolean() {
 			return request, nil
 		}
-		l.f.at(fn, 1326, 32)
+		l.f.at(fn, 1326, 30)
 		conditions, err := options.Get("conditions")
 		if err != nil {
 			return js.Value{}, err
@@ -1324,7 +1324,7 @@ func (l *cjsMod) resolveFilename(c js.FunctionCall) (js.Value, error) {
 // pathsFromOptions is _resolveFilename's lookup paths for options.paths and a request that is not
 // relative: each one's lookup paths, as a module there would have them, without repeats.
 func (l *cjsMod) pathsFromOptions(request, options js.Value) (js.Value, error) {
-	const fn = "_resolveFilename"
+	const fn = "" // Module._resolveFilename, anonymous
 	r := l.r
 	l.f.at(fn, 1335, 28)
 	fake, err := l.newModule(l.str(""), l.m.null)
@@ -1411,21 +1411,21 @@ func (l *cjsMod) pathsFromOptions(request, options js.Value) (js.Value, error) {
 // resolveImports is _resolveFilename's resolution of a #-request through the imports of parent's
 // package; done is false when that package has none.
 func (l *cjsMod) resolveImports(request, parent, conditions js.Value) (out js.Value, done bool, err error) {
-	const fn = "_resolveFilename"
+	const fn = "" // Module._resolveFilename, anonymous
 	r := l.r
-	l.f.at(fn, 1360, 38)
+	l.f.at(fn, 1360, 36)
 	parentPath, err := parent.Get("filename")
 	if err != nil {
 		return js.Value{}, false, err
 	}
 	if !parentPath.ToBoolean() {
-		l.f.at(fn, 1360, 58)
+		l.f.at(fn, 1360, 56)
 		id, err := parent.Get("id")
 		if err != nil || !isString(id, "<repl>") {
 			return js.Value{}, false, err
 		}
 	}
-	l.f.at(fn, 1361, 32)
+	l.f.at(fn, 1361, 30)
 	if parentPath, err = parent.Get("filename"); err != nil {
 		return js.Value{}, false, err
 	}
@@ -1449,7 +1449,7 @@ func (l *cjsMod) resolveImports(request, parent, conditions js.Value) (out js.Va
 	if err != nil || pkg.IsNullish() {
 		return js.Value{}, false, err
 	}
-	imports, err := l.pkgField(pkg, "imports", 14, 19, fn, 1363)
+	imports, err := l.pkgField(pkg, "imports", 12, 18, fn, 1363)
 	if err != nil || imports.IsNullish() {
 		return js.Value{}, false, err
 	}
@@ -1475,7 +1475,7 @@ func (l *cjsMod) resolveImports(request, parent, conditions js.Value) (out js.Va
 
 // importsTry is resolveImports' try: finalizeEsmResolution(packageImportsResolve(...)).
 func (l *cjsMod) importsTry(request, parentPath, conditions, pkg js.Value) (js.Value, error) {
-	const fn = "_resolveFilename"
+	const fn = "" // Module._resolveFilename, anonymous
 	r := l.r
 	l.f.at(fn, 1365, 43)
 	importsResolve, err := l.esmResolve("packageImportsResolve")

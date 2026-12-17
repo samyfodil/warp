@@ -83,12 +83,13 @@ type cjsMod struct {
 	onRequire                             js.Value
 	startTimer, endTimer                  js.Value
 	circularProxy                         js.Value
-	safeMap                               js.Value
+	safeMap, includes                     js.Value
 
 	defaultLoadT, defaultResolveT *js.FunctionTemplate
 
 	kID, kPath, kExports, kFilename, kLoaded, kChildren, kPaths js.PropKey
 	kCache, kPathCache, kExtensions, kRequire, kLoad, kCompile  js.PropKey
+	kTraceSync, kUnderLoad, kParentFilename                     js.PropKey
 }
 
 // loaderLoad runs the module: as node's, it sets module.exports first, for the modules it requires
@@ -144,7 +145,8 @@ func (l *cjsMod) keys() error {
 		{&l.kID, "id"}, {&l.kPath, "path"}, {&l.kExports, "exports"}, {&l.kFilename, "filename"},
 		{&l.kLoaded, "loaded"}, {&l.kChildren, "children"}, {&l.kPaths, "paths"}, {&l.kCache, "_cache"},
 		{&l.kPathCache, "_pathCache"}, {&l.kExtensions, "_extensions"}, {&l.kRequire, "require"},
-		{&l.kLoad, "load"}, {&l.kCompile, "_compile"},
+		{&l.kLoad, "load"}, {&l.kCompile, "_compile"}, {&l.kTraceSync, "traceSync"}, {&l.kUnderLoad, "_load"},
+		{&l.kParentFilename, "parentFilename"},
 	} {
 		var err error
 		if *k.dst, err = l.r.PropKey(k.name); err != nil {
@@ -262,6 +264,9 @@ func (l *cjsMod) deps() error {
 		return err
 	}
 	if l.safeMap, err = l.prim.Get("SafeMap"); err != nil {
+		return err
+	}
+	if l.includes, err = l.prim.Get("ArrayPrototypeIncludes"); err != nil {
 		return err
 	}
 	realm, err := builtin.Require(r, "internal/bootstrap/realm")
@@ -883,7 +888,7 @@ func (l *cjsMod) createRequireFromPath(filename string) (js.Value, error) {
 // initPaths is Module._initPaths(): the global search paths, NODE_PATH's, then ~/.node_modules,
 // ~/.node_libraries and $PREFIX/lib/node, as modulePaths and a copy in Module.globalPaths.
 func (l *cjsMod) initPaths(c js.FunctionCall) (js.Value, error) {
-	const fn = "_initPaths"
+	const fn = "" // Module._initPaths, anonymous
 	return l.call(fn, 1998, 57, c, l.initPathsFn, func() (js.Value, error) {
 		r := l.r
 		var home, nodePath js.Value
@@ -986,7 +991,7 @@ func (l *cjsMod) initPaths(c js.FunctionCall) (js.Value, error) {
 // preloadModules is Module._preloadModules(requests): each of --require's modules, required by a
 // module internal/preload deemed in the working directory.
 func (l *cjsMod) preloadModules(c js.FunctionCall) (js.Value, error) {
-	const fn = "_preloadModules"
+	const fn = "" // Module._preloadModules, anonymous
 	return l.call(fn, 2032, 8, c, l.preloadFn, func() (js.Value, error) {
 		r := l.r
 		requests := c.Argument(0)
