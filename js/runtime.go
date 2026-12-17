@@ -1092,6 +1092,18 @@ func (r *Runtime) NewErrorWithOptions(ctorName, msg string, options Value) (Valu
 	})
 }
 
+// RegExpLiteral is what the regular expression literal /source/flags evaluates to: a new RegExp each
+// time, sharing one compiled matcher with every other evaluation of it, as V8 makes a literal's
+// object from its boilerplate. A host porting a library's JS keeps the literal's cost, with no parse
+// or compile after the first. A bad pattern throws its SyntaxError here, where a script's literal
+// throws it when parsed.
+func (r *Runtime) RegExpLiteral(source, flags string) (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	return r.alloc(func() (Value, error) { return r.wrapErr(r.vm.NewRegExpLiteral(source, flags)) })
+}
+
 // NewTypeError is NewError("TypeError", fmt.Sprintf(format, args...)).
 func (r *Runtime) NewTypeError(format string, args ...any) (Value, error) {
 	return r.NewError("TypeError", fmt.Sprintf(format, args...))

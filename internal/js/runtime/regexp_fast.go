@@ -941,6 +941,21 @@ func (vm *VM) newRegExpConst(srcRef, flagsRef uint32) (value.Value, error) {
 	return vm.reLitObject(srcRef, e)
 }
 
+// NewRegExpLiteral is what the literal /source/flags evaluates to (OpNewRegExp): a new RegExp whose
+// compiled matcher every evaluation of the literal shares, as V8 makes a literal's object from its
+// boilerplate. The interned source and flags stand for the literal's constants.
+func (vm *VM) NewRegExpLiteral(source, flags string) (value.Value, error) {
+	src, err := vm.internPropKey(source)
+	if err != nil {
+		return value.Undefined, err
+	}
+	fl, err := vm.internPropKey(flags)
+	if err != nil {
+		return value.Undefined, err
+	}
+	return vm.newRegExpConst(src, fl)
+}
+
 // reLitLookup is a regexp literal's memo entry, validating (and, when the memo has room, building
 // the shared pinned cell) on first use. Every failure is the SyntaxError the literal's evaluation
 // raises. The caller has run reInternKeys.
