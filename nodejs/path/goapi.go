@@ -108,6 +108,22 @@ func (g *Go) Basename(p string) string {
 	return wtf8.Encode(basename(us, nil, false, 0, isPosixPathSeparator))
 }
 
+// Normalize is path.normalize(p).
+func (g *Go) Normalize(p string) string {
+	if g.win {
+		return wtf8.Encode(win32Normalize(u(p)))
+	}
+	return wtf8.Encode(posixNormalize(u(p)))
+}
+
+// ToNamespacedPath is path.toNamespacedPath(p): p itself on POSIX.
+func (g *Go) ToNamespacedPath(p js.Value) (js.Value, error) {
+	if g.win {
+		return g.m.win32ToNamespacedPath(p)
+	}
+	return p, nil
+}
+
 // IsAbsolute is path.isAbsolute(p).
 func (g *Go) IsAbsolute(p string) bool {
 	if g.win {

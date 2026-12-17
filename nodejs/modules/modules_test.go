@@ -42,6 +42,8 @@ func TestCustomizationHooks(t *testing.T) {
 
 func TestRegisterHooks(t *testing.T) { nodetest.Check(t, "testdata/register_hooks.js", nil) }
 
+func TestCJSLoader(t *testing.T) { nodetest.CheckProcess(t, "testdata/cjs_loader.js", false) }
+
 func TestTypeScript(t *testing.T) {
 	check(t, "testdata/typescript.js", "internal/modules/typescript", "modulesTypescript")
 }
