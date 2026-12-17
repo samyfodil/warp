@@ -861,6 +861,7 @@ type ImportDecl struct {
 	Source       string
 	Default      string       // local name for the default import ("" if none)
 	DefaultPos   Pos          // where Default is
+	DefaultEnd   Pos          // where it ends
 	Pos          Pos          // the import keyword's
 	NamespacePos Pos          // where Namespace is
 	Namespace    string       // local name for `* as ns` ("" if none)
@@ -880,6 +881,7 @@ type ImportSpec struct {
 	Imported string
 	Local    string
 	Pos      Pos // the imported name, where a link error about it points
+	End      Pos // where the imported name ends
 	LocalPos Pos // where Local is
 }
 

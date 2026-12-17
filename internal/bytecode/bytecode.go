@@ -2703,7 +2703,7 @@ type ImportAttrs map[string]string
 // Import is "*" for `import * as ns`, "default" for `import d`, else the named export.
 type ModuleImport struct {
 	Source, Import, Local string
-	Pos                   int32 // where the import names Import (ast.Pos), for a link error
+	Pos, End              int32 // where the import names Import (ast.Pos) and where that ends, for a link error
 }
 
 // ModuleExport is one local export: the local binding `Local` surfaced under name `Exported`.
@@ -2715,7 +2715,7 @@ type ModuleExport struct{ Exported, Local string }
 // `export {x}`).
 type ModuleReexport struct {
 	Exported, Source, Import string
-	Pos                      int32 // where it names Import (ast.Pos), for a link error
+	Pos, End                 int32 // where it names Import (ast.Pos) and where that ends, for a link error
 }
 
 // ImportNameSource is the spec's ~source~ [[ImportName]] / ~source~ ResolvedBinding [[BindingName]]:

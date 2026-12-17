@@ -1486,6 +1486,7 @@ func encBytecodeModuleImport(out []byte, v *bytecode.ModuleImport) []byte {
 	out = appendString(out, v.Import)
 	out = appendString(out, v.Local)
 	out = binary.AppendVarint(out, int64(v.Pos))
+	out = binary.AppendVarint(out, int64(v.End))
 	return out
 }
 
@@ -1500,6 +1501,9 @@ func (r *valueReader) decBytecodeModuleImport(v *bytecode.ModuleImport) error {
 		return err
 	}
 	if err := readInt(r, &v.Pos); err != nil {
+		return err
+	}
+	if err := readInt(r, &v.End); err != nil {
 		return err
 	}
 	return nil
@@ -1526,6 +1530,7 @@ func encBytecodeModuleReexport(out []byte, v *bytecode.ModuleReexport) []byte {
 	out = appendString(out, v.Source)
 	out = appendString(out, v.Import)
 	out = binary.AppendVarint(out, int64(v.Pos))
+	out = binary.AppendVarint(out, int64(v.End))
 	return out
 }
 
@@ -1540,6 +1545,9 @@ func (r *valueReader) decBytecodeModuleReexport(v *bytecode.ModuleReexport) erro
 		return err
 	}
 	if err := readInt(r, &v.Pos); err != nil {
+		return err
+	}
+	if err := readInt(r, &v.End); err != nil {
 		return err
 	}
 	return nil

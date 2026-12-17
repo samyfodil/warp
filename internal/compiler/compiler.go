@@ -228,13 +228,13 @@ func (c *compiler) buildModuleRecord(p *ast.Program) *bytecode.ModuleRecord {
 				continue
 			}
 			if n.Default != "" {
-				mr.Imports = append(mr.Imports, bytecode.ModuleImport{Source: n.Source, Import: "default", Local: n.Default, Pos: int32(n.DefaultPos)})
+				mr.Imports = append(mr.Imports, bytecode.ModuleImport{Source: n.Source, Import: "default", Local: n.Default, Pos: int32(n.DefaultPos), End: int32(n.DefaultEnd)})
 			}
 			if n.Namespace != "" {
 				mr.Imports = append(mr.Imports, bytecode.ModuleImport{Source: n.Source, Import: "*", Local: n.Namespace})
 			}
 			for _, sp := range n.Named {
-				mr.Imports = append(mr.Imports, bytecode.ModuleImport{Source: n.Source, Import: sp.Imported, Local: sp.Local, Pos: int32(sp.Pos)})
+				mr.Imports = append(mr.Imports, bytecode.ModuleImport{Source: n.Source, Import: sp.Imported, Local: sp.Local, Pos: int32(sp.Pos), End: int32(sp.End)})
 			}
 		case *ast.ExportDecl:
 			if n.Source != "" {
@@ -246,7 +246,7 @@ func (c *compiler) buildModuleRecord(p *ast.Program) *bytecode.ModuleRecord {
 					mr.StarExports = append(mr.StarExports, n.Source)
 				default: // export { a, b as c } from "m"
 					for _, sp := range n.Named {
-						mr.IndirectExports = append(mr.IndirectExports, bytecode.ModuleReexport{Exported: sp.Exported, Source: n.Source, Import: sp.Local, Pos: int32(sp.Pos)})
+						mr.IndirectExports = append(mr.IndirectExports, bytecode.ModuleReexport{Exported: sp.Exported, Source: n.Source, Import: sp.Local, Pos: int32(sp.Pos), End: int32(sp.End)})
 					}
 				}
 				continue

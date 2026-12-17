@@ -2,6 +2,7 @@ package js
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -138,6 +139,28 @@ func testModuleRecord(t *testing.T, r *Runtime) {
 		var ex *Exception
 		if !errors.As(err, &ex) || !strings.Contains(ex.Error(), "SyntaxError") || !strings.Contains(ex.Error(), "nope") {
 			t.Fatalf("instantiate: %v", err)
+		}
+	})
+
+	t.Run("link-span", func(t *testing.T) {
+		b := mod("file:///s/b.mjs", `export const yes = 1;`)
+		for i, c := range []struct {
+			src         string
+			col, length int
+		}{
+			{`import nope from "./b.mjs";`, 8, 4},
+			{`import { nope } from "./b.mjs";`, 10, 4},
+			{`import { nope as x } from "./b.mjs";`, 10, 4},
+			{`import { "no pe" as x } from "./b.mjs";`, 10, 7},
+			{`export { nope } from "./b.mjs";`, 10, 4},
+			{`export { nope as x } from "./b.mjs";`, 10, 9},
+		} {
+			a := mod(fmt.Sprintf("file:///s/a%d.mjs", i), c.src)
+			a.Link(map[string]*Module{"./b.mjs": b})
+			var le *LinkError
+			if err := a.Instantiate(); !errors.As(err, &le) || le.Line != 1 || le.Column != c.col || le.Length != c.length {
+				t.Errorf("%s: %v %+v", c.src, err, le)
+			}
 		}
 	})
 

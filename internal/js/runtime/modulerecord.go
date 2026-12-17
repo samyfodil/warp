@@ -138,7 +138,7 @@ func (vm *VM) InstantiateModuleRecord(mid int) error {
 			return err
 		}
 		line, col, text := lineColText(failure.art.Source, int(failure.pos)-1)
-		return &ModuleLinkError{ThrownError: te, Path: failure.path, Line: line, Col: col, SourceLine: text, Length: utf16Len(failure.name)}
+		return &ModuleLinkError{ThrownError: te, Path: failure.path, Line: line, Col: col, SourceLine: text, Length: utf16Len(failure.art.Source[failure.pos-1 : failure.end-1])}
 	}
 	var mark func(int)
 	mark = func(id int) {

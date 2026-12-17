@@ -32,6 +32,7 @@ func (self *_parser) parseImportDeclaration() ast.Stmt {
 			decl.Phase = ast.PhaseSource
 			decl.DefaultPos = ast.Pos(self.idx)
 			decl.Default = self.parseImportedBinding()
+			decl.DefaultEnd = ast.Pos(self.prevEnd)
 			decl.Source = self.parseFromClause()
 			decl.Attributes = self.parseWithClause()
 			self.semicolon()
@@ -59,6 +60,7 @@ func (self *_parser) parseImportDeclaration() ast.Stmt {
 	default:
 		decl.DefaultPos = ast.Pos(self.idx)
 		decl.Default = self.parseImportedBinding()
+		decl.DefaultEnd = ast.Pos(self.prevEnd)
 		if self.token == token.COMMA {
 			self.next()
 			switch self.token {
@@ -91,6 +93,7 @@ func (self *_parser) parseNamedImports(decl *ast.ImportDecl) {
 		pos := ast.Pos(self.idx)
 		tkn, lit := self.token, self.literal
 		imported := self.parseModuleExportName()
+		end := ast.Pos(self.prevEnd)
 		local, localPos := imported, pos
 		if self.isContextual("as") {
 			self.next()
@@ -99,7 +102,7 @@ func (self *_parser) parseNamedImports(decl *ast.ImportDecl) {
 		} else if tkn != token.IDENTIFIER || strictReserved[lit] || lit == "await" {
 			self.errorAtPrevToken("Unexpected reserved word")
 		}
-		decl.Named = append(decl.Named, ast.ImportSpec{Imported: imported, Local: local, Pos: pos, LocalPos: localPos})
+		decl.Named = append(decl.Named, ast.ImportSpec{Imported: imported, Local: local, Pos: pos, End: end, LocalPos: localPos})
 		if self.token != token.COMMA {
 			break
 		}
