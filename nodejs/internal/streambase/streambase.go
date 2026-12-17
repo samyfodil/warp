@@ -526,10 +526,12 @@ func (st *Stream) read() error {
 		case err == nil || errors.Is(err, io.EOF):
 			st.eof = true
 			st.reading = false
+			st.settle() // uv__stream_eof stops the handle before read_cb
 			code, _ := builtin.UVErrno("EOF")
 			return st.EmitRead(code, nil)
 		default:
 			st.reading = false
+			st.settle()
 			_, code, _ := builtin.UVError(err)
 			return st.EmitRead(code, nil)
 		}

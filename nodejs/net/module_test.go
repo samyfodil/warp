@@ -25,6 +25,12 @@ func TestSocketIO(t *testing.T) { nodetest.Check(t, "testdata/socket_io.js", nil
 // Ablate: return from Stream.events before Arm when a callback failed (the reads after 'a' go).
 func TestReadThrow(t *testing.T) { nodetest.Check(t, "testdata/read_throw.js", nil) }
 
+// A socket whose read side ends with bytes unread stops keeping the loop alive, as libuv's handle
+// stops at the end.
+//
+// Ablate: drop the settle at the end in Stream.read (the unref'd timer runs).
+func TestReadEnd(t *testing.T) { nodetest.Check(t, "testdata/read_end.js", nil) }
+
 // net.Socket (Go, internal/net/socket): the prototype's keys, names, lengths and descriptors, the
 // constructor's own properties and option checks, and the state getters through connecting, open,
 // half-closed and closed; end and writes while connecting, destroySoon, resetAndDestroy, destroy, a
