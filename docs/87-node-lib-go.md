@@ -297,8 +297,10 @@ of Next and the plain server on .12, 3 rounds)
   host functions shaped as async functions, which goutil.AsyncFunction brands so that
   types.isAsyncFunction, util.inspect, validatePlainFunction and the promise hooks' check see
   them as node's). Fixtures esm_leaves, esm_module_map and esm_utils, node-recorded,
-  both tiers, with node's frames and microtask counts. Left in (c): create_dynamic_module, hooks,
-  load, module_job, resolve, translators, worker and loader (4,417 lines).
+  both tiers, with node's frames and microtask counts. create_dynamic_module followed (fixture
+  esm_dynamic): the wasm translator's facade, whose functions keep reflect, evaluate and the ready
+  callbacks in the data a FunctionTemplate gives each of them, so a facade pins nothing. Left in (c):
+  hooks, load, module_job, resolve, translators, worker and loader (4,322 lines).
   (d) internal/deps/cjs-module-lexer/lexer is require's port of the lexer (cjslexer.go), which warp's
   own loader already ran: parse, init and initSync. Its errors are lexer.js's, in its frames: the
   lexer follows its calls in a second lex of a source that failed, and parseCJS's catch adds where it

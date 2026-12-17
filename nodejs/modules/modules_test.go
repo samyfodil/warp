@@ -152,3 +152,26 @@ func TestESMUtils(t *testing.T) {
 func TestCJSLexer(t *testing.T) {
 	check(t, "testdata/cjs_lexer.js", "internal/deps/cjs-module-lexer/lexer", "cjsLexer")
 }
+
+// create_dynamic_module: the wasm translator's facade module, its reflect and ready callbacks, and the
+// errors of what it is given, in node's frames.
+//
+// Ablate: in done, call each ready callback without removing it first (the a,b,c,a order fails: a
+// does not run a second time).
+func TestESMDynamic(t *testing.T) {
+	nodetest.Check(t, "testdata/esm_dynamic.js", func(vm *js.Runtime) error {
+		for _, g := range []struct{ global, id string }{
+			{"esmDynamic", "internal/modules/esm/create_dynamic_module"},
+			{"esmUtils", "internal/modules/esm/utils"},
+		} {
+			m, err := builtin.Require(vm, g.id)
+			if err != nil {
+				return err
+			}
+			if err := vm.Set(g.global, m); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}

@@ -123,7 +123,8 @@ func (m *mod) str(s string) js.Value {
 	return v
 }
 
-// object is an object of the fields, in order, made from Go values: of prototype proto, or
+// object is an object literal of the fields, in order, made from Go values (own data properties, as a
+// literal defines them, whatever setters its prototype has): of prototype proto, or
 // Object.prototype for the zero Value.
 func (m *mod) object(proto js.Value, fields ...any) (js.Value, error) {
 	var o js.Value
@@ -137,7 +138,11 @@ func (m *mod) object(proto js.Value, fields ...any) (js.Value, error) {
 		return js.Value{}, err
 	}
 	for i := 0; i < len(fields); i += 2 {
-		if err := o.Set(fields[i].(string), fields[i+1]); err != nil {
+		v, err := m.r.ToValue(fields[i+1])
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := o.DefineDataProperty(fields[i].(string), v, true, true, true); err != nil {
 			return js.Value{}, err
 		}
 	}

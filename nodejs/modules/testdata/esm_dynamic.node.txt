@@ -1,0 +1,55 @@
+create function "createDynamicModule" 2 undefined [Function: createDynamicModule]
+result ["module","reflect"] true ModuleWrap "file:///d.mjs" []
+reflect ["exports","onReady"] true false true [] function "onReady" 1 undefined [Function: onReady]
+onReady undefined undefined undefined
+evaluate this true ["exports","onReady"] true
+exports true ["a","b c","default","x\"y"]
+export "a" ["get","set"] function "get" 0 undefined [Function: get] function "set" 1 undefined [Function: set] true undefined
+export "b c" ["get","set"] function "get" 0 undefined [Function: get] function "set" 1 undefined [Function: set] true undefined
+export "default" ["get","set"] function "get" 0 undefined [Function: get] function "set" 1 undefined [Function: set] true undefined
+export "x\"y" ["get","set"] function "get" 0 undefined [Function: get] function "set" 1 undefined [Function: set] true undefined
+set 1 2 3 4 1
+frames meta.done (node:internal/modules/esm/create_dynamic_module:79:9) | file:///d.mjs:27:13
+a true
+b true false
+c true
+a true
+namespace [["a",1],["b c",2],["default",3],["x\"y",4]] evaluate,a,b,c,a
+after function "" 1 undefined [Function (anonymous)] false
+ready now 6 evaluate,a,b,c,a,now true
+saved after undefined evaluate,a,b,c,a,now true
+with imports ["exports","onReady","imports"] [["./dep.mjs",[]],["node:x",[]]]
+imports true ["./dep.mjs","node:x"] true [["default","d"],["q",42]]
+with imports ns [["q",42]]
+replaced [["r",1]] ["r"]
+ok no url "" [] ["exports","onReady"] []
+ok url 7 "7" [] ["exports","onReady"] []
+ok url null "null" [] ["exports","onReady"] []
+ok url obj "file:///o.mjs" [] ["exports","onReady"] []
+ok string imports "" [["a",[]],["b",[]]] ["exports","onReady","imports"] []
+ok array-like "" [["z",[]]] ["exports","onReady","imports"] []
+ok holes "" [["h",[]]] ["exports","onReady","imports"] []
+ok toJSON "" [["j",[]]] ["exports","onReady","imports"] []
+err numbers SyntaxError | "Unexpected number" | "SyntaxError: Unexpected number" | compileSourceTextModule (node:internal/modules/esm/utils:344:16) | createDynamicModule (node:internal/modules/esm/create_dynamic_module:59:13)
+ok empty imports "" [] ["exports","onReady"] []
+err undefined imports TypeError | "Array.prototype.map called on null or undefined" | "TypeError: Array.prototype.map called on null or undefined" | map (<anonymous>) | createDynamicModule (node:internal/modules/esm/create_dynamic_module:54:22)
+err null exports TypeError | "Array.prototype.map called on null or undefined" | "TypeError: Array.prototype.map called on null or undefined" | map (<anonymous>) | createDynamicModule (node:internal/modules/esm/create_dynamic_module:55:22)
+err bigint import TypeError | "Do not know how to serialize a BigInt" | "TypeError: Do not know how to serialize a BigInt" | stringify (<anonymous>) | createImport (node:internal/modules/esm/create_dynamic_module:20:20) | Array.map (<anonymous>) | createDynamicModule (node:internal/modules/esm/create_dynamic_module:54:22)
+err bigint export TypeError | "Do not know how to serialize a BigInt" | "TypeError: Do not know how to serialize a BigInt" | stringify (<anonymous>) | createExport (node:internal/modules/esm/create_dynamic_module:31:25) | Array.map (<anonymous>) | createDynamicModule (node:internal/modules/esm/create_dynamic_module:55:22)
+err symbol url TypeError | "Cannot convert a Symbol value to a string" | "TypeError: Cannot convert a Symbol value to a string" | createDynamicModule (node:internal/modules/esm/create_dynamic_module:59:40)
+err throwing toJSON RangeError | "tj" | "RangeError: tj" | 
+err undefined import SyntaxError | "Unexpected identifier 'undefined'" | "SyntaxError: Unexpected identifier 'undefined'" | compileSourceTextModule (node:internal/modules/esm/utils:344:16) | createDynamicModule (node:internal/modules/esm/create_dynamic_module:59:13)
+err duplicate export SyntaxError | "Duplicate export of 'a'" | "SyntaxError: Duplicate export of 'a'" | compileSourceTextModule (node:internal/modules/esm/utils:344:16) | createDynamicModule (node:internal/modules/esm/create_dynamic_module:59:13)
+err bad export SyntaxError | "Invalid module export name: contains unpaired surrogate" | "SyntaxError: Invalid module export name: contains unpaired surrogate" | compileSourceTextModule (node:internal/modules/esm/utils:344:16) | createDynamicModule (node:internal/modules/esm/create_dynamic_module:59:13)
+err symbol import SyntaxError | "Unexpected identifier 'undefined'" | "SyntaxError: Unexpected identifier 'undefined'" | compileSourceTextModule (node:internal/modules/esm/utils:344:16) | createDynamicModule (node:internal/modules/esm/create_dynamic_module:59:13)
+no evaluate TypeError | "evaluate is not a function" | "TypeError: evaluate is not a function" | meta.done (node:internal/modules/esm/create_dynamic_module:79:9) | file:///e.mjs:9:13 file:///e.mjs:9:13
+ready not fn TypeError | "fn is not a function" | "TypeError: fn is not a function" | meta.done (node:internal/modules/esm/create_dynamic_module:83:11) | file:///f.mjs:4:13
+evaluate throws RangeError | "in evaluate" | "RangeError: in evaluate" |  meta.done (node:internal/modules/esm/create_dynamic_module:79:9) | file:///t.mjs:4:13
+evaluate this undefined 1
+evaluate called []
+late ready RangeError | "late" | "RangeError: late" |  reflect.onReady (node:internal/modules/esm/create_dynamic_module:80:35)
+exports getter RangeError | "exports getter" | "RangeError: exports getter" |  initializeImportMeta (node:internal/modules/esm/create_dynamic_module:74:30) | initializeImportMetaObject (node:internal/modules/esm/utils:208:12) | file:///g.mjs:5:1
+no imports TypeError | "Cannot set properties of undefined (setting './dep.mjs')" | "TypeError: Cannot set properties of undefined (setting './dep.mjs')" | file:///x.mjs:3:34
+frozen evaluate
+frozen TypeError | "Cannot assign to read only property 'onReady' of object '#<Object>'" | "TypeError: Cannot assign to read only property 'onReady' of object '#<Object>'" | meta.done (node:internal/modules/esm/create_dynamic_module:80:25) | file:///z.mjs:4:13
+proto setters ["imports"] ["module","reflect"] ["exports","onReady"]
