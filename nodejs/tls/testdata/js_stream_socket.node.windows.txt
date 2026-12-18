@@ -1,0 +1,82 @@
+class JSStreamSocket 1 true true length,name,prototype,StreamWrap
+isClosing function/0/true/false/true
+readStart function/0/true/false/true
+readStop function/0/true/false/true
+doShutdown function/1/true/false/true
+finishShutdown function/2/true/false/true
+doWrite function/2/true/false/true
+finishWrite function/2/true/false/true
+doClose function/1/true/false/true
+undefined get:get undefined/0 set:set undefined/1/false/true
+StreamWrap get:get StreamWrap/0 set:undefined/false/true true true
+call TypeError undefined "Class constructor JSStreamSocket cannot be invoked without 'new'" 
+handle JSStream close,isClosing,onreadstart,onreadstop,onshutdown,onwrite,reading close:""/1/undefined,isClosing:"isClosing"/0/object,onreadstart:"onreadstart"/0/object,onreadstop:"onreadstop"/0/object,onshutdown:"onshutdown"/1/object,onwrite:"onwrite"/2/object
+handle shared false,true,true,true,true,true
+socket true true true false false false 0 0
+listeners error:1:"",data:1:"ondata",end:1:"",close:1:"" false
+state Symbol(kCurrentWriteRequest)=null,Symbol(kCurrentShutdownRequest)=null,Symbol(kPendingShutdownRequest)=null,Symbol(kPendingClose)=false
+kBoundSession session session false
+no stream TypeError undefined "Cannot read properties of undefined (reading 'pause')" new JSStreamSocket (node:internal/js_stream_socket:64:12)
+no on TypeError undefined "stream.on is not a function" new JSStreamSocket (node:internal/js_stream_socket:65:12)
+no once TypeError undefined "stream.once is not a function" new JSStreamSocket (node:internal/js_stream_socket:82:12)
+listener before super ReferenceError undefined "Must call super constructor in derived class before accessing 'this' or returning from derived constructor" node:internal/js_stream_socket:65:38
+data before super ReferenceError undefined "Must call super constructor in derived class before accessing 'this' or returning from derived constructor" ondata (node:internal/js_stream_socket:78:7)
+string before super ReferenceError undefined "Must call super constructor in derived class before accessing 'this' or returning from derived constructor" ondata (node:internal/js_stream_socket:73:9)
+end before super ReferenceError undefined "Must call super constructor in derived class before accessing 'this' or returning from derived constructor" node:internal/js_stream_socket:84:7
+close before super ReferenceError undefined "Must call super constructor in derived class before accessing 'this' or returning from derived constructor" node:internal/js_stream_socket:91:7
+data no length TypeError undefined "Cannot read properties of null (reading 'length')" Duplex.ondata (node:internal/js_stream_socket:77:27) | Duplex.emit (node:events:507:28)
+readable getter Error undefined "readable" new JSStreamSocket (node:internal/js_stream_socket:100:28)
+isClosing on {} ok true
+readStart on {} TypeError undefined "Cannot read properties of undefined (reading 'resume')" Object.readStart (node:internal/js_stream_socket:118:17)
+readStop on {} TypeError undefined "Cannot read properties of undefined (reading 'pause')" Object.readStop (node:internal/js_stream_socket:123:17)
+doShutdown on {} ok 0 req
+doShutdown current Error ERR_INTERNAL_ASSERTION "This is caused by either a bug in Node.js or incorrect usage of Node.js internals.\nPlease open an issue with this stack trace at https://github.com/nodejs/node/issues\n" assert (node:internal/assert:11:11) | Object.doShutdown (node:internal/js_stream_socket:143:5)
+doShutdown no handle Error ERR_INTERNAL_ASSERTION "This is caused by either a bug in Node.js or incorrect usage of Node.js internals.\nPlease open an issue with this stack trace at https://github.com/nodejs/node/issues\n" assert (node:internal/assert:11:11) | Object.doShutdown (node:internal/js_stream_socket:153:5)
+doShutdown pending close ok 0 req
+finishShutdown cancelled ok undefined
+finishShutdown no handle TypeError undefined "Cannot read properties of undefined (reading 'finishShutdown')" Object.finishShutdown (node:internal/js_stream_socket:171:12)
+doWrite on {} Error ERR_INTERNAL_ASSERTION "This is caused by either a bug in Node.js or incorrect usage of Node.js internals.\nPlease open an issue with this stack trace at https://github.com/nodejs/node/issues\n" assert (node:internal/assert:11:11) | Object.doWrite (node:internal/js_stream_socket:175:5)
+doWrite no handle ok 0
+doWrite pending close ok 0 req
+  current null
+doWrite bufs null TypeError undefined "Cannot read properties of null (reading 'length')" Object.doWrite (node:internal/js_stream_socket:193:24)
+  current null
+doWrite no cork TypeError undefined "this.stream.cork is not a function" Object.doWrite (node:internal/js_stream_socket:195:17)
+  current null
+doWrite write throws Error undefined "write" Object.doWrite (node:internal/js_stream_socket:199:19)
+  current null
+doWrite no uncork TypeError undefined "this.stream.uncork is not a function" Object.doWrite (node:internal/js_stream_socket:200:17)
+  current req
+doWrite bufs 5 ok 0
+  current null
+done symbol code TypeError undefined "Cannot convert a Symbol value to a string" done (node:internal/js_stream_socket:214:32)
+  current null
+done code toString Error undefined "code toString" done (node:internal/js_stream_socket:214:32)
+finishWrite cancelled ok undefined
+finishWrite no handle TypeError undefined "Cannot read properties of undefined (reading 'finishWrite')" Object.finishWrite (node:internal/js_stream_socket:234:12)
+finishWrite pending shutdown ok finish req 7,shutdown sreq null null
+doClose on {} TypeError undefined "Cannot read properties of undefined (reading 'destroy')" Object.doClose (node:internal/js_stream_socket:253:17)
+get kBoundSession on {} TypeError undefined "Cannot read properties of undefined (reading 'undefined')" get undefined (node:internal/js_stream_socket:269:23)
+set kBoundSession on {} TypeError undefined "Cannot set properties of undefined (setting 'undefined')" set undefined (node:internal/js_stream_socket:273:32)
+isClosing on {} TypeError undefined "Cannot read properties of undefined (reading 'isClosing')" Object.isClosing (node:internal/js_stream_socket:27:50)
+onreadstart on {} TypeError undefined "Cannot read properties of undefined (reading 'readStart')" Object.onreadstart (node:internal/js_stream_socket:29:52)
+onreadstop on {} TypeError undefined "Cannot read properties of undefined (reading 'readStop')" Object.onreadstop (node:internal/js_stream_socket:31:51)
+onshutdown on {} TypeError undefined "Cannot read properties of undefined (reading 'doShutdown')" Object.onshutdown (node:internal/js_stream_socket:33:54)
+onwrite on {} TypeError undefined "Cannot read properties of undefined (reading 'doWrite')" Object.onwrite (node:internal/js_stream_socket:35:57)
+handle close throws Error undefined "doClose" JSStreamSocket.handle.close (node:internal/js_stream_socket:54:12)
+handle onwrite throws Error undefined "doWrite" JSStream.onwrite (node:internal/js_stream_socket:35:57)
+error listener throws Error undefined "in listener" JSStreamSocket.emit (node:events:507:28) | Duplex.<anonymous> (node:internal/js_stream_socket:65:38) | Duplex.emit (node:events:507:28)
+end listener ok 0
+flow wrote to stream,read from stream,write cb,final,d finish,s finish,d end,s end,d close,s close true true null
+write error s error ECONNRESET boom,write cb ECONNRESET,s close
+pending at destroy wrote stuck,write cb ECANCELED,s close true
+shutdown after write wrote a,write cb,final,end cb,s finish
+stream error s error undefined stream err,s close true
+string chunk ERR_STREAM_WRAP Error Duplex.ondata (node:internal/js_stream_socket:73:28) | Duplex.emit (node:events:507:28) 0 false
+object mode ERR_STREAM_WRAP 0
+done EPIPE h -4047,EPIPE h -4047,ECONNRESET h -4077,ECONNRESET h -4077,ENOPE h -4047,ENOPE h -4047,undefined h -4047,undefined h -4047,two h 0
+doClose destroy,pending true,finishWrite h -4081,finishShutdown h -4081,cb false false
+uncaught Error undefined "end" node:internal/js_stream_socket:157:19 | process.processTicksAndRejections (node:internal/process/task_queues:85:11)
+uncaught Error undefined "finishShutdown h 0" node:internal/js_stream_socket:158:14
+uncaught Error undefined "finishWrite h -4047" Immediate.<anonymous> (node:internal/js_stream_socket:219:14) | process.processImmediate (node:internal/timers:505:21)
+uncaught Error ERR_INTERNAL_ASSERTION "This is caused by either a bug in Node.js or incorrect usage of Node.js internals.\nPlease open an issue with this stack trace at https://github.com/nodejs/node/issues\n" assert (node:internal/assert:11:11) | Immediate.<anonymous> (node:internal/js_stream_socket:257:7)

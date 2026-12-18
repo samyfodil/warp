@@ -9,7 +9,7 @@ const binding = (name) => globalThis.bindings?.[name] ?? require('internal/test/
 const { arrow_message_private_symbol: arrow, decorated_private_symbol: decorated } = binding('util').privateSymbols;
 const { ModuleWrap } = binding('module_wrap');
 
-const clean = (s) => String(s).split(TMP).join('<tmp>');
+const clean = (s) => String(s).split(TMP).join('<tmp>').split(pathToFileURL(TMP).pathname).join('<tmp>');
 const describe = (e) => {
   const lines = String(e.stack).split('\n');
   const at = lines.findIndex((l) => l.startsWith('    at '));
