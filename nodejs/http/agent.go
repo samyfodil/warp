@@ -570,7 +570,7 @@ func (m *agentMod) callOwn(s asite, this js.Value, h goutil.HostFn, o js.Value, 
 			return err
 		}
 		if f.StrictEquals(h.V) {
-			ret, err = h.Fn(js.FunctionCall{This: o, Arguments: args})
+			ret, err = m.r.CallFunc(h.Fn, o, args...)
 			return err
 		}
 		ret, err = callMethod(m.r, f, o, agentCallees[s], args...)

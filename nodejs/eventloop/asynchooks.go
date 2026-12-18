@@ -593,7 +593,7 @@ func (loop *EventLoop) callbackTrampoline(h *asyncHooks, recv js.Value, id float
 			res, err = h.js.domain.Call(recv, append([]js.Value{fn}, args...)...)
 		case body != nil:
 			r.MoveFrame(h.sites[ahsTrampolineCall])
-			res, err = body(js.FunctionCall{This: recv, Arguments: args})
+			res, err = r.CallFunc(body, recv, args...)
 		default:
 			r.MoveFrame(h.sites[ahsTrampolineCall])
 			res, err = fn.Call(recv, args...)
@@ -1043,10 +1043,29 @@ func loadInternalAsyncHooks(r *js.Runtime, module js.Value) error {
 // defaultTriggerAsyncIDScope is defaultTriggerAsyncIdScope(triggerAsyncId, block, ...args) called on
 // this: block called with triggerAsyncId the default trigger id, unless that is undefined.
 func (loop *EventLoop) defaultTriggerAsyncIDScope(h *asyncHooks, this, trigger, block js.Value, args []js.Value) (js.Value, error) {
+	return loop.triggerScope(h, this, trigger, block, nil, args)
+}
+
+// DefaultTriggerScope is defaultTriggerAsyncIdScope(trigger, block, ...args) called with no
+// receiver, for a block whose Go body is body: body runs in the function's frame where the call of
+// block would, its receiver null.
+func (loop *EventLoop) DefaultTriggerScope(trigger, block js.Value, body js.Func, args ...js.Value) (js.Value, error) {
+	h, err := loop.hooks()
+	if err != nil {
+		return js.Value{}, err
+	}
+	return loop.triggerScope(h, js.Value{}, trigger, block, body, args)
+}
+
+// triggerScope is defaultTriggerAsyncIDScope with block's Go body, nil when it has none.
+func (loop *EventLoop) triggerScope(h *asyncHooks, this, trigger, block js.Value, body js.Func, args []js.Value) (js.Value, error) {
 	r := loop.vm
 	call := func() (js.Value, error) {
 		if !block.IsFunction() {
 			return js.Value{}, r.ThrowTypeError("block.apply is not a function")
+		}
+		if body != nil {
+			return r.CallFunc(body, h.js.null, args...)
 		}
 		return block.Call(h.js.null, args...)
 	}

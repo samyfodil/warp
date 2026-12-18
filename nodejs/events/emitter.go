@@ -166,7 +166,7 @@ func (m *mod) callFn(f, o js.Value, name string, want *protoMethod, args ...js.V
 		return js.Value{}, m.r.ThrowTypeError("%s is not a function", name)
 	}
 	if want != nil && f.StrictEquals(want.v) {
-		return want.fn(js.FunctionCall{This: o, Arguments: args})
+		return m.r.CallFunc(want.fn, o, args...)
 	}
 	if o.IsFunction() && f.StrictEquals(m.fnCall) {
 		var this js.Value

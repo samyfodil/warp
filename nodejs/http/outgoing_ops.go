@@ -42,7 +42,7 @@ func (m *outgoingMod) callOwnHere(h goutil.HostFn, o js.Value, args ...js.Value)
 		return js.Value{}, err
 	}
 	if f.StrictEquals(h.V) {
-		return h.Fn(js.FunctionCall{This: o, Arguments: args})
+		return m.r.CallFunc(h.Fn, o, args...)
 	}
 	return callMethod(m.r, f, o, h.K.Name(), args...)
 }

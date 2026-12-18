@@ -737,7 +737,7 @@ func (loop *EventLoop) callbackScope(w *AsyncWrap, skipTicks, caught bool, recv,
 	if useTrampoline {
 		ret, err = loop.callbackTrampoline(h, recv, w.ID, fn, body, args)
 	} else if body != nil {
-		ret, err = body(js.FunctionCall{This: recv, Arguments: args})
+		ret, err = loop.vm.CallFunc(body, recv, args...)
 	} else {
 		ret, err = fn.Call(recv, args...)
 	}

@@ -69,7 +69,7 @@ type hostFn struct {
 
 func (h hostFn) call(f, this js.Value, args ...js.Value) (js.Value, error) {
 	if h.fn != nil && f.StrictEquals(h.v) {
-		return h.fn(js.FunctionCall{This: this, Arguments: args})
+		return f.Runtime().CallFunc(h.fn, this, args...)
 	}
 	return f.Call(this, args...)
 }
