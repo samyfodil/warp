@@ -112,6 +112,8 @@ task('exit codes', (done) => {
     const k = cp.fork(child, ['echo']);
     k.once('message', () => {
       print('kill', k.kill());
+      // The channel's end and the exit both come while this runs: node reads the end first.
+      for (const t = Date.now(); Date.now() - t < 30;);
       k.on('exit', (code, sig) => {
         print('killed', code, sig, k.killed, k.signalCode, k.connected);
         done();

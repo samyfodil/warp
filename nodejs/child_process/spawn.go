@@ -200,12 +200,18 @@ func (c *child) wait() (int, string) {
 		if err != nil {
 			return 0, ""
 		}
-		code, sig, signaled := hostos.ExitStatus(status)
-		if signaled {
-			return 0, builtin.SignalName(sig)
-		}
-		return code, ""
+		return ended(status)
 	}
+}
+
+// ended is the exit code of a child that ended with wait status, or the name of the signal that
+// ended it.
+func ended(status int) (int, string) {
+	code, sig, signaled := hostos.ExitStatus(status)
+	if signaled {
+		return 0, builtin.SignalName(sig)
+	}
+	return code, ""
 }
 
 // hostDesc is the host's own descriptor of a file it gave, which a child is handed.
@@ -429,9 +435,8 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 				}
 				handle = loop.NewHandle()
 				untrack = loop.TrackHandleWrap(w, func() bool { return !exited && handle.HasRef() })
-				go func() {
-					code, sig := c.wait()
-					handle.Post(func(r *js.Runtime) error {
+				exit := func(code int, sig string) func(*js.Runtime) error {
+					return func(r *js.Runtime) error {
 						exited = true
 						handle.Close()
 						obj := w.Object()
@@ -459,8 +464,22 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 						}
 						_, err = loop.MakeCallback(w, obj, onexit, cv, sv)
 						return err
-					})
-				}()
+					}
+				}
+				// The exit is fed to the end of the poll phase that learns of it. The child's
+				// descriptors were closed before it could be reaped, so their ends are ready in that
+				// phase too, and run first, as node runs them before the exit its SIGCHLD pipe brings:
+				// a pidfd is ready as the child's first thread exits, and a post can come in ahead.
+				done := func(code int, sig string) { handle.Feed(exit(code, sig)) }
+				if !c.watchExit(loop, done) {
+					go func() {
+						code, sig := c.wait()
+						handle.Post(func(*js.Runtime) error {
+							done(code, sig)
+							return nil
+						})
+					}()
+				}
 				return r.ToValue(0)
 			}},
 			{"kill", func(call js.FunctionCall) (js.Value, error) {

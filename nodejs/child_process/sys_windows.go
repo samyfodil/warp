@@ -6,6 +6,7 @@ import (
 	"syscall"
 
 	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 )
 
 const isWindows = true
@@ -63,3 +64,6 @@ func lookPath(h *hostos.Host, file string, env []string, cwd string) (string, er
 func stdioPair(*hostos.Host) (parent, child int, ok bool) { return -1, -1, false }
 
 func inheritBlocking(*hostos.Host, uintptr) {}
+
+// watchExit reports false: a Windows host waits for its children on goroutines.
+func (c *child) watchExit(*eventloop.EventLoop, func(code int, sig string)) bool { return false }

@@ -8,6 +8,7 @@ import (
 	"syscall"
 
 	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 )
 
 const isWindows = false
@@ -84,4 +85,43 @@ func inheritBlocking(h *hostos.Host, fd uintptr) {
 	if fl, err := fc.Fcntl(int(fd), syscall.F_GETFL, 0); err == nil && fl&syscall.O_NONBLOCK != 0 {
 		fc.Fcntl(int(fd), syscall.F_SETFL, fl&^syscall.O_NONBLOCK) // the child copes with either, as libuv's does
 	}
+}
+
+// watchExit has done called on the loop, in the poll phase, when the child ends: the readiness of a
+// pidfd of the child's the loop polls, where the host makes one (Linux), so no thread waits for it.
+// It reports false for a host with none.
+func (c *child) watchExit(loop *eventloop.EventLoop, done func(code int, sig string)) bool {
+	k, ok := c.h.Proc.(hostos.KernelObjects)
+	if !ok {
+		return false
+	}
+	f, err := k.PidfdOpen(c.pid, 0)
+	if err != nil {
+		return false
+	}
+	fd, err := hostDesc(f)
+	if err != nil {
+		f.Close()
+		return false
+	}
+	var w *eventloop.IOWatcher
+	w = loop.NewIOWatcher(int(fd), func(int16) error {
+		pid, status, _, err := c.sp.Wait4(c.pid, syscall.WNOHANG)
+		if err == syscall.EINTR || err == nil && pid == 0 {
+			return w.Start(eventloop.PollIn)
+		}
+		w.Stop()
+		f.Close()
+		if err != nil {
+			done(0, "")
+		} else {
+			done(ended(status))
+		}
+		return nil
+	})
+	if w.Start(eventloop.PollIn) != nil {
+		f.Close()
+		return false
+	}
+	return true
 }
