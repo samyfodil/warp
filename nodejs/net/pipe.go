@@ -58,6 +58,9 @@ func pipeBinding(r *js.Runtime) (js.Value, error) {
 		}
 		t := &conn{Stream: st, net: host.Net, kind: kindPipe}
 		st.Ext = t
+		if typ == pipeIPC {
+			st.SetIPC(host.Net, func(fd int) (js.Value, error) { return acceptIPC(r, host.Net, fd) })
+		}
 		st.Hooks = streambase.Hooks{
 			WantRead:  func() bool { return t.listening },
 			Readable:  t.accept,
@@ -164,4 +167,11 @@ func pipeBinding(r *js.Runtime) (js.Value, error) {
 		}
 	}
 	return o, o.Set("constants", consts)
+}
+
+// closeFd closes a descriptor no handle took.
+func closeFd(r *js.Runtime, fd int) {
+	if fdio, ok := r.Host().Proc.(hostos.StreamIO); ok {
+		fdio.Close(fd) // nothing owns it to report the close's failure to
+	}
 }

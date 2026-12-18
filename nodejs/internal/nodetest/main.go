@@ -1,0 +1,67 @@
+package nodetest
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/eventloop"
+	"github.com/samyfodil/warp/nodejs/node"
+	"github.com/samyfodil/warp/nodejs/process"
+)
+
+// nodeArgs are the arguments a case's child process started on process.execPath (the test binary)
+// gets before node's command line, as the warp CLI's node subcommand takes them: Main runs it as node.
+var nodeArgs = []string{"node"}
+
+// invocation is the process.argv0, execPath and NodeArgs a case runs with.
+func invocation() js.Option {
+	return process.WithInvocation(process.Invocation{Argv0: "node", NodeArgs: nodeArgs})
+}
+
+// Main is TestMain for a package whose cases start node children (fork, or a spawn of
+// process.execPath): the test binary, started with node first, runs the script after it as the warp
+// CLI's node subcommand runs one, and exits with its exit code; started any other way, it runs the
+// tests.
+func Main(m *testing.M) {
+	if len(os.Args) > 2 && os.Args[1] == nodeArgs[0] {
+		os.Exit(runNode(os.Args[2], os.Args[3:]))
+	}
+	os.Exit(m.Run())
+}
+
+// runNode runs file as node runs a program, on the native tier, with the process's own stdio.
+func runNode(file string, args []string) int {
+	abs, err := filepath.Abs(file)
+	if err != nil {
+		os.Stderr.WriteString(err.Error() + "\n")
+		return 9
+	}
+	if nativeErr != nil {
+		os.Stderr.WriteString(nativeErr.Error() + "\n")
+		return 70
+	}
+	inv := process.Invocation{Argv0: "node", Argv: append([]string{os.Args[0], abs}, args...), NodeArgs: nodeArgs}
+	loop, err := eventloop.NewEventLoop(eventloop.WithEngineOptions(append([]js.Option{js.WithHost(hostos.Real()),
+		js.WithStackLimit(1 << 20), process.WithInvocation(inv)}, node.EngineOptions()...)...))
+	if err != nil {
+		os.Stderr.WriteString(err.Error() + "\n")
+		return 70
+	}
+	err = loop.Run(func(vm *js.Runtime) {
+		if err := node.Enable(vm); err != nil {
+			loop.HandleError(err)
+			return
+		}
+		loop.RunMain(abs)
+	})
+	var ee *eventloop.ExitError
+	if err != nil && !errors.As(err, &ee) {
+		os.Stderr.WriteString(err.Error() + "\n")
+		return 70
+	}
+	return loop.ExitCode()
+}

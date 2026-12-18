@@ -701,4 +701,5 @@ module.exports = {
   markBootstrapComplete,
   loadPreloadModules,
   initializeFrozenIntrinsics,
+  setupChildProcessIpcChannel, // warp: for run_main_module's prepareMainThreadExecution
 };

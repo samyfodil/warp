@@ -111,16 +111,8 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if err := setNonblock(r, int(fd)); err != nil {
+			if err := u.openFd(r, int(fd)); err != nil {
 				return code(err)
-			}
-			u.Open(int(fd))
-			if sa, err := u.net.Getsockname(int(fd)); err == nil {
-				if _, ok := sa.(*hostos.SockaddrInet6); ok {
-					u.family = afInet6
-				} else {
-					u.family = afInet
-				}
 			}
 			return r.ToValue(0)
 		}),
@@ -279,6 +271,7 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 	if err := proto.DefineAccessorProperty("fd", fdGetter, js.Value{}, false, true); err != nil {
 		return js.Value{}, err
 	}
+	r.SetData(udpCtorKey{}, ctor)
 	if err := o.Set("UDP", ctor); err != nil {
 		return js.Value{}, err
 	}
@@ -665,4 +658,24 @@ func (u *udp) multicastInterface(r *js.Runtime, iface string) error {
 		a = ip.As4()
 	}
 	return u.net.Setsockopt(u.Fd(), ipprotoIP, ipMulticastIf, a[:], 0)
+}
+
+// udpCtorKey keys a Runtime's UDP constructor, for the handles an IPC pipe receives.
+type udpCtorKey struct{}
+
+// openFd is uv_udp_open: the descriptor, made non-blocking, is the handle's own, of the family its
+// address is.
+func (u *udp) openFd(r *js.Runtime, fd int) error {
+	if err := setNonblock(r, fd); err != nil {
+		return err
+	}
+	u.Open(fd)
+	if sa, err := u.net.Getsockname(fd); err == nil {
+		if _, ok := sa.(*hostos.SockaddrInet6); ok {
+			u.family = afInet6
+		} else {
+			u.family = afInet
+		}
+	}
+	return nil
 }

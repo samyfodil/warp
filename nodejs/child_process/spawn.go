@@ -18,6 +18,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 	"github.com/samyfodil/warp/nodejs/internal/streambase"
+	"github.com/samyfodil/warp/nodejs/process"
 )
 
 // spawnOptions is what uv_spawn takes, read from the options object lib/child_process.js
@@ -36,9 +37,9 @@ type spawnOptions struct {
 }
 
 type stdioEntry struct {
-	kind   string // pipe, overlapped, ignore, inherit, fd
-	fd     int
-	handle js.Value // the Pipe placeholder of an async pipe
+	kind   string   // pipe, overlapped, wrap, ignore, inherit, fd
+	fd     int      // the descriptor of an fd or inherit entry, or of a wrap entry's handle
+	handle js.Value // the Pipe placeholder of an async pipe, or the handle a wrap entry passes
 	input  []byte   // spawnSync's input for this pipe
 	hasIn  bool
 }
@@ -88,6 +89,9 @@ func readOptions(rd *reader, r *js.Runtime, o js.Value) spawnOptions {
 	h := nodehost.Of(r).Host
 	so := spawnOptions{file: rd.get(o, "file").String(), uid: -1, gid: -1}
 	so.args = rd.strings(rd.get(o, "args"))
+	if exe, node := process.NodeCommand(r); len(node) > 0 && so.file == exe && len(so.args) > 0 {
+		so.args = append(append([]string{so.args[0]}, node...), so.args[1:]...)
+	}
 	if cwd := rd.get(o, "cwd"); cwd.IsString() {
 		so.cwd = cwd.String()
 	}
@@ -116,6 +120,12 @@ func readOptions(rd *reader, r *js.Runtime, o js.Value) spawnOptions {
 					se.fd = rd.integer(fd)
 				}
 				se.handle = rd.get(e, "handle")
+				if se.kind == "wrap" {
+					se.fd = -1
+					if st, ok := streambase.Of(r, se.handle); ok {
+						se.fd = st.Fd()
+					}
+				}
 				if in := rd.get(e, "input"); !in.IsNullish() {
 					se.hasIn = true
 					se.input = append([]byte(nil), buffer.Bytes(r, in)...)
@@ -288,6 +298,16 @@ func start(st *nodehost.State, so spawnOptions, sockets bool) (*child, []childPi
 				pipes = append(pipes, childPipe{index: i, parent: pr})
 			}
 			childEnds = append(childEnds, f)
+		case "wrap":
+			if e.fd < 0 {
+				closeAll()
+				return nil, nil, syscall.EBADF
+			}
+			files[i] = uintptr(e.fd)
+			if i <= 2 {
+				inheritBlocking(h, files[i])
+			}
+			continue
 		case "inherit", "fd":
 			d, err := st.Get(e.fd)
 			if err != nil {
@@ -309,6 +329,9 @@ func start(st *nodehost.State, so spawnOptions, sockets bool) (*child, []childPi
 		if files[i], err = hostDesc(f); err != nil {
 			closeAll()
 			return nil, nil, err
+		}
+		if i <= 2 && (e.kind == "inherit" || e.kind == "fd") {
+			inheritBlocking(h, files[i])
 		}
 	}
 	pid, err := sp.Spawn(path, argv, so.env, &hostos.SpawnAttr{Dir: dir, Files: files, Setsid: so.detached && !isWindows,

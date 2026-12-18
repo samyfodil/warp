@@ -72,3 +72,16 @@ func stdioPair(h *hostos.Host) (parent, child int, ok bool) {
 	}
 	return fds[0], fds[1], true
 }
+
+// inheritBlocking is what libuv's child does to an inherited descriptor that becomes its fd 0, 1 or
+// 2 (uv__process_child_init): O_NONBLOCK cleared. The flag is the open file's, which the parent's
+// descriptor shares, so clearing it before the spawn does the same.
+func inheritBlocking(h *hostos.Host, fd uintptr) {
+	fc, ok := h.Proc.(hostos.FileControl)
+	if !ok {
+		return
+	}
+	if fl, err := fc.Fcntl(int(fd), syscall.F_GETFL, 0); err == nil && fl&syscall.O_NONBLOCK != 0 {
+		fc.Fcntl(int(fd), syscall.F_SETFL, fl&^syscall.O_NONBLOCK) // the child copes with either, as libuv's does
+	}
+}

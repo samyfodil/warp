@@ -23,3 +23,11 @@ func TestSpawn(t *testing.T) { check(t, "testdata/spawn.js") }
 // spawnSync (status, signal, output, input, encoding, ENOENT, timeout / killSignal, maxBuffer, cwd,
 // stdio), execSync and execFileSync with their thrown errors, validation.
 func TestSync(t *testing.T) { check(t, "testdata/sync.js") }
+
+// fork and the IPC channel: messages both ways in each serialization, the events and their order,
+// send's callback, disconnect from either side, internal messages, many and large messages,
+// ref / unref, the options and the errors, and net servers, sockets and dgram sockets sent as
+// handles. The child is this test binary run as node (nodetest.Main).
+func TestFork(t *testing.T) { check(t, "testdata/fork.js") }
+
+func TestMain(m *testing.M) { nodetest.Main(m) }

@@ -370,5 +370,20 @@ of Next and the plain server on .12, 3 rounds)
   binding (node 23: 5.9 s). On the way: udp_wrap read each datagram into a fresh 64 KiB buffer
   (from 16.6 s to 11.4 s for the JS dgram), goutil's lookups skip the maps, and Go bodies called
   in place take their arguments through Runtime.CallFunc, off the heap.
+  (h) child_process, first half (12-18): the IPC channel, which warp lacked (fork and send threw
+  ERR_METHOD_NOT_IMPLEMENTED). An IPC Pipe's stream reads with recvmsg and queues the descriptors
+  that come with the bytes. Before onread, the first queued descriptor becomes the stream object's
+  pendingHandle: a TCP, Pipe or UDP handle, by its socket's type. A write with a handle sends the
+  handle's descriptor with SCM_RIGHTS, at once when the queue is empty, as uv_write2 does. stdio
+  takes 'wrap' (a net handle's descriptor). An inherited descriptor that becomes fd 0, 1 or 2 is
+  made blocking, as libuv's child does. A child started on process.execPath runs as node: the
+  Invocation's NodeArgs (warp's node subcommand) go before its arguments. A forked warp child sets
+  up its channel before its main module runs (run_main_module calls setupChildProcessIpcChannel).
+  node's internal/child_process.js, internal/child_process/serialization.js and
+  internal/socket_list.js run as they are. Fixture fork (node-recorded, both tiers, the child the
+  test binary as node through nodetest.Main): both serializations, events, disconnects, internal
+  messages, 2,000 messages and a 3 MiB one, the errors, and servers, sockets and dgram sockets
+  sent. Next: those three files and child_process.js in Go, then Windows's IPC (libuv's framed
+  named pipes; the child_process cases are not run on Windows yet).
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, sys, trace_events, wasi, node:test, node:sqlite and node:sea.

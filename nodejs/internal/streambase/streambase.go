@@ -151,6 +151,7 @@ type Stream struct {
 	unwritable bool // uv_shutdown cleared the handle's writable flag: later writes are UV_EPIPE
 	closing    bool
 	untrack    func() // out of the loop's handle wraps
+	ipc        *ipc   // an IPC pipe's (SetIPC), nil for any other stream
 }
 
 // request is a write or shutdown: a JS request object (its oncomplete), or Go's done.
@@ -164,6 +165,7 @@ type request struct {
 type write struct {
 	request
 	data []byte
+	send *Stream // the handle whose descriptor goes with the first bytes (WriteHandle), nil for none
 }
 
 // object is the request's JS object: its own, or its wrap's for a request that keeps none.
@@ -514,7 +516,9 @@ func (st *Stream) read() error {
 		}
 		var n int
 		var err error
-		if st.file != nil {
+		if st.ipc != nil {
+			n, err = st.recvIPC(buf)
+		} else if st.file != nil {
 			n, err = st.file.read(buf)
 		} else {
 			n, err = st.fdio.Read(st.fd, buf)
@@ -522,6 +526,11 @@ func (st *Stream) read() error {
 		switch {
 		case n > 0:
 			st.BytesRead += int64(n)
+			if st.ipc != nil && len(st.ipc.fds) > 0 {
+				if err := st.pendingHandle(); err != nil {
+					return err
+				}
+			}
 			if err := st.EmitRead(n, buf[:n]); err != nil {
 				return err
 			}
@@ -742,7 +751,7 @@ func (st *Stream) tryWrite(data []byte) (int, error) {
 func (st *Stream) flush() error {
 	for len(st.writes) > 0 && !st.closing {
 		w := st.writes[0]
-		n, err := st.tryWrite(w.data)
+		n, err := st.writeOut(w)
 		st.BytesWritten += int64(n)
 		w.data = w.data[n:]
 		if err != nil {
@@ -902,6 +911,7 @@ func (st *Stream) Close(cb js.Value) error {
 			return err
 		}
 	}
+	st.closeQueued()
 	if st.fd >= 0 {
 		if err := st.fdio.Close(st.fd); err != nil {
 			return err
@@ -1218,7 +1228,7 @@ func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			n, err := st.Write(call.Argument(0), writeData(r, call.Argument(1), enc))
+			n, err := writeReq(st, call.Argument(0), writeData(r, call.Argument(1), enc), call.Argument(2))
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -1340,7 +1350,7 @@ func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			n, err := st.Write(call.Argument(0), writeData(r, call.Argument(1), "buffer"))
+			n, err := writeReq(st, call.Argument(0), writeData(r, call.Argument(1), "buffer"), call.Argument(2))
 			if err != nil {
 				return js.Value{}, err
 			}

@@ -34,9 +34,11 @@ require('internal/modules/cjs/loader').Module.runMain(mainEntry);
 
 // warp: prepareMainThreadExecution's module part, below node's lines so theirs keep their numbers.
 // warp builds the process object itself rather than running node's bootstrap/node.js, so of
-// prepareExecution it runs setupUserModules (the CommonJS and ES module loaders, --require and
-// --import, frozen intrinsics) and patchProcessObject's resolution of the main entry.
+// prepareExecution it runs setupChildProcessIpcChannel (process.send and the channel of a forked
+// child), setupUserModules (the CommonJS and ES module loaders, --require and --import, frozen
+// intrinsics) and patchProcessObject's resolution of the main entry.
 function prepareMainThreadExecution(expandArgv1) {
+  require('internal/process/pre_execution').setupChildProcessIpcChannel();
   setupUserModules();
   let entry = process.argv[1];
   if (expandArgv1 && entry && entry[0] !== '-') {

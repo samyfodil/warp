@@ -31,12 +31,23 @@ type Invocation struct {
 	Argv0    string
 	Argv     []string
 	ExecPath string
+	// NodeArgs are the arguments the executable at ExecPath takes, after its name, to run its command
+	// line as node does (warp's node subcommand): a child process started on process.execPath, as
+	// fork starts one, gets them before its own. None for an ExecPath that is node.
+	NodeArgs []string
 }
 
 type invocationKey struct{}
 
 // WithInvocation is the engine option that gives a runtime's process object inv.
 func WithInvocation(inv Invocation) js.Option { return js.WithData(invocationKey{}, inv) }
+
+// NodeCommand is how a child process runs as node: process.execPath, and the arguments it takes before
+// node's own command line (Invocation.NodeArgs).
+func NodeCommand(r *js.Runtime) (execPath string, args []string) {
+	inv := invocationOf(r, r.Host())
+	return inv.ExecPath, inv.NodeArgs
+}
 
 func invocationOf(r *js.Runtime, h *hostos.Host) Invocation {
 	inv, _ := r.Data(invocationKey{}).(Invocation)

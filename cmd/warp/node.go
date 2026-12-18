@@ -14,9 +14,10 @@ import (
 )
 
 // nodeInvocation is how node starts a program: argv [execPath, main module, ...args], argv0 the
-// command's own first word.
+// command's own first word. A child process started on execPath, as fork starts one, runs as node
+// through the node subcommand.
 func nodeInvocation(abs, exe string, args []string) js.Option {
-	return process.WithInvocation(process.Invocation{Argv0: os.Args[0], Argv: append([]string{os.Args[0], abs}, args...), ExecPath: exe})
+	return process.WithInvocation(process.Invocation{Argv0: os.Args[0], Argv: append([]string{os.Args[0], abs}, args...), ExecPath: exe, NodeArgs: []string{"node"}})
 }
 
 // nodeEngine is the engine a program running as node gets, from a file or from an archive. Its call
