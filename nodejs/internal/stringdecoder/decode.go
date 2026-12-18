@@ -1,4 +1,6 @@
-package string_decoder
+// Package stringdecoder is node's src/string_decoder.cc, the decoder of
+// internalBinding('string_decoder'): a byte stream into strings, no character split across chunks.
+package stringdecoder
 
 import (
 	"github.com/samyfodil/warp/js"

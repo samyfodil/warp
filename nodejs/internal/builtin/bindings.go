@@ -10,7 +10,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/dotenv"
 	"github.com/samyfodil/warp/nodejs/internal/nodeutil"
-	sd "github.com/samyfodil/warp/nodejs/string_decoder"
+	sd "github.com/samyfodil/warp/nodejs/internal/stringdecoder"
 )
 
 // The bindings node's C++ side gives the ported lib/*.js files, written in Go (and, where a binding
