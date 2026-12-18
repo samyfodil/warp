@@ -580,9 +580,6 @@ func spawnSyncBinding(r *js.Runtime) (js.Value, error) {
 			return res, setProps(res, prop{"error", uvErrno(err)}, prop{"status", nil}, prop{"signal", nil},
 				prop{"output", nil}, prop{"pid", 0})
 		}
-		if err := res.Set("pid", cmd.pid); err != nil {
-			return js.Value{}, err
-		}
 		outputs := make([][]byte, len(so.stdio))
 		var mu sync.Mutex
 		var wg sync.WaitGroup
@@ -641,6 +638,16 @@ func spawnSyncBinding(r *js.Runtime) (js.Value, error) {
 		if timer != nil {
 			timer.Stop()
 		}
+		// node's BuildResultObject: error (when there is one), status, signal, output, pid.
+		mu.Lock()
+		why := failure
+		mu.Unlock()
+		if why != "" {
+			n, _ := builtin.UVErrno(why)
+			if err := res.Set("error", n); err != nil {
+				return js.Value{}, err
+			}
+		}
 		if sig != "" {
 			err = setProps(res, prop{"status", nil}, prop{"signal", sig})
 		} else {
@@ -667,11 +674,7 @@ func spawnSyncBinding(r *js.Runtime) (js.Value, error) {
 		if err := res.Set("output", output); err != nil {
 			return js.Value{}, err
 		}
-		if failure != "" {
-			n, _ := builtin.UVErrno(failure)
-			return res, res.Set("error", n)
-		}
-		return res, nil
+		return res, res.Set("pid", cmd.pid)
 	})
 	return o, err
 }

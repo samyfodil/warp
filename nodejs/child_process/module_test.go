@@ -30,4 +30,9 @@ func TestSync(t *testing.T) { check(t, "testdata/sync.js") }
 // handles. The child is this test binary run as node (nodetest.Main).
 func TestFork(t *testing.T) { check(t, "testdata/fork.js") }
 
+// child_process's exports and shapes, what each function reads of its options and throws, with the
+// frames, a ChildProcess's properties, the errors exec and the sync forms make, and the frames the
+// listeners of its events run in.
+func TestCPPublic(t *testing.T) { check(t, "testdata/cp_public.js") }
+
 func TestMain(m *testing.M) { nodetest.Main(m) }

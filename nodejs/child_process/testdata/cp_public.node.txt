@@ -1,0 +1,141 @@
+cp _forkChild fn "_forkChild"/2 ecw proto
+cp ChildProcess fn "ChildProcess"/0 ecw proto
+cp exec fn "exec"/3 ecw proto
+cp execFile fn "execFile"/4 ecw proto
+cp execFileSync fn "execFileSync"/3 ecw proto
+cp execSync fn "execSync"/2 ecw proto
+cp fork fn "fork"/1 ecw proto
+cp spawn fn "spawn"/3 ecw proto
+cp spawnSync fn "spawnSync"/3 ecw proto
+ChildProcess ChildProcess 0 true true
+proto constructor fn "ChildProcess"/0 -cw proto
+proto spawn fn ""/1 ecw proto
+proto kill fn ""/1 ecw proto
+proto ref fn ""/0 ecw proto
+proto unref fn ""/0 ecw proto
+proto [Symbol.dispose] fn ""/0 ecw proto
+promisify exec function  0
+promisify execFile function  0
+new ChildProcess _events _eventsCount _maxListeners _closesNeeded _closesGot connected signalCode exitCode killed spawnfile _handle [shapeMode] [kCapture]
+own _events undefined ecw
+own _eventsCount number ecw
+own _maxListeners undefined ecw
+own _closesNeeded number ecw
+own _closesGot number ecw
+own connected boolean ecw
+own signalCode object ecw
+own exitCode object ecw
+own killed boolean ecw
+own spawnfile object ecw
+own _handle Process ecw
+own [shapeMode] boolean ecw
+own [kCapture] boolean ecw
+spawn reads cwd env stdio
+spawnSync reads env
+execFile reads argv0 env
+exec reads env
+fork reads env silent
+execFileSync reads argv0 stdio env argv0
+execSync reads env
+spawn no file TypeError ERR_INVALID_ARG_TYPE "The \"file\" argument must be of type string. Received undefined" normalizeSpawnArguments (node:child_process:539:3) | Object.spawn (node:child_process:746:13)
+spawn number TypeError ERR_INVALID_ARG_TYPE "The \"file\" argument must be of type string. Received type number (123)" normalizeSpawnArguments (node:child_process:539:3) | Object.spawn (node:child_process:746:13)
+spawn empty TypeError ERR_INVALID_ARG_VALUE "The argument 'file' cannot be empty. Received ''" normalizeSpawnArguments (node:child_process:543:11) | Object.spawn (node:child_process:746:13)
+spawn nul TypeError ERR_INVALID_ARG_VALUE "The argument 'file' must be a string without null bytes. Received 'a\\x00b'" validateArgumentNullCheck (node:child_process:965:11) | normalizeSpawnArguments (node:child_process:540:3) | Object.spawn (node:child_process:746:13)
+spawn args string TypeError ERR_INVALID_ARG_TYPE "The \"args\" argument must be of type object. Received type string ('x')" normalizeSpawnArguments (node:child_process:550:11) | Object.spawn (node:child_process:746:13)
+spawn args nul TypeError ERR_INVALID_ARG_VALUE "The argument 'args[0]' must be a string without null bytes. Received 'a\\x00'" validateArgumentNullCheck (node:child_process:965:11) | validateArgumentsNullCheck (node:child_process:972:5) | normalizeSpawnArguments (node:child_process:556:3) | Object.spawn (node:child_process:746:13)
+spawn options TypeError ERR_INVALID_ARG_TYPE "The \"options\" argument must be of type object. Received type string ('x')" normalizeSpawnArguments (node:child_process:561:5) | Object.spawn (node:child_process:746:13)
+spawn cwd TypeError ERR_INVALID_ARG_TYPE "The \"options.cwd\" property must be of type string or an instance of Buffer or URL. Received type number (5)" normalizeSpawnArguments (node:child_process:568:11) | Object.spawn (node:child_process:746:13)
+spawn cwd nul TypeError ERR_INVALID_ARG_VALUE "The property 'options.cwd' must be a string, Uint8Array, or URL without null bytes. Received 'a\\x00'" normalizeSpawnArguments (node:child_process:568:11) | Object.spawn (node:child_process:746:13)
+spawn detached TypeError ERR_INVALID_ARG_TYPE "The \"options.detached\" property must be of type boolean. Received type number (1)" normalizeSpawnArguments (node:child_process:573:5) | Object.spawn (node:child_process:746:13)
+spawn uid TypeError ERR_INVALID_ARG_TYPE "The \"options.uid\" property must be int32. Received type number (1.5)" normalizeSpawnArguments (node:child_process:578:11) | Object.spawn (node:child_process:746:13)
+spawn gid TypeError ERR_INVALID_ARG_TYPE "The \"options.gid\" property must be int32. Received type string ('x')" normalizeSpawnArguments (node:child_process:583:11) | Object.spawn (node:child_process:746:13)
+spawn shell TypeError ERR_INVALID_ARG_TYPE "The \"options.shell\" property must be one of type boolean or string. Received type number (1)" normalizeSpawnArguments (node:child_process:590:11) | Object.spawn (node:child_process:746:13)
+spawn argv0 TypeError ERR_INVALID_ARG_TYPE "The \"options.argv0\" property must be of type string. Received type number (1)" normalizeSpawnArguments (node:child_process:596:5) | Object.spawn (node:child_process:746:13)
+spawn windowsHide TypeError ERR_INVALID_ARG_TYPE "The \"options.windowsHide\" property must be of type boolean. Received type number (1)" normalizeSpawnArguments (node:child_process:602:5) | Object.spawn (node:child_process:746:13)
+spawn windowsVerbatimArguments TypeError ERR_INVALID_ARG_TYPE "The \"options.windowsVerbatimArguments\" property must be of type boolean. Received type number (1)" normalizeSpawnArguments (node:child_process:608:5) | Object.spawn (node:child_process:746:13)
+spawn env value nul TypeError ERR_INVALID_ARG_VALUE "The property 'options.env['A']' must be a string without null bytes. Received 'a\\x00'" validateArgumentNullCheck (node:child_process:965:11) | normalizeSpawnArguments (node:child_process:692:7) | Object.spawn (node:child_process:746:13)
+spawn stdio TypeError ERR_INVALID_ARG_VALUE "The argument 'stdio' is invalid. Received 'bad'" stdioStringToArray (node:internal/child_process:247:13) | getValidStdio (node:internal/child_process:990:13) | ChildProcess.spawn (node:internal/child_process:363:11) | Object.spawn (node:child_process:753:9)
+spawn stdio entry TypeError ERR_INVALID_ARG_VALUE "The argument 'stdio' is invalid. Received {}" node:internal/child_process:1076:13 | Array.reduce (<anonymous>) | getValidStdio (node:internal/child_process:1003:11) | ChildProcess.spawn (node:internal/child_process:363:11) | Object.spawn (node:child_process:753:9)
+spawn stdio sync ok object
+spawn timeout RangeError ERR_OUT_OF_RANGE "The value of \"timeout\" is out of range. It must be an unsigned integer. Received -1" validateTimeout (node:child_process:979:11) | Object.spawn (node:child_process:747:3)
+spawn killSignal TypeError ERR_UNKNOWN_SIGNAL "Unknown signal: SIGNOPE" convertToValidSignal (node:internal/util:353:9) | sanitizeKillSignal (node:child_process:995:12) | Object.spawn (node:child_process:749:22)
+spawn killSignal number TypeError ERR_UNKNOWN_SIGNAL "Unknown signal: 1000" convertToValidSignal (node:internal/util:353:9) | sanitizeKillSignal (node:child_process:995:12) | Object.spawn (node:child_process:749:22)
+spawn signal TypeError ERR_INVALID_ARG_TYPE "The \"options.signal\" property must be an instance of AbortSignal. Received an instance of Object" Object.spawn (node:child_process:748:3)
+spawnSync number TypeError ERR_INVALID_ARG_TYPE "The \"file\" argument must be of type string. Received type number (5)" normalizeSpawnArguments (node:child_process:539:3) | Object.spawnSync (node:child_process:827:8)
+spawnSync maxBuffer RangeError ERR_OUT_OF_RANGE "The value of \"options.maxBuffer\" is out of range. It must be a positive number. Received -1" validateMaxBuffer (node:child_process:986:11) | Object.spawnSync (node:child_process:836:3)
+spawnSync input TypeError ERR_INVALID_ARG_TYPE "The \"options.stdio[0]\" property must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)" Object.spawnSync (node:child_process:858:15)
+spawnSync timeout RangeError ERR_OUT_OF_RANGE "The value of \"timeout\" is out of range. It must be an unsigned integer. Received 'x'" validateTimeout (node:child_process:979:11) | Object.spawnSync (node:child_process:833:3)
+spawnSync encoding ok object
+execFile cb TypeError ERR_INVALID_ARG_TYPE "The \"callback\" argument must be of type function. Received type number (5)" normalizeExecFileArgs (node:child_process:286:5) | Object.execFile (node:child_process:324:40)
+execFile args TypeError ERR_INVALID_ARG_TYPE "The \"args\" argument must be of type object. Received type string ('x')" normalizeSpawnArguments (node:child_process:550:11) | spawn (node:child_process:746:13) | Object.execFile (node:child_process:346:17)
+execFile maxBuffer RangeError ERR_OUT_OF_RANGE "The value of \"options.maxBuffer\" is out of range. It must be a positive number. Received -1" validateMaxBuffer (node:child_process:986:11) | Object.execFile (node:child_process:342:3)
+execFile timeout RangeError ERR_OUT_OF_RANGE "The value of \"timeout\" is out of range. It must be an unsigned integer. Received 1.5" validateTimeout (node:child_process:979:11) | Object.execFile (node:child_process:339:3)
+exec number TypeError ERR_INVALID_ARG_TYPE "The \"command\" argument must be of type string. Received type number (5)" normalizeExecArgs (node:child_process:189:3) | Object.exec (node:child_process:232:16)
+exec options ok object
+fork number TypeError ERR_INVALID_ARG_TYPE "The \"modulePath\" argument must be of type string or an instance of Buffer or URL. Received type number (5)" Object.fork (node:child_process:123:16)
+fork args TypeError ERR_INVALID_ARG_TYPE "The \"args\" argument must be an instance of Array. Received type string ('x')" Object.fork (node:child_process:134:5)
+fork options TypeError ERR_INVALID_ARG_TYPE "The \"options\" argument must be of type object. Received type string ('x')" Object.fork (node:child_process:138:5)
+fork stdio ok object
+fork execArgv ok object
+fork serialization TypeError ERR_INVALID_ARG_VALUE "The property 'options.serialization' must be one of: undefined, 'json', 'advanced'. Received 'yaml'" ChildProcess.spawn (node:internal/child_process:370:3) | spawn (node:child_process:753:9) | Object.fork (node:child_process:171:10)
+execFileSync ENOENT Error ENOENT "spawnSync /nonexistent/command ENOENT" Object.spawnSync (node:internal/child_process:1120:20) | spawnSync (node:child_process:868:24) | Object.execFileSync (node:child_process:911:15)
+execFileSync status Error undefined "Command failed: sh -c echo out; echo err >&2; exit 3\nerr\n" genericNodeError (node:internal/errors:983:15) | wrappedFn (node:internal/errors:537:14) | checkExecSyncError (node:child_process:882:11) | Object.execFileSync (node:child_process:918:15)
+execSync status Error undefined "Command failed: exit 4" genericNodeError (node:internal/errors:983:15) | wrappedFn (node:internal/errors:537:14) | checkExecSyncError (node:child_process:882:11) | Object.execSync (node:child_process:954:15)
+execSync signal Error undefined "Command failed: kill -TERM $$" genericNodeError (node:internal/errors:983:15) | wrappedFn (node:internal/errors:537:14) | checkExecSyncError (node:child_process:882:11) | Object.execSync (node:child_process:954:15)
+execSync timeout Error ETIMEDOUT "spawnSync /bin/sh ETIMEDOUT" Object.spawnSync (node:internal/child_process:1120:20) | spawnSync (node:child_process:868:24) | Object.execSync (node:child_process:949:15)
+execFileSync error keys stack message status signal output pid stdout stderr
+execFileSync error 2 null "out\n" "" 3 true undefined "Command failed: sh -c echo out; exit 2"
+ref unspawned ok undefined
+unref unspawned ok undefined
+spawn no options TypeError ERR_INVALID_ARG_TYPE "The \"options\" argument must be of type object. Received undefined" ChildProcess.spawn (node:internal/child_process:358:3)
+spawn bad options TypeError ERR_INVALID_ARG_TYPE "The \"options\" argument must be of type object. Received type number (5)" ChildProcess.spawn (node:internal/child_process:358:3)
+spawn bad file TypeError ERR_INVALID_ARG_TYPE "The \"options.file\" property must be of type string. Received type number (5)" ChildProcess.spawn (node:internal/child_process:386:3)
+send unconnected ok undefined
+spawned _events undefined ecw
+spawned _eventsCount number ecw
+spawned _maxListeners undefined ecw
+spawned _closesNeeded number ecw
+spawned _closesGot number ecw
+spawned connected boolean ecw
+spawned signalCode object ecw
+spawned exitCode object ecw
+spawned killed boolean ecw
+spawned spawnfile string ecw
+spawned _handle Process ecw
+spawned spawnargs Array ecw
+spawned pid number ecw
+spawned stdin Socket ecw
+spawned stdout Socket ecw
+spawned stderr Socket ecw
+spawned stdio Array ecw
+spawned [shapeMode] boolean ecw
+spawned [kCapture] boolean ecw
+kill bad signal TypeError ERR_UNKNOWN_SIGNAL "Unknown signal: SIGNOPE" convertToValidSignal (node:internal/util:353:9) | ChildProcess.kill (node:internal/child_process:496:5)
+kill bad type TypeError ERR_UNKNOWN_SIGNAL "Unknown signal: {}" convertToValidSignal (node:internal/util:353:9) | ChildProcess.kill (node:internal/child_process:496:5)
+spawn listener ChildProcess.emit (node:events:507:28) | onSpawnNT (node:internal/child_process:489:8) | process.processTicksAndRejections (node:internal/process/task_queues:89:21)
+exit listener ChildProcess.emit (node:events:507:28) | ChildProcess._handle.onexit (node:internal/child_process:294:12)
+close listener ChildProcess.emit (node:events:507:28) | maybeClose (node:internal/child_process:1101:16)
+error listener Error ENOENT "spawn /nonexistent/command ENOENT" ChildProcess.emit (node:events:507:28) | ChildProcess._handle.onexit (node:internal/child_process:292:12) | onErrorNT (node:internal/child_process:484:16) | process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+enoent error stack message errno code syscall path spawnargs -2 spawn /nonexistent/command /nonexistent/command []
+enoent frames ChildProcess._handle.onexit (node:internal/child_process:286:19) | onErrorNT (node:internal/child_process:484:16) | process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+enoent close -2 undefined -2
+exec cb ChildProcess.exithandler (node:child_process:421:5) | ChildProcess.emit (node:events:507:28) | maybeClose (node:internal/child_process:1101:16)
+exec error stack message code killed signal cmd 5 false null "echo out; echo err >&2; exit 5" "out\n" "err\n" "Command failed: echo out; echo err >&2; exit 5\nerr\n"
+exec frames genericNodeError (node:internal/errors:983:15) | wrappedFn (node:internal/errors:537:14) | ChildProcess.exithandler (node:child_process:414:12) | ChildProcess.emit (node:events:507:28) | maybeClose (node:internal/child_process:1101:16)
+execFile timeout null true SIGTERM "sh -c sleep 5"
+execFile enoent Error ENOENT "spawn /nonexistent/command ENOENT" -2 spawn /nonexistent/command "/nonexistent/command" ChildProcess._handle.onexit (node:internal/child_process:286:19) | onErrorNT (node:internal/child_process:484:16) | process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+maxBuffer RangeError ERR_CHILD_PROCESS_STDIO_MAXBUFFER "stdout maxBuffer length exceeded" 100 undefined undefined Socket.onChildStdout (node:child_process:481:14) | Socket.emit (node:events:507:28) | addChunk (node:internal/streams/readable:559:12) | readableAddChunkPushByteMode (node:internal/streams/readable:510:3) | Readable.push (node:internal/streams/readable:390:5) | Pipe.onStreamRead (node:internal/stream_base_commons:189:23)
+abort error AbortError ABORT_ERR "The operation was aborted" AbortError: This operation was aborted abortChildProcess (node:child_process:716:27) | AbortSignal.onAbortListener (node:child_process:786:7) | [nodejs.internal.kHybridDispatch] (node:internal/event_target:827:20) | AbortSignal.dispatchEvent (node:internal/event_target:762:26) | runAbort (node:internal/abort_controller:449:10) | abortSignal (node:internal/abort_controller:435:3) | AbortController.abort (node:internal/abort_controller:468:5) ChildProcess.emit (node:events:507:28) | abortChildProcess (node:child_process:716:13) | AbortSignal.onAbortListener (node:child_process:786:7) | [nodejs.internal.kHybridDispatch] (node:internal/event_target:827:20) | AbortSignal.dispatchEvent (node:internal/event_target:762:26) | runAbort (node:internal/abort_controller:449:10) | abortSignal (node:internal/abort_controller:435:3) | AbortController.abort (node:internal/abort_controller:468:5)
+abort close null SIGTERM true
+promisified exec Error 6 "Command failed: exit 6\n" 6 "" "" undefined
+promisified child true
+promisified execFile {"stdout":"hi\n","stderr":""}
+message listener object Object.onceWrapper (node:events:622:26) | ChildProcess.emit (node:events:507:28) | emit (node:internal/child_process:949:14) | process.processTicksAndRejections (node:internal/process/task_queues:91:21)
+send no message TypeError ERR_MISSING_ARGS "The \"message\" argument must be specified" target._send (node:internal/child_process:766:13) | target.send (node:internal/child_process:751:19)
+send bad handle TypeError ERR_INVALID_HANDLE_TYPE "This handle type cannot be sent" target._send (node:internal/child_process:807:15) | target.send (node:internal/child_process:751:19)
+send bad options TypeError ERR_INVALID_ARG_TYPE "The \"options\" argument must be of type object. Received type string ('x')" target.send (node:internal/child_process:745:7)
+send function TypeError ERR_INVALID_ARG_TYPE "The \"message\" argument must be one of type string, object, number, or boolean. Received function " target._send (node:internal/child_process:776:13) | target.send (node:internal/child_process:751:19)
+fork error listener Error ERR_IPC_DISCONNECTED "IPC channel is already disconnected" target.disconnect (node:internal/child_process:903:26) ChildProcess.emit (node:events:507:28) | target.disconnect (node:internal/child_process:903:12) | Object.onceWrapper (node:events:622:26) | ChildProcess.emit (node:events:507:28) | emit (node:internal/child_process:949:14) | process.processTicksAndRejections (node:internal/process/task_queues:91:21)
+disconnect listener ChildProcess.emit (node:events:507:28) | finish (node:internal/child_process:933:14) | process.processTicksAndRejections (node:internal/process/task_queues:85:11)
+fork exit false
+all done
