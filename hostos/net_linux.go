@@ -218,3 +218,6 @@ func (realNet) Sendmsg(fd int, p, oob []byte, to Sockaddr, flags int) (int, erro
 	}
 	return int(r), nil
 }
+
+// MsgCmsgCloexec is the Recvmsg flag that makes the descriptors it receives close-on-exec.
+const MsgCmsgCloexec = unix.MSG_CMSG_CLOEXEC

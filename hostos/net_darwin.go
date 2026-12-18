@@ -146,7 +146,12 @@ func (realNet) Sendto(fd int, p []byte, flags int, to Sockaddr) (int, error) {
 }
 
 func (realNet) Recvmsg(fd int, p, oob []byte, flags int) (int, int, int, Sockaddr, error) {
-	n, oobn, rflags, sa, err := unix.Recvmsg(fd, p, oob, flags)
+	n, oobn, rflags, sa, err := unix.Recvmsg(fd, p, oob, flags&^MsgCmsgCloexec)
+	if err == nil && flags&MsgCmsgCloexec != 0 {
+		for _, r := range ParseRights(oob[:oobn]) {
+			unix.CloseOnExec(r)
+		}
+	}
 	return n, oobn, rflags, fromUnix(sa), err
 }
 
