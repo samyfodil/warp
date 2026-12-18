@@ -184,6 +184,7 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			}
 			w.mu.Lock()
 			w.session = cs
+			w.offered = cs
 			w.mu.Unlock()
 			return js.Value{}, nil
 		}),
@@ -191,14 +192,15 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			w.mu.Lock()
 			cs := w.session
 			w.mu.Unlock()
-			if cs == nil {
+			if cs != nil {
+				if data, err := encodeSession(cs); err == nil {
+					return buffer.WrapBytes(r, data)
+				}
+			}
+			if !w.handshaken {
 				return js.Value{}, nil
 			}
-			data, err := encodeSession(cs)
-			if err != nil {
-				return js.Value{}, nil
-			}
-			return buffer.WrapBytes(r, data)
+			return buffer.WrapBytes(r, handshakeSession(w.state))
 		}),
 		"getTLSTicket": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
 			w.mu.Lock()

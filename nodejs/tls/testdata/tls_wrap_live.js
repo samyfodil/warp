@@ -159,6 +159,22 @@ async function main() {
     await once(c3, 'secureConnect');
     print('resumed by ticket keys', c3.isSessionReused());
     await done(c3);
+    // A server without those keys refuses the session: a full handshake, whose session is not the one
+    // offered, though no ticket came. A server's socket has its session too.
+    let serverSession;
+    const s3 = tls.createServer({ key, cert, secureOptions: require('crypto').constants.SSL_OP_NO_TICKET }, (sock) => {
+      serverSession = Buffer.isBuffer(sock.getSession());
+      sock.end();
+    });
+    const port3 = await listen(s3);
+    const offered = sessions[sessions.length - 1];
+    const c4 = client(port3, { session: offered });
+    await once(c4, 'secureConnect');
+    const own = c4.getSession();
+    print('refused', c4.isSessionReused(), Buffer.isBuffer(own), own.equals(offered));
+    await done(c4);
+    print('server session', serverSession);
+    s3.close();
     s.close();
     s2.close();
   }

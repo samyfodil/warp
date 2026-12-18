@@ -14,6 +14,8 @@ client cert rejected Error | ECONNRESET | "socket hang up" | TLSSocket.onSocketC
 sessions false,true true true
 resumed true
 resumed by ticket keys true
+refused false true false
+server session true
 keying material 32 16
 client certificates {} undefined localhost C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root undefined
 renegotiate false Error | ERR_SSL_WRONG_SSL_VERSION | "error:0A00010A:SSL routines::wrong ssl version" | TLSSocket.renegotiate (node:_tls_wrap:992:18)

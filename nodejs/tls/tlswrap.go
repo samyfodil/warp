@@ -51,10 +51,12 @@ type tlsWrap struct {
 	alpn                            []string
 	servername                      string
 	session                         *tls.ClientSessionState
-	ocspRequested                   bool
-	ocspResponse                    []byte
-	certCb, alpnCb, sessionCb       bool
-	keylog                          bool
+	// offered is the session setSession gave, which a full handshake (not a resumption) leaves behind.
+	offered                   *tls.ClientSessionState
+	ocspRequested             bool
+	ocspResponse              []byte
+	certCb, alpnCb, sessionCb bool
+	keylog                    bool
 	// peerChainGone: getPeerX509Certificate used up SSL_get_peer_cert_chain (see peerCerts).
 	peerChainGone bool
 	dead          chan struct{} // closed when the session is destroyed
@@ -492,11 +494,25 @@ func encodeSession(cs *tls.ClientSessionState) ([]byte, error) {
 	return append(out, sb...), nil
 }
 
+// handshakeSession is getSession's session of a handshake that left nothing to resume, as OpenSSL's
+// SSL_get_session has one from the handshake on: a server's, a client's whose server issued no ticket
+// or whose TLS 1.3 ticket is still to come. Like OpenSSL's non-resumable session, setSession takes it
+// and the next handshake is a full one: decodeSession makes it no session (nil). It is an empty
+// ticket, then the version and cipher suite.
+func handshakeSession(st tls.ConnectionState) []byte {
+	out := binary.BigEndian.AppendUint32(nil, 0)
+	out = binary.BigEndian.AppendUint16(out, st.Version)
+	return binary.BigEndian.AppendUint16(out, st.CipherSuite)
+}
+
 func decodeSession(data []byte) (*tls.ClientSessionState, error) {
 	if len(data) < 4 {
 		return nil, errors.New("bad session")
 	}
 	n := binary.BigEndian.Uint32(data)
+	if n == 0 {
+		return nil, nil
+	}
 	if int(n) > len(data)-4 {
 		return nil, errors.New("bad session")
 	}
@@ -717,6 +733,13 @@ func (w *tlsWrap) handshakeDone(state tls.ConnectionState) error {
 		return nil
 	}
 	w.state, w.handshaken = state, true
+	if !w.server && !state.DidResume {
+		w.mu.Lock()
+		if w.session == w.offered {
+			w.session = nil
+		}
+		w.mu.Unlock()
+	}
 	if !w.server && w.ocspRequested && len(state.OCSPResponse) > 0 {
 		b, err := buffer.WrapBytes(w.R, append([]byte(nil), state.OCSPResponse...))
 		if err != nil {
