@@ -28,6 +28,7 @@ listener 5 TypeError ERR_INVALID_ARG_TYPE "The \"listener\" argument must be of 
 maxHeaderSize TypeError ERR_INVALID_ARG_TYPE "The \"maxHeaderSize\" argument must be of type number. Received type string ('x')" Server.storeHTTPOptions (node:_http_server:450:5) | new Server (node:https:79:3) | Object.createServer (node:https:135:10)
 ALPN both TypeError ERR_TLS_ALPN_CALLBACK_WITH_PROTOCOLS "The ALPNCallback and ALPNProtocols TLS options are mutually exclusive" Server (node:_tls_wrap:1342:11) | new Server (node:https:80:3) | Object.Server (node:https:63:41)
 ALPN getter Error undefined "alpn" new Server (node:https:75:14) | Object.createServer (node:https:135:10)
+options spread getter Error undefined "spread" new Server (node:https:84:30) | Object.createServer (node:https:135:10)
 agents 2 100 100 true
 getName localhost::::::::::::::::::::::
 getName all h:1::C:X,Y:e:c:k:p:false:s:a:b:sp:r:0:ec:dh:5:id:["x","y"]:pi:pe
@@ -45,6 +46,9 @@ cache valueOf {"map":{"y":2},"list":["y"]}
 getSession no cache TypeError undefined "Cannot read properties of undefined (reading 'map')" Object._getSession (node:https:323:29)
 cacheSession no cache TypeError undefined "Cannot read properties of undefined (reading 'map')" Object._cacheSession (node:https:332:26)
 evictSession no cache TypeError undefined "Cannot read properties of undefined (reading 'list')" Object._evictSession (node:https:349:58)
+createConnection host spread Error undefined "spread" Agent.createConnection (node:https:145:5)
+createConnection options spread Error undefined "spread" Agent.createConnection (node:https:149:5)
+createConnection session spread Error undefined "session spread" Agent.createConnection (node:https:168:12)
 request bad URL TypeError ERR_INVALID_URL "Invalid URL" new URL (node:internal/url:819:25) | Object.request (node:https:369:32)
 get bad URL TypeError ERR_INVALID_URL "Invalid URL" new URL (node:internal/url:819:25) | request (node:https:369:32) | Object.get (node:https:417:15)
 request bad agent TypeError ERR_INVALID_ARG_TYPE "The \"options.agent\" property must be one of Agent-like Object, undefined, or false. Received type number (5)" new ClientRequest (node:_http_client:170:11) | Object.request (node:https:381:10)

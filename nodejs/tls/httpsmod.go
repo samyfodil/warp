@@ -146,7 +146,7 @@ func loadHTTPS(r *js.Runtime, module js.Value) error {
 		{"Agent", hs.agent}, {"globalAgent", globalAgent}, {"Server", hs.server},
 		{"createServer", hs.createServer}, {"get", hs.get}, {"request", hs.request},
 	} {
-		if err := l.set(exports, e.name, e.v); err != nil {
+		if err := l.define(exports, e.name, e.v); err != nil {
 			return err
 		}
 	}
@@ -316,13 +316,13 @@ func (l *tlsLib) httpsServerCtor(c js.FunctionCall) (out js.Value, err error) {
 		if err != nil {
 			return err
 		}
-		if err := l.set(options, "noDelay", r.Bool(true)); err != nil {
+		if err := l.define(options, "noDelay", r.Bool(true)); err != nil {
 			return err
 		}
-		if err := l.set(options, "ALPNProtocols", alpn); err != nil {
+		if err := l.define(options, "ALPNProtocols", alpn); err != nil {
 			return err
 		}
-		at(84, 27)
+		at(84, 30)
 		if err := options.CopyDataProperties(opts); err != nil {
 			return err
 		}
@@ -542,14 +542,14 @@ func (l *tlsLib) httpsAgentCtor(c js.FunctionCall) (out js.Value, err error) {
 		if err != nil {
 			return err
 		}
-		if err := l.set(cache, "map", m); err != nil {
+		if err := l.define(cache, "map", m); err != nil {
 			return err
 		}
 		list, err := r.NewArray()
 		if err != nil {
 			return err
 		}
-		if err := l.set(cache, "list", list); err != nil {
+		if err := l.define(cache, "list", list); err != nil {
 			return err
 		}
 		return l.set(this, "_sessionCache", cache)
@@ -571,7 +571,7 @@ func (l *tlsLib) newGlobalAgent() (js.Value, error) {
 		key string
 		v   js.Value
 	}{{"keepAlive", r.Bool(true)}, {"scheduling", l.key("lifo")}, {"timeout", l.num(5000)}} {
-		if err := l.set(o, p.key, p.v); err != nil {
+		if err := l.define(o, p.key, p.v); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -598,12 +598,12 @@ func (l *tlsLib) httpsCreateConnectionJS(c js.FunctionCall) (out js.Value, err e
 		case !port.IsNull() && isObjectType(port):
 			options = port
 		case !host.IsNull() && isObjectType(host):
-			hs.f.At(name, 145, 15)
+			hs.f.At(name, 145, 5)
 			options, err = spread(host)
 		case options.IsNull() || !isObjectType(options):
 			options, err = r.NewObject()
 		default:
-			hs.f.At(name, 149, 15)
+			hs.f.At(name, 149, 5)
 			options, err = spread(options)
 		}
 		if err != nil {
@@ -654,10 +654,10 @@ func (l *tlsLib) httpsCreateConnectionJS(c js.FunctionCall) (out js.Value, err e
 				if err != nil {
 					return err
 				}
-				if err := l.set(o, "session", session); err != nil {
+				if err := l.define(o, "session", session); err != nil {
 					return err
 				}
-				hs.f.At(name, 168, 9)
+				hs.f.At(name, 168, 12)
 				if err := o.CopyDataProperties(options); err != nil {
 					return err
 				}

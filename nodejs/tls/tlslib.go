@@ -173,6 +173,12 @@ func (l *tlsLib) set(o js.Value, key string, v js.Value) error {
 	return goutil.Set(l.r, o, l.key(key), v)
 }
 
+// define is the property key: v of an object literal: defined, as no setter of the prototype chain
+// sees it.
+func (l *tlsLib) define(o js.Value, key string, v js.Value) error {
+	return o.DefineDataProperty(key, v, true, true, true)
+}
+
 // call is a call of fn, which the expression expr names in V8's TypeError when fn is no function.
 func (l *tlsLib) call(fn, this js.Value, expr string, args ...js.Value) (js.Value, error) {
 	if !fn.IsFunction() {

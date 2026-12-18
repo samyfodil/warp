@@ -74,6 +74,7 @@ show('listener 5', () => https.createServer({}, 5));
 show('maxHeaderSize', () => https.createServer({ maxHeaderSize: 'x' }));
 show('ALPN both', () => https.Server({ ALPNCallback() {}, ALPNProtocols: ['h2'] }));
 show('ALPN getter', () => https.createServer({ get ALPNProtocols() { throw new Error('alpn'); } }));
+show('options spread getter', () => https.createServer({ get x() { throw new Error('spread'); } }));
 
 const a = new https.Agent({ maxCachedSessions: 2 });
 print('agents', a.maxCachedSessions, https.Agent({}).maxCachedSessions, new https.Agent().maxCachedSessions,
@@ -115,6 +116,14 @@ print('cache valueOf', JSON.stringify(big._sessionCache));
 show('getSession no cache', () => https.Agent.prototype._getSession.call({}, 'k'));
 show('cacheSession no cache', () => https.Agent.prototype._cacheSession.call({}, 'k', 's'));
 show('evictSession no cache', () => https.Agent.prototype._evictSession.call({}, 'k'));
+{
+  const spread = { get x() { throw new Error('spread'); } };
+  show('createConnection host spread', () => a.createConnection(443, spread));
+  show('createConnection options spread', () => a.createConnection(443, 'h', spread));
+  a._cacheSession('cached', Buffer.from('s'));
+  show('createConnection session spread', () => a.createConnection({ _agentKey: 'cached', get x() { throw new Error('session spread'); } }));
+  a._evictSession('cached');
+}
 
 show('request bad URL', () => https.request('nope'));
 show('get bad URL', () => https.get('nope'));
