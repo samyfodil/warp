@@ -397,5 +397,50 @@ of Next and the plain server on .12, 3 rounds)
   call; a null-byte check that passes takes no frame. 4,000 such spawns on .11: 15.0 s to 5.0 s, node's
   JS 3.65 s. Real spawns, 1,000 each on .11: execFileSync 1.95 s (node's JS on warp 2.36 s, node
   3.44 s), execFile 2.70 s (2.63 s, node 3.48 s).
+  (j) child_process on Windows (12-18): the channel is libuv's framed named pipe. Each write is a
+  frame (a 16-byte header: flags, data length; then a socket's WSAPROTOCOL_INFOW and its delayed
+  error when one goes with it; then the bytes) in one WriteFile; a bad header ends the channel with
+  WSAECONNABORTED. Only TCP handles go (a server not yet listening is made to listen, keeping its
+  error for the child, as uv_tcp_export does); anything else fails the write with ENOTSUP at once.
+  The socket is shared to the pipe's peer, whose pid a parent knows from the spawn and a child reads
+  from the pipe (GetNamedPipeClientProcessId, or the server's when it is the client). Spawn is
+  uv_spawn's: stdio pipes are libuv's \\?\pipe\uv\ pairs (overlapped for an IPC or 'overlapped'
+  entry), every descriptor goes in the C runtime's table (lpReserved2: count, a flags byte each,
+  the handles) with only those handles inherited (PROC_THREAD_ATTRIBUTE_HANDLE_LIST), the
+  environment block sorted as Windows compares names with the variables Windows needs added, the
+  arguments quoted as quote_cmd_arg, CREATE_NO_WINDOW for a hidden child with no inherited stdio,
+  the child in a kill-on-close job unless detached. A child reads its table at start
+  (hostos.Inheritor: descriptors above 2 whose handle it still has, inheritable). A socket as stdio
+  ('wrap') throws ENOTSUP, as node's does. A pipe write completes only once its overlapped WriteFile
+  has, and its bytes count in writeQueueSize until then (hostos.PipeStreams.PipeWriting), as libuv's
+  do: a child that sent 3 MiB and disconnected had the write canceled by the close. A kill that
+  succeeds is the exit's signal (uv_process_kill sets exit_signal; the child's code is 1), so a killed
+  child exits with signalCode 'SIGTERM' and a null code, as node's does. pipe_wrap's
+  setPendingInstances and tcp_wrap's setSimultaneousAccepts are there on Windows. Fixtures fork and
+  ipc run on Windows with node's Windows recordings (the dgram handle send fails with ENOTSUP; the
+  unframed bytes ipc writes end the channel, with no message and no error); hostos tests the
+  quoting against CommandLineToArgvW, the environment block, and a child's table (a pipe at 3, a
+  closed 4, a file at 5).
+  (k) The bindings' key order (12-18): Go map ranges had put the keys of internal bindings, their
+  classes' prototypes and a few objects (getEmbedderOptions, getCipher, getEphemeralKeyInfo, the udp
+  error context, the TLS error's library and reason, console's dirxml and groupCollapsed) in random
+  order. They now go in node's C++ order (goutil.SetFuncs: the names in order; a class's constructor
+  after its prototype's methods, goutil.DropConstructor and ConstructorLast; V8's sorted import
+  attributes; the options table's values in node's order). Fixture binding_keys (node-recorded on
+  Linux and Windows) checks the 48 bindings and prototypes whose keys are all node's. Every other
+  binding differs only by what it lacks, save crypto, whose tls half (getSSLCiphers, SecureContext,
+  the CA functions) comes after its x509 half (parseX509, the X509_CHECK flags) where node's comes
+  before; that goes with the binding's port. What the bindings lack of node 23's:
+  async_wrap setupHooks, setCallbackTrampoline, execution_async_resources; buffer 33 functions;
+  builtins builtinCategories, config, getCacheUsage; config 8 keys; constants trace; contextify the
+  three sigint watchdog functions; credentials the 12 posix functions; crypto ~240 keys and classes
+  (warp has X509Certificate and keyObjects node has not); fs 48; heap_utils buildEmbedderGraph; icu
+  5; js_stream JSStream's _externalStream; mksnapshot 2; performance the 2 GC-tracking functions;
+  process_methods 21; task_queue 5; timers setupTimers; tls_wrap TLSWrap's endParser, enableTrace,
+  loadSession, newSessionDone, getFinished, getPeerFinished, enablePskCallback, setPskIdentityHint,
+  _externalStream; trace_events CategorySet; util 19; worker Worker; zlib 5 (and Zlib.prototype has
+  a getAsyncId node's has not). event_symbols and internal_only_v8 are warp's (node 23 has neither).
+  process_wrap's Process and signal_wrap's Signal keep their methods on each object, not the
+  prototype; modules' getCompileCacheEntry and saveCompileCacheEntry keep nothing.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, sys, trace_events, wasi, node:test, node:sqlite and node:sea.
