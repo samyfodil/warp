@@ -311,10 +311,10 @@ func modulesBinding(r *js.Runtime) (js.Value, error) {
 		"getCompileCacheEntry":  func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil },
 		"saveCompileCacheEntry": func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil },
 	}
-	for name, f := range fns {
-		if err := goutil.SetFunc(r, o, name, f); err != nil {
-			return js.Value{}, err
-		}
+	if err := goutil.SetFuncs(r, o, fns, "readPackageJSON", "getNearestParentPackageJSONType",
+		"getNearestParentPackageJSON", "getPackageScopeConfig", "enableCompileCache", "getCompileCacheDir",
+		"flushCompileCache", "getCompileCacheEntry", "saveCompileCacheEntry"); err != nil {
+		return js.Value{}, err
 	}
 	if err := o.Set("compileCacheStatus", []any{"FAILED", "ENABLED", "ALREADY_ENABLED", "DISABLED"}); err != nil {
 		return js.Value{}, err

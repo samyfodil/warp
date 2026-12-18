@@ -205,15 +205,15 @@ func int64Of(v js.Value) (int64, bool) {
 	return int64(f), true
 }
 
-// histogramClasses puts the Histogram constructor and createELDHistogram on the binding o.
-func histogramClasses(r *js.Runtime, o js.Value) error {
+// histogramClasses is the binding's Histogram constructor and createELDHistogram.
+func histogramClasses(r *js.Runtime) (js.Value, js.Value, error) {
 	prim, err := builtin.Primordials(r)
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	mapSet, err := prim.Get("MapPrototypeSet")
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	mapSet = mapSet.Keep()
 	impl := func(f func(h *histogram, call js.FunctionCall) (js.Value, error)) js.Func {
@@ -369,7 +369,7 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 		return js.Value{}, base.init(call.This)
 	})
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	baseOwn := append([]namedFunc{
 		{"record", impl(func(h *histogram, call js.FunctionCall) (js.Value, error) {
@@ -410,12 +410,9 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 		})},
 	}, implProto...)
 	if base, err = newClass(baseCtor, baseOwn, baseProto); err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	r.SetData(histogramKey{}, base)
-	if err := o.Set("Histogram", baseCtor); err != nil {
-		return err
-	}
 
 	// IntervalHistogram: a HandleWrap (close, hasRef, ref, unref), itself an AsyncWrap.
 	interval := func(f func(ih *intervalHistogram, call js.FunctionCall) (js.Value, error)) js.Func {
@@ -433,11 +430,11 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 	}
 	asyncCtor, err := r.NewScopedConstructor("AsyncWrap", illegal)
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	asyncProto, err := asyncCtor.Get("prototype")
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	for _, m := range []namedFunc{
 		{"getAsyncId", interval(func(ih *intervalHistogram, _ js.FunctionCall) (js.Value, error) { return r.ToValue(ih.wrap.ID) })},
@@ -453,19 +450,19 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 		})},
 	} {
 		if err := goutil.SetScopedFunc(r, asyncProto, m.name, m.fn); err != nil {
-			return err
+			return js.Value{}, js.Value{}, err
 		}
 	}
 	handleCtor, err := r.NewScopedConstructor("HandleWrap", illegal)
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	handleProto, err := handleCtor.Get("prototype")
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	if err := handleProto.SetPrototype(asyncProto); err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	for _, m := range []namedFunc{
 		{"close", interval(func(ih *intervalHistogram, call js.FunctionCall) (js.Value, error) {
@@ -487,19 +484,19 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 		})},
 	} {
 		if err := goutil.SetScopedFunc(r, handleProto, m.name, m.fn); err != nil {
-			return err
+			return js.Value{}, js.Value{}, err
 		}
 	}
 	intervalCtor, err := r.NewScopedConstructor("Histogram", illegal)
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	intervalProto, err := intervalCtor.Get("prototype")
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	if err := intervalProto.SetPrototype(handleProto); err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	intervalOwn := append(slices.Clip(implOwn),
 		namedFunc{"start", interval(func(ih *intervalHistogram, call js.FunctionCall) (js.Value, error) {
@@ -514,12 +511,12 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 	)
 	ic, err := newClass(intervalCtor, intervalOwn, implProto)
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	r.SetData(intervalHistogramKey{}, ic)
 
 	// createELDHistogram(interval): the delay monitor's handle, 1000 its lowest value (ns).
-	return goutil.SetFunc(r, o, "createELDHistogram", func(call js.FunctionCall) (js.Value, error) {
+	eld, err := r.NewFunction("createELDHistogram", func(call js.FunctionCall) (js.Value, error) {
 		loop := Get(r)
 		if loop == nil {
 			return js.Value{}, nerrors.Throw(r.NewError("Error", "createELDHistogram needs an event loop"))
@@ -550,4 +547,5 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 		})
 		return obj, err
 	})
+	return baseCtor, eld, err
 }

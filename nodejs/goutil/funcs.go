@@ -2,7 +2,39 @@
 // the transferable registry.
 package goutil
 
-import "github.com/samyfodil/warp/js"
+import (
+	"fmt"
+
+	"github.com/samyfodil/warp/js"
+)
+
+// SetFuncs sets the functions of fns on o (SetFunc) in the order names gives them, node's: its
+// C++ sets them one after another, and the object's keys keep that order. Each of fns is named
+// once.
+func SetFuncs(r *js.Runtime, o js.Value, fns map[string]js.Func, names ...string) error {
+	return setFuncs(r, o, SetFunc, fns, names)
+}
+
+// SetScopedFuncs is SetFuncs for scoped host functions (SetScopedFunc).
+func SetScopedFuncs(r *js.Runtime, o js.Value, fns map[string]js.Func, names ...string) error {
+	return setFuncs(r, o, SetScopedFunc, fns, names)
+}
+
+func setFuncs(r *js.Runtime, o js.Value, set func(*js.Runtime, js.Value, string, js.Func) error, fns map[string]js.Func, names []string) error {
+	if len(names) != len(fns) {
+		return fmt.Errorf("goutil.SetFuncs: %d names for %d functions", len(names), len(fns))
+	}
+	for _, name := range names {
+		fn, ok := fns[name]
+		if !ok {
+			return fmt.Errorf("goutil.SetFuncs: no function %q", name)
+		}
+		if err := set(r, o, name, fn); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // SetFunc makes fn a host function named name and assigns it to o[name].
 func SetFunc(r *js.Runtime, o js.Value, name string, fn js.Func) error {

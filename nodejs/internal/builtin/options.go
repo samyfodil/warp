@@ -1,6 +1,7 @@
 package builtin
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 	"sync"
@@ -15,10 +16,38 @@ import (
 // its default, save warpDefaults.
 
 type nodeOptions struct {
-	Values       map[string]any `json:"values"`
-	Options      [][2]any       `json:"options"`
-	Aliases      [][2]any       `json:"aliases"`
-	EnvInputType [][2]string    `json:"envInputType"`
+	Values       optionValues `json:"values"`
+	Options      [][2]any     `json:"options"`
+	Aliases      [][2]any     `json:"aliases"`
+	EnvInputType [][2]string  `json:"envInputType"`
+}
+
+// optionValues is the table's option values, and their names in its (node's) order.
+type optionValues struct {
+	names []string
+	m     map[string]any
+}
+
+func (v *optionValues) UnmarshalJSON(b []byte) error {
+	if err := json.Unmarshal(b, &v.m); err != nil {
+		return err
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	if _, err := dec.Token(); err != nil {
+		return err
+	}
+	for dec.More() {
+		k, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		v.names = append(v.names, k.(string))
+		var skip json.RawMessage
+		if err := dec.Decode(&skip); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // warpDefaults are the options whose default warp sets otherwise than node 23.11.1 does.
@@ -38,7 +67,7 @@ var optionTable = sync.OnceValues(func() (nodeOptions, error) {
 		return table, err
 	}
 	for k, v := range warpDefaults {
-		table.Values[k] = v
+		table.Values.m[k] = v
 	}
 	return table, nil
 })
@@ -50,7 +79,7 @@ func OptionValue(name string) any {
 	if err != nil {
 		return nil
 	}
-	return table.Values[name]
+	return table.Values.m[name]
 }
 
 // AllowedEnvFlags is per_thread.js's buildAllowedFlags list: the options NODE_OPTIONS may carry
@@ -159,8 +188,8 @@ func optionsBinding(r *js.Runtime) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			for k, x := range table.Values {
-				if err := v.Set(k, x); err != nil {
+			for _, k := range table.Values.names {
+				if err := v.Set(k, table.Values.m[k]); err != nil {
 					return js.Value{}, err
 				}
 			}
@@ -185,12 +214,12 @@ func optionsBinding(r *js.Runtime) (js.Value, error) {
 			return info, info.Set("aliases", aliases)
 		},
 		"getEmbedderOptions": func(js.FunctionCall) (js.Value, error) {
-			return r.ToValue(map[string]any{
-				"shouldNotRegisterESMLoader": false,
-				"noGlobalSearchPaths":        false,
-				"noBrowserGlobals":           false,
-				"hasEmbedderPreload":         false,
-			})
+			return r.ToValue(struct {
+				ShouldNotRegisterESMLoader bool `js:"shouldNotRegisterESMLoader"`
+				NoGlobalSearchPaths        bool `js:"noGlobalSearchPaths"`
+				NoBrowserGlobals           bool `js:"noBrowserGlobals"`
+				HasEmbedderPreload         bool `js:"hasEmbedderPreload"`
+			}{})
 		},
 		"getEnvOptionsInputType": func(js.FunctionCall) (js.Value, error) {
 			entries := make([][2]any, len(table.EnvInputType))
@@ -200,14 +229,24 @@ func optionsBinding(r *js.Runtime) (js.Value, error) {
 			return newMap(entries)
 		},
 	}
-	for name, f := range fns {
-		if err := goutil.SetFunc(r, o, name, f); err != nil {
-			return js.Value{}, err
-		}
-	}
-	if err := o.Set("envSettings", map[string]any{"kAllowedInEnvvar": 0, "kDisallowedInEnvvar": 1}); err != nil {
+	if err := goutil.SetFuncs(r, o, fns, "getCLIOptionsValues", "getCLIOptionsInfo", "getEmbedderOptions",
+		"getEnvOptionsInputType"); err != nil {
 		return js.Value{}, err
 	}
-	return o, o.Set("types", map[string]any{"kNoOp": 0, "kV8Option": 1, "kBoolean": 2, "kInteger": 3,
-		"kUInteger": 4, "kString": 5, "kHostPort": 6, "kStringList": 7})
+	if err := o.Set("envSettings", struct {
+		KAllowedInEnvvar    int `js:"kAllowedInEnvvar"`
+		KDisallowedInEnvvar int `js:"kDisallowedInEnvvar"`
+	}{0, 1}); err != nil {
+		return js.Value{}, err
+	}
+	return o, o.Set("types", struct {
+		KNoOp       int `js:"kNoOp"`
+		KV8Option   int `js:"kV8Option"`
+		KBoolean    int `js:"kBoolean"`
+		KInteger    int `js:"kInteger"`
+		KUInteger   int `js:"kUInteger"`
+		KString     int `js:"kString"`
+		KHostPort   int `js:"kHostPort"`
+		KStringList int `js:"kStringList"`
+	}{0, 1, 2, 3, 4, 5, 6, 7})
 }

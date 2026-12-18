@@ -63,6 +63,9 @@ func ttyBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	if err := goutil.DropConstructor(proto); err != nil {
+		return js.Value{}, err
+	}
 	if err := proto.SetPrototype(streamProto); err != nil {
 		return js.Value{}, err
 	}
@@ -111,7 +114,7 @@ func ttyBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	if err := o.Set("TTY", ctor); err != nil {
+	if err := goutil.ConstructorLast(proto, ctor); err != nil {
 		return js.Value{}, err
 	}
 	err = goutil.SetFunc(r, o, "isTTY", func(call js.FunctionCall) (js.Value, error) {
@@ -121,7 +124,10 @@ func ttyBinding(r *js.Runtime) (js.Value, error) {
 		}
 		return r.ToValue(builtin.IsTerminal(r, int(fd)))
 	})
-	return o, err
+	if err != nil {
+		return js.Value{}, err
+	}
+	return o, o.Set("TTY", ctor)
 }
 
 // collectUVExceptionInfo is node's Environment::CollectUVExceptionInfo: ctx, when an object, gets

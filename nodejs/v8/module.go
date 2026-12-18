@@ -63,18 +63,13 @@ func v8Binding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	buffers := map[string]js.Value{}
-	for name, n := range map[string]int{
-		"heapStatisticsBuffer": len(heapStatisticsFields), "heapSpaceStatisticsBuffer": len(heapSpaceFields),
-		"heapCodeStatisticsBuffer": len(heapCodeFields),
-	} {
+	bufferNames := []string{"heapStatisticsBuffer", "heapCodeStatisticsBuffer", "heapSpaceStatisticsBuffer"}
+	for i, n := range []int{len(heapStatisticsFields), len(heapCodeFields), len(heapSpaceFields)} {
 		size, err := r.ToValue(n)
 		if err != nil {
 			return js.Value{}, err
 		}
-		if buffers[name], err = r.New(f64, size); err != nil {
-			return js.Value{}, err
-		}
-		if err := o.Set(name, buffers[name]); err != nil {
+		if buffers[bufferNames[i]], err = r.New(f64, size); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -87,34 +82,10 @@ func v8Binding(r *js.Runtime) (js.Value, error) {
 			binary.LittleEndian.PutUint64(b[i*8:], math.Float64bits(v))
 		}
 	}
-	for _, fields := range [][]string{heapStatisticsFields, heapSpaceFields, heapCodeFields} {
-		for i, f := range fields {
-			if err := o.Set(f, i); err != nil {
-				return js.Value{}, err
-			}
-		}
-	}
 	var spaceNames []string
 	for _, s := range r.HeapSpaces() {
 		spaceNames = append(spaceNames, s.Name)
 	}
-	if err := o.Set("kHeapSpaces", spaceNames); err != nil {
-		return js.Value{}, err
-	}
-	detail, err := r.NewObject()
-	if err != nil {
-		return js.Value{}, err
-	}
-	if err := detail.Set("DETAILED", 1); err != nil {
-		return js.Value{}, err
-	}
-	if err := detail.Set("BRIEF", 0); err != nil {
-		return js.Value{}, err
-	}
-	if err := o.DefineDataProperty("detailLevel", detail, false, true, false); err != nil {
-		return js.Value{}, err
-	}
-
 	fns := map[string]js.Func{
 		// cachedDataVersionTag identifies the code cache's format, as V8's names its: here the
 		// version compiled programs are marshaled under.
@@ -180,16 +151,64 @@ func v8Binding(r *js.Runtime) (js.Value, error) {
 			}, []string{"committed_size_bytes", "resident_size_bytes", "used_size_bytes", "space_statistics", "type_names"})
 		},
 	}
-	for name, f := range fns {
-		if err := goutil.SetFunc(r, o, name, f); err != nil {
+	// node_v8.cc's order.
+	setFns := func(names ...string) error {
+		for _, name := range names {
+			if err := goutil.SetFunc(r, o, name, fns[name]); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	setFields := func(fields []string) error {
+		for i, f := range fields {
+			if err := o.Set(f, i); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for _, name := range bufferNames {
+		if err := o.Set(name, buffers[name]); err != nil {
 			return js.Value{}, err
 		}
+	}
+	if err := setFns("cachedDataVersionTag", "setHeapSnapshotNearHeapLimit", "updateHeapStatisticsBuffer",
+		"updateHeapCodeStatisticsBuffer", "getCppHeapStatistics"); err != nil {
+		return js.Value{}, err
+	}
+	if err := o.Set("kHeapSpaces", spaceNames); err != nil {
+		return js.Value{}, err
+	}
+	if err := setFns("updateHeapSpaceStatisticsBuffer"); err != nil {
+		return js.Value{}, err
+	}
+	for _, fields := range [][]string{heapStatisticsFields, heapCodeFields, heapSpaceFields} {
+		if err := setFields(fields); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if err := setFns("setFlagsFromString", "isStringOneByteRepresentation"); err != nil {
+		return js.Value{}, err
 	}
 	ctor, err := gcProfilerClass(r)
 	if err != nil {
 		return js.Value{}, err
 	}
-	return o, o.Set("GCProfiler", ctor)
+	if err := o.Set("GCProfiler", ctor); err != nil {
+		return js.Value{}, err
+	}
+	detail, err := r.NewObject()
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := detail.Set("DETAILED", 1); err != nil {
+		return js.Value{}, err
+	}
+	if err := detail.Set("BRIEF", 0); err != nil {
+		return js.Value{}, err
+	}
+	return o, o.DefineDataProperty("detailLevel", detail, false, true, false)
 }
 
 // nullProto is an object of null prototype with fields in order, as node builds the objects its

@@ -98,7 +98,11 @@ func (c *contextInterceptor) realAttrs(o, key js.Value) (js.PropertyFlags, bool,
 
 func descFlags(d js.Value) (js.PropertyFlags, error) {
 	var f js.PropertyFlags
-	for name, bit := range map[string]js.PropertyFlags{"writable": js.Writable, "enumerable": js.Enumerable, "configurable": js.Configurable} {
+	for _, p := range []struct {
+		name string
+		bit  js.PropertyFlags
+	}{{"writable", js.Writable}, {"enumerable", js.Enumerable}, {"configurable", js.Configurable}} {
+		name, bit := p.name, p.bit
 		v, err := d.Get(name)
 		if err != nil {
 			return 0, err

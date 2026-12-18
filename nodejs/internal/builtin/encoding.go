@@ -42,9 +42,6 @@ func encodingBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := o.Set("encodeIntoResults", results); err != nil {
-		return js.Value{}, err
-	}
 	bufferArg := func(v js.Value, what string) ([]byte, error) {
 		b, ok := r.Bytes(v)
 		if !ok {
@@ -133,12 +130,13 @@ func encodingBinding(r *js.Runtime) (js.Value, error) {
 			return r.ToValue(whatwgurl.DomainToUnicode(call.Argument(0).String()))
 		},
 	}
-	for name, f := range fns {
-		if err := goutil.SetFunc(r, o, name, f); err != nil {
+	// encoding_binding.cc's order.
+	for _, name := range []string{"encodeInto", "encodeUtf8String", "decodeUTF8", "toASCII", "toUnicode", "decodeLatin1"} {
+		if err := goutil.SetFunc(r, o, name, fns[name]); err != nil {
 			return js.Value{}, err
 		}
 	}
-	return o, nil
+	return o, o.Set("encodeIntoResults", results)
 }
 
 // decodeUTF8 is the Encoding Standard's UTF-8 decode: a leading BOM dropped unless ignoreBOM, each

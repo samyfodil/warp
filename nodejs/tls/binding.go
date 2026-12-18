@@ -70,7 +70,7 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 	if err := proto.SetPrototype(asyncProto); err != nil {
 		return js.Value{}, err
 	}
-	if err := streambase.AddStreamBaseMethods(r, proto); err != nil {
+	if err := goutil.DropConstructor(proto); err != nil {
 		return js.Value{}, err
 	}
 	// writeQueueSize is the bytes written and not yet encrypted, as node's getter has them pending in
@@ -268,11 +268,11 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			if !ok {
 				return js.Value{}, nil
 			}
-			return r.ToValue(map[string]any{
-				"name":         cipherName(st.CipherSuite),
-				"standardName": tls.CipherSuiteName(st.CipherSuite),
-				"version":      cipherVersion(st.CipherSuite),
-			})
+			return r.ToValue(struct {
+				Name         string `js:"name"`
+				StandardName string `js:"standardName"`
+				Version      string `js:"version"`
+			}{cipherName(st.CipherSuite), tls.CipherSuiteName(st.CipherSuite), cipherVersion(st.CipherSuite)})
 		}),
 		"getProtocol": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
 			st, ok := stateOf(w)
@@ -291,7 +291,11 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			if !known {
 				return r.NewObject()
 			}
-			return r.ToValue(map[string]any{"type": "ECDH", "name": c.name, "size": c.size})
+			return r.ToValue(struct {
+				Type string `js:"type"`
+				Name string `js:"name"`
+				Size int    `js:"size"`
+			}{"ECDH", c.name, c.size})
 		}),
 		"getSharedSigalgs": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
 			return r.NewArray()
@@ -371,10 +375,21 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			return r.ToValue(0)
 		}),
 	}
-	for name, f := range fns {
-		if err := goutil.SetFunc(r, proto, name, f); err != nil {
-			return js.Value{}, err
-		}
+	// tls_wrap.cc's order: its methods, then StreamBase's.
+	if err := goutil.SetFuncs(r, proto, fns, "certCbDone", "destroySSL", "enableCertCb", "enableALPNCb",
+		"enableKeylogCallback", "enableSessionCallbacks", "getServername", "receive", "renegotiate", "requestOCSP",
+		"setALPNProtocols", "setKeyCert", "setOCSPResponse", "setServername", "setSession", "setVerifyMode", "start",
+		"writesIssuedByPrevListenerDone", "exportKeyingMaterial", "isSessionReused", "getALPNNegotiatedProtocol",
+		"getCertificate", "getX509Certificate", "getCipher", "getEphemeralKeyInfo", "getPeerCertificate",
+		"getPeerX509Certificate", "getProtocol", "getSession", "getSharedSigalgs", "getTLSTicket", "verifyError",
+		"setMaxSendFragment"); err != nil {
+		return js.Value{}, err
+	}
+	if err := streambase.AddStreamBaseMethods(r, proto); err != nil {
+		return js.Value{}, err
+	}
+	if err := goutil.ConstructorLast(proto, ctor); err != nil {
+		return js.Value{}, err
 	}
 	err = goutil.SetFunc(r, o, "wrap", func(call js.FunctionCall) (js.Value, error) {
 		under, ok := streambase.BaseOf(r, call.Argument(0))
@@ -445,9 +460,6 @@ func cryptoExtend(r *js.Runtime, o js.Value) error {
 	if err != nil {
 		return err
 	}
-	if err := o.Set("SecureContext", sc); err != nil {
-		return err
-	}
 	fns := map[string]js.Func{
 		"getBundledRootCertificates": func(js.FunctionCall) (js.Value, error) {
 			pems, _ := bundledRoots()
@@ -469,10 +481,13 @@ func cryptoExtend(r *js.Runtime, o js.Value) error {
 			return r.ToValue(sslCiphers())
 		},
 	}
-	for name, f := range fns {
-		if err := goutil.SetFunc(r, o, name, f); err != nil {
-			return err
-		}
+	// node_crypto's order.
+	if err := goutil.SetFunc(r, o, "getSSLCiphers", fns["getSSLCiphers"]); err != nil {
+		return err
 	}
-	return nil
+	delete(fns, "getSSLCiphers")
+	if err := o.Set("SecureContext", sc); err != nil {
+		return err
+	}
+	return goutil.SetFuncs(r, o, fns, "getBundledRootCertificates", "getSystemCACertificates", "getExtraCACertificates")
 }

@@ -6,6 +6,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/eventloop"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -229,6 +230,9 @@ func jsStreamBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	if err := goutil.DropConstructor(proto); err != nil {
+		return js.Value{}, err
+	}
 	if err := proto.SetPrototype(asyncProto); err != nil {
 		return js.Value{}, err
 	}
@@ -292,6 +296,9 @@ func jsStreamBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if err := AddStreamBaseMethods(r, proto); err != nil {
+		return js.Value{}, err
+	}
+	if err := goutil.ConstructorLast(proto, ctor); err != nil {
 		return js.Value{}, err
 	}
 	return o, o.Set("JSStream", ctor)

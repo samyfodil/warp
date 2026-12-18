@@ -118,9 +118,6 @@ func methodsBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := o.Set("hrtimeBuffer", hrtimeBuffer); err != nil {
-		return js.Value{}, err
-	}
 	rss := func() (float64, error) {
 		rm, ok := r.Host().Proc.(hostos.ResidentMemory)
 		if !ok {
@@ -168,8 +165,9 @@ func methodsBinding(r *js.Runtime) (js.Value, error) {
 			}
 			return r.ToValue(n)
 		}},
-		{"uptime", func(js.FunctionCall) (js.Value, error) {
-			return r.ToValue(float64(nodehost.Hrtime()) / 1e9)
+		{"_rawDebug", func(call js.FunctionCall) (js.Value, error) {
+			io.WriteString(stderrOf(r), call.Argument(0).String()+"\n")
+			return js.Value{}, nil
 		}},
 		{"cwd", func(js.FunctionCall) (js.Value, error) {
 			wd, err := st.Cwd()
@@ -177,10 +175,6 @@ func methodsBinding(r *js.Runtime) (js.Value, error) {
 				return js.Value{}, builtin.UVException(r, err, "uv_cwd", "", "")
 			}
 			return r.ToValue(wd)
-		}},
-		{"_rawDebug", func(call js.FunctionCall) (js.Value, error) {
-			io.WriteString(stderrOf(r), call.Argument(0).String()+"\n")
-			return js.Value{}, nil
 		}},
 		// reallyExit is process.reallyExit, which the event loop makes its own.
 		{"reallyExit", func(call js.FunctionCall) (js.Value, error) {
@@ -194,10 +188,13 @@ func methodsBinding(r *js.Runtime) (js.Value, error) {
 			}
 			return r.Call(exit, proc, call.Argument(0))
 		}},
+		{"uptime", func(js.FunctionCall) (js.Value, error) {
+			return r.ToValue(float64(nodehost.Hrtime()) / 1e9)
+		}},
 	} {
 		if err := goutil.SetFunc(r, o, m.name, m.f); err != nil {
 			return js.Value{}, err
 		}
 	}
-	return o, nil
+	return o, o.Set("hrtimeBuffer", hrtimeBuffer)
 }

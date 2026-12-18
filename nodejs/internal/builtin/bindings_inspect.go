@@ -175,13 +175,14 @@ func typesBinding(r *js.Runtime) (js.Value, error) {
 	return o, nil
 }
 
-// utilIntrospection puts on o the introspection half of internalBinding('util') (src/node_util.cc)
-// that util.inspect reads, in node's order. getConstructorName answers the builtin kind of an object
-// whose prototype chain names no constructor, where V8 answers the class it was made by.
-func utilIntrospection(r *js.Runtime, o js.Value) error {
+// utilIntrospection is the introspection half of internalBinding('util') (src/node_util.cc) that
+// util.inspect reads: its constants, and its functions, which it adds to into. getConstructorName
+// answers the builtin kind of an object whose prototype chain names no constructor, where V8
+// answers the class it was made by.
+func utilIntrospection(r *js.Runtime, into map[string]js.Func) (js.Value, error) {
 	constants, err := r.NewObject()
 	if err != nil {
-		return err
+		return js.Value{}, err
 	}
 	for _, c := range []struct {
 		name string
@@ -191,11 +192,8 @@ func utilIntrospection(r *js.Runtime, o js.Value) error {
 		{"ONLY_CONFIGURABLE", int(js.OnlyConfigurable)}, {"SKIP_STRINGS", int(js.SkipStrings)}, {"SKIP_SYMBOLS", int(js.SkipSymbols)},
 		{"kDisallowCloneAndTransfer", 0}, {"kTransferable", 1}, {"kCloneable", 2}} {
 		if err := constants.Set(c.name, c.v); err != nil {
-			return err
+			return js.Value{}, err
 		}
-	}
-	if err := o.Set("constants", constants); err != nil {
-		return err
 	}
 	fns := []struct {
 		name string
@@ -262,11 +260,9 @@ func utilIntrospection(r *js.Runtime, o js.Value) error {
 		{"getExternalValue", func(js.FunctionCall) (js.Value, error) { return r.ToValue(big.NewInt(0)) }},
 	}
 	for _, f := range fns {
-		if err := goutil.SetFunc(r, o, f.name, f.fn); err != nil {
-			return err
-		}
+		into[f.name] = f.fn
 	}
-	return nil
+	return constants, nil
 }
 
 // StringWidth is node's icu.getStringWidth(str) with its defaults (ambiguous characters narrow,
@@ -321,6 +317,20 @@ func init() {
 		if err != nil {
 			return js.Value{}, err
 		}
+		natives, err := r.NewObject()
+		if err != nil {
+			return js.Value{}, err
+		}
+		for _, id := range builtinIDs() {
+			if src := source(id); src != "" {
+				if err := natives.Set(id, src); err != nil {
+					return js.Value{}, err
+				}
+			}
+		}
+		if err := o.Set("natives", natives); err != nil {
+			return js.Value{}, err
+		}
 		if err := o.Set("builtinIds", builtinIDs()); err != nil {
 			return js.Value{}, err
 		}
@@ -339,23 +349,7 @@ func init() {
 			// No code cache is built in: every builtin compiles from its source.
 			"hasCachedBuiltins": func(js.FunctionCall) (js.Value, error) { return r.ToValue(false) },
 		}
-		for name, f := range fns {
-			if err := goutil.SetFunc(r, o, name, f); err != nil {
-				return js.Value{}, err
-			}
-		}
-		natives, err := r.NewObject()
-		if err != nil {
-			return js.Value{}, err
-		}
-		for _, id := range builtinIDs() {
-			if src := source(id); src != "" {
-				if err := natives.Set(id, src); err != nil {
-					return js.Value{}, err
-				}
-			}
-		}
-		return o, o.Set("natives", natives)
+		return o, goutil.SetFuncs(r, o, fns, "compileFunction", "hasCachedBuiltins", "setInternalLoaders")
 	})
 
 }

@@ -66,6 +66,9 @@ func gcProfilerClass(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	if err := goutil.DropConstructor(proto); err != nil {
+		return js.Value{}, err
+	}
 	method := func(f func(p *gcProfiler) (js.Value, error)) js.Func {
 		return func(call js.FunctionCall) (js.Value, error) {
 			d, ok := r.HostData(call.This)
@@ -98,7 +101,7 @@ func gcProfilerClass(r *js.Runtime) (js.Value, error) {
 	})); err != nil {
 		return js.Value{}, err
 	}
-	return ctor, nil
+	return ctor, goutil.ConstructorLast(proto, ctor)
 }
 
 func (p *gcProfiler) observe(start bool) {

@@ -3,9 +3,12 @@ package builtin
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
@@ -213,8 +216,8 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 				if err != nil {
 					return js.Value{}, err
 				}
-				for k, v := range req.Attributes {
-					if err := attrs.Set(k, v); err != nil {
+				for _, k := range attributeKeys(req.Attributes) {
+					if err := attrs.Set(k, req.Attributes[k]); err != nil {
 						return js.Value{}, err
 					}
 				}
@@ -302,18 +305,19 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 			return buffer.WrapBytes(r, nil)
 		}),
 	}
-	for name, f := range fns {
-		if err := goutil.SetFunc(r, proto, name, f); err != nil {
-			return js.Value{}, err
-		}
+	if err := goutil.DropConstructor(proto); err != nil {
+		return js.Value{}, err
+	}
+	if err := goutil.SetFuncs(r, proto, fns, "link", "getModuleRequests", "instantiateSync", "evaluateSync",
+		"getNamespaceSync", "instantiate", "evaluate", "setExport", "createCachedData", "getNamespace",
+		"getStatus", "getError"); err != nil {
+		return js.Value{}, err
+	}
+	if err := goutil.ConstructorLast(proto, ctor); err != nil {
+		return js.Value{}, err
 	}
 	if err := o.Set("ModuleWrap", ctor); err != nil {
 		return js.Value{}, err
-	}
-	for i, name := range []string{"kUninstantiated", "kInstantiating", "kInstantiated", "kEvaluating", "kEvaluated", "kErrored"} {
-		if err := o.Set(name, i); err != nil {
-			return js.Value{}, err
-		}
 	}
 	statics := map[string]js.Func{
 		"setImportModuleDynamicallyCallback": func(call js.FunctionCall) (js.Value, error) {
@@ -323,8 +327,8 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 				if err != nil {
 					return js.Value{}, err
 				}
-				for k, v := range attrs {
-					if err := a.Set(k, v); err != nil {
+				for _, k := range attributeKeys(attrs) {
+					if err := a.Set(k, attrs[k]); err != nil {
 						return js.Value{}, err
 					}
 				}
@@ -378,12 +382,24 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, throwIfRejected(r, call.Argument(0))
 		},
 	}
-	for name, f := range statics {
-		if err := goutil.SetFunc(r, o, name, f); err != nil {
+	if err := goutil.SetFuncs(r, o, statics, "setImportModuleDynamicallyCallback",
+		"setInitializeImportMetaObjectCallback", "createRequiredModuleFacade", "throwIfPromiseRejected"); err != nil {
+		return js.Value{}, err
+	}
+	for i, name := range []string{"kUninstantiated", "kInstantiating", "kInstantiated", "kEvaluating", "kEvaluated", "kErrored"} {
+		if err := o.Set(name, i); err != nil {
 			return js.Value{}, err
 		}
 	}
 	return o, nil
+}
+
+// attributeKeys is the keys of an import's attributes in V8's order of them: sorted, as V8 keeps
+// them (ImportAttributesKeyComparer).
+func attributeKeys(attrs map[string]string) []string {
+	return slices.SortedFunc(maps.Keys(attrs), func(a, b string) int {
+		return slices.Compare(utf16.Encode([]rune(a)), utf16.Encode([]rune(b)))
+	})
 }
 
 // decorateLinkError is node's AppendExceptionLine for a link failure: the error gets its arrow

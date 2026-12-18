@@ -729,10 +729,16 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, nodeError("Error", "ERR_CRYPTO_CUSTOM_ENGINE_NOT_SUPPORTED", "Custom engines not supported by this OpenSSL")
 		},
 	}
-	for name, f := range fns {
-		if err := goutil.SetFunc(r, proto, name, f); err != nil {
-			return js.Value{}, err
-		}
+	if err := goutil.DropConstructor(proto); err != nil {
+		return js.Value{}, err
 	}
-	return ctor, nil
+	// node_crypto's order.
+	if err := goutil.SetFuncs(r, proto, fns, "init", "setKey", "setCert", "addCACert", "setAllowPartialTrustChain",
+		"addCRL", "addRootCerts", "setCipherSuites", "setCiphers", "setSigalgs", "setECDHCurve", "setDHParam",
+		"setMaxProto", "setMinProto", "getMaxProto", "getMinProto", "setOptions", "setSessionIdContext",
+		"setSessionTimeout", "close", "loadPKCS12", "setTicketKeys", "getTicketKeys", "getCertificate", "getIssuer",
+		"setEngineKey", "setClientCertEngine"); err != nil {
+		return js.Value{}, err
+	}
+	return ctor, goutil.ConstructorLast(proto, ctor)
 }

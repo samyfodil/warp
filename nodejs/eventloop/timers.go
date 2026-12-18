@@ -49,12 +49,6 @@ func timersBinding(r *js.Runtime) (js.Value, error) {
 	if loop.timeoutInfo, err = newView(r, "Int32Array", 1); err != nil {
 		return js.Value{}, err
 	}
-	if err := o.Set("immediateInfo", loop.immediateInfo.Array()); err != nil {
-		return js.Value{}, err
-	}
-	if err := o.Set("timeoutInfo", loop.timeoutInfo.Array()); err != nil {
-		return js.Value{}, err
-	}
 	fns := []struct {
 		name string
 		raw  js.RawFunc
@@ -82,7 +76,10 @@ func timersBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	return o, nil
+	if err := o.Set("immediateInfo", loop.immediateInfo.Array()); err != nil {
+		return js.Value{}, err
+	}
+	return o, o.Set("timeoutInfo", loop.timeoutInfo.Array())
 }
 
 // installTimers is the timers part of node's bootstrap (lib/internal/bootstrap/node.js): the timers

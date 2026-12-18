@@ -21,6 +21,7 @@ import (
 	stderrors "errors"
 	"io/fs"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -389,10 +390,11 @@ func PrivateSymbol(r *js.Runtime, name string) (js.Value, error) {
 	if v, ok := s.private[name]; ok {
 		return v, nil
 	}
-	desc, ok := privateSymbols[name]
-	if !ok {
+	i := slices.IndexFunc(privateSymbols, func(p [2]string) bool { return p[0] == name })
+	if i < 0 {
 		return js.Value{}, stderrors.New("no private symbol " + name)
 	}
+	desc := privateSymbols[i][1]
 	sym, err := r.NewPrivateSymbol(desc)
 	if err != nil {
 		return js.Value{}, err
@@ -405,27 +407,27 @@ func PrivateSymbol(r *js.Runtime, name string) (js.Value, error) {
 	return sym, nil
 }
 
-// privateSymbols is node's PER_ISOLATE_PRIVATE_SYMBOL_PROPERTIES: name → description.
-var privateSymbols = map[string]string{
-	"arrow_message_private_symbol":           "node:arrowMessage",
-	"contextify_context_private_symbol":      "node:contextify:context",
-	"decorated_private_symbol":               "node:decorated",
-	"transfer_mode_private_symbol":           "node:transfer_mode",
-	"host_defined_option_symbol":             "node:host_defined_option_symbol",
-	"js_transferable_wrapper_private_symbol": "node:js_transferable_wrapper",
-	"entry_point_module_private_symbol":      "node:entry_point_module",
-	"entry_point_promise_private_symbol":     "node:entry_point_promise",
-	"module_source_private_symbol":           "node:module_source",
-	"module_export_names_private_symbol":     "node:module_export_names",
-	"module_circular_visited_private_symbol": "node:module_circular_visited",
-	"module_export_private_symbol":           "node:module_export",
-	"module_parent_private_symbol":           "node:module_parent",
-	"napi_type_tag":                          "node:napi:type_tag",
-	"napi_wrapper":                           "node:napi:wrapper",
-	"untransferable_object_private_symbol":   "node:untransferableObject",
-	"exit_info_private_symbol":               "node:exit_info_private_symbol",
-	"promise_trace_id":                       "node:promise_trace_id",
-	"source_map_data_private_symbol":         "node:source_map_data_private_symbol",
+// privateSymbols is node's PER_ISOLATE_PRIVATE_SYMBOL_PROPERTIES, in its order: name, description.
+var privateSymbols = [][2]string{
+	{"arrow_message_private_symbol", "node:arrowMessage"},
+	{"contextify_context_private_symbol", "node:contextify:context"},
+	{"decorated_private_symbol", "node:decorated"},
+	{"transfer_mode_private_symbol", "node:transfer_mode"},
+	{"host_defined_option_symbol", "node:host_defined_option_symbol"},
+	{"js_transferable_wrapper_private_symbol", "node:js_transferable_wrapper"},
+	{"entry_point_module_private_symbol", "node:entry_point_module"},
+	{"entry_point_promise_private_symbol", "node:entry_point_promise"},
+	{"module_source_private_symbol", "node:module_source"},
+	{"module_export_names_private_symbol", "node:module_export_names"},
+	{"module_circular_visited_private_symbol", "node:module_circular_visited"},
+	{"module_export_private_symbol", "node:module_export"},
+	{"module_parent_private_symbol", "node:module_parent"},
+	{"napi_type_tag", "node:napi:type_tag"},
+	{"napi_wrapper", "node:napi:wrapper"},
+	{"untransferable_object_private_symbol", "node:untransferableObject"},
+	{"exit_info_private_symbol", "node:exit_info_private_symbol"},
+	{"promise_trace_id", "node:promise_trace_id"},
+	{"source_map_data_private_symbol", "node:source_map_data_private_symbol"},
 }
 
 // RunMainModule runs node's internal/main/run_main_module.js, which runs process.argv[1] as the
@@ -533,53 +535,44 @@ func init() {
 		if err != nil {
 			return js.Value{}, err
 		}
-		err = goutil.SetFunc(r, o, "triggerUncaughtException", func(call js.FunctionCall) (js.Value, error) {
-			if TriggerUncaught == nil {
-				return js.Value{}, r.Throw(call.Argument(0))
-			}
-			return js.Value{}, TriggerUncaught(r, call.Argument(0), call.Argument(1).ToBoolean())
-		})
-		if err != nil {
-			return js.Value{}, err
-		}
 		// The callbacks node's lib registers for V8's error hooks, kept for the Runtime's error
 		// reporting (ErrorHooks).
 		h := ErrorHooksOf(r)
-		hooks := map[string]*js.Value{
-			"setPrepareStackTraceCallback":    &h.PrepareStackTrace,
-			"setGetSourceMapErrorSource":      &h.SourceMapErrorSource,
-			"setMaybeCacheGeneratedSourceMap": &h.MaybeCacheGeneratedSourceMap,
-		}
-		for name, slot := range hooks {
-			slot, name := slot, name
-			if err := goutil.SetFunc(r, o, name, func(call js.FunctionCall) (js.Value, error) {
+		hook := func(slot *js.Value) js.Func {
+			return func(call js.FunctionCall) (js.Value, error) {
 				*slot = call.Argument(0)
-				if name == "setPrepareStackTraceCallback" {
-					r.SetPrepareStackTrace(call.Argument(0))
-				}
 				return js.Value{}, nil
-			}); err != nil {
-				return js.Value{}, err
 			}
 		}
-		err = goutil.SetFunc(r, o, "setEnhanceStackForFatalException", func(call js.FunctionCall) (js.Value, error) {
-			h.EnhanceBeforeInspector, h.EnhanceAfterInspector = call.Argument(0), call.Argument(1)
-			return js.Value{}, nil
-		})
-		if err != nil {
-			return js.Value{}, err
+		fns := map[string]js.Func{
+			"setPrepareStackTraceCallback": func(call js.FunctionCall) (js.Value, error) {
+				h.PrepareStackTrace = call.Argument(0)
+				r.SetPrepareStackTrace(call.Argument(0))
+				return js.Value{}, nil
+			},
+			"setGetSourceMapErrorSource":      hook(&h.SourceMapErrorSource),
+			"setMaybeCacheGeneratedSourceMap": hook(&h.MaybeCacheGeneratedSourceMap),
+			"setSourceMapsEnabled": func(call js.FunctionCall) (js.Value, error) {
+				h.SourceMapsEnabled = call.Argument(0).ToBoolean()
+				return js.Value{}, nil
+			},
+			"setEnhanceStackForFatalException": func(call js.FunctionCall) (js.Value, error) {
+				h.EnhanceBeforeInspector, h.EnhanceAfterInspector = call.Argument(0), call.Argument(1)
+				return js.Value{}, nil
+			},
+			"noSideEffectsToString": func(call js.FunctionCall) (js.Value, error) {
+				return r.ToValue(r.NoSideEffectsToString(call.Argument(0)))
+			},
+			"triggerUncaughtException": func(call js.FunctionCall) (js.Value, error) {
+				if TriggerUncaught == nil {
+					return js.Value{}, r.Throw(call.Argument(0))
+				}
+				return js.Value{}, TriggerUncaught(r, call.Argument(0), call.Argument(1).ToBoolean())
+			},
 		}
-		err = goutil.SetFunc(r, o, "setSourceMapsEnabled", func(call js.FunctionCall) (js.Value, error) {
-			h.SourceMapsEnabled = call.Argument(0).ToBoolean()
-			return js.Value{}, nil
-		})
-		if err != nil {
-			return js.Value{}, err
-		}
-		err = goutil.SetFunc(r, o, "noSideEffectsToString", func(call js.FunctionCall) (js.Value, error) {
-			return r.ToValue(r.NoSideEffectsToString(call.Argument(0)))
-		})
-		if err != nil {
+		if err := goutil.SetFuncs(r, o, fns, "setPrepareStackTraceCallback", "setGetSourceMapErrorSource",
+			"setSourceMapsEnabled", "setMaybeCacheGeneratedSourceMap", "setEnhanceStackForFatalException",
+			"noSideEffectsToString", "triggerUncaughtException"); err != nil {
 			return js.Value{}, err
 		}
 		codes, err := r.NewObject()
@@ -595,7 +588,7 @@ func init() {
 	})
 
 	// internalBinding('mksnapshot'): warp builds no startup snapshot, so isBuildingSnapshotBuffer[0]
-	// is always 0 and the callbacks, which only a snapshot build runs, are kept and never called.
+	// is always 0 and the callbacks, which only a snapshot build runs, are never called.
 	RegisterBinding("mksnapshot", func(r *js.Runtime) (js.Value, error) {
 		o, err := r.NewObject()
 		if err != nil {
@@ -617,21 +610,15 @@ func init() {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if err := o.Set("isBuildingSnapshotBuffer", building); err != nil {
-			return js.Value{}, err
+		for _, name := range []string{"setSerializeCallback", "setDeserializeCallback", "setDeserializeMainFunction"} {
+			if err := goutil.SetFunc(r, o, name, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil }); err != nil {
+				return js.Value{}, err
+			}
 		}
 		if err := o.Set("anonymousMainPath", "__node_anonymous_main"); err != nil {
 			return js.Value{}, err
 		}
-		for _, name := range []string{"setSerializeCallback", "setDeserializeCallback", "setDeserializeMainFunction"} {
-			name := name
-			if err := goutil.SetFunc(r, o, name, func(call js.FunctionCall) (js.Value, error) {
-				return js.Value{}, o.Set("_"+name, call.Argument(0))
-			}); err != nil {
-				return js.Value{}, err
-			}
-		}
-		return o, nil
+		return o, o.Set("isBuildingSnapshotBuffer", building)
 	})
 
 	// internalBinding('trace_events'): no trace category is ever enabled (warp has no tracing
@@ -659,16 +646,11 @@ func init() {
 			"getEnabledCategories":     func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil },
 			"isTraceCategoryEnabled":   func(js.FunctionCall) (js.Value, error) { return r.ToValue(false) },
 			"trace":                    func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil },
-			"setTraceCategoryStateUpdateHandler": func(call js.FunctionCall) (js.Value, error) {
-				return js.Value{}, o.Set("_stateUpdateHandler", call.Argument(0))
-			},
+			// The handler runs when a category's state changes, which with no agent it never does.
+			"setTraceCategoryStateUpdateHandler": func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil },
 		}
-		for name, f := range fns {
-			if err := goutil.SetFunc(r, o, name, f); err != nil {
-				return js.Value{}, err
-			}
-		}
-		return o, nil
+		return o, goutil.SetFuncs(r, o, fns, "getEnabledCategories", "setTraceCategoryStateUpdateHandler",
+			"getCategoryEnabledBuffer", "isTraceCategoryEnabled", "trace")
 	})
 
 	// internalBinding('permission'): node's permission model, which warp runs as node does without

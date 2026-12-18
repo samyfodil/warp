@@ -307,7 +307,8 @@ func (s *state) defineConsole() error {
 			return err
 		}
 	}
-	for alias, of := range map[string]string{"dirxml": "log", "groupCollapsed": "group"} {
+	for _, a := range [][2]string{{"dirxml", "log"}, {"groupCollapsed", "group"}} {
+		alias, of := a[0], a[1]
 		f, err := s.proto.Get(of)
 		if err != nil {
 			return err

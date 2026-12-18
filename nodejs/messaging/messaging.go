@@ -1359,33 +1359,26 @@ func binding(r *js.Runtime) (js.Value, error) {
 }
 
 // workerBinding is internalBinding('worker') for the main thread: no environment message port, no
-// resource limits of its own. Worker threads are not run yet: Worker is absent.
+// resource limits (a worker's context alone has them). Worker threads are not run yet: Worker is
+// absent.
 func workerBinding(r *js.Runtime) (js.Value, error) {
 	o, err := r.NewObject()
 	if err != nil {
 		return js.Value{}, err
 	}
-	f64, err := r.Get("Float64Array")
+	err = goutil.SetFunc(r, o, "getEnvMessagePort", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
 	if err != nil {
 		return js.Value{}, err
 	}
-	n, err := r.ToValue(4)
-	if err != nil {
-		return js.Value{}, err
-	}
-	limits, err := r.New(f64, n)
-	if err != nil {
-		return js.Value{}, err
-	}
-	for k, v := range map[string]any{
-		"isMainThread": true, "isInternalThread": false, "ownsProcessState": true, "threadId": 0,
-		"kMaxYoungGenerationSizeMb": 0, "kMaxOldGenerationSizeMb": 1, "kCodeRangeSizeMb": 2, "kStackSizeMb": 3,
-		"kTotalResourceLimitCount": 4, "resourceLimits": limits,
-	} {
-		if err := o.Set(k, v); err != nil {
+	for _, kv := range []struct {
+		k string
+		v any
+	}{{"threadId", 0}, {"isMainThread", true}, {"isInternalThread", false}, {"ownsProcessState", true},
+		{"kMaxYoungGenerationSizeMb", 0}, {"kMaxOldGenerationSizeMb", 1}, {"kCodeRangeSizeMb", 2},
+		{"kStackSizeMb", 3}, {"kTotalResourceLimitCount", 4}} {
+		if err := o.Set(kv.k, kv.v); err != nil {
 			return js.Value{}, err
 		}
 	}
-	err = goutil.SetFunc(r, o, "getEnvMessagePort", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
-	return o, err
+	return o, nil
 }

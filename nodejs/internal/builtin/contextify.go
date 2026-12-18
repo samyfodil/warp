@@ -280,10 +280,12 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			return p, resolve(res)
 		},
 	}
-	for name, f := range fns {
-		if err := goutil.SetFunc(r, o, name, f); err != nil {
+	// node_contextify.cc's order: these two, ContextifyScript, then the rest.
+	for _, name := range []string{"makeContext", "compileFunction"} {
+		if err := goutil.SetFunc(r, o, name, fns[name]); err != nil {
 			return js.Value{}, err
 		}
+		delete(fns, name)
 	}
 
 	// ContextifyScript(code, filename, lineOffset, columnOffset, cachedData, produceCachedData,
@@ -401,12 +403,21 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			return buffer.WrapBytes(r, data)
 		},
 	}
-	for name, f := range methods {
-		if err := goutil.SetScopedFunc(r, proto, name, f); err != nil {
+	if err := goutil.DropConstructor(proto); err != nil {
+		return js.Value{}, err
+	}
+	for _, name := range []string{"createCachedData", "runInContext"} {
+		if err := goutil.SetScopedFunc(r, proto, name, methods[name]); err != nil {
 			return js.Value{}, err
 		}
 	}
+	if err := goutil.ConstructorLast(proto, ctor); err != nil {
+		return js.Value{}, err
+	}
 	if err := o.Set("ContextifyScript", ctor); err != nil {
+		return js.Value{}, err
+	}
+	if err := goutil.SetFuncs(r, o, fns, "measureMemory", "compileFunctionForCJSLoader", "containsModuleSyntax", "shouldRetryAsESM"); err != nil {
 		return js.Value{}, err
 	}
 

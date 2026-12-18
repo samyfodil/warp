@@ -99,12 +99,6 @@ func performanceBinding(r *js.Runtime) (js.Value, error) {
 		loop.milestones, loop.observerCounts = milestones, observers
 		loop.writeMilestones()
 	}
-	if err := o.Set("milestones", milestones); err != nil {
-		return js.Value{}, err
-	}
-	if err := o.Set("observerCounts", observers); err != nil {
-		return js.Value{}, err
-	}
 	consts, err := r.NewObject()
 	if err != nil {
 		return js.Value{}, err
@@ -131,7 +125,11 @@ func performanceBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	if err := o.DefineDataProperty("constants", consts, false, false, false); err != nil {
+	hist, eld, err := histogramClasses(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := o.Set("Histogram", hist); err != nil {
 		return js.Value{}, err
 	}
 	var entryCallback js.Value
@@ -158,36 +156,44 @@ func performanceBinding(r *js.Runtime) (js.Value, error) {
 			}
 			return r.ToValue(float64(loop.idleNs) / 1e6)
 		}},
-		{"uvMetricsInfo", func(js.FunctionCall) (js.Value, error) {
-			if loop == nil {
-				return r.ToValue([]any{0, 0, 0})
-			}
-			return r.ToValue([]any{loop.loopCount, loop.events, loop.eventsWaiting})
-		}},
 		{"markBootstrapComplete", func(js.FunctionCall) (js.Value, error) {
 			if loop != nil {
 				loop.mark(milestoneBootstrapComplete)
 			}
 			return js.Value{}, nil
 		}},
+		{"uvMetricsInfo", func(js.FunctionCall) (js.Value, error) {
+			if loop == nil {
+				return r.ToValue([]any{0, 0, 0})
+			}
+			return r.ToValue([]any{loop.loopCount, loop.events, loop.eventsWaiting})
+		}},
 	}
-	for _, f := range fns {
+	// node_perf.cc's order: createELDHistogram comes after loopIdleTime.
+	for i, f := range fns {
+		if i == 3 {
+			if err := o.Set("createELDHistogram", eld); err != nil {
+				return js.Value{}, err
+			}
+		}
 		if err := goutil.SetFunc(r, o, f.name, f.f); err != nil {
 			return js.Value{}, err
 		}
-	}
-	if err := histogramClasses(r, o); err != nil {
-		return js.Value{}, err
 	}
 	now, err := r.NewFastMethod("now", 0, func(js.FastCall) (js.Raw, bool) { return Now(), true },
 		func(js.RawCall) (js.Raw, error) { return Now(), nil })
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := o.Set("now", now); err != nil {
-		return js.Value{}, err
+	for _, kv := range []struct {
+		k string
+		v js.Value
+	}{{"now", now}, {"observerCounts", observers}, {"milestones", milestones}} {
+		if err := o.Set(kv.k, kv.v); err != nil {
+			return js.Value{}, err
+		}
 	}
-	return o, nil
+	return o, o.DefineDataProperty("constants", consts, false, false, false)
 }
 
 // Now is the binding's now(): the milliseconds since the time origin.

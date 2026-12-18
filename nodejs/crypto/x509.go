@@ -370,12 +370,13 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 	if err != nil {
 		return err
 	}
-	for k, v := range map[string]int{
-		"X509_CHECK_FLAG_ALWAYS_CHECK_SUBJECT": checkAlwaysSubject, "X509_CHECK_FLAG_NO_WILDCARDS": checkNoWildcards,
-		"X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS": checkNoPartialWildcards, "X509_CHECK_FLAG_MULTI_LABEL_WILDCARDS": checkMultiLabel,
-		"X509_CHECK_FLAG_SINGLE_LABEL_SUBDOMAINS": checkSingleLabelSubdom, "X509_CHECK_FLAG_NEVER_CHECK_SUBJECT": checkNeverSubject,
-	} {
-		if err := o.Set(k, v); err != nil {
+	for _, f := range []struct {
+		name string
+		v    int
+	}{{"X509_CHECK_FLAG_ALWAYS_CHECK_SUBJECT", checkAlwaysSubject}, {"X509_CHECK_FLAG_NEVER_CHECK_SUBJECT", checkNeverSubject},
+		{"X509_CHECK_FLAG_NO_WILDCARDS", checkNoWildcards}, {"X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS", checkNoPartialWildcards},
+		{"X509_CHECK_FLAG_MULTI_LABEL_WILDCARDS", checkMultiLabel}, {"X509_CHECK_FLAG_SINGLE_LABEL_SUBDOMAINS", checkSingleLabelSubdom}} {
+		if err := o.Set(f.name, f.v); err != nil {
 			return err
 		}
 	}

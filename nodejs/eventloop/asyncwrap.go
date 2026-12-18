@@ -145,15 +145,6 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 	if h.idsStack, err = newView(r, "Float64Array", 16*2); err != nil {
 		return js.Value{}, err
 	}
-	for _, kv := range []struct {
-		k string
-		v js.Value
-	}{{"async_hook_fields", h.fields.Array()}, {"async_id_fields", h.idFields.Array()},
-		{"async_ids_stack", h.idsStack.Array()}} {
-		if err := o.Set(kv.k, kv.v); err != nil {
-			return js.Value{}, err
-		}
-	}
 	consts, err := r.NewObject()
 	if err != nil {
 		return js.Value{}, err
@@ -170,9 +161,6 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	if err := o.Set("constants", consts); err != nil {
-		return js.Value{}, err
-	}
 	providers, err := r.NewObject()
 	if err != nil {
 		return js.Value{}, err
@@ -181,9 +169,6 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 		if err := providers.Set(p, i); err != nil {
 			return js.Value{}, err
 		}
-	}
-	if err := o.Set("Providers", providers); err != nil {
-		return js.Value{}, err
 	}
 	// The registry behind registerDestroyHook: a resource collected before it was destroyed (its
 	// propBag's destroyed not set) queues its destroy hook.
@@ -279,9 +264,6 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 			}
 			return js.Value{}, loop.EmitDestroy(id)
 		}},
-		{"registerDestroyHook", func(call js.FunctionCall) (js.Value, error) {
-			return js.Value{}, loop.registerDestroyHook(h, call.Argument(0), call.Argument(1), call.Argument(2), len(call.Arguments) > 2)
-		}},
 		{"setPromiseHooks", func(call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, h.setPromiseHooks(r, [numPromiseHooks]js.Value{call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3)})
 		}},
@@ -292,9 +274,21 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 			}
 			return r.ToValue(out)
 		}},
+		{"registerDestroyHook", func(call js.FunctionCall) (js.Value, error) {
+			return js.Value{}, loop.registerDestroyHook(h, call.Argument(0), call.Argument(1), call.Argument(2), len(call.Arguments) > 2)
+		}},
 	}
 	for _, f := range fns {
 		if err := goutil.SetFunc(r, o, f.name, f.f); err != nil {
+			return js.Value{}, err
+		}
+	}
+	for _, kv := range []struct {
+		k string
+		v js.Value
+	}{{"async_hook_fields", h.fields.Array()}, {"async_id_fields", h.idFields.Array()},
+		{"async_ids_stack", h.idsStack.Array()}, {"constants", consts}, {"Providers", providers}} {
+		if err := o.Set(kv.k, kv.v); err != nil {
 			return js.Value{}, err
 		}
 	}

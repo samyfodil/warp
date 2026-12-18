@@ -838,12 +838,10 @@ func sslError(r *js.Runtime, err error) (js.Value, error) {
 	if nerr != nil {
 		return js.Value{}, nerr
 	}
-	for k, v := range map[string]string{"library": "SSL routines", "reason": reason} {
-		if err := e.Set(k, v); err != nil {
-			return js.Value{}, err
-		}
+	if err := e.Set("library", "SSL routines"); err != nil {
+		return js.Value{}, err
 	}
-	return e, nil
+	return e, e.Set("reason", reason)
 }
 
 // destroy is DestroySSL: the session goes, the stream underneath gets its reads back, and a write
