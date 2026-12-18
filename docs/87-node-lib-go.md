@@ -385,5 +385,17 @@ of Next and the plain server on .12, 3 rounds)
   messages, 2,000 messages and a 3 MiB one, the errors, and servers, sockets and dgram sockets
   sent. Next: those three files and child_process.js in Go, then Windows's IPC (libuv's framed
   named pipes; the child_process cases are not run on Windows yet).
+  (i) child_process, second half (12-18): internal/socket_list, internal/child_process, its
+  serialization and child_process.js are Go (nodejs/child_process); the module has no JS left. A
+  forked child reads its channel and any other descriptor it inherited (hostos.Inheritor: fds above 2
+  open without close-on-exec at start), as node's does. Fixtures ipc (malformed messages in both
+  formats, _channel, Control, Symbol.dispose, socket lists) and reads (the frame of every read of an
+  option: spreads, the for-in over env, template literals, an iterated execArgv, joined arguments),
+  node-recorded. The port first ran a spawn with a 500-key env 4x slower than node's JS on warp:
+  each key and item a for-in or for-of loop gave Go was pinned (a Go allocation each), now a local of
+  the scoped call as V8's callbacks' handles are; pushes go through Value.Push, not a primordial
+  call; a null-byte check that passes takes no frame. 4,000 such spawns on .11: 15.0 s to 5.0 s, node's
+  JS 3.65 s. Real spawns, 1,000 each on .11: execFileSync 1.95 s (node's JS on warp 2.36 s, node
+  3.44 s), execFile 2.70 s (2.63 s, node 3.48 s).
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, sys, trace_events, wasi, node:test, node:sqlite and node:sea.
