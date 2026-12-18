@@ -441,7 +441,8 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 			first = false
 			caller, cfn, cip, cnative, ok := vm.frameCaller(frame, fn, native)
 			construct := slices.Contains(vm.ctorRoots, frame)
-			if ok {
+			executor := ok && native && vm.kernelExecutor(frame, fn)
+			if ok && !executor {
 				construct = vm.constructsAt(cfn, cip)
 			}
 			t := vm.traceFrameOf(frame, fn, ip, construct)
@@ -465,6 +466,9 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 				}
 				actHi, actLo = at, vm.builtinRun(at)
 				return showActs(nextHF)
+			}
+			if executor && !vm.emitBuiltin(hostAct{cell: vm.objInternal(vm.promiseCtor.Ref()), this: value.Undefined, ctor: true}, emit) {
+				return false
 			}
 			if cf, found := vm.callFrame(caller, cfn, cip); found && !emit(cf) {
 				return false

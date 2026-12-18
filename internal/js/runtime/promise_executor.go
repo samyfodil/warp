@@ -162,3 +162,17 @@ func (vm *VM) executorCatch(e error, termFrame, frame mem.Ref, fnIdx int, hbase 
 func (vm *VM) nativeRecordWord1(frame mem.Ref, fnIdx int) uint64 {
 	return vm.mem.ReadUint64(frame + regBase + mem.Ref(vm.nat.Fns[fnIdx].NumRegs)*mem.SlotSize + payloadOff)
 }
+
+// kernelExecutor reports whether native frame frame, of flat function fn, is a promise executor
+// HandPromiseCtor entered: its caller stands at the new Promise, which shows as a builtin frame of
+// its own between them, as V8 shows it, while the executor's call is no [[Construct]].
+func (vm *VM) kernelExecutor(frame mem.Ref, fn uint32) bool {
+	nf := vm.nativeFn(int(fn))
+	if nf == nil || !vm.inStack(frame) || !vm.promiseCtor.IsFunction() {
+		return false
+	}
+	if _, osr := vm.osrRecord(frame); osr {
+		return false
+	}
+	return vm.mem.ReadUint64(frame+regBase+mem.Ref(nf.NumRegs)*mem.SlotSize+payloadOff)&jitcore.ExecutorReturnBit != 0
+}
