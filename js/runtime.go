@@ -2041,6 +2041,18 @@ func (r *Runtime) localsOf(kind body, dst []Value, args []value.Value) []Value {
 	return dst
 }
 
+// CallFunc runs fn, the Go body of a host function, with this and args as a scoped host function's
+// call passes them: Arguments is a window of the runtime's argument stack, valid during the call and
+// cleared after it, so the caller's args stay on its own stack.
+func (r *Runtime) CallFunc(fn Func, this Value, args ...Value) (Value, error) {
+	top := len(r.args)
+	r.args = append(r.args, args...)
+	v, err := fn(FunctionCall{This: this, Arguments: r.args[top:len(r.args):len(r.args)]})
+	clear(r.args[top:])
+	r.args = r.args[:top]
+	return v, err
+}
+
 // lentRecs is lentRec once for each argument of a lent body's call of up to its length.
 var lentRecs = [...]*pin{lentRec, lentRec, lentRec, lentRec, lentRec, lentRec, lentRec, lentRec}
 
