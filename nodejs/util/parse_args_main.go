@@ -298,8 +298,7 @@ func (m *parseArgsMod) argsToTokens(args, options js.Value) ([]*paToken, js.Valu
 		}
 		push := func(arr js.Value, line, col int, v js.Value) error {
 			m.at(f, line, col)
-			_, err := m.prim("ArrayPrototypePush", arr, v)
-			return err
+			return arr.Push(v)
 		}
 		addToken := func(line, col int, t *paToken) error {
 			var err error

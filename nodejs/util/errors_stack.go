@@ -350,7 +350,7 @@ func (m *errMod) aggregateTwoErrors(this, inner, outer js.Value) (js.Value, erro
 				return err
 			}
 			m.to(name, 169, 7)
-			if _, err := m.u.callPrimordial("ArrayPrototypePush", errs, inner); err != nil {
+			if err := errs.Push(inner); err != nil {
 				return err
 			}
 			out = outer

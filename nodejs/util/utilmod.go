@@ -42,10 +42,10 @@ type utilMod struct {
 	sysErrName, sysErrMessage, getLazy                   js.Value
 	lazySourceMap                                        js.Value
 
-	errorCtor, arrayIsArray, objectKeys, objectValues        js.Value
-	defineProperty, defineProperties, setPrototypeOf         js.Value
-	getOwnPropertyDescriptors, captureStackTrace, bind, push js.Value
-	toWellFormed                                             js.Value
+	errorCtor, arrayIsArray, objectKeys, objectValues  js.Value
+	defineProperty, defineProperties, setPrototypeOf   js.Value
+	getOwnPropertyDescriptors, captureStackTrace, bind js.Value
+	toWellFormed                                       js.Value
 
 	colors, abort, deepEqual js.Value // required on first use
 
@@ -196,7 +196,7 @@ func (m *utilMod) imports() error {
 		{&m.defineProperties, "ObjectDefineProperties"}, {&m.setPrototypeOf, "ObjectSetPrototypeOf"},
 		{&m.getOwnPropertyDescriptors, "ObjectGetOwnPropertyDescriptors"},
 		{&m.captureStackTrace, "ErrorCaptureStackTrace"}, {&m.bind, "FunctionPrototypeBind"},
-		{&m.push, "ArrayPrototypePush"}, {&m.toWellFormed, "StringPrototypeToWellFormed"},
+		{&m.toWellFormed, "StringPrototypeToWellFormed"},
 	} {
 		v, err := m.u.primordial(p.name)
 		if err != nil {
@@ -1069,7 +1069,7 @@ func (m *utilMod) mapCallSite(callSites js.Value) (js.Value, error) {
 				found = site
 			}
 			m.at(name, 368, 5)
-			if _, err := m.u.call(m.push, result, found); err != nil {
+			if err := result.Push(found); err != nil {
 				return js.Value{}, err
 			}
 		}

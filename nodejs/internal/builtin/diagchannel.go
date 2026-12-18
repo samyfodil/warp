@@ -447,7 +447,7 @@ func (m *dcMod) installActive() error {
 			if subs, err = m.get(this, "_subscribers"); err != nil {
 				return js.Value{}, err
 			}
-			if _, err := m.prim("ArrayPrototypePush", subs, sub); err != nil {
+			if err := subs.Push(sub); err != nil {
 				return js.Value{}, err
 			}
 			name, err := m.nameOf(this)

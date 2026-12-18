@@ -209,7 +209,7 @@ func (m *myersMod) snapshot(trace js.Value, v []int32) (js.Value, error) {
 		return js.Value{}, err
 	}
 	m.at("myersDiff", 36, 5)
-	_, err = m.u.callPrimordial("ArrayPrototypePush", trace, arr)
+	err = trace.Push(arr)
 	return arr, err
 }
 
@@ -347,7 +347,7 @@ func (m *myersMod) backtrack(trace []js.Value, a, e *lines, check bool) (js.Valu
 				return err
 			}
 			m.at(name, line, col)
-			_, err = m.u.callPrimordial("ArrayPrototypePush", result, p)
+			err = result.Push(p)
 			return err
 		}
 		for d := len(trace) - 1; d >= 0; d-- {

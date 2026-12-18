@@ -63,7 +63,7 @@ type dgramMod struct {
 	guessHandleType, promisify, process, udpChannel js.Value
 	cluster, blockList                              js.Value
 	reuseAddr, ipv6Only, reusePort                  float64
-	bind, push, isArray, arrayCtor, dispose         js.Value
+	bind, isArray, arrayCtor, dispose               js.Value
 	methods                                         map[string]js.Value
 	onMessage, onError, afterSend, socketCloseNT    js.Value
 	onListenSuccess, onListenError, clearQueue      js.Value
@@ -93,7 +93,7 @@ func dgramOf(r *js.Runtime) (*dgramMod, error) {
 		dst  *js.Value
 		name string
 	}{
-		{&d.bind, "FunctionPrototypeBind"}, {&d.push, "ArrayPrototypePush"}, {&d.isArray, "ArrayIsArray"},
+		{&d.bind, "FunctionPrototypeBind"}, {&d.isArray, "ArrayIsArray"},
 		{&d.arrayCtor, "Array"}, {&d.dispose, "SymbolDispose"},
 	} {
 		v, err := p.Get(e.name)

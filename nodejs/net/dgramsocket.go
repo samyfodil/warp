@@ -871,7 +871,7 @@ func (d *dgramMod) enqueue(self, toEnqueue js.Value) error {
 			x.CallFn(570, 10, once, self, "self.once", x.Get(570, 28, d.eventEmitter, "errorMonitor"), d.onListenError)
 			x.Invoke(571, 10, self, "once", "self.once", x.Str("listening"), d.onListenSuccess)
 		}
-		x.Prim(573, 3, d.push, x.Get(573, 28, state, "queue"), toEnqueue)
+		x.Push(573, 3, x.Get(573, 28, state, "queue"), toEnqueue)
 		return js.Value{}
 	})
 	return err
@@ -974,7 +974,7 @@ func (d *dgramMod) sendFn(c js.FunctionCall) (js.Value, error) {
 			x.Invoke(687, 10, this, "bind", "this.bind", x.New(bindPortLit, x.Number(0), x.Bool(true)), x.Null())
 		}
 		if goutil.IsNumber(x.Get(689, 12, list, "length"), 0) {
-			x.Prim(690, 5, d.push, list, x.Invoke(690, 37, d.buffer, "alloc", "Buffer.alloc", x.Number(0)))
+			x.Push(690, 5, list, x.Invoke(690, 37, d.buffer, "alloc", "Buffer.alloc", x.Number(0)))
 		}
 		if x.Err != nil {
 			return js.Value{}
@@ -1099,7 +1099,7 @@ func (d *dgramMod) closeFn(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}
 		}
 		if !queue.IsUndefined() {
-			x.Prim(785, 5, d.push, queue, x.Prim(785, 31, d.bind, x.Get(785, 58, this, "close"), this))
+			x.Push(785, 5, queue, x.Prim(785, 31, d.bind, x.Get(785, 58, this, "close"), this))
 			return this
 		}
 		x.Do(789, 3, func() (js.Value, error) { return js.Value{}, d.healthCheck(this) })
