@@ -147,11 +147,11 @@ func (vm *VM) topScriptFrame() (top traceFrame, found bool) {
 
 // hideBuiltinFrames takes the frame away from the builtins V8 runs with none of their own: those that
 // call their target in their own place (Function.prototype.call and apply, Reflect.apply and
-// construct, eval) and the Array constructor. The Error constructors and Error.captureStackTrace
-// keep theirs, which their own traces skip (skipThrough).
+// construct, eval), and the Array and Proxy constructors. The Error constructors and
+// Error.captureStackTrace keep theirs, which their own traces skip (skipThrough).
 func (vm *VM) hideBuiltinFrames() error {
 	paths := [][]string{{"Function", "prototype", "call"}, {"Function", "prototype", "apply"}, {"Reflect", "apply"},
-		{"Reflect", "construct"}, {"eval"}, {"Array"}}
+		{"Reflect", "construct"}, {"eval"}, {"Array"}, {"Proxy"}}
 	for _, path := range paths {
 		v := value.NewObject(vm.globalObj)
 		for _, key := range path {

@@ -44,6 +44,11 @@ capInMap: at cb 80:74 < at Array.map < at capInMap 80:34
 capInMapSkip: at Array.map < at capInMapSkip 81:38
 throwNew: at throwNew 82:35
 throwSub: at throwSub 83:35
+proxyBadTarget: at proxyBadTarget 85:35
+proxyBadHandler: at proxyBadHandler 86:36
+proxyRevocableBad: at Proxy.revocable < at proxyRevocableBad 87:44
+mapNotIterable: at new Map < at mapNotIterable 88:35
+weakRefBad: at new WeakRef < at weakRefBad 89:31
 plain: at plain 28:27
 call: at call 29:26
 viaF: at F 22:23 < at viaF 30:26
@@ -90,6 +95,11 @@ capInMap: at cb 80:74 < at Array.map < at capInMap 80:34
 capInMapSkip: at Array.map < at capInMapSkip 81:38
 throwNew: at throwNew 82:35
 throwSub: at throwSub 83:35
+proxyBadTarget: at proxyBadTarget 85:35
+proxyBadHandler: at proxyBadHandler 86:36
+proxyRevocableBad: at Proxy.revocable < at proxyRevocableBad 87:44
+mapNotIterable: at new Map < at mapNotIterable 88:35
+weakRefBad: at new WeakRef < at weakRefBad 89:31
 plain: at plain 28:27
 call: at call 29:26
 viaF: at F 22:23 < at viaF 30:26
@@ -136,6 +146,11 @@ capInMap: at cb 80:74 < at Array.map < at capInMap 80:34
 capInMapSkip: at Array.map < at capInMapSkip 81:38
 throwNew: at throwNew 82:35
 throwSub: at throwSub 83:35
+proxyBadTarget: at proxyBadTarget 85:35
+proxyBadHandler: at proxyBadHandler 86:36
+proxyRevocableBad: at Proxy.revocable < at proxyRevocableBad 87:44
+mapNotIterable: at new Map < at mapNotIterable 88:35
+weakRefBad: at new WeakRef < at weakRefBad 89:31
 callerViaError: at callerViaError
 callerViaTypeError: at callerViaTypeError
 callerViaAggregate: at null

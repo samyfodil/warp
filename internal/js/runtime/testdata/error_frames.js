@@ -81,6 +81,12 @@ function capInMap() { return [0].map(function cb() { const o = {}; Error.capture
 function capInMapSkip() { return [0].map(function cb() { const o = {}; Error.captureStackTrace(o, cb); return o.stack; })[0]; }
 function throwNew() { try { throw new Error('thrown'); } catch (e) { return e.stack; } }
 function throwSub() { try { throw new E2('thrown'); } catch (e) { return e.stack; } }
+// What a builtin constructor throws: V8 shows the constructor's frame, save Proxy's.
+function proxyBadTarget() { try { new Proxy('x', {}); } catch (e) { return e.stack; } }
+function proxyBadHandler() { try { new Proxy({}, 1); } catch (e) { return e.stack; } }
+function proxyRevocableBad() { try { Proxy.revocable('x', {}); } catch (e) { return e.stack; } }
+function mapNotIterable() { try { new Map(1); } catch (e) { return e.stack; } }
+function weakRefBad() { try { new WeakRef(1); } catch (e) { return e.stack; } }
 function callerViaError() { let c; new Error({ toString: function ts() { c = ts.caller; return 'm'; } }); return 'at ' + (c && c.name); }
 function callerViaTypeError() { let c; TypeError({ toString: function ts() { c = ts.caller; return 'm'; } }); return 'at ' + (c && c.name); }
 function callerViaAggregate() { let c; new AggregateError([], { toString: function ts() { c = ts.caller; return 'm'; } }); return 'at ' + String(c && c.name); }
@@ -89,7 +95,7 @@ const cases = [plain, call, viaF, viaG, subclass, subclassCtor, subclass2, viaMa
   reflectNT, reflectNTfn, reflectE1, ntBound, ntProxy, ntSelf, typeErr, typeErrSub, aggregate, aggSub, inMap, inMapNew,
   viaCall, viaApply, toStringMsg, toStringMsgE1, causeGetter, typeErrMsg, typeErrCall, aggIter, aggMsg, limitInToString,
   limitZeroInToString, captureFn, captureNone, captureCtor, capBound, capProxy, capBuiltin, capObj, capArrow, capInMap,
-  capInMapSkip, throwNew, throwSub];
+  capInMapSkip, throwNew, throwSub, proxyBadTarget, proxyBadHandler, proxyRevocableBad, mapNotIterable, weakRefBad];
 for (let round = 0; round < 3; round++) {
   for (const f of cases) {
     let s;
