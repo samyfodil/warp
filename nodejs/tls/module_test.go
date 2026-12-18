@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
 	_ "github.com/samyfodil/warp/nodejs/node"
 	"github.com/samyfodil/warp/nodejs/tls"
@@ -38,6 +40,17 @@ func TestHTTPSAPI(t *testing.T) { nodetest.Check(t, "testdata/https_api.js", nil
 // tls.createSecurePair: SecurePair and DuplexSocket, a handshake between two pairs, and the frames of
 // each throw.
 func TestSecurePair(t *testing.T) { nodetest.Check(t, "testdata/secure_pair.js", nil) }
+
+// internal/js_stream_socket's JSStreamSocket over JS duplexes, with node's frames.
+func TestJSStreamSocket(t *testing.T) {
+	nodetest.Check(t, "testdata/js_stream_socket.js", func(vm *js.Runtime) error {
+		m, err := builtin.Require(vm, "internal/js_stream_socket")
+		if err != nil {
+			return err
+		}
+		return vm.Set("JSStreamSocket", m)
+	})
+}
 
 // With the session's goroutine late, JS sees the same: the loop encrypts the writes and shuts the
 // session down when nothing is out on the goroutine, as node's loop does. A server's shutdown before
