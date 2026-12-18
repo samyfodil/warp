@@ -86,6 +86,40 @@ func (r *Runtime) HasOwnProperty(o, key Raw) (has, ok bool) {
 	return r.vm.HasOwnPropertyQuiet(o.v, key.v)
 }
 
+// PropertyIsEnumerable is Object.prototype.propertyIsEnumerable.call(o, key) where answering it can
+// run nothing and throw nothing (ok): o an object that is no proxy and no module namespace, key a
+// symbol or a string. For any other, ok is false.
+func (r *Runtime) PropertyIsEnumerable(o, key Raw) (is, ok bool) {
+	if r.faultErr != nil || !o.IsObject() || !key.ok {
+		return false, false
+	}
+	return r.vm.PropertyIsEnumerableQuiet(o.v, key.v)
+}
+
+// OwnData is o[key] where reading it can run nothing and throw nothing (ok): key, a symbol or a string
+// that is no canonical numeric one, names a data property o owns, o an object that is no proxy and no
+// module namespace. For any other, as for an accessor, an element or a key o does not own, ok is false.
+func (r *Runtime) OwnData(o, key Raw) (v Value, ok bool) {
+	if r.faultErr != nil || !o.IsObject() || !key.ok {
+		return Value{}, false
+	}
+	x, ok := r.vm.OwnDataQuiet(o.v, key.v)
+	if !ok {
+		return Value{}, false
+	}
+	return r.value(x), true
+}
+
+// ObjectProtoToString is Object.prototype.toString.call(o) where answering it can run nothing and
+// throw nothing (ok): o an object that is no proxy, whose @@toStringTag is no getter. For any other,
+// ok is false.
+func (r *Runtime) ObjectProtoToString(o Raw) (s string, ok bool) {
+	if r.faultErr != nil || !o.IsObject() {
+		return "", false
+	}
+	return r.vm.ObjectProtoToStringQuiet(o.v)
+}
+
 // NumberRaw is the number f as a Raw.
 func NumberRaw(f float64) Raw { return Raw{v: value.Number(f), ok: true} }
 

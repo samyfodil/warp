@@ -749,6 +749,42 @@ func TestOwnPropertyNames(t *testing.T) {
 	}
 }
 
+// An object whose internal cell adds no own property (a Date, a Map, a boxed number) answers from its
+// entries; a String wrapper keeps its indices and length; a frozen array's length is not writable.
+func TestOwnPropertyNamesInternal(t *testing.T) {
+	r := newRT(t)
+	must(t)(r.RunString(`var withKeys = (o) => { o.b = 1; o[3] = 2; Object.defineProperty(o, "h", { value: 1 }); o[Symbol.for("s")] = 3; return o; }`))
+	for _, c := range []struct {
+		src  string
+		f    PropertyFilter
+		skip bool
+		want string
+	}{
+		{"withKeys(new Date(0))", 0, false, "3,b,h,Symbol(s)"},
+		{"withKeys(new Date(0))", OnlyEnumerable, true, "b,Symbol(s)"},
+		{"withKeys(new Map())", OnlyEnumerable | SkipSymbols, true, "b"},
+		{"withKeys(/x/g)", 0, true, "lastIndex,b,h,Symbol(s)"},
+		{"withKeys(new Number(1))", OnlyEnumerable, false, "3,b,Symbol(s)"},
+		{"withKeys(new String('ab'))", 0, false, "0,1,3,length,b,h,Symbol(s)"},
+		{"withKeys(new String('ab'))", OnlyEnumerable, true, "b,Symbol(s)"},
+		{"Object.freeze(withKeys([1]))", OnlyWritable, true, ""},
+		{"withKeys([1])", OnlyWritable | SkipSymbols, true, "length,b"},
+		{"withKeys(function f() {})", OnlyEnumerable, true, "b,Symbol(s)"},
+	} {
+		ks, err := must(t)(r.RunString(c.src)).OwnPropertyNames(c.f, c.skip)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b []string
+		for _, k := range ks {
+			b = append(b, must(t)(r.Call(must(t)(r.Get("String")), Value{}, k)).String())
+		}
+		if got := strings.Join(b, ","); got != c.want {
+			t.Errorf("%s filter %d skip %v: got %s, want %s", c.src, c.f, c.skip, got, c.want)
+		}
+	}
+}
+
 // WithData's value is there before the runtime runs anything.
 func TestWithData(t *testing.T) {
 	type key struct{}

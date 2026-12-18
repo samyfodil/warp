@@ -264,6 +264,122 @@ func (vm *VM) HasOwnPropertyQuiet(o, key value.Value) (has, ok bool) {
 	return vm.hasOwnPropRef(ref, keyRef, name), true
 }
 
+// PropertyIsEnumerableQuiet is Object.prototype.propertyIsEnumerable.call(o, key) where answering runs
+// no code and throws nothing (V8's JSReceiver::GetOwnPropertyAttributes of a JSObject): o an object
+// that is no proxy and no module namespace, key a symbol or a string. ok is false for any other.
+func (vm *VM) PropertyIsEnumerableQuiet(o, key value.Value) (is, ok bool) {
+	if !o.IsObjectLike() || !key.IsString() && !key.IsSymbol() {
+		return false, false
+	}
+	ref := o.Ref()
+	if _, _, proxy := vm.proxyParts(ref); proxy {
+		return false, false
+	}
+	if vm.readU32(ref, value.ObjFlagsOff)&(value.ObjModuleNamespace|value.ObjDeferredNamespace) != 0 {
+		return false, false
+	}
+	args := [1]value.Value{key}
+	res, err := hostPropertyIsEnumerable(vm, o, args[:])
+	return res == value.True, err == nil
+}
+
+// OwnDataQuiet is o[key] where key names a data property among o's own entries, read with no code run:
+// o an object that is no proxy and no module namespace, key a symbol or a string that is no canonical
+// numeric one. ok is false for any other, and for an accessor, an element or a key o does not own.
+func (vm *VM) OwnDataQuiet(o, key value.Value) (v value.Value, ok bool) {
+	if !o.IsObjectLike() {
+		return value.Undefined, false
+	}
+	ref := o.Ref()
+	if _, _, proxy := vm.proxyParts(ref); proxy {
+		return value.Undefined, false
+	}
+	if vm.readU32(ref, value.ObjFlagsOff)&(value.ObjModuleNamespace|value.ObjDeferredNamespace) != 0 {
+		return value.Undefined, false
+	}
+	var keyRef uint32
+	switch {
+	case key.IsSymbol():
+		keyRef = key.Ref()
+	case key.IsString():
+		if keyRef, _, ok = vm.internedHasKey(key); !ok {
+			return value.Undefined, false
+		}
+	default:
+		return value.Undefined, false
+	}
+	cell, off, flags, found := vm.ownEntry(ref, keyRef)
+	if !found || flags&value.PropAccessor != 0 {
+		return value.Undefined, false
+	}
+	return vm.entryValue(cell, off), true
+}
+
+// ObjectProtoToStringQuiet is Object.prototype.toString.call(o) where answering runs no code and
+// throws nothing (V8's Object::ObjectProtoToString with no @@toStringTag getter to call): o an object
+// that is no proxy, whose @@toStringTag, if it has one, is a data property found before any proxy or
+// module namespace on its prototype chain. ok is false for any other.
+func (vm *VM) ObjectProtoToStringQuiet(o value.Value) (s string, ok bool) {
+	if !o.IsObjectLike() || vm.symToStringTag == 0 {
+		return "", false
+	}
+	for ref := o.Ref(); ref != 0; ref = vm.readU32(ref, value.ObjProtoOff) {
+		if _, _, proxy := vm.proxyParts(ref); proxy {
+			return "", false
+		}
+		if vm.readU32(ref, value.ObjFlagsOff)&(value.ObjModuleNamespace|value.ObjDeferredNamespace) != 0 {
+			return "", false
+		}
+		cell, off, flags, found := vm.ownEntry(ref, vm.symToStringTag)
+		if !found {
+			continue
+		}
+		if flags&value.PropAccessor != 0 {
+			return "", false
+		}
+		if tag, isStr := vm.StringContent(vm.entryValue(cell, off)); isStr {
+			return "[object " + tag + "]", true
+		}
+		break
+	}
+	return vm.builtinToStringTag(o), true
+}
+
+// builtinToStringTag is what Object.prototype.toString answers for the object o when no string
+// @@toStringTag names it: its builtin tag, from the internal slots it has.
+func (vm *VM) builtinToStringTag(o value.Value) string {
+	ref := o.Ref()
+	var tag uint8
+	if cell := vm.objInternal(ref); cell != 0 {
+		tag = vm.mem.Cell(mem.Ref(cell)).Tag
+	}
+	switch {
+	case tag == value.TagElements || tag == value.TagArrayDict:
+		return "[object Array]"
+	case tag == value.TagArguments:
+		return "[object Arguments]"
+	case o.IsFunction():
+		return "[object Function]"
+	case vm.hasErrorData(ref):
+		return "[object Error]"
+	case tag == value.TagDate:
+		return "[object Date]"
+	case tag == value.TagRegExp:
+		return "[object RegExp]"
+	case tag == value.TagPrimitive:
+		prim, _ := vm.boxedPrimitive(ref)
+		switch {
+		case prim.IsBool():
+			return "[object Boolean]"
+		case prim.IsNumber():
+			return "[object Number]"
+		case prim.IsString():
+			return "[object String]"
+		}
+	}
+	return "[object Object]"
+}
+
 // IsArrayBufferView is ArrayBuffer.isView(v) (V8's Value::IsArrayBufferView).
 func (vm *VM) IsArrayBufferView(v value.Value) bool {
 	res, err := arrayBufferIsViewFn(vm, value.Undefined, []value.Value{v})
@@ -644,13 +760,25 @@ func (vm *VM) DescriptorFields(desc value.Value) (val, get, set value.Value, acc
 	return val, g, s, hasGet || hasSet, vm.toBoolean(w), vm.toBoolean(e), vm.toBoolean(c)
 }
 
-// ordinaryOwnNames is OwnPropertyNames of an ordinary object (no internal cell, no namespace), whose
-// [[GetOwnProperty]] is its entries: filter reads each entry's attributes, as V8's key accumulator
-// reads property details, with no descriptor made and no lazy data property's getter run. ok is false
-// for any other object, for an index key the order would sort first, and for a legacy entry.
+// ordinaryOwnNames is OwnPropertyNames of an object whose own properties are its entries (entriesOnly,
+// no namespace), or of a dense array when skipIndices leaves out its elements: filter reads each
+// entry's attributes, as V8's key accumulator reads property details, with no descriptor made and no
+// lazy data property's getter run. ok is false for any other object, for an index key the order would
+// sort first, and for a legacy entry.
 func (vm *VM) ordinaryOwnNames(ref uint32, filter PropertyFilter, skipIndices bool) (keys []value.Value, ok bool) {
-	if vm.objInternal(ref) != 0 || vm.isNamespace(ref) {
+	elems := vm.arrayElements(ref)
+	if elems == 0 && !vm.entriesOnly(ref) || vm.isNamespace(ref) {
 		return nil, false
+	}
+	if elems != 0 {
+		if !skipIndices {
+			return nil, false
+		}
+		// After its indices, an array's own string keys start with "length": writable as the array
+		// keeps it, neither enumerable nor configurable.
+		if filter&(SkipStrings|OnlyEnumerable|OnlyConfigurable) == 0 && (filter&OnlyWritable == 0 || vm.arrayLengthWritable(elems)) {
+			keys = append(keys, value.NewString(vm.lengthKey))
+		}
 	}
 	ok = true
 	var syms []value.Value
@@ -686,6 +814,24 @@ func (vm *VM) ordinaryOwnNames(ref uint32, filter PropertyFilter, skipIndices bo
 		return nil, false
 	}
 	return append(keys, syms...), true
+}
+
+// entriesOnly reports whether all of ref's own properties are its entries: an ordinary object, or one
+// whose internal cell, as a Date's, a Map's or a RegExp's, adds no own property of its own.
+func (vm *VM) entriesOnly(ref uint32) bool {
+	cell := vm.objInternal(ref)
+	if cell == 0 {
+		return true
+	}
+	switch vm.mem.Cell(mem.Ref(cell)).Tag {
+	case value.TagDate, value.TagRegExp, value.TagMapTable, value.TagSetTable, value.TagWeakMapTable,
+		value.TagWeakSetTable, value.TagPromise, value.TagArrayBuffer, value.TagDataView:
+		return true
+	case value.TagPrimitive:
+		_, str := vm.boxedStringUnitLen(ref)
+		return !str
+	}
+	return false
 }
 
 // isIndexName reports whether name is an array index: the canonical string of an integer below 2^32-1.

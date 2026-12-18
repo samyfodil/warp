@@ -2078,9 +2078,12 @@ func (vm *VM) addErrorData(this value.Value) error {
 
 // hasErrorData reports whether objRef has the [[ErrorData]] internal slot (an Error instance).
 func (vm *VM) hasErrorData(objRef uint32) bool {
-	k, err := vm.internPropKey(errorDataKey)
-	if err != nil {
-		return false
+	k := vm.mem.ReadUint32(mem.HdrErrorDataKey)
+	if k == 0 {
+		var err error
+		if k, err = vm.internPropKey(errorDataKey); err != nil {
+			return false
+		}
 	}
 	_, ok := vm.privateEntry(objRef, k)
 	return ok

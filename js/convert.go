@@ -334,6 +334,15 @@ func (r *Runtime) view(raw value.Value) Value {
 	return Value{r: r, v: raw}
 }
 
+// DateValue is V8's Date::ValueOf: the Date v's time value, NaN for an invalid date. ok is false for
+// anything else.
+func (v Value) DateValue() (ms float64, ok bool) {
+	if v.r == nil || v.r.faultErr != nil {
+		return 0, false
+	}
+	return v.r.dateMs(v.val())
+}
+
 // dateMs reports a Date's time value (NaN for an invalid date).
 func (r *Runtime) dateMs(raw value.Value) (float64, bool) {
 	if !raw.IsObjectLike() {
