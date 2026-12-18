@@ -1,6 +1,10 @@
 package goutil
 
-import "github.com/samyfodil/warp/js"
+import (
+	"unsafe"
+
+	"github.com/samyfodil/warp/js"
+)
 
 // A port of one of node's lib files runs each of its functions in the frame node's has (Frames),
 // moved to each operation that can throw or run JavaScript, at the operation's line and column in
@@ -53,14 +57,40 @@ type Lib struct {
 	// no body AddBody noted: EventEmitter.prototype's methods, for one.
 	Body func(fn js.Value) js.Func
 
-	keys   map[string]js.Value
-	props  map[string]js.PropKey
-	bodies *[]js.Func
+	keys     map[string]js.Value
+	props    map[string]js.PropKey
+	bodies   *[]js.Func
+	literals map[*Literal]*js.ObjectTemplate
+	objProto js.Value
+	free     []*Run // the Runs of calls that have returned, for the next calls
+	pc       [256]propSlot
+	kc       [256]keySlot
+}
+
+// A keySlot is a slot of Lib.Key's cache in front of keys, as a propSlot is of props.
+type keySlot struct {
+	name string
+	v    js.Value
+}
+
+// A propSlot is a slot of Lib.Prop's cache in front of props: the names a port passes are its
+// constants, each found at its slot by its bytes' address with no hashing; a slot holding another
+// name, or none, sends the lookup to the map.
+type propSlot struct {
+	name string
+	key  js.PropKey
+}
+
+func propSlotOf(name string) int {
+	h := uintptr(unsafe.Pointer(unsafe.StringData(name))) + uintptr(len(name))
+	h ^= h >> 7
+	h ^= h >> 13
+	return int(h & 255)
 }
 
 // NewLib returns a port's Lib in r.
 func NewLib(r *js.Runtime) *Lib {
-	return &Lib{R: r, keys: map[string]js.Value{}, props: map[string]js.PropKey{}, bodies: bodiesOf(r)}
+	return &Lib{R: r, keys: map[string]js.Value{}, props: map[string]js.PropKey{}, bodies: bodiesOf(r), literals: map[*Literal]*js.ObjectTemplate{}}
 }
 
 // Text is the JS string s, made for its use; making one fails only on a full arena, which the next
@@ -72,7 +102,12 @@ func (l *Lib) Text(s string) js.Value {
 
 // Key is the constant string s, interned once: a property name or a literal of node's.
 func (l *Lib) Key(s string) js.Value {
+	slot := &l.kc[propSlotOf(s)]
+	if slot.name == s && s != "" {
+		return slot.v
+	}
 	if v, ok := l.keys[s]; ok {
+		*slot = keySlot{name: s, v: v}
 		return v
 	}
 	v, err := l.R.Key(s)
@@ -81,12 +116,18 @@ func (l *Lib) Key(s string) js.Value {
 	}
 	v = v.Keep()
 	l.keys[s] = v
+	*slot = keySlot{name: s, v: v}
 	return v
 }
 
 // Prop is the property name with its inline cache.
 func (l *Lib) Prop(name string) (js.PropKey, bool) {
+	s := &l.pc[propSlotOf(name)]
+	if s.name == name && name != "" {
+		return s.key, true
+	}
 	if k, ok := l.props[name]; ok {
+		*s = propSlot{name: name, key: k}
 		return k, true
 	}
 	k, err := l.R.PropKey(name)
@@ -94,6 +135,7 @@ func (l *Lib) Prop(name string) (js.PropKey, bool) {
 		return js.PropKey{}, false
 	}
 	l.props[name] = k
+	*s = propSlot{name: name, key: k}
 	return k, true
 }
 
@@ -109,6 +151,11 @@ func (l *Lib) Get(o js.Value, key string) (js.Value, error) {
 
 // Set is strict-mode o[key] = v.
 func (l *Lib) Set(o js.Value, key string, v js.Value) error {
+	if o.IsObject() {
+		if k, ok := l.Prop(key); ok {
+			return o.SetProp(k, v)
+		}
+	}
 	return Set(l.R, o, l.Key(key), v)
 }
 
@@ -156,8 +203,24 @@ func (l *Lib) Closure(t **js.FunctionTemplate, name string, length int, fn js.Fu
 	return (*t).New(data)
 }
 
-// Scope is a closure's scope object, keys and values in pairs.
+// Scope is a closure's scope object, or an object literal: keys and values in pairs, born with them
+// all as V8 makes a literal.
 func (l *Lib) Scope(kv ...any) (js.Value, error) {
+	var kb [8]js.PropKey
+	var vb [8]js.Value
+	keys, values := kb[:0], vb[:0]
+	for i := 0; i < len(kv); i += 2 {
+		k, ok := l.Prop(kv[i].(string))
+		if !ok {
+			return l.defineScope(kv)
+		}
+		keys, values = append(keys, k), append(values, kv[i+1].(js.Value))
+	}
+	return l.R.NewObjectWith(js.Value{}, keys, values)
+}
+
+// defineScope is Scope one property at a time.
+func (l *Lib) defineScope(kv []any) (js.Value, error) {
 	o, err := l.R.NewObject()
 	if err != nil {
 		return js.Value{}, err
@@ -172,19 +235,87 @@ func (l *Lib) Scope(kv ...any) (js.Value, error) {
 
 // In runs body as the function name of the file whose frames f are, called on this, at line:col;
 // callee is the function, the zero Value when not known.
+// The Run is the Lib's for the call: body must not keep it past its return.
 func (l *Lib) In(f *Frames, name string, line, col int, this, callee js.Value, body func(x *Run) js.Value) (out js.Value, err error) {
-	x := &Run{L: l, F: f, Name: name}
+	x := l.newRun(f, name)
 	err = f.Method(name, line, col, this, callee, func() error {
 		out = body(x)
 		return x.Err
 	})
+	*x = Run{}
+	l.free = append(l.free, x)
 	return out, err
+}
+
+// newRun is a Run of the function name, one a returned call left when there is one: a call made
+// one would otherwise be the Go garbage of every call.
+func (l *Lib) newRun(f *Frames, name string) *Run {
+	n := len(l.free)
+	if n == 0 {
+		return &Run{L: l, F: f, Name: name}
+	}
+	x := l.free[n-1]
+	l.free = l.free[:n-1]
+	x.L, x.F, x.Name = l, f, name
+	return x
 }
 
 // Scoped is the variable key of a closure's scope.
 func Scoped(scope js.Value, key string) js.Value {
 	v, _ := scope.Get(key)
 	return v
+}
+
+// Var is the variable key of a closure's scope, found through the name's inline cache.
+func (l *Lib) Var(scope js.Value, key string) js.Value {
+	k, ok := l.Prop(key)
+	if !ok {
+		return Scoped(scope, key)
+	}
+	v, _ := scope.GetProp(k)
+	return v
+}
+
+// A Literal is the keys of one of node's object literals, in its order (NewLiteral). Lib.New makes
+// its objects born with them, copies of one boilerplate, as V8 makes a literal's.
+type Literal struct{ keys []string }
+
+// NewLiteral is the literal of keys.
+func NewLiteral(keys ...string) *Literal { return &Literal{keys: keys} }
+
+// New is the object literal lit holding values, one per key in its order.
+func (l *Lib) New(lit *Literal, values ...js.Value) (js.Value, error) {
+	t, err := l.template(lit)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return t.NewInstanceWith(l.objProto, values...)
+}
+
+// template is lit's object template in l's Runtime.
+func (l *Lib) template(lit *Literal) (*js.ObjectTemplate, error) {
+	if t, ok := l.literals[lit]; ok {
+		return t, nil
+	}
+	if l.objProto.IsUndefined() {
+		o, err := l.R.NewObject()
+		if err != nil {
+			return nil, err
+		}
+		p, err := o.Prototype()
+		if err != nil {
+			return nil, err
+		}
+		l.objProto = p.Keep()
+	}
+	t := l.R.NewObjectTemplate()
+	for _, k := range lit.keys {
+		if err := t.Set(l.Key(k), js.Value{}); err != nil {
+			return nil, err
+		}
+	}
+	l.literals[lit] = t
+	return t, nil
 }
 
 // Run is one call of a function of a port, in its frame. Each operation moves the frame to its
@@ -268,7 +399,7 @@ func (x *Run) CallFn(line, col int, fn, o js.Value, expr string, args ...js.Valu
 		body = x.L.Body(fn)
 	}
 	if body != nil {
-		return x.Do(line, col, func() (js.Value, error) { return body(js.FunctionCall{This: o, Arguments: args}) })
+		return x.Do(line, col, func() (js.Value, error) { return x.L.R.CallFunc(body, o, args...) })
 	}
 	return x.Call(line, col, fn, o, expr, args...)
 }
@@ -300,6 +431,16 @@ func (x *Run) Object(kv ...any) js.Value {
 		return js.Value{}
 	}
 	v, err := x.L.Scope(kv...)
+	x.Err = err
+	return v
+}
+
+// New is the object literal lit holding values, one per key in its order.
+func (x *Run) New(lit *Literal, values ...js.Value) js.Value {
+	if x.Err != nil {
+		return js.Value{}
+	}
+	v, err := x.L.New(lit, values...)
 	x.Err = err
 	return v
 }
