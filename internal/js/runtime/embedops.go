@@ -469,6 +469,38 @@ func (vm *VM) ForOfMoving(v value.Value, atIter, atNext, atClose uint32, fn func
 // a normal completion, so a throw from its return() propagates.
 var ErrBreak = errors.New("break")
 
+// ForIn is for (const key in v) fn(key): the statement's snapshot of the enumerable string keys of v
+// and its prototype chain (enumKeys), each visited only if still there when it comes up
+// (forInAlive). ErrBreak from fn ends the loop; another error ends it and is returned.
+func (vm *VM) ForIn(v value.Value, fn func(key value.Value) error) error {
+	keys, err := vm.enumKeys(v)
+	if err != nil {
+		return err
+	}
+	defer vm.releaseRoots(vm.holdRoots(keys, v))
+	n, _ := vm.ArrayLength(keys)
+	for i := uint32(0); i < n; i++ {
+		if err := vm.poll(); err != nil {
+			return err
+		}
+		key := vm.arrayElementAt(keys.Ref(), vm.arrayElements(keys.Ref()), i)
+		alive, err := vm.forInAlive(key, v)
+		if err != nil {
+			return err
+		}
+		if alive != value.True {
+			continue
+		}
+		if err := fn(key); err != nil {
+			if errors.Is(err, ErrBreak) {
+				return nil
+			}
+			return err
+		}
+	}
+	return nil
+}
+
 // moveHostFrameTo is MoveHostFrame for a site that is not zero.
 func (vm *VM) moveHostFrameTo(site uint32) {
 	if site != 0 {

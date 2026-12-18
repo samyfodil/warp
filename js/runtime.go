@@ -3138,6 +3138,29 @@ func (r *Runtime) Iterate(v Value) ([]Value, error) {
 // nil otherwise.
 var BreakLoop = jsruntime.ErrBreak
 
+// ForIn runs fn on each key `for (const key in v)` visits, in its order: the enumerable string keys
+// of v and of its prototype chain (V8's Object::GetPropertyNames with its defaults), taken first, each
+// visited only if v still has it when it comes up, as the statement does. BreakLoop from fn ends the
+// loop; another error ends it and is returned.
+func (r *Runtime) ForIn(v Value, fn func(key Value) error) error {
+	if r.faultErr != nil {
+		return r.faultErr
+	}
+	x, err := r.raw(v)
+	if err != nil {
+		return err
+	}
+	return r.opErr(func() error {
+		return r.vm.ForIn(x, func(key value.Value) error {
+			k, err := r.wrap(key)
+			if err != nil {
+				return err
+			}
+			return fn(k)
+		})
+	})
+}
+
 // ForOf runs fn on each value an iterable yields, one after another as `for (const x of v)` does;
 // an error from fn stops the loop and closes the iterator.
 func (r *Runtime) ForOf(v Value, fn func(item Value) error) error {
