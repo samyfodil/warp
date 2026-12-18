@@ -2313,6 +2313,9 @@ func (vm *VM) strictEquals(a, b value.Value) bool {
 // StrictEquals is a === b.
 func (vm *VM) StrictEquals(a, b value.Value) bool { return vm.strictEquals(a, b) }
 
+// AbstractEquals is IsLooselyEqual(a, b), the == operator.
+func (vm *VM) AbstractEquals(a, b value.Value) (bool, error) { return vm.abstractEquals(a, b) }
+
 // abstractEquals implements JS `==`: same kind defers to ===; null and undefined equal only each
 // other; a boolean operand is ToNumber-coerced and re-compared; a number/string mix compares as numbers.
 func (vm *VM) abstractEquals(a, b value.Value) (bool, error) {

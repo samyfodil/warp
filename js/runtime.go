@@ -3071,6 +3071,30 @@ func (r *Runtime) InstanceOf(v, ctor Value) (bool, error) {
 	return ok, r.convertErr(err)
 }
 
+// Equals is `a == b`, the abstract equality of the == operator (V8's Value::Equals): an object
+// compared with a primitive is converted by ToPrimitive, which may run its valueOf or toString, and a
+// throw from one of them is returned as its *Exception.
+func (r *Runtime) Equals(a, b Value) (bool, error) {
+	if r.faultErr != nil {
+		return false, r.faultErr
+	}
+	x, err := r.raw(a)
+	if err != nil {
+		return false, err
+	}
+	y, err := r.raw(b)
+	if err != nil {
+		return false, err
+	}
+	var eq bool
+	_, err = r.op(func() (value.Value, error) {
+		var err error
+		eq, err = r.vm.AbstractEquals(x, y)
+		return value.Undefined, err
+	})
+	return eq, err
+}
+
 // ToPrimitive is ToPrimitive(v) with no hint, the conversion the + and == operators apply: a
 // primitive is returned as it is; an object's Symbol.toPrimitive is called with "default", else its
 // valueOf then its toString. A throw from one of them is returned as its *Exception. It is V8's
