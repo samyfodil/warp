@@ -37,6 +37,8 @@ type internalUtil struct {
 
 	namedSites map[namedKey]namedSite // the frames of a function named after another (promisify, createClassWrapper)
 
+	cmp *comparisons // internal/util/comparisons, once loaded
+
 	// lazily, as node makes them
 	signals, cwdURL, structuredStack, internalGlobal, crossRealm, domException, uv js.Value
 	cwd                                                                            string
@@ -75,7 +77,7 @@ type utilSites struct {
 	lazyDOMException, lazyDOMExceptionPlain                                   js.FrameSite
 	regexpExec, regexpReplace, regexpSplit, weakReference                     js.FrameSite
 	assertCrypto, assertTypeScript, coverage                                  js.FrameSite
-	normalizeEncoding, slowCases                                              js.FrameSite
+	normalizeEncoding, slowCases, isError                                     js.FrameSite
 	slowCasesLower                                                            [10]js.FrameSite // by enc.length
 }
 
@@ -112,6 +114,7 @@ func newUtilSites(r *js.Runtime) utilSites {
 		assertCrypto:  at("assertCrypto", 199, 11), assertTypeScript: at("assertTypeScript", 204, 11),
 		coverage:          at("setupCoverageHooks", 771, 53),
 		normalizeEncoding: at("normalizeEncoding", 215, 10), slowCases: at("slowCases", 219, 15),
+		isError: at("isError", 94, 32),
 		slowCasesLower: [10]js.FrameSite{
 			3: at("slowCases", 229, 7), 4: at("slowCases", 223, 13), 5: at("slowCases", 238, 13),
 			6: at("slowCases", 248, 13), 7: at("slowCases", 254, 7), 8: at("slowCases", 259, 7),

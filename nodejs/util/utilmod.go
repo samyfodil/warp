@@ -52,6 +52,8 @@ type utilMod struct {
 	styleTextFn, inheritsFn, extendFn, callbackifyFn, onRejectedFn js.Value
 	errnoFn, hostPortFn, sysNameFn, sysMessageFn, parseEnvFn       js.Value
 	getCallSitesFn, isDeepFn, toUSVFn                              js.Value
+
+	deepSites *[2]js.FrameSite // isDeepStrictEqual's call and its call of comparisons', once made
 }
 
 func (m *utilMod) site(name string, line, col int) js.FrameSite {
@@ -1186,7 +1188,10 @@ func (m *utilMod) reconstructCallSite(callSite js.Value) (js.Value, error) {
 // first use.
 func (m *utilMod) isDeepStrictEqual(c js.FunctionCall) (js.Value, error) {
 	const name = "isDeepStrictEqual"
-	return m.u.inV(m.site(name, 446, 27), c.This, m.isDeepFn, func() (js.Value, error) {
+	if m.deepSites == nil {
+		m.deepSites = &[2]js.FrameSite{m.site(name, 446, 27), m.site(name, 449, 12)}
+	}
+	return m.u.inV(m.deepSites[0], c.This, m.isDeepFn, func() (js.Value, error) {
 		if m.deepEqual.IsUndefined() {
 			mod, err := builtin.Require(m.r, "internal/util/comparisons")
 			if err != nil {
@@ -1199,9 +1204,13 @@ func (m *utilMod) isDeepStrictEqual(c js.FunctionCall) (js.Value, error) {
 			}
 			m.deepEqual = f.Keep()
 		}
-		m.at(name, 449, 12)
+		m.r.MoveFrame(m.deepSites[1])
 		if !m.deepEqual.IsFunction() {
 			return js.Value{}, m.r.ThrowTypeError("internalDeepEqual is not a function")
+		}
+		if cmp := m.u.cmp; cmp != nil && m.deepEqual.SameAs(cmp.exports[kStrict]) {
+			eq, err := cmp.deepEqual(kStrict, js.Value{}, c.Argument(0), c.Argument(1))
+			return m.r.Bool(eq), err
 		}
 		return m.call(m.deepEqual, c.Argument(0), c.Argument(1))
 	})

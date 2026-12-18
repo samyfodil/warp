@@ -1,0 +1,425 @@
+1 1 TTT TTT
+0 -0 TFF TFF
+NaN NaN TTT TTT
+1 "1" TFF TFF
+" 1 " 1 TFF TFF
+null undefined TFF TFF
+null null TTT TTT
+undefined 0 FFF FFF
+true 1 TFF TFF
+1n 1 TFF TFF
+1n 1n TTT TTT
+sym sym TTT TTT
+Symbol Symbol FFF FFF
+"" 0 TFF TFF
+{} null FFF FFF
+[] "" FFF FFF
+Number(1) 1 FFF FFF
+[1] "1" FFF FFF
+fn fn TTT TTT
+fn other FFF FFF
+{} {} TTT TTT
+{a:1} {a:1} TTT TTT
+{a:1} {a:"1"} TFF TFF
+order TTT TTT
+{a:1} {a:1,b:2} FFF FFT
+{a:undefined} {} FFT FFF
+null proto TFT TFT
+A {} TFT TFT
+A A TTT TTT
+A B TFT TFT
+hidden a TTT TTT
+hidden a both TTT TTT
+sym sym TTT TTT
+sym none TFT TFF
+sym values TFF TFF
+sym hidden TTT TTT
+sym hidden one TFT TFF
+two syms TFT TFF
+nested TTT TTT
+nested differ FFF FFF
+nested partial FFT FFF
+arguments FFF FFF
+tag TTT TTT
+tag differ FFF FFF
+[1,2,3] same TTT TTT
+[1,2] [1,2,3] FFF FFT
+holes undefined FFF FFT
+holes holes TTT TTT
+holes moved FFF FFF
+array object FFF FFF
+array prop FFT FFF
+array sym TFT TFF
+partial order FFT FFF
+partial out of order FFF FFF
+partial sparse FFT FFF
+partial sparse a FFT FFF
+objects in arrays TTT TTT
+partial objects in arrays FFT FFF
+proxy array TTT TTT
+loose array TFF TFF
+u8 u8 TTT TTT
+u8 differ FFF FFF
+u8 i8 FFF FFF
+f32 NaN FTT FTT
+f64 -0 TFF TFF
+f32 partial FFT FFF
+u8 partial FFT FFF
+u16 partial FFT FFF
+Buffer u8 TFT TFT
+Buffer Buffer TTT TTT
+u8 prop FFT FFF
+DataView TTT TTT
+DataView differ FFF FFF
+ab ab TTT TTT
+ab differ FFF FFF
+ab sab FFF FFF
+sab sab TTT TTT
+ab partial FFT FFF
+u8 view offset TTT TTT
+date date TTT TTT
+date differ FFF FFF
+invalid dates FFF FFF
+date prop FFT FFF
+date {} FFF FFF
+re re TTT TTT
+re flags FFF FFF
+re source FFF FFF
+re lastIndex FFF FFF
+re prop FFT FFF
+error error TTT TTT
+error message FFF FFF
+TypeError Error FFF FFF
+cause FFT FFF
+cause both TTT TTT
+cause differ FFF FFF
+aggregate TTT TTT
+aggregate differ FFF FFF
+error prop FFT FFF
+error empty message FFT FFF
+error {} FFF FFF
+error-like TTT TTT
+Number Number TTT TTT
+Number NaN TTT TTT
+Number -0 FFF FFF
+String String TTT TTT
+String differ FFF FFF
+Boolean FFF FFF
+BigInt TTT TTT
+Symbol same TTT TTT
+Symbol differ FFF FFF
+Number String FFF FFF
+Number {} FFF FFF
+Number prop FFT FFF
+String index TTT TTT
+set same TTT TTT
+set loose TFF TFF
+set objects TTT TTT
+set objects two TTT TTT
+set size FFF FFT
+set null undefined TFF TFF
+set NaN TTT TTT
+set partial FFT FFF
+set partial objects FFT FFF
+set mixed TTT TTT
+set loose mixed TFF TFF
+set loose symbol FFF FFF
+set loose NaN string FFF FFF
+set prop FFT FFF
+map same TTT TTT
+map loose key TFF TFF
+map loose value TFF TFF
+map object keys TTT TTT
+map swapped TTT TTT
+map value differ FFF FFF
+map size FFF FFT
+map partial FFT FFF
+map partial objects FFT FFF
+map undefined value FFF FFF
+map loose null TFF TFF
+map mixed TTT TTT
+WeakMap FFF FFF
+WeakMap same TTT TTT
+WeakSet FFF FFF
+URL URL TTT TTT
+URL differ FFF FFF
+URL {} FFF FFF
+url-like TTT TTT
+KeyObject TTT TTT
+KeyObject differ FFF FFF
+Map {} FFF FFF
+Set Map FFF FFF
+cycle TTT TTT
+mutual TTT TTT
+mutual differ FFF FFF
+array cycle TTT TTT
+deep cycle TTT TTT
+set cycle TTT TTT
+getters 0 T a.x, b.x, a.y, b.y
+getters 1 T a.x, b.x, a.y, b.y
+getters 2 T a.x, b.x, a.y, b.y
+proxy object 0 T a get Symbol(Symbol.toStringTag), b get Symbol(Symbol.toStringTag), b ownKeys, b gopd x, a gopd x, a ownKeys, a gopd x, a get x, b get x
+proxy object 1 T a getPrototypeOf, b getPrototypeOf, a get Symbol(Symbol.toStringTag), b get Symbol(Symbol.toStringTag), b ownKeys, b gopd x, a gopd x, a ownKeys, a gopd x, a ownKeys, a gopd Symbol(s), b gopd Symbol(s), b ownKeys, a get x, b get x, a get Symbol(s), b get Symbol(s)
+proxy object 2 T a get Symbol(Symbol.toStringTag), b get Symbol(Symbol.toStringTag), b ownKeys, b gopd x, a gopd x, b ownKeys, b gopd Symbol(s), a gopd Symbol(s), a get x, b get x, a get Symbol(s), b get Symbol(s)
+proxy array 0 T a get Symbol(Symbol.toStringTag), b get Symbol(Symbol.toStringTag), a get length, b get length, b ownKeys, b gopd length, a ownKeys, a gopd length, b get length, b get size, a get length, a get 0, b get 0, a get 0, b get 0, a get length, a get 1, b get 1, a get 1, b get 1, a get length
+proxy array 1 T a getPrototypeOf, b getPrototypeOf, a get Symbol(Symbol.toStringTag), b get Symbol(Symbol.toStringTag), a get length, b get length, b ownKeys, b gopd length, a ownKeys, a gopd length, b get length, b get size, a get length, a get 0, b get 0, a get 0, b get 0, a get length, a get 1, b get 1, a get 1, b get 1, a get length
+proxy array 2 T a get Symbol(Symbol.toStringTag), b get Symbol(Symbol.toStringTag), a get length, b get length, b ownKeys, b gopd length, b get length, b get size, b get length, b get 0, a get 0, a get 0, b get 0, b get length, b get 1, a get 1, a get 1, b get 1, b get length
+proxy differ 0 F a get Symbol(Symbol.toStringTag), b get Symbol(Symbol.toStringTag), b ownKeys, b gopd x, a gopd x, a ownKeys, a gopd x, a get x, b get x
+proxy differ 1 F a getPrototypeOf, b getPrototypeOf, a get Symbol(Symbol.toStringTag), b get Symbol(Symbol.toStringTag), b ownKeys, b gopd x, a gopd x, a ownKeys, a gopd x, a ownKeys, b ownKeys, a get x, b get x
+proxy differ 2 F a get Symbol(Symbol.toStringTag), b get Symbol(Symbol.toStringTag), b ownKeys, b gopd x, a gopd x, b ownKeys, a get x, b get x
+proxy error 0 T a get Symbol(Symbol.toStringTag), b get Symbol(Symbol.toStringTag), b ownKeys, b gopd stack, b gopd message, a ownKeys, a gopd stack, a gopd message
+proxy error 1 T a getPrototypeOf, b getPrototypeOf, a get Symbol(Symbol.toStringTag), b get Symbol(Symbol.toStringTag), b ownKeys, b gopd stack, b gopd message, a ownKeys, a gopd stack, a gopd message, a ownKeys, b ownKeys
+proxy error 2 T a get Symbol(Symbol.toStringTag), b get Symbol(Symbol.toStringTag), b ownKeys, b gopd stack, b gopd message, b ownKeys
+map prims 0 T a.size, b.size, b.size, b[Symbol.iterator], a.get(1), a.get(2)
+map prims 1 T a.size, b.size, b.size, b[Symbol.iterator], a.get(1), a.get(2)
+map prims 2 T a.size, b.size, b.size, b[Symbol.iterator], a.get(1), a.get(2)
+map loose 0 T a.size, b.size, b.size, b[Symbol.iterator], a.get(1), a.has(1), a[Symbol.iterator], b.has(1), b.get(1)
+map loose 1 F a.size, b.size, b.size, b[Symbol.iterator], a.get(1), a.has(1)
+map loose 2 F a.size, b.size, b.size, b[Symbol.iterator], a.get(1), a.has(1)
+map objects 0 T a.size, b.size, b.size, b[Symbol.iterator], a.size, a[Symbol.iterator], b.get(obj), b.get(obj)
+map objects 1 T a.size, b.size, b.size, b[Symbol.iterator], a.size, a.size, a[Symbol.iterator], b.get(obj), b.get(obj)
+map objects 2 T a.size, b.size, b.size, b[Symbol.iterator], a.size, a.size, a[Symbol.iterator], b.get(obj), b.get(obj)
+map one object 0 T a.size, b.size, b.size, b[Symbol.iterator], a.size, a.entries
+map one object 1 T a.size, b.size, b.size, b[Symbol.iterator], a.size, a.entries
+map one object 2 T a.size, b.size, b.size, b[Symbol.iterator], a.size, a.entries
+map partial 0 F a.size, b.size
+map partial 1 F a.size, b.size
+map partial 2 T a.size, b.size, a.size, b.size, b.size, b[Symbol.iterator], a.size, a.size, a[Symbol.iterator], a.size, b.get(obj)
+set prims 0 T a.size, b.size, b.size, b[Symbol.iterator], a.has(2), a.has(1)
+set prims 1 T a.size, b.size, b.size, b[Symbol.iterator], a.has(2), a.has(1)
+set prims 2 T a.size, b.size, b.size, b[Symbol.iterator], a.has(2), a.has(1)
+set loose 0 T a.size, b.size, b.size, b[Symbol.iterator], a.has(1), a.size, a.has(2), a[Symbol.iterator], b.has(1), b.has(2)
+set loose 1 F a.size, b.size, b.size, b[Symbol.iterator], a.has(1)
+set loose 2 F a.size, b.size, b.size, b[Symbol.iterator], a.has(1)
+set objects 0 T a.size, b.size, b.size, b[Symbol.iterator], a.has(obj), a.size, a.has(obj), a[Symbol.iterator], b.has(obj), b.has(obj)
+set objects 1 T a.size, b.size, b.size, b[Symbol.iterator], a.has(obj), a.size, a.has(obj), a.size, a[Symbol.iterator]
+set objects 2 T a.size, b.size, b.size, b[Symbol.iterator], a.has(obj), a.size, a.has(obj), a.size, a[Symbol.iterator]
+set one object 0 T a.size, b.size, b.size, b[Symbol.iterator], a.has(obj), a.size, a.values
+set one object 1 T a.size, b.size, b.size, b[Symbol.iterator], a.has(obj), a.size, a.values
+set one object 2 T a.size, b.size, b.size, b[Symbol.iterator], a.has(obj), a.size, a.values
+set partial 0 F a.size, b.size
+set partial 1 F a.size, b.size
+set partial 2 T a.size, b.size, a.size, b.size, b.size, b[Symbol.iterator], a.has(obj), a.size, a.size, a[Symbol.iterator], b.has(1), a.size, b.has(obj)
+toStringTag 0 T a toStringTag, b toStringTag
+toStringTag 1 T a toStringTag, b toStringTag, a toStringTag, b toStringTag
+toStringTag 2 T a toStringTag, b toStringTag, a toStringTag, b toStringTag
+typed array 0 T a.byteLength, b.byteLength, a.buffer, a.byteOffset, a.byteLength, b.buffer, b.byteOffset, b.byteLength
+typed array 1 T a.byteLength, b.byteLength, a.buffer, a.byteOffset, a.byteLength, b.buffer, b.byteOffset, b.byteLength
+typed array 2 T a.byteLength, b.byteLength, a.byteLength, b.byteLength, a.buffer, a.byteOffset, a.byteLength, b.buffer, b.byteOffset, b.byteLength
+url-like 0 T a.href, a.protocol, b.href, b.protocol, a.href, b.href, a.href, b.href, a.protocol, b.protocol
+url-like 1 T a.href, a.protocol, b.href, b.protocol, a.href, b.href, a.href, b.href, a.protocol, b.protocol
+url-like 2 T a.href, a.protocol, b.href, b.protocol, a.href, b.href, a.href, b.href, a.protocol, b.protocol
+regexp 0 T a.source, b.source, a.flags, b.flags
+regexp 1 T a.source, b.source, a.flags, b.flags
+regexp 2 T a.source, b.source, a.flags, b.flags
+getter 0 T
+   record | get x | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | get x | objEquiv (node:internal/util/comparisons:774:36) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+getter 1 T
+   record | get x | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | get x | objEquiv (node:internal/util/comparisons:774:36) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+getter 2 T
+   record | get x | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | get x | objEquiv (node:internal/util/comparisons:774:36) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+getter deep 0 T
+   record | get x | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:231:12) | objEquiv (node:internal/util/comparisons:785:12) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:229:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:231:12) | objEquiv (node:internal/util/comparisons:785:12) | keyCheck (node:internal/util/comparisons:447:22) | innerDeepEqual (node:internal/util/comparisons:229:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | get x | objEquiv (node:internal/util/comparisons:774:36) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:231:12) | objEquiv (node:internal/util/comparisons:785:12) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:229:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:231:12) | objEquiv (node:internal/util/comparisons:785:12) | keyCheck (node:internal/util/comparisons:447:22) | innerDeepEqual (node:internal/util/comparisons:229:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+getter deep 1 T
+   record | get x | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:231:12) | objEquiv (node:internal/util/comparisons:785:12) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:229:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:231:12) | objEquiv (node:internal/util/comparisons:785:12) | keyCheck (node:internal/util/comparisons:447:22) | innerDeepEqual (node:internal/util/comparisons:229:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | get x | objEquiv (node:internal/util/comparisons:774:36) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:231:12) | objEquiv (node:internal/util/comparisons:785:12) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:229:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:231:12) | objEquiv (node:internal/util/comparisons:785:12) | keyCheck (node:internal/util/comparisons:447:22) | innerDeepEqual (node:internal/util/comparisons:229:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+getter deep 2 T
+   record | get x | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:231:12) | partialArrayEquiv (node:internal/util/comparisons:739:13) | objEquiv (node:internal/util/comparisons:782:14) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:229:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:231:12) | partialArrayEquiv (node:internal/util/comparisons:739:13) | objEquiv (node:internal/util/comparisons:782:14) | keyCheck (node:internal/util/comparisons:447:22) | innerDeepEqual (node:internal/util/comparisons:229:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | get x | objEquiv (node:internal/util/comparisons:774:36) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:231:12) | partialArrayEquiv (node:internal/util/comparisons:739:13) | objEquiv (node:internal/util/comparisons:782:14) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:229:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:231:12) | partialArrayEquiv (node:internal/util/comparisons:739:13) | objEquiv (node:internal/util/comparisons:782:14) | keyCheck (node:internal/util/comparisons:447:22) | innerDeepEqual (node:internal/util/comparisons:229:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+throws 0 threw boom at get x | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+throws 1 threw boom at get x | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+throws 2 threw boom at get x | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+throws deep 0 threw boom at get x | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:231:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:447:22) | innerDeepEqual (node:internal/util/comparisons:231:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+throws deep 1 threw boom at get x | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:231:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:447:22) | innerDeepEqual (node:internal/util/comparisons:231:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+throws deep 2 threw boom at get x | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:467:17) | innerDeepEqual (node:internal/util/comparisons:231:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:447:22) | innerDeepEqual (node:internal/util/comparisons:231:12) | objEquiv (node:internal/util/comparisons:774:12) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+map 0 T
+   record | [Symbol.iterator] | mapEquiv (node:internal/util/comparisons:673:39) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | RMap.get | mapEquiv (node:internal/util/comparisons:687:23) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | [Symbol.iterator] | mapObjectEquivalence (node:internal/util/comparisons:654:39) | mapEquiv (node:internal/util/comparisons:705:12) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | RMap.has | mapObjectEquivalence (node:internal/util/comparisons:661:19) | mapEquiv (node:internal/util/comparisons:705:12) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | RMap.get | mapObjectEquivalence (node:internal/util/comparisons:662:42) | mapEquiv (node:internal/util/comparisons:705:12) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | RMap.get | mapHasEqualEntry (node:internal/util/comparisons:614:33) | mapObjectEquivalence (node:internal/util/comparisons:656:12) | mapEquiv (node:internal/util/comparisons:705:12) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+map 1 T
+   record | [Symbol.iterator] | mapEquiv (node:internal/util/comparisons:673:39) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | RMap.get | mapEquiv (node:internal/util/comparisons:687:23) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | [Symbol.iterator] | mapObjectEquivalence (node:internal/util/comparisons:654:39) | mapEquiv (node:internal/util/comparisons:705:12) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | RMap.get | mapHasEqualEntry (node:internal/util/comparisons:614:33) | mapObjectEquivalence (node:internal/util/comparisons:656:12) | mapEquiv (node:internal/util/comparisons:705:12) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+map 2 T
+   record | [Symbol.iterator] | mapEquiv (node:internal/util/comparisons:673:39) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | RMap.get | mapEquiv (node:internal/util/comparisons:687:23) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | [Symbol.iterator] | partialObjectMapEquiv (node:internal/util/comparisons:625:39) | mapObjectEquivalence (node:internal/util/comparisons:652:12) | mapEquiv (node:internal/util/comparisons:705:12) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | RMap.get | mapHasEqualEntry (node:internal/util/comparisons:614:33) | partialObjectMapEquiv (node:internal/util/comparisons:629:9) | mapObjectEquivalence (node:internal/util/comparisons:652:12) | mapEquiv (node:internal/util/comparisons:705:12) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+map one 0 T
+   record | [Symbol.iterator] | mapEquiv (node:internal/util/comparisons:673:39) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+map one 1 T
+   record | [Symbol.iterator] | mapEquiv (node:internal/util/comparisons:673:39) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+map one 2 T
+   record | [Symbol.iterator] | mapEquiv (node:internal/util/comparisons:673:39) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+set 0 T
+   record | [Symbol.iterator] | setEquiv (node:internal/util/comparisons:581:21) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | RSet.has | setEquiv (node:internal/util/comparisons:582:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | RSet.has | setEquiv (node:internal/util/comparisons:582:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | [Symbol.iterator] | setObjectEquiv (node:internal/util/comparisons:562:21) | setEquiv (node:internal/util/comparisons:602:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | RSet.has | setObjectEquiv (node:internal/util/comparisons:569:18) | setEquiv (node:internal/util/comparisons:602:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | RSet.has | setObjectEquiv (node:internal/util/comparisons:565:14) | setEquiv (node:internal/util/comparisons:602:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+set 1 T
+   record | [Symbol.iterator] | setEquiv (node:internal/util/comparisons:581:21) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | RSet.has | setEquiv (node:internal/util/comparisons:582:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | RSet.has | setEquiv (node:internal/util/comparisons:582:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | [Symbol.iterator] | setObjectEquiv (node:internal/util/comparisons:562:21) | setEquiv (node:internal/util/comparisons:602:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | RSet.has | setObjectEquiv (node:internal/util/comparisons:565:14) | setEquiv (node:internal/util/comparisons:602:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+set 2 T
+   record | [Symbol.iterator] | setEquiv (node:internal/util/comparisons:581:21) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | RSet.has | setEquiv (node:internal/util/comparisons:582:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | RSet.has | setEquiv (node:internal/util/comparisons:582:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | [Symbol.iterator] | partialObjectSetEquiv (node:internal/util/comparisons:535:21) | setObjectEquiv (node:internal/util/comparisons:559:12) | setEquiv (node:internal/util/comparisons:602:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | RSet.has | partialObjectSetEquiv (node:internal/util/comparisons:537:12) | setObjectEquiv (node:internal/util/comparisons:559:12) | setEquiv (node:internal/util/comparisons:602:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | RSet.has | partialObjectSetEquiv (node:internal/util/comparisons:537:12) | setObjectEquiv (node:internal/util/comparisons:559:12) | setEquiv (node:internal/util/comparisons:602:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+set one 0 T
+   record | [Symbol.iterator] | setEquiv (node:internal/util/comparisons:581:21) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | RSet.has | setEquiv (node:internal/util/comparisons:582:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | RSet.values | setEquiv (node:internal/util/comparisons:590:35) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+set one 1 T
+   record | [Symbol.iterator] | setEquiv (node:internal/util/comparisons:581:21) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | RSet.has | setEquiv (node:internal/util/comparisons:582:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | RSet.values | setEquiv (node:internal/util/comparisons:590:35) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+set one 2 T
+   record | [Symbol.iterator] | setEquiv (node:internal/util/comparisons:581:21) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | RSet.has | setEquiv (node:internal/util/comparisons:582:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | RSet.values | setEquiv (node:internal/util/comparisons:590:35) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+set loose 0 T
+   record | [Symbol.iterator] | setEquiv (node:internal/util/comparisons:581:21) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | RSet.has | setEquiv (node:internal/util/comparisons:582:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | RSet.values | setEquiv (node:internal/util/comparisons:590:35) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+set loose 1 F
+   record | [Symbol.iterator] | setEquiv (node:internal/util/comparisons:581:21) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | RSet.has | setEquiv (node:internal/util/comparisons:582:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+set loose 2 F
+   record | [Symbol.iterator] | setEquiv (node:internal/util/comparisons:581:21) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | RSet.has | setEquiv (node:internal/util/comparisons:582:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+proxy 0 T
+   record | Object.ownKeys | keys | keyCheck (node:internal/util/comparisons:359:13) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | Object.getOwnPropertyDescriptor | keys | keyCheck (node:internal/util/comparisons:359:13) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | Object.getOwnPropertyDescriptor | Proxy.propertyIsEnumerable | keyCheck (node:internal/util/comparisons:365:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | Object.ownKeys | keys | keyCheck (node:internal/util/comparisons:385:33) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | Object.getOwnPropertyDescriptor | keys | keyCheck (node:internal/util/comparisons:385:33) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+proxy 1 T
+   record | Object.getPrototypeOf | getPrototypeOf | innerDeepEqual (node:internal/util/comparisons:194:30) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | Object.getPrototypeOf | getPrototypeOf | innerDeepEqual (node:internal/util/comparisons:194:61) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | Object.ownKeys | keys | keyCheck (node:internal/util/comparisons:359:13) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | Object.getOwnPropertyDescriptor | keys | keyCheck (node:internal/util/comparisons:359:13) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | Object.getOwnPropertyDescriptor | Proxy.propertyIsEnumerable | keyCheck (node:internal/util/comparisons:365:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | Object.ownKeys | keys | keyCheck (node:internal/util/comparisons:385:33) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | Object.getOwnPropertyDescriptor | keys | keyCheck (node:internal/util/comparisons:385:33) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | Object.ownKeys | getOwnPropertySymbols | keyCheck (node:internal/util/comparisons:390:27) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | Object.ownKeys | getOwnPropertySymbols | keyCheck (node:internal/util/comparisons:410:29) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+proxy 2 T
+   record | Object.ownKeys | keys | keyCheck (node:internal/util/comparisons:359:13) | innerDeepEqual (node:internal/util/comparisons:231:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | Object.getOwnPropertyDescriptor | keys | keyCheck (node:internal/util/comparisons:359:13) | innerDeepEqual (node:internal/util/comparisons:231:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | Object.getOwnPropertyDescriptor | Proxy.propertyIsEnumerable | keyCheck (node:internal/util/comparisons:365:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | Object.ownKeys | getOwnPropertySymbols | keyCheck (node:internal/util/comparisons:374:26) | innerDeepEqual (node:internal/util/comparisons:231:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+error 0 T
+   record | Error.get [as x] | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:341:10) | isDeepEqual (node:internal/util/comparisons:812:12)
+error 1 T
+   record | Error.get [as x] | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:341:10) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+error 2 T
+   record | Error.get [as x] | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:341:10) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+error message 0 T
+   record | Error.get | isEnumerableOrIdentical (node:internal/util/comparisons:164:26) | innerDeepEqual (node:internal/util/comparisons:294:10) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | Error.get | isEnumerableOrIdentical (node:internal/util/comparisons:164:38) | innerDeepEqual (node:internal/util/comparisons:294:10) | isDeepEqual (node:internal/util/comparisons:812:12)
+error message 1 T
+   record | Error.get | isEnumerableOrIdentical (node:internal/util/comparisons:164:26) | innerDeepEqual (node:internal/util/comparisons:294:10) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | Error.get | isEnumerableOrIdentical (node:internal/util/comparisons:164:38) | innerDeepEqual (node:internal/util/comparisons:294:10) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+error message 2 T
+   record | Error.get | isEnumerableOrIdentical (node:internal/util/comparisons:163:34) | innerDeepEqual (node:internal/util/comparisons:294:10) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | Error.get | isEnumerableOrIdentical (node:internal/util/comparisons:163:85) | innerDeepEqual (node:internal/util/comparisons:294:10) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | Error.get | isEnumerableOrIdentical (node:internal/util/comparisons:164:26) | innerDeepEqual (node:internal/util/comparisons:294:10) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | Error.get | isEnumerableOrIdentical (node:internal/util/comparisons:164:38) | innerDeepEqual (node:internal/util/comparisons:294:10) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+sparse 0 T
+   record | get x | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:447:22) | innerDeepEqual (node:internal/util/comparisons:231:12) | sparseArrayEquiv (node:internal/util/comparisons:763:29) | objEquiv (node:internal/util/comparisons:794:16) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:229:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+sparse 1 T
+   record | get x | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:447:22) | innerDeepEqual (node:internal/util/comparisons:231:12) | sparseArrayEquiv (node:internal/util/comparisons:763:29) | objEquiv (node:internal/util/comparisons:794:16) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:229:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+sparse 2 T
+   record | get x | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:447:22) | innerDeepEqual (node:internal/util/comparisons:231:12) | partialSparseArrayEquiv (node:internal/util/comparisons:720:13) | partialArrayEquiv (node:internal/util/comparisons:736:14) | objEquiv (node:internal/util/comparisons:782:14) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:229:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+partial array 0 F
+partial array 1 F
+partial array 2 T
+   record | get x | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:447:22) | innerDeepEqual (node:internal/util/comparisons:231:12) | partialArrayEquiv (node:internal/util/comparisons:739:13) | objEquiv (node:internal/util/comparisons:782:14) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:229:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+partial sparse 0 F
+partial sparse 1 F
+partial sparse 2 T
+   record | get x | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:447:22) | innerDeepEqual (node:internal/util/comparisons:231:12) | partialSparseArrayEquiv (node:internal/util/comparisons:720:13) | partialArrayEquiv (node:internal/util/comparisons:736:14) | objEquiv (node:internal/util/comparisons:782:14) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:229:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+key object 0 T
+   record | SecretKeyObject.get [as z] | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:341:10) | isDeepEqual (node:internal/util/comparisons:812:12)
+key object 1 T
+   record | SecretKeyObject.get [as z] | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:341:10) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+key object 2 T
+   record | SecretKeyObject.get [as z] | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:341:10) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+map entry getters 0 T
+   record | get 0 | mapEquiv (node:internal/util/comparisons:673:19) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | get 0 | mapEquiv (node:internal/util/comparisons:673:19) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | get 0 | mapObjectEquivalence (node:internal/util/comparisons:654:19) | mapEquiv (node:internal/util/comparisons:705:12) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | get 0 | mapObjectEquivalence (node:internal/util/comparisons:654:19) | mapEquiv (node:internal/util/comparisons:705:12) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+map entry getters 1 T
+   record | get 0 | mapEquiv (node:internal/util/comparisons:673:19) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | get 0 | mapEquiv (node:internal/util/comparisons:673:19) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | get 0 | mapObjectEquivalence (node:internal/util/comparisons:654:19) | mapEquiv (node:internal/util/comparisons:705:12) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | get 0 | mapObjectEquivalence (node:internal/util/comparisons:654:19) | mapEquiv (node:internal/util/comparisons:705:12) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+map entry getters 2 T
+   record | get 0 | mapEquiv (node:internal/util/comparisons:673:19) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | get 0 | mapEquiv (node:internal/util/comparisons:673:19) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | get 0 | partialObjectMapEquiv (node:internal/util/comparisons:625:19) | mapObjectEquivalence (node:internal/util/comparisons:652:12) | mapEquiv (node:internal/util/comparisons:705:12) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | get 0 | partialObjectMapEquiv (node:internal/util/comparisons:625:19) | mapObjectEquivalence (node:internal/util/comparisons:652:12) | mapEquiv (node:internal/util/comparisons:705:12) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+map undefined entry 0 threw Cannot destructure property '0' of '.for' as it is undefined. at mapEquiv (node:internal/util/comparisons:673:19) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+map undefined entry 1 threw Cannot destructure property '0' of '.for' as it is undefined. at mapEquiv (node:internal/util/comparisons:673:19) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+map undefined entry 2 threw Cannot destructure property '0' of '.for' as it is undefined. at mapEquiv (node:internal/util/comparisons:673:19) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+map entries value 0 threw Cannot destructure property '0' of 'a.entries(...).next(...).value' as it is undefined. at mapEquiv (node:internal/util/comparisons:677:22) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+map entries value 1 threw Cannot destructure property '0' of 'a.entries(...).next(...).value' as it is undefined. at mapEquiv (node:internal/util/comparisons:677:22) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+map entries value 2 threw Cannot destructure property '0' of 'a.entries(...).next(...).value' as it is undefined. at mapEquiv (node:internal/util/comparisons:677:22) | objEquiv (node:internal/util/comparisons:802:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:278:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+isError 0 T
+   record | Object.getPrototypeOf | [Symbol.hasInstance] | isError (node:internal/util:94:32) | innerDeepEqual (node:internal/util/comparisons:290:14) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | Object.getPrototypeOf | [Symbol.hasInstance] | innerDeepEqual (node:internal/util/comparisons:317:19) | isDeepEqual (node:internal/util/comparisons:812:12)
+isError 1 T
+   record | Object.getPrototypeOf | getPrototypeOf | innerDeepEqual (node:internal/util/comparisons:194:30) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | Object.getPrototypeOf | getPrototypeOf | innerDeepEqual (node:internal/util/comparisons:194:61) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | Object.getPrototypeOf | [Symbol.hasInstance] | isError (node:internal/util:94:32) | innerDeepEqual (node:internal/util/comparisons:290:14) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | Object.getPrototypeOf | [Symbol.hasInstance] | innerDeepEqual (node:internal/util/comparisons:317:19) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+isError 2 T
+   record | Object.getPrototypeOf | [Symbol.hasInstance] | isError (node:internal/util:94:32) | innerDeepEqual (node:internal/util/comparisons:290:14) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | Object.getPrototypeOf | [Symbol.hasInstance] | innerDeepEqual (node:internal/util/comparisons:317:19) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+size valueOf 0 F
+size valueOf 1 F
+size valueOf 2 T
+   record | Object.valueOf | innerDeepEqual (node:internal/util/comparisons:269:69) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | Object.valueOf | innerDeepEqual (node:internal/util/comparisons:269:69) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | Object.valueOf | partialObjectSetEquiv (node:internal/util/comparisons:540:16) | setObjectEquiv (node:internal/util/comparisons:559:12) | setEquiv (node:internal/util/comparisons:602:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+length valueOf 0 T
+   record | Object.valueOf | objEquiv (node:internal/util/comparisons:784:23) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:229:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | Object.valueOf | objEquiv (node:internal/util/comparisons:784:23) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:229:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+length valueOf 1 T
+   record | Object.valueOf | objEquiv (node:internal/util/comparisons:784:23) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:229:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | Object.valueOf | objEquiv (node:internal/util/comparisons:784:23) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:229:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+length valueOf 2 T
+   record | Object.valueOf | partialArrayEquiv (node:internal/util/comparisons:733:21) | objEquiv (node:internal/util/comparisons:782:14) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:229:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+   record | Object.valueOf | partialArrayEquiv (node:internal/util/comparisons:733:21) | objEquiv (node:internal/util/comparisons:782:14) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:229:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+enumerable symbols 0 T
+enumerable symbols 1 T
+   record | Object.getOwnPropertyDescriptor | Proxy.propertyIsEnumerable | node:internal/util/comparisons:345:46 | Array.filter | getEnumerables (node:internal/util/comparisons:345:10) | keyCheck (node:internal/util/comparisons:406:13) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+enumerable symbols 2 T
+   record | Object.getOwnPropertyDescriptor | Proxy.propertyIsEnumerable | keyCheck (node:internal/util/comparisons:377:15) | innerDeepEqual (node:internal/util/comparisons:231:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+array keys 0 T
+   record | Object.ownKeys | innerDeepEqual (node:internal/util/comparisons:224:19) | isDeepEqual (node:internal/util/comparisons:812:12)
+   record | Object.ownKeys | innerDeepEqual (node:internal/util/comparisons:226:26) | isDeepEqual (node:internal/util/comparisons:812:12)
+array keys 1 T
+   record | Object.ownKeys | innerDeepEqual (node:internal/util/comparisons:224:19) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+   record | Object.ownKeys | innerDeepEqual (node:internal/util/comparisons:226:26) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+array keys 2 T
+   record | Object.ownKeys | innerDeepEqual (node:internal/util/comparisons:224:19) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+has not a function 0 threw a.has is not a function at setEquiv (node:internal/util/comparisons:582:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepEqual (node:internal/util/comparisons:812:12)
+has not a function 1 threw a.has is not a function at setEquiv (node:internal/util/comparisons:582:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12)
+has not a function 2 threw a.has is not a function at setEquiv (node:internal/util/comparisons:582:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | isPartialStrictEqual (node:internal/util/comparisons:818:12)
+unreachable ERR_INTERNAL_ASSERTION "Unreachable code\nThis is caused by either a bug in Node.js or incorrect usage of Node.js internals.\nPlease open an issue with this stack trace at https://github.com/nodejs/node/issues\n" partialObjectSetEquiv (node:internal/util/comparisons:545:10) | setObjectEquiv (node:internal/util/comparisons:559:12) | setEquiv (node:internal/util/comparisons:602:12) | objEquiv (node:internal/util/comparisons:798:10) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:272:12) | Object.isPartialStrictEqual (node:internal/util/comparisons:818:12)
