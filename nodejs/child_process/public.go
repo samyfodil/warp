@@ -2,8 +2,8 @@ package child_process
 
 import (
 	"math"
+	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/goutil"
@@ -578,7 +578,7 @@ func (m *cpMod) onChildStdoutFn(c js.FunctionCall) (js.Value, error) {
 	return m.run(m.fp, "onChildStdout", 465, 19, c.This, js.Value{}, func(x *goutil.Run) js.Value {
 		options, chunks := m.l.Var(scope, "options"), m.l.Var(scope, "stdout")
 		if goutil.IsNumber(x.Get(465, 19, options, "maxBuffer"), math.Inf(1)) {
-			x.Prim(466, 9, m.push, chunks, chunk)
+			x.Push(466, 9, chunks, chunk)
 			return js.Value{}
 		}
 		encoding := x.Get(469, 37, x.Get(469, 30, m.l.Var(scope, "child"), "stdout"), "readableEncoding")
@@ -586,7 +586,7 @@ func (m *cpMod) onChildStdoutFn(c js.FunctionCall) (js.Value, error) {
 		total := x.Add(475, 17, m.l.Var(scope, "stdoutLen"), length)
 		x.Fail(m.l.Set(scope, "stdoutLen", total))
 		if !x.Gt(477, 21, total, x.Get(477, 31, options, "maxBuffer")) {
-			x.Prim(484, 9, m.push, chunks, chunk)
+			x.Push(484, 9, chunks, chunk)
 			return js.Value{}
 		}
 		truncated := x.Sub(478, 48, x.Get(478, 38, options, "maxBuffer"), x.Sub(478, 61, total, length))
@@ -600,7 +600,7 @@ func (m *cpMod) onChildStdoutFn(c js.FunctionCall) (js.Value, error) {
 				})
 			})
 		}
-		x.Prim(479, 9, m.push, chunks, part)
+		x.Push(479, 9, chunks, part)
 		x.Fail(m.l.Set(scope, "ex", m.newCode(x, 481, 14, "ERR_CHILD_PROCESS_STDIO_MAXBUFFER", x.Str("stdout"))))
 		m.execKill(x, 482, 9, scope)
 		return js.Value{}
@@ -613,7 +613,7 @@ func (m *cpMod) onChildStderrFn(c js.FunctionCall) (js.Value, error) {
 	return m.run(m.fp, "onChildStderr", 495, 19, c.This, js.Value{}, func(x *goutil.Run) js.Value {
 		options, chunks := m.l.Var(scope, "options"), m.l.Var(scope, "stderr")
 		if goutil.IsNumber(x.Get(495, 19, options, "maxBuffer"), math.Inf(1)) {
-			x.Prim(496, 9, m.push, chunks, chunk)
+			x.Push(496, 9, chunks, chunk)
 			return js.Value{}
 		}
 		encoding := x.Get(499, 37, x.Get(499, 30, m.l.Var(scope, "child"), "stderr"), "readableEncoding")
@@ -621,11 +621,11 @@ func (m *cpMod) onChildStderrFn(c js.FunctionCall) (js.Value, error) {
 		total := x.Add(503, 17, m.l.Var(scope, "stderrLen"), length)
 		x.Fail(m.l.Set(scope, "stderrLen", total))
 		if !x.Gt(505, 21, total, x.Get(505, 31, options, "maxBuffer")) {
-			x.Prim(513, 9, m.push, chunks, chunk)
+			x.Push(513, 9, chunks, chunk)
 			return js.Value{}
 		}
 		truncated := x.Sub(506, 48, x.Get(506, 38, options, "maxBuffer"), x.Sub(506, 61, total, length))
-		x.Prim(507, 9, m.push, chunks, x.Invoke(508, 34, chunk, "slice", "chunk.slice", x.Number(0), truncated))
+		x.Push(507, 9, chunks, x.Invoke(508, 34, chunk, "slice", "chunk.slice", x.Number(0), truncated))
 		x.Fail(m.l.Set(scope, "ex", m.newCode(x, 510, 14, "ERR_CHILD_PROCESS_STDIO_MAXBUFFER", x.Str("stderr"))))
 		m.execKill(x, 511, 9, scope)
 		return js.Value{}
@@ -799,7 +799,7 @@ func (m *cpMod) envPairs(y *goutil.Run, env js.Value) js.Value {
 	}
 	y.At(667, 21)
 	y.Fail(m.r.ForIn(env, func(key js.Value) error {
-		y.Prim(668, 5, m.push, keys, key)
+		y.Push(668, 5, keys, key)
 		y.At(667, 21)
 		return y.Err
 	}))
@@ -815,7 +815,7 @@ func (m *cpMod) envPairs(y *goutil.Run, env js.Value) js.Value {
 				continue
 			}
 			seen[upper] = true
-			y.Prim(675, 15, m.push, keys, key)
+			y.Push(675, 15, keys, key)
 		}
 	}
 	pairs := y.Array()
@@ -826,15 +826,42 @@ func (m *cpMod) envPairs(y *goutil.Run, env js.Value) js.Value {
 	y.At(688, 21)
 	y.Fail(m.r.ForOfAt(keys, js.ForOfSites{Iterator: site, Next: site}, func(key js.Value) error {
 		value := y.GetK(689, 22, env, key)
-		if y.Err == nil && !value.IsUndefined() {
+		if y.Err != nil || value.IsUndefined() {
+			return y.Err
+		}
+		units, err := key.AppendUnits(m.units[:0])
+		if err != nil {
+			return err
+		}
+		units = append(units, '=')
+		eq := len(units)
+		if value.IsString() {
+			if units, err = value.AppendUnits(units); err != nil {
+				return err
+			}
+		}
+		m.units = units[:0]
+		if slices.Contains(units[:eq-1], 0) || slices.Contains(units[eq:], 0) {
 			name := y.Text("options.env['" + key.String() + "']")
 			m.nullCheck(y, 691, 7, key, name)
 			m.nullCheck(y, 692, 7, value, name)
-			s := y.ToStr(693, 46, value)
-			if y.Err == nil {
-				y.Prim(693, 7, m.push, pairs, y.Text(key.String()+"="+s.String()))
-			}
+			return y.Err
 		}
+		if !value.IsString() {
+			s := y.ToStr(693, 46, value)
+			if y.Err != nil {
+				return y.Err
+			}
+			if units, err = s.AppendUnits(units[:eq]); err != nil {
+				return err
+			}
+			m.units = units[:0]
+		}
+		pair, err := m.r.StringFromUnits(units)
+		if err != nil {
+			return err
+		}
+		y.Push(693, 7, pairs, pair)
 		return y.Err
 	}))
 	return pairs
@@ -1085,21 +1112,33 @@ func (m *cpMod) execSyncFn(c js.FunctionCall) (js.Value, error) {
 }
 
 // nullCheck is validateArgumentNullCheck(arg, propName) at line:col: a string arg must hold no NUL.
+// One that passes runs nothing a program sees, so only a failing one takes the frame.
 func (m *cpMod) nullCheck(x *goutil.Run, line, col int, arg, propName js.Value) {
-	m.sub(x, line, col, "validateArgumentNullCheck", 964, 34, func(y *goutil.Run) js.Value {
-		if arg.IsString() && strings.Contains(arg.String(), "\x00") {
-			m.throwCode(y, 965, 11, "ERR_INVALID_ARG_VALUE", propName, arg, y.Str("must be a string without null bytes"))
-		}
-		return js.Value{}
+	if x.Err != nil || !m.hasNUL(arg) {
+		return
+	}
+	m.sub(x, line, col, "validateArgumentNullCheck", 965, 11, func(y *goutil.Run) js.Value {
+		return m.throwCode(y, 965, 11, "ERR_INVALID_ARG_VALUE", propName, arg, y.Str("must be a string without null bytes"))
 	})
+}
+
+// hasNUL reports whether v is a string with a NUL in it.
+func (m *cpMod) hasNUL(v js.Value) bool {
+	if !v.IsString() {
+		return false
+	}
+	units, err := v.AppendUnits(m.units[:0])
+	m.units = units[:0]
+	return err == nil && slices.Contains(units, 0)
 }
 
 // nullChecks is validateArgumentsNullCheck(args, propName) at line:col.
 func (m *cpMod) nullChecks(x *goutil.Run, line, col int, args js.Value, propName string) {
 	m.sub(x, line, col, "validateArgumentsNullCheck", 971, 21, func(y *goutil.Run) js.Value {
 		for i := 0; below(y, 971, 21, 28, i, args); i++ {
-			arg := y.GetK(972, 35, args, index(y, i))
-			m.nullCheck(y, 972, 5, arg, y.Text(propName+"["+strconv.Itoa(i)+"]"))
+			if arg := y.GetK(972, 35, args, index(y, i)); m.hasNUL(arg) {
+				m.nullCheck(y, 972, 5, arg, y.Text(propName+"["+strconv.Itoa(i)+"]"))
+			}
 		}
 		return js.Value{}
 	})

@@ -53,7 +53,7 @@ type cpMod struct {
 	pipeSocket, pipeIPC, ownerSymbol            js.Value
 	convertToValidSignal, spawnSyncBinding      js.Value
 	kStateSymbol, cpChannel, proc               js.Value
-	isArray, push, reduce, slice, nop           js.Value
+	isArray, reduce, slice, nop                 js.Value
 	reflectApply, reflectGet, uint8Array        js.Value
 	symbolDispose                               js.Value
 	kChannelHandle, kIsUsedAsStdio              js.Value
@@ -93,6 +93,7 @@ type cpMod struct {
 	splice, unshift, objectAssign, hasOwn, regExpExec     js.Value
 	stringSlice, toUpperCase, promiseWithResolvers        js.Value
 	pubFn                                                 map[string]js.Value
+	units                                                 []uint16
 	promisifiedT, promisifyCbT, onNewListenerT            *js.FunctionTemplate
 	onRemoveListenerT, delayedKillT, onStdoutT, onStderrT *js.FunctionTemplate
 	exithandlerT, errorhandlerT, spawnTimeoutT            *js.FunctionTemplate

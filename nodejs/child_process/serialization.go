@@ -83,7 +83,7 @@ func (m *cpMod) makeSerialization() error {
 		dst  *js.Value
 		name string
 	}{
-		{&m.push, "ArrayPrototypePush"}, {&m.jsonParse, "JSONParse"}, {&m.jsonStringify, "JSONStringify"},
+		{&m.jsonParse, "JSONParse"}, {&m.jsonStringify, "JSONStringify"},
 		{&m.split, "StringPrototypeSplit"}, {&m.subarray, "TypedArrayPrototypeSubarray"}, {&m.reflectGet, "ReflectGet"},
 	} {
 		v, err := p.Get(e.name)
@@ -521,7 +521,7 @@ func (m *cpMod) advancedStep(x *goutil.Run, g js.Value, start bool) (js.Value, b
 			parts := x.Array(x.GetK(66, 58, x.GetK(66, 50, channel, m.kMessageBuffer), x.Number(0)), readData)
 			x.SetK(66, 34, list, x.Number(0), x.CallFn(66, 43, concat, m.buffer, "Buffer.concat", parts))
 		} else {
-			x.Prim(68, 7, m.push, x.GetK(68, 33, channel, m.kMessageBuffer), readData)
+			x.Push(68, 7, x.GetK(68, 33, channel, m.kMessageBuffer), readData)
 		}
 		size := x.GetK(70, 12, channel, m.kMessageBufferSize)
 		x.SetK(70, 33, channel, m.kMessageBufferSize, x.Add(70, 33, size, x.Get(70, 45, readData, "length")))

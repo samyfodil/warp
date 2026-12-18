@@ -123,7 +123,7 @@ func (m *cpMod) makeInternal() error {
 		dst  *js.Value
 		name string
 	}{
-		{&m.isArray, "ArrayIsArray"}, {&m.push, "ArrayPrototypePush"}, {&m.reduce, "ArrayPrototypeReduce"},
+		{&m.isArray, "ArrayIsArray"}, {&m.reduce, "ArrayPrototypeReduce"},
 		{&m.slice, "ArrayPrototypeSlice"}, {&m.nop, "FunctionPrototype"},
 		{&m.reflectApply, "ReflectApply"}, {&m.uint8Array, "Uint8Array"}, {&m.symbolDispose, "SymbolDispose"},
 	} {
@@ -433,11 +433,11 @@ func (m *cpMod) spawnFn(c js.FunctionCall) (js.Value, error) {
 				m.validate(x, 379, 7, util.ValidateArray, x.Get(379, 29, options, "envPairs"), x.Str("options.envPairs"))
 			}
 			pairs := x.Get(381, 32, options, "envPairs")
-			x.Prim(381, 5, m.push, pairs, x.Text("NODE_CHANNEL_FD="+x.ToStr(381, 42, ipcFd).String()))
+			x.Push(381, 5, pairs, x.Text("NODE_CHANNEL_FD="+x.ToStr(381, 42, ipcFd).String()))
 			pairs = x.Get(382, 32, options, "envPairs")
 			mode := x.ToStr(383, 24, serialization)
 			if x.Err == nil {
-				x.Prim(382, 5, m.push, pairs, x.Text("NODE_CHANNEL_SERIALIZATION_MODE="+mode.String()))
+				x.Push(382, 5, pairs, x.Text("NODE_CHANNEL_SERIALIZATION_MODE="+mode.String()))
 			}
 		}
 		m.validate(x, 386, 3, util.ValidateString, x.Get(386, 26, options, "file"), x.Str("options.file"))
@@ -527,7 +527,7 @@ func (m *cpMod) spawnFn(c js.FunctionCall) (js.Value, error) {
 			if !x.Get(474, 33, x.GetK(474, 29, stdio, index(x, i)), "socket").IsUndefined() {
 				sock = x.Get(474, 72, x.GetK(474, 68, stdio, index(x, i)), "socket")
 			}
-			x.Prim(473, 5, m.push, list, sock)
+			x.Push(473, 5, list, sock)
 		}
 		if x.Err == nil && !ipc.IsUndefined() {
 			x.Do(477, 26, func() (js.Value, error) { return m.setupChannel(this, ipc, serialization) })
@@ -650,9 +650,9 @@ func (m *cpMod) stdioStringToArray(x *goutil.Run, stdio, channel js.Value) js.Va
 	options := x.Array()
 	switch {
 	case goutil.Is(stdio, "ignore"), goutil.Is(stdio, "overlapped"), goutil.Is(stdio, "pipe"):
-		x.Prim(244, 18, m.push, options, stdio, stdio, stdio)
+		x.Push(244, 18, options, stdio, stdio, stdio)
 	case goutil.Is(stdio, "inherit"):
-		x.Prim(245, 21, m.push, options, x.Number(0), x.Number(1), x.Number(2))
+		x.Push(245, 21, options, x.Number(0), x.Number(1), x.Number(2))
 	default:
 		e := m.newCode(x, 247, 13, "ERR_INVALID_ARG_VALUE", x.Str("stdio"), stdio)
 		if x.Err == nil {
@@ -661,7 +661,7 @@ func (m *cpMod) stdioStringToArray(x *goutil.Run, stdio, channel js.Value) js.Va
 		return js.Value{}
 	}
 	if channel.ToBoolean() {
-		x.Prim(250, 17, m.push, options, channel)
+		x.Push(250, 17, options, channel)
 	}
 	return options
 }
@@ -699,7 +699,7 @@ func (m *cpMod) getValidStdioBody(x *goutil.Run, stdio, sync js.Value) js.Value 
 		return js.Value{}
 	}
 	for x.Err == nil && x.Lt(999, 23, x.Get(999, 16, stdio, "length"), x.Number(3)) {
-		x.Prim(999, 28, m.push, stdio, js.Value{})
+		x.Push(999, 28, stdio, js.Value{})
 	}
 	if x.Err != nil {
 		return js.Value{}
@@ -767,7 +767,7 @@ func (m *cpMod) stdioReducerFn(c js.FunctionCall) (js.Value, error) {
 		}
 		switch {
 		case goutil.Is(stdio, "ignore"):
-			x.Prim(1015, 7, m.push, acc, x.New(ignoreLit, x.Str("ignore")))
+			x.Push(1015, 7, acc, x.New(ignoreLit, x.Str("ignore")))
 		case goutil.Is(stdio, "pipe"), goutil.Is(stdio, "overlapped"), stdio.IsNumber() && num(stdio) < 0:
 			typ := x.Str("pipe")
 			if goutil.Is(stdio, "overlapped") {
@@ -777,7 +777,7 @@ func (m *cpMod) stdioReducerFn(c js.FunctionCall) (js.Value, error) {
 			if !vs.sync {
 				x.Set(1025, 18, a, "handle", x.Construct(1025, 20, m.pipe, m.pipeSocket))
 			}
-			x.Prim(1027, 7, m.push, acc, a)
+			x.Push(1027, 7, acc, a)
 		case goutil.Is(stdio, "ipc"):
 			if vs.sync || !m.l.Var(c.Data, "ipc").IsUndefined() {
 				cleanup(1031, 9)
@@ -792,15 +792,15 @@ func (m *cpMod) stdioReducerFn(c js.FunctionCall) (js.Value, error) {
 			}
 			x.Fail(m.l.Set(c.Data, "ipc", ipc))
 			x.Fail(m.l.Set(c.Data, "ipcFd", iv))
-			x.Prim(1041, 7, m.push, acc, x.New(ipcLit, x.Str("pipe"), ipc, x.Bool(true)))
+			x.Push(1041, 7, acc, x.New(ipcLit, x.Str("pipe"), ipc, x.Bool(true)))
 		case goutil.Is(stdio, "inherit"):
-			x.Prim(1047, 7, m.push, acc, x.New(fdLit, x.Str("inherit"), iv))
+			x.Push(1047, 7, acc, x.New(fdLit, x.Str("inherit"), iv))
 		case stdio.IsNumber() || x.Get(1051, 58, stdio, "fd").IsNumber():
 			fd := stdio
 			if !stdio.IsNumber() {
 				fd = x.Get(1054, 55, stdio, "fd")
 			}
-			x.Prim(1052, 7, m.push, acc, x.New(fdLit, x.Str("fd"), fd))
+			x.Push(1052, 7, acc, x.New(fdLit, x.Str("fd"), fd))
 		case x.Err == nil && (m.handleWrapType(x, 1056, 16, stdio).ToBoolean() ||
 			m.handleWrapType(x, 1056, 44, x.Get(1056, 68, stdio, "handle")).ToBoolean() ||
 			m.handleWrapType(x, 1057, 16, x.Get(1057, 40, stdio, "_handle")).ToBoolean()):
@@ -813,7 +813,7 @@ func (m *cpMod) stdioReducerFn(c js.FunctionCall) (js.Value, error) {
 				handle = x.Get(1060, 64, stdio, "_handle")
 			}
 			wrapType := m.handleWrapType(x, 1064, 19, handle)
-			x.Prim(1062, 7, m.push, acc, x.New(wrapLit, x.Str("wrap"), wrapType, handle, stdio))
+			x.Push(1062, 7, acc, x.New(wrapLit, x.Str("wrap"), wrapType, handle, stdio))
 		case x.Err == nil && (stdio.IsArrayBufferView() || stdio.IsString()):
 			if !vs.sync {
 				cleanup(1070, 9)

@@ -330,7 +330,7 @@ func (m *cpMod) chEmitFn(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}
 		}
 		pending := x.GetK(954, 21, x.Get(954, 14, target, "channel"), m.kPendingMessages)
-		x.Prim(953, 5, m.push, pending, x.Array(event, message, handle))
+		x.Push(953, 5, pending, x.Array(event, message, handle))
 		return js.Value{}
 	})
 }
@@ -545,7 +545,7 @@ func (m *cpMod) sendInnerFn(c js.FunctionCall) (js.Value, error) {
 			x.Set(797+2*indexOf(typ), 22, message, "type", x.Str(typ))
 			if q := x.Get(811, 16, this, "_handleQueue"); x.Err == nil && q.ToBoolean() {
 				queue := x.Get(812, 33, this, "_handleQueue")
-				x.Prim(812, 9, m.push, queue, x.New(queueLit, callback, handle, options, x.Get(816, 28, message, "msg")))
+				x.Push(812, 9, queue, x.New(queueLit, callback, handle, options, x.Get(816, 28, message, "msg")))
 				return x.Bool(goutil.IsNumber(x.Get(818, 34, x.Get(818, 21, this, "_handleQueue"), "length"), 1))
 			}
 			obj = x.GetK(821, 29, m.handleConversion, x.Get(821, 38, message, "type"))
@@ -561,7 +561,7 @@ func (m *cpMod) sendInnerFn(c js.FunctionCall) (js.Value, error) {
 			!(message.ToBoolean() && (goutil.Is(x.Get(837, 38, message, "cmd"), "NODE_HANDLE_ACK") ||
 				goutil.Is(x.Get(838, 38, message, "cmd"), "NODE_HANDLE_NACK"))) {
 			queue := x.Get(840, 31, this, "_handleQueue")
-			x.Prim(840, 7, m.push, queue, x.New(queueLit, callback, x.Null(), options, message))
+			x.Push(840, 7, queue, x.New(queueLit, callback, x.Null(), options, message))
 			return x.Bool(goutil.IsNumber(x.Get(846, 32, x.Get(846, 19, this, "_handleQueue"), "length"), 1))
 		}
 		req := x.Construct(849, 17, m.writeWrap)

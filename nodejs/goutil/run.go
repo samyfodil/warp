@@ -590,6 +590,12 @@ func (x *Run) Prim(line, col int, fn js.Value, args ...js.Value) js.Value {
 	return x.Do(line, col, func() (js.Value, error) { return x.L.R.Call(fn, js.Value{}, args...) })
 }
 
+// Push is ArrayPrototypePush(arr, ...items) at line:col: Array.prototype.push as the realm made it,
+// with no call when arr takes the items as plain stores.
+func (x *Run) Push(line, col int, arr js.Value, items ...js.Value) {
+	x.Do(line, col, func() (js.Value, error) { return js.Value{}, arr.Push(items...) })
+}
+
 // InstanceOf is v instanceof ctor.
 func (x *Run) InstanceOf(line, col int, v, ctor js.Value) bool {
 	return x.Do(line, col, func() (js.Value, error) {
