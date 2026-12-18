@@ -49,7 +49,7 @@ func loadUtils(r *js.Runtime, module js.Value) error {
 		{&u.charLengthAt, "charLengthAt", 2, l.charLengthAtFn},
 		{&u.commonPrefix, "commonPrefix", 1, l.commonPrefixFn},
 	} {
-		v, err := l.fn(f.name, f.length, f.fn)
+		v, err := l.Function(f.name, f.length, f.fn)
 		if err := keep(f.dst, v, err); err != nil {
 			return err
 		}
@@ -58,7 +58,7 @@ func loadUtils(r *js.Runtime, module js.Value) error {
 		{"kEscape", kEscape}, {"kClearToLineBeginning", clearToLineBeginning}, {"kClearToLineEnd", clearToLineEnd},
 		{"kClearLine", clearLine}, {"kClearScreenDown", clearScreenDown},
 	} {
-		if err := l.set(u.csi, p[0], l.key(p[1])); err != nil {
+		if err := l.Set(u.csi, p[0], l.Key(p[1])); err != nil {
 			return err
 		}
 	}
@@ -85,7 +85,7 @@ func loadUtils(r *js.Runtime, module js.Value) error {
 		{"charLengthAt", u.charLengthAt}, {"charLengthLeft", u.charLengthLeft}, {"commonPrefix", u.commonPrefix},
 		{"emitKeys", u.emitKeys}, {"kSubstringSearch", u.kSubstringSearch}, {"CSI", u.csi},
 	} {
-		if err := l.define(exports, e.name, e.v); err != nil {
+		if err := l.Define(exports, e.name, e.v); err != nil {
 			return err
 		}
 	}
@@ -95,9 +95,9 @@ func loadUtils(r *js.Runtime, module js.Value) error {
 // add is a + b, the operator: two strings join lazily.
 func (l *rlLib) add(a, b js.Value) (js.Value, error) {
 	if a.IsString() && b.IsString() {
-		return l.r.Concat(a, b)
+		return l.R.Concat(a, b)
 	}
-	return goutil.Add(l.r, a, b)
+	return goutil.Add(l.R, a, b)
 }
 
 // csiFn is CSI(strings, ...args), the tag of a template whose escape starts with kEscape and [.
@@ -108,20 +108,20 @@ func (l *rlLib) csiFn(c js.FunctionCall) (ret js.Value, err error) {
 	if len(c.Arguments) > 1 {
 		args = c.Arguments[1:]
 	}
-	ret = l.key(kEscape + "[")
+	ret = l.Key(kEscape + "[")
 	return ret, u.f.Method("CSI", 20, 31, c.This, u.csi, func() error {
 		for n := 0; ; n++ {
 			u.f.At("CSI", 20, 31)
-			length, err := l.get(strs, "length")
+			length, err := l.Get(strs, "length")
 			if err != nil {
 				return err
 			}
 			u.f.At("CSI", 20, 21)
-			if more, err := l.r.LessThan(l.r.Number(float64(n)), length); err != nil || !more {
+			if more, err := l.R.LessThan(l.R.Number(float64(n)), length); err != nil || !more {
 				return err
 			}
 			u.f.At("CSI", 21, 19)
-			piece, err := goutil.Get(l.r, strs, l.r.Number(float64(n)))
+			piece, err := goutil.Get(l.R, strs, l.R.Number(float64(n)))
 			if err != nil {
 				return err
 			}
@@ -141,7 +141,7 @@ func (l *rlLib) csiFn(c js.FunctionCall) (ret js.Value, err error) {
 // wide is StringPrototypeCodePointAt(str, pos) >= kUTF16SurrogateThreshold, the primordial called at
 // the frame's place.
 func (l *rlLib) wide(str, pos js.Value) (bool, error) {
-	cp, err := l.r.Call(l.codePointAt, js.Value{}, str, pos)
+	cp, err := l.R.Call(l.codePointAt, js.Value{}, str, pos)
 	if err != nil || !cp.IsNumber() {
 		return false, err
 	}
@@ -152,11 +152,11 @@ func (l *rlLib) wide(str, pos js.Value) (bool, error) {
 // charLengthLeftFn is charLengthLeft(str, i): how many UTF-16 units the character before i takes.
 func (l *rlLib) charLengthLeftFn(c js.FunctionCall) (out js.Value, err error) {
 	n, err := l.charLengthLeftOf(c.This, c.Argument(0), c.Argument(1))
-	return l.r.Number(float64(n)), err
+	return l.R.Number(float64(n)), err
 }
 
 func (l *rlLib) charLengthLeftOf(this, str, i js.Value) (n int, err error) {
-	u, r := l.u, l.r
+	u, r := l.u, l.R
 	const name = "charLengthLeft"
 	return n, u.f.Method(name, 39, 9, this, u.charLengthLeft, func() error {
 		if le, err := r.LessThanOrEqual(i, r.Number(0)); err != nil || le {
@@ -197,15 +197,15 @@ func (l *rlLib) charLengthLeftOf(this, str, i js.Value) (n int, err error) {
 // end.
 func (l *rlLib) charLengthAtFn(c js.FunctionCall) (js.Value, error) {
 	n, err := l.charLengthAtOf(c.This, c.Argument(0), c.Argument(1))
-	return l.r.Number(float64(n)), err
+	return l.R.Number(float64(n)), err
 }
 
 func (l *rlLib) charLengthAtOf(this, str, i js.Value) (n int, err error) {
-	u, r := l.u, l.r
+	u, r := l.u, l.R
 	const name = "charLengthAt"
 	n = 1
 	return n, u.f.Method(name, 50, 11, this, u.charLengthAt, func() error {
-		length, err := l.get(str, "length")
+		length, err := l.Get(str, "length")
 		if err != nil {
 			return err
 		}
@@ -225,20 +225,20 @@ func (l *rlLib) charLengthAtOf(this, str, i js.Value) (n int, err error) {
 // commonPrefixFn is commonPrefix(strings): the longest prefix of the least and greatest of strings in
 // toSorted's order.
 func (l *rlLib) commonPrefixFn(c js.FunctionCall) (out js.Value, err error) {
-	u, r := l.u, l.r
+	u, r := l.u, l.R
 	strs := c.Argument(0)
 	const name = "commonPrefix"
 	return out, u.f.Method(name, 381, 15, c.This, u.commonPrefix, func() error {
-		length, err := l.get(strs, "length")
+		length, err := l.Get(strs, "length")
 		if err != nil {
 			return err
 		}
 		if length.IsNumber() && length.StrictEquals(r.Number(0)) {
-			out = l.key("")
+			out = l.Key("")
 			return nil
 		}
 		u.f.At(name, 384, 15)
-		if length, err = l.get(strs, "length"); err != nil {
+		if length, err = l.Get(strs, "length"); err != nil {
 			return err
 		}
 		if length.IsNumber() && length.StrictEquals(r.Number(1)) {
@@ -266,7 +266,7 @@ func (l *rlLib) commonPrefixFn(c js.FunctionCall) (out js.Value, err error) {
 		out = min
 		for i := 0; ; i++ {
 			u.f.At(name, 390, 27)
-			minLength, err := l.get(min, "length")
+			minLength, err := l.Get(min, "length")
 			if err != nil {
 				return err
 			}
@@ -348,7 +348,7 @@ const (
 )
 
 func (l *rlLib) defineEmitKeys() error {
-	r, u := l.r, l.u
+	r, u := l.R, l.u
 	f, err := r.NewScopedMethod("emitKeys", 1, l.emitKeysFn)
 	if err := keep(&u.emitKeys, f, err); err != nil {
 		return err
@@ -400,7 +400,7 @@ func (l *rlLib) defineEmitKeys() error {
 
 // emitKeysFn is emitKeys(stream): a generator suspended at its start.
 func (l *rlLib) emitKeysFn(c js.FunctionCall) (js.Value, error) {
-	r, u := l.r, l.u
+	r, u := l.R, l.u
 	g, err := r.NewObjectWithPrototype(u.emitKeysProto)
 	if err != nil {
 		return js.Value{}, err
@@ -436,7 +436,7 @@ func intField(g js.Value, i int) int {
 
 // genRequest is %GeneratorPrototype%'s next, return or throw on g with v.
 func (l *rlLib) genRequest(g js.Value, kind int, name string, v js.Value) (js.Value, error) {
-	r := l.r
+	r := l.R
 	if !g.IsObject() || g.InternalFieldCount() != gFields || !field(g, gBrand).StrictEquals(l.u.genBrand) {
 		return js.Value{}, r.ThrowTypeError("Method [Generator].prototype.%s called on incompatible receiver %s", name, r.NoSideEffectsToString(g))
 	}
@@ -526,17 +526,17 @@ func (e *emitter) addCh(v js.Value, line, col int) (err error) {
 
 // digit is ch >= '0' && ch <= '9', the comparisons at line:col1 and line:col2.
 func (e *emitter) digit(line, col1, col2 int) (bool, error) {
-	r := e.l.r
+	r := e.l.R
 	e.at(line, col1)
-	ge, err := r.GreaterThanOrEqual(e.ch, e.l.key("0"))
+	ge, err := r.GreaterThanOrEqual(e.ch, e.l.Key("0"))
 	if err != nil || !ge {
 		return false, err
 	}
 	e.at(line, col2)
-	return r.LessThanOrEqual(e.ch, e.l.key("9"))
+	return r.LessThanOrEqual(e.ch, e.l.Key("9"))
 }
 
-func (e *emitter) is(s string) bool { return e.ch.IsString() && e.ch.StrictEquals(e.l.key(s)) }
+func (e *emitter) is(s string) bool { return e.ch.IsString() && e.ch.StrictEquals(e.l.Key(s)) }
 
 // emitKeysBody runs emitKeys from the yield its generator g is suspended at, which v resumes, to its
 // next yield.
@@ -573,7 +573,7 @@ func (l *rlLib) emitKeysBody(g, v js.Value) error {
 // run goes on from the yield phase with v, the value that yield gives, to the next yield, which it
 // returns.
 func (e *emitter) run(phase int, v js.Value) (int, error) {
-	l, r := e.l, e.l.r
+	l, r := e.l, e.l.R
 	var err error
 	switch phase {
 	case yTop:
@@ -686,7 +686,7 @@ func (e *emitter) run(phase int, v js.Value) (int, error) {
 // newKey is the key object literal of each character: { sequence: null, name: undefined, ctrl:
 // false, meta: false, shift: false }.
 func (e *emitter) newKey() (js.Value, error) {
-	l, r := e.l, e.l.r
+	l, r := e.l, e.l.R
 	key, err := r.NewObject()
 	if err != nil {
 		return js.Value{}, err
@@ -700,7 +700,7 @@ func (e *emitter) newKey() (js.Value, error) {
 		name string
 		v    js.Value
 	}{{"sequence", null}, {"name", js.Value{}}, {"ctrl", f}, {"meta", f}, {"shift", f}} {
-		if err := l.define(key, p.name, p.v); err != nil {
+		if err := l.Define(key, p.name, p.v); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -731,7 +731,7 @@ func (e *emitter) oLetter() (int, error) {
 
 // bracketCmd starts the command of ESC [, at line 166.
 func (e *emitter) bracketCmd() (int, error) {
-	n, err := e.l.get(e.s, "length")
+	n, err := e.l.Get(e.s, "length")
 	if err != nil {
 		return 0, err
 	}
@@ -760,7 +760,7 @@ func (e *emitter) semicolon() (int, error) {
 
 // match takes the code and the modifier out of the command, at line 194.
 func (e *emitter) match() (int, error) {
-	l, r := e.l, e.l.r
+	l, r := e.l, e.l.R
 	cmdV, err := r.Call(l.slice, js.Value{}, e.s, r.Number(float64(e.cmdStart)))
 	if err != nil {
 		return 0, err
@@ -786,7 +786,7 @@ func (e *emitter) match() (int, error) {
 		}
 		return e.named()
 	}
-	if e.code, err = r.Concat(e.code, l.key(add)); err != nil {
+	if e.code, err = r.Concat(e.code, l.Key(add)); err != nil {
 		return 0, err
 	}
 	return e.named()
@@ -803,16 +803,16 @@ func groupDigit(s string, start, end int) int {
 
 // named parses the modifier and the code of an escape sequence, at line 215.
 func (e *emitter) named() (int, error) {
-	l, r := e.l, e.l.r
+	l, r := e.l, e.l.R
 	for _, p := range []struct {
 		name string
 		on   bool
 	}{{"ctrl", e.modifier&4 != 0}, {"meta", e.modifier&10 != 0}, {"shift", e.modifier&1 != 0}} {
-		if err := l.set(e.key, p.name, r.Bool(p.on)); err != nil {
+		if err := l.Set(e.key, p.name, r.Bool(p.on)); err != nil {
 			return 0, err
 		}
 	}
-	if err := l.set(e.key, "code", e.code); err != nil {
+	if err := l.Set(e.key, "code", e.code); err != nil {
 		return 0, err
 	}
 	code, err := e.code.ToString()
@@ -823,7 +823,7 @@ func (e *emitter) named() (int, error) {
 	if !ok {
 		k.name = "undefined"
 	}
-	if err := l.set(e.key, "name", l.key(k.name)); err != nil {
+	if err := l.Set(e.key, "name", l.Key(k.name)); err != nil {
 		return 0, err
 	}
 	for _, p := range []struct {
@@ -831,7 +831,7 @@ func (e *emitter) named() (int, error) {
 		on   bool
 	}{{"shift", k.shift}, {"ctrl", k.ctrl}} {
 		if p.on {
-			if err := l.set(e.key, p.name, r.Bool(true)); err != nil {
+			if err := l.Set(e.key, p.name, r.Bool(true)); err != nil {
 				return 0, err
 			}
 		}
@@ -841,7 +841,7 @@ func (e *emitter) named() (int, error) {
 
 // plain names a key that is no escape sequence, at line 326.
 func (e *emitter) plain() (int, error) {
-	l, r := e.l, e.l.r
+	l, r := e.l, e.l.R
 	name := ""
 	switch {
 	case e.is("\r"):
@@ -858,17 +858,17 @@ func (e *emitter) plain() (int, error) {
 		name = "space"
 	}
 	if name != "" {
-		if err := l.set(e.key, "name", l.key(name)); err != nil {
+		if err := l.Set(e.key, "name", l.Key(name)); err != nil {
 			return 0, err
 		}
-		if err := l.set(e.key, "meta", r.Bool(e.escaped)); err != nil {
+		if err := l.Set(e.key, "meta", r.Bool(e.escaped)); err != nil {
 			return 0, err
 		}
 		return e.emit()
 	}
 	if !e.escaped {
 		e.at(349, 31)
-		low, err := r.LessThanOrEqual(e.ch, l.key("\x1a"))
+		low, err := r.LessThanOrEqual(e.ch, l.Key("\x1a"))
 		if err != nil {
 			return 0, err
 		}
@@ -889,10 +889,10 @@ func (e *emitter) plain() (int, error) {
 			if err != nil {
 				return 0, err
 			}
-			if err := l.set(e.key, "name", name); err != nil {
+			if err := l.Set(e.key, "name", name); err != nil {
 				return 0, err
 			}
-			if err := l.set(e.key, "ctrl", r.Bool(true)); err != nil {
+			if err := l.Set(e.key, "ctrl", r.Bool(true)); err != nil {
 				return 0, err
 			}
 			return e.emit()
@@ -908,11 +908,11 @@ func (e *emitter) plain() (int, error) {
 		var lower js.Value
 		if e.ch.IsString() {
 			s, _ := e.ch.ToString()
-			lower = l.key(toLowerASCII(s))
+			lower = l.Key(toLowerASCII(s))
 		} else if lower, err = r.Call(l.toLowerCase, js.Value{}, e.ch); err != nil {
 			return 0, err
 		}
-		if err := l.set(e.key, "name", lower); err != nil {
+		if err := l.Set(e.key, "name", lower); err != nil {
 			return 0, err
 		}
 		e.at(358, 19)
@@ -920,26 +920,26 @@ func (e *emitter) plain() (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		if err := l.set(e.key, "shift", r.Bool(upper)); err != nil {
+		if err := l.Set(e.key, "shift", r.Bool(upper)); err != nil {
 			return 0, err
 		}
-		if err := l.set(e.key, "meta", r.Bool(e.escaped)); err != nil {
+		if err := l.Set(e.key, "meta", r.Bool(e.escaped)); err != nil {
 			return 0, err
 		}
 	} else if e.escaped {
 		e.at(362, 21)
-		length, err := l.get(e.ch, "length")
+		length, err := l.Get(e.ch, "length")
 		if err != nil {
 			return 0, err
 		}
 		name := js.Value{}
 		if !length.ToBoolean() {
-			name = l.key("escape")
+			name = l.Key("escape")
 		}
-		if err := l.set(e.key, "name", name); err != nil {
+		if err := l.Set(e.key, "name", name); err != nil {
 			return 0, err
 		}
-		if err := l.set(e.key, "meta", r.Bool(true)); err != nil {
+		if err := l.Set(e.key, "meta", r.Bool(true)); err != nil {
 			return 0, err
 		}
 	}
@@ -961,7 +961,7 @@ func (e *emitter) test(re js.Value, class byte) (bool, error) {
 		}
 		return upper || c >= 'a' && c <= 'z' || c >= '0' && c <= '9', nil
 	}
-	m, err := e.l.r.Call(e.l.exec, js.Value{}, re, e.ch)
+	m, err := e.l.R.Call(e.l.exec, js.Value{}, re, e.ch)
 	return err == nil && !m.IsNull(), err
 }
 
@@ -977,16 +977,16 @@ func toLowerASCII(s string) string {
 
 // emit emits the key, at line 366, and goes back to the loop's yield.
 func (e *emitter) emit() (int, error) {
-	l, r := e.l, e.l.r
-	if err := l.set(e.key, "sequence", e.s); err != nil {
+	l, r := e.l, e.l.R
+	if err := l.Set(e.key, "sequence", e.s); err != nil {
 		return 0, err
 	}
 	e.at(368, 11)
-	length, err := l.get(e.s, "length")
+	length, err := l.Get(e.s, "length")
 	if err != nil {
 		return 0, err
 	}
-	name, err := l.get(e.key, "name")
+	name, err := l.Get(e.key, "name")
 	if err != nil {
 		return 0, err
 	}
@@ -996,7 +996,7 @@ func (e *emitter) emit() (int, error) {
 			s = js.Value{}
 		}
 		e.at(370, 14)
-		_, err := l.invoke(e.stream, "emit", "stream.emit", l.key("keypress"), s, e.key)
+		_, err := l.Invoke(e.stream, "emit", "stream.emit", l.Key("keypress"), s, e.key)
 		return yTop, err
 	}
 	e.at(371, 16)
@@ -1005,12 +1005,12 @@ func (e *emitter) emit() (int, error) {
 		return 0, err
 	}
 	e.at(371, 41)
-	if length, err = l.get(e.s, "length"); err != nil {
+	if length, err = l.Get(e.s, "length"); err != nil {
 		return 0, err
 	}
 	if length.IsNumber() && length.StrictEquals(r.Number(float64(n))) {
 		e.at(373, 14)
-		_, err := l.invoke(e.stream, "emit", "stream.emit", l.key("keypress"), e.s, e.key)
+		_, err := l.Invoke(e.stream, "emit", "stream.emit", l.Key("keypress"), e.s, e.key)
 		return yTop, err
 	}
 	return yTop, nil

@@ -339,7 +339,7 @@ func (m *callbacksMod) csiOf(name string, line int, v js.Value, suffix string) (
 	strs, ok := m.tmpl[suffix]
 	if !ok {
 		var err error
-		if strs, err = m.r.NewArray(m.l.key(""), m.l.key(suffix)); err != nil {
+		if strs, err = m.r.NewArray(m.l.Key(""), m.l.Key(suffix)); err != nil {
 			return "", err
 		}
 		strs = strs.Keep()

@@ -47,24 +47,13 @@ type ifaceMod struct {
 
 	ctor, class, proto js.Value
 	methods            map[string]*ifaceMethod // Interface.prototype's, by their key's description
-	bodies             []js.Func               // their bodies, by the index methodIndex holds on each
 
 	onerrorT, ondataT, onendT, ontermendT, onkeypressT, onresizeT      *js.FunctionTemplate
 	closeWithoutT, closeWithT, onAbortedT, notEmptyT, widthT, sigcontT *js.FunctionTemplate
 }
 
-// methodIndex is the index in bodies of a method of Interface.prototype's (or of readline's other
-// lib files), on its function.
-var methodIndex = js.NewPrivate("readline Interface method")
-
-// addBody notes body as the Go body of fn, a method a body of readline's calls (callFn).
-func (m *ifaceMod) addBody(fn js.Value, body js.Func) error {
-	if err := fn.SetPrivate(methodIndex, m.r.Number(float64(len(m.bodies)))); err != nil {
-		return err
-	}
-	m.bodies = append(m.bodies, body)
-	return nil
-}
+// addBody notes body as the Go body of fn, a method a body of readline's calls (Run.CallFn).
+func (m *ifaceMod) addBody(fn js.Value, body js.Func) error { return goutil.AddBody(m.r, fn, body) }
 
 // ifaceMethod is a method of Interface.prototype: its function and its Go body.
 type ifaceMethod struct {
@@ -109,6 +98,7 @@ func loadInterface(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	m := &ifaceMod{r: r, l: l, f: goutil.NewFrames(r, ifaceScript), methods: map[string]*ifaceMethod{}}
+	l.Body = m.body
 	if err := m.loadPrimordials(); err != nil {
 		return err
 	}
@@ -149,7 +139,7 @@ func loadInterface(r *js.Runtime, module js.Value) error {
 		{"kTabCompleter", k.tabCompleter}, {"kTtyWrite", k.ttyWrite}, {"kWordLeft", k.wordLeft},
 		{"kWordRight", k.wordRight}, {"kWriteToOutput", k.writeToOutput},
 	} {
-		if err := l.define(exports, e.name, e.v); err != nil {
+		if err := l.Define(exports, e.name, e.v); err != nil {
 			return err
 		}
 	}
@@ -208,7 +198,7 @@ func (m *ifaceMod) loadRequires() error {
 		if err != nil {
 			return err
 		}
-		v, err := l.get(mod, q.name)
+		v, err := l.Get(mod, q.name)
 		if err := keep(q.dst, v, err); err != nil {
 			return err
 		}

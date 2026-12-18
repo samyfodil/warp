@@ -93,7 +93,7 @@ func loadReadline(r *js.Runtime, module js.Value) error {
 		case "promises":
 			v = promises
 		default:
-			if v, err = m.l.get(e.from, e.name); err != nil {
+			if v, err = m.l.Get(e.from, e.name); err != nil {
 				return err
 			}
 		}
@@ -153,11 +153,11 @@ func (p *rlMod) makeInterface() error {
 	if err != nil {
 		return err
 	}
-	promisify, err := m.l.get(internalUtil, "promisify")
+	promisify, err := m.l.Get(internalUtil, "promisify")
 	if err != nil {
 		return err
 	}
-	customKey, err := m.l.get(promisify, "custom")
+	customKey, err := m.l.Get(promisify, "custom")
 	if err != nil {
 		return err
 	}
@@ -192,7 +192,7 @@ func (p *rlMod) makeInterface() error {
 			}
 			v = p.tabComplete
 		case string:
-			if v, err = m.l.get(m.proto, key); err != nil {
+			if v, err = m.l.Get(m.proto, key); err != nil {
 				return err
 			}
 		case js.Value:
@@ -226,7 +226,7 @@ func (p *rlMod) defineAccessors(proto js.Value) error {
 	} {
 		get, err := r.NewMethod("get", 0, func(c js.FunctionCall) (js.Value, error) {
 			return p.in("get", a.line, 18, c.This, js.Value{}, func(x *run) js.Value {
-				return x.getK(a.line, 18, c.This, a.key)
+				return x.GetK(a.line, 18, c.This, a.key)
 			})
 		})
 		if err != nil {
@@ -234,7 +234,7 @@ func (p *rlMod) defineAccessors(proto js.Value) error {
 		}
 		set, err := r.NewMethod("set", 1, func(c js.FunctionCall) (js.Value, error) {
 			return p.in("set", a.setLine, a.setCol, c.This, js.Value{}, func(x *run) js.Value {
-				x.setK(a.setLine, a.setCol, c.This, a.key, c.Argument(0))
+				x.SetK(a.setLine, a.setCol, c.This, a.key, c.Argument(0))
 				return js.Value{}
 			})
 		})
@@ -259,7 +259,7 @@ func (p *rlMod) defineAccessors(proto js.Value) error {
 		{k.line, "_line", 317}, {k.historyNext, "_historyNext", 323}, {k.historyPrev, "_historyPrev", 329},
 		{k.getDisplayPos, "_getDisplayPos", 335}, {k.moveCursor, "_moveCursor", 341}, {k.ttyWrite, "_ttyWrite", 347},
 	} {
-		name, ok := p.m.l.prop(a.name)
+		name, ok := p.m.l.Prop(a.name)
 		if !ok {
 			return r.ThrowTypeError("readline: no property key %s", a.name)
 		}
@@ -270,7 +270,7 @@ func (p *rlMod) defineAccessors(proto js.Value) error {
 			}
 			this := c.Lend(c.This())
 			v, err := p.in("get", a.line, 19, this, js.Value{}, func(x *run) js.Value {
-				return x.get(a.line, 19, this, a.name)
+				return x.Get(a.line, 19, this, a.name)
 			})
 			return v.Raw(), err
 		})
@@ -287,40 +287,40 @@ func (p *rlMod) defineAccessors(proto js.Value) error {
 // construct is function Interface(input, output, completer, terminal), which new or a plain call
 // runs.
 func (p *rlMod) construct(c js.FunctionCall) (out js.Value, err error) {
-	x := &run{m: p.m, f: p.f, name: "Interface", ctor: !c.NewTarget.IsUndefined()}
+	x := p.m.newRun(p.f, "Interface", !c.NewTarget.IsUndefined())
 	body := func() error {
 		out = p.constructBody(x, c.This, c.Argument(0), c.Argument(1), c.Argument(2), c.Argument(3))
-		return x.err
+		return x.Err
 	}
-	if x.ctor {
-		return out, p.f.Construct(x.name, 102, 14, c.This, body)
+	if x.Ctor {
+		return out, p.f.Construct(x.Name, 102, 14, c.This, body)
 	}
-	return out, p.f.Method(x.name, 102, 14, c.This, p.fn, body)
+	return out, p.f.Method(x.Name, 102, 14, c.This, p.fn, body)
 }
 
 func (p *rlMod) constructBody(x *run, this, input, output, completer, terminal js.Value) js.Value {
-	if !x.instanceOf(102, 14, this, p.fn) {
-		return x.construct(103, 12, p.fn, input, output, completer, terminal)
+	if !x.InstanceOf(102, 14, this, p.fn) {
+		return x.Construct(103, 12, p.fn, input, output, completer, terminal)
 	}
 	wrapInput := false
-	if !input.IsNullish() && x.get(106, 14, input, "input").ToBoolean() && x.get(107, 20, input, "completer").IsFunction() {
-		wrapInput = !isNumber(x.get(107, 64, x.get(107, 54, input, "completer"), "length"), 2)
+	if !input.IsNullish() && x.Get(106, 14, input, "input").ToBoolean() && x.Get(107, 20, input, "completer").IsFunction() {
+		wrapInput = !goutil.IsNumber(x.Get(107, 64, x.Get(107, 54, input, "completer"), "length"), 2)
 	}
-	if x.err != nil {
+	if x.Err != nil {
 		return js.Value{}
 	}
 	if wrapInput {
-		real := x.get(108, 11, input, "completer")
-		x.set(109, 21, input, "completer", x.closure(&p.wrapInputT, "", 2, p.wrappedInput, x.object("completer", real), false))
-	} else if completer.IsFunction() && !isNumber(x.get(110, 59, completer, "length"), 2) && x.err == nil {
-		completer = x.closure(&p.wrapT, "completer", 2, p.wrapped, x.object("realCompleter", completer), false)
+		real := x.Get(108, 11, input, "completer")
+		x.Set(109, 21, input, "completer", x.Closure(&p.wrapInputT, "", 2, p.wrappedInput, x.Object("completer", real), false))
+	} else if completer.IsFunction() && !goutil.IsNumber(x.Get(110, 59, completer, "length"), 2) && x.Err == nil {
+		completer = x.Closure(&p.wrapT, "completer", 2, p.wrapped, x.Object("realCompleter", completer), false)
 	}
-	x.do(115, 3, func() (js.Value, error) {
+	x.Do(115, 3, func() (js.Value, error) {
 		return p.m.construct(js.FunctionCall{This: this, Arguments: []js.Value{input, output, completer, terminal}})
 	})
-	if is(x.get(118, 19, x.get(118, 15, p.m.process, "env"), "TERM"), "dumb") {
-		bound := x.prim(119, 22, p.bind, p.ttyWriteDumb, this)
-		x.set(119, 20, this, "_ttyWrite", bound)
+	if goutil.Is(x.Get(118, 19, x.Get(118, 15, p.m.process, "env"), "TERM"), "dumb") {
+		bound := x.Prim(119, 22, p.bind, p.ttyWriteDumb, this)
+		x.Set(119, 20, this, "_ttyWrite", bound)
 	}
 	return js.Value{}
 }
@@ -328,16 +328,16 @@ func (p *rlMod) constructBody(x *run, this, input, output, completer, terminal j
 // wrappedInput is (v, cb) => cb(null, completer(v)), options.completer of one argument.
 func (p *rlMod) wrappedInput(c js.FunctionCall) (js.Value, error) {
 	return p.in("input.completer", 109, 43, c.This, js.Value{}, func(x *run) js.Value {
-		v := x.call(109, 43, scoped(c.Data, "completer"), js.Value{}, "completer", c.Argument(0))
-		return x.call(109, 34, c.Argument(1), js.Value{}, "cb", x.null(), v)
+		v := x.Call(109, 43, goutil.Scoped(c.Data, "completer"), js.Value{}, "completer", c.Argument(0))
+		return x.Call(109, 34, c.Argument(1), js.Value{}, "cb", x.Null(), v)
 	})
 }
 
 // wrapped is (v, cb) => cb(null, realCompleter(v)), a completer of one argument.
 func (p *rlMod) wrapped(c js.FunctionCall) (js.Value, error) {
 	return p.in("completer", 112, 37, c.This, js.Value{}, func(x *run) js.Value {
-		v := x.call(112, 37, scoped(c.Data, "realCompleter"), js.Value{}, "realCompleter", c.Argument(0))
-		return x.call(112, 28, c.Argument(1), js.Value{}, "cb", x.null(), v)
+		v := x.Call(112, 37, goutil.Scoped(c.Data, "realCompleter"), js.Value{}, "realCompleter", c.Argument(0))
+		return x.Call(112, 28, c.Argument(1), js.Value{}, "cb", x.Null(), v)
 	})
 }
 
@@ -348,23 +348,23 @@ func (p *rlMod) questionFn(c js.FunctionCall) (js.Value, error) {
 		if options.IsFunction() {
 			cb = options
 		}
-		if notObject(options) {
+		if goutil.NotObject(options) {
 			options = p.m.kEmptyObject
 		}
-		if x.get(139, 15, options, "signal").ToBoolean() {
-			x.validate(140, 5, util.ValidateAbortSignal, x.get(140, 33, options, "signal"), x.str("options.signal"))
-			if x.get(141, 24, x.get(141, 17, options, "signal"), "aborted").ToBoolean() || x.err != nil {
+		if x.Get(139, 15, options, "signal").ToBoolean() {
+			x.validate(140, 5, util.ValidateAbortSignal, x.Get(140, 33, options, "signal"), x.Str("options.signal"))
+			if x.Get(141, 24, x.Get(141, 17, options, "signal"), "aborted").ToBoolean() || x.Err != nil {
 				return js.Value{}
 			}
-			onAbort := x.closure(&p.onAbortT, "onAbort", 0, p.onAbort, x.object("self", this), false)
-			disposable := x.call(149, 24, p.m.addAbortListener, js.Value{}, "addAbortListener", x.get(149, 49, options, "signal"), onAbort)
+			onAbort := x.Closure(&p.onAbortT, "onAbort", 0, p.onAbort, x.Object("self", this), false)
+			disposable := x.Call(149, 24, p.m.addAbortListener, js.Value{}, "addAbortListener", x.Get(149, 49, options, "signal"), onAbort)
 			if cb.IsFunction() {
-				cb = x.closure(&p.cbT, "cb", 1, p.answer, x.object("disposable", disposable, "originalCb", cb), false)
+				cb = x.Closure(&p.cbT, "cb", 1, p.answer, x.Object("disposable", disposable, "originalCb", cb), false)
 			} else {
-				cb = x.getK(154, 19, disposable, p.m.prim.dispose)
+				cb = x.GetK(154, 19, disposable, p.m.prim.dispose)
 			}
 		}
-		if x.err == nil && cb.IsFunction() {
+		if x.Err == nil && cb.IsFunction() {
 			x.self(158, 9, 20, this, p.m.k.question, "kQuestion", query, cb)
 		}
 		return js.Value{}
@@ -374,7 +374,7 @@ func (p *rlMod) questionFn(c js.FunctionCall) (js.Value, error) {
 // onAbort is question's () => { this[kQuestionCancel](); }.
 func (p *rlMod) onAbort(c js.FunctionCall) (js.Value, error) {
 	return p.in("onAbort", 146, 11, c.This, js.Value{}, func(x *run) js.Value {
-		x.self(146, 11, 28, scoped(c.Data, "self"), p.m.k.questionCancel, "kQuestionCancel")
+		x.self(146, 11, 28, goutil.Scoped(c.Data, "self"), p.m.k.questionCancel, "kQuestionCancel")
 		return js.Value{}
 	})
 }
@@ -382,8 +382,8 @@ func (p *rlMod) onAbort(c js.FunctionCall) (js.Value, error) {
 // answer is question's cb with a signal: it disposes of the abort listener and calls the caller's.
 func (p *rlMod) answer(c js.FunctionCall) (js.Value, error) {
 	return p.in("cb", 152, 17, c.This, js.Value{}, func(x *run) js.Value {
-		x.callK(152, 17, 32, scoped(c.Data, "disposable"), p.m.prim.dispose, "disposable[SymbolDispose]")
-		return x.call(153, 14, scoped(c.Data, "originalCb"), js.Value{}, "originalCb", c.Argument(0))
+		x.CallK(152, 17, 32, goutil.Scoped(c.Data, "disposable"), p.m.prim.dispose, "disposable[SymbolDispose]")
+		return x.Call(153, 14, goutil.Scoped(c.Data, "originalCb"), js.Value{}, "originalCb", c.Argument(0))
 	})
 }
 
@@ -391,34 +391,34 @@ func (p *rlMod) answer(c js.FunctionCall) (js.Value, error) {
 func (p *rlMod) questionCustom(c js.FunctionCall) (js.Value, error) {
 	this, query, options := c.This, c.Argument(0), c.Argument(1)
 	return p.in("question", 166, 15, this, p.custom, func(x *run) js.Value {
-		if notObject(options) {
+		if goutil.NotObject(options) {
 			options = p.m.kEmptyObject
 		}
-		if signal := x.get(166, 15, options, "signal"); !signal.IsNullish() && x.get(166, 23, signal, "aborted").ToBoolean() {
-			cause := x.get(168, 57, x.get(168, 50, options, "signal"), "reason")
-			e := x.construct(168, 7, p.m.abortError, js.Value{}, x.object("cause", cause))
-			return x.prim(167, 12, p.promiseReject, e)
+		if signal := x.Get(166, 15, options, "signal"); !signal.IsNullish() && x.Get(166, 23, signal, "aborted").ToBoolean() {
+			cause := x.Get(168, 57, x.Get(168, 50, options, "signal"), "reason")
+			e := x.Construct(168, 7, p.m.abortError, js.Value{}, x.Object("cause", cause))
+			return x.Prim(167, 12, p.promiseReject, e)
 		}
-		if x.err != nil {
+		if x.Err != nil {
 			return js.Value{}
 		}
-		exec := x.closure(&p.execT, "", 2, p.executor, x.object("self", this, "query", query, "options", options), false)
-		return x.construct(171, 10, p.promise, exec)
+		exec := x.Closure(&p.execT, "", 2, p.executor, x.Object("self", this, "query", query, "options", options), false)
+		return x.Construct(171, 10, p.promise, exec)
 	})
 }
 
 // executor is the promisified question's promise's executor.
 func (p *rlMod) executor(c js.FunctionCall) (js.Value, error) {
 	resolve, reject := c.Argument(0), c.Argument(1)
-	self, options := scoped(c.Data, "self"), scoped(c.Data, "options")
+	self, options := goutil.Scoped(c.Data, "self"), goutil.Scoped(c.Data, "options")
 	return p.in("", 174, 17, c.This, js.Value{}, func(x *run) js.Value {
 		cb := resolve
-		if x.get(174, 17, options, "signal").ToBoolean() {
-			onAbort := x.closure(&p.onAbortPT, "onAbort", 0, p.onAbortPromisified, x.object("reject", reject, "options", options), false)
-			disposable := x.call(179, 26, p.m.addAbortListener, js.Value{}, "addAbortListener", x.get(179, 51, options, "signal"), onAbort)
-			cb = x.closure(&p.cbPT, "cb", 1, p.answerPromisified, x.object("disposable", disposable, "resolve", resolve), false)
+		if x.Get(174, 17, options, "signal").ToBoolean() {
+			onAbort := x.Closure(&p.onAbortPT, "onAbort", 0, p.onAbortPromisified, x.Object("reject", reject, "options", options), false)
+			disposable := x.Call(179, 26, p.m.addAbortListener, js.Value{}, "addAbortListener", x.Get(179, 51, options, "signal"), onAbort)
+			cb = x.Closure(&p.cbPT, "cb", 1, p.answerPromisified, x.Object("disposable", disposable, "resolve", resolve), false)
 		}
-		x.invoke(186, 10, self, "question", "this.question", scoped(c.Data, "query"), options, cb)
+		x.Invoke(186, 10, self, "question", "this.question", goutil.Scoped(c.Data, "query"), options, cb)
 		return js.Value{}
 	})
 }
@@ -426,17 +426,17 @@ func (p *rlMod) executor(c js.FunctionCall) (js.Value, error) {
 // onAbortPromisified is the promisified question's onAbort: it rejects with an AbortError.
 func (p *rlMod) onAbortPromisified(c js.FunctionCall) (js.Value, error) {
 	return p.in("onAbort", 176, 59, c.This, js.Value{}, func(x *run) js.Value {
-		cause := x.get(176, 66, x.get(176, 59, scoped(c.Data, "options"), "signal"), "reason")
-		e := x.construct(176, 16, p.m.abortError, js.Value{}, x.object("cause", cause))
-		return x.call(176, 9, scoped(c.Data, "reject"), js.Value{}, "reject", e)
+		cause := x.Get(176, 66, x.Get(176, 59, goutil.Scoped(c.Data, "options"), "signal"), "reason")
+		e := x.Construct(176, 16, p.m.abortError, js.Value{}, x.Object("cause", cause))
+		return x.Call(176, 9, goutil.Scoped(c.Data, "reject"), js.Value{}, "reject", e)
 	})
 }
 
 // answerPromisified is the promisified question's cb with a signal.
 func (p *rlMod) answerPromisified(c js.FunctionCall) (js.Value, error) {
 	return p.in("cb", 181, 19, c.This, js.Value{}, func(x *run) js.Value {
-		x.callK(181, 19, 34, scoped(c.Data, "disposable"), p.m.prim.dispose, "disposable[SymbolDispose]")
-		x.call(182, 9, scoped(c.Data, "resolve"), js.Value{}, "resolve", c.Argument(0))
+		x.CallK(181, 19, 34, goutil.Scoped(c.Data, "disposable"), p.m.prim.dispose, "disposable[SymbolDispose]")
+		x.Call(182, 9, goutil.Scoped(c.Data, "resolve"), js.Value{}, "resolve", c.Argument(0))
 		return js.Value{}
 	})
 }
@@ -444,7 +444,7 @@ func (p *rlMod) answerPromisified(c js.FunctionCall) (js.Value, error) {
 // createInterface is createInterface(input, output, completer, terminal).
 func (p *rlMod) createInterface(c js.FunctionCall) (js.Value, error) {
 	return p.in("createInterface", 212, 10, c.This, p.createFn, func(x *run) js.Value {
-		return x.construct(212, 10, p.fn, c.Argument(0), c.Argument(1), c.Argument(2), c.Argument(3))
+		return x.Construct(212, 10, p.fn, c.Argument(0), c.Argument(1), c.Argument(2), c.Argument(3))
 	})
 }
 
@@ -453,26 +453,26 @@ func (p *rlMod) createInterface(c js.FunctionCall) (js.Value, error) {
 func (p *rlMod) tabCompleteFn(c js.FunctionCall) (js.Value, error) {
 	this := c.This
 	return p.in("Interface._tabComplete", 438, 8, this, p.tabComplete, func(x *run) js.Value {
-		x.invoke(438, 8, this, "pause", "this.pause")
-		str := x.slice(439, 18, x.get(439, 44, this, "line"), x.number(0), x.get(439, 58, this, "cursor"))
-		completer := x.get(440, 8, this, "completer")
-		done := x.closure(&p.tabDoneT, "", 2, p.tabDone, x.object("self", this, "lastKeypressWasTab", c.Argument(0)), false)
-		x.callFn(440, 8, completer, this, "this.completer", str, done)
+		x.Invoke(438, 8, this, "pause", "this.pause")
+		str := x.slice(439, 18, x.Get(439, 44, this, "line"), x.Number(0), x.Get(439, 58, this, "cursor"))
+		completer := x.Get(440, 8, this, "completer")
+		done := x.Closure(&p.tabDoneT, "", 2, p.tabDone, x.Object("self", this, "lastKeypressWasTab", c.Argument(0)), false)
+		x.CallFn(440, 8, completer, this, "this.completer", str, done)
 		return js.Value{}
 	})
 }
 
 // tabDone is _tabComplete's completer callback (err, value).
 func (p *rlMod) tabDone(c js.FunctionCall) (js.Value, error) {
-	self, err, value := scoped(c.Data, "self"), c.Argument(0), c.Argument(1)
+	self, err, value := goutil.Scoped(c.Data, "self"), c.Argument(0), c.Argument(1)
 	return p.in("", 441, 10, c.This, js.Value{}, func(x *run) js.Value {
-		x.invoke(441, 10, self, "resume", "this.resume")
-		if x.err == nil && err.ToBoolean() {
-			s := x.toStr(444, 52, x.call(444, 52, p.m.inspect, js.Value{}, "inspect", err))
-			x.invoke(444, 12, self, "_writeToOutput", "this._writeToOutput", x.add(444, 32, x.text("Tab completion error: "), s))
+		x.Invoke(441, 10, self, "resume", "this.resume")
+		if x.Err == nil && err.ToBoolean() {
+			s := x.ToStr(444, 52, x.Call(444, 52, p.m.inspect, js.Value{}, "inspect", err))
+			x.Invoke(444, 12, self, "_writeToOutput", "this._writeToOutput", x.Add(444, 32, x.Text("Tab completion error: "), s))
 			return js.Value{}
 		}
-		x.self(448, 9, 24, self, p.m.k.tabCompleter, "kTabCompleter", scoped(c.Data, "lastKeypressWasTab"), value)
+		x.self(448, 9, 24, self, p.m.k.tabCompleter, "kTabCompleter", goutil.Scoped(c.Data, "lastKeypressWasTab"), value)
 		return js.Value{}
 	})
 }
@@ -485,44 +485,44 @@ func (p *rlMod) ttyWriteDumbFn(c js.FunctionCall) (js.Value, error) {
 		if !key.ToBoolean() {
 			key = p.m.kEmptyObject
 		}
-		if is(x.get(469, 11, key, "name"), "escape") {
+		if goutil.Is(x.Get(469, 11, key, "name"), "escape") {
 			return js.Value{}
 		}
-		if x.getK(471, 11, this, k.sawReturnAt).ToBoolean() && !is(x.get(471, 33, key, "name"), "enter") {
-			x.setK(472, 24, this, k.sawReturnAt, x.number(0))
+		if x.GetK(471, 11, this, k.sawReturnAt).ToBoolean() && !goutil.Is(x.Get(471, 33, key, "name"), "enter") {
+			x.SetK(472, 24, this, k.sawReturnAt, x.Number(0))
 		}
-		if x.get(474, 11, key, "ctrl").ToBoolean() {
-			if is(x.get(475, 13, key, "name"), "c") {
-				n := x.invoke(476, 16, this, "listenerCount", "this.listenerCount", x.str("SIGINT"))
-				if x.gt(476, 40, n, x.number(0)) {
-					x.emit(477, 14, this, "this.emit", x.str("SIGINT"))
+		if x.Get(474, 11, key, "ctrl").ToBoolean() {
+			if goutil.Is(x.Get(475, 13, key, "name"), "c") {
+				n := x.Invoke(476, 16, this, "listenerCount", "this.listenerCount", x.Str("SIGINT"))
+				if x.Gt(476, 40, n, x.Number(0)) {
+					x.Emit(477, 14, this, "this.emit", x.Str("SIGINT"))
 				} else {
-					x.invoke(480, 14, this, "close", "this.close")
+					x.Invoke(480, 14, this, "close", "this.close")
 				}
 				return js.Value{}
 			}
-			if is(x.get(484, 20, key, "name"), "d") {
-				x.invoke(485, 12, this, "close", "this.close")
+			if goutil.Is(x.Get(484, 20, key, "name"), "d") {
+				x.Invoke(485, 12, this, "close", "this.close")
 				return js.Value{}
 			}
 		}
-		name := x.get(490, 15, key, "name")
+		name := x.Get(490, 15, key, "name")
 		switch {
-		case x.err != nil:
-		case is(name, "return"):
-			x.setK(492, 26, this, k.sawReturnAt, x.prim(492, 28, p.m.prim.dateNow))
-			x.invoke(493, 12, this, "_line", "this._line")
-		case is(name, "enter"):
-			if isNumber(x.getK(498, 15, this, k.sawReturnAt), 0) ||
-				x.gt(499, 42, x.sub(499, 21, x.prim(499, 11, p.m.prim.dateNow), x.getK(499, 27, this, k.sawReturnAt)), x.get(499, 49, this, "crlfDelay")) {
-				x.invoke(500, 14, this, "_line", "this._line")
+		case x.Err != nil:
+		case goutil.Is(name, "return"):
+			x.SetK(492, 26, this, k.sawReturnAt, x.Prim(492, 28, p.m.prim.dateNow))
+			x.Invoke(493, 12, this, "_line", "this._line")
+		case goutil.Is(name, "enter"):
+			if goutil.IsNumber(x.GetK(498, 15, this, k.sawReturnAt), 0) ||
+				x.Gt(499, 42, x.Sub(499, 21, x.Prim(499, 11, p.m.prim.dateNow), x.GetK(499, 27, this, k.sawReturnAt)), x.Get(499, 49, this, "crlfDelay")) {
+				x.Invoke(500, 14, this, "_line", "this._line")
 			}
-			x.setK(502, 26, this, k.sawReturnAt, x.number(0))
+			x.SetK(502, 26, this, k.sawReturnAt, x.Number(0))
 		default:
 			if s.IsString() && s.String() != "" {
-				x.set(507, 19, this, "line", x.add(507, 22, x.get(507, 14, this, "line"), s))
-				x.set(508, 21, this, "cursor", x.add(508, 26, x.get(508, 14, this, "cursor"), x.length(508, 26, s)))
-				x.invoke(509, 14, this, "_writeToOutput", "this._writeToOutput", s)
+				x.Set(507, 19, this, "line", x.Add(507, 22, x.Get(507, 14, this, "line"), s))
+				x.Set(508, 21, this, "cursor", x.Add(508, 26, x.Get(508, 14, this, "cursor"), x.Length(508, 26, s)))
+				x.Invoke(509, 14, this, "_writeToOutput", "this._writeToOutput", s)
 			}
 		}
 		return js.Value{}

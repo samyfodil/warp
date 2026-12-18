@@ -65,7 +65,7 @@ func loadRLPromises(r *js.Runtime, module js.Value) error {
 	if err := keep(&p.createFn, createFn, err); err != nil {
 		return err
 	}
-	readline, err := m.l.get(internal, "Readline")
+	readline, err := m.l.Get(internal, "Readline")
 	if err != nil {
 		return err
 	}
@@ -105,30 +105,30 @@ func (p *rlpMod) questionFn(c js.FunctionCall) (js.Value, error) {
 		if options.IsUndefined() {
 			options = p.m.kEmptyObject
 		}
-		exec := x.closure(&p.execT, "", 2, p.executor, x.object("self", this, "query", query, "options", options), false)
-		return x.construct(35, 12, p.promise, exec)
+		exec := x.Closure(&p.execT, "", 2, p.executor, x.Object("self", this, "query", query, "options", options), false)
+		return x.Construct(35, 12, p.promise, exec)
 	})
 }
 
 // executor is question's promise's executor.
 func (p *rlpMod) executor(c js.FunctionCall) (js.Value, error) {
 	resolve, reject := c.Argument(0), c.Argument(1)
-	self, options := scoped(c.Data, "self"), scoped(c.Data, "options")
+	self, options := goutil.Scoped(c.Data, "self"), goutil.Scoped(c.Data, "options")
 	return p.in("", 38, 20, c.This, js.Value{}, func(x *run) js.Value {
 		cb := resolve
-		if !options.IsNullish() && x.get(38, 20, options, "signal").ToBoolean() {
-			x.validate(39, 9, util.ValidateAbortSignal, x.get(39, 37, options, "signal"), x.str("options.signal"))
-			if x.get(40, 28, x.get(40, 21, options, "signal"), "aborted").ToBoolean() {
-				cause := x.get(42, 63, x.get(42, 56, options, "signal"), "reason")
-				e := x.construct(42, 13, p.m.abortError, js.Value{}, x.object("cause", cause))
-				return x.call(41, 18, reject, js.Value{}, "reject", e)
+		if !options.IsNullish() && x.Get(38, 20, options, "signal").ToBoolean() {
+			x.validate(39, 9, util.ValidateAbortSignal, x.Get(39, 37, options, "signal"), x.Str("options.signal"))
+			if x.Get(40, 28, x.Get(40, 21, options, "signal"), "aborted").ToBoolean() {
+				cause := x.Get(42, 63, x.Get(42, 56, options, "signal"), "reason")
+				e := x.Construct(42, 13, p.m.abortError, js.Value{}, x.Object("cause", cause))
+				return x.Call(41, 18, reject, js.Value{}, "reject", e)
 			}
-			onAbort := x.closure(&p.onAbortT, "onAbort", 0, p.onAbort, x.object("self", self, "reject", reject, "options", options), false)
-			disposable := x.call(50, 28, p.m.addAbortListener, js.Value{}, "addAbortListener", x.get(50, 53, options, "signal"), onAbort)
-			cb = x.closure(&p.cbT, "cb", 1, p.answer, x.object("disposable", disposable, "resolve", resolve), false)
+			onAbort := x.Closure(&p.onAbortT, "onAbort", 0, p.onAbort, x.Object("self", self, "reject", reject, "options", options), false)
+			disposable := x.Call(50, 28, p.m.addAbortListener, js.Value{}, "addAbortListener", x.Get(50, 53, options, "signal"), onAbort)
+			cb = x.Closure(&p.cbT, "cb", 1, p.answer, x.Object("disposable", disposable, "resolve", resolve), false)
 		}
-		x.setK(58, 29, self, p.m.k.questionReject, reject)
-		x.self(60, 11, 22, self, p.m.k.question, "kQuestion", scoped(c.Data, "query"), cb)
+		x.SetK(58, 29, self, p.m.k.questionReject, reject)
+		x.self(60, 11, 22, self, p.m.k.question, "kQuestion", goutil.Scoped(c.Data, "query"), cb)
 		return js.Value{}
 	})
 }
@@ -136,18 +136,18 @@ func (p *rlpMod) executor(c js.FunctionCall) (js.Value, error) {
 // onAbort is question's onAbort: it cancels the question and rejects with an AbortError.
 func (p *rlpMod) onAbort(c js.FunctionCall) (js.Value, error) {
 	return p.in("onAbort", 46, 15, c.This, js.Value{}, func(x *run) js.Value {
-		x.self(46, 15, 32, scoped(c.Data, "self"), p.m.k.questionCancel, "kQuestionCancel")
-		cause := x.get(47, 68, x.get(47, 61, scoped(c.Data, "options"), "signal"), "reason")
-		e := x.construct(47, 18, p.m.abortError, js.Value{}, x.object("cause", cause))
-		return x.call(47, 11, scoped(c.Data, "reject"), js.Value{}, "reject", e)
+		x.self(46, 15, 32, goutil.Scoped(c.Data, "self"), p.m.k.questionCancel, "kQuestionCancel")
+		cause := x.Get(47, 68, x.Get(47, 61, goutil.Scoped(c.Data, "options"), "signal"), "reason")
+		e := x.Construct(47, 18, p.m.abortError, js.Value{}, x.Object("cause", cause))
+		return x.Call(47, 11, goutil.Scoped(c.Data, "reject"), js.Value{}, "reject", e)
 	})
 }
 
 // answer is question's cb with a signal: it disposes of the abort listener and resolves.
 func (p *rlpMod) answer(c js.FunctionCall) (js.Value, error) {
 	return p.in("cb", 53, 21, c.This, js.Value{}, func(x *run) js.Value {
-		x.callK(53, 21, 36, scoped(c.Data, "disposable"), p.m.prim.dispose, "disposable[SymbolDispose]")
-		x.call(54, 11, scoped(c.Data, "resolve"), js.Value{}, "resolve", c.Argument(0))
+		x.CallK(53, 21, 36, goutil.Scoped(c.Data, "disposable"), p.m.prim.dispose, "disposable[SymbolDispose]")
+		x.Call(54, 11, goutil.Scoped(c.Data, "resolve"), js.Value{}, "resolve", c.Argument(0))
 		return js.Value{}
 	})
 }
@@ -155,6 +155,6 @@ func (p *rlpMod) answer(c js.FunctionCall) (js.Value, error) {
 // createInterface is createInterface(input, output, completer, terminal).
 func (p *rlpMod) createInterface(c js.FunctionCall) (js.Value, error) {
 	return p.in("createInterface", 66, 10, c.This, p.createFn, func(x *run) js.Value {
-		return x.construct(66, 10, p.class, c.Argument(0), c.Argument(1), c.Argument(2), c.Argument(3))
+		return x.Construct(66, 10, p.class, c.Argument(0), c.Argument(1), c.Argument(2), c.Argument(3))
 	})
 }
