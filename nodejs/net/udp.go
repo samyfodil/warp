@@ -224,7 +224,8 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 			}
 			fail := func(code string) (js.Value, error) {
 				ctx := call.Argument(2)
-				_, errno, msg := builtin.UVError(uvError(code))
+				errno, _ := builtin.UVErrno(code)
+				msg := builtin.UVMessage(code)
 				for _, kv := range []struct {
 					k string
 					v any
@@ -315,11 +316,6 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 		}
 	}
 	return o, o.Set("constants", consts)
-}
-
-func uvError(code string) error {
-	n, _ := builtin.UVErrno(code)
-	return syscall.Errno(-n)
 }
 
 // socket makes the handle's socket of family when it has none; bindAny binds it to the wildcard
