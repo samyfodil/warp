@@ -44,6 +44,13 @@ const writevKeep = 1 << 20
 // readBufs are read's buffers: every listener copies what it keeps of a read before returning.
 var readBufs = sync.Pool{New: func() any { return new([readSize]byte) }}
 
+// ReadBuf is a read buffer of libuv's size, from the pool reads share; PutReadBuf gives it back once
+// what was read into it has been copied.
+func ReadBuf() *[readSize]byte { return readBufs.Get().(*[readSize]byte) }
+
+// PutReadBuf gives back a buffer ReadBuf returned.
+func PutReadBuf(b *[readSize]byte) { readBufs.Put(b) }
+
 // Hooks are what a handle's class does on its descriptor's events beyond reading and writing.
 type Hooks struct {
 	// Readable runs instead of reading when the class waits for its own readiness (a listening

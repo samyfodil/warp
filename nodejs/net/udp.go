@@ -70,7 +70,7 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	ctor, err := r.NewConstructor("UDP", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewScopedConstructor("UDP", func(call js.FunctionCall) (js.Value, error) {
 		st, err := streambase.New(r, call.This, eventloop.Provider("UDPWRAP"))
 		if err != nil {
 			return js.Value{}, err
@@ -262,11 +262,11 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 		}),
 	}
 	for name, f := range fns {
-		if err := goutil.SetFunc(r, proto, name, f); err != nil {
+		if err := goutil.SetScopedFunc(r, proto, name, f); err != nil {
 			return js.Value{}, err
 		}
 	}
-	fdGetter, err := r.NewFunction("get fd", func(call js.FunctionCall) (js.Value, error) {
+	fdGetter, err := r.NewScopedFunction("get fd", func(call js.FunctionCall) (js.Value, error) {
 		u, err := udpOf(r, call.This)
 		if err != nil {
 			return r.ToValue(-1)
@@ -282,7 +282,7 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 	if err := o.Set("UDP", ctor); err != nil {
 		return js.Value{}, err
 	}
-	sendCtor, err := r.NewConstructor("SendWrap", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
+	sendCtor, err := r.NewScopedConstructor("SendWrap", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -446,7 +446,7 @@ func (u *udp) send(r *js.Runtime, call js.FunctionCall, family int) (js.Value, e
 	}); err != nil {
 		return js.Value{}, err
 	}
-	u.sends = append(u.sends, &udpSend{obj: req, wrap: w, data: data, to: to, size: len(data), callback: hasCallback})
+	u.sends = append(u.sends, &udpSend{obj: req.Keep(), wrap: w, data: data, to: to, size: len(data), callback: hasCallback})
 	u.Activate()
 	return r.ToValue(errCode(u.Arm()))
 }
@@ -489,16 +489,17 @@ func (u *udp) flush() error {
 // error to onmessage(error, handle).
 func (u *udp) recv() error {
 	r := u.R
-	buf := make([]byte, 64*1024)
+	bp := streambase.ReadBuf()
+	defer streambase.PutReadBuf(bp)
 	for count := 0; count < 32 && u.receiving && !u.Closing(); count++ {
-		n, from, err := u.net.Recvfrom(u.Fd(), buf, 0)
+		n, from, err := u.net.Recvfrom(u.Fd(), bp[:], 0)
 		if err != nil {
 			if hostos.WouldBlock(err) || errors.Is(err, syscall.EINTR) {
 				return nil
 			}
 			return u.onMessage(streambase.UVCode(err), js.Value{}, js.Value{})
 		}
-		b, err := buffer.WrapBytes(r, append([]byte(nil), buf[:n]...))
+		b, err := buffer.New(r, bp[:n])
 		if err != nil {
 			return err
 		}
