@@ -318,6 +318,25 @@ func (s *state) setState(r *js.Runtime, field int, v int32) {
 	}
 }
 
+// ReadState is streamBaseState's kReadBytesOrError and kArrayBufferOffset: the read an onread is
+// called for.
+func ReadState(r *js.Runtime) (nread, offset int32, err error) {
+	s, err := getState(r)
+	if err != nil {
+		return 0, 0, err
+	}
+	return s.getState(r, kReadBytesOrError), s.getState(r, kArrayBufferOffset), nil
+}
+
+// LastWriteWasAsync is streamBaseState[kLastWriteWasAsync]: the last write did not finish at once.
+func LastWriteWasAsync(r *js.Runtime) (bool, error) {
+	s, err := getState(r)
+	if err != nil {
+		return false, err
+	}
+	return s.getState(r, kLastWriteWasAsync) != 0, nil
+}
+
 // New makes the stream of a handle object obj, of provider provider, with no descriptor yet. The
 // handle keeps the loop alive until it closes or JS unrefs it, as a libuv handle does once active;
 // a handle that does nothing yet is not active, so New leaves it unreferenced until Activate.

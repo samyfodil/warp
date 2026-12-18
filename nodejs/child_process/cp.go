@@ -15,11 +15,15 @@ import (
 // stack. They read and call what node's code does, in its order.
 
 const (
-	socketListScript = "node:internal/socket_list"
+	socketListScript    = "node:internal/socket_list"
+	internalScript      = "node:internal/child_process"
+	serializationScript = "node:internal/child_process/serialization"
 )
 
 func init() {
 	builtin.RegisterInternal("internal/socket_list", loadSocketList)
+	builtin.RegisterInternal("internal/child_process", loadInternalChildProcess)
+	builtin.RegisterInternal("internal/child_process/serialization", loadSerialization)
 }
 
 type cpKey struct{}
@@ -38,6 +42,42 @@ type cpMod struct {
 	slExitT, slOnCloseT, slOnReplyT   *js.FunctionTemplate
 	slCountT, slOnEmptyT, slMsgT      *js.FunctionTemplate
 	slAddCloseT                       *js.FunctionTemplate
+
+	// internal/child_process's
+	fi                                          *goutil.Frames
+	asr                                         js.FrameSite
+	errnoException, net, dgram, inspect, dc     js.Value
+	processCtor, writeWrap, pipe, tcp, tty, udp js.Value
+	pipeSocket, pipeIPC, ownerSymbol            js.Value
+	convertToValidSignal, spawnSyncBinding      js.Value
+	kStateSymbol, cpChannel, proc               js.Value
+	isArray, push, reduce, slice, nop           js.Value
+	reflectApply, reflectGet, uint8Array        js.Value
+	symbolDispose                               js.Value
+	kChannelHandle, kIsUsedAsStdio              js.Value
+	kPendingMessages                            js.Value
+	childProcess, cpProto, control              js.Value
+	handleConversion, serialization             js.Value
+	freeParser, httpParser                      js.Value
+	fn, cpMethods, ctlMethods                   map[string]js.Value
+	uv                                          struct{ eacces, eagain, einval, emfile, enfile, enoent, enosys, esrch float64 }
+	onexitT, stdioCloseT, reducerT, emitT       *js.FunctionTemplate
+	chGetT, chSetT, onreadT, internalMsgT       *js.FunctionTemplate
+	newListenerT, sendT, sendInnerT             *js.FunctionTemplate
+	disconnectT, disconnectInnerT, gotEmitT     *js.FunctionTemplate
+	flushPendingT, sendErrorT, writeErrorT      *js.FunctionTemplate
+	writeDoneT, finishT, gotListenT, gotBindT   *js.FunctionTemplate
+
+	// internal/child_process/serialization's
+	fs                                     *goutil.Frames
+	buffer, jsonParse, jsonStringify       js.Value
+	split, subarray                        js.Value
+	kMessageBuffer, kMessageBufferSize     js.Value
+	kJSONBuffer, kStringDecoder            js.Value
+	cpSerializer, cpDeserializer, genBrand js.Value
+	parseJSON, parseJSONProto              js.Value
+	parseAdvanced, parseAdvancedProto      js.Value
+	serAdvanced, serJSON                   js.Value
 }
 
 func cpOf(r *js.Runtime) (*cpMod, error) {

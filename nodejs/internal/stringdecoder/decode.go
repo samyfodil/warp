@@ -50,6 +50,12 @@ func concat(r *js.Runtime, a, b js.Value) (js.Value, error) {
 	return r.ToValue(a.String() + b.String())
 }
 
+// UTF8State is the state of a new UTF-8 decoder.
+func UTF8State() (st State) {
+	st[EncodingField] = encUTF8
+	return st
+}
+
 // Decode is StringDecoder::DecodeData: data decoded, an incomplete character at its end kept in st.
 func Decode(r *js.Runtime, st *State, data []byte) (js.Value, error) {
 	enc := st[EncodingField]

@@ -35,4 +35,8 @@ func TestFork(t *testing.T) { check(t, "testdata/fork.js") }
 // listeners of its events run in.
 func TestCPPublic(t *testing.T) { check(t, "testdata/cp_public.js") }
 
+// TestIPC checks the channel's internals: a malformed message in either format, _channel, Control,
+// Symbol.dispose, ChildProcess without new, and the socket lists of a server whose sockets went to a child.
+func TestIPC(t *testing.T) { check(t, "testdata/ipc.js") }
+
 func TestMain(m *testing.M) { nodetest.Main(m) }
