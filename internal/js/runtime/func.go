@@ -2792,7 +2792,7 @@ func (vm *VM) CallStaged(fn, this value.Value, n int) (value.Value, error) {
 	args := append(vm.stagedArgs, vm.CallStage(n)...)
 	vm.stagedArgs = args
 	res, err := vm.Call(fn, this, args[len(args)-n:])
-	vm.stagedArgs = args[:len(args)-n]
+	vm.stagedArgs = vm.stagedArgs[:len(args)-n]
 	return res, err
 }
 
