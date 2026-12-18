@@ -9,21 +9,27 @@ import (
 	"github.com/samyfodil/warp/nodejs/util"
 )
 
-// run is one call of a function of interface.js, in its frame. Each operation moves the frame to
-// its place in node's file first; after one fails the rest do nothing, so a body reads as node's
-// does and returns the first error (x.err). A body checks x.err before a loop that operations do
-// not end.
+// run is one call of a function of one of readline's lib files, in its frame. Each operation moves
+// the frame to its place in node's file first; after one fails the rest do nothing, so a body reads
+// as node's does and returns the first error (x.err). A body checks x.err before a loop that
+// operations do not end.
 type run struct {
 	m    *ifaceMod
+	f    *goutil.Frames // the frames of the file the function is in
 	name string
-	ctor bool // the frame is new InterfaceConstructor's
+	ctor bool // the frame is a constructor's, which new called
 	err  error
 }
 
-// in runs body as the function name called on this, at line:col.
-func (m *ifaceMod) in(name string, line, col int, this, callee js.Value, body func(x *run) js.Value) (out js.Value, err error) {
-	x := &run{m: m, name: name}
-	err = m.f.Method(name, line, col, this, callee, func() error {
+// in runs body as the function name of interface.js called on this, at line:col.
+func (m *ifaceMod) in(name string, line, col int, this, callee js.Value, body func(x *run) js.Value) (js.Value, error) {
+	return m.inF(m.f, name, line, col, this, callee, body)
+}
+
+// inF is in for a function of the lib file whose frames f are.
+func (m *ifaceMod) inF(f *goutil.Frames, name string, line, col int, this, callee js.Value, body func(x *run) js.Value) (out js.Value, err error) {
+	x := &run{m: m, f: f, name: name}
+	err = f.Method(name, line, col, this, callee, func() error {
 		out = body(x)
 		return x.err
 	})
@@ -37,10 +43,10 @@ func (m *ifaceMod) method(key string, line, col int, c js.FunctionCall, body fun
 
 func (x *run) at(line, col int) {
 	if x.ctor {
-		x.m.f.ConstructAt(x.name, line, col)
+		x.f.ConstructAt(x.name, line, col)
 		return
 	}
-	x.m.f.At(x.name, line, col)
+	x.f.At(x.name, line, col)
 }
 
 func (x *run) fail(err error) {
@@ -443,3 +449,23 @@ func (x *run) sliceUnits(line, col int, s js.Value, u []uint16, from, to int) js
 	}
 	return x.slice(line, col, s, x.number(float64(from)), x.number(float64(to)))
 }
+
+// instanceOf is v instanceof ctor.
+func (x *run) instanceOf(line, col int, v, ctor js.Value) bool {
+	return x.do(line, col, func() (js.Value, error) {
+		ok, err := x.m.r.InstanceOf(v, ctor)
+		return x.m.r.Bool(ok), err
+	}).ToBoolean()
+}
+
+// isNumber is v === n.
+func isNumber(v js.Value, n float64) bool {
+	if !v.IsNumber() {
+		return false
+	}
+	f, _ := v.ToNumber()
+	return f == n
+}
+
+// notObject is v === null || typeof v !== 'object'.
+func notObject(v js.Value) bool { return v.IsNull() || v.TypeOf() != "object" }

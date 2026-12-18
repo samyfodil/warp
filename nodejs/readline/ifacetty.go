@@ -180,7 +180,7 @@ func (m *ifaceMod) suspend(x *run, this js.Value) {
 
 // onSigcont is the SIGCONT listener of suspend.
 func (m *ifaceMod) onSigcont(c js.FunctionCall) (js.Value, error) {
-	return m.in("", 1200, 25, js.Value{}, js.Value{}, func(x *run) js.Value {
+	return m.in("", 1200, 25, c.This, js.Value{}, func(x *run) js.Value {
 		self := scoped(c.Data, "self")
 		if !x.get(1200, 25, self, "paused").ToBoolean() && x.err == nil {
 			x.invoke(1203, 22, self, "pause", "this.pause")

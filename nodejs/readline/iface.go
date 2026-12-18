@@ -53,8 +53,18 @@ type ifaceMod struct {
 	closeWithoutT, closeWithT, onAbortedT, notEmptyT, widthT, sigcontT *js.FunctionTemplate
 }
 
-// methodIndex is the index in bodies of a method of Interface.prototype's, on its function.
+// methodIndex is the index in bodies of a method of Interface.prototype's (or of readline's other
+// lib files), on its function.
 var methodIndex = js.NewPrivate("readline Interface method")
+
+// addBody notes body as the Go body of fn, a method a body of readline's calls (callFn).
+func (m *ifaceMod) addBody(fn js.Value, body js.Func) error {
+	if err := fn.SetPrivate(methodIndex, m.r.Number(float64(len(m.bodies)))); err != nil {
+		return err
+	}
+	m.bodies = append(m.bodies, body)
+	return nil
+}
 
 // ifaceMethod is a method of Interface.prototype: its function and its Go body.
 type ifaceMethod struct {
@@ -342,10 +352,9 @@ func (m *ifaceMod) defineMethods() error {
 		}
 		fn = fn.Keep()
 		m.methods[d.name] = &ifaceMethod{fn, d.body}
-		if err := fn.SetPrivate(methodIndex, r.Number(float64(len(m.bodies)))); err != nil {
+		if err := m.addBody(fn, d.body); err != nil {
 			return err
 		}
-		m.bodies = append(m.bodies, d.body)
 		if err := m.proto.DefineDataProperty(d.key, fn, true, false, true); err != nil {
 			return err
 		}

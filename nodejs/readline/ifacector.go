@@ -12,7 +12,7 @@ import (
 // construct is InterfaceConstructor(input, output, completer, terminal), constructed (new, or
 // Interface's super) or called (readline.js's Interface calls it on its instance).
 func (m *ifaceMod) construct(c js.FunctionCall) (js.Value, error) {
-	x := &run{m: m, name: "InterfaceConstructor", ctor: !c.NewTarget.IsUndefined()}
+	x := &run{m: m, f: m.f, name: "InterfaceConstructor", ctor: !c.NewTarget.IsUndefined()}
 	body := func() error {
 		m.constructBody(x, c.This, c.Argument(0), c.Argument(1), c.Argument(2), c.Argument(3))
 		return x.err
@@ -265,7 +265,7 @@ func (m *ifaceMod) onSelfCloseWithTerminal(c js.FunctionCall) (js.Value, error) 
 }
 
 func (m *ifaceMod) onAborted(c js.FunctionCall) (js.Value, error) {
-	return m.in("onAborted", 329, 34, js.Value{}, js.Value{}, func(x *run) js.Value {
+	return m.in("onAborted", 329, 34, c.This, js.Value{}, func(x *run) js.Value {
 		return x.invoke(329, 34, scoped(c.Data, "self"), "close", "self.close")
 	})
 }

@@ -67,3 +67,27 @@ func TestIfaceEdit(t *testing.T) { ifaceCheck(t, "testdata/iface_edit.js") }
 
 // Interface's throws and the frames between the caller and the thrower.
 func TestIfaceFrames(t *testing.T) { ifaceCheck(t, "testdata/iface_frames.js") }
+
+// readline and readline/promises: their shapes, the legacy Interface's aliases, accessors, callback
+// completer and dumb terminal, question in each form, and their frames.
+func TestRLPublic(t *testing.T) {
+	nodetest.Check(t, "testdata/rl_public.js", func(vm *js.Runtime) error {
+		internal, err := vm.NewObject()
+		if err != nil {
+			return err
+		}
+		for _, m := range [][2]string{
+			{"iface", "internal/readline/interface"}, {"callbacks", "internal/readline/callbacks"},
+			{"keypress", "internal/readline/emitKeypressEvents"}, {"promises", "internal/readline/promises"},
+		} {
+			v, err := builtin.Require(vm, m[1])
+			if err != nil {
+				return err
+			}
+			if err := internal.Set(m[0], v); err != nil {
+				return err
+			}
+		}
+		return vm.Set("rlInternals", internal)
+	})
+}
