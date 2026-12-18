@@ -117,14 +117,23 @@ func (l *tlsLib) serverCtor(c js.FunctionCall) (out js.Value, err error) {
 			return err
 		})
 	}
-	return js.Value{}, ws.f.Construct(name, 1327, 3, this, func() error {
+	// Called as a function on a Server (https.Server's FunctionPrototypeCall), it is a method frame.
+	constructed := !c.NewTarget.IsUndefined()
+	at := func(line, col int) {
+		if constructed {
+			ws.f.ConstructAt(name, line, col)
+		} else {
+			ws.f.At(name, line, col)
+		}
+	}
+	body := func() error {
 		switch {
 		case options.IsFunction():
 			listener, options = options, l.emptyObject
 		case options.IsNullish():
 			options = l.emptyObject
 		case !options.IsObject():
-			ws.f.ConstructAt(name, 1333, 11)
+			at(1333, 11)
 			return nerrors.ArgType(r, "options", []string{"Object"}, options)
 		}
 		contexts, err := r.NewArray()
@@ -164,7 +173,7 @@ func (l *tlsLib) serverCtor(c js.FunctionCall) (out js.Value, err error) {
 				return err
 			}
 			if protocols.ToBoolean() {
-				ws.f.ConstructAt(name, 1342, 11)
+				at(1342, 11)
 				return l.throwNew("ERR_TLS_ALPN_CALLBACK_WITH_PROTOCOLS")
 			}
 		}
@@ -176,11 +185,11 @@ func (l *tlsLib) serverCtor(c js.FunctionCall) (out js.Value, err error) {
 			return err
 		}
 		if protocols.ToBoolean() {
-			if err := l.convertALPNInto(this, options, func() { ws.f.ConstructAt(name, 1352, 9) }); err != nil {
+			if err := l.convertALPNInto(this, options, func() { at(1352, 9) }); err != nil {
 				return err
 			}
 		}
-		ws.f.ConstructAt(name, 1354, 8)
+		at(1354, 8)
 		if _, err := l.invoke(this, "setSecureContext", "this.setSecureContext", options); err != nil {
 			return err
 		}
@@ -209,7 +218,7 @@ func (l *tlsLib) serverCtor(c js.FunctionCall) (out js.Value, err error) {
 		if timeout, err = l.sym(this, ws.handshakeTimeout); err != nil {
 			return err
 		}
-		ws.f.ConstructAt(name, 1361, 3)
+		at(1361, 3)
 		if err := nerrors.ValidateNumber(r, timeout, "options.handshakeTimeout", nil, nil); err != nil {
 			return err
 		}
@@ -232,7 +241,7 @@ func (l *tlsLib) serverCtor(c js.FunctionCall) (out js.Value, err error) {
 			if v, err = l.sym(this, p.sym); err != nil {
 				return err
 			}
-			ws.f.ConstructAt(name, p.line, 5)
+			at(p.line, 5)
 			if p.string {
 				err = nerrors.ValidateString(r, v, p.arg)
 			} else {
@@ -246,12 +255,12 @@ func (l *tlsLib) serverCtor(c js.FunctionCall) (out js.Value, err error) {
 		if err != nil {
 			return err
 		}
-		ws.f.ConstructAt(name, 1376, 3)
+		at(1376, 3)
 		if _, err := l.apply(netServer, this, options, ws.tlsConnectionListener); err != nil {
 			return err
 		}
 		if listener.ToBoolean() {
-			ws.f.ConstructAt(name, 1379, 10)
+			at(1379, 10)
 			if _, err := l.invoke(this, "on", "this.on", l.key("secureConnection"), listener); err != nil {
 				return err
 			}
@@ -261,7 +270,11 @@ func (l *tlsLib) serverCtor(c js.FunctionCall) (out js.Value, err error) {
 			return err
 		}
 		return l.setSym(this, ws.enableTrace, trace)
-	})
+	}
+	if constructed {
+		return js.Value{}, ws.f.Construct(name, 1327, 3, this, body)
+	}
+	return js.Value{}, ws.f.Method(name, 1327, 3, this, ws.server, body)
 }
 
 // copyTruthy is `if (options.key) this.key = options.key;` for each key.
@@ -338,7 +351,7 @@ func (l *tlsLib) sessionIDContext(name string, line int, at func(line, col int))
 // context its connections use.
 func (l *tlsLib) setSecureContextJS(c js.FunctionCall) (js.Value, error) {
 	r, ws, this, options := l.r, l.ws, c.This, c.Argument(0)
-	const name = "setSecureContext"
+	const name = "Server.setSecureContext"
 	return js.Value{}, ws.f.Method(name, 1394, 3, this, js.Value{}, func() error {
 		if err := nerrors.ValidateObject(r, options, "options", 0); err != nil {
 			return err
@@ -461,7 +474,7 @@ func (l *tlsLib) setSessionIDContext(this, options js.Value, name string, line i
 // getServerDataJS is _getServerData(): { ticketKeys } as hex.
 func (l *tlsLib) getServerDataJS(c js.FunctionCall) (out js.Value, err error) {
 	this := c.This
-	const name = "_getServerData"
+	const name = "Server._getServerData"
 	return out, l.ws.f.Method(name, 1518, 22, this, js.Value{}, func() error {
 		keys, err := l.invoke(this, "getTicketKeys", "this.getTicketKeys")
 		if err != nil {
@@ -481,7 +494,7 @@ func (l *tlsLib) getServerDataJS(c js.FunctionCall) (out js.Value, err error) {
 // setServerDataJS is _setServerData(data): the ticket keys of data's hex.
 func (l *tlsLib) setServerDataJS(c js.FunctionCall) (js.Value, error) {
 	this, data := c.This, c.Argument(0)
-	const name = "_setServerData"
+	const name = "Server._setServerData"
 	return js.Value{}, l.ws.f.Method(name, 1524, 29, this, js.Value{}, func() error {
 		hex, err := l.get(data, "ticketKeys")
 		if err != nil {
@@ -539,7 +552,7 @@ func (l *tlsLib) setTicketKeysJS(c js.FunctionCall) (js.Value, error) {
 func (l *tlsLib) setOptionsJS(c js.FunctionCall) (js.Value, error) {
 	r, ws, this, options := l.r, l.ws, c.This, c.Argument(0)
 	const name = ""
-	return js.Value{}, ws.f.Method(name, 1542, 22, this, js.Value{}, func() error {
+	return js.Value{}, ws.f.Method(name, 1542, 30, this, js.Value{}, func() error {
 		requestCert, err := l.get(options, "requestCert")
 		if err != nil {
 			return err
@@ -638,7 +651,7 @@ func (l *tlsLib) copyDefined(this, options js.Value, keys ...string) error {
 func (l *tlsLib) addContextJS(c js.FunctionCall) (js.Value, error) {
 	r, ws, this := l.r, l.ws, c.This
 	servername, context := c.Argument(0), c.Argument(1)
-	const name = "addContext"
+	const name = "Server.addContext"
 	return js.Value{}, ws.f.Method(name, 1589, 3, this, js.Value{}, func() error {
 		if !servername.ToBoolean() {
 			ws.f.At(name, 1590, 11)
@@ -706,9 +719,9 @@ func (l *tlsLib) addContextJS(c js.FunctionCall) (js.Value, error) {
 func (l *tlsLib) serverRejectionJS(c js.FunctionCall) (out js.Value, err error) {
 	ws, this := l.ws, c.This
 	e, event, sock := c.Argument(0), c.Argument(1), c.Argument(2)
-	return out, ws.f.Method("", 1607, 3, this, js.Value{}, func() error {
+	return out, ws.f.Method("Server.<computed>", 1607, 3, this, js.Value{}, func() error {
 		if event.StrictEquals(l.key("secureConnection")) {
-			_, err := l.callOn("", 1609, 12, sock, "destroy", "sock.destroy", e)
+			_, err := l.callOn("Server.<computed>", 1609, 12, sock, "destroy", "sock.destroy", e)
 			return err
 		}
 		netProto, err := l.path(ws.net, "Server", "prototype")
@@ -719,7 +732,7 @@ func (l *tlsLib) serverRejectionJS(c js.FunctionCall) (out js.Value, err error) 
 		if err != nil {
 			return err
 		}
-		ws.f.At("", 1612, 7)
+		ws.f.At("Server.<computed>", 1612, 7)
 		_, err = l.apply(fn, this, e, event, sock)
 		return err
 	})

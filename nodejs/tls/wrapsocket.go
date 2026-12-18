@@ -414,7 +414,7 @@ func (l *tlsLib) disableRenegotiationJS(c js.FunctionCall) (js.Value, error) {
 func (l *tlsLib) wrapHandleJS(c js.FunctionCall) (out js.Value, err error) {
 	r, ws, this := l.r, l.ws, c.This
 	wrap, handle, activeWrite := c.Argument(0), c.Argument(1), c.Argument(2)
-	const name = "_wrapHandle"
+	const name = "TLSSocket._wrapHandle"
 	return out, ws.f.Method(name, 682, 19, this, js.Value{}, func() error {
 		options, err := l.get(this, "_tlsOptions")
 		if err != nil {

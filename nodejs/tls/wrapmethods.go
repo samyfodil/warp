@@ -15,7 +15,7 @@ import (
 func (l *tlsLib) initJS(c js.FunctionCall) (js.Value, error) {
 	r, ws, this := l.r, l.ws, c.This
 	socket, wrap := c.Argument(0), c.Argument(1)
-	const name = "_init"
+	const name = "TLSSocket._init"
 	return js.Value{}, ws.f.Method(name, 809, 19, this, js.Value{}, func() error {
 		options, err := l.get(this, "_tlsOptions")
 		if err != nil {
@@ -223,7 +223,7 @@ func (l *tlsLib) listenOnce(this js.Value, name string, line, col, onLine, onCol
 // session and OCSP callbacks the server's listeners ask for.
 func (l *tlsLib) initServerSide(this, ssl, options js.Value) error {
 	r, ws := l.r, l.ws
-	const name = "_init"
+	const name = "TLSSocket._init"
 	for _, p := range []struct {
 		key string
 		v   js.Value
@@ -302,7 +302,7 @@ func (l *tlsLib) initServerSide(this, ssl, options js.Value) error {
 // session to resume is loaded, and session listeners get the handle's new sessions.
 func (l *tlsLib) initClientSide(this, ssl, options js.Value) error {
 	ws := l.ws
-	const name = "_init"
+	const name = "TLSSocket._init"
 	if err := l.set(ssl, "onhandshakestart", ws.noop); err != nil {
 		return err
 	}
@@ -337,11 +337,11 @@ func (l *tlsLib) initClientSide(this, ssl, options js.Value) error {
 // clientHandshakeDone is the client's ssl.onhandshakedone: the socket finishes its setup.
 func (l *tlsLib) clientHandshakeDone(c js.FunctionCall) (js.Value, error) {
 	this := c.Data
-	return js.Value{}, l.ws.f.Method("", 863, 7, c.This, js.Value{}, func() error {
+	return js.Value{}, l.ws.f.Method("ssl.onhandshakedone", 863, 7, c.This, js.Value{}, func() error {
 		if err := l.debugLog(l.msg("client onhandshakedone")); err != nil {
 			return err
 		}
-		_, err := l.callOn("", 864, 12, this, "_finishInit", "this._finishInit")
+		_, err := l.callOn("ssl.onhandshakedone", 864, 12, this, "_finishInit", "this._finishInit")
 		return err
 	})
 }
@@ -349,7 +349,7 @@ func (l *tlsLib) clientHandshakeDone(c js.FunctionCall) (js.Value, error) {
 // initKeylog is _init's --tls-keylog: each keylog line is appended to the file.
 func (l *tlsLib) initKeylog(this js.Value) error {
 	ws := l.ws
-	const name = "_init"
+	const name = "TLSSocket._init"
 	if !ws.keylogWarned {
 		ws.keylogWarned = true
 		file, err := ws.tlsKeylog.ToString()
@@ -461,7 +461,7 @@ func (l *tlsLib) initSNI(this, ssl, options js.Value) error {
 // handle has one.
 func (l *tlsLib) initPSK(this, ssl, options js.Value) error {
 	r, ws := l.r, l.ws
-	const name = "_init"
+	const name = "TLSSocket._init"
 	cb, err := l.get(options, "pskCallback")
 	if err != nil || !cb.ToBoolean() {
 		return err
@@ -541,7 +541,7 @@ func (l *tlsLib) wrapErrored(c js.FunctionCall) (out js.Value, err error) {
 func (l *tlsLib) renegotiateJS(c js.FunctionCall) (out js.Value, err error) {
 	r, ws, this := l.r, l.ws, c.This
 	options, callback := c.Argument(0), c.Argument(1)
-	const name = "renegotiate"
+	const name = "TLSSocket.renegotiate"
 	return out, ws.f.Method(name, 961, 3, this, js.Value{}, func() error {
 		if err := nerrors.ValidateObject(r, options, "options", 0); err != nil {
 			return err
@@ -662,7 +662,7 @@ func (l *tlsLib) renegotiated(c js.FunctionCall) (out js.Value, err error) {
 func (l *tlsLib) exportKeyingMaterialJS(c js.FunctionCall) (out js.Value, err error) {
 	r, ws, this := l.r, l.ws, c.This
 	length, label, context := c.Argument(0), c.Argument(1), c.Argument(2)
-	const name = "exportKeyingMaterial"
+	const name = "TLSSocket.exportKeyingMaterial"
 	return out, ws.f.Method(name, 1011, 3, this, js.Value{}, func() error {
 		if err := nerrors.ValidateUint32(r, length, "length", true); err != nil {
 			return err
@@ -706,15 +706,15 @@ func (l *tlsLib) setMaxSendFragmentJS(c js.FunctionCall) (out js.Value, err erro
 
 // handleTimeoutJS is _handleTimeout(), the handshake timer's: ERR_TLS_HANDSHAKE_TIMEOUT.
 func (l *tlsLib) handleTimeoutJS(c js.FunctionCall) (js.Value, error) {
-	return js.Value{}, l.ws.f.Method("_handleTimeout", 1028, 22, c.This, js.Value{}, func() error {
-		return l.emitTLSErrorOf(c.This, "_handleTimeout", 1028, 22, 8, "ERR_TLS_HANDSHAKE_TIMEOUT")
+	return js.Value{}, l.ws.f.Method("TLSSocket._handleTimeout", 1028, 22, c.This, js.Value{}, func() error {
+		return l.emitTLSErrorOf(c.This, "TLSSocket._handleTimeout", 1028, 22, 8, "ERR_TLS_HANDSHAKE_TIMEOUT")
 	})
 }
 
 // emitTLSErrorJS is _emitTLSError(err): 'error' when _tlsError gives it back.
 func (l *tlsLib) emitTLSErrorJS(c js.FunctionCall) (js.Value, error) {
 	this := c.This
-	const name = "_emitTLSError"
+	const name = "TLSSocket._emitTLSError"
 	return js.Value{}, l.ws.f.Method(name, 1032, 18, this, js.Value{}, func() error {
 		e, err := l.invoke(this, "_tlsError", "this._tlsError", c.Argument(0))
 		if err != nil || !e.ToBoolean() {
@@ -728,7 +728,7 @@ func (l *tlsLib) emitTLSErrorJS(c js.FunctionCall) (js.Value, error) {
 // tlsErrorJS is _tlsError(err): '_tlsError', and err itself once the socket released control.
 func (l *tlsLib) tlsErrorJS(c js.FunctionCall) (out js.Value, err error) {
 	this, e := c.This, c.Argument(0)
-	return out, l.ws.f.Method("_tlsError", 1038, 8, this, js.Value{}, func() error {
+	return out, l.ws.f.Method("TLSSocket._tlsError", 1038, 8, this, js.Value{}, func() error {
 		if _, err := l.invoke(this, "emit", "this.emit", l.key("_tlsError"), e); err != nil {
 			return err
 		}
@@ -744,7 +744,7 @@ func (l *tlsLib) tlsErrorJS(c js.FunctionCall) (out js.Value, err error) {
 // releaseControlJS is _releaseControl(): errors become the socket's own, once.
 func (l *tlsLib) releaseControlJS(c js.FunctionCall) (out js.Value, err error) {
 	this := c.This
-	return out, l.ws.f.Method("_releaseControl", 1045, 3, this, js.Value{}, func() error {
+	return out, l.ws.f.Method("TLSSocket._releaseControl", 1045, 3, this, js.Value{}, func() error {
 		released, err := l.get(this, "_controlReleased")
 		if err != nil {
 			return err
@@ -772,7 +772,7 @@ func (l *tlsLib) releaseControlJS(c js.FunctionCall) (out js.Value, err error) {
 // the handshake timer stops, and 'secure'.
 func (l *tlsLib) finishInitJS(c js.FunctionCall) (js.Value, error) {
 	this := c.This
-	const name = "_finishInit"
+	const name = "TLSSocket._finishInit"
 	return js.Value{}, l.ws.f.Method(name, 1060, 3, this, js.Value{}, func() error {
 		h, err := l.handleOf(this)
 		if err != nil || !h.ToBoolean() {
@@ -842,7 +842,7 @@ func (l *tlsLib) finishInitJS(c js.FunctionCall) (js.Value, error) {
 // startJS is _start(): the handshake begins once connected, asking for OCSP when told to.
 func (l *tlsLib) startJS(c js.FunctionCall) (js.Value, error) {
 	this := c.This
-	const name = "_start"
+	const name = "TLSSocket._start"
 	return js.Value{}, l.ws.f.Method(name, 1082, 3, this, js.Value{}, func() error {
 		if err := l.debugLog(func() ([]js.Value, error) {
 			isServer, err := l.optionOf(this, "isServer")
@@ -896,7 +896,7 @@ func (l *tlsLib) startJS(c js.FunctionCall) (js.Value, error) {
 // setServernameJS is setServername(name), a client's SNI.
 func (l *tlsLib) setServernameJS(c js.FunctionCall) (js.Value, error) {
 	this, servername := c.This, c.Argument(0)
-	const name = "setServername"
+	const name = "TLSSocket.setServername"
 	return js.Value{}, l.ws.f.Method(name, 1103, 3, this, js.Value{}, func() error {
 		if err := nerrors.ValidateString(l.r, servername, "name"); err != nil {
 			return err
@@ -917,7 +917,7 @@ func (l *tlsLib) setServernameJS(c js.FunctionCall) (js.Value, error) {
 // setSessionJS is setSession(session), a session to resume: a string is latin1 bytes.
 func (l *tlsLib) setSessionJS(c js.FunctionCall) (js.Value, error) {
 	this, session := c.This, c.Argument(0)
-	const name = "setSession"
+	const name = "TLSSocket.setSession"
 	return js.Value{}, l.ws.f.Method(name, 1114, 22, this, js.Value{}, func() error {
 		if session.IsString() {
 			var err error
@@ -1005,7 +1005,7 @@ func (l *tlsLib) getX509CertificateJS(c js.FunctionCall) (js.Value, error) {
 // options to make one) for the session.
 func (l *tlsLib) setKeyCertJS(c js.FunctionCall) (js.Value, error) {
 	this, context := c.This, c.Argument(0)
-	const name = "setKeyCert"
+	const name = "TLSSocket.setKeyCert"
 	return js.Value{}, l.ws.f.Method(name, 1148, 3, this, js.Value{}, func() error {
 		h, err := l.handleOf(this)
 		if err != nil || !h.ToBoolean() {
