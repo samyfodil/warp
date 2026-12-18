@@ -55,6 +55,8 @@ type tlsLib struct {
 	// secure-context's
 	toBuf js.Value
 
+	ws *wrapState // _tls_wrap's
+
 	keys  map[string]js.Value   // interned constant strings and property names
 	props map[string]js.PropKey // property names with their inline caches
 
@@ -205,6 +207,19 @@ func (l *tlsLib) closure(t **js.FunctionTemplate, name string, length int, fn js
 	return (*t).New(data)
 }
 
+// fnClosure is closure for a function declaration or expression of node's: `new` may call it and it
+// has a prototype.
+func (l *tlsLib) fnClosure(t **js.FunctionTemplate, name string, length int, fn js.Func, data js.Value) (js.Value, error) {
+	if *t == nil {
+		tm, err := l.r.NewConstructorTemplate(name, length, fn)
+		if err != nil {
+			return js.Value{}, err
+		}
+		*t = tm
+	}
+	return (*t).New(data)
+}
+
 // arrayOf is ArrayIsArray(v) ? v : [v].
 func (l *tlsLib) arrayOf(v js.Value) (js.Value, error) {
 	is, err := l.r.Call(l.isArray, js.Value{}, v)
@@ -222,6 +237,16 @@ func less(a, b js.Value) (bool, error) {
 	}
 	y, err := b.ToNumber()
 	return x < y, err
+}
+
+// lessEq is a <= b of two values node compares as numbers: false when either is NaN.
+func lessEq(a, b js.Value) (bool, error) {
+	x, err := a.ToNumber()
+	if err != nil {
+		return false, err
+	}
+	y, err := b.ToNumber()
+	return x <= y, err
 }
 
 // tls is tls's exports, as `require('tls')` in _tls_common and secure-context reads them.
