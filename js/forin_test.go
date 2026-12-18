@@ -1,6 +1,7 @@
 package js
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -83,4 +84,80 @@ func mustGet(t *testing.T, o Value, key string) Value {
 		t.Fatal(err)
 	}
 	return v
+}
+
+// In a scoped host call, the keys and items ForIn, ForOf and ForOfAt give its callbacks, and the
+// Values the callbacks make, are the call's locals: no Go allocation per key or item (a pinned one
+// costs at least one), and one kept past the call is an escaped local.
+func TestLoopCallbacksMakeLocals(t *testing.T) {
+	r := newRT(t)
+	site := r.FrameSite("walk", "loops.js", 1, 1)
+	var leaked Value
+	walk := must(t)(r.NewScopedFunction("walk", func(call FunctionCall) (Value, error) {
+		o, arr := call.Argument(0), call.Argument(1)
+		n := 0
+		visit := func(v Value) error {
+			x, err := v.Get("x")
+			if err == nil && !x.IsUndefined() {
+				n++
+				leaked = x
+			}
+			return err
+		}
+		err := r.ForIn(o, func(k Value) error {
+			v, err := o.GetKey(k)
+			if err != nil {
+				return err
+			}
+			return visit(v)
+		})
+		if err == nil {
+			err = r.ForOf(arr, visit)
+		}
+		if err == nil {
+			err = r.InFrame(site, Value{}, func() error {
+				return r.ForOfAt(arr, ForOfSites{Iterator: site, Next: site}, visit)
+			})
+		}
+		return r.ToValue(n)
+	}))
+	if err := r.Set("walk", walk); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.RunString(`var o = {}, a = [];
+		for (let i = 0; i < 20; i++) { o["k" + i] = { x: { i } }; a.push({ x: { i } }); }
+		function run(n) { let t = 0; for (let i = 0; i < n; i++) t += walk(o, a); return t; }`); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := r.RunString(`run(1)`); err != nil || v.String() != "60" {
+		t.Fatalf("walk visited %v, %v; want 60", v, err)
+	}
+	perCall := func() float64 {
+		fewer, err := Compile("few.js", "run(10)")
+		if err != nil {
+			t.Fatal(err)
+		}
+		more, err := Compile("more.js", "run(110)")
+		if err != nil {
+			t.Fatal(err)
+		}
+		run := func(p *Program) func() {
+			return func() {
+				if _, err := r.RunProgram(p); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		run(more)()
+		return (testing.AllocsPerRun(10, run(more)) - testing.AllocsPerRun(10, run(fewer))) / 100
+	}
+	if n := perCall(); n > 10 {
+		t.Fatalf("a call over 20 keys and twice 20 items allocates %.1f objects", n)
+	}
+	defer func() {
+		if p := recover(); p == nil || !errors.Is(asError(p), errLocalEscaped) {
+			t.Fatalf("a callback's Value used after the call: %v", p)
+		}
+	}()
+	t.Log(leaked.String())
 }

@@ -1833,6 +1833,39 @@ func (r *Runtime) op(f func() (value.Value, error)) (_ Value, err error) {
 	return out, nil
 }
 
+// opCallback is opErr for an operation that calls Go back (ForIn, ForOf): f gets what entering JS
+// did, for asCaller.
+func (r *Runtime) opCallback(f func(e jsEntry) error) (err error) {
+	if r.faultErr != nil {
+		return r.faultErr
+	}
+	defer r.endFault(r.armFault(), &err)
+	r.enter()
+	e := r.enterJS()
+	err = f(e)
+	r.leaveJS(e)
+	return r.leave(err)
+}
+
+// asCaller runs fn on v as the Go of the body that began the operation calling it back (e is what
+// its enterJS did): v and the Values fn makes are that body's, a scoped host call's locals, as V8
+// puts a callback's handles in its caller's HandleScope, not pinned as Go the VM calls mid-instruction
+// pins them.
+func (r *Runtime) asCaller(e jsEntry, v value.Value, fn func(Value) error) error {
+	r.leaveJS(e)
+	x, err := r.wrap(v)
+	if err == nil {
+		err = fn(x)
+	}
+	if e&jsPushed != 0 {
+		r.bodies = append(r.bodies, goCode)
+	}
+	if e&jsLifted != 0 {
+		r.vm.LeaveHostCall()
+	}
+	return err
+}
+
 // opErr is op for an operation with no result.
 func (r *Runtime) opErr(f func() error) error {
 	_, err := r.op(func() (value.Value, error) { return value.Undefined, f() })
@@ -3150,14 +3183,8 @@ func (r *Runtime) ForIn(v Value, fn func(key Value) error) error {
 	if err != nil {
 		return err
 	}
-	return r.opErr(func() error {
-		return r.vm.ForIn(x, func(key value.Value) error {
-			k, err := r.wrap(key)
-			if err != nil {
-				return err
-			}
-			return fn(k)
-		})
+	return r.opCallback(func(e jsEntry) error {
+		return r.vm.ForIn(x, func(key value.Value) error { return r.asCaller(e, key, fn) })
 	})
 }
 
@@ -3171,14 +3198,8 @@ func (r *Runtime) ForOf(v Value, fn func(item Value) error) error {
 	if err != nil {
 		return err
 	}
-	return r.opErr(func() error {
-		return r.vm.ForOf(x, func(item value.Value) error {
-			v, err := r.wrap(item)
-			if err != nil {
-				return err
-			}
-			return fn(v)
-		})
+	return r.opCallback(func(e jsEntry) error {
+		return r.vm.ForOf(x, func(item value.Value) error { return r.asCaller(e, item, fn) })
 	})
 }
 
@@ -3197,13 +3218,9 @@ func (r *Runtime) ForOfAt(v Value, at ForOfSites, fn func(item Value) error) err
 	if err != nil {
 		return err
 	}
-	return r.opErr(func() error {
+	return r.opCallback(func(e jsEntry) error {
 		return r.vm.ForOfMoving(x, at.Iterator.id, at.Next.id, at.Close.id, func(item value.Value) error {
-			v, err := r.wrap(item)
-			if err != nil {
-				return err
-			}
-			return fn(v)
+			return r.asCaller(e, item, fn)
 		})
 	})
 }
