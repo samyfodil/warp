@@ -296,6 +296,16 @@ func (vm *VM) LessThan(a, b value.Value) (bool, error) { return vm.relational(by
 // GreaterThan is a > b (V8's Object::GreaterThan).
 func (vm *VM) GreaterThan(a, b value.Value) (bool, error) { return vm.relational(bytecode.OpGt, a, b) }
 
+// LessThanOrEqual is a <= b (V8's Object::LessThanOrEqual).
+func (vm *VM) LessThanOrEqual(a, b value.Value) (bool, error) {
+	return vm.relational(bytecode.OpLte, a, b)
+}
+
+// GreaterThanOrEqual is a >= b (V8's Object::GreaterThanOrEqual).
+func (vm *VM) GreaterThanOrEqual(a, b value.Value) (bool, error) {
+	return vm.relational(bytecode.OpGte, a, b)
+}
+
 // DescriptiveString is String(v): a Symbol is "Symbol(desc)", anything else its ToString.
 func (vm *VM) DescriptiveString(v value.Value) (string, error) {
 	if v.IsSymbol() {

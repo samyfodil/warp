@@ -3074,6 +3074,16 @@ func (r *Runtime) LessThan(a, b Value) (bool, error) { return r.relational(a, b,
 // GreaterThan is a > b, as LessThan is a < b, a converted first.
 func (r *Runtime) GreaterThan(a, b Value) (bool, error) { return r.relational(a, b, r.vm.GreaterThan) }
 
+// LessThanOrEqual is a <= b, as LessThan is a < b, a converted first: false when either is NaN.
+func (r *Runtime) LessThanOrEqual(a, b Value) (bool, error) {
+	return r.relational(a, b, r.vm.LessThanOrEqual)
+}
+
+// GreaterThanOrEqual is a >= b, as LessThan is a < b, a converted first: false when either is NaN.
+func (r *Runtime) GreaterThanOrEqual(a, b Value) (bool, error) {
+	return r.relational(a, b, r.vm.GreaterThanOrEqual)
+}
+
 func (r *Runtime) relational(a, b Value, op func(x, y value.Value) (bool, error)) (bool, error) {
 	if r.faultErr != nil {
 		return false, r.faultErr
