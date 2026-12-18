@@ -13,6 +13,10 @@ import (
 
 const pipeUnlinks = true
 
+// pipeOSMethods and tcpOSMethods are what a Pipe and a TCP have on Windows only.
+func pipeOSMethods(methodMaker) []namedFunc             { return nil }
+func tcpOSMethods(*js.Runtime, methodMaker) []namedFunc { return nil }
+
 func (t *conn) bindPipe(name string) error {
 	if err := t.socket(afUnix); err != nil {
 		return err

@@ -33,9 +33,14 @@ type conn struct {
 	kind       connKind
 	listening  bool
 	connecting *connectReq
-	delayedErr int
+	connection bool  // libuv's UV_HANDLE_CONNECTION: accepted, connected, or opened or received connected
+	delayed    error // the error a bind kept for the next listen or name (libuv's delayed_error)
 	noDelay    bool
 	pipeName   string // the path a pipe bound
+	// On Windows: a server accepting one connection at a time (UV_HANDLE_TCP_SINGLE_ACCEPT), and the
+	// instances a pipe server keeps waiting (uv_pipe_pending_instances; 0: libuv's default).
+	singleAccept     bool
+	pendingInstances int
 }
 
 type connectReq struct {
@@ -56,6 +61,23 @@ func connOf(r *js.Runtime, v js.Value) (*conn, error) {
 		return nil, nerrors.Throw(r.NewError("TypeError", "Illegal invocation"))
 	}
 	return t, nil
+}
+
+// A methodMaker makes a handle's method of f, which gets the handle's conn.
+type methodMaker func(f func(t *conn, call js.FunctionCall) (js.Value, error)) js.Func
+
+// connMethod makes TCP and Pipe methods: one called on anything but its handle returns EBADF, as
+// ASSIGN_OR_RETURN_UNWRAP does.
+func connMethod(r *js.Runtime) methodMaker {
+	return func(f func(t *conn, call js.FunctionCall) (js.Value, error)) js.Func {
+		return func(call js.FunctionCall) (js.Value, error) {
+			t, err := connOf(r, call.This)
+			if err != nil {
+				return r.ToValue(streambase.UVErr("EBADF"))
+			}
+			return f(t, call)
+		}
+	}
 }
 
 // connKind tells a TCP handle from a pipe's; each has its constructor per Runtime (ctorKey), for
@@ -123,20 +145,15 @@ func tcpBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	if err := goutil.DropConstructor(proto); err != nil {
+		return js.Value{}, err
+	}
 	if err := proto.SetPrototype(streamProto); err != nil {
 		return js.Value{}, err
 	}
-	method := func(f func(t *conn, call js.FunctionCall) (js.Value, error)) js.Func {
-		return func(call js.FunctionCall) (js.Value, error) {
-			t, err := connOf(r, call.This)
-			if err != nil {
-				return r.ToValue(streambase.UVErr("EBADF"))
-			}
-			return f(t, call)
-		}
-	}
-	fns := map[string]js.Func{
-		"open": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+	method := connMethod(r)
+	fns := []namedFunc{
+		{"open", method(func(t *conn, call js.FunctionCall) (js.Value, error) {
 			fd, err := call.Argument(0).ToInteger()
 			if err != nil {
 				return js.Value{}, err
@@ -145,27 +162,28 @@ func tcpBinding(r *js.Runtime) (js.Value, error) {
 				return r.ToValue(streambase.UVCode(err))
 			}
 			t.Open(int(fd))
+			t.opened()
 			return r.ToValue(0)
-		}),
-		"bind":     method(func(t *conn, call js.FunctionCall) (js.Value, error) { return t.bind(r, call, afInet) }),
-		"bind6":    method(func(t *conn, call js.FunctionCall) (js.Value, error) { return t.bind(r, call, afInet6) }),
-		"listen":   method(func(t *conn, call js.FunctionCall) (js.Value, error) { return t.listen(r, call) }),
-		"connect":  method(func(t *conn, call js.FunctionCall) (js.Value, error) { return t.connect(r, call, afInet) }),
-		"connect6": method(func(t *conn, call js.FunctionCall) (js.Value, error) { return t.connect(r, call, afInet6) }),
-		"getsockname": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"bind", method(func(t *conn, call js.FunctionCall) (js.Value, error) { return t.bind(r, call, afInet) })},
+		{"listen", method(func(t *conn, call js.FunctionCall) (js.Value, error) { return t.listen(r, call) })},
+		{"connect", method(func(t *conn, call js.FunctionCall) (js.Value, error) { return t.connect(r, call, afInet) })},
+		{"bind6", method(func(t *conn, call js.FunctionCall) (js.Value, error) { return t.bind(r, call, afInet6) })},
+		{"connect6", method(func(t *conn, call js.FunctionCall) (js.Value, error) { return t.connect(r, call, afInet6) })},
+		{"getsockname", method(func(t *conn, call js.FunctionCall) (js.Value, error) {
 			return t.sockName(r, call.Argument(0), t.net.Getsockname)
-		}),
-		"getpeername": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"getpeername", method(func(t *conn, call js.FunctionCall) (js.Value, error) {
 			return t.sockName(r, call.Argument(0), t.net.Getpeername)
-		}),
-		"setNoDelay": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"setNoDelay", method(func(t *conn, call js.FunctionCall) (js.Value, error) {
 			t.noDelay = call.Argument(0).ToBoolean()
 			if t.Fd() < 0 {
 				return r.ToValue(0)
 			}
 			return r.ToValue(errCode(setNoDelay(t.net, t.Fd(), t.noDelay)))
-		}),
-		"setKeepAlive": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"setKeepAlive", method(func(t *conn, call js.FunctionCall) (js.Value, error) {
 			on, err := call.Argument(0).ToInteger()
 			if err != nil {
 				return js.Value{}, err
@@ -178,8 +196,8 @@ func tcpBinding(r *js.Runtime) (js.Value, error) {
 				return r.ToValue(0)
 			}
 			return r.ToValue(errCode(setKeepAlive(t.net, t.Fd(), on != 0, int(delay))))
-		}),
-		"reset": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"reset", method(func(t *conn, call js.FunctionCall) (js.Value, error) {
 			if t.Closing() {
 				return r.ToValue(0)
 			}
@@ -189,12 +207,15 @@ func tcpBinding(r *js.Runtime) (js.Value, error) {
 				}
 			}
 			return js.Value{}, t.Close(call.Argument(0))
-		}),
+		})},
 	}
-	for name, f := range fns { // scoped: a connect keeps its request with Keep
-		if err := goutil.SetScopedFunc(r, proto, name, f); err != nil {
+	for _, f := range append(fns, tcpOSMethods(r, method)...) { // scoped: a connect keeps its request with Keep
+		if err := goutil.SetScopedFunc(r, proto, f.name, f.fn); err != nil {
 			return js.Value{}, err
 		}
+	}
+	if err := goutil.ConstructorLast(proto, ctor); err != nil {
+		return js.Value{}, err
 	}
 	if err := o.Set("TCP", ctor); err != nil {
 		return js.Value{}, err
@@ -296,7 +317,7 @@ func (t *conn) bind(r *js.Runtime, call js.FunctionCall, family int) (js.Value, 
 	}
 	if err := t.net.Bind(t.Fd(), sa); err != nil {
 		if streambase.UVCode(err) == streambase.UVErr("EADDRINUSE") {
-			t.delayedErr = streambase.UVErr("EADDRINUSE")
+			t.delayed = err
 			return r.ToValue(0)
 		}
 		return r.ToValue(streambase.UVCode(err))
@@ -309,8 +330,8 @@ func (t *conn) listen(r *js.Runtime, call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if t.delayedErr != 0 {
-		return r.ToValue(t.delayedErr)
+	if t.delayed != nil {
+		return r.ToValue(streambase.UVCode(t.delayed))
 	}
 	if t.kind == kindPipe {
 		if err := t.listenPipe(int(backlog)); err != nil {
@@ -361,6 +382,7 @@ func (t *conn) accept() error {
 			return err
 		}
 		ct.Open(fd)
+		ct.connection = true
 		if err := t.onConnection(0, client); err != nil {
 			return err
 		}
@@ -504,6 +526,7 @@ func (t *conn) finishConnect() error {
 			status = streambase.UVCode(err)
 		}
 	}
+	t.connection = status == 0
 	defer cr.untrack()
 	t.Settle()
 	if err := t.Arm(); err != nil {
@@ -530,8 +553,8 @@ func (t *conn) finishConnect() error {
 // sockName is uv_tcp_getsockname or uv_tcp_getpeername, which report a bind's delayed error first:
 // node's checkBindError takes it for the bind's (a Windows socket whose bind failed has no name).
 func (t *conn) sockName(r *js.Runtime, out js.Value, get func(int) (hostos.Sockaddr, error)) (js.Value, error) {
-	if t.delayedErr != 0 {
-		return r.ToValue(t.delayedErr)
+	if t.delayed != nil {
+		return r.ToValue(streambase.UVCode(t.delayed))
 	}
 	if t.Fd() < 0 {
 		return r.ToValue(streambase.UVErr("EBADF"))

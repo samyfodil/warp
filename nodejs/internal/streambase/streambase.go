@@ -164,8 +164,10 @@ type request struct {
 
 type write struct {
 	request
-	data []byte
-	send *Stream // the handle whose descriptor goes with the first bytes (WriteHandle), nil for none
+	data    []byte
+	writing int     // bytes the descriptor took and still writes (a Windows pipe's), which the request waits for
+	send    *Stream // the handle that goes with the first bytes (WriteHandle), nil for none
+	xfer    *ipcXfer
 }
 
 // object is the request's JS object: its own, or its wrap's for a request that keeps none.
@@ -545,7 +547,7 @@ func (st *Stream) read() error {
 		switch {
 		case n > 0:
 			st.BytesRead += int64(n)
-			if st.ipc != nil && len(st.ipc.fds) > 0 {
+			if st.ipc != nil && len(st.ipc.got) > 0 {
 				if err := st.pendingHandle(); err != nil {
 					return err
 				}
@@ -669,7 +671,7 @@ func (st *Stream) Write(req js.Value, data []byte) (int, error) {
 	if st.unwritable || st.file != nil && st.file.wr == nil {
 		return uvErr("EPIPE"), nil
 	}
-	n := 0
+	n, writing := 0, 0
 	if len(st.writes) == 0 {
 		var werr error
 		n, werr = st.tryWrite(data)
@@ -678,8 +680,13 @@ func (st *Stream) Write(req js.Value, data []byte) (int, error) {
 		}
 		st.BytesWritten += int64(n)
 		if n == len(data) {
-			s.setState(st.R, kLastWriteWasAsync, 0)
-			return 0, nil
+			if writing, werr = st.writing(); werr != nil {
+				return uvCode(werr), nil
+			}
+			if writing == 0 {
+				s.setState(st.R, kLastWriteWasAsync, 0)
+				return 0, nil
+			}
 		}
 	}
 	rest := append([]byte(nil), data[n:]...) // before the wrap's init hooks run JS
@@ -687,7 +694,7 @@ func (st *Stream) Write(req js.Value, data []byte) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	st.writes = append(st.writes, &write{request: request{obj: req.Keep(), wrap: w, untrack: st.Loop.TrackRequestWrap(w)}, data: rest})
+	st.writes = append(st.writes, &write{request: request{obj: req.Keep(), wrap: w, untrack: st.Loop.TrackRequestWrap(w)}, data: rest, writing: writing})
 	s.setState(st.R, kLastWriteWasAsync, 1)
 	return st.queued()
 }
@@ -703,21 +710,24 @@ func (st *Stream) WriteGo(data []byte, done func(status int) error) error {
 		st.Handle.Post(func(*js.Runtime) error { return done(code) })
 		return nil
 	}
-	n := 0
+	n, writing := 0, 0
 	if len(st.writes) == 0 {
 		var werr error
-		if n, werr = st.tryWrite(data); werr != nil {
+		if n, werr = st.tryWrite(data); werr == nil && n == len(data) {
+			writing, werr = st.writing()
+		}
+		if werr != nil {
 			code := uvCode(werr)
 			st.Handle.Post(func(*js.Runtime) error { return done(code) })
 			return nil
 		}
 		st.BytesWritten += int64(n)
-		if n == len(data) {
+		if n == len(data) && writing == 0 {
 			st.Handle.Post(func(*js.Runtime) error { return done(0) })
 			return nil
 		}
 	}
-	st.writes = append(st.writes, &write{request: request{done: done}, data: append([]byte(nil), data[n:]...)})
+	st.writes = append(st.writes, &write{request: request{done: done}, data: append([]byte(nil), data[n:]...), writing: writing})
 	if _, err := st.queued(); err != nil {
 		return err
 	}
@@ -744,6 +754,14 @@ func (st *Stream) tryWrite(data []byte) (int, error) {
 		}
 		return n, err
 	}
+	if st.ipc != nil {
+		return st.writeIPC(data)
+	}
+	return st.writeFd(data)
+}
+
+// writeFd writes what the descriptor takes of data.
+func (st *Stream) writeFd(data []byte) (int, error) {
 	total := 0
 	for total < len(data) {
 		n, err := st.fdio.Write(st.fd, data[total:])
@@ -770,27 +788,28 @@ func (st *Stream) tryWrite(data []byte) (int, error) {
 func (st *Stream) flush() error {
 	for len(st.writes) > 0 && !st.closing {
 		w := st.writes[0]
-		n, err := st.writeOut(w)
-		st.BytesWritten += int64(n)
-		w.data = w.data[n:]
-		if err != nil {
-			st.writes = st.writes[1:]
-			if err := st.updateWriteQueueSize(); err != nil {
-				return err
-			}
-			if err := st.complete(&w.request, uvCode(err)); err != nil {
-				return err
-			}
-			continue
+		var err error
+		if w.writing == 0 {
+			var n int
+			n, err = st.writeOut(w)
+			st.BytesWritten += int64(n)
+			w.data = w.data[n:]
 		}
-		if len(w.data) > 0 {
+		if err == nil && len(w.data) == 0 {
+			w.writing, err = st.writing()
+		}
+		if err == nil && (len(w.data) > 0 || w.writing > 0) {
 			return st.updateWriteQueueSize()
 		}
 		st.writes = st.writes[1:]
 		if err := st.updateWriteQueueSize(); err != nil {
 			return err
 		}
-		if err := st.complete(&w.request, 0); err != nil {
+		status := 0
+		if err != nil {
+			status = uvCode(err)
+		}
+		if err := st.complete(&w.request, status); err != nil {
 			return err
 		}
 	}
@@ -843,7 +862,7 @@ func (st *Common) complete(req *request, status int) error {
 func (st *Stream) updateWriteQueueSize() error {
 	n := 0
 	for _, w := range st.writes {
-		n += len(w.data)
+		n += len(w.data) + w.writing
 	}
 	return st.Object().Set("writeQueueSize", n)
 }
@@ -1044,16 +1063,6 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 	if s.streamBaseState, err = r.New(ctor, size); err != nil {
 		return js.Value{}, err
 	}
-	for _, c := range []struct {
-		k string
-		v any
-	}{{"streamBaseState", s.streamBaseState}, {"kReadBytesOrError", kReadBytesOrError},
-		{"kArrayBufferOffset", kArrayBufferOffset}, {"kBytesWritten", kBytesWritten},
-		{"kLastWriteWasAsync", kLastWriteWasAsync}} {
-		if err := o.Set(c.k, c.v); err != nil {
-			return js.Value{}, err
-		}
-	}
 	// AsyncWrap.prototype: a resource's ids.
 	asyncCtor, err := r.NewConstructor("AsyncWrap", func(js.FunctionCall) (js.Value, error) {
 		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
@@ -1181,9 +1190,6 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 	if err := AddStreamBaseMethods(r, s.streamProto); err != nil {
 		return js.Value{}, err
 	}
-	if err := o.Set("LibuvStreamWrap", streamCtor); err != nil {
-		return js.Value{}, err
-	}
 	// ShutdownWrap and WriteWrap are plain request objects JS makes; a write or shutdown that
 	// waits gives one its async identity.
 	for _, name := range []string{"ShutdownWrap", "WriteWrap"} {
@@ -1199,6 +1205,16 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, err
 		}
 		if err := o.Set(name, c); err != nil {
+			return js.Value{}, err
+		}
+	}
+	for _, c := range []struct {
+		k string
+		v any
+	}{{"kReadBytesOrError", kReadBytesOrError}, {"kArrayBufferOffset", kArrayBufferOffset},
+		{"kBytesWritten", kBytesWritten}, {"kLastWriteWasAsync", kLastWriteWasAsync},
+		{"streamBaseState", s.streamBaseState}} {
+		if err := o.Set(c.k, c.v); err != nil {
 			return js.Value{}, err
 		}
 	}

@@ -59,7 +59,7 @@ func pipeBinding(r *js.Runtime) (js.Value, error) {
 		t := &conn{Stream: st, net: host.Net, kind: kindPipe}
 		st.Ext = t
 		if typ == pipeIPC {
-			st.SetIPC(host.Net, func(fd int) (js.Value, error) { return acceptIPC(r, host.Net, fd) })
+			st.SetIPC(host.Net, func(got streambase.Received) (js.Value, error) { return acceptIPC(r, host.Net, got) })
 		}
 		st.Hooks = streambase.Hooks{
 			WantRead:  func() bool { return t.listening },
@@ -82,20 +82,29 @@ func pipeBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	if err := goutil.DropConstructor(proto); err != nil {
+		return js.Value{}, err
+	}
 	if err := proto.SetPrototype(streamProto); err != nil {
 		return js.Value{}, err
 	}
-	method := func(f func(t *conn, call js.FunctionCall) (js.Value, error)) js.Func {
-		return func(call js.FunctionCall) (js.Value, error) {
-			t, err := connOf(r, call.This)
-			if err != nil {
-				return r.ToValue(streambase.UVErr("EBADF"))
+	method := connMethod(r)
+	fns := []namedFunc{
+		{"bind", method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+			name := call.Argument(0).String()
+			if err := t.bindPipe(name); err != nil {
+				return r.ToValue(streambase.UVCode(err))
 			}
-			return f(t, call)
-		}
-	}
-	fns := map[string]js.Func{
-		"open": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+			t.pipeName = name
+			return r.ToValue(0)
+		})},
+		{"listen", method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+			return t.listen(r, call)
+		})},
+		{"connect", method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+			return t.dial(r, call.Argument(0), afUnix, &hostos.SockaddrUnix{Name: call.Argument(1).String()}, "PIPECONNECTWRAP")
+		})},
+		{"open", method(func(t *conn, call js.FunctionCall) (js.Value, error) {
 			fd, err := call.Argument(0).ToInteger()
 			if err != nil {
 				return js.Value{}, err
@@ -104,37 +113,27 @@ func pipeBinding(r *js.Runtime) (js.Value, error) {
 				return r.ToValue(streambase.UVCode(err))
 			}
 			return r.ToValue(0)
-		}),
-		"bind": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
-			name := call.Argument(0).String()
-			if err := t.bindPipe(name); err != nil {
-				return r.ToValue(streambase.UVCode(err))
-			}
-			t.pipeName = name
-			return r.ToValue(0)
-		}),
-		"listen": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
-			return t.listen(r, call)
-		}),
-		"connect": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
-			return t.dial(r, call.Argument(0), afUnix, &hostos.SockaddrUnix{Name: call.Argument(1).String()}, "PIPECONNECTWRAP")
-		}),
-		// fchmod is uv_pipe_chmod: the pipe made readable and/or writable by everyone.
-		"fchmod": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
-			mode, err := call.Argument(0).ToInteger()
-			if err != nil {
-				return js.Value{}, err
-			}
-			if t.pipeName == "" || mode&^(uvReadable|uvWritable) != 0 || mode == 0 {
-				return r.ToValue(streambase.UVErr("EINVAL"))
-			}
-			return r.ToValue(errCode(t.chmodPipe(host, mode&uvReadable != 0, mode&uvWritable != 0)))
-		}),
+		})},
 	}
-	for name, f := range fns {
-		if err := goutil.SetFunc(r, proto, name, f); err != nil {
+	fns = append(fns, pipeOSMethods(method)...)
+	// fchmod is uv_pipe_chmod: the pipe made readable and/or writable by everyone.
+	fns = append(fns, namedFunc{"fchmod", method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+		mode, err := call.Argument(0).ToInteger()
+		if err != nil {
 			return js.Value{}, err
 		}
+		if t.pipeName == "" || mode&^(uvReadable|uvWritable) != 0 || mode == 0 {
+			return r.ToValue(streambase.UVErr("EINVAL"))
+		}
+		return r.ToValue(errCode(t.chmodPipe(host, mode&uvReadable != 0, mode&uvWritable != 0)))
+	})})
+	for _, f := range fns {
+		if err := goutil.SetFunc(r, proto, f.name, f.fn); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if err := goutil.ConstructorLast(proto, ctor); err != nil {
+		return js.Value{}, err
 	}
 	if err := o.Set("Pipe", ctor); err != nil {
 		return js.Value{}, err

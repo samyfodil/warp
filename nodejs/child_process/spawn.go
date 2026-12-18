@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -37,11 +38,13 @@ type spawnOptions struct {
 }
 
 type stdioEntry struct {
-	kind   string   // pipe, overlapped, wrap, ignore, inherit, fd
-	fd     int      // the descriptor of an fd or inherit entry, or of a wrap entry's handle
-	handle js.Value // the Pipe placeholder of an async pipe, or the handle a wrap entry passes
-	input  []byte   // spawnSync's input for this pipe
-	hasIn  bool
+	kind     string   // pipe, overlapped, wrap, ignore, inherit, fd
+	fd       int      // the descriptor of an fd or inherit entry, or of a wrap entry's handle
+	handle   js.Value // the Pipe placeholder of an async pipe, or the handle a wrap entry passes
+	ipc      bool     // the pipe is an IPC pipe
+	wrapType string   // a wrap entry's handle class: pipe, tty, tcp or udp
+	input    []byte   // spawnSync's input for this pipe
+	hasIn    bool
 }
 
 // reader reads the options object. A read that fails leaves its error in err and a zero value, so
@@ -120,11 +123,16 @@ func readOptions(rd *reader, r *js.Runtime, o js.Value) spawnOptions {
 					se.fd = rd.integer(fd)
 				}
 				se.handle = rd.get(e, "handle")
-				if se.kind == "wrap" {
+				switch se.kind {
+				case "wrap":
 					se.fd = -1
 					if st, ok := streambase.Of(r, se.handle); ok {
 						se.fd = st.Fd()
 					}
+					se.wrapType = rd.get(e, "wrapType").String()
+				case "pipe", "overlapped":
+					st, ok := streambase.Of(r, se.handle)
+					se.ipc = ok && st.IsIPC()
 				}
 				if in := rd.get(e, "input"); !in.IsNullish() {
 					se.hasIn = true
@@ -248,17 +256,13 @@ func start(st *nodehost.State, so spawnOptions, sockets bool) (*child, []childPi
 	if len(argv) == 0 {
 		argv = []string{so.file}
 	}
-	n := len(so.stdio)
-	if isWindows {
-		n = 3 // CreateProcess takes exactly the three standard handles
-	}
-	files := make([]uintptr, n)
+	files := make([]uintptr, max(len(so.stdio), 3))
 	var pipes []childPipe
 	var childEnds []hostos.File
-	var childFds []int
+	var childFds []uintptr
 	closeChildFds := func() {
 		for _, fd := range childFds {
-			childPipe{fd: fd}.close(h)
+			closeChildEnd(h, fd)
 		}
 	}
 	closeAll := func() {
@@ -279,10 +283,10 @@ func start(st *nodehost.State, so spawnOptions, sockets bool) (*child, []childPi
 		switch e.kind {
 		case "pipe", "overlapped":
 			if sockets {
-				if parent, childFd, ok := stdioPair(h); ok {
+				if parent, childFd, ok := stdioPair(h, e.kind == "overlapped" || e.ipc); ok {
 					pipes = append(pipes, childPipe{index: i, fd: parent, childReads: i == 0})
 					childFds = append(childFds, childFd)
-					files[i] = uintptr(childFd)
+					files[i] = childFd
 					continue
 				}
 			}
@@ -305,6 +309,10 @@ func start(st *nodehost.State, so spawnOptions, sockets bool) (*child, []childPi
 			}
 			childEnds = append(childEnds, f)
 		case "wrap":
+			if !wrapPasses(e.wrapType) {
+				closeAll()
+				return nil, nil, syscall.ENOTSUP
+			}
 			if e.fd < 0 {
 				closeAll()
 				return nil, nil, syscall.EBADF
@@ -321,10 +329,17 @@ func start(st *nodehost.State, so spawnOptions, sockets bool) (*child, []childPi
 				return nil, nil, err
 			}
 			f = d.File
-		default: // ignore: the null device, read-only for stdin and write-only for the rest, as os/exec opens it
-			flags := os.O_WRONLY
-			if i == 0 {
+		default: // ignore: no descriptor above 2, and the null device for 0 to 2 as libuv opens it
+			if i > 2 {
+				files[i] = ^uintptr(0)
+				continue
+			}
+			flags := os.O_RDWR
+			switch {
+			case i == 0:
 				flags = os.O_RDONLY
+			case isWindows:
+				flags = os.O_WRONLY
 			}
 			if f, err = h.FS.OpenFile(os.DevNull, flags, 0); err != nil {
 				closeAll()
@@ -340,8 +355,10 @@ func start(st *nodehost.State, so spawnOptions, sockets bool) (*child, []childPi
 			inheritBlocking(h, files[i])
 		}
 	}
+	// libuv gives a hidden child no console window unless one of its stdio entries is the program's.
+	noWindow := so.windowsHide && isWindows && !slices.ContainsFunc(so.stdio, func(e stdioEntry) bool { return e.kind == "inherit" || e.kind == "fd" })
 	pid, err := sp.Spawn(path, argv, so.env, &hostos.SpawnAttr{Dir: dir, Files: files, Setsid: so.detached && !isWindows,
-		Detached: so.detached && isWindows, HideWindow: so.windowsHide, Verbatim: so.verbatim && isWindows,
+		Detached: so.detached && isWindows, HideWindow: so.windowsHide, NoWindow: noWindow, Verbatim: so.verbatim && isWindows,
 		Uid: so.uid, Gid: so.gid, Umask: -1})
 	if err != nil {
 		closeAll()
@@ -379,6 +396,7 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 		var handle *eventloop.Handle
 		untrack := func() {}
 		exited := false
+		killedBy := 0 // the signal of the last kill that succeeded, which killSignals reports
 		fns := []struct {
 			name string
 			f    js.Func
@@ -421,6 +439,7 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 					}
 					if p.parent == nil {
 						st.Open(p.fd)
+						st.SetIPCPeer(c.pid)
 						continue
 					}
 					fd := -1
@@ -453,6 +472,8 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 						var signal any
 						if sig != "" {
 							signal = sig
+						} else if killSignals && killedBy != 0 {
+							signal = builtin.SignalName(killedBy)
 						}
 						sv, err := r.ToValue(signal)
 						if err != nil {
@@ -494,6 +515,7 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 				if err := builtin.Kill(cmd.h.Proc, cmd.pid, int(sig)); err != nil {
 					return r.ToValue(killErrno(err))
 				}
+				killedBy = int(sig)
 				return r.ToValue(0)
 			}},
 			{"close", func(js.FunctionCall) (js.Value, error) {

@@ -25,10 +25,47 @@ const (
 	dnsOrderIPv6First
 )
 
+// caresBinding is the binding in cares_wrap.cc's order: the functions, the constants, the request
+// classes, ChannelWrap.
 func caresBinding(r *js.Runtime) (js.Value, error) {
 	o, err := r.NewObject()
 	if err != nil {
 		return js.Value{}, err
+	}
+	for _, f := range []namedFunc{
+		{"getaddrinfo", func(call js.FunctionCall) (js.Value, error) { return getaddrinfo(r, call) }},
+		{"getnameinfo", func(call js.FunctionCall) (js.Value, error) { return getnameinfo(r, call) }},
+		{"canonicalizeIP", func(call js.FunctionCall) (js.Value, error) {
+			a, err := netip.ParseAddr(call.Argument(0).String())
+			if err != nil || a.Zone() != "" {
+				return js.Value{}, nil
+			}
+			return r.ToValue(a.String())
+		}},
+		{"convertIpv6StringToBuffer", func(call js.FunctionCall) (js.Value, error) {
+			a, err := netip.ParseAddr(call.Argument(0).String())
+			if err != nil || !a.Is6() || a.Zone() != "" {
+				return js.Value{}, nerrors.Throw(r.NewError("Error", "Invalid IPv6 address"))
+			}
+			b := a.As16()
+			return buffer.WrapBytes(r, b[:])
+		}},
+		{"strerror", func(call js.FunctionCall) (js.Value, error) { return aresStrerrorJS(r, call) }},
+	} {
+		if err := goutil.SetFunc(r, o, f.name, f.fn); err != nil {
+			return js.Value{}, err
+		}
+	}
+	for _, c := range []struct {
+		k string
+		v int
+	}{{"AF_INET", afInet}, {"AF_INET6", afInet6}, {"AF_UNSPEC", afUnspec},
+		{"AI_ADDRCONFIG", hostos.AIAddrconfig}, {"AI_ALL", hostos.AIAll}, {"AI_V4MAPPED", hostos.AIV4mapped},
+		{"DNS_ORDER_VERBATIM", dnsOrderVerbatim}, {"DNS_ORDER_IPV4_FIRST", dnsOrderIPv4First},
+		{"DNS_ORDER_IPV6_FIRST", dnsOrderIPv6First}} {
+		if err := o.Set(c.k, c.v); err != nil {
+			return js.Value{}, err
+		}
 	}
 	asyncProto, err := streambase.AsyncWrapPrototype(r)
 	if err != nil {
@@ -47,41 +84,6 @@ func caresBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, err
 		}
 		if err := o.Set(name, c); err != nil {
-			return js.Value{}, err
-		}
-	}
-	for _, c := range []struct {
-		k string
-		v int
-	}{{"AF_INET", afInet}, {"AF_INET6", afInet6}, {"AF_UNSPEC", afUnspec},
-		{"AI_ADDRCONFIG", hostos.AIAddrconfig}, {"AI_ALL", hostos.AIAll}, {"AI_V4MAPPED", hostos.AIV4mapped},
-		{"DNS_ORDER_VERBATIM", dnsOrderVerbatim}, {"DNS_ORDER_IPV4_FIRST", dnsOrderIPv4First},
-		{"DNS_ORDER_IPV6_FIRST", dnsOrderIPv6First}} {
-		if err := o.Set(c.k, c.v); err != nil {
-			return js.Value{}, err
-		}
-	}
-	fns := map[string]js.Func{
-		"getaddrinfo": func(call js.FunctionCall) (js.Value, error) { return getaddrinfo(r, call) },
-		"getnameinfo": func(call js.FunctionCall) (js.Value, error) { return getnameinfo(r, call) },
-		"canonicalizeIP": func(call js.FunctionCall) (js.Value, error) {
-			a, err := netip.ParseAddr(call.Argument(0).String())
-			if err != nil || a.Zone() != "" {
-				return js.Value{}, nil
-			}
-			return r.ToValue(a.String())
-		},
-		"convertIpv6StringToBuffer": func(call js.FunctionCall) (js.Value, error) {
-			a, err := netip.ParseAddr(call.Argument(0).String())
-			if err != nil || !a.Is6() || a.Zone() != "" {
-				return js.Value{}, nerrors.Throw(r.NewError("Error", "Invalid IPv6 address"))
-			}
-			b := a.As16()
-			return buffer.WrapBytes(r, b[:])
-		},
-	}
-	for name, f := range fns {
-		if err := goutil.SetFunc(r, o, name, f); err != nil {
 			return js.Value{}, err
 		}
 	}

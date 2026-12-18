@@ -50,17 +50,18 @@ func lookPath(h *hostos.Host, file string, env []string, cwd string) (string, er
 }
 
 // stdioPair is the pipe libuv makes for a child's stdio (uv_socketpair): a Unix stream socket pair,
-// the parent's end non-blocking for the loop's poller and the child's blocking. ok is false on a
-// host without socket pairs or descriptor I/O, whose pipes are its files.
-func stdioPair(h *hostos.Host) (parent, child int, ok bool) {
+// the parent's end non-blocking for the loop's poller and the child's blocking, overlapped or not
+// (a Windows flag). ok is false on a host without socket pairs or descriptor I/O, whose pipes are
+// its files.
+func stdioPair(h *hostos.Host, _ bool) (parent int, child uintptr, ok bool) {
 	fc, isFC := h.Proc.(hostos.FileControl)
 	sio, isIO := h.Proc.(hostos.StreamIO)
 	if h.Net == nil || !isFC || !isIO {
-		return -1, -1, false
+		return -1, 0, false
 	}
 	fds, err := h.Net.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
 	if err != nil {
-		return -1, -1, false
+		return -1, 0, false
 	}
 	fl, err := fc.Fcntl(fds[1], syscall.F_GETFL, 0)
 	if err == nil {
@@ -69,10 +70,24 @@ func stdioPair(h *hostos.Host) (parent, child int, ok bool) {
 	if err != nil {
 		sio.Close(fds[0])
 		sio.Close(fds[1])
-		return -1, -1, false
+		return -1, 0, false
 	}
-	return fds[0], fds[1], true
+	return fds[0], uintptr(fds[1]), true
 }
+
+// closeChildEnd closes the child's end of a stdio pair once the child has it.
+func closeChildEnd(h *hostos.Host, fd uintptr) {
+	if sio, ok := h.Proc.(hostos.StreamIO); ok {
+		sio.Close(int(fd))
+	}
+}
+
+// wrapPasses reports whether a stream of the class can be a child's stdio: any on Unix.
+func wrapPasses(string) bool { return true }
+
+// killSignals: on Unix the signal an exit reports is the one that ended the child, from its wait
+// status.
+const killSignals = false
 
 // inheritBlocking is what libuv's child does to an inherited descriptor that becomes its fd 0, 1 or
 // 2 (uv__process_child_init): O_NONBLOCK cleared. The flag is the open file's, which the parent's

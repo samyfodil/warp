@@ -1,0 +1,22 @@
+bad json 0 []
+bad advanced 0 []
+_channel true
+_channel set true false
+control Control ["constructor","refCounted","unrefCounted","ref","unref","fd"] number
+control super true
+ref TypeError Cannot write private member #refExplicitlySet to an object whose class did not declare it
+unref TypeError Cannot write private member #refExplicitlySet to an object whose class did not declare it
+refCounted TypeError Cannot read private member #refs from an object whose class did not declare it
+unrefCounted TypeError Cannot read private member #refs from an object whose class did not declare it
+fd TypeError Cannot read private member #channel from an object whose class did not declare it
+warning DeprecationWarning DEP0129 _channel is deprecated. Use ChildProcess.channel instead.
+channel exit 0 null null false
+dispose null SIGTERM true
+prototype ["spawn","kill","ref","unref"]   0
+prototype dispose function  true
+called ["_events","_eventsCount","_maxListeners","_closesNeeded","_closesGot","connected","signalCode","exitCode","killed","spawnfile","_handle"] false 1
+spawn ERR_INVALID_ARG_TYPE TypeError [ERR_INVALID_ARG_TYPE]: The "options.file" property must be of type string. Received type number (1) | at ChildProcess.spawn (node:internal/child_process:386:3)
+child says got sock
+connections null 1
+server closed
+sockets exit 0

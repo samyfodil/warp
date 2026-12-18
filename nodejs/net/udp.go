@@ -92,6 +92,9 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	if err := goutil.DropConstructor(proto); err != nil {
+		return js.Value{}, err
+	}
 	if err := proto.SetPrototype(handleProto); err != nil {
 		return js.Value{}, err
 	}
@@ -222,8 +225,11 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 			fail := func(code string) (js.Value, error) {
 				ctx := call.Argument(2)
 				_, errno, msg := builtin.UVError(uvError(code))
-				for k, v := range map[string]any{"errno": errno, "code": code, "message": msg, "syscall": name} {
-					if err := ctx.Set(k, v); err != nil {
+				for _, kv := range []struct {
+					k string
+					v any
+				}{{"errno", errno}, {"code", code}, {"message", msg}, {"syscall", name}} {
+					if err := ctx.Set(kv.k, kv.v); err != nil {
 						return js.Value{}, err
 					}
 				}
@@ -253,11 +259,6 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 			return r.ToValue(len(u.sends))
 		}),
 	}
-	for name, f := range fns {
-		if err := goutil.SetScopedFunc(r, proto, name, f); err != nil {
-			return js.Value{}, err
-		}
-	}
 	fdGetter, err := r.NewScopedFunction("get fd", func(call js.FunctionCall) (js.Value, error) {
 		u, err := udpOf(r, call.This)
 		if err != nil {
@@ -269,6 +270,18 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if err := proto.DefineAccessorProperty("fd", fdGetter, js.Value{}, false, true); err != nil {
+		return js.Value{}, err
+	}
+	// udp_wrap.cc's order: the fd accessor, then these.
+	for _, name := range []string{"recvStart", "recvStop", "open", "bind", "connect", "send", "bind6", "connect6",
+		"send6", "disconnect", "getpeername", "getsockname", "addMembership", "dropMembership",
+		"addSourceSpecificMembership", "dropSourceSpecificMembership", "setMulticastInterface", "setMulticastTTL",
+		"setMulticastLoopback", "setBroadcast", "setTTL", "bufferSize", "getSendQueueSize", "getSendQueueCount"} {
+		if err := goutil.SetScopedFunc(r, proto, name, fns[name]); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if err := goutil.ConstructorLast(proto, ctor); err != nil {
 		return js.Value{}, err
 	}
 	r.SetData(udpCtorKey{}, ctor)

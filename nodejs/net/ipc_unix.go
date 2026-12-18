@@ -8,6 +8,7 @@ import (
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	"github.com/samyfodil/warp/nodejs/internal/streambase"
 	"golang.org/x/sys/unix"
 )
 
@@ -15,7 +16,8 @@ import (
 // uv_pipe_pending_type tells it is (a TCP socket, a Unix-domain stream socket for a Pipe, a UDP
 // socket), made as node makes it, new TCP(SOCKET), new Pipe(SOCKET) or new UDP(), and given the
 // descriptor as uv_accept gives it. Any other descriptor is closed and makes none.
-func acceptIPC(r *js.Runtime, n hostos.Net, fd int) (js.Value, error) {
+func acceptIPC(r *js.Runtime, n hostos.Net, got streambase.Received) (js.Value, error) {
+	fd := got.Fd
 	kind := ipcHandleKind(n, fd)
 	if kind == "" {
 		closeFd(r, fd)
@@ -85,3 +87,6 @@ func ipcHandleKind(n hostos.Net, fd int) string {
 	}
 	return ""
 }
+
+// opened is uv_tcp_open's look at a socket it was given, which only Windows keeps.
+func (t *conn) opened() {}

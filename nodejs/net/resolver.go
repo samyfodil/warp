@@ -382,6 +382,9 @@ func caresChannel(r *js.Runtime, o js.Value) error {
 	if err != nil {
 		return err
 	}
+	if err := goutil.DropConstructor(proto); err != nil {
+		return err
+	}
 	if err := proto.SetPrototype(asyncProto); err != nil {
 		return err
 	}
@@ -404,8 +407,8 @@ func caresChannel(r *js.Runtime, o js.Value) error {
 			return err
 		}
 	}
-	fns := map[string]js.Func{
-		"getHostByAddr": func(call js.FunctionCall) (js.Value, error) {
+	fns := []namedFunc{
+		{"getHostByAddr", func(call js.FunctionCall) (js.Value, error) {
 			c, err := chanOf(call.This)
 			if err != nil {
 				return js.Value{}, err
@@ -415,8 +418,8 @@ func caresChannel(r *js.Runtime, o js.Value) error {
 				return r.ToValue(streambase.UVErr("EINVAL"))
 			}
 			return c.start(r, call.Argument(0), reverseName(a), queryType{method: "getHostByAddr", typ: dnsmessage.TypePTR, parse: parseNames(dnsmessage.TypePTR)})
-		},
-		"getServers": func(call js.FunctionCall) (js.Value, error) {
+		}},
+		{"getServers", func(call js.FunctionCall) (js.Value, error) {
 			c, err := chanOf(call.This)
 			if err != nil {
 				return js.Value{}, err
@@ -428,22 +431,22 @@ func caresChannel(r *js.Runtime, o js.Value) error {
 				out[i] = []any{s.addr.String(), s.port}
 			}
 			return r.ToValue(out)
-		},
-		"setServers": func(call js.FunctionCall) (js.Value, error) {
+		}},
+		{"setServers", func(call js.FunctionCall) (js.Value, error) {
 			c, err := chanOf(call.This)
 			if err != nil {
 				return js.Value{}, err
 			}
 			return c.setServers(r, call.Argument(0))
-		},
-		"setLocalAddress": func(call js.FunctionCall) (js.Value, error) {
+		}},
+		{"setLocalAddress", func(call js.FunctionCall) (js.Value, error) {
 			c, err := chanOf(call.This)
 			if err != nil {
 				return js.Value{}, err
 			}
 			return js.Value{}, c.setLocalAddress(r, call.Argument(0), call.Argument(1))
-		},
-		"cancel": func(call js.FunctionCall) (js.Value, error) {
+		}},
+		{"cancel", func(call js.FunctionCall) (js.Value, error) {
 			c, err := chanOf(call.This)
 			if err != nil {
 				return js.Value{}, err
@@ -452,29 +455,32 @@ func caresChannel(r *js.Runtime, o js.Value) error {
 			c.epoch++
 			c.mu.Unlock()
 			return js.Value{}, nil
-		},
+		}},
 	}
-	for name, f := range fns {
-		if err := goutil.SetFunc(r, proto, name, f); err != nil {
+	for _, f := range fns {
+		if err := goutil.SetFunc(r, proto, f.name, f.fn); err != nil {
 			return err
 		}
 	}
-	if err := o.Set("ChannelWrap", ctor); err != nil {
+	if err := goutil.ConstructorLast(proto, ctor); err != nil {
 		return err
 	}
-	return goutil.SetFunc(r, o, "strerror", func(call js.FunctionCall) (js.Value, error) {
-		code, err := call.Argument(0).ToInteger()
-		if err != nil {
-			return js.Value{}, err
-		}
-		if code == dnsESetSrvPending {
-			return r.ToValue("There are pending queries.")
-		}
-		if code >= 0 && int(code) < len(aresStrerror) {
-			return r.ToValue(aresStrerror[code])
-		}
-		return r.ToValue("unknown")
-	})
+	return o.Set("ChannelWrap", ctor)
+}
+
+// aresStrerrorJS is cares_wrap's strerror: c-ares's message for its error code.
+func aresStrerrorJS(r *js.Runtime, call js.FunctionCall) (js.Value, error) {
+	code, err := call.Argument(0).ToInteger()
+	if err != nil {
+		return js.Value{}, err
+	}
+	if code == dnsESetSrvPending {
+		return r.ToValue("There are pending queries.")
+	}
+	if code >= 0 && int(code) < len(aresStrerror) {
+		return r.ToValue(aresStrerror[code])
+	}
+	return r.ToValue("unknown")
 }
 
 func (c *channel) setServers(r *js.Runtime, arr js.Value) (js.Value, error) {

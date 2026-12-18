@@ -259,8 +259,14 @@ task('handles', (done) => {
     const u = dgram.createSocket('udp4');
     u.bind(0, '127.0.0.1', () => {
       const uport = u.address().port;
-      c.send({ cmd: 'dgram' }, u, () => {
+      c.send({ cmd: 'dgram' }, u, (e) => {
         u.close();
+        if (e) {
+          // Windows sends only TCP handles.
+          print('dgram send', e.code, e.syscall, e.message);
+          c.send('bye');
+          return;
+        }
         const cl = dgram.createSocket('udp4');
         cl.on('message', (msg) => {
           dgramStep(0)(String(msg));
@@ -301,9 +307,20 @@ task('handles', (done) => {
   });
 });
 
-// A net.Socket as a stdio entry ('wrap'): the child writes to the socket's descriptor itself.
+// A net.Socket as a stdio entry ('wrap'): the child writes to the socket's descriptor itself. Windows
+// passes no socket, and spawn throws.
 task('stdio wrap', (done) => {
   const srv = net.createServer((sock) => {
+    if (process.platform === 'win32') {
+      try {
+        cp.spawn(process.execPath, [child, 'exit', '0'], { stdio: [sock, sock, 'inherit'] });
+      } catch (e) {
+        print('wrap spawn', e.name, e.code, e.syscall, e.message);
+      }
+      sock.destroy();
+      srv.close();
+      return;
+    }
     const c = cp.spawn('sh', ['-c', 'echo via socket; read x; echo "read $x"'], { stdio: [sock, sock, 'inherit'] });
     print('wrap stdio', c.stdin, c.stdout, c.stdio.length, sock.readable, sock.writable);
     c.on('close', (code) => {

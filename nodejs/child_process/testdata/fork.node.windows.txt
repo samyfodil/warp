@@ -1,0 +1,99 @@
+fork true true function function object Control 4 true true
+echo json got {"ready":"function,function,true,object,Control,function,function","argv":["echo","a b"],"env":"yes","cwd":"testdata","channelFd":null,"serialization":null}
+send returns true
+send returns true
+send returns true
+send returns true
+send returns true
+send returns true
+send returns true
+send returns true
+send returns true
+echo json got {"echo":"str"}
+echo json got {"echo":42}
+echo json got {"echo":1.5}
+echo json got {"echo":true}
+echo json got {"echo":null}
+echo json got {"echo":[1,[2,"x"]]}
+echo json got {"echo":{"a":{"b":[null,false]}}}
+echo json got {"echo":{"d":"1970-01-01T00:00:00.000Z"}}
+connected after disconnect false null
+echo json close 0 null
+events spawn message disconnect exit:0:null
+types json [object Object]{}
+types json [object Object]{}
+types json [object Object]{type:string:Buffer,data:[number:104,number:105]}
+types json [object Object]{0:number:1,1:number:2}
+types json string:1970-01-02T00:00:00.000Z
+types json [object Object]{}
+types json [object Object]{}
+types json number:10
+types json close 0 null
+function TypeError The "message" argument must be one of type string, object, number, or boolean. Received function 
+types advanced Map(number:1=>[object Object]{x:number:2})
+types advanced Set(string:a,number:1)
+types advanced Buffer[104,105]
+types advanced Uint16Array[1,0,2,0]
+types advanced Float64Array[0,0,0,0,0,0,224,63]
+types advanced DataView[0,0]
+types advanced Date(1970-01-02T00:00:00.000Z)
+types advanced Error(boom)
+types advanced RangeError(range)
+types advanced RegExp(/re/g)
+types advanced [object Object]{big:bigint:10}
+types advanced [undefined:undefined]
+types advanced [number:1,,number:3]
+types advanced [object Object]{u:undefined:undefined}
+types advanced number:NaN
+types advanced number:0
+types advanced close 0 null
+flood advanced 2000 true 3145728 0
+flood json 2000 true 3145728 0
+exit 3 null 3 false
+kill true
+killed null SIGTERM true SIGTERM false
+stdout message sent
+silent stdout "child stdout function\n"
+silent stderr "child stderr\n"
+silent close 0 null
+spawn ipc true function 4 null
+spawn ipc message sent
+spawn ipc stdout "child stdout function\n"
+spawn ipc stderr "child stderr\n"
+spawn ipc close 0 null
+two ipc Error ERR_IPC_ONE_PIPE Child process can have only one IPC pipe
+sync ipc Error ERR_IPC_SYNC_FORK IPC cannot be used with synchronous forks
+fork args TypeError ERR_INVALID_ARG_TYPE The "args" argument must be an instance of Array. Received type string ('notarray')
+fork stdio no ipc Error ERR_CHILD_PROCESS_IPC_REQUIRED Forked processes must have an IPC channel, missing value 'ipc' in options.stdio
+fork serialization TypeError ERR_INVALID_ARG_VALUE The property 'options.serialization' must be one of: undefined, 'json', 'advanced'. Received 'bad'
+no message TypeError ERR_MISSING_ARGS The "message" argument must be specified
+bad handle TypeError ERR_INVALID_HANDLE_TYPE This handle type cannot be sent
+bad options TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type string ('x')
+bad callback returns true
+errors close 0 null
+parent after disconnect false null
+send after disconnect false
+parent error ERR_IPC_DISCONNECTED IPC channel is already disconnected
+parent disconnect event
+send cb ERR_IPC_CHANNEL_CLOSED
+disconnect stdout "child saw disconnect false object\n" 0 null
+child late send stdout "child send returns false\nchild send cb ERR_IPC_CHANNEL_CLOSED\n"
+child late send close 0 null
+parent message "ready"
+parent message {"internal":{"cmd":"NODE_TEST","n":1}}
+parent message {"message":{"cmd":"NOT_NODE","n":2}}
+unref stdout "child unref\n"
+unref close 0 null
+handles ready
+server send cb null
+handles print true true
+handles server listening
+server stage child server answered server closed
+socket stage null false child socket read hello socket true,true,true,number
+dgram send ENOTSUP write write ENOTSUP
+handles close 0
+wrap spawn Error ENOTSUP spawn spawn ENOTSUP
+wrap client got ""
+parent undefined undefined undefined
+fork 1 function
+all done
