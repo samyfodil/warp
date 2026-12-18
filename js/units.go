@@ -37,6 +37,24 @@ func (r *Runtime) Concat(a, b Value) (Value, error) {
 	return r.wrapErr(r.vm.ConcatStrings(x, y))
 }
 
+// Substring is s.substring(from, to) for the string s: the code units between from and to, each
+// clamped to the string, the smaller first, cut where s lies in the arena (V8's
+// Factory::NewSubString).
+func (r *Runtime) Substring(s Value, from, to int) (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	r.maybeCollect()
+	x, err := r.raw(s)
+	if err != nil {
+		return Value{}, err
+	}
+	if !x.IsString() {
+		return Value{}, r.ThrowTypeError("Substring: %s is not a string", r.vm.TypeOf(x))
+	}
+	return r.wrapErr(r.vm.Substring(x, from, to))
+}
+
 // UTF8Length is the length of string v's UTF-8, a lone surrogate as U+FFFD (V8's String::Utf8Length);
 // 0 for a value that is no string.
 func (r *Runtime) UTF8Length(v Value) (int, error) {

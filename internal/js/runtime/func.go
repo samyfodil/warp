@@ -3269,8 +3269,29 @@ func (vm *VM) WriteUTF8(dst []byte, v value.Value) (int, error) {
 // NewUint8Array is a new %Uint8Array% of the running realm over a new ArrayBuffer of n zero bytes.
 func (vm *VM) NewUint8Array(n uint32) (value.Value, error) { return vm.newTypedArray(value.TAUint8, n) }
 
-// StringFromUnits is a new string holding the code units, written straight into an arena cell.
+// StringFromUnits is a new string holding the code units, written straight into an arena cell: ASCII
+// units as their bytes, the string born ASCII.
 func (vm *VM) StringFromUnits(units []uint16) (value.Value, error) {
+	ascii := true
+	for _, u := range units {
+		if u >= 0x80 {
+			ascii = false
+			break
+		}
+	}
+	if ascii {
+		n := uint32(len(units))
+		ref, err := vm.mem.AllocStringN(tagString, n, n)
+		if err != nil {
+			return value.Undefined, err
+		}
+		body := vm.mem.Body(ref)[mem.StringHeaderSize:]
+		for i, u := range units {
+			body[i] = byte(u)
+		}
+		vm.heap.SetStrASCII(uint32(ref), true)
+		return value.NewString(uint32(ref)), nil
+	}
 	var b arenastr.Builder
 	b.Init(vm.mem)
 	if err := b.Grow(len(units)); err != nil {
@@ -3283,4 +3304,46 @@ func (vm *VM) StringFromUnits(units []uint16) (value.Value, error) {
 	}
 	ref, err := b.Finish()
 	return value.NewString(ref), err
+}
+
+// Substring is s.substring(from, to) for the string s: the code units between from and to, each
+// clamped to the string, the smaller first (V8's Factory::NewSubString). A piece of an all-ASCII
+// string is born ASCII; a piece whose ends fall between code points is its bytes, copied; a surrogate
+// pair an end cuts leaves its half.
+func (vm *VM) Substring(s value.Value, from, to int) (value.Value, error) {
+	flat, err := vm.flattenStr(s.Ref())
+	if err != nil {
+		return value.Undefined, err
+	}
+	from, to = max(from, 0), max(to, 0)
+	if from > to {
+		from, to = to, from
+	}
+	ascii := vm.stringAsciiState(flat) == value.StrAsciiYes
+	a, b := from, to
+	if ascii {
+		n := int(vm.readU32(flat, 0))
+		a, b = min(from, n), min(to, n)
+	} else {
+		text := vm.mem.ViewString(mem.Ref(flat))
+		u, off := wtf8.Seek(text, 0, 0, from)
+		if u != from && off < len(text) {
+			return vm.AllocString(unitSlice(text, from, to))
+		}
+		a = off
+		v, end := wtf8.Seek(text, u, off, to)
+		if v != to && end < len(text) {
+			return vm.AllocString(unitSlice(text, from, to))
+		}
+		b = end
+	}
+	ref, err := vm.mem.AllocStringN(tagString, uint32(b-a), uint32(b-a))
+	if err != nil {
+		return value.Undefined, err
+	}
+	copy(vm.mem.Body(ref)[mem.StringHeaderSize:], vm.mem.Body(mem.Ref(flat))[mem.StringHeaderSize+a:mem.StringHeaderSize+b])
+	if ascii {
+		vm.heap.SetStrASCII(uint32(ref), true)
+	}
+	return value.NewString(uint32(ref)), nil
 }

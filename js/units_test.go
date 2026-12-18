@@ -1,6 +1,7 @@
 package js
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -79,5 +80,65 @@ func TestConcatAndUTF8Length(t *testing.T) {
 	}
 	if _, err := r.Concat(hi, r.Number(1)); err == nil || !strings.Contains(err.Error(), "number is not a string") {
 		t.Errorf("Concat(string, 1) = %v, want a TypeError", err)
+	}
+}
+
+// Substring is s.substring(from, to), checked against the builtin on an ASCII string, a rope, a
+// string with BMP and supplementary characters (pairs cut at either end) and lone surrogates, for
+// every pair of ends from before the start to past the end; anything but a string is a TypeError.
+func TestSubstring(t *testing.T) {
+	r, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, src := range []string{
+		`"the quick brown fox"`,
+		`let rope = ""; for (let i = 0; i < 30; i++) rope += "ab" + i; rope`,
+		`"aé\u{1F600}b\u{1F601}\u{1F602}c"`,
+		`"\uDE00x\uD83Dy\uD83D"`,
+		`""`,
+	} {
+		s := must(t)(r.RunString(src))
+		if err := r.Set("s", s); err != nil {
+			t.Fatal(err)
+		}
+		n64, err := must(t)(r.RunString(`s.length`)).ToInteger()
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := int(n64)
+		for from := -2; from <= n+2; from++ {
+			for to := -2; to <= n+2; to++ {
+				got, err := r.Substring(s, from, to)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := r.Set("got", got); err != nil {
+					t.Fatal(err)
+				}
+				ok := must(t)(r.RunString(fmt.Sprintf(`got === s.substring(%d, %d)`, from, to)))
+				if !ok.ToBoolean() {
+					t.Fatalf("Substring(%s, %d, %d) = %q, want s.substring's", src, from, to, got.String())
+				}
+			}
+		}
+	}
+	if _, err := r.Substring(r.Number(1), 0, 1); err == nil || !strings.Contains(err.Error(), "number is not a string") {
+		t.Errorf("Substring(1, 0, 1) = %v, want a TypeError", err)
+	}
+}
+
+// A string made from ASCII units is born ASCII: its slices and charCodeAt agree with one made in JS.
+func TestStringFromUnitsASCII(t *testing.T) {
+	r, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := must(t)(r.StringFromUnits([]uint16{'h', 'i', ' ', 0x7f, 0}))
+	if err := r.Set("v", v); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(t)(r.RunString(`v === "hi \x7f\0" && v.slice(1, 3) === "i " && v.charCodeAt(3) === 127 && v.indexOf("\0") === 4`)); !got.ToBoolean() {
+		t.Errorf("ASCII StringFromUnits = %q", v.String())
 	}
 }
