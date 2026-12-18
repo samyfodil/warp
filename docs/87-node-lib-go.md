@@ -442,5 +442,26 @@ of Next and the plain server on .12, 3 rounds)
   a getAsyncId node's has not). event_symbols and internal_only_v8 are warp's (node 23 has neither).
   process_wrap's Process and signal_wrap's Signal keep their methods on each object, not the
   prototype; modules' getCompileCacheEntry and saveCompileCacheEntry keep nothing.
+  (l) internal/util/comparisons (12-18) is Go (nodejs/util): isDeepEqual, isDeepStrictEqual and
+  isPartialStrictEqual walk the values as node's do, in its order, reading what node reads, and run
+  in node's frames where they call user code (getters, valueOf, Symbol.toPrimitive, iterators). The
+  runtime gained Runtime.Equals (==) and own-property reads that run no code. Fixture comparisons is
+  node-recorded.
+  (m) assert (12-18): assert, assert/strict, internal/assert and internal/assert/{assertion_error,
+  utils, calltracker} are Go (nodejs/assert); the six JS files (1,727 lines) are deleted. Each
+  function runs in node's frame whenever it can run user code or throw; one whose check runs no code
+  and passes takes none. ok's generated message reads the caller's source through the calls node
+  makes (Buffer.allocUnsafe, fs.readSync, a StringDecoder) and finds the call with warp's parser in
+  place of acorn (parser.TokenStarts, then parser.ParseExpressionAt from each token). rejects and
+  doesNotReject are async machines whose continuations run in node's frames, so captureStackTrace
+  cuts where node's does. CallTracker keeps its state in internal fields. The spreads and for-ofs
+  over node's own arrays go through %ArrayIteratorPrototype% only once a script has patched the
+  protocol (Runtime.ArrayIterationIntact, V8's array iterator protector). Fixture assert,
+  node-recorded, checks the exports, every assertion passing and failing, the errors' messages,
+  diffs, fields and frames, ok's source messages, AssertionError made directly, CallTracker, and the
+  spreads through a patched iterator. What differs from node, each needing a script to patch node's
+  internals: a patched StringDecoder export, RegExp.prototype[Symbol.replace] on Windows's CRLF
+  normalization, ArraySpeciesCreate on getCalls' internal slice, and ToString of a non-string file
+  name, which runs once where node's runs twice.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, sys, trace_events, wasi, node:test, node:sqlite and node:sea.
