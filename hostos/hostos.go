@@ -544,6 +544,19 @@ type Fder interface {
 	Fd() uintptr
 }
 
+// Inheritor is a process that can have descriptors beyond its standard streams from whoever started
+// it (a parent's extra stdio, node's IPC channel): Inherited is each one it still has.
+type Inheritor interface {
+	Inherited() []InheritedFd
+}
+
+// InheritedFd is a descriptor the process inherited, as a File, and whether it is in append mode.
+type InheritedFd struct {
+	Fd     int
+	File   File
+	Append bool
+}
+
 // HandleStater is a host that makes the stat of an open file from its handle (an Fder's Fd) its own
 // way, rather than as its files' Stat does.
 type HandleStater interface {

@@ -44,23 +44,35 @@ type State struct {
 	cwd          string
 }
 
-// FD is an open descriptor: the host's file, and whether it was opened O_APPEND (a positioned write
-// then appends, as it does on Linux).
+// FD is an open descriptor: the host's file, whether it was opened O_APPEND (a positioned write
+// then appends, as it does on Linux), and whether the process had it when the program started (a
+// standard stream, or one the host inherited): the embedding process's, which CloseAll leaves open.
 type FD struct {
-	File   hostos.File
-	Append bool
+	File      hostos.File
+	Append    bool
+	Inherited bool
 }
 
 type stateKey struct{}
 
 // Of is r's state, made at first use. Descriptors 0, 1 and 2 are the embedding process's standard
-// streams; the program's other descriptors number what it opened through the host, the lowest free
-// number first, as the C library and libuv number them.
+// streams, and those the host inherited (hostos.Inheritor) keep their numbers; the program's other
+// descriptors number what it opened through the host, the lowest free number first, as the C
+// library and libuv number them.
 func Of(r *js.Runtime) *State {
 	if s, ok := r.Data(stateKey{}).(*State); ok {
 		return s
 	}
-	s := &State{Host: r.Host(), fds: map[int]*FD{0: {File: os.Stdin}, 1: {File: os.Stdout}, 2: {File: os.Stderr}}}
+	s := &State{Host: r.Host(), fds: map[int]*FD{
+		0: {File: os.Stdin, Inherited: true},
+		1: {File: os.Stdout, Inherited: true},
+		2: {File: os.Stderr, Inherited: true},
+	}}
+	if in, ok := s.Host.Proc.(hostos.Inheritor); ok {
+		for _, d := range in.Inherited() {
+			s.fds[d.Fd] = &FD{File: d.File, Append: d.Append, Inherited: true}
+		}
+	}
 	r.SetData(stateKey{}, s)
 	return s
 }
@@ -206,12 +218,12 @@ func (s *State) Close(fd int) error {
 }
 
 // CloseAll closes every descriptor the program opened, as its process's exit closes them; the
-// embedding process's standard streams stay open.
+// embedding process's (the standard streams, the inherited) stay open.
 func (s *State) CloseAll() {
 	var open []hostos.File
 	s.mu.Lock()
 	for fd, d := range s.fds {
-		if d.File != hostos.File(os.Stdin) && d.File != hostos.File(os.Stdout) && d.File != hostos.File(os.Stderr) {
+		if !d.Inherited {
 			open = append(open, d.File)
 			delete(s.fds, fd)
 		}
