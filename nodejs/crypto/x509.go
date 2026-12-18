@@ -36,8 +36,10 @@ const (
 )
 
 type x509Handle struct {
-	cert   *x509.Certificate
-	issuer *x509.Certificate // the issuer the chain it came with gave, for getIssuerCert
+	cert *x509.Certificate
+	// issuers is the chain it came with, read by position as node's X509Certificate does: the first
+	// is getIssuerCert's, whose own issuers are the rest.
+	issuers []*x509.Certificate
 }
 
 // Clone is X509Certificate's TransferData: the copy holds the same certificate.
@@ -338,10 +340,10 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 			return certobj.Object(r, h.cert)
 		}),
 		"getIssuerCert": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
-			if h.issuer == nil {
+			if len(h.issuers) == 0 {
 				return js.Value{}, nil
 			}
-			return newHandle(&x509Handle{cert: h.issuer})
+			return newHandle(&x509Handle{cert: h.issuers[0], issuers: h.issuers[1:]})
 		}),
 	}
 	for name, f := range fns {
@@ -380,9 +382,9 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 	return o.Set("X509Certificate", ctor)
 }
 
-// NewX509Handle is a native X509Certificate for c, whose issuer (when known) getIssuerCert gives:
-// for the TLS binding's peer certificates.
-func NewX509Handle(r *js.Runtime, c, issuer *x509.Certificate) (js.Value, error) {
+// NewX509Handle is a native X509Certificate for c with the issuer chain it came with, for the TLS
+// binding's peer certificates.
+func NewX509Handle(r *js.Runtime, c *x509.Certificate, issuers []*x509.Certificate) (js.Value, error) {
 	b, err := builtinCrypto(r)
 	if err != nil {
 		return js.Value{}, err
@@ -401,7 +403,7 @@ func NewX509Handle(r *js.Runtime, c, issuer *x509.Certificate) (js.Value, error)
 	}
 	if d, ok := r.HostData(h); ok {
 		if xh, ok := d.(*x509Handle); ok {
-			xh.issuer = issuer
+			xh.issuers = issuers
 		}
 	}
 	return h, nil

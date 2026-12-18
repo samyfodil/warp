@@ -21,6 +21,11 @@ import (
 	"github.com/samyfodil/warp/nodejs/internal/streambase"
 )
 
+// extStatusRequest is the status_request extension a client asks for an OCSP staple with. Go's
+// client sends it in every ClientHello, so a server sees an OCSP request from a warp client that
+// did not pass requestOCSP; node's client sends it only then.
+const extStatusRequest = 5
+
 // TLSWrap (src/crypto/crypto_tls.cc): a TLS session over another stream (a TCP or pipe handle, a
 // JSStream), and to JS a stream itself, of the cleartext. Go's crypto/tls runs the session on a
 // goroutine, over a memConn: what the stream underneath reads is fed to it, what it writes is
@@ -50,8 +55,10 @@ type tlsWrap struct {
 	ocspResponse                    []byte
 	certCb, alpnCb, sessionCb       bool
 	keylog                          bool
-	dead                            chan struct{} // closed when the session is destroyed
-	certCbWait                      chan *secureContext
+	// peerChainGone: getPeerX509Certificate used up SSL_get_peer_cert_chain (see peerCerts).
+	peerChainGone bool
+	dead          chan struct{} // closed when the session is destroyed
+	certCbWait    chan *secureContext
 
 	// Loop-side state.
 	eof         bool
@@ -401,16 +408,14 @@ func (w *tlsWrap) config(sc *secureContext) (*tls.Config, error) {
 				cfg.ClientAuth = tls.RequireAnyClientCert
 			}
 		}
-		reject := w.rejectUnauthorized
+		// A client certificate that fails verification does not fail the handshake: node's
+		// VerifyCallback accepts every one, and onServerSocketSecure destroys the socket after.
 		cfg.VerifyConnection = func(cs tls.ConnectionState) error {
 			res := verifyChain(sc, cs.PeerCertificates, time.Now())
 			w.post(func() error {
 				w.verify, w.verified = res, true
 				return nil
 			})
-			if reject && w.requestCert && res != verifyOK {
-				return errCertVerifyFailed
-			}
 			return nil
 		}
 		return cfg, nil
@@ -433,8 +438,6 @@ func (w *tlsWrap) config(sc *secureContext) (*tls.Config, error) {
 	}
 	return cfg, nil
 }
-
-var errCertVerifyFailed = errors.New("certificate verify failed")
 
 // sessionCache is the client's one session: the one setSession gave, and each new one the server
 // issues, which onnewsession hands JS.
@@ -575,6 +578,9 @@ func (w *tlsWrap) clientHello(hello *tls.ClientHelloInfo) (*tls.Config, error) {
 				return err
 			}
 			if err := info.Set("servername", hello.ServerName); err != nil {
+				return err
+			}
+			if err := info.Set("OCSPRequest", slices.Contains(hello.Extensions, extStatusRequest)); err != nil {
 				return err
 			}
 			w.certCbWait = done
@@ -780,8 +786,6 @@ func sslError(r *js.Runtime, err error) (js.Value, error) {
 	switch {
 	case errors.As(err, &alert) && alertReasons[uint8(alert)] != "":
 		reason, errno = alertReasons[uint8(alert)], 1000+int(alert)
-	case errors.Is(err, errCertVerifyFailed) || strings.Contains(msg, "certificate verify failed"):
-		reason, errno = "certificate verify failed", 0x86
 	case strings.Contains(msg, "client didn't provide a certificate"):
 		reason, errno = "peer did not return a certificate", 0xC7
 	case strings.Contains(msg, "does not look like a TLS handshake"):

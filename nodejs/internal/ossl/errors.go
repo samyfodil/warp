@@ -140,7 +140,7 @@ var reasons = map[Lib]map[string]uint32{
 	},
 	LibProv:   {"bad decrypt": 100, "wrong final block length": 107, "unable to get passphrase": 159},
 	LibX509:   {"key values mismatch": 116},
-	LibSSL:    {"no cipher match": 185, "unknown certificate type": 247},
+	LibSSL:    {"no cipher match": 185, "unknown certificate type": 247, "wrong ssl version": 266, "no renegotiation": 339},
 	LibRSA:    {},
 	LibCrypto: {},
 }

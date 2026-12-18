@@ -12,6 +12,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/certobj"
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 	"github.com/samyfodil/warp/nodejs/internal/streambase"
 )
 
@@ -24,6 +25,25 @@ func wrapOf(r *js.Runtime, v js.Value) (*tlsWrap, error) {
 		}
 	}
 	return nil, nerrors.Throw(r.NewError("TypeError", "Illegal invocation"))
+}
+
+// peerCerts is what the session has of the peer's certificates as OpenSSL keeps them: a server's
+// SSL_get_peer_certificate (a client has none) and SSL_get_peer_cert_chain, which on a client
+// starts with the peer's certificate and on a server does not. getPeerX509Certificate empties
+// that chain: node takes the client's first certificate out of it, and X509Certificate's
+// constructor each issuer after, so later calls see none of it.
+func (w *tlsWrap) peerCerts() (cert *x509.Certificate, chain []*x509.Certificate) {
+	if !w.handshaken {
+		return nil, nil
+	}
+	chain = w.state.PeerCertificates
+	if w.server && len(chain) > 0 {
+		cert, chain = chain[0], chain[1:]
+	}
+	if w.peerChainGone {
+		chain = nil
+	}
+	return cert, chain
 }
 
 // tlsWrapBinding is internalBinding('tls_wrap'): wrap(handle, context, isServer,
@@ -100,6 +120,14 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 				w.hold()
 			}
 			return js.Value{}, nil
+		}),
+		// renegotiate is SSL_renegotiate: a TLS 1.3 session has none. Go's TLS starts no renegotiation
+		// of its own, so any other session refuses one as OpenSSL does under SSL_OP_NO_RENEGOTIATION.
+		"renegotiate": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
+			if w.handshaken && w.state.Version == tls.VersionTLS13 {
+				return js.Value{}, cryptoError(r, ossl.LibSSL, "wrong ssl version")
+			}
+			return js.Value{}, cryptoError(r, ossl.LibSSL, "no renegotiation")
 		}),
 		"setVerifyMode": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
 			w.mu.Lock()
@@ -204,11 +232,11 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			return e, e.Set("code", res.code)
 		}),
 		"getPeerCertificate": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
-			st, ok := stateOf(w)
-			if !ok || len(st.PeerCertificates) == 0 {
-				return js.Value{}, nil
+			cert, chain := w.peerCerts()
+			if cert != nil {
+				chain = append([]*x509.Certificate{cert}, chain...)
 			}
-			return certobj.PeerObject(r, st.PeerCertificates, w.sc.store.certs, call.Argument(0).ToBoolean())
+			return certobj.PeerObject(r, chain, w.sc.store.certs, call.Argument(0).ToBoolean())
 		}),
 		"getCertificate": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
 			if s := w.sc.current; s != nil && s.cert != nil {
@@ -217,15 +245,15 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, nil
 		}),
 		"getPeerX509Certificate": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
-			st, ok := stateOf(w)
-			if !ok || len(st.PeerCertificates) == 0 {
-				return js.Value{}, nil
+			cert, chain := w.peerCerts()
+			if cert == nil {
+				if len(chain) == 0 {
+					return js.Value{}, nil
+				}
+				cert, chain = chain[0], chain[1:]
 			}
-			var issuer *x509.Certificate
-			if len(st.PeerCertificates) > 1 {
-				issuer = st.PeerCertificates[1]
-			}
-			return ncrypto.NewX509Handle(r, st.PeerCertificates[0], issuer)
+			w.peerChainGone = true
+			return ncrypto.NewX509Handle(r, cert, chain)
 		}),
 		"getX509Certificate": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
 			if s := w.sc.current; s != nil && s.cert != nil {

@@ -1,0 +1,27 @@
+keylog client true true
+keylog server true
+OCSPRequest true true function
+OCSPResponse staple
+OCSPRequest error Error |  | "ocsp failed" |  true
+OCSPRequest twice Error | ERR_MULTIPLE_CALLBACK | "Callback called multiple times" | onOCSP (node:_tls_wrap:301:29) true
+SNI secureConnection sni.test false
+SNI seen sni.test
+SNICallback error Error |  | "no context" | 
+SNICallback twice Error | ERR_MULTIPLE_CALLBACK | "Callback called multiple times" | node:_tls_wrap:216:28
+client cert trusted true null self.example
+client cert untrusted false DEPTH_ZERO_SELF_SIGNED_CERT self.example
+client cert rejected Error | ECONNRESET | "socket hang up" | TLSSocket.onSocketClose (node:_tls_wrap:1225:23)
+sessions false,true true true
+resumed true
+resumed by ticket keys true
+keying material 32 16
+client certificates {} undefined localhost C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root undefined
+renegotiate false Error | ERR_SSL_WRONG_SSL_VERSION | "error:0A00010A:SSL routines::wrong ssl version" | TLSSocket.renegotiate (node:_tls_wrap:992:18)
+server certificates localhost,C=US,O=Warp,CN=localhost,,
+peer chain C=US,O=Warp,CN=localhost C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root undefined undefined {} {} true
+over connected true false
+raw secure localhost false false
+over connecting true true
+over connecting events connect false,secureConnect
+raw secure localhost false false
+destroyed at once true null null

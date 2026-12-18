@@ -22,6 +22,11 @@ func TestTLSAPI(t *testing.T) { nodetest.Check(t, "testdata/tls_api.js", nil) }
 // checks with node's frames, and the errors and events _tls_wrap makes itself over loopback.
 func TestTLSWrap(t *testing.T) { nodetest.Check(t, "testdata/tls_wrap.js", nil) }
 
+// _tls_wrap driven by live sessions: keylog, OCSP stapling, custom SNICallbacks, client certificates,
+// sessions and their resumption, keying material, certificates, a renegotiation, and TLSSockets over
+// net.Sockets connected, connecting and raw.
+func TestTLSWrapLive(t *testing.T) { nodetest.Check(t, "testdata/tls_wrap_live.js", nil) }
+
 // With the session's goroutine late, JS sees the same: the loop encrypts the writes and shuts the
 // session down when nothing is out on the goroutine, as node's loop does. A server's shutdown before
 // its handshake is done does not wait for it, so the server's tlsClientError comes before the next
