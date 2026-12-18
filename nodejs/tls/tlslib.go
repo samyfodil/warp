@@ -55,8 +55,9 @@ type tlsLib struct {
 	// secure-context's
 	toBuf js.Value
 
-	ws *wrapState  // _tls_wrap's
-	hs *httpsState // https's
+	ws *wrapState       // _tls_wrap's
+	hs *httpsState      // https's
+	sp *securePairState // internal/tls/secure-pair's
 
 	keys  map[string]js.Value   // interned constant strings and property names
 	props map[string]js.PropKey // property names with their inline caches

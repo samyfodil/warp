@@ -1,6 +1,6 @@
-// Package tls is node's tls and https modules: tls, _tls_common, _tls_wrap, https and
-// internal/tls/secure-context in Go, over internalBinding('tls_wrap') and the
-// crypto binding's SecureContext, written in Go on crypto/tls. A session runs over any stream
+// Package tls is node's tls and https modules: tls, _tls_common, _tls_wrap, https,
+// internal/tls/secure-context and internal/tls/secure-pair in Go, over internalBinding('tls_wrap')
+// and the crypto binding's SecureContext, written in Go on crypto/tls. A session runs over any stream
 // handle (TCP, pipe, a JS duplex through JSStream), so its bytes go through the host as the
 // stream's do.
 package tls

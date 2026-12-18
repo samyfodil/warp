@@ -1,0 +1,26 @@
+createSecurePair deprecated 0
+SecurePair SecurePair 0 true true constructor,destroy function/true/false/true 0 false
+SecurePair() TypeError undefined "Class constructor SecurePair cannot be invoked without 'new'" 
+DuplexSocket DuplexSocket 0 true constructor,_read,_write,_final _read:0:function/true/false/true,_write:3:function/true/false/true,_final:1:function/true/false/true
+DuplexSocket() TypeError undefined "Class constructor DuplexSocket cannot be invoked without 'new'" 
+pair keys _events,_eventsCount,_maxListeners,server,credentials,encrypted,cleartext undefined true true true
+encrypted symbols Symbol(Callback),Symbol(Other)
+defaults true false false false true
+own context true
+createSecurePair(5) TypeError ERR_TLS_INVALID_CONTEXT "context must be a SecureContext" TLSSocket._wrapHandle (node:_tls_wrap:696:11) | new TLSSocket (node:_tls_wrap:570:18) | new SecurePair (node:internal/tls/secure-pair:69:22) | Object.createSecurePair (node:internal/tls/secure-pair:86:10) | Object.deprecated [as createSecurePair] (node:internal/util:170:12)
+options null TypeError undefined "Cannot read properties of null (reading 'server')" new SecurePair (node:internal/tls/secure-pair:65:27) | Object.createSecurePair (node:internal/tls/secure-pair:86:10) | Object.deprecated [as createSecurePair] (node:internal/util:170:12)
+options server getter Error undefined "server" new SecurePair (node:internal/tls/secure-pair:65:27) | Object.createSecurePair (node:internal/tls/secure-pair:86:10) | Object.deprecated [as createSecurePair] (node:internal/util:170:12)
+options spread getter Error undefined "spread" new SecurePair (node:internal/tls/secure-pair:74:10) | Object.createSecurePair (node:internal/tls/secure-pair:86:10) | Object.deprecated [as createSecurePair] (node:internal/util:170:12)
+default context Error undefined "createSecureContext" new SecurePair (node:internal/tls/secure-pair:57:43) | Object.createSecurePair (node:internal/tls/secure-pair:86:10) | Object.deprecated [as createSecurePair] (node:internal/util:170:12)
+_write undefined TypeError undefined "Cannot read properties of undefined (reading 'length')" DuplexSocket._write (node:internal/tls/secure-pair:33:15)
+_write alone TypeError undefined "Cannot read properties of null (reading 'push')" DuplexSocket._write (node:internal/tls/secure-pair:36:24)
+_final alone TypeError undefined "Cannot read properties of null (reading 'on')" DuplexSocket._final (node:internal/tls/secure-pair:42:22)
+_read on undefined TypeError undefined "Cannot read properties of undefined (reading 'Symbol(Callback)')" _read (node:internal/tls/secure-pair:25:26)
+_write push gone TypeError undefined "Cannot set properties of null (setting 'Symbol(Callback)')" DuplexSocket._write (node:internal/tls/secure-pair:37:35)
+destroy on {} TypeError undefined "Cannot read properties of undefined (reading 'destroy')" Object.destroy (node:internal/tls/secure-pair:80:20)
+secure listener Error undefined "secure listener" SecurePair.emit (node:events:507:28) | TLSSocket.<anonymous> (node:internal/tls/secure-pair:76:46) | Object.onceWrapper (node:events:621:28) | TLSSocket.emit (node:events:507:28)
+duplex callback function,write read,after read null,empty write done
+secure false TLSv1.3 true localhost
+server got ping
+client got pong
+destroyed true true
