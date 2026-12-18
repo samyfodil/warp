@@ -352,7 +352,7 @@ func (x *Run) Do(line, col int, op func() (js.Value, error)) js.Value {
 	}
 	x.At(line, col)
 	v, err := op()
-	x.Err = err
+	x.Fail(err)
 	return v
 }
 
@@ -588,6 +588,48 @@ func (x *Run) Length(line, col int, v js.Value) js.Value {
 // Prim is the primordial fn called with args at line:col.
 func (x *Run) Prim(line, col int, fn js.Value, args ...js.Value) js.Value {
 	return x.Do(line, col, func() (js.Value, error) { return x.L.R.Call(fn, js.Value{}, args...) })
+}
+
+// Spread is what ...items yields at line:col, items an array the running function made (a rest
+// parameter): items itself while array iteration is intact, else what the protocol yields.
+func (x *Run) Spread(line, col int, items []js.Value) []js.Value {
+	if x.Err != nil || x.L.R.ArrayIterationIntact() {
+		return items
+	}
+	arr := x.Array(items...)
+	var out []js.Value
+	x.Do(line, col, func() (js.Value, error) {
+		return js.Value{}, x.L.R.ForOf(arr, func(v js.Value) error {
+			out = append(out, v)
+			return nil
+		})
+	})
+	return out
+}
+
+// Each is for (const item of items) at line:col, items an array the running function made: a loop
+// over items itself while array iteration is intact. fn returning false is a break.
+func (x *Run) Each(line, col int, items []js.Value, fn func(item js.Value) bool) {
+	if x.Err != nil {
+		return
+	}
+	if x.L.R.ArrayIterationIntact() {
+		for _, it := range items {
+			if !fn(it) || x.Err != nil {
+				return
+			}
+		}
+		return
+	}
+	arr := x.Array(items...)
+	x.Do(line, col, func() (js.Value, error) {
+		return js.Value{}, x.L.R.ForOf(arr, func(v js.Value) error {
+			if !fn(v) && x.Err == nil {
+				return js.BreakLoop
+			}
+			return x.Err
+		})
+	})
 }
 
 // Push is ArrayPrototypePush(arr, ...items) at line:col: Array.prototype.push as the realm made it,

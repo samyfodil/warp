@@ -15,6 +15,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/web"
 
 	// Core modules register themselves, and their bindings, in their init.
+	_ "github.com/samyfodil/warp/nodejs/assert"
 	_ "github.com/samyfodil/warp/nodejs/blob"
 	_ "github.com/samyfodil/warp/nodejs/child_process"
 	_ "github.com/samyfodil/warp/nodejs/encoding"

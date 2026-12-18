@@ -148,6 +148,20 @@ func (c *comparisons) deepEqual(mode cmpMode, this, val1, val2 js.Value) (bool, 
 	return eq, err
 }
 
+// CallDeepEqual is fn(a, b) for fn a function its caller read off internal/util/comparisons, as
+// assert calls isDeepEqual and its kin: in Go while fn is still one of the module's own.
+func CallDeepEqual(r *js.Runtime, fn, a, b js.Value) (bool, error) {
+	if u, ok := r.Data(internalUtilKey{}).(*internalUtil); ok && u.cmp != nil {
+		for i, e := range u.cmp.exports {
+			if fn.SameAs(e) {
+				return u.cmp.deepEqual(cmpMode(i), js.Value{}, a, b)
+			}
+		}
+	}
+	v, err := r.Call(fn, js.Value{}, a, b)
+	return v.ToBoolean(), err
+}
+
 // at moves the running frame, name's, to line:col.
 func (c *comparisons) at(name string, line, col int) { c.f.At(name, line, col) }
 
