@@ -99,6 +99,9 @@ func (w *tlsWrap) hold() {
 }
 
 func (w *tlsWrap) release() {
+	if w.inflight == 0 { // destroy released all
+		return
+	}
 	if w.inflight--; w.inflight == 0 {
 		w.handle.Unref()
 	}
@@ -691,7 +694,9 @@ func (w *tlsWrap) ocspResponseSet() bool {
 	return w.ocspResponse != nil
 }
 
-// run is the session's goroutine: the handshake, then the cleartext it reads, each posted.
+// run is the session's goroutine: the handshake, then the cleartext it reads, each posted. It holds
+// the loop while it works (begin's hold, then each feed's that wakes it): node's session works inside
+// the call that feeds it, so what a feed gives is out before the loop looks for more to do.
 func (w *tlsWrap) run(conn *tls.Conn) {
 	err := conn.Handshake()
 	w.mc.handshook()
@@ -706,7 +711,6 @@ func (w *tlsWrap) run(conn *tls.Conn) {
 	}
 	state := conn.ConnectionState()
 	w.post(func() error {
-		w.release()
 		herr := w.handshakeDone(state)
 		w.mc.unhold(w.destroyed)
 		return herr
@@ -722,7 +726,10 @@ func (w *tlsWrap) run(conn *tls.Conn) {
 			if errors.Is(err, net.ErrClosed) {
 				return
 			}
-			w.post(func() error { return w.readFailed(err) })
+			w.post(func() error {
+				w.release()
+				return w.readFailed(err)
+			})
 			return
 		}
 	}

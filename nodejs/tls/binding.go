@@ -413,7 +413,7 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 		w.mc = newMemConn(func(p []byte) {
 			w.post(func() error { return w.queueOut(p) })
 		})
-		// A handshake waiting for the peer holds the loop no more: begin's hold goes until a feed.
+		// A session waiting for the peer holds the loop no more: its hold goes until a feed.
 		w.mc.onIdle = func() {
 			w.post(func() error {
 				w.release()

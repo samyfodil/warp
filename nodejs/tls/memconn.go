@@ -25,7 +25,7 @@ type memConn struct {
 	out         func([]byte)
 	handshaking bool // the session's handshake has not returned
 	idle        bool // the session waits in Read (with nothing to read unless fed since)
-	// parked is a handshake waiting for the peer, which onIdle told the loop: only the stream
+	// parked is the session waiting for the peer, which onIdle told the loop: only the stream
 	// underneath keeps the loop alive for it then, as in node, until a feed wakes it.
 	parked bool
 	onIdle func()
@@ -78,7 +78,7 @@ func (c *memConn) runAfterHeldLocked() {
 }
 
 // feed adds encrypted bytes read from the stream underneath. It reports whether they wake a parked
-// handshake, busy again.
+// session, busy again.
 func (c *memConn) feed(p []byte) bool {
 	c.mu.Lock()
 	c.in = append(c.in, p...)
@@ -91,7 +91,7 @@ func (c *memConn) feed(p []byte) bool {
 
 // feedEOF is the end of the stream underneath. It reports whether it ends a handshake that waits
 // for bytes with none left to read: one that fails there, with nothing more to say than the end;
-// and whether it wakes a parked handshake.
+// and whether it wakes a parked session.
 func (c *memConn) feedEOF() (ends, woke bool) {
 	c.mu.Lock()
 	c.eof = true
@@ -117,7 +117,7 @@ func (c *memConn) Read(p []byte) (int, error) {
 		c.flushLocked()
 	}
 	for len(c.in) == 0 && !c.eof && !c.closed {
-		if c.handshaking && !c.parked && c.onIdle != nil {
+		if !c.parked && c.onIdle != nil {
 			c.parked = true
 			c.onIdle()
 		}
