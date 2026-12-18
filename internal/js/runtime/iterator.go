@@ -680,6 +680,23 @@ func (vm *VM) forOfArrayFastEligible(src value.Value) bool {
 		}
 		iterProto, iteratorProto, objectProto = an.arrayIterProto, an.iteratorProto, an.objectProto
 	}
+	return vm.arrayProtocolIntact(iterProto, iteratorProto, objectProto)
+}
+
+// ArrayIterationIntact reports whether a for-of or a spread over an array of the running realm's,
+// with its own elements and no own @@iterator, runs no JS: the protocol forOfArrayFastEligible
+// trusts, as V8's array iterator protector does.
+func (vm *VM) ArrayIterationIntact() bool {
+	if vm.symIterator == 0 || vm.arrayValuesFn.Ref() == 0 || vm.arrayIterNextFn == 0 || vm.arrayProto == 0 || vm.arrayIterProto == 0 {
+		return false
+	}
+	return vm.arrayProtocolIntact(vm.arrayIterProto, vm.iteratorProto, vm.objectProto)
+}
+
+// arrayProtocolIntact is whether the array iteration protocol of the realm whose
+// %ArrayIteratorPrototype%, %IteratorPrototype% and %Object.prototype% these are is the intrinsic one,
+// with no `return` an IteratorClose would call.
+func (vm *VM) arrayProtocolIntact(iterProto, iteratorProto, objectProto uint32) bool {
 	// %Array.prototype%[@@iterator] still the intrinsic data value (rejects a reassigned prototype
 	// @@iterator)? And %ArrayIteratorPrototype%.next still the intrinsic (the fast path bypasses next,
 	// so a patched next must deopt)? forOfProtoPatched latches both questions at every place either

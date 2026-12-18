@@ -3212,6 +3212,15 @@ func (r *Runtime) ForIn(v Value, fn func(key Value) error) error {
 	})
 }
 
+// ArrayIterationIntact reports whether a for-of or a spread over an array the runtime made runs no
+// JS, as V8's Protectors::IsArrayIteratorLookupChainIntact does: %Array.prototype%[@@iterator] and
+// %ArrayIteratorPrototype%.next are the realm's own and no iterator has a return method. While it
+// holds, a host function written as JS that spreads or loops over its own array may read the elements
+// itself.
+func (r *Runtime) ArrayIterationIntact() bool {
+	return r.faultErr == nil && r.vm.ArrayIterationIntact()
+}
+
 // ForOf runs fn on each value an iterable yields, one after another as `for (const x of v)` does;
 // an error from fn stops the loop and closes the iterator.
 func (r *Runtime) ForOf(v Value, fn func(item Value) error) error {
