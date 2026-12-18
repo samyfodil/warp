@@ -374,6 +374,7 @@ func (self *_parser) parseLeftHandSideExpressionAllowCall() ast.Expr {
 	allowIn := self.scope.allowIn
 	self.scope.allowIn = true
 
+	start := self.idx
 	var left ast.Expr
 	if self.token == token.NEW {
 		left = self.parseNewExpression()
@@ -393,6 +394,7 @@ func (self *_parser) parseLeftHandSideExpressionAllowCall() ast.Expr {
 		case token.LEFT_PARENTHESIS:
 			left = self.parseCallExpression(left, false)
 			called = true
+			self.noteCall(start)
 		case token.BACKTICK:
 			if optionalChain {
 				self.errorSpan(self.idx, self.templateHeadEnd(self.idx), errOptionalTemplate)
@@ -410,6 +412,7 @@ func (self *_parser) parseLeftHandSideExpressionAllowCall() ast.Expr {
 			case token.LEFT_PARENTHESIS:
 				self.next()
 				left = self.parseCallExpression(left, true)
+				self.noteCall(start)
 			case token.BACKTICK:
 				self.next()
 				self.errorSpan(self.idx, self.templateHeadEnd(self.idx), errOptionalTemplate)

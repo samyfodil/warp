@@ -93,6 +93,9 @@ type _parser struct {
 	idents   slab[ast.Ident]
 	binaries slab[ast.BinaryExpr]
 	unaries  slab[ast.UnaryExpr]
+
+	// calls, in a ParseExpressionAt, collects where each call starts and ends.
+	calls *[]Span
 }
 
 // slab hands out the elements of chunks it allocates slabChunk at a time, for the small nodes a parse
