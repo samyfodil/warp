@@ -46,4 +46,12 @@ unlimited 20
 old style ok
 class style ok true
 own events true 0
+listener on ERR_INVALID_ARG_TYPE checkListener (node:events:264:3) | _addListener (node:events:540:3) | EventEmitter.addListener (node:events:599:10)
+listener addListener ERR_INVALID_ARG_TYPE checkListener (node:events:264:3) | _addListener (node:events:540:3) | Sub.addListener (node:events:599:10)
+listener prependListener ERR_INVALID_ARG_TYPE checkListener (node:events:264:3) | _addListener (node:events:540:3) | Sub.prependListener (node:events:613:14)
+listener once ERR_INVALID_ARG_TYPE checkListener (node:events:264:3) | Sub.once (node:events:641:3)
+listener prependOnceListener ERR_INVALID_ARG_TYPE checkListener (node:events:264:3) | EventEmitter.prependOnceListener (node:events:656:7)
+listener off ERR_INVALID_ARG_TYPE checkListener (node:events:264:3) | Sub.removeListener (node:events:670:7)
+listener removeListener ERR_INVALID_ARG_TYPE checkListener (node:events:264:3) | EventEmitter.removeListener (node:events:670:7)
+listener call on {} ERR_INVALID_ARG_TYPE checkListener (node:events:264:3) | _addListener (node:events:540:3) | Object.addListener (node:events:599:10)
 captured async boom

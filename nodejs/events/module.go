@@ -360,7 +360,7 @@ func Require(r *js.Runtime, module js.Value) error {
 		}},
 		{"once", 2, func(call js.FunctionCall) (js.Value, error) {
 			listener := call.Argument(1)
-			if err := errors.ValidateFunction(r, listener, "listener"); err != nil {
+			if err := m.checkListener(call.This, listener, "once"); err != nil {
 				return js.Value{}, err
 			}
 			wrapped, err := m.onceWrap(call.This, call.Argument(0), listener)
@@ -374,7 +374,7 @@ func Require(r *js.Runtime, module js.Value) error {
 		}},
 		{"prependOnceListener", 2, func(call js.FunctionCall) (js.Value, error) {
 			listener := call.Argument(1)
-			if err := errors.ValidateFunction(r, listener, "listener"); err != nil {
+			if err := m.checkListener(call.This, listener, "prependOnceListener"); err != nil {
 				return js.Value{}, err
 			}
 			wrapped, err := m.onceWrap(call.This, call.Argument(0), listener)

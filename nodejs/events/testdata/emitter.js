@@ -165,3 +165,26 @@ print('defaultMaxListeners', EventEmitter.defaultMaxListeners);
   e.on('error', (err) => print('captured', err.message));
   e.emit('x');
 }
+
+// A listener that is no function: checkListener's frames, under each method and alias that checks it.
+{
+  const frames = (err) => err.stack.split('\n').filter((l) => l.includes('node:events')).map((l) => l.trim().slice(3)).join(' | ');
+  class Sub extends EventEmitter {}
+  for (const [label, f] of [
+    ['on', () => new EventEmitter().on('x', 5)],
+    ['addListener', () => new Sub().addListener('x', 5)],
+    ['prependListener', () => new Sub().prependListener('x', {})],
+    ['once', () => new Sub().once('x', null)],
+    ['prependOnceListener', () => new EventEmitter().prependOnceListener('x', 'f')],
+    ['off', () => new Sub().off('x', 1)],
+    ['removeListener', () => new EventEmitter().removeListener('x', 1)],
+    ['call on {}', () => EventEmitter.prototype.on.call({}, 'x', 5)],
+  ]) {
+    try {
+      f();
+      print('listener', label, 'no throw');
+    } catch (err) {
+      print('listener', label, err.code, frames(err));
+    }
+  }
+}

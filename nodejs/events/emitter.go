@@ -301,6 +301,11 @@ type eventSites struct {
 	// EventEmitter.setMaxListeners: the validation, a target's test, its two stores, its own
 	// setMaxListeners read and called, and the type error.
 	maxValidate, maxIsTarget, maxStore, maxStoreWarned, maxGetSet, maxCallSet, maxThrow js.FrameSite
+	// checkListener's validation, and _addListener calling it.
+	checkListener, addCheck js.FrameSite
+	// The methods that call checkListener, by name: addListener and prependListener through
+	// _addListener.
+	checkCallers map[string]js.FrameSite
 }
 
 func newEventSites(r *js.Runtime) eventSites {
@@ -316,7 +321,13 @@ func newEventSites(r *js.Runtime) eventSites {
 		maxValidate: site("setMaxListeners", 304, 5), maxIsTarget: site("setMaxListeners", 313, 13),
 		maxStore: site("setMaxListeners", 314, 44), maxStoreWarned: site("setMaxListeners", 315, 50),
 		maxGetSet: site("setMaxListeners", 316, 34), maxCallSet: site("setMaxListeners", 317, 18),
-		maxThrow: site("setMaxListeners", 319, 17),
+		maxThrow:      site("setMaxListeners", 319, 17),
+		checkListener: site("checkListener", 264, 3), addCheck: site("_addListener", 540, 3),
+		checkCallers: map[string]js.FrameSite{
+			"addListener": site("addListener", 599, 10), "prependListener": site("prependListener", 613, 14),
+			"once": site("once", 641, 3), "prependOnceListener": site("prependOnceListener", 656, 7),
+			"removeListener": site("removeListener", 670, 7),
+		},
 	}
 }
 
@@ -686,10 +697,39 @@ func (m *mod) arrayClone(arr js.Value, out []js.Value) ([]js.Value, error) {
 	return out, nil
 }
 
+// checkListener is checkListener(listener) of the method name called on this: a listener that is no
+// function throws there, in node's frames (checkListener's, _addListener's for addListener and
+// prependListener, the method's). The frames are pushed only to throw.
+func (m *mod) checkListener(this, listener js.Value, name string) error {
+	if listener.IsFunction() {
+		return nil
+	}
+	r, s := m.r, m.sites
+	var callee js.Value
+	if pm := m.byName[name]; pm != nil {
+		callee = pm.v
+	}
+	check := func() error {
+		return r.InFrame(s.checkListener, js.Value{}, func() error {
+			return errors.ValidateFunction(r, listener, "listener")
+		})
+	}
+	return r.InFrameOf(s.checkCallers[name], this, callee, func() error {
+		if name == "addListener" || name == "prependListener" {
+			return r.InFrame(s.addCheck, js.Value{}, check)
+		}
+		return check()
+	})
+}
+
 // addListener is node's _addListener.
 func (m *mod) addListener(target, typ, listener js.Value, prepend bool) (js.Value, error) {
 	r := m.r
-	if err := errors.ValidateFunction(r, listener, "listener"); err != nil {
+	caller := "addListener"
+	if prepend {
+		caller = "prependListener"
+	}
+	if err := m.checkListener(target, listener, caller); err != nil {
 		return js.Value{}, err
 	}
 	events, err := m.getk(target, m.k.events)
@@ -930,7 +970,7 @@ func (m *mod) onceWrap(target, typ, listener js.Value) (js.Value, error) {
 func (m *mod) removeListenerImpl(call js.FunctionCall) (js.Value, error) {
 	r := m.r
 	this, typ, listener := call.This, call.Argument(0), call.Argument(1)
-	if err := errors.ValidateFunction(r, listener, "listener"); err != nil {
+	if err := m.checkListener(this, listener, "removeListener"); err != nil {
 		return js.Value{}, err
 	}
 	events, err := m.getk(this, m.k.events)
