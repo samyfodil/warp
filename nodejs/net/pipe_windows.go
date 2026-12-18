@@ -38,7 +38,7 @@ func (t *conn) bindPipe(name string) error {
 	if t.Fd() >= 0 {
 		return syscall.EINVAL
 	}
-	fd, err := ps.PipeBind(name)
+	fd, err := ps.PipeBind(name, 0)
 	if err != nil {
 		return err
 	}

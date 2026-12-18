@@ -219,9 +219,10 @@ type WinSockets interface {
 // (StreamIO), which a SocketPoll waits on as it does sockets; PollIn on a server is a connection to
 // accept.
 type PipeStreams interface {
-	// PipeBind makes the first instance of the pipe named name: EADDRINUSE when another server has
-	// the name, EACCES when it cannot be a pipe's.
-	PipeBind(name string) (int, error)
+	// PipeBind makes the first instance of the pipe named name, a server that keeps instances of
+	// them waiting for clients once listening (libuv's default 4 when instances is not above 0):
+	// EADDRINUSE when another server has the name, EACCES when it cannot be a pipe's.
+	PipeBind(name string, instances int) (int, error)
 	// PipeListen starts a bound server accepting connections.
 	PipeListen(fd int) error
 	// PipeAccept is a connection made to server fd, WSAEWOULDBLOCK while there is none.
@@ -233,8 +234,19 @@ type PipeStreams interface {
 	PipeOpen(h uintptr) (int, error)
 	// PipeSetBlocking makes a write on the pipe complete before the call returns.
 	PipeSetBlocking(fd int, blocking bool) error
+	// PipeWriting is the bytes of the write pipe fd took that it still writes, which wait for its
+	// reader; once none is under way, it takes the error the last one met. libuv completes a pipe's
+	// write request only then. A descriptor that is no pipe's has none.
+	PipeWriting(fd int) (int, error)
 	// PipeChmod lets everyone read (readable) and write (writable) the pipe of server fd.
 	PipeChmod(fd int, readable, writable bool) error
+	// PipePeer is the process at the other end of pipe fd: the client's, or the server's for an end
+	// the process opened as the client (libuv's uv__pipe_get_ipc_remote_pid).
+	PipePeer(fd int) (uint32, error)
+	// StdioPipe is a pipe for a child's stdio as libuv makes one (uv__create_stdio_pipe_pair): a
+	// duplex named pipe whose server end is the parent's, a descriptor of these pipes, and whose
+	// client end is a handle for the child, overlapped when asked, which the caller closes.
+	StdioPipe(overlapped bool) (fd int, child uintptr, err error)
 }
 
 // SocketPoller is a Windows host's readiness of its sockets, waited on all at once as Linux's epoll

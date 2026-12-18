@@ -237,9 +237,10 @@ type SpawnAttr struct {
 	// Umask is the child's file mode creation mask, -1 to keep the parent's.
 	Umask int
 	// Detached starts a Windows child in a process group of its own with no console
-	// (DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP); HideWindow gives a console child no window.
-	// A Unix child detaches with Setsid.
-	Detached, HideWindow bool
+	// (DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP); HideWindow starts a child's window hidden
+	// (SW_HIDE), and NoWindow gives a console child no console window (CREATE_NO_WINDOW). A Unix
+	// child detaches with Setsid.
+	Detached, HideWindow, NoWindow bool
 	// Verbatim makes a Windows child's command line its arguments joined by spaces, none quoted.
 	Verbatim bool
 }

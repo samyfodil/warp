@@ -3,7 +3,9 @@ package hostos
 import (
 	"io"
 	"runtime"
+	"strconv"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unsafe"
@@ -69,6 +71,7 @@ type pipeInstance struct {
 // connected to, which PipeAccept gives out.
 type pipeServer struct {
 	name      *uint16
+	instances int
 	pending   []*pipeInstance
 	connected []windows.Handle
 	listening bool
@@ -253,7 +256,10 @@ func newPipe(p *pipeStream) int {
 	return p.fd
 }
 
-func (winNet) PipeBind(name string) (int, error) {
+func (winNet) PipeBind(name string, instances int) (int, error) {
+	if instances < 1 {
+		instances = pipeInstances
+	}
 	n, err := syscall.UTF16PtrFromString(name)
 	if err != nil {
 		return 0, err
@@ -275,10 +281,10 @@ func (winNet) PipeBind(name string) (int, error) {
 	}
 	pipes.Lock()
 	defer pipes.Unlock()
-	return newPipe(&pipeStream{fd: int(ev), h: ev, server: &pipeServer{name: n, pending: []*pipeInstance{{h: h}}}}), nil
+	return newPipe(&pipeStream{fd: int(ev), h: ev, server: &pipeServer{name: n, instances: instances, pending: []*pipeInstance{{h: h}}}}), nil
 }
 
-// PipeListen is uv_pipe_listen: the server's instances, pipeInstances of them, wait for clients.
+// PipeListen is uv_pipe_listen: the server's instances wait for clients.
 func (winNet) PipeListen(fd int) error {
 	pipes.Lock()
 	defer pipes.Unlock()
@@ -291,7 +297,7 @@ func (winNet) PipeListen(fd int) error {
 		return nil
 	}
 	s.listening = true
-	for len(s.pending)+len(s.connected) < pipeInstances {
+	for len(s.pending)+len(s.connected) < s.instances {
 		h, err := createInstance(s.name, false)
 		if err != nil {
 			break
@@ -323,7 +329,7 @@ func (p *pipeStream) startConnects() {
 			// ERROR_NO_DATA: a client came and went. The instance is made again, as libuv makes it,
 			// and waits once more; one that keeps failing waits at the next call.
 			retries++
-			if !s.renew(inst) || retries <= pipeInstances {
+			if !s.renew(inst) || retries <= s.instances {
 				i--
 			}
 		}
@@ -480,6 +486,21 @@ func (winNet) PipeSetBlocking(fd int, blocking bool) error {
 	}
 	p.blocking = blocking
 	return nil
+}
+
+func (winNet) PipeWriting(fd int) (int, error) {
+	pipes.Lock()
+	defer pipes.Unlock()
+	p := pipes.byFd[fd]
+	if p == nil || p.server != nil {
+		return 0, nil
+	}
+	if p.write != nil {
+		return len(p.wbuf), nil
+	}
+	err := p.werr
+	p.werr = nil
+	return 0, err
 }
 
 // ready is what p is ready for now, with pipes held.
@@ -709,8 +730,9 @@ func (p *pipeStream) read(b []byte) (int, error) {
 	return int(n), nil
 }
 
-// write is uv_write on a pipe: a write the pipe cannot take at once goes on, and the next waits for
-// it (WSAEWOULDBLOCK, then PollOut). An error the write met is the next write's.
+// writeTo is uv_write on a pipe: a write the pipe cannot take at once goes on, and the next waits
+// for it (WSAEWOULDBLOCK, then PollOut); PipeWriting tells when it is done. An error the write met
+// that PipeWriting did not take is the next write's.
 func (p *pipeStream) writeTo(b []byte) (int, error) {
 	pipes.Lock()
 	defer pipes.Unlock()
@@ -948,4 +970,69 @@ func (winNet) PipeChmod(fd int, readable, writable bool) error {
 		return err
 	}
 	return windows.SetSecurityInfo(h, windows.SE_KERNEL_OBJECT, windows.DACL_SECURITY_INFORMATION, nil, nil, dacl, nil)
+}
+
+// PipePeer is uv__pipe_get_ipc_remote_pid: the client's process, or the server's where the client
+// is this process.
+func (winNet) PipePeer(fd int) (uint32, error) {
+	p := lookupPipe(fd)
+	if p == nil || p.server != nil {
+		return 0, syscall.EBADF
+	}
+	var pid uint32
+	if err := windows.GetNamedPipeClientProcessId(p.h, &pid); err != nil {
+		return 0, err
+	}
+	if pid == windows.GetCurrentProcessId() {
+		if err := windows.GetNamedPipeServerProcessId(p.h, &pid); err != nil {
+			return 0, err
+		}
+	}
+	return pid, nil
+}
+
+var stdioPipeSeq atomic.Uint64
+
+// StdioPipe is uv__create_stdio_pipe_pair: the one instance of a pipe of a name in libuv's form
+// (\\?\pipe\uv\<n>-<pid>, the next n when one is taken), duplex as node asks for every stdio pipe,
+// and the child's end connected to it, which the connect leaves the server's connected too.
+func (winNet) StdioPipe(overlapped bool) (int, uintptr, error) {
+	if _, err := pipePort(); err != nil {
+		return 0, 0, err
+	}
+	var server windows.Handle
+	var name *uint16
+	for {
+		var err error
+		name, err = syscall.UTF16PtrFromString(`\\?\pipe\uv\` + strconv.FormatUint(stdioPipeSeq.Add(1), 10) + "-" +
+			strconv.FormatUint(uint64(windows.GetCurrentProcessId()), 10))
+		if err != nil {
+			return 0, 0, err
+		}
+		server, err = windows.CreateNamedPipe(name, windows.PIPE_ACCESS_DUPLEX|windows.FILE_FLAG_OVERLAPPED|windows.WRITE_DAC|windows.FILE_FLAG_FIRST_PIPE_INSTANCE,
+			windows.PIPE_TYPE_BYTE|windows.PIPE_READMODE_BYTE|windows.PIPE_WAIT, 1, 65536, 65536, 0, nil)
+		if err == nil {
+			break
+		}
+		if err != windows.ERROR_PIPE_BUSY && err != windows.ERROR_ACCESS_DENIED {
+			return 0, 0, err
+		}
+	}
+	var flags uint32
+	if overlapped {
+		flags = windows.FILE_FLAG_OVERLAPPED
+	}
+	child, err := windows.CreateFile(name, windows.GENERIC_READ|windows.GENERIC_WRITE|windows.WRITE_DAC, 0, nil, windows.OPEN_EXISTING, flags, 0)
+	if err != nil {
+		windows.CloseHandle(server)
+		return 0, 0, err
+	}
+	if err := pipeAssociate(server); err != nil {
+		windows.CloseHandle(server)
+		windows.CloseHandle(child)
+		return 0, 0, err
+	}
+	pipes.Lock()
+	defer pipes.Unlock()
+	return newPipe(&pipeStream{fd: int(server), h: server, canRead: true}), uintptr(child), nil
 }
