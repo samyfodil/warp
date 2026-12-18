@@ -31,6 +31,10 @@ func TestTLSWrapLive(t *testing.T) { nodetest.Check(t, "testdata/tls_wrap_live.j
 // prototype methods on subclasses (V8's inferred names), setOptions inside deprecate().
 func TestTLSWrapFrames(t *testing.T) { nodetest.Check(t, "testdata/tls_wrap_frames.js", nil) }
 
+// https: Server and Agent made every way, getName, the session cache, request and get, and loopback
+// requests that reuse the agent's cached session, a broken handshake as clientError, asyncDispose.
+func TestHTTPSAPI(t *testing.T) { nodetest.Check(t, "testdata/https_api.js", nil) }
+
 // With the session's goroutine late, JS sees the same: the loop encrypts the writes and shuts the
 // session down when nothing is out on the goroutine, as node's loop does. A server's shutdown before
 // its handshake is done does not wait for it, so the server's tlsClientError comes before the next
