@@ -3,6 +3,8 @@ package readline_test
 import (
 	"testing"
 
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
 	_ "github.com/samyfodil/warp/nodejs/readline"
 )
@@ -28,3 +30,19 @@ func TestRealmProcess(t *testing.T) { nodetest.Check(t, "testdata/realm_process.
 
 // The helpers on wrapper objects, the arguments they pass to write, and an autoCommit job run twice.
 func TestHelpersEdges(t *testing.T) { nodetest.Check(t, "testdata/helpers_edges.js", nil) }
+
+// internal/readline/utils: CSI, charLengthLeft, charLengthAt, commonPrefix and emitKeys on every kind
+// of value, each conversion in node's order, the generator's protocol, and each throw's frames.
+func TestUtils(t *testing.T) {
+	nodetest.Check(t, "testdata/utils.js", func(vm *js.Runtime) error {
+		m, err := builtin.Require(vm, "internal/readline/utils")
+		if err != nil {
+			return err
+		}
+		return vm.Set("rlUtils", m)
+	})
+}
+
+// emitKeypressEvents: its listeners as keypress listeners come and go, keys from split chunks, the
+// escape key's timeout, the interface's flags, the generator restarted after a throw, and the frames.
+func TestEmitKeypress(t *testing.T) { nodetest.Check(t, "testdata/emit_keypress.js", nil) }

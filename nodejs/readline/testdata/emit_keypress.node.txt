@@ -1,0 +1,57 @@
+shape function emitKeypressEvents 1
+returns undefined
+after data:0 newListener:1 keypress:0 Symbol(shapeMode),Symbol(kCapture),Symbol(keypress-decoder),Symbol(escape-decoder)  escapeCodeTimeout
+decoder StringDecoder utf8 [object Generator]
+listening data:1 newListener:0 keypress:1
+abc "a"{sequence="a",name="a",ctrl=false,meta=false,shift=false} ; "b"{sequence="b",name="b",ctrl=false,meta=false,shift=false} ; "c"{sequence="c",name="c",ctrl=false,meta=false,shift=false} saw=false completion=true
+one "x"{sequence="x",name="x",ctrl=false,meta=false,shift=false} saw=true completion=true
+emoji "😀"{sequence="😀",name=undefined,ctrl=false,meta=false,shift=false} saw=true completion=true
+emoji head  saw=true completion=true
+emoji tail "😀"{sequence="😀",name=undefined,ctrl=false,meta=false,shift=false} ; "!"{sequence="!",name=undefined,ctrl=false,meta=false,shift=false} saw=false completion=true
+string chunk "q"{sequence="q",name="q",ctrl=false,meta=false,shift=false} ; "\r"{sequence="\r",name="return",ctrl=false,meta=false,shift=false} ; "\n"{sequence="\n",name="enter",ctrl=false,meta=false,shift=false} saw=false completion=true
+up undefined{sequence="\u001b[A",name="up",ctrl=false,meta=false,shift=false,code="[A"} saw=false completion=true
+split up head  saw=false completion=true
+split up tail undefined{sequence="\u001b[B",name="down",ctrl=false,meta=false,shift=false,code="[B"} saw=true completion=true
+escape then letter undefined{sequence="\u001bb",name="b",ctrl=false,meta=true,shift=false} saw=false completion=true
+lone surrogates "a"{sequence="a",name="a",ctrl=false,meta=false,shift=false} ; "😀"{sequence="😀",name=undefined,ctrl=false,meta=false,shift=false} ; "\ude00"{sequence="\ude00",name=undefined,ctrl=false,meta=false,shift=false} saw=false completion=true
+escape  saw=true completion=true
+escape pending 0
+escape timeout undefined{sequence="\u001b",name="escape",ctrl=false,meta=true,shift=false} saw=true completion=true
+escape cancelled head  saw=true completion=true
+escape cancelled tail undefined{sequence="\u001b[C",name="right",ctrl=false,meta=false,shift=false,code="[C"} saw=false completion=true
+escape cancelled after 0
+escape mid "a"{sequence="a",name="a",ctrl=false,meta=false,shift=false} ; undefined{sequence="\u001bb",name="b",ctrl=false,meta=true,shift=false} saw=false completion=true
+two escapes  saw=false completion=true
+two escapes timeout undefined{sequence="\u001b\u001b",name="escape",ctrl=false,meta=true,shift=false}
+empty  saw=false completion=true
+again undefined data:1 newListener:0 keypress:1
+no listener data:0 newListener:1 keypress:0
+listener back data:1 newListener:0 keypress:1
+back "y"{sequence="y",name="y",ctrl=false,meta=false,shift=false} saw=true completion=true
+listener throws Error undefined "from listener" Object.onceWrapper (node:events:622:26) | EventEmitter.emit (node:events:519:35) | emitKeys (node:internal/readline/utils:370:14) | emitKeys.next (<anonymous>) | EventEmitter.onData (node:internal/readline/emitKeypressEvents:64:36) | EventEmitter.emit (node:events:507:28)
+restarted true "a"{sequence="a",name="a",ctrl=false,meta=false,shift=false}
+after restart "c"{sequence="c",name="c",ctrl=false,meta=false,shift=false} saw=true completion=true
+bad chunk TypeError ERR_INVALID_ARG_TYPE "The \"buf\" argument must be an instance of Buffer, TypedArray, or DataView. Received null" StringDecoder.write (node:string_decoder:80:11) | EventEmitter.onData (node:internal/readline/emitKeypressEvents:48:47) | EventEmitter.emit (node:events:507:28)
+number chunk TypeError ERR_INVALID_ARG_TYPE "The \"buf\" argument must be an instance of Buffer, TypedArray, or DataView. Received type number (5)" StringDecoder.write (node:string_decoder:80:11) | EventEmitter.onData (node:internal/readline/emitKeypressEvents:48:47) | EventEmitter.emit (node:events:507:28)
+after bad chunk "d"{sequence="d",name="d",ctrl=false,meta=false,shift=false} saw=true completion=true
+listener first data:1 newListener:0 keypress:1
+default iface "k"{sequence="k",name="k",ctrl=false,meta=false,shift=false}
+default timeout undefined{sequence="\u001b",name="escape",ctrl=false,meta=true,shift=false}
+iface null TypeError undefined "Cannot read properties of null (reading 'escapeCodeTimeout')" emitKeypressEvents (node:internal/readline/emitKeypressEvents:43:11)
+iface null left data:0 newListener:0 keypress:0 Symbol(shapeMode),Symbol(kCapture),Symbol(keypress-decoder),Symbol(escape-decoder)
+iface getter escapeCodeTimeout data:0 newListener:1 keypress:0
+frozen iface TypeError undefined "Cannot add property Symbol(_sawKeyPress), object is not extensible" EventEmitter.onData (node:internal/readline/emitKeypressEvents:53:29) | EventEmitter.emit (node:events:507:28)
+string iface TypeError undefined "Cannot create property 'Symbol(_sawKeyPress)' on string 'str'" EventEmitter.onData (node:internal/readline/emitKeypressEvents:53:29) | EventEmitter.emit (node:events:507:28)
+undefined timeout data:0 newListener:1 keypress:0
+stream null TypeError undefined "Cannot read properties of null (reading 'Symbol(keypress-decoder)')" emitKeypressEvents (node:internal/readline/emitKeypressEvents:35:13)
+stream undefined TypeError undefined "Cannot read properties of undefined (reading 'Symbol(keypress-decoder)')" emitKeypressEvents (node:internal/readline/emitKeypressEvents:35:13)
+stream plain TypeError undefined "stream.listenerCount is not a function" emitKeypressEvents (node:internal/readline/emitKeypressEvents:92:14)
+stream number TypeError undefined "Cannot create property 'Symbol(keypress-decoder)' on number '5'" emitKeypressEvents (node:internal/readline/emitKeypressEvents:37:28)
+proxy get Symbol(keypress-decoder),set Symbol(keypress-decoder),set Symbol(escape-decoder),get Symbol(escape-decoder),get listenerCount,get _events,get on,get _events,get _eventsCount,set _eventsCount
+stream without on TypeError undefined "stream.on is not a function" emitKeypressEvents (node:internal/readline/emitKeypressEvents:93:12)
+half left Symbol(keypress-decoder),Symbol(escape-decoder)
+listenerCount throws RangeError undefined "count" emitKeypressEvents (node:internal/readline/emitKeypressEvents:92:14)
+preset true ok data:0 newListener:1 keypress:0
+preset 0 ok data:0 newListener:2 keypress:0
+preset "" ok data:0 newListener:2 keypress:0
+preset data:0 newListener:0 keypress:0

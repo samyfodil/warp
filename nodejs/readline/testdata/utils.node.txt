@@ -1,0 +1,367 @@
+keys charLengthAt,charLengthLeft,commonPrefix,emitKeys,kSubstringSearch,CSI
+CSI function CSI 1 true
+charLengthLeft function charLengthLeft 2 true
+charLengthAt function charLengthAt 2 true
+commonPrefix function commonPrefix 1 true
+emitKeys function emitKeys 1 true
+kSubstringSearch symbol Symbol(kSubstringSearch)
+CSI keys length,name,prototype,kEscape,kClearToLineBeginning,kClearToLineEnd,kClearLine,kClearScreenDown
+CSI kEscape "\u001b" true true true
+CSI kClearToLineBeginning "\u001b[1K" true true true
+CSI kClearToLineEnd "\u001b[0K" true true true
+CSI kClearLine "\u001b[2K" true true true
+CSI kClearScreenDown "\u001b[0J" true true true
+csi tag ok "\u001b[1;2H"
+csi none ok "\u001b[J"
+csi array ok "\u001b[a1bc"
+csi extra args ok "\u001b[a1"
+csi loud ok "\u001b[7x8"
+csi loud log a.valueOf b.valueOf
+csi array-like ok "\u001b[prq"
+csi array-like log length 0 length 1 length
+csi string ok "\u001b[x-yz"
+csi undefined TypeError undefined "Cannot read properties of undefined (reading 'length')" CSI (node:internal/readline/utils:20:31)
+csi null TypeError undefined "Cannot read properties of null (reading 'length')" CSI (node:internal/readline/utils:20:31)
+csi symbol piece TypeError undefined "Cannot convert a Symbol value to a string" CSI (node:internal/readline/utils:21:19)
+csi symbol arg TypeError undefined "Cannot convert a Symbol value to a string" CSI (node:internal/readline/utils:23:18)
+csi throwing arg RangeError undefined "arg" CSI (node:internal/readline/utils:23:18)
+csi this ok "\u001b[k"
+csi new ok [object Object]
+csi length object ok "\u001b[abc"
+csi length object log n.valueOf n.valueOf n.valueOf
+csi throwing length RangeError undefined "n" CSI (node:internal/readline/utils:20:21)
+csi throwing piece RangeError undefined "g" CSI (node:internal/readline/utils:21:19)
+csi bigint length ok "\u001b[xzy"
+csi args ok "\u001b[aundefinedbnullc"
+charLengthLeft "abc" 0 ok 0
+charLengthAt "abc" 0 ok 1
+charLengthLeft "abc" -1 ok 0
+charLengthAt "abc" -1 ok 1
+charLengthLeft "abc" 1 ok 1
+charLengthAt "abc" 1 ok 1
+charLengthLeft "abc" 3 ok 1
+charLengthAt "abc" 3 ok 1
+charLengthLeft "a😀" 3 ok 2
+charLengthAt "a😀" 3 ok 1
+charLengthLeft "a😀" 2 ok 2
+charLengthAt "a😀" 2 ok 1
+charLengthLeft "😀" 2 ok 2
+charLengthAt "😀" 2 ok 1
+charLengthLeft "😀" 1 ok 2
+charLengthAt "😀" 1 ok 1
+charLengthLeft "😀b" 3 ok 1
+charLengthAt "😀b" 3 ok 1
+charLengthLeft "\ud83d" 1 ok 1
+charLengthAt "\ud83d" 1 ok 1
+charLengthLeft "\ude00" 1 ok 1
+charLengthAt "\ude00" 1 ok 1
+charLengthLeft "" 5 ok 1
+charLengthAt "" 5 ok 1
+charLengthLeft "x" 1.5 ok 1
+charLengthAt "x" 1.5 ok 1
+charLengthLeft "ab" "2" ok 1
+charLengthAt "ab" "2" ok 1
+charLengthLeft "ab" NaN ok 1
+charLengthAt "ab" NaN ok 1
+charLengthLeft "ab" Infinity ok 1
+charLengthAt "ab" Infinity ok 1
+charLengthLeft loud i ok 2
+charLengthLeft loud i log i.valueOf i.valueOf i.valueOf
+charLengthAt loud i ok 2
+charLengthAt loud i log i.valueOf i.valueOf
+charLengthLeft loud str ok 2
+charLengthLeft loud str log s.toString
+charLengthAt loud str ok 2
+charLengthAt loud str log s.toString
+charLengthAt object length ok 2
+charLengthAt object length log length toString
+charLengthLeft null TypeError undefined "String.prototype.codePointAt called on null or undefined" codePointAt (<anonymous>) | charLengthLeft (node:internal/readline/utils:43:7)
+charLengthLeft undefined 2 TypeError undefined "String.prototype.codePointAt called on null or undefined" codePointAt (<anonymous>) | charLengthLeft (node:internal/readline/utils:42:7)
+charLengthAt null TypeError undefined "Cannot read properties of null (reading 'length')" charLengthAt (node:internal/readline/utils:50:11)
+charLengthAt undefined TypeError undefined "Cannot read properties of undefined (reading 'length')" charLengthAt (node:internal/readline/utils:50:11)
+charLengthAt number ok 1
+charLengthLeft bigint TypeError undefined "Cannot mix BigInt and other types, use explicit conversions" charLengthLeft (node:internal/readline/utils:42:41)
+charLengthLeft bigint 1 TypeError undefined "Cannot mix BigInt and other types, use explicit conversions" charLengthLeft (node:internal/readline/utils:43:41)
+charLengthAt bigint TypeError undefined "Cannot convert a BigInt value to a number" String.codePointAt (<anonymous>) | charLengthAt (node:internal/readline/utils:55:10)
+charLengthLeft symbol TypeError undefined "Cannot convert a Symbol value to a number" charLengthLeft (node:internal/readline/utils:39:9)
+charLengthAt symbol TypeError undefined "Cannot convert a Symbol value to a number" charLengthAt (node:internal/readline/utils:50:18)
+charLengthAt symbol str TypeError undefined "Cannot convert a Symbol value to a string" Symbol.codePointAt (<anonymous>) | charLengthAt (node:internal/readline/utils:55:10)
+charLengthLeft symbol str TypeError undefined "Cannot convert a Symbol value to a string" Symbol.codePointAt (<anonymous>) | charLengthLeft (node:internal/readline/utils:43:7)
+commonPrefix [] ok ""
+commonPrefix ["abc"] ok "abc"
+commonPrefix ["abc","abd","ab"] ok "ab"
+commonPrefix ["b","a"] ok ""
+commonPrefix ["same","same"] ok "same"
+commonPrefix ["","x"] ok ""
+commonPrefix ["x😀a","x😀b"] ok "x😀"
+commonPrefix ["😀","😁"] ok "\ud83d"
+commonPrefix ["B","a","A"] ok ""
+commonPrefix [12,13] ok 12
+commonPrefix [10,9] ok 10
+commonPrefix [null,"u"] TypeError undefined "Cannot read properties of undefined (reading '0')" commonPrefix (node:internal/readline/utils:391:23)
+commonPrefix [null,"nul"] TypeError undefined "Cannot read properties of null (reading '0')" commonPrefix (node:internal/readline/utils:391:23)
+commonPrefix ["only"] ok "only"
+commonPrefix array-like ok "hel"
+commonPrefix sparse TypeError undefined "Cannot read properties of undefined (reading '0')" commonPrefix (node:internal/readline/utils:391:23)
+commonPrefix loud ok kat
+commonPrefix loud log y.toString x.toString y.toString
+commonPrefix getters ok "a"
+commonPrefix getters log get length get length get length get 0 get 1
+commonPrefix null TypeError undefined "Cannot read properties of null (reading 'length')" commonPrefix (node:internal/readline/utils:381:15)
+commonPrefix undefined TypeError undefined "Cannot read properties of undefined (reading 'length')" commonPrefix (node:internal/readline/utils:381:15)
+commonPrefix string ok ""
+commonPrefix symbol TypeError undefined "Cannot convert a Symbol value to a string" Array.toSorted (<anonymous>) | commonPrefix (node:internal/readline/utils:387:18)
+commonPrefix one symbol ok Symbol(one)
+commonPrefix length symbol TypeError undefined "Cannot convert a Symbol value to a number" Object.toSorted (<anonymous>) | commonPrefix (node:internal/readline/utils:387:18)
+generator object [object Generator] true true function function function 0
+first next value,done=undefined/false
+plain 3:"keypress":"a":{sequence="a",name="a",ctrl=false,meta=false,shift=false} ; 3:"keypress":"Z":{sequence="Z",name="z",ctrl=false,meta=false,shift=true} ; 3:"keypress":"5":{sequence="5",name="5",ctrl=false,meta=false,shift=false} ; 3:"keypress":" ":{sequence=" ",name="space",ctrl=false,meta=false,shift=false} ; 3:"keypress":".":{sequence=".",name=undefined,ctrl=false,meta=false,shift=false} ; 3:"keypress":"~":{sequence="~",name=undefined,ctrl=false,meta=false,shift=false} ; 3:"keypress":"é":{sequence="é",name=undefined,ctrl=false,meta=false,shift=false} ; 3:"keypress":"😀":{sequence="😀",name=undefined,ctrl=false,meta=false,shift=false}
+controls 3:"keypress":"\r":{sequence="\r",name="return",ctrl=false,meta=false,shift=false} ; 3:"keypress":"\n":{sequence="\n",name="enter",ctrl=false,meta=false,shift=false} ; 3:"keypress":"\t":{sequence="\t",name="tab",ctrl=false,meta=false,shift=false} ; 3:"keypress":"\b":{sequence="\b",name="backspace",ctrl=false,meta=false,shift=false} ; 3:"keypress":"":{sequence="",name="backspace",ctrl=false,meta=false,shift=false} ; 3:"keypress":"\u0001":{sequence="\u0001",name="a",ctrl=true,meta=false,shift=false} ; 3:"keypress":"\u001a":{sequence="\u001a",name="z",ctrl=true,meta=false,shift=false} ; 3:"keypress":"\u0000":{sequence="\u0000",name="`",ctrl=true,meta=false,shift=false} ; 3:"keypress":"\u001f":{sequence="\u001f",name=undefined,ctrl=false,meta=false,shift=false}
+escape alone 3:"keypress":undefined:{sequence="\u001b",name="escape",ctrl=false,meta=true,shift=false}
+escape escape 3:"keypress":undefined:{sequence="\u001b\u001b",name="escape",ctrl=false,meta=true,shift=false}
+meta letters 3:"keypress":undefined:{sequence="\u001bb",name="b",ctrl=false,meta=true,shift=false} ; 3:"keypress":undefined:{sequence="\u001bB",name="b",ctrl=false,meta=true,shift=true} ; 3:"keypress":undefined:{sequence="\u001b5",name="5",ctrl=false,meta=true,shift=false} ; 3:"keypress":undefined:{sequence="\u001b ",name="space",ctrl=false,meta=true,shift=false} ; 3:"keypress":undefined:{sequence="\u001b\r",name="return",ctrl=false,meta=true,shift=false} ; 3:"keypress":undefined:{sequence="\u001b\n",name="enter",ctrl=false,meta=true,shift=false} ; 3:"keypress":undefined:{sequence="\u001b\t",name="tab",ctrl=false,meta=true,shift=false} ; 3:"keypress":undefined:{sequence="\u001b",name="backspace",ctrl=false,meta=true,shift=false} ; 3:"keypress":undefined:{sequence="\u001b.",name=undefined,ctrl=false,meta=true,shift=false} ; 3:"keypress":undefined:{sequence="\u001b\u0001",name=undefined,ctrl=false,meta=true,shift=false}
+seq "[A" 3:"keypress":undefined:{sequence="\u001b[A",name="up",ctrl=false,meta=false,shift=false,code="[A"}
+seq "[B" 3:"keypress":undefined:{sequence="\u001b[B",name="down",ctrl=false,meta=false,shift=false,code="[B"}
+seq "[C" 3:"keypress":undefined:{sequence="\u001b[C",name="right",ctrl=false,meta=false,shift=false,code="[C"}
+seq "[D" 3:"keypress":undefined:{sequence="\u001b[D",name="left",ctrl=false,meta=false,shift=false,code="[D"}
+seq "[E" 3:"keypress":undefined:{sequence="\u001b[E",name="clear",ctrl=false,meta=false,shift=false,code="[E"}
+seq "[F" 3:"keypress":undefined:{sequence="\u001b[F",name="end",ctrl=false,meta=false,shift=false,code="[F"}
+seq "[H" 3:"keypress":undefined:{sequence="\u001b[H",name="home",ctrl=false,meta=false,shift=false,code="[H"}
+seq "OA" 3:"keypress":undefined:{sequence="\u001bOA",name="up",ctrl=false,meta=false,shift=false,code="OA"}
+seq "OB" 3:"keypress":undefined:{sequence="\u001bOB",name="down",ctrl=false,meta=false,shift=false,code="OB"}
+seq "OC" 3:"keypress":undefined:{sequence="\u001bOC",name="right",ctrl=false,meta=false,shift=false,code="OC"}
+seq "OD" 3:"keypress":undefined:{sequence="\u001bOD",name="left",ctrl=false,meta=false,shift=false,code="OD"}
+seq "OE" 3:"keypress":undefined:{sequence="\u001bOE",name="clear",ctrl=false,meta=false,shift=false,code="OE"}
+seq "OF" 3:"keypress":undefined:{sequence="\u001bOF",name="end",ctrl=false,meta=false,shift=false,code="OF"}
+seq "OH" 3:"keypress":undefined:{sequence="\u001bOH",name="home",ctrl=false,meta=false,shift=false,code="OH"}
+seq "OP" 3:"keypress":undefined:{sequence="\u001bOP",name="f1",ctrl=false,meta=false,shift=false,code="OP"}
+seq "OQ" 3:"keypress":undefined:{sequence="\u001bOQ",name="f2",ctrl=false,meta=false,shift=false,code="OQ"}
+seq "OR" 3:"keypress":undefined:{sequence="\u001bOR",name="f3",ctrl=false,meta=false,shift=false,code="OR"}
+seq "OS" 3:"keypress":undefined:{sequence="\u001bOS",name="f4",ctrl=false,meta=false,shift=false,code="OS"}
+seq "[P" 3:"keypress":undefined:{sequence="\u001b[P",name="f1",ctrl=false,meta=false,shift=false,code="[P"}
+seq "[Q" 3:"keypress":undefined:{sequence="\u001b[Q",name="f2",ctrl=false,meta=false,shift=false,code="[Q"}
+seq "[R" 3:"keypress":undefined:{sequence="\u001b[R",name="f3",ctrl=false,meta=false,shift=false,code="[R"}
+seq "[S" 3:"keypress":undefined:{sequence="\u001b[S",name="f4",ctrl=false,meta=false,shift=false,code="[S"}
+seq "[11~" 3:"keypress":undefined:{sequence="\u001b[11~",name="f1",ctrl=false,meta=false,shift=false,code="[11~"}
+seq "[12~" 3:"keypress":undefined:{sequence="\u001b[12~",name="f2",ctrl=false,meta=false,shift=false,code="[12~"}
+seq "[13~" 3:"keypress":undefined:{sequence="\u001b[13~",name="f3",ctrl=false,meta=false,shift=false,code="[13~"}
+seq "[14~" 3:"keypress":undefined:{sequence="\u001b[14~",name="f4",ctrl=false,meta=false,shift=false,code="[14~"}
+seq "[15~" 3:"keypress":undefined:{sequence="\u001b[15~",name="f5",ctrl=false,meta=false,shift=false,code="[15~"}
+seq "[17~" 3:"keypress":undefined:{sequence="\u001b[17~",name="f6",ctrl=false,meta=false,shift=false,code="[17~"}
+seq "[18~" 3:"keypress":undefined:{sequence="\u001b[18~",name="f7",ctrl=false,meta=false,shift=false,code="[18~"}
+seq "[19~" 3:"keypress":undefined:{sequence="\u001b[19~",name="f8",ctrl=false,meta=false,shift=false,code="[19~"}
+seq "[20~" 3:"keypress":undefined:{sequence="\u001b[20~",name="f9",ctrl=false,meta=false,shift=false,code="[20~"}
+seq "[21~" 3:"keypress":undefined:{sequence="\u001b[21~",name="f10",ctrl=false,meta=false,shift=false,code="[21~"}
+seq "[23~" 3:"keypress":undefined:{sequence="\u001b[23~",name="f11",ctrl=false,meta=false,shift=false,code="[23~"}
+seq "[24~" 3:"keypress":undefined:{sequence="\u001b[24~",name="f12",ctrl=false,meta=false,shift=false,code="[24~"}
+seq "[200~" 3:"keypress":undefined:{sequence="\u001b[200~",name="paste-start",ctrl=false,meta=false,shift=false,code="[200~"}
+seq "[201~" 3:"keypress":undefined:{sequence="\u001b[201~",name="paste-end",ctrl=false,meta=false,shift=false,code="[201~"}
+seq "[[A" 3:"keypress":undefined:{sequence="\u001b[[A",name="f1",ctrl=false,meta=false,shift=false,code="[[A"}
+seq "[[B" 3:"keypress":undefined:{sequence="\u001b[[B",name="f2",ctrl=false,meta=false,shift=false,code="[[B"}
+seq "[[C" 3:"keypress":undefined:{sequence="\u001b[[C",name="f3",ctrl=false,meta=false,shift=false,code="[[C"}
+seq "[[D" 3:"keypress":undefined:{sequence="\u001b[[D",name="f4",ctrl=false,meta=false,shift=false,code="[[D"}
+seq "[[E" 3:"keypress":undefined:{sequence="\u001b[[E",name="f5",ctrl=false,meta=false,shift=false,code="[[E"}
+seq "[[5~" 3:"keypress":undefined:{sequence="\u001b[[5~",name="pageup",ctrl=false,meta=false,shift=false,code="[[5~"}
+seq "[[6~" 3:"keypress":undefined:{sequence="\u001b[[6~",name="pagedown",ctrl=false,meta=false,shift=false,code="[[6~"}
+seq "[1~" 3:"keypress":undefined:{sequence="\u001b[1~",name="home",ctrl=false,meta=false,shift=false,code="[1~"}
+seq "[2~" 3:"keypress":undefined:{sequence="\u001b[2~",name="insert",ctrl=false,meta=false,shift=false,code="[2~"}
+seq "[3~" 3:"keypress":undefined:{sequence="\u001b[3~",name="delete",ctrl=false,meta=false,shift=false,code="[3~"}
+seq "[4~" 3:"keypress":undefined:{sequence="\u001b[4~",name="end",ctrl=false,meta=false,shift=false,code="[4~"}
+seq "[5~" 3:"keypress":undefined:{sequence="\u001b[5~",name="pageup",ctrl=false,meta=false,shift=false,code="[5~"}
+seq "[6~" 3:"keypress":undefined:{sequence="\u001b[6~",name="pagedown",ctrl=false,meta=false,shift=false,code="[6~"}
+seq "[7~" 3:"keypress":undefined:{sequence="\u001b[7~",name="home",ctrl=false,meta=false,shift=false,code="[7~"}
+seq "[8~" 3:"keypress":undefined:{sequence="\u001b[8~",name="end",ctrl=false,meta=false,shift=false,code="[8~"}
+seq "[a" 3:"keypress":undefined:{sequence="\u001b[a",name="up",ctrl=false,meta=false,shift=true,code="[a"}
+seq "[b" 3:"keypress":undefined:{sequence="\u001b[b",name="down",ctrl=false,meta=false,shift=true,code="[b"}
+seq "[c" 3:"keypress":undefined:{sequence="\u001b[c",name="right",ctrl=false,meta=false,shift=true,code="[c"}
+seq "[d" 3:"keypress":undefined:{sequence="\u001b[d",name="left",ctrl=false,meta=false,shift=true,code="[d"}
+seq "[e" 3:"keypress":undefined:{sequence="\u001b[e",name="clear",ctrl=false,meta=false,shift=true,code="[e"}
+seq "[2$" 3:"keypress":undefined:{sequence="\u001b[2$",name="insert",ctrl=false,meta=false,shift=true,code="[2$"}
+seq "[3$" 3:"keypress":undefined:{sequence="\u001b[3$",name="delete",ctrl=false,meta=false,shift=true,code="[3$"}
+seq "[5$" 3:"keypress":undefined:{sequence="\u001b[5$",name="pageup",ctrl=false,meta=false,shift=true,code="[5$"}
+seq "[6$" 3:"keypress":undefined:{sequence="\u001b[6$",name="pagedown",ctrl=false,meta=false,shift=true,code="[6$"}
+seq "[7$" 3:"keypress":undefined:{sequence="\u001b[7$",name="home",ctrl=false,meta=false,shift=true,code="[7$"}
+seq "[8$" 3:"keypress":undefined:{sequence="\u001b[8$",name="end",ctrl=false,meta=false,shift=true,code="[8$"}
+seq "Oa" 3:"keypress":undefined:{sequence="\u001bOa",name="up",ctrl=true,meta=false,shift=false,code="Oa"}
+seq "Ob" 3:"keypress":undefined:{sequence="\u001bOb",name="down",ctrl=true,meta=false,shift=false,code="Ob"}
+seq "Oc" 3:"keypress":undefined:{sequence="\u001bOc",name="right",ctrl=true,meta=false,shift=false,code="Oc"}
+seq "Od" 3:"keypress":undefined:{sequence="\u001bOd",name="left",ctrl=true,meta=false,shift=false,code="Od"}
+seq "Oe" 3:"keypress":undefined:{sequence="\u001bOe",name="clear",ctrl=true,meta=false,shift=false,code="Oe"}
+seq "[2^" 3:"keypress":undefined:{sequence="\u001b[2^",name="insert",ctrl=true,meta=false,shift=false,code="[2^"}
+seq "[3^" 3:"keypress":undefined:{sequence="\u001b[3^",name="delete",ctrl=true,meta=false,shift=false,code="[3^"}
+seq "[5^" 3:"keypress":undefined:{sequence="\u001b[5^",name="pageup",ctrl=true,meta=false,shift=false,code="[5^"}
+seq "[6^" 3:"keypress":undefined:{sequence="\u001b[6^",name="pagedown",ctrl=true,meta=false,shift=false,code="[6^"}
+seq "[7^" 3:"keypress":undefined:{sequence="\u001b[7^",name="home",ctrl=true,meta=false,shift=false,code="[7^"}
+seq "[8^" 3:"keypress":undefined:{sequence="\u001b[8^",name="end",ctrl=true,meta=false,shift=false,code="[8^"}
+seq "[Z" 3:"keypress":undefined:{sequence="\u001b[Z",name="tab",ctrl=false,meta=false,shift=true,code="[Z"}
+seq "[1;5C" 3:"keypress":undefined:{sequence="\u001b[1;5C",name="right",ctrl=true,meta=false,shift=false,code="[C"}
+seq "[1;2A" 3:"keypress":undefined:{sequence="\u001b[1;2A",name="up",ctrl=false,meta=false,shift=true,code="[A"}
+seq "[1;3D" 3:"keypress":undefined:{sequence="\u001b[1;3D",name="left",ctrl=false,meta=true,shift=false,code="[D"}
+seq "[5H" 3:"keypress":undefined:{sequence="\u001b[5H",name="home",ctrl=true,meta=false,shift=false,code="[H"}
+seq "[24;5~" 3:"keypress":undefined:{sequence="\u001b[24;5~",name="f12",ctrl=true,meta=false,shift=false,code="[24~"}
+seq "[3;3~" 3:"keypress":undefined:{sequence="\u001b[3;3~",name="delete",ctrl=false,meta=true,shift=false,code="[3~"}
+seq "[1;9A" 3:"keypress":undefined:{sequence="\u001b[1;9A",name="up",ctrl=false,meta=true,shift=false,code="[A"}
+seq "O5P" 3:"keypress":undefined:{sequence="\u001bO5P",name="f1",ctrl=true,meta=false,shift=false,code="OP"}
+seq "O2A" 3:"keypress":undefined:{sequence="\u001bO2A",name="up",ctrl=false,meta=false,shift=true,code="OA"}
+seq "[9z" 3:"keypress":undefined:{sequence="\u001b[9z",name="undefined",ctrl=false,meta=true,shift=false,code="[z"}
+seq "[123~" 3:"keypress":undefined:{sequence="\u001b[123~",name="undefined",ctrl=false,meta=false,shift=false,code="[123~"}
+seq "[1;" 
+seq "[12;a" 3:"keypress":undefined:{sequence="\u001b[1;\u001b",name="undefined",ctrl=false,meta=false,shift=false,code="[1;\u001b"} ; 3:"keypress":"[":{sequence="[",name=undefined,ctrl=false,meta=false,shift=false} ; 3:"keypress":"1":{sequence="1",name="1",ctrl=false,meta=false,shift=false} ; 3:"keypress":"2":{sequence="2",name="2",ctrl=false,meta=false,shift=false} ; 3:"keypress":";":{sequence=";",name=undefined,ctrl=false,meta=false,shift=false} ; 3:"keypress":"a":{sequence="a",name="a",ctrl=false,meta=false,shift=false}
+seq "[;5A" 3:"keypress":undefined:{sequence="\u001b[;5A",name="undefined",ctrl=false,meta=false,shift=false,code="[;5A"}
+seq "[999" 
+seq "[[1;5A" 3:"keypress":undefined:{sequence="\u001b[999\u001b",name="undefined",ctrl=false,meta=false,shift=false,code="[999\u001b"} ; 3:"keypress":"[":{sequence="[",name=undefined,ctrl=false,meta=false,shift=false} ; 3:"keypress":"[":{sequence="[",name=undefined,ctrl=false,meta=false,shift=false} ; 3:"keypress":"1":{sequence="1",name="1",ctrl=false,meta=false,shift=false} ; 3:"keypress":";":{sequence=";",name=undefined,ctrl=false,meta=false,shift=false} ; 3:"keypress":"5":{sequence="5",name="5",ctrl=false,meta=false,shift=false} ; 3:"keypress":"A":{sequence="A",name="a",ctrl=false,meta=false,shift=true}
+seq "Oz" 3:"keypress":undefined:{sequence="\u001bOz",name="undefined",ctrl=false,meta=false,shift=false,code="Oz"}
+seq "[" 
+seq "[1234~" 3:"keypress":undefined:{sequence="\u001b[\u001b",name="undefined",ctrl=false,meta=false,shift=false,code="[\u001b"} ; 3:"keypress":"[":{sequence="[",name=undefined,ctrl=false,meta=false,shift=false} ; 3:"keypress":"1":{sequence="1",name="1",ctrl=false,meta=false,shift=false} ; 3:"keypress":"2":{sequence="2",name="2",ctrl=false,meta=false,shift=false} ; 3:"keypress":"3":{sequence="3",name="3",ctrl=false,meta=false,shift=false} ; 3:"keypress":"4":{sequence="4",name="4",ctrl=false,meta=false,shift=false} ; 3:"keypress":"~":{sequence="~",name=undefined,ctrl=false,meta=false,shift=false}
+double escape seq 3:"keypress":undefined:{sequence="\u001b\u001b[A",name="up",ctrl=false,meta=false,shift=false,code="[A"} ; 3:"keypress":undefined:{sequence="\u001b\u001bOP",name="f1",ctrl=false,meta=false,shift=false,code="OP"}
+timeouts 3:"keypress":undefined:{sequence="\u001b[1",name="undefined",ctrl=false,meta=false,shift=false,code="[1"} ; 3:"keypress":undefined:{sequence="\u001bO",name="undefined",ctrl=false,meta=false,shift=false,code="O"} ; 3:"keypress":undefined:{sequence="\u001b[1;",name="undefined",ctrl=false,meta=false,shift=false,code="[1;"}
+surrogate halves 3:"keypress":"\ud83d":{sequence="\ud83d",name=undefined,ctrl=false,meta=false,shift=false} ; 3:"keypress":"\ude00":{sequence="\ude00",name=undefined,ctrl=false,meta=false,shift=false} ; 3:"keypress":"x":{sequence="x",name="x",ctrl=false,meta=false,shift=false}
+long chars 
+numbers 3:"keypress":1:{sequence=1,name="1",ctrl=false,meta=false,shift=false} ; 3:"keypress":0:{sequence=0,name="0",ctrl=false,meta=false,shift=false}
+numbers log 
+true 
+true log 
+false 
+false log 
+null threw TypeError "Cannot read properties of null (reading 'length')" emitKeys (node:internal/readline/utils:368:11) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+null log 
+undefined threw TypeError "Cannot read properties of undefined (reading 'length')" emitKeys (node:internal/readline/utils:368:11) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+undefined log 
+loud 3:"keypress":Y:{sequence=Y,name="y",ctrl=false,meta=false,shift=true}
+loud log o.valueOf o.toString o.toString o.toString o.toString o.toString
+loud ctrl 3:"keypress"::{sequence=,name="b",ctrl=true,meta=false,shift=false}
+loud ctrl log c.valueOf c.toString c.toString c.toString
+loud low 3:"keypress":q:{sequence=q,name="Ñ",ctrl=true,meta=false,shift=false}
+loud low log l.valueOf l.toString l.toString l.toString
+loud escape 3:"keypress":undefined:{sequence="\u001b[",name="o",ctrl=false,meta=true,shift=true} ; 3:"keypress":"A":{sequence="A",name="a",ctrl=false,meta=false,shift=true}
+loud escape log e.valueOf e.toString e.toString e.toString
+loud bracket 3:"keypress":undefined:{sequence="\u001b[[",name="undefined",ctrl=false,meta=false,shift=false,code="[["} ; 3:"keypress":"A":{sequence="A",name="a",ctrl=false,meta=false,shift=true}
+loud bracket log b.valueOf b.valueOf b.valueOf
+loud digits 3:"keypress":undefined:{sequence="\u001b[5~",name="pageup",ctrl=false,meta=false,shift=false,code="[5~"}
+loud digits log d.valueOf d.valueOf d.valueOf
+loud semicolon 3:"keypress":undefined:{sequence="\u001b[1;",name="undefined",ctrl=false,meta=false,shift=false,code="[1;"} ; 3:"keypress":"5":{sequence="5",name="5",ctrl=false,meta=false,shift=false} ; 3:"keypress":"A":{sequence="A",name="a",ctrl=false,meta=false,shift=true}
+loud semicolon log s.valueOf s.valueOf s.valueOf
+loud modifier digit 3:"keypress":undefined:{sequence="\u001b[1;5A",name="up",ctrl=true,meta=false,shift=false,code="[A"}
+loud modifier digit log m.valueOf m.valueOf m.valueOf
+loud O modifier 3:"keypress":undefined:{sequence="\u001bO3A",name="up",ctrl=false,meta=true,shift=false,code="OA"}
+loud O modifier log m.valueOf m.valueOf m.valueOf m.valueOf
+loud O letter 3:"keypress":undefined:{sequence="\u001bOP",name="f1",ctrl=false,meta=false,shift=false,code="OP"}
+loud O letter log n.valueOf n.valueOf n.valueOf n.valueOf
+loud escaped letter 3:"keypress":undefined:{sequence="\u001bb",name="c",ctrl=false,meta=true,shift=false}
+loud escaped letter log x.valueOf x.toString x.toString x.toString
+loud escaped empty 3:"keypress":undefined:{sequence="\u001b",name="escape",ctrl=false,meta=true,shift=false}
+loud escaped empty log y.valueOf y.toString
+array 3:"keypress":a:{sequence=a,name="a",ctrl=false,meta=false,shift=false} ; 3:"keypress"::{sequence=,name=undefined,ctrl=false,meta=false,shift=false}
+array log 
+object 
+object log 
+symbol threw TypeError "Cannot convert a Symbol value to a number" emitKeys (node:internal/readline/utils:349:31) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+symbol log 
+symbol escaped threw TypeError "Cannot convert a Symbol value to a string" emitKeys (node:internal/readline/utils:100:16) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+symbol escaped log 
+symbol O threw TypeError "Cannot convert a Symbol value to a string" emitKeys (node:internal/readline/utils:115:18) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+symbol O log 
+symbol bracket threw TypeError "Cannot convert a Symbol value to a string" emitKeys (node:internal/readline/utils:128:18) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+symbol bracket log 
+symbol modifier threw TypeError "Cannot convert a Symbol value to a string" emitKeys (node:internal/readline/utils:183:20) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+symbol modifier log 
+symbol escape escape threw TypeError "Cannot convert a Symbol value to a string" emitKeys (node:internal/readline/utils:103:18) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+symbol escape escape log 
+symbol O letter threw TypeError "Cannot convert a Symbol value to a string" emitKeys (node:internal/readline/utils:119:20) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+symbol O letter log 
+symbol second bracket threw TypeError "Cannot convert a Symbol value to a string" emitKeys (node:internal/readline/utils:134:20) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+symbol second bracket log 
+symbol digit 1 threw TypeError "Cannot convert a Symbol value to a string" emitKeys (node:internal/readline/utils:170:20) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+symbol digit 1 log 
+symbol digit 2 threw TypeError "Cannot convert a Symbol value to a string" emitKeys (node:internal/readline/utils:173:22) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+symbol digit 2 log 
+symbol digit 3 threw TypeError "Cannot convert a Symbol value to a string" emitKeys (node:internal/readline/utils:176:24) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+symbol digit 3 log 
+symbol last threw TypeError "Cannot convert a Symbol value to a string" emitKeys (node:internal/readline/utils:186:18) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+symbol last log 
+second throw O threw RangeError "o2 valueOf" emitKeys (node:internal/readline/utils:117:16) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+second throw O log o2.valueOf o2.valueOf
+second throw O upper threw RangeError "o3 valueOf" emitKeys (node:internal/readline/utils:117:29) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+second throw O upper log o3.valueOf o3.valueOf o3.valueOf
+second throw O code threw RangeError "o4 valueOf" emitKeys (node:internal/readline/utils:122:17) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+second throw O code log o4.valueOf o4.valueOf o4.valueOf o4.valueOf
+second throw bracket threw RangeError "b2 valueOf" emitKeys (node:internal/readline/utils:169:16) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+second throw bracket log b2.valueOf b2.valueOf
+second throw bracket upper threw RangeError "b3 valueOf" emitKeys (node:internal/readline/utils:169:29) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+second throw bracket upper log b3.valueOf b3.valueOf b3.valueOf
+second throw digit threw RangeError "d2 valueOf" emitKeys (node:internal/readline/utils:172:18) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+second throw digit log d2.valueOf d2.valueOf
+second throw digit upper threw RangeError "d3 valueOf" emitKeys (node:internal/readline/utils:172:31) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+second throw digit upper log d3.valueOf d3.valueOf d3.valueOf
+second throw digit 3 threw RangeError "d4 valueOf" emitKeys (node:internal/readline/utils:175:20) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+second throw digit 3 log d4.valueOf d4.valueOf
+second throw digit 3 upper threw RangeError "d5 valueOf" emitKeys (node:internal/readline/utils:175:33) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+second throw digit 3 upper log d5.valueOf d5.valueOf d5.valueOf
+second throw semicolon threw RangeError "s2 valueOf" emitKeys (node:internal/readline/utils:185:18) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+second throw semicolon log s2.valueOf s2.valueOf
+second throw semicolon upper threw RangeError "s3 valueOf" emitKeys (node:internal/readline/utils:185:31) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+second throw semicolon upper log s3.valueOf s3.valueOf s3.valueOf
+second throw ctrl threw RangeError "c2 toString" RegExp.exec (<anonymous>) | emitKeys (node:internal/readline/utils:355:16) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+second throw ctrl log c2.valueOf c2.toString
+second throw charCode threw RangeError "c3 toString" emitKeys (node:internal/readline/utils:370:14) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+second throw charCode log c3.valueOf c3.toString c3.toString
+second throw lower threw RangeError "l2 toString" RegExp.exec (<anonymous>) | emitKeys (node:internal/readline/utils:358:19) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+second throw lower log l2.valueOf l2.toString l2.toString l2.toString
+second throw upper test threw RangeError "u2 toString" emitKeys (node:internal/readline/utils:370:14) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+second throw upper test log u2.valueOf u2.toString u2.toString u2.toString u2.toString
+second throw escaped exec threw RangeError "e2 toString" String.toLowerCase (<anonymous>) | emitKeys (node:internal/readline/utils:357:18) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+second throw escaped exec log e2.valueOf e2.toString e2.toString
+length getter threw RangeError "len" emitKeys (node:internal/readline/utils:368:11) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+length getter log 
+escaped length getter threw RangeError "elen" emitKeys (node:internal/readline/utils:362:21) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+escaped length getter log 
+bigint O threw TypeError "Cannot mix BigInt and other types, use explicit conversions" emitKeys (node:internal/readline/utils:118:26) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+bigint O log 
+bigint 3:"keypress":5n:{sequence=5n,name="5",ctrl=false,meta=false,shift=false}
+bigint log 
+bigint bracket 3:"keypress":undefined:{sequence="\u001b[5~",name="pageup",ctrl=false,meta=false,shift=false,code="[5~"}
+bigint bracket log 
+throwing valueOf threw RangeError "vo" emitKeys (node:internal/readline/utils:349:31) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+throwing valueOf log 
+throwing toString threw RangeError "ts" RegExp.exec (<anonymous>) | emitKeys (node:internal/readline/utils:355:16) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+throwing toString log 
+escaped number 3:"keypress":undefined:{sequence="\u001b5",name="5",ctrl=false,meta=true,shift=false}
+escaped number log 
+escaped null threw TypeError "Cannot read properties of null (reading 'length')" emitKeys (node:internal/readline/utils:362:21) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+escaped null log 
+escaped undefined threw TypeError "Cannot read properties of undefined (reading 'length')" emitKeys (node:internal/readline/utils:362:21) | emitKeys.next (<anonymous>) ; done value,done=undefined/true
+escaped undefined log 
+O number 3:"keypress":undefined:{sequence="\u001bO3A",name="up",ctrl=false,meta=true,shift=false,code="OA"}
+O number log 
+bracket numbers 3:"keypress":undefined:{sequence="\u001b[24~",name="f12",ctrl=false,meta=false,shift=false,code="[24~"}
+bracket numbers log 
+return at start value,done=7/true value,done=undefined/true
+throw at start start value,done=undefined/true
+return at yield value,done="r"/true value,done=undefined/true 0
+throw at yield mid value,done=undefined/true
+return undefined value,done=undefined/true
+done next value,done=undefined/true value,done=3/true
+throw after done after done
+next foreign TypeError undefined "Method [Generator].prototype.next called on incompatible receiver #<Object>" Object.next (<anonymous>)
+return foreign TypeError undefined "Method [Generator].prototype.return called on incompatible receiver [object Array]" Array.return (<anonymous>)
+throw foreign TypeError undefined "Method [Generator].prototype.throw called on incompatible receiver 1" Number.throw (<anonymous>)
+next undefined TypeError undefined "Method [Generator].prototype.next called on incompatible receiver undefined" next (<anonymous>)
+reentrant TypeError "Generator is already running" emitKeys.next (<anonymous>)
+reentrant return TypeError "Generator is already running"
+reentrant throw TypeError "Generator is already running"
+reentrant TypeError "Generator is already running" emitKeys.next (<anonymous>)
+reentrant return TypeError "Generator is already running"
+reentrant throw TypeError "Generator is already running"
+reentrant after value,done=undefined/false value,done=undefined/false
+emit throws Error undefined "listener" emitKeys (node:internal/readline/utils:370:14) | emitKeys.next (<anonymous>)
+after emit throws value,done=undefined/true
+no emit TypeError undefined "stream.emit is not a function" emitKeys (node:internal/readline/utils:370:14) | emitKeys.next (<anonymous>)
+null stream TypeError undefined "Cannot read properties of null (reading 'emit')" emitKeys (node:internal/readline/utils:370:14) | emitKeys.next (<anonymous>)
+stream getter ok false
+stream getter log get emit emit 3
+emit this ok false
+emit this log this true
+emitKeys new TypeError undefined "emitKeys is not a constructor" 
+emitKeys extra args ok "3:\"keypress\":\"m\":{sequence=\"m\",name=\"m\",ctrl=false,meta=false,shift=false}"
+for of TypeError undefined "Cannot read properties of undefined (reading 'length')" emitKeys (node:internal/readline/utils:368:11) | emitKeys.next (<anonymous>)
+spread first ok "undefined value,done=undefined/true"

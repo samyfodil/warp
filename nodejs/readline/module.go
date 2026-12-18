@@ -1,9 +1,10 @@
 // Package readline is Node.js's "readline" core module and "readline/promises": Interface
 // (line events, question, async iteration over lines, history, the terminal line editor),
 // createInterface, emitKeypressEvents, and the cursor helpers. It is Node v23.11.1's own
-// lib/readline.js, lib/readline/promises.js and lib/internal/readline/*.js (lib/), run by the
-// builtin loader (nodejs/internal/builtin), except internal/readline/callbacks (the cursor
-// helpers, cursor.go) and internal/readline/promises (the Readline class, promises.go), which are Go.
+// lib/readline.js, lib/readline/promises.js and lib/internal/readline/interface.js (lib/), run by the
+// builtin loader (nodejs/internal/builtin), except internal/readline/callbacks (the cursor helpers,
+// cursor.go), internal/readline/promises (the Readline class, promises.go), internal/readline/utils
+// (utils.go) and internal/readline/emitKeypressEvents (keypress.go), which are Go.
 package readline
 
 import (
