@@ -40,3 +40,7 @@ func TestCPPublic(t *testing.T) { check(t, "testdata/cp_public.js") }
 func TestIPC(t *testing.T) { check(t, "testdata/ipc.js") }
 
 func TestMain(m *testing.M) { nodetest.Main(m) }
+
+// TestReads checks the frame each read of an option, and each conversion of one to a string, runs
+// in: spreads, for-in over env, direct reads, joins and template literals.
+func TestReads(t *testing.T) { check(t, "testdata/reads.js") }

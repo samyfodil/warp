@@ -18,12 +18,14 @@ const (
 	socketListScript    = "node:internal/socket_list"
 	internalScript      = "node:internal/child_process"
 	serializationScript = "node:internal/child_process/serialization"
+	publicScript        = "node:child_process"
 )
 
 func init() {
 	builtin.RegisterInternal("internal/socket_list", loadSocketList)
 	builtin.RegisterInternal("internal/child_process", loadInternalChildProcess)
 	builtin.RegisterInternal("internal/child_process/serialization", loadSerialization)
+	builtin.RegisterInternal("child_process", loadChildProcess)
 }
 
 type cpKey struct{}
@@ -78,6 +80,23 @@ type cpMod struct {
 	parseJSON, parseJSONProto              js.Value
 	parseAdvanced, parseAdvancedProto      js.Value
 	serAdvanced, serJSON                   js.Value
+
+	// child_process's
+	fp                                                    *goutil.Frames
+	debug                                                 *builtin.Debug
+	isZOS                                                 bool
+	cpExports, internalExports, promisifyCustom           js.Value
+	getSystemErrorName, kEmptyObject, bufferCtor          js.Value
+	abortError, genericNodeError, getValidatedPath        js.Value
+	clearTimeout, setTimeout, addAbortListener            js.Value
+	includes, join, lastIndexOf, pushApply, sort          js.Value
+	splice, unshift, objectAssign, hasOwn, regExpExec     js.Value
+	stringSlice, toUpperCase, promiseWithResolvers        js.Value
+	pubFn                                                 map[string]js.Value
+	promisifiedT, promisifyCbT, onNewListenerT            *js.FunctionTemplate
+	onRemoveListenerT, delayedKillT, onStdoutT, onStderrT *js.FunctionTemplate
+	exithandlerT, errorhandlerT, spawnTimeoutT            *js.FunctionTemplate
+	spawnExitT, onAbortT                                  *js.FunctionTemplate
 }
 
 func cpOf(r *js.Runtime) (*cpMod, error) {
