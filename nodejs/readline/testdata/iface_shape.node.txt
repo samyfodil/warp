@@ -1,0 +1,185 @@
+exports Interface,InterfaceConstructor,kAddHistory,kDecoder,kDeleteLeft,kDeleteLineLeft,kDeleteLineRight,kDeleteRight,kDeleteWordLeft,kDeleteWordRight,kGetDisplayPos,kHistoryNext,kHistoryPrev,kInsertString,kLine,kLine_buffer,kMoveCursor,kNormalWrite,kOldPrompt,kOnLine,kPreviousKey,kPrompt,kQuestion,kQuestionCallback,kQuestionCancel,kQuestionReject,kRefreshLine,kSawKeyPress,kSawReturnAt,kSetRawMode,kTabComplete,kTabCompleter,kTtyWrite,kWordLeft,kWordRight,kWriteToOutput
+symbol kAddHistory _addHistory undefined
+symbol kDecoder _decoder undefined
+symbol kDeleteLeft _deleteLeft undefined
+symbol kDeleteLineLeft _deleteLineLeft undefined
+symbol kDeleteLineRight _deleteLineRight undefined
+symbol kDeleteRight _deleteRight undefined
+symbol kDeleteWordLeft _deleteWordLeft undefined
+symbol kDeleteWordRight _deleteWordRight undefined
+symbol kGetDisplayPos _getDisplayPos undefined
+symbol kHistoryNext _historyNext undefined
+symbol kHistoryPrev _historyPrev undefined
+symbol kInsertString _insertString undefined
+symbol kLine _line undefined
+symbol kLine_buffer _line_buffer undefined
+symbol kMoveCursor _moveCursor undefined
+symbol kNormalWrite _normalWrite undefined
+symbol kOldPrompt _oldPrompt undefined
+symbol kOnLine _onLine undefined
+symbol kPreviousKey _previousKey undefined
+symbol kPrompt _prompt undefined
+symbol kQuestion kQuestion undefined
+symbol kQuestionCallback _questionCallback undefined
+symbol kQuestionCancel kQuestionCancel undefined
+symbol kQuestionReject _questionReject undefined
+symbol kRefreshLine _refreshLine undefined
+symbol kSawKeyPress _sawKeyPress undefined
+symbol kSawReturnAt _sawReturnAt undefined
+symbol kSetRawMode _setRawMode undefined
+symbol kTabComplete _tabComplete undefined
+symbol kTabCompleter _tabCompleter undefined
+symbol kTtyWrite _ttyWrite undefined
+symbol kWordLeft _wordLeft undefined
+symbol kWordRight _wordRight undefined
+symbol kWriteToOutput _writeToOutput undefined
+Interface function Interface 4 length,name,prototype object ---
+Interface proto is InterfaceConstructor
+Interface prototype proto InterfaceConstructor.prototype
+  constructor fn "Interface"/4 -cw proto constructor,columns,setPrompt,getPrompt,prompt,close,pause,resume,write,clearLine,getCursorPos
+  columns accessor get="get columns"/0 set=undefined -c
+  setPrompt fn "setPrompt"/1 -cw
+  getPrompt fn "getPrompt"/0 -cw
+  prompt fn "prompt"/1 -cw
+  close fn "close"/0 -cw
+  pause fn "pause"/0 -cw
+  resume fn "resume"/0 -cw
+  write fn "write"/2 -cw
+  clearLine fn "clearLine"/0 -cw
+  getCursorPos fn "getCursorPos"/0 -cw
+  [_setRawMode] fn "[_setRawMode]"/1 -cw
+  [kQuestion] fn "[kQuestion]"/2 -cw
+  [_onLine] fn "[_onLine]"/1 -cw
+  [_beforeEdit] fn "[_beforeEdit]"/2 -cw
+  [kQuestionCancel] fn "[kQuestionCancel]"/0 -cw
+  [_writeToOutput] fn "[_writeToOutput]"/1 -cw
+  [_addHistory] fn "[_addHistory]"/0 -cw
+  [_refreshLine] fn "[_refreshLine]"/0 -cw
+  [_normalWrite] fn "[_normalWrite]"/1 -cw
+  [_insertString] fn "[_insertString]"/1 -cw
+  [_tabComplete] fn "[_tabComplete]"/1 -cw
+  [_tabCompleter] fn "[_tabCompleter]"/2 -cw
+  [_wordLeft] fn "[_wordLeft]"/0 -cw
+  [_wordRight] fn "[_wordRight]"/0 -cw
+  [_deleteLeft] fn "[_deleteLeft]"/0 -cw
+  [_deleteRight] fn "[_deleteRight]"/0 -cw
+  [_deleteWordLeft] fn "[_deleteWordLeft]"/0 -cw
+  [_deleteWordRight] fn "[_deleteWordRight]"/0 -cw
+  [_deleteLineLeft] fn "[_deleteLineLeft]"/0 -cw
+  [_deleteLineRight] fn "[_deleteLineRight]"/0 -cw
+  [_pushToKillRing] fn "[_pushToKillRing]"/1 -cw
+  [_yank] fn "[_yank]"/0 -cw
+  [_yankPop] fn "[_yankPop]"/0 -cw
+  [_line] fn "[_line]"/0 -cw
+  [_pushToUndoStack] fn "[_pushToUndoStack]"/2 -cw
+  [_undo] fn "[_undo]"/0 -cw
+  [_redo] fn "[_redo]"/0 -cw
+  [_historyNext] fn "[_historyNext]"/0 -cw
+  [_historyPrev] fn "[_historyPrev]"/0 -cw
+  [_getDisplayPos] fn "[_getDisplayPos]"/1 -cw
+  [_moveCursor] fn "[_moveCursor]"/1 -cw
+  [_ttyWrite] fn "[_ttyWrite]"/2 -cw
+  [Symbol.asyncIterator] fn "[Symbol.asyncIterator]"/0 -cw
+  [Symbol.dispose] fn "close"/0 ecw
+InterfaceConstructor function InterfaceConstructor 4 length,name,prototype object --w
+InterfaceConstructor proto is EventEmitter
+InterfaceConstructor prototype proto EventEmitter.prototype
+  constructor fn "InterfaceConstructor"/4 -cw proto
+dispose is close true
+inspect [class Interface extends InterfaceConstructor] [Function: InterfaceConstructor]
+class string starts class Interface
+Interface() TypeError undefined "Class constructor Interface cannot be invoked without 'new'"
+InterfaceConstructor() TypeError undefined "Cannot set properties of undefined (setting 'Symbol(_sawReturnAt)')"
+InterfaceConstructor.call({}) TypeError undefined "this.setPrompt is not a function"
+new InterfaceConstructor TypeError undefined "this.setPrompt is not a function"
+plain instance true true
+  isCompletionEnabled true boolean ecw
+  escapeCodeTimeout 500 number ecw
+  tabSize 8 number ecw
+  _events object object ecw
+  _eventsCount 1 number ecw
+  _maxListeners undefined undefined ecw
+  line "" string ecw
+  output PassThrough{} object ecw
+  input PassThrough{} object ecw
+  history [] object ecw
+  historySize 30 number ecw
+  removeHistoryDuplicates false boolean ecw
+  crlfDelay 100 number ecw
+  completer undefined undefined ecw
+  terminal false boolean ecw
+  [_sawReturnAt] 0 number ecw
+  [_sawKeyPress] false boolean ecw
+  [_previousKey] null object ecw
+  [shapeMode] false boolean ecw
+  [kCapture] false boolean ecw
+  [kSubstringSearch] null object ecw
+  [_undoStack] [] object ecw
+  [_redoStack] [] object ecw
+  [_killRing] [] object ecw
+  [_killRingCursor] 0 number ecw
+  [_prompt] "p> " string ecw
+  [line object stream] undefined undefined ecw
+  [_decoder] StringDecoder{} object ecw
+tty instance true 40
+  isCompletionEnabled true boolean ecw
+  escapeCodeTimeout 500 number ecw
+  tabSize 8 number ecw
+  _events object object ecw
+  _eventsCount 1 number ecw
+  _maxListeners undefined undefined ecw
+  line "" string ecw
+  output PassThrough{} object ecw
+  input PassThrough{} object ecw
+  history [] object ecw
+  historySize 30 number ecw
+  removeHistoryDuplicates false boolean ecw
+  crlfDelay 100 number ecw
+  completer undefined undefined ecw
+  terminal true boolean ecw
+  cursor 0 number ecw
+  historyIndex -1 number ecw
+  [_sawReturnAt] 0 number ecw
+  [_sawKeyPress] false boolean ecw
+  [_previousKey] null object ecw
+  [shapeMode] false boolean ecw
+  [kCapture] false boolean ecw
+  [kSubstringSearch] null object ecw
+  [_undoStack] [] object ecw
+  [_redoStack] [] object ecw
+  [_killRing] [] object ecw
+  [_killRingCursor] 0 number ecw
+  [_prompt] "> " string ecw
+  [line object stream] undefined undefined ecw
+all options 100 20 4 true 5 $  Infinity 0 -1
+  isCompletionEnabled true boolean ecw
+  escapeCodeTimeout 20 number ecw
+  tabSize 4 number ecw
+  _events object object ecw
+  _eventsCount 1 number ecw
+  _maxListeners undefined undefined ecw
+  line "" string ecw
+  output null object ecw
+  input PassThrough{} object ecw
+  history ["a","b"] object ecw
+  historySize 5 number ecw
+  removeHistoryDuplicates true boolean ecw
+  crlfDelay 100 number ecw
+  completer fn completer fn "completer"/1 ecw
+  terminal true boolean ecw
+  cursor 0 number ecw
+  historyIndex -1 number ecw
+  [_sawReturnAt] 0 number ecw
+  [_sawKeyPress] false boolean ecw
+  [_previousKey] null object ecw
+  [shapeMode] false boolean ecw
+  [kCapture] false boolean ecw
+  [kSubstringSearch] null object ecw
+  [_undoStack] [] object ecw
+  [_redoStack] [] object ecw
+  [_killRing] [] object ecw
+  [_killRingCursor] 0 number ecw
+  [_prompt] "$ " string ecw
+  [line object stream] undefined undefined ecw
+crlfDelay 100 100 100 100 101 Infinity 100 200 100
+terminal from isTTY true false false false

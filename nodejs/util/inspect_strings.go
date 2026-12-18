@@ -829,7 +829,9 @@ var ansiRegExp = regexp.MustCompile(`[\x1b\x{9b}][[\]()#;?]*` +
 	`|(?:(?:\d{1,4}(?:;\d{0,4})*)?` +
 	`[\dA-PR-TZcf-nq-uy=><~]))`)
 
-// stripVT is node's stripVTControlCharacters(str) of a string.
+// StripVT is node's stripVTControlCharacters(str) of a string.
+func StripVT(s string) string { return stripVT(s) }
+
 func stripVT(s string) string {
 	if !strings.Contains(s, "\x1b") && !strings.Contains(s, "\u009b") {
 		return s
@@ -837,8 +839,12 @@ func stripVT(s string) string {
 	return ansiRegExp.ReplaceAllString(s, "")
 }
 
-// getStringWidth is node's getStringWidth(str, removeControlChars) as ICU builds have it.
 func (m *inspectMod) getStringWidth(s string, removeControlChars bool) int {
+	return GetStringWidth(s, removeControlChars)
+}
+
+// GetStringWidth is node's getStringWidth(str, removeControlChars) of a string, as ICU builds have it.
+func GetStringWidth(s string, removeControlChars bool) int {
 	if removeControlChars {
 		s = stripVT(s)
 	}

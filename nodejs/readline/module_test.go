@@ -46,3 +46,24 @@ func TestUtils(t *testing.T) {
 // emitKeypressEvents: its listeners as keypress listeners come and go, keys from split chunks, the
 // escape key's timeout, the interface's flags, the generator restarted after a throw, and the frames.
 func TestEmitKeypress(t *testing.T) { nodetest.Check(t, "testdata/emit_keypress.js", nil) }
+
+// ifaceCheck runs a fixture with internal/readline/interface as globalThis.rlIface.
+func ifaceCheck(t *testing.T, path string) {
+	nodetest.Check(t, path, func(vm *js.Runtime) error {
+		m, err := builtin.Require(vm, "internal/readline/interface")
+		if err != nil {
+			return err
+		}
+		return vm.Set("rlIface", m)
+	})
+}
+
+// internal/readline/interface's exports, the classes' shapes, an instance's own properties in
+// node's order, and the constructor's option handling.
+func TestIfaceShape(t *testing.T) { ifaceCheck(t, "testdata/iface_shape.js") }
+
+// Interface as a terminal line editor and over plain streams.
+func TestIfaceEdit(t *testing.T) { ifaceCheck(t, "testdata/iface_edit.js") }
+
+// Interface's throws and the frames between the caller and the thrower.
+func TestIfaceFrames(t *testing.T) { ifaceCheck(t, "testdata/iface_frames.js") }

@@ -161,9 +161,48 @@ func streamWrite(r *js.Runtime, stream js.Value, data string, callback js.Value)
 
 func yes(r *js.Runtime) (js.Value, error) { return r.ToValue(true) }
 
-func cursorTo(r *js.Runtime, process js.Value) js.Func {
-	return func(call js.FunctionCall) (js.Value, error) {
-		stream, x, y, callback := call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3)
+const callbacksScript = "node:internal/readline/callbacks"
+
+// callbacksMod is internal/readline/callbacks': the cursor helpers, each run in its frame of node's
+// file, moved to each operation that can throw or run JavaScript.
+type callbacksMod struct {
+	r       *js.Runtime
+	l       *rlLib
+	f       *goutil.Frames
+	process js.Value
+	fns     map[string]js.Value // the helpers by name
+	tmpl    map[string]js.Value // the template objects of CSI`${v}suffix`, by suffix
+}
+
+// run is the helper name's body fn, called as c is, in its frame at line:col.
+func (m *callbacksMod) run(name string, line, col int, c js.FunctionCall, fn func() (js.Value, error)) (out js.Value, err error) {
+	return out, m.f.Method(name, line, col, c.This, m.fns[name], func() error {
+		out, err = fn()
+		return err
+	})
+}
+
+// done is a helper's early return: process.nextTick(callback, null) at line:col when callback is a
+// function, then true.
+func (m *callbacksMod) done(name string, line int, callback js.Value) (js.Value, error) {
+	m.f.At(name, line, 49)
+	if err := tickNull(m.r, m.process, callback); err != nil {
+		return js.Value{}, err
+	}
+	return yes(m.r)
+}
+
+// write is stream.write(data, callback) at line:17.
+func (m *callbacksMod) write(name string, line int, stream js.Value, data string, callback js.Value) (js.Value, error) {
+	m.f.At(name, line, 17)
+	return streamWrite(m.r, stream, data, callback)
+}
+
+func (m *callbacksMod) cursorTo(c js.FunctionCall) (js.Value, error) {
+	r := m.r
+	stream, x, y, callback := c.Argument(0), c.Argument(1), c.Argument(2), c.Argument(3)
+	const name = "cursorTo"
+	return m.run(name, 35, 5, c, func() (js.Value, error) {
 		if err := validateCallback(r, callback); err != nil {
 			return js.Value{}, err
 		}
@@ -173,28 +212,28 @@ func cursorTo(r *js.Runtime, process js.Value) js.Func {
 		for _, p := range []struct {
 			name string
 			v    js.Value
-		}{{"x", x}, {"y", y}} {
+			line int
+		}{{"x", x, 43}, {"y", y, 44}} {
 			if p.v.IsNumber() {
 				if f, _ := p.v.ToNumber(); math.IsNaN(f) {
+					m.f.At(name, p.line, 29)
 					return js.Value{}, errors.ArgValue(r, p.name, p.v, "")
 				}
 			}
 		}
 		if stream.IsNullish() || !x.IsNumber() && !y.IsNumber() {
-			if err := tickNull(r, process, callback); err != nil {
-				return js.Value{}, err
-			}
-			return yes(r)
+			return m.done(name, 47, callback)
 		}
 		if !x.IsNumber() {
+			m.f.At(name, 51, 36)
 			return js.Value{}, errors.Coded(r, "TypeError", "ERR_INVALID_CURSOR_POS", "Cannot set cursor row without setting its column")
 		}
 		data, err := cursorToData(r, x, y)
 		if err != nil {
 			return js.Value{}, err
 		}
-		return streamWrite(r, stream, data, callback)
-	}
+		return m.write(name, 54, stream, data, callback)
+	})
 }
 
 // cursorToData is the escape for column x and, when y is a number, row y.
@@ -243,24 +282,75 @@ func moveCursorData(r *js.Runtime, dx, dy js.Value) (string, error) {
 	return data.String(), nil
 }
 
-func moveCursor(r *js.Runtime, process js.Value) js.Func {
-	return func(call js.FunctionCall) (js.Value, error) {
-		stream, dx, dy, callback := call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3)
+func (m *callbacksMod) moveCursor(c js.FunctionCall) (js.Value, error) {
+	r := m.r
+	stream, dx, dy, callback := c.Argument(0), c.Argument(1), c.Argument(2), c.Argument(3)
+	const name = "moveCursor"
+	return m.run(name, 63, 5, c, func() (js.Value, error) {
 		if err := validateCallback(r, callback); err != nil {
 			return js.Value{}, err
 		}
 		if stream.IsNullish() || !dx.ToBoolean() && !dy.ToBoolean() {
-			if err := tickNull(r, process, callback); err != nil {
+			return m.done(name, 67, callback)
+		}
+		var data strings.Builder
+		for _, a := range []struct {
+			d        js.Value
+			line     int
+			neg, pos string
+		}{{dx, 73, "D", "C"}, {dy, 79, "A", "B"}} {
+			m.f.At(name, a.line, 10)
+			s, err := numericSign(r, a.d)
+			if err != nil {
 				return js.Value{}, err
 			}
-			return yes(r)
+			if s < 0 {
+				m.f.At(name, a.line+1, 19)
+				text, err := negated(r, a.d)
+				if err != nil {
+					return js.Value{}, err
+				}
+				data.WriteString(csi + text + a.neg)
+				continue
+			}
+			m.f.At(name, a.line+2, 17)
+			if s, err = numericSign(r, a.d); err != nil {
+				return js.Value{}, err
+			}
+			if s > 0 {
+				text, err := m.csiOf(name, a.line+3, a.d, a.pos)
+				if err != nil {
+					return js.Value{}, err
+				}
+				data.WriteString(text)
+			}
 		}
-		data, err := moveCursorData(r, dx, dy)
-		if err != nil {
-			return js.Value{}, err
-		}
-		return streamWrite(r, stream, data, callback)
+		return m.write(name, 85, stream, data.String(), callback)
+	})
+}
+
+// csiOf is CSI`${v}suffix` at line:16, which converts v in CSI's frame.
+func (m *callbacksMod) csiOf(name string, line int, v js.Value, suffix string) (string, error) {
+	if v.IsNumber() {
+		f, _ := v.ToNumber()
+		s, err := numberString(m.r, f)
+		return csi + s + suffix, err
 	}
+	strs, ok := m.tmpl[suffix]
+	if !ok {
+		var err error
+		if strs, err = m.r.NewArray(m.l.key(""), m.l.key(suffix)); err != nil {
+			return "", err
+		}
+		strs = strs.Keep()
+		m.tmpl[suffix] = strs
+	}
+	m.f.At(name, line, 16)
+	out, err := m.l.csiFn(js.FunctionCall{Arguments: []js.Value{strs, v}})
+	if err != nil {
+		return "", err
+	}
+	return out.ToString()
 }
 
 // clearLineData is the escape for clearing left of the cursor (dir < 0), right of it, or the line.
@@ -277,47 +367,64 @@ func clearLineData(r *js.Runtime, dir js.Value) (string, error) {
 	return clearLine, nil
 }
 
-func clearLineFn(r *js.Runtime, process js.Value) js.Func {
-	return func(call js.FunctionCall) (js.Value, error) {
-		stream, dir, callback := call.Argument(0), call.Argument(1), call.Argument(2)
+func (m *callbacksMod) clearLine(c js.FunctionCall) (js.Value, error) {
+	r := m.r
+	stream, dir, callback := c.Argument(0), c.Argument(1), c.Argument(2)
+	const name = "clearLine"
+	return m.run(name, 97, 5, c, func() (js.Value, error) {
 		if err := validateCallback(r, callback); err != nil {
 			return js.Value{}, err
 		}
 		if stream.IsNullish() {
-			if err := tickNull(r, process, callback); err != nil {
-				return js.Value{}, err
-			}
-			return yes(r)
+			return m.done(name, 101, callback)
 		}
-		data, err := clearLineData(r, dir)
+		m.f.At(name, 106, 9)
+		s, err := numericSign(r, dir)
 		if err != nil {
 			return js.Value{}, err
 		}
-		return streamWrite(r, stream, data, callback)
-	}
+		data := clearToLineBeginning
+		if s >= 0 {
+			m.f.At(name, 106, 43)
+			if s, err = numericSign(r, dir); err != nil {
+				return js.Value{}, err
+			}
+			data = clearLine
+			if s > 0 {
+				data = clearToLineEnd
+			}
+		}
+		return m.write(name, 107, stream, data, callback)
+	})
 }
 
-func clearScreenDownFn(r *js.Runtime, process js.Value) js.Func {
-	return func(call js.FunctionCall) (js.Value, error) {
-		stream, callback := call.Argument(0), call.Argument(1)
-		if err := validateCallback(r, callback); err != nil {
+func (m *callbacksMod) clearScreenDown(c js.FunctionCall) (js.Value, error) {
+	stream, callback := c.Argument(0), c.Argument(1)
+	const name = "clearScreenDown"
+	return m.run(name, 116, 5, c, func() (js.Value, error) {
+		if err := validateCallback(m.r, callback); err != nil {
 			return js.Value{}, err
 		}
 		if stream.IsNullish() {
-			if err := tickNull(r, process, callback); err != nil {
-				return js.Value{}, err
-			}
-			return yes(r)
+			return m.done(name, 120, callback)
 		}
-		return streamWrite(r, stream, clearScreenDown, callback)
-	}
+		return m.write(name, 124, stream, clearScreenDown, callback)
+	})
 }
 
 func loadCallbacks(r *js.Runtime, module js.Value) error {
+	l, err := libOf(r)
+	if err != nil {
+		return err
+	}
+	if _, err := builtin.Require(r, "internal/readline/utils"); err != nil {
+		return err
+	}
 	process, err := loadProcess(r)
 	if err != nil {
 		return err
 	}
+	m := &callbacksMod{r: r, l: l, f: goutil.NewFrames(r, callbacksScript), process: process, fns: map[string]js.Value{}, tmpl: map[string]js.Value{}}
 	exports, err := r.NewObject()
 	if err != nil {
 		return err
@@ -327,15 +434,16 @@ func loadCallbacks(r *js.Runtime, module js.Value) error {
 		length int
 		fn     js.Func
 	}{
-		{"clearLine", 3, clearLineFn(r, process)},
-		{"clearScreenDown", 2, clearScreenDownFn(r, process)},
-		{"cursorTo", 4, cursorTo(r, process)},
-		{"moveCursor", 4, moveCursor(r, process)},
+		{"clearLine", 3, m.clearLine},
+		{"clearScreenDown", 2, m.clearScreenDown},
+		{"cursorTo", 4, m.cursorTo},
+		{"moveCursor", 4, m.moveCursor},
 	} {
 		fn, err := goutil.ScopedFunction(r, f.name, f.length, f.fn)
 		if err != nil {
 			return err
 		}
+		m.fns[f.name] = fn.Keep()
 		if err := exports.Set(f.name, fn); err != nil {
 			return err
 		}
