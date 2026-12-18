@@ -25,7 +25,7 @@ const goldenFile = "testdata/bytecode.golden"
 
 // corpusEntry is one snippet of testdata/bytecode_corpus.js. A "//// name" line starts a snippet and
 // names it; the name's prefix picks the compiler entry point: "module: " compiles a module and
-// "eval: " a direct-eval unit, anything else a script through the public Compile.
+// "eval: " a direct-eval unit, anything else a script as the public Compile does.
 type corpusEntry struct{ name, src string }
 
 func corpusEntries(t testing.TB) []corpusEntry {
@@ -80,10 +80,17 @@ func compileEntry(e corpusEntry, vcode bool) ([]byte, *bytecode.Artifact, error)
 		blob, err := warpfile.EncodeCode(art)
 		return blob, art, err
 	}
-	p, err := Compile(e.name+".js", e.src)
+	// As Compile does, less its cache of compiled scripts: a source compiled again must be compiled
+	// again, with the switches thrown since and by this build's compiler.
+	prog, err := parser.Parse(e.name+".js", e.src)
 	if err != nil {
 		return nil, nil, err
 	}
+	art, err := compiler.Compile(prog)
+	if err != nil {
+		return nil, nil, err
+	}
+	p := &Program{name: e.name + ".js", art: art}
 	if !vcode {
 		blob, err := warpfile.EncodeCode(p.art)
 		return blob, p.art, err
