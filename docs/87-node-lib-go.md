@@ -350,5 +350,25 @@ of Next and the plain server on .12, 3 rounds)
   lexed as the string it converts to. Deviation: lexer.js is sloppy-mode code, so its catch ignores
   a message or loc it cannot assign (on what a replaced global Error makes); here that throws.
   Fixture cjs_lexer, node-recorded, both tiers.
+  (e) tls (12-17): tls, _tls_common, internal/tls/secure-context, _tls_wrap and
+  internal/tls/secure-pair are Go in nodejs/tls, with node's shapes, frames and the native
+  SecureContext's and TLSWrap's methods called through their objects as node's code calls them.
+  tls has no JS left. Its operations from Go cost more than the JIT's JS did (about 4x on a
+  handshake-heavy bench), the per-operation cost of the Go API.
+  (f) readline (12-17): internal/readline/utils, emitKeypressEvents, interface, readline.js and
+  readline/promises are Go in nodejs/readline; readline has no JS left. What its port shared moved
+  to goutil.Lib and goutil.Run (interned keys, cached property names, a function's run in node's
+  frame), for the ports that follow. 200k lines through 'line': 2.03 s (the JS readline.js on the
+  Go internals: 2.18 s).
+  (g) dgram (12-18): internal/dgram and dgram are Go (nodejs/net dgram.go, dgramsocket.go; the
+  two JS files, 1,221 lines, deleted). Socket keeps its state object behind kStateSymbol as node's
+  does, so its fields stay what a script reads and replaces; send's lookup, the queue before bind
+  and connect's lookup run node's closures as host functions with their scope objects. Fixture
+  dgram_public (node-recorded, both tiers): shapes, option reads, each method's errors and frames,
+  lookups, the queue, listener frames and the deprecated accessors' warnings. A UDP ping-pong of
+  50k round trips on .11: 13.2 to 13.4 s, against 11.3 to 11.5 s with node's JS dgram on the same
+  binding (node 23: 5.9 s). On the way: udp_wrap read each datagram into a fresh 64 KiB buffer
+  (from 16.6 s to 11.4 s for the JS dgram), goutil's lookups skip the maps, and Go bodies called
+  in place take their arguments through Runtime.CallFunc, off the heap.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, sys, trace_events, wasi, node:test, node:sqlite and node:sea.

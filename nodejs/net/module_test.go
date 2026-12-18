@@ -84,6 +84,10 @@ func TestTCPCollected(t *testing.T) { nodetest.Check(t, "testdata/tcpgc.js", nil
 // dgram over loopback: bind, send/receive with rinfo, a connected socket, send callbacks, options.
 func TestUDP(t *testing.T) { nodetest.Check(t, "testdata/udp.js", nil) }
 
+// dgram's surface as scripts see it: shapes, option reads, the errors and stacks of each method,
+// lookups, the send queue, listener frames and the deprecated accessors' warnings.
+func TestDgramPublic(t *testing.T) { nodetest.Check(t, "testdata/dgram_public.js", nil) }
+
 // net over a Unix-domain socket path.
 func TestPipe(t *testing.T) {
 	nodetest.Check(t, "testdata/pipe.js", func(vm *js.Runtime) error { return vm.Set("TMP", t.TempDir()) })
