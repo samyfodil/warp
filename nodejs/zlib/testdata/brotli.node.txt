@@ -1,0 +1,78 @@
+round trip empty true true
+round trip small true true
+round trip page true true
+round trip noise true true
+quality 0 true true
+quality 1 true true
+quality 2 true true
+quality 3 true true
+quality 4 true true
+quality 5 true true
+quality 6 true true
+quality 7 true true
+quality 8 true true
+quality 9 true true
+quality 10 true true
+quality 11 true true
+params {"0":1} true
+params {"0":2,"1":9} true
+params {"1":5,"2":10} true
+params {"2":24} true
+params {"1":1,"2":0} true
+params {"2":99} true
+params {"1":6,"3":16} true
+params {"1":7,"3":30} true
+params {"1":8,"4":true} true
+params {"1":4,"5":200000} true
+params {"1":10,"7":2,"8":8} true
+params {"7":3,"8":5} true
+params {"1":-1} true
+params {"1":4294967295,"2":-5} true
+literal context modeling 2 threw Error ERR_ZLIB_INITIALIZATION_FAILED undefined Initialization failed
+decoder param 5 threw Error ERR_ZLIB_INITIALIZATION_FAILED undefined Initialization failed
+param 99 threw RangeError ERR_BROTLI_INVALID_PARAM undefined 99 is not a valid Brotli parameter
+param string threw TypeError ERR_INVALID_ARG_TYPE undefined The "options.params[key]" property must be of type number. Received type string ('4')
+decoder ring buffer param true
+large window, plain decoder threw Error ERR__ERROR_FORMAT_WINDOW_BITS -13 Decompression failed
+large window, large decoder true
+large window at quality 2 hello world
+node bytes 0b058068656c "hello world"
+node bytes 3b ""
+node bytes 1b2f0c008c94 3120 true
+node bytes 8b17060080aa 3120 true
+node bytes a178610020f0 3120 true
+node bytes 1b2f0c008c94 3120 true
+engine bytes 8b17060080aa 3120 true
+engine bytes 8b17060080aa 3120 true
+engine bytes 1b2f0cc844c1 3120 true
+engine bytes 115cbc300030 3120 true
+engine bytes 1b2f0c4804fe 3120 true
+engine fox true true true true true
+cut threw Error Z_BUF_ERROR -5 unexpected end of file
+cut header threw Error Z_BUF_ERROR -5 unexpected end of file
+not brotli threw Error ERR__ERROR_FORMAT_PADDING_2 -15 Decompression failed
+noise threw Error ERR__ERROR_FORMAT_RESERVED -2 Decompression failed
+corrupt threw Error ERR__ERROR_FORMAT_HUFFMAN_SPACE -7 Decompression failed
+trailing hello world
+max output threw RangeError ERR_BUFFER_TOO_LARGE undefined Cannot create a Buffer larger than 1000 bytes
+info hello world BrotliCompress 11
+steps compress stream end 4791 200000
+  decompress stream end 200000 4791
+  stream round trip true
+  small chunks end 70005 70000
+  small chunks round trip true
+  decompress small chunks end 200000 4791
+  decompress small chunks true
+  trailing stream end 11 15
+  cut stream error Error Z_BUF_ERROR -5 unexpected end of file
+  bad stream error Error ERR__ERROR_FORMAT_HUFFMAN_SPACE -7 Decompression failed
+  finish flush end 0 100
+  callback null true
+  callback back null true
+  callback error Error ERR__ERROR_FORMAT_PADDING_2 -15 Decompression failed
+  after flush "first part, "
+  after metadata "first part, second part"
+  flushed stream "first part, second part"
+  after reset "hello world" true
+  handle BrotliEncoder AsyncWrap write,writeSync,close,init,params,reset,constructor function undefined
+  decoder handle BrotliDecoder

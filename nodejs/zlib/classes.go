@@ -483,8 +483,12 @@ func (m *zmod) brotliInit(this, opts js.Value, mode int) error {
 	if err := this.SetValue("_writeState", state); err != nil {
 		return err
 	}
-	if _, err := m.invoke(handle, "init", m.brotliParams, state, m.processCB); err != nil {
+	ok, err := m.invoke(handle, "init", m.brotliParams, state, m.processCB)
+	if err != nil {
 		return err
+	}
+	if !ok.ToBoolean() {
+		return nerrors.Throw(nerrors.NewKind(r, "Error", "ERR_ZLIB_INITIALIZATION_FAILED", "Initialization failed"))
 	}
 	return m.base(this, opts, mode, handle, constant("BROTLI_OPERATION_PROCESS"),
 		constant("BROTLI_OPERATION_FINISH"), constant("BROTLI_OPERATION_FLUSH"))

@@ -123,6 +123,15 @@ func binding(r *js.Runtime) (js.Value, error) {
 	if err := o.Set("Zlib", zlibCtor); err != nil {
 		return js.Value{}, err
 	}
+	for _, name := range []string{"BrotliEncoder", "BrotliDecoder"} {
+		ctor, err := brotliClass(r, name)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := o.Set(name, ctor); err != nil {
+			return js.Value{}, err
+		}
+	}
 	// crc32(data, value): data a string (its UTF-8) or an ArrayBufferView, value the CRC to go on from.
 	err = goutil.SetFunc(r, o, "crc32", func(call js.FunctionCall) (js.Value, error) {
 		var data []byte

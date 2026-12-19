@@ -22,6 +22,10 @@ func TestSteppedWrites(t *testing.T) { nodetest.Check(t, "testdata/stepped_write
 // on the handle is called, and async_hooks' before and after hooks still bracket the callback.
 func TestDirectCalls(t *testing.T) { nodetest.Check(t, "testdata/direct_calls.js", nil) }
 
+// Brotli's encoder and decoder: round trips at every quality and parameter, node's bytes, node
+// decoding the engine's, flushes, metadata, trailing, cut and corrupt input, and the handles.
+func TestBrotli(t *testing.T) { nodetest.Check(t, "testdata/brotli.js", nil) }
+
 // CompressionStream and DecompressionStream: zlib streams behind web stream pairs.
 func TestCompressionStreams(t *testing.T) { nodetest.Check(t, "testdata/compression.js", nil) }
 
