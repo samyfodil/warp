@@ -117,6 +117,14 @@ func sabRegister(s *sabStore) uint32 {
 	return h
 }
 
+// HoldSharedStore takes a reference to the store h for a holder outside every VM (an embedder's
+// message between agents, as V8's shared_ptr<BackingStore> is held), so h resolves until
+// ReleaseSharedStore; false when it no longer resolves.
+func HoldSharedStore(h uint32) bool { return sabAddRef(h) != nil }
+
+// ReleaseSharedStore drops a reference HoldSharedStore took.
+func ReleaseSharedStore(h uint32) { sabRelease(h) }
+
 // sabAddRef takes one more reference to an existing handle, returning its store (nil if the handle no
 // longer resolves — which can only mean it was released while someone still held it).
 func sabAddRef(h uint32) *sabStore {

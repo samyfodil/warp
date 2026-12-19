@@ -1,6 +1,10 @@
 package js
 
-import "github.com/samyfodil/warp/internal/value"
+import (
+	"bytes"
+
+	"github.com/samyfodil/warp/internal/value"
+)
 
 // IsDetachable is V8's ArrayBuffer::IsDetachable: v is an ArrayBuffer the engine may detach.
 func (r *Runtime) IsDetachable(v Value) bool {
@@ -59,4 +63,59 @@ func (r *Runtime) TransferArrayBuffer(ab Value) (Value, error) {
 		return Value{}, err
 	}
 	return r.op(func() (value.Value, error) { return r.vm.TransferArrayBuffer(raw) })
+}
+
+// ArrayBufferContents is the backing store an ArrayBuffer hands on as it is detached (V8's
+// GetBackingStore, then Detach): bytes no runtime holds, which any runtime, on any goroutine, makes
+// a buffer of with NewArrayBufferFrom.
+type ArrayBufferContents struct {
+	data          []byte
+	maxByteLength uint32
+	resizable     bool
+}
+
+// DetachArrayBufferContents detaches the ArrayBuffer ab and returns its contents: its bytes, and its
+// maximum length when it is resizable. An ArrayBuffer the engine may not detach (IsDetachable), or
+// any other value, is a TypeError.
+func (r *Runtime) DetachArrayBufferContents(ab Value) (*ArrayBufferContents, error) {
+	if r.faultErr != nil {
+		return nil, r.faultErr
+	}
+	raw, err := r.raw(ab)
+	if err != nil {
+		return nil, err
+	}
+	if !r.vm.ArrayBufferDetachable(raw) {
+		return nil, r.ThrowTypeError("ArrayBuffer is not detachable")
+	}
+	n, maxLen, resizable, _, _ := r.vm.ArrayBufferInfo(raw)
+	c := &ArrayBufferContents{maxByteLength: maxLen, resizable: resizable}
+	if b, ok := r.vm.BufferBytes(raw); ok {
+		c.data = bytes.Clone(b[:n])
+	}
+	if _, err := r.vm.DetachArrayBuffer(raw); err != nil {
+		return nil, r.convertErr(err)
+	}
+	return c, nil
+}
+
+// NewArrayBufferFrom is an ArrayBuffer of the contents c (V8's ArrayBuffer::New over a backing
+// store): resizable to c's maximum length when the buffer they came from was.
+func (r *Runtime) NewArrayBufferFrom(c *ArrayBufferContents) (Value, error) {
+	if !c.resizable {
+		return r.NewArrayBuffer(c.data)
+	}
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	ab, err := r.alloc(func() (Value, error) {
+		return r.wrapErr(r.vm.NewResizableArrayBuffer(uint32(len(c.data)), c.maxByteLength))
+	})
+	if err != nil {
+		return Value{}, err
+	}
+	if b, ok := r.vm.BufferBytes(ab.val()); ok {
+		copy(b, c.data)
+	}
+	return ab, nil
 }
