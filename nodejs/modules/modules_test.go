@@ -289,3 +289,7 @@ func TestESMLoader(t *testing.T) {
 		return vm.Set("esmLoader", m)
 	})
 }
+
+// The public module: Module with the loaders' functions and the source map API set on it, in
+// node's frames.
+func TestPublicModule(t *testing.T) { nodetest.CheckProcess(t, "testdata/public_module.js", false) }
