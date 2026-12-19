@@ -1075,7 +1075,7 @@ func (vm *VM) getIndexValue(o, k value.Value) (value.Value, error) {
 		return value.Undefined, vm.nullishKeyError(o, k, false)
 	}
 	if vm.isPrivateSymbol(k) {
-		return vm.privateSymGet(o, k), nil
+		return vm.privateSymRead(o, k.Ref(), o)
 	}
 	if !o.IsObjectLike() {
 		if k.IsObjectLike() {
@@ -1217,7 +1217,11 @@ func (vm *VM) setIndexValue(o, k, v value.Value, strict bool) error {
 		return vm.nullishKeyError(o, k, true)
 	}
 	if vm.isPrivateSymbol(k) {
-		return vm.privateSymPut(o, k, v)
+		ok, err := vm.privateSymSet(o, k.Ref(), v, o)
+		if err != nil || ok || !strict {
+			return err
+		}
+		return vm.privateSymSetFailure(o, k.Ref(), o)
 	}
 	if k.IsObjectLike() {
 		p, err := vm.toPrimitiveErr(k, hintString)

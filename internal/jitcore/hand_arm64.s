@@ -9833,10 +9833,10 @@ absent:
 handoff:
 	HANDOFF
 
-// handPrivSymSet: handSetIndex's write of a private symbol, as privateSymPut writes it, to an object:
-// into the box of its own private element, as handSetPrivate stores into one; with none among its first
-// hkPrivScanMax entries and no more than that, handAddPrivate's append. The element is added whatever
-// the object's extensibility, which handAddPrivate refuses by handing off.
+// handPrivSymSet: handSetIndex's write of a private symbol, as privateSymSet writes it, to an object:
+// into the box of its own writable private data element, as handSetPrivate stores into one. Adding
+// one (configurable, whatever the object's extensibility) and a read-only or accessor element hand
+// off.
 TEXT ·handPrivSymSet(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	MOVD (R10), R13
@@ -9844,22 +9844,18 @@ TEXT ·handPrivSymSet(SB), NOSPLIT|NOFRAME, $0-0
 	BNE  handoff
 	MOVWU 8(R11), R4
 	MOVWU 8(R10), R5
-	PROPSCAN(const_hkPropHidden, const_hkPropPrivate, absent)
+	PROPSCAN(const_hkPropHidden, const_hkPropPrivate, handoff)
 found:
 	MOVD const_hkPropValue(R8), R6
 	CMP  $const_hkKindBox, R6
 	BNE  handoff
+	MOVWU 4(R8), R6
+	TST  $const_hkPropWritable, R6
+	BEQ  handoff
 	MOVWU (const_hkPropValue+8)(R8), R13
 	MOVD R12, R11
 	ADD  R13, R1, R14
 	STOREBOX
-absent:
-	MOVWU 8(R10), R5
-	ADD  R5, R1, R3
-	MOVWU const_hkObjCount(R3), R5
-	CMP  $const_hkPrivScanMax, R5
-	BHI  handoff
-	B    ·handAddPrivate(SB)
 
 // handPrivSymHas: handIn's test of a private symbol, as privateSymHas tests it, of an object or
 // function: whether it has an own private element keyed by the symbol, found as handPrivSymGet finds

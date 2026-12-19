@@ -113,6 +113,9 @@ func (vm *VM) targetSet(targetRef, keyRef uint32, v value.Value) (bool, error) {
 // A mid-flight revocation is observable at the caller's next step, e.g. GetFunctionRealm 10.2.5
 // step 3.a, which dereferences [[ProxyHandler]].
 func (vm *VM) proxyGet(targetRef, handlerRef, keyRef uint32, receiver value.Value) (value.Value, error) {
+	if vm.isPrivateSymRef(keyRef) {
+		return value.Undefined, nil
+	}
 	if e := vm.interceptorOf(handlerRef); e != nil {
 		return vm.icGet(e, targetRef, keyRef, receiver)
 	}
@@ -146,6 +149,9 @@ func (vm *VM) proxyGet(targetRef, handlerRef, keyRef uint32, receiver value.Valu
 }
 
 func (vm *VM) proxySet(targetRef, handlerRef, keyRef uint32, v, receiver value.Value) (bool, error) {
+	if vm.isPrivateSymRef(keyRef) {
+		return false, nil
+	}
 	if e := vm.interceptorOf(handlerRef); e != nil {
 		return vm.icSet(e, targetRef, keyRef, v, receiver)
 	}
@@ -197,6 +203,9 @@ func (vm *VM) readOnlyData(holder, eCell uint32, eOff int, flags uint32) (value.
 }
 
 func (vm *VM) proxyHas(targetRef, handlerRef, keyRef uint32) (bool, error) {
+	if vm.isPrivateSymRef(keyRef) {
+		return false, nil
+	}
 	if e := vm.interceptorOf(handlerRef); e != nil {
 		return vm.icHas(e, targetRef, keyRef)
 	}
@@ -228,6 +237,9 @@ func (vm *VM) proxyHas(targetRef, handlerRef, keyRef uint32) (bool, error) {
 }
 
 func (vm *VM) proxyDelete(targetRef, handlerRef, keyRef uint32) (bool, error) {
+	if vm.isPrivateSymRef(keyRef) {
+		return true, nil
+	}
 	if e := vm.interceptorOf(handlerRef); e != nil {
 		return vm.icDelete(e, targetRef, keyRef)
 	}
@@ -695,6 +707,9 @@ func (vm *VM) normalizeDescriptor(d value.Value) (value.Value, error) {
 }
 
 func (vm *VM) proxyGetOwnProperty(targetRef, handlerRef, keyRef uint32) (value.Value, error) {
+	if vm.isPrivateSymRef(keyRef) {
+		return value.Undefined, nil
+	}
 	if e := vm.interceptorOf(handlerRef); e != nil {
 		return vm.icGetOwnProperty(e, targetRef, keyRef)
 	}
@@ -777,6 +792,9 @@ func (vm *VM) proxyDefineOwnProperty(targetRef, handlerRef, keyRef uint32, descO
 // exists to receive it. getTrap still runs exactly once: a getter on the handler's "defineProperty"
 // is observable.
 func (vm *VM) proxyDefineOwnPropertyWith(targetRef, handlerRef, keyRef uint32, descObj value.Value, rec *descFields) (bool, error) {
+	if vm.isPrivateSymRef(keyRef) {
+		return false, nil
+	}
 	if e := vm.interceptorOf(handlerRef); e != nil {
 		return vm.icDefineOwnProperty(e, targetRef, keyRef, descObj, rec)
 	}
