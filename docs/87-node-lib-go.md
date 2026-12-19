@@ -483,9 +483,18 @@ of Next and the plain server on .12, 3 rounds)
   --experimental-wasm-exnref: wazy runs the exnref exception handling (try_table, throw_ref) that
   node 24 ships, and not the legacy opcodes (try, catch, rethrow, delegate) node 23 runs by default,
   which toolchains emitted for wasm exceptions until 2025: a wazy gap.
+  (p) stream/consumers and sys (12-19): consumers' five async functions are agen machines, blob and
+  text a for await (V8's "stream is not async iterable" for a source that is none), arrayBuffer,
+  buffer and json an await of another, ticks as node's. Blob reads take node's ticks: node's reader
+  pulls a blob's entries one at a time with a microtask between pulls (2n-1 for n entries), text()
+  and bytes() are reactions to arrayBuffer's promise, and a slice keeps node's entries (it starts in
+  the entry its start is in, or at the end of, as an empty piece). TextDecoder.decode words a
+  non-BufferSource input by which of node's decodes gets it (decodeUTF8's "list" on the UTF-8 fast
+  path, decodeLatin1's on windows-1252's, the ICU converter's after a stream: true call). sys is
+  util with DEP0025.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
-  domain, http2, inspector, repl, sys, trace_events, wasi, node:test, node:sqlite, node:sea and
-  stream/consumers. Of the modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
+  domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
+  modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
   checkPrime and generatePrime, Certificate, setEngine, setFips and secureHeapUsed; http's WebSocket,
   CloseEvent and MessageEvent (undici's); process.report; v8.takeCoverage and stopCoverage; and the
   deprecated 'multipleResolves' event (DEP0160), which needs V8's promise reject callback events
