@@ -303,7 +303,7 @@ func (loop *EventLoop) pollQueue(p *poller, timeout time.Duration) {
 	ready, woken, err := p.q.wait(p.ready[:0], timeout)
 	if timeout != 0 {
 		loop.sleeping.Store(nil)
-		loop.idleNs += nodehost.Hrtime() - idle
+		loop.idleNs.Add(nodehost.Hrtime() - idle)
 	}
 	p.ready = ready
 	if err != nil && !errors.Is(err, syscall.EINTR) {

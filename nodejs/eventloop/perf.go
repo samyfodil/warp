@@ -154,7 +154,7 @@ func performanceBinding(r *js.Runtime) (js.Value, error) {
 			if loop == nil {
 				return r.ToValue(0)
 			}
-			return r.ToValue(float64(loop.idleNs) / 1e6)
+			return r.ToValue(float64(loop.idleNs.Load()) / 1e6)
 		}},
 		{"markBootstrapComplete", func(js.FunctionCall) (js.Value, error) {
 			if loop != nil {

@@ -105,10 +105,12 @@ type EventLoop struct {
 
 	// performance: the milestones (ns on the hrtime clock, -1 unset) and the arrays node's lib
 	// reads them through; the loop metrics libuv keeps (uv_metrics_idle_time, uv_metrics_info).
+	// idleNs and loopStart, the LOOP_START milestone, are read off the loop too (a worker's parent).
 	marks          [numMilestones]float64
 	milestones     js.Value
 	observerCounts js.Value
-	idleNs         int64
+	idleNs         atomic.Int64
+	loopStart      atomic.Int64
 	loopCount      int64
 	events         int64
 	eventsWaiting  int64
@@ -309,6 +311,33 @@ func WithStdout(w io.Writer) Option {
 
 // Stdout is the writer WithStdout set.
 func (loop *EventLoop) Stdout() io.Writer { return loop.stdout }
+
+// Options make a loop as loop was made, for another environment of its program (a worker's): its
+// registry, its engine's options and its stdout and stderr.
+func (loop *EventLoop) Options() []Option {
+	return []Option{WithRegistry(loop.registry), WithEngineOptions(loop.engineOpts...), WithStdout(loop.stdout), WithStderr(loop.stderr)}
+}
+
+// IdleTime is how long the loop has waited for events (uv_metrics_idle_time). Any goroutine may
+// call it.
+func (loop *EventLoop) IdleTime() time.Duration { return time.Duration(loop.idleNs.Load()) }
+
+// LoopStartTime is when the loop first ran, in hrtime nanoseconds (the LOOP_START milestone), or
+// -1 before it has. Any goroutine may call it.
+func (loop *EventLoop) LoopStartTime() int64 {
+	if t := loop.loopStart.Load(); t > 0 {
+		return t
+	}
+	return -1
+}
+
+// Exit ends the environment from any goroutine, as node's Environment::ExitEnv does for a worker
+// its parent terminates: the JS running on the loop stops with an error no script catches, no other
+// callback runs, and Run returns.
+func (loop *EventLoop) Exit() {
+	loop.vm.Interrupt()
+	loop.StopNoWait()
+}
 
 // Stderr is the writer WithStderr set.
 func (loop *EventLoop) Stderr() io.Writer { return loop.stderr }
@@ -842,6 +871,7 @@ func (loop *EventLoop) run(inBackground bool) {
 	}
 	if loop.marks[milestoneLoopStart] < 0 {
 		loop.mark(milestoneLoopStart)
+		loop.loopStart.Store(int64(loop.marks[milestoneLoopStart]))
 	}
 	loop.updateTime()
 	loop.runPending(true) // the jobs submitted while the loop was stopped (a Go SetTimeout's insert)
@@ -948,7 +978,7 @@ func (loop *EventLoop) poll() {
 			}
 			t.Stop()
 		}
-		loop.idleNs += nodehost.Hrtime() - idle
+		loop.idleNs.Add(nodehost.Hrtime() - idle)
 	}
 	loop.updateTime() // uv__io_poll updates the loop time once the wait returns
 	loop.events += int64(loop.runPending(false))
