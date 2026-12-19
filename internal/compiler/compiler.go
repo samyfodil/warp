@@ -5366,6 +5366,19 @@ func (fc *funcCompiler) superThis() uint16 {
 	return fc.compileExpr(&ast.ThisExpr{})
 }
 
+// superThisFirst is GetThisBinding for a `super.k` reference, whose ops read `this` themselves: where
+// `this` can be in its dead zone (a derived constructor, or an arrow in one) it is checked first, so
+// the throw is at the statement and comes before the value of `super.k = v` runs. V8 loads `this`
+// first everywhere, which takes a pending statement position.
+func (fc *funcCompiler) superThisFirst() {
+	if fc.superCallOK {
+		fc.popTo(fc.superThis())
+		return
+	}
+	fc.noteSuperThis()
+	fc.stmtTaken()
+}
+
 // thisHole is noteHole for the read of thisBinding just emitted: in a derived constructor, or an arrow
 // in one, it holds the hole until super() runs, and the read then throws V8's error for `this`.
 func (fc *funcCompiler) thisHole() {
@@ -7846,6 +7859,7 @@ type assignTargetRef struct {
 	// and keyReg the already-coerced key, so the store goes through OpSuperSetB with `this` as the
 	// receiver. compileSuperRef always materializes the key in a register, computed or not.
 	super bool
+	pos   ast.Pos // a SuperProperty target's property, where its store reports
 }
 
 // isMemberTargetPat reports whether pat is a member-shaped ASSIGNMENT leaf — an ordinary member
@@ -7869,9 +7883,12 @@ func (fc *funcCompiler) evalMemberTargetRef(pat ast.Pat) assignTargetRef {
 	case *ast.SuperMemberPat:
 		// MakeSuperPropertyReference: the GetThisBinding / super-base capture and the key coercion
 		// all happen here, exactly as for `super.k op= v` — so a throwing key or a null super base
-		// aborts before the source value is read.
+		// aborts before the source value is read. V8 evaluates the target at its property, where a
+		// `this` in its dead zone throws.
+		restore := fc.markPoint(p.Pos)
 		rkey, rbase := fc.compileSuperRef(p.Computed, p.Key, p.KeyExpr)
-		return assignTargetRef{obj: rbase, keyReg: rkey, super: true}
+		restore()
+		return assignTargetRef{obj: rbase, keyReg: rkey, super: true, pos: p.Pos}
 	}
 	fc.c.bail("member destructuring target %T", pat)
 	return assignTargetRef{}
@@ -7892,7 +7909,9 @@ func (fc *funcCompiler) evalAssignTargetRef(mp *ast.MemberPat) assignTargetRef {
 func (fc *funcCompiler) storeAssignTargetRef(r assignTargetRef, val uint16) {
 	switch {
 	case r.super:
+		restore := fc.markPoint(r.pos)
 		fc.e.Emit(bytecode.OpSuperSetB, r.obj, r.keyReg, val)
+		restore()
 	case r.computed:
 		fc.e.Emit(bytecode.OpSetIndex, r.obj, r.keyReg, val)
 	default:
@@ -8064,7 +8083,7 @@ func (fc *funcCompiler) compileFuncLit(n *ast.FuncLit, name string) uint16 {
 func (fc *funcCompiler) compileSuperRef(computed bool, key string, keyExpr ast.Expr) (rkey, rbase uint16) {
 	if !computed {
 		// A static name is already a property key, so there is no coercion to order against.
-		fc.noteSuperThis()
+		fc.superThisFirst()
 		rkey = fc.pushTemp()
 		fc.loadName(rkey, key)
 		rbase = fc.pushTemp()
@@ -9504,17 +9523,18 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 	case *ast.SuperMemberExpr:
 		// super.x / super[e] read: look up the key from the super prototype with this = current `this`.
 		r := fc.pushTemp()
-		fc.expressionPos(n.Pos)
 		if n.Computed {
 			// MakeSuperPropertyReference does GetThisBinding() BEFORE evaluating the key — a derived
 			// ctor's `this` in the TDZ throws ReferenceError before `super[expr]`'s key runs.
 			fc.popTo(fc.superThis())
 			rk := fc.compileExpr(n.KeyExpr)
+			fc.expressionPos(n.Pos)
 			fc.e.Emit(bytecode.OpSuperGet, r, rk, 1)
 			fc.popTo(r + 1) // drop the key temp; result stays in r
 			return r
 		}
-		fc.noteSuperThis()
+		fc.superThisFirst()
+		fc.expressionPos(n.Pos)
 		fc.e.Emit(bytecode.OpSuperGet, r, fc.c.propNameConst(n.Key), 0)
 		return r
 
@@ -9526,13 +9546,15 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			fc.popTo(fc.superThis())
 			rk := fc.compileExpr(n.KeyExpr) // base — the key register
 			rv := fc.compileExpr(n.Value)   // base+1
+			fc.expressionPos(n.Pos)
 			fc.e.Emit(bytecode.OpSuperSet, rk, rv, 1)
 			fc.e.Emit(bytecode.OpMov, rk, rv, 0) // collapse v into a single live temp (the expression's value)
 			fc.popTo(rk + 1)
 			return rk
 		}
-		fc.noteSuperThis()
+		fc.superThisFirst()
 		rv := fc.compileExpr(n.Value)
+		fc.expressionPos(n.Pos)
 		fc.e.Emit(bytecode.OpSuperSet, fc.c.propNameConst(n.Key), rv, 0)
 		return rv
 
@@ -9563,6 +9585,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			if rv := fc.compileExpr(n.Value); rv != rcur {
 				fc.c.bail("logical super compound assign operand register mismatch")
 			}
+			fc.expressionPos(n.Pos)
 			fc.e.Emit(bytecode.OpSuperSetB, rbase, rkey, rcur)
 			fc.e.PatchTarget(j, fc.here())
 		} else {
@@ -9573,6 +9596,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			rv := fc.compileExpr(n.Value)
 			fc.e.Emit(op, rcur, rcur, rv) // rcur = current OP v
 			fc.popTo(rcur + 1)            // drop v; the result stays in rcur
+			fc.expressionPos(n.Pos)
 			fc.e.Emit(bytecode.OpSuperSetB, rbase, rkey, rcur)
 		}
 		fc.e.Emit(bytecode.OpMov, rkey, rcur, 0) // collapse: result → the reference's lowest temp
@@ -9592,6 +9616,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		fc.e.Emit(bytecode.OpToNumeric, rold, rold, 0) // numeric old value (postfix result; BigInt preserved)
 		rnew := fc.pushTemp()
 		fc.e.Emit(bytecode.OpInc, rnew, rold, incC) // new = old ± 1, typed
+		fc.expressionPos(n.Pos)
 		fc.e.Emit(bytecode.OpSuperSetB, rbase, rkey, rnew)
 		result := rnew
 		if !n.Prefix {
@@ -9752,6 +9777,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			if rv := fc.compileExpr(n.Value); rv != rcur {
 				fc.c.bail("logical private compound assign operand register mismatch")
 			}
+			fc.expressionPos(n.NamePos)
 			fc.e.Emit(setOp, robj, key, rcur)
 			fc.e.PatchTarget(j, fc.here())
 		} else {
@@ -9762,6 +9788,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			rv := fc.compileExpr(n.Value)
 			fc.e.Emit(op, rcur, rcur, rv)
 			fc.popTo(rcur + 1)
+			fc.expressionPos(n.NamePos)
 			fc.e.Emit(setOp, robj, key, rcur)
 		}
 		fc.e.Emit(bytecode.OpMov, robj, rcur, 0) // collapse: result → the object's register
@@ -9889,6 +9916,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			fc.e.Emit(bytecode.OpToNumeric, rold, rold, 0) // numeric old value (postfix result; BigInt preserved)
 			rnew := fc.pushTemp()                          // robj+3
 			fc.e.Emit(bytecode.OpInc, rnew, rold, incC)    // new = old ± 1, typed
+			fc.expressionPos(n.Pos)
 			fc.e.Emit(setOp, robj, key, rnew)
 			result := rnew
 			if !n.Prefix {
@@ -9926,6 +9954,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			fc.e.Emit(bytecode.OpToNumeric, rold, rold, 0) // numeric old value (postfix result; BigInt preserved)
 			rnew := fc.pushTemp()
 			fc.e.Emit(bytecode.OpInc, rnew, rold, incC) // new = old ± 1, typed
+			fc.expressionPos(n.Pos)
 			if m.Computed {
 				fc.e.Emit(bytecode.OpSetIndex, robj, rkey, rnew)
 			} else {

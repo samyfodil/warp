@@ -114,6 +114,7 @@ type SuperMemberPat struct {
 	KeyExpr  Expr
 	Computed bool
 	SuperPos Pos // the super keyword's
+	Pos      Pos // the property's: where the store reports
 }
 
 // PatEl is one element of an array pattern. Pat is nil for an elision hole; Default is the
@@ -428,6 +429,9 @@ type UpdateExpr struct {
 	Target     *MemberExpr        // member target (`obj.x++`, `a[i]--`); nil otherwise
 	PrivTarget *PrivateMemberExpr // private member target (`this.#y++`); nil otherwise
 	NamePos    Pos                // where Name is
+	// Pos is V8's CountOperation position, where the store reports: a postfix operator's, and the
+	// last token of a prefix one's operand.
+	Pos Pos
 }
 
 // ForStmt is `for (Init; Test; Update) Body`. Init is a VarDecl or ExprStmt (or nil);
@@ -648,6 +652,7 @@ type SuperMemberAssign struct {
 	Computed bool
 	SuperPos Pos // the super keyword's
 	Value    Expr
+	Pos      Pos // the '=''s: where the store reports
 }
 
 // SuperMemberCompound is `super.Key op= Value` / `super[KeyExpr] op= Value`, including the logical
@@ -663,6 +668,7 @@ type SuperMemberCompound struct {
 	Op       string // the underlying binary operator ("+", "&&", …)
 	Logical  bool   // ||= / &&= / ??=: short-circuits, and then stores nothing
 	Value    Expr
+	Pos      Pos // the operator's: where the store reports
 }
 
 // SuperMemberUpdate is `super.Key++` / `--super[KeyExpr]` — the same one-Reference rule as
@@ -674,6 +680,7 @@ type SuperMemberUpdate struct {
 	SuperPos Pos    // the super keyword's
 	Op       string // "++" or "--"
 	Prefix   bool
+	Pos      Pos // as UpdateExpr's
 }
 
 // ClassField is a class field declaration (`x = 1`, `static y`, `[k] = v`, `#p = 1`). Init is nil
@@ -744,6 +751,7 @@ type PrivateMemberAssign struct {
 	Logical bool
 	Pos     Pos // where a failed access points: a plain assignment's `=`, a compound one's `.`
 	DotPos  Pos // the `.`, where V8 reports a name no enclosing class declares
+	NamePos Pos // the private name: where a compound one's store reports
 }
 
 // PrivateFieldInit is a COMPILER-SYNTHESIZED node (never produced by the parser): it installs a

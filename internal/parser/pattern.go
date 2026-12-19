@@ -147,7 +147,7 @@ func exprAsAssignPatLeaf(e ast.Expr) (ast.Pat, bool) {
 	case *ast.PrivateMemberExpr:
 		return &ast.PrivateMemberPat{Obj: t.Obj, Name: t.Name, DotPos: t.DotPos}, true
 	case *ast.SuperMemberExpr:
-		return &ast.SuperMemberPat{Key: t.Key, KeyExpr: t.KeyExpr, Computed: t.Computed, SuperPos: t.SuperPos}, true
+		return &ast.SuperMemberPat{Key: t.Key, KeyExpr: t.KeyExpr, Computed: t.Computed, SuperPos: t.SuperPos, Pos: t.Pos}, true
 	}
 	return nil, false
 }

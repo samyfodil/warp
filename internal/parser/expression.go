@@ -479,7 +479,7 @@ func (self *_parser) validUpdateTarget(start, end file.Idx, operand ast.Expr, pr
 
 // updateExprFor's default is unreachable: validUpdateTarget already rejected other shapes; it exists
 // because the operand is an interface the compiler cannot check for exhaustiveness.
-func updateExprFor(op string, prefix bool, operand ast.Expr) ast.Expr {
+func updateExprFor(op string, prefix bool, operand ast.Expr, pos ast.Pos) ast.Expr {
 	switch t := operand.(type) {
 	case *ast.CallExpr:
 		if prefix {
@@ -487,13 +487,13 @@ func updateExprFor(op string, prefix bool, operand ast.Expr) ast.Expr {
 		}
 		return callTarget(t, "Invalid left-hand side expression in postfix operation", nil)
 	case *ast.Ident:
-		return &ast.UpdateExpr{Op: op, Prefix: prefix, Name: t.Name, NamePos: t.Pos}
+		return &ast.UpdateExpr{Op: op, Prefix: prefix, Name: t.Name, NamePos: t.Pos, Pos: pos}
 	case *ast.MemberExpr:
-		return &ast.UpdateExpr{Op: op, Prefix: prefix, Target: t}
+		return &ast.UpdateExpr{Op: op, Prefix: prefix, Target: t, Pos: pos}
 	case *ast.PrivateMemberExpr:
-		return &ast.UpdateExpr{Op: op, Prefix: prefix, PrivTarget: t}
+		return &ast.UpdateExpr{Op: op, Prefix: prefix, PrivTarget: t, Pos: pos}
 	case *ast.SuperMemberExpr:
-		return &ast.SuperMemberUpdate{Key: t.Key, KeyExpr: t.KeyExpr, Computed: t.Computed, Op: op, Prefix: prefix, SuperPos: t.SuperPos}
+		return &ast.SuperMemberUpdate{Key: t.Key, KeyExpr: t.KeyExpr, Computed: t.Computed, Op: op, Prefix: prefix, SuperPos: t.SuperPos, Pos: pos}
 	}
 	return &ast.InvalidExpr{}
 }
@@ -508,7 +508,7 @@ func (self *_parser) parseUpdateExpression() ast.Expr {
 		if !self.validUpdateTarget(start, self.prevEnd, operand, true) {
 			return &ast.InvalidExpr{}
 		}
-		return updateExprFor(tkn.String(), true, operand)
+		return updateExprFor(tkn.String(), true, operand, ast.Pos(self.prevIdx))
 	default:
 		start := self.idx
 		operand := self.parseLeftHandSideExpressionAllowCall()
@@ -516,12 +516,12 @@ func (self *_parser) parseUpdateExpression() ast.Expr {
 			if self.implicitSemicolon {
 				return operand
 			}
-			tkn, end := self.token, self.prevEnd
+			tkn, end, at := self.token, self.prevEnd, self.idx
 			self.next()
 			if !self.validUpdateTarget(start, end, operand, false) {
 				return &ast.InvalidExpr{}
 			}
-			return updateExprFor(tkn.String(), false, operand)
+			return updateExprFor(tkn.String(), false, operand, ast.Pos(at))
 		}
 		return operand
 	}
@@ -945,7 +945,7 @@ func (self *_parser) parseAssignment(inState bool) ast.Expr {
 				return &ast.MemberAssignExpr{Obj: l.Obj, Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Value: val, Pos: ast.Pos(idx)}
 			case *ast.SuperMemberExpr:
 				val := self.parseAssignedValue()
-				return &ast.SuperMemberAssign{Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Value: val, SuperPos: l.SuperPos}
+				return &ast.SuperMemberAssign{Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Value: val, SuperPos: l.SuperPos, Pos: ast.Pos(idx)}
 			case *ast.PrivateMemberExpr:
 				val := self.parseAssignedValue()
 				return &ast.PrivateMemberAssign{Obj: l.Obj, Name: l.Name, Value: val, Pos: ast.Pos(idx), DotPos: l.DotPos}
@@ -986,9 +986,9 @@ func (self *_parser) parseAssignment(inState bool) ast.Expr {
 		case *ast.MemberExpr:
 			return &ast.CompoundMemberAssign{Obj: l.Obj, Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Op: op, Logical: logical, Value: rhs, Pos: ast.Pos(idx)}
 		case *ast.SuperMemberExpr:
-			return &ast.SuperMemberCompound{Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Op: op, Logical: logical, Value: rhs, SuperPos: l.SuperPos}
+			return &ast.SuperMemberCompound{Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Op: op, Logical: logical, Value: rhs, SuperPos: l.SuperPos, Pos: ast.Pos(idx)}
 		case *ast.PrivateMemberExpr:
-			return &ast.PrivateMemberAssign{Obj: l.Obj, Name: l.Name, Op: op, Logical: logical, Value: rhs, Pos: l.DotPos, DotPos: l.DotPos}
+			return &ast.PrivateMemberAssign{Obj: l.Obj, Name: l.Name, Op: op, Logical: logical, Value: rhs, Pos: l.DotPos, DotPos: l.DotPos, NamePos: l.Pos}
 		case *ast.CallExpr:
 			if !l.Optional && !logical {
 				return callTarget(l, errAssignTarget, rhs)
