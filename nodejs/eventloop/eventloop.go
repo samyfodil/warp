@@ -1314,9 +1314,9 @@ func (loop *EventLoop) deliverRejections() error {
 // when there are ticks or rejections to report, processTicksAndRejections.
 func (loop *EventLoop) checkpoint() error { return loop.checkpointIn(false) }
 
-// runNextTicks is the checkpoint as JS calls it, in a frame of node's runNextTicks.
-func (loop *EventLoop) runNextTicks() error {
-	return loop.vm.InFrame(loop.nextTicksSites[0], js.Value{}, func() error { return loop.checkpointIn(true) })
+// runNextTicks is the checkpoint as JS calls it, in a frame of node's runNextTicks called on this.
+func (loop *EventLoop) runNextTicks(this js.Value) error {
+	return loop.vm.InFrame(loop.nextTicksSites[0], this, func() error { return loop.checkpointIn(true) })
 }
 
 // checkpointIn is checkpoint, inRunNextTicks when the newest host frame is runNextTicks's.

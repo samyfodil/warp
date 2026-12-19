@@ -187,3 +187,15 @@ func TestDiagnosticsChannelUntraced(t *testing.T) {
 // Atomics.waitAsync on node's loop: settled by a task in the poll phase, a notify from the same
 // thread's too; a timeout's delayed task; and outstanding waits that keep no process alive.
 func TestWaitAsync(t *testing.T) { nodetest.Check(t, "testdata/waitasync.js", nil) }
+
+// internal/process/task_queues: setupTaskQueue's nextTick and runNextTicks, queueMicrotask, and the
+// frames of a tick runNextTicks runs, against node with --expose-internals.
+func TestTaskQueues(t *testing.T) {
+	nodetest.Check(t, "testdata/task_queues.js", func(r *js.Runtime) error {
+		m, err := builtin.Require(r, "internal/process/task_queues")
+		if err != nil {
+			return err
+		}
+		return r.Set("taskQueues", m)
+	})
+}
