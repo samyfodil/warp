@@ -142,8 +142,8 @@ type EventLoop struct {
 
 	process            js.Value // the process object (AttachProcess)
 	rejections         rejections
-	handleWraps        []*resource
-	reqWraps           []*resource
+	handleWraps        resources
+	reqWraps           resources
 	signals            [maxSignal + 1][]*signalWrap // the started Signal handles, by signal
 	signalCount        [maxSignal + 1]atomic.Int32  // how many, read off the loop (HasSignalHandler)
 	captureFn          js.Value                     // process.setUncaughtExceptionCaptureCallback's
