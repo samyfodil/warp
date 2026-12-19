@@ -39,6 +39,7 @@ import (
 	_ "github.com/samyfodil/warp/nodejs/tls"
 	_ "github.com/samyfodil/warp/nodejs/util"
 	_ "github.com/samyfodil/warp/nodejs/v8"
+	_ "github.com/samyfodil/warp/nodejs/vm"
 	_ "github.com/samyfodil/warp/nodejs/webstreams"
 	_ "github.com/samyfodil/warp/nodejs/zlib"
 )
