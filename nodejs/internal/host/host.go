@@ -39,9 +39,17 @@ type State struct {
 	// CompileCache keeps the units of the user's modules once module.enableCompileCache (or
 	// NODE_COMPILE_CACHE) enabled it; node's own modules stay in the runtime's.
 	CompileCache *js.CompileCache
-	mu           sync.Mutex
-	fds          map[int]*FD
-	cwd          string
+	p            *process
+	fdOwner      *State // whose CloseAll closes what this runtime opens: itself, when nil
+	tracks       bool   // a thread's that closes what it opened (Thread)
+}
+
+// process is what the runtimes of one process's threads (a worker's and its parent's) share: the
+// descriptor table and the working directory.
+type process struct {
+	mu  sync.Mutex
+	fds map[int]*FD
+	cwd string
 }
 
 // FD is an open descriptor: the host's file, whether it was opened O_APPEND (a positioned write
@@ -51,9 +59,29 @@ type FD struct {
 	File      hostos.File
 	Append    bool
 	Inherited bool
+	owner     *State // whose CloseAll closes it
 }
 
 type stateKey struct{}
+
+// Thread is the engine option that gives a runtime of another of s's process's threads (a
+// worker's), over host h, its state: s's descriptors and working directory. With track, or when s
+// tracks its own, the descriptors it opens are its own, closed when it is (node's
+// trackUnmanagedFds); else they stay open for s's runtime to close.
+func (s *State) Thread(h *hostos.Host, track bool) js.Option {
+	t := &State{Host: h, p: s.p, tracks: track || s.tracks}
+	if !t.tracks {
+		t.fdOwner = s.owner()
+	}
+	return js.WithData(stateKey{}, t)
+}
+
+func (s *State) owner() *State {
+	if s.fdOwner != nil {
+		return s.fdOwner
+	}
+	return s
+}
 
 // Of is r's state, made at first use. Descriptors 0, 1 and 2 are the embedding process's standard
 // streams, and those the host inherited (hostos.Inheritor) keep their numbers; the program's other
@@ -63,14 +91,14 @@ func Of(r *js.Runtime) *State {
 	if s, ok := r.Data(stateKey{}).(*State); ok {
 		return s
 	}
-	s := &State{Host: r.Host(), fds: map[int]*FD{
+	s := &State{Host: r.Host(), p: &process{fds: map[int]*FD{
 		0: {File: os.Stdin, Inherited: true},
 		1: {File: os.Stdout, Inherited: true},
 		2: {File: os.Stderr, Inherited: true},
-	}}
+	}}}
 	if in, ok := s.Host.Proc.(hostos.Inheritor); ok {
 		for _, d := range in.Inherited() {
-			s.fds[d.Fd] = &FD{File: d.File, Append: d.Append, Inherited: true}
+			s.p.fds[d.Fd] = &FD{File: d.File, Append: d.Append, Inherited: true}
 		}
 	}
 	r.SetData(stateKey{}, s)
@@ -79,16 +107,16 @@ func Of(r *js.Runtime) *State {
 
 // Cwd is the working directory: the host process's at first, then what Chdir set.
 func (s *State) Cwd() (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.cwd == "" {
+	s.p.mu.Lock()
+	defer s.p.mu.Unlock()
+	if s.p.cwd == "" {
 		wd, err := s.Host.Proc.Getwd()
 		if err != nil {
 			return "", err
 		}
-		s.cwd = wd
+		s.p.cwd = wd
 	}
-	return s.cwd, nil
+	return s.p.cwd, nil
 }
 
 // Chdir makes dir, which must be a directory on the host, the working directory.
@@ -104,9 +132,9 @@ func (s *State) Chdir(dir string) error {
 	if !fi.IsDir() {
 		return hostos.ErrNotDir
 	}
-	s.mu.Lock()
-	s.cwd = p
-	s.mu.Unlock()
+	s.p.mu.Lock()
+	s.p.cwd = p
+	s.p.mu.Unlock()
 	return nil
 }
 
@@ -185,21 +213,21 @@ func (s *State) Open(path string, flags int, perm os.FileMode) (int, error) {
 
 // Install gives host file f the lowest free descriptor.
 func (s *State) Install(f hostos.File, append bool) int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.p.mu.Lock()
+	defer s.p.mu.Unlock()
 	fd := 0
-	for s.fds[fd] != nil {
+	for s.p.fds[fd] != nil {
 		fd++
 	}
-	s.fds[fd] = &FD{File: f, Append: append}
+	s.p.fds[fd] = &FD{File: f, Append: append, owner: s.owner()}
 	return fd
 }
 
 // Get is descriptor fd; EBADF when it is not open.
 func (s *State) Get(fd int) (*FD, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if d := s.fds[fd]; d != nil {
+	s.p.mu.Lock()
+	defer s.p.mu.Unlock()
+	if d := s.p.fds[fd]; d != nil {
 		return d, nil
 	}
 	return nil, syscall.EBADF
@@ -207,28 +235,29 @@ func (s *State) Get(fd int) (*FD, error) {
 
 // Close closes descriptor fd.
 func (s *State) Close(fd int) error {
-	s.mu.Lock()
-	d := s.fds[fd]
-	delete(s.fds, fd)
-	s.mu.Unlock()
+	s.p.mu.Lock()
+	d := s.p.fds[fd]
+	delete(s.p.fds, fd)
+	s.p.mu.Unlock()
 	if d == nil {
 		return syscall.EBADF
 	}
 	return d.File.Close()
 }
 
-// CloseAll closes every descriptor the program opened, as its process's exit closes them; the
-// embedding process's (the standard streams, the inherited) stay open.
+// CloseAll closes every descriptor this runtime opened, as its process's exit closes them, or a
+// worker's exit those it opened (node's trackUnmanagedFds); the embedding process's (the standard
+// streams, the inherited) stay open.
 func (s *State) CloseAll() {
 	var open []hostos.File
-	s.mu.Lock()
-	for fd, d := range s.fds {
-		if !d.Inherited {
+	s.p.mu.Lock()
+	for fd, d := range s.p.fds {
+		if d.owner == s {
 			open = append(open, d.File)
-			delete(s.fds, fd)
+			delete(s.p.fds, fd)
 		}
 	}
-	s.mu.Unlock()
+	s.p.mu.Unlock()
 	for _, f := range open {
 		f.Close()
 	}
