@@ -45,6 +45,18 @@ t('hasRef on object', () => MessagePort.prototype.hasRef.call({}));
 t('hasRef on port proto', () => MessagePort.prototype.hasRef());
 t('close on object', () => MessagePort.prototype.close.call({}));
 t('new MessagePort', () => new MessagePort());
+{
+  // A port whose oninit throws fails the channel: the error, not a channel without ports.
+  const unref = MessagePort.prototype.unref;
+  let calls = 0;
+  MessagePort.prototype.unref = function () {
+    if (++calls === 2) throw new Error('second port');
+    return unref.call(this);
+  };
+  t('second port fails', () => new MessageChannel());
+  MessagePort.prototype.unref = unref;
+  print('unref calls', calls);
+}
 
 port2.postMessage({ a: 1 });
 port2.postMessage('two');
@@ -74,6 +86,20 @@ t('unref on object', () => bc.unref.call({}));
 t('close on object', () => bc.close.call({}));
 t('inspect on object', () => bc[util.inspect.custom].call({}));
 print('ref returns', bc.ref() === bc, bc.unref() === bc);
+// Frames over receivers of the class's prototype and primitives: a getter and a symbol method are
+// named bare, MessagePort's assigned functions by their inferred names.
+const fakeBC = Object.create(BroadcastChannel.prototype);
+t('fake name', () => fakeBC.name);
+t('fake inspect', () => fakeBC[util.inspect.custom](1, {}));
+t('fake postMessage', () => fakeBC.postMessage(1));
+t('fake close', () => fakeBC.close());
+t('ref on number', () => BroadcastChannel.prototype.ref.call(5));
+const fakePort = Object.create(MessagePort.prototype);
+t('fake hasRef', () => fakePort.hasRef());
+t('fake port close', () => fakePort.close());
+t('hasRef on undefined', () => MessagePort.prototype.hasRef.call(undefined));
+print('inspect fake port', util.inspect(fakePort, { depth: 0 }) === util.inspect(fakePort, { customInspect: false, depth: 0 }));
+print('inspect depth', util.inspect(bc, { depth: 0 }), util.inspect([[bc]], { depth: 1 }));
 const bc2 = new BroadcastChannel('io-chan');
 print('receive bc', JSON.stringify(receiveMessageOnPort(bc2)));
 bc.close();
@@ -125,6 +151,7 @@ w.on('exit', (code) => {
     bc3.close();
     print('events', events.join('\n  '));
     print('order', order.join(', '));
+    print('closed port', util.inspect(c.port1).split('\n').slice(1, 3).map((l) => l.trim()).join(' '));
     print('worker exit', code, JSON.stringify(out), JSON.stringify(err), w.stdout.constructor.name, w.stdin.constructor.name);
   }, 20);
 });

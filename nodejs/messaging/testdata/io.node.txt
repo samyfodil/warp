@@ -42,6 +42,8 @@ hasRef on object TypeError undefined Illegal invocation | at MessagePort.hasRef 
 hasRef on port proto TypeError undefined Illegal invocation | at MessagePort.hasRef (node:internal/worker/io:125:12)
 close on object TypeError undefined Illegal invocation | at MessagePort.close (node:internal/worker/io:185:3)
 new MessagePort TypeError ERR_CONSTRUCT_CALL_INVALID Constructor cannot be called | 
+second port fails Error undefined second port | at setupPortReferencing (node:internal/worker/io:215:8) | at MessagePort.oninit (node:internal/worker/io:150:3)
+unref calls 2
 receive {"message":{"a":1}} {"message":"two"} undefined
 receive non-port TypeError ERR_INVALID_ARG_TYPE The "port" argument must be a MessagePort instance | at receiveMessageOnPort (node:internal/worker/io:342:19)
 receive nothing TypeError ERR_INVALID_ARG_TYPE The "port" argument must be a MessagePort instance | at receiveMessageOnPort (node:internal/worker/io:342:19)
@@ -59,6 +61,16 @@ unref on object TypeError ERR_INVALID_THIS Value of "this" must be of type Broad
 close on object TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at Object.close (node:internal/worker/io:404:13)
 inspect on object TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at [nodejs.util.inspect.custom] (node:internal/worker/io:375:13)
 ref returns true true
+fake name TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at get name (node:internal/worker/io:395:13)
+fake inspect TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at [nodejs.util.inspect.custom] (node:internal/worker/io:375:13)
+fake postMessage TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at BroadcastChannel.postMessage (node:internal/worker/io:422:13)
+fake close TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at BroadcastChannel.close (node:internal/worker/io:404:13)
+ref on number TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at Number.ref (node:internal/worker/io:440:13)
+fake hasRef TypeError undefined Illegal invocation | at MessagePort.hasRef (node:internal/worker/io:125:12)
+fake port close TypeError undefined Illegal invocation | at MessagePort.close (node:internal/worker/io:185:3)
+hasRef on undefined TypeError undefined Illegal invocation | at MessagePort.hasRef (node:internal/worker/io:125:12)
+inspect fake port true
+inspect depth BroadcastChannel [Object] [ [ BroadcastChannel ] ]
 receive bc undefined
 closed BroadcastChannel { name: 'io-chan', active: false } true
 postMessage closed InvalidStateError 11 BroadcastChannel is closed. | at new DOMException (node:internal/per_context/domexception:53:5) | at BroadcastChannel.postMessage (node:internal/worker/io:426:13)
@@ -69,4 +81,5 @@ events MessageEvent message "with port" 1 true
   close event 1
   stdin to worker
 order port1 close, port1 cb, port1 cb again, port2 close
+closed port active: false, [Symbol(kEvents)]: SafeMap(3) [Map] {
 worker exit 0 "out ReadableWorkerStdio:Readable WritableWorkerStdio:Writable WritableWorkerStdio:Writable\n" "err\n" ReadableWorkerStdio WritableWorkerStdio

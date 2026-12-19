@@ -492,6 +492,17 @@ of Next and the plain server on .12, 3 rounds)
   non-BufferSource input by which of node's decodes gets it (decodeUTF8's "list" on the UTF-8 fast
   path, decodeLatin1's on windows-1252's, the ICU converter's after a stream: true call). sys is
   util with DEP0025.
+  (q) internal/worker/io (12-19): MessagePort over NodeEventTarget (ref, unref, hasRef, close with a
+  callback, its message events, inspect), setupPortReferencing's four listener closures, the worker
+  stdio streams, receiveMessageOnPort, BroadcastChannel and markAsUncloneable run in node's frames:
+  an assigned function is named by its inferred name for any receiver ("MessagePort.hasRef"), a
+  getter or a symbol method bare. Ported with it: a port whose oninit throws closes and fails its
+  MessageChannel (it was a channel without ports, its handle keeping the loop alive), a closed
+  port's handle methods do nothing (node's detached wrap), the loop's handle and request wraps are
+  a linked list as node's ListHead (forgetting one copied the whole list: 3.7 GB of Go allocation
+  for 80k channels), and a FunctionTemplate's constructors make their prototype when first
+  observed, as V8 and warp's JS functions do (368 to 144 bytes a closure). A channel is 6.7 KB of
+  arena, node's 2.5 KB; 80k channels made and closed take 15 s, node 4 s.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,

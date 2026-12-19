@@ -1,6 +1,7 @@
 // Package messaging is node's internalBinding('messaging') (src/node_messaging.cc): structuredClone,
-// MessageChannel and MessagePort, and BroadcastChannel's ports, with node's own
-// lib/internal/worker/io.js and js_transferable.js over them. A message is V8's serialization of the
+// MessageChannel and MessagePort, and BroadcastChannel's ports, with ports of node's
+// lib/internal/worker/io.js and js_transferable.js over them (io.go, transferable.go), and
+// lib/internal/worker.js, still node's JS. A message is V8's serialization of the
 // value with node's delegate: a host object is written as its index in the message's transferables
 // (a MessagePort, a binding object that clones, or a JS object marked transferable or cloneable,
 // whose [kTransfer]/[kClone] data follows the value), transferred ArrayBuffers are detached into
@@ -194,6 +195,7 @@ type port struct {
 	data      *portData
 	receiving bool
 	closing   bool
+	closed    bool // the close callback has run: the wrap is detached, its methods do nothing
 	triggered atomic.Bool
 }
 
@@ -392,12 +394,15 @@ func (p *port) close(cb js.Value) error {
 		obj := p.wrap.Object()
 		fn, err := obj.GetKey(b.onclose)
 		if err != nil {
+			p.closed = true
 			return err
 		}
 		if fn.IsFunction() {
-			if _, err := b.loop.MakeCallback(p.wrap, obj, fn); err != nil {
-				return err
-			}
+			_, err = b.loop.MakeCallback(p.wrap, obj, fn)
+		}
+		p.closed = true
+		if err != nil {
+			return err
 		}
 		p.wrap.MakeWeak()
 		return b.loop.EmitDestroy(p.wrap.ID)
@@ -431,10 +436,12 @@ func (b *state) newPort(data *portData) (*port, error) {
 	p.data = data
 	data.own(p)
 	obj, err := b.r.NewHostObject(b.proto, p)
-	if err != nil {
-		return nil, err
+	if err == nil {
+		p.wrap, err = b.loop.NewAsyncWrap(obj, eventloop.Provider("MESSAGEPORT"))
 	}
-	if p.wrap, err = b.loop.NewAsyncWrap(obj, eventloop.Provider("MESSAGEPORT")); err != nil {
+	if err != nil {
+		p.handle.Close()
+		data.own(nil)
 		return nil, err
 	}
 	p.untrack = b.loop.TrackHandleWrap(p.wrap, p.handle.HasRef)
@@ -445,13 +452,15 @@ func (b *state) newPort(data *portData) (*port, error) {
 		p.disentangle()
 	})
 	init, err := obj.GetKey(b.oninit)
-	if err != nil {
-		return nil, err
+	if err == nil && init.IsFunction() {
+		_, err = b.r.Call(init, obj)
 	}
-	if init.IsFunction() {
-		if _, err := b.r.Call(init, obj); err != nil {
-			return nil, err
+	if err != nil {
+		// A port whose construction failed closes, as MessagePort's constructor does.
+		if cerr := p.close(js.Value{}); cerr != nil {
+			return nil, cerr
 		}
+		return nil, err
 	}
 	if data.queued() > 0 {
 		p.trigger()
@@ -1257,7 +1266,10 @@ func binding(r *js.Runtime) (js.Value, error) {
 		}
 		p2, err := b.newPort(nil)
 		if err != nil {
-			return undef, p1.close(undef)
+			if cerr := p1.close(undef); cerr != nil {
+				return undef, cerr
+			}
+			return undef, err
 		}
 		g := &siblingGroup{}
 		g.entangle(p1.data)
@@ -1300,11 +1312,15 @@ func binding(r *js.Runtime) (js.Value, error) {
 		{"getAsyncId", func(p *port, _ js.FunctionCall) (js.Value, error) { return r.ToValue(p.wrap.ID) }},
 	}
 	illegal := func() error { return nerrors.Throw(r.NewError("TypeError", "Illegal invocation")) }
+	// A method of a closed port's detached wrap returns undefined, as ASSIGN_OR_RETURN_UNWRAP does.
 	method := func(fn func(p *port, call js.FunctionCall) (js.Value, error)) js.Func {
 		return func(call js.FunctionCall) (js.Value, error) {
 			p := b.portOf(call.This)
 			if p == nil {
 				return undef, illegal()
+			}
+			if p.closed {
+				return undef, nil
 			}
 			return fn(p, call)
 		}
