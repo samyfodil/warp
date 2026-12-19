@@ -313,11 +313,16 @@ async function callbacks() {
     };
     P.doWrite.call(o, 'req', ['a', 'b']);
   }
+  let twoDone;
+  const two = new Promise((resolve) => { twoDone = resolve; });
   {
     const o = {
       ...base(),
       stream: { cork() {}, uncork() {}, write(b, cb) { setTimeout(cb, 1); } },
-      finishWrite(h, c) { results.push(`two ${h} ${c}`); },
+      finishWrite(h, c) {
+        results.push(`two ${h} ${c}`);
+        twoDone();
+      },
     };
     P.doWrite.call(o, 'req', ['a', 'b']);
   }
@@ -327,6 +332,7 @@ async function callbacks() {
     finishWrite(h, code) { throw new Error(`finishWrite ${h} ${code}`); },
   }, 'req', ['a']);
   await settle();
+  await two;
   print('done', results);
   {
     const o = {
