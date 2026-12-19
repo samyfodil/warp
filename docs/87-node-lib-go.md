@@ -463,5 +463,32 @@ of Next and the plain server on .12, 3 rounds)
   internals: a patched StringDecoder export, RegExp.prototype[Symbol.replace] on Windows's CRLF
   normalization, ArraySpeciesCreate on getCalls' internal slice, and ToString of a non-string file
   name, which runs once where node's runs twice.
+  (n) Export shapes (12-19): every function the public modules export is shaped as node's: a
+  function declaration is constructible and owns a prototype; an arrow function, an async function,
+  a method and a binding's function do neither, and node's arrows have no name (crypto's getCiphers,
+  getCurves, getHashes, the RSA functions, timingSafeEqual). 80 Go functions had been made as methods
+  (crypto's, zlib's, net's, diagnostics_channel's, process.finalization's and others); crypto.sign and
+  verify are named signOneShot and verifyOneShot; crypto.Hash and Hmac are deprecate's wrappers
+  (DEP0179, DEP0181); Blob's and the stream readers' prototypes have node's order; stdout and stderr
+  share one dummyDestroy. Fixture export_shapes (node-recorded on Linux, macOS and Windows) checks the
+  exports of every module warp has, skipping only what it lacks. Warp's AsyncLocalStorage is the async
+  context frame one (node 24's default), whose prototype lacks the async_hooks one's _enable and
+  _propagate.
+  (o) WebAssembly (12-19): the namespace is node 23's whole: Tag, JSTag and Exception join it, on
+  wazy's exception handling. A JS exception entering wasm is an exception of the JS tag carrying the
+  value as an externref (a WebAssembly.Exception enters as its own), which catch_all and catch of
+  JSTag catch; one leaving wasm throws the value it carries, or the WebAssembly.Exception of a wasm
+  one, the same object each time it leaves (kept weakly). Its constructors are API functions
+  (arguments and caller), and Module's statics have V8's order. Fixture exceptions is recorded with
+  --experimental-wasm-exnref: wazy runs the exnref exception handling (try_table, throw_ref) that
+  node 24 ships, and not the legacy opcodes (try, catch, rethrow, delegate) node 23 runs by default,
+  which toolchains emitted for wasm exceptions until 2025: a wazy gap.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
-  domain, http2, inspector, repl, sys, trace_events, wasi, node:test, node:sqlite and node:sea.
+  domain, http2, inspector, repl, sys, trace_events, wasi, node:test, node:sqlite, node:sea and
+  stream/consumers. Of the modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
+  checkPrime and generatePrime, Certificate, setEngine, setFips and secureHeapUsed; http's WebSocket,
+  CloseEvent and MessageEvent (undici's); process.report; v8.takeCoverage and stopCoverage; and the
+  deprecated 'multipleResolves' event (DEP0160), which needs V8's promise reject callback events
+  kPromiseResolveAfterResolved and kPromiseRejectAfterResolved, reported synchronously (node queues
+  the event's tick inside the second resolve), from the Go builtins and the resolving functions'
+  kernels both.
