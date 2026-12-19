@@ -1,13 +1,11 @@
 package builtin
 
 import (
-	"context"
 	"errors"
 	"maps"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf16"
 
 	"github.com/samyfodil/warp/js"
@@ -22,9 +20,11 @@ import (
 // callbacks.
 
 type moduleWrap struct {
-	m     *js.Module
-	obj   js.Value
-	steps js.Value // a synthetic module's evaluation steps, until they run
+	m         *js.Module
+	obj       js.Value
+	synthetic bool
+	steps     js.Value // a synthetic module's evaluation steps, until they run
+	src       string   // a source text module's source
 }
 
 type moduleWraps struct {
@@ -74,8 +74,14 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, illegal()
 		}
 		url := call.Argument(0).String()
-		if !call.Argument(1).IsUndefined() {
-			return js.Value{}, nerrors.Throw(r.NewError("Error", "ModuleWrap: a module of a vm context needs the contextify binding's contexts"))
+		// A module of a vm context is made, and so runs, in that context.
+		in := func(f func() error) error { return f() }
+		if sandbox := call.Argument(1); !sandbox.IsUndefined() {
+			global, err := contextGlobal(r, sandbox)
+			if err != nil {
+				return js.Value{}, err
+			}
+			in = func(f func() error) error { return r.InContext(global, f) }
 		}
 		w := &moduleWrap{obj: call.This}
 		if names := call.Argument(2); names.IsArray() {
@@ -87,11 +93,14 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 			for i, n := range items {
 				exports[i] = n.String()
 			}
-			w.steps = call.Argument(3)
-			if w.m, err = r.NewSyntheticModule(url, exports, func(*js.Module) error {
-				steps := w.steps
-				w.steps = js.Value{}
-				_, err := r.Call(steps, w.obj)
+			w.synthetic, w.steps = true, call.Argument(3)
+			if err := in(func() (err error) {
+				w.m, err = r.NewSyntheticModule(url, exports, func(*js.Module) error {
+					steps := w.steps
+					w.steps = js.Value{}
+					_, err := r.Call(steps, w.obj)
+					return err
+				})
 				return err
 			}); err != nil {
 				return js.Value{}, err
@@ -103,13 +112,25 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 			}
 		} else {
 			src := call.Argument(2).String()
+			lineOff, err := call.Argument(3).ToInt32()
+			if err != nil {
+				return js.Value{}, err
+			}
+			colOff, err := call.Argument(4).ToInt32()
+			if err != nil {
+				return js.Value{}, err
+			}
+			var p *js.Program
 			if opt := call.Argument(5); !opt.IsUndefined() && !opt.IsSymbol() {
-				// A V8 code cache: this engine's compiled form is not V8's, so every one is rejected.
-				return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_VM_MODULE_CACHED_DATA_REJECTED", "cachedData buffer was rejected"))
+				// A code cache, as createCachedData gives one: the module compiled ahead of time.
+				cached, err := js.LoadProgram(buffer.Bytes(r, opt))
+				if err != nil || !cached.IsModule() || cached.Source() != src {
+					return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_VM_MODULE_CACHED_DATA_REJECTED", "cachedData buffer was rejected"))
+				}
+				p = cached
 			}
 			id := call.Argument(5)
 			if !id.IsSymbol() {
-				var err error
 				if id, err = r.NewSymbol(url); err != nil {
 					return js.Value{}, err
 				}
@@ -117,18 +138,22 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 			if err := require.Sealed(r, url, true); err != nil {
 				return js.Value{}, err
 			}
-			p, err := require.CompiledFor(r, url, src)
-			if err != nil {
-				return js.Value{}, err
+			if p == nil {
+				if p, err = require.CompiledFor(r, url, src); err != nil {
+					return js.Value{}, err
+				}
 			}
-			if p != nil && p.IsModule() {
-				w.m, err = r.NewProgramModule(url, p)
-			} else {
-				w.m, err = r.NewSourceModule(url, src)
-			}
-			if err != nil {
+			if err := in(func() (err error) {
+				if p != nil && p.IsModule() {
+					w.m, err = r.NewProgramModuleAt(url, p, int(lineOff), int(colOff))
+				} else {
+					w.m, err = r.NewSourceModuleAt(url, src, int(lineOff), int(colOff))
+				}
+				return err
+			}); err != nil {
 				return js.Value{}, compileFailed(r, err, 0, 0, false)
 			}
+			w.src = src
 			if err := w.m.SetHostDefined(id); err != nil {
 				return js.Value{}, err
 			}
@@ -245,21 +270,7 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if timeout == -1 {
-				return w.m.Evaluate()
-			}
-			var res js.Value
-			ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Millisecond)
-			defer cancel()
-			err = r.RunContext(ctx, func() error {
-				var err error
-				res, err = w.m.Evaluate()
-				return err
-			})
-			if errors.Is(err, context.DeadlineExceeded) {
-				return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_SCRIPT_EXECUTION_TIMEOUT", "Script execution timed out after "+strconv.FormatInt(timeout, 10)+"ms"))
-			}
-			return res, err
+			return runBounded(r, timeout, call.Argument(1).ToBoolean(), w.m.Evaluate)
 		}),
 		"evaluateSync": method(func(w *moduleWrap, call js.FunctionCall) (js.Value, error) {
 			p, err := w.m.Evaluate()
@@ -301,8 +312,18 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, w.m.SetExport(call.Argument(0).String(), call.Argument(1))
 		}),
 		"createCachedData": method(func(w *moduleWrap, call js.FunctionCall) (js.Value, error) {
-			// No V8 code cache to give: node hands back an empty Buffer when V8 makes none.
-			return buffer.WrapBytes(r, nil)
+			if w.synthetic {
+				return buffer.WrapBytes(r, nil)
+			}
+			p, err := js.CompileModule(w.m.URL(), w.src)
+			if err != nil {
+				return js.Value{}, err
+			}
+			data, err := p.Marshal()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return buffer.WrapBytes(r, data)
 		}),
 	}
 	if err := goutil.DropConstructor(proto); err != nil {

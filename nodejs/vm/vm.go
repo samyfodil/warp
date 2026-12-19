@@ -400,6 +400,11 @@ func (m *vmModule) createContextAt(x *goutil.Run, line, col int, contextObject, 
 
 func (m *vmModule) createContextJS(c js.FunctionCall) (js.Value, error) {
 	contextObject, options := c.Argument(0), c.Argument(1)
+	if !goutil.NotObject(contextObject) && !contextObject.StrictEquals(m.noContextify) {
+		if ok, err := m.lib.contextified(contextObject); ok || err != nil {
+			return contextObject, err
+		}
+	}
 	return m.lib.l.In(m.lib.fvm, "createContext", 226, 53, c.This, m.createContext, func(x *goutil.Run) js.Value {
 		return m.createContextBody(x, contextObject, options)
 	})

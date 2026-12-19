@@ -1,0 +1,142 @@
+export Module Module/1/object
+export SourceTextModule SourceTextModule/1/object
+export SyntheticModule SyntheticModule/2/object
+export importModuleDynamicallyWrap importModuleDynamicallyWrap/1/object
+protos true true
+desc Module constructor value Module/1/object false true 
+desc Module identifier get get identifier/0/undefined false true 
+desc Module context get get context/0/undefined false true 
+desc Module namespace get get namespace/0/undefined false true 
+desc Module status get get status/0/undefined false true 
+desc Module error get get error/0/undefined false true 
+desc Module link value link/1/undefined false true async
+desc Module evaluate value evaluate/0/undefined false true async
+desc Module Symbol(nodejs.util.inspect.custom) value [nodejs.util.inspect.custom]/2/undefined false true 
+desc SourceTextModule constructor value SourceTextModule/1/object false true async
+desc SourceTextModule dependencySpecifiers get get dependencySpecifiers/0/undefined false true 
+desc SourceTextModule status get get status/0/undefined false true 
+desc SourceTextModule error get get error/0/undefined false true 
+desc SourceTextModule createCachedData value createCachedData/0/undefined false true 
+desc SourceTextModule Symbol(kLink) value [kLink]/1/undefined false true async
+desc SyntheticModule constructor value SyntheticModule/2/object false true async
+desc SyntheticModule setExport value setExport/2/undefined false true 
+desc SyntheticModule Symbol(kLink) value [kLink]/0/undefined false true 
+Module new TypeError undefined Module is not a constructor | at new Module (node:internal/vm/module:98:13)
+Module call TypeError undefined Class constructor Module cannot be invoked without 'new' | 
+Module subclass Error ERR_INTERNAL_ASSERTION This is caused by either a bug in Node.js or incorrect usage of Node.js internals.
+Please open an issue with this stack trace at https://github.com/nodejs/node/issues
+ | at new Module (node:internal/vm/module:154:7)
+Module subclass no options TypeError undefined Cannot destructure property 'context' of 'options' as it is undefined. | at new Module (node:internal/vm/module:102:7)
+STM code 1 TypeError ERR_INVALID_ARG_TYPE The "sourceText" argument must be of type string. Received type number (1) | at new SourceTextModule (node:internal/vm/module:262:5)
+STM options 1 TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (1) | at new SourceTextModule (node:internal/vm/module:263:5)
+STM options null TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received null | at new SourceTextModule (node:internal/vm/module:263:5)
+STM lineOffset TypeError ERR_INVALID_ARG_TYPE The "options.lineOffset" property must be of type number. Received type string ('x') | at new SourceTextModule (node:internal/vm/module:275:5)
+STM columnOffset RangeError ERR_OUT_OF_RANGE The value of "options.columnOffset" is out of range. It must be an integer. Received 1.5 | at new SourceTextModule (node:internal/vm/module:276:5)
+STM initializeImportMeta TypeError ERR_INVALID_ARG_TYPE The "options.initializeImportMeta" property must be of type function. Received type number (1) | at new SourceTextModule (node:internal/vm/module:279:7)
+STM importModuleDynamically TypeError ERR_INVALID_ARG_TYPE The "options.importModuleDynamically" property must be of type function. Received type number (1) | at new SourceTextModule (node:internal/vm/module:283:7)
+STM cachedData TypeError ERR_INVALID_ARG_TYPE The "options.cachedData" property must be an instance of Buffer, TypedArray, or DataView. Received type number (1) | at new SourceTextModule (node:internal/vm/module:287:7)
+STM context TypeError ERR_INVALID_ARG_TYPE The "context" argument must be of type object. Received type number (1) | at new Module (node:internal/vm/module:109:7) | at new SourceTextModule (node:internal/vm/module:290:5)
+STM context TypeError ERR_INVALID_ARG_TYPE The "options.context" property must be an vm.Context. Received an instance of Object | at new Module (node:internal/vm/module:111:15) | at new SourceTextModule (node:internal/vm/module:290:5)
+STM identifier TypeError ERR_INVALID_ARG_TYPE The "options.identifier" property must be of type string. Received type number (1) | at new Module (node:internal/vm/module:118:7) | at new SourceTextModule (node:internal/vm/module:290:5)
+STM syntax SyntaxError undefined Unexpected end of input | at new Module (node:internal/vm/module:138:21) | at new SourceTextModule (node:internal/vm/module:290:5)
+get lineOffset
+get columnOffset
+get initializeImportMeta
+get importModuleDynamically
+get context
+get identifier
+get cachedData
+STM reads ok vm:module(1)
+STM call TypeError undefined Class constructor SourceTextModule cannot be invoked without 'new' | 
+ids vm:module(2) vm:module(3) vm:module(0) vm:module(1) undefined true Symbol(kPerContextModuleId) {"value":2,"writable":true,"enumerable":false,"configurable":true}
+own Symbol(kWrap),Symbol(kContext),Symbol(kDependencySpecifiers)
+status unlinked true 0
+namespace unlinked Error ERR_VM_MODULE_STATUS Module status must not be unlinked or linking | at get namespace (node:internal/vm/module:176:13)
+error unlinked Error ERR_VM_MODULE_STATUS Module status must be errored | at get error (node:internal/vm/module:189:13) | at get error (node:internal/vm/module:376:18)
+Module identifier other TypeError ERR_INVALID_ARG_TYPE The "this" argument must be an instance of Module. Received an instance of Object | at get identifier (node:internal/vm/module:164:5)
+Module context other TypeError ERR_INVALID_ARG_TYPE The "this" argument must be an instance of Module. Received an instance of Object | at get context (node:internal/vm/module:169:5)
+Module namespace other TypeError ERR_INVALID_ARG_TYPE The "this" argument must be an instance of Module. Received an instance of Object | at get namespace (node:internal/vm/module:174:5)
+Module status other TypeError ERR_INVALID_ARG_TYPE The "this" argument must be an instance of Module. Received an instance of Object | at get status (node:internal/vm/module:182:5)
+Module error other TypeError ERR_INVALID_ARG_TYPE The "this" argument must be an instance of Module. Received an instance of Object | at get error (node:internal/vm/module:187:5)
+SourceTextModule dependencySpecifiers other TypeError ERR_INVALID_ARG_TYPE The "this" argument must be an instance of SourceTextModule. Received an instance of Object | at get dependencySpecifiers (node:internal/vm/module:352:5)
+SourceTextModule status other TypeError ERR_INVALID_ARG_TYPE The "this" argument must be an instance of SourceTextModule. Received an instance of Object | at get status (node:internal/vm/module:361:5)
+SourceTextModule error other TypeError ERR_INVALID_ARG_TYPE The "this" argument must be an instance of SourceTextModule. Received an instance of Object | at get error (node:internal/vm/module:372:5)
+createCachedData other TypeError undefined Cannot read properties of undefined (reading 'createCachedData') | at Object.createCachedData (node:internal/vm/module:386:24)
+inspect other TypeError ERR_INVALID_ARG_TYPE The "this" argument must be an instance of Module. Received an instance of Object | at [nodejs.util.inspect.custom] (node:internal/vm/module:231:5)
+warning ExperimentalWarning VM Modules is an experimental feature and might change at any time
+link 1 TypeError ERR_INVALID_ARG_TYPE The "linker" argument must be of type function. Received type number (1) | at SourceTextModule.link (node:internal/vm/module:196:5)
+link other TypeError ERR_INVALID_ARG_TYPE The "this" argument must be an instance of Module. Received an instance of Object | at Object.link (node:internal/vm/module:195:5)
+specifiers dep true
+linker dep true {"attributes":{},"assert":{}} linking
+linking linking unlinked
+link ok linked linked
+link again Error ERR_VM_MODULE_ALREADY_LINKED Module has already been linked | at SourceTextModule.link (node:internal/vm/module:198:13)
+evaluate options 1 TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (1) | at SourceTextModule.evaluate (node:internal/vm/module:209:5)
+evaluate timeout RangeError ERR_OUT_OF_RANGE The value of "options.timeout" is out of range. It must be >= 1 && <= 4294967295. Received 0 | at SourceTextModule.evaluate (node:internal/vm/module:215:7)
+evaluate breakOnSigint TypeError ERR_INVALID_ARG_TYPE The "options.breakOnSigint" property must be of type boolean. Received type number (1) | at SourceTextModule.evaluate (node:internal/vm/module:218:5)
+get timeout
+get breakOnSigint
+evaluate reads Error ERR_VM_MODULE_STATUS Module status must be one of linked, evaluated, or errored | at SourceTextModule.evaluate (node:internal/vm/module:223:13)
+evaluate unlinked Error ERR_VM_MODULE_STATUS Module status must be one of linked, evaluated, or errored | at SourceTextModule.evaluate (node:internal/vm/module:223:13)
+evaluate ok undefined evaluated evaluated 42 y
+evaluate again ok undefined evaluated
+createCachedData evaluated Error ERR_VM_MODULE_CANNOT_CREATE_CACHED_DATA Cached data cannot be created for a module which has been evaluated | at SourceTextModule.createCachedData (node:internal/vm/module:384:13)
+createCachedData unlinked ok object
+linker not module Error ERR_VM_MODULE_NOT_MODULE Provided module is not an instance of Module | at node:internal/vm/module:323:19
+linker other context Error ERR_VM_MODULE_DIFFERENT_CONTEXT Linked modules must use the same context | at node:internal/vm/module:326:19
+evaluate threw boom
+bad errored boom
+linker errored Error ERR_VM_MODULE_LINK_FAILURE request for 'x' resolved to an errored module | at node:internal/vm/module:329:19
+linker throws Error undefined nope | at [kLink] (node:internal/vm/module:316:28) | at SourceTextModule.link (node:internal/vm/module:203:22)
+failing Error ERR_VM_MODULE_STATUS Module status must be errored | at get error (node:internal/vm/module:189:13) | at get error (node:internal/vm/module:376:18)
+link failing again Error ERR_VM_MODULE_STATUS Module status must be unlinked | at SourceTextModule.link (node:internal/vm/module:201:13)
+chain mid deep
+chain leaf mid
+link chain ok linked linked linked
+link missing export SyntaxError undefined The requested module 'dep' does not provide an export named 'nope' | at SourceTextModule.link (node:internal/vm/module:204:17)
+synthetic dependency ok 6 evaluated
+context module ok number false
+evaluate timeout loop Error ERR_SCRIPT_EXECUTION_TIMEOUT Script execution timed out after 20ms | at SourceTextModule.evaluate (node:internal/vm/module:227:23)
+evaluate breakOnSigint loop Error ERR_SCRIPT_EXECUTION_INTERRUPTED Script execution was interrupted by `SIGINT` | at SourceTextModule.evaluate (node:internal/vm/module:227:23)
+offset frame off.mjs at off.mjs:7:9
+offset frame off1.mjs at off1.mjs:6:10
+cachedData true true
+from cache ok 7
+cachedData other source Error ERR_VM_MODULE_CACHED_DATA_REJECTED cachedData buffer was rejected | at new Module (node:internal/vm/module:138:21) | at new SourceTextModule (node:internal/vm/module:290:5)
+cachedData garbage Error ERR_VM_MODULE_CACHED_DATA_REJECTED cachedData buffer was rejected | at new Module (node:internal/vm/module:138:21) | at new SourceTextModule (node:internal/vm/module:290:5)
+cachedData typed array ok unlinked
+SM names 1 TypeError ERR_INVALID_ARG_TYPE The "exportNames" argument must be an Array of unique strings. Received type number (1) | at new SyntheticModule (node:internal/vm/module:394:13)
+SM names [1] TypeError ERR_INVALID_ARG_TYPE The "exportNames" argument must be an Array of unique strings. Received an instance of Array | at new SyntheticModule (node:internal/vm/module:394:13)
+SM duplicate TypeError ERR_INVALID_ARG_VALUE The property 'exportNames.a' is duplicated. Received 'a' | at node:internal/vm/module:400:17 | at new SyntheticModule (node:internal/vm/module:398:7)
+SM callback TypeError ERR_INVALID_ARG_TYPE The "evaluateCallback" argument must be of type function. Received type number (1) | at new SyntheticModule (node:internal/vm/module:406:5)
+SM options 1 TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (1) | at new SyntheticModule (node:internal/vm/module:408:5)
+SM context {} TypeError ERR_INVALID_ARG_TYPE The "options.context" property must be an vm.Context. Received an instance of Object | at new Module (node:internal/vm/module:111:15) | at new SyntheticModule (node:internal/vm/module:412:5)
+SM identifier 1 TypeError ERR_INVALID_ARG_TYPE The "options.identifier" property must be of type string. Received type number (1) | at new Module (node:internal/vm/module:118:7) | at new SyntheticModule (node:internal/vm/module:412:5)
+syn syn unlinked Symbol(kWrap),Symbol(kContext)
+setExport unlinked Error ERR_VM_MODULE_STATUS Module status must be linked | at SyntheticModule.setExport (node:internal/vm/module:428:13)
+setExport name 1 TypeError ERR_INVALID_ARG_TYPE The "name" argument must be of type string. Received type number (1) | at SyntheticModule.setExport (node:internal/vm/module:426:5)
+setExport other TypeError ERR_INVALID_ARG_TYPE The "this" argument must be an instance of SyntheticModule. Received an instance of Object | at Object.setExport (node:internal/vm/module:425:5)
+syn linked linked
+steps false evaluating
+syn ns evaluated 1 undefined
+setExport ok 2
+syn throws Error undefined steps | at SyntheticModule.evaluate (node:internal/vm/module:227:23)
+synBad errored
+inspect SourceTextModule {
+  status: 'unlinked',
+  identifier: 'vm:module(2)',
+  context: undefined
+}
+inspect syn SyntheticModule {
+  status: 'evaluated',
+  identifier: 'syn',
+  context: undefined
+}
+inspect depth { m: [SourceTextModule] }
+wrap importModuleDynamicallyWrapper/0/undefined true
+wrap module ok a,b
+wrap namespace ok true
+wrap not module Error ERR_VM_MODULE_NOT_MODULE Provided module is not an instance of Module | at importModuleDynamicallyWrapper (node:internal/vm/module:441:13)
+wrap errored Error undefined boom | at SourceTextModule.evaluate (node:internal/vm/module:227:23)
+args 3 spec
+wrap args ok a,b

@@ -1,0 +1,16 @@
+this timeout Error ERR_SCRIPT_EXECUTION_TIMEOUT Script execution timed out after 20ms
+context timeout Error ERR_SCRIPT_EXECUTION_TIMEOUT Script execution timed out after 20ms
+script new context timeout Error ERR_SCRIPT_EXECUTION_TIMEOUT Script execution timed out after 20ms
+no catch Error ERR_SCRIPT_EXECUTION_TIMEOUT Script execution timed out after 20ms
+inner caught ok inner ERR_SCRIPT_EXECUTION_TIMEOUT
+outer stops inner Error ERR_SCRIPT_EXECUTION_TIMEOUT Script execution timed out after 20ms
+outer stops bounded inner Error ERR_SCRIPT_EXECUTION_TIMEOUT Script execution timed out after 20ms
+after ok 2
+sigint this Error ERR_SCRIPT_EXECUTION_INTERRUPTED Script execution was interrupted by `SIGINT`
+listeners 1 true 0
+sigint context Error ERR_SCRIPT_EXECUTION_INTERRUPTED Script execution was interrupted by `SIGINT`
+sigint with timeout Error ERR_SCRIPT_EXECUTION_INTERRUPTED Script execution was interrupted by `SIGINT`
+timeout with sigint Error ERR_SCRIPT_EXECUTION_TIMEOUT Script execution timed out after 20ms
+sigint inner ok inner ERR_SCRIPT_EXECUTION_INTERRUPTED
+listeners after 1 0
+after sigint ok 4
