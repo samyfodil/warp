@@ -191,6 +191,7 @@ type port struct {
 	handle    *eventloop.Handle
 	wrap      *eventloop.AsyncWrap // its object, strong until the port closes
 	untrack   func()               // out of the loop's handle wraps
+	uncleanup func()               // out of the loop's cleanup hooks
 	data      *portData
 	receiving bool
 	closing   bool
@@ -217,6 +218,70 @@ type state struct {
 }
 
 func (p *port) detached() bool { return p.data == nil || p.closing }
+
+type stateKey struct{}
+
+// stateOf is r's binding state, the binding loaded first when r has not loaded it.
+func stateOf(r *js.Runtime) (*state, error) {
+	if b, ok := r.Data(stateKey{}).(*state); ok {
+		return b, nil
+	}
+	if _, err := builtin.Binding(r, "messaging"); err != nil {
+		return nil, err
+	}
+	b, ok := r.Data(stateKey{}).(*state)
+	if !ok {
+		return nil, errors.New("messaging: the binding keeps no state")
+	}
+	return b, nil
+}
+
+// PortData is the queue of a MessagePort another runtime makes: node's MessagePortData, which a
+// Worker entangles with its parent port and hands its thread.
+type PortData struct{ d *portData }
+
+// EntangledPort is a new MessagePort of r entangled with the PortData it returns, over which
+// NewPort makes its sibling in another runtime: the Worker constructor's MessagePort::New, then
+// MessagePort::Entangle with a new MessagePortData.
+func EntangledPort(r *js.Runtime) (js.Value, *PortData, error) {
+	b, err := stateOf(r)
+	if err != nil {
+		return js.Value{}, nil, err
+	}
+	p, err := b.newPort(nil)
+	if err != nil {
+		return js.Value{}, nil, err
+	}
+	d := &portData{}
+	g := &siblingGroup{}
+	g.entangle(p.data)
+	g.entangle(d)
+	return p.wrap.Object(), &PortData{d}, nil
+}
+
+// NewPort is r's MessagePort over d (MessagePort::New with the data).
+func NewPort(r *js.Runtime, d *PortData) (js.Value, error) {
+	b, err := stateOf(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	p, err := b.newPort(d.d)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return p.wrap.Object(), nil
+}
+
+// Close disentangles d when no port was made over it, as a MessagePortData's destructor does: its
+// sibling is sent the close message. Any goroutine may call it.
+func (d *PortData) Close() {
+	d.d.mu.Lock()
+	owned := d.d.owner != nil
+	d.d.mu.Unlock()
+	if !owned && d.d.group != nil {
+		d.d.group.disentangle(d.d)
+	}
+}
 
 // trigger is uv_async_send: deliver on the loop. Any goroutine may call it.
 func (p *port) trigger() {
@@ -323,11 +388,8 @@ func (p *port) close(cb js.Value) error {
 	b.loop.Closing(func() error {
 		p.handle.Close()
 		p.untrack()
-		if d := p.detach(); d != nil {
-			if d.group != nil {
-				d.group.disentangle(d)
-			}
-		}
+		p.uncleanup()
+		p.disentangle()
 		obj := p.wrap.Object()
 		fn, err := obj.GetKey(b.onclose)
 		if err != nil {
@@ -342,6 +404,13 @@ func (p *port) close(cb js.Value) error {
 		return b.loop.EmitDestroy(p.wrap.ID)
 	})
 	return nil
+}
+
+// disentangle takes the port's data out of it and out of its group.
+func (p *port) disentangle() {
+	if d := p.detach(); d != nil && d.group != nil {
+		d.group.disentangle(d)
+	}
 }
 
 // detach is MessagePort::Detach: the port's data, taken out of it for a transfer.
@@ -370,6 +439,12 @@ func (b *state) newPort(data *portData) (*port, error) {
 		return nil, err
 	}
 	p.untrack = b.loop.TrackHandleWrap(p.wrap, p.handle.HasRef)
+	// An environment freed with the port open (a worker's that ended) closes it, as node's
+	// CleanupHandles does: its siblings are no longer entangled with it.
+	p.uncleanup = b.loop.AddCleanupHook(func() {
+		p.closing = true
+		p.disentangle()
+	})
 	init, err := obj.GetKey(b.oninit)
 	if err != nil {
 		return nil, err
@@ -1111,6 +1186,7 @@ func binding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, nerrors.Throw(r.NewError("Error", "messaging needs an event loop"))
 	}
 	b := &state{r: r, loop: loop}
+	r.SetData(stateKey{}, b)
 	syms, err := builtin.Binding(r, "symbols")
 	if err != nil {
 		return js.Value{}, err
