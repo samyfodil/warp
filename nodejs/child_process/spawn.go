@@ -490,9 +490,10 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 				// The exit is fed to the end of the poll phase that learns of it. The child's
 				// descriptors were closed before it could be reaped, so their ends are ready in that
 				// phase too, and run first, as node runs them before the exit its SIGCHLD pipe brings:
-				// a pidfd is ready as the child's first thread exits, and a post can come in ahead.
+				// a pidfd, or the kqueue's EVFILT_PROC, is ready as the child ends. A post from a
+				// goroutine that waits, where the host has neither, can come in ahead.
 				done := func(code int, sig string) { handle.Feed(exit(code, sig)) }
-				if !c.watchExit(loop, done) {
+				c.watchExit(loop, done, func() {
 					go func() {
 						code, sig := c.wait()
 						handle.Post(func(*js.Runtime) error {
@@ -500,7 +501,7 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 							return nil
 						})
 					}()
-				}
+				})
 				return r.ToValue(0)
 			}},
 			{"kill", func(call js.FunctionCall) (js.Value, error) {

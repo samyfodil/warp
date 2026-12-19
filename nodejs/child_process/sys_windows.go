@@ -93,5 +93,7 @@ const killSignals = true
 
 func inheritBlocking(*hostos.Host, uintptr) {}
 
-// watchExit reports false: a Windows host waits for its children on goroutines.
-func (c *child) watchExit(*eventloop.EventLoop, func(code int, sig string)) bool { return false }
+// watchExit has waitOff wait for the child: a Windows host waits for its children on goroutines.
+func (c *child) watchExit(_ *eventloop.EventLoop, _ func(code int, sig string), waitOff func()) {
+	waitOff()
+}

@@ -73,13 +73,36 @@ func (q *kqueueQueue) arm(fd int, events int16) error {
 	return nil
 }
 
+// armExit has the queue give the child pid's end once.
+func (q *kqueueQueue) armExit(pid int) error {
+	return q.change(hostos.Kevent{Ident: uint64(pid), Filter: unix.EVFILT_PROC, Flags: unix.EV_ADD | unix.EV_ONESHOT | unix.EV_RECEIPT, Fflags: unix.NOTE_EXIT})
+}
+
+// disarmExit takes the child pid's filter out; one that fired has left the queue by itself.
+func (q *kqueueQueue) disarmExit(pid int) {
+	q.change(hostos.Kevent{Ident: uint64(pid), Filter: unix.EVFILT_PROC, Flags: unix.EV_DELETE | unix.EV_RECEIPT})
+}
+
+// change makes one change to the queue, with its receipt's error.
+func (q *kqueueQueue) change(ev hostos.Kevent) error {
+	var rec [1]hostos.Kevent
+	n, err := q.kq.Kevent(q.fd, []hostos.Kevent{ev}, rec[:], &hostos.Timespec{})
+	if err != nil {
+		return err
+	}
+	if n == 1 && rec[0].Flags&unix.EV_ERROR != 0 && rec[0].Data != 0 {
+		return syscall.Errno(rec[0].Data)
+	}
+	return nil
+}
+
 // disarm deletes fd's filters; one already closed has left the queue by itself.
 func (q *kqueueQueue) disarm(fd int) {
 	q.arm(fd, 0)
 }
 
 // wait gives each ready descriptor once, at the place of its first event: libuv's poll bits for a
-// filter that fired, and an error for an end of file that carries one.
+// filter that fired, and an error for an end of file that carries one; a child that ended as ^pid.
 func (q *kqueueQueue) wait(ready []hostos.PollFd, timeout time.Duration) ([]hostos.PollFd, bool, error) {
 	var ts *hostos.Timespec
 	if timeout >= 0 {
@@ -91,6 +114,10 @@ func (q *kqueueQueue) wait(ready []hostos.PollFd, timeout time.Duration) ([]host
 	}
 	woken := false
 	for _, e := range q.evs[:n] {
+		if e.Filter == unix.EVFILT_PROC {
+			ready = append(ready, hostos.PollFd{Fd: ^int(e.Ident)})
+			continue
+		}
 		if int(e.Ident) == q.wakeFd {
 			woken = true
 			continue

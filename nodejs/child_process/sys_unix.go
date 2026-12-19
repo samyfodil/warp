@@ -3,6 +3,7 @@
 package child_process
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -102,10 +103,18 @@ func inheritBlocking(h *hostos.Host, fd uintptr) {
 	}
 }
 
-// watchExit has done called on the loop, in the poll phase, when the child ends: the readiness of a
-// pidfd of the child's the loop polls, where the host makes one (Linux), so no thread waits for it.
-// It reports false for a host with none.
-func (c *child) watchExit(loop *eventloop.EventLoop, done func(code int, sig string)) bool {
+// watchExit has done called on the loop, in the poll phase, when the child ends, so no thread waits
+// for it: through a pidfd of the child's the loop polls (Linux), or the loop's kqueue (a BSD host),
+// where libuv's SIGCHLD pipe brings it. The ends of the child's descriptors, closed before it could
+// end, are ready in that poll too. A host with neither has waitOff wait for it on a goroutine.
+func (c *child) watchExit(loop *eventloop.EventLoop, done func(code int, sig string), waitOff func()) {
+	if !c.watchPidfd(loop, done) && !c.watchProc(loop, done, waitOff) {
+		waitOff()
+	}
+}
+
+// watchPidfd waits for the child's pidfd to be readable; it reports false for a host with none.
+func (c *child) watchPidfd(loop *eventloop.EventLoop, done func(code int, sig string)) bool {
 	k, ok := c.h.Proc.(hostos.KernelObjects)
 	if !ok {
 		return false
@@ -139,4 +148,33 @@ func (c *child) watchExit(loop *eventloop.EventLoop, done func(code int, sig str
 		return false
 	}
 	return true
+}
+
+// watchProc waits for the child's end in the loop's kqueue; it reports false for a host with none. A
+// child that ended before it could be watched, or that the kernel ended but has not yet made
+// reapable, is left to waitOff: its descriptors are closed, so the poll that runs the post sees their
+// ends, and the exit is fed after them. Reaped at once, its exit would be fed ahead of that poll.
+func (c *child) watchProc(loop *eventloop.EventLoop, done func(code int, sig string), waitOff func()) bool {
+	reap := func() {
+		for {
+			pid, status, _, err := c.sp.Wait4(c.pid, syscall.WNOHANG)
+			switch {
+			case err == syscall.EINTR:
+				continue
+			case err != nil:
+				done(0, "")
+			case pid == 0:
+				waitOff()
+			default:
+				done(ended(status))
+			}
+			return
+		}
+	}
+	err := loop.NewExitWatcher(c.pid, func() error { reap(); return nil }).Start()
+	if errors.Is(err, syscall.ESRCH) {
+		waitOff()
+		return true
+	}
+	return err == nil
 }
