@@ -4,7 +4,8 @@
 // net.Server (server.go). "dgram" is Go too: internal/dgram (dgram.go) and dgram.Socket
 // (dgramsocket.go), and so are "dns" and "dns/promises" with internal/dns/* (dns.go). "cluster" is
 // Go too: the module, internal/cluster/utils and worker (cluster.go), the primary's handles
-// (clusterhandles.go), the primary (clusterprimary.go) and a worker's side (clusterchild.go).
+// (clusterhandles.go), the primary (clusterprimary.go) and a worker's side (clusterchild.go), and so
+// is "tty" (ttymod.go), its ReadStream and WriteStream net.Sockets over tty_wrap's handles (tty.go).
 // All of them stand on bindings written here in Go on the host's sockets and resolver: tcp_wrap
 // (tcp.go) and udp_wrap (udp.go) on the handles of nodejs/internal/streambase, cares_wrap
 // (cares.go: getaddrinfo and getnameinfo; resolver.go: ChannelWrap, a DNS client over the host's
@@ -13,18 +14,12 @@
 package net
 
 import (
-	"embed"
-
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	_ "github.com/samyfodil/warp/nodejs/internal/streambase" // stream_wrap
 	_ "github.com/samyfodil/warp/nodejs/stream"
 )
 
-//go:embed lib
-var lib embed.FS
-
 func init() {
-	builtin.RegisterFS(lib, "lib")
 	builtin.CoreModule("net", "net")
 	builtin.CoreModule("dns", "dns")
 	builtin.CoreModule("dns/promises", "dns/promises")
