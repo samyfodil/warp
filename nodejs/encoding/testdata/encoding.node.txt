@@ -65,3 +65,21 @@ ERR_INVALID_ARG_TYPE
 ERR_ENCODING_INVALID_ENCODED_DATA
 "a�€b"
 "���A" true
+ERR_INVALID_ARG_TYPE The "list" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.
+""
+ERR_INVALID_ARG_TYPE The "input" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.
+ERR_INVALID_ARG_TYPE The "input" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.
+ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (5)
+ERR_INVALID_ARG_TYPE The "list" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.
+"A"
+ERR_INVALID_ARG_TYPE The "input" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.
+ERR_INVALID_ARG_TYPE The "input" argument must be an instance of ArrayBuffer, SharedArrayBuffer, or ArrayBufferView.
+"A"
+ERR_INVALID_ARG_TYPE The "input" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.
+ERR_INVALID_ARG_TYPE The "input" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.
+""
+ERR_INVALID_ARG_TYPE The "input" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.
+stream utf-8 ERR_INVALID_ARG_TYPE The "input" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.
+read ERR_INVALID_ARG_TYPE
+stream windows-1252 ERR_INVALID_ARG_TYPE The "input" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.
+read ERR_INVALID_ARG_TYPE

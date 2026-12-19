@@ -190,6 +190,21 @@ func (s *state) decodeString(d *decoder, b []byte, stream bool) (string, error) 
 	return str, nil
 }
 
+// notInput is decode's error for input that is no BufferSource, worded by whichever of node's decodes
+// gets it: decodeUTF8 and decodeLatin1 on their fast paths, the ICU converter's otherwise.
+func (s *state) notInput(d *decoder) error {
+	msg := "The \"input\" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView."
+	if !d.streamed {
+		switch d.name {
+		case "utf-8":
+			msg = "The \"list\" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView."
+		case "windows-1252":
+			msg = "The \"input\" argument must be an instance of ArrayBuffer, SharedArrayBuffer, or ArrayBufferView."
+		}
+	}
+	return webidl.Coded(s.r, "TypeError", "ERR_INVALID_ARG_TYPE", msg)
+}
+
 // decodeFailed is the error of ill-formed input to fatal decoder d, which starts over.
 func (s *state) decodeFailed(d *decoder) error {
 	d.dec = textcodec.NewDecoder(d.name, d.fatal, d.ignoreBOM)
@@ -388,7 +403,7 @@ func (s *state) defineDecoder() error {
 		if in := call.Arg(0); !in.IsUndefined() {
 			bytes, ok := webidl.RawBufferSourceBytes(call, in)
 			if !ok {
-				return js.Raw{}, webidl.Coded(r, "TypeError", "ERR_INVALID_ARG_TYPE", "The \"list\" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.")
+				return js.Raw{}, s.notInput(d)
 			}
 			b = bytes
 		}
@@ -510,7 +525,8 @@ func (s *state) decodeChunk(call js.FunctionCall) (js.Value, error) {
 	chunk := call.Argument(1)
 	b, ok := webidl.BufferSourceBytes(r, chunk)
 	if !ok {
-		return js.Value{}, webidl.Coded(r, "TypeError", "ERR_INVALID_ARG_TYPE", "The \"list\" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.")
+		d.streamed = true
+		return js.Value{}, s.notInput(d)
 	}
 	v, err := s.decode(d, b, true)
 	if err != nil {
