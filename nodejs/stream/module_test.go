@@ -13,6 +13,10 @@ import (
 func TestReadable(t *testing.T) { nodetest.Check(t, "testdata/readable.js", nil) }
 func TestFrames(t *testing.T)   { nodetest.Check(t, "testdata/frames.js", nil) }
 
+// stream/consumers over node streams, web streams and async iterables: results, errors, the
+// iterator's close, and the ticks each takes.
+func TestConsumers(t *testing.T) { nodetest.Check(t, "testdata/consumers.js", nil) }
+
 // internal/streams/utils' stream-kind predicates over each kind of value, their reads in node's
 // order, and the frames of a throw from each read, against node with --expose-internals.
 //
