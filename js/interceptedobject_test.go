@@ -277,6 +277,44 @@ func TestConstructorWithoutHandler(t *testing.T) {
 	}
 }
 
+// An API constructor is a FunctionTemplate's function with a call handler (node's MessagePort, TCP):
+// it owns arguments and caller as one without a handler does, and its handler sees new.target; a
+// plain constructor is shaped as a strict function declaration, without them.
+func TestAPIConstructor(t *testing.T) {
+	r := newRT(t)
+	handler := func(c FunctionCall) (Value, error) {
+		if c.NewTarget.IsUndefined() {
+			return r.ToValue("called")
+		}
+		return Value{}, c.This.Set("target", c.NewTarget)
+	}
+	for _, mk := range []func(string, Func) (Value, error){r.NewAPIConstructor, r.NewScopedAPIConstructor} {
+		c, err := mk("Port", handler)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Set("C", c); err != nil {
+			t.Fatal(err)
+		}
+		v := must(t)(r.RunString(`[Object.getOwnPropertyNames(C).join(), JSON.stringify(Object.getOwnPropertyDescriptor(C, "arguments")),
+			new C().target === C, C(), class D extends C {}, Object.getPrototypeOf(new (class extends C {})()) !== C.prototype].join("|")`))
+		want := `length,name,arguments,caller,prototype|{"value":null,"writable":false,"enumerable":false,"configurable":false}|true|called|class D extends C {}|true`
+		if got := v.String(); got != want {
+			t.Errorf("got %q\nwant %q", got, want)
+		}
+	}
+	c, err := r.NewConstructor("Plain", handler)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Set("P", c); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(t)(r.RunString(`Object.getOwnPropertyNames(P).join()`)).String(); got != "length,name,prototype" {
+		t.Errorf("plain constructor's keys %q", got)
+	}
+}
+
 // keptInterceptor answers every read with one value it keeps.
 type keptInterceptor struct {
 	mapInterceptor

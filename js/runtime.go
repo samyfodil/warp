@@ -2354,12 +2354,13 @@ func (r *Runtime) nameFunction(f value.Value, name string) error {
 }
 
 // makeConstructor names the host function f and gives it a prototype object whose constructor is f,
-// as a class has.
-func (r *Runtime) makeConstructor(f value.Value, name string, noHandler bool) error {
+// as a class has; an API function (api) also owns arguments and caller, null, between its name and
+// its prototype.
+func (r *Runtime) makeConstructor(f value.Value, name string, api bool) error {
 	if err := r.nameFunction(f, name); err != nil {
 		return err
 	}
-	if noHandler {
+	if api {
 		for _, k := range []string{"arguments", "caller"} {
 			key, err := r.str(k)
 			if err != nil {
@@ -2396,17 +2397,17 @@ func (r *Runtime) MakeConstructor(f Value, length int) error {
 	})
 }
 
-// NewConstructor makes a constructor named name, a host function as V8's FunctionTemplate makes one:
-// `new` gives fn a fresh This whose prototype is newTarget.prototype, and ctor.prototype is an
-// ordinary object to put methods on. fn sees NewTarget undefined on a plain call; returning an object
-// from fn replaces This as the result, as in JS. A nil fn is a template without a call handler, whose
-// function returns This (the global object on a plain call) and, as V8 makes it, owns arguments and caller (null). It returns
-// ErrOutOfMemory on a full arena.
+// NewConstructor makes a constructor named name, shaped as a strict function declaration (own length,
+// name and prototype): `new` gives fn a fresh This whose prototype is newTarget.prototype, and
+// ctor.prototype is an ordinary object to put methods on. fn sees NewTarget undefined on a plain
+// call; returning an object from fn replaces This as the result, as in JS. A nil fn is a V8
+// FunctionTemplate without a call handler, whose function returns This (the global object on a plain
+// call) and is an API function, as NewAPIConstructor's. It returns ErrOutOfMemory on a full arena.
 func (r *Runtime) NewConstructor(name string, fn Func) (Value, error) {
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
 	}
-	return r.alloc(func() (Value, error) { return r.newConstructor(name, fn, pinnedBody) })
+	return r.alloc(func() (Value, error) { return r.newConstructor(name, fn, pinnedBody, fn == nil) })
 }
 
 // NewScopedConstructor is NewConstructor for a scoped host function (NewScopedFunction).
@@ -2414,7 +2415,7 @@ func (r *Runtime) NewScopedConstructor(name string, fn Func) (Value, error) {
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
 	}
-	return r.alloc(func() (Value, error) { return r.newConstructor(name, fn, scopedBody) })
+	return r.alloc(func() (Value, error) { return r.newConstructor(name, fn, scopedBody, fn == nil) })
 }
 
 // NewLentConstructor is NewScopedConstructor in lent mode (NewLentFunction).
@@ -2422,14 +2423,30 @@ func (r *Runtime) NewLentConstructor(name string, fn Func) (Value, error) {
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
 	}
-	return r.alloc(func() (Value, error) { return r.newConstructor(name, fn, lentBody) })
+	return r.alloc(func() (Value, error) { return r.newConstructor(name, fn, lentBody, fn == nil) })
+}
+
+// NewAPIConstructor is NewConstructor as V8's FunctionTemplate makes the constructor: an API function,
+// which also owns arguments and caller, both null, as a sloppy function's.
+func (r *Runtime) NewAPIConstructor(name string, fn Func) (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	return r.alloc(func() (Value, error) { return r.newConstructor(name, fn, pinnedBody, true) })
+}
+
+// NewScopedAPIConstructor is NewAPIConstructor for a scoped host function (NewScopedFunction).
+func (r *Runtime) NewScopedAPIConstructor(name string, fn Func) (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	return r.alloc(func() (Value, error) { return r.newConstructor(name, fn, scopedBody, true) })
 }
 
 // newConstructor makes the constructor name running fn in a body of kind pinnedBody, scopedBody or
-// lentBody.
-func (r *Runtime) newConstructor(name string, fn Func, kind body) (Value, error) {
-	noHandler := fn == nil
-	if noHandler {
+// lentBody, an API function when api.
+func (r *Runtime) newConstructor(name string, fn Func, kind body, api bool) (Value, error) {
+	if fn == nil {
 		fn = func(call FunctionCall) (Value, error) {
 			if call.This.IsNullish() {
 				return r.GlobalObject()
@@ -2444,17 +2461,18 @@ func (r *Runtime) newConstructor(name string, fn Func, kind body) (Value, error)
 	case lentBody:
 		h = r.lentHostFunc(fn, true)
 	}
-	return r.newHostConstructor(name, h, nil, noHandler)
+	return r.newHostConstructor(name, h, nil, api)
 }
 
-// newHostConstructor makes h the constructor name, with fast its calls' fast variant when not nil.
-func (r *Runtime) newHostConstructor(name string, h jsruntime.HostFunc, fast jsruntime.FastHostFunc, noHandler bool) (Value, error) {
+// newHostConstructor makes h the constructor name, with fast its calls' fast variant when not nil,
+// an API function when api.
+func (r *Runtime) newHostConstructor(name string, h jsruntime.HostFunc, fast jsruntime.FastHostFunc, api bool) (Value, error) {
 	mark := r.vm.HostFuncCount()
 	f, err := r.vm.DefineFastHostFunc(h, fast)
 	if err != nil {
 		return Value{}, r.convertErr(err)
 	}
-	if err := r.makeConstructor(f, name, noHandler); err != nil {
+	if err := r.makeConstructor(f, name, api); err != nil {
 		r.vm.TruncateHostFuncs(mark)
 		return Value{}, r.convertErr(err)
 	}
