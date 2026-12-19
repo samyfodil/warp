@@ -1,0 +1,38 @@
+export getInspectPort function "getInspectPort" 1 true
+export installConsoleExtensions function "installConsoleExtensions" 1 true
+export isInspectorMessage function "isInspectorMessage" 1 true
+export isUsingInspector function "isUsingInspector" 0 true
+export sendInspectorCommand function "sendInspectorCommand" 2 true
+export wrapConsole function "wrapConsole" 1 true
+default ok false
+inspect ok true
+statics ["--inspect","--inspect","",""]
+inspect-brk ok true
+debug-port ok true
+none ok false
+statics after none ["--debug-port","--debug-port=1"]
+kept ok false,false,true
+array-like ok true
+to string ok true
+throwing arg Error undefined arg | Object.argToString [as toString] (<file>:44:88) | RegExp.exec (<anonymous>) | node:internal/util/inspector:26:65 | Array.some (<anonymous>) | Object.isUsingInspector (node:internal/util/inspector:26:27) | <file>:44:27
+string execArgv TypeError undefined Invalid value used as weak map key | WeakMap.set (<anonymous>) | Object.isUsingInspector (node:internal/util/inspector:25:23) | <file>:45:30
+null execArgv TypeError undefined Array.prototype.some called on null or undefined | some (<anonymous>) | Object.isUsingInspector (node:internal/util/inspector:26:27) | <file>:46:28
+node options ok true
+node options gone ok false
+port fn ok 9300
+port fn string ok 9301
+port next ok 1,2,3
+port wrap ok 1026,1027
+port given ok 1234
+port string ok "1234"
+port bad RangeError ERR_SOCKET_BAD_PORT Port should be >= 0 and < 65536. Received type number (70000). | Object.getInspectPort (node:internal/util/inspector:42:3) | <file>:60:23
+port negative RangeError ERR_SOCKET_BAD_PORT Port should be >= 0 and < 65536. Received type number (-1). | Object.getInspectPort (node:internal/util/inspector:42:3) | <file>:61:28
+port object RangeError ERR_SOCKET_BAD_PORT Port should be >= 0 and < 65536. Received an instance of Object. | Object.getInspectPort (node:internal/util/inspector:42:3) | <file>:62:26
+port fn throws Error undefined fn | thrower (<file>:63:71) | Object.getInspectPort (node:internal/util/inspector:35:19) | <file>:63:29
+port fn bad RangeError ERR_SOCKET_BAD_PORT Port should be >= 0 and < 65536. Received type string ('x'). | Object.getInspectPort (node:internal/util/inspector:42:3) | <file>:64:26
+message ok false,false
+console require ok function,require,true,function,object,true,require
+console require kept ok true
+console require present ok 1
+console null TypeError undefined Cannot read properties of null (reading 'require') | Object.installConsoleExtensions (node:internal/util/inspector:71:22) | <file>:76:27
+console frozen TypeError undefined Cannot add property require, object is not extensible | Object.installConsoleExtensions (node:internal/util/inspector:80:26) | <file>:77:29
