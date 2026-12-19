@@ -16,6 +16,7 @@ import (
 // parent joins the thread on its own loop.
 func (t *thread) run() {
 	t.runEnv()
+	t.envPort = js.Value{}
 	t.childData.Close()
 	close(t.done)
 	t.handle.SetImmediateThreadsafe(t.join)

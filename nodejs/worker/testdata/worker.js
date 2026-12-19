@@ -4,11 +4,18 @@
 // nested workers, and threadId / isMainThread / resourceLimits.
 const { Worker, isMainThread, threadId, resourceLimits, MessageChannel, receiveMessageOnPort } = require('worker_threads');
 
+// An eval'd worker's exit waits until the parent has seen it online. One that posts and exits at
+// once could otherwise be seen exiting first, and node's exit handling drains the public port before
+// the internal one: its messages would come before 'online', as they do in node for a parent busy
+// that long.
+const gated = (code) => `{ const g = require('worker_threads').workerData.gate; process.on('exit', () => Atomics.wait(g, 0, 0, 10000)); }\n${code}`;
+
 function run(code, opts = {}, onMessage, start) {
   return new Promise((resolve) => {
-    const w = new Worker(code, { eval: true, ...opts });
+    const gate = new Int32Array(new SharedArrayBuffer(4));
+    const w = new Worker(opts.eval === false ? code : gated(code), { eval: true, ...opts, workerData: { gate, data: opts.workerData } });
     const events = [];
-    w.on('online', () => events.push('online'));
+    w.on('online', () => { Atomics.store(gate, 0, 1); Atomics.notify(gate, 0); events.push('online'); });
     w.on('message', (m) => { events.push(['message', m]); if (onMessage) onMessage(w, m); });
     w.on('error', (e) => events.push(['error', e && e.name, e && e.message, e && e.code]));
     w.on('exit', (code) => { events.push(['exit', code]); resolve({ w, events }); });
@@ -21,7 +28,7 @@ async function main() {
 
   let r = await run(`
     const { parentPort, workerData, isMainThread, threadId } = require('worker_threads');
-    parentPort.postMessage({ isMainThread, threadId: typeof threadId, data: workerData, argv: process.argv.slice(1) });
+    parentPort.postMessage({ isMainThread, threadId: typeof threadId, data: workerData.data, argv: process.argv.slice(1) });
   `, { workerData: { a: [1, 2], m: new Map([[1, 'x']]) }, argv: ['x', 3] });
   console.log('1', JSON.stringify(r.events, (k, v) => v instanceof Map ? [...v] : v));
 
@@ -82,7 +89,7 @@ async function main() {
   {
     const { port1, port2 } = new MessageChannel();
     r = await run(`
-      const { workerData: { port } } = require('worker_threads');
+      const { workerData: { data: { port } } } = require('worker_threads');
       port.postMessage('via port');
       port.close();
     `, { workerData: { port: port2 }, transferList: [port2] });
