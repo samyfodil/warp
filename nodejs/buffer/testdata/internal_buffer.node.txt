@@ -1,0 +1,56 @@
+export FastBuffer function "FastBuffer" 3 true
+export addBufferPrototypeMethods function "addBufferPrototypeMethods" 1 true
+export markAsUntransferable function "markAsUntransferable" 1 true
+export isMarkedAsUntransferable function "isMarkedAsUntransferable" 1 true
+export createUnsafeBuffer function "createUnsafeBuffer" 1 true
+export readUInt16BE function "readUInt16BE" 0 true
+export readUInt32BE function "readUInt32BE" 0 true
+export reconnectZeroFillToggle function "reconnectZeroFillToggle" 0 true
+fast true true true true
+fast new 3 2 true
+fast call TypeError undefined Class constructor FastBuffer cannot be invoked without 'new' | <file>:33:25
+reads true true 258
+add undefined
+add keys 76 readBigUInt64LE,readBigUInt64BE,readBigUint64LE,readBigUint64BE,readBigInt64LE,readBigInt64BE,writeBigUInt64LE,writeBigUInt64BE,writeBigUint64LE,writeBigUint64BE,writeBigInt64LE,writeBigInt64BE,readUIntLE,readUInt32LE,readUInt16LE,readUInt8,readUIntBE,readUInt32BE,readUInt16BE,readUintLE,readUint32LE,readUint16LE,readUint8,readUintBE,readUint32BE,readUint16BE,readIntLE,readInt32LE,readInt16LE,readInt8,readIntBE,readInt32BE,readInt16BE,writeUIntLE,writeUInt32LE,writeUInt16LE,writeUInt8,writeUIntBE,writeUInt32BE,writeUInt16BE,writeUintLE,writeUint32LE,writeUint16LE,writeUint8,writeUintBE,writeUint32BE,writeUint16BE,writeIntLE,writeInt32LE,writeInt16LE,writeInt8,writeIntBE,writeInt32BE,writeInt16BE,readFloatLE,readFloatBE,readDoubleLE,readDoubleBE,writeFloatLE,writeFloatBE,writeDoubleLE,writeDoubleBE,asciiSlice,base64Slice,base64urlSlice,latin1Slice,hexSlice,ucs2Slice,utf8Slice,asciiWrite,base64Write,base64urlWrite,latin1Write,hexWrite,ucs2Write,utf8Write
+add other asciiWrite,latin1Write,utf8Write function "" 1 true; function "" 1 true; function "" 1 true
+add again asciiWrite,latin1Write,utf8Write
+add writes true abc
+add undefined TypeError undefined Cannot set properties of undefined (setting 'readBigUInt64LE') | Object.addBufferPrototypeMethods (node:internal/buffer:966:25) | <file>:48:32
+add frozen TypeError undefined Cannot add property readBigUInt64LE, object is not extensible | Object.addBufferPrototypeMethods (node:internal/buffer:966:25) | <file>:49:29
+add setter readBigInt64BE Error undefined readBigInt64BE | set readBigInt64BE (<file>:52:89) | Object.addBufferPrototypeMethods (node:internal/buffer:971:24) | <file>:52:39
+add setter readUIntLE Error undefined readUIntLE | set readUIntLE (<file>:52:89) | Object.addBufferPrototypeMethods (node:internal/buffer:979:20) | <file>:52:39
+add setter writeInt16BE Error undefined writeInt16BE | set writeInt16BE (<file>:52:89) | Object.addBufferPrototypeMethods (node:internal/buffer:1021:22) | <file>:52:39
+add setter readFloatLE Error undefined readFloatLE | set readFloatLE (<file>:52:89) | Object.addBufferPrototypeMethods (node:internal/buffer:1023:21) | <file>:52:39
+add setter asciiSlice Error undefined asciiSlice | set asciiSlice (<file>:52:89) | Object.addBufferPrototypeMethods (node:internal/buffer:1032:20) | <file>:52:39
+add setter asciiWrite Error undefined asciiWrite | set asciiWrite (<file>:52:89) | Object.addBufferPrototypeMethods (node:internal/buffer:1039:20) | <file>:52:39
+add setter base64Write Error undefined base64Write | set base64Write (<file>:52:89) | Object.addBufferPrototypeMethods (node:internal/buffer:1048:21) | <file>:52:39
+add setter latin1Write Error undefined latin1Write | set latin1Write (<file>:52:89) | Object.addBufferPrototypeMethods (node:internal/buffer:1050:21) | <file>:52:39
+add setter ucs2Write Error undefined ucs2Write | set ucs2Write (<file>:52:89) | Object.addBufferPrototypeMethods (node:internal/buffer:1060:19) | <file>:52:39
+add setter utf8Write Error undefined utf8Write | set utf8Write (<file>:52:89) | Object.addBufferPrototypeMethods (node:internal/buffer:1061:19) | <file>:52:39
+mark primitive number undefined false
+mark primitive string undefined false
+mark primitive boolean undefined false
+mark primitive symbol undefined false
+mark primitive bigint undefined false
+mark primitive undefined undefined false
+mark primitive object undefined false
+obj before false
+mark obj undefined 0 0
+obj after true
+inherits false
+function true
+mark frozen ok undefined
+frozen true
+mark non-extensible ok undefined
+non-extensible true
+mark proxy TypeError undefined Cannot pass private property name to proxy trap | Object.markAsUntransferable (node:internal/buffer:1077:45) | <file>:80:29
+proxy false
+proxy traps 
+number false
+buffer pool true
+alloc false
+unsafe 4 true true 0
+unsafe negative RangeError undefined Invalid typed array length: -1 | new Uint8Array (<anonymous>) | new FastBuffer (node:internal/buffer:961:5) | Object.createUnsafeBuffer (node:internal/buffer:1097:12) | <file>:89:34
+unsafe huge RangeError undefined Invalid typed array length: 9007199254740992 | new Uint8Array (<anonymous>) | new FastBuffer (node:internal/buffer:961:5) | Object.createUnsafeBuffer (node:internal/buffer:1097:12) | <file>:90:30
+unsafe string 3 0
+reconnect undefined

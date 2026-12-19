@@ -3,6 +3,8 @@ package buffer_test
 import (
 	"testing"
 
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
 )
 
@@ -28,4 +30,16 @@ func TestFrames(t *testing.T) { nodetest.Check(t, "testdata/frames.js", nil) }
 // a replaced %TypedArray%.prototype getter answers, not the view's slots.
 func TestShadowedViewGettersAgainstNode(t *testing.T) {
 	nodetest.Check(t, "testdata/shadowed.js", nil)
+}
+
+// internal/buffer: its exports, addBufferPrototypeMethods, untransferable marks and
+// createUnsafeBuffer, against node with --expose-internals.
+func TestInternalBufferAgainstNode(t *testing.T) {
+	nodetest.Check(t, "testdata/internal_buffer.js", func(vm *js.Runtime) error {
+		m, err := builtin.Require(vm, "internal/buffer")
+		if err != nil {
+			return err
+		}
+		return vm.Set("internalBuffer", m)
+	})
 }

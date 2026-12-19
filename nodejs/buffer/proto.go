@@ -15,7 +15,7 @@ import (
 // writes, which check their offset and length first.
 func (s *state) addEncodingMethods() error {
 	p := s.proto
-	for _, e := range []encoding{encASCII, encBase64, encBase64URL, encLatin1, encHex, encUCS2, encUTF8} {
+	for _, e := range encodingMethods {
 		name := encMethodName(e) + "Slice"
 		fn, err := s.method(name, 0, func(call js.FunctionCall) (js.Value, error) {
 			return s.sliceMethod(call.This, call.Argument(0), call.Argument(1), e, nil)
@@ -28,27 +28,32 @@ func (s *state) addEncodingMethods() error {
 			return err
 		}
 	}
-	for _, e := range []encoding{encASCII, encBase64, encBase64URL, encLatin1, encHex, encUCS2, encUTF8} {
-		name := encMethodName(e) + "Write"
-		write := func(call js.FunctionCall) (js.Value, error) {
-			return s.writeWith(call.This, call.Argument(0), call.Argument(1), call.Argument(2), e, nil)
-		}
-		var fn js.Value
-		var err error
-		if wrappers[e] != nil {
-			fn, err = s.jsFn("", 1, write)
-		} else {
-			fn, err = s.method(name, 0, write)
-		}
+	for _, e := range encodingMethods {
+		fn, err := s.encodingWrite(e)
 		if err != nil {
 			return err
 		}
 		s.writers[e] = fn.Keep()
-		if err := p.Set(name, fn); err != nil {
+		if err := p.Set(encMethodName(e)+"Write", fn); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// encodingMethods are the encodings with a slice and a write method, in node's order.
+var encodingMethods = []encoding{encASCII, encBase64, encBase64URL, encLatin1, encHex, encUCS2, encUTF8}
+
+// encodingWrite is a new <encoding>Write method: the binding's, or the JS wrapper node puts around
+// the one-byte and UTF-8 ones.
+func (s *state) encodingWrite(e encoding) (js.Value, error) {
+	write := func(call js.FunctionCall) (js.Value, error) {
+		return s.writeWith(call.This, call.Argument(0), call.Argument(1), call.Argument(2), e, nil)
+	}
+	if wrappers[e] != nil {
+		return s.jsFn("", 1, write)
+	}
+	return s.method(encMethodName(e)+"Write", 0, write)
 }
 
 func encMethodName(e encoding) string {

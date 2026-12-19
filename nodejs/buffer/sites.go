@@ -56,6 +56,9 @@ func addSite(d siteData) bsite {
 	return bsite(len(siteTable) - 1)
 }
 
+// FastBuffer's constructor, super(bufferOrLength, byteOffset, length).
+var sFastBuffer = ctor(mInternal, "FastBuffer", 961, 5)
+
 // The checks of lib/internal/buffer.js the reads and writes share.
 var (
 	sBoundsFloor    = fn(mInternal, "boundsError", 80, 7)  // MathFloor(value)

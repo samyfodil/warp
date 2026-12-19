@@ -329,10 +329,12 @@ func (s *state) addReadWriteMethods() error {
 		"readFloatLE", "readFloatBE", "readDoubleLE", "readDoubleBE", "writeFloatLE", "writeFloatBE", "writeDoubleLE", "writeDoubleBE",
 	}
 	for _, n := range order {
+		fns[n] = fns[n].Keep()
 		if err := p.Set(n, fns[n]); err != nil {
 			return err
 		}
 	}
+	s.readWrites = fns
 	return nil
 }
 
