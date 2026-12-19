@@ -4,7 +4,9 @@
 // takes, the ones it ignores, and the ones that clear an earlier comment, for eval, new Function,
 // vm.runInThisContext and vm.Script.
 const vm = require('vm');
-const out = (...a) => print(...a.map((x) => String(x).split(__filename).join("<file>")));
+// The file's path, also as JSON escapes it (a Windows path's backslashes doubled), is <file>.
+const out = (...a) => print(...a.map((x) => String(x).split(JSON.stringify(__filename).slice(1, -1)).join("<file>")
+  .split(__filename).join("<file>")));
 
 const sites = (e) => {
   const prep = Error.prepareStackTrace;

@@ -1,7 +1,7 @@
-method Error: m | at origM (<tmp>/orig.ts:12:5) | at <dir>/prepare_frames.js:85:47
-constructor Error: ctor | at new C (<tmp>/orig.ts:42:5) | at <dir>/prepare_frames.js:86:38
-caller name Error: inner | at origInner (<tmp>/orig.ts:62:3) | at Object.caller (<tmp>/orig.ts:52:10) | at <dir>/prepare_frames.js:87:42
-unmapped Error: un | at exports.unmapped (<tmp>/gen.js:1:48) | at <dir>/prepare_frames.js:88:39
+method Error: m | at origM (<tmp>/orig.ts:12:5) | at <dir>/prepare_frames.js:90:47
+constructor Error: ctor | at new C (<tmp>/orig.ts:42:5) | at <dir>/prepare_frames.js:91:38
+caller name Error: inner | at origInner (<tmp>/orig.ts:62:3) | at Object.caller (<tmp>/orig.ts:52:10) | at <dir>/prepare_frames.js:92:42
+unmapped Error: un | at exports.unmapped (<tmp>/gen.js:1:48) | at <dir>/prepare_frames.js:93:39
 node error TypeError [ERR_INVALID_ARG_TYPE]: The "size" argument must be of type number. Received type string ('x')
 no frames "Error: ctor"
 captured Error

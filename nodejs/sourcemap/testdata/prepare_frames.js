@@ -10,7 +10,12 @@ const os = require('os');
 const path = require('path');
 
 const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'smp-')));
-const clean = (s) => String(s).split(dir).join('<tmp>').split(__dirname).join('<dir>');
+// The temporary directory is <tmp> and this one <dir>, as paths, as file URLs, and as JSON escapes
+// them (a Windows path's backslashes doubled).
+const clean = (s) => [[dir, '<tmp>'], [__dirname, '<dir>']].reduce((t, [p, to]) => t
+  .split(require('url').pathToFileURL(p).href).join(`file://${to}`)
+  .split(JSON.stringify(p).slice(1, -1)).join(to)
+  .split(p).join(to), String(s));
 const head = (e, n = 3) => clean(String(e?.stack).split('\n').slice(0, n).map((l) => l.trim()).join(' | '));
 const frames = (stack) => String(stack).split('\n').slice(1)
   .filter((l) => /node:internal\/source_map\//.test(l))

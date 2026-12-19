@@ -13,23 +13,23 @@ runInThisContext at a.js:1:9 ["v.js","a.js","<u>",false,1,9]
 Script at a.js:1:9 ["evalmachine.<anonymous>","a.js","<u>",false,1,9]
 sourceMapURL "<u>"
 == "/*# sourceURL=a.js */"
-eval at eval (eval at eval (<file>:24:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:24:18)",true,1,9]
-indirect at eval (eval at indirect (<file>:25:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:25:31)",true,1,9]
-Function at eval (eval at Function (<file>:26:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:26:22)",true,3,9]
+eval at eval (eval at eval (<file>:26:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:26:18)",true,1,9]
+indirect at eval (eval at indirect (<file>:27:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:27:31)",true,1,9]
+Function at eval (eval at Function (<file>:28:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:28:22)",true,3,9]
 runInThisContext at v.js:1:9 ["v.js","v.js","<u>",false,1,9]
 Script at evalmachine.<anonymous>:1:9 ["evalmachine.<anonymous>","evalmachine.<anonymous>","<u>",false,1,9]
 sourceMapURL "<u>"
 == "//#sourceURL=a.js"
-eval at eval (eval at eval (<file>:24:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:24:18)",true,1,9]
-indirect at eval (eval at indirect (<file>:25:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:25:31)",true,1,9]
-Function at eval (eval at Function (<file>:26:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:26:22)",true,3,9]
+eval at eval (eval at eval (<file>:26:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:26:18)",true,1,9]
+indirect at eval (eval at indirect (<file>:27:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:27:31)",true,1,9]
+Function at eval (eval at Function (<file>:28:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:28:22)",true,3,9]
 runInThisContext at v.js:1:9 ["v.js","v.js","<u>",false,1,9]
 Script at evalmachine.<anonymous>:1:9 ["evalmachine.<anonymous>","evalmachine.<anonymous>","<u>",false,1,9]
 sourceMapURL "<u>"
 == "//# sourceURL = a.js"
-eval at eval (eval at eval (<file>:24:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:24:18)",true,1,9]
-indirect at eval (eval at indirect (<file>:25:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:25:31)",true,1,9]
-Function at eval (eval at Function (<file>:26:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:26:22)",true,3,9]
+eval at eval (eval at eval (<file>:26:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:26:18)",true,1,9]
+indirect at eval (eval at indirect (<file>:27:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:27:31)",true,1,9]
+Function at eval (eval at Function (<file>:28:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:28:22)",true,3,9]
 runInThisContext at v.js:1:9 ["v.js","v.js","<u>",false,1,9]
 Script at evalmachine.<anonymous>:1:9 ["evalmachine.<anonymous>","evalmachine.<anonymous>","<u>",false,1,9]
 sourceMapURL "<u>"
@@ -48,9 +48,9 @@ runInThisContext at a.js:1:9 ["v.js","a.js","<u>",false,1,9]
 Script at a.js:1:9 ["evalmachine.<anonymous>","a.js","<u>",false,1,9]
 sourceMapURL "<u>"
 == "//# sourceURL=a.js junk"
-eval at eval (eval at eval (<file>:24:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:24:18)",true,1,9]
-indirect at eval (eval at indirect (<file>:25:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:25:31)",true,1,9]
-Function at eval (eval at Function (<file>:26:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:26:22)",true,3,9]
+eval at eval (eval at eval (<file>:26:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:26:18)",true,1,9]
+indirect at eval (eval at indirect (<file>:27:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:27:31)",true,1,9]
+Function at eval (eval at Function (<file>:28:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:28:22)",true,3,9]
 runInThisContext at v.js:1:9 ["v.js","v.js","<u>",false,1,9]
 Script at evalmachine.<anonymous>:1:9 ["evalmachine.<anonymous>","evalmachine.<anonymous>","<u>",false,1,9]
 sourceMapURL "<u>"
@@ -76,9 +76,9 @@ runInThisContext at b.js:1:9 ["v.js","b.js","<u>",false,1,9]
 Script at b.js:1:9 ["evalmachine.<anonymous>","b.js","<u>",false,1,9]
 sourceMapURL "<u>"
 == "//# sourceURL=a.js\n//# sourceURL="
-eval at eval (eval at eval (<file>:24:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:24:18)",true,1,9]
-indirect at eval (eval at indirect (<file>:25:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:25:31)",true,1,9]
-Function at eval (eval at Function (<file>:26:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:26:22)",true,3,9]
+eval at eval (eval at eval (<file>:26:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:26:18)",true,1,9]
+indirect at eval (eval at indirect (<file>:27:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:27:31)",true,1,9]
+Function at eval (eval at Function (<file>:28:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:28:22)",true,3,9]
 runInThisContext at v.js:1:9 ["v.js","v.js","<u>",false,1,9]
 Script at evalmachine.<anonymous>:1:9 ["evalmachine.<anonymous>","evalmachine.<anonymous>","<u>",false,1,9]
 sourceMapURL "<u>"
@@ -90,9 +90,9 @@ runInThisContext at "x":1:9 ["v.js","\"x\"","<u>",false,1,9]
 Script at "x":1:9 ["evalmachine.<anonymous>","\"x\"","<u>",false,1,9]
 sourceMapURL "<u>"
 == "//# sourceURL=a.js\n//# sourceURL=b.js c"
-eval at eval (eval at eval (<file>:24:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:24:18)",true,1,9]
-indirect at eval (eval at indirect (<file>:25:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:25:31)",true,1,9]
-Function at eval (eval at Function (<file>:26:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:26:22)",true,3,9]
+eval at eval (eval at eval (<file>:26:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:26:18)",true,1,9]
+indirect at eval (eval at indirect (<file>:27:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:27:31)",true,1,9]
+Function at eval (eval at Function (<file>:28:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:28:22)",true,3,9]
 runInThisContext at v.js:1:9 ["v.js","v.js","<u>",false,1,9]
 Script at evalmachine.<anonymous>:1:9 ["evalmachine.<anonymous>","evalmachine.<anonymous>","<u>",false,1,9]
 sourceMapURL "<u>"
@@ -111,16 +111,16 @@ runInThisContext at a.js:1:9 ["v.js","a.js","<u>",false,1,9]
 Script at a.js:1:9 ["evalmachine.<anonymous>","a.js","<u>",false,1,9]
 sourceMapURL "<u>"
 == "\"//# sourceURL=s.js\""
-eval at eval (eval at eval (<file>:24:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:24:18)",true,1,9]
-indirect at eval (eval at indirect (<file>:25:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:25:31)",true,1,9]
-Function at eval (eval at Function (<file>:26:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:26:22)",true,3,9]
+eval at eval (eval at eval (<file>:26:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:26:18)",true,1,9]
+indirect at eval (eval at indirect (<file>:27:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:27:31)",true,1,9]
+Function at eval (eval at Function (<file>:28:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:28:22)",true,3,9]
 runInThisContext at v.js:1:9 ["v.js","v.js","<u>",false,1,9]
 Script at evalmachine.<anonymous>:1:9 ["evalmachine.<anonymous>","evalmachine.<anonymous>","<u>",false,1,9]
 sourceMapURL "<u>"
 == "`\n//# sourceURL=t.js\n`"
-eval at eval (eval at eval (<file>:24:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:24:18)",true,1,9]
-indirect at eval (eval at indirect (<file>:25:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:25:31)",true,1,9]
-Function at eval (eval at Function (<file>:26:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:26:22)",true,3,9]
+eval at eval (eval at eval (<file>:26:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:26:18)",true,1,9]
+indirect at eval (eval at indirect (<file>:27:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:27:31)",true,1,9]
+Function at eval (eval at Function (<file>:28:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:28:22)",true,3,9]
 runInThisContext at v.js:1:9 ["v.js","v.js","<u>",false,1,9]
 Script at evalmachine.<anonymous>:1:9 ["evalmachine.<anonymous>","evalmachine.<anonymous>","<u>",false,1,9]
 sourceMapURL "<u>"
@@ -132,9 +132,9 @@ runInThisContext at a.js:1:9 ["v.js","a.js","<u>",false,1,9]
 Script at a.js:1:9 ["evalmachine.<anonymous>","a.js","<u>",false,1,9]
 sourceMapURL "<u>"
 == "//# sourceURL=a b.js"
-eval at eval (eval at eval (<file>:24:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:24:18)",true,1,9]
-indirect at eval (eval at indirect (<file>:25:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:25:31)",true,1,9]
-Function at eval (eval at Function (<file>:26:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:26:22)",true,3,9]
+eval at eval (eval at eval (<file>:26:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:26:18)",true,1,9]
+indirect at eval (eval at indirect (<file>:27:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:27:31)",true,1,9]
+Function at eval (eval at Function (<file>:28:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:28:22)",true,3,9]
 runInThisContext at v.js:1:9 ["v.js","v.js","<u>",false,1,9]
 Script at evalmachine.<anonymous>:1:9 ["evalmachine.<anonymous>","evalmachine.<anonymous>","<u>",false,1,9]
 sourceMapURL "<u>"
@@ -167,9 +167,9 @@ runInThisContext at é.js:1:9 ["v.js","é.js","<u>",false,1,9]
 Script at é.js:1:9 ["evalmachine.<anonymous>","é.js","<u>",false,1,9]
 sourceMapURL "<u>"
 == "//# sourceURL="
-eval at eval (eval at eval (<file>:24:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:24:18)",true,1,9]
-indirect at eval (eval at indirect (<file>:25:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:25:31)",true,1,9]
-Function at eval (eval at Function (<file>:26:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:26:22)",true,3,9]
+eval at eval (eval at eval (<file>:26:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:26:18)",true,1,9]
+indirect at eval (eval at indirect (<file>:27:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:27:31)",true,1,9]
+Function at eval (eval at Function (<file>:28:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:28:22)",true,3,9]
 runInThisContext at v.js:1:9 ["v.js","v.js","<u>",false,1,9]
 Script at evalmachine.<anonymous>:1:9 ["evalmachine.<anonymous>","evalmachine.<anonymous>","<u>",false,1,9]
 sourceMapURL "<u>"
@@ -181,9 +181,9 @@ runInThisContext at inner.js:1:9 ["v.js","inner.js","<u>",false,1,9]
 Script at inner.js:1:9 ["evalmachine.<anonymous>","inner.js","<u>",false,1,9]
 sourceMapURL "<u>"
 == "//# sourceMappingURL=m.map"
-eval at eval (eval at eval (<file>:24:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:24:18)",true,1,9]
-indirect at eval (eval at indirect (<file>:25:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:25:31)",true,1,9]
-Function at eval (eval at Function (<file>:26:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:26:22)",true,3,9]
+eval at eval (eval at eval (<file>:26:18), <anonymous>:1:9) ["<u>","<u>","eval at eval (<file>:26:18)",true,1,9]
+indirect at eval (eval at indirect (<file>:27:31), <anonymous>:1:9) ["<u>","<u>","eval at indirect (<file>:27:31)",true,1,9]
+Function at eval (eval at Function (<file>:28:22), <anonymous>:3:9) ["<u>","<u>","eval at Function (<file>:28:22)",true,3,9]
 runInThisContext at v.js:1:9 ["v.js","v.js","<u>",false,1,9]
 Script at evalmachine.<anonymous>:1:9 ["evalmachine.<anonymous>","evalmachine.<anonymous>","<u>",false,1,9]
 sourceMapURL "m.map"
@@ -198,9 +198,9 @@ nested at eval (inner.js:1:1) ["<u>","inner.js","inner.js",true,1,1]
 deep at d (deep.js:1:23) | at eval (deep.js:2:1)
 deep sites [["<u>","deep.js","deep.js",true,1,23],["<u>","deep.js","deep.js",true,2,1]]
 later call at named (fn.js:1:28) 43
-origin at eval (eval at <anonymous> (eval at <anonymous> (<file>:95:22)), <anonymous>:1:1) ["<u>","<u>","eval at <anonymous> (eval at <anonymous> (<file>:95:47))",true,1,1]
+origin at eval (eval at <anonymous> (eval at <anonymous> (<file>:97:22)), <anonymous>:1:1) ["<u>","<u>","eval at <anonymous> (eval at <anonymous> (<file>:97:47))",true,1,1]
 origin vm at eval (eval at <anonymous> (v.js:1:1), <anonymous>:1:1) ["<u>","<u>","eval at <anonymous> (v.js:1:1)",true,1,1]
-origin at eval (eval at <anonymous> (eval at <anonymous> (eval at <anonymous> (<file>:95:22))), <anonymous>:1:1) ["<u>","<u>","eval at <anonymous> (eval at <anonymous> (eval at <anonymous> (<file>:95:47)))",true,1,1]
+origin at eval (eval at <anonymous> (eval at <anonymous> (eval at <anonymous> (<file>:97:22))), <anonymous>:1:1) ["<u>","<u>","eval at <anonymous> (eval at <anonymous> (eval at <anonymous> (<file>:97:47)))",true,1,1]
 origin vm at eval (eval at <anonymous> (eval at <anonymous> (v.js:1:1)), <anonymous>:1:1) ["<u>","<u>","eval at <anonymous> (eval at <anonymous> (v.js:1:1))",true,1,1]
 origin at eval (eval at <anonymous> (outer.js), <anonymous>:1:1) ["<u>","<u>","eval at <anonymous> (outer.js)",true,1,1]
 origin vm at eval (eval at <anonymous> (v.js:1:1), <anonymous>:1:1) ["<u>","<u>","eval at <anonymous> (v.js:1:1)",true,1,1]
