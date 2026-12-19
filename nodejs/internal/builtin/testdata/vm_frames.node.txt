@@ -1,0 +1,169 @@
+export Script function Script/1/object true true
+export createContext function createContext/0/object true true
+export createScript function createScript/2/object true true
+export runInContext function runInContext/3/object true true
+export runInNewContext function runInNewContext/3/object true true
+export runInThisContext function runInThisContext/2/object true true
+export isContext function isContext/1/object true true
+export compileFunction function compileFunction/2/object true true
+export measureMemory function measureMemory/0/object true true
+export constants object  true true
+constants true null USE_MAIN_CONTEXT_DEFAULT_LOADER:symbol:vm_dynamic_import_main_context_default DONT_CONTEXTIFY:symbol:vm_context_no_contextify
+Script Script/1/object ContextifyScript constructor:Script/1/object:false runInThisContext:runInThisContext/1/undefined:false runInContext:runInContext/2/undefined:false runInNewContext:runInNewContext/2/undefined:false
+isContext 1 TypeError ERR_INVALID_ARG_TYPE The "object" argument must be of type object. Received type number (1) | at Object.isContext (node:vm:79:3)
+isContext null TypeError ERR_INVALID_ARG_TYPE The "object" argument must be of type object. Received null | at Object.isContext (node:vm:79:3)
+isContext array ok false
+isContext ctx ok true
+Script call TypeError undefined Class constructor Script cannot be invoked without 'new' | 
+Script symbol TypeError undefined Cannot convert a Symbol value to a string | at new Script (node:vm:86:5)
+toString
+Script object code ok 42
+Script options 5 TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (5) | at new Script (node:vm:90:7)
+Script options null TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received null | at new Script (node:vm:90:7)
+Script string filename Error undefined x | at Script.runInThisContext (node:vm:137:12)
+get filename
+get lineOffset
+get columnOffset
+get cachedData
+get produceCachedData
+get importModuleDynamically
+get [script parsing context]
+Script reads ok 1
+Script inherited TypeError ERR_INVALID_ARG_TYPE The "options.filename" property must be of type string. Received type number (1) | at new Script (node:vm:103:5)
+Script filename 1 TypeError ERR_INVALID_ARG_TYPE The "options.filename" property must be of type string. Received type number (1) | at new Script (node:vm:103:5)
+Script lineOffset x TypeError ERR_INVALID_ARG_TYPE The "options.lineOffset" property must be of type number. Received type string ('x') | at new Script (node:vm:104:5)
+Script lineOffset 2147483648 RangeError ERR_OUT_OF_RANGE The value of "options.lineOffset" is out of range. It must be >= -2147483648 && <= 2147483647. Received 2147483648 | at new Script (node:vm:104:5)
+Script columnOffset 1.5 RangeError ERR_OUT_OF_RANGE The value of "options.columnOffset" is out of range. It must be an integer. Received 1.5 | at new Script (node:vm:105:5)
+Script cachedData x TypeError ERR_INVALID_ARG_TYPE The "options.cachedData" property must be an instance of Buffer, TypedArray, or DataView. Received type string ('x') | at new Script (node:vm:107:7)
+Script produceCachedData 1 TypeError ERR_INVALID_ARG_TYPE The "options.produceCachedData" property must be of type boolean. Received type number (1) | at new Script (node:vm:109:5)
+Script importModuleDynamically 1 TypeError ERR_INVALID_ARG_TYPE The "options.importModuleDynamically" property must be of type function. Received type number (1) | at getHostDefinedOptionId (node:internal/vm:60:5) | at new Script (node:vm:112:9)
+Script syntax SyntaxError undefined Unexpected end of input | at new Script (node:vm:117:7)
+Script offsets Error undefined off | at Script.runInThisContext (node:vm:137:12)
+Script subclass ok true true 42
+Script default import ok 1
+Script import function ok object
+runInThisContext ok undefined
+runInThisContext options 5 TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (5) | at getRunInContextArgs (node:vm:166:3) | at Script.runInThisContext (node:vm:133:37)
+get timeout
+get displayErrors
+get breakOnSigint
+get [kVmBreakFirstLineSymbol]
+runInThisContext reads ok undefined
+runInThisContext timeout x TypeError ERR_INVALID_ARG_TYPE The "options.timeout" property must be of type number. Received type string ('x') | at getRunInContextArgs (node:vm:172:5) | at Script.runInThisContext (node:vm:133:37)
+runInThisContext timeout 0 RangeError ERR_OUT_OF_RANGE The value of "options.timeout" is out of range. It must be >= 1 && <= 4294967295. Received 0 | at getRunInContextArgs (node:vm:172:5) | at Script.runInThisContext (node:vm:133:37)
+runInThisContext timeout 4294967296 RangeError ERR_OUT_OF_RANGE The value of "options.timeout" is out of range. It must be >= 1 && <= 4294967295. Received 4294967296 | at getRunInContextArgs (node:vm:172:5) | at Script.runInThisContext (node:vm:133:37)
+runInThisContext displayErrors 1 TypeError ERR_INVALID_ARG_TYPE The "options.displayErrors" property must be of type boolean. Received type number (1) | at getRunInContextArgs (node:vm:181:3) | at Script.runInThisContext (node:vm:133:37)
+runInThisContext breakOnSigint x TypeError ERR_INVALID_ARG_TYPE The "options.breakOnSigint" property must be of type boolean. Received type string ('x') | at getRunInContextArgs (node:vm:182:3) | at Script.runInThisContext (node:vm:133:37)
+runInThisContext timeout ok 1
+runInContext {} TypeError ERR_INVALID_ARG_TYPE The "contextifiedObject" argument must be an vm.Context. Received an instance of Object | at validateContext (node:vm:160:11) | at Script.runInContext (node:vm:141:5)
+runInContext 1 TypeError ERR_INVALID_ARG_TYPE The "object" argument must be of type object. Received type number (1) | at isContext (node:vm:79:3) | at validateContext (node:vm:159:8) | at Script.runInContext (node:vm:141:5)
+runInContext ok number
+get timeout
+get displayErrors
+get breakOnSigint
+get [kVmBreakFirstLineSymbol]
+runInContext reads ok number
+runInContext other TypeError undefined Illegal invocation | at Object.runInContext (node:vm:149:12)
+runInThisContext other TypeError undefined Illegal invocation | at Object.runInThisContext (node:vm:137:12)
+runInNewContext ok numberundefined
+get contextName
+get contextOrigin
+get microtaskMode
+get contextCodeGeneration
+get microtaskMode
+get timeout
+get displayErrors
+get breakOnSigint
+get [kVmBreakFirstLineSymbol]
+runInNewContext reads ok 1
+runInNewContext contextName TypeError ERR_INVALID_ARG_TYPE The "options.contextName" property must be of type string. Received type number (1) | at getContextOptions (node:vm:206:5) | at Object.runInNewContext (node:vm:308:48)
+runInNewContext contextOrigin TypeError ERR_INVALID_ARG_TYPE The "options.contextOrigin" property must be of type string. Received type number (1) | at getContextOptions (node:vm:208:5) | at Object.runInNewContext (node:vm:308:48)
+runInNewContext contextCodeGeneration TypeError ERR_INVALID_ARG_TYPE The "options.contextCodeGeneration" property must be of type object. Received type number (1) | at getContextOptions (node:vm:210:5) | at Object.runInNewContext (node:vm:308:48)
+runInNewContext contextCodeGeneration TypeError ERR_INVALID_ARG_TYPE The "options.contextCodeGeneration.strings" property must be of type boolean. Received type number (1) | at getContextOptions (node:vm:214:7) | at Object.runInNewContext (node:vm:308:48)
+runInNewContext contextCodeGeneration TypeError ERR_INVALID_ARG_TYPE The "options.contextCodeGeneration.wasm" property must be of type boolean. Received type number (1) | at getContextOptions (node:vm:216:7) | at Object.runInNewContext (node:vm:308:48)
+runInNewContext microtaskMode TypeError ERR_INVALID_ARG_TYPE The "options.microtaskMode" property must be of type string. Received type number (1) | at getContextOptions (node:vm:220:5) | at Object.runInNewContext (node:vm:308:48)
+runInNewContext codeGeneration EvalError undefined Code generation from strings disallowed for this context | at Script.runInContext (node:vm:149:12) | at Script.runInNewContext (node:vm:154:17) | at Object.runInNewContext (node:vm:310:38)
+cg strings
+cg wasm
+cg strings
+cg wasm
+runInNewContext codeGeneration reads ok 1
+createContext ok true
+createContext same ok true
+createContext 1 TypeError ERR_INVALID_ARG_TYPE The "object" argument must be of type object. Received type number (1) | at isContext (node:vm:79:3) | at Object.createContext (node:vm:226:53)
+createContext options 1 TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (1) | at Object.createContext (node:vm:230:3)
+get name
+get origin
+get codeGeneration
+get microtaskMode
+get importModuleDynamically
+createContext reads ok true
+cg strings
+cg wasm
+createContext codeGeneration reads ok true
+createContext name TypeError ERR_INVALID_ARG_TYPE The "options.name" property must be of type string. Received type number (1) | at Object.createContext (node:vm:240:3)
+createContext origin TypeError ERR_INVALID_ARG_TYPE The "options.origin" property must be of type string. Received type number (1) | at Object.createContext (node:vm:242:5)
+createContext codeGeneration TypeError ERR_INVALID_ARG_TYPE The "options.codeGeneration" property must be of type object. Received type number (1) | at Object.createContext (node:vm:244:5)
+createContext codeGeneration TypeError ERR_INVALID_ARG_TYPE The "options.codeGeneration.strings" property must be of type boolean. Received type number (1) | at Object.createContext (node:vm:250:5)
+createContext codeGeneration TypeError ERR_INVALID_ARG_TYPE The "options.codeGeneration.wasm" property must be of type boolean. Received type string ('x') | at Object.createContext (node:vm:251:5)
+createContext microtaskMode TypeError ERR_INVALID_ARG_VALUE The property 'options.microtaskMode' must be one of: 'afterEvaluate', undefined. Received 'x' | at Object.createContext (node:vm:254:3)
+createContext importModuleDynamically TypeError ERR_INVALID_ARG_TYPE The "options.importModuleDynamically" property must be of type function. Received type string ('x') | at getHostDefinedOptionId (node:internal/vm:60:5) | at Object.createContext (node:vm:260:5)
+createContext no strings EvalError undefined Code generation from strings disallowed for this context | at Script.runInContext (node:vm:149:12) | at Object.runInContext (node:vm:301:6)
+createContext afterEvaluate ok 0
+createContext DONT_CONTEXTIFY ok true function function
+runInContext string Error undefined rc | at Script.runInContext (node:vm:149:12) | at Object.runInContext (node:vm:301:6)
+runInContext {} TypeError ERR_INVALID_ARG_TYPE The "contextifiedObject" argument must be an vm.Context. Received an instance of Object | at validateContext (node:vm:160:11) | at Object.runInContext (node:vm:291:3)
+ownKeys
+get filename
+runInContext spread ok 1
+runInNewContext string Error undefined rn | at Script.runInContext (node:vm:149:12) | at Script.runInNewContext (node:vm:154:17) | at Object.runInNewContext (node:vm:310:38)
+get contextName
+get contextOrigin
+get microtaskMode
+get contextCodeGeneration
+get microtaskMode
+ownKeys
+get filename
+runInNewContext spread ok 3
+runInThisContext string Error undefined rt | at Script.runInThisContext (node:vm:137:12) | at Object.runInThisContext (node:vm:317:38)
+runInThisContext value ok 2
+createScript ok 2
+compileFunction ok 3
+compileFunction code 1 TypeError ERR_INVALID_ARG_TYPE The "code" argument must be of type string. Received type number (1) | at Object.compileFunction (node:vm:321:3)
+compileFunction options 1 TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (1) | at Object.compileFunction (node:vm:322:3)
+compileFunction params TypeError ERR_INVALID_ARG_TYPE The "params" argument must be an instance of Array. Received type string ('a') | at Object.compileFunction (node:vm:324:5)
+compileFunction params 1 TypeError ERR_INVALID_ARG_TYPE The "params[0]" argument must be of type string. Received type number (1) | at Object.compileFunction (node:vm:324:5)
+get filename
+get columnOffset
+get lineOffset
+get cachedData
+get produceCachedData
+get parsingContext
+get contextExtensions
+get importModuleDynamically
+compileFunction reads ok function
+compileFunction filename TypeError ERR_INVALID_ARG_TYPE The "options.filename" property must be of type string. Received type number (1) | at Object.compileFunction (node:vm:337:3)
+compileFunction columnOffset TypeError ERR_INVALID_ARG_TYPE The "options.columnOffset" property must be of type number. Received type string ('x') | at Object.compileFunction (node:vm:338:3)
+compileFunction lineOffset RangeError ERR_OUT_OF_RANGE The value of "options.lineOffset" is out of range. It must be an integer. Received 1.5 | at Object.compileFunction (node:vm:339:3)
+compileFunction cachedData TypeError ERR_INVALID_ARG_TYPE The "options.cachedData" property must be an instance of Buffer, TypedArray, or DataView. Received type number (1) | at Object.compileFunction (node:vm:341:5)
+compileFunction produceCachedData TypeError ERR_INVALID_ARG_TYPE The "options.produceCachedData" property must be of type boolean. Received type string ('x') | at Object.compileFunction (node:vm:342:3)
+compileFunction parsingContext TypeError ERR_INVALID_ARG_TYPE The "options.parsingContext" property must be an instance of Context. Received an instance of Object | at Object.compileFunction (node:vm:349:13)
+compileFunction parsingContext TypeError ERR_INVALID_ARG_TYPE The "options.parsingContext" property must be an instance of Context. Received type number (1) | at Object.compileFunction (node:vm:349:13)
+compileFunction contextExtensions TypeError ERR_INVALID_ARG_TYPE The "options.contextExtensions" property must be an instance of Array. Received type number (1) | at Object.compileFunction (node:vm:356:3)
+compileFunction contextExtensions TypeError ERR_INVALID_ARG_TYPE The "options.contextExtensions[1]" property must be of type object. Received type number (1) | at node:vm:359:5 | at Object.compileFunction (node:vm:357:3)
+compileFunction importModuleDynamically TypeError ERR_INVALID_ARG_TYPE The "options.importModuleDynamically" property must be of type function. Received type number (1) | at getHostDefinedOptionId (node:internal/vm:60:5) | at Object.compileFunction (node:vm:363:7)
+compileFunction extensions ok 3
+compileFunction context ok number
+compileFunction filename Error undefined cf | 
+compileFunction produce ok boolean  0
+measureMemory 1 TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (1) | at Object.measureMemory (node:vm:384:3)
+measureMemory mode TypeError ERR_INVALID_ARG_VALUE The property 'options.mode' must be one of: 'summary', 'detailed'. Received 'x' | at Object.measureMemory (node:vm:386:3)
+measureMemory execution TypeError ERR_INVALID_ARG_VALUE The property 'options.execution' must be one of: 'default', 'eager'. Received 'x' | at Object.measureMemory (node:vm:387:3)
+get mode
+get execution
+measureMemory reads ok true
+breakOnSigint ok 0 2
+breakOnSigint context ok 0 2
+breakOnSigint throws Error undefined in | at sigintHandlersWrap (node:vm:280:12) | at Script.runInThisContext (node:vm:135:14)
+order new a,new b,new a,new b,new a,new b 2 a,once b
+warning ExperimentalWarning vm.measureMemory is an experimental feature and might change at any time
