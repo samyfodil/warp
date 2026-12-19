@@ -3,6 +3,7 @@ package goutil
 import (
 	"math/big"
 
+	"github.com/samyfodil/warp/internal/value"
 	"github.com/samyfodil/warp/internal/wtf8"
 	"github.com/samyfodil/warp/js"
 )
@@ -72,6 +73,16 @@ func Div(r *js.Runtime, a, b js.Value) (js.Value, error) {
 		return js.Value{}, r.Throw(e)
 	}
 	return arith(r, na, nb, func(x, y float64) float64 { return x / y }, (*big.Int).Quo)
+}
+
+// BitAnd is the & operator.
+func BitAnd(r *js.Runtime, a, b js.Value) (js.Value, error) {
+	return arith(r, a, b, func(x, y float64) float64 { return float64(value.ToInt32(x) & value.ToInt32(y)) }, (*big.Int).And)
+}
+
+// BitOr is the | operator.
+func BitOr(r *js.Runtime, a, b js.Value) (js.Value, error) {
+	return arith(r, a, b, func(x, y float64) float64 { return float64(value.ToInt32(x) | value.ToInt32(y)) }, (*big.Int).Or)
 }
 
 // Positive is v > 0.
