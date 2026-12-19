@@ -214,14 +214,37 @@ type (
 	blockListKey     struct{}
 )
 
-// newHandle is an object of the binding's class key holding data, in r.
-func newHandle(r *js.Runtime, key any, data any) (js.Value, error) {
+// newSocketAddress is new SocketAddress(address, port, family, flowlabel)'s address, family AF_INET
+// or AF_INET6; the flow label is IPv6's only.
+func newSocketAddress(r *js.Runtime, address string, port, family int, flow float64) (*socketAddress, error) {
+	sa, err := parseAddr(r, family, address, port)
+	if err != nil {
+		return nil, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_INVALID_ADDRESS", "Invalid socket address"))
+	}
+	a := &socketAddress{sa: sa}
+	if family == afInet6 {
+		a.flow = uint32(flow)
+	}
+	return a, nil
+}
+
+// handleProto is the prototype of the binding's class key in r.
+func handleProto(r *js.Runtime, key any) (js.Value, error) {
 	if r.Data(key) == nil {
 		if _, err := builtin.Binding(r, "block_list"); err != nil {
 			return js.Value{}, err
 		}
 	}
-	return r.NewHostObject(r.Data(key).(js.Value), data)
+	return r.Data(key).(js.Value), nil
+}
+
+// newHandle is an object of the binding's class key holding data, in r.
+func newHandle(r *js.Runtime, key any, data any) (js.Value, error) {
+	proto, err := handleProto(r, key)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return r.NewHostObject(proto, data)
 }
 
 func blockListBinding(r *js.Runtime) (js.Value, error) {
@@ -333,15 +356,7 @@ func blockListBinding(r *js.Runtime) (js.Value, error) {
 		if err != nil {
 			return nil, err
 		}
-		sa, perr := parseAddr(r, int(family), call.Argument(0).String(), int(port))
-		if perr != nil {
-			return nil, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_INVALID_ADDRESS", "Invalid socket address"))
-		}
-		a := &socketAddress{sa: sa}
-		if family == afInet6 {
-			a.flow = uint32(flow)
-		}
-		return a, nil
+		return newSocketAddress(r, call.Argument(0).String(), int(port), int(family), flow)
 	}, []namedFunc{
 		{"detail", addrMethod(func(a *socketAddress, call js.FunctionCall) (js.Value, error) {
 			d := call.Argument(0)

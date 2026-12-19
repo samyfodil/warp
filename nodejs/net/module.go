@@ -8,7 +8,8 @@
 // All of them stand on bindings written here in Go on the host's sockets and resolver: tcp_wrap
 // (tcp.go) and udp_wrap (udp.go) on the handles of nodejs/internal/streambase, cares_wrap
 // (cares.go: getaddrinfo and getnameinfo; resolver.go: ChannelWrap, a DNS client over the host's
-// sockets), and block_list (blocklist.go: SocketAddress and BlockList).
+// sockets), and block_list (blocklist.go: SocketAddress and BlockList), under net.SocketAddress
+// (socketaddress.go) and net.BlockList (blocklistmod.go).
 package net
 
 import (

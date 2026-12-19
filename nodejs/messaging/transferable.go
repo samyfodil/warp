@@ -129,18 +129,35 @@ func (t *transferableMod) defaultValue(js.FunctionCall) (js.Value, error) { retu
 // markTransferMode(obj, cloneable = false, transferable = false) marks obj's transfer mode; a
 // primitive is untransferable already.
 func (t *transferableMod) markTransferMode(c js.FunctionCall) (js.Value, error) {
-	obj := c.Argument(0)
+	return js.Value{}, t.mark(c.Argument(0), c.Argument(1).ToBoolean(), c.Argument(2).ToBoolean())
+}
+
+func (t *transferableMod) mark(obj js.Value, cloneable, transferable bool) error {
 	if !obj.IsObject() {
-		return js.Value{}, nil
+		return nil
 	}
 	mode := modeDisallow
-	if c.Argument(1).ToBoolean() {
+	if cloneable {
 		mode |= modeCloneable
 	}
-	if c.Argument(2).ToBoolean() {
+	if transferable {
 		mode |= modeTransferable
 	}
-	return js.Value{}, obj.SetKey(t.b.transferMode, mode)
+	return obj.SetKey(t.b.transferMode, mode)
+}
+
+// A Marker is js_transferable's markTransferMode in one Runtime, for a Go module's classes.
+type Marker struct{ t *transferableMod }
+
+// MarkerOf is r's Marker.
+func MarkerOf(r *js.Runtime) (Marker, error) {
+	t, err := transferableOf(r)
+	return Marker{t}, err
+}
+
+// Mark is markTransferMode(obj, cloneable, transferable).
+func (k Marker) Mark(obj js.Value, cloneable, transferable bool) error {
+	return k.t.mark(obj, cloneable, transferable)
 }
 
 // setupFn is setup(): the binding's create-object function set.
