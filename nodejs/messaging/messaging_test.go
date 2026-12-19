@@ -17,3 +17,8 @@ func TestTransfer(t *testing.T) { nodetest.Check(t, "testdata/transfer.js", nil)
 
 // A SharedArrayBuffer's clones: new buffers over the same bytes.
 func TestSharedArrayBufferClone(t *testing.T) { nodetest.Check(t, "testdata/sab.js", nil) }
+
+// internal/worker/io: MessagePort's prototype and its ref counting, close callbacks and events,
+// receiveMessageOnPort, markAsUncloneable, BroadcastChannel and its errors' frames, and a worker's
+// stdio streams.
+func TestIO(t *testing.T) { nodetest.Check(t, "testdata/io.js", nil) }

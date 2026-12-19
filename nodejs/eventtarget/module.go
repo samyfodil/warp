@@ -104,6 +104,7 @@ type modKey struct{}
 type propKeys struct {
 	size, next, constructor, typ, defaultPrevented, once, capture, passive, signal, handleEvent     js.PropKey
 	aborted, reason, handler, addEventListener, removeEventListener, dispatchEvent, stopPropagation js.PropKey
+	previous, listener, flags, callback                                                             js.PropKey
 }
 
 // mod is the module's state for one runtime.
@@ -131,6 +132,11 @@ type mod struct {
 
 	// A type record's own keys, which node's root object has: its size and next mirror its fields.
 	rootTemplate *js.ObjectTemplate
+	// A listener record's own keys and prototype, node's Listener's (listener.go), and the callback
+	// node makes for a listener object.
+	listenerTemplate    *js.ObjectTemplate
+	listenerProto       js.Value
+	handleEventCallback js.Value
 	// The names the module reads and writes on its hot paths, interned once.
 	keys propKeys
 
@@ -307,10 +313,14 @@ func (m *mod) templates() error {
 		{&m.keys.aborted, "aborted"}, {&m.keys.reason, "reason"}, {&m.keys.handler, "handler"},
 		{&m.keys.addEventListener, "addEventListener"}, {&m.keys.removeEventListener, "removeEventListener"},
 		{&m.keys.dispatchEvent, "dispatchEvent"}, {&m.keys.stopPropagation, "stopPropagation"},
+		{&m.keys.previous, "previous"}, {&m.keys.listener, "listener"}, {&m.keys.flags, "flags"}, {&m.keys.callback, "callback"},
 	} {
 		if *k.dst, err = r.PropKey(k.name); err != nil {
 			return err
 		}
+	}
+	if err := m.setupListener(); err != nil {
+		return err
 	}
 	if m.signalRemover, err = r.NewFunctionTemplate("", 0, m.removeOnAbort); err != nil {
 		return err
