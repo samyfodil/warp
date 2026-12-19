@@ -7,8 +7,8 @@ import (
 	"github.com/samyfodil/warp/nodejs/eventloop"
 )
 
-// forwardNodeSignals hands Ctrl+C to the program as SIGINT when it listens for it; otherwise it
-// ends the process.
+// forwardNodeSignals hands Ctrl+C to a vm run breaking on SIGINT, or else to the program as SIGINT
+// when it listens for it; otherwise it ends the process.
 func forwardNodeSignals(loop *eventloop.EventLoop) func() {
 	ch := make(chan os.Signal, 4)
 	signal.Notify(ch, os.Interrupt)
@@ -17,6 +17,9 @@ func forwardNodeSignals(loop *eventloop.EventLoop) func() {
 		for {
 			select {
 			case <-ch:
+				if eventloop.InterruptSigint() {
+					continue
+				}
 				if loop.HasSignalHandler(2) {
 					loop.Signal(2)
 					continue

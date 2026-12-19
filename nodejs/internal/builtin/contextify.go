@@ -1,10 +1,7 @@
 package builtin
 
 import (
-	"context"
 	"errors"
-	"strconv"
-	"time"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
@@ -96,25 +93,6 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	warnedRequireESM := false
-	// withTimeout runs f bounded by timeout milliseconds (-1: none); running out is node's
-	// ERR_SCRIPT_EXECUTION_TIMEOUT.
-	withTimeout := func(timeout int64, f func() (js.Value, error)) (js.Value, error) {
-		if timeout < 0 {
-			return f()
-		}
-		var res js.Value
-		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Millisecond)
-		defer cancel()
-		err := r.RunContext(ctx, func() error {
-			var err error
-			res, err = f()
-			return err
-		})
-		if errors.Is(err, context.DeadlineExceeded) {
-			return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_SCRIPT_EXECUTION_TIMEOUT", "Script execution timed out after "+strconv.FormatInt(timeout, 10)+"ms"))
-		}
-		return res, err
-	}
 	sourceMapURLOf := func(src string) (js.Value, error) {
 		if u, ok := sourceMappingURL(src); ok {
 			return r.ToValue(u)
@@ -397,6 +375,7 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
+			breakOnSigint := call.Argument(3).ToBoolean()
 			origin := s.origin
 			if origin.HostDefined, err = call.This.GetKey(hostDefinedSym); err != nil {
 				return js.Value{}, err
@@ -406,11 +385,11 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 				if err != nil {
 					return js.Value{}, err
 				}
-				return withTimeout(timeout, func() (js.Value, error) {
+				return runBounded(r, timeout, breakOnSigint, func() (js.Value, error) {
 					return r.RunScriptFrom(global, s.prog.Source(), origin)
 				})
 			}
-			return withTimeout(timeout, func() (js.Value, error) { return r.RunProgramFrom(s.prog, origin) })
+			return runBounded(r, timeout, breakOnSigint, func() (js.Value, error) { return r.RunProgramFrom(s.prog, origin) })
 		},
 		"createCachedData": func(call js.FunctionCall) (js.Value, error) {
 			s, err := scriptOf(call.This)

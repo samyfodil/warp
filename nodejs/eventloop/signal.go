@@ -23,6 +23,11 @@ type signalWrap struct {
 	closed  bool
 }
 
+// InterruptSigint offers SIGINT to the newest vm run breaking on it (breakOnSigint), which it ends with
+// ERR_SCRIPT_EXECUTION_INTERRUPTED, and reports whether one took it: an embedder offers each SIGINT
+// here before the program. It is safe from any goroutine.
+func InterruptSigint() bool { return builtin.InterruptSigint() }
+
 // HasSignalHandler reports whether a started Signal handle watches sig. It is safe from any
 // goroutine.
 func (loop *EventLoop) HasSignalHandler(sig int) bool {

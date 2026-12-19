@@ -11,10 +11,10 @@ import (
 )
 
 // forwardNodeSignals is node's signal handling for the process: SIGPIPE is ignored, as node ignores
-// it; a signal the program listens for (process.on) goes to its loop; one it does not ends the process
-// with the signal's default action at once, even while JS runs, as the system would. SIGUSR1, which
-// node keeps for its inspector, and the signals the system ignores by default stay ignored. The stop
-// signals keep their default action.
+// it; SIGINT ends a vm run breaking on it, when one is running; a signal the program listens for
+// (process.on) goes to its loop; one it does not ends the process with the signal's default action at
+// once, even while JS runs, as the system would. SIGUSR1, which node keeps for its inspector, and the
+// signals the system ignores by default stay ignored. The stop signals keep their default action.
 func forwardNodeSignals(loop *eventloop.EventLoop) func() {
 	signal.Ignore(syscall.SIGPIPE)
 	ch := make(chan os.Signal, 16)
@@ -27,6 +27,7 @@ func forwardNodeSignals(loop *eventloop.EventLoop) func() {
 			case s := <-ch:
 				sig := int(s.(syscall.Signal))
 				switch {
+				case s == syscall.SIGINT && eventloop.InterruptSigint():
 				case loop.HasSignalHandler(sig):
 					loop.Signal(sig)
 				case sig == int(syscall.SIGUSR1) || sig == int(syscall.SIGWINCH):
