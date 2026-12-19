@@ -56,27 +56,50 @@ func heapUtilsBinding(r *js.Runtime) (js.Value, error) {
 	}
 	// createHeapSnapshotStream takes a snapshot now; the stream's readStart hands it over.
 	err = goutil.SetFunc(r, o, "createHeapSnapshotStream", func(call js.FunctionCall) (js.Value, error) {
-		var buf bytes.Buffer
-		if err := r.WriteHeapSnapshot(&buf, numericValues(r, call.Argument(0))); err != nil {
+		data, err := HeapSnapshot(r, numericValues(r, call.Argument(0)))
+		if err != nil {
 			return js.Value{}, nerrors.Throw(r.NewError("Error", err.Error()))
 		}
-		loop := eventloop.Get(r)
-		if loop == nil {
-			return js.Value{}, nerrors.Throw(r.NewError("Error", "a heap snapshot stream needs an event loop"))
-		}
-		s := &snapshotStream{data: buf.Bytes()}
-		obj, err := r.NewHostObject(proto, s)
-		if err != nil {
-			return js.Value{}, err
-		}
-		s.Common = streambase.Common{Loop: loop, R: r}
-		if s.Wrap, err = loop.NewAsyncWrap(obj, eventloop.Provider("HEAPSNAPSHOT")); err != nil {
-			return js.Value{}, err
-		}
-		s.Wrap.MakeWeak()
-		return obj, nil
+		return newSnapshotStream(r, proto, data)
 	})
 	return o, err
+}
+
+// HeapSnapshot is a snapshot of r's heap in V8's .heapsnapshot format.
+func HeapSnapshot(r *js.Runtime, numericValues bool) ([]byte, error) {
+	var buf bytes.Buffer
+	if err := r.WriteHeapSnapshot(&buf, numericValues); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// NewHeapSnapshotStream is heap::CreateHeapSnapshotStream: a HeapSnapshotStream of r over data, as
+// a worker's snapshot reaches its parent.
+func NewHeapSnapshotStream(r *js.Runtime, data []byte) (js.Value, error) {
+	proto, err := snapshotPrototype(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return newSnapshotStream(r, proto, data)
+}
+
+func newSnapshotStream(r *js.Runtime, proto js.Value, data []byte) (js.Value, error) {
+	loop := eventloop.Get(r)
+	if loop == nil {
+		return js.Value{}, nerrors.Throw(r.NewError("Error", "a heap snapshot stream needs an event loop"))
+	}
+	s := &snapshotStream{data: data}
+	obj, err := r.NewHostObject(proto, s)
+	if err != nil {
+		return js.Value{}, err
+	}
+	s.Common = streambase.Common{Loop: loop, R: r}
+	if s.Wrap, err = loop.NewAsyncWrap(obj, eventloop.Provider("HEAPSNAPSHOT")); err != nil {
+		return js.Value{}, err
+	}
+	s.Wrap.MakeWeak()
+	return obj, nil
 }
 
 // snapshotStream is node's HeapSnapshotStream: readStart emits the snapshot in 64 KiB chunks, then
@@ -87,8 +110,23 @@ type snapshotStream struct {
 	done bool
 }
 
+type snapshotProtoKey struct{}
+
 // snapshotPrototype is HeapSnapshotStream.prototype: AsyncWrap's, with StreamBase's methods.
 func snapshotPrototype(r *js.Runtime) (js.Value, error) {
+	if p, ok := r.Data(snapshotProtoKey{}).(js.Value); ok {
+		return p, nil
+	}
+	p, err := newSnapshotPrototype(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	p = p.Keep()
+	r.SetData(snapshotProtoKey{}, p)
+	return p, nil
+}
+
+func newSnapshotPrototype(r *js.Runtime) (js.Value, error) {
 	asyncProto, err := streambase.AsyncWrapPrototype(r)
 	if err != nil {
 		return js.Value{}, err
