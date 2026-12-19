@@ -548,6 +548,27 @@ of Next and the plain server on .12, 3 rounds)
   side of V8's CallPrinter), and `x | 0` and `&` are goutil's BitOr and BitAnd. Two workers forked
   and listening take about 215 ms with node's JS or the Go port (node 97 ms), and 2000 round-robin
   connections 4.4 s with either (node 1.8 s): the gap to node is not in cluster's code.
+  (v) internal/socketaddress and internal/blocklist (12-19): SocketAddress (its options read in
+  node's order, toLowerCase of the family, parse through a replaceable URL.parse, the getters,
+  inspect, clone and deserialize), BlockList (addAddress, addRange, addSubnet, check, rules, inspect,
+  clone), and the Internal classes a clone is made with, in node's frames ("Object.check" for a {}
+  receiver, "get address", "SocketAddress.isSocketAddress"). A first straight port cost twice what
+  node's JS did; the work node's JS hands to the binding is done in Go where nothing observable can
+  differ: the binding's constructors run directly (node takes them at load), detail and check run
+  directly while the handle's prototype still has the binding's own (Runtime.DataProperty, as
+  getStore checks Map.prototype.get), the getters read this[kDetail] and its key as own data
+  properties (Runtime.OwnData) before falling back to their frames, options' own data properties
+  are read the same way, an ASCII family is lowered in Go while String.prototype.toLowerCase is the
+  primordial (non-ASCII text lowers to neither 'ipv4' nor 'ipv6'), and isSocketAddress's Go runs
+  without a call while the class still has it; the fixture patches each of those and checks the
+  slow paths. Runtime.Data lookups had been walking one probe chain: Go hashes an interface by its
+  value alone, so every zero-size key type hashed alike; Data now keys by the key's type too
+  (Validate's lookup fell from 8% of a construction's instructions to under 2%). On .12, per call,
+  node's JS on warp / the Go port / node: new SocketAddress 15.5 / 19.5 / 4.9 µs, check(string)
+  20.4 / 32.4 / 5.6 µs, check(SocketAddress) 0.95 / 1.07 / 0.16 µs, .port 0.24 / 0.60 / 0.07 µs.
+  The rest is the Go API's per-operation cost (a local handle per OwnData, the VM's construct of a
+  host class, an object template's instance, a getter's host call), which the per-op cost program
+  owns.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
