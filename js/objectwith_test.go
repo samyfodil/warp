@@ -129,7 +129,10 @@ func TestSymbolKeyGetSet(t *testing.T) {
 	if n := plain.tGetKey(t, priv).tInt(t); n != 9 {
 		t.Errorf("plain[priv] = %d, want 9", n)
 	}
-	if err := px.SetKeyValue(priv, r.Number(10)); err != nil {
+	if err := px.SetKeyValue(priv, r.Number(10)); err == nil || !strings.Contains(err.Error(), "Cannot pass private property name to proxy trap") {
+		t.Errorf("JS assignment of a private symbol to a proxy: %v", err)
+	}
+	if err := px.SetPrivateSymbol(priv, r.Number(10)); err != nil {
 		t.Fatal(err)
 	}
 	if n := px.tGetKey(t, priv).tInt(t); n != 10 {

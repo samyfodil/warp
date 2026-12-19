@@ -68,6 +68,17 @@ func (vm *VM) annexbLookupAccessor(this, p value.Value, isGetter bool) (value.Va
 	if err != nil {
 		return value.Undefined, err
 	}
+	if vm.isPrivateSymRef(keyRef) { // o's own element only, as V8 looks a private name up
+		cell, off, flags, found := vm.privateSymEntry(o.Ref(), keyRef)
+		if !found || flags&value.PropAccessor == 0 {
+			return value.Undefined, nil
+		}
+		acc := vm.entryPayload(cell, off)
+		if isGetter {
+			return vm.accessorGetter(acc), nil
+		}
+		return vm.accessorSetter(acc), nil
+	}
 	isSym := vm.isSymbolKey(keyRef)
 	for cur := o; cur.IsObjectLike(); {
 		ref := cur.Ref()

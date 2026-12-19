@@ -10048,17 +10048,20 @@ handoff:
 	HANDOFF
 
 // handPrivSymSet: handSetIndex's write of a private symbol, as privateSymSet writes it, to an object:
-// into the box of its own writable private data element, as handSetPrivate stores into one. Adding
-// one (configurable, whatever the object's extensibility) and a read-only or accessor element hand
-// off.
+// into the box of its own writable private data element, as handSetPrivate stores into one; with none
+// among its first hkPrivScanMax entries and no more than that, handAddPrivate's append, whose element
+// is a private symbol's added one too. A read-only or accessor element hands off, and so does an add
+// to a non-extensible object, which handAddPrivate refuses.
 TEXT ·handPrivSymSet(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	CMPQ (DI)(R10*1), $const_hkKindObject
 	JNE  handoff
+	MOVQ CX, X1
 	MOVQ R9, X0
+	MOVQ R10, X2
 	MOVL 8(DI)(R8*1), BX
 	MOVL 8(DI)(R10*1), R12
-	PROPSCAN(const_hkPropHidden, const_hkPropPrivate, handoff)
+	PROPSCAN(const_hkPropHidden, const_hkPropPrivate, absent)
 found:
 	CMPQ const_hkPropValue(SI)(R10*1), $const_hkKindBox
 	JNE  handoff
@@ -10067,6 +10070,13 @@ found:
 	MOVL (const_hkPropValue+8)(SI)(R10*1), AX
 	MOVQ X0, R8
 	STOREBOX
+absent:
+	MOVQ X2, R10
+	MOVL 8(DI)(R10*1), R12
+	CMPL const_hkObjCount(SI)(R12*1), $const_hkPrivScanMax
+	JHI  handoff
+	MOVQ X1, CX
+	JMP  ·handAddPrivate(SB)
 
 // handPrivSymHas: handIn's test of a private symbol, as privateSymHas tests it, of an object or
 // function: whether it has an own private element keyed by the symbol, found as handPrivSymGet finds

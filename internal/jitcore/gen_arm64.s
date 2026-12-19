@@ -138434,7 +138434,7 @@ TEXT ·genObjectPrototypeIsPrototypeOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90005df
 	WORD $0xd61f0220
 
-// ObjectPrototypeLookupGetter: 1872 bytes.
+// ObjectPrototypeLookupGetter: 1988 bytes.
 TEXT ·genObjectPrototypeLookupGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -138682,6 +138682,35 @@ TEXT ·genObjectPrototypeLookupGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd61f0220
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0x8b0b002e
+	WORD $0x794005c4
+	WORD $0x92400084
+	WORD $0xf940106c
+	WORD $0xf100259f
+	WORD $0x54000301
+	WORD $0xb40002e4
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd28007cf
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0076f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
 	WORD $0xf940046c
 	WORD $0x2a0c03e4
 	WORD $0x9e670082
@@ -138905,7 +138934,7 @@ TEXT ·genObjectPrototypeLookupGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// ObjectPrototypeLookupSetter: 1884 bytes.
+// ObjectPrototypeLookupSetter: 2000 bytes.
 TEXT ·genObjectPrototypeLookupSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -139131,6 +139160,35 @@ TEXT ·genObjectPrototypeLookupSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf940106c
 	WORD $0xf100259f
 	WORD $0x540002e0
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd28007ef
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0076f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x8b0b002e
+	WORD $0x794005c4
+	WORD $0x92400084
+	WORD $0xf940106c
+	WORD $0xf100259f
+	WORD $0x54000301
+	WORD $0xb40002e4
 	WORD $0xf9408024
 	WORD $0x2a0403e4
 	WORD $0xd29fffef

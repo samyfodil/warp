@@ -745,7 +745,7 @@ const (
 	hkDataAttrs   = value.DefaultDataAttrs
 	// A private element's entry flags, and what its shape edge records of it (heap.Heap.entryAttrs of
 	// a boxed private entry) with the hash's attributes term.
-	hkPrivFlags   = value.PropPrivate | value.PropWritable
+	hkPrivFlags   = value.PropPrivate | value.PropWritable | value.PropConfigurable
 	hkPrivAttrs   = hkPrivFlags&value.ShapeAttrMask | value.ShapeAttrShared
 	hkPrivAttrsHi = hkPrivAttrs << 24 & 0xFFFFFFFF
 	// A plain object's summary of its names: the count it was taken at, at hkNamesShift, the names' bits

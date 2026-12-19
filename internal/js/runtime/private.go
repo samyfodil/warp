@@ -189,8 +189,9 @@ func (vm *VM) privateAddGuard(objRef, keyRef uint32) error {
 
 // addPrivate installs a fresh own private element keyRef=v on objRef (the construction-time
 // [[PrivateFieldAdd]], and the class-definition install of a private method onto the prototype).
-// Private elements are writable but never enumerable/configurable — and always BOXED (see
-// privateEntry): the value is wrapped in a box cell so a held box ref stays valid.
+// A private field is writable and configurable, never enumerable, as V8 adds one (DONT_ENUM) and as a
+// private symbol's [[Set]] adds its element, though no JS code can delete or redefine it — and always
+// BOXED (see privateEntry): the value is wrapped in a box cell so a held box ref stays valid.
 func (vm *VM) addPrivate(objRef, keyRef uint32, v value.Value) error {
 	box, err := vm.allocBox(v)
 	if err != nil {
@@ -202,7 +203,7 @@ func (vm *VM) addPrivate(objRef, keyRef uint32, v value.Value) error {
 // addPrivateBox is addPrivate with the element's box given: one box several elements share when
 // nothing ever writes them (the non-constructor marker, notCtorBox).
 func (vm *VM) addPrivateBox(objRef, keyRef, box uint32) error {
-	return vm.addPrivateEntry(objRef, keyRef, value.NewBox(box), value.PropWritable)
+	return vm.addPrivateEntry(objRef, keyRef, value.NewBox(box), value.PropWritable|value.PropConfigurable)
 }
 
 // addPrivateEntry appends objRef's private element keyRef holding raw (a box or an accessor pair)

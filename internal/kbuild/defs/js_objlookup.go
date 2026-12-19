@@ -115,6 +115,7 @@ func lookupAccessor(b *kbuild.B, getter bool) {
 	b.If(b.Zero(b.Argc()), other)
 	k := b.Arg(0)
 	key := chainKey(b, k, other)
+	b.If(b.And2(b.Eq(k.Kind, b.Const(value.KindSymbol)), b.NonZero(b.And(b.Load16(key, strAux), b.Const(uint64(value.SymPrivateAux))))), other)
 	at := b.Var(objRef(b, this.Payload))
 	b.Loop(func(l *kbuild.Loop) {
 		obj := at.Get()
