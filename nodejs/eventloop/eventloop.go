@@ -1493,7 +1493,7 @@ func (loop *EventLoop) report(errVal js.Value, site fatalSite) {
 	text := loop.formatFatal(errVal)
 	var src string
 	if site.ok {
-		src = errorSource(site.ThrowSite)
+		src = loop.fatalSource(site.ThrowSite)
 	}
 	switch {
 	case errVal.IsObject() && loop.vm.IsNativeError(errVal):
@@ -1524,6 +1524,29 @@ func textMode(s string) string {
 		return strings.ReplaceAll(s, "\n", "\r\n")
 	}
 	return s
+}
+
+// fatalSource is node's GetErrorSource for s: while source maps are on and s's script names a map,
+// the original source's line as the lib's getSourceMapErrorSource gives it (what it throws is
+// ignored, as node ignores it), else s's own.
+func (loop *EventLoop) fatalSource(s js.ThrowSite) string {
+	h := builtin.ErrorHooksOf(loop.vm)
+	if s.SourceMappingURL == "" || !h.SourceMapsEnabled || !h.SourceMapErrorSource.IsFunction() {
+		return errorSource(s)
+	}
+	var name js.Value
+	if s.Script != "" {
+		v, err := loop.vm.ToValue(s.Script)
+		if err != nil {
+			return errorSource(s)
+		}
+		name = v
+	}
+	v, err := loop.vm.Call(h.SourceMapErrorSource, js.Value{}, name, loop.vm.Number(float64(s.Line)), loop.vm.Number(float64(s.Start)))
+	if err != nil || !v.IsString() {
+		return errorSource(s)
+	}
+	return v.String()
 }
 
 // errorSource is node's GetErrorSource for site: "file:line\n<the line>\n", a script with no name

@@ -34,6 +34,7 @@ import (
 	_ "github.com/samyfodil/warp/nodejs/punycode"
 	_ "github.com/samyfodil/warp/nodejs/querystring"
 	_ "github.com/samyfodil/warp/nodejs/readline"
+	_ "github.com/samyfodil/warp/nodejs/sourcemap"
 	_ "github.com/samyfodil/warp/nodejs/stream"
 	_ "github.com/samyfodil/warp/nodejs/string_decoder"
 	_ "github.com/samyfodil/warp/nodejs/tls"
