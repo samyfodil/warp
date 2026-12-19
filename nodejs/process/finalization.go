@@ -3,6 +3,7 @@ package process
 import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/warning"
 )
 
@@ -49,7 +50,7 @@ func newFinalization(r *js.Runtime, process js.Value) (js.Value, error) {
 		}},
 		{"unregister", 1, f.unregister},
 	} {
-		fn, err := r.NewMethod(m.name, m.length, m.fn)
+		fn, err := goutil.Function(r, m.name, m.length, m.fn)
 		if err != nil {
 			return js.Value{}, err
 		}

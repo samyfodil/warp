@@ -1,7 +1,10 @@
 package http
 
 import (
+	"strings"
+
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/goutil"
 )
 
 // A connection's state is an object whose internal fields hold what node's `state` object and the
@@ -79,7 +82,14 @@ func (s *serverMod) functions() error {
 		{&s.preCloseFn, "httpServerPreClose", 1, s.preCloseJS},
 		{&s.noop, "noop", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil }},
 	} {
-		v, err := r.NewLentMethod(f.name, f.length, f.fn)
+		// node's bound functions and its arrow noop own no prototype; its function declarations do.
+		var v js.Value
+		var err error
+		if strings.HasPrefix(f.name, "bound ") || f.name == "noop" {
+			v, err = r.NewLentMethod(f.name, f.length, f.fn)
+		} else {
+			v, err = goutil.LentFunction(r, f.name, f.length, f.fn)
+		}
 		if err != nil {
 			return err
 		}

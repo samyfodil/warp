@@ -4,6 +4,7 @@ import (
 	stderrors "errors"
 
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -67,7 +68,9 @@ func loadNet(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	fn := func(name string, length int, f js.Func) (js.Value, error) { return r.NewLentMethod(name, length, f) }
+	fn := func(name string, length int, f js.Func) (js.Value, error) {
+		return goutil.LentFunction(r, name, length, f)
+	}
 	connect, err := fn("connect", 0, m.connectJS)
 	if err != nil {
 		return err

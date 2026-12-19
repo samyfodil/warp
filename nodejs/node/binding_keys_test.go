@@ -21,3 +21,7 @@ func TestBindingKeys(t *testing.T) {
 		return r.Set("internalBindingForTest", f)
 	})
 }
+
+// The public modules' functions shaped as node's: declarations with a prototype, arrows, methods
+// and binding functions without, their lengths and names, and their prototypes' keys.
+func TestExportShapes(t *testing.T) { nodetest.Check(t, "testdata/export_shapes.js", nil) }

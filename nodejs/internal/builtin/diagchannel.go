@@ -1298,7 +1298,7 @@ func requireDiagnosticsChannel(r *js.Runtime, module js.Value) error {
 		if err != nil {
 			return err
 		}
-		if err := v.DefineDataProperty("length", m.val(f.length), false, false, true); err != nil {
+		if err := r.MakeConstructor(v, f.length); err != nil {
 			return err
 		}
 		if err := exports.Set(f.name, v); err != nil {

@@ -5,6 +5,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/require"
+	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
 // defaultCipherList is lib/crypto.js's accessor on constants: --tls-cipher-list, read when first
@@ -32,11 +33,20 @@ func defaultCipherList(r *js.Runtime, consts js.Value) error {
 	return consts.DefineAccessorProperty("defaultCipherList", get, set, true, true)
 }
 
+// An export is a function of node's lib/crypto.js: a function declaration (constructible, with a
+// prototype) of its name or of exportNames', or one of arrowExports, an arrow function or a
+// binding's method, which has neither and no name.
 type export struct {
 	name   string
 	length int
 	fn     js.Func
 }
+
+var (
+	exportNames  = map[string]string{"sign": "signOneShot", "verify": "verifyOneShot"}
+	arrowExports = map[string]bool{"getCiphers": true, "getCurves": true, "getHashes": true, "privateDecrypt": true,
+		"privateEncrypt": true, "publicDecrypt": true, "publicEncrypt": true, "timingSafeEqual": true}
+)
 
 // newInstance is a createX(...) factory: new ctor(...args).
 func (a *api) newInstance(ctor *js.Value) js.Func {
@@ -243,7 +253,7 @@ func (a *api) exportList() []export {
 		{"scrypt", 4, a.scrypt},
 		{"scryptSync", 3, a.scryptSync},
 		{"sign", 4, a.signOneShot},
-		{"timingSafeEqual", 2, a.timingSafeEqual},
+		{"timingSafeEqual", 0, a.timingSafeEqual},
 		{"getFips", 0, func(js.FunctionCall) (js.Value, error) { return a.val(0), nil }},
 		{"verify", 5, a.verifyOneShot},
 		{"hash", 2, a.hashOneShot},
@@ -292,7 +302,16 @@ func (a *api) build(exports js.Value) error {
 		return err
 	}
 	for _, e := range a.exportList() {
-		f, err := r.NewScopedMethod(e.name, e.length, e.fn)
+		var f js.Value
+		if arrowExports[e.name] {
+			f, err = r.NewScopedMethod("", e.length, e.fn)
+		} else {
+			name := e.name
+			if n, ok := exportNames[name]; ok {
+				name = n
+			}
+			f, err = goutil.ScopedFunction(r, name, e.length, e.fn)
+		}
 		if err != nil {
 			return err
 		}
@@ -305,9 +324,21 @@ func (a *api) build(exports js.Value) error {
 		v    js.Value
 	}{{"Cipheriv", a.cipheriv}, {"Decipheriv", a.decipheriv}, {"Hash", a.hash}, {"Hmac", a.hmac},
 		{"KeyObject", a.keyObject}, {"Sign", a.sign}, {"Verify", a.verify}} {
-		if err := exports.Set(kv.name, kv.v); err != nil {
+		v := kv.v
+		// lib/crypto.js exports Hash and Hmac through deprecate (DEP0179, DEP0181).
+		if code, ok := map[string]string{"Hash": "DEP0179", "Hmac": "DEP0181"}[kv.name]; ok {
+			if v, err = nutil.Deprecate(r, v, a.val("crypto."+kv.name+" constructor is deprecated."), a.val(code)); err != nil {
+				return err
+			}
+		}
+		if err := exports.Set(kv.name, v); err != nil {
 			return err
 		}
+	}
+	// X509Certificate's place in node's order; internal/crypto/x509 needs the keys build makes, so
+	// its value comes once build is done.
+	if err := exports.Set("X509Certificate", js.Value{}); err != nil {
+		return err
 	}
 	binding, err := builtin.Binding(r, "constants")
 	if err != nil {
@@ -337,7 +368,7 @@ func (a *api) build(exports js.Value) error {
 	if err != nil {
 		return err
 	}
-	getRandomValues, err := r.NewScopedMethod("getRandomValues", 1, func(c js.FunctionCall) (js.Value, error) {
+	getRandomValues, err := goutil.ScopedFunction(r, "getRandomValues", 1, func(c js.FunctionCall) (js.Value, error) {
 		w, err := a.lazyWebCrypto()
 		if err != nil {
 			return js.Value{}, err

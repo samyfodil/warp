@@ -1256,7 +1256,8 @@ func (a *abortMod) makeExports() error {
 	if err := clonedProto.SetKeyValue(a.kDeserialize, noop); err != nil {
 		return err
 	}
-	aborted, err := goutil.ScopedFunction(r, "aborted", 2, a.utilAborted)
+	// node's is an async function: no constructor, no prototype.
+	aborted, err := r.NewScopedMethod("aborted", 2, a.utilAborted)
 	if err != nil {
 		return err
 	}

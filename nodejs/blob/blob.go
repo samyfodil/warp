@@ -285,22 +285,23 @@ func (s *state) init() error {
 		return err
 	}
 	this := func(call js.FunctionCall) (*Data, error) { return webidl.This[*Data](r, call.This, "Blob") }
+	// lib/internal/blob.js's order: type, size, slice, arrayBuffer, text, bytes, stream.
 	c := s.blob
-	if err := c.Attribute("size", func(call js.FunctionCall) (js.Value, error) {
-		d, err := this(call)
-		if err != nil {
-			return js.Value{}, err
-		}
-		return r.ToValue(d.size)
-	}, nil); err != nil {
-		return err
-	}
 	if err := c.Attribute("type", func(call js.FunctionCall) (js.Value, error) {
 		d, err := this(call)
 		if err != nil {
 			return js.Value{}, err
 		}
 		return r.ToValue(d.typ)
+	}, nil); err != nil {
+		return err
+	}
+	if err := c.Attribute("size", func(call js.FunctionCall) (js.Value, error) {
+		d, err := this(call)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return r.ToValue(d.size)
 	}, nil); err != nil {
 		return err
 	}
@@ -343,19 +344,10 @@ func (s *state) init() error {
 	}); err != nil {
 		return err
 	}
-	if err := c.Method("stream", 0, func(call js.FunctionCall) (js.Value, error) {
-		d, err := this(call)
-		if err != nil {
-			return js.Value{}, err
-		}
-		return s.stream(d)
-	}); err != nil {
-		return err
-	}
 	for _, m := range []struct {
 		name string
 		kind int
-	}{{"arrayBuffer", readArrayBuffer}, {"bytes", readBytes}, {"text", readText}} {
+	}{{"arrayBuffer", readArrayBuffer}, {"text", readText}, {"bytes", readBytes}} {
 		if err := c.Method(m.name, 0, func(call js.FunctionCall) (js.Value, error) {
 			d, ok := Of(r, call.This)
 			if !ok {
@@ -366,6 +358,15 @@ func (s *state) init() error {
 		}); err != nil {
 			return err
 		}
+	}
+	if err := c.Method("stream", 0, func(call js.FunctionCall) (js.Value, error) {
+		d, err := this(call)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return s.stream(d)
+	}); err != nil {
+		return err
 	}
 	if err := webidl.DefineInspect(r, c.Proto, webidl.InspectNested, func(this js.Value) (string, js.Value, error) {
 		d, ok := Of(r, this)
@@ -817,13 +818,17 @@ func init() {
 		return f, err
 	})
 	buffer.RegisterExport("resolveObjectURL", func(r *js.Runtime) (js.Value, error) {
-		return r.NewFunction("resolveObjectURL", func(call js.FunctionCall) (js.Value, error) {
+		f, err := r.NewFunction("resolveObjectURL", func(call js.FunctionCall) (js.Value, error) {
 			u, err := call.Argument(0).ToString()
 			if err != nil {
 				return js.Value{}, err
 			}
 			return ResolveObjectURL(r, u)
 		})
+		if err != nil {
+			return js.Value{}, err
+		}
+		return f, r.MakeConstructor(f, 1)
 	})
 	// node's own JS still loaded (the stream helpers) asks for these by id.
 	require.RegisterCoreModule("internal/blob", func(r *js.Runtime, module js.Value) error {

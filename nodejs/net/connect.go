@@ -199,13 +199,13 @@ func (m *socketMod) connectFunctions() error {
 			return js.Value{}, nil
 		}},
 	} {
-		v, err := r.NewLentMethod(f.name, f.length, f.fn)
+		v, err := goutil.LentFunction(r, f.name, f.length, f.fn)
 		if err != nil {
 			return err
 		}
 		*f.dst = v.Keep()
 	}
-	ac, err := r.NewLentMethod("afterConnect", 5, m.afterConnectJS)
+	ac, err := goutil.LentFunction(r, "afterConnect", 5, m.afterConnectJS)
 	if err != nil {
 		return err
 	}

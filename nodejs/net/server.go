@@ -233,13 +233,13 @@ func (m *serverMod) functions() error {
 		}},
 		{&m.emitListeningNT, "emitListeningNT", 1, m.emitListeningNTJS},
 	} {
-		v, err := r.NewLentMethod(f.name, f.length, f.fn)
+		v, err := goutil.LentFunction(r, f.name, f.length, f.fn)
 		if err != nil {
 			return err
 		}
 		*f.dst = v.Keep()
 	}
-	f, err := r.NewLentMethod("onconnection", 2, m.onconnectionJS)
+	f, err := goutil.LentFunction(r, "onconnection", 2, m.onconnectionJS)
 	if err != nil {
 		return err
 	}

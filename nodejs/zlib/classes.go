@@ -758,7 +758,7 @@ func (m *zmod) defineJsref() error {
 
 func (m *zmod) crc32Function() (js.Value, error) {
 	r := m.r
-	return r.NewScopedMethod("crc32", 1, func(c js.FunctionCall) (js.Value, error) {
+	return goutil.ScopedFunction(r, "crc32", 1, func(c js.FunctionCall) (js.Value, error) {
 		data, value := c.Argument(0), c.Argument(1)
 		if !data.IsString() {
 			isView, err := m.isType("isArrayBufferView", data)
@@ -787,7 +787,7 @@ func (m *zmod) crc32Function() (js.Value, error) {
 func (m *zmod) convenience(ctor js.Value, sync bool) (js.Value, error) {
 	r := m.r
 	if sync {
-		return r.NewScopedMethod("syncBufferWrapper", 2, func(c js.FunctionCall) (js.Value, error) {
+		return goutil.ScopedFunction(r, "syncBufferWrapper", 2, func(c js.FunctionCall) (js.Value, error) {
 			engine, err := r.New(ctor, c.Argument(1))
 			if err != nil {
 				return js.Value{}, err
@@ -795,7 +795,7 @@ func (m *zmod) convenience(ctor js.Value, sync bool) (js.Value, error) {
 			return m.zlibBufferSync(engine, c.Argument(0))
 		})
 	}
-	return r.NewScopedMethod("asyncBufferWrapper", 3, func(c js.FunctionCall) (js.Value, error) {
+	return goutil.ScopedFunction(r, "asyncBufferWrapper", 3, func(c js.FunctionCall) (js.Value, error) {
 		opts, callback := c.Argument(1), c.Argument(2)
 		if opts.IsFunction() {
 			callback = opts
@@ -814,7 +814,7 @@ func (m *zmod) convenience(ctor js.Value, sync bool) (js.Value, error) {
 
 // defineFactory is createProperty(ctor) as exports[name].
 func (m *zmod) defineFactory(exports js.Value, name string, ctor js.Value) error {
-	fn, err := m.r.NewScopedMethod("value", 1, func(c js.FunctionCall) (js.Value, error) { return m.r.New(ctor, c.Argument(0)) })
+	fn, err := goutil.ScopedFunction(m.r, "value", 1, func(c js.FunctionCall) (js.Value, error) { return m.r.New(ctor, c.Argument(0)) })
 	if err != nil {
 		return err
 	}

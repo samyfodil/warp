@@ -15,6 +15,7 @@ import (
 type stdio struct {
 	p                     *proc
 	stdin, stdout, stderr js.Value
+	destroyFn             js.Value // dummyDestroy, the one function both outputs share
 }
 
 func (s *stdio) require(id string) (js.Value, error) { return builtin.Require(s.p.r, id) }
@@ -169,11 +170,17 @@ func (s *stdio) output(fd int, v *js.Value) (js.Value, error) {
 	if err := stream.Set("destroySoon", destroy); err != nil {
 		return js.Value{}, err
 	}
-	dd, err := r.NewFunction("dummyDestroy", s.dummyDestroy)
-	if err != nil {
-		return js.Value{}, err
+	if !s.destroyFn.IsObject() {
+		dd, err := r.NewFunction("dummyDestroy", s.dummyDestroy)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := r.MakeConstructor(dd, 2); err != nil {
+			return js.Value{}, err
+		}
+		s.destroyFn = dd.Keep()
 	}
-	if err := stream.Set("_destroy", dd); err != nil {
+	if err := stream.Set("_destroy", s.destroyFn); err != nil {
 		return js.Value{}, err
 	}
 	stream = stream.Keep() // the SIGWINCH listener calls it later
