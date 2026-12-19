@@ -243,8 +243,29 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 				return js.Value{}, err
 			}
 			if !call.Argument(4).IsUndefined() {
-				// A V8 code cache, which this engine cannot read.
+				// A code cache, which this engine does not take for a function.
 				if err := res.Set("cachedDataRejected", true); err != nil {
+					return js.Value{}, err
+				}
+			}
+			if call.Argument(5).ToBoolean() {
+				// The function's code cache: its body compiled ahead of time, as LoadProgram reads one.
+				p, err := js.CompileFunctionProgram(filename, code, params)
+				if err != nil {
+					return js.Value{}, err
+				}
+				data, err := p.Marshal()
+				if err != nil {
+					return js.Value{}, err
+				}
+				buf, err := buffer.WrapBytes(r, data)
+				if err != nil {
+					return js.Value{}, err
+				}
+				if err := res.Set("cachedData", buf); err != nil {
+					return js.Value{}, err
+				}
+				if err := res.Set("cachedDataProduced", true); err != nil {
 					return js.Value{}, err
 				}
 			}
