@@ -904,8 +904,12 @@ func CompileErrorMessage(err error, lineOffset, columnOffset int) (string, *pars
 
 // CompileError is the error a host's compile failing with err throws: the SyntaxError, with its
 // Site.
-func (vm *VM) CompileError(err error) error {
-	_, terr := vm.throwCompileError(err, 0, 0)
+func (vm *VM) CompileError(err error) error { return vm.CompileErrorAt(err, 0, 0) }
+
+// CompileErrorAt is CompileError for source that starts lineOffset lines and (on its first line)
+// columnOffset columns into its resource: the Site is in the resource's coordinates.
+func (vm *VM) CompileErrorAt(err error, lineOffset, columnOffset int) error {
+	_, terr := vm.throwCompileError(err, lineOffset, columnOffset)
 	return terr
 }
 

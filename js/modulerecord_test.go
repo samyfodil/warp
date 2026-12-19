@@ -384,6 +384,46 @@ same`, val("P"))
 		}
 	})
 
+	t.Run("origin", func(t *testing.T) {
+		for _, c := range []struct{ src, at string }{
+			{"\n  throw new Error('o');", "file:///o/a.mjs:7:9"},
+			{"throw new Error('o');", "file:///o/a.mjs:6:10"},
+		} {
+			m, err := r.NewSourceModuleAt("file:///o/a.mjs", c.src, 5, 3)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := m.Instantiate(); err != nil {
+				t.Fatal(err)
+			}
+			if _, why := settled(must(t)(m.Evaluate())); !strings.Contains(why.tGet(t, "stack").String(), c.at) {
+				t.Fatalf("%q: stack %q, want %s", c.src, why.tGet(t, "stack").String(), c.at)
+			}
+		}
+		site := func(src string, line, col int) SyntaxSite {
+			t.Helper()
+			_, err := r.NewSourceModuleAt("file:///o/s.mjs", src, line, col)
+			var ex *Exception
+			if !errors.As(err, &ex) {
+				t.Fatalf("%q: %v", src, err)
+			}
+			s, ok := ex.Site()
+			if !ok {
+				t.Fatalf("%q: no site", src)
+			}
+			return s
+		}
+		for _, c := range []struct {
+			src   string
+			shift int
+		}{{"let let = 1;", 4}, {"let x;\nlet let = 1;", 0}} {
+			at, plain := site(c.src, 2, 4), site(c.src, 0, 0)
+			if at.Line != plain.Line+2 || at.StartColumn != plain.StartColumn+c.shift || at.SourceLine != plain.SourceLine {
+				t.Fatalf("%q: site %+v, without offsets %+v", c.src, at, plain)
+			}
+		}
+	})
+
 	t.Run("same-url", func(t *testing.T) {
 		a := mod("file:///u/a.mjs", `export const v = "first";`)
 		b := mod("file:///u/a.mjs", `export const v = "second";`)

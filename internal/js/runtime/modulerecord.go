@@ -35,6 +35,13 @@ func (vm *VM) AddModuleRecord(art *bytecode.Artifact, url string) (int, error) {
 	return mid, nil
 }
 
+// SetModuleRecordOrigin places record mid's source in its resource, as a ScriptOrigin's offsets
+// do: its first line is resource line lineOffset+1, and that line's columns move columnOffset right.
+func (vm *VM) SetModuleRecordOrigin(mid, lineOffset, columnOffset int) {
+	m := vm.modules[mid]
+	m.lineOffset, m.columnOffset = lineOffset, columnOffset
+}
+
 // ModuleRequests are the specifiers record mid requests, in source order, and each one's import
 // attributes.
 func (vm *VM) ModuleRequests(mid int) ([]string, []bytecode.ImportAttrs) {
