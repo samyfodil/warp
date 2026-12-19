@@ -311,7 +311,7 @@ func loadClusterWorker(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	if err := takeImports(r, m.l, imp("events", &m.eventEmitter), imp("internal/util", &m.kEmptyObject, "kEmptyObject")); err != nil {
+	if err := builtin.Take(r, m.l, builtin.Imp("events", &m.eventEmitter), builtin.Imp("internal/util", &m.kEmptyObject, "kEmptyObject")); err != nil {
 		return err
 	}
 	worker, err := declare(r, "Worker", 1, m.workerFn)

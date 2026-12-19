@@ -210,6 +210,32 @@ func (l *Lib) Function(name string, length int, body js.Func) (js.Value, error) 
 	return ScopedFunction(l.R, name, length, body)
 }
 
+// A Declaration is a function declaration of node's, its name, length and Go body, and where its
+// function is kept.
+type Declaration struct {
+	dst    *js.Value
+	name   string
+	length int
+	body   js.Func
+}
+
+// Declare is the declaration of a function name of length length, running body, kept in dst.
+func Declare(dst *js.Value, name string, length int, body js.Func) Declaration {
+	return Declaration{dst, name, length, body}
+}
+
+// Functions makes the functions of decls (Function), keeping each.
+func (l *Lib) Functions(decls ...Declaration) error {
+	for _, d := range decls {
+		v, err := l.Function(d.name, d.length, d.body)
+		if err != nil {
+			return err
+		}
+		*d.dst = v.Keep()
+	}
+	return nil
+}
+
 // Closure makes a closure of node's from its template, made once, with its scope data: a function
 // declaration when ctor (new may call it and it has a prototype), else an arrow function or method.
 func (l *Lib) Closure(t **js.FunctionTemplate, name string, length int, fn js.Func, data js.Value, ctor bool) (js.Value, error) {

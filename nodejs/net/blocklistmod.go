@@ -51,12 +51,12 @@ func loadBlockList(r *js.Runtime, module js.Value) error {
 	if err := keepValue(&m.bindingCheck, check, err); err != nil {
 		return err
 	}
-	if err := takeImports(r, m.l, imp("internal/util", &m.kInspect, "customInspectSymbol"),
-		imp("internal/socketaddress", &m.socketAddress, "SocketAddress"),
-		imp("internal/socketaddress", &m.kSocketAddressHandle, "kHandle"),
-		imp("internal/worker/js_transferable", &m.kClone, "kClone"),
-		imp("internal/worker/js_transferable", &m.kDeserialize, "kDeserialize"),
-		imp("internal/util/inspect", &m.inspect, "inspect")); err != nil {
+	if err := builtin.Take(r, m.l, builtin.Imp("internal/util", &m.kInspect, "customInspectSymbol"),
+		builtin.Imp("internal/socketaddress", &m.socketAddress, "SocketAddress"),
+		builtin.Imp("internal/socketaddress", &m.kSocketAddressHandle, "kHandle"),
+		builtin.Imp("internal/worker/js_transferable", &m.kClone, "kClone"),
+		builtin.Imp("internal/worker/js_transferable", &m.kDeserialize, "kDeserialize"),
+		builtin.Imp("internal/util/inspect", &m.inspect, "inspect")); err != nil {
 		return err
 	}
 	sa, ok := r.Data(socketAddressModKey{}).(*socketAddressMod)

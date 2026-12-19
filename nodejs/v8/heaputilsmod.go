@@ -28,16 +28,16 @@ type heapUtils struct {
 func loadHeapUtils(r *js.Runtime, module js.Value) error {
 	lib := libOf(r)
 	h := &heapUtils{lib: lib}
-	if err := lib.take(
-		prim(&h.arrayMap, "ArrayPrototypeMap"), prim(&h.uint8, "Uint8Array"),
-		imp("internal/stream_base_commons", &h.kUpdateTimer, "kUpdateTimer"),
-		imp("internal/stream_base_commons", &h.onStreamRead, "onStreamRead"),
-		imp("internal/async_hooks", &h.ownerSymbol, "symbols", "owner_symbol"),
-		imp("stream", &h.readable, "Readable"),
-		imp("internal/validators", nil), imp("internal/errors", nil),
-		imp("internal/util", &h.emitExperimental, "emitExperimentalWarning"),
-		bind("internal_only_v8", nil),
-		imp("internal/util/inspect", &h.inspect, "inspect"),
+	if err := builtin.Take(lib.r, lib.l,
+		builtin.Prim(&h.arrayMap, "ArrayPrototypeMap"), builtin.Prim(&h.uint8, "Uint8Array"),
+		builtin.Imp("internal/stream_base_commons", &h.kUpdateTimer, "kUpdateTimer"),
+		builtin.Imp("internal/stream_base_commons", &h.onStreamRead, "onStreamRead"),
+		builtin.Imp("internal/async_hooks", &h.ownerSymbol, "symbols", "owner_symbol"),
+		builtin.Imp("stream", &h.readable, "Readable"),
+		builtin.Imp("internal/validators", nil), builtin.Imp("internal/errors", nil),
+		builtin.Imp("internal/util", &h.emitExperimental, "emitExperimentalWarning"),
+		builtin.Bind("internal_only_v8", nil),
+		builtin.Imp("internal/util/inspect", &h.inspect, "inspect"),
 	); err != nil {
 		return err
 	}
@@ -51,9 +51,9 @@ func loadHeapUtils(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	h.inspectOptions = opts.Keep()
-	if err := lib.functions(
-		fn(&h.getOptions, "getHeapSnapshotOptions", 0, h.getOptionsJS),
-		fn(&h.queryObjects, "queryObjects", 1, h.queryObjectsJS),
+	if err := lib.l.Functions(
+		goutil.Declare(&h.getOptions, "getHeapSnapshotOptions", 0, h.getOptionsJS),
+		goutil.Declare(&h.queryObjects, "queryObjects", 1, h.queryObjectsJS),
 	); err != nil {
 		return err
 	}
@@ -80,10 +80,10 @@ func (h *heapUtils) defineClass() error {
 	if err != nil {
 		return err
 	}
-	return h.lib.methods(proto,
-		method(&h.read, "_read", "_read", 0, h.readJS),
-		method(&h.destroy, "_destroy", "_destroy", 0, h.destroyJS),
-		method(nil, h.kUpdateTimer, "[kUpdateTimer]", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil }),
+	return goutil.DefineMethods(h.lib.r, proto,
+		goutil.NewMethod("_read", "_read", 0, h.readJS).Into(&h.read),
+		goutil.NewMethod("_destroy", "_destroy", 0, h.destroyJS).Into(&h.destroy),
+		goutil.NewMethod(h.kUpdateTimer, "[kUpdateTimer]", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil }),
 	)
 }
 

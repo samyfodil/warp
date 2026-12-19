@@ -112,36 +112,6 @@ func keepValue(dst *js.Value, v js.Value, err error) error {
 	return err
 }
 
-// take sets each dst to the export name of the module mod.
-func (d *dgramMod) take(imports ...dgramImport) error { return takeImports(d.r, d.l, imports...) }
-
-// takeImports sets each import's dst to its module's export, read along its path.
-func takeImports(r *js.Runtime, l *goutil.Lib, imports ...dgramImport) error {
-	for _, q := range imports {
-		mod, err := builtin.Require(r, q.mod)
-		if err != nil {
-			return err
-		}
-		for _, k := range q.path {
-			if mod, err = l.Get(mod, k); err != nil {
-				return err
-			}
-		}
-		*q.dst = mod.Keep()
-	}
-	return nil
-}
-
-type dgramImport struct {
-	mod  string
-	path []string
-	dst  *js.Value
-}
-
-func imp(mod string, dst *js.Value, path ...string) dgramImport {
-	return dgramImport{mod: mod, path: path, dst: dst}
-}
-
 func loadInternalDgram(r *js.Runtime, module js.Value) error {
 	d, err := dgramOf(r)
 	if err != nil {
@@ -158,7 +128,7 @@ func loadInternalDgram(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	d.udp = d.udp.Keep()
-	if err := d.take(imp("internal/util", &d.guessHandleType, "guessHandleType")); err != nil {
+	if err := builtin.Take(d.r, d.l, builtin.Imp("internal/util", &d.guessHandleType, "guessHandleType")); err != nil {
 		return err
 	}
 	uv, err := builtin.Binding(r, "uv")
@@ -365,23 +335,23 @@ func loadDgram(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	if err := d.take(
-		imp("internal/errors", &d.errnoException, "ErrnoException"),
-		imp("internal/errors", &d.exceptionWithHostPort, "ExceptionWithHostPort"),
+	if err := builtin.Take(d.r, d.l,
+		builtin.Imp("internal/errors", &d.errnoException, "ErrnoException"),
+		builtin.Imp("internal/errors", &d.exceptionWithHostPort, "ExceptionWithHostPort"),
 	); err != nil {
 		return err
 	}
 	if _, err := builtin.Require(r, "internal/dgram"); err != nil {
 		return err
 	}
-	if err := d.take(
-		imp("internal/net", &d.isIP, "isIP"),
-		imp("buffer", &d.buffer, "Buffer"),
-		imp("internal/util", &d.promisify, "promisify"),
-		imp("events", &d.eventEmitter),
-		imp("internal/events/abort_listener", &d.addAbortListener, "addAbortListener"),
-		imp("internal/async_hooks", &d.asyncID, "symbols", "async_id_symbol"),
-		imp("internal/async_hooks", &d.owner, "symbols", "owner_symbol"),
+	if err := builtin.Take(d.r, d.l,
+		builtin.Imp("internal/net", &d.isIP, "isIP"),
+		builtin.Imp("buffer", &d.buffer, "Buffer"),
+		builtin.Imp("internal/util", &d.promisify, "promisify"),
+		builtin.Imp("events", &d.eventEmitter),
+		builtin.Imp("internal/events/abort_listener", &d.addAbortListener, "addAbortListener"),
+		builtin.Imp("internal/async_hooks", &d.asyncID, "symbols", "async_id_symbol"),
+		builtin.Imp("internal/async_hooks", &d.owner, "symbols", "owner_symbol"),
 	); err != nil {
 		return err
 	}

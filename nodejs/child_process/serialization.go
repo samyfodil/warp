@@ -65,13 +65,13 @@ func (m *cpMod) makeSerialization() error {
 	r := m.r
 	m.fs = goutil.NewFrames(r, serializationScript)
 	var defaultSerializer, defaultDeserializer js.Value
-	if err := m.take(
-		imp("buffer", &m.buffer, "Buffer"),
-		imp("string_decoder", nil),
-		imp("v8", &defaultSerializer, "DefaultSerializer"), imp("v8", &defaultDeserializer, "DefaultDeserializer"),
-		imp("internal/util/types", nil),
-		imp("internal/assert", nil),
-		bind("stream_wrap", nil),
+	if err := builtin.Take(m.r, m.l,
+		builtin.Imp("buffer", &m.buffer, "Buffer"),
+		builtin.Imp("string_decoder", nil),
+		builtin.Imp("v8", &defaultSerializer, "DefaultSerializer"), builtin.Imp("v8", &defaultDeserializer, "DefaultDeserializer"),
+		builtin.Imp("internal/util/types", nil),
+		builtin.Imp("internal/assert", nil),
+		builtin.Bind("stream_wrap", nil),
 	); err != nil {
 		return err
 	}

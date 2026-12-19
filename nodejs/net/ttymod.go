@@ -54,8 +54,8 @@ func loadTTYModule(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	var getColorDepth, hasColors js.Value
-	if err := takeImports(r, m.l, imp("internal/errors", &m.errnoException, "ErrnoException"),
-		imp("internal/tty", &getColorDepth, "getColorDepth"), imp("internal/tty", &hasColors, "hasColors")); err != nil {
+	if err := builtin.Take(r, m.l, builtin.Imp("internal/errors", &m.errnoException, "ErrnoException"),
+		builtin.Imp("internal/tty", &getColorDepth, "getColorDepth"), builtin.Imp("internal/tty", &hasColors, "hasColors")); err != nil {
 		return err
 	}
 	socket, err := m.l.Get(m.net, "Socket")

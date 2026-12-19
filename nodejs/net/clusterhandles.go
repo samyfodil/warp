@@ -29,7 +29,7 @@ func (m *clusterMod) handleModules(r *js.Runtime) error {
 	if !m.netModule.IsUndefined() {
 		return nil
 	}
-	return takeImports(r, m.l, imp("internal/assert", &m.assert), imp("internal/dgram", &m.internalDgram), imp("net", &m.netModule))
+	return builtin.Take(r, m.l, builtin.Imp("internal/assert", &m.assert), builtin.Imp("internal/dgram", &m.internalDgram), builtin.Imp("net", &m.netModule))
 }
 
 func loadSharedHandle(r *js.Runtime, module js.Value) error {
@@ -130,9 +130,9 @@ func loadRRHandle(r *js.Runtime, module js.Value) error {
 	if _, err := builtin.Require(r, "internal/cluster/utils"); err != nil {
 		return err
 	}
-	if err := takeImports(r, m.l, imp("internal/linkedlist", &m.llAppend, "append"), imp("internal/linkedlist", &m.llInit, "init"),
-		imp("internal/linkedlist", &m.llIsEmpty, "isEmpty"), imp("internal/linkedlist", &m.llPeek, "peek"),
-		imp("internal/linkedlist", &m.llRemove, "remove")); err != nil {
+	if err := builtin.Take(r, m.l, builtin.Imp("internal/linkedlist", &m.llAppend, "append"), builtin.Imp("internal/linkedlist", &m.llInit, "init"),
+		builtin.Imp("internal/linkedlist", &m.llIsEmpty, "isEmpty"), builtin.Imp("internal/linkedlist", &m.llPeek, "peek"),
+		builtin.Imp("internal/linkedlist", &m.llRemove, "remove")); err != nil {
 		return err
 	}
 	tcp, err := builtin.Binding(r, "tcp_wrap")

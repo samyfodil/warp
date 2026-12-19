@@ -35,46 +35,6 @@ func loadInternalChildProcess(r *js.Runtime, module js.Value) error {
 		"stdioStringToArray", m.fn["stdioStringToArray"], "spawnSync", m.fn["spawnSync"])
 }
 
-// An import is what a module of node's requires: the export at path of module mod, or of the
-// binding mod.
-type import_ struct {
-	mod     string
-	binding bool
-	path    []string
-	dst     *js.Value
-}
-
-func imp(mod string, dst *js.Value, path ...string) import_ {
-	return import_{mod: mod, path: path, dst: dst}
-}
-
-func bind(mod string, dst *js.Value, path ...string) import_ {
-	return import_{mod: mod, binding: true, path: path, dst: dst}
-}
-
-// take sets each import's dst, requiring them in order.
-func (m *cpMod) take(imports ...import_) error {
-	for _, q := range imports {
-		req := builtin.Require
-		if q.binding {
-			req = builtin.Binding
-		}
-		v, err := req(m.r, q.mod)
-		if err != nil {
-			return err
-		}
-		for _, k := range q.path {
-			if v, err = m.l.Get(v, k); err != nil {
-				return err
-			}
-		}
-		if q.dst != nil {
-			*q.dst = v.Keep()
-		}
-	}
-	return nil
-}
-
 func (m *cpMod) makeInternal() error {
 	if !m.childProcess.IsUndefined() {
 		return nil
@@ -83,28 +43,28 @@ func (m *cpMod) makeInternal() error {
 	m.fi = goutil.NewFrames(r, internalScript)
 	m.asr = r.FrameSite("assert", "node:internal/assert", 11, 11)
 	var uv [8]js.Value
-	if err := m.take(
-		imp("internal/errors", &m.errnoException, "ErrnoException"),
-		imp("internal/validators", nil),
-		imp("net", &m.net), imp("dgram", &m.dgram),
-		imp("internal/util/inspect", &m.inspect, "inspect"),
-		imp("internal/assert", nil),
-		bind("process_wrap", &m.processCtor, "Process"),
-		bind("stream_wrap", &m.writeWrap, "WriteWrap"),
-		bind("pipe_wrap", &m.pipe, "Pipe"),
-		bind("pipe_wrap", &m.pipeSocket, "constants", "SOCKET"),
-		bind("pipe_wrap", &m.pipeIPC, "constants", "IPC"),
-		bind("tcp_wrap", &m.tcp, "TCP"), bind("tty_wrap", &m.tty, "TTY"), bind("udp_wrap", &m.udp, "UDP"),
-		imp("internal/socket_list", nil),
-		imp("internal/async_hooks", &m.ownerSymbol, "symbols", "owner_symbol"),
-		imp("internal/util", &m.convertToValidSignal, "convertToValidSignal"),
-		imp("internal/util/types", nil),
-		bind("spawn_sync", &m.spawnSyncBinding),
-		imp("internal/dgram", &m.kStateSymbol, "kStateSymbol"),
-		imp("diagnostics_channel", &m.dc),
-		bind("uv", &uv[0], "UV_EACCES"), bind("uv", &uv[1], "UV_EAGAIN"), bind("uv", &uv[2], "UV_EINVAL"),
-		bind("uv", &uv[3], "UV_EMFILE"), bind("uv", &uv[4], "UV_ENFILE"), bind("uv", &uv[5], "UV_ENOENT"),
-		bind("uv", &uv[6], "UV_ENOSYS"), bind("uv", &uv[7], "UV_ESRCH"),
+	if err := builtin.Take(m.r, m.l,
+		builtin.Imp("internal/errors", &m.errnoException, "ErrnoException"),
+		builtin.Imp("internal/validators", nil),
+		builtin.Imp("net", &m.net), builtin.Imp("dgram", &m.dgram),
+		builtin.Imp("internal/util/inspect", &m.inspect, "inspect"),
+		builtin.Imp("internal/assert", nil),
+		builtin.Bind("process_wrap", &m.processCtor, "Process"),
+		builtin.Bind("stream_wrap", &m.writeWrap, "WriteWrap"),
+		builtin.Bind("pipe_wrap", &m.pipe, "Pipe"),
+		builtin.Bind("pipe_wrap", &m.pipeSocket, "constants", "SOCKET"),
+		builtin.Bind("pipe_wrap", &m.pipeIPC, "constants", "IPC"),
+		builtin.Bind("tcp_wrap", &m.tcp, "TCP"), builtin.Bind("tty_wrap", &m.tty, "TTY"), builtin.Bind("udp_wrap", &m.udp, "UDP"),
+		builtin.Imp("internal/socket_list", nil),
+		builtin.Imp("internal/async_hooks", &m.ownerSymbol, "symbols", "owner_symbol"),
+		builtin.Imp("internal/util", &m.convertToValidSignal, "convertToValidSignal"),
+		builtin.Imp("internal/util/types", nil),
+		builtin.Bind("spawn_sync", &m.spawnSyncBinding),
+		builtin.Imp("internal/dgram", &m.kStateSymbol, "kStateSymbol"),
+		builtin.Imp("diagnostics_channel", &m.dc),
+		builtin.Bind("uv", &uv[0], "UV_EACCES"), builtin.Bind("uv", &uv[1], "UV_EAGAIN"), builtin.Bind("uv", &uv[2], "UV_EINVAL"),
+		builtin.Bind("uv", &uv[3], "UV_EMFILE"), builtin.Bind("uv", &uv[4], "UV_ENFILE"), builtin.Bind("uv", &uv[5], "UV_ENOENT"),
+		builtin.Bind("uv", &uv[6], "UV_ENOSYS"), builtin.Bind("uv", &uv[7], "UV_ESRCH"),
 	); err != nil {
 		return err
 	}

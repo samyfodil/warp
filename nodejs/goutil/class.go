@@ -175,11 +175,18 @@ type Method struct {
 	Name   string
 	Length int
 	Fn     js.Func
+	dst    *js.Value
 }
 
 // NewMethod is the method key, its function named name, of length length, running fn.
 func NewMethod(key any, name string, length int, fn js.Func) Method {
 	return Method{Key: key, Name: name, Length: length, Fn: fn}
+}
+
+// Into keeps the method's function in dst when DefineMethods makes it.
+func (m Method) Into(dst *js.Value) Method {
+	m.dst = dst
+	return m
 }
 
 // DefineMethods defines methods on proto as a class body does, in their order: not enumerable, a
@@ -189,6 +196,9 @@ func DefineMethods(r *js.Runtime, proto js.Value, methods ...Method) error {
 		fn, err := r.NewScopedMethod(m.Name, m.Length, m.Fn)
 		if err != nil {
 			return err
+		}
+		if m.dst != nil {
+			*m.dst = fn.Keep()
 		}
 		if strings.HasPrefix(m.Name, "get ") {
 			err = proto.DefineAccessorProperty(m.Key, fn, js.Value{}, false, true)

@@ -65,32 +65,32 @@ func loadV8(r *js.Runtime, module js.Value) error {
 	m := &v8Mod{lib: lib}
 	var hasInspector, takeCoverage, stopCoverage js.Value
 	v := &m.views
-	if err := lib.take(
-		prim(&v[0], "Int8Array"), prim(&v[1], "Uint8Array"), prim(&v[2], "Uint8ClampedArray"),
-		prim(&v[3], "Int16Array"), prim(&v[4], "Uint16Array"), prim(&v[5], "Int32Array"),
-		prim(&v[6], "Uint32Array"), prim(&v[7], "Float32Array"), prim(&v[8], "Float64Array"),
-		prim(&v[9], "DataView"), prim(&v[11], "BigInt64Array"), prim(&v[12], "BigUint64Array"),
-		prim(&v[13], "globalThis", "Float16Array"), prim(&m.errorCtor, "Error"), prim(&m.jsonParse, "JSONParse"),
-		prim(&m.objectToString, "ObjectPrototypeToString"),
-		imp("buffer", &m.buffer, "Buffer"), imp("internal/validators", nil),
-		bind("serdes", &m.serializer, "Serializer"), bind("serdes", &m.deserializer, "Deserializer"),
-		imp("internal/v8/startup_snapshot", &m.startupSnapshot, "namespace"),
-		bind("config", &hasInspector, "hasInspector"),
+	if err := builtin.Take(lib.r, lib.l,
+		builtin.Prim(&v[0], "Int8Array"), builtin.Prim(&v[1], "Uint8Array"), builtin.Prim(&v[2], "Uint8ClampedArray"),
+		builtin.Prim(&v[3], "Int16Array"), builtin.Prim(&v[4], "Uint16Array"), builtin.Prim(&v[5], "Int32Array"),
+		builtin.Prim(&v[6], "Uint32Array"), builtin.Prim(&v[7], "Float32Array"), builtin.Prim(&v[8], "Float64Array"),
+		builtin.Prim(&v[9], "DataView"), builtin.Prim(&v[11], "BigInt64Array"), builtin.Prim(&v[12], "BigUint64Array"),
+		builtin.Prim(&v[13], "globalThis", "Float16Array"), builtin.Prim(&m.errorCtor, "Error"), builtin.Prim(&m.jsonParse, "JSONParse"),
+		builtin.Prim(&m.objectToString, "ObjectPrototypeToString"),
+		builtin.Imp("buffer", &m.buffer, "Buffer"), builtin.Imp("internal/validators", nil),
+		builtin.Bind("serdes", &m.serializer, "Serializer"), builtin.Bind("serdes", &m.deserializer, "Deserializer"),
+		builtin.Imp("internal/v8/startup_snapshot", &m.startupSnapshot, "namespace"),
+		builtin.Bind("config", &hasInspector, "hasInspector"),
 	); err != nil {
 		return err
 	}
 	m.uint8 = v[1]
 	if hasInspector.ToBoolean() {
-		if err := lib.take(bind("profiler", &takeCoverage, "takeCoverage"), bind("profiler", &stopCoverage, "stopCoverage")); err != nil {
+		if err := builtin.Take(lib.r, lib.l, builtin.Bind("profiler", &takeCoverage, "takeCoverage"), builtin.Bind("profiler", &stopCoverage, "stopCoverage")); err != nil {
 			return err
 		}
 	}
-	if err := lib.take(
-		imp("internal/assert", &m.assert), imp("internal/util/inspect", &m.inspect, "inspect"),
-		imp("internal/buffer", &m.fastBuffer, "FastBuffer"), imp("internal/fs/utils", &m.getValidatedPath, "getValidatedPath"),
-		imp("internal/heap_utils", nil), imp("internal/promise_hooks", &m.promiseHooks),
-		imp("internal/options", &m.getOptionValue, "getOptionValue"),
-		bind("v8", &m.cachedDataVersionTag, "cachedDataVersionTag"),
+	if err := builtin.Take(lib.r, lib.l,
+		builtin.Imp("internal/assert", &m.assert), builtin.Imp("internal/util/inspect", &m.inspect, "inspect"),
+		builtin.Imp("internal/buffer", &m.fastBuffer, "FastBuffer"), builtin.Imp("internal/fs/utils", &m.getValidatedPath, "getValidatedPath"),
+		builtin.Imp("internal/heap_utils", nil), builtin.Imp("internal/promise_hooks", &m.promiseHooks),
+		builtin.Imp("internal/options", &m.getOptionValue, "getOptionValue"),
+		builtin.Bind("v8", &m.cachedDataVersionTag, "cachedDataVersionTag"),
 	); err != nil {
 		return err
 	}
@@ -101,19 +101,19 @@ func loadV8(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	m.cppTypes = types.Keep()
-	if err := lib.functions(
-		fn(&m.writeHeapSnapshot, "writeHeapSnapshot", 2, m.writeHeapSnapshotJS),
-		fn(&m.getHeapSnapshot, "getHeapSnapshot", 1, m.getHeapSnapshotJS),
-		fn(&m.setFlagsFromString, "setFlagsFromString", 1, m.setFlagsFromStringJS),
-		fn(&m.isStringOneByte, "isStringOneByteRepresentation", 1, m.isStringOneByteJS),
-		fn(&m.getHeapStatistics, "getHeapStatistics", 0, m.getHeapStatisticsJS),
-		fn(&m.getHeapSpaceStatistics, "getHeapSpaceStatistics", 0, m.getHeapSpaceStatisticsJS),
-		fn(&m.getHeapCodeStatistics, "getHeapCodeStatistics", 0, m.getHeapCodeStatisticsJS),
-		fn(&m.setNearHeapLimit, "setHeapSnapshotNearHeapLimit", 1, m.setNearHeapLimitJS),
-		fn(&m.getCppHeapStatistics, "getCppHeapStatistics", 0, m.getCppHeapStatisticsJS),
-		fn(&m.readRawBytes, "readRawBytes", 1, m.readRawBytesJS),
-		fn(&m.serialize, "serialize", 1, m.serializeJS),
-		fn(&m.deserialize, "deserialize", 1, m.deserializeJS),
+	if err := lib.l.Functions(
+		goutil.Declare(&m.writeHeapSnapshot, "writeHeapSnapshot", 2, m.writeHeapSnapshotJS),
+		goutil.Declare(&m.getHeapSnapshot, "getHeapSnapshot", 1, m.getHeapSnapshotJS),
+		goutil.Declare(&m.setFlagsFromString, "setFlagsFromString", 1, m.setFlagsFromStringJS),
+		goutil.Declare(&m.isStringOneByte, "isStringOneByteRepresentation", 1, m.isStringOneByteJS),
+		goutil.Declare(&m.getHeapStatistics, "getHeapStatistics", 0, m.getHeapStatisticsJS),
+		goutil.Declare(&m.getHeapSpaceStatistics, "getHeapSpaceStatistics", 0, m.getHeapSpaceStatisticsJS),
+		goutil.Declare(&m.getHeapCodeStatistics, "getHeapCodeStatistics", 0, m.getHeapCodeStatisticsJS),
+		goutil.Declare(&m.setNearHeapLimit, "setHeapSnapshotNearHeapLimit", 1, m.setNearHeapLimitJS),
+		goutil.Declare(&m.getCppHeapStatistics, "getCppHeapStatistics", 0, m.getCppHeapStatisticsJS),
+		goutil.Declare(&m.readRawBytes, "readRawBytes", 1, m.readRawBytesJS),
+		goutil.Declare(&m.serialize, "serialize", 1, m.serializeJS),
+		goutil.Declare(&m.deserialize, "deserialize", 1, m.deserializeJS),
 	); err != nil {
 		return err
 	}
@@ -168,7 +168,7 @@ func (m *v8Mod) serdes() error {
 	if err != nil {
 		return err
 	}
-	if err := lib.methods(proto, method(&m.writeHostObject, "_writeHostObject", "_writeHostObject", 1, m.writeHostObjectJS)); err != nil {
+	if err := goutil.DefineMethods(lib.r, proto, goutil.NewMethod("_writeHostObject", "_writeHostObject", 1, m.writeHostObjectJS).Into(&m.writeHostObject)); err != nil {
 		return err
 	}
 	des, err := goutil.Subclass(r, "DefaultDeserializer", 0, m.deserializer, r.NewScopedFunction, m.newDefaultDeserializer)
@@ -179,7 +179,7 @@ func (m *v8Mod) serdes() error {
 	if proto, err = des.Get("prototype"); err != nil {
 		return err
 	}
-	return lib.methods(proto, method(&m.readHostObject, "_readHostObject", "_readHostObject", 0, m.readHostObjectJS))
+	return goutil.DefineMethods(lib.r, proto, goutil.NewMethod("_readHostObject", "_readHostObject", 0, m.readHostObjectJS).Into(&m.readHostObject))
 }
 
 func (m *v8Mod) defineGCProfiler() error {
@@ -195,9 +195,9 @@ func (m *v8Mod) defineGCProfiler() error {
 	if err != nil {
 		return err
 	}
-	return m.lib.methods(proto,
-		method(&m.gcStart, "start", "start", 0, m.gcStartJS),
-		method(&m.gcStop, "stop", "stop", 0, m.gcStopJS),
+	return goutil.DefineMethods(m.lib.r, proto,
+		goutil.NewMethod("start", "start", 0, m.gcStartJS).Into(&m.gcStart),
+		goutil.NewMethod("stop", "stop", 0, m.gcStopJS).Into(&m.gcStop),
 	)
 }
 

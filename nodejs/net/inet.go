@@ -119,7 +119,7 @@ func loadInternalNet(r *js.Runtime, module js.Value) error {
 	}
 	m.test = m.test.Keep()
 	var fs js.Value
-	if err := takeImports(r, m.l, imp("buffer", &m.buffer, "Buffer")); err != nil {
+	if err := builtin.Take(r, m.l, builtin.Imp("buffer", &m.buffer, "Buffer")); err != nil {
 		return err
 	}
 	if fs, err = builtin.Binding(r, "fs"); err != nil {
@@ -129,7 +129,7 @@ func loadInternalNet(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	m.writeBuffer = m.writeBuffer.Keep()
-	if err := takeImports(r, m.l, imp("internal/errors", &m.uvException, "UVException")); err != nil {
+	if err := builtin.Take(r, m.l, builtin.Imp("internal/errors", &m.uvException, "UVException")); err != nil {
 		return err
 	}
 	for i, src := range [...]string{ipv4Source, ipv6Source} {

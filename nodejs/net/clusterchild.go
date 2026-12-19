@@ -27,8 +27,8 @@ func loadClusterChild(r *js.Runtime, module js.Value) error {
 	}
 	c := &clusterChild{}
 	m.c = c
-	if err := takeImports(r, m.l, imp("internal/assert", &m.assert), imp("path", &c.path), imp("events", &m.eventEmitter),
-		imp("internal/async_hooks", &c.owner, "symbols", "owner_symbol")); err != nil {
+	if err := builtin.Take(r, m.l, builtin.Imp("internal/assert", &m.assert), builtin.Imp("path", &c.path), builtin.Imp("events", &m.eventEmitter),
+		builtin.Imp("internal/async_hooks", &c.owner, "symbols", "owner_symbol")); err != nil {
 		return err
 	}
 	for _, id := range []string{"internal/cluster/worker", "internal/cluster/utils"} {
@@ -48,8 +48,8 @@ func loadClusterChild(r *js.Runtime, module js.Value) error {
 	if err := keepValue(&c.kNoFailure, noFailure, err); err != nil {
 		return err
 	}
-	if err := takeImports(r, m.l, imp("internal/timers", &c.timeoutMax, "TIMEOUT_MAX"), imp("timers", &c.setInterval, "setInterval"),
-		imp("timers", &c.clearInter, "clearInterval")); err != nil {
+	if err := builtin.Take(r, m.l, builtin.Imp("internal/timers", &c.timeoutMax, "TIMEOUT_MAX"), builtin.Imp("timers", &c.setInterval, "setInterval"),
+		builtin.Imp("timers", &c.clearInter, "clearInterval")); err != nil {
 		return err
 	}
 	cluster, err := m.newSafe(m.eventEmitter)

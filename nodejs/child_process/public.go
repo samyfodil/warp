@@ -47,21 +47,21 @@ func (m *cpMod) makePublic() error {
 	r := m.r
 	m.fp = goutil.NewFrames(r, publicScript)
 	var promisify js.Value
-	if err := m.take(
-		imp("internal/util", &m.getSystemErrorName, "getSystemErrorName"),
-		imp("internal/util", &m.kEmptyObject, "kEmptyObject"),
-		imp("internal/util", &promisify, "promisify"),
-		imp("internal/util/types", nil),
-		imp("internal/util/debuglog", nil),
-		imp("buffer", &m.bufferCtor, "Buffer"),
-		bind("pipe_wrap", nil),
-		imp("internal/errors", &m.abortError, "AbortError"),
-		imp("internal/errors", &m.genericNodeError, "genericNodeError"),
-		imp("timers", &m.clearTimeout, "clearTimeout"),
-		imp("timers", &m.setTimeout, "setTimeout"),
-		imp("internal/fs/utils", &m.getValidatedPath, "getValidatedPath"),
-		imp("internal/validators", nil),
-		imp("internal/child_process", &m.internalExports),
+	if err := builtin.Take(m.r, m.l,
+		builtin.Imp("internal/util", &m.getSystemErrorName, "getSystemErrorName"),
+		builtin.Imp("internal/util", &m.kEmptyObject, "kEmptyObject"),
+		builtin.Imp("internal/util", &promisify, "promisify"),
+		builtin.Imp("internal/util/types", nil),
+		builtin.Imp("internal/util/debuglog", nil),
+		builtin.Imp("buffer", &m.bufferCtor, "Buffer"),
+		builtin.Bind("pipe_wrap", nil),
+		builtin.Imp("internal/errors", &m.abortError, "AbortError"),
+		builtin.Imp("internal/errors", &m.genericNodeError, "genericNodeError"),
+		builtin.Imp("timers", &m.clearTimeout, "clearTimeout"),
+		builtin.Imp("timers", &m.setTimeout, "setTimeout"),
+		builtin.Imp("internal/fs/utils", &m.getValidatedPath, "getValidatedPath"),
+		builtin.Imp("internal/validators", nil),
+		builtin.Imp("internal/child_process", &m.internalExports),
 	); err != nil {
 		return err
 	}

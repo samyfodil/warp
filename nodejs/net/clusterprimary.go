@@ -37,8 +37,8 @@ func loadClusterPrimary(r *js.Runtime, module js.Value) error {
 	}
 	p := &clusterPrimary{}
 	m.p = p
-	if err := takeImports(r, m.l, imp("internal/errors", new(js.Value)), imp("internal/assert", &m.assert),
-		imp("child_process", &p.fork, "fork"), imp("path", &p.path), imp("events", &m.eventEmitter)); err != nil {
+	if err := builtin.Take(r, m.l, builtin.Imp("internal/errors", new(js.Value)), builtin.Imp("internal/assert", &m.assert),
+		builtin.Imp("child_process", &p.fork, "fork"), builtin.Imp("path", &p.path), builtin.Imp("events", &m.eventEmitter)); err != nil {
 		return err
 	}
 	for _, id := range []string{"internal/cluster/round_robin_handle", "internal/cluster/shared_handle", "internal/cluster/worker"} {
@@ -46,8 +46,8 @@ func loadClusterPrimary(r *js.Runtime, module js.Value) error {
 			return err
 		}
 	}
-	if err := takeImports(r, m.l, imp("internal/util/inspector", &p.getInspectPort, "getInspectPort"),
-		imp("internal/util/inspector", &p.isUsingInspector, "isUsingInspector")); err != nil {
+	if err := builtin.Take(r, m.l, builtin.Imp("internal/util/inspector", &p.getInspectPort, "getInspectPort"),
+		builtin.Imp("internal/util/inspector", &p.isUsingInspector, "isUsingInspector")); err != nil {
 		return err
 	}
 	if _, err := builtin.Require(r, "internal/cluster/utils"); err != nil {

@@ -243,13 +243,13 @@ func loadDNSUtils(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	if err := takeImports(r, d.l,
-		imp("internal/net", new(js.Value)),
-		imp("internal/options", &d.getOption, "getOptionValue"),
-		imp("internal/v8/startup_snapshot", &d.addSerialize, "namespace", "addSerializeCallback"),
-		imp("internal/v8/startup_snapshot", &d.addDeserialize, "namespace", "addDeserializeCallback"),
-		imp("internal/v8/startup_snapshot", &d.isBuildingSnapshot, "namespace", "isBuildingSnapshot"),
-		imp("process", &d.process),
+	if err := builtin.Take(r, d.l,
+		builtin.Imp("internal/net", new(js.Value)),
+		builtin.Imp("internal/options", &d.getOption, "getOptionValue"),
+		builtin.Imp("internal/v8/startup_snapshot", &d.addSerialize, "namespace", "addSerializeCallback"),
+		builtin.Imp("internal/v8/startup_snapshot", &d.addDeserialize, "namespace", "addDeserializeCallback"),
+		builtin.Imp("internal/v8/startup_snapshot", &d.isBuildingSnapshot, "namespace", "isBuildingSnapshot"),
+		builtin.Imp("process", &d.process),
 	); err != nil {
 		return err
 	}
@@ -887,12 +887,12 @@ func loadCallbackResolver(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	if err := takeImports(r, d.l,
-		imp("internal/errors", &d.dnsException, "DNSException"),
-		imp("internal/dns/utils", new(js.Value)),
-		imp("internal/perf/observe", &d.hasObserver, "hasObserver"),
-		imp("internal/perf/observe", &d.startPerf, "startPerf"),
-		imp("internal/perf/observe", &d.stopPerf, "stopPerf"),
+	if err := builtin.Take(r, d.l,
+		builtin.Imp("internal/errors", &d.dnsException, "DNSException"),
+		builtin.Imp("internal/dns/utils", new(js.Value)),
+		builtin.Imp("internal/perf/observe", &d.hasObserver, "hasObserver"),
+		builtin.Imp("internal/perf/observe", &d.startPerf, "startPerf"),
+		builtin.Imp("internal/perf/observe", &d.stopPerf, "stopPerf"),
 	); err != nil {
 		return err
 	}
@@ -1027,13 +1027,13 @@ func loadDNSPromises(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	if err := takeImports(r, d.l,
-		imp("internal/dns/utils", new(js.Value)),
-		imp("internal/errors", &d.dnsException, "DNSException"),
-		imp("internal/net", new(js.Value)),
-		imp("internal/perf/observe", &d.hasObserver, "hasObserver"),
-		imp("internal/perf/observe", &d.startPerf, "startPerf"),
-		imp("internal/perf/observe", &d.stopPerf, "stopPerf"),
+	if err := builtin.Take(r, d.l,
+		builtin.Imp("internal/dns/utils", new(js.Value)),
+		builtin.Imp("internal/errors", &d.dnsException, "DNSException"),
+		builtin.Imp("internal/net", new(js.Value)),
+		builtin.Imp("internal/perf/observe", &d.hasObserver, "hasObserver"),
+		builtin.Imp("internal/perf/observe", &d.startPerf, "startPerf"),
+		builtin.Imp("internal/perf/observe", &d.stopPerf, "stopPerf"),
 	); err != nil {
 		return err
 	}
@@ -1460,15 +1460,15 @@ func loadDNS(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	if err := takeImports(r, d.l,
-		imp("internal/net", new(js.Value)),
-		imp("internal/util", &d.promisifyArgs, "customPromisifyArgs"),
-		imp("internal/errors", &d.dnsException, "DNSException"),
-		imp("internal/dns/utils", new(js.Value)),
-		imp("internal/dns/callback_resolver", new(js.Value)),
-		imp("internal/perf/observe", &d.hasObserver, "hasObserver"),
-		imp("internal/perf/observe", &d.startPerf, "startPerf"),
-		imp("internal/perf/observe", &d.stopPerf, "stopPerf"),
+	if err := builtin.Take(r, d.l,
+		builtin.Imp("internal/net", new(js.Value)),
+		builtin.Imp("internal/util", &d.promisifyArgs, "customPromisifyArgs"),
+		builtin.Imp("internal/errors", &d.dnsException, "DNSException"),
+		builtin.Imp("internal/dns/utils", new(js.Value)),
+		builtin.Imp("internal/dns/callback_resolver", new(js.Value)),
+		builtin.Imp("internal/perf/observe", &d.hasObserver, "hasObserver"),
+		builtin.Imp("internal/perf/observe", &d.startPerf, "startPerf"),
+		builtin.Imp("internal/perf/observe", &d.stopPerf, "stopPerf"),
 	); err != nil {
 		return err
 	}

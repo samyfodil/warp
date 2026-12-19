@@ -36,25 +36,25 @@ type startupSnapshot struct {
 func loadStartupSnapshot(r *js.Runtime, module js.Value) error {
 	lib := libOf(r)
 	s := &startupSnapshot{lib: lib}
-	if err := lib.take(
-		imp("internal/validators", nil), imp("internal/errors", nil),
-		bind("mksnapshot", &s.setSerialize, "setSerializeCallback"),
-		bind("mksnapshot", &s.setDeserialize, "setDeserializeCallback"),
-		bind("mksnapshot", &s.setMain, "setDeserializeMainFunction"),
-		bind("mksnapshot", &s.buffer, "isBuildingSnapshotBuffer"),
+	if err := builtin.Take(lib.r, lib.l,
+		builtin.Imp("internal/validators", nil), builtin.Imp("internal/errors", nil),
+		builtin.Bind("mksnapshot", &s.setSerialize, "setSerializeCallback"),
+		builtin.Bind("mksnapshot", &s.setDeserialize, "setDeserializeCallback"),
+		builtin.Bind("mksnapshot", &s.setMain, "setDeserializeMainFunction"),
+		builtin.Bind("mksnapshot", &s.buffer, "isBuildingSnapshotBuffer"),
 	); err != nil {
 		return err
 	}
-	if err := lib.functions(
-		fn(&s.isBuilding, "isBuildingSnapshot", 0, s.isBuildingJS),
-		fn(&s.throwIfBuilding, "throwIfBuildingSnapshot", 1, s.throwIfBuildingJS),
-		fn(&s.runDeserialize, "runDeserializeCallbacks", 0, s.runDeserializeJS),
-		fn(&s.addDeserialize, "addDeserializeCallback", 2, s.addDeserializeJS),
-		fn(&s.runSerialize, "runSerializeCallbacks", 0, s.runSerializeJS),
-		fn(&s.addSerial, "addSerializeCallback", 2, s.addSerializeJS),
-		fn(&s.addAfterUser, "addAfterUserSerializeCallback", 2, s.addAfterUserJS),
-		fn(&s.initialize, "initializeCallbacks", 0, s.initializeJS),
-		fn(&s.setMainFn, "setDeserializeMainFunction", 2, s.setMainJS),
+	if err := lib.l.Functions(
+		goutil.Declare(&s.isBuilding, "isBuildingSnapshot", 0, s.isBuildingJS),
+		goutil.Declare(&s.throwIfBuilding, "throwIfBuildingSnapshot", 1, s.throwIfBuildingJS),
+		goutil.Declare(&s.runDeserialize, "runDeserializeCallbacks", 0, s.runDeserializeJS),
+		goutil.Declare(&s.addDeserialize, "addDeserializeCallback", 2, s.addDeserializeJS),
+		goutil.Declare(&s.runSerialize, "runSerializeCallbacks", 0, s.runSerializeJS),
+		goutil.Declare(&s.addSerial, "addSerializeCallback", 2, s.addSerializeJS),
+		goutil.Declare(&s.addAfterUser, "addAfterUserSerializeCallback", 2, s.addAfterUserJS),
+		goutil.Declare(&s.initialize, "initializeCallbacks", 0, s.initializeJS),
+		goutil.Declare(&s.setMainFn, "setDeserializeMainFunction", 2, s.setMainJS),
 	); err != nil {
 		return err
 	}

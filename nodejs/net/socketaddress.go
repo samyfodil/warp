@@ -80,10 +80,10 @@ func loadSocketAddress(r *js.Runtime, module js.Value) error {
 			return err
 		}
 	}
-	if err := takeImports(r, m.l, imp("internal/util", &m.kInspect, "customInspectSymbol"),
-		imp("internal/util", &m.kEmptyObject, "kEmptyObject"), imp("internal/util/inspect", &m.inspect, "inspect"),
-		imp("internal/worker/js_transferable", &m.kClone, "kClone"),
-		imp("internal/worker/js_transferable", &m.kDeserialize, "kDeserialize"), imp("internal/url", &m.url, "URL")); err != nil {
+	if err := builtin.Take(r, m.l, builtin.Imp("internal/util", &m.kInspect, "customInspectSymbol"),
+		builtin.Imp("internal/util", &m.kEmptyObject, "kEmptyObject"), builtin.Imp("internal/util/inspect", &m.inspect, "inspect"),
+		builtin.Imp("internal/worker/js_transferable", &m.kClone, "kClone"),
+		builtin.Imp("internal/worker/js_transferable", &m.kDeserialize, "kDeserialize"), builtin.Imp("internal/url", &m.url, "URL")); err != nil {
 		return err
 	}
 	if m.marker, err = messaging.MarkerOf(r); err != nil {
