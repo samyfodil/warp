@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"runtime"
 	"strconv"
@@ -181,6 +182,7 @@ type pollJob struct {
 	async   bool // a RunAsync completion: pendingAsync counts it, and a throw from it skips the checkpoint
 	io      bool // a Handle's callback: it runs in a poll phase, which a loop that is not alive never reaches
 	clear   bool // a ClearTimeout or ClearInterval from Go: it still runs when Stop ends the loop first
+	task    bool // a foreground task of the Runtime's (postTask): a poll phase or drainTasks runs it
 }
 
 func (j *pollJob) run() error {
@@ -219,7 +221,7 @@ func NewEventLoop(opts ...Option) (*EventLoop, error) {
 	// node's call-stack budget (see StackBytes) first, so that an embedder's own WithStackLimit wins.
 	engineOpts := append([]js.Option{js.WithStackLimit(StackBytes)}, loop.engineOpts...)
 	loop.marks[milestoneV8Start] = float64(nodehost.Hrtime())
-	vm, err := js.New(append(engineOpts, js.WithManualJobs(), js.WithPost(loop.post))...)
+	vm, err := js.New(append(engineOpts, js.WithManualJobs(), js.WithPost(loop.post), js.WithTaskRunner(loop.postTask))...)
 	if err != nil {
 		return nil, err
 	}
@@ -597,6 +599,7 @@ func (loop *EventLoop) Run(fn func(*js.Runtime)) error {
 		return err
 	}))
 	loop.run(false)
+	loop.runDrained()
 	loop.spinExit()
 	loop.setStopped()
 	return loop.fatal
@@ -805,6 +808,63 @@ func (loop *EventLoop) post(fn func() error) {
 	loop.wakeup()
 }
 
+// postTask queues a foreground task of the Runtime's (js.WithTaskRunner), as node's platform
+// queues one: a poll phase runs it, as node's flushes its tasks from an unreferenced async handle,
+// and drainTasks before the loop is done, so it keeps the loop alive no more than node's does. A
+// delayed one starts its unreferenced timer when it is flushed, as node's does.
+func (loop *EventLoop) postTask(fn func() error, delay time.Duration) {
+	if delay > 0 {
+		task := fn
+		fn = func() error {
+			t := &uvTimer{}
+			t.cb = func() { loop.afterCallback(task(), true) }
+			loop.startTimer(t, math.Round(float64(delay)/float64(time.Millisecond)), 0)
+			return nil
+		}
+	}
+	loop.pendingLock.Lock()
+	loop.pending = append(loop.pending, pollJob{fn: fn, task: true})
+	loop.pendingLock.Unlock()
+	loop.wakeup()
+}
+
+// drainTasks is node's NodePlatform::DrainTasks after each uv_run: the foreground tasks run, and
+// the ones they post, until none is queued. It reports whether any ran.
+func (loop *EventLoop) drainTasks() bool {
+	ran := false
+	for !loop.stopping() {
+		var tasks, rest []pollJob
+		for _, j := range loop.takePending() {
+			if j.task {
+				tasks = append(tasks, j)
+			} else {
+				rest = append(rest, j)
+			}
+		}
+		if len(rest) > 0 {
+			loop.pendingLock.Lock()
+			loop.pending = append(rest, loop.pending...)
+			loop.pendingLock.Unlock()
+		}
+		if len(tasks) == 0 {
+			break
+		}
+		ran = true
+		for _, j := range tasks {
+			loop.afterCallback(j.run(), true)
+		}
+	}
+	return ran
+}
+
+// runDrained ends a uv_run as node's SpinEventLoop does: the platform's tasks drained, and the
+// loop run again while they left it alive.
+func (loop *EventLoop) runDrained() {
+	for loop.drainTasks() && !loop.stopping() && loop.alive() {
+		loop.run(false)
+	}
+}
+
 func (loop *EventLoop) takePending() []pollJob {
 	loop.pendingLock.Lock()
 	jobs := loop.pending
@@ -943,6 +1003,7 @@ func (loop *EventLoop) spinExit() {
 			break
 		}
 		loop.run(false)
+		loop.runDrained()
 		if loop.stopping() {
 			return
 		}
@@ -1022,7 +1083,7 @@ func (loop *EventLoop) runPending(startup bool) int {
 	if startup {
 		var io, rest []pollJob
 		for _, j := range jobs {
-			if j.io {
+			if j.io || j.task {
 				io = append(io, j)
 			} else {
 				rest = append(rest, j)

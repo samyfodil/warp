@@ -183,3 +183,7 @@ func TestDiagnosticsChannelGetters(t *testing.T) {
 func TestDiagnosticsChannelUntraced(t *testing.T) {
 	nodetest.Check(t, "testdata/diagch_untraced.js", nil)
 }
+
+// Atomics.waitAsync on node's loop: settled by a task in the poll phase, a notify from the same
+// thread's too; a timeout's delayed task; and outstanding waits that keep no process alive.
+func TestWaitAsync(t *testing.T) { nodetest.Check(t, "testdata/waitasync.js", nil) }
