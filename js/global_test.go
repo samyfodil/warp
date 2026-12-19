@@ -1,7 +1,9 @@
 package js
 
 import (
+	"runtime"
 	"testing"
+	"weak"
 )
 
 type selfRef struct{ self Global }
@@ -73,5 +75,29 @@ func TestGlobal(t *testing.T) {
 	churn()
 	if after := r.hostDataLive(); after > before+20 {
 		t.Fatalf("%d host objects whose data holds a weak Global of themselves are still alive", after-before)
+	}
+}
+
+// A Runtime whose own data holds one of its Globals is collected once dropped: a pending Global's
+// cleanup must not keep the Runtime alive (a worker's, after it ends, would leak whole).
+func TestGlobalDoesNotKeepRuntime(t *testing.T) {
+	gone := func() weak.Pointer[Runtime] {
+		r, err := New()
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, err := r.NewGlobal(must(t)(r.RunString(`({})`)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.SetData(selfRef{}, g)
+		r.Close()
+		return weak.Make(r)
+	}()
+	for i := 0; i < 5 && gone.Value() != nil; i++ {
+		runtime.GC()
+	}
+	if gone.Value() != nil {
+		t.Fatal("a closed Runtime holding its own Global was never collected")
 	}
 }

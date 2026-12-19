@@ -60,10 +60,11 @@ import (
 
 // Runtime is one JS realm with its own heap.
 type Runtime struct {
-	// The weak root slots Globals made weak (global.go), and the Globals Go dropped.
+	// The weak root slots Globals made weak (global.go), and the Globals Go dropped: a queue of its
+	// own, as a pending cleanup's argument is a root and must not reach the Runtime.
 	freeWeak       []int
 	nextWeak       int
-	globalReleased globalReleases
+	globalReleased *globalReleases
 	compileCaches  []*unitcache.Dir // WithCompileCache's and SetCompileCache's stores, flushed by Close
 	vm             *jsruntime.VM
 	memBytes       int // WithMemoryLimit's cap
@@ -365,10 +366,11 @@ func New(opts ...Option) (*Runtime, error) {
 		return nil, err
 	}
 	r := &Runtime{
-		vm:       v,
-		memBytes: c.memBytes,
-		data:     map[any]any{},
-		wake:     make(chan struct{}, 1),
+		globalReleased: &globalReleases{},
+		vm:             v,
+		memBytes:       c.memBytes,
+		data:           map[any]any{},
+		wake:           make(chan struct{}, 1),
 	}
 	for k, v := range c.data {
 		r.data[k] = v
