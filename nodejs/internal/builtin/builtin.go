@@ -152,6 +152,9 @@ func get(r *js.Runtime) (_ *state, err error) {
 	}
 	s := &state{bindings: map[string]js.Value{}}
 	r.SetData(stateKey{}, s)
+	if _, err := codeGenOf(r); err != nil {
+		return nil, err
+	}
 	defer func() {
 		if err != nil {
 			r.SetData(stateKey{}, nil) // a half-built state must not answer the next call
@@ -554,7 +557,11 @@ func init() {
 			"setMaybeCacheGeneratedSourceMap": hook(&h.MaybeCacheGeneratedSourceMap),
 			"setSourceMapsEnabled": func(call js.FunctionCall) (js.Value, error) {
 				h.SourceMapsEnabled = call.Argument(0).ToBoolean()
-				return js.Value{}, nil
+				c, err := codeGenOf(r)
+				if err != nil {
+					return js.Value{}, err
+				}
+				return js.Value{}, c.setSourceMaps(h.SourceMapsEnabled)
 			},
 			"setEnhanceStackForFatalException": func(call js.FunctionCall) (js.Value, error) {
 				h.EnhanceBeforeInspector, h.EnhanceAfterInspector = call.Argument(0), call.Argument(1)

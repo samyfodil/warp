@@ -346,10 +346,8 @@ func makeContext(r *js.Runtime, call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if !cc.allowStrings {
-		if err := r.AllowCodeGenerationFromStrings(global, false); err != nil {
-			return js.Value{}, err
-		}
+	if err := contextCodeGeneration(r, global, cc.allowStrings); err != nil {
+		return js.Value{}, err
 	}
 	for _, f := range contextInits {
 		if err := f(r, global, ContextOptions{AllowWasm: cc.allowWasm}); err != nil {

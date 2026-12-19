@@ -5,7 +5,6 @@ import (
 	"maps"
 	"slices"
 	"strconv"
-	"strings"
 	"unicode/utf16"
 
 	"github.com/samyfodil/warp/js"
@@ -160,11 +159,9 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 			if err := call.This.SetKey(hostDefined, id); err != nil {
 				return js.Value{}, err
 			}
-			smu := js.Value{}
-			if u, ok := sourceMappingURL(src); ok {
-				if smu, err = r.ToValue(u); err != nil {
-					return js.Value{}, err
-				}
+			smu, err := sourceMapURL(r, w.m.SourceMappingURL())
+			if err != nil {
+				return js.Value{}, err
 			}
 			if err := call.This.Set("sourceMapURL", smu); err != nil {
 				return js.Value{}, err
@@ -498,29 +495,11 @@ func nullProtoObject(r *js.Runtime) (js.Value, error) {
 	return o, o.SetPrototype(null)
 }
 
-// sourceMappingURL is the url of the source's last `//# sourceMappingURL=` (or `//@`) comment
-// line, as V8 reads a script's magic comment.
-func sourceMappingURL(src string) (string, bool) {
-	url, found := "", false
-	for len(src) > 0 {
-		line := src
-		if i := strings.IndexByte(src, '\n'); i >= 0 {
-			line, src = src[:i], src[i+1:]
-		} else {
-			src = ""
-		}
-		t := strings.TrimLeft(line, " \t")
-		if len(t) < 4 || t[0] != '/' || t[1] != '/' || t[2] != '#' && t[2] != '@' || t[3] != ' ' && t[3] != '\t' {
-			continue
-		}
-		rest, ok := strings.CutPrefix(strings.TrimLeft(t[4:], " \t"), "sourceMappingURL=")
-		if !ok {
-			continue
-		}
-		if i := strings.IndexAny(rest, " \t\r\"'"); i >= 0 {
-			rest = rest[:i]
-		}
-		url, found = rest, true
+// sourceMapURL is a script's sourceMapURL as V8 gives it: its `//# sourceMappingURL=` comment, url,
+// or undefined for none.
+func sourceMapURL(r *js.Runtime, url string) (js.Value, error) {
+	if url == "" {
+		return js.Value{}, nil
 	}
-	return url, found
+	return r.ToValue(url)
 }

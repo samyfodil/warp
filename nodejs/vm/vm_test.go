@@ -55,3 +55,15 @@ func TestModuleFrames(t *testing.T) {
 func TestBoundedRuns(t *testing.T) {
 	nodetest.Check(t, "testdata/bounded_runs.js", interruptSoon)
 }
+
+// V8's magic comments: the code `//# sourceURL=` names in stack frames and eval origins, and a
+// Script's sourceMapURL from `//# sourceMappingURL=`, with the forms V8's scanner takes and clears.
+func TestSourceURL(t *testing.T) {
+	nodetest.Check(t, "testdata/source_url.js", nil)
+}
+
+// Code generation from strings per context, with source maps off and on: a context whose
+// codeGeneration.strings is false refuses eval of any value and Function, every other allows them.
+func TestCodegenStrings(t *testing.T) {
+	nodetest.Check(t, "testdata/codegen_strings.js", nil)
+}

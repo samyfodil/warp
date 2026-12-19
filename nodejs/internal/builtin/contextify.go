@@ -93,12 +93,6 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	warnedRequireESM := false
-	sourceMapURLOf := func(src string) (js.Value, error) {
-		if u, ok := sourceMappingURL(src); ok {
-			return r.ToValue(u)
-		}
-		return js.Value{}, nil
-	}
 
 	fns := map[string]js.Func{
 		// compileFunctionForCJSLoader(content, filename, isSeaMain, shouldDetectModule).
@@ -139,7 +133,7 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			}
 			smu := js.Value{}
 			if cerr == nil {
-				if smu, err = sourceMapURLOf(code); err != nil {
+				if smu, err = sourceMapURL(r, r.FunctionSourceMappingURL(fn)); err != nil {
 					return js.Value{}, err
 				}
 			}
@@ -210,7 +204,7 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			smu, err := sourceMapURLOf(code)
+			smu, err := sourceMapURL(r, r.FunctionSourceMappingURL(fn))
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -347,7 +341,7 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 				return js.Value{}, err
 			}
 		}
-		smu, err := sourceMapURLOf(code)
+		smu, err := sourceMapURL(r, s.prog.SourceMappingURL())
 		if err != nil {
 			return js.Value{}, err
 		}
