@@ -128,12 +128,18 @@ func init() {
 		return o, err
 	})
 	RegisterBinding("string_decoder", stringDecoderBinding)
-	RegisterBinding("event_symbols", EventSymbols)
+	RegisterInternal("internal/events/symbols", func(r *js.Runtime, module js.Value) error {
+		exports, err := EventSymbols(r)
+		if err != nil {
+			return err
+		}
+		return module.Set("exports", exports)
+	})
 }
 
 type eventSymbolsKey struct{}
 
-// EventSymbols is lib/internal/events/symbols.js's exports ({ kFirstEventParam }), made here so
+// EventSymbols is internal/events/symbols's exports ({ kFirstEventParam }), made here so
 // that the events module (nodejs/events, which the loader itself may need before it can run a
 // module) shares the symbol without loading one.
 func EventSymbols(r *js.Runtime) (js.Value, error) {
