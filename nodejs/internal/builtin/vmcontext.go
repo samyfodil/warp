@@ -413,7 +413,7 @@ func makeContext(r *js.Runtime, call js.FunctionCall) (js.Value, error) {
 }
 
 // setHidden sets o's element of a private symbol key, which no reflection lists.
-func setHidden(o, key, v js.Value) error { return o.SetKey(key, v) }
+func setHidden(o, key, v js.Value) error { return o.SetPrivateSymbol(key, v) }
 
 // contextGlobal is the global of the context a contextified object (a sandbox, or a vanilla
 // context's global) names.

@@ -59,7 +59,11 @@ func appendExceptionLine(r *js.Runtime, err js.Value, arrow string) error {
 	if v, gerr := err.GetKey(sym); gerr != nil || v.IsString() {
 		return gerr
 	}
-	return err.SetKey(sym, arrow)
+	a, aerr := r.ToValue(arrow)
+	if aerr != nil {
+		return aerr
+	}
+	return err.SetPrivateSymbol(sym, a)
 }
 
 // decorateErrorStack is node's DecorateErrorStack (src/node_errors.cc): the arrow message put above
@@ -93,7 +97,7 @@ func decorateErrorStack(r *js.Runtime, err js.Value, arrow string) error {
 	if serr := err.Set("stack", a.String()+"\n"+stack.String()); serr != nil {
 		return serr
 	}
-	return err.SetKey(decorated, true)
+	return err.SetPrivateSymbol(decorated, r.Bool(true))
 }
 
 // compileFailed is what a compile that failed with err throws in node: its SyntaxError (made here
