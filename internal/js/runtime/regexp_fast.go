@@ -1444,3 +1444,20 @@ func (vm *VM) reInternKeys() uint32 {
 	vm.lastIndexKey, vm.reIndexKey, vm.reInputKey, vm.reGroupsKey = keys[0], keys[1], keys[2], keys[3]
 	return vm.lastIndexKey
 }
+
+// RegExpExecUnmodified reports whether RegExpExec(rx, S) runs the realm's %RegExp.prototype.exec%
+// and no JS, as V8's RegExpUtils::IsUnmodifiedRegExp tells: rx is pristine for exec and its
+// lastIndex holds a Number, whose ToLength runs nothing.
+func (vm *VM) RegExpExecUnmodified(rx value.Value) bool { return vm.reUnmodified(rx, reNeedExec) }
+
+// RegExpReplaceUnmodified is RegExpExecUnmodified for RegExp.prototype[@@replace], which reads rx's
+// flags too: the flag getters are the realm's own.
+func (vm *VM) RegExpReplaceUnmodified(rx value.Value) bool { return vm.reUnmodified(rx, reNeedReplace) }
+
+func (vm *VM) reUnmodified(rx value.Value, need uint32) bool {
+	if _, ok := vm.rePristine(rx, need); !ok {
+		return false
+	}
+	_, ok := vm.reLastIndexNumber(rx)
+	return ok
+}

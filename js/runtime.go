@@ -3256,6 +3256,28 @@ func (r *Runtime) ArrayIterationIntact() bool {
 	return r.faultErr == nil && r.vm.ArrayIterationIntact()
 }
 
+// RegExpExecUnmodified reports whether RegExp.prototype.exec and test run on rx run no JS, as V8's
+// RegExpUtils::IsUnmodifiedRegExp tells: rx is a RegExp of the running realm whose only own property
+// is its lastIndex, holding a Number, and %RegExp.prototype%.exec is the realm's own. While it holds,
+// a host function that tests its own RegExp may answer as the RegExp would.
+func (r *Runtime) RegExpExecUnmodified(rx Value) bool {
+	if r.faultErr != nil {
+		return false
+	}
+	x, err := r.raw(rx)
+	return err == nil && r.vm.RegExpExecUnmodified(x)
+}
+
+// RegExpReplaceUnmodified is RegExpExecUnmodified for RegExp.prototype[Symbol.replace], which reads
+// rx's flags as well: %RegExp.prototype%'s flag getters are the realm's own too.
+func (r *Runtime) RegExpReplaceUnmodified(rx Value) bool {
+	if r.faultErr != nil {
+		return false
+	}
+	x, err := r.raw(rx)
+	return err == nil && r.vm.RegExpReplaceUnmodified(x)
+}
+
 // ForOf runs fn on each value an iterable yields, one after another as `for (const x of v)` does;
 // an error from fn stops the loop and closes the iterator.
 func (r *Runtime) ForOf(v Value, fn func(item Value) error) error {
