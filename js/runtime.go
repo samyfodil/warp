@@ -47,6 +47,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unsafe"
 	"weak"
 
 	"github.com/samyfodil/warp/hostmod"
@@ -100,7 +101,8 @@ type Runtime struct {
 	rawBuf    []value.Value // rawArgs' stack
 
 	data     map[dataKey]any
-	hostData []any // SetHostData's data, by the object's engine slot
+	dataHot  [32]dataEntry // Data's cache of data, by the key's type
+	hostData []any         // SetHostData's data, by the object's engine slot
 	closed   bool
 	// newWasmMemory is the embedder's WebAssembly.Memory over a shared buffer (SetWasmMemoryMaker).
 	newWasmMemory func(buffer Value, maximumPages int32, memory64 bool) (Value, error)
@@ -3436,10 +3438,32 @@ func (r *Runtime) SetData(key, v any) {
 		v = x.Keep()
 	}
 	r.data[dataKeyOf(key)] = v
+	*r.dataSlot(key) = dataEntry{key: key, v: v, ok: true}
 }
 
 // Data returns what SetData stored under key.
-func (r *Runtime) Data(key any) any { return r.data[dataKeyOf(key)] }
+func (r *Runtime) Data(key any) any {
+	e := r.dataSlot(key)
+	if e.ok && e.key == key {
+		return e.v
+	}
+	v := r.data[dataKeyOf(key)]
+	*e = dataEntry{key: key, v: v, ok: true}
+	return v
+}
+
+// A dataEntry is a key and its data in Data's cache, which saves the common lookup, a module's of its
+// state on each call, from hashing the key's type and value. Most keys are a struct{} type of their
+// own, so the type picks the slot.
+type dataEntry struct {
+	key, v any
+	ok     bool
+}
+
+func (r *Runtime) dataSlot(key any) *dataEntry {
+	typ := uint64(uintptr((*[2]unsafe.Pointer)(unsafe.Pointer(&key))[0]))
+	return &r.dataHot[typ*0x9E3779B97F4A7C15>>59]
+}
 
 // dataKey is a SetData key with its dynamic type. Go hashes an interface by its value alone, and all
 // values of zero-size types (the struct{} key types modules use) hash alike: keyed by the bare key,
