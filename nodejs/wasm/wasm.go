@@ -57,17 +57,26 @@ type state struct {
 	// are not traced, so a value handed to wasm lives as long as the runtime.
 	externs    js.Value
 	externNext uint64
+
+	// tags are the Tag objects' data by tag, the first one made for each; jsTag is the JS tag.
+	tags  map[wa.Tag]*tagObj
+	jsTag *tagObj
+	// exceptions are the Exception objects of wasm exceptions, weakly; exceptionsLive is how many
+	// lived at the last sweep of the dead ones.
+	exceptions     map[wa.Exception]js.Global
+	exceptionsLive int
 }
 
 // realm is one context's WebAssembly namespace, its classes and errors made of the context's own
 // builtins, as V8 gives each context its own.
 type realm struct {
 	*state
-	ns                                      js.Value
-	module, instance, memory, global, table class
-	compileError, linkError, runtimeError   js.Value
+	ns                                                      js.Value
+	module, instance, memory, global, table, tag, exception class
+	compileError, linkError, runtimeError                   js.Value
+	jsTagObj                                                js.Value
 
-	freeze, isView js.Value
+	freeze, isView, captureStack js.Value
 	// noCodegen is a context's refusal of wasm code generation (vm's codeGeneration.wasm false).
 	noCodegen bool
 }
@@ -125,18 +134,14 @@ func (s *realm) init() error {
 	r := s.r
 	var err error
 	for _, in := range []struct {
-		dst *js.Value
-		src string
-	}{{&s.freeze, "freeze"}, {&s.isView, "isView"}} {
-		holder := "Object"
-		if in.src == "isView" {
-			holder = "ArrayBuffer"
-		}
-		h, err := r.Get(holder)
+		dst          *js.Value
+		holder, name string
+	}{{&s.freeze, "Object", "freeze"}, {&s.isView, "ArrayBuffer", "isView"}, {&s.captureStack, "Error", "captureStackTrace"}} {
+		h, err := r.Get(in.holder)
 		if err != nil {
 			return err
 		}
-		if *in.dst, err = h.Get(in.src); err != nil {
+		if *in.dst, err = h.Get(in.name); err != nil {
 			return err
 		}
 	}
@@ -167,10 +172,19 @@ func (s *realm) init() error {
 	}{
 		{&s.module, "Module", s.newModule}, {&s.instance, "Instance", s.newInstance},
 		{&s.table, "Table", s.newTable}, {&s.memory, "Memory", s.newMemory}, {&s.global, "Global", s.newGlobal},
+		{&s.tag, "Tag", s.newTag}, {&s.exception, "Exception", s.newException},
 	} {
+		if c.dst == &s.exception {
+			if err := s.defineJSTag(); err != nil {
+				return err
+			}
+		}
 		if *c.dst, err = s.defineClass(c.name, c.fn); err != nil {
 			return err
 		}
+	}
+	if err := s.defineExceptionProto(); err != nil {
+		return err
 	}
 	if err := s.defineModuleStatics(); err != nil {
 		return err
@@ -221,7 +235,7 @@ func (s *realm) method(o js.Value, name string, length int, fn js.Func) error {
 // prototype tagged "WebAssembly.<name>".
 func (s *realm) defineClass(name string, construct func(js.FunctionCall) (js.Value, error)) (class, error) {
 	r := s.r
-	ctor, err := r.NewConstructor(name, func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor(name, func(call js.FunctionCall) (js.Value, error) {
 		if call.NewTarget.IsUndefined() {
 			return js.Value{}, s.typeError("WebAssembly."+name+"()", "WebAssembly."+name+" must be invoked with 'new'")
 		}
