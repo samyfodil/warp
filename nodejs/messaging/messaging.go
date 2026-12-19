@@ -1046,16 +1046,35 @@ func (b *state) setupJSTransferables() error {
 	if b.createObject.IsFunction() {
 		return nil
 	}
-	m, err := builtin.Require(b.r, "internal/worker/js_transferable")
+	t, err := transferableOf(b.r)
 	if err != nil {
 		return err
 	}
-	setup, err := m.Get("setup")
+	return t.setup()
+}
+
+// structuredClone is the binding's structuredClone(value, options), the options webidl converted:
+// their transfer an array.
+func (b *state) structuredClone(value, options js.Value) (js.Value, error) {
+	transfer, err := options.Get("transfer")
 	if err != nil {
-		return err
+		return js.Value{}, err
 	}
-	_, err = setup.Call(m)
-	return err
+	list, _, err := b.readIterable(transfer)
+	if err != nil {
+		return js.Value{}, err
+	}
+	m, err := b.serialize(value, list, js.Value{})
+	if err == nil {
+		var v js.Value
+		if v, _, err = b.deserialize(m, false); err == nil {
+			return v, nil
+		}
+	}
+	if err == errSilent {
+		return js.Value{}, nil
+	}
+	return js.Value{}, err
 }
 
 // readIterable is ReadIterable: an array's elements, or what an iterable yields; false for
@@ -1447,28 +1466,8 @@ func binding(r *js.Runtime) (js.Value, error) {
 			groupsMu.Unlock()
 			return p.wrap.Object(), nil
 		}},
-		// structuredClone(value, options) takes the options webidl converted, their transfer an array.
 		{"structuredClone", func(call js.FunctionCall) (js.Value, error) {
-			options := call.Argument(1)
-			transfer, err := options.Get("transfer")
-			if err != nil {
-				return undef, err
-			}
-			list, _, err := b.readIterable(transfer)
-			if err != nil {
-				return undef, err
-			}
-			m, err := b.serialize(call.Argument(0), list, undef)
-			if err == nil {
-				var v js.Value
-				if v, _, err = b.deserialize(m, false); err == nil {
-					return v, nil
-				}
-			}
-			if err == errSilent {
-				return undef, nil
-			}
-			return undef, err
+			return b.structuredClone(call.Argument(0), call.Argument(1))
 		}},
 	}
 	for _, f := range fns {
