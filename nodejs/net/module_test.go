@@ -119,3 +119,11 @@ func TestInternalNet(t *testing.T) {
 // net.SocketAddress and net.BlockList over internalBinding('block_list'): parsing and printing
 // addresses, the rules across IPv4 and IPv6, clones sharing a list's rules, a refused connect.
 func TestBlockList(t *testing.T) { nodetest.Check(t, "testdata/blocklist.js", nil) }
+
+// cluster, with the fixture as its own workers: the shapes, setupPrimary, the events in their order,
+// a round-robin handle's connections, messages, disconnect and destroy from either side, a UDP
+// socket's shared handle and the errors with their frames. The workers are this test binary run as
+// node (nodetest.Main).
+func TestCluster(t *testing.T) { nodetest.Check(t, "testdata/cluster.js", nil) }
+
+func TestMain(m *testing.M) { nodetest.Main(m) }

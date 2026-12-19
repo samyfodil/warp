@@ -702,4 +702,5 @@ module.exports = {
   loadPreloadModules,
   initializeFrozenIntrinsics,
   setupChildProcessIpcChannel, // warp: for run_main_module's prepareMainThreadExecution
+  initializeClusterIPC, // warp: for run_main_module's prepareMainThreadExecution
 };

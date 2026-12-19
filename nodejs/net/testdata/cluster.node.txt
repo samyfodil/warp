@@ -1,0 +1,123 @@
+primary _events,_eventsCount,_maxListeners,isWorker,isMaster,isPrimary,Worker,workers,settings,SCHED_NONE,SCHED_RR,schedulingPolicy,setupPrimary,setupMaster,fork,disconnect true true false 2 1 2 {} true
+Worker Worker 1 kill,send,isDead,isConnected,disconnect,destroy true
+fns fork:""/1 disconnect:""/1 setupPrimary:""/1 setupMaster:""/1
+bare _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id none 0 undefined 7 none
+bare isDead TypeError undefined Cannot read properties of undefined (reading 'exitCode') | at Worker.isDead (node:internal/cluster/worker:52:23)
+bare isConnected TypeError undefined Cannot read properties of undefined (reading 'connected') | at Worker.isConnected (node:internal/cluster/worker:56:23)
+bare send TypeError undefined Cannot read properties of undefined (reading 'send') | at Worker.send (node:internal/cluster/worker:48:36)
+bare kill TypeError undefined Cannot read properties of undefined (reading 'kill') | at Worker.destroy (node:internal/cluster/primary:361:16) | at Worker.kill (node:internal/cluster/worker:44:3)
+bare disconnect TypeError undefined Cannot read properties of undefined (reading 'connected') | at sendHelper (node:internal/cluster/utils:17:13) | at send (node:internal/cluster/primary:347:10) | at Worker.disconnect (node:internal/cluster/primary:353:3)
+settings args,exec,execArgv,silent
+setup args,exec,execArgv,silent true ["worker-arg"] [] false
+forked w1 none _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true false 1 true number
+setup args,exec,execArgv,silent true ["worker-arg"] [] false
+fork w1
+online w1
+w1 shape 1 online true false false _events,_eventsCount,_maxListeners,isWorker,isMaster,isPrimary,worker,Worker,_setupWorker,_getServer _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true true false undefined true false one ["worker-arg"]
+w1 listening online 127.0.0.1 number
+listening w1 {"addressType":4,"address":"127.0.0.1","port":"P"}
+w1 port P
+forked w2 none _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true false 1,2 true number
+setup args,exec,execArgv,silent true ["worker-arg"] [] false
+fork w2
+online w2
+w2 shape 2 online true false false _events,_eventsCount,_maxListeners,isWorker,isMaster,isPrimary,worker,Worker,_setupWorker,_getServer _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true true false undefined true false undefined ["worker-arg"]
+w2 listening online 127.0.0.1 number
+listening w2 {"addressType":4,"address":"127.0.0.1","port":"P"}
+w2 port P
+debugProcess w1
+debugProcess other
+setup args,exec,execArgv,silent true ["worker-arg"] [] false
+fork w3
+debugProcess pending
+online w3
+w3 shape 3 online true false false _events,_eventsCount,_maxListeners,isWorker,isMaster,isPrimary,worker,Worker,_setupWorker,_getServer _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true true false undefined true false undefined ["worker-arg"]
+w3 disconnecting disconnecting true
+disconnect w3
+exit w3 0
+same port true listening listening
+w1 conn listening
+w2 conn listening
+w1 conn listening
+w2 conn listening
+round robin w1 w2 w1 w2
+message w1 {"echo":[1,"two",{"three":3},null]} undefined
+send true function
+send cb
+message w1 {"echo":"cb"} undefined
+w2 disconnecting disconnecting true
+disconnect w2
+exit w2 0
+w2 dead true true false 1
+w1 conn listening
+w1 conn listening
+one worker w1 w1
+forked w4 none _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true false 1,4 true number
+setup args,exec,execArgv,silent true ["worker-arg"] [] false
+fork w4
+online w4
+w4 shape 4 online true false false _events,_eventsCount,_maxListeners,isWorker,isMaster,isPrimary,worker,Worker,_setupWorker,_getServer _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true true false undefined true false undefined ["worker-arg"]
+w4 listening online 127.0.0.1 number
+listening w4 {"addressType":4,"address":"127.0.0.1","port":"P"}
+w1 conn listening
+w1 conn listening
+w1 conn listening
+full worker w1 w1 w1
+w4 disconnecting disconnecting true
+disconnect w4
+exit w4 0
+forked w5 none _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true false 1,5 true number
+setup args,exec,execArgv,silent true ["worker-arg"] [] false
+fork w5
+online w5
+w5 shape 5 online true false false _events,_eventsCount,_maxListeners,isWorker,isMaster,isPrimary,worker,Worker,_setupWorker,_getServer _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true true false undefined true false undefined ["worker-arg"]
+w5 udp port P
+listening w5 {"addressType":"udp4","address":"127.0.0.1","port":"P","fd":-1}
+w5 udp got ping
+w5 udp closed
+w5 disconnecting disconnecting true
+disconnect w5
+exit w5 0
+forked w6 none _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true false 1,6 true number
+setup args,exec,execArgv,silent true ["worker-arg"] [] false
+fork w6
+online w6
+w6 shape 6 online true false false _events,_eventsCount,_maxListeners,isWorker,isMaster,isPrimary,worker,Worker,_setupWorker,_getServer _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true true false undefined true false undefined ["worker-arg"]
+disconnect w6
+exit w6 0
+w6 dead true
+forked w7 none _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true false 1,7 true number
+setup args,exec,execArgv,silent true ["worker-arg"] [] false
+fork w7
+online w7
+w7 shape 7 online true false false _events,_eventsCount,_maxListeners,isWorker,isMaster,isPrimary,worker,Worker,_setupWorker,_getServer _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true true false undefined true false undefined ["worker-arg"]
+disconnect w7 exit w7 SIGTERM
+w7 dead false true
+forked w8 none _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true false 1,8 true number
+setup args,exec,execArgv,silent true ["worker-arg"] [] false
+fork w8
+online w8
+w8 shape 8 online true false false _events,_eventsCount,_maxListeners,isWorker,isMaster,isPrimary,worker,Worker,_setupWorker,_getServer _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true true false undefined true false undefined ["worker-arg"]
+disconnect w8 exit w8 3
+w8 dead false 1
+w1 worker kill TypeError undefined Cannot read properties of undefined (reading 'connected') | at Worker.isConnected (node:internal/cluster/worker:56:23) | at Worker.destroy (node:internal/cluster/child:301:13) | at Worker.kill (node:internal/cluster/worker:44:3)
+w1 getServer TypeError undefined Cannot read properties of null (reading '_getServerData') | at cluster._getServer (node:internal/cluster/child:101:11)
+w1 errors done
+send symbol TypeError ERR_INVALID_ARG_TYPE The "message" argument must be one of type string, object, number, or boolean. Received type symbol (Symbol(s)) | at Worker.send (node:internal/cluster/worker:48:10)
+disconnecting listening true 
+disconnect w1
+disconnect cb disconnected 
+exit w1 0
+fork bad inspect port RangeError ERR_SOCKET_BAD_PORT Port should be >= 0 and < 65536. Received null. | at createWorkerProcess (node:internal/cluster/primary:123:11) | at cluster.fork (node:internal/cluster/primary:164:25)
+setupPrimary execArgv ok ["--prof","--logfile=v8-%p.log"]
+setupPrimary execArgv ok ["--prof","--logfile=x.log"]
+setupPrimary execArgv ok ["--inspect"]
+setupPrimary execArgv ok {}
+setupPrimary execArgv TypeError undefined settings.execArgv is not iterable | at cluster.setupPrimary (node:internal/cluster/primary:80:38)
+empty disconnect cb
+setup args,exec,execArgv,silent,inspectPort true ["worker-arg"] [] false
+setup args,exec,execArgv,silent,inspectPort true ["worker-arg"] [] false
+setup args,exec,execArgv,silent,inspectPort true ["worker-arg"] ["--prof","--logfile=v8-%p.log"] false
+setup args,exec,execArgv,silent,inspectPort true ["worker-arg"] ["--prof","--logfile=x.log"] false
+setup args,exec,execArgv,silent,inspectPort true ["worker-arg"] ["--inspect"] false
+setup args,exec,execArgv,silent,inspectPort true ["worker-arg"] {} false
