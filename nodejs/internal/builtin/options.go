@@ -16,10 +16,35 @@ import (
 // its default, save warpDefaults.
 
 type nodeOptions struct {
-	Values       optionValues `json:"values"`
-	Options      [][2]any     `json:"options"`
-	Aliases      [][2]any     `json:"aliases"`
-	EnvInputType [][2]string  `json:"envInputType"`
+	Values       optionValues  `json:"values"`
+	Options      []optionEntry `json:"options"`
+	Aliases      [][2]any      `json:"aliases"`
+	EnvInputType [][2]string   `json:"envInputType"`
+}
+
+// optionEntry is an option and its info, a [name, info] pair in the table.
+type optionEntry struct {
+	name string
+	info optionInfo
+}
+
+// optionInfo is an option's info, its fields in node's order.
+type optionInfo struct {
+	HelpText       string `json:"helpText" js:"helpText"`
+	EnvVarSettings int    `json:"envVarSettings" js:"envVarSettings"`
+	Type           int    `json:"type" js:"type"`
+	DefaultIsTrue  bool   `json:"defaultIsTrue" js:"defaultIsTrue"`
+}
+
+func (e *optionEntry) UnmarshalJSON(b []byte) error {
+	var pair [2]json.RawMessage
+	if err := json.Unmarshal(b, &pair); err != nil {
+		return err
+	}
+	if err := json.Unmarshal(pair[0], &e.name); err != nil {
+		return err
+	}
+	return json.Unmarshal(pair[1], &e.info)
 }
 
 // optionValues is the table's option values, and their names in its (node's) order.
@@ -82,6 +107,16 @@ func OptionValue(name string) any {
 	return table.Values.m[name]
 }
 
+// EnvOptionsInputType is getEnvOptionsInputType's entries: each option a config file's nodeOptions
+// may set, with its JSON type.
+func EnvOptionsInputType() [][2]string {
+	table, err := optionTable()
+	if err != nil {
+		return nil
+	}
+	return table.EnvInputType
+}
+
 // AllowedEnvFlags is per_thread.js's buildAllowedFlags list: the options NODE_OPTIONS may carry
 // (each boolean one with its --no- form too), then the aliases whose every expansion it may carry.
 func AllowedEnvFlags() []string {
@@ -90,16 +125,14 @@ func AllowedEnvFlags() []string {
 		return nil
 	}
 	const kAllowedInEnvvar, kBoolean = 0, 2
-	options := map[string]float64{}
+	options := map[string]int{}
 	var flags []string
 	for _, o := range table.Options {
-		name, _ := o[0].(string)
-		info, _ := o[1].(map[string]any)
-		env, _ := info["envVarSettings"].(float64)
+		name, env := o.name, o.info.EnvVarSettings
 		options[name] = env
 		if env == kAllowedInEnvvar {
 			flags = append(flags, name)
-			if t, _ := info["type"].(float64); t == kBoolean {
+			if o.info.Type == kBoolean {
 				flags = append(flags, "--no-"+name[2:])
 			}
 		}
@@ -196,7 +229,11 @@ func optionsBinding(r *js.Runtime) (js.Value, error) {
 			return v, nil
 		},
 		"getCLIOptionsInfo": func(js.FunctionCall) (js.Value, error) {
-			opts, err := newMap(table.Options)
+			entries := make([][2]any, len(table.Options))
+			for i, o := range table.Options {
+				entries[i] = [2]any{o.name, o.info}
+			}
+			opts, err := newMap(entries)
 			if err != nil {
 				return js.Value{}, err
 			}

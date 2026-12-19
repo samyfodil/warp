@@ -19,3 +19,26 @@ func TestInternalDebuglog(t *testing.T) {
 		return vm.Set("internalDebuglog", m)
 	})
 }
+
+// internal/constants: its keys, values and EOL, against node with --expose-internals.
+func TestInternalConstants(t *testing.T) {
+	nodetest.Check(t, "testdata/internal_constants.js", func(vm *js.Runtime) error {
+		m, err := builtin.Require(vm, "internal/constants")
+		if err != nil {
+			return err
+		}
+		return vm.Set("internalConstants", m)
+	})
+}
+
+// internal/options: its exports, values, info, schema and TLS warning, against node with
+// --expose-internals.
+func TestInternalOptions(t *testing.T) {
+	nodetest.Check(t, "testdata/internal_options.js", func(vm *js.Runtime) error {
+		m, err := builtin.Require(vm, "internal/options")
+		if err != nil {
+			return err
+		}
+		return vm.Set("internalOptions", m)
+	})
+}
