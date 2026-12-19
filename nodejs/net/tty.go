@@ -1,6 +1,7 @@
 package net
 
 import (
+	"runtime"
 	"syscall"
 
 	"github.com/samyfodil/warp/js"
@@ -36,7 +37,7 @@ func ttyBinding(r *js.Runtime) (js.Value, error) {
 		if err == nil {
 			switch builtin.HandleType(r, fd) {
 			case "FILE", "UNKNOWN":
-				err = syscall.EINVAL // uv_tty_init takes no file
+				err = ttyInitNotTerminal()
 			}
 		}
 		if err != nil {
@@ -146,4 +147,13 @@ func collectUVExceptionInfo(r *js.Runtime, ctx js.Value, err error, sys string) 
 		}
 	}
 	return nil
+}
+
+// ttyInitNotTerminal is what uv_tty_init returns for a descriptor that is no terminal: EINVAL, or on
+// Windows, where the handle's console mode cannot be read, EBADF.
+func ttyInitNotTerminal() error {
+	if runtime.GOOS == "windows" {
+		return syscall.EBADF
+	}
+	return syscall.EINVAL
 }
