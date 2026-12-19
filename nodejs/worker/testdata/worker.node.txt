@@ -1,0 +1,21 @@
+main true 0 {}
+1 ["online",["message",{"isMainThread":false,"threadId":"number","data":{"a":[1,2],"m":[[1,"x"]]},"argv":["[worker eval]","x","3"]}],["exit",0]]
+2 ["online",["message",2],["message",4],["message",8],["exit",0]]
+3 ["online",["exit",3]]
+4 ["online",["exit",4]]
+5 ["online",["error","RangeError","boom",null],["exit",1]]
+6 ["online",["error","TypeError","rejected",null],["exit",1]]
+7 ["online",["message","caught late"],["exit",0]]
+8 ["online",["message","exit event 1"],["error","Error","with exit listener",null],["exit",1]]
+9 ["online",["error","Error","custom","E_X"],["exit",1]]
+10 ["online",["error",null,null,null],["exit",1]]
+11 terminate 1 -1
+12 terminate busy 1
+13 ["online",["message","inner 1"],["message","inner exit 0"],["exit",0]]
+14 ["online",["exit",0]] { message: 'via port' }
+15 ["online",["message",[["maxYoungGenerationSizeMb","number"],["maxOldGenerationSizeMb","number"],["codeRangeSizeMb","number"],["stackSizeMb","number"]]],["exit",0]] []
+17 ["online",["error","Error","nope","MODULE_NOT_FOUND"],["exit",1]]
+16 bare TypeError ERR_WORKER_PATH The worker script or module filename must be an absolute path or a relative path starting with './' or '../'. Received "x.js"
+16 number TypeError ERR_INVALID_ARG_TYPE The "filename" argument must be of type string or an instance of URL. Received type number (1)
+16 env TypeError ERR_INVALID_ARG_TYPE The "options.env" property must be of type object or one of undefined, null, or worker_threads.SHARE_ENV. Received type number (1)
+16 name TypeError ERR_INVALID_ARG_TYPE The "options.name" property must be of type string. Received type number (1)

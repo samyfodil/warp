@@ -13,6 +13,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/url"
 	"github.com/samyfodil/warp/nodejs/wasm"
 	"github.com/samyfodil/warp/nodejs/web"
+	"github.com/samyfodil/warp/nodejs/worker"
 
 	// Core modules register themselves, and their bindings, in their init.
 	_ "github.com/samyfodil/warp/nodejs/assert"
@@ -41,6 +42,11 @@ import (
 	_ "github.com/samyfodil/warp/nodejs/webstreams"
 	_ "github.com/samyfodil/warp/nodejs/zlib"
 )
+
+func init() {
+	// A worker's Runtime gets node's globals as the main one does.
+	worker.SetEnable(Enable)
+}
 
 // Enable gives r the globals node has: process, console, WebAssembly, Buffer, URL and URLSearchParams, the web platform's
 // (EventTarget, AbortController, TextEncoder, performance, ...) and crypto (the Web Crypto API).

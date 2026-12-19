@@ -28,7 +28,6 @@ var lib embed.FS
 func init() {
 	builtin.RegisterFS(lib, "lib")
 	builtin.RegisterBinding("messaging", binding)
-	builtin.RegisterBinding("worker", workerBinding)
 	builtin.CoreModule("worker_threads", "worker_threads")
 }
 
@@ -1478,29 +1477,4 @@ func binding(r *js.Runtime) (js.Value, error) {
 		}
 	}
 	return o, o.Set("DOMException", b.domException)
-}
-
-// workerBinding is internalBinding('worker') for the main thread: no environment message port, no
-// resource limits (a worker's context alone has them). Worker threads are not run yet: Worker is
-// absent.
-func workerBinding(r *js.Runtime) (js.Value, error) {
-	o, err := r.NewObject()
-	if err != nil {
-		return js.Value{}, err
-	}
-	err = goutil.SetFunc(r, o, "getEnvMessagePort", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
-	if err != nil {
-		return js.Value{}, err
-	}
-	for _, kv := range []struct {
-		k string
-		v any
-	}{{"threadId", 0}, {"isMainThread", true}, {"isInternalThread", false}, {"ownsProcessState", true},
-		{"kMaxYoungGenerationSizeMb", 0}, {"kMaxOldGenerationSizeMb", 1}, {"kCodeRangeSizeMb", 2},
-		{"kStackSizeMb", 3}, {"kTotalResourceLimitCount", 4}} {
-		if err := o.Set(kv.k, kv.v); err != nil {
-			return js.Value{}, err
-		}
-	}
-	return o, nil
 }

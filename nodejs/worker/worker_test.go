@@ -1,0 +1,21 @@
+package worker_test
+
+import (
+	"testing"
+
+	"github.com/samyfodil/warp/nodejs/internal/nodetest"
+	_ "github.com/samyfodil/warp/nodejs/node"
+)
+
+// Messages both ways, workerData, eval'd code, exit codes, the errors a worker throws or rejects
+// with, terminate (of a busy loop too), nested workers, ports in the transfer list, resource limits
+// and the constructor's errors.
+func TestWorker(t *testing.T) { nodetest.CheckProcess(t, "testdata/worker.js", false) }
+
+// A worker's process: its environment (copied, its own, shared), what it may not do, its working
+// directory as its parent changes it, its stdio, execArgv.
+func TestState(t *testing.T) { nodetest.CheckProcess(t, "testdata/state.js", false) }
+
+// Workers as threads: Atomics.wait / notify across them, several at once, ES module workers,
+// environment data, a BroadcastChannel, a worker's heap snapshot and event loop, unref.
+func TestThreads(t *testing.T) { nodetest.CheckProcess(t, "testdata/threads.js", false) }
