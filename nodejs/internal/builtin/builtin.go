@@ -663,16 +663,7 @@ func init() {
 			"getCategoryEnabledBuffer", "isTraceCategoryEnabled", "trace")
 	})
 
-	// internalBinding('permission'): node's permission model, which warp runs as node does without
-	// --permission: every access is granted.
-	RegisterBinding("permission", func(r *js.Runtime) (js.Value, error) {
-		o, err := r.NewObject()
-		if err != nil {
-			return js.Value{}, err
-		}
-		err = goutil.SetFunc(r, o, "has", func(js.FunctionCall) (js.Value, error) { return r.ToValue(true) })
-		return o, err
-	})
+	RegisterBinding("permission", permissionBinding)
 
 	// internalBinding('symbols'): node's per-isolate symbols (src/env_properties.h), one set per
 	// Runtime.

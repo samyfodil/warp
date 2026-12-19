@@ -1,0 +1,15 @@
+proto null true
+export isEnabled function "isEnabled" 0 false
+export has function "has" 2 false
+enabled false false
+has fs ok true
+has path ok true
+has buffer ok true
+has null ok true
+unknown scope ok false
+scope number TypeError ERR_INVALID_ARG_TYPE The "scope" argument must be of type string. Received type number (1) | Object.has (node:internal/process/permission:24:5) | <file>:35:30
+scope missing TypeError ERR_INVALID_ARG_TYPE The "scope" argument must be of type string. Received undefined | Object.has (node:internal/process/permission:24:5) | <file>:36:31
+reference number TypeError ERR_INVALID_ARG_TYPE The "reference" argument must be of type string. Received type number (1) | Object.has (node:internal/process/permission:30:9) | <file>:37:34
+reference url TypeError ERR_INVALID_ARG_TYPE The "reference" argument must be of type string. Received an instance of URL | Object.has (node:internal/process/permission:30:9) | <file>:38:31
+fake buffer TypeError ERR_INVALID_ARG_TYPE The "reference" argument must be an instance of Buffer, TypedArray, or DataView. Received an instance of Buffer | Object.has (node:internal/process/permission:28:9) | <file>:39:29
+plain TypeError ERR_INVALID_ARG_TYPE The "scope" argument must be of type string. Received type number (1) | has (node:internal/process/permission:24:5) | <file>:40:49
