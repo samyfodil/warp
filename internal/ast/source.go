@@ -31,6 +31,10 @@ type SourceInfo struct {
 	Text string
 	// Parse is how the parser read Text, which a parse of it again (parser.InferNames) repeats.
 	Parse ParseSpec
+	// SourceURL and SourceMappingURL are the values of the last `//# sourceURL=` and
+	// `//# sourceMappingURL=` magic comments in Text (V8's Script source_url and
+	// source_mapping_url), empty when there is none or the last one is malformed.
+	SourceURL, SourceMappingURL string
 }
 
 // ParseSpec is how a program was parsed: as a classic script, a module, eval code (StrictEval: run by

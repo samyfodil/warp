@@ -147,6 +147,10 @@ func (r *Runtime) addModule(art *bytecode.Artifact, url string, locals map[strin
 // URL is the url the module was made under.
 func (m *Module) URL() string { return m.url }
 
+// SourceMappingURL is the value of a source text module's last `//# sourceMappingURL=` comment, ""
+// for none or a synthetic module: V8's UnboundModuleScript::GetSourceMappingURL.
+func (m *Module) SourceMappingURL() string { return m.r.vm.UnitSourceMappingURL(m.mid) }
+
 // Requests are the module's requests, in source order, each specifier once.
 func (m *Module) Requests() []ModuleRequest {
 	specs, attrs := m.r.vm.ModuleRequests(m.mid)

@@ -2600,6 +2600,9 @@ type Artifact struct {
 	// (FuncProto.Positions are offsets into Source) and the functions' [[SourceText]].
 	SourceName string
 	Source     string
+	// SourceURL and SourceMappingURL are the source's magic comments (ast.SourceInfo): a stack trace
+	// names the code by SourceURL when it has one, and an eval's origin is it.
+	SourceURL, SourceMappingURL string
 	// Parse is how Source was parsed, which a stack trace repeats to name the unnamed functions it
 	// shows (V8's FuncNameInferrer: parser.InferNames).
 	Parse ParseSpec

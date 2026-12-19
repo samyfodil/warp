@@ -34,6 +34,9 @@ type _parser struct {
 	length        int
 	base          int
 
+	// sourceURL and sourceMappingURL are the magic comments read so far (magicComment).
+	sourceURL, sourceMappingURL magicURL
+
 	chr       rune // The current character
 	chrOffset int  // The offset of current character
 	offset    int  // The offset after current character (may be greater than 1)

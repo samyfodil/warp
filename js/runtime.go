@@ -2861,6 +2861,16 @@ func (r *Runtime) FunctionSource(fn Value) (FunctionSource, bool) {
 	return r.vm.FunctionSource(r.own(fn))
 }
 
+// FunctionSourceMappingURL is the `//# sourceMappingURL=` comment of the script that defines fn, a
+// bound function's target (V8's Function::GetScriptOrigin().SourceMapUrl()): "" for none, or for a
+// value that is not a function a script defined.
+func (r *Runtime) FunctionSourceMappingURL(fn Value) string {
+	if r.faultErr != nil {
+		return ""
+	}
+	return r.vm.FunctionSourceMappingURL(r.own(fn))
+}
+
 // FrameSite is a call a function of the host's own JS library makes, a frame InFrame shows.
 type FrameSite struct{ id uint32 }
 

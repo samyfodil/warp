@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/samyfodil/warp/internal/ast"
+	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -23,13 +24,45 @@ type FunctionSource struct {
 // the name it was compiled with. ok is false for a value that is not a function defined by a
 // script, such as a host function.
 func (vm *VM) FunctionSource(fn value.Value) (FunctionSource, bool) {
+	fn, m, proto, ok := vm.scriptFunction(fn)
+	if !ok {
+		return FunctionSource{}, false
+	}
+	src, text := m.art.Source, proto.SourceText
+	off, ok := ast.TextOffset(src, text)
+	if !ok {
+		if off = strings.Index(src, text); text == "" || off < 0 {
+			return FunctionSource{}, false
+		}
+	}
+	off += paramsStart(text)
+	name := proto.Name
+	if v, ok := vm.dataProperty(fn.Ref(), "name"); ok && v.IsString() {
+		name = vm.strContentBE(v.Ref())
+	}
+	return FunctionSource{Script: m.resourceName(), Name: name, Position: utf16Len(src[:off])}, true
+}
+
+// FunctionSourceMappingURL is the `//# sourceMappingURL=` comment of the script that defines fn, a
+// bound function's target (V8's Function::GetScriptOrigin().SourceMapUrl()): "" for none, or for a
+// value that is not a function defined by a script.
+func (vm *VM) FunctionSourceMappingURL(fn value.Value) string {
+	if _, m, _, ok := vm.scriptFunction(fn); ok {
+		return m.art.SourceMappingURL
+	}
+	return ""
+}
+
+// scriptFunction is fn, or the target of fn bound, with the unit and the proto that define it; ok
+// is false for a value that is not a function defined by a script.
+func (vm *VM) scriptFunction(fn value.Value) (value.Value, *module, *bytecode.FuncProto, bool) {
 	for range 64 {
 		if !fn.IsFunction() {
-			return FunctionSource{}, false
+			return fn, nil, nil, false
 		}
 		cell := vm.objInternal(fn.Ref())
 		if cell == 0 {
-			return FunctionSource{}, false
+			return fn, nil, nil, false
 		}
 		switch vm.mem.Cell(mem.Ref(cell)).Tag {
 		case value.TagBound:
@@ -37,28 +70,15 @@ func (vm *VM) FunctionSource(fn value.Value) (FunctionSource, bool) {
 			continue
 		case value.TagFuncCell:
 			if vm.readU32(cell, value.FuncKindOff) != value.FuncKindJS {
-				return FunctionSource{}, false
+				return fn, nil, nil, false
 			}
 			ref := vm.readU32(cell, value.FuncTargetOff)
 			m := vm.modules[vm.fnRefMid(ref)]
-			proto := &m.art.Funcs[vm.fnRefIdx(ref)]
-			src, text := m.art.Source, proto.SourceText
-			off, ok := ast.TextOffset(src, text)
-			if !ok {
-				if off = strings.Index(src, text); text == "" || off < 0 {
-					return FunctionSource{}, false
-				}
-			}
-			off += paramsStart(text)
-			name := proto.Name
-			if v, ok := vm.dataProperty(fn.Ref(), "name"); ok && v.IsString() {
-				name = vm.strContentBE(v.Ref())
-			}
-			return FunctionSource{Script: m.resourceName(), Name: name, Position: utf16Len(src[:off])}, true
+			return fn, m, &m.art.Funcs[vm.fnRefIdx(ref)], true
 		}
-		return FunctionSource{}, false
+		return fn, nil, nil, false
 	}
-	return FunctionSource{}, false
+	return fn, nil, nil, false
 }
 
 // paramsStart is the byte offset in text, a function's source text, of where V8 starts the

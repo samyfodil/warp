@@ -40,7 +40,8 @@ func (self *_parser) parseSource() (*ast.Program, error) {
 	if err := self.errors.Err(); err != nil {
 		return nil, self.located(err)
 	}
-	program.Source = &ast.SourceInfo{Name: self.file.Name(), Text: self.str, Parse: self.spec()}
+	program.Source = &ast.SourceInfo{Name: self.file.Name(), Text: self.str, Parse: self.spec(),
+		SourceURL: self.sourceURL.value, SourceMappingURL: self.sourceMappingURL.value}
 	return program, nil
 }
 

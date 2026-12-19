@@ -577,6 +577,7 @@ func (c *compiler) run(p *ast.Program) (err error) {
 	c.funcs = make([]funcEntry, 0, 1+int(c.captureIdx.funcs)+int(c.captureIdx.funcs)/8)
 	if p.Source != nil {
 		c.art.SourceName, c.art.Source = p.Source.Name, p.Source.Text // what FuncProto.Positions index
+		c.art.SourceURL, c.art.SourceMappingURL = p.Source.SourceURL, p.Source.SourceMappingURL
 		s := p.Source.Parse
 		c.art.Parse = bytecode.ParseSpec{Kind: uint8(s.Kind), StrictEval: s.StrictEval, NoUsing: s.NoUsing, Eager: s.Eager,
 			Params: s.Params, Extensions: int32(s.Extensions)}

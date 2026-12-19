@@ -423,6 +423,9 @@ func (self *_parser) scan() (tkn token.Token, literal string, parsedLiteral unis
 				}
 			case '/':
 				if self.chr == '/' {
+					if self.offset < self.length && (self.str[self.offset] == '#' || self.str[self.offset] == '@') {
+						self.magicComment(self.offset + 1)
+					}
 					self.skipSingleLineComment()
 					continue
 				} else if self.chr == '*' {
@@ -616,6 +619,85 @@ func (self *_parser) read() {
 		self.chrOffset = self.length
 		self.chr = -1 // EOF
 	}
+}
+
+// A magicURL is the value of the last magic comment of its kind, and the offset of its '='.
+type magicURL struct {
+	value string
+	at    int
+}
+
+// set records value, read at offset at, unless a later comment was read before: a rescan of the
+// text ahead of it changes nothing.
+func (m *magicURL) set(at int, value string) {
+	if at >= m.at {
+		m.at, m.value = at, value
+	}
+}
+
+// magicComment reads a `//#` or `//@` comment, its text after the sign starting at i, as V8's
+// Scanner::TryToParseMagicComment does: whitespace, then `sourceURL=` or `sourceMappingURL=`, then
+// the value, which ends at whitespace. Whitespace may follow it; anything else clears it.
+func (self *_parser) magicComment(i int) {
+	s := self.str
+	r, w := magicRune(s, i)
+	if !isLineWhiteSpace(r) {
+		return
+	}
+	for isLineWhiteSpace(r) {
+		i += w
+		r, w = magicRune(s, i)
+	}
+	name := i
+	for r >= 0 && r != '=' && !isLineWhiteSpace(r) && !isLineTerminator(r) {
+		i += w
+		r, w = magicRune(s, i)
+	}
+	var m *magicURL
+	switch s[name:i] {
+	case "sourceURL":
+		m = &self.sourceURL
+	case "sourceMappingURL":
+		m = &self.sourceMappingURL
+	default:
+		return
+	}
+	if r != '=' {
+		return
+	}
+	at := i
+	i += w
+	r, w = magicRune(s, i)
+	for isLineWhiteSpace(r) {
+		i += w
+		r, w = magicRune(s, i)
+	}
+	start := i
+	for r >= 0 && !isLineWhiteSpace(r) && !isLineTerminator(r) {
+		i += w
+		r, w = magicRune(s, i)
+	}
+	value := s[start:i]
+	for r >= 0 && !isLineTerminator(r) {
+		if !isLineWhiteSpace(r) {
+			value = ""
+			break
+		}
+		i += w
+		r, w = magicRune(s, i)
+	}
+	m.set(at, value)
+}
+
+// magicRune is the character at offset i of s and its width, -1 at the end.
+func magicRune(s string, i int) (rune, int) {
+	if i >= len(s) {
+		return -1, 0
+	}
+	if b := s[i]; b < utf8.RuneSelf {
+		return rune(b), 1
+	}
+	return wtf8.DecodeRuneInString(s[i:])
 }
 
 // skipSingleLineComment's fast path bulk-finds the next line terminator or EOF in self.str; it bails to

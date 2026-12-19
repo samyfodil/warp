@@ -92,6 +92,14 @@ func (p *Program) Requests() []ModuleRequest {
 // Source is the source text p was compiled from.
 func (p *Program) Source() string { return p.art.Source }
 
+// SourceURL is the value of the source's last `//# sourceURL=` comment, "" for none: V8's
+// UnboundScript::GetSourceURL. A stack trace names p's code by it.
+func (p *Program) SourceURL() string { return p.art.SourceURL }
+
+// SourceMappingURL is the value of the source's last `//# sourceMappingURL=` comment, "" for none:
+// V8's UnboundScript::GetSourceMappingURL.
+func (p *Program) SourceMappingURL() string { return p.art.SourceMappingURL }
+
 // RunProgram runs p as a global Script, as RunScript runs source, without parsing or compiling it
 // again.
 func (r *Runtime) RunProgram(p *Program) (Value, error) {

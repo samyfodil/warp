@@ -358,3 +358,6 @@ func (vm *VM) UnitName(mid int) string {
 	}
 	return m.art.SourceName
 }
+
+// UnitSourceMappingURL is the value of unit mid's last `//# sourceMappingURL=` comment, "" for none.
+func (vm *VM) UnitSourceMappingURL(mid int) string { return vm.modules[mid].art.SourceMappingURL }

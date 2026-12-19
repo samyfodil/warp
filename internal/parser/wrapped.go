@@ -64,7 +64,8 @@ func ParseWrapped(filename, src string, params []string, extensions int, opts ..
 		return nil, p.located(err)
 	}
 	program.Source = &ast.SourceInfo{Name: p.file.Name(), Text: src, Parse: ast.ParseSpec{Kind: ast.SourceWrapped,
-		NoUsing: p.noUsing, Eager: p.eagerAll, Params: params, Extensions: extensions}}
+		NoUsing: p.noUsing, Eager: p.eagerAll, Params: params, Extensions: extensions},
+		SourceURL: p.sourceURL.value, SourceMappingURL: p.sourceMappingURL.value}
 	return program, nil
 }
 

@@ -18,10 +18,15 @@ import (
 
 // A ThrowSite is a line of a script and a place on it.
 type ThrowSite struct {
-	Script string // "" for a script with no name: eval code, a Function's body, a JSON text
+	// Script is the script's sourceURL, else its name, as V8's message names it (GetNameOrSourceURL):
+	// "" for one with neither: eval code, a Function's body, a JSON text.
+	Script string
 	Line   int    // the line, numbered as a stack trace numbers it
 	Text   string // the line's text
 	Start  int    // the place in Text, in UTF-16 code units from its start
+	// SourceMappingURL is the script's sourceMappingURL magic comment, "" for none (V8's message
+	// GetScriptOrigin().SourceMapUrl()).
+	SourceMappingURL string
 }
 
 // throwSite is a throw that no catch has taken, at instruction ip of flat function fn, or at byte
@@ -183,10 +188,12 @@ func (vm *VM) frameSite(f traceFrame) (ThrowSite, bool) {
 		return ThrowSite{}, false
 	}
 	line, text, start := m.lineText(int(pos) - 1)
-	s := ThrowSite{Script: m.resourceName(), Line: line, Text: text, Start: start}
-	switch s.Script {
-	case "<eval>", "<Function>", "<ShadowRealm>":
-		s.Script = ""
+	s := ThrowSite{Script: m.art.SourceURL, Line: line, Text: text, Start: start, SourceMappingURL: m.art.SourceMappingURL}
+	if s.Script == "" {
+		switch s.Script = m.resourceName(); s.Script {
+		case "<eval>", "<Function>", "<ShadowRealm>":
+			s.Script = ""
+		}
 	}
 	return s, true
 }

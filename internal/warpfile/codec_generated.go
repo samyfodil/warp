@@ -61,6 +61,8 @@ func encBytecodeArtifact(out []byte, v *bytecode.Artifact) []byte {
 	out = encSliceString(out, &v.Strings)
 	out = appendString(out, v.SourceName)
 	out = appendString(out, v.Source)
+	out = appendString(out, v.SourceURL)
+	out = appendString(out, v.SourceMappingURL)
 	out = encBytecodeParseSpec(out, &v.Parse)
 	out = encSliceBytecodeSpliceUnit(out, &v.SpliceUnits)
 	out = appendBool(out, v.MentionsTypedArrays)
@@ -103,6 +105,12 @@ func (r *valueReader) decBytecodeArtifact(v *bytecode.Artifact) error {
 		return err
 	}
 	if err := readString(r, &v.Source); err != nil {
+		return err
+	}
+	if err := readString(r, &v.SourceURL); err != nil {
+		return err
+	}
+	if err := readString(r, &v.SourceMappingURL); err != nil {
 		return err
 	}
 	if err := r.decBytecodeParseSpec(&v.Parse); err != nil {

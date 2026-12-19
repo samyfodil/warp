@@ -129,6 +129,16 @@ func (vm *VM) frameEval(f traceFrame) bool {
 // frameFunctionName is V8's CallSiteInfo::GetFunctionName: the debug name of the frame's function,
 // "eval" for an unnamed one eval made, "" (null) for any other unnamed one.
 func (vm *VM) frameFunctionName(f traceFrame) string {
+	name := vm.frameDebugName(f)
+	if name == "" && vm.frameEval(f) {
+		return "eval"
+	}
+	return name
+}
+
+// frameDebugName is the debug name of the frame's function (V8's SharedFunctionInfo::DebugName), ""
+// for an unnamed one.
+func (vm *VM) frameDebugName(f traceFrame) string {
 	var name string
 	switch {
 	case f.flags&frameBuiltin != 0:
@@ -152,9 +162,6 @@ func (vm *VM) frameFunctionName(f traceFrame) string {
 		name = vm.debugName(f.fnObj.Ref())
 	case vm.fnRefIdx(f.fn) != 0:
 		name = vm.sharedName(f.fn)
-	}
-	if name == "" && vm.frameEval(f) {
-		return "eval"
 	}
 	return name
 }
