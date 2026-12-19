@@ -4,7 +4,7 @@
 // DefaultDeserializer's host objects on other receivers, GCProfiler, startupSnapshot outside a
 // snapshot, and HeapSnapshotStream over a handle of the script's.
 const v8 = require('v8');
-const { Readable } = require('stream');
+const { Readable, getDefaultHighWaterMark } = require('stream');
 
 const frames = (stack) => String(stack).split('\n').slice(1)
   .filter((l) => /node:(v8|internal\/heap_utils|internal\/v8\/startup_snapshot)/.test(l))
@@ -188,7 +188,7 @@ const handle = {
 };
 const s = new HSS(handle);
 print('stream', typeof handle.onread, Object.getOwnPropertySymbols(handle).map(String).join(),
-  Object.getOwnPropertySymbols(s).some((k) => String(k) === 'Symbol(kHandle)'), s.readableHighWaterMark);
+  Object.getOwnPropertySymbols(s).some((k) => String(k) === 'Symbol(kHandle)'), s.readableHighWaterMark === getDefaultHighWaterMark(false));
 s._read();
 s.on('close', () => print('closed'));
 s.destroy();

@@ -131,7 +131,7 @@ GCProfiler stop again ok undefined
 GCProfiler start other TypeError undefined Cannot read private member #profiler from an object whose class did not declare it | at Object.start (node:v8:443:15)
 GCProfiler call TypeError undefined Class constructor GCProfiler cannot be invoked without 'new' | 
 HeapSnapshotStream HeapSnapshotStream/1/object true constructor,_read,_destroy,Symbol(kUpdateTimer)
-stream function Symbol(owner_symbol) true 65536
+stream function Symbol(owner_symbol) true true
 readStart
 destroyed true Symbol(owner_symbol)=undefined
 _destroy again TypeError undefined Cannot set properties of undefined (setting 'Symbol(owner_symbol)') | at HeapSnapshotStream._destroy (node:internal/heap_utils:59:33)
