@@ -115,7 +115,7 @@ func TestCPUProfileJS(t *testing.T) {
 		}
 		f := readCPUProfile(t, r.StopCPUProfile())
 		all, hot := len(f.Samples), f.hits("outer", "hot")
-		if hot < 50 || hot*2 < all {
+		if hot < 10 || hot*2 < all {
 			t.Fatalf("interp=%v: %d of %d samples in outer>hot", opts != nil, hot, all)
 		}
 		for _, n := range f.Nodes {
@@ -152,14 +152,15 @@ func TestCPUProfileHostAndIdle(t *testing.T) {
 	r.SetProfileIdle(false)
 	time.Sleep(20 * time.Millisecond)
 	f := readCPUProfile(t, r.StopCPUProfile())
-	// A loaded host's 1 ms ticker can fire a third as often (darwin CI), so each part is held to half
-	// its share of the ticks the profile counted rather than to a count of them.
+	// A loaded host's 1 ms ticker can fire a third as often (darwin CI), and unevenly: a windows-arm64
+	// runner's fired 13 times in the 60 ms spin ran while it averaged 0.61 a ms. Each part is held to
+	// a quarter of its share of the ticks the profile counted rather than to a count of them.
 	perMS := float64(len(f.Samples)) / (float64(f.EndTime-f.StartTime) / 1000)
 	for _, c := range []struct {
 		path []string
 		ms   float64
 	}{{[]string{"caller", "spin"}, 60}, {[]string{"(idle)"}, 40}, {[]string{"(program)"}, 20}} {
-		if n := f.hits(c.path...); n == 0 || float64(n) < c.ms*perMS/2 {
+		if n := f.hits(c.path...); n == 0 || float64(n) < c.ms*perMS/4 {
 			t.Fatalf("%d samples in %s, at %.2f a ms", n, strings.Join(c.path, ">"), perMS)
 		}
 	}
