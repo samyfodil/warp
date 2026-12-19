@@ -350,11 +350,11 @@ func (w *workerMain) loadScript(message js.Value) error {
 	if _, err := r.Call(assign, js.Value{}, fields["environmentData"]); err != nil {
 		return err
 	}
-	setup, err := w.require("internal/worker/messaging", "setupMainThreadPort")
+	msg, err := messagingOf(r)
 	if err != nil {
 		return err
 	}
-	if _, err := r.Call(setup, js.Value{}, fields["mainThreadPort"]); err != nil {
+	if err := msg.setupPort(fields["mainThreadPort"]); err != nil {
 		return err
 	}
 	if err := w.patchCwd(fields["cwdCounter"]); err != nil {

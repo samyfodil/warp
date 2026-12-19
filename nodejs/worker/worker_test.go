@@ -19,3 +19,7 @@ func TestState(t *testing.T) { nodetest.CheckProcess(t, "testdata/state.js", fal
 // Workers as threads: Atomics.wait / notify across them, several at once, ES module workers,
 // environment data, a BroadcastChannel, a worker's heap snapshot and event loop, unref.
 func TestThreads(t *testing.T) { nodetest.CheckProcess(t, "testdata/threads.js", false) }
+
+// postMessageToThread between threads, its errors and their frames, and a waitAsync another thread
+// settles while the loop runs on.
+func TestMessaging(t *testing.T) { nodetest.CheckProcess(t, "testdata/messaging.js", false) }

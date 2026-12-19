@@ -50,15 +50,29 @@ var enable func(*js.Runtime) error
 // this package.
 func SetEnable(fn func(*js.Runtime) error) { enable = fn }
 
-// threadIDs is node's next_thread_id: the main thread's is 0.
-var threadIDs atomic.Int64
-
 type infoKey struct{}
+
+type idsKey struct{}
+
+// threadIDs is node's next_thread_id, its process's: the counter the Runtime of r's main thread
+// keeps and the threads it starts share. The main thread's id is 0.
+func threadIDs(r *js.Runtime) *atomic.Int64 {
+	if t, ok := r.Data(infoKey{}).(*thread); ok {
+		return t.ids
+	}
+	if ids, ok := r.Data(idsKey{}).(*atomic.Int64); ok {
+		return ids
+	}
+	ids := new(atomic.Int64)
+	r.SetData(idsKey{}, ids)
+	return ids
+}
 
 // thread is a Worker: its parent's side (the handle on the parent's loop that keeps it alive while
 // the thread runs, and the JS object) and the environment it runs on its goroutine.
 type thread struct {
-	r         *js.Runtime // the parent's
+	r         *js.Runtime   // the parent's
+	ids       *atomic.Int64 // its process's thread ids (threadIDs)
 	id        int64
 	internal  bool
 	limits    [kTotalResourceLimitCount]float64
@@ -317,9 +331,11 @@ func newWorker(r *js.Runtime, call js.FunctionCall) error {
 		}
 		inv.ExecArgv = execOptions(args)
 	}
+	ids := threadIDs(r)
 	t := &thread{
 		r:        r,
-		id:       threadIDs.Add(1),
+		ids:      ids,
+		id:       ids.Add(1),
 		internal: call.Argument(5).ToBoolean(),
 		host:     &host,
 		inv:      inv,

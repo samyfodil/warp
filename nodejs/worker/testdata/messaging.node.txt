@@ -1,0 +1,15 @@
+postMessageToThread 4 true
+self ["Error","ERR_WORKER_MESSAGING_SAME_THREAD","Cannot sent a message to the same thread",["    at postMessageToThread (node:internal/worker/messaging:203:11)","    at main (messaging.js:42:52)"]]
+none ["Error","ERR_WORKER_MESSAGING_FAILED","Cannot find the destination thread or listener",["    at postMessageToThread (node:internal/worker/messaging:231:11)","    at async attempt (messaging.js:11:5)"]]
+list not a number ["Error","ERR_WORKER_MESSAGING_FAILED","Cannot find the destination thread or listener",["    at postMessageToThread (node:internal/worker/messaging:231:11)","    at async attempt (messaging.js:11:5)"]]
+negative timeout ["RangeError","ERR_OUT_OF_RANGE","The value of \"timeout\" is out of range. It must be >= 0. Received -1",["    at postMessageToThread (node:internal/worker/messaging:199:5)","    at main (messaging.js:45:64)"]]
+string id ["Error","ERR_WORKER_MESSAGING_FAILED","Cannot find the destination thread or listener",["    at postMessageToThread (node:internal/worker/messaging:231:11)","    at async attempt (messaging.js:11:5)"]]
+to worker "ok"
+listener throws ["Error","ERR_WORKER_MESSAGING_ERRORED","The destination thread threw an error while processing the message",["    at postMessageToThread (node:internal/worker/messaging:233:11)","    at async attempt (messaging.js:11:5)"]]
+worker ["to main","ok"]
+worker ["to nobody",["Error","ERR_WORKER_MESSAGING_FAILED","Cannot find the destination thread or listener",["    at postMessageToThread (node:internal/worker/messaging:231:11)","    at async attempt ([worker eval]:5:11)"]]]
+worker ["timeout 0",["Error","ERR_WORKER_MESSAGING_TIMEOUT","Sending a message to another thread timed out",["    at postMessageToThread (node:internal/worker/messaging:229:11)","    at async attempt ([worker eval]:5:11)"]]]
+worker ["uncloneable",["DataCloneError",25,"Symbol(s) could not be cloned.",["    at new DOMException (node:internal/per_context/domexception:53:5)","    at postMessageToThread (node:internal/worker/messaging:222:20)"]]]
+worker got [["worker got","hi",0]]
+main got [["from worker",1],["late",1]]
+waited ok true
