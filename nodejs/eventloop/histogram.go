@@ -516,7 +516,7 @@ func histogramClasses(r *js.Runtime) (js.Value, js.Value, error) {
 	r.SetData(intervalHistogramKey{}, ic)
 
 	// createELDHistogram(interval): the delay monitor's handle, 1000 its lowest value (ns).
-	eld, err := r.NewFunction("createELDHistogram", func(call js.FunctionCall) (js.Value, error) {
+	eld, err := r.NewMethod("createELDHistogram", 0, func(call js.FunctionCall) (js.Value, error) {
 		loop := Get(r)
 		if loop == nil {
 			return js.Value{}, nerrors.Throw(r.NewError("Error", "createELDHistogram needs an event loop"))

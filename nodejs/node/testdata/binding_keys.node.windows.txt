@@ -10,6 +10,7 @@ modules readPackageJSON,getNearestParentPackageJSONType,getNearestParentPackageJ
 module_wrap ModuleWrap,setImportModuleDynamicallyCallback,setInitializeImportMetaObjectCallback,createRequiredModuleFacade,throwIfPromiseRejected,kUninstantiated,kInstantiating,kInstantiated,kEvaluating,kEvaluated,kErrored
 options getCLIOptionsValues,getCLIOptionsInfo,getEmbedderOptions,getEnvOptionsInputType,envSettings,types
 os getHostname,getLoadAvg,getUptime,getTotalMem,getFreeMem,getCPUs,getInterfaceAddresses,getHomeDirectory,getUserInfo,setPriority,getPriority,getAvailableParallelism,getOSInformation,isBigEndian
+performance Histogram,setupObservers,installGarbageCollectionTracking,removeGarbageCollectionTracking,notify,loopIdleTime,createELDHistogram,markBootstrapComplete,uvMetricsInfo,now,observerCounts,milestones,constants
 permission has
 pipe_wrap Pipe,PipeConnectWrap,constants
 process_wrap Process
@@ -46,3 +47,48 @@ tty_wrap.TTY.prototype getWindowSize,setRawMode,constructor
 udp_wrap.UDP.prototype fd,recvStart,recvStop,open,bind,connect,send,bind6,connect6,send6,disconnect,getpeername,getsockname,addMembership,dropMembership,addSourceSpecificMembership,dropSourceSpecificMembership,setMulticastInterface,setMulticastTTL,setMulticastLoopback,setBroadcast,setTTL,bufferSize,getSendQueueSize,getSendQueueCount,constructor
 url_pattern.URLPattern.prototype protocol,username,password,hostname,port,pathname,search,hash,hasRegExpGroups,exec,test,constructor
 v8.GCProfiler.prototype start,stop,constructor
+block_list.BlockList length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+block_list.SocketAddress length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+cares_wrap.GetAddrInfoReqWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+cares_wrap.GetNameInfoReqWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+cares_wrap.QueryReqWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+cares_wrap.ChannelWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+contextify.ContextifyScript length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+crypto.SecureContext length,name,arguments,caller,prototype,kTicketKeyReturnIndex,kTicketKeyHMACIndex,kTicketKeyAESIndex,kTicketKeyNameIndex,kTicketKeyIVIndex {"value":null,"writable":false,"enumerable":false,"configurable":false}
+http_parser.HTTPParser length,name,arguments,caller,prototype,REQUEST,RESPONSE,kOnMessageBegin,kOnHeaders,kOnHeadersComplete,kOnBody,kOnMessageComplete,kOnExecute,kOnTimeout,kLenientNone,kLenientHeaders,kLenientChunkedLength,kLenientKeepAlive,kLenientTransferEncoding,kLenientVersion,kLenientDataAfterClose,kLenientOptionalLFAfterCR,kLenientOptionalCRLFAfterChunk,kLenientOptionalCRBeforeLF,kLenientSpacesAfterChunkSize,kLenientAll {"value":null,"writable":false,"enumerable":false,"configurable":false}
+http_parser.ConnectionsList length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+js_stream.JSStream length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+messaging.MessageChannel length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+messaging.MessagePort length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+module_wrap.ModuleWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+performance.Histogram length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+pipe_wrap.Pipe length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+pipe_wrap.PipeConnectWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+process_wrap.Process length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+serdes.Serializer length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+serdes.Deserializer length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+signal_wrap.Signal length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+stream_wrap.ShutdownWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+stream_wrap.WriteWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+tcp_wrap.TCP length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+tcp_wrap.TCPConnectWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+tls_wrap.TLSWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+tty_wrap.TTY length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+udp_wrap.UDP length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+udp_wrap.SendWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+url_pattern.URLPattern length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+v8.GCProfiler length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+worker.Worker length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+zlib.Zlib length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+zlib.BrotliEncoder length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+zlib.BrotliDecoder length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+task_queue.enqueueMicrotask length,name 0
+performance.setupObservers length,name 0
+performance.installGarbageCollectionTracking length,name 0
+performance.removeGarbageCollectionTracking length,name 0
+performance.notify length,name 0
+performance.loopIdleTime length,name 0
+performance.createELDHistogram length,name 0
+performance.markBootstrapComplete length,name 0
+performance.uvMetricsInfo length,name 0
+performance.now length,name 0

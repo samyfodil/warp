@@ -6,7 +6,7 @@ const binding = globalThis.internalBindingForTest ?? require('internal/test/bind
 const keys = (o) => Object.getOwnPropertyNames(o).join();
 
 for (const name of ['async_context_frame', 'block_list', 'cares_wrap', 'encoding_binding', 'errors', 'http_parser',
-  'js_stream', 'messaging', 'modules', 'module_wrap', 'options', 'os', 'permission', 'pipe_wrap', 'process_wrap',
+  'js_stream', 'messaging', 'modules', 'module_wrap', 'options', 'os', 'performance', 'permission', 'pipe_wrap', 'process_wrap',
   'serdes', 'signal_wrap', 'spawn_sync', 'stream_wrap', 'string_decoder', 'symbols', 'tcp_wrap', 'tls_wrap',
   'tty_wrap', 'types', 'udp_wrap', 'url', 'url_pattern', 'uv', 'v8']) {
   print(name, keys(binding(name)));
@@ -37,3 +37,8 @@ for (const [b, cs] of [['block_list', ['BlockList', 'SocketAddress']],
 }
 const enqueue = binding('task_queue').enqueueMicrotask;
 print('task_queue.enqueueMicrotask', keys(enqueue), enqueue.length);
+// A binding's SetMethod function is no constructor: it owns only length and name.
+const perf = binding('performance');
+for (const k of Object.getOwnPropertyNames(perf)) {
+  if (typeof perf[k] === 'function' && k !== 'Histogram') print(`performance.${k}`, keys(perf[k]), perf[k].length);
+}

@@ -1,0 +1,10 @@
+constants 4 1 8 16 4
+callback true true
+profiled true true
+entries true
+entry gc gc PerformanceNodeEntry true kind,flags name,entryType,startTime,duration,detail
+times true true true
+kinds true true
+accessors true true kind,flags
+warning DeprecationWarning DEP0152 Custom PerformanceEntry accessors are deprecated. Please use the detail property.
+disconnected true

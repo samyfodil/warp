@@ -10,6 +10,7 @@ modules readPackageJSON,getNearestParentPackageJSONType,getNearestParentPackageJ
 module_wrap ModuleWrap,setImportModuleDynamicallyCallback,setInitializeImportMetaObjectCallback,createRequiredModuleFacade,throwIfPromiseRejected,kUninstantiated,kInstantiating,kInstantiated,kEvaluating,kEvaluated,kErrored
 options getCLIOptionsValues,getCLIOptionsInfo,getEmbedderOptions,getEnvOptionsInputType,envSettings,types
 os getHostname,getLoadAvg,getUptime,getTotalMem,getFreeMem,getCPUs,getInterfaceAddresses,getHomeDirectory,getUserInfo,setPriority,getPriority,getAvailableParallelism,getOSInformation,isBigEndian
+performance Histogram,setupObservers,installGarbageCollectionTracking,removeGarbageCollectionTracking,notify,loopIdleTime,createELDHistogram,markBootstrapComplete,uvMetricsInfo,now,observerCounts,milestones,constants
 permission has
 pipe_wrap Pipe,PipeConnectWrap,constants
 process_wrap Process
@@ -82,3 +83,12 @@ zlib.Zlib length,name,arguments,caller,prototype {"value":null,"writable":false,
 zlib.BrotliEncoder length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
 zlib.BrotliDecoder length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
 task_queue.enqueueMicrotask length,name 0
+performance.setupObservers length,name 0
+performance.installGarbageCollectionTracking length,name 0
+performance.removeGarbageCollectionTracking length,name 0
+performance.notify length,name 0
+performance.loopIdleTime length,name 0
+performance.createELDHistogram length,name 0
+performance.markBootstrapComplete length,name 0
+performance.uvMetricsInfo length,name 0
+performance.now length,name 0

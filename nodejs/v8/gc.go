@@ -11,46 +11,28 @@ import (
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 )
 
-// gcListeners fans the Runtime's one collection observer out to the profilers and the
-// near-heap-limit watch.
-type gcListeners struct {
-	list []func(start bool)
-}
-
-type gcListenersKey struct{}
-
-func listeners(r *js.Runtime) *gcListeners {
-	if l, ok := r.Data(gcListenersKey{}).(*gcListeners); ok {
-		return l
-	}
-	l := &gcListeners{}
-	r.SetData(gcListenersKey{}, l)
-	r.OnGC(func(start bool) {
-		for _, f := range l.list {
-			f(start)
-		}
-	})
-	return l
-}
-
-func (l *gcListeners) add(f func(start bool)) int {
-	l.list = append(l.list, f)
-	return len(l.list) - 1
-}
-
-func (l *gcListeners) remove(i int) { l.list[i] = func(bool) {} }
-
-// gcProfiler is node's GCProfiler: a JSON record of each collection between start and stop, the
-// heap before and after and the time it took. Every collection here is a full mark-sweep, the kind
-// V8 calls MarkSweepCompact.
+// gcProfiler is node's GCProfiler: a JSON record of each collection between start and stop, its
+// type, the heap before and after and the time it took. A collection that begins inside another is
+// not recorded, as node's is not.
 type gcProfiler struct {
 	r       *js.Runtime
 	state   int // 0 initialized, 1 started, 2 stopped
 	out     strings.Builder
 	first   bool
 	began   int64
-	inGC    bool
-	handler int
+	current js.GCType
+	remove  func()
+}
+
+// gcTypeName is node's GetGCTypeName, which names no minor mark-sweep.
+func gcTypeName(t js.GCType) string {
+	switch t {
+	case js.GCMarkSweepCompact:
+		return "MarkSweepCompact"
+	case js.GCIncrementalMarking:
+		return "IncrementalMarking"
+	}
+	return "Unknown"
 }
 
 func (*gcProfiler) LibObject() {}
@@ -84,7 +66,7 @@ func gcProfilerClass(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, nil
 		}
 		p.out.WriteString(`{"version":1,"startTime":` + strconv.FormatInt(time.Now().UnixMilli(), 10) + `,"statistics":[`)
-		p.handler = listeners(r).add(p.observe)
+		p.remove = r.AddGCCallback(p.observe)
 		p.state = 1
 		return js.Value{}, nil
 	})); err != nil {
@@ -94,7 +76,7 @@ func gcProfilerClass(r *js.Runtime) (js.Value, error) {
 		if p.state != 1 {
 			return js.Value{}, nil
 		}
-		listeners(r).remove(p.handler)
+		p.remove()
 		p.out.WriteString(`],"endTime":` + strconv.FormatInt(time.Now().UnixMilli(), 10) + `}`)
 		p.state = 2
 		return r.ToValue(p.out.String())
@@ -104,26 +86,26 @@ func gcProfilerClass(r *js.Runtime) (js.Value, error) {
 	return ctor, goutil.ConstructorLast(proto, ctor)
 }
 
-func (p *gcProfiler) observe(start bool) {
+func (p *gcProfiler) observe(start bool, typ js.GCType) {
 	if start {
-		if p.inGC {
+		if p.current != 0 {
 			return
 		}
 		if !p.first {
 			p.out.WriteByte(',')
 		}
 		p.first = false
-		p.out.WriteString(`{"gcType":"MarkSweepCompact","beforeGC":{`)
+		p.out.WriteString(`{"gcType":"` + gcTypeName(typ) + `","beforeGC":{`)
 		p.heap()
 		p.out.WriteString(`}`)
-		p.inGC = true
+		p.current = typ
 		p.began = nodehost.Hrtime()
 		return
 	}
-	if !p.inGC {
+	if typ != p.current {
 		return
 	}
-	p.inGC = false
+	p.current = 0
 	cost := float64(nodehost.Hrtime()-p.began) / 1e3
 	p.out.WriteString(`,"cost":` + strconv.FormatFloat(cost, 'g', 6, 64) + `,"afterGC":{`)
 	p.heap()
@@ -170,10 +152,9 @@ func nearHeapLimit(r *js.Runtime, n int) {
 	if n <= 0 {
 		return
 	}
-	l := listeners(r)
 	taken, pending := 0, false
-	var handler int
-	handler = l.add(func(start bool) {
+	var remove func()
+	remove = r.AddGCCallback(func(start bool, _ js.GCType) {
 		if start || pending {
 			return
 		}
@@ -202,7 +183,7 @@ func nearHeapLimit(r *js.Runtime, n int) {
 				return
 			}
 			if taken++; taken == n {
-				l.remove(handler)
+				remove()
 			}
 		})
 	})

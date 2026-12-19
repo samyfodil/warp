@@ -53,6 +53,8 @@ type observeMod struct {
 	maybeBufferFn, dispatchFn, takeRecordsFn, disconnectFn js.Value
 	immediateFn, fullFn, sorter                            js.Value
 	inspectTemplate                                        *js.ObjectTemplate
+	// observerCallback's deprecated accessors, whose data is [entry, key].
+	fieldGet, fieldSet *js.FunctionTemplate
 
 	// kObservers and kPending, in the order the Sets hold them.
 	observers, pending []js.Value
@@ -121,6 +123,29 @@ func (m *mod) observing() (*observeMod, error) {
 		return nil, err
 	}
 	o.sorter = o.sorter.Keep()
+	if o.fieldGet, err = r.NewFunctionTemplate("", 0, func(c js.FunctionCall) (js.Value, error) {
+		var v js.Value
+		return v, r.InFrame(s.callbackGet, js.Value{}, func() error {
+			fields, key, err := m.deprecatedFields(c.Data)
+			if err == nil {
+				v, err = fields.MapGet(key)
+			}
+			return err
+		})
+	}); err != nil {
+		return nil, err
+	}
+	if o.fieldSet, err = r.NewFunctionTemplate("", 1, func(c js.FunctionCall) (js.Value, error) {
+		return js.Value{}, r.InFrame(s.callbackSet, js.Value{}, func() error {
+			fields, key, err := m.deprecatedFields(c.Data)
+			if err != nil {
+				return err
+			}
+			return fields.MapSet(key, c.Argument(0))
+		})
+	}); err != nil {
+		return nil, err
+	}
 	m.observer = o
 	if err := m.installList(o); err != nil {
 		m.observer = nil
@@ -1289,6 +1314,20 @@ func (m *mod) filterBuffers(name, typ js.Value) (js.Value, error) {
 	})
 }
 
+// deprecatedFields is a deprecated accessor's entry[kDeprecatedFields] and key, from its data.
+func (m *mod) deprecatedFields(data js.Value) (js.Value, js.Value, error) {
+	entry, err := data.GetIndex(0)
+	if err != nil {
+		return js.Value{}, js.Value{}, err
+	}
+	key, err := data.GetIndex(1)
+	if err != nil {
+		return js.Value{}, js.Value{}, err
+	}
+	fields, err := entry.GetKey(m.observer.kDeprecatedFields)
+	return fields, key, err
+}
+
 // observerCallback is the entry callback the binding calls (setupObservers): a PerformanceNodeEntry
 // enqueued, whose details' keys are also deprecated accessors of its own (DEP0152).
 func (m *mod) observerCallback(name, typ, start, duration, details js.Value) error {
@@ -1323,29 +1362,15 @@ func (m *mod) observerCallback(name, typ, start, duration, details js.Value) err
 				if err := fields.MapSet(key, v); err != nil {
 					return err
 				}
-				get, err := r.NewScopedFunction("", func(js.FunctionCall) (js.Value, error) {
-					var v js.Value
-					return v, r.InFrame(s.callbackGet, js.Value{}, func() error {
-						f, err := entry.GetKey(o.kDeprecatedFields)
-						if err != nil {
-							return err
-						}
-						v, err = f.MapGet(key)
-						return err
-					})
-				})
+				data, err := r.NewArray(entry, key)
 				if err != nil {
 					return err
 				}
-				set, err := r.NewScopedFunction("", func(c js.FunctionCall) (js.Value, error) {
-					return js.Value{}, r.InFrame(s.callbackSet, js.Value{}, func() error {
-						f, err := entry.GetKey(o.kDeprecatedFields)
-						if err != nil {
-							return err
-						}
-						return f.MapSet(key, c.Argument(0))
-					})
-				})
+				get, err := o.fieldGet.New(data)
+				if err != nil {
+					return err
+				}
+				set, err := o.fieldSet.New(data)
 				if err != nil {
 					return err
 				}

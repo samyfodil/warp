@@ -112,6 +112,7 @@ type EventLoop struct {
 	marks          [numMilestones]float64
 	milestones     js.Value
 	observerCounts js.Value
+	gc             gcTracking
 	idleNs         atomic.Int64
 	loopStart      atomic.Int64
 	loopCount      int64
