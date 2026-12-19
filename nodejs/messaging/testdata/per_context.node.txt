@@ -1,0 +1,29 @@
+onmessage onmessage true  | <file>:17:58 | MessagePort.onmsg (<file>:42:63) | MessagePort.eventHandler (node:internal/event_target:1111:12) | [nodejs.internal.kHybridDispatch] (node:internal/event_target:827:20) | MessagePort.<anonymous> (node:internal/per_context/messageport:23:28)
+onmessage after true 
+listener listener true  | <file>:17:58 | MessagePort.listener (<file>:43:95) | [nodejs.internal.kHybridDispatch] (node:internal/event_target:827:20) | MessagePort.<anonymous> (node:internal/per_context/messageport:23:28)
+listener after true 
+on on true  | <file>:17:58 | MessagePort.on (<file>:44:69) | [nodejs.internal.kHybridDispatch] (node:internal/event_target:827:20) | MessagePort.<anonymous> (node:internal/per_context/messageport:23:28)
+on after true 
+once once true  | <file>:17:58 | MessagePort.<anonymous> (<file>:45:63) | [nodejs.internal.kHybridDispatch] (node:internal/event_target:827:20) | MessagePort.<anonymous> (node:internal/per_context/messageport:23:28)
+once after true 
+plain hybrid read | MessagePort.hybridGetter (<file>:50:45) | MessagePort.<anonymous> (node:internal/per_context/messageport:20:18)
+plain onmessage read | MessagePort.onmessageGetter (<file>:56:48) | MessagePort.<anonymous> (node:internal/per_context/messageport:32:21)
+plain onmessage read | MessagePort.onmessageGetter (<file>:56:48) | MessagePort.<anonymous> (node:internal/per_context/messageport:33:12)
+plain event MessageEvent 4 constructor ["data","target","type","ports"] true message [] true
+plain plain true  | <file>:17:58 | MessagePort.onmsg (<file>:61:11) | MessagePort.<anonymous> (node:internal/per_context/messageport:33:12)
+plain after true 
+hybrid getter read | MessagePort.hybridGetter (<file>:72:46) | MessagePort.<anonymous> (node:internal/per_context/messageport:20:18)
+hybrid getter read | MessagePort.hybridGetter (<file>:72:46) | MessagePort.<anonymous> (node:internal/per_context/messageport:23:11)
+hybrid getter hybrid getter true  | <file>:17:58 | MessagePort.hybrid (<file>:73:40) | MessagePort.<anonymous> (node:internal/per_context/messageport:23:28)
+hybrid getter after true 
+not function nothing called true  | <file>:17:58 | Timeout._onTimeout (<file>:84:22) | listOnTimeout (node:internal/timers:608:17) | process.processTimers (node:internal/timers:543:7)
+not function after true 
+read-only ports TypeError Cannot assign to read only property 'Symbol(nodejs.internal.kCurrentlyReceivingPorts)' of object '#<MessagePort>' | MessagePort.<anonymous> (node:internal/per_context/messageport:21:36)
+read-only ports after true "fixed"
+listener throws Error from listener | MessagePort.thrower (<file>:91:48) | [nodejs.internal.kHybridDispatch] (node:internal/event_target:827:20) | MessagePort.<anonymous> (node:internal/per_context/messageport:23:28)
+listener throws after true 
+hybrid hybrid throws message undefined 3 true 
+hybrid throws Error from hybrid | MessagePort.hybrid (<file>:96:13) | MessagePort.<anonymous> (node:internal/per_context/messageport:23:28)
+hybrid throws after true 
+onmessage throws Error from onmessage | MessagePort.onmsg (<file>:103:77) | MessagePort.<anonymous> (node:internal/per_context/messageport:33:12)
+onmessage throws after true 
