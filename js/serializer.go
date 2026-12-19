@@ -19,6 +19,10 @@ import (
 
 const serializerVersion = 15
 
+// serializerMinimumVersion is the oldest version V8 12's ReadHeader takes; data read without a header
+// is version 0's.
+const serializerMinimumVersion = 13
+
 // Serialization tags.
 const (
 	tagVersion              = 0xFF
@@ -910,17 +914,25 @@ func (d *ValueDeserializer) WireFormatVersion() uint32 { return d.version }
 // Position is how many bytes have been read.
 func (d *ValueDeserializer) Position() int { return d.pos }
 
-// ReadHeader reads the version, if the data starts with one.
+// ReadHeader reads the version the data starts with, which must be one from 13 to 15, as V8 12's:
+// data with no version, or another, fails with the version it read kept.
 func (d *ValueDeserializer) ReadHeader() error {
 	if d.pos < len(d.data) && d.data[d.pos] == tagVersion {
 		d.pos++
 		v, ok := d.varintLoop(32)
-		if !ok || v > serializerVersion {
-			return d.r.throwError("Error", "Unable to deserialize cloned data due to invalid or unsupported version.")
+		if !ok {
+			return d.versionError()
 		}
 		d.version = uint32(v)
 	}
+	if d.version < serializerMinimumVersion || d.version > serializerVersion {
+		return d.versionError()
+	}
 	return nil
+}
+
+func (d *ValueDeserializer) versionError() error {
+	return d.r.throwError("Error", "Unable to deserialize cloned data due to invalid or unsupported version.")
 }
 
 // TransferArrayBuffer has transfer id read as ab, an ArrayBuffer or SharedArrayBuffer.

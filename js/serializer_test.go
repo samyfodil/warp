@@ -141,6 +141,31 @@ func (d *errorDelegate) ReadHostObject(vd *ValueDeserializer) (Value, error) {
 
 // TestValueSerializerHostErrors: a delegate with a custom host object check is asked about error
 // objects too, and those it takes are its host objects; the others are written as errors.
+// ReadHeader takes versions 13 to 15 only, as V8 12's: no version is version 0, refused, and a refused
+// version is kept; a read with no header takes the data as version 0's.
+func TestValueDeserializerHeader(t *testing.T) {
+	r := newRT(t)
+	for _, c := range []struct {
+		hex     string
+		ok      bool
+		version uint32
+	}{
+		{"", false, 0}, {"4902", false, 0}, {"ff", false, 0}, {"ff00", false, 0}, {"ff0c4902", false, 12},
+		{"ff0d4902", true, 13}, {"ff0f4902", true, 15}, {"ff104902", false, 16}, {"ff80808080104902", false, 0},
+	} {
+		b, _ := hex.DecodeString(c.hex)
+		d := r.NewValueDeserializer(b, nil)
+		err := d.ReadHeader()
+		if (err == nil) != c.ok || d.WireFormatVersion() != c.version {
+			t.Errorf("%s: err %v, version %d; want ok %v, version %d", c.hex, err, d.WireFormatVersion(), c.ok, c.version)
+		}
+	}
+	d := r.NewValueDeserializer([]byte{0x53, 0x01, 0x61}, nil)
+	if v, err := d.ReadValue(); err != nil || v.String() != "a" {
+		t.Errorf("a version 0 string with no header: %v, %v", v, err)
+	}
+}
+
 func TestValueSerializerHostErrors(t *testing.T) {
 	r := newRT(t)
 	v := must(t)(r.RunString(`class HostError extends Error { get name() { return 'HostError'; } }
