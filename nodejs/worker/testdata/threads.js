@@ -83,7 +83,9 @@ async function main() {
       bc.postMessage('from worker');
       bc.close();
     `, { eval: true });
-    console.log('7 broadcast', await got, await exited(w));
+    // Its exit and its message can reach a busy parent in one poll, and the exit is delivered first.
+    const exit = exited(w);
+    console.log('7 broadcast', await got, await exit);
     bc.close();
   }
 
