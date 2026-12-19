@@ -75,13 +75,14 @@ cases.push(() => {
   let cleared;
   setTimeout(() => clearTimeout(cleared), 1);
   for (let i = 0; i < 4; i++) setTimeout(() => order.push(i), 2);
+  // The print is set with the timer the 3 ms list adds, so that it comes after it whatever the clock.
   setTimeout(() => {
     order.push('first of 3');
     setTimeout(() => order.push('added 3'), 3);
+    setTimeout(() => { print('order', order.join(',')); next(); }, 20);
   }, 3);
   setTimeout(() => order.push('second of 3'), 3);
   cleared = setTimeout(() => order.push('cleared'), 2);
-  setTimeout(() => { print('order', order.join(',')); next(); }, 20);
 });
 
 cases.push(() => {

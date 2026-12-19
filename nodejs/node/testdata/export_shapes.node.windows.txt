@@ -75,10 +75,8 @@ console.profileEnd length,name 0 "profileEnd"
 console.timeStamp length,name 0 "timeStamp"
 console.context length,name 1 "context"
 console.createTask length,name 0 "createTask"
-console._stdout._write length,name,prototype 3 "" [constructor]
 console._stdout.destroySoon length,name,prototype 2 "" [constructor]
 console._stdout._destroy length,name,prototype 2 "dummyDestroy" [constructor]
-console._stderr._write length,name,prototype 3 "" [constructor]
 crypto.createCipheriv length,name,prototype 4 "createCipheriv" [constructor]
 crypto.createDecipheriv length,name,prototype 4 "createDecipheriv" [constructor]
 crypto.createHash length,name,prototype 2 "createHash" [constructor]

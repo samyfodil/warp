@@ -15,10 +15,13 @@ const lacking = new Set(['crypto.checkPrime', 'crypto.checkPrimeSync', 'crypto.c
   'crypto.generatePrimeSync', 'crypto.setEngine', 'crypto.setFips', 'crypto.Certificate', 'crypto.DiffieHellman',
   'crypto.DiffieHellmanGroup', 'crypto.ECDH', 'crypto.secureHeapUsed', 'http.WebSocket', 'http.CloseEvent',
   'http.MessageEvent', 'v8.takeCoverage', 'v8.stopCoverage']);
+// What the kind of descriptors 1 and 2 decides, which is the test's environment, not the case's: on
+// Windows a pipe's stream owns a blocking _write (node's makeSyncWrite), a file's does not.
+const environment = new Set(['console._stdout._write', 'console._stderr._write']);
 const keys = (o) => Object.getOwnPropertyNames(o).join();
 const seen = new Set();
 function shape(path, f) {
-  if (seen.has(f) || lacking.has(path)) return;
+  if (seen.has(f) || lacking.has(path) || environment.has(path)) return;
   seen.add(f);
   let line = `${path} ${keys(f)} ${f.length} ${JSON.stringify(f.name)}`;
   if (f.prototype && typeof f.prototype === 'object' && path !== 'async_hooks.AsyncLocalStorage') {
