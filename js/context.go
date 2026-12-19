@@ -197,9 +197,9 @@ type ModifyCodeGenerationFromStringsResult struct {
 // it would compile in, disallows code generation from strings (AllowCodeGenerationFromStrings) or
 // source is no string. isCodeLike is whether source is a code-like object (ObjectTemplate.SetCodeLike;
 // for a Function constructor, whether all its arguments are). An allowed result's ModifiedSource
-// compiles in source's place; an allowed result without one leaves an eval's argument unchanged, as
-// eval of a non-string does, and a disallowed one throws an EvalError, as fn's error is thrown. nil
-// removes fn.
+// compiles in source's place; an allowed result without one compiles source when it is a string and
+// otherwise leaves an eval's argument unchanged, as eval of a non-string does; a disallowed one
+// throws an EvalError, as fn's error is thrown. nil removes fn.
 func (r *Runtime) SetModifyCodeGenerationFromStringsCallback(fn func(context, source Value, isCodeLike bool) (ModifyCodeGenerationFromStringsResult, error)) {
 	if fn == nil {
 		r.vm.SetModifyCodeGenHook(nil)

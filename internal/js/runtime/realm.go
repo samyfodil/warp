@@ -956,7 +956,8 @@ func (vm *VM) IsCodeLike(v value.Value) bool { return vm.codeLike(v) }
 // validateDynamicSource is V8's Compiler::ValidateDynamicCompilationSource: the code to compile for
 // src and true, or false when there is none, which leaves an eval's argument unchanged. A string
 // compiles as it is while the current realm allows code generation; otherwise the code generation
-// hook decides, and with none, only a non-string escapes the EvalError.
+// hook decides, the source it gives or else src compiling when it allows, and with no hook, only a
+// non-string escapes the EvalError.
 func (vm *VM) validateDynamicSource(src value.Value, codeLike bool) (string, bool, error) {
 	allowed := !vm.codeGenDisallowed[vm.globalObj]
 	if allowed && src.IsString() {
@@ -967,13 +968,15 @@ func (vm *VM) validateDynamicSource(src value.Value, codeLike bool) (string, boo
 		if err != nil {
 			return "", false, err
 		}
-		if v.Allowed && v.Has {
+		switch {
+		case !v.Allowed:
+			return "", false, vm.codeGenError()
+		case v.Has:
 			return v.Source, true, nil
+		case src.IsString():
+			return vm.strContentBE(src.Ref()), true, nil
 		}
-		if v.Allowed {
-			return "", false, nil
-		}
-		return "", false, vm.codeGenError()
+		return "", false, nil
 	}
 	if src.IsString() {
 		return "", false, vm.codeGenError()
