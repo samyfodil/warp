@@ -106,6 +106,78 @@ func TestRunContextCancelAndDeadline(t *testing.T) {
 	}
 }
 
+// RunContext from a host function bounds the calls it makes alone: its stop ends there and the
+// script around it runs on, while a stop of the run around it (its bound, Interrupt) goes through.
+func TestRunContextNested(t *testing.T) {
+	for name, r := range limitRuntimes(t) {
+		bounded, err := r.NewFunction("bounded", func(c FunctionCall) (Value, error) {
+			ms, err := c.Argument(0).ToNumber()
+			if err != nil {
+				return Value{}, err
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), time.Duration(ms)*time.Millisecond)
+			defer cancel()
+			var res Value
+			err = r.RunContext(ctx, func() error {
+				var err error
+				res, err = r.Call(c.Argument(1), Value{})
+				return err
+			})
+			if errors.Is(err, context.DeadlineExceeded) {
+				return r.ToValue("timeout")
+			}
+			return res, err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Set("bounded", bounded); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.RunString(spin); err != nil {
+			t.Fatal(err)
+		}
+		run := func(ctx context.Context, src string) (Value, error) {
+			var v Value
+			err := within(t, 10*time.Second, func() error {
+				var err error
+				v, err = r.RunScriptContext(ctx, "n.js", src)
+				return err
+			})
+			return v, err
+		}
+		for _, c := range []struct{ src, want string }{
+			{`bounded(50, () => f(-1)) + ':' + f(3)`, "timeout:3"},
+			{`bounded(10000, () => bounded(50, () => f(-1)) + ':' + f(3)) + ':' + f(4)`, "timeout:3:6"},
+		} {
+			v, err := run(context.Background(), c.src)
+			if err != nil || v.String() != c.want {
+				t.Fatalf("%s: %s: %v, %v; want %s", name, c.src, v, err, c.want)
+			}
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+		_, err = run(ctx, `bounded(10000, () => f(-1))`)
+		cancel()
+		if !errors.Is(err, ErrTimeout) || !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("%s: outer deadline: err = %v", name, err)
+		}
+		ctx, cancel = context.WithCancel(context.Background())
+		time.AfterFunc(100*time.Millisecond, cancel)
+		_, err = run(ctx, `bounded(10000, () => f(-1))`)
+		if !errors.Is(err, ErrInterrupted) || !errors.Is(err, context.Canceled) {
+			t.Fatalf("%s: outer cancel: err = %v", name, err)
+		}
+		time.AfterFunc(100*time.Millisecond, r.Interrupt)
+		_, err = run(context.Background(), `bounded(10000, () => f(-1))`)
+		if !errors.Is(err, ErrInterrupted) {
+			t.Fatalf("%s: Interrupt: err = %v", name, err)
+		}
+		if v, err := r.RunString(`f(3)`); err != nil || v.tInt(t) != 3 {
+			t.Fatalf("%s: after: %v, %v", name, v, err)
+		}
+	}
+}
+
 // A promise reaction drained after the script returns runs under the same bound.
 func TestTimeoutCoversPromiseJobs(t *testing.T) {
 	for name, r := range limitRuntimes(t, WithTimeout(200*time.Millisecond)) {

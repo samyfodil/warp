@@ -124,13 +124,14 @@ type Runtime struct {
 	recordMeta   func(*Module, Value) error // SetImportMeta
 	hostmods     *hostBinding               // SetHostModules
 
-	timeout  time.Duration   // WithTimeout / SetTimeout: the bound on each outermost Go→JS call
-	ctx      context.Context // RunContext's context while it runs, else nil
-	stopCtx  func() bool     // disarms ctx's interrupt hook for the call in progress
-	deadline time.Time       // the deadline armed for the call in progress (zero: none)
-	awaitDL  time.Time       // Await's deadline while it runs: it bounds every outermost call made meanwhile
-	ctxHook  func()          // ctx's interrupt hook: it interrupts the VM, then counts itself in ctxFired
-	ctxFired atomic.Uint32   // hook runs finished; ctxSeen is its value when the hook was armed
+	timeout  time.Duration     // WithTimeout / SetTimeout: the bound on each outermost Go→JS call
+	ctx      context.Context   // RunContext's context while it runs, else nil
+	bounds   []context.Context // the contexts of the RunContext calls made from host functions, innermost last
+	stopCtx  func() bool       // disarms ctx's interrupt hook for the call in progress
+	deadline time.Time         // the deadline armed for the call in progress (zero: none)
+	awaitDL  time.Time         // Await's deadline while it runs: it bounds every outermost call made meanwhile
+	ctxHook  func()            // ctx's interrupt hook: it interrupts the VM, then counts itself in ctxFired
+	ctxFired atomic.Uint32     // hook runs finished; ctxSeen is its value when the hook was armed
 	ctxSeen  uint32
 
 	interrupts     atomic.Uint64 // Interrupt calls; interruptsSeen is their count as of the last outermost call's end
@@ -1406,11 +1407,86 @@ func (r *Runtime) SetTimeout(d time.Duration) { r.timeout = d }
 // included: cancelling ctx interrupts it (the error matches ErrInterrupted and ctx.Err()), and ctx's
 // deadline acts as a timeout (ErrTimeout and context.DeadlineExceeded). An Await in f also stops
 // waiting when ctx is done. It returns f's error.
+//
+// Called from a host function, while JS runs, it bounds the calls into JS that f makes, as node's
+// Watchdog bounds a vm script with V8's TerminateExecution: the stop ends at f, which gets the error
+// an outermost call would, and the JS around it runs on (CancelTerminateExecution) unless something
+// stopped that too.
 func (r *Runtime) RunContext(ctx context.Context, f func() error) error {
+	if r.depth > 0 {
+		return r.runContextNested(ctx, f)
+	}
 	saved := r.ctx
 	r.ctx = ctx
 	defer func() { r.ctx = saved }()
 	return f()
+}
+
+// runContextNested is RunContext from a host function. ctx's deadline, when it comes first, replaces
+// the VM's for f, and its cancellation interrupts the VM. Once f returns, the timer and the hook are
+// disarmed (a firing one waited out), an interrupt ctx asked for is withdrawn, and the outer deadline
+// is armed again, which asks again for an interrupt it is owed; so do an Interrupt made meanwhile and
+// an enclosing context that is done.
+func (r *Runtime) runContextNested(ctx context.Context, f func() error) error {
+	outer := r.deadline
+	dl := outer
+	if d, ok := ctx.Deadline(); ok && (dl.IsZero() || d.Before(dl)) {
+		dl = d
+	}
+	if !dl.Equal(outer) {
+		r.setDeadline(dl)
+	}
+	var fired atomic.Bool
+	stop := context.AfterFunc(ctx, func() {
+		r.vm.Interrupt()
+		fired.Store(true)
+	})
+	interrupts := r.interrupts.Load()
+	r.bounds = append(r.bounds, ctx)
+	err := f()
+	r.bounds = r.bounds[:len(r.bounds)-1]
+	if !stop() {
+		for !fired.Load() {
+			runtime.Gosched()
+		}
+	}
+	if !dl.Equal(outer) {
+		r.setDeadline(time.Time{})
+	}
+	cause := ctx.Err()
+	if d, ok := ctx.Deadline(); ok && cause == nil && !time.Now().Before(d) {
+		cause = context.DeadlineExceeded
+	}
+	if cause == nil {
+		if !dl.Equal(outer) {
+			r.setDeadline(outer)
+		}
+		return err
+	}
+	r.vm.ClearInterrupt()
+	r.setDeadline(outer)
+	if r.interrupts.Load() != interrupts || r.ctx != nil && r.ctx.Err() != nil || r.boundDone() {
+		r.vm.Interrupt()
+	}
+	if !isLimitErr(err) {
+		return err
+	}
+	return &EngineError{fmt.Errorf("%w (%w)", err, cause)}
+}
+
+func (r *Runtime) setDeadline(t time.Time) {
+	r.vm.SetDeadline(t)
+	r.deadline = t
+}
+
+// boundDone reports whether the context of an enclosing RunContext made from a host function is done.
+func (r *Runtime) boundDone() bool {
+	for _, c := range r.bounds {
+		if c.Err() != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // RunScriptContext is RunScript bounded by ctx (see RunContext).
