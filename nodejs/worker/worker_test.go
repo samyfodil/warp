@@ -27,3 +27,8 @@ func TestMessaging(t *testing.T) { nodetest.CheckProcess(t, "testdata/messaging.
 // A worker's exit while its parent is busy: the thread is joined before its ports deliver, so the
 // exit drains the public port's message ahead of the internal port's error.
 func TestExitOrder(t *testing.T) { nodetest.Check(t, "testdata/exitorder.js", nil) }
+
+// internal/worker's frames under a Worker's constructor, its events, process's 'worker' event, the
+// worker_threads channel, terminate's deprecated callback, a stopped worker's getHeapSnapshot,
+// process.chdir's wrapper and the constructor's errors; the module's shapes.
+func TestFrames(t *testing.T) { nodetest.Check(t, "testdata/frames.js", nil) }

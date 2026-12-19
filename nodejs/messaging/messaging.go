@@ -1,7 +1,7 @@
 // Package messaging is node's internalBinding('messaging') (src/node_messaging.cc): structuredClone,
 // MessageChannel and MessagePort, and BroadcastChannel's ports, with ports of node's
-// lib/internal/worker/io.js and js_transferable.js over them (io.go, transferable.go), and
-// lib/internal/worker.js, still node's JS. A message is V8's serialization of the
+// lib/internal/worker/io.js and js_transferable.js over them (io.go, transferable.go). A message
+// is V8's serialization of the
 // value with node's delegate: a host object is written as its index in the message's transferables
 // (a MessagePort, a binding object that clones, or a JS object marked transferable or cloneable,
 // whose [kTransfer]/[kClone] data follows the value), transferred ArrayBuffers are detached into
@@ -10,7 +10,6 @@
 package messaging
 
 import (
-	"embed"
 	"errors"
 	"sync"
 	"sync/atomic"
@@ -23,13 +22,8 @@ import (
 	"github.com/samyfodil/warp/nodejs/internal/warning"
 )
 
-//go:embed all:lib
-var lib embed.FS
-
 func init() {
-	builtin.RegisterFS(lib, "lib")
 	builtin.RegisterBinding("messaging", binding)
-	builtin.CoreModule("worker_threads", "worker_threads")
 }
 
 // Cloneable is a binding's object postMessage and structuredClone may clone (node's
@@ -1326,8 +1320,12 @@ func binding(r *js.Runtime) (js.Value, error) {
 		}
 	}
 	for _, m := range handleMethods {
-		f, err := r.NewMethod(m.name, 0, method(m.fn))
+		body := method(m.fn)
+		f, err := r.NewMethod(m.name, 0, body)
 		if err != nil {
+			return js.Value{}, err
+		}
+		if err := goutil.AddBody(r, f, body); err != nil {
 			return js.Value{}, err
 		}
 		if err := handleProto.DefineDataProperty(m.name, f, true, true, true); err != nil {
@@ -1380,6 +1378,9 @@ func binding(r *js.Runtime) (js.Value, error) {
 	for _, m := range portMethods {
 		f, err := r.NewMethod(m.name, 0, m.fn)
 		if err != nil {
+			return js.Value{}, err
+		}
+		if err := goutil.AddBody(r, f, m.fn); err != nil {
 			return js.Value{}, err
 		}
 		if err := b.proto.DefineDataProperty(m.name, f, true, true, true); err != nil {

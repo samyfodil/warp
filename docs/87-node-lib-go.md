@@ -503,6 +503,18 @@ of Next and the plain server on .12, 3 rounds)
   for 80k channels), and a FunctionTemplate's constructors make their prototype when first
   observed, as V8 and warp's JS functions do (368 to 144 bytes a closure). A channel is 6.7 KB of
   arena, node's 2.5 KB; 80k channels made and closed take 15 s, node 4 s.
+  (r) internal/worker and worker_threads (12-19): Worker over EventEmitter (its options, the
+  thread's script, env, resource limits, stdio piped to the process's, the ports to its parent and
+  the LOAD_SCRIPT message, its events, terminate, ref and unref, the getters, getHeapSnapshot),
+  InternalWorker, the environment data, process.chdir's shared counter, and worker_threads'
+  exports, in node's frames: an arrow listener is named by its call's receiver ("MessagePort.
+  <anonymous>"), the handle's onexit by its inferred name ("Worker.<computed>.onexit"), a spread in
+  a call's arguments at the call. messaging has no JS left. A port's binding methods have Go bodies
+  a port's Go calls run with no call, and CallFn caches each call site's body (bodyIn was 2.5% of a
+  posting loop's samples, 0.8% after). A worker started and exited takes 85.5 ms (node's JS: 91.7,
+  node 89.8); 1M worker.postMessage calls take 4.5 s (node's JS: 3.6 s, node 2 s): the method is
+  four Go API operations at about 200 ns each where JIT code's inline caches take a few, so the
+  Go API's per-operation cost is what the program owes next.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
