@@ -150,7 +150,7 @@ func hostCollatorCtor(vm *VM, _ value.Value, args []value.Value) (value.Value, e
 
 	// ResolveLocale over [[RelevantExtensionKeys]] = « "co", "kf", "kn" »: the resolved locale carries a
 	// key only when it was APPLIED.
-	base, _ := intlLookupMatcher(requested)
+	base, _ := vm.intlLookupMatcher(requested)
 	numericOpt := "false"
 	if numeric {
 		numericOpt = "true"

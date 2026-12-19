@@ -341,7 +341,7 @@ func (vm *VM) createDateTimeFormat(objRef uint32, localesArg, optionsArg value.V
 	}
 	// The nu keyLocaleData default is the LOCALE's defaultNumberingSystem, read off the matched base tag.
 	nuDflt := "latn"
-	if base, _ := intlLookupMatcher(requested); base != "" {
+	if base, _ := vm.intlLookupMatcher(requested); base != "" {
 		if d := cldrRegionalDefaultNu()[base]; d != "" { // regional delta first: ar-EG is arab over ar's latn
 			nuDflt = d
 		} else if d := dtfLocaleData(base).defaultNu; d != "" {

@@ -975,7 +975,7 @@ func (vm *VM) nfRangeParts(ref uint32, x, y intlMV) []nfRangePart {
 	ly := vm.nfPartitionLayered(ref, y)
 	nfLocalizeDigits(lx.parts, nu)
 	nfLocalizeDigits(ly.parts, nu)
-	view := nfLocaleView(vm.slotStr(ref, nfLocale, intlDefaultLocale))
+	view := nfLocaleView(vm.slotStr(ref, nfLocale, vm.defaultLocale()))
 	rangePat, approxPat := view.rangePatterns()
 
 	var out []nfRangePart
@@ -1213,7 +1213,7 @@ func (vm *VM) nfPartitionLayered(ref uint32, x intlMV) nfLayered {
 	roundMode := getStr(nfRoundMode, "halfExpand")
 	roundType := getStr(nfRoundType, "fractionDigits")
 	notation := getStr(nfNotation, "standard")
-	locale := getStr(nfLocale, intlDefaultLocale)
+	locale := getStr(nfLocale, vm.defaultLocale())
 
 	neg := x.negative()
 	// Rounding is applied to the non-negative magnitude, so fold the sign into the mode first
@@ -2057,7 +2057,7 @@ func (vm *VM) getUseGrouping(optsRef uint32, notation string) (value.Value, erro
 // we have NO data for must fall through — otherwise supportedLocalesOf and resolvedOptions disagree
 // about it (the ECMA-402 consistency invariant).
 func (vm *VM) resolveLocale(requested []string) string {
-	base, _ := intlLookupMatcher(requested)
+	base, _ := vm.intlLookupMatcher(requested)
 	return base
 }
 

@@ -3345,6 +3345,10 @@ func (r *Runtime) ArrayIterationIntact() bool {
 	return r.faultErr == nil && r.vm.ArrayIterationIntact()
 }
 
+// DefaultLocale is the locale Intl falls back to, the host's as ICU reads it (v8::Isolate::GetDefaultLocale):
+// from Windows's user locale, else LC_ALL, LC_MESSAGES or LANG, "en-US" when they name none.
+func (r *Runtime) DefaultLocale() string { return r.vm.DefaultLocale() }
+
 // RegExpExecUnmodified reports whether RegExp.prototype.exec and test run on rx run no JS, as V8's
 // RegExpUtils::IsUnmodifiedRegExp tells: rx is a RegExp of the running realm whose only own property
 // is its lastIndex, holding a Number, and %RegExp.prototype%.exec is the realm's own. While it holds,

@@ -265,7 +265,7 @@ func (vm *VM) prExponent(ref uint32, x float64) int {
 	r := ratFromFloat(math.Abs(x))
 	switch notation {
 	case "compact":
-		view := nfLocaleView(vm.slotStr(ref, prLocale, intlDefaultLocale))
+		view := nfLocaleView(vm.slotStr(ref, prLocale, vm.defaultLocale()))
 		return nfCompactExponent(view.compactTable(vm.slotStr(ref, prCompact, "short") == "long"), ratExponent(r, false))
 	case "engineering":
 		return ratExponent(r, true)
@@ -306,7 +306,7 @@ func cardinalCategory(locale string, x float64) string {
 
 // pluralForm computes the CLDR plural category for x under this object's rules.
 func (vm *VM) pluralForm(ref uint32, x float64) string {
-	return cldrPluralSelect(vm.slotStr(ref, prLocale, intlDefaultLocale),
+	return cldrPluralSelect(vm.slotStr(ref, prLocale, vm.defaultLocale()),
 		vm.slotStr(ref, prType, "cardinal") == "ordinal",
 		plOperandsOf(vm.prRoundedDecimal(ref, x), vm.prExponent(ref, x)))
 }
@@ -361,7 +361,7 @@ func hostPRSelectRange(vm *VM, this value.Value, args []value.Value) (value.Valu
 // pluralCategories is the set of categories this locale+type can produce, in canonical order: the
 // categories the locale's rules NAME, since a CLDR rule set only carries a category it can select.
 func (vm *VM) pluralCategories(ref uint32) []string {
-	locale := baseLocaleName(vm.slotStr(ref, prLocale, intlDefaultLocale))
+	locale := baseLocaleName(vm.slotStr(ref, prLocale, vm.defaultLocale()))
 	table := cldrPluralCardinal()
 	if vm.slotStr(ref, prType, "cardinal") == "ordinal" {
 		table = cldrPluralOrdinal()

@@ -382,7 +382,7 @@ func dfFractionalValue(f durFields, exponent int) (intlMV, bool) {
 // consecutive numeric-like units are joined by the time separator into ONE list element, and the list
 // elements are then assembled by ListFormat with type "unit".
 func (vm *VM) dfPartition(ref uint32, f durFields) ([]dfPart, error) {
-	locale := vm.slotStr(ref, dfLocale, intlDefaultLocale)
+	locale := vm.slotStr(ref, dfLocale, vm.defaultLocale())
 	numbering := vm.slotStr(ref, dfNumbering, nfDefaultNumberingSystem)
 	fracDigits, fracSet := 0, false
 	if v, ok := vm.getSlot(ref, dfFrac); ok {

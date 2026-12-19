@@ -205,10 +205,6 @@ func (vm *VM) unwrapIntlLegacy(o, ctor value.Value, brand string) (value.Value, 
 	return vm.getMemberValue(o, vm.intlFallbackSym)
 }
 
-// intlDefaultLocale is DefaultLocale(): the locale every constructor falls back to when none of the
-// requested locales has data.
-const intlDefaultLocale = "en-US"
-
 // cldrDataLanguages is the set of language subtags our locale data covers. It is DERIVED from
 // display.Supported, which enumerates the CLDR tables golang.org/x/text ships.
 var cldrDataLanguages = func() map[string]bool {
@@ -240,7 +236,7 @@ func intlAvailableLocale(tag string) bool {
 // intlLookupMatcher picks the first requested locale we have data for and returns its extension-free
 // base tag together with its parsed form (so -u- keywords can be read). None available → the default
 // locale and a nil extension.
-func intlLookupMatcher(requested []string) (string, *uLocale) {
+func (vm *VM) intlLookupMatcher(requested []string) (string, *uLocale) {
 	for _, req := range requested {
 		lc, ok := canonicalizeUnicodeLocale(req)
 		if !ok {
@@ -250,7 +246,7 @@ func intlLookupMatcher(requested []string) (string, *uLocale) {
 			return base, lc
 		}
 	}
-	return intlDefaultLocale, nil
+	return vm.defaultLocale(), nil
 }
 
 // intlExtKey describes one element of a service's [[RelevantExtensionKeys]] for resolveLocaleKeys:
@@ -273,7 +269,7 @@ type intlExtKey struct {
 //   - an option that OVERRIDES the extension clears the extension's contribution (en-u-nu-latn with
 //     {numberingSystem:"arab"} → "en"), while an option that AGREES with it leaves it in place.
 func (vm *VM) resolveLocaleKeys(requested []string, keys []intlExtKey) (string, map[string]string) {
-	base, lc := intlLookupMatcher(requested)
+	base, lc := vm.intlLookupMatcher(requested)
 	out := make(map[string]string, len(keys))
 	var ext strings.Builder
 	for _, k := range keys {

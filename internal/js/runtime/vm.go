@@ -97,10 +97,11 @@ type VM struct {
 	art *bytecode.Artifact // loaded program; nil until a Load* succeeds
 
 	// host is the system the program sees (host.go); zone and zoneID its local zone and that zone's
-	// SystemTimeZoneIdentifier.
+	// SystemTimeZoneIdentifier, locale its DefaultLocale (intl_default_locale.go).
 	host   *hostos.Host
 	zone   *time.Location
 	zoneID string
+	locale string
 
 	// args holds the reused argument vectors of call boundaries (argstack.go).
 	args argStack

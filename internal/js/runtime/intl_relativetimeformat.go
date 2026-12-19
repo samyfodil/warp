@@ -219,7 +219,7 @@ func (vm *VM) rtfResolve(ref uint32, valueArg, unitArg value.Value) (special str
 	if !ok {
 		return "", false, "", "", 0, vm.throwRange("invalid unit: " + us)
 	}
-	locale := vm.slotStr(ref, rtfLocale, intlDefaultLocale)
+	locale := vm.slotStr(ref, rtfLocale, vm.defaultLocale())
 	cell := rtfUnitData(locale, vm.slotStr(ref, rtfStyle, "long"), unit)
 	if cell == nil { // root carries every unit, so this is unreachable in practice
 		return "", false, "", "", 0, vm.throwRange("no relative-time data for unit " + unit)
@@ -286,7 +286,7 @@ func hostRTFFormat(vm *VM, this value.Value, args []value.Value) (value.Value, e
 	if isSpecial {
 		return vm.AllocString(special)
 	}
-	numStr, _ := rtfNumberParts(n, vm.slotStr(ref, rtfLocale, intlDefaultLocale), vm.slotStr(ref, rtfNumbering, "latn"))
+	numStr, _ := rtfNumberParts(n, vm.slotStr(ref, rtfLocale, vm.defaultLocale()), vm.slotStr(ref, rtfNumbering, "latn"))
 	return vm.AllocString(prefix + numStr + suffix)
 }
 
@@ -347,7 +347,7 @@ func hostRTFFormatToParts(vm *VM, this value.Value, args []value.Value) (value.V
 			}
 			vals = append(vals, p)
 		}
-		_, numParts := rtfNumberParts(n, vm.slotStr(ref, rtfLocale, intlDefaultLocale), vm.slotStr(ref, rtfNumbering, "latn"))
+		_, numParts := rtfNumberParts(n, vm.slotStr(ref, rtfLocale, vm.defaultLocale()), vm.slotStr(ref, rtfNumbering, "latn"))
 		for _, np := range numParts {
 			p, err := mkPart(np.typ, np.val, unit)
 			if err != nil {
