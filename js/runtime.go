@@ -38,6 +38,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"reflect"
 	"runtime"
 	"runtime/debug"
 	"slices"
@@ -98,7 +99,7 @@ type Runtime struct {
 	args      []Value
 	rawBuf    []value.Value // rawArgs' stack
 
-	data     map[any]any
+	data     map[dataKey]any
 	hostData []any // SetHostData's data, by the object's engine slot
 	closed   bool
 	// newWasmMemory is the embedder's WebAssembly.Memory over a shared buffer (SetWasmMemoryMaker).
@@ -163,7 +164,7 @@ type config struct {
 	hostmods   *hostmod.Registry
 	disabled   Feature
 	zzVMOpts   []jsruntime.Option // tests: extra VM options
-	data       map[any]any
+	data       map[dataKey]any
 
 	compileCache    bool
 	compileCacheDir string
@@ -302,9 +303,9 @@ func WithHostModules(reg *hostmod.Registry) Option { return func(c *config) { c.
 func WithData(key, v any) Option {
 	return func(c *config) {
 		if c.data == nil {
-			c.data = map[any]any{}
+			c.data = map[dataKey]any{}
 		}
-		c.data[key] = v
+		c.data[dataKeyOf(key)] = v
 	}
 }
 
@@ -371,7 +372,7 @@ func New(opts ...Option) (*Runtime, error) {
 		globalReleased: &globalReleases{},
 		vm:             v,
 		memBytes:       c.memBytes,
-		data:           map[any]any{},
+		data:           map[dataKey]any{},
 		wake:           make(chan struct{}, 1),
 	}
 	for k, v := range c.data {
@@ -3358,11 +3359,21 @@ func (r *Runtime) SetData(key, v any) {
 	if x, ok := v.(Value); ok {
 		v = x.Keep()
 	}
-	r.data[key] = v
+	r.data[dataKeyOf(key)] = v
 }
 
 // Data returns what SetData stored under key.
-func (r *Runtime) Data(key any) any { return r.data[key] }
+func (r *Runtime) Data(key any) any { return r.data[dataKeyOf(key)] }
+
+// dataKey is a SetData key with its dynamic type. Go hashes an interface by its value alone, and all
+// values of zero-size types (the struct{} key types modules use) hash alike: keyed by the bare key,
+// every such key would share one probe sequence, each lookup comparing its way along it.
+type dataKey struct {
+	t   reflect.Type
+	key any
+}
+
+func dataKeyOf(key any) dataKey { return dataKey{reflect.TypeOf(key), key} }
 
 // SetHostData attaches Go data to the object obj, brand-checkably: HostData(obj) returns it, and
 // nothing else answers to it, an object inheriting from obj included; nil data is none. The Go side
