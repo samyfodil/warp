@@ -569,6 +569,15 @@ of Next and the plain server on .12, 3 rounds)
   The rest is the Go API's per-operation cost (a local handle per OwnData, the VM's construct of a
   host class, an object template's instance, a getter's host call), which the per-op cost program
   owns.
+  (w) tty and internal/tty (12-19): isatty, ReadStream and WriteStream as function constructors
+  over net.Socket (callable without new, as node's), setRawMode, the WriteStream's size refresh and
+  'resize', the readline cursor methods it loads lazily, and internal/tty's getColorDepth and
+  hasColors, which read the environment's variables in node's order and at its positions
+  (FORCE_COLOR's warning once per process, win32's os.release() split once, the CI signs through
+  `[...].some`, which V8 names by the literal's elements when it is no function). A TTY on a
+  descriptor that is no terminal fails with EBADF on Windows, as libuv's uv_tty_init there, and
+  EINVAL elsewhere; the fixture is recorded on Linux and on Windows. Next on .12, 400 serial
+  requests, 6 runs each: 15.42 s with the JS, 15.35 s with the Go.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
