@@ -578,6 +578,19 @@ of Next and the plain server on .12, 3 rounds)
   descriptor that is no terminal fails with EBADF on Windows, as libuv's uv_tty_init there, and
   EINVAL elsewhere; the fixture is recorded on Linux and on Windows. Next on .12, 400 serial
   requests, 6 runs each: 15.42 s with the JS, 15.35 s with the Go.
+  (x) v8, internal/heap_utils and internal/v8/startup_snapshot (12-19): the heap, space and code
+  statistics straight from the Runtime's, setFlagsFromString, isStringOneByteRepresentation,
+  getCppHeapStatistics, the heap snapshot functions and HeapSnapshotStream (a Readable over the
+  snapshot's handle), queryObjects, the Serializer and Deserializer subclasses DefaultSerializer and
+  DefaultDeserializer with their host-object methods (a typed array's index and bytes, read in place
+  when aligned and copied when not, which needed the % operator: goutil.Mod), GCProfiler with its
+  private field's brand check, serialize and deserialize, and the startup snapshot's checks and
+  callbacks. ValueDeserializer.ReadHeader now takes only versions 13 to 15, as V8 12's does (it had
+  taken any). A lib module's imports, function declarations and methods are now one helper
+  (builtin.Take with Imp, Bind and Prim; goutil.Declare; goutil.Method.Into) where v8, child_process
+  and net each had a copy. v8 is off Next's request path (it reads heap statistics per request only
+  in dev): on .12, 400 serial requests, 6 runs each, 15.44 s with the JS and 15.67 s with the Go, and
+  on a second run 15.58 s and 15.63 s.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
