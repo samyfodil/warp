@@ -40,14 +40,6 @@ type ioMod struct {
 	onNewT, onRemoveT, kNewT, kRemoveT, endT *js.FunctionTemplate
 }
 
-// ioMethod is a method of a class of io's: its key, a string or a symbol, and its function.
-type ioMethod struct {
-	key    any
-	name   string
-	length int
-	fn     js.Func
-}
-
 func loadIO(r *js.Runtime, module js.Value) error {
 	m := &ioMod{r: r, l: goutil.NewLib(r), f: goutil.NewFrames(r, "node:internal/worker/io")}
 	var err error
@@ -261,13 +253,14 @@ func loadIO(r *js.Runtime, module js.Value) error {
 		return err
 	}
 
+	method := goutil.NewMethod
 	if m.readableStdio, err = m.class("ReadableWorkerStdio", 2, m.readable, m.newReadableStdio,
-		ioMethod{"_read", "_read", 0, m.read}); err != nil {
+		method("_read", "_read", 0, m.read)); err != nil {
 		return err
 	}
 	if m.writableStdio, err = m.class("WritableWorkerStdio", 2, m.writable, m.newWritableStdio,
-		ioMethod{"_writev", "_writev", 2, m.writev}, ioMethod{"_final", "_final", 1, m.final},
-		ioMethod{m.kStdioWantsMoreData, "[kStdioWantsMoreDataCallback]", 0, m.wantsMoreData}); err != nil {
+		method("_writev", "_writev", 2, m.writev), method("_final", "_final", 1, m.final),
+		method(m.kStdioWantsMoreData, "[kStdioWantsMoreDataCallback]", 0, m.wantsMoreData)); err != nil {
 		return err
 	}
 	onMessageEvent, err := m.l.Function("onMessageEvent", 2, m.onMessageEventFn)
@@ -276,10 +269,10 @@ func loadIO(r *js.Runtime, module js.Value) error {
 	}
 	m.onMessageEvent = onMessageEvent.Keep()
 	bc, err := m.class("BroadcastChannel", 1, m.eventTarget, m.newBroadcastChannel,
-		ioMethod{custom, "[nodejs.util.inspect.custom]", 2, m.inspectChannel},
-		ioMethod{"name", "get name", 0, m.channelName},
-		ioMethod{"close", "close", 0, m.closeChannel}, ioMethod{"postMessage", "postMessage", 1, m.postChannel},
-		ioMethod{"ref", "ref", 0, m.refChannel}, ioMethod{"unref", "unref", 0, m.unrefChannel})
+		method(custom, "[nodejs.util.inspect.custom]", 2, m.inspectChannel),
+		method("name", "get name", 0, m.channelName),
+		method("close", "close", 0, m.closeChannel), method("postMessage", "postMessage", 1, m.postChannel),
+		method("ref", "ref", 0, m.refChannel), method("unref", "unref", 0, m.unrefChannel))
 	if err != nil {
 		return err
 	}
@@ -334,9 +327,8 @@ func (m *ioMod) setFunction(o js.Value, key, name string, length int, fn js.Func
 	return m.l.Set(o, key, f)
 }
 
-// class makes name, a class extending base whose constructor is init, with methods: a method
-// whose name starts with "get " is its key's getter.
-func (m *ioMod) class(name string, length int, base js.Value, init js.Func, methods ...ioMethod) (js.Value, error) {
+// class makes name, a class extending base whose constructor is init, with methods.
+func (m *ioMod) class(name string, length int, base js.Value, init js.Func, methods ...goutil.Method) (js.Value, error) {
 	c, err := goutil.Subclass(m.r, name, length, base, m.r.NewScopedFunction, init)
 	if err != nil {
 		return js.Value{}, err
@@ -346,21 +338,7 @@ func (m *ioMod) class(name string, length int, base js.Value, init js.Func, meth
 	if err != nil {
 		return js.Value{}, err
 	}
-	for _, cm := range methods {
-		fn, err := m.r.NewScopedMethod(cm.name, cm.length, cm.fn)
-		if err != nil {
-			return js.Value{}, err
-		}
-		if len(cm.name) > 4 && cm.name[:4] == "get " {
-			err = proto.DefineAccessorProperty(cm.key, fn, js.Value{}, false, true)
-		} else {
-			err = proto.DefineDataProperty(cm.key, fn, true, false, true)
-		}
-		if err != nil {
-			return js.Value{}, err
-		}
-	}
-	return c, nil
+	return c, goutil.DefineMethods(m.r, proto, methods...)
 }
 
 // run runs body as the function name, called on this, at line:col.

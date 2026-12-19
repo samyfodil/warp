@@ -65,6 +65,30 @@ type Lib struct {
 	free     []*Run // the Runs of calls that have returned, for the next calls
 	pc       [256]propSlot
 	kc       [256]keySlot
+	bc       [64]bodySlot
+}
+
+// A bodySlot is a slot of CallFn's cache of the Go bodies its call sites run: the function, kept
+// alive while the slot holds it so that no other function can take its place, and its body.
+type bodySlot struct {
+	fn   js.Value
+	body js.Func
+}
+
+// bodyAt is the Go body of fn, a method a call at line:col calls, or nil.
+func (l *Lib) bodyAt(line, col int, fn js.Value) js.Func {
+	s := &l.bc[(uint32(line)<<12|uint32(col))*0x9E3779B1>>26]
+	if s.body != nil && s.fn.SameAs(fn) {
+		return s.body
+	}
+	body := bodyIn(l.bodies, fn)
+	if body == nil && l.Body != nil {
+		body = l.Body(fn)
+	}
+	if body != nil {
+		*s = bodySlot{fn.Keep(), body}
+	}
+	return body
 }
 
 // A keySlot is a slot of Lib.Key's cache in front of keys, as a propSlot is of props.
@@ -394,11 +418,7 @@ func (x *Run) CallFn(line, col int, fn, o js.Value, expr string, args ...js.Valu
 	if x.Err != nil {
 		return js.Value{}
 	}
-	body := bodyIn(x.L.bodies, fn)
-	if body == nil && x.L.Body != nil {
-		body = x.L.Body(fn)
-	}
-	if body != nil {
+	if body := x.L.bodyAt(line, col, fn); body != nil {
 		return x.Do(line, col, func() (js.Value, error) { return x.L.R.CallFunc(body, o, args...) })
 	}
 	return x.Call(line, col, fn, o, expr, args...)

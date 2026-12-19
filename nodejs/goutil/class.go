@@ -3,6 +3,7 @@ package goutil
 import (
 	"fmt"
 	"regexp"
+	"strings"
 	"sync"
 
 	"github.com/samyfodil/warp/js"
@@ -165,6 +166,40 @@ func Subclass(r *js.Runtime, name string, length int, base js.Value, mk FuncMake
 		return js.Value{}, err
 	}
 	return ctor, ctor.DefineDataProperty("length", r.Number(float64(length)), false, false, true)
+}
+
+// A Method is one of a class's methods: its key (a string or a symbol), its function's name and
+// length, and its body. A name starting "get " makes it its key's getter.
+type Method struct {
+	Key    any
+	Name   string
+	Length int
+	Fn     js.Func
+}
+
+// NewMethod is the method key, its function named name, of length length, running fn.
+func NewMethod(key any, name string, length int, fn js.Func) Method {
+	return Method{Key: key, Name: name, Length: length, Fn: fn}
+}
+
+// DefineMethods defines methods on proto as a class body does, in their order: not enumerable, a
+// method writable and configurable, a getter configurable.
+func DefineMethods(r *js.Runtime, proto js.Value, methods ...Method) error {
+	for _, m := range methods {
+		fn, err := r.NewScopedMethod(m.Name, m.Length, m.Fn)
+		if err != nil {
+			return err
+		}
+		if strings.HasPrefix(m.Name, "get ") {
+			err = proto.DefineAccessorProperty(m.Key, fn, js.Value{}, false, true)
+		} else {
+			err = proto.DefineDataProperty(m.Key, fn, true, false, true)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Extends makes class c inherit from super: c's prototype from super's, c from super. It is for a
