@@ -57,6 +57,14 @@ func (t *thread) main(r *js.Runtime) error {
 		return err
 	}
 	w.proc, w.io, w.wantsMore, w.debug = w.proc.Keep(), w.io.Keep(), w.wantsMore.Keep(), w.debug.Keep()
+	// prepareWorkerThreadExecution's part of prepareExecution that warp's bootstrap leaves to it.
+	initializeDns, err := w.require("internal/dns/utils", "initializeDns")
+	if err != nil {
+		return err
+	}
+	if _, err := w.apply(initializeDns, js.Value{}); err != nil {
+		return err
+	}
 	if err := w.log("[%d] is setting up worker child environment", t.id); err != nil {
 		return err
 	}

@@ -113,14 +113,17 @@ func keepValue(dst *js.Value, v js.Value, err error) error {
 }
 
 // take sets each dst to the export name of the module mod.
-func (d *dgramMod) take(imports ...dgramImport) error {
+func (d *dgramMod) take(imports ...dgramImport) error { return takeImports(d.r, d.l, imports...) }
+
+// takeImports sets each import's dst to its module's export, read along its path.
+func takeImports(r *js.Runtime, l *goutil.Lib, imports ...dgramImport) error {
 	for _, q := range imports {
-		mod, err := builtin.Require(d.r, q.mod)
+		mod, err := builtin.Require(r, q.mod)
 		if err != nil {
 			return err
 		}
 		for _, k := range q.path {
-			if mod, err = d.l.Get(mod, k); err != nil {
+			if mod, err = l.Get(mod, k); err != nil {
 				return err
 			}
 		}

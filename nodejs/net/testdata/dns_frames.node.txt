@@ -1,0 +1,61 @@
+dns lookup:lookup/3:ewc lookupService:lookupService/3:ewc Resolver:Resolver/0:ewc getDefaultResultOrder:getDefaultResultOrder/0:ewc setDefaultResultOrder:setDefaultResultOrder/1:ewc setServers:defaultResolverSetServers/1:ewc ADDRCONFIG:number:ewc ALL:number:ewc V4MAPPED:number:ewc NODATA:string:ewc FORMERR:string:ewc SERVFAIL:string:ewc NOTFOUND:string:ewc NOTIMP:string:ewc REFUSED:string:ewc BADQUERY:string:ewc BADNAME:string:ewc BADFAMILY:string:ewc BADRESP:string:ewc CONNREFUSED:string:ewc TIMEOUT:string:ewc EOF:string:ewc FILE:string:ewc NOMEM:string:ewc DESTRUCTION:string:ewc BADSTR:string:ewc BADFLAGS:string:ewc NONAME:string:ewc BADHINTS:string:ewc NOTINITIALIZED:string:ewc LOADIPHLPAPI:string:ewc ADDRGETNETWORKPARAMS:string:ewc CANCELLED:string:ewc getServers:bound getServers/0:ewc resolve:bound resolve/3:ewc resolve4:bound queryA/2:ewc resolve6:bound queryAaaa/2:ewc resolveAny:bound queryAny/2:ewc resolveCaa:bound queryCaa/2:ewc resolveCname:bound queryCname/2:ewc resolveMx:bound queryMx/2:ewc resolveNaptr:bound queryNaptr/2:ewc resolveNs:bound queryNs/2:ewc resolvePtr:bound queryPtr/2:ewc resolveSoa:bound querySoa/2:ewc resolveSrv:bound querySrv/2:ewc resolveTlsa:bound queryTlsa/2:ewc resolveTxt:bound queryTxt/2:ewc reverse:bound getHostByAddr/2:ewc promises:get/0:ec
+Resolver length:number:c name:string:c prototype:{}: | constructor:Resolver/0:wc resolveAny:queryAny/2:ewc resolve4:queryA/2:ewc resolve6:queryAaaa/2:ewc resolveCaa:queryCaa/2:ewc resolveCname:queryCname/2:ewc resolveMx:queryMx/2:ewc resolveNs:queryNs/2:ewc resolveTlsa:queryTlsa/2:ewc resolveTxt:queryTxt/2:ewc resolveSrv:querySrv/2:ewc resolvePtr:queryPtr/2:ewc resolveNaptr:queryNaptr/2:ewc resolveSoa:querySoa/2:ewc reverse:getHostByAddr/2:ewc resolve:resolve/3:ewc
+ResolverBase ResolverBase length:number:c name:string:c prototype:{}: | constructor:ResolverBase/0:wc cancel:cancel/0:wc getServers:getServers/0:wc setServers:setServers/1:wc setLocalAddress:setLocalAddress/2:wc Symbol(dns:resolver:initializeHandle):[dns:resolver:initializeHandle]/2:wc Symbol(dns:resolver:setServers):[dns:resolver:setServers]/2:wc Symbol(dns:resolver:serialize):[dns:resolver:serialize]/0:wc Symbol(dns:resolver:deserialize):[dns:resolver:deserialize]/0:wc
+lookup symbols Symbol(customPromisifyArgs):["address","family"]: Symbol(customPromisifyArgs):["hostname","service"]:
+inspect Resolver { _handle: ChannelWrap {} } [Function: bound queryA]
+order verbatim
+lookup number TypeError ERR_INVALID_ARG_TYPE The "hostname" argument must be of type string. Received type number (1) | at Object.lookup (node:dns:151:5)
+lookup no callback TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received undefined | at Object.lookup (node:dns:166:5)
+lookup string options TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object or integer. Received type string ('y') | at Object.lookup (node:dns:164:11)
+lookup string options 2 TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received type string ('y') | at Object.lookup (node:dns:163:5)
+lookup family 5 TypeError ERR_INVALID_ARG_VALUE The argument 'family' must be one of: 0, 4, 6. Received 5 | at Object.lookup (node:dns:160:5)
+lookup family object TypeError ERR_INVALID_ARG_VALUE The property 'options.family' must be one of: 0, 4, 6. Received 'IPv7' | at Object.lookup (node:dns:182:11)
+lookup hints TypeError ERR_INVALID_ARG_TYPE The "options.hints" property must be of type number. Received type string ('a') | at Object.lookup (node:dns:169:7)
+lookup bad hints TypeError ERR_INVALID_ARG_VALUE The argument 'hints' is invalid. Received 1048576 | at validateHints (node:internal/dns/utils:268:11) | at Object.lookup (node:dns:171:7)
+lookup all TypeError ERR_INVALID_ARG_TYPE The "options.all" property must be of type boolean. Received type number (1) | at Object.lookup (node:dns:188:7)
+lookup verbatim TypeError ERR_INVALID_ARG_TYPE The "options.verbatim" property must be of type boolean. Received type number (1) | at Object.lookup (node:dns:192:7)
+lookup order TypeError ERR_INVALID_ARG_VALUE The property 'options.order' must be one of: 'verbatim', 'ipv4first', 'ipv6first'. Received 'any' | at Object.lookup (node:dns:196:7)
+lookup getter Error undefined hints getter | at Object.lookup (node:dns:168:16)
+lookupService args TypeError ERR_MISSING_ARGS The "address", "port", and "callback" arguments must be specified | at Object.lookupService (node:dns:274:11)
+lookupService address TypeError ERR_INVALID_ARG_VALUE The argument 'address' is invalid. Received 'host' | at Object.lookupService (node:dns:277:11)
+lookupService port RangeError ERR_SOCKET_BAD_PORT Port should be >= 0 and < 65536. Received type number (70000). | at Object.lookupService (node:dns:279:3)
+lookupService callback TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received type number (1) | at Object.lookupService (node:dns:281:3)
+resolve rrtype TypeError ERR_INVALID_ARG_TYPE The "rrtype" argument must be of type string. Received type number (1) | at ResolverBase.resolve (node:internal/dns/callback_resolver:103:11)
+resolve unknown TypeError ERR_INVALID_ARG_VALUE The argument 'rrtype' is invalid. Received 'BOGUS' | at ResolverBase.resolve (node:internal/dns/callback_resolver:109:9)
+resolve4 name TypeError ERR_INVALID_ARG_TYPE The "name" argument must be of type string. Received type number (1) | at ResolverBase.queryA (node:internal/dns/callback_resolver:62:5)
+resolve4 callback TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received undefined | at ResolverBase.queryA (node:internal/dns/callback_resolver:63:5)
+Resolver timeout TypeError ERR_INVALID_ARG_TYPE The "options.timeout" property must be of type number. Received type string ('x') | at validateTimeout (node:internal/dns/utils:48:3) | at new ResolverBase (node:internal/dns/utils:68:21) | at new Resolver (node:internal/dns/utils:297:3)
+Resolver tries RangeError ERR_OUT_OF_RANGE The value of "options.tries" is out of range. It must be >= 1 && <= 2147483647. Received 0 | at validateTries (node:internal/dns/utils:54:3) | at new ResolverBase (node:internal/dns/utils:69:19) | at new Resolver (node:internal/dns/utils:297:3)
+Resolver call TypeError undefined Class constructor Resolver cannot be invoked without 'new' | 
+setServers array TypeError ERR_INVALID_ARG_TYPE The "servers" argument must be an instance of Array. Received type string ('1.2.3.4') | at Resolver.setServers (node:internal/dns/utils:98:5) | at Object.defaultResolverSetServers [as setServers] (node:dns:312:12)
+setServers element TypeError ERR_INVALID_ARG_TYPE The "servers[1]" argument must be of type string. Received type number (5) | at node:internal/dns/utils:105:7 | at Resolver.setServers (node:internal/dns/utils:104:5) | at Object.defaultResolverSetServers [as setServers] (node:dns:312:12)
+setServers address TypeError ERR_INVALID_IP_ADDRESS Invalid IP address: nope | at node:internal/dns/utils:139:13 | at Resolver.setServers (node:internal/dns/utils:104:5) | at Object.defaultResolverSetServers [as setServers] (node:dns:312:12)
+setLocalAddress TypeError ERR_INVALID_ARG_TYPE The "ipv4" argument must be of type string. Received type number (1) | at Resolver.setLocalAddress (node:internal/dns/utils:167:5)
+setLocalAddress v6 TypeError ERR_INVALID_ARG_TYPE The "ipv6" argument must be of type string. Received type number (1) | at Resolver.setLocalAddress (node:internal/dns/utils:170:7)
+setDefaultResultOrder TypeError ERR_INVALID_ARG_VALUE The argument 'dnsOrder' must be one of: 'verbatim', 'ipv4first', 'ipv6first'. Received 'any' | at Object.setDefaultResultOrder (node:internal/dns/utils:286:3)
+promises lookup TypeError ERR_INVALID_ARG_TYPE The "hostname" argument must be of type string. Received type number (1) | at Object.lookup (node:internal/dns/promises:204:5)
+promises lookup options TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object or integer. Received type string ('y') | at Object.lookup (node:internal/dns/promises:211:11)
+promises lookupService TypeError ERR_MISSING_ARGS The "address" and "port" arguments must be specified | at Object.lookupService (node:internal/dns/promises:281:11)
+promises resolve TypeError ERR_INVALID_ARG_TYPE The "rrtype" argument must be of type string. Received type number (1) | at ResolverBase.resolve (node:internal/dns/promises:352:5)
+promises resolve unknown TypeError ERR_INVALID_ARG_VALUE The argument 'rrtype' is invalid. Received 'BOGUS' | at ResolverBase.resolve (node:internal/dns/promises:357:13)
+promises resolve4 TypeError ERR_INVALID_ARG_TYPE The "name" argument must be of type string. Received type number (1) | at ResolverBase.queryA (node:internal/dns/promises:338:5)
+servers 1.2.3.4 [::1]:5353 5.6.7.8 fe80::1 9.9.9.9:1000 ::2
+numeric return {} sync 0
+warning DEP0118 The provided hostname "" is not a valid hostname, and is supported in the dns module solely for compatibility. at emitInvalidHostnameWarning (node:internal/dns/utils:275:13) | at Object.lookup (node:dns:202:5)
+numeric v4 null 127.0.0.1 4 ; all null [{"address":"::1","family":6}] ; v6 as 4 null ::1 6 ; empty all null [] ; empty null null 6
+localhost null true string at GetAddrInfoReqWrap.onlookupall [as oncomplete] (node:dns:134:8)
+localhost this false GetAddrInfoReqWrap callback,family,hostname,oncomplete
+perf dns lookup hostname,family,hints,verbatim,order,addresses
+lookupService null string string at GetNameInfoReqWrap.onlookupservice [as oncomplete] (node:dns:265:8)
+silent servers 1
+query req QueryReqWrap bindingName,callback,hostname,oncomplete,ttl queryA true
+timeout ETIMEOUT queryA example.test queryA ETIMEOUT example.test undefined at QueryReqWrap.onresolve [as oncomplete] (node:internal/dns/callback_resolver:45:19)
+timeout cb at QueryReqWrap.onresolve [as oncomplete] (node:internal/dns/callback_resolver:45:10)
+cancel ECANCELLED queryTxt ECANCELLED a.test at QueryReqWrap.onresolve [as oncomplete] (node:internal/dns/callback_resolver:45:19)
+promise timeout ETIMEOUT queryMx at QueryReqWrap.onresolve [as oncomplete] (node:internal/dns/promises:294:17)
+promise timeout reaction 
+rebound true true bound queryA true
+order set ipv4first ipv4first
+promise lookup [{"address":"::1","family":6}]
+promise empty {"address":null,"family":4}
+promise lookupService hostname,service

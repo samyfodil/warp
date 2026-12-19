@@ -97,6 +97,10 @@ func TestPipe(t *testing.T) {
 // SERVFAIL, a timeout, a truncated answer retried over TCP, cancel, and numeric lookups.
 func TestDNS(t *testing.T) { nodetest.Check(t, "testdata/dns.js", nil) }
 
+// dns and dns/promises' shapes, validation errors and the frames they show, numeric and localhost
+// lookups, a resolver whose server never answers, setServers' formats and the 'dns' perf entries.
+func TestDNSFrames(t *testing.T) { nodetest.Check(t, "testdata/dns_frames.js", nil) }
+
 // net.SocketAddress and net.BlockList over internalBinding('block_list'): parsing and printing
 // addresses, the rules across IPv4 and IPv6, clones sharing a list's rules, a refused connect.
 func TestBlockList(t *testing.T) { nodetest.Check(t, "testdata/blocklist.js", nil) }

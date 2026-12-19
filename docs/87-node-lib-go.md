@@ -515,6 +515,17 @@ of Next and the plain server on .12, 3 rounds)
   node 89.8); 1M worker.postMessage calls take 4.5 s (node's JS: 3.6 s, node 2 s): the method is
   four Go API operations at about 200 ns each where JIT code's inline caches take a few, so the
   Go API's per-operation cost is what the program owes next.
+  (s) dns, dns/promises and internal/dns/{utils,callback_resolver,promises} (12-19): ResolverBase
+  and the two Resolver classes (their symbol-keyed methods, the queries each a declaration named
+  after its binding query), lookup and lookupService with their perf entries and DEP0118,
+  setServers' address forms (utils' IPv6RE and addrSplitRE as Go string tests), the default
+  resolver's bound methods, the lazy dns.promises, and promises' executors, in node's frames: a
+  request's completion is named by its receiver and key ("GetAddrInfoReqWrap.onlookupall [as
+  oncomplete]"), a bound query by the default resolver's class ("ResolverBase.queryA"). isIP of a
+  string is Go; anything else calls internal/net's. warp's bootstrap now runs initializeDns, as
+  node's prepareExecution does (the default result order was undefined), on the main thread and in
+  workers. A FunctionTemplate's function may carry no data, V8's default, which the declarations
+  take.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
