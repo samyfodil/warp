@@ -604,6 +604,27 @@ of Next and the plain server on .12, 3 rounds)
   cache, and createContext skips its option reads when there are none. On .12, gb94 to gb95: isContext
   0.60 to 0.46 µs, createContext(ctx) 0.86 to 0.53 µs, vm.runInThisContext 28 to 25 µs,
   vm.runInContext 52 to 50 µs; Next, 400 serial requests, 6 runs each, 15.57 s both.
+  (z) source maps (12-19): internal/source_map/source_map (SourceMap), source_map_cache,
+  source_map_cache_map and prepare_stack_trace, each in node's frames at node's positions (1,169
+  lines of JS deleted). The runtime reads V8's magic comments: `//# sourceURL=` names a script in
+  its frames, its eval origins and a fatal report's header, and `//# sourceMappingURL=` is the
+  sourceMapURL of a Script, a module and a function, which vm and ModuleWrap now take from the
+  compiled script. Node's ModifyCodeGenerationFromStrings callback hands eval'd and Function source
+  to the cache while source maps are on, and allows what the context's codeGeneration.strings
+  allows; a context keeps the engine's flag while they are off, so the callback costs nothing then
+  (an allowed callback result without a source now compiles the original string, as V8's does). A
+  fatal exception from a script with a map reports the original source's line. The cache map holds
+  its entries through weak references to their module instances. Fixtures source_url,
+  codegen_strings, source_map_frames, cache_frames, cache_map, prepare_frames and the exit cases
+  header_source_map(_file) (node-recorded, both tiers, Linux and Windows). On .12, gb95 to gb96:
+  Next, 400 serial requests, 6 runs each, 15.50 s and 15.43 s; vm.runInThisContext 28 to 24 µs and
+  new Script 16 to 15 µs (the sourceMappingURL comes from the parser, not a scan of the source);
+  with source maps on, a mapped Error.stack 401 to 382 µs (node 118), findSourceMap 28 to 25 µs
+  (node 6.4), eval 12 to 20 µs and new Function 61 to 74 µs (node 3.4 and 7.5): the JS never had
+  the callback, so eval'd code's maps were never cached. Of the callback's cost, the read of
+  process.env.NODE_V8_COVERAGE that node makes per call (through the env interceptor) is most; the
+  per-op cost program owns it. Direct eval itself is 13 µs with source maps off (node 0.6), much of
+  it the eval origin's stack walk: a lever of its own.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
