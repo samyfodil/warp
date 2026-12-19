@@ -1,0 +1,83 @@
+SocketAddress 0 length,name,prototype,isSocketAddress,parse constructor:SocketAddress/0:false:true address:get address/0:false:undefined port:get port/0:false:undefined family:get family/0:false:undefined flowlabel:get flowlabel/0:false:undefined toJSON:toJSON/0:false:true Symbol(nodejs.util.inspect.custom):[nodejs.util.inspect.custom]/2:false:true Symbol(messaging_clone_symbol):[messaging_clone_symbol]/0:false:true Symbol(messaging_deserialize_symbol):[messaging_deserialize_symbol]/1:false:true
+BlockList 0 length,name,prototype,isBlockList constructor:BlockList/0:false:true addAddress:addAddress/1:false:true addRange:addRange/2:false:true addSubnet:addSubnet/2:false:true check:check/1:false:true rules:get rules/0:false:undefined Symbol(nodejs.util.inspect.custom):[nodejs.util.inspect.custom]/2:false:true Symbol(messaging_clone_symbol):[messaging_clone_symbol]/0:false:true Symbol(messaging_deserialize_symbol):[messaging_deserialize_symbol]/1:false:true
+isSocketAddress 1 undefined
+parse 1 undefined
+isBlockList 1 undefined
+call TypeError undefined Class constructor SocketAddress cannot be invoked without 'new' | 
+call bl TypeError undefined Class constructor BlockList cannot be invoked without 'new' | 
+reads {"family":"ipv6","address":"::1","port":1,"flowlabel":2} ok ::1
+family,address,port,flowlabel
+reads {} ok 127.0.0.1
+family,address,port,flowlabel
+reads {"family":"x"} TypeError ERR_INVALID_ARG_VALUE The property 'options.family' is invalid. Received 'x' | at new SocketAddress (node:internal/socketaddress:72:15)
+family,address,port,flowlabel,family
+reads {"family":"IPV4","port":"x"} RangeError ERR_SOCKET_BAD_PORT options.port should be >= 0 and < 65536. Received type string ('x'). | at new SocketAddress (node:internal/socketaddress:76:5)
+family,address,port,flowlabel
+family object ok ipv6
+family lower throws Error undefined lower | at new SocketAddress (node:internal/socketaddress:63:23)
+family lower 1 TypeError ERR_INVALID_ARG_VALUE The property 'options.family' is invalid. Received { toLowerCase: 1 } | at new SocketAddress (node:internal/socketaddress:72:15)
+family null TypeError ERR_INVALID_ARG_VALUE The property 'options.family' is invalid. Received null | at new SocketAddress (node:internal/socketaddress:72:15)
+options null TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received null | at new SocketAddress (node:internal/socketaddress:53:5)
+options fn TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received function  | at new SocketAddress (node:internal/socketaddress:53:5)
+options array TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received an instance of Array | at new SocketAddress (node:internal/socketaddress:53:5)
+address num TypeError ERR_INVALID_ARG_TYPE The "options.address" property must be of type string. Received type number (1) | at new SocketAddress (node:internal/socketaddress:75:5)
+port str ok 80
+port float RangeError ERR_SOCKET_BAD_PORT options.port should be >= 0 and < 65536. Received type number (1.5). | at new SocketAddress (node:internal/socketaddress:76:5)
+flowlabel big RangeError ERR_OUT_OF_RANGE The value of "options.flowlabel" is out of range. It must be >= 0 && <= 4294967295. Received 4294967296 | at new SocketAddress (node:internal/socketaddress:77:5)
+flowlabel str TypeError ERR_INVALID_ARG_TYPE The "options.flowlabel" property must be of type number. Received type string ('1') | at new SocketAddress (node:internal/socketaddress:77:5)
+bad address Error ERR_INVALID_ADDRESS Invalid socket address | at new SocketAddress (node:internal/socketaddress:79:21)
+bad address6 Error ERR_INVALID_ADDRESS Invalid socket address | at new SocketAddress (node:internal/socketaddress:79:21)
+address of {} TypeError undefined Cannot read properties of undefined (reading 'address') | at get address (node:internal/socketaddress:89:26)
+port of {} TypeError undefined Cannot read properties of undefined (reading 'port') | at get port (node:internal/socketaddress:93:26)
+family of {} TypeError undefined Cannot read properties of undefined (reading 'family') | at get family (node:internal/socketaddress:97:26)
+flowlabel of {} TypeError undefined Cannot read properties of undefined (reading 'flowlabel') | at get flowlabel (node:internal/socketaddress:102:26)
+rules of {} TypeError undefined Cannot read properties of undefined (reading 'getRules') | at get rules (node:internal/blocklist:143:26)
+toJSON of {} ok [object Object]
+parse 1 TypeError ERR_INVALID_ARG_TYPE The "input" argument must be of type string. Received type number (1) | at SocketAddress.parse (node:internal/socketaddress:151:5)
+parse ok {"address":"::1","port":5,"family":"ipv6","flowlabel":0}
+SocketAddress [Object] { a: { b: [SocketAddress] } } [
+  SocketAddress { address: '1.2.3.4', port: 5, family: 'ipv4', flowlabel: 0 }
+]
+{ a: [Object] }
+BlockList [Object] { a: [BlockList] } BlockList { rules: [ 'Address: IPv4 1.2.3.4' ] }
+parse replaced ok {"address":"::2","port":7,"family":"ipv6","flowlabel":0}
+parse replaced bad ok undefined
+parse throwing ok undefined
+addAddress 1 TypeError ERR_INVALID_ARG_TYPE The "address" argument must be of type string. Received type number (1) | at BlockList.addAddress (node:internal/blocklist:71:7)
+addAddress family 4 TypeError ERR_INVALID_ARG_TYPE The "family" argument must be of type string. Received type number (4) | at BlockList.addAddress (node:internal/blocklist:72:7)
+addAddress bad Error ERR_INVALID_ADDRESS Invalid socket address | at new SocketAddress (node:internal/socketaddress:79:21) | at BlockList.addAddress (node:internal/blocklist:73:17)
+addRange start TypeError ERR_INVALID_ARG_TYPE The "start" argument must be of type string. Received type number (1) | at BlockList.addRange (node:internal/blocklist:83:7)
+addRange end TypeError ERR_INVALID_ARG_TYPE The "end" argument must be of type string. Received type number (1) | at BlockList.addRange (node:internal/blocklist:91:7)
+addRange family TypeError ERR_INVALID_ARG_TYPE The "family" argument must be of type string. Received type number (6) | at BlockList.addRange (node:internal/blocklist:84:7)
+addRange reversed TypeError ERR_INVALID_ARG_VALUE The argument 'start' must come before end. Received SocketAddress { address: '1.1.1.2', port: 0, family: 'ipv4', flowlabel: 0 } | at BlockList.addRange (node:internal/blocklist:102:13)
+addSubnet str TypeError ERR_INVALID_ARG_TYPE The "prefix" argument must be of type number. Received type string ('8') | at BlockList.addSubnet (node:internal/blocklist:116:9)
+addSubnet6 RangeError ERR_OUT_OF_RANGE The value of "prefix" is out of range. It must be >= 0 && <= 128. Received 200 | at BlockList.addSubnet (node:internal/blocklist:119:9)
+addSubnet bad Error ERR_INVALID_ADDRESS Invalid socket address | at new SocketAddress (node:internal/socketaddress:79:21) | at BlockList.addSubnet (node:internal/blocklist:109:17)
+check 1 TypeError ERR_INVALID_ARG_TYPE The "address" argument must be of type string. Received type number (1) | at BlockList.check (node:internal/blocklist:127:7)
+check family 1 TypeError ERR_INVALID_ARG_TYPE The "family" argument must be of type string. Received type number (1) | at BlockList.check (node:internal/blocklist:128:7)
+check bad ok false
+check {} TypeError undefined Cannot read properties of undefined (reading 'check') | at Object.check (node:internal/blocklist:139:34)
+addAddress {} TypeError undefined Cannot read properties of undefined (reading 'addAddress') | at Object.addAddress (node:internal/blocklist:78:19)
+addSubnet {} TypeError undefined Cannot read properties of undefined (reading 'addSubnet') | at Object.addSubnet (node:internal/blocklist:122:19)
+subnet family ok Subnet: IPv4 10.0.0.0/20
+subnet other family ok Subnet: IPv4 10.0.0.0/8
+isSocketAddress proxy ok true
+isBlockList proxy ok true
+symbols Symbol(kHandle),Symbol(kDetail) Symbol(kHandle)
+patched detail ok {"address":"10.0.0.6","port":0,"family":2,"flowlabel":0,"extra":"patched"}
+accessor port 42 10.0.0.5
+deleted address undefined
+throwing family Error undefined fam | at get family (node:internal/socketaddress:97:26)
+sub true 10.9.9.9 true false true
+patched isSocketAddress TypeError ERR_INVALID_ARG_TYPE The "address" argument must be of type string. Received an instance of Sub | at BlockList.check (node:internal/blocklist:127:7)
+patched check ok true
+check after restore ok false
+isSocketAddress fake ok true
+isBlockList fake ok true
+family dotted I TypeError ERR_INVALID_ARG_VALUE The property 'options.family' is invalid. Received 'İpv4' | at new SocketAddress (node:internal/socketaddress:72:15)
+family upper ok ::
+patched toLowerCase ok ipv6
+options accessor ok 10.1.1.1
+options inherited ok 4
+check throwing proxy Error undefined trap | at SocketAddress.isSocketAddress (node:internal/socketaddress:47:19) | at BlockList.check (node:internal/blocklist:126:24)
+isBlockList throwing proxy Error undefined trap | at BlockList.isBlockList (node:internal/blocklist:52:19)
