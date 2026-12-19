@@ -39,7 +39,7 @@ func (*gcProfiler) LibObject() {}
 
 func gcProfilerClass(r *js.Runtime) (js.Value, error) {
 	ctor, err := r.NewAPIConstructor("GCProfiler", func(call js.FunctionCall) (js.Value, error) {
-		return js.Value{}, r.SetHostData(call.This, &gcProfiler{r: r, first: true})
+		return js.Value{}, r.SetHostData(call.This, newGCProfiler(r))
 	})
 	if err != nil {
 		return js.Value{}, err
@@ -62,28 +62,45 @@ func gcProfilerClass(r *js.Runtime) (js.Value, error) {
 		}
 	}
 	if err := goutil.SetFunc(r, proto, "start", method(func(p *gcProfiler) (js.Value, error) {
-		if p.state != 0 {
-			return js.Value{}, nil
-		}
-		p.out.WriteString(`{"version":1,"startTime":` + strconv.FormatInt(time.Now().UnixMilli(), 10) + `,"statistics":[`)
-		p.remove = r.AddGCCallback(p.observe)
-		p.state = 1
+		p.start()
 		return js.Value{}, nil
 	})); err != nil {
 		return js.Value{}, err
 	}
 	if err := goutil.SetFunc(r, proto, "stop", method(func(p *gcProfiler) (js.Value, error) {
-		if p.state != 1 {
+		data, ok := p.stop()
+		if !ok {
 			return js.Value{}, nil
 		}
-		p.remove()
-		p.out.WriteString(`],"endTime":` + strconv.FormatInt(time.Now().UnixMilli(), 10) + `}`)
-		p.state = 2
-		return r.ToValue(p.out.String())
+		return r.ToValue(data)
 	})); err != nil {
 		return js.Value{}, err
 	}
 	return ctor, goutil.ConstructorLast(proto, ctor)
+}
+
+func newGCProfiler(r *js.Runtime) *gcProfiler { return &gcProfiler{r: r, first: true} }
+
+// start records the collections from now on, once.
+func (p *gcProfiler) start() {
+	if p.state != 0 {
+		return
+	}
+	p.out.WriteString(`{"version":1,"startTime":` + strconv.FormatInt(time.Now().UnixMilli(), 10) + `,"statistics":[`)
+	p.remove = p.r.AddGCCallback(p.observe)
+	p.state = 1
+}
+
+// stop ends the record and is its JSON; ok is false unless the profiler was started and not yet
+// stopped.
+func (p *gcProfiler) stop() (data string, ok bool) {
+	if p.state != 1 {
+		return "", false
+	}
+	p.remove()
+	p.out.WriteString(`],"endTime":` + strconv.FormatInt(time.Now().UnixMilli(), 10) + `}`)
+	p.state = 2
+	return p.out.String(), true
 }
 
 func (p *gcProfiler) observe(start bool, typ js.GCType) {

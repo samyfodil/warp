@@ -29,40 +29,45 @@ func heapUtilsBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	// triggerHeapSnapshot writes a snapshot to filename, or to a diagnostic file name in the working
-	// directory, and returns the name.
 	err = goutil.SetFunc(r, o, "triggerHeapSnapshot", func(call js.FunctionCall) (js.Value, error) {
-		name := call.Argument(0)
-		path := ""
-		if name.IsUndefined() {
-			path = diagnosticFilename(r, "Heap", "heapsnapshot")
-		} else {
-			path = name.String()
-		}
-		if err := writeSnapshotFile(r, path, numericValues(r, call.Argument(1))); err != nil {
-			return js.Value{}, err
-		}
-		if name.IsUndefined() {
-			return r.ToValue(path)
-		}
-		return name, nil
+		return triggerHeapSnapshot(r, call.Argument(0), numericValues(r, call.Argument(1)))
 	})
 	if err != nil {
 		return js.Value{}, err
 	}
-	proto, err := snapshotPrototype(r)
-	if err != nil {
-		return js.Value{}, err
-	}
-	// createHeapSnapshotStream takes a snapshot now; the stream's readStart hands it over.
 	err = goutil.SetFunc(r, o, "createHeapSnapshotStream", func(call js.FunctionCall) (js.Value, error) {
-		data, err := HeapSnapshot(r, numericValues(r, call.Argument(0)))
-		if err != nil {
-			return js.Value{}, nerrors.Throw(r.NewError("Error", err.Error()))
-		}
-		return newSnapshotStream(r, proto, data)
+		return createHeapSnapshotStream(r, numericValues(r, call.Argument(0)))
 	})
 	return o, err
+}
+
+// createHeapSnapshotStream takes a snapshot now, and is the handle whose readStart hands it over.
+func createHeapSnapshotStream(r *js.Runtime, numbers bool) (js.Value, error) {
+	data, err := HeapSnapshot(r, numbers)
+	if err != nil {
+		return js.Value{}, nerrors.Throw(r.NewError("Error", err.Error()))
+	}
+	return NewHeapSnapshotStream(r, data)
+}
+
+// triggerHeapSnapshot writes a snapshot to name, a path as a string or its bytes, or to a diagnostic
+// file name in the working directory when name is undefined, and returns the name.
+func triggerHeapSnapshot(r *js.Runtime, name js.Value, numbers bool) (js.Value, error) {
+	var path string
+	if name.IsUndefined() {
+		path = diagnosticFilename(r, "Heap", "heapsnapshot")
+	} else if b, ok := r.Bytes(name); ok {
+		path = string(b)
+	} else {
+		path = name.String()
+	}
+	if err := writeSnapshotFile(r, path, numbers); err != nil {
+		return js.Value{}, err
+	}
+	if name.IsUndefined() {
+		return r.ToValue(path)
+	}
+	return name, nil
 }
 
 // HeapSnapshot is a snapshot of r's heap in V8's .heapsnapshot format.

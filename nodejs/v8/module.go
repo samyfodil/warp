@@ -1,10 +1,10 @@
-// Package v8 is node's v8 module (lib/v8.js, node's own) over this engine: the heap statistics,
-// spaces and code statistics the engine reports, its heap snapshots in V8's format, a GC profiler
-// on its collections, and V8's serializer (internalBinding('serdes')).
+// Package v8 is node's v8 module over this engine: the heap statistics, spaces and code statistics
+// the engine reports, its heap snapshots in V8's format, a GC profiler on its collections, and V8's
+// serializer (internalBinding('serdes')). lib/v8.js, internal/heap_utils and
+// internal/v8/startup_snapshot are in Go (v8mod.go, heaputilsmod.go, startupsnapshot.go).
 package v8
 
 import (
-	"embed"
 	"encoding/binary"
 	"hash/fnv"
 	"math"
@@ -16,11 +16,7 @@ import (
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 )
 
-//go:embed all:lib
-var lib embed.FS
-
 func init() {
-	builtin.RegisterFS(lib, "lib")
 	builtin.CoreModule("v8", "v8")
 	builtin.RegisterBinding("v8", v8Binding)
 	builtin.RegisterBinding("heap_utils", heapUtilsBinding)
@@ -95,22 +91,11 @@ func v8Binding(r *js.Runtime) (js.Value, error) {
 			return r.ToValue(h.Sum32())
 		},
 		"setFlagsFromString": func(call js.FunctionCall) (js.Value, error) {
-			if msg := parseV8Flags(call.Argument(0).String()); msg != "" {
-				if d, err := nodehost.Of(r).Get(2); err == nil {
-					d.File.Write([]byte(msg))
-				}
-			}
+			setFlags(r, call.Argument(0).String())
 			return js.Value{}, nil
 		},
-		// isStringOneByteRepresentation: whether every code unit fits a byte, the representation V8
-		// keeps such a string in.
 		"isStringOneByteRepresentation": func(call js.FunctionCall) (js.Value, error) {
-			for _, c := range call.Argument(0).String() {
-				if c > 0xFF {
-					return r.ToValue(false)
-				}
-			}
-			return r.ToValue(true)
+			return r.Bool(oneByte(call.Argument(0).String())), nil
 		},
 		"updateHeapStatisticsBuffer": func(call js.FunctionCall) (js.Value, error) {
 			fill("heapStatisticsBuffer", statistics(r))
@@ -142,13 +127,8 @@ func v8Binding(r *js.Runtime) (js.Value, error) {
 			nearHeapLimit(r, int(n))
 			return js.Value{}, nil
 		},
-		// getCppHeapStatistics: this engine keeps no C++ heap, so cppgc's statistics are of an
-		// empty one.
 		"getCppHeapStatistics": func(call js.FunctionCall) (js.Value, error) {
-			return nullProto(r, map[string]any{
-				"committed_size_bytes": 0, "resident_size_bytes": 0, "used_size_bytes": 0,
-				"space_statistics": []any{}, "type_names": []any{},
-			}, []string{"committed_size_bytes", "resident_size_bytes", "used_size_bytes", "space_statistics", "type_names"})
+			return cppHeapStatistics(r)
 		},
 	}
 	// node_v8.cc's order.
@@ -211,6 +191,35 @@ func v8Binding(r *js.Runtime) (js.Value, error) {
 	return o, o.DefineDataProperty("detailLevel", detail, false, true, false)
 }
 
+// setFlags is V8::SetFlagsFromString: the flags the engine takes, and a warning on stderr for the
+// others.
+func setFlags(r *js.Runtime, flags string) {
+	if msg := parseV8Flags(flags); msg != "" {
+		if d, err := nodehost.Of(r).Get(2); err == nil {
+			d.File.Write([]byte(msg))
+		}
+	}
+}
+
+// oneByte is whether every code unit of s fits a byte, the representation V8 keeps such a string in.
+func oneByte(s string) bool {
+	for _, c := range s {
+		if c > 0xFF {
+			return false
+		}
+	}
+	return true
+}
+
+// cppHeapStatistics is cppgc's statistics: this engine keeps no C++ heap, so they are an empty
+// one's.
+func cppHeapStatistics(r *js.Runtime) (js.Value, error) {
+	return nullProto(r, map[string]any{
+		"committed_size_bytes": 0, "resident_size_bytes": 0, "used_size_bytes": 0,
+		"space_statistics": []any{}, "type_names": []any{},
+	}, []string{"committed_size_bytes", "resident_size_bytes", "used_size_bytes", "space_statistics", "type_names"})
+}
+
 // nullProto is an object of null prototype with fields in order, as node builds the objects its
 // C++ hands back.
 func nullProto(r *js.Runtime, fields map[string]any, order []string) (js.Value, error) {
@@ -239,15 +248,19 @@ func internalOnlyBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	err = goutil.SetFunc(r, o, "queryObjects", func(call js.FunctionCall) (js.Value, error) {
-		proto := call.Argument(0)
-		if !proto.IsObject() {
-			return r.NewArray()
-		}
-		found, err := r.QueryObjects(proto)
-		if err != nil {
-			return js.Value{}, nerrors.Throw(r.NewError("Error", err.Error()))
-		}
-		return r.NewArray(found...)
+		return queryObjects(r, call.Argument(0))
 	})
 	return o, err
+}
+
+// queryObjects is an array of the live objects whose prototype chain holds proto.
+func queryObjects(r *js.Runtime, proto js.Value) (js.Value, error) {
+	if !proto.IsObject() {
+		return r.NewArray()
+	}
+	found, err := r.QueryObjects(proto)
+	if err != nil {
+		return js.Value{}, nerrors.Throw(r.NewError("Error", err.Error()))
+	}
+	return r.NewArray(found...)
 }
