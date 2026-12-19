@@ -35,6 +35,12 @@ type Invocation struct {
 	// line as node does (warp's node subcommand): a child process started on process.execPath, as
 	// fork starts one, gets them before its own. None for an ExecPath that is node.
 	NodeArgs []string
+	// ExecArgv is process.execArgv: none for warp's own command line, which takes none of node's
+	// flags; a worker's, the execArgv its options gave.
+	ExecArgv []string
+	// Worker is a worker thread's process: it is not the main thread and does not own the process
+	// state (bootstrap/switches/is_not_main_thread.js and does_not_own_process_state.js).
+	Worker bool
 }
 
 type invocationKey struct{}
@@ -48,6 +54,9 @@ func NodeCommand(r *js.Runtime) (execPath string, args []string) {
 	inv := invocationOf(r, r.Host())
 	return inv.ExecPath, inv.NodeArgs
 }
+
+// InvocationOf is how r's program was started (WithInvocation, the host's for an empty field).
+func InvocationOf(r *js.Runtime) Invocation { return invocationOf(r, r.Host()) }
 
 func invocationOf(r *js.Runtime, h *hostos.Host) Invocation {
 	inv, _ := r.Data(invocationKey{}).(Invocation)
@@ -290,8 +299,13 @@ func (p *proc) build() error {
 		getBuiltin, b.err = modules.GetBuiltinModule(r)
 		b.set("getBuiltinModule", getBuiltin)
 	}
-	p.mainThread(b)
-	p.ownProcessState(b)
+	if p.inv.Worker {
+		p.notMainThread(b)
+		p.notOwnProcessState(b)
+	} else {
+		p.mainThread(b)
+		p.ownProcessState(b)
+	}
 	if b.err != nil {
 		return b.err
 	}
@@ -743,7 +757,11 @@ func (p *proc) patchProcessObject(b *builder) {
 		argv = append([]string{p.inv.ExecPath}, argv[1:]...)
 	}
 	b.set("argv", argv)
-	b.set("execArgv", []string{}) // warp takes none of node's flags
+	execArgv := p.inv.ExecArgv
+	if execArgv == nil {
+		execArgv = []string{}
+	}
+	b.set("execArgv", execArgv)
 	b.data("pid", p.h.Proc.Getpid(), false, true, true)
 	if b.err == nil {
 		b.err = p.o.SetNativeDataProperty("ppid", func() (js.Value, error) { return r.ToValue(p.h.Proc.Getppid()) }, nil, true)
