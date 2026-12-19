@@ -5,6 +5,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	_ "github.com/samyfodil/warp/nodejs/child_process" // cluster requires it
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
 	_ "github.com/samyfodil/warp/nodejs/net"
 )
@@ -100,6 +101,20 @@ func TestDNS(t *testing.T) { nodetest.Check(t, "testdata/dns.js", nil) }
 // dns and dns/promises' shapes, validation errors and the frames they show, numeric and localhost
 // lookups, a resolver whose server never answers, setServers' formats and the 'dns' perf entries.
 func TestDNSFrames(t *testing.T) { nodetest.Check(t, "testdata/dns_frames.js", nil) }
+
+// internal/net, which node records with --expose-internals; here the test hands the module over.
+func TestInternalNet(t *testing.T) {
+	nodetest.Check(t, "testdata/inet_frames.js", func(vm *js.Runtime) error {
+		if err := vm.Set("TMP", t.TempDir()); err != nil {
+			return err
+		}
+		m, err := builtin.Require(vm, "internal/net")
+		if err != nil {
+			return err
+		}
+		return vm.Set("InternalNet", m)
+	})
+}
 
 // net.SocketAddress and net.BlockList over internalBinding('block_list'): parsing and printing
 // addresses, the rules across IPv4 and IPv6, clones sharing a list's rules, a refused connect.

@@ -1,34 +1,16 @@
 package net
 
 import (
-	"regexp"
 	"strconv"
 	"strings"
 )
-
-// internal/net's IPv6Reg, which isIPv6 tests: eight groups of hex digits, or fewer around one "::",
-// the last two of them an IPv4 address in the forms that allow one, then an optional "%zone".
-var ipv6Reg = func() *regexp.Regexp {
-	const seg = `(?:[0-9a-fA-F]{1,4})`
-	const v4 = `(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])`
-	return regexp.MustCompile(`^(?:` +
-		`(?:` + seg + `:){7}(?:` + seg + `|:)|` +
-		`(?:` + seg + `:){6}(?:` + v4 + `|:` + seg + `|:)|` +
-		`(?:` + seg + `:){5}(?::` + v4 + `|(?::` + seg + `){1,2}|:)|` +
-		`(?:` + seg + `:){4}(?:(?::` + seg + `){0,1}:` + v4 + `|(?::` + seg + `){1,3}|:)|` +
-		`(?:` + seg + `:){3}(?:(?::` + seg + `){0,2}:` + v4 + `|(?::` + seg + `){1,4}|:)|` +
-		`(?:` + seg + `:){2}(?:(?::` + seg + `){0,3}:` + v4 + `|(?::` + seg + `){1,5}|:)|` +
-		`(?:` + seg + `:){1}(?:(?::` + seg + `){0,4}:` + v4 + `|(?::` + seg + `){1,6}|:)|` +
-		`(?::(?:(?::` + seg + `){0,5}:` + v4 + `|(?::` + seg + `){1,7}|:))` +
-		`)(?:%[0-9a-zA-Z.:\-]{1,})?$`)
-}()
 
 // ipVersion is internal/net's isIP(s) of a string: 4, 6, or 0 when s is neither address.
 func ipVersion(s string) int {
 	if isIPv4(s) {
 		return 4
 	}
-	if strings.IndexByte(s, ':') >= 0 && ipv6Reg.MatchString(s) {
+	if isIPv6(s) {
 		return 6
 	}
 	return 0
@@ -53,6 +35,71 @@ func isIPv4(s string) bool {
 		s = s[i:]
 	}
 	return s == ""
+}
+
+// isIPv6 is internal/net's IPv6Reg test: groups of one to four hex digits split by colons, an IPv4
+// address standing for the last two, eight groups in all or, around a single "::", at most seven,
+// then an optional "%" and a zone of letters, digits, '-', '.' and ':'.
+func isIPv6(s string) bool {
+	if i := strings.IndexByte(s, '%'); i >= 0 {
+		zone := s[i+1:]
+		if zone == "" {
+			return false
+		}
+		for j := 0; j < len(zone); j++ {
+			if c := zone[j]; !isAlnum(c) && c != '-' && c != '.' && c != ':' {
+				return false
+			}
+		}
+		s = s[:i]
+	}
+	if i := strings.Index(s, "::"); i >= 0 {
+		head, ok := v6Groups(s[:i], false)
+		if !ok {
+			return false
+		}
+		tail, ok := v6Groups(s[i+2:], true)
+		return ok && head+tail <= 7
+	}
+	n, ok := v6Groups(s, true)
+	return ok && n == 8
+}
+
+// v6Groups counts the groups of s, hex groups split by colons, the last an IPv4 address of two
+// groups when v4 allows one; none for "".
+func v6Groups(s string, v4 bool) (int, bool) {
+	if s == "" {
+		return 0, true
+	}
+	for n := 0; ; n++ {
+		i := strings.IndexByte(s, ':')
+		if i < 0 {
+			if v4 && isIPv4(s) {
+				return n + 2, true
+			}
+			return n + 1, isHexGroup(s)
+		}
+		if !isHexGroup(s[:i]) {
+			return 0, false
+		}
+		s = s[i+1:]
+	}
+}
+
+func isHexGroup(s string) bool {
+	if len(s) == 0 || len(s) > 4 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; !('0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F') {
+			return false
+		}
+	}
+	return true
+}
+
+func isAlnum(c byte) bool {
+	return '0' <= c && c <= '9' || 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z'
 }
 
 // bracketed is internal/dns/utils' IPv6RE, /^\[([^[\]]*)\]/, matched against s: what the brackets

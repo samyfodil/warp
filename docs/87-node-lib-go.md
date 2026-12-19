@@ -526,6 +526,13 @@ of Next and the plain server on .12, 3 rounds)
   node's prepareExecution does (the default result order was undefined), on the main thread and in
   workers. A FunctionTemplate's function may carry no data, V8's default, which the declarations
   take.
+  (t) internal/net (12-19): isIP, isIPv4, isIPv6, makeSyncWrite's writer and isLoopback in node's
+  frames. isIPv4 and isIPv6 run node's RegExpPrototypeTest on node's regexps, whose sources and
+  identity a replaced RegExp.prototype.exec sees; a string is answered in Go instead while the regexp
+  is unmodified (Runtime.RegExpExecUnmodified, V8's RegExpUtils::IsUnmodifiedRegExp) and no JS has
+  held it, since that exec may recompile it. The IPv6 test is hand-written, checked against node's
+  regexp. dns' setServers runs utils' addrSplitRE the same way (RegExpReplaceUnmodified for its
+  replace) and calls isIP where node does: it had answered strings in Go even with exec replaced.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,

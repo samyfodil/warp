@@ -66,7 +66,11 @@ type dnsMod struct {
 
 	cares, queryWrap, addrWrap, nameWrap, getaddrinfo, getnameinfo       js.Value
 	orderVerbatim, orderIPv4First, orderIPv6First                        js.Value
-	isIP, dnsException, hasObserver, startPerf, stopPerf, process        js.Value
+	dnsException, hasObserver, startPerf, stopPerf, process              js.Value
+	symbolReplace, regExpExec, parseInt                                  js.Value
+	splitRE                                                              js.Value // utils' addrSplitRE
+	splitExposed                                                         bool     // JS may hold splitRE: its replace ran with exec or a flag getter replaced
+	inet                                                                 *inetMod
 	getOption, isBuildingSnapshot, addSerialize, addDeserialize          js.Value
 	bind, arrayMap, arrayForEach, promise, promisifyArgs                 js.Value
 	kSerialize, kDeserialize, kSnapshotStates, kInitialize, kSetServers  js.Value
@@ -109,6 +113,8 @@ func dnsOf(r *js.Runtime) (*dnsMod, error) {
 	}{
 		{&d.bind, "FunctionPrototypeBind"}, {&d.arrayMap, "ArrayPrototypeMap"},
 		{&d.arrayForEach, "ArrayPrototypeForEach"}, {&d.promise, "Promise"},
+		{&d.symbolReplace, "RegExpPrototypeSymbolReplace"}, {&d.regExpExec, "RegExpPrototypeExec"},
+		{&d.parseInt, "NumberParseInt"},
 	} {
 		v, err := p.Get(e.name)
 		if err := keepValue(e.dst, v, err); err != nil {
@@ -139,15 +145,7 @@ func dnsOf(r *js.Runtime) (*dnsMod, error) {
 // decl makes the function declaration name, of length length, running fn: new may call it and it
 // has a prototype, as a declaration's function does.
 func (d *dnsMod) decl(name string, length int, fn js.Func) (js.Value, error) {
-	t, err := d.r.NewConstructorTemplate(name, length, fn)
-	if err != nil {
-		return js.Value{}, err
-	}
-	f, err := t.New(js.Value{})
-	if err != nil {
-		return js.Value{}, err
-	}
-	return f.Keep(), nil
+	return declare(d.r, name, length, fn)
 }
 
 // symbols sets each dst to a new Symbol(description).
@@ -206,21 +204,9 @@ func present(x *goutil.Run, line, col int, options js.Value, key string) bool {
 	return !v.IsUndefined() && !v.IsNull()
 }
 
-// isIPAt is internal/net's isIP(v) at line:col: a string's answer at once, anything else's from
-// isIP, which converts it.
+// isIPAt is internal/net's isIP(v) at line:col.
 func (d *dnsMod) isIPAt(x *goutil.Run, line, col int, v js.Value) int {
-	if x.Err != nil {
-		return 0
-	}
-	if v.IsString() {
-		return ipVersion(v.String())
-	}
-	n := x.Call(line, col, d.isIP, js.Value{}, "isIP", v)
-	if x.Err != nil {
-		return 0
-	}
-	f, _ := n.ToNumber()
-	return int(f)
+	return d.inet.ipOf(x, line, col, v)
 }
 
 // orderOf is the binding's order constant for the result order dnsOrder.
@@ -258,13 +244,19 @@ func loadDNSUtils(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	if err := takeImports(r, d.l,
-		imp("internal/net", &d.isIP, "isIP"),
+		imp("internal/net", new(js.Value)),
 		imp("internal/options", &d.getOption, "getOptionValue"),
 		imp("internal/v8/startup_snapshot", &d.addSerialize, "namespace", "addSerializeCallback"),
 		imp("internal/v8/startup_snapshot", &d.addDeserialize, "namespace", "addDeserializeCallback"),
 		imp("internal/v8/startup_snapshot", &d.isBuildingSnapshot, "namespace", "isBuildingSnapshot"),
 		imp("process", &d.process),
 	); err != nil {
+		return err
+	}
+	if d.inet, err = inetOf(r); err != nil {
+		return err
+	}
+	if d.splitRE, err = newRegExp(r, `(^.+?)(?::(\d+))?$`); err != nil {
 		return err
 	}
 	if err := d.symbols(&d.kSerialize, "dns:resolver:serialize", &d.kDeserialize, "dns:resolver:deserialize",
@@ -525,39 +517,83 @@ func (d *dnsMod) addServer(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}
 		}
 		validateAt(d.r, x, 105, 7, util.ValidateString, serv, x.Text("servers["+name.String()+"]"))
-		if x.Err != nil {
-			return js.Value{}
-		}
-		s := serv.String()
-		if v := ipVersion(s); v != 0 {
+		if v := d.isIPAt(x, 106, 23, serv); v != 0 || x.Err != nil {
 			x.Push(109, 16, newSet, x.Array(x.Number(float64(v)), serv, x.Number(ianaDNSPort)))
 			return js.Value{}
 		}
-		if inner, ok := bracketed(s); ok {
-			if v := ipVersion(inner); v != 0 {
-				port := float64(ianaDNSPort)
-				if _, digits, ok := addrSplit(s); ok && digits != "" {
-					if n := parseDigits(digits); n != 0 {
-						port = n
-					}
-				}
-				x.Push(120, 18, newSet, x.Array(x.Number(float64(v)), x.Text(inner), x.Number(port)))
+		if inner, ok := bracketed(serv.String()); ok {
+			host := x.Text(inner)
+			if v := d.isIPAt(x, 115, 21, host); v != 0 || x.Err != nil {
+				port := d.bracketPort(x, serv)
+				x.Push(120, 18, newSet, x.Array(x.Number(float64(v)), host, port))
 				return js.Value{}
 			}
 		}
-		if host, digits, ok := addrSplit(s); ok {
-			if v := ipVersion(host); v != 0 {
-				port := float64(ianaDNSPort)
-				if digits != "" {
-					port = parseDigits(digits)
+		if host, port, parsed, ok := d.splitAddr(x, serv); ok {
+			if v := d.isIPAt(x, 131, 21, host); v != 0 || x.Err != nil {
+				if !parsed {
+					port = x.Call(135, 41, d.parseInt, js.Value{}, "NumberParseInt", port)
 				}
-				x.Push(134, 18, newSet, x.Array(x.Number(float64(v)), x.Text(host), x.Number(port)))
+				x.Push(134, 18, newSet, x.Array(x.Number(float64(v)), host, port))
 				return js.Value{}
 			}
 		}
 		d.throw(x, 139, 13, "ERR_INVALID_IP_ADDRESS", serv)
 		return js.Value{}
 	})
+}
+
+// bracketPort is a bracketed address's `NumberParseInt(RegExpPrototypeSymbolReplace(addrSplitRE,
+// serv, '$2')) || IANA_DNS_PORT`: its port's digits, read in Go while addrSplitRE is unmodified and
+// no JS has held it.
+func (d *dnsMod) bracketPort(x *goutil.Run, serv js.Value) js.Value {
+	if x.Err != nil {
+		return js.Value{}
+	}
+	if !d.splitExposed && d.r.RegExpReplaceUnmodified(d.splitRE) {
+		if _, digits, ok := addrSplit(serv.String()); ok && digits != "" {
+			if n := parseDigits(digits); n != 0 {
+				return x.Number(n)
+			}
+		}
+		return x.Number(ianaDNSPort)
+	}
+	d.splitExposed = true
+	s := x.Prim(119, 13, d.symbolReplace, d.splitRE, serv, x.Str("$2"))
+	n := x.Call(118, 24, d.parseInt, js.Value{}, "NumberParseInt", s)
+	if x.Err == nil && !n.ToBoolean() {
+		return x.Number(ianaDNSPort)
+	}
+	return n
+}
+
+// splitAddr is `RegExpPrototypeExec(addrSplitRE, serv)` and, when it matches, its hostIP (match[1])
+// and port (match[2] || IANA_DNS_PORT), the port already NumberParseInt's when parsed. The builtin
+// exec of addrSplitRE runs no JS until JS has held it.
+func (d *dnsMod) splitAddr(x *goutil.Run, serv js.Value) (host, port js.Value, parsed, ok bool) {
+	if x.Err != nil {
+		return
+	}
+	if !d.splitExposed {
+		h, digits, ok := addrSplit(serv.String())
+		if !ok {
+			return js.Value{}, js.Value{}, false, false
+		}
+		p := float64(ianaDNSPort)
+		if digits != "" {
+			p = parseDigits(digits)
+		}
+		return x.Text(h), x.Number(p), true, true
+	}
+	match := x.Prim(125, 30, d.regExpExec, d.splitRE, serv)
+	if x.Err != nil || !match.ToBoolean() {
+		return js.Value{}, js.Value{}, false, false
+	}
+	host = x.GetK(128, 38, match, x.Number(1))
+	if port = x.GetK(129, 36, match, x.Number(2)); x.Err == nil && !port.ToBoolean() {
+		port = x.Number(ianaDNSPort)
+	}
+	return host, port, false, x.Err == nil
 }
 
 // setServersInternal is ResolverBase's [kSetServersInternal](newSet, servers): the channel's
@@ -994,11 +1030,14 @@ func loadDNSPromises(r *js.Runtime, module js.Value) error {
 	if err := takeImports(r, d.l,
 		imp("internal/dns/utils", new(js.Value)),
 		imp("internal/errors", &d.dnsException, "DNSException"),
-		imp("internal/net", &d.isIP, "isIP"),
+		imp("internal/net", new(js.Value)),
 		imp("internal/perf/observe", &d.hasObserver, "hasObserver"),
 		imp("internal/perf/observe", &d.startPerf, "startPerf"),
 		imp("internal/perf/observe", &d.stopPerf, "stopPerf"),
 	); err != nil {
+		return err
+	}
+	if d.inet, err = inetOf(r); err != nil {
 		return err
 	}
 	cls := &resolverClass{}
@@ -1422,7 +1461,7 @@ func loadDNS(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	if err := takeImports(r, d.l,
-		imp("internal/net", &d.isIP, "isIP"),
+		imp("internal/net", new(js.Value)),
 		imp("internal/util", &d.promisifyArgs, "customPromisifyArgs"),
 		imp("internal/errors", &d.dnsException, "DNSException"),
 		imp("internal/dns/utils", new(js.Value)),
@@ -1431,6 +1470,9 @@ func loadDNS(r *js.Runtime, module js.Value) error {
 		imp("internal/perf/observe", &d.startPerf, "startPerf"),
 		imp("internal/perf/observe", &d.stopPerf, "stopPerf"),
 	); err != nil {
+		return err
+	}
+	if d.inet, err = inetOf(r); err != nil {
 		return err
 	}
 	if err := d.symbols(&d.kLookup, "kPerfHooksDnsLookupContext", &d.kLookupService, "kPerfHooksDnsLookupServiceContext"); err != nil {

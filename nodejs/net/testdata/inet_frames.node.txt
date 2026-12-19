@@ -1,0 +1,52 @@
+exports kReinitializeHandle:Symbol(kReinitializeHandle):ewc isIP:isIP/1:ewc isIPv4:isIPv4/1:ewc isIPv6:isIPv6/1:ewc makeSyncWrite:makeSyncWrite/1:ewc normalizedArgsSymbol:Symbol(normalizedArgs):ewc isLoopback:isLoopback/1:ewc
+net true true true
+fn isIP length,name,prototype constructor:isIP/1:wc true
+fn isIPv4 length,name,prototype constructor:isIPv4/1:wc true
+fn isIPv6 length,name,prototype constructor:isIPv6/1:wc true
+fn makeSyncWrite length,name,prototype constructor:makeSyncWrite/1:wc true
+fn isLoopback length,name,prototype constructor:isLoopback/1:wc true
+ip "1.2.3.4"=410 "0.0.0.0"=410 "255.255.255.255"=410 "256.1.1.1"=000 "01.2.3.4"=000 "1.2.3"=000 "1.2.3.4."=000 " 1.2.3.4"=000 "1.2.3.4\n"=000 "1.2.3.04"=000 "::"=601 "::1"=601 "1::"=601 ":::"=000 "1:::2"=000 "1::2::3"=000 "fe80::1%eth0"=601 "fe80::1%"=000 "fe80::1%a%b"=000 "::1%a-b.c:d"=601 "::1%a_b"=000 "::ffff:1.2.3.4"=601 "::1.2.3.4"=601 "1:2:3:4:5:6:7:8"=601 "1:2:3:4:5:6:7:8:9"=000 "1:2:3:4:5:6:7::"=601 "1:2:3:4:5:6::7"=601 "1:2:3:4:5:6::"=601 "1:2:3:4:5:6:1.2.3.4"=601 "1:2:3:4:5::1.2.3.4"=601 "1:2:3:4:5:6::1.2.3.4"=000 "1:2:3:4:5:6:7:1.2.3.4"=000 "::a:b:c:d:e:1.2.3.4"=601 "::a:b:c:d:e:f:1.2.3.4"=000 "12345::"=000 "g::1"=000 "ABCD::ef"=601 "[::1]"=000 "::1\n"=000 ""=000 "localhost"=000 "１.2.3.4"=000 "١.2.3.4"=000 "1.2.3.4%x"=000 ":1:2:3:4:5:6:7"=000 "1:2:3:4:5:6:7:"=000 "1::1.2.3.4"=601 "1.2.3.4::"=000 "0000:0000::"=601 "00000::"=000
+loopback true true true true true true false false false
+loopback number TypeError undefined host.toLowerCase is not a function | at Object.isLoopback (node:internal/net:77:26)
+loopback undefined TypeError undefined Cannot read properties of undefined (reading 'toLowerCase') | at Object.isLoopback (node:internal/net:77:26)
+loopback object ok "yes"
+loopback last ok ""
+writer "" 3 length,name,prototype constructor:/3:wc true
+cb 0 undefined
+cb 0
+written 14 "héllo worldhi"
+no handle TypeError undefined Cannot read properties of undefined (reading 'bytesWritten') | at Object.w (node:internal/net:58:10)
+call TypeError undefined Cannot read properties of undefined (reading 'bytesWritten') | at Object.<anonymous> (node:internal/net:58:10)
+bad encoding TypeError ERR_UNKNOWN_ENCODING Unknown encoding: nope | at Object._write (node:internal/net:56:22)
+cb throws RangeError undefined in cb | at Object._write (node:internal/net:67:5)
+closed Error EBADF number write EBADF: bad file descriptor, write 1
+convert undefined 0 false false 0
+convert null 0 false false 0
+convert 1234 0 false false 0
+convert 1.5 0 false false 0
+convert true 0 false false 0
+convert 16909060 0 false false 0
+convert 1 0 false false 0
+convert 1,2,3,4 0 false false 0
+convert ::1 6 false true 6
+convert 1.2.3.4 4 true false 4
+convert ::1 6 false true 6
+symbol TypeError undefined Cannot convert a Symbol value to a string | at RegExp.test (<anonymous>) | at isIPv4 (node:internal/net:37:10) | at Object.isIP (node:internal/net:48:7)
+symbol v6 TypeError undefined Cannot convert a Symbol value to a string | at RegExp.test (<anonymous>) | at Object.isIPv6 (node:internal/net:44:10)
+throwing RangeError undefined no | at RegExp.test (<anonymous>) | at isIPv4 (node:internal/net:37:10) | at Object.isIP (node:internal/net:48:7)
+throwing v6 RangeError undefined second | at RegExp.test (<anonymous>) | at isIPv6 (node:internal/net:44:10) | at Object.isIP (node:internal/net:49:7)
+after 4 6 0
+patched 4 6 0 true true
+seen r0::1.2.3.4 r0::::1 r1::::1 r0::x r1::x r1::::1 r0::1.2.3.4
+seen r0::[::1]:5353 r1::[::1]:5353 r0::::1 r1::::1 r2::[::1]:5353 r0::1.2.3.4:53 r1::1.2.3.4:53 r0::1.2.3.4 r0::5.6.7.8 r0::[fe80::1] r1::[fe80::1] r0::fe80::1 r1::fe80::1 r2::[fe80::1] r0::[::2]:0 r1::[::2]:0 r0::::2 r1::::2 r2::[::2]:0 r0::9.9.9.9
+servers [::1]:5353 1.2.3.4 5.6.7.8 fe80::1 ::2
+seen r0::::1 r1::::1
+null exec 0 0
+null exec servers TypeError ERR_INVALID_IP_ADDRESS Invalid IP address: 1.2.3.4 | at node:internal/dns/utils:139:13 | at Array.forEach (<anonymous>) | at Resolver.setServers (node:internal/dns/utils:104:5)
+throwing exec TypeError undefined exec | at RegExp.test (<anonymous>) | at isIPv4 (node:internal/net:37:10) | at Object.isIP (node:internal/net:48:7)
+throwing exec servers TypeError undefined exec | at RegExp.test (<anonymous>) | at isIPv4 (node:internal/net:37:10) | at isIP (node:internal/net:48:7) | at node:internal/dns/utils:106:23
+global global:r2 [::1]:5353 1.2.3.4
+restored 4 6 0
+sources r0=^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$ r1=^(?:(?:(?:[0-9a-fA-F]{1,4}):){7}(?:(?:[0-9a-fA-F]{1,4})|:)|(?:(?:[0-9a-fA-F]{1,4}):){6}(?:(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])|:(?:[0-9a-fA-F]{1,4})|:)|(?:(?:[0-9a-fA-F]{1,4}):){5}(?::(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])|(?::(?:[0-9a-fA-F]{1,4})){1,2}|:)|(?:(?:[0-9a-fA-F]{1,4}):){4}(?:(?::(?:[0-9a-fA-F]{1,4})){0,1}:(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])|(?::(?:[0-9a-fA-F]{1,4})){1,3}|:)|(?:(?:[0-9a-fA-F]{1,4}):){3}(?:(?::(?:[0-9a-fA-F]{1,4})){0,2}:(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])|(?::(?:[0-9a-fA-F]{1,4})){1,4}|:)|(?:(?:[0-9a-fA-F]{1,4}):){2}(?:(?::(?:[0-9a-fA-F]{1,4})){0,3}:(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])|(?::(?:[0-9a-fA-F]{1,4})){1,5}|:)|(?:(?:[0-9a-fA-F]{1,4}):){1}(?:(?::(?:[0-9a-fA-F]{1,4})){0,4}:(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])|(?::(?:[0-9a-fA-F]{1,4})){1,6}|:)|(?::(?:(?::(?:[0-9a-fA-F]{1,4})){0,5}:(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])|(?::(?:[0-9a-fA-F]{1,4})){1,7}|:)))(?:%[0-9a-zA-Z-.:]{1,})?$ r2=(^.+?)(?::(\d+))?$
+compiled 4
+recompiled 4 false 6 true
