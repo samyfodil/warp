@@ -384,7 +384,7 @@ func secureContextOf(r *js.Runtime, v js.Value) (*secureContext, error) {
 }
 
 func secureContextClass(r *js.Runtime) (js.Value, error) {
-	ctor, err := r.NewConstructor("SecureContext", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor("SecureContext", func(call js.FunctionCall) (js.Value, error) {
 		sc := &secureContext{store: &certStore{}}
 		if err := nodehost.ReadEntropy(r, sc.ticketKeys[:]); err != nil {
 			return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_CRYPTO_OPERATION_FAILED", "Error generating ticket keys"))
@@ -739,6 +739,12 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 		"setSessionTimeout", "close", "loadPKCS12", "setTicketKeys", "getTicketKeys", "getCertificate", "getIssuer",
 		"setEngineKey", "setClientCertEngine"); err != nil {
 		return js.Value{}, err
+	}
+	// The indexes of a ticket key callback's results, which its template has (the constructor's own).
+	for i, k := range []string{"kTicketKeyReturnIndex", "kTicketKeyHMACIndex", "kTicketKeyAESIndex", "kTicketKeyNameIndex", "kTicketKeyIVIndex"} {
+		if err := ctor.Set(k, i); err != nil {
+			return js.Value{}, err
+		}
 	}
 	return ctor, goutil.ConstructorLast(proto, ctor)
 }

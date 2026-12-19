@@ -72,7 +72,7 @@ func caresBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	for _, name := range []string{"GetAddrInfoReqWrap", "GetNameInfoReqWrap", "QueryReqWrap"} {
-		c, err := r.NewConstructor(name, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
+		c, err := r.NewAPIConstructor(name, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
 		if err != nil {
 			return js.Value{}, err
 		}

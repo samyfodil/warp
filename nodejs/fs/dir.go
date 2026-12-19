@@ -257,7 +257,7 @@ func (a *api) installDirHandle() error {
 		return err
 	}
 	illegal := func(js.FunctionCall) (js.Value, error) { return js.Value{}, r.ThrowTypeError("Illegal constructor") }
-	ctor, err := goutil.Class(r, "DirHandle", 0, r.NewScopedFunction, illegal)
+	ctor, err := r.NewScopedAPIConstructor("DirHandle", illegal)
 	if err != nil {
 		return err
 	}
@@ -288,7 +288,7 @@ func (a *api) installDirHandle() error {
 		}
 	}
 	s.native = proto.Keep()
-	req, err := goutil.Class(r, "FSReqCallback", 1, r.NewScopedFunction, func(js.FunctionCall) (js.Value, error) {
+	req, err := r.NewScopedAPIConstructor("FSReqCallback", func(js.FunctionCall) (js.Value, error) {
 		return js.Value{}, nil
 	})
 	if err != nil {

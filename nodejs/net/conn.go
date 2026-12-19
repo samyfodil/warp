@@ -109,7 +109,7 @@ func tcpBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	var ctor js.Value
-	ctor, err = r.NewScopedConstructor("TCP", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err = r.NewScopedAPIConstructor("TCP", func(call js.FunctionCall) (js.Value, error) {
 		if call.NewTarget.IsUndefined() {
 			return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Class constructor TCP cannot be invoked without 'new'"))
 		}
@@ -221,7 +221,7 @@ func tcpBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	r.SetData(ctorKey{kindTCP}, ctor)
-	connectCtor, err := r.NewConstructor("TCPConnectWrap", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
+	connectCtor, err := r.NewAPIConstructor("TCPConnectWrap", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
 	if err != nil {
 		return js.Value{}, err
 	}

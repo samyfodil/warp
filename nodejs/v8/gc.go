@@ -56,7 +56,7 @@ type gcProfiler struct {
 func (*gcProfiler) LibObject() {}
 
 func gcProfilerClass(r *js.Runtime) (js.Value, error) {
-	ctor, err := r.NewConstructor("GCProfiler", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor("GCProfiler", func(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, r.SetHostData(call.This, &gcProfiler{r: r, first: true})
 	})
 	if err != nil {

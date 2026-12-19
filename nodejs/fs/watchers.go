@@ -819,7 +819,7 @@ func (a *api) installStatPoll(ws *watchState) error {
 	if err != nil {
 		return err
 	}
-	ctor, err := goutil.Class(r, "StatWatcher", 0, r.NewScopedFunction, func(c js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewScopedAPIConstructor("StatWatcher", func(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, a.newStatPoll(c.This, c.Argument(0).StrictEquals(a.val(true)))
 	})
 	if err != nil {

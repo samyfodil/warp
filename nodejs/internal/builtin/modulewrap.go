@@ -69,7 +69,7 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 		}
 		return nil, illegal()
 	}
-	ctor, err := r.NewConstructor("ModuleWrap", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor("ModuleWrap", func(call js.FunctionCall) (js.Value, error) {
 		if call.NewTarget.IsUndefined() {
 			return js.Value{}, illegal()
 		}

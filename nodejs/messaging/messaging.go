@@ -1247,7 +1247,7 @@ func binding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 
-	channel, err := r.NewConstructor("MessageChannel", func(call js.FunctionCall) (js.Value, error) {
+	channel, err := r.NewAPIConstructor("MessageChannel", func(call js.FunctionCall) (js.Value, error) {
 		if call.NewTarget.IsUndefined() {
 			return undef, b.nativeError("TypeError", "ERR_CONSTRUCT_CALL_REQUIRED", "Cannot call constructor without `new`")
 		}
@@ -1318,7 +1318,7 @@ func binding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	portCtor, err := r.NewConstructor("MessagePort", func(js.FunctionCall) (js.Value, error) {
+	portCtor, err := r.NewAPIConstructor("MessagePort", func(js.FunctionCall) (js.Value, error) {
 		return undef, b.nativeError("TypeError", "ERR_CONSTRUCT_CALL_INVALID", "Constructor cannot be called")
 	})
 	if err != nil {

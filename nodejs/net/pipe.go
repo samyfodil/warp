@@ -40,7 +40,7 @@ func pipeBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	ctor, err := r.NewConstructor("Pipe", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor("Pipe", func(call js.FunctionCall) (js.Value, error) {
 		typ, err := call.Argument(0).ToInteger()
 		if err != nil {
 			return js.Value{}, err
@@ -139,7 +139,7 @@ func pipeBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	r.SetData(ctorKey{kindPipe}, ctor)
-	connectCtor, err := r.NewConstructor("PipeConnectWrap", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
+	connectCtor, err := r.NewAPIConstructor("PipeConnectWrap", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
 	if err != nil {
 		return js.Value{}, err
 	}

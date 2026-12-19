@@ -58,7 +58,7 @@ type streamCls struct {
 func streamClass(r *js.Runtime, name string, newCtx func(call js.FunctionCall) (context, error),
 	initFn func(s *stream, call js.FunctionCall) (js.Value, error), params js.Func) (js.Value, error) {
 	cls := &streamCls{}
-	ctor, err := r.NewScopedConstructor(name, func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewScopedAPIConstructor(name, func(call js.FunctionCall) (js.Value, error) {
 		ctx, err := newCtx(call)
 		if err != nil {
 			return js.Value{}, err

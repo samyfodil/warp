@@ -525,7 +525,7 @@ func parserBinding(r *js.Runtime) (js.Value, error) {
 		}
 		return nil, nerrors.Throw(r.NewError("TypeError", "Illegal invocation"))
 	}
-	ctor, err := r.NewScopedConstructor("HTTPParser", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewScopedAPIConstructor("HTTPParser", func(call js.FunctionCall) (js.Value, error) {
 		loop := eventloop.Get(r)
 		if loop == nil {
 			return js.Value{}, nerrors.Throw(r.NewError("Error", "HTTPParser needs an event loop"))
@@ -708,7 +708,7 @@ func parserBinding(r *js.Runtime) (js.Value, error) {
 	if err := o.Set("HTTPParser", ctor); err != nil {
 		return js.Value{}, err
 	}
-	connCtor, err := r.NewScopedConstructor("ConnectionsList", func(call js.FunctionCall) (js.Value, error) {
+	connCtor, err := r.NewScopedAPIConstructor("ConnectionsList", func(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, r.SetHostData(call.This, &connectionsList{all: map[*httpParser]bool{}, active: map[*httpParser]bool{}})
 	})
 	if err != nil {

@@ -160,7 +160,7 @@ func subjectValues(n pkix.Name, oid string) []string {
 // x509Extend adds parseX509, the X509Certificate class and the X509_CHECK_FLAG_ constants to the
 // crypto binding.
 func x509Extend(r *js.Runtime, o js.Value) error {
-	ctor, err := r.NewConstructor("X509Certificate", func(js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor("X509Certificate", func(js.FunctionCall) (js.Value, error) {
 		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
 	})
 	if err != nil {

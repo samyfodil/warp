@@ -298,7 +298,7 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 		}
 		return nil, nerrors.Throw(r.NewError("TypeError", "Illegal invocation"))
 	}
-	ctor, err := r.NewScopedConstructor("ContextifyScript", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewScopedAPIConstructor("ContextifyScript", func(call js.FunctionCall) (js.Value, error) {
 		code, filename := call.Argument(0).String(), call.Argument(1).String()
 		var lineOff, colOff int64
 		if len(call.Arguments) > 2 {

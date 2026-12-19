@@ -57,7 +57,7 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	ctor, err := r.NewConstructor("TLSWrap", func(js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor("TLSWrap", func(js.FunctionCall) (js.Value, error) {
 		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
 	})
 	if err != nil {

@@ -384,7 +384,7 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	process, err := r.NewConstructor("Process", func(call js.FunctionCall) (js.Value, error) {
+	process, err := r.NewAPIConstructor("Process", func(call js.FunctionCall) (js.Value, error) {
 		var w *eventloop.AsyncWrap
 		if loop := eventloop.Get(r); loop != nil {
 			var err error

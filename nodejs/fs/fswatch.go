@@ -206,7 +206,7 @@ func (a *api) installFSEvent(ws *watchState) error {
 	if err != nil {
 		return err
 	}
-	ctor, err := goutil.Class(r, "FSEvent", 0, r.NewScopedFunction, func(c js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewScopedAPIConstructor("FSEvent", func(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, a.newFSEvent(c.This)
 	})
 	if err != nil {

@@ -123,7 +123,7 @@ func urlPatternBinding(r *js.Runtime) (js.Value, error) {
 		return nil, r.ThrowTypeError("Illegal invocation")
 	}
 
-	ctor, err := r.NewConstructor("URLPattern", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor("URLPattern", func(call js.FunctionCall) (js.Value, error) {
 		if call.NewTarget.IsUndefined() {
 			return js.Value{}, native("ERR_CONSTRUCT_CALL_REQUIRED", "Cannot call constructor without `new`")
 		}

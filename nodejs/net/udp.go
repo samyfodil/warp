@@ -70,7 +70,7 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	ctor, err := r.NewScopedConstructor("UDP", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewScopedAPIConstructor("UDP", func(call js.FunctionCall) (js.Value, error) {
 		st, err := streambase.New(r, call.This, eventloop.Provider("UDPWRAP"))
 		if err != nil {
 			return js.Value{}, err
@@ -289,7 +289,7 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 	if err := o.Set("UDP", ctor); err != nil {
 		return js.Value{}, err
 	}
-	sendCtor, err := r.NewScopedConstructor("SendWrap", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
+	sendCtor, err := r.NewScopedAPIConstructor("SendWrap", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
 	if err != nil {
 		return js.Value{}, err
 	}

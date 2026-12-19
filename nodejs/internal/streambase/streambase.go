@@ -1064,7 +1064,7 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	// AsyncWrap.prototype: a resource's ids.
-	asyncCtor, err := r.NewConstructor("AsyncWrap", func(js.FunctionCall) (js.Value, error) {
+	asyncCtor, err := r.NewAPIConstructor("AsyncWrap", func(js.FunctionCall) (js.Value, error) {
 		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
 	})
 	if err != nil {
@@ -1119,7 +1119,7 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	// HandleWrap.prototype: close, ref, unref, hasRef.
-	handleCtor, err := r.NewConstructor("HandleWrap", func(js.FunctionCall) (js.Value, error) {
+	handleCtor, err := r.NewAPIConstructor("HandleWrap", func(js.FunctionCall) (js.Value, error) {
 		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
 	})
 	if err != nil {
@@ -1172,7 +1172,7 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	// LibuvStreamWrap.prototype: StreamBase's methods and accessors.
-	streamCtor, err := r.NewConstructor("LibuvStreamWrap", func(js.FunctionCall) (js.Value, error) {
+	streamCtor, err := r.NewAPIConstructor("LibuvStreamWrap", func(js.FunctionCall) (js.Value, error) {
 		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
 	})
 	if err != nil {
@@ -1193,7 +1193,7 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 	// ShutdownWrap and WriteWrap are plain request objects JS makes; a write or shutdown that
 	// waits gives one its async identity.
 	for _, name := range []string{"ShutdownWrap", "WriteWrap"} {
-		c, err := r.NewScopedConstructor(name, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
+		c, err := r.NewScopedAPIConstructor(name, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
 		if err != nil {
 			return js.Value{}, err
 		}

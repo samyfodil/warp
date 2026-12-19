@@ -202,7 +202,7 @@ func workerClass(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	ctor, err := r.NewConstructor("Worker", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor("Worker", func(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, newWorker(r, call)
 	})
 	if err != nil {
@@ -499,7 +499,7 @@ func snapshotTaker(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	ctor, err := r.NewConstructor("WorkerHeapSnapshotTaker", func(js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor("WorkerHeapSnapshotTaker", func(js.FunctionCall) (js.Value, error) {
 		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
 	})
 	if err != nil {

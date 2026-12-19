@@ -19,3 +19,21 @@ for (const [b, c] of [['block_list', 'BlockList'], ['block_list', 'SocketAddress
   ['v8', 'GCProfiler']]) {
   print(`${b}.${c}.prototype`, keys(binding(b)[c].prototype));
 }
+// A binding's class is an API function, as a FunctionTemplate makes it: it owns arguments and caller
+// (null) after its name, and any value its template has after its prototype.
+for (const [b, cs] of [['block_list', ['BlockList', 'SocketAddress']],
+  ['cares_wrap', ['GetAddrInfoReqWrap', 'GetNameInfoReqWrap', 'QueryReqWrap', 'ChannelWrap']],
+  ['contextify', ['ContextifyScript']], ['crypto', ['SecureContext']], ['http_parser', ['HTTPParser', 'ConnectionsList']],
+  ['js_stream', ['JSStream']], ['messaging', ['MessageChannel', 'MessagePort']], ['module_wrap', ['ModuleWrap']],
+  ['performance', ['Histogram']], ['pipe_wrap', ['Pipe', 'PipeConnectWrap']], ['process_wrap', ['Process']],
+  ['serdes', ['Serializer', 'Deserializer']], ['signal_wrap', ['Signal']],
+  ['stream_wrap', ['ShutdownWrap', 'WriteWrap']], ['tcp_wrap', ['TCP', 'TCPConnectWrap']],
+  ['tls_wrap', ['TLSWrap']], ['tty_wrap', ['TTY']], ['udp_wrap', ['UDP', 'SendWrap']], ['url_pattern', ['URLPattern']],
+  ['v8', ['GCProfiler']], ['worker', ['Worker']], ['zlib', ['Zlib', 'BrotliEncoder', 'BrotliDecoder']]]) {
+  for (const c of cs) {
+    const f = binding(b)[c];
+    print(`${b}.${c}`, keys(f), JSON.stringify(Object.getOwnPropertyDescriptor(f, 'caller')));
+  }
+}
+const enqueue = binding('task_queue').enqueueMicrotask;
+print('task_queue.enqueueMicrotask', keys(enqueue), enqueue.length);

@@ -209,7 +209,7 @@ func jsStreamBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	ctor, err := r.NewConstructor("JSStream", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor("JSStream", func(call js.FunctionCall) (js.Value, error) {
 		loop := eventloop.Get(r)
 		if loop == nil {
 			return js.Value{}, nerrors.Throw(r.NewError("Error", "JSStream needs an event loop"))

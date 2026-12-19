@@ -95,7 +95,7 @@ func signalWrapBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	ctor, err := r.NewConstructor("Signal", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor("Signal", func(call js.FunctionCall) (js.Value, error) {
 		loop := Get(r)
 		if loop == nil {
 			return js.Value{}, r.ThrowTypeError("Signal needs an event loop")

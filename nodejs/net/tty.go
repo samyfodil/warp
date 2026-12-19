@@ -26,7 +26,7 @@ func ttyBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	ctor, err := r.NewConstructor("TTY", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor("TTY", func(call js.FunctionCall) (js.Value, error) {
 		fdn, err := call.Argument(0).ToInteger()
 		if err != nil {
 			return js.Value{}, err

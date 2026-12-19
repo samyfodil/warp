@@ -384,7 +384,7 @@ type namedFunc struct {
 // holds what newData gives on the object it makes, and its prototype has methods, then constructor.
 // The prototype is r's data at key, for the clones made in r.
 func handleClass(r *js.Runtime, o js.Value, name string, key any, newData func(js.FunctionCall) (any, error), methods []namedFunc) error {
-	ctor, err := r.NewScopedConstructor(name, func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewScopedAPIConstructor(name, func(call js.FunctionCall) (js.Value, error) {
 		d, err := newData(call)
 		if err != nil {
 			return js.Value{}, err

@@ -352,7 +352,7 @@ func caresChannel(r *js.Runtime, o js.Value) error {
 	if err != nil {
 		return err
 	}
-	ctor, err := r.NewConstructor("ChannelWrap", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor("ChannelWrap", func(call js.FunctionCall) (js.Value, error) {
 		loop := eventloop.Get(r)
 		if loop == nil {
 			return js.Value{}, nerrors.Throw(r.NewError("Error", "a DNS channel needs an event loop"))

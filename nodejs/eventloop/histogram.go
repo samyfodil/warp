@@ -346,7 +346,7 @@ func histogramClasses(r *js.Runtime) (js.Value, js.Value, error) {
 
 	// HistogramBase: record and recordDelta on each instance, add on the prototype.
 	var base *histogramClass
-	baseCtor, err := r.NewScopedConstructor("Histogram", func(call js.FunctionCall) (js.Value, error) {
+	baseCtor, err := r.NewScopedAPIConstructor("Histogram", func(call js.FunctionCall) (js.Value, error) {
 		for i, arg := range []string{"args[0]", "args[1]"} {
 			if a := call.Argument(i); !a.IsNumber() && !a.IsBigInt() {
 				return js.Value{}, assertionFailed(r, "!"+arg+"->IsNumber() implies "+arg+"->IsBigInt()")
@@ -428,7 +428,7 @@ func histogramClasses(r *js.Runtime) (js.Value, js.Value, error) {
 	illegal := func(js.FunctionCall) (js.Value, error) {
 		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
 	}
-	asyncCtor, err := r.NewScopedConstructor("AsyncWrap", illegal)
+	asyncCtor, err := r.NewScopedAPIConstructor("AsyncWrap", illegal)
 	if err != nil {
 		return js.Value{}, js.Value{}, err
 	}
@@ -453,7 +453,7 @@ func histogramClasses(r *js.Runtime) (js.Value, js.Value, error) {
 			return js.Value{}, js.Value{}, err
 		}
 	}
-	handleCtor, err := r.NewScopedConstructor("HandleWrap", illegal)
+	handleCtor, err := r.NewScopedAPIConstructor("HandleWrap", illegal)
 	if err != nil {
 		return js.Value{}, js.Value{}, err
 	}
@@ -487,7 +487,7 @@ func histogramClasses(r *js.Runtime) (js.Value, js.Value, error) {
 			return js.Value{}, js.Value{}, err
 		}
 	}
-	intervalCtor, err := r.NewScopedConstructor("Histogram", illegal)
+	intervalCtor, err := r.NewScopedAPIConstructor("Histogram", illegal)
 	if err != nil {
 		return js.Value{}, js.Value{}, err
 	}
