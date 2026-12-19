@@ -323,6 +323,10 @@ type VM struct {
 	// one of them made progress.
 	asyncWaits []*waiterRecord
 	asyncWake  chan struct{}
+	// taskRunner is the embedder's foreground task runner (SetForegroundTaskRunner); settlePosted is
+	// set while the task that settles ready waits is posted to it.
+	taskRunner   func(task func() error, delay time.Duration)
+	settlePosted atomic.Bool
 
 	// jobErrorHandler gets what a callable job (QueueJob) throws; nil lets it end the job run.
 	jobErrorHandler func(value.Value) error
@@ -2889,6 +2893,9 @@ func (vm *VM) drainAfterMain(res value.Value, err error) (value.Value, error) {
 				break
 			}
 			continue
+		}
+		if vm.taskRunner != nil {
+			break // the runner's tasks settle the waits
 		}
 		n, serr := vm.settleReadyWaits()
 		if serr != nil {

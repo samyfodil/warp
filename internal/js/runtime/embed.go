@@ -27,6 +27,16 @@ func (vm *VM) RunJobs() error {
 	return err
 }
 
+// SetForegroundTaskRunner installs post (nil: none), the embedder's foreground task runner, as V8's
+// Platform::GetForegroundTaskRunner is the isolate's: post runs task on this VM's goroutine, at a
+// point no call into JS is running, delay after it is posted (0: as soon as it can). An outstanding
+// Atomics.waitAsync is then settled as V8 settles one: by a task posted when an agent notifies it,
+// or by its timeout's delayed task, and no drain waits for one. post is called from any goroutine.
+// Install it before the first wait.
+func (vm *VM) SetForegroundTaskRunner(post func(task func() error, delay time.Duration)) {
+	vm.taskRunner = post
+}
+
 // SetClassCallHook installs fn (nil: none), asked for the error a class constructor called without
 // new throws, in the class's realm; a nil error leaves the TypeError the spec gives.
 func (vm *VM) SetClassCallHook(fn func(class value.Value) error) { vm.classCallHook = fn }
@@ -62,13 +72,13 @@ func (vm *VM) RunNestedJobs() error {
 
 // Idle reports whether RunJobs has nothing to do: no job pending and no object kept for the job's end.
 func (vm *VM) Idle() bool {
-	return len(vm.keptObjects) == 0 && vm.mem.ReadUint32(mem.HdrJobHead) == 0 && len(vm.asyncWaits) == 0 && !vm.finRegPending
+	return len(vm.keptObjects) == 0 && vm.mem.ReadUint32(mem.HdrJobHead) == 0 && !vm.waitsPending() && !vm.finRegPending
 }
 
 // JobsPending reports whether RunJobs has anything to do: a queued job, an outstanding
 // Atomics.waitAsync, or a FinalizationRegistry cleanup.
 func (vm *VM) JobsPending() bool {
-	return vm.jobHead() != 0 || len(vm.asyncWaits) != 0 || vm.finRegPending
+	return vm.jobHead() != 0 || vm.waitsPending() || vm.finRegPending
 }
 
 // ContinuationData is the continuation-preserved data current now: what a promise reaction made

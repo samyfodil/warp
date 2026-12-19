@@ -154,6 +154,7 @@ type config struct {
 	inc        bool   // WithIncrementalMarking
 	manualJobs bool
 	postTo     func(func() error)
+	taskRunner func(func() error, time.Duration) // WithTaskRunner
 	timeout    time.Duration
 	host       *hostos.Host
 	hostmods   *hostmod.Registry
@@ -271,6 +272,15 @@ func WithManualJobs() Option { return func(c *config) { c.manualJobs = true } }
 // run none.
 func WithPost(post func(fn func() error)) Option { return func(c *config) { c.postTo = post } }
 
+// WithTaskRunner gives the Runtime post, its foreground task runner, as V8's platform gives an
+// isolate one: the host runs each task it posts on the Runtime's goroutine, outside any call into
+// JS, delay after it is posted (0: as soon as it can), and reports its error. An Atomics.waitAsync
+// is then settled as V8 settles one, by a task posted when an agent notifies it or by its timeout's
+// delayed task, and no drain waits for an outstanding one. post is called from any goroutine.
+func WithTaskRunner(post func(task func() error, delay time.Duration)) Option {
+	return func(c *config) { c.taskRunner = post }
+}
+
 // WithTimeout bounds every outermost call from Go into JS (RunScript, Call, a module evaluation, the
 // promise jobs drained after it, and each drain RunJobs makes) to d of wall-clock time. A call that runs past it fails with an
 // error matching ErrTimeout, which JS cannot catch. SetTimeout changes it later.
@@ -374,6 +384,9 @@ func New(opts ...Option) (*Runtime, error) {
 	v.SetFastPanic(r.fastPanicked)
 	r.manualJobs = c.manualJobs
 	r.postTo = c.postTo
+	if c.taskRunner != nil {
+		v.SetForegroundTaskRunner(c.taskRunner)
+	}
 	r.native = !c.interpOnly
 	r.memCap = c.memBytes
 	r.timeout = c.timeout

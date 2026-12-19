@@ -228,6 +228,7 @@ func (vm *VM) settleReadyWaits() (int, error) {
 		switch {
 		case w.notified:
 			ready = append(ready, w)
+		case vm.taskRunner != nil: // its timeout's own task times it out (timeOut)
 		case !w.deadline.IsZero() && !now.Before(w.deadline):
 			w.result = "timed-out"
 			waiterRemove(w)
@@ -298,4 +299,38 @@ func (vm *VM) releaseWaiters() {
 	}
 	waiterTab.mu.Unlock()
 	vm.asyncWaits = nil
+}
+
+// waitsPending reports whether an outstanding waitAsync is work the job drain must wait for: it is
+// unless a foreground task runner settles them (SetForegroundTaskRunner).
+func (vm *VM) waitsPending() bool { return vm.taskRunner == nil && len(vm.asyncWaits) != 0 }
+
+// postSettle posts to the foreground task runner the task that settles this VM's notified waits
+// (V8's ResolveAsyncWaiterPromisesTask), unless it is posted already. A notifying agent's
+// goroutine calls it.
+func (vm *VM) postSettle() {
+	if vm.settlePosted.Swap(true) {
+		return
+	}
+	vm.taskRunner(func() error {
+		vm.settlePosted.Store(false)
+		_, err := vm.settleReadyWaits()
+		return err
+	}, 0)
+}
+
+// timeOut is the delayed task of w's timeout (V8's AsyncWaiterTimeoutTask): a wait no notify took
+// is timed out and settled.
+func (vm *VM) timeOut(w *waiterRecord) error {
+	waiterTab.mu.Lock()
+	expired := w.onList
+	if expired {
+		w.result = "timed-out"
+		waiterRemove(w)
+	}
+	waiterTab.mu.Unlock()
+	if !expired {
+		return nil
+	}
+	return vm.settleAsyncWait(w)
 }
