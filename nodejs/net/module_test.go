@@ -125,6 +125,11 @@ func TestBlockList(t *testing.T) { nodetest.Check(t, "testdata/blocklist.js", ni
 // frames.
 func TestBlockListFrames(t *testing.T) { nodetest.Check(t, "testdata/blocklist_frames.js", nil) }
 
+// tty without a terminal: isatty, the streams' shapes and fd checks, a descriptor that is no
+// terminal, the prototype methods on other receivers, and internal/tty's color depth: env reads in
+// order, FORCE_COLOR's warning, errors in node's frames.
+func TestTTYFrames(t *testing.T) { nodetest.Check(t, "testdata/tty_frames.js", nil) }
+
 // cluster, with the fixture as its own workers: the shapes, setupPrimary, the events in their order,
 // a round-robin handle's connections, messages, disconnect and destroy from either side, a UDP
 // socket's shared handle and the errors with their frames. The workers are this test binary run as
