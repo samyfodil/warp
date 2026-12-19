@@ -176,6 +176,7 @@ type Method struct {
 	Length int
 	Fn     js.Func
 	dst    *js.Value
+	async  bool
 }
 
 // NewMethod is the method key, its function named name, of length length, running fn.
@@ -189,6 +190,12 @@ func (m Method) Into(dst *js.Value) Method {
 	return m
 }
 
+// Async makes the method an async one, of prototype %AsyncFunction.prototype%: Fn returns its promise.
+func (m Method) Async() Method {
+	m.async = true
+	return m
+}
+
 // DefineMethods defines methods on proto as a class body does, in their order: not enumerable, a
 // method writable and configurable, a getter configurable.
 func DefineMethods(r *js.Runtime, proto js.Value, methods ...Method) error {
@@ -196,6 +203,11 @@ func DefineMethods(r *js.Runtime, proto js.Value, methods ...Method) error {
 		fn, err := r.NewScopedMethod(m.Name, m.Length, m.Fn)
 		if err != nil {
 			return err
+		}
+		if m.async {
+			if err := asyncShape(r, fn); err != nil {
+				return err
+			}
 		}
 		if m.dst != nil {
 			*m.dst = fn.Keep()
