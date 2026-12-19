@@ -24,3 +24,9 @@ func TestV8(t *testing.T) {
 // V8's serializer through v8.Serializer and v8.Deserializer: each kind of value's bytes and what
 // they read back as, the clone errors, transfers and the delegate's raw reads and writes.
 func TestSerdes(t *testing.T) { nodetest.Check(t, "testdata/serdes.js", nil) }
+
+// v8's JS as scripts see it: the exports' shapes, each function's checks with node's frames, the
+// order options are read in, the serializers' JS methods and host objects on other receivers,
+// GCProfiler, startupSnapshot outside a snapshot, and HeapSnapshotStream over a handle of the
+// script's.
+func TestV8Frames(t *testing.T) { nodetest.Check(t, "testdata/v8_frames.js", nil) }

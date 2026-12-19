@@ -1,0 +1,140 @@
+export cachedDataVersionTag function cachedDataVersionTag/0/undefined true true
+export getHeapSnapshot function getHeapSnapshot/1/object true true
+export getHeapStatistics function getHeapStatistics/0/object true true
+export getHeapSpaceStatistics function getHeapSpaceStatistics/0/object true true
+export getHeapCodeStatistics function getHeapCodeStatistics/0/object true true
+export getCppHeapStatistics function getCppHeapStatistics/0/object true true
+export setFlagsFromString function setFlagsFromString/1/object true true
+export Serializer function Serializer/0/object true true
+export Deserializer function Deserializer/1/object true true
+export DefaultSerializer function DefaultSerializer/0/object true true
+export DefaultDeserializer function DefaultDeserializer/0/object true true
+export deserialize function deserialize/1/object true true
+export serialize function serialize/1/object true true
+export writeHeapSnapshot function writeHeapSnapshot/2/object true true
+export promiseHooks object  true true
+export queryObjects function queryObjects/1/object true true
+export startupSnapshot object  true true
+export setHeapSnapshotNearHeapLimit function setHeapSnapshotNearHeapLimit/1/object true true
+export GCProfiler function GCProfiler/0/object true true
+export isStringOneByteRepresentation function isStringOneByteRepresentation/1/object true true
+startupSnapshot addDeserializeCallback/2/object addSerializeCallback/2/object setDeserializeMainFunction/2/object isBuildingSnapshot/0/object
+promiseHooks createHook,onInit,onBefore,onAfter,onSettled
+class DefaultSerializer/0/object Serializer constructor:DefaultSerializer/0/object:false _writeHostObject:_writeHostObject/1/undefined:false
+class DefaultDeserializer/0/object Deserializer constructor:DefaultDeserializer/0/object:false _readHostObject:_readHostObject/0/undefined:false
+class GCProfiler/0/object  constructor:GCProfiler/0/object:false start:start/0/undefined:false stop:stop/0/undefined:false
+serializer true readRawBytes/1/object true
+setFlagsFromString TypeError ERR_INVALID_ARG_TYPE The "flags" argument must be of type string. Received type number (1) | at Object.setFlagsFromString (node:v8:165:3)
+isStringOneByteRepresentation TypeError ERR_INVALID_ARG_TYPE The "content" argument must be of type string. Received an instance of Object | at Object.isStringOneByteRepresentation (node:v8:175:3)
+one byte ok true
+setHeapSnapshotNearHeapLimit x TypeError ERR_INVALID_ARG_TYPE The "limit" argument must be of type number. Received type string ('x') | at Object.setHeapSnapshotNearHeapLimit (node:v8:270:3)
+setHeapSnapshotNearHeapLimit -1 RangeError ERR_OUT_OF_RANGE The value of "limit" is out of range. It must be >= 1 && <= 4294967295. Received -1 | at Object.setHeapSnapshotNearHeapLimit (node:v8:270:3)
+setHeapSnapshotNearHeapLimit 1.5 RangeError ERR_OUT_OF_RANGE The value of "limit" is out of range. It must be an integer. Received 1.5 | at Object.setHeapSnapshotNearHeapLimit (node:v8:270:3)
+setHeapSnapshotNearHeapLimit 0 RangeError ERR_OUT_OF_RANGE The value of "limit" is out of range. It must be >= 1 && <= 4294967295. Received 0 | at Object.setHeapSnapshotNearHeapLimit (node:v8:270:3)
+setHeapSnapshotNearHeapLimit 4294967296 RangeError ERR_OUT_OF_RANGE The value of "limit" is out of range. It must be >= 1 && <= 4294967295. Received 4294967296 | at Object.setHeapSnapshotNearHeapLimit (node:v8:270:3)
+setHeapSnapshotNearHeapLimit 1 ok undefined
+setHeapSnapshotNearHeapLimit again TypeError ERR_INVALID_ARG_TYPE The "limit" argument must be of type number. Received type string ('x') | at Object.setHeapSnapshotNearHeapLimit (node:v8:270:3)
+getCppHeapStatistics x TypeError ERR_INVALID_ARG_VALUE The argument 'type' must be one of: 'brief', 'detailed'. Received 'x' | at Object.getCppHeapStatistics (node:v8:287:3)
+getCppHeapStatistics ok detailed
+getCppHeapStatistics brief ok brief
+writeHeapSnapshot 1 TypeError ERR_INVALID_ARG_TYPE The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1) | at Object.writeHeapSnapshot (node:v8:86:16)
+writeHeapSnapshot options 1 TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (1) | at getHeapSnapshotOptions (node:internal/heap_utils:33:3) | at Object.writeHeapSnapshot (node:v8:88:23)
+writeHeapSnapshot exposeInternals TypeError ERR_INVALID_ARG_TYPE The "options.exposeInternals" property must be of type boolean. Received type number (1) | at getHeapSnapshotOptions (node:internal/heap_utils:38:3) | at Object.writeHeapSnapshot (node:v8:88:23)
+getHeapSnapshot null TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received null | at getHeapSnapshotOptions (node:internal/heap_utils:33:3) | at Object.getHeapSnapshot (node:v8:102:23)
+getHeapSnapshot exposeNumericValues TypeError ERR_INVALID_ARG_TYPE The "options.exposeNumericValues" property must be of type boolean. Received type string ('yes') | at getHeapSnapshotOptions (node:internal/heap_utils:39:3) | at Object.getHeapSnapshot (node:v8:102:23)
+read exposeInternals
+getHeapSnapshot reads Error undefined numeric | at getHeapSnapshotOptions (node:internal/heap_utils:36:5) | at Object.getHeapSnapshot (node:v8:102:23)
+getHeapSnapshot inherited TypeError ERR_INVALID_ARG_TYPE The "options.exposeInternals" property must be of type boolean. Received type number (2) | at getHeapSnapshotOptions (node:internal/heap_utils:38:3) | at Object.getHeapSnapshot (node:v8:102:23)
+queryObjects 1 TypeError ERR_INVALID_ARG_TYPE The "constructor" argument must be of type function. Received type number (1) | at Object.queryObjects (node:internal/heap_utils:73:3)
+queryObjects options 1 TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (1) | at Object.queryObjects (node:internal/heap_utils:75:5)
+queryObjects format TypeError ERR_INVALID_ARG_VALUE The property 'options.format' is invalid. Received 'x' | at Object.queryObjects (node:internal/heap_utils:79:11)
+queryObjects format throws Error undefined format | at Object.queryObjects (node:internal/heap_utils:77:26)
+queryObjects count ok 2
+queryObjects summary ok ["Tracked {}","Tracked {}"]
+queryObjects falsy format ok 2
+get prototype
+queryObjects proxy ok 0
+kept 2
+isBuildingSnapshot ok 0
+addSerializeCallback Error ERR_NOT_BUILDING_SNAPSHOT Operation cannot be invoked when not building startup snapshot | at throwIfNotBuildingSnapshot (node:internal/v8/startup_snapshot:27:11) | at Object.addSerializeCallback (node:internal/v8/startup_snapshot:74:3)
+addDeserializeCallback Error ERR_NOT_BUILDING_SNAPSHOT Operation cannot be invoked when not building startup snapshot | at throwIfNotBuildingSnapshot (node:internal/v8/startup_snapshot:27:11) | at Object.addDeserializeCallback (node:internal/v8/startup_snapshot:47:3)
+setDeserializeMainFunction Error ERR_NOT_BUILDING_SNAPSHOT Operation cannot be invoked when not building startup snapshot | at throwIfNotBuildingSnapshot (node:internal/v8/startup_snapshot:27:11) | at Object.setDeserializeMainFunction (node:internal/v8/startup_snapshot:93:3)
+_readRawBytes 3
+readRawBytes ok cde
+readRawBytes no buffer TypeError undefined Cannot read properties of undefined (reading 'buffer') | at Object.readRawBytes (node:v8:307:37)
+readRawBytes no method TypeError undefined this._readRawBytes is not a function | at Object.readRawBytes (node:v8:304:23)
+write Buffer ok undefined
+  u32 10, u32 2, raw Uint8Array 2 97
+write Uint16Array ok undefined
+  u32 4, u32 4, raw Uint8Array 4 1
+write DataView ok undefined
+  u32 9, u32 2, raw Uint8Array 2 0
+write BigInt64Array ok undefined
+  u32 11, u32 8, raw Uint8Array 8 0
+write Float64Array ok undefined
+  u32 8, u32 8, raw Uint8Array 8 0
+write Uint8ClampedArray ok undefined
+  u32 2, u32 2, raw Uint8Array 2 0
+get constructor
+get byteLength
+get buffer
+get byteOffset
+get byteLength
+write spy ok undefined
+  u32 10, u32 3, raw Uint8Array 3 97
+write plain Error undefined Unserializable host object: { a: 1 } | at Object._writeHostObject (node:v8:374:15)
+write custom error ok E Unserializable host object: [ 1 ]
+write null TypeError undefined Cannot read properties of null (reading 'constructor') | at Object._writeHostObject (node:v8:371:16)
+write no writeUint32 TypeError undefined this.writeUint32 is not a function | at Object._writeHostObject (node:v8:378:10)
+readUint32 1
+readUint32 3
+_readRawBytes 3
+read Uint8Array ok Uint8Array 3 true 2,3,4
+readUint32 3
+readUint32 4
+_readRawBytes 4
+read aligned Int16Array ok Int16Array 4 true 1027,1541
+readUint32 3
+readUint32 4
+_readRawBytes 4
+allocUnsafe 4
+read unaligned Int16Array ok Int16Array 4 true 770,1284
+readUint32 9
+readUint32 2
+_readRawBytes 2
+read DataView ok DataView 2 true 4
+readUint32 10
+readUint32 2
+_readRawBytes 2
+read FastBuffer ok Buffer 2 true 1,2
+readUint32 99
+readUint32 2
+_readRawBytes 2
+read unknown TypeError undefined Cannot read properties of undefined (reading 'BYTES_PER_ELEMENT') | at Object._readHostObject (node:v8:397:36)
+readUint32 13
+readUint32 2
+_readRawBytes 2
+read Float16Array TypeError undefined Cannot read properties of undefined (reading 'BYTES_PER_ELEMENT') | at Object._readHostObject (node:v8:397:36)
+readUint32 1
+readUint32 2
+_readRawBytes 2
+read no buffer TypeError undefined Cannot read properties of undefined (reading 'byteOffset') | at Object._readHostObject (node:v8:399:32)
+round trip ok Buffer:2 Int16Array:4 DataView:2
+serialize symbol Error undefined Symbol(s) could not be cloned. | at Object.serialize (node:v8:423:7)
+serialize function Error undefined () => {} could not be cloned. | at Object.serialize (node:v8:423:7)
+deserialize 1 TypeError ERR_INVALID_ARG_TYPE buffer must be a TypedArray or a DataView | at new DefaultDeserializer (node:v8:386:1) | at Object.deserialize (node:v8:434:15)
+deserialize empty Error undefined Unable to deserialize cloned data due to invalid or unsupported version. | at Object.deserialize (node:v8:435:7)
+Serializer call TypeError undefined Class constructor DefaultSerializer cannot be invoked without 'new' | 
+GCProfiler stop first ok undefined
+GCProfiler stop ok version,startTime,statistics,endTime
+GCProfiler stop again ok undefined
+GCProfiler start other TypeError undefined Cannot read private member #profiler from an object whose class did not declare it | at Object.start (node:v8:443:15)
+GCProfiler call TypeError undefined Class constructor GCProfiler cannot be invoked without 'new' | 
+HeapSnapshotStream HeapSnapshotStream/1/object true constructor,_read,_destroy,Symbol(kUpdateTimer)
+stream function Symbol(owner_symbol) true 65536
+readStart
+destroyed true Symbol(owner_symbol)=undefined
+_destroy again TypeError undefined Cannot set properties of undefined (setting 'Symbol(owner_symbol)') | at HeapSnapshotStream._destroy (node:internal/heap_utils:59:33)
+_read other ok undefined
+HeapSnapshotStream call TypeError undefined Class constructor HeapSnapshotStream cannot be invoked without 'new' | 
+warning ExperimentalWarning v8.queryObjects() is an experimental feature and might change at any time
