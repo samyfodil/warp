@@ -262,8 +262,8 @@ type VM struct {
 	heap heap.Heap
 	// tracer marks through the shared layouts; its Hook traces generator frames and the SAB census.
 	tracer heap.Tracer
-	// gcObserver hears each collection begin (true) and end (false). It runs no JS.
-	gcObserver func(start bool)
+	// gcObserver hears each collection begin (true) and end (false), with its type. It runs no JS.
+	gcObserver func(start bool, typ GCType)
 	// gcPrologue runs at the start of each collection, before marking (SetGCPrologue).
 	gcPrologue func()
 	// prepareStackTrace is the host's stack formatting callback (SetPrepareStackTrace); formattingStack

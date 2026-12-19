@@ -658,9 +658,18 @@ func (vm *VM) ObjectKeys(obj value.Value) ([]string, error) {
 }
 
 // HeapUsed is the arena's live heap plus stack bytes (mem.Memory.Used).
-// SetGCObserver installs fn to hear each collection begin (start true) and end; nil removes it.
-// fn runs inside the collection and must not run JS or allocate in the arena.
-func (vm *VM) SetGCObserver(fn func(start bool)) { vm.gcObserver = fn }
+// GCType is a collection's kind, by V8's GCType value.
+type GCType int
+
+const (
+	GCMinorMarkSweep     GCType = 2 // a young-generation collection
+	GCMarkSweepCompact   GCType = 4 // a full collection, an incremental mark's final pause too
+	GCIncrementalMarking GCType = 8 // the start of an incremental mark
+)
+
+// SetGCObserver installs fn to hear each collection begin (start true) and end, with its type; nil
+// removes it. fn runs inside the collection and must not run JS or allocate in the arena.
+func (vm *VM) SetGCObserver(fn func(start bool, typ GCType)) { vm.gcObserver = fn }
 
 // SetGCPrologue installs fn to run at the start of each collection, before anything is marked
 // (V8's GC prologue callback): a host drops the roots it no longer needs there. fn may write

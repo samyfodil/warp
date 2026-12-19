@@ -42,6 +42,12 @@ func (vm *VM) beginMarking() bool {
 	if vm.gcPrologue != nil {
 		vm.gcPrologue()
 	}
+	// The observer hears the start of the mark as V8's hears its incremental marking start: a
+	// collection of its own, around the roots' marking. The final pause is a full collection.
+	if vm.gcObserver != nil {
+		vm.gcObserver(true, GCIncrementalMarking)
+		defer vm.gcObserver(false, GCIncrementalMarking)
+	}
 	// The censuses describe this mark's live set: the steps add to them, the final pause reconciles.
 	vm.beginCensuses()
 	vm.beginRealmMark(true)

@@ -42,7 +42,7 @@ globalThis.run = async function () {
 				t.Fatal(err)
 			}
 			drained := 0
-			v.SetGCObserver(func(start bool) {
+			v.SetGCObserver(func(start bool, _ GCType) {
 				if start && len(v.drains) > 0 {
 					drained++
 				}

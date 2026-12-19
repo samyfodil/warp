@@ -110,10 +110,14 @@ func (vm *VM) collect() {
 	if vm.gcPrologue != nil {
 		vm.gcPrologue()
 	}
-	if vm.gcObserver != nil {
-		vm.gcObserver(true)
-	}
 	minor := !finishing && vm.minorDue()
+	typ := GCMarkSweepCompact
+	if minor {
+		typ = GCMinorMarkSweep
+	}
+	if vm.gcObserver != nil {
+		vm.gcObserver(true, typ)
+	}
 	vm.gcCycles++
 	verify := minor && vm.gcVerify && vm.verifyDue()
 	if verify {
@@ -166,7 +170,7 @@ func (vm *VM) collect() {
 	vm.publishSweepGen() // refresh the ext-slot IC sweepGen guard
 	vm.gcLowered = nil
 	if vm.gcObserver != nil {
-		vm.gcObserver(false)
+		vm.gcObserver(false, typ)
 	}
 }
 

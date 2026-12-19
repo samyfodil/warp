@@ -66,6 +66,8 @@ type Runtime struct {
 	nextWeak       int
 	globalReleased *globalReleases
 	compileCaches  []*unitcache.Dir // WithCompileCache's and SetCompileCache's stores, flushed by Close
+	onGC           func(start bool) // OnGC's
+	gcCallbacks    []*gcCallback    // AddGCCallback's
 	vm             *jsruntime.VM
 	memBytes       int // WithMemoryLimit's cap
 
