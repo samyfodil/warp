@@ -9,6 +9,7 @@ t(1, () => structuredClone(1, { transfer: [1] })); t(2, () => structuredClone(1,
 t(4, () => structuredClone(1, 1)); t(5, () => structuredClone()); t(6, () => MessageChannel());
 const ab = new ArrayBuffer(1); const c = structuredClone(ab, { transfer: [ab] }); log(ab.byteLength, c.byteLength);
 t(7, () => structuredClone(ab, { transfer: [ab] }));
+{ const rb = new ArrayBuffer(2, { maxByteLength: 8 }); new Uint8Array(rb)[1] = 9; const rc = structuredClone({ rb }, { transfer: [rb] }).rb; log(rb.detached, rc.byteLength, rc.resizable, rc.maxByteLength, new Uint8Array(rc)[1]); }
 const a2 = new ArrayBuffer(2); t(8, () => structuredClone(1, { transfer: [a2, a2] }));
 t(9, () => p1.postMessage(1, { transfer: null })); t(10, () => p1.postMessage(1, null)); t(11, () => p1.postMessage(1, 1));
 t(12, () => p1.postMessage(1, [p1])); t(13, () => p1.postMessage(p2)); t(14, () => p1.postMessage(1, [p2, p2]));

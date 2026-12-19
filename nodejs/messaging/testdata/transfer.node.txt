@@ -6,6 +6,7 @@
 6 TypeError TypeError ERR_CONSTRUCT_CALL_REQUIRED Cannot call constructor without `new`
 0 1
 7 DOMException DataCloneError 25 Cannot transfer object of unsupported type.
+true 2 true 8 9
 8 DOMException DataCloneError 25 Transfer list contains duplicate ArrayBuffer
 9 TypeError TypeError ERR_INVALID_ARG_TYPE Optional options.transfer argument must be an iterable
 10 ok true
