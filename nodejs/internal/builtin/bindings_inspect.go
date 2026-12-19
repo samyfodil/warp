@@ -300,6 +300,7 @@ func init() {
 	})
 	// hasIntl: the engine has Intl, and string widths come from Unicode's tables (icu above).
 	// hasOpenSSL: the build has crypto and TLS (Go's, in nodejs/crypto and nodejs/tls).
+	// getDefaultLocale: the engine's default locale (v8::Isolate::GetDefaultLocale).
 	RegisterBinding("config", func(r *js.Runtime) (js.Value, error) {
 		o, err := r.NewObject()
 		if err != nil {
@@ -308,7 +309,12 @@ func init() {
 		if err := o.Set("hasOpenSSL", true); err != nil {
 			return js.Value{}, err
 		}
-		return o, o.Set("hasIntl", true)
+		if err := o.Set("hasIntl", true); err != nil {
+			return js.Value{}, err
+		}
+		return o, goutil.SetFunc(r, o, "getDefaultLocale", func(js.FunctionCall) (js.Value, error) {
+			return r.ToValue(r.DefaultLocale())
+		})
 	})
 	// internalBinding('builtins') (src/node_builtins.cc): the builtin ids, each one's function, and
 	// where realm.js hands back its loaders.

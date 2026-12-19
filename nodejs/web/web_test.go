@@ -3,6 +3,8 @@ package web_test
 import (
 	"testing"
 
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
 )
 
@@ -13,3 +15,15 @@ func TestAbort(t *testing.T) { nodetest.Check(t, "testdata/abort.js", nil) }
 // The web interfaces and functions on globalThis are lazy data properties, as node's
 // defineLazyProperties makes them.
 func TestGlobalDescriptors(t *testing.T) { nodetest.Check(t, "testdata/globaldesc.js", nil) }
+
+// internal/navigator: the navigator global and the Navigator class, against node with
+// --expose-internals.
+func TestNavigator(t *testing.T) {
+	nodetest.Check(t, "testdata/navigator.js", func(r *js.Runtime) error {
+		m, err := builtin.Require(r, "internal/navigator")
+		if err != nil {
+			return err
+		}
+		return r.Set("navigatorModule", m)
+	})
+}
