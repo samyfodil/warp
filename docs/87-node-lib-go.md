@@ -591,6 +591,19 @@ of Next and the plain server on .12, 3 rounds)
   and net each had a copy. v8 is off Next's request path (it reads heap statistics per request only
   in dev): on .12, 400 serial requests, 6 runs each, 15.44 s with the JS and 15.67 s with the Go, and
   on a second run 15.58 s and 15.63 s.
+  (y) vm, internal/vm and internal/vm/module (12-19): Script over ContextifyScript, createContext,
+  the run functions, compileFunction and measureMemory, internal/vm's helpers, and Module,
+  SourceTextModule and SyntheticModule over ModuleWrap, each in node's frames at node's positions
+  (vm.js, internal/vm.js and internal/vm/module.js, 1,104 lines, deleted). ModuleWrap now takes the
+  context, the line and column offsets (the runtime's NewSourceModuleAt: V8's ScriptOrigin offsets)
+  and cachedData. A timeout or breakOnSigint bounds the run alone, nested runs too: RunContext from
+  a host function arms its deadline and cancel for the JS it runs and ends there, as node's Watchdog
+  does with TerminateExecution, and the CLI hands SIGINT to the innermost run that breaks on it.
+  Fixtures module_frames and bounded_runs (node-recorded, both tiers). The Go API's cost showed in
+  vm.runInContext (43 to 52 µs a call against the JS); Runtime.Data now looks a key up in a per-type
+  cache, and createContext skips its option reads when there are none. On .12, gb94 to gb95: isContext
+  0.60 to 0.46 µs, createContext(ctx) 0.86 to 0.53 µs, vm.runInThisContext 28 to 25 µs,
+  vm.runInContext 52 to 50 µs; Next, 400 serial requests, 6 runs each, 15.57 s both.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
