@@ -61,7 +61,7 @@ func (r *Runtime) NewFunctionTemplate(name string, length int, fn Func) (*Functi
 	return &FunctionTemplate{r: r, proto: proto.Keep()}, nil
 }
 
-// New makes a function of t carrying data, an object.
+// New makes a function of t carrying data, an object, or none when data is undefined.
 func (t *FunctionTemplate) New(data Value) (Value, error) {
 	r := t.r
 	d, err := r.raw(data)
