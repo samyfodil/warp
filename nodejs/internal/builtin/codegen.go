@@ -55,8 +55,14 @@ func (c *codeGen) install() {
 func (c *codeGen) modify(context, source js.Value, _ bool) (js.ModifyCodeGenerationFromStringsResult, error) {
 	r := c.r
 	if h := ErrorHooksOf(r); h.SourceMapsEnabled && h.MaybeCacheGeneratedSourceMap.IsFunction() {
+		var err error
+		if h.MaybeCacheGeneratedSourceMapGo != nil {
+			err = h.MaybeCacheGeneratedSourceMapGo(source)
+		} else {
+			_, err = r.Call(h.MaybeCacheGeneratedSourceMap, context, source)
+		}
 		var ex *js.Exception
-		if _, err := r.Call(h.MaybeCacheGeneratedSourceMap, context, source); err != nil && !errors.As(err, &ex) {
+		if err != nil && !errors.As(err, &ex) {
 			return js.ModifyCodeGenerationFromStringsResult{}, err
 		}
 	}

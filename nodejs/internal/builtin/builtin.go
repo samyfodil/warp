@@ -553,8 +553,11 @@ func init() {
 				r.SetPrepareStackTrace(call.Argument(0))
 				return js.Value{}, nil
 			},
-			"setGetSourceMapErrorSource":      hook(&h.SourceMapErrorSource),
-			"setMaybeCacheGeneratedSourceMap": hook(&h.MaybeCacheGeneratedSourceMap),
+			"setGetSourceMapErrorSource": hook(&h.SourceMapErrorSource),
+			"setMaybeCacheGeneratedSourceMap": func(call js.FunctionCall) (js.Value, error) {
+				h.MaybeCacheGeneratedSourceMap, h.MaybeCacheGeneratedSourceMapGo = call.Argument(0), nil
+				return js.Value{}, nil
+			},
 			"setSourceMapsEnabled": func(call js.FunctionCall) (js.Value, error) {
 				h.SourceMapsEnabled = call.Argument(0).ToBoolean()
 				c, err := codeGenOf(r)
@@ -693,9 +696,12 @@ func init() {
 
 // ErrorHooks are the callbacks node's lib gives the errors binding for V8's error hooks.
 type ErrorHooks struct {
-	PrepareStackTrace                             js.Value
-	SourceMapErrorSource                          js.Value
-	MaybeCacheGeneratedSourceMap                  js.Value
+	PrepareStackTrace            js.Value
+	SourceMapErrorSource         js.Value
+	MaybeCacheGeneratedSourceMap js.Value
+	// MaybeCacheGeneratedSourceMapGo is the Go body of MaybeCacheGeneratedSourceMap when the
+	// source map cache made it, which the code generation callback calls without a JS call.
+	MaybeCacheGeneratedSourceMapGo                func(source js.Value) error
 	EnhanceBeforeInspector, EnhanceAfterInspector js.Value
 	SourceMapsEnabled                             bool
 }

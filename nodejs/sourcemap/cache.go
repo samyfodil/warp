@@ -120,7 +120,7 @@ func loadCache(r *js.Runtime, module js.Value) error {
 	// node's bootstrap gives the errors binding maybeCacheGeneratedSourceMap, which the code
 	// generation callback calls while source maps are on: every way of turning them on loads this.
 	if h := builtin.ErrorHooksOf(r); !h.MaybeCacheGeneratedSourceMap.IsFunction() {
-		h.MaybeCacheGeneratedSourceMap = generated
+		h.MaybeCacheGeneratedSourceMap, h.MaybeCacheGeneratedSourceMapGo = generated, c.maybeCacheGenerated
 	}
 	exports, err := c.l.Scope("findSourceMap", c.findSourceMap, "getSourceMapsSupport", getSupport,
 		"setSourceMapsSupport", c.setSourceMapsSupport, "maybeCacheSourceMap", c.maybeCacheSourceMap,
@@ -280,8 +280,11 @@ func (c *cacheLib) moduleCache() *cacheMap {
 // maybeCacheGeneratedSourceMap(content): the map of eval'd code that names itself with a sourceURL
 // comment, cached under that URL; what caching it throws goes to debug.
 func (c *cacheLib) maybeCacheGeneratedSourceMapJS(call js.FunctionCall) (js.Value, error) {
-	content := call.Argument(0)
-	return c.in("maybeCacheGeneratedSourceMap", 212, 9, func(x *goutil.Run) js.Value {
+	return js.Value{}, c.maybeCacheGenerated(call.Argument(0))
+}
+
+func (c *cacheLib) maybeCacheGenerated(content js.Value) error {
+	_, err := c.in("maybeCacheGeneratedSourceMap", 212, 9, func(x *goutil.Run) js.Value {
 		if !c.coverage(x, 212, 21) && !c.enabled {
 			return js.Value{}
 		}
@@ -301,6 +304,7 @@ func (c *cacheLib) maybeCacheGeneratedSourceMapJS(call js.FunctionCall) (js.Valu
 		}
 		return js.Value{}
 	})
+	return err
 }
 
 // sourceURLComment is extractSourceURLMagicComment(content): the URL of the last sourceURL comment,
