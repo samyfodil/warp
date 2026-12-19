@@ -3,7 +3,8 @@
 // Go (docs/84): the module (netmod.go), net.Socket with its connect (socket.go, connect.go) and
 // net.Server (server.go). "dgram" is Go too: internal/dgram (dgram.go) and dgram.Socket
 // (dgramsocket.go), and so are "dns" and "dns/promises" with internal/dns/* (dns.go). "cluster" is
-// node v23.11.1's own lib/cluster.js and the internals it uses (lib/), run by the builtin loader.
+// Go too: the module, internal/cluster/utils and worker (cluster.go), the primary's handles
+// (clusterhandles.go), the primary (clusterprimary.go) and a worker's side (clusterchild.go).
 // All of them stand on bindings written here in Go on the host's sockets and resolver: tcp_wrap
 // (tcp.go) and udp_wrap (udp.go) on the handles of nodejs/internal/streambase, cares_wrap
 // (cares.go: getaddrinfo and getnameinfo; resolver.go: ChannelWrap, a DNS client over the host's

@@ -533,6 +533,21 @@ of Next and the plain server on .12, 3 rounds)
   held it, since that exec may recompile it. The IPv6 test is hand-written, checked against node's
   regexp. dns' setServers runs utils' addrSplitRE the same way (RegExpReplaceUnmodified for its
   replace) and calls isIP where node does: it had answered strings in Go even with exec replaced.
+  (u) cluster and internal/cluster/{utils,worker,shared_handle,round_robin_handle,primary,child}
+  (12-19): the primary (setupPrimary's settings and scheduling policy, fork with the worker
+  process's env and inspect port, the worker's events and its removal, cluster.disconnect, the
+  workers' messages: queryServer's handles, listening, close), the SharedHandle and
+  RoundRobinHandle the workers' servers listen on, and a worker's side (_setupWorker, _getServer
+  with a shared handle or a round-robin one's faux handle, the connections the primary hands over,
+  disconnect and destroy), in node's frames ("Worker.destroy", "cluster._getServer",
+  "handle.onconnection"). The module-private maps are SafeMaps the Go code reads with the Map
+  operations, which run no JS; a handle's own maps are read through their methods, as node does.
+  warp's run_main_module had not run initializeClusterIPC, so a worker never set itself up; it
+  runs now, as node's prepareMainThreadExecution does. A host function's spread names its iterable
+  in the TypeError as V8 does ("settings.execArgv is not iterable": Runtime.ForOfNamed, the host's
+  side of V8's CallPrinter), and `x | 0` and `&` are goutil's BitOr and BitAnd. Two workers forked
+  and listening take about 215 ms with node's JS or the Go port (node 97 ms), and 2000 round-robin
+  connections 4.4 s with either (node 1.8 s): the gap to node is not in cluster's code.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
