@@ -75,7 +75,7 @@ func (t *FunctionTemplate) New(data Value) (Value, error) {
 	return r.alloc(func() (Value, error) {
 		f, err := r.vm.NewHostInstance(p, d)
 		if err == nil && t.ctor && !t.noProto {
-			err = r.vm.MakeConstructor(f)
+			err = r.vm.MakeConstructorLazy(f)
 		}
 		return r.wrapErr(f, err)
 	})

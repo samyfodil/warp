@@ -142,6 +142,19 @@ func (vm *VM) SetFunctionLength(f value.Value, length float64) error {
 	return vm.setFuncLength(f.Ref(), length)
 }
 
+// MakeConstructorLazy is MakeConstructor(f) for a host function owning only its length and name, as
+// a FunctionTemplate's instance is born: the prototype is made when first observed, as V8 makes a
+// function's (FuncFlagLazyTail), not at birth.
+func (vm *VM) MakeConstructorLazy(f value.Value) error {
+	cell := vm.objInternal(f.Ref())
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) != value.FuncKindHost ||
+		vm.readU32(f.Ref(), value.ObjCountOff) != 2 || vm.readU32(cell, value.FuncFlagsOff)&value.FuncFlagLazyMeta != 0 {
+		return vm.MakeConstructor(f)
+	}
+	vm.writeU32(cell, value.FuncFlagsOff, vm.readU32(cell, value.FuncFlagsOff)|value.FuncFlagLazyTail)
+	return nil
+}
+
 // MakeConstructor is MakeConstructor(f): f's own prototype, writable only, an ordinary object of the
 // current realm whose own constructor, writable and configurable, is f.
 func (vm *VM) MakeConstructor(f value.Value) error {

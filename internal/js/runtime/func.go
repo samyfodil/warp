@@ -398,9 +398,9 @@ func (vm *VM) materializeFuncTail(objRef, cell uint32) error {
 	vm.writeU32(cell, value.FuncFlagsOff, flags&^value.FuncFlagLazyTail)
 	userCount := int(vm.readU32(objRef, value.ObjCountOff)) - 2 // own props added while lazy (after length,name)
 
-	meta := vm.protoRef(vm.readU32(cell, value.FuncTargetOff))
+	host := vm.readU32(cell, value.FuncKindOff) == value.FuncKindHost
 	fnVal := value.NewFunction(objRef)
-	if !meta.Strict { // sloppy ordinary: the legacy arguments and caller come before .prototype
+	if vm.lazyTailSloppy(cell) { // sloppy ordinary: the legacy arguments and caller come before .prototype
 		if err := vm.installLegacyFunctionAccessors(objRef); err != nil {
 			return err
 		}
@@ -427,8 +427,11 @@ func (vm *VM) materializeFuncTail(objRef, cell uint32) error {
 	if err := vm.defineOwnProp(proto.Ref(), vm.ctorKeyRef(), fnVal, value.PropWritable|value.PropConfigurable); err != nil {
 		return err
 	}
-	if err := vm.setPrivateSlot(proto.Ref(), initialCtorKey, fnVal); err != nil {
-		return err
+	// A host function's is MakeConstructor's prototype, which names no instances.
+	if !host {
+		if err := vm.setPrivateSlot(proto.Ref(), initialCtorKey, fnVal); err != nil {
+			return err
+		}
 	}
 	// The tail [(arguments, caller,) prototype] was just APPENDED after any own props the user added
 	// while the tail was lazy. But its birth position is right after [length, name] — spec
@@ -539,7 +542,7 @@ func (vm *VM) forEachDeferredKey(objRef uint32, fn func(keyRef uint32)) {
 	if flags&value.FuncFlagLazyTail == 0 {
 		return
 	}
-	if !vm.protoRef(vm.readU32(cell, value.FuncTargetOff)).Strict && vm.legacyCallerGet.IsFunction() {
+	if vm.lazyTailSloppy(cell) && vm.legacyCallerGet.IsFunction() {
 		if vm.tailKeyArgs == 0 {
 			vm.tailKeys()
 		}
@@ -547,6 +550,13 @@ func (vm *VM) forEachDeferredKey(objRef uint32, fn func(keyRef uint32)) {
 		fn(vm.tailKeyCaller)
 	}
 	fn(vm.protoKeyRef())
+}
+
+// lazyTailSloppy reports whether the lazy tail of the function whose FuncCell is cell holds the
+// legacy arguments and caller: a sloppy JS function's does, a host constructor's
+// (MakeConstructorLazy) never.
+func (vm *VM) lazyTailSloppy(cell uint32) bool {
+	return vm.readU32(cell, value.FuncKindOff) != value.FuncKindHost && !vm.protoRef(vm.readU32(cell, value.FuncTargetOff)).Strict
 }
 
 // lazyFuncCell is the FuncCell of objRef if it is a function with any of flags set, else 0.

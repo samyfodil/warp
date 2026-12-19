@@ -1778,7 +1778,8 @@ const (
 	// number of the realm it was made in (its [[Realm]]) plus one, 0 when that realm has no number of
 	// its own (realmNoDirect), so the call path tells a same-realm call without walking.
 	FuncFlagRealmShift = 12
-	// FuncFlagLazyTail (JS functions only): the own-property tail [prototype, (caller, arguments)] has
+	// FuncFlagLazyTail (JS functions, and host constructors a FunctionTemplate makes): the
+	// own-property tail [prototype, (caller, arguments)] has
 	// NOT been materialized yet — the object carries only [length, name], or nothing while those are
 	// lazy too (FuncFlagLazyMeta). The property machinery
 	// (ownEntry / forEachEntry) materializes it on first observation. Lets an ordinary closure that is
