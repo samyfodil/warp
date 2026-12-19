@@ -2433,8 +2433,19 @@ func relCmp(op bytecode.Op, cmp, _ int) bool {
 // typeOf returns the JS `typeof` string for v as an interned heap string. The result names are
 // allocated once and pinned.
 func (vm *VM) typeOf(v value.Value) (value.Value, error) {
-	var idx int
-	var name string
+	idx, name := vm.typeClass(v)
+	if c := vm.typeofVals[idx]; c.IsString() { // the interned result refs are pinned, so a cached hit skips the intern probe
+		return c, nil
+	}
+	tv, err := vm.internType(name)
+	if err == nil {
+		vm.typeofVals[idx] = tv
+	}
+	return tv, err
+}
+
+// typeClass is v's `typeof` name and its index in typeofVals.
+func (vm *VM) typeClass(v value.Value) (idx int, name string) {
 	switch {
 	case v.IsNumber():
 		idx, name = 0, value.TypeNameNumber
@@ -2453,14 +2464,7 @@ func (vm *VM) typeOf(v value.Value) (value.Value, error) {
 	default: // null and objects
 		idx, name = 7, value.TypeNameObject
 	}
-	if c := vm.typeofVals[idx]; c.IsString() { // the interned result refs are pinned, so a cached hit skips the intern probe
-		return c, nil
-	}
-	tv, err := vm.internType(name)
-	if err == nil {
-		vm.typeofVals[idx] = tv
-	}
-	return tv, err
+	return idx, name
 }
 
 // internType returns the interned, pinned heap string value for a typeof result name; it shares the

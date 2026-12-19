@@ -2270,11 +2270,8 @@ func (vm *VM) deleteFailure(objRef, keyRef uint32) error {
 
 // typeName is typeof v.
 func (vm *VM) typeName(v value.Value) string {
-	t, err := vm.typeOf(v)
-	if err != nil {
-		return value.TypeNameObject
-	}
-	return vm.mem.ReadString(t.Ref())
+	_, name := vm.typeClass(v)
+	return name
 }
 
 // opDeleteProp executes OpDeleteProp: R[a] = delete R[b][Strings[c]]. A nullish base is a
