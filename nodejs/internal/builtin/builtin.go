@@ -433,27 +433,6 @@ var privateSymbols = [][2]string{
 	{"source_map_data_private_symbol", "node:source_map_data_private_symbol"},
 }
 
-// RunMainModule runs node's internal/main/run_main_module.js, which runs process.argv[1] as the
-// main module through node's own loaders, as node does for `node file`. Like node's other
-// internal/main scripts it takes (process, require, internalBinding, primordials).
-func RunMainModule(r *js.Runtime) error {
-	s, err := get(r)
-	if err != nil {
-		return err
-	}
-	fn, err := r.CompileFunction(js.Value{}, source("internal/main/run_main_module"), builtinOrigin("internal/main/run_main_module"),
-		[]string{"process", "require", "internalBinding", "primordials"}, nil)
-	if err != nil {
-		return err
-	}
-	proc, err := processObject(r)
-	if err != nil {
-		return err
-	}
-	_, err = r.Call(fn, js.Value{}, proc, s.require, s.binding, s.primordials)
-	return err
-}
-
 // Binding is internalBinding(name) for r, made on first use.
 func Binding(r *js.Runtime, name string) (js.Value, error) {
 	s, err := get(r)

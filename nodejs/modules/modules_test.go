@@ -293,3 +293,9 @@ func TestESMLoader(t *testing.T) {
 // The public module: Module with the loaders' functions and the source map API set on it, in
 // node's frames.
 func TestPublicModule(t *testing.T) { nodetest.CheckProcess(t, "testdata/public_module.js", false) }
+
+// node's internal/main/run_main_module: the RegExp statics reset before user code, process.argv[1]
+// resolved, and the frames down to its Module.runMain call.
+func TestRunMainModule(t *testing.T) {
+	nodetest.CheckProcess(t, "testdata/run_main_module.js", false)
+}

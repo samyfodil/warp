@@ -1,0 +1,4 @@
+statics ["","","","","","","",""]
+argv1 true true
+frames 9 Module._compile (node:internal/modules/cjs/loader:1734:14) | Object..js (node:internal/modules/cjs/loader:1899:10) | Module.load (node:internal/modules/cjs/loader:1469:32) | Module._load (node:internal/modules/cjs/loader:1286:12) | TracingChannel.traceSync (node:diagnostics_channel:322:14) | wrapModuleLoad (node:internal/modules/cjs/loader:235:24) | Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:151:5) | node:internal/main/run_main_module:33:47
+main true . false true
