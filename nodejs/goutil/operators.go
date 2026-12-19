@@ -1,6 +1,7 @@
 package goutil
 
 import (
+	"math"
 	"math/big"
 
 	"github.com/samyfodil/warp/internal/value"
@@ -57,22 +58,42 @@ func Div(r *js.Runtime, a, b js.Value) (js.Value, error) {
 	if x, y, ok := numbers(a, b); ok {
 		return r.Number(x / y), nil
 	}
-	na, err := r.ToNumeric(a)
+	na, nb, err := dividing(r, a, b)
 	if err != nil {
 		return js.Value{}, err
 	}
-	nb, err := r.ToNumeric(b)
+	return arith(r, na, nb, func(x, y float64) float64 { return x / y }, (*big.Int).Quo)
+}
+
+// Mod is the % operator: the remainder takes the dividend's sign, and a zero BigInt divisor is a
+// RangeError.
+func Mod(r *js.Runtime, a, b js.Value) (js.Value, error) {
+	if x, y, ok := numbers(a, b); ok {
+		return r.Number(math.Mod(x, y)), nil
+	}
+	na, nb, err := dividing(r, a, b)
 	if err != nil {
 		return js.Value{}, err
+	}
+	return arith(r, na, nb, math.Mod, (*big.Int).Rem)
+}
+
+// dividing is ToNumeric of a dividend and a divisor, or the RangeError of a zero BigInt divisor.
+func dividing(r *js.Runtime, a, b js.Value) (na, nb js.Value, err error) {
+	if na, err = r.ToNumeric(a); err != nil {
+		return
+	}
+	if nb, err = r.ToNumeric(b); err != nil {
+		return
 	}
 	if na.IsBigInt() && nb.IsBigInt() && nb.ToBigInt().Sign() == 0 {
 		e, err := r.NewError("RangeError", "Division by zero")
 		if err != nil {
-			return js.Value{}, err
+			return js.Value{}, js.Value{}, err
 		}
-		return js.Value{}, r.Throw(e)
+		return js.Value{}, js.Value{}, r.Throw(e)
 	}
-	return arith(r, na, nb, func(x, y float64) float64 { return x / y }, (*big.Int).Quo)
+	return na, nb, nil
 }
 
 // BitAnd is the & operator.
