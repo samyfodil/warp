@@ -20,3 +20,6 @@ func TestTypesAgainstNode(t *testing.T) { nodetest.Check(t, "testdata/types.js",
 
 // util.parseEnv over node's .env parser.
 func TestParseEnvAgainstNode(t *testing.T) { nodetest.Check(t, "testdata/parseenv.js", nil) }
+
+// sys, util's old name, and its deprecation.
+func TestSysAgainstNode(t *testing.T) { nodetest.Check(t, "testdata/sys.js", nil) }
