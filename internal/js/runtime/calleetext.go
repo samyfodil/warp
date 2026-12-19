@@ -20,6 +20,7 @@ type errSite struct {
 	top    bool
 	spread bool
 	async  bool
+	name   string // the iterable as a host function renders it, for its not-iterable error
 }
 
 func (vm *VM) siteAt(idx, pc, entry int) errSite {
@@ -108,6 +109,9 @@ func (vm *VM) calleeAt(s errSite, kind callsite.Kind) (string, callsite.Hint) {
 
 // notIterableError is the TypeError of iterating v, which has no callable @@iterator, at s.
 func (vm *VM) notIterableError(v value.Value, s errSite) error {
+	if s.name != "" {
+		return vm.typeErr(s.name + " is not iterable")
+	}
 	name, hint := "", callsite.NotFound
 	if st, ok := vm.siteSource(s); ok {
 		site := callsite.GetIterator

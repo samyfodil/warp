@@ -495,6 +495,33 @@ func TestForOfAt(t *testing.T) {
 	}
 }
 
+// ForOfNamed names the value that is not iterable as V8 names it at its call site, and iterates one that
+// is as ForOf does.
+func TestForOfNamed(t *testing.T) {
+	r := newRT(t)
+	for _, src := range []string{`({})`, `undefined`, `null`, `({ [Symbol.iterator]: 1 })`, `5`} {
+		v, err := r.RunString(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = r.ForOfNamed(v, "o.b", func(Value) error { return nil })
+		if err == nil || !strings.Contains(err.Error(), "TypeError: o.b is not iterable") {
+			t.Errorf("ForOfNamed(%s) = %v, want o.b is not iterable", src, err)
+		}
+	}
+	v, err := r.RunString(`new Set([1, 2])`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var items []string
+	if err := r.ForOfNamed(v, "s", func(item Value) error {
+		items = append(items, item.String())
+		return nil
+	}); err != nil || strings.Join(items, ",") != "1,2" {
+		t.Errorf("ForOfNamed(set) = %v, %v, want 1,2", items, err)
+	}
+}
+
 // A host async function parked at an await (AsyncFrame) shows in an async trace as V8 shows an async
 // function of the host's JS: an error whose stack is captured in a job on the way to it (node's
 // handleErrorFromBinding) shows "at async Object.stat" and then its JS awaiter, and a trace taken

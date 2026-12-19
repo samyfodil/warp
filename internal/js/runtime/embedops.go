@@ -564,12 +564,22 @@ func (vm *VM) ForOf(v value.Value, fn func(value.Value) error) error {
 	return vm.ForOfMoving(v, 0, 0, 0, fn)
 }
 
+// ForOfNamed is ForOf of the expression a host function renders as name: a v with no callable
+// @@iterator throws V8's "<name> is not iterable", as V8 names the iterable at its call site.
+func (vm *VM) ForOfNamed(v value.Value, name string, fn func(value.Value) error) error {
+	return vm.forOf(v, errSite{name: name}, 0, 0, 0, fn)
+}
+
 // ForOfMoving is ForOf run by a host function: its newest host frame moves to site atIter to get the
 // iterator, to atNext for each step and to atClose to close it, as V8 shows a for-of loop's parts at
 // their own positions. A zero site leaves the frame where it is.
 func (vm *VM) ForOfMoving(v value.Value, atIter, atNext, atClose uint32, fn func(value.Value) error) error {
+	return vm.forOf(v, errSite{}, atIter, atNext, atClose, fn)
+}
+
+func (vm *VM) forOf(v value.Value, s errSite, atIter, atNext, atClose uint32, fn func(value.Value) error) error {
 	vm.moveHostFrameTo(atIter)
-	iter, next, err := vm.getIteratorRecord(v)
+	iter, next, err := vm.getIteratorRecordAt(v, s)
 	if err != nil {
 		return err
 	}

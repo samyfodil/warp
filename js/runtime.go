@@ -3293,6 +3293,22 @@ func (r *Runtime) ForOf(v Value, fn func(item Value) error) error {
 	})
 }
 
+// ForOfNamed is ForOf of the expression name, as the code a host function stands for would write it:
+// a v that is not iterable throws V8's "<name> is not iterable" (V8 names the iterable at its call
+// site).
+func (r *Runtime) ForOfNamed(v Value, name string, fn func(item Value) error) error {
+	if r.faultErr != nil {
+		return r.faultErr
+	}
+	x, err := r.raw(v)
+	if err != nil {
+		return err
+	}
+	return r.opCallback(func(e jsEntry) error {
+		return r.vm.ForOfNamed(x, name, func(item value.Value) error { return r.asCaller(e, item, fn) })
+	})
+}
+
 // ForOfSites are a for-of loop's positions in a host function: where it gets the iterator, where it
 // steps it, and where it closes it.
 type ForOfSites struct{ Iterator, Next, Close FrameSite }
