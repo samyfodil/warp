@@ -50,6 +50,10 @@ writeTDZConst: ReferenceError: Cannot access 'c' before initialization | at writ
 writeTDZConstClosure: ReferenceError: Cannot access 'c' before initialization | at f 70:77 < at writeTDZConstClosure 70:41
 superProp: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 71:60 < at superProp 71:88
 superPropArrow: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at f 72:89 < at new D 72:92 < at superPropArrow 72:116
+superPropStore: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 73:82 < at superPropStore 73:126 ran false
+superPropCompound: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 74:68 < at superPropCompound 74:102
+superPropUpdate: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 75:66 < at superPropUpdate 75:97
+superPropPattern: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 76:74 < at superPropPattern 76:103
 readRet: ReferenceError: Cannot access 'v' before initialization | at readRet 21:28
 readAdd: ReferenceError: Cannot access 'v' before initialization | at readAdd 22:41
 readComma: ReferenceError: Cannot access 'v' before initialization | at readComma 23:45
@@ -102,3 +106,7 @@ writeTDZConst: ReferenceError: Cannot access 'c' before initialization | at writ
 writeTDZConstClosure: ReferenceError: Cannot access 'c' before initialization | at f 70:77 < at writeTDZConstClosure 70:41
 superProp: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 71:60 < at superProp 71:88
 superPropArrow: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at f 72:89 < at new D 72:92 < at superPropArrow 72:116
+superPropStore: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 73:82 < at superPropStore 73:126 ran false
+superPropCompound: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 74:68 < at superPropCompound 74:102
+superPropUpdate: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 75:66 < at superPropUpdate 75:97
+superPropPattern: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 76:74 < at superPropPattern 76:103
