@@ -20,12 +20,14 @@
 package eventloop
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
 	"math"
 	"os"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -117,6 +119,7 @@ type EventLoop struct {
 	eventsWaiting  int64
 
 	pendingAsync int // RunAsync requests in flight
+	asyncHandles int // NewAsyncHandle's so far
 	handleRefs   int // referenced Handles
 
 	// The poll phase's queue: RunOnLoop jobs and completed requests, in arrival order. Other
@@ -183,6 +186,54 @@ type pollJob struct {
 	io      bool // a Handle's callback: it runs in a poll phase, which a loop that is not alive never reaches
 	clear   bool // a ClearTimeout or ClearInterval from Go: it still runs when Stop ends the loop first
 	task    bool // a foreground task of the Runtime's (postTask): a poll phase or drainTasks runs it
+	order   int  // the libuv async handle that delivers it (asyncThreadpool...), 0 for none
+}
+
+// The async handles libuv's loop and node make before any of the program's, in that order; the
+// ones NewAsyncHandle makes follow. libuv's async handles share one wakeup, and the poll that sees
+// it runs every signaled handle's callback in the order the handles were made (uv__async_io).
+const (
+	asyncThreadpool = 1 + iota // uv_loop_init's wq_async: the thread pool's completions
+	asyncPlatform              // NodePlatform's per-isolate flush_tasks_: the foreground tasks
+	asyncEnvTasks              // Environment's task_queues_async_: SetImmediateThreadsafe
+	asyncHandles               // the first NewAsyncHandle's
+)
+
+// orderAsync runs the async handles' callbacks of jobs, one poll's, as uv__async_io does: together,
+// where the first was signaled, in the order their handles were made, each handle's in the order
+// they were signaled.
+func orderAsync(jobs []pollJob) []pollJob {
+	first, last, gap, grouped := -1, 0, false, true
+	for i := range jobs {
+		o := jobs[i].order
+		if o == 0 {
+			gap = first >= 0
+			continue
+		}
+		if first < 0 {
+			first = i
+		} else if o < last || gap {
+			grouped = false
+		}
+		last = o
+	}
+	if grouped {
+		return jobs
+	}
+	out := make([]pollJob, 0, len(jobs))
+	out = append(out, jobs[:first]...)
+	for _, j := range jobs[first:] {
+		if j.order != 0 {
+			out = append(out, j)
+		}
+	}
+	slices.SortStableFunc(out[first:], func(a, b pollJob) int { return cmp.Compare(a.order, b.order) })
+	for _, j := range jobs[first:] {
+		if j.order == 0 {
+			out = append(out, j)
+		}
+	}
+	return out
 }
 
 func (j *pollJob) run() error {
@@ -454,7 +505,7 @@ func (loop *EventLoop) RunAsyncErr(work func(), done func(*js.Runtime) error) {
 		loop.pendingLock.Lock()
 		loop.pending = append(loop.pending, pollJob{fn: func() error {
 			return loop.inFrame(frame, func() error { return done(loop.vm) })
-		}, async: true})
+		}, async: true, order: asyncThreadpool})
 		loop.pendingLock.Unlock()
 		loop.wakeup()
 	})
@@ -467,6 +518,7 @@ func (loop *EventLoop) RunAsyncErr(work func(), done func(*js.Runtime) error) {
 type Handle struct {
 	loop   *EventLoop
 	frame  js.Value // the async context frame its callbacks run in: the one current when it was made
+	order  int      // an async handle's (NewAsyncHandle), 0 for others
 	refed  bool
 	closed bool
 }
@@ -475,6 +527,16 @@ type Handle struct {
 func (loop *EventLoop) NewHandle() *Handle {
 	h := &Handle{loop: loop, frame: loop.currentFrame()}
 	h.Ref()
+	return h
+}
+
+// NewAsyncHandle returns a referenced Handle whose Post is uv_async_send: what other goroutines
+// post to the async handles made before it runs first when a poll sees them all (orderAsync). It
+// must be called on the loop.
+func (loop *EventLoop) NewAsyncHandle() *Handle {
+	h := loop.NewHandle()
+	h.order = asyncHandles + loop.asyncHandles
+	loop.asyncHandles++
 	return h
 }
 
@@ -507,7 +569,15 @@ func (h *Handle) Close() {
 // (what its JS threw) is an uncaught exception, as an I/O callback's is. It reports false when the
 // loop is terminated, and fn is then dropped. fn's own calls into JS are in no callback scope: use
 // PostCallback for those, and Post for fn that enters JS through MakeCallback or CallbackScope.
-func (h *Handle) Post(fn func(*js.Runtime) error) bool {
+func (h *Handle) Post(fn func(*js.Runtime) error) bool { return h.post(fn, h.order) }
+
+// SetImmediateThreadsafe is Post as node's Environment::SetImmediateThreadsafe delivers fn: by the
+// environment's task-queue async handle, which runs before any async handle the program made.
+func (h *Handle) SetImmediateThreadsafe(fn func(*js.Runtime) error) bool {
+	return h.post(fn, asyncEnvTasks)
+}
+
+func (h *Handle) post(fn func(*js.Runtime) error, order int) bool {
 	loop := h.loop
 	loop.pendingLock.Lock()
 	if loop.terminated {
@@ -516,7 +586,7 @@ func (h *Handle) Post(fn func(*js.Runtime) error) bool {
 	}
 	loop.pending = append(loop.pending, pollJob{fn: func() error {
 		return loop.inFrame(h.frame, func() error { return fn(loop.vm) })
-	}, io: true})
+	}, io: true, order: order})
 	loop.pendingLock.Unlock()
 	loop.wakeup()
 	return true
@@ -823,7 +893,7 @@ func (loop *EventLoop) postTask(fn func() error, delay time.Duration) {
 		}
 	}
 	loop.pendingLock.Lock()
-	loop.pending = append(loop.pending, pollJob{fn: fn, task: true})
+	loop.pending = append(loop.pending, pollJob{fn: fn, task: true, order: asyncPlatform})
 	loop.pendingLock.Unlock()
 	loop.wakeup()
 }
@@ -1079,7 +1149,7 @@ func (loop *EventLoop) pollTimeout() (time.Duration, bool) {
 // delivers I/O only there, so an unreferenced handle's completion does not run when nothing else
 // keeps the loop alive.
 func (loop *EventLoop) runPending(startup bool) int {
-	jobs := loop.takePending()
+	jobs := orderAsync(loop.takePending())
 	if startup {
 		var io, rest []pollJob
 		for _, j := range jobs {

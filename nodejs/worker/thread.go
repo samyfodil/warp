@@ -18,7 +18,7 @@ func (t *thread) run() {
 	t.runEnv()
 	t.childData.Close()
 	close(t.done)
-	t.handle.Post(t.join)
+	t.handle.SetImmediateThreadsafe(t.join)
 }
 
 // engineOptions are the worker's Runtime's: its host (its own environment store), its process

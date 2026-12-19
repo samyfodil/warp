@@ -23,3 +23,7 @@ func TestThreads(t *testing.T) { nodetest.CheckProcess(t, "testdata/threads.js",
 // postMessageToThread between threads, its errors and their frames, and a waitAsync another thread
 // settles while the loop runs on.
 func TestMessaging(t *testing.T) { nodetest.CheckProcess(t, "testdata/messaging.js", false) }
+
+// A worker's exit while its parent is busy: the thread is joined before its ports deliver, so the
+// exit drains the public port's message ahead of the internal port's error.
+func TestExitOrder(t *testing.T) { nodetest.Check(t, "testdata/exitorder.js", nil) }

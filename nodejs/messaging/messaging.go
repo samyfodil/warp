@@ -424,7 +424,7 @@ func (p *port) detach() *portData {
 
 // newPort makes a port object over data (a new portData when nil) and runs its oninit.
 func (b *state) newPort(data *portData) (*port, error) {
-	p := &port{b: b, handle: b.loop.NewHandle()}
+	p := &port{b: b, handle: b.loop.NewAsyncHandle()}
 	if data == nil {
 		data = &portData{}
 	}
