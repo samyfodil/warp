@@ -94,25 +94,32 @@ func (d *Data) Bytes() ([]byte, bool) {
 	return out, true
 }
 
-// slice is the parts in [start, end).
+// slice is the parts in [start, end), as node's DataQueue slices its entries: from the one start is
+// in, or at the end of (an empty piece of it then), until the length is taken.
 func (d *Data) slice(start, end int64) *Data {
-	end = min(end, d.size)
+	start = min(start, d.size)
+	left := max(min(end, d.size)-start, 0)
 	out := &Data{}
-	pos := int64(0)
 	for _, p := range d.parts {
-		n := p.len()
-		lo, hi := max(start-pos, 0), min(end-pos, n)
-		if lo < hi {
-			q := p
-			if p.file != nil {
-				q.off, q.n = p.off+lo, hi-lo
-			} else {
-				q.data = p.data[lo:hi]
-			}
-			out.parts = append(out.parts, q)
-			out.size += hi - lo
+		if left == 0 {
+			break
 		}
-		pos += n
+		n := p.len()
+		if start > n {
+			start -= n
+			continue
+		}
+		take := min(left, n-start)
+		q := p
+		if p.file != nil {
+			q.off, q.n = p.off+start, take
+		} else {
+			q.data = p.data[start : start+take]
+		}
+		out.parts = append(out.parts, q)
+		out.size += take
+		left -= take
+		start = 0
 	}
 	return out
 }
@@ -148,8 +155,11 @@ type state struct {
 	r          *js.Runtime
 	blob, file *webidl.Class
 	pull       js.Value // the stream source's pull, bound to each stream's reader state
-	mu         sync.Mutex
-	stored     map[string]storedBlob
+	// hop is a read's next pull of its reader, a microtask; asText and asBytes are text()'s and
+	// bytes()' reactions to the arrayBuffer read.
+	hop, asText, asBytes js.Value
+	mu                   sync.Mutex
+	stored               map[string]storedBlob
 }
 
 type storedBlob struct {
@@ -463,7 +473,19 @@ func (s *state) init() error {
 	}, nil); err != nil {
 		return err
 	}
-	s.pull, err = r.NewFunction("pull", s.pullFn)
+	if s.pull, err = r.NewFunction("pull", s.pullFn); err != nil {
+		return err
+	}
+	if s.hop, err = r.NewFunction("", s.hopFn); err != nil {
+		return err
+	}
+	if s.asText, err = r.NewFunction("", func(call js.FunctionCall) (js.Value, error) {
+		b, _ := r.Bytes(call.Argument(0))
+		return r.ToValue(textcodec.DecodeUTF8(b))
+	}); err != nil {
+		return err
+	}
+	s.asBytes, err = r.NewFunction("", func(call js.FunctionCall) (js.Value, error) { return s.u8(call.Argument(0)) })
 	return err
 }
 
@@ -485,9 +507,32 @@ func rejectedWith(r *js.Runtime, err error) (js.Value, error) {
 	return p, r.RejectPromise(p, ex.Value())
 }
 
-// read is arrayBuffer(), bytes() or text(): a promise for the blob's bytes in that form. A blob whose
-// parts are all in memory settles at once; a file's parts are read off the loop.
+// read is arrayBuffer(), bytes() or text(): a promise for the blob's bytes in that form, text() and
+// bytes() a reaction to arrayBuffer's, as node's are.
 func (s *state) read(d *Data, kind int) (js.Value, error) {
+	p, err := s.arrayBuffer(d)
+	if err != nil || kind == readArrayBuffer {
+		return p, err
+	}
+	as := s.asText
+	if kind == readBytes {
+		as = s.asBytes
+	}
+	return s.r.PromiseThen(p, as, js.Value{})
+}
+
+var hopPromise = js.NewPrivate("blob read promise")
+
+// readHops is an in-memory read under way: its bytes, and the pulls of its reader still to come.
+type readHops struct {
+	b    []byte
+	left int
+}
+
+// arrayBuffer is node's arrayBuffer(blob): its reader pulled until it ends, a microtask between
+// pulls. A reader hands over each in-memory entry and then moves past it, 2n-1 microtasks for n
+// entries; a file's parts are read off the loop.
+func (s *state) arrayBuffer(d *Data) (js.Value, error) {
 	r := s.r
 	p, err := r.NewPendingPromise()
 	if err != nil {
@@ -501,14 +546,28 @@ func (s *state) read(d *Data, kind int) (js.Value, error) {
 			}
 			return r.RejectPromise(p, e)
 		}
-		v, err := s.as(b, kind)
+		ab, err := r.NewArrayBuffer(b)
 		if err != nil {
 			return err
 		}
-		return r.ResolvePromise(p, v)
+		return r.ResolvePromise(p, ab)
 	}
 	if b, ok := d.Bytes(); ok {
-		return p, settle(b, nil)
+		if len(d.parts) == 0 {
+			return p, settle(b, nil)
+		}
+		null, err := r.ToValue(nil)
+		if err != nil {
+			return js.Value{}, err
+		}
+		h, err := r.NewHostObject(null, &readHops{b: b, left: 2*len(d.parts) - 1})
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := h.SetPrivate(hopPromise, p); err != nil {
+			return js.Value{}, err
+		}
+		return p, r.QueueJobWith(s.hop, h)
 	}
 	hs := nodehost.Of(r)
 	parts := d.parts
@@ -529,23 +588,44 @@ func (s *state) read(d *Data, kind int) (js.Value, error) {
 	}, settle)
 }
 
-func (s *state) as(b []byte, kind int) (js.Value, error) {
+// hopFn is a read's microtask: the next pull of its reader, the last one settling the read.
+func (s *state) hopFn(call js.FunctionCall) (js.Value, error) {
 	r := s.r
-	switch kind {
-	case readText:
-		return r.ToValue(textcodec.DecodeUTF8(b))
-	case readBytes:
-		ab, err := r.NewArrayBuffer(b)
-		if err != nil {
-			return js.Value{}, err
-		}
-		u8, err := r.Get("Uint8Array")
-		if err != nil {
-			return js.Value{}, err
-		}
-		return r.New(u8, ab)
+	h := call.Argument(0)
+	d, ok := r.HostData(h)
+	rd, _ := d.(*readHops)
+	if !ok || rd == nil {
+		return js.Value{}, nil
 	}
-	return r.NewArrayBuffer(b)
+	if rd.left--; rd.left > 0 {
+		return js.Value{}, r.QueueJobWith(s.hop, h)
+	}
+	p, err := h.GetPrivate(hopPromise)
+	if err != nil {
+		return js.Value{}, err
+	}
+	ab, err := r.NewArrayBuffer(rd.b)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return js.Value{}, r.ResolvePromise(p, ab)
+}
+
+// bytes is a Uint8Array over a new ArrayBuffer of b.
+func (s *state) bytes(b []byte) (js.Value, error) {
+	ab, err := s.r.NewArrayBuffer(b)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return s.u8(ab)
+}
+
+func (s *state) u8(ab js.Value) (js.Value, error) {
+	u8, err := s.r.Get("Uint8Array")
+	if err != nil {
+		return js.Value{}, err
+	}
+	return s.r.New(u8, ab)
 }
 
 // streamState is a Blob stream's reader: the parts, and the next to hand over.
@@ -593,7 +673,7 @@ func (s *state) pullFn(call js.FunctionCall) (js.Value, error) {
 	pt := st.parts[st.next]
 	if pt.file == nil {
 		st.next++
-		chunk, err := s.as(append([]byte(nil), pt.data...), readBytes)
+		chunk, err := s.bytes(append([]byte(nil), pt.data...))
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -619,7 +699,7 @@ func (s *state) pullFn(call js.FunctionCall) (js.Value, error) {
 			}
 			return r.RejectPromise(p, e)
 		}
-		chunk, err := s.as(b, readBytes)
+		chunk, err := s.bytes(b)
 		if err != nil {
 			return err
 		}
