@@ -3,12 +3,10 @@ package crypto
 import (
 	"math"
 	"slices"
-	"sort"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
-	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
 // ── KeyObject (lib/internal/crypto/keys.js) ─────────────────────────────────────────────────────
@@ -295,17 +293,6 @@ func (a *api) isCryptoKey(v js.Value) (bool, error) {
 	if v.IsNullish() {
 		return false, nil
 	}
-	if a.kKeyObject.IsUndefined() {
-		util, err := builtin.Require(a.r, "internal/crypto/util")
-		if err != nil {
-			return false, err
-		}
-		k, err := util.Get("kKeyObject")
-		if err != nil {
-			return false, err
-		}
-		a.kKeyObject = k.Keep()
-	}
 	k, err := v.GetKey(a.kKeyObject)
 	return !k.IsUndefined(), err
 }
@@ -327,7 +314,9 @@ func (a *api) parseKeyFormat(format js.Value, def js.Value, optionName string) (
 			return format, nil
 		}
 	}
-	return js.Value{}, errors.ArgValue(a.r, optionName, format, "is invalid")
+	return js.Value{}, a.kf.In("parseKeyFormat", 359, 9, func() error {
+		return errors.ArgValue(a.r, optionName, format, "is invalid")
+	})
 }
 
 // parseKeyType is node's: isPublic is true, false or undefined (either).
@@ -337,11 +326,16 @@ func (a *api) parseKeyType(typ js.Value, required bool, keyType, isPublic js.Val
 	}
 	pub := isPublic.IsBool() && isPublic.ToBoolean()
 	priv := isPublic.IsBool() && !isPublic.ToBoolean()
+	incompatible := func(line int, what string) error {
+		return a.kf.In("parseKeyType", line, 13, func() error {
+			return a.incompatibleKeyOptions(typ.String(), "can only be used for "+what+" keys")
+		})
+	}
 	if typ.IsString() {
 		switch typ.String() {
 		case "pkcs1":
 			if !keyType.IsUndefined() && !keyType.EqualsString("rsa") {
-				return js.Value{}, a.incompatibleKeyOptions("pkcs1", "can only be used for RSA keys")
+				return js.Value{}, incompatible(367, "RSA")
 			}
 			return typ, nil
 		case "spki":
@@ -355,13 +349,15 @@ func (a *api) parseKeyType(typ js.Value, required bool, keyType, isPublic js.Val
 		case "sec1":
 			if !pub {
 				if !keyType.IsUndefined() && !keyType.EqualsString("ec") {
-					return js.Value{}, a.incompatibleKeyOptions("sec1", "can only be used for EC keys")
+					return js.Value{}, incompatible(377, "EC")
 				}
 				return typ, nil
 			}
 		}
 	}
-	return js.Value{}, errors.ArgValue(a.r, optionName, typ, "is invalid")
+	return js.Value{}, a.kf.In("parseKeyType", 383, 9, func() error {
+		return errors.ArgValue(a.r, optionName, typ, "is invalid")
+	})
 }
 
 type keyEncoding struct {
@@ -375,45 +371,110 @@ func (k keyEncoding) keep() keyEncoding {
 // parseKeyEncoding is node's parseKeyEncoding / parseKeyFormatAndType: keyType undefined for an
 // input key (its format defaults to PEM), the key's type for an output one.
 func (a *api) parseKeyEncoding(enc, keyType, isPublic js.Value, objName string) (keyEncoding, error) {
+	return a.parseKeyEncodingOn(js.Value{}, enc, keyType, isPublic, objName)
+}
+
+// parseKeyEncodingOn is parseKeyEncoding called on this: its frame is a method call's when this is
+// an object.
+func (a *api) parseKeyEncodingOn(this, enc, keyType, isPublic js.Value, objName string) (keyEncoding, error) {
 	var ke keyEncoding
-	if err := errors.ValidateObject(a.r, enc, "options", 0); err != nil {
-		return ke, err
-	}
-	isInput := keyType.IsUndefined()
-	format, err := enc.Get("format")
-	if err != nil {
-		return ke, err
-	}
-	def := js.Value{}
-	if isInput {
-		def = a.val("pem")
-	}
-	if ke.format, err = a.parseKeyFormat(format, def, option("format", objName)); err != nil {
-		return ke, err
-	}
-	f := ke.format.String()
-	required := (!isInput || f == "der") && f != "jwk"
-	typ, err := enc.Get("type")
-	if err != nil {
-		return ke, err
-	}
-	if ke.typ, err = a.parseKeyType(typ, required, keyType, isPublic, option("type", objName)); err != nil {
-		return ke, err
-	}
-	if !(isPublic.IsBool() && isPublic.ToBoolean()) {
-		for _, p := range []struct {
-			name string
-			dst  *js.Value
-		}{{"cipher", &ke.cipher}, {"passphrase", &ke.passphrase}, {"encoding", &ke.encoding}} {
-			if *p.dst, err = enc.Get(p.name); err != nil {
-				return ke, err
+	err := a.kf.Method("parseKeyEncoding", 417, 3, this, js.Value{}, func() error {
+		if err := errors.ValidateObject(a.r, enc, "options", 0); err != nil {
+			return err
+		}
+		isInput := keyType.IsUndefined()
+		a.kf.At("parseKeyEncoding", 424, 7)
+		if err := a.kf.In("parseKeyFormatAndType", 392, 19, func() error {
+			format, err := enc.Get("format")
+			if err != nil {
+				return err
+			}
+			typ, err := enc.Get("type")
+			if err != nil {
+				return err
+			}
+			def := js.Value{}
+			if isInput {
+				def = a.val("pem")
+			}
+			a.kf.At("parseKeyFormatAndType", 395, 18)
+			if ke.format, err = a.parseKeyFormat(format, def, option("format", objName)); err != nil {
+				return err
+			}
+			f := ke.format.String()
+			required := (!isInput || f == "der") && f != "jwk"
+			a.kf.At("parseKeyFormatAndType", 402, 16)
+			ke.typ, err = a.parseKeyType(typ, required, keyType, isPublic, option("type", objName))
+			return err
+		}); err != nil {
+			return err
+		}
+		if !(isPublic.IsBool() && isPublic.ToBoolean()) {
+			a.kf.At("parseKeyEncoding", 428, 8)
+			for _, p := range []struct {
+				name string
+				dst  *js.Value
+			}{{"cipher", &ke.cipher}, {"passphrase", &ke.passphrase}, {"encoding", &ke.encoding}} {
+				var err error
+				if *p.dst, err = enc.Get(p.name); err != nil {
+					return err
+				}
+			}
+			if !isInput {
+				if !ke.cipher.IsNullish() {
+					if !ke.cipher.IsString() {
+						a.kf.At("parseKeyEncoding", 433, 17)
+						return errors.ArgValue(a.r, option("cipher", objName), ke.cipher, "is invalid")
+					}
+					if ke.format.EqualsString("der") && (ke.typ.EqualsString("pkcs1") || ke.typ.EqualsString("sec1")) {
+						a.kf.At("parseKeyEncoding", 437, 17)
+						return a.incompatibleKeyOptions(ke.typ.String(), "does not support encryption")
+					}
+				} else if !ke.passphrase.IsUndefined() {
+					a.kf.At("parseKeyEncoding", 441, 15)
+					return errors.ArgValue(a.r, option("cipher", objName), ke.cipher, "is invalid")
+				}
+			}
+			if isInput && !ke.passphrase.IsUndefined() || !isInput && !ke.cipher.IsNullish() {
+				ok, err := a.isStringOrBuffer(ke.passphrase)
+				if err != nil {
+					return err
+				}
+				if !ok {
+					a.kf.At("parseKeyEncoding", 448, 13)
+					return errors.ArgValue(a.r, option("passphrase", objName), ke.passphrase, "is invalid")
+				}
 			}
 		}
-		if !isInput && !ke.cipher.IsNullish() && !ke.cipher.IsString() {
-			return ke, errors.ArgValue(a.r, option("cipher", objName), ke.cipher, "is invalid")
+		if !ke.passphrase.IsUndefined() {
+			a.kf.At("parseKeyEncoding", 454, 18)
+			var err error
+			ke.passphrase, err = a.u.arrayBufferOrView(ke.passphrase, "key.passphrase", ke.encoding)
+			return err
 		}
+		return nil
+	})
+	return ke, err
+}
+
+// keyFormatNumbers and keyEncodingNumbers are the binding's kKeyFormat* and kKeyEncoding* numbers.
+var (
+	keyFormatNumbers   = map[string]int{"der": 0, "pem": 1, "jwk": 2}
+	keyEncodingNumbers = map[string]int{"pkcs1": 0, "pkcs8": 1, "spki": 2, "sec1": 3}
+)
+
+// object is ke as parseKeyEncoding returns it: { format, type, cipher, passphrase }, the format
+// and type as the binding's numbers.
+func (ke keyEncoding) object(a *api) (js.Value, error) {
+	return a.options("format", keyFormatNumbers[ke.format.String()], "type", ke.typeNumber(a), "cipher", ke.cipher, "passphrase", ke.passphrase)
+}
+
+// typeNumber is ke's type as the binding's number, undefined for none.
+func (ke keyEncoding) typeNumber(a *api) js.Value {
+	if ke.typ.IsString() {
+		return a.val(keyEncodingNumbers[ke.typ.String()])
 	}
-	return ke, nil
+	return js.Value{}
 }
 
 func (a *api) isStringOrBuffer(v js.Value) (bool, error) {
@@ -434,27 +495,58 @@ func keyTypes(allowKeyObject, bufferOnly bool) []string {
 	return types
 }
 
+// prepareSecretKey is node's, but for a KeyObject or a CryptoKey it returns the KeyObject, whose
+// handle node's returns.
 func (a *api) prepareSecretKey(key, encoding js.Value, bufferOnly bool) (js.Value, error) {
-	if !bufferOnly {
-		if ok, err := a.isKeyObject(key); err != nil {
-			return js.Value{}, err
-		} else if ok {
-			t, err := a.keyType(key)
+	return a.prepareSecretKeyOn(js.Value{}, key, encoding, bufferOnly)
+}
+
+func (a *api) prepareSecretKeyOn(this, key, encoding js.Value, bufferOnly bool) (js.Value, error) {
+	var out js.Value
+	err := a.kf.Method("prepareSecretKey", 676, 9, this, js.Value{}, func() error {
+		if !bufferOnly {
+			ko, line := key, 678
+			isKey, err := a.isKeyObject(key)
 			if err != nil {
-				return js.Value{}, err
+				return err
 			}
-			if !t.EqualsString("secret") {
-				return js.Value{}, a.invalidKeyObjectType(t, "secret")
+			if !isKey {
+				a.kf.At("prepareSecretKey", 680, 16)
+				if isKey, err = a.isCryptoKey(key); err != nil {
+					return err
+				}
+				if isKey {
+					if ko, err = key.GetKey(a.kKeyObject); err != nil {
+						return err
+					}
+					line = 682
+				}
 			}
-			return key, nil
+			if isKey {
+				t, err := key.Get("type")
+				if err != nil {
+					return err
+				}
+				if !t.EqualsString("secret") {
+					a.kf.At("prepareSecretKey", line, 15)
+					return a.invalidKeyObjectType(t, "secret")
+				}
+				out = ko
+				return nil
+			}
 		}
-	}
-	if ok, err := a.isStringOrBuffer(key); err != nil {
-		return js.Value{}, err
-	} else if !ok {
-		return js.Value{}, errors.ArgType(a.r, "key", keyTypes(!bufferOnly, bufferOnly), key)
-	}
-	return a.arrayBufferOrView(key, "key", encoding)
+		if ok, err := a.isStringOrBuffer(key); err != nil {
+			return err
+		} else if !ok {
+			a.kf.At("prepareSecretKey", 689, 11)
+			return errors.ArgType(a.r, "key", keyTypes(!bufferOnly, bufferOnly), key)
+		}
+		a.kf.At("prepareSecretKey", 694, 10)
+		var err error
+		out, err = a.u.arrayBufferOrView(key, "key", encoding)
+		return err
+	})
+	return out, err
 }
 
 // keyBytes is a secret key's bytes, from a SecretKeyObject or a buffer.
@@ -478,96 +570,162 @@ const (
 
 var rawKeyTypes = []string{"string", "ArrayBuffer", "Buffer", "TypedArray", "DataView"}
 
+// keyObjectHandle is getKeyObjectHandle(key, ctx): the handle of the KeyObject key, of a type ctx
+// takes.
 func (a *api) keyObjectHandle(key js.Value, ctx int) (js.Value, error) {
-	if ctx == kCreatePrivate {
-		return js.Value{}, errors.ArgType(a.r, "key", rawKeyTypes, key)
-	}
-	t, err := a.keyType(key)
-	if err != nil {
-		return js.Value{}, err
-	}
-	if !t.EqualsString("private") {
-		if ctx == kConsumePrivate || ctx == kCreatePublic {
-			return js.Value{}, a.invalidKeyObjectType(t, "private")
+	var h js.Value
+	err := a.kf.In("getKeyObjectHandle", 475, 11, func() error {
+		if ctx == kCreatePrivate {
+			return errors.ArgType(a.r, "key", rawKeyTypes, key)
 		}
-		if !t.EqualsString("public") {
-			return js.Value{}, a.invalidKeyObjectType(t, "private or public")
+		a.kf.At("getKeyObjectHandle", 482, 11)
+		t, err := a.keyType(key)
+		if err != nil {
+			return err
 		}
-	}
-	return key.GetKey(a.kHandle)
+		if !t.EqualsString("private") {
+			if ctx == kConsumePrivate || ctx == kCreatePublic {
+				a.kf.At("getKeyObjectHandle", 484, 13)
+				return a.invalidKeyObjectType(t, "private")
+			}
+			if !t.EqualsString("public") {
+				a.kf.At("getKeyObjectHandle", 486, 13)
+				return a.invalidKeyObjectType(t, "private or public")
+			}
+		}
+		a.kf.At("getKeyObjectHandle", 491, 14)
+		h, err = key.GetKey(a.kHandle)
+		return err
+	})
+	return h, err
+}
+
+// jwkCheck is one of getKeyObjectHandleFromJwk's validations: of key[field], one of oneOf or a
+// string, at line:col.
+type jwkCheck struct {
+	field     string
+	line, col int
+	oneOf     []string
 }
 
 func (a *api) keyObjectHandleFromJwk(key js.Value, ctx int) (js.Value, error) {
-	if err := errors.ValidateObject(a.r, key, "key", 0); err != nil {
-		return js.Value{}, err
-	}
-	get := func(k string) (js.Value, error) { return key.Get(k) }
-	str := func(k string) error {
-		v, err := get(k)
+	var h js.Value
+	err := a.kf.In("getKeyObjectHandleFromJwk", 513, 3, func() error {
+		if err := errors.ValidateObject(a.r, key, "key", 0); err != nil {
+			return err
+		}
+		check := func(c jwkCheck) error {
+			a.kf.At("getKeyObjectHandleFromJwk", c.line, c.col)
+			v, err := key.Get(c.field)
+			if err != nil {
+				return err
+			}
+			if c.oneOf == nil {
+				return errors.ValidateString(a.r, v, "key."+c.field)
+			}
+			opts := make([]js.Value, len(c.oneOf))
+			for i, s := range c.oneOf {
+				opts[i] = a.val(s)
+			}
+			return a.validateOneOf(v, "key."+c.field, opts...)
+		}
+		if err := check(jwkCheck{"kty", 514, 3, []string{"RSA", "EC", "OKP"}}); err != nil {
+			return err
+		}
+		kty, err := key.Get("kty")
 		if err != nil {
 			return err
 		}
-		return errors.ValidateString(a.r, v, "key."+k)
-	}
-	kty, err := get("kty")
-	if err != nil {
-		return js.Value{}, err
-	}
-	if err := a.validateOneOf(kty, "key.kty", a.val("RSA"), a.val("EC"), a.val("OKP")); err != nil {
-		return js.Value{}, err
-	}
-	isPublic := ctx == kConsumePublic || ctx == kCreatePublic
-	oneOf := func(k string, vals ...string) error {
-		if err := str(k); err != nil {
+		isPublic := ctx == kConsumePublic || ctx == kCreatePublic
+		var checks []jwkCheck
+		invalid := [2]int{617, 11}
+		switch kty.String() {
+		case "OKP":
+			checks = []jwkCheck{{"crv", 519, 5, nil}, {"crv", 520, 5, []string{"Ed25519", "Ed448", "X25519", "X448"}},
+				{"x", 522, 5, nil}}
+			if !isPublic {
+				checks = append(checks, jwkCheck{"d", 525, 7, nil})
+			}
+			invalid = [2]int{556, 13}
+		case "EC":
+			checks = []jwkCheck{{"crv", 563, 5, nil}, {"crv", 564, 5, []string{"P-256", "secp256k1", "P-384", "P-521"}},
+				{"x", 566, 5, nil}, {"y", 567, 5, nil}}
+			if !isPublic {
+				checks = append(checks, jwkCheck{"d", 577, 7, nil})
+			}
+			invalid = [2]int{584, 13}
+		default:
+			checks = []jwkCheck{{"n", 590, 3, nil}, {"e", 591, 3, nil}}
+			if !isPublic {
+				for i, f := range []string{"d", "p", "q", "dp", "dq", "qi"} {
+					checks = append(checks, jwkCheck{f, 600 + i, 5, nil})
+				}
+			}
+		}
+		for _, c := range checks {
+			if err := check(c); err != nil {
+				return err
+			}
+		}
+		if kty.EqualsString("OKP") {
+			if line, err := a.okpKeyLength(key, isPublic); err != nil || line != 0 {
+				if err != nil {
+					return err
+				}
+				invalid = [2]int{line, 17}
+				a.kf.At("getKeyObjectHandleFromJwk", invalid[0], invalid[1])
+				return a.coded("TypeError", "ERR_CRYPTO_INVALID_JWK", "Invalid JWK data")
+			}
+		}
+		if h, err = a.call("keyFromJwk", key, a.val(!isPublic)); err != nil {
 			return err
 		}
-		v, err := get(k)
-		if err != nil {
-			return err
+		if h.IsUndefined() {
+			a.kf.At("getKeyObjectHandleFromJwk", invalid[0], invalid[1])
+			return a.coded("TypeError", "ERR_CRYPTO_INVALID_JWK", "Invalid JWK data")
 		}
-		opts := make([]js.Value, len(vals))
-		for i, s := range vals {
-			opts[i] = a.val(s)
-		}
-		return a.validateOneOf(v, "key."+k, opts...)
+		return nil
+	})
+	return h, err
+}
+
+// okpKeyLength checks the length of an OKP JWK's key (x, or d for a private one) as base64 decodes
+// it, against its curve's: the line of node's throw when it is not, else 0.
+func (a *api) okpKeyLength(key js.Value, isPublic bool) (int, error) {
+	field := "d"
+	if isPublic {
+		field = "x"
 	}
-	var fields []string
-	switch kty.String() {
-	case "OKP":
-		if err := oneOf("crv", "Ed25519", "Ed448", "X25519", "X448"); err != nil {
-			return js.Value{}, err
-		}
-		fields = []string{"x"}
-		if !isPublic {
-			fields = append(fields, "d")
-		}
-	case "EC":
-		if err := oneOf("crv", "P-256", "secp256k1", "P-384", "P-521"); err != nil {
-			return js.Value{}, err
-		}
-		fields = []string{"x", "y"}
-		if !isPublic {
-			fields = append(fields, "d")
-		}
-	default:
-		fields = []string{"n", "e"}
-		if !isPublic {
-			fields = append(fields, "d", "p", "q", "dp", "dq", "qi")
-		}
-	}
-	for _, k := range fields {
-		if err := str(k); err != nil {
-			return js.Value{}, err
-		}
-	}
-	h, err := a.call("keyFromJwk", key, a.val(!isPublic))
+	v, err := key.Get(field)
 	if err != nil {
-		return js.Value{}, err
+		return 0, err
 	}
-	if h.IsUndefined() {
-		return js.Value{}, a.coded("TypeError", "ERR_CRYPTO_INVALID_JWK", "Invalid JWK data")
+	data, err := a.bufferFrom(v, a.val("base64"))
+	if err != nil {
+		return 0, err
 	}
-	return h, nil
+	n, err := data.Get("byteLength")
+	if err != nil {
+		return 0, err
+	}
+	l, err := n.ToNumber()
+	if err != nil {
+		return 0, err
+	}
+	crv, err := key.Get("crv")
+	if err != nil {
+		return 0, err
+	}
+	want := okpKeyLengths[crv.String()]
+	if int(l) != want.length {
+		return want.line, nil
+	}
+	return 0, nil
+}
+
+// okpKeyLengths are each OKP curve's key length, and the line of node's check of it.
+var okpKeyLengths = map[string]struct{ length, line int }{
+	"Ed25519": {32, 537}, "X25519": {32, 537}, "Ed448": {57, 542}, "X448": {56, 547},
 }
 
 func (a *api) toParseable(data js.Value) (js.Value, error) {
@@ -581,77 +739,131 @@ func (a *api) toParseable(data js.Value) (js.Value, error) {
 	return a.r.New(u8, data)
 }
 
-// prepareAsymmetricKey is node's: a KeyObject, a PEM string or buffer, or { key, format, type,
-// encoding, passphrase } (DER or JWK). The result is a handle.
-func (a *api) prepareAsymmetricKey(key js.Value, ctx int) (js.Value, error) {
-	if ok, err := a.isKeyObject(key); err != nil {
-		return js.Value{}, err
-	} else if ok {
-		return a.keyObjectHandle(key, ctx)
+// preparedKey is what node's prepareAsymmetricKey returns: a key's handle (a KeyObject's or a
+// CryptoKey's, or one a JWK makes), or its PEM or DER data and their encoding.
+type preparedKey struct {
+	handle    js.Value
+	jwk, bare bool // bare: PEM data given as the key itself
+	data      js.Value
+	enc       keyEncoding
+}
+
+// prepareAsymmetric is node's prepareAsymmetricKey(key, ctx): a KeyObject or a CryptoKey, a PEM
+// string or buffer, or { key, format, type, encoding, passphrase } (PEM, DER or JWK).
+func (a *api) prepareAsymmetric(key js.Value, ctx int) (preparedKey, error) {
+	var p preparedKey
+	keyTypes := keyTypes(ctx != kCreatePrivate, false)
+	// handleOf is the handle of the KeyObject or CryptoKey v, called at line:20 (line+2 for a
+	// CryptoKey); ok false for anything else.
+	handleOf := func(v js.Value, line, col int) (bool, error) {
+		ok, err := a.isKeyObject(v)
+		if err != nil || !ok {
+			if err != nil {
+				return false, err
+			}
+			if ok, err = a.isCryptoKey(v); err != nil || !ok {
+				return false, err
+			}
+			if v, err = v.GetKey(a.kKeyObject); err != nil {
+				return false, err
+			}
+			line += 2
+		}
+		a.kf.At("prepareAsymmetricKey", line, col)
+		p.handle, err = a.keyObjectHandle(v, ctx)
+		return true, err
 	}
-	wantPrivate := ctx == kConsumePrivate || ctx == kCreatePrivate
-	if ok, err := a.isStringOrBuffer(key); err != nil {
-		return js.Value{}, err
-	} else if ok {
-		data, err := a.arrayBufferOrView(key, "key", js.Value{})
-		if err != nil {
-			return js.Value{}, err
+	err := a.kf.In("prepareAsymmetricKey", 623, 7, func() error {
+		if ok, err := handleOf(key, 625, 20); err != nil || ok {
+			return err
 		}
-		if data, err = a.toParseable(data); err != nil {
-			return js.Value{}, err
-		}
-		return a.call("keyParse", data, a.val("pem"), js.Value{}, a.val(wantPrivate))
-	}
-	if key.IsObject() {
-		data, err := key.Get("key")
-		if err != nil {
-			return js.Value{}, err
-		}
-		encoding, err := key.Get("encoding")
-		if err != nil {
-			return js.Value{}, err
-		}
-		format, err := key.Get("format")
-		if err != nil {
-			return js.Value{}, err
-		}
-		if ok, err := a.isKeyObject(data); err != nil {
-			return js.Value{}, err
+		if ok, err := a.isStringOrBuffer(key); err != nil {
+			return err
 		} else if ok {
-			return a.keyObjectHandle(data, ctx)
+			a.kf.At("prepareAsymmetricKey", 630, 43)
+			p.bare, p.enc.format = true, a.val("pem")
+			p.data, err = a.u.arrayBufferOrView(key, "key", js.Value{})
+			return err
+		}
+		if !key.IsObject() && !key.IsNull() {
+			a.kf.At("prepareAsymmetricKey", 660, 9)
+			return errors.ArgType(a.r, "key", keyTypes, key)
+		}
+		a.kf.At("prepareAsymmetricKey", 632, 13)
+		var data, encoding, format js.Value
+		for _, f := range []struct {
+			name string
+			dst  *js.Value
+		}{{"key", &data}, {"encoding", &encoding}, {"format", &format}} {
+			var err error
+			if *f.dst, err = goutil.Destructure(a.r, key, f.name, "key"); err != nil {
+				return err
+			}
+		}
+		if ok, err := handleOf(data, 637, 22); err != nil || ok {
+			return err
 		}
 		if format.EqualsString("jwk") {
+			a.kf.At("prepareAsymmetricKey", 641, 7)
 			if err := errors.ValidateObject(a.r, data, "key.key", 0); err != nil {
-				return js.Value{}, err
+				return err
 			}
-			return a.keyObjectHandleFromJwk(data, ctx)
+			a.kf.At("prepareAsymmetricKey", 642, 22)
+			p.jwk = true
+			var err error
+			p.handle, err = a.keyObjectHandleFromJwk(data, ctx)
+			return err
 		}
 		if ok, err := a.isStringOrBuffer(data); err != nil {
-			return js.Value{}, err
+			return err
 		} else if !ok {
-			return js.Value{}, errors.ArgType(a.r, "key.key", keyTypes(ctx != kCreatePrivate, false), data)
+			a.kf.At("prepareAsymmetricKey", 647, 13)
+			return errors.ArgType(a.r, "key.key", keyTypes, data)
 		}
 		isPublic := js.Value{}
-		if wantPrivate {
+		if ctx == kConsumePrivate || ctx == kCreatePrivate {
 			isPublic = a.val(false)
 		}
-		enc, err := a.parseKeyEncoding(key, js.Value{}, isPublic, "")
-		if err != nil {
-			return js.Value{}, err
+		a.kf.At("prepareAsymmetricKey", 656, 13)
+		var err error
+		if p.data, err = a.u.arrayBufferOrView(data, "key", encoding); err != nil {
+			return err
 		}
-		if !enc.passphrase.IsUndefined() {
-			return js.Value{}, a.unsupported("encrypted private keys")
-		}
-		buf, err := a.arrayBufferOrView(data, "key", encoding)
-		if err != nil {
-			return js.Value{}, err
-		}
-		if buf, err = a.toParseable(buf); err != nil {
-			return js.Value{}, err
-		}
-		return a.call("keyParse", buf, enc.format, enc.typ, a.val(wantPrivate))
+		a.kf.At("prepareAsymmetricKey", 657, 10)
+		p.enc, err = a.parseKeyEncoding(key, js.Value{}, isPublic, "")
+		return err
+	})
+	return p, err
+}
+
+// object is p as node's prepareAsymmetricKey returns it.
+func (p preparedKey) object(a *api) (js.Value, error) {
+	switch {
+	case p.jwk:
+		return a.options("data", p.handle, "format", "jwk")
+	case p.handle.Runtime() != nil:
+		return a.options("data", p.handle)
+	case p.bare:
+		return a.options("format", keyFormatNumbers["pem"], "data", p.data)
 	}
-	return js.Value{}, errors.ArgType(a.r, "key", keyTypes(ctx != kCreatePrivate, false), key)
+	return a.options("data", p.data, "format", keyFormatNumbers[p.enc.format.String()], "type", p.enc.typeNumber(a),
+		"cipher", p.enc.cipher, "passphrase", p.enc.passphrase)
+}
+
+// prepareAsymmetricKey is prepareAsymmetric's key, as a handle.
+func (a *api) prepareAsymmetricKey(key js.Value, ctx int) (js.Value, error) {
+	p, err := a.prepareAsymmetric(key, ctx)
+	if err != nil || p.handle.Runtime() != nil {
+		return p.handle, err
+	}
+	if !p.enc.passphrase.IsUndefined() {
+		return js.Value{}, a.unsupported("encrypted private keys")
+	}
+	buf, err := a.toParseable(p.data)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return a.call("keyParse", buf, p.enc.format, p.enc.typ, a.val(ctx == kConsumePrivate || ctx == kCreatePrivate))
 }
 
 func (a *api) createSecretKeyFrom(key, encoding js.Value) (js.Value, error) {
@@ -1309,15 +1521,3 @@ func (a *api) privateDecrypt(c js.FunctionCall) (js.Value, error) {
 	}
 	return a.rsaFunction("privateDecrypt", rsaPKCS1OAEP, true)(c)
 }
-
-// ── lists ───────────────────────────────────────────────────────────────────────────────────────
-
-func (a *api) getHashes(js.FunctionCall) (js.Value, error) {
-	names := slices.Clone(hashNames)
-	sort.Strings(names)
-	return a.r.ToValue(names)
-}
-
-func (a *api) getCiphers(js.FunctionCall) (js.Value, error) { return a.call("cipherNames") }
-
-func (a *api) getCurves(js.FunctionCall) (js.Value, error) { return a.r.ToValue(curves) }

@@ -34,6 +34,10 @@ type webCrypto struct {
 	arrayBufferProto, sharedArrayBufferProto js.Value
 	jsonStringify, jsonParse                 js.Value
 	uint8ArrayCtor                           js.Value
+
+	wf           *goutil.Frames      // node:internal/crypto/webidl
+	converters   js.Value            // webidl.converters: the dictionaries' converters
+	converterFns map[string]js.Value // the converters, by dictionary
 }
 
 type webCryptoKey struct{}
@@ -46,7 +50,7 @@ func getWebCrypto(r *js.Runtime) (*webCrypto, error) {
 	if err != nil {
 		return nil, err
 	}
-	w := &webCrypto{r: r, b: b}
+	w := &webCrypto{r: r, b: b, wf: goutil.NewFrames(r, "node:internal/crypto/webidl")}
 	r.SetData(webCryptoKey{}, w)
 	if err := r.Unscoped(w.init); err != nil {
 		r.SetData(webCryptoKey{}, nil)
@@ -65,6 +69,9 @@ func (w *webCrypto) val(x any) js.Value {
 
 func (w *webCrypto) init() error {
 	r := w.r
+	if err := w.defineConverters(); err != nil {
+		return err
+	}
 	path := func(p ...string) (js.Value, error) {
 		v, err := r.Get(p[0])
 		for _, k := range p[1:] {
@@ -138,28 +145,11 @@ func (w *webCrypto) domException(msg, name string, cause js.Value) error {
 }
 
 func (w *webCrypto) newDOMException(msg, name string, cause js.Value) (js.Value, error) {
-	m, err := builtin.Require(w.r, "internal/per_context/domexception")
+	u, err := utilOf(w.r)
 	if err != nil {
 		return js.Value{}, err
 	}
-	ctor, err := m.Get("DOMException")
-	if err != nil {
-		return js.Value{}, err
-	}
-	if cause.Runtime() == nil {
-		return w.r.New(ctor, w.val(msg), w.val(name))
-	}
-	opts, err := w.r.NewObject()
-	if err != nil {
-		return js.Value{}, err
-	}
-	if err := opts.Set("name", name); err != nil {
-		return js.Value{}, err
-	}
-	if err := opts.Set("cause", cause); err != nil {
-		return js.Value{}, err
-	}
-	return w.r.New(ctor, w.val(msg), opts)
+	return u.newDOMException(msg, name, cause)
 }
 
 func (w *webCrypto) coded(ctor, code, msg string) error {
@@ -269,6 +259,15 @@ func (w *webCrypto) jobWith(work func() ([]byte, error), result func([]byte) (js
 }
 
 func (w *webCrypto) arrayBuffer(b []byte) (js.Value, error) { return w.r.NewArrayBuffer(b) }
+
+// uint8ArrayOf is a Uint8Array over a copy of b.
+func (w *webCrypto) uint8ArrayOf(b []byte) (js.Value, error) {
+	ab, err := w.arrayBuffer(b)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return w.r.New(w.uint8ArrayCtor, ab)
+}
 
 // jobBytes is a job whose result is an ArrayBuffer of its bytes.
 func (w *webCrypto) jobBytes(work func() ([]byte, error)) (js.Value, error) {
@@ -440,25 +439,16 @@ func (w *webCrypto) defineCryptoKey() error {
 	if err := w.cryptoKeyProto.DefineDataProperty(tag, w.val("CryptoKey"), false, false, true); err != nil {
 		return err
 	}
-	// InternalCryptoKey: the prototype every key made has, CryptoKey's under it.
-	if w.internalKeyProto, err = r.NewObject(); err != nil {
-		return err
-	}
-	if err := w.internalKeyProto.SetPrototype(w.cryptoKeyProto); err != nil {
-		return err
-	}
-	if err := w.internalKeyProto.Set("constructor", ctor); err != nil {
-		return err
-	}
 	return w.defineInternalCryptoKey()
 }
 
-// defineInternalCryptoKey makes InternalCryptoKey, which internal/crypto/keys exports for the keys
-// a message carries: new InternalCryptoKey(keyObject, algorithm, keyUsages, extractable), and its
-// prototype's [kClone] and [kDeserialize].
+// defineInternalCryptoKey makes InternalCryptoKey, the class of the keys Web Crypto makes and of
+// those a message carries: new InternalCryptoKey(keyObject, algorithm, keyUsages, extractable), its
+// prototype's [kClone] and [kDeserialize]. Its prototype is under CryptoKey's, and has CryptoKey as
+// its constructor.
 func (w *webCrypto) defineInternalCryptoKey() error {
 	r := w.r
-	ctor, err := r.NewConstructor("InternalCryptoKey", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := goutil.Class(r, "InternalCryptoKey", 4, r.NewFunction, func(call js.FunctionCall) (js.Value, error) {
 		if err := w.markCloneable(call.This); err != nil {
 			return js.Value{}, err
 		}
@@ -471,7 +461,13 @@ func (w *webCrypto) defineInternalCryptoKey() error {
 	if err != nil {
 		return err
 	}
-	if err := ctor.Set("prototype", w.internalKeyProto); err != nil {
+	if w.internalKeyProto, err = ctor.Get("prototype"); err != nil {
+		return err
+	}
+	if err := w.internalKeyProto.Set("constructor", w.cryptoKeyCtor); err != nil {
+		return err
+	}
+	if err := w.internalKeyProto.SetPrototype(w.cryptoKeyProto); err != nil {
 		return err
 	}
 	w.internalKeyCtor = ctor

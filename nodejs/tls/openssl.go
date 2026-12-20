@@ -19,6 +19,7 @@ import (
 	cbasn1 "golang.org/x/crypto/cryptobyte/asn1"
 
 	"github.com/samyfodil/warp/js"
+	ncrypto "github.com/samyfodil/warp/nodejs/crypto"
 	"github.com/samyfodil/warp/nodejs/internal/ossl"
 )
 
@@ -37,28 +38,13 @@ func loadBIO(r *js.Runtime, v js.Value) ([]byte, bool) {
 	return nil, false
 }
 
-// readCert is PEM_read_bio_X509, or PEM_read_bio_X509_AUX when aux: the next certificate. A
-// certificate whose parts Go's parser rejects fails with "nested asn1 error", where OpenSSL, which
-// decodes inside them too, names the reason of the field it rejects.
-func readCert(pr *ossl.PEMReader, aux bool) (*x509.Certificate, error) {
-	der, err := pr.ReadCertificate(aux)
-	if err != nil {
-		return nil, err
-	}
-	c, err := x509.ParseCertificate(der)
-	if err != nil {
-		return nil, ossl.ASN1Lib(&ossl.Error{Lib: ossl.LibASN1, Reason: "nested asn1 error"})
-	}
-	return c, nil
-}
-
-// readCerts are the certificates readCert reads from data one after another, and the error that
-// stopped it.
+// readCerts are the certificates PEM_read_bio_X509 (PEM_read_bio_X509_AUX when aux) reads from data
+// one after another, and the error that stopped it.
 func readCerts(data []byte, aux bool) ([]*x509.Certificate, error) {
 	pr := ossl.NewPEMReader(data)
 	var certs []*x509.Certificate
 	for {
-		c, err := readCert(pr, aux)
+		c, err := pr.ReadX509(aux)
 		if err != nil {
 			return certs, err
 		}
@@ -85,17 +71,8 @@ func endOfPEM(err error) bool {
 	return ok && last.Lib == ossl.LibPEM && last.Reason == "no start line"
 }
 
-// osslLibCodes are the libraries node names in an OpenSSL error's code: ERR_OSSL_<LIB>_<REASON>,
-// but ERR_SSL_<REASON> for SSL's.
-var osslLibCodes = map[ossl.Lib]string{
-	ossl.LibRSA: "OSSL_RSA_", ossl.LibEVP: "OSSL_EVP_", ossl.LibDSA: "OSSL_DSA_", ossl.LibPEM: "OSSL_PEM_",
-	ossl.LibX509: "OSSL_X509_", ossl.LibASN1: "OSSL_ASN1_", ossl.LibCrypto: "OSSL_CRYPTO_",
-	ossl.LibEC: "OSSL_EC_", ossl.LibSSL: "SSL_", ossl.LibPKCS12: "OSSL_PKCS12_",
-}
-
-// throwOSSL throws err as node's ThrowCryptoError does: an Error of the first error OpenSSL raised,
-// with the ones after it newest first in opensslErrorStack, its library, reason and code; an Error
-// of message when OpenSSL raised none.
+// throwOSSL throws err as node's ThrowCryptoError does (ncrypto.OpenSSLError), or an Error of
+// message when OpenSSL raised none.
 func throwOSSL(r *js.Runtime, err error, message string) error {
 	e, ok := err.(*ossl.Error)
 	if !ok {
@@ -109,37 +86,9 @@ func throwOSSL(r *js.Runtime, err error, message string) error {
 		}
 		return r.Throw(o)
 	}
-	first := errs[0]
-	o, err := r.NewError("Error", first.String())
+	o, err := ncrypto.OpenSSLError(r, errs)
 	if err != nil {
 		return err
-	}
-	if len(errs) > 1 {
-		var stack []js.Value
-		for i := len(errs) - 1; i > 0; i-- {
-			v, err := r.ToValue(errs[i].String())
-			if err != nil {
-				return err
-			}
-			stack = append(stack, v)
-		}
-		a, err := r.NewArray(stack...)
-		if err != nil {
-			return err
-		}
-		if err := o.Set("opensslErrorStack", a); err != nil {
-			return err
-		}
-	}
-	lib, ok := osslLibCodes[first.Lib]
-	if !ok {
-		lib = "OSSL_"
-	}
-	code := "ERR_" + lib + strings.ToUpper(strings.ReplaceAll(first.Reason, " ", "_"))
-	for _, kv := range [][2]string{{"library", first.Lib.Name()}, {"reason", first.Reason}, {"code", code}} {
-		if err := o.Set(kv[0], kv[1]); err != nil {
-			return err
-		}
 	}
 	return r.Throw(o)
 }

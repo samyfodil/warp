@@ -32,8 +32,8 @@ type keyData struct {
 
 func (k *keyData) kind() string {
 	switch {
-	case k.secret != nil:
-		return "secret"
+	case k.pub == nil && k.priv == nil && k.xpriv == nil && k.x448 == nil:
+		return "secret" // of any length, none included
 	case k.priv != nil || k.xpriv != nil || k.x448 != nil:
 		return "private"
 	}
@@ -285,7 +285,7 @@ func padded(n *big.Int, size int) []byte {
 
 // jwk is KeyObject.export({ format: 'jwk' }): the members in node's order.
 func jwk(k *keyData) ([][2]string, error) {
-	if k.secret != nil {
+	if k.kind() == "secret" {
 		return [][2]string{{"kty", "oct"}, {"k", b64u(k.secret)}}, nil
 	}
 	switch pub := k.pub.(type) {
@@ -496,12 +496,11 @@ func trimPad(s string) string {
 func lower(s string) string { return string(bytes.ToLower([]byte(s))) }
 
 func (k *keyData) equals(o *keyData) bool {
-	if k.secret != nil || o.secret != nil {
-		return k.secret != nil && o.secret != nil && len(k.secret) == len(o.secret) &&
-			subtle.ConstantTimeCompare(k.secret, o.secret) == 1
-	}
 	if k.kind() != o.kind() {
 		return false
+	}
+	if k.kind() == "secret" {
+		return len(k.secret) == len(o.secret) && subtle.ConstantTimeCompare(k.secret, o.secret) == 1
 	}
 	type equaler interface{ Equal(crypto.PublicKey) bool }
 	if k.priv != nil {

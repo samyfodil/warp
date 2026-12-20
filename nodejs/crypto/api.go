@@ -12,6 +12,8 @@ import (
 	"github.com/samyfodil/warp/nodejs/buffer"
 	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/eventloop"
+	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 )
 
 // The crypto API: node's lib/crypto.js and lib/internal/crypto/*.js (hash, random, pbkdf2, scrypt,
@@ -21,6 +23,8 @@ import (
 type api struct {
 	r   *js.Runtime
 	b   *binding
+	u   *cryptoUtil
+	kf  *goutil.Frames // node:internal/crypto/keys
 	fns map[string]js.Func
 
 	bufferCtor                       js.Value
@@ -130,6 +134,53 @@ var libraryCodes = map[string]string{
 	"elliptic curve routines": "EC_", "PEM routines": "PEM_",
 }
 
+// osslLibCodes are the libraries node names in an OpenSSL error's code: ERR_OSSL_<LIB>_<REASON>,
+// but ERR_SSL_<REASON> for SSL's.
+var osslLibCodes = map[ossl.Lib]string{
+	ossl.LibRSA: "OSSL_RSA_", ossl.LibEVP: "OSSL_EVP_", ossl.LibDSA: "OSSL_DSA_", ossl.LibPEM: "OSSL_PEM_",
+	ossl.LibX509: "OSSL_X509_", ossl.LibASN1: "OSSL_ASN1_", ossl.LibCrypto: "OSSL_CRYPTO_",
+	ossl.LibEC: "OSSL_EC_", ossl.LibSSL: "SSL_", ossl.LibPKCS12: "OSSL_PKCS12_",
+}
+
+// OpenSSLError is the error node's ThrowCryptoError makes of errs, the errors OpenSSL raised first
+// to last (at least one): an Error of the first, with the ones after it newest first in
+// opensslErrorStack, and its library, reason and code.
+func OpenSSLError(r *js.Runtime, errs []ossl.Raised) (js.Value, error) {
+	first := errs[0]
+	o, err := r.NewError("Error", first.String())
+	if err != nil {
+		return js.Value{}, err
+	}
+	if len(errs) > 1 {
+		stack := make([]js.Value, 0, len(errs)-1)
+		for i := len(errs) - 1; i > 0; i-- {
+			v, err := r.ToValue(errs[i].String())
+			if err != nil {
+				return js.Value{}, err
+			}
+			stack = append(stack, v)
+		}
+		a, err := r.NewArray(stack...)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := o.Set("opensslErrorStack", a); err != nil {
+			return js.Value{}, err
+		}
+	}
+	lib, ok := osslLibCodes[first.Lib]
+	if !ok {
+		lib = "OSSL_"
+	}
+	code := "ERR_" + lib + strings.ToUpper(strings.ReplaceAll(first.Reason, " ", "_"))
+	for _, kv := range [][2]string{{"library", first.Lib.Name()}, {"reason", first.Reason}, {"code", code}} {
+		if err := o.Set(kv[0], kv[1]); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return o, nil
+}
+
 // opensslError is an OpenSSL error ("error:1C800064:Provider routines::bad decrypt") as node makes
 // one: the library and the reason, and ERR_OSSL_<LIBRARY>_<REASON> as its code.
 func (a *api) opensslError(message string) (js.Value, error) {
@@ -167,24 +218,7 @@ func (a *api) throwOpenSSL(message string) error {
 
 // ── shared helpers (lib/internal/crypto/util.js, validators) ────────────────────────────────────
 
-func (a *api) isAnyArrayBuffer(v js.Value) (bool, error) {
-	if !v.IsObject() || v.IsArrayBufferView() {
-		return false, nil
-	}
-	for _, name := range []string{"ArrayBuffer", "SharedArrayBuffer"} {
-		ctor, err := a.global(name)
-		if err != nil {
-			return false, err
-		}
-		if !ctor.IsFunction() {
-			continue
-		}
-		if ok, err := a.r.InstanceOf(v, ctor); err != nil || ok {
-			return ok, err
-		}
-	}
-	return false, nil
-}
+func (a *api) isAnyArrayBuffer(v js.Value) (bool, error) { return a.u.isAnyArrayBuffer(v), nil }
 
 func (a *api) validateEncoding(data, encoding js.Value) error {
 	if encoding.IsUndefined() {
@@ -215,29 +249,12 @@ func (a *api) bufferFrom(args ...js.Value) (js.Value, error) {
 	return from.Call(a.bufferCtor, args...)
 }
 
-func (a *api) toBuf(v, encoding js.Value) (js.Value, error) {
-	if !v.IsString() {
-		return v, nil
-	}
-	if encoding.EqualsString("buffer") {
-		encoding = a.val("utf8")
-	}
-	return a.bufferFrom(v, encoding)
-}
+func (a *api) toBuf(v, encoding js.Value) (js.Value, error) { return a.u.toBuf(v, encoding) }
 
 var bufferSourceTypes = []string{"string", "ArrayBuffer", "Buffer", "TypedArray", "DataView"}
 
 func (a *api) arrayBufferOrView(buf js.Value, name string, encoding js.Value) (js.Value, error) {
-	if ok, err := a.isAnyArrayBuffer(buf); err != nil || ok {
-		return buf, err
-	}
-	if buf.IsString() {
-		return a.toBuf(buf, encoding)
-	}
-	if !buf.IsArrayBufferView() {
-		return js.Value{}, errors.ArgType(a.r, name, bufferSourceTypes, buf)
-	}
-	return buf, nil
+	return a.u.arrayBufferOrView(buf, name, encoding)
 }
 
 func (a *api) stringOption(options js.Value, key string) (js.Value, error) {
@@ -416,7 +433,11 @@ func (a *api) initHash(this js.Value, args []js.Value) error {
 	if isCopy {
 		handle, err = a.call("hashCopy", copyOf, xofLen)
 	} else {
-		handle, err = a.call("hashNew", algorithm, xofLen)
+		var id int32
+		if id, err = a.u.cachedHashID(algorithm); err != nil {
+			return err
+		}
+		handle, err = a.call("hashNew", algorithm, xofLen, a.val(id), a.u.hashCache)
 		if err == nil && handle.IsUndefined() {
 			return a.plainError("Digest method not supported")
 		}
@@ -681,7 +702,10 @@ func (a *api) hashOneShot(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, errors.ArgValue(a.r, "outputEncoding", out, "is invalid")
 		}
 	}
-	d := lookupDigest(algorithm.String())
+	d, err := a.u.digest(algorithm)
+	if err != nil {
+		return js.Value{}, err
+	}
 	if d == nil {
 		return js.Value{}, a.plainError("Digest method not supported")
 	}

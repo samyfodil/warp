@@ -797,15 +797,32 @@ of Next and the plain server on .12, 3 rounds)
   handleMessage` as node's does. No fixture had run module.register end to end: register_worker,
   register_never and register_uncaught do, and passed on node's JS before the port. Node takes a
   request either as the port's message event or by polling it, whichever comes first, so the
-  fixtures cut a stack at handleMessage. Left of node's lib in JS: internal/per_context/primordials,
-  and crypto's internal/crypto/util, keys, x509 and hashnames.
+  fixtures cut a stack at handleMessage.
+  (ao) crypto's internal/crypto/hashnames, util, keys and x509 (12-20): normalizeHashName and its
+  table; util's exports in node's order (the hash cache and getCachedHashId, getCiphers, getCurves
+  and getHashes as OpenSSL lists them, setEngine, secureHeapUsed, jobPromise with onDone bound
+  through the primordial, normalizeAlgorithm returning webidl's dictionary, BufferSources copied
+  where node copies them, validators at their frames); keys' parse*KeyEncoding, prepare*Key and
+  importGenericSecretKey; and X509Certificate and InternalX509Certificate with their
+  [kInternalState] maps, getFlags and node's frames on every read and call. crypto has no lib JS left
+  and no embedded lib. Found on the way: an empty secret key reported type 'public' and exported
+  and compared as none (keyData told secret by a nil slice); parseX509 failed every input with
+  "header too long", where node's X509Pointer::Parse reads PEM, then DER, and reports the PEM
+  pass's first error (ossl.ParseX509; tls shares its reader and OpenSSLError); InternalCryptoKey was
+  a plain function of length 0, node's is a class of length 4 whose prototype names CryptoKey its
+  constructor; webidl.converters held no converters, so a frame took the first dictionary's name
+  that ran at its line (each dictionary now has its converter, which a frame is the call of); and a
+  strict write failing on a lazy data property computed its value (runtime, 2315b4edf). Fixture
+  internals (505 lines). Left of node's lib in JS: internal/per_context/primordials.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea, and the
   legacy stream aliases _stream_duplex, _stream_passthrough, _stream_readable, _stream_transform,
   _stream_wrap and _stream_writable. V8's API constructors made outside a template (FSReqCallback,
   the wraps) own no arguments and caller yet. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
-  checkPrime and generatePrime, Certificate, setEngine, setFips and secureHeapUsed; http's WebSocket,
+  checkPrime and generatePrime, Certificate, setFips, fips and the deprecated prng, rng and
+  pseudoRandomBytes, Cipher and Decipher; of node's 131 ciphers, 82 curves and 52 hashes warp
+  lists 25, 3 and 41; encrypted PKCS#8 keys; http's WebSocket,
   CloseEvent and MessageEvent (undici's); process.report; v8.takeCoverage and stopCoverage; and
   node's command-line options, which warp does not take yet (getOptionValue answers node's
   defaults), so --unhandled-rejections' other modes cannot be chosen.

@@ -18,7 +18,6 @@ import (
 	"crypto/ecdsa"
 	"crypto/rsa"
 	"crypto/subtle"
-	"embed"
 	"errors"
 	"io"
 	"math/big"
@@ -38,9 +37,6 @@ const ModuleName = "crypto"
 // errDerive is node's error for a key derivation OpenSSL refuses.
 var errDerive = errors.New("Deriving bits failed")
 
-//go:embed all:lib
-var lib embed.FS
-
 type binding struct {
 	r     *js.Runtime
 	proto js.Value    // the prototype of every handle
@@ -48,8 +44,8 @@ type binding struct {
 	rnd   io.Reader   // the host's entropy (hostos.Entropy)
 	// openssl makes the error of a failed operation, node's OpenSSL error for an OpenSSL message.
 	openssl func(message string) (js.Value, error)
-	// keyObjects are crypto.js's KeyObject classes, which node's lib takes (internal/crypto/keys).
-	keyObjects js.Value
+	// keys is internal/crypto/keys's exports.
+	keys js.Value
 }
 
 // noEntropy is the entropy of a host that gives none: every read fails.
@@ -117,7 +113,7 @@ func (b *binding) keyObject(k *keyData) (js.Value, error) {
 		return js.Value{}, err
 	}
 	class := map[string]string{"secret": "SecretKeyObject", "public": "PublicKeyObject", "private": "PrivateKeyObject"}[k.kind()]
-	ctor, err := b.keyObjects.Get(class)
+	ctor, err := b.keys.Get(class)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -227,10 +223,15 @@ func (b *binding) install() error {
 	vm := b.r
 	b.webCryptoFns()
 	// ── hashes and HMAC ──
+	// hashNew is new Hash(algorithm, xofLen, algorithmId, algorithmCache).
 	b.fn("hashNew", func(a *args) (js.Value, error) {
-		d := lookupDigest(a.Argument(0).String())
-		if d == nil {
-			return js.Value{}, nil
+		id, err := a.Argument(2).ToInt32()
+		if err != nil {
+			return js.Value{}, err
+		}
+		d, err := digestImplementation(vm, a.Argument(0), id, a.Argument(3))
+		if err != nil || d == nil {
+			return js.Value{}, err
 		}
 		xofLen := -1
 		if !a.Argument(1).IsUndefined() {
@@ -842,15 +843,12 @@ func Require(r *js.Runtime, module js.Value) error {
 	if err := b.install(); err != nil {
 		return err
 	}
-	util, err := builtin.Require(r, "internal/crypto/util")
+	u, err := utilOf(r)
 	if err != nil {
 		return err
 	}
-	kHandle, err := util.Get("kHandle")
-	if err != nil {
-		return err
-	}
-	a := &api{r: r, b: b, kHandle: kHandle.Keep(), fns: make(map[string]js.Func, len(b.fns))}
+	a := &api{r: r, b: b, u: u, kHandle: u.kHandle, kKeyObject: u.kKeyObject, fns: make(map[string]js.Func, len(b.fns)),
+		kf: goutil.NewFrames(r, "node:internal/crypto/keys")}
 	for _, f := range b.fns {
 		a.fns[f.name] = f.f
 	}
@@ -863,15 +861,11 @@ func Require(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	r.SetData(bindingKey{}, b)
-	x509, err := builtin.Require(r, "internal/crypto/x509")
+	x509, err := x509Of(r)
 	if err != nil {
 		return err
 	}
-	cert, err := x509.Get("X509Certificate")
-	if err != nil {
-		return err
-	}
-	return exports.Set("X509Certificate", cert)
+	return exports.Set("X509Certificate", x509.ctor)
 }
 
 func builtinCrypto(r *js.Runtime) (js.Value, error) { return builtin.Binding(r, "crypto") }
@@ -887,14 +881,29 @@ func cryptoBinding(r *js.Runtime) (js.Value, error) {
 	if err := x509Extend(r, o); err != nil {
 		return js.Value{}, err
 	}
-	err = goutil.SetFunc(r, o, "keyObjects", func(js.FunctionCall) (js.Value, error) {
-		b, err := moduleBinding(r)
+	for _, f := range []struct {
+		name   string
+		length int
+		fn     js.Func
+	}{
+		{"getCachedAliases", 0, func(js.FunctionCall) (js.Value, error) { return cachedAliases(r) }},
+		{"getCiphers", 0, func(js.FunctionCall) (js.Value, error) { return r.ToValue(cipherNames()) }},
+		{"getCurves", 0, func(js.FunctionCall) (js.Value, error) { return r.ToValue(curves) }},
+		{"getHashes", 0, func(js.FunctionCall) (js.Value, error) { return r.ToValue(listedHashes(r)) }},
+		// Go's crypto keeps no secure heap: none of it is used.
+		{"secureHeapUsed", 0, func(js.FunctionCall) (js.Value, error) { return r.NewBigInt(new(big.Int)) }},
+		// Go's TLS takes RSA keys of 1024 bits and more, OpenSSL's level 1 (80 bits of security).
+		{"getOpenSSLSecLevelCrypto", 0, func(js.FunctionCall) (js.Value, error) { return r.ToValue(1) }},
+	} {
+		m, err := r.NewScopedMethod(f.name, f.length, f.fn)
 		if err != nil {
 			return js.Value{}, err
 		}
-		return b.keyObjects, nil
-	})
-	return o, err
+		if err := o.Set(f.name, m); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return o, nil
 }
 
 // Enable makes globalThis.crypto node's: the Web Crypto API's Crypto object (require('crypto').webcrypto),
@@ -919,6 +928,5 @@ func Enable(r *js.Runtime) error {
 
 func init() {
 	require.RegisterCoreModule(ModuleName, Require)
-	builtin.RegisterFS(lib, "lib")
 	builtin.RegisterBinding("crypto", cryptoBinding)
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/certobj"
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 	"github.com/samyfodil/warp/nodejs/require"
 )
 
@@ -356,14 +357,18 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 		if !ok {
 			return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "TypeError", "ERR_INVALID_ARG_TYPE", "The \"buffer\" argument must be a buffer"))
 		}
-		der := data
-		if b, _ := pem.Decode(data); b != nil {
-			der = b.Bytes
-		}
-		c, err := x509.ParseCertificate(der)
+		c, err := ossl.ParseX509(data)
 		if err != nil {
-			e, nerr := nerrors.NewNativeError(r, "Error", "ERR_OSSL_ASN1_HEADER_TOO_LONG", "error:0680007B:asn1 encoding routines::header too long")
-			return js.Value{}, nerrors.Throw(e, nerr)
+			// The error queue is cleared on return, so node reports the first error alone.
+			e, ok := err.(*ossl.Error)
+			if !ok || len(e.Errors()) == 0 {
+				return js.Value{}, err
+			}
+			o, err := OpenSSLError(r, e.Errors()[:1])
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, r.Throw(o)
 		}
 		return newHandle(&x509Handle{cert: c})
 	})

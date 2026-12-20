@@ -1,0 +1,505 @@
+hashnames function
+   length number 1
+   name string normalizeHashName
+   prototype object {}
+   kContextNode number 1
+   kContextWebCrypto number 2
+   kContextJwkRsa number 3
+   kContextJwkRsaPss number 4
+   kContextJwkRsaOaep number 5
+   kContextJwkHmac number 6
+keys object
+   createSecretKey function createSecretKey 2 proto
+   createPublicKey function createPublicKey 1 proto
+   createPrivateKey function createPrivateKey 1 proto
+   KeyObject function KeyObject 2 proto
+   CryptoKey function CryptoKey 0 proto
+   InternalCryptoKey function InternalCryptoKey 4 proto
+   parsePublicKeyEncoding function parsePublicKeyEncoding 3 proto
+   parsePrivateKeyEncoding function parsePrivateKeyEncoding 3 proto
+   parseKeyEncoding function parseKeyEncoding 4 proto
+   preparePrivateKey function preparePrivateKey 1 proto
+   preparePublicOrPrivateKey function preparePublicOrPrivateKey 1 proto
+   prepareSecretKey function prepareSecretKey 2 proto
+   SecretKeyObject function SecretKeyObject 1 proto
+   PublicKeyObject function PublicKeyObject 1 proto
+   PrivateKeyObject function PrivateKeyObject 1 proto
+   isKeyObject function isKeyObject 1 proto
+   isCryptoKey function isCryptoKey 1 proto
+   importGenericSecretKey function importGenericSecretKey 5 proto
+util object
+   getArrayBufferOrView function wrappedFn 0 proto
+   getCiphers function  0
+   getCurves function  0
+   getDataViewOrTypedArrayBuffer function getDataViewOrTypedArrayBuffer 1 proto
+   getHashes function  0
+   kHandle symbol kHandle
+   kKeyObject symbol kKeyObject
+   setEngine function setEngine 2 proto
+   toBuf function toBuf 2 proto
+   kNamedCurveAliases object { 'P-256': 'prime256v1', 'P-384': 'secp384r1', 'P-521': 'secp521r1' }
+   normalizeAlgorithm function normalizeAlgorithm 2 proto
+   normalizeHashName function normalizeHashName 1 proto
+   hasAnyNotIn function hasAnyNotIn 2 proto
+   validateByteSource function wrappedFn 0 proto
+   validateKeyOps function validateKeyOps 2 proto
+   jobPromise function jobPromise 1 proto
+   validateMaxBufferLength function validateMaxBufferLength 2 proto
+   bigIntArrayToUnsignedBigInt function bigIntArrayToUnsignedBigInt 1 proto
+   bigIntArrayToUnsignedInt function bigIntArrayToUnsignedInt 1 proto
+   getBlockSize function getBlockSize 1 proto
+   getDigestSizeInBytes function getDigestSizeInBytes 1 proto
+   getStringOption function getStringOption 2 proto
+   getUsagesUnion function getUsagesUnion 1 proto
+   secureHeapUsed function secureHeapUsed 0 proto
+   getCachedHashId function getCachedHashId 1 proto
+   getHashCache function getHashCache 0 proto
+   getOpenSSLSecLevel function getOpenSSLSecLevelCrypto 0
+x509 object
+   X509Certificate function X509Certificate 1 proto
+   InternalX509Certificate function InternalX509Certificate 1 proto
+   isX509Certificate function isX509Certificate 1 proto
+hash sha1 sha1 sha1 SHA-1 RS1 PS1 RSA-OAEP HS1 undefined SHA-1
+hash sha256 sha256 sha256 SHA-256 RS256 PS256 RSA-OAEP-256 HS256 undefined SHA-256
+hash SHA-384 sha384 sha384 SHA-384 RS384 PS384 RSA-OAEP-384 HS384 undefined SHA-384
+hash sha512 sha512 sha512 SHA-512 RS512 PS512 RSA-OAEP-512 HS512 undefined SHA-512
+hash RS512 sha512 sha512 SHA-512 RS512 PS512 RSA-OAEP-512 HS512 undefined SHA-512
+hash PS1 sha1 sha1 SHA-1 RS1 PS1 RSA-OAEP HS1 undefined SHA-1
+hash RSA-OAEP sha1 sha1 SHA-1 RS1 PS1 RSA-OAEP HS1 undefined SHA-1
+hash RSA-OAEP-256 sha256 sha256 SHA-256 RS256 PS256 RSA-OAEP-256 HS256 undefined SHA-256
+hash HS256 sha256 sha256 SHA-256 RS256 PS256 RSA-OAEP-256 HS256 undefined SHA-256
+hash sha224 undefined undefined undefined undefined undefined undefined undefined undefined undefined
+hash md5 undefined undefined undefined undefined undefined undefined undefined undefined undefined
+hash SHA256 undefined undefined undefined undefined undefined undefined undefined undefined undefined
+hash constructor undefined undefined undefined undefined undefined undefined undefined undefined undefined
+hash __proto__ undefined undefined undefined undefined undefined undefined undefined undefined undefined
+hash hasOwnProperty undefined undefined undefined undefined undefined undefined undefined undefined undefined
+hash object name "HS1"
+hash symbol undefined
+hash util same true
+keys same createSecretKey true
+keys same createPublicKey true
+keys same createPrivateKey true
+keys same KeyObject true
+keys CryptoKey true false
+keys classes SecretKeyObject<KeyObject PublicKeyObject<AsymmetricKeyObject PrivateKeyObject<AsymmetricKeyObject
+keys InternalCryptoKey true false
+keys is secret true false
+keys is private true false
+keys is public true false
+keys is undefined false false
+keys is null false false
+keys is undefined false false
+keys is undefined false false
+parsePublic { format: 'pem' } undefined undefined Object {format: 1, type: undefined, cipher: undefined, passphrase: undefined}
+parsePublic {} undefined undefined Object {format: 1, type: undefined, cipher: undefined, passphrase: undefined}
+parsePublic { format: 'der', type: 'spki' } undefined undefined Object {format: 0, type: 2, cipher: undefined, passphrase: undefined}
+parsePublic { format: 'der' } undefined undefined threw TypeError ERR_INVALID_ARG_VALUE The property 'options.type' is invalid. Received undefined
+   at parseKeyType (node:internal/crypto/keys:383:9) | at parseKeyFormatAndType (node:internal/crypto/keys:402:16) | at parseKeyEncoding (node:internal/crypto/keys:424:7) | at Object.parsePublicKeyEncoding (node:internal/crypto/keys:463:10)
+parsePublic { format: 'jwk' } undefined undefined Object {format: 2, type: undefined, cipher: undefined, passphrase: undefined}
+parsePublic { format: 'nope' } undefined undefined threw TypeError ERR_INVALID_ARG_VALUE The property 'options.format' is invalid. Received 'nope'
+   at parseKeyFormat (node:internal/crypto/keys:359:9) | at parseKeyFormatAndType (node:internal/crypto/keys:395:18) | at parseKeyEncoding (node:internal/crypto/keys:424:7) | at Object.parsePublicKeyEncoding (node:internal/crypto/keys:463:10)
+parsePublic { format: 'pem', type: 'pkcs1' } rsa publicKeyEncoding Object {format: 1, type: 0, cipher: undefined, passphrase: undefined}
+parsePublic { format: 'pem', type: 'pkcs1' } ec publicKeyEncoding threw Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys.
+   at parseKeyType (node:internal/crypto/keys:367:13) | at parseKeyFormatAndType (node:internal/crypto/keys:402:16) | at parseKeyEncoding (node:internal/crypto/keys:424:7) | at Object.parsePublicKeyEncoding (node:internal/crypto/keys:463:10)
+parsePublic { format: 'der', type: 'pkcs8' } rsa undefined threw TypeError ERR_INVALID_ARG_VALUE The property 'options.type' is invalid. Received 'pkcs8'
+   at parseKeyType (node:internal/crypto/keys:383:9) | at parseKeyFormatAndType (node:internal/crypto/keys:402:16) | at parseKeyEncoding (node:internal/crypto/keys:424:7) | at Object.parsePublicKeyEncoding (node:internal/crypto/keys:463:10)
+parsePublic { format: 'der', type: 'sec1' } ec undefined threw TypeError ERR_INVALID_ARG_VALUE The property 'options.type' is invalid. Received 'sec1'
+   at parseKeyType (node:internal/crypto/keys:383:9) | at parseKeyFormatAndType (node:internal/crypto/keys:402:16) | at parseKeyEncoding (node:internal/crypto/keys:424:7) | at Object.parsePublicKeyEncoding (node:internal/crypto/keys:463:10)
+parsePublic { format: 'pem', type: 'sec1' } rsa undefined threw TypeError ERR_INVALID_ARG_VALUE The property 'options.type' is invalid. Received 'sec1'
+   at parseKeyType (node:internal/crypto/keys:383:9) | at parseKeyFormatAndType (node:internal/crypto/keys:402:16) | at parseKeyEncoding (node:internal/crypto/keys:424:7) | at Object.parsePublicKeyEncoding (node:internal/crypto/keys:463:10)
+parsePublic { format: 'pem' } rsa undefined threw TypeError ERR_INVALID_ARG_VALUE The property 'options.type' is invalid. Received undefined
+   at parseKeyType (node:internal/crypto/keys:383:9) | at parseKeyFormatAndType (node:internal/crypto/keys:402:16) | at parseKeyEncoding (node:internal/crypto/keys:424:7) | at Object.parsePublicKeyEncoding (node:internal/crypto/keys:463:10)
+parsePublic { format: 'pem', type: 'spki' } rsa publicKeyEncoding Object {format: 1, type: 2, cipher: undefined, passphrase: undefined}
+parsePublic { format: 'pem', type: 'pkcs8' } rsa publicKeyEncoding threw TypeError ERR_INVALID_ARG_VALUE The property 'options.publicKeyEncoding.type' is invalid. Received 'pkcs8'
+   at parseKeyType (node:internal/crypto/keys:383:9) | at parseKeyFormatAndType (node:internal/crypto/keys:402:16) | at parseKeyEncoding (node:internal/crypto/keys:424:7) | at Object.parsePublicKeyEncoding (node:internal/crypto/keys:463:10)
+parsePublic 'pem' undefined undefined threw TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type string ('pem')
+   at parseKeyEncoding (node:internal/crypto/keys:417:3) | at Object.parsePublicKeyEncoding (node:internal/crypto/keys:463:10)
+parsePublic null undefined undefined threw TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received null
+   at parseKeyEncoding (node:internal/crypto/keys:417:3) | at Object.parsePublicKeyEncoding (node:internal/crypto/keys:463:10)
+parsePrivate {
+  format: 'pem',
+  type: 'pkcs8',
+  cipher: 'aes-256-cbc',
+  passphrase: 'top secret'
+} rsa privateKeyEncoding Object {format: 1, type: 1, cipher: "aes-256-cbc", passphrase: Buffer 746f7020736563726574}
+parsePrivate {
+  format: 'der',
+  type: 'pkcs1',
+  cipher: 'aes-256-cbc',
+  passphrase: 'x'
+} rsa privateKeyEncoding threw Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 does not support encryption.
+   at parseKeyEncoding (node:internal/crypto/keys:437:17) | at Object.parsePrivateKeyEncoding (node:internal/crypto/keys:470:10)
+parsePrivate { format: 'der', type: 'sec1', cipher: 'aes-256-cbc', passphrase: 'x' } ec privateKeyEncoding threw Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding sec1 does not support encryption.
+   at parseKeyEncoding (node:internal/crypto/keys:437:17) | at Object.parsePrivateKeyEncoding (node:internal/crypto/keys:470:10)
+parsePrivate { format: 'pem', type: 'pkcs8', passphrase: 'x' } rsa privateKeyEncoding threw TypeError ERR_INVALID_ARG_VALUE The property 'options.privateKeyEncoding.cipher' is invalid. Received undefined
+   at parseKeyEncoding (node:internal/crypto/keys:441:15) | at Object.parsePrivateKeyEncoding (node:internal/crypto/keys:470:10)
+parsePrivate { format: 'pem', type: 'pkcs8', cipher: 7 } rsa privateKeyEncoding threw TypeError ERR_INVALID_ARG_VALUE The property 'options.privateKeyEncoding.cipher' is invalid. Received 7
+   at parseKeyEncoding (node:internal/crypto/keys:433:17) | at Object.parsePrivateKeyEncoding (node:internal/crypto/keys:470:10)
+parsePrivate { format: 'pem', type: 'pkcs8', cipher: 'aes-256-cbc', passphrase: 7 } rsa privateKeyEncoding threw TypeError ERR_INVALID_ARG_VALUE The property 'options.privateKeyEncoding.passphrase' is invalid. Received 7
+   at parseKeyEncoding (node:internal/crypto/keys:448:13) | at Object.parsePrivateKeyEncoding (node:internal/crypto/keys:470:10)
+parsePrivate { format: 'pem', type: 'pkcs8', cipher: 'aes-256-cbc' } rsa undefined threw TypeError ERR_INVALID_ARG_VALUE The property 'options.passphrase' is invalid. Received undefined
+   at parseKeyEncoding (node:internal/crypto/keys:448:13) | at Object.parsePrivateKeyEncoding (node:internal/crypto/keys:470:10)
+parsePrivate { format: 'pem', passphrase: 'abcd', encoding: 'hex' } undefined undefined Object {format: 1, type: undefined, cipher: undefined, passphrase: Buffer abcd}
+parsePrivate { format: 'pem', passphrase: 5 } undefined undefined threw TypeError ERR_INVALID_ARG_VALUE The property 'options.passphrase' is invalid. Received 5
+   at parseKeyEncoding (node:internal/crypto/keys:448:13) | at Object.parsePrivateKeyEncoding (node:internal/crypto/keys:470:10)
+parsePrivate { format: 'pem', type: 'spki' } undefined undefined threw TypeError ERR_INVALID_ARG_VALUE The property 'options.type' is invalid. Received 'spki'
+   at parseKeyType (node:internal/crypto/keys:383:9) | at parseKeyFormatAndType (node:internal/crypto/keys:402:16) | at parseKeyEncoding (node:internal/crypto/keys:424:7) | at Object.parsePrivateKeyEncoding (node:internal/crypto/keys:470:10)
+parsePrivate { format: 'der', type: 'pkcs1' } undefined undefined Object {format: 0, type: 0, cipher: undefined, passphrase: undefined}
+parseKeyEncoding isPublic Object {format: 1, type: 0, cipher: undefined, passphrase: undefined}
+parseKeyEncoding output public Object {format: 0, type: 2, cipher: undefined, passphrase: undefined}
+prepareSecretKey string "Buffer 616263"
+prepareSecretKey hex "Buffer abcd"
+prepareSecretKey buffer "Buffer 6162"
+prepareSecretKey view "Uint16Array"
+prepareSecretKey arraybuffer "ArrayBuffer"
+prepareSecretKey secret "handle of secret"
+prepareSecretKey secret bufferOnly threw TypeError ERR_INVALID_ARG_TYPE The "key" argument must be an instance of ArrayBuffer, Buffer, TypedArray, or DataView. Received an instance of SecretKeyObject
+   at Object.prepareSecretKey (node:internal/crypto/keys:689:11)
+prepareSecretKey private threw TypeError ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE Invalid key object type private, expected secret.
+   at Object.prepareSecretKey (node:internal/crypto/keys:678:15)
+prepareSecretKey number threw TypeError ERR_INVALID_ARG_TYPE The "key" argument must be of type string or an instance of ArrayBuffer, Buffer, TypedArray, DataView, KeyObject, or CryptoKey. Received type number (5)
+   at Object.prepareSecretKey (node:internal/crypto/keys:689:11)
+prepareSecretKey number bufferOnly threw TypeError ERR_INVALID_ARG_TYPE The "key" argument must be an instance of ArrayBuffer, Buffer, TypedArray, or DataView. Received type number (5)
+   at Object.prepareSecretKey (node:internal/crypto/keys:689:11)
+preparePrivateKey pem "Object {format: 1, data: 1704}"
+preparePublicOrPrivateKey pem "Object {format: 1, data: 1704}"
+preparePrivateKey pub pem "Object {format: 1, data: 451}"
+preparePublicOrPrivateKey pub pem "Object {format: 1, data: 451}"
+preparePrivateKey buffer "Object {format: 1, data: 1704}"
+preparePublicOrPrivateKey buffer "Object {format: 1, data: 1704}"
+preparePrivateKey object "Object {data: 1704, format: 1, type: undefined, cipher: undefined, passphrase: Buffer 70}"
+preparePublicOrPrivateKey object "Object {data: 1704, format: 1, type: undefined, cipher: undefined, passphrase: Buffer 70}"
+preparePrivateKey der "Object {data: 1, format: 0, type: 1, cipher: undefined, passphrase: undefined}"
+preparePublicOrPrivateKey der "Object {data: 1, format: 0, type: 1, cipher: undefined, passphrase: undefined}"
+preparePrivateKey jwk threw TypeError ERR_INVALID_ARG_VALUE The property 'key.kty' must be one of: 'RSA', 'EC', 'OKP'. Received 'oct'
+   at getKeyObjectHandleFromJwk (node:internal/crypto/keys:514:3) | at prepareAsymmetricKey (node:internal/crypto/keys:642:22) | at Object.preparePrivateKey (node:internal/crypto/keys:667:10)
+preparePublicOrPrivateKey jwk threw TypeError ERR_INVALID_ARG_VALUE The property 'key.kty' must be one of: 'RSA', 'EC', 'OKP'. Received 'oct'
+   at getKeyObjectHandleFromJwk (node:internal/crypto/keys:514:3) | at prepareAsymmetricKey (node:internal/crypto/keys:642:22) | at Object.preparePublicOrPrivateKey (node:internal/crypto/keys:671:10)
+preparePrivateKey private "Object {data: undefined}"
+preparePublicOrPrivateKey private "Object {data: undefined}"
+preparePrivateKey public threw TypeError ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE Invalid key object type public, expected private.
+   at getKeyObjectHandle (node:internal/crypto/keys:484:13) | at prepareAsymmetricKey (node:internal/crypto/keys:625:20) | at Object.preparePrivateKey (node:internal/crypto/keys:667:10)
+preparePublicOrPrivateKey public "Object {data: undefined}"
+preparePrivateKey secret threw TypeError ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE Invalid key object type secret, expected private.
+   at getKeyObjectHandle (node:internal/crypto/keys:484:13) | at prepareAsymmetricKey (node:internal/crypto/keys:625:20) | at Object.preparePrivateKey (node:internal/crypto/keys:667:10)
+preparePublicOrPrivateKey secret threw TypeError ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE Invalid key object type secret, expected private or public.
+   at getKeyObjectHandle (node:internal/crypto/keys:486:13) | at prepareAsymmetricKey (node:internal/crypto/keys:625:20) | at Object.preparePublicOrPrivateKey (node:internal/crypto/keys:671:10)
+preparePrivateKey number threw TypeError ERR_INVALID_ARG_TYPE The "key" argument must be of type string or an instance of ArrayBuffer, Buffer, TypedArray, DataView, KeyObject, or CryptoKey. Received type number (1)
+   at prepareAsymmetricKey (node:internal/crypto/keys:660:9) | at Object.preparePrivateKey (node:internal/crypto/keys:667:10)
+preparePublicOrPrivateKey number threw TypeError ERR_INVALID_ARG_TYPE The "key" argument must be of type string or an instance of ArrayBuffer, Buffer, TypedArray, DataView, KeyObject, or CryptoKey. Received type number (1)
+   at prepareAsymmetricKey (node:internal/crypto/keys:660:9) | at Object.preparePublicOrPrivateKey (node:internal/crypto/keys:671:10)
+preparePrivateKey empty object threw TypeError ERR_INVALID_ARG_TYPE The "key.key" property must be of type string or an instance of ArrayBuffer, Buffer, TypedArray, DataView, KeyObject, or CryptoKey. Received undefined
+   at prepareAsymmetricKey (node:internal/crypto/keys:647:13) | at Object.preparePrivateKey (node:internal/crypto/keys:667:10)
+preparePublicOrPrivateKey empty object threw TypeError ERR_INVALID_ARG_TYPE The "key.key" property must be of type string or an instance of ArrayBuffer, Buffer, TypedArray, DataView, KeyObject, or CryptoKey. Received undefined
+   at prepareAsymmetricKey (node:internal/crypto/keys:647:13) | at Object.preparePublicOrPrivateKey (node:internal/crypto/keys:671:10)
+util symbols true symbol symbol
+util handle object true
+getArrayBufferOrView string Buffer 616263
+getArrayBufferOrView buffer enc Buffer 616263
+getArrayBufferOrView hex Buffer abcd
+getArrayBufferOrView view Uint8Array 0102
+getArrayBufferOrView dataview DataView 0000
+getArrayBufferOrView arraybuffer ArrayBuffer 00
+getArrayBufferOrView shared SharedArrayBuffer {}
+getArrayBufferOrView number threw TypeError ERR_INVALID_ARG_TYPE The "data" argument must be of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView. Received type number (5)
+getArrayBufferOrView object threw TypeError ERR_INVALID_ARG_TYPE The "key.passphrase" property must be of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView. Received an instance of Object
+getDataViewOrTypedArrayBuffer true true
+getCiphers true true false true true
+getHashes true true false true true
+getCurves true true false true true
+toBuf string Buffer 6162
+toBuf buffer enc Buffer 6162
+toBuf hex Buffer abcd
+toBuf other 5
+kNamedCurveAliases { 'P-256': 'prime256v1', 'P-384': 'secp384r1', 'P-521': 'secp521r1' }
+normalizeAlgorithm 'sha-256' digest Object {name: "SHA-256"}
+normalizeAlgorithm 'SHA-1' digest Object {name: "SHA-1"}
+normalizeAlgorithm { name: 'sha-512' } digest Object {name: "SHA-512"}
+normalizeAlgorithm 'md5' digest threw NotSupportedError 9 Unrecognized algorithm name
+   at normalizeAlgorithm (node:internal/crypto/util:350:11) | at Object.normalizeAlgorithm (node:internal/crypto/util:322:12)
+normalizeAlgorithm { name: 'hmac', hash: 'sha-384' } importKey Object {hash: Object {name: "SHA-384"}, name: "HMAC"}
+normalizeAlgorithm { name: 'HMAC', hash: { name: 'SHA-256' }, length: 512 } generateKey Object {hash: Object {name: "SHA-256"}, length: 512, name: "HMAC"}
+normalizeAlgorithm { name: 'AES-GCM', iv: Uint8Array(3) [ 1, 2, 3 ], additionalData: DataView { byteLength: 1, byteOffset: 0, buffer: ArrayBuffer { [Uint8Contents]: <09>, byteLength: 1 } } } encrypt Object {additionalData: Uint8Array 09, iv: Uint8Array 010203, name: "AES-GCM"}
+normalizeAlgorithm { name: 'aes-cbc', iv: ArrayBuffer { [Uint8Contents]: <04 05>, byteLength: 2 } } decrypt threw OperationError 0 algorithm.iv must contain exactly 16 bytes
+   at validateByteLength (node:internal/crypto/webidl:102:11) | at validator (node:internal/crypto/webidl:630:31) | at Object.AesCbcParams (node:internal/crypto/webidl:313:20) | at Object.normalizeAlgorithm (node:internal/crypto/util:357:61)
+normalizeAlgorithm { name: 'RSA-OAEP', label: Uint8Array(1) [ 7 ] } encrypt Object {label: Uint8Array 07, name: "RSA-OAEP"}
+normalizeAlgorithm { name: 'PBKDF2', hash: 'SHA-256', salt: Uint8Array(1) [ 1 ], iterations: 2 } deriveBits Object {hash: Object {name: "SHA-256"}, iterations: 2, name: "PBKDF2", salt: Uint8Array 01}
+normalizeAlgorithm { name: 'HKDF', hash: 'SHA-256', salt: Uint8Array(0) [], info: Uint8Array(1) [ 2 ] } deriveBits Object {hash: Object {name: "SHA-256"}, info: Uint8Array 02, name: "HKDF", salt: Uint8Array }
+normalizeAlgorithm { name: 'ECDSA', hash: 'SHA-256' } sign Object {hash: Object {name: "SHA-256"}, name: "ECDSA"}
+normalizeAlgorithm { name: 'ECDSA', namedCurve: 'P-256' } generateKey Object {name: "ECDSA", namedCurve: "P-256"}
+normalizeAlgorithm { name: 'RSA-PSS', saltLength: 32 } sign Object {name: "RSA-PSS", saltLength: 32}
+normalizeAlgorithm { name: 'Ed25519' } verify Object {name: "Ed25519"}
+normalizeAlgorithm 'AES-KW' wrapKey Object {name: "AES-KW"}
+normalizeAlgorithm { name: 'AES-CTR', length: 128 } get key length Object {length: 128, name: "AES-CTR"}
+normalizeAlgorithm { name: 'HMAC' } importKey threw TypeError ERR_MISSING_OPTION Failed to normalize algorithm: passed algorithm can not be converted to 'HmacImportParams' because 'hash' is required in 'HmacImportParams'.
+   at Object.HmacImportParams (node:internal/crypto/webidl:316:15) | at Object.normalizeAlgorithm (node:internal/crypto/util:357:61)
+normalizeAlgorithm 'nope' digest threw NotSupportedError 9 Unrecognized algorithm name
+   at normalizeAlgorithm (node:internal/crypto/util:350:11) | at Object.normalizeAlgorithm (node:internal/crypto/util:322:12)
+normalizeAlgorithm 5 digest threw TypeError ERR_INVALID_ARG_TYPE Failed to normalize algorithm: passed algorithm can not be converted to a dictionary
+   at Object.Algorithm (node:internal/crypto/webidl:281:15) | at Object.normalizeAlgorithm (node:internal/crypto/util:329:40)
+normalizeAlgorithm {} digest threw TypeError ERR_MISSING_OPTION Failed to normalize algorithm: passed algorithm can not be converted to 'Algorithm' because 'name' is required in 'Algorithm'.
+   at Object.Algorithm (node:internal/crypto/webidl:316:15) | at Object.normalizeAlgorithm (node:internal/crypto/util:329:40)
+normalizeAlgorithm { name: 'SHA-256' } nope threw NotSupportedError 9 Unrecognized algorithm name
+   at Object.normalizeAlgorithm (node:internal/crypto/util:350:11)
+normalizeAlgorithm { name: 'AES-GCM' } encrypt threw TypeError ERR_MISSING_OPTION Failed to normalize algorithm: passed algorithm can not be converted to 'AesGcmParams' because 'iv' is required in 'AesGcmParams'.
+   at Object.AesGcmParams (node:internal/crypto/webidl:316:15) | at Object.normalizeAlgorithm (node:internal/crypto/util:357:61)
+normalizeAlgorithm { name: 'HMAC', hash: 'md5' } importKey threw NotSupportedError 9 Unrecognized algorithm name
+   at normalizeAlgorithm (node:internal/crypto/util:350:11) | at normalizeAlgorithm (node:internal/crypto/util:322:12) | at Object.normalizeAlgorithm (node:internal/crypto/util:385:37)
+hasAnyNotIn "true,false,false"
+hasAnyNotIn not iterable threw TypeError undefined set is not iterable
+   at Object.hasAnyNotIn (node:internal/crypto/util:411:19)
+validateByteSource string Buffer 6162
+validateByteSource buffer Buffer 61
+validateByteSource arraybuffer ArrayBuffer 00
+validateByteSource view Float32Array 00000000
+validateByteSource number threw TypeError ERR_INVALID_ARG_TYPE The "salt" argument must be of type string or an instance of ArrayBuffer, TypedArray, DataView, or Buffer. Received type number (1)
+validateByteSource null threw TypeError ERR_INVALID_ARG_TYPE The "salt" argument must be of type string or an instance of ArrayBuffer, TypedArray, DataView, or Buffer. Received null
+validateKeyOps undefined undefined
+validateKeyOps ops undefined
+validateKeyOps dup threw DataError 0 Duplicate key operation
+   at Object.validateKeyOps (node:internal/crypto/util:548:13)
+validateKeyOps mismatch threw DataError 0 Key operations and usage mismatch
+   at Object.validateKeyOps (node:internal/crypto/util:559:15)
+validateKeyOps not array threw TypeError ERR_INVALID_ARG_TYPE The "keyData.key_ops" property must be an instance of Array. Received type string ('sign')
+   at Object.validateKeyOps (node:internal/crypto/util:538:3)
+validateKeyOps unknown only undefined
+validateMaxBufferLength ok undefined
+validateMaxBufferLength big threw OperationError 0 data must be less than 2147483648 bits
+   at Object.validateMaxBufferLength (node:internal/crypto/util:309:11)
+validateMaxBufferLength null threw TypeError undefined Cannot read properties of null (reading 'byteLength')
+   at Object.validateMaxBufferLength (node:internal/crypto/util:308:12)
+bigInt 1,0,1 "65537 65537n"
+bigInt 0,0,0,0,0,1 "1 1n"
+bigInt 1,0,0,0,0 "undefined 4294967296n"
+bigInt 255,255,255,255 "-1 4294967295n"
+bigInt  "0 0n"
+bigInt 128,0,0,0 "-2147483648 2147483648n"
+sizes SHA-1 512 20
+sizes SHA-256 512 32
+sizes SHA-384 1024 48
+sizes SHA-512 1024 64
+sizes sha-256 undefined undefined
+sizes MD5 undefined undefined
+sizes undefined undefined undefined
+getStringOption "x,null,undefined,undefined,undefined"
+getStringOption bad threw TypeError ERR_INVALID_ARG_TYPE The "options.a" property must be of type string. Received type number (1)
+   at Object.getStringOption (node:internal/crypto/util:490:5)
+getUsagesUnion "verify,sign"
+getUsagesUnion none 0
+setEngine id threw TypeError ERR_INVALID_ARG_TYPE The "id" argument must be of type string. Received type number (5)
+   at Object.setEngine (node:internal/crypto/util:122:3)
+setEngine flags threw TypeError ERR_INVALID_ARG_TYPE The "flags" argument must be of type number. Received type string ('f')
+   at Object.setEngine (node:internal/crypto/util:124:5)
+getCachedHashId nope -1
+getHashCache "null true"
+x509 same true
+x509 internal false true
+isX509Certificate true
+isX509Certificate false
+isX509Certificate true
+isX509Certificate null threw TypeError undefined Cannot read properties of null (reading 'Symbol(kInternalState)')
+   at Object.isX509Certificate (node:internal/crypto/x509:65:15)
+x509 class function X509Certificate 1 proto function InternalX509Certificate 1 proto function isX509Certificate 1 proto
+x509 proto constructor,subject,subjectAltName,issuer,issuerCertificate,infoAccess,validFrom,validTo,validFromDate,validToDate,fingerprint,fingerprint256,fingerprint512,keyUsage,serialNumber,raw,publicKey,toString,toJSON,ca,checkHost,checkEmail,checkIP,checkIssued,checkPrivateKey,verify,toLegacyObject,Symbol(nodejs.util.inspect.custom),Symbol(messaging_clone_symbol),Symbol(messaging_deserialize_symbol)
+x509 internal proto constructor
+x509 own Symbol(kInternalState),Symbol(kHandle) 0
+x509 internal new Symbol(kInternalState),Symbol(kHandle) undefined true true
+x509 subclass true true
+X509Certificate number threw TypeError ERR_INVALID_ARG_TYPE The "buffer" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)
+   at new X509Certificate (node:internal/crypto/x509:113:13)
+X509Certificate object threw TypeError ERR_INVALID_ARG_TYPE The "buffer" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received an instance of Object
+   at new X509Certificate (node:internal/crypto/x509:113:13)
+X509Certificate bad threw Error ERR_OSSL_PEM_NO_START_LINE error:0480006C:PEM routines::no start line
+   at new X509Certificate (node:internal/crypto/x509:119:21)
+X509Certificate view threw Error ERR_OSSL_PEM_NO_START_LINE error:0480006C:PEM routines::no start line
+   at new X509Certificate (node:internal/crypto/x509:119:21)
+X509Certificate buffer "CN=self.example"
+X509Certificate call threw TypeError undefined Class constructor X509Certificate cannot be invoked without 'new'
+x509 subject "\"CN=self.example\" true"
+x509 subject bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get subject (node:internal/crypto/x509:161:38)
+x509 subject no handle threw TypeError undefined Cannot read properties of undefined (reading 'subject')
+   at get subject (node:internal/crypto/x509:163:29)
+x509 subject state "state subject"
+x509 subjectAltName "\"DNS:self.example\" true"
+x509 subjectAltName bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get subjectAltName (node:internal/crypto/x509:170:38)
+x509 subjectAltName no handle threw TypeError undefined Cannot read properties of undefined (reading 'subjectAltName')
+   at get subjectAltName (node:internal/crypto/x509:172:29)
+x509 subjectAltName state "state subjectAltName"
+x509 issuer "\"CN=self.example\" true"
+x509 issuer bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get issuer (node:internal/crypto/x509:179:38)
+x509 issuer no handle threw TypeError undefined Cannot read properties of undefined (reading 'issuer')
+   at get issuer (node:internal/crypto/x509:181:29)
+x509 issuer state "state issuer"
+x509 issuerCertificate "undefined true"
+x509 issuerCertificate bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get issuerCertificate (node:internal/crypto/x509:188:38)
+x509 issuerCertificate no handle threw TypeError undefined Cannot read properties of undefined (reading 'getIssuerCert')
+   at get issuerCertificate (node:internal/crypto/x509:190:34)
+x509 issuerCertificate state "state issuerCertificate"
+x509 infoAccess "undefined true"
+x509 infoAccess bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get infoAccess (node:internal/crypto/x509:199:38)
+x509 infoAccess no handle threw TypeError undefined Cannot read properties of undefined (reading 'infoAccess')
+   at get infoAccess (node:internal/crypto/x509:201:29)
+x509 infoAccess state "state infoAccess"
+x509 validFrom "\"Nov  8 03:09:47 2026 GMT\" true"
+x509 validFrom bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get validFrom (node:internal/crypto/x509:208:38)
+x509 validFrom no handle threw TypeError undefined Cannot read properties of undefined (reading 'validFrom')
+   at get validFrom (node:internal/crypto/x509:210:29)
+x509 validFrom state "state validFrom"
+x509 validTo "\"Oct 15 03:09:47 2126 GMT\" true"
+x509 validTo bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get validTo (node:internal/crypto/x509:217:38)
+x509 validTo no handle threw TypeError undefined Cannot read properties of undefined (reading 'validTo')
+   at get validTo (node:internal/crypto/x509:219:29)
+x509 validTo state "state validTo"
+x509 validFromDate "Date true"
+x509 validFromDate bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get validFromDate (node:internal/crypto/x509:226:38)
+x509 validFromDate no handle threw TypeError undefined Cannot read properties of undefined (reading 'validFromDate')
+   at get validFromDate (node:internal/crypto/x509:228:29)
+x509 validFromDate state "state validFromDate"
+x509 validToDate "Date true"
+x509 validToDate bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get validToDate (node:internal/crypto/x509:235:38)
+x509 validToDate no handle threw TypeError undefined Cannot read properties of undefined (reading 'validToDate')
+   at get validToDate (node:internal/crypto/x509:237:29)
+x509 validToDate state "state validToDate"
+x509 fingerprint "\"AA:8F:89:E2:48:5D:4E:B8:75:3F:A1:4F:8F:B3:AF:7C:F3:05:B9:40\" true"
+x509 fingerprint bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get fingerprint (node:internal/crypto/x509:244:38)
+x509 fingerprint no handle threw TypeError undefined Cannot read properties of undefined (reading 'fingerprint')
+   at get fingerprint (node:internal/crypto/x509:246:29)
+x509 fingerprint state "state fingerprint"
+x509 fingerprint256 "\"C0:3A:C2:52:F0:8E:52:E9:9F:E1:6A:65:F9:1B:4F:A3:4B:A9:17:D2:AE:2C:8C:28:BE:72:5F:31:88:F7:F0:1E\" true"
+x509 fingerprint256 bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get fingerprint256 (node:internal/crypto/x509:253:38)
+x509 fingerprint256 no handle threw TypeError undefined Cannot read properties of undefined (reading 'fingerprint256')
+   at get fingerprint256 (node:internal/crypto/x509:255:29)
+x509 fingerprint256 state "state fingerprint256"
+x509 fingerprint512 "\"5C:56:9F:32:60:A7:7F:87:1F:29:91:37:41:31:2C:7B:14:60:7F:9C:D2:70:B5:6C:F4:D6:CA:66:08:33:EB:59:1A:CB:95:69:A0:AC:C6:10:CF:D5:D0:0A:17:E1:F8:1F:3C:AF:D2:DC:48:55:BC:27:96:3D:0E:07:B1:E5:A1:94\" true"
+x509 fingerprint512 bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get fingerprint512 (node:internal/crypto/x509:262:38)
+x509 fingerprint512 no handle threw TypeError undefined Cannot read properties of undefined (reading 'fingerprint512')
+   at get fingerprint512 (node:internal/crypto/x509:264:29)
+x509 fingerprint512 state "state fingerprint512"
+x509 keyUsage "undefined true"
+x509 keyUsage bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get keyUsage (node:internal/crypto/x509:271:38)
+x509 keyUsage no handle threw TypeError undefined Cannot read properties of undefined (reading 'keyUsage')
+   at get keyUsage (node:internal/crypto/x509:273:29)
+x509 keyUsage state "state keyUsage"
+x509 serialNumber "\"37CBF490DC8B59738A6CD46E42B0C35BE3348CBF\" true"
+x509 serialNumber bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get serialNumber (node:internal/crypto/x509:280:38)
+x509 serialNumber no handle threw TypeError undefined Cannot read properties of undefined (reading 'serialNumber')
+   at get serialNumber (node:internal/crypto/x509:282:29)
+x509 serialNumber state "state serialNumber"
+x509 raw "Buffer true"
+x509 raw bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get raw (node:internal/crypto/x509:289:38)
+x509 raw no handle threw TypeError undefined Cannot read properties of undefined (reading 'raw')
+   at get raw (node:internal/crypto/x509:291:29)
+x509 raw state "state raw"
+x509 publicKey "PublicKeyObject true"
+x509 publicKey bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get publicKey (node:internal/crypto/x509:298:38)
+x509 publicKey no handle threw TypeError undefined Cannot read properties of undefined (reading 'publicKey')
+   at get publicKey (node:internal/crypto/x509:300:49)
+x509 publicKey state "state publicKey"
+x509 ca "true true"
+x509 ca bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get ca (node:internal/crypto/x509:320:38)
+x509 ca no handle threw TypeError undefined Cannot read properties of undefined (reading 'checkCA')
+   at get ca (node:internal/crypto/x509:322:29)
+x509 ca state "state ca"
+x509 toString true
+x509 toString state "state pem"
+x509 toString bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at X509Certificate.toString (node:internal/crypto/x509:307:38)
+x509 toJSON true
+x509 toJSON own "mine"
+x509 checkHost undefined
+x509 checkHost name threw TypeError ERR_INVALID_ARG_TYPE The "name" argument must be of type string. Received type number (5)
+   at X509Certificate.checkHost (node:internal/crypto/x509:329:5)
+x509 checkHost options null threw TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received null
+   at getFlags (node:internal/crypto/x509:69:3) | at X509Certificate.checkHost (node:internal/crypto/x509:330:42)
+x509 checkHost options string threw TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type string ('x')
+   at getFlags (node:internal/crypto/x509:69:3) | at X509Certificate.checkHost (node:internal/crypto/x509:330:42)
+x509 checkHost subject threw TypeError ERR_INVALID_ARG_TYPE The "options.subject" property must be of type string. Received type number (5)
+   at getFlags (node:internal/crypto/x509:78:3) | at X509Certificate.checkHost (node:internal/crypto/x509:330:42)
+x509 checkHost subject bad threw TypeError ERR_INVALID_ARG_VALUE The property 'options.subject' is invalid. Received 'bad'
+   at getFlags (node:internal/crypto/x509:88:13) | at X509Certificate.checkHost (node:internal/crypto/x509:330:42)
+x509 checkHost subject always undefined
+x509 checkHost subject never undefined
+x509 checkHost wildcards threw TypeError ERR_INVALID_ARG_TYPE The "options.wildcards" property must be of type boolean. Received type string ('x')
+   at getFlags (node:internal/crypto/x509:79:3) | at X509Certificate.checkHost (node:internal/crypto/x509:330:42)
+x509 checkHost partialWildcards threw TypeError ERR_INVALID_ARG_TYPE The "options.partialWildcards" property must be of type boolean. Received type number (1)
+   at getFlags (node:internal/crypto/x509:80:3) | at X509Certificate.checkHost (node:internal/crypto/x509:330:42)
+x509 checkHost multiLabelWildcards threw TypeError ERR_INVALID_ARG_TYPE The "options.multiLabelWildcards" property must be of type boolean. Received null
+   at getFlags (node:internal/crypto/x509:81:3) | at X509Certificate.checkHost (node:internal/crypto/x509:330:42)
+x509 checkHost singleLabelSubdomains threw TypeError ERR_INVALID_ARG_TYPE The "options.singleLabelSubdomains" property must be of type boolean. Received an instance of Object
+   at getFlags (node:internal/crypto/x509:82:3) | at X509Certificate.checkHost (node:internal/crypto/x509:330:42)
+x509 checkHost options getter threw Error undefined getter
+   at getFlags (node:internal/crypto/x509:76:7) | at X509Certificate.checkHost (node:internal/crypto/x509:330:42)
+x509 checkHost bare threw TypeError undefined Cannot read properties of undefined (reading 'checkHost')
+   at X509Certificate.checkHost (node:internal/crypto/x509:330:26)
+x509 checkEmail undefined
+x509 checkEmail email threw TypeError ERR_INVALID_ARG_TYPE The "email" argument must be of type string. Received type number (1)
+   at X509Certificate.checkEmail (node:internal/crypto/x509:334:5)
+x509 checkEmail options threw TypeError ERR_INVALID_ARG_TYPE The "options.wildcards" property must be of type boolean. Received type number (1)
+   at getFlags (node:internal/crypto/x509:79:3) | at X509Certificate.checkEmail (node:internal/crypto/x509:335:44)
+x509 checkIP undefined
+x509 checkIP ip threw TypeError ERR_INVALID_ARG_TYPE The "ip" argument must be of type string. Received type number (1)
+   at X509Certificate.checkIP (node:internal/crypto/x509:339:5)
+x509 checkIP options threw TypeError ERR_INVALID_ARG_VALUE The property 'options.subject' is invalid. Received 'bad'
+   at getFlags (node:internal/crypto/x509:88:13) | at X509Certificate.checkIP (node:internal/crypto/x509:345:38)
+x509 checkIssued self true
+x509 checkIssued object threw TypeError ERR_INVALID_ARG_TYPE The "otherCert" argument must be an instance of X509Certificate. Received an instance of Object
+   at X509Certificate.checkIssued (node:internal/crypto/x509:350:13)
+x509 checkIssued null threw TypeError undefined Cannot read properties of null (reading 'Symbol(kInternalState)')
+   at isX509Certificate (node:internal/crypto/x509:65:15) | at X509Certificate.checkIssued (node:internal/crypto/x509:349:10)
+x509 checkPrivateKey false
+x509 checkPrivateKey secret threw TypeError ERR_INVALID_ARG_VALUE The argument 'pkey' is invalid. Received SecretKeyObject [KeyObject] { [Symbol(kKeyType)]: 'secret' }
+   at X509Certificate.checkPrivateKey (node:internal/crypto/x509:358:13)
+x509 checkPrivateKey public threw TypeError ERR_INVALID_ARG_VALUE The argument 'pkey' is invalid. Received PublicKeyObject [KeyObject] { [Symbol(kKeyType)]: 'public' }
+   at X509Certificate.checkPrivateKey (node:internal/crypto/x509:358:13)
+x509 checkPrivateKey object threw TypeError ERR_INVALID_ARG_TYPE The "pkey" argument must be an instance of KeyObject. Received an instance of Object
+   at X509Certificate.checkPrivateKey (node:internal/crypto/x509:356:13)
+x509 checkPrivateKey null threw TypeError ERR_INVALID_ARG_TYPE The "pkey" argument must be an instance of KeyObject. Received null
+   at X509Certificate.checkPrivateKey (node:internal/crypto/x509:356:13)
+x509 verify true
+x509 verify private threw TypeError ERR_INVALID_ARG_VALUE The argument 'pkey' is invalid. Received PrivateKeyObject [KeyObject] { [Symbol(kKeyType)]: 'private' }
+   at X509Certificate.verify (node:internal/crypto/x509:366:13)
+x509 verify string threw TypeError ERR_INVALID_ARG_TYPE The "pkey" argument must be an instance of KeyObject. Received type string ('x')
+   at X509Certificate.verify (node:internal/crypto/x509:364:13)
+x509 inspect "X509Certificate {\n  subject: 'CN=self.example',\n  subjectAltName: 'DNS:self.example',\n  issuer: 'CN=self.example',\n  infoAccess: undefined,\n  validFrom: 'Nov  8 03:09:47 2026 GMT',\n  validTo: 'Oct 15 03:09:47 2126 GMT',\n  validFromDate: 2026-11-08T03:09:47.000Z,\n  validToDate: 2126-10-15T03:09:47.000Z,\n  fingerprint: 'AA:8F:89:E2:48:5D:4E:B8:75:3F:A1:4F:8F:B3:AF:7C:F3:05:B9:40',\n  fingerprint256: 'C0:3A:C2:52:F0:8E:52:E9:9F:E1:6A:65:F9:1B:4F:A3:4B:A9:17:D2:AE:2C:8C:28:BE:72:5F:31:88:F7:F0:1E',\n  fingerprint512: '5C:56:9F:32:60:A7:7F:87:1F:29:91:37:41:31:2C:7B:14:60:7F:9C:D2:70:B5:6C:F4:D6:CA:66:08:33:EB:59:1A:CB:95:69:A0:AC:C6:10:CF:D5:D0:0A:17:E1:F8:1F:3C:AF:D2:DC:48:55:BC:27:96:3D:0E:07:B1:E5:A1:94',\n  keyUsage: undefined,\n  serialNumber: '37CBF490DC8B59738A6CD46E42B0C35BE3348CBF'\n}"
+x509 inspect nested "{ a: [Object] }"
+x509 inspect custom negative true
+x509 inspect custom "X509Certificate [Object]"
+x509 inspect custom null threw TypeError undefined Cannot read properties of null (reading 'depth')
+   at [nodejs.util.inspect.custom] (node:internal/crypto/x509:128:22)
+x509 inspect custom bare threw TypeError undefined Cannot read properties of undefined (reading 'get')
+   at get subject (node:internal/crypto/x509:161:38) | at [nodejs.util.inspect.custom] (node:internal/crypto/x509:132:21)
+x509 toLegacyObject "subject,issuer,subjectaltname,ca,modulus,bits,exponent,pubkey,valid_from,valid_to,fingerprint,fingerprint256,fingerprint512,serialNumber,raw"
+x509 toLegacyObject bare threw TypeError undefined Cannot read properties of undefined (reading 'toLegacy')
+   at Object.toLegacyObject (node:internal/crypto/x509:375:55)
+jobPromise throws rejected OperationError 0 The operation failed for an operation-specific reason cause no job
+   at onDone (node:internal/crypto/util:437:19) | at node:internal/crypto/util:451:7 | at Object.jobPromise (node:internal/crypto/util:445:10)
+jobPromise ok "done"
+jobPromise err rejected OperationError 0 The operation failed for an operation-specific reason cause failed
+   at Object.onDone (node:internal/crypto/util:437:19) | at node:internal/crypto/util:449:11 | at Object.jobPromise (node:internal/crypto/util:445:10)
+jobPromise this "true function bound onDone"
+importGenericSecretKey raw "CryptoKey secret false PBKDF2 deriveBits"
+importGenericSecretKey extractable rejected SyntaxError 12 HKDF keys are not extractable 
+   at Object.importGenericSecretKey (node:internal/crypto/keys:907:11)
+importGenericSecretKey usages rejected SyntaxError 12 Unsupported key usage for a HKDF key 
+   at Object.importGenericSecretKey (node:internal/crypto/keys:910:11)
+importGenericSecretKey format rejected NotSupportedError 9 Unable to import HKDF key with format jwk 
+   at Object.importGenericSecretKey (node:internal/crypto/keys:931:9)
+importGenericSecretKey empty "CryptoKey secret false PBKDF2 deriveKey"

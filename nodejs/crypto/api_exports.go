@@ -35,7 +35,7 @@ func defaultCipherList(r *js.Runtime, consts js.Value) error {
 
 // An export is a function of node's lib/crypto.js: a function declaration (constructible, with a
 // prototype) of its name or of exportNames', or one of arrowExports, an arrow function or a
-// binding's method, which has neither and no name.
+// binding's method, which has neither and no name; with no fn, internal/crypto/util's of its name.
 type export struct {
 	name   string
 	length int
@@ -229,10 +229,10 @@ func (a *api) exportList() []export {
 		{"createSecretKey", 2, a.createSecretKey},
 		{"createSign", 2, a.newInstance(&a.sign)},
 		{"createVerify", 2, a.newInstance(&a.verify)},
-		{"getCiphers", 0, a.getCiphers},
+		{"getCiphers", 0, nil},
 		{"getCipherInfo", 2, a.getCipherInfo},
-		{"getCurves", 0, a.getCurves},
-		{"getHashes", 0, a.getHashes},
+		{"getCurves", 0, nil},
+		{"getHashes", 0, nil},
 		{"hkdf", 6, a.hkdf},
 		{"hkdfSync", 5, a.hkdfSync},
 		{"pbkdf2", 6, a.pbkdf2},
@@ -253,6 +253,7 @@ func (a *api) exportList() []export {
 		{"scrypt", 4, a.scrypt},
 		{"scryptSync", 3, a.scryptSync},
 		{"sign", 4, a.signOneShot},
+		{"setEngine", 2, nil},
 		{"timingSafeEqual", 0, a.timingSafeEqual},
 		{"getFips", 0, func(js.FunctionCall) (js.Value, error) { return a.val(0), nil }},
 		{"verify", 5, a.verifyOneShot},
@@ -300,7 +301,9 @@ func (a *api) build(exports js.Value) error {
 	}
 	for _, e := range a.exportList() {
 		var f js.Value
-		if arrowExports[e.name] {
+		if e.fn == nil {
+			f, err = a.u.exports.Get(e.name)
+		} else if arrowExports[e.name] {
 			f, err = r.NewScopedMethod("", e.length, e.fn)
 		} else {
 			name := e.name
@@ -335,6 +338,13 @@ func (a *api) build(exports js.Value) error {
 	// X509Certificate's place in node's order; internal/crypto/x509 needs the keys build makes, so
 	// its value comes once build is done.
 	if err := exports.Set("X509Certificate", js.Value{}); err != nil {
+		return err
+	}
+	heap, err := a.u.exports.Get("secureHeapUsed")
+	if err != nil {
+		return err
+	}
+	if err := exports.Set("secureHeapUsed", heap); err != nil {
 		return err
 	}
 	binding, err := builtin.Binding(r, "constants")
@@ -413,25 +423,62 @@ func (a *api) build(exports js.Value) error {
 		}
 		preds[i] = f.Keep()
 	}
-	ko, err := a.options("KeyObject", a.keyObject, "SecretKeyObject", a.secretKey, "PublicKeyObject", a.publicKey,
-		"PrivateKeyObject", a.privateKey, "isKeyObject", preds[0], "isCryptoKey", preds[1], "kKeyObject", a.kHandle)
+	keys, err := r.NewObject()
 	if err != nil {
 		return err
 	}
-	// InternalCryptoKey is Web Crypto's, made when Web Crypto is first used.
-	internalKey, err := r.NewScopedMethod("get InternalCryptoKey", 0, func(js.FunctionCall) (js.Value, error) {
-		w, err := getWebCrypto(r)
-		if err != nil {
-			return js.Value{}, err
+	webCryptoCtor := func(ctor func(*webCrypto) js.Value) func() (js.Value, error) {
+		return func() (js.Value, error) {
+			w, err := getWebCrypto(r)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return ctor(w), nil
 		}
-		return w.internalKeyCtor, nil
-	})
-	if err != nil {
-		return err
 	}
-	if err := ko.DefineAccessorProperty("InternalCryptoKey", internalKey, js.Value{}, true, false); err != nil {
-		return err
+	fn := func(name string, length int, f js.Func) js.Value {
+		v, err := goutil.ScopedFunction(r, name, length, f)
+		if err != nil {
+			return js.Value{}
+		}
+		return v
 	}
-	a.b.keyObjects = ko.Keep()
+	for _, e := range []struct {
+		name string
+		v    js.Value
+		lazy func() (js.Value, error) // Web Crypto's, made when it is first used
+	}{
+		{name: "createSecretKey"}, {name: "createPublicKey"}, {name: "createPrivateKey"},
+		{name: "KeyObject", v: a.keyObject},
+		{name: "CryptoKey", lazy: webCryptoCtor(func(w *webCrypto) js.Value { return w.cryptoKeyCtor })},
+		{name: "InternalCryptoKey", lazy: webCryptoCtor(func(w *webCrypto) js.Value { return w.internalKeyCtor })},
+		{name: "parsePublicKeyEncoding", v: fn("parsePublicKeyEncoding", 3, a.parsePublicKeyEncodingCall)},
+		{name: "parsePrivateKeyEncoding", v: fn("parsePrivateKeyEncoding", 3, a.parsePrivateKeyEncodingCall)},
+		{name: "parseKeyEncoding", v: fn("parseKeyEncoding", 4, a.parseKeyEncodingCall)},
+		{name: "preparePrivateKey", v: fn("preparePrivateKey", 1, a.prepareKeyCall("preparePrivateKey", 667, kConsumePrivate))},
+		{name: "preparePublicOrPrivateKey", v: fn("preparePublicOrPrivateKey", 1,
+			a.prepareKeyCall("preparePublicOrPrivateKey", 671, kConsumePublic))},
+		{name: "prepareSecretKey", v: fn("prepareSecretKey", 2, a.prepareSecretKeyCall)},
+		{name: "SecretKeyObject", v: a.secretKey}, {name: "PublicKeyObject", v: a.publicKey},
+		{name: "PrivateKeyObject", v: a.privateKey},
+		{name: "isKeyObject", v: preds[0]}, {name: "isCryptoKey", v: preds[1]},
+		{name: "importGenericSecretKey", v: fn("importGenericSecretKey", 5, a.importGenericSecretKey)},
+	} {
+		var err error
+		switch {
+		case e.lazy != nil:
+			err = keys.SetLazyDataProperty(e.name, e.lazy, true)
+		case e.v.Runtime() == nil:
+			if e.v, err = exports.Get(e.name); err == nil {
+				err = keys.Set(e.name, e.v)
+			}
+		default:
+			err = keys.Set(e.name, e.v)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	a.b.keys = keys.Keep()
 	return nil
 }

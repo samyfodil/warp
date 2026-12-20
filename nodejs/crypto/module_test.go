@@ -3,10 +3,13 @@ package crypto_test
 import (
 	"testing"
 
+	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/crypto"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
 
-	_ "github.com/samyfodil/warp/nodejs/fs" // the cases read their key fixtures
+	_ "github.com/samyfodil/warp/nodejs/fs"  // the cases read their key fixtures
+	_ "github.com/samyfodil/warp/nodejs/tls" // X509Certificate's toLegacyObject takes _tls_common's
 )
 
 // Each case compares what it prints, on both tiers, with what node v23.11.1 printed for it
@@ -33,3 +36,33 @@ func TestStreams(t *testing.T) { check(t, "testdata/streams.js") }
 // An X509Certificate, the KeyObjects and a CryptoKey cloned and posted: copies over the same
 // certificate or key.
 func TestClone(t *testing.T) { check(t, "testdata/clone.js") }
+
+// node's internal/crypto/{hashnames,keys,util,x509}, which node's lib takes from the crypto module
+// and which the case reads as cryptoInternals: their exports, and what they return and throw.
+func TestInternals(t *testing.T) {
+	nodetest.Check(t, "testdata/internals.js", func(r *js.Runtime) error {
+		if err := crypto.Enable(r); err != nil {
+			return err
+		}
+		g, err := r.GlobalObject()
+		if err != nil {
+			return err
+		}
+		return g.SetLazyDataProperty("cryptoInternals", func() (js.Value, error) {
+			mods, err := r.NewObject()
+			if err != nil {
+				return js.Value{}, err
+			}
+			for _, n := range []string{"hashnames", "keys", "util", "x509"} {
+				m, err := builtin.Require(r, "internal/crypto/"+n)
+				if err != nil {
+					return js.Value{}, err
+				}
+				if err := mods.Set(n, m); err != nil {
+					return js.Value{}, err
+				}
+			}
+			return mods, nil
+		}, false)
+	})
+}

@@ -483,13 +483,13 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 			}
 			sc.leaf, sc.issuer = nil, nil
 			pr := ossl.NewPEMReader(data)
-			c, err := readCert(pr, true)
+			c, err := pr.ReadX509(true)
 			if err != nil {
 				return js.Value{}, throwOSSL(r, err, "SSL_CTX_use_certificate_chain")
 			}
 			var extra []*x509.Certificate
 			for {
-				ca, err := readCert(pr, false)
+				ca, err := pr.ReadX509(false)
 				if err != nil {
 					if endOfPEM(err) {
 						break
