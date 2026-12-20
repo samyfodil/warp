@@ -670,6 +670,17 @@ of Next and the plain server on .12, 3 rounds)
   object standing for %GeneratorPrototype% (one per runtime), which inherits from it: V8's own
   methods take only the VM's generators. So Object.getPrototypeOf(f.prototype) is that object, not
   %GeneratorPrototype%, which is in the chain one step further up.
+  (ae) internal/data_url (12-19): dataURLProcessor in node's frames. URLSerializer reads href, hash
+  and the hash's length in node's order; lazyEncoder makes its TextEncoder once and calls the encode
+  the instance has when called; percentDecode decodes a Uint8Array in Go and anything else (a
+  patched encode's array or array-like) through node's steps, each read, comparison and conversion
+  at its place (isHexCharByte and hexByteToNumber frames included); isomorphicDecode goes through
+  StringFromCharCodeApply in chunks of 65535, forgivingBase64 through Buffer.from as node calls it
+  (the body a view of its pool); the MIME type through MIMEType, text/plain;charset=US-ASCII when it
+  does not parse. Fixture data_url (node-recorded with --expose-internals). Its 70000-byte body
+  found a runtime bug: a core builtin's Go entry handed a call of 65535 or more arguments the low 16
+  bits of its count (String.fromCharCode, fromCodePoint and concat through apply or spread). The JS
+  entry now saturates the count at mem.HdrCoreArgc as the Python one did (TestCoreManyArgs).
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,

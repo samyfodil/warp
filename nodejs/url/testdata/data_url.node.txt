@@ -1,0 +1,54 @@
+"data:,Hello%2C%20World%21" ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",13,"48656c6c6f2c20576f726c6421",19]
+"data:text/plain;base64,SGVsbG8=" ok [["mimeType","body"],"text/plain","MIMEType","Uint8Array",5,"48656c6c6f","offset"]
+"data:;base64,SGVsbG8" ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",5,"48656c6c6f","offset"]
+"data:text/html,<h1>x</h1>#frag" ok [["mimeType","body"],"text/html","MIMEType","Uint8Array",10,"3c68313e783c2f68313e",10]
+"data:,a#" ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",1,"61",1]
+"data:," ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",0,"",0]
+"data:" ok failure
+"data:text/plain" ok failure
+"data: text/plain ;charset=utf-8 ,x" ok [["mimeType","body"],"text/plain;charset=utf-8","MIMEType","Uint8Array",1,"78",1]
+"data:foo,x" ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",1,"78",1]
+"data:;charset=utf-8,x" ok [["mimeType","body"],"text/plain;charset=utf-8","MIMEType","Uint8Array",1,"78",1]
+"data:;base64,SGV sbG8=" ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",5,"48656c6c6f","offset"]
+"data:,%zz%4%41%4g%" ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",10,"257a7a25344125346725",12]
+"data:,é€" ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",5,"c3a9e282ac",15]
+"data:text/plain;  base64,SGk=" ok [["mimeType","body"],"text/plain","MIMEType","Uint8Array",2,"4869","offset"]
+"data:text/plain;BASE64,SGk=" ok [["mimeType","body"],"text/plain","MIMEType","Uint8Array",2,"4869","offset"]
+"data:text/plain;base64 ,SGk=" ok [["mimeType","body"],"text/plain","MIMEType","Uint8Array",2,"4869","offset"]
+"data:;base64,=" ok failure
+"data:;base64,ab=c" ok failure
+"data:;base64,YQ" ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",1,"61","offset"]
+"data:;base64,YQ===" ok failure
+"data:;base64,YQ==" ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",1,"61","offset"]
+"data:;base64,Y Q = =" ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",1,"61","offset"]
+"data:;base64,%59%51" ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",1,"61","offset"]
+"data:;base64,Y\tQ\n=\f=" ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",1,"61","offset"]
+"data:application/json;base64,eyJhIjoxfQ" ok [["mimeType","body"],"application/json","MIMEType","Uint8Array",7,"7b2261223a317d","offset"]
+"data:text/plain;charset=x;base64,SGk" ok [["mimeType","body"],"text/plain;charset=x","MIMEType","Uint8Array",2,"4869","offset"]
+"data:;base64" ok failure
+"data:x/y;base64," ok [["mimeType","body"],"x/y","MIMEType","Uint8Array",0,"",0]
+"data:;,x" ok [["mimeType","body"],"text/plain","MIMEType","Uint8Array",1,"78",1]
+"data:%20,x" ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",1,"78",1]
+"data:,%E2%82%AC%ff" ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",4,"e282acff",12]
+long base64 ok ["text/plain;charset=US-ASCII",70000,7,7]
+like ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",1,"61",1]
+reads protocol,href,hash
+like empty hash with # ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",2,"6162",2]
+like hash with length ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",2,"6162",2]
+reads protocol,href,hash,protocol,href,hash
+not data threw Error ERR_INTERNAL_ASSERTION "This is caused by either a bug in Node.js or incorrect usage of Node.js internals." | assert (node:internal/assert:11:11) | dataURLProcessor (node:internal/data_url:34:3) | <file>:68:27
+protocol throws threw Error undefined "protocol: dataURLProcessor (node:internal/data_url:34:18) | <file>:75:82" | get protocol (<file>:73:24)
+href throws threw Error undefined "href: URLSerializer (node:internal/data_url:137:11) | dataURLProcessor (node:internal/data_url:39:15) | <file>:75:82" | get href (<file>:73:24)
+hash throws threw Error undefined "hash: URLSerializer (node:internal/data_url:143:26) | dataURLProcessor (node:internal/data_url:39:15) | <file>:75:82" | get hash (<file>:73:24)
+hash.length throws threw Error undefined "URLSerializer (node:internal/data_url:143:31) | dataURLProcessor (node:internal/data_url:39:15) | <file>:76:37" | get length (<file>:77:68)
+encode "a%41" true
+patched encode ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",2,"6141",4]
+encode throws threw Error undefined "stringPercentDecode (node:internal/data_url:176:31) | dataURLProcessor (node:internal/data_url:78:14) | <file>:89:34" | TextEncoder.encode (<file>:88:48)
+encode array ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",6,"4162257a2cff",8]
+encode array-like ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",3,"000441",3]
+encode element valueOf throws threw Error undefined "isHexCharByte (node:internal/data_url:187:16) | percentDecode (node:internal/data_url:227:9) | stringPercentDecode (node:internal/data_url:179:10) | dataURLProcessor (node:internal/data_url:78:14) | <file>:95:50" | Object.valueOf (<file>:94:86)
+encode length throws threw Error undefined "percentDecode (node:internal/data_url:207:24) | stringPercentDecode (node:internal/data_url:179:10) | dataURLProcessor (node:internal/data_url:78:14) | <file>:97:41" | get length (<file>:96:64)
+Buffer.from ["SGk=","base64"] true
+Buffer.from [{"0":72,"1":105}] true
+patched Buffer.from ok [["mimeType","body"],"text/plain;charset=US-ASCII","MIMEType","Uint8Array",2,"4869","offset"]
+Buffer.from throws threw Error undefined "forgivingBase64 (node:internal/data_url:282:25) | dataURLProcessor (node:internal/data_url:89:12) | <file>:111:39" | Buffer.from (<file>:110:31)
