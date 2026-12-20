@@ -414,7 +414,7 @@ func (vm *VM) installBuiltins() error {
 		if err := vm.defineMethods(errCtor, map[string]HostFunc{"captureStackTrace": hostErrorCaptureStackTrace}); err != nil {
 			return err
 		}
-		if err := vm.setMethodLengths(errCtor.Ref(), map[string]int{"isError": 1, "captureStackTrace": 1}); err != nil {
+		if err := vm.setMethodLengths(errCtor.Ref(), map[string]int{"isError": 1, "captureStackTrace": 2}); err != nil {
 			return err
 		}
 		// Error.stackTraceLimit: how many frames an Error records when created (errorstack.go reads it).
@@ -531,6 +531,10 @@ func (vm *VM) installBuiltins() error {
 	// arms a protector: a delete moves the entries after it and trips a watched object's latch, which
 	// would leave a realm built without a feature with its fast paths off for good.
 	if err := vm.removeDisabledFeatures(); err != nil {
+		return err
+	}
+	// V8's key order moves entries too, so it comes before the same captures.
+	if err := vm.orderBuiltinKeys(); err != nil {
 		return err
 	}
 	vm.watchPromise()

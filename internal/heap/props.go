@@ -1,6 +1,7 @@
 package heap
 
 import (
+	"slices"
 	"unsafe"
 
 	"github.com/samyfodil/warp/internal/mem"
@@ -260,16 +261,78 @@ func (h *Heap) ForgetNames(objRef uint32) {
 // the property index. O(count); runs when tombstones reach half the slots (or on a delete that
 // cannot shift). The chain's blocks are reused in place; freed tail blocks stay linked for reuse.
 func (h *Heap) CompactEntries(objRef uint32) {
-	type ent struct {
-		name, flags uint32
-		raw         value.Value
+	h.rewriteEntries(objRef, h.liveEntries(objRef))
+	h.ShapeDemote(objRef)
+}
+
+// ReorderEntries rewrites objRef's live entries as CompactEntries does, with those named in order
+// first, in its order, and the rest after them in the order they had. A shaped object takes the
+// shape of its new order from its tree's root.
+func (h *Heap) ReorderEntries(objRef uint32, order []uint32) {
+	var root uint32
+	if s := h.Shape(objRef); s != 0 {
+		root = h.ReadU32(s, value.ShapeRootOff)
 	}
-	var live []ent
-	oldCount := h.ReadU32(objRef, value.ObjCountOff)
+	b := &h.reorder
+	b.live = h.appendLiveEntries(b.live[:0], objRef)
+	b.taken = slices.Grow(b.taken[:0], len(b.live))[:len(b.live)]
+	clear(b.taken)
+	sorted := b.sorted[:0]
+	for _, name := range order {
+		for i, e := range b.live {
+			if e.name == name && !b.taken[i] {
+				sorted, b.taken[i] = append(sorted, e), true
+				break
+			}
+		}
+	}
+	for i, e := range b.live {
+		if !b.taken[i] {
+			sorted = append(sorted, e)
+		}
+	}
+	b.sorted = sorted
+	if slices.Equal(sorted, b.live) {
+		return
+	}
+	h.rewriteEntries(objRef, sorted)
+	h.ShapeDemote(objRef)
+	if root == 0 {
+		return
+	}
+	s := root
 	h.ForEachEntry(objRef, func(cellRef uint32, eOff int, nameRef uint32) bool {
-		live = append(live, ent{nameRef, h.ReadU32(cellRef, eOff+value.PropFlagsOff), h.EntryRaw(cellRef, eOff)})
+		s = h.ShapeChild(s, nameRef, h.entryAttrs(cellRef, eOff))
+		return s != 0
+	})
+	h.WriteU32(objRef, value.ObjShapeOff, s)
+}
+
+type liveEntry struct {
+	name, flags uint32
+	raw         value.Value
+}
+
+type reorderScratch struct {
+	live, sorted []liveEntry
+	taken        []bool
+}
+
+// liveEntries is objRef's entries in order, tombstones left out.
+func (h *Heap) liveEntries(objRef uint32) []liveEntry { return h.appendLiveEntries(nil, objRef) }
+
+func (h *Heap) appendLiveEntries(live []liveEntry, objRef uint32) []liveEntry {
+	h.ForEachEntry(objRef, func(cellRef uint32, eOff int, nameRef uint32) bool {
+		live = append(live, liveEntry{nameRef, h.ReadU32(cellRef, eOff+value.PropFlagsOff), h.EntryRaw(cellRef, eOff)})
 		return true
 	})
+	return live
+}
+
+// rewriteEntries makes live objRef's entries, from slot 0, and rebuilds its property index; the
+// caller sets its shape.
+func (h *Heap) rewriteEntries(objRef uint32, live []liveEntry) {
+	oldCount := h.ReadU32(objRef, value.ObjCountOff)
 	// Rewrite positions 0..live-1 walking the block chain directly (every position already exists),
 	// then ZERO the vacated tail up to the old count. The zeroing upholds the standalone-block
 	// invariant the GC's remembered-set walk relies on (markExtBlockChain): any slot with a non-zero
@@ -297,7 +360,6 @@ func (h *Heap) CompactEntries(objRef uint32) {
 	}
 	h.WriteU32(objRef, value.ObjCountOff, uint32(len(live)))
 	h.ForgetNames(objRef)
-	h.ShapeDemote(objRef)
 	h.ForgetAppendTail() // the cursor moved backward: a memoized tail block index is stale
 	h.SetHashRef(objRef, 0)
 	if uint32(len(live)) >= PropHashThreshold {

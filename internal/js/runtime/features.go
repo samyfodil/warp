@@ -1,6 +1,8 @@
 package runtime
 
 import (
+	"strings"
+
 	"github.com/samyfodil/warp/internal/fdlibm"
 	"github.com/samyfodil/warp/internal/parser"
 	"github.com/samyfodil/warp/internal/value"
@@ -162,15 +164,23 @@ func (vm *VM) featureRemoved(path, key string) bool {
 	return false
 }
 
-// featureObject resolves a featureProp path in the current realm.
+// featureObject resolves a featureProp path in the current realm: own data properties from the
+// global, or from an intrinsic (%Name%, intrinsicObject).
 func (vm *VM) featureObject(path string) (uint32, bool) {
-	switch path {
-	case "":
-		return vm.globalObj, vm.globalObj != 0
-	case "%AsyncIteratorPrototype%":
-		return vm.asyncIteratorProto, vm.asyncIteratorProto != 0
-	}
 	obj := vm.globalObj
+	if len(path) > 1 && path[0] == '%' {
+		end := strings.IndexByte(path[1:], '%') + 2
+		if end == 1 {
+			return 0, false
+		}
+		if obj = vm.intrinsicObject(path[:end]); obj == 0 {
+			return 0, false
+		}
+		path = strings.TrimPrefix(path[end:], ".")
+	}
+	if path == "" {
+		return obj, obj != 0
+	}
 	for start := 0; start <= len(path); {
 		end := start
 		for end < len(path) && path[end] != '.' {

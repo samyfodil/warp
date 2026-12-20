@@ -92,7 +92,7 @@ func hostFinRegCtor(vm *VM, this value.Value, args []value.Value) (value.Value, 
 	}
 	cb := arg(args, 0)
 	if !cb.IsFunction() {
-		return value.Undefined, vm.throwType("FinalizationRegistry: cleanup callback must be callable")
+		return value.Undefined, vm.throwType("FinalizationRegistry: cleanup must be callable")
 	}
 	return value.Undefined, vm.initFinRegistry(this.Ref(), cb)
 }
