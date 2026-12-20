@@ -2,6 +2,7 @@ package parser
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/samyfodil/warp/internal/ast"
@@ -241,6 +242,22 @@ func TestParseDeferPhaseImport(t *testing.T) {
 	} {
 		if _, err := ParseModule("t.js", src); err == nil {
 			t.Errorf("ParseModule(%q): want a SyntaxError, got none", src)
+		}
+	}
+}
+
+// A missing or escaped `from` or `as` is V8's ExpectContextualKeyword's error, as node 23 reports
+// it: the token in its place as an unexpected one, or the keyword's escapes, over its token.
+func TestParseModuleContextualKeywords(t *testing.T) {
+	for _, c := range []struct{ src, want string }{
+		{`import x y from "m.js";`, "Line 1:10 Unexpected identifier 'y'"},
+		{`import * x from "m.js";`, "Line 1:10 Unexpected identifier 'x'"},
+		{`import x \u0066rom "m.js";`, "Line 1:10 'from' must not contain escaped characters"},
+		{`import * \u0061s x from "m.js";`, "Line 1:10 'as' must not contain escaped characters"},
+	} {
+		_, err := ParseModule("t.js", c.src)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("ParseModule(%q): %v, want %s", c.src, err, c.want)
 		}
 	}
 }

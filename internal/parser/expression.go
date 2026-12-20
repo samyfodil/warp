@@ -205,7 +205,7 @@ func (self *_parser) parseRegExpLiteral() ast.Expr {
 	} else {
 		self.next()
 	}
-	if msg, overLiteral := validateRegExp(pattern, flags); msg != "" {
+	if msg, overLiteral := validateRegExp(pattern, flags, regExpWithout(self.without)); msg != "" {
 		end := idx + 1
 		if overLiteral {
 			end = idx + file.Idx(len(pattern)+2+len(flags))

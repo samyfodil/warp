@@ -20,8 +20,8 @@ const (
 // The bools before str fill its alignment padding, and the fields only the name inferrer uses go
 // last: the scanner's and parser's fields keep offsets below 128, which x86 encodes in one byte.
 type _parser struct {
-	noUsing  bool // WithoutUsing: `using` and `await using` declare nothing
-	eagerAll bool // EagerCompile: no function keeps an inferred name
+	without  ast.Syntax // Without: the syntax of the features the parse is without
+	eagerAll bool       // EagerCompile: no function keeps an inferred name
 	// infer runs the name inferrer (fni.go), in a parse for names (InferNames).
 	infer bool
 	// eval marks the parse of eval code, strictEval eval code a strict caller runs.

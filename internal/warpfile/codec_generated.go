@@ -421,7 +421,7 @@ func (r *valueReader) decSliceString(v *[]string) error {
 func encBytecodeParseSpec(out []byte, v *bytecode.ParseSpec) []byte {
 	out = binary.AppendUvarint(out, uint64(v.Kind))
 	out = appendBool(out, v.StrictEval)
-	out = appendBool(out, v.NoUsing)
+	out = binary.AppendUvarint(out, uint64(v.Without))
 	out = appendBool(out, v.Eager)
 	out = encSliceString(out, &v.Params)
 	out = binary.AppendVarint(out, int64(v.Extensions))
@@ -435,7 +435,7 @@ func (r *valueReader) decBytecodeParseSpec(v *bytecode.ParseSpec) error {
 	if err := readBool(r, &v.StrictEval); err != nil {
 		return err
 	}
-	if err := readBool(r, &v.NoUsing); err != nil {
+	if err := readUint(r, &v.Without); err != nil {
 		return err
 	}
 	if err := readBool(r, &v.Eager); err != nil {

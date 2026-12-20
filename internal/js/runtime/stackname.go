@@ -53,7 +53,7 @@ func (m *module) inferredName(i uint32) string {
 	if m.names == nil {
 		s := m.art.Parse
 		names, err := parser.InferNames(m.art.Source, ast.ParseSpec{Kind: ast.SourceKind(s.Kind), StrictEval: s.StrictEval,
-			NoUsing: s.NoUsing, Eager: s.Eager, Params: s.Params, Extensions: int(s.Extensions)})
+			Without: ast.Syntax(s.Without), Eager: s.Eager, Params: s.Params, Extensions: int(s.Extensions)})
 		if err != nil || names == nil {
 			names = parser.Names{}
 		}

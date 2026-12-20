@@ -47,7 +47,7 @@ func (self *_parser) parseSource() (*ast.Program, error) {
 
 // spec is how this parse reads its text.
 func (self *_parser) spec() ast.ParseSpec {
-	s := ast.ParseSpec{NoUsing: self.noUsing, Eager: self.eagerAll}
+	s := ast.ParseSpec{Without: self.without, Eager: self.eagerAll}
 	switch {
 	case self.isModule:
 		s.Kind = ast.SourceModule
@@ -240,10 +240,22 @@ func rawStringBody(literal string) string {
 	return literal
 }
 
+// regExpWithout is the pattern syntax a parse without s leaves out.
+func regExpWithout(s ast.Syntax) regexp2.Without {
+	var w regexp2.Without
+	if s&ast.SyntaxRegExpModifiers != 0 {
+		w |= regexp2.WithoutModifiers
+	}
+	if s&ast.SyntaxRegExpDuplicateNamedGroups != 0 {
+		w |= regexp2.WithoutDuplicateNamedGroups
+	}
+	return w
+}
+
 // validateRegExp checks a regex literal's flags and pattern at parse time, as V8 does, returning its
 // SyntaxError message, or "". An invalid or repeated flag is reported at the literal's first
 // character, any other error over the whole literal (overLiteral).
-func validateRegExp(pattern, flags string) (msg string, overLiteral bool) {
+func validateRegExp(pattern, flags string, without regexp2.Without) (msg string, overLiteral bool) {
 	opts := regexp2.RegexOptions(regexp2.ECMAScript)
 	const (
 		flagG uint8 = 1 << iota
@@ -286,7 +298,7 @@ func validateRegExp(pattern, flags string) (msg string, overLiteral bool) {
 	if seen&flagU != 0 && seen&flagV != 0 {
 		return errRegExpFlags, true
 	}
-	err := regexp2.ValidateECMAScript(pattern, seen&flagU != 0, seen&flagV != 0)
+	err := regexp2.ValidateECMAScript(pattern, seen&flagU != 0, seen&flagV != 0, without)
 	if err == nil {
 		err = regexp2.Check(pattern, opts)
 	}
@@ -334,10 +346,7 @@ func InferNames(text string, spec ast.ParseSpec) (Names, error) {
 	if spec.Eager {
 		return named, nil
 	}
-	opts := []Option{withNames(named)}
-	if spec.NoUsing {
-		opts = append(opts, WithoutUsing())
-	}
+	opts := []Option{withNames(named), Without(spec.Without)}
 	var err error
 	switch spec.Kind {
 	case ast.SourceModule:
@@ -357,9 +366,11 @@ func withNames(named Names) Option {
 	return func(p *_parser) { p.infer, p.named = true, named }
 }
 
-// WithoutUsing parses as an engine without explicit resource management does: `using` and
-// `await using` are not declarations, so `using x = y` is a syntax error.
-func WithoutUsing() Option { return func(p *_parser) { p.noUsing = true } }
+// Without parses as an engine without the features whose syntax s names does: without explicit
+// resource management `using` and `await using` are not declarations, so `using x = y` is a syntax
+// error; without import attributes `with` ends no import or export and import() takes one argument;
+// a regular expression literal is checked without the pattern syntax s leaves out.
+func Without(s ast.Syntax) Option { return func(p *_parser) { p.without |= s } }
 
 func apply(p *_parser, opts []Option) {
 	for _, o := range opts {

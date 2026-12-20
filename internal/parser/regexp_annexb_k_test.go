@@ -47,7 +47,7 @@ func TestAnnexBIdentityEscapeK(t *testing.T) {
 		{`(?<a>x)\k<a>`, "u", false},
 	}
 	for _, c := range cases {
-		msg, _ := validateRegExp(c.pattern, c.flags)
+		msg, _ := validateRegExp(c.pattern, c.flags, 0)
 		if (msg != "") != c.wantErr {
 			t.Errorf("validateRegExp(%q, %q) = %v, wantErr=%v", c.pattern, c.flags, msg, c.wantErr)
 		}
@@ -66,7 +66,7 @@ func TestECMAScriptHasNoBellOrEscapeEscape(t *testing.T) {
 		{`\e`, "e", true},
 		{`\e`, "\x1b", false},
 	} {
-		if msg, _ := validateRegExp(c.pattern, ""); msg != "" {
+		if msg, _ := validateRegExp(c.pattern, "", 0); msg != "" {
 			t.Errorf("validateRegExp(%q): %v", c.pattern, msg)
 			continue
 		}

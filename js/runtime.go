@@ -212,6 +212,15 @@ const (
 	FeatureIntlLocaleVariants         = jsruntime.FeatureIntlLocaleVariants
 	FeatureErrorStackAccessor         = jsruntime.FeatureErrorStackAccessor
 	FeatureStdMathPow                 = jsruntime.FeatureStdMathPow
+	FeatureIteratorHelpers            = jsruntime.FeatureIteratorHelpers
+	FeatureSetMethods                 = jsruntime.FeatureSetMethods
+	FeaturePromiseTry                 = jsruntime.FeaturePromiseTry
+	FeatureIntlDurationFormat         = jsruntime.FeatureIntlDurationFormat
+	FeatureImportAttributes           = jsruntime.FeatureImportAttributes
+	FeatureRegExpModifiers            = jsruntime.FeatureRegExpModifiers
+	FeatureRegExpDuplicateNamedGroups = jsruntime.FeatureRegExpDuplicateNamedGroups
+	FeatureSourcePhaseImports         = jsruntime.FeatureSourcePhaseImports
+	FeatureImportDefer                = jsruntime.FeatureImportDefer
 )
 
 // WithoutFeatures makes a Runtime without the features f names: their builtins are not there and

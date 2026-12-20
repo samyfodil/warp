@@ -53,6 +53,8 @@ func (vm *VM) intrinsicObject(name string) uint32 {
 		return vm.asyncGenFuncProto
 	case "%AsyncIteratorPrototype%":
 		return vm.asyncIteratorProto
+	case "%IteratorPrototype%":
+		return vm.iteratorProto
 	case "%IteratorHelperPrototype%":
 		return vm.iterHelperProto
 	case "%WrapForValidIteratorPrototype%":

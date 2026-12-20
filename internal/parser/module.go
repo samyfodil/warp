@@ -1,6 +1,8 @@
 package parser
 
 import (
+	"fmt"
+
 	"github.com/samyfodil/warp/internal/ast"
 	"github.com/samyfodil/warp/internal/parser/file"
 	"github.com/samyfodil/warp/internal/parser/token"
@@ -24,7 +26,7 @@ func (self *_parser) parseImportDeclaration() ast.Stmt {
 
 	// `import source ImportedBinding FromClause ;` — the source-phase import declaration. `source`
 	// is a contextual keyword, so it is ALSO a legal ImportedBinding.
-	if self.isContextual("source") {
+	if self.isContextual("source") && self.without&ast.SyntaxSourcePhaseImports == 0 {
 		st := self.mark(nil)
 		self.next()
 		self.tokenToBindingId()
@@ -42,7 +44,7 @@ func (self *_parser) parseImportDeclaration() ast.Stmt {
 	}
 
 	// `import defer NameSpaceImport FromClause ;` — the defer-phase import declaration.
-	if self.isContextual("defer") && self.peek() == token.MULTIPLY {
+	if self.isContextual("defer") && self.without&ast.SyntaxImportDefer == 0 && self.peek() == token.MULTIPLY {
 		self.next()
 		decl.Phase = ast.PhaseDefer
 		self.parseNameSpaceImport(decl)
@@ -233,11 +235,11 @@ func (self *_parser) parseImportExpression() ast.Expr {
 	switch self.token {
 	case token.PERIOD:
 		self.next()
-		if self.literal == "source" {
+		if self.literal == "source" && self.without&ast.SyntaxSourcePhaseImports == 0 {
 			self.next()
 			return self.parseImportCallArguments(ast.PhaseSource)
 		}
-		if self.literal == "defer" {
+		if self.literal == "defer" && self.without&ast.SyntaxImportDefer == 0 {
 			self.next()
 			return self.parseImportCallArguments(ast.PhaseDefer)
 		}
@@ -266,7 +268,7 @@ func (self *_parser) parseImportCallArguments(phase ast.ImportPhase) ast.Expr {
 	self.next()
 	arg := self.parseAssignmentExpression()
 	var options ast.Expr
-	if self.token == token.COMMA {
+	if self.token == token.COMMA && self.without&ast.SyntaxImportAttributes == 0 {
 		self.next()
 		if self.token != token.RIGHT_PARENTHESIS {
 			options = self.parseAssignmentExpression()
@@ -281,7 +283,7 @@ func (self *_parser) parseImportCallArguments(phase ast.ImportPhase) ast.Expr {
 
 // parseWithClause parses an optional import-attributes WithClause — `with { key: "value", ... }`.
 func (self *_parser) parseWithClause() []ast.ImportAttribute {
-	if self.token != token.WITH {
+	if self.token != token.WITH || self.without&ast.SyntaxImportAttributes != 0 {
 		return nil
 	}
 	self.next()
@@ -363,10 +365,16 @@ func (self *_parser) isContextual(word string) bool {
 	return self.token == token.IDENTIFIER && self.literal == word && self.parsedLiteral == unistring.String(word)
 }
 
+// expectContextual is V8's ExpectContextualKeyword: the keyword word, else the token is an unexpected
+// one, and word written with escapes is reported over its token.
 func (self *_parser) expectContextual(word string) {
-	if self.isContextual(word) {
+	switch {
+	case self.isContextual(word):
 		self.next()
-		return
+	case self.token == token.IDENTIFIER && self.parsedLiteral == unistring.String(word):
+		self.errorSpan(self.idx, self.idx+file.Idx(len(self.literal)), fmt.Sprintf("'%s' must not contain escaped characters", word))
+		self.next()
+	default:
+		self.errorUnexpectedToken(self.token)
 	}
-	self.error(self.idx, "Unexpected token, expected '%s'", word)
 }

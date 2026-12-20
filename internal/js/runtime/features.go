@@ -3,8 +3,10 @@ package runtime
 import (
 	"strings"
 
+	"github.com/samyfodil/warp/internal/ast"
 	"github.com/samyfodil/warp/internal/fdlibm"
 	"github.com/samyfodil/warp/internal/parser"
+	"github.com/samyfodil/warp/internal/regexp2"
 	"github.com/samyfodil/warp/internal/value"
 )
 
@@ -63,6 +65,31 @@ const (
 	// as this machine's build of it computes it. Without it they compute V8's own (fdlibm's), the
 	// only one V8 had before 13.
 	FeatureStdMathPow
+	// FeatureIteratorHelpers (--harmony-iterator-helpers): Iterator, and %IteratorPrototype%'s map,
+	// filter, take, drop, flatMap, reduce, toArray, forEach, some, every, find, constructor and
+	// @@toStringTag.
+	FeatureIteratorHelpers
+	// FeatureSetMethods (--harmony-set-methods): Set.prototype's union, intersection, difference,
+	// symmetricDifference, isSubsetOf, isSupersetOf and isDisjointFrom.
+	FeatureSetMethods
+	// FeaturePromiseTry (--js-promise-try): Promise.try.
+	FeaturePromiseTry
+	// FeatureIntlDurationFormat (--harmony-intl-duration-format): Intl.DurationFormat.
+	FeatureIntlDurationFormat
+	// FeatureImportAttributes (--harmony-import-attributes): an import or export's with clause and
+	// import()'s options argument.
+	FeatureImportAttributes
+	// FeatureRegExpModifiers (--js-regexp-modifiers): a regular expression's (?ims-ims:...) groups.
+	FeatureRegExpModifiers
+	// FeatureRegExpDuplicateNamedGroups (--js-regexp-duplicate-named-groups): one name on captures
+	// in different alternatives of a regular expression.
+	FeatureRegExpDuplicateNamedGroups
+	// FeatureSourcePhaseImports (--js-source-phase-imports): import source x from "m" and
+	// import.source().
+	FeatureSourcePhaseImports
+	// FeatureImportDefer (--js-defer-import-eval, which V8 12.9 does not have): import defer * as x
+	// from "m" and import.defer().
+	FeatureImportDefer
 )
 
 // WithoutFeatures makes a VM without the features f names: their builtins are not there and their
@@ -122,6 +149,16 @@ var featureProps = map[Feature][]featureProp{
 		{"WeakMap.prototype", "getOrInsert"}, {"WeakMap.prototype", "getOrInsertComputed"}},
 	FeatureIntlLocaleVariants: {{"Intl.Locale.prototype", "variants"}},
 	FeatureErrorStackAccessor: {{"Error.prototype", "stack"}},
+	FeatureIteratorHelpers: {{"", "Iterator"}, {"%IteratorPrototype%", "map"}, {"%IteratorPrototype%", "filter"},
+		{"%IteratorPrototype%", "take"}, {"%IteratorPrototype%", "drop"}, {"%IteratorPrototype%", "flatMap"},
+		{"%IteratorPrototype%", "reduce"}, {"%IteratorPrototype%", "toArray"}, {"%IteratorPrototype%", "forEach"},
+		{"%IteratorPrototype%", "some"}, {"%IteratorPrototype%", "every"}, {"%IteratorPrototype%", "find"},
+		{"%IteratorPrototype%", "constructor"}, {"%IteratorPrototype%", "@@toStringTag"}},
+	FeatureSetMethods: {{"Set.prototype", "union"}, {"Set.prototype", "intersection"}, {"Set.prototype", "difference"},
+		{"Set.prototype", "symmetricDifference"}, {"Set.prototype", "isSubsetOf"}, {"Set.prototype", "isSupersetOf"},
+		{"Set.prototype", "isDisjointFrom"}},
+	FeaturePromiseTry:         {{"Promise", "try"}},
+	FeatureIntlDurationFormat: {{"Intl", "DurationFormat"}},
 }
 
 // removeDisabledFeatures deletes, from the realm installBuiltins is building, the properties of the
@@ -251,10 +288,41 @@ func (vm *VM) ParseOptions() []parser.Option { return ParseOptionsWithout(vm.dis
 
 // ParseOptionsWithout are the parser options of a VM without the features disabled.
 func ParseOptionsWithout(disabled Feature) []parser.Option {
-	if disabled&FeatureExplicitResourceManagement == 0 {
+	s := syntaxWithout(disabled)
+	if s == 0 {
 		return nil
 	}
-	return []parser.Option{parser.WithoutUsing()}
+	return []parser.Option{parser.Without(s)}
+}
+
+// syntaxWithout is the syntax a VM without the features disabled does not have.
+func syntaxWithout(disabled Feature) ast.Syntax {
+	var s ast.Syntax
+	for _, f := range []struct {
+		feature Feature
+		syntax  ast.Syntax
+	}{{FeatureExplicitResourceManagement, ast.SyntaxUsing}, {FeatureImportAttributes, ast.SyntaxImportAttributes},
+		{FeatureRegExpModifiers, ast.SyntaxRegExpModifiers},
+		{FeatureRegExpDuplicateNamedGroups, ast.SyntaxRegExpDuplicateNamedGroups},
+		{FeatureSourcePhaseImports, ast.SyntaxSourcePhaseImports}, {FeatureImportDefer, ast.SyntaxImportDefer}} {
+		if disabled&f.feature != 0 {
+			s |= f.syntax
+		}
+	}
+	return s
+}
+
+// regExpWithout is the pattern syntax the RegExp constructor of a VM without the features disabled
+// leaves out.
+func regExpWithout(disabled Feature) regexp2.Without {
+	var w regexp2.Without
+	if disabled&FeatureRegExpModifiers != 0 {
+		w |= regexp2.WithoutModifiers
+	}
+	if disabled&FeatureRegExpDuplicateNamedGroups != 0 {
+		w |= regexp2.WithoutDuplicateNamedGroups
+	}
+	return w
 }
 
 // DisabledFeatures are the features the VM is without now.

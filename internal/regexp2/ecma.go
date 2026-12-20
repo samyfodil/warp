@@ -45,12 +45,25 @@ const (
 	errNegatedClassWithStrings       = "Negated character class may contain strings"
 )
 
+// Without is a set of the pattern syntax of language features an engine can be without, as V8 is
+// without the feature its flag turns off.
+type Without uint8
+
+const (
+	// WithoutModifiers is V8 without --js-regexp-modifiers: (?ims-ims:...) is an invalid group.
+	WithoutModifiers Without = 1 << iota
+	// WithoutDuplicateNamedGroups is V8 without --js-regexp-duplicate-named-groups: no two captures
+	// share a name, in different alternatives either.
+	WithoutDuplicateNamedGroups
+)
+
 // ValidateECMAScript reports the first early error of an ECMAScript pattern as V8's RegExpParser
-// finds it — reading left to right, in the grammar unicode (u) or unicodeSets (v) selects — with
-// V8's text. Both the RegExp constructor and the parser's check of a literal run it, so the two
-// cannot disagree.
-func ValidateECMAScript(source string, unicode, unicodeSets bool) (err error) {
-	c := &checker{s: patternUnits(source, unicode || unicodeSets), unicode: unicode || unicodeSets, sets: unicodeSets}
+// finds it — reading left to right, in the grammar unicode (u) or unicodeSets (v) selects, without
+// the syntax without names — with V8's text. Both the RegExp constructor and the parser's check of a
+// literal run it, so the two cannot disagree.
+func ValidateECMAScript(source string, unicode, unicodeSets bool, without Without) (err error) {
+	c := &checker{s: patternUnits(source, unicode || unicodeSets), unicode: unicode || unicodeSets, sets: unicodeSets,
+		without: without}
 	defer func() {
 		if r := recover(); r != nil {
 			e, ok := r.(*SyntaxError)
@@ -120,6 +133,7 @@ type checker struct {
 	s             []rune
 	pos           int
 	unicode, sets bool
+	without       Without
 
 	capturesStarted int
 	captureCount    int // every capture in the pattern, once scanned
@@ -137,9 +151,9 @@ func (c *checker) at(i int) rune {
 	return endMarker
 }
 
-func (c *checker) cur() rune      { return c.at(c.pos) }
-func (c *checker) next() rune     { return c.at(c.pos + 1) }
-func (c *checker) advance(n int)  { c.pos += n }
+func (c *checker) cur() rune       { return c.at(c.pos) }
+func (c *checker) next() rune      { return c.at(c.pos + 1) }
+func (c *checker) advance(n int)   { c.pos += n }
 func (c *checker) fail(msg string) { panic(&SyntaxError{Msg: msg}) }
 
 func (c *checker) disjunction() {
@@ -287,6 +301,9 @@ func (c *checker) openParenthesis(path []alternative) openGroup {
 		var modifiers uint8
 		removing, parsing := false, false
 		for {
+			if n := c.next(); c.without&WithoutModifiers != 0 && (n == '-' || n == 'i' || n == 'm' || n == 's') {
+				c.fail(errInvalidGroup)
+			}
 			switch c.next() {
 			case '-':
 				c.advance(1)
@@ -379,10 +396,11 @@ func (c *checker) captureGroupName() string {
 }
 
 // createNamedCapture records a named capture as its group closes. Two captures may share a name only
-// when they are in different alternatives of one disjunction, so no match can take part in both.
+// when they are in different alternatives of one disjunction, so no match can take part in both, and
+// the engine has duplicate named groups.
 func (c *checker) createNamedCapture(g openGroup) {
 	for _, n := range c.named {
-		if n.name == g.name && mayBothParticipate(n.path, g.path) {
+		if n.name == g.name && (c.without&WithoutDuplicateNamedGroups != 0 || mayBothParticipate(n.path, g.path)) {
 			c.fail(errDuplicateCaptureGroupName)
 		}
 	}

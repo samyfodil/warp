@@ -1233,7 +1233,7 @@ func (self *_parser) parseVariableStatement() ast.Stmt {
 // SAME line — the condition for `using` to begin a declaration rather than be an ordinary
 // identifier.
 func (self *_parser) usingFollowedByBinding() bool {
-	if self.noUsing {
+	if self.without&ast.SyntaxUsing != 0 {
 		return false
 	}
 	implicitSemicolon, insertSemicolon, chr, chrOffset, offset := self.implicitSemicolon, self.insertSemicolon, self.chr, self.chrOffset, self.offset
@@ -1244,7 +1244,7 @@ func (self *_parser) usingFollowedByBinding() bool {
 }
 
 func (self *_parser) usingForBindingFollows() bool {
-	if self.noUsing {
+	if self.without&ast.SyntaxUsing != 0 {
 		return false
 	}
 	implicitSemicolon, insertSemicolon, chr, chrOffset, offset := self.implicitSemicolon, self.insertSemicolon, self.chr, self.chrOffset, self.offset
@@ -1267,7 +1267,7 @@ func (self *_parser) peekIsOf() bool {
 }
 
 func (self *_parser) awaitUsingFollows() bool {
-	if self.noUsing {
+	if self.without&ast.SyntaxUsing != 0 {
 		return false
 	}
 	implicitSemicolon, insertSemicolon, chr, chrOffset, offset := self.implicitSemicolon, self.insertSemicolon, self.chr, self.chrOffset, self.offset

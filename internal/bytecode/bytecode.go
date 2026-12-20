@@ -2568,11 +2568,12 @@ type ConcatSite struct {
 	SegConsts []uint16
 }
 
-// ParseSpec is how a program's source was parsed (ast.ParseSpec): Kind is an ast.SourceKind.
+// ParseSpec is how a program's source was parsed (ast.ParseSpec): Kind is an ast.SourceKind,
+// Without an ast.Syntax.
 type ParseSpec struct {
 	Kind       uint8
 	StrictEval bool
-	NoUsing    bool
+	Without    uint8
 	Eager      bool
 	Params     []string
 	Extensions int32

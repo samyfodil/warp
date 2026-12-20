@@ -8,7 +8,8 @@ import (
 const allFeatures = FeatureTemporal | FeatureShadowRealm | FeatureExplicitResourceManagement | FeatureFloat16Array |
 	FeatureErrorIsError | FeatureAtomicsPause | FeatureIteratorSequencing | FeatureJointIteration | FeatureMathSumPrecise |
 	FeaturePromiseAllKeyed | FeatureRegExpEscape | FeatureUint8ArrayBase64 | FeatureImmutableArrayBuffer | FeatureUpsert |
-	FeatureIntlLocaleInfoFunctions | FeatureIntlLocaleVariants | FeatureErrorStackAccessor | FeatureStdMathPow
+	FeatureIntlLocaleInfoFunctions | FeatureIntlLocaleVariants | FeatureErrorStackAccessor | FeatureStdMathPow |
+	FeatureSourcePhaseImports | FeatureImportDefer
 
 // Without the std pow, Math.pow and ** are V8's own (node 23's 2 ** 33.5, an ulp from glibc's), on
 // either tier and in every form, a constant ** among them; with it they are glibc's.
@@ -88,6 +89,25 @@ func TestWithoutFeatures(t *testing.T) {
 	if got := must(t)(old.RunString(`var using = 1; using + 1`)).String(); got != "2" {
 		t.Errorf("using as a name: %s", got)
 	}
+	for _, c := range []struct {
+		src, err string
+		module   bool
+	}{
+		{src: `import.source("x")`, err: "Unexpected identifier 'source'"},
+		{src: `import.defer("x")`, err: "Unexpected identifier 'defer'"},
+		{src: `import source x from "y"`, err: "Unexpected identifier 'x'", module: true},
+		{src: `import defer * as x from "y"`, err: "Unexpected token '*'", module: true},
+	} {
+		if err := full.CheckSyntax(c.src, c.module); err != nil {
+			t.Errorf("full: %s: %v", c.src, err)
+		}
+		if err := old.CheckSyntax(c.src, c.module); err == nil || !strings.Contains(err.Error(), c.err) {
+			t.Errorf("without: %s: %v, want %s", c.src, err, c.err)
+		}
+	}
+	if err := old.CheckSyntax(`import source from "y"; import defer from "z"`, true); err != nil {
+		t.Errorf("without: source and defer as names: %v", err)
+	}
 	const stackProbe = `(() => { const e = new Error("x", { cause: 1 }); const d = Object.getOwnPropertyDescriptor(e, "stack");
 		const o = {}; Error.captureStackTrace(o);
 		return [Reflect.ownKeys(e).join(), "stack" in Error.prototype, d && d.get.name === "", d && d.get === Object.getOwnPropertyDescriptor(o, "stack").get,
@@ -97,6 +117,59 @@ func TestWithoutFeatures(t *testing.T) {
 	}
 	if got := must(t)(full.RunString(stackProbe)).String(); !strings.HasPrefix(got, "message,cause|true|") {
 		t.Errorf("with the stack accessor: %s", got)
+	}
+}
+
+// The features V8 12.9 ships, each of which a flag turns off: without them their builtins are gone,
+// their syntax is V8's syntax error, in a literal and in the RegExp constructor, and a RegExp made
+// after they went off is checked without them though the same pattern passed before.
+func TestWithoutShippedFeatures(t *testing.T) {
+	const shipped = FeatureIteratorHelpers | FeatureSetMethods | FeaturePromiseTry | FeatureIntlDurationFormat |
+		FeatureImportAttributes | FeatureRegExpModifiers | FeatureRegExpDuplicateNamedGroups
+	const probe = `(() => { const ip = Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]()));
+		return [typeof Iterator, ...["map", "filter", "take", "drop", "flatMap", "reduce", "toArray", "forEach", "some", "every",
+		"find", "constructor"].map(k => Object.hasOwn(ip, k)), Object.hasOwn(ip, Symbol.toStringTag),
+		...["union", "intersection", "difference", "symmetricDifference", "isSubsetOf", "isSupersetOf", "isDisjointFrom"].map(k =>
+		Object.hasOwn(Set.prototype, k)), typeof Promise.try, typeof Intl.DurationFormat, typeof ip[Symbol.iterator]].join(); })()`
+	full, old := newRT(t), newRT(t, WithoutFeatures(shipped))
+	if got, want := must(t)(full.RunString(probe)).String(), "function,"+strings.Repeat("true,", 20)+"function,function,function"; got != want {
+		t.Errorf("full:\n got %s\nwant %s", got, want)
+	}
+	if got, want := must(t)(old.RunString(probe)).String(), "undefined,"+strings.Repeat("false,", 20)+"undefined,undefined,function"; got != want {
+		t.Errorf("without:\n got %s\nwant %s", got, want)
+	}
+	for _, c := range []struct {
+		src, err string
+		module   bool
+	}{
+		{src: `/(?i:a)/`, err: "Invalid regular expression: /(?i:a)/: Invalid group"},
+		{src: `/(?-s:a)/`, err: "Invalid regular expression: /(?-s:a)/: Invalid group"},
+		{src: `/(?<n>a)|(?<n>b)/`, err: "Invalid regular expression: /(?<n>a)|(?<n>b)/: Duplicate capture group name"},
+		{src: `import("x", {})`, err: "Unexpected token ','"},
+		{src: `import a from "./a.json" with { type: "json" }`, err: "Unexpected token 'with'", module: true},
+		{src: `export * from "./a.json" with { type: "json" }`, err: "Unexpected token 'with'", module: true},
+	} {
+		if err := full.CheckSyntax(c.src, c.module); err != nil {
+			t.Errorf("full: %s: %v", c.src, err)
+		}
+		if err := old.CheckSyntax(c.src, c.module); err == nil || !strings.Contains(err.Error(), c.err) {
+			t.Errorf("without: %s: %v, want %s", c.src, err, c.err)
+		}
+	}
+	if got := must(t)(old.RunString(`/(?<n>a)|(?<m>b)/.exec("b").groups.m`)).String(); got != "b" {
+		t.Errorf("distinct names: %s", got)
+	}
+	ctor := `(() => { try { return new RegExp("(?i:a)|(?<n>b)|(?<n>c)").source; } catch (e) { return String(e); } })()`
+	if got := must(t)(full.RunString(ctor)).String(); got != "(?i:a)|(?<n>b)|(?<n>c)" {
+		t.Errorf("full: RegExp: %s", got)
+	}
+	full.SetWithoutFeatures(FeatureRegExpModifiers)
+	if got := must(t)(full.RunString(ctor)).String(); got != "SyntaxError: Invalid regular expression: /(?i:a)|(?<n>b)|(?<n>c)/: Invalid group" {
+		t.Errorf("after modifiers went off: RegExp: %s", got)
+	}
+	full.SetWithoutFeatures(FeatureRegExpDuplicateNamedGroups)
+	if got := must(t)(full.RunString(ctor)).String(); got != "SyntaxError: Invalid regular expression: /(?i:a)|(?<n>b)|(?<n>c)/: Duplicate capture group name" {
+		t.Errorf("after duplicate names went off: RegExp: %s", got)
 	}
 }
 

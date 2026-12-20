@@ -580,7 +580,7 @@ func (c *compiler) run(p *ast.Program) (err error) {
 		c.art.SourceName, c.art.Source = p.Source.Name, p.Source.Text // what FuncProto.Positions index
 		c.art.SourceURL, c.art.SourceMappingURL = p.Source.SourceURL, p.Source.SourceMappingURL
 		s := p.Source.Parse
-		c.art.Parse = bytecode.ParseSpec{Kind: uint8(s.Kind), StrictEval: s.StrictEval, NoUsing: s.NoUsing, Eager: s.Eager,
+		c.art.Parse = bytecode.ParseSpec{Kind: uint8(s.Kind), StrictEval: s.StrictEval, Without: uint8(s.Without), Eager: s.Eager,
 			Params: s.Params, Extensions: int32(s.Extensions)}
 	}
 	if c.wide {

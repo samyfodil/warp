@@ -39,16 +39,37 @@ type SourceInfo struct {
 
 // ParseSpec is how a program was parsed: as a classic script, a module, eval code (StrictEval: run by
 // a strict caller) or the body of a function of Params (with Extensions, see parser.ParseWrapped);
-// without explicit resource management (NoUsing); as V8's eager compile does, which leaves every
-// function without the name V8's inferrer gives it (Eager).
+// without the syntax Without names; as V8's eager compile does, which leaves every function without
+// the name V8's inferrer gives it (Eager).
 type ParseSpec struct {
 	Kind       SourceKind
 	StrictEval bool
-	NoUsing    bool
+	Without    Syntax
 	Eager      bool
 	Params     []string
 	Extensions int
 }
+
+// Syntax is a set of the syntax of language features a parse can be without, as V8 parses without a
+// feature its flag turns off: a syntax error.
+type Syntax uint8
+
+const (
+	// SyntaxUsing is explicit resource management's using and await using declarations.
+	SyntaxUsing Syntax = 1 << iota
+	// SyntaxImportAttributes is import attributes: a declaration's with clause and the options
+	// argument of import().
+	SyntaxImportAttributes
+	// SyntaxRegExpModifiers is a regular expression's modifier groups, (?ims-ims:...).
+	SyntaxRegExpModifiers
+	// SyntaxRegExpDuplicateNamedGroups is one name on captures in different alternatives of a regular
+	// expression.
+	SyntaxRegExpDuplicateNamedGroups
+	// SyntaxSourcePhaseImports is import source x from "m" and import.source().
+	SyntaxSourcePhaseImports
+	// SyntaxImportDefer is import defer * as x from "m" and import.defer().
+	SyntaxImportDefer
+)
 
 type SourceKind uint8
 
