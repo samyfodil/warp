@@ -145,8 +145,8 @@ func TestParseCommandLineAsNode(t *testing.T) {
 				}
 			}
 			limit := 10.0
-			if v, ok := cl.Options.EngineFlag("stack-trace-limit").(float64); ok {
-				limit = v
+			if v, ok := cl.Options.EngineFlag("stack-trace-limit").(int64); ok {
+				limit = float64(v)
 			}
 			if c.StackTraceLimit != nil && limit != *c.StackTraceLimit {
 				t.Errorf("stack-trace-limit %v, node's Error.stackTraceLimit %v", limit, *c.StackTraceLimit)

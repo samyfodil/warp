@@ -2,7 +2,6 @@ package eventloop
 
 import (
 	"errors"
-	"io"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/goutil"
@@ -274,7 +273,7 @@ func (loop *EventLoop) printRejectCallbackException(exc js.Value) {
 		text += loop.fatalSource(site.ThrowSite)
 	}
 	text += "\n" + loop.vm.NoSideEffectsToString(exc) + "\n\n"
-	io.WriteString(loop.stderr, textMode(text))
+	loop.stderr.Write(builtin.CStdio(text))
 }
 
 // unhandledRejection is unhandledRejection(promise, reason).

@@ -26,14 +26,15 @@ import (
 	"io"
 	"math"
 	"os"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
+	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
@@ -418,15 +419,35 @@ func Redirect(r *js.Runtime, fd int) io.Writer {
 	return w
 }
 
-// WriteStderr writes p to r's fd 2 as V8 and node's C++ print a message: where the embedder took
-// the fd (Redirect), else to the descriptor.
-func WriteStderr(r *js.Runtime, p []byte) {
-	if w := Redirect(r, 2); w != nil {
+// WriteStderr writes s to r's fd 2 as V8 and node's C++ print a message, through the C library
+// (builtin.CStdio): where the embedder took the fd (Redirect), else to the descriptor.
+func WriteStderr(r *js.Runtime, s string) { writeFd(r, 2, builtin.CStdio(s)) }
+
+// WriteStdout is WriteStderr for fd 1.
+func WriteStdout(r *js.Runtime, s string) { writeFd(r, 1, builtin.CStdio(s)) }
+
+// writeFd writes all of p to fd: a descriptor libuv made non-blocking (a pipe process.stdout opened)
+// is waited on while it is full, as the C library's writes reach a reader that keeps up.
+func writeFd(r *js.Runtime, fd int, p []byte) {
+	if w := Redirect(r, fd); w != nil {
 		w.Write(p)
 		return
 	}
-	if d, err := nodehost.Of(r).Get(2); err == nil {
-		d.File.Write(p)
+	d, err := nodehost.Of(r).Get(fd)
+	if err != nil {
+		return
+	}
+	pl, _ := r.Host().Proc.(hostos.Poller)
+	f, _ := d.File.(hostos.Fder)
+	for len(p) > 0 {
+		n, err := d.File.Write(p)
+		p = p[n:]
+		if !errors.Is(err, syscall.EAGAIN) || pl == nil || f == nil {
+			return
+		}
+		if _, err := pl.Poll([]hostos.PollFd{{Fd: int(f.Fd()), Events: hostos.PollOut}}, -1); err != nil && !errors.Is(err, syscall.EINTR) {
+			return
+		}
 	}
 }
 
@@ -1404,7 +1425,7 @@ func (loop *EventLoop) TriggerUncaughtException(errVal js.Value, fromPromise boo
 // Abort ends the process as node's C++ does on a fatal internal error: msg on stderr, then exit
 // with code. The returned error unwinds every JS frame.
 func (loop *EventLoop) Abort(code int, msg string) error {
-	io.WriteString(loop.stderr, textMode(msg+"\n"))
+	loop.stderr.Write(builtin.CStdio(msg + "\n"))
 	loop.fatal = &ExitError{Code: code}
 	return &js.EngineError{Err: loop.fatal}
 }
@@ -1481,21 +1502,27 @@ func (loop *EventLoop) throwSite(errVal js.Value, fromPromise bool) fatalSite {
 	return s
 }
 
-// report writes node's report of a fatal exception to stderr (ReportFatalException): the line its
-// message points at with a caret under the place, then the error as util.inspect shows it (a
-// primitive as itself, with node's --trace-uncaught hint), then the node version. For a value that
-// is not a native error, the line goes out at once (AppendExceptionLine), with no blank line after.
+// report writes node's report of a fatal exception to stderr (ReportFatalException): the error's
+// arrow message -- the one it has (a compile's), else the line its message points at with a caret
+// under the place (AppendExceptionLine) -- unless its stack has it already (DecorateErrorStack), then
+// the error as util.inspect shows it (a primitive as itself, with node's --trace-uncaught hint), then
+// the node version. For a value that is not a native error, the line goes out at once
+// (AppendExceptionLine), with no blank line after.
 func (loop *EventLoop) report(errVal js.Value, site fatalSite) {
 	var b strings.Builder
-	text := loop.formatFatal(errVal)
+	arrow, decorated := loop.arrowOf(errVal)
 	var src string
-	if site.ok {
+	if site.ok && arrow == "" {
 		src = loop.fatalSource(site.ThrowSite)
 	}
+	text := loop.formatFatal(errVal)
 	switch {
 	case errVal.IsObject() && loop.vm.IsNativeError(errVal):
-		if src != "" {
-			b.WriteString(src + "\n")
+		if arrow == "" {
+			arrow = src
+		}
+		if arrow != "" && !decorated {
+			b.WriteString(arrow + "\n")
 		}
 		b.WriteString(text + "\n")
 	case errVal.IsObject():
@@ -1511,16 +1538,26 @@ func (loop *EventLoop) report(errVal js.Value, site fatalSite) {
 		b.WriteString("\n(Use `node --trace-uncaught ...` to show where the exception was thrown)\n")
 	}
 	b.WriteString("\nNode.js " + NodeVersion + "\n")
-	io.WriteString(loop.stderr, textMode(b.String()))
+	loop.stderr.Write(builtin.CStdio(b.String()))
 }
 
-// textMode is s as node's C++ writes it to stderr, through the C runtime, whose stderr on Windows is
-// in text mode: each "\n" goes out as "\r\n".
-func textMode(s string) string {
-	if runtime.GOOS == "windows" {
-		return strings.ReplaceAll(s, "\n", "\r\n")
+// arrowOf is the arrow message err has (node's arrow_message_private_symbol), "" for none, and
+// whether its stack starts with it (decorated_private_symbol).
+func (loop *EventLoop) arrowOf(err js.Value) (arrow string, decorated bool) {
+	if !err.IsObject() {
+		return "", false
 	}
-	return s
+	if sym, serr := builtin.PrivateSymbol(loop.vm, "arrow_message_private_symbol"); serr == nil {
+		if v, gerr := err.GetKey(sym); gerr == nil && v.IsString() {
+			arrow = v.String()
+		}
+	}
+	if sym, serr := builtin.PrivateSymbol(loop.vm, "decorated_private_symbol"); serr == nil {
+		if v, gerr := err.GetKey(sym); gerr == nil {
+			decorated = v.ToBoolean()
+		}
+	}
+	return arrow, decorated
 }
 
 // fatalSource is node's GetErrorSource for s: while source maps are on and s's script names a map,

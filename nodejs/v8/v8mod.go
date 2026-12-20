@@ -232,9 +232,7 @@ func (m *v8Mod) setFlagsFromStringJS(c js.FunctionCall) (js.Value, error) {
 	flags := c.Argument(0)
 	return m.in(c, "setFlagsFromString", 165, 3, m.setFlagsFromString, func(x *goutil.Run) js.Value {
 		x.Do(165, 3, func() (js.Value, error) { return util.Validate(m.lib.r, util.ValidateString, flags, x.Str("flags")) })
-		if x.Err == nil {
-			setFlags(m.lib.r, flags.String())
-		}
+		x.Do(166, 3, func() (js.Value, error) { return js.Value{}, setFlags(m.lib.r, flags.String()) })
 		return js.Value{}
 	})
 }

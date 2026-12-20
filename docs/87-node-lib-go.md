@@ -860,10 +860,61 @@ of Next and the plain server on .12, 3 rounds)
   keeps its path as a view of a freed string (the space form is sound), and an unknown key in a
   config file prints followed by what simdjson's block copy left after it (32 or 64 bytes by the
   CPU); warp prints the path and the key.
+  (ar) node's early mains and V8's help (12-20). node.Early does what node.cc does with the command
+  line before any JavaScript, in its order: V8's messages, V8's help when the parse set -help (V8
+  prints it and exits 0), node's refusals, --run, --version, --completion-bash (GetBashCompletion
+  over the option table's order, aliases after), --v8-options. --run is node_task_runner.cc
+  (builtin/taskrunner.go): the nearest non-empty package.json below the root, each
+  node_modules/.bin on the way put before PATH, its script read as simdjson's on-demand parse
+  reads it (lazily: a script runs from a file whose end is broken; keys matched as written, so a
+  key with an escape is found only by its escape, while the list of scripts shows it unescaped;
+  the first of two equal keys wins), NODE_RUN_SCRIPT_NAME and NODE_RUN_PACKAGE_JSON_PATH set, the
+  arguments after -- escaped by EscapeShell (with node's quoting of a single quote, which /bin/sh
+  reads as an open string), /bin/sh -c or cmd.exe /d /s /c in the package's directory, exit 1 for
+  a status above 0, 0 for a signal. V8's help is FlagList::PrintHelp (builtin/v8help.go): the
+  flag tables are re-recorded per architecture on Linux with each flag's comment, its value at the
+  start and its value once V8 is initialized (v8flags.gen.js; arm64's stack-size default is 864,
+  not the 984 warp assumed, which scaled --stack-size), values printed as V8 prints them (bools as
+  --flag and --no-flag, maybe_bool's unset, C++'s %g floats, std::quoted strings, uint64 past
+  2^53), on x64 after the CPU features V8 probed (cpuid and xgetbv in v8cpu_amd64.s, through
+  ProbeImpl's chain of --enable-* flags and --mcpu). At the start the flags are the command line's;
+  v8.setFlagsFromString('--help') prints the flags now with the CPU features of the start, then
+  ends the process with 0. V8's implications of its language features are enforced as its
+  ImplicationProcessor does, to a fixed point, weak ones yielding to the command line
+  (builtin/v8implications.go: the in-progress features' --experimental, --harmony's --js-staging
+  and the staged features, --no-harmony-shipping's and --no-js-shipping's shipping features,
+  --expose-gc-as's --expose-gc). node's C++ writes through the C library, so on Windows its lines
+  end in \r\n (builtin.CStdio): V8's messages and help, the task runner's, --version's, the
+  refusals', a fatal exception's report. --help lists the environment variables node's
+  print_help.js does: not NODE_OPTIONS nor OpenSSL's, whose list its SafeMap constructor takes as an
+  ignored argument. Checked against node on Linux x64, macOS arm64 and Windows x64
+  (cmd/warp: TestNodeV8Help, TestNodeCompletionBash, TestNodeRun, testdata node-v8-*.<os>-<arch>).
+  Found while checking: an exception thrown in node's lib lost node's report header since the lib
+  went to Go. V8 places a throw in the innermost frame with a script, which node's lib functions
+  are: node prints "node:fs:563" and the line `  return binding.open(` where warp printed the
+  user's line, or the line of its own URL helper. The runtime now takes the site of a host frame
+  as a throw's place when the throw leaves it (NoteHostThrow; a throw JS made keeps its own), a
+  host frame as the first frame with a script for a rejection's, and frames of internal helper
+  scripts as none (V8's builtins have no script); the host gives the source of its scripts
+  (js.WithScriptSource). node gives the source of the 181 lib scripts its Go names
+  (internal/libsrc: libsrc.gz, 566 KB, written by libsrc.gen.js from node's own builtins; a test
+  checks it covers every script the Go names). The report reads the error's own arrow message
+  first and leaves it out when the stack has it (ReportFatalException), so a module's SyntaxError
+  shows its line, as ModuleWrap attaches it.
+  The features V8 12.9 ships turn off with their flags as in node, and with --no-harmony-shipping
+  and --no-js-shipping, each of which turns off all seven (the runtime's FeatureIteratorHelpers,
+  FeatureSetMethods, FeaturePromiseTry, FeatureIntlDurationFormat, FeatureImportAttributes,
+  FeatureRegExpModifiers, FeatureRegExpDuplicateNamedGroups): their builtins are not installed, and
+  their syntax is V8's syntax error in the parser (ast.Syntax, which a unit's parse spec records for
+  its later parse for names) and in the RegExp constructor (regexp2.Without; a pattern's check is
+  cached per syntax, so a RegExp made after a flag went off is checked again).
+  Owed from this step: V8's other implications (about 370 in flag-definitions.h, behind its build
+  configuration), so the help after V8 is initialized shows only the ones above; the in-progress
+  features warp has no engine for (cleanupSome, structs, import assertions, decorators, source
+  phase imports, Intl's best-fit matcher and the removal of Locale's info getters); a Worker's
+  setFlagsFromString('--help') ends the Worker, where V8 exits the process.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
-  domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea, and the
-  legacy stream aliases _stream_duplex, _stream_passthrough, _stream_readable, _stream_transform,
-  _stream_wrap and _stream_writable. V8's API constructors made outside a template (FSReqCallback,
+  http2, inspector, repl, trace_events, wasi, node:test and node:sqlite. V8's API constructors made outside a template (FSReqCallback,
   the wraps) own no arguments and caller yet. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
   checkPrime and generatePrime, Certificate, setFips, fips and the deprecated prng, rng and

@@ -162,6 +162,44 @@ func EnvOptionsInputType() [][2]string {
 	return table.EnvInputType
 }
 
+// BashCompletion is GetBashCompletion (src/node_options.cc), what --completion-bash prints: a bash
+// completion function over node's options and then their aliases, in the order of node's table,
+// those named [like this] left out.
+func BashCompletion() (string, error) {
+	table, err := optionTable()
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	b.WriteString("_node_complete() {\n" +
+		"  local cur_word options\n" +
+		"  cur_word=\"${COMP_WORDS[COMP_CWORD]}\"\n" +
+		"  if [[ \"${cur_word}\" == -* ]] ; then\n" +
+		"    COMPREPLY=( $(compgen -W '")
+	for _, o := range table.Options {
+		if !strings.HasPrefix(o.name, "[") {
+			b.WriteString(o.name + " ")
+		}
+	}
+	for _, a := range table.Aliases {
+		if from, _ := a[0].(string); !strings.HasPrefix(from, "[") {
+			b.WriteString(from + " ")
+		}
+	}
+	s := b.String()
+	if len(table.Aliases) > 0 {
+		s = s[:len(s)-1]
+	}
+	return s + "' -- \"${cur_word}\") )\n" +
+		"    return 0\n" +
+		"  else\n" +
+		"    COMPREPLY=( $(compgen -f \"${cur_word}\") )\n" +
+		"    return 0\n" +
+		"  fi\n" +
+		"}\n" +
+		"complete -o filenames -o nospace -o bashdefault -F _node_complete node node_g", nil
+}
+
 // AllowedEnvFlags is per_thread.js's buildAllowedFlags list: the options NODE_OPTIONS may carry
 // (each boolean one with its --no- form too), then the aliases whose every expansion it may carry.
 func AllowedEnvFlags() []string {

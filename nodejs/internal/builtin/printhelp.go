@@ -40,7 +40,7 @@ func PrintHelp(r *js.Runtime) error {
 			return err
 		}
 		m.main.At("", 238, 1)
-		return m.main.In("print", 204, 37, func() error { return m.printHelp(proc, stdout) })
+		return m.main.In("print", 204, 37, func() error { return m.printHelp(stdout) })
 	})
 }
 
@@ -60,7 +60,7 @@ type helpFormat struct {
 }
 
 // printHelp is print_help's print(stream).
-func (m *mainModule) printHelp(proc, stream js.Value) error {
+func (m *mainModule) printHelp(stream js.Value) error {
 	r := m.r
 	table, err := optionTable()
 	if err != nil {
@@ -93,7 +93,7 @@ func (m *mainModule) printHelp(proc, stream js.Value) error {
 	if err != nil {
 		return err
 	}
-	env, err := m.helpEnvVars(proc)
+	env, err := m.helpEnvVars()
 	if err != nil {
 		return err
 	}
@@ -116,9 +116,11 @@ func (m *mainModule) printHelp(proc, stream js.Value) error {
 }
 
 // helpEnvVars are print_help's envVars, the environment variables node reads with their help
-// text, NODE_PATH's with the platform's path delimiter, as the build's config has them. Its
-// NODE_ICU_DATA text is empty: node's string + hasSmallICU ? "" : string adds before it tests.
-func (m *mainModule) helpEnvVars(proc js.Value) ([]helpEntry, error) {
+// text, NODE_PATH's with the platform's path delimiter, and NODE_ICU_DATA when the build has Intl.
+// Its NODE_ICU_DATA text is empty: node's string + hasSmallICU ? "" : string adds before it tests.
+// NODE_OPTIONS and OpenSSL's variables are not among them: node's list of those is an argument its
+// SafeMap constructor ignores.
+func (m *mainModule) helpEnvVars() ([]helpEntry, error) {
 	config, err := Binding(m.r, "config")
 	if err != nil {
 		return nil, err
@@ -127,23 +129,11 @@ func (m *mainModule) helpEnvVars(proc js.Value) ([]helpEntry, error) {
 	if err != nil {
 		return nil, err
 	}
-	hasNodeOptions, err := m.l.Get(config, "hasNodeOptions")
-	if err != nil {
-		return nil, err
-	}
 	path, err := Require(m.r, "path")
 	if err != nil {
 		return nil, err
 	}
 	delimiter, err := m.l.Get(path, "delimiter")
-	if err != nil {
-		return nil, err
-	}
-	versions, err := m.l.Get(proc, "versions")
-	if err != nil {
-		return nil, err
-	}
-	openssl, err := m.l.Get(versions, "openssl")
 	if err != nil {
 		return nil, err
 	}
@@ -170,15 +160,6 @@ func (m *mainModule) helpEnvVars(proc js.Value) ([]helpEntry, error) {
 	}
 	if hasIntl.ToBoolean() {
 		env = append(env, helpEntry{"NODE_ICU_DATA", optionInfo{}})
-	}
-	if hasNodeOptions.ToBoolean() {
-		env = append(env, helpEntry{"NODE_OPTIONS", optionInfo{HelpText: "set CLI options in the environment via a space-separated list"}})
-	}
-	if openssl.ToBoolean() {
-		env = append(env,
-			helpEntry{"OPENSSL_CONF", optionInfo{HelpText: "load OpenSSL configuration from file"}},
-			helpEntry{"SSL_CERT_DIR", optionInfo{HelpText: "sets OpenSSL's directory of trusted certificates when used in conjunction with --use-openssl-ca"}},
-			helpEntry{"SSL_CERT_FILE", optionInfo{HelpText: "sets OpenSSL's trusted certificate file when used in conjunction with --use-openssl-ca"}})
 	}
 	return env, nil
 }

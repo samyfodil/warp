@@ -511,8 +511,9 @@ func (o *Options) check(rest []string, isolate bool) []string {
 	return errs
 }
 
-// Exit statuses of a command line node refuses (ExitCode in src/node_exit_code.h).
+// Exit statuses node ends with before any JavaScript runs (ExitCode in src/node_exit_code.h).
 const (
+	ExitGenericUserError    = 1
 	ExitInvalidCommandLine  = 9
 	ExitInvalidCommandLine2 = 12
 )
@@ -530,6 +531,10 @@ type CommandLine struct {
 	// then exits with ExitCode.
 	Errors   []string
 	ExitCode int
+	// Exit is set when node ends as it reads the command line, with ExitCode, after it prints
+	// Messages and then Stdout: V8's help, when node's options for V8 set --help.
+	Exit   bool
+	Stdout string
 }
 
 // processGlobalArgs is ProcessGlobalArgsInternal: a parse of args into o, then the CVEs to revert
@@ -572,6 +577,10 @@ func (c *CommandLine) processGlobalArgs(args []string, env bool) []string {
 	}
 	o.engine.start(values)
 	c.Messages = append(c.Messages, messages...)
+	if values["help"] == true {
+		c.Stdout, c.Exit = o.engine.help(false), true
+		return rest
+	}
 	for _, arg := range left {
 		c.Errors = append(c.Errors, "bad option: "+arg)
 	}
@@ -582,7 +591,7 @@ func (c *CommandLine) processGlobalArgs(args []string, env bool) []string {
 }
 
 // EngineFlag is the value a V8 flag (its name without dashes) was given, nil for one not given: a
-// bool, a float64 for a number, or a string.
+// bool, an int64 (int), a uint64 (uint, uint64, size_t), a float64 (float) or a string.
 func (o *Options) EngineFlag(name string) any {
 	if o == nil {
 		return nil
@@ -680,7 +689,7 @@ func ParseCommandLine(args []string, h *hostos.Host) *CommandLine {
 			c.Rest = args
 			return c
 		}
-		if c.processGlobalArgs(envArgs, true); len(c.Errors) > 0 {
+		if c.processGlobalArgs(envArgs, true); len(c.Errors) > 0 || c.Exit {
 			c.Rest = args
 			return c
 		}

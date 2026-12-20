@@ -91,17 +91,24 @@ func Of(r *js.Runtime) *State {
 	if s, ok := r.Data(stateKey{}).(*State); ok {
 		return s
 	}
-	s := &State{Host: r.Host(), p: &process{fds: map[int]*FD{
+	s := ForHost(r.Host())
+	r.SetData(stateKey{}, s)
+	return s
+}
+
+// ForHost is the state of a program over h before it has a runtime (node's work before any
+// JavaScript runs), with Of's descriptors.
+func ForHost(h *hostos.Host) *State {
+	s := &State{Host: h, p: &process{fds: map[int]*FD{
 		0: {File: os.Stdin, Inherited: true},
 		1: {File: os.Stdout, Inherited: true},
 		2: {File: os.Stderr, Inherited: true},
 	}}}
-	if in, ok := s.Host.Proc.(hostos.Inheritor); ok {
+	if in, ok := h.Proc.(hostos.Inheritor); ok {
 		for _, d := range in.Inherited() {
 			s.p.fds[d.Fd] = &FD{File: d.File, Append: d.Append, Inherited: true}
 		}
 	}
-	r.SetData(stateKey{}, s)
 	return s
 }
 

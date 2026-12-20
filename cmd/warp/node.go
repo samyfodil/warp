@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"fmt"
 	"os"
 
 	"github.com/samyfodil/warp/hostos"
@@ -41,18 +40,8 @@ func nodeEngine(memMiB int, host *hostos.Host, o *node.Options) []js.Option {
 func runNode(args []string, memMiB int, opts []js.Option) (int, error) {
 	host := hostos.Real()
 	cl := node.ParseCommandLine(args, host)
-	for _, m := range cl.Messages {
-		fmt.Fprintln(os.Stderr, m)
-	}
-	for _, e := range cl.Errors {
-		fmt.Fprintf(os.Stderr, "%s: %s\n", os.Args[0], e)
-	}
-	if cl.ExitCode != 0 {
-		return cl.ExitCode, nil
-	}
-	if on, _ := cl.Options.Value("--version").(bool); on {
-		fmt.Println(eventloop.NodeVersion)
-		return 0, nil
+	if code, done := node.Early(cl, args, os.Args[0], host, os.Stdout, os.Stderr); done {
+		return code, nil
 	}
 	for _, e := range cl.Env {
 		if _, ok := os.LookupEnv(e.Key); !ok {

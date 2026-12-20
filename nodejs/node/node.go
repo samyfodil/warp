@@ -120,9 +120,6 @@ func ParseCommandLine(args []string, h *hostos.Host) *CommandLine {
 // WithOptions is the engine option that makes o a Runtime's node options.
 func WithOptions(o *Options) js.Option { return builtin.WithOptions(o) }
 
-// v8DefaultStackKB is V8's --stack-size default on 64-bit targets.
-const v8DefaultStackKB = 984
-
 // EngineOptionsFor are EngineOptions as o's V8 flags change them: the features their flags turn
 // on, --stack-trace-limit Error.stackTraceLimit, --expose-gc and --expose-gc-as the gc extension
 // (builtin.EngineOptions), and, as a Worker's resource limits set them, --max-old-space-size (MiB)
@@ -130,11 +127,12 @@ const v8DefaultStackKB = 984
 // loop's (eventloop.StackBytes) that it is of V8's default.
 func EngineOptionsFor(o *Options) []js.Option {
 	opts := builtin.EngineOptions(o)
-	if mib, ok := o.EngineFlag("max-old-space-size").(float64); ok && mib > 0 {
+	if mib, ok := o.EngineFlag("max-old-space-size").(uint64); ok && mib > 0 {
 		opts = append(opts, js.WithMemoryLimit(int(mib)<<20))
 	}
-	if kb, ok := o.EngineFlag("stack-size").(float64); ok && kb > 0 {
-		opts = append(opts, js.WithStackLimit(int(float64(eventloop.StackBytes)*kb/v8DefaultStackKB)))
+	kb, ok := o.EngineFlag("stack-size").(int64)
+	if def, _ := builtin.EngineFlagDefault("stack-size").(int64); ok && kb > 0 && def > 0 {
+		opts = append(opts, js.WithStackLimit(int(float64(eventloop.StackBytes)*float64(kb)/float64(def))))
 	}
 	return opts
 }

@@ -314,7 +314,7 @@ func extraCACerts(r *js.Runtime) []*x509.Certificate {
 	certs, warning := loadExtraCACerts(r)
 	r.SetData(extraCAKey{}, certs)
 	if warning != "" {
-		eventloop.WriteStderr(r, []byte(warning))
+		eventloop.WriteStderr(r, warning)
 	}
 	return certs
 }

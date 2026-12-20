@@ -92,8 +92,7 @@ func v8Binding(r *js.Runtime) (js.Value, error) {
 			return r.ToValue(h.Sum32())
 		},
 		"setFlagsFromString": func(call js.FunctionCall) (js.Value, error) {
-			setFlags(r, call.Argument(0).String())
-			return js.Value{}, nil
+			return js.Value{}, setFlags(r, call.Argument(0).String())
 		},
 		"isStringOneByteRepresentation": func(call js.FunctionCall) (js.Value, error) {
 			return r.Bool(oneByte(call.Argument(0).String())), nil
@@ -193,15 +192,23 @@ func v8Binding(r *js.Runtime) (js.Value, error) {
 }
 
 // setFlags is V8::SetFlagsFromString: the flags set for the process (the contexts made from now on
-// take the ones V8 reads for a context, its Workers all), and V8's messages on stderr.
-func setFlags(r *js.Runtime, flags string) {
+// take the ones V8 reads for a context, its Workers all), and V8's messages on stderr. With --help,
+// V8 prints its help on stdout and exits: the thread's loop ends at once, with 0.
+func setFlags(r *js.Runtime, flags string) error {
 	o := builtin.RuntimeOptions(r)
-	messages := o.SetEngineFlags(flags)
+	messages, help := o.SetEngineFlags(flags)
 	builtin.ApplyEngineFlags(r, o)
-	if len(messages) == 0 {
-		return
+	if len(messages) > 0 {
+		eventloop.WriteStderr(r, strings.Join(messages, "\n")+"\n")
 	}
-	eventloop.WriteStderr(r, []byte(strings.Join(messages, "\n")+"\n"))
+	if help == "" {
+		return nil
+	}
+	eventloop.WriteStdout(r, help)
+	if loop := eventloop.Get(r); loop != nil {
+		return loop.ReallyExit(0)
+	}
+	return &js.EngineError{Err: &eventloop.ExitError{Code: 0}}
 }
 
 // oneByte is whether every code unit of s fits a byte, the representation V8 keeps such a string in.
