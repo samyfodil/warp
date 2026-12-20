@@ -1,0 +1,10 @@
+exit 0
+Error: unrecognized flag --bogus
+The remaining arguments were ignored: --foo
+Try --help for options
+Error: illegal value for flag --stack-trace-limit=abc of type int
+The remaining arguments were ignored: --expose-gc
+Try --help for options
+Error: illegal value for flag --expose-gc=1 of type bool
+To set or unset a boolean flag, use --flag or --no-flag.
+Try --help for options

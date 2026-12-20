@@ -1,0 +1,32 @@
+before undefined undefined
+after undefined function
+descriptor {"writable":true,"enumerable":true,"configurable":false}
+own keys length,name,arguments,caller,prototype
+length name 0 gc
+string function gc() { [native code] }
+prototype {"value":{},"writable":true,"enumerable":false,"configurable":false} constructor
+caller {"value":null,"writable":false,"enumerable":false,"configurable":false}
+new object true
+returns [null,null,null,null,null,null,null,null]
+reads type,execution,flavor
+reads type,execution,flavor
+getter throws Error: boom
+later getter throws TypeError: flavor
+not a string undefined
+reads type,execution,flavor,filename
+snapshot snapshot,nodes,edges true
+default name heap.heapsnapshot,named.heapsnapshot
+stack trace limit 10 3
+no implication undefined,undefined,undefined,undefined
+features undefined function,function,function,function
+using parses
+no using throws SyntaxError: Unexpected identifier 'y'
+features off function,function,function,undefined
+weak ref undefined
+async false true
+finalized held
+order microtask,gc done undefined object
+worker function function undefined
+off undefined
+as after no undefined,undefined
+as function,undefined

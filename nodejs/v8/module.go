@@ -8,12 +8,13 @@ import (
 	"encoding/binary"
 	"hash/fnv"
 	"math"
+	"strings"
 
 	"github.com/samyfodil/warp/js"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
-	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 )
 
 func init() {
@@ -191,14 +192,16 @@ func v8Binding(r *js.Runtime) (js.Value, error) {
 	return o, o.DefineDataProperty("detailLevel", detail, false, true, false)
 }
 
-// setFlags is V8::SetFlagsFromString: the flags the engine takes, and a warning on stderr for the
-// others.
+// setFlags is V8::SetFlagsFromString: the flags set for the process (the contexts made from now on
+// take the ones V8 reads for a context, its Workers all), and V8's messages on stderr.
 func setFlags(r *js.Runtime, flags string) {
-	if msg := parseV8Flags(flags); msg != "" {
-		if d, err := nodehost.Of(r).Get(2); err == nil {
-			d.File.Write([]byte(msg))
-		}
+	o := builtin.RuntimeOptions(r)
+	messages := o.SetEngineFlags(flags)
+	builtin.ApplyEngineFlags(r, o)
+	if len(messages) == 0 {
+		return
 	}
+	eventloop.WriteStderr(r, []byte(strings.Join(messages, "\n")+"\n"))
 }
 
 // oneByte is whether every code unit of s fits a byte, the representation V8 keeps such a string in.

@@ -844,10 +844,19 @@ of Next and the plain server on .12, 3 rounds)
   parses its execArgv and its env's NODE_OPTIONS as Worker::New does: the per-isolate parser, which
   knows no per-process option, and V8's flags refused in an execArgv, the errors the constructor's
   ERR_WORKER_INVALID_EXEC_ARGV. --max-old-space-size and --stack-size size the arena and the call
-  stack as a Worker's resourceLimits do; V8's other flags (--stack-trace-limit, --expose-gc) are
-  parsed, not yet applied. Checked against node: testdata/cliargs.node.json (75 command lines
+  stack as a Worker's resourceLimits do. V8's flags are the process's, one store its threads
+  share (builtin/engineflags.go), with V8's implications enforced at the start only, over a flag
+  given too (--harmony and --js-staging the staged features, --expose-gc-as --expose-gc): the
+  features node's V8 has behind a flag (--harmony-temporal, --harmony-shadow-realm,
+  --js-explicit-resource-management, --js-float16array, and the staged --js-atomics-pause and
+  --harmony-intl-locale-info-func), --stack-trace-limit, and V8's gc extension (--expose-gc,
+  --expose-gc-as; the runtime's gcext.go: options read and collections as gc-extension.cc's, async
+  ones on the task runner, major-snapshot through the heap snapshot). v8.setFlagsFromString parses
+  with the same code in V8's non-removing mode and its messages, and the flags it sets reach the
+  realms made, the code parsed and the Workers started after, as in V8; the extension's name stays
+  the start's. Checked against node: testdata/cliargs.node.json (75 command lines
   node 23.11.1 ran: the option values, execArgv, stderr and exit status), the worker case
-  options.js, and cmd/warp's TestNodeCommandLine. Found in node: --experimental-config-file=<path>
+  options.js, nodejs/v8's setflags.js, and cmd/warp's TestNodeCommandLine. Found in node: --experimental-config-file=<path>
   keeps its path as a view of a freed string (the space form is sound), and an unknown key in a
   config file prints followed by what simdjson's block copy left after it (32 or 64 bytes by the
   CPU); warp prints the path and the key.

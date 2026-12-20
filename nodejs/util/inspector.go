@@ -14,7 +14,7 @@ const (
 )
 
 // inspectorLib is node's internal/util/inspector. warp is a build without the inspector, so
-// internalBinding('config') has no hasInspector and there is no internalBinding('inspector'), as in
+// internalBinding('config').hasInspector is false and there is no internalBinding('inspector'), as in
 // node built --without-inspector: sendInspectorCommand calls its onError, and wrapConsole throws.
 type inspectorLib struct {
 	r *js.Runtime

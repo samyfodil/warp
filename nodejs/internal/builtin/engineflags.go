@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/samyfodil/warp/js"
 )
 
 // V8's flags as node hands them on (V8 FlagList::SetFlagsFromCommandLine with remove_flags): the
@@ -67,10 +69,11 @@ func splitEngineArg(arg string) (name, value string, set, negated, ok bool) {
 	return name, value, set, negated, true
 }
 
-// parseEngineFlags is V8's parse of node's arguments for it: the values of the flags it knows, by
-// name, the messages it prints (each a line of stderr), and the arguments it leaves, which node
-// reports as bad options.
-func parseEngineFlags(args []string) (values map[string]any, messages, left []string) {
+// parseEngineFlags is V8's SetFlagsFromCommandLine: the values of the flags it knows, by name, the
+// messages it prints (each a line of stderr), and, with remove (node's parse of its arguments for
+// V8), the arguments it leaves, which node reports as bad options. Without it (SetFlagsFromString)
+// a flag V8 does not know ends the parse as a refused value does.
+func parseEngineFlags(args []string, remove bool) (values map[string]any, messages, left []string) {
 	types := engineFlagTypes()
 	values = map[string]any{}
 	failed := -1
@@ -91,9 +94,14 @@ func parseEngineFlags(args []string) (values map[string]any, messages, left []st
 		}
 		name = engineFlagName(name)
 		typ, known := types[name]
-		if !known {
+		if !known && remove {
 			left = append(left, arg)
 			continue
+		}
+		if !known {
+			messages = append(messages, "Error: unrecognized flag "+arg)
+			failed = j
+			break
 		}
 		boolType := typ == "bool" || typ == "maybe_bool"
 		if !boolType && !set {
@@ -146,9 +154,155 @@ func parseEngineFlags(args []string) (values map[string]any, messages, left []st
 		}
 	}
 	if failed >= 0 {
+		if !remove && failed+1 < len(args) {
+			messages = append(messages, "The remaining arguments were ignored: "+strings.Join(args[failed+1:], " "))
+		}
 		messages = append(messages, "Try --help for options")
 	}
 	return values, messages, left
+}
+
+// engineFlags are the values V8 took of its flags, by name: the process's, which its threads share
+// and setFlagsFromString changes while they run. gcName is the gc extension's function name, fixed
+// as V8 registers the extension, at the start (GCFunctionName): --expose-gc-as's, "gc" when it
+// is empty or not given.
+type engineFlags struct {
+	mu     sync.Mutex
+	values map[string]any
+	gcName string
+}
+
+func newEngineFlags() *engineFlags { return &engineFlags{values: map[string]any{}, gcName: "gc"} }
+
+func (f *engineFlags) get(name string) any {
+	if f == nil {
+		return nil
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.values[name]
+}
+
+func (f *engineFlags) set(values map[string]any) {
+	f.mu.Lock()
+	maps.Copy(f.values, values)
+	f.mu.Unlock()
+}
+
+// start sets the flags the process starts with, and then their implications, as V8::Initialize
+// enforces them (a flag given is no exception; SetFlagsFromString enforces none later): --harmony
+// and --js-staging the staged features', --expose-gc-as --expose-gc.
+func (f *engineFlags) start(values map[string]any) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	maps.Copy(f.values, values)
+	if f.values["harmony"] == true || f.values["js-staging"] == true {
+		for _, s := range engineFeatureFlags {
+			if s.staged {
+				f.values[s.flag] = true
+			}
+		}
+	}
+	if as, ok := f.values["expose-gc-as"].(string); ok {
+		f.values["expose-gc"] = true
+		if as != "" {
+			f.gcName = as
+		}
+	}
+}
+
+func (f *engineFlags) name() string {
+	if f == nil {
+		return "gc"
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.gcName
+}
+
+// SetEngineFlags is V8's SetFlagsFromString: s's flags, split at white space, set for the process,
+// a flag V8 does not know or a value it refuses ending the parse. Those that apply to a realm
+// (EngineOptions) do to the ones made from now on (ApplyEngineFlags). It returns the lines V8
+// prints to stderr.
+func (o *Options) SetEngineFlags(s string) []string {
+	values, messages, _ := parseEngineFlags(strings.FieldsFunc(s, isCSpace), false)
+	if o.engine == nil {
+		o.engine = newEngineFlags()
+	}
+	o.engine.set(values)
+	return messages
+}
+
+// isCSpace is C's isspace in the C locale.
+func isCSpace(c rune) bool { return c == ' ' || c >= '\t' && c <= '\r' }
+
+// EngineFeaturesOff are the language features node v23.11.1's V8 (12.9) does not ship, which a
+// Runtime that runs as node is made without, its own pow among them.
+const EngineFeaturesOff = js.FeatureTemporal | js.FeatureShadowRealm | js.FeatureExplicitResourceManagement |
+	js.FeatureFloat16Array | js.FeatureErrorIsError | js.FeatureAtomicsPause | js.FeatureIteratorSequencing |
+	js.FeatureJointIteration | js.FeatureMathSumPrecise | js.FeaturePromiseAllKeyed | js.FeatureRegExpEscape |
+	js.FeatureUint8ArrayBase64 | js.FeatureImmutableArrayBuffer | js.FeatureUpsert | js.FeatureIntlLocaleInfoFunctions |
+	js.FeatureIntlLocaleVariants | js.FeatureErrorStackAccessor | js.FeatureStdMathPow
+
+// engineFeatureFlags are the flags of node's V8 for the features EngineFeaturesOff leaves out; a
+// staged one is on with --harmony or --js-staging too (flag-definitions.h's HARMONY_STAGED and
+// JAVASCRIPT_STAGED_FEATURES).
+var engineFeatureFlags = []struct {
+	flag    string
+	feature js.Feature
+	staged  bool
+}{
+	{"harmony-temporal", js.FeatureTemporal, false},
+	{"harmony-shadow-realm", js.FeatureShadowRealm, false},
+	{"js-explicit-resource-management", js.FeatureExplicitResourceManagement, false},
+	{"js-float16array", js.FeatureFloat16Array, false},
+	{"js-atomics-pause", js.FeatureAtomicsPause, true},
+	{"harmony-intl-locale-info-func", js.FeatureIntlLocaleInfoFunctions, true},
+}
+
+// EngineOptions are the options js.New takes for a Runtime of o's process: the language of node's
+// V8 with the features o's V8 flags turn on, Error.stackTraceLimit (--stack-trace-limit) and the
+// gc extension (--expose-gc, --expose-gc-as), which the main realm gets once node.Enable has made
+// the globals node's snapshot holds. A nil o gives none of them.
+func EngineOptions(o *Options) []js.Option {
+	opts := []js.Option{js.WithoutFeatures(featuresOff(o)), js.WithDeferredExtensions()}
+	if n, ok := o.EngineFlag("stack-trace-limit").(float64); ok {
+		opts = append(opts, js.WithStackTraceLimit(int(n)))
+	}
+	if name := exposeGC(o); name != "" {
+		opts = append(opts, js.WithExposeGC(name))
+	}
+	return opts
+}
+
+// featuresOff are the features of EngineFeaturesOff o's V8 flags do not turn on.
+func featuresOff(o *Options) js.Feature {
+	off := EngineFeaturesOff
+	for _, f := range engineFeatureFlags {
+		if o.EngineFlag(f.flag) == true {
+			off &^= f.feature
+		}
+	}
+	return off
+}
+
+// ApplyEngineFlags has the realms r makes and the code it parses from now on take o's V8 flags as
+// EngineOptions does, as V8 reads them as it makes a context and as it parses: after
+// SetEngineFlags.
+func ApplyEngineFlags(r *js.Runtime, o *Options) {
+	r.SetWithoutFeatures(featuresOff(o))
+	if n, ok := o.EngineFlag("stack-trace-limit").(float64); ok {
+		r.SetStackTraceLimit(int(n))
+	}
+	r.SetExposeGC(exposeGC(o))
+}
+
+// exposeGC is the gc extension's global name (engineFlags.gcName) with --expose-gc, "" without.
+func exposeGC(o *Options) string {
+	if o.EngineFlag("expose-gc") != true {
+		return ""
+	}
+	return o.engine.name()
 }
 
 // cStrtol is C's strtol(s, &end, 10): the value and what is left after it (all of s when it has no

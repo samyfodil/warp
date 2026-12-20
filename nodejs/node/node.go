@@ -4,6 +4,8 @@
 package node
 
 import (
+	"os"
+
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
@@ -11,6 +13,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/crypto"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 	"github.com/samyfodil/warp/nodejs/internal/nodeutil"
 	"github.com/samyfodil/warp/nodejs/process"
 	"github.com/samyfodil/warp/nodejs/url"
@@ -37,6 +40,7 @@ import (
 	_ "github.com/samyfodil/warp/nodejs/punycode"
 	_ "github.com/samyfodil/warp/nodejs/querystring"
 	_ "github.com/samyfodil/warp/nodejs/readline"
+	_ "github.com/samyfodil/warp/nodejs/sea"
 	_ "github.com/samyfodil/warp/nodejs/sourcemap"
 	_ "github.com/samyfodil/warp/nodejs/stream"
 	_ "github.com/samyfodil/warp/nodejs/string_decoder"
@@ -61,6 +65,11 @@ func Enable(r *js.Runtime) error {
 			return err
 		}
 	}
+	r.SetHeapSnapshotFile(func(name string) { heapSnapshotFile(r, name) })
+	// V8's extensions come after the globals node's snapshot holds, these.
+	if err := r.InstallExtensions(); err != nil {
+		return err
+	}
 	// node has no global require: a CommonJS module gets its own, an ES module none.
 	g, err := r.GlobalObject()
 	if err != nil {
@@ -69,13 +78,26 @@ func Enable(r *js.Runtime) error {
 	return g.Delete("require")
 }
 
-// EngineFeaturesOff are the language features node v23.11.1's V8 (12.4) does not ship, which a
+// heapSnapshotFile writes the heap snapshot the gc extension asks for to the file name, against
+// the process's working directory, as V8's TakeSnapshotToFile opens it. A failure writes none, as
+// the extension treats none as fatal.
+func heapSnapshotFile(r *js.Runtime, name string) {
+	st := nodehost.Of(r)
+	abs, err := st.Abs(name)
+	if err != nil {
+		return
+	}
+	f, err := st.Host.FS.OpenFile(abs, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o666)
+	if err != nil {
+		return
+	}
+	r.WriteHeapSnapshot(f, true)
+	f.Close()
+}
+
+// EngineFeaturesOff are the language features node v23.11.1's V8 (12.9) does not ship, which a
 // Runtime that runs as node is made without, its own pow among them.
-const EngineFeaturesOff = js.FeatureTemporal | js.FeatureShadowRealm | js.FeatureExplicitResourceManagement |
-	js.FeatureFloat16Array | js.FeatureErrorIsError | js.FeatureAtomicsPause | js.FeatureIteratorSequencing |
-	js.FeatureJointIteration | js.FeatureMathSumPrecise | js.FeaturePromiseAllKeyed | js.FeatureRegExpEscape |
-	js.FeatureUint8ArrayBase64 | js.FeatureImmutableArrayBuffer | js.FeatureUpsert | js.FeatureIntlLocaleInfoFunctions |
-	js.FeatureIntlLocaleVariants | js.FeatureErrorStackAccessor | js.FeatureStdMathPow
+const EngineFeaturesOff = builtin.EngineFeaturesOff
 
 // EngineOptions are the options js.New takes for a Runtime that runs as node: the language of
 // node's V8.
@@ -100,11 +122,13 @@ func WithOptions(o *Options) js.Option { return builtin.WithOptions(o) }
 // v8DefaultStackKB is V8's --stack-size default on 64-bit targets.
 const v8DefaultStackKB = 984
 
-// EngineFlagOptions are the engine options o's V8 flags ask for, as a Worker's resource limits
-// set them: --max-old-space-size (MiB) the arena's size, --stack-size (KiB) the call-stack budget,
-// in the proportion to the event loop's (eventloop.StackBytes) that it is of V8's default.
-func EngineFlagOptions(o *Options) []js.Option {
-	var opts []js.Option
+// EngineOptionsFor are EngineOptions as o's V8 flags change them: the features their flags turn
+// on, --stack-trace-limit Error.stackTraceLimit, --expose-gc and --expose-gc-as the gc extension
+// (builtin.EngineOptions), and, as a Worker's resource limits set them, --max-old-space-size (MiB)
+// the arena's size and --stack-size (KiB) the call-stack budget, in the proportion to the event
+// loop's (eventloop.StackBytes) that it is of V8's default.
+func EngineOptionsFor(o *Options) []js.Option {
+	opts := builtin.EngineOptions(o)
 	if mib, ok := o.EngineFlag("max-old-space-size").(float64); ok && mib > 0 {
 		opts = append(opts, js.WithMemoryLimit(int(mib)<<20))
 	}

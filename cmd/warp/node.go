@@ -22,10 +22,13 @@ func nodeInvocation(abs, exe string, args []string) js.Option {
 // nodeEngine is the engine a program running as node gets, from a file or from an archive. Its call
 // stack is the event loop's (eventloop.StackBytes): V8 gives node about 1 MiB, and a warp native
 // frame is several of a V8 frame, so the depth node reaches takes a larger budget. The language is
-// node's V8's (node.EngineOptions).
-func nodeEngine(memMiB int, host *hostos.Host) []js.Option {
+// node's V8's (node.EngineOptions), as o's V8 flags change it when there is a command line.
+func nodeEngine(memMiB int, host *hostos.Host, o *node.Options) []js.Option {
 	opts := []js.Option{js.WithMemoryLimit(memMiB << 20), js.WithHost(host)}
-	return append(opts, node.EngineOptions()...)
+	if o == nil {
+		return append(opts, node.EngineOptions()...)
+	}
+	return append(opts, node.EngineOptionsFor(o)...)
 }
 
 // runNode runs node's command line args (after the program name) as node runs it: its options read
@@ -60,8 +63,7 @@ func runNode(args []string, memMiB int, opts []js.Option) (int, error) {
 	if err != nil {
 		exe = os.Args[0]
 	}
-	opts = append(opts, nodeEngine(memMiB, host)...)
-	opts = append(opts, node.EngineFlagOptions(cl.Options)...)
+	opts = append(opts, nodeEngine(memMiB, host, cl.Options)...)
 	opts = append(opts, node.WithOptions(cl.Options), process.WithInvocation(process.Invocation{
 		Argv0: os.Args[0], Argv: append([]string{os.Args[0]}, cl.Rest...), ExecPath: exe, NodeArgs: []string{"node"},
 		ExecArgv: cl.Options.ExecArgv}))

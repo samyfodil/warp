@@ -3,6 +3,7 @@ package builtin
 import (
 	_ "embed"
 	"math/big"
+	"strconv"
 	"unicode"
 
 	"golang.org/x/text/width"
@@ -298,19 +299,28 @@ func init() {
 		})
 		return o, err
 	})
-	// hasIntl: the engine has Intl, and string widths come from Unicode's tables (icu above).
-	// hasOpenSSL: the build has crypto and TLS (Go's, in nodejs/crypto and nodejs/tls).
+	// internalBinding('config') (src/node_config.cc): what the build has, as read-only properties in
+	// node's order. hasOpenSSL (and fipsMode, which node sets with it): crypto and TLS, Go's in
+	// nodejs/crypto and nodejs/tls. hasIntl: Intl, string widths from Unicode's tables (icu above).
+	// hasNodeOptions: NODE_OPTIONS is read. warp has no tracing agent and no inspector yet.
 	// getDefaultLocale: the engine's default locale (v8::Isolate::GetDefaultLocale).
 	RegisterBinding("config", func(r *js.Runtime) (js.Value, error) {
 		o, err := r.NewObject()
 		if err != nil {
 			return js.Value{}, err
 		}
-		if err := o.Set("hasOpenSSL", true); err != nil {
-			return js.Value{}, err
-		}
-		if err := o.Set("hasIntl", true); err != nil {
-			return js.Value{}, err
+		for _, p := range []struct {
+			name string
+			v    any
+		}{{"isDebugBuild", false}, {"hasOpenSSL", true}, {"fipsMode", true}, {"hasIntl", true}, {"hasTracing", false},
+			{"hasNodeOptions", true}, {"hasInspector", false}, {"noBrowserGlobals", false}, {"bits", strconv.IntSize}} {
+			v, err := r.ToValue(p.v)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if err := o.DefineDataProperty(p.name, v, false, true, true); err != nil {
+				return js.Value{}, err
+			}
 		}
 		return o, goutil.SetFunc(r, o, "getDefaultLocale", func(js.FunctionCall) (js.Value, error) {
 			return r.ToValue(r.DefaultLocale())

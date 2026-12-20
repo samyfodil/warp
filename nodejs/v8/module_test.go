@@ -30,3 +30,8 @@ func TestSerdes(t *testing.T) { nodetest.Check(t, "testdata/serdes.js", nil) }
 // GCProfiler, startupSnapshot outside a snapshot, and HeapSnapshotStream over a handle of the
 // script's.
 func TestV8Frames(t *testing.T) { nodetest.Check(t, "testdata/v8_frames.js", nil) }
+
+// v8.setFlagsFromString's flags for the contexts, parses and Workers made after, V8's messages for
+// the flags it refuses, and the gc extension it turns on: its function, the options it reads,
+// collections that free what nothing holds, async ones and heap snapshots.
+func TestSetFlagsFromString(t *testing.T) { nodetest.CheckProcess(t, "testdata/setflags.js", false) }

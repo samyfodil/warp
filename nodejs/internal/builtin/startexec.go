@@ -29,13 +29,13 @@ func StartExecution(r *js.Runtime) error {
 	case first == "inspect":
 		return notPorted("inspect")
 	case on("--help"):
-		return notPorted("print_help")
+		return PrintHelp(r)
 	case on("--prof-process"):
 		return notPorted("prof_process")
 	case on("[has_eval_string]") && !on("--interactive"):
 		return EvalString(r)
 	case on("--check"):
-		return notPorted("check_syntax")
+		return CheckSyntax(r)
 	case on("--test"):
 		return notPorted("test_runner")
 	case on("--watch"):

@@ -29,6 +29,7 @@ func (t *thread) run() {
 func (t *thread) engineOptions() []js.Option {
 	opts := append([]js.Option{js.WithHost(t.host), process.WithInvocation(t.inv), builtin.WithOptions(t.options),
 		js.WithData(infoKey{}, t)}, t.engine...)
+	opts = append(opts, builtin.EngineOptions(t.options)...)
 	if old := t.limits[kMaxOldGenerationSizeMb]; old > 0 {
 		opts = append(opts, js.WithMemoryLimit(int(old*mb)))
 	}

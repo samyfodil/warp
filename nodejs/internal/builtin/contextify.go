@@ -222,7 +222,7 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			}
 			if call.Argument(5).ToBoolean() {
 				// The function's code cache: its body compiled ahead of time, as LoadProgram reads one.
-				p, err := js.CompileFunctionProgram(filename, code, params)
+				p, err := r.CompileFunctionProgram(filename, code, params)
 				if err != nil {
 					return js.Value{}, err
 				}
@@ -314,7 +314,7 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			}
 		}
 		if s.prog == nil {
-			p, err := js.Compile(filename, code)
+			p, err := r.Compile(filename, code)
 			if err != nil {
 				return js.Value{}, compileFailed(r, err, int(lineOff), int(colOff), true)
 			}

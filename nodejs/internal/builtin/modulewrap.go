@@ -312,7 +312,7 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 			if w.synthetic {
 				return buffer.WrapBytes(r, nil)
 			}
-			p, err := js.CompileModule(w.m.URL(), w.src)
+			p, err := r.CompileModule(w.m.URL(), w.src)
 			if err != nil {
 				return js.Value{}, err
 			}

@@ -79,8 +79,8 @@ type Options struct {
 	ExecArgv []string
 	// EngineArgs are the options node hands V8: V8's own, and the ones node does not know.
 	EngineArgs []string
-	// engine is the values V8 took of its flags, by name.
-	engine map[string]any
+	// engine is V8's flags, the process's.
+	engine *engineFlags
 }
 
 // NewOptions are the options of a command line that gives none.
@@ -89,13 +89,14 @@ func NewOptions() (*Options, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Options{values: maps.Clone(table.Values.m)}, nil
+	return &Options{values: maps.Clone(table.Values.m), engine: newEngineFlags()}, nil
 }
 
-// Clone is a copy of o: a Worker's options start as its parent's.
+// Clone is a copy of o: a Worker's options start as its parent's. V8's flags it shares, as the
+// threads of a process do.
 func (o *Options) Clone() *Options {
 	c := &Options{values: maps.Clone(o.values), ExecArgv: slices.Clone(o.ExecArgv), EngineArgs: slices.Clone(o.EngineArgs),
-		engine: maps.Clone(o.engine)}
+		engine: o.engine}
 	for k, v := range c.values {
 		if list, ok := v.([]string); ok {
 			c.values[k] = slices.Clone(list)
@@ -565,11 +566,11 @@ func (c *CommandLine) processGlobalArgs(args []string, env bool) []string {
 		slices.Contains(engineArgs, "--abort_on_uncaught_exception") {
 		o.values["--abort-on-uncaught-exception"] = true
 	}
-	values, messages, left := parseEngineFlags(engineArgs)
+	values, messages, left := parseEngineFlags(engineArgs, true)
 	if o.engine == nil {
-		o.engine = map[string]any{}
+		o.engine = newEngineFlags()
 	}
-	maps.Copy(o.engine, values)
+	o.engine.start(values)
 	c.Messages = append(c.Messages, messages...)
 	for _, arg := range left {
 		c.Errors = append(c.Errors, "bad option: "+arg)
@@ -582,7 +583,12 @@ func (c *CommandLine) processGlobalArgs(args []string, env bool) []string {
 
 // EngineFlag is the value a V8 flag (its name without dashes) was given, nil for one not given: a
 // bool, a float64 for a number, or a string.
-func (o *Options) EngineFlag(name string) any { return o.engine[name] }
+func (o *Options) EngineFlag(name string) any {
+	if o == nil {
+		return nil
+	}
+	return o.engine.get(name)
+}
 
 // SplitNodeOptions is ParseNodeOptionsEnvVar: NODE_OPTIONS' arguments, split at spaces outside
 // double quotes, a backslash in quotes escaping the character after it.
@@ -967,7 +973,7 @@ func WorkerOptions(parent *Options, parentEnv, env func(string) (string, bool), 
 	if err != nil {
 		return parent.Clone(), nil, nil, []string{err.Error()}
 	}
-	o.engine = maps.Clone(parent.engine)
+	o.engine = parent.engine
 	keepProcess := func(from *Options) {
 		for k := range perProcessOptions {
 			if v, ok := from.values[k]; ok {

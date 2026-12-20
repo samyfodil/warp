@@ -681,7 +681,7 @@ func runArchive(path string, args []string, memMiB int, opts []js.Option) (int, 
 	host.FS = hostos.Mount(host.FS, abs, files.SourceFS())
 	main := filepath.Join(abs, filepath.FromSlash(m.Entry))
 	reg := require.NewRegistry(require.WithCompiled(files, m.Sealed))
-	opts = append(opts, nodeEngine(memMiB, &host)...)
+	opts = append(opts, nodeEngine(memMiB, &host, nil)...)
 	opts = append(opts, nodeInvocation(main, exe, args))
 	loop, err := eventloop.NewEventLoop(eventloop.WithEngineOptions(opts...), eventloop.WithRegistry(reg))
 	if err != nil {
