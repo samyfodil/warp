@@ -3,6 +3,8 @@ package worker_test
 import (
 	"testing"
 
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
 	_ "github.com/samyfodil/warp/nodejs/node"
 )
@@ -32,3 +34,16 @@ func TestExitOrder(t *testing.T) { nodetest.Check(t, "testdata/exitorder.js", ni
 // worker_threads channel, terminate's deprecated callback, a stopped worker's getHeapSnapshot,
 // process.chdir's wrapper and the constructor's errors; the module's shapes.
 func TestFrames(t *testing.T) { nodetest.Check(t, "testdata/frames.js", nil) }
+
+// internal/error_serdes: each encoding serializeError picks, the properties it keeps, what it does
+// when a step throws, the frames a getter it calls sees, and deserializeError's values; against
+// node with --expose-internals.
+func TestErrorSerdes(t *testing.T) {
+	nodetest.Check(t, "testdata/error_serdes.js", func(r *js.Runtime) error {
+		m, err := builtin.Require(r, "internal/error_serdes")
+		if err != nil {
+			return err
+		}
+		return r.Set("errorSerdesModule", m)
+	})
+}

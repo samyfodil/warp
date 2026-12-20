@@ -648,6 +648,15 @@ of Next and the plain server on .12, 3 rounds)
   (node runs per-context scripts with their own parameters, so no require loads one). Deviation: a
   failed assignment to a constant names the class by its source text in V8's message; a class made in
   Go has none.
+  (ac) internal/error_serdes (12-19): serializeError's five encodings, each step in its try as
+  node's (an Error whose chain has one of the seven constructors, then a custom inspection, then
+  v8.serialize, then util.inspect), GetConstructors, GetName and TryGetAllProperties up the chain
+  with forEach's arrow over the real ArrayPrototypeForEach, so a getter or a proxy trap sees node's
+  frames ("at node:internal/error_serdes:58:20 | at Array.forEach (<anonymous>) |
+  at TryGetAllProperties (...:54:3)"); and deserializeError, its custom-inspected object's arrow
+  named by its key. v8's serialize and deserialize, util's inspect and assert are read on first
+  use, as node's ??= does. Fixture error_serdes (node-recorded with --expose-internals) checks
+  the bytes, the rebuilt values, the traps' order and frames, and deserializeError's failures.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
