@@ -119,6 +119,21 @@ func (vm *VM) setDataAccessorAttrs(objRef, keyRef, acc, flags uint32, writable b
 	return vm.defineAccessor(objRef, keyRef, get, set, flags&(value.PropEnumerable|value.PropConfigurable))
 }
 
+// dataAccessorWritable reports whether the own property keyRef of objRef is a lazy or native data
+// property (ok), and its [[Writable]]: what V8 reads off an AccessorInfo's attributes, without
+// computing its value as its descriptor would.
+func (vm *VM) dataAccessorWritable(objRef, keyRef uint32) (writable, ok bool) {
+	eCell, eOff, flags, found := vm.ownEntry(objRef, keyRef)
+	if !found || flags&value.PropAccessor == 0 {
+		return false, false
+	}
+	acc := vm.entryPayload(eCell, eOff)
+	if !vm.isLazyDataGetter(vm.accessorGetter(acc)) {
+		return false, false
+	}
+	return vm.dataAccessorFlags(acc, flags)&value.PropWritable != 0, true
+}
+
 // nativeDataAccessor reports whether the own entry of flags at (eCell, eOff) is a native data
 // property's, returning its accessor cell.
 func (vm *VM) nativeDataAccessor(eCell uint32, eOff int, flags uint32) (uint32, bool) {

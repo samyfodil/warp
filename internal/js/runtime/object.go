@@ -2216,6 +2216,12 @@ func (vm *VM) setFailure(receiver, start value.Value, keyRef uint32) error {
 				return vm.readOnlyError(receiver, vm.lengthKeyRef())
 			}
 		}
+		if writable, ok := vm.dataAccessorWritable(ref, keyRef); ok {
+			if !writable {
+				return vm.readOnlyError(receiver, keyRef)
+			}
+			break
+		}
 		desc, err := vm.targetOwnDescriptor(ref, keyRef)
 		if err != nil {
 			return err
@@ -2238,6 +2244,9 @@ func (vm *VM) setFailure(receiver, start value.Value, keyRef uint32) error {
 	case !receiver.IsObjectLike():
 		return vm.typeErr("Cannot create property '" + name + "' on " + vm.typeName(receiver) + " '" + vm.NoSideEffectsToString(receiver) + "'")
 	case start.Ref() != receiver.Ref():
+		if _, ok := vm.dataAccessorWritable(receiver.Ref(), keyRef); ok {
+			return vm.readOnlyError(receiver, keyRef)
+		}
 		if desc, err := vm.targetOwnDescriptor(receiver.Ref(), keyRef); err != nil || desc != value.Undefined {
 			if err != nil {
 				return err
