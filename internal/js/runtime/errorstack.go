@@ -456,6 +456,8 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 			if !ok { // the segment's Go-entered root, under the builtin that entered it
 				act, at, found := vm.enteringBuiltin(frame)
 				switch {
+				case !found && vm.drainedFinally(t.fnObj):
+					return vm.emitBuiltin(hostAct{cell: vm.objInternal(vm.boundHosts[bhFinallyThunk].Ref()), this: value.Undefined}, emit)
 				case !found:
 					return true
 				case at < 0:

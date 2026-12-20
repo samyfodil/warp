@@ -209,6 +209,9 @@ const (
 	hostTraitRejectCapability
 	hostTraitAggElement
 	hostTraitAnyElement
+	// Promise.prototype.finally's thenFinally and catchFinally, whose frame a stack trace shows
+	// (anonFrameBuiltin).
+	hostTraitFinallyThunk
 )
 
 // builtinTraits is the trait of each builtin that has one, by its code pointer: a host function's
@@ -229,6 +232,7 @@ func init() {
 		{setPrototypeAddFn, hostTraitSetAdd}, {hostPromiseResolveStatic, hostTraitPromiseResolve},
 		{hostResolveCapability, hostTraitResolveCapability}, {hostRejectCapability, hostTraitRejectCapability},
 		{hostAggElement, hostTraitAggElement}, {hostAnyElement, hostTraitAnyElement},
+		{hostFinallyThunk, hostTraitFinallyThunk},
 	} {
 		builtinTraits[reflect.ValueOf(t.fn).Pointer()] = t.trait
 	}

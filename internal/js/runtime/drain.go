@@ -152,8 +152,8 @@ func (vm *VM) finishDrained(react uint32, st *jitcore.DrainState, exited bool) e
 	res := value.FromPair(st.Result)
 	rid := vm.realmID
 	// The job's handler is a finally thunk whose onFinally machine code entered: res is onFinally's.
+	// A stack trace finds it (drainedFinally) until onFinally has returned.
 	finally := st.Finally != 0
-	st.Finally = 0
 	if exited {
 		f := mem.Ref(uint32(st.Entry))
 		target := int(st.Entry >> 32)
@@ -165,6 +165,7 @@ func (vm *VM) finishDrained(react uint32, st *jitcore.DrainState, exited bool) e
 		}
 		var err error
 		res, err = vm.driveNativeResume(f, target, hbase, st.Code)
+		st.Finally = 0
 		vm.mem.PopFrame(f)
 		vm.setHandlerSP(hbase)
 		if vm.curMid != savedMid {
@@ -183,9 +184,12 @@ func (vm *VM) finishDrained(react uint32, st *jitcore.DrainState, exited bool) e
 			}
 			return err
 		}
-	} else if vm.mem.ReadUint8(mem.HdrRealmID) != rid {
-		vm.adoptKernelRealm()
-		vm.adoptRealmAt(rid)
+	} else {
+		st.Finally = 0
+		if vm.mem.ReadUint8(mem.HdrRealmID) != rid {
+			vm.adoptKernelRealm()
+			vm.adoptRealmAt(rid)
+		}
 	}
 	if callable {
 		return nil

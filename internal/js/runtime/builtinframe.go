@@ -103,21 +103,49 @@ func (vm *VM) builtinRun(at int) (lo int) {
 	return lo
 }
 
-// emitBuiltin emits the frame of builtin call act, unless its function has no name and is no promise
-// resolving function: an internal closure (a bound compare or format function), which V8 makes
-// without the native flag a builtin frame needs. A promise's resolve and reject functions are
-// builtins of V8's own, shown nameless: "at <anonymous>", or "at Object.res (<anonymous>)" called
-// as a method.
+// emitBuiltin emits the frame of builtin call act, unless its function has no name and V8 shows no
+// frame for it (anonFrameBuiltin).
 func (vm *VM) emitBuiltin(act hostAct, emit func(traceFrame) bool) bool {
 	f := vm.builtinTraceFrame(act)
-	if !f.fnObj.IsFunction() {
-		return true
-	}
-	resolving := vm.readU32(act.cell, value.FuncFlagsOff)&(value.FuncFlagPromiseResolve|value.FuncFlagPromiseReject) != 0
-	if !resolving && vm.functionName(f.fnObj.Ref()) == "" {
+	if !f.fnObj.IsFunction() || vm.functionName(f.fnObj.Ref()) == "" && !vm.anonFrameBuiltin(act.cell) {
 		return true
 	}
 	return emit(f)
+}
+
+// anonFrameBuiltin reports whether the builtin of function cell cell, which has no name, has a frame:
+// a promise's resolve and reject functions and Promise.prototype.finally's thenFinally and
+// catchFinally are builtins of V8's own, shown nameless ("at <anonymous>", or "at Object.res
+// (<anonymous>)" called as a method). Other internal closures (Intl's bound compare and format
+// functions) V8 makes without the native flag a builtin frame needs.
+func (vm *VM) anonFrameBuiltin(cell uint32) bool {
+	id := vm.readU32(cell, value.FuncTargetOff)
+	if id >= uint32(len(vm.hostTraits)) {
+		return false
+	}
+	switch vm.hostTraits[id] {
+	case hostTraitResolveCapability, hostTraitRejectCapability, hostTraitFinallyThunk:
+		return true
+	}
+	return false
+}
+
+// drainedFinally reports whether fn is the onFinally a native drain entered for a thenFinally or
+// catchFinally (jitcore.DrainState.Finally): the root frame of a run of JS frames whose function it is
+// shows that thunk's frame under it.
+func (vm *VM) drainedFinally(fn value.Value) bool {
+	if !fn.IsFunction() {
+		return false
+	}
+	for _, st := range vm.drainStates[:vm.drainDepth] {
+		if st.Finally == 0 {
+			continue
+		}
+		if on := vm.elemAt(uint32(st.Finally), 0); on.IsFunction() && on.Ref() == fn.Ref() {
+			return true
+		}
+	}
+	return false
 }
 
 // enteringBuiltin reports the builtin call whose entry into JS ran root frame, if one did: at is its

@@ -161,6 +161,28 @@ func TestErrorStackTrace(t *testing.T) {
 	}
 }
 
+// Promise.prototype.finally's thenFinally and catchFinally show a nameless frame under onFinally, as
+// V8's do: Go's thunk on the bytecode tier, the onFinally the machine-code drain entered on the native
+// one.
+func TestErrorStackTraceFinally(t *testing.T) {
+	src := "var r = [];\nPromise.resolve(1).finally(function onF() { r.push(new Error(\"f\").stack) });\n" +
+		"Promise.reject(1).finally(function onR() { r.push(new Error(\"r\").stack) }).catch(function () {});\n"
+	want := "Error: f\n    at onF (test.js:2:52)\n    at <anonymous>|Error: r\n    at onR (test.js:3:51)\n    at <anonymous>"
+	for _, tr := range stackTiers {
+		_, v := runStackProg(t, src, tr.opts...)
+		if err := v.RunJobs(); err != nil {
+			t.Fatal(err)
+		}
+		got, err := v.EvalScript("r.join('|')")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s := v.strContentBE(got.Ref()); s != want {
+			t.Errorf("[%s]:\n got %q\nwant %q", tr.name, s, want)
+		}
+	}
+}
+
 // TestErrorStackTraceNativeFrames checks the native rows really exercised native frames: the entry
 // ran as machine code and the function the error was created in lowered.
 func TestErrorStackTraceNativeFrames(t *testing.T) {
