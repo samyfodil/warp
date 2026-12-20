@@ -121,6 +121,8 @@ var hostClosureCaptures = map[string]string{
 	"js/runtime.go:localHostFunc:kind":                   "the body kind, scoped or lent (Go)",
 	"js/raw.go:rawHostFunc:r":                            "the *Runtime (Go)",
 	"js/raw.go:rawHostFunc:fn":                           "the embedder's RawFunc: js.Values it captures hold pins, which root them",
+
+	"runtime/intl_numberformat.go:intlSupportedLocalesOf:svc": "the Intl service whose locales it reads, a bit set",
 }
 
 // scalarCaptureTypes are the declared types a capture can have without being a cell ref.
