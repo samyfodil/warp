@@ -871,6 +871,9 @@ func hostObjectFreeze(vm *VM, _ value.Value, args []value.Value) (value.Value, e
 		vm.writeU32(cellRef, eOff+value.PropFlagsOff, f)
 		return true
 	})
+	if err := vm.freezeDataAccessors(o.Ref()); err != nil {
+		return value.Undefined, err
+	}
 	if o.Ref() == vm.globalObj {
 		// Freeze writes flags RAW (above), bypassing defineOwnProp's repurpose hook: every global
 		// just lost its writable bit, so the cached free-global WRITE fast path must die.

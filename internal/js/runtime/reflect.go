@@ -491,6 +491,9 @@ func (vm *VM) defineOwnDesc(objRef, keyRef uint32, name string, d descFields) (b
 	if err := vm.deferredTouch(objRef, keyRef); err != nil {
 		return false, err
 	}
+	if handled, ok, err := vm.defineDataAccessorAttrs(objRef, keyRef, d); handled {
+		return ok, err
+	}
 	if err := vm.realizeDataAccessor(objRef, keyRef); err != nil {
 		return false, err
 	}

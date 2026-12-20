@@ -1399,6 +1399,9 @@ func (vm *VM) freezeObjectRef(ref uint32) error {
 		vm.writeU32(cellRef, eOff+value.PropFlagsOff, f)
 		return true
 	})
+	if err := vm.freezeDataAccessors(ref); err != nil {
+		return err
+	}
 	if elems := vm.arrayElements(ref); elems != 0 {
 		return vm.arraySetIntegrity(elems, true)
 	}

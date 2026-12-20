@@ -501,7 +501,7 @@ func (vm *VM) targetOwnDescriptor(objRef, keyRef uint32) (value.Value, error) {
 				return value.Undefined, err
 			}
 			if _, _, now, found := vm.ownEntry(objRef, keyRef); found && now&value.PropAccessor != 0 { // native
-				return vm.makeDescriptor(v, flags&(value.PropEnumerable|value.PropConfigurable)|value.PropWritable)
+				return vm.makeDescriptor(v, vm.dataAccessorFlags(acc, flags))
 			}
 			return vm.targetOwnDescriptor(objRef, keyRef)
 		}

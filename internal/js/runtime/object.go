@@ -826,7 +826,10 @@ func (vm *VM) setInherited(objRef, keyRef uint32, v value.Value) (bool, error) {
 				if flags&value.PropAccessor != 0 {
 					acc := vm.entryPayload(eCell, eOff)
 					if vm.isLazyDataGetter(vm.accessorGetter(acc)) {
-						break // an inherited lazy data property is a writable data property: shadow it
+						if !vm.accessorSetter(acc).IsFunction() {
+							return false, nil // an inherited read-only one blocks the write
+						}
+						break // an inherited writable lazy data property: shadow it
 					}
 					return vm.invokeSetterResult(acc, value.NewObject(objRef), v)
 				}
@@ -898,7 +901,10 @@ func (vm *VM) setWithReceiver(target value.Value, keyRef uint32, v, receiver val
 		if flags&value.PropAccessor != 0 {
 			acc := vm.entryPayload(eCell, eOff)
 			if !(receiver.IsObjectLike() && receiver.Ref() == cur) && vm.isLazyDataGetter(vm.accessorGetter(acc)) {
-				break // a lazy data property is a writable data property: the write lands on the Receiver
+				if !vm.accessorSetter(acc).IsFunction() {
+					return false, nil // a read-only lazy data property blocks the write
+				}
+				break // a writable lazy data property: the write lands on the Receiver
 			}
 			return vm.invokeSetterResult(acc, receiver, v) // setter this = Receiver
 		}
