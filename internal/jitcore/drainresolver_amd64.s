@@ -71,7 +71,12 @@ args:
 	CMPQ const_hkBody(DI), $const_hkKindBool
 	JNE  gobail
 	CMPQ const_hkBody+8(DI), $0
-	JNE  taken
+	JEQ  unresolved
+	// Called after its promise was resolved: a promise reject callback hears of that in Go.
+	CMPB const_hkRejectCallback(SI), $0
+	JNE  gobail
+	JMP  taken
+unresolved:
 	CMPL const_hkPromState(R9), $0
 	JNE  flip
 	CMPL BX, $const_hkPromFulfilled

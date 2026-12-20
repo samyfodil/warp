@@ -1057,6 +1057,9 @@ const (
 	hkPromiseProto = mem.HdrPromiseProto
 	hkJobTail      = mem.HdrJobTail
 	hkMaxDense     = value.MaxDenseElems
+	// hkRejectCallback is the VM's promise reject callback byte: a resolving function called after its
+	// promise was resolved is left to Go while it is set.
+	hkRejectCallback = mem.HdrRejectCallback
 	// hkSpreadMax bounds the elements a spread copies in machine code, which has no poll.
 	hkSpreadMax = 1 << 16
 	// The Set protocol's words (value.ForOfSetProtoID..): %Set.prototype% and %SetIteratorPrototype%; a

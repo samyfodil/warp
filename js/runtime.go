@@ -1637,8 +1637,8 @@ func (r *Runtime) SetPromiseHooks(init, before, after, resolve Value) error {
 	return nil
 }
 
-// PromiseHookErrors returns what the promise hooks threw since the last call, each as the error a
-// call into JS returns (an *Exception for a throw).
+// PromiseHookErrors returns what the promise hooks and the promise reject callback threw since the
+// last call, each as the error a call into JS returns (an *Exception for a throw).
 func (r *Runtime) PromiseHookErrors() []error {
 	errs := r.vm.TakePromiseHookErrors()
 	for i, err := range errs {
@@ -1714,42 +1714,48 @@ func (r *Runtime) drainJobs() (err error) {
 	return r.convertErr(err)
 }
 
-// PromiseRejection is one report of the ECMAScript HostPromiseRejectionTracker: a promise rejected
-// while it had no handler (Handled false), or a handler attached to such a promise later (Handled
-// true). Reason is the rejection reason.
-type PromiseRejection struct {
-	Promise, Reason Value
-	Handled         bool
-}
+// PromiseRejectEvent is what a promise reject callback is told of, V8's v8::PromiseRejectEvent.
+type PromiseRejectEvent int
 
-// TrackPromiseRejections starts recording HostPromiseRejectionTracker reports for
-// PromiseRejections. Node's 'unhandledRejection' and 'rejectionHandled' are built on them.
-func (r *Runtime) TrackPromiseRejections() { r.vm.TrackRejections(true) }
+const (
+	// PromiseRejectWithNoHandler: a promise rejected while it had no handler (the ECMAScript
+	// HostPromiseRejectionTracker's "reject"); the value is the reason.
+	PromiseRejectWithNoHandler PromiseRejectEvent = jsruntime.PromiseRejectWithNoHandler
+	// PromiseHandlerAddedAfterReject: a handler attached to such a promise later ("handle"); the
+	// value is undefined.
+	PromiseHandlerAddedAfterReject PromiseRejectEvent = jsruntime.PromiseHandlerAddedAfterReject
+	// PromiseRejectAfterResolved: a promise's reject function called after it was resolved; the value
+	// is the reason.
+	PromiseRejectAfterResolved PromiseRejectEvent = jsruntime.PromiseRejectAfterResolved
+	// PromiseResolveAfterResolved: its resolve function called after it was resolved; the value is
+	// the resolution.
+	PromiseResolveAfterResolved PromiseRejectEvent = jsruntime.PromiseResolveAfterResolved
+)
 
-// PromiseRejections returns the reports recorded since the last call, oldest first. On an error
-// (ErrOutOfMemory) the reports stay recorded for the next call.
-func (r *Runtime) PromiseRejections() ([]PromiseRejection, error) {
+// SetPromiseRejectCallback installs fn (nil: none) as the promise reject callback, V8's
+// Isolate::SetPromiseRejectCallback: fn is called with the event, the promise and the value at once,
+// from inside the operation that reports it (a reject, a then, an await, a resolving function's call),
+// as the stack of that operation's caller stands. No collection runs while it does. The promise, the
+// value and every Value fn makes are local to the call, as a scoped host function's are: fn Keeps
+// what it holds after it returns. What it throws is kept for PromiseHookErrors. Node's
+// 'unhandledRejection', 'rejectionHandled' and 'multipleResolves' are built on it.
+func (r *Runtime) SetPromiseRejectCallback(fn func(event PromiseRejectEvent, promise, v Value) error) error {
 	if r.faultErr != nil {
-		return nil, r.faultErr
+		return r.faultErr
 	}
-	recs := r.vm.Rejections()
-	if len(recs) == 0 {
-		return nil, nil
+	if fn == nil {
+		r.vm.SetPromiseRejectCallback(value.Undefined)
+		return nil
 	}
-	out := make([]PromiseRejection, len(recs))
-	for i, rec := range recs { // wrapped while the VM's record still roots them
-		p, err := r.wrap(rec.Promise)
-		if err != nil {
-			return nil, err
-		}
-		reason, err := r.wrap(r.vm.PromiseResult(rec.Promise))
-		if err != nil {
-			return nil, err
-		}
-		out[i] = PromiseRejection{Promise: p, Reason: reason, Handled: rec.Handled}
+	cb, err := r.NewScopedFunction("", func(c FunctionCall) (Value, error) {
+		event, _ := c.Argument(0).ToNumber()
+		return Value{}, fn(PromiseRejectEvent(event), c.Argument(1), c.Argument(2))
+	})
+	if err != nil {
+		return err
 	}
-	r.vm.ClearRejections()
-	return out, nil
+	r.vm.SetPromiseRejectCallback(r.own(cb))
+	return nil
 }
 
 // Call calls fn with the given this and arguments.

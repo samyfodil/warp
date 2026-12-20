@@ -275,6 +275,7 @@ func (vm *VM) markRootSet() {
 	for _, fn := range vm.promiseHooks {
 		vm.markReachable(fn)
 	}
+	vm.markReachable(vm.rejectCallback)
 	for fn := range vm.callFrames {
 		vm.markObjRef(fn)
 	}
@@ -312,10 +313,6 @@ func (vm *VM) markRootSet() {
 	// still going to resolve.
 	for _, w := range vm.asyncWaits {
 		vm.markReachable(vm.promiseObj(w.promCell))
-	}
-	// Rejection-tracker records the host has not taken yet (TrackRejections).
-	for _, rr := range vm.rejectionLog {
-		vm.markReachable(vm.promiseObj(rr.promCell))
 	}
 	// Generator/async frames currently being DRIVEN (heap TagFrames, not on the stack) — EVERY level
 	// of the nest, not just the innermost: curGen is only the top of this stack, and the outer levels

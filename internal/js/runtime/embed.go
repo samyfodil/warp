@@ -53,7 +53,8 @@ func (vm *VM) SetPromiseHooks(init, before, after, resolve value.Value) {
 	vm.dropRealmPromiseProtos()
 }
 
-// TakePromiseHookErrors returns what the promise hooks threw since the last call.
+// TakePromiseHookErrors returns what the promise hooks and the promise reject callback threw since
+// the last call.
 func (vm *VM) TakePromiseHookErrors() []error {
 	errs := vm.promiseHookErr
 	vm.promiseHookErr = nil
@@ -196,37 +197,45 @@ func hostContinuationSet(vm *VM, _ value.Value, args []value.Value) (value.Value
 	return value.Undefined, nil
 }
 
-// Rejection is one HostPromiseRejectionTracker(promise, operation) call: Handled false is
-// "reject" (a promise rejected with no handler), true is "handle" (a handler attached to such a
-// promise afterwards).
-type Rejection struct {
-	Promise value.Value
-	Handled bool
+// The events a promise reject callback is told of, V8's v8::PromiseRejectEvent.
+const (
+	// PromiseRejectWithNoHandler: HostPromiseRejectionTracker(promise, "reject"); the value is the
+	// reason.
+	PromiseRejectWithNoHandler = iota
+	// PromiseHandlerAddedAfterReject: HostPromiseRejectionTracker(promise, "handle"); the value is
+	// undefined.
+	PromiseHandlerAddedAfterReject
+	// PromiseRejectAfterResolved: a promise's reject function called once it was resolved; the value
+	// is the reason.
+	PromiseRejectAfterResolved
+	// PromiseResolveAfterResolved: its resolve function called once it was resolved; the value is the
+	// resolution.
+	PromiseResolveAfterResolved
+)
+
+// SetPromiseRejectCallback installs fn (a non-function: none), the embedder's promise reject
+// callback (V8's Isolate::SetPromiseRejectCallback): fn(event, promise, value) is called at once,
+// from inside the operation that reports it, with no collection while it runs. What it throws is
+// kept with the promise hooks' (TakePromiseHookErrors).
+func (vm *VM) SetPromiseRejectCallback(fn value.Value) {
+	vm.rejectCallback = fn
+	var on uint8
+	if fn.IsFunction() {
+		on = 1
+	}
+	vm.mem.WriteUint8(mem.HdrRejectCallback, on)
 }
 
-// TrackRejections turns the HostPromiseRejectionTracker record on or off. While it is on, every
-// tracker call is recorded in order for TakeRejections; the VM itself does nothing else with them.
-func (vm *VM) TrackRejections(on bool) {
-	vm.trackRejections = on
-	if !on {
-		vm.rejectionLog = nil
+// reportReject calls the promise reject callback with event, promise and v. The collection is held
+// for it: the operation reporting it may hold cells no root reaches yet.
+func (vm *VM) reportReject(event int, promise, v value.Value) {
+	vm.gcHold++
+	_, err := vm.Call(vm.rejectCallback, value.Undefined, []value.Value{value.Number(float64(event)), promise, v})
+	vm.gcHold--
+	if err != nil {
+		vm.promiseHookErr = append(vm.promiseHookErr, err)
 	}
 }
-
-// Rejections returns the tracker calls recorded since the last ClearRejections, oldest first. The
-// record keeps their promises alive until it is cleared, so a host wraps them before clearing. A host
-// delivers them at its own checkpoints, which is equivalent to hearing each one synchronously as long
-// as its handler only does bookkeeping until then (Node's does).
-func (vm *VM) Rejections() []Rejection {
-	out := make([]Rejection, len(vm.rejectionLog))
-	for i, rr := range vm.rejectionLog {
-		out[i] = Rejection{Promise: vm.promiseObj(rr.promCell), Handled: rr.handled}
-	}
-	return out
-}
-
-// ClearRejections empties the tracker record.
-func (vm *VM) ClearRejections() { vm.rejectionLog = vm.rejectionLog[:0] }
 
 // PromiseResult returns a settled promise's fulfillment value or rejection reason (undefined while
 // it is pending, or for a value that is not a promise).

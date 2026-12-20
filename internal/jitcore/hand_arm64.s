@@ -14289,7 +14289,12 @@ args:
 	LDP  32(R3), (R11, R12)
 value:
 	MOVD const_hkBody+8(R14), R7
-	CBNZ R7, answer
+	CBZ  R7, unresolved
+	// Called after its promise was resolved: a promise reject callback hears of that in Go.
+	MOVBU const_hkRejectCallback(R1), R7
+	CBNZW R7, handoff
+	B    answer
+unresolved:
 	MOVWU const_hkPromState(R5), R7
 	CBNZW R7, flip
 	CMP  $const_hkPromFulfilled, R15

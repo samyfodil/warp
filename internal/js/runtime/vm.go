@@ -334,10 +334,8 @@ type VM struct {
 	// jobErrorHandler gets what a callable job (QueueJob) throws; nil lets it end the job run.
 	jobErrorHandler func(value.Value) error
 
-	// trackRejections turns on the HostPromiseRejectionTracker record (TrackRejections): unhandled
-	// rejections and late handlers append to rejectionLog in order for TakeRejections. The log is a GC root.
-	trackRejections bool
-	rejectionLog    []rejectionRecord
+	// rejectCallback is the embedder's promise reject callback (SetPromiseRejectCallback), a GC root.
+	rejectCallback value.Value
 
 	// cannotBlock is the agent's [[CanBlock]], inverted so the zero VM is suspendable. Set by
 	// WithCannotBlock; Atomics.wait throws a TypeError on such an agent.

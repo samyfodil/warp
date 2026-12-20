@@ -3,7 +3,6 @@
 package runtime
 
 import (
-	"strconv"
 	"strings"
 	"testing"
 
@@ -36,7 +35,10 @@ func runThen(t *testing.T, src string, native, track, hooks bool) string {
 			t.Fatal(err)
 		}
 	}
-	v.TrackRejections(track)
+	recs := &[]string{}
+	if track {
+		recs = recordRejects(t, v)
+	}
 	if _, err := v.Run(); err != nil {
 		return "THROW: " + err.Error()
 	}
@@ -63,9 +65,8 @@ func runThen(t *testing.T, src string, native, track, hooks bool) string {
 	if hooks {
 		out += " inits " + v.ToString(global("inits"))
 	}
-	for _, r := range v.Rejections() {
-		reason := v.readCellValue(v.promiseCellOf(r.Promise), value.PromResultOff)
-		out += " rej(" + v.ToString(reason) + "," + strconv.FormatBool(r.Handled) + ")"
+	for _, r := range *recs {
+		out += " " + r
 	}
 	return out
 }

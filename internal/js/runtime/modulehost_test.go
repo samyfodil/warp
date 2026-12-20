@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"path"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -11,6 +12,27 @@ import (
 	"github.com/samyfodil/warp/internal/parser"
 	"github.com/samyfodil/warp/internal/value"
 )
+
+// recordRejects installs on v a promise reject callback that renders each of its calls as
+// "rej(reason,handled)" for the HostPromiseRejectionTracker's ("reject": false, "handle": true) into
+// the slice it returns.
+func recordRejects(t *testing.T, v *VM) *[]string {
+	t.Helper()
+	recs := &[]string{}
+	fn, err := v.DefineHostFunc(func(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
+		reason, handled := arg(args, 2), vm.toNumber(arg(args, 0)) == PromiseHandlerAddedAfterReject
+		if handled {
+			reason = vm.PromiseResult(arg(args, 1))
+		}
+		*recs = append(*recs, "rej("+vm.ToString(reason)+","+strconv.FormatBool(handled)+")")
+		return value.Undefined, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.SetPromiseRejectCallback(fn)
+	return recs
+}
 
 // hostVM is a VM whose import resolver serves files by absolute path, a specifier resolving against
 // the directory of its referrer; "throw-me" makes the resolver throw a value of its own.
@@ -118,7 +140,7 @@ func TestModuleHostEntries(t *testing.T) {
 
 	// A module whose static dependency cannot be loaded rejects its import(), and nothing else: the
 	// module's own evaluation promise is the engine's, no rejection for the host's tracker.
-	v.TrackRejections(true)
+	recs := recordRejects(t, v)
 	p, err = v.ImportModule("", "/app/lib/bad.mjs", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -127,12 +149,12 @@ func TestModuleHostEntries(t *testing.T) {
 	if _, st := settled(p); st != value.PromiseRejected {
 		t.Fatalf("bad import: state %d", st)
 	}
-	for _, r := range v.Rejections() {
-		if !r.Handled {
-			t.Fatalf("an unhandled rejection was reported: %s", v.toString(v.PromiseResult(r.Promise)))
+	for _, r := range *recs {
+		if !strings.HasSuffix(r, ",true)") {
+			t.Fatalf("an unhandled rejection was reported: %s", r)
 		}
 	}
-	v.TrackRejections(false)
+	v.SetPromiseRejectCallback(value.Undefined)
 	if st := v.ModuleStateOf("/app/lib/bad.mjs"); st != ModuleErrored {
 		t.Fatalf("bad state %d", st)
 	}

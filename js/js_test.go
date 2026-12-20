@@ -247,13 +247,34 @@ func TestManualJobs(t *testing.T) {
 	}
 }
 
-// TrackPromiseRejections reports HostPromiseRejectionTracker's calls, in order: a rejection with no
-// handler, and a handler attached to such a promise later; nothing for a promise that had a handler
-// when it rejected (then, catch, Promise.all, adoption by another promise, await).
-func TestPromiseRejections(t *testing.T) {
+// rejectRecord is one call of a promise reject callback.
+type rejectRecord struct {
+	event      PromiseRejectEvent
+	promise, v Value
+}
+
+// recordRejects installs a promise reject callback that appends its calls to the slice it returns.
+func recordRejects(t *testing.T, r *Runtime) *[]rejectRecord {
+	t.Helper()
+	recs := &[]rejectRecord{}
+	if err := r.SetPromiseRejectCallback(func(event PromiseRejectEvent, promise, v Value) error {
+		*recs = append(*recs, rejectRecord{event, promise.Keep(), v.Keep()})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return recs
+}
+
+// The promise reject callback is called with HostPromiseRejectionTracker's calls, in order: a
+// rejection with no handler, and a handler attached to such a promise later; nothing for a promise
+// that had a handler when it rejected (then, catch, Promise.all, adoption by another promise, await).
+// A resolving function called after its promise was resolved is reported too; a combinator's
+// element function, already called, is not.
+func TestPromiseRejectCallback(t *testing.T) {
 	for _, opts := range [][]Option{{WithInterpreterOnly()}, nil} {
 		r := newRT(t, append(opts, WithManualJobs())...)
-		r.TrackPromiseRejections()
+		recs := recordRejects(t, r)
 		if _, err := r.RunString(`
 			const later = () => { let rej; const p = new Promise((_, r) => { rej = r; }); return [p, rej]; };
 			var p1 = Promise.reject(1);
@@ -270,12 +291,16 @@ func TestPromiseRejections(t *testing.T) {
 			t.Fatal(err)
 		}
 		var got []string
-		rejs, err := r.PromiseRejections()
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, rej := range rejs {
-			got = append(got, rej.Reason.String()+map[bool]string{true: "+", false: "-"}[rej.Handled])
+		for _, rec := range *recs {
+			reason := rec.v.String()
+			if rec.event == PromiseHandlerAddedAfterReject {
+				_, result, _, err := r.PromiseState(rec.promise)
+				if err != nil {
+					t.Fatal(err)
+				}
+				reason = result.String()
+			}
+			got = append(got, reason+map[PromiseRejectEvent]string{PromiseRejectWithNoHandler: "-", PromiseHandlerAddedAfterReject: "+"}[rec.event])
 		}
 		// p3 is handled by then() after it rejected: "reject" then "handle". p8 rejects before the
 		// PromiseResolveThenableJob that attaches its handler runs, so it reports "reject", and
@@ -283,19 +308,77 @@ func TestPromiseRejections(t *testing.T) {
 		if s := strings.Join(got, " "); s != "1- 3- 3+ 8- 7- 8+" {
 			t.Fatalf("reports %q", s)
 		}
+		*recs = nil
 		if _, err := r.RunString(`p1.catch(() => {})`); err != nil {
 			t.Fatal(err)
 		}
-		recs, err := r.PromiseRejections()
-		if err != nil {
+		if len(*recs) != 1 || (*recs)[0].event != PromiseHandlerAddedAfterReject || !(*recs)[0].promise.SameAs(r.tGet(t, "p1")) ||
+			!(*recs)[0].v.IsUndefined() {
+			t.Fatalf("late handler: %+v", *recs)
+		}
+		*recs = nil
+		if _, err := r.RunString(`
+			var r1; var q1 = new Promise((res, rej) => { res(1); res(2); rej(3); r1 = res; });
+			var q2 = new Promise((res, rej) => { rej(4); throw 5; }); q2.catch(() => {});
+			Promise.all([q1]); Promise.withResolvers().resolve(6);`); err != nil {
 			t.Fatal(err)
 		}
-		if len(recs) != 1 || !recs[0].Handled || !recs[0].Promise.SameAs(r.tGet(t, "p1")) {
-			t.Fatalf("late handler: %+v", recs)
+		got = got[:0]
+		for _, rec := range *recs {
+			got = append(got, fmt.Sprintf("%d %s", rec.event, rec.v.String()))
 		}
-		if recs, err := r.PromiseRejections(); err != nil || len(recs) != 0 {
-			t.Fatalf("reports not cleared: %+v", recs)
+		// q2's reject reports the rejection first: catch is attached only after the executor.
+		if s := strings.Join(got, " "); s != "3 2 2 3 0 4 2 5 1 undefined" {
+			t.Fatalf("after resolved: %q", s)
 		}
+		if err := r.SetPromiseRejectCallback(nil); err != nil {
+			t.Fatal(err)
+		}
+		*recs = nil
+		if _, err := r.RunString(`Promise.reject(9)`); err != nil || len(*recs) != 0 {
+			t.Fatalf("no callback: %v %+v", err, *recs)
+		}
+	}
+}
+
+// A promise reject callback's promise and value, and the Values it makes, are its call's locals:
+// thousands of reports leave no pin but the one Value it kept.
+func TestPromiseRejectCallbackLocals(t *testing.T) {
+	ZZStrictLocals = true
+	defer func() { ZZStrictLocals = false }()
+	r := newRT(t, WithManualJobs())
+	var kept Value
+	reports := 0
+	if err := r.SetPromiseRejectCallback(func(event PromiseRejectEvent, promise, v Value) error {
+		then, err := promise.Get("then")
+		if err != nil {
+			return err
+		}
+		if !then.IsFunction() {
+			return errors.New("no then")
+		}
+		if reports++; reports == 1 {
+			kept = v.Keep()
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	before := livePins(r)
+	if _, err := r.RunString(`for (let i = 0; i < 1000; i++) Promise.reject({ i }).catch(() => {}); 0`); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.RunJobs(); err != nil {
+		t.Fatal(err)
+	}
+	if reports != 2000 {
+		t.Fatalf("%d reports", reports)
+	}
+	if n := livePins(r) - before; n > 1 {
+		t.Errorf("%d pins after 2,000 reports that kept one Value", n)
+	}
+	if i, err := kept.Get("i"); err != nil || i.String() != "0" {
+		t.Errorf("kept reason's i = %v, %v", i, err)
 	}
 }
 

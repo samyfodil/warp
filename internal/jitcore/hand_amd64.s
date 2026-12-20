@@ -14412,7 +14412,12 @@ args:
 	MOVOU 32(DI)(R8*1), X0
 value:
 	CMPQ const_hkBody+8(SI)(R10*1), $0
-	JNE  answer
+	JEQ  unresolved
+	// Called after its promise was resolved: a promise reject callback hears of that in Go.
+	CMPB const_hkRejectCallback(SI), $0
+	JNE  handoff
+	JMP  answer
+unresolved:
 	CMPL const_hkPromState(SI)(R9*1), $0
 	JNE  flip
 	MOVQ X0, AX

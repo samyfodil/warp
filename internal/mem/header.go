@@ -126,6 +126,9 @@ const (
 	// HdrLegacyPow is 1 (u8) in the arena of a VM whose Math.pow is V8's own pow (fdlibm.LegacyPow,
 	// V8's --no-use-std-math-pow), 0 in one whose is the C library's.
 	HdrLegacyPow = 202
+	// HdrRejectCallback is 1 (u8) while the VM has a promise reject callback: native code then leaves
+	// a resolving function called after its promise was resolved to Go, which reports the call.
+	HdrRejectCallback = 203
 	// The running realm's %Promise.prototype% (u32, the other half of HdrRealmID's word) while the
 	// promise protector holds, so that native code may do Promise.prototype.then; 0 when it does not.
 	HdrPromiseProto = 204

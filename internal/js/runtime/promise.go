@@ -190,8 +190,8 @@ func (vm *VM) settle(promCell, state uint32, result value.Value) {
 		vm.resolveHook(promCell)
 	}
 	// RejectPromise step 7: a rejection with no handler is reported to the host (spec 27.2.1.7).
-	if state == value.PromiseRejected && vm.trackRejections && vm.mem.Cell(mem.Ref(promCell)).Aux&value.PromHandledAux == 0 {
-		vm.rejectionLog = append(vm.rejectionLog, rejectionRecord{promCell: promCell})
+	if state == value.PromiseRejected && vm.rejectCallback.IsFunction() && vm.mem.Cell(mem.Ref(promCell)).Aux&value.PromHandledAux == 0 {
+		vm.reportReject(PromiseRejectWithNoHandler, vm.promiseObj(promCell), result)
 	}
 	head := vm.readU32(promCell, value.PromReactHeadOff)
 	tail := vm.readU32(promCell, value.PromReactTailOff)
@@ -208,13 +208,6 @@ func (vm *VM) settle(promCell, state uint32, result value.Value) {
 	vm.setJobTail(tail)
 }
 
-// rejectionRecord is one HostPromiseRejectionTracker call: operation "reject" (handled false) or
-// "handle" (handled true) on the promise whose cell is promCell.
-type rejectionRecord struct {
-	promCell uint32
-	handled  bool
-}
-
 // markHandled sets promCell's [[PromiseIsHandled]] (PerformPromiseThen step 12), first reporting
 // "handle" to the host when the promise is already rejected with no handler (step 11.b). The flag
 // lives in the cell header's Aux bits, which no other reader of a TagPromise cell uses.
@@ -224,8 +217,8 @@ func (vm *VM) markHandled(promCell uint32) {
 		return
 	}
 	h.Aux |= value.PromHandledAux
-	if vm.trackRejections && vm.readU32(promCell, value.PromStateOff) == value.PromiseRejected {
-		vm.rejectionLog = append(vm.rejectionLog, rejectionRecord{promCell: promCell, handled: true})
+	if vm.rejectCallback.IsFunction() && vm.readU32(promCell, value.PromStateOff) == value.PromiseRejected {
+		vm.reportReject(PromiseHandlerAddedAfterReject, vm.promiseObj(promCell), value.Undefined)
 	}
 }
 
@@ -1249,9 +1242,10 @@ func hostPromiseCtor(vm *VM, this value.Value, args []value.Value) (value.Value,
 
 // hostResolveCapability / hostRejectCapability are the bound capability functions: bound args are
 // (promise, alreadyResolved) and the call arg (args[2]) is the value/reason. The shared
-// alreadyResolved guard makes the first call of either win.
+// alreadyResolved guard makes the first call of either win; a later one is only reported.
 func hostResolveCapability(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
-	if vm.markCalled(arg(args, 1)) { // [[AlreadyResolved]] already set → no-op
+	if vm.markCalled(arg(args, 1)) {
+		vm.reportAfterResolved(PromiseResolveAfterResolved, arg(args, 0), arg(args, 2))
 		return value.Undefined, nil
 	}
 	if c := vm.promiseCellOf(arg(args, 0)); c != 0 {
@@ -1262,12 +1256,20 @@ func hostResolveCapability(vm *VM, _ value.Value, args []value.Value) (value.Val
 
 func hostRejectCapability(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
 	if vm.markCalled(arg(args, 1)) {
+		vm.reportAfterResolved(PromiseRejectAfterResolved, arg(args, 0), arg(args, 2))
 		return value.Undefined, nil
 	}
 	if c := vm.promiseCellOf(arg(args, 0)); c != 0 {
 		vm.rejectPromise(c, arg(args, 2))
 	}
 	return value.Undefined, nil
+}
+
+// reportAfterResolved reports a resolving function of promise called after it was resolved.
+func (vm *VM) reportAfterResolved(event int, promise, v value.Value) {
+	if vm.rejectCallback.IsFunction() && vm.promiseCellOf(promise) != 0 {
+		vm.reportReject(event, promise, v)
+	}
 }
 
 // hostPromiseThen is Promise.prototype.then(onFulfilled, onRejected): it takes C =

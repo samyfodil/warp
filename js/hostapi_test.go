@@ -85,17 +85,13 @@ func TestPromiseResolverAndThen(t *testing.T) {
 		t.Fatalf("reactions %v, want [ok:x]", got)
 	}
 	q := must(t)(r.NewPendingPromise())
-	r.TrackPromiseRejections()
+	recs := recordRejects(t, r)
 	r.MarkPromiseHandled(q)
 	if err := r.RejectPromise(q, must(t)(r.ToValue("no one listens"))); err != nil {
 		t.Fatal(err)
 	}
-	rej, err := r.PromiseRejections()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rej) != 0 {
-		t.Fatalf("a handled rejection was reported: %v", rej)
+	if len(*recs) != 0 {
+		t.Fatalf("a handled rejection was reported: %v", *recs)
 	}
 	if err := r.ResolvePromise(must(t)(r.NewObject()), Value{}); err == nil {
 		t.Fatal("ResolvePromise on a non-promise succeeded")
@@ -813,7 +809,7 @@ func TestReact(t *testing.T) {
 	throw := must(t)(r.NewFunction("throw", func(FunctionCall) (Value, error) {
 		return Value{}, r.ThrowTypeError("handler threw")
 	}))
-	r.TrackPromiseRejections()
+	recs := recordRejects(t, r)
 	p, q, e := must(t)(r.NewPendingPromise()), must(t)(r.NewPendingPromise()), must(t)(r.NewPendingPromise())
 	if err := r.React(p, rec("ok"), rec("err"), must(t)(r.ToValue("s1")), must(t)(r.ToValue(2))); err != nil {
 		t.Fatal(err)
@@ -836,8 +832,8 @@ func TestReact(t *testing.T) {
 	if strings.Join(got, ",") != "ok:s1:2:x,rej:s:why" {
 		t.Fatalf("reactions %v", got)
 	}
-	if rej, err := r.PromiseRejections(); err != nil || len(rej) != 0 {
-		t.Fatalf("rejections reported: %v, %v", rej, err)
+	if len(*recs) != 0 {
+		t.Fatalf("rejections reported: %v", *recs)
 	}
 	if err := r.React(must(t)(r.NewObject()), rec("no"), Value{}); err == nil {
 		t.Fatal("React on a non-promise succeeded")
