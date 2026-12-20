@@ -681,6 +681,25 @@ of Next and the plain server on .12, 3 rounds)
   found a runtime bug: a core builtin's Go entry handed a call of 65535 or more arguments the low 16
   bits of its count (String.fromCharCode, fromCodePoint and concat through apply or spread). The JS
   entry now saturates the count at mem.HdrCoreArgc as the Python one did (TestCoreManyArgs).
+  (af) internal/webidl (12-19): type, the converters, convertToInt, evenRound, makeException and the
+  four converter factories, each function in its frame with node's reads, calls and conversions at
+  their places: the options' signed, enforceRange and clamp reads, pow2's comparison and shift for
+  a bitLength that is no Number, the template conversions of makeException's prefix, context and
+  message, codedTypeError's ObjectAssign, an enum's SafeSet and String, a dictionary's toSorted and
+  its comparator (an arrow), the sequence's iterator protocol (V?.[SymbolIterator], iter?.next, done,
+  value) and the spreads of opts at their argument, an interface's isPrototypeOf. A Number takes Go
+  arithmetic between those steps, node's quirks kept: an unsigned 8-bit -1 is -1 (JS % keeps the
+  dividend's sign), evenRound(-0.6) is 0 and an enforced -0.5 is -0. The made converters are
+  closures over the function each made with them. Fixture webidl (node-recorded with
+  --expose-internals) checks shapes, every kind through type, the convertToInt matrix (4 bit
+  lengths, 9 option sets, 44 values), the factories' reads in order and their throws' frames. Its
+  bitLength 33.5 found an engine difference: node 23's V8 (12.4) computes Math.pow and ** with its
+  own pow (fdlibm's), V8 13 with the C library's (--use-std-math-pow), which warp had, an ulp apart
+  on some inputs (2 ** 33.5). The runtime has V8's own pow as FeatureStdMathPow off (Go, and the
+  MathPow kernel by mem.HdrLegacyPow), node turns it off, and the compiler folds a constant ** only
+  where the two pows agree. Its reference (fdlibm legacypowref, 5625 points of node 23 on x86-64)
+  is V8's C as written; node's macOS arm64 build fuses some of its products and answers one of
+  those points an ulp apart, which warp does not reproduce.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,

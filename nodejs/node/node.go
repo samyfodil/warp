@@ -67,12 +67,12 @@ func Enable(r *js.Runtime) error {
 }
 
 // EngineFeaturesOff are the language features node v23.11.1's V8 (12.4) does not ship, which a
-// Runtime that runs as node is made without.
+// Runtime that runs as node is made without, its own pow among them.
 const EngineFeaturesOff = js.FeatureTemporal | js.FeatureShadowRealm | js.FeatureExplicitResourceManagement |
 	js.FeatureFloat16Array | js.FeatureErrorIsError | js.FeatureAtomicsPause | js.FeatureIteratorSequencing |
 	js.FeatureJointIteration | js.FeatureMathSumPrecise | js.FeaturePromiseAllKeyed | js.FeatureRegExpEscape |
 	js.FeatureUint8ArrayBase64 | js.FeatureImmutableArrayBuffer | js.FeatureUpsert | js.FeatureIntlLocaleInfoFunctions |
-	js.FeatureIntlLocaleVariants | js.FeatureErrorStackAccessor
+	js.FeatureIntlLocaleVariants | js.FeatureErrorStackAccessor | js.FeatureStdMathPow
 
 // EngineOptions are the options js.New takes for a Runtime that runs as node: the language of
 // node's V8.
