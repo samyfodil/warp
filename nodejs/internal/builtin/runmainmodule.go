@@ -13,7 +13,7 @@ func RunMainModule(r *js.Runtime) error {
 	if m.preExec, err = Require(r, "internal/process/pre_execution"); err != nil {
 		return err
 	}
-	isEntryURL, _ := OptionValue("--entry-url").(bool)
+	isEntryURL := OptionBool(r, "--entry-url")
 	return m.main.In("", 15, 19, func() error {
 		prepare, err := m.l.Get(m.preExec, "prepareMainThreadExecution")
 		if err != nil {

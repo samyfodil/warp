@@ -141,18 +141,6 @@ func (rm *runMain) method(o js.Value, name string, args ...js.Value) (js.Value, 
 	return rm.r.Call(fn, o, args...)
 }
 
-// optionList is getOptionValue(name) of an option that is a list.
-func optionList(name string) []string {
-	vs, _ := builtin.OptionValue(name).([]any)
-	out := make([]string, 0, len(vs))
-	for _, v := range vs {
-		if s, ok := v.(string); ok {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
 // endsWith is StringPrototypeEndsWith(v, suffix).
 func (rm *runMain) endsWith(v js.Value, suffix string) (bool, error) {
 	if v.IsString() {
@@ -191,7 +179,7 @@ func (rm *runMain) resolveMainPath(main js.Value) (js.Value, error) {
 		if err != nil || !mainPath.ToBoolean() {
 			return err
 		}
-		if on, _ := builtin.OptionValue("--preserve-symlinks-main").(bool); on {
+		if builtin.OptionBool(rm.r, "--preserve-symlinks-main") {
 			out = mainPath
 			return nil
 		}
@@ -218,7 +206,7 @@ func (rm *runMain) shouldUseESMLoader(mainPath js.Value) (bool, error) {
 	const fn = "shouldUseESMLoader"
 	var use bool
 	err := rm.f.In(fn, 55, 23, func() error {
-		if len(optionList("--experimental-loader")) > 0 || len(optionList("--import")) > 0 {
+		if len(builtin.OptionList(rm.r, "--experimental-loader")) > 0 || len(builtin.OptionList(rm.r, "--import")) > 0 {
 			use = true
 			return nil
 		}
@@ -240,7 +228,7 @@ func (rm *runMain) shouldUseESMLoader(mainPath js.Value) (bool, error) {
 		if cjs, err := suffix(65, 20, ".cjs"); err != nil || cjs {
 			return err
 		}
-		if on, _ := builtin.OptionValue("--experimental-strip-types").(bool); on {
+		if builtin.OptionBool(rm.r, "--experimental-strip-types") {
 			if cts, err := suffix(68, 22, ".cts"); err != nil || cts {
 				return err
 			}
@@ -280,7 +268,7 @@ func (rm *runMain) executeUserEntryPoint(c js.FunctionCall) (js.Value, error) {
 				return err
 			}
 		}
-		entryURL, _ := builtin.OptionValue("--entry-url").(bool)
+		entryURL := builtin.OptionBool(rm.r, "--entry-url")
 		useESM := entryURL
 		var resolvedMain js.Value
 		if !entryURL {
@@ -421,7 +409,7 @@ func (rm *runMain) start(st js.Value) error {
 		return err
 	}
 	return rm.try(st, func() error {
-		if len(optionList("--import")) == 0 {
+		if len(builtin.OptionList(rm.r, "--import")) == 0 {
 			rm.f.At(asyncRunName, 96, 22)
 			if _, err := rm.method(loader, "forceLoadHooks"); err != nil {
 				return err
@@ -487,7 +475,7 @@ func (rm *runMain) awaitImport(st js.Value, i int) error {
 		return err
 	}
 	rm.f.At(asyncRunName, 93, 30)
-	p, err := rm.method(agen.Field(st, rmLoader), "import", rm.str(optionList("--import")[i]), agen.Field(st, rmParentURL), rm.m.emptyObject)
+	p, err := rm.method(agen.Field(st, rmLoader), "import", rm.str(builtin.OptionList(rm.r, "--import")[i]), agen.Field(st, rmParentURL), rm.m.emptyObject)
 	if err != nil {
 		return err
 	}
@@ -516,7 +504,7 @@ func (rm *runMain) step(st js.Value, phase int, ok bool, v js.Value) error {
 				return rm.r.Throw(v)
 			}
 			if phase == rmAwaitImport {
-				if i := agen.IntField(st, rmIndex) + 1; i < len(optionList("--import")) {
+				if i := agen.IntField(st, rmIndex) + 1; i < len(builtin.OptionList(rm.r, "--import")) {
 					return rm.awaitImport(st, i)
 				}
 				return rm.awaitCallback(st)

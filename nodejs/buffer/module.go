@@ -23,7 +23,7 @@ const ModuleName = "buffer"
 var Builtin struct {
 	PrivateSymbol       func(r *js.Runtime, name string) (js.Value, error)
 	Require             func(r *js.Runtime, id string) (js.Value, error)
-	OptionValue         func(name string) any
+	OptionBool          func(r *js.Runtime, name string) bool
 	IsInsideNodeModules func(r *js.Runtime, limit int, def bool) bool
 	Primordials         func(r *js.Runtime) (js.Value, error)
 }
@@ -343,7 +343,7 @@ func (s *state) showFlaggedDeprecation() error {
 	if s.checks > 10000 {
 		return nil
 	}
-	if Builtin.OptionValue("--pending-deprecation") != true && Builtin.IsInsideNodeModules(s.r, 100, true) {
+	if !Builtin.OptionBool(s.r, "--pending-deprecation") && Builtin.IsInsideNodeModules(s.r, 100, true) {
 		return nil
 	}
 	s.warned = true

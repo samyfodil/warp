@@ -269,7 +269,9 @@ func loadCryptoUtil(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	fn := func(name string, length int, f js.Func) (js.Value, error) { return goutil.ScopedFunction(r, name, length, f) }
+	fn := func(name string, length int, f js.Func) (js.Value, error) {
+		return goutil.ScopedFunction(r, name, length, f)
+	}
 	list := func(cached *[]string, names func() []string) (js.Value, error) {
 		return r.NewScopedMethod("", 0, func(js.FunctionCall) (js.Value, error) {
 			if *cached == nil {
@@ -822,7 +824,7 @@ func (u *cryptoUtil) getUsagesUnion(c js.FunctionCall) (js.Value, error) {
 
 func (u *cryptoUtil) secureHeapUsed(js.FunctionCall) (js.Value, error) {
 	option := func(name string) (float64, error) {
-		v, err := u.r.ToValue(builtin.OptionValue(name))
+		v, err := builtin.OptionJS(u.r, name)
 		if err != nil {
 			return 0, err
 		}

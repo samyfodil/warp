@@ -688,6 +688,14 @@ func (loop *EventLoop) RunMain(file string) {
 	}
 }
 
+// StartExecution runs the program, from Run's function, as node's StartExecution picks it from its
+// options and process.argv: --eval's code, the file process.argv[1] names, or what stdin gives.
+func (loop *EventLoop) StartExecution() {
+	if err := builtin.StartExecution(loop.vm); err != nil {
+		loop.HandleError(err)
+	}
+}
+
 func (loop *EventLoop) runMain(file string) error {
 	vm := loop.vm
 	proc, err := vm.Get("process")

@@ -54,10 +54,7 @@ func (m *mod) esmOf() (*esmMod, error) {
 	r := m.r
 	e := &esmMod{m: m, warned: map[string]bool{}, formatsF: newFrames(r, formatsScript),
 		getFormatF: newFrames(r, getFormatScript), assertF: newFrames(r, assertScript), metaF: newFrames(r, metaScript)}
-	opt := func(name string) bool {
-		b, _ := builtin.OptionValue(name).(bool)
-		return b
-	}
+	opt := func(name string) bool { return builtin.OptionBool(m.r, name) }
 	e.wasm, e.addons = opt("--experimental-wasm-modules"), opt("--experimental-addon-modules")
 	e.stripTypes, e.detect = opt("--experimental-strip-types"), opt("--experimental-detect-module")
 	e.metaResolve = opt("--experimental-import-meta-resolve")

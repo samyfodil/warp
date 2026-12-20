@@ -41,7 +41,7 @@ const (
 	modeWarnWithErrorCode
 )
 
-func rejectionModeOf(option any) rejectionMode {
+func rejectionModeOf(option string) rejectionMode {
 	switch option {
 	case "none":
 		return modeNone
@@ -237,7 +237,7 @@ func (loop *EventLoop) ListenForRejections(process js.Value) error {
 func (loop *EventLoop) promiseRejectHandler(event js.PromiseRejectEvent, promise, v js.Value) error {
 	rj := &loop.rejections
 	if rj.mode == modeUnset {
-		rj.mode = rejectionModeOf(builtin.OptionValue("--unhandled-rejections"))
+		rj.mode = rejectionModeOf(builtin.OptionString(loop.vm, "--unhandled-rejections"))
 	}
 	var err error
 	switch event {
@@ -323,7 +323,7 @@ func (loop *EventLoop) unhandledRejection(promise, reason js.Value) error {
 
 // contextFrame is AsyncContextFrame.current().
 func (loop *EventLoop) contextFrame() (js.Value, error) {
-	if builtin.OptionValue("--experimental-async-context-frame") != true {
+	if !builtin.OptionBool(loop.vm, "--experimental-async-context-frame") {
 		return js.Value{}, nil
 	}
 	return loop.vm.ContinuationData()
@@ -331,7 +331,7 @@ func (loop *EventLoop) contextFrame() (js.Value, error) {
 
 // setContextFrame is AsyncContextFrame.set(frame).
 func (loop *EventLoop) setContextFrame(frame js.Value) {
-	if builtin.OptionValue("--experimental-async-context-frame") == true {
+	if builtin.OptionBool(loop.vm, "--experimental-async-context-frame") {
 		loop.vm.SetContinuationData(frame)
 	}
 }

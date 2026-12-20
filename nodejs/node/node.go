@@ -4,10 +4,13 @@
 package node
 
 import (
+	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
 	"github.com/samyfodil/warp/nodejs/console"
 	"github.com/samyfodil/warp/nodejs/crypto"
+	"github.com/samyfodil/warp/nodejs/eventloop"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodeutil"
 	"github.com/samyfodil/warp/nodejs/process"
 	"github.com/samyfodil/warp/nodejs/url"
@@ -77,3 +80,36 @@ const EngineFeaturesOff = js.FeatureTemporal | js.FeatureShadowRealm | js.Featur
 // EngineOptions are the options js.New takes for a Runtime that runs as node: the language of
 // node's V8.
 func EngineOptions() []js.Option { return []js.Option{js.WithoutFeatures(EngineFeaturesOff)} }
+
+// Options are a Runtime's node options, what getOptionValue answers: the defaults, as a command
+// line, NODE_OPTIONS or a Worker's execArgv set them.
+type Options = builtin.Options
+
+// CommandLine is what node makes of a process's command line before any JavaScript runs.
+type CommandLine = builtin.CommandLine
+
+// ParseCommandLine reads a process's command line as node does, args the arguments after the
+// program name, with h's environment and files (NODE_OPTIONS, --env-file, the config file).
+func ParseCommandLine(args []string, h *hostos.Host) *CommandLine {
+	return builtin.ParseCommandLine(args, h)
+}
+
+// WithOptions is the engine option that makes o a Runtime's node options.
+func WithOptions(o *Options) js.Option { return builtin.WithOptions(o) }
+
+// v8DefaultStackKB is V8's --stack-size default on 64-bit targets.
+const v8DefaultStackKB = 984
+
+// EngineFlagOptions are the engine options o's V8 flags ask for, as a Worker's resource limits
+// set them: --max-old-space-size (MiB) the arena's size, --stack-size (KiB) the call-stack budget,
+// in the proportion to the event loop's (eventloop.StackBytes) that it is of V8's default.
+func EngineFlagOptions(o *Options) []js.Option {
+	var opts []js.Option
+	if mib, ok := o.EngineFlag("max-old-space-size").(float64); ok && mib > 0 {
+		opts = append(opts, js.WithMemoryLimit(int(mib)<<20))
+	}
+	if kb, ok := o.EngineFlag("stack-size").(float64); ok && kb > 0 {
+		opts = append(opts, js.WithStackLimit(int(float64(eventloop.StackBytes)*kb/v8DefaultStackKB)))
+	}
+	return opts
+}

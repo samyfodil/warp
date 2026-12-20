@@ -136,7 +136,7 @@ func (t *tsMod) utilFn(name string, args ...js.Value) (js.Value, error) {
 // parsingModeInit is getTypeScriptParsingMode's initializer: transform with
 // --experimental-transform-types, else strip-only.
 func (t *tsMod) parsingModeInit(js.FunctionCall) (js.Value, error) {
-	if on, _ := builtin.OptionValue("--experimental-transform-types").(bool); on {
+	if builtin.OptionBool(t.m.r, "--experimental-transform-types") {
 		return t.str("transform"), nil
 	}
 	return t.str("strip-only"), nil
@@ -434,7 +434,7 @@ func (t *tsMod) stripModuleTypes(c js.FunctionCall) (js.Value, error) {
 			t.f.At(fn, 170, 11)
 			return nerrors.ThrowNew(r, "", "ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING", filename)
 		}
-		sourceMaps, _ := builtin.OptionValue("--enable-source-maps").(bool)
+		sourceMaps := builtin.OptionBool(r, "--enable-source-maps")
 		t.f.At(fn, 174, 16)
 		mode, err := r.Call(t.parsingMode, js.Value{})
 		if err != nil {

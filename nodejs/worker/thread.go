@@ -27,7 +27,8 @@ func (t *thread) run() {
 // with its parent, and its resource limits. A heap limit sets the arena's size; the stack size
 // scales the call-stack budget node's default (4 MB) gets, warp's frames being larger than V8's.
 func (t *thread) engineOptions() []js.Option {
-	opts := append([]js.Option{js.WithHost(t.host), process.WithInvocation(t.inv), js.WithData(infoKey{}, t)}, t.engine...)
+	opts := append([]js.Option{js.WithHost(t.host), process.WithInvocation(t.inv), builtin.WithOptions(t.options),
+		js.WithData(infoKey{}, t)}, t.engine...)
 	if old := t.limits[kMaxOldGenerationSizeMb]; old > 0 {
 		opts = append(opts, js.WithMemoryLimit(int(old*mb)))
 	}

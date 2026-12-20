@@ -440,7 +440,7 @@ func (w *workerMain) loadScript(message js.Value) error {
 		}
 		_, err = r.Call(fn, js.Value{}, fields["workerData"], fields["publicPort"])
 		return err
-	case evalName == "classic" && builtin.OptionValue("--input-type") != "module":
+	case evalName == "classic" && builtin.OptionString(r, "--input-type") != "module":
 		return w.evalClassic(argv, filename)
 	case evalName == "classic", evalName == "module":
 		eval, err := w.require("internal/process/execution", "evalModuleEntryPoint")
@@ -490,8 +490,8 @@ func (w *workerMain) evalClassic(argv, code js.Value) error {
 	if _, err := w.call(argv, "splice", 1, 0, name); err != nil {
 		return err
 	}
-	ts := builtin.OptionValue("--experimental-strip-types") == true
-	inputType := builtin.OptionValue("--input-type")
+	ts := builtin.OptionBool(r, "--experimental-strip-types")
+	inputType := builtin.OptionString(r, "--input-type")
 	if inputType == "module-typescript" && ts {
 		f, err := w.require("internal/process/execution", "parseAndEvalModuleTypeScript")
 		if err != nil {

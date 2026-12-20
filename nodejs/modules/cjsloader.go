@@ -732,7 +732,7 @@ func (l *cjsMod) initializeCJS(c js.FunctionCall) (js.Value, error) {
 		if err := l.module.Set("builtinModules", modules); err != nil {
 			return js.Value{}, err
 		}
-		if on, _ := builtin.OptionValue("--experimental-quic").(bool); !on {
+		if !builtin.OptionBool(l.r, "--experimental-quic") {
 			l.f.At(fn, 444, 23)
 			notQuic, err := r.NewScopedFunction("", func(c js.FunctionCall) (js.Value, error) {
 				return l.bool(!c.Argument(0).EqualsString("node:quic")), nil
@@ -790,8 +790,8 @@ func (l *cjsMod) initializeCJS(c js.FunctionCall) (js.Value, error) {
 		if err := l.module.Set("runMain", entry); err != nil {
 			return js.Value{}, err
 		}
-		ts, _ := builtin.OptionValue("--experimental-strip-types").(bool)
-		requireModule, _ := builtin.OptionValue("--experimental-require-module").(bool)
+		ts := builtin.OptionBool(l.r, "--experimental-strip-types")
+		requireModule := builtin.OptionBool(l.r, "--experimental-require-module")
 		for _, e := range []struct {
 			on        bool
 			ext       string

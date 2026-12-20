@@ -30,7 +30,7 @@ func loadAsyncContextFrame(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	enabled := builtin.OptionValue("--experimental-async-context-frame") == true
+	enabled := builtin.OptionBool(r, "--experimental-async-context-frame")
 	current := func() (js.Value, error) {
 		if !enabled {
 			return js.Value{}, nil
@@ -157,7 +157,7 @@ func frameClassOf(r *js.Runtime, ctor js.Value) (*frameClass, error) {
 	if err != nil {
 		return nil, err
 	}
-	enabled := builtin.OptionValue("--experimental-async-context-frame") == true
+	enabled := builtin.OptionBool(r, "--experimental-async-context-frame")
 	return &frameClass{ctor: ctor.Keep(), mapCtor: mapCtor.Keep(), setKey: setKey, enabled: enabled}, nil
 }
 

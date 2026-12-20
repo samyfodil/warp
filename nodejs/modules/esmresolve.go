@@ -142,9 +142,9 @@ func (t *esmResolve) setup() error {
 		return err
 	}
 	t.sep = sep.String()
-	t.preserveSymlinks, _ = builtin.OptionValue("--preserve-symlinks").(bool)
-	t.preserveSymlinksMain, _ = builtin.OptionValue("--preserve-symlinks-main").(bool)
-	inputType, _ := builtin.OptionValue("--input-type").(string)
+	t.preserveSymlinks = builtin.OptionBool(t.m.r, "--preserve-symlinks")
+	t.preserveSymlinksMain = builtin.OptionBool(t.m.r, "--preserve-symlinks-main")
+	inputType := builtin.OptionString(t.m.r, "--input-type")
 	t.inputType = inputType != ""
 	safeMap, err := prim.Get("SafeMap")
 	if err != nil {

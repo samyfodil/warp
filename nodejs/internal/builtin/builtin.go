@@ -471,7 +471,7 @@ func init() {
 	require.SourceMapsEnabled = func(r *js.Runtime) bool { return ErrorHooksOf(r).SourceMapsEnabled }
 	buffer.Builtin.PrivateSymbol = PrivateSymbol
 	buffer.Builtin.Require = Require
-	buffer.Builtin.OptionValue = OptionValue
+	buffer.Builtin.OptionBool = OptionBool
 	buffer.Builtin.IsInsideNodeModules = IsInsideNodeModules
 	buffer.Builtin.Primordials = Primordials
 	goutil.ReflectApply = func(r *js.Runtime) (js.Value, error) {
@@ -653,7 +653,7 @@ func ErrorHooksOf(r *js.Runtime) *ErrorHooks {
 	if h, ok := r.Data(errorHooksKey{}).(*ErrorHooks); ok {
 		return h
 	}
-	h := &ErrorHooks{SourceMapsEnabled: OptionValue("--enable-source-maps") == true}
+	h := &ErrorHooks{SourceMapsEnabled: OptionBool(r, "--enable-source-maps")}
 	r.SetData(errorHooksKey{}, h)
 	return h
 }

@@ -433,16 +433,11 @@ func (l *esmLoader) inspectBrk(isMain js.Value) js.Value {
 	if !isMain.ToBoolean() {
 		return isMain
 	}
-	v, err := l.m.r.ToValue(builtin.OptionValue("--inspect-brk"))
-	if err != nil {
-		return l.m.undefined
-	}
-	return v
+	return l.m.r.Bool(builtin.OptionBool(l.m.r, "--inspect-brk"))
 }
 
-func requireModuleOn() bool {
-	on, _ := builtin.OptionValue("--experimental-require-module").(bool)
-	return on
+func (l *esmLoader) requireModuleOn() bool {
+	return builtin.OptionBool(l.m.r, "--experimental-require-module")
 }
 
 // loadCacheCall is this.loadCache[op](url, type, ...rest) at line, its columns where the source
@@ -1001,7 +996,7 @@ func (l *esmLoader) getModuleJobForRequire(c js.FunctionCall) (out js.Value, err
 		if err != nil {
 			return err
 		}
-		if !requireModuleOn() {
+		if !l.requireModuleOn() {
 			l.f.At(fn, 454, 13)
 			return l.throw("ERR_REQUIRE_ESM", url, r.Bool(true))
 		}
@@ -1226,7 +1221,7 @@ func (l *esmLoader) loadAndTranslateForRequireInImportedCJS(c js.FunctionCall) (
 			l.f.At(fn, 549, 13)
 			return l.throw("ERR_UNKNOWN_MODULE_FORMAT", format, url)
 		}
-		if (isString(format, "module") || isString(format, "module-typescript")) && !requireModuleOn() {
+		if (isString(format, "module") || isString(format, "module-typescript")) && !l.requireModuleOn() {
 			l.f.At(fn, 554, 15)
 			return l.throw("ERR_REQUIRE_ESM", url, r.Bool(true))
 		}
@@ -1865,7 +1860,7 @@ func (l *esmLoader) create() (js.Value, error) {
 		return js.Value{}, err
 	}
 	if !force.ToBoolean() {
-		paths, _ := builtin.OptionValue("--experimental-loader").([]any)
+		paths := builtin.OptionList(l.m.r, "--experimental-loader")
 		if len(paths) > 0 {
 			if !l.emittedLoaderFlagWarning {
 				if err := l.loaderFlagWarning(paths); err != nil {
@@ -1885,7 +1880,7 @@ func (l *esmLoader) create() (js.Value, error) {
 
 // loaderFlagWarning is the ExperimentalWarning that --experimental-loader may be removed, with the
 // --import of register() calls that does what it does.
-func (l *esmLoader) loaderFlagWarning(paths []any) error {
+func (l *esmLoader) loaderFlagWarning(paths []string) error {
 	const fn = "createModuleLoader"
 	r := l.m.r
 	calls := make([]string, len(paths))

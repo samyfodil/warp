@@ -407,12 +407,8 @@ func (w *warnings) onWarning(call js.FunctionCall) (js.Value, error) {
 	warning := call.Argument(0)
 	if w.disabled == nil {
 		w.disabled = map[string]bool{}
-		if list, ok := builtin.OptionValue("--disable-warning").([]any); ok {
-			for _, x := range list {
-				if s, ok := x.(string); ok {
-					w.disabled[s] = true
-				}
-			}
+		for _, s := range builtin.OptionList(r, "--disable-warning") {
+			w.disabled[s] = true
 		}
 	}
 	field := func(name string) (js.Value, error) {

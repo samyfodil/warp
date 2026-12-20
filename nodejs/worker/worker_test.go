@@ -18,6 +18,9 @@ func TestWorker(t *testing.T) { nodetest.CheckProcess(t, "testdata/worker.js", f
 // directory as its parent changes it, its stdio, execArgv.
 func TestState(t *testing.T) { nodetest.CheckProcess(t, "testdata/state.js", false) }
 
+// A worker's options from execArgv and its env's NODE_OPTIONS, and the constructor's errors for them.
+func TestOptions(t *testing.T) { nodetest.CheckProcess(t, "testdata/options.js", false) }
+
 // Workers as threads: Atomics.wait / notify across them, several at once, ES module workers,
 // environment data, a BroadcastChannel, a worker's heap snapshot and event loop, unref.
 func TestThreads(t *testing.T) { nodetest.CheckProcess(t, "testdata/threads.js", false) }

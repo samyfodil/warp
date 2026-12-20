@@ -1235,7 +1235,7 @@ func (l *cjsMod) protoLoad(c js.FunctionCall) (js.Value, error) {
 		}); err != nil {
 			return js.Value{}, err
 		}
-		if on, _ := builtin.OptionValue("--experimental-strip-types").(bool); on {
+		if builtin.OptionBool(l.r, "--experimental-strip-types") {
 			l.f.At(fn, 1464, 9)
 			mts, err := l.endsWith(filename, ".mts")
 			if err != nil {
@@ -1337,7 +1337,7 @@ func (l *cjsMod) loadESMFromCJS(mod, filename, source js.Value) error {
 		}
 		if l.requireModuleWarningMode.IsNullish() {
 			l.f.At(fn, 1518, 34)
-			mode, err := r.ToValue(builtin.OptionValue("--trace-require-module"))
+			mode, err := builtin.OptionJS(r, "--trace-require-module")
 			if err != nil {
 				return err
 			}
@@ -1597,7 +1597,7 @@ func (l *cjsMod) wrapSafeBody(filename, content, mod, format js.Value) (js.Value
 		if isMain.ToBoolean() {
 			flag = "--experimental-detect-module"
 		}
-		detect, _ = builtin.OptionValue(flag).(bool)
+		detect = builtin.OptionBool(l.r, flag)
 	}
 	l.f.At(fn, 1666, 18)
 	result, err := r.Call(l.compileForCJS, js.Value{}, content, filename, l.bool(false), l.bool(detect))
@@ -1773,7 +1773,7 @@ func (l *cjsMod) protoCompile(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 		var result js.Value
-		if brk, _ := builtin.OptionValue("--inspect-brk").(bool); isMain.ToBoolean() && brk {
+		if isMain.ToBoolean() && builtin.OptionBool(l.r, "--inspect-brk") {
 			inspector, err := builtin.Binding(r, "inspector")
 			if err != nil {
 				return js.Value{}, err
@@ -2024,7 +2024,7 @@ func (l *cjsMod) loadTS(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if requireModule, _ := builtin.OptionValue("--experimental-require-module").(bool); isString(typ, "module") && !requireModule {
+		if isString(typ, "module") && !builtin.OptionBool(l.r, "--experimental-require-module") {
 			l.f.At(fn, 1821, 17)
 			e, err := l.getRequireESMError(module, pkg, source, filename)
 			if err != nil {
@@ -2231,7 +2231,7 @@ func (l *cjsMod) loadJS(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if requireModule, _ := builtin.OptionValue("--experimental-require-module").(bool); isString(loaded, "module") && !requireModule {
+		if isString(loaded, "module") && !builtin.OptionBool(l.r, "--experimental-require-module") {
 			l.f.At(fn, 1896, 17)
 			e, err := l.getRequireESMError(module, pkg, source, filename)
 			if err != nil {

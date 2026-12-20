@@ -1524,7 +1524,7 @@ func (j *moduleJob) syncRunSync(c js.FunctionCall) (out js.Value, err error) {
 			return err
 		}
 		if async.ToBoolean() {
-			if print, _ := builtin.OptionValue("--experimental-print-required-tla").(bool); !print {
+			if !builtin.OptionBool(r, "--experimental-print-required-tla") {
 				j.f.At(fn, 397, 13)
 				e, err := r.Construct(j.errRequireAsync, js.Value{}, filename, parentFilename)
 				if err != nil {

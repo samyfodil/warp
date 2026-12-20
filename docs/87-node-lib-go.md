@@ -830,6 +830,27 @@ of Next and the plain server on .12, 3 rounds)
   came out in another order; the runtime now orders them as V8 12.9 does (2d03595d3). Next A/B
   (.12, 3 rounds each): main 24.67M instructions and 51.15M cycles a request, the key order
   24.71M and 51.18M, the primordials in Go 24.66M and 50.97M: neutral.
+  (aq) node's command line (12-20), nodejs/internal/builtin/cliargs.go: `warp node` reads its
+  arguments as node's InitializeNodeWithArgsInternal does before any JavaScript runs. The
+  variables HandleEnvOptions reads; --env-file and --env-file-if-exists (the whole argv scanned, a
+  later file winning, its NODE_OPTIONS taken); the config file (--experimental-config-file,
+  --experimental-default-config-file); NODE_OPTIONS over both; then argv. OptionsParser::Parse with
+  node's aliases and implications, CheckOptions, then V8's own parse of the flags left (flags.cc
+  and its messages, over the flag tables recorded per architecture from node's --v8-options), what
+  V8 leaves a bad option; exit 9, or 12 for --security-revert and --disable-proto. getOptionValue
+  answers the parse, process.execArgv is node's, and StartExecution picks the main as node does:
+  --eval and --print (eval_string), stdin (eval_stdin), the main module; the mains not ported
+  (inspect, print_help, prof_process, check_syntax, test_runner, watch_mode, repl) say so. A Worker
+  parses its execArgv and its env's NODE_OPTIONS as Worker::New does: the per-isolate parser, which
+  knows no per-process option, and V8's flags refused in an execArgv, the errors the constructor's
+  ERR_WORKER_INVALID_EXEC_ARGV. --max-old-space-size and --stack-size size the arena and the call
+  stack as a Worker's resourceLimits do; V8's other flags (--stack-trace-limit, --expose-gc) are
+  parsed, not yet applied. Checked against node: testdata/cliargs.node.json (75 command lines
+  node 23.11.1 ran: the option values, execArgv, stderr and exit status), the worker case
+  options.js, and cmd/warp's TestNodeCommandLine. Found in node: --experimental-config-file=<path>
+  keeps its path as a view of a freed string (the space form is sound), and an unknown key in a
+  config file prints followed by what simdjson's block copy left after it (32 or 64 bytes by the
+  CPU); warp prints the path and the key.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea, and the
   legacy stream aliases _stream_duplex, _stream_passthrough, _stream_readable, _stream_transform,
@@ -839,6 +860,4 @@ of Next and the plain server on .12, 3 rounds)
   checkPrime and generatePrime, Certificate, setFips, fips and the deprecated prng, rng and
   pseudoRandomBytes, Cipher and Decipher; of node's 131 ciphers, 82 curves and 52 hashes warp
   lists 25, 3 and 41; encrypted PKCS#8 keys; http's WebSocket,
-  CloseEvent and MessageEvent (undici's); process.report; v8.takeCoverage and stopCoverage; and
-  node's command-line options, which warp does not take yet (getOptionValue answers node's
-  defaults), so --unhandled-rejections' other modes cannot be chosen.
+  CloseEvent and MessageEvent (undici's); process.report; v8.takeCoverage and stopCoverage.

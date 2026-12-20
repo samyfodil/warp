@@ -15,7 +15,7 @@ func defaultCipherList(r *js.Runtime, consts js.Value) error {
 		return c.This.DefineDataProperty("defaultCipherList", v, true, true, true)
 	}
 	get, err := r.NewScopedMethod("get", 0, func(c js.FunctionCall) (js.Value, error) {
-		v, err := r.ToValue(builtin.OptionValue("--tls-cipher-list"))
+		v, err := builtin.OptionJS(r, "--tls-cipher-list")
 		if err != nil {
 			return js.Value{}, err
 		}

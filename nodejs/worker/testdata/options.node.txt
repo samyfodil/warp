@@ -1,0 +1,13 @@
+1 execArgv [["--expose-internals","--conditions=dev","--no-deprecation"],["dev"],true,false,false,false,false,"",10,true,null]
+2 env NODE_OPTIONS [["--expose-internals"],["a"],true,true,true,false,false,"",4,null,null]
+3 env options [["--expose-internals"],[],true,true,false,true,true,"",10,null,null]
+4 env without execArgv throws ERR_WORKER_INVALID_EXEC_ARGV Initiated Worker with invalid NODE_OPTIONS env variable: --expose-internals is not allowed in NODE_OPTIONS
+5 per-process option throws ERR_WORKER_INVALID_EXEC_ARGV Initiated Worker with invalid execArgv flags: --title=t
+6 V8 option throws ERR_WORKER_INVALID_EXEC_ARGV Initiated Worker with invalid execArgv flags: --stack-trace-limit=3
+7 unknown option throws ERR_WORKER_INVALID_EXEC_ARGV Initiated Worker with invalid execArgv flags: --bogus, --other
+8 missing value throws ERR_WORKER_INVALID_EXEC_ARGV Initiated Worker with invalid execArgv flags: --require requires an argument
+9 bad NODE_OPTIONS throws ERR_WORKER_INVALID_EXEC_ARGV Initiated Worker with invalid NODE_OPTIONS env variable: --eval is not allowed in NODE_OPTIONS
+10 NODE_OPTIONS escape throws ERR_WORKER_INVALID_EXEC_ARGV Initiated Worker with invalid NODE_OPTIONS env variable: invalid value for NODE_OPTIONS (invalid escape)
+
+11 bad combination throws ERR_WORKER_INVALID_EXEC_ARGV Initiated Worker with invalid execArgv flags: either --watch or --check can be used, not both
+12 terminator [["--expose-internals"],[],true,true,false,false,false,"",10,null,null]

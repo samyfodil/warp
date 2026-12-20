@@ -87,7 +87,7 @@ func (l *cjsMod) tryFile(requestPath js.Value, isMain bool) (js.Value, error) {
 		if isMain {
 			flag = "--preserve-symlinks-main"
 		}
-		if on, _ := builtin.OptionValue(flag).(bool); on {
+		if builtin.OptionBool(l.r, flag) {
 			l.f.At(fn, 546, 17)
 			p, err := l.m.path.ResolveValue(l.path, requestPath)
 			return l.str(p), err
@@ -531,8 +531,8 @@ func (l *cjsMod) getDefaultExtensions() (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		ts, _ := builtin.OptionValue("--experimental-strip-types").(bool)
-		requireModule, _ := builtin.OptionValue("--experimental-require-module").(bool)
+		ts := builtin.OptionBool(l.r, "--experimental-strip-types")
+		requireModule := builtin.OptionBool(l.r, "--experimental-require-module")
 		drop := map[string]js.Value{}
 		if ts {
 			drop[".ts"], drop[".cts"] = l.loadTSFn, l.loadCTSFn
@@ -740,7 +740,7 @@ func (l *cjsMod) findPath(c js.FunctionCall) (js.Value, error) {
 					if isMain {
 						flag, resolveLine, resolveCol, realLine, realCol = "--preserve-symlinks-main", 780, 27, 782, 22
 					}
-					if on, _ := builtin.OptionValue(flag).(bool); on {
+					if builtin.OptionBool(l.r, flag) {
 						l.f.At(fn, resolveLine, resolveCol)
 						p, err := l.m.path.Resolve(basePath)
 						if err != nil {

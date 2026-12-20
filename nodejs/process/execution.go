@@ -202,7 +202,7 @@ func (e *execution) resetRegExpStatics(x *goutil.Run, line int) {
 }
 
 // optionTrue is getOptionValue(name)'s truthiness.
-func optionTrue(name string) bool { return optionTruthy(builtin.OptionValue(name)) }
+func (e *execution) optionTrue(name string) bool { return optionTruthy(builtin.OptionValue(e.r, name)) }
 
 func (e *execution) tryGetCwd(this, callee js.Value) (js.Value, error) {
 	o := e.p.o
@@ -268,7 +268,7 @@ func (e *execution) loaderEval(c js.FunctionCall) (js.Value, error) {
 // shouldUseModuleEntryPoint is whether `node -e` runs body as a module: syntax detection is on, no
 // --input-type was given, and body has module syntax.
 func (e *execution) shouldUseModuleEntryPoint(name, body js.Value) (js.Value, error) {
-	if !optionTrue("--experimental-detect-module") || builtin.OptionValue("--input-type") != "" {
+	if !e.optionTrue("--experimental-detect-module") || builtin.OptionString(e.r, "--input-type") != "" {
 		return e.r.Bool(false), nil
 	}
 	return e.in("shouldUseModuleEntryPoint", 407, 5, js.Value{}, js.Value{}, func(x *goutil.Run) js.Value {
@@ -313,7 +313,7 @@ func (e *execution) evalScript(this, callee, name, body, breakFirstLine, print, 
 			return js.Value{}
 		}
 		if use := e.sub(x, 81, 7, func() (js.Value, error) { return e.shouldUseModuleEntryPoint(name, body) }); use.ToBoolean() {
-			if optionTrue("--experimental-strip-types") {
+			if e.optionTrue("--experimental-strip-types") {
 				return e.sub(x, 83, 7, func() (js.Value, error) { return e.evalTypeScriptModuleEntryPoint(body, print) })
 			}
 			return e.sub(x, 84, 7, func() (js.Value, error) {

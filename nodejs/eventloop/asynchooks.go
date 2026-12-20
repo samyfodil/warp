@@ -668,7 +668,7 @@ func (loop *EventLoop) hookFatal(err error) error {
 	if err := call("_rawDebug", text); err != nil {
 		return err
 	}
-	if builtin.OptionValue("--abort-on-uncaught-exception") == true {
+	if builtin.OptionBool(loop.vm, "--abort-on-uncaught-exception") {
 		if err := call("abort"); err != nil {
 			return err
 		}

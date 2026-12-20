@@ -538,13 +538,13 @@ func (p *proc) features(b *builder) js.Value {
 		// No code cache is built in: every builtin compiles from its source.
 		{"cached_builtins", func(js.FunctionCall) (js.Value, error) { return r.ToValue(false) }},
 		{"require_module", func(js.FunctionCall) (js.Value, error) {
-			return r.ToValue(builtin.OptionValue("--experimental-require-module"))
+			return builtin.OptionJS(r, "--experimental-require-module")
 		}},
 		{"typescript", func(js.FunctionCall) (js.Value, error) {
 			switch {
-			case builtin.OptionValue("--experimental-transform-types") == true:
+			case builtin.OptionBool(r, "--experimental-transform-types"):
 				return r.ToValue("transform")
-			case builtin.OptionValue("--experimental-strip-types") == true:
+			case builtin.OptionBool(r, "--experimental-strip-types"):
 				return r.ToValue("strip")
 			}
 			return r.ToValue(false)
@@ -809,12 +809,9 @@ func (p *proc) optionAliases(b *builder) {
 		{"profProcess", "--prof-process", true}, {"traceDeprecation", "--trace-deprecation", true},
 		{"_breakFirstLine", "--inspect-brk", false}, {"_breakNodeFirstLine", "--inspect-brk-node", false},
 	} {
-		v := builtin.OptionValue(alias.option)
+		v := builtin.OptionValue(p.r, alias.option)
 		if !optionTruthy(v) {
 			continue
-		}
-		if list, ok := v.([]any); ok {
-			v = list
 		}
 		b.data(alias.name, v, false, alias.enumerable, true)
 	}

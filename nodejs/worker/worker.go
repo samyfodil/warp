@@ -78,6 +78,7 @@ type thread struct {
 	limits    [kTotalResourceLimitCount]float64
 	host      *hostos.Host
 	inv       process.Invocation
+	options   *builtin.Options
 	childData *messaging.PortData
 	engine    []js.Option // the parent's engine options for the worker's Runtime: its state over the host
 
@@ -324,13 +325,22 @@ func newWorker(r *js.Runtime, call js.FunctionCall) error {
 	inv := process.InvocationOf(r)
 	inv.Argv = append([]string(nil), inv.Argv[:min(len(inv.Argv), 1)]...)
 	inv.Worker = true
+	var args []string
 	if execArgv.IsArray() {
-		args, err := stringsOf(execArgv)
-		if err != nil {
+		var err error
+		if args, err = stringsOf(execArgv); err != nil {
 			return err
 		}
-		inv.ExecArgv = execOptions(args)
 	}
+	options, execOut, invalidNodeOptions, invalidExecArgv := builtin.WorkerOptions(builtin.RuntimeOptions(r),
+		parentHost.LookupEnv, host.LookupEnv, envArg.IsObject(), args, execArgv.IsArray())
+	switch {
+	case invalidNodeOptions != nil:
+		return this.Set("invalidNodeOptions", invalidNodeOptions)
+	case invalidExecArgv != nil:
+		return this.Set("invalidExecArgv", invalidExecArgv)
+	}
+	inv.ExecArgv = execOut
 	ids := threadIDs(r)
 	t := &thread{
 		r:        r,
@@ -339,6 +349,7 @@ func newWorker(r *js.Runtime, call js.FunctionCall) error {
 		internal: call.Argument(5).ToBoolean(),
 		host:     &host,
 		inv:      inv,
+		options:  options,
 		parent:   loop,
 		hasRef:   true,
 		done:     make(chan struct{}),
@@ -385,19 +396,6 @@ func stringsOf(a js.Value) ([]string, error) {
 		}
 	}
 	return out, nil
-}
-
-// execOptions is what node's option parser keeps of a worker's execArgv as its process.execArgv:
-// the options before the first operand, or before "--".
-func execOptions(args []string) []string {
-	out := []string{}
-	for _, a := range args {
-		if a == "--" || len(a) < 2 || a[0] != '-' {
-			break
-		}
-		out = append(out, a)
-	}
-	return out
 }
 
 // startThread is Worker::StartThread: the stack size settles, the worker keeps its parent alive

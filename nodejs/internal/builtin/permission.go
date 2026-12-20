@@ -56,7 +56,7 @@ func loadPermission(r *js.Runtime, module js.Value) error {
 	var enabled js.Value
 	isEnabled, err := r.NewMethod("isEnabled", 0, func(js.FunctionCall) (js.Value, error) {
 		if enabled.IsUndefined() {
-			v, err := r.ToValue(OptionValue("--permission"))
+			v, err := OptionJS(r, "--permission")
 			if err != nil {
 				return js.Value{}, err
 			}

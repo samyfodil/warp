@@ -234,15 +234,13 @@ func (u *esmUtils) initializeESM(c js.FunctionCall) (js.Value, error) {
 func (u *esmUtils) initializeDefaultConditions() error {
 	r := u.m.r
 	conditions := []js.Value{u.m.str("node"), u.m.str("import")}
-	if b, _ := builtin.OptionValue("--experimental-require-module").(bool); b {
+	if builtin.OptionBool(r, "--experimental-require-module") {
 		conditions = append(conditions, u.m.str("module-sync"))
 	}
-	if b, _ := builtin.OptionValue("--no-addons").(bool); !b {
+	if !builtin.OptionBool(r, "--no-addons") {
 		conditions = append(conditions, u.m.str("node-addons"))
 	}
-	user, _ := builtin.OptionValue("--conditions").([]any)
-	for _, c := range user {
-		s, _ := c.(string)
+	for _, s := range builtin.OptionList(r, "--conditions") {
 		conditions = append(conditions, u.m.str(s))
 	}
 	a, err := r.NewArray(conditions...)
@@ -504,10 +502,10 @@ func (u *esmUtils) initializeHooks(c js.FunctionCall) (js.Value, error) {
 	const fn = "initializeHooks"
 	r := u.m.r
 	var hooks js.Value
-	var loaders []any
+	var loaders []string
 	var parentURL js.Value
 	err := u.f.Method(fn, 306, 21, c.This, u.initializeHooksFn, func() error {
-		loaders, _ = builtin.OptionValue("--experimental-loader").([]any)
+		loaders = builtin.OptionList(r, "--experimental-loader")
 		mod, err := builtin.Require(r, "internal/modules/esm/hooks")
 		if err != nil {
 			return err
@@ -562,7 +560,7 @@ func (u *esmUtils) initializeHooks(c js.FunctionCall) (js.Value, error) {
 
 // registerLoaders awaits hooks.register(loaders[0], parentURL), then registers the rest, and settles
 // p, initializeHooks' promise, with hooks or what a registration throws.
-func (u *esmUtils) registerLoaders(p, hooks, parentURL js.Value, loaders []any) error {
+func (u *esmUtils) registerLoaders(p, hooks, parentURL js.Value, loaders []string) error {
 	r := u.m.r
 	if len(loaders) == 0 {
 		return r.ResolvePromise(p, hooks)
@@ -573,8 +571,7 @@ func (u *esmUtils) registerLoaders(p, hooks, parentURL js.Value, loaders []any) 
 		if err != nil {
 			return err
 		}
-		url, _ := loaders[0].(string)
-		registered, err = r.Call(register, hooks, u.m.str(url), parentURL)
+		registered, err = r.Call(register, hooks, u.m.str(loaders[0]), parentURL)
 		return err
 	})
 	if err != nil {

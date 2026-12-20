@@ -152,7 +152,7 @@ func loadAsyncHooks(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	j := h.js
-	frames := builtin.OptionValue("--experimental-async-context-frame") == true
+	frames := builtin.OptionBool(r, "--experimental-async-context-frame")
 	prim, err := builtin.Primordials(r)
 	if err != nil {
 		return err

@@ -26,12 +26,12 @@ type x509Lib struct {
 	l *goutil.Lib
 	f *goutil.Frames // node:internal/crypto/x509
 
-	kInternalState, kHandle, transferMode    js.Value
-	safeMap, buffer, inspect, emptyObject    js.Value
-	parseX509, isKeyObject, publicKeyObject  js.Value
-	ctor, internalCtor, isX509Fn, exports    js.Value
-	translate                                js.Value // lazyTranslatePeerCertificate, once read
-	fns                                      map[string]*js.Value
+	kInternalState, kHandle, transferMode   js.Value
+	safeMap, buffer, inspect, emptyObject   js.Value
+	parseX509, isKeyObject, publicKeyObject js.Value
+	ctor, internalCtor, isX509Fn, exports   js.Value
+	translate                               js.Value // lazyTranslatePeerCertificate, once read
+	fns                                     map[string]*js.Value
 }
 
 // x509Of is the Runtime's internal/crypto/x509, which the crypto module makes as it loads.

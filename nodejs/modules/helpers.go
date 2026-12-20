@@ -236,13 +236,11 @@ func (h *helpersMod) initializeCjsConditions(c js.FunctionCall) (js.Value, error
 func (h *helpersMod) initCjsConditions() error {
 	r := h.m.r
 	names := []js.Value{}
-	conds := []any{"require", "node"}
-	if no, _ := builtin.OptionValue("--no-addons").(bool); !no {
+	conds := []string{"require", "node"}
+	if !builtin.OptionBool(r, "--no-addons") {
 		conds = append(conds, "node-addons")
 	}
-	if user, ok := builtin.OptionValue("--conditions").([]any); ok {
-		conds = append(conds, user...)
-	}
+	conds = append(conds, builtin.OptionList(r, "--conditions")...)
 	for _, c := range conds {
 		v, err := r.ToValue(c)
 		if err != nil {
@@ -263,7 +261,7 @@ func (h *helpersMod) initCjsConditions() error {
 	if err != nil {
 		return err
 	}
-	if on, _ := builtin.OptionValue("--experimental-require-module").(bool); on {
+	if builtin.OptionBool(r, "--experimental-require-module") {
 		h.f.At("initializeCjsConditions", 83, 19)
 		v, err := r.ToValue("module-sync")
 		if err != nil {
