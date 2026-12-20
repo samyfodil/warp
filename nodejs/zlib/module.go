@@ -12,9 +12,9 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
-	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 )
 
 //go:embed zlibconstants.json
@@ -153,13 +153,11 @@ func binding(r *js.Runtime) (js.Value, error) {
 func initZlib(s *stream, call js.FunctionCall) (js.Value, error) {
 	r := s.r
 	if len(call.Arguments) == 5 {
-		if d, err := nodehost.Of(r).Get(2); err == nil {
-			d.File.Write([]byte("WARNING: You are likely using a version of node-tar or npm that " +
-				"is incompatible with this version of Node.js.\nPlease use " +
-				"either the version of npm that is bundled with Node.js, or " +
-				"a version of npm (> 5.5.1 or < 5.4.0) or node-tar (> 4.0.1) " +
-				"that is compatible with Node.js 9 and above.\n"))
-		}
+		eventloop.WriteStderr(r, []byte("WARNING: You are likely using a version of node-tar or npm that "+
+			"is incompatible with this version of Node.js.\nPlease use "+
+			"either the version of npm that is bundled with Node.js, or "+
+			"a version of npm (> 5.5.1 or < 5.4.0) or node-tar (> 4.0.1) "+
+			"that is compatible with Node.js 9 and above.\n"))
 	}
 	if len(call.Arguments) != 7 {
 		return js.Value{}, nerrors.Throw(r.NewError("TypeError",

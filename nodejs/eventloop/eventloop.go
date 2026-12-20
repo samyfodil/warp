@@ -418,6 +418,18 @@ func Redirect(r *js.Runtime, fd int) io.Writer {
 	return w
 }
 
+// WriteStderr writes p to r's fd 2 as V8 and node's C++ print a message: where the embedder took
+// the fd (Redirect), else to the descriptor.
+func WriteStderr(r *js.Runtime, p []byte) {
+	if w := Redirect(r, 2); w != nil {
+		w.Write(p)
+		return
+	}
+	if d, err := nodehost.Of(r).Get(2); err == nil {
+		d.File.Write(p)
+	}
+}
+
 // ExitCode is the exit code node would exit with now: process.exitCode, or what process.exit() or a
 // fatal exception set (1 for the latter unless an 'exit' listener changed process.exitCode), 0 when
 // nothing did.

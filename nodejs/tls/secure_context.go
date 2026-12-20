@@ -21,6 +21,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 	"github.com/samyfodil/warp/nodejs/internal/ossl"
@@ -313,9 +314,7 @@ func extraCACerts(r *js.Runtime) []*x509.Certificate {
 	certs, warning := loadExtraCACerts(r)
 	r.SetData(extraCAKey{}, certs)
 	if warning != "" {
-		if d, err := nodehost.Of(r).Get(2); err == nil {
-			d.File.Write([]byte(warning))
-		}
+		eventloop.WriteStderr(r, []byte(warning))
 	}
 	return certs
 }
