@@ -419,6 +419,16 @@ func (m *errMod) aggregateTwoErrors(this, inner, outer js.Value) (js.Value, erro
 	return out, err
 }
 
+// ErrorStackTraceLimitWritable is internal/errors' isErrorStackTraceLimitWritable() for Go
+// modules, called from the running frame.
+func ErrorStackTraceLimitWritable(r *js.Runtime) (bool, error) {
+	m, err := errorsOf(r)
+	if err != nil {
+		return false, err
+	}
+	return m.limitWritable()
+}
+
 // limitWritable is isErrorStackTraceLimitWritable(), called from the running frame.
 func (m *errMod) limitWritable() (bool, error) { return m.limitWritableAs(js.Value{}) }
 

@@ -616,6 +616,9 @@ func (p *proc) ticks(b *builder) {
 		b.rawJSMethod("_tickCallback", "runNextTicks", 0, func(js.RawCall) (js.Raw, error) {
 			return js.Raw{}, p.loop.RunNextTicks()
 		})
+		if b.err == nil {
+			b.err = p.loop.ListenForRejections(p.o)
+		}
 		return
 	}
 	b.jsMethod("nextTick", "nextTick", 1, func(call js.FunctionCall) (js.Value, error) {

@@ -459,8 +459,21 @@ func (loop *EventLoop) HasUncaughtExceptionCaptureCallback() bool { return loop.
 // OnGlobalUncaughtException is node's global uncaught exception handler, process._fatalException:
 // 'uncaughtExceptionMonitor', then the capture callback or 'uncaughtException'. Unhandled, it emits
 // 'exit' with code 1 and reports false; handled, it keeps the next immediate cycle from being empty
-// so the ticks left behind run.
-func (loop *EventLoop) OnGlobalUncaughtException(er js.Value, fromPromise bool) (bool, error) {
+// so the ticks left behind run. It runs in the frame of node's, process._fatalException.
+func (loop *EventLoop) OnGlobalUncaughtException(er js.Value, fromPromise bool) (handled bool, err error) {
+	err = loop.vm.InFrame(loop.executionSite(151, 13), loop.process, func() (err error) {
+		handled, err = loop.onGlobalUncaughtException(er, fromPromise)
+		return err
+	})
+	return handled, err
+}
+
+// executionSite is the site of a call process._fatalException makes at line:col.
+func (loop *EventLoop) executionSite(line, col int) js.FrameSite {
+	return loop.vm.FrameSite("_fatalException", "node:internal/process/execution", line, col)
+}
+
+func (loop *EventLoop) onGlobalUncaughtException(er js.Value, fromPromise bool) (bool, error) {
 	vm := loop.vm
 	process := loop.process
 	h, err := loop.hooks()
@@ -493,41 +506,50 @@ func (loop *EventLoop) OnGlobalUncaughtException(er js.Value, fromPromise bool) 
 		return false, err
 	}
 	if loop.captureFn.IsFunction() {
+		vm.MoveFrame(loop.executionSite(153, 29))
 		if _, err := vm.Call(loop.captureFn, js.Value{}, er); err != nil {
 			return false, err
 		}
-	} else if handled, err := emit("uncaughtException", er, k); err != nil {
-		return false, err
-	} else if !handled {
-		if !loop.Exiting() {
-			// Nothing to be done about an exception from these at this point.
-			if err := loop.SetExiting(true); err != nil {
-				return false, err
-			}
-			loop.exitCode, loop.hasExitCode = 1, true
-			code, err := vm.ToValue(1)
-			if err != nil {
-				return false, err
-			}
-			if _, err := emit("exit", code); err != nil {
-				var ex *js.Exception
-				if !errors.As(err, &ex) { // process.exit() in a listener still ends the process
+	} else {
+		vm.MoveFrame(loop.executionSite(154, 25))
+		handled, err := emit("uncaughtException", er, k)
+		if err != nil {
+			return false, err
+		}
+		if !handled {
+			vm.MoveFrame(loop.executionSite(161, 19))
+			if !loop.Exiting() {
+				// Nothing to be done about an exception from these at this point.
+				if err := loop.SetExiting(true); err != nil {
 					return false, err
 				}
+				loop.exitCode, loop.hasExitCode = 1, true
+				code, err := vm.ToValue(1)
+				if err != nil {
+					return false, err
+				}
+				if _, err := emit("exit", code); err != nil {
+					var ex *js.Exception
+					if !errors.As(err, &ex) { // process.exit() in a listener still ends the process
+						return false, err
+					}
+				}
 			}
+			return false, nil
 		}
-		return false, nil
 	}
 	noop, err := vm.NewFunction("noop", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
 	if err != nil {
 		return false, err
 	}
+	vm.MoveFrame(loop.executionSite(171, 23))
 	if _, err = loop.tl.newImmediate(noop, js.Value{}, &loop.tl.sites.setImmediateNew); err != nil {
 		return false, err
 	}
 	// The contexts the exception left are done: their after hooks run, and the stack empties.
 	if h.has(kAfter) {
-		if err := vm.InFrame(loop.fatalAfterSite, process, func() error {
+		vm.MoveFrame(loop.fatalAfterSite)
+		if err := func() error {
 			for {
 				if id := h.executionID(); id == 0 {
 					if _, err := loop.popAsyncContext(0); err != nil {
@@ -540,7 +562,7 @@ func (loop *EventLoop) OnGlobalUncaughtException(er js.Value, fromPromise bool) 
 					return nil
 				}
 			}
-		}); err != nil {
+		}(); err != nil {
 			return false, err
 		}
 	}

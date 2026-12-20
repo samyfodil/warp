@@ -188,6 +188,10 @@ func TestDiagnosticsChannelUntraced(t *testing.T) {
 // thread's too; a timeout's delayed task; and outstanding waits that keep no process alive.
 func TestWaitAsync(t *testing.T) { nodetest.Check(t, "testdata/waitasync.js", nil) }
 
+// A callback scope's close: the microtasks run from the loop when no tick is queued, a rejection
+// waiting to be reported or not, then processTicksAndRejections for ticks and rejections.
+func TestCallbackScope(t *testing.T) { nodetest.Check(t, "testdata/callback_scope.js", nil) }
+
 // internal/process/task_queues: setupTaskQueue's nextTick and runNextTicks, queueMicrotask, and the
 // frames of a tick runNextTicks runs, against node with --expose-internals.
 func TestTaskQueues(t *testing.T) {

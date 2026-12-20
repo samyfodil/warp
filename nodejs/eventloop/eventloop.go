@@ -290,7 +290,9 @@ func (loop *EventLoop) setup() error {
 	vm := loop.vm
 	var err error
 	vm.SetData(loopKey{}, loop)
-	vm.TrackPromiseRejections()
+	if err := loop.listenForRejections(); err != nil {
+		return err
+	}
 	if loop.registry == nil {
 		loop.registry = new(require.Registry)
 	}
@@ -1272,7 +1274,7 @@ func (loop *EventLoop) AttachProcess(process js.Value) error {
 	return nil
 }
 
-// runMicrotasks is V8's microtask checkpoint, then the delivery of the promise rejections it saw.
+// runMicrotasks is V8's microtask checkpoint.
 func (loop *EventLoop) runMicrotasks() error {
 	if err := loop.vm.PerformMicrotaskCheckpoint(); err != nil {
 		return err
@@ -1287,26 +1289,7 @@ func (loop *EventLoop) runMicrotasks() error {
 			return err
 		}
 	}
-	return loop.deliverRejections()
-}
-
-// deliverRejections hands the VM's HostPromiseRejectionTracker reports to promiseRejected, in
-// order. It only records them (reporting happens in
-// processPromiseRejections, at the end of a checkpoint), so hearing them here rather than as they
-// happen changes nothing.
-func (loop *EventLoop) deliverRejections() error {
-	return loop.vm.HandleScope(func() error {
-		rejections, err := loop.vm.PromiseRejections()
-		if err != nil {
-			return err
-		}
-		for _, rej := range rejections {
-			if err := loop.promiseRejected(rej.Promise, rej.Reason, rej.Handled); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	return nil
 }
 
 // checkpoint is what node runs when a callback scope closes (InternalCallbackScope::Close, and
@@ -1321,10 +1304,7 @@ func (loop *EventLoop) runNextTicks(this js.Value) error {
 
 // checkpointIn is checkpoint, inRunNextTicks when the newest host frame is runNextTicks's.
 func (loop *EventLoop) checkpointIn(inRunNextTicks bool) error {
-	if err := loop.deliverRejections(); err != nil {
-		return err
-	}
-	if !loop.vm.CallbacksQueued(loop.ticks) && !loop.hasRejectionToWarn {
+	if !loop.vm.CallbacksQueued(loop.ticks) {
 		if err := loop.runMicrotasks(); err != nil {
 			return err
 		}
