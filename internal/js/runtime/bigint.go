@@ -102,7 +102,7 @@ func (vm *VM) numericBinop(op bytecode.Op, lhs, rhs value.Value) (value.Value, e
 		case bytecode.OpMod:
 			return value.Number(value.Mod(x, y)), nil
 		default: // OpPow
-			return value.Number(value.Pow(x, y)), nil
+			return value.Number(vm.pow(x, y)), nil
 		}
 	}
 	var err error
@@ -134,7 +134,7 @@ func (vm *VM) numericBinop(op bytecode.Op, lhs, rhs value.Value) (value.Value, e
 	case bytecode.OpMod:
 		return value.Number(value.Mod(x, y)), nil
 	default: // OpPow
-		return value.Number(value.Pow(x, y)), nil
+		return value.Number(vm.pow(x, y)), nil
 	}
 }
 

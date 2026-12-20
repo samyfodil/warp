@@ -3,6 +3,7 @@ package defs
 import (
 	"github.com/samyfodil/warp/internal/coreout"
 	"github.com/samyfodil/warp/internal/kbuild"
+	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 )
 
@@ -32,12 +33,15 @@ func init() {
 		}})
 }
 
-// mathPow is Math.pow, glibc's pow as it is built for a machine with fused multiply-add or, when
-// unfused, without.
+// mathPow is Math.pow: glibc's pow as it is built for a machine with fused multiply-add or, when
+// unfused, without; V8's own pow in a VM made with it (mem.HdrLegacyPow).
 func mathPow(unfused bool) func(b *kbuild.B) {
 	return func(b *kbuild.B) {
 		x := jsNumArg(b, 0)
-		jsAnswerFloat(b, irM{O: irOps{b}, Unfused: unfused}.JSPow(x, jsNumArg(b, 1)))
+		y := jsNumArg(b, 1)
+		m := irM{O: irOps{b}, Unfused: unfused}
+		b.If(b.NonZero(b.Load8(b.Const(0), mem.HdrLegacyPow)), func() { jsAnswerFloat(b, m.LegacyPow(x, y)) })
+		jsAnswerFloat(b, m.JSPow(x, y))
 	}
 }
 

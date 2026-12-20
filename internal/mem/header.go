@@ -123,6 +123,9 @@ const (
 	HdrHostCall = 201
 	// HostCallAsync is HdrHostCall's mark for an async function's call (jitcore's handAsyncCall).
 	HostCallAsync = 2
+	// HdrLegacyPow is 1 (u8) in the arena of a VM whose Math.pow is V8's own pow (fdlibm.LegacyPow,
+	// V8's --no-use-std-math-pow), 0 in one whose is the C library's.
+	HdrLegacyPow = 202
 	// The running realm's %Promise.prototype% (u32, the other half of HdrRealmID's word) while the
 	// promise protector holds, so that native code may do Promise.prototype.then; 0 when it does not.
 	HdrPromiseProto = 204

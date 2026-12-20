@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"github.com/samyfodil/warp/internal/fdlibm"
 	"github.com/samyfodil/warp/internal/parser"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -56,14 +57,34 @@ const (
 	// Error.prototype. Without it every error gets V8's own unnamed stack accessor, its first property,
 	// the one Error.captureStackTrace installs.
 	FeatureErrorStackAccessor
+	// FeatureStdMathPow (--use-std-math-pow): Math.pow and ** compute the C library's pow, glibc's
+	// as this machine's build of it computes it. Without it they compute V8's own (fdlibm's), the
+	// only one V8 had before 13.
+	FeatureStdMathPow
 )
 
 // WithoutFeatures makes a VM without the features f names: their builtins are not there and their
-// syntax is a syntax error.
+// syntax is a syntax error, and what one changes of a builtin's answer is as before it.
 func WithoutFeatures(f Feature) Option { return func(vm *VM) { vm.disabled |= f } }
 
 // featureOn reports whether the VM has f.
 func (vm *VM) featureOn(f Feature) bool { return vm.disabled&f == 0 }
+
+// pow is x**y as the VM computes it, Math.pow's and the ** operator's.
+func (vm *VM) pow(x, y float64) float64 {
+	if vm.featureOn(FeatureStdMathPow) {
+		return value.Pow(x, y)
+	}
+	return fdlibm.LegacyPow(x, y)
+}
+
+// legacyPowFlag is mem.HdrLegacyPow's byte for the VM.
+func (vm *VM) legacyPowFlag() uint8 {
+	if vm.featureOn(FeatureStdMathPow) {
+		return 0
+	}
+	return 1
+}
 
 // featureProp is a builtin property a feature brings: key on the object path names, from the
 // realm's global ("Math", "Date.prototype"), or one of the intrinsics no global reaches

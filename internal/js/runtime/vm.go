@@ -1129,6 +1129,7 @@ func New(m *mem.Memory, opts ...Option) *VM {
 	for _, opt := range opts {
 		opt(vm)
 	}
+	m.WriteUint8(mem.HdrLegacyPow, vm.legacyPowFlag())
 	vm.initTier2()
 	return vm
 }
@@ -4954,7 +4955,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				case bytecode.OpMod:
 					r = value.Mod(x, y)
 				default: // OpPow
-					r = value.Pow(x, y)
+					r = vm.pow(x, y)
 				}
 				vm.setReg(frame, a, value.Number(r))
 				break

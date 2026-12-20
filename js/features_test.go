@@ -8,7 +8,32 @@ import (
 const allFeatures = FeatureTemporal | FeatureShadowRealm | FeatureExplicitResourceManagement | FeatureFloat16Array |
 	FeatureErrorIsError | FeatureAtomicsPause | FeatureIteratorSequencing | FeatureJointIteration | FeatureMathSumPrecise |
 	FeaturePromiseAllKeyed | FeatureRegExpEscape | FeatureUint8ArrayBase64 | FeatureImmutableArrayBuffer | FeatureUpsert |
-	FeatureIntlLocaleInfoFunctions | FeatureIntlLocaleVariants | FeatureErrorStackAccessor
+	FeatureIntlLocaleInfoFunctions | FeatureIntlLocaleVariants | FeatureErrorStackAccessor | FeatureStdMathPow
+
+// Without the std pow, Math.pow and ** are V8's own (node 23's 2 ** 33.5, an ulp from glibc's), on
+// either tier and in every form, a constant ** among them; with it they are glibc's.
+func TestStdMathPow(t *testing.T) {
+	const probe = `(() => { const two = 2; let loop = 0; for (let i = 0; i < 3000; i++) loop = Math.pow(two, 33.5) + two ** 33.5;
+		let x = 2; x **= 33.5;
+		return [Math.pow(2, 33.5), 2 ** 33.5, two ** 33.5, x, loop / 2, Math.pow(0.5, 1023.7), 2 ** 0.5, (-8) ** (1 / 3)].join(); })()`
+	for _, c := range []struct {
+		opts []Option
+		want string
+	}{
+		{nil, "12148001999.9042,12148001999.9042,12148001999.9042,12148001999.9042,12148001999.9042,6.84846812545218e-309,1.4142135623730951,NaN"},
+		{[]Option{WithoutFeatures(FeatureStdMathPow)}, "12148001999.904198,12148001999.904198,12148001999.904198,12148001999.904198,12148001999.904198,6.848468125452176e-309,1.4142135623730951,NaN"},
+	} {
+		for _, interp := range []bool{false, true} {
+			opts := c.opts
+			if interp {
+				opts = append(opts[:len(opts):len(opts)], WithInterpreterOnly())
+			}
+			if got := must(t)(newRT(t, opts...).RunString(probe)).String(); got != c.want {
+				t.Errorf("%d options, interpreter %v:\n got %s\nwant %s", len(c.opts), interp, got, c.want)
+			}
+		}
+	}
+}
 
 // probe lists, in one string, whether each feature's builtins are there.
 const featureProbe = `[typeof Temporal, typeof Date.prototype.toTemporalInstant, typeof ShadowRealm, typeof DisposableStack,

@@ -21,6 +21,7 @@ import (
 
 	"github.com/samyfodil/warp/internal/ast"
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/fdlibm"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 	"github.com/samyfodil/warp/internal/wtf8"
@@ -10609,7 +10610,8 @@ func (fc *funcCompiler) emitLoadNumber(r uint16, v float64) {
 // + - * / and unary - / + fold to one OpLoadConst instead of a runtime op chain (which a loop body
 // would recompute every iteration). % and ** call the VM's own value.Mod and value.Pow and the bitwise
 // and shift operators its ToInt32 / ToUint32, so a folded result is bit-identical to the one the number
-// fast path computes at run time.
+// fast path computes at run time. A VM may compute ** with V8's own pow (FeatureStdMathPow), so ** folds
+// only where the two pows agree.
 // foldStringConcat constant-folds a `+` chain of string literals into one UTF-16 unit slice
 // (`"a" + "b" + "c"` → "abc"). Every leaf must be a string literal and every operator `+`; a
 // non-literal or other operator bails, so `"a" + x` / `"a" + 1` fall through to the runtime `+`.
@@ -10679,7 +10681,9 @@ func foldNumber(e ast.Expr, consts map[string]float64) (float64, bool) {
 		case "%":
 			return value.Mod(a, b), true
 		case "**":
-			return value.Pow(a, b), true
+			r := value.Pow(a, b)
+			l := fdlibm.LegacyPow(a, b)
+			return r, math.Float64bits(r) == math.Float64bits(l) || math.IsNaN(r) && math.IsNaN(l)
 		case "&":
 			return float64(value.ToInt32(a) & value.ToInt32(b)), true
 		case "|":
