@@ -657,6 +657,19 @@ of Next and the plain server on .12, 3 rounds)
   named by its key. v8's serialize and deserialize, util's inspect and assert are read on first
   use, as node's ??= does. Fixture error_serdes (node-recorded with --expose-internals) checks
   the bytes, the rebuilt values, the traps' order and frames, and deserializeError's failures.
+  (ad) internal/mime (12-19): MIMEType and MIMEParams, their private members as js.Private keys
+  (goutil's Run.PrivateGet, PrivateSet and Brand give V8's messages for an object without them:
+  "Cannot read private member #type ...", "Receiver must be an instance of class MIMEParams"). The
+  parse works on the string's UTF-16 code units as node's regular expressions do (an invalid index
+  counts code units); MIMEParams parses its string on first use. Its entries, keys and values are
+  Go generators delegating to the SafeMap iterator of #data as node's yield* does: throw while
+  suspended is yield*'s TypeError for an iterator with no throw method, in the generator's frame.
+  The machinery of Go generator functions, which readline's emitKeys and child_process's
+  parseChannelMessages each had a copy of, is goutil.GeneratorFunction now, and both run on it.
+  Fixture mime (node-recorded). Deviation: a Go generator's next, return and throw are those of an
+  object standing for %GeneratorPrototype% (one per runtime), which inherits from it: V8's own
+  methods take only the VM's generators. So Object.getPrototypeOf(f.prototype) is that object, not
+  %GeneratorPrototype%, which is in the chain one step further up.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,

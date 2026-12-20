@@ -1,0 +1,103 @@
+"text/html" ok ["text","html","text/html","text/html","text/html",[]]
+"TEXT/HTML" ok ["text","html","text/html","text/html","text/html",[]]
+" \t\r\ntext/plain" ok ["text","plain","text/plain","text/plain","text/plain",[]]
+"text/plain \t" ok ["text","plain","text/plain","text/plain","text/plain",[]]
+"text/plain;charset=utf-8" ok ["text","plain","text/plain","text/plain;charset=utf-8","text/plain;charset=utf-8",[["charset","utf-8"]]]
+"text/plain; charset=\"utf-8\"" ok ["text","plain","text/plain","text/plain;charset=utf-8","text/plain;charset=utf-8",[["charset","utf-8"]]]
+"text/plain;charset=UTF-8;charset=ascii" ok ["text","plain","text/plain","text/plain;charset=UTF-8","text/plain;charset=UTF-8",[["charset","UTF-8"]]]
+"text/plain;CHARSET=x" ok ["text","plain","text/plain","text/plain;charset=x","text/plain;charset=x",[["charset","x"]]]
+"text/plain;a=b;;c=d" ok ["text","plain","text/plain","text/plain;a=b;c=d","text/plain;a=b;c=d",[["a","b"],["c","d"]]]
+"text/plain;a;b=c" ok ["text","plain","text/plain","text/plain;b=c","text/plain;b=c",[["b","c"]]]
+"text/plain;a=" ok ["text","plain","text/plain","text/plain","text/plain",[]]
+"text/plain;a=\"\"" ok ["text","plain","text/plain","text/plain;a=\"\"","text/plain;a=\"\"",[["a",""]]]
+"text/plain;a=\"x\\\"y\"" ok ["text","plain","text/plain","text/plain;a=\"x\\\"y\"","text/plain;a=\"x\\\"y\"",[["a","x\"y"]]]
+"text/plain;a=\"x\\" ok ["text","plain","text/plain","text/plain;a=\"x\\\\\"","text/plain;a=\"x\\\\\"",[["a","x\\"]]]
+"text/plain;a=\"unterminated" ok ["text","plain","text/plain","text/plain;a=unterminated","text/plain;a=unterminated",[["a","unterminated"]]]
+"text/plain;a=\"x\"junk;b=c" ok ["text","plain","text/plain","text/plain;a=x;b=c","text/plain;a=x;b=c",[["a","x"],["b","c"]]]
+"text/plain;a=b c ;d=e" ok ["text","plain","text/plain","text/plain;a=\"b c\";d=e","text/plain;a=\"b c\";d=e",[["a","b c"],["d","e"]]]
+"text/plain;a=é" ok ["text","plain","text/plain","text/plain;a=\"é\"","text/plain;a=\"é\"",[["a","é"]]]
+"text/plain;a=Ā" ok ["text","plain","text/plain","text/plain","text/plain",[]]
+"text/plain;a b=c" ok ["text","plain","text/plain","text/plain","text/plain",[]]
+"text/plain; a=b ; c = d" ok ["text","plain","text/plain","text/plain;a=b","text/plain;a=b",[["a","b"]]]
+"application/vnd.api+json" ok ["application","vnd.api+json","application/vnd.api+json","application/vnd.api+json","application/vnd.api+json",[]]
+"a/b;x=\"\\\\\"" ok ["a","b","a/b","a/b;x=\"\\\\\"","a/b;x=\"\\\\\"",[["x","\\"]]]
+"a/b;x=\"a;b\"" ok ["a","b","a/b","a/b;x=\"a;b\"","a/b;x=\"a;b\"",[["x","a;b"]]]
+"a/b;é=1" ok ["a","b","a/b","a/b","a/b",[]]
+"a/b;=x" ok ["a","b","a/b","a/b","a/b",[]]
+"" threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a type in \"\" is invalid" | parseTypeAndSubtype (node:internal/mime:51:11) | new MIMEType (node:internal/mime:332:18) | <file>:26:13
+"/" threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a type in \"/\" is invalid" | parseTypeAndSubtype (node:internal/mime:51:11) | new MIMEType (node:internal/mime:332:18) | <file>:26:13
+"text" threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a type in \"text\" is invalid" | parseTypeAndSubtype (node:internal/mime:51:11) | new MIMEType (node:internal/mime:332:18) | <file>:26:13
+"text/" threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a subtype in \"text/\" is invalid" | parseTypeAndSubtype (node:internal/mime:73:11) | new MIMEType (node:internal/mime:332:18) | <file>:26:13
+"/html" threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a type in \"/html\" is invalid" | parseTypeAndSubtype (node:internal/mime:51:11) | new MIMEType (node:internal/mime:332:18) | <file>:26:13
+"te xt/html" threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a type in \"te xt/html\" is invalid at 2" | parseTypeAndSubtype (node:internal/mime:51:11) | new MIMEType (node:internal/mime:332:18) | <file>:26:13
+"text/ht ml" threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a subtype in \"text/ht ml\" is invalid at 2" | parseTypeAndSubtype (node:internal/mime:73:11) | new MIMEType (node:internal/mime:332:18) | <file>:26:13
+"text/htmlé" threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a subtype in \"text/htmlé\" is invalid at 4" | parseTypeAndSubtype (node:internal/mime:73:11) | new MIMEType (node:internal/mime:332:18) | <file>:26:13
+"é/x" threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a type in \"é/x\" is invalid at 0" | parseTypeAndSubtype (node:internal/mime:51:11) | new MIMEType (node:internal/mime:332:18) | <file>:26:13
+"text/html;" ok ["text","html","text/html","text/html","text/html",[]]
+"text/html ; a=1" ok ["text","html","text/html","text/html;a=1","text/html;a=1",[["a","1"]]]
+"x/y;a=\"b\";a=c" ok ["x","y","x/y","x/y;a=b","x/y;a=b",[["a","b"]]]
+template conversion ok image/png;q=1
+toString throws threw Error undefined "ts Object.toString (<file>:42:93)" | Object.toString (<file>:42:68)
+symbol threw TypeError undefined "Cannot convert a Symbol value to a string" | new MIMEType (node:internal/mime:331:5) | <file>:43:25
+number threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a type in \"5\" is invalid" | parseTypeAndSubtype (node:internal/mime:51:11) | new MIMEType (node:internal/mime:332:18) | <file>:44:25
+set type="IMAGE" ok image/plain;a=1
+set type="" threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a type in \"\" is invalid" | set type (node:internal/mime:346:13) | <file>:49:65
+set type="a b" threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a type in \"a b\" is invalid at 1" | set type (node:internal/mime:346:13) | <file>:49:65
+set type="x/" threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a type in \"x/\" is invalid at 1" | set type (node:internal/mime:346:13) | <file>:49:65
+set subtype="PNG" ok image/png;a=1
+set subtype="" threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a subtype in \"\" is invalid" | set subtype (node:internal/mime:359:13) | <file>:49:65
+set subtype="é" threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a subtype in \"é\" is invalid at 0" | set subtype (node:internal/mime:359:13) | <file>:49:65
+set type="Video" ok video/png;a=1
+setter toString frames threw Error undefined "Object.toString (<file>:51:90)" | Object.toString (<file>:51:73)
+params same true true
+get ok ["1",null,true,false]
+set ok a=1;B="x y";c="";d="\"q\"\\"
+set name invalid threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a parameter name in \"a b\" is invalid at 1" | MIMEParams.set (node:internal/mime:168:13) | <file>:57:37
+set name empty threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a parameter name in \"\" is invalid" | MIMEParams.set (node:internal/mime:168:13) | <file>:58:35
+set value invalid threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a parameter value in \"Ā\" is invalid at 0" | MIMEParams.set (node:internal/mime:178:13) | <file>:59:38
+set value newline threw TypeError ERR_INVALID_MIME_SYNTAX "The MIME syntax for a parameter value in \"a\nb\" is invalid at 1" | MIMEParams.set (node:internal/mime:178:13) | <file>:60:38
+set converts ok a=1;B="x y";c="";d="\"q\"\\";n=12
+set name toString frames threw Error undefined "Object.toString (<file>:62:87)" | Object.toString (<file>:62:70)
+set value toString frames threw Error undefined "Object.toString (<file>:63:93)" | Object.toString (<file>:63:76)
+delete ok a=1;c="";d="\"q\"\\";n=12 video/png;a=1;c="";d="\"q\"\\";n=12
+toJSON ok {"m":"video/png;a=1;c=\"\";d=\"\\\"q\\\"\\\\\";n=12","p":"a=1;c=\"\";d=\"\\\"q\\\"\\\\\";n=12"}
+keys ok ["a","c","d","n"]
+values ok ["1","","\"q\"\\","12"]
+entries ok [["a","1"],["c",""],["d","\"q\"\\"],["n","12"]]
+iterator is entries ok true
+gen [object Generator] true true true function next 1
+gen next {"value":["a","1"],"done":false} {"value":["c",""],"done":false}
+gen sees set during iteration [["d","\"q\"\\"],["n","12"],["late","added"]] {"done":true}
+return at start {"value":7,"done":true} {"done":true}
+return mid {"value":8,"done":true} {"done":true}
+throw at start threw Error undefined "t1" | <file>:87:43
+after throw at start {"done":true}
+throw mid threw TypeError undefined "The iterator does not provide a 'throw' method." | MIMEParams.values (node:internal/mime:199:23) | values.throw (<anonymous>) | <file>:91:37
+after throw mid {"done":true}
+parse at first next ["y"]
+MIMEParams get on {} threw TypeError undefined "Receiver must be an instance of class MIMEParams" | Object.get (node:internal/mime:148:10) | <file>:101:72
+MIMEParams has on {} threw TypeError undefined "Receiver must be an instance of class MIMEParams" | Object.has (node:internal/mime:157:10) | <file>:101:72
+MIMEParams delete on {} threw TypeError undefined "Receiver must be an instance of class MIMEParams" | Object.delete (node:internal/mime:143:10) | <file>:101:72
+MIMEParams set on {} threw TypeError undefined "Receiver must be an instance of class MIMEParams" | Object.set (node:internal/mime:162:10) | <file>:101:72
+MIMEParams toString on {} threw TypeError undefined "Receiver must be an instance of class MIMEParams" | Object.toString (node:internal/mime:203:10) | <file>:101:72
+MIMEParams entries on {} threw TypeError undefined "Receiver must be an instance of class MIMEParams" | Object.entries (node:internal/mime:188:10) | entries.next (<anonymous>) | <file>:104:105
+MIMEParams keys on {} threw TypeError undefined "Receiver must be an instance of class MIMEParams" | Object.keys (node:internal/mime:193:10) | keys.next (<anonymous>) | <file>:104:105
+MIMEParams values on {} threw TypeError undefined "Receiver must be an instance of class MIMEParams" | Object.values (node:internal/mime:198:10) | values.next (<anonymous>) | <file>:104:105
+MIMEType get type on {} threw TypeError undefined "Cannot read private member #type from an object whose class did not declare it" | get type (node:internal/mime:339:17) | <file>:108:53
+MIMEType set type on {} threw TypeError undefined "Cannot write private member #type to an object whose class did not declare it" | set type (node:internal/mime:348:16) | <file>:109:64
+MIMEType get subtype on {} threw TypeError undefined "Cannot read private member #subtype from an object whose class did not declare it" | get subtype (node:internal/mime:352:17) | <file>:108:53
+MIMEType set subtype on {} threw TypeError undefined "Cannot write private member #subtype to an object whose class did not declare it" | set subtype (node:internal/mime:361:19) | <file>:109:64
+MIMEType get essence on {} threw TypeError undefined "Cannot read private member #type from an object whose class did not declare it" | get essence (node:internal/mime:365:20) | <file>:108:53
+MIMEType get params on {} threw TypeError undefined "Cannot read private member #parameters from an object whose class did not declare it" | get params (node:internal/mime:369:17) | <file>:108:53
+MIMEType toString on {} threw TypeError undefined "Cannot read private member #type from an object whose class did not declare it" | Object.toString (node:internal/mime:373:23) | <file>:111:70
+MIMEType call threw TypeError undefined "Class constructor MIMEType cannot be invoked without 'new'" | <file>:112:32
+MIMEParams call threw TypeError undefined "Class constructor MIMEParams cannot be invoked without 'new'" | <file>:113:34
+new MIMEParams ok a=b null
+instantiateMimeParams gone ok false
+MIMEType MIMEType 1 length:number:c name:string:c prototype:object:
+MIMEType.prototype constructor:fn(1)+proto:wc type:getset:c subtype:getset:c essence:get:c params:get:c toString:fn(0):wc toJSON:fn(0):wc
+MIMEParams MIMEParams 0 length:number:c name:string:c prototype:object:
+MIMEParams.prototype constructor:fn(0)+proto:wc delete:fn(1):wc get:fn(1):wc has:fn(1):wc set:fn(2):wc entries:fn(0)+proto:wc keys:fn(0)+proto:wc values:fn(0)+proto:wc toString:fn(0):wc toJSON:fn(0):wc Symbol(Symbol.iterator):fn(0)+proto:wc
+generator functions entries true  true | keys true  true | values true  true
+accessor names get type/set type get subtype/set subtype get essence/- get params/-
+inspect MIMEType {} MIMEParams {}
