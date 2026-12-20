@@ -155,6 +155,21 @@ func (vm *VM) MakeConstructorLazy(f value.Value) error {
 	return nil
 }
 
+// MakeAPIConstructor is MakeConstructor(f) for a host function as V8 makes an API function of a
+// FunctionTemplate, with the sloppy function map: after its length and name, its own arguments and
+// caller (read-only data, null unless it is running), then its prototype.
+func (vm *VM) MakeAPIConstructor(f value.Value) error {
+	if cell := vm.lazyFuncCell(f.Ref(), value.FuncFlagLazyMeta); cell != 0 {
+		if err := vm.materializeFuncMeta(f.Ref(), cell); err != nil {
+			return err
+		}
+	}
+	if err := vm.installLegacyFunctionAccessors(f.Ref()); err != nil {
+		return err
+	}
+	return vm.MakeConstructor(f)
+}
+
 // MakeConstructor is MakeConstructor(f): f's own prototype, writable only, an ordinary object of the
 // current realm whose own constructor, writable and configurable, is f.
 func (vm *VM) MakeConstructor(f value.Value) error {

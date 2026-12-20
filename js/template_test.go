@@ -90,6 +90,40 @@ func TestConstructorTemplatePrototype(t *testing.T) {
 	}
 }
 
+// A constructor template's function with LegacyAccessors is V8's API function in full: its own
+// arguments and caller, null and read-only, come between its name and its prototype, as node's
+// FSReqCallback owns them.
+func TestConstructorTemplateLegacyAccessors(t *testing.T) {
+	r := newRT(t)
+	tmpl, err := r.NewConstructorTemplate("", 0, func(FunctionCall) (Value, error) { return Value{}, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl.LegacyAccessors()
+	f, err := tmpl.New(Value{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Set("f", f); err != nil {
+		t.Fatal(err)
+	}
+	v, err := r.RunString(`"use strict";
+		const d = (k) => JSON.stringify(Object.getOwnPropertyDescriptor(f, k));
+		let threw = "no";
+		try { f.caller = 1; } catch (e) { threw = e.constructor.name; }
+		[Reflect.ownKeys(f).join(), d("arguments"), d("caller"), d("prototype"), f.prototype.constructor === f,
+			new f() instanceof f, threw].join(" ")`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}` +
+		` {"value":null,"writable":false,"enumerable":false,"configurable":false} {"value":{},"writable":true,"enumerable":false,"configurable":false}` +
+		` true true TypeError`
+	if got := v.String(); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
 // A function's data does not keep the cycle it closes alive: emitter -> listener -> data -> emitter
 // is garbage once unreachable, so churning through 150 MB of them fits an 8 MB arena.
 func TestFunctionTemplateCycleCollected(t *testing.T) {
