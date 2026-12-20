@@ -142,6 +142,9 @@ type Runtime struct {
 	faultErr  *EngineError // set once native code faulted: the Runtime refuses all further work
 	faultOn   bool         // panic-on-fault is armed by the outermost call in progress
 	faultPrev bool         // the goroutine's setting before it was armed
+
+	builders []*StringBuilder // BuildString's builders, one per nesting depth
+	building int              // the builders in use
 }
 
 // zzCtxHookDelay delays RunContext's interrupt hook (tests: it widens the window in which the hook

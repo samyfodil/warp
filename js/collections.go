@@ -77,6 +77,24 @@ func (v Value) MapClear() error {
 	return v.r.opErr(func() error { return v.r.vm.MapClear(v.val()) })
 }
 
+// MapEntryAt is the entry of the Map v in slot i of its table or the first one after it, in insertion
+// order, and the slot after that entry: a walk from slot 0 reads every entry where the map holds it,
+// as a Map Iterator does, with nothing copied out. false past the last entry. The map is not to
+// change during a walk.
+func (v Value) MapEntryAt(i int) (key, val Value, next int, ok bool, err error) {
+	if err := v.collCheck(); err != nil {
+		return Value{}, Value{}, 0, false, err
+	}
+	k, x, next, ok, err := v.r.vm.MapEntryAt(v.val(), i)
+	if err != nil || !ok {
+		return Value{}, Value{}, next, false, v.r.convertErr(err)
+	}
+	if key, err = v.r.wrap(k); err == nil {
+		val, err = v.r.wrap(x)
+	}
+	return key, val, next, err == nil, err
+}
+
 // SetAdd is V8's Set::Add: Set.prototype.add.call(v, val).
 func (v Value) SetAdd(val Value) error {
 	if err := v.collCheck(); err != nil {

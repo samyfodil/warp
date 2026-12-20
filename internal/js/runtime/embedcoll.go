@@ -70,6 +70,23 @@ func (vm *VM) SetDelete(s, v value.Value) (bool, error) {
 	return x == value.True, err
 }
 
+// MapEntryAt is the entry of the Map m in slot i of its table or the first one after it, in insertion
+// order, and the slot after that entry: a walk from slot 0 reads the entries where the table holds
+// them, as a Map Iterator does. false past the last entry. The map is not to change during a walk.
+func (vm *VM) MapEntryAt(m value.Value, i int) (key, val value.Value, next int, ok bool, err error) {
+	_, table, err := vm.tableOf(m, value.TagMapTable, "Map.prototype.entries")
+	if err != nil {
+		return value.Undefined, value.Undefined, 0, false, err
+	}
+	g := vm.geometry(table)
+	for used := int(vm.readU32(g.Ref, value.HTUsedOff)); i < used; i++ {
+		if k := vm.htKey(g.Ref, g.DataBase, g.Stride, uint32(i)); !k.IsMissing() {
+			return k, vm.htValue(g.Ref, g.DataBase, g.Stride, uint32(i)), i + 1, true, nil
+		}
+	}
+	return value.Undefined, value.Undefined, i, false, nil
+}
+
 // CollectionSize is the size of the Map (isMap) or Set v.
 func (vm *VM) CollectionSize(v value.Value, isMap bool) (int, error) {
 	tag, method := value.TagSetTable, "get Set.prototype.size"
