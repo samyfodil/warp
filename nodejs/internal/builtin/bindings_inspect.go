@@ -316,9 +316,10 @@ func init() {
 			return r.ToValue(r.DefaultLocale())
 		})
 	})
-	// internalBinding('builtins') (src/node_builtins.cc): the builtin ids, each one's function, and
-	// where realm.js hands back its loaders. natives (the sources, of the lib files warp still runs
-	// as JS) and builtinIds are native data properties, a fresh object or array on every read.
+	// internalBinding('builtins') (src/node_builtins.cc): the builtin ids and their categories, the
+	// serialized config.gypi, each module's function, what was compiled, and where the realm hands
+	// back its loaders. natives (the sources, of the lib files warp still runs as JS), builtinIds and
+	// builtinCategories are native data properties, made afresh on every read.
 	RegisterBinding("builtins", func(r *js.Runtime) (js.Value, error) {
 		o, err := r.NewObject()
 		if err != nil {
@@ -341,13 +342,34 @@ func init() {
 		if err != nil {
 			return js.Value{}, err
 		}
+		if err := o.SetNativeDataProperty("builtinCategories", func() (js.Value, error) { return builtinCategories(r) }, nil, true); err != nil {
+			return js.Value{}, err
+		}
 		err = o.SetNativeDataProperty("builtinIds", func() (js.Value, error) { return r.ToValue(builtinIDs()) }, nil, true)
 		if err != nil {
 			return js.Value{}, err
 		}
+		config, err := Config()
+		if err != nil {
+			return js.Value{}, err
+		}
+		cv, err := r.ToValue(config)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := o.DefineDataProperty("config", cv, false, true, false); err != nil {
+			return js.Value{}, err
+		}
 		fns := map[string]js.Func{
+			"getCacheUsage": func(js.FunctionCall) (js.Value, error) { return cacheUsage(r) },
 			"compileFunction": func(call js.FunctionCall) (js.Value, error) {
-				return compileFunction(r, call.Argument(0).String())
+				s, err := get(r)
+				if err != nil {
+					return js.Value{}, err
+				}
+				id := call.Argument(0).String()
+				s.noteCompiled(id)
+				return compileFunction(r, id)
 			},
 			"setInternalLoaders": func(call js.FunctionCall) (js.Value, error) {
 				s, err := get(r)
@@ -360,7 +382,10 @@ func init() {
 			// No code cache is built in: every builtin compiles from its source.
 			"hasCachedBuiltins": func(js.FunctionCall) (js.Value, error) { return r.ToValue(false) },
 		}
-		return o, goutil.SetFuncs(r, o, fns, "compileFunction", "hasCachedBuiltins", "setInternalLoaders")
+		if err := goutil.SetFuncs(r, o, fns, "getCacheUsage", "compileFunction", "hasCachedBuiltins", "setInternalLoaders"); err != nil {
+			return js.Value{}, err
+		}
+		return o, frozenBinding(r, o)
 	})
 
 }

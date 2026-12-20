@@ -132,8 +132,9 @@ type state struct {
 	primordials js.Value
 	require     js.Value // the internal loaders the builtins binding's setInternalLoaders was given
 	binding     js.Value
-	loader      *realm // the Runtime's realm, once its loaders are made
-	started     bool   // the realm has started
+	loader      *realm   // the Runtime's realm, once its loaders are made
+	started     bool     // the realm has started
+	compiled    []string // the builtin ids compiled, in order (getCacheUsage)
 }
 
 // get is r's builtin loader, made on first use: node's primordials, then the Runtime's realm
@@ -243,6 +244,9 @@ func internalBinding(r *js.Runtime, s *state, name string) (js.Value, error) {
 		if v, err = fn(r); err != nil {
 			return err
 		}
+		if err := templateInstance(r, v); err != nil {
+			return err
+		}
 		s.bindings[name] = v
 		for _, e := range ext {
 			if err := e(r, v); err != nil {
@@ -253,6 +257,42 @@ func internalBinding(r *js.Runtime, s *state, name string) (js.Value, error) {
 		return nil
 	})
 	return v, err
+}
+
+// templateInstance gives binding v, when made with Object.prototype, the prototype node's bindings
+// have: a binding's exports is an instance of its ObjectTemplate (GetInternalBindingExportObject),
+// so of the function of no name V8 makes for the template, whose prototype holds its constructor.
+// A binding that sets its own prototype (constants: null) keeps it.
+func templateInstance(r *js.Runtime, v js.Value) error {
+	if !v.IsObject() || v.IsFunction() {
+		return nil
+	}
+	p, err := v.Prototype()
+	if err != nil {
+		return err
+	}
+	plain, err := r.NewObject()
+	if err != nil {
+		return err
+	}
+	objectProto, err := plain.Prototype()
+	if err != nil || !p.StrictEquals(objectProto) {
+		return err
+	}
+	t, err := r.NewConstructorTemplate("", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
+	if err != nil {
+		return err
+	}
+	t.LegacyAccessors()
+	ctor, err := t.New(js.Value{})
+	if err != nil {
+		return err
+	}
+	proto, err := ctor.Get("prototype")
+	if err != nil {
+		return err
+	}
+	return v.SetPrototype(proto)
 }
 
 func source(id string) string {

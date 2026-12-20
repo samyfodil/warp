@@ -1,8 +1,6 @@
 package process
 
 import (
-	_ "embed"
-	"encoding/json"
 	"io"
 	"math"
 	"runtime"
@@ -471,26 +469,15 @@ func (p *proc) exitAccessors(b *builder) {
 	}
 }
 
-//go:embed processconfig_linux_x64.json
-var configLinuxX64 []byte
-
-//go:embed processconfig_darwin_arm64.json
-var configDarwinArm64 []byte
-
-// config is process.config, node's serialized config.gypi, frozen throughout: the recording of node
-// on this platform, or node's linux x64 one where none was recorded.
+// config is process.config: the builtins binding's config, node's serialized config.gypi, parsed and
+// frozen throughout.
 func (p *proc) config(b *builder) js.Value {
-	src := configLinuxX64
-	if runtime.GOOS == "darwin" && runtime.GOARCH == "arm64" {
-		src = configDarwinArm64
-	}
-	var rec struct {
-		Config json.RawMessage `json:"config"`
-	}
 	if b.err != nil {
 		return js.Value{}
 	}
-	if b.err = json.Unmarshal(src, &rec); b.err != nil {
+	src, err := builtin.Config()
+	if err != nil {
+		b.err = err
 		return js.Value{}
 	}
 	jsonObj, err := p.r.Get("JSON")
@@ -516,7 +503,7 @@ func (p *proc) config(b *builder) js.Value {
 	reviver := b.fn("", 2, func(call js.FunctionCall) (js.Value, error) {
 		return p.r.Call(freeze, object, call.Argument(1))
 	})
-	v, err := p.r.Call(parse, jsonObj, b.value(string(rec.Config)), reviver)
+	v, err := p.r.Call(parse, jsonObj, b.value(src), reviver)
 	if b.err == nil {
 		b.err = err
 	}

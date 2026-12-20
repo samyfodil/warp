@@ -877,6 +877,7 @@ func (m *realm) compileAndRun(x *goutil.Run, this, id, requireFn js.Value) {
 		return
 	}
 	name := id.String()
+	m.native.noteCompiled(name)
 	src, load, core := lookupBuiltin(name)
 	switch {
 	case src != "":

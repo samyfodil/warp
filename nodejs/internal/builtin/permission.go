@@ -24,7 +24,19 @@ func permissionBinding(r *js.Runtime) (js.Value, error) {
 		scope := c.Argument(0)
 		return r.Bool(scope.IsString() && permissionScopes[scope.String()]), nil
 	})
-	return o, err
+	if err != nil {
+		return js.Value{}, err
+	}
+	return o, frozenBinding(r, o)
+}
+
+// frozenBinding freezes binding o, made with Object.prototype, as an instance of its template, as
+// node freezes the builtins and permission bindings once their template has made them.
+func frozenBinding(r *js.Runtime, o js.Value) error {
+	if err := templateInstance(r, o); err != nil {
+		return err
+	}
+	return o.SetIntegrityLevel(true)
 }
 
 // loadPermission is node's internal/process/permission: a frozen object of no prototype whose

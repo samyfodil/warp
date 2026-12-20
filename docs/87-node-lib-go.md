@@ -769,8 +769,30 @@ of Next and the plain server on .12, 3 rounds)
   internal module also registered as a core module); DefineLazyProperties keeps the id and keys its
   getters read after the caller returned. Fixture realm (node-recorded with --expose-internals): the
   process's loaders, and a realm compileFunction made run over a process and bindings of the test's.
+  (am) internalBinding('builtins') in full (12-20): builtinCategories (src/node_builtins.cc's
+  GetBuiltinCategories over warp's ids), config (the serialized config.gypi, recorded per platform by
+  builtinsconfig.gen.js; process.config is now parsed from it, as node.js parses it, in place of a
+  recording of its own) and getCacheUsage (every builtin compiled without a code cache, none being
+  built in, and the modules of node's startup snapshot). The binding is frozen, as node freezes it,
+  and so is permission's; natives, builtinIds and builtinCategories stay native data properties,
+  made afresh on every read (the runtime keeps a native data property native through a freeze or a
+  define of its attributes, as V8 keeps an AccessorInfo). Every binding's exports is now an instance
+  of its own template's constructor, a function of no name owning arguments and caller as V8's API
+  functions do (js.FunctionTemplate.LegacyAccessors), as GetInternalBindingExportObject makes them;
+  constants keeps its null prototype. Found on the way: the option table had been recorded with the
+  --expose-internals its generator runs under, so since pre_execution's port every program had
+  node's internals exposed (require('internal/util') loaded, builtinModules listed 162 internal
+  ids). Fixture builtins_binding.
+  builtinIds is warp's 220 ids against node's 353: node's internal modules that warp's Go modules
+  do the work of without the ids (internal/crypto/*, internal/fs/*, internal/http2/*,
+  internal/test_runner/*, internal/main/*, internal/repl/*, internal/debugger/*, internal/inspector/*,
+  internal/process/promises and others), the deps (acorn, undici, minimatch, amaro, the v8 tools),
+  and the public modules below; warp alone has internal/fetch and internal/net/{server,socket}.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
-  domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
+  domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea, and the
+  legacy stream aliases _stream_duplex, _stream_passthrough, _stream_readable, _stream_transform,
+  _stream_wrap and _stream_writable. V8's API constructors made outside a template (FSReqCallback,
+  the wraps) own no arguments and caller yet. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
   checkPrime and generatePrime, Certificate, setEngine, setFips and secureHeapUsed; http's WebSocket,
   CloseEvent and MessageEvent (undici's); process.report; v8.takeCoverage and stopCoverage; and
