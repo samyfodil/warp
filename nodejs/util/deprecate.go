@@ -185,7 +185,7 @@ func (u *internalUtil) emitDeprecation(d, self, this js.Value, site js.FrameSite
 		return err
 	}
 	return u.in(site, this, self, func() error {
-		if code.IsString() && code.String() == "ExperimentalWarning" {
+		if code.EqualsString("ExperimentalWarning") {
 			return u.in(u.sites.emitDeprecation, js.Value{}, js.Value{}, func() error { return u.emitWarning(msg, code, self) })
 		}
 		if code.IsUndefined() {

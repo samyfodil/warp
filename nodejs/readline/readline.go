@@ -519,7 +519,7 @@ func (p *rlMod) ttyWriteDumbFn(c js.FunctionCall) (js.Value, error) {
 			}
 			x.SetK(502, 26, this, k.sawReturnAt, x.Number(0))
 		default:
-			if s.IsString() && s.String() != "" {
+			if s.IsString() && !s.EqualsString("") {
 				x.Set(507, 19, this, "line", x.Add(507, 22, x.Get(507, 14, this, "line"), s))
 				x.Set(508, 21, this, "cursor", x.Add(508, 26, x.Get(508, 14, this, "cursor"), x.Length(508, 26, s)))
 				x.Invoke(509, 14, this, "_writeToOutput", "this._writeToOutput", s)

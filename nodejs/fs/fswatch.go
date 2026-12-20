@@ -191,7 +191,7 @@ func (a *api) fsEventStart(c js.FunctionCall) (js.Value, error) {
 	}
 	isTrue := func(v js.Value) bool { return v.IsBool() && v.ToBoolean() }
 	enc := "utf8"
-	if v := c.Argument(3); v.IsString() && (v.String() == "buffer" || a.isEncoding(v)) {
+	if v := c.Argument(3); v.IsString() && (v.EqualsString("buffer") || a.isEncoding(v)) {
 		enc = v.String()
 	}
 	status, err := e.start(path, isTrue(c.Argument(1)), isTrue(c.Argument(2)), enc)

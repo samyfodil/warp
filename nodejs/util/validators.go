@@ -972,7 +972,7 @@ func (c *vcall) validateEncoding() error {
 	}
 	c.at(408, 23)
 	length, err := goutil.Get(c.m.r, data, c.str("length"))
-	if err != nil || !normalized.IsString() || normalized.String() != "hex" {
+	if err != nil || !normalized.EqualsString("hex") {
 		return err
 	}
 	c.at(410, 46)

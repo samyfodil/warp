@@ -202,7 +202,7 @@ var navigatorArchLines = map[string]int{"linux": 55, "freebsd": 62, "openbsd": 6
 func (n *navigatorLib) getNavigatorPlatform(c js.FunctionCall) (js.Value, error) {
 	arch, platform := c.Argument(0), c.Argument(1)
 	return n.l.In(n.f, "getNavigatorPlatform", 78, 13, c.This, js.Value{}, func(x *goutil.Run) js.Value {
-		is := func(v js.Value, s string) bool { return v.IsString() && v.String() == s }
+		is := func(v js.Value, s string) bool { return v.EqualsString(s) }
 		if platform.IsString() {
 			if p, ok := navigatorPlatforms[platform.String()]; ok {
 				switch {

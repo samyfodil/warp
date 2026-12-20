@@ -11,7 +11,7 @@ func init() { builtin.RegisterInternal("internal/data_url", loadDataURL) }
 
 // node 23.11.1's lib/internal/data_url.js in Go: dataURLProcessor, the fetch standard's data: URL
 // processor. Each function runs in node's frame, its reads and calls at node's line and column;
-// the string work between them is Go's, over UTF-16 code units.
+// the string work between them reads UTF-16 code units where the strings lie in the arena.
 
 type dataURLLib struct {
 	r                                                    *js.Runtime
@@ -58,39 +58,43 @@ func (d *dataURLLib) process(c js.FunctionCall) (js.Value, error) {
 		if x.Err != nil {
 			return js.Value{}
 		}
-		s, err := input.AppendUnits(nil)
+		s, err := input.Reader()
 		if err != nil {
 			x.Fail(err)
 			return js.Value{}
 		}
-		mimeLength := len(s)
-		for i, c := range s {
-			if c == ',' {
+		mimeLength := s.Len()
+		for i := 0; i < s.Len(); i++ {
+			if s.At(i) == ',' {
 				mimeLength = i
 				break
 			}
 		}
-		if mimeLength >= len(s) {
+		if mimeLength >= s.Len() {
 			return d.failure
 		}
-		mime := trimASCIIWhitespace(s[:mimeLength])
-		encodedBody := x.Do(75, 23, func() (js.Value, error) { return d.r.Substring(input, mimeLength+1, len(s)) })
+		lo, hi := trimASCIIWhitespace(s, mimeLength)
+		encodedBody := x.Do(75, 23, func() (js.Value, error) { return d.r.Substring(input, mimeLength+1, s.Len()) })
 		body := x.Do(78, 14, func() (js.Value, error) { return d.stringPercentDecode(encodedBody) })
 		if x.Err != nil {
 			return js.Value{}
 		}
-		if rest, ok := base64Type(mime); ok {
+		if end, ok := base64Type(s, lo, hi); ok {
 			stringBody := x.Do(85, 24, func() (js.Value, error) { return d.isomorphicDecode(body) })
 			body = x.Do(89, 12, func() (js.Value, error) { return d.forgivingBase64(stringBody) })
 			if x.Err != nil || body.StrictEquals(d.failure) {
 				return body
 			}
-			mime = rest
+			hi = end
 		}
-		if len(mime) > 0 && mime[0] == ';' {
-			mime = append([]uint16{'t', 'e', 'x', 't', '/', 'p', 'l', 'a', 'i', 'n'}, mime...)
-		}
-		mimeType := x.Do(120, 22, func() (js.Value, error) { return d.r.StringFromUnits(mime) })
+		mimeType := x.Do(120, 22, func() (js.Value, error) {
+			return d.r.BuildString(func(b *js.StringBuilder) error {
+				if hi > lo && s.At(lo) == ';' {
+					b.WriteString("text/plain")
+				}
+				return b.WriteSlice(input, lo, hi)
+			})
+		})
 		record := x.Construct(120, 22, d.mimeType, mimeType)
 		if _, ok := goutil.Thrown(x.Err); ok {
 			x.Err = nil
@@ -297,34 +301,50 @@ func (d *dataURLLib) isomorphicDecode(input js.Value) (js.Value, error) {
 // forgivingBase64 is forgivingBase64(data), called at 89:12: the bytes data's base64 decodes to, a
 // Uint8Array over Buffer.from's, or 'failure'.
 func (d *dataURLLib) forgivingBase64(data js.Value) (js.Value, error) {
-	units, err := data.AppendUnits(nil)
+	s, err := data.Reader()
 	if err != nil {
 		return js.Value{}, err
 	}
-	s := units[:0]
-	for _, c := range units {
-		if !isASCIIWhitespace(c) {
-			s = append(s, c)
+	// count, last and prev: data's code units that are no ASCII whitespace, its last and the one before.
+	count, last, prev := 0, uint16(0), uint16(0)
+	for i := 0; i < s.Len(); i++ {
+		if c := s.At(i); !isASCIIWhitespace(c) {
+			count, prev, last = count+1, last, c
 		}
 	}
-	n := len(s)
-	if n%4 == 0 && n > 0 && s[n-1] == '=' {
+	n := count
+	if n%4 == 0 && n > 0 && last == '=' {
 		n--
-		if n > 0 && s[n-1] == '=' {
+		if n > 0 && prev == '=' {
 			n--
 		}
 	}
 	if n%4 == 1 {
 		return d.failure, nil
 	}
-	for _, c := range s[:n] {
+	for i, k := 0, 0; k < n; i++ {
+		c := s.At(i)
+		if isASCIIWhitespace(c) {
+			continue
+		}
 		if !(c == '+' || c == '/' || c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z') {
 			return d.failure, nil
 		}
+		k++
 	}
-	stripped, err := d.r.StringFromUnits(s)
-	if err != nil {
-		return js.Value{}, err
+	stripped := data
+	if count < s.Len() {
+		stripped, err = d.r.BuildString(func(b *js.StringBuilder) error {
+			for i := 0; i < s.Len(); i++ {
+				if c := s.At(i); !isASCIIWhitespace(c) {
+					b.WriteUnit(c)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return js.Value{}, err
+		}
 	}
 	return d.l.In(d.f, "forgivingBase64", 282, 25, js.Value{}, js.Value{}, func(x *goutil.Run) js.Value {
 		buffer := x.Invoke(282, 25, d.buffer, "from", "Buffer.from", stripped, x.Str("base64"))
@@ -335,45 +355,47 @@ func (d *dataURLLib) forgivingBase64(data js.Value) (js.Value, error) {
 	})
 }
 
-// base64Type is mimeType without its ';' + spaces + "base64" (any case) at its end, when it ends so.
-func base64Type(mime []uint16) ([]uint16, bool) {
-	n := len(mime) - 6
-	if n < 1 {
-		return nil, false
+// base64Type is the end of mimeType, the code units [lo, hi) of s, without its ';' + spaces +
+// "base64" (any case) at its end, when it ends so.
+func base64Type(s js.StringReader, lo, hi int) (int, bool) {
+	n := hi - 6
+	if n < lo+1 {
+		return 0, false
 	}
 	for i, c := range "base64" {
-		u := mime[n+i]
+		u := s.At(n + i)
 		if u >= 'A' && u <= 'Z' {
 			u += 'a' - 'A'
 		}
 		if u != uint16(c) {
-			return nil, false
+			return 0, false
 		}
 	}
-	for n > 0 && mime[n-1] == ' ' {
+	for n > lo && s.At(n-1) == ' ' {
 		n--
 	}
-	if n == 0 || mime[n-1] != ';' {
-		return nil, false
+	if n == lo || s.At(n-1) != ';' {
+		return 0, false
 	}
-	return mime[:n-1], true
+	return n - 1, true
 }
 
 func isASCIIWhitespace(c uint16) bool {
 	return c == '\r' || c == '\n' || c == '\t' || c == '\f' || c == ' '
 }
 
-// trimASCIIWhitespace is removeASCIIWhitespace(s, true, true).
-func trimASCIIWhitespace(s []uint16) []uint16 {
-	lead, trail := 0, len(s)-1
-	for lead < len(s) && isASCIIWhitespace(s[lead]) {
+// trimASCIIWhitespace is removeASCIIWhitespace of the first n code units of s, both ends: those
+// left, [lo, hi).
+func trimASCIIWhitespace(s js.StringReader, n int) (lo, hi int) {
+	lead, trail := 0, n-1
+	for lead < n && isASCIIWhitespace(s.At(lead)) {
 		lead++
 	}
-	for trail > 0 && isASCIIWhitespace(s[trail]) {
+	for trail > 0 && isASCIIWhitespace(s.At(trail)) {
 		trail--
 	}
 	if lead > trail {
-		return s[:0]
+		return 0, 0
 	}
-	return s[lead : trail+1]
+	return lead, trail + 1
 }

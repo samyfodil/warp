@@ -477,7 +477,7 @@ func (c *clientMod) upgraded(socket, req, parser, d, bytesParsed js.Value) error
 		return err
 	}
 	event := c.str.upgrade
-	if method.IsString() && method.String() == "CONNECT" {
+	if method.EqualsString("CONNECT") {
 		event = c.str.connect
 	}
 	n, err := c.call(cUpCount, socket, req, k.listenerCount, event)
@@ -557,7 +557,7 @@ func (c *clientMod) parserOnIncomingClientJS(call js.FunctionCall) (js.Value, er
 	if err != nil {
 		return js.Value{}, err
 	}
-	if method.IsString() && method.String() == "CONNECT" {
+	if method.EqualsString("CONNECT") {
 		if err := res.SetProp(k.upgrade, r.Bool(true)); err != nil {
 			return js.Value{}, err
 		}
@@ -620,7 +620,7 @@ func (c *clientMod) parserOnIncomingClientJS(call js.FunctionCall) (js.Value, er
 			return js.Value{}, err
 		}
 	}
-	if method.IsString() && method.String() == "HEAD" {
+	if method.EqualsString("HEAD") {
 		return r.Number(1), nil
 	}
 	status, err = res.GetProp(k.statusCode)
@@ -1191,7 +1191,7 @@ func (c *clientMod) onSocketNTJS(call js.FunctionCall) (js.Value, error) {
 					if err != nil {
 						return js.Value{}, err
 					}
-					if code.IsString() && code.String() == "ERR_STREAM_PREMATURE_CLOSE" {
+					if code.EqualsString("ERR_STREAM_PREMATURE_CLOSE") {
 						er = c.null
 					}
 				}

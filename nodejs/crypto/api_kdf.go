@@ -156,7 +156,7 @@ func (a *api) scryptResult(res js.Value) error {
 	if res.IsBool() && !res.ToBoolean() {
 		return a.scryptParams("")
 	}
-	if res.IsString() && res.String() == "memory" {
+	if res.EqualsString("memory") {
 		return a.scryptParams(scryptMemoryLimit)
 	}
 	return nil
@@ -259,7 +259,7 @@ func (a *api) hkdfRun(hash, key, salt, info, length, cb js.Value) (js.Value, err
 	if err != nil {
 		return js.Value{}, err
 	}
-	if typ.String() != "secret" {
+	if !typ.EqualsString("secret") {
 		return js.Value{}, a.invalidKeyObjectType(typ, "secret")
 	}
 	h, err := key.GetKey(a.kHandle)
@@ -540,7 +540,7 @@ func (a *api) cipherUpdate(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if outEnc.ToBoolean() && !(outEnc.IsString() && outEnc.String() == "buffer") {
+	if outEnc.ToBoolean() && !(outEnc.EqualsString("buffer")) {
 		d, err := a.decoder(c.This, outEnc)
 		if err != nil {
 			return js.Value{}, err
@@ -634,7 +634,7 @@ func (a *api) cipherFinal(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if out := c.Argument(0); out.ToBoolean() && !(out.IsString() && out.String() == "buffer") {
+	if out := c.Argument(0); out.ToBoolean() && !(out.EqualsString("buffer")) {
 		d, err := a.decoder(c.This, out)
 		if err != nil {
 			return js.Value{}, err
@@ -776,7 +776,7 @@ func (a *api) getCipherInfo(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		aead := mode.String() == "gcm" || mode.String() == "stream"
+		aead := mode.EqualsString("gcm") || mode.EqualsString("stream")
 		il, err := info.Get("ivLength")
 		if err != nil {
 			return js.Value{}, err

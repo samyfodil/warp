@@ -172,11 +172,8 @@ func (s *errorSerdes) serializedError(x *goutil.Run, errValue js.Value) (js.Valu
 
 // isErrorName is errorConstructorNames.has(name).
 func isErrorName(name js.Value) bool {
-	if !name.IsString() {
-		return false
-	}
 	for _, n := range errorNames {
-		if name.String() == n {
+		if name.EqualsString(n) {
 			return true
 		}
 	}

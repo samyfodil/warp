@@ -532,7 +532,7 @@ func (s *state) decodeChunk(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if v.String() == "" {
+	if v.EqualsString("") {
 		return js.Value{}, nil
 	}
 	return js.Value{}, webstreams.TransformEnqueue(r, call.Argument(2), v)
@@ -545,7 +545,7 @@ func (s *state) decodeFlush(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if v.String() == "" {
+	if v.EqualsString("") {
 		return js.Value{}, nil
 	}
 	return js.Value{}, webstreams.TransformEnqueue(s.r, call.Argument(1), v)

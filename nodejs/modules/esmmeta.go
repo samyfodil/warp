@@ -134,7 +134,7 @@ func (e *esmMod) resolveCall(c js.FunctionCall) (js.Value, error) {
 		if cerr != nil {
 			return cerr
 		}
-		if !code.IsString() || (code.String() != "ERR_UNSUPPORTED_DIR_IMPORT" && code.String() != "ERR_MODULE_NOT_FOUND") {
+		if !code.EqualsString("ERR_UNSUPPORTED_DIR_IMPORT") && !code.EqualsString("ERR_MODULE_NOT_FOUND") {
 			return err
 		}
 		f.At(fn, 39, 14)

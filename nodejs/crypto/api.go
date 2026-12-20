@@ -219,7 +219,7 @@ func (a *api) toBuf(v, encoding js.Value) (js.Value, error) {
 	if !v.IsString() {
 		return v, nil
 	}
-	if encoding.IsString() && encoding.String() == "buffer" {
+	if encoding.EqualsString("buffer") {
 		encoding = a.val("utf8")
 	}
 	return a.bufferFrom(v, encoding)
@@ -289,7 +289,7 @@ func (a *api) toStringIn(buf, encoding js.Value) (js.Value, error) {
 // encode is a digest's or a cipher's output in outputEncoding: a string for an encoding Buffer
 // knows, the Buffer itself otherwise (node's C++ falls back to BUFFER).
 func (a *api) encode(buf, outputEncoding js.Value) (js.Value, error) {
-	if !outputEncoding.ToBoolean() || (outputEncoding.IsString() && outputEncoding.String() == "buffer") {
+	if !outputEncoding.ToBoolean() || (outputEncoding.EqualsString("buffer")) {
 		return buf, nil
 	}
 	ok, err := a.isEncoding(outputEncoding)
@@ -511,7 +511,7 @@ func isUTF8Name(enc js.Value) bool {
 
 // digestOut is the digest in outputEncoding: hex and base64 straight from Go, else by encode.
 func (a *api) digestOut(sum []byte, outputEncoding js.Value) (js.Value, error) {
-	if outputEncoding.IsString() && outputEncoding.String() == "hex" {
+	if outputEncoding.EqualsString("hex") {
 		return a.val(hex.EncodeToString(sum)), nil
 	}
 	buf, err := a.b.buf(sum)
@@ -642,7 +642,7 @@ func (a *api) hmacDigest(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if out.ToBoolean() && !(out.IsString() && out.String() == "buffer") {
+		if out.ToBoolean() && !(out.EqualsString("buffer")) {
 			return a.toStringIn(buf, out)
 		}
 		return buf, nil
@@ -669,7 +669,7 @@ func (a *api) hashOneShot(c js.FunctionCall) (js.Value, error) {
 	if !input.IsString() && !input.IsArrayBufferView() {
 		return js.Value{}, errors.ArgType(a.r, "input", []string{"Buffer", "TypedArray", "DataView", "string"}, input)
 	}
-	if !(out.IsString() && out.String() == "hex") {
+	if !(out.EqualsString("hex")) {
 		if err := errors.ValidateString(a.r, out, "outputEncoding"); err != nil {
 			return js.Value{}, err
 		}

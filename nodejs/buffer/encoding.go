@@ -85,7 +85,7 @@ func normalizeEncoding(v js.Value) (encoding, bool) {
 	if !v.IsString() {
 		return 0, false
 	}
-	if v.String() == "" {
+	if v.EqualsString("") {
 		return encUTF8, true
 	}
 	return getEncoding(v.String())

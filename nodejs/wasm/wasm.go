@@ -544,7 +544,7 @@ func (s *realm) streaming(api string, source js.Value, compile func([]byte) (js.
 		if err != nil {
 			return js.Value{}, err
 		}
-		if !ct.IsString() || ct.String() != "application/wasm" {
+		if !ct.EqualsString("application/wasm") {
 			shown := "null"
 			if ct.IsString() {
 				shown = ct.String()

@@ -363,7 +363,7 @@ func (m *outgoingMod) isField(s js.Value, name string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return l.IsString() && l.String() == name, nil
+	return l.EqualsString(name), nil
 }
 
 // length is o.length as a number.

@@ -47,7 +47,7 @@ func (e *esmMod) validateAttributes(url, format, attrs js.Value) (js.Value, erro
 	if attrs.IsUndefined() {
 		f.At(fn, 63, 34)
 		validType, err := e.formatTypeMap.GetKey(format)
-		if err != nil || !validType.IsString() || validType.String() == kImplicitTypeAttribute {
+		if err != nil || !validType.IsString() || validType.EqualsString(kImplicitTypeAttribute) {
 			return yes, err
 		}
 		f.At(fn, 88, 15)
@@ -66,7 +66,7 @@ func (e *esmMod) validateAttributes(url, format, attrs js.Value) (js.Value, erro
 		if err != nil {
 			return js.Value{}, err
 		}
-		if k.String() == "type" {
+		if k.EqualsString("type") {
 			continue
 		}
 		f.At(fn, 60, 75)
@@ -96,7 +96,7 @@ func (e *esmMod) validateAttributes(url, format, attrs js.Value) (js.Value, erro
 		f.At(fn, line, 14)
 		return js.Value{}, e.invalidType(url, typ)
 	}
-	if validType.String() == kImplicitTypeAttribute {
+	if validType.EqualsString(kImplicitTypeAttribute) {
 		if has, err := hasType(74); err != nil || !has {
 			return yes, err
 		}
@@ -126,7 +126,7 @@ func (e *esmMod) invalidType(url, typ js.Value) error {
 		if _, err := util.Validate(r, util.ValidateString, typ, e.m.str("type")); err != nil {
 			return err
 		}
-		if typ.String() != "json" {
+		if !typ.EqualsString("json") {
 			f.At(fn, 105, 11)
 			return nerrors.ThrowNew(r, "", "ERR_IMPORT_ATTRIBUTE_UNSUPPORTED", "type", typ)
 		}

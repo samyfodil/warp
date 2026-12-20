@@ -422,7 +422,7 @@ func (m *mod) emitUnhandledRejectionOrErr(call js.FunctionCall) (js.Value, error
 	})
 }
 
-func isErrorType(v js.Value) bool { return v.IsString() && v.String() == "error" }
+func isErrorType(v js.Value) bool { return v.EqualsString("error") }
 
 // isError is isErrorType through the interned "error".
 func (m *mod) isError(v js.Value) bool { return v.IsString() && v.StrictEquals(m.k.error.Value()) }
@@ -614,7 +614,7 @@ func (m *mod) enhanceStackTraceImpl(call js.FunctionCall) (js.Value, error) {
 	ctorInfo := ""
 	if c, err := goutil.Get(r, this, m.val("constructor")); err == nil {
 		if name, err := goutil.Get(r, c, m.val("name")); err == nil {
-			if !(name.IsString() && name.String() == "EventEmitter") {
+			if !(name.EqualsString("EventEmitter")) {
 				if s, err := name.ToString(); err == nil {
 					ctorInfo = " on " + s + " instance"
 				}
@@ -1179,7 +1179,7 @@ func (m *mod) removeAllListenersImpl(call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 		for _, key := range keys {
-			if key.IsString() && key.String() == "removeListener" {
+			if key.EqualsString("removeListener") {
 				continue
 			}
 			if _, err := m.call(this, "removeAllListeners", key); err != nil {

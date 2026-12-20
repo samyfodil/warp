@@ -89,7 +89,7 @@ func (o *optionsLib) getOptionValueJS(c js.FunctionCall) (js.Value, error) {
 func (o *optionsLib) getAllowUnauthorizedJS(c js.FunctionCall) (js.Value, error) {
 	return o.l.In(o.f, "getAllowUnauthorized", 96, 29, c.This, js.Value{}, func(x *goutil.Run) js.Value {
 		v := x.Get(96, 41, x.Get(96, 37, o.process, "env"), "NODE_TLS_REJECT_UNAUTHORIZED")
-		allow := v.IsString() && v.String() == "0"
+		allow := v.EqualsString("0")
 		if allow && !o.warned {
 			o.warned = true
 			x.Invoke(100, 13, o.process, "emitWarning", "process.emitWarning", x.Str("Setting the "+

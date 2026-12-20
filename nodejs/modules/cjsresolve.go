@@ -231,7 +231,7 @@ func (l *cjsMod) trySelfParentPath(parent js.Value) (js.Value, error) {
 }
 
 // isString reports whether v is the string s (v === s).
-func isString(v js.Value, s string) bool { return v.IsString() && v.String() == s }
+func isString(v js.Value, s string) bool { return v.EqualsString(s) }
 
 // esmResolve is internal/modules/esm/resolve's export name.
 func (l *cjsMod) esmResolve(name string) (js.Value, error) {
@@ -700,7 +700,7 @@ func (l *cjsMod) findPath(c js.FunctionCall) (js.Value, error) {
 				l.f.At(fn, 746, 13)
 				return js.Value{}, nerrors.ThrowNew(r, "", "ERR_INVALID_ARG_TYPE", "paths", "array of strings", paths)
 			}
-			if insidePath && curPath.String() != "" {
+			if insidePath && !curPath.EqualsString("") {
 				l.f.At(fn, 748, 34)
 				rc, err := l.callStat(curPath)
 				if err != nil {

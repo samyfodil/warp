@@ -91,7 +91,7 @@ func (m *mod) loadExports() (js.Value, error) {
 }
 
 // is reports whether v is the string s.
-func is(v js.Value, s string) bool { return v.IsString() && v.String() == s }
+func is(v js.Value, s string) bool { return v.EqualsString(s) }
 
 // defaultLoad is node's default load hook, async defaultLoad(url, context = kEmptyObject): the
 // module's source, read unless the context has it or the format needs none, and its format.

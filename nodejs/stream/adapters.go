@@ -511,7 +511,7 @@ func (m *adaptersMod) knownError(cause js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if c.IsString() && c.String() == "ERR_STREAM_PREMATURE_CLOSE" {
+	if c.EqualsString("ERR_STREAM_PREMATURE_CLOSE") {
 		opts, err := literal(m.r, "cause", cause)
 		if err != nil {
 			return js.Value{}, err

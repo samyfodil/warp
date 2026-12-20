@@ -101,7 +101,7 @@ func (p *perContext) emitMessage(c js.FunctionCall) (js.Value, error) {
 		}
 		event := x.Construct(30, 17, p.messageEvent, data, this, typ, ports)
 		h := &eventHandlers[0]
-		if !typ.IsString() || typ.String() != "message" {
+		if !typ.EqualsString("message") {
 			h = &eventHandlers[1]
 		}
 		if x.Get(h.line, 21, this, h.name).IsFunction() {

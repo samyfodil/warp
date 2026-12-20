@@ -170,29 +170,38 @@ func (m *mimeLib) parse(params js.Value) (js.Value, error) {
 	if err != nil || str.IsNull() {
 		return data, err
 	}
-	s, err := str.AppendUnits(nil)
+	s, err := str.Reader()
 	if err != nil {
 		return js.Value{}, err
 	}
-	for _, p := range mimeParams(s) {
-		name, err := m.r.StringFromUnits(p.name)
+	err = mimeParams(s, func(p mimeParam) error {
+		name, err := m.lower(s, p.name)
 		if err != nil {
-			return js.Value{}, err
+			return err
 		}
 		has, err := data.MapHas(name)
+		if err != nil || has {
+			return err
+		}
+		var value js.Value
+		if p.quoted {
+			value, err = m.r.BuildString(func(b *js.StringBuilder) error {
+				mimeUnescape(b, s, p.value)
+				if p.lone {
+					b.WriteUnit('\\')
+				}
+				return nil
+			})
+		} else {
+			value, err = m.r.Substring(str, p.value.lo, p.value.hi)
+		}
 		if err != nil {
-			return js.Value{}, err
+			return err
 		}
-		if has {
-			continue
-		}
-		value, err := m.r.StringFromUnits(p.value)
-		if err != nil {
-			return js.Value{}, err
-		}
-		if err := data.MapSet(name, value); err != nil {
-			return js.Value{}, err
-		}
+		return data.MapSet(name, value)
+	})
+	if err != nil {
+		return js.Value{}, err
 	}
 	return data, params.SetPrivate(mimeString, m.null)
 }
@@ -244,15 +253,17 @@ func (m *mimeLib) paramsSet(c js.FunctionCall) (js.Value, error) {
 		data := m.data(x, 162, 10, c.This)
 		name := x.ToStr(164, 5, c.Argument(0))
 		value := x.ToStr(165, 5, c.Argument(1))
-		n := m.units(x, name)
+		n := m.reader(x, name)
 		if x.Err != nil {
 			return js.Value{}
 		}
-		if i := mimeSearch(n, mimeToken); len(n) == 0 || i != -1 {
+		if i := mimeSearch(n, mimeAll(n), mimeToken); n.Len() == 0 || i != -1 {
 			m.invalid(x, 168, 13, "parameter name", name, i)
 			return js.Value{}
 		}
-		if i := mimeSearch(m.units(x, value), mimeQuoted); i != -1 {
+		if v := m.reader(x, value); x.Err != nil {
+			return js.Value{}
+		} else if i := mimeSearch(v, mimeAll(v), mimeQuoted); i != -1 {
 			m.invalid(x, 178, 13, "parameter value", value, i)
 			return js.Value{}
 		}
@@ -269,40 +280,29 @@ func (m *mimeLib) paramsToString(c js.FunctionCall) (js.Value, error) {
 		if x.Err != nil {
 			return js.Value{}
 		}
-		s, err := m.paramsUnits(nil, data)
-		if err != nil {
-			x.Fail(err)
-			return js.Value{}
-		}
-		v, err := m.r.StringFromUnits(s)
+		v, err := m.r.BuildString(func(b *js.StringBuilder) error { return writeParams(b, data, "") })
 		x.Fail(err)
 		return v
 	})
 }
 
-// paramsUnits appends to dst MIMEParams.prototype.toString's result for data: each name=value,
-// separated by ';', a value quoted unless it is a token.
-func (m *mimeLib) paramsUnits(dst []uint16, data js.Value) ([]uint16, error) {
-	entries, _, _, err := m.r.CollectionEntries(data)
-	if err != nil {
-		return nil, err
+// writeParams writes MIMEParams.prototype.toString's result for data, after lead when there is a
+// parameter: each name=value, separated by ';', a value quoted unless it is a token.
+func writeParams(b *js.StringBuilder, data js.Value, lead string) error {
+	sep := lead
+	for i := 0; ; {
+		name, value, next, ok, err := data.MapEntryAt(i)
+		if err != nil || !ok {
+			return err
+		}
+		b.WriteString(sep)
+		b.WriteValue(name)
+		b.WriteString("=")
+		if err := mimeEncode(b, value); err != nil {
+			return err
+		}
+		i, sep = next, ";"
 	}
-	start := len(dst)
-	var value []uint16
-	for i := 0; i+1 < len(entries); i += 2 {
-		if len(dst) > start {
-			dst = append(dst, ';')
-		}
-		if dst, err = entries[i].AppendUnits(dst); err != nil {
-			return nil, err
-		}
-		dst = append(dst, '=')
-		if value, err = entries[i+1].AppendUnits(value[:0]); err != nil {
-			return nil, err
-		}
-		dst = mimeEncode(dst, value)
-	}
-	return dst, nil
 }
 
 // genInit makes a generator of a MIMEParams generator method, called on this.
@@ -357,7 +357,7 @@ func (m *mimeLib) newType(c js.FunctionCall) (js.Value, error) {
 	x := &goutil.Run{L: m.l, F: m.f, Name: "MIMEType", Ctor: true}
 	err := m.f.Construct("MIMEType", 331, 5, this, func() error {
 		str := x.ToStr(331, 5, c.Argument(0))
-		s := m.units(x, str)
+		s := m.reader(x, str)
 		if x.Err != nil {
 			return x.Err
 		}
@@ -374,21 +374,21 @@ func (m *mimeLib) newType(c js.FunctionCall) (js.Value, error) {
 			})
 			return x.Err
 		}
-		t, err := m.r.StringFromUnits(typ)
+		t, err := m.lower(s, typ)
 		if err != nil {
 			return err
 		}
 		if err := this.SetPrivate(mimeType, t); err != nil {
 			return err
 		}
-		st, err := m.r.StringFromUnits(subtype)
+		st, err := m.lower(s, subtype)
 		if err != nil {
 			return err
 		}
 		if err := this.SetPrivate(mimeSubtype, st); err != nil {
 			return err
 		}
-		rest, err := m.r.Substring(str, position, len(s))
+		rest, err := m.r.Substring(str, position, s.Len())
 		if err != nil {
 			return err
 		}
@@ -473,15 +473,15 @@ func (m *mimeLib) setSubtype(c js.FunctionCall) (js.Value, error) {
 func (m *mimeLib) setPart(c js.FunctionCall, p js.Private, part string, line, throwLine, writeLine, writeCol int) (js.Value, error) {
 	return m.l.In(m.f, "set "+part, line, 5, c.This, js.Value{}, func(x *goutil.Run) js.Value {
 		v := x.ToStr(line, 5, c.Argument(0))
-		s := m.units(x, v)
+		s := m.reader(x, v)
 		if x.Err != nil {
 			return js.Value{}
 		}
-		if i := mimeSearch(s, mimeToken); len(s) == 0 || i != -1 {
+		if i := mimeSearch(s, mimeAll(s), mimeToken); s.Len() == 0 || i != -1 {
 			m.invalid(x, throwLine, 13, part, v, i)
 			return js.Value{}
 		}
-		lower := x.Do(writeLine, writeCol, func() (js.Value, error) { return m.r.StringFromUnits(mimeLower(s)) })
+		lower := x.Do(writeLine, writeCol, func() (js.Value, error) { return m.lower(s, mimeAll(s)) })
 		x.PrivateSet(writeLine, writeCol, c.This, p, "#"+part, lower)
 		return js.Value{}
 	})
@@ -489,60 +489,72 @@ func (m *mimeLib) setPart(c js.FunctionCall, p js.Private, part string, line, th
 
 func (m *mimeLib) essence(c js.FunctionCall) (js.Value, error) {
 	return m.l.In(m.f, "get essence", 365, 20, c.This, js.Value{}, func(x *goutil.Run) js.Value {
-		s := m.essenceUnits(x, nil, 365, 20, 34, c.This)
+		t, st := m.typeParts(x, 365, 20, 34, c.This)
 		if x.Err != nil {
 			return js.Value{}
 		}
-		return x.Do(365, 20, func() (js.Value, error) { return m.r.StringFromUnits(s) })
+		return x.Do(365, 20, func() (js.Value, error) {
+			return m.r.BuildString(func(b *js.StringBuilder) error { return writeEssence(b, t, st) })
+		})
 	})
 }
 
-// essenceUnits appends to dst `${this.#type}/${this.#subtype}` on line, the members read at typeCol
-// and subtypeCol.
-func (m *mimeLib) essenceUnits(x *goutil.Run, dst []uint16, line, typeCol, subtypeCol int, this js.Value) []uint16 {
-	t := x.PrivateGet(line, typeCol, this, mimeType, "#type")
-	st := x.PrivateGet(line, subtypeCol, this, mimeSubtype, "#subtype")
-	if x.Err != nil {
-		return nil
-	}
-	dst, err := t.AppendUnits(dst)
-	if err == nil {
-		dst, err = st.AppendUnits(append(dst, '/'))
-	}
-	x.Fail(err)
-	return dst
+// typeParts is this.#type and this.#subtype on line, read at typeCol and subtypeCol.
+func (m *mimeLib) typeParts(x *goutil.Run, line, typeCol, subtypeCol int, this js.Value) (t, st js.Value) {
+	t = x.PrivateGet(line, typeCol, this, mimeType, "#type")
+	st = x.PrivateGet(line, subtypeCol, this, mimeSubtype, "#subtype")
+	return t, st
+}
+
+// writeEssence writes `${t}/${st}`.
+func writeEssence(b *js.StringBuilder, t, st js.Value) error {
+	b.WriteValue(t)
+	b.WriteString("/")
+	return b.WriteValue(st)
 }
 
 // typeToString is MIMEType's toString: its essence, then ';' and its parameters when it has any.
 func (m *mimeLib) typeToString(c js.FunctionCall) (js.Value, error) {
 	return m.l.In(m.f, "toString", 373, 23, c.This, js.Value{}, func(x *goutil.Run) js.Value {
-		s := m.essenceUnits(x, nil, 373, 23, 37, c.This)
+		t, st := m.typeParts(x, 373, 23, 37, c.This)
 		params := x.PrivateGet(374, 70, c.This, mimeParameters, "#parameters")
 		return x.Do(374, 22, func() (js.Value, error) {
 			data, err := m.parse(params)
 			if err != nil {
 				return js.Value{}, err
 			}
-			n := len(s)
-			if s, err = m.paramsUnits(append(s, ';'), data); err != nil {
-				return js.Value{}, err
-			}
-			if len(s) == n+1 {
-				s = s[:n]
-			}
-			return m.r.StringFromUnits(s)
+			return m.r.BuildString(func(b *js.StringBuilder) error {
+				if err := writeEssence(b, t, st); err != nil {
+					return err
+				}
+				return writeParams(b, data, ";")
+			})
 		})
 	})
 }
 
-// units is the string v's UTF-16 code units.
-func (m *mimeLib) units(x *goutil.Run, v js.Value) []uint16 {
+// reader is a reader of the string v's code units.
+func (m *mimeLib) reader(x *goutil.Run, v js.Value) js.StringReader {
 	if x.Err != nil {
-		return nil
+		return js.StringReader{}
 	}
-	s, err := v.AppendUnits(nil)
+	s, err := v.Reader()
 	x.Fail(err)
 	return s
+}
+
+// lower is toASCIILower of the code units span of s.
+func (m *mimeLib) lower(s js.StringReader, span mimeSpan) (js.Value, error) {
+	return m.r.BuildString(func(b *js.StringBuilder) error {
+		for i := span.lo; i < span.hi; i++ {
+			c := s.At(i)
+			if c >= 'A' && c <= 'Z' {
+				c += 'a' - 'A'
+			}
+			b.WriteUnit(c)
+		}
+		return nil
+	})
 }
 
 // invalid throws new ERR_INVALID_MIME_SYNTAX(production, str, index) at line:col.
@@ -552,51 +564,56 @@ func (m *mimeLib) invalid(x *goutil.Run, line, col int, production string, str j
 	})
 }
 
-// mimeTypeAndSubtype is parseTypeAndSubtype(s): s's type and subtype in lowercase, and where its
-// parameters start; or the production that is invalid ("type" or "subtype"), with the index of its
-// first code unit that is no token's (-1 for none).
-func mimeTypeAndSubtype(s []uint16) (typ, subtype []uint16, position int, production string, index int) {
-	position = mimeSkipSpace(s)
+// A mimeSpan is the code units [lo, hi) of a string.
+type mimeSpan struct{ lo, hi int }
+
+// mimeAll is all of s.
+func mimeAll(s js.StringReader) mimeSpan { return mimeSpan{0, s.Len()} }
+
+// mimeTypeAndSubtype is parseTypeAndSubtype(s): s's type and subtype, which go in lowercase, and
+// where its parameters start; or the production that is invalid ("type" or "subtype"), with the
+// index of its first code unit that is no token's (-1 for none).
+func mimeTypeAndSubtype(s js.StringReader) (typ, subtype mimeSpan, position int, production string, index int) {
+	position = mimeSkipSpace(s, 0)
 	typeEnd := mimeIndex(s, '/', position)
-	trimmedType := s[position:]
+	typ = mimeSpan{position, s.Len()}
 	if typeEnd != -1 {
-		trimmedType = s[position:typeEnd]
+		typ.hi = typeEnd
 	}
-	if i := mimeSearch(trimmedType, mimeToken); len(trimmedType) == 0 || i != -1 || typeEnd == -1 {
-		return nil, nil, 0, "type", i
+	if i := mimeSearch(s, typ, mimeToken); typ.lo == typ.hi || i != -1 || typeEnd == -1 {
+		return mimeSpan{}, mimeSpan{}, 0, "type", i
 	}
-	position = typeEnd + 1
-	subtypeEnd := mimeIndex(s, ';', position)
-	rawSubtype := s[position:]
-	if subtypeEnd != -1 {
-		rawSubtype = s[position:subtypeEnd]
+	subtype = mimeSpan{typeEnd + 1, s.Len()}
+	position = s.Len()
+	if subtypeEnd := mimeIndex(s, ';', subtype.lo); subtypeEnd != -1 {
+		subtype.hi, position = subtypeEnd, subtypeEnd+1
 	}
-	position += len(rawSubtype)
-	if subtypeEnd != -1 {
-		position++
+	subtype.hi = mimeTrimEnd(s, subtype)
+	if i := mimeSearch(s, subtype, mimeToken); subtype.lo == subtype.hi || i != -1 {
+		return mimeSpan{}, mimeSpan{}, 0, "subtype", i
 	}
-	trimmedSubtype := mimeTrimEnd(rawSubtype)
-	if i := mimeSearch(trimmedSubtype, mimeToken); len(trimmedSubtype) == 0 || i != -1 {
-		return nil, nil, 0, "subtype", i
-	}
-	return mimeLower(trimmedType), mimeLower(trimmedSubtype), position, "", -1
+	return typ, subtype, position, "", -1
 }
 
-type mimeParam struct{ name, value []uint16 }
+// A mimeParam is a parameter of a string: its name, which goes in lowercase, and its value, escaped
+// and followed by a lone backslash (lone) when quoted.
+type mimeParam struct {
+	name, value  mimeSpan
+	quoted, lone bool
+}
 
-// mimeParams is the parameters #parse() takes from s, in order: those whose name is a token and
-// whose value the code units of an HTTP quoted string, the name in lowercase.
-func mimeParams(s []uint16) []mimeParam {
-	var out []mimeParam
-	end := len(mimeTrimEnd(s))
+// mimeParams calls fn with the parameters #parse() takes from s, in order: those whose name is a
+// token and whose value the code units of an HTTP quoted string.
+func mimeParams(s js.StringReader, fn func(p mimeParam) error) error {
+	end := mimeTrimEnd(s, mimeAll(s))
 	position := 0
 	for position < end {
-		position += mimeSkipSpace(s[position:])
-		afterName := position + mimeNameEnd(s[position:])
-		name := mimeLower(s[position:afterName])
-		position = afterName
+		position = mimeSkipSpace(s, position)
+		var p mimeParam
+		p.name = mimeSpan{position, mimeNameEnd(s, position)}
+		position = p.name.hi
 		if position < end {
-			c := s[position]
+			c := s.At(position)
 			position++
 			if c == ';' {
 				continue
@@ -605,87 +622,90 @@ func mimeParams(s []uint16) []mimeParam {
 		if position >= end {
 			break
 		}
-		var value []uint16
-		if s[position] == '"' {
+		if s.At(position) == '"' {
 			position++
-			n, inside, lone := mimeQuotedValue(s[position:])
+			n, inside, lone := mimeQuotedValue(s, position)
+			p.value, p.quoted, p.lone = mimeSpan{position, position + inside}, true, lone
 			position += n
-			value = mimeUnescape(inside)
-			if lone {
-				value = append(value, '\\')
-			}
 		} else {
-			raw := s[position:]
+			p.value = mimeSpan{position, s.Len()}
 			if valueEnd := mimeIndex(s, ';', position); valueEnd != -1 {
-				raw = s[position:valueEnd]
+				p.value.hi = valueEnd
 			}
-			position += len(raw)
-			value = mimeTrimEnd(raw)
-			if len(value) == 0 {
+			position = p.value.hi
+			if p.value.hi = mimeTrimEnd(s, p.value); p.value.hi == p.value.lo {
 				continue
 			}
 		}
-		if len(name) > 0 && mimeSearch(name, mimeToken) == -1 && mimeSearch(value, mimeQuoted) == -1 {
-			out = append(out, mimeParam{name, value})
+		// Unescaping drops only backslashes, which an HTTP quoted string may hold: the escaped value
+		// holds a code unit it may not when the value does.
+		if p.name.hi > p.name.lo && mimeSearch(s, p.name, mimeToken) == -1 && mimeSearch(s, p.value, mimeQuoted) == -1 {
+			if err := fn(p); err != nil {
+				return err
+			}
 		}
 		position++
 	}
-	return out
+	return nil
 }
 
-// mimeQuotedValue matches QUOTED_VALUE_PATTERN at the start of s, what follows a value's opening
-// quote: the code units it takes, the escaped value they hold (without the closing quote, or the
+// mimeQuotedValue matches QUOTED_VALUE_PATTERN in s at from, what follows a value's opening quote:
+// the code units it takes, those of the escaped value it holds (without the closing quote, or the
 // lone backslash at the end), and whether they end with that lone backslash.
-func mimeQuotedValue(s []uint16) (n int, inside []uint16, lone bool) {
-	for i := 0; i < len(s); {
-		switch s[i] {
+func mimeQuotedValue(s js.StringReader, from int) (n, inside int, lone bool) {
+	for i := from; i < s.Len(); {
+		switch s.At(i) {
 		case '\\':
-			if i+1 == len(s) {
-				return len(s), s[:i], true
+			if i+1 == s.Len() {
+				return s.Len() - from, i - from, true
 			}
 			i += 2
 		case '"':
-			return i + 1, s[:i], false
+			return i + 1 - from, i - from, false
 		default:
 			i++
 		}
 	}
-	return len(s), s, false
+	return s.Len() - from, s.Len() - from, false
 }
 
-// mimeUnescape is removeBackslashes(s): each backslash dropped, the code unit after it kept as it is.
-func mimeUnescape(s []uint16) []uint16 {
-	out := make([]uint16, 0, len(s))
-	i := 0
-	for ; i < len(s)-1; i++ {
-		if s[i] == '\\' {
+// mimeUnescape writes removeBackslashes of span of s: each backslash dropped, the code unit after it
+// kept as it is.
+func mimeUnescape(b *js.StringBuilder, s js.StringReader, span mimeSpan) {
+	i := span.lo
+	for ; i < span.hi-1; i++ {
+		if s.At(i) == '\\' {
 			i++
 		}
-		out = append(out, s[i])
+		b.WriteUnit(s.At(i))
 	}
-	if i == len(s)-1 {
-		out = append(out, s[i])
+	if i == span.hi-1 {
+		b.WriteUnit(s.At(i))
 	}
-	return out
 }
 
-// mimeEncode appends to dst the value as toString writes it: "" for empty, as it is when a token,
-// else quoted with its quotes and backslashes escaped.
-func mimeEncode(dst, value []uint16) []uint16 {
-	if len(value) == 0 {
-		return append(dst, '"', '"')
+// mimeEncode writes the value as toString does: "" for empty, as it is when a token, else quoted
+// with its quotes and backslashes escaped.
+func mimeEncode(b *js.StringBuilder, value js.Value) error {
+	s, err := value.Reader()
+	if err != nil {
+		return err
 	}
-	if mimeSearch(value, mimeToken) == -1 {
-		return append(dst, value...)
+	if s.Len() == 0 {
+		return b.WriteString(`""`)
 	}
-	dst = append(dst, '"')
-	for _, c := range value {
+	if mimeSearch(s, mimeAll(s), mimeToken) == -1 {
+		return b.WriteValue(value)
+	}
+	b.WriteString(`"`)
+	for i := 0; i < s.Len(); i++ {
+		c := s.At(i)
 		if c == '"' || c == '\\' {
-			dst = append(dst, '\\')
+			b.WriteString(`\`)
 		}
-		dst = append(dst, c)
+		b.WriteUnit(c)
 	}
-	return append(dst, '"')
+	return b.WriteString(`"`)
 }
 
 // mimeToken is whether c is a code point of an HTTP token (NOT_HTTP_TOKEN_CODE_POINT misses it).
@@ -702,63 +722,53 @@ func mimeQuoted(c uint16) bool { return c == '\t' || c >= 0x20 && c <= 0x7e || c
 
 func mimeSpace(c uint16) bool { return c == '\r' || c == '\n' || c == '\t' || c == ' ' }
 
-// mimeSearch is the index of the first code unit of s that ok refuses, -1 for none: node's
+// mimeSearch is the index in span of s of its first code unit that ok refuses, -1 for none: node's
 // SafeStringPrototypeSearch with a NOT_ pattern.
-func mimeSearch(s []uint16, ok func(uint16) bool) int {
-	for i, c := range s {
-		if !ok(c) {
-			return i
+func mimeSearch(s js.StringReader, span mimeSpan, ok func(uint16) bool) int {
+	for i := span.lo; i < span.hi; i++ {
+		if !ok(s.At(i)) {
+			return i - span.lo
 		}
 	}
 	return -1
 }
 
-// mimeSkipSpace is the index of the first code unit of s that is no HTTP whitespace, len(s) for none
-// (END_BEGINNING_WHITESPACE).
-func mimeSkipSpace(s []uint16) int {
-	i := 0
-	for i < len(s) && mimeSpace(s[i]) {
+// mimeSkipSpace is the index of the first code unit of s from from on that is no HTTP whitespace,
+// s.Len() for none (END_BEGINNING_WHITESPACE).
+func mimeSkipSpace(s js.StringReader, from int) int {
+	i := from
+	for i < s.Len() && mimeSpace(s.At(i)) {
 		i++
 	}
 	return i
 }
 
-// mimeTrimEnd is s without the HTTP whitespace at its end (START_ENDING_WHITESPACE).
-func mimeTrimEnd(s []uint16) []uint16 {
-	n := len(s)
-	for n > 0 && mimeSpace(s[n-1]) {
+// mimeTrimEnd is the end of span of s without the HTTP whitespace at its end
+// (START_ENDING_WHITESPACE).
+func mimeTrimEnd(s js.StringReader, span mimeSpan) int {
+	n := span.hi
+	for n > span.lo && mimeSpace(s.At(n-1)) {
 		n--
 	}
-	return s[:n]
+	return n
 }
 
-// mimeNameEnd is the index of the first ';' or '=' of s, len(s) for none (EQUALS_SEMICOLON_OR_END).
-func mimeNameEnd(s []uint16) int {
-	for i, c := range s {
-		if c == ';' || c == '=' {
+// mimeNameEnd is the index of the first ';' or '=' of s from from on, s.Len() for none
+// (EQUALS_SEMICOLON_OR_END).
+func mimeNameEnd(s js.StringReader, from int) int {
+	for i := from; i < s.Len(); i++ {
+		if c := s.At(i); c == ';' || c == '=' {
 			return i
 		}
 	}
-	return len(s)
+	return s.Len()
 }
 
-func mimeIndex(s []uint16, c uint16, from int) int {
-	for i := from; i < len(s); i++ {
-		if s[i] == c {
+func mimeIndex(s js.StringReader, c uint16, from int) int {
+	for i := from; i < s.Len(); i++ {
+		if s.At(i) == c {
 			return i
 		}
 	}
 	return -1
-}
-
-// mimeLower is toASCIILower(s), a copy.
-func mimeLower(s []uint16) []uint16 {
-	out := make([]uint16, len(s))
-	for i, c := range s {
-		if c >= 'A' && c <= 'Z' {
-			c += 'a' - 'A'
-		}
-		out[i] = c
-	}
-	return out
 }

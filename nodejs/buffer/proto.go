@@ -1268,10 +1268,10 @@ func (s *state) writeMethod(call js.FunctionCall) (js.Value, error) {
 			}
 		}
 	}
-	if !encV.ToBoolean() || encV.IsString() && encV.String() == "utf8" {
+	if !encV.ToBoolean() || encV.EqualsString("utf8") {
 		return s.callWrite(this, encUTF8, str, offsetV, lengthV, sWriteUTF8)
 	}
-	if encV.IsString() && encV.String() == "ascii" {
+	if encV.EqualsString("ascii") {
 		return s.callWrite(this, encASCII, str, offsetV, lengthV, sWriteASCII)
 	}
 	name, err := s.encodingName(encV, this, []bsite{sWriteEncoding})

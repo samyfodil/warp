@@ -162,7 +162,7 @@ func threadKey(v js.Value) (float64, bool) {
 }
 
 // isString reports whether v is the string s.
-func isString(v js.Value, s string) bool { return v.IsString() && v.String() == s }
+func isString(v js.Value, s string) bool { return v.EqualsString(s) }
 
 // in runs body as the function name of messaging.js, called at line:col.
 func (m *messagingMod) in(name string, line, col int, callee js.Value, body func(x *goutil.Run)) error {

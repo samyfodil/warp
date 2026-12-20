@@ -43,16 +43,15 @@ var domExceptionCodes = [...]struct {
 	{"DataCloneError", "DATA_CLONE_ERR", 25, false},
 }
 
-// domExceptionCode is a name's code; a name missing has code 0.
-var domExceptionCode = func() map[string]int {
-	m := map[string]int{}
+// domExceptionCode is the code of the name name; a name missing has code 0.
+func domExceptionCode(name js.Value) int {
 	for _, c := range domExceptionCodes {
-		if !c.disused {
-			m[c.name] = c.value
+		if !c.disused && name.EqualsString(c.name) {
+			return c.value
 		}
 	}
-	return m
-}()
+	return 0
+}
 
 // A DOMException's message and name, node's internalsMap entry, are its private fields; having them
 // is its brand.
@@ -188,7 +187,7 @@ func (d *domExceptionLib) code(c js.FunctionCall) (js.Value, error) {
 	if !ok {
 		return d.invalidThis(c, "get code", 98)
 	}
-	return d.r.Number(float64(domExceptionCode[name.String()])), nil
+	return d.r.Number(float64(domExceptionCode(name))), nil
 }
 
 // field is a DOMException's private field p, false when this is no DOMException.

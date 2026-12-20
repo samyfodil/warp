@@ -228,7 +228,7 @@ func (q *mod) convert(v, encode js.Value, own bool) (string, error) {
 	}
 	switch {
 	case v.IsString():
-		if v.String() == "" {
+		if v.EqualsString("") {
 			return "", nil
 		}
 		return call(v.String())
@@ -427,7 +427,7 @@ func (q *mod) parse(call js.FunctionCall) (js.Value, error) {
 	if err := obj.SetPrototype(q.val(nil)); err != nil {
 		return js.Value{}, err
 	}
-	if !qsV.IsString() || qsV.String() == "" {
+	if !qsV.IsString() || qsV.EqualsString("") {
 		return obj, nil
 	}
 	codesOf := func(v js.Value, def int) ([]int, error) {

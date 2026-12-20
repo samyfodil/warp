@@ -413,7 +413,7 @@ func (m *inspectMod) tryStringify(arg js.Value) (string, error) {
 		if nerr != nil {
 			return nerr
 		}
-		if name.IsString() && name.String() == "TypeError" {
+		if name.EqualsString("TypeError") {
 			m.at(fn, 2215, 9)
 			line, ferr := m.firstErrorLine(e)
 			if ferr != nil {

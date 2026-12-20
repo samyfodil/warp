@@ -40,7 +40,7 @@ func isSyntaxError(err error) bool {
 		return false
 	}
 	name, nerr := ex.Value().Get("name")
-	return nerr == nil && name.String() == "SyntaxError"
+	return nerr == nil && name.EqualsString("SyntaxError")
 }
 
 // shouldRetryAsESM is node's ShouldRetryAsESM for source that failed to compile as CommonJS: it is

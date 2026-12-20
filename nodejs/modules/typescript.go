@@ -190,9 +190,9 @@ func (t *tsMod) parse(source, options js.Value) (js.Value, error) {
 			}
 		}
 		switch {
-		case code.IsString() && code.String() == "UnsupportedSyntax":
+		case code.EqualsString("UnsupportedSyntax"):
 			return t.syntaxError(thrownErr, 67, "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX")
-		case code.IsString() && code.String() == "InvalidSyntax":
+		case code.EqualsString("InvalidSyntax"):
 			return t.syntaxError(thrownErr, 69, "ERR_INVALID_TYPESCRIPT_SYNTAX")
 		case thrownErr.IsString():
 			t.f.At(fn, 72, 49)
@@ -390,7 +390,7 @@ func (t *tsMod) stripTypes(c js.FunctionCall) (js.Value, error) {
 				return err
 			}
 		}
-		if mode.IsString() && mode.String() == "strip" {
+		if mode.EqualsString("strip") {
 			t.f.At(fn, 99, 5)
 			if _, err := util.Validate(r, util.ValidateOneOf, sourceMap, t.str("options.sourceMap"), t.sourceMaps); err != nil {
 				return err
@@ -441,7 +441,7 @@ func (t *tsMod) stripModuleTypes(c js.FunctionCall) (js.Value, error) {
 			return err
 		}
 		typ := t.stripped
-		if mode.IsString() && mode.String() == "transform" {
+		if mode.EqualsString("transform") {
 			typ = t.transformed
 			if sourceMaps {
 				typ = t.transformedMaps

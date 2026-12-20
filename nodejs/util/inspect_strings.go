@@ -432,8 +432,8 @@ func (m *inspectMod) formatPropertyIn(ctx *inspectCtx, value js.Value, recurseTi
 		s := ctx.stylize
 		getters := ctx.opt[optGetters]
 		call := getters.ToBoolean() && (isTrue(getters) ||
-			getters.IsString() && getters.String() == "get" && desc.Set.IsUndefined() ||
-			getters.IsString() && getters.String() == "set" && !desc.Set.IsUndefined())
+			getters.EqualsString("get") && desc.Set.IsUndefined() ||
+			getters.EqualsString("set") && !desc.Set.IsUndefined())
 		if !call {
 			m.at(fn, 2037, 17)
 			if str, err = m.stylize(ctx, s, "ctx.stylize", "["+label+"]", "special"); err != nil {

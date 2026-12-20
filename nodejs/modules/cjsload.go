@@ -1295,7 +1295,7 @@ func (l *cjsMod) protoRequire(c js.FunctionCall) (js.Value, error) {
 		if err := nerrors.ValidateString(r, id, "id"); err != nil {
 			return js.Value{}, err
 		}
-		if id.String() == "" {
+		if id.EqualsString("") {
 			l.f.At(fn, 1486, 11)
 			return js.Value{}, nerrors.ThrowNew(r, "", "ERR_INVALID_ARG_VALUE", "id", id, "must be a non-empty string")
 		}

@@ -858,7 +858,7 @@ func (m *errMod) afterInspector(this, e js.Value) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		if platform.String() == "win32" {
+		if platform.EqualsString("win32") {
 			if useColors, err = m.windowsColors(); err != nil {
 				return err
 			}

@@ -664,7 +664,7 @@ func (m *cpMod) normalizeSpawnArguments(x *goutil.Run, line, col int, file, args
 		if y.Err != nil {
 			return js.Value{}
 		}
-		if file.String() == "" {
+		if file.EqualsString("") {
 			return m.throwCode(y, 543, 11, "ERR_INVALID_ARG_VALUE", y.Str("file"), file, y.Str("cannot be empty"))
 		}
 		switch {

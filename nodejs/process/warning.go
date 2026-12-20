@@ -191,7 +191,7 @@ func (w *warnings) emitWarning(call js.FunctionCall) (js.Value, error) {
 func (w *warnings) emitWarningAt(s *warningSites, warning, typ, code, ctor js.Value) error {
 	r := w.r
 	noDeprecation, err := w.truthy("noDeprecation")
-	if err != nil || noDeprecation && typ.IsString() && typ.String() == "DeprecationWarning" {
+	if err != nil || noDeprecation && typ.EqualsString("DeprecationWarning") {
 		return err
 	}
 	var detail js.Value
@@ -261,7 +261,7 @@ func (w *warnings) emitWarningAt(s *warningSites, warning, typ, code, ctor js.Va
 	if err != nil {
 		return err
 	}
-	if name.IsString() && name.String() == "DeprecationWarning" {
+	if name.EqualsString("DeprecationWarning") {
 		r.MoveFrame(s.noDeprecationAgain)
 		if noDeprecation, err = w.truthy("noDeprecation"); err != nil || noDeprecation {
 			return err
@@ -444,7 +444,7 @@ func (w *warnings) onWarning(call js.FunctionCall) (js.Value, error) {
 	if ok, err := w.isError(warning); err != nil || !ok {
 		return js.Value{}, err
 	}
-	isDeprecation := name.IsString() && name.String() == "DeprecationWarning"
+	isDeprecation := name.EqualsString("DeprecationWarning")
 	if isDeprecation {
 		if no, err := w.truthy("noDeprecation"); err != nil || no {
 			return js.Value{}, err

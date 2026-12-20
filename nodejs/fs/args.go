@@ -347,7 +347,7 @@ func (a *api) checkOptions(options js.Value, defaults func() (js.Value, error)) 
 	if err != nil {
 		return js.Value{}, err
 	}
-	if !(enc.IsString() && enc.String() == "buffer") {
+	if !(enc.EqualsString("buffer")) {
 		if err := a.assertEncoding(enc); err != nil {
 			return js.Value{}, err
 		}
@@ -676,7 +676,7 @@ func (a *api) encodeResult(s string, enc js.Value) (js.Value, error) {
 	if isUTF8(enc) {
 		return a.r.ToValue(s)
 	}
-	if enc.IsString() && enc.String() == "buffer" {
+	if enc.EqualsString("buffer") {
 		return buffer.WrapBytes(a.r, []byte(s))
 	}
 	return buffer.EncodeBytes(a.r, []byte(s), enc)
@@ -684,7 +684,7 @@ func (a *api) encodeResult(s string, enc js.Value) (js.Value, error) {
 
 // encodeData is node's encodeData(buffer, encoding).
 func (a *api) encodeData(buf js.Value, enc js.Value) (js.Value, error) {
-	if !enc.ToBoolean() || (enc.IsString() && enc.String() == "buffer") {
+	if !enc.ToBoolean() || (enc.EqualsString("buffer")) {
 		return buf, nil
 	}
 	toString, err := buf.Get("toString")

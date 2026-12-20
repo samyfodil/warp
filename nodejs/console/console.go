@@ -681,7 +681,7 @@ func (s *state) getInspectOptions(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if color.IsString() && color.String() == "auto" {
+	if color.EqualsString("auto") {
 		should, err := s.fn("internal/util/colors", "shouldColorize")
 		if err != nil {
 			return js.Value{}, err
@@ -1075,7 +1075,7 @@ func (s *state) clear(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if term.IsString() && term.String() == "dumb" {
+	if term.EqualsString("dumb") {
 		return js.Value{}, nil
 	}
 	// readline's cursorTo(stream, 0, 0) and clearScreenDown(stream).

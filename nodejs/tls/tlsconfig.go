@@ -340,7 +340,7 @@ func (l *tlsLib) configure(context, options, nameV js.Value) error {
 		if err := nerrors.ValidateString(r, o.sigalgs, name+".sigalgs"); err != nil {
 			return err
 		}
-		if o.sigalgs.String() == "" {
+		if o.sigalgs.EqualsString("") {
 			at(217, 13)
 			return nerrors.ArgValue(r, name+".sigalgs", o.sigalgs, "")
 		}
@@ -398,7 +398,7 @@ func (l *tlsLib) configure(context, options, nameV js.Value) error {
 			return err
 		}
 		arg := dh
-		if dh.IsString() && dh.String() == "auto" {
+		if dh.EqualsString("auto") {
 			arg = r.Bool(true)
 		}
 		at(256, 29)

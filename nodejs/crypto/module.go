@@ -713,7 +713,7 @@ func (b *binding) install() error {
 		if s := a.Argument(i + 2); !s.IsUndefined() {
 			o.saltLength, o.hasSalt = a.int(i+2), true
 		}
-		o.p1363 = a.Argument(i+3).String() == "ieee-p1363"
+		o.p1363 = a.Argument(i + 3).EqualsString("ieee-p1363")
 		return o, true
 	}
 	b.fn("sign", func(a *args) (js.Value, error) {

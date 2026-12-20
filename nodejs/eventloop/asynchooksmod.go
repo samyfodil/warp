@@ -324,7 +324,7 @@ func loadAsyncHooks(r *js.Runtime, module js.Value) error {
 			return undefined, err
 		}
 		if h.has(kInit) {
-			if h.has(kCheck) && typ.String() == "" {
+			if h.has(kCheck) && typ.EqualsString("") {
 				return undefined, loop.in(h, ahsResourceType, this, func() error {
 					return nerrors.Coded(r, "TypeError", "ERR_ASYNC_TYPE", `Invalid name for async "type": `)
 				})

@@ -486,7 +486,7 @@ func (m *errMod) init(x *goutil.Run, nt, options js.Value) js.Value {
 		case goutil.Is(operator, "notDeepStrictEqual") || goutil.Is(operator, "notStrictEqual"):
 			base := readable(operator.String())
 			res := split(m.inspectValue(x, 292, 42, actual), '\n')
-			if operator.String() == "notStrictEqual" && (isObject(actual) || actual.IsFunction()) {
+			if operator.EqualsString("notStrictEqual") && (isObject(actual) || actual.IsFunction()) {
 				base = readable("notStrictEqualObject")
 			}
 			if len(res) > 50 {

@@ -539,7 +539,7 @@ func (b *binding) realpathWalk(p string, cache *realpathCache) (realpathEnd, err
 			if err != nil {
 				return end, cacheFailure{err}
 			}
-			hard = v.IsString() && v.String() == base
+			hard = v.EqualsString(base)
 		}
 		if hard {
 			if t := mode & sIFMT; t == sIFIFO || t == sIFSOCK {

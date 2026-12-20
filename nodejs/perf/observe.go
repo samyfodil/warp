@@ -1096,9 +1096,9 @@ func (m *mod) bufferUserTiming(entry js.Value) error {
 	var buf js.Value
 	var clear string
 	switch {
-	case typ.IsString() && typ.String() == "mark":
+	case typ.EqualsString("mark"):
 		buf, clear = o.marks, "performance.clearMarks"
-	case typ.IsString() && typ.String() == "measure":
+	case typ.EqualsString("measure"):
 		buf, clear = o.measures, "performance.clearMeasures"
 	default:
 		return nil
@@ -1268,11 +1268,11 @@ func (m *mod) filterBuffers(name, typ js.Value) (js.Value, error) {
 	var list js.Value
 	var err error
 	switch {
-	case typ.IsString() && typ.String() == "mark":
+	case typ.EqualsString("mark"):
 		list = o.marks
-	case typ.IsString() && typ.String() == "measure":
+	case typ.EqualsString("measure"):
 		list = o.measures
-	case typ.IsString() && typ.String() == "resource":
+	case typ.EqualsString("resource"):
 		list = o.resources
 	case !typ.IsUndefined():
 		return r.NewArray()

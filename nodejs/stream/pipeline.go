@@ -981,7 +981,7 @@ func (m *pipelineMod) onErrorCall(c js.FunctionCall) error {
 	if e != nil {
 		return e
 	}
-	if name.IsString() && name.String() == "AbortError" {
+	if name.EqualsString("AbortError") {
 		return nil
 	}
 	premature, e := m.isPremature(err)
@@ -996,7 +996,7 @@ func (m *pipelineMod) isPremature(err js.Value) (bool, error) {
 	if e != nil {
 		return false, e
 	}
-	return code.IsString() && code.String() == "ERR_STREAM_PREMATURE_CLOSE", nil
+	return code.EqualsString("ERR_STREAM_PREMATURE_CLOSE"), nil
 }
 
 func (m *pipelineMod) abortCall(pl js.Value) error {

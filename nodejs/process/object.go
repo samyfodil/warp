@@ -435,7 +435,7 @@ func (p *proc) exitAccessors(b *builder) {
 			return js.Value{}, nil
 		}
 		value := code
-		if code.IsString() && code.String() != "" {
+		if code.IsString() && !code.EqualsString("") {
 			n, err := code.ToNumber()
 			if err != nil {
 				return js.Value{}, err

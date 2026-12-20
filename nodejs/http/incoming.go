@@ -695,7 +695,7 @@ func (m *incomingMod) destroy(this, ferr, cb js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if code.IsString() && code.String() == "ERR_STREAM_PREMATURE_CLOSE" {
+			if code.EqualsString("ERR_STREAM_PREMATURE_CLOSE") {
 				e = m.null
 			}
 		}

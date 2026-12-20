@@ -51,7 +51,7 @@ func (a *api) getter(o js.Value, name string, fn js.Func) error {
 }
 
 func (a *api) initKeyObject(this, typ, handle js.Value) error {
-	if !typ.IsString() || (typ.String() != "secret" && typ.String() != "public" && typ.String() != "private") {
+	if !typ.IsString() || (!typ.EqualsString("secret") && !typ.EqualsString("public") && !typ.EqualsString("private")) {
 		return errors.ArgValue(a.r, "type", typ, "is invalid")
 	}
 	if !handle.IsObject() || handle.IsFunction() {
@@ -192,7 +192,7 @@ func (a *api) installKeyObjects() error {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if t.IsString() && (t.String() == "rsa" || t.String() == "ec") {
+		if t.IsString() && (t.EqualsString("rsa") || t.EqualsString("ec")) {
 			return handleCall("keyDetails")(c)
 		}
 		return r.NewObject()
@@ -233,7 +233,7 @@ func (a *api) exportSecret(c js.FunctionCall) (js.Value, error) {
 		if err := a.validateOneOf(format, "options.format", js.Value{}, a.val("buffer"), a.val("jwk")); err != nil {
 			return js.Value{}, err
 		}
-		if format.IsString() && format.String() == "jwk" {
+		if format.EqualsString("jwk") {
 			return a.call("keyExportJwk", h)
 		}
 	}
@@ -252,7 +252,7 @@ func (a *api) exportAsymmetric(public bool) js.Func {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if format.IsString() && format.String() == "jwk" {
+			if format.EqualsString("jwk") {
 				if !public {
 					pass, err := options.Get("passphrase")
 					if err != nil {
@@ -340,7 +340,7 @@ func (a *api) parseKeyType(typ js.Value, required bool, keyType, isPublic js.Val
 	if typ.IsString() {
 		switch typ.String() {
 		case "pkcs1":
-			if !keyType.IsUndefined() && keyType.String() != "rsa" {
+			if !keyType.IsUndefined() && !keyType.EqualsString("rsa") {
 				return js.Value{}, a.incompatibleKeyOptions("pkcs1", "can only be used for RSA keys")
 			}
 			return typ, nil
@@ -354,7 +354,7 @@ func (a *api) parseKeyType(typ js.Value, required bool, keyType, isPublic js.Val
 			}
 		case "sec1":
 			if !pub {
-				if !keyType.IsUndefined() && keyType.String() != "ec" {
+				if !keyType.IsUndefined() && !keyType.EqualsString("ec") {
 					return js.Value{}, a.incompatibleKeyOptions("sec1", "can only be used for EC keys")
 				}
 				return typ, nil
@@ -443,7 +443,7 @@ func (a *api) prepareSecretKey(key, encoding js.Value, bufferOnly bool) (js.Valu
 			if err != nil {
 				return js.Value{}, err
 			}
-			if t.String() != "secret" {
+			if !t.EqualsString("secret") {
 				return js.Value{}, a.invalidKeyObjectType(t, "secret")
 			}
 			return key, nil
@@ -486,11 +486,11 @@ func (a *api) keyObjectHandle(key js.Value, ctx int) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if t.String() != "private" {
+	if !t.EqualsString("private") {
 		if ctx == kConsumePrivate || ctx == kCreatePublic {
 			return js.Value{}, a.invalidKeyObjectType(t, "private")
 		}
-		if t.String() != "public" {
+		if !t.EqualsString("public") {
 			return js.Value{}, a.invalidKeyObjectType(t, "private or public")
 		}
 	}
@@ -620,7 +620,7 @@ func (a *api) prepareAsymmetricKey(key js.Value, ctx int) (js.Value, error) {
 		} else if ok {
 			return a.keyObjectHandle(data, ctx)
 		}
-		if format.IsString() && format.String() == "jwk" {
+		if format.EqualsString("jwk") {
 			if err := errors.ValidateObject(a.r, data, "key.key", 0); err != nil {
 				return js.Value{}, err
 			}
@@ -682,7 +682,7 @@ func (a *api) createPublicKey(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if t.IsString() && t.String() == "private" {
+	if t.EqualsString("private") {
 		if h, err = a.call("keyPublic", h); err != nil {
 			return js.Value{}, err
 		}
@@ -796,8 +796,8 @@ func (a *api) keygenParams(typ, options js.Value) (keygenEnc, []js.Value, error)
 		if err != nil {
 			return enc, nil, err
 		}
-		if !pe.IsNullish() && !(pe.IsString() && pe.String() == "named") {
-			if pe.IsString() && pe.String() == "explicit" {
+		if !pe.IsNullish() && !(pe.EqualsString("named")) {
+			if pe.EqualsString("explicit") {
 				return enc, nil, a.unsupported("explicit EC parameters")
 			}
 			return enc, nil, errors.ArgValue(a.r, "options.paramEncoding", pe, "is invalid")
@@ -985,7 +985,7 @@ func (a *api) dsaEncoding(options js.Value) (js.Value, error) {
 	if v.IsUndefined() {
 		return a.val("der"), nil
 	}
-	if v.IsString() && (v.String() == "der" || v.String() == "ieee-p1363") {
+	if v.IsString() && (v.EqualsString("der") || v.EqualsString("ieee-p1363")) {
 		return v, nil
 	}
 	return js.Value{}, errors.ArgValue(a.r, "options.dsaEncoding", v, "is invalid")
@@ -1107,7 +1107,7 @@ func (a *api) signSign(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if encoding.ToBoolean() && !(encoding.IsString() && encoding.String() == "buffer") {
+	if encoding.ToBoolean() && !(encoding.EqualsString("buffer")) {
 		return a.toStringIn(ret, encoding)
 	}
 	return ret, nil

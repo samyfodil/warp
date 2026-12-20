@@ -1000,13 +1000,13 @@ func (m *socketMod) newHandle(fd js.Value, isServer bool) (js.Value, error) {
 		return js.Value{}, err
 	}
 	switch {
-	case typ.IsString() && typ.String() == "PIPE":
+	case typ.EqualsString("PIPE"):
 		kind := m.pipeSocket
 		if isServer {
 			kind = m.pipeServer
 		}
 		return m.r.New(m.pipeCtor, kind)
-	case typ.IsString() && typ.String() == "TCP":
+	case typ.EqualsString("TCP"):
 		kind := m.tcpSocket
 		if isServer {
 			kind = m.tcpServer

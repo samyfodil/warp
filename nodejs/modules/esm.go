@@ -656,7 +656,7 @@ func (e *esmMod) fileFormatIn(url, context, ignoreErrors js.Value) (js.Value, er
 		if err != nil {
 			return js.Value{}, err
 		}
-		if format.String() == "module" && exists {
+		if format.EqualsString("module") && exists {
 			f.At(fn, 129, 7)
 			if err := e.warnTypeless(pjsonPath, url); err != nil {
 				return js.Value{}, err
@@ -698,7 +698,7 @@ func (e *esmMod) fileFormatIn(url, context, ignoreErrors js.Value) (js.Value, er
 		if err != nil {
 			return js.Value{}, err
 		}
-		if typ.IsString() && typ.String() == "module" {
+		if typ.EqualsString("module") {
 			f.At(fn, 160, 14)
 			return e.extensionlessIn(url)
 		}
@@ -710,7 +710,7 @@ func (e *esmMod) fileFormatIn(url, context, ignoreErrors js.Value) (js.Value, er
 		}
 		f.At(fn, 170, 20)
 		format, err := e.extensionlessIn(url)
-		if err != nil || format.String() == "wasm" {
+		if err != nil || format.EqualsString("wasm") {
 			return format, err
 		}
 		f.At(fn, 174, 12)
@@ -734,7 +734,7 @@ func (e *esmMod) fileFormatIn(url, context, ignoreErrors js.Value) (js.Value, er
 }
 
 // isNone is packageType === 'none'.
-func isNone(typ js.Value) bool { return typ.IsString() && typ.String() == "none" }
+func isNone(typ js.Value) bool { return typ.EqualsString("none") }
 
 // extensionlessIn is a plain call of formats' getFormatOfExtensionlessFile(url), in its frame.
 func (e *esmMod) extensionlessIn(url js.Value) (out js.Value, err error) {
@@ -864,7 +864,7 @@ func (e *esmMod) underNodeModules(url js.Value) (under bool, err error) {
 	r, f := e.m.r, e.getFormatF
 	err = f.In(fn, 86, 11, func() error {
 		protocol, err := goutil.Get(r, url, e.m.str("protocol"))
-		if err != nil || !protocol.IsString() || protocol.String() != "file:" {
+		if err != nil || !protocol.IsString() || !protocol.EqualsString("file:") {
 			return err
 		}
 		f.At(fn, 88, 38)

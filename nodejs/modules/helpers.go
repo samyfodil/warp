@@ -544,7 +544,7 @@ func (h *helpersMod) addBuiltinLib(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		if first.IsString() && first.String() == "_" {
+		if first.EqualsString("_") {
 			return nil
 		}
 		h.f.At("", 203, 9)

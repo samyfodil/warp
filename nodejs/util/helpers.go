@@ -602,7 +602,7 @@ func (u *internalUtil) getConstructorOf(c js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if !(name.IsString() && name.String() == "") {
+			if !(name.EqualsString("")) {
 				return ctor, nil
 			}
 		}
@@ -663,7 +663,7 @@ func (u *internalUtil) getCWDURL(c js.FunctionCall) (js.Value, error) {
 			u.cwdURL = v.Keep()
 		}
 	}
-	if !cwd.IsNullish() && !(u.cwdKnown && cwd.IsString() && cwd.String() == u.cwd) {
+	if !cwd.IsNullish() && !(u.cwdKnown && cwd.EqualsString(u.cwd)) {
 		p, err := u.plusAny(cwd, sep)
 		if err != nil {
 			return js.Value{}, err

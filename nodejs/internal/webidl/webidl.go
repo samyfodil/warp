@@ -350,7 +350,7 @@ func pastDepth(r *js.Runtime, this, opts, tagKey js.Value) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if n.IsString() && n.String() != "" {
+		if n.IsString() && !n.EqualsString("") {
 			label = n.String()
 		}
 	}
@@ -358,7 +358,7 @@ func pastDepth(r *js.Runtime, this, opts, tagKey js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if tag.IsString() && tag.String() != "" && tag.String() != label {
+	if tag.IsString() && !tag.EqualsString("") && !tag.EqualsString(label) {
 		label += " [" + tag.String() + "]"
 	}
 	s, err := r.ToValue("[" + label + "]")

@@ -515,7 +515,7 @@ func (p *pjsonMod) jsonURL(specifier, base js.Value) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if n.IsString() && n.String() == name {
+			if n.EqualsString(name) {
 				path, err := config.Get("pjsonPath")
 				if err != nil {
 					return js.Value{}, err
@@ -706,7 +706,7 @@ func (p *pjsonMod) find(args []js.Value) (js.Value, error) {
 		if gerr != nil {
 			return js.Value{}, gerr
 		}
-		if !code.IsString() || code.String() != "ERR_UNSUPPORTED_DIR_IMPORT" {
+		if !code.EqualsString("ERR_UNSUPPORTED_DIR_IMPORT") {
 			return js.Value{}, err
 		}
 		p.f.At(fn, 310, 28)

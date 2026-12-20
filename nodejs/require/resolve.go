@@ -465,7 +465,7 @@ func (r *RequireModule) typelessModule(path string, err error) (bool, error) {
 	if nerr != nil {
 		return false, nerr
 	}
-	if name.String() != "SyntaxError" {
+	if !name.EqualsString("SyntaxError") {
 		return false, nil
 	}
 	if _, ran := r.ran[path]; ran { // the SyntaxError came from running it (eval, say), not compiling

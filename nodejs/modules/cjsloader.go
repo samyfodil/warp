@@ -735,7 +735,7 @@ func (l *cjsMod) initializeCJS(c js.FunctionCall) (js.Value, error) {
 		if on, _ := builtin.OptionValue("--experimental-quic").(bool); !on {
 			l.f.At(fn, 444, 23)
 			notQuic, err := r.NewScopedFunction("", func(c js.FunctionCall) (js.Value, error) {
-				return l.bool(c.Argument(0).String() != "node:quic" || !c.Argument(0).IsString()), nil
+				return l.bool(!c.Argument(0).EqualsString("node:quic")), nil
 			})
 			if err != nil {
 				return js.Value{}, err
@@ -1024,7 +1024,7 @@ func (l *cjsMod) preloadModules(c js.FunctionCall) (js.Value, error) {
 			if gerr != nil {
 				return js.Value{}, gerr
 			}
-			if code.String() != "ENOENT" || !code.IsString() {
+			if !code.EqualsString("ENOENT") {
 				l.isPreloading = false
 				return js.Value{}, err
 			}

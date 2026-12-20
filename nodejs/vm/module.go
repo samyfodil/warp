@@ -224,7 +224,7 @@ func (m *moduleLib) wrapCall(x *goutil.Run, line, getCol, callCol int, this js.V
 }
 
 // is reports whether v is the string s.
-func is(v js.Value, s string) bool { return v.IsString() && v.String() == s }
+func is(v js.Value, s string) bool { return v.EqualsString(s) }
 
 // constructModule is Module's constructor(options).
 func (m *moduleLib) constructModule(c js.FunctionCall) (js.Value, error) {

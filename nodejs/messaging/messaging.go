@@ -888,7 +888,7 @@ func constructorName(o js.Value) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			if n.IsString() && n.String() != "" {
+			if n.IsString() && !n.EqualsString("") {
 				return n.String(), nil
 			}
 		}

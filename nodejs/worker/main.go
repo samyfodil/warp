@@ -215,7 +215,7 @@ func (w *workerMain) postType(typ string, fields ...any) error {
 }
 
 func (w *workerMain) is(v js.Value, typ string) bool {
-	return v.IsString() && v.String() == w.types[typ]
+	return v.EqualsString(w.types[typ])
 }
 
 // onMessage is the environment port's 'message' listener: the script to load, or the parent's
@@ -319,7 +319,7 @@ func (w *workerMain) loadScript(message js.Value) error {
 		fields[k] = v
 	}
 	doEval, filename := fields["doEval"], fields["filename"]
-	internal := doEval.IsString() && doEval.String() == "internal"
+	internal := doEval.EqualsString("internal")
 	argv, err := w.proc.Get("argv")
 	if err != nil {
 		return err
@@ -374,7 +374,7 @@ func (w *workerMain) loadScript(message js.Value) error {
 		if err != nil {
 			return err
 		}
-		loaderWorker = filename.IsString() && id.IsString() && filename.String() == id.String()
+		loaderWorker = filename.IsString() && id.IsString() && filename.StrictEquals(id)
 	}
 	setupUserModules, err := w.require("internal/process/pre_execution", "setupUserModules")
 	if err != nil {

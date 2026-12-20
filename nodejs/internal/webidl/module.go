@@ -2,7 +2,6 @@ package webidl
 
 import (
 	"math"
-	"strconv"
 
 	"github.com/samyfodil/warp/internal/value"
 	"github.com/samyfodil/warp/js"
@@ -427,7 +426,11 @@ func (w *idlLib) makeException(this, message, opts js.Value) (js.Value, error) {
 		if !code.ToBoolean() {
 			code = x.Str("ERR_INVALID_ARG_TYPE")
 		}
-		text := x.Text(goutil.Concat(prefix.String(), context.String(), msg.String()))
+		text := x.Build(func(b *js.StringBuilder) error {
+			b.WriteValue(prefix)
+			b.WriteValue(context)
+			return b.WriteValue(msg)
+		})
 		props := x.Object("code", code)
 		return x.Do(226, 10, func() (js.Value, error) { return w.codedTypeError(text, props) })
 	})
@@ -506,7 +509,13 @@ func (w *idlLib) enumConvert(c js.FunctionCall) (js.Value, error) {
 		if x.Err != nil {
 			return js.Value{}
 		}
-		msg := x.Text(goutil.Concat("value '", s.String(), "' is not a valid enum value of type ", n.String(), "."))
+		msg := x.Build(func(b *js.StringBuilder) error {
+			b.WriteString("value '")
+			b.WriteValue(s)
+			b.WriteString("' is not a valid enum value of type ")
+			b.WriteValue(n)
+			return b.WriteString(".")
+		})
 		w.throwException(x, 239, 13, msg, o)
 		return js.Value{}
 	})
@@ -581,7 +590,11 @@ func (w *idlLib) dictConvert(c js.FunctionCall) (js.Value, error) {
 					k := x.ToStr(312, 49, key)
 					ctx := x.ToStr(312, 64, x.Get(312, 64, opts, "context"))
 					if x.Err == nil {
-						context = x.Text(goutil.Concat(k.String(), " in ", ctx.String()))
+						context = x.Build(func(b *js.StringBuilder) error {
+							b.WriteValue(k)
+							b.WriteString(" in ")
+							return b.WriteValue(ctx)
+						})
 					}
 				} else {
 					context = x.ToStr(312, 79, key)
@@ -597,7 +610,11 @@ func (w *idlLib) dictConvert(c js.FunctionCall) (js.Value, error) {
 			case x.Get(326, 25, member, "required").ToBoolean():
 				k := x.ToStr(328, 58, key)
 				if x.Err == nil {
-					msg := x.Text(goutil.Concat("cannot be converted because of the missing '", k.String(), "'"))
+					msg := x.Build(func(b *js.StringBuilder) error {
+						b.WriteString("cannot be converted because of the missing '")
+						b.WriteValue(k)
+						return b.WriteString("'")
+					})
 					w.throwException(x, 327, 15, msg, opts)
 				}
 				return js.Value{}
@@ -666,7 +683,12 @@ func (w *idlLib) seqConvert(c js.FunctionCall) (js.Value, error) {
 			if x.Err != nil {
 				return js.Value{}
 			}
-			w.define(x, arg, "context", x.Text(goutil.Concat(ctx.String(), "[", strconv.Itoa(count), "]")))
+			w.define(x, arg, "context", x.Build(func(b *js.StringBuilder) error {
+				b.WriteValue(ctx)
+				b.WriteString("[")
+				b.WriteInt(int64(count))
+				return b.WriteString("]")
+			}))
 			converted := x.Call(361, 19, converter, js.Value{}, "converter", item, arg)
 			x.Prim(366, 7, w.push, array, converted)
 			if x.Err != nil {

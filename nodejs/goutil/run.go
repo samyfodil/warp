@@ -527,18 +527,22 @@ func (x *Run) Text(s string) js.Value {
 	return v
 }
 
+// Build is the string fn writes, built in the arena (js.Runtime.BuildString).
+func (x *Run) Build(fn func(b *js.StringBuilder) error) js.Value {
+	if x.Err != nil {
+		return js.Value{}
+	}
+	v, err := x.L.R.BuildString(fn)
+	x.Err = err
+	return v
+}
+
 // ToStr is ToString(v).
 func (x *Run) ToStr(line, col int, v js.Value) js.Value {
 	if x.Err != nil || v.IsString() {
 		return v
 	}
-	return x.Do(line, col, func() (js.Value, error) {
-		s, err := v.ToString()
-		if err != nil {
-			return js.Value{}, err
-		}
-		return x.L.R.ToValue(s)
-	})
+	return x.Do(line, col, func() (js.Value, error) { return x.L.R.ToStringValue(v) })
 }
 
 // Emit is o.emit(...args).
@@ -693,7 +697,7 @@ func (x *Run) InstanceOf(line, col int, v, ctor js.Value) bool {
 }
 
 // Is is v === s.
-func Is(v js.Value, s string) bool { return v.IsString() && v.String() == s }
+func Is(v js.Value, s string) bool { return v.EqualsString(s) }
 
 // IsNumber is v === n.
 func IsNumber(v js.Value, n float64) bool {

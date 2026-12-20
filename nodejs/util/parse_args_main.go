@@ -727,7 +727,7 @@ func (m *parseArgsMod) parseArgs(config js.Value) (js.Value, error) {
 			}
 			m.at(self, 401, 26)
 			d, err := m.objectGetOwn(optionConfig, m.str("default"))
-			if err != nil || key.String() == "__proto__" {
+			if err != nil || key.EqualsString("__proto__") {
 				return err
 			}
 			return values.SetKeyValue(key, d)
