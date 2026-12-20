@@ -700,12 +700,34 @@ of Next and the plain server on .12, 3 rounds)
   where the two pows agree. Its reference (fdlibm legacypowref, 5625 points of node 23 on x86-64)
   is V8's C as written; node's macOS arm64 build fuses some of its products and answers one of
   those points an ulp apart, which warp does not reproduce.
+  (ag) internal/process/promises (12-20): node's rejection handling on the promise reject callback.
+  promiseRejectHandler is the VM's callback, so unhandledRejection, handledRejection and the
+  deprecated 'multipleResolves' (DEP0160) ticks run synchronously inside the operation, in node's
+  frames, and processPromiseRejections reports at the end of a checkpoint. The pending and the
+  asynchronously handled rejections are arena Maps; a rejection's reason, domain and async context
+  frame are private slots of its promise. UnhandledPromiseRejection and the two warnings are Error
+  subclasses as node defines them. Every --unhandled-rejections mode is ported; only throw, the
+  default, can run until warp takes node's options. A callback scope's close now runs the microtasks
+  whenever no tick is queued, as InternalCallbackScope::Close does. The frames of a promise's
+  resolving functions and of Promise.prototype.finally's thunks are V8's (<anonymous> builtin frames,
+  runtime commits apart). Fixture callback_scope.
+  (ah) internal/process/per_thread (12-20), with the whole process_methods binding (28 natives and
+  hrtimeBuffer, where warp had 8): hrtime, hrtimeBigInt, ref, unref, wrapProcessMethods,
+  buildAllowedFlags and toggleTraceCategoryState, each in node's frames. process's methods are what
+  node's bootstrap puts there: the natives as they are (dlopen, uptime, reallyExit, _kill, ...) and
+  wrapProcessMethods' closures over the binding, each call with its own scope and Float64Arrays. A
+  wrapper whose binding function is still the native computes the values in Go instead of calling
+  it; one replaced by a test is called with the array. buildAllowedFlags makes a fresh frozen
+  NodeEnvironmentFlagsSet class per call, a Set subclass whose methods run in node's frames (forEach's
+  arrow under Array.forEach). process.exitCode's setter throws in bootstrap/node's frame. Fixture
+  per_thread (node-recorded with --expose-internals): the exports' shapes and identities, hrtime's
+  reads through getters, holes, a Proxy and valueOf, wrapProcessMethods over a logging Proxy binding
+  (its destructuring order, each wrapper's reads, calls and arrays), kill and exit through a replaced
+  _kill and reallyExit, the flags class, and the frames of process's own methods.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
   checkPrime and generatePrime, Certificate, setEngine, setFips and secureHeapUsed; http's WebSocket,
-  CloseEvent and MessageEvent (undici's); process.report; v8.takeCoverage and stopCoverage; and the
-  deprecated 'multipleResolves' event (DEP0160), which needs V8's promise reject callback events
-  kPromiseResolveAfterResolved and kPromiseRejectAfterResolved, reported synchronously (node queues
-  the event's tick inside the second resolve), from the Go builtins and the resolving functions'
-  kernels both.
+  CloseEvent and MessageEvent (undici's); process.report; v8.takeCoverage and stopCoverage; and
+  node's command-line options, which warp does not take yet (getOptionValue answers node's
+  defaults), so --unhandled-rejections' other modes cannot be chosen.

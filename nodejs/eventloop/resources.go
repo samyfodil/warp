@@ -107,6 +107,19 @@ func (loop *EventLoop) track(list *resources, res *resource) func() {
 // ActiveResourcesInfo is process.getActiveResourcesInfo(): the pending requests' names, the referenced
 // handles', then "Timeout" for each referenced timer and "Immediate" for each referenced immediate.
 func (loop *EventLoop) ActiveResourcesInfo() ([]string, error) {
+	names := loop.ActiveWrapsInfo()
+	for range int32(loop.timeoutInfo.Uint32(0)) {
+		names = append(names, "Timeout")
+	}
+	for range loop.immediateInfo.Uint32(kRefCount) {
+		names = append(names, "Immediate")
+	}
+	return names, nil
+}
+
+// ActiveWrapsInfo is the process_methods binding's getActiveResourcesInfo(): the pending requests'
+// names, then the referenced handles'.
+func (loop *EventLoop) ActiveWrapsInfo() []string {
 	var names []string
 	loop.reqWraps.each(func(res *resource) error {
 		names = append(names, res.name)
@@ -118,13 +131,7 @@ func (loop *EventLoop) ActiveResourcesInfo() ([]string, error) {
 		}
 		return nil
 	})
-	for range int32(loop.timeoutInfo.Uint32(0)) {
-		names = append(names, "Timeout")
-	}
-	for range loop.immediateInfo.Uint32(kRefCount) {
-		names = append(names, "Immediate")
-	}
-	return names, nil
+	return names
 }
 
 // ActiveHandles is process._getActiveHandles(): the owners of the referenced handles.

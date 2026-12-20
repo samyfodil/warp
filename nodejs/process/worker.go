@@ -100,13 +100,12 @@ func (p *proc) notOwnProcessState(b *builder) {
 		p.h.Proc.Umask(old)
 		return r.ToValue(old)
 	})
-	b.method("cwd", "cwd", 0, func(js.FunctionCall) (js.Value, error) {
-		wd, err := p.st.Cwd()
-		if err != nil {
-			return js.Value{}, builtin.UVException(r, err, "uv_cwd", "", "")
+	if b.err == nil {
+		var n *natives
+		if n, b.err = p.natives(); b.err == nil {
+			b.set("cwd", n.fn[nCwd])
 		}
-		return r.ToValue(wd)
-	})
+	}
 	if runtime.GOOS == "windows" {
 		return
 	}

@@ -3,6 +3,7 @@ package process
 import (
 	_ "embed"
 	"encoding/json"
+	"io"
 	"math"
 	"runtime"
 	"strings"
@@ -224,7 +225,7 @@ func Require(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	p := &proc{r: r, o: o, st: nodehost.Of(r), loop: eventloop.Get(r)}
+	p := &proc{r: r, o: o, st: nodehost.Of(r), loop: eventloop.Get(r), bootFrames: goutil.NewFrames(r, "node:internal/bootstrap/node")}
 	p.h = p.st.Host
 	p.inv = invocationOf(r, p.h)
 	if p.loop == nil {
@@ -232,6 +233,7 @@ func Require(r *js.Runtime, module js.Value) error {
 	} else {
 		p.exit = p.loop
 	}
+	r.SetData(procKey{}, p)
 	return p.build()
 }
 
@@ -266,6 +268,10 @@ type proc struct {
 	title     string
 	debugPort int
 	stdio     stdio
+	nat       *natives
+	pt        *perThread
+	// bootFrames are the frames of lib/internal/bootstrap/node.js's functions on process.
+	bootFrames *goutil.Frames
 }
 
 func (p *proc) build() error {
@@ -367,7 +373,7 @@ func (p *proc) createProcessObject(b *builder) error {
 		return err
 	}
 	b.data("release", release, false, true, true)
-	b.jsMethod("_rawDebug", "_rawDebug", 0, p.rawDebug)
+	b.method("_rawDebug", "_rawDebug", 0, p.rawDebug)
 	return b.err
 }
 
@@ -422,13 +428,15 @@ func (p *proc) exitAccessors(b *builder) {
 			return js.Value{}, p.exit.SetExiting(call.Argument(0).ToBoolean())
 		}, true, true)
 	}
-	b.scopedAccessor("exitCode", func(js.FunctionCall) (js.Value, error) {
+	get := b.scopedFn("get", 0, func(js.FunctionCall) (js.Value, error) {
 		code, has := p.exit.ProcessExitCode()
 		if !has {
 			return js.Value{}, nil
 		}
 		return r.ToValue(code)
-	}, func(call js.FunctionCall) (js.Value, error) {
+	})
+	var set js.Value
+	set = b.scopedFn("set", 1, func(call js.FunctionCall) (js.Value, error) {
 		code := call.Argument(0)
 		if code.IsNullish() {
 			p.exit.SetProcessExitCode(0, false)
@@ -446,7 +454,10 @@ func (p *proc) exitAccessors(b *builder) {
 				}
 			}
 		}
-		if err := errors.ValidateInteger(r, value, "code"); err != nil {
+		err := p.bootFrames.Method("set", 119, 9, call.This, set, func() error {
+			return errors.ValidateInteger(r, value, "code")
+		})
+		if err != nil {
 			return js.Value{}, err
 		}
 		n, err := value.ToInteger()
@@ -455,7 +466,11 @@ func (p *proc) exitAccessors(b *builder) {
 		}
 		p.exit.SetProcessExitCode(int(n), true)
 		return js.Value{}, nil
-	}, true, false)
+	})
+	if b.err == nil {
+		set = set.Keep()
+		b.err = b.o.DefineAccessorProperty("exitCode", get, set, true, false)
+	}
 }
 
 //go:embed processconfig_linux_x64.json
@@ -703,24 +718,16 @@ func (p *proc) sourceMaps(b *builder) {
 // mainThread is bootstrap/switches/is_main_thread.js: the debugger and profiler hooks and the stdio
 // streams, made on first use.
 func (p *proc) mainThread(b *builder) {
-	r := p.r
-	b.method("_debugProcess", "_debugProcess", 0, func(call js.FunctionCall) (js.Value, error) {
-		// node starts another process's inspector by sending it SIGUSR1.
-		if len(call.Arguments) < 1 {
-			return js.Value{}, errors.Throw(errors.NewNativeError(r, "TypeError", "ERR_MISSING_ARGS", "Invalid number of arguments."))
-		}
-		pid, err := call.Argument(0).ToInteger()
-		if err != nil {
-			return js.Value{}, err
-		}
-		usr1, _ := builtin.SignalNumber("SIGUSR1")
-		if err := p.kill(int(pid), usr1); err != nil {
-			return js.Value{}, p.cErrnoException(err, "kill")
-		}
-		return js.Value{}, nil
-	})
-	// No inspector runs in this process, so there is none to stop.
-	b.method("_debugEnd", "_debugEnd", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
+	if b.err != nil {
+		return
+	}
+	n, err := p.natives()
+	if err != nil {
+		b.err = err
+		return
+	}
+	b.set("_debugProcess", n.fn[nDebugProcess])
+	b.set("_debugEnd", n.fn[nDebugEnd])
 	b.method("_startProfilerIdleNotifier", "", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
 	b.method("_stopProfilerIdleNotifier", "", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
 	p.stdio.p = p
@@ -737,20 +744,57 @@ func (p *proc) mainThread(b *builder) {
 			b.err = p.o.DefineAccessorProperty(s.name, get, js.Value{}, true, true)
 		}
 	}
+	reset := b.jsFn("", 0, func(js.FunctionCall) (js.Value, error) {
+		p.stdio.stdin, p.stdio.stdout, p.stdio.stderr = js.Value{}, js.Value{}, js.Value{}
+		return js.Value{}, nil
+	})
+	if b.err == nil {
+		b.err = n.obj.Set("resetStdioForTesting", reset)
+	}
 	// Worker threads don't receive signals: only the main thread listens for them.
 	p.signalListeners(b)
+}
+
+// debugProcess is the native _debugProcess(pid): node starts another process's inspector by sending
+// it SIGUSR1.
+func (p *proc) debugProcess(call js.FunctionCall) (js.Value, error) {
+	r := p.r
+	if len(call.Arguments) < 1 {
+		return js.Value{}, errors.Throw(errors.NewNativeError(r, "TypeError", "ERR_MISSING_ARGS", "Invalid number of arguments."))
+	}
+	pid, err := call.Argument(0).ToInteger()
+	if err != nil {
+		return js.Value{}, err
+	}
+	usr1, _ := builtin.SignalNumber("SIGUSR1")
+	if err := p.kill(int(pid), usr1); err != nil {
+		return js.Value{}, p.cErrnoException(err, "kill")
+	}
+	return js.Value{}, nil
 }
 
 // patchProcessObject is node's PatchProcessObject and pre-execution's patchProcessObject: title,
 // argv, execArgv, pid, ppid, execPath, debugPort, argv0, then the read-only option aliases
 // (_preload_modules).
 func (p *proc) patchProcessObject(b *builder) {
+	p.patchNative(b)
+	b.data("argv0", p.inv.Argv0, false, true, false)
+	p.exit.SetProcessExitCode(0, false)
+	if err := p.exit.SetExiting(false); err != nil && b.err == nil {
+		b.err = err
+	}
+	p.optionAliases(b)
+}
+
+// patchNative is the native patchProcessObject(process): title, argv, execArgv, pid, ppid, execPath
+// and debugPort on b's object.
+func (p *proc) patchNative(b *builder) {
 	r := p.r
 	if b.err != nil {
 		return
 	}
 	p.title = p.inv.Argv0
-	b.err = p.o.SetNativeDataProperty("title", func() (js.Value, error) { return r.ToValue(p.title) }, func(v js.Value) error {
+	b.err = b.o.SetNativeDataProperty("title", func() (js.Value, error) { return r.ToValue(p.title) }, func(v js.Value) error {
 		s, err := v.ToString()
 		p.title = s
 		return err
@@ -767,12 +811,12 @@ func (p *proc) patchProcessObject(b *builder) {
 	b.set("execArgv", execArgv)
 	b.data("pid", p.h.Proc.Getpid(), false, true, true)
 	if b.err == nil {
-		b.err = p.o.SetNativeDataProperty("ppid", func() (js.Value, error) { return r.ToValue(p.h.Proc.Getppid()) }, nil, true)
+		b.err = b.o.SetNativeDataProperty("ppid", func() (js.Value, error) { return r.ToValue(p.h.Proc.Getppid()) }, nil, true)
 	}
 	b.set("execPath", p.inv.ExecPath)
 	p.debugPort = 9229
 	if b.err == nil {
-		b.err = p.o.SetNativeDataProperty("debugPort", func() (js.Value, error) { return r.ToValue(p.debugPort) }, func(v js.Value) error {
+		b.err = b.o.SetNativeDataProperty("debugPort", func() (js.Value, error) { return r.ToValue(p.debugPort) }, func(v js.Value) error {
 			n, err := v.ToNumber()
 			if err != nil {
 				n = 0
@@ -789,11 +833,10 @@ func (p *proc) patchProcessObject(b *builder) {
 			return nil
 		}, true)
 	}
-	b.data("argv0", p.inv.Argv0, false, true, false)
-	p.exit.SetProcessExitCode(0, false)
-	if err := p.exit.SetExiting(false); err != nil && b.err == nil {
-		b.err = err
-	}
+}
+
+// optionAliases are pre-execution's read-only aliases of the options set (addReadOnlyProcessAlias).
+func (p *proc) optionAliases(b *builder) {
 	for _, alias := range []struct {
 		name, option string
 		enumerable   bool
@@ -831,20 +874,8 @@ func optionTruthy(v any) bool {
 	return true
 }
 
-// rawDebug is process._rawDebug(...args): util.format(...args) and a newline on stderr, synchronously.
+// rawDebug is the native _rawDebug(message): message and a newline on stderr, synchronously.
 func (p *proc) rawDebug(call js.FunctionCall) (js.Value, error) {
-	util, err := require.Require(p.r, "util")
-	if err != nil {
-		return js.Value{}, err
-	}
-	format, err := util.Get("format")
-	if err != nil {
-		return js.Value{}, err
-	}
-	s, err := p.r.Call(format, util, call.Arguments...)
-	if err != nil {
-		return js.Value{}, err
-	}
-	_, err = stderrOf(p.r).Write([]byte(s.String() + "\n"))
-	return js.Value{}, err
+	io.WriteString(stderrOf(p.r), call.Argument(0).String()+"\n")
+	return js.Value{}, nil
 }
