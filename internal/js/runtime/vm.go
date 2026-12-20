@@ -827,6 +827,10 @@ type callCtx struct {
 	// of builtins with a frame running, innermost last (builtinframe.go).
 	hostCell uint32
 	hostActs []hostAct
+	// boundResolving is the call of a promise resolving function callBound is making: V8's are
+	// closures, called on their receiver, so the builtin frame of the host function a resolving
+	// function is bound over shows the resolving function and that receiver (pushHostAct).
+	boundResolving boundCall
 	// jsEntry names the innermost entry from Go into JS, out of the jsEntries made; builtinEntries are
 	// the ones builtins made themselves (enterJS).
 	jsEntry, jsEntries uint64
@@ -3305,7 +3309,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				// and re-enters with the bound this), like a host call.
 				args, top := vm.regArgs(frame, b+2, int(c))
 				vm.pubCall(frame, pc, entry)
-				res, berr := vm.callBound(cell, args)
+				res, berr := vm.callBound(fnVal, vm.getReg(frame, b), cell, args)
 				vm.boundArgs = vm.boundArgs[:top]
 				vm.callIPFrame = 0
 				if berr != nil {

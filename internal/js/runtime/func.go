@@ -1087,9 +1087,10 @@ func (vm *VM) newBoundFunction(target, thisArg value.Value, boundArgs []value.Va
 	return value.NewFunction(obj.Ref()), nil
 }
 
-// callBound invokes a bound function (internal cell boundCell): call the bound target with this =
-// the bound this and arguments = the bound leading args followed by callArgs.
-func (vm *VM) callBound(boundCell uint32, callArgs []value.Value) (value.Value, error) {
+// callBound invokes the bound function fn (internal cell boundCell), called on this: call the bound
+// target with this = the bound this and arguments = the bound leading args followed by callArgs. A
+// promise resolving function's builtin frame shows fn called on this (boundResolving).
+func (vm *VM) callBound(fn, this value.Value, boundCell uint32, callArgs []value.Value) (value.Value, error) {
 	target := value.NewFunction(vm.readU32(boundCell, value.BoundTargetOff))
 	thisArg := vm.readBox(vm.readU32(boundCell, value.BoundThisOff))
 	if bound := vm.readU32(boundCell, value.BoundArgsOff); vm.readU32(bound, value.ElemLengthOff) != 0 {
@@ -1097,7 +1098,12 @@ func (vm *VM) callBound(boundCell uint32, callArgs []value.Value) (value.Value, 
 		top := len(vm.boundArgs)
 		vm.boundArgs = vm.appendBoundArgs(vm.boundArgs, boundCell)
 		vm.boundArgs = append(vm.boundArgs, callArgs...)
+		if tc := vm.objInternal(target.Ref()); vm.mem.Cell(mem.Ref(tc)).Tag == value.TagFuncCell &&
+			vm.readU32(tc, value.FuncFlagsOff)&(value.FuncFlagPromiseResolve|value.FuncFlagPromiseReject) != 0 {
+			vm.boundResolving = boundCall{cell: tc, fn: fn, this: this}
+		}
 		res, err := vm.Call(target, thisArg, vm.boundArgs[top:len(vm.boundArgs):len(vm.boundArgs)])
+		vm.boundResolving = boundCall{}
 		vm.boundArgs = vm.boundArgs[:top]
 		return res, err
 	}
@@ -2388,7 +2394,7 @@ func (vm *VM) callSlow(fn, this value.Value, args []value.Value) (value.Value, e
 		vm.deoptCallerFrame, vm.deoptCallerFunc = 0, 0
 	}
 	if tag := vm.mem.Cell(mem.Ref(cell)).Tag; tag == value.TagBound {
-		return vm.callBound(cell, args)
+		return vm.callBound(fn, this, cell, args)
 	} else if tag == value.TagProxy {
 		return vm.proxyCall(vm.readU32(cell, value.ProxyTargetOff), vm.readU32(cell, value.ProxyHandlerOff), this, args)
 	} else if tag == value.TagWrappedFunc {

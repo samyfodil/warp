@@ -29,6 +29,16 @@ type hostAct struct {
 	entry uint64
 	ctor  bool
 	hf    int
+	// fn is the function the frame shows when it is not the builtin itself: a promise resolving
+	// function bound over it (boundCall).
+	fn value.Value
+}
+
+// boundCall is a call of the bound function fn on this whose target is the builtin of function cell
+// cell.
+type boundCall struct {
+	cell     uint32
+	fn, this value.Value
 }
 
 // pushHostAct notes a host call of cell with receiver this in vm.hostActs when cell is a builtin with
@@ -39,7 +49,12 @@ type hostAct struct {
 func (vm *VM) pushHostAct(cell uint32, this value.Value, ctor bool) int {
 	n := len(vm.hostActs)
 	if cell != 0 && vm.readU32(cell, value.FuncFlagsOff)&value.FuncFlagBuiltinFrame != 0 {
-		vm.hostActs = append(vm.hostActs, hostAct{cell: cell, this: this, entry: vm.jsEntry, ctor: ctor, hf: len(vm.hostFrames)})
+		act := hostAct{cell: cell, this: this, entry: vm.jsEntry, ctor: ctor, hf: len(vm.hostFrames)}
+		if b := vm.boundResolving; b.cell == cell {
+			act.this, act.fn = b.this, b.fn
+			vm.boundResolving = boundCall{}
+		}
+		vm.hostActs = append(vm.hostActs, act)
 	}
 	return n
 }
@@ -88,12 +103,18 @@ func (vm *VM) builtinRun(at int) (lo int) {
 	return lo
 }
 
-// emitBuiltin emits the frame of builtin call act, unless its function has no name: an internal
-// closure (a bound compare or format function, a promise's resolving functions), which V8 makes
-// without the native flag a builtin frame needs.
+// emitBuiltin emits the frame of builtin call act, unless its function has no name and is no promise
+// resolving function: an internal closure (a bound compare or format function), which V8 makes
+// without the native flag a builtin frame needs. A promise's resolve and reject functions are
+// builtins of V8's own, shown nameless: "at <anonymous>", or "at Object.res (<anonymous>)" called
+// as a method.
 func (vm *VM) emitBuiltin(act hostAct, emit func(traceFrame) bool) bool {
 	f := vm.builtinTraceFrame(act)
-	if !f.fnObj.IsFunction() || vm.functionName(f.fnObj.Ref()) == "" {
+	if !f.fnObj.IsFunction() {
+		return true
+	}
+	resolving := vm.readU32(act.cell, value.FuncFlagsOff)&(value.FuncFlagPromiseResolve|value.FuncFlagPromiseReject) != 0
+	if !resolving && vm.functionName(f.fnObj.Ref()) == "" {
 		return true
 	}
 	return emit(f)
@@ -124,7 +145,9 @@ func (vm *VM) builtinFrameCell(cell uint32) bool {
 // builtinTraceFrame is the frame of the builtin call act.
 func (vm *VM) builtinTraceFrame(act hostAct) traceFrame {
 	f := traceFrame{fn: hostFrameBit | vm.hostFrameModule("", ""), ip: -1, recv: act.this, fnObj: value.Undefined, flags: frameBuiltin}
-	if id := vm.readU32(act.cell, value.FuncTargetOff); id < uint32(len(vm.hostFnObj)) && vm.hostFnObj[id] != 0 {
+	if act.fn.IsFunction() {
+		f.fnObj = act.fn
+	} else if id := vm.readU32(act.cell, value.FuncTargetOff); id < uint32(len(vm.hostFnObj)) && vm.hostFnObj[id] != 0 {
 		f.fnObj = value.NewFunction(vm.hostFnObj[id])
 	}
 	if act.ctor {
