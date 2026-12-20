@@ -13,7 +13,8 @@ import (
 func TestCLDRTableKeys(t *testing.T) {
 	checkCLDRTable(t, "nfCLDRLocales", &nfCLDRLocales)
 	checkCLDRTable(t, "nfCLDRRegional", &nfCLDRRegional)
-	checkCLDRTable(t, "dtfCLDRLocales", &dtfCLDRLocales)
+	checkCLDRTable(t, "lfCLDRLocales", &lfCLDRLocales)
+	checkCLDRTable(t, "nfCLDRCurrencyNames", &nfCLDRCurrencyNames)
 }
 
 func checkCLDRTable[T any](t *testing.T, name string, c *cldrTable[T]) {

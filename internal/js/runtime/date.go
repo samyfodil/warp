@@ -529,14 +529,17 @@ func (vm *VM) timeZoneString(tv float64) string {
 	return s
 }
 
-// localZoneName is the parenthesised name above. A zone CLDR has no name for still renders as its
-// localized-GMT form ("GMT-6") rather than a wrong name, which dtfZoneDisplayName already handles.
+// localZoneName is the parenthesised name above: V8's, the host zone's long standard or daylight
+// name in the default locale, as of now, by whether the instant is on daylight time.
 func (vm *VM) localZoneName(tv float64) string {
 	if !zoneKnown(tv) {
 		return ""
 	}
-	g := time.UnixMilli(int64(tv)).In(vm.localZone())
-	return vm.dtfZoneDisplayName(dtfLocaleData("en"), vm.systemTimeZoneId(), g, true, false, false)
+	loc := vm.localZone()
+	_, dst := icuZoneOffsets(time.UnixMilli(int64(tv)).In(loc))
+	locale := vm.defaultLocale()
+	f := icuTimeZoneFormat(locale, vm.localeDefaultNu([]string{locale}))
+	return f.localZoneName(vm.systemTimeZoneId(), dst != 0, time.Now().In(loc))
 }
 
 // ToDateString(tv) is DateString(t) + " " + TimeString(t) + TimeZoneString(tv) where t is

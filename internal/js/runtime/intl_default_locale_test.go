@@ -105,24 +105,27 @@ func TestDefaultLocaleFromEnvironment(t *testing.T) {
 }
 
 // Each service falls back to the default locale, reports it as it is even with no data of its own
-// for it, and formats with the data its language has, else the root's. Every want is node 23.11's.
+// for it, and formats with the data its language has, else the root's. Every want is node 26.15's.
 func TestDefaultLocaleIntl(t *testing.T) {
 	const src = `[Intl.NumberFormat().resolvedOptions().locale, Intl.DateTimeFormat().resolvedOptions().locale,
 		new Intl.PluralRules().resolvedOptions().locale, new Intl.Collator().resolvedOptions().locale,
-		(1234.5).toLocaleString(), new Intl.RelativeTimeFormat().format(-1, "day"),
+		(1234.5).toLocaleString(), new Date(0).toLocaleDateString(undefined, { timeZone: "UTC" }),
+		new Intl.RelativeTimeFormat().format(-1, "day"), new Intl.ListFormat().format(["a", "b"]),
 		new Intl.DisplayNames(undefined, { type: "region" }).of("US"),
 		["b", "a", "ä", "z"].sort(new Intl.Collator().compare).join(""), new Intl.PluralRules().select(2)].join("|")`
 	for _, c := range []struct{ env, want string }{
-		{"", "en-US|en-US|en-US|en-US|1,234.5|1 day ago|United States|aäbz|other"},
-		{"LANG=C.UTF-8", "en-US|en-US|en-US|en-US|1,234.5|1 day ago|United States|aäbz|other"},
-		{"LANG=de_DE.UTF-8", "de-DE|de-DE|de-DE|de-DE|1.234,5|vor 1 Tag|Vereinigte Staaten|aäbz|other"},
-		{"LC_MESSAGES=it_IT LANG=de_DE", "it-IT|it-IT|it-IT|it-IT|1234,5|1 giorno fa|Stati Uniti|a\u00e4bz|other"},
-		{"LANG=en_GB.UTF-8", "en-GB|en-GB|en-GB|en-GB|1,234.5|1 day ago|United States|aäbz|other"},
-		{"LANG=de_DE@euro", "de-DE-x-lvariant-euro|de-DE-x-lvariant-euro|de-DE-x-lvariant-euro|de-DE-x-lvariant-euro|1.234,5|vor 1 Tag|Vereinigte Staaten|aäbz|other"},
-		{"LANG=ja_JP.UTF-8", "ja-JP|ja-JP|ja-JP|ja-JP|1,234.5|1 日前|アメリカ合衆国|aäbz|other"},
-		{"LANG=sv_SE", "sv-SE|sv-SE|sv-SE|sv-SE|1\u00a0234,5|för 1 dag sedan|USA|abzä|other"},
-		{"LANG=xx_YY", "xx-YY|xx-YY|xx-YY|xx-YY|1,234.5|-1 d|US|aäbz|other"},
-		{"LANG=", "und|und|und|und|1,234.5|-1 d|US|aäbz|other"},
+		{"", "en-US|en-US|en-US|en-US|1,234.5|1/1/1970|1 day ago|a and b|United States|a\u00e4bz|other"},
+		{"LANG=C.UTF-8", "en-US|en-US|en-US|en-US|1,234.5|1/1/1970|1 day ago|a and b|United States|a\u00e4bz|other"},
+		{"LANG=de_DE.UTF-8", "de-DE|de-DE|de-DE|de-DE|1.234,5|1.1.1970|vor 1 Tag|a und b|Vereinigte Staaten|a\u00e4bz|other"},
+		{"LC_MESSAGES=it_IT LANG=de_DE", "it-IT|it-IT|it-IT|it-IT|1234,5|01/01/1970|1 giorno fa|a e b|Stati Uniti|a\u00e4bz|other"},
+		{"LC_MESSAGES=fr_FR LANG=de_DE", "fr-FR|fr-FR|fr-FR|fr-FR|1\u202f234,5|01/01/1970|il y a 1 jour|a et b|\u00c9tats-Unis|a\u00e4bz|other"},
+		{"LANG=en_GB.UTF-8", "en-GB|en-GB|en-GB|en-GB|1,234.5|01/01/1970|1 day ago|a and b|United States|a\u00e4bz|other"},
+		{"LANG=de_DE@euro", "de-DE-x-lvariant-euro|de-DE-x-lvariant-euro|de-DE-x-lvariant-euro|de-DE-x-lvariant-euro|1.234,5|1.1.1970|vor 1 Tag|a und b|Vereinigte Staaten|a\u00e4bz|other"},
+		{"LANG=ja_JP.UTF-8", "ja-JP|ja-JP|ja-JP|ja-JP|1,234.5|1970/1/1|1 \u65e5\u524d|a\u3001b|\u30a2\u30e1\u30ea\u30ab\u5408\u8846\u56fd|a\u00e4bz|other"},
+		{"LANG=sv_SE", "sv-SE|sv-SE|sv-SE|sv-SE|1\u00a0234,5|1970-01-01|f\u00f6r 1 dag sedan|a och b|USA|abz\u00e4|other"},
+		{"LANG=ar_EG", "ar-EG|ar-EG|ar-EG|ar-EG|\u0661\u066c\u0662\u0663\u0664\u066b\u0665|\u0661\u200f/\u0661\u200f/\u0661\u0669\u0667\u0660|\u0642\u0628\u0644 \u064a\u0648\u0645 \u0648\u0627\u062d\u062f|a \u0648b|\u0627\u0644\u0648\u0644\u0627\u064a\u0627\u062a \u0627\u0644\u0645\u062a\u062d\u062f\u0629|a\u00e4bz|two"},
+		{"LANG=xx_YY", "xx-YY|xx-YY|xx-YY|xx-YY|1,234.5|1970-01-01|-1 d|a, b|US|a\u00e4bz|other"},
+		{"LANG=", "und|und|und|und|1,234.5|1970-01-01|-1 d|a, b|US|a\u00e4bz|other"},
 	} {
 		withLocaleEnv(t, c.env, func() {
 			if got := evalStr(t, src); got != c.want {

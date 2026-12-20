@@ -170,14 +170,8 @@ func hostSegmenterCtor(vm *VM, _ value.Value, args []value.Value) (value.Value, 
 	if err != nil {
 		return value.Undefined, err
 	}
-	for k, s := range map[string]string{segLocale: locale, segGranularity: granularity} {
-		sv, err := vm.AllocString(s)
-		if err != nil {
-			return value.Undefined, err
-		}
-		if err := vm.setSlot(obj.Ref(), k, sv); err != nil {
-			return value.Undefined, err
-		}
+	if err := vm.setStrSlots(obj.Ref(), segLocale, locale, segGranularity, granularity); err != nil {
+		return value.Undefined, err
 	}
 	if err := vm.setSlot(obj.Ref(), segBrand, value.True); err != nil {
 		return value.Undefined, err

@@ -8,9 +8,7 @@ import (
 
 // ── CLDR number-formatting data access (tables in intl_nf_cldr_data.go, gen/cldrnumbers) ──
 //
-// The number SYMBOLS (separators, minus, NaN/∞, grouping sizes) stay derived from x/text probes
-// (intl_numsymbols.go) — those are single characters a probe can read back. Everything here is
-// pattern/table data a probe cannot recover: compact-notation tables, currency/unit patterns,
+// The number symbols of each numbering system, compact-notation tables, currency/unit patterns,
 // per-currency symbols, the formatRange misc patterns. gen/cldrnumbers documents what is emitted
 // and what is deliberately left out.
 
@@ -34,7 +32,16 @@ type nfCLDRLocale struct {
 	minGroup                  int                       // minimumGroupingDigits (0 = 1)
 	curSymbols                map[string][2]string      // currency → [symbol, narrow-if-different]
 	units                     map[string]*nfCLDRUnit
-	perPatterns               [3]string // compound "per" pattern per width
+	perPatterns               [3]string      // compound "per" pattern per width
+	symbols                   *nfCLDRSymbols // the numbering system's symbols
+	decimalPat, percentPat    string         // standard decimal and percent patterns
+}
+
+// nfCLDRSymbols is a numbering system's number symbols in a locale; "" is one this entry does not
+// give (root's arab symbols leave the rest to the locale's latn ones).
+type nfCLDRSymbols struct {
+	decimal, group, minus, plus, percent, nan, infinity, exponential string
+	currencyDecimal, currencyGroup                                   string // "" = decimal / group
 }
 
 // nfWidthIndex maps a resolved unitDisplay to the width axis of the unit tables.
@@ -56,47 +63,84 @@ type nfCLDRView struct {
 	chain  []*nfCLDRLocale
 }
 
-// nfLocaleView builds the chain for a resolved locale tag: the regional override and exact entry,
-// then the script-refined forms through likely subtags, then truncations, then root. The script
-// step is what routes zh-TW to zh-Hant — the compact tables differ BY SCRIPT (万 vs 萬), so plain
-// truncation to "zh" would answer with the wrong script's data.
-func nfLocaleView(locale string) nfCLDRView {
-	base := baseLocaleName(locale)
-	tags := []string{base}
-	// Script refinement: maximize once and wedge lang-Script-Region / lang-Script between the
-	// exact tag and its truncations.
-	if lc, ok := canonicalizeUnicodeLocale(base); ok {
-		if lang, script, region, lok := addLikelySubtags(lc.lang, lc.script, lc.region); lok && script != "" {
-			if region != "" {
-				tags = append(tags, lang+"-"+script+"-"+region)
+// nfViewCache memoizes nfLocaleView by locale and numbering system.
+var nfViewCache cldrCache[nfCLDRView]
+
+// nfLocaleView is the chain for a resolved locale tag formatting numbering system nu: the regional
+// override and exact entry, then the script-refined forms through likely subtags, then truncations,
+// then root — the "@nu" entries of all of those first, then the plain ones (ICU reads
+// NumberElements/<nu> through the locale's parents, then latn). The script step is what routes zh-TW
+// to zh-Hant — the compact tables differ BY SCRIPT (万 vs 萬), so plain truncation to "zh" would
+// answer with the wrong script's data.
+func nfLocaleView(locale, nu string) nfCLDRView {
+	return nfViewCache.get(locale+"\x00"+nu, func() nfCLDRView { return nfBuildView(locale, nu) })
+}
+
+func nfBuildView(locale, nu string) nfCLDRView {
+	v := nfCLDRView{locale: baseLocaleName(locale)}
+	plain := cldrLookupTags(locale)
+	suffixes := []string{""}
+	if nu != "" && nu != "latn" {
+		suffixes = []string{"@" + nu, ""}
+	}
+	for _, s := range suffixes {
+		for _, t := range plain {
+			if d, ok := nfCLDRRegional.get(t + s); ok {
+				v.chain = append(v.chain, d)
 			}
-			tags = append(tags, lang+"-"+script)
-		}
-	}
-	for t := base; ; {
-		i := strings.LastIndexByte(t, '-')
-		if i < 0 {
-			break
-		}
-		t = t[:i]
-		tags = append(tags, t)
-	}
-	tags = append(tags, "und")
-	v := nfCLDRView{locale: base}
-	seen := map[string]bool{}
-	for _, t := range tags {
-		if seen[t] {
-			continue
-		}
-		seen[t] = true
-		if d, ok := nfCLDRRegional.get(t); ok {
-			v.chain = append(v.chain, d)
-		}
-		if d, ok := nfCLDRLocales.get(t); ok {
-			v.chain = append(v.chain, d)
+			if d, ok := nfCLDRLocales.get(t + s); ok {
+				v.chain = append(v.chain, d)
+			}
 		}
 	}
 	return v
+}
+
+// cldrLookupTags is the tags whose CLDR data a resolved locale reads, most specific first, as ICU
+// falls back through resource bundles: the locale; when its region writes the language in another
+// script, that script's form and its parents (zh-TW reads zh-Hant-TW, then zh-Hant, as ICU's zh_TW
+// alias does); the locale's parents (CLDR parentLocales, else truncation: en-GB, en-001, en); root
+// ("und") last.
+func cldrLookupTags(locale string) []string {
+	return cldrTagsCache.get(locale, func() []string { return cldrBuildLookupTags(locale) })
+}
+
+var cldrTagsCache cldrCache[[]string]
+
+func cldrBuildLookupTags(locale string) []string {
+	base := baseLocaleName(locale)
+	var tags []string
+	seen := map[string]bool{}
+	walk := func(t string, parents bool) {
+		for ; t != "" && t != "und" && !seen[t]; t = cldrParentLocale(t) {
+			seen[t] = true
+			tags = append(tags, t)
+			if !parents {
+				return
+			}
+		}
+	}
+	walk(base, false)
+	if lc, ok := canonicalizeUnicodeLocale(base); ok && lc.script == "" && lc.region != "" {
+		lang, script, region, lok := addLikelySubtags(lc.lang, "", lc.region)
+		if _, langScript, _, ok := addLikelySubtags(lc.lang, "", ""); lok && ok && script != langScript {
+			walk(lang+"-"+script+"-"+region, true)
+		}
+	}
+	walk(cldrParentLocale(base), true)
+	return append(tags, "und")
+}
+
+// cldrParentLocale is a locale's fallback parent: its CLDR parentLocales entry, else its truncation,
+// root ("und") for a bare language.
+func cldrParentLocale(t string) string {
+	if p, ok := cldrParentLocales()[t]; ok {
+		return p
+	}
+	if i := strings.LastIndexByte(t, '-'); i >= 0 {
+		return t[:i]
+	}
+	return "und"
 }
 
 func (v nfCLDRView) compactTable(long bool) map[int]map[string]string {
@@ -143,6 +187,40 @@ func (v nfCLDRView) currencyShortTable() map[int]map[string]string {
 		}
 	}
 	return nil
+}
+
+// nfCurrencyNames is a locale's currency names (intl_curnames_cldr_data.go, gen/cldrcurrencies)
+// per plural category, indexed zero, one, two, few, many, other; a category left empty reads other.
+type nfCurrencyNames map[string][6]string
+
+// currencyName is ICU's ucurr_getPluralName: the name for the plural category count that the first
+// locale of the lookup chain naming the currency gives, its "other" name when it has no such form,
+// and the ISO code when no locale names the currency.
+func currencyName(locale, code, count string) string {
+	i := 5
+	switch count {
+	case "zero":
+		i = 0
+	case "one":
+		i = 1
+	case "two":
+		i = 2
+	case "few":
+		i = 3
+	case "many":
+		i = 4
+	}
+	for _, t := range cldrLookupTags(locale) {
+		if d, ok := nfCLDRCurrencyNames.get(t); ok {
+			if n, ok := (*d)[code]; ok {
+				if n[i] != "" {
+					return n[i]
+				}
+				return n[5]
+			}
+		}
+	}
+	return code
 }
 
 // currencyNamePattern is currencyFormats' unitPattern for currencyDisplay "name" ("{0} {1}").
@@ -321,7 +399,7 @@ func nfSplitCurrencyPattern(pat string) (posPre, posSuf, negPre, negSuf string) 
 // nfAffixParts renders one currency-pattern affix into typed parts: '¤' becomes the resolved
 // symbol as a "currency" part, '-'/'+' the locale sign parts, '%' a percentSign, and every other
 // run — the accounting parentheses, a NBSP — is a literal.
-func nfAffixParts(affix, symbol, minus string) []nfPart {
+func nfAffixParts(affix, symbol string, sym *nfSymbols) []nfPart {
 	var parts []nfPart
 	var lit strings.Builder
 	flush := func() {
@@ -337,13 +415,13 @@ func nfAffixParts(affix, symbol, minus string) []nfPart {
 			parts = append(parts, nfPart{"currency", symbol})
 		case '-':
 			flush()
-			parts = append(parts, nfPart{"minusSign", minus})
+			parts = append(parts, nfPart{"minusSign", sym.minus})
 		case '+':
 			flush()
-			parts = append(parts, nfPart{"plusSign", "+"})
+			parts = append(parts, nfPart{"plusSign", sym.plus})
 		case '%':
 			flush()
-			parts = append(parts, nfPart{"percentSign", "%"})
+			parts = append(parts, nfPart{"percentSign", sym.percent})
 		default:
 			lit.WriteRune(r)
 		}
@@ -515,4 +593,43 @@ func nfCompactAnnotation(table map[int]map[string]string, mag int, count string)
 		return "", "" // bare "0": standard rendering
 	}
 	return pre, suf
+}
+
+// symbols is each symbol of the first chain entry that gives it (ICU's DecimalFormatSymbols): the
+// numbering system's own through the locale's parents and root, else the locale's latn one.
+func (v nfCLDRView) symbols() nfCLDRSymbols {
+	var s nfCLDRSymbols
+	pick := func(dst *string, src string) {
+		if *dst == "" {
+			*dst = src
+		}
+	}
+	for _, d := range v.chain {
+		if e := d.symbols; e != nil {
+			pick(&s.decimal, e.decimal)
+			pick(&s.group, e.group)
+			pick(&s.minus, e.minus)
+			pick(&s.plus, e.plus)
+			pick(&s.percent, e.percent)
+			pick(&s.nan, e.nan)
+			pick(&s.infinity, e.infinity)
+			pick(&s.exponential, e.exponential)
+			pick(&s.currencyDecimal, e.currencyDecimal)
+			pick(&s.currencyGroup, e.currencyGroup)
+		}
+	}
+	return s
+}
+
+// numberPatterns is the standard decimal and percent patterns, each the first chain entry's.
+func (v nfCLDRView) numberPatterns() (decimal, percent string) {
+	for _, d := range v.chain {
+		if decimal == "" {
+			decimal = d.decimalPat
+		}
+		if percent == "" {
+			percent = d.percentPat
+		}
+	}
+	return decimal, percent
 }

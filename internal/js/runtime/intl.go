@@ -27,14 +27,13 @@ var (
 	// intlCurrencies is AvailableCurrencies(): the codes CLDR gives a display name, the same set
 	// Intl.DisplayNames can name (gen/cldrdisplay emits both from one table).
 	intlCurrencies = dnCurrencyCodes
-	intlTimeZones  = []string{"Africa/Cairo", "Africa/Johannesburg", "Africa/Lagos", "Africa/Nairobi", "America/Argentina/Buenos_Aires", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Mexico_City", "America/New_York", "America/Sao_Paulo", "America/Toronto", "Asia/Dubai", "Asia/Hong_Kong", "Asia/Kolkata", "Asia/Shanghai", "Asia/Singapore", "Asia/Tokyo", "Atlantic/Azores", "Atlantic/Reykjavik", "Australia/Sydney", "Europe/Berlin", "Europe/London", "Europe/Madrid", "Europe/Moscow", "Europe/Paris", "Indian/Maldives", "Pacific/Auckland", "Pacific/Honolulu", "UTC"}
 )
 
 // sanctionedUnitSet is the set of simple unit identifiers Intl.NumberFormat accepts (IsWellFormedUnit).
 var sanctionedUnitSet = map[string]bool{}
 
 func init() {
-	for _, l := range [][]string{intlCalendars, intlCollations, intlNumberingSystems, intlUnits, intlCurrencies, intlTimeZones} {
+	for _, l := range [][]string{intlCalendars, intlCollations, intlNumberingSystems, intlUnits, intlCurrencies} {
 		sort.Strings(l)
 	}
 	for _, u := range intlUnits {

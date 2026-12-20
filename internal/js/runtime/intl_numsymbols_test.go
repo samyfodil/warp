@@ -3,13 +3,12 @@ package runtime
 import "testing"
 
 // The group/decimal separators, the nan/infinity strings, the percent affixes and the grouping SIZES
-// are locale data, not constants. golang.org/x/text carries the CLDR
-// tables (it is what message.Printer formats from) even though it does not export the symbol table.
+// are locale data, not constants: the pinned CLDR's, per numbering system.
 func TestNumberFormatLocaleSymbols(t *testing.T) {
 	cases := []struct{ src, want string }{
 		{`new Intl.NumberFormat("de-DE").format(1234567.891)`, "1.234.567,891"},
 		{`new Intl.NumberFormat("de-DE").format(-0.5)`, "-0,5"},
-		{`new Intl.NumberFormat("fr-FR").format(1234567)`, "1 234 567"},
+		{`new Intl.NumberFormat("fr-FR").format(1234567)`, "1\u202f234\u202f567"}, // CLDR 48: a narrow no-break space
 		// The Indic lakh grouping is 3 digits then 2s, not 3s all the way up.
 		{`new Intl.NumberFormat("en-IN").format(100000)`, "1,00,000"},
 		{`new Intl.NumberFormat("en-IN").format(1234567890)`, "1,23,45,67,890"},

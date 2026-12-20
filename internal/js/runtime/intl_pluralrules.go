@@ -239,14 +239,8 @@ func hostPluralRulesCtor(vm *VM, _ value.Value, args []value.Value) (value.Value
 		return value.Undefined, err
 	}
 	locale := vm.resolveLocale(requested)
-	for k, s := range map[string]string{prLocale: locale, prType: typ, prNotation: notation, prCompact: compact} {
-		sv, err := vm.AllocString(s)
-		if err != nil {
-			return value.Undefined, err
-		}
-		if err := vm.setSlot(obj.Ref(), k, sv); err != nil {
-			return value.Undefined, err
-		}
+	if err := vm.setStrSlots(obj.Ref(), prLocale, locale, prType, typ, prNotation, notation, prCompact, compact); err != nil {
+		return value.Undefined, err
 	}
 	if err := vm.setSlot(obj.Ref(), prBrand, value.True); err != nil {
 		return value.Undefined, err
@@ -265,7 +259,7 @@ func (vm *VM) prExponent(ref uint32, x float64) int {
 	r := ratFromFloat(math.Abs(x))
 	switch notation {
 	case "compact":
-		view := nfLocaleView(vm.slotStr(ref, prLocale, vm.defaultLocale()))
+		view := nfLocaleView(vm.slotStr(ref, prLocale, vm.defaultLocale()), "latn")
 		return nfCompactExponent(view.compactTable(vm.slotStr(ref, prCompact, "short") == "long"), ratExponent(r, false))
 	case "engineering":
 		return ratExponent(r, true)

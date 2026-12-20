@@ -1,6 +1,9 @@
 package runtime
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // A -u- keyword written with no type is the CANONICAL spelling of one written "-true" ("de-u-kf-true"
 // and "de-u-kf" are the same tag), and UnicodeExtensionValue reads the substring after the key — which
@@ -94,11 +97,13 @@ func TestLocaleInfoMethods(t *testing.T) {
 		{`JSON.stringify(new Intl.Locale("ar").getTextInfo())`, `{"direction":"rtl"}`},
 		{`JSON.stringify(new Intl.Locale("he-IL").getTextInfo())`, `{"direction":"rtl"}`},
 		{`JSON.stringify(new Intl.Locale("ur-Latn-PK").getTextInfo())`, `{"direction":"ltr"}`},
-		// [[FirstDayOfWeek]] overrides [[FirstDay]] — but only when it names a weekday
-		{`JSON.stringify(new Intl.Locale("en").getWeekInfo())`, `{"firstDay":1,"weekend":[6,7]}`},
+		// [[FirstDayOfWeek]] overrides [[FirstDay]] (en's region is US: Sunday) — but only when it
+		// names a weekday
+		{`JSON.stringify(new Intl.Locale("en").getWeekInfo())`, `{"firstDay":7,"weekend":[6,7]}`},
 		{`JSON.stringify(new Intl.Locale("en-u-fw-wed").getWeekInfo())`, `{"firstDay":3,"weekend":[6,7]}`},
-		{`JSON.stringify(new Intl.Locale("en-u-fw-sun").getWeekInfo())`, `{"firstDay":7,"weekend":[6,7]}`},
-		{`JSON.stringify(new Intl.Locale("en-u-fw-primidi").getWeekInfo())`, `{"firstDay":1,"weekend":[6,7]}`},
+		{`JSON.stringify(new Intl.Locale("en-u-fw-mon").getWeekInfo())`, `{"firstDay":1,"weekend":[6,7]}`},
+		{`JSON.stringify(new Intl.Locale("en-GB-u-fw-sun").getWeekInfo())`, `{"firstDay":7,"weekend":[6,7]}`},
+		{`JSON.stringify(new Intl.Locale("en-u-fw-primidi").getWeekInfo())`, `{"firstDay":7,"weekend":[6,7]}`},
 		// TimeZonesOfLocale is only defined for a locale that HAS a region
 		{`String(new Intl.Locale("en").getTimeZones())`, "undefined"},
 		{`String(new Intl.Locale("en-Latn").getTimeZones())`, "undefined"},
@@ -128,15 +133,24 @@ func TestLocaleInfoMethods(t *testing.T) {
 	}
 }
 
-// The two hard-coded per-locale answers are the ones the formatters themselves commit to, so they
-// must be read from the SAME constant the formatter uses — a getHourCycles that disagrees with what
-// DateTimeFormat formats, or a getNumberingSystems that disagrees with NumberFormat, is a bug.
+// The per-locale answers are the ones the formatters themselves commit to — a getHourCycles that
+// disagrees with what DateTimeFormat formats, or a getNumberingSystems that disagrees with the
+// numbering system NumberFormat and DateTimeFormat resolve, is a bug.
 func TestLocaleInfoAgreesWithTheFormatters(t *testing.T) {
 	want, _, _ := dtfLocaleHourCycles("en")
 	if got := evalString(t, `new Intl.DateTimeFormat("en",{hour:"numeric"}).resolvedOptions().hourCycle`); got != want {
 		t.Errorf("DateTimeFormat default hourCycle = %q, want %q (getHourCycles reports it)", got, want)
 	}
-	if got := evalString(t, `new Intl.NumberFormat("en").resolvedOptions().numberingSystem`); got != nfDefaultNumberingSystem {
-		t.Errorf("NumberFormat default numberingSystem = %q, want %q (getNumberingSystems reports it)", got, nfDefaultNumberingSystem)
+	// Each locale's CLDR defaultNumberingSystem, as node 26.15 (CLDR 48) resolves it.
+	for tag, nu := range map[string]string{"en": "latn", "ar": "latn", "ar-EG": "arab", "ar-SA": "arab", "fa": "arabext", "hi": "latn",
+		"bn": "beng", "mr": "deva", "ne": "deva", "ur-IN": "arabext", "ps": "arabext", "my": "mymr"} {
+		src := `(t => { const ns = new Intl.Locale(t).getNumberingSystems(); return [ns.length, ns[0],
+			new Intl.NumberFormat(t).resolvedOptions().numberingSystem,
+			new Intl.DateTimeFormat(t).resolvedOptions().numberingSystem,
+			new Intl.RelativeTimeFormat(t).resolvedOptions().numberingSystem,
+			new Intl.DurationFormat(t).resolvedOptions().numberingSystem].join("/") })("` + tag + `")`
+		if want := "1/" + strings.Repeat(nu+"/", 4) + nu; evalString(t, src) != want {
+			t.Errorf("%s: getNumberingSystems/NumberFormat/DateTimeFormat/RelativeTimeFormat/DurationFormat = %q, want %q", tag, evalString(t, src), want)
+		}
 	}
 }

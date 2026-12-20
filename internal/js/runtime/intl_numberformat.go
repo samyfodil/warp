@@ -263,18 +263,10 @@ func (vm *VM) toIntlMathematicalValue(v value.Value) (intlMV, error) {
 
 // Intl.NumberFormat (ECMA-402). Constructor + full option resolution + resolvedOptions +
 // supportedLocalesOf + the format family (big.Rat exact rounding). Instance = ordinary object with
-// resolved options in private slots (no new heap cell). Locale material comes from two sources:
-// separator/sign/grouping SYMBOLS are derived from x/text probes (intl_numsymbols.go), while the
-// pattern/table data x/text does not export — compact-notation tables, currency and unit patterns,
-// per-currency symbols, the formatRange misc patterns — is committed CLDR codegen
-// (intl_nf_cldr_data.go, gen/cldrnumbers). currencyDisplay:"name" renders the ISO code (the CLDR
-// fallback for an unshipped display name — see gen/cldrnumbers for why names are not emitted).
-
-// nfDefaultNumberingSystem is the numbering system NumberFormat resolves when the locale carries no
-// -u-nu- and no numberingSystem option. CLDR's per-locale default numbering system is not reachable
-// from x/text, so it is the same for every locale — which makes it the single answer
-// Intl.Locale.prototype.getNumberingSystems has to agree with.
-const nfDefaultNumberingSystem = "latn"
+// resolved options in private slots (no new heap cell). Locale material is committed CLDR codegen
+// (intl_nf_cldr_data.go, gen/cldrnumbers): the symbols of each numbering system, compact-notation
+// tables, currency and unit patterns, per-currency symbols, the formatRange misc patterns; the
+// currency names of currencyDisplay "name" are gen/cldrcurrencies' (intl_curnames_cldr_data.go).
 
 const (
 	nfLocale     = "\x00nf.locale"
@@ -372,6 +364,20 @@ func (vm *VM) setSlot(objRef uint32, key string, v value.Value) error {
 	return vm.addPrivate(objRef, k, v)
 }
 
+// setStrSlots sets string slots from key, value pairs, in order, so every instance gets one layout.
+func (vm *VM) setStrSlots(objRef uint32, kv ...string) error {
+	for i := 0; i+1 < len(kv); i += 2 {
+		sv, err := vm.AllocString(kv[i+1])
+		if err != nil {
+			return err
+		}
+		if err := vm.setSlot(objRef, kv[i], sv); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (vm *VM) getSlot(objRef uint32, key string) (value.Value, bool) {
 	k, err := vm.internPropKey(key)
 	if err != nil {
@@ -464,7 +470,7 @@ func (vm *VM) initNumberFormat(objRef uint32, localesArg, optionsArg value.Value
 	}
 	// [[RelevantExtensionKeys]] = « "nu" ».
 	locale, resolved := vm.resolveLocaleKeys(requested, []intlExtKey{
-		{key: "nu", dflt: nfDefaultNumberingSystem, opt: nuOpt, optSet: nuSet, supports: isSupportedNumberingSystem},
+		{key: "nu", dflt: vm.localeDefaultNu(requested), opt: nuOpt, optSet: nuSet, supports: isSupportedNumberingSystem},
 	})
 	numbering := resolved["nu"]
 
@@ -975,12 +981,12 @@ func (vm *VM) nfRangeParts(ref uint32, x, y intlMV) []nfRangePart {
 	ly := vm.nfPartitionLayered(ref, y)
 	nfLocalizeDigits(lx.parts, nu)
 	nfLocalizeDigits(ly.parts, nu)
-	view := nfLocaleView(vm.slotStr(ref, nfLocale, vm.defaultLocale()))
+	view := nfLocaleView(vm.slotStr(ref, nfLocale, vm.defaultLocale()), nu)
 	rangePat, approxPat := view.rangePatterns()
 
 	var out []nfRangePart
 	add := func(parts []nfPart, source string) {
-		for _, p := range parts {
+		for _, p := range nfFieldParts(parts) {
 			out = append(out, nfRangePart{p.typ, p.val, source})
 		}
 	}
@@ -1032,6 +1038,48 @@ func (vm *VM) nfRangeParts(ref uint32, x, y intlMV) []nfRangePart {
 	}
 	add(ly.parts[ly.outEnd:], "shared")
 	addLit(rSuf, "literal")
+	return out
+}
+
+// nfIgnorable is ICU's number DEFAULT_IGNORABLES: horizontal whitespace (Zs, tab) and the bidi marks
+// LRM, RLM and ALM (numparse_unisets.cpp).
+func nfIgnorable(r rune) bool {
+	return r == '\t' || r == '‎' || r == '‏' || r == '؜' || unicode.Is(unicode.Zs, r)
+}
+
+// nfFieldParts is the parts as ICU reports its fields: each field but a group separator is trimmed of
+// ignorables at both ends, the trimmed text a literal (ar's minus sign "؜-" is a literal mark
+// and a minusSign "-"), and adjacent literals are one.
+func nfFieldParts(parts []nfPart) []nfPart {
+	out := make([]nfPart, 0, len(parts))
+	literal := func(s string) {
+		if s == "" {
+			return
+		}
+		if n := len(out); n > 0 && out[n-1].typ == "literal" {
+			out[n-1].val += s
+			return
+		}
+		out = append(out, nfPart{"literal", s})
+	}
+	for _, p := range parts {
+		if p.typ == "literal" {
+			literal(p.val)
+			continue
+		}
+		core := p.val
+		if p.typ != "group" {
+			core = strings.TrimFunc(core, nfIgnorable)
+		}
+		if core == "" {
+			literal(p.val)
+			continue
+		}
+		lead := strings.Index(p.val, core)
+		literal(p.val[:lead])
+		out = append(out, nfPart{p.typ, core})
+		literal(p.val[lead+len(core):])
+	}
 	return out
 }
 
@@ -1128,12 +1176,15 @@ func hostNFFormatRangeToParts(vm *VM, this value.Value, args []value.Value) (val
 		if err != nil {
 			return value.Undefined, err
 		}
-		for k, s := range map[uint32]string{tk: p.typ, vk: p.val, sk: p.source} {
-			sv, err := vm.AllocString(s)
+		for _, kv := range [3]struct {
+			k uint32
+			s string
+		}{{tk, p.typ}, {vk, p.val}, {sk, p.source}} {
+			sv, err := vm.AllocString(kv.s)
 			if err != nil {
 				return value.Undefined, err
 			}
-			if err := vm.defineOwnProp(obj.Ref(), k, sv, da); err != nil {
+			if err := vm.defineOwnProp(obj.Ref(), kv.k, sv, da); err != nil {
 				return value.Undefined, err
 			}
 		}
@@ -1171,7 +1222,7 @@ func (vm *VM) nfFormatString(ref uint32, x intlMV) (string, error) {
 // resolved numbering system. en-US grouping — locale-specific separators/symbols and currency/unit/
 // compact are not modelled yet.
 func (vm *VM) nfPartition(ref uint32, x intlMV) []nfPart {
-	return nfLocalizeDigits(vm.nfPartitionLayered(ref, x).parts, vm.slotStr(ref, nfNumbering, "latn"))
+	return nfFieldParts(nfLocalizeDigits(vm.nfPartitionLayered(ref, x).parts, vm.slotStr(ref, nfNumbering, "latn")))
 }
 
 // nfLocalizeDigits is PartitionNotationSubPattern's digit substitution: the digit-bearing parts (the
@@ -1219,8 +1270,9 @@ func (vm *VM) nfPartitionLayered(ref uint32, x intlMV) nfLayered {
 	// Rounding is applied to the non-negative magnitude, so fold the sign into the mode first
 	// (GetUnsignedRoundingMode): e.g. "ceil" of a negative rounds the magnitude toward zero.
 	roundMode = unsignedRoundingMode(roundMode, neg)
-	sym := localeNumberSymbols(locale)
-	view := nfLocaleView(locale)
+	nu := getStr(nfNumbering, "latn")
+	sym := localeNumberSymbols(locale, nu)
+	view := nfLocaleView(locale, nu)
 
 	mag := x.abs()
 	if style == "percent" {
@@ -1286,10 +1338,11 @@ func (vm *VM) nfPartitionLayered(ref uint32, x intlMV) nfLayered {
 			// ComputeExponent: the compact table at the value's magnitude fixes the divisor, re-picked
 			// ONCE if rounding carried the mantissa into the next magnitude (999,999 must render "1M",
 			// not "1000K"). The currency style prefers the compact-currency table, whose patterns embed
-			// the ¤ placeholder; when the value is not abbreviated (below the table, or a bare-"0"
-			// magnitude like de's thousands) the standard currency affixes apply instead.
+			// the ¤ placeholder, unless the currency is named (ICU: a full-name unit width compacts as a
+			// decimal); when the value is not abbreviated (below the table, or a bare-"0" magnitude like
+			// de's thousands) the standard currency affixes apply instead.
 			table := view.compactTable(getStr(nfCompact, "short") == "long")
-			if style == "currency" {
+			if style == "currency" && getStr(nfCurDisplay, "symbol") != "name" {
 				if ct := view.currencyShortTable(); ct != nil {
 					table, compactCurrency = ct, true
 				}
@@ -1343,6 +1396,24 @@ func (vm *VM) nfPartitionLayered(ref uint32, x intlMV) nfLayered {
 		}
 	}
 
+	// The style's pattern fixes the grouping sizes, as ICU's Grouper reads the pattern it formats
+	// with: the percent pattern, the currency pattern (the decimal one under currencyDisplay "name"),
+	// else the decimal pattern.
+	primary, secondary := sym.primary, sym.secondary
+	var symbol, curPat string
+	switch {
+	case style == "percent":
+		primary, secondary = sym.percentPrimary, sym.percentSecondary
+	case style == "currency" && getStr(nfCurDisplay, "symbol") != "name":
+		symbol = vm.nfResolvedCurrencySymbol(ref, view)
+		std, acc := view.currencyPatterns(nfCurrencyAlphaAbuts(view, symbol))
+		curPat = std
+		if getStr(nfCurSign, "standard") == "accounting" {
+			curPat = acc
+		}
+		primary, secondary = nfPatternGrouping(curPat)
+	}
+
 	// numeric core
 	var core []nfPart
 	if special != "" {
@@ -1372,14 +1443,23 @@ func (vm *VM) nfPartitionLayered(ref uint32, x intlMV) nfLayered {
 		case "auto":
 			minGroupDigits = view.minGrouping()
 		}
-		core = groupIntegerParts(intStr, grouping, sym, minGroupDigits)
+		decimal, group := sym.decimal, sym.group
+		if style == "currency" { // ICU's monetary separators, for every currencyDisplay
+			if sym.currencyDecimal != "" {
+				decimal = sym.currencyDecimal
+			}
+			if sym.currencyGroup != "" {
+				group = sym.currencyGroup
+			}
+		}
+		core = groupIntegerParts(intStr, grouping, group, primary, secondary, minGroupDigits)
 		if fracStr != "" {
-			core = append(core, nfPart{"decimal", sym.decimal}, nfPart{"fraction", fracStr})
+			core = append(core, nfPart{"decimal", decimal}, nfPart{"fraction", fracStr})
 		}
 		if sci { // scientific/engineering: "E" then the (signed) exponent digits
-			core = append(core, nfPart{"exponentSeparator", "E"})
+			core = append(core, nfPart{"exponentSeparator", sym.exponential})
 			if exponent < 0 {
-				core = append(core, nfPart{"exponentMinusSign", "-"})
+				core = append(core, nfPart{"exponentMinusSign", sym.minus})
 				exponent = -exponent
 			}
 			core = append(core, nfPart{"exponentInteger", strconv.Itoa(exponent)})
@@ -1401,40 +1481,32 @@ func (vm *VM) nfPartitionLayered(ref uint32, x intlMV) nfLayered {
 	compactSufParts := nfAnnotationParts(compactSuf, "compact", false)
 	switch {
 	case style == "percent":
-		midPre = append(signParts(sign, sym), affixParts(sym.percentPrefix)...)
+		midPre = append(signParts(sign, sym), affixParts(sym.percentPrefix, sym.percent)...)
 		midPre = append(midPre, compactPreParts...)
-		midSuf = append(compactSufParts, affixParts(sym.percentSuffix)...)
+		midSuf = append(compactSufParts, affixParts(sym.percentSuffix, sym.percent)...)
 	case style == "currency" && getStr(nfCurDisplay, "symbol") == "name":
 		// currencyDisplay "name": the plain number wrapped in currencyFormats' unitPattern
-		// ("{0} {1}"), {1} being the display name — the ISO code here, which is CLDR's own fallback
-		// for a name that is not shipped (gen/cldrnumbers documents why names are not emitted).
+		// ("{0} {1}"), {1} being the currency's name for the plural category.
 		midPre = append(signParts(sign, sym), compactPreParts...)
 		midSuf = compactSufParts
-		outPre, outSuf = nfNamePatternParts(view.currencyNamePattern(pluralCount), getStr(nfCurrency, ""))
+		outPre, outSuf = nfNamePatternParts(view.currencyNamePattern(pluralCount), currencyName(locale, getStr(nfCurrency, ""), pluralCount))
 	case style == "currency" && compactCurrency:
-		symbol := vm.nfResolvedCurrencySymbol(ref, view)
 		midPre = append(signParts(sign, sym), nfCompactCurrencyParts(compactPre, symbol, true)...)
 		midSuf = nfCompactCurrencyParts(compactSuf, symbol, false)
 	case style == "currency":
-		symbol := vm.nfResolvedCurrencySymbol(ref, view)
-		std, acc := view.currencyPatterns(nfCurrencyAlphaAbuts(view, symbol))
-		pat := std
-		if getStr(nfCurSign, "standard") == "accounting" {
-			pat = acc
-		}
-		posPre, posSuf, negPre, negSuf := nfSplitCurrencyPattern(pat)
+		posPre, posSuf, negPre, negSuf := nfSplitCurrencyPattern(curPat)
 		switch sign {
 		case "-":
 			// The negative affix pair carries the sign itself: an explicit accounting subpattern
 			// contributes its parentheses, a defaulted one the prepended minus.
-			midPre = nfAffixParts(negPre, symbol, sym.minus)
-			midSuf = nfAffixParts(negSuf, symbol, sym.minus)
+			midPre = nfAffixParts(negPre, symbol, sym)
+			midSuf = nfAffixParts(negSuf, symbol, sym)
 		case "+":
-			midPre = append([]nfPart{{"plusSign", "+"}}, nfAffixParts(posPre, symbol, sym.minus)...)
-			midSuf = nfAffixParts(posSuf, symbol, sym.minus)
+			midPre = append([]nfPart{{"plusSign", sym.plus}}, nfAffixParts(posPre, symbol, sym)...)
+			midSuf = nfAffixParts(posSuf, symbol, sym)
 		default:
-			midPre = nfAffixParts(posPre, symbol, sym.minus)
-			midSuf = nfAffixParts(posSuf, symbol, sym.minus)
+			midPre = nfAffixParts(posPre, symbol, sym)
+			midSuf = nfAffixParts(posSuf, symbol, sym)
 		}
 		midPre = append(midPre, compactPreParts...)
 		midSuf = append(compactSufParts, midSuf...)
@@ -1462,14 +1534,14 @@ func (vm *VM) nfPartitionLayered(ref uint32, x intlMV) nfLayered {
 	return l
 }
 
-// signParts renders the resolved sign as parts ("" → none). The minus is the locale's sign
-// character (sv uses U+2212).
+// signParts renders the resolved sign as parts ("" → none) in the locale's sign symbols (sv's minus
+// is U+2212, ar's carry a bidi mark).
 func signParts(sign string, sym *nfSymbols) []nfPart {
 	switch sign {
 	case "-":
 		return []nfPart{{"minusSign", sym.minus}}
 	case "+":
-		return []nfPart{{"plusSign", "+"}}
+		return []nfPart{{"plusSign", sym.plus}}
 	}
 	return nil
 }
@@ -1568,7 +1640,7 @@ func nfNamePatternParts(pat, name string) (pre, suf []nfPart) {
 
 // affixParts splits a percent affix into its typed parts: the percent sign itself, and the literal
 // text (a space, a bidi mark) CLDR puts around it.
-func affixParts(affix string) []nfPart {
+func affixParts(affix, percent string) []nfPart {
 	i := strings.IndexByte(affix, '%')
 	if i < 0 {
 		if affix == "" {
@@ -1580,7 +1652,7 @@ func affixParts(affix string) []nfPart {
 	if i > 0 {
 		parts = append(parts, nfPart{"literal", affix[:i]})
 	}
-	parts = append(parts, nfPart{"percentSign", "%"})
+	parts = append(parts, nfPart{"percentSign", percent})
 	if rest := affix[i+1:]; rest != "" {
 		parts = append(parts, nfPart{"literal", rest})
 	}
@@ -1597,16 +1669,15 @@ func affixParts(affix string) []nfPart {
 // but 10000 becomes "10,000"), the locale's own value under "auto" (1 for en, 2 for pt-PT/es), 1
 // under "always". en-IN 100000 still groups under min2 ("1,00,000") because three digits precede
 // the first separator, even though the leading group itself is one digit wide.
-func groupIntegerParts(intStr, grouping string, sym *nfSymbols, minDigits int) []nfPart {
+func groupIntegerParts(intStr, grouping, separator string, primary, secondary, minDigits int) []nfPart {
 	n := len(intStr)
-	primary, secondary := sym.primary, sym.secondary
-	if primary <= 0 {
-		primary = 3
+	if primary <= 0 { // the pattern does not group: only "always" does, by threes (ICU's Grouper)
+		if grouping != "always" {
+			return []nfPart{{"integer", intStr}}
+		}
+		primary, secondary = 3, 3
 	}
-	if secondary <= 0 {
-		secondary = primary
-	}
-	if grouping == "false" || sym.group == "" || n <= primary {
+	if grouping == "false" || n <= primary {
 		return []nfPart{{"integer", intStr}}
 	}
 	// Cut points from the right: primary digits, then secondary digits each.
@@ -1620,7 +1691,7 @@ func groupIntegerParts(intStr, grouping string, sym *nfSymbols, minDigits int) [
 	var parts []nfPart
 	prev := 0
 	for i := len(cuts) - 1; i >= 0; i-- {
-		parts = append(parts, nfPart{"integer", intStr[prev:cuts[i]]}, nfPart{"group", sym.group})
+		parts = append(parts, nfPart{"integer", intStr[prev:cuts[i]]}, nfPart{"group", separator})
 		prev = cuts[i]
 	}
 	return append(parts, nfPart{"integer", intStr[prev:]})
@@ -2061,15 +2132,13 @@ func (vm *VM) resolveLocale(requested []string) string {
 	return base
 }
 
+// currencyDigits is CurrencyDigits: CLDR's fraction digits for the currency, 2 for one CLDR has no
+// count for.
 func currencyDigits(code string) int {
-	switch strings.ToUpper(code) {
-	case "BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND":
-		return 3
-	case "JPY", "KRW", "CLP", "ISK", "VND", "XOF", "XAF", "XPF":
-		return 0
-	default:
-		return 2
+	if d, ok := nfCurrencyDigits()[strings.ToUpper(code)]; ok {
+		return d
 	}
+	return 2
 }
 
 func isWellFormedCurrency(s string) bool { return len(s) == 3 && isAlphaStr(s) }

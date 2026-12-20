@@ -183,17 +183,11 @@ func hostRTFCtor(vm *VM, _ value.Value, args []value.Value) (value.Value, error)
 	}
 	// [[RelevantExtensionKeys]] = « "nu" ».
 	locale, resolved := vm.resolveLocaleKeys(requested, []intlExtKey{
-		{key: "nu", dflt: "latn", opt: strings.ToLower(nuOpt), optSet: nuSet, supports: isSupportedNumberingSystem},
+		{key: "nu", dflt: vm.localeDefaultNu(requested), opt: strings.ToLower(nuOpt), optSet: nuSet, supports: isSupportedNumberingSystem},
 	})
 	numbering := resolved["nu"]
-	for k, s := range map[string]string{rtfLocale: locale, rtfStyle: style, rtfNumeric: numeric, rtfNumbering: numbering} {
-		sv, e := vm.AllocString(s)
-		if e != nil {
-			return value.Undefined, e
-		}
-		if e := vm.setSlot(obj.Ref(), k, sv); e != nil {
-			return value.Undefined, e
-		}
+	if err := vm.setStrSlots(obj.Ref(), rtfLocale, locale, rtfStyle, style, rtfNumeric, numeric, rtfNumbering, numbering); err != nil {
+		return value.Undefined, err
 	}
 	if err := vm.setSlot(obj.Ref(), rtfBrand, value.True); err != nil {
 		return value.Undefined, err
@@ -244,8 +238,8 @@ func (vm *VM) rtfResolve(ref uint32, valueArg, unitArg value.Value) (special str
 		pat = pats["other"]
 	}
 	prefix, suffix, found := strings.Cut(pat, "{0}")
-	if !found { // no placeholder: nothing to substitute, so the whole pattern is the prefix
-		prefix, suffix = pat, ""
+	if !found { // no placeholder: the pattern is the whole result, one literal ("قبل يوم واحد")
+		return pat, true, "", "", 0, nil
 	}
 	return "", false, prefix, suffix, math.Abs(x), nil
 }
@@ -259,10 +253,10 @@ func rtfNumberParts(n float64, locale, nu string) (string, []nfPart) {
 	if k := strings.IndexByte(combined, '.'); k >= 0 {
 		intStr, fracStr = combined[:k], combined[k+1:]
 	}
-	sym := localeNumberSymbols(locale)
+	sym := localeNumberSymbols(locale, nu)
 	// "auto" grouping honours the locale's minimumGroupingDigits, same as NumberFormat's default
 	// (pt-PT and es do not group a 4-digit integer).
-	parts := groupIntegerParts(intStr, "auto", sym, nfLocaleView(locale).minGrouping())
+	parts := groupIntegerParts(intStr, "auto", sym.group, sym.primary, sym.secondary, nfLocaleView(locale, nu).minGrouping())
 	if fracStr != "" {
 		parts = append(parts, nfPart{"decimal", sym.decimal}, nfPart{"fraction", fracStr})
 	}
@@ -311,12 +305,15 @@ func hostRTFFormatToParts(vm *VM, this value.Value, args []value.Value) (value.V
 		if err != nil {
 			return value.Undefined, err
 		}
-		for k, s := range map[uint32]string{tk: typ, vk: val} {
-			sv, err := vm.AllocString(s)
+		for _, kv := range [2]struct {
+			k uint32
+			s string
+		}{{tk, typ}, {vk, val}} {
+			sv, err := vm.AllocString(kv.s)
 			if err != nil {
 				return value.Undefined, err
 			}
-			if err := vm.defineOwnProp(obj.Ref(), k, sv, da); err != nil {
+			if err := vm.defineOwnProp(obj.Ref(), kv.k, sv, da); err != nil {
 				return value.Undefined, err
 			}
 		}

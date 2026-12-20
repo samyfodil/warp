@@ -13,7 +13,9 @@ import (
 // currency and calendar names from the tables gen/cldrdisplay emits (intl_display_cldr_data.go), which
 // also back AvailableCurrencies.
 //
-// No dateTimeField display data, and languageDisplay (dialect/standard) is resolved but not applied.
+// dateTimeField names are the date-field names gen/cldrfields emits (intl_rtf_cldr_data.go), read as
+// ICU's DateTimePatternGenerator::getFieldDisplayName does. languageDisplay (dialect/standard) is
+// resolved but not applied.
 
 const (
 	dnLocale      = "\x00dn.locale"
@@ -24,10 +26,35 @@ const (
 	dnBrand       = "\x00dn.brand"
 )
 
-var dnDateTimeFields = map[string]bool{
-	"era": true, "year": true, "quarter": true, "month": true, "weekOfYear": true,
-	"weekday": true, "day": true, "dayPeriod": true, "hour": true, "minute": true,
-	"second": true, "timeZoneName": true,
+// dnDateTimeFields maps a dateTimeField code to the CLDR date field V8 names it by.
+var dnDateTimeFields = map[string]string{
+	"era": "era", "year": "year", "quarter": "quarter", "month": "month", "weekOfYear": "week",
+	"weekday": "weekday", "day": "day", "dayPeriod": "dayperiod", "hour": "hour", "minute": "minute",
+	"second": "second", "timeZoneName": "zone",
+}
+
+// cldrFieldNames is one locale's date-field display names: field → [long, short, narrow], an empty
+// narrower name being the wider one.
+type cldrFieldNames map[string][3]string
+
+// cldrFieldDisplayName is the CLDR date field's display name at width (0 long, 1 short, 2 narrow):
+// the first locale of the lookup chain that names the field, a narrower name falling back to the
+// wider one.
+func cldrFieldDisplayName(locale, field string, width int) string {
+	for _, t := range cldrLookupTags(locale) {
+		names, ok := cldrFieldDisplayNames.get(t)
+		if !ok {
+			continue
+		}
+		if n, ok := (*names)[field]; ok {
+			for w := width; w >= 0; w-- {
+				if n[w] != "" {
+					return n[w]
+				}
+			}
+		}
+	}
+	return ""
 }
 
 func (vm *VM) installDisplayNames(intlObj value.Value) error {
@@ -195,7 +222,7 @@ func (vm *VM) canonicalCodeForDisplay(typ, code string) (string, error) {
 		}
 		return "", vm.throwRange("invalid calendar code: " + code)
 	case "dateTimeField":
-		if dnDateTimeFields[code] {
+		if _, ok := dnDateTimeFields[code]; ok {
 			return code, nil
 		}
 		return "", vm.throwRange("invalid dateTimeField: " + code)
@@ -264,7 +291,13 @@ func hostDNOf(vm *VM, this value.Value, args []value.Value) (value.Value, error)
 	if err != nil {
 		return value.Undefined, err
 	}
-	if name := dnLookup(vm.slotStr(ref, dnLocale, "en-US"), typ, canon); name != "" {
+	locale := vm.slotStr(ref, dnLocale, "en-US")
+	name := dnLookup(locale, typ, canon)
+	if typ == "dateTimeField" {
+		width := map[string]int{"long": 0, "short": 1, "narrow": 2}[vm.slotStr(ref, dnStyle, "long")]
+		name = cldrFieldDisplayName(locale, dnDateTimeFields[canon], width)
+	}
+	if name != "" {
 		return vm.AllocString(name)
 	}
 	if vm.slotStr(ref, dnFallback, "code") == "none" {

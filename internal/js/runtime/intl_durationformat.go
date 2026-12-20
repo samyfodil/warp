@@ -157,7 +157,7 @@ func (vm *VM) createDurationFormat(ref uint32, locales, options value.Value) err
 	}
 	// [[RelevantExtensionKeys]] = « "nu" ».
 	locale, resolved := vm.resolveLocaleKeys(requested, []intlExtKey{
-		{key: "nu", dflt: nfDefaultNumberingSystem, opt: nuOpt, optSet: nuSet, supports: isSupportedNumberingSystem},
+		{key: "nu", dflt: vm.localeDefaultNu(requested), opt: nuOpt, optSet: nuSet, supports: isSupportedNumberingSystem},
 	})
 	style, _, err := vm.getEnumOption(optsRef, "style", []string{"long", "short", "narrow", "digital"}, "short")
 	if err != nil {
@@ -383,7 +383,7 @@ func dfFractionalValue(f durFields, exponent int) (intlMV, bool) {
 // elements are then assembled by ListFormat with type "unit".
 func (vm *VM) dfPartition(ref uint32, f durFields) ([]dfPart, error) {
 	locale := vm.slotStr(ref, dfLocale, vm.defaultLocale())
-	numbering := vm.slotStr(ref, dfNumbering, nfDefaultNumberingSystem)
+	numbering := vm.slotStr(ref, dfNumbering, "latn")
 	fracDigits, fracSet := 0, false
 	if v, ok := vm.getSlot(ref, dfFrac); ok {
 		fracDigits, fracSet = int(v.Number()), true
@@ -483,7 +483,7 @@ func (vm *VM) dfPartition(ref uint32, f durFields) ([]dfPart, error) {
 	}
 	var out []dfPart
 	next := 0
-	for _, p := range lfAssemble(strs, listSepsFor(locale, "unit", listStyle)) {
+	for _, p := range lfAssemble(strs, locale, listPatternsFor(locale, "unit", listStyle)) {
 		if p.typ == "element" {
 			out = append(out, elements[next]...)
 			next++
