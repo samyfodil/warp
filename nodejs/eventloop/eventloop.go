@@ -146,7 +146,6 @@ type EventLoop struct {
 	reqWraps           resources
 	signals            [maxSignal + 1][]*signalWrap // the started Signal handles, by signal
 	signalCount        [maxSignal + 1]atomic.Int32  // how many, read off the loop (HasSignalHandler)
-	captureFn          js.Value                     // process.setUncaughtExceptionCaptureCallback's
 	hasRejectionToWarn bool
 	// The nextTick queue (a js callback queue) and process.nextTick, whose native builtin queues on
 	// it while the process is not exiting and no init hook needs to see each tick (tickFast); the
@@ -159,7 +158,6 @@ type EventLoop struct {
 	// processPromiseRejections. And runNextTicks's: runMicrotasks, processTicksAndRejections.
 	tickSites                    []js.FrameSite
 	microtaskSite, rejectionSite js.FrameSite
-	fatalAfterSite               js.FrameSite // the after hooks of process._fatalException's handled exception
 	nextTicksSites               [2]js.FrameSite
 	// queueMicrotask, which queues a callable job of runMicrotask (installQueueMicrotask).
 	queueMicrotask js.Value
@@ -1270,7 +1268,6 @@ func (loop *EventLoop) installTaskQueue() error {
 // _fatalException. The process module calls it, and puts the loop's members on process (process.go).
 func (loop *EventLoop) AttachProcess(process js.Value) error {
 	loop.process = process
-	loop.fatalAfterSite = loop.vm.FrameSite("_fatalException", "node:internal/process/execution", 180, 11)
 	return nil
 }
 

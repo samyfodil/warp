@@ -107,7 +107,22 @@ func init() {
 			}
 			return r.ToValue(guessHandleType(r, int(fd)))
 		})
-		return o, err
+		if err != nil {
+			return js.Value{}, err
+		}
+		// The Environment's should_abort_on_uncaught_toggle: 1, and 0 while a capture callback is set.
+		u32, err := r.Get("Uint32Array")
+		if err != nil {
+			return js.Value{}, err
+		}
+		toggle, err := r.New(u32, r.Number(1))
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := toggle.SetIndex(0, r.Number(1)); err != nil {
+			return js.Value{}, err
+		}
+		return o, o.Set("shouldAbortOnUncaughtToggle", toggle)
 	})
 
 	// internalBinding('buffer'): the part of node's (src/node_buffer.cc) the ported modules call

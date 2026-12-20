@@ -1,0 +1,66 @@
+keys parseAndEvalCommonjsTypeScript,parseAndEvalModuleTypeScript,readStdin,tryGetCwd,evalModuleEntryPoint,evalTypeScript,evalScript,onGlobalUncaughtException,setUncaughtExceptionCaptureCallback,hasUncaughtExceptionCaptureCallback
+parseAndEvalCommonjsTypeScript fn "parseAndEvalCommonjsTypeScript" 4 [length name prototype] true
+parseAndEvalModuleTypeScript fn "parseAndEvalModuleTypeScript" 2 [length name prototype] true
+readStdin fn "readStdin" 1 [length name prototype] true
+tryGetCwd fn "tryGetCwd" 0 [length name prototype] true
+evalModuleEntryPoint fn "evalModuleEntryPoint" 2 [length name prototype] true
+evalTypeScript fn "evalTypeScript" 4 [length name prototype] true
+evalScript fn "evalScript" 4 [length name prototype] true
+onGlobalUncaughtException fn "" 2 [length name] false
+setUncaughtExceptionCaptureCallback fn "setUncaughtExceptionCaptureCallback" 1 [length name prototype] true
+hasUncaughtExceptionCaptureCallback fn "hasUncaughtExceptionCaptureCallback" 0 [length name prototype] true
+same as process true true true
+tryGetCwd -> true
+  cwd true process.cwd (<file>:47:64) | Object.tryGetCwd (node:internal/process/execution:45:20) | <file>:50:40
+  dirname true path.dirname (<file>:48:76) | Object.tryGetCwd (node:internal/process/execution:50:17) | <file>:50:40
+tryGetCwd cwd throws -> true
+has -> false
+set 5 threw TypeError ERR_INVALID_ARG_TYPE The "fn" argument must be of type function or null. Received type number (5)
+   Object.setUncaughtExceptionCaptureCallback (node:internal/process/execution:115:11) | <file>:59:21
+set undefined threw TypeError ERR_INVALID_ARG_TYPE The "fn" argument must be of type function or null. Received undefined
+   Object.setUncaughtExceptionCaptureCallback (node:internal/process/execution:115:11) | <file>:60:29
+set fn -> undefined
+has set -> true
+set again threw Error ERR_UNCAUGHT_EXCEPTION_CAPTURE_ALREADY_SET `process.setupUncaughtExceptionCapture()` was called while a capture callback was already active
+   process.setUncaughtExceptionCaptureCallback (node:internal/process/execution:118:11) | <file>:65:30
+  monitor one uncaughtException process.monitor (<file>:67:68) | process.emit (node:events:507:28) | process._fatalException (node:internal/process/execution:151:13) | <file>:69:47
+  capture one Object.capture [as captureFn] (<file>:62:78) | process._fatalException (node:internal/process/execution:153:29) | <file>:69:47
+_fatalException captured -> true
+  monitor two unhandledRejection process.monitor (<file>:67:68) | process.emit (node:events:507:28) | process._fatalException (node:internal/process/execution:151:13) | <file>:70:55
+  capture two Object.capture [as captureFn] (<file>:62:78) | process._fatalException (node:internal/process/execution:153:29) | <file>:70:55
+_fatalException captured promise -> true
+set null -> undefined
+has cleared -> false
+  uncaughtException three uncaughtException process.listener (<file>:76:79) | process.emit (node:events:507:28) | process._fatalException (node:internal/process/execution:154:25) | <file>:78:47
+_fatalException listener -> true
+capture throws threw Error undefined inner
+   Object.<anonymous> (<file>:82:56) | process._fatalException (node:internal/process/execution:153:29) | <file>:84:20
+  setEncoding utf8 true fake.setEncoding (<file>:94:82) | Object.readStdin (node:internal/process/execution:192:17) | <file>:99:29
+  on data fn "" 1 [length name] fake.on (<file>:96:66) | Object.readStdin (node:internal/process/execution:195:17) | <file>:99:29
+  on end fn "" 0 [length name] fake.on (<file>:96:66) | Object.readStdin (node:internal/process/execution:199:17) | <file>:99:29
+readStdin -> undefined
+  code "abc" <file>:99:87 | EventEmitter.<anonymous> (node:internal/process/execution:200:5) | EventEmitter.emit (node:events:507:28) | Object.<anonymous> (<file>:102:10)
+readStdin no setEncoding threw TypeError undefined process.stdin.setEncoding is not a function
+   Object.readStdin (node:internal/process/execution:192:17) | <file>:105:17
+  module [eval] <cwd>/[eval] <cwd>/node_modules false undefined
+  exports true . [eval] function [object Object]
+  this true object
+evalScript -> undefined
+evalScript throws threw TypeError undefined Cannot read properties of null (reading 'x')
+   [eval]:1:6 | runScriptInThisContext (node:internal/vm:209:10) | node:internal/process/execution:449:12 | [eval]-wrapper:6:24 | runScriptInContext (node:internal/process/execution:447:60) | evalFunction (node:internal/process/execution:87:30) | Object.evalScript (node:internal/process/execution:99:3) | <file>:129:33 | t (<file>:27:31)
+evalScript syntax threw SyntaxError undefined let is disallowed as a lexically bound name
+   makeContextifyScript (node:internal/vm:185:14) | compileScript (node:internal/process/execution:386:10) | node:internal/process/execution:450:25 | [eval]-wrapper:6:24 | runScriptInContext (node:internal/process/execution:447:60) | evalFunction (node:internal/process/execution:87:30) | Object.evalScript (node:internal/process/execution:99:3) | <file>:131:33 | t (<file>:27:31)
+  named [named] [named]
+evalScript named -> undefined
+  frames [eval]:1:28 | runScriptInThisContext (node:internal/vm:209:10) | node:internal/process/execution:449:12 | [eval]-wrapper:6:24 | runScriptInContext (node:internal/process/execution:447:60) | evalFunction (node:internal/process/execution:87:30) | Object.evalScript (node:internal/process/execution:99:3) | <file>:135:33
+evalScript frames -> undefined
+  inner [eval]
+evalScript origModule -> undefined
+  module after true
+evalModuleEntryPoint print threw Error ERR_EVAL_ESM_CANNOT_PRINT --print cannot be used with ESM input
+   Object.evalModuleEntryPoint (node:internal/process/execution:68:11) | <file>:146:42
+evalModuleEntryPoint -> true
+evalScript module syntax -> true
+  esm <cwdURL>/[eval1] undefined
+  esm2 <cwdURL>/[eval2]
+settled undefined,undefined

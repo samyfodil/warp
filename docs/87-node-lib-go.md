@@ -724,6 +724,18 @@ of Next and the plain server on .12, 3 rounds)
   reads through getters, holes, a Proxy and valueOf, wrapProcessMethods over a logging Proxy binding
   (its destructuring order, each wrapper's reads, calls and arrays), kill and exit through a replaced
   _kill and reallyExit, the flags class, and the frames of process's own methods.
+  (ai) internal/process/execution (12-20): evalScript, evalModuleEntryPoint and their TypeScript
+  forms, readStdin, tryGetCwd, and the global uncaught exception handler with its capture callback,
+  in node's frames. process._fatalException, setUncaughtExceptionCaptureCallback and
+  hasUncaughtExceptionCaptureCallback are the module's own functions over one exceptionHandlerState;
+  before, the event loop kept a second capture state, so run_main's check never saw a callback set
+  through process. The loop's handler is gone; the handler emits its events, schedules its noop
+  immediate and runs the after hooks through internal/async_hooks as node's does. The util binding
+  has shouldAbortOnUncaughtToggle. The capture callback leaves process.report alone (not in warp).
+  Fixture execution (node-recorded with --expose-internals): the exports and their identities with
+  process's, tryGetCwd with a throwing process.cwd, the capture callback's checks and frames in
+  _fatalException, readStdin over a stand-in stdin, evalScript's module, globals, wrapper and
+  frames, syntax detection, and evalModuleEntryPoint.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,

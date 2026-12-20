@@ -270,6 +270,7 @@ type proc struct {
 	stdio     stdio
 	nat       *natives
 	pt        *perThread
+	ex        *execution
 	// bootFrames are the frames of lib/internal/bootstrap/node.js's functions on process.
 	bootFrames *goutil.Frames
 }
@@ -578,44 +579,20 @@ func (p *proc) features(b *builder) js.Value {
 	return o
 }
 
-// uncaught is process._fatalException and the capture callback's setter and test.
+// uncaught is internal/process/execution's handler as process._fatalException, and its capture
+// callback's setter and test, as bootstrap/node puts them on process.
 func (p *proc) uncaught(b *builder) {
-	r := p.r
-	var capture js.Value
-	b.set("_fatalException", b.fn("", 2, func(call js.FunctionCall) (js.Value, error) {
-		if p.loop == nil {
-			return r.ToValue(false)
+	e, err := newExecution(p)
+	if err != nil {
+		if b.err == nil {
+			b.err = err
 		}
-		handled, err := p.loop.OnGlobalUncaughtException(call.Argument(0), call.Argument(1).ToBoolean())
-		if err != nil {
-			return js.Value{}, err
-		}
-		return r.ToValue(handled)
-	}))
-	b.jsMethod("setUncaughtExceptionCaptureCallback", "setUncaughtExceptionCaptureCallback", 1, func(call js.FunctionCall) (js.Value, error) {
-		if p.loop != nil {
-			return js.Value{}, p.loop.SetUncaughtExceptionCaptureCallback(call.Argument(0))
-		}
-		fn := call.Argument(0)
-		switch {
-		case fn.IsNull():
-			capture = js.Value{}
-		case !fn.IsFunction():
-			return js.Value{}, errors.ArgType(r, "fn", []string{"Function", "null"}, fn)
-		case capture.IsFunction():
-			return js.Value{}, errors.Coded(r, "Error", "ERR_UNCAUGHT_EXCEPTION_CAPTURE_ALREADY_SET",
-				"`process.setupUncaughtExceptionCapture()` was called while a capture callback was already active")
-		default:
-			capture = fn
-		}
-		return js.Value{}, nil
-	})
-	b.jsMethod("hasUncaughtExceptionCaptureCallback", "hasUncaughtExceptionCaptureCallback", 0, func(js.FunctionCall) (js.Value, error) {
-		if p.loop != nil {
-			return r.ToValue(p.loop.HasUncaughtExceptionCaptureCallback())
-		}
-		return r.ToValue(capture.IsFunction())
-	})
+		return
+	}
+	p.ex = e
+	b.set("_fatalException", e.fatal)
+	b.set("setUncaughtExceptionCaptureCallback", e.fns[xSetCapture])
+	b.set("hasUncaughtExceptionCaptureCallback", e.fns[xHasCapture])
 }
 
 // ticks is process.nextTick and process._tickCallback: the loop's tick queue, or without a loop a

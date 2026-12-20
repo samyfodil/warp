@@ -487,8 +487,12 @@ func (loop *EventLoop) trackPromise(h *asyncHooks, promise, parent js.Value) err
 	return goutil.Set(r, promise, j.triggerID, trigger)
 }
 
-// promiseIDs is the promise's async_id_symbol and trigger_async_id_symbol.
+// promiseIDs is the promise's async_id_symbol and trigger_async_id_symbol: undefined until
+// internal/async_hooks loads, whose promise hooks give a promise its ids.
 func (h *asyncHooks) promiseIDs(promise js.Value) (id, trigger js.Value, err error) {
+	if h.js == nil {
+		return
+	}
 	if id, err = promise.GetKey(h.js.asyncID); err != nil {
 		return
 	}
