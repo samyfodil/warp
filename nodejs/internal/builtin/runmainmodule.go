@@ -1,8 +1,6 @@
 package builtin
 
 import (
-	"strings"
-
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/goutil"
 )
@@ -10,24 +8,18 @@ import (
 // RunMainModule is node's internal/main/run_main_module: it prepares the main thread's execution and
 // runs process.argv[1] as the main module through Module.runMain, as node does for `node file`.
 func RunMainModule(r *js.Runtime) error {
-	m := &mainModule{r: r, l: goutil.NewLib(r), main: goutil.NewFrames(r, "node:internal/main/run_main_module"),
-		pre: goutil.NewFrames(r, "node:internal/process/pre_execution")}
+	m := &mainModule{r: r, l: goutil.NewLib(r), main: goutil.NewFrames(r, "node:internal/main/run_main_module")}
 	var err error
 	if m.preExec, err = Require(r, "internal/process/pre_execution"); err != nil {
 		return err
 	}
-	if m.process, err = processObject(r); err != nil {
-		return err
-	}
 	isEntryURL, _ := OptionValue("--entry-url").(bool)
 	return m.main.In("", 15, 19, func() error {
-		var entry js.Value
-		err := m.pre.In("prepareMainThreadExecution", 47, 10, func() error {
-			return m.pre.In("prepareExecution", 97, 21, func() (err error) {
-				entry, err = m.prepareExecution(!isEntryURL)
-				return err
-			})
-		})
+		prepare, err := m.l.Get(m.preExec, "prepareMainThreadExecution")
+		if err != nil {
+			return err
+		}
+		entry, err := m.l.Call(prepare, js.Value{}, "prepareMainThreadExecution", r.Bool(!isEntryURL))
 		if err != nil {
 			return err
 		}
@@ -64,10 +56,10 @@ func RunMainModule(r *js.Runtime) error {
 }
 
 type mainModule struct {
-	r                *js.Runtime
-	l                *goutil.Lib
-	main, pre        *goutil.Frames
-	preExec, process js.Value
+	r       *js.Runtime
+	l       *goutil.Lib
+	main    *goutil.Frames
+	preExec js.Value
 }
 
 // call is the plain call fn(...args) of the function exports.fn.
@@ -78,66 +70,6 @@ func (m *mainModule) call(exports js.Value, fn string, args ...js.Value) error {
 	}
 	_, err = m.l.Call(f, js.Value{}, fn, args...)
 	return err
-}
-
-// prepareExecution is what warp runs of node's prepareExecution, at its lines: warp builds the
-// process object itself rather than running node's bootstrap, so this is patchProcessObject's
-// expansion of process.argv[1] into the main entry's absolute path, initializeDns, the main thread's
-// IPC channels (process.send and the channel of a forked child, a cluster worker's link to its
-// primary) and setupUserModules (the CommonJS and ES module loaders, --require and --import, frozen
-// intrinsics). It returns the main entry: the expanded process.argv[1], or undefined.
-func (m *mainModule) prepareExecution(expandArgv1 bool) (js.Value, error) {
-	const fn = "prepareExecution"
-	var entry js.Value
-	if expandArgv1 {
-		var err error
-		if entry, err = m.expandArgv1(); err != nil {
-			return js.Value{}, err
-		}
-	}
-	m.pre.At(fn, 121, 33)
-	dns, err := Require(m.r, "internal/dns/utils")
-	if err != nil {
-		return js.Value{}, err
-	}
-	if _, err := m.l.Invoke(dns, "initializeDns", "require(...).initializeDns"); err != nil {
-		return js.Value{}, err
-	}
-	for _, step := range []struct {
-		name      string
-		line, col int
-	}{{"setupChildProcessIpcChannel", 136, 5}, {"initializeClusterIPC", 140, 5}, {"setupUserModules", 151, 5}} {
-		m.pre.At(fn, step.line, step.col)
-		if err := m.call(m.preExec, step.name); err != nil {
-			return js.Value{}, err
-		}
-	}
-	return entry, nil
-}
-
-// expandArgv1 is patchProcessObject's process.argv[1] = path.resolve(process.argv[1]) for an
-// argument that is no option, an error of which it ignores. It returns the path, or undefined.
-func (m *mainModule) expandArgv1() (js.Value, error) {
-	argv, err := m.l.Get(m.process, "argv")
-	if err != nil {
-		return js.Value{}, err
-	}
-	arg, err := goutil.Get(m.r, argv, m.r.Number(1))
-	if err != nil || !arg.ToBoolean() || arg.IsString() && strings.HasPrefix(arg.String(), "-") {
-		return js.Value{}, err
-	}
-	path, err := Require(m.r, "path")
-	if err != nil {
-		return js.Value{}, err
-	}
-	entry, err := m.l.Invoke(path, "resolve", "path.resolve", arg)
-	if err == nil {
-		err = goutil.Set(m.r, argv, m.r.Number(1), entry)
-	}
-	if _, thrown := goutil.Thrown(err); thrown {
-		return entry, nil
-	}
-	return entry, err
 }
 
 // resetRegExpStatics is RegExpPrototypeExec(/^/, "") on the empty string: the RegExp statics

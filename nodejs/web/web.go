@@ -1,7 +1,7 @@
 // Package web installs the web-platform globals node has, from node's own lib run by
-// nodejs/internal/builtin, as node's bootstrap/web/exposed-wildcard.js,
-// exposed-window-or-worker.js and pre_execution.js's setupNavigator expose them: each loaded on
-// first use.
+// nodejs/internal/builtin, as node's bootstrap/web/exposed-wildcard.js and
+// exposed-window-or-worker.js expose them: each loaded on first use. (navigator is pre-execution's,
+// internal/process/pre_execution.)
 package web
 
 import (
@@ -20,8 +20,6 @@ const (
 	// attribute is defineReplaceableLazyAttribute: an enumerable accessor whose setter replaces
 	// the value it returns.
 	attribute
-	// readonlyAttribute is defineReplaceableLazyAttribute with writable false: no setter.
-	readonlyAttribute
 )
 
 type global struct {
@@ -54,8 +52,6 @@ var globals = []global{
 	{"perf_hooks", attribute, []string{"performance"}},
 	{"internal/fetch", iface, []string{"FormData", "Headers", "Request", "Response", "MessageEvent"}},
 	{"internal/crypto/webcrypto", iface, []string{"Crypto", "CryptoKey", "SubtleCrypto"}},
-	{"internal/navigator", iface, []string{"Navigator"}},
-	{"internal/navigator", readonlyAttribute, []string{"navigator"}},
 }
 
 // Enable defines the globals on r's global object as node defines them, and global, the global
@@ -119,9 +115,6 @@ func define(r *js.Runtime, g js.Value, e global, key string) error {
 		}})
 	if err != nil {
 		return err
-	}
-	if e.kind == readonlyAttribute {
-		set = js.Value{}
 	}
 	return g.DefineAccessorProperty(key, get, set, enumerable, true)
 }

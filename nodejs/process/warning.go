@@ -4,7 +4,6 @@ import (
 	"path"
 	"strings"
 
-	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
@@ -568,29 +567,4 @@ func (w *warnings) writeOut(message string) error {
 // goGet is v[name] for any value, a primitive's through its wrapper's prototype.
 func goGet(r *js.Runtime, v js.Value, name string) (js.Value, error) {
 	return v.Get(name)
-}
-
-// install adds onWarning as process's 'warning' listener, as node's pre-execution does unless
-// --no-warnings or NODE_NO_WARNINGS=1.
-func (w *warnings) install(env hostos.Env) error {
-	if b, ok := builtin.OptionValue("--warnings").(bool); ok && !b {
-		return nil
-	}
-	if v, set := envValue(env, "NODE_NO_WARNINGS"); set && v == "1" {
-		return nil
-	}
-	onWarning, err := w.onWarningFn()
-	if err != nil {
-		return err
-	}
-	on, err := w.process.Get("on")
-	if err != nil {
-		return err
-	}
-	event, err := w.r.ToValue("warning")
-	if err != nil {
-		return err
-	}
-	_, err = w.r.Call(on, w.process, event, onWarning)
-	return err
 }

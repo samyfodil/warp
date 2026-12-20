@@ -325,9 +325,6 @@ func (p *proc) build() error {
 	if b.err != nil {
 		return b.err
 	}
-	if err := w.install(p.h.Env); err != nil {
-		return err
-	}
 	if p.loop != nil {
 		return p.loop.AttachProcess(o)
 	}

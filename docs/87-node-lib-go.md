@@ -735,7 +735,22 @@ of Next and the plain server on .12, 3 rounds)
   Fixture execution (node-recorded with --expose-internals): the exports and their identities with
   process's, tryGetCwd with a throwing process.cwd, the capture callback's checks and frames in
   _fatalException, readStdin over a stand-in stdin, evalScript's module, globals, wrapper and
-  frames, syntax detection, and evalModuleEntryPoint.
+  frames, syntax detection, and evalModuleEntryPoint. execution's load takes what node's module
+  requires, internal/async_hooks among them; a rejection's report no longer assumes that module
+  loaded once the async_wrap binding exists (a promise has no async ids before it).
+  (aj) internal/process/pre_execution (12-20): prepareMainThreadExecution, which run_main_module now
+  calls as node's does, prepareWorkerThreadExecution, which the worker's main calls,
+  prepareShadowRealmExecution, setupUserModules, loadPreloadModules, initializeFrozenIntrinsics and
+  markBootstrapComplete, each step of prepareExecution in node's frame and order. The process object
+  is built patched (the native patchProcessObject's properties, argv0, argv[0]), so patchProcessObject
+  does the rest: exitCode and _exiting reset, argv[1] expanded, the global console bound, the option
+  aliases. The default 'warning' listener moved from the process object's build to
+  setupWarningHandler, and navigator from the web globals to setupNavigator; the util binding has
+  its DEP0103 type checkers; NODE_V8_COVERAGE is resolved. setupSQLite, initializeReport and
+  initializeReportSignalHandlers stay out with node:sqlite and process.report. Fixture pre_execution
+  (node-recorded with --expose-internals): the exports, and the steps run again in a running process
+  (setupUserModules' assertion, the main entry, a 'warning' listener per run, navigator, the worker's
+  and the ShadowRealm's assertions).
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
