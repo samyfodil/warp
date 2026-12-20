@@ -1280,7 +1280,7 @@ func (loop *EventLoop) installTaskQueue() error {
 		return err
 	}
 	loop.errorToString = toString.Keep()
-	return g.DefineDataProperty("queueMicrotask", loop.queueMicrotask, true, true, true)
+	return nil
 }
 
 // AttachProcess makes process (the process module's object) the loop's: the loop emits its

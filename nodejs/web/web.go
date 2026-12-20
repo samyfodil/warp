@@ -6,6 +6,7 @@ package web
 
 import (
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/fetch"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
@@ -20,6 +21,8 @@ const (
 	// attribute is defineReplaceableLazyAttribute: an enumerable accessor whose setter replaces
 	// the value it returns.
 	attribute
+	// operation is defineOperation of a function of the event loop's (eventloop.DefineGlobals).
+	operation
 )
 
 type global struct {
@@ -42,6 +45,7 @@ var globals = []global{
 	{"internal/webstreams/queuingstrategies", iface, []string{"ByteLengthQueuingStrategy", "CountQueuingStrategy"}},
 	{"internal/encoding", iface, []string{"TextEncoderStream", "TextDecoderStream"}},
 	{"internal/webstreams/compression", iface, []string{"CompressionStream", "DecompressionStream"}},
+	{"", operation, []string{"clearInterval", "clearTimeout", "setInterval", "setTimeout", "queueMicrotask"}},
 	{"internal/worker/js_transferable", property, []string{"structuredClone"}},
 	{"buffer", property, []string{"atob", "btoa"}},
 	{"internal/worker/io", iface, []string{"BroadcastChannel", "MessageChannel", "MessagePort"}},
@@ -55,7 +59,8 @@ var globals = []global{
 }
 
 // Enable defines the globals on r's global object as node defines them, and global, the global
-// object's own name for itself (bootstrap/node.js's setupGlobalProxy).
+// object's own name for itself (bootstrap/node.js's setupGlobalProxy), with the immediate timers
+// bootstrap/node.js defines after it.
 func Enable(r *js.Runtime) error {
 	g, err := r.GlobalObject()
 	if err != nil {
@@ -75,7 +80,16 @@ func Enable(r *js.Runtime) error {
 	if err := g.Set("global", g); err != nil {
 		return err
 	}
+	if err := eventloop.DefineGlobals(r, "clearImmediate", "setImmediate"); err != nil {
+		return err
+	}
 	for _, e := range globals {
+		if e.kind == operation {
+			if err := eventloop.DefineGlobals(r, e.keys...); err != nil {
+				return err
+			}
+			continue
+		}
 		for _, key := range e.keys {
 			if err := define(r, g, e, key); err != nil {
 				return err

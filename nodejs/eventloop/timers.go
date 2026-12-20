@@ -2,6 +2,7 @@ package eventloop
 
 import (
 	"encoding/binary"
+	"errors"
 	"math"
 	"slices"
 	"time"
@@ -83,22 +84,36 @@ func timersBinding(r *js.Runtime) (js.Value, error) {
 }
 
 // installTimers is the timers part of node's bootstrap (lib/internal/bootstrap/node.js): the timers
-// the loop's phases call, and the timer globals.
+// the loop's phases call. Their globals are DefineGlobals'.
 func (loop *EventLoop) installTimers() error {
-	vm := loop.vm
-	t, err := TimersOf(vm)
+	_, err := TimersOf(loop.vm)
+	return err
+}
+
+// DefineGlobals defines the globals named that are functions of r's loop, in their order, as node's
+// bootstrap defines each (defineOperation: writable, enumerable and configurable): queueMicrotask,
+// and the timers' setTimeout, clearTimeout, setInterval, clearInterval, setImmediate and
+// clearImmediate. node's bootstrap/node.js defines the immediate ones after global, and its
+// web/exposed-window-or-worker.js the others.
+func DefineGlobals(r *js.Runtime, names ...string) error {
+	loop := Get(r)
+	if loop == nil {
+		return errors.New("eventloop: the runtime has no event loop")
+	}
+	t, err := TimersOf(r)
 	if err != nil {
 		return err
 	}
-	g, err := vm.GlobalObject()
+	g, err := r.GlobalObject()
 	if err != nil {
 		return err
 	}
-	// defineOperation: writable, enumerable and configurable.
-	for _, name := range []string{"clearInterval", "clearTimeout", "setInterval", "setTimeout", "clearImmediate", "setImmediate"} {
-		f, err := t.timers.Get(name)
-		if err != nil {
-			return err
+	for _, name := range names {
+		f := loop.queueMicrotask
+		if name != "queueMicrotask" {
+			if f, err = t.timers.Get(name); err != nil {
+				return err
+			}
 		}
 		if err := g.DefineDataProperty(name, f, true, true, true); err != nil {
 			return err
