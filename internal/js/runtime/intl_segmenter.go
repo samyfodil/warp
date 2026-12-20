@@ -63,7 +63,7 @@ func (vm *VM) installSegmenter(intlObj value.Value) error {
 	if err := vm.setToStringTag(proto.Ref(), "Intl.Segmenter"); err != nil {
 		return err
 	}
-	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": hostNFSupportedLocalesOf}); err != nil {
+	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": intlSupportedLocalesOf(intlAvailAny, "Intl.Segmenter.supportedLocalesOf")}); err != nil {
 		return err
 	}
 	if err := vm.setMethodLengths(fn.Ref(), map[string]int{"supportedLocalesOf": 1}); err != nil {
@@ -165,7 +165,7 @@ func hostSegmenterCtor(vm *VM, _ value.Value, args []value.Value) (value.Value, 
 	if _, _, err := vm.getEnumOption(optsRef, "localeMatcher", []string{"lookup", "best fit"}, "best fit"); err != nil {
 		return value.Undefined, err
 	}
-	locale := vm.resolveLocale(requested)
+	locale := vm.resolveLocale(requested, intlAvailAny)
 	granularity, _, err := vm.getEnumOption(optsRef, "granularity", []string{"grapheme", "word", "sentence"}, "grapheme")
 	if err != nil {
 		return value.Undefined, err

@@ -25,8 +25,8 @@
 //   - supplemental currencyData's fraction digits (JPY 0, KWD 3): ECMA-402's CurrencyDigits, which
 //     recommends CLDR's data.
 //
-// WHICH locales: the BASE (region-free) locales CLDR rates "modern" plus root ("und") — the same set
-// and reasoning as gen/cldrdates. Regional modern-coverage variants (en-IN, pt-PT) are emitted as
+// WHICH locales: the BASE (region-free) locales ICU has a bundle for (icudata) plus root ("und"), the
+// locales V8 serves. Regional variants (en-IN, pt-PT) are emitted as
 // SPARSE overrides holding only the number axes that DIFFER from what the runtime reads through
 // their fallback parents (CLDR parentLocales: en-IN's is en-001, pt-MO's pt-PT): en-IN's lakh/crore
 // compact table and pt-PT's suffix-euro currency pattern are real per-region CLDR deltas that the
@@ -61,6 +61,7 @@ import (
 	"sync"
 
 	"github.com/samyfodil/warp/gen/internal/cldrjson"
+	"github.com/samyfodil/warp/gen/internal/icudata"
 	"github.com/samyfodil/warp/gen/internal/lazytab"
 )
 
@@ -138,7 +139,7 @@ type symbolSet struct {
 }
 
 func main() {
-	locales := cldrjson.BaseLocales()
+	locales := icudata.BaseLocales()
 	fmt.Fprintf(os.Stderr, "base locales: %d\n", len(locales))
 
 	data := map[string]*localeData{}
@@ -171,10 +172,10 @@ func main() {
 		}
 	}
 
-	// Regional modern-coverage locales: fetch the numbers/currencies axes only and keep what differs
-	// from what the runtime would read without the entry, through the locale's fallback parents
-	// (CLDR parentLocales: en-GB's is en-001).
-	regionalLocs := cldrjson.RegionalLocales()
+	// Regional locales: fetch the numbers/currencies axes only and keep what differs from what the
+	// runtime would read without the entry, through the locale's fallback parents (CLDR
+	// parentLocales: en-GB's is en-001).
+	regionalLocs := icudata.RegionalLocales()
 	fmt.Fprintf(os.Stderr, "regional locales: %d\n", len(regionalLocs))
 	full := map[string]*localeData{}
 	for _, loc := range regionalLocs {
@@ -695,7 +696,7 @@ func emit(locales []string, data map[string]*localeData, regional map[string]*lo
 		emitLocale(&b, loc, data[loc])
 	}
 	b.WriteString("}\n\n")
-	b.WriteString("// nfCLDRRegional: modern-coverage REGION variants, holding only the number axes that differ\n")
+	b.WriteString("// nfCLDRRegional: REGION variants, holding only the number axes that differ\n")
 	b.WriteString("// from their base locale (en-IN's lakh compact table, pt-PT's suffix-euro currency pattern), and\n")
 	b.WriteString("// their numbering systems' \"loc@ns\" entries. Unset fields fall through to the base; units are\n")
 	b.WriteString("// never overridden per region.\n")

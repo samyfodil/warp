@@ -215,6 +215,10 @@ func hostLocaleCtor(vm *VM, _ value.Value, args []value.Value) (value.Value, err
 	if !nt.IsFunction() {
 		return value.Undefined, vm.throwType("Constructor Intl.Locale requires 'new'")
 	}
+	obj, err := vm.ordinaryCreateFromConstructor(nt, vm.localeCtor)
+	if err != nil {
+		return value.Undefined, err
+	}
 	tagArg := arg(args, 0)
 
 	// tag must be a String or Object (Locale instance ⇒ its [[Locale]]; else ? ToString).
@@ -237,126 +241,125 @@ func hostLocaleCtor(vm *VM, _ value.Value, args []value.Value) (value.Value, err
 		}
 		tagStr = s
 	default:
-		return value.Undefined, vm.throwType("Intl.Locale tag must be a string or a Locale")
+		return value.Undefined, vm.throwType(localeNotEmpty)
 	}
 
-	// CoerceOptionsToObject: undefined ⇒ no options; object ⇒ itself; else TypeError.
-	optsArg := arg(args, 1)
-	optsRef := uint32(0)
-	if optsArg != value.Undefined {
-		if !optsArg.IsObjectLike() {
-			return value.Undefined, vm.throwType("Intl.Locale options must be an object")
-		}
-		optsRef = optsArg.Ref()
+	optsRef, err := vm.coerceOptionsToObject(arg(args, 1), "Intl.Locale")
+	if err != nil {
+		return value.Undefined, err
 	}
-
+	if tagStr == "" {
+		return value.Undefined, vm.throwRange(localeNotEmpty)
+	}
 	lc, ok := canonicalizeUnicodeLocale(tagStr)
 	if !ok {
-		return value.Undefined, vm.throwRange("Incorrect locale information provided: " + tagStr)
+		return value.Undefined, vm.throwRange(localeBadParameters)
 	}
 	lc.canonicalizeAliases() // ApplyOptionsToTag step 5: CanonicalizeUnicodeLocaleId(tag) before the options
 
 	// ApplyOptionsToTag — language/script/region/variants overrides (read in spec order).
-	if optsRef != 0 {
-		if s, set, err := vm.localeStringOption(optsRef, "language"); err != nil {
-			return value.Undefined, err
-		} else if set {
-			if !isLangSubtag(s) {
-				return value.Undefined, vm.throwRange("invalid language option: " + s)
-			}
-			lc.lang = strings.ToLower(s)
+	if s, set, err := vm.localeStringOption(optsRef, "language"); err != nil {
+		return value.Undefined, err
+	} else if set {
+		if !isLangSubtag(s) {
+			return value.Undefined, vm.throwRange(localeBadParameters)
 		}
-		if s, set, err := vm.localeStringOption(optsRef, "script"); err != nil {
-			return value.Undefined, err
-		} else if set {
-			if !isScript(s) {
-				return value.Undefined, vm.throwRange("invalid script option: " + s)
-			}
-			lc.script = titleCase(s)
+		lc.lang = strings.ToLower(s)
+	}
+	if s, set, err := vm.localeStringOption(optsRef, "script"); err != nil {
+		return value.Undefined, err
+	} else if set {
+		if !isScript(s) {
+			return value.Undefined, vm.throwRange(localeBadParameters)
 		}
-		if s, set, err := vm.localeStringOption(optsRef, "region"); err != nil {
-			return value.Undefined, err
-		} else if set {
-			if !isRegion(s) {
-				return value.Undefined, vm.throwRange("invalid region option: " + s)
-			}
-			lc.region = strings.ToUpper(s)
+		lc.script = titleCase(s)
+	}
+	if s, set, err := vm.localeStringOption(optsRef, "region"); err != nil {
+		return value.Undefined, err
+	} else if set {
+		if !isRegion(s) {
+			return value.Undefined, vm.throwRange(localeBadParameters)
 		}
-		if s, set, err := vm.localeStringOption(optsRef, "variants"); err != nil {
-			return value.Undefined, err
-		} else if set {
-			vs, vok := parseVariants(s)
-			if !vok {
-				return value.Undefined, vm.throwRange("invalid variants option: " + s)
-			}
-			lc.variants = vs
+		lc.region = strings.ToUpper(s)
+	}
+	// ECMA-402 reads variants here; V8 ships it behind --js-intl-locale-variants, so node ignores the
+	// option, test262 does not.
+	if s, set, err := vm.localeStringOption(optsRef, "variants"); err != nil {
+		return value.Undefined, err
+	} else if set {
+		vs, vok := parseVariants(s)
+		if !vok {
+			return value.Undefined, vm.throwRange(localeBadParameters)
 		}
+		lc.variants = vs
+	}
 
-		lc.canonicalizeAliases() // ApplyOptionsToTag step 10: canonicalize AGAIN, now over the overrides
+	lc.canonicalizeAliases() // ApplyOptionsToTag step 10: canonicalize AGAIN, now over the overrides
 
-		// ApplyUnicodeExtensionToTag — the relevant -u- keyword overrides.
-		if err := vm.localeTypeOption(optsRef, "calendar", "ca", lc); err != nil {
-			return value.Undefined, err
+	// ApplyUnicodeExtensionToTag — the relevant -u- keyword overrides.
+	if err := vm.localeTypeOption(optsRef, "calendar", "ca", lc); err != nil {
+		return value.Undefined, err
+	}
+	if err := vm.localeTypeOption(optsRef, "collation", "co", lc); err != nil {
+		return value.Undefined, err
+	}
+	// firstDayOfWeek is read HERE — after "collation", before "hourCycle" (Intl.Locale steps 21-23).
+	// The value is ToString'd like any other string option, then WeekdayToString maps the weekday
+	// NUMBERS onto the -u-fw- type spelling; anything else is passed through and only has to be a
+	// well-formed `type` (so "primidi" is accepted and "mo" is a RangeError).
+	if s, set, err := vm.localeStringOption(optsRef, "firstDayOfWeek"); err != nil {
+		return value.Undefined, err
+	} else if set {
+		s = weekdayToString(s)
+		if !isUnicodeType(s) {
+			return value.Undefined, vm.throwRange(localeBadParameters)
 		}
-		if err := vm.localeTypeOption(optsRef, "collation", "co", lc); err != nil {
-			return value.Undefined, err
+		lc.setKeyword("fw", strings.ToLower(s))
+	}
+	if s, set, err := vm.localeEnumOption(optsRef, "hourCycle", []string{"h11", "h12", "h23", "h24"}); err != nil {
+		return value.Undefined, err
+	} else if set {
+		lc.setKeyword("hc", s)
+	}
+	if s, set, err := vm.localeEnumOption(optsRef, "caseFirst", []string{"upper", "lower", "false"}); err != nil {
+		return value.Undefined, err
+	} else if set {
+		lc.setKeyword("kf", s)
+	}
+	if v, err := vm.getMember(optsRef, "numeric"); err != nil {
+		return value.Undefined, err
+	} else if v != value.Undefined {
+		if vm.toBoolean(v) {
+			lc.setKeyword("kn", "")
+		} else {
+			lc.setKeyword("kn", "false")
 		}
-		// firstDayOfWeek is read HERE — after "collation", before "hourCycle" (Intl.Locale steps 21-23).
-		// The value is ToString'd like any other string option, then WeekdayToString maps the weekday
-		// NUMBERS onto the -u-fw- type spelling; anything else is passed through and only has to be a
-		// well-formed `type` (so "primidi" is accepted and "mo" is a RangeError).
-		if s, set, err := vm.localeStringOption(optsRef, "firstDayOfWeek"); err != nil {
-			return value.Undefined, err
-		} else if set {
-			s = weekdayToString(s)
-			if !isUnicodeType(s) {
-				return value.Undefined, vm.throwRange("invalid value for option firstDayOfWeek: " + s)
-			}
-			lc.setKeyword("fw", strings.ToLower(s))
-		}
-		if s, set, err := vm.localeEnumOption(optsRef, "hourCycle", []string{"h11", "h12", "h23", "h24"}); err != nil {
-			return value.Undefined, err
-		} else if set {
-			lc.setKeyword("hc", s)
-		}
-		if s, set, err := vm.localeEnumOption(optsRef, "caseFirst", []string{"upper", "lower", "false"}); err != nil {
-			return value.Undefined, err
-		} else if set {
-			lc.setKeyword("kf", s)
-		}
-		if v, err := vm.getMember(optsRef, "numeric"); err != nil {
-			return value.Undefined, err
-		} else if v != value.Undefined {
-			if vm.toBoolean(v) {
-				lc.setKeyword("kn", "")
-			} else {
-				lc.setKeyword("kn", "false")
-			}
-		}
-		if err := vm.localeTypeOption(optsRef, "numberingSystem", "nu", lc); err != nil {
-			return value.Undefined, err
-		}
+	}
+	if err := vm.localeTypeOption(optsRef, "numberingSystem", "nu", lc); err != nil {
+		return value.Undefined, err
 	}
 	// InsertUnicodeExtensionAndCanonicalize: the keyword values that came from the options bag still
 	// have to go through the -u- type aliases (calendar "islamicc" is stored as "islamic-civil").
 	lc.canonicalizeAliases()
 
-	obj, err := vm.ordinaryCreateFromConstructor(nt, vm.localeCtor)
-	if err != nil {
-		return value.Undefined, err
-	}
 	if err := vm.storeLocale(obj.Ref(), lc); err != nil {
 		return value.Undefined, err
 	}
 	return obj, nil
 }
 
+// V8's Intl.Locale messages (kLocaleNotEmpty, kLocaleBadParameters).
+const (
+	localeNotEmpty      = "First argument to Intl.Locale constructor can't be empty or missing"
+	localeBadParameters = "Incorrect locale information provided"
+)
+
 // newLocaleFromTag builds a fresh Locale instance (proto = %Locale.prototype%) from a tag string —
 // used by maximize/minimize.
 func (vm *VM) newLocaleFromTag(tag string) (value.Value, error) {
 	lc, ok := canonicalizeUnicodeLocale(tag)
 	if !ok {
-		return value.Undefined, vm.throwRange("Incorrect locale information provided: " + tag)
+		return value.Undefined, vm.throwRange(localeBadParameters)
 	}
 	lc.canonicalizeAliases()
 	obj, err := vm.newObject()
@@ -466,7 +469,7 @@ func (vm *VM) localeEnumOption(optsRef uint32, name string, allowed []string) (s
 			return s, true, nil
 		}
 	}
-	return "", false, vm.throwRange("invalid value for option " + name + ": " + s)
+	return "", false, vm.throwRange("Value " + s + " out of range for locale options property " + name)
 }
 
 func (vm *VM) localeTypeOption(optsRef uint32, name, key string, lc *uLocale) error {
@@ -475,7 +478,7 @@ func (vm *VM) localeTypeOption(optsRef uint32, name, key string, lc *uLocale) er
 		return err
 	}
 	if !isUnicodeType(s) {
-		return vm.throwRange("invalid value for option " + name + ": " + s)
+		return vm.throwRange(localeBadParameters)
 	}
 	lc.setKeyword(key, strings.ToLower(s))
 	return nil
@@ -623,13 +626,10 @@ func canonicalizeUnicodeLocale(tag string) (*uLocale, bool) {
 	i := 0
 
 	// unicode_language_id: language [script] [region] variants*
-	if !isLangSubtag(toks[0]) && toks[0] != "root" {
+	if !isLangSubtag(toks[0]) {
 		return nil, false
 	}
 	l.lang = strings.ToLower(toks[0])
-	if l.lang == "root" {
-		l.lang = "und"
-	}
 	i++
 	if i < len(toks) && isScript(toks[i]) {
 		l.script = titleCase(toks[i])
@@ -844,6 +844,41 @@ func isVariant(s string) bool {
 		return true
 	}
 	return len(s) == 4 && s[0] >= '0' && s[0] <= '9' && isAlnumStr(s)
+}
+
+// startsWithUnicodeLanguageID is V8's IsStructurallyValidLanguageTag (JSLocale::
+// StartsWithUnicodeLanguageId): a unicode_language_id up to the first singleton, where a trailing
+// "-" adds no subtag.
+func startsWithUnicodeLanguageID(tag string) bool {
+	if tag == "" {
+		return false
+	}
+	toks := strings.Split(strings.TrimSuffix(tag, "-"), "-")
+	if !isLangSubtag(toks[0]) {
+		return false
+	}
+	singleton := func(s string) bool { return len(s) == 1 && isAlnumStr(s) }
+	if len(toks) == 1 || singleton(toks[1]) {
+		return true
+	}
+	i := 1
+	if isScript(toks[i]) {
+		if i++; i == len(toks) {
+			return true
+		}
+	}
+	if isRegion(toks[i]) {
+		i++
+	}
+	for ; i < len(toks); i++ {
+		if singleton(toks[i]) {
+			return true
+		}
+		if !isVariant(toks[i]) {
+			return false
+		}
+	}
+	return true
 }
 
 // isUKey: a Unicode extension key is `alphanum alpha` — the SECOND char must be a letter (so a key like

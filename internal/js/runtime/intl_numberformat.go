@@ -331,7 +331,7 @@ func (vm *VM) installNumberFormat(intlObj value.Value) error {
 	if err := vm.setToStringTag(proto.Ref(), "Intl.NumberFormat"); err != nil {
 		return err
 	}
-	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": hostNFSupportedLocalesOf}); err != nil {
+	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": intlSupportedLocalesOf(intlAvailNumbers, "Intl.NumberFormat.supportedLocalesOf")}); err != nil {
 		return err
 	}
 	if err := vm.setMethodLengths(fn.Ref(), map[string]int{"supportedLocalesOf": 1}); err != nil {
@@ -438,18 +438,28 @@ func hostNumberFormatCtor(vm *VM, this value.Value, args []value.Value) (value.V
 	if err != nil {
 		return value.Undefined, err
 	}
-	if err := vm.initNumberFormat(obj.Ref(), arg(args, 0), arg(args, 1)); err != nil {
+	if err := vm.initNumberFormat(obj.Ref(), arg(args, 0), arg(args, 1), "Intl.NumberFormat"); err != nil {
 		return value.Undefined, err
 	}
 	return vm.chainIntlLegacy(obj, this, vm.numberFormatCtor)
 }
 
-func (vm *VM) initNumberFormat(objRef uint32, localesArg, optionsArg value.Value) error {
+// newNumberFormat is Construct(%NumberFormat%, « locales, options ») on behalf of method, which
+// names it in a TypeError.
+func (vm *VM) newNumberFormat(locales, options value.Value, method string) (uint32, error) {
+	obj, err := vm.ordinaryCreateFromConstructor(vm.numberFormatCtor, vm.numberFormatCtor)
+	if err != nil {
+		return 0, err
+	}
+	return obj.Ref(), vm.initNumberFormat(obj.Ref(), locales, options, method)
+}
+
+func (vm *VM) initNumberFormat(objRef uint32, localesArg, optionsArg value.Value, method string) error {
 	requested, err := vm.canonicalizeLocaleList(localesArg)
 	if err != nil {
 		return err
 	}
-	optsRef, err := vm.coerceOptionsToObject(optionsArg) // CoerceOptionsToObject: a PRIMITIVE is boxed, not rejected
+	optsRef, err := vm.coerceOptionsToObject(optionsArg, method)
 	if err != nil {
 		return err
 	}
@@ -469,8 +479,8 @@ func (vm *VM) initNumberFormat(objRef uint32, localesArg, optionsArg value.Value
 		nuOpt = strings.ToLower(nuOpt)
 	}
 	// [[RelevantExtensionKeys]] = « "nu" ».
-	locale, resolved := vm.resolveLocaleKeys(requested, []intlExtKey{
-		{key: "nu", dflt: vm.localeDefaultNu(requested), opt: nuOpt, optSet: nuSet, supports: isSupportedNumberingSystem},
+	locale, resolved := vm.resolveLocaleKeys(requested, intlAvailNumbers, []intlExtKey{
+		{key: "nu", dflt: vm.localeDefaultNu(requested, intlAvailNumbers), opt: nuOpt, optSet: nuSet, supports: isSupportedNumberingSystem},
 	})
 	numbering := resolved["nu"]
 
@@ -1948,69 +1958,72 @@ func roundRatToInt(r *big.Rat, mode string) *big.Int {
 
 // ── supportedLocalesOf ───────────────────────────────────────────────────────────────
 
-func hostNFSupportedLocalesOf(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
-	requested, err := vm.canonicalizeLocaleList(arg(args, 0))
-	if err != nil {
-		return value.Undefined, err
-	}
-	// localeMatcher option must be validated; supportedLocalesOf uses CoerceOptionsToObject (boxes primitives).
-	optsRef, err := vm.coerceOptionsToObject(arg(args, 1))
-	if err != nil {
-		return value.Undefined, err
-	}
-	if _, _, err := vm.getEnumOption(optsRef, "localeMatcher", []string{"lookup", "best fit"}, "best fit"); err != nil {
-		return value.Undefined, err
-	}
-	// LookupSupportedLocales: strip the Unicode extension sequence, keep the locale only when
-	// BestAvailableLocale finds data for it, and return the ORIGINAL (extensions included).
-	vals := make([]value.Value, 0, len(requested))
-	for _, l := range requested {
-		noExt := l
-		if lc, ok := canonicalizeUnicodeLocale(l); ok {
-			noExt = lc.baseName()
-		}
-		if !intlAvailableLocale(noExt) {
-			continue
-		}
-		s, err := vm.AllocString(l)
+// intlSupportedLocalesOf is a service's supportedLocalesOf: SupportedLocales over the service's
+// available locales, named method in its errors.
+func intlSupportedLocalesOf(svc intlService, method string) HostFunc {
+	return func(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
+		requested, err := vm.canonicalizeLocaleList(arg(args, 0))
 		if err != nil {
 			return value.Undefined, err
 		}
-		vals = append(vals, s)
+		optsRef, err := vm.coerceOptionsToObject(arg(args, 1), method)
+		if err != nil {
+			return value.Undefined, err
+		}
+		if _, _, err := vm.getEnumOption(optsRef, "localeMatcher", []string{"lookup", "best fit"}, "best fit"); err != nil {
+			return value.Undefined, err
+		}
+		// LookupSupportedLocales: keep a locale whose extension-free form has a best available
+		// locale, as requested (extensions included).
+		vals := make([]value.Value, 0, len(requested))
+		for _, l := range requested {
+			noExt := l
+			if lc, ok := canonicalizeUnicodeLocale(l); ok {
+				noExt = lc.baseName()
+			}
+			if svc.bestAvailableLocale(noExt) == "" {
+				continue
+			}
+			s, err := vm.AllocString(l)
+			if err != nil {
+				return value.Undefined, err
+			}
+			vals = append(vals, s)
+		}
+		return vm.arrayFromValues(vals)
 	}
-	arr, err := vm.arrayFromValues(vals)
-	if err != nil {
-		return value.Undefined, err
-	}
-	// supportedLocalesOf returns a frozen-ish array (the spec's CreateArrayFromList; not frozen). Keep plain.
-	return arr, nil
 }
 
 // ── option-reading helpers (shared by NumberFormat) ──────────────────────────────────
 
+// coerceOptions is GetOptionsObject: undefined → a null-prototype object, any other non-object
+// rejected.
 func (vm *VM) coerceOptions(v value.Value) (uint32, error) {
-	if v == value.Undefined {
-		o, err := vm.nullProtoObject() // GetOptionsObject(undefined) → OrdinaryObjectCreate(null)
-		if err != nil {
-			return 0, err
-		}
-		return o.Ref(), nil
-	}
-	if !v.IsObjectLike() {
-		return 0, vm.throwType("options must be an object")
-	}
-	return v.Ref(), nil
-}
-
-// coerceOptionsToObject is CoerceOptionsToObject (used by supportedLocalesOf): undefined → null-proto
-// object, but a primitive is ToObject-coerced (boxed) rather than rejected.
-func (vm *VM) coerceOptionsToObject(v value.Value) (uint32, error) {
 	if v == value.Undefined {
 		o, err := vm.nullProtoObject()
 		if err != nil {
 			return 0, err
 		}
 		return o.Ref(), nil
+	}
+	if !v.IsObjectLike() {
+		return 0, vm.throwType("invalid_argument")
+	}
+	return v.Ref(), nil
+}
+
+// coerceOptionsToObject is CoerceOptionsToObject: undefined → a null-prototype object, a primitive
+// boxed, null rejected in method's name.
+func (vm *VM) coerceOptionsToObject(v value.Value, method string) (uint32, error) {
+	switch v {
+	case value.Undefined:
+		o, err := vm.nullProtoObject()
+		if err != nil {
+			return 0, err
+		}
+		return o.Ref(), nil
+	case value.Null:
+		return 0, vm.throwType(method + " called on null or undefined")
 	}
 	o, err := vm.toObject(v)
 	if err != nil {
@@ -2123,13 +2136,13 @@ func (vm *VM) getUseGrouping(optsRef uint32, notation string) (value.Value, erro
 }
 
 // resolveLocale is ResolveLocale for a service with NO relevant extension keys (PluralRules,
-// ListFormat, DisplayNames, Segmenter): the first requested locale we have data for wins, else the
-// default locale, and every -u- keyword is dropped because none of them is applied. A requested locale
-// we have NO data for must fall through — otherwise supportedLocalesOf and resolvedOptions disagree
-// about it (the ECMA-402 consistency invariant).
-func (vm *VM) resolveLocale(requested []string) string {
-	base, _ := vm.intlLookupMatcher(requested)
-	return base
+// ListFormat, DisplayNames, Segmenter): the first requested locale the service has data for wins,
+// else the default locale, and every -u- keyword but va-posix is dropped because none of them is
+// applied. A requested locale with NO data must fall through, or supportedLocalesOf and
+// resolvedOptions disagree about it (the ECMA-402 consistency invariant).
+func (vm *VM) resolveLocale(requested []string, svc intlService) string {
+	locale, _ := vm.resolveLocaleKeys(requested, svc, nil)
+	return locale
 }
 
 // currencyDigits is CurrencyDigits: CLDR's fraction digits for the currency, 2 for one CLDR has no

@@ -14,8 +14,8 @@
 // dateTimeField names, and the field names DateTimeFormat's pattern generator writes into an
 // appendItems pattern.
 //
-// WHICH locales: the same set gen/cldrdates uses — the BASE (region-free) locales CLDR rates at
-// "modern" coverage, plus root ("und"). Region variants are served by their parent at run time;
+// WHICH locales: the BASE (region-free) locales ICU has a bundle for (icudata), the locales V8
+// serves, plus root ("und"). Region variants are served by their parent at run time;
 // CLDR carries no per-region relative-time deltas for them to lose.
 //
 // A style whose cell is IDENTICAL to the next wider style's is dropped, and the runtime falls back
@@ -38,6 +38,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/samyfodil/warp/gen/internal/icudata"
 	"github.com/samyfodil/warp/gen/internal/lazytab"
 )
 
@@ -82,7 +83,7 @@ var nameFields = []string{"era", "year", "quarter", "month", "week", "weekOfMont
 type fieldNames map[string][3]string
 
 func main() {
-	locales := modernBaseLocales()
+	locales := icudata.BaseLocales()
 	fmt.Fprintf(os.Stderr, "locales: %d\n", len(locales))
 
 	data := map[string]localeData{}
@@ -287,36 +288,6 @@ func emitStrMap(b *strings.Builder, m map[string]string) {
 		fmt.Fprintf(b, "%q: %q, ", k, m[k])
 	}
 	b.WriteString("}")
-}
-
-// modernBaseLocales: region-free locales at modern coverage + "und" (same rule as gen/cldrdates).
-func modernBaseLocales() []string {
-	var doc struct {
-		Levels map[string]string `json:"effectiveCoverageLevels"`
-	}
-	must(json.Unmarshal(fetch(repo+"cldr-core/coverageLevels.json"), &doc))
-	set := map[string]bool{"und": true}
-	for loc, lv := range doc.Levels {
-		if lv != "modern" {
-			continue
-		}
-		parts := strings.Split(loc, "-")
-		ok := true
-		for _, p := range parts[1:] {
-			if len(p) != 4 { // only script subtags survive; regions (2-3) and variants (5+) drop
-				ok = false
-			}
-		}
-		if ok {
-			set[loc] = true
-		}
-	}
-	out := make([]string, 0, len(set))
-	for l := range set {
-		out = append(out, l)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // ── plumbing ─────────────────────────────────────────────────────────────────────────

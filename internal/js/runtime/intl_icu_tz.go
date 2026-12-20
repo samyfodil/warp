@@ -518,7 +518,8 @@ func icuExpandOffset(hm string) (string, bool) {
 	return hm[:mm+2] + sep + "ss" + hm[mm+2:], true
 }
 
-// icuUnquote is TimeZoneFormat::unquote: a pattern's quoting removed, '' standing for a quote.
+// icuUnquote is TimeZoneFormat::unquote: a pattern's quoting removed, a doubled quote standing
+// for one.
 func icuUnquote(s string) string {
 	if !strings.Contains(s, "'") {
 		return s

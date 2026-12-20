@@ -60,7 +60,7 @@ func (vm *VM) installCollator(intlObj value.Value) error {
 	if err := vm.setToStringTag(proto.Ref(), "Intl.Collator"); err != nil {
 		return err
 	}
-	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": hostNFSupportedLocalesOf}); err != nil {
+	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": intlSupportedLocalesOf(intlAvailCollation, "Intl.Collator.supportedLocalesOf")}); err != nil {
 		return err
 	}
 	if err := vm.setMethodLengths(fn.Ref(), map[string]int{"supportedLocalesOf": 1}); err != nil {
@@ -108,54 +108,68 @@ func hostCollatorCtor(vm *VM, _ value.Value, args []value.Value) (value.Value, e
 	if err != nil {
 		return value.Undefined, err
 	}
-	requested, err := vm.canonicalizeLocaleList(arg(args, 0))
+	return obj, vm.initCollator(obj.Ref(), arg(args, 0), arg(args, 1), "Intl.Collator")
+}
+
+// newCollator is Construct(%Collator%, « locales, options ») on behalf of method, which names it
+// in a TypeError.
+func (vm *VM) newCollator(locales, options value.Value, method string) (uint32, error) {
+	obj, err := vm.ordinaryCreateFromConstructor(vm.collatorCtor, vm.collatorCtor)
 	if err != nil {
-		return value.Undefined, err
+		return 0, err
 	}
-	optsRef, err := vm.coerceOptions(arg(args, 1))
+	return obj.Ref(), vm.initCollator(obj.Ref(), locales, options, method)
+}
+
+func (vm *VM) initCollator(objRef uint32, localesArg, optionsArg value.Value, method string) error {
+	requested, err := vm.canonicalizeLocaleList(localesArg)
 	if err != nil {
-		return value.Undefined, err
+		return err
+	}
+	optsRef, err := vm.coerceOptionsToObject(optionsArg, method)
+	if err != nil {
+		return err
 	}
 	// Read order: usage, localeMatcher, collation, numeric, caseFirst, sensitivity, ignorePunctuation.
 	usage, _, err := vm.getEnumOption(optsRef, "usage", []string{"sort", "search"}, "sort")
 	if err != nil {
-		return value.Undefined, err
+		return err
 	}
 	if _, _, err := vm.getEnumOption(optsRef, "localeMatcher", []string{"lookup", "best fit"}, "best fit"); err != nil {
-		return value.Undefined, err
+		return err
 	}
 	collationOpt, collationSet, err := vm.nfGetStringOption(optsRef, "collation")
 	if err != nil {
-		return value.Undefined, err
+		return err
 	}
 	if collationSet && !isWellFormedCollation(collationOpt) {
-		return value.Undefined, vm.throwRange("invalid collation: " + collationOpt)
+		return vm.throwRange("invalid collation: " + collationOpt)
 	}
 	numeric, numericSet, err := vm.getBoolOption(optsRef, "numeric")
 	if err != nil {
-		return value.Undefined, err
+		return err
 	}
 	caseFirst, caseFirstSet, err := vm.getEnumOption(optsRef, "caseFirst", []string{"upper", "lower", "false"}, "false")
 	if err != nil {
-		return value.Undefined, err
+		return err
 	}
 	sensitivity, _, err := vm.getEnumOption(optsRef, "sensitivity", []string{"base", "accent", "case", "variant"}, "variant")
 	if err != nil {
-		return value.Undefined, err
+		return err
 	}
 	ignorePunct, ignorePunctSet, err := vm.getBoolOption(optsRef, "ignorePunctuation")
 	if err != nil {
-		return value.Undefined, err
+		return err
 	}
 
 	// ResolveLocale over [[RelevantExtensionKeys]] = « "co", "kf", "kn" »: the resolved locale carries a
 	// key only when it was APPLIED.
-	base, _ := vm.intlLookupMatcher(requested)
+	base, _ := vm.intlLookupMatcher(requested, intlAvailCollation)
 	numericOpt := "false"
 	if numeric {
 		numericOpt = "true"
 	}
-	locale, resolved := vm.resolveLocaleKeys(requested, []intlExtKey{
+	locale, resolved := vm.resolveLocaleKeys(requested, intlAvailCollation, []intlExtKey{
 		{key: "co", dflt: "", opt: collationOpt, optSet: collationSet,
 			supports: func(co string) bool { return usage == "sort" && localeSupportsCollation(base, co) }},
 		{key: "kf", dflt: "false", opt: caseFirst, optSet: caseFirstSet,
@@ -177,22 +191,19 @@ func hostCollatorCtor(vm *VM, _ value.Value, args []value.Value) (value.Value, e
 	for k, s := range strs {
 		sv, e := vm.AllocString(s)
 		if e != nil {
-			return value.Undefined, e
+			return e
 		}
-		if e := vm.setSlot(obj.Ref(), k, sv); e != nil {
-			return value.Undefined, e
+		if e := vm.setSlot(objRef, k, sv); e != nil {
+			return e
 		}
 	}
-	if err := vm.setSlot(obj.Ref(), colNumeric, boolValue(numeric)); err != nil {
-		return value.Undefined, err
+	if err := vm.setSlot(objRef, colNumeric, boolValue(numeric)); err != nil {
+		return err
 	}
-	if err := vm.setSlot(obj.Ref(), colIgnorePunct, boolValue(ignorePunct)); err != nil {
-		return value.Undefined, err
+	if err := vm.setSlot(objRef, colIgnorePunct, boolValue(ignorePunct)); err != nil {
+		return err
 	}
-	if err := vm.setSlot(obj.Ref(), colBrand, value.True); err != nil {
-		return value.Undefined, err
-	}
-	return obj, nil
+	return vm.setSlot(objRef, colBrand, value.True)
 }
 
 func boolValue(b bool) value.Value {

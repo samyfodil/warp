@@ -601,11 +601,11 @@ func hostBigIntToLocaleString(vm *VM, this value.Value, args []value.Value) (val
 		}
 		return vm.AllocString(text)
 	}
-	nf, err := vm.construct(vm.numberFormatCtor, []value.Value{arg(args, 0), arg(args, 1)}, vm.numberFormatCtor)
+	nf, err := vm.newNumberFormat(arg(args, 0), arg(args, 1), "BigInt.prototype.toLocaleString")
 	if err != nil {
 		return value.Undefined, err
 	}
-	return vm.nfFormatValue(nf.Ref(), b)
+	return vm.nfFormatValue(nf, b)
 }
 
 func hostBigIntValueOf(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {

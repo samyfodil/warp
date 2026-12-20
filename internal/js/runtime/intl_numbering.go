@@ -159,10 +159,10 @@ var numberingSystemNames = func() []string {
 	return out
 }()
 
-// localeDefaultNu is the nu keyLocaleData default of the locale the lookup matcher picks for
-// requested (the default locale when none has data): its defaultNumberingSystem.
-func (vm *VM) localeDefaultNu(requested []string) string {
-	base, _ := vm.intlLookupMatcher(requested)
+// localeDefaultNu is the nu keyLocaleData default of the locale the service's lookup matcher picks
+// for requested (the default locale when none has data): its defaultNumberingSystem.
+func (vm *VM) localeDefaultNu(requested []string, svc intlService) string {
+	base, _ := vm.intlLookupMatcher(requested, svc)
 	return defaultNumberingSystemOf(base)
 }
 

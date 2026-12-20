@@ -1174,11 +1174,11 @@ func hostNumberToLocaleString(vm *VM, this value.Value, args []value.Value) (val
 	if !vm.numberFormatCtor.IsFunction() { // realm without Intl: fall back to ToString(x)
 		return vm.AllocString(vm.toString(value.Number(n)))
 	}
-	nf, err := vm.construct(vm.numberFormatCtor, []value.Value{arg(args, 0), arg(args, 1)}, vm.numberFormatCtor)
+	nf, err := vm.newNumberFormat(arg(args, 0), arg(args, 1), "Number.prototype.toLocaleString")
 	if err != nil {
 		return value.Undefined, err
 	}
-	return vm.nfFormatValue(nf.Ref(), value.Number(n))
+	return vm.nfFormatValue(nf, value.Number(n))
 }
 
 // numberToRadixString is Number::toString(x, radix) (6.1.6.1.20) for radix ≠ 10. Step 5 asks for

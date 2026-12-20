@@ -3,7 +3,7 @@
 // PINNED cldr-json release:
 //   - supplemental timeData: each region's, or language-region's (fr-CA), hour cycles;
 //   - supplemental calendarPreferenceData: each region's calendars;
-//   - each modern locale's defaultNumberingSystem, where it differs from its parent's.
+//   - each locale's defaultNumberingSystem, where it differs from its parent's.
 //
 // Regenerate with:
 //
@@ -18,6 +18,7 @@ import (
 	"sync"
 
 	"github.com/samyfodil/warp/gen/internal/cldrjson"
+	"github.com/samyfodil/warp/gen/internal/icudata"
 	"github.com/samyfodil/warp/gen/internal/lazytab"
 )
 
@@ -55,7 +56,7 @@ func main() {
 		len(hourCycles), len(calPrefs), len(defaultNu))
 }
 
-// fetchDefaultNu is each modern locale's defaultNumberingSystem where it differs from the one its
+// fetchDefaultNu is each locale's defaultNumberingSystem where it differs from the one its
 // parent chain (CLDR parentLocales, else truncation, then root's latn) gives it: the runtime reads it
 // back through the same chain, as ICU falls back for NumberElements/default.
 func fetchDefaultNu() map[string]string {
@@ -63,7 +64,7 @@ func fetchDefaultNu() map[string]string {
 	var mu sync.Mutex
 	sem := make(chan struct{}, 8)
 	var wg sync.WaitGroup
-	for _, loc := range cldrjson.Modern() {
+	for _, loc := range icudata.CLDRLocales() {
 		wg.Go(func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()

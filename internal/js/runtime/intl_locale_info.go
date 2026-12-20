@@ -44,7 +44,6 @@ func weekdayToString(fw string) string {
 	return fw
 }
 
-
 // rtlScripts are the ISO 15924 scripts whose default character ordering is right-to-left (CLDR
 // scriptMetadata `rtl="YES"`). LocaleDirection is defined in terms of exactly this property of the
 // locale's script, so it is the whole of the data getTextInfo needs.
@@ -285,4 +284,3 @@ func localeDirection(base string) (string, bool) {
 	}
 	return "ltr", true
 }
-

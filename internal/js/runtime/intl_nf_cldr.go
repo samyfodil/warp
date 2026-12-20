@@ -97,10 +97,10 @@ func nfBuildView(locale, nu string) nfCLDRView {
 }
 
 // cldrLookupTags is the tags whose CLDR data a resolved locale reads, most specific first, as ICU
-// falls back through resource bundles: the locale; when its region writes the language in another
-// script, that script's form and its parents (zh-TW reads zh-Hant-TW, then zh-Hant, as ICU's zh_TW
-// alias does); the locale's parents (CLDR parentLocales, else truncation: en-GB, en-001, en); root
-// ("und") last.
+// falls back through resource bundles: a locale ICU aliases is read as the alias's target (ars as
+// ar-SA, sd-IN as sd-Deva-IN, which inherits from root and never sd); the locale; when its region
+// writes the language in another script, that script's form and its parents; the locale's parents
+// (CLDR parentLocales, else truncation: en-GB, en-001, en); root ("und") last.
 func cldrLookupTags(locale string) []string {
 	return cldrTagsCache.get(locale, func() []string { return cldrBuildLookupTags(locale) })
 }
@@ -109,6 +109,9 @@ var cldrTagsCache cldrCache[[]string]
 
 func cldrBuildLookupTags(locale string) []string {
 	base := baseLocaleName(locale)
+	if _, ok := icuBundleAlias()[icuLocaleName(base)]; ok {
+		base = strings.ReplaceAll(icuOpen(base), "_", "-")
+	}
 	var tags []string
 	seen := map[string]bool{}
 	walk := func(t string, parents bool) {

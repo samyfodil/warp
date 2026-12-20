@@ -84,7 +84,7 @@ func (vm *VM) installDurationFormat(intlObj value.Value) error {
 	if err := vm.setToStringTag(proto.Ref(), "Intl.DurationFormat"); err != nil {
 		return err
 	}
-	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": hostNFSupportedLocalesOf}); err != nil {
+	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": intlSupportedLocalesOf(intlAvailNumbers, "Intl.DurationFormat.supportedLocalesOf")}); err != nil {
 		return err
 	}
 	if err := vm.setMethodLengths(fn.Ref(), map[string]int{"supportedLocalesOf": 1}); err != nil {
@@ -156,8 +156,8 @@ func (vm *VM) createDurationFormat(ref uint32, locales, options value.Value) err
 		nuOpt = strings.ToLower(nuOpt)
 	}
 	// [[RelevantExtensionKeys]] = « "nu" ».
-	locale, resolved := vm.resolveLocaleKeys(requested, []intlExtKey{
-		{key: "nu", dflt: vm.localeDefaultNu(requested), opt: nuOpt, optSet: nuSet, supports: isSupportedNumberingSystem},
+	locale, resolved := vm.resolveLocaleKeys(requested, intlAvailNumbers, []intlExtKey{
+		{key: "nu", dflt: vm.localeDefaultNu(requested, intlAvailNumbers), opt: nuOpt, optSet: nuSet, supports: isSupportedNumberingSystem},
 	})
 	style, _, err := vm.getEnumOption(optsRef, "style", []string{"long", "short", "narrow", "digital"}, "short")
 	if err != nil {
@@ -332,7 +332,7 @@ func (vm *VM) dfNumberFormat(locale string, o dfNFOpts) (uint32, error) {
 	if err != nil {
 		return 0, err
 	}
-	if err := vm.initNumberFormat(nf.Ref(), lv, opts); err != nil {
+	if err := vm.initNumberFormat(nf.Ref(), lv, opts, "Intl.DurationFormat"); err != nil {
 		return 0, err
 	}
 	return nf.Ref(), nil

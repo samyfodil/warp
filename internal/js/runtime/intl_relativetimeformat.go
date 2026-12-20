@@ -118,7 +118,7 @@ func (vm *VM) installRelativeTimeFormat(intlObj value.Value) error {
 	if err := vm.setToStringTag(proto.Ref(), "Intl.RelativeTimeFormat"); err != nil {
 		return err
 	}
-	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": hostNFSupportedLocalesOf}); err != nil {
+	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": intlSupportedLocalesOf(intlAvailCalendar, "Intl.RelativeTimeFormat.supportedLocalesOf")}); err != nil {
 		return err
 	}
 	if err := vm.setMethodLengths(fn.Ref(), map[string]int{"supportedLocalesOf": 1}); err != nil {
@@ -158,7 +158,7 @@ func hostRTFCtor(vm *VM, _ value.Value, args []value.Value) (value.Value, error)
 	if err != nil {
 		return value.Undefined, err
 	}
-	optsRef, err := vm.coerceOptionsToObject(arg(args, 1)) // RTF uses CoerceOptionsToObject (boxes primitives)
+	optsRef, err := vm.coerceOptionsToObject(arg(args, 1), "Intl.RelativeTimeFormat")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -182,8 +182,8 @@ func hostRTFCtor(vm *VM, _ value.Value, args []value.Value) (value.Value, error)
 		return value.Undefined, err
 	}
 	// [[RelevantExtensionKeys]] = « "nu" ».
-	locale, resolved := vm.resolveLocaleKeys(requested, []intlExtKey{
-		{key: "nu", dflt: vm.localeDefaultNu(requested), opt: strings.ToLower(nuOpt), optSet: nuSet, supports: isSupportedNumberingSystem},
+	locale, resolved := vm.resolveLocaleKeys(requested, intlAvailCalendar, []intlExtKey{
+		{key: "nu", dflt: vm.localeDefaultNu(requested, intlAvailCalendar), opt: strings.ToLower(nuOpt), optSet: nuSet, supports: isSupportedNumberingSystem},
 	})
 	numbering := resolved["nu"]
 	if err := vm.setStrSlots(obj.Ref(), rtfLocale, locale, rtfStyle, style, rtfNumeric, numeric, rtfNumbering, numbering); err != nil {

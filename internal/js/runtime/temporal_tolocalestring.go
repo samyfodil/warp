@@ -16,12 +16,12 @@ import "github.com/samyfodil/warp/internal/value"
 //
 // Formatting goes through dtfHandleDateTimeValue, the same operation Intl.DateTimeFormat's format
 // methods run on a Temporal argument. The toString fallback exists only for a realm built without Intl.
-func (vm *VM) temporalToLocaleString(this value.Value, args []value.Value, required, defaults string) (value.Value, error) {
+func (vm *VM) temporalToLocaleString(this value.Value, args []value.Value, required, defaults, method string) (value.Value, error) {
 	obj, err := vm.ordinaryCreateFromConstructor(vm.dateTimeFormatCtor, vm.dateTimeFormatCtor)
 	if err != nil {
 		return value.Undefined, err
 	}
-	if err := vm.createDateTimeFormat(obj.Ref(), arg(args, 0), arg(args, 1), required, defaults, ""); err != nil {
+	if err := vm.createDateTimeFormat(obj.Ref(), arg(args, 0), arg(args, 1), required, defaults, "", "Temporal."+method); err != nil {
 		return value.Undefined, err
 	}
 	t, k, err := vm.dtfHandleDateTimeValue(obj.Ref(), this)
@@ -38,7 +38,7 @@ func hostInstantToLocaleString(vm *VM, this value.Value, args []value.Value) (va
 	if !vm.dateTimeFormatCtor.IsFunction() {
 		return hostInstantToString(vm, this, nil)
 	}
-	return vm.temporalToLocaleString(this, args, "any", "all")
+	return vm.temporalToLocaleString(this, args, "any", "all", "Instant.prototype.toLocaleString")
 }
 
 func hostPlainDateToLocaleString(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
@@ -48,7 +48,7 @@ func hostPlainDateToLocaleString(vm *VM, this value.Value, args []value.Value) (
 	if !vm.dateTimeFormatCtor.IsFunction() {
 		return hostPlainDateToString(vm, this, nil)
 	}
-	return vm.temporalToLocaleString(this, args, "date", "date")
+	return vm.temporalToLocaleString(this, args, "date", "date", "PlainDate.prototype.toLocaleString")
 }
 
 func hostPlainDateTimeToLocaleString(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
@@ -58,7 +58,7 @@ func hostPlainDateTimeToLocaleString(vm *VM, this value.Value, args []value.Valu
 	if !vm.dateTimeFormatCtor.IsFunction() {
 		return hostPlainDateTimeToString(vm, this, nil)
 	}
-	return vm.temporalToLocaleString(this, args, "any", "all")
+	return vm.temporalToLocaleString(this, args, "any", "all", "PlainDateTime.prototype.toLocaleString")
 }
 
 func hostPlainTimeToLocaleString(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
@@ -68,7 +68,7 @@ func hostPlainTimeToLocaleString(vm *VM, this value.Value, args []value.Value) (
 	if !vm.dateTimeFormatCtor.IsFunction() {
 		return hostPlainTimeToString(vm, this, nil)
 	}
-	return vm.temporalToLocaleString(this, args, "time", "time")
+	return vm.temporalToLocaleString(this, args, "time", "time", "PlainTime.prototype.toLocaleString")
 }
 
 func hostYearMonthToLocaleString(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
@@ -78,7 +78,7 @@ func hostYearMonthToLocaleString(vm *VM, this value.Value, args []value.Value) (
 	if !vm.dateTimeFormatCtor.IsFunction() {
 		return hostYearMonthToString(vm, this, nil)
 	}
-	return vm.temporalToLocaleString(this, args, "date", "date")
+	return vm.temporalToLocaleString(this, args, "date", "date", "PlainYearMonth.prototype.toLocaleString")
 }
 
 func hostMonthDayToLocaleString(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
@@ -88,7 +88,7 @@ func hostMonthDayToLocaleString(vm *VM, this value.Value, args []value.Value) (v
 	if !vm.dateTimeFormatCtor.IsFunction() {
 		return hostMonthDayToString(vm, this, nil)
 	}
-	return vm.temporalToLocaleString(this, args, "date", "date")
+	return vm.temporalToLocaleString(this, args, "date", "date", "PlainMonthDay.prototype.toLocaleString")
 }
 
 // hostZDTToLocaleString cannot share temporalToLocaleString's tail: HandleDateTimeValue refuses a
@@ -112,7 +112,7 @@ func hostZDTToLocaleString(vm *VM, this value.Value, args []value.Value) (value.
 	if err != nil {
 		return value.Undefined, err
 	}
-	if err := vm.createDateTimeFormat(obj.Ref(), arg(args, 0), arg(args, 1), "any", "all", tz); err != nil {
+	if err := vm.createDateTimeFormat(obj.Ref(), arg(args, 0), arg(args, 1), "any", "all", tz, "Temporal.ZonedDateTime.prototype.toLocaleString"); err != nil {
 		return value.Undefined, err
 	}
 	// Temporal.ZonedDateTime.prototype.toLocaleString step 6: the calendar check the plain types get

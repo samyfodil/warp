@@ -132,7 +132,7 @@ func (vm *VM) installListFormat(intlObj value.Value) error {
 	if err := vm.setToStringTag(proto.Ref(), "Intl.ListFormat"); err != nil {
 		return err
 	}
-	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": hostNFSupportedLocalesOf}); err != nil {
+	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": intlSupportedLocalesOf(intlAvailLists, "Intl.ListFormat.supportedLocalesOf")}); err != nil {
 		return err
 	}
 	if err := vm.setMethodLengths(fn.Ref(), map[string]int{"supportedLocalesOf": 1}); err != nil {
@@ -188,7 +188,7 @@ func hostListFormatCtor(vm *VM, _ value.Value, args []value.Value) (value.Value,
 	if err != nil {
 		return value.Undefined, err
 	}
-	locale := vm.resolveLocale(requested)
+	locale := vm.resolveLocale(requested, intlAvailLists)
 	if err := vm.setStrSlots(obj.Ref(), lfLocale, locale, lfType, typ, lfStyle, style); err != nil {
 		return value.Undefined, err
 	}

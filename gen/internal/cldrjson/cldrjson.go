@@ -1,5 +1,5 @@
 // Package cldrjson is what the CLDR generators share: the pinned cldr-json release, fetching from
-// it, walking its documents, and the modern-coverage locale sets they emit.
+// it, walking its documents and its locale inheritance. Which locales they emit is icudata's.
 package cldrjson
 
 import (
@@ -65,64 +65,6 @@ func Dig(v any, path ...string) any {
 func Str(v any) string {
 	s, _ := v.(string)
 	return s
-}
-
-var (
-	modernOnce sync.Once
-	modern     []string
-)
-
-// Modern is every locale CLDR rates at modern coverage.
-func Modern() []string {
-	modernOnce.Do(func() {
-		var doc struct {
-			Levels map[string]string `json:"effectiveCoverageLevels"`
-		}
-		Must(json.Unmarshal(Fetch(Repo+"cldr-core/coverageLevels.json"), &doc))
-		for loc, lv := range doc.Levels {
-			if lv == "modern" {
-				modern = append(modern, loc)
-			}
-		}
-		sort.Strings(modern)
-	})
-	return modern
-}
-
-// BaseLocales is the modern locales without a region or variant (script subtags kept: zh-Hant), and
-// root ("und").
-func BaseLocales() []string {
-	out := []string{"und"}
-	for _, loc := range Modern() {
-		if loc == "und" {
-			continue
-		}
-		base := true
-		for _, p := range strings.Split(loc, "-")[1:] {
-			if len(p) != 4 {
-				base = false
-			}
-		}
-		if base {
-			out = append(out, loc)
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
-// RegionalLocales is the modern locales with a region subtag (en-IN, zh-Hant-HK).
-func RegionalLocales() []string {
-	var out []string
-	for _, loc := range Modern() {
-		for _, p := range strings.Split(loc, "-")[1:] {
-			if len(p) == 2 || (len(p) == 3 && p[0] >= '0' && p[0] <= '9') {
-				out = append(out, loc)
-				break
-			}
-		}
-	}
-	return out
 }
 
 // SortedKeys is m's keys in order.

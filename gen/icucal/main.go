@@ -7,8 +7,8 @@
 // calendar has en's "h:mm a" time formats in ICU, because en_GB.txt has no generic DateTimePatterns,
 // while CLDR resolves them through gregorian to "HH:mm". So the calendar data is ICU's own.
 //
-// WHAT is emitted: for each ICU 78.3 locale bundle (icu4c/source/data/locales) on the lookup chain
-// of a locale CLDR rates at modern coverage, its "calendar" table in ICU's resource-bundle text
+// WHAT is emitted: for each ICU 78.3 locale bundle (icu4c/source/data/locales), its "calendar"
+// table in ICU's resource-bundle text
 // syntax, normalized (comments and layout dropped, keys sorted as genrb sorts them, escapes
 // resolved, quotes and backslashes escaped); and every bundle's %%Parent and %%ALIAS link, which
 // the lookup chain follows. intl_icu_res.go parses a bundle's table on first use.
@@ -23,6 +23,9 @@
 // which share the locale tree's links; and the zone metadata of misc/timezoneTypes, zoneinfo64 and
 // metaZones.
 //
+// And which locales each Intl service serves, as V8 builds its available-locale sets from ICU's
+// trees (emitAvailability).
+//
 // Regenerate with:
 //
 //	go run ./gen/icucal > internal/js/runtime/intl_icu_cal_data.go
@@ -31,6 +34,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"maps"
@@ -44,24 +48,24 @@ import (
 	"unicode/utf8"
 
 	"github.com/samyfodil/warp/gen/internal/cldrjson"
+	"github.com/samyfodil/warp/gen/internal/icudata"
 	"github.com/samyfodil/warp/gen/internal/lazytab"
 )
 
-const (
-	icuRelease = "78.3"
-	dataZip    = "https://github.com/unicode-org/icu/releases/download/release-" + icuRelease + "/icu4c-" + icuRelease + "-data.zip"
-)
+const icuRelease = icudata.Release
 
 func main() {
-	data := cldrjson.Fetch(dataZip)
-	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	cldrjson.Must(err)
 	bundles, rbnf, zones, regions := map[string]*node{}, map[string]*node{}, map[string]*node{}, map[string]*node{}
 	misc := map[string]*node{}
-	for _, f := range zr.File {
+	var coll []string
+	var collDeps []byte
+	for _, f := range icudata.Zip().File {
 		dir, file := path.Split(f.Name)
+		if strings.HasSuffix(dir, "data/coll/") && file == "LOCALE_DEPS.json" {
+			collDeps = readZipFile(f)
+		}
 		name, ok := strings.CutSuffix(file, ".txt")
-		if !ok || name == "res_index" {
+		if !ok || name == "res_index" || name == "pool" {
 			continue
 		}
 		switch {
@@ -73,23 +77,20 @@ func main() {
 			zones[name] = parseBundle(f, name)
 		case strings.HasSuffix(dir, "data/region/"):
 			regions[name] = parseBundle(f, name)
+		case strings.HasSuffix(dir, "data/coll/"):
+			coll = append(coll, name)
 		case strings.HasSuffix(dir, "data/misc/") && slices.Contains(miscBundles, name):
 			misc[name] = parseBundle(f, name)
 		}
 	}
-	if bundles["root"] == nil || rbnf["root"] == nil || zones["root"] == nil || regions["root"] == nil || len(misc) != len(miscBundles) {
-		cldrjson.Fatal("%s lacks root bundles or one of misc/%v", dataZip, miscBundles)
+	if bundles["root"] == nil || rbnf["root"] == nil || zones["root"] == nil || regions["root"] == nil || len(misc) != len(miscBundles) || collDeps == nil {
+		cldrjson.Fatal("%s lacks root bundles, coll/LOCALE_DEPS.json or one of misc/%v", icudata.DataZip, miscBundles)
 	}
 
-	parent, alias, next := bundleLinks(bundles)
+	parent, alias, _ := bundleLinks(bundles)
 	used := map[string]bool{}
-	for _, loc := range append(cldrjson.Modern(), "und") {
-		name := icuName(loc)
-		for seen := 0; alias[name] != "" && seen < 8; seen++ {
-			used[name] = true
-			name = alias[name]
-		}
-		for ; name != ""; name = next(name) {
+	for _, tree := range []map[string]*node{bundles, zones, regions} {
+		for name := range tree {
 			used[name] = true
 		}
 	}
@@ -117,6 +118,7 @@ func main() {
 	rules := emitNumbering(&b, misc["numberingSystems"], rbnf)
 	emitWeekData(&b, misc["supplementalData"])
 	emitDayPeriods(&b, misc["dayPeriods"])
+	emitAvailability(&b, bundles, alias, coll, collDeps, misc["plurals"])
 	emitZoneMeta(&b, misc["metaZones"], misc["timezoneTypes"], misc["zoneinfo64"])
 	src, err := lazytab.Rewrite([]byte(b.String()))
 	cldrjson.Must(err)
@@ -124,9 +126,172 @@ func main() {
 	fmt.Fprintf(os.Stderr, "icucal: %d bundles, %d bytes of table text, %d RBNF rule groups\n", len(used), size, rules)
 }
 
-// The misc bundles read: numbering systems, week data, day-period rules, and the time-zone metadata
-// ZoneMeta and TimeZone read.
-var miscBundles = []string{"numberingSystems", "supplementalData", "dayPeriods", "metaZones", "timezoneTypes", "zoneinfo64"}
+// The misc bundles read: numbering systems, week data, day-period rules, the locales with plural
+// rules, and the time-zone metadata ZoneMeta and TimeZone read.
+var miscBundles = []string{"numberingSystems", "supplementalData", "dayPeriods", "plurals", "metaZones", "timezoneTypes", "zoneinfo64"}
+
+func readZipFile(f *zip.File) []byte {
+	r, err := f.Open()
+	cldrjson.Must(err)
+	defer r.Close()
+	data, err := io.ReadAll(r)
+	cldrjson.Must(err)
+	return data
+}
+
+// The services' availability bits, as intl.go reads them.
+const (
+	availAny = 1 << iota
+	availCalendar
+	availNumbers
+	availLists
+	availCollation
+	availPlurals
+)
+
+// emitAvailability writes the locales V8 serves, per service: Intl::AvailableLocales over ICU's
+// installed locales with their legacy aliases (uloc_openAvailableByType), kept by BuildLocaleSet
+// when ValidateResource finds the service's resource in the locale's own bundle, or in its
+// language-script or language one ("calendar" for DateTimeFormat, RelativeTimeFormat and
+// DisplayNames; "NumberElements" for NumberFormat and DurationFormat; "listPattern" for
+// ListFormat; none for Segmenter), each also under its script-less name (sr-Latn-BA as sr-BA).
+// Collator's are the collation tree's installed locales, PluralRules' the locales plurals names.
+func emitAvailability(b *strings.Builder, bundles map[string]*node, alias map[string]string, coll []string, collDeps []byte, plurals *node) {
+	// The bundles BUILDRULES.py leaves out of every tree's res_index.
+	excluded := map[string]bool{"ja_JP_TRADITIONAL": true, "th_TH_TRADITIONAL": true, "de_": true,
+		"de__PHONEBOOK": true, "es_": true, "es__TRADITIONAL": true, "root": true}
+	has := func(name, key string) bool {
+		for seen := 0; alias[name] != "" && seen < 8; seen++ {
+			name = alias[name]
+		}
+		bn := bundles[name]
+		return bn != nil && (key == "" || bn.get(key) != nil)
+	}
+	var validate func(name, key string) bool
+	validate = func(name, key string) bool {
+		if has(name, key) {
+			return true
+		}
+		lang, script, region := icuSubtags(name)
+		switch {
+		case region != "" && script != "":
+			return validate(lang+"_"+script, key)
+		case region != "" || script != "":
+			return validate(lang, key)
+		}
+		return false
+	}
+	sets := map[string]uint8{}
+	add := func(name, tag string, bit uint8) {
+		sets[tag] |= bit
+		if lang, script, region := icuSubtags(name); script != "" {
+			short := lang
+			if region != "" {
+				short += "-" + region
+			}
+			sets[short] |= bit
+		}
+	}
+	for _, name := range cldrjson.SortedKeys(bundles) {
+		if excluded[name] {
+			continue
+		}
+		tag := strings.ReplaceAll(name, "_", "-")
+		if tag == "en-US-POSIX" {
+			tag = "en-US-u-va-posix"
+		}
+		for _, svc := range []struct {
+			key string
+			bit uint8
+		}{{"", availAny}, {"calendar", availCalendar}, {"NumberElements", availNumbers}, {"listPattern", availLists}} {
+			if validate(name, svc.key) || (name == "nb" && validate("no", svc.key)) {
+				add(name, tag, svc.bit)
+			}
+		}
+	}
+	var deps struct {
+		Aliases map[string]string `json:"aliases"`
+	}
+	cldrjson.Must(json.Unmarshal(stripLineComments(collDeps), &deps))
+	for _, name := range coll {
+		if _, isAlias := deps.Aliases[name]; isAlias || excluded[name] {
+			continue
+		}
+		add(name, icuLanguageTag(name), availCollation)
+	}
+	locales := plurals.get("locales")
+	if locales == nil {
+		cldrjson.Fatal("misc/plurals has no locales table")
+	}
+	for _, name := range locales.keys {
+		tag := name
+		if len(tag) > 3 {
+			tag = strings.ReplaceAll(tag, "_", "-")
+		}
+		sets[tag] |= availPlurals
+	}
+
+	b.WriteString("// icuAvailableLocales is the locales V8's Intl serves, each with the services' bits\n")
+	b.WriteString("// (intlAvailAny, …) it is available to.\n")
+	b.WriteString("var icuAvailableLocales = map[string]uint8{\n")
+	for _, tag := range cldrjson.SortedKeys(sets) {
+		fmt.Fprintf(b, "\t%q: %d,\n", tag, sets[tag])
+	}
+	b.WriteString("}\n\n")
+}
+
+// icuSubtags is an ICU locale name's language, script and region.
+func icuSubtags(name string) (lang, script, region string) {
+	parts := strings.Split(name, "_")
+	lang, parts = parts[0], parts[1:]
+	if len(parts) > 0 && len(parts[0]) == 4 {
+		script, parts = parts[0], parts[1:]
+	}
+	if len(parts) > 0 && (len(parts[0]) == 2 || len(parts[0]) == 3) {
+		region = parts[0]
+	}
+	return lang, script, region
+}
+
+// icuLanguageTag is Locale::toLanguageTag of an installed ICU name: hyphens, variants lower-case,
+// and the POSIX variant as -u-va-posix.
+func icuLanguageTag(name string) string {
+	lang, script, region := icuSubtags(name)
+	tag, rest := lang, strings.TrimPrefix(name, lang)
+	if script != "" {
+		tag += "-" + script
+		rest = strings.TrimPrefix(rest, "_"+script)
+	}
+	if region != "" {
+		tag += "-" + region
+		rest = strings.TrimPrefix(rest, "_"+region)
+	}
+	posix := false
+	for _, v := range strings.Split(strings.TrimLeft(rest, "_"), "_") {
+		switch {
+		case v == "":
+		case v == "POSIX":
+			posix = true
+		default:
+			tag += "-" + strings.ToLower(v)
+		}
+	}
+	if posix {
+		tag += "-u-va-posix"
+	}
+	return tag
+}
+
+// stripLineComments drops the // lines the LOCALE_DEPS.json files open with.
+func stripLineComments(src []byte) []byte {
+	var out []byte
+	for line := range bytes.Lines(src) {
+		if !bytes.HasPrefix(bytes.TrimSpace(line), []byte("//")) {
+			out = append(out, line...)
+		}
+	}
+	return out
+}
 
 // emitTables writes the table under key of each used bundle of one ICU tree that has it, in ICU's
 // resource-bundle text syntax (intl_icu_res.go parses it), and returns the text's size.

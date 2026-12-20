@@ -91,7 +91,7 @@ func (vm *VM) installDateTimeFormat(intlObj value.Value) error {
 	if err := vm.setToStringTag(proto.Ref(), "Intl.DateTimeFormat"); err != nil {
 		return err
 	}
-	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": hostNFSupportedLocalesOf}); err != nil {
+	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": intlSupportedLocalesOf(intlAvailCalendar, "Intl.DateTimeFormat.supportedLocalesOf")}); err != nil {
 		return err
 	}
 	if err := vm.setMethodLengths(fn.Ref(), map[string]int{"supportedLocalesOf": 1}); err != nil {
@@ -157,20 +157,21 @@ func hostDTFCtor(vm *VM, this value.Value, args []value.Value) (value.Value, err
 // initDateTimeFormat is CreateDateTimeFormat(…, required, defaults) with the arguments
 // Intl.DateTimeFormat itself passes: "any" / "date".
 func (vm *VM) initDateTimeFormat(objRef uint32, localesArg, optionsArg value.Value) error {
-	return vm.createDateTimeFormat(objRef, localesArg, optionsArg, "any", "date", "")
+	return vm.createDateTimeFormat(objRef, localesArg, optionsArg, "any", "date", "", "Intl.DateTimeFormat")
 }
 
 // createDateTimeFormat is CreateDateTimeFormat. `required` names which format components count as
 // "the caller already said what to show" and `defaults` which ones are filled in otherwise. The
 // Temporal-only values (year-month, month-day, zoned-date-time) live in dtfKindFields.
 // toLocaleStringTimeZone is present ONLY for Temporal.ZonedDateTime.prototype.toLocaleString: the
-// instance's zone becomes the formatter's, and any timeZone option is a TypeError.
-func (vm *VM) createDateTimeFormat(objRef uint32, localesArg, optionsArg value.Value, required, defaults, toLocaleStringTimeZone string) error {
+// instance's zone becomes the formatter's, and any timeZone option is a TypeError. method names
+// the caller in a TypeError.
+func (vm *VM) createDateTimeFormat(objRef uint32, localesArg, optionsArg value.Value, required, defaults, toLocaleStringTimeZone, method string) error {
 	requested, err := vm.canonicalizeLocaleList(localesArg)
 	if err != nil {
 		return err
 	}
-	optsRef, err := vm.coerceOptionsToObject(optionsArg) // CoerceOptionsToObject: a PRIMITIVE is boxed, not rejected
+	optsRef, err := vm.coerceOptionsToObject(optionsArg, method)
 	if err != nil {
 		return err
 	}
@@ -339,9 +340,9 @@ func (vm *VM) createDateTimeFormat(objRef uint32, localesArg, optionsArg value.V
 	if hour12Set {
 		hcOpt, hcSet = dtfHourCycleNull, true
 	}
-	nuDflt := vm.localeDefaultNu(requested)
-	matched, _ := vm.intlLookupMatcher(requested)
-	locale, resolved := vm.resolveLocaleKeys(requested, []intlExtKey{
+	nuDflt := vm.localeDefaultNu(requested, intlAvailCalendar)
+	matched, _ := vm.intlLookupMatcher(requested, intlAvailCalendar)
+	locale, resolved := vm.resolveLocaleKeys(requested, intlAvailCalendar, []intlExtKey{
 		{key: "ca", dflt: cldrCalendarsOf(matched)[0], opt: canonicalizeCalendar(calendar), optSet: calSet, supports: isAvailableCalendar},
 		{key: "hc", dflt: dtfHourCycleNull, opt: hcOpt, optSet: hcSet, supports: isDTFHourCycle},
 		{key: "nu", dflt: nuDflt, opt: strings.ToLower(numbering), optSet: numSet, supports: isSupportedNumberingSystem},

@@ -13,7 +13,8 @@ func TestCollatorDropsUnsupportedCollation(t *testing.T) {
 		{`new Intl.Collator("en-US-u-co-phonebk").resolvedOptions().collation`, "default"}, // no en tailoring
 		// de HAS a phonebk tailoring in the CLDR data we ship, so it is honored and reflected.
 		{`new Intl.Collator("de-DE-u-co-phonebk").resolvedOptions().collation`, "phonebk"},
-		{`new Intl.Collator("de-DE-u-co-phonebk").resolvedOptions().locale`, "de-DE-u-co-phonebk"},
+		// ICU's collation tree has de and de_AT but no de_DE, so V8's Collator resolves de-DE as de.
+		{`new Intl.Collator("de-DE-u-co-phonebk").resolvedOptions().locale`, "de-u-co-phonebk"},
 		// An unsupported collation OPTION falls back to the extension, not to the option.
 		{`new Intl.Collator("de-u-co-phonebk",{collation:"pinyin"}).resolvedOptions().collation`, "phonebk"},
 		{`new Intl.Collator("en-u-co-phonebk",{collation:"pinyin"}).resolvedOptions().collation`, "default"},
