@@ -114,7 +114,7 @@ func (l *rlLib) emitKeypressEvents(c js.FunctionCall) (js.Value, error) {
 			return err
 		}
 		k.f.At(name, 39, 28)
-		gen, err := l.emitKeysFn(js.FunctionCall{Arguments: []js.Value{stream}})
+		gen, err := r.Call(l.u.emitKeys, js.Value{}, stream)
 		if err != nil {
 			return err
 		}
@@ -333,7 +333,7 @@ func (l *rlLib) decodeCharacter(scope, stream, ch js.Value, total int, str js.Va
 		return err
 	}
 	k.f.At(name, 72, 38)
-	gen, err2 := l.emitKeysFn(js.FunctionCall{Arguments: []js.Value{stream}})
+	gen, err2 := r.Call(l.u.emitKeys, js.Value{}, stream)
 	if err2 != nil {
 		return err2
 	}

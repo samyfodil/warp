@@ -71,15 +71,14 @@ type cpMod struct {
 	writeDoneT, finishT, gotListenT, gotBindT   *js.FunctionTemplate
 
 	// internal/child_process/serialization's
-	fs                                     *goutil.Frames
-	buffer, jsonParse, jsonStringify       js.Value
-	split, subarray                        js.Value
-	kMessageBuffer, kMessageBufferSize     js.Value
-	kJSONBuffer, kStringDecoder            js.Value
-	cpSerializer, cpDeserializer, genBrand js.Value
-	parseJSON, parseJSONProto              js.Value
-	parseAdvanced, parseAdvancedProto      js.Value
-	serAdvanced, serJSON                   js.Value
+	fs                                 *goutil.Frames
+	buffer, jsonParse, jsonStringify   js.Value
+	split, subarray                    js.Value
+	kMessageBuffer, kMessageBufferSize js.Value
+	kJSONBuffer, kStringDecoder        js.Value
+	cpSerializer, cpDeserializer       js.Value
+	parseJSON, parseAdvanced           js.Value
+	serAdvanced, serJSON               js.Value
 
 	// child_process's
 	fp                                                    *goutil.Frames

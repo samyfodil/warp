@@ -17,13 +17,12 @@ const (
 	kUTF16SurrogateThreshold = 0x10000
 )
 
-// utilsState is internal/readline/utils': its functions and the generator objects of emitKeys.
+// utilsState is internal/readline/utils': its functions.
 type utilsState struct {
 	f                                               *goutil.Frames
 	kSubstringSearch                                js.Value
 	csi, charLengthLeft, charLengthAt, commonPrefix js.Value
 	emitKeys                                        js.Value
-	genBrand, emitKeysProto                         js.Value
 	reAlnum, reUpper                                js.Value // /^[0-9A-Za-z]$/ and /^[A-Z]$/
 }
 
@@ -294,17 +293,12 @@ func (l *rlLib) commonPrefixFn(c js.FunctionCall) (out js.Value, err error) {
 	})
 }
 
-// emitKeys is a generator function node's lib writes in JS, which a Go machine stands for here: its
-// generator objects are of prototype emitKeys.prototype, which inherits next, return and throw from
-// an object standing for %GeneratorPrototype% as an intrinsic generator's methods do, and that from
-// %GeneratorPrototype% itself. The methods take only emitKeys' objects: %GeneratorPrototype%'s own
-// methods refuse them, as ours refuse the generators of a script's generator functions.
+// emitKeys is a generator function node's lib writes in JS, a Go generator here
+// (goutil.GeneratorFunction).
 
-// A generator's internal fields.
+// The internal fields of an emitKeys generator: its body's locals.
 const (
-	gBrand = iota
-	gState
-	gPhase // the yield it is suspended at
+	gPhase = goutil.GenFields + iota // the yield it is suspended at
 	gThis
 	gStream
 	gCh
@@ -314,15 +308,7 @@ const (
 	gCode
 	gModifier
 	gCmdStart
-	gFields
-)
-
-// A generator's state.
-const (
-	genStart = iota
-	genSuspended
-	genRunning
-	genDone
+	gEnd
 )
 
 // The yields of emitKeys' body, by the line of node's file each is on.
@@ -341,77 +327,27 @@ const (
 	yMod         // 186: s += yield
 )
 
-const (
-	reqNext = iota
-	reqReturn
-	reqThrow
-)
-
 func (l *rlLib) defineEmitKeys() error {
-	r, u := l.R, l.u
-	f, err := r.NewScopedMethod("emitKeys", 1, l.emitKeysFn)
-	if err := keep(&u.emitKeys, f, err); err != nil {
-		return err
-	}
-	genFuncProto, err := r.Intrinsic("GeneratorFunctionPrototype")
-	if err != nil {
-		return err
-	}
-	if err := f.SetPrototype(genFuncProto); err != nil {
-		return err
-	}
-	genProtoIntrinsic, err := r.Intrinsic("GeneratorPrototype")
-	if err != nil {
-		return err
-	}
-	genProto, err := r.NewObjectWithPrototype(genProtoIntrinsic)
-	if err != nil {
-		return err
-	}
-	for i, name := range []string{"next", "return", "throw"} {
-		kind, site := i, r.FrameSite(name, "", 0, 0)
-		m, err := r.NewLentMethod(name, 1, func(c js.FunctionCall) (out js.Value, err error) {
-			return out, r.InFrame(site, c.This, func() (err error) {
-				out, err = l.genRequest(c.This, kind, name, c.Argument(0))
-				return err
-			})
-		})
-		if err != nil {
-			return err
-		}
-		if err := genProto.DefineDataProperty(name, m, true, false, true); err != nil {
-			return err
-		}
-	}
-	proto, err := r.NewObjectWithPrototype(genProto)
-	if err != nil {
-		return err
-	}
-	if err := r.SetClassName(proto, "emitKeys"); err != nil {
-		return err
-	}
-	u.emitKeysProto = proto.Keep()
-	if err := f.DefineDataProperty("prototype", proto, true, false, false); err != nil {
-		return err
-	}
-	brand, err := r.NewObject()
-	return keep(&u.genBrand, brand, err)
+	f, err := goutil.GeneratorFunction(l.R, "emitKeys", 1, gEnd-goutil.GenFields, l.emitKeysInit, l.emitKeysStep)
+	return keep(&l.u.emitKeys, f, err)
 }
 
-// emitKeysFn is emitKeys(stream): a generator suspended at its start.
-func (l *rlLib) emitKeysFn(c js.FunctionCall) (js.Value, error) {
-	r, u := l.R, l.u
-	g, err := r.NewObjectWithPrototype(u.emitKeysProto)
-	if err != nil {
-		return js.Value{}, err
+// emitKeysInit makes emitKeys(stream)'s generator, suspended at its start.
+func (l *rlLib) emitKeysInit(c js.FunctionCall, g js.Value) error {
+	return setFields(g, gThis, c.This, gStream, c.Argument(0))
+}
+
+// emitKeysStep runs emitKeys' body. Its first next goes to the first yield, which nothing comes
+// before; it has no try, so return and throw end it.
+func (l *rlLib) emitKeysStep(g js.Value, mode goutil.GenMode, v js.Value, start bool) (js.Value, bool, error) {
+	if mode != goutil.GenNext {
+		return goutil.GenComplete(l.R, mode, v)
 	}
-	if err := g.SetInternalFieldCount(gFields); err != nil {
-		return js.Value{}, err
+	if start {
+		g.SetInternalFieldNumber(gPhase, yTop)
+		return js.Value{}, false, nil
 	}
-	if err := setFields(g, gBrand, u.genBrand, gThis, c.This, gStream, c.Argument(0)); err != nil {
-		return js.Value{}, err
-	}
-	return g, g.SetInternalFieldNumber(gState, genStart)
+	return js.Value{}, false, l.emitKeysBody(g, v)
 }
 
 // setFields sets g's internal fields, indexes and values in pairs.
@@ -422,50 +358,6 @@ func setFields(g js.Value, kv ...any) error {
 		}
 	}
 	return nil
-}
-
-func field(g js.Value, i int) js.Value {
-	v, _ := g.GetInternalField(i)
-	return v
-}
-
-func intField(g js.Value, i int) int {
-	f, _ := g.GetInternalFieldNumber(i)
-	return int(f)
-}
-
-// genRequest is %GeneratorPrototype%'s next, return or throw on g with v.
-func (l *rlLib) genRequest(g js.Value, kind int, name string, v js.Value) (js.Value, error) {
-	r := l.R
-	if !g.IsObject() || g.InternalFieldCount() != gFields || !field(g, gBrand).StrictEquals(l.u.genBrand) {
-		return js.Value{}, r.ThrowTypeError("Method [Generator].prototype.%s called on incompatible receiver %s", name, r.NoSideEffectsToString(g))
-	}
-	state := intField(g, gState)
-	if state == genRunning {
-		return js.Value{}, r.ThrowTypeError("Generator is already running")
-	}
-	switch kind {
-	case reqReturn:
-		g.SetInternalFieldNumber(gState, genDone)
-		return r.NewIterResult(v, true)
-	case reqThrow:
-		g.SetInternalFieldNumber(gState, genDone)
-		return js.Value{}, r.Throw(v)
-	}
-	switch state {
-	case genDone:
-		return r.NewIterResult(js.Value{}, true)
-	case genStart:
-		g.SetInternalFieldNumber(gPhase, yTop)
-	default:
-		g.SetInternalFieldNumber(gState, genRunning)
-		if err := l.emitKeysBody(g, v); err != nil {
-			g.SetInternalFieldNumber(gState, genDone)
-			return js.Value{}, err
-		}
-	}
-	g.SetInternalFieldNumber(gState, genSuspended)
-	return r.NewIterResult(js.Value{}, false)
 }
 
 // The escape sequences' codes as emitKeys names them, and the modifiers some imply.
@@ -542,13 +434,13 @@ func (e *emitter) is(s string) bool { return e.ch.IsString() && e.ch.StrictEqual
 // next yield.
 func (l *rlLib) emitKeysBody(g, v js.Value) error {
 	e := &emitter{
-		l: l, g: g, this: field(g, gThis), stream: field(g, gStream),
-		ch: field(g, gCh), s: field(g, gS), key: field(g, gKey), code: field(g, gCode),
-		escaped: intField(g, gEscaped) != 0, modifier: intField(g, gModifier),
+		l: l, g: g, this: goutil.GenField(g, gThis), stream: goutil.GenField(g, gStream),
+		ch: goutil.GenField(g, gCh), s: goutil.GenField(g, gS), key: goutil.GenField(g, gKey), code: goutil.GenField(g, gCode),
+		escaped: goutil.GenInt(g, gEscaped) != 0, modifier: goutil.GenInt(g, gModifier),
 	}
 	f, _ := g.GetInternalFieldNumber(gCmdStart)
 	e.cmdStart = int64(f)
-	phase := intField(g, gPhase)
+	phase := goutil.GenInt(g, gPhase)
 	var next int
 	err := l.u.f.Method("emitKeys", 87, 15, e.this, l.u.emitKeys, func() (err error) {
 		next, err = e.run(phase, v)

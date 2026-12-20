@@ -15,33 +15,15 @@ import (
 // initMessageChannel, parseChannelMessages (a generator function, whose generators are Go machines
 // here) and writeChannelMessage. A channel's JSON decoder is Go state behind a host object.
 
-// The internal fields of a parseChannelMessages generator.
+// The internal fields of a parseChannelMessages generator: its body's locals.
 const (
-	pgBrand = iota
-	pgState
-	pgAdvanced // 1 for the advanced format's
-	pgChannel
+	pgChannel = goutil.GenFields + iota
 	pgReadData
 	pgChunks     // json: the lines; advanced: messageBufferHead
 	pgIncomplete // json: the last line, which has no newline yet
 	pgI          // json: the next line
 	pgN          // json: numCompleteChunks
-	pgFields
-)
-
-// A generator's state.
-const (
-	genStart = iota
-	genSuspended
-	genRunning
-	genDone
-)
-
-// A request on a generator.
-const (
-	reqNext = iota
-	reqReturn
-	reqThrow
+	pgEnd
 )
 
 // A jsonDecoder is a channel's channel[kStringDecoder]: the state of its UTF-8 decoding.
@@ -291,91 +273,49 @@ func (m *cpMod) jsonWrite(c js.FunctionCall) (js.Value, error) {
 	})
 }
 
-// makeParseGenerators makes the formats' parseChannelMessages, generator functions whose
-// generators are Go machines: of prototype parseChannelMessages.prototype, which inherits next,
-// return and throw from an object standing for %GeneratorPrototype% as an intrinsic generator's
-// methods do, and that from %GeneratorPrototype% itself.
+// makeParseGenerators makes the formats' parseChannelMessages, Go generators
+// (goutil.GeneratorFunction).
 func (m *cpMod) makeParseGenerators() error {
-	r := m.r
-	genFuncProto, err := r.Intrinsic("GeneratorFunctionPrototype")
-	if err != nil {
-		return err
-	}
-	genProtoIntrinsic, err := r.Intrinsic("GeneratorPrototype")
-	if err != nil {
-		return err
-	}
-	genProto, err := r.NewObjectWithPrototype(genProtoIntrinsic)
-	if err != nil {
-		return err
-	}
-	for i, name := range []string{"next", "return", "throw"} {
-		kind, name, site := i, name, r.FrameSite(name, "", 0, 0)
-		fn, err := r.NewLentMethod(name, 1, func(c js.FunctionCall) (out js.Value, err error) {
-			return out, r.InFrame(site, c.This, func() (err error) {
-				out, err = m.genRequest(c.This, kind, name, c.Argument(0))
-				return err
-			})
-		})
-		if err != nil {
-			return err
-		}
-		if err := genProto.DefineDataProperty(name, fn, true, false, true); err != nil {
-			return err
-		}
-	}
-	brand, err := r.NewObject()
-	if err := keepValue(&m.genBrand, brand, err); err != nil {
-		return err
-	}
 	for _, g := range []struct {
-		fn, proto *js.Value
-		advanced  float64
-	}{{&m.parseJSON, &m.parseJSONProto, 0}, {&m.parseAdvanced, &m.parseAdvancedProto, 1}} {
-		advanced, protoOut := g.advanced, g.proto
-		f, err := r.NewScopedMethod("parseChannelMessages", 2, func(c js.FunctionCall) (js.Value, error) {
-			return m.newParseGenerator(*protoOut, advanced, c.Argument(0), c.Argument(1))
-		})
+		fn   *js.Value
+		body func(*goutil.Run, js.Value, bool) (js.Value, bool)
+	}{{&m.parseJSON, m.jsonStep}, {&m.parseAdvanced, m.advancedStep}} {
+		body := g.body
+		f, err := goutil.GeneratorFunction(m.r, "parseChannelMessages", 2, pgEnd-goutil.GenFields, m.parseInit,
+			func(gen js.Value, mode goutil.GenMode, v js.Value, start bool) (js.Value, bool, error) {
+				return m.parseStep(gen, mode, v, start, body)
+			})
 		if err := keepValue(g.fn, f, err); err != nil {
-			return err
-		}
-		if err := f.SetPrototype(genFuncProto); err != nil {
-			return err
-		}
-		proto, err := r.NewObjectWithPrototype(genProto)
-		if err != nil {
-			return err
-		}
-		if err := r.SetClassName(proto, "parseChannelMessages"); err != nil {
-			return err
-		}
-		*g.proto = proto.Keep()
-		if err := f.DefineDataProperty("prototype", proto, true, false, false); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// newParseGenerator is parseChannelMessages(channel, readData): a generator suspended at its start.
-func (m *cpMod) newParseGenerator(proto js.Value, advanced float64, channel, readData js.Value) (js.Value, error) {
-	g, err := m.r.NewObjectWithPrototype(proto)
-	if err != nil {
-		return js.Value{}, err
+// parseInit makes parseChannelMessages(channel, readData)'s generator, suspended at its start.
+func (m *cpMod) parseInit(c js.FunctionCall, g js.Value) error {
+	if err := g.SetInternalField(pgChannel, c.Argument(0)); err != nil {
+		return err
 	}
-	if err := g.SetInternalFieldCount(pgFields); err != nil {
-		return js.Value{}, err
+	return g.SetInternalField(pgReadData, c.Argument(1))
+}
+
+// parseStep runs a format's parseChannelMessages body to its next yield, or its end. The body has
+// no try, so return and throw end it.
+func (m *cpMod) parseStep(g js.Value, mode goutil.GenMode, v js.Value, start bool, body func(*goutil.Run, js.Value, bool) (js.Value, bool)) (js.Value, bool, error) {
+	if mode != goutil.GenNext {
+		return goutil.GenComplete(m.r, mode, v)
 	}
-	for _, f := range []struct {
-		i int
-		v js.Value
-	}{{pgBrand, m.genBrand}, {pgChannel, channel}, {pgReadData, readData}} {
-		if err := g.SetInternalField(f.i, f.v); err != nil {
-			return js.Value{}, err
-		}
+	var done bool
+	out, err := m.run(m.fs, "parseChannelMessages", 62, 18, js.Value{}, js.Value{}, func(x *goutil.Run) js.Value {
+		var v js.Value
+		v, done = body(x, g, start)
+		return v
+	})
+	if err != nil || done {
+		return js.Value{}, true, err
 	}
-	g.SetInternalFieldNumber(pgAdvanced, advanced)
-	return g, g.SetInternalFieldNumber(pgState, genStart)
+	return out, false, nil
 }
 
 // toInt32 is ToInt32(f).
@@ -386,66 +326,13 @@ func toInt32(f float64) int32 {
 	return int32(uint32(int64(math.Mod(math.Trunc(f), 1<<32))))
 }
 
-func field(g js.Value, i int) js.Value {
-	v, _ := g.GetInternalField(i)
-	return v
-}
-
-func intField(g js.Value, i int) int {
-	f, _ := g.GetInternalFieldNumber(i)
-	return int(f)
-}
-
-// genRequest is %GeneratorPrototype%'s next, return or throw on g with v.
-func (m *cpMod) genRequest(g js.Value, kind int, name string, v js.Value) (js.Value, error) {
-	r := m.r
-	if !g.IsObject() || g.InternalFieldCount() != pgFields || !field(g, pgBrand).StrictEquals(m.genBrand) {
-		return js.Value{}, r.ThrowTypeError("Method [Generator].prototype.%s called on incompatible receiver %s", name, r.NoSideEffectsToString(g))
-	}
-	state := intField(g, pgState)
-	if state == genRunning {
-		return js.Value{}, r.ThrowTypeError("Generator is already running")
-	}
-	switch kind {
-	case reqReturn:
-		g.SetInternalFieldNumber(pgState, genDone)
-		return r.NewIterResult(v, true)
-	case reqThrow:
-		g.SetInternalFieldNumber(pgState, genDone)
-		return js.Value{}, r.Throw(v)
-	}
-	if state == genDone {
-		return r.NewIterResult(js.Value{}, true)
-	}
-	g.SetInternalFieldNumber(pgState, genRunning)
-	step := m.jsonStep
-	if intField(g, pgAdvanced) == 1 {
-		step = m.advancedStep
-	}
-	var done bool
-	out, err := m.run(m.fs, "parseChannelMessages", 62, 18, js.Value{}, js.Value{}, func(x *goutil.Run) js.Value {
-		var v js.Value
-		v, done = step(x, g, state == genStart)
-		return v
-	})
-	if err != nil || done {
-		g.SetInternalFieldNumber(pgState, genDone)
-		if err != nil {
-			return js.Value{}, err
-		}
-		return r.NewIterResult(js.Value{}, true)
-	}
-	g.SetInternalFieldNumber(pgState, genSuspended)
-	return r.NewIterResult(out, false)
-}
-
 // jsonStep runs json.parseChannelMessages from its start or its yield to the next yield: the value
 // yielded, or done at its end.
 func (m *cpMod) jsonStep(x *goutil.Run, g js.Value, start bool) (js.Value, bool) {
-	channel := field(g, pgChannel)
+	channel := goutil.GenField(g, pgChannel)
 	var i int
 	if start {
-		readData := field(g, pgReadData)
+		readData := goutil.GenField(g, pgReadData)
 		if goutil.IsNumber(x.Get(143, 18, readData, "length"), 0) || x.Err != nil {
 			return js.Value{}, true
 		}
@@ -484,17 +371,17 @@ func (m *cpMod) jsonStep(x *goutil.Run, g js.Value, start bool) (js.Value, bool)
 		x.Fail(g.SetInternalField(pgIncomplete, incomplete))
 		x.Fail(g.SetInternalField(pgN, n))
 	} else {
-		i = intField(g, pgI) + 1
+		i = goutil.GenInt(g, pgI) + 1
 	}
 	if x.Err != nil {
 		return js.Value{}, true
 	}
-	if x.Lt(156, 25, x.Number(float64(i)), field(g, pgN)) {
+	if x.Lt(156, 25, x.Number(float64(i)), goutil.GenField(g, pgN)) {
 		g.SetInternalFieldNumber(pgI, float64(i))
-		v := x.Prim(157, 15, m.jsonParse, x.GetK(157, 31, field(g, pgChunks), x.Number(float64(i))))
+		v := x.Prim(157, 15, m.jsonParse, x.GetK(157, 31, goutil.GenField(g, pgChunks), x.Number(float64(i))))
 		return v, x.Err != nil
 	}
-	x.SetK(158, 28, channel, m.kJSONBuffer, field(g, pgIncomplete))
+	x.SetK(158, 28, channel, m.kJSONBuffer, goutil.GenField(g, pgIncomplete))
 	m.jsonBuffering(x, channel)
 	return js.Value{}, true
 }
@@ -507,10 +394,10 @@ func (m *cpMod) jsonBuffering(x *goutil.Run, channel js.Value) {
 
 // advancedStep runs advanced.parseChannelMessages from its start or its yield to the next yield.
 func (m *cpMod) advancedStep(x *goutil.Run, g js.Value, start bool) (js.Value, bool) {
-	channel := field(g, pgChannel)
+	channel := goutil.GenField(g, pgChannel)
 	var head js.Value
 	if start {
-		readData := field(g, pgReadData)
+		readData := goutil.GenField(g, pgReadData)
 		if goutil.IsNumber(x.Get(62, 18, readData, "length"), 0) || x.Err != nil {
 			return js.Value{}, true
 		}
@@ -527,7 +414,7 @@ func (m *cpMod) advancedStep(x *goutil.Run, g js.Value, start bool) (js.Value, b
 		x.SetK(70, 33, channel, m.kMessageBufferSize, x.Add(70, 33, size, x.Get(70, 45, readData, "length")))
 		head = x.GetK(73, 52, x.GetK(73, 36, channel, m.kMessageBuffer), x.Number(0))
 	} else {
-		head = field(g, pgChunks)
+		head = goutil.GenField(g, pgChunks)
 	}
 	for x.Err == nil && x.Ge(74, 37, x.Get(74, 30, head, "length"), x.Number(4)) {
 		var b [4]int32
