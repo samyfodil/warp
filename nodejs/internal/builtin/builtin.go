@@ -130,16 +130,14 @@ type state struct {
 	bindings    map[string]js.Value
 	private     map[string]js.Value // node's private symbols, by name
 	primordials js.Value
-	require     js.Value // realm.js's requireBuiltin
-	binding     js.Value // realm.js's internalBinding
-	realm       js.Value // realm.js, compiled, until it has run
-	getLinked   js.Value
-	getInternal js.Value
+	require     js.Value // the internal loaders the builtins binding's setInternalLoaders was given
+	binding     js.Value
+	loader      *realm // the Runtime's realm, once its loaders are made
+	started     bool   // the realm has started
 }
 
-// get is r's builtin loader, made on first use: node's primordials, then node's
-// internal/bootstrap/realm.js, which hands back its BuiltinModule loader through the builtins
-// binding's setInternalLoaders.
+// get is r's builtin loader, made on first use: node's primordials, then the Runtime's realm
+// (internal/bootstrap/realm), whose loaders BuiltinModule and requireBuiltin load the builtin modules.
 func get(r *js.Runtime) (_ *state, err error) {
 	if s, ok := r.Data(stateKey{}).(*state); ok {
 		return s, nil
@@ -173,25 +171,8 @@ func get(r *js.Runtime) (_ *state, err error) {
 		return nil, err
 	}
 	s.primordials = prim
-	getInternal, err := r.NewFunction("getInternalBinding", func(call js.FunctionCall) (js.Value, error) {
-		return internalBinding(r, s, call.Argument(0).String())
-	})
-	if err != nil {
-		return nil, err
-	}
-	getLinked, err := r.NewFunction("getLinkedBinding", func(call js.FunctionCall) (js.Value, error) {
-		return js.Value{}, errors.Throw(r.NewError("Error", "No such binding: "+call.Argument(0).String()))
-	})
-	if err != nil {
-		return nil, err
-	}
-	if s.realm, err = r.CompileFunction(js.Value{}, source("internal/bootstrap/realm"), builtinOrigin("internal/bootstrap/realm"),
-		[]string{"process", "getLinkedBinding", "getInternalBinding", "primordials"}, nil); err != nil {
-		return nil, err
-	}
-	s.getLinked, s.getInternal = getLinked, getInternal
-	// Making the process object runs realm.js on it (BootstrapRealm), where node's CreateProcessObject
-	// is followed by it; a process object made already gets it now.
+	// Making the process object runs the realm over it (BootstrapRealm), where node's
+	// CreateProcessObject is followed by realm.js; a process object made already gets it now.
 	proc, err := processObject(r)
 	if err != nil {
 		return nil, err
@@ -199,26 +180,33 @@ func get(r *js.Runtime) (_ *state, err error) {
 	if err := s.runRealm(r, proc); err != nil {
 		return nil, err
 	}
-	if !s.require.IsFunction() {
-		return nil, stderrors.New("internal/bootstrap/realm did not set the internal loaders")
+	if s.loader == nil {
+		return nil, stderrors.New("internal/bootstrap/realm did not make the internal loaders")
 	}
 	return s, nil
 }
 
-// runRealm runs realm.js over proc, once.
+// runRealm runs the Runtime's realm over proc, once.
 func (s *state) runRealm(r *js.Runtime, proc js.Value) error {
-	realm := s.realm
-	if !realm.IsFunction() {
+	if s.started {
 		return nil
 	}
-	s.realm = js.Value{}
-	_, err := r.Call(realm, js.Value{}, proc, s.getLinked, s.getInternal, s.primordials)
+	s.started = true
+	_, err := bootstrapRealm(r, s, js.Value{}, proc, js.Value{}, js.Value{}, s.primordials)
 	return err
 }
 
-// BootstrapRealm runs node's internal/bootstrap/realm.js over the process object being made, which
-// gives it moduleLoadList, binding and _linkedBinding after what node's CreateProcessObject made.
-// The process module calls it; it does nothing once realm.js has run.
+// loaders is the Runtime's realm, an error while it is not made.
+func (s *state) loaders() (*realm, error) {
+	if s.loader == nil {
+		return nil, stderrors.New("internal/bootstrap/realm has not made the internal loaders")
+	}
+	return s.loader, nil
+}
+
+// BootstrapRealm runs internal/bootstrap/realm over the process object being made, which gives it
+// moduleLoadList, binding and _linkedBinding after what node's CreateProcessObject made. The process
+// module calls it; it does nothing once the realm has run.
 func BootstrapRealm(r *js.Runtime, proc js.Value) error {
 	if s, ok := r.Data(stateKey{}).(*state); ok {
 		return s.runRealm(r, proc)
@@ -237,7 +225,8 @@ func processObject(r *js.Runtime) (js.Value, error) {
 	return require.Require(r, "process")
 }
 
-// internalBinding is binding name, made once, under Unscoped: the state keeps it.
+// internalBinding is node's GetInternalBinding: binding name, made once, under Unscoped: the state
+// keeps it.
 func internalBinding(r *js.Runtime, s *state, name string) (js.Value, error) {
 	if v, ok := s.bindings[name]; ok {
 		return v, nil
@@ -247,7 +236,7 @@ func internalBinding(r *js.Runtime, s *state, name string) (js.Value, error) {
 	ext := extenders[name]
 	mu.RUnlock()
 	if !ok {
-		return js.Value{}, errors.Throw(r.NewError("Error", "No such binding: "+name))
+		return js.Value{}, errors.Throw(errors.NewNativeError(r, "Error", "ERR_INVALID_MODULE", "No such binding: "+name))
 	}
 	var v js.Value
 	err := r.Unscoped(func() (err error) {
@@ -274,6 +263,9 @@ func source(id string) string {
 
 // Exists is BuiltinModule.exists(id): whether id is one of builtinIDs.
 func Exists(id string) bool {
+	if id == realmID {
+		return true
+	}
 	mu.RLock()
 	_, ok := sources[id]
 	if !ok {
@@ -294,11 +286,12 @@ func Exists(id string) bool {
 	return false
 }
 
-// builtinIDs are the ids of the builtin modules: node's lib files registered here, and the core
-// modules written in Go.
+// builtinIDs are the ids of the builtin modules: node's lib files registered here, the internal
+// modules and the core modules written in Go, and the realm's own.
 func builtinIDs() []string {
 	mu.RLock()
-	ids := make([]string, 0, len(sources))
+	ids := make([]string, 0, len(sources)+len(internals)+1)
+	ids = append(ids, realmID)
 	for id := range sources {
 		ids = append(ids, id)
 	}
@@ -306,13 +299,13 @@ func builtinIDs() []string {
 		ids = append(ids, id)
 	}
 	for _, name := range require.CoreModuleNames() {
-		if _, ok := sources[name]; !ok && !strings.HasPrefix(name, "node:") {
+		if !strings.HasPrefix(name, "node:") {
 			ids = append(ids, name)
 		}
 	}
 	mu.RUnlock()
 	sort.Strings(ids)
-	return ids
+	return slices.Compact(ids)
 }
 
 // builtinParams are a builtin module's parameters.
@@ -353,25 +346,37 @@ func builtinOrigin(id string) js.ScriptOrigin {
 	return js.ScriptOrigin{Name: "node:" + id, EagerCompile: inSnapshot[id]}
 }
 
-// compileFunction is BuiltinLoader::LookupAndCompile: the function that runs builtin module id,
-// taking (exports, require, module, process, internalBinding, primordials). A core module written
-// in Go is the one require gives, so it has one instance whichever loader asks.
-func compileFunction(r *js.Runtime, id string) (js.Value, error) {
+// lookupBuiltin is how builtin module id runs: the source of one of node's lib files, the load of an
+// internal module written in Go, or a core module written in Go (core).
+func lookupBuiltin(id string) (src string, load func(*js.Runtime, js.Value) error, core bool) {
 	mu.RLock()
-	src, ok := sources[id]
+	src = sources[id]
+	load = internals[id]
 	mu.RUnlock()
-	if ok {
+	if src != "" || load != nil {
+		return src, load, false
+	}
+	return "", nil, require.IsCoreModule(id)
+}
+
+// compileFunction is BuiltinLoader::LookupAndCompile: the function that runs builtin module id,
+// taking (exports, require, module, process, internalBinding, primordials), or the realm's function
+// of (process, getLinkedBinding, getInternalBinding, primordials). A core module written in Go is the
+// one require gives, so it has one instance whichever loader asks.
+func compileFunction(r *js.Runtime, id string) (js.Value, error) {
+	if id == realmID {
+		return newRealmFunction(r)
+	}
+	src, load, core := lookupBuiltin(id)
+	if src != "" {
 		return r.CompileFunction(js.Value{}, src, builtinOrigin(id), builtinParams, nil)
 	}
-	mu.RLock()
-	load, internal := internals[id]
-	mu.RUnlock()
-	if internal {
+	if load != nil {
 		return r.NewFunction(id, func(call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, load(r, call.Argument(2))
 		})
 	}
-	if !require.IsCoreModule(id) {
+	if !core {
 		return js.Value{}, errors.Throw(errors.NewNativeError(r, "Error", "ERR_UNKNOWN_BUILTIN_MODULE", "No such built-in module: "+id))
 	}
 	return r.NewFunction(id, func(call js.FunctionCall) (js.Value, error) {
@@ -439,6 +444,9 @@ func Binding(r *js.Runtime, name string) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	if s.loader != nil {
+		return s.loader.nativeBinding(name)
+	}
 	return internalBinding(r, s, name)
 }
 
@@ -453,38 +461,45 @@ func Primordials(r *js.Runtime) (js.Value, error) {
 
 // RequireBuiltin is the realm's requireBuiltin: the require each module of node's lib is given.
 func RequireBuiltin(r *js.Runtime) (js.Value, error) {
-	s, err := get(r)
+	m, err := loaders(r)
 	if err != nil {
 		return js.Value{}, err
 	}
-	return s.require, nil
+	return m.requireFn, nil
+}
+
+// loaders is r's realm.
+func loaders(r *js.Runtime) (*realm, error) {
+	s, err := get(r)
+	if err != nil {
+		return nil, err
+	}
+	return s.loaders()
 }
 
 // Require returns the exports of the builtin module id, loading it on first use: node's
 // requireBuiltin. It returns what the module threw, as require.Require does.
 func Require(r *js.Runtime, id string) (js.Value, error) {
-	s, err := get(r)
+	m, err := loaders(r)
 	if err != nil {
 		return js.Value{}, err
 	}
-	n, err := r.ToValue(strings.TrimPrefix(id, "node:"))
-	if err != nil {
-		return js.Value{}, err
-	}
-	return r.Call(s.require, js.Value{}, n)
+	return m.require(m.l.Key(strings.TrimPrefix(id, "node:")))
 }
 
 // DefineLazyProperties is node's DefineLazyProperties (internalBinding('util')): on target, a lazy
 // data property per key (V8's SetLazyDataProperty) whose value, on first read, is the builtin
 // module id's exports[key].
 func DefineLazyProperties(r *js.Runtime, target, id js.Value, keys []js.Value, enumerable bool) error {
-	s, err := get(r)
+	m, err := loaders(r)
 	if err != nil {
 		return err
 	}
+	id = id.Keep() // the getters read it after the caller's call returned
 	for _, key := range keys {
+		key := key.Keep()
 		err := target.SetLazyDataProperty(key, func() (js.Value, error) {
-			mod, err := r.Call(s.require, js.Value{}, id)
+			mod, err := m.require(id)
 			if err != nil {
 				return js.Value{}, err
 			}

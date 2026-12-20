@@ -755,6 +755,20 @@ of Next and the plain server on .12, 3 rounds)
   process.binding('natives') threw: util() is util.types' sixteen legacy type checkers, natives() the
   builtins binding's sources with its configs. The binding's natives and builtinIds are native data
   properties, fresh on every read, as node's are. Fixture processbinding.
+  (al) internal/bootstrap/realm (12-20), the builtin loader itself: process.moduleLoadList, binding
+  and _linkedBinding, internalBinding, BuiltinModule (its SafeMap of modules, the SafeSets of the ids
+  users may require, the static and prototype methods, the ESM facade) and requireBuiltin, in node's
+  frames; its state lives in the realm's objects as node's does. The Runtime's realm makes its
+  bindings and runs its modules in Go: builtin.Require and Binding call it directly (no call into a
+  JS requireBuiltin), a module written in Go runs with no function made for it, a binding made from
+  Go is recorded in moduleLoadList as lib code's internalBinding records it, and a loaded module's
+  exports come back with no frame entered. compileFunction('internal/bootstrap/realm') gives the
+  realm's function, which runs a realm over the process and bindings it is called with, as node's
+  does. With it: internal/test/binding, which warp lacked; GetInternalBinding's and
+  GetLinkedBinding's ERR_INVALID_MODULE errors; builtinIds without the ids it listed twice (an
+  internal module also registered as a core module); DefineLazyProperties keeps the id and keys its
+  getters read after the caller returned. Fixture realm (node-recorded with --expose-internals): the
+  process's loaders, and a realm compileFunction made run over a process and bindings of the test's.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,
