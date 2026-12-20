@@ -1,0 +1,34 @@
+keys _stack,Domain,createDomain,create,active
+before {"value":null,"writable":true,"enumerable":true,"configurable":true}
+after function function true true null
+usingDomains true
+proto members,_errorHandler,enter,exit,add,remove,run,intercept,bind
+names createDomain true 0
+instance true null true _events,_eventsCount,_maxListeners,members
+listeners 1 1
+entered true true 1
+inner true 2
+back true 1
+exited undefined undefined 0
+capture ERR_DOMAIN_CANNOT_SET_UNCAUGHT_EXCEPTION_CAPTURE true true
+capture frame     at process.setUncaughtExceptionCaptureCallback (node:domain:134:15)
+require frame     at node:domain:130:28
+plain ee null domain
+added true 1
+removed null 0
+timer domain true
+timer error from timer true true true
+emitter domain true
+emitter error unheard true false true
+unhandled ERR_UNHANDLED_ERROR Unhandled error.     at EventEmitter.emit (node:domain:494:17)
+intercept fn runIntercepted 0
+intercept args 1 2 true
+intercepted first arg true false true
+bind fn runBound true false
+bound call 7 K true
+bound error in bound true true
+tick domain true
+promise domain true
+nested error in promise true 0
+first listener domainUncaughtExceptionClear
+done

@@ -25,6 +25,7 @@ import (
 	_ "github.com/samyfodil/warp/nodejs/assert"
 	_ "github.com/samyfodil/warp/nodejs/blob"
 	_ "github.com/samyfodil/warp/nodejs/child_process"
+	_ "github.com/samyfodil/warp/nodejs/domain"
 	_ "github.com/samyfodil/warp/nodejs/encoding"
 	_ "github.com/samyfodil/warp/nodejs/events"
 	_ "github.com/samyfodil/warp/nodejs/eventtarget"
