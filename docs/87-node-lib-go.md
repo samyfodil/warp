@@ -751,6 +751,10 @@ of Next and the plain server on .12, 3 rounds)
   (node-recorded with --expose-internals): the exports, and the steps run again in a running process
   (setupUserModules' assertion, the main entry, a 'warning' listener per run, navigator, the worker's
   and the ShadowRealm's assertions).
+  (ak) internal/legacy/processbinding (12-20), which warp lacked, so process.binding('util') and
+  process.binding('natives') threw: util() is util.types' sixteen legacy type checkers, natives() the
+  builtins binding's sources with its configs. The binding's natives and builtinIds are native data
+  properties, fresh on every read, as node's are. Fixture processbinding.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,

@@ -317,27 +317,32 @@ func init() {
 		})
 	})
 	// internalBinding('builtins') (src/node_builtins.cc): the builtin ids, each one's function, and
-	// where realm.js hands back its loaders.
+	// where realm.js hands back its loaders. natives (the sources, of the lib files warp still runs
+	// as JS) and builtinIds are native data properties, a fresh object or array on every read.
 	RegisterBinding("builtins", func(r *js.Runtime) (js.Value, error) {
 		o, err := r.NewObject()
 		if err != nil {
 			return js.Value{}, err
 		}
-		natives, err := r.NewObject()
+		err = o.SetNativeDataProperty("natives", func() (js.Value, error) {
+			natives, err := r.NewObject()
+			if err != nil {
+				return js.Value{}, err
+			}
+			for _, id := range builtinIDs() {
+				if src := source(id); src != "" {
+					if err := natives.Set(id, src); err != nil {
+						return js.Value{}, err
+					}
+				}
+			}
+			return natives, nil
+		}, nil, true)
 		if err != nil {
 			return js.Value{}, err
 		}
-		for _, id := range builtinIDs() {
-			if src := source(id); src != "" {
-				if err := natives.Set(id, src); err != nil {
-					return js.Value{}, err
-				}
-			}
-		}
-		if err := o.Set("natives", natives); err != nil {
-			return js.Value{}, err
-		}
-		if err := o.Set("builtinIds", builtinIDs()); err != nil {
+		err = o.SetNativeDataProperty("builtinIds", func() (js.Value, error) { return r.ToValue(builtinIDs()) }, nil, true)
+		if err != nil {
 			return js.Value{}, err
 		}
 		fns := map[string]js.Func{
