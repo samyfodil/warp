@@ -19,13 +19,17 @@ const t = setTimeout(() => order.push("cleared"), 200);
 setTimeout(() => clearTimeout(t), 50);
 const r = setTimeout(() => order.push("refreshed"), 90);
 // The nested block is due 240ms after the refresh, so it runs after the refreshed timer however late
-// a busy machine runs the refresh.
-const nested = () => { setTimeout(() => order.push("nested-timeout"), 0); setImmediate(() => order.push("nested-immediate")); process.nextTick(() => order.push("nested-tick")); };
+// a busy machine runs the refresh; the unref'd timer and the one keeping the loop alive past it are due
+// after the nested block, so they run after its timer and immediate however late it runs.
+const nested = () => {
+  setTimeout(() => order.push("nested-timeout"), 0); setImmediate(() => order.push("nested-immediate")); process.nextTick(() => order.push("nested-tick"));
+  const un = setTimeout(() => order.push("unref'd should still run while loop alive"), 100); un.unref();
+  setTimeout(() => { process.exitCode = 3; }, 150);
+};
 setTimeout(() => { r.refresh(); setTimeout(nested, 240); }, 60);
 let n = 0;
 const ivs = [];
 const iv = setInterval(() => { ivs.push("iv" + n); if (++n == 3) clearInterval(iv); }, 45);
-const un = setTimeout(() => order.push("unref'd should still run while loop alive"), 400); un.unref();
 
 let errs = [];
 process.on("uncaughtException", (e, origin) => { errs.push(e.message + "@" + origin); });
@@ -36,7 +40,6 @@ Promise.resolve().then(() => { throw new Error("from-promise-then"); }).catch(e 
 setTimeout(() => { Promise.reject(new Error("unhandled-rejection")); }, 240);
 process.on("unhandledRejection", (e) => errs.push("unhandled " + e.message));
 process.on("exit", (code) => { log("exit " + code); process.exitCode = 0; console.log(out.join("\n")); console.log(order.join()); console.log(ivs.join()); console.log(errs.join("\n")); });
-setTimeout(() => { process.exitCode = 3; }, 450);
 const { EventEmitter } = require("events");
 const ee = new EventEmitter();
 ee.on("x", () => log("ee1"));
