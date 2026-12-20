@@ -788,6 +788,17 @@ of Next and the plain server on .12, 3 rounds)
   internal/test_runner/*, internal/main/*, internal/repl/*, internal/debugger/*, internal/inspector/*,
   internal/process/promises and others), the deps (acorn, undici, minimatch, amaro, the v8 tools),
   and the public modules below; warp alone has internal/fetch and internal/net/{server,socket}.
+  (an) internal/modules/esm/worker (12-20), the hooks thread module.register starts:
+  setupModuleWorker, its process.exit that wakes the main thread first, initializeHooks' outcome
+  posted, handleMessage (a hook's answer or its error serialized, a primitive thrown as itself, a
+  source's ArrayBuffer transferred unless marked untransferable, a failed post answered with its
+  error), the polling of the port between messages, beforeExit's never-settle answers, and
+  errorHandler; an async function in Go (modules/asyncfn.go), so a hook's error shows `async
+  handleMessage` as node's does. No fixture had run module.register end to end: register_worker,
+  register_never and register_uncaught do, and passed on node's JS before the port. Node takes a
+  request either as the port's message event or by polling it, whichever comes first, so the
+  fixtures cut a stack at handleMessage. Left of node's lib in JS: internal/per_context/primordials,
+  and crypto's internal/crypto/util, keys, x509 and hashnames.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea, and the
   legacy stream aliases _stream_duplex, _stream_passthrough, _stream_readable, _stream_transform,

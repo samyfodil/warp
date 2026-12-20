@@ -77,6 +77,14 @@ func TestESMLeaves(t *testing.T) {
 
 func TestCJSLoader(t *testing.T) { nodetest.CheckProcess(t, "testdata/cjs_loader.js", false) }
 
+// The hooks thread module.register starts (esm/worker): its answers, a never-settled hook, and a
+// hook's uncaught exception.
+func TestRegisterWorker(t *testing.T) {
+	for _, f := range []string{"register_worker", "register_never", "register_uncaught"} {
+		t.Run(f, func(t *testing.T) { nodetest.CheckProcess(t, "testdata/"+f+".js", false) })
+	}
+}
+
 // Module.runMain (run_main's executeUserEntryPoint) on CommonJS and ES module entry points.
 //
 // Ablate: AwaitAt the callback at 98:6 in runmain.go (the ES module entries' async frame fails).
