@@ -303,6 +303,8 @@ type eventSites struct {
 	maxValidate, maxIsTarget, maxStore, maxStoreWarned, maxGetSet, maxCallSet, maxThrow js.FrameSite
 	// checkListener's validation, and _addListener calling it.
 	checkListener, addCheck js.FrameSite
+	// removeListener's 'removeListener' events: for a lone listener, and for one of a list.
+	removedOne, removedOfList js.FrameSite
 	// The methods that call checkListener, by name: addListener and prependListener through
 	// _addListener.
 	checkCallers map[string]js.FrameSite
@@ -323,6 +325,7 @@ func newEventSites(r *js.Runtime) eventSites {
 		maxGetSet: site("setMaxListeners", 316, 34), maxCallSet: site("setMaxListeners", 317, 18),
 		maxThrow:      site("setMaxListeners", 319, 17),
 		checkListener: site("checkListener", 264, 3), addCheck: site("_addListener", 540, 3),
+		removedOne: site("removeListener", 690, 18), removedOfList: site("removeListener", 715, 16),
 		checkCallers: map[string]js.FrameSite{
 			"addListener": site("addListener", 599, 10), "prependListener": site("prependListener", 613, 14),
 			"once": site("once", 641, 3), "prependOnceListener": site("prependOnceListener", 656, 7),
@@ -1027,7 +1030,7 @@ func (m *mod) removeListenerImpl(call js.FunctionCall) (js.Value, error) {
 			if !shown.ToBoolean() {
 				shown = listener
 			}
-			if _, err := m.call(this, "emit", m.k.removeListener.Value(), typ, shown); err != nil {
+			if err := m.emitRemoved(this, typ, shown, m.sites.removedOne); err != nil {
 				return js.Value{}, err
 			}
 		}
@@ -1083,11 +1086,24 @@ func (m *mod) removeListenerImpl(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if !rl.IsUndefined() {
-		if _, err := m.call(this, "emit", m.k.removeListener.Value(), typ, listener); err != nil {
+		if err := m.emitRemoved(this, typ, listener, m.sites.removedOfList); err != nil {
 			return js.Value{}, err
 		}
 	}
 	return this, nil
+}
+
+// emitRemoved is removeListener's this.emit('removeListener', type, listener) at site, in its
+// frame.
+func (m *mod) emitRemoved(this, typ, listener js.Value, site js.FrameSite) error {
+	var callee js.Value
+	if pm := m.byName["removeListener"]; pm != nil {
+		callee = pm.v
+	}
+	return m.r.InFrameOf(site, this, callee, func() error {
+		_, err := m.call(this, "emit", m.k.removeListener.Value(), typ, listener)
+		return err
+	})
 }
 
 // spliceOne is internal/util's: list[index] removed, the rest moved down, the length one less.

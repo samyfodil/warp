@@ -188,3 +188,22 @@ print('defaultMaxListeners', EventEmitter.defaultMaxListeners);
     }
   }
 }
+
+// 'removeListener' runs in removeListener's frame: for a lone listener and for one of a list, called
+// as removeListener and as off.
+{
+  const frames = () => new Error().stack.split('\n').filter((l) => l.includes('node:events')).map((l) => l.trim().slice(3)).join(' | ');
+  class Sub extends EventEmitter {}
+  const e = new Sub();
+  e.on('removeListener', (type) => print('removed', type, frames()));
+  const f = () => {};
+  const g = () => {};
+  e.on('one', f);
+  e.removeListener('one', f);
+  e.on('one', f);
+  e.off('one', f);
+  e.on('two', f);
+  e.on('two', g);
+  e.removeListener('two', g);
+  e.off('two', f);
+}
