@@ -220,8 +220,8 @@
   "--no-watch-preserve-output": true,
   "--watch-preserve-output": false,
   "--use-largepages": "off",
-  "--no-expose-internals": false,
-  "--expose-internals": true,
+  "--no-expose-internals": true,
+  "--expose-internals": false,
   "--no-experimental-webstorage": true,
   "--experimental-webstorage": false,
   "--inspect-port": {

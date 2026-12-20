@@ -64,6 +64,9 @@ for (const k of Reflect.ownKeys(Module._extensions)) print(' ext', desc(Module._
 print('null protos', Object.getPrototypeOf(Module._cache), Object.getPrototypeOf(Module._pathCache), Object.getPrototypeOf(Module._extensions));
 print('builtinModules', Object.isFrozen(Module.builtinModules), Module.builtinModules.includes('fs'), Module.builtinModules.includes('node:test'));
 print('isBuiltin', Module.isBuiltin('fs'), Module.isBuiltin('node:fs'), Module.isBuiltin('nope'), Module.registerHooks.name);
+// Without --expose-internals, node's internal modules are no builtins of the user's.
+print('internals', Module.builtinModules.some((id) => id.startsWith('internal/')), Module.isBuiltin('internal/util'),
+  (() => { try { require('internal/util'); return 'loaded'; } catch (e) { return e.code; } })());
 print('wrapper', JSON.stringify(Module.wrapper), Array.isArray(Module.wrapper), Module.wrap('X'));
 print('main', require.main === module, module.id, process.mainModule === module, module.loaded, module.parent, show(module.children));
 print('module keys', Reflect.ownKeys(module).map(String).join(','));
