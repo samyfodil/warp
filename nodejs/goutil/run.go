@@ -598,6 +598,11 @@ func (x *Run) Sub(line, col int, a, b js.Value) js.Value {
 	return x.Do(line, col, func() (js.Value, error) { return Sub(x.L.R, a, b) })
 }
 
+// Dec is --v's value.
+func (x *Run) Dec(line, col int, v js.Value) js.Value {
+	return x.Do(line, col, func() (js.Value, error) { return Dec(x.L.R, v) })
+}
+
 // Num is the number a numeric operator with a Number on its other side takes of v: a BigInt is the
 // TypeError of mixing the two.
 func (x *Run) Num(line, col int, v js.Value) float64 {

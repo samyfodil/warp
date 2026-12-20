@@ -1,26 +1,17 @@
-// Package builtin runs the core modules that are Node's own lib/*.js under node's own builtin
-// loader: lib/internal/bootstrap/realm.js, whose BuiltinModule runs each file once per Runtime,
-// wrapped as
+// Package builtin is node's builtin loader, lib/internal/bootstrap/realm.js, whose BuiltinModule
+// loads each builtin module once per Runtime, and the primordials node's lib takes
+// (lib/internal/per_context/primordials.js), all written in Go. The builtin ids are the internal
+// modules registered with RegisterInternal (node's "internal/..." modules) and the core modules
+// (buffer, events, fs, path, util, ...), which BuiltinModule loads through require.
+// internalBinding(name) is a Go binding registered with RegisterBinding: node's C++ bindings,
+// written in Go.
 //
-//	(function (exports, require, module, process, internalBinding, primordials) { ... })
-//
-// The builtin ids are the files registered here (node's "internal/..." modules and the public
-// modules ported this way) and the core modules written in Go (buffer, events, fs, path, util,
-// ...), which BuiltinModule loads through require. internalBinding(name) is a Go binding
-// registered with RegisterBinding: node's C++ bindings, written in Go.
-//
-// primordials is node's own lib/internal/per_context/primordials.js, run once per Runtime; the
-// sources are node v23.11.1's, unchanged where they can be and annotated where they are not.
-//
-// A package that ports a node module registers its sources (RegisterFS) and its bindings from its
-// init, and registers the public module with require.RegisterCoreModule through CoreModule.
+// A package that ports a node module registers its internal modules and bindings from its init,
+// and the public module with require.RegisterCoreModule through CoreModule.
 package builtin
 
 import (
-	"embed"
 	stderrors "errors"
-	"io/fs"
-	"path"
 	"slices"
 	"sort"
 	"strings"
@@ -33,20 +24,14 @@ import (
 	"github.com/samyfodil/warp/nodejs/require"
 )
 
-//go:embed lib
-var libFS embed.FS
-
 var (
 	mu        sync.RWMutex
-	sources   = map[string]string{}
 	bindings  = map[string]func(*js.Runtime) (js.Value, error){}
 	extenders = map[string][]func(*js.Runtime, js.Value) error{}
 	internals = map[string]func(*js.Runtime, js.Value) error{}
-	regErr    error // what RegisterFS could not read: an init cannot return it, so the first Runtime does
 )
 
 func init() {
-	RegisterFS(libFS, "lib")
 	CoreModule("timers", "timers")
 	CoreModule("timers/promises", "timers/promises")
 	CoreModule("async_hooks", "async_hooks")
@@ -57,39 +42,8 @@ func init() {
 	CoreModule("assert/strict", "assert/strict")
 }
 
-// Register adds the source of the module id (node's name for it: "stream",
-// "internal/streams/readable").
-func Register(id, src string) {
-	mu.Lock()
-	defer mu.Unlock()
-	sources[id] = src
-}
-
-// RegisterFS registers every .js file under root in fsys, named by its path below root without
-// the extension, as node names lib/<id>.js. A failure to read fsys is reported by the first
-// Runtime that loads a builtin module.
-func RegisterFS(fsys fs.FS, root string) {
-	err := fs.WalkDir(fsys, root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || path.Ext(p) != ".js" {
-			return err
-		}
-		b, err := fs.ReadFile(fsys, p)
-		if err != nil {
-			return err
-		}
-		Register(strings.TrimSuffix(strings.TrimPrefix(p, root+"/"), ".js"), string(b))
-		return nil
-	})
-	if err != nil {
-		mu.Lock()
-		regErr = stderrors.Join(regErr, err)
-		mu.Unlock()
-	}
-}
-
-// RegisterInternal registers the internal module id ("internal/querystring") as written in Go:
-// node's lib files require it, user code cannot. load fills the module object's exports, once per
-// Runtime.
+// RegisterInternal registers the internal module id ("internal/querystring"): node's lib requires
+// it, user code cannot. load fills the module object's exports, once per Runtime.
 func RegisterInternal(id string, load func(r *js.Runtime, module js.Value) error) {
 	mu.Lock()
 	defer mu.Unlock()
@@ -143,12 +97,6 @@ func get(r *js.Runtime) (_ *state, err error) {
 	if s, ok := r.Data(stateKey{}).(*state); ok {
 		return s, nil
 	}
-	mu.RLock()
-	err = regErr
-	mu.RUnlock()
-	if err != nil {
-		return nil, err
-	}
 	s := &state{bindings: map[string]js.Value{}}
 	r.SetData(stateKey{}, s)
 	if _, err := codeGenOf(r); err != nil {
@@ -163,15 +111,11 @@ func get(r *js.Runtime) (_ *state, err error) {
 	if err != nil {
 		return nil, err
 	}
-	install, err := r.CompileFunction(js.Value{}, source("internal/per_context/primordials"), builtinOrigin("internal/per_context/primordials"),
-		[]string{"exports", "primordials"}, nil)
-	if err != nil {
-		return nil, err
-	}
-	if _, err = r.Call(install, js.Value{}, js.Value{}, prim); err != nil {
-		return nil, err
-	}
+	// The classes primordials makes take their ReflectApply from it (goutil.ReflectApply).
 	s.primordials = prim
+	if err := makePrimordials(r, prim); err != nil {
+		return nil, err
+	}
 	// Making the process object runs the realm over it (BootstrapRealm), where node's
 	// CreateProcessObject is followed by realm.js; a process object made already gets it now.
 	proc, err := processObject(r)
@@ -295,22 +239,13 @@ func templateInstance(r *js.Runtime, v js.Value) error {
 	return v.SetPrototype(proto)
 }
 
-func source(id string) string {
-	mu.RLock()
-	defer mu.RUnlock()
-	return sources[id]
-}
-
 // Exists is BuiltinModule.exists(id): whether id is one of builtinIDs.
 func Exists(id string) bool {
 	if id == realmID {
 		return true
 	}
 	mu.RLock()
-	_, ok := sources[id]
-	if !ok {
-		_, ok = internals[id]
-	}
+	_, ok := internals[id]
 	mu.RUnlock()
 	if ok {
 		return true
@@ -326,15 +261,12 @@ func Exists(id string) bool {
 	return false
 }
 
-// builtinIDs are the ids of the builtin modules: node's lib files registered here, the internal
-// modules and the core modules written in Go, and the realm's own.
+// builtinIDs are the ids of the builtin modules: the internal modules, the core modules and the
+// realm's own.
 func builtinIDs() []string {
 	mu.RLock()
-	ids := make([]string, 0, len(sources)+len(internals)+1)
+	ids := make([]string, 0, len(internals)+1)
 	ids = append(ids, realmID)
-	for id := range sources {
-		ids = append(ids, id)
-	}
 	for id := range internals {
 		ids = append(ids, id)
 	}
@@ -348,16 +280,8 @@ func builtinIDs() []string {
 	return slices.Compact(ids)
 }
 
-// builtinParams are a builtin module's parameters.
-var builtinParams = []string{"exports", "require", "module", "process", "internalBinding", "primordials"}
-
-// inSnapshot are the builtin modules node 23 builds into its startup snapshot, the per-context
-// scripts and internalBinding('builtins').getCacheUsage().compiledInSnapshot. Its snapshot builder
-// compiles them with ScriptCompiler::kEagerCompile, so their functions keep no inferred name (the
-// loader's `Module._extensions['.js'] = function` shows as "Object..js"). The code cache of the rest
-// it makes compiling lazily, so theirs are what V8 infers in any script (esm/loader's
-// `onImport.tracePromise(async () => {...}, { __proto__: null, ... })` shows as
-// "onImport.tracePromise.__proto__").
+// inSnapshot are the builtin modules node 23 builds into its startup snapshot: the per-context
+// scripts and internalBinding('builtins').getCacheUsage().compiledInSnapshot.
 var inSnapshot = map[string]bool{
 	"internal/per_context/primordials": true, "internal/per_context/domexception": true, "internal/per_context/messageport": true,
 	"async_hooks": true, "buffer": true, "diagnostics_channel": true, "events": true, "fs": true, "internal/assert": true,
@@ -381,36 +305,27 @@ var inSnapshot = map[string]bool{
 	"internal/worker/js_transferable": true, "path": true, "querystring": true, "timers": true, "url": true, "util": true,
 }
 
-// builtinOrigin is the origin of builtin module id: compiled eagerly when node's snapshot holds it.
-func builtinOrigin(id string) js.ScriptOrigin {
-	return js.ScriptOrigin{Name: "node:" + id, EagerCompile: inSnapshot[id]}
-}
-
-// lookupBuiltin is how builtin module id runs: the source of one of node's lib files, the load of an
-// internal module written in Go, or a core module written in Go (core).
-func lookupBuiltin(id string) (src string, load func(*js.Runtime, js.Value) error, core bool) {
+// lookupBuiltin is how builtin module id runs: the load of an internal module, or a core module
+// (core).
+func lookupBuiltin(id string) (load func(*js.Runtime, js.Value) error, core bool) {
 	mu.RLock()
-	src = sources[id]
 	load = internals[id]
 	mu.RUnlock()
-	if src != "" || load != nil {
-		return src, load, false
+	if load != nil {
+		return load, false
 	}
-	return "", nil, require.IsCoreModule(id)
+	return nil, require.IsCoreModule(id)
 }
 
 // compileFunction is BuiltinLoader::LookupAndCompile: the function that runs builtin module id,
 // taking (exports, require, module, process, internalBinding, primordials), or the realm's function
-// of (process, getLinkedBinding, getInternalBinding, primordials). A core module written in Go is the
-// one require gives, so it has one instance whichever loader asks.
+// of (process, getLinkedBinding, getInternalBinding, primordials). A core module is the one require
+// gives, so it has one instance whichever loader asks.
 func compileFunction(r *js.Runtime, id string) (js.Value, error) {
 	if id == realmID {
 		return newRealmFunction(r)
 	}
-	src, load, core := lookupBuiltin(id)
-	if src != "" {
-		return r.CompileFunction(js.Value{}, src, builtinOrigin(id), builtinParams, nil)
-	}
+	load, core := lookupBuiltin(id)
 	if load != nil {
 		return r.NewFunction(id, func(call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, load(r, call.Argument(2))

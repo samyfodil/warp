@@ -122,6 +122,12 @@ func Class(r *js.Runtime, name string, length int, mk FuncMaker, init js.Func) (
 	return build(r, plain, name, length, f)
 }
 
+// ClassFrom is Class for an init function made already: one of a js.FunctionTemplate, whose data
+// keeps what the class's methods share, for a class made per call of the code that makes it.
+func ClassFrom(r *js.Runtime, name string, length int, init js.Value) (js.Value, error) {
+	return build(r, plain, name, length, init)
+}
+
 // ClassWithNewTarget is Class for an init that reads NewTarget, which costs the constructor an
 // argument per construction.
 func ClassWithNewTarget(r *js.Runtime, name string, length int, mk FuncMaker, init js.Func) (js.Value, error) {

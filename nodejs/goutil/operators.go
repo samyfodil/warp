@@ -45,6 +45,26 @@ func Sub(r *js.Runtime, a, b js.Value) (js.Value, error) {
 	return arith(r, a, b, func(x, y float64) float64 { return x - y }, (*big.Int).Sub)
 }
 
+// Dec is --v's value: v's numeric value less one, of its type.
+func Dec(r *js.Runtime, v js.Value) (js.Value, error) {
+	if v.IsNumber() {
+		f, _ := v.ToNumber()
+		return r.Number(f - 1), nil
+	}
+	n, err := r.ToNumeric(v)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if n.IsBigInt() {
+		return r.NewBigInt(new(big.Int).Sub(n.ToBigInt(), big.NewInt(1)))
+	}
+	f, err := n.ToNumber()
+	if err != nil {
+		return js.Value{}, err
+	}
+	return r.Number(f - 1), nil
+}
+
 // Mul is the * operator.
 func Mul(r *js.Runtime, a, b js.Value) (js.Value, error) {
 	if x, y, ok := numbers(a, b); ok {

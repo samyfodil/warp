@@ -1,0 +1,265 @@
+object true true
+keys 797
+keys 0 uncurryThis,applyBind,Proxy,globalThis,decodeURI,decodeURIComponent,encodeURI,encodeURIComponent,escape,eval,unescape,AtomicsLoad,AtomicsStore,AtomicsAdd,AtomicsSub,AtomicsAnd,AtomicsOr,AtomicsXor,AtomicsExchange,AtomicsCompareExchange
+keys 20 AtomicsIsLockFree,AtomicsWait,AtomicsWaitAsync,AtomicsNotify,AtomicsSymbolToStringTag,JSONParse,JSONStringify,JSONRawJSON,JSONIsRawJSON,JSONSymbolToStringTag,MathAbs,MathAcos,MathAcosh,MathAsin,MathAsinh,MathAtan,MathAtanh,MathAtan2,MathCeil,MathCbrt
+keys 40 MathExpm1,MathClz32,MathCos,MathCosh,MathExp,MathFloor,MathFround,MathHypot,MathHypotApply,MathImul,MathLog,MathLog1p,MathLog2,MathLog10,MathMax,MathMaxApply,MathMin,MathMinApply,MathPow,MathRandom
+keys 60 MathRound,MathSign,MathSin,MathSinh,MathSqrt,MathTan,MathTanh,MathTrunc,MathE,MathLN10,MathLN2,MathLOG10E,MathLOG2E,MathPI,MathSQRT1_2,MathSQRT2,MathSymbolToStringTag,ProxyLength,ProxyName,ProxyRevocable
+keys 80 ReflectDefineProperty,ReflectDeleteProperty,ReflectApply,ReflectConstruct,ReflectGet,ReflectGetOwnPropertyDescriptor,ReflectGetPrototypeOf,ReflectHas,ReflectIsExtensible,ReflectOwnKeys,ReflectPreventExtensions,ReflectSet,ReflectSetPrototypeOf,ReflectSymbolToStringTag,AggregateError,AggregateErrorLength,AggregateErrorName,AggregateErrorPrototype,AggregateErrorPrototypeConstructor,AggregateErrorPrototypeName
+keys 100 AggregateErrorPrototypeMessage,Array,ArrayLength,ArrayName,ArrayPrototype,ArrayIsArray,ArrayFrom,ArrayFromAsync,ArrayOf,ArrayOfApply,ArrayGetSymbolSpecies,ArrayPrototypeLength,ArrayPrototypeConstructor,ArrayPrototypeAt,ArrayPrototypeConcat,ArrayPrototypeCopyWithin,ArrayPrototypeFill,ArrayPrototypeFind,ArrayPrototypeFindIndex,ArrayPrototypeFindLast
+keys 120 ArrayPrototypeFindLastIndex,ArrayPrototypeLastIndexOf,ArrayPrototypePop,ArrayPrototypePush,ArrayPrototypePushApply,ArrayPrototypeReverse,ArrayPrototypeShift,ArrayPrototypeUnshift,ArrayPrototypeUnshiftApply,ArrayPrototypeSlice,ArrayPrototypeSort,ArrayPrototypeSplice,ArrayPrototypeIncludes,ArrayPrototypeIndexOf,ArrayPrototypeJoin,ArrayPrototypeKeys,ArrayPrototypeEntries,ArrayPrototypeValues,ArrayPrototypeForEach,ArrayPrototypeFilter
+keys 140 ArrayPrototypeFlat,ArrayPrototypeFlatMap,ArrayPrototypeMap,ArrayPrototypeEvery,ArrayPrototypeSome,ArrayPrototypeReduce,ArrayPrototypeReduceRight,ArrayPrototypeToReversed,ArrayPrototypeToSorted,ArrayPrototypeToSpliced,ArrayPrototypeWith,ArrayPrototypeToLocaleString,ArrayPrototypeToString,ArrayPrototypeSymbolIterator,ArrayPrototypeSymbolUnscopables,ArrayBuffer,ArrayBufferLength,ArrayBufferName,ArrayBufferPrototype,ArrayBufferIsView
+keys 160 ArrayBufferGetSymbolSpecies,ArrayBufferPrototypeConstructor,ArrayBufferPrototypeGetByteLength,ArrayBufferPrototypeSlice,ArrayBufferPrototypeGetMaxByteLength,ArrayBufferPrototypeGetResizable,ArrayBufferPrototypeResize,ArrayBufferPrototypeTransfer,ArrayBufferPrototypeTransferToFixedLength,ArrayBufferPrototypeGetDetached,ArrayBufferPrototypeSymbolToStringTag,BigInt,BigIntLength,BigIntName,BigIntPrototype,BigIntAsUintN,BigIntAsIntN,BigIntPrototypeConstructor,BigIntPrototypeToLocaleString,BigIntPrototypeToString
+keys 180 BigIntPrototypeValueOf,BigIntPrototypeSymbolToStringTag,BigInt64Array,BigInt64ArrayLength,BigInt64ArrayName,BigInt64ArrayPrototype,BigInt64ArrayBYTES_PER_ELEMENT,BigInt64ArrayPrototypeConstructor,BigInt64ArrayPrototypeBYTES_PER_ELEMENT,BigUint64Array,BigUint64ArrayLength,BigUint64ArrayName,BigUint64ArrayPrototype,BigUint64ArrayBYTES_PER_ELEMENT,BigUint64ArrayPrototypeConstructor,BigUint64ArrayPrototypeBYTES_PER_ELEMENT,Boolean,BooleanLength,BooleanName,BooleanPrototype
+keys 200 BooleanPrototypeConstructor,BooleanPrototypeToString,BooleanPrototypeValueOf,DataView,DataViewLength,DataViewName,DataViewPrototype,DataViewPrototypeConstructor,DataViewPrototypeGetBuffer,DataViewPrototypeGetByteLength,DataViewPrototypeGetByteOffset,DataViewPrototypeGetInt8,DataViewPrototypeSetInt8,DataViewPrototypeGetUint8,DataViewPrototypeSetUint8,DataViewPrototypeGetInt16,DataViewPrototypeSetInt16,DataViewPrototypeGetUint16,DataViewPrototypeSetUint16,DataViewPrototypeGetInt32
+keys 220 DataViewPrototypeSetInt32,DataViewPrototypeGetUint32,DataViewPrototypeSetUint32,DataViewPrototypeGetFloat32,DataViewPrototypeSetFloat32,DataViewPrototypeGetFloat64,DataViewPrototypeSetFloat64,DataViewPrototypeGetBigInt64,DataViewPrototypeSetBigInt64,DataViewPrototypeGetBigUint64,DataViewPrototypeSetBigUint64,DataViewPrototypeSymbolToStringTag,Date,DateLength,DateName,DatePrototype,DateNow,DateParse,DateUTC,DatePrototypeConstructor
+keys 240 DatePrototypeToString,DatePrototypeToDateString,DatePrototypeToTimeString,DatePrototypeToISOString,DatePrototypeToUTCString,DatePrototypeToGMTString,DatePrototypeGetDate,DatePrototypeSetDate,DatePrototypeGetDay,DatePrototypeGetFullYear,DatePrototypeSetFullYear,DatePrototypeGetHours,DatePrototypeSetHours,DatePrototypeGetMilliseconds,DatePrototypeSetMilliseconds,DatePrototypeGetMinutes,DatePrototypeSetMinutes,DatePrototypeGetMonth,DatePrototypeSetMonth,DatePrototypeGetSeconds
+keys 260 DatePrototypeSetSeconds,DatePrototypeGetTime,DatePrototypeSetTime,DatePrototypeGetTimezoneOffset,DatePrototypeGetUTCDate,DatePrototypeSetUTCDate,DatePrototypeGetUTCDay,DatePrototypeGetUTCFullYear,DatePrototypeSetUTCFullYear,DatePrototypeGetUTCHours,DatePrototypeSetUTCHours,DatePrototypeGetUTCMilliseconds,DatePrototypeSetUTCMilliseconds,DatePrototypeGetUTCMinutes,DatePrototypeSetUTCMinutes,DatePrototypeGetUTCMonth,DatePrototypeSetUTCMonth,DatePrototypeGetUTCSeconds,DatePrototypeSetUTCSeconds,DatePrototypeValueOf
+keys 280 DatePrototypeGetYear,DatePrototypeSetYear,DatePrototypeToJSON,DatePrototypeToLocaleString,DatePrototypeToLocaleDateString,DatePrototypeToLocaleTimeString,DatePrototypeSymbolToPrimitive,Error,ErrorLength,ErrorName,ErrorPrototype,ErrorCaptureStackTrace,ErrorPrototypeConstructor,ErrorPrototypeName,ErrorPrototypeMessage,ErrorPrototypeToString,EvalError,EvalErrorLength,EvalErrorName,EvalErrorPrototype
+keys 300 EvalErrorPrototypeConstructor,EvalErrorPrototypeName,EvalErrorPrototypeMessage,FinalizationRegistry,FinalizationRegistryLength,FinalizationRegistryName,FinalizationRegistryPrototype,FinalizationRegistryPrototypeConstructor,FinalizationRegistryPrototypeRegister,FinalizationRegistryPrototypeUnregister,FinalizationRegistryPrototypeSymbolToStringTag,Float32Array,Float32ArrayLength,Float32ArrayName,Float32ArrayPrototype,Float32ArrayBYTES_PER_ELEMENT,Float32ArrayPrototypeConstructor,Float32ArrayPrototypeBYTES_PER_ELEMENT,Float64Array,Float64ArrayLength
+keys 320 Float64ArrayName,Float64ArrayPrototype,Float64ArrayBYTES_PER_ELEMENT,Float64ArrayPrototypeConstructor,Float64ArrayPrototypeBYTES_PER_ELEMENT,Function,FunctionLength,FunctionName,FunctionPrototype,FunctionPrototypeLength,FunctionPrototypeName,FunctionPrototypeGetArguments,FunctionPrototypeSetArguments,FunctionPrototypeGetCaller,FunctionPrototypeSetCaller,FunctionPrototypeConstructor,FunctionPrototypeApply,FunctionPrototypeBind,FunctionPrototypeCall,FunctionPrototypeToString
+keys 340 FunctionPrototypeSymbolHasInstance,Int16Array,Int16ArrayLength,Int16ArrayName,Int16ArrayPrototype,Int16ArrayBYTES_PER_ELEMENT,Int16ArrayPrototypeConstructor,Int16ArrayPrototypeBYTES_PER_ELEMENT,Int32Array,Int32ArrayLength,Int32ArrayName,Int32ArrayPrototype,Int32ArrayBYTES_PER_ELEMENT,Int32ArrayPrototypeConstructor,Int32ArrayPrototypeBYTES_PER_ELEMENT,Int8Array,Int8ArrayLength,Int8ArrayName,Int8ArrayPrototype,Int8ArrayBYTES_PER_ELEMENT
+keys 360 Int8ArrayPrototypeConstructor,Int8ArrayPrototypeBYTES_PER_ELEMENT,Map,MapLength,MapName,MapPrototype,MapGroupBy,MapGetSymbolSpecies,MapPrototypeConstructor,MapPrototypeGet,MapPrototypeSet,MapPrototypeHas,MapPrototypeDelete,MapPrototypeClear,MapPrototypeEntries,MapPrototypeForEach,MapPrototypeKeys,MapPrototypeGetSize,MapPrototypeValues,MapPrototypeSymbolToStringTag
+keys 380 MapPrototypeSymbolIterator,Number,NumberLength,NumberName,NumberPrototype,NumberIsFinite,NumberIsInteger,NumberIsNaN,NumberIsSafeInteger,NumberParseFloat,NumberParseInt,NumberMAX_VALUE,NumberMIN_VALUE,NumberNaN,NumberNEGATIVE_INFINITY,NumberPOSITIVE_INFINITY,NumberMAX_SAFE_INTEGER,NumberMIN_SAFE_INTEGER,NumberEPSILON,NumberPrototypeConstructor
+keys 400 NumberPrototypeToExponential,NumberPrototypeToFixed,NumberPrototypeToPrecision,NumberPrototypeToString,NumberPrototypeValueOf,NumberPrototypeToLocaleString,Object,ObjectLength,ObjectName,ObjectPrototype,ObjectAssign,ObjectGetOwnPropertyDescriptor,ObjectGetOwnPropertyDescriptors,ObjectGetOwnPropertyNames,ObjectGetOwnPropertySymbols,ObjectHasOwn,ObjectIs,ObjectPreventExtensions,ObjectSeal,ObjectCreate
+keys 420 ObjectDefineProperties,ObjectDefineProperty,ObjectFreeze,ObjectGetPrototypeOf,ObjectSetPrototypeOf,ObjectIsExtensible,ObjectIsFrozen,ObjectIsSealed,ObjectKeys,ObjectEntries,ObjectFromEntries,ObjectValues,ObjectGroupBy,ObjectPrototypeConstructor,ObjectPrototype__defineGetter__,ObjectPrototype__defineSetter__,ObjectPrototypeHasOwnProperty,ObjectPrototype__lookupGetter__,ObjectPrototype__lookupSetter__,ObjectPrototypeIsPrototypeOf
+keys 440 ObjectPrototypePropertyIsEnumerable,ObjectPrototypeToString,ObjectPrototypeValueOf,ObjectPrototypeGet__proto__,ObjectPrototypeSet__proto__,ObjectPrototypeToLocaleString,RangeError,RangeErrorLength,RangeErrorName,RangeErrorPrototype,RangeErrorPrototypeConstructor,RangeErrorPrototypeName,RangeErrorPrototypeMessage,ReferenceError,ReferenceErrorLength,ReferenceErrorName,ReferenceErrorPrototype,ReferenceErrorPrototypeConstructor,ReferenceErrorPrototypeName,ReferenceErrorPrototypeMessage
+keys 460 RegExp,RegExpLength,RegExpName,RegExpPrototype,RegExpGetInput,RegExpSetInput,RegExpGet$_,RegExpSet$_,RegExpGetLastMatch,RegExpSetLastMatch,RegExpGet$&,RegExpSet$&,RegExpGetLastParen,RegExpSetLastParen,RegExpGet$+,RegExpSet$+,RegExpGetLeftContext,RegExpSetLeftContext,RegExpGet$`,RegExpSet$`
+keys 480 RegExpGetRightContext,RegExpSetRightContext,RegExpGet$',RegExpSet$',RegExpGet$1,RegExpSet$1,RegExpGet$2,RegExpSet$2,RegExpGet$3,RegExpSet$3,RegExpGet$4,RegExpSet$4,RegExpGet$5,RegExpSet$5,RegExpGet$6,RegExpSet$6,RegExpGet$7,RegExpSet$7,RegExpGet$8,RegExpSet$8
+keys 500 RegExpGet$9,RegExpSet$9,RegExpGetSymbolSpecies,RegExpPrototypeConstructor,RegExpPrototypeExec,RegExpPrototypeGetDotAll,RegExpPrototypeGetFlags,RegExpPrototypeGetGlobal,RegExpPrototypeGetHasIndices,RegExpPrototypeGetIgnoreCase,RegExpPrototypeGetMultiline,RegExpPrototypeGetSource,RegExpPrototypeGetSticky,RegExpPrototypeGetUnicode,RegExpPrototypeGetUnicodeSets,RegExpPrototypeCompile,RegExpPrototypeToString,RegExpPrototypeTest,RegExpPrototypeSymbolMatch,RegExpPrototypeSymbolMatchAll
+keys 520 RegExpPrototypeSymbolReplace,RegExpPrototypeSymbolSearch,RegExpPrototypeSymbolSplit,Set,SetLength,SetName,SetPrototype,SetGetSymbolSpecies,SetPrototypeConstructor,SetPrototypeHas,SetPrototypeAdd,SetPrototypeDelete,SetPrototypeClear,SetPrototypeEntries,SetPrototypeForEach,SetPrototypeGetSize,SetPrototypeValues,SetPrototypeKeys,SetPrototypeSymbolToStringTag,SetPrototypeSymbolIterator
+keys 540 String,StringLength,StringName,StringPrototype,StringFromCharCode,StringFromCharCodeApply,StringFromCodePoint,StringFromCodePointApply,StringRaw,StringPrototypeLength,StringPrototypeConstructor,StringPrototypeAnchor,StringPrototypeAt,StringPrototypeBig,StringPrototypeBlink,StringPrototypeBold,StringPrototypeCharAt,StringPrototypeCharCodeAt,StringPrototypeCodePointAt,StringPrototypeConcat
+keys 560 StringPrototypeConcatApply,StringPrototypeEndsWith,StringPrototypeFontcolor,StringPrototypeFontsize,StringPrototypeFixed,StringPrototypeIncludes,StringPrototypeIndexOf,StringPrototypeIsWellFormed,StringPrototypeItalics,StringPrototypeLastIndexOf,StringPrototypeLink,StringPrototypeLocaleCompare,StringPrototypeMatch,StringPrototypeMatchAll,StringPrototypeNormalize,StringPrototypePadEnd,StringPrototypePadStart,StringPrototypeRepeat,StringPrototypeReplace,StringPrototypeReplaceAll
+keys 580 StringPrototypeSearch,StringPrototypeSlice,StringPrototypeSmall,StringPrototypeSplit,StringPrototypeStrike,StringPrototypeSub,StringPrototypeSubstr,StringPrototypeSubstring,StringPrototypeSup,StringPrototypeStartsWith,StringPrototypeToString,StringPrototypeToWellFormed,StringPrototypeTrim,StringPrototypeTrimStart,StringPrototypeTrimLeft,StringPrototypeTrimEnd,StringPrototypeTrimRight,StringPrototypeToLocaleLowerCase,StringPrototypeToLocaleUpperCase,StringPrototypeToLowerCase
+keys 600 StringPrototypeToUpperCase,StringPrototypeValueOf,StringPrototypeSymbolIterator,Symbol,SymbolLength,SymbolName,SymbolPrototype,SymbolFor,SymbolKeyFor,SymbolAsyncIterator,SymbolHasInstance,SymbolIsConcatSpreadable,SymbolIterator,SymbolMatch,SymbolMatchAll,SymbolReplace,SymbolSearch,SymbolSpecies,SymbolSplit,SymbolToPrimitive
+keys 620 SymbolToStringTag,SymbolUnscopables,SymbolDispose,SymbolAsyncDispose,SymbolPrototypeConstructor,SymbolPrototypeToString,SymbolPrototypeValueOf,SymbolPrototypeGetDescription,SymbolPrototypeSymbolToStringTag,SymbolPrototypeSymbolToPrimitive,SyntaxError,SyntaxErrorLength,SyntaxErrorName,SyntaxErrorPrototype,SyntaxErrorPrototypeConstructor,SyntaxErrorPrototypeName,SyntaxErrorPrototypeMessage,TypeError,TypeErrorLength,TypeErrorName
+keys 640 TypeErrorPrototype,TypeErrorPrototypeConstructor,TypeErrorPrototypeName,TypeErrorPrototypeMessage,URIError,URIErrorLength,URIErrorName,URIErrorPrototype,URIErrorPrototypeConstructor,URIErrorPrototypeName,URIErrorPrototypeMessage,Uint16Array,Uint16ArrayLength,Uint16ArrayName,Uint16ArrayPrototype,Uint16ArrayBYTES_PER_ELEMENT,Uint16ArrayPrototypeConstructor,Uint16ArrayPrototypeBYTES_PER_ELEMENT,Uint32Array,Uint32ArrayLength
+keys 660 Uint32ArrayName,Uint32ArrayPrototype,Uint32ArrayBYTES_PER_ELEMENT,Uint32ArrayPrototypeConstructor,Uint32ArrayPrototypeBYTES_PER_ELEMENT,Uint8Array,Uint8ArrayLength,Uint8ArrayName,Uint8ArrayPrototype,Uint8ArrayBYTES_PER_ELEMENT,Uint8ArrayPrototypeConstructor,Uint8ArrayPrototypeBYTES_PER_ELEMENT,Uint8ClampedArray,Uint8ClampedArrayLength,Uint8ClampedArrayName,Uint8ClampedArrayPrototype,Uint8ClampedArrayBYTES_PER_ELEMENT,Uint8ClampedArrayPrototypeConstructor,Uint8ClampedArrayPrototypeBYTES_PER_ELEMENT,WeakMap
+keys 680 WeakMapLength,WeakMapName,WeakMapPrototype,WeakMapPrototypeConstructor,WeakMapPrototypeDelete,WeakMapPrototypeGet,WeakMapPrototypeSet,WeakMapPrototypeHas,WeakMapPrototypeSymbolToStringTag,WeakRef,WeakRefLength,WeakRefName,WeakRefPrototype,WeakRefPrototypeConstructor,WeakRefPrototypeDeref,WeakRefPrototypeSymbolToStringTag,WeakSet,WeakSetLength,WeakSetName,WeakSetPrototype
+keys 700 WeakSetPrototypeConstructor,WeakSetPrototypeDelete,WeakSetPrototypeHas,WeakSetPrototypeAdd,WeakSetPrototypeSymbolToStringTag,Promise,PromiseLength,PromiseName,PromisePrototype,PromiseAll,PromiseAllSettled,PromiseAny,PromiseRace,PromiseResolve,PromiseReject,PromiseWithResolvers,PromiseGetSymbolSpecies,PromisePrototypeConstructor,PromisePrototypeThen,PromisePrototypeCatch
+keys 720 PromisePrototypeFinally,PromisePrototypeSymbolToStringTag,TypedArray,TypedArrayLength,TypedArrayName,TypedArrayPrototype,TypedArrayOf,TypedArrayOfApply,TypedArrayFrom,TypedArrayGetSymbolSpecies,TypedArrayPrototypeConstructor,TypedArrayPrototypeGetBuffer,TypedArrayPrototypeGetByteLength,TypedArrayPrototypeGetByteOffset,TypedArrayPrototypeGetLength,TypedArrayPrototypeEntries,TypedArrayPrototypeKeys,TypedArrayPrototypeValues,TypedArrayPrototypeAt,TypedArrayPrototypeCopyWithin
+keys 740 TypedArrayPrototypeEvery,TypedArrayPrototypeFill,TypedArrayPrototypeFilter,TypedArrayPrototypeFind,TypedArrayPrototypeFindIndex,TypedArrayPrototypeFindLast,TypedArrayPrototypeFindLastIndex,TypedArrayPrototypeForEach,TypedArrayPrototypeIncludes,TypedArrayPrototypeIndexOf,TypedArrayPrototypeJoin,TypedArrayPrototypeLastIndexOf,TypedArrayPrototypeMap,TypedArrayPrototypeReverse,TypedArrayPrototypeReduce,TypedArrayPrototypeReduceRight,TypedArrayPrototypeSet,TypedArrayPrototypeSlice,TypedArrayPrototypeSome,TypedArrayPrototypeSort
+keys 760 TypedArrayPrototypeSubarray,TypedArrayPrototypeToReversed,TypedArrayPrototypeToSorted,TypedArrayPrototypeWith,TypedArrayPrototypeToLocaleString,TypedArrayPrototypeToString,TypedArrayPrototypeGetSymbolToStringTag,TypedArrayPrototypeSymbolIterator,ArrayIterator,ArrayIteratorPrototype,ArrayIteratorPrototypeNext,ArrayIteratorPrototypeSymbolToStringTag,StringIterator,StringIteratorPrototype,StringIteratorPrototypeNext,StringIteratorPrototypeSymbolToStringTag,IteratorPrototype,SafeArrayIterator,SafeStringIterator,makeSafe
+keys 780 SafeMap,SafeWeakMap,SafeSet,SafeWeakSet,SafeFinalizationRegistry,SafeWeakRef,SafePromisePrototypeFinally,AsyncIteratorPrototype,SafePromiseAll,SafePromiseAllReturnArrayLike,SafePromiseAllReturnVoid,SafePromiseAllSettled,SafePromiseAllSettledReturnVoid,SafePromiseAny,SafePromiseRace,hardenRegExp,SafeStringPrototypeSearch
+key uncurryThis fn "bound bind" 1 -e-
+key applyBind fn "bound bind" 1 -e-
+key Proxy fn "Proxy" 2 -e-
+key globalThis object Object -e-
+key decodeURI fn "decodeURI" 1 -e-
+key escape fn "escape" 1 -e-
+key eval fn "eval" 1 -e-
+key JSONParse fn "parse" 2 ---
+key JSONSymbolToStringTag string JSON ---
+key MathMax fn "max" 2 ---
+key MathMaxApply fn "bound apply" 1 ---
+key MathPI number 3.141592653589793 ---
+key ReflectApply fn "apply" 3 ---
+key ProxyRevocable fn "revocable" 2 ---
+key ProxyLength number 2 ---
+key Array fn "Array" 1 proto -e-
+key ArrayFrom fn "from" 1 ---
+key ArrayOf fn "of" 0 ---
+key ArrayOfApply fn "bound apply" 1 ---
+key ArrayLength number 1 ---
+key ArrayPrototype object Array ---
+key ArrayGetSymbolSpecies fn "bound call" 1 ---
+key ArrayPrototypePush fn "bound call" 1 ---
+key ArrayPrototypePushApply fn "bound apply" 2 ---
+key ArrayPrototypeUnshiftApply fn "bound apply" 2 ---
+key ArrayPrototypeLength number 0 ---
+key ArrayPrototypeSymbolIterator fn "bound call" 1 ---
+key ArrayPrototypeSymbolUnscopables object null ---
+key ObjectPrototypeGet__proto__ fn "bound call" 1 ---
+key ObjectPrototypeSet__proto__ fn "bound call" 1 ---
+key ObjectPrototype__defineGetter__ fn "bound call" 1 ---
+key FunctionPrototypeCall fn "bound call" 1 ---
+key FunctionPrototypeSymbolHasInstance fn "bound call" 1 ---
+key StringFromCharCodeApply fn "bound apply" 1 ---
+key StringPrototypeConcatApply fn "bound apply" 2 ---
+key MapPrototypeGetSize fn "bound call" 1 ---
+key RegExpPrototypeGetFlags fn "bound call" 1 ---
+key DatePrototypeSymbolToPrimitive fn "bound call" 1 ---
+key ErrorCaptureStackTrace fn "captureStackTrace" 2 ---
+key SymbolIterator symbol Symbol(Symbol.iterator) ---
+key Promise fn "Promise" 1 proto -e-
+key PromiseResolve fn "bound resolve" 1 ---
+key PromiseAll fn "bound all" 1 ---
+key PromiseWithResolvers fn "bound withResolvers" 0 ---
+key PromisePrototypeThen fn "bound call" 1 ---
+key PromiseGetSymbolSpecies fn "bound call" 1 ---
+key TypedArray fn "TypedArray" 0 proto -e-
+key TypedArrayFrom fn "bound call" 1 ---
+key TypedArrayOf fn "bound call" 1 ---
+key TypedArrayOfApply fn "bound apply" 2 ---
+key TypedArrayGetSymbolSpecies fn "bound call" 1 ---
+key TypedArrayPrototype object TypedArray ---
+key TypedArrayPrototypeGetLength fn "bound call" 1 ---
+key TypedArrayPrototypeGetSymbolToStringTag fn "bound call" 1 ---
+key ArrayIterator object Object -e-
+key ArrayIteratorPrototype object Iterator -e-
+key ArrayIteratorPrototypeNext fn "bound call" 1 ---
+key ArrayIteratorPrototypeSymbolToStringTag string Array Iterator ---
+key StringIterator object Object -e-
+key StringIteratorPrototypeNext fn "bound call" 1 ---
+key IteratorPrototype object Iterator -e-
+key SafeArrayIterator fn "SafeIterator" 1 proto -e-
+key SafeStringIterator fn "SafeIterator" 1 proto -e-
+key makeSafe fn "makeSafe" 2 -e-
+key SafeMap fn "SafeMap" 1 proto -e-
+key SafeWeakMap fn "SafeWeakMap" 1 proto -e-
+key SafeSet fn "SafeSet" 1 proto -e-
+key SafeWeakSet fn "SafeWeakSet" 1 proto -e-
+key SafeFinalizationRegistry fn "SafeFinalizationRegistry" 1 proto -e-
+key SafeWeakRef fn "SafeWeakRef" 1 proto -e-
+key SafePromisePrototypeFinally fn "" 2 -e-
+key AsyncIteratorPrototype object Object -e-
+key SafePromiseAll fn "" 2 -e-
+key SafePromiseAllReturnArrayLike fn "" 2 -e-
+key SafePromiseAllReturnVoid fn "" 2 -e-
+key SafePromiseAllSettled fn "" 2 -e-
+key SafePromiseAllSettledReturnVoid fn "" 2 -e-
+key SafePromiseAny fn "" 2 -e-
+key SafePromiseRace fn "" 2 -e-
+key hardenRegExp fn "hardenRegExp" 1 proto -e-
+key SafeStringPrototypeSearch fn "" 2 -e-
+same true true true true true true true true true prototype true true true true
+uncurryThis "1-2"
+applyBind 3
+ArrayPrototypePush [3, [0, 1, 2]]
+ArrayPrototypePushApply [3, [0, 3, 4]]
+ArrayOfApply [1, 2]
+MathMaxApply 5
+StringFromCharCodeApply "hi"
+ObjectPrototypeGet__proto__ true
+TypedArrayPrototypeGetLength 3
+TypedArrayOf [1, 2]
+TypedArrayOfApply [3, 4]
+PromiseResolve true
+PromiseAll unbound threw TypeError "Promise.all called on non-object"
+ArrayIteratorPrototypeNext Object {value: 7, done: false}
+MapPrototypeGetSize 1
+ArrayPrototypePush frozen threw TypeError "Cannot add property 0, object is not extensible"
+class SafeMap fn "SafeMap" 1 proto true true true true
+  static length,name,prototype,groupBy,Symbol(Symbol.species)
+  proto constructor fn "SafeMap" 1 proto ---; get fn "get" 1 ---; set fn "set" 2 ---; has fn "has" 1 ---; delete fn "delete" 1 ---; clear fn "clear" 0 ---; entries fn "" 0 proto ---; forEach fn "forEach" 1 ---; keys fn "" 0 proto ---; size accessor fn "get size" 0 undefined undefined ---; values fn "" 0 proto ---; Symbol(Symbol.toStringTag) string Map ---; Symbol(Symbol.iterator) fn "" 0 proto ---
+class SafeWeakMap fn "SafeWeakMap" 1 proto true true true true
+  static length,name,prototype
+  proto constructor fn "SafeWeakMap" 1 proto ---; delete fn "delete" 1 ---; get fn "get" 1 ---; set fn "set" 2 ---; has fn "has" 1 ---; Symbol(Symbol.toStringTag) string WeakMap ---
+class SafeSet fn "SafeSet" 1 proto true true true true
+  static length,name,prototype,Symbol(Symbol.species)
+  proto constructor fn "SafeSet" 1 proto ---; has fn "has" 1 ---; add fn "add" 1 ---; delete fn "delete" 1 ---; clear fn "clear" 0 ---; entries fn "" 0 proto ---; forEach fn "forEach" 1 ---; size accessor fn "get size" 0 undefined undefined ---; values fn "" 0 proto ---; keys fn "" 0 proto ---; Symbol(Symbol.toStringTag) string Set ---; Symbol(Symbol.iterator) fn "" 0 proto ---
+class SafeWeakSet fn "SafeWeakSet" 1 proto true true true true
+  static length,name,prototype
+  proto constructor fn "SafeWeakSet" 1 proto ---; delete fn "delete" 1 ---; has fn "has" 1 ---; add fn "add" 1 ---; Symbol(Symbol.toStringTag) string WeakSet ---
+class SafeFinalizationRegistry fn "SafeFinalizationRegistry" 1 proto true true true true
+  static length,name,prototype
+  proto constructor fn "SafeFinalizationRegistry" 1 proto ---; register fn "register" 2 ---; unregister fn "unregister" 1 ---; Symbol(Symbol.toStringTag) string FinalizationRegistry ---
+class SafeWeakRef fn "SafeWeakRef" 1 proto true true true true
+  static length,name,prototype
+  proto constructor fn "SafeWeakRef" 1 proto ---; deref fn "deref" 0 ---; Symbol(Symbol.toStringTag) string WeakRef ---
+copied true false false false
+SafeMap spread [[1, "a"], [2, "b"]]
+SafeMap size 1
+SafeSet values [1, 2]
+safe iterator fn "SafeIterator" 1 proto _iterator constructor,next,Symbol(Symbol.iterator) true true true true Object {value: [1, 2], done: false} Object {value: undefined, done: true}
+safe iterators false true
+SafeMap patched next [[1, 2]]
+SafeMap number threw TypeError "number 5 is not iterable (cannot read property Symbol(Symbol.iterator))"
+   at new SafeMap (node:internal/per_context/primordials:409:22)
+SafeMap call threw TypeError "Class constructor SafeMap cannot be invoked without 'new'"
+SafeMap extra arguments 0
+SafeSet number threw TypeError "number 5 is not iterable (cannot read property Symbol(Symbol.iterator))"
+   at new SafeSet (node:internal/per_context/primordials:422:22)
+SafeWeakMap key threw TypeError "Invalid value used as weak map key"
+   at new SafeWeakMap (node:internal/per_context/primordials:415:22)
+SafeWeakSet value threw TypeError "Invalid value used in weak set"
+   at new SafeWeakSet (node:internal/per_context/primordials:428:22)
+SafeFinalizationRegistry threw TypeError "FinalizationRegistry: cleanup must be callable"
+   at new SafeFinalizationRegistry (node:internal/per_context/primordials:436:36)
+SafeWeakRef threw TypeError "WeakRef: invalid target"
+   at new SafeWeakRef (node:internal/per_context/primordials:443:27)
+SafeWeakRef deref true
+SafeMap entries this threw TypeError "Method Map.prototype.entries called on incompatible receiver #<Object>"
+   at new SafeIterator (node:internal/per_context/primordials:329:24) | at Object.<anonymous> (node:internal/per_context/primordials:384:20)
+SafeSet values this threw TypeError "Method Set.prototype.values called on incompatible receiver #<Map>"
+   at new SafeIterator (node:internal/per_context/primordials:329:24) | at Map.<anonymous> (node:internal/per_context/primordials:384:20)
+SafeMap size this threw TypeError "Method get Map.prototype.size called on incompatible receiver #<Object>"
+SafeMap subclass [true, 2]
+iterator class SafeArrayIterator fn "SafeIterator" 1 proto true true true constructor,next,Symbol(Symbol.iterator) length,name,prototype
+iterator class SafeStringIterator fn "SafeIterator" 1 proto true true true constructor,next,Symbol(Symbol.iterator) length,name,prototype
+SafeArrayIterator [1, 2]
+SafeArrayIterator own "_iterator"
+SafeArrayIterator null threw TypeError "Cannot convert undefined or null to object"
+   at new SafeIterator (node:internal/per_context/primordials:329:24)
+SafeArrayIterator next this threw TypeError "Method Array Iterator.prototype.next called on incompatible receiver undefined"
+   at Object.next (node:internal/per_context/primordials:332:14)
+SafeArrayIterator call threw TypeError "Class constructor SafeIterator cannot be invoked without 'new'"
+SafeStringIterator ["a", "😀", "b"]
+SafeStringIterator number ["1", "2"]
+SafeStringIterator null threw TypeError "String.prototype[Symbol.iterator] called on null or undefined"
+   at new SafeIterator (node:internal/per_context/primordials:329:24)
+makeSafe number threw TypeError "Cannot use 'in' operator to search for 'Symbol(Symbol.iterator)' in undefined"
+   at Object.makeSafe (node:internal/per_context/primordials:368:22)
+makeSafe plain Object {prototype: null {}}
+makeSafe set [[1, 2], true, "constructor,has,add,delete,clear,entries,forEach,size,values,keys,union,intersection,difference,symmetricDifference,isSubsetOf,isSupersetOf,isDisjointFrom,Symbol(Symbol.toStringTag),Symbol(Symbol.iterator)"]
+hardenRegExp lastIndex,constructor,dotAll,exec,global,hasIndices,ignoreCase,multiline,source,sticky,unicode,flags,Symbol(Symbol.match),Symbol(Symbol.matchAll),Symbol(Symbol.replace),Symbol(Symbol.search),Symbol(Symbol.split) g true a(b) 0 false
+hardened fn "exec" 1 --c string g --c fn "[Symbol.split]" 2 --c object Object --c
+hardened replace "xby"
+hardened split ["a", "b", "ab"]
+hardened match ["b", "b"]
+hardenRegExp number threw TypeError "RegExp.prototype.dotAll getter called on non-RegExp object"
+   at Object.hardenRegExp (node:internal/per_context/primordials:679:14)
+hardenRegExp object threw TypeError "RegExp.prototype.dotAll getter called on non-RegExp object"
+   at Object.hardenRegExp (node:internal/per_context/primordials:679:14)
+splitter fn "RegExpLikeForStringSplitting" 0 proto true constructor,lastIndex,exec accessor fn "get lastIndex" 0 fn "set lastIndex" 1 --c fn "exec" 0 w-c
+splitter ["b", 1, 2, 0]
+splitter exec this threw TypeError "Cannot read private member #regex from an object whose class did not declare it"
+   at Object.exec (node:internal/per_context/primordials:633:59)
+splitter lastIndex this threw TypeError "Cannot read private member #regex from an object whose class did not declare it"
+   at get lastIndex (node:internal/per_context/primordials:626:28)
+splitter set lastIndex this threw TypeError "Cannot read private member #regex from an object whose class did not declare it"
+   at set lastIndex (node:internal/per_context/primordials:629:21)
+splitter bad threw SyntaxError "Invalid regular expression: /(/: Unterminated group"
+   at new RegExpLikeForStringSplitting (node:internal/per_context/primordials:622:19)
+splitter call threw TypeError "Class constructor RegExpLikeForStringSplitting cannot be invoked without 'new'"
+SafeStringPrototypeSearch 2
+SafeStringPrototypeSearch sticky [-1, 0]
+SafeStringPrototypeSearch none -1
+SafeStringPrototypeSearch frozen threw TypeError "Cannot assign to read only property 'lastIndex' of object '[object RegExp]'"
+   at Object.SafeStringPrototypeSearch (node:internal/per_context/primordials:737:20)
+SafeStringPrototypeSearch number threw TypeError "Cannot create property 'lastIndex' on number '5'"
+   at Object.SafeStringPrototypeSearch (node:internal/per_context/primordials:737:20)
+SafeStringPrototypeSearch object threw TypeError "Method RegExp.prototype.exec called on incompatible receiver #<Object>"
+   at Object.SafeStringPrototypeSearch (node:internal/per_context/primordials:738:17)
+SafePromiseAll object Promise 0 1 2 3 fulfilled [1, 2] 4 5 6 7 8 9
+SafePromiseAll mapFn object Promise 0 1 2 3 fulfilled [10, 21] 4 5 6 7 8 9
+SafePromiseAll empty object Promise 0 1 fulfilled [] 2 3 4 5 6 7 8 9
+SafePromiseAll rejected object Promise 0 1 2 3 rejected Error "no" 4 5 6 7 8 9
+SafePromiseAll value object Promise 0 1 2 rejected TypeError "Method Promise.prototype.then called on incompatible receiver 2" frames at node:internal/per_context/primordials:483:35 | at new SafePromise (node:internal/per_context/primordials:451:29) | at node:internal/per_context/primordials:483:9 | at arrayToSafePromiseIterable (node:internal/per_context/primordials:480:5) | at node:internal/per_context/primordials:497:21 | at Object.SafePromiseAll (node:internal/per_context/primordials:496:3) 3 4 5 6 7 8 9
+SafePromiseAll mapFn throws object Promise 0 1 2 rejected Error "map" frames at node:internal/per_context/primordials:483:82 | at new SafePromise (node:internal/per_context/primordials:451:29) | at node:internal/per_context/primordials:483:9 | at arrayToSafePromiseIterable (node:internal/per_context/primordials:480:5) | at node:internal/per_context/primordials:497:21 | at Object.SafePromiseAll (node:internal/per_context/primordials:496:3) 3 4 5 6 7 8 9
+SafePromiseAll null object Promise 0 rejected TypeError "Array.prototype.map called on null or undefined" frames at arrayToSafePromiseIterable (node:internal/per_context/primordials:480:5) | at node:internal/per_context/primordials:497:21 | at Object.SafePromiseAll (node:internal/per_context/primordials:496:3) 1 2 3 4 5 6 7 8 9
+SafePromiseAll thenable object Promise 0 1 2 3 4 fulfilled ["t"] 5 6 7 8 9
+SafePromiseAllReturnArrayLike object Promise 0 1 fulfilled null [1, 2] 2 3 4 5 6 7 8 9
+SafePromiseAllReturnArrayLike mapFn object Promise 0 1 fulfilled null [2] 2 3 4 5 6 7 8 9
+SafePromiseAllReturnArrayLike empty object Promise 0 fulfilled null [] 1 2 3 4 5 6 7 8 9
+SafePromiseAllReturnArrayLike arraylike object Promise 0 1 fulfilled null ["a", "b"] 2 3 4 5 6 7 8 9
+SafePromiseAllReturnArrayLike rejected object Promise 0 1 rejected Error "x" 2 3 4 5 6 7 8 9
+SafePromiseAllReturnArrayLike null object Promise 0 rejected TypeError "Cannot destructure property 'length' of 'promises' as it is null." frames at node:internal/per_context/primordials:511:13 | at Object.SafePromiseAllReturnArrayLike (node:internal/per_context/primordials:510:3) 1 2 3 4 5 6 7 8 9
+SafePromiseAllReturnVoid object Promise 0 1 fulfilled undefined 2 3 4 5 6 7 8 9
+SafePromiseAllReturnVoid empty object Promise 0 fulfilled undefined 1 2 3 4 5 6 7 8 9
+SafePromiseAllReturnVoid mapFn object Promise 0 1 fulfilled undefined 2 3 4 5 6 7 8 9
+SafePromiseAllReturnVoid rejected object Promise 0 1 rejected Error "v" 2 3 4 5 6 7 8 9
+SafePromiseAllReturnVoid null object Promise 0 rejected TypeError "Cannot read properties of null (reading 'length')" frames at node:internal/per_context/primordials:537:36 | at Object.SafePromiseAllReturnVoid (node:internal/per_context/primordials:536:3) 1 2 3 4 5 6 7 8 9
+SafePromiseAllSettled object Promise 0 1 2 3 fulfilled [Object {status: "rejected", reason: Error {}}, Object {status: "fulfilled", value: 2}] 4 5 6 7 8 9
+SafePromiseAllSettled mapFn object Promise 0 1 2 3 fulfilled [Object {status: "fulfilled", value: 1}] 4 5 6 7 8 9
+SafePromiseAllSettledReturnVoid object Promise 0 1 fulfilled undefined 2 3 4 5 6 7 8 9
+SafePromiseAllSettledReturnVoid empty object Promise 0 fulfilled undefined 1 2 3 4 5 6 7 8 9
+SafePromiseAny object Promise 0 1 2 3 fulfilled 2 4 5 6 7 8 9
+SafePromiseAny rejected object Promise 0 1 2 3 rejected AggregateError "All promises were rejected" 4 5 6 7 8 9
+SafePromiseRace object Promise 0 1 2 3 fulfilled 3 4 5 6 7 8 9
+SafePromiseRace empty object Promise 0 1 2 3 4 5 6 7 8 9
+SafePromisePrototypeFinally object Promise 0 1 2 3 4 5 fulfilled 1 6 7 8 9
+SafePromisePrototypeFinally rejected object Promise 0 1 2 3 4 5 rejected Error "f" 6 7 8 9
+SafePromisePrototypeFinally throws object Promise 0 1 2 3 rejected Error "in finally" 4 5 6 7 8 9
+SafePromisePrototypeFinally waits object Promise 0 1 2 3 4 5 6 7 fulfilled 1 8 9
+SafePromisePrototypeFinally none object Promise 0 1 2 3 fulfilled 1 4 5 6 7 8 9
+SafePromisePrototypeFinally value object Promise 0 1 2 3 4 rejected TypeError "Method Promise.prototype.then called on incompatible receiver 5" frames at node:internal/per_context/primordials:468:31 | at new SafePromise (node:internal/per_context/primordials:451:29) | at node:internal/per_context/primordials:468:5 | at Object.SafePromisePrototypeFinally (node:internal/per_context/primordials:467:3) 5 6 7 8 9

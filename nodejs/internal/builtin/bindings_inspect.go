@@ -318,27 +318,14 @@ func init() {
 	})
 	// internalBinding('builtins') (src/node_builtins.cc): the builtin ids and their categories, the
 	// serialized config.gypi, each module's function, what was compiled, and where the realm hands
-	// back its loaders. natives (the sources, of the lib files warp still runs as JS), builtinIds and
-	// builtinCategories are native data properties, made afresh on every read.
+	// back its loaders. natives (the sources of the lib files run as JS, of which there are none),
+	// builtinIds and builtinCategories are native data properties, made afresh on every read.
 	RegisterBinding("builtins", func(r *js.Runtime) (js.Value, error) {
 		o, err := r.NewObject()
 		if err != nil {
 			return js.Value{}, err
 		}
-		err = o.SetNativeDataProperty("natives", func() (js.Value, error) {
-			natives, err := r.NewObject()
-			if err != nil {
-				return js.Value{}, err
-			}
-			for _, id := range builtinIDs() {
-				if src := source(id); src != "" {
-					if err := natives.Set(id, src); err != nil {
-						return js.Value{}, err
-					}
-				}
-			}
-			return natives, nil
-		}, nil, true)
+		err = o.SetNativeDataProperty("natives", func() (js.Value, error) { return r.NewObject() }, nil, true)
 		if err != nil {
 			return js.Value{}, err
 		}

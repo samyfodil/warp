@@ -1,6 +1,6 @@
 # 87. node's remaining lib in Go
 
-Status: steps 1 and 2 done (12-14). Follows docs/84 (net), 85 (http) and 86 (fewer API operations),
+Status: done (12-20): no lib JS of node's is left in warp. Follows docs/84 (net), 85 (http) and 86 (fewer API operations),
 under the decision that warp's node API is Go behind the host interface (11-07). node v23.11.1
 stays the oracle.
 
@@ -264,7 +264,7 @@ of Next and the plain server on .12, 3 rounds)
   Next -0.1% instructions a request (24.44M to 24.42M), cycles -1.0%; (b) against (a), -0.3%
   (24.50M to 24.42M), cycles -0.1%; (c) against (b), -0.13% (24.48M to 24.45M:
   +0.14/+0.24/-0.77%), cycles -0.6% (-1.0/-0.1/-0.7%).
-- Step 6, in progress (12-16). (a) internal/util/inspect (2,494 lines) is Go in nodejs/util:
+- Step 6 (12-16 to 12-20). (a) internal/util/inspect (2,494 lines) is Go in nodejs/util:
   inspect, format and formatWithOptions and the rest of its exports, every place node runs a
   caller's code (options' getters, custom inspectors, stylize, constructor names, getters,
   @@toStringTag, iterators, proxy traps through the real primordials, errors' fields and stacks)
@@ -813,7 +813,23 @@ of Next and the plain server on .12, 3 rounds)
   constructor; webidl.converters held no converters, so a frame took the first dictionary's name
   that ran at its line (each dictionary now has its converter, which a frame is the call of); and a
   strict write failing on a lazy data property computed its value (runtime, 2315b4edf). Fixture
-  internals (505 lines). Left of node's lib in JS: internal/per_context/primordials.
+  internals (505 lines).
+  (ap) internal/per_context/primordials (12-20), the last lib file: the copies in node's order
+  (statics renamed, Promise's bound, prototypes' members uncurried, accessors in Get and Set
+  halves, the varargs' Apply forms), the Safe classes made by makeSafe (their iterator methods
+  wrapped in SafeIterator classes made as node's createSafeIterator makes them), the SafePromise
+  helpers settling on node's ticks, RegExpLikeForStringSplitting, hardenRegExp and
+  SafeStringPrototypeSearch, each in its frames in primordials.js. The builtin loader no longer
+  compiles source: every builtin id is an internal module or a core module written in Go, and
+  internalBinding('builtins').natives is empty. Making the primordials takes 19.3ms a Runtime
+  against 22.2ms for node's JS on warp (.12, 4 rounds each), 363KB against 426KB; the build runs
+  in a HandleScope per intrinsic, so its locals die with each. Fixture primordials (265 lines of
+  node's output) checks the object, every kind of copy, the Safe classes and helpers and their
+  errors in both tiers. Found on the way: builtins took their own keys sorted or in install order,
+  where V8 has its own (Reflect.ownKeys(Promise), Intl.Locale.prototype's getters), so the copies
+  came out in another order; the runtime now orders them as V8 12.9 does (2d03595d3). Next A/B
+  (.12, 3 rounds each): main 24.67M instructions and 51.15M cycles a request, the key order
+  24.71M and 51.18M, the primordials in Go 24.66M and 50.97M: neutral.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea, and the
   legacy stream aliases _stream_duplex, _stream_passthrough, _stream_readable, _stream_transform,

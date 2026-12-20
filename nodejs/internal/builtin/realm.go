@@ -864,8 +864,7 @@ func (m *realm) compileForInternalLoader(x *goutil.Run, this js.Value) js.Value 
 }
 
 // compileAndRun is `const fn = compileFunction(id); fn(this.exports, requireFn, this, process,
-// internalBinding, primordials)`. The native realm compiles a module of node's lib (BuiltinLoader::
-// LookupAndCompile) and runs one written in Go with no function made for it.
+// internalBinding, primordials)`. The native realm runs the module with no function made for it.
 func (m *realm) compileAndRun(x *goutil.Run, this, id, requireFn js.Value) {
 	if x.Err != nil {
 		return
@@ -878,16 +877,10 @@ func (m *realm) compileAndRun(x *goutil.Run, this, id, requireFn js.Value) {
 	}
 	name := id.String()
 	m.native.noteCompiled(name)
-	src, load, core := lookupBuiltin(name)
+	load, core := lookupBuiltin(name)
 	switch {
-	case src != "":
-		fn := x.Do(400, 18, func() (js.Value, error) {
-			return m.r.CompileFunction(js.Value{}, src, builtinOrigin(name), builtinParams, nil)
-		})
-		exports := x.Get(403, 15, this, "exports")
-		x.Call(403, 7, fn, js.Value{}, "fn", exports, requireFn, this, m.process, m.internalBindingFn, m.primordials)
-	// A module written in Go runs as a function of its own would, unscoped: what it makes outlives
-	// the call that loads it.
+	// A module runs as a function of its own would, unscoped: what it makes outlives the call that
+	// loads it.
 	case load != nil:
 		mod := this.Keep()
 		x.Do(403, 7, func() (js.Value, error) { return js.Value{}, m.r.Unscoped(func() error { return load(m.r, mod) }) })

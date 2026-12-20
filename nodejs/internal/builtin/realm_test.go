@@ -20,6 +20,13 @@ func TestBuiltinsBinding(t *testing.T) {
 	nodetest.Check(t, "testdata/builtins_binding.js", withTestBinding)
 }
 
+// internal/per_context/primordials against node with --expose-internals: the object and its keys,
+// the members of each kind it copies, the Safe* classes, iterators and promise helpers (when each
+// settles), hardenRegExp and SafeStringPrototypeSearch, with what they throw in primordials' frames.
+func TestPrimordials(t *testing.T) {
+	nodetest.Check(t, "testdata/primordials.js", withTestBinding)
+}
+
 func withTestBinding(r *js.Runtime) error {
 	m, err := builtin.Require(r, "internal/test/binding")
 	if err != nil {
