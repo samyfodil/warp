@@ -724,9 +724,11 @@ func (m *agentMod) init(this, options js.Value, isNew bool) error {
 	var u js.Value
 	values := [...]js.Value{u, u, u, u, u, r.Number(80), m.str.httpProtocol, opts, requests, sockets, free,
 		keepAliveMsecs, keepAlive, maxSockets, maxFree, scheduling, maxTotal, r.Number(0)}
-	ok, err := m.template.Configure(this, values[:]...)
-	if err != nil {
-		return err
+	var ok bool
+	if events.OwnInit(r) {
+		if ok, err = m.template.Configure(this, values[:]...); err != nil {
+			return err
+		}
 	}
 	if ok {
 		_, err = m.eeInit(js.FunctionCall{This: this})

@@ -72,6 +72,22 @@ func InstanceSymbols(r *js.Runtime) (shapeMode, capture js.Value, ok bool) {
 	return m.kShapeMode, m.kCapture, true
 }
 
+// OwnInit reports whether EventEmitter's constructor still runs the module's own EventEmitter.init:
+// a port that gives an emitter EventEmitter's fields itself, in their places, stands in for the
+// constructor only then. domain replaces init, and its init adds a property before those fields.
+func OwnInit(r *js.Runtime) bool {
+	m, ok := r.Data(modKey{}).(*mod)
+	if !ok {
+		return true
+	}
+	init, err := m.ctor.GetProp(m.k.init)
+	if err != nil || !init.StrictEquals(m.initFn) {
+		return false
+	}
+	call, err := init.GetProp(m.k.call)
+	return err == nil && call.StrictEquals(m.fnCall)
+}
+
 // Method is the Go body of f when f is EventEmitter or one of EventEmitter.prototype's methods, for
 // a Go caller that holds f and calls it with no JS call in between (EventEmitter's body is
 // EventEmitter.call(this, opts), not new EventEmitter).

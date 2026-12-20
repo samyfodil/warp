@@ -289,9 +289,10 @@ func (m *incomingMod) construct(c js.FunctionCall) (js.Value, error) {
 	return js.Value{}, m.init(c.This, c.Argument(0))
 }
 
-// newMessage is new ctor(socket), made here when ctor is IncomingMessage as it was made.
+// newMessage is new ctor(socket), made here when ctor is IncomingMessage as it was made and
+// EventEmitter.init is events' own.
 func (m *incomingMod) newMessage(ctor, socket js.Value) (js.Value, error) {
-	if ctor.StrictEquals(m.ctor) {
+	if ctor.StrictEquals(m.ctor) && events.OwnInit(m.r) {
 		p, err := ctor.Get("prototype")
 		if err != nil {
 			return js.Value{}, err

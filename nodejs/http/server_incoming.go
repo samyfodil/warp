@@ -2,6 +2,7 @@ package http
 
 import (
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/events"
 	"github.com/samyfodil/warp/nodejs/stream"
 )
 
@@ -357,9 +358,12 @@ func (s *serverMod) newResponse(server, state, req, keepAlive, hwm js.Value) (js
 // parserOnIncoming sets after it included, in their places. It is not for a response something is
 // to observe: an observer of the 'http' performance entries, the trace, a subscriber to
 // 'http.server.response.created' see the fields node adds after the constructor added later, and
-// get ok false.
+// get ok false, as does a response whose EventEmitter.init is not events' own (domain's).
 func (s *serverMod) born(server, req, hwm, reject, keepAlive, pending js.Value) (js.Value, bool, error) {
 	r := s.r
+	if !events.OwnInit(r) {
+		return js.Value{}, false, nil
+	}
 	subs, err := s.subscribed(s.responseCreated)
 	if err != nil || subs {
 		return js.Value{}, false, err
