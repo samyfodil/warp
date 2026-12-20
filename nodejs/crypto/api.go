@@ -32,7 +32,7 @@ type api struct {
 	writable                         js.Value // stream.Writable, which Sign and Verify call
 	keyObject, secretKey             js.Value
 	publicKey, privateKey            js.Value
-	asymmetricKey, domException      js.Value
+	asymmetricKey                    js.Value
 	webcrypto                        js.Value
 
 	randomCache       []byte
@@ -1109,125 +1109,6 @@ func (a *api) randomUUID(c js.FunctionCall) (js.Value, error) {
 	}
 	a.uuidBatch = (a.uuidBatch + 1) % kBatchSize
 	return a.val(serializeUUID(a.uuidData[a.uuidBatch*16:])), nil
-}
-
-// installDOMException is the Web Crypto API's errors' class: Error's subclass with a name.
-func (a *api) installDOMException() error {
-	errCtor, err := a.global("Error")
-	if err != nil {
-		return err
-	}
-	errCtor = errCtor.Keep()
-	ctor, err := a.r.NewScopedConstructor("DOMException", func(c js.FunctionCall) (js.Value, error) {
-		if c.NewTarget.IsUndefined() {
-			return js.Value{}, a.r.ThrowTypeError("Class constructor DOMException cannot be invoked without 'new'")
-		}
-		msg, name := c.Argument(0), c.Argument(1)
-		if msg.IsUndefined() {
-			msg = a.val("")
-		}
-		if name.IsUndefined() {
-			name = a.val("Error")
-		}
-		e, err := a.r.Construct(errCtor, c.NewTarget, msg)
-		if err != nil {
-			return js.Value{}, err
-		}
-		return e, e.DefineDataProperty("name", name, true, false, true)
-	})
-	if err != nil {
-		return err
-	}
-	proto, err := ctor.Get("prototype")
-	if err != nil {
-		return err
-	}
-	errProto, err := errCtor.Get("prototype")
-	if err != nil {
-		return err
-	}
-	if err := proto.SetPrototype(errProto); err != nil {
-		return err
-	}
-	if err := ctor.SetPrototype(errCtor); err != nil {
-		return err
-	}
-	a.domException = ctor.Keep()
-	return nil
-}
-
-func (a *api) domError(msg, name string) error {
-	e, err := a.r.New(a.domException, a.val(msg), a.val(name))
-	return errors.Throw(e, err)
-}
-
-func (a *api) getRandomValues(c js.FunctionCall) (js.Value, error) {
-	data := c.Argument(0)
-	ok := false
-	if data.IsArrayBufferView() {
-		tag, err := a.typedArrayTag(data)
-		if err != nil {
-			return js.Value{}, err
-		}
-		ok = tag != "" && tag != "Float32Array" && tag != "Float64Array" && tag != "Float16Array"
-	}
-	if !ok {
-		return js.Value{}, a.domError("The data argument must be an integer-type TypedArray", "TypeMismatchError")
-	}
-	bl, err := a.numberProp(data, "byteLength")
-	if err != nil {
-		return js.Value{}, err
-	}
-	if bl > 65536 {
-		return js.Value{}, a.domError("The requested length exceeds 65,536 bytes", "QuotaExceededError")
-	}
-	return a.randomFillSync(js.FunctionCall{Arguments: []js.Value{data, a.val(0)}})
-}
-
-// typedArrayTag is %TypedArray%.prototype[@@toStringTag] of v: its kind, "" for a DataView.
-func (a *api) typedArrayTag(v js.Value) (string, error) {
-	u8, err := a.global("Uint8Array")
-	if err != nil {
-		return "", err
-	}
-	u8proto, err := u8.Get("prototype")
-	if err != nil {
-		return "", err
-	}
-	taProto, err := u8proto.Prototype()
-	if err != nil {
-		return "", err
-	}
-	tag, err := a.r.Symbol("toStringTag")
-	if err != nil {
-		return "", err
-	}
-	get, err := a.ownGetter(taProto, tag)
-	if err != nil {
-		return "", err
-	}
-	t, err := get.Call(v)
-	if err != nil || t.IsUndefined() {
-		return "", err
-	}
-	return t.String(), nil
-}
-
-// ownGetter is Object.getOwnPropertyDescriptor(o, key).get.
-func (a *api) ownGetter(o, key js.Value) (js.Value, error) {
-	obj, err := a.global("Object")
-	if err != nil {
-		return js.Value{}, err
-	}
-	gopd, err := obj.Get("getOwnPropertyDescriptor")
-	if err != nil {
-		return js.Value{}, err
-	}
-	desc, err := gopd.Call(obj, o, key)
-	if err != nil || !desc.IsObject() {
-		return js.Value{}, err
-	}
-	return desc.Get("get")
 }
 
 func isException(err error) (*js.Exception, bool) {

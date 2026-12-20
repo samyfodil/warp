@@ -292,9 +292,6 @@ func (a *api) build(exports js.Value) error {
 		}
 		*p.dst = s.Keep()
 	}
-	if err := a.installDOMException(); err != nil {
-		return err
-	}
 	if err := a.installClasses(); err != nil {
 		return err
 	}

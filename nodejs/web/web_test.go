@@ -16,6 +16,17 @@ func TestAbort(t *testing.T) { nodetest.Check(t, "testdata/abort.js", nil) }
 // defineLazyProperties makes them.
 func TestGlobalDescriptors(t *testing.T) { nodetest.Check(t, "testdata/globaldesc.js", nil) }
 
+// internal/per_context/domexception: the DOMException class, against node's global one.
+func TestDOMException(t *testing.T) {
+	nodetest.Check(t, "testdata/domexception.js", func(r *js.Runtime) error {
+		m, err := builtin.Require(r, "internal/per_context/domexception")
+		if err != nil {
+			return err
+		}
+		return r.Set("domexceptionModule", m)
+	})
+}
+
 // internal/navigator: the navigator global and the Navigator class, against node with
 // --expose-internals.
 func TestNavigator(t *testing.T) {

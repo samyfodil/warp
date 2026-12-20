@@ -625,6 +625,29 @@ of Next and the plain server on .12, 3 rounds)
   process.env.NODE_V8_COVERAGE that node makes per call (through the env interceptor) is most; the
   per-op cost program owns it. Direct eval itself is 13 µs with source maps off (node 0.6), much of
   it the eval origin's stack walk: a lever of its own.
+  (aa) Small modules (12-19), each in node's frames: internal/buffer (FastBuffer and the prototype
+  methods' assignments at node's lines, markAsUntransferable as a strict assignment that throws for
+  a proxy), internal/constants and internal/options (the options binding read once per run; the
+  options info's fields in node's order), module.js, internal/events/symbols (warp's own
+  event_symbols binding gone), internal/process/task_queues (setupTaskQueue hands back the loop's
+  nextTick and runNextTicks), internal/process/permission (a frozen null-prototype object; the
+  binding answers as node's does without --permission), internal/per_context/messageport
+  (emitMessage with kCurrentlyReceivingPorts set while the dispatch runs), internal/main/
+  run_main_module (process.argv[1] resolved before setupUserModules, as node does, so a preloaded
+  module sees the absolute path), internal/util/inspector (a build without the inspector, as node
+  --without-inspector) and internal/navigator (the Navigator class's private fields as host data,
+  its illegal constructor, getNavigatorPlatform). The Intl default locale became the host's as ICU
+  reads it, which navigator.language and config's getDefaultLocale return.
+  (ab) internal/per_context/domexception (12-19): DOMException, its message and name private fields
+  of the instance (node's internalsMap), which are its brand: the constructor's reads of options in
+  node's order (name, then 'cause' in options and options.cause), the template conversions of
+  message and name, the getters' throwInvalidThisError (a TypeError with an ERR_INVALID_THIS code
+  whose toString, a method each error gets its own of, names it), the codes and the constants. crypto
+  carried a second DOMException class, Error's subclass with an own name, reachable only from a
+  getRandomValues no export used; both are gone. Fixture domexception, against node's global class
+  (node runs per-context scripts with their own parameters, so no require loads one). Deviation: a
+  failed assignment to a constant names the class by its source text in V8's message; a class made in
+  Go has none.
   Not in warp, and not yet in this program: amaro (TypeScript stripping), and the builtins
   domain, http2, inspector, repl, trace_events, wasi, node:test, node:sqlite and node:sea. Of the
   modules warp has: crypto's Diffie-Hellman and ECDH classes and functions,

@@ -1,0 +1,100 @@
+exports DOMException true
+ctor function "DOMException" 0 true
+ctor keys length,name,prototype,INDEX_SIZE_ERR,DOMSTRING_SIZE_ERR,HIERARCHY_REQUEST_ERR,WRONG_DOCUMENT_ERR,INVALID_CHARACTER_ERR,NO_DATA_ALLOWED_ERR,NO_MODIFICATION_ALLOWED_ERR,NOT_FOUND_ERR,NOT_SUPPORTED_ERR,INUSE_ATTRIBUTE_ERR,INVALID_STATE_ERR,SYNTAX_ERR,INVALID_MODIFICATION_ERR,NAMESPACE_ERR,INVALID_ACCESS_ERR,VALIDATION_ERR,TYPE_MISMATCH_ERR,SECURITY_ERR,NETWORK_ERR,ABORT_ERR,URL_MISMATCH_ERR,QUOTA_EXCEEDED_ERR,TIMEOUT_ERR,INVALID_NODE_TYPE_ERR,DATA_CLONE_ERR
+proto keys constructor,name,message,code,INDEX_SIZE_ERR,DOMSTRING_SIZE_ERR,HIERARCHY_REQUEST_ERR,WRONG_DOCUMENT_ERR,INVALID_CHARACTER_ERR,NO_DATA_ALLOWED_ERR,NO_MODIFICATION_ALLOWED_ERR,NOT_FOUND_ERR,NOT_SUPPORTED_ERR,INUSE_ATTRIBUTE_ERR,INVALID_STATE_ERR,SYNTAX_ERR,INVALID_MODIFICATION_ERR,NAMESPACE_ERR,INVALID_ACCESS_ERR,VALIDATION_ERR,TYPE_MISMATCH_ERR,SECURITY_ERR,NETWORK_ERR,ABORT_ERR,URL_MISMATCH_ERR,QUOTA_EXCEEDED_ERR,TIMEOUT_ERR,INVALID_NODE_TYPE_ERR,DATA_CLONE_ERR,Symbol(Symbol.toStringTag)
+proto constructor value:fn "DOMException" 0,writable:true,enumerable:false,configurable:true
+proto name get:fn "get name" 0,set:undefined,enumerable:true,configurable:true
+proto message get:fn "get message" 0,set:undefined,enumerable:true,configurable:true
+proto code get:fn "get code" 0,set:undefined,enumerable:true,configurable:true
+proto INDEX_SIZE_ERR value:1,writable:false,enumerable:true,configurable:false
+proto DOMSTRING_SIZE_ERR value:2,writable:false,enumerable:true,configurable:false
+proto HIERARCHY_REQUEST_ERR value:3,writable:false,enumerable:true,configurable:false
+proto WRONG_DOCUMENT_ERR value:4,writable:false,enumerable:true,configurable:false
+proto INVALID_CHARACTER_ERR value:5,writable:false,enumerable:true,configurable:false
+proto NO_DATA_ALLOWED_ERR value:6,writable:false,enumerable:true,configurable:false
+proto NO_MODIFICATION_ALLOWED_ERR value:7,writable:false,enumerable:true,configurable:false
+proto NOT_FOUND_ERR value:8,writable:false,enumerable:true,configurable:false
+proto NOT_SUPPORTED_ERR value:9,writable:false,enumerable:true,configurable:false
+proto INUSE_ATTRIBUTE_ERR value:10,writable:false,enumerable:true,configurable:false
+proto INVALID_STATE_ERR value:11,writable:false,enumerable:true,configurable:false
+proto SYNTAX_ERR value:12,writable:false,enumerable:true,configurable:false
+proto INVALID_MODIFICATION_ERR value:13,writable:false,enumerable:true,configurable:false
+proto NAMESPACE_ERR value:14,writable:false,enumerable:true,configurable:false
+proto INVALID_ACCESS_ERR value:15,writable:false,enumerable:true,configurable:false
+proto VALIDATION_ERR value:16,writable:false,enumerable:true,configurable:false
+proto TYPE_MISMATCH_ERR value:17,writable:false,enumerable:true,configurable:false
+proto SECURITY_ERR value:18,writable:false,enumerable:true,configurable:false
+proto NETWORK_ERR value:19,writable:false,enumerable:true,configurable:false
+proto ABORT_ERR value:20,writable:false,enumerable:true,configurable:false
+proto URL_MISMATCH_ERR value:21,writable:false,enumerable:true,configurable:false
+proto QUOTA_EXCEEDED_ERR value:22,writable:false,enumerable:true,configurable:false
+proto TIMEOUT_ERR value:23,writable:false,enumerable:true,configurable:false
+proto INVALID_NODE_TYPE_ERR value:24,writable:false,enumerable:true,configurable:false
+proto DATA_CLONE_ERR value:25,writable:false,enumerable:true,configurable:false
+proto Symbol(Symbol.toStringTag) value:DOMException,writable:false,enumerable:false,configurable:true
+ctor desc length value:0,writable:false,enumerable:false,configurable:true
+ctor desc name value:DOMException,writable:false,enumerable:false,configurable:true
+ctor desc prototype value:object,writable:false,enumerable:false,configurable:false
+ctor desc INDEX_SIZE_ERR value:1,writable:false,enumerable:true,configurable:false
+ctor desc DATA_CLONE_ERR value:25,writable:false,enumerable:true,configurable:false
+chain true [object DOMException]
+basic NotFoundError msg 8 NotFoundError: msg true true [object DOMException]
+own keys stack get,set,enumerable,configurable
+stack new DOMException (node:internal/per_context/domexception:53:5) | Object.<anonymous> (<file>:43:11) NotFoundError: msg
+defaults Error "" 0 Error
+args 2 null null [object Object]
+code IndexSizeError 1 1
+code DOMStringSizeError 0 0
+code NoDataAllowedError 0 0
+code ValidationError 0 0
+code SyntaxError 12 12
+code AbortError 20 20
+code DataCloneError 25 25
+code OperationError 0 0
+code Error 0 0
+code constructor 0 0
+code __proto__ 0 0
+code toString 0 0
+options object AbortError undefined undefined
+cause why value:why,writable:true,enumerable:false,configurable:true false stack,cause
+cause undefined true
+proxy get name;message toString;has cause;get cause TimeoutError M 3
+order name,message,name toString
+function options () => string
+symbol message TypeError undefined Cannot convert a Symbol value to a string | new DOMException (node:internal/per_context/domexception:73:21) | <file>:69:27
+symbol name TypeError undefined Cannot convert a Symbol value to a string | new DOMException (node:internal/per_context/domexception:74:18) | <file>:70:24
+symbol options name TypeError undefined Cannot convert a Symbol value to a string | new DOMException (node:internal/per_context/domexception:59:18) | <file>:71:32
+throwing name getter RangeError undefined boom | get name (<file>:72:65)
+throwing message toString RangeError undefined boom2 | Object.toString (<file>:73:65)
+has trap throws RangeError undefined hasboom | Object.has (<file>:74:69)
+name getter frames RangeError at get name (<file>:78:64) | at new DOMException (node:internal/per_context/domexception:56:15)
+cause getter frames RangeError at get cause (<file>:79:77) | at new DOMException (node:internal/per_context/domexception:65:26)
+has trap frames RangeError at Object.has (<file>:80:70) | at new DOMException (node:internal/per_context/domexception:62:19)
+message toString frames RangeError at Object.toString (<file>:81:64) | at new DOMException (node:internal/per_context/domexception:73:21)
+object message toString frames RangeError at Object.toString (<file>:82:71) | at new DOMException (node:internal/per_context/domexception:58:21)
+options name toString frames RangeError at Object.toString (<file>:83:82) | at new DOMException (node:internal/per_context/domexception:59:18)
+options toString frames TypeError at new DOMException (node:internal/per_context/domexception:74:18) | at <file>:84:79
+lone surrogates d800 1 dc01 dbff
+call TypeError undefined Class constructor DOMException cannot be invoked without 'new' | <file>:95:17
+Reflect.apply TypeError undefined Class constructor DOMException cannot be invoked without 'new' | <file>:96:34
+brand name TypeError ERR_INVALID_THIS Value of "this" must be of DOMException | throwInvalidThisError (node:internal/per_context/domexception:17:15) | get name (node:internal/per_context/domexception:82:7) | <file>:100:29
+brand proto name TypeError ERR_INVALID_THIS Value of "this" must be of DOMException | throwInvalidThisError (node:internal/per_context/domexception:17:15) | get name (node:internal/per_context/domexception:82:7) | <file>:101:42
+invalid this name true true stack,message,toString,code value:Value of "this" must be of DOMException,writable:true,enumerable:false,configurable:true value:ERR_INVALID_THIS,writable:true,enumerable:true,configurable:true TypeError [ERR_INVALID_THIS]: Value of "this" must be of DOMException value 0 TypeError: Value of "this" must be of DOMException value:fn,writable:true,enumerable:false,configurable:true false
+brand message TypeError ERR_INVALID_THIS Value of "this" must be of DOMException | throwInvalidThisError (node:internal/per_context/domexception:17:15) | get message (node:internal/per_context/domexception:90:7) | <file>:100:29
+brand proto message TypeError ERR_INVALID_THIS Value of "this" must be of DOMException | throwInvalidThisError (node:internal/per_context/domexception:17:15) | get message (node:internal/per_context/domexception:90:7) | <file>:101:42
+invalid this message true true stack,message,toString,code value:Value of "this" must be of DOMException,writable:true,enumerable:false,configurable:true value:ERR_INVALID_THIS,writable:true,enumerable:true,configurable:true TypeError [ERR_INVALID_THIS]: Value of "this" must be of DOMException value 0 TypeError: Value of "this" must be of DOMException value:fn,writable:true,enumerable:false,configurable:true false
+brand code TypeError ERR_INVALID_THIS Value of "this" must be of DOMException | throwInvalidThisError (node:internal/per_context/domexception:17:15) | get code (node:internal/per_context/domexception:98:7) | <file>:100:29
+brand proto code TypeError ERR_INVALID_THIS Value of "this" must be of DOMException | throwInvalidThisError (node:internal/per_context/domexception:17:15) | get code (node:internal/per_context/domexception:98:7) | <file>:101:42
+invalid this code true true stack,message,toString,code value:Value of "this" must be of DOMException,writable:true,enumerable:false,configurable:true value:ERR_INVALID_THIS,writable:true,enumerable:true,configurable:true TypeError [ERR_INVALID_THIS]: Value of "this" must be of DOMException value 0 TypeError: Value of "this" must be of DOMException value:fn,writable:true,enumerable:false,configurable:true false
+toString per error false N [ERR_INVALID_THIS]: M n2 [ERR_INVALID_THIS]: undefined
+toString name throws RangeError undefined tn | get name (<file>:121:71)
+toString on undefined TypeError undefined Cannot read properties of undefined (reading 'name') | value (node:internal/per_context/domexception:30:24) | <file>:122:46
+subclass InvalidStateError sm 11 1 true [object DOMException] new DOMException (node:internal/per_context/domexception:53:5) | new Sub (<file>:125:23)
+reflect construct true SecurityError 18
+newTarget Object true true
+newTarget Object name ok Error
+constants 1 25 23 16 25
+constant write TypeError true
+structuredClone false,,,
+getRandomValues true,TypeMismatchError,17,The data argument must be an integer-type TypedArray
+signal reason true AbortError
