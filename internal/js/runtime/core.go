@@ -102,8 +102,13 @@ func (vm *VM) core(k jitcore.HandKernel, this value.Value, args []value.Value) (
 		vm.mem.WriteSlot(mem.HdrCoreCallX, answer.Pair())
 		vm.mem.WriteSlot(mem.HdrCoreCallY, first.Pair())
 		vm.mem.WriteUint64(mem.HdrCoreOut, uint64(coreout.InGo))
+		argc := len(region) - 2
+		if argc >= coreout.ArgcSaturated {
+			vm.mem.WriteUint64(mem.HdrCoreArgc, uint64(argc))
+			argc = coreout.ArgcSaturated
+		}
 		start := vm.mem.HeapNext()
-		declined := jitcore.Call(k, vm.mem.Bytes(), region, len(region)-2)
+		declined := jitcore.Call(k, vm.mem.Bytes(), region, argc)
 		w := vm.mem.ReadUint64(mem.HdrCoreOut)
 		vm.mem.WriteUint64(mem.HdrCoreOut, 0)
 		vm.mem.CloseRoom()

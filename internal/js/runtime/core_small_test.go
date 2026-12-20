@@ -117,3 +117,19 @@ func TestCoreMathRandom(t *testing.T) {
 		t.Fatal("two VMs share a Math.random seed")
 	}
 }
+
+// TestCoreManyArgs: a core builtin called through apply or spread with as many arguments as the
+// ops register's 16 bits count, or more, sees them all (mem.HdrCoreArgc, docs/80 §2.2).
+func TestCoreManyArgs(t *testing.T) {
+	var cases []coreCase
+	for _, n := range []int{1<<16 - 2, 1<<16 - 1, 1 << 16, 100_000} {
+		count := strconv.Itoa(n)
+		cases = append(cases,
+			coreCase{`var a = new Uint8Array(` + count + `).fill(65); a[a.length - 1] = 66; var s = String.fromCharCode.apply(null, a);
+				[s.length, s.charCodeAt(s.length - 1)].join()`, count + ",66", 0, false},
+			coreCase{`String.fromCodePoint(...Array(` + count + `).fill(0x1F600)).length`, strconv.Itoa(2 * n), 0, false},
+			coreCase{`'x'.concat(...Array(` + count + `).fill('a')).length`, strconv.Itoa(n + 1), 0, false},
+		)
+	}
+	runCoreCases(t, cases)
+}
