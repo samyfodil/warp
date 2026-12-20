@@ -527,6 +527,9 @@ func (r *Runtime) rawHostFunc(fn RawFunc) jsruntime.HostFunc {
 		r.bodies = append(r.bodies, lentBody)
 		out, ferr := fn(RawCall{r: r, this: this, args: args})
 		if ferr != nil {
+			if r.vm.HostFrameCount() > entered {
+				r.noteHostThrow(ferr)
+			}
 			res, err = value.Undefined, r.toThrow(ferr)
 		} else {
 			res = out.val()

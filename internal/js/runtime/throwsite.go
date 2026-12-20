@@ -45,9 +45,11 @@ type throwSite struct {
 const throwSiteRing = 8
 
 // noteThrow records the site of te, raised at instruction ip of flat function fn, the first time a
-// catch sees it: a new site for a throw statement, else the site of the throw it goes on with.
+// catch sees it: a new site for a throw statement, else the site of the throw it goes on with. A
+// frame of a host's internal helper script (InternalScriptName) is no site, as V8 locates a throw in
+// a frame with a script: the frame below it takes the throw.
 func (vm *VM) noteThrow(te *ThrownError, fn uint32, ip int32) {
-	if te.sited {
+	if te.sited || int(fn) < len(vm.fnMid) && vm.modules[vm.fnRefMid(fn)].art.SourceName == InternalScriptName {
 		return
 	}
 	te.sited = true
@@ -135,6 +137,9 @@ func (vm *VM) ThrowSite(v value.Value) (ThrowSite, bool) {
 		line, text, start := lineAt(vm.mem.ViewString(flat), s.off)
 		return ThrowSite{Line: line, Text: strings.Clone(text), Start: start}, true
 	}
+	if s.fn&hostFrameBit != 0 {
+		return vm.hostSite(s.fn)
+	}
 	var site ThrowSite
 	found := false
 	vm.emitInlined(traceFrame{fn: s.fn, ip: s.ip}, func(f traceFrame) bool {
@@ -177,8 +182,12 @@ func (vm *VM) ErrorSite(v value.Value) (ThrowSite, bool) {
 	return ThrowSite{}, false
 }
 
-// frameSite is the site of frame f, false for a frame with no script (a builtin's).
+// frameSite is the site of frame f, false for a frame with no script (a builtin's), and for a host
+// frame whose script's source the host does not give.
 func (vm *VM) frameSite(f traceFrame) (ThrowSite, bool) {
+	if f.fn&hostFrameBit != 0 {
+		return vm.hostSite(f.fn)
+	}
 	m, _ := vm.frameProto(f)
 	if f.ip < 0 || m.art.Source == "" {
 		return ThrowSite{}, false

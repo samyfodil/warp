@@ -175,9 +175,10 @@ type config struct {
 	disabled   Feature
 	zzVMOpts   []jsruntime.Option // tests: extra VM options
 
-	stackTraceLimit *int   // WithStackTraceLimit
-	exposeGC        string // WithExposeGC
-	deferExt        bool   // WithDeferredExtensions
+	stackTraceLimit *int                               // WithStackTraceLimit
+	exposeGC        string                             // WithExposeGC
+	deferExt        bool                               // WithDeferredExtensions
+	scriptSource    func(script string) (string, bool) // WithScriptSource
 	data            map[dataKey]any
 
 	compileCache    bool
@@ -229,6 +230,14 @@ func WithStackTraceLimit(n int) Option { return func(c *config) { c.stackTraceLi
 // or "async", flavor "regular" or "last-resort", and the snapshot's filename). A snapshot is written
 // through the host's file system (WithHost), unless SetHeapSnapshotFile says otherwise.
 func WithExposeGC(name string) Option { return func(c *config) { c.exposeGC = name } }
+
+// WithScriptSource gives the Runtime the source of the scripts its InFrame sites name, the library a
+// host writes in Go in place of JS: source(script) is the script's text, false for one the host has
+// none of. A throw from a host function then has the line of its frame's site as its place, which an
+// uncaught exception's report shows, as V8 places a throw in the script of the innermost frame.
+func WithScriptSource(source func(script string) (string, bool)) Option {
+	return func(c *config) { c.scriptSource = source }
+}
 
 // SetExposeGC is WithExposeGC for the realms made from now on, as setting V8's --expose-gc while it
 // runs is: a realm made before keeps what it has.
@@ -444,6 +453,9 @@ func New(opts ...Option) (*Runtime, error) {
 	}
 	if c.exposeGC != "" {
 		vmOpts = append(vmOpts, jsruntime.WithExposeGC(c.exposeGC))
+	}
+	if c.scriptSource != nil {
+		vmOpts = append(vmOpts, jsruntime.WithScriptSource(c.scriptSource))
 	}
 	if c.deferExt {
 		vmOpts = append(vmOpts, jsruntime.WithDeferredExtensions())
@@ -3039,7 +3051,29 @@ func (r *Runtime) InFrameOf(site FrameSite, this, callee Value, fn func() error)
 	}
 	r.vm.PushHostFrame(site.id, recv, fnObj)
 	defer r.vm.PopHostFrame()
-	return fn()
+	err = fn()
+	if err != nil {
+		r.noteHostThrow(err)
+	}
+	return err
+}
+
+// noteHostThrow places err, a throw leaving the innermost host frame, at that frame's site, unless
+// it goes on with a throw JS made (jsruntime.VM.NoteHostThrow).
+func (r *Runtime) noteHostThrow(err error) {
+	var ex *Exception
+	if errors.As(err, &ex) {
+		if ex.val.r == r {
+			if v, err := r.raw(ex.val); err == nil {
+				r.vm.NoteHostThrow(v)
+			}
+		}
+		return
+	}
+	var te *jsruntime.ThrownError
+	if errors.As(err, &te) {
+		r.vm.NoteHostThrow(te.Value)
+	}
 }
 
 // MoveFrame moves the innermost InFrame frame to site, another call its function makes.

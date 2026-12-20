@@ -689,3 +689,67 @@ func TestCalleeFrameSite(t *testing.T) {
 		t.Errorf("frames =\n%s\nwant\n%s", got, strings.Join(want, "\n"))
 	}
 }
+
+// A throw that leaves a host function is placed at its frame's site when the host gives the source
+// of the site's script (WithScriptSource), as V8 places a throw in the innermost frame with a
+// script: a library written in Go reports its own line, as node's "node:fs:2" does. A throw JS made
+// under the host frame keeps its own place, and without the script's source a throw keeps the place
+// of the JS that called the host.
+//
+// Ablate: leave noteHostThrow out of InFrameOf.
+func TestHostThrowSite(t *testing.T) {
+	const lib = "function openSync(path) {\n  return binding.open(path);\n}\n"
+	source := func(script string) (string, bool) { return lib, script == "node:fs" }
+	const main = "function cb() {\n  throw new Error('cb');\n}\nopenSync(globalThis.inner);\n"
+	for _, c := range []struct {
+		name   string
+		opts   []Option
+		inner  bool // the host calls cb, whose throw goes through it
+		script string
+		line   int
+		text   string
+		start  int
+	}{
+		{name: "host", opts: []Option{WithScriptSource(source)}, script: "node:fs", line: 2, text: "  return binding.open(path);", start: 17},
+		{name: "no source", script: "main.js", line: 4, text: "openSync(globalThis.inner);"},
+		{name: "js", opts: []Option{WithScriptSource(source)}, inner: true, script: "main.js", line: 2, text: "  throw new Error('cb');", start: 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := newRT(t, c.opts...)
+			site := r.FrameSite("openSync", "node:fs", 2, 18)
+			var self Value
+			f, err := r.NewFunction("openSync", func(fc FunctionCall) (Value, error) {
+				return Value{}, r.InFrameOf(site, fc.This, self, func() error {
+					if c.inner {
+						cb, err := r.Get("cb")
+						if err != nil {
+							return err
+						}
+						_, err = cb.Call(Value{})
+						return err
+					}
+					return r.ThrowTypeError("open failed")
+				})
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			self = f.Keep()
+			if err := r.Set("openSync", self); err != nil {
+				t.Fatal(err)
+			}
+			if err := r.Set("inner", r.Bool(c.inner)); err != nil {
+				t.Fatal(err)
+			}
+			_, err = r.RunScript("main.js", main)
+			var ex *Exception
+			if !errors.As(err, &ex) {
+				t.Fatalf("run: %v", err)
+			}
+			s, ok := r.ThrowSite(ex.Value())
+			if !ok || s.Script != c.script || s.Line != c.line || s.Text != c.text || c.start != 0 && s.Start != c.start {
+				t.Errorf("site %+v (%v), want %s:%d %q at %d", s, ok, c.script, c.line, c.text, c.start)
+			}
+		})
+	}
+}

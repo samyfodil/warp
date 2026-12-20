@@ -481,6 +481,10 @@ type VM struct {
 	hostFrames    []hostFrame
 	hostFrameMods []*module
 	hostFrameIdx  map[string]uint32
+	// scriptSource is the host's source of the scripts its host frames name (WithScriptSource), and
+	// hostSites the site of each host frame site found from it (hostSite).
+	scriptSource func(script string) (string, bool)
+	hostSites    map[uint32]hostSiteEntry
 	// scriptIDs is the last script id given (V8's Script::Id): to each unit registered, and to each
 	// script a host frame site names; hostScriptIDs is the latter's, by script name.
 	scriptIDs     int

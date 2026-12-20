@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/mem"
@@ -62,6 +63,84 @@ func (vm *VM) PushHostFrame(site uint32, this, fnObj value.Value) {
 
 // MoveHostFrame moves the newest host frame to site, another call its function makes.
 func (vm *VM) MoveHostFrame(site uint32) { vm.hostFrames[len(vm.hostFrames)-1].fn = site }
+
+// WithScriptSource gives the VM the source of the scripts its host frames name, which V8 would hold
+// as the scripts of the functions the host wrote in Go: source(script) is its text, false for a
+// script the host has none of. The line of a host frame's site is then where a throw from it is
+// (V8's message location), as a throw from a function of a script is at its line.
+func WithScriptSource(source func(script string) (string, bool)) Option {
+	return func(vm *VM) { vm.scriptSource = source }
+}
+
+// NoteHostThrow records v, which the host function of the newest host frame throws from there, as
+// thrown at that frame's site, as V8 locates a throw in the innermost frame with a script: a frame
+// whose script the host gives no source of has none, and the JS frame below takes the throw. A throw
+// of v already going on keeps its own site: one JS made, which the host passes on.
+func (vm *VM) NoteHostThrow(v value.Value) {
+	if len(vm.hostFrames) == 0 || vm.liveThrow(v) >= 0 {
+		return
+	}
+	fn := vm.hostFrames[len(vm.hostFrames)-1].fn
+	if _, ok := vm.hostSite(fn); ok {
+		vm.pushThrowSite(throwSite{v: v, fn: fn, ip: -1, src: value.Undefined})
+	}
+}
+
+// hostSiteEntry is a host frame site's ThrowSite, and whether it has one (hostSite).
+type hostSiteEntry struct {
+	site ThrowSite
+	ok   bool
+}
+
+// hostSite is the site of host frame site fn: its line of its script, from the host's source of it
+// (WithScriptSource); false without the source, or for a frame that shows no position. Each site's
+// is found once.
+func (vm *VM) hostSite(fn uint32) (ThrowSite, bool) {
+	i := fn &^ hostFrameBit
+	if e, ok := vm.hostSites[i]; ok {
+		return e.site, e.ok
+	}
+	var e hostSiteEntry
+	if m := vm.hostFrameMods[i]; m.hostLine > 0 && vm.scriptSource != nil {
+		if src, ok := vm.scriptSource(m.art.SourceName); ok {
+			if text, ok := nthLine(src, m.hostLine); ok {
+				e = hostSiteEntry{ThrowSite{Script: m.art.SourceName, Line: m.hostLine, Text: strings.Clone(text),
+					Start: max(m.hostColumn-1, 0)}, true}
+			}
+		}
+	}
+	if vm.hostSites == nil {
+		vm.hostSites = map[uint32]hostSiteEntry{}
+	}
+	vm.hostSites[i] = e
+	return e.site, e.ok
+}
+
+// nthLine is line n (from 1) of text, its lines ending as a script's do: at "\n", "\r\n", "\r",
+// U+2028 and U+2029.
+func nthLine(text string, n int) (string, bool) {
+	line, lo := 1, 0
+	for i := 0; i <= len(text); i++ {
+		end := i
+		switch {
+		case i == len(text):
+		case text[i] == '\r':
+			if i+1 < len(text) && text[i+1] == '\n' {
+				i++
+			}
+		case text[i] == '\n':
+		case text[i] == 0xE2 && i+2 < len(text) && text[i+1] == 0x80 && (text[i+2] == 0xA8 || text[i+2] == 0xA9):
+			i += 2
+		default:
+			continue
+		}
+		if line == n {
+			return text[lo:end], true
+		}
+		line, lo = line+1, i+1
+	}
+	return "", false
+}
 
 // PopHostFrame pops the newest host frame.
 func (vm *VM) PopHostFrame() { vm.hostFrames = vm.hostFrames[:len(vm.hostFrames)-1] }
