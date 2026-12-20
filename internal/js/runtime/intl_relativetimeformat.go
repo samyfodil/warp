@@ -56,11 +56,9 @@ func rtfStyleIndex(style string) int {
 // rtfUnitData resolves (locale, style, unit) through the CLDR fallback chain. Within a locale a
 // narrower style falls back to the wider ones — gen/cldrfields drops a width that repeats the next
 // wider one, so an absent narrow cell means "spelled the same as short/long", not "no data". Across
-// locales it is the truncation fallback the other CLDR-backed services use, bottoming out at root.
+// locales it is the CLDR parent chain the other CLDR-backed services walk (en-GB → en-001 → en),
+// bottoming out at root; a regional locale holds only the units that differ from its parent's.
 func rtfUnitData(locale, style, unit string) *rtfCLDRUnit {
-	if j := strings.Index(locale, "-u-"); j >= 0 {
-		locale = locale[:j]
-	}
 	top := rtfStyleIndex(style)
 	pick := func(ld *rtfCLDRLocale) *rtfCLDRUnit {
 		for si := top; si >= 0; si-- {
@@ -70,20 +68,12 @@ func rtfUnitData(locale, style, unit string) *rtfCLDRUnit {
 		}
 		return nil
 	}
-	for {
-		if ld, ok := rtfCLDRLocales()[locale]; ok {
+	for _, t := range cldrLookupTags(locale) {
+		if ld, ok := rtfCLDRLocales()[t]; ok {
 			if u := pick(ld); u != nil {
 				return u
 			}
 		}
-		i := strings.LastIndexByte(locale, '-')
-		if i < 0 {
-			break
-		}
-		locale = locale[:i]
-	}
-	if ld, ok := rtfCLDRLocales()["und"]; ok {
-		return pick(ld)
 	}
 	return nil
 }

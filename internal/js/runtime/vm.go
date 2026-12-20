@@ -169,6 +169,8 @@ type VM struct {
 	evalMod map[evalModKey]int
 	// callees memoizes the callee text of the call sites a TypeError was thrown at (calleetext.go).
 	callees map[calleeKey]calleeText
+	// collators are the collators Intl.Collator compares with (intl_collator.go).
+	collators colCache
 	// throwSites are the sites of the throws no catch has taken (throwsite.go), ordered by throwSeq.
 	throwSites [throwSiteRing]throwSite
 	throwSeq   uint64

@@ -28,6 +28,24 @@ func TestCollatorDropsUnsupportedCollation(t *testing.T) {
 	}
 }
 
+// ignorePunctuation makes punctuation and spaces ignorable and leaves letters ordered; Thai turns it
+// on by default. Expectations are node 26's.
+func TestCollatorIgnorePunctuationKeepsLetterOrder(t *testing.T) {
+	cases := []struct{ src, want string }{
+		{`String(new Intl.Collator("en",{ignorePunctuation:true}).compare("a","b"))`, "-1"},
+		{`String(new Intl.Collator("en",{ignorePunctuation:true}).compare("a b","ab"))`, "0"},
+		{`String(new Intl.Collator("en",{ignorePunctuation:true}).compare("a-b","ab"))`, "0"},
+		{`String(new Intl.Collator("th").compare("ก","ข"))`, "-1"},
+		{`["c","a","b"].sort(new Intl.Collator("th").compare).join()`, "a,b,c"},
+		{`String("a".localeCompare("b","th"))`, "-1"},
+	}
+	for _, c := range cases {
+		if got := evalString(t, c.src); got != c.want {
+			t.Errorf("%s = %q, want %q", c.src, got, c.want)
+		}
+	}
+}
+
 // usage:"search" must use the locale's CLDR search collation, which for German equates ä/ö/ü/ß with
 // ae/oe/ue/ss — so "AE" sorts BEFORE "Ä" under search and after it under sort
 // (intl402/Collator/usage-de.js). A locale with no search tailoring keeps its sort order.

@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"bytes"
 	"sort"
 	"strings"
 	"unicode"
@@ -322,16 +323,34 @@ func stripCombiningMarks(s string) string {
 	return b.String()
 }
 
-// colCompareStrings returns -1/0/1 for the two strings under this collator's resolved options.
-func (vm *VM) colCompareStrings(ref uint32, x, y string) int {
-	tag, err := language.Parse(vm.slotStr(ref, colLocale, "en-US"))
+// colOptions are the resolved options a comparison depends on.
+type colOptions struct {
+	locale, usage, sensitivity string
+	ignorePunct, numeric       bool
+}
+
+// colCache holds the collators built for each colOptions: building one parses the locale and copies
+// its table, too much for every comparison of a sort. A program can make any number of option sets,
+// so the cache starts over past colCacheMax.
+type colCache struct {
+	m    map[colOptions]*collate.Collator
+	keys collate.Buffer
+}
+
+const colCacheMax = 64
+
+func (c *colCache) collator(o colOptions) *collate.Collator {
+	if col, ok := c.m[o]; ok {
+		return col
+	}
+	tag, err := language.Parse(o.locale)
 	if err != nil {
 		tag = language.English
 	}
 	// usage:"search" asks for the locale's CLDR search collation. x/text ships none, so German, whose
 	// search tailoring equates ä/ö/ü/ß with ae/oe/ue/ss like the phonebook tailoring, is special-cased;
 	// other locales fall back to sort order. Widening this needs CLDR's collation XML.
-	if vm.slotStr(ref, colUsage, "sort") == "search" {
+	if o.usage == "search" {
 		if b, c := tag.Base(); c > language.No && b.String() == "de" {
 			if t, terr := tag.SetTypeForKey("co", "phonebk"); terr == nil {
 				tag = t
@@ -339,22 +358,53 @@ func (vm *VM) colCompareStrings(ref uint32, x, y string) int {
 		}
 	}
 	var opts []collate.Option
-	switch vm.slotStr(ref, colSensitivity, "variant") {
+	switch o.sensitivity {
 	case "base":
 		opts = append(opts, collate.IgnoreCase, collate.IgnoreDiacritics, collate.IgnoreWidth)
 	case "accent":
 		opts = append(opts, collate.IgnoreCase, collate.IgnoreWidth)
 	case "case":
 		opts = append(opts, collate.IgnoreDiacritics, collate.IgnoreWidth)
-		x, y = stripCombiningMarks(x), stripCombiningMarks(y)
 	}
-	if v, ok := vm.getSlot(ref, colIgnorePunct); ok && v == value.True {
+	if o.ignorePunct {
 		opts = append(opts, colAltShifted)
 	}
-	if v, ok := vm.getSlot(ref, colNumeric); ok && v == value.True {
+	if o.numeric {
 		opts = append(opts, collate.Numeric)
 	}
-	return collate.New(tag, opts...).CompareString(x, y)
+	if c.m == nil || len(c.m) >= colCacheMax {
+		c.m = map[colOptions]*collate.Collator{}
+	}
+	col := collate.New(tag, opts...)
+	c.m[o] = col
+	return col
+}
+
+// colCompareStrings returns -1/0/1 for the two strings under this collator's resolved options.
+func (vm *VM) colCompareStrings(ref uint32, x, y string) int {
+	o := colOptions{
+		locale:      vm.slotStr(ref, colLocale, "en-US"),
+		usage:       vm.slotStr(ref, colUsage, "sort"),
+		sensitivity: vm.slotStr(ref, colSensitivity, "variant"),
+	}
+	if v, ok := vm.getSlot(ref, colIgnorePunct); ok && v == value.True {
+		o.ignorePunct = true
+	}
+	if v, ok := vm.getSlot(ref, colNumeric); ok && v == value.True {
+		o.numeric = true
+	}
+	if o.sensitivity == "case" {
+		x, y = stripCombiningMarks(x), stripCombiningMarks(y)
+	}
+	col := vm.collators.collator(o)
+	if !o.ignorePunct {
+		return col.CompareString(x, y)
+	}
+	// x/text's Compare skips the primary level under alternate=shifted (its "TODO: handle shifted"),
+	// so every pair of letters compares equal there; the sort keys it builds do apply the primaries.
+	c := &vm.collators
+	c.keys.Reset()
+	return bytes.Compare(col.KeyFromString(&c.keys, x), col.KeyFromString(&c.keys, y))
 }
 
 func hostColCompareGetter(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {

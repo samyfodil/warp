@@ -14,9 +14,9 @@
 // dateTimeField names, and the field names DateTimeFormat's pattern generator writes into an
 // appendItems pattern.
 //
-// WHICH locales: the BASE (region-free) locales ICU has a bundle for (icudata), the locales V8
-// serves, plus root ("und"). Region variants are served by their parent at run time;
-// CLDR carries no per-region relative-time deltas for them to lose.
+// WHICH locales: every locale ICU has a bundle for (icudata), plus root ("und"). A base locale's
+// tables are whole; a regional locale (en-GB, fr-CA) keeps only the units and names that differ from
+// its CLDR parent's (en-GB's is en-001), which the runtime reads for the rest.
 //
 // A style whose cell is IDENTICAL to the next wider style's is dropped, and the runtime falls back
 // narrow → short → long → next locale in the chain. That is the same answer with a third of the
@@ -38,6 +38,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/samyfodil/warp/gen/internal/cldrjson"
 	"github.com/samyfodil/warp/gen/internal/icudata"
 	"github.com/samyfodil/warp/gen/internal/lazytab"
 )
@@ -72,6 +73,8 @@ func (u *unitData) equal(v *unitData) bool {
 // localeData is one locale's three style tables, each unit → cell.
 type localeData [3]map[string]*unitData
 
+func (ld localeData) empty() bool { return len(ld[0])+len(ld[1])+len(ld[2]) == 0 }
+
 // nameFields are the CLDR date fields whose display names are emitted: the fields ICU's
 // DateTimePatternGenerator names in its appendItems ("2024 (day: 4)"), which include every
 // Intl.DisplayNames dateTimeField code's.
@@ -86,6 +89,41 @@ func main() {
 	locales := icudata.BaseLocales()
 	fmt.Fprintf(os.Stderr, "locales: %d\n", len(locales))
 
+	data, names := fetchAll(locales)
+
+	// cldr-json's data is resolved: a regional locale's tables are what the runtime must answer for
+	// it, and its nearest fetched parent's are what the runtime answers without an entry.
+	regional := icudata.RegionalLocales()
+	fmt.Fprintf(os.Stderr, "regional locales: %d\n", len(regional))
+	full, fullNames := fetchAll(regional)
+	all := locales
+	for _, loc := range regional {
+		pd, pn := parentTables(loc, full, data, fullNames, names)
+		ld, fn := diffUnits(full[loc], pd), diffNames(fullNames[loc], pn)
+		if ld.empty() && len(fn) == 0 {
+			continue
+		}
+		data[loc], names[loc] = ld, fn
+		all = append(all, loc)
+	}
+	sort.Strings(all)
+	emit(all, data, names)
+}
+
+// parentTables is the tables of loc's nearest fetched ancestor, regional or base.
+func parentTables(loc string, full, base map[string]localeData, fullNames, baseNames map[string]fieldNames) (localeData, fieldNames) {
+	for p := cldrjson.Parent(loc); p != ""; p = cldrjson.Parent(p) {
+		if d, ok := full[p]; ok {
+			return d, fullNames[p]
+		}
+		if d, ok := base[p]; ok {
+			return d, baseNames[p]
+		}
+	}
+	return localeData{}, nil
+}
+
+func fetchAll(locales []string) (map[string]localeData, map[string]fieldNames) {
 	data := map[string]localeData{}
 	names := map[string]fieldNames{}
 	var mu sync.Mutex
@@ -104,7 +142,43 @@ func main() {
 		}(loc)
 	}
 	wg.Wait()
-	emit(locales, data, names)
+	return data, names
+}
+
+// diffUnits is the units of ld whose cells differ from parent's at some width, each with all its
+// widths, so a lookup that finds the unit in ld never needs the parent's.
+func diffUnits(ld, parent localeData) localeData {
+	var out localeData
+	for _, unit := range rtfUnits {
+		same := true
+		for si := range ld {
+			if !ld[si][unit].equal(parent[si][unit]) {
+				same = false
+			}
+		}
+		if same {
+			continue
+		}
+		for si := range ld {
+			if u, ok := ld[si][unit]; ok {
+				if out[si] == nil {
+					out[si] = map[string]*unitData{}
+				}
+				out[si][unit] = u
+			}
+		}
+	}
+	return out
+}
+
+func diffNames(fn, parent fieldNames) fieldNames {
+	out := fieldNames{}
+	for f, n := range fn {
+		if parent[f] != n {
+			out[f] = n
+		}
+	}
+	return out
 }
 
 func fetchLocale(loc string) (localeData, fieldNames) {

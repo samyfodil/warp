@@ -18,3 +18,22 @@ func TestRTFPatternWithoutPlaceholder(t *testing.T) {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }
+
+// A regional locale reads its own relative-time data, then its CLDR parent's: en-GB and en-IN
+// inherit en-001's abbreviations, not en's. Every want is node 26.15's.
+func TestRTFRegionalData(t *testing.T) {
+	cases := []struct{ src, want string }{
+		{`new Intl.RelativeTimeFormat("en-GB",{style:"short"}).format(-3,"quarter")`, "3 qtr ago"},
+		{`new Intl.RelativeTimeFormat("en-IN",{style:"narrow"}).format(-5,"minute")`, "5 min ago"},
+		{`new Intl.RelativeTimeFormat("en-GB",{style:"narrow",numeric:"auto"}).format(2,"day")`, "in 2 days"},
+		{`new Intl.RelativeTimeFormat("en-AU",{style:"short"}).format(-3,"quarter")`, "3 qtrs ago"},
+		{`new Intl.RelativeTimeFormat("en",{style:"narrow"}).format(-5,"minute")`, "5m ago"},
+		{`new Intl.RelativeTimeFormat("fr-CA",{style:"short",numeric:"auto"}).format(1,"quarter")`, "trim. prochain"},
+		{`new Intl.RelativeTimeFormat("pt-PT",{style:"narrow"}).format(-5,"minute")`, "-5 min"},
+	}
+	for _, c := range cases {
+		if got := evalString(t, c.src); got != c.want {
+			t.Errorf("%s = %q, want %q", c.src, got, c.want)
+		}
+	}
+}
