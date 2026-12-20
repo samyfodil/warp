@@ -69,6 +69,11 @@ const (
 // syntax is a syntax error, and what one changes of a builtin's answer is as before it.
 func WithoutFeatures(f Feature) Option { return func(vm *VM) { vm.disabled |= f } }
 
+// SetWithoutFeatures makes f the features the realms made and the code parsed from now on are
+// without, in place of WithoutFeatures's, as V8 reads its flags as it makes a context and as it
+// parses: a realm made before keeps what it has.
+func (vm *VM) SetWithoutFeatures(f Feature) { vm.disabled = f }
+
 // featureOn reports whether the VM has f.
 func (vm *VM) featureOn(f Feature) bool { return vm.disabled&f == 0 }
 
@@ -242,9 +247,15 @@ func (vm *VM) localeInfoGetters() error {
 
 // ParseOptions are the parser options the VM's features call for: a parse of its code accepts the
 // syntax it has and no other.
-func (vm *VM) ParseOptions() []parser.Option {
-	if vm.featureOn(FeatureExplicitResourceManagement) {
+func (vm *VM) ParseOptions() []parser.Option { return ParseOptionsWithout(vm.disabled) }
+
+// ParseOptionsWithout are the parser options of a VM without the features disabled.
+func ParseOptionsWithout(disabled Feature) []parser.Option {
+	if disabled&FeatureExplicitResourceManagement == 0 {
 		return nil
 	}
 	return []parser.Option{parser.WithoutUsing()}
 }
+
+// DisabledFeatures are the features the VM is without now.
+func (vm *VM) DisabledFeatures() Feature { return vm.disabled }

@@ -99,3 +99,21 @@ func TestWithoutFeatures(t *testing.T) {
 		t.Errorf("with the stack accessor: %s", got)
 	}
 }
+
+// TestStackTraceLimit: WithStackTraceLimit is the Error.stackTraceLimit of the main realm and of a
+// context, and the frames an Error captures; without it V8's 10.
+func TestStackTraceLimit(t *testing.T) {
+	const probe = `function f(n) { return n ? f(n - 1) : new Error().stack.split("\n").length - 1 }
+		[Error.stackTraceLimit, f(20)].join()`
+	if got := must(t)(newRT(t).RunString(probe)).String(); got != "10,10" {
+		t.Errorf("default: %s", got)
+	}
+	r := newRT(t, WithStackTraceLimit(3))
+	if got := must(t)(r.RunString(probe)).String(); got != "3,3" {
+		t.Errorf("3: %s", got)
+	}
+	ctx := must(t)(r.NewContext(nil))
+	if got := must(t)(r.RunScriptInContext(ctx, "c.js", probe, Value{})).String(); got != "3,3" {
+		t.Errorf("context: %s", got)
+	}
+}

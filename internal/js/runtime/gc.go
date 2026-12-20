@@ -40,12 +40,16 @@ func SetGenerationalForTest(on, verify bool) (restore func()) {
 
 // minorDue reports whether the next collection is a minor one: in generational mode, until the
 // memory says a full one is due, or all but every stressFullEvery-th under the stress option, and
-// never while reducing memory, asked for a full one (gcFull) or for the memory the buffers hold
-// outside the arena (mem.ExternalDue).
+// never while reducing memory, asked for a full one (gcFull, or the gc extension's) or for the
+// memory the buffers hold outside the arena (mem.ExternalDue); always when the gc extension asked
+// for a minor one.
 func (vm *VM) minorDue() bool {
 	switch {
-	case !vm.mem.Generational() || vm.mem.ReducingMemory() || vm.gcFull || vm.mem.ExternalDue():
+	case !vm.mem.Generational() || vm.mem.ReducingMemory() || vm.gcFull || vm.gcForced == gcForcedMajor ||
+		vm.mem.ExternalDue():
 		return false
+	case vm.gcForced == gcForcedMinor:
+		return true
 	case vm.mem.GCStress():
 		return vm.gcCycles%stressFullEvery != stressFullEvery-1
 	}
@@ -64,9 +68,10 @@ func (vm *VM) collect() {
 	// the arena (rare: one per 64 MB it grows) drops it and marks afresh: it frees what died since the
 	// mark began. In generational mode a mark begins only where a full collection would run. A lazy
 	// sweep under way (mem.SweepStep) is stepped the same way, and a collection finishes it as it
-	// begins.
-	whole := vm.gcFull || vm.mem.ReducingMemory() || vm.mem.ExternalDue()
-	if vm.mem.Sweeping() && !whole && (!vm.mem.SweepStep() || !vm.mem.HeapPressure()) {
+	// begins. A collection the gc extension asked for (gcForced) steps nothing: it collects, a minor
+	// one asked for while a mark is under way that mark's final pause.
+	whole := vm.gcFull || vm.gcForced == gcForcedMajor || vm.mem.ReducingMemory() || vm.mem.ExternalDue()
+	if vm.mem.Sweeping() && !whole && vm.gcForced == 0 && (!vm.mem.SweepStep() || !vm.mem.HeapPressure()) {
 		return
 	}
 	finishing := vm.mem.Marking()
@@ -74,11 +79,11 @@ func (vm *VM) collect() {
 	case finishing && whole:
 		vm.dropMarking()
 		finishing = false
-	case finishing:
+	case finishing && vm.gcForced == 0:
 		if !vm.mem.MarkEndDue() && !vm.markStep() {
 			return
 		}
-	case !whole && !vm.minorDue() && vm.mem.MarkDue():
+	case !whole && vm.gcForced == 0 && !vm.minorDue() && vm.mem.MarkDue():
 		vm.beginMarking()
 		return
 	}
@@ -111,6 +116,7 @@ func (vm *VM) collect() {
 		vm.gcPrologue()
 	}
 	minor := !finishing && vm.minorDue()
+	vm.gcForced = 0
 	typ := GCMarkSweepCompact
 	if minor {
 		typ = GCMinorMarkSweep
@@ -313,6 +319,10 @@ func (vm *VM) markRootSet() {
 	// still going to resolve.
 	for _, w := range vm.asyncWaits {
 		vm.markReachable(vm.promiseObj(w.promCell))
+	}
+	// The gc extension's async collections' promises, which their posted tasks resolve.
+	for _, a := range vm.gcAsync {
+		vm.markReachable(vm.promiseObj(a.cell))
 	}
 	// Generator/async frames currently being DRIVEN (heap TagFrames, not on the stack) — EVERY level
 	// of the nest, not just the innermost: curGen is only the top of this stack, and the outer levels

@@ -67,6 +67,7 @@ func SetGrowingFactorForTest(f float64) (restore func()) {
 // what it gave back with Free meanwhile. A lazy sweep under way ends first.
 func (m *Memory) BeginCollection() {
 	m.FinishSweep()
+	m.collectRequested = false
 	switch {
 	case !m.generational || m.minor:
 	case m.marking:

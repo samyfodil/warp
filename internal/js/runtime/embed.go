@@ -79,7 +79,7 @@ func (vm *VM) Idle() bool {
 // JobsPending reports whether RunJobs has anything to do: a queued job, an outstanding
 // Atomics.waitAsync, or a FinalizationRegistry cleanup.
 func (vm *VM) JobsPending() bool {
-	return vm.jobHead() != 0 || vm.waitsPending() || vm.finRegPending
+	return vm.jobHead() != 0 || vm.waitsPending() || vm.finRegPending || vm.asyncGCPending()
 }
 
 // ContinuationData is the continuation-preserved data current now: what a promise reaction made

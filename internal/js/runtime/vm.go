@@ -341,6 +341,22 @@ type VM struct {
 	// WithCannotBlock; Atomics.wait throws a TypeError on such an agent.
 	cannotBlock bool
 
+	// initialStackTraceLimit is the Error.stackTraceLimit each realm starts with (WithStackTraceLimit).
+	initialStackTraceLimit int
+
+	// exposeGC is the global name V8's gc extension takes in each realm made from now on, "" for
+	// none (gcext.go); gcForced the collection it asked for, which the next collection is;
+	// gcAsync its async collections not yet run, whose promises are GC roots; gcForcedPrologue
+	// and gcSnapshot the embedder's hooks (SetForcedGCHooks). extDeferred holds the first realm's
+	// extensions back (WithDeferredExtensions); extPending says InstallExtensions has them to install.
+	exposeGC         string
+	extDeferred      bool
+	extPending       bool
+	gcForced         gcForce
+	gcAsync          []asyncGC
+	gcForcedPrologue func()
+	gcSnapshot       func(filename string)
+
 	// smallIntStrs caches the canonical string ref for each small integer ("0".."255"), filled lazily
 	// from internPropKey; the refs are pinned interned strings so they survive every sweep.
 	smallIntStrs [256]uint32
@@ -1097,9 +1113,23 @@ func WithCannotBlock() Option {
 	return func(vm *VM) { vm.cannotBlock = true }
 }
 
+// defaultStackTraceLimit is V8's --stack-trace-limit default (JSC's is 100).
+const defaultStackTraceLimit = 10
+
+// WithStackTraceLimit makes n the Error.stackTraceLimit every realm starts with, as V8's
+// --stack-trace-limit does.
+func WithStackTraceLimit(n int) Option {
+	return func(vm *VM) { vm.initialStackTraceLimit = n }
+}
+
+// SetStackTraceLimit makes n the Error.stackTraceLimit of the realms made from now on, as setting
+// V8's --stack-trace-limit while it runs (V8::SetFlagsFromString) does.
+func (vm *VM) SetStackTraceLimit(n int) { vm.initialStackTraceLimit = n }
+
 // New constructs a VM over the given Memory substrate, applying any options.
 func New(m *mem.Memory, opts ...Option) *VM {
-	vm := &VM{mem: m, shapes: enableShapes, hostNewTarget: value.Undefined, pendingNewTarget: value.Undefined}
+	vm := &VM{mem: m, shapes: enableShapes, hostNewTarget: value.Undefined, pendingNewTarget: value.Undefined,
+		initialStackTraceLimit: defaultStackTraceLimit}
 	// The embedder's continuation-preserved data (V8's ContinuationPreservedEmbedderData) lives in the
 	// arena header (mem.HdrContinuation), where the native builtins read it: each reaction captures it
 	// when made and runs with it restored. Node's AsyncContextFrame is it.
@@ -2905,7 +2935,17 @@ func (vm *VM) drainAfterMain(res value.Value, err error) (value.Value, error) {
 			continue
 		}
 		if vm.taskRunner != nil {
-			break // the runner's tasks settle the waits
+			break // the runner's tasks settle the waits and run the gc extension's async collections
+		}
+		// The gc extension's async collections, the tasks V8 posts, run once the queue is empty.
+		if len(vm.gcAsync) > 0 {
+			if gerr := vm.runAsyncGC(vm.gcAsync[0].cell); gerr != nil {
+				if err == nil {
+					err = gerr
+				}
+				break
+			}
+			continue
 		}
 		n, serr := vm.settleReadyWaits()
 		if serr != nil {

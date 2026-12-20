@@ -150,7 +150,11 @@ func (vm *VM) InstallBuiltins() error {
 	if err := vm.markExitFrameBuiltins(); err != nil {
 		return err
 	}
-	return vm.nameStackBuiltins()
+	if err := vm.nameStackBuiltins(); err != nil {
+		return err
+	}
+	// After the builtins, as V8 installs its extensions: an API function, which no stack trace shows.
+	return vm.installExtensions()
 }
 
 func (vm *VM) installBuiltins() error {
@@ -418,12 +422,11 @@ func (vm *VM) installBuiltins() error {
 			return err
 		}
 		// Error.stackTraceLimit: how many frames an Error records when created (errorstack.go reads it).
-		// Default 10 follows V8 (JSC uses 100).
 		limitKey, err := vm.internPropKey("stackTraceLimit")
 		if err != nil {
 			return err
 		}
-		if err := vm.defineOwnProp(errCtor.Ref(), limitKey, value.Number(10), value.PropWritable|value.PropEnumerable|value.PropConfigurable); err != nil {
+		if err := vm.defineOwnProp(errCtor.Ref(), limitKey, value.Number(float64(vm.initialStackTraceLimit)), value.PropWritable|value.PropEnumerable|value.PropConfigurable); err != nil {
 			return err
 		}
 	}

@@ -38,6 +38,8 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"os"
+	"path/filepath"
 	"reflect"
 	"runtime"
 	"runtime/debug"
@@ -88,6 +90,8 @@ type Runtime struct {
 	goCycleDone *atomic.Bool
 	// pinsAtGoGC is the live pin count when releasePins last ran the Go collector.
 	pinsAtGoGC int
+	// snapshotFile writes the heap snapshot the gc extension asks for (SetHeapSnapshotFile).
+	snapshotFile func(name string)
 
 	depth   int      // host functions currently on the Go stack
 	scripts []string // names of the scripts being run, innermost last
@@ -170,7 +174,11 @@ type config struct {
 	hostmods   *hostmod.Registry
 	disabled   Feature
 	zzVMOpts   []jsruntime.Option // tests: extra VM options
-	data       map[dataKey]any
+
+	stackTraceLimit *int   // WithStackTraceLimit
+	exposeGC        string // WithExposeGC
+	deferExt        bool   // WithDeferredExtensions
+	data            map[dataKey]any
 
 	compileCache    bool
 	compileCacheDir string
@@ -206,8 +214,78 @@ const (
 )
 
 // WithoutFeatures makes a Runtime without the features f names: their builtins are not there and
-// their syntax is a syntax error, as in an engine that predates them.
-func WithoutFeatures(f Feature) Option { return func(c *config) { c.disabled |= f } }
+// their syntax is a syntax error, as in an engine that predates them. A later WithoutFeatures
+// replaces an earlier one, as a flag's last value is its value: a Worker's options, after the ones
+// its parent was made with, give it the features of the parent's flags now.
+func WithoutFeatures(f Feature) Option { return func(c *config) { c.disabled = f } }
+
+// WithStackTraceLimit makes n the Error.stackTraceLimit every realm starts with (default 10), as
+// V8's --stack-trace-limit does.
+func WithStackTraceLimit(n int) Option { return func(c *config) { c.stackTraceLimit = &n } }
+
+// WithExposeGC installs V8's gc extension in every realm as the global name ("" for none), as V8's
+// --expose-gc ("gc") and --expose-gc-as do: a function that collects at once with no argument, and
+// as its options object says otherwise (type "minor", "major" or "major-snapshot", execution "sync"
+// or "async", flavor "regular" or "last-resort", and the snapshot's filename). A snapshot is written
+// through the host's file system (WithHost), unless SetHeapSnapshotFile says otherwise.
+func WithExposeGC(name string) Option { return func(c *config) { c.exposeGC = name } }
+
+// SetExposeGC is WithExposeGC for the realms made from now on, as setting V8's --expose-gc while it
+// runs is: a realm made before keeps what it has.
+func (r *Runtime) SetExposeGC(name string) { r.vm.SetExposeGC(name) }
+
+// WithDeferredExtensions has the Runtime's extensions (WithExposeGC) wait for InstallExtensions in
+// its first realm, as V8 installs them in a context it deserializes from a snapshot after the
+// globals the snapshot holds: for an embedder that makes those globals once the Runtime is made.
+func WithDeferredExtensions() Option { return func(c *config) { c.deferExt = true } }
+
+// InstallExtensions installs the extensions WithDeferredExtensions held back.
+func (r *Runtime) InstallExtensions() error { return r.vm.InstallExtensions() }
+
+// SetStackTraceLimit is WithStackTraceLimit for the realms made from now on.
+func (r *Runtime) SetStackTraceLimit(n int) { r.vm.SetStackTraceLimit(n) }
+
+// SetWithoutFeatures makes f the features the realms made and the code parsed from now on are
+// without, in place of WithoutFeatures's: a realm made before keeps what it has.
+func (r *Runtime) SetWithoutFeatures(f Feature) { r.vm.SetWithoutFeatures(f) }
+
+// SetHeapSnapshotFile sets what writes the heap snapshot the gc extension's major-snapshot
+// collection asks for to the file name (nil: none is written).
+func (r *Runtime) SetHeapSnapshotFile(write func(name string)) { r.snapshotFile = write }
+
+// forcedGC runs before a collection the gc extension asks for: the pins of the Values Go dropped
+// are released first, as V8's forced collections run the embedder's weak callbacks.
+func (r *Runtime) forcedGC() {
+	if r.faultErr == nil {
+		r.releaseDropped()
+	}
+}
+
+func (r *Runtime) gcSnapshot(name string) {
+	if r.snapshotFile != nil && r.faultErr == nil {
+		r.snapshotFile(name)
+	}
+}
+
+// hostSnapshotFile writes a heap snapshot to the file name of h's file system, a relative name
+// against its working directory. A failure writes none, as V8's gc extension treats none as fatal.
+func (r *Runtime) hostSnapshotFile(h *hostos.Host) func(string) {
+	return func(name string) {
+		if !filepath.IsAbs(name) {
+			wd, err := h.Proc.Getwd()
+			if err != nil {
+				return
+			}
+			name = filepath.Join(wd, name)
+		}
+		f, err := h.FS.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o666)
+		if err != nil {
+			return
+		}
+		r.WriteHeapSnapshot(f, true)
+		f.Close()
+	}
+}
 
 // WithMemoryLimit sets the arena cap in bytes (default 256 MiB, at most 4 GiB). The call-stack budget
 // scales with it, in the ratio the warp CLI and the conformance runner use.
@@ -361,6 +439,15 @@ func New(opts ...Option) (*Runtime, error) {
 	if c.disabled != 0 {
 		vmOpts = append(vmOpts, jsruntime.WithoutFeatures(c.disabled))
 	}
+	if c.stackTraceLimit != nil {
+		vmOpts = append(vmOpts, jsruntime.WithStackTraceLimit(*c.stackTraceLimit))
+	}
+	if c.exposeGC != "" {
+		vmOpts = append(vmOpts, jsruntime.WithExposeGC(c.exposeGC))
+	}
+	if c.deferExt {
+		vmOpts = append(vmOpts, jsruntime.WithDeferredExtensions())
+	}
 	vmOpts = append(vmOpts, c.zzVMOpts...)
 	// 256 MiB : 128 KiB stack is the CLI's ratio (cmd/warp).
 	stack := c.memBytes / 2048
@@ -393,6 +480,10 @@ func New(opts ...Option) (*Runtime, error) {
 		r.ctxFired.Add(1)
 	}
 	v.SetGCPrologue(r.releasePins)
+	v.SetForcedGCHooks(r.forcedGC, r.gcSnapshot)
+	if c.host != nil {
+		r.snapshotFile = r.hostSnapshotFile(c.host)
+	}
 	v.SetFastPanic(r.fastPanicked)
 	r.manualJobs = c.manualJobs
 	r.postTo = c.postTo
@@ -1594,6 +1685,10 @@ func (r *Runtime) RunJobs() error {
 			if err := r.drainJobs(); err != nil {
 				return err
 			}
+		} else {
+			// V8's checkpoint ends with ClearKeptObjects, jobs or none: the WeakRef targets the
+			// macrotask kept are its no longer.
+			r.vm.ClearKeptObjects()
 		}
 		if ran, err := r.runPosted(); !ran || err != nil {
 			return err

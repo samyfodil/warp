@@ -917,9 +917,10 @@ func (vm *VM) CompileErrorAt(err error, lineOffset, columnOffset int) error {
 // by any number of VMs (RunArtifact), each building its own module from it. name is the file name
 // its stack frames report ("<anonymous>" when empty). A syntax or early error is returned as is. The
 // unit is the eval cache's, as a named script's is, so compiling the same source again under the
-// same name compiles nothing (V8's compilation cache): the parse is with every feature on.
-func CompileScriptArtifact(name, source string) (*bytecode.Artifact, error) {
-	key := evalCacheKey{src: source, name: name}
+// same name compiles nothing (V8's compilation cache). The parse is a VM's without the features
+// disabled.
+func CompileScriptArtifact(name, source string, disabled Feature) (*bytecode.Artifact, error) {
+	key := evalCacheKey{src: source, name: name, disabled: disabled}
 	if e, ok := evalCacheGet(key); ok {
 		return e.art, nil
 	}
@@ -927,7 +928,7 @@ func CompileScriptArtifact(name, source string) (*bytecode.Artifact, error) {
 	if parseName == "" {
 		parseName = "<anonymous>"
 	}
-	prog, err := parser.Parse(parseName, source)
+	prog, err := parser.Parse(parseName, source, ParseOptionsWithout(disabled)...)
 	if err != nil {
 		return nil, err
 	}

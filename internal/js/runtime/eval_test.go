@@ -116,19 +116,27 @@ func TestEvalCacheEviction(t *testing.T) {
 // Ablate: CompileScriptArtifact without the evalCacheGet lookup -- the second compile is a new unit.
 func TestCompileScriptArtifactCached(t *testing.T) {
 	src := "Uint8Array.name + ':' + (typeof zzCompileCachedProbe)"
-	a, err := CompileScriptArtifact("evalmachine.<anonymous>", src)
+	a, err := CompileScriptArtifact("evalmachine.<anonymous>", src, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := CompileScriptArtifact("evalmachine.<anonymous>", src)
+	b, err := CompileScriptArtifact("evalmachine.<anonymous>", src, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if a != b {
 		t.Fatal("the same source and name compiled a second unit")
 	}
-	if c, err := CompileScriptArtifact("other.js", src); err != nil || c == a {
+	if c, err := CompileScriptArtifact("other.js", src, 0); err != nil || c == a {
 		t.Fatalf("another name shared the unit (%v)", err)
+	}
+	// The features a parse is without are the cache's too: using parses with them and not without.
+	using := "{ using x = null; }"
+	if _, err := CompileScriptArtifact("u.js", using, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := CompileScriptArtifact("u.js", using, FeatureExplicitResourceManagement); err == nil {
+		t.Fatal("using compiled without explicit resource management")
 	}
 	for i, key := range []any{"k1", "k2"} {
 		vm := New(mem.New(1<<22, 1<<16))
@@ -143,7 +151,7 @@ func TestCompileScriptArtifactCached(t *testing.T) {
 			t.Fatalf("run %d = %q", i, s)
 		}
 	}
-	if _, err := CompileScriptArtifact("x.js", "let = ;"); err == nil {
+	if _, err := CompileScriptArtifact("x.js", "let = ;", 0); err == nil {
 		t.Fatal("a syntax error compiled")
 	}
 }

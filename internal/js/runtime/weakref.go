@@ -76,6 +76,10 @@ func (vm *VM) weakRefCell(v value.Value) (uint32, bool) {
 // targets of the WeakRefs that job created or dereferenced be collected.
 func (vm *VM) clearKeptObjects() { vm.keptObjects = vm.keptObjects[:0] }
 
+// ClearKeptObjects is clearKeptObjects for an embedder whose job ends with no job queued: V8's
+// Isolate::ClearKeptObjects, which its microtask checkpoint calls.
+func (vm *VM) ClearKeptObjects() { vm.clearKeptObjects() }
+
 // ── FinalizationRegistry ────────────────────────────────────────────────────────────
 //
 // The registry's [[CleanupCallback]] and [[Cells]] live in its TagFinRegistry internal cell (see the

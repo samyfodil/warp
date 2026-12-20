@@ -232,6 +232,7 @@ type Memory struct {
 	markSpeed         speedRing
 	sweepBegan        int64
 	gcStress          bool
+	collectRequested  bool    // RequestCollection: HeapPressure reports true until a collection begins
 	sweepPoison       bool    // test knob: a sweep fills what it frees with a pattern (SetSweepPoison)
 	reduceMemory      bool    // a sweep gives back the whole pages of every free run (SetReduceMemory)
 	reducer           reducer // the memory reducer's state (reducer.go)
@@ -1517,7 +1518,14 @@ func (m *Memory) Cap() uintptr { return m.cap }
 // collection must not run mid-instruction, where a freshly-allocated cell may live only in a Go local.
 // It is checked at every op, so it is one heap-used compare against a precomputed watermark.
 func (m *Memory) HeapPressure() bool {
-	return m.gcStress || m.ExternalDue() || m.heldHeap() >= m.gcNextAt && m.livePressure()
+	return m.gcStress || m.collectRequested || m.ExternalDue() || m.heldHeap() >= m.gcNextAt && m.livePressure()
+}
+
+// RequestCollection makes HeapPressure report true until the next collection begins, so the next
+// safe point collects: a collection the program asked for where it could not run at once.
+func (m *Memory) RequestCollection() {
+	m.collectRequested = true
+	m.syncGCAttention()
 }
 
 func (m *Memory) livePressure() bool { return m.liveHeap() >= m.gcNextAt }

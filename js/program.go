@@ -30,9 +30,18 @@ func (e *SyntaxError) Unwrap() error { return e.Err }
 // frames of its non-user JavaScript.
 const InternalScript = jsruntime.InternalScriptName
 
-// Compile parses and compiles src as a Script. name is the file name its stack frames report.
-func Compile(name, src string) (*Program, error) {
-	art, err := jsruntime.CompileScriptArtifact(name, src)
+// Compile parses and compiles src as a Script, with the syntax of every feature. name is the file
+// name its stack frames report.
+func Compile(name, src string) (*Program, error) { return compileScript(name, src, 0) }
+
+// Compile is the package's Compile with the syntax r's features allow now, as V8 parses with the
+// flags set when it parses: the syntax of a feature r is without (using) is a SyntaxError.
+func (r *Runtime) Compile(name, src string) (*Program, error) {
+	return compileScript(name, src, r.vm.DisabledFeatures())
+}
+
+func compileScript(name, src string, disabled jsruntime.Feature) (*Program, error) {
+	art, err := jsruntime.CompileScriptArtifact(name, src, disabled)
 	if err != nil {
 		return nil, &SyntaxError{err}
 	}
@@ -43,10 +52,20 @@ func Compile(name, src string) (*Program, error) {
 // CompileFunction does: running the Program (RunProgram, RunProgramFrom) gives that function. name is
 // the file name its stack frames report.
 func CompileFunctionProgram(name, src string, params []string) (*Program, error) {
+	return compileFunctionProgram(name, src, params, 0)
+}
+
+// CompileFunctionProgram is the package's CompileFunctionProgram with the syntax r's features allow
+// now (Runtime.Compile).
+func (r *Runtime) CompileFunctionProgram(name, src string, params []string) (*Program, error) {
+	return compileFunctionProgram(name, src, params, r.vm.DisabledFeatures())
+}
+
+func compileFunctionProgram(name, src string, params []string, disabled jsruntime.Feature) (*Program, error) {
 	if name == "" {
 		name = "<anonymous>"
 	}
-	prog, err := parser.ParseWrapped(name, src, params, 0)
+	prog, err := parser.ParseWrapped(name, src, params, 0, jsruntime.ParseOptionsWithout(disabled)...)
 	if err != nil {
 		return nil, &SyntaxError{err}
 	}
@@ -59,8 +78,16 @@ func CompileFunctionProgram(name, src string, params []string) (*Program, error)
 
 // CompileModule parses and compiles src as a Module, for a ModuleHost's LoadProgram. name is the
 // file name its stack frames report.
-func CompileModule(name, src string) (*Program, error) {
-	prog, err := parser.ParseModule(name, src)
+func CompileModule(name, src string) (*Program, error) { return compileModule(name, src, 0) }
+
+// CompileModule is the package's CompileModule with the syntax r's features allow now
+// (Runtime.Compile).
+func (r *Runtime) CompileModule(name, src string) (*Program, error) {
+	return compileModule(name, src, r.vm.DisabledFeatures())
+}
+
+func compileModule(name, src string, disabled jsruntime.Feature) (*Program, error) {
+	prog, err := parser.ParseModule(name, src, jsruntime.ParseOptionsWithout(disabled)...)
 	if err != nil {
 		return nil, &SyntaxError{err}
 	}
