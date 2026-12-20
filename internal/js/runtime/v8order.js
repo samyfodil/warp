@@ -25,6 +25,7 @@ const objects = vm.runInNewContext(`(() => {
     add(path, c);
     if (typeof c === 'function') add(path + '.prototype', value(c, 'prototype'));
   };
+  add('globalThis', globalThis);
   for (const name of Reflect.ownKeys(globalThis)) {
     const v = value(globalThis, name);
     if (typeof name !== 'string' || !isObject(v) || v === globalThis) continue;
