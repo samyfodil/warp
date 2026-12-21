@@ -13,6 +13,7 @@ const (
 	LibRSA     Lib = 4
 	LibDH      Lib = 5
 	LibEVP     Lib = 6
+	LibOBJ     Lib = 8
 	LibDSA     Lib = 10
 	LibPEM     Lib = 9
 	LibX509    Lib = 11
@@ -27,7 +28,7 @@ const (
 
 var libNames = map[Lib]string{
 	LibBN: "bignum routines", LibRSA: "rsa routines", LibDH: "Diffie-Hellman routines",
-	LibEVP: "digital envelope routines", LibDSA: "dsa routines", LibPEM: "PEM routines",
+	LibEVP: "digital envelope routines", LibOBJ: "object identifier routines", LibDSA: "dsa routines", LibPEM: "PEM routines",
 	LibX509: "x509 certificate routines", LibASN1: "asn1 encoding routines",
 	LibCrypto: "common libcrypto routines", LibEC: "elliptic curve routines", LibSSL: "SSL routines",
 	LibPKCS12: "PKCS12 routines", LibProv: "Provider routines", LibDecoder: "DECODER routines",
@@ -145,7 +146,10 @@ var reasons = map[Lib]map[string]uint32{
 		"unsupported salt type": 126, "invalid key length": 130, "private key decode error": 145,
 		"unsupported algorithm": 156, "unknown cipher": 160, "unknown digest": 161,
 		"illegal scrypt parameters": 171, "memory limit exceeded": 172, "parameter too large": 187,
+		"no cipher set": 131, "ctrl operation not implemented": 133, "initialization error": 134,
+		"invalid operation": 148, "update error": 189,
 	},
+	LibOBJ: {"unknown nid": 101},
 	LibEC: {
 		"buffer too small": 100, "invalid encoding": 102, "point is not on curve": 107,
 		"invalid compressed point": 110, "ec group new by name failure": 119,
@@ -155,8 +159,12 @@ var reasons = map[Lib]map[string]uint32{
 		"decode error": 101, "key gen error": 107, "parse error": 114, "pkcs12 cipherfinal error": 116,
 	},
 	LibProv: {
-		"bad decrypt": 100, "wrong final block length": 107, "unable to get passphrase": 159,
-		"failed during derivation": 164, "mismatching domain parameters": 203,
+		"bad decrypt": 100, "cipher operation failed": 102, "failed to get parameter": 103,
+		"invalid key length": 105, "output buffer too small": 106, "wrong final block length": 107,
+		"invalid iv length": 109, "invalid tag": 110, "no key set": 114, "invalid tag length": 118,
+		"tag not set": 119, "tag not needed": 120, "xts data unit is too large": 148,
+		"xts duplicated keys": 149, "unable to get passphrase": 159, "failed during derivation": 164,
+		"mismatching domain parameters": 203, "invalid input length": 230,
 	},
 	LibX509:   {"key values mismatch": 116},
 	LibSSL:    {"no cipher match": 185, "unknown certificate type": 247, "wrong ssl version": 266, "no renegotiation": 339},
