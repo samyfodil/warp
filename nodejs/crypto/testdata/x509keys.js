@@ -27,6 +27,8 @@ for (const f of fs.readdirSync(dir).filter((f) => /^x509-.*\.pem$/.test(f)).sort
   certs[f.slice(5, -4)] = { x: new crypto.X509Certificate(text), signer: keys[0], own: keys[keys.length - 1] };
 }
 const names = Object.keys(certs);
+// The certificates of EC keys on curves EC_curve_nid2nist has no name for.
+const noNIST = new Set(['brainpool', 'secp256k1', 'sm2']);
 
 for (const n of names) {
   const { x, signer, own } = certs[n];
@@ -45,6 +47,9 @@ for (const n of names) {
   }).join(',') + ` signer:${x.verify(crypto.createPublicKey(signer))} self:${x.verify(x.publicKey)}`);
   show(`${n} checkPrivateKey`, () => names.filter((m) => x.checkPrivateKey(certs[m].own)).join(',') +
     ` signer:${x.checkPrivateKey(signer)}`);
+  // node v23.11.1 crashes on the legacy object of an EC key on a curve without a NIST name (it
+  // reads EC_curve_nid2nist's NULL).
+  if (noNIST.has(n)) continue;
   show(`${n} legacy`, () => {
     const o = x.toLegacyObject();
     return ['bits', 'exponent', 'modulus', 'pubkey', 'asn1Curve', 'nistCurve'].map((f) => {
@@ -66,8 +71,8 @@ const algs = [{ name: 'RSA-PSS', hash: 'SHA-256' }, { name: 'RSASSA-PKCS1-v1_5',
 const usages = { 'RSA-PSS': ['verify'], 'RSASSA-PKCS1-v1_5': ['verify'], 'RSA-OAEP': ['encrypt'], ECDSA: ['verify'], ECDH: [],
   Ed25519: ['verify'], Ed448: ['verify'], X25519: [], X448: [] };
 (async () => {
-  for (const n of ['rsa-sha256', 'rsa3', 'rsa-bige', 'pss', 'pss256', 'dsa-sha256', 'dh', 'dhx', 'p256', 'ed25519', 'ed448', 'x25519',
-    'x448']) {
+  for (const n of ['rsa-sha256', 'rsa3', 'rsa-bige', 'pss', 'pss256', 'dsa-sha256', 'dh', 'dhx', 'p256', 'brainpool', 'secp256k1',
+    'sect163k1', 'sm2', 'ed25519', 'ed448', 'x25519', 'x448']) {
     const spki = certs[n].x.publicKey.export({ format: 'der', type: 'spki' });
     const r = [];
     for (const alg of algs) {

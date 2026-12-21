@@ -136,7 +136,7 @@ var osslLibCodes = map[ossl.Lib]string{
 	ossl.LibBN: "OSSL_BN_", ossl.LibRSA: "OSSL_RSA_", ossl.LibDH: "OSSL_DH_", ossl.LibEVP: "OSSL_EVP_",
 	ossl.LibDSA: "OSSL_DSA_", ossl.LibPEM: "OSSL_PEM_", ossl.LibX509: "OSSL_X509_",
 	ossl.LibASN1: "OSSL_ASN1_", ossl.LibCrypto: "OSSL_CRYPTO_", ossl.LibEC: "OSSL_EC_", ossl.LibSSL: "SSL_",
-	ossl.LibPKCS12: "OSSL_PKCS12_", ossl.LibOBJ: "OSSL_OBJ_",
+	ossl.LibPKCS12: "OSSL_PKCS12_", ossl.LibOBJ: "OSSL_OBJ_", ossl.LibSM2: "OSSL_SM2_",
 }
 
 // errQueue is OpenSSL's error queue of a runtime's thread: errors an operation raised and left there

@@ -4,9 +4,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/ecdh"
-	"crypto/ecdsa"
 	"crypto/ed25519"
-	"crypto/elliptic"
 	"crypto/hkdf"
 	"crypto/hmac"
 	"crypto/pbkdf2"
@@ -21,6 +19,8 @@ import (
 
 	"github.com/cloudflare/circl/sign/ed448"
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/internal/ec"
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
@@ -1115,7 +1115,8 @@ func (w *webCrypto) verifyEcKeyUse(name string, public bool, usages []string) er
 	return nil
 }
 
-var webCurves = map[string]elliptic.Curve{"P-256": elliptic.P256(), "P-384": elliptic.P384(), "P-521": elliptic.P521()}
+// webCurve is the curve of a Web Crypto namedCurve.
+func webCurve(namedCurve string) *ec.Curve { return ec.ByName(namedCurveAliases[namedCurve]) }
 
 func (w *webCrypto) ecGenerateKey(alg *algorithm, extractable bool, usages []string) (*keyGen, error) {
 	namedCurve := alg.members["namedCurve"].(string)
@@ -1133,7 +1134,7 @@ func (w *webCrypto) ecGenerateKey(alg *algorithm, extractable bool, usages []str
 	return &keyGen{
 		pair: true,
 		generate: func() (*keyData, error) {
-			p, err := ecdsa.GenerateKey(webCurves[namedCurve], w.b.rnd)
+			p, err := ossl.GenerateECKey(w.b.rnd, ossl.NamedGroup(webCurve(namedCurve), false), false)
 			if err != nil {
 				return nil, err
 			}
@@ -1211,17 +1212,28 @@ func (w *webCrypto) ecImportKey(in *keyInput, alg *algorithm, extractable bool, 
 		if err := w.verifyEcKeyUse(alg.name, true, usages); err != nil {
 			return js.Value{}, err
 		}
-		pub, err := ecRawPublic(webCurves[namedCurve], in.raw)
+		// KeyObjectHandle::InitECRaw: the point as EC_POINT_oct2point reads it.
+		c := webCurve(namedCurve)
+		pt, err := c.Decode(in.raw)
 		if err != nil {
 			return js.Value{}, w.domException("Invalid keyData", "DataError", js.Value{})
 		}
-		k = &keyData{pub: pub}
+		k = &keyData{pub: &ossl.ECPublicKey{Group: ossl.NamedGroup(c, false), Point: pt, Form: ec.Uncompressed}}
 	}
-	pub, ok := k.pub.(*ecdsa.PublicKey)
-	if !ok {
+	if k.asymmetricKeyType() != "ec" {
 		return js.Value{}, w.domException("Invalid key type", "DataError", js.Value{})
 	}
-	if curveNames[pub.Curve] != namedCurveAliases[namedCurve] {
+	pub := k.pub.(*ossl.ECPublicKey)
+	// KeyObjectHandle::CheckEcKeyData: EVP_PKEY_check of a private key, EVP_PKEY_public_check of
+	// a public one.
+	valid := pub.CheckKey() == nil
+	if p, ok := k.priv.(*ossl.ECPrivateKey); ok {
+		valid = p.CheckGroup() == nil && p.CheckKey() == nil
+	}
+	if !valid {
+		return js.Value{}, w.domException("Invalid keyData", "DataError", js.Value{})
+	}
+	if curveName(pub.Group.Curve) != namedCurveAliases[namedCurve] {
 		return js.Value{}, w.domException("Named curve mismatch", "DataError", js.Value{})
 	}
 	a, err := w.object("name", alg.name, "namedCurve", namedCurve)
@@ -1229,19 +1241,6 @@ func (w *webCrypto) ecImportKey(in *keyInput, alg *algorithm, extractable bool, 
 		return js.Value{}, err
 	}
 	return w.newKeyFrom(in, k, a, usages, extractable)
-}
-
-// ecRawPublic reads an EC point, uncompressed or compressed, as OpenSSL's oct2point does.
-func ecRawPublic(curve elliptic.Curve, data []byte) (*ecdsa.PublicKey, error) {
-	if len(data) > 0 && (data[0] == 2 || data[0] == 3) {
-		x, y := elliptic.UnmarshalCompressed(curve, data)
-		if x == nil {
-			return nil, errUnsupportedKey
-		}
-		size := (curve.Params().BitSize + 7) / 8
-		data = append(append([]byte{4}, padded(x, size)...), padded(y, size)...)
-	}
-	return ecdsa.ParseUncompressedPublicKey(curve, data)
 }
 
 func (w *webCrypto) ecdsaSignVerify(key *cryptoKey, data []byte, alg *algorithm, signature []byte, verify bool) (js.Value, error) {
@@ -1304,7 +1303,7 @@ func (w *webCrypto) cfrgGenerateKey(alg *algorithm, extractable bool, usages []s
 	return &keyGen{
 		pair: true,
 		generate: func() (*keyData, error) {
-			return generateKeyPair(w.b.rnd, strings.ToLower(alg.name), "")
+			return generateKeyPair(w.b.rnd, strings.ToLower(alg.name))
 		},
 		make: func(k *keyData) (js.Value, error) {
 			a, err := w.object("name", alg.name)
@@ -1517,20 +1516,16 @@ func (w *webCrypto) ecdhDeriveBits(alg *algorithm, baseKey *cryptoKey, length *f
 // sharedSecret is ECDH between a private key and a public one of the same kind.
 func sharedSecret(priv, peer *keyData) ([]byte, error) {
 	switch p := priv.priv.(type) {
-	case *ecdsa.PrivateKey:
-		pp, ok := peer.pub.(*ecdsa.PublicKey)
+	case *ossl.ECPrivateKey:
+		pp, ok := peer.pub.(*ossl.ECPublicKey)
 		if !ok {
 			return nil, errDeriveBits
 		}
-		a, err := p.ECDH()
+		s, err := p.ECDH(pp)
 		if err != nil {
 			return nil, errDeriveBits
 		}
-		b, err := pp.ECDH()
-		if err != nil {
-			return nil, errDeriveBits
-		}
-		return a.ECDH(b)
+		return s, nil
 	}
 	if priv.xpriv != nil {
 		pp, ok := peer.pub.(*ecdh.PublicKey)

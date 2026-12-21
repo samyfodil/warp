@@ -2,7 +2,6 @@ package tls
 
 import (
 	"bytes"
-	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/rsa"
 	"crypto/x509"
@@ -103,7 +102,16 @@ func keyType(c *x509.Certificate) string {
 	if !in.ReadASN1(&spki, cbasn1.SEQUENCE) || !spki.ReadASN1(&alg, cbasn1.SEQUENCE) || !alg.ReadASN1ObjectIdentifier(&oid) {
 		return ""
 	}
-	return keyTypes[oid.String()]
+	t := keyTypes[oid.String()]
+	if t == "EC" {
+		// An EC key on the SM2 curve is an SM2 key, which no slot takes.
+		if k, err := ossl.PUBKEY(c.RawSubjectPublicKeyInfo); err == nil {
+			if p, ok := k.(*ossl.ECPublicKey); ok && p.SM2 {
+				return ""
+			}
+		}
+	}
+	return t
 }
 
 var keyTypes = map[string]string{
@@ -116,11 +124,15 @@ var keyTypes = map[string]string{
 }
 
 // privateKeyType is keyType for a private key.
-func privateKeyType(k any) string {
-	switch k.(type) {
+func privateKeyType(key any) string {
+	switch k := key.(type) {
 	case *rsa.PrivateKey:
 		return "RSA"
-	case *ecdsa.PrivateKey:
+	case *ossl.ECPrivateKey:
+		// An SM2 key is no EVP_PKEY_EC, and no slot takes it.
+		if k.SM2 {
+			return ""
+		}
 		return "EC"
 	case ed25519.PrivateKey:
 		return "ED25519"

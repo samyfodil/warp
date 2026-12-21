@@ -1,7 +1,6 @@
 package ossl
 
 import (
-	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/rsa"
 	"os"
@@ -61,7 +60,7 @@ func TestReadPrivateKey(t *testing.T) {
 		switch k.(type) {
 		case *rsa.PrivateKey:
 			kind = "rsa"
-		case *ecdsa.PrivateKey:
+		case *ECPrivateKey:
 			kind = "ec"
 		case ed25519.PrivateKey:
 			kind = "ed25519"

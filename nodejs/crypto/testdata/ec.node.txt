@@ -1,0 +1,282 @@
+curves 82 Oakley-EC2N-3 Oakley-EC2N-4 SM2 brainpoolP160r1 brainpoolP160t1 brainpoolP192r1 brainpoolP192t1 brainpoolP224r1 brainpoolP224t1 brainpoolP256r1 brainpoolP256t1 brainpoolP320r1 brainpoolP320t1 brainpoolP384r1 brainpoolP384t1 brainpoolP512r1 brainpoolP512t1 c2pnb163v1 c2pnb163v2 c2pnb163v3 c2pnb176v1 c2pnb208w1 c2pnb272w1 c2pnb304w1 c2pnb368w1 c2tnb191v1 c2tnb191v2 c2tnb191v3 c2tnb239v1 c2tnb239v2 c2tnb239v3 c2tnb359v1 c2tnb431r1 prime192v1 prime192v2 prime192v3 prime239v1 prime239v2 prime239v3 prime256v1 secp112r1 secp112r2 secp128r1 secp128r2 secp160k1 secp160r1 secp160r2 secp192k1 secp224k1 secp224r1 secp256k1 secp384r1 secp521r1 sect113r1 sect113r2 sect131r1 sect131r2 sect163k1 sect163r1 sect163r2 sect193r1 sect193r2 sect233k1 sect233r1 sect239k1 sect283k1 sect283r1 sect409k1 sect409r1 sect571k1 sect571r1 wap-wsg-idm-ecid-wtls1 wap-wsg-idm-ecid-wtls10 wap-wsg-idm-ecid-wtls11 wap-wsg-idm-ecid-wtls12 wap-wsg-idm-ecid-wtls3 wap-wsg-idm-ecid-wtls4 wap-wsg-idm-ecid-wtls5 wap-wsg-idm-ecid-wtls6 wap-wsg-idm-ecid-wtls7 wap-wsg-idm-ecid-wtls8 wap-wsg-idm-ecid-wtls9
+Oakley-EC2N-3 ["ec",{"namedCurve":"Oakley-EC2N-3"},"ERR_OSSL_MISSING_OID error:1C8000D1:Provider routines::missing OID","ERR_OSSL_EC_MISSING_OID error:080000A7:elliptic curve routines::missing OID","ERR_OSSL_MISSING_OID error:1C8000D1:Provider routines::missing OID","ERR_OSSL_EC_BN_LIB error:08080003:elliptic curve routines::BN lib","ERR_OSSL_EC_BN_LIB error:08080003:elliptic curve routines::BN lib","ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: Oakley-EC2N-3.",20]
+Oakley-EC2N-3 ecdh [true,20,41,21]
+Oakley-EC2N-4 ["ec",{"namedCurve":"Oakley-EC2N-4"},"ERR_OSSL_MISSING_OID error:1C8000D1:Provider routines::missing OID","ERR_OSSL_EC_MISSING_OID error:080000A7:elliptic curve routines::missing OID","ERR_OSSL_MISSING_OID error:1C8000D1:Provider routines::missing OID","ERR_OSSL_EC_BN_LIB error:08080003:elliptic curve routines::BN lib","ERR_OSSL_EC_BN_LIB error:08080003:elliptic curve routines::BN lib","ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: Oakley-EC2N-4.",24]
+Oakley-EC2N-4 ecdh [true,24,49,25]
+SM2 ["ec",{"namedCurve":"SM2"},91,121,138,true,64,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: SM2.",32]
+SM2 ecdh [true,32,65,33]
+brainpoolP160r1 ["ec",{"namedCurve":"brainpoolP160r1"},68,86,102,true,40,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: brainpoolP160r1.",20]
+brainpoolP160r1 ecdh [true,20,41,21]
+brainpoolP160t1 ["ec",{"namedCurve":"brainpoolP160t1"},68,86,102,true,40,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: brainpoolP160t1.",20]
+brainpoolP160t1 ecdh [true,20,41,21]
+brainpoolP192r1 ["ec",{"namedCurve":"brainpoolP192r1"},76,98,114,true,48,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: brainpoolP192r1.",24]
+brainpoolP192r1 ecdh [true,24,49,25]
+brainpoolP192t1 ["ec",{"namedCurve":"brainpoolP192t1"},76,98,114,true,48,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: brainpoolP192t1.",24]
+brainpoolP192t1 ecdh [true,24,49,25]
+brainpoolP224r1 ["ec",{"namedCurve":"brainpoolP224r1"},84,110,126,true,56,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: brainpoolP224r1.",28]
+brainpoolP224r1 ecdh [true,28,57,29]
+brainpoolP224t1 ["ec",{"namedCurve":"brainpoolP224t1"},84,110,126,true,56,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: brainpoolP224t1.",28]
+brainpoolP224t1 ecdh [true,28,57,29]
+brainpoolP256r1 ["ec",{"namedCurve":"brainpoolP256r1"},92,122,139,true,64,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: brainpoolP256r1.",32]
+brainpoolP256r1 ecdh [true,32,65,33]
+brainpoolP256t1 ["ec",{"namedCurve":"brainpoolP256t1"},92,122,139,true,64,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: brainpoolP256t1.",32]
+brainpoolP256t1 ecdh [true,32,65,33]
+brainpoolP320r1 ["ec",{"namedCurve":"brainpoolP320r1"},108,147,165,true,80,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: brainpoolP320r1.",40]
+brainpoolP320r1 ecdh [true,40,81,41]
+brainpoolP320t1 ["ec",{"namedCurve":"brainpoolP320t1"},108,147,165,true,80,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: brainpoolP320t1.",40]
+brainpoolP320t1 ecdh [true,40,81,41]
+brainpoolP384r1 ["ec",{"namedCurve":"brainpoolP384r1"},124,171,189,true,96,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: brainpoolP384r1.",48]
+brainpoolP384r1 ecdh [true,48,97,49]
+brainpoolP384t1 ["ec",{"namedCurve":"brainpoolP384t1"},124,171,189,true,96,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: brainpoolP384t1.",48]
+brainpoolP384t1 ecdh [true,48,97,49]
+brainpoolP512r1 ["ec",{"namedCurve":"brainpoolP512r1"},158,221,239,true,128,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: brainpoolP512r1.",64]
+brainpoolP512r1 ecdh [true,64,129,65]
+brainpoolP512t1 ["ec",{"namedCurve":"brainpoolP512t1"},158,221,239,true,128,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: brainpoolP512t1.",64]
+brainpoolP512t1 ecdh [true,64,129,65]
+c2pnb163v1 ["ec",{"namedCurve":"c2pnb163v1"},69,88,104,true,42,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: c2pnb163v1.",21]
+c2pnb163v1 ecdh [true,21,43,22]
+c2pnb163v2 ["ec",{"namedCurve":"c2pnb163v2"},69,88,104,true,42,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: c2pnb163v2.",21]
+c2pnb163v2 ecdh [true,21,43,22]
+c2pnb163v3 ["ec",{"namedCurve":"c2pnb163v3"},69,88,104,true,42,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: c2pnb163v3.",21]
+c2pnb163v3 ecdh [true,21,43,22]
+c2pnb176v1 ["ec",{"namedCurve":"c2pnb176v1"},71,90,106,true,42,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: c2pnb176v1.",22]
+c2pnb176v1 ecdh [true,22,45,23]
+c2pnb208w1 ["ec",{"namedCurve":"c2pnb208w1"},79,102,118,true,50,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: c2pnb208w1.",26]
+c2pnb208w1 ecdh [true,26,53,27]
+c2pnb272w1 ["ec",{"namedCurve":"c2pnb272w1"},95,126,143,true,66,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: c2pnb272w1.",34]
+c2pnb272w1 ecdh [true,34,69,35]
+c2pnb304w1 ["ec",{"namedCurve":"c2pnb304w1"},103,139,155,true,74,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: c2pnb304w1.",38]
+c2pnb304w1 ecdh [true,38,77,39]
+c2pnb368w1 ["ec",{"namedCurve":"c2pnb368w1"},119,163,181,true,90,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: c2pnb368w1.",46]
+c2pnb368w1 ecdh [true,46,93,47]
+c2tnb191v1 ["ec",{"namedCurve":"c2tnb191v1"},75,97,113,true,48,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: c2tnb191v1.",24]
+c2tnb191v1 ecdh [true,24,49,25]
+c2tnb191v2 ["ec",{"namedCurve":"c2tnb191v2"},75,97,113,true,48,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: c2tnb191v2.",24]
+c2tnb191v2 ecdh [true,24,49,25]
+c2tnb191v3 ["ec",{"namedCurve":"c2tnb191v3"},75,97,113,true,48,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: c2tnb191v3.",24]
+c2tnb191v3 ecdh [true,24,49,25]
+c2tnb239v1 ["ec",{"namedCurve":"c2tnb239v1"},87,115,132,true,60,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: c2tnb239v1.",30]
+c2tnb239v1 ecdh [true,30,61,31]
+c2tnb239v2 ["ec",{"namedCurve":"c2tnb239v2"},87,115,132,true,60,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: c2tnb239v2.",30]
+c2tnb239v2 ecdh [true,30,61,31]
+c2tnb239v3 ["ec",{"namedCurve":"c2tnb239v3"},87,115,132,true,60,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: c2tnb239v3.",30]
+c2tnb239v3 ecdh [true,30,61,31]
+c2tnb359v1 ["ec",{"namedCurve":"c2tnb359v1"},117,161,179,true,90,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: c2tnb359v1.",45]
+c2tnb359v1 ecdh [true,45,91,46]
+c2tnb431r1 ["ec",{"namedCurve":"c2tnb431r1"},136,187,205,true,106,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: c2tnb431r1.",54]
+c2tnb431r1 ecdh [true,54,109,55]
+prime192v1 ["ec",{"namedCurve":"prime192v1"},75,97,113,true,48,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: prime192v1.",24]
+prime192v1 ecdh [true,24,49,25]
+prime192v2 ["ec",{"namedCurve":"prime192v2"},75,97,113,true,48,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: prime192v2.",24]
+prime192v2 ecdh [true,24,49,25]
+prime192v3 ["ec",{"namedCurve":"prime192v3"},75,97,113,true,48,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: prime192v3.",24]
+prime192v3 ecdh [true,24,49,25]
+prime239v1 ["ec",{"namedCurve":"prime239v1"},87,115,132,true,60,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: prime239v1.",30]
+prime239v1 ecdh [true,30,61,31]
+prime239v2 ["ec",{"namedCurve":"prime239v2"},87,115,132,true,60,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: prime239v2.",30]
+prime239v2 ecdh [true,30,61,31]
+prime239v3 ["ec",{"namedCurve":"prime239v3"},87,115,132,true,60,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: prime239v3.",30]
+prime239v3 ecdh [true,30,61,31]
+prime256v1 ["ec",{"namedCurve":"prime256v1"},91,121,138,true,64,176,32]
+prime256v1 ecdh [true,32,65,33]
+secp112r1 ["ec",{"namedCurve":"secp112r1"},52,64,80,true,28,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: secp112r1.",14]
+secp112r1 ecdh [true,14,29,15]
+secp112r2 ["ec",{"namedCurve":"secp112r2"},52,64,80,true,28,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: secp112r2.",14]
+secp112r2 ecdh [true,14,29,15]
+secp128r1 ["ec",{"namedCurve":"secp128r1"},56,70,86,true,32,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: secp128r1.",16]
+secp128r1 ecdh [true,16,33,17]
+secp128r2 ["ec",{"namedCurve":"secp128r2"},56,70,86,true,32,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: secp128r2.",16]
+secp128r2 ecdh [true,16,33,17]
+secp160k1 ["ec",{"namedCurve":"secp160k1"},64,83,99,true,42,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: secp160k1.",20]
+secp160k1 ecdh [true,20,41,21]
+secp160r1 ["ec",{"namedCurve":"secp160r1"},64,83,99,true,42,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: secp160r1.",20]
+secp160r1 ecdh [true,20,41,21]
+secp160r2 ["ec",{"namedCurve":"secp160r2"},64,83,99,true,42,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: secp160r2.",20]
+secp160r2 ecdh [true,20,41,21]
+secp192k1 ["ec",{"namedCurve":"secp192k1"},72,94,110,true,48,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: secp192k1.",24]
+secp192k1 ecdh [true,24,49,25]
+secp224k1 ["ec",{"namedCurve":"secp224k1"},80,107,123,true,58,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: secp224k1.",28]
+secp224k1 ecdh [true,28,57,29]
+secp224r1 ["ec",{"namedCurve":"secp224r1"},80,106,122,true,56,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: secp224r1.",28]
+secp224r1 ecdh [true,28,57,29]
+secp256k1 ["ec",{"namedCurve":"secp256k1"},88,118,135,true,64,180,32]
+secp256k1 ecdh [true,32,65,33]
+secp384r1 ["ec",{"namedCurve":"secp384r1"},120,167,185,true,96,239,48]
+secp384r1 ecdh [true,48,97,49]
+secp521r1 ["ec",{"namedCurve":"secp521r1"},158,223,241,true,132,311,66]
+secp521r1 ecdh [true,66,133,67]
+sect113r1 ["ec",{"namedCurve":"sect113r1"},54,67,83,true,30,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect113r1.",15]
+sect113r1 ecdh [true,15,31,16]
+sect113r2 ["ec",{"namedCurve":"sect113r2"},54,67,83,true,30,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect113r2.",15]
+sect113r2 ecdh [true,15,31,16]
+sect131r1 ["ec",{"namedCurve":"sect131r1"},58,73,89,true,34,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect131r1.",17]
+sect131r1 ecdh [true,17,35,18]
+sect131r2 ["ec",{"namedCurve":"sect131r2"},58,73,89,true,34,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect131r2.",17]
+sect131r2 ecdh [true,17,35,18]
+sect163k1 ["ec",{"namedCurve":"sect163k1"},66,85,101,true,42,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect163k1.",21]
+sect163k1 ecdh [true,21,43,22]
+sect163r1 ["ec",{"namedCurve":"sect163r1"},66,85,101,true,42,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect163r1.",21]
+sect163r1 ecdh [true,21,43,22]
+sect163r2 ["ec",{"namedCurve":"sect163r2"},66,85,101,true,42,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect163r2.",21]
+sect163r2 ecdh [true,21,43,22]
+sect193r1 ["ec",{"namedCurve":"sect193r1"},74,97,113,true,50,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect193r1.",25]
+sect193r1 ecdh [true,25,51,26]
+sect193r2 ["ec",{"namedCurve":"sect193r2"},74,97,113,true,50,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect193r2.",25]
+sect193r2 ecdh [true,25,51,26]
+sect233k1 ["ec",{"namedCurve":"sect233k1"},84,111,127,true,58,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect233k1.",30]
+sect233k1 ecdh [true,30,61,31]
+sect233r1 ["ec",{"namedCurve":"sect233r1"},84,112,128,true,60,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect233r1.",30]
+sect233r1 ecdh [true,30,61,31]
+sect239k1 ["ec",{"namedCurve":"sect239k1"},84,112,128,true,60,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect239k1.",30]
+sect239k1 ecdh [true,30,61,31]
+sect283k1 ["ec",{"namedCurve":"sect283k1"},96,131,147,true,72,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect283k1.",36]
+sect283k1 ecdh [true,36,73,37]
+sect283r1 ["ec",{"namedCurve":"sect283r1"},96,131,147,true,72,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect283r1.",36]
+sect283r1 ecdh [true,36,73,37]
+sect409k1 ["ec",{"namedCurve":"sect409k1"},128,178,196,true,102,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect409k1.",52]
+sect409k1 ecdh [true,52,105,53]
+sect409r1 ["ec",{"namedCurve":"sect409r1"},128,179,197,true,104,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect409r1.",52]
+sect409r1 ecdh [true,52,105,53]
+sect571k1 ["ec",{"namedCurve":"sect571k1"},170,241,260,true,144,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect571k1.",72]
+sect571k1 ecdh [true,72,145,73]
+sect571r1 ["ec",{"namedCurve":"sect571r1"},170,241,260,true,144,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: sect571r1.",72]
+sect571r1 ecdh [true,72,145,73]
+wap-wsg-idm-ecid-wtls1 ["ec",{"namedCurve":"wap-wsg-idm-ecid-wtls1"},54,66,82,true,28,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: wap-wsg-idm-ecid-wtls1.",15]
+wap-wsg-idm-ecid-wtls1 ecdh [true,15,31,16]
+wap-wsg-idm-ecid-wtls10 ["ec",{"namedCurve":"wap-wsg-idm-ecid-wtls10"},84,111,127,true,58,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: wap-wsg-idm-ecid-wtls10.",30]
+wap-wsg-idm-ecid-wtls10 ecdh [true,30,61,31]
+wap-wsg-idm-ecid-wtls11 ["ec",{"namedCurve":"wap-wsg-idm-ecid-wtls11"},84,112,128,true,60,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: wap-wsg-idm-ecid-wtls11.",30]
+wap-wsg-idm-ecid-wtls11 ecdh [true,30,61,31]
+wap-wsg-idm-ecid-wtls12 ["ec",{"namedCurve":"wap-wsg-idm-ecid-wtls12"},80,106,122,true,56,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: wap-wsg-idm-ecid-wtls12.",28]
+wap-wsg-idm-ecid-wtls12 ecdh [true,28,57,29]
+wap-wsg-idm-ecid-wtls3 ["ec",{"namedCurve":"wap-wsg-idm-ecid-wtls3"},66,85,101,true,42,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: wap-wsg-idm-ecid-wtls3.",21]
+wap-wsg-idm-ecid-wtls3 ecdh [true,21,43,22]
+wap-wsg-idm-ecid-wtls4 ["ec",{"namedCurve":"wap-wsg-idm-ecid-wtls4"},54,67,83,true,30,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: wap-wsg-idm-ecid-wtls4.",15]
+wap-wsg-idm-ecid-wtls4 ecdh [true,15,31,16]
+wap-wsg-idm-ecid-wtls5 ["ec",{"namedCurve":"wap-wsg-idm-ecid-wtls5"},66,85,101,true,42,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: wap-wsg-idm-ecid-wtls5.",21]
+wap-wsg-idm-ecid-wtls5 ecdh [true,21,43,22]
+wap-wsg-idm-ecid-wtls6 ["ec",{"namedCurve":"wap-wsg-idm-ecid-wtls6"},52,64,80,true,28,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: wap-wsg-idm-ecid-wtls6.",14]
+wap-wsg-idm-ecid-wtls6 ecdh [true,14,29,15]
+wap-wsg-idm-ecid-wtls7 ["ec",{"namedCurve":"wap-wsg-idm-ecid-wtls7"},64,83,99,true,42,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: wap-wsg-idm-ecid-wtls7.",20]
+wap-wsg-idm-ecid-wtls7 ecdh [true,20,41,21]
+wap-wsg-idm-ecid-wtls8 ["ec",{"namedCurve":"wap-wsg-idm-ecid-wtls8"},52,65,81,true,30,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: wap-wsg-idm-ecid-wtls8.",14]
+wap-wsg-idm-ecid-wtls8 ecdh [true,14,29,15]
+wap-wsg-idm-ecid-wtls9 ["ec",{"namedCurve":"wap-wsg-idm-ecid-wtls9"},64,83,99,true,42,"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: wap-wsg-idm-ecid-wtls9.",20]
+wap-wsg-idm-ecid-wtls9 ecdh [true,20,41,21]
+gen B-163 ["ec",{"namedCurve":"sect163r2"}]
+gen K-571 ["ec",{"namedCurve":"sect571k1"}]
+gen P-192 ["ec",{"namedCurve":"prime192v1"}]
+gen P-224 ["ec",{"namedCurve":"secp224r1"}]
+gen ED25519 ["ed25519",{}]
+gen X25519 ["x25519",{}]
+gen ED448 ["ed448",{}]
+gen SHA256 ERR Error undefined error:0800008D:elliptic curve routines::invalid curve undefined undefined undefined
+gen foo ERR TypeError ERR_CRYPTO_INVALID_CURVE Invalid EC curve name undefined undefined undefined
+gen secp256k1 ["ec",{"namedCurve":"secp256k1"}]
+gen Oakley-EC2N-4 ["ec",{"namedCurve":"Oakley-EC2N-4"}]
+gen wap-wsg-idm-ecid-wtls1 ["ec",{"namedCurve":"wap-wsg-idm-ecid-wtls1"}]
+gen SM2 ["ec",{"namedCurve":"SM2"}]
+gen prime192v1 ["ec",{"namedCurve":"prime192v1"}]
+gen c2pnb163v1 ["ec",{"namedCurve":"c2pnb163v1"}]
+ecdh B-163 ERR TypeError ERR_CRYPTO_INVALID_CURVE Invalid EC curve name undefined undefined undefined
+ecdh SHA256 ERR Error ERR_CRYPTO_OPERATION_FAILED Failed to create key using named curve undefined undefined undefined
+ecdh foo ERR TypeError ERR_CRYPTO_INVALID_CURVE Invalid EC curve name undefined undefined undefined
+ecdh Oakley-EC2N-3 [41,21,20]
+ecdh secp112r1 [29,15,14]
+ecdh sect163k1 [43,22,21]
+ecdh P-256 ERR TypeError ERR_CRYPTO_INVALID_CURVE Invalid EC curve name undefined undefined undefined
+ecdh prime256v1 [65,33,32]
+paramEncoding ERR TypeError ERR_INVALID_ARG_VALUE The property 'options.paramEncoding' is invalid. Received 'other' undefined undefined undefined
+b163 keys ["0403852e4887d40ff0fff78334213b4b263b66d4c0b10347c3a0d8994bebcd29aebaf74a2b22949f34ed6f","0303852e4887d40ff0fff78334213b4b263b66d4c0b1","0703852e4887d40ff0fff78334213b4b263b66d4c0b10347c3a0d8994bebcd29aebaf74a2b22949f34ed6f"]
+b163 convert ["0703852e4887d40ff0fff78334213b4b263b66d4c0b10347c3a0d8994bebcd29aebaf74a2b22949f34ed6f","0303852e4887d40ff0fff78334213b4b263b66d4c0b1",true]
+b163 secret 07de16833e0e5b256cab416577bbe58e7354a61ad3
+p112 keys ["0430899ece696b8971cb9903a183ec5b7e3d3be99298c3f9666bdce79d","0330899ece696b8971cb9903a183ec"]
+p112 secret 9f112b71c7f5772492594e680db0
+p112 private out of range ERR RangeError ERR_CRYPTO_INVALID_KEYTYPE Private key is not valid for specified curve. undefined undefined undefined
+ecdh order2 even ERR Error ERR_CRYPTO_OPERATION_FAILED Failed to compute ECDH key undefined undefined undefined
+ecdh order2 odd 000000000000000000000000000000000000000000
+ecdh setPublic order2 04000000000000000000000000000000000000000000000000000000000000000000000000000000000001
+ecdh off curve ERR Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve undefined undefined undefined
+jwk k1 [{"namedCurve":"secp256k1"},"308184020100301006072a8648ce3d020106052b8104000a046d306b020101042023e5c0caf0f8e3fa3ceaa2f807eec5ce02acbf9f25c2608049cf6ba6982cc81aa14403420004af05c3c229606760ba51e194fd65274bb1a255ecc435c1a3b5e2aba7e9c82feb992a734bfef602534c5e909931537148a702c39e5787ef7559f49e1528aec71f",{"kty":"EC","x":"rwXDwilgZ2C6UeGU_WUnS7GiVezENcGjteKrp-nIL-s","y":"mSpzS_72AlNMXpCZMVNxSKcCw55Xh-91WfSeFSiuxx8","crv":"secp256k1","d":"I-XAyvD44_o86qL4B-7FzgKsv58lwmCASc9rppgsyBo"},true]
+jwk mismatched d {"kty":"EC","x":"rwXDwilgZ2C6UeGU_WUnS7GiVezENcGjteKrp-nIL-s","y":"mSpzS_72AlNMXpCZMVNxSKcCw55Xh-91WfSeFSiuxx8","crv":"secp256k1","d":"o8G7YLbGALv0gt7VxSGCOPjhGPpQO5YZwYeAiKMFbw4"}
+jwk d zero {"kty":"EC","x":"rwXDwilgZ2C6UeGU_WUnS7GiVezENcGjteKrp-nIL-s","y":"mSpzS_72AlNMXpCZMVNxSKcCw55Xh-91WfSeFSiuxx8","crv":"secp256k1","d":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}
+jwk d order {"kty":"EC","x":"rwXDwilgZ2C6UeGU_WUnS7GiVezENcGjteKrp-nIL-s","y":"mSpzS_72AlNMXpCZMVNxSKcCw55Xh-91WfSeFSiuxx8","crv":"secp256k1","d":"_____________________rqu3OavSKA7v9JejNA2QUE"}
+jwk x off curve ERR TypeError ERR_CRYPTO_INVALID_JWK Invalid JWK EC key undefined undefined undefined
+jwk x long {"kty":"EC","x":"rwXDwilgZ2C6UeGU_WUnS7GiVezENcGjteKrp-nIL-s","y":"mSpzS_72AlNMXpCZMVNxSKcCw55Xh-91WfSeFSiuxx8","crv":"secp256k1"}
+jwk crv unknown ERR TypeError ERR_INVALID_ARG_VALUE The property 'key.crv' must be one of: 'P-256', 'secp256k1', 'P-384', 'P-521'. Received 'brainpoolP256r1' undefined undefined undefined
+jwk bp export ERR Error ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: brainpoolP256r1. undefined undefined undefined
+jwk p224 export ERR Error ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: secp224r1. undefined undefined undefined
+bp keys [{"namedCurve":"brainpoolP256r1"},"305a301406072a8648ce3d020106092b240303020801010703420004713bcbdb6790b01fb351db2e339d8b448ff31f74d2e43325fb9ad399a976a6447310ad44a67e27fcdac21abf9462a78deadf11ba9580e5dfda0297adbd84be59","307802010104200e28b2cf9219cc79bd708add1fbb33a22c2cb422855dbceca596f0a51bcbae36a00b06092b2403030208010107a14403420004713bcbdb6790b01fb351db2e339d8b448ff31f74d2e43325fb9ad399a976a6447310ad44a67e27fcdac21abf9462a78deadf11ba9580e5dfda0297adbd84be59"]
+sig secp256k1 [true,false,64,true]
+sig brainpoolP256r1 [true,false,64,true]
+sig sect163k1 [true,false,42,true]
+sig secp112r1 [true,false,28,true]
+sig sect571r1 [true,false,144,true]
+sig SM2 [true,false,64,true]
+sig prime192v1 [true,false,48,true]
+sig c2pnb163v1 [true,false,42,true]
+sig bp stream [true,true]
+dh mismatch ERR Error ERR_OSSL_MISMATCHING_DOMAIN_PARAMETERS error:1C8000CB:Provider routines::mismatching domain parameters undefined Provider routines mismatching domain parameters
+dh k1 6c27c53d9a010988bae368c8d794ce47f57233f086e2eda1e3e1cea5b23930cf
+explicit ["ec",{"namedCurve":"prime256v1"},"3082014b3082010306072a8648ce3d02013081f7020101302c06072a8648ce3d0101022100ffffffff00000001000000000000000000000000ffffffffffffffffffffffff305b0420ffffffff00000001000000000000000000000000fffffffffffffffffffffffc04205ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b031500c49d360886e704936a6678e1139d26b7819f7e900441046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5022100ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551020101034200049221f13ca7d4569490e313c280a583ebd628daf53abd29812a6563e3b917ef3e29f0c236dde548a362e0b08ab955d158b08835ac887a09341fcca0d008a3e179","3082016802010104200d9a40465d75593627f478a4678bf60477deda1508b79aed32abbd0b601582fba081fa3081f7020101302c06072a8648ce3d0101022100ffffffff00000001000000000000000000000000ffffffffffffffffffffffff305b0420ffffffff00000001000000000000000000000000fffffffffffffffffffffffc04205ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b031500c49d360886e704936a6678e1139d26b7819f7e900441046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5022100ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551020101a144034200049221f13ca7d4569490e313c280a583ebd628daf53abd29812a6563e3b917ef3e29f0c236dde548a362e0b08ab955d158b08835ac887a09341fcca0d008a3e179"]
+explicit reimport [{"namedCurve":"prime256v1"},true,true]
+explicit jwk {"kty":"EC","x":"kiHxPKfUVpSQ4xPCgKWD69Yo2vU6vSmBKmVj47kX7z4","y":"KfDCNt3lSKNi4LCKuVXRWLCINayIegk0H8yg0Aij4Xk","crv":"P-256","d":"DZpARl11WTYn9HikZ4v2BHfe2hUIt5rtMqu9C2AVgvs"}
+explicit equals named [true,true]
+explicit sign true
+explicit gen [{"namedCurve":"prime256v1"},335,"3082014b3082010306072a8648ce3d02013081f7020101302c06072a8648ce3d0101022100ffffffff00000001000000000000000000000000ffffffffffffffffffffffff305b0420ffffffff00000001000000000000000000000000fffffffffffffffffffffffc04205ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b031500c49d360886e704936a6678e1139d26b7819f7e900441046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5022100ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551020101034200",364,381]
+noseed comp nocof [{"namedCurve":"prime256v1"},"308201333081ec06072a8648ce3d02013081e0020101302c06072a8648ce3d0101022100ffffffff00000001000000000000000000000000ffffffffffffffffffffffff30440420ffffffff00000001000000000000000000000000fffffffffffffffffffffffc04205ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b0441046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5022100ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551020101034200049221f13ca7d4569490e313c280a583ebd628daf53abd29812a6563e3b917ef3e29f0c236dde548a362e0b08ab955d158b08835ac887a09341fcca0d008a3e179",true]
+seed bogus [{"namedCurve":"prime256v1"},"3082014b3082010306072a8648ce3d02013081f7020101302c06072a8648ce3d0101022100ffffffff00000001000000000000000000000000ffffffffffffffffffffffff305b0420ffffffff00000001000000000000000000000000fffffffffffffffffffffffc04205ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b031500c49d360886e704936a6678e1139d26b7819f7e900441046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5022100ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551020101034200049221f13ca7d4569490e313c280a583ebd628daf53abd29812a6563e3b917ef3e29f0c236dde548a362e0b08ab955d158b08835ac887a09341fcca0d008a3e179",true]
+cofactor 2 [{"namedCurve":"prime256v1"},"308201333081ec06072a8648ce3d02013081e0020101302c06072a8648ce3d0101022100ffffffff00000001000000000000000000000000ffffffffffffffffffffffff30440420ffffffff00000001000000000000000000000000fffffffffffffffffffffffc04205ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b0441046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5022100ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551020101034200049221f13ca7d4569490e313c280a583ebd628daf53abd29812a6563e3b917ef3e29f0c236dde548a362e0b08ab955d158b08835ac887a09341fcca0d008a3e179",true]
+version 2 [{"namedCurve":"prime256v1"},"308201333081ec06072a8648ce3d02013081e0020101302c06072a8648ce3d0101022100ffffffff00000001000000000000000000000000ffffffffffffffffffffffff30440420ffffffff00000001000000000000000000000000fffffffffffffffffffffffc04205ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b0441046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5022100ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551020101034200049221f13ca7d4569490e313c280a583ebd628daf53abd29812a6563e3b917ef3e29f0c236dde548a362e0b08ab955d158b08835ac887a09341fcca0d008a3e179",true]
+version 3 [{"namedCurve":"prime256v1"},"308201333081ec06072a8648ce3d02013081e0020101302c06072a8648ce3d0101022100ffffffff00000001000000000000000000000000ffffffffffffffffffffffff30440420ffffffff00000001000000000000000000000000fffffffffffffffffffffffc04205ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b0441046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5022100ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551020101034200049221f13ca7d4569490e313c280a583ebd628daf53abd29812a6563e3b917ef3e29f0c236dde548a362e0b08ab955d158b08835ac887a09341fcca0d008a3e179",true]
+base off curve ERR Error undefined Failed to read asymmetric key ["error:03000072:digital envelope routines::decode error"] undefined undefined
+order wrong {}
+field even ERR Error undefined Failed to read asymmetric key ["error:03000072:digital envelope routines::decode error"] undefined undefined
+named compressed ["3039301306072a8648ce3d020106082a8648ce3d030107032200039221f13ca7d4569490e313c280a583ebd628daf53abd29812a6563e3b917ef3e",true,true]
+named hybrid 3059301306072a8648ce3d020106082a8648ce3d030107034200079221f13ca7d4569490e313c280a583ebd628daf53abd29812a6563e3b917ef3e29f0c236dde548a362e0b08ab955d158b08835ac887a09341fcca0d008a3e179
+named hybrid wrong bit ERR Error undefined Failed to read asymmetric key ["error:03000072:digital envelope routines::decode error"] undefined undefined
+sec1 nopub ["303102010104200d9a40465d75593627f478a4678bf60477deda1508b79aed32abbd0b601582fba00a06082a8648ce3d030107","3041020100301306072a8648ce3d020106082a8648ce3d0301070427302502010104200d9a40465d75593627f478a4678bf60477deda1508b79aed32abbd0b601582fb","3059301306072a8648ce3d020106082a8648ce3d030107034200049221f13ca7d4569490e313c280a583ebd628daf53abd29812a6563e3b917ef3e29f0c236dde548a362e0b08ab955d158b08835ac887a09341fcca0d008a3e179"]
+p112 explicit ERR Error ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: secp112r1. undefined undefined undefined
+p112 explicit equals [true,true]
+custom order ["ec",{"namedCurve":"UNDEF"},true,false]
+custom order jwk ERR Error ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: UNDEF. undefined undefined undefined
+custom order verify false
+custom order verify s 5 false
+oakley details [{"namedCurve":"Oakley-EC2N-3"},"ec"]
+oakley sec1 der ERR Error ERR_OSSL_EC_MISSING_OID error:080000A7:elliptic curve routines::missing OID undefined elliptic curve routines missing OID
+oakley sec1 pem ERR Error ERR_OSSL_EC_MISSING_OID error:080000A7:elliptic curve routines::missing OID undefined elliptic curve routines missing OID
+oakley pkcs8 der ERR Error ERR_OSSL_MISSING_OID error:1C8000D1:Provider routines::missing OID undefined Provider routines missing OID
+oakley pkcs8 pem ERR Error ERR_OSSL_MISSING_OID error:1C8000D1:Provider routines::missing OID undefined Provider routines missing OID
+oakley spki ERR Error ERR_OSSL_MISSING_OID error:1C8000D1:Provider routines::missing OID undefined Provider routines missing OID
+oakley pkcs8 enc ERR Error ERR_OSSL_MISSING_OID error:1C8000D1:Provider routines::missing OID undefined Provider routines missing OID
+oakley sec1 enc ERR Error ERR_OSSL_EC_MISSING_OID error:080000A7:elliptic curve routines::missing OID undefined elliptic curve routines missing OID
+oakley sign ERR Error ERR_OSSL_EC_BN_LIB error:08080003:elliptic curve routines::BN lib ["error:0808002A:elliptic curve routines::ECDSA lib"] elliptic curve routines BN lib
+oakley jwk ERR Error ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: Oakley-EC2N-3. undefined undefined undefined
+oakley dh 20
+oakley explicit ["3081cf3081a006072a8648ce3d0201308194020101301d06072a8648ce3d010230120202009b06092a8648ce3d0102030202013e302c041400000000000000000000000000000000000000000414000000000000000000000000000000000007338f042904000000000000000000000000000000000000007b00000000000000000000000000000000000001c8021402aaaaaaaaaaaaaaaaaac7f3c7881bd0868fa86c020103032a00",{"namedCurve":"Oakley-EC2N-3"}]
+sm2 types [null,null,{},{}]
+sm2 encodings ["3059301306072a8648ce3d020106082a811ccf5501822d03420004b7197d7da4e97b49c5c5df3e7927429dee7fd4bb04027ade6f396301b4114e6e486f906a3683b9371513dad594fb682c4b888e22e8dede0addd0ba52a5849203","308187020100301306072a8648ce3d020106082a811ccf5501822d046d306b0201010420d46812887993a7eb9f670e0962900e96788bd19fda043c7c864d702a2073b515a14403420004b7197d7da4e97b49c5c5df3e7927429dee7fd4bb04027ade6f396301b4114e6e486f906a3683b9371513dad594fb682c4b888e22e8dede0addd0ba52a5849203"]
+sm2 sec1 ERR Error undefined Failed to encode private key undefined undefined undefined
+sm2 jwk ERR Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined undefined undefined
+sm2 pub jwk ERR Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined undefined undefined
+sm2 reimport [null,true,null,true]
+sm2 gen ["ec",{"namedCurve":"SM2"},"ERR_CRYPTO_JWK_UNSUPPORTED_CURVE Unsupported JWK EC curve: SM2.",false,true]
+sm2 gen ecdsa sm3 [true,false]
+sm2 dh ERR Error ERR_CRYPTO_INCOMPATIBLE_KEY Incompatible key types for Diffie-Hellman: undefined and ec undefined undefined undefined
+sm2 node oneshot [true,true,true,false]
+sm2 node stream [true,false]
+sm2 oneshot [true,true,true]
+sm2 oneshot sha256 ERR Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest undefined Provider routines invalid digest
+sm2 verify sha256 ERR Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest undefined Provider routines invalid digest
+sm2 oneshot sha1 ERR Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest undefined Provider routines invalid digest
+sm2 p1363 [48,true,true,false]
+sm2 stream [true,false]
+sm2 stream sha256 ERR Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest undefined Provider routines invalid digest
+sm2 stream verify sha256 false
+sm2 stream p1363 [48,true]
+sm2 rejects [false,false,false,false]
+sm2 ecdh 65
+async sm2 sign null true
+async sm2 verify null true
+async sm2 sha256 Error undefined error:1C80007A:Provider routines::invalid digest undefined
+async oakley sign Error undefined error:08080003:elliptic curve routines::BN lib ["error:0808002A:elliptic curve routines::ECDSA lib"]

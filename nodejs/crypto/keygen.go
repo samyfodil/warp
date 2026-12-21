@@ -14,11 +14,11 @@ import (
 
 // Key pair generation as node's KeyPairGenJobs make it with OpenSSL 3.0's providers.
 
-// keygenFailed is a key generation job's failure: the errors OpenSSL raised, first to last, which
-// node reports as it does any job's (undecorated); none for one OpenSSL raised nothing for.
-type keygenFailed []string
+// jobFailed is a crypto job's failure: the errors OpenSSL raised, first to last, which node reports
+// undecorated (CryptoErrorStore's); none for a key generation OpenSSL raised nothing for.
+type jobFailed []string
 
-func (e keygenFailed) Error() string {
+func (e jobFailed) Error() string {
 	if len(e) == 0 {
 		return "Key generation job failed"
 	}
@@ -32,12 +32,26 @@ func keygenFailure(err error) error {
 		return err
 	}
 	rs := e.Errors()
-	f := make(keygenFailed, len(rs))
+	f := make(jobFailed, len(rs))
 	for i, r := range rs {
 		f[i] = r.String()
 	}
 	return f
 }
+
+// signJobFailure is a sign or verify job's err as the job reports it.
+func signJobFailure(err error) error {
+	if err == nil || !opensslMessage.MatchString(err.Error()) {
+		return err
+	}
+	return jobFailed(raisedMessages(err))
+}
+
+// The parameter encodings an EcKeyPairGenJob takes.
+const (
+	opensslECExplicitCurve = 0 // OPENSSL_EC_EXPLICIT_CURVE
+	opensslECNamedCurve    = 1 // OPENSSL_EC_NAMED_CURVE
+)
 
 // keygenJob is a KeyPairGenJob's configuration, as its AdditionalConfig reads it.
 type keygenJob struct {
@@ -47,6 +61,7 @@ type keygenJob struct {
 	pss      *pssKeygen
 	divisor  int // DSA's q bits, -1 for the context's default
 	curve    string
+	explicit bool     // the EC key's parameters encoded in full (OPENSSL_EC_EXPLICIT_CURVE)
 	dh       *dhState // DH's group or prime and generator; nil for parameters of dhBits to generate
 	dhBits   int
 	dhGen    int
@@ -89,7 +104,7 @@ func (b *binding) keygenJob(a *args, n int) (*keygenJob, error) {
 	case "dsa":
 		j.bits, j.divisor = a.int(1), a.int(2)
 	case "ec":
-		j.curve = a.Argument(1).String()
+		j.curve, j.explicit = a.Argument(1).String(), a.int(2) == opensslECExplicitCurve
 	case "dh":
 		switch v := a.Argument(1); {
 		case v.IsString():
@@ -120,8 +135,10 @@ func (j *keygenJob) run(rnd io.Reader, legacy bool) (*keyData, error) {
 		priv, err = dsaKeygen(rnd, j.bits, j.divisor)
 	case "dh":
 		priv, err = j.dhKeygen(rnd)
+	case "ec":
+		return ecKeygen(rnd, j.curve, j.explicit)
 	default:
-		return generateKeyPair(rnd, j.typ, j.curve)
+		return generateKeyPair(rnd, j.typ)
 	}
 	if err != nil {
 		return nil, keygenFailure(err)

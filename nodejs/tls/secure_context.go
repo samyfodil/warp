@@ -249,7 +249,14 @@ func (sc *secureContext) tlsCertificate(s *certSlot) tls.Certificate {
 			c = issuer
 		}
 	}
-	return tls.Certificate{Certificate: chain, PrivateKey: s.key, Leaf: s.cert}
+	key := s.key
+	// Go's TLS signs with an ECDSA key of its own curves only.
+	if k, ok := key.(*ossl.ECPrivateKey); ok {
+		if g := k.GoKey(); g != nil {
+			key = g
+		}
+	}
+	return tls.Certificate{Certificate: chain, PrivateKey: key, Leaf: s.cert}
 }
 
 // clientCAPool is the pool of the CA names a server's certificate request lists, nil for none.

@@ -210,14 +210,19 @@ func Certificate(der []byte, aux bool) ([]byte, error) {
 	return v.DER, nil
 }
 
-// KeyMatches is X509_check_private_key: whether key is the private key of c's public key.
+// KeyMatches is X509_check_private_key: whether key is the private key of c's public key, read as
+// OpenSSL reads it (Go has no key for some, such as an EC key on a curve it lacks).
 func KeyMatches(c *x509.Certificate, key crypto.PrivateKey) bool {
 	k, ok := key.(interface{ Public() crypto.PublicKey })
 	if !ok {
 		return false
 	}
 	pub, ok := k.Public().(interface{ Equal(crypto.PublicKey) bool })
-	return ok && pub.Equal(c.PublicKey)
+	if !ok {
+		return false
+	}
+	cp, err := PUBKEY(c.RawSubjectPublicKeyInfo)
+	return err == nil && pub.Equal(cp)
 }
 
 // data is the content of PKCS7 data (PKCS7_type_is_data and d.data).
@@ -310,6 +315,15 @@ func parseAuthSafes(authSafe *Value, pass []byte, legacy bool, pfx *PFX, certs *
 	return nil
 }
 
+// bagKey is EVP_PKCS82PKEY of a key bag's PrivateKeyInfo.
+func bagKey(info *Value) (crypto.PrivateKey, error) {
+	k, err := infoKey(info)
+	if err != nil && err != errNoGoKey {
+		return nil, errUnsupported
+	}
+	return k, nil
+}
+
 // parseBags is parse_bags: the first key, and the X.509 certificates.
 func parseBags(bags []*Value, pass []byte, legacy bool, pfx *PFX, certs *[]*x509.Certificate) error {
 	for _, bag := range bags {
@@ -319,11 +333,13 @@ func parseBags(bags []*Value, pass []byte, legacy bool, pfx *PFX, certs *[]*x509
 			if pfx.Key != nil {
 				continue
 			}
-			k, err := x509.ParsePKCS8PrivateKey(value.DER)
+			info, err := Decode(value.DER, pkcs8Item)
 			if err != nil {
 				return errUnsupported
 			}
-			pfx.Key = k
+			if pfx.Key, err = bagKey(info); err != nil {
+				return err
+			}
 		case oidShroudedKey:
 			if pfx.Key != nil {
 				continue
@@ -336,11 +352,9 @@ func parseBags(bags []*Value, pass []byte, legacy bool, pfx *PFX, certs *[]*x509
 			if err != nil {
 				return err
 			}
-			k, err := x509.ParsePKCS8PrivateKey(p8.DER)
-			if err != nil {
-				return errUnsupported
+			if pfx.Key, err = bagKey(p8); err != nil {
+				return err
 			}
-			pfx.Key = k
 		case oidCertBag:
 			if string(value.Fields[0].Bytes) != oidX509Cert {
 				continue
@@ -349,7 +363,7 @@ func parseBags(bags []*Value, pass []byte, legacy bool, pfx *PFX, certs *[]*x509
 			if _, err := Decode(der, x509Item); err != nil {
 				return err
 			}
-			c, err := x509.ParseCertificate(der)
+			c, err := ParseCertificate(der)
 			if err != nil {
 				return fail("decode error")
 			}

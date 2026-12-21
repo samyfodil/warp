@@ -401,12 +401,15 @@ func typedPublicKey(algo string, param *Value, pub []byte) (crypto.PublicKey, er
 // errEncode is an encoder's failure that raises nothing.
 var errEncode = &Error{}
 
-// MarshalPKCS8 is a PrivateKeyInfo of a DSA, DH or RSA-PSS key, as key2any writes one; false for a
-// key of another type. Its error is what OpenSSL raises, an *Error of no reason for nothing.
+// MarshalPKCS8 is a PrivateKeyInfo of a DSA, DH, RSA-PSS or EC key, as key2any writes one; false
+// for a key of another type. Its error is what OpenSSL raises, an *Error of no reason for nothing.
 func MarshalPKCS8(k crypto.PrivateKey) ([]byte, bool, error) {
 	var oid string
 	var param, key []byte
 	switch k := k.(type) {
+	case *ECPrivateKey:
+		der, err := k.pkcs8()
+		return der, true, err
 	case *DSAPrivateKey:
 		oid, param, key = oidDSA, dsaParamsDER(&k.DSAPublicKey), integerDER(k.X)
 	case *DHPrivateKey:
@@ -429,12 +432,15 @@ func MarshalPKCS8(k crypto.PrivateKey) ([]byte, bool, error) {
 	return b.BytesOrPanic(), true, nil
 }
 
-// MarshalSPKI is a SubjectPublicKeyInfo of a DSA, DH or RSA-PSS key, as key2any writes one; false
-// for a key of another type. Its error is as MarshalPKCS8's.
+// MarshalSPKI is a SubjectPublicKeyInfo of a DSA, DH, RSA-PSS or EC key, as key2any writes one;
+// false for a key of another type. Its error is as MarshalPKCS8's.
 func MarshalSPKI(k crypto.PublicKey) ([]byte, bool, error) {
 	var oid string
 	var param, key []byte
 	switch k := k.(type) {
+	case *ECPublicKey:
+		der, err := k.spki()
+		return der, true, err
 	case *DSAPublicKey:
 		oid, param, key = oidDSA, dsaParamsDER(k), integerDER(k.Y)
 	case *DHPublicKey:

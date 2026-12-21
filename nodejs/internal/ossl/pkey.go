@@ -3,9 +3,7 @@ package ossl
 import (
 	"crypto"
 	"crypto/ecdh"
-	"crypto/ecdsa"
 	"crypto/ed25519"
-	"crypto/elliptic"
 	"crypto/rsa"
 	"math"
 	"math/big"
@@ -14,15 +12,13 @@ import (
 	"github.com/cloudflare/circl/sign/ed448"
 )
 
-// The private key structures as OpenSSL 3.0's templates describe them. An EC key's explicit curve
-// parameters (ECPARAMETERS) are kept encoded.
+// The private key structures as OpenSSL 3.0's templates describe them.
 var (
 	int32Item         = &Item{kind: kindInt32}
 	rsaPrimeItem      = seq(field(bignum), field(bignum), field(bignum))
 	rsaPrivateKeyItem = seq(field(int32Item), field(bignum), field(bignum), field(bignum), field(bignum),
 		field(bignum), field(bignum), field(bignum), field(bignum), optional(seqOf(rsaPrimeItem)))
-	ecParametersItem  = choice(field(oid), field(prim(tagSequence)), field(prim(tagNull)))
-	ecPrivateKeyItem  = seq(field(int32Item), field(octet), optExplicit(0, ecParametersItem), optExplicit(1, prim(tagBitString)))
+	ecPrivateKeyItem  = seq(field(int32Item), field(octet), optExplicit(0, ecpkParametersItem), optExplicit(1, prim(tagBitString)))
 	dsaPrivateKeyItem = seq(field(int32Item), field(bignum), field(bignum), field(bignum), field(bignum), field(bignum))
 )
 
@@ -41,15 +37,6 @@ var (
 	oidSM2Curve = oidBytes(1, 2, 156, 10197, 1, 301)
 )
 
-// curves are the named curves Go has. A key on another curve OpenSSL has (secp256k1, the Brainpool
-// curves, ...) fails here as on one it does not know.
-var curves = map[string]elliptic.Curve{
-	oidBytes(1, 3, 132, 0, 33):          elliptic.P224(),
-	oidBytes(1, 2, 840, 10045, 3, 1, 7): elliptic.P256(),
-	oidBytes(1, 3, 132, 0, 34):          elliptic.P384(),
-	oidBytes(1, 3, 132, 0, 35):          elliptic.P521(),
-}
-
 var (
 	// errNoDecoder is what OSSL_DECODER_from_bio raises when none of its decoders read anything.
 	errNoDecoder = &Error{Lib: LibDecoder, Reason: "unsupported"}
@@ -59,9 +46,9 @@ var (
 	// errCancelledTwice is errCancelled through the decoders, whose passphrase callback wraps the
 	// one pem_read_bio_key wraps node's in, each raising it.
 	errCancelledTwice = raise(errCancelled, LibCrypto, "interrupted or cancelled")
-	// errNoGoKey is a key OpenSSL reads that Go has no type for: an EC key with explicit curve
-	// parameters or the point at infinity for its public key, an RSA key whose exponent does not
-	// fit an int. It raises nothing, so the failure is the decoders' "unsupported" alone.
+	// errNoGoKey is a key OpenSSL reads that Go has no type for: an RSA key whose exponent does
+	// not fit an int, an X25519 key Go refuses. It raises nothing, so the failure is the decoders'
+	// "unsupported" alone.
 	errNoGoKey = &Error{}
 )
 
@@ -94,7 +81,7 @@ func typeKey(typ string, der []byte) (crypto.PrivateKey, error) {
 	case "RSA":
 		return rsaKey(der)
 	case "EC":
-		return ecKey(der, nil)
+		return asPrivateKey(ecKey(der, nil))
 	}
 	k, err := dsaTypeKey(der)
 	if err != nil {
@@ -114,7 +101,7 @@ func infoKey(info *Value) (crypto.PrivateKey, error) {
 		}
 		return k, err
 	case oidEC:
-		return ecInfoKey(alg.Fields[1], key)
+		return asPrivateKey(ecInfoKey(alg.Fields[1], key))
 	case oidEd25519, oidX25519, oidEd448, oidX448:
 		// ossl_ecx_key_from_pkcs8: an OCTET STRING of the algorithm's key length, the algorithm
 		// without parameters.
@@ -172,67 +159,10 @@ func rsaKey(der []byte) (crypto.PrivateKey, error) {
 	return k, nil
 }
 
-// ecInfoKey is ossl_ec_key_from_pkcs8: the EC key of a PrivateKeyInfo, on the curve its algorithm's
-// parameter names.
-func ecInfoKey(param *Value, key []byte) (crypto.PrivateKey, error) {
-	var curve elliptic.Curve
-	switch {
-	case param != nil && param.Tag == tagOID:
-		c, ok := curves[string(param.Bytes)]
-		if !ok {
-			return nil, libError(LibEC, "unknown group")
-		}
-		curve = c
-	case param != nil && param.Tag == tagSequence:
-		return nil, errNoGoKey
-	default:
-		return nil, libError(LibEC, "decode error")
-	}
-	k, err := ecKey(key, curve)
-	if err != nil && err != errNoGoKey {
-		return nil, raise(err, LibEC, "decode error")
-	}
-	return k, err
-}
-
-// ecKey is d2i_ECPrivateKey: the key on the curve its parameters name, or else on curve. It takes
-// the private number as it is and the public key from its encoding, or makes it.
-func ecKey(der []byte, curve elliptic.Curve) (crypto.PrivateKey, error) {
-	v, err := Decode(der, ecPrivateKeyItem)
+// asPrivateKey is an EC key as a crypto.PrivateKey, nil (not a nil *ECPrivateKey) on failure.
+func asPrivateKey(k *ECPrivateKey, err error) (crypto.PrivateKey, error) {
 	if err != nil {
 		return nil, err
-	}
-	if p := v.Fields[2]; p != nil {
-		switch p.Choice {
-		case 0:
-			c, ok := curves[string(p.Fields[0].Bytes)]
-			if !ok {
-				err := raise(libError(LibEC, "unknown group"), LibEC, "ec group new by name failure")
-				return nil, raise(err, LibEC, "EC lib")
-			}
-			curve = c
-		case 1:
-			return nil, errNoGoKey
-		default:
-			curve = nil
-		}
-	}
-	if curve == nil {
-		return nil, libError(LibEC, "EC lib")
-	}
-	d := new(big.Int).SetBytes(v.Fields[1].Bytes)
-	k := &ecdsa.PrivateKey{PublicKey: ecdsa.PublicKey{Curve: curve}, D: d}
-	if pub := v.Fields[3]; pub != nil {
-		x, y, err := ecPoint(curve, bitStringBytes(pub.Bytes))
-		if err != nil {
-			return nil, raise(err, LibEC, "EC lib")
-		}
-		if x == nil {
-			return nil, errNoGoKey
-		}
-		k.X, k.Y = x, y
-	} else {
-		k.X, k.Y = curve.ScalarBaseMult(d.Bytes())
 	}
 	return k, nil
 }
@@ -244,49 +174,4 @@ func bitStringBytes(c []byte) []byte {
 		b[len(b)-1] &= 0xff << c[0]
 	}
 	return b
-}
-
-// ecPoint is EC_POINT_oct2point: the point b encodes on curve, nil for the point at infinity.
-func ecPoint(curve elliptic.Curve, b []byte) (x, y *big.Int, err error) {
-	invalid := libError(LibEC, "invalid encoding")
-	if len(b) == 0 {
-		return nil, nil, libError(LibEC, "buffer too small")
-	}
-	form, yBit := b[0]&^1, b[0]&1
-	if form != 0 && form != 2 && form != 4 && form != 6 || (form == 0 || form == 4) && yBit != 0 {
-		return nil, nil, invalid
-	}
-	if form == 0 {
-		if len(b) != 1 {
-			return nil, nil, invalid
-		}
-		return nil, nil, nil
-	}
-	params := curve.Params()
-	size := (params.BitSize + 7) / 8
-	want := 1 + 2*size
-	if form == 2 {
-		want = 1 + size
-	}
-	if len(b) != want {
-		return nil, nil, invalid
-	}
-	x = new(big.Int).SetBytes(b[1 : 1+size])
-	if x.Cmp(params.P) >= 0 {
-		return nil, nil, invalid
-	}
-	if form == 2 {
-		if x, y = elliptic.UnmarshalCompressed(curve, b); x == nil {
-			return nil, nil, libError(LibEC, "invalid compressed point")
-		}
-		return x, y, nil
-	}
-	y = new(big.Int).SetBytes(b[1+size:])
-	if y.Cmp(params.P) >= 0 || form == 6 && y.Bit(0) != uint(yBit) {
-		return nil, nil, invalid
-	}
-	if !curve.IsOnCurve(x, y) {
-		return nil, nil, libError(LibEC, "point is not on curve")
-	}
-	return x, y, nil
 }
