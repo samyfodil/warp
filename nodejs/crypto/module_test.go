@@ -105,6 +105,13 @@ func TestKeyTypes(t *testing.T) { check(t, "testdata/keytypes.js") }
 // AlgorithmIdentifier.
 func TestKeyGen(t *testing.T) { check(t, "testdata/keygen.js") }
 
+// Certificates over every key type and signature algorithm: the key each holds, the keys that
+// verify it and match it, its legacy object's key fields, and Web Crypto's refusals of its key.
+//
+// Ablate: take MGF1's digest for an RSASSA-PSS signature from its hash, not its parameters, and
+// the DSA certificate signed with MGF1 over SHA-1 under SHA-256 verifies no more.
+func TestX509Keys(t *testing.T) { check(t, "testdata/x509keys.js") }
+
 // An X509Certificate, the KeyObjects and a CryptoKey cloned and posted: copies over the same
 // certificate or key.
 func TestClone(t *testing.T) { check(t, "testdata/clone.js") }

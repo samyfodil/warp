@@ -13,6 +13,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
+	"errors"
 	"fmt"
 	"net"
 	"strconv"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 )
 
 // NameKeys are OpenSSL's short names for the attribute types of a distinguished name.
@@ -177,11 +179,16 @@ func Object(r *js.Runtime, c *x509.Certificate) (js.Value, error) {
 		k string
 		v any
 	}{"ca", c.BasicConstraintsValid && c.IsCA})
-	switch k := c.PublicKey.(type) {
+	// X509_get0_pubkey: the key as OpenSSL reads it, none when it does not.
+	key, _ := ossl.PUBKEY(c.RawSubjectPublicKeyInfo)
+	if p, ok := key.(*ossl.RSAPSSPublicKey); ok {
+		key = p.Key
+	}
+	switch k := key.(type) {
 	case *rsa.PublicKey:
-		spki, err := x509.MarshalPKIXPublicKey(k)
-		if err != nil {
-			return js.Value{}, err
+		spki, ok := ossl.RSAPUBKEY(c.RawSubjectPublicKeyInfo)
+		if !ok {
+			return js.Value{}, errors.New("certobj: no RSA key")
 		}
 		pub, err := buffer.WrapBytes(r, spki)
 		if err != nil {

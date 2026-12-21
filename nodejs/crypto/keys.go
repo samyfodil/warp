@@ -480,7 +480,6 @@ func (k *keyData) equals(o *keyData) bool {
 	if eq, ok := typedKeysEqual(k.pub, o.pub); ok {
 		return eq
 	}
-	type equaler interface{ Equal(crypto.PublicKey) bool }
 	if k.priv != nil {
 		e, ok := k.priv.(interface{ Equal(crypto.PrivateKey) bool })
 		return ok && e.Equal(o.priv)
@@ -491,12 +490,20 @@ func (k *keyData) equals(o *keyData) bool {
 	if k.x448 != nil {
 		return o.x448 != nil && subtle.ConstantTimeCompare(k.x448.secret[:], o.x448.secret[:]) == 1
 	}
-	if p, ok := k.pub.(x448Public); ok {
-		q, ok := o.pub.(x448Public)
+	return publicKeysEqual(k.pub, o.pub)
+}
+
+// publicKeysEqual is EVP_PKEY_eq of two public keys.
+func publicKeysEqual(a, b crypto.PublicKey) bool {
+	if eq, ok := typedKeysEqual(a, b); ok {
+		return eq
+	}
+	if p, ok := a.(x448Public); ok {
+		q, ok := b.(x448Public)
 		return ok && p == q
 	}
-	e, ok := k.pub.(equaler)
-	return ok && e.Equal(o.pub)
+	e, ok := a.(interface{ Equal(crypto.PublicKey) bool })
+	return ok && e.Equal(b)
 }
 
 // ── key generation ───────────────────────────────────────────────────────────────────────────────

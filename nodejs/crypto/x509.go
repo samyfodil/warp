@@ -2,7 +2,9 @@ package crypto
 
 import (
 	"bytes"
-	"crypto"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/rsa"
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/sha512"
@@ -13,6 +15,7 @@ import (
 	"net"
 	"strings"
 
+	"github.com/cloudflare/circl/sign/ed448"
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
@@ -256,7 +259,11 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			return b.newHandle(&keyData{pub: h.cert.PublicKey})
+			k, err := certPublicKey(h.cert)
+			if err != nil {
+				return js.Value{}, b.throw(err)
+			}
+			return b.newHandle(k)
 		}),
 		"checkCA": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
 			return r.ToValue(h.cert.BasicConstraintsValid && h.cert.IsCA)
@@ -326,19 +333,23 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if k.priv == nil {
+			if k.kind() != "private" {
 				return r.ToValue(false)
 			}
-			eq, ok := k.pub.(interface{ Equal(crypto.PublicKey) bool })
-			return r.ToValue(ok && eq.Equal(h.cert.PublicKey))
+			// X509_check_private_key: EVP_PKEY_eq of the certificate's key and k.
+			pub, err := certPublicKey(h.cert)
+			return r.ToValue(err == nil && publicKeysEqual(pub.pub, k.pub))
 		}),
 		"verify": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
 			k, err := keyOf(call.Argument(0))
 			if err != nil {
 				return js.Value{}, err
 			}
-			signer := &x509.Certificate{PublicKey: k.pub}
-			return r.ToValue(signer.CheckSignature(h.cert.SignatureAlgorithm, h.cert.RawTBSCertificate, h.cert.Signature) == nil)
+			b, err := moduleBinding(r)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return r.ToValue(x509Verify(h.cert, k, b.q.Legacy))
 		}),
 		"toLegacy": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
 			return certobj.Object(r, h.cert)
@@ -422,4 +433,85 @@ func NewX509Handle(r *js.Runtime, c *x509.Certificate, issuers []*x509.Certifica
 		}
 	}
 	return h, nil
+}
+
+// certPublicKey is X509_get_pubkey: c's key as OpenSSL reads its SubjectPublicKeyInfo.
+func certPublicKey(c *x509.Certificate) (*keyData, error) {
+	k, err := ossl.PUBKEY(c.RawSubjectPublicKeyInfo)
+	if err != nil {
+		return nil, err
+	}
+	if d := osslKeyData(k); d != nil {
+		return d, nil
+	}
+	return nil, errUnsupportedKey
+}
+
+// x509Verify is X509_verify: whether k signed c's TBSCertificate with the signature c holds, by the
+// algorithm c names (ASN1_item_verify_ctx), legacy whether the legacy provider is loaded.
+func x509Verify(c *x509.Certificate, k *keyData, legacy bool) bool {
+	alg, ok := ossl.CertSigAlg(c.Raw)
+	if !ok {
+		return false
+	}
+	tbs, sig := c.RawTBSCertificate, c.Signature
+	if alg.Key == "RSASSA-PSS" {
+		return x509PSSVerify(alg.PSS, k, tbs, sig, legacy)
+	}
+	// EVP_PKEY_is_a of the key type, which a provider's key answers by its key manager's names.
+	switch p := k.pub.(type) {
+	case ed25519.PublicKey:
+		return alg.Key == "ED25519" && ed25519.Verify(p, tbs, sig)
+	case ed448.PublicKey:
+		return alg.Key == "ED448" && ed448.Verify(p, tbs, sig, "")
+	case *rsa.PublicKey:
+		ok = alg.Key == "rsaEncryption" || alg.Key == "RSA"
+	case *ossl.DSAPublicKey:
+		ok = alg.Key == "DSA"
+	case *ecdsa.PublicKey:
+		ok = alg.Key == "id-ecPublicKey"
+	default:
+		ok = false
+	}
+	// An algorithm that names no digest (ecdsa-with-Recommended) takes the key's default, SHA-256.
+	name := alg.Digest
+	if name == "" {
+		name = "sha256"
+	}
+	d := lookupDigest(name)
+	if !ok || d == nil || d.legacy && !legacy {
+		return false
+	}
+	o := signOpts{d: d, padding: rsaPKCS1Padding}
+	ok, err := verifyDigest(k, o.digestOf(tbs), sig, o)
+	return err == nil && ok
+}
+
+// x509PSSVerify is ossl_rsa_pss_to_ctx's verification of an RSASSA-PSS signature with the
+// parameters p, which nil means fail to read: by an RSA key, or an RSA-PSS key whose restrictions
+// take them.
+func x509PSSVerify(p *ossl.PSSParams, k *keyData, tbs, sig []byte, legacy bool) bool {
+	if p == nil || p.SaltLength < 0 || p.Trailer != 1 {
+		return false
+	}
+	d, mgf1 := lookupDigest(p.Hash), lookupDigest(p.MGF1Hash)
+	if d == nil || mgf1 == nil || (d.legacy || mgf1.legacy) && !legacy || d.rsa == nil {
+		return false
+	}
+	var pub *rsa.PublicKey
+	switch q := k.pub.(type) {
+	case *rsa.PublicKey:
+		pub = q
+	case *ossl.RSAPSSPublicKey:
+		o := signOpts{d: d, padding: rsaPKCS1PSSPadding, hasPadding: true, saltLength: p.SaltLength, hasSalt: true}
+		s, err := o.pssKeySetup(q, true)
+		if err != nil || q.Params != nil && s.mgf1.name != mgf1.name {
+			return false
+		}
+		pub = q.Key
+	default:
+		return false
+	}
+	o := signOpts{d: d}
+	return pssVerify(pub, d.new, mgf1.new, o.digestOf(tbs), sig, p.SaltLength)
 }
