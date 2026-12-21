@@ -7,6 +7,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/ossl"
 )
 
@@ -980,7 +981,7 @@ func (a *api) keygenParams(typ, options js.Value) (keygenEnc, []js.Value, error)
 		}
 	}
 	switch t := typ.String(); t {
-	case "rsa":
+	case "rsa", "rsa-pss":
 		if err := errors.ValidateObject(a.r, options, "options", 0); err != nil {
 			return enc, nil, err
 		}
@@ -1000,7 +1001,41 @@ func (a *api) keygenParams(typ, options js.Value) (keygenEnc, []js.Value, error)
 		} else if err := errors.ValidateUint32(a.r, pe, "options.publicExponent", false); err != nil {
 			return enc, nil, err
 		}
-		return enc, []js.Value{typ, ml, pe, a.val("")}, nil
+		if t == "rsa" {
+			return enc, []js.Value{typ, ml, pe}, nil
+		}
+		pss, err := a.pssKeygenOptions(options)
+		if err != nil {
+			return enc, nil, err
+		}
+		return enc, append([]js.Value{typ, ml, pe}, pss...), nil
+	case "dsa":
+		if err := errors.ValidateObject(a.r, options, "options", 0); err != nil {
+			return enc, nil, err
+		}
+		ml, err := options.Get("modulusLength")
+		if err != nil {
+			return enc, nil, err
+		}
+		if err := errors.ValidateUint32(a.r, ml, "options.modulusLength", false); err != nil {
+			return enc, nil, err
+		}
+		dl, err := options.Get("divisorLength")
+		if err != nil {
+			return enc, nil, err
+		}
+		if dl.IsNullish() {
+			dl = a.val(-1)
+		} else if err := errors.ValidateInt32(a.r, dl, "options.divisorLength", 0, math.MaxInt32); err != nil {
+			return enc, nil, err
+		}
+		return enc, []js.Value{typ, ml, dl}, nil
+	case "dh":
+		dh, err := a.dhKeygenOptions(options)
+		if err != nil {
+			return enc, nil, err
+		}
+		return enc, append([]js.Value{typ}, dh...), nil
 	case "ec":
 		if err := errors.ValidateObject(a.r, options, "options", 0); err != nil {
 			return enc, nil, err
@@ -1025,13 +1060,122 @@ func (a *api) keygenParams(typ, options js.Value) (keygenEnc, []js.Value, error)
 		if !slices.Contains(curves, curve.String()) && !slices.Contains([]string{"P-256", "P-384", "P-521"}, curve.String()) {
 			return enc, nil, a.coded("TypeError", "ERR_CRYPTO_INVALID_CURVE", "Invalid EC curve name")
 		}
-		return enc, []js.Value{typ, a.val(0), a.val(0), curve}, nil
+		return enc, []js.Value{typ, curve}, nil
 	case "ed25519", "x25519", "ed448", "x448":
-		return enc, []js.Value{typ, a.val(0), a.val(0), a.val("")}, nil
-	case "rsa-pss", "dsa", "dh":
-		return enc, nil, a.unsupported("generating " + t + " keys")
+		return enc, []js.Value{typ}, nil
 	}
 	return enc, nil, errors.ArgValue(a.r, "type", typ, "must be a supported key type")
+}
+
+// pssKeygenOptions are createJob's RSA-PSS options: [digest, MGF1 digest, saltLength], the deprecated
+// hash and mgf1Hash standing in for hashAlgorithm and mgf1HashAlgorithm.
+func (a *api) pssKeygenOptions(options js.Value) ([]js.Value, error) {
+	var o [5]js.Value // hash, mgf1Hash, hashAlgorithm, mgf1HashAlgorithm, saltLength
+	for i, k := range []string{"hash", "mgf1Hash", "hashAlgorithm", "mgf1HashAlgorithm", "saltLength"} {
+		v, err := options.Get(k)
+		if err != nil {
+			return nil, err
+		}
+		o[i] = v
+	}
+	hash, mgf1Hash, hashAlg, mgf1Alg, salt := o[0], o[1], o[2], o[3], o[4]
+	if !salt.IsUndefined() {
+		if err := errors.ValidateInt32(a.r, salt, "options.saltLength", 0, math.MaxInt32); err != nil {
+			return nil, err
+		}
+	}
+	if !hashAlg.IsUndefined() {
+		if err := errors.ValidateString(a.r, hashAlg, "options.hashAlgorithm"); err != nil {
+			return nil, err
+		}
+	}
+	if !mgf1Alg.IsUndefined() {
+		if err := errors.ValidateString(a.r, mgf1Alg, "options.mgf1HashAlgorithm"); err != nil {
+			return nil, err
+		}
+	}
+	for _, d := range []struct {
+		old, alg js.Value
+		name     string
+	}{{hash, hashAlg, "hash"}, {mgf1Hash, mgf1Alg, "mgf1Hash"}} {
+		if d.old.IsUndefined() {
+			continue
+		}
+		if err := builtin.ProcessEmitWarning(a.r, `"options.`+d.name+`" is deprecated, use "options.`+d.name+
+			`Algorithm" instead.`, "DeprecationWarning", "DEP0154"); err != nil {
+			return nil, err
+		}
+		if err := errors.ValidateString(a.r, d.old, "options."+d.name); err != nil {
+			return nil, err
+		}
+		if d.alg.ToBoolean() && !d.old.StrictEquals(d.alg) {
+			return nil, errors.ArgValue(a.r, "options."+d.name, d.old, "")
+		}
+	}
+	md, mgf1 := hash, mgf1Hash
+	if hashAlg.ToBoolean() {
+		md = hashAlg
+	}
+	if mgf1Alg.ToBoolean() {
+		mgf1 = mgf1Alg
+	}
+	return []js.Value{md, mgf1, salt}, nil
+}
+
+// dhKeygenOptions are createJob's DH options: [group], or [prime or primeLength, generator].
+func (a *api) dhKeygenOptions(options js.Value) ([]js.Value, error) {
+	if err := errors.ValidateObject(a.r, options, "options", 0); err != nil {
+		return nil, err
+	}
+	var o [4]js.Value // group, primeLength, prime, generator
+	for i, k := range []string{"group", "primeLength", "prime", "generator"} {
+		v, err := options.Get(k)
+		if err != nil {
+			return nil, err
+		}
+		o[i] = v
+	}
+	group, primeLength, prime, generator := o[0], o[1], o[2], o[3]
+	pair := func(a1, a2 string) error {
+		return a.coded("TypeError", "ERR_INCOMPATIBLE_OPTION_PAIR", `Option "`+a1+`" cannot be used in combination with option "`+a2+`"`)
+	}
+	if !group.IsNullish() {
+		for _, other := range []struct {
+			v    js.Value
+			name string
+		}{{prime, "prime"}, {primeLength, "primeLength"}, {generator, "generator"}} {
+			if !other.v.IsNullish() {
+				return nil, pair("group", other.name)
+			}
+		}
+		if err := errors.ValidateString(a.r, group, "options.group"); err != nil {
+			return nil, err
+		}
+		return []js.Value{group}, nil
+	}
+	size := prime
+	switch {
+	case !prime.IsNullish():
+		if !primeLength.IsNullish() {
+			return nil, pair("prime", "primeLength")
+		}
+		if err := errors.ValidateBuffer(a.r, prime, "options.prime"); err != nil {
+			return nil, err
+		}
+	case !primeLength.IsNullish():
+		if err := errors.ValidateInt32(a.r, primeLength, "options.primeLength", 0, math.MaxInt32); err != nil {
+			return nil, err
+		}
+		size = primeLength
+	default:
+		return nil, errors.MissingOption(a.r, "At least one of the group, prime, or primeLength options")
+	}
+	if generator.IsNullish() {
+		generator = a.val(2)
+	} else if err := errors.ValidateInt32(a.r, generator, "options.generator", 0, math.MaxInt32); err != nil {
+		return nil, err
+	}
+	return []js.Value{size, generator}, nil
 }
 
 var curves = []string{"prime256v1", "secp384r1", "secp521r1"}

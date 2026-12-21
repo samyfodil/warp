@@ -888,9 +888,15 @@ func (w *webCrypto) rsaGenerateKey(alg *algorithm, extractable bool, usages []st
 	return &keyGen{
 		pair: true,
 		generate: func() (*keyData, error) {
-			p, err := generateRSA(w.b.rnd, int(modulusLength), int(exponent))
+			// bigIntArrayToUnsignedInt ors the bytes into a JS int32, which generateKeyPair's
+			// validateUint32 refuses when the top bit is set.
+			if e := int32(exponent); e < 0 {
+				return nil, &codedError{"RangeError", "ERR_OUT_OF_RANGE", `The value of "options.publicExponent" is out of range. ` +
+					"It must be >= 0 && <= 4294967295. Received " + strconv.Itoa(int(e))}
+			}
+			p, err := generateRSA(w.b.rnd, int(modulusLength), uint64(exponent))
 			if err != nil {
-				return nil, err
+				return nil, keygenFailure(err)
 			}
 			return privateKeyData(p), nil
 		},
@@ -1298,7 +1304,7 @@ func (w *webCrypto) cfrgGenerateKey(alg *algorithm, extractable bool, usages []s
 	return &keyGen{
 		pair: true,
 		generate: func() (*keyData, error) {
-			return generateKeyPair(w.b.rnd, strings.ToLower(alg.name), 0, 0, "")
+			return generateKeyPair(w.b.rnd, strings.ToLower(alg.name), "")
 		},
 		make: func(k *keyData) (js.Value, error) {
 			a, err := w.object("name", alg.name)

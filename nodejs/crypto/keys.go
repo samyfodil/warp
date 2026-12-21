@@ -501,17 +501,10 @@ func (k *keyData) equals(o *keyData) bool {
 
 // ── key generation ───────────────────────────────────────────────────────────────────────────────
 
-func generateKeyPair(rnd io.Reader, typ string, modulusLength, publicExponent int, namedCurve string) (*keyData, error) {
+// generateKeyPair is an EC key on namedCurve, or an EdDSA or ECDH key of typ (keygen.go has the
+// other types).
+func generateKeyPair(rnd io.Reader, typ string, namedCurve string) (*keyData, error) {
 	switch typ {
-	case "rsa":
-		if publicExponent != 65537 {
-			return nil, errors.New("error:1C8000AE:Provider routines::invalid exponent") // Go's rsa uses 65537
-		}
-		p, err := rsa.GenerateKey(rnd, modulusLength)
-		if err != nil {
-			return nil, err
-		}
-		return privateKeyData(p), nil
 	case "ec":
 		curve := curvesByName[namedCurve]
 		if curve == nil {

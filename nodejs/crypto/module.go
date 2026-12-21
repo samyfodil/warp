@@ -213,6 +213,13 @@ func (b *binding) errorFrom(left []string, err error) (js.Value, error) {
 	if e, ok := errors.AsType[encodeFailure](err); ok {
 		return b.r.NewError("Error", string(e))
 	}
+	if k, ok := errors.AsType[keygenFailed](err); ok {
+		q := append(left, k...)
+		if len(q) == 0 {
+			q = []string{k.Error()}
+		}
+		return opensslErrorOf(b.r, q, false)
+	}
 	if r, ok := errors.AsType[osslRaised](err); ok {
 		return cryptoError(b.r, append(left, r...), false)
 	}
@@ -230,7 +237,9 @@ func (b *binding) errorValue(err error) (js.Value, error) { return b.errorFrom(n
 // OpenSSL raised err.
 func (b *binding) throw(err error) error {
 	var left []string
-	if _, ok := errors.AsType[opensslPlain](err); ok || opensslMessage.MatchString(err.Error()) {
+	_, plain := errors.AsType[opensslPlain](err)
+	_, job := errors.AsType[keygenFailed](err)
+	if plain || job || opensslMessage.MatchString(err.Error()) {
 		left = b.q.take()
 	}
 	return nerrors.Throw(b.errorFrom(left, err))
@@ -767,36 +776,7 @@ func (b *binding) install() error {
 		}
 		return vm.ToValue(x.equals(y))
 	})
-	b.fn("generateKeyPair", func(a *args) (js.Value, error) {
-		// (type, modulusLength, publicExponent, namedCurve[, callback]) → [public, private]
-		typ, modLen, exp, curve := a.Argument(0).String(), a.int(1), a.int(2), a.Argument(3).String()
-		if a.err != nil {
-			return js.Value{}, a.err
-		}
-		pair := func(k *keyData) (js.Value, error) {
-			pub, err := b.newHandle(&keyData{pub: k.pub})
-			if err != nil {
-				return js.Value{}, err
-			}
-			priv, err := b.newHandle(k)
-			if err != nil {
-				return js.Value{}, err
-			}
-			return vm.NewArray(pub, priv)
-		}
-		if cb := a.Argument(4); cb.IsFunction() {
-			err := b.async(cb, func() (func() (js.Value, error), error) {
-				k, err := generateKeyPair(b.rnd, typ, modLen, exp, curve)
-				return func() (js.Value, error) { return pair(k) }, err
-			})
-			return js.Value{}, err
-		}
-		k, err := generateKeyPair(b.rnd, typ, modLen, exp, curve)
-		if err != nil {
-			return js.Value{}, b.throw(err)
-		}
-		return pair(k)
-	})
+	b.fn("generateKeyPair", b.generateKeyPair)
 
 	// ── signatures and RSA encryption ──
 	signOptions := func(a *args, i int, stream bool) signOpts {
