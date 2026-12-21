@@ -50,7 +50,7 @@ prime 24 129 2 throws ERR_CRYPTO_OPERATION_FAILED Key generation failed
 prime 0 throws Error ERR_CRYPTO_INVALID_STATE p is null code
 prime empty throws Error ERR_CRYPTO_INVALID_STATE p is null code
 prime 2^256-1 129 64 throws ERR_CRYPTO_OPERATION_FAILED Key generation failed
-prime random 512 2 128 true 64
+prime not safe 512 2 128 true 64
 prime safe 512 0 128 true 64
 prime safe 256 128 64 throws ERR_CRYPTO_OPERATION_FAILED Key generation failed
 prime modp2 || 01 1 258 true 129

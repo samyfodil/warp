@@ -9,8 +9,6 @@ import (
 	"strings"
 	"sync"
 
-	"filippo.io/bigmod"
-
 	"github.com/samyfodil/warp/nodejs/internal/ossl"
 )
 
@@ -195,23 +193,6 @@ func (d *dhState) checkPublicKey(pub *big.Int) (int, error) {
 	return codes, nil
 }
 
-// modExp is x^e mod p in constant time for the secret e, as BN_mod_exp_mont_consttime: an error for
-// an even p.
-func modExp(x, e, p *big.Int) (*big.Int, error) {
-	if p.Bit(0) == 0 {
-		return nil, errDHCompute
-	}
-	m, err := bigmod.NewModulus(p.Bytes())
-	if err != nil {
-		return nil, err
-	}
-	base, err := bigmod.NewNat().SetBytes(new(big.Int).Mod(x, p).Bytes(), m)
-	if err != nil {
-		return nil, err
-	}
-	return new(big.Int).SetBytes(bigmod.NewNat().Exp(base, e.Bytes(), m).Bytes(m)), nil
-}
-
 // generateKeys is DH_generate_key: a private key if there is none, and the public key of the private
 // one.
 func (d *dhState) generateKeys(rnd io.Reader) error {
@@ -226,9 +207,9 @@ func (d *dhState) generateKeys(rnd io.Reader) error {
 			return err
 		}
 	}
-	pub, err := modExp(d.g, priv, d.p)
-	if err != nil {
-		return err
+	pub, ok := ossl.ModExp(d.g, priv, d.p)
+	if !ok {
+		return errDHCompute
 	}
 	d.priv, d.pub = priv, pub
 	return nil
@@ -279,8 +260,8 @@ func (d *dhState) computeSecret(peer *big.Int) []byte {
 	if d.priv == nil {
 		return nil
 	}
-	z, err := modExp(peer, d.priv, d.p)
-	if err != nil || z.Cmp(big.NewInt(1)) <= 0 || z.Cmp(new(big.Int).Sub(d.p, big.NewInt(1))) == 0 {
+	z, ok := ossl.ModExp(peer, d.priv, d.p)
+	if !ok || z.Cmp(big.NewInt(1)) <= 0 || z.Cmp(new(big.Int).Sub(d.p, big.NewInt(1))) == 0 {
 		return nil
 	}
 	return z.FillBytes(make([]byte, size))

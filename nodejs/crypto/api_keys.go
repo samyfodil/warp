@@ -191,7 +191,7 @@ func (a *api) installKeyObjects() error {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if t.IsString() && (t.EqualsString("rsa") || t.EqualsString("ec")) {
+		if t.IsString() && (t.EqualsString("rsa") || t.EqualsString("rsa-pss") || t.EqualsString("dsa") || t.EqualsString("ec")) {
 			return handleCall("keyDetails")(c)
 		}
 		return r.NewObject()

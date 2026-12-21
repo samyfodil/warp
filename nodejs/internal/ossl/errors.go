@@ -112,7 +112,7 @@ var errUnsupported = &Error{Lib: LibEVP, Reason: "unsupported"}
 var commonReasons = map[string]uint32{
 	"RSA lib": 0x80004, "DSA lib": 0x8000A, "EC lib": 0x80010, "ASN1 lib": 0x8000D, "nested asn1 error": 0x8010A,
 	"interrupted or cancelled": 0x80109, "unsupported": 0x8010C, "passed invalid argument": 0x80106,
-	"EVP lib": 0x80006, "malloc failure": 0xC0100,
+	"EVP lib": 0x80006, "malloc failure": 0xC0100, "BN lib": 0x80003, "called a function you should not call": 0xC0101,
 }
 
 var reasons = map[Lib]map[string]uint32{
@@ -128,7 +128,7 @@ var reasons = map[Lib]map[string]uint32{
 		"sequence not constructed": 149, "string too short": 152, "too long": 155, "too large": 223,
 		"too small": 224, "type not constructed": 156, "type not primitive": 195,
 		"unexpected eoc": 159, "universalstring is wrong length": 215, "wrong tag": 168,
-		"cipher has no object identifier": 108,
+		"cipher has no object identifier": 108, "unknown digest": 229,
 	},
 	LibPEM: {
 		"bad base64 decode": 100, "bad decrypt": 101, "bad end line": 102, "bad iv chars": 103,
@@ -137,8 +137,14 @@ var reasons = map[Lib]map[string]uint32{
 		"unsupported encryption": 114, "header too long": 128, "missing dek iv": 129,
 		"unexpected dek iv": 130, "unsupported cipher": 113,
 	},
-	LibBN: {"bits too small": 118},
-	LibDH: {"bad generator": 101, "modulus too large": 103, "modulus too small": 126},
+	LibBN: {"bits too small": 118, "called with even modulus": 102, "no inverse": 108},
+	LibDH: {
+		"no private value": 100, "bad generator": 101, "modulus too large": 103, "decode error": 104,
+		"parameter encoding error": 105, "bn error": 106, "bn decode error": 109, "invalid parameter nid": 114,
+		"check pubkey invalid": 122, "check pubkey too large": 123, "check pubkey too small": 124,
+		"modulus too small": 126, "invalid secret": 128, "q too large": 130,
+	},
+	LibDSA: {"decode error": 104, "parameter encoding error": 105, "bn decode error": 108, "bn error": 109, "invalid parameters": 112},
 	LibEVP: {
 		"not XOF or invalid length": 178,
 		"unsupported cipher":        107, "decode error": 114, "unsupported private key algorithm": 118,
@@ -148,7 +154,7 @@ var reasons = map[Lib]map[string]uint32{
 		"unsupported algorithm": 156, "unknown cipher": 160, "unknown digest": 161,
 		"illegal scrypt parameters": 171, "memory limit exceeded": 172, "parameter too large": 187,
 		"no cipher set": 131, "ctrl operation not implemented": 133, "initialization error": 134,
-		"invalid operation": 148, "update error": 189,
+		"invalid operation": 148, "update error": 189, "expecting an rsa key": 127, "no default digest": 158,
 	},
 	LibOBJ: {"unknown nid": 101},
 	LibEC: {
@@ -171,7 +177,7 @@ var reasons = map[Lib]map[string]uint32{
 	},
 	LibX509:   {"key values mismatch": 116},
 	LibSSL:    {"no cipher match": 185, "unknown certificate type": 247, "wrong ssl version": 266, "no renegotiation": 339},
-	LibRSA:    {},
+	LibRSA:    {"invalid trailer": 139, "invalid pss parameters": 149, "invalid salt length": 150},
 	LibCrypto: {},
 }
 

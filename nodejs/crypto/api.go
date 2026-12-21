@@ -282,10 +282,10 @@ func (a *api) throwOpenSSL(message string) error {
 	return errors.Throw(e, err)
 }
 
-// throwCaptured throws the error of a job run on this thread that failed with message: what
-// CryptoErrorStore's capture took off the queue.
-func (a *api) throwCaptured(message string) error {
-	return errors.Throw(cryptoError(a.r, a.b.q.take(message), false))
+// throwCaptured throws the error of a job run on this thread that failed raising messages, first
+// to last: what CryptoErrorStore's capture took off the queue.
+func (a *api) throwCaptured(messages ...string) error {
+	return errors.Throw(cryptoError(a.r, a.b.q.take(messages...), false))
 }
 
 // throwQueued throws what TryParsePrivateKey's failure for an error already queued makes: the

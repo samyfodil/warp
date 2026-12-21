@@ -1,0 +1,208 @@
+key dsa.pem private dsa {"modulusLength":2048,"divisorLength":256} public dsa {"modulusLength":2048,"divisorLength":256}
+  private pem pkcs8 | 018a354a87918327 true
+  private der pkcs8 | a20dc1697bc03154 true
+  private pem pkcs1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+  private pem sec1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding sec1 can only be used for EC keys. undefined
+  private jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public pem spki | f21281321b5ec96b true
+  public der spki | 70e783598728a1e4 true
+  public pem pkcs1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+  public jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public of the PEM | true
+  equals | true false false
+key dsa1024.pem private dsa {"modulusLength":1024,"divisorLength":160} public dsa {"modulusLength":1024,"divisorLength":160}
+  private pem pkcs8 | 63d6218c1232983a true
+  private der pkcs8 | 5032a647006d241d true
+  private pem pkcs1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+  private pem sec1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding sec1 can only be used for EC keys. undefined
+  private jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public pem spki | 2ed7974c4c4157a1 true
+  public der spki | 19a393827cfb9779 true
+  public pem pkcs1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+  public jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public of the PEM | true
+  equals | true false false
+key dsa-trad.pem private dsa {"modulusLength":1024,"divisorLength":160} public dsa {"modulusLength":1024,"divisorLength":160}
+  private pem pkcs8 | 63d6218c1232983a true
+  private der pkcs8 | 5032a647006d241d true
+  private pem pkcs1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+  private pem sec1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding sec1 can only be used for EC keys. undefined
+  private jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public pem spki | 2ed7974c4c4157a1 true
+  public der spki | 19a393827cfb9779 true
+  public pem pkcs1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+  public jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public of the PEM | true
+  equals | true false false
+key dh.pem private dh {} public dh {}
+  private pem pkcs8 | 4b8cc97db01ff12d true
+  private der pkcs8 | 5b6043328bf0689e true
+  private pem pkcs1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+  private pem sec1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding sec1 can only be used for EC keys. undefined
+  private jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public pem spki | 769ab941b7abffa8 true
+  public der spki | 18514c0edaa90a42 true
+  public pem pkcs1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+  public jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public of the PEM | true
+  equals | true false false
+key dh2.pem private dh {} public dh {}
+  private pem pkcs8 | fce6880616080a16 true
+  private der pkcs8 | cbe993ab514c96df true
+  private pem pkcs1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+  private pem sec1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding sec1 can only be used for EC keys. undefined
+  private jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public pem spki | 522a218ce32b6832 true
+  public der spki | 7418f5bf86f2764b true
+  public pem pkcs1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+  public jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public of the PEM | true
+  equals | true false false
+key dh-prime.pem private dh {} public dh {}
+  private pem pkcs8 | 469d50036709f4a0 true
+  private der pkcs8 | 35a171cf47bd5811 true
+  private pem pkcs1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+  private pem sec1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding sec1 can only be used for EC keys. undefined
+  private jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public pem spki | ae6bf37e1b337c24 true
+  public der spki | ecb13d57899684a4 true
+  public pem pkcs1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+  public jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public of the PEM | true
+  equals | true false false
+key dhx.pem private undefined {} public undefined {}
+  private pem pkcs8 | 35ffb358f5175517 true
+  private der pkcs8 | 94997f112e1ff8e9 true
+  private pem pkcs1 | Error undefined Failed to encode private key undefined
+  private pem sec1 | Error undefined Failed to encode private key undefined
+  private jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public pem spki | d19b06b613a83783 true
+  public der spki | 92b9f55283aa4ffa true
+  public pem pkcs1 | Error ERR_OSSL_EVP_EXPECTING_AN_RSA_KEY error:0300007F:digital envelope routines::expecting an rsa key undefined
+  public jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public of the PEM | true
+  equals | true false false
+key rsa-pss.pem private rsa-pss {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha256","mgf1HashAlgorithm":"sha256","saltLength":16} public rsa-pss {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha256","mgf1HashAlgorithm":"sha256","saltLength":16}
+  private pem pkcs8 | f02ae2777ec8f70a true
+  private der pkcs8 | 825257928f5af8c2 true
+  private pem pkcs1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+  private pem sec1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding sec1 can only be used for EC keys. undefined
+  private jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public pem spki | 142bb6a7da4aa177 true
+  public der spki | c06f1b5a2fa2c3cd true
+  public pem pkcs1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+  public jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public of the PEM | true
+  equals | true false false
+key rsa-pss-plain.pem private rsa-pss {"modulusLength":1024,"publicExponent":"65537n"} public rsa-pss {"modulusLength":1024,"publicExponent":"65537n"}
+  private pem pkcs8 | 994de2d5c10ae1db true
+  private der pkcs8 | 0dbf1c65bc0a4a79 true
+  private pem pkcs1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+  private pem sec1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding sec1 can only be used for EC keys. undefined
+  private jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public pem spki | ef0dc6ce1ab9be4f true
+  public der spki | 957b07a5239b6996 true
+  public pem pkcs1 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+  public jwk undefined | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+  public of the PEM | true
+  equals | true false false
+dsa1024 traditional | true
+dh other key | false
+sign dsa.pem sha256 | der true true false
+sign dsa.pem sha1 | der true true false
+sign dsa.pem sha512 | der true true false
+sign dsa.pem null | der true true false
+sign dsa.pem p1363 | 64 true false
+sign dsa.pem salt 8 | der true true false
+sign dsa.pem salt 32 | der true true false
+sign dsa.pem pkcs1 padding | der true true false
+sign dsa.pem salt max | der true true false
+stream dsa.pem | der true true
+sign dsa1024.pem sha256 | der true true false
+sign dsa1024.pem sha1 | der true true false
+sign dsa1024.pem sha512 | der true true false
+sign dsa1024.pem null | der true true false
+sign dsa1024.pem p1363 | 40 true false
+sign dsa1024.pem salt 8 | der true true false
+sign dsa1024.pem salt 32 | der true true false
+sign dsa1024.pem pkcs1 padding | der true true false
+sign dsa1024.pem salt max | der true true false
+stream dsa1024.pem | der true true
+sign rsa-pss.pem sha256 | 128 true false
+sign rsa-pss.pem sha1 | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined
+sign rsa-pss.pem sha512 | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined
+sign rsa-pss.pem null | 128 true false
+sign rsa-pss.pem p1363 | 128 true false
+sign rsa-pss.pem salt 8 | Error ERR_OSSL_PSS_SALTLEN_TOO_SMALL error:1C8000AC:Provider routines::pss saltlen too small undefined
+sign rsa-pss.pem salt 32 | 128 true false
+sign rsa-pss.pem pkcs1 padding | Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode undefined
+sign rsa-pss.pem salt max | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined
+stream rsa-pss.pem | 128 true
+sign rsa-pss-plain.pem sha256 | 128 true false
+sign rsa-pss-plain.pem sha1 | 128 true false
+sign rsa-pss-plain.pem sha512 | 128 true false
+sign rsa-pss-plain.pem null | 128 true false
+sign rsa-pss-plain.pem p1363 | 128 true false
+sign rsa-pss-plain.pem salt 8 | 128 true false
+sign rsa-pss-plain.pem salt 32 | 128 true false
+sign rsa-pss-plain.pem pkcs1 padding | Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode undefined
+sign rsa-pss-plain.pem salt max | 128 true false
+stream rsa-pss-plain.pem | 128 true
+sign dh.pem sha256 | Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype undefined
+sign dh.pem sha1 | Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype undefined
+sign dh.pem sha512 | Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype undefined
+sign dh.pem null | Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype undefined
+sign dh.pem p1363 | Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype undefined
+sign dh.pem salt 8 | Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype undefined
+sign dh.pem salt 32 | Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype undefined
+sign dh.pem pkcs1 padding | Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype undefined
+sign dh.pem salt max | Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype undefined
+stream dh.pem | Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype undefined
+verify rsa-pss salt auto | true
+sign dsa.pem md5 | true true
+sign dsa.pem sha3-256 | true true
+sign dsa.pem shake256 | true true
+sign dsa.pem ripemd160 | true true
+verify dsa garbage | false
+verify dsa p1363 length | false
+dh agree | 256 true
+dh agree self | 256
+dh agree prime | 64
+dh agree groups | Error ERR_OSSL_MISMATCHING_DOMAIN_PARAMETERS error:1C8000CB:Provider routines::mismatching domain parameters undefined
+dh agree dhx | Error ERR_CRYPTO_INCOMPATIBLE_KEY Incompatible key types for Diffie-Hellman: undefined and undefined undefined
+dh agree dsa | Error ERR_CRYPTO_INCOMPATIBLE_KEY Incompatible key types for Diffie-Hellman: dsa and dsa undefined
+dh agree mixed | Error ERR_CRYPTO_INCOMPATIBLE_KEY Incompatible key types for Diffie-Hellman: dh and dsa undefined
+dh public as private | TypeError ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE Invalid key object type public, expected private. undefined
+dh private as public | true
+pss empty | rsa-pss | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha1","saltLength":20} | e2386ce04e78041e | 6a6b8a766fa9535b | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined | 128 | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined
+pss sha256 no null | rsa-pss | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha256","mgf1HashAlgorithm":"sha1","saltLength":20} | 30d539fa92495590 | 84df4933c8b12d43 | 128 | 128 | Error ERR_OSSL_PSS_SALTLEN_TOO_SMALL error:1C8000AC:Provider routines::pss saltlen too small undefined | true | 128
+pss md5 | rsa-pss | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha1","saltLength":20} | Error undefined Failed to encode private key undefined | Error undefined Failed to encode public key undefined | Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest undefined | Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest ["error:0300009E:digital envelope routines::no default digest"] | Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest undefined | Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest undefined | Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest undefined
+pss mgf1 md5 | rsa-pss | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha1","saltLength":20} | Error undefined Failed to encode private key undefined | Error undefined Failed to encode public key undefined | Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest undefined | Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest undefined | Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest undefined | Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest undefined | Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest undefined
+pss sha512 mgf1 sha256 | rsa-pss | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha512","mgf1HashAlgorithm":"sha256","saltLength":20} | b476864d6dd4d308 | baa65321eedac600 | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined | 128 | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined
+pss negative salt | rsa-pss | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha1","saltLength":-1} | Error ERR_OSSL_RSA_INVALID_SALT_LENGTH error:02000096:rsa routines::invalid salt length undefined | Error ERR_OSSL_RSA_INVALID_SALT_LENGTH error:02000096:rsa routines::invalid salt length undefined | Error ERR_OSSL_INVALID_SALT_LENGTH error:1C800070:Provider routines::invalid salt length undefined | Error ERR_OSSL_INVALID_SALT_LENGTH error:1C800070:Provider routines::invalid salt length undefined | Error ERR_OSSL_INVALID_SALT_LENGTH error:1C800070:Provider routines::invalid salt length undefined | Error ERR_OSSL_INVALID_SALT_LENGTH error:1C800070:Provider routines::invalid salt length undefined | Error ERR_OSSL_INVALID_SALT_LENGTH error:1C800070:Provider routines::invalid salt length undefined
+pss salt 200 | rsa-pss | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha256","mgf1HashAlgorithm":"sha1","saltLength":200} | 59bcfae04a4c08b5 | ca6a4c130ba2e410 | Error ERR_OSSL_INVALID_SALT_LENGTH error:1C800070:Provider routines::invalid salt length undefined | Error ERR_OSSL_INVALID_SALT_LENGTH error:1C800070:Provider routines::invalid salt length undefined | Error ERR_OSSL_INVALID_SALT_LENGTH error:1C800070:Provider routines::invalid salt length undefined | Error ERR_OSSL_INVALID_SALT_LENGTH error:1C800070:Provider routines::invalid salt length undefined | Error ERR_OSSL_INVALID_SALT_LENGTH error:1C800070:Provider routines::invalid salt length undefined
+pss salt 0 | rsa-pss | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha1","saltLength":0} | 783648bfc842b721 | e7d75a4dd767c037 | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined | 128 | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined
+pss trailer 2 | rsa-pss | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha1","saltLength":20} | Error ERR_OSSL_RSA_INVALID_TRAILER error:0200008B:rsa routines::invalid trailer undefined | Error ERR_OSSL_RSA_INVALID_TRAILER error:0200008B:rsa routines::invalid trailer undefined | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined | 128 | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed undefined
+verify fixed dsa sha256 | true false
+verify fixed dsa1024 sha1 p1363 | true false
+verify fixed rsa-pss | true false
+verify fixed rsa-pss-plain sha384 salt 0 | true false
+verify fixed pss sha512 mgf1 sha256 | true false
+dh agree y=0 | Error ERR_OSSL_DH_CHECK_PUBKEY_TOO_SMALL error:0280007C:Diffie-Hellman routines::check pubkey too small undefined
+dh agree y=1 | Error ERR_OSSL_DH_CHECK_PUBKEY_TOO_SMALL error:0280007C:Diffie-Hellman routines::check pubkey too small undefined
+dh agree y=2 | f6c1052a472d2963
+dh agree y=p-2 | Error ERR_OSSL_DH_CHECK_PUBKEY_INVALID error:0280007A:Diffie-Hellman routines::check pubkey invalid undefined
+dh agree y=p-1 | Error ERR_OSSL_DH_CHECK_PUBKEY_TOO_LARGE error:0280007B:Diffie-Hellman routines::check pubkey too large undefined
+dh agree y=p | Error ERR_OSSL_DH_CHECK_PUBKEY_TOO_LARGE error:0280007B:Diffie-Hellman routines::check pubkey too large undefined
+dh agree y=p+1 | Error ERR_OSSL_DH_CHECK_PUBKEY_TOO_LARGE error:0280007B:Diffie-Hellman routines::check pubkey too large undefined
+dh agree prime y=1 | Error ERR_OSSL_DH_CHECK_PUBKEY_TOO_SMALL error:0280007C:Diffie-Hellman routines::check pubkey too small undefined
+dh agree prime y=p-2 | 64
+dh small group | Error ERR_OSSL_MISMATCHING_DOMAIN_PARAMETERS error:1C8000CB:Provider routines::mismatching domain parameters undefined
+dh length | 14889fd723668b00 4602c2eb3f3d1654 256 256
+dh negative key | c18be4ac600329b6 fa249bd55ff755d3 256 256
+dsa negative public key | {} e156219339b7e46f false
+after its details | Error ERR_OSSL_ASN1_FIELD_MISSING error:06800079:asn1 encoding routines::field missing ["error:06800079:asn1 encoding routines::field missing"]
+dsa even p | Error ERR_OSSL_BN_NO_INVERSE error:0180006C:bignum routines::no inverse ["error:05080003:dsa routines::BN lib","error:05080003:dsa routines::BN lib"]
+dsa even q | Error ERR_OSSL_BN_CALLED_WITH_EVEN_MODULUS error:01800066:bignum routines::called with even modulus ["error:05080003:dsa routines::BN lib","error:05080003:dsa routines::BN lib"]
+dsa q of 192 bits | der true false
+dsa zero g | Error ERR_OSSL_DSA_INVALID_PARAMETERS error:05000070:dsa routines::invalid parameters ["error:05080003:dsa routines::BN lib"]

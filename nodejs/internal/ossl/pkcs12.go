@@ -367,7 +367,7 @@ func parseBags(bags []*Value, pass []byte, legacy bool, pfx *PFX, certs *[]*x509
 // privateValueLength is an int32 (ZINT32).
 var (
 	bignum        = &Item{kind: kindBignum}
-	dhParamsItem  = seq(field(bignum), field(bignum), optional(bignum))
+	dhParamsItem  = seq(field(bignum), field(bignum), optional(int32Item))
 	dhvParamsItem = seq(field(prim(tagBitString)), field(bignum))
 	dhxParamsItem = seq(field(bignum), field(bignum), field(bignum), optional(bignum), optional(dhvParamsItem))
 )
@@ -396,17 +396,8 @@ func ParseDHParams(der []byte, x942 bool) (p DHParams, ok bool) {
 	switch l := v.Fields[2]; {
 	case x942:
 		p.SubgroupBits = new(big.Int).SetBytes(l.Bytes).BitLen()
-	case l != nil && len(l.Bytes) > 0:
-		if len(l.Bytes) > 8 || illegalPadding(l.Bytes) {
-			return p, false
-		}
-		n := intValue(l)
-		if n < -1<<31 || n > 1<<31-1 {
-			return p, false
-		}
-		if n != 0 {
-			p.SubgroupBits = int(n)
-		}
+	case l != nil && intValue(l) != 0:
+		p.SubgroupBits = int(intValue(l))
 	}
 	return p, true
 }

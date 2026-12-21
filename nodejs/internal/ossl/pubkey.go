@@ -166,7 +166,7 @@ func spkiKey(v *Value) (crypto.PublicKey, error) {
 		}
 		return X448PublicKey(pub), nil
 	case oidRSAPSS, oidDSA, oidDH, oidDHX:
-		return nil, errNoGoKey
+		return typedPublicKey(algo, param, pub)
 	}
 	return nil, errDecode
 }

@@ -329,7 +329,7 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 			if k.priv == nil {
 				return r.ToValue(false)
 			}
-			eq, ok := k.priv.Public().(interface{ Equal(crypto.PublicKey) bool })
+			eq, ok := k.pub.(interface{ Equal(crypto.PublicKey) bool })
 			return r.ToValue(ok && eq.Equal(h.cert.PublicKey))
 		}),
 		"verify": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
@@ -337,11 +337,7 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			pub := k.pub
-			if pub == nil && k.priv != nil {
-				pub = k.priv.Public()
-			}
-			signer := &x509.Certificate{PublicKey: pub}
+			signer := &x509.Certificate{PublicKey: k.pub}
 			return r.ToValue(signer.CheckSignature(h.cert.SignatureAlgorithm, h.cert.RawTBSCertificate, h.cert.Signature) == nil)
 		}),
 		"toLegacy": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {

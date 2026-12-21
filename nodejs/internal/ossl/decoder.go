@@ -294,10 +294,7 @@ func typeSpecificKey(typ string, in []byte) (crypto.PrivateKey, error) {
 	case "EC":
 		return ecKey(in, nil)
 	}
-	if _, err := Decode(in, dsaPrivateKeyItem); err != nil {
-		return nil, err
-	}
-	return nil, errNoGoKey
+	return dsaTypeKey(in)
 }
 
 // errKeyRejected is a key a decoder reads and its check_key turns down, raising nothing.

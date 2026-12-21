@@ -90,6 +90,13 @@ func TestExportEncryptedLegacy(t *testing.T) { checkLegacy(t, "testdata/export_e
 // Ablate: leave Hash's prototype on Object.prototype, and it has no write.
 func TestStreams(t *testing.T) { check(t, "testdata/streams.js") }
 
+// DSA, DH and RSA-PSS KeyObjects: details, exports, equality, signatures and DH agreement, over
+// fixed keys and keys with odd parameters.
+//
+// Ablate: make an RSA-PSS key's MGF1 digest the signature's, and node's signature by a key of
+// sha512 with MGF1 over sha256 verifies no more.
+func TestKeyTypes(t *testing.T) { check(t, "testdata/keytypes.js") }
+
 // An X509Certificate, the KeyObjects and a CryptoKey cloned and posted: copies over the same
 // certificate or key.
 func TestClone(t *testing.T) { check(t, "testdata/clone.js") }
