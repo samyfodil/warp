@@ -116,9 +116,10 @@ func pssEM(bits int) (emLen int, mask byte) {
 	return (emBits + 7) / 8, 0xff >> (8*((emBits+7)/8) - emBits)
 }
 
-// pssSign is a PSS signature of mHash, a digest by h, with RSA_padding_add_PKCS1_PSS_mgf1's salt
-// lengths: pssSaltLenDigest the digest's, pssSaltLenMaxSign or pssSaltLenMax the longest.
-func pssSign(rnd io.Reader, p *rsa.PrivateKey, h func() hash.Hash, mHash []byte, sLen int) ([]byte, error) {
+// pssSign is a PSS signature of mHash, a digest by h, its mask made with mgf1, with
+// RSA_padding_add_PKCS1_PSS_mgf1's salt lengths: pssSaltLenDigest the digest's, pssSaltLenMaxSign or
+// pssSaltLenMax the longest.
+func pssSign(rnd io.Reader, p *rsa.PrivateKey, h, mgf1 func() hash.Hash, mHash []byte, sLen int) ([]byte, error) {
 	hLen := len(mHash)
 	emLen, mask := pssEM(p.N.BitLen())
 	switch {
@@ -148,7 +149,7 @@ func pssSign(rnd io.Reader, p *rsa.PrivateKey, h func() hash.Hash, mHash []byte,
 	d.Write(mHash)
 	d.Write(salt)
 	d.Sum(H[:0])
-	mgf1XOR(db, h, H)
+	mgf1XOR(db, mgf1, H)
 	db[emLen-sLen-hLen-2] ^= 1
 	subtle.XORBytes(db[emLen-sLen-hLen-1:], db[emLen-sLen-hLen-1:], salt)
 	db[0] &= mask
@@ -157,9 +158,9 @@ func pssSign(rnd io.Reader, p *rsa.PrivateKey, h func() hash.Hash, mHash []byte,
 }
 
 // pssVerify is RSA_verify_PKCS1_PSS_mgf1: whether sig is a PSS signature of mHash, a digest by h,
-// whose salt is sLen long: pssSaltLenDigest the digest's length, pssSaltLenAuto any, pssSaltLenMax
-// the longest.
-func pssVerify(p *rsa.PublicKey, h func() hash.Hash, mHash, sig []byte, sLen int) bool {
+// its mask made with mgf1, whose salt is sLen long: pssSaltLenDigest the digest's length,
+// pssSaltLenAuto any, pssSaltLenMax the longest.
+func pssVerify(p *rsa.PublicKey, h, mgf1 func() hash.Hash, mHash, sig []byte, sLen int) bool {
 	m, err := rawRSA(p, sig, nil)
 	if err != nil {
 		return false
@@ -175,11 +176,14 @@ func pssVerify(p *rsa.PublicKey, h func() hash.Hash, mHash, sig []byte, sLen int
 	}
 	if sLen == pssSaltLenMax {
 		sLen = emLen - hLen - 2
-	} else if sLen > emLen-hLen-2 || em[emLen-1] != 0xbc {
+	} else if sLen > emLen-hLen-2 {
+		return false
+	}
+	if em[emLen-1] != 0xbc {
 		return false
 	}
 	db, H := bytes.Clone(em[:emLen-hLen-1]), em[emLen-hLen-1:emLen-1]
-	mgf1XOR(db, h, H)
+	mgf1XOR(db, mgf1, H)
 	db[0] &= mask
 	i := 0
 	for i < len(db)-1 && db[i] == 0 {

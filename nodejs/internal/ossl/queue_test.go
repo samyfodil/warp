@@ -177,3 +177,57 @@ func pemInput(spec string) ([]byte, error) {
 	}
 	return out, nil
 }
+
+// TestQueueKeyTypes checks the DSA, DH, X9.42 DH and RSA-PSS keys the key readers take, and the
+// errors they leave for those they do not, against node's OpenSSL: testdata/keytypequeues.txt is
+// testdata/errprobe's keytypequeues.js run on crypto's testdata/keys, a PrivateKeyInfo read as a
+// PRIVATE KEY PEM block (pempriv) and as DER (p8bio), a SubjectPublicKeyInfo by d2i_PUBKEY.
+//
+// Ablate: give the public key of a DH key its private number's sign, and "dh negative key" fails
+// its BN_mod_exp; leave out MGF1's digest lookup, and "pss mgf1 unknown hash" reads.
+func TestQueueKeyTypes(t *testing.T) {
+	readers := map[string]func(q *Queue, der []byte) (any, bool){
+		"pempriv": func(q *Queue, der []byte) (any, bool) {
+			return q.ReadPrivateKey(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), nil)
+		},
+		"p8bio": func(q *Queue, der []byte) (any, bool) { return q.readPKCS8(der) },
+		"pubkey": func(q *Queue, der []byte) (any, bool) {
+			k, err := ParsePublicKey(der, "spki")
+			q.raise(err)
+			return k, err == nil
+		},
+	}
+	f, err := os.Open("testdata/keytypequeues.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	s := bufio.NewScanner(f)
+	s.Buffer(nil, 1<<20)
+	n := 0
+	for s.Scan() {
+		fields := strings.Split(s.Text(), "\t")
+		op, name, result, want := fields[0], fields[2], fields[5], fields[6:]
+		pre, _ := strconv.Atoi(fields[3])
+		marks, _ := strconv.Atoi(fields[4])
+		der, err := hex.DecodeString(fields[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		q := queued(pre, marks)
+		k, ok := readers[op](q, der)
+		if got := rendered(q); ok != (result == "ok") || !slices.Equal(got, want) {
+			t.Errorf("%s %s, %d queued, %d marks: ok %v %q, want %s %q", op, name, pre, marks, ok, got, result, want)
+		}
+		if ok && k == nil {
+			t.Errorf("%s %s: read, but no key", op, name)
+		}
+		n++
+	}
+	if err := s.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if n != 180 {
+		t.Errorf("%d cases, want 180", n)
+	}
+}

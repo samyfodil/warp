@@ -26,9 +26,11 @@ import (
 type keyData struct {
 	secret []byte
 	pub    crypto.PublicKey
-	priv   crypto.Signer // *rsa.PrivateKey, *ecdsa.PrivateKey, ed25519.PrivateKey, ed448.PrivateKey; nil for a public key
-	xpriv  *ecdh.PrivateKey
-	x448   *x448Key
+	// priv is an *rsa.PrivateKey, *ecdsa.PrivateKey, ed25519.PrivateKey, ed448.PrivateKey or one of
+	// ossl's DSA, DH and RSA-PSS keys; nil for a public key.
+	priv  crypto.PrivateKey
+	xpriv *ecdh.PrivateKey
+	x448  *x448Key
 }
 
 func (k *keyData) kind() string {
@@ -41,9 +43,19 @@ func (k *keyData) kind() string {
 	return "public"
 }
 
-// asymmetricKeyType is node's: rsa, ec, ed25519, ed448, x25519, x448.
+// asymmetricKeyType is node's: rsa, rsa-pss, dsa, dh, ec, ed25519, ed448, x25519, x448; "" for an
+// X9.42 DH key, which node has no name for.
 func (k *keyData) asymmetricKeyType() string {
-	switch k.pub.(type) {
+	switch p := k.pub.(type) {
+	case *ossl.RSAPSSPublicKey:
+		return "rsa-pss"
+	case *ossl.DSAPublicKey:
+		return "dsa"
+	case *ossl.DHPublicKey:
+		if p.X942 {
+			return ""
+		}
+		return "dh"
 	case ed448.PublicKey:
 		return "ed448"
 	case x448Public:
@@ -94,7 +106,8 @@ func osslKeyData(k any) *keyData {
 		return x448KeyData(x)
 	case ossl.X448PublicKey:
 		return &keyData{pub: x448Public(k)}
-	case *rsa.PublicKey, *ecdsa.PublicKey, ed25519.PublicKey, ed448.PublicKey, *ecdh.PublicKey:
+	case *rsa.PublicKey, *ecdsa.PublicKey, ed25519.PublicKey, ed448.PublicKey, *ecdh.PublicKey,
+		*ossl.RSAPSSPublicKey, *ossl.DSAPublicKey, *ossl.DHPublicKey:
 		return &keyData{pub: k}
 	}
 	return privateKeyData(k)
@@ -102,6 +115,12 @@ func osslKeyData(k any) *keyData {
 
 func privateKeyData(priv any) *keyData {
 	switch p := priv.(type) {
+	case *ossl.RSAPSSPrivateKey:
+		return &keyData{pub: p.Public(), priv: p}
+	case *ossl.DSAPrivateKey:
+		return &keyData{pub: &p.DSAPublicKey, priv: p}
+	case *ossl.DHPrivateKey:
+		return &keyData{pub: &p.DHPublicKey, priv: p}
 	case *rsa.PrivateKey:
 		return &keyData{pub: &p.PublicKey, priv: p}
 	case *ecdsa.PrivateKey:
@@ -142,6 +161,16 @@ func exportKey(k *keyData, format, typ string) ([]byte, error) {
 			return pem.EncodeToMemory(&pem.Block{Type: bt, Bytes: d}), nil
 		}
 	}
+	switch {
+	case typ == "spki":
+		if d, ok, err := ossl.MarshalSPKI(k.pub); ok {
+			return osslEncoded(d, err, format, "PUBLIC KEY", errEncodePublic)
+		}
+	case typ == "pkcs8" && private:
+		if d, ok, err := ossl.MarshalPKCS8(k.priv); ok {
+			return osslEncoded(d, err, format, "PRIVATE KEY", errEncodePrivate)
+		}
+	}
 	switch typ {
 	case "spki":
 		der, err = x509.MarshalPKIXPublicKey(k.pub)
@@ -150,13 +179,13 @@ func exportKey(k *keyData, format, typ string) ([]byte, error) {
 		if private {
 			p, ok := k.priv.(*rsa.PrivateKey)
 			if !ok {
-				return nil, errUnsupportedKey
+				return nil, errEncodePrivate
 			}
 			der, blockType = x509.MarshalPKCS1PrivateKey(p), "RSA PRIVATE KEY"
 		} else {
 			p, ok := k.pub.(*rsa.PublicKey)
 			if !ok {
-				return nil, errUnsupportedKey
+				return nil, errExpectingRSAKey
 			}
 			der, blockType = x509.MarshalPKCS1PublicKey(p), "RSA PUBLIC KEY"
 		}
@@ -170,7 +199,7 @@ func exportKey(k *keyData, format, typ string) ([]byte, error) {
 	case "sec1":
 		p, ok := k.priv.(*ecdsa.PrivateKey)
 		if !ok {
-			return nil, errUnsupportedKey
+			return nil, errEncodePrivate
 		}
 		der, err = x509.MarshalECPrivateKey(p)
 		blockType = "EC PRIVATE KEY"
@@ -179,6 +208,36 @@ func exportKey(k *keyData, format, typ string) ([]byte, error) {
 	}
 	if err != nil {
 		return nil, err
+	}
+	if format == "der" {
+		return der, nil
+	}
+	return pem.EncodeToMemory(&pem.Block{Type: blockType, Bytes: der}), nil
+}
+
+// encodeFailure is an export's failure that OpenSSL raises nothing for, which node throws as a
+// plain Error.
+type encodeFailure string
+
+func (e encodeFailure) Error() string { return string(e) }
+
+const (
+	errEncodePrivate = encodeFailure("Failed to encode private key")
+	errEncodePublic  = encodeFailure("Failed to encode public key")
+)
+
+// errExpectingRSAKey is EVP_PKEY_get0_RSA's failure on a key of another type, which
+// PEM_write_bio_RSAPublicKey and i2d_RSAPublicKey_bio raise.
+var errExpectingRSAKey = errors.New("error:0300007F:digital envelope routines::expecting an rsa key")
+
+// osslEncoded is the DER ossl encoded, PEM of blockType for format pem; for its error, what OpenSSL
+// raised, or failed when it raised nothing.
+func osslEncoded(der []byte, err error, format, blockType string, failed error) ([]byte, error) {
+	if err != nil {
+		if e, ok := err.(*ossl.Error); ok && e.Reason != "" {
+			return nil, errors.New(ossl.Raised{Lib: e.Lib, Reason: e.Reason}.String())
+		}
+		return nil, failed
 	}
 	if format == "der" {
 		return der, nil
@@ -252,8 +311,12 @@ func jwk(k *keyData) ([][2]string, error) {
 		}
 		return append(out, [2]string{"x", b64u(pub[:])}, [2]string{"kty", "OKP"}), nil
 	}
-	return nil, errUnsupportedKey
+	return nil, errJWKUnsupported
 }
+
+// errJWKUnsupported is ExportJWKAsymmetricKey's failure on a key JWK has no type for: DSA, DH,
+// and RSA-PSS but for Web Crypto's.
+var errJWKUnsupported = errors.New("Unsupported JWK Key Type.")
 
 // jwkImport makes a key of a JWK's members (kty RSA, EC, OKP or oct).
 func jwkImport(m map[string]string, wantPrivate bool) (*keyData, error) {
@@ -414,6 +477,9 @@ func (k *keyData) equals(o *keyData) bool {
 	if k.kind() == "secret" {
 		return len(k.secret) == len(o.secret) && subtle.ConstantTimeCompare(k.secret, o.secret) == 1
 	}
+	if eq, ok := typedKeysEqual(k.pub, o.pub); ok {
+		return eq
+	}
 	type equaler interface{ Equal(crypto.PublicKey) bool }
 	if k.priv != nil {
 		e, ok := k.priv.(interface{ Equal(crypto.PrivateKey) bool })
@@ -493,6 +559,7 @@ const (
 type signOpts struct {
 	d          *digest // nil: the key's default (EdDSA takes none)
 	padding    int
+	hasPadding bool // padding given, not the key's default
 	saltLength int
 	hasSalt    bool
 	p1363      bool // ECDSA's r || s rather than DER
@@ -601,6 +668,10 @@ func sign(rnd io.Reader, k *keyData, data []byte, o signOpts) ([]byte, error) {
 		}
 		return ed448.Sign(p, data, ""), nil
 	}
+	o, err := o.keyDigest(k)
+	if err != nil {
+		return nil, err
+	}
 	return signDigest(rnd, k, o.digestOf(data), o)
 }
 
@@ -617,7 +688,7 @@ func signDigest(rnd io.Reader, k *keyData, sum []byte, o signOpts) ([]byte, erro
 			if d.name == "mdc2" {
 				return nil, errInvalidPadding // OpenSSL signs MDC-2 with PKCS#1 v1.5 only
 			}
-			return pssSign(rnd, p, d.new, sum, o.salt())
+			return pssSign(rnd, p, d.new, d.new, sum, o.salt())
 		case rsaX931Padding:
 			em, err := x931Encode(d, sum, p.Size())
 			if err != nil {
@@ -636,6 +707,18 @@ func signDigest(rnd io.Reader, k *keyData, sum []byte, o signOpts) ([]byte, erro
 			return sig, err
 		}
 		return derToP1363(sig, (p.Curve.Params().BitSize+7)/8)
+	case *ossl.DSAPrivateKey:
+		sig, err := dsaSign(rnd, p, sum)
+		if err != nil || !o.p1363 {
+			return sig, err
+		}
+		return derToP1363(sig, (p.Q.BitLen()+7)/8)
+	case *ossl.RSAPSSPrivateKey:
+		s, err := o.pssKeySetup(p.Public(), false)
+		if err != nil {
+			return nil, err
+		}
+		return pssSign(rnd, p.Key, s.d.new, s.mgf1.new, sum, s.salt)
 	}
 	return nil, errNotSigningKey
 }
@@ -655,6 +738,10 @@ func verify(k *keyData, data, sig []byte, o signOpts) (bool, error) {
 		}
 		return ed448.Verify(p, data, sig, ""), nil
 	}
+	o, err := o.keyDigest(k)
+	if err != nil {
+		return false, err
+	}
 	return verifyDigest(k, o.digestOf(data), sig, o)
 }
 
@@ -668,7 +755,7 @@ func verifyDigest(k *keyData, sum, sig []byte, o signOpts) (bool, error) {
 		}
 		switch o.padding {
 		case rsaPKCS1PSSPadding:
-			return pssVerify(p, d.new, sum, sig, o.salt()), nil
+			return pssVerify(p, d.new, d.new, sum, sig, o.salt()), nil
 		case rsaX931Padding:
 			want, err := x931Encode(d, sum, p.Size())
 			if err != nil {
@@ -686,6 +773,21 @@ func verifyDigest(k *keyData, sum, sig []byte, o signOpts) (bool, error) {
 			sig = der
 		}
 		return ecdsa.VerifyASN1(p, sum, sig), nil
+	case *ossl.DSAPublicKey:
+		if o.p1363 {
+			der, err := p1363ToDER(sig, (p.Q.BitLen()+7)/8)
+			if err != nil {
+				return false, nil
+			}
+			sig = der
+		}
+		return dsaVerify(p, sum, sig), nil
+	case *ossl.RSAPSSPublicKey:
+		s, err := o.pssKeySetup(p, true)
+		if err != nil {
+			return false, err
+		}
+		return pssVerify(p.Key, s.d.new, s.mgf1.new, sum, sig, s.salt), nil
 	}
 	return false, errNotSigningKey
 }

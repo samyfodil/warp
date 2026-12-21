@@ -210,6 +210,12 @@ func (b *binding) errorFrom(left []string, err error) (js.Value, error) {
 	if p, ok := errors.AsType[opensslPlain](err); ok {
 		return opensslErrorOf(b.r, append(left, string(p)), false)
 	}
+	if e, ok := errors.AsType[encodeFailure](err); ok {
+		return b.r.NewError("Error", string(e))
+	}
+	if r, ok := errors.AsType[osslRaised](err); ok {
+		return cryptoError(b.r, append(left, r...), false)
+	}
 	if msg := err.Error(); opensslMessage.MatchString(msg) {
 		return cryptoError(b.r, append(left, msg), peeked(msg))
 	}
@@ -641,7 +647,11 @@ func (b *binding) install() error {
 		if a.err != nil {
 			return js.Value{}, a.err
 		}
-		return vm.ToValue(k.asymmetricKeyType())
+		t := k.asymmetricKeyType()
+		if t == "" {
+			return js.Value{}, nil
+		}
+		return vm.ToValue(t)
 	})
 	b.fn("keyDetails", func(a *args) (js.Value, error) {
 		k := handleOf[*keyData](a, 0)
@@ -652,13 +662,29 @@ func (b *binding) install() error {
 		if err != nil {
 			return js.Value{}, err
 		}
-		switch p := k.pub.(type) {
-		case *rsa.PublicKey:
+		rsaDetails := func(p *rsa.PublicKey, more ...prop) (js.Value, error) {
 			exponent, err := vm.NewBigInt(big.NewInt(int64(p.E)))
 			if err != nil {
 				return js.Value{}, err
 			}
-			return o, setProps(o, []prop{{"modulusLength", p.N.BitLen()}, {"publicExponent", exponent}})
+			return o, setProps(o, append([]prop{{"modulusLength", p.N.BitLen()}, {"publicExponent", exponent}}, more...))
+		}
+		switch p := k.pub.(type) {
+		case *rsa.PublicKey:
+			return rsaDetails(p)
+		case *ossl.RSAPSSPublicKey:
+			s := p.Params
+			if s == nil {
+				return rsaDetails(p.Key)
+			}
+			return rsaDetails(p.Key, prop{"hashAlgorithm", pssDigestName(s.Hash)},
+				prop{"mgf1HashAlgorithm", pssDigestName(s.MGF1Hash)}, prop{"saltLength", s.SaltLength})
+		case *ossl.DSAPublicKey:
+			// GetDsaKeyDetail exports the key to a legacy DSA, which fails for a negative public key.
+			if p.Y.Sign() < 0 {
+				return o, nil
+			}
+			return o, setProps(o, []prop{{"modulusLength", p.P.BitLen()}, {"divisorLength", p.Q.BitLen()}})
 		case *ecdsa.PublicKey:
 			return o, setProps(o, []prop{{"namedCurve", curveNames[p.Curve]}})
 		}
@@ -718,6 +744,9 @@ func (b *binding) install() error {
 			return js.Value{}, a.err
 		}
 		members, err := jwk(k)
+		if errors.Is(err, errJWKUnsupported) {
+			return js.Value{}, nerrors.Coded(vm, "Error", "ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE", err.Error())
+		}
 		if err != nil {
 			return js.Value{}, b.throw(err)
 		}
@@ -776,7 +805,7 @@ func (b *binding) install() error {
 		o := signOpts{padding: rsaPKCS1Padding, stream: stream}
 		if p := a.Argument(i); !p.IsUndefined() {
 			if n := a.int(i); stream || n >= 0 {
-				o.padding = n
+				o.padding, o.hasPadding = n, true
 			}
 		}
 		if s := a.Argument(i + 1); !s.IsUndefined() {
@@ -828,7 +857,7 @@ func (b *binding) install() error {
 		s.h, o.d = nil, s.d
 		sig, err := signDigest(b.rnd, k, sum, o)
 		if err != nil {
-			return js.Value{}, b.throw(err)
+			return js.Value{}, b.throw(signFailure(err))
 		}
 		return b.buf(sig)
 	})
@@ -843,14 +872,14 @@ func (b *binding) install() error {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if p, ok := k.pub.(*ecdsa.PublicKey); ok && o.p1363 && len(sig) != 2*((p.Curve.Params().BitSize+7)/8) {
+		if n := rsBytes(k.pub); o.p1363 && n > 0 && len(sig) != 2*n {
 			return js.Value{}, nerrors.Coded(vm, "Error", "ERR_CRYPTO_OPERATION_FAILED", "Malformed signature")
 		}
 		sum := s.h.sum()
 		s.h, o.d = nil, s.d
 		res, err := verifyDigest(k, sum, sig, o)
 		if errors.Is(err, errNotSigningKey) {
-			return js.Value{}, b.throw(err)
+			return js.Value{}, b.throw(signFailure(err))
 		}
 		return vm.ToValue(res)
 	})
@@ -867,13 +896,13 @@ func (b *binding) install() error {
 		if cb := a.Argument(6); cb.IsFunction() {
 			err := b.async(cb, func() (func() (js.Value, error), error) {
 				sig, err := sign(b.rnd, k, data, o)
-				return func() (js.Value, error) { return b.buf(sig) }, err
+				return func() (js.Value, error) { return b.buf(sig) }, signFailure(err)
 			})
 			return js.Value{}, err
 		}
 		sig, err := sign(b.rnd, k, data, o)
 		if err != nil {
-			return js.Value{}, b.throw(err)
+			return js.Value{}, b.throw(signFailure(err))
 		}
 		return b.buf(sig)
 	})
@@ -890,13 +919,13 @@ func (b *binding) install() error {
 		if cb := a.Argument(7); cb.IsFunction() {
 			err := b.async(cb, func() (func() (js.Value, error), error) {
 				res, err := verify(k, data, sig, o)
-				return func() (js.Value, error) { return vm.ToValue(res) }, err
+				return func() (js.Value, error) { return vm.ToValue(res) }, signFailure(err)
 			})
 			return js.Value{}, err
 		}
 		res, err := verify(k, data, sig, o)
 		if err != nil {
-			return js.Value{}, b.throw(err)
+			return js.Value{}, b.throw(signFailure(err))
 		}
 		return vm.ToValue(res)
 	})

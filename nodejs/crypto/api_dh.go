@@ -694,6 +694,13 @@ const (
 
 // dhStateless is DHPointer::stateless: EVP_PKEY_derive between priv and peer.
 func dhStateless(priv, peer *keyData) ([]byte, error) {
+	if p, ok := priv.priv.(*ossl.DHPrivateKey); ok {
+		pp, ok := peer.pub.(*ossl.DHPublicKey)
+		if !ok {
+			return nil, errFailedDerivation
+		}
+		return dhAgree(p, pp)
+	}
 	if p, ok := priv.priv.(*ecdsa.PrivateKey); ok {
 		if pp, ok := peer.pub.(*ecdsa.PublicKey); ok && pp.Curve != p.Curve {
 			return nil, errMismatchingDomain
@@ -787,7 +794,7 @@ func (a *api) diffieHellman(c js.FunctionCall) (js.Value, error) {
 		a.b.q.clear() // the job runs on this thread, under ClearErrorOnReturn
 		secret, err := dhStateless(priv, peer)
 		if err != nil {
-			return js.Value{}, a.throwCaptured(err.Error())
+			return js.Value{}, a.throwCaptured(raisedMessages(err)...)
 		}
 		return a.b.buf(secret)
 	}

@@ -59,9 +59,9 @@ var (
 	// errCancelledTwice is errCancelled through the decoders, whose passphrase callback wraps the
 	// one pem_read_bio_key wraps node's in, each raising it.
 	errCancelledTwice = raise(errCancelled, LibCrypto, "interrupted or cancelled")
-	// errNoGoKey is a key OpenSSL reads that Go has no type for: DSA, RSA-PSS and DH keys, an EC
-	// key with explicit curve parameters or the point at infinity for its public key. It raises
-	// nothing, so the failure is the decoders' "unsupported" alone.
+	// errNoGoKey is a key OpenSSL reads that Go has no type for: an EC key with explicit curve
+	// parameters or the point at infinity for its public key, an RSA key whose exponent does not
+	// fit an int. It raises nothing, so the failure is the decoders' "unsupported" alone.
 	errNoGoKey = &Error{}
 )
 
@@ -96,10 +96,11 @@ func typeKey(typ string, der []byte) (crypto.PrivateKey, error) {
 	case "EC":
 		return ecKey(der, nil)
 	}
-	if _, err := Decode(der, dsaPrivateKeyItem); err != nil {
+	k, err := dsaTypeKey(der)
+	if err != nil {
 		return nil, raise(err, LibDSA, "DSA lib")
 	}
-	return nil, errNoGoKey
+	return k, nil
 }
 
 // infoKey is evp_pkcs82pkey_legacy: the key a PrivateKeyInfo holds.
@@ -141,7 +142,7 @@ func infoKey(info *Value) (crypto.PrivateKey, error) {
 		}
 		return k, nil
 	case oidRSAPSS, oidDSA, oidDH, oidDHX:
-		return nil, errNoGoKey
+		return typedInfoKey(algo, alg, key)
 	}
 	return nil, raise(libError(LibEVP, "unsupported algorithm"), LibEVP, "unsupported private key algorithm")
 }
