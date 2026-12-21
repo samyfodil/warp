@@ -105,7 +105,8 @@ const cases = {
   'rsa pss': { k: rsa, a: alg('1.2.840.113549.1.1.10', pssParams(sha256, 32)), sign: pssSign(rsa, 'sha256', 32) },
   'rsa pss no params': { k: rsa, a: alg('1.2.840.113549.1.1.10'), sign: pssSign(rsa, 'sha1', 20) },
   'rsa pss default params': { k: rsa, a: alg('1.2.840.113549.1.1.10', seq()), sign: pssSign(rsa, 'sha1', 20) },
-  'rsa pss tampered': { k: rsa, a: alg('1.2.840.113549.1.1.10', pssParams(sha256, 32)), sign: pssSign(rsa, 'sha256', 32), tamper: flip },
+  // No salt: a salted signature tampered with is a random block, whose first or last octet fails.
+  'rsa pss tampered': { k: rsa, a: alg('1.2.840.113549.1.1.10', pssParams(sha256, 0)), sign: pssSign(rsa, 'sha256', 0), tamper: flip },
   'pss pss': { k: pss, a: alg('1.2.840.113549.1.1.10', pssParams(sha256, 32)), sign: pssSign(pss, 'sha256', 32) },
   'pss pss sha1': { k: pss, a: alg('1.2.840.113549.1.1.10', seq()), sign: pssSign(pss, 'sha256', 20) },
   'pss rsa': { k: pss, md: 'sha256', a: alg('1.2.840.113549.1.1.11', NULL), sign: pssSign(pss, 'sha256', 32) },
