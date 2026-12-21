@@ -1,0 +1,77 @@
+exports checkPrime,checkPrimeSync,createCipheriv,createDecipheriv,createDiffieHellman,createDiffieHellmanGroup,createECDH,createHash,createHmac,createPrivateKey,createPublicKey,createSecretKey,createSign,createVerify,diffieHellman,generatePrime,generatePrimeSync,getCiphers,getCipherInfo,getCurves,getDiffieHellman,getHashes,hkdf,hkdfSync,pbkdf2,pbkdf2Sync,generateKeyPair,generateKeyPairSync,generateKey,generateKeySync,privateDecrypt,privateEncrypt,publicDecrypt,publicEncrypt,randomBytes,randomFill,randomFillSync,randomInt,randomUUID,scrypt,scryptSync,sign,setEngine,timingSafeEqual,getFips,verify,hash,Certificate,Cipher,Cipheriv,Decipher,Decipheriv,DiffieHellman,DiffieHellmanGroup,ECDH,Hash,Hmac,KeyObject,Sign,Verify,X509Certificate,secureHeapUsed,constants,webcrypto,subtle,getRandomValues,prng,pseudoRandomBytes,rng
+  checkPrime data function wec
+  checkPrimeSync data function wec
+  createCipheriv data function wec
+  createDecipheriv data function wec
+  createDiffieHellman data function wec
+  createDiffieHellmanGroup data function wec
+  createECDH data function wec
+  createHash data function wec
+  createHmac data function wec
+  createPrivateKey data function wec
+  createPublicKey data function wec
+  createSecretKey data function wec
+  createSign data function wec
+  createVerify data function wec
+  diffieHellman data function wec
+  generatePrime data function wec
+  generatePrimeSync data function wec
+  getCiphers data function wec
+  getCipherInfo data function wec
+  getCurves data function wec
+  getDiffieHellman data function wec
+  getHashes data function wec
+  hkdf data function wec
+  hkdfSync data function wec
+  pbkdf2 data function wec
+  pbkdf2Sync data function wec
+  generateKeyPair data function wec
+  generateKeyPairSync data function wec
+  generateKey data function wec
+  generateKeySync data function wec
+  privateDecrypt data function wec
+  privateEncrypt data function wec
+  publicDecrypt data function wec
+  publicEncrypt data function wec
+  randomBytes data function wec
+  randomFill data function wec
+  randomFillSync data function wec
+  randomInt data function wec
+  randomUUID data function wec
+  scrypt data function wec
+  scryptSync data function wec
+  sign data function wec
+  setEngine data function wec
+  timingSafeEqual data function wec
+  getFips data function wec
+  verify data function wec
+  hash data function wec
+  Certificate data function wec
+  Cipher data undefined wec
+  Cipheriv data function wec
+  Decipher data undefined wec
+  Decipheriv data function wec
+  DiffieHellman data function wec
+  DiffieHellmanGroup data function wec
+  ECDH data function wec
+  Hash data function wec
+  Hmac data function wec
+  KeyObject data function wec
+  Sign data function wec
+  Verify data function wec
+  X509Certificate data function wec
+  secureHeapUsed data function wec
+  constants data object -e-
+  webcrypto accessor function:get undefined e-
+  subtle accessor function:get undefined e-
+  getRandomValues accessor function:get undefined e-
+  prng accessor function:get function:set -c
+  pseudoRandomBytes accessor function:get function:set -c
+  rng accessor function:get function:set -c
+prng before accessor function:get function:set -c
+prng true data function w-c
+rng set 5 data number wec
+inherited true data function w-c accessor function:get function:set -c
+inherited set x data string w-c
+again true data function w-c
+rng now data number wec 5

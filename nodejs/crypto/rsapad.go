@@ -106,19 +106,6 @@ func pkcs1Sign(p *rsa.PrivateKey, em []byte) ([]byte, error) {
 	return rawRSA(&p.PublicKey, m, p)
 }
 
-// pkcs1Verify is whether sig, the key's size, is a PKCS#1 v1.5 signature of em.
-func pkcs1Verify(p *rsa.PublicKey, em, sig []byte) bool {
-	if len(sig) != p.Size() {
-		return false
-	}
-	want, err := pkcs1Pad(nil, p.Size(), 1, em)
-	if err != nil {
-		return false
-	}
-	m, err := rawRSA(p, sig, nil)
-	return err == nil && subtle.ConstantTimeCompare(m, want) == 1
-}
-
 // oaepEncrypt is RSA_padding_add_PKCS1_OAEP_mgf1 of data under label, by h and MGF1 over h.
 func oaepEncrypt(rnd io.Reader, p *rsa.PublicKey, h func() hash.Hash, data, label []byte) ([]byte, error) {
 	d := h()
@@ -270,52 +257,6 @@ func pssSign(rnd io.Reader, p *rsa.PrivateKey, h, mgf1 func() hash.Hash, mHash [
 	db[0] &= mask
 	em[emLen-1] = 0xbc
 	return rawRSA(&p.PublicKey, em, p)
-}
-
-// pssVerify is RSA_verify_PKCS1_PSS_mgf1: whether sig is a PSS signature of mHash, a digest by h,
-// its mask made with mgf1, whose salt is sLen long: pssSaltLenDigest the digest's length,
-// pssSaltLenAuto any, pssSaltLenMax the longest.
-func pssVerify(p *rsa.PublicKey, h, mgf1 func() hash.Hash, mHash, sig []byte, sLen int) bool {
-	m, err := rawRSA(p, sig, nil)
-	if err != nil {
-		return false
-	}
-	hLen := len(mHash)
-	emLen, mask := pssEM(p.N.BitLen())
-	if sLen == pssSaltLenDigest {
-		sLen = hLen
-	}
-	em := m[len(m)-emLen:]
-	if len(m) > emLen && m[0] != 0 || em[0]&^mask != 0 || emLen < hLen+2 {
-		return false
-	}
-	if sLen == pssSaltLenMax {
-		sLen = emLen - hLen - 2
-	} else if sLen > emLen-hLen-2 {
-		return false
-	}
-	if em[emLen-1] != 0xbc {
-		return false
-	}
-	db, H := bytes.Clone(em[:emLen-hLen-1]), em[emLen-hLen-1:emLen-1]
-	mgf1XOR(db, mgf1, H)
-	db[0] &= mask
-	i := 0
-	for i < len(db)-1 && db[i] == 0 {
-		i++
-	}
-	if db[i] != 1 {
-		return false
-	}
-	salt := db[i+1:]
-	if sLen != pssSaltLenAuto && len(salt) != sLen {
-		return false
-	}
-	d := h()
-	d.Write(make([]byte, 8))
-	d.Write(mHash)
-	d.Write(salt)
-	return subtle.ConstantTimeCompare(d.Sum(nil), H) == 1
 }
 
 // mgf1XOR xors out with MGF1 of seed by h.

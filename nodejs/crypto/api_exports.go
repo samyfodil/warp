@@ -33,6 +33,42 @@ func defaultCipherList(r *js.Runtime, consts js.Value) error {
 	return consts.DefineAccessorProperty("defaultCipherList", get, set, true, true)
 }
 
+// randomBytesAliases are prng, pseudoRandomBytes and rng (getRandomBytesAlias): accessors that
+// settle on the receiver as randomBytes, deprecated (DEP0115) under --pending-deprecation, or as
+// what is assigned.
+func (a *api) randomBytesAliases(exports js.Value) error {
+	randomBytes, err := exports.Get("randomBytes")
+	if err != nil {
+		return err
+	}
+	randomBytes = randomBytes.Keep()
+	for _, key := range []string{"prng", "pseudoRandomBytes", "rng"} {
+		get, err := a.r.NewScopedMethod("get", 0, func(c js.FunctionCall) (js.Value, error) {
+			v := randomBytes
+			if builtin.OptionBool(a.r, "--pending-deprecation") {
+				var err error
+				if v, err = nutil.Deprecate(a.r, v, a.val("crypto."+key+" is deprecated."), a.val("DEP0115")); err != nil {
+					return js.Value{}, err
+				}
+			}
+			return v, c.This.DefineDataProperty(key, v, true, false, true)
+		})
+		if err != nil {
+			return err
+		}
+		set, err := a.r.NewScopedMethod("set", 1, func(c js.FunctionCall) (js.Value, error) {
+			return js.Value{}, c.This.DefineDataProperty(key, c.Argument(0), true, true, true)
+		})
+		if err != nil {
+			return err
+		}
+		if err := exports.DefineAccessorProperty(key, get, set, false, true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // An export is a function of node's lib/crypto.js: a function declaration (constructible, with a
 // prototype) of its name or of exportNames', or one of arrowExports, an arrow function or a
 // binding's method, which has neither and no name; with no fn, internal/crypto/util's of its name;
@@ -364,10 +400,17 @@ func (a *api) build(exports js.Value) error {
 	if err := a.keygenPromisifyArgs(exports); err != nil {
 		return err
 	}
+	cert, err := a.newCertificate()
+	if err != nil {
+		return err
+	}
+	// Cipher and Decipher are undefined: lib/crypto.js takes them from internal/crypto/cipher, which
+	// exports neither.
 	for _, kv := range []struct {
 		name string
 		v    js.Value
-	}{{"Cipheriv", a.cipheriv}, {"Decipheriv", a.decipheriv}, {"DiffieHellman", a.dhc.dh},
+	}{{"Certificate", cert}, {"Cipher", js.Value{}}, {"Cipheriv", a.cipheriv}, {"Decipher", js.Value{}},
+		{"Decipheriv", a.decipheriv}, {"DiffieHellman", a.dhc.dh},
 		{"DiffieHellmanGroup", a.dhc.group}, {"ECDH", a.dhc.ecdh}, {"Hash", a.hash}, {"Hmac", a.hmac},
 		{"KeyObject", a.keyObject}, {"Sign", a.sign}, {"Verify", a.verify}} {
 		v := kv.v
@@ -447,6 +490,9 @@ func (a *api) build(exports js.Value) error {
 		if err := exports.DefineAccessorProperty(acc.name, acc.get, js.Value{}, true, false); err != nil {
 			return err
 		}
+	}
+	if err := a.randomBytesAliases(exports); err != nil {
+		return err
 	}
 	var preds [2]js.Value
 	for i, p := range []struct {

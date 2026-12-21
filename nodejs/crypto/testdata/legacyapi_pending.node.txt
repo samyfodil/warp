@@ -1,0 +1,6 @@
+prng false function deprecated 0 true
+prng bytes 4
+rng false 2
+pseudo false 1
+done
+warning DeprecationWarning DEP0115 crypto.prng is deprecated.

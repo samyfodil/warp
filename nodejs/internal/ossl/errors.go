@@ -113,6 +113,7 @@ var commonReasons = map[string]uint32{
 	"RSA lib": 0x80004, "DSA lib": 0x8000A, "EC lib": 0x80010, "ASN1 lib": 0x8000D, "nested asn1 error": 0x8010A,
 	"interrupted or cancelled": 0x80109, "unsupported": 0x8010C, "passed invalid argument": 0x80106,
 	"EVP lib": 0x80006, "malloc failure": 0xC0100, "BN lib": 0x80003, "called a function you should not call": 0xC0101,
+	"internal error": 0xC0103,
 }
 
 var reasons = map[Lib]map[string]uint32{
@@ -129,6 +130,7 @@ var reasons = map[Lib]map[string]uint32{
 		"too small": 224, "type not constructed": 156, "type not primitive": 195,
 		"unexpected eoc": 159, "universalstring is wrong length": 215, "wrong tag": 168,
 		"cipher has no object identifier": 108, "unknown digest": 229,
+		"unknown message digest algorithm": 161, "unknown signature algorithm": 199, "wrong public key type": 200,
 	},
 	LibPEM: {
 		"bad base64 decode": 100, "bad decrypt": 101, "bad end line": 102, "bad iv chars": 103,
@@ -176,11 +178,20 @@ var reasons = map[Lib]map[string]uint32{
 		"tag not set":             119, "tag not needed": 120, "xts data unit is too large": 148,
 		"xts duplicated keys": 149, "unable to get passphrase": 159, "failed during derivation": 164,
 		"mismatching domain parameters": 203, "invalid input length": 230, "failed to set parameter": 104,
-		"unsupported key size": 153, "key size too small": 171,
+		"unsupported key size": 153, "key size too small": 171, "invalid digest": 122, "digest not allowed": 174,
+		"pss saltlen too small": 172, "invalid salt length": 112,
 	},
-	LibX509:   {"key values mismatch": 116},
-	LibSSL:    {"no cipher match": 185, "unknown certificate type": 247, "wrong ssl version": 266, "no renegotiation": 339},
-	LibRSA:    {"invalid trailer": 139, "invalid pss parameters": 149, "invalid salt length": 150, "pub exponent out of range": 178},
+	LibX509: {"key values mismatch": 116, "base64 decode error": 118},
+	LibSSL:  {"no cipher match": 185, "unknown certificate type": 247, "wrong ssl version": 266, "no renegotiation": 339},
+	LibRSA: {
+		"invalid trailer": 139, "invalid pss parameters": 149, "invalid salt length": 150, "pub exponent out of range": 178,
+		"bad e value": 101, "bad fixed header decrypt": 102, "bad pad byte count": 103, "bad signature": 104,
+		"block type is not 01": 106, "data greater than mod len": 108, "data too large": 109,
+		"modulus too large": 105, "null before block missing": 113, "padding check failed": 114,
+		"wrong signature length": 119, "invalid message length": 131, "data too large for modulus": 132,
+		"first octet invalid": 133, "last octet invalid": 134, "salt length recovery failed": 135,
+		"salt length check failed": 136, "invalid padding": 138,
+	},
 	LibCrypto: {},
 }
 

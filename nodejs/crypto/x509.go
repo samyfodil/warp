@@ -2,7 +2,6 @@ package crypto
 
 import (
 	"bytes"
-	"crypto"
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/sha512"
@@ -256,7 +255,11 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			return b.newHandle(&keyData{pub: h.cert.PublicKey})
+			k, err := certPublicKey(h.cert)
+			if err != nil {
+				return js.Value{}, b.throw(err)
+			}
+			return b.newHandle(k)
 		}),
 		"checkCA": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
 			return r.ToValue(h.cert.BasicConstraintsValid && h.cert.IsCA)
@@ -326,19 +329,23 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if k.priv == nil {
+			if k.kind() != "private" {
 				return r.ToValue(false)
 			}
-			eq, ok := k.pub.(interface{ Equal(crypto.PublicKey) bool })
-			return r.ToValue(ok && eq.Equal(h.cert.PublicKey))
+			// X509_check_private_key: EVP_PKEY_eq of the certificate's key and k.
+			pub, err := certPublicKey(h.cert)
+			return r.ToValue(err == nil && publicKeysEqual(pub.pub, k.pub))
 		}),
 		"verify": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
 			k, err := keyOf(call.Argument(0))
 			if err != nil {
 				return js.Value{}, err
 			}
-			signer := &x509.Certificate{PublicKey: k.pub}
-			return r.ToValue(signer.CheckSignature(h.cert.SignatureAlgorithm, h.cert.RawTBSCertificate, h.cert.Signature) == nil)
+			b, err := moduleBinding(r)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return r.ToValue(x509Verify(h.cert, k, b.q.Legacy))
 		}),
 		"toLegacy": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
 			return certobj.Object(r, h.cert)
@@ -422,4 +429,16 @@ func NewX509Handle(r *js.Runtime, c *x509.Certificate, issuers []*x509.Certifica
 		}
 	}
 	return h, nil
+}
+
+// certPublicKey is X509_get_pubkey: c's key as OpenSSL reads its SubjectPublicKeyInfo.
+func certPublicKey(c *x509.Certificate) (*keyData, error) {
+	return pubkeyGet(c.RawSubjectPublicKeyInfo)
+}
+
+// x509Verify is X509_verify: whether k signed c's TBSCertificate with the signature c holds, by the
+// algorithm c names, legacy whether the legacy provider is loaded.
+func x509Verify(c *x509.Certificate, k *keyData, legacy bool) bool {
+	alg, sig, ok := ossl.CertSignature(c.Raw)
+	return ok && itemVerify(alg, sig, c.RawTBSCertificate, k, legacy) == nil
 }

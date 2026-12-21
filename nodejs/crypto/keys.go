@@ -480,7 +480,6 @@ func (k *keyData) equals(o *keyData) bool {
 	if eq, ok := typedKeysEqual(k.pub, o.pub); ok {
 		return eq
 	}
-	type equaler interface{ Equal(crypto.PublicKey) bool }
 	if k.priv != nil {
 		e, ok := k.priv.(interface{ Equal(crypto.PrivateKey) bool })
 		return ok && e.Equal(o.priv)
@@ -491,12 +490,20 @@ func (k *keyData) equals(o *keyData) bool {
 	if k.x448 != nil {
 		return o.x448 != nil && subtle.ConstantTimeCompare(k.x448.secret[:], o.x448.secret[:]) == 1
 	}
-	if p, ok := k.pub.(x448Public); ok {
-		q, ok := o.pub.(x448Public)
+	return publicKeysEqual(k.pub, o.pub)
+}
+
+// publicKeysEqual is EVP_PKEY_eq of two public keys.
+func publicKeysEqual(a, b crypto.PublicKey) bool {
+	if eq, ok := typedKeysEqual(a, b); ok {
+		return eq
+	}
+	if p, ok := a.(x448Public); ok {
+		q, ok := b.(x448Public)
 		return ok && p == q
 	}
-	e, ok := k.pub.(equaler)
-	return ok && e.Equal(o.pub)
+	e, ok := a.(interface{ Equal(crypto.PublicKey) bool })
+	return ok && e.Equal(b)
 }
 
 // ── key generation ───────────────────────────────────────────────────────────────────────────────
@@ -748,7 +755,7 @@ func verifyDigest(k *keyData, sum, sig []byte, o signOpts) (bool, error) {
 		}
 		switch o.padding {
 		case rsaPKCS1PSSPadding:
-			return pssVerify(p, d.new, d.new, sum, sig, o.salt()), nil
+			return pssVerify(p, d.new, d.new, sum, sig, o.salt()) == nil, nil
 		case rsaX931Padding:
 			want, err := x931Encode(d, sum, p.Size())
 			if err != nil {
@@ -756,7 +763,7 @@ func verifyDigest(k *keyData, sum, sig []byte, o signOpts) (bool, error) {
 			}
 			return x931Verify(p, want, sig), nil
 		}
-		return pkcs1Verify(p, append(slices.Clip(d.rsa), sum...), sig), nil
+		return pkcs1Verify(p, d, sum, sig) == nil, nil
 	case *ecdsa.PublicKey:
 		if o.p1363 {
 			der, err := p1363ToDER(sig, (p.Curve.Params().BitSize+7)/8)
@@ -780,7 +787,7 @@ func verifyDigest(k *keyData, sum, sig []byte, o signOpts) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		return pssVerify(p.Key, s.d.new, s.mgf1.new, sum, sig, s.salt), nil
+		return pssVerify(p.Key, s.d.new, s.mgf1.new, sum, sig, s.salt) == nil, nil
 	}
 	return false, errNotSigningKey
 }
@@ -879,25 +886,22 @@ func rsaPublicDecrypt(k *keyData, data []byte, padding int) ([]byte, error) {
 	if !ok {
 		return nil, errNotRSAKey
 	}
-	m, err := noPadding(pub, data, nil)
-	if err != nil || padding == rsaNoPadding {
-		return m, err
-	}
-	if padding != rsaPKCS1Padding {
+	// EVP_PKEY_CTX_set_rsa_padding refuses the paddings before the provider's verify_recover runs.
+	switch padding {
+	case rsaPKCS1Padding, rsaNoPadding:
+	case rsaX931Padding:
+		return nil, errInvalidX931Digest
+	default:
 		return nil, errPaddingNotRSA
 	}
-	// EM = 0x00 || 0x01 || PS (0xff...) || 0x00 || M
-	if len(m) < 11 || m[0] != 0 || m[1] != 1 {
-		return nil, errors.New("error:02000086:rsa routines::invalid padding")
+	m, errs := rsaPublicRaw(pub, data)
+	if errs == nil && padding == rsaPKCS1Padding {
+		m, errs = pkcs1Type1(m)
 	}
-	i := 2
-	for i < len(m) && m[i] == 0xff {
-		i++
+	if errs != nil {
+		return nil, raisedError(append(errs, provRSALib))
 	}
-	if i == len(m) || m[i] != 0 || i < 10 {
-		return nil, errors.New("error:02000086:rsa routines::invalid padding")
-	}
-	return m[i+1:], nil
+	return m, nil
 }
 
 // noPadding is RSA_NO_PADDING's raw RSA, of data the key's size.

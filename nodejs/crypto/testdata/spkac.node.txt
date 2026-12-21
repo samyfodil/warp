@@ -1,0 +1,395 @@
+probe | Error ERR_OSSL_UNSUPPORTED error:1E08010C:DECODER routines::unsupported ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported"]
+pss key {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha256","mgf1HashAlgorithm":"sha256","saltLength":16}
+rsa md5 verify | boolean true
+rsa md5 challenge | Buffer 68656c6c6f
+rsa md5 key | PEM rsa d85badbb8491d6b3 true
+rsa sha1 verify | boolean true
+rsa sha1 challenge | Buffer 68656c6c6f
+rsa sha1 key | PEM rsa d85badbb8491d6b3 true
+rsa sha224 verify | boolean true
+rsa sha224 challenge | Buffer 68656c6c6f
+rsa sha224 key | PEM rsa d85badbb8491d6b3 true
+rsa sha256 verify | boolean true
+rsa sha256 challenge | Buffer 68656c6c6f
+rsa sha256 key | PEM rsa d85badbb8491d6b3 true
+rsa sha384 verify | boolean true
+rsa sha384 challenge | Buffer 68656c6c6f
+rsa sha384 key | PEM rsa d85badbb8491d6b3 true
+rsa sha512 verify | boolean true
+rsa sha512 challenge | Buffer 68656c6c6f
+rsa sha512 key | PEM rsa d85badbb8491d6b3 true
+rsa sha3-256 verify | boolean true
+rsa sha3-256 challenge | Buffer 68656c6c6f
+rsa sha3-256 key | PEM rsa d85badbb8491d6b3 true
+rsa ripemd160 verify | boolean true
+rsa ripemd160 challenge | Buffer 68656c6c6f
+rsa ripemd160 key | PEM rsa d85badbb8491d6b3 true
+rsa oiw sha1 verify | boolean true
+rsa oiw sha1 challenge | Buffer 68656c6c6f
+rsa oiw sha1 key | PEM rsa d85badbb8491d6b3 true
+rsa md4 verify | boolean false
+rsa md4 then | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C8000AE:Provider routines::digest not allowed","error:1C80007A:Provider routines::invalid digest","error:0308010C:digital envelope routines::unsupported"]
+rsa md4 challenge | Buffer 68656c6c6f
+rsa md4 key | PEM rsa d85badbb8491d6b3 true
+rsa no params verify | boolean true
+rsa no params challenge | Buffer 68656c6c6f
+rsa no params key | PEM rsa d85badbb8491d6b3 true
+rsa other digest verify | boolean false
+rsa other digest then | Error ERR_OSSL_RSA_BAD_SIGNATURE error:02000068:rsa routines::bad signature ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C880004:Provider routines::RSA lib","error:02000068:rsa routines::bad signature"]
+rsa other digest challenge | Buffer 68656c6c6f
+rsa other digest key | PEM rsa d85badbb8491d6b3 true
+rsa tampered verify | boolean false
+rsa tampered then | Error ERR_OSSL_RSA_INVALID_PADDING error:0200008A:rsa routines::invalid padding ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C880004:Provider routines::RSA lib","error:02000072:rsa routines::padding check failed","error:0200008A:rsa routines::invalid padding"]
+rsa tampered challenge | Buffer 68656c6c6f
+rsa tampered key | PEM rsa d85badbb8491d6b3 true
+rsa short verify | boolean false
+rsa short then | Error ERR_OSSL_RSA_WRONG_SIGNATURE_LENGTH error:02000077:rsa routines::wrong signature length ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C880004:Provider routines::RSA lib","error:02000077:rsa routines::wrong signature length"]
+rsa short challenge | Buffer 68656c6c6f
+rsa short key | PEM rsa d85badbb8491d6b3 true
+rsa zero verify | boolean false
+rsa zero then | Error ERR_OSSL_RSA_BLOCK_TYPE_IS_NOT_01 error:0200006A:rsa routines::block type is not 01 ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C880004:Provider routines::RSA lib","error:02000072:rsa routines::padding check failed","error:0200006A:rsa routines::block type is not 01"]
+rsa zero challenge | Buffer 68656c6c6f
+rsa zero key | PEM rsa d85badbb8491d6b3 true
+rsa unused bits verify | boolean false
+rsa unused bits then | Error ERR_OSSL_ASN1_INVALID_BIT_STRING_BITS_LEFT error:068000DC:asn1 encoding routines::invalid bit string bits left ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068000DC:asn1 encoding routines::invalid bit string bits left"]
+rsa unused bits challenge | Buffer 68656c6c6f
+rsa unused bits key | PEM rsa d85badbb8491d6b3 true
+rsa unknown verify | boolean false
+rsa unknown then | Error ERR_OSSL_ASN1_UNKNOWN_SIGNATURE_ALGORITHM error:068000C7:asn1 encoding routines::unknown signature algorithm ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068000C7:asn1 encoding routines::unknown signature algorithm"]
+rsa unknown challenge | Buffer 68656c6c6f
+rsa unknown key | PEM rsa d85badbb8491d6b3 true
+rsa ecdsa verify | boolean false
+rsa ecdsa then | Error ERR_OSSL_ASN1_WRONG_PUBLIC_KEY_TYPE error:068000C8:asn1 encoding routines::wrong public key type ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068000C8:asn1 encoding routines::wrong public key type"]
+rsa ecdsa challenge | Buffer 68656c6c6f
+rsa ecdsa key | PEM rsa d85badbb8491d6b3 true
+rsa dsa verify | boolean false
+rsa dsa then | Error ERR_OSSL_ASN1_WRONG_PUBLIC_KEY_TYPE error:068000C8:asn1 encoding routines::wrong public key type ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068000C8:asn1 encoding routines::wrong public key type"]
+rsa dsa challenge | Buffer 68656c6c6f
+rsa dsa key | PEM rsa d85badbb8491d6b3 true
+rsa pss verify | boolean true
+rsa pss challenge | Buffer 68656c6c6f
+rsa pss key | PEM rsa d85badbb8491d6b3 true
+rsa pss no params verify | boolean false
+rsa pss no params then | Error ERR_OSSL_RSA_INVALID_PSS_PARAMETERS error:02000095:rsa routines::invalid pss parameters ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068C0103:asn1 encoding routines::internal error","error:02000095:rsa routines::invalid pss parameters"]
+rsa pss no params challenge | Buffer 68656c6c6f
+rsa pss no params key | PEM rsa d85badbb8491d6b3 true
+rsa pss default params verify | boolean true
+rsa pss default params challenge | Buffer 68656c6c6f
+rsa pss default params key | PEM rsa d85badbb8491d6b3 true
+rsa pss tampered verify | boolean false
+rsa pss tampered then | Error ERR_OSSL_RSA_LAST_OCTET_INVALID error:02000086:rsa routines::last octet invalid ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C880004:Provider routines::RSA lib","error:02000086:rsa routines::last octet invalid"]
+rsa pss tampered challenge | Buffer 68656c6c6f
+rsa pss tampered key | PEM rsa d85badbb8491d6b3 true
+pss pss verify | boolean true
+pss pss challenge | Buffer 68656c6c6f
+pss pss key | PEM rsa-pss c06f1b5a2fa2c3cd true
+pss pss sha1 verify | boolean false
+pss pss sha1 then | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068C0103:asn1 encoding routines::internal error","error:1C8000AE:Provider routines::digest not allowed"]
+pss pss sha1 challenge | Buffer 68656c6c6f
+pss pss sha1 key | PEM rsa-pss c06f1b5a2fa2c3cd true
+pss rsa verify | boolean false
+pss rsa then | Error ERR_OSSL_ASN1_WRONG_PUBLIC_KEY_TYPE error:068000C8:asn1 encoding routines::wrong public key type ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068000C8:asn1 encoding routines::wrong public key type"]
+pss rsa challenge | Buffer 68656c6c6f
+pss rsa key | PEM rsa-pss c06f1b5a2fa2c3cd true
+p256 sha256 verify | boolean true
+p256 sha256 challenge | Buffer 68656c6c6f
+p256 sha256 key | PEM ec c0b3120de1fa5759 true
+p256 sha1 verify | boolean true
+p256 sha1 challenge | Buffer 68656c6c6f
+p256 sha1 key | PEM ec c0b3120de1fa5759 true
+p256 sha512 verify | boolean true
+p256 sha512 challenge | Buffer 68656c6c6f
+p256 sha512 key | PEM ec c0b3120de1fa5759 true
+p384 sha384 verify | boolean true
+p384 sha384 challenge | Buffer 68656c6c6f
+p384 sha384 key | PEM ec 70b75d0028f9f924 true
+p256 recommended verify | boolean true
+p256 recommended challenge | Buffer 68656c6c6f
+p256 recommended key | PEM ec c0b3120de1fa5759 true
+p256 specified verify | boolean true
+p256 specified challenge | Buffer 68656c6c6f
+p256 specified key | PEM ec c0b3120de1fa5759 true
+p256 specified sha1 verify | boolean false
+p256 specified sha1 then | Error ERR_OSSL_ASN1_EVP_LIB error:06880006:asn1 encoding routines::EVP lib ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib"]
+p256 specified sha1 challenge | Buffer 68656c6c6f
+p256 specified sha1 key | PEM ec c0b3120de1fa5759 true
+p256 tampered verify | boolean false
+p256 tampered then | Error ERR_OSSL_ASN1_EVP_LIB error:06880006:asn1 encoding routines::EVP lib ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib"]
+p256 tampered challenge | Buffer 68656c6c6f
+p256 tampered key | PEM ec c0b3120de1fa5759 true
+p256 not der verify | boolean false
+p256 not der then | Error ERR_OSSL_ASN1_EVP_LIB error:06880006:asn1 encoding routines::EVP lib ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib"]
+p256 not der challenge | Buffer 68656c6c6f
+p256 not der key | PEM ec c0b3120de1fa5759 true
+p256 rsa verify | boolean false
+p256 rsa then | Error ERR_OSSL_ASN1_WRONG_PUBLIC_KEY_TYPE error:068000C8:asn1 encoding routines::wrong public key type ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068000C8:asn1 encoding routines::wrong public key type"]
+p256 rsa challenge | Buffer 68656c6c6f
+p256 rsa key | PEM ec c0b3120de1fa5759 true
+ed25519 verify | boolean true
+ed25519 challenge | Buffer 68656c6c6f
+ed25519 key | PEM ed25519 29db2b78dee4d49c true
+ed25519 params verify | boolean true
+ed25519 params challenge | Buffer 68656c6c6f
+ed25519 params key | PEM ed25519 29db2b78dee4d49c true
+ed25519 tampered verify | boolean false
+ed25519 tampered then | Error ERR_OSSL_ASN1_EVP_LIB error:06880006:asn1 encoding routines::EVP lib ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib"]
+ed25519 tampered challenge | Buffer 68656c6c6f
+ed25519 tampered key | PEM ed25519 29db2b78dee4d49c true
+ed25519 short verify | boolean false
+ed25519 short then | Error ERR_OSSL_ASN1_EVP_LIB error:06880006:asn1 encoding routines::EVP lib ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib"]
+ed25519 short challenge | Buffer 68656c6c6f
+ed25519 short key | PEM ed25519 29db2b78dee4d49c true
+ed25519 ed448 verify | boolean false
+ed25519 ed448 then | Error ERR_OSSL_ASN1_WRONG_PUBLIC_KEY_TYPE error:068000C8:asn1 encoding routines::wrong public key type ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068000C8:asn1 encoding routines::wrong public key type"]
+ed25519 ed448 challenge | Buffer 68656c6c6f
+ed25519 ed448 key | PEM ed25519 29db2b78dee4d49c true
+ed448 verify | boolean true
+ed448 challenge | Buffer 68656c6c6f
+ed448 key | PEM ed448 59448f99e53ac212 true
+ed448 tampered verify | boolean false
+ed448 tampered then | Error ERR_OSSL_ASN1_EVP_LIB error:06880006:asn1 encoding routines::EVP lib ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib"]
+ed448 tampered challenge | Buffer 68656c6c6f
+ed448 tampered key | PEM ed448 59448f99e53ac212 true
+dsa sha256 verify | boolean true
+dsa sha256 challenge | Buffer 68656c6c6f
+dsa sha256 key | PEM dsa 70e783598728a1e4 true
+dsa sha1 verify | boolean true
+dsa sha1 challenge | Buffer 68656c6c6f
+dsa sha1 key | PEM dsa 70e783598728a1e4 true
+dsa oiw sha1 verify | boolean true
+dsa oiw sha1 challenge | Buffer 68656c6c6f
+dsa oiw sha1 key | PEM dsa 70e783598728a1e4 true
+dsa tampered verify | boolean false
+dsa tampered then | Error ERR_OSSL_ASN1_EVP_LIB error:06880006:asn1 encoding routines::EVP lib ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib"]
+dsa tampered challenge | Buffer 68656c6c6f
+dsa tampered key | PEM dsa 70e783598728a1e4 true
+x25519 verify | boolean false
+x25519 then | Error ERR_OSSL_ASN1_WRONG_PUBLIC_KEY_TYPE error:068000C8:asn1 encoding routines::wrong public key type ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068000C8:asn1 encoding routines::wrong public key type"]
+x25519 challenge | Buffer 68656c6c6f
+x25519 key | PEM x25519 b19d273689c09d83 true
+dh verify | boolean false
+dh then | Error ERR_OSSL_ASN1_WRONG_PUBLIC_KEY_TYPE error:068000C8:asn1 encoding routines::wrong public key type ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068000C8:asn1 encoding routines::wrong public key type"]
+dh challenge | Buffer 68656c6c6f
+dh key | PEM dh 18514c0edaa90a42 true
+challenge empty verify | boolean true
+challenge empty challenge | Buffer 
+challenge empty key | PEM rsa d85badbb8491d6b3 true
+challenge latin1 verify | boolean true
+challenge latin1 challenge | Buffer 636166c3a920c3bfc280
+challenge latin1 key | PEM rsa d85badbb8491d6b3 true
+challenge nul verify | boolean true
+challenge nul challenge | Buffer 610062
+challenge nul key | PEM rsa d85badbb8491d6b3 true
+challenge long verify | boolean true
+challenge long challenge | Buffer 787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878
+challenge long key | PEM rsa d85badbb8491d6b3 true
+rsa md2 verify | boolean false
+rsa md2 then | Error ERR_OSSL_ASN1_UNKNOWN_MESSAGE_DIGEST_ALGORITHM error:068000A1:asn1 encoding routines::unknown message digest algorithm ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068000A1:asn1 encoding routines::unknown message digest algorithm"]
+rsa md2 challenge | Buffer 68656c6c6f
+rsa md2 key | PEM rsa d85badbb8491d6b3 true
+rsa mdc2 verify | boolean false
+rsa mdc2 then | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C8000AE:Provider routines::digest not allowed","error:1C80007A:Provider routines::invalid digest","error:0308010C:digital envelope routines::unsupported"]
+rsa mdc2 challenge | Buffer 68656c6c6f
+rsa mdc2 key | PEM rsa d85badbb8491d6b3 true
+rsa sha0 verify | boolean false
+rsa sha0 then | Error ERR_OSSL_ASN1_UNKNOWN_MESSAGE_DIGEST_ALGORITHM error:068000A1:asn1 encoding routines::unknown message digest algorithm ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068000A1:asn1 encoding routines::unknown message digest algorithm"]
+rsa sha0 challenge | Buffer 68656c6c6f
+rsa sha0 key | PEM rsa d85badbb8491d6b3 true
+dsa sha0 verify | boolean false
+dsa sha0 then | Error ERR_OSSL_ASN1_UNKNOWN_MESSAGE_DIGEST_ALGORITHM error:068000A1:asn1 encoding routines::unknown message digest algorithm ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068000A1:asn1 encoding routines::unknown message digest algorithm"]
+dsa sha0 challenge | Buffer 68656c6c6f
+dsa sha0 key | PEM dsa 70e783598728a1e4 true
+rsa pss null params verify | boolean false
+rsa pss null params then | Error ERR_OSSL_RSA_INVALID_PSS_PARAMETERS error:02000095:rsa routines::invalid pss parameters ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068C0103:asn1 encoding routines::internal error","error:02000095:rsa routines::invalid pss parameters"]
+rsa pss null params challenge | Buffer 68656c6c6f
+rsa pss null params key | PEM rsa d85badbb8491d6b3 true
+rsa pss md4 verify | boolean false
+rsa pss md4 then | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068C0103:asn1 encoding routines::internal error","error:1C8000AE:Provider routines::digest not allowed","error:1C80007A:Provider routines::invalid digest","error:0308010C:digital envelope routines::unsupported"]
+rsa pss md4 challenge | Buffer 68656c6c6f
+rsa pss md4 key | PEM rsa d85badbb8491d6b3 true
+rsa pss mgf1 md4 verify | boolean false
+rsa pss mgf1 md4 then | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068C0103:asn1 encoding routines::internal error","error:1C80007A:Provider routines::invalid digest","error:0308010C:digital envelope routines::unsupported"]
+rsa pss mgf1 md4 challenge | Buffer 68656c6c6f
+rsa pss mgf1 md4 key | PEM rsa d85badbb8491d6b3 true
+rsa pss unknown hash verify | boolean false
+rsa pss unknown hash then | Error ERR_OSSL_ASN1_UNKNOWN_DIGEST error:068000E5:asn1 encoding routines::unknown digest ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068C0103:asn1 encoding routines::internal error","error:02000095:rsa routines::invalid pss parameters","error:068000E5:asn1 encoding routines::unknown digest"]
+rsa pss unknown hash challenge | Buffer 68656c6c6f
+rsa pss unknown hash key | PEM rsa d85badbb8491d6b3 true
+rsa pss other mgf verify | boolean false
+rsa pss other mgf then | Error ERR_OSSL_RSA_INVALID_PSS_PARAMETERS error:02000095:rsa routines::invalid pss parameters ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068C0103:asn1 encoding routines::internal error","error:02000095:rsa routines::invalid pss parameters"]
+rsa pss other mgf challenge | Buffer 68656c6c6f
+rsa pss other mgf key | PEM rsa d85badbb8491d6b3 true
+rsa pss negative salt verify | boolean false
+rsa pss negative salt then | Error ERR_OSSL_RSA_INVALID_SALT_LENGTH error:02000096:rsa routines::invalid salt length ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068C0103:asn1 encoding routines::internal error","error:02000095:rsa routines::invalid pss parameters","error:02000096:rsa routines::invalid salt length"]
+rsa pss negative salt challenge | Buffer 68656c6c6f
+rsa pss negative salt key | PEM rsa d85badbb8491d6b3 true
+rsa pss trailer verify | boolean false
+rsa pss trailer then | Error ERR_OSSL_RSA_INVALID_TRAILER error:0200008B:rsa routines::invalid trailer ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068C0103:asn1 encoding routines::internal error","error:02000095:rsa routines::invalid pss parameters","error:0200008B:rsa routines::invalid trailer"]
+rsa pss trailer challenge | Buffer 68656c6c6f
+rsa pss trailer key | PEM rsa d85badbb8491d6b3 true
+rsa pss not params verify | boolean false
+rsa pss not params then | Error ERR_OSSL_ASN1_WRONG_TAG error:068000A8:asn1 encoding routines::wrong tag ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068C0103:asn1 encoding routines::internal error","error:02000095:rsa routines::invalid pss parameters","error:0680006E:asn1 encoding routines::decode error","error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag"]
+rsa pss not params challenge | Buffer 68656c6c6f
+rsa pss not params key | PEM rsa d85badbb8491d6b3 true
+rsa pss salt 0 verify | boolean true
+rsa pss salt 0 challenge | Buffer 68656c6c6f
+rsa pss salt 0 key | PEM rsa d85badbb8491d6b3 true
+rsa pss other salt verify | boolean false
+rsa pss other salt then | Error ERR_OSSL_RSA_SALT_LENGTH_CHECK_FAILED error:02000088:rsa routines::salt length check failed ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C880004:Provider routines::RSA lib","error:02000088:rsa routines::salt length check failed"]
+rsa pss other salt challenge | Buffer 68656c6c6f
+rsa pss other salt key | PEM rsa d85badbb8491d6b3 true
+rsa pss zeros verify | boolean false
+rsa pss zeros then | Error ERR_OSSL_RSA_LAST_OCTET_INVALID error:02000086:rsa routines::last octet invalid ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C880004:Provider routines::RSA lib","error:02000086:rsa routines::last octet invalid"]
+rsa pss zeros challenge | Buffer 68656c6c6f
+rsa pss zeros key | PEM rsa d85badbb8491d6b3 true
+rsa pss too large verify | boolean false
+rsa pss too large then | Error ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_MODULUS error:02000084:rsa routines::data too large for modulus ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C880004:Provider routines::RSA lib","error:02000084:rsa routines::data too large for modulus"]
+rsa pss too large challenge | Buffer 68656c6c6f
+rsa pss too large key | PEM rsa d85badbb8491d6b3 true
+rsa pss too long verify | boolean false
+rsa pss too long then | Error ERR_OSSL_RSA_DATA_GREATER_THAN_MOD_LEN error:0200006C:rsa routines::data greater than mod len ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C880004:Provider routines::RSA lib","error:0200006C:rsa routines::data greater than mod len"]
+rsa pss too long challenge | Buffer 68656c6c6f
+rsa pss too long key | PEM rsa d85badbb8491d6b3 true
+pss pss small salt verify | boolean false
+pss pss small salt then | Error ERR_OSSL_PSS_SALTLEN_TOO_SMALL error:1C8000AC:Provider routines::pss saltlen too small ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068C0103:asn1 encoding routines::internal error","error:1C8000AC:Provider routines::pss saltlen too small"]
+pss pss small salt challenge | Buffer 68656c6c6f
+pss pss small salt key | PEM rsa-pss c06f1b5a2fa2c3cd true
+pss pss mgf1 sha1 verify | boolean false
+pss pss mgf1 sha1 then | Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068C0103:asn1 encoding routines::internal error","error:1C8000AE:Provider routines::digest not allowed"]
+pss pss mgf1 sha1 challenge | Buffer 68656c6c6f
+pss pss mgf1 sha1 key | PEM rsa-pss c06f1b5a2fa2c3cd true
+rsa too large verify | boolean false
+rsa too large then | Error ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_MODULUS error:02000084:rsa routines::data too large for modulus ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C880004:Provider routines::RSA lib","error:02000084:rsa routines::data too large for modulus"]
+rsa too large challenge | Buffer 68656c6c6f
+rsa too large key | PEM rsa d85badbb8491d6b3 true
+rsa block not 00 verify | boolean false
+rsa block not 00 then | Error ERR_OSSL_RSA_INVALID_PADDING error:0200008A:rsa routines::invalid padding ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C880004:Provider routines::RSA lib","error:02000072:rsa routines::padding check failed","error:0200008A:rsa routines::invalid padding"]
+rsa block not 00 challenge | Buffer 68656c6c6f
+rsa block not 00 key | PEM rsa d85badbb8491d6b3 true
+rsa block not 01 verify | boolean false
+rsa block not 01 then | Error ERR_OSSL_RSA_BLOCK_TYPE_IS_NOT_01 error:0200006A:rsa routines::block type is not 01 ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C880004:Provider routines::RSA lib","error:02000072:rsa routines::padding check failed","error:0200006A:rsa routines::block type is not 01"]
+rsa block not 01 challenge | Buffer 68656c6c6f
+rsa block not 01 key | PEM rsa d85badbb8491d6b3 true
+rsa block fixed header verify | boolean false
+rsa block fixed header then | Error ERR_OSSL_RSA_BAD_FIXED_HEADER_DECRYPT error:02000066:rsa routines::bad fixed header decrypt ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C880004:Provider routines::RSA lib","error:02000072:rsa routines::padding check failed","error:02000066:rsa routines::bad fixed header decrypt"]
+rsa block fixed header challenge | Buffer 68656c6c6f
+rsa block fixed header key | PEM rsa d85badbb8491d6b3 true
+rsa block no null verify | boolean false
+rsa block no null then | Error ERR_OSSL_RSA_NULL_BEFORE_BLOCK_MISSING error:02000071:rsa routines::null before block missing ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C880004:Provider routines::RSA lib","error:02000072:rsa routines::padding check failed","error:02000071:rsa routines::null before block missing"]
+rsa block no null challenge | Buffer 68656c6c6f
+rsa block no null key | PEM rsa d85badbb8491d6b3 true
+rsa block pad count verify | boolean false
+rsa block pad count then | Error ERR_OSSL_RSA_BAD_PAD_BYTE_COUNT error:02000067:rsa routines::bad pad byte count ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C880004:Provider routines::RSA lib","error:02000072:rsa routines::padding check failed","error:02000067:rsa routines::bad pad byte count"]
+rsa block pad count challenge | Buffer 68656c6c6f
+rsa block pad count key | PEM rsa d85badbb8491d6b3 true
+rsa block wrong digest info verify | boolean false
+rsa block wrong digest info then | Error ERR_OSSL_RSA_BAD_SIGNATURE error:02000068:rsa routines::bad signature ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C880004:Provider routines::RSA lib","error:02000068:rsa routines::bad signature"]
+rsa block wrong digest info challenge | Buffer 68656c6c6f
+rsa block wrong digest info key | PEM rsa d85badbb8491d6b3 true
+rsa block right block verify | boolean true
+rsa block right block challenge | Buffer 68656c6c6f
+rsa block right block key | PEM rsa d85badbb8491d6b3 true
+ber signed ber verify | boolean false
+ber signed ber then | Error ERR_OSSL_RSA_BAD_SIGNATURE error:02000068:rsa routines::bad signature ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:06880006:asn1 encoding routines::EVP lib","error:1C880004:Provider routines::RSA lib","error:02000068:rsa routines::bad signature"]
+ber signed ber challenge | Buffer 68656c6c6f
+ber signed ber key | PEM rsa d85badbb8491d6b3 true
+ber signed der verify | boolean true
+ber signed der challenge | Buffer 68656c6c6f
+ber signed der key | PEM rsa d85badbb8491d6b3 true
+indefinite signed der verify | boolean true
+indefinite signed der challenge | Buffer 68656c6c6f
+indefinite signed der key | PEM rsa d85badbb8491d6b3 true
+constructed string signed der verify | boolean true
+constructed string signed der challenge | Buffer 68656c6c6f
+constructed string signed der key | PEM rsa d85badbb8491d6b3 true
+utf8 challenge verify | boolean false
+utf8 challenge then | Error ERR_OSSL_ASN1_WRONG_TAG error:068000A8:asn1 encoding routines::wrong tag ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:0688010A:asn1 encoding routines::nested asn1 error","error:0688010A:asn1 encoding routines::nested asn1 error","error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag"]
+utf8 challenge challenge | string 
+utf8 challenge challenge then | Error ERR_OSSL_ASN1_WRONG_TAG error:068000A8:asn1 encoding routines::wrong tag ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:0688010A:asn1 encoding routines::nested asn1 error","error:0688010A:asn1 encoding routines::nested asn1 error","error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag"]
+utf8 challenge key | string 
+utf8 challenge key then | Error ERR_OSSL_ASN1_WRONG_TAG error:068000A8:asn1 encoding routines::wrong tag ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:0688010A:asn1 encoding routines::nested asn1 error","error:0688010A:asn1 encoding routines::nested asn1 error","error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag"]
+no challenge verify | boolean false
+no challenge then | Error ERR_OSSL_ASN1_FIELD_MISSING error:06800079:asn1 encoding routines::field missing ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:0688010A:asn1 encoding routines::nested asn1 error","error:06800079:asn1 encoding routines::field missing"]
+no challenge challenge | string 
+no challenge challenge then | Error ERR_OSSL_ASN1_FIELD_MISSING error:06800079:asn1 encoding routines::field missing ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:0688010A:asn1 encoding routines::nested asn1 error","error:06800079:asn1 encoding routines::field missing"]
+no challenge key | string 
+no challenge key then | Error ERR_OSSL_ASN1_FIELD_MISSING error:06800079:asn1 encoding routines::field missing ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:0688010A:asn1 encoding routines::nested asn1 error","error:06800079:asn1 encoding routines::field missing"]
+bad key verify | boolean false
+bad key then | Error ERR_OSSL_EVP_DECODE_ERROR error:03000072:digital envelope routines::decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:03000072:digital envelope routines::decode error"]
+bad key challenge | Buffer 68656c6c6f
+bad key key | string 
+bad key key then | Error ERR_OSSL_EVP_DECODE_ERROR error:03000072:digital envelope routines::decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:03000072:digital envelope routines::decode error"]
+unknown key verify | boolean false
+unknown key then | Error ERR_OSSL_EVP_DECODE_ERROR error:03000072:digital envelope routines::decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:03000072:digital envelope routines::decode error"]
+unknown key challenge | Buffer 68656c6c6f
+unknown key key | string 
+unknown key key then | Error ERR_OSSL_EVP_DECODE_ERROR error:03000072:digital envelope routines::decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:03000072:digital envelope routines::decode error"]
+b64 newline verify | boolean true
+b64 newline challenge | Buffer 68656c6c6f
+b64 crlf verify | boolean true
+b64 crlf challenge | Buffer 68656c6c6f
+b64 leading spaces verify | boolean true
+b64 leading spaces challenge | Buffer 68656c6c6f
+b64 trailing space verify | boolean true
+b64 trailing space challenge | Buffer 68656c6c6f
+b64 trailing dash verify | boolean true
+b64 trailing dash challenge | Buffer 68656c6c6f
+b64 trailing equals verify | boolean true
+b64 trailing equals challenge | Buffer 68656c6c6f
+b64 trailing bytes verify | boolean true
+b64 trailing bytes challenge | Buffer 68656c6c6f
+b64 inner newline verify | boolean false
+b64 inner newline then | Error ERR_OSSL_X509_BASE64_DECODE_ERROR error:05800076:x509 certificate routines::base64 decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:05800076:x509 certificate routines::base64 decode error"]
+b64 inner newline challenge | string 
+b64 inner newline challenge then | Error ERR_OSSL_X509_BASE64_DECODE_ERROR error:05800076:x509 certificate routines::base64 decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:05800076:x509 certificate routines::base64 decode error"]
+b64 inner space verify | boolean false
+b64 inner space then | Error ERR_OSSL_X509_BASE64_DECODE_ERROR error:05800076:x509 certificate routines::base64 decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:05800076:x509 certificate routines::base64 decode error"]
+b64 inner space challenge | string 
+b64 inner space challenge then | Error ERR_OSSL_X509_BASE64_DECODE_ERROR error:05800076:x509 certificate routines::base64 decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:05800076:x509 certificate routines::base64 decode error"]
+b64 truncated verify | boolean false
+b64 truncated then | Error ERR_OSSL_X509_BASE64_DECODE_ERROR error:05800076:x509 certificate routines::base64 decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:05800076:x509 certificate routines::base64 decode error"]
+b64 truncated challenge | string 
+b64 truncated challenge then | Error ERR_OSSL_X509_BASE64_DECODE_ERROR error:05800076:x509 certificate routines::base64 decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:05800076:x509 certificate routines::base64 decode error"]
+b64 non ascii verify | boolean false
+b64 non ascii then | Error ERR_OSSL_X509_BASE64_DECODE_ERROR error:05800076:x509 certificate routines::base64 decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:05800076:x509 certificate routines::base64 decode error"]
+b64 non ascii challenge | string 
+b64 non ascii challenge then | Error ERR_OSSL_X509_BASE64_DECODE_ERROR error:05800076:x509 certificate routines::base64 decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:05800076:x509 certificate routines::base64 decode error"]
+b64 zeros verify | boolean false
+b64 zeros then | Error ERR_OSSL_ASN1_WRONG_TAG error:068000A8:asn1 encoding routines::wrong tag ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag"]
+b64 zeros challenge | string 
+b64 zeros challenge then | Error ERR_OSSL_ASN1_WRONG_TAG error:068000A8:asn1 encoding routines::wrong tag ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag"]
+b64 bang verify | boolean false
+b64 bang then | Error ERR_OSSL_X509_BASE64_DECODE_ERROR error:05800076:x509 certificate routines::base64 decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:05800076:x509 certificate routines::base64 decode error"]
+b64 bang challenge | string 
+b64 bang challenge then | Error ERR_OSSL_X509_BASE64_DECODE_ERROR error:05800076:x509 certificate routines::base64 decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:05800076:x509 certificate routines::base64 decode error"]
+b64 one verify | boolean false
+b64 one then | Error ERR_OSSL_X509_BASE64_DECODE_ERROR error:05800076:x509 certificate routines::base64 decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:05800076:x509 certificate routines::base64 decode error"]
+b64 one challenge | string 
+b64 one challenge then | Error ERR_OSSL_X509_BASE64_DECODE_ERROR error:05800076:x509 certificate routines::base64 decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:05800076:x509 certificate routines::base64 decode error"]
+b64 spaces verify | boolean false
+b64 spaces then | Error ERR_OSSL_ASN1_TOO_SMALL error:068000E0:asn1 encoding routines::too small ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068000E0:asn1 encoding routines::too small"]
+b64 spaces challenge | string 
+b64 spaces challenge then | Error ERR_OSSL_ASN1_TOO_SMALL error:068000E0:asn1 encoding routines::too small ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:068000E0:asn1 encoding routines::too small"]
+b64 dashes verify | boolean false
+b64 dashes then | Error ERR_OSSL_X509_BASE64_DECODE_ERROR error:05800076:x509 certificate routines::base64 decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:05800076:x509 certificate routines::base64 decode error"]
+b64 dashes challenge | string 
+b64 dashes challenge then | Error ERR_OSSL_X509_BASE64_DECODE_ERROR error:05800076:x509 certificate routines::base64 decode error ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported","error:05800076:x509 certificate routines::base64 decode error"]
+string | boolean true
+hex | boolean true
+base64 of base64 | Buffer 68656c6c6f
+Uint8Array | boolean true
+DataView | boolean true
+ArrayBuffer | boolean true
+Float64Array | string 
+empty string | string 
+empty challenge | string 
+empty key | string 
+number | TypeError ERR_INVALID_ARG_TYPE The "spkac" argument must be of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView. Received type number (1) undefined
+null | TypeError ERR_INVALID_ARG_TYPE The "spkac" argument must be of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView. Received null undefined
+object | TypeError ERR_INVALID_ARG_TYPE The "spkac" argument must be of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView. Received an instance of Object undefined
+no argument | TypeError ERR_INVALID_ARG_TYPE The "spkac" argument must be of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView. Received undefined undefined
+bad encoding | TypeError ERR_UNKNOWN_ENCODING Unknown encoding: nope undefined
+instance | Buffer 68656c6c6f
+call | boolean true
+instanceof | boolean true
+shape | string ["function","Certificate",0,["length","name","prototype","exportChallenge","exportPublicKey","verifySpkac"],["constructor","verifySpkac","exportPublicKey","exportChallenge"],true,true,[[true,"verifySpkac",2,true,"{\"writable\":true,\"enumerable\":true,\"configurable\":true}"],[true,"exportPublicKey",2,true,"{\"writable\":true,\"enumerable\":true,\"configurable\":true}"],[true,"exportChallenge",2,true,"{\"writable\":true,\"enumerable\":true,\"configurable\":true}"]],"{\"writable\":true,\"enumerable\":true,\"configurable\":true}"]
