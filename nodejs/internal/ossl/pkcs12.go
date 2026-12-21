@@ -136,7 +136,7 @@ type PFX struct {
 // ParsePKCS12 is d2i_PKCS12_bio then PKCS12_parse with the password pass, nil for none. As
 // PKCS12_parse takes it, a password ends at its first zero byte.
 func ParsePKCS12(data, pass []byte) (*PFX, error) {
-	der, err := readBIO(data)
+	der, err := readBIO(data, -1)
 	if err != nil {
 		return nil, err
 	}

@@ -69,12 +69,15 @@ const (
 	kindInt32  // OpenSSL's INT32: an INTEGER that fits a signed 32 bits
 	kindAny
 	kindChoice
+	kindMString  // a universal primitive of one of the types mask has (ASN1_ITYPE_MSTRING)
+	kindTemplate // an item that is one template, fields[0] (an item template, ASN1_ITEM_TEMPLATE)
 )
 
 // An Item is an ASN.1 type as OpenSSL's templates (ASN1_ITEM) describe it.
 type Item struct {
 	kind   kind
 	utype  int
+	mask   uint32
 	fields []Field
 	elem   *Item
 }
@@ -98,6 +101,41 @@ func optional(it *Item) Field        { f := field(it); f.Optional = true; return
 func explicit(n int, it *Item) Field { f := field(it); f.Explicit = n; return f }
 func implicit(n int, it *Item) Field { f := field(it); f.Implicit = n; return f }
 func choice(alts ...Field) *Item     { return &Item{kind: kindChoice, fields: alts} }
+func mstring(mask uint32) *Item      { return &Item{kind: kindMString, mask: mask} }
+func itemTemplate(f Field) *Item     { return &Item{kind: kindTemplate, fields: []Field{f}} }
+
+// The string types' bits (B_ASN1_*), which an MSTRING's mask has.
+const (
+	bNumericString   = 0x0001
+	bPrintableString = 0x0002
+	bT61String       = 0x0004
+	bVideotexString  = 0x0008
+	bIA5String       = 0x0010
+	bGraphicString   = 0x0020
+	bISO64String     = 0x0040
+	bGeneralString   = 0x0080
+	bUniversalString = 0x0100
+	bOctetString     = 0x0200
+	bBitString       = 0x0400
+	bBMPString       = 0x0800
+	bUnknown         = 0x1000
+	bUTF8String      = 0x2000
+	bUTCTime         = 0x4000
+	bGeneralizedTime = 0x8000
+	bSequence        = 0x10000
+
+	bTime      = bUTCTime | bGeneralizedTime
+	bPrintable = bNumericString | bPrintableString | bT61String | bIA5String | bBitString |
+		bUniversalString | bBMPString | bUTF8String | bSequence | bUnknown
+)
+
+// tag2bit is ASN1_tag2bit's table: the bit of each universal tag.
+var tag2bit = [31]uint32{
+	0, 0, 0, bBitString, bOctetString, 0, 0, bUnknown,
+	bUnknown, bUnknown, 0, bUnknown, bUTF8String, bUnknown, bUnknown, bUnknown,
+	bSequence, 0, bNumericString, bPrintableString, bT61String, bVideotexString, bIA5String, bUTCTime,
+	bGeneralizedTime, bGraphicString, bISO64String, bGeneralString, bUniversalString, bUnknown, bBMPString,
+}
 
 func isEOC(b []byte) bool { return len(b) >= 2 && b[0] == 0 && b[1] == 0 }
 
@@ -214,15 +252,39 @@ func checkTLen(in []byte, tag int, class byte, opt bool) (tlen, error) {
 	return t, nil
 }
 
-// readBIO is asn1_d2i_read_bio over data: the first object's encoding, an indefinite length one's
-// end found by its end-of-contents octets.
-func readBIO(data []byte) ([]byte, error) {
+// readBIO is asn1_d2i_read_bio over a memory BIO of data, whose reads return eof when nothing is
+// left: -1 for BIO_s_mem's, 0 for BIO_new_mem_buf's. It is the first object's encoding, an
+// indefinite length one's end found by its end-of-contents octets.
+func readBIO(data []byte, eof int) ([]byte, error) {
+	der, _, err := readDER(data, eof)
+	return der, err
+}
+
+// readBIO is asn1_d2i_read_bio on a thread whose error queue is q, under the mark it sets. It pops
+// each "too long" a header it has not read all of raises to the newest mark, which takes its own mark
+// and then its callers'. A failure clears the newest mark, and a success leaves its own.
+func (q *Queue) readBIO(data []byte, eof int) []byte {
+	der, tooLong, err := readDER(data, eof)
+	q.SetMark()
+	for range tooLong {
+		q.Raise(Raised{LibASN1, "too long"})
+		q.PopToMark()
+	}
+	if err != nil {
+		q.raise(err)
+		q.ClearLastMark()
+		return nil
+	}
+	return der
+}
+
+// readDER is readBIO, with the number of headers it reads before all the content they announce.
+func readDER(data []byte, eof int) (der []byte, tooLong int, err error) {
 	const headerSize = 8
 	want, eos, off, l := headerSize, 0, 0, 0
-	// read is BIO_read on a memory BIO, which has -1 when nothing is left.
 	read := func(n int) int {
 		if l >= len(data) {
-			return -1
+			return eof
 		}
 		n = min(n, len(data)-l)
 		l += n
@@ -232,15 +294,18 @@ func readBIO(data []byte) ([]byte, error) {
 		if diff := l - off; want >= diff {
 			want -= diff
 			if read(want) < 0 && diff == 0 {
-				return nil, asn1Fail("not enough data")
+				return nil, tooLong, asn1Fail("not enough data")
 			}
 		}
 		if l == off {
-			return nil, &Error{Lib: LibASN1}
+			return nil, tooLong, &Error{Lib: LibASN1}
 		}
 		h, err := getObject(data[off:l])
 		if err != nil {
-			return nil, err
+			return nil, tooLong, err
+		}
+		if h.tooLong {
+			tooLong++
 		}
 		off += h.hlen
 		switch {
@@ -249,21 +314,21 @@ func readBIO(data []byte) ([]byte, error) {
 			want = headerSize
 		case eos > 0 && h.length == 0 && h.tag == 0:
 			if eos--; eos == 0 {
-				return data[:off], nil
+				return data[:off], tooLong, nil
 			}
 			want = headerSize
 		default:
 			if need := h.length - (l - off); need > 0 {
 				if need > math.MaxInt32 {
-					return nil, asn1Fail("too long")
+					return nil, tooLong, asn1Fail("too long")
 				}
 				if read(need) < need {
-					return nil, asn1Fail("not enough data")
+					return nil, tooLong, asn1Fail("not enough data")
 				}
 			}
 			off += h.length
 			if eos == 0 {
-				return data[:off], nil
+				return data[:off], tooLong, nil
 			}
 			want = headerSize
 		}
@@ -292,8 +357,40 @@ func itemD2I(in []byte, it *Item, tag int, class byte, opt bool, depth int) (*Va
 		return seqD2I(in, it, tag, class, opt, depth)
 	case kindChoice:
 		return choiceD2I(in, it, opt, depth)
+	case kindMString:
+		return mstringD2I(in, it, tag, opt)
+	case kindTemplate:
+		if tag >= 0 || opt {
+			return nil, 0, false, asn1Fail("illegal options on item template")
+		}
+		return templateD2I(in, it.fields[0], false, depth)
 	}
 	return primD2I(in, it, tag, class, opt)
+}
+
+// mstringD2I is asn1_item_embed_d2i's MSTRING: the primitive of the universal type the data has,
+// one of those it.mask has.
+func mstringD2I(in []byte, it *Item, tag int, opt bool) (*Value, int, bool, error) {
+	if tag >= 0 {
+		return nil, 0, false, asn1Fail("bad template")
+	}
+	t, err := checkTLen(in, -1, 0, true)
+	if err != nil {
+		return nil, 0, false, nested(err)
+	}
+	if t.class != classUniversal {
+		if opt {
+			return nil, 0, true, nil
+		}
+		return nil, 0, false, asn1Fail("mstring not universal")
+	}
+	if t.tag >= len(tag2bit) || tag2bit[t.tag]&it.mask == 0 {
+		if opt {
+			return nil, 0, true, nil
+		}
+		return nil, 0, false, asn1Fail("mstring wrong tag")
+	}
+	return primD2I(in, prim(t.tag), -1, 0, false)
 }
 
 // choiceD2I is asn1_item_embed_d2i's CHOICE: the first alternative whose tag the data has.

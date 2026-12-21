@@ -157,8 +157,11 @@ func (r *PEMReader) Read() (*PEM, error) {
 // prompt finds no terminal.
 func (r *PEMReader) ReadBytes(pass []byte, names ...string) (*PEM, error) {
 	match := func(name string) bool { return slices.Contains(names, name) }
-	return r.readBytes(match, pass, libError(LibPEM, "problems getting password"))
+	return r.readBytes(match, pass, errNoPrompt)
 }
+
+// errNoPrompt is what PEM_def_callback raises when it finds no terminal to prompt on.
+var errNoPrompt = libError(LibPEM, "problems getting password")
 
 // readBytes is PEM_bytes_read_bio with a password callback that gives pass, or fails raising
 // passErr when pass is nil.

@@ -1,0 +1,390 @@
+RSA PUBLIC KEY=67617262616765	-	0	0	null	DECODER routines::unsupported
+RSA PUBLIC KEY=67617262616765	-	2	0	null	DECODER routines::unsupported
+RSA PUBLIC KEY=67617262616765	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+RSA PUBLIC KEY=67617262616765	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+RSA PUBLIC KEY=67617262616765	-	13	0	null	DECODER routines::unsupported
+RSA PRIVATE KEY=67617262616765	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=67617262616765	-	2	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=67617262616765	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=67617262616765	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=67617262616765	-	13	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=67617262616765	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=67617262616765	-	2	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=67617262616765	-	2	1	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=67617262616765	-	2	2	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=67617262616765	-	13	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=67617262616765	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=67617262616765	-	2	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=67617262616765	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=67617262616765	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=67617262616765	-	13	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=67617262616765	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=67617262616765	-	2	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=67617262616765	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=67617262616765	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=67617262616765	-	13	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=67617262616765	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=67617262616765	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=67617262616765	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=67617262616765	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=67617262616765	-	13	0	null	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PUBLIC KEY=67617262616765	-	0	0	null	DECODER routines::unsupported
+PUBLIC KEY=67617262616765	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=67617262616765	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=67617262616765	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=67617262616765	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+CERTIFICATE=67617262616765	-	0	0	null	DECODER routines::unsupported
+CERTIFICATE=67617262616765	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=67617262616765	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=67617262616765	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=67617262616765	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+X9.42 DH PARAMETERS=67617262616765	-	0	0	null	DECODER routines::unsupported
+X9.42 DH PARAMETERS=67617262616765	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=67617262616765	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=67617262616765	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=67617262616765	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+FOO=67617262616765	-	0	0	null	DECODER routines::unsupported
+FOO=67617262616765	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+FOO=67617262616765	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+FOO=67617262616765	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+FOO=67617262616765	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+RSA PUBLIC KEY=3000	-	0	0	null	DECODER routines::unsupported
+RSA PUBLIC KEY=3000	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+RSA PUBLIC KEY=3000	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+RSA PUBLIC KEY=3000	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+RSA PUBLIC KEY=3000	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+RSA PRIVATE KEY=3000	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::field missing	asn1 encoding routines::field missing
+RSA PRIVATE KEY=3000	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing	asn1 encoding routines::field missing
+RSA PRIVATE KEY=3000	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing	asn1 encoding routines::field missing
+RSA PRIVATE KEY=3000	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing	asn1 encoding routines::field missing
+RSA PRIVATE KEY=3000	-	13	0	null	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::field missing	asn1 encoding routines::field missing
+PRIVATE KEY=3000	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::field missing
+PRIVATE KEY=3000	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing
+PRIVATE KEY=3000	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing
+PRIVATE KEY=3000	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing
+PRIVATE KEY=3000	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::field missing
+EC PRIVATE KEY=3000	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::field missing	asn1 encoding routines::field missing
+EC PRIVATE KEY=3000	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing	asn1 encoding routines::field missing
+EC PRIVATE KEY=3000	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing	asn1 encoding routines::field missing
+EC PRIVATE KEY=3000	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing	asn1 encoding routines::field missing
+EC PRIVATE KEY=3000	-	13	0	null	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::field missing	asn1 encoding routines::field missing
+DSA PRIVATE KEY=3000	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::field missing	dsa routines::DSA lib	asn1 encoding routines::field missing
+DSA PRIVATE KEY=3000	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing	dsa routines::DSA lib	asn1 encoding routines::field missing
+DSA PRIVATE KEY=3000	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing	dsa routines::DSA lib	asn1 encoding routines::field missing
+DSA PRIVATE KEY=3000	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing	dsa routines::DSA lib	asn1 encoding routines::field missing
+DSA PRIVATE KEY=3000	-	13	0	null	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::field missing	dsa routines::DSA lib	asn1 encoding routines::field missing
+ENCRYPTED PRIVATE KEY=3000	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::field missing
+ENCRYPTED PRIVATE KEY=3000	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing
+ENCRYPTED PRIVATE KEY=3000	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing
+ENCRYPTED PRIVATE KEY=3000	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing
+ENCRYPTED PRIVATE KEY=3000	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::field missing
+PUBLIC KEY=3000	-	0	0	null	DECODER routines::unsupported
+PUBLIC KEY=3000	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=3000	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=3000	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=3000	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+CERTIFICATE=3000	-	0	0	null	DECODER routines::unsupported
+CERTIFICATE=3000	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=3000	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=3000	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=3000	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+X9.42 DH PARAMETERS=3000	-	0	0	null	DECODER routines::unsupported
+X9.42 DH PARAMETERS=3000	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=3000	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=3000	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=3000	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+FOO=3000	-	0	0	null	DECODER routines::unsupported
+FOO=3000	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+FOO=3000	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+FOO=3000	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+FOO=3000	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+RSA PUBLIC KEY=3005020100	-	0	0	null	DECODER routines::unsupported
+RSA PUBLIC KEY=3005020100	-	2	0	null	DECODER routines::unsupported
+RSA PUBLIC KEY=3005020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+RSA PUBLIC KEY=3005020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+RSA PUBLIC KEY=3005020100	-	13	0	null	DECODER routines::unsupported
+RSA PRIVATE KEY=3005020100	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=3005020100	-	2	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=3005020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=3005020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=3005020100	-	13	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=3005020100	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=3005020100	-	2	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=3005020100	-	2	1	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=3005020100	-	2	2	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=3005020100	-	13	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=3005020100	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=3005020100	-	2	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=3005020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=3005020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=3005020100	-	13	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=3005020100	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=3005020100	-	2	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=3005020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=3005020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=3005020100	-	13	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=3005020100	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=3005020100	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=3005020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=3005020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=3005020100	-	13	0	null	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PUBLIC KEY=3005020100	-	0	0	null	DECODER routines::unsupported
+PUBLIC KEY=3005020100	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=3005020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=3005020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=3005020100	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+CERTIFICATE=3005020100	-	0	0	null	DECODER routines::unsupported
+CERTIFICATE=3005020100	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=3005020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=3005020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=3005020100	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+X9.42 DH PARAMETERS=3005020100	-	0	0	null	DECODER routines::unsupported
+X9.42 DH PARAMETERS=3005020100	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=3005020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=3005020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=3005020100	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+FOO=3005020100	-	0	0	null	DECODER routines::unsupported
+FOO=3005020100	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+FOO=3005020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+FOO=3005020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+FOO=3005020100	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+RSA PUBLIC KEY=3082ffff00	-	0	0	null	DECODER routines::unsupported
+RSA PUBLIC KEY=3082ffff00	-	2	0	null	DECODER routines::unsupported
+RSA PUBLIC KEY=3082ffff00	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+RSA PUBLIC KEY=3082ffff00	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+RSA PUBLIC KEY=3082ffff00	-	13	0	null	DECODER routines::unsupported
+RSA PRIVATE KEY=3082ffff00	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=3082ffff00	-	2	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=3082ffff00	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=3082ffff00	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=3082ffff00	-	13	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=3082ffff00	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=3082ffff00	-	2	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=3082ffff00	-	2	1	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=3082ffff00	-	2	2	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=3082ffff00	-	13	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=3082ffff00	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=3082ffff00	-	2	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=3082ffff00	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=3082ffff00	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=3082ffff00	-	13	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=3082ffff00	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=3082ffff00	-	2	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=3082ffff00	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=3082ffff00	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=3082ffff00	-	13	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=3082ffff00	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=3082ffff00	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=3082ffff00	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=3082ffff00	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=3082ffff00	-	13	0	null	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+PUBLIC KEY=3082ffff00	-	0	0	null	DECODER routines::unsupported
+PUBLIC KEY=3082ffff00	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=3082ffff00	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=3082ffff00	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=3082ffff00	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+CERTIFICATE=3082ffff00	-	0	0	null	DECODER routines::unsupported
+CERTIFICATE=3082ffff00	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=3082ffff00	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=3082ffff00	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=3082ffff00	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+X9.42 DH PARAMETERS=3082ffff00	-	0	0	null	DECODER routines::unsupported
+X9.42 DH PARAMETERS=3082ffff00	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=3082ffff00	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=3082ffff00	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=3082ffff00	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+FOO=3082ffff00	-	0	0	null	DECODER routines::unsupported
+FOO=3082ffff00	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+FOO=3082ffff00	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+FOO=3082ffff00	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+FOO=3082ffff00	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+RSA PUBLIC KEY=020100	-	0	0	null	DECODER routines::unsupported
+RSA PUBLIC KEY=020100	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+RSA PUBLIC KEY=020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+RSA PUBLIC KEY=020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+RSA PUBLIC KEY=020100	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+RSA PRIVATE KEY=020100	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=020100	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=020100	-	13	0	null	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=020100	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=020100	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=020100	-	13	0	null	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=020100	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=020100	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=020100	-	13	0	null	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=020100	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=020100	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=020100	-	13	0	null	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	dsa routines::DSA lib	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=020100	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=020100	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=020100	-	13	0	null	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error
+PUBLIC KEY=020100	-	0	0	null	DECODER routines::unsupported
+PUBLIC KEY=020100	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=020100	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+CERTIFICATE=020100	-	0	0	null	DECODER routines::unsupported
+CERTIFICATE=020100	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=020100	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+X9.42 DH PARAMETERS=020100	-	0	0	null	DECODER routines::unsupported
+X9.42 DH PARAMETERS=020100	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=020100	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+FOO=020100	-	0	0	null	DECODER routines::unsupported
+FOO=020100	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+FOO=020100	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+FOO=020100	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+FOO=020100	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+RSA PUBLIC KEY=300c020101020101020101020101	-	0	0	null	DECODER routines::unsupported
+RSA PUBLIC KEY=300c020101020101020101020101	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+RSA PUBLIC KEY=300c020101020101020101020101	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+RSA PUBLIC KEY=300c020101020101020101020101	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+RSA PUBLIC KEY=300c020101020101020101020101	-	13	0	null	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+RSA PRIVATE KEY=300c020101020101020101020101	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::field missing	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=300c020101020101020101020101	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=300c020101020101020101020101	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=300c020101020101020101020101	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=300c020101020101020101020101	-	13	0	null	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::field missing	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=300c020101020101020101020101	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=300c020101020101020101020101	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=300c020101020101020101020101	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=300c020101020101020101020101	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+PRIVATE KEY=300c020101020101020101020101	-	13	0	null	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=300c020101020101020101020101	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=300c020101020101020101020101	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=300c020101020101020101020101	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=300c020101020101020101020101	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+EC PRIVATE KEY=300c020101020101020101020101	-	13	0	null	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=300c020101020101020101020101	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::field missing	dsa routines::DSA lib	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=300c020101020101020101020101	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing	dsa routines::DSA lib	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=300c020101020101020101020101	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing	dsa routines::DSA lib	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=300c020101020101020101020101	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::field missing	dsa routines::DSA lib	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+DSA PRIVATE KEY=300c020101020101020101020101	-	13	0	null	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::field missing	dsa routines::DSA lib	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=300c020101020101020101020101	-	0	0	null	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=300c020101020101020101020101	-	2	0	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=300c020101020101020101020101	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=300c020101020101020101020101	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+ENCRYPTED PRIVATE KEY=300c020101020101020101020101	-	13	0	null	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported	asn1 encoding routines::wrong tag	asn1 encoding routines::nested asn1 error	asn1 encoding routines::nested asn1 error
+PUBLIC KEY=300c020101020101020101020101	-	0	0	null	DECODER routines::unsupported
+PUBLIC KEY=300c020101020101020101020101	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=300c020101020101020101020101	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=300c020101020101020101020101	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+PUBLIC KEY=300c020101020101020101020101	-	13	0	null	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+CERTIFICATE=300c020101020101020101020101	-	0	0	null	DECODER routines::unsupported
+CERTIFICATE=300c020101020101020101020101	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=300c020101020101020101020101	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=300c020101020101020101020101	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+CERTIFICATE=300c020101020101020101020101	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+X9.42 DH PARAMETERS=300c020101020101020101020101	-	0	0	null	DECODER routines::unsupported
+X9.42 DH PARAMETERS=300c020101020101020101020101	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=300c020101020101020101020101	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=300c020101020101020101020101	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+X9.42 DH PARAMETERS=300c020101020101020101020101	-	13	0	null	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+FOO=300c020101020101020101020101	-	0	0	null	DECODER routines::unsupported
+FOO=300c020101020101020101020101	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+FOO=300c020101020101020101020101	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+FOO=300c020101020101020101020101	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+FOO=300c020101020101020101020101	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+@rsa.pkcs1.pem	-	0	0	ok
+@rsa.pkcs1.pem	-	2	0	ok	pre0	pre1
+@rsa.pkcs1.pem	-	2	1	ok	pre0	pre1
+@rsa.pkcs1.pem	-	2	2	ok	pre0	pre1
+@rsa.pkcs1.pem	-	13	0	ok	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12
+@rsa.pkcs8.pem	-	0	0	ok
+@rsa.pkcs8.pem	-	2	0	ok	pre0	pre1
+@rsa.pkcs8.pem	-	2	1	ok	pre0	pre1
+@rsa.pkcs8.pem	-	2	2	ok	pre0	pre1
+@rsa.pkcs8.pem	-	13	0	ok	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12
+@ec.sec1.pem	-	0	0	ok
+@ec.sec1.pem	-	2	0	ok	pre0	pre1
+@ec.sec1.pem	-	2	1	ok	pre0	pre1
+@ec.sec1.pem	-	2	2	ok	pre0	pre1
+@ec.sec1.pem	-	13	0	ok	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12
+@rsa.pub.pem	-	0	0	null	DECODER routines::unsupported
+@rsa.pub.pem	-	2	0	null	pre0	pre1	DECODER routines::unsupported
+@rsa.pub.pem	-	2	1	null	pre0	pre1	DECODER routines::unsupported
+@rsa.pub.pem	-	2	2	null	pre0	pre1	DECODER routines::unsupported
+@rsa.pub.pem	-	13	0	null	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	DECODER routines::unsupported
+@rsa.pkcs1.enc.pem	-	0	0	null	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@rsa.pkcs1.enc.pem	-	2	0	null	pre0	pre1	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@rsa.pkcs1.enc.pem	-	2	1	null	pre0	pre1	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@rsa.pkcs1.enc.pem	-	2	2	null	pre0	pre1	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@rsa.pkcs1.enc.pem	-	13	0	null	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@rsa.pkcs1.enc.pem	secret	0	0	ok
+@rsa.pkcs1.enc.pem	secret	2	0	ok	pre0	pre1
+@rsa.pkcs1.enc.pem	secret	2	1	ok	pre0	pre1
+@rsa.pkcs1.enc.pem	secret	2	2	ok	pre0	pre1
+@rsa.pkcs1.enc.pem	secret	13	0	ok	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12
+@rsa.pkcs1.enc.pem	wrong	0	0	null	Provider routines::bad decrypt	PEM routines::bad decrypt
+@rsa.pkcs1.enc.pem	wrong	2	0	null	pre0	pre1	Provider routines::bad decrypt	PEM routines::bad decrypt
+@rsa.pkcs1.enc.pem	wrong	2	1	null	pre0	pre1	Provider routines::bad decrypt	PEM routines::bad decrypt
+@rsa.pkcs1.enc.pem	wrong	2	2	null	pre0	pre1	Provider routines::bad decrypt	PEM routines::bad decrypt
+@rsa.pkcs1.enc.pem	wrong	13	0	null	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	Provider routines::bad decrypt	PEM routines::bad decrypt
+@rsa.pkcs8.aes256.pem	-	0	0	null	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	Provider routines::unable to get passphrase	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@rsa.pkcs8.aes256.pem	-	2	0	null	pre0	pre1	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	Provider routines::unable to get passphrase	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@rsa.pkcs8.aes256.pem	-	2	1	null	pre0	pre1	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	Provider routines::unable to get passphrase	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@rsa.pkcs8.aes256.pem	-	2	2	null	pre0	pre1	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	Provider routines::unable to get passphrase	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@rsa.pkcs8.aes256.pem	-	13	0	null	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	Provider routines::unable to get passphrase	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@rsa.pkcs8.aes256.pem	secret	0	0	ok
+@rsa.pkcs8.aes256.pem	secret	2	0	ok	pre0	pre1
+@rsa.pkcs8.aes256.pem	secret	2	1	ok	pre0	pre1
+@rsa.pkcs8.aes256.pem	secret	2	2	ok	pre0	pre1
+@rsa.pkcs8.aes256.pem	secret	13	0	ok	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12
+@rsa.pkcs8.aes256.pem	wrong	0	0	null	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error
+@rsa.pkcs8.aes256.pem	wrong	2	0	null	pre0	pre1	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error
+@rsa.pkcs8.aes256.pem	wrong	2	1	null	pre0	pre1	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error
+@rsa.pkcs8.aes256.pem	wrong	2	2	null	pre0	pre1	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error
+@rsa.pkcs8.aes256.pem	wrong	13	0	null	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error
+@ec.pkcs8.3des.pem	-	0	0	null	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	Provider routines::unable to get passphrase	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@ec.pkcs8.3des.pem	-	2	0	null	pre0	pre1	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	Provider routines::unable to get passphrase	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@ec.pkcs8.3des.pem	-	2	1	null	pre0	pre1	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	Provider routines::unable to get passphrase	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@ec.pkcs8.3des.pem	-	2	2	null	pre0	pre1	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	Provider routines::unable to get passphrase	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@ec.pkcs8.3des.pem	-	13	0	null	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	Provider routines::unable to get passphrase	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@ec.pkcs8.3des.pem	secret	0	0	ok
+@ec.pkcs8.3des.pem	secret	2	0	ok	pre0	pre1
+@ec.pkcs8.3des.pem	secret	2	1	ok	pre0	pre1
+@ec.pkcs8.3des.pem	secret	2	2	ok	pre0	pre1
+@ec.pkcs8.3des.pem	secret	13	0	ok	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12
+@ec.pkcs8.3des.pem	wrong	0	0	null	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error
+@ec.pkcs8.3des.pem	wrong	2	0	null	pre0	pre1	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error
+@ec.pkcs8.3des.pem	wrong	2	1	null	pre0	pre1	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error
+@ec.pkcs8.3des.pem	wrong	2	2	null	pre0	pre1	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error
+@ec.pkcs8.3des.pem	wrong	13	0	null	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error
+@ed.pkcs8.aes128.pem	-	0	0	null	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	Provider routines::unable to get passphrase	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@ed.pkcs8.aes128.pem	-	2	0	null	pre0	pre1	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	Provider routines::unable to get passphrase	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@ed.pkcs8.aes128.pem	-	2	1	null	pre0	pre1	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	Provider routines::unable to get passphrase	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@ed.pkcs8.aes128.pem	-	2	2	null	pre0	pre1	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	Provider routines::unable to get passphrase	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@ed.pkcs8.aes128.pem	-	13	0	null	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	common libcrypto routines::interrupted or cancelled	common libcrypto routines::interrupted or cancelled	Provider routines::unable to get passphrase	common libcrypto routines::interrupted or cancelled	PEM routines::bad password read
+@ed.pkcs8.aes128.pem	secret	0	0	ok
+@ed.pkcs8.aes128.pem	secret	2	0	ok	pre0	pre1
+@ed.pkcs8.aes128.pem	secret	2	1	ok	pre0	pre1
+@ed.pkcs8.aes128.pem	secret	2	2	ok	pre0	pre1
+@ed.pkcs8.aes128.pem	secret	13	0	ok	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12
+@ed.pkcs8.aes128.pem	wrong	0	0	null	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error
+@ed.pkcs8.aes128.pem	wrong	2	0	null	pre0	pre1	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error
+@ed.pkcs8.aes128.pem	wrong	2	1	null	pre0	pre1	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error
+@ed.pkcs8.aes128.pem	wrong	2	2	null	pre0	pre1	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error
+@ed.pkcs8.aes128.pem	wrong	13	0	null	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error	Provider routines::bad decrypt	PKCS12 routines::pkcs12 cipherfinal error
+RSA PRIVATE KEY=67617262616765;@rsa.pkcs8.pem	-	0	0	ok
+RSA PRIVATE KEY=67617262616765;@rsa.pkcs8.pem	-	2	0	ok
+RSA PRIVATE KEY=67617262616765;@rsa.pkcs8.pem	-	2	1	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=67617262616765;@rsa.pkcs8.pem	-	2	2	null	pre0	pre1	DECODER routines::unsupported	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error	asn1 encoding routines::too long	asn1 encoding routines::bad object header	asn1 encoding routines::nested asn1 error
+RSA PRIVATE KEY=67617262616765;@rsa.pkcs8.pem	-	13	0	ok
+FOO=3000;@ec.sec1.pem	-	0	0	ok
+FOO=3000;@ec.sec1.pem	-	2	0	ok	pre0	pre1
+FOO=3000;@ec.sec1.pem	-	2	1	ok	pre0	pre1
+FOO=3000;@ec.sec1.pem	-	2	2	ok	pre0	pre1
+FOO=3000;@ec.sec1.pem	-	13	0	ok	pre0	pre1	pre2	pre3	pre4	pre5	pre6	pre7	pre8	pre9	pre10	pre11	pre12

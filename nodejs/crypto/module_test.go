@@ -32,6 +32,8 @@ func TestSubtle(t *testing.T)     { check(t, "testdata/subtle.js") }
 func TestDH(t *testing.T)         { check(t, "testdata/dh.js") }
 func TestErrorQueue(t *testing.T) { check(t, "testdata/errqueue.js") }
 
+func TestKeyParse(t *testing.T) { check(t, "testdata/keyparse.js") }
+
 // The legacy provider's digests, under --openssl-legacy-provider as node was for legacy.node.txt.
 //
 // Ablate: drop the option, and every legacy digest is unsupported.

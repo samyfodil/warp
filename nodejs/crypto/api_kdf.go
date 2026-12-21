@@ -162,8 +162,8 @@ func (a *api) scryptResult(res js.Value) error {
 	case !res.IsBool() || res.ToBoolean():
 		return nil
 	}
-	if q := a.b.q.left; len(q) > 0 {
-		return a.scryptParams(q[len(q)-1])
+	if q := a.b.q.Errors(); len(q) > 0 {
+		return a.scryptParams(q[len(q)-1].String())
 	}
 	return a.scryptParams("")
 }

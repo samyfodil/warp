@@ -414,7 +414,6 @@ var (
 	errCipherJob      = errors.New("Cipher job failed")
 	errWebBadDecrypt  = errors.New("error:1C800064:Provider routines::bad decrypt")
 	errCipherOpFailed = errors.New("error:1C800066:Provider routines::cipher operation failed")
-	errReadAsymmetric = errors.New("Failed to read asymmetric key")
 )
 
 func (w *webCrypto) aesCipher(encrypt bool, key *cryptoKey, data []byte, alg *algorithm) (js.Value, error) {
@@ -926,14 +925,14 @@ func (w *webCrypto) rsaImportKey(in *keyInput, alg *algorithm, extractable bool,
 		if err := w.verifyRsaKeyUse(alg.name, true, usages); err != nil {
 			return js.Value{}, err
 		}
-		if k, err = parseKey(in.raw, "der", "spki", false); err != nil {
-			return js.Value{}, w.invalidKeyData(errReadAsymmetric)
+		if k, err = w.b.parsedKey(in.raw, "der", "spki", nil, false); err != nil {
+			return js.Value{}, w.invalidKeyData(err) // createPublicKey's error
 		}
 	case "pkcs8":
 		if err := w.verifyRsaKeyUse(alg.name, false, usages); err != nil {
 			return js.Value{}, err
 		}
-		if k, err = w.b.parsedKey(in.raw, "der", "pkcs8", true); err != nil {
+		if k, err = w.b.parsedKey(in.raw, "der", "pkcs8", nil, true); err != nil {
 			return js.Value{}, w.invalidKeyData(err) // createPrivateKey's error
 		}
 	case "jwk":
@@ -1163,14 +1162,14 @@ func (w *webCrypto) ecImportKey(in *keyInput, alg *algorithm, extractable bool, 
 		if err := w.verifyEcKeyUse(alg.name, true, usages); err != nil {
 			return js.Value{}, err
 		}
-		if k, err = parseKey(in.raw, "der", "spki", false); err != nil {
-			return js.Value{}, w.invalidKeyData(errReadAsymmetric)
+		if k, err = w.b.parsedKey(in.raw, "der", "spki", nil, false); err != nil {
+			return js.Value{}, w.invalidKeyData(err) // createPublicKey's error
 		}
 	case "pkcs8":
 		if err := w.verifyEcKeyUse(alg.name, false, usages); err != nil {
 			return js.Value{}, err
 		}
-		if k, err = w.b.parsedKey(in.raw, "der", "pkcs8", true); err != nil {
+		if k, err = w.b.parsedKey(in.raw, "der", "pkcs8", nil, true); err != nil {
 			return js.Value{}, w.invalidKeyData(err) // createPrivateKey's error
 		}
 	case "jwk":
@@ -1343,14 +1342,14 @@ func (w *webCrypto) cfrgImportKey(in *keyInput, alg *algorithm, extractable bool
 		if err := w.verifyCfrgKeyUse(name, true, usages); err != nil {
 			return js.Value{}, err
 		}
-		if k, err = parseKey(in.raw, "der", "spki", false); err != nil {
-			return js.Value{}, w.invalidKeyData(errReadAsymmetric)
+		if k, err = w.b.parsedKey(in.raw, "der", "spki", nil, false); err != nil {
+			return js.Value{}, w.invalidKeyData(err) // createPublicKey's error
 		}
 	case "pkcs8":
 		if err := w.verifyCfrgKeyUse(name, false, usages); err != nil {
 			return js.Value{}, err
 		}
-		if k, err = w.b.parsedKey(in.raw, "der", "pkcs8", true); err != nil {
+		if k, err = w.b.parsedKey(in.raw, "der", "pkcs8", nil, true); err != nil {
 			return js.Value{}, w.invalidKeyData(err) // createPrivateKey's error
 		}
 	case "jwk":

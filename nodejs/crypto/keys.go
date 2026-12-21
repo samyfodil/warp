@@ -19,6 +19,8 @@ import (
 	"slices"
 
 	"github.com/cloudflare/circl/sign/ed448"
+
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 )
 
 // A keyData is what a KeyObject holds: secret bytes, or an asymmetric key (public or private).
@@ -76,119 +78,25 @@ var jwkCurveNames = map[elliptic.Curve]string{elliptic.P256(): "P-256", elliptic
 
 // ── parsing ──────────────────────────────────────────────────────────────────────────────────────
 
-var (
-	errUnsupportedKey = errors.New("error:1E08010C:DECODER routines::unsupported")
-	errEncryptedKey   = errors.New("error:07880109:common libcrypto routines::interrupted or cancelled")
-)
-
-// parseKey reads a public or private key: PEM (any of its key block types, or a certificate for a
-// public key), or DER of the given type (pkcs1, spki, pkcs8, sec1). wantPrivate false accepts
-// either and makes a private key's public half.
-func parseKey(data []byte, format, typ string, wantPrivate bool) (*keyData, error) {
-	k, err := parseKeyMaterial(data, format, typ, wantPrivate)
-	if err != nil || wantPrivate {
-		return k, err
-	}
-	return k.publicHalf(), nil
-}
+var errUnsupportedKey = errors.New("error:1E08010C:DECODER routines::unsupported")
 
 func (k *keyData) publicHalf() *keyData { return &keyData{pub: k.pub} }
 
-// parseKeyMaterial is parseKey keeping a private key whole where a public one is wanted.
-func parseKeyMaterial(data []byte, format, typ string, wantPrivate bool) (*keyData, error) {
-	if format == "pem" {
-		rest := data
-		for {
-			var block *pem.Block
-			block, rest = pem.Decode(rest)
-			if block == nil {
-				return nil, errUnsupportedKey
-			}
-			switch block.Type {
-			case "PUBLIC KEY":
-				typ = "spki"
-			case "RSA PUBLIC KEY":
-				typ = "pkcs1-public"
-			case "PRIVATE KEY":
-				typ = "pkcs8"
-			case "RSA PRIVATE KEY":
-				typ = "pkcs1"
-			case "EC PRIVATE KEY":
-				typ = "sec1"
-			case "CERTIFICATE":
-				if wantPrivate {
-					continue
-				}
-				cert, err := x509.ParseCertificate(block.Bytes)
-				if err != nil {
-					return nil, err
-				}
-				return &keyData{pub: cert.PublicKey}, nil
-			case "ENCRYPTED PRIVATE KEY":
-				return nil, errEncryptedKey
-			default:
-				continue
-			}
-			if block.Headers["Proc-Type"] != "" {
-				return nil, errEncryptedKey
-			}
-			data = block.Bytes
-			break
-		}
-	}
-	var k *keyData
-	if typ == "spki" || typ == "pkcs8" {
-		if k448, ok := parse448(data, typ); ok {
-			if wantPrivate && k448.kind() != "private" {
-				return nil, errUnsupportedKey
-			}
-			return k448, nil
-		}
-	}
-	switch typ {
-	case "spki":
-		pub, err := x509.ParsePKIXPublicKey(data)
+// osslKeyData is the keyData of a key ossl read, nil for one a KeyObject cannot hold.
+func osslKeyData(k any) *keyData {
+	switch k := k.(type) {
+	case ossl.X448PrivateKey:
+		x, err := newX448(k)
 		if err != nil {
-			return nil, errUnsupportedKey
+			return nil
 		}
-		k = &keyData{pub: pub}
-	case "pkcs1-public":
-		pub, err := x509.ParsePKCS1PublicKey(data)
-		if err != nil {
-			return nil, errUnsupportedKey
-		}
-		k = &keyData{pub: pub}
-	case "pkcs1":
-		if pub, err := x509.ParsePKCS1PublicKey(data); err == nil && !wantPrivate {
-			return &keyData{pub: pub}, nil
-		}
-		priv, err := x509.ParsePKCS1PrivateKey(data)
-		if err != nil {
-			return nil, errUnsupportedKey
-		}
-		k = privateKeyData(priv)
-	case "pkcs8":
-		priv, err := x509.ParsePKCS8PrivateKey(data)
-		if err != nil {
-			return nil, errUnsupportedKey
-		}
-		k = privateKeyData(priv)
-	case "sec1":
-		priv, err := x509.ParseECPrivateKey(data)
-		if err != nil {
-			return nil, errUnsupportedKey
-		}
-		k = privateKeyData(priv)
-	default:
-		return nil, errUnsupportedKey
+		return x448KeyData(x)
+	case ossl.X448PublicKey:
+		return &keyData{pub: x448Public(k)}
+	case *rsa.PublicKey, *ecdsa.PublicKey, ed25519.PublicKey, ed448.PublicKey, *ecdh.PublicKey:
+		return &keyData{pub: k}
 	}
-	if k == nil {
-		return nil, errUnsupportedKey
-	}
-	if wantPrivate && k.kind() != "private" {
-		return nil, errUnsupportedKey
-	}
-	return k, nil
+	return privateKeyData(k)
 }
 
 func privateKeyData(priv any) *keyData {

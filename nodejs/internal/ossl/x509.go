@@ -25,7 +25,7 @@ func ParseX509(data []byte) (*x509.Certificate, error) {
 	if err == nil {
 		return c, nil
 	}
-	obj, derr := readBIO(data)
+	obj, derr := readBIO(data, -1)
 	if derr != nil {
 		return nil, err
 	}

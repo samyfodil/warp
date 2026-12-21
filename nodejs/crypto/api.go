@@ -126,7 +126,7 @@ func (a *api) scryptParams(why string) error {
 	return a.coded("RangeError", "ERR_CRYPTO_INVALID_SCRYPT_PARAMS", msg)
 }
 
-const scryptMemoryLimit = "error:030000AC:digital envelope routines::memory limit exceeded"
+var scryptMemoryLimit = ossl.Raised{Lib: ossl.LibEVP, Reason: "memory limit exceeded"}
 
 var opensslMessage = regexp.MustCompile(`^error:[0-9A-F]+:([^:]*)::(.*)$`)
 
@@ -139,14 +139,12 @@ var osslLibCodes = map[ossl.Lib]string{
 	ossl.LibPKCS12: "OSSL_PKCS12_",
 }
 
-// errQueue is what OpenSSL's error queue of a runtime's thread holds between calls: errors an
-// operation raised and left there (node's DH parameter generation clears none), which the next
-// ThrowCryptoError reports ahead of the errors of its own, which fail the parsing of a private
-// key (TryParsePrivateKey takes any error queued for its own), and which an operation under
-// ClearErrorOnReturn drops before it starts.
-// errQueue is OpenSSL's error queue on a runtime's thread between operations: what one raised and
-// did not clear stays for the next to report, or to fail on.
-type errQueue struct{ left []string }
+// errQueue is OpenSSL's error queue of a runtime's thread: errors an operation raised and left there
+// (node's DH parameter generation clears none), which the next ThrowCryptoError reports ahead of
+// the errors of its own, which fail the parsing of a private key (TryParsePrivateKey takes any
+// error queued for its own), and which an operation under ClearErrorOnReturn drops before it
+// starts.
+type errQueue struct{ ossl.Queue }
 
 type errQueueKey struct{}
 
@@ -175,16 +173,19 @@ func Guarded(r *js.Runtime, fns map[string]js.Func, names ...string) {
 	}
 }
 
-func (q *errQueue) clear() { q.left = nil }
+func (q *errQueue) clear() { q.Clear() }
 
 // leave puts errs on the queue, which an operation raised and did not clear.
-func (q *errQueue) leave(errs ...string) { q.left = append(q.left, errs...) }
+func (q *errQueue) leave(errs ...ossl.Raised) { q.Raise(errs...) }
 
-// take is the queue with more raised after it, which ThrowCryptoError's capture empties.
+// take is what the queue held followed by more, as ThrowCryptoError's capture, which empties it,
+// has them.
 func (q *errQueue) take(more ...string) []string {
-	all := append(q.left, more...)
-	q.left = nil
-	return all
+	var all []string
+	for _, r := range q.Take() {
+		all = append(all, r.String())
+	}
+	return append(all, more...)
 }
 
 // guardedCipherNames is cipherNames as the binding's getCiphers lists them, by Cipher::ForEach,

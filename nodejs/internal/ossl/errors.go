@@ -111,7 +111,7 @@ var errUnsupported = &Error{Lib: LibEVP, Reason: "unsupported", Unsupported: tru
 // commonReasons are the reasons every library shares (ERR_R_*, ERR_RFLAG_COMMON set).
 var commonReasons = map[string]uint32{
 	"RSA lib": 0x80004, "DSA lib": 0x8000A, "EC lib": 0x80010, "ASN1 lib": 0x8000D, "nested asn1 error": 0x8010A,
-	"interrupted or cancelled": 0x80109, "unsupported": 0x8010C,
+	"interrupted or cancelled": 0x80109, "unsupported": 0x8010C, "passed invalid argument": 0x80106,
 }
 
 var reasons = map[Lib]map[string]uint32{

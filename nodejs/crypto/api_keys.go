@@ -872,14 +872,11 @@ func (a *api) keyHandle(p preparedKey, ctx int) (js.Value, error) {
 	if p.handle.Runtime() != nil {
 		return p.handle, nil
 	}
-	if !p.enc.passphrase.IsUndefined() {
-		return js.Value{}, a.unsupported("encrypted private keys")
-	}
 	buf, err := a.toParseable(p.data)
 	if err != nil {
 		return js.Value{}, err
 	}
-	return a.call("keyParse", buf, p.enc.format, p.enc.typ, a.val(ctx == kConsumePrivate || ctx == kCreatePrivate))
+	return a.call("keyParse", buf, p.enc.format, p.enc.typ, a.val(ctx == kConsumePrivate || ctx == kCreatePrivate), p.enc.passphrase)
 }
 
 func (a *api) createSecretKeyFrom(key, encoding js.Value) (js.Value, error) {

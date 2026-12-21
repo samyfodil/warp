@@ -338,9 +338,7 @@ func (a *api) newDiffieHellman(sizeOrKey, generator js.Value) (*dhState, error) 
 		if err != nil {
 			// DHPointer::New leaves on the error queue what DH_generate_parameters_ex raised.
 			if e, ok := stderrors.AsType[*ossl.Error](err); ok {
-				for _, r := range e.Errors() {
-					a.b.q.leave(r.String())
-				}
+				a.b.q.leave(e.Errors()...)
 			}
 			return nil, a.coded("TypeError", "ERR_INVALID_ARG_VALUE", "Invalid DH parameters")
 		}

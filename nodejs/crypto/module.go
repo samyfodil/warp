@@ -29,6 +29,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 	"github.com/samyfodil/warp/nodejs/require"
 )
 
@@ -227,21 +228,98 @@ func (b *binding) throw(err error) error {
 	return nerrors.Throw(b.errorFrom(left, err))
 }
 
-// parsedKey is the key KeyObjectData's GetPublicOrPrivateKeyFromJs or GetPrivateKeyFromJs parses
-// from data, or the error it throws. TryParsePrivateKey fails on any error queued, though the key
-// parsed.
-func (b *binding) parsedKey(data []byte, format, typ string, wantPrivate bool) (*keyData, error) {
-	k, err := parseKeyMaterial(data, format, typ, wantPrivate)
+// parsedKey is the key KeyObjectData's GetPrivateKeyFromJs (wantPrivate) or
+// GetPublicOrPrivateKeyFromJs parses from data with the passphrase pass (nil for none), the public
+// half of a private key for the latter, or the error it throws. It runs under KeyObjectHandle::Init's
+// MarkPopErrorOnReturn: the errors it raises and does not throw are popped.
+func (b *binding) parsedKey(data []byte, format, typ string, pass []byte, wantPrivate bool) (*keyData, error) {
+	b.q.SetMark()
+	k, err := b.publicOrPrivateKey(data, format, typ, pass, wantPrivate)
+	if err == errNeedPassphrase {
+		b.q.PopToMark()
+		return nil, nerrors.Coded(b.r, "TypeError", "ERR_MISSING_PASSPHRASE", "Passphrase required for encrypted key")
+	}
 	if err != nil {
-		return nil, b.throw(err)
+		return nil, err
 	}
-	if k.kind() == "private" && len(b.q.left) > 0 {
-		return nil, b.throwQueued()
-	}
+	b.q.PopToMark()
 	if !wantPrivate {
 		k = k.publicHalf()
 	}
 	return k, nil
+}
+
+func (b *binding) publicOrPrivateKey(data []byte, format, typ string, pass []byte, wantPrivate bool) (*keyData, error) {
+	switch {
+	case wantPrivate:
+	case format == "pem":
+		// TryParsePublicKeyPEM, whose failure to find a public key leaves its errors queued for
+		// TryParsePrivateKey.
+		k, err := ossl.ReadPublicKey(data)
+		if k != nil {
+			return b.keyData(k)
+		}
+		b.raised(err)
+	case typ == "spki" || typ == "pkcs1" && !ossl.IsRSAPrivateKey(data):
+		k, err := ossl.ParsePublicKey(data, typ)
+		if k != nil {
+			return b.keyData(k)
+		}
+		b.raised(err)
+		return nil, b.throwMessage("Failed to read asymmetric key")
+	}
+	return b.privateKey(data, format, typ, pass)
+}
+
+// errNeedPassphrase is ncrypto's NEED_PASSPHRASE: a key encrypted, read with no passphrase.
+var errNeedPassphrase = errors.New("passphrase required")
+
+// privateKey is node's TryParsePrivateKey, which fails on any error queued, even with a key
+// (ncrypto's keyOrError).
+func (b *binding) privateKey(data []byte, format, typ string, pass []byte) (*keyData, error) {
+	var k any
+	var read bool // OpenSSL read a key, which k has unless Go has no type for it
+	hadPass := pass != nil
+	if format == "pem" {
+		k, read = b.q.ReadPrivateKey(data, pass)
+	} else {
+		k, read = b.q.ParsePrivateKey(data, typ, pass)
+		hadPass = hadPass && typ == "pkcs8" && ossl.IsEncryptedPrivateKeyInfo(data)
+	}
+	if first, ok := b.q.Peek(); ok {
+		if first == errBadPasswordRead && !hadPass {
+			return nil, errNeedPassphrase
+		}
+		return nil, b.throwQueued()
+	}
+	if !read {
+		return nil, b.throwMessage("Failed to read private key")
+	}
+	return b.keyData(k)
+}
+
+var errBadPasswordRead = ossl.Raised{Lib: ossl.LibPEM, Reason: "bad password read"}
+
+// keyData is the keyData of a key ossl read, which fails as the decoders' failure when it is one a
+// KeyObject cannot hold.
+func (b *binding) keyData(k any) (*keyData, error) {
+	if d := osslKeyData(k); d != nil {
+		return d, nil
+	}
+	return nil, b.throw(errUnsupportedKey)
+}
+
+// raised queues the errors err holds, which OpenSSL raised and left.
+func (b *binding) raised(err error) {
+	if e, ok := errors.AsType[*ossl.Error](err); ok {
+		b.q.leave(e.Errors()...)
+	}
+}
+
+// throwMessage is ThrowCryptoError with no error code: an Error of message, with what the queue
+// held newest first in opensslErrorStack.
+func (b *binding) throwMessage(message string) error {
+	return nerrors.Throw(opensslErrorOf(b.r, append([]string{message}, b.q.take()...), false))
 }
 
 // fn queues f as the binding function name, which install defines.
@@ -575,17 +653,20 @@ func (b *binding) install() error {
 		return b.newHandle(&keyData{secret: secret})
 	})
 	b.fn("keyParse", func(a *args) (js.Value, error) {
-		// (data, format, type, wantPrivate) → a handle
-		var data []byte
+		// (data, format, type, wantPrivate, passphrase) → a handle
+		var data, pass []byte
 		if arg := a.Argument(0); arg.IsString() {
 			data = []byte(arg.String())
 		} else {
 			data = a.bytes(0)
 		}
+		if !a.Argument(4).IsUndefined() {
+			pass = append([]byte{}, a.bytes(4)...)
+		}
 		if a.err != nil {
 			return js.Value{}, a.err
 		}
-		k, err := b.parsedKey(data, a.Argument(1).String(), a.Argument(2).String(), a.Argument(3).ToBoolean())
+		k, err := b.parsedKey(data, a.Argument(1).String(), a.Argument(2).String(), pass, a.Argument(3).ToBoolean())
 		if err != nil {
 			return js.Value{}, err
 		}

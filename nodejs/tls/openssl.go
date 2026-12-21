@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/cloudflare/circl/sign/ed448"
 	"golang.org/x/crypto/cryptobyte"
 	cbasn1 "golang.org/x/crypto/cryptobyte/asn1"
 
@@ -123,6 +124,8 @@ func privateKeyType(k any) string {
 		return "EC"
 	case ed25519.PrivateKey:
 		return "ED25519"
+	case ed448.PrivateKey:
+		return "ED448"
 	}
 	return ""
 }
