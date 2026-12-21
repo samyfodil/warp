@@ -1,7 +1,6 @@
 package crypto
 
 import (
-	"crypto/rand"
 	_ "embed"
 	"errors"
 	"io"
@@ -118,7 +117,7 @@ func generateDH(rnd io.Reader, bits, generator int) (*dhState, error) {
 	case bits < dhMinModulusBits:
 		return nil, &ossl.Error{Lib: ossl.LibDH, Reason: "modulus too small"}
 	case generator <= 1:
-		return nil, &ossl.Error{Lib: ossl.LibDH, Reason: "bad generator"}
+		return nil, &ossl.Error{Lib: ossl.LibDH, Reason: "bad generator", Then: []ossl.Raised{{Lib: ossl.LibDH, Reason: "BN lib"}}}
 	}
 	add, rem := int64(12), int64(11)
 	switch generator {
@@ -215,35 +214,27 @@ func (d *dhState) generateKeys(rnd io.Reader) error {
 	return nil
 }
 
+// newPrivateKey is generate_key's private number: a named group's of its key length (twice its
+// security strength when it has none); else one of p's bits less one, its top bit set, and its
+// bottom bit clear when g is 2 and p % 8 is 1 or 3, where 2 is a quadratic non-residue.
 func (d *dhState) newPrivateKey(rnd io.Reader) (*big.Int, error) {
 	if d.group == nil {
-		return randBits(rnd, d.p.BitLen()-1, randTopOne, false)
+		x, err := randBits(rnd, d.p.BitLen()-1, randTopOne, false)
+		if err == nil && d.g.Cmp(big.NewInt(2)) == 0 && d.p.Bit(2) == 0 {
+			x.SetBit(x, 0, 0)
+		}
+		return x, err
 	}
-	// ossl_ffc_generate_private_key: 1 + a random number of keyLength bits (twice the security
-	// strength when the group has none) below q.
 	s := securityBits(d.p.BitLen())
 	n := d.group.keyLength
 	if n == 0 {
 		n = 2 * s
 	}
-	q := d.group.q
-	if s == 0 || n < 2*s || n > q.BitLen() {
+	x, err := ffcPrivateKey(rnd, d.group.q, n, s)
+	if err == errFFCPrivateKey {
 		return nil, errDHKeyGen
 	}
-	twoN := new(big.Int).Lsh(big.NewInt(1), uint(n))
-	m := twoN
-	if twoN.Cmp(q) > 0 {
-		m = q
-	}
-	for {
-		priv, err := rand.Int(rnd, twoN)
-		if err != nil {
-			return nil, err
-		}
-		if priv.Add(priv, big.NewInt(1)).Cmp(m) < 0 {
-			return priv, nil
-		}
-	}
+	return x, err
 }
 
 // computeSecret is DH_compute_key, as node pads it: the shared secret with peer, p's length in

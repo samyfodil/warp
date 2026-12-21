@@ -275,6 +275,28 @@ func (a *api) exportList() []export {
 	}
 }
 
+// keygenPromisifyArgs names what generateKeyPair calls back with, which util.promisify resolves
+// with as an object: keygen.js's customPromisifyArgs.
+func (a *api) keygenPromisifyArgs(exports js.Value) error {
+	util, err := builtin.Require(a.r, "internal/util")
+	if err != nil {
+		return err
+	}
+	key, err := util.Get("customPromisifyArgs")
+	if err != nil {
+		return err
+	}
+	f, err := exports.Get("generateKeyPair")
+	if err != nil {
+		return err
+	}
+	names, err := a.r.NewArray(a.val("publicKey"), a.val("privateKey"))
+	if err != nil {
+		return err
+	}
+	return f.DefineDataProperty(key, names, false, false, false)
+}
+
 func (a *api) lazyWebCrypto() (js.Value, error) {
 	if !a.webcrypto.IsObject() {
 		w, err := a.call("webcrypto")
@@ -338,6 +360,9 @@ func (a *api) build(exports js.Value) error {
 		if err := exports.Set(e.name, f); err != nil {
 			return err
 		}
+	}
+	if err := a.keygenPromisifyArgs(exports); err != nil {
+		return err
 	}
 	for _, kv := range []struct {
 		name string

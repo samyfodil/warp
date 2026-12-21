@@ -1,0 +1,198 @@
+rsa 512 e=undefined | {"modulusLength":512,"publicExponent":"65537n"} 512 true true 256 256 multiprime true true true true AQAB
+rsa 512 e=3 | {"modulusLength":512,"publicExponent":"3n"} 512 true true 256 256 multiprime true true true true Aw
+rsa 512 e=17 | {"modulusLength":512,"publicExponent":"17n"} 512 true true 256 256 multiprime true true true true EQ
+rsa 512 e=4294967295 | {"modulusLength":512,"publicExponent":"4294967295n"} 512 true true 256 256 multiprime true true true true _____w
+rsa 1023 e=65537 | {"modulusLength":1023,"publicExponent":"65537n"} 1023 true true 512 511 multiprime true true true true AQAB
+rsa 1024 e=3 | {"modulusLength":1024,"publicExponent":"3n"} 1024 true true 512 512 multiprime true true true true Aw
+rsa 2048 e=65537 | {"modulusLength":2048,"publicExponent":"65537n"} 2048 true true 1024 1024 sp800-56b true true true true AQAB
+rsa 2048 e=3 | {"modulusLength":2048,"publicExponent":"3n"} 2048 true true 1024 1024 multiprime true true true true Aw
+rsa 2048 e=65539 | {"modulusLength":2048,"publicExponent":"65539n"} 2048 true true 1024 1024 sp800-56b true true true true AQAD
+rsa 2049 e=65537 | {"modulusLength":2048,"publicExponent":"65537n"} 2048 true true 1024 1024 sp800-56b true true true true AQAB
+rsa 511 e=3 | Error undefined error:1C8000AB:Provider routines::key size too small undefined
+rsa 0 e=65537 | Error undefined error:1C8000AB:Provider routines::key size too small undefined
+rsa 256 e=0 | Error undefined error:1C8000AB:Provider routines::key size too small undefined
+rsa 512 e=0 | Error undefined error:030C0100:digital envelope routines::malloc failure undefined
+rsa 512 e=1 | Error undefined error:020000B2:rsa routines::pub exponent out of range undefined
+rsa 512 e=2 | Error undefined error:020000B2:rsa routines::pub exponent out of range undefined
+rsa 512 e=65536 | Error undefined error:020000B2:rsa routines::pub exponent out of range undefined
+rsa 2048 e=1048576 | Error undefined error:020000B2:rsa routines::pub exponent out of range undefined
+rsa e=-1 | RangeError ERR_OUT_OF_RANGE The value of "options.publicExponent" is out of range. It must be >= 0 && <= 4294967295. Received -1 undefined
+rsa e=2^32 | RangeError ERR_OUT_OF_RANGE The value of "options.publicExponent" is out of range. It must be >= 0 && <= 4294967295. Received 4294967296 undefined
+rsa 512 e=4294967295 ops | sha1:true sha256:true the quick brown fox 64 the quick brown fox true _____w true true
+rsa 1024 e=2147483649 ops | sha1:true sha256:true the quick brown fox 128 the quick brown fox true gAAAAQ true true
+rsa 1024 e=3 ops | sha1:true sha256:true the quick brown fox 128 the quick brown fox true Aw true true
+rsa 1024 e=3 oaep sha512 | Error ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_KEY_SIZE error:0200006E:rsa routines::data too large for key size undefined
+rsa decrypt garbage | Error ERR_OSSL_RSA_OAEP_DECODING_ERROR error:02000079:rsa routines::oaep decoding error undefined
+rsa pkcs1 decrypt garbage | TypeError ERR_INVALID_ARG_VALUE RSA_PKCS1_PADDING is no longer supported for private decryption undefined
+rsa verify wrong | false
+pss {} | {"modulusLength":1024,"publicExponent":"65537n"} true rsa-pss 300b06092a864886f70d01010a true true true undefined:true sha256:true sha1:true true
+pss {"hashAlgorithm":"sha256"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha256","mgf1HashAlgorithm":"sha256","saltLength":32} true rsa-pss 304106092a864886f70d01010a3034a00f300d06096086480165030402010500a11c301a06092a864886f70d010108300d06096086480165030402010500a203020120 true true true undefined:true sha256:true sha1:error:1C8000AE:Provider routines::digest not allowed true
+pss {"hashAlgorithm":"sha256","mgf1HashAlgorithm":"sha512"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha256","mgf1HashAlgorithm":"sha512","saltLength":32} true rsa-pss 304106092a864886f70d01010a3034a00f300d06096086480165030402010500a11c301a06092a864886f70d010108300d06096086480165030402030500a203020120 true true true undefined:true sha256:true sha1:error:1C8000AE:Provider routines::digest not allowed true
+pss {"saltLength":16} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha1","saltLength":16} true rsa-pss 301206092a864886f70d01010a3005a203020110 true true true undefined:true sha256:error:1C8000AE:Provider routines::digest not allowed sha1:true error:1C8000AE:Provider routines::digest not allowed
+pss {"hashAlgorithm":"sha512","saltLength":0} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha512","mgf1HashAlgorithm":"sha512","saltLength":0} true rsa-pss 304106092a864886f70d01010a3034a00f300d06096086480165030402030500a11c301a06092a864886f70d010108300d06096086480165030402030500a203020100 true true true undefined:true sha256:error:1C8000AE:Provider routines::digest not allowed sha1:error:1C8000AE:Provider routines::digest not allowed error:1C8000AE:Provider routines::digest not allowed
+pss {"mgf1HashAlgorithm":"sha384"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha384","saltLength":20} true rsa-pss 302b06092a864886f70d01010a301ea11c301a06092a864886f70d010108300d06096086480165030402020500 true true true undefined:true sha256:error:1C8000AE:Provider routines::digest not allowed sha1:true error:1C8000AE:Provider routines::digest not allowed
+pss {"hashAlgorithm":"sha1"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha1","saltLength":20} true rsa-pss 300d06092a864886f70d01010a3000 true true true undefined:true sha256:error:1C8000AE:Provider routines::digest not allowed sha1:true error:1C8000AE:Provider routines::digest not allowed
+pss {"saltLength":20} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha1","saltLength":20} true rsa-pss 300d06092a864886f70d01010a3000 true true true undefined:true sha256:error:1C8000AE:Provider routines::digest not allowed sha1:true error:1C8000AE:Provider routines::digest not allowed
+pss {"hashAlgorithm":"RSA-SHA256"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha256","mgf1HashAlgorithm":"sha256","saltLength":32} true rsa-pss 304106092a864886f70d01010a3034a00f300d06096086480165030402010500a11c301a06092a864886f70d010108300d06096086480165030402010500a203020120 true true true undefined:true sha256:true sha1:error:1C8000AE:Provider routines::digest not allowed true
+pss {"hashAlgorithm":"SHA384"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha384","mgf1HashAlgorithm":"sha384","saltLength":48} true rsa-pss 304106092a864886f70d01010a3034a00f300d06096086480165030402020500a11c301a06092a864886f70d010108300d06096086480165030402020500a203020130 true true true undefined:true sha256:error:1C8000AE:Provider routines::digest not allowed sha1:error:1C8000AE:Provider routines::digest not allowed error:1C8000AE:Provider routines::digest not allowed
+pss {"hashAlgorithm":"sha512-224"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha512-224","mgf1HashAlgorithm":"sha512-224","saltLength":28} true rsa-pss 304106092a864886f70d01010a3034a00f300d06096086480165030402050500a11c301a06092a864886f70d010108300d06096086480165030402050500a20302011c true true true undefined:true sha256:error:1C8000AE:Provider routines::digest not allowed sha1:error:1C8000AE:Provider routines::digest not allowed error:1C8000AE:Provider routines::digest not allowed
+pss {"mgf1HashAlgorithm":"sha512-256"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha512-256","saltLength":20} true rsa-pss 302b06092a864886f70d01010a301ea11c301a06092a864886f70d010108300d06096086480165030402060500 true true true undefined:true sha256:error:1C8000AE:Provider routines::digest not allowed sha1:true error:1C8000AE:Provider routines::digest not allowed
+pss {"hashAlgorithm":"md5"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha1","saltLength":16} true rsa-pss Failed to encode public key Failed to encode private key true true undefined:error:1C80007A:Provider routines::invalid digest sha256:error:1C80007A:Provider routines::invalid digest sha1:error:1C80007A:Provider routines::invalid digest error:1C80007A:Provider routines::invalid digest
+pss {"hashAlgorithm":"sha3-256"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha1","saltLength":32} true rsa-pss Failed to encode public key Failed to encode private key true true undefined:error:1C80007A:Provider routines::invalid digest sha256:error:1C80007A:Provider routines::invalid digest sha1:error:1C80007A:Provider routines::invalid digest error:1C80007A:Provider routines::invalid digest
+pss {"hashAlgorithm":"shake256"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha1","saltLength":32} true rsa-pss Failed to encode public key Failed to encode private key true true undefined:error:1C80007A:Provider routines::invalid digest sha256:error:1C80007A:Provider routines::invalid digest sha1:error:1C80007A:Provider routines::invalid digest error:1C80007A:Provider routines::invalid digest
+pss {"hashAlgorithm":"md5-sha1"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha1","saltLength":36} true rsa-pss Failed to encode public key Failed to encode private key true true undefined:error:1C80007A:Provider routines::invalid digest sha256:error:1C80007A:Provider routines::invalid digest sha1:error:1C80007A:Provider routines::invalid digest error:1C80007A:Provider routines::invalid digest
+pss {"hashAlgorithm":"ripemd160"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha1","saltLength":20} true rsa-pss Failed to encode public key Failed to encode private key true true undefined:error:1C80007A:Provider routines::invalid digest sha256:error:1C80007A:Provider routines::invalid digest sha1:error:1C80007A:Provider routines::invalid digest error:1C80007A:Provider routines::invalid digest
+pss {"hashAlgorithm":"sha256","mgf1HashAlgorithm":"sm3"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha256","mgf1HashAlgorithm":"sha1","saltLength":32} true rsa-pss Failed to encode public key Failed to encode private key true true undefined:error:1C80007A:Provider routines::invalid digest sha256:error:1C80007A:Provider routines::invalid digest sha1:error:1C80007A:Provider routines::invalid digest error:1C80007A:Provider routines::invalid digest
+pss {"mgf1HashAlgorithm":"md5"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha1","saltLength":20} true rsa-pss Failed to encode public key Failed to encode private key true true undefined:error:1C80007A:Provider routines::invalid digest sha256:error:1C80007A:Provider routines::invalid digest sha1:error:1C80007A:Provider routines::invalid digest error:1C80007A:Provider routines::invalid digest
+pss {"saltLength":1000} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha1","saltLength":1000} true rsa-pss 301306092a864886f70d01010a3006a204020203e8 true true true undefined:error:1C800070:Provider routines::invalid salt length sha256:error:1C800070:Provider routines::invalid salt length sha1:error:1C800070:Provider routines::invalid salt length error:1C800070:Provider routines::invalid salt length
+pss {"hashAlgorithm":"whirlpool"} | Error undefined error:0308010C:digital envelope routines::unsupported undefined
+pss {"mgf1HashAlgorithm":"md4"} | Error undefined error:0308010C:digital envelope routines::unsupported undefined
+pss {"publicExponent":3,"hashAlgorithm":"sha256"} | {"modulusLength":1024,"publicExponent":"3n","hashAlgorithm":"sha256","mgf1HashAlgorithm":"sha256","saltLength":32} true rsa-pss 304106092a864886f70d01010a3034a00f300d06096086480165030402010500a11c301a06092a864886f70d010108300d06096086480165030402010500a203020120 true true true undefined:true sha256:true sha1:error:1C8000AE:Provider routines::digest not allowed true
+pss {"hash":"sha256"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha256","mgf1HashAlgorithm":"sha256","saltLength":32} true rsa-pss 304106092a864886f70d01010a3034a00f300d06096086480165030402010500a11c301a06092a864886f70d010108300d06096086480165030402010500a203020120 true true true undefined:true sha256:true sha1:error:1C8000AE:Provider routines::digest not allowed true
+pss {"mgf1Hash":"sha512"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha1","mgf1HashAlgorithm":"sha512","saltLength":20} true rsa-pss 302b06092a864886f70d01010a301ea11c301a06092a864886f70d010108300d06096086480165030402030500 true true true undefined:true sha256:error:1C8000AE:Provider routines::digest not allowed sha1:true error:1C8000AE:Provider routines::digest not allowed
+pss {"hash":"sha256","hashAlgorithm":"sha256"} | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha256","mgf1HashAlgorithm":"sha256","saltLength":32} true rsa-pss 304106092a864886f70d01010a3034a00f300d06096086480165030402010500a11c301a06092a864886f70d010108300d06096086480165030402010500a203020120 true true true undefined:true sha256:true sha1:error:1C8000AE:Provider routines::digest not allowed true
+pss {"hashAlgorithm":"nope"} | TypeError ERR_CRYPTO_INVALID_DIGEST Invalid digest: nope undefined
+pss {"mgf1HashAlgorithm":"nope"} | TypeError ERR_CRYPTO_INVALID_DIGEST Invalid MGF1 digest: nope undefined
+pss {"hashAlgorithm":""} | [object Object]
+pss {"hashAlgorithm":5} | TypeError ERR_INVALID_ARG_TYPE The "options.hashAlgorithm" property must be of type string. Received type number (5) undefined
+pss {"mgf1HashAlgorithm":{}} | TypeError ERR_INVALID_ARG_TYPE The "options.mgf1HashAlgorithm" property must be of type string. Received an instance of Object undefined
+pss {"saltLength":-1} | RangeError ERR_OUT_OF_RANGE The value of "options.saltLength" is out of range. It must be >= 0 && <= 2147483647. Received -1 undefined
+pss {"saltLength":1.5} | RangeError ERR_OUT_OF_RANGE The value of "options.saltLength" is out of range. It must be an integer. Received 1.5 undefined
+pss {"saltLength":2147483648} | RangeError ERR_OUT_OF_RANGE The value of "options.saltLength" is out of range. It must be >= 0 && <= 2147483647. Received 2147483648 undefined
+pss {"saltLength":"1"} | TypeError ERR_INVALID_ARG_TYPE The "options.saltLength" property must be of type number. Received type string ('1') undefined
+pss {"hash":"sha256","hashAlgorithm":"sha512"} | TypeError ERR_INVALID_ARG_VALUE The property 'options.hash' is invalid. Received 'sha256' undefined
+pss {"mgf1Hash":"sha1","mgf1HashAlgorithm":"sha256"} | TypeError ERR_INVALID_ARG_VALUE The property 'options.mgf1Hash' is invalid. Received 'sha1' undefined
+pss {"hash":5} | TypeError ERR_INVALID_ARG_TYPE The "options.hash" property must be of type string. Received type number (5) undefined
+pss {"mgf1Hash":"nope"} | TypeError ERR_CRYPTO_INVALID_DIGEST Invalid MGF1 digest: nope undefined
+pss {"modulusLength":511} | Error undefined error:1C8000AB:Provider routines::key size too small undefined
+pss {"publicExponent":0} | Error undefined error:030C0100:digital envelope routines::malloc failure undefined
+pss {"publicExponent":4} | Error undefined error:020000B2:rsa routines::pub exponent out of range undefined
+pss {"modulusLength":"x"} | TypeError ERR_INVALID_ARG_TYPE The "options.modulusLength" property must be of type number. Received type string ('x') undefined
+pss enc spki pem sha256 | string object
+pss enc spki pem md5 | Error undefined Failed to encode public key undefined
+pss enc pkcs8 der sha256 | object object
+pss enc pkcs8 der md5 | Error undefined Failed to encode private key undefined
+pss enc pkcs1 sha256 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+pss enc pkcs1 md5 | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+pss enc jwk sha256 | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+pss enc jwk md5 | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+dsa 1024/undefined | {"modulusLength":1024,"divisorLength":224} 1024 224 true true true true true true
+dsa 1024/160 | {"modulusLength":1024,"divisorLength":160} 1024 160 true true true true true true
+dsa 1024/256 | {"modulusLength":1024,"divisorLength":256} 1024 256 true true true true true true
+dsa 1024/0 | {"modulusLength":1024,"divisorLength":160} 1024 160 true true true true true true
+dsa 1000/undefined | {"modulusLength":1024,"divisorLength":224} 1024 224 true true true true true true
+dsa 961/undefined | {"modulusLength":1024,"divisorLength":224} 1024 224 true true true true true true
+dsa 2048/undefined | {"modulusLength":2048,"divisorLength":224} 2048 224 true true true true true true
+dsa 2048/160 | {"modulusLength":2048,"divisorLength":160} 2048 160 true true true true true true
+dsa 2048/256 | {"modulusLength":2048,"divisorLength":256} 2048 256 true true true true true true
+dsa 2049/160 | {"modulusLength":2049,"divisorLength":160} 2049 160 true true true true true true
+dsa 512/undefined | Error undefined error:05000072:dsa routines::bad ffc parameters undefined
+dsa 513/undefined | Error undefined error:05000072:dsa routines::bad ffc parameters undefined
+dsa 768/undefined | Error undefined error:05000072:dsa routines::bad ffc parameters undefined
+dsa 960/undefined | Error undefined error:05000072:dsa routines::bad ffc parameters undefined
+dsa 511/undefined | Error undefined Key generation job failed undefined
+dsa 0/undefined | Error undefined Key generation job failed undefined
+dsa 1024/128 | Error undefined Key generation job failed undefined
+dsa 1024/1024 | Error undefined Key generation job failed undefined
+dsa 1024/2048 | Error undefined Key generation job failed undefined
+dsa 2048/512 | Error undefined Key generation job failed undefined
+dsa 2048/2048 | Error undefined Key generation job failed undefined
+dsa 2048/128 | Error undefined Key generation job failed undefined
+dsa 1024/-1 | RangeError ERR_OUT_OF_RANGE The value of "options.divisorLength" is out of range. It must be >= 0 && <= 2147483647. Received -1 undefined
+dsa 1024/1.5 | RangeError ERR_OUT_OF_RANGE The value of "options.divisorLength" is out of range. It must be an integer. Received 1.5 undefined
+dsa 1024/x | TypeError ERR_INVALID_ARG_TYPE The "options.divisorLength" property must be of type number. Received type string ('x') undefined
+dsa -1/undefined | RangeError ERR_OUT_OF_RANGE The value of "options.modulusLength" is out of range. It must be >= 0 && <= 4294967295. Received -1 undefined
+dsa 1024/null | {"modulusLength":1024,"divisorLength":224}
+dh modp1 | dh {} 4 3 768 2 767 true true
+dh modp2 | dh {} 4 3 1024 2 1023 true true
+dh modp5 | dh {} 4 3 1536 2 true true true
+dh modp14 | dh {} 4 3 2048 2 true true true
+dh MODP14 | dh {} 4 3 2048 2 true true true
+dh Modp15 | dh {} 4 3 3072 2 true true true
+dh modp18 | dh {} 4 3 8192 2 true true true
+dh prime modp14 g2 | 4 3 2048 2 true true 
+dh prime modp14 g5 | 4 3 2048 5 2047 true 
+dh prime modp14 g0 | 4 3 2048 0 2047 true 
+dh prime modp14 g1 | 4 3 2048 1 2047 true 
+dh prime p%8==3 g2 | 4 3 512 2 511 true x odd 0
+dh prime p%8==7 g2 | 4 3 512 2 511 true 
+dh prime p%8==3 g3 | 4 3 512 3 511 true 
+createDiffieHellman p%8==3 g2 | 511 0
+dh prime even | Error undefined error:0180006C:bignum routines::no inverse ["error:02880003:Diffie-Hellman routines::BN lib"]
+dh prime tiny | Error undefined error:0280007E:Diffie-Hellman routines::modulus too small undefined
+dh prime empty | Error undefined error:0280007E:Diffie-Hellman routines::modulus too small undefined
+dh prime 10001 bits | Error undefined error:02800067:Diffie-Hellman routines::modulus too large undefined
+dh primeLength 512 g2 | 4 3 512 2 511 true true
+dh primeLength 512 g5 | 4 3 512 5 511 true true
+dh primeLength 512 g3 | 4 3 512 3 511 true true
+dh primeLength 512 gundefined | 4 3 512 2 511 true true
+dh {"primeLength":511} | Error undefined error:0280007E:Diffie-Hellman routines::modulus too small undefined
+dh {"primeLength":10001} | Error undefined error:02800067:Diffie-Hellman routines::modulus too large undefined
+dh {"primeLength":512,"generator":1} | Error undefined error:02800065:Diffie-Hellman routines::bad generator ["error:02880003:Diffie-Hellman routines::BN lib"]
+dh {"primeLength":512,"generator":0} | Error undefined error:02800065:Diffie-Hellman routines::bad generator ["error:02880003:Diffie-Hellman routines::BN lib"]
+dh {"primeLength":100,"generator":1} | Error undefined error:0280007E:Diffie-Hellman routines::modulus too small undefined
+dh {} | TypeError ERR_MISSING_OPTION At least one of the group, prime, or primeLength options is required undefined
+dh {"group":"modp5","prime":"<256 bytes>"} | TypeError ERR_INCOMPATIBLE_OPTION_PAIR Option "group" cannot be used in combination with option "prime" undefined
+dh {"group":"modp5","primeLength":512} | TypeError ERR_INCOMPATIBLE_OPTION_PAIR Option "group" cannot be used in combination with option "primeLength" undefined
+dh {"group":"modp5","generator":2} | TypeError ERR_INCOMPATIBLE_OPTION_PAIR Option "group" cannot be used in combination with option "generator" undefined
+dh {"prime":"<256 bytes>","primeLength":512} | TypeError ERR_INCOMPATIBLE_OPTION_PAIR Option "prime" cannot be used in combination with option "primeLength" undefined
+dh {"group":5} | TypeError ERR_INVALID_ARG_TYPE The "options.group" property must be of type string. Received type number (5) undefined
+dh {"group":"ffdhe2048"} | Error ERR_CRYPTO_UNKNOWN_DH_GROUP Unknown DH group undefined
+dh {"group":"nope"} | Error ERR_CRYPTO_UNKNOWN_DH_GROUP Unknown DH group undefined
+dh {"group":null,"primeLength":512,"generator":"x"} | TypeError ERR_INVALID_ARG_TYPE The "options.generator" property must be of type number. Received type string ('x') undefined
+dh {"prime":"x"} | TypeError ERR_INVALID_ARG_TYPE The "options.prime" property must be an instance of Buffer, TypedArray, or DataView. Received type string ('x') undefined
+dh {"primeLength":-1} | RangeError ERR_OUT_OF_RANGE The value of "options.primeLength" is out of range. It must be >= 0 && <= 2147483647. Received -1 undefined
+dh {"primeLength":512,"generator":-1} | RangeError ERR_OUT_OF_RANGE The value of "options.generator" is out of range. It must be >= 0 && <= 2147483647. Received -1 undefined
+dh {"primeLength":1.5} | RangeError ERR_OUT_OF_RANGE The value of "options.primeLength" is out of range. It must be an integer. Received 1.5 undefined
+dh options | TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received undefined undefined
+dsa options | TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (5) undefined
+dsa priv {"type":"pkcs1","format":"pem"} | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+dsa priv {"type":"sec1","format":"pem"} | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding sec1 can only be used for EC keys. undefined
+dsa priv {"format":"jwk"} | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+dsa pub {"type":"pkcs1","format":"pem"} | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+dsa pub {"format":"jwk"} | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+dsa encoded | -----BEGIN ENCRYPTED PRIVATE KEY----- true
+dh priv {"type":"pkcs1","format":"pem"} | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+dh priv {"type":"sec1","format":"pem"} | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding sec1 can only be used for EC keys. undefined
+dh priv {"format":"jwk"} | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+dh pub {"type":"pkcs1","format":"pem"} | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 can only be used for RSA keys. undefined
+dh pub {"format":"jwk"} | Error ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE Unsupported JWK Key Type. undefined
+dh encoded | -----BEGIN ENCRYPTED PRIVATE KEY----- true
+warning DeprecationWarning DEP0154 "options.hash" is deprecated, use "options.hashAlgorithm" instead.
+warning DeprecationWarning DEP0154 "options.mgf1Hash" is deprecated, use "options.mgf1HashAlgorithm" instead.
+warning DeprecationWarning DEP0154 "options.hash" is deprecated, use "options.hashAlgorithm" instead.
+warning DeprecationWarning DEP0154 "options.hash" is deprecated, use "options.hashAlgorithm" instead.
+warning DeprecationWarning DEP0154 "options.mgf1Hash" is deprecated, use "options.mgf1HashAlgorithm" instead.
+warning DeprecationWarning DEP0154 "options.hash" is deprecated, use "options.hashAlgorithm" instead.
+warning DeprecationWarning DEP0154 "options.mgf1Hash" is deprecated, use "options.mgf1HashAlgorithm" instead.
+async rsa e=0 | Error undefined error:030C0100:digital envelope routines::malloc failure undefined
+async rsa e=2 | Error undefined error:020000B2:rsa routines::pub exponent out of range undefined
+async rsa 256 | Error undefined error:1C8000AB:Provider routines::key size too small undefined
+async rsa e=3 | {"modulusLength":512,"publicExponent":"3n"}
+async dsa 512 | Error undefined error:05000072:dsa routines::bad ffc parameters undefined
+async dsa 511 | Error undefined Key generation job failed undefined
+async dsa 1024/160 | {"modulusLength":1024,"divisorLength":160}
+async dh g1 | Error undefined error:02800065:Diffie-Hellman routines::bad generator ["error:02880003:Diffie-Hellman routines::BN lib"]
+async dh tiny | Error undefined error:0280007E:Diffie-Hellman routines::modulus too small undefined
+async dh even | Error undefined error:0180006C:bignum routines::no inverse ["error:02880003:Diffie-Hellman routines::BN lib"]
+async dh modp5 | {}
+async pss md5 spki | Error undefined Failed to encode public key undefined
+async pss whirlpool | Error undefined error:0308010C:digital envelope routines::unsupported undefined
+async pss sha256 | {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha256","mgf1HashAlgorithm":"sha256","saltLength":32}
+async unknown group | Error ERR_CRYPTO_UNKNOWN_DH_GROUP Unknown DH group undefined
+async invalid digest | TypeError ERR_CRYPTO_INVALID_DIGEST Invalid digest: nope undefined
+async invalid mgf1 digest | TypeError ERR_CRYPTO_INVALID_DIGEST Invalid MGF1 digest: x undefined
+subtle e 1 | OperationError 0 The operation failed for an operation-specific reason undefined Error undefined error:020000B2:rsa routines::pub exponent out of range undefined
+subtle e 2 | OperationError 0 The operation failed for an operation-specific reason undefined Error undefined error:020000B2:rsa routines::pub exponent out of range undefined
+subtle e 0 | OperationError 0 The operation failed for an operation-specific reason undefined Error undefined error:030C0100:digital envelope routines::malloc failure undefined
+subtle e 3 | 3 Aw
+subtle e 1,0,1 | 1,0,1 AQAB
+subtle e 0,0,0,0,3 | 0,0,0,0,3 Aw
+subtle e 255,255,255,255 | OperationError 0 The operation failed for an operation-specific reason undefined RangeError ERR_OUT_OF_RANGE The value of "options.publicExponent" is out of range. It must be >= 0 && <= 4294967295. Received -1 undefined
+subtle e 128,0,0,1 | OperationError 0 The operation failed for an operation-specific reason undefined RangeError ERR_OUT_OF_RANGE The value of "options.publicExponent" is out of range. It must be >= 0 && <= 4294967295. Received -2147483647 undefined
+subtle e 1,0,0,0,1 | OperationError 0 The publicExponent must be equivalent to an unsigned 32-bit value undefined undefined
+subtle e 127,255,255,255 | 127,255,255,255 f____w
+subtle ml 256 | OperationError 0 The operation failed for an operation-specific reason undefined Error undefined error:1C8000AB:Provider routines::key size too small undefined
+subtle ml 511 | OperationError 0 The operation failed for an operation-specific reason undefined Error undefined error:1C8000AB:Provider routines::key size too small undefined
+subtle ml 0 | OperationError 0 The operation failed for an operation-specific reason undefined Error undefined error:1C8000AB:Provider routines::key size too small undefined
+subtle sign e=2^24-1 | true 1024 true true 512 512 multiprime true true true true ____

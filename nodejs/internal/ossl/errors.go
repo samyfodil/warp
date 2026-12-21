@@ -137,14 +137,17 @@ var reasons = map[Lib]map[string]uint32{
 		"unsupported encryption": 114, "header too long": 128, "missing dek iv": 129,
 		"unexpected dek iv": 130, "unsupported cipher": 113,
 	},
-	LibBN: {"bits too small": 118, "called with even modulus": 102, "no inverse": 108},
+	LibBN: {"bits too small": 118, "called with even modulus": 102, "no inverse": 108, "no prime candidate": 121},
 	LibDH: {
 		"no private value": 100, "bad generator": 101, "modulus too large": 103, "decode error": 104,
 		"parameter encoding error": 105, "bn error": 106, "bn decode error": 109, "invalid parameter nid": 114,
 		"check pubkey invalid": 122, "check pubkey too large": 123, "check pubkey too small": 124,
 		"modulus too small": 126, "invalid secret": 128, "q too large": 130,
 	},
-	LibDSA: {"decode error": 104, "parameter encoding error": 105, "bn decode error": 108, "bn error": 109, "invalid parameters": 112},
+	LibDSA: {
+		"decode error": 104, "parameter encoding error": 105, "bn decode error": 108, "bn error": 109, "invalid parameters": 112,
+		"bad ffc parameters": 114,
+	},
 	LibEVP: {
 		"not XOF or invalid length": 178,
 		"unsupported cipher":        107, "decode error": 114, "unsupported private key algorithm": 118,
@@ -173,11 +176,11 @@ var reasons = map[Lib]map[string]uint32{
 		"tag not set":             119, "tag not needed": 120, "xts data unit is too large": 148,
 		"xts duplicated keys": 149, "unable to get passphrase": 159, "failed during derivation": 164,
 		"mismatching domain parameters": 203, "invalid input length": 230, "failed to set parameter": 104,
-		"unsupported key size": 153,
+		"unsupported key size": 153, "key size too small": 171,
 	},
 	LibX509:   {"key values mismatch": 116},
 	LibSSL:    {"no cipher match": 185, "unknown certificate type": 247, "wrong ssl version": 266, "no renegotiation": 339},
-	LibRSA:    {"invalid trailer": 139, "invalid pss parameters": 149, "invalid salt length": 150},
+	LibRSA:    {"invalid trailer": 139, "invalid pss parameters": 149, "invalid salt length": 150, "pub exponent out of range": 178},
 	LibCrypto: {},
 }
 

@@ -501,17 +501,10 @@ func (k *keyData) equals(o *keyData) bool {
 
 // ── key generation ───────────────────────────────────────────────────────────────────────────────
 
-func generateKeyPair(rnd io.Reader, typ string, modulusLength, publicExponent int, namedCurve string) (*keyData, error) {
+// generateKeyPair is an EC key on namedCurve, or an EdDSA or ECDH key of typ (keygen.go has the
+// other types).
+func generateKeyPair(rnd io.Reader, typ string, namedCurve string) (*keyData, error) {
 	switch typ {
-	case "rsa":
-		if publicExponent != 65537 {
-			return nil, errors.New("error:1C8000AE:Provider routines::invalid exponent") // Go's rsa uses 65537
-		}
-		p, err := rsa.GenerateKey(rnd, modulusLength)
-		if err != nil {
-			return nil, err
-		}
-		return privateKeyData(p), nil
 	case "ec":
 		curve := curvesByName[namedCurve]
 		if curve == nil {
@@ -700,7 +693,7 @@ func signDigest(rnd io.Reader, k *keyData, sum []byte, o signOpts) ([]byte, erro
 		if len(em)+11 > p.Size() {
 			return nil, errDigestTooBig
 		}
-		return rsa.SignPKCS1v15(rnd, p, 0, em)
+		return pkcs1Sign(p, em)
 	case *ecdsa.PrivateKey:
 		sig, err := ecdsa.SignASN1(rnd, p, sum)
 		if err != nil || !o.p1363 {
@@ -763,7 +756,7 @@ func verifyDigest(k *keyData, sum, sig []byte, o signOpts) (bool, error) {
 			}
 			return x931Verify(p, want, sig), nil
 		}
-		return rsa.VerifyPKCS1v15(p, 0, append(slices.Clip(d.rsa), sum...), sig) == nil, nil
+		return pkcs1Verify(p, append(slices.Clip(d.rsa), sum...), sig), nil
 	case *ecdsa.PublicKey:
 		if o.p1363 {
 			der, err := p1363ToDER(sig, (p.Curve.Params().BitSize+7)/8)
@@ -813,7 +806,6 @@ func p1363ToDER(sig []byte, size int) ([]byte, error) {
 
 var (
 	errDecrypt       = errors.New("error:02000079:rsa routines::oaep decoding error")
-	errPKCS1Decrypt  = errors.New("error:0200009F:rsa routines::pkcs decoding error")
 	errDataTooLarge  = errors.New("error:0200006E:rsa routines::data too large for key size")
 	errNotRSAKey     = errNotSigningKey
 	errPaddingNotRSA = errors.New("error:1C8000A5:Provider routines::illegal or unsupported padding mode")
@@ -832,40 +824,33 @@ func rsaPublicEncrypt(rnd io.Reader, k *keyData, data []byte, padding int, h *di
 	if !ok {
 		return nil, errNotRSAKey
 	}
-	var out []byte
-	var err error
 	switch padding {
 	case rsaPKCS1OAEP:
-		out, err = rsa.EncryptOAEP(oaepHash(h).new(), rnd, pub, data, label)
+		return oaepEncrypt(rnd, pub, oaepHash(h).new, data, label)
 	case rsaPKCS1Padding:
-		out, err = rsa.EncryptPKCS1v15(rnd, pub, data)
+		em, err := pkcs1Pad(rnd, pub.Size(), 2, data)
+		if err != nil {
+			return nil, err
+		}
+		return rawRSA(pub, em, nil)
 	case rsaNoPadding:
 		return noPadding(pub, data, nil)
-	default:
-		return nil, errPaddingNotRSA
 	}
-	if errors.Is(err, rsa.ErrMessageTooLong) {
-		err = errDataTooLarge
-	}
-	return out, err
+	return nil, errPaddingNotRSA
 }
 
-func rsaPrivateDecrypt(rnd io.Reader, k *keyData, data []byte, padding int, h *digest, label []byte) ([]byte, error) {
+// rsaPrivateDecrypt takes no PKCS#1 v1.5 padding: node refuses it (CVE-2023-46809) before it gets
+// here, OpenSSL 3.0 having no implicit rejection.
+func rsaPrivateDecrypt(k *keyData, data []byte, padding int, h *digest, label []byte) ([]byte, error) {
 	priv, ok := k.priv.(*rsa.PrivateKey)
 	if !ok {
 		return nil, errNotRSAKey
 	}
 	switch padding {
 	case rsaPKCS1OAEP:
-		out, err := rsa.DecryptOAEP(oaepHash(h).new(), rnd, priv, data, label)
-		if err != nil {
+		out, ok := oaepDecrypt(priv, oaepHash(h).new, data, label)
+		if !ok {
 			return nil, errDecrypt
-		}
-		return out, nil
-	case rsaPKCS1Padding:
-		out, err := rsa.DecryptPKCS1v15(rnd, priv, data)
-		if err != nil {
-			return nil, errPKCS1Decrypt
 		}
 		return out, nil
 	case rsaNoPadding:
@@ -882,7 +867,7 @@ func rsaPrivateEncrypt(k *keyData, data []byte, padding int) ([]byte, error) {
 	}
 	switch padding {
 	case rsaPKCS1Padding:
-		return rsa.SignPKCS1v15(nil, priv, 0, data)
+		return pkcs1Sign(priv, data)
 	case rsaNoPadding:
 		return noPadding(&priv.PublicKey, data, priv)
 	}

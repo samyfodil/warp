@@ -97,6 +97,14 @@ func TestStreams(t *testing.T) { check(t, "testdata/streams.js") }
 // sha512 with MGF1 over sha256 verifies no more.
 func TestKeyTypes(t *testing.T) { check(t, "testdata/keytypes.js") }
 
+// generateKeyPair's RSA keys of any exponent, and its RSA-PSS, DSA and DH keys, as OpenSSL 3.0
+// generates them: their sizes, how d, g and y derive, their restrictions and every refusal.
+//
+// Ablate: leave MGF1's digest the default when the job names only the key's (node sets it to the
+// key's), and the RSA-PSS keys of sha256 or sha512 show sha1 for MGF1, in their details and their
+// AlgorithmIdentifier.
+func TestKeyGen(t *testing.T) { check(t, "testdata/keygen.js") }
+
 // An X509Certificate, the KeyObjects and a CryptoKey cloned and posted: copies over the same
 // certificate or key.
 func TestClone(t *testing.T) { check(t, "testdata/clone.js") }

@@ -60,6 +60,121 @@ func rawRSA(pub *rsa.PublicKey, data []byte, priv *rsa.PrivateKey) ([]byte, erro
 	return m.Bytes(N), nil
 }
 
+// RSA's paddings are OpenSSL's, over rawRSA: Go's crypto/rsa takes no key whose public exponent
+// passes 2^31-1, and OpenSSL takes any odd one that fits a word.
+
+// pkcs1Pad is RSA_padding_add_PKCS1_type_1 or _2 of data for a key of k bytes: 0x00, the block
+// type, at least eight bytes of 0xff (type 1) or of random nonzero ones (type 2), 0x00 and data.
+func pkcs1Pad(rnd io.Reader, k int, typ byte, data []byte) ([]byte, error) {
+	if len(data) > k-11 {
+		return nil, errDataTooLarge
+	}
+	em := make([]byte, k)
+	em[1] = typ
+	ps := em[2 : k-len(data)-1]
+	if typ == 1 {
+		for i := range ps {
+			ps[i] = 0xff
+		}
+	} else if err := nonZeroRandom(rnd, ps); err != nil {
+		return nil, err
+	}
+	copy(em[k-len(data):], data)
+	return em, nil
+}
+
+func nonZeroRandom(rnd io.Reader, b []byte) error {
+	if _, err := io.ReadFull(rnd, b); err != nil {
+		return err
+	}
+	for i := range b {
+		for b[i] == 0 {
+			if _, err := io.ReadFull(rnd, b[i:i+1]); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// pkcs1Sign is a PKCS#1 v1.5 signature of em: a DigestInfo, or privateEncrypt's data.
+func pkcs1Sign(p *rsa.PrivateKey, em []byte) ([]byte, error) {
+	m, err := pkcs1Pad(nil, p.Size(), 1, em)
+	if err != nil {
+		return nil, err
+	}
+	return rawRSA(&p.PublicKey, m, p)
+}
+
+// pkcs1Verify is whether sig, the key's size, is a PKCS#1 v1.5 signature of em.
+func pkcs1Verify(p *rsa.PublicKey, em, sig []byte) bool {
+	if len(sig) != p.Size() {
+		return false
+	}
+	want, err := pkcs1Pad(nil, p.Size(), 1, em)
+	if err != nil {
+		return false
+	}
+	m, err := rawRSA(p, sig, nil)
+	return err == nil && subtle.ConstantTimeCompare(m, want) == 1
+}
+
+// oaepEncrypt is RSA_padding_add_PKCS1_OAEP_mgf1 of data under label, by h and MGF1 over h.
+func oaepEncrypt(rnd io.Reader, p *rsa.PublicKey, h func() hash.Hash, data, label []byte) ([]byte, error) {
+	d := h()
+	hLen := d.Size()
+	k := p.Size()
+	if len(data) > k-2*hLen-2 {
+		return nil, errDataTooLarge
+	}
+	em := make([]byte, k)
+	seed, db := em[1:1+hLen], em[1+hLen:]
+	d.Write(label)
+	d.Sum(db[:0])
+	db[len(db)-len(data)-1] = 1
+	copy(db[len(db)-len(data):], data)
+	if _, err := io.ReadFull(rnd, seed); err != nil {
+		return nil, err
+	}
+	mgf1XOR(db, h, seed)
+	mgf1XOR(seed, h, db)
+	return rawRSA(p, em, nil)
+}
+
+// oaepDecrypt is the data of an OAEP encryption under label, its encoding checked in constant time
+// (Manger).
+func oaepDecrypt(p *rsa.PrivateKey, h func() hash.Hash, c, label []byte) ([]byte, bool) {
+	d := h()
+	hLen := d.Size()
+	if p.Size() < 2*hLen+2 {
+		return nil, false
+	}
+	em, err := rawRSA(&p.PublicKey, c, p)
+	if err != nil {
+		return nil, false
+	}
+	d.Write(label)
+	lHash := d.Sum(nil)
+	zeroFirst := subtle.ConstantTimeByteEq(em[0], 0)
+	seed, db := em[1:1+hLen], em[1+hLen:]
+	mgf1XOR(seed, h, db)
+	mgf1XOR(db, h, seed)
+	lHashGood := subtle.ConstantTimeCompare(lHash, db[:hLen])
+	looking, index, invalid := 1, 0, 0
+	rest := db[hLen:]
+	for i := range rest {
+		zero := subtle.ConstantTimeByteEq(rest[i], 0)
+		one := subtle.ConstantTimeByteEq(rest[i], 1)
+		index = subtle.ConstantTimeSelect(looking&one, i, index)
+		looking = subtle.ConstantTimeSelect(one, 0, looking)
+		invalid = subtle.ConstantTimeSelect(looking&^zero, 1, invalid)
+	}
+	if zeroFirst&lHashGood&^invalid&^looking != 1 {
+		return nil, false
+	}
+	return rest[index+1:], true
+}
+
 // x931HashID is the hash identifier X9.31 puts after the digest.
 var x931HashID = map[string]byte{"sha1": 0x33, "sha256": 0x34, "sha384": 0x36, "sha512": 0x35}
 
