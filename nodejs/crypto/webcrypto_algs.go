@@ -1017,16 +1017,15 @@ func (w *webCrypto) rsaOaepCipher(encrypt bool, key *cryptoKey, data []byte, alg
 	d := webDigest(key.alg.hash)
 	k := key.key
 	return w.jobBytes(func() ([]byte, error) {
-		var out []byte
-		var err error
 		if encrypt {
-			out, err = rsa.EncryptOAEP(d.new(), w.b.rnd, k.pub.(*rsa.PublicKey), data, label)
+			out, err := oaepEncrypt(w.b.rnd, k.pub.(*rsa.PublicKey), d.new, data, label)
 			if err != nil {
 				return nil, errDataTooLarge
 			}
 			return out, nil
 		}
-		if out, err = rsa.DecryptOAEP(d.new(), w.b.rnd, k.priv.(*rsa.PrivateKey), data, label); err != nil {
+		out, ok := oaepDecrypt(k.priv.(*rsa.PrivateKey), d.new, data, label)
+		if !ok {
 			return nil, errDecrypt
 		}
 		return out, nil

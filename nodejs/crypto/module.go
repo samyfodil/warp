@@ -955,7 +955,7 @@ func (b *binding) install() error {
 		case "publicEncrypt":
 			out, err = rsaPublicEncrypt(b.rnd, k, data, padding, h, label)
 		case "privateDecrypt":
-			out, err = rsaPrivateDecrypt(b.rnd, k, data, padding, h, label)
+			out, err = rsaPrivateDecrypt(k, data, padding, h, label)
 		case "privateEncrypt":
 			out, err = rsaPrivateEncrypt(k, data, padding)
 		case "publicDecrypt":
