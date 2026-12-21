@@ -1,0 +1,6 @@
+env [object Object]
+tag 16 true
+tag 8 true
+tag 12 true
+warning DeprecationWarning DEP0104 Assigning any value other than a string, number, or boolean to a process.env property is deprecated. Please make sure to convert the value to a string before setting process.env with it.
+done

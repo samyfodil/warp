@@ -92,8 +92,6 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	warnedRequireESM := false
-
 	fns := map[string]js.Func{
 		// compileFunctionForCJSLoader(content, filename, isSeaMain, shouldDetectModule).
 		"compileFunctionForCJSLoader": func(call js.FunctionCall) (js.Value, error) {
@@ -118,11 +116,9 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 				}
 				canParseAsESM = true
 				if !detect {
-					if !warnedRequireESM {
-						warnedRequireESM = true
-						if err := emitWarningSync(r, "Failed to load the ES module: "+filename+". Make sure to set \"type\": \"module\" in the nearest package.json file or use the .mjs extension."); err != nil {
-							return js.Value{}, err
-						}
+					// Node never sets its warned_about_require_esm, so every such require warns.
+					if err := ProcessEmitWarningSync(r, "Failed to load the ES module: "+filename+". Make sure to set \"type\": \"module\" in the nearest package.json file or use the .mjs extension."); err != nil {
+						return js.Value{}, err
 					}
 					return js.Value{}, compileFailed(r, cerr, 0, 0, true)
 				}
@@ -450,22 +446,4 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	return o, o.Set("constants", constants)
-}
-
-// emitWarningSync is node's ProcessEmitWarningSync: process.emitWarning(message), now.
-func emitWarningSync(r *js.Runtime, message string) error {
-	proc, err := processObject(r)
-	if err != nil {
-		return err
-	}
-	emit, err := proc.Get("emitWarning")
-	if err != nil || !emit.IsFunction() {
-		return err
-	}
-	m, err := r.ToValue(message)
-	if err != nil {
-		return err
-	}
-	_, err = r.Call(emit, proc, m)
-	return err
 }

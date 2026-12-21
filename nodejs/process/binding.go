@@ -65,8 +65,6 @@ type natives struct {
 	fn  [numNatives]js.Value
 	// hrtime is hrtimeBuffer, the Uint32Array of 3 over 12 bytes hrtime and hrtimeBigInt fill.
 	hrtime js.View
-	// emitWarningSync is what setEmitWarningSync was given: internal/process/warning's.
-	emitWarningSync js.Value
 }
 
 type procKey struct{}
@@ -252,7 +250,7 @@ func (p *proc) natives() (*natives, error) {
 			return js.Value{}, p.loadEnv(path)
 		},
 		nSetEmitWarningSync: func(call js.FunctionCall) (js.Value, error) {
-			n.emitWarningSync = call.Argument(0).Keep()
+			builtin.SetEmitWarningSync(r, call.Argument(0))
 			return js.Value{}, nil
 		},
 	}

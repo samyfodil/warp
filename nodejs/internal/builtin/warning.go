@@ -33,6 +33,33 @@ func ProcessEmitWarning(r *js.Runtime, warning, typ, code string) error {
 	return err
 }
 
+type emitWarningSyncKey struct{}
+
+// SetEmitWarningSync is the process binding's setEmitWarningSync: fn is what
+// ProcessEmitWarningSync calls.
+func SetEmitWarningSync(r *js.Runtime, fn js.Value) { r.SetData(emitWarningSyncKey{}, fn.Keep()) }
+
+// ProcessEmitWarningSync is node's: the function setEmitWarningSync was given, which node's
+// bootstrap makes internal/process/warning's emitWarningSync, called with message.
+func ProcessEmitWarningSync(r *js.Runtime, message string) error {
+	emit, ok := r.Data(emitWarningSyncKey{}).(js.Value)
+	if !ok {
+		w, err := Require(r, "internal/process/warning")
+		if err != nil {
+			return err
+		}
+		if emit, err = w.Get("emitWarningSync"); err != nil {
+			return err
+		}
+	}
+	m, err := r.ToValue(message)
+	if err != nil {
+		return err
+	}
+	_, err = r.Call(emit, js.Value{}, m)
+	return err
+}
+
 type envWarningKey struct{}
 
 // EmitProcessEnvWarning is node's Environment::EmitProcessEnvWarning: true the first time only.
