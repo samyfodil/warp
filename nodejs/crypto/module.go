@@ -1,8 +1,9 @@
 // Package crypto is Node.js's "crypto" core module, on Go's crypto libraries (the standard library,
-// and golang.org/x/crypto for scrypt and ChaCha20-Poly1305): hashes, HMAC, random bytes and numbers,
-// PBKDF2, scrypt and HKDF, timingSafeEqual, AES and ChaCha20-Poly1305 ciphers, key objects, key pair
-// generation, signatures and RSA encryption, and the Web Crypto API (webcrypto*.go), which
-// globalThis.crypto is (Enable).
+// and golang.org/x/crypto for scrypt and ChaCha20-Poly1305) and internal/ossl, OpenSSL 3.0's
+// behavior over them: hashes, HMAC, random bytes and numbers, PBKDF2, scrypt and HKDF,
+// timingSafeEqual, the ciphers of OpenSSL's default and legacy providers (cipherbase.go), key
+// objects, key pair generation, signatures and RSA encryption, and the Web Crypto API
+// (webcrypto*.go), which globalThis.crypto is (Enable).
 //
 // The layering is node's own: the API (api*.go: node's lib/crypto.js and lib/internal/crypto/*.js,
 // argument validation and defaults, encodings, the Hash / Hmac / Cipheriv / KeyObject / Sign
@@ -530,118 +531,6 @@ func (b *binding) install() error {
 			return js.Value{}, a.err
 		}
 		return vm.ToValue(len(x) == len(y) && subtle.ConstantTimeCompare(x, y) == 1)
-	})
-
-	// ── ciphers ──
-	b.fn("cipherNew", func(a *args) (js.Value, error) {
-		// (name, key, iv|null, decrypt, authTagLength) → a handle, or the reason it failed
-		ivArg := a.Argument(2)
-		tagLen := -1
-		if v := a.Argument(4); !v.IsUndefined() {
-			n, err := v.ToInteger()
-			if err != nil {
-				return js.Value{}, err
-			}
-			if n >= 0 {
-				tagLen = int(n)
-			}
-		}
-		key, iv := a.bytes(1), a.bytes(2)
-		if a.err != nil {
-			return js.Value{}, a.err
-		}
-		s, why := newCipherState(a.Argument(0).String(), key, iv, !ivArg.IsNull(), a.Argument(3).ToBoolean(), tagLen)
-		if s == nil {
-			return vm.ToValue(why)
-		}
-		return b.newHandle(s)
-	})
-	b.fn("cipherUpdate", func(a *args) (js.Value, error) {
-		s := handleOf[*cipherState](a, 0)
-		if a.err != nil {
-			return js.Value{}, a.err
-		}
-		if s.done {
-			return js.Value{}, nil
-		}
-		data := a.bytes(1)
-		if a.err != nil {
-			return js.Value{}, a.err
-		}
-		return b.buf(s.update(data))
-	})
-	b.fn("cipherFinal", func(a *args) (js.Value, error) {
-		s := handleOf[*cipherState](a, 0)
-		if a.err != nil {
-			return js.Value{}, a.err
-		}
-		out, why := s.final()
-		if why != "" {
-			return vm.ToValue(why)
-		}
-		return b.buf(out)
-	})
-	b.fn("cipherSetAutoPadding", func(a *args) (js.Value, error) {
-		s := handleOf[*cipherState](a, 0)
-		if a.err != nil {
-			return js.Value{}, a.err
-		}
-		return vm.ToValue(s.setAutoPadding(a.Argument(1).ToBoolean()))
-	})
-	b.fn("cipherSetAAD", func(a *args) (js.Value, error) {
-		s, aad := handleOf[*cipherState](a, 0), a.bytes(1)
-		if a.err != nil {
-			return js.Value{}, a.err
-		}
-		return vm.ToValue(s.setAAD(aad))
-	})
-	b.fn("cipherGetAuthTag", func(a *args) (js.Value, error) {
-		s := handleOf[*cipherState](a, 0)
-		if a.err != nil {
-			return js.Value{}, a.err
-		}
-		tag := s.getAuthTag()
-		if tag == nil {
-			return js.Value{}, nil
-		}
-		return b.buf(tag)
-	})
-	b.fn("cipherSetAuthTag", func(a *args) (js.Value, error) {
-		tag := a.bytes(1)
-		s := handleOf[*cipherState](a, 0)
-		if a.err != nil {
-			return js.Value{}, a.err
-		}
-		ok, badLen := s.setAuthTag(tag)
-		if badLen {
-			return vm.ToValue(-1)
-		}
-		return vm.ToValue(ok)
-	})
-	b.fn("cipherNames", func(*args) (js.Value, error) { return vm.ToValue(cipherNames()) })
-	b.fn("cipherInfo", func(a *args) (js.Value, error) {
-		spec, ok := cipherSpecs[lower(a.Argument(0).String())]
-		if !ok {
-			return js.Value{}, nil
-		}
-		modes := map[cipherMode]string{modeCBC: "cbc", modeECB: "ecb", modeCTR: "ctr", modeCFB: "cfb", modeOFB: "ofb", modeGCM: "gcm", modeChaCha: "stream"}
-		info, err := vm.NewObject()
-		if err != nil {
-			return js.Value{}, err
-		}
-		props := []prop{{"mode", modes[spec.mode]}, {"name", spec.name}, {"nid", spec.nid}}
-		switch spec.mode {
-		case modeCBC, modeECB:
-			props = append(props, prop{"blockSize", 16})
-		case modeChaCha: // OpenSSL reports none for a stream cipher
-		default:
-			props = append(props, prop{"blockSize", 1})
-		}
-		if spec.ivLen > 0 {
-			props = append(props, prop{"ivLength", spec.ivLen})
-		}
-		props = append(props, prop{"keyLength", spec.keyLen})
-		return info, setProps(info, props)
 	})
 
 	// ── keys ──

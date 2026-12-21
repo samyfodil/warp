@@ -1,7 +1,6 @@
 package crypto
 
 import (
-	"bytes"
 	"crypto"
 	"crypto/ecdh"
 	"crypto/ecdsa"
@@ -68,10 +67,12 @@ var curveNames = map[elliptic.Curve]string{
 	elliptic.P521(): "secp521r1",
 }
 
+// curvesByName are the curves by the names node finds them by: EC_curve_nist2nid's, then OBJ_sn2nid's,
+// both as written.
 var curvesByName = map[string]elliptic.Curve{
-	"prime256v1": elliptic.P256(), "p-256": elliptic.P256(), "secp256r1": elliptic.P256(),
-	"secp384r1": elliptic.P384(), "p-384": elliptic.P384(),
-	"secp521r1": elliptic.P521(), "p-521": elliptic.P521(),
+	"prime256v1": elliptic.P256(), "P-256": elliptic.P256(),
+	"secp384r1": elliptic.P384(), "P-384": elliptic.P384(),
+	"secp521r1": elliptic.P521(), "P-521": elliptic.P521(),
 }
 
 var jwkCurveNames = map[elliptic.Curve]string{elliptic.P256(): "P-256", elliptic.P384(): "P-384", elliptic.P521(): "P-521"}
@@ -307,7 +308,7 @@ func jwkImport(m map[string]string, wantPrivate bool) (*keyData, error) {
 		priv.Precompute()
 		return privateKeyData(priv), nil
 	case "EC":
-		curve := curvesByName[lower(m["crv"])]
+		curve := curvesByName[m["crv"]]
 		if curve == nil {
 			return nil, errors.New("unsupported curve")
 		}
@@ -406,8 +407,6 @@ func trimPad(s string) string {
 	return s
 }
 
-func lower(s string) string { return string(bytes.ToLower([]byte(s))) }
-
 func (k *keyData) equals(o *keyData) bool {
 	if k.kind() != o.kind() {
 		return false
@@ -448,7 +447,7 @@ func generateKeyPair(rnd io.Reader, typ string, modulusLength, publicExponent in
 		}
 		return privateKeyData(p), nil
 	case "ec":
-		curve := curvesByName[lower(namedCurve)]
+		curve := curvesByName[namedCurve]
 		if curve == nil {
 			return nil, errors.New("Invalid EC curve name")
 		}
