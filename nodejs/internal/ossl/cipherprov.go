@@ -25,6 +25,7 @@ type generic struct {
 
 func (g *generic) keyLength() int { return g.keyLen }
 func (g *generic) ivLength() int  { return g.ivLen }
+func (g *generic) base() *generic { return g }
 
 // initIV is ossl_cipher_generic_initiv.
 func (g *generic) initIV(x *CipherCtx, iv []byte) bool {
@@ -95,6 +96,17 @@ func (g *generic) setRC2Params(x *CipherCtx, der []byte) bool {
 
 // rc2MagicBits are the effective key bits of RC2-CBC-Parameter's versions.
 var rc2MagicBits = map[int64]int{0x3a: 128, 0x78: 64, 0xa0: 40}
+
+// rc2Magic is rc2_keybits_to_magic: the RC2-CBC-Parameter version for bits.
+func rc2Magic(x *CipherCtx, bits int) (int64, bool) {
+	for m, b := range rc2MagicBits {
+		if b == bits {
+			return m, true
+		}
+	}
+	x.Q.Raise(Raised{LibProv, "unsupported key size"})
+	return 0, false
+}
 
 // intOctetString is ASN1_TYPE_get_int_octetstring: the INTEGER and the OCTET STRING, up to max
 // bytes of it, of the SEQUENCE t holds, and the OCTET STRING's length; -1 with ASN1's "data is

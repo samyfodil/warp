@@ -7,6 +7,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 )
 
 // ── KeyObject (lib/internal/crypto/keys.js) ─────────────────────────────────────────────────────
@@ -272,10 +273,7 @@ func (a *api) exportAsymmetric(public bool) js.Func {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if !public && !enc.cipher.IsNullish() {
-			return js.Value{}, a.unsupported("encrypted private keys")
-		}
-		return a.call("keyExport", h, enc.format, enc.typ)
+		return a.call("keyExport", h, enc.format, enc.typ, enc.cipher, enc.passphrase)
 	}
 }
 
@@ -963,9 +961,6 @@ func (a *api) keygenEncoding(keyType, options js.Value) (keygenEnc, error) {
 		if ke.priv, err = a.parseKeyEncoding(privEnc, keyType, a.val(false), "privateKeyEncoding"); err != nil {
 			return ke, err
 		}
-		if !ke.priv.cipher.IsNullish() {
-			return ke, a.unsupported("encrypted private keys")
-		}
 		ke.hasPriv = true
 	}
 	return ke, nil
@@ -1095,8 +1090,20 @@ func (a *api) options(kv ...any) (js.Value, error) {
 	return o, nil
 }
 
+// keygenCipher is the check of the private key encoding's cipher the job makes when it is
+// created (GetPrivateKeyEncodingFromJs), before the key exists to encode.
+func (a *api) keygenCipher(enc keygenEnc) error {
+	if c := enc.priv.cipher; c.IsString() && ossl.CipherByName(c.String(), a.b.q.Legacy) == nil {
+		return a.coded("Error", "ERR_CRYPTO_UNKNOWN_CIPHER", "Unknown cipher")
+	}
+	return nil
+}
+
 func (a *api) generateKeyPairSync(c js.FunctionCall) (js.Value, error) {
 	enc, args, err := a.keygenParams(c.Argument(0), c.Argument(1))
+	if err == nil {
+		err = a.keygenCipher(enc)
+	}
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1120,6 +1127,9 @@ func (a *api) generateKeyPair(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	enc, args, err := a.keygenParams(typ, options)
+	if err == nil {
+		err = a.keygenCipher(enc)
+	}
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1129,7 +1139,11 @@ func (a *api) generateKeyPair(c js.FunctionCall) (js.Value, error) {
 		if e := dc.Argument(0); e.ToBoolean() {
 			return js.Value{}, callFn(cb, js.Value{}, e)
 		}
+		// The job encodes the keys when it is done, and what that throws is the callback's error.
 		pub, priv, err := a.keygenResult(enc, dc.Argument(1))
+		if ex, ok := isException(err); ok {
+			return js.Value{}, callFn(cb, js.Value{}, ex.Value())
+		}
 		if err != nil {
 			return js.Value{}, err
 		}

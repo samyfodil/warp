@@ -33,6 +33,7 @@ type provider interface {
 	tag(x *CipherCtx, n int) ([]byte, bool)
 	keyLength() int
 	ivLength() int
+	base() *generic
 }
 
 // param is the one parameter a set_ctx_params call of node's carries.

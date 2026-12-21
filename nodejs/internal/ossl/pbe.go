@@ -127,19 +127,8 @@ var pbes = map[string]pbe{
 // pass is no password, which PKCS#12's key derivation tells apart from an empty one.
 func Decrypt(alg *Value, pass, data []byte, legacy bool) ([]byte, error) {
 	var q Queue
-	x := &CipherCtx{Q: &q, Legacy: legacy}
-	if pbeInit(x, alg, pass) {
-		out := make([]byte, x.OutSize(len(data)))
-		n, ok := x.Update(out, data)
-		if !ok {
-			q.Raise(Raised{LibPKCS12, "EVP lib"})
-			return nil, errorOf(q.Take())
-		}
-		m, ok := x.Final(out[n:])
-		if ok {
-			return out[:n+m], nil
-		}
-		q.Raise(Raised{LibPKCS12, "pkcs12 cipherfinal error"})
+	if out, ok := pbeCrypt(&CipherCtx{Q: &q, Legacy: legacy}, alg, pass, data, false); ok {
+		return out, nil
 	}
 	if err := errorOf(q.Take()); err != nil {
 		return nil, err
@@ -147,13 +136,33 @@ func Decrypt(alg *Value, pass, data []byte, legacy bool) ([]byte, error) {
 	return nil, &Error{}
 }
 
-// pbeInit is EVP_PBE_CipherInit_ex for decryption: x initialized with the cipher, key and IV alg
-// derives from pass.
-func pbeInit(x *CipherCtx, alg *Value, pass []byte) bool {
+// pbeCrypt is PKCS12_pbe_crypt_ex: data encrypted (enc) or decrypted with x initialized by alg
+// and pass.
+func pbeCrypt(x *CipherCtx, alg *Value, pass, data []byte, enc bool) ([]byte, bool) {
+	if !pbeInit(x, alg, pass, enc) {
+		return nil, false
+	}
+	out := make([]byte, x.OutSize(len(data)))
+	n, ok := x.Update(out, data)
+	if !ok {
+		x.Q.Raise(Raised{LibPKCS12, "EVP lib"})
+		return nil, false
+	}
+	m, ok := x.Final(out[n:])
+	if !ok {
+		x.Q.Raise(Raised{LibPKCS12, "pkcs12 cipherfinal error"})
+		return nil, false
+	}
+	return out[:n+m], true
+}
+
+// pbeInit is EVP_PBE_CipherInit_ex: x initialized to encrypt (enc) or decrypt with the cipher, key
+// and IV alg derives from pass.
+func pbeInit(x *CipherCtx, alg *Value, pass []byte, enc bool) bool {
 	algo, param := string(alg.Fields[0].Bytes), alg.Fields[1]
 	switch algo {
 	case oidPBES2:
-		return pbes2(x, param, pass)
+		return pbes2(x, param, pass, enc)
 	case oidPBKDF2:
 		// PBKDF2's keygen, as the algorithm itself, has no cipher to make a key for.
 		x.Q.Raise(Raised{LibEVP, "no cipher set"})
@@ -171,14 +180,14 @@ func pbeInit(x *CipherCtx, alg *Value, pass []byte) bool {
 	}
 	c := ciphers().byNID[p.cipher]
 	if p.pkcs12 {
-		return pkcs12KeyIV(x, c, param, pass)
+		return pkcs12KeyIV(x, c, param, pass, enc)
 	}
-	return pbes1(x, c, p.md, param, pass)
+	return pbes1(x, c, p.md, param, pass, enc)
 }
 
 // pkcs12KeyIV is PKCS12_PBE_keyivgen_ex: x initialized with c, and the key and IV PKCS#12's key
 // derivation with SHA-1 makes of the password.
-func pkcs12KeyIV(x *CipherCtx, c *Cipher, param *Value, pass []byte) bool {
+func pkcs12KeyIV(x *CipherCtx, c *Cipher, param *Value, pass []byte, enc bool) bool {
 	p, err := unpackSequence(param, pbeParamItem)
 	if err != nil {
 		x.Q.raise(raise(err, LibPKCS12, "decode error"))
@@ -199,12 +208,12 @@ func pkcs12KeyIV(x *CipherCtx, c *Cipher, param *Value, pass []byte) bool {
 	if c.IV > 0 {
 		iv = pkcs12KDF(sha1.New, uni, salt, 2, int(iter), c.IV)
 	}
-	return x.Init(c, false, key, iv)
+	return x.Init(c, enc, key, iv)
 }
 
 // pbes1 is PKCS5_PBE_keyivgen_ex: x initialized with c, and the key and IV PBKDF1 with md makes of
 // the password. PBKDF1 is the legacy provider's only.
-func pbes1(x *CipherCtx, c *Cipher, md func() hash.Hash, param *Value, pass []byte) bool {
+func pbes1(x *CipherCtx, c *Cipher, md func() hash.Hash, param *Value, pass []byte, enc bool) bool {
 	if param == nil || param.Tag != tagSequence {
 		x.Q.Raise(Raised{LibEVP, "decode error"})
 		return false
@@ -232,12 +241,12 @@ func pbes1(x *CipherCtx, c *Cipher, md func() hash.Hash, param *Value, pass []by
 		h.Write(t)
 		t = h.Sum(t[:0])
 	}
-	return x.Init(c, false, t[:c.Key], t[16-c.IV:16])
+	return x.Init(c, enc, t[:c.Key], t[16-c.IV:16])
 }
 
 // pbes2 is PKCS5_v2_PBE_keyivgen_ex: x initialized with PBES2's cipher, the parameters its
 // AlgorithmIdentifier gives it, and the key its KDF makes of the password.
-func pbes2(x *CipherCtx, param *Value, pass []byte) bool {
+func pbes2(x *CipherCtx, param *Value, pass []byte, encrypt bool) bool {
 	p, err := unpackSequence(param, pbe2ParamItem)
 	if err != nil {
 		x.Q.raise(raise(err, LibEVP, "decode error"))
@@ -255,7 +264,7 @@ func pbes2(x *CipherCtx, param *Value, pass []byte) bool {
 		x.Q.Raise(Raised{LibEVP, "unsupported"}, Raised{LibEVP, "unsupported cipher"})
 		return false
 	}
-	if !x.Init(c, false, nil, nil) {
+	if !x.Init(c, encrypt, nil, nil) {
 		return false
 	}
 	if !x.ASN1ToParam(enc.Fields[1]) {
@@ -272,7 +281,7 @@ func pbes2(x *CipherCtx, param *Value, pass []byte) bool {
 		x.Q.raise(err)
 		return false
 	}
-	return x.Init(nil, false, key, nil)
+	return x.Init(nil, encrypt, key, nil)
 }
 
 // pbkdf2Key is PKCS5_v2_PBKDF2_keyivgen_ex's key.

@@ -19,6 +19,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/rsa"
 	"crypto/subtle"
+	"encoding/pem"
 	"errors"
 	"io"
 	"math/big"
@@ -228,6 +229,43 @@ func (b *binding) throw(err error) error {
 	}
 	return nerrors.Throw(b.errorFrom(left, err))
 }
+
+// exportEncrypted is WritePrivateKey of k as format and typ, encrypted with c under pass. It runs
+// under MarkPopErrorOnReturn: a failure throws the oldest error queued, with the errors queued
+// before the call, and its own errors go.
+func (b *binding) exportEncrypted(k *keyData, format, typ string, c *ossl.Cipher, pass []byte) ([]byte, error) {
+	der, err := exportKey(k, "der", typ)
+	if err != nil {
+		return nil, b.throw(err)
+	}
+	q := &b.q.Queue
+	q.SetMark()
+	var out []byte
+	var ok bool
+	if typ == "pkcs8" {
+		out, ok = ossl.EncryptPKCS8(q, b.rnd, c, pass, der)
+		if ok && format == "pem" {
+			out = pem.EncodeToMemory(&pem.Block{Type: "ENCRYPTED PRIVATE KEY", Bytes: out})
+		}
+	} else {
+		out, ok = ossl.EncryptPEM(q, b.rnd, pemTypes[typ], c, pass, der)
+	}
+	first, queued := q.Peek()
+	q.PopToMark()
+	switch {
+	case ok:
+		return out, nil
+	case !queued:
+		return nil, nerrors.Throw(b.r.NewError("Error", "Failed to encode private key"))
+	}
+	if left := b.q.take(); len(left) > 0 {
+		return nil, nerrors.Throw(cryptoError(b.r, left, true))
+	}
+	return nil, nerrors.Throw(cryptoError(b.r, []string{first.String()}, false))
+}
+
+// pemTypes are the PEM types of the private key encodings PEM_ASN1_write_bio writes.
+var pemTypes = map[string]string{"pkcs1": "RSA PRIVATE KEY", "sec1": "EC PRIVATE KEY"}
 
 // parsedKey is the key KeyObjectData's GetPrivateKeyFromJs (wantPrivate) or
 // GetPublicOrPrivateKeyFromJs parses from data with the passphrase pass (nil for none), the public
@@ -641,13 +679,31 @@ func (b *binding) install() error {
 		return b.buf(append([]byte(nil), k.secret...))
 	})
 	b.fn("keyExport", func(a *args) (js.Value, error) {
-		// (handle, format pem|der, type) → a PEM string or a DER Buffer
-		format := a.Argument(1).String()
+		// (handle, format pem|der, type[, cipher, passphrase]) → a PEM string or a DER Buffer
+		format, typ := a.Argument(1).String(), a.Argument(2).String()
 		k := handleOf[*keyData](a, 0)
+		var c *ossl.Cipher
+		var pass []byte
+		if name := a.Argument(3); name.IsString() {
+			if c = ossl.CipherByName(name.String(), b.q.Legacy); c == nil {
+				return js.Value{}, nerrors.Coded(b.r, "Error", "ERR_CRYPTO_UNKNOWN_CIPHER", "Unknown cipher")
+			}
+			pass = a.bytes(4)
+		}
 		if a.err != nil {
 			return js.Value{}, a.err
 		}
-		out, err := exportKey(k, format, a.Argument(2).String())
+		if c != nil {
+			out, err := b.exportEncrypted(k, format, typ, c, pass)
+			switch {
+			case err != nil:
+				return js.Value{}, err
+			case format == "der":
+				return b.buf(out)
+			}
+			return vm.ToValue(string(out))
+		}
+		out, err := exportKey(k, format, typ)
 		if err != nil {
 			return js.Value{}, b.throw(err)
 		}

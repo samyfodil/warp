@@ -1,0 +1,322 @@
+pkcs8 aes-128-cbc | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.2 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 aes-128-cbc | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 aes-128-cbc-hmac-sha1 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 aes-128-cbc-hmac-sha1 | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed undefined
+pkcs8 aes-128-cbc-hmac-sha256 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 aes-128-cbc-hmac-sha256 | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed undefined
+pkcs8 aes-128-ccm | Error ERR_OSSL_EVP_UNSUPPORTED_CIPHER error:0300006B:digital envelope routines::unsupported cipher undefined
+sec1 aes-128-ccm | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: id-aes128-CCM,<12>} (121) | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:04800065:PEM routines::bad decrypt","error:1C800066:Provider routines::cipher operation failed"]
+pkcs8 aes-128-cfb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.4 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aes-128-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-CFB,<16>} (121) | ok ec c0b3120d
+pkcs8 aes-128-cfb1 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.4 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aes-128-cfb1 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-CFB1,<16>} (121) | ok ec c0b3120d
+pkcs8 aes-128-cfb8 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.4 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aes-128-cfb8 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-CFB8,<16>} (121) | ok ec c0b3120d
+pkcs8 aes-128-ctr | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 aes-128-ctr | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-CTR,<16>} (121) | ok ec c0b3120d
+pkcs8 aes-128-ecb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.1 4(0)]]] 4(144)] | ok ec c0b3120d
+sec1 aes-128-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 aes-128-gcm | Error ERR_OSSL_EVP_CIPHER_PARAMETER_ERROR error:0300007A:digital envelope routines::cipher parameter error undefined
+sec1 aes-128-gcm | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: id-aes128-GCM,<12>} (121) | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+pkcs8 aes-128-ocb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 aes-128-ocb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-OCB,<12>} (121) | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+pkcs8 aes-128-ofb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.3 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aes-128-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-OFB,<16>} (121) | ok ec c0b3120d
+pkcs8 aes-128-xts | Error ERR_OSSL_EVP_UNSUPPORTED_CIPHER error:0300006B:digital envelope routines::unsupported cipher undefined
+sec1 aes-128-xts | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-XTS,<16>} (121) | ok ec c0b3120d
+pkcs8 aes-192-cbc | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.22 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 aes-192-cbc | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-192-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 aes-192-ccm | Error ERR_OSSL_EVP_UNSUPPORTED_CIPHER error:0300006B:digital envelope routines::unsupported cipher undefined
+sec1 aes-192-ccm | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: id-aes192-CCM,<12>} (121) | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:04800065:PEM routines::bad decrypt","error:1C800066:Provider routines::cipher operation failed"]
+pkcs8 aes-192-cfb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.24 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aes-192-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-192-CFB,<16>} (121) | ok ec c0b3120d
+pkcs8 aes-192-cfb1 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.24 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aes-192-cfb1 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-192-CFB1,<16>} (121) | ok ec c0b3120d
+pkcs8 aes-192-cfb8 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.24 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aes-192-cfb8 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-192-CFB8,<16>} (121) | ok ec c0b3120d
+pkcs8 aes-192-ctr | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 aes-192-ctr | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-192-CTR,<16>} (121) | ok ec c0b3120d
+pkcs8 aes-192-ecb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.21 4(0)]]] 4(144)] | ok ec c0b3120d
+sec1 aes-192-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 aes-192-gcm | Error ERR_OSSL_EVP_CIPHER_PARAMETER_ERROR error:0300007A:digital envelope routines::cipher parameter error undefined
+sec1 aes-192-gcm | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: id-aes192-GCM,<12>} (121) | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+pkcs8 aes-192-ocb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 aes-192-ocb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-192-OCB,<12>} (121) | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+pkcs8 aes-192-ofb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.23 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aes-192-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-192-OFB,<16>} (121) | ok ec c0b3120d
+pkcs8 aes-256-cbc | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.42 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 aes-256-cbc | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-256-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 aes-256-cbc-hmac-sha1 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 aes-256-cbc-hmac-sha1 | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed undefined
+pkcs8 aes-256-cbc-hmac-sha256 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 aes-256-cbc-hmac-sha256 | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed undefined
+pkcs8 aes-256-ccm | Error ERR_OSSL_EVP_UNSUPPORTED_CIPHER error:0300006B:digital envelope routines::unsupported cipher undefined
+sec1 aes-256-ccm | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: id-aes256-CCM,<12>} (121) | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:04800065:PEM routines::bad decrypt","error:1C800066:Provider routines::cipher operation failed"]
+pkcs8 aes-256-cfb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.44 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aes-256-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-256-CFB,<16>} (121) | ok ec c0b3120d
+pkcs8 aes-256-cfb1 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.44 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aes-256-cfb1 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-256-CFB1,<16>} (121) | ok ec c0b3120d
+pkcs8 aes-256-cfb8 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.44 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aes-256-cfb8 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-256-CFB8,<16>} (121) | ok ec c0b3120d
+pkcs8 aes-256-ctr | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 aes-256-ctr | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-256-CTR,<16>} (121) | ok ec c0b3120d
+pkcs8 aes-256-ecb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.41 4(0)]]] 4(144)] | ok ec c0b3120d
+sec1 aes-256-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 aes-256-gcm | Error ERR_OSSL_EVP_CIPHER_PARAMETER_ERROR error:0300007A:digital envelope routines::cipher parameter error undefined
+sec1 aes-256-gcm | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: id-aes256-GCM,<12>} (121) | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+pkcs8 aes-256-ocb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 aes-256-ocb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-256-OCB,<12>} (121) | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+pkcs8 aes-256-ofb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.43 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aes-256-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-256-OFB,<16>} (121) | ok ec c0b3120d
+pkcs8 aes-256-xts | Error ERR_OSSL_EVP_UNSUPPORTED_CIPHER error:0300006B:digital envelope routines::unsupported cipher undefined
+sec1 aes-256-xts | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-256-XTS,<16>} (121) | ok ec c0b3120d
+sec1 aes128-wrap | Error ERR_OSSL_INVALID_INPUT_LENGTH error:1C8000E6:Provider routines::invalid input length undefined
+sec1 aes192-wrap | Error ERR_OSSL_INVALID_INPUT_LENGTH error:1C8000E6:Provider routines::invalid input length undefined
+sec1 aes256-wrap | Error ERR_OSSL_INVALID_INPUT_LENGTH error:1C8000E6:Provider routines::invalid input length undefined
+pkcs8 aria-128-cbc | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200046.1.1.2 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 aria-128-cbc | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-128-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 aria-128-ccm | Error ERR_OSSL_EVP_UNSUPPORTED_CIPHER error:0300006B:digital envelope routines::unsupported cipher undefined
+sec1 aria-128-ccm | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-128-CCM,<12>} (121) | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:04800065:PEM routines::bad decrypt","error:1C800066:Provider routines::cipher operation failed"]
+pkcs8 aria-128-cfb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200046.1.1.3 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aria-128-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-128-CFB,<16>} (121) | ok ec c0b3120d
+pkcs8 aria-128-cfb1 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 aria-128-cfb1 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-128-CFB1,<16>} (121) | ok ec c0b3120d
+pkcs8 aria-128-cfb8 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 aria-128-cfb8 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-128-CFB8,<16>} (121) | ok ec c0b3120d
+pkcs8 aria-128-ctr | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200046.1.1.5 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aria-128-ctr | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-128-CTR,<16>} (121) | ok ec c0b3120d
+pkcs8 aria-128-ecb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200046.1.1.1 4(0)]]] 4(144)] | ok ec c0b3120d
+sec1 aria-128-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 aria-128-gcm | Error ERR_OSSL_EVP_CIPHER_PARAMETER_ERROR error:0300007A:digital envelope routines::cipher parameter error undefined
+sec1 aria-128-gcm | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-128-GCM,<12>} (121) | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+pkcs8 aria-128-ofb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200046.1.1.4 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aria-128-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-128-OFB,<16>} (121) | ok ec c0b3120d
+pkcs8 aria-192-cbc | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200046.1.1.7 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 aria-192-cbc | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-192-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 aria-192-ccm | Error ERR_OSSL_EVP_UNSUPPORTED_CIPHER error:0300006B:digital envelope routines::unsupported cipher undefined
+sec1 aria-192-ccm | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-192-CCM,<12>} (121) | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:04800065:PEM routines::bad decrypt","error:1C800066:Provider routines::cipher operation failed"]
+pkcs8 aria-192-cfb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200046.1.1.8 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aria-192-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-192-CFB,<16>} (121) | ok ec c0b3120d
+pkcs8 aria-192-cfb1 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 aria-192-cfb1 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-192-CFB1,<16>} (121) | ok ec c0b3120d
+pkcs8 aria-192-cfb8 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 aria-192-cfb8 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-192-CFB8,<16>} (121) | ok ec c0b3120d
+pkcs8 aria-192-ctr | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200046.1.1.10 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aria-192-ctr | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-192-CTR,<16>} (121) | ok ec c0b3120d
+pkcs8 aria-192-ecb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200046.1.1.6 4(0)]]] 4(144)] | ok ec c0b3120d
+sec1 aria-192-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 aria-192-gcm | Error ERR_OSSL_EVP_CIPHER_PARAMETER_ERROR error:0300007A:digital envelope routines::cipher parameter error undefined
+sec1 aria-192-gcm | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-192-GCM,<12>} (121) | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+pkcs8 aria-192-ofb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200046.1.1.9 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aria-192-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-192-OFB,<16>} (121) | ok ec c0b3120d
+pkcs8 aria-256-cbc | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200046.1.1.12 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 aria-256-cbc | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-256-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 aria-256-ccm | Error ERR_OSSL_EVP_UNSUPPORTED_CIPHER error:0300006B:digital envelope routines::unsupported cipher undefined
+sec1 aria-256-ccm | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-256-CCM,<12>} (121) | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:04800065:PEM routines::bad decrypt","error:1C800066:Provider routines::cipher operation failed"]
+pkcs8 aria-256-cfb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200046.1.1.13 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aria-256-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-256-CFB,<16>} (121) | ok ec c0b3120d
+pkcs8 aria-256-cfb1 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 aria-256-cfb1 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-256-CFB1,<16>} (121) | ok ec c0b3120d
+pkcs8 aria-256-cfb8 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 aria-256-cfb8 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-256-CFB8,<16>} (121) | ok ec c0b3120d
+pkcs8 aria-256-ctr | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200046.1.1.15 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aria-256-ctr | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-256-CTR,<16>} (121) | ok ec c0b3120d
+pkcs8 aria-256-ecb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200046.1.1.11 4(0)]]] 4(144)] | ok ec c0b3120d
+sec1 aria-256-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 aria-256-gcm | Error ERR_OSSL_EVP_CIPHER_PARAMETER_ERROR error:0300007A:digital envelope routines::cipher parameter error undefined
+sec1 aria-256-gcm | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-256-GCM,<12>} (121) | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+pkcs8 aria-256-ofb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200046.1.1.14 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 aria-256-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ARIA-256-OFB,<16>} (121) | ok ec c0b3120d
+pkcs8 bf | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.3.6.1.4.1.3029.1.2 4(8)]]] 4(144)] | ok ec c0b3120d
+sec1 bf | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: BF-CBC,<8>} (128) | ok ec c0b3120d
+pkcs8 bf-cfb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 bf-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: BF-CFB,<8>} (121) | ok ec c0b3120d
+pkcs8 bf-ecb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 bf-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 bf-ofb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 bf-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: BF-OFB,<8>} (121) | ok ec c0b3120d
+pkcs8 camellia-128-cbc | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.392.200011.61.1.1.1.2 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 camellia-128-cbc | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-128-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 camellia-128-cfb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[0.3.4401.5.3.1.9.4 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 camellia-128-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-128-CFB,<16>} (121) | ok ec c0b3120d
+pkcs8 camellia-128-cfb1 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 camellia-128-cfb1 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-128-CFB1,<16>} (121) | ok ec c0b3120d
+pkcs8 camellia-128-cfb8 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 camellia-128-cfb8 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-128-CFB8,<16>} (121) | ok ec c0b3120d
+pkcs8 camellia-128-ctr | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[0.3.4401.5.3.1.9.9 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 camellia-128-ctr | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-128-CTR,<16>} (121) | ok ec c0b3120d
+pkcs8 camellia-128-ecb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[0.3.4401.5.3.1.9.1 4(0)]]] 4(144)] | ok ec c0b3120d
+sec1 camellia-128-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 camellia-128-ofb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[0.3.4401.5.3.1.9.3 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 camellia-128-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-128-OFB,<16>} (121) | ok ec c0b3120d
+pkcs8 camellia-192-cbc | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.392.200011.61.1.1.1.3 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 camellia-192-cbc | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-192-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 camellia-192-cfb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[0.3.4401.5.3.1.9.24 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 camellia-192-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-192-CFB,<16>} (121) | ok ec c0b3120d
+pkcs8 camellia-192-cfb1 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 camellia-192-cfb1 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-192-CFB1,<16>} (121) | ok ec c0b3120d
+pkcs8 camellia-192-cfb8 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 camellia-192-cfb8 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-192-CFB8,<16>} (121) | ok ec c0b3120d
+pkcs8 camellia-192-ctr | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[0.3.4401.5.3.1.9.29 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 camellia-192-ctr | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-192-CTR,<16>} (121) | ok ec c0b3120d
+pkcs8 camellia-192-ecb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[0.3.4401.5.3.1.9.21 4(0)]]] 4(144)] | ok ec c0b3120d
+sec1 camellia-192-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 camellia-192-ofb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[0.3.4401.5.3.1.9.23 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 camellia-192-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-192-OFB,<16>} (121) | ok ec c0b3120d
+pkcs8 camellia-256-cbc | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.392.200011.61.1.1.1.4 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 camellia-256-cbc | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-256-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 camellia-256-cfb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[0.3.4401.5.3.1.9.44 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 camellia-256-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-256-CFB,<16>} (121) | ok ec c0b3120d
+pkcs8 camellia-256-cfb1 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 camellia-256-cfb1 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-256-CFB1,<16>} (121) | ok ec c0b3120d
+pkcs8 camellia-256-cfb8 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 camellia-256-cfb8 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-256-CFB8,<16>} (121) | ok ec c0b3120d
+pkcs8 camellia-256-ctr | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[0.3.4401.5.3.1.9.49 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 camellia-256-ctr | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-256-CTR,<16>} (121) | ok ec c0b3120d
+pkcs8 camellia-256-ecb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[0.3.4401.5.3.1.9.41 4(0)]]] 4(144)] | ok ec c0b3120d
+sec1 camellia-256-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 camellia-256-ofb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[0.3.4401.5.3.1.9.43 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 camellia-256-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAMELLIA-256-OFB,<16>} (121) | ok ec c0b3120d
+pkcs8 cast | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.840.113533.7.66.10 4(8)]]] 4(144)] | ok ec c0b3120d
+sec1 cast | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAST5-CBC,<8>} (128) | ok ec c0b3120d
+pkcs8 cast5-cfb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 cast5-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAST5-CFB,<8>} (121) | ok ec c0b3120d
+pkcs8 cast5-ecb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 cast5-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 cast5-ofb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 cast5-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: CAST5-OFB,<8>} (121) | ok ec c0b3120d
+pkcs8 chacha20 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 chacha20 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ChaCha20,<16>} (121) | ok ec c0b3120d
+pkcs8 chacha20-poly1305 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 chacha20-poly1305 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: ChaCha20-Poly1305,<12>} (121) | ok ec c0b3120d
+pkcs8 des | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.3.14.3.2.7 4(8)]]] 4(144)] | ok ec c0b3120d
+sec1 des | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: DES-CBC,<8>} (128) | ok ec c0b3120d
+pkcs8 des-cfb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.3.14.3.2.9 4(8)]]] 4(138)] | ok ec c0b3120d
+sec1 des-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: DES-CFB,<8>} (121) | ok ec c0b3120d
+pkcs8 des-cfb1 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.3.14.3.2.9 4(8)]]] 4(138)] | ok ec c0b3120d
+sec1 des-cfb1 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: DES-CFB1,<8>} (121) | ok ec c0b3120d
+pkcs8 des-cfb8 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.3.14.3.2.9 4(8)]]] 4(138)] | ok ec c0b3120d
+sec1 des-cfb8 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: DES-CFB8,<8>} (121) | ok ec c0b3120d
+pkcs8 des-ecb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.3.14.3.2.6 4(0)]]] 4(144)] | ok ec c0b3120d
+sec1 des-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 des-ede | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.3.14.3.2.17 4(0)]]] 4(144)] | ok ec c0b3120d
+sec1 des-ede | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 des-ede-cbc | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 des-ede-cbc | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: DES-EDE-CBC,<8>} (128) | ok ec c0b3120d
+pkcs8 des-ede-cfb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 des-ede-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: DES-EDE-CFB,<8>} (121) | ok ec c0b3120d
+pkcs8 des-ede-ofb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 des-ede-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: DES-EDE-OFB,<8>} (121) | ok ec c0b3120d
+pkcs8 des-ede3 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 des-ede3 | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 des-ede3-cbc | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.840.113549.3.7 4(8)]]] 4(144)] | ok ec c0b3120d
+sec1 des-ede3-cbc | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: DES-EDE3-CBC,<8>} (128) | ok ec c0b3120d
+pkcs8 des-ede3-cfb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.3.14.3.2.9 4(8)]]] 4(138)] | ok ec c0b3120d
+sec1 des-ede3-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: DES-EDE3-CFB,<8>} (121) | ok ec c0b3120d
+pkcs8 des-ede3-cfb1 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.3.14.3.2.9 4(8)]]] 4(138)] | ok ec c0b3120d
+sec1 des-ede3-cfb1 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: DES-EDE3-CFB1,<8>} (121) | ok ec c0b3120d
+pkcs8 des-ede3-cfb8 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.3.14.3.2.9 4(8)]]] 4(138)] | ok ec c0b3120d
+sec1 des-ede3-cfb8 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: DES-EDE3-CFB8,<8>} (121) | ok ec c0b3120d
+pkcs8 des-ede3-ofb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 des-ede3-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: DES-EDE3-OFB,<8>} (121) | ok ec c0b3120d
+pkcs8 des-ofb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.3.14.3.2.8 4(8)]]] 4(138)] | ok ec c0b3120d
+sec1 des-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: DES-OFB,<8>} (121) | ok ec c0b3120d
+sec1 des3-wrap | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 desx | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 desx | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: DESX-CBC,<8>} (128) | ok ec c0b3120d
+sec1 id-aes128-wrap-pad | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: id-aes128-wrap-pad,<4>} (136) | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:04800065:PEM routines::bad decrypt","error:030000BD:digital envelope routines::update error","error:1C800066:Provider routines::cipher operation failed"]
+sec1 id-aes192-wrap-pad | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: id-aes192-wrap-pad,<4>} (136) | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:04800065:PEM routines::bad decrypt","error:030000BD:digital envelope routines::update error","error:1C800066:Provider routines::cipher operation failed"]
+sec1 id-aes256-wrap-pad | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: id-aes256-wrap-pad,<4>} (136) | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:04800065:PEM routines::bad decrypt","error:030000BD:digital envelope routines::update error","error:1C800066:Provider routines::cipher operation failed"]
+pkcs8 idea | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.3.6.1.4.1.188.7.1.1.2 4(8)]]] 4(144)] | ok ec c0b3120d
+sec1 idea | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: IDEA-CBC,<8>} (128) | ok ec c0b3120d
+pkcs8 idea-cfb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 idea-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: IDEA-CFB,<8>} (121) | ok ec c0b3120d
+pkcs8 idea-ecb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 idea-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 idea-ofb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 idea-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: IDEA-OFB,<8>} (121) | ok ec c0b3120d
+pkcs8 rc2 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 i16 30[1.2.840.113549.2.9 null]]] 30[1.2.840.113549.3.2 30[i58 4(8)]]]] 4(144)] | ok ec c0b3120d
+sec1 rc2 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: RC2-CBC,<8>} (128) | ok ec c0b3120d
+pkcs8 rc2-40 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 i5 30[1.2.840.113549.2.9 null]]] 30[1.2.840.113549.3.2 30[i160 4(8)]]]] 4(144)] | ok ec c0b3120d
+sec1 rc2-40 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: RC2-40-CBC,<8>} (128) | ok ec c0b3120d
+pkcs8 rc2-64 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 i8 30[1.2.840.113549.2.9 null]]] 30[1.2.840.113549.3.2 30[i120 4(8)]]]] 4(144)] | ok ec c0b3120d
+sec1 rc2-64 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: RC2-64-CBC,<8>} (128) | ok ec c0b3120d
+pkcs8 rc2-cfb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 rc2-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: RC2-CFB,<8>} (121) | ok ec c0b3120d
+pkcs8 rc2-ecb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 rc2-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 rc2-ofb | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 rc2-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: RC2-OFB,<8>} (121) | ok ec c0b3120d
+pkcs8 rc4 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.840.113549.3.4 4(0)]]] 4(138)] | ok ec c0b3120d
+sec1 rc4 | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 rc4-40 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.840.113549.3.4 4(0)]]] 4(138)] | ok ec c0b3120d
+sec1 rc4-40 | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 rc4-hmac-md5 | Error ERR_OSSL_ASN1_CIPHER_HAS_NO_OBJECT_IDENTIFIER error:0680006C:asn1 encoding routines::cipher has no object identifier undefined
+sec1 rc4-hmac-md5 | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 seed | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200004.1.4 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 seed | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: SEED-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 seed-cfb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200004.1.5 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 seed-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: SEED-CFB,<16>} (121) | ok ec c0b3120d
+pkcs8 seed-ecb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200004.1.3 4(0)]]] 4(144)] | ok ec c0b3120d
+sec1 seed-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 seed-ofb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.410.200004.1.6 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 seed-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: SEED-OFB,<16>} (121) | ok ec c0b3120d
+pkcs8 sm4 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.156.10197.1.104.2 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 sm4 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: SM4-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 sm4-cfb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.156.10197.1.104.4 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 sm4-cfb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: SM4-CFB,<16>} (121) | ok ec c0b3120d
+pkcs8 sm4-ctr | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.156.10197.1.104.7 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 sm4-ctr | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: SM4-CTR,<16>} (121) | ok ec c0b3120d
+pkcs8 sm4-ecb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.156.10197.1.104.1 4(0)]]] 4(144)] | ok ec c0b3120d
+sec1 sm4-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs8 sm4-ofb | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.156.10197.1.104.3 4(16)]]] 4(138)] | ok ec c0b3120d
+sec1 sm4-ofb | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: SM4-OFB,<16>} (121) | ok ec c0b3120d
+pkcs8 name "AES-128-CBC" | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.2 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 name "AES-128-CBC" | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 name "aes128" | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.2 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 name "aes128" | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 name "des3" | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.840.113549.3.7 4(8)]]] 4(144)] | ok ec c0b3120d
+sec1 name "des3" | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: DES-EDE3-CBC,<8>} (128) | ok ec c0b3120d
+pkcs8 name "2.16.840.1.101.3.4.1.2" | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.2 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 name "2.16.840.1.101.3.4.1.2" | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 name "nope" | Error ERR_CRYPTO_UNKNOWN_CIPHER Unknown cipher undefined
+sec1 name "nope" | Error ERR_CRYPTO_UNKNOWN_CIPHER Unknown cipher undefined
+pkcs8 name "" | Error ERR_CRYPTO_UNKNOWN_CIPHER Unknown cipher undefined
+sec1 name "" | Error ERR_CRYPTO_UNKNOWN_CIPHER Unknown cipher undefined
+pkcs8 passphrase empty | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.2 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 passphrase empty | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 passphrase buffer | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.2 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 passphrase buffer | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 passphrase 1023 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.2 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 passphrase 1023 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 passphrase 1024 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.2 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 passphrase 1024 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 passphrase 2000 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.2 4(16)]]] 4(144)] | Error ERR_OSSL_CRYPTO_INTERRUPTED_OR_CANCELLED error:07880109:common libcrypto routines::interrupted or cancelled ["error:04800068:PEM routines::bad password read","error:07880109:common libcrypto routines::interrupted or cancelled","error:1C80009F:Provider routines::unable to get passphrase","error:07880109:common libcrypto routines::interrupted or cancelled","error:07880109:common libcrypto routines::interrupted or cancelled"]
+sec1 passphrase 2000 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-CBC,<16>} (128) | Error ERR_OSSL_CRYPTO_INTERRUPTED_OR_CANCELLED error:07880109:common libcrypto routines::interrupted or cancelled ["error:04800068:PEM routines::bad password read","error:07880109:common libcrypto routines::interrupted or cancelled","error:07880109:common libcrypto routines::interrupted or cancelled"]
+pkcs8 passphrase utf-8 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.2 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 passphrase utf-8 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 passphrase zero byte | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.2 4(16)]]] 4(144)] | ok ec c0b3120d
+sec1 passphrase zero byte | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-CBC,<16>} (128) | ok ec c0b3120d
+pkcs8 der | der 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.42 4(16)]]] 4(144)] | ok ec c0b3120d
+pkcs8 der sm4 | der 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.156.10197.1.104.2 4(16)]]] 4(144)] | ok ec c0b3120d
+pkcs1 pem | RSA PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-256-CBC,<16>} (320) | ok rsa 2cb5522d
+pkcs1 pem des-ede3-cbc | RSA PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: DES-EDE3-CBC,<8>} (320) | ok rsa 2cb5522d
+pkcs1 pem aes-128-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_CIPHER error:04800071:PEM routines::unsupported cipher undefined
+pkcs1 der | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding pkcs1 does not support encryption. undefined
+sec1 der | Error ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding sec1 does not support encryption. undefined
+rsa pkcs8 der | der 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.2 4(16)]]] 4(352)] | ok rsa 2cb5522d
+ed25519 pkcs8 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.42 4(16)]]] 4(64)] | ok ed25519 29db2b78
+ed25519 pkcs8 rc2-40-cbc | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 i5 30[1.2.840.113549.2.9 null]]] 30[1.2.840.113549.3.2 30[i160 4(8)]]]] 4(56)] | ok ed25519 29db2b78
+pkcs8 des3-wrap | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed undefined
+read ed25519-aes128-wrap.der | ok ed25519 29db2b78
+read ed25519-id-aes128-wrap-pad.der | ok ed25519 29db2b78
+generate ec pkcs8 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.42 4(16)]]] 4(144)] | ok ec
+generate ec sec1 | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: AES-128-CBC,<16>} (128) | ok ec
+generate ec pkcs8 der | der 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.2.392.200011.61.1.1.1.2 4(16)]]] 4(144)] | ok ec
+generate ec pkcs8 bf-cbc | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[1.3.6.1.4.1.3029.1.2 4(8)]]] 4(144)] | ok ec
+generate ec sec1 bf-cbc | EC PRIVATE KEY {Proc-Type: 4,ENCRYPTED; DEK-Info: BF-CBC,<8>} (128) | ok ec
+generate ec pkcs8 aes-128-gcm | Error ERR_OSSL_EVP_CIPHER_PARAMETER_ERROR error:0300007A:digital envelope routines::cipher parameter error undefined
+generate ed25519 pkcs8 | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.2 4(16)]]] 4(64)] | ok ed25519
+generate x25519 pkcs8 nope | Error ERR_CRYPTO_UNKNOWN_CIPHER Unknown cipher undefined
+generate async aes-128-gcm | Error ERR_OSSL_EVP_CIPHER_PARAMETER_ERROR error:0300007A:digital envelope routines::cipher parameter error undefined
+generate async aes-128-cbc | ENCRYPTED PRIVATE KEY {} 30[30[1.2.840.113549.1.5.13 30[30[1.2.840.113549.1.5.12 30[4(8) i2048 30[1.2.840.113549.2.9 null]]] 30[2.16.840.1.101.3.4.1.2 4(16)]]] 4(144)]
