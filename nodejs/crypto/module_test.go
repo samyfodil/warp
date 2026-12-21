@@ -37,17 +37,19 @@ func TestKeyParse(t *testing.T) { check(t, "testdata/keyparse.js") }
 // Every cipher of the default provider, and the legacy provider's known but not fetched.
 func TestCiphers(t *testing.T) { check(t, "testdata/ciphers.js") }
 
-// checkLegacy runs file under --openssl-legacy-provider, as node was for its .node.txt.
-func checkLegacy(t *testing.T, file string) {
+// checkWith runs file under the options args, as node was for its .node.txt.
+func checkWith(t *testing.T, file string, args ...string) {
 	o, err := builtin.NewOptions()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, errs := o.Parse([]string{"--openssl-legacy-provider"}, false); len(errs) > 0 {
+	if _, errs := o.Parse(args, false); len(errs) > 0 {
 		t.Fatal(errs)
 	}
 	nodetest.Check(t, file, crypto.Enable, builtin.WithOptions(o))
 }
+
+func checkLegacy(t *testing.T, file string) { checkWith(t, file, "--openssl-legacy-provider") }
 
 // The legacy provider's digests.
 //
@@ -111,6 +113,31 @@ func TestKeyGen(t *testing.T) { check(t, "testdata/keygen.js") }
 // Ablate: take MGF1's digest for an RSASSA-PSS signature from its hash, not its parameters, and
 // the DSA certificate signed with MGF1 over SHA-1 under SHA-256 verifies no more.
 func TestX509Keys(t *testing.T) { check(t, "testdata/x509keys.js") }
+
+// crypto.Certificate over SPKACs of every key type and signature algorithm, and the errors each
+// failure leaves on OpenSSL's queue, which the next error thrown reports.
+//
+// Ablate: check the signature over the PublicKeyAndChallenge as read rather than re-encoded, and
+// the SPKAC signed over its BER verifies.
+func TestSPKAC(t *testing.T) { check(t, "testdata/spkac.js") }
+
+// publicDecrypt's paddings, and the RSA public operation's and the PKCS#1 type 1 block's checks,
+// with the errors OpenSSL raises for each.
+//
+// Ablate: check the padding after the public operation, and data longer than the modulus fails
+// on its length under OAEP.
+func TestRSARecover(t *testing.T) { check(t, "testdata/rsarecover.js") }
+
+// Every export's place and property, and the randomBytes aliases, which settle on their receiver.
+//
+// Ablate: settle an alias on the module rather than the receiver, and the object inheriting from
+// the module has no property of its own once it reads it.
+func TestLegacyAPI(t *testing.T) { check(t, "testdata/legacyapi.js") }
+
+// Under --pending-deprecation, the aliases settle as randomBytes deprecated, which warns once.
+func TestLegacyAPIPending(t *testing.T) {
+	checkWith(t, "testdata/legacyapi_pending.js", "--pending-deprecation")
+}
 
 // An X509Certificate, the KeyObjects and a CryptoKey cloned and posted: copies over the same
 // certificate or key.

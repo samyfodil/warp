@@ -419,14 +419,26 @@ func decodeBase64(in []byte) ([]byte, bool) {
 	return out, true
 }
 
-// decodeBlock is evp_decodeblock_int over base64 characters and '='.
+// decodeBlock is evp_decodeblock_int (EVP_DecodeBlock): f, past the white space it starts with and
+// without what is not base64 at its end (but for its first 3 characters), decoded 4 characters to 3
+// bytes, '=' a zero digit. False when that is not a whole number of base64 groups.
 func decodeBlock(f []byte) ([]byte, bool) {
+	for len(f) > 0 && ascii2bin(f[0]) == b64WS {
+		f = f[1:]
+	}
+	for len(f) > 3 && !isBase64(ascii2bin(f[len(f)-1])) {
+		f = f[:len(f)-1]
+	}
 	if len(f)%4 != 0 {
 		return nil, false
 	}
 	out := make([]byte, 0, len(f)/4*3)
 	for i := 0; i < len(f); i += 4 {
-		l := uint32(ascii2bin(f[i]))<<18 | uint32(ascii2bin(f[i+1]))<<12 | uint32(ascii2bin(f[i+2]))<<6 | uint32(ascii2bin(f[i+3]))
+		a, b, c, d := ascii2bin(f[i]), ascii2bin(f[i+1]), ascii2bin(f[i+2]), ascii2bin(f[i+3])
+		if (a|b|c|d)&0x80 != 0 {
+			return nil, false
+		}
+		l := uint32(a)<<18 | uint32(b)<<12 | uint32(c)<<6 | uint32(d)
 		out = append(out, byte(l>>16), byte(l>>8), byte(l))
 	}
 	return out, true

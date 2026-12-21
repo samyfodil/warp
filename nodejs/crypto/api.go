@@ -271,6 +271,15 @@ func peeked(message string) bool {
 	return m != nil && (m[1] == "DECODER routines" || m[1] == "Provider routines") && m[2] != "invalid digest"
 }
 
+// poppedError is err as ThrowCryptoError(env, ERR_get_error()) throws it: its error taken off the
+// queue, where a provider's error would otherwise stay.
+func poppedError(err error) error {
+	if msg := err.Error(); peeked(msg) {
+		return osslRaised{msg}
+	}
+	return err
+}
+
 // opensslError is the error of an OpenSSL failure message ("error:1C800064:Provider
 // routines::bad decrypt") after left, what the error queue held.
 func (a *api) opensslError(left []string, message string) (js.Value, error) {

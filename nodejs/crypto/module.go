@@ -942,7 +942,7 @@ func (b *binding) install() error {
 			out, err = rsaPublicDecrypt(k, data, padding)
 		}
 		if err != nil {
-			return js.Value{}, b.throw(err)
+			return js.Value{}, b.throw(poppedError(err))
 		}
 		return b.buf(out)
 	})

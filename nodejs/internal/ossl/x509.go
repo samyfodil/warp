@@ -45,12 +45,14 @@ func ParseX509(data []byte) (*x509.Certificate, error) {
 	return nil, err
 }
 
-// SigAlg is what X509_verify makes of a certificate's signature algorithm (OBJ_find_sigid_algs).
+// SigAlg is what ASN1_item_verify makes of a signature algorithm (OBJ_find_sigid_algs).
 type SigAlg struct {
 	Digest string // by OBJ_nid2ln's name, "" for an algorithm that names none
 	Key    string // the key type's short name, which EVP_PKEY_is_a takes
-	// PSS is RSASSA-PSS's parameters as ossl_rsa_pss_get_param reads them, nil when they fail to.
-	PSS *PSSParams
+	// PSS is RSASSA-PSS's parameters as ossl_rsa_pss_get_param reads them, nil when they fail to,
+	// with PSSErrors what reading them raised.
+	PSS       *PSSParams
+	PSSErrors []Raised
 }
 
 // sigAlgs is OBJ_find_sigid_algs' table (obj_xref.h), but for the algorithms of keys no KeyObject
@@ -90,29 +92,54 @@ var sigAlgs = map[string][2]string{
 	oidEd448:                                  {"", "ED448"},
 }
 
-// CertSigAlg is the signature algorithm of the certificate der, false when ASN1_item_verify fails
-// before it takes the key: a signature with bits left unused, or an algorithm it does not know.
-func CertSigAlg(der []byte) (SigAlg, bool) {
-	v, err := Decode(der, x509Item)
-	if err != nil {
-		return SigAlg{}, false
-	}
-	if sig := v.Fields[2].Bytes; len(sig) == 0 || sig[0]&7 != 0 {
-		return SigAlg{}, false
-	}
-	alg := v.Fields[1]
-	t, ok := sigAlgs[string(alg.Fields[0].Bytes)]
+// SigAlgorithm is a signature's AlgorithmIdentifier as decoded.
+type SigAlgorithm struct{ v *Value }
+
+// Find is OBJ_find_sigid_algs of the algorithm, with an RSASSA-PSS algorithm's parameters: false
+// for an algorithm OpenSSL does not know.
+func (a SigAlgorithm) Find() (SigAlg, bool) {
+	t, ok := sigAlgs[string(a.v.Fields[0].Bytes)]
 	if !ok {
 		return SigAlg{}, false
 	}
 	s := SigAlg{Digest: t[0], Key: t[1]}
 	if s.Key == "RSASSA-PSS" {
-		// ossl_rsa_pss_decode, ossl_rsa_pss_get_param: no parameter is no parameters.
-		if p, err := pssParams(alg.Fields[1]); err == nil {
-			s.PSS = p
+		p, err := pssSigParams(a.v.Fields[1])
+		if e, ok := err.(*Error); ok {
+			s.PSSErrors = e.Errors()
 		}
+		s.PSS = p
 	}
 	return s, true
+}
+
+// pssSigParams is ossl_rsa_pss_decode and ossl_rsa_pss_get_param of a signature algorithm's
+// parameter: no parameter, or one not a SEQUENCE, is no parameters, and a salt length or trailer
+// field the signature cannot have fails.
+func pssSigParams(param *Value) (*PSSParams, error) {
+	if param == nil || param.Tag != tagSequence {
+		return nil, errNoPSSParams
+	}
+	p, err := pssParams(param)
+	switch {
+	case err != nil:
+		return nil, err
+	case p.SaltLength < 0:
+		return nil, libError(LibRSA, "invalid salt length")
+	case p.Trailer != 1:
+		return nil, libError(LibRSA, "invalid trailer")
+	}
+	return p, nil
+}
+
+// CertSignature is the certificate der's signature algorithm and its signature, a BIT STRING's
+// content, false for DER that is no certificate.
+func CertSignature(der []byte) (SigAlgorithm, []byte, bool) {
+	v, err := Decode(der, x509Item)
+	if err != nil {
+		return SigAlgorithm{}, nil, false
+	}
+	return SigAlgorithm{v.Fields[1]}, v.Fields[2].Bytes, true
 }
 
 // RSAPUBKEY is i2d_RSA_PUBKEY of the RSA or RSA-PSS key of the SubjectPublicKeyInfo spki, as
