@@ -3,11 +3,15 @@ package tls
 import (
 	"crypto/tls"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"net"
+	"os"
+	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -39,6 +43,8 @@ type tlsWrap struct {
 	under  streambase.Layer
 	server bool
 	sc     *secureContext
+	// helloRead is a server's session past the ClientHello.
+	helloRead atomic.Bool
 
 	mu       sync.Mutex // guards what the session's goroutines read: the settings below
 	conn     *tls.Conn
@@ -84,6 +90,7 @@ type tlsWrap struct {
 	// jobsOut counts the writes and shutdowns on the session's goroutine whose end the loop has not run.
 	jobsOut   int
 	destroyed bool
+	failed    bool // the session reported an SSL error
 }
 
 // post runs fn on the loop, from a session goroutine.
@@ -572,6 +579,7 @@ func (w *tlsWrap) begin() error {
 // clientHello is the server's SSL_CTX selection, from its goroutine: onhandshakestart, the
 // certificate callback (SNI, OCSP) and the ALPN callback, each answered by JS on the loop.
 func (w *tlsWrap) clientHello(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+	w.helloRead.Store(true)
 	now := float64(nodehost.Hrtime()) / 1e6
 	w.post(func() error {
 		v, err := w.R.ToValue(now)
@@ -703,9 +711,20 @@ func (w *tlsWrap) run(conn *tls.Conn) {
 	if err != nil {
 		w.post(func() error {
 			w.release()
-			herr := w.handshakeFailed(err)
-			w.mc.unhold(w.destroyed)
-			return herr
+			// The alert the session sent goes out before the failure is reported, which destroys
+			// the socket (ClearOut's EncOut before onerror).
+			out := w.mc.takeHeld()
+			if s, ok := w.sslSite(err); ok && s.alert != 0 {
+				ver := []byte{3, 3}
+				if h := w.mc.firstHeader(); s.echo && len(h) == 5 {
+					ver = h[1:3]
+				}
+				out = append(out, 21, ver[0], ver[1], 0, 2, 2, s.alert)
+			}
+			if qerr := w.queueOut(out); qerr != nil {
+				return qerr
+			}
+			return w.handshakeFailed(err)
 		})
 		return
 	}
@@ -785,14 +804,19 @@ func (w *tlsWrap) readFailed(err error) error {
 	return w.onError(err)
 }
 
-// onError hands JS the session's failure as node's SSL error.
+// onError hands JS the session's failure as node's SSL error, then the end of the stream underneath
+// if it ended already (OnStreamRead: ClearOut, then EmitRead).
 func (w *tlsWrap) onError(err error) error {
-	e, jerr := sslError(w.R, err)
+	w.failed = true
+	s, ok := w.sslSite(err)
+	e, jerr := sslError(w.R, err, s, ok)
 	if jerr != nil {
 		return jerr
 	}
-	_, cerr := w.call("onerror", e)
-	return cerr
+	if _, cerr := w.call("onerror", e); cerr != nil || w.destroyed || !w.mc.ended() {
+		return cerr
+	}
+	return w.gotEnd(streambase.UVErr("EOF"))
 }
 
 // alertReasons are OpenSSL's reasons for a TLS alert received, by alert number.
@@ -808,40 +832,131 @@ var alertReasons = map[uint8]string{
 	120: "tlsv1 alert no application protocol",
 }
 
-// sslError is node's error for an SSL failure: OpenSSL's message, code, library and reason.
-func sslError(r *js.Runtime, err error) (js.Value, error) {
-	reason, errno := "", 0
-	var alert tls.AlertError
+// sslSite is where node's OpenSSL (3.0.16) raises an SSL error (SSLfatal): the reason and its
+// number, the function and the source line, and the error's data. alert is the alert OpenSSL sends
+// there that Go's TLS does not, 0 for none, echo that its record has the version of the record it
+// rejects.
+type sslSite struct {
+	reason string
+	errno  int
+	fn     string
+	file   string
+	line   int
+	data   string
+	alert  uint8
+	echo   bool
+}
+
+var (
+	siteNoSigalg       = sslSite{reason: "no suitable signature algorithm", errno: 0x76, fn: "tls_choose_sigalg", file: "t1_lib.c", line: 3253}
+	siteNoSharedCipher = sslSite{reason: "no shared cipher", errno: 0xC1, fn: "tls_post_process_client_hello", file: "statem/statem_srvr.c", line: 2220}
+	siteClientVersion  = sslSite{reason: "unsupported protocol", errno: 0x102, fn: "tls_early_post_process_client_hello", file: "statem/statem_srvr.c", line: 1657}
+	siteServerVersion  = sslSite{reason: "unsupported protocol", errno: 0x102, fn: "ssl_choose_client_version", file: "statem/statem_lib.c", line: 1957}
+	siteNoALPN         = sslSite{reason: "no application protocol", errno: 0xEB, fn: "tls_handle_alpn", file: "statem/statem_srvr.c", line: 2165}
+	siteNoClientCert   = sslSite{reason: "peer did not return a certificate", errno: 0xC7, fn: "tls_process_client_certificate", file: "statem/statem_srvr.c", line: 3509}
+	siteHTTPRequest    = sslSite{reason: "http request", errno: 0x9C, fn: "ssl3_get_record", file: "record/ssl3_record.c", line: 345}
+	siteProxyRequest   = sslSite{reason: "https proxy request", errno: 0x9B, fn: "ssl3_get_record", file: "record/ssl3_record.c", line: 348}
+	siteWrongVersion   = sslSite{reason: "wrong version number", errno: 0x10B, fn: "ssl3_get_record", file: "record/ssl3_record.c", line: 354}
+	siteTooLong        = sslSite{reason: "packet length too long", errno: 0xC6, fn: "ssl3_get_record", file: "record/ssl3_record.c", line: 384}
+	siteUnexpected     = sslSite{reason: "unexpected message", errno: 0xF4, fn: "ssl3_read_bytes", file: "record/rec_layer_s3.c", line: 1542, alert: 10, echo: true}
+	siteServerCCS      = sslSite{reason: "unexpected message", errno: 0xF4, fn: "ossl_statem_server_read_transition", file: "statem/statem_srvr.c", line: 312, alert: 10}
+	siteClientCCS      = sslSite{reason: "unexpected message", errno: 0xF4, fn: "ossl_statem_client_read_transition", file: "statem/statem_clnt.c", line: 398, alert: 10}
+)
+
+// unsuitableCert are the failures of Go's TLS to sign with the certificate's key, where OpenSSL
+// finds no signature algorithm for it.
+var unsuitableCert = []string{
+	"does not implement crypto.Signer", "unsupported certificate", "doesn't support any of the certificate's signature algorithms",
+	"doesn't support the certificate custom signature algorithms", "RSA key size too small", "internal error: unsupported key",
+}
+
+// sslSite is the site of OpenSSL's that fails as the session's Go TLS failed with err, false for
+// a failure that has none.
+func (w *tlsWrap) sslSite(err error) (sslSite, bool) {
+	server := w.server
+	var op *net.OpError
+	if errors.As(err, &op) && op.Op == "remote error" {
+		// A server takes nothing but a ClientHello first.
+		if server && !w.helloRead.Load() {
+			return siteUnexpected, true
+		}
+		// Go's alert type is unexported: the alert received is its value.
+		if v := reflect.ValueOf(op.Err); v.Kind() == reflect.Uint8 {
+			n := uint8(v.Uint())
+			if reason := alertReasons[n]; reason != "" {
+				return sslSite{reason: reason, errno: 1000 + int(n), fn: "ssl3_read_bytes", file: "record/rec_layer_s3.c", line: 1605,
+					data: "SSL alert number " + strconv.Itoa(int(n))}, true
+			}
+		}
+		return sslSite{}, false
+	}
+	var rh tls.RecordHeaderError
+	if errors.As(err, &rh) {
+		h := rh.RecordHeader[:]
+		switch {
+		case strings.HasPrefix(rh.Msg, "oversized record"):
+			return siteTooLong, true
+		case h[1] == 3 && h[0] == 20 && server:
+			return siteServerCCS, true
+		case h[1] == 3 && h[0] == 20:
+			return siteClientCCS, true
+		case h[1] == 3:
+			return siteUnexpected, true
+		case slices.ContainsFunc([]string{"GET ", "POST ", "HEAD ", "PUT "}, func(m string) bool { return strings.HasPrefix(string(h), m) }):
+			return siteHTTPRequest, true
+		case string(h) == "CONNE":
+			return siteProxyRequest, true
+		}
+		return siteWrongVersion, true
+	}
 	msg := err.Error()
 	switch {
-	case errors.As(err, &alert) && alertReasons[uint8(alert)] != "":
-		reason, errno = alertReasons[uint8(alert)], 1000+int(alert)
 	case strings.Contains(msg, "client didn't provide a certificate"):
-		reason, errno = "peer did not return a certificate", 0xC7
-	case strings.Contains(msg, "does not look like a TLS handshake"):
-		reason, errno = "wrong version number", 0x10B
+		return siteNoClientCert, true
 	case strings.Contains(msg, "no cipher suite supported"):
-		reason, errno = "no shared cipher", 0xC1
-	case strings.Contains(msg, "unsupported versions") || strings.Contains(msg, "protocol version not supported"):
-		reason, errno = "unsupported protocol", 0x102
-	case strings.Contains(msg, "no application protocol"):
-		reason, errno = "no application protocol", 0xEB
-	default:
-		e, nerr := r.NewError("Error", strings.TrimPrefix(msg, "tls: "))
+		return siteNoSharedCipher, true
+	case strings.Contains(msg, "client offered only unsupported versions"):
+		return siteClientVersion, true
+	case strings.Contains(msg, "server selected unsupported protocol version"):
+		return siteServerVersion, true
+	case strings.Contains(msg, "client requested unsupported application protocols"):
+		return siteNoALPN, true
+	case slices.ContainsFunc(unsuitableCert, func(s string) bool { return strings.Contains(msg, s) }):
+		return siteNoSigalg, true
+	}
+	return sslSite{}, false
+}
+
+// threadID is what ERR_print_errors prints of the thread that raised an error, node's main thread:
+// the bytes of its id, in memory order.
+var threadID = sync.OnceValue(func() string {
+	var b [8]byte
+	binary.LittleEndian.PutUint64(b[:], uint64(os.Getpid()))
+	return strings.ToUpper(hex.EncodeToString(b[:]))
+})
+
+// sslError is node's error for an SSL failure of a session (TLSWrap::GetSSLError), err raised at
+// s when ok: what ERR_print_errors prints of OpenSSL's error, with its code, library and reason.
+func sslError(r *js.Runtime, err error, s sslSite, ok bool) (js.Value, error) {
+	if !ok {
+		msg := strings.TrimPrefix(err.Error(), "tls: ")
+		e, nerr := r.NewError("Error", msg)
 		if nerr != nil {
 			return js.Value{}, nerr
 		}
-		return e, e.Set("code", "ERR_SSL_"+strings.ToUpper(strings.NewReplacer(" ", "_", ":", "", "'", "").Replace(strings.TrimPrefix(msg, "tls: "))))
+		return e, e.Set("code", "ERR_SSL_"+strings.ToUpper(strings.NewReplacer(" ", "_", ":", "", "'", "").Replace(msg)))
 	}
-	code := "ERR_SSL_" + strings.ToUpper(strings.ReplaceAll(reason, " ", "_"))
-	e, nerr := nerrors.NewNativeError(r, "Error", code, fmt.Sprintf("error:%08X:SSL routines::%s", 0x0A000000|errno, reason))
+	code := "ERR_SSL_" + strings.ToUpper(strings.ReplaceAll(s.reason, " ", "_"))
+	msg := fmt.Sprintf("%s:error:%08X:SSL routines:%s:%s:../deps/openssl/openssl/ssl/%s:%d:%s\n", threadID(), 0x0A000000|s.errno, s.fn, s.reason,
+		s.file, s.line, s.data)
+	e, nerr := nerrors.NewNativeError(r, "Error", code, msg)
 	if nerr != nil {
 		return js.Value{}, nerr
 	}
 	if err := e.Set("library", "SSL routines"); err != nil {
 		return js.Value{}, err
 	}
-	return e, e.Set("reason", reason)
+	return e, e.Set("reason", s.reason)
 }
 
 // destroy is DestroySSL: the session goes, the stream underneath gets its reads back, and a write
@@ -879,6 +994,10 @@ func (w *tlsWrap) underRead(nread int, data []byte) error {
 		return nil
 	}
 	if nread == streambase.UVErr("EOF") {
+		// A session that failed reads no more, and the end is the stream's (OnStreamRead).
+		if w.failed {
+			return w.gotEnd(nread)
+		}
 		ends, woke := w.mc.feedEOF()
 		if woke {
 			w.hold()

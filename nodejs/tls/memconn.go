@@ -17,6 +17,7 @@ type memConn struct {
 	mu          sync.Mutex
 	cond        *sync.Cond
 	in          []byte
+	head        []byte // the first record's header
 	eof         bool
 	closed      bool
 	holding     bool
@@ -47,6 +48,17 @@ func (c *memConn) unhold(drop bool) {
 	}
 	c.held = nil
 	c.runAfterHeldLocked()
+}
+
+// takeHeld stops holding and gives what was held to the loop, which writes it itself.
+func (c *memConn) takeHeld() []byte {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.holding = false
+	p := c.held
+	c.held = nil
+	c.runAfterHeldLocked()
+	return p
 }
 
 func (c *memConn) flushLocked() {
@@ -81,6 +93,9 @@ func (c *memConn) runAfterHeldLocked() {
 // session, busy again.
 func (c *memConn) feed(p []byte) bool {
 	c.mu.Lock()
+	if n := len(c.head); n < 5 {
+		c.head = append(c.head, p[:min(len(p), 5-n)]...)
+	}
 	c.in = append(c.in, p...)
 	woke := c.parked
 	c.parked = false
@@ -101,6 +116,20 @@ func (c *memConn) feedEOF() (ends, woke bool) {
 	c.mu.Unlock()
 	c.cond.Broadcast()
 	return ends, woke
+}
+
+// ended reports the end of the stream underneath fed.
+func (c *memConn) ended() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.eof
+}
+
+// firstHeader is the header of the first record fed, as much of it as was.
+func (c *memConn) firstHeader() []byte {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.head
 }
 
 // handshook marks the session's handshake returned.
