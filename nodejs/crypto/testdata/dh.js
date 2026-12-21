@@ -61,7 +61,7 @@ show('base64 gen enc', () => crypto.createDiffieHellman(prime, 'AgM=', 'base64')
 show('prime hex', () => crypto.createDiffieHellman(prime.toString('hex'), 'hex').verifyError);
 show('prime hex gen hex', () => crypto.createDiffieHellman(prime.toString('hex'), 'hex', '05', 'hex').getGenerator('hex'));
 show('prime latin1 gen', () => crypto.createDiffieHellman(prime.toString('latin1'), 'latin1', 3).getGenerator('hex'));
-const primes = [['23', Buffer.from([23])], ['24', Buffer.from([24])], ['0', Buffer.from([0])], ['empty', Buffer.alloc(0)], ['2^256-1', Buffer.alloc(32, 0xff)], ['random 512', crypto.generatePrimeSync(512)], ['safe 512', crypto.generatePrimeSync(512, { safe: true })], ['safe 256', crypto.generatePrimeSync(256, { safe: true })], ['modp2 || 01', Buffer.concat([prime, Buffer.from([1])])]];
+const primes = [['23', Buffer.from([23])], ['24', Buffer.from([24])], ['0', Buffer.from([0])], ['empty', Buffer.alloc(0)], ['2^256-1', Buffer.alloc(32, 0xff)], ['not safe 512', Buffer.from('ed798dadba201121e33184362e26bdfb42707b19df85c06d055ad0d766b2ccf96dbe7ef993e4c9a95a1d0261eae310df9b72130617490fbc92170821c8ad0fb9', 'hex')], ['safe 512', crypto.generatePrimeSync(512, { safe: true })], ['safe 256', crypto.generatePrimeSync(256, { safe: true })], ['modp2 || 01', Buffer.concat([prime, Buffer.from([1])])]];
 for (const [n, q] of primes) {
   show(`prime ${n}`, () => {
     const dh = crypto.createDiffieHellman(q);
