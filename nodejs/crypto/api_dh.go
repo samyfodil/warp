@@ -5,6 +5,7 @@ import (
 	stderrors "errors"
 	"math"
 	"math/big"
+	"slices"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
@@ -692,8 +693,12 @@ const (
 	errFailedDerivation  = opensslPlain("error:1C8000A4:Provider routines::failed during derivation")
 )
 
-// dhStateless is DHPointer::stateless: EVP_PKEY_derive between priv and peer.
-func dhStateless(priv, peer *keyData) ([]byte, error) {
+// dhStateless is DHPointer::stateless: EVP_PKEY_derive between priv and peer, which under fips=yes
+// finds no provider with the key type's key exchange.
+func dhStateless(priv, peer *keyData, fips bool) ([]byte, error) {
+	if fips {
+		return nil, osslRaised{errNoKeytypeOp.String()}
+	}
 	if p, ok := priv.priv.(*ossl.DHPrivateKey); ok {
 		pp, ok := peer.pub.(*ossl.DHPublicKey)
 		if !ok {
@@ -790,16 +795,17 @@ func (a *api) diffieHellman(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	fips := defaultProperties(a.r).FIPS()
 	if callback.IsUndefined() {
 		a.b.q.clear() // the job runs on this thread, under ClearErrorOnReturn
-		secret, err := dhStateless(priv, peer)
+		secret, err := dhStateless(priv, peer, fips)
 		if err != nil {
 			return js.Value{}, a.throwCaptured(raisedMessages(err)...)
 		}
 		return a.b.buf(secret)
 	}
 	callback = callback.Keep()
-	return js.Value{}, a.runJob("DHBitsJob", func() (any, error) { return dhStateless(priv, peer) },
+	return js.Value{}, a.runJob("DHBitsJob", func() (any, error) { return dhStateless(priv, peer, fips) },
 		func(job js.Value, res any, err error) error {
 			if err != nil {
 				e, err := a.b.errorValue(err)
@@ -963,7 +969,12 @@ func (a *api) generatePrime(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	callback = callback.Keep()
+	fips := defaultProperties(a.r).FIPS()
 	return js.Value{}, a.runJob("RandomPrimeJob", func() (any, error) {
+		if fips {
+			// BN_generate_prime_ex2 asks RAND twice, its error then RAND's queued each time.
+			return nil, append(slices.Clone(poolDRBGFailed), poolDRBGFailed...)
+		}
 		return generatePrime(a.b.rnd, j.bits, j.safe, j.add, j.rem)
 	}, func(_ js.Value, res any, err error) error {
 		if err != nil {
@@ -1051,7 +1062,13 @@ func (a *api) checkPrime(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	callback = callback.Keep()
-	return js.Value{}, a.runJob("CheckPrimeJob", func() (any, error) { return bnCheckPrime(a.b.rnd, w, checks, false) },
+	fips := defaultProperties(a.r).FIPS()
+	return js.Value{}, a.runJob("CheckPrimeJob", func() (any, error) {
+		if fips {
+			return nil, poolDRBGFailed
+		}
+		return bnCheckPrime(a.b.rnd, w, checks, false)
+	},
 		func(job js.Value, res any, err error) error {
 			if err != nil {
 				e, err := a.b.errorValue(err)

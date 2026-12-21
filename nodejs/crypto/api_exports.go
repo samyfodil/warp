@@ -2,6 +2,7 @@ package crypto
 
 import (
 	"github.com/samyfodil/warp/js"
+	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/require"
@@ -67,6 +68,71 @@ func (a *api) randomBytesAliases(exports js.Value) error {
 		}
 	}
 	return nil
+}
+
+// fipsEnabled is ncrypto::isFipsEnabled, which runs under ClearErrorOnReturn.
+func (a *api) fipsEnabled() bool {
+	a.b.q.clear()
+	return defaultProperties(a.r).FIPS()
+}
+
+// getFips is lib/crypto.js's getFips: the binding's getFipsCrypto, 1 when the default properties
+// are fips=yes.
+func (a *api) getFips(js.FunctionCall) (js.Value, error) {
+	if a.fipsEnabled() {
+		return a.val(1), nil
+	}
+	return a.val(0), nil
+}
+
+// setFips is lib/crypto.js's setFips(val): refused in a Worker, and under --force-fips for a
+// false val. The binding's setFipsCrypto then is ncrypto::setFipsEnabled, which reports turning
+// fips=yes off as a failure, since it then checks that fips=yes is on; nothing being queued, node
+// throws an Error of "Ok".
+func (a *api) setFips(c js.FunctionCall) (js.Value, error) {
+	val := c.Argument(0)
+	if builtin.OptionBool(a.r, "--force-fips") {
+		if val.ToBoolean() {
+			return js.Value{}, nil
+		}
+		return js.Value{}, nerrors.ThrowNew(a.r, "", "ERR_CRYPTO_FIPS_FORCED")
+	}
+	worker, err := builtin.Binding(a.r, "worker")
+	if err != nil {
+		return js.Value{}, err
+	}
+	owns, err := worker.Get("ownsProcessState")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if !owns.ToBoolean() {
+		return js.Value{}, nerrors.ThrowNew(a.r, "", "ERR_WORKER_UNSUPPORTED_OPERATION", "Calling crypto.setFips()")
+	}
+	enable := val.ToBoolean()
+	if a.fipsEnabled() == enable {
+		return js.Value{}, nil
+	}
+	defaultProperties(a.r).SetFIPS(enable)
+	if enable {
+		return js.Value{}, nil
+	}
+	return js.Value{}, nerrors.Throw(a.r.NewError("Error", "Ok"))
+}
+
+// fipsAccessor is lib/crypto.js's fips: getFips and setFips through deprecate, DEP0093.
+func (a *api) fipsAccessor(exports js.Value) error {
+	var fns [2]js.Value
+	for i, name := range []string{"getFips", "setFips"} {
+		f, err := exports.Get(name)
+		if err != nil {
+			return err
+		}
+		if fns[i], err = nutil.Deprecate(a.r, f, a.val("The crypto.fips is deprecated. Please use crypto."+name+"()"),
+			a.val("DEP0093")); err != nil {
+			return err
+		}
+	}
+	return exports.DefineAccessorProperty("fips", fns[0], fns[1], false, false)
 }
 
 // An export is a function of node's lib/crypto.js: a function declaration (constructible, with a
@@ -302,10 +368,8 @@ func (a *api) exportList() []export {
 		{name: "sign", length: 4, fn: a.signOneShot},
 		{name: "setEngine", length: 2},
 		{name: "timingSafeEqual", fn: a.timingSafeEqual},
-		{name: "getFips", fn: func(js.FunctionCall) (js.Value, error) {
-			a.b.q.clear() // ncrypto::isFipsEnabled runs under ClearErrorOnReturn
-			return a.val(0), nil
-		}},
+		{name: "getFips", fn: a.getFips},
+		{name: "setFips", length: 1, fn: a.setFips},
 		{name: "verify", length: 5, fn: a.verifyOneShot},
 		{name: "hash", length: 2, fn: a.hashOneShot},
 	}
@@ -434,6 +498,9 @@ func (a *api) build(exports js.Value) error {
 		return err
 	}
 	if err := exports.Set("secureHeapUsed", heap); err != nil {
+		return err
+	}
+	if err := a.fipsAccessor(exports); err != nil {
 		return err
 	}
 	binding, err := builtin.Binding(r, "constants")

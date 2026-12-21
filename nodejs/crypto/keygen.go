@@ -122,15 +122,19 @@ func (b *binding) keygenJob(a *args, n int) (*keygenJob, error) {
 	return j, a.err
 }
 
-// run generates the job's key pair, legacy whether the legacy provider is loaded.
-func (j *keygenJob) run(rnd io.Reader, legacy bool) (*keyData, error) {
+// run generates the job's key pair from the providers p: under fips=yes, none has the key type's
+// management.
+func (j *keygenJob) run(rnd io.Reader, p ossl.Providers) (*keyData, error) {
+	if p.Props.FIPS() {
+		return nil, keygenFailure(&ossl.Error{Lib: ossl.LibEVP, Reason: "unsupported"})
+	}
 	var priv any
 	var err error
 	switch j.typ {
 	case "rsa":
 		priv, err = generateRSA(rnd, j.bits, j.exponent)
 	case "rsa-pss":
-		priv, err = j.rsaPSS(rnd, legacy)
+		priv, err = j.rsaPSS(rnd, p)
 	case "dsa":
 		priv, err = dsaKeygen(rnd, j.bits, j.divisor)
 	case "dh":
@@ -169,11 +173,11 @@ func generateRSA(rnd io.Reader, bits int, e uint64) (*rsa.PrivateKey, error) {
 	return rsaKeygen(rnd, bits, e)
 }
 
-func (j *keygenJob) rsaPSS(rnd io.Reader, legacy bool) (*ossl.RSAPSSPrivateKey, error) {
+func (j *keygenJob) rsaPSS(rnd io.Reader, p ossl.Providers) (*ossl.RSAPSSPrivateKey, error) {
 	if err := rsaKeygenParams(j.bits, j.exponent); err != nil {
 		return nil, err
 	}
-	params, err := j.pss.params(legacy)
+	params, err := j.pss.params(p)
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +191,7 @@ func (j *keygenJob) rsaPSS(rnd io.Reader, legacy bool) (*ossl.RSAPSSPrivateKey, 
 // params are the restrictions as node sets them on the context (MGF1's digest the key's, and the
 // salt as long as its digest, unless named) and OpenSSL keeps them: any of them makes all of them
 // restricted, at RFC 4055's defaults, and a digest outside OAEPPSSDigests is NID_undef's.
-func (o *pssKeygen) params(legacy bool) (*ossl.PSSParams, error) {
+func (o *pssKeygen) params(pr ossl.Providers) (*ossl.PSSParams, error) {
 	mgf1, salt := o.mgf1, o.saltLength
 	if mgf1 == nil {
 		mgf1 = o.md
@@ -206,7 +210,7 @@ func (o *pssKeygen) params(legacy bool) (*ossl.PSSParams, error) {
 		if f.d == nil {
 			continue
 		}
-		if f.d.legacy && !legacy {
+		if !pr.Fetch(f.d.legacy) {
 			return nil, &ossl.Error{Lib: ossl.LibEVP, Reason: "unsupported"}
 		}
 		*f.name = "undefined"
@@ -701,7 +705,7 @@ func (b *binding) generateKeyPair(a *args) (js.Value, error) {
 		return js.Value{}, err
 	}
 	pair := func(k *keyData) (js.Value, error) {
-		pub, err := b.newHandle(&keyData{pub: k.pub})
+		pub, err := b.newHandle(k.publicHalf())
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -711,14 +715,14 @@ func (b *binding) generateKeyPair(a *args) (js.Value, error) {
 		}
 		return b.r.NewArray(pub, priv)
 	}
-	legacy := b.q.Legacy
+	p := b.q.P
 	if async {
 		return js.Value{}, b.async(cb, func() (func() (js.Value, error), error) {
-			k, err := j.run(b.rnd, legacy)
+			k, err := j.run(b.rnd, p)
 			return func() (js.Value, error) { return pair(k) }, err
 		})
 	}
-	k, err := j.run(b.rnd, legacy)
+	k, err := j.run(b.rnd, p)
 	if err != nil {
 		return js.Value{}, b.throw(err)
 	}

@@ -11,8 +11,10 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"math/big"
 	"net"
 	"strconv"
 	"strings"
@@ -117,6 +119,19 @@ func InfoAccess(c *x509.Certificate) (string, bool) {
 	return b.String(), b.Len() > 0
 }
 
+// SerialHex is BN_bn2hex of a serial number, as node prints one: whole bytes in upper case, "0"
+// for zero, and a minus for a negative one.
+func SerialHex(n *big.Int) string {
+	if n.Sign() == 0 {
+		return "0"
+	}
+	s := strings.ToUpper(hex.EncodeToString(new(big.Int).Abs(n).Bytes()))
+	if n.Sign() < 0 {
+		return "-" + s
+	}
+	return s
+}
+
 func ColonHex(b []byte) string {
 	var s strings.Builder
 	for i, c := range b {
@@ -142,6 +157,21 @@ var nistNames = map[string]string{
 
 // Object is X509ToObject.
 func Object(r *js.Runtime, c *x509.Certificate) (js.Value, error) {
+	return ObjectMissing(r, c, Missing{})
+}
+
+// Missing is what OpenSSL fails to compute of a certificate for X509ToObject, which it then leaves
+// out: under fips=yes no provider answers a digest, nor exports a key to its legacy form, save
+// what OpenSSL computed before and kept.
+type Missing struct {
+	CA        bool // X509_check_ca's extensions' cache, computed now and failing
+	PublicKey bool // the legacy form of the certificate's key
+	SHA1      bool // X509_digest's SHA-1, none cached
+	SHA2      bool // the SHA-256 and SHA-512 fingerprints
+}
+
+// ObjectMissing is X509ToObject of c with what m says OpenSSL fails to compute.
+func ObjectMissing(r *js.Runtime, c *x509.Certificate, m Missing) (js.Value, error) {
 	o, err := r.NewObject()
 	if err != nil {
 		return js.Value{}, err
@@ -178,9 +208,12 @@ func Object(r *js.Runtime, c *x509.Certificate) (js.Value, error) {
 	props = append(props, struct {
 		k string
 		v any
-	}{"ca", c.BasicConstraintsValid && c.IsCA})
+	}{"ca", c.BasicConstraintsValid && c.IsCA && !m.CA})
 	// X509_get0_pubkey: the key as OpenSSL reads it, none when it does not.
-	key, _ := ossl.PUBKEY(c.RawSubjectPublicKeyInfo)
+	var key any
+	if !m.PublicKey {
+		key, _ = ossl.PUBKEY(c.RawSubjectPublicKeyInfo)
+	}
 	if p, ok := key.(*ossl.RSAPSSPublicKey); ok {
 		key = p.Key
 	}
@@ -228,11 +261,19 @@ func Object(r *js.Runtime, c *x509.Certificate) (js.Value, error) {
 	props = append(props, []struct {
 		k string
 		v any
-	}{
-		{"valid_from", ASN1Time(c.NotBefore)}, {"valid_to", ASN1Time(c.NotAfter)},
-		{"fingerprint", ColonHex(sum1[:])}, {"fingerprint256", ColonHex(sum256[:])},
-		{"fingerprint512", ColonHex(sum512[:])},
-	}...)
+	}{{"valid_from", ASN1Time(c.NotBefore)}, {"valid_to", ASN1Time(c.NotAfter)}}...)
+	if !m.SHA1 {
+		props = append(props, struct {
+			k string
+			v any
+		}{"fingerprint", ColonHex(sum1[:])})
+	}
+	if !m.SHA2 {
+		props = append(props, []struct {
+			k string
+			v any
+		}{{"fingerprint256", ColonHex(sum256[:])}, {"fingerprint512", ColonHex(sum512[:])}}...)
+	}
 	if usages := ExtKeyUsages(c); usages != nil {
 		props = append(props, struct {
 			k string
@@ -242,7 +283,7 @@ func Object(r *js.Runtime, c *x509.Certificate) (js.Value, error) {
 	props = append(props, []struct {
 		k string
 		v any
-	}{{"serialNumber", strings.ToUpper(c.SerialNumber.Text(16))}, {"raw", raw}}...)
+	}{{"serialNumber", SerialHex(c.SerialNumber)}, {"raw", raw}}...)
 	for _, p := range props {
 		if err := o.Set(p.k, p.v); err != nil {
 			return js.Value{}, err

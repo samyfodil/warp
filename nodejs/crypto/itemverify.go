@@ -56,9 +56,9 @@ func keyIsA(k *keyData, name string) bool {
 }
 
 // itemVerify is ASN1_item_verify_ctx of sig, a BIT STRING's content, over tbs, the signed item's
-// encoding, by k under alg, legacy whether the legacy provider is loaded: the errors it raises,
-// none when the signature verifies.
-func itemVerify(alg ossl.SigAlgorithm, sig, tbs []byte, k *keyData, legacy bool) []ossl.Raised {
+// encoding, by k under alg, under the providers pr: the errors it raises, none when the signature
+// verifies.
+func itemVerify(alg ossl.SigAlgorithm, sig, tbs []byte, k *keyData, pr ossl.Providers) []ossl.Raised {
 	if sig[0]&7 != 0 {
 		return []ossl.Raised{asn1Error("invalid bit string bits left")}
 	}
@@ -68,7 +68,7 @@ func itemVerify(alg ossl.SigAlgorithm, sig, tbs []byte, k *keyData, legacy bool)
 		return []ossl.Raised{asn1Error("unknown signature algorithm")}
 	}
 	if a.Key == "RSASSA-PSS" {
-		return pssItemVerify(a, k, tbs, sig, legacy)
+		return pssItemVerify(a, k, tbs, sig, pr)
 	}
 	if !keyIsA(k, a.Key) {
 		return []ossl.Raised{asn1Error("wrong public key type")}
@@ -81,9 +81,12 @@ func itemVerify(alg ossl.SigAlgorithm, sig, tbs []byte, k *keyData, legacy bool)
 		}
 	}
 	evpLib := asn1Error("EVP lib")
+	if pr.Props.FIPS() {
+		return []ossl.Raised{errNoKeytypeOp, evpLib}
+	}
 	p, isRSA := k.pub.(*rsa.PublicKey)
 	if isRSA {
-		if errs := rsaSetupMD(d, legacy); errs != nil {
+		if errs := rsaSetupMD(d, pr); errs != nil {
 			return append(errs, evpLib)
 		}
 		o := signOpts{d: d}
@@ -98,10 +101,14 @@ func itemVerify(alg ossl.SigAlgorithm, sig, tbs []byte, k *keyData, legacy bool)
 	return nil
 }
 
-// rsaSetupMD is what rsa_setup_md raises for d: a digest that does not fetch, or that RSA
+// errNoKeytypeOp is what an operation on a key raises when no provider has the operation for it:
+// EVP_PKEY_CTX's init with no implementation fetched and no legacy method.
+var errNoKeytypeOp = ossl.Raised{Lib: ossl.LibEVP, Reason: "operation not supported for this keytype"}
+
+// rsaSetupMD is what rsa_setup_md raises for d: a digest that does not fetch from pr, or that RSA
 // signatures do not take.
-func rsaSetupMD(d *digest, legacy bool) []ossl.Raised {
-	if d.legacy && !legacy {
+func rsaSetupMD(d *digest, pr ossl.Providers) []ossl.Raised {
+	if !pr.Fetch(d.legacy) {
 		return []ossl.Raised{{Lib: ossl.LibEVP, Reason: "unsupported"}, provError("invalid digest"), provError("digest not allowed")}
 	}
 	if d.rsa == nil {
@@ -120,7 +127,7 @@ func nonRSAVerify(k *keyData, d *digest, data, sig []byte) bool {
 // pssItemVerify is ASN1_item_verify_ctx of an RSASSA-PSS signature: ossl_rsa_pss_to_ctx sets
 // EVP_DigestVerifyInit up with the algorithm's parameters, under an RSA-PSS key's restrictions, and
 // EVP_DigestVerify checks the signature.
-func pssItemVerify(a ossl.SigAlg, k *keyData, tbs, sig []byte, legacy bool) []ossl.Raised {
+func pssItemVerify(a ossl.SigAlg, k *keyData, tbs, sig []byte, pr ossl.Providers) []ossl.Raised {
 	var pub *rsa.PublicKey
 	var pss *ossl.RSAPSSPublicKey
 	switch q := k.pub.(type) {
@@ -140,7 +147,10 @@ func pssItemVerify(a ossl.SigAlg, k *keyData, tbs, sig []byte, legacy bool) []os
 	if d == nil || mgf1 == nil {
 		return []ossl.Raised{asn1Error("unknown digest"), rsaError("invalid pss parameters"), internal}
 	}
-	if errs := rsaSetupMD(d, legacy); errs != nil {
+	if pr.Props.FIPS() {
+		return []ossl.Raised{errNoKeytypeOp, internal}
+	}
+	if errs := rsaSetupMD(d, pr); errs != nil {
 		return append(errs, internal)
 	}
 	var keyMGF1 *digest
@@ -156,7 +166,7 @@ func pssItemVerify(a ossl.SigAlg, k *keyData, tbs, sig []byte, legacy bool) []os
 	}
 	// EVP_PKEY_CTX_set_rsa_mgf1_md: rsa_setup_mgf1_md, which takes SHA-1.
 	switch {
-	case mgf1.legacy && !legacy:
+	case !pr.Fetch(mgf1.legacy):
 		return []ossl.Raised{{Lib: ossl.LibEVP, Reason: "unsupported"}, provError("invalid digest"), internal}
 	case mgf1.rsa == nil, keyMGF1 != nil && keyMGF1.name != mgf1.name:
 		return []ossl.Raised{provError("digest not allowed"), internal}

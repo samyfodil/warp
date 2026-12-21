@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto"
 	"crypto/rand"
+	"crypto/rsa"
 	"encoding/asn1"
 	"errors"
 	"io"
@@ -22,6 +23,31 @@ import (
 type osslRaised []string
 
 func (e osslRaised) Error() string { return e[0] }
+
+// sigverInit is what EVP_DigestSignInit and EVP_DigestVerifyInit refuse before k signs or verifies
+// with o's digest, under the providers p: any key under fips=yes, which leaves no provider with
+// its signature; else a digest no provider answers, which the signature's provider fails to fetch
+// and RSA's then does not allow. SM2's takes SM3 only, which it compares names with.
+func sigverInit(k *keyData, o signOpts, p ossl.Providers) error {
+	if p.Props.FIPS() {
+		return osslRaised{errNoKeytypeOp.String()}
+	}
+	if o.d == nil || p.Fetch(o.d.legacy) {
+		return nil
+	}
+	invalid := osslRaised{mdFetchFailed.String(), ossl.Raised{Lib: ossl.LibProv, Reason: "invalid digest"}.String()}
+	switch pk := k.pub.(type) {
+	case *rsa.PublicKey, *ossl.RSAPSSPublicKey:
+		return append(invalid, ossl.Raised{Lib: ossl.LibProv, Reason: "digest not allowed"}.String())
+	case *ossl.ECPublicKey:
+		if !pk.SM2 {
+			return invalid
+		}
+	case *ossl.DSAPublicKey:
+		return invalid
+	}
+	return nil
+}
 
 // signFailure is err as node reports a signature's failure: the first error taken off the queue,
 // not peeked at.

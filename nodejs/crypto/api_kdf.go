@@ -789,23 +789,23 @@ func (a *api) getCipherInfo(c js.FunctionCall) (js.Value, error) {
 // a cipher not found or a length it refuses. Nothing pops the errors it raises.
 func (a *api) cipherInfo(nameOrNID, keyLength, ivLength js.Value) (js.Value, error) {
 	q := &a.b.q.Queue
-	legacy := legacyProvider(a.r)
+	p := providers(a.r)
 	var ci *ossl.Cipher
 	if nameOrNID.IsString() {
-		ci = ossl.CipherByName(cString(nameOrNID.String()), legacy)
+		ci = ossl.CipherByName(cString(nameOrNID.String()), p.Legacy)
 	} else {
 		nid, err := nameOrNID.ToInt32()
 		if err != nil {
 			return js.Value{}, err
 		}
-		ci = ossl.CipherByNID(q, int(nid), legacy)
+		ci = ossl.CipherByNID(q, int(nid), p.Legacy)
 	}
 	if ci == nil {
 		return js.Value{}, nil
 	}
 	ivLen, keyLen := ci.IV, ci.Key
 	if !keyLength.IsUndefined() || !ivLength.IsUndefined() {
-		ctx := &ossl.CipherCtx{Q: q, Legacy: legacy, Rand: a.b.rnd}
+		ctx := &ossl.CipherCtx{Q: q, P: p, Rand: a.b.rnd}
 		if !ctx.Init(ci, true, nil, nil) {
 			return js.Value{}, nil
 		}

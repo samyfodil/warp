@@ -20,8 +20,8 @@ type PEM struct {
 // recorded; Linux on arm64 has char unsigned and keeps bytes from 0x80.
 type PEMReader struct {
 	in []byte
-	// Legacy is whether OpenSSL's legacy provider is loaded, for the ciphers of encrypted blocks.
-	Legacy bool
+	// P are OpenSSL's providers, for the ciphers of encrypted blocks.
+	P Providers
 }
 
 func NewPEMReader(in []byte) *PEMReader { return &PEMReader{in: in} }
@@ -177,19 +177,18 @@ func (r *PEMReader) readBytes(match func(string) bool, pass []byte, passErr erro
 		if !match(b.Name) {
 			continue
 		}
-		if err := b.decrypt(pass, passErr, r.Legacy); err != nil {
+		if err := b.decrypt(pass, passErr, r.P); err != nil {
 			return nil, err
 		}
 		return b, nil
 	}
 }
 
-// decrypt is PEM_get_EVP_CIPHER_INFO and PEM_do_header, with the legacy provider loaded or not:
-// b's data decrypted as its header says, with a password callback that gives pass, or fails
-// raising passErr when pass is nil. The key is EVP_BytesToKey's, salted with the IV's first 8
-// bytes.
-func (b *PEM) decrypt(pass []byte, passErr error, legacy bool) error {
-	c, iv, err := cipherInfo(b.Header, legacy)
+// decrypt is PEM_get_EVP_CIPHER_INFO and PEM_do_header, under the providers p: b's data decrypted
+// as its header says, with a password callback that gives pass, or fails raising passErr when pass
+// is nil. The key is EVP_BytesToKey's, salted with the IV's first 8 bytes.
+func (b *PEM) decrypt(pass []byte, passErr error, p Providers) error {
+	c, iv, err := cipherInfo(b.Header, p.Legacy)
 	if err != nil || c == nil {
 		return err
 	}
@@ -197,7 +196,7 @@ func (b *PEM) decrypt(pass []byte, passErr error, legacy bool) error {
 		return raise(passErr, LibPEM, "bad password read")
 	}
 	var q Queue
-	x := &CipherCtx{Q: &q, Legacy: legacy}
+	x := &CipherCtx{Q: &q, P: p}
 	// EVP_DecryptInit_ex reads as much of the IV as the context's IV length.
 	if x.Init(c, false, nil, nil) && x.Init(nil, false, bytesToKey(pass, iv[:8], c.Key), iv[:x.IVLength()]) {
 		out := make([]byte, x.OutSize(len(b.Data)))

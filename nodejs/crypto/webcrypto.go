@@ -195,6 +195,12 @@ func (w *webCrypto) opFailed(cause error) (js.Value, error) {
 	var ce *codedError
 	if x, ok := thrownValue(cause); ok {
 		c = x
+	} else if _, ok := errors.AsType[jobFailed](cause); ok {
+		e, err := w.b.errorValue(cause)
+		if err != nil {
+			return js.Value{}, err
+		}
+		c = e
 	} else if errors.As(cause, &ce) {
 		e, err := w.r.NewError(ce.ctor, ce.msg)
 		if err != nil {
@@ -220,8 +226,32 @@ func (w *webCrypto) job(work func() ([]byte, error), result func([]byte) (js.Val
 	return w.jobWith(work, result, nil)
 }
 
-// jobWith is job with the rejection of a failure made by failed (nil: node's OperationError).
+// jobWith is job with the rejection of a failure made by failed (nil: node's OperationError). Its
+// work fetches what it runs, which under fips=yes no provider answers: digests, ciphers, MACs,
+// KDFs, signatures, key exchanges and key management, and RAND on a thread of the pool.
 func (w *webCrypto) jobWith(work func() ([]byte, error), result func([]byte) (js.Value, error), failed func(error) (js.Value, error)) (js.Value, error) {
+	return w.fetchingJob(errFetch, work, result, failed)
+}
+
+// fetchingJob is jobWith for a job whose fetch of its algorithm fails with fetchFailed under
+// fips=yes.
+func (w *webCrypto) fetchingJob(fetchFailed error, work func() ([]byte, error), result func([]byte) (js.Value, error), failed func(error) (js.Value, error)) (js.Value, error) {
+	if defaultProperties(w.r).FIPS() {
+		work = func() ([]byte, error) { return nil, fetchFailed }
+	}
+	return w.exportJob(work, result, failed)
+}
+
+// digestJob is a job of a digest, a HashJob or an HmacJob, whose EVP_DigestInit_ex fails under
+// fips=yes.
+func (w *webCrypto) digestJob(work func() ([]byte, error)) (js.Value, error) {
+	return w.fetchingJob(digestJobFailed, work, w.arrayBuffer, nil)
+}
+
+var digestJobFailed = jobFailed{digestInitFailed[0].String(), digestInitFailed[1].String()}
+
+// exportJob is jobWith for an export job, whose encoders take the key as its provider has it.
+func (w *webCrypto) exportJob(work func() ([]byte, error), result func([]byte) (js.Value, error), failed func(error) (js.Value, error)) (js.Value, error) {
 	if failed == nil {
 		failed = w.opFailed
 	}
@@ -272,6 +302,11 @@ func (w *webCrypto) uint8ArrayOf(b []byte) (js.Value, error) {
 // jobBytes is a job whose result is an ArrayBuffer of its bytes.
 func (w *webCrypto) jobBytes(work func() ([]byte, error)) (js.Value, error) {
 	return w.job(work, w.arrayBuffer)
+}
+
+// exportBytes is an export job whose result is an ArrayBuffer of the encoding.
+func (w *webCrypto) exportBytes(work func() ([]byte, error)) (js.Value, error) {
+	return w.exportJob(work, w.arrayBuffer, nil)
 }
 
 // ── CryptoKey ───────────────────────────────────────────────────────────────────────────────────

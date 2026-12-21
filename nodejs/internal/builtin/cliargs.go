@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
@@ -81,7 +82,32 @@ type Options struct {
 	EngineArgs []string
 	// engine is V8's flags, the process's.
 	engine *engineFlags
+	// process is what packages keep for the process (ProcessData).
+	process *processData
 }
+
+// processData is ProcessData's values, which a process's threads share.
+type processData struct {
+	mu     sync.Mutex
+	values map[any]any
+}
+
+// ProcessData is what r's process keeps under key, which a Worker's runtime and its parent's
+// share, as the threads of a process do OpenSSL's state: init's value, made the first time any of
+// them asks.
+func ProcessData(r *js.Runtime, key any, init func() any) any {
+	p := RuntimeOptions(r).process
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	v, ok := p.values[key]
+	if !ok {
+		v = init()
+		p.values[key] = v
+	}
+	return v
+}
+
+func newProcessData() *processData { return &processData{values: map[any]any{}} }
 
 // NewOptions are the options of a command line that gives none.
 func NewOptions() (*Options, error) {
@@ -89,14 +115,14 @@ func NewOptions() (*Options, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Options{values: maps.Clone(table.Values.m), engine: newEngineFlags()}, nil
+	return &Options{values: maps.Clone(table.Values.m), engine: newEngineFlags(), process: newProcessData()}, nil
 }
 
-// Clone is a copy of o: a Worker's options start as its parent's. V8's flags it shares, as the
-// threads of a process do.
+// Clone is a copy of o: a Worker's options start as its parent's. V8's flags and ProcessData it
+// shares, as the threads of a process do.
 func (o *Options) Clone() *Options {
 	c := &Options{values: maps.Clone(o.values), ExecArgv: slices.Clone(o.ExecArgv), EngineArgs: slices.Clone(o.EngineArgs),
-		engine: o.engine}
+		engine: o.engine, process: o.process}
 	for k, v := range c.values {
 		if list, ok := v.([]string); ok {
 			c.values[k] = slices.Clone(list)
@@ -640,7 +666,7 @@ func SplitNodeOptions(s string) ([]string, string) {
 func ParseCommandLine(args []string, h *hostos.Host) *CommandLine {
 	o, err := NewOptions()
 	if err != nil {
-		return &CommandLine{Options: &Options{values: map[string]any{}}, Rest: args, Errors: []string{err.Error()},
+		return &CommandLine{Options: &Options{values: map[string]any{}, process: newProcessData()}, Rest: args, Errors: []string{err.Error()},
 			ExitCode: ExitInvalidCommandLine}
 	}
 	c := &CommandLine{Options: o}
@@ -982,7 +1008,7 @@ func WorkerOptions(parent *Options, parentEnv, env func(string) (string, bool), 
 	if err != nil {
 		return parent.Clone(), nil, nil, []string{err.Error()}
 	}
-	o.engine = parent.engine
+	o.engine, o.process = parent.engine, parent.process
 	keepProcess := func(from *Options) {
 		for k := range perProcessOptions {
 			if v, ok := from.values[k]; ok {
@@ -1033,7 +1059,7 @@ func RuntimeOptions(r *js.Runtime) *Options {
 	}
 	o, err := NewOptions()
 	if err != nil {
-		return &Options{values: map[string]any{}}
+		return &Options{values: map[string]any{}, process: newProcessData()}
 	}
 	SetOptions(r, o)
 	return o

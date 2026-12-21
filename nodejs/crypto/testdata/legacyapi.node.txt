@@ -1,4 +1,4 @@
-exports checkPrime,checkPrimeSync,createCipheriv,createDecipheriv,createDiffieHellman,createDiffieHellmanGroup,createECDH,createHash,createHmac,createPrivateKey,createPublicKey,createSecretKey,createSign,createVerify,diffieHellman,generatePrime,generatePrimeSync,getCiphers,getCipherInfo,getCurves,getDiffieHellman,getHashes,hkdf,hkdfSync,pbkdf2,pbkdf2Sync,generateKeyPair,generateKeyPairSync,generateKey,generateKeySync,privateDecrypt,privateEncrypt,publicDecrypt,publicEncrypt,randomBytes,randomFill,randomFillSync,randomInt,randomUUID,scrypt,scryptSync,sign,setEngine,timingSafeEqual,getFips,verify,hash,Certificate,Cipher,Cipheriv,Decipher,Decipheriv,DiffieHellman,DiffieHellmanGroup,ECDH,Hash,Hmac,KeyObject,Sign,Verify,X509Certificate,secureHeapUsed,constants,webcrypto,subtle,getRandomValues,prng,pseudoRandomBytes,rng
+exports checkPrime,checkPrimeSync,createCipheriv,createDecipheriv,createDiffieHellman,createDiffieHellmanGroup,createECDH,createHash,createHmac,createPrivateKey,createPublicKey,createSecretKey,createSign,createVerify,diffieHellman,generatePrime,generatePrimeSync,getCiphers,getCipherInfo,getCurves,getDiffieHellman,getHashes,hkdf,hkdfSync,pbkdf2,pbkdf2Sync,generateKeyPair,generateKeyPairSync,generateKey,generateKeySync,privateDecrypt,privateEncrypt,publicDecrypt,publicEncrypt,randomBytes,randomFill,randomFillSync,randomInt,randomUUID,scrypt,scryptSync,sign,setEngine,timingSafeEqual,getFips,setFips,verify,hash,Certificate,Cipher,Cipheriv,Decipher,Decipheriv,DiffieHellman,DiffieHellmanGroup,ECDH,Hash,Hmac,KeyObject,Sign,Verify,X509Certificate,secureHeapUsed,fips,constants,webcrypto,subtle,getRandomValues,prng,pseudoRandomBytes,rng
   checkPrime data function wec
   checkPrimeSync data function wec
   createCipheriv data function wec
@@ -44,6 +44,7 @@ exports checkPrime,checkPrimeSync,createCipheriv,createDecipheriv,createDiffieHe
   setEngine data function wec
   timingSafeEqual data function wec
   getFips data function wec
+  setFips data function wec
   verify data function wec
   hash data function wec
   Certificate data function wec
@@ -61,6 +62,7 @@ exports checkPrime,checkPrimeSync,createCipheriv,createDecipheriv,createDiffieHe
   Verify data function wec
   X509Certificate data function wec
   secureHeapUsed data function wec
+  fips accessor function:deprecated function:deprecated --
   constants data object -e-
   webcrypto accessor function:get undefined e-
   subtle accessor function:get undefined e-

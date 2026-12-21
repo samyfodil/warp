@@ -135,7 +135,7 @@ type PFX struct {
 
 // ParsePKCS12 is d2i_PKCS12_bio then PKCS12_parse with the password pass, nil for none. As
 // PKCS12_parse takes it, a password ends at its first zero byte.
-func ParsePKCS12(data, pass []byte, legacy bool) (*PFX, error) {
+func ParsePKCS12(data, pass []byte, p Providers) (*PFX, error) {
 	der, err := readBIO(data, -1)
 	if err != nil {
 		return nil, err
@@ -152,12 +152,12 @@ func ParsePKCS12(data, pass []byte, legacy bool) (*PFX, error) {
 		// No password and an empty one are different passwords to PKCS#12: the MAC tells which.
 		pass = nil
 		if mac != nil {
-			ok, err := verifyMAC(authSafe, mac, nil, legacy)
+			ok, err := verifyMAC(authSafe, mac, nil, p)
 			if err != nil {
 				return nil, err
 			}
 			if !ok {
-				if ok, err = verifyMAC(authSafe, mac, []byte{}, legacy); err != nil {
+				if ok, err = verifyMAC(authSafe, mac, []byte{}, p); err != nil {
 					return nil, err
 				}
 				if !ok {
@@ -170,7 +170,7 @@ func ParsePKCS12(data, pass []byte, legacy bool) (*PFX, error) {
 		if mac == nil {
 			return nil, fail("mac absent")
 		}
-		ok, err := verifyMAC(authSafe, mac, pass, legacy)
+		ok, err := verifyMAC(authSafe, mac, pass, p)
 		if err != nil {
 			return nil, err
 		}
@@ -180,7 +180,7 @@ func ParsePKCS12(data, pass []byte, legacy bool) (*PFX, error) {
 	}
 	pfx := &PFX{}
 	var certs []*x509.Certificate
-	if err := parseAuthSafes(authSafe, pass, legacy, pfx, &certs); err != nil {
+	if err := parseAuthSafes(authSafe, pass, p, pfx, &certs); err != nil {
 		return nil, raise(err, LibPKCS12, "parse error")
 	}
 	for _, c := range certs {
@@ -236,9 +236,9 @@ func data(p7 *Value) ([]byte, error) {
 	return p7.Fields[1].Bytes, nil
 }
 
-// verifyMAC is PKCS12_verify_mac, with the legacy provider loaded or not: whether the MAC is the
-// password's; an error is one generating it.
-func verifyMAC(authSafe, mac *Value, pass []byte, legacy bool) (bool, error) {
+// verifyMAC is PKCS12_verify_mac under the providers p: whether the MAC is the password's; an error
+// is one generating it.
+func verifyMAC(authSafe, mac *Value, pass []byte, p Providers) (bool, error) {
 	content, err := data(authSafe)
 	if err != nil {
 		return false, err
@@ -246,10 +246,11 @@ func verifyMAC(authSafe, mac *Value, pass []byte, legacy bool) (bool, error) {
 	dinfo := mac.Fields[0]
 	alg := string(dinfo.Fields[0].Fields[0].Bytes)
 	newHash, ok := macDigests[alg]
-	if l, isLegacy := legacyDigests[alg]; isLegacy {
-		if !legacy {
-			return false, errUnsupported
-		}
+	l, isLegacy := legacyDigests[alg]
+	if (ok || isLegacy) && !p.Fetch(isLegacy) {
+		return false, errUnsupported
+	}
+	if isLegacy {
 		newHash, ok = l, true
 	}
 	if !ok {
@@ -272,7 +273,7 @@ func verifyMAC(authSafe, mac *Value, pass []byte, legacy bool) (bool, error) {
 }
 
 // parseAuthSafes is parse_pk12: the key and certificates of the safes, decrypted with pass.
-func parseAuthSafes(authSafe *Value, pass []byte, legacy bool, pfx *PFX, certs *[]*x509.Certificate) error {
+func parseAuthSafes(authSafe *Value, pass []byte, p Providers, pfx *PFX, certs *[]*x509.Certificate) error {
 	content, err := data(authSafe)
 	if err != nil {
 		return err
@@ -298,7 +299,7 @@ func parseAuthSafes(authSafe *Value, pass []byte, legacy bool, pfx *PFX, certs *
 				return fail("decode error")
 			}
 			ec := enc.Fields[1]
-			plain, err := Decrypt(ec.Fields[1], pass, ec.Fields[2].Bytes, legacy)
+			plain, err := Decrypt(ec.Fields[1], pass, ec.Fields[2].Bytes, p)
 			if err != nil {
 				return err
 			}
@@ -308,7 +309,7 @@ func parseAuthSafes(authSafe *Value, pass []byte, legacy bool, pfx *PFX, certs *
 		default:
 			continue
 		}
-		if err := parseBags(bags.Items, pass, legacy, pfx, certs); err != nil {
+		if err := parseBags(bags.Items, pass, p, pfx, certs); err != nil {
 			return err
 		}
 	}
@@ -325,7 +326,7 @@ func bagKey(info *Value) (crypto.PrivateKey, error) {
 }
 
 // parseBags is parse_bags: the first key, and the X.509 certificates.
-func parseBags(bags []*Value, pass []byte, legacy bool, pfx *PFX, certs *[]*x509.Certificate) error {
+func parseBags(bags []*Value, pass []byte, p Providers, pfx *PFX, certs *[]*x509.Certificate) error {
 	for _, bag := range bags {
 		value := bag.Fields[1]
 		switch string(bag.Fields[0].Bytes) {
@@ -344,7 +345,7 @@ func parseBags(bags []*Value, pass []byte, legacy bool, pfx *PFX, certs *[]*x509
 			if pfx.Key != nil {
 				continue
 			}
-			plain, err := Decrypt(value.Fields[0], pass, value.Fields[1].Bytes, legacy)
+			plain, err := Decrypt(value.Fields[0], pass, value.Fields[1].Bytes, p)
 			if err != nil {
 				return err
 			}
@@ -369,7 +370,7 @@ func parseBags(bags []*Value, pass []byte, legacy bool, pfx *PFX, certs *[]*x509
 			}
 			*certs = append(*certs, c)
 		case oidSafeContent:
-			if err := parseBags(value.Items, pass, legacy, pfx, certs); err != nil {
+			if err := parseBags(value.Items, pass, p, pfx, certs); err != nil {
 				return err
 			}
 		}

@@ -10,9 +10,9 @@ import (
 // false where OpenSSL's fails, with the errors OpenSSL raises raised on Q.
 type CipherCtx struct {
 	Q *Queue
-	// Legacy is whether the legacy provider is loaded, Rand what RAND_bytes draws from.
-	Legacy bool
-	Rand   io.Reader
+	// P are the providers a fetch is answered from, Rand what RAND_bytes draws from.
+	P    Providers
+	Rand io.Reader
 
 	cipher  *Cipher
 	encrypt bool
@@ -64,11 +64,11 @@ func (x *CipherCtx) Init(c *Cipher, encrypt bool, key, iv []byte) bool {
 	}
 	if c != nil && x.cipher != nil {
 		noPad := x.noPad
-		*x = CipherCtx{Q: x.Q, Legacy: x.Legacy, Rand: x.Rand, noPad: noPad}
+		*x = CipherCtx{Q: x.Q, P: x.P, Rand: x.Rand, noPad: noPad}
 	}
 	x.encrypt = encrypt
 	if c != nil {
-		if !c.Fetchable(x.Legacy) {
+		if !c.Fetchable(x.P) {
 			x.Q.Raise(Raised{LibEVP, "unsupported"})
 			return false
 		}

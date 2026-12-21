@@ -137,6 +137,14 @@ func TestRSARecover(t *testing.T) { check(t, "testdata/rsarecover.js") }
 // the module has no property of its own once it reads it.
 func TestLegacyAPI(t *testing.T) { check(t, "testdata/legacyapi.js") }
 
+// setFips, getFips and the deprecated fips, and every call under fips=yes: what fails to fetch its
+// algorithm, what OpenSSL computed before and kept (a digest's cache, a key's legacy form, a
+// certificate's extensions), the errors left on the queue, and the pool's DRBG failing.
+//
+// Ablate: make a key's legacy form per KeyObject rather than per EVP_PKEY, and leave nothing on
+// the queue when a fingerprint fails.
+func TestFIPS(t *testing.T) { check(t, "testdata/fips.js") }
+
 // Under --pending-deprecation, the aliases settle as randomBytes deprecated, which warns once.
 func TestLegacyAPIPending(t *testing.T) {
 	checkWith(t, "testdata/legacyapi_pending.js", "--pending-deprecation")

@@ -8,9 +8,9 @@ import "slices"
 type Queue struct {
 	errs  []Raised
 	marks []int
-	// Legacy is whether the library context the thread's calls use has OpenSSL's legacy provider
-	// loaded (node's --openssl-legacy-provider), for the ciphers of encrypted keys.
-	Legacy bool
+	// P are the providers of the library context the thread's calls use, for the ciphers of
+	// encrypted keys.
+	P Providers
 }
 
 const queueSize = 15

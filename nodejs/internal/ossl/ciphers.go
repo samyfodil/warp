@@ -113,11 +113,11 @@ func CipherByNID(q *Queue, nid int, legacy bool) *Cipher {
 	return CipherByName(sn, legacy)
 }
 
-// CipherNames are getCiphers' names: those of the ciphers a provider implements, sorted.
-func CipherNames(legacy bool) []string {
-	var names []string
+// CipherNames are getCiphers' names: those of the ciphers EVP_CIPHER_fetch finds in p, sorted.
+func CipherNames(p Providers) []string {
+	names := []string{}
 	for i := range cipherTable {
-		if c := &cipherTable[i]; legacy || !c.Legacy {
+		if c := &cipherTable[i]; c.Fetchable(p) {
 			names = append(names, c.Names...)
 		}
 	}
@@ -125,5 +125,5 @@ func CipherNames(legacy bool) []string {
 	return names
 }
 
-// Fetchable is whether EVP_CIPHER_fetch finds an implementation of c.
-func (c *Cipher) Fetchable(legacy bool) bool { return legacy || !c.Legacy }
+// Fetchable is whether EVP_CIPHER_fetch finds an implementation of c in p.
+func (c *Cipher) Fetchable(p Providers) bool { return p.Fetch(c.Legacy) }

@@ -34,7 +34,7 @@ func TestEncryptPKCS8Wrap(t *testing.T) {
 		if got := pbe2.Fields[1].Fields[1].DER; !bytes.Equal(got, param) {
 			t.Errorf("%s: parameters % x, want % x", name, got, param)
 		}
-		plain, err := Decrypt(sig.Fields[0], []byte("pass"), sig.Fields[1].Bytes, false)
+		plain, err := Decrypt(sig.Fields[0], []byte("pass"), sig.Fields[1].Bytes, Providers{})
 		if err != nil || !bytes.Equal(plain, der) {
 			t.Errorf("%s: decrypts to % x, %v", name, plain, err)
 		}

@@ -455,6 +455,10 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 					return js.Value{}, protoMethod("Unknown method: " + method)
 				}
 			}
+			// SSL_CTX_new loads its ciphers and digests, and finds none under fips=yes.
+			if providers(r).Props.FIPS() {
+				return js.Value{}, cryptoError(r, ossl.LibSSL, "library has no ciphers")
+			}
 			sc.minVer, sc.maxVer = uint16(min), uint16(max)
 			return js.Value{}, nil
 		}),
@@ -520,7 +524,7 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 			if p := call.Argument(1); p.IsString() {
 				pass = []byte(p.String())
 			}
-			k, err := ossl.ReadPrivateKey(data, pass, legacyProvider(r))
+			k, err := ossl.ReadPrivateKey(data, pass, providers(r))
 			if err != nil {
 				return js.Value{}, throwOSSL(r, err, "PEM_read_bio_PrivateKey")
 			}
@@ -582,7 +586,7 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 				pass = append([]byte{}, b...)
 			}
 			sc.leaf, sc.issuer = nil, nil
-			pfx, err := ossl.ParsePKCS12(data, pass, legacyProvider(r))
+			pfx, err := ossl.ParsePKCS12(data, pass, providers(r))
 			if err != nil {
 				e := err.(*ossl.Error)
 				if e.Reason == "unsupported" {
