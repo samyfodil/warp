@@ -33,6 +33,10 @@ openssl genpkey -paramfile "$t/dsa.par" -out "$t/dsa.key"
 openssl genpkey -algorithm DH -pkeyopt group:ffdhe2048 -out "$t/dh.key"
 openssl genpkey -algorithm DHX -pkeyopt dh_rfc5114:2 -out "$t/dhx.key"
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$t/p256.key"
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:brainpoolP256r1 -out "$t/bp256.key"
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:secp256k1 -out "$t/k256.key"
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:sect163k1 -out "$t/k163.key"
+openssl genpkey -algorithm SM2 -out "$t/sm2.key"
 openssl genpkey -algorithm ED25519 -out "$t/ed25519.key"
 openssl genpkey -algorithm ED448 -out "$t/ed448.key"
 openssl genpkey -algorithm X25519 -out "$t/x25519.key"
@@ -50,6 +54,10 @@ self dsa-sha256 "$t/dsa.key" -sha256
 self dsa-sha1 "$t/dsa.key" -sha1
 self p256 "$t/p256.key" -sha256
 self p256-sha1 "$t/p256.key" -sha1
+self brainpool "$t/bp256.key" -sha256
+self secp256k1 "$t/k256.key" -sha256
+self sect163k1 "$t/k163.key" -sha256
+self sm2 "$t/sm2.key" -sm3
 self ed25519 "$t/ed25519.key"
 self ed448 "$t/ed448.key"
 issued dh "$t/dh.key" "$t/rsa.key" -sha256

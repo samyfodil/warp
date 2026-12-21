@@ -22,6 +22,7 @@ const (
 	LibEC      Lib = 16
 	LibSSL     Lib = 20
 	LibPKCS12  Lib = 35
+	LibSM2     Lib = 53
 	LibProv    Lib = 57
 	LibDecoder Lib = 60
 )
@@ -31,7 +32,7 @@ var libNames = map[Lib]string{
 	LibEVP: "digital envelope routines", LibOBJ: "object identifier routines", LibDSA: "dsa routines", LibPEM: "PEM routines",
 	LibX509: "x509 certificate routines", LibASN1: "asn1 encoding routines",
 	LibCrypto: "common libcrypto routines", LibEC: "elliptic curve routines", LibSSL: "SSL routines",
-	LibPKCS12: "PKCS12 routines", LibProv: "Provider routines", LibDecoder: "DECODER routines",
+	LibPKCS12: "PKCS12 routines", LibSM2: "SM2 routines", LibProv: "Provider routines", LibDecoder: "DECODER routines",
 }
 
 // Name is the library's name as ERR_lib_error_string has it.
@@ -113,7 +114,7 @@ var commonReasons = map[string]uint32{
 	"RSA lib": 0x80004, "DSA lib": 0x8000A, "EC lib": 0x80010, "ASN1 lib": 0x8000D, "nested asn1 error": 0x8010A,
 	"interrupted or cancelled": 0x80109, "unsupported": 0x8010C, "passed invalid argument": 0x80106,
 	"EVP lib": 0x80006, "malloc failure": 0xC0100, "BN lib": 0x80003, "called a function you should not call": 0xC0101,
-	"internal error": 0xC0103,
+	"internal error": 0xC0103, "ECDSA lib": 0x8002A,
 }
 
 var reasons = map[Lib]map[string]uint32{
@@ -139,7 +140,11 @@ var reasons = map[Lib]map[string]uint32{
 		"unsupported encryption": 114, "header too long": 128, "missing dek iv": 129,
 		"unexpected dek iv": 130, "unsupported cipher": 113,
 	},
-	LibBN: {"bits too small": 118, "called with even modulus": 102, "no inverse": 108, "no prime candidate": 121},
+	LibBN: {
+		"bits too small": 118, "called with even modulus": 102, "div by zero": 103, "no inverse": 108,
+		"no prime candidate": 121, "not a square": 111, "p is not prime": 112, "too many iterations": 113,
+		"no solution": 116,
+	},
 	LibDH: {
 		"no private value": 100, "bad generator": 101, "modulus too large": 103, "decode error": 104,
 		"parameter encoding error": 105, "bn error": 106, "bn decode error": 109, "invalid parameter nid": 114,
@@ -163,9 +168,29 @@ var reasons = map[Lib]map[string]uint32{
 	},
 	LibOBJ: {"unknown nid": 101},
 	LibEC: {
-		"buffer too small": 100, "invalid encoding": 102, "point is not on curve": 107,
-		"invalid compressed point": 110, "ec group new by name failure": 119,
-		"missing private key": 125, "unknown group": 129, "decode error": 142,
+		"asn1 error": 115, "bad signature": 156, "bignum out of range": 144, "buffer too small": 100,
+		"cannot invert": 165, "coordinates out of range": 146, "curve does not support ecdh": 160,
+		"curve does not support ecdsa": 170, "curve does not support signing": 159, "decode error": 142,
+		"discriminant is zero": 118, "ec group new by name failure": 119, "explicit params not supported": 127,
+		"failed making public key": 166, "field too large": 143, "gf2m not supported": 147,
+		"group2pkparameters failure": 120, "i2d ecpkparameters failure": 121, "incompatible objects": 101,
+		"invalid a": 168, "invalid argument": 112, "invalid b": 169, "invalid cofactor": 171,
+		"invalid compressed point": 110, "invalid compression bit": 109, "invalid curve": 141,
+		"invalid digest": 151, "invalid digest type": 138, "invalid encoding": 102, "invalid field": 103,
+		"invalid form": 104, "invalid generator": 173, "invalid group order": 122, "invalid key": 116,
+		"invalid length": 117, "invalid named group conversion": 174, "invalid output length": 161,
+		"invalid p": 172, "invalid peer key": 133, "invalid pentanomial basis": 132, "invalid private key": 123,
+		"invalid seed": 175, "invalid trinomial basis": 137, "kdf parameter error": 148, "keys not set": 140,
+		"ladder post failure": 136, "ladder pre failure": 153, "ladder step failure": 162, "missing OID": 167,
+		"missing parameters": 124, "missing private key": 125, "need new setup values": 157,
+		"not a NIST prime": 135, "not implemented": 126, "not initialized": 111, "no parameters set": 139,
+		"no private value": 154, "operation not supported": 152, "passed null parameter": 134,
+		"peer key error": 149, "point arithmetic failure": 155, "point at infinity": 106,
+		"point coordinates blind failure": 163, "point is not on curve": 107,
+		"random number generation failed": 158, "shared info error": 150, "slot full": 108,
+		"too many retries": 176, "undefined generator": 113, "undefined order": 128, "unknown cofactor": 164,
+		"unknown group": 129, "unknown order": 114, "unsupported field": 131, "wrong curve parameters": 145,
+		"wrong order": 130,
 	},
 	LibPKCS12: {
 		"decode error": 101, "key gen error": 107, "parse error": 114, "pkcs12 cipherfinal error": 116,
@@ -179,7 +204,7 @@ var reasons = map[Lib]map[string]uint32{
 		"xts duplicated keys": 149, "unable to get passphrase": 159, "failed during derivation": 164,
 		"mismatching domain parameters": 203, "invalid input length": 230, "failed to set parameter": 104,
 		"unsupported key size": 153, "key size too small": 171, "invalid digest": 122, "digest not allowed": 174,
-		"pss saltlen too small": 172, "invalid salt length": 112,
+		"pss saltlen too small": 172, "invalid salt length": 112, "missing OID": 209,
 	},
 	LibX509: {"key values mismatch": 116, "base64 decode error": 118},
 	LibSSL:  {"no cipher match": 185, "unknown certificate type": 247, "wrong ssl version": 266, "no renegotiation": 339},

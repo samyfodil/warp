@@ -273,15 +273,13 @@ func pkiKey(typ string, in []byte) (crypto.PrivateKey, error) {
 		return nil, err
 	}
 	alg := algName(string(info.Fields[1].Fields[0].Bytes))
-	// SM2 keys are EC keys on the SM2 curve, and ec_check keeps each decoder to its own.
+	// SM2 keys are EC keys on the SM2 curve. ec_check lets the EC decoders take them too, and the
+	// SM2 ones no other.
 	if alg != typ && (typ != "SM2" || alg != "EC") {
 		return nil, &Error{}
 	}
-	if alg == "EC" && sm2Curve(info.Fields[1]) != (typ == "SM2") {
+	if typ == "SM2" && !sm2Curve(info.Fields[1]) {
 		return nil, errKeyRejected
-	}
-	if typ == "SM2" {
-		return nil, errNoGoKey
 	}
 	return infoKey(info)
 }
@@ -292,7 +290,7 @@ func typeSpecificKey(typ string, in []byte) (crypto.PrivateKey, error) {
 	case "RSA":
 		return rsaKey(in)
 	case "EC":
-		return ecKey(in, nil)
+		return asPrivateKey(ecKey(in, nil))
 	}
 	return dsaTypeKey(in)
 }
@@ -407,7 +405,22 @@ func algName(oid string) string {
 
 // sm2Curve is whether an EC key's AlgorithmIdentifier names the SM2 curve.
 func sm2Curve(alg *Value) bool {
-	return len(alg.Fields) > 1 && alg.Fields[1] != nil && alg.Fields[1].Tag == tagOID && string(alg.Fields[1].Bytes) == oidSM2Curve
+	if len(alg.Fields) < 2 || alg.Fields[1] == nil {
+		return false
+	}
+	switch p := alg.Fields[1]; p.Tag {
+	case tagOID:
+		return string(p.Bytes) == oidSM2Curve
+	case tagSequence:
+		// ossl_x509_algor_is_sm2: explicit parameters that are the SM2 curve's.
+		v, err := Decode(p.DER, ecpkParametersItem)
+		if err != nil {
+			return false
+		}
+		g, err := ecGroupOf(v)
+		return err == nil && g.SM2()
+	}
+	return false
 }
 
 // legacyPrivateKey is pem_read_bio_key_legacy: the key of the first block named for one. What its

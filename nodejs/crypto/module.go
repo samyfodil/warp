@@ -16,7 +16,6 @@
 package crypto
 
 import (
-	"crypto/ecdsa"
 	"crypto/rsa"
 	"crypto/subtle"
 	"encoding/pem"
@@ -213,7 +212,7 @@ func (b *binding) errorFrom(left []string, err error) (js.Value, error) {
 	if e, ok := errors.AsType[encodeFailure](err); ok {
 		return b.r.NewError("Error", string(e))
 	}
-	if k, ok := errors.AsType[keygenFailed](err); ok {
+	if k, ok := errors.AsType[jobFailed](err); ok {
 		q := append(left, k...)
 		if len(q) == 0 {
 			q = []string{k.Error()}
@@ -238,7 +237,7 @@ func (b *binding) errorValue(err error) (js.Value, error) { return b.errorFrom(n
 func (b *binding) throw(err error) error {
 	var left []string
 	_, plain := errors.AsType[opensslPlain](err)
-	_, job := errors.AsType[keygenFailed](err)
+	_, job := errors.AsType[jobFailed](err)
 	if plain || job || opensslMessage.MatchString(err.Error()) {
 		left = b.q.take()
 	}
@@ -632,6 +631,9 @@ func (b *binding) install() error {
 			}
 		}
 		k, err := jwkImport(m, a.Argument(1).ToBoolean())
+		if e, ok := errors.AsType[errInvalidJWK](err); ok {
+			return js.Value{}, nerrors.Coded(vm, "TypeError", "ERR_CRYPTO_INVALID_JWK", string(e))
+		}
 		if err != nil {
 			return js.Value{}, nil
 		}
@@ -694,8 +696,12 @@ func (b *binding) install() error {
 				return o, nil
 			}
 			return o, setProps(o, []prop{{"modulusLength", p.P.BitLen()}, {"divisorLength", p.Q.BitLen()}})
-		case *ecdsa.PublicKey:
-			return o, setProps(o, []prop{{"namedCurve", curveNames[p.Curve]}})
+		case *ossl.ECPublicKey:
+			// An SM2 key has no details.
+			if p.SM2 {
+				return o, nil
+			}
+			return o, setProps(o, []prop{{"namedCurve", curveName(p.Group.Curve)}})
 		}
 		return o, nil
 	})
@@ -755,6 +761,9 @@ func (b *binding) install() error {
 		members, err := jwk(k)
 		if errors.Is(err, errJWKUnsupported) {
 			return js.Value{}, nerrors.Coded(vm, "Error", "ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE", err.Error())
+		}
+		if e, ok := errors.AsType[errJWKCurve](err); ok {
+			return js.Value{}, nerrors.Coded(vm, "Error", "ERR_CRYPTO_JWK_UNSUPPORTED_CURVE", string(e))
 		}
 		if err != nil {
 			return js.Value{}, b.throw(err)
@@ -876,7 +885,7 @@ func (b *binding) install() error {
 		if cb := a.Argument(6); cb.IsFunction() {
 			err := b.async(cb, func() (func() (js.Value, error), error) {
 				sig, err := sign(b.rnd, k, data, o)
-				return func() (js.Value, error) { return b.buf(sig) }, signFailure(err)
+				return func() (js.Value, error) { return b.buf(sig) }, signJobFailure(err)
 			})
 			return js.Value{}, err
 		}
@@ -899,7 +908,7 @@ func (b *binding) install() error {
 		if cb := a.Argument(7); cb.IsFunction() {
 			err := b.async(cb, func() (func() (js.Value, error), error) {
 				res, err := verify(k, data, sig, o)
-				return func() (js.Value, error) { return vm.ToValue(res) }, signFailure(err)
+				return func() (js.Value, error) { return vm.ToValue(res) }, signJobFailure(err)
 			})
 			return js.Value{}, err
 		}
@@ -1037,7 +1046,7 @@ func cryptoBinding(r *js.Runtime) (js.Value, error) {
 	}{
 		{"getCachedAliases", 0, func(js.FunctionCall) (js.Value, error) { return cachedAliases(r) }},
 		{"getCiphers", 0, func(js.FunctionCall) (js.Value, error) { return r.ToValue(guardedCipherNames(r)) }},
-		{"getCurves", 0, func(js.FunctionCall) (js.Value, error) { return r.ToValue(curves) }},
+		{"getCurves", 0, func(js.FunctionCall) (js.Value, error) { return r.ToValue(builtinCurveNames()) }},
 		{"getHashes", 0, func(js.FunctionCall) (js.Value, error) { return r.ToValue(listedHashes(r)) }},
 		// Go's crypto keeps no secure heap: none of it is used.
 		{"secureHeapUsed", 0, func(js.FunctionCall) (js.Value, error) { return r.NewBigInt(new(big.Int)) }},

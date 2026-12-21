@@ -4,8 +4,6 @@ package certobj
 
 import (
 	"bytes"
-	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/rsa"
 	"crypto/sha1"
 	"crypto/sha256"
@@ -135,9 +133,11 @@ func ASN1Time(t time.Time) string {
 	return t.UTC().Format("Jan _2 15:04:05 2006 GMT")
 }
 
-var curveNames = map[string][2]string{
-	"P-224": {"secp224r1", "P-224"}, "P-256": {"prime256v1", "P-256"},
-	"P-384": {"secp384r1", "P-384"}, "P-521": {"secp521r1", "P-521"},
+// nistNames are EC_curve_nid2nist's names, by the curves' short names.
+var nistNames = map[string]string{
+	"sect163r2": "B-163", "sect233r1": "B-233", "sect283r1": "B-283", "sect409r1": "B-409", "sect571r1": "B-571",
+	"sect163k1": "K-163", "sect233k1": "K-233", "sect283k1": "K-283", "sect409k1": "K-409", "sect571k1": "K-571",
+	"prime192v1": "P-192", "secp224r1": "P-224", "prime256v1": "P-256", "secp384r1": "P-384", "secp521r1": "P-521",
 }
 
 // Object is X509ToObject.
@@ -199,22 +199,30 @@ func Object(r *js.Runtime, c *x509.Certificate) (js.Value, error) {
 			v any
 		}{{"modulus", strings.ToUpper(k.N.Text(16))}, {"bits", k.N.BitLen()},
 			{"exponent", "0x" + strconv.FormatInt(int64(k.E), 16)}, {"pubkey", pub}}...)
-	case *ecdsa.PublicKey:
-		// The uncompressed point (X9.62), as node gives it.
-		point := elliptic.Marshal(k.Curve, k.X, k.Y)
-		pub, err := buffer.WrapBytes(r, point)
+	case *ossl.ECPublicKey:
+		// The order's bits (GetECGroupBits), the point in the key's form (GetECPubKey), and for a
+		// named curve its short and NIST names, undefined for none. An SM2 key is no EVP_PKEY_EC.
+		if k.SM2 {
+			break
+		}
+		c := k.Group.Curve
+		pub, err := buffer.WrapBytes(r, c.Encode(k.Point, k.Form))
 		if err != nil {
 			return js.Value{}, err
 		}
 		props = append(props, []struct {
 			k string
 			v any
-		}{{"bits", k.Curve.Params().BitSize}, {"pubkey", pub}}...)
-		if n, ok := curveNames[k.Curve.Params().Name]; ok {
+		}{{"bits", c.N.BitLen()}, {"pubkey", pub}}...)
+		if c.NID != 0 {
+			var nist any = js.Value{}
+			if n, ok := nistNames[c.Name]; ok {
+				nist = n
+			}
 			props = append(props, []struct {
 				k string
 				v any
-			}{{"asn1Curve", n[0]}, {"nistCurve", n[1]}}...)
+			}{{"asn1Curve", c.Name}, {"nistCurve", nist}}...)
 		}
 	}
 	props = append(props, []struct {

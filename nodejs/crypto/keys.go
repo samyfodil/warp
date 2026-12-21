@@ -1,11 +1,10 @@
 package crypto
 
 import (
+	"bytes"
 	"crypto"
 	"crypto/ecdh"
-	"crypto/ecdsa"
 	"crypto/ed25519"
-	"crypto/elliptic"
 	"crypto/rsa"
 	"crypto/subtle"
 	"crypto/x509"
@@ -16,9 +15,11 @@ import (
 	"io"
 	"math/big"
 	"slices"
+	"strings"
 
 	"github.com/cloudflare/circl/sign/ed448"
 
+	"github.com/samyfodil/warp/nodejs/internal/ec"
 	"github.com/samyfodil/warp/nodejs/internal/ossl"
 )
 
@@ -26,8 +27,8 @@ import (
 type keyData struct {
 	secret []byte
 	pub    crypto.PublicKey
-	// priv is an *rsa.PrivateKey, *ecdsa.PrivateKey, ed25519.PrivateKey, ed448.PrivateKey or one of
-	// ossl's DSA, DH and RSA-PSS keys; nil for a public key.
+	// priv is an *rsa.PrivateKey, ed25519.PrivateKey, ed448.PrivateKey or one of ossl's EC, DSA, DH
+	// and RSA-PSS keys; nil for a public key.
 	priv  crypto.PrivateKey
 	xpriv *ecdh.PrivateKey
 	x448  *x448Key
@@ -44,9 +45,14 @@ func (k *keyData) kind() string {
 }
 
 // asymmetricKeyType is node's: rsa, rsa-pss, dsa, dh, ec, ed25519, ed448, x25519, x448; "" for an
-// X9.42 DH key, which node has no name for.
+// X9.42 DH key or an SM2 key, which node has no name for.
 func (k *keyData) asymmetricKeyType() string {
 	switch p := k.pub.(type) {
+	case *ossl.ECPublicKey:
+		if p.SM2 {
+			return ""
+		}
+		return "ec"
 	case *ossl.RSAPSSPublicKey:
 		return "rsa-pss"
 	case *ossl.DSAPublicKey:
@@ -62,8 +68,6 @@ func (k *keyData) asymmetricKeyType() string {
 		return "x448"
 	case *rsa.PublicKey:
 		return "rsa"
-	case *ecdsa.PublicKey:
-		return "ec"
 	case ed25519.PublicKey:
 		return "ed25519"
 	case *ecdh.PublicKey:
@@ -72,22 +76,41 @@ func (k *keyData) asymmetricKeyType() string {
 	return ""
 }
 
-// curveNames maps a curve to node's (OpenSSL's) name for it, and back.
-var curveNames = map[elliptic.Curve]string{
-	elliptic.P256(): "prime256v1",
-	elliptic.P384(): "secp384r1",
-	elliptic.P521(): "secp521r1",
+// nistCurves are the curves EC_curve_nist2nid finds by their NIST names.
+var nistCurves = map[string]string{
+	"B-163": "sect163r2", "B-233": "sect233r1", "B-283": "sect283r1", "B-409": "sect409r1", "B-571": "sect571r1",
+	"K-163": "sect163k1", "K-233": "sect233k1", "K-283": "sect283k1", "K-409": "sect409k1", "K-571": "sect571k1",
+	"P-192": "prime192v1", "P-224": "secp224r1", "P-256": "prime256v1", "P-384": "secp384r1", "P-521": "secp521r1",
 }
 
-// curvesByName are the curves by the names node finds them by: EC_curve_nist2nid's, then OBJ_sn2nid's,
-// both as written.
-var curvesByName = map[string]elliptic.Curve{
-	"prime256v1": elliptic.P256(), "P-256": elliptic.P256(),
-	"secp384r1": elliptic.P384(), "P-384": elliptic.P384(),
-	"secp521r1": elliptic.P521(), "P-521": elliptic.P521(),
+// curveFromName is GetCurveFromName: the short name of the object EC_curve_nist2nid, then
+// OBJ_sn2nid finds for name, which need not be a curve; false for none.
+func curveFromName(name string) (string, bool) {
+	if sn, ok := nistCurves[name]; ok {
+		return sn, true
+	}
+	return name, ossl.KnownShortName(name)
 }
 
-var jwkCurveNames = map[elliptic.Curve]string{elliptic.P256(): "P-256", elliptic.P384(): "P-384", elliptic.P521(): "P-521"}
+// curveName is OBJ_nid2sn of the curve's NID: UNDEF for explicit parameters of no curve OpenSSL has.
+func curveName(c *ec.Curve) string {
+	if c.NID == 0 {
+		return "UNDEF"
+	}
+	return c.Name
+}
+
+// builtinCurveNames are the short names of EC_get_builtin_curves' curves, in its order.
+func builtinCurveNames() []string {
+	var names []string
+	for _, c := range ec.Curves() {
+		names = append(names, c.Name)
+	}
+	return names
+}
+
+// jwkCurves are the curves ExportJWKEcKey names, by their short names.
+var jwkCurves = map[string]string{"prime256v1": "P-256", "secp256k1": "secp256k1", "secp384r1": "P-384", "secp521r1": "P-521"}
 
 // ── parsing ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -106,7 +129,7 @@ func osslKeyData(k any) *keyData {
 		return x448KeyData(x)
 	case ossl.X448PublicKey:
 		return &keyData{pub: x448Public(k)}
-	case *rsa.PublicKey, *ecdsa.PublicKey, ed25519.PublicKey, ed448.PublicKey, *ecdh.PublicKey,
+	case *rsa.PublicKey, *ossl.ECPublicKey, ed25519.PublicKey, ed448.PublicKey, *ecdh.PublicKey,
 		*ossl.RSAPSSPublicKey, *ossl.DSAPublicKey, *ossl.DHPublicKey:
 		return &keyData{pub: k}
 	}
@@ -123,8 +146,8 @@ func privateKeyData(priv any) *keyData {
 		return &keyData{pub: &p.DHPublicKey, priv: p}
 	case *rsa.PrivateKey:
 		return &keyData{pub: &p.PublicKey, priv: p}
-	case *ecdsa.PrivateKey:
-		return &keyData{pub: &p.PublicKey, priv: p}
+	case *ossl.ECPrivateKey:
+		return &keyData{pub: &p.ECPublicKey, priv: p}
 	case ed25519.PrivateKey:
 		return &keyData{pub: p.Public(), priv: p}
 	case ed448.PrivateKey:
@@ -197,12 +220,13 @@ func exportKey(k *keyData, format, typ string) ([]byte, error) {
 		der, err = x509.MarshalPKCS8PrivateKey(priv)
 		blockType = "PRIVATE KEY"
 	case "sec1":
-		p, ok := k.priv.(*ecdsa.PrivateKey)
-		if !ok {
+		// An SM2 key is no EVP_PKEY_EC, which SEC1 takes.
+		p, ok := k.priv.(*ossl.ECPrivateKey)
+		if !ok || p.SM2 {
 			return nil, errEncodePrivate
 		}
-		der, err = x509.MarshalECPrivateKey(p)
-		blockType = "EC PRIVATE KEY"
+		d, err := ossl.MarshalSEC1(p)
+		return osslEncoded(d, err, format, "EC PRIVATE KEY", errEncodePrivate)
 	default:
 		return nil, errUnsupportedKey
 	}
@@ -230,12 +254,12 @@ const (
 // PEM_write_bio_RSAPublicKey and i2d_RSAPublicKey_bio raise.
 var errExpectingRSAKey = errors.New("error:0300007F:digital envelope routines::expecting an rsa key")
 
-// osslEncoded is the DER ossl encoded, PEM of blockType for format pem; for its error, what OpenSSL
-// raised, or failed when it raised nothing.
+// osslEncoded is the DER ossl encoded, PEM of blockType for format pem; for its error, the first
+// error OpenSSL raised, taken off the queue (ERR_get_error), or failed when it raised nothing.
 func osslEncoded(der []byte, err error, format, blockType string, failed error) ([]byte, error) {
 	if err != nil {
 		if e, ok := err.(*ossl.Error); ok && e.Reason != "" {
-			return nil, errors.New(ossl.Raised{Lib: e.Lib, Reason: e.Reason}.String())
+			return nil, osslRaised{ossl.Raised{Lib: e.Lib, Reason: e.Reason}.String()}
 		}
 		return nil, failed
 	}
@@ -271,19 +295,23 @@ func jwk(k *keyData) ([][2]string, error) {
 				[2]string{"dq", b64u(p.Precomputed.Dq.Bytes())}, [2]string{"qi", b64u(p.Precomputed.Qinv.Bytes())})
 		}
 		return out, nil
-	case *ecdsa.PublicKey:
-		size := (pub.Curve.Params().BitSize + 7) / 8
-		pt, err := pub.Bytes() // uncompressed: 0x04 || X || Y
-		if err != nil {
-			return nil, err
+	case *ossl.ECPublicKey:
+		// ExportJWKEcKey: the coordinates and the private number at the field's length.
+		if pub.SM2 {
+			return nil, errJWKUnsupported
 		}
-		out := [][2]string{{"kty", "EC"}, {"x", b64u(pt[1 : 1+size])}, {"y", b64u(pt[1+size:])}, {"crv", jwkCurveNames[pub.Curve]}}
-		if p, ok := k.priv.(*ecdsa.PrivateKey); ok {
-			d, err := p.Bytes()
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, [2]string{"d", b64u(d)})
+		c := pub.Group.Curve
+		if pub.Point.Infinity() {
+			return nil, osslRaised{ossl.Raised{Lib: ossl.LibEC, Reason: "point at infinity"}.String()}
+		}
+		crv, ok := jwkCurves[c.Name]
+		if !ok || c.NID == 0 {
+			return nil, errJWKCurve("Unsupported JWK EC curve: " + curveName(c) + ".")
+		}
+		out := [][2]string{{"kty", "EC"}, {"x", b64u(padded(pub.Point.X, c.FieldLen))},
+			{"y", b64u(padded(pub.Point.Y, c.FieldLen))}, {"crv", crv}}
+		if p, ok := k.priv.(*ossl.ECPrivateKey); ok {
+			out = append(out, [2]string{"d", b64u(binPad(p.D, c.FieldLen))})
 		}
 		return out, nil
 	case ed25519.PublicKey:
@@ -315,8 +343,22 @@ func jwk(k *keyData) ([][2]string, error) {
 }
 
 // errJWKUnsupported is ExportJWKAsymmetricKey's failure on a key JWK has no type for: DSA, DH,
-// and RSA-PSS but for Web Crypto's.
+// SM2, and RSA-PSS but for Web Crypto's.
 var errJWKUnsupported = errors.New("Unsupported JWK Key Type.")
+
+// errJWKCurve is ExportJWKEcKey's failure on a curve JWK has no name for.
+type errJWKCurve string
+
+func (e errJWKCurve) Error() string { return string(e) }
+
+// binPad is n's bytes padded to size, as SetEncodedValue writes them. For an n of more bytes,
+// BN_bn2binpad fails and node exports its buffer as malloc left it; zeros here.
+func binPad(n *big.Int, size int) []byte {
+	if len(n.Bytes()) > size {
+		return make([]byte, size)
+	}
+	return padded(n, size)
+}
 
 // jwkImport makes a key of a JWK's members (kty RSA, EC, OKP or oct).
 func jwkImport(m map[string]string, wantPrivate bool) (*keyData, error) {
@@ -371,37 +413,7 @@ func jwkImport(m map[string]string, wantPrivate bool) (*keyData, error) {
 		priv.Precompute()
 		return privateKeyData(priv), nil
 	case "EC":
-		curve := curvesByName[m["crv"]]
-		if curve == nil {
-			return nil, errors.New("unsupported curve")
-		}
-		x, err := dec("x")
-		if err != nil {
-			return nil, err
-		}
-		y, err := dec("y")
-		if err != nil {
-			return nil, err
-		}
-		pub, err := ecdsa.ParseUncompressedPublicKey(curve, append(append([]byte{4}, x...), y...))
-		if err != nil {
-			return nil, err
-		}
-		if !hasD || !wantPrivate {
-			return &keyData{pub: pub}, nil
-		}
-		d, err := dec("d")
-		if err != nil {
-			return nil, err
-		}
-		priv, err := ecdsa.ParseRawPrivateKey(curve, d)
-		if err != nil {
-			return nil, err
-		}
-		if !priv.PublicKey.Equal(pub) {
-			return nil, errors.New("invalid key")
-		}
-		return privateKeyData(priv), nil
+		return jwkECKey(m, wantPrivate)
 	case "OKP":
 		x, err := dec("x")
 		if err != nil {
@@ -463,6 +475,36 @@ func jwkImport(m map[string]string, wantPrivate bool) (*keyData, error) {
 	return nil, errors.New("unsupported key type")
 }
 
+// errInvalidJWK is a JWK's import failure node throws with its own message.
+type errInvalidJWK string
+
+func (e errInvalidJWK) Error() string { return string(e) }
+
+// jwkECKey is ImportJWKEcKey: the public key the coordinates give, which must be a point of the
+// curve's order (EC_KEY_set_public_key_affine_coordinates), and a private number, taken as it is.
+func jwkECKey(m map[string]string, wantPrivate bool) (*keyData, error) {
+	sn, ok := curveFromName(m["crv"])
+	c := ec.ByName(sn)
+	if !ok || c == nil {
+		return nil, errInvalidJWK("Invalid EC curve name")
+	}
+	invalid := errInvalidJWK("Invalid JWK EC key")
+	x, y := new(big.Int).SetBytes(base64Loose(m["x"])), new(big.Int).SetBytes(base64Loose(m["y"]))
+	pt := ec.Point{X: x, Y: y}
+	if x.Cmp(c.P) >= 0 || y.Cmp(c.P) >= 0 {
+		return nil, invalid
+	}
+	pub := &ossl.ECPublicKey{Group: ossl.NamedGroup(c, false), Point: pt, Form: ec.Uncompressed}
+	if pub.CheckKey() != nil {
+		return nil, invalid
+	}
+	d, hasD := m["d"]
+	if !wantPrivate || !hasD {
+		return &keyData{pub: pub}, nil
+	}
+	return privateKeyData(&ossl.ECPrivateKey{ECPublicKey: *pub, D: new(big.Int).SetBytes(base64Loose(d)), Version: 1}), nil
+}
+
 func trimPad(s string) string {
 	for len(s) > 0 && s[len(s)-1] == '=' {
 		s = s[:len(s)-1]
@@ -508,20 +550,29 @@ func publicKeysEqual(a, b crypto.PublicKey) bool {
 
 // ── key generation ───────────────────────────────────────────────────────────────────────────────
 
-// generateKeyPair is an EC key on namedCurve, or an EdDSA or ECDH key of typ (keygen.go has the
-// other types).
-func generateKeyPair(rnd io.Reader, typ string, namedCurve string) (*keyData, error) {
+// ecKeygen is EcKeyGenTraits' key: on the curve GetCurveFromName finds for name, its parameters
+// encoded in full for explicit; or for the name of an EdDSA or ECDH key type, a key of it.
+func ecKeygen(rnd io.Reader, name string, explicit bool) (*keyData, error) {
+	sn, _ := curveFromName(name)
+	switch sn {
+	case "ED25519", "ED448", "X25519", "X448":
+		return generateKeyPair(rnd, strings.ToLower(sn))
+	}
+	c := ec.ByName(sn)
+	if c == nil {
+		return nil, keygenFailure(&ossl.Error{Lib: ossl.LibEC, Reason: "invalid curve"})
+	}
+	g := ossl.NamedGroup(c, explicit)
+	p, err := ossl.GenerateECKey(rnd, g, g.SM2())
+	if err != nil {
+		return nil, err
+	}
+	return privateKeyData(p), nil
+}
+
+// generateKeyPair is an EdDSA or ECDH key of typ (keygen.go has the other types).
+func generateKeyPair(rnd io.Reader, typ string) (*keyData, error) {
 	switch typ {
-	case "ec":
-		curve := curvesByName[namedCurve]
-		if curve == nil {
-			return nil, errors.New("Invalid EC curve name")
-		}
-		p, err := ecdsa.GenerateKey(curve, rnd)
-		if err != nil {
-			return nil, err
-		}
-		return privateKeyData(p), nil
 	case "ed25519":
 		_, p, err := ed25519.GenerateKey(rnd)
 		if err != nil {
@@ -667,12 +718,48 @@ func sign(rnd io.Reader, k *keyData, data []byte, o signOpts) ([]byte, error) {
 			return nil, errInvalidDigest
 		}
 		return ed448.Sign(p, data, ""), nil
+	case *ossl.ECPrivateKey:
+		if p.SM2 {
+			o, err := o.sm2()
+			if err != nil {
+				return nil, err
+			}
+			e, err := sm2Digest(&p.ECPublicKey, o.d, data)
+			if err != nil {
+				return nil, osslErrors(err)
+			}
+			return signDigest(rnd, k, e, o)
+		}
 	}
 	o, err := o.keyDigest(k)
 	if err != nil {
 		return nil, err
 	}
 	return signDigest(rnd, k, o.digestOf(data), o)
+}
+
+// sm2 is o for an SM2 key's signature, which takes SM3 only, by default (sm2sig_set_mdname).
+func (o signOpts) sm2() (signOpts, error) {
+	switch {
+	case o.d == nil:
+		o.d = digests["sm3"]
+	case o.d.name != "sm3":
+		return o, errInvalidDigest
+	}
+	return o, nil
+}
+
+// sm2Digest is what crypto.sign and crypto.verify sign by an SM2 key (EVP_DigestSign): the digest
+// of the key's Z and the data.
+func sm2Digest(k *ossl.ECPublicKey, d *digest, data []byte) ([]byte, error) {
+	z, err := k.SM2Z(d.new())
+	if err != nil {
+		return nil, err
+	}
+	h := d.new()
+	h.Write(z)
+	h.Write(data)
+	return h.Sum(nil), nil
 }
 
 // signDigest signs sum, a digest made with o's digest.
@@ -701,12 +788,23 @@ func signDigest(rnd io.Reader, k *keyData, sum []byte, o signOpts) ([]byte, erro
 			return nil, errDigestTooBig
 		}
 		return pkcs1Sign(p, em)
-	case *ecdsa.PrivateKey:
-		sig, err := ecdsa.SignASN1(rnd, p, sum)
-		if err != nil || !o.p1363 {
-			return sig, err
+	case *ossl.ECPrivateKey:
+		sig := p.SignECDSA
+		if p.SM2 {
+			// A Sign's digest, which EVP_PKEY_sign signs without Z.
+			if _, err := o.sm2(); err != nil {
+				return nil, err
+			}
+			sig = p.SignSM2
 		}
-		return derToP1363(sig, (p.Curve.Params().BitSize+7)/8)
+		r, s, err := sig(rnd, sum)
+		if err != nil {
+			return nil, osslErrors(err)
+		}
+		if n := rsBytes(&p.ECPublicKey); o.p1363 && n > 0 {
+			return append(padded(r, n), padded(s, n)...), nil
+		}
+		return asn1.Marshal(ecdsaSig{r, s})
 	case *ossl.DSAPrivateKey:
 		sig, err := dsaSign(rnd, p, sum)
 		if err != nil || !o.p1363 {
@@ -737,6 +835,18 @@ func verify(k *keyData, data, sig []byte, o signOpts) (bool, error) {
 			return false, errInvalidDigest
 		}
 		return ed448.Verify(p, data, sig, ""), nil
+	case *ossl.ECPublicKey:
+		if p.SM2 {
+			o, err := o.sm2()
+			if err != nil {
+				return false, err
+			}
+			e, err := sm2Digest(p, o.d, data)
+			if err != nil {
+				return false, nil
+			}
+			return verifyDigest(k, e, sig, o)
+		}
 	}
 	o, err := o.keyDigest(k)
 	if err != nil {
@@ -764,15 +874,31 @@ func verifyDigest(k *keyData, sum, sig []byte, o signOpts) (bool, error) {
 			return x931Verify(p, want, sig), nil
 		}
 		return pkcs1Verify(p, d, sum, sig) == nil, nil
-	case *ecdsa.PublicKey:
-		if o.p1363 {
-			der, err := p1363ToDER(sig, (p.Curve.Params().BitSize+7)/8)
+	case *ossl.ECPublicKey:
+		if n := rsBytes(p); o.p1363 && n > 0 {
+			der, err := p1363ToDER(sig, n)
 			if err != nil {
 				return false, nil
 			}
 			sig = der
 		}
-		return ecdsa.VerifyASN1(p, sum, sig), nil
+		if p.SM2 {
+			if _, err := o.sm2(); err != nil {
+				return false, err
+			}
+		}
+		// ECDSA_verify and ossl_sm2_internal_verify: a signature that is the DER of its numbers.
+		var s ecdsaSig
+		if rest, err := asn1.Unmarshal(sig, &s); err != nil || len(rest) != 0 {
+			return false, nil
+		}
+		if der, err := asn1.Marshal(s); err != nil || !bytes.Equal(der, sig) {
+			return false, nil
+		}
+		if p.SM2 {
+			return p.VerifySM2(sum, s.R, s.S), nil
+		}
+		return p.VerifyECDSA(sum, s.R, s.S), nil
 	case *ossl.DSAPublicKey:
 		if o.p1363 {
 			der, err := p1363ToDER(sig, (p.Q.BitLen()+7)/8)
@@ -793,6 +919,19 @@ func verifyDigest(k *keyData, sum, sig []byte, o signOpts) (bool, error) {
 }
 
 type ecdsaSig struct{ R, S *big.Int }
+
+// osslErrors is the errors an *ossl.Error raised, first to last.
+func osslErrors(err error) error {
+	e, ok := err.(*ossl.Error)
+	if !ok || e.Reason == "" {
+		return err
+	}
+	var out osslRaised
+	for _, r := range e.Errors() {
+		out = append(out, r.String())
+	}
+	return out
+}
 
 func derToP1363(der []byte, size int) ([]byte, error) {
 	var s ecdsaSig

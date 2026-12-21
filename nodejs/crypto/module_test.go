@@ -34,6 +34,9 @@ func TestErrorQueue(t *testing.T) { check(t, "testdata/errqueue.js") }
 
 func TestKeyParse(t *testing.T) { check(t, "testdata/keyparse.js") }
 
+// EC keys on all of OpenSSL's curves, explicit parameters and SM2.
+func TestEC(t *testing.T) { check(t, "testdata/ec.js") }
+
 // Every cipher of the default provider, and the legacy provider's known but not fetched.
 func TestCiphers(t *testing.T) { check(t, "testdata/ciphers.js") }
 

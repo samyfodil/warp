@@ -1,7 +1,6 @@
 package crypto
 
 import (
-	"crypto/ecdsa"
 	"encoding/hex"
 	stderrors "errors"
 	"math"
@@ -11,6 +10,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/ec"
 	"github.com/samyfodil/warp/nodejs/internal/ossl"
 )
 
@@ -404,11 +404,11 @@ func (a *api) initECDH(this js.Value, args []js.Value) error {
 
 // curveOf is the curve OBJ_sn2nid finds for name: ERR_CRYPTO_INVALID_CURVE for no object of that
 // name, and failed for an object that is no curve.
-func (a *api) curveOf(name, failed string) (*ecCurve, error) {
+func (a *api) curveOf(name, failed string) (*ec.Curve, error) {
 	if !ossl.KnownShortName(name) {
 		return nil, a.coded("TypeError", "ERR_CRYPTO_INVALID_CURVE", "Invalid EC curve name")
 	}
-	c := curveByName(name)
+	c := ec.ByName(name)
 	if c == nil {
 		return nil, a.coded("Error", "ERR_CRYPTO_OPERATION_FAILED", failed)
 	}
@@ -510,14 +510,14 @@ func (a *api) dhComputeSecret(c js.FunctionCall) (js.Value, error) {
 		if !s.checkKey() {
 			return js.Value{}, a.coded("RangeError", "ERR_CRYPTO_INVALID_KEYPAIR", "Invalid key pair")
 		}
-		peer, err := s.c.decodePoint(key)
+		peer, err := s.c.Decode(key)
 		if err != nil {
 			return js.Value{}, a.coded("Error", "ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY", "Public key is not valid for specified curve")
 		}
 		if s.priv == nil {
 			return js.Value{}, a.operationFailed("Failed to compute ECDH key")
 		}
-		if secret, err = s.c.sharedX(s.priv, peer); err != nil {
+		if secret, err = s.sharedX(peer); err != nil {
 			return js.Value{}, a.operationFailed("Failed to compute ECDH key")
 		}
 	}
@@ -572,7 +572,7 @@ func (a *api) dhSetPublicKey(c js.FunctionCall) (js.Value, error) {
 	case *dhState:
 		s.pub = new(big.Int).SetBytes(key)
 	case *ecdhState:
-		pt, err := s.c.decodePoint(key)
+		pt, err := s.c.Decode(key)
 		if err != nil {
 			return js.Value{}, a.operationFailed("Failed to convert Buffer to EC_POINT")
 		}
@@ -598,11 +598,11 @@ func (a *api) dhSetPrivateKey(c js.FunctionCall) (js.Value, error) {
 		if !s.validPrivate(k) {
 			return js.Value{}, a.coded("RangeError", "ERR_CRYPTO_INVALID_KEYTYPE", "Private key is not valid for specified curve.")
 		}
-		pub, err := s.c.mulBase(k)
+		key, err := ossl.NewECPrivateKey(ossl.NamedGroup(s.c, false), k)
 		if err != nil {
 			return js.Value{}, a.operationFailed("Failed to generate ECDH public key")
 		}
-		s.priv, s.pub = k, &pub
+		s.priv, s.pub = k, &key.Point
 	}
 	return c.This, nil
 }
@@ -612,9 +612,9 @@ func (a *api) pointFormat(format js.Value) (int, error) {
 	if format.ToBoolean() {
 		switch {
 		case format.EqualsString("compressed"):
-			return pointCompressed, nil
+			return ec.Compressed, nil
 		case format.EqualsString("hybrid"):
-			return pointHybrid, nil
+			return ec.Hybrid, nil
 		case !format.EqualsString("uncompressed"):
 			s, err := format.ToString()
 			if err != nil {
@@ -623,7 +623,7 @@ func (a *api) pointFormat(format js.Value) (int, error) {
 			return 0, a.coded("TypeError", "ERR_CRYPTO_ECDH_INVALID_FORMAT", "Invalid ECDH format: "+s)
 		}
 	}
-	return pointUncompressed, nil
+	return ec.Uncompressed, nil
 }
 
 func (a *api) ecdhGenerateKeys(c js.FunctionCall) (js.Value, error) {
@@ -653,7 +653,7 @@ func (a *api) ecdhGetPublicKey(c js.FunctionCall) (js.Value, error) {
 	if s.pub == nil {
 		return js.Value{}, a.operationFailed("Failed to get ECDH public key")
 	}
-	return a.dhBytes(s.c.encodePoint(*s.pub, form), c.Argument(0))
+	return a.dhBytes(s.c.Encode(*s.pub, form), c.Argument(0))
 }
 
 func (a *api) ecdhConvertKey(c js.FunctionCall) (js.Value, error) {
@@ -676,11 +676,11 @@ func (a *api) ecdhConvertKey(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	pt, err := cv.decodePoint(p)
+	pt, err := cv.Decode(p)
 	if err != nil {
 		return js.Value{}, a.operationFailed("Failed to convert Buffer to EC_POINT")
 	}
-	return a.dhBytes(cv.encodePoint(pt, form), outEnc)
+	return a.dhBytes(cv.Encode(pt, form), outEnc)
 }
 
 // ── diffieHellman ───────────────────────────────────────────────────────────────────────────────
@@ -701,8 +701,8 @@ func dhStateless(priv, peer *keyData) ([]byte, error) {
 		}
 		return dhAgree(p, pp)
 	}
-	if p, ok := priv.priv.(*ecdsa.PrivateKey); ok {
-		if pp, ok := peer.pub.(*ecdsa.PublicKey); ok && pp.Curve != p.Curve {
+	if p, ok := priv.priv.(*ossl.ECPrivateKey); ok {
+		if pp, ok := peer.pub.(*ossl.ECPublicKey); ok && !ossl.SameCurve(p.Group.Curve, pp.Group.Curve) {
 			return nil, errMismatchingDomain
 		}
 	}

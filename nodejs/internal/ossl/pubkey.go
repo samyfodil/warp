@@ -3,7 +3,6 @@ package ossl
 import (
 	"crypto"
 	"crypto/ecdh"
-	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/rsa"
 	"math"
@@ -129,24 +128,11 @@ func spkiKey(v *Value) (crypto.PublicKey, error) {
 		}
 		return rsaPublic(rv)
 	case oidEC:
-		if param == nil {
-			return nil, errDecode
+		k, err := ecPublicKey(param, pub)
+		if err != nil {
+			return nil, err
 		}
-		if param.Tag == tagSequence {
-			return nil, errNoGoKey
-		}
-		curve, ok := curves[string(param.Bytes)]
-		if param.Tag != tagOID || !ok {
-			return nil, errDecode
-		}
-		x, y, err := ecPoint(curve, pub)
-		switch {
-		case err != nil:
-			return nil, errDecode
-		case x == nil:
-			return nil, errNoGoKey
-		}
-		return &ecdsa.PublicKey{Curve: curve, X: x, Y: y}, nil
+		return k, nil
 	case oidEd25519, oidX25519, oidEd448, oidX448:
 		// ossl_ecx_key_op: the algorithm without parameters, the key of its length.
 		if param != nil || len(pub) != ecxKeyLen[algo] {

@@ -2,7 +2,6 @@ package crypto
 
 import (
 	"math"
-	"slices"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
@@ -1051,16 +1050,19 @@ func (a *api) keygenParams(typ, options js.Value) (keygenEnc, []js.Value, error)
 		if err != nil {
 			return enc, nil, err
 		}
-		if !pe.IsNullish() && !(pe.EqualsString("named")) {
-			if pe.EqualsString("explicit") {
-				return enc, nil, a.unsupported("explicit EC parameters")
-			}
+		encoding := opensslECNamedCurve
+		switch {
+		case pe.IsNullish() || pe.EqualsString("named"):
+		case pe.EqualsString("explicit"):
+			encoding = opensslECExplicitCurve
+		default:
 			return enc, nil, errors.ArgValue(a.r, "options.paramEncoding", pe, "is invalid")
 		}
-		if !slices.Contains(curves, curve.String()) && !slices.Contains([]string{"P-256", "P-384", "P-521"}, curve.String()) {
+		// EcKeyGenTraits::AdditionalConfig
+		if _, ok := curveFromName(curve.String()); !ok {
 			return enc, nil, a.coded("TypeError", "ERR_CRYPTO_INVALID_CURVE", "Invalid EC curve name")
 		}
-		return enc, []js.Value{typ, curve}, nil
+		return enc, []js.Value{typ, curve, a.val(encoding)}, nil
 	case "ed25519", "x25519", "ed448", "x448":
 		return enc, []js.Value{typ}, nil
 	}
@@ -1177,8 +1179,6 @@ func (a *api) dhKeygenOptions(options js.Value) ([]js.Value, error) {
 	}
 	return []js.Value{size, generator}, nil
 }
-
-var curves = []string{"prime256v1", "secp384r1", "secp521r1"}
 
 func (a *api) keygenResult(enc keygenEnc, pair js.Value) (js.Value, js.Value, error) {
 	ph, err := pair.GetKey(a.val(0))

@@ -1,7 +1,6 @@
 package crypto
 
 import (
-	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/rsa"
 
@@ -43,7 +42,10 @@ func keyIsA(k *keyData, name string) bool {
 		return name == "RSA-PSS" || name == "RSASSA-PSS"
 	case *ossl.DSAPublicKey:
 		return name == "DSA" || name == "dsaEncryption" || name == "DSA-old"
-	case *ecdsa.PublicKey:
+	case *ossl.ECPublicKey:
+		if k.pub.(*ossl.ECPublicKey).SM2 {
+			return name == "SM2"
+		}
 		return name == "EC" || name == "id-ecPublicKey"
 	case ed25519.PublicKey:
 		return name == "ED25519"
@@ -108,20 +110,10 @@ func rsaSetupMD(d *digest, legacy bool) []ossl.Raised {
 	return nil
 }
 
-// nonRSAVerify is EVP_DigestVerify by an EdDSA key over data, or by an ECDSA or DSA key over its
-// digest by d, the key's default (SHA-256) for nil. Their failures raise nothing.
+// nonRSAVerify is EVP_DigestVerify by an EdDSA, SM2, ECDSA or DSA key, with d, the key's default
+// for nil. Their failures raise nothing.
 func nonRSAVerify(k *keyData, d *digest, data, sig []byte) bool {
-	switch p := k.pub.(type) {
-	case ed25519.PublicKey:
-		return ed25519.Verify(p, data, sig)
-	case ed448.PublicKey:
-		return ed448.Verify(p, data, sig, "")
-	}
-	if d == nil {
-		d = lookupDigest("sha256")
-	}
-	o := signOpts{d: d}
-	ok, err := verifyDigest(k, o.digestOf(data), sig, o)
+	ok, err := verify(k, data, sig, signOpts{d: d})
 	return err == nil && ok
 }
 

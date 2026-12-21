@@ -2,12 +2,13 @@ package crypto
 
 import (
 	"crypto/ecdh"
-	"crypto/ecdsa"
 	"crypto/ed25519"
 	"io"
 
 	"github.com/cloudflare/circl/sign/ed448"
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/internal/ec"
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 )
 
 // exportKey's formats (webcrypto.js's exportKeySpki, exportKeyPkcs8, exportKeyRaw, exportKeyJWK),
@@ -45,7 +46,10 @@ func (w *webCrypto) exportRaw(key *cryptoKey) (js.Value, error) {
 	switch n {
 	case "ECDSA", "ECDH":
 		if key.typ == "public" {
-			return w.jobBytes(func() ([]byte, error) { return k.pub.(*ecdsa.PublicKey).Bytes() })
+			return w.jobBytes(func() ([]byte, error) {
+				p := k.pub.(*ossl.ECPublicKey)
+				return p.Group.Curve.Encode(p.Point, ec.Uncompressed), nil
+			})
 		}
 	case "Ed25519", "Ed448", "X25519", "X448":
 		if key.typ == "public" {

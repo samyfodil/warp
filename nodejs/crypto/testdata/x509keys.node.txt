@@ -1,3 +1,6 @@
+brainpool publicKey | public ec {"namedCurve":"brainpoolP256r1"} b1154e886075c4de true true
+brainpool verify | brainpool signer:true self:true
+brainpool checkPrivateKey | brainpool signer:true
 dh publicKey | public dh {} 639e706307e0ec2f true true
 dh verify | rsa-md5,rsa-pss-sig,rsa-sha1,rsa-sha256 signer:true self:false
 dh checkPrivateKey | dh signer:false
@@ -66,6 +69,16 @@ rsa3 publicKey | public rsa {"modulusLength":1024,"publicExponent":"3n"} 87102f5
 rsa3 verify | rsa3 signer:true self:true
 rsa3 checkPrivateKey | rsa3 signer:true
 rsa3 legacy | bits=1024 exponent=0x3 modulus=c45a81eab0b38ced pubkey=87102f5fcbc19ff0 asn1Curve=- nistCurve=-
+secp256k1 publicKey | public ec {"namedCurve":"secp256k1"} e4a5900a9000ad0d true true
+secp256k1 verify | secp256k1 signer:true self:true
+secp256k1 checkPrivateKey | secp256k1 signer:true
+sect163k1 publicKey | public ec {"namedCurve":"sect163k1"} 5f0f2af6185dd533 true true
+sect163k1 verify | sect163k1 signer:true self:true
+sect163k1 checkPrivateKey | sect163k1 signer:true
+sect163k1 legacy | bits=163 exponent=- modulus=- pubkey=e24d33b83c92fac5 asn1Curve=sect163k1 nistCurve=K-163
+sm2 publicKey | public  {} 4a87217efd76ab86 true true
+sm2 verify | sm2 signer:true self:true
+sm2 checkPrivateKey | sm2 signer:true
 x25519 publicKey | public x25519 {} 2546cf5951d5d322 true true
 x25519 verify | p256-sha1,p256 signer:true self:false
 x25519 checkPrivateKey | x25519 signer:false
@@ -105,6 +118,18 @@ toCryptoKey dhx RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
 subtle spki p256 | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:ECDSA ECDH:ECDH Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
 toCryptoKey p256 RSA-PSS | DataError 0 Invalid key type undefined
 toCryptoKey p256 RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle spki brainpool | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Named curve mismatch ECDH:DataError:Named curve mismatch Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey brainpool RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey brainpool RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle spki secp256k1 | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Named curve mismatch ECDH:DataError:Named curve mismatch Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey secp256k1 RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey secp256k1 RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle spki sect163k1 | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Named curve mismatch ECDH:DataError:Named curve mismatch Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey sect163k1 RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey sect163k1 RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle spki sm2 | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Invalid key type ECDH:DataError:Invalid key type Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey sm2 RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey sm2 RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
 subtle spki ed25519 | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Invalid key type ECDH:DataError:Invalid key type Ed25519:Ed25519 Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
 toCryptoKey ed25519 RSA-PSS | DataError 0 Invalid key type undefined
 toCryptoKey ed25519 RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined

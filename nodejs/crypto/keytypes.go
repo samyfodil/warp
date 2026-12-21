@@ -3,7 +3,6 @@ package crypto
 import (
 	"bytes"
 	"crypto"
-	"crypto/ecdsa"
 	"crypto/rand"
 	"encoding/asn1"
 	"errors"
@@ -162,11 +161,14 @@ func (o signOpts) pssKeySetup(k *ossl.RSAPSSPublicKey, verifying bool) (pssSetup
 }
 
 // rsBytes is the length of each of the numbers of an ECDSA or a DSA signature in IEEE P1363 form,
-// 0 for other keys (GetBytesOfRS).
+// 0 for other keys, SM2's among them (GetBytesOfRS).
 func rsBytes(pub crypto.PublicKey) int {
 	switch p := pub.(type) {
-	case *ecdsa.PublicKey:
-		return (p.Curve.Params().BitSize + 7) / 8
+	case *ossl.ECPublicKey:
+		if p.SM2 {
+			return 0
+		}
+		return (p.Group.Curve.N.BitLen() + 7) / 8
 	case *ossl.DSAPublicKey:
 		return (p.Q.BitLen() + 7) / 8
 	}

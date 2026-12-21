@@ -106,3 +106,10 @@ func TestTLSWriteFails(t *testing.T) { nodetest.Check(t, "testdata/writefail.js"
 //
 // Ablate: let encOut write while a write is out, and JSStream's doWrite asserts.
 func TestTLSWritesOneAtATime(t *testing.T) { nodetest.Check(t, "testdata/slowduplex.js", nil) }
+
+// Failed handshakes as node's OpenSSL reports them at each end, the alert a server sends out before
+// the failure destroys its socket, and an end of the stream after a failure past the handshake.
+//
+// Ablate: write what the session holds after reporting the failure, as before, and every client
+// gets ECONNRESET for the server's alert.
+func TestHandshakeErrors(t *testing.T) { nodetest.Check(t, "testdata/handshake_errors.js", nil) }
