@@ -43,7 +43,7 @@ func (m *gcmMode) init(x *CipherCtx, key, iv []byte) bool {
 		if !m.checkKey(x, key) {
 			return false
 		}
-		m.b = newBlock(m.c, key)
+		m.b = m.newBlock(key)
 		m.keySet = true
 	}
 	return true
@@ -165,7 +165,7 @@ func (c *ccmMode) init(x *CipherCtx, key, iv []byte) bool {
 		if !c.checkKey(x, key) {
 			return false
 		}
-		c.ccm = block.NewCCM(newBlock(c.c, key), c.m, c.l)
+		c.ccm = block.NewCCM(c.newBlock(key), c.m, c.l)
 		c.keySet = true
 	}
 	return true
@@ -312,7 +312,7 @@ func (m *ocbMode) init(x *CipherCtx, key, iv []byte) bool {
 		if !m.checkKey(x, key) {
 			return false
 		}
-		m.o = block.NewOCB(newBlock(m.c, key))
+		m.o = block.NewOCB(m.newBlock(key))
 		m.keySet = true
 	}
 	return true

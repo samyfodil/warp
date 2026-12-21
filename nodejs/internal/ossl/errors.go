@@ -53,10 +53,7 @@ func LibNamed(name string) (Lib, bool) {
 type Error struct {
 	Lib    Lib
 	Reason string
-	// Unsupported is ERR_R_UNSUPPORTED: an algorithm OpenSSL 3.0 has only in its legacy provider,
-	// which node does not load.
-	Unsupported bool
-	Then        []Raised
+	Then   []Raised
 }
 
 // Raised is one error on OpenSSL's queue.
@@ -107,12 +104,15 @@ func fail(reason string) error { return &Error{Reason: reason} }
 
 func libError(lib Lib, reason string) error { return &Error{Lib: lib, Reason: reason} }
 
-var errUnsupported = &Error{Lib: LibEVP, Reason: "unsupported", Unsupported: true}
+// errUnsupported is ERR_R_UNSUPPORTED: fetching an algorithm OpenSSL 3.0 has only in its legacy
+// provider, which is not loaded.
+var errUnsupported = &Error{Lib: LibEVP, Reason: "unsupported"}
 
 // commonReasons are the reasons every library shares (ERR_R_*, ERR_RFLAG_COMMON set).
 var commonReasons = map[string]uint32{
 	"RSA lib": 0x80004, "DSA lib": 0x8000A, "EC lib": 0x80010, "ASN1 lib": 0x8000D, "nested asn1 error": 0x8010A,
 	"interrupted or cancelled": 0x80109, "unsupported": 0x8010C, "passed invalid argument": 0x80106,
+	"EVP lib": 0x80006, "malloc failure": 0xC0100,
 }
 
 var reasons = map[Lib]map[string]uint32{
@@ -162,9 +162,11 @@ var reasons = map[Lib]map[string]uint32{
 		"bad decrypt": 100, "cipher operation failed": 102, "failed to get parameter": 103,
 		"invalid key length": 105, "output buffer too small": 106, "wrong final block length": 107,
 		"invalid iv length": 109, "invalid tag": 110, "no key set": 114, "invalid tag length": 118,
-		"tag not set": 119, "tag not needed": 120, "xts data unit is too large": 148,
+		"invalid iteration count": 123,
+		"tag not set":             119, "tag not needed": 120, "xts data unit is too large": 148,
 		"xts duplicated keys": 149, "unable to get passphrase": 159, "failed during derivation": 164,
-		"mismatching domain parameters": 203, "invalid input length": 230,
+		"mismatching domain parameters": 203, "invalid input length": 230, "failed to set parameter": 104,
+		"unsupported key size": 153,
 	},
 	LibX509:   {"key values mismatch": 116},
 	LibSSL:    {"no cipher match": 185, "unknown certificate type": 247, "wrong ssl version": 266, "no renegotiation": 339},

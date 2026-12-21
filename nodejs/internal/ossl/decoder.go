@@ -7,10 +7,10 @@ import (
 )
 
 // ReadPrivateKey is PEM_read_bio_PrivateKey with node's PasswordCallback giving pass, nil for none,
-// on a thread whose error queue held nothing: the first private key of data's PEM blocks, or the
-// errors it left.
-func ReadPrivateKey(data, pass []byte) (crypto.PrivateKey, error) {
-	var q Queue
+// on a thread whose error queue held nothing, with the legacy provider loaded or not: the first
+// private key of data's PEM blocks, or the errors it left.
+func ReadPrivateKey(data, pass []byte, legacy bool) (crypto.PrivateKey, error) {
+	q := Queue{Legacy: legacy}
 	k, ok := q.ReadPrivateKey(data, pass)
 	switch {
 	case k != nil:
@@ -68,7 +68,7 @@ var errNoCallback = libError(LibCrypto, "passed invalid argument")
 // decodePrivateKey is pem_read_bio_key_decoder: the decoders on each block in turn, until they
 // construct a key or fail on a block with an error other than ERR_R_UNSUPPORTED first on the queue.
 func (q *Queue) decodePrivateKey(data []byte, pw passphrase) (crypto.PrivateKey, bool) {
-	r := NewPEMReader(data)
+	r := &PEMReader{in: data, Legacy: q.Legacy}
 	q.SetMark()
 	for {
 		pos := len(r.in)
@@ -143,7 +143,7 @@ func (q *Queue) pem2der(r *PEMReader, pw passphrase) decodeResult {
 	// "Proc-Type:" is the shortest header PEM_get_EVP_CIPHER_INFO takes.
 	if len(b.Header) > 10 {
 		p, perr := pw.get()
-		if err := b.decrypt(p, perr); err != nil {
+		if err := b.decrypt(p, perr, r.Legacy); err != nil {
 			q.raise(err)
 			return decodeResult{}
 		}
@@ -359,7 +359,7 @@ func (q *Queue) epki2pki(next []keyDecoder, der []byte, pw passphrase) decodeRes
 		if p, err := pw.get(); p == nil {
 			q.raise(raise(err, LibProv, "unable to get passphrase"))
 			ok = false
-		} else if plain, err := Decrypt(sig.Fields[0], p, sig.Fields[1].Bytes); err != nil {
+		} else if plain, err := Decrypt(sig.Fields[0], p, sig.Fields[1].Bytes, q.Legacy); err != nil {
 			q.raise(err)
 			ok = false
 		} else {
@@ -417,7 +417,7 @@ func sm2Curve(alg *Value) bool {
 // PEM read raises is popped.
 func (q *Queue) legacyPrivateKey(data, pass []byte) (crypto.PrivateKey, bool) {
 	q.SetMark()
-	b, err := NewPEMReader(data).readBytes(isLegacyName, password(pass), errCancelled)
+	b, err := (&PEMReader{in: data, Legacy: q.Legacy}).readBytes(isLegacyName, password(pass), errCancelled)
 	if err != nil {
 		q.raise(err)
 		q.PopToMark()
@@ -454,7 +454,7 @@ func (q *Queue) legacyBlockKey(b *PEM, pass []byte) (crypto.PrivateKey, bool) {
 			q.raise(raise(errCancelled, LibPEM, "bad password read"))
 			return nil, false
 		}
-		plain, err := Decrypt(sig.Fields[0], p, sig.Fields[1].Bytes)
+		plain, err := Decrypt(sig.Fields[0], p, sig.Fields[1].Bytes, q.Legacy)
 		if err != nil {
 			q.raise(err)
 			return nil, false

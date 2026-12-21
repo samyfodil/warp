@@ -47,12 +47,12 @@ func TestReadPrivateKey(t *testing.T) {
 		}
 		if c.wrong != nil {
 			for _, pass := range []string{"", "wrong"} {
-				if _, err := ReadPrivateKey(data, []byte(pass)); !slices.Equal(queue(err), c.wrong) {
+				if _, err := ReadPrivateKey(data, []byte(pass), false); !slices.Equal(queue(err), c.wrong) {
 					t.Errorf("%s with passphrase %q: %q", c.file, pass, queue(err))
 				}
 			}
 		}
-		k, err := ReadPrivateKey(data, []byte(c.pass))
+		k, err := ReadPrivateKey(data, []byte(c.pass), false)
 		if err != nil {
 			t.Errorf("%s: %q", c.file, queue(err))
 			continue
@@ -72,7 +72,7 @@ func TestReadPrivateKey(t *testing.T) {
 	}
 	for _, file := range []string{"rsa.pub.pem", "rsa.pkcs8.der"} {
 		data, _ := os.ReadFile("testdata/keys/" + file)
-		if _, err := ReadPrivateKey(data, nil); !slices.Equal(queue(err), []string{noDecoder}) {
+		if _, err := ReadPrivateKey(data, nil, false); !slices.Equal(queue(err), []string{noDecoder}) {
 			t.Errorf("%s: %q", file, queue(err))
 		}
 	}

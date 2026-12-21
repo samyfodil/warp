@@ -19,6 +19,8 @@ type generic struct {
 	iv, oiv       []byte
 	ivSet, keySet bool
 	pad           bool
+	// keyBits is RC2's effective key bits.
+	keyBits int
 }
 
 func (g *generic) keyLength() int { return g.keyLen }
@@ -61,17 +63,65 @@ func (g *generic) set(x *CipherCtx, p param) bool {
 			x.Q.Raise(Raised{LibProv, "invalid key length"})
 			return false
 		}
+	case paramAlgorithmID:
+		if g.c.Alg == "rc2" {
+			return g.setRC2Params(x, p.data)
+		}
 	}
 	return true
 }
+
+// setRC2Params is rc2_set_ctx_params' ALGORITHM_ID_PARAMS: an RC2-CBC-Parameter, the version
+// that gives the effective key bits and the IV. The key length becomes those bits' bytes.
+func (g *generic) setRC2Params(x *CipherCtx, der []byte) bool {
+	ok := false
+	if t, err := Decode(der, anyItem); err != nil {
+		x.Q.raise(err)
+	} else if num, iv, n := intOctetString(x.Q, t, g.ivLen); n == g.ivLen {
+		g.initIV(x, iv)
+		if g.keyBits = rc2MagicBits[num]; g.keyBits == 0 {
+			x.Q.Raise(Raised{LibProv, "unsupported key size"})
+		} else {
+			ok = true
+		}
+	}
+	if !ok {
+		x.Q.Raise(Raised{LibProv, "failed to set parameter"})
+		return false
+	}
+	g.keyLen = g.keyBits / 8
+	return true
+}
+
+// rc2MagicBits are the effective key bits of RC2-CBC-Parameter's versions.
+var rc2MagicBits = map[int64]int{0x3a: 128, 0x78: 64, 0xa0: 40}
+
+// intOctetString is ASN1_TYPE_get_int_octetstring: the INTEGER and the OCTET STRING, up to max
+// bytes of it, of the SEQUENCE t holds, and the OCTET STRING's length; -1 with ASN1's "data is
+// wrong" raised when t is not one.
+func intOctetString(q *Queue, t *Value, max int) (int64, []byte, int) {
+	if t.Tag == tagSequence {
+		v, err := unpackSequence(t, intOctItem)
+		if err == nil {
+			oct := v.Fields[1].Bytes
+			return intValue(v.Fields[0]), oct[:min(max, len(oct))], len(oct)
+		}
+		q.raise(err)
+	}
+	q.Raise(Raised{LibASN1, "data is wrong"})
+	return 0, nil, -1
+}
+
+var intOctItem = seq(field(integer), field(octet))
 
 func (g *generic) tag(*CipherCtx, int) ([]byte, bool) { return nil, true }
 
 // rc2Bits are the effective key bits of each RC2 cipher.
 var rc2Bits = map[int]int{98: 40, 166: 64}
 
-// newBlock is the block cipher of c under key.
-func newBlock(c *Cipher, key []byte) cipher.Block {
+// newBlock is the block cipher of g's under key.
+func (g *generic) newBlock(key []byte) cipher.Block {
+	c := g.c
 	var b cipher.Block
 	var err error
 	switch c.Alg {
@@ -92,11 +142,7 @@ func newBlock(c *Cipher, key []byte) cipher.Block {
 	case "cast5":
 		b = block.NewCAST5(key)
 	case "rc2":
-		bits, ok := rc2Bits[c.NID]
-		if !ok {
-			bits = 128
-		}
-		b = block.NewRC2(key, bits)
+		b = block.NewRC2(key, g.keyBits)
 	case "des":
 		b, err = des.NewCipher(key)
 	case "des-ede":
@@ -151,7 +197,7 @@ func (m *blockMode) init(x *CipherCtx, key, iv []byte) bool {
 	m.enc = x.encrypt
 	m.buf = m.buf[:0]
 	m.cbc = nil
-	return m.initGeneric(x, key, iv, func(key []byte) { m.b = newBlock(m.c, key) })
+	return m.initGeneric(x, key, iv, func(key []byte) { m.b = m.newBlock(key) })
 }
 
 // cipher runs the mode over whole blocks of in into out, which is in or does not overlap it.
@@ -292,14 +338,14 @@ func (m *streamMode) init(x *CipherCtx, key, iv []byte) bool {
 		case "chacha20":
 			m.s = block.NewChaCha20(key, m.iv)
 		case "cbc-hmac":
-			b := newBlock(m.c, key)
+			b := m.newBlock(key)
 			if m.enc {
 				m.cbc = cipher.NewCBCEncrypter(b, m.iv)
 			} else {
 				m.cbc = cipher.NewCBCDecrypter(b, m.iv)
 			}
 		default:
-			b := newBlock(m.c, key)
+			b := m.newBlock(key)
 			switch m.c.Kind {
 			case "cfb":
 				m.s = block.NewCFB(b, m.iv, !m.enc)

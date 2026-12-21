@@ -2,6 +2,7 @@ package ossl
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -36,12 +37,14 @@ func (c *Cipher) AEAD() bool {
 type cipherIndex struct {
 	objNames, aliases, legacyAliases map[string]*Cipher
 	byNID                            map[int]*Cipher
+	// byOID is by the content octets of an OID among the aliases.
+	byOID map[string]*Cipher
 }
 
 var ciphers = sync.OnceValue(func() *cipherIndex {
 	x := &cipherIndex{
 		objNames: map[string]*Cipher{}, aliases: map[string]*Cipher{}, legacyAliases: map[string]*Cipher{},
-		byNID: map[int]*Cipher{},
+		byNID: map[int]*Cipher{}, byOID: map[string]*Cipher{},
 	}
 	for i := range cipherTable {
 		c := &cipherTable[i]
@@ -51,6 +54,9 @@ var ciphers = sync.OnceValue(func() *cipherIndex {
 		}
 		for _, n := range c.Aliases {
 			x.aliases[strings.ToLower(n)] = c
+			if ids, ok := dottedOID(n); ok {
+				x.byOID[oidBytes(ids...)] = c
+			}
 		}
 		for _, n := range c.LegacyAliases {
 			x.legacyAliases[strings.ToLower(n)] = c
@@ -74,6 +80,27 @@ func CipherByName(name string, legacy bool) *Cipher {
 		return x.legacyAliases[key]
 	}
 	return nil
+}
+
+// cipherByOID is the cipher whose OID's content octets are oid: what PBES2 fetches by the name
+// OBJ_obj2txt gives the OID, falling back on EVP_get_cipherbyname, whatever the providers loaded.
+func cipherByOID(oid string) *Cipher { return ciphers().byOID[oid] }
+
+// dottedOID is the arcs of an OID written in dotted form.
+func dottedOID(s string) ([]int, bool) {
+	parts := strings.Split(s, ".")
+	if len(parts) < 3 {
+		return nil, false
+	}
+	ids := make([]int, len(parts))
+	for i, p := range parts {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 0 {
+			return nil, false
+		}
+		ids[i] = n
+	}
+	return ids, true
 }
 
 // CipherByNID is EVP_get_cipherbynid: the cipher of nid's short name, raising OBJ's "unknown

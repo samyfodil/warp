@@ -59,6 +59,19 @@ func TestLegacyDigests(t *testing.T) { checkLegacy(t, "testdata/legacy.js") }
 // Ablate: drop the option, and every legacy cipher fails to initialize.
 func TestLegacyCiphers(t *testing.T) { checkLegacy(t, "testdata/ciphers_legacy.js") }
 
+// Encrypted private keys decrypt through OpenSSL's PBE and PEM layers, over its cipher layer: every
+// cipher PBES2 and DEK-Info name, PBES1 and PKCS#12's PBEs, and the algorithm identifiers and
+// headers they refuse, with their errors.
+//
+// Ablate: give GCM's parameters to get_asn1_iv, and they are wrong data rather than a cipher
+// parameter error.
+func TestPBE(t *testing.T) { check(t, "testdata/pbe.js") }
+
+// Under --openssl-legacy-provider, the legacy ciphers and PBES1's PBKDF1 decrypt keys too.
+//
+// Ablate: refuse PBKDF1 whatever the providers, and PBES1 keys do not decrypt.
+func TestPBELegacy(t *testing.T) { checkLegacy(t, "testdata/pbe_legacy.js") }
+
 // Hash, Hmac and the ciphers are LazyTransforms, Sign and Verify Writables, as node's lib makes them.
 //
 // Ablate: leave Hash's prototype on Object.prototype, and it has no write.

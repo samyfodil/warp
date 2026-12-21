@@ -1,7 +1,6 @@
 package ossl
 
 import (
-	"crypto/aes"
 	"crypto/cipher"
 	"crypto/subtle"
 	"io"
@@ -33,8 +32,8 @@ func (m *xtsMode) init(x *CipherCtx, key, iv []byte) bool {
 			x.Q.Raise(Raised{LibProv, "xts duplicated keys"})
 			return false
 		}
-		m.k1, _ = aes.NewCipher(key[:half])
-		m.k2, _ = aes.NewCipher(key[half:])
+		m.k1 = m.newBlock(key[:half])
+		m.k2 = m.newBlock(key[half:])
 		m.keySet = true
 	}
 	return true
@@ -77,7 +76,7 @@ func (m *aesWrap) init(x *CipherCtx, key, iv []byte) bool {
 		if !m.checkKey(x, key) {
 			return false
 		}
-		m.b, _ = aes.NewCipher(key)
+		m.b = m.newBlock(key)
 	}
 	return true
 }
@@ -147,7 +146,7 @@ const evpMaxChunk = 1 << 30
 
 func (m *des3Wrap) init(x *CipherCtx, key, iv []byte) bool {
 	m.enc = x.encrypt
-	return m.initGeneric(x, key, iv, func(key []byte) { m.b = newBlock(m.c, key) })
+	return m.initGeneric(x, key, iv, func(key []byte) { m.b = m.newBlock(key) })
 }
 
 func (m *des3Wrap) update(x *CipherCtx, out, in []byte, _ int) (int, bool) {

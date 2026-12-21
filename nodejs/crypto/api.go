@@ -152,6 +152,7 @@ func errorQueue(r *js.Runtime) *errQueue {
 	q, _ := r.Data(errQueueKey{}).(*errQueue)
 	if q == nil {
 		q = &errQueue{}
+		q.Legacy = legacyProvider(r)
 		r.SetData(errQueueKey{}, q)
 	}
 	return q

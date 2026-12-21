@@ -2,9 +2,6 @@ package ossl
 
 import (
 	"bytes"
-	"crypto/aes"
-	"crypto/cipher"
-	"crypto/des"
 	"crypto/hmac"
 	"crypto/md5"
 	"crypto/pbkdf2"
@@ -50,41 +47,6 @@ var (
 	oidPBKDF2 = pkcs5(12)
 	oidScrypt = oidBytes(1, 3, 6, 1, 4, 1, 11591, 4, 11)
 )
-
-type cbcCipher struct {
-	keyLen, ivLen int
-	newBlock      func([]byte) (cipher.Block, error)
-}
-
-var (
-	desEDE3 = cbcCipher{24, 8, des.NewTripleDESCipher}
-	// desEDE is two-key triple DES, its first key last again.
-	desEDE = cbcCipher{16, 8, func(k []byte) (cipher.Block, error) {
-		return des.NewTripleDESCipher(append(append([]byte(nil), k...), k[:8]...))
-	}}
-)
-
-// pbes2Ciphers are PBES2's ciphers by OID. OpenSSL's default provider also has Camellia, ARIA, SM4
-// and AES's other modes, which Go does not; a PFX or key encrypted with one fails here with
-// "unsupported cipher" where node reads it.
-var pbes2Ciphers = map[string]cbcCipher{
-	oidBytes(2, 16, 840, 1, 101, 3, 4, 1, 2):  {16, 16, aes.NewCipher},
-	oidBytes(2, 16, 840, 1, 101, 3, 4, 1, 22): {24, 16, aes.NewCipher},
-	oidBytes(2, 16, 840, 1, 101, 3, 4, 1, 42): {32, 16, aes.NewCipher},
-	oidBytes(1, 2, 840, 113549, 3, 7):         desEDE3,
-}
-
-// legacyCiphers are the ciphers OpenSSL 3.0 has only in its legacy provider: DES, RC2, RC5,
-// Blowfish, CAST5, IDEA and SEED in CBC mode.
-var legacyCiphers = map[string]bool{
-	oidBytes(1, 3, 14, 3, 2, 7):                 true,
-	oidBytes(1, 2, 840, 113549, 3, 2):           true,
-	oidBytes(1, 2, 840, 113549, 3, 8):           true,
-	oidBytes(1, 3, 6, 1, 4, 1, 3029, 1, 2):      true,
-	oidBytes(1, 2, 840, 113533, 7, 66, 10):      true,
-	oidBytes(1, 3, 6, 1, 4, 1, 188, 7, 1, 1, 2): true,
-	oidBytes(1, 2, 410, 200004, 1, 4):           true,
-}
 
 // prfs are PBKDF2's pseudorandom functions (EVP_PBE_TYPE_PRF) that OpenSSL's default provider has.
 var prfs = map[string]func() hash.Hash{
@@ -136,139 +98,181 @@ func unpackSequence(v *Value, it *Item) (*Value, error) {
 	return p, nil
 }
 
+// pbe is an algorithm EVP_PBE_CipherInit_ex knows by OID (EVP_PBE_TYPE_OUTER) with a cipher and a
+// digest: PKCS#12's PBEs and PKCS#5's PBES1, by the cipher's NID. A nil md is MD2, which OpenSSL
+// 3.0 is built without.
+type pbe struct {
+	cipher int
+	md     func() hash.Hash
+	pkcs12 bool
+}
+
+var pbes = map[string]pbe{
+	pkcs12PBE(1): {5, sha1.New, true},
+	pkcs12PBE(2): {97, sha1.New, true},
+	pkcs12PBE(3): {44, sha1.New, true},
+	pkcs12PBE(4): {43, sha1.New, true},
+	pkcs12PBE(5): {37, sha1.New, true},
+	pkcs12PBE(6): {98, sha1.New, true},
+	pkcs5(1):     {31, nil, false},
+	pkcs5(4):     {166, nil, false},
+	pkcs5(3):     {31, md5.New, false},
+	pkcs5(6):     {166, md5.New, false},
+	pkcs5(10):    {31, sha1.New, false},
+	pkcs5(11):    {166, sha1.New, false},
+}
+
 // Decrypt is PKCS12_pbe_crypt_ex decrypting data with the password-based encryption alg names (an
-// AlgorithmIdentifier, decoded as algorItem). A nil pass is no password, which PKCS#12's key
-// derivation tells apart from an empty one.
-func Decrypt(alg *Value, pass, data []byte) ([]byte, error) {
+// AlgorithmIdentifier, decoded as algorItem), with OpenSSL's legacy provider loaded or not. A nil
+// pass is no password, which PKCS#12's key derivation tells apart from an empty one.
+func Decrypt(alg *Value, pass, data []byte, legacy bool) ([]byte, error) {
+	var q Queue
+	x := &CipherCtx{Q: &q, Legacy: legacy}
+	if pbeInit(x, alg, pass) {
+		out := make([]byte, x.OutSize(len(data)))
+		n, ok := x.Update(out, data)
+		if !ok {
+			q.Raise(Raised{LibPKCS12, "EVP lib"})
+			return nil, errorOf(q.Take())
+		}
+		m, ok := x.Final(out[n:])
+		if ok {
+			return out[:n+m], nil
+		}
+		q.Raise(Raised{LibPKCS12, "pkcs12 cipherfinal error"})
+	}
+	if err := errorOf(q.Take()); err != nil {
+		return nil, err
+	}
+	return nil, &Error{}
+}
+
+// pbeInit is EVP_PBE_CipherInit_ex for decryption: x initialized with the cipher, key and IV alg
+// derives from pass.
+func pbeInit(x *CipherCtx, alg *Value, pass []byte) bool {
 	algo, param := string(alg.Fields[0].Bytes), alg.Fields[1]
-	var c cbcCipher
-	var key, iv []byte
 	switch algo {
-	case pkcs12PBE(3), pkcs12PBE(4):
-		c = desEDE3
-		if algo == pkcs12PBE(4) {
-			c = desEDE
-		}
-		var err error
-		if key, iv, err = pkcs12KeyIV(param, pass, c); err != nil {
-			return nil, err
-		}
-	case pkcs12PBE(1), pkcs12PBE(2), pkcs12PBE(5), pkcs12PBE(6):
-		if _, err := unpackSequence(param, pbeParamItem); err != nil {
-			return nil, raise(err, LibPKCS12, "decode error")
-		}
-		return nil, errUnsupported
-	case pkcs5(1), pkcs5(4):
-		// MD2, which OpenSSL 3.0 is built without.
-		return nil, libError(LibEVP, "unknown digest")
-	case pkcs5(3), pkcs5(6), pkcs5(10), pkcs5(11):
-		if param == nil || param.Tag != tagSequence {
-			return nil, libError(LibEVP, "decode error")
-		}
-		if _, err := unpackSequence(param, pbeParamItem); err != nil {
-			return nil, raise(err, LibEVP, "decode error")
-		}
-		return nil, errUnsupported
 	case oidPBES2:
-		var err error
-		if c, key, iv, err = pbes2(param, pass); err != nil {
-			return nil, err
-		}
-	default:
-		return nil, libError(LibEVP, "unknown pbe algorithm")
+		return pbes2(x, param, pass)
+	case oidPBKDF2:
+		// PBKDF2's keygen, as the algorithm itself, has no cipher to make a key for.
+		x.Q.Raise(Raised{LibEVP, "no cipher set"})
+		return false
 	}
-	out, err := c.decrypt(key, iv, data)
-	if err != nil {
-		return nil, raise(err, LibPKCS12, "pkcs12 cipherfinal error")
+	p, ok := pbes[algo]
+	if !ok {
+		x.Q.Raise(Raised{LibEVP, "unknown pbe algorithm"})
+		return false
 	}
-	return out, nil
+	if p.md == nil {
+		// Fetching MD2 fails, and no built-in digest stands in.
+		x.Q.Raise(Raised{LibEVP, "unsupported"}, Raised{LibEVP, "unknown digest"})
+		return false
+	}
+	c := ciphers().byNID[p.cipher]
+	if p.pkcs12 {
+		return pkcs12KeyIV(x, c, param, pass)
+	}
+	return pbes1(x, c, p.md, param, pass)
 }
 
-// decrypt is EVP_DecryptUpdate and EVP_DecryptFinal_ex: data decrypted, its padding removed.
-func (c cbcCipher) decrypt(key, iv, data []byte) ([]byte, error) {
-	block, err := c.newBlock(key)
-	if err != nil {
-		return nil, &Error{}
-	}
-	bs := block.BlockSize()
-	if len(data) == 0 || len(data)%bs != 0 {
-		return nil, libError(LibProv, "wrong final block length")
-	}
-	out := make([]byte, len(data))
-	cipher.NewCBCDecrypter(block, iv).CryptBlocks(out, data)
-	pad := int(out[len(out)-1])
-	if pad == 0 || pad > bs {
-		return nil, libError(LibProv, "bad decrypt")
-	}
-	for _, b := range out[len(out)-pad:] {
-		if int(b) != pad {
-			return nil, libError(LibProv, "bad decrypt")
-		}
-	}
-	return out[:len(out)-pad], nil
-}
-
-// pkcs12KeyIV is PKCS12_PBE_keyivgen_ex: c's key and IV from the password, by PKCS#12's key
-// derivation with SHA-1.
-func pkcs12KeyIV(param *Value, pass []byte, c cbcCipher) ([]byte, []byte, error) {
+// pkcs12KeyIV is PKCS12_PBE_keyivgen_ex: x initialized with c, and the key and IV PKCS#12's key
+// derivation with SHA-1 makes of the password.
+func pkcs12KeyIV(x *CipherCtx, c *Cipher, param *Value, pass []byte) bool {
 	p, err := unpackSequence(param, pbeParamItem)
 	if err != nil {
-		return nil, nil, raise(err, LibPKCS12, "decode error")
+		x.Q.raise(raise(err, LibPKCS12, "decode error"))
+		return false
 	}
-	uni, err := bmpPassword(pass)
-	if err != nil {
-		return nil, nil, err
+	uni, ok := bmpPassword(pass)
+	if !ok {
+		x.Q.Raise(Raised{LibPKCS12, "malloc failure"}, Raised{LibPKCS12, "key gen error"})
+		return false
 	}
 	salt, iter := p.Fields[0].Bytes, intValue(p.Fields[1])
 	if iter < 0 {
-		return nil, nil, libError(LibPKCS12, "key gen error")
+		x.Q.Raise(Raised{LibPKCS12, "key gen error"})
+		return false
 	}
-	key := pkcs12KDF(sha1.New, uni, salt, 1, int(iter), c.keyLen)
-	iv := pkcs12KDF(sha1.New, uni, salt, 2, int(iter), c.ivLen)
-	return key, iv, nil
+	key := pkcs12KDF(sha1.New, uni, salt, 1, int(iter), c.Key)
+	var iv []byte
+	if c.IV > 0 {
+		iv = pkcs12KDF(sha1.New, uni, salt, 2, int(iter), c.IV)
+	}
+	return x.Init(c, false, key, iv)
 }
 
-// pbes2 is PKCS5_v2_PBE_keyivgen_ex: PBES2's cipher, key and IV.
-func pbes2(param *Value, pass []byte) (cbcCipher, []byte, []byte, error) {
-	var c cbcCipher
+// pbes1 is PKCS5_PBE_keyivgen_ex: x initialized with c, and the key and IV PBKDF1 with md makes of
+// the password. PBKDF1 is the legacy provider's only.
+func pbes1(x *CipherCtx, c *Cipher, md func() hash.Hash, param *Value, pass []byte) bool {
+	if param == nil || param.Tag != tagSequence {
+		x.Q.Raise(Raised{LibEVP, "decode error"})
+		return false
+	}
+	p, err := unpackSequence(param, pbeParamItem)
+	if err != nil {
+		x.Q.raise(raise(err, LibEVP, "decode error"))
+		return false
+	}
+	if !x.Legacy {
+		x.Q.raise(errUnsupported)
+		return false
+	}
+	// The KDF takes the count as an int, and refuses a negative one without an error.
+	iter := int32(intValue(p.Fields[1]))
+	if iter < 0 {
+		return false
+	}
+	h := md()
+	h.Write(pass)
+	h.Write(p.Fields[0].Bytes)
+	t := h.Sum(nil)
+	for i := int32(1); i < iter; i++ {
+		h.Reset()
+		h.Write(t)
+		t = h.Sum(t[:0])
+	}
+	return x.Init(c, false, t[:c.Key], t[16-c.IV:16])
+}
+
+// pbes2 is PKCS5_v2_PBE_keyivgen_ex: x initialized with PBES2's cipher, the parameters its
+// AlgorithmIdentifier gives it, and the key its KDF makes of the password.
+func pbes2(x *CipherCtx, param *Value, pass []byte) bool {
 	p, err := unpackSequence(param, pbe2ParamItem)
 	if err != nil {
-		return c, nil, nil, raise(err, LibEVP, "decode error")
+		x.Q.raise(raise(err, LibEVP, "decode error"))
+		return false
 	}
 	kdf, enc := p.Fields[0], p.Fields[1]
 	kdfOID := string(kdf.Fields[0].Bytes)
 	if kdfOID != oidPBKDF2 && kdfOID != oidScrypt {
-		return c, nil, nil, libError(LibEVP, "unsupported key derivation function")
+		x.Q.Raise(Raised{LibEVP, "unsupported key derivation function"})
+		return false
 	}
-	encOID := string(enc.Fields[0].Bytes)
-	c, ok := pbes2Ciphers[encOID]
-	switch {
-	case legacyCiphers[encOID]:
-		return c, nil, nil, errUnsupported
-	case !ok:
-		return c, nil, nil, libError(LibEVP, "unsupported cipher")
+	c := cipherByOID(string(enc.Fields[0].Bytes))
+	if c == nil {
+		// The fetch's error stays, under the cipher's.
+		x.Q.Raise(Raised{LibEVP, "unsupported"}, Raised{LibEVP, "unsupported cipher"})
+		return false
 	}
-	// EVP_CIPHER_asn1_to_param: no parameter leaves the IV zero. A bad one raises "cipher parameter
-	// error" there and again in PKCS5_v2_PBE_keyivgen_ex.
-	iv := make([]byte, c.ivLen)
-	if ivParam := enc.Fields[1]; ivParam != nil {
-		var err error = &Error{}
-		if ivParam.Tag != tagOctetString {
-			err = libError(LibASN1, "data is wrong")
-		}
-		if ivParam.Tag != tagOctetString || len(ivParam.Bytes) != c.ivLen {
-			err = raise(err, LibEVP, "cipher parameter error")
-			return c, nil, nil, raise(err, LibEVP, "cipher parameter error")
-		}
-		copy(iv, ivParam.Bytes)
+	if !x.Init(c, false, nil, nil) {
+		return false
+	}
+	if !x.ASN1ToParam(enc.Fields[1]) {
+		x.Q.Raise(Raised{LibEVP, "cipher parameter error"})
+		return false
 	}
 	var key []byte
 	if kdfOID == oidPBKDF2 {
-		key, err = pbkdf2Key(kdf.Fields[1], pass, c.keyLen)
+		key, err = pbkdf2Key(kdf.Fields[1], pass, x.KeyLength())
 	} else {
-		key, err = scryptKey(kdf.Fields[1], pass, c.keyLen)
+		key, err = scryptKey(kdf.Fields[1], pass, x.KeyLength())
 	}
-	return c, key, iv, err
+	if err != nil {
+		x.Q.raise(err)
+		return false
+	}
+	return x.Init(nil, false, key, nil)
 }
 
 // pbkdf2Key is PKCS5_v2_PBKDF2_keyivgen_ex's key.
@@ -290,9 +294,13 @@ func pbkdf2Key(param *Value, pass []byte, keyLen int) ([]byte, error) {
 	if p.Fields[0].Tag != tagOctetString {
 		return nil, libError(LibEVP, "unsupported salt type")
 	}
-	iter := intValue(p.Fields[1])
-	if iter < 1 || iter > math.MaxInt32 {
+	// The KDF takes the count as an int, and a negative one fails to convert without an error.
+	iter := int32(intValue(p.Fields[1]))
+	switch {
+	case iter < 0:
 		return nil, &Error{}
+	case iter == 0:
+		return nil, libError(LibProv, "invalid iteration count")
 	}
 	key, err := pbkdf2.Key(prf, string(pass), p.Fields[0].Bytes, int(iter), keyLen)
 	if err != nil {
@@ -344,10 +352,10 @@ func scryptKey(param *Value, pass []byte, keyLen int) ([]byte, error) {
 
 // bmpPassword is OPENSSL_utf82uni: the password as PKCS#12's key derivation takes it, a BMPString
 // with a trailing zero; a password not in UTF-8 has each byte a character (OPENSSL_asc2uni). A nil
-// password is no password.
-func bmpPassword(pass []byte) ([]byte, error) {
+// password is no password. It fails, as for want of memory, on a character past U+10FFFF.
+func bmpPassword(pass []byte) ([]byte, bool) {
 	if pass == nil {
-		return nil, nil
+		return nil, true
 	}
 	var out []byte
 	for i := 0; i < len(pass); {
@@ -357,10 +365,10 @@ func bmpPassword(pass []byte) ([]byte, error) {
 			for _, b := range pass {
 				out = append(out, 0, b)
 			}
-			return append(out, 0, 0), nil
+			return append(out, 0, 0), true
 		}
 		if r > 0x10ffff {
-			return nil, fail("malloc failure")
+			return nil, false
 		}
 		if r >= 0x10000 {
 			r -= 0x10000
@@ -371,7 +379,7 @@ func bmpPassword(pass []byte) ([]byte, error) {
 		}
 		i += n
 	}
-	return append(out, 0, 0), nil
+	return append(out, 0, 0), true
 }
 
 // utf8Char is UTF8_getc: the character at the start of p and its length, which is negative for

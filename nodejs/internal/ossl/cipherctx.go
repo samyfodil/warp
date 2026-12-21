@@ -1,6 +1,7 @@
 package ossl
 
 import (
+	"cmp"
 	"io"
 	"math"
 )
@@ -49,6 +50,9 @@ const (
 	paramIVLen
 	paramPadding
 	paramTag
+	// paramAlgorithmID is OSSL_CIPHER_PARAM_ALGORITHM_ID_PARAMS: an AlgorithmIdentifier's
+	// parameters, encoded.
+	paramAlgorithmID
 )
 
 // Init is EVP_CipherInit_ex: c the cipher (nil to keep the context's), key and iv nil for none.
@@ -141,6 +145,53 @@ func (x *CipherCtx) SetPadding(pad bool) bool {
 	return x.p.set(x, param{kind: paramPadding, n: n})
 }
 
+// ASN1ToParam is EVP_CIPHER_asn1_to_param: the cipher's parameters from those of its
+// AlgorithmIdentifier, t (nil when absent). RC2's provider decodes them itself; a key wrap takes
+// none; GCM, CCM, XTS and OCB cannot here; the others take their IV as an OCTET STRING.
+func (x *CipherCtx) ASN1ToParam(t *Value) bool {
+	ret := -1
+	switch c := x.cipher; {
+	case c.Alg == "rc2":
+		var der []byte
+		if t != nil {
+			der = t.DER
+		}
+		if x.p.set(x, param{kind: paramAlgorithmID, data: der}) {
+			ret = 1
+		}
+	case c.Mode == "wrap":
+		ret = 1
+	case c.Mode == "gcm":
+		ret = 0
+	case c.Mode == "ccm" || c.Mode == "xts" || c.Mode == "ocb":
+		ret = -2
+	default:
+		ret = x.asn1IV(t)
+	}
+	switch {
+	case ret == -2:
+		x.Q.Raise(Raised{LibEVP, "unsupported cipher"})
+	case ret <= 0:
+		x.Q.Raise(Raised{LibEVP, "cipher parameter error"})
+	}
+	return ret > 0
+}
+
+// asn1IV is EVP_CIPHER_get_asn1_iv's outcome as EVP_CIPHER_asn1_to_param takes it.
+func (x *CipherCtx) asn1IV(t *Value) int {
+	if t == nil {
+		return 1
+	}
+	if t.Tag != tagOctetString {
+		x.Q.Raise(Raised{LibASN1, "data is wrong"})
+		return -1
+	}
+	if len(t.Bytes) != x.IVLength() || !x.Init(nil, x.encrypt, nil, t.Bytes) {
+		return -1
+	}
+	return 1
+}
+
 // BlockSize is EVP_CIPHER_CTX_get_block_size.
 func (x *CipherCtx) BlockSize() int { return x.cipher.Block }
 
@@ -202,6 +253,9 @@ func (x *CipherCtx) Final(out []byte) (int, bool) {
 
 func newProvider(c *Cipher) provider {
 	g := generic{c: c, keyLen: c.Key, ivLen: c.IV, pad: true}
+	if c.Alg == "rc2" {
+		g.keyBits = cmp.Or(rc2Bits[c.NID], 128)
+	}
 	switch c.Kind {
 	case "ecb", "cbc":
 		return &blockMode{generic: g}
@@ -219,7 +273,7 @@ func newProvider(c *Cipher) provider {
 	case "des3-wrap":
 		return &des3Wrap{generic: g}
 	case "chacha20-poly1305":
-		return &chachaPoly{generic: g, tagLen: 16}
+		return &chachaPoly{generic: g}
 	}
 	return &streamMode{generic: g}
 }

@@ -1,0 +1,12 @@
+server-3des.pfx sesame | ok C=US,O=Warp,CN=localhost C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root
+server-3des.pfx x | Error undefined mac verify failure
+legacy.pfx sesame | ok C=US,O=Warp,CN=localhost null
+legacy.pfx x | Error undefined mac verify failure
+rc4.pfx sesame | ok C=US,O=Warp,CN=localhost null
+rc4.pfx x | Error undefined mac verify failure
+pbes1.pfx sesame | ok C=US,O=Warp,CN=localhost null
+pbes1.pfx x | Error undefined mac verify failure
+md4mac.pfx sesame | ok C=US,O=Warp,CN=localhost null
+md4mac.pfx x | Error undefined mac verify failure
+whirlpoolmac.pfx sesame | ok C=US,O=Warp,CN=localhost null
+whirlpoolmac.pfx x | Error undefined mac verify failure

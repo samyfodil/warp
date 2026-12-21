@@ -56,7 +56,7 @@ func (q *Queue) readEncryptedPKCS8(data, pass []byte) (crypto.PrivateKey, bool) 
 		q.Raise(Raised{LibPEM, "bad password read"})
 		return nil, false
 	}
-	plain, err := Decrypt(sig.Fields[0], p, sig.Fields[1].Bytes)
+	plain, err := Decrypt(sig.Fields[0], p, sig.Fields[1].Bytes, q.Legacy)
 	if err != nil {
 		q.raise(err)
 		return nil, false
