@@ -230,6 +230,9 @@ func (b *binding) install() error {
 			return js.Value{}, err
 		}
 		d, err := digestImplementation(vm, a.Argument(0), id, a.Argument(3))
+		if errors.Is(err, errFetch) {
+			return js.Value{}, b.throw(err)
+		}
 		if err != nil || d == nil {
 			return js.Value{}, err
 		}
@@ -246,7 +249,10 @@ func (b *binding) install() error {
 		return b.newHandle(newHashState(d, xofLen))
 	})
 	b.fn("hmacNew", func(a *args) (js.Value, error) {
-		d := lookupDigest(a.Argument(0).String())
+		d, err := fetchDigest(vm, a.Argument(0).String())
+		if err != nil {
+			return js.Value{}, b.throw(err)
+		}
 		if d == nil {
 			return js.Value{}, nil
 		}
@@ -289,7 +295,7 @@ func (b *binding) install() error {
 		}
 		return b.newHandle(s)
 	})
-	b.fn("hashNames", func(*args) (js.Value, error) { return vm.ToValue(hashNames) })
+	b.fn("hashNames", func(*args) (js.Value, error) { return vm.ToValue(hashNames(legacyProvider(vm))) })
 	b.fn("hashSize", func(a *args) (js.Value, error) {
 		if d := lookupDigest(a.Argument(0).String()); d != nil {
 			return vm.ToValue(d.size)
@@ -349,12 +355,12 @@ func (b *binding) install() error {
 		if a.err != nil {
 			return js.Value{}, a.err
 		}
-		d := lookupDigest(a.Argument(4).String())
-		if d == nil || d.xof != nil {
+		d, usable := kdfDigest(vm, a.Argument(4).String())
+		if d == nil {
 			return vm.ToValue(nil) // crypto.js throws ERR_CRYPTO_INVALID_DIGEST
 		}
 		return derive(a, 5, func() ([]byte, error) {
-			if keylen == 0 {
+			if keylen == 0 || !usable {
 				return nil, errDerive // OpenSSL derives no zero-length key
 			}
 			return pbkdf2Key(d, pass, salt, iter, keylen)
@@ -384,8 +390,8 @@ func (b *binding) install() error {
 	})
 	b.fn("hkdf", func(a *args) (js.Value, error) {
 		// (digest, key, salt, info, length[, callback]) → an ArrayBuffer
-		d := lookupDigest(a.Argument(0).String())
-		if d == nil || d.xof != nil {
+		d, usable := kdfDigest(vm, a.Argument(0).String())
+		if d == nil {
 			return vm.ToValue(nil)
 		}
 		ikm, salt, info := a.bytes(1), a.bytes(2), a.bytes(3)
@@ -397,7 +403,7 @@ func (b *binding) install() error {
 			return vm.ToValue(false)
 		}
 		return derive(a, 5, func() ([]byte, error) {
-			if length == 0 {
+			if length == 0 || !usable {
 				return nil, errDerive
 			}
 			return hkdfKey(d, ikm, salt, info, length)
@@ -701,31 +707,99 @@ func (b *binding) install() error {
 	})
 
 	// ── signatures and RSA encryption ──
-	opts := func(a *args, i int) (signOpts, bool) {
-		// (digest|undefined, padding, saltLength|undefined, dsaEncoding)
-		var o signOpts
-		if arg := a.Argument(i); !arg.IsNullish() {
-			o.d = lookupDigest(arg.String())
-			if o.d == nil || o.d.xof != nil {
-				return o, false
+	signOptions := func(a *args, i int, stream bool) signOpts {
+		// (padding|undefined, saltLength|undefined, dsaEncoding). Without a padding, or for
+		// crypto.sign and crypto.verify with one that is not a uint32, the key's default.
+		o := signOpts{padding: rsaPKCS1Padding, stream: stream}
+		if p := a.Argument(i); !p.IsUndefined() {
+			if n := a.int(i); stream || n >= 0 {
+				o.padding = n
 			}
 		}
-		o.padding = a.int(i + 1)
-		if s := a.Argument(i + 2); !s.IsUndefined() {
-			o.saltLength, o.hasSalt = a.int(i+2), true
+		if s := a.Argument(i + 1); !s.IsUndefined() {
+			o.saltLength, o.hasSalt = a.int(i+1), true
 		}
-		o.p1363 = a.Argument(i + 3).EqualsString("ieee-p1363")
-		return o, true
+		o.p1363 = a.Argument(i + 2).EqualsString("ieee-p1363")
+		return o
 	}
-	b.fn("sign", func(a *args) (js.Value, error) {
-		// (key, data, digest, padding, saltLength, dsaEncoding[, callback])
-		k, data := handleOf[*keyData](a, 0), a.bytes(1)
-		o, ok := opts(a, 2)
+	opts := func(a *args, i int) (signOpts, error) {
+		// (digest|undefined, padding, saltLength, dsaEncoding)
+		o := signOptions(a, i+1, false)
+		if arg := a.Argument(i); !arg.IsNullish() {
+			d, err := fetchDigest(vm, arg.String())
+			if err != nil {
+				return o, err
+			}
+			if d == nil {
+				return o, errInvalidDigest
+			}
+			o.d = d
+		}
+		return o, nil
+	}
+	// signFinal and verifyFinal end a Sign's or a Verify's digest; EdDSA has none to end.
+	streamState := func(a *args, k *keyData) (*signState, error) {
+		if k.eddsa() {
+			return nil, nerrors.Coded(vm, "Error", "ERR_CRYPTO_UNSUPPORTED_OPERATION", "Unsupported crypto operation")
+		}
+		s := handleOf[*signState](a, 1)
+		if a.err != nil {
+			return nil, a.err
+		}
+		if s.h == nil {
+			return nil, nerrors.Coded(vm, "Error", "ERR_CRYPTO_INVALID_STATE", "Not initialised")
+		}
+		return s, nil
+	}
+	b.fn("signFinal", func(a *args) (js.Value, error) {
+		// (key, Sign handle, padding, saltLength, dsaEncoding)
+		k, o := handleOf[*keyData](a, 0), signOptions(a, 2, true)
 		if a.err != nil {
 			return js.Value{}, a.err
 		}
-		if !ok {
-			return js.Value{}, b.throw(errInvalidDigest)
+		s, err := streamState(a, k)
+		if err != nil {
+			return js.Value{}, err
+		}
+		sum := s.h.sum()
+		s.h, o.d = nil, s.d
+		sig, err := signDigest(b.rnd, k, sum, o)
+		if err != nil {
+			return js.Value{}, b.throw(err)
+		}
+		return b.buf(sig)
+	})
+	b.fn("verifyFinal", func(a *args) (js.Value, error) {
+		// (key, Verify handle, signature, padding, saltLength, dsaEncoding): false for a signature
+		// that does not verify and for options the key does not take
+		k, sig, o := handleOf[*keyData](a, 0), a.bytes(2), signOptions(a, 3, true)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		s, err := streamState(a, k)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if p, ok := k.pub.(*ecdsa.PublicKey); ok && o.p1363 && len(sig) != 2*((p.Curve.Params().BitSize+7)/8) {
+			return js.Value{}, nerrors.Coded(vm, "Error", "ERR_CRYPTO_OPERATION_FAILED", "Malformed signature")
+		}
+		sum := s.h.sum()
+		s.h, o.d = nil, s.d
+		res, err := verifyDigest(k, sum, sig, o)
+		if errors.Is(err, errNotSigningKey) {
+			return js.Value{}, b.throw(err)
+		}
+		return vm.ToValue(res)
+	})
+	b.fn("sign", func(a *args) (js.Value, error) {
+		// (key, data, digest, padding, saltLength, dsaEncoding[, callback])
+		k, data := handleOf[*keyData](a, 0), a.bytes(1)
+		o, err := opts(a, 2)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		if err != nil {
+			return js.Value{}, b.throw(err)
 		}
 		if cb := a.Argument(6); cb.IsFunction() {
 			err := b.async(cb, func() (func() (js.Value, error), error) {
@@ -743,12 +817,12 @@ func (b *binding) install() error {
 	b.fn("verify", func(a *args) (js.Value, error) {
 		// (key, data, signature, digest, padding, saltLength, dsaEncoding[, callback])
 		k, data, sig := handleOf[*keyData](a, 0), a.bytes(1), a.bytes(2)
-		o, ok := opts(a, 3)
+		o, err := opts(a, 3)
 		if a.err != nil {
 			return js.Value{}, a.err
 		}
-		if !ok {
-			return js.Value{}, b.throw(errInvalidDigest)
+		if err != nil {
+			return js.Value{}, b.throw(err)
 		}
 		if cb := a.Argument(7); cb.IsFunction() {
 			err := b.async(cb, func() (func() (js.Value, error), error) {
@@ -771,8 +845,12 @@ func (b *binding) install() error {
 		}
 		var h *digest
 		if arg := a.Argument(4); !arg.IsUndefined() {
-			if h = lookupDigest(arg.String()); h == nil || h.xof != nil {
-				return js.Value{}, b.throw(errInvalidDigest)
+			var err error
+			if h, err = fetchDigest(vm, arg.String()); err != nil {
+				return js.Value{}, b.throw(err)
+			}
+			if h == nil {
+				return js.Value{}, nerrors.Coded(vm, "Error", "ERR_OSSL_EVP_INVALID_DIGEST", "Invalid digest used")
 			}
 		}
 		label := a.bytes(5)

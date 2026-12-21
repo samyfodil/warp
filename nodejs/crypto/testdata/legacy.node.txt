@@ -1,0 +1,100 @@
+hashes RSA-MD4,RSA-MD5,RSA-MDC2,RSA-RIPEMD160,RSA-SHA1,RSA-SHA1-2,RSA-SHA224,RSA-SHA256,RSA-SHA3-224,RSA-SHA3-256,RSA-SHA3-384,RSA-SHA3-512,RSA-SHA384,RSA-SHA512,RSA-SHA512/224,RSA-SHA512/256,RSA-SM3,blake2b512,blake2s256,id-rsassa-pkcs1-v1_5-with-sha3-224,id-rsassa-pkcs1-v1_5-with-sha3-256,id-rsassa-pkcs1-v1_5-with-sha3-384,id-rsassa-pkcs1-v1_5-with-sha3-512,md4,md4WithRSAEncryption,md5,md5-sha1,md5WithRSAEncryption,mdc2,mdc2WithRSA,ripemd,ripemd160,ripemd160WithRSA,rmd160,sha1,sha1WithRSAEncryption,sha224,sha224WithRSAEncryption,sha256,sha256WithRSAEncryption,sha3-224,sha3-256,sha3-384,sha3-512,sha384,sha384WithRSAEncryption,sha512,sha512-224,sha512-224WithRSAEncryption,sha512-256,sha512-256WithRSAEncryption,sha512WithRSAEncryption,shake128,shake256,sm3,sm3WithRSAEncryption,ssl3-md5,ssl3-sha1,whirlpool
+hash md4 5c000a0445cab4961e4efb516e053bf0 6a49c8fd36b5ebb69c605f44f20c9083 31d6cfe0d16ae931b73c59d7e0c089c0
+hmac md4 24135cca1da575a51a42c0c503e034fd
+pbkdf2 md4 772c04936c276847314479e43a575a386a672cbe3dd41c16
+hkdf md4 4cfaaca779591746f56b43322fed66e0b60d607c281d83b8
+rsa md4 84e1571d2fdbe8dd 3020300c06082a864886f70d0203050004106a49c8fd36b5ebb69c605f44f20c9083 true
+pss md4 e747335460bafe14
+pss verify md4 false
+x931 md4 throws Error ERR_OSSL_INVALID_X931_DIGEST error:1C8000AA:Provider routines::invalid x931 digest
+ecdsa md4 true
+stream md4 84e1571d2fdbe8dd true
+oaep md4 the quick brown fox
+hash RSA-MD4 5c000a0445cab4961e4efb516e053bf0 6a49c8fd36b5ebb69c605f44f20c9083 31d6cfe0d16ae931b73c59d7e0c089c0
+hmac RSA-MD4 24135cca1da575a51a42c0c503e034fd
+pbkdf2 RSA-MD4 772c04936c276847314479e43a575a386a672cbe3dd41c16
+hkdf RSA-MD4 4cfaaca779591746f56b43322fed66e0b60d607c281d83b8
+rsa RSA-MD4 84e1571d2fdbe8dd 3020300c06082a864886f70d0203050004106a49c8fd36b5ebb69c605f44f20c9083 true
+pss RSA-MD4 e747335460bafe14
+pss verify RSA-MD4 false
+x931 RSA-MD4 throws Error ERR_OSSL_INVALID_X931_DIGEST error:1C8000AA:Provider routines::invalid x931 digest
+ecdsa RSA-MD4 true
+stream RSA-MD4 84e1571d2fdbe8dd true
+oaep RSA-MD4 the quick brown fox
+hash md4WithRSAEncryption 5c000a0445cab4961e4efb516e053bf0 6a49c8fd36b5ebb69c605f44f20c9083 31d6cfe0d16ae931b73c59d7e0c089c0
+hmac md4WithRSAEncryption 24135cca1da575a51a42c0c503e034fd
+pbkdf2 md4WithRSAEncryption 772c04936c276847314479e43a575a386a672cbe3dd41c16
+hkdf md4WithRSAEncryption 4cfaaca779591746f56b43322fed66e0b60d607c281d83b8
+rsa md4WithRSAEncryption 84e1571d2fdbe8dd 3020300c06082a864886f70d0203050004106a49c8fd36b5ebb69c605f44f20c9083 true
+pss md4WithRSAEncryption e747335460bafe14
+pss verify md4WithRSAEncryption false
+x931 md4WithRSAEncryption throws Error ERR_OSSL_INVALID_X931_DIGEST error:1C8000AA:Provider routines::invalid x931 digest
+ecdsa md4WithRSAEncryption true
+stream md4WithRSAEncryption 84e1571d2fdbe8dd true
+oaep md4WithRSAEncryption the quick brown fox
+hash MD4 5c000a0445cab4961e4efb516e053bf0 6a49c8fd36b5ebb69c605f44f20c9083 31d6cfe0d16ae931b73c59d7e0c089c0
+hmac MD4 24135cca1da575a51a42c0c503e034fd
+pbkdf2 MD4 772c04936c276847314479e43a575a386a672cbe3dd41c16
+hkdf MD4 4cfaaca779591746f56b43322fed66e0b60d607c281d83b8
+rsa MD4 84e1571d2fdbe8dd 3020300c06082a864886f70d0203050004106a49c8fd36b5ebb69c605f44f20c9083 true
+pss MD4 e747335460bafe14
+pss verify MD4 false
+x931 MD4 throws Error ERR_OSSL_INVALID_X931_DIGEST error:1C8000AA:Provider routines::invalid x931 digest
+ecdsa MD4 true
+stream MD4 84e1571d2fdbe8dd true
+oaep MD4 the quick brown fox
+hash mdc2 ddd4c08921154dce13badfb6acec8f06 e5501312941c0f480c9a22b5c0e5b61e 52525252525252522525252525252525
+hmac mdc2 f7be1de48518ba8f86206eebefbd0633
+pbkdf2 mdc2 f801b989d406ec7c9f0eaf65e53aa1c85ace90c1a05f704e
+hkdf mdc2 663d14706a1fa84db6546a422e67b6be8e1063e75676a024
+rsa mdc2 a3c5a135573826b4 0410e5501312941c0f480c9a22b5c0e5b61e true
+pss mdc2 throws Error ERR_OSSL_INVALID_PADDING_MODE error:1C8000A8:Provider routines::invalid padding mode
+pss verify mdc2 false
+x931 mdc2 throws Error ERR_OSSL_INVALID_X931_DIGEST error:1C8000AA:Provider routines::invalid x931 digest
+ecdsa mdc2 true
+stream mdc2 a3c5a135573826b4 true
+oaep mdc2 the quick brown fox
+hash RSA-MDC2 ddd4c08921154dce13badfb6acec8f06 e5501312941c0f480c9a22b5c0e5b61e 52525252525252522525252525252525
+hmac RSA-MDC2 f7be1de48518ba8f86206eebefbd0633
+pbkdf2 RSA-MDC2 f801b989d406ec7c9f0eaf65e53aa1c85ace90c1a05f704e
+hkdf RSA-MDC2 663d14706a1fa84db6546a422e67b6be8e1063e75676a024
+rsa RSA-MDC2 a3c5a135573826b4 0410e5501312941c0f480c9a22b5c0e5b61e true
+pss RSA-MDC2 throws Error ERR_OSSL_INVALID_PADDING_MODE error:1C8000A8:Provider routines::invalid padding mode
+pss verify RSA-MDC2 false
+x931 RSA-MDC2 throws Error ERR_OSSL_INVALID_X931_DIGEST error:1C8000AA:Provider routines::invalid x931 digest
+ecdsa RSA-MDC2 true
+stream RSA-MDC2 a3c5a135573826b4 true
+oaep RSA-MDC2 the quick brown fox
+hash mdc2WithRSA ddd4c08921154dce13badfb6acec8f06 e5501312941c0f480c9a22b5c0e5b61e 52525252525252522525252525252525
+hmac mdc2WithRSA f7be1de48518ba8f86206eebefbd0633
+pbkdf2 mdc2WithRSA f801b989d406ec7c9f0eaf65e53aa1c85ace90c1a05f704e
+hkdf mdc2WithRSA 663d14706a1fa84db6546a422e67b6be8e1063e75676a024
+rsa mdc2WithRSA a3c5a135573826b4 0410e5501312941c0f480c9a22b5c0e5b61e true
+pss mdc2WithRSA throws Error ERR_OSSL_INVALID_PADDING_MODE error:1C8000A8:Provider routines::invalid padding mode
+pss verify mdc2WithRSA false
+x931 mdc2WithRSA throws Error ERR_OSSL_INVALID_X931_DIGEST error:1C8000AA:Provider routines::invalid x931 digest
+ecdsa mdc2WithRSA true
+stream mdc2WithRSA a3c5a135573826b4 true
+oaep mdc2WithRSA the quick brown fox
+hash whirlpool 32dc6974ba79c0b3861705ad7fc5220a461543806e9dd87b2024f2f3aa7f4c1caf4e24b29982c96bf1136561c36312e3a5036ca194afedb9e43d71c52b328467 4425ee9f7a4df484e38aad505c39f52f773822bc135babce9d0af306bb6a7367791f905e74f89c961b1c1a36d74d3a043555b9f5274b8e0a82fd5d714e866f4f 19fa61d75522a4669b44e39c1d2e1726c530232130d407f89afee0964997f7a73e83be698b288febcf88e3e03c4f0757ea8964e59b63d93708b138cc42a66eb3
+hmac whirlpool 358f61c4f58ca552d92f53581a0f9d893555539727f461e47b149d93eb0fd08369a655b1235b09beeb99001ab7aaa974e86ec0093cb237e57c653c929d36780d
+pbkdf2 whirlpool 110b2e4266f03c334f6085bf421a68d6976a2f767e0bb604
+hkdf whirlpool 9c2b509242a9a9bc091063b62927cba8d12fb5179d0e741f
+rsa whirlpool throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+pss whirlpool throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+pss verify whirlpool throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+x931 whirlpool throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+ecdsa whirlpool true
+stream whirlpool throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+oaep whirlpool the quick brown fox
+hash WHIRLPOOL 32dc6974ba79c0b3861705ad7fc5220a461543806e9dd87b2024f2f3aa7f4c1caf4e24b29982c96bf1136561c36312e3a5036ca194afedb9e43d71c52b328467 4425ee9f7a4df484e38aad505c39f52f773822bc135babce9d0af306bb6a7367791f905e74f89c961b1c1a36d74d3a043555b9f5274b8e0a82fd5d714e866f4f 19fa61d75522a4669b44e39c1d2e1726c530232130d407f89afee0964997f7a73e83be698b288febcf88e3e03c4f0757ea8964e59b63d93708b138cc42a66eb3
+hmac WHIRLPOOL 358f61c4f58ca552d92f53581a0f9d893555539727f461e47b149d93eb0fd08369a655b1235b09beeb99001ab7aaa974e86ec0093cb237e57c653c929d36780d
+pbkdf2 WHIRLPOOL 110b2e4266f03c334f6085bf421a68d6976a2f767e0bb604
+hkdf WHIRLPOOL 9c2b509242a9a9bc091063b62927cba8d12fb5179d0e741f
+rsa WHIRLPOOL throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+pss WHIRLPOOL throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+pss verify WHIRLPOOL throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+x931 WHIRLPOOL throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+ecdsa WHIRLPOOL true
+stream WHIRLPOOL throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+oaep WHIRLPOOL the quick brown fox

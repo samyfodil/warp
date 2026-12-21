@@ -17,10 +17,12 @@ for (const [name, curve] of [['p256', 'P-256'], ['p384', 'P-384'], ['p521', 'P-5
   out(`${name}.pem`, ec.privateKey.export({ ...pem, type: 'pkcs8' }));
   out(`${name}-sec1.pem`, ec.privateKey.export({ ...pem, type: 'sec1' }));
 }
-for (const t of ['ed25519', 'x25519']) {
+for (const t of ['ed25519', 'x25519', 'ed448', 'x448']) {
   const k = crypto.generateKeyPairSync(t);
   out(`${t}.pem`, k.privateKey.export({ ...pem, type: 'pkcs8' }));
 }
+// The smallest RSA key OpenSSL takes, which the longer digests' signatures do not fit.
+out('rsa512.pem', crypto.generateKeyPairSync('rsa', { modulusLength: 512 }).privateKey.export({ ...pem, type: 'pkcs8' }));
 
 const key = (n) => crypto.createPrivateKey(fs.readFileSync(path.join(__dirname, n)));
 const msg = Buffer.from('the quick brown fox');

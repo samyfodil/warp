@@ -118,14 +118,14 @@ func mdCacheOf(r *js.Runtime) *mdCache {
 }
 
 // fetch is FetchAndMaybeCacheMD: the id of the digest search names, fetched and its names cached the
-// first time; -1 for none.
-func (m *mdCache) fetch(search string) int32 {
-	d := lookupDigest(search)
+// first time; -1 for none, with the fetch's error for a digest whose provider is not loaded.
+func (m *mdCache) fetch(r *js.Runtime, search string) (int32, error) {
+	d, err := fetchDigest(r, search)
 	if d == nil {
-		return -1
+		return -1, err
 	}
 	if id, ok := m.aliases[d.ossl[0]]; ok {
-		return id
+		return id, nil
 	}
 	id := int32(len(m.mds))
 	m.mds = append(m.mds, d)
@@ -133,7 +133,7 @@ func (m *mdCache) fetch(search string) int32 {
 		m.emplace(n, id)
 	}
 	m.emplace(search, id)
-	return id
+	return id, nil
 }
 
 func (m *mdCache) emplace(name string, id int32) {
@@ -146,11 +146,11 @@ func (m *mdCache) emplace(name string, id int32) {
 // listedHashes is the binding's getHashes: OpenSSL lists its digests sorted, and fetching each one
 // (SaveSupportedHashAlgorithmsAndCacheMD) caches it.
 func listedHashes(r *js.Runtime) []string {
-	names := append([]string(nil), hashNames...)
+	names := hashNames(legacyProvider(r))
 	sort.Strings(names)
 	m := mdCacheOf(r)
 	for _, n := range names {
-		m.fetch(n)
+		m.fetch(r, n)
 	}
 	return names
 }
@@ -904,16 +904,17 @@ func (u *cryptoUtil) cachedHashID(algorithm js.Value) (int32, error) {
 // digestImplementation is the binding's GetDigestImplementation(algorithm, id, cache), as the Hash
 // constructor and hash() call it with getCachedHashId(algorithm) and getHashCache(): the digest
 // cached under id, or else the one algorithm names, fetched and cached, its id then recorded under
-// algorithm in cache too; nil for none.
+// algorithm in cache too; nil for none, with errFetch for a digest whose provider is not loaded.
 func digestImplementation(r *js.Runtime, algorithm js.Value, id int32, cache js.Value) (*digest, error) {
 	m := mdCacheOf(r)
 	if id >= 0 && int(id) < len(m.mds) {
 		return m.mds[id], nil
 	}
-	name := algorithm.String()
-	if id = m.fetch(name); id < 0 {
-		return lookupDigest(name), nil
+	id, err := m.fetch(r, algorithm.String())
+	if id < 0 {
+		return nil, err
 	}
+	name := algorithm.String()
 	m.emplace(name, id)
 	v, err := r.ToValue(id)
 	if err != nil {

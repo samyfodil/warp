@@ -703,11 +703,14 @@ func (a *api) hashOneShot(c js.FunctionCall) (js.Value, error) {
 		}
 	}
 	d, err := a.u.digest(algorithm)
+	if stderrors.Is(err, errFetch) {
+		return js.Value{}, a.throwOpenSSL(err.Error())
+	}
 	if err != nil {
 		return js.Value{}, err
 	}
 	if d == nil {
-		return js.Value{}, a.plainError("Digest method not supported")
+		return js.Value{}, a.plainError("Digest method " + algorithm.String() + " is not supported")
 	}
 	s := newHashState(d, -1)
 	if input.IsString() {

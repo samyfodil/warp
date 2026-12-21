@@ -1056,7 +1056,7 @@ func (w *webCrypto) rsaSignVerify(key *cryptoKey, data []byte, alg *algorithm, s
 			return w.rejected(e)
 		}
 	}
-	o := signOpts{d: webDigest(key.alg.hash)}
+	o := signOpts{d: webDigest(key.alg.hash), padding: rsaPKCS1Padding}
 	if pss {
 		o.padding, o.saltLength, o.hasSalt = rsaPKCS1PSSPadding, int(salt), true
 	}

@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -194,8 +195,9 @@ func fileExists(p string) bool {
 	return err == nil
 }
 
-// Check runs file on every tier and compares its output with the .node.txt file beside it.
-func Check(t *testing.T, file string, setup func(*js.Runtime) error) {
+// Check runs file on every tier, with opts, and compares its output with the .node.txt file
+// beside it.
+func Check(t *testing.T, file string, setup func(*js.Runtime) error, opts ...js.Option) {
 	t.Helper()
 	want, err := os.ReadFile(Recording(caseBase(file), ".txt"))
 	if err != nil {
@@ -203,7 +205,7 @@ func Check(t *testing.T, file string, setup func(*js.Runtime) error) {
 	}
 	for _, tier := range Tiers {
 		t.Run(tier.Name, func(t *testing.T) {
-			if got := Run(t, file, setup, tier.Opts...); got != string(want) {
+			if got := Run(t, file, setup, append(slices.Clone(opts), tier.Opts...)...); got != string(want) {
 				Diff(t, got, string(want))
 			}
 		})

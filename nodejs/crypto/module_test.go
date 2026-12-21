@@ -21,12 +21,28 @@ func check(t *testing.T, file string) {
 }
 
 func TestHash(t *testing.T)      { check(t, "testdata/hash.js") }
+func TestDigests(t *testing.T)   { check(t, "testdata/digests.js") }
 func TestKDF(t *testing.T)       { check(t, "testdata/kdf.js") }
 func TestRandom(t *testing.T)    { check(t, "testdata/random.js") }
 func TestCipher(t *testing.T)    { check(t, "testdata/cipher.js") }
 func TestKeys(t *testing.T)      { check(t, "testdata/keys.js") }
+func TestSign(t *testing.T)      { check(t, "testdata/sign.js") }
 func TestWebCrypto(t *testing.T) { check(t, "testdata/webcrypto.js") }
 func TestSubtle(t *testing.T)    { check(t, "testdata/subtle.js") }
+
+// The legacy provider's digests, under --openssl-legacy-provider as node was for legacy.node.txt.
+//
+// Ablate: drop the option, and every legacy digest is unsupported.
+func TestLegacyDigests(t *testing.T) {
+	o, err := builtin.NewOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, errs := o.Parse([]string{"--openssl-legacy-provider"}, false); len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	nodetest.Check(t, "testdata/legacy.js", crypto.Enable, builtin.WithOptions(o))
+}
 
 // Hash, Hmac and the ciphers are LazyTransforms, Sign and Verify Writables, as node's lib makes them.
 //

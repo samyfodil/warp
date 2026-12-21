@@ -1018,9 +1018,9 @@ func (a *api) keygenParams(typ, options js.Value) (keygenEnc, []js.Value, error)
 			return enc, nil, a.coded("TypeError", "ERR_CRYPTO_INVALID_CURVE", "Invalid EC curve name")
 		}
 		return enc, []js.Value{typ, a.val(0), a.val(0), curve}, nil
-	case "ed25519", "x25519":
+	case "ed25519", "x25519", "ed448", "x448":
 		return enc, []js.Value{typ, a.val(0), a.val(0), a.val("")}, nil
-	case "rsa-pss", "dsa", "ed448", "x448", "dh":
+	case "rsa-pss", "dsa", "dh":
 		return enc, nil, a.unsupported("generating " + t + " keys")
 	}
 	return enc, nil, errors.ArgValue(a.r, "type", typ, "must be a supported key type")
@@ -1203,17 +1203,11 @@ func (a *api) dsaEncoding(options js.Value) (js.Value, error) {
 	return js.Value{}, errors.ArgValue(a.r, "options.dsaEncoding", v, "is invalid")
 }
 
-func orZero(a *api, v js.Value) js.Value {
-	if v.IsNullish() {
-		return a.val(0)
-	}
-	return v
-}
-
-// signState is a Sign's or a Verify's this[kHandle]: its algorithm and the data so far.
+// signState is a Sign's or a Verify's this[kHandle], node's SignBase: the digest of the data so
+// far, which signing or verifying ends.
 type signState struct {
-	algorithm string
-	data      []byte
+	d *digest
+	h *hashState // nil once it signed or verified
 }
 
 func (a *api) initSign(this js.Value, args []js.Value) error {
@@ -1221,10 +1215,14 @@ func (a *api) initSign(this js.Value, args []js.Value) error {
 	if err := errors.ValidateString(a.r, algorithm, "algorithm"); err != nil {
 		return err
 	}
-	if lookupDigest(algorithm.String()) == nil {
+	d, err := fetchDigest(a.r, algorithm.String())
+	if err != nil {
+		return a.throwOpenSSL(err.Error())
+	}
+	if d == nil {
 		return a.coded("TypeError", "ERR_CRYPTO_INVALID_DIGEST", "Invalid digest")
 	}
-	h, err := a.b.newHandle(&signState{algorithm: algorithm.String()})
+	h, err := a.b.newHandle(&signState{d: d, h: newHashState(d, -1)})
 	if err != nil {
 		return err
 	}
@@ -1282,7 +1280,10 @@ func (a *api) signUpdate(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	s.data = append(s.data, p...)
+	if s.h == nil {
+		return js.Value{}, a.coded("Error", "ERR_CRYPTO_INVALID_STATE", "Not initialised")
+	}
+	s.h.write(p)
 	return c.This, nil
 }
 
@@ -1307,15 +1308,11 @@ func (a *api) signSign(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	s, err := a.signState(c.This)
+	state, err := c.This.GetKey(a.kHandle)
 	if err != nil {
 		return js.Value{}, err
 	}
-	data, err := a.b.buf(s.data)
-	if err != nil {
-		return js.Value{}, err
-	}
-	ret, err := a.call("sign", key, data, a.val(s.algorithm), orZero(a, padding), saltLength, dsa)
+	ret, err := a.call("signFinal", key, state, padding, saltLength, dsa)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1346,15 +1343,11 @@ func (a *api) verifyVerify(c js.FunctionCall) (js.Value, error) {
 	if signature, err = a.arrayBufferOrView(signature, "signature", sigEncoding); err != nil {
 		return js.Value{}, err
 	}
-	s, err := a.signState(c.This)
+	state, err := c.This.GetKey(a.kHandle)
 	if err != nil {
 		return js.Value{}, err
 	}
-	data, err := a.b.buf(s.data)
-	if err != nil {
-		return js.Value{}, err
-	}
-	return a.call("verify", key, data, signature, a.val(s.algorithm), orZero(a, padding), saltLength, dsa)
+	return a.call("verifyFinal", key, state, signature, padding, saltLength, dsa)
 }
 
 func (a *api) oneShotDigest(algorithm js.Value) (js.Value, error) {
@@ -1405,7 +1398,7 @@ func (a *api) signOneShot(c js.FunctionCall) (js.Value, error) {
 	if algorithm, err = a.oneShotDigest(algorithm); err != nil {
 		return js.Value{}, err
 	}
-	args := []js.Value{h, data, algorithm, orZero(a, padding), saltLength, dsa}
+	args := []js.Value{h, data, algorithm, padding, saltLength, dsa}
 	if !cb.IsUndefined() {
 		args = append(args, cb)
 	}
@@ -1453,7 +1446,7 @@ func (a *api) verifyOneShot(c js.FunctionCall) (js.Value, error) {
 	if algorithm, err = a.oneShotDigest(algorithm); err != nil {
 		return js.Value{}, err
 	}
-	args := []js.Value{h, data, signature, algorithm, orZero(a, padding), saltLength, dsa}
+	args := []js.Value{h, data, signature, algorithm, padding, saltLength, dsa}
 	if !cb.IsUndefined() {
 		args = append(args, cb)
 	}

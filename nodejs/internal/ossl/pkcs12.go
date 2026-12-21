@@ -13,7 +13,7 @@ import (
 	"hash"
 	"math/big"
 
-	"golang.org/x/crypto/ripemd160"
+	"github.com/samyfodil/warp/nodejs/internal/md"
 )
 
 // PKCS#12's structures as OpenSSL 3.0's templates describe them.
@@ -98,22 +98,24 @@ func bagValue(f []*Value) Field {
 	return explicit(0, anyItem)
 }
 
-// macDigests are the digests OpenSSL's default provider has for a MAC, by OID. SM3 it has too,
-// which Go does not: a PFX with an SM3 MAC fails here with "unknown digest algorithm".
+// macDigests are the digests OpenSSL's default provider has for a MAC, by OID.
 var macDigests = map[string]func() hash.Hash{
-	oidBytes(1, 2, 840, 113549, 2, 5):         md5.New,
-	oidBytes(1, 3, 14, 3, 2, 26):              sha1.New,
-	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 4):  sha256.New224,
-	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 1):  sha256.New,
-	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 2):  sha512.New384,
-	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 3):  sha512.New,
-	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 5):  sha512.New512_224,
-	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 6):  sha512.New512_256,
-	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 7):  func() hash.Hash { return sha3.New224() },
-	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 8):  func() hash.Hash { return sha3.New256() },
-	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 9):  func() hash.Hash { return sha3.New384() },
-	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 10): func() hash.Hash { return sha3.New512() },
-	oidBytes(1, 3, 36, 3, 2, 1):               ripemd160.New,
+	oidBytes(1, 2, 840, 113549, 2, 5):              md5.New,
+	oidBytes(1, 3, 14, 3, 2, 26):                   sha1.New,
+	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 4):       sha256.New224,
+	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 1):       sha256.New,
+	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 2):       sha512.New384,
+	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 3):       sha512.New,
+	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 5):       sha512.New512_224,
+	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 6):       sha512.New512_256,
+	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 7):       func() hash.Hash { return sha3.New224() },
+	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 8):       func() hash.Hash { return sha3.New256() },
+	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 9):       func() hash.Hash { return sha3.New384() },
+	oidBytes(2, 16, 840, 1, 101, 3, 4, 2, 10):      func() hash.Hash { return sha3.New512() },
+	oidBytes(1, 3, 36, 3, 2, 1):                    md.NewRIPEMD160,
+	oidBytes(1, 2, 156, 10197, 1, 401):             md.NewSM3,
+	oidBytes(1, 3, 6, 1, 4, 1, 1722, 12, 2, 1, 16): md.NewBLAKE2b512,
+	oidBytes(1, 3, 6, 1, 4, 1, 1722, 12, 2, 2, 8):  md.NewBLAKE2s256,
 }
 
 // legacyDigests are MD4, MDC2 and Whirlpool, which OpenSSL 3.0 has only in its legacy provider.

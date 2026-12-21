@@ -8,7 +8,6 @@ import (
 	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rsa"
-	"crypto/sha1"
 	"crypto/subtle"
 	"crypto/x509"
 	"encoding/asn1"
@@ -17,6 +16,7 @@ import (
 	"errors"
 	"io"
 	"math/big"
+	"slices"
 
 	"github.com/cloudflare/circl/sign/ed448"
 )
@@ -569,87 +569,203 @@ const (
 	rsaPKCS1Padding    = 1
 	rsaNoPadding       = 3
 	rsaPKCS1OAEP       = 4
+	rsaX931Padding     = 5
 	rsaPKCS1PSSPadding = 6
 
 	pssSaltLenDigest  = -1
 	pssSaltLenMaxSign = -2
 	pssSaltLenAuto    = -2
+	pssSaltLenMax     = -3
 )
 
 type signOpts struct {
-	d          *digest // nil: the key's default (Ed25519 takes none)
-	padding    int     // 0: the key type's default
+	d          *digest // nil: the key's default (EdDSA takes none)
+	padding    int
 	saltLength int
 	hasSalt    bool
 	p1363      bool // ECDSA's r || s rather than DER
+	stream     bool // a Sign's or a Verify's: OpenSSL is given the padding before the digest
 }
 
-func (o signOpts) hash(data []byte) ([]byte, crypto.Hash) {
-	d := o.d
-	if d == nil {
-		d = digests["sha256"]
+// eddsa is whether k is an Ed25519 or an Ed448 key, which signs data whole.
+func (k *keyData) eddsa() bool {
+	switch k.pub.(type) {
+	case ed25519.PublicKey, ed448.PublicKey:
+		return true
 	}
-	h := d.new()
-	h.Write(data)
-	return h.Sum(nil), d.std
+	return false
 }
 
-func (o signOpts) pss(sign bool) *rsa.PSSOptions {
-	salt := rsa.PSSSaltLengthAuto
-	if o.hasSalt {
-		switch o.saltLength {
-		case pssSaltLenDigest:
-			salt = rsa.PSSSaltLengthEqualsHash
-		case pssSaltLenMaxSign: // = pssSaltLenAuto: the longest when signing, detected when verifying
-			salt = rsa.PSSSaltLengthAuto
-		default:
-			salt = o.saltLength
+func (o signOpts) digest() *digest {
+	if o.d == nil {
+		return digests["sha256"]
+	}
+	return o.d
+}
+
+// digestOf is data's digest as the signature takes it: an XOF's of its default length.
+func (o signOpts) digestOf(data []byte) []byte {
+	s := newHashState(o.digest(), -1)
+	s.write(data)
+	return s.sum()
+}
+
+// rsaSetup is what OpenSSL checks as an RSA signature is set up. crypto.sign and crypto.verify give
+// it the digest, then the padding and its salt length; a Sign or a Verify gives it the padding
+// first, when X9.31 has no digest to take.
+func (o signOpts) rsaSetup() (*digest, error) {
+	d := o.digest()
+	if !o.stream && d.rsa == nil {
+		return nil, errDigestNotAllowed
+	}
+	switch o.padding {
+	case rsaPKCS1Padding, rsaNoPadding, rsaX931Padding, rsaPKCS1PSSPadding:
+	default:
+		return nil, errPaddingNotRSA
+	}
+	if !o.stream {
+		if err := o.paddingTakes(d); err != nil {
+			return nil, err
 		}
-	} else if !sign {
-		salt = rsa.PSSSaltLengthAuto
+	} else if o.padding == rsaX931Padding {
+		return nil, errInvalidX931Digest
 	}
-	return &rsa.PSSOptions{SaltLength: salt}
+	if o.padding == rsaPKCS1PSSPadding && o.hasSalt && o.saltLength < pssSaltLenMax {
+		return nil, errInvalidSaltLength
+	}
+	if !o.stream {
+		return d, nil
+	}
+	if d.rsa == nil {
+		return nil, errDigestNotAllowed
+	}
+	return d, o.paddingTakes(d)
+}
+
+// paddingTakes is rsa_check_padding: no padding takes no digest, X9.31 only those it has an id for.
+func (o signOpts) paddingTakes(d *digest) error {
+	switch o.padding {
+	case rsaNoPadding:
+		return errInvalidPadding
+	case rsaX931Padding:
+		if _, ok := x931HashID[d.name]; !ok {
+			return errInvalidX931Digest
+		}
+	}
+	return nil
+}
+
+// salt is the PSS salt length OpenSSL is given: by default, the longest when signing and any when
+// verifying.
+func (o signOpts) salt() int {
+	if o.hasSalt {
+		return o.saltLength
+	}
+	return pssSaltLenAuto
 }
 
 var (
-	errNotSigningKey = errors.New("error:03000096:digital envelope routines::operation not supported for this keytype")
-	errInvalidDigest = errors.New("error:1C80007A:Provider routines::invalid digest")
+	errNotSigningKey     = errors.New("error:03000096:digital envelope routines::operation not supported for this keytype")
+	errInvalidDigest     = errors.New("error:1C80007A:Provider routines::invalid digest")
+	errDigestNotAllowed  = errors.New("error:1C8000AE:Provider routines::digest not allowed")
+	errInvalidPadding    = errors.New("error:1C8000A8:Provider routines::invalid padding mode")
+	errInvalidX931Digest = errors.New("error:1C8000AA:Provider routines::invalid x931 digest")
+	errKeySizeTooSmall   = errors.New("error:1C8000AB:Provider routines::key size too small")
+	errInvalidSaltLength = errors.New("error:1C800070:Provider routines::invalid salt length")
+	errDigestTooBig      = errors.New("error:02000070:rsa routines::digest too big for rsa key")
 )
 
+// sign is crypto.sign: EdDSA signs the data, the other keys its digest.
 func sign(rnd io.Reader, k *keyData, data []byte, o signOpts) ([]byte, error) {
 	switch p := k.priv.(type) {
-	case *rsa.PrivateKey:
-		sum, h := o.hash(data)
-		if o.padding == rsaPKCS1PSSPadding {
-			return rsa.SignPSS(rnd, p, h, sum, o.pss(true))
+	case ed25519.PrivateKey:
+		if o.d != nil {
+			return nil, errInvalidDigest
 		}
-		return rsa.SignPKCS1v15(rnd, p, h, sum)
+		return ed25519.Sign(p, data), nil
+	case ed448.PrivateKey:
+		if o.d != nil {
+			return nil, errInvalidDigest
+		}
+		return ed448.Sign(p, data, ""), nil
+	}
+	return signDigest(rnd, k, o.digestOf(data), o)
+}
+
+// signDigest signs sum, a digest made with o's digest.
+func signDigest(rnd io.Reader, k *keyData, sum []byte, o signOpts) ([]byte, error) {
+	switch p := k.priv.(type) {
+	case *rsa.PrivateKey:
+		d, err := o.rsaSetup()
+		if err != nil {
+			return nil, err
+		}
+		switch o.padding {
+		case rsaPKCS1PSSPadding:
+			if d.name == "mdc2" {
+				return nil, errInvalidPadding // OpenSSL signs MDC-2 with PKCS#1 v1.5 only
+			}
+			return pssSign(rnd, p, d.new, sum, o.salt())
+		case rsaX931Padding:
+			em, err := x931Encode(d, sum, p.Size())
+			if err != nil {
+				return nil, err
+			}
+			return x931Sign(p, em)
+		}
+		em := append(slices.Clip(d.rsa), sum...)
+		if len(em)+11 > p.Size() {
+			return nil, errDigestTooBig
+		}
+		return rsa.SignPKCS1v15(rnd, p, 0, em)
 	case *ecdsa.PrivateKey:
-		sum, _ := o.hash(data)
 		sig, err := ecdsa.SignASN1(rnd, p, sum)
 		if err != nil || !o.p1363 {
 			return sig, err
 		}
 		return derToP1363(sig, (p.Curve.Params().BitSize+7)/8)
-	case ed25519.PrivateKey:
-		if o.d != nil {
-			return nil, errInvalidDigest // Ed25519 hashes itself
-		}
-		return ed25519.Sign(p, data), nil
 	}
 	return nil, errNotSigningKey
 }
 
+// verify is crypto.verify: false for a signature that does not verify, an error for options the key
+// does not take.
 func verify(k *keyData, data, sig []byte, o signOpts) (bool, error) {
 	switch p := k.pub.(type) {
-	case *rsa.PublicKey:
-		sum, h := o.hash(data)
-		if o.padding == rsaPKCS1PSSPadding {
-			return rsa.VerifyPSS(p, h, sum, sig, o.pss(false)) == nil, nil
+	case ed25519.PublicKey:
+		if o.d != nil {
+			return false, errInvalidDigest
 		}
-		return rsa.VerifyPKCS1v15(p, h, sum, sig) == nil, nil
+		return ed25519.Verify(p, data, sig), nil
+	case ed448.PublicKey:
+		if o.d != nil {
+			return false, errInvalidDigest
+		}
+		return ed448.Verify(p, data, sig, ""), nil
+	}
+	return verifyDigest(k, o.digestOf(data), sig, o)
+}
+
+// verifyDigest verifies sig over sum, a digest made with o's digest.
+func verifyDigest(k *keyData, sum, sig []byte, o signOpts) (bool, error) {
+	switch p := k.pub.(type) {
+	case *rsa.PublicKey:
+		d, err := o.rsaSetup()
+		if err != nil {
+			return false, err
+		}
+		switch o.padding {
+		case rsaPKCS1PSSPadding:
+			return pssVerify(p, d.new, sum, sig, o.salt()), nil
+		case rsaX931Padding:
+			want, err := x931Encode(d, sum, p.Size())
+			if err != nil {
+				return false, nil
+			}
+			return x931Verify(p, want, sig), nil
+		}
+		return rsa.VerifyPKCS1v15(p, 0, append(slices.Clip(d.rsa), sum...), sig) == nil, nil
 	case *ecdsa.PublicKey:
-		sum, _ := o.hash(data)
 		if o.p1363 {
 			der, err := p1363ToDER(sig, (p.Curve.Params().BitSize+7)/8)
 			if err != nil {
@@ -658,11 +774,6 @@ func verify(k *keyData, data, sig []byte, o signOpts) (bool, error) {
 			sig = der
 		}
 		return ecdsa.VerifyASN1(p, sum, sig), nil
-	case ed25519.PublicKey:
-		if o.d != nil {
-			return false, errInvalidDigest
-		}
-		return ed25519.Verify(p, data, sig), nil
 	}
 	return false, errNotSigningKey
 }
@@ -696,7 +807,7 @@ var (
 
 func oaepHash(d *digest) *digest {
 	if d == nil {
-		return &digest{name: "sha1", new: sha1.New, std: crypto.SHA1}
+		return digests["sha1"]
 	}
 	return d
 }
@@ -715,7 +826,7 @@ func rsaPublicEncrypt(rnd io.Reader, k *keyData, data []byte, padding int, h *di
 	case rsaPKCS1Padding:
 		out, err = rsa.EncryptPKCS1v15(rnd, pub, data)
 	case rsaNoPadding:
-		return rawRSA(pub, data, nil)
+		return noPadding(pub, data, nil)
 	default:
 		return nil, errPaddingNotRSA
 	}
@@ -744,7 +855,7 @@ func rsaPrivateDecrypt(rnd io.Reader, k *keyData, data []byte, padding int, h *d
 		}
 		return out, nil
 	case rsaNoPadding:
-		return rawRSA(&priv.PublicKey, data, priv)
+		return noPadding(&priv.PublicKey, data, priv)
 	}
 	return nil, errPaddingNotRSA
 }
@@ -759,7 +870,7 @@ func rsaPrivateEncrypt(k *keyData, data []byte, padding int) ([]byte, error) {
 	case rsaPKCS1Padding:
 		return rsa.SignPKCS1v15(nil, priv, 0, data)
 	case rsaNoPadding:
-		return rawRSA(&priv.PublicKey, data, priv)
+		return noPadding(&priv.PublicKey, data, priv)
 	}
 	return nil, errPaddingNotRSA
 }
@@ -769,7 +880,7 @@ func rsaPublicDecrypt(k *keyData, data []byte, padding int) ([]byte, error) {
 	if !ok {
 		return nil, errNotRSAKey
 	}
-	m, err := rawRSA(pub, data, nil)
+	m, err := noPadding(pub, data, nil)
 	if err != nil || padding == rsaNoPadding {
 		return m, err
 	}
@@ -790,22 +901,10 @@ func rsaPublicDecrypt(k *keyData, data []byte, padding int) ([]byte, error) {
 	return m[i+1:], nil
 }
 
-// rawRSA is RSA without padding: c^e mod n with a public key, c^d mod n with a private one; the
-// result is the key's size.
-func rawRSA(pub *rsa.PublicKey, data []byte, priv *rsa.PrivateKey) ([]byte, error) {
-	size := pub.Size()
-	if len(data) != size {
+// noPadding is RSA_NO_PADDING's raw RSA, of data the key's size.
+func noPadding(pub *rsa.PublicKey, data []byte, priv *rsa.PrivateKey) ([]byte, error) {
+	if len(data) != pub.Size() {
 		return nil, errDataTooLarge
 	}
-	c := new(big.Int).SetBytes(data)
-	if c.Cmp(pub.N) >= 0 {
-		return nil, errDataTooLarge
-	}
-	var m *big.Int
-	if priv != nil {
-		m = new(big.Int).Exp(c, priv.D, pub.N)
-	} else {
-		m = new(big.Int).Exp(c, big.NewInt(int64(pub.E)), pub.N)
-	}
-	return padded(m, size), nil
+	return rawRSA(pub, data, priv)
 }
