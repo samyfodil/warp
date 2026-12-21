@@ -933,8 +933,8 @@ func (w *webCrypto) rsaImportKey(in *keyInput, alg *algorithm, extractable bool,
 		if err := w.verifyRsaKeyUse(alg.name, false, usages); err != nil {
 			return js.Value{}, err
 		}
-		if k, err = parseKey(in.raw, "der", "pkcs8", true); err != nil {
-			return js.Value{}, w.invalidKeyData(errReadAsymmetric)
+		if k, err = w.b.parsedKey(in.raw, "der", "pkcs8", true); err != nil {
+			return js.Value{}, w.invalidKeyData(err) // createPrivateKey's error
 		}
 	case "jwk":
 		kty, _ := in.jwkString("kty")
@@ -1170,8 +1170,8 @@ func (w *webCrypto) ecImportKey(in *keyInput, alg *algorithm, extractable bool, 
 		if err := w.verifyEcKeyUse(alg.name, false, usages); err != nil {
 			return js.Value{}, err
 		}
-		if k, err = parseKey(in.raw, "der", "pkcs8", true); err != nil {
-			return js.Value{}, w.invalidKeyData(errReadAsymmetric)
+		if k, err = w.b.parsedKey(in.raw, "der", "pkcs8", true); err != nil {
+			return js.Value{}, w.invalidKeyData(err) // createPrivateKey's error
 		}
 	case "jwk":
 		kty, _ := in.jwkString("kty")
@@ -1350,8 +1350,8 @@ func (w *webCrypto) cfrgImportKey(in *keyInput, alg *algorithm, extractable bool
 		if err := w.verifyCfrgKeyUse(name, false, usages); err != nil {
 			return js.Value{}, err
 		}
-		if k, err = parseKey(in.raw, "der", "pkcs8", true); err != nil {
-			return js.Value{}, w.invalidKeyData(errReadAsymmetric)
+		if k, err = w.b.parsedKey(in.raw, "der", "pkcs8", true); err != nil {
+			return js.Value{}, w.invalidKeyData(err) // createPrivateKey's error
 		}
 	case "jwk":
 		kty, _ := in.jwkString("kty")

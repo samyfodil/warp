@@ -20,6 +20,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
+	ncrypto "github.com/samyfodil/warp/nodejs/crypto"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/goutil"
@@ -732,6 +733,8 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	// node_crypto's order.
+	ncrypto.Guarded(r, fns, "setCert", "addCACert", "addRootCerts", "addCRL", "loadPKCS12", "setCiphers",
+		"setCipherSuites", "setDHParam", "setSigalgs")
 	if err := goutil.SetFuncs(r, proto, fns, "init", "setKey", "setCert", "addCACert", "setAllowPartialTrustChain",
 		"addCRL", "addRootCerts", "setCipherSuites", "setCiphers", "setSigalgs", "setECDHCurve", "setDHParam",
 		"setMaxProto", "setMinProto", "getMaxProto", "getMinProto", "setOptions", "setSessionIdContext",

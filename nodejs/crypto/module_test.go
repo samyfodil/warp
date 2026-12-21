@@ -20,15 +20,17 @@ func check(t *testing.T, file string) {
 	nodetest.Check(t, file, crypto.Enable)
 }
 
-func TestHash(t *testing.T)      { check(t, "testdata/hash.js") }
-func TestDigests(t *testing.T)   { check(t, "testdata/digests.js") }
-func TestKDF(t *testing.T)       { check(t, "testdata/kdf.js") }
-func TestRandom(t *testing.T)    { check(t, "testdata/random.js") }
-func TestCipher(t *testing.T)    { check(t, "testdata/cipher.js") }
-func TestKeys(t *testing.T)      { check(t, "testdata/keys.js") }
-func TestSign(t *testing.T)      { check(t, "testdata/sign.js") }
-func TestWebCrypto(t *testing.T) { check(t, "testdata/webcrypto.js") }
-func TestSubtle(t *testing.T)    { check(t, "testdata/subtle.js") }
+func TestHash(t *testing.T)       { check(t, "testdata/hash.js") }
+func TestDigests(t *testing.T)    { check(t, "testdata/digests.js") }
+func TestKDF(t *testing.T)        { check(t, "testdata/kdf.js") }
+func TestRandom(t *testing.T)     { check(t, "testdata/random.js") }
+func TestCipher(t *testing.T)     { check(t, "testdata/cipher.js") }
+func TestKeys(t *testing.T)       { check(t, "testdata/keys.js") }
+func TestSign(t *testing.T)       { check(t, "testdata/sign.js") }
+func TestWebCrypto(t *testing.T)  { check(t, "testdata/webcrypto.js") }
+func TestSubtle(t *testing.T)     { check(t, "testdata/subtle.js") }
+func TestDH(t *testing.T)         { check(t, "testdata/dh.js") }
+func TestErrorQueue(t *testing.T) { check(t, "testdata/errqueue.js") }
 
 // The legacy provider's digests, under --openssl-legacy-provider as node was for legacy.node.txt.
 //

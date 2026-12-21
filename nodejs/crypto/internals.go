@@ -293,7 +293,7 @@ func loadCryptoUtil(r *js.Runtime, module js.Value) error {
 				return u.arrayBufferOrView(c.Argument(0), c.Argument(1).String(), c.Argument(2))
 			})
 		}},
-		{"getCiphers", func() (js.Value, error) { return list(&u.ciphers, cipherNames) }},
+		{"getCiphers", func() (js.Value, error) { return list(&u.ciphers, func() []string { return guardedCipherNames(r) }) }},
 		{"getCurves", func() (js.Value, error) { return list(&u.curves, func() []string { return curves }) }},
 		{"getDataViewOrTypedArrayBuffer", func() (js.Value, error) {
 			return fn("getDataViewOrTypedArrayBuffer", 1, u.viewBuffer)

@@ -158,6 +158,13 @@ func subjectValues(n pkix.Name, oid string) []string {
 	return out
 }
 
+// unguardedX509 are the X509Certificate handle's methods that do not run under
+// ClearErrorOnReturn, as ncrypto's X509View methods the others call do.
+var unguardedX509 = map[string]bool{
+	"fingerprint": true, "fingerprint256": true, "fingerprint512": true, "validFromDate": true,
+	"validToDate": true, "getIssuerCert": true,
+}
+
 // x509Extend adds parseX509, the X509Certificate class and the X509_CHECK_FLAG_ constants to the
 // crypto binding.
 func x509Extend(r *js.Runtime, o js.Value) error {
@@ -347,6 +354,11 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 			return newHandle(&x509Handle{cert: h.issuers[0], issuers: h.issuers[1:]})
 		}),
 	}
+	for name := range fns {
+		if !unguardedX509[name] {
+			Guarded(r, fns, name)
+		}
+	}
 	for name, f := range fns {
 		if err := goutil.SetFunc(r, proto, name, f); err != nil {
 			return err
@@ -357,6 +369,7 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 		if !ok {
 			return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "TypeError", "ERR_INVALID_ARG_TYPE", "The \"buffer\" argument must be a buffer"))
 		}
+		ClearErrors(r) // X509Pointer::Parse runs under ClearErrorOnReturn
 		c, err := ossl.ParseX509(data)
 		if err != nil {
 			// The error queue is cleared on return, so node reports the first error alone.

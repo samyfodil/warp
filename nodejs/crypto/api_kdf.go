@@ -152,14 +152,20 @@ func (a *api) scryptCheck(password, salt, keylen, options js.Value) (scryptParam
 	return sp, nil
 }
 
+// scryptResult is ScryptTraits::AdditionalConfig's check of the params: checkScryptParams leaves
+// on the error queue what EVP_PBE_scrypt raised, and the error names ERR_peek_last_error, the
+// newest one queued, leftovers of earlier operations included.
 func (a *api) scryptResult(res js.Value) error {
-	if res.IsBool() && !res.ToBoolean() {
-		return a.scryptParams("")
+	switch {
+	case res.EqualsString("memory"):
+		a.b.q.leave(scryptMemoryLimit)
+	case !res.IsBool() || res.ToBoolean():
+		return nil
 	}
-	if res.EqualsString("memory") {
-		return a.scryptParams(scryptMemoryLimit)
+	if q := a.b.q.left; len(q) > 0 {
+		return a.scryptParams(q[len(q)-1])
 	}
-	return nil
+	return a.scryptParams("")
 }
 
 func (a *api) scrypt(c js.FunctionCall) (js.Value, error) {

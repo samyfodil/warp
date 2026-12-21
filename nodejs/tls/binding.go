@@ -375,6 +375,8 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			return r.ToValue(0)
 		}),
 	}
+	ncrypto.Guarded(r, fns, "renegotiate", "getCertificate", "getX509Certificate", "getPeerCertificate",
+		"getPeerX509Certificate")
 	// tls_wrap.cc's order: its methods, then StreamBase's.
 	if err := goutil.SetFuncs(r, proto, fns, "certCbDone", "destroySSL", "enableCertCb", "enableALPNCb",
 		"enableKeylogCallback", "enableSessionCallbacks", "getServername", "receive", "renegotiate", "requestOCSP",
@@ -481,6 +483,7 @@ func cryptoExtend(r *js.Runtime, o js.Value) error {
 			return r.ToValue(sslCiphers())
 		},
 	}
+	ncrypto.Guarded(r, fns, "getSSLCiphers", "getSystemCACertificates", "getExtraCACertificates")
 	// node_crypto's order.
 	if err := goutil.SetFunc(r, o, "getSSLCiphers", fns["getSSLCiphers"]); err != nil {
 		return err

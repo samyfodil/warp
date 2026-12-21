@@ -35,11 +35,13 @@ func defaultCipherList(r *js.Runtime, consts js.Value) error {
 
 // An export is a function of node's lib/crypto.js: a function declaration (constructible, with a
 // prototype) of its name or of exportNames', or one of arrowExports, an arrow function or a
-// binding's method, which has neither and no name; with no fn, internal/crypto/util's of its name.
+// binding's method, which has neither and no name; with no fn, internal/crypto/util's of its name;
+// with an alias, the export of that name.
 type export struct {
 	name   string
 	length int
 	fn     js.Func
+	alias  string
 }
 
 var (
@@ -220,44 +222,56 @@ func (a *api) installClasses() error {
 
 func (a *api) exportList() []export {
 	return []export{
-		{"createCipheriv", 4, a.newInstance(&a.cipheriv)},
-		{"createDecipheriv", 4, a.newInstance(&a.decipheriv)},
-		{"createHash", 2, a.newInstance(&a.hash)},
-		{"createHmac", 3, a.newInstance(&a.hmac)},
-		{"createPrivateKey", 1, a.createPrivateKey},
-		{"createPublicKey", 1, a.createPublicKey},
-		{"createSecretKey", 2, a.createSecretKey},
-		{"createSign", 2, a.newInstance(&a.sign)},
-		{"createVerify", 2, a.newInstance(&a.verify)},
-		{"getCiphers", 0, nil},
-		{"getCipherInfo", 2, a.getCipherInfo},
-		{"getCurves", 0, nil},
-		{"getHashes", 0, nil},
-		{"hkdf", 6, a.hkdf},
-		{"hkdfSync", 5, a.hkdfSync},
-		{"pbkdf2", 6, a.pbkdf2},
-		{"pbkdf2Sync", 5, a.pbkdf2Sync},
-		{"generateKeyPair", 3, a.generateKeyPair},
-		{"generateKeyPairSync", 2, a.generateKeyPairSync},
-		{"generateKey", 3, a.generateKey},
-		{"generateKeySync", 2, a.generateKeySync},
-		{"privateDecrypt", 2, a.privateDecrypt},
-		{"privateEncrypt", 2, a.rsaFunction("privateEncrypt", rsaPKCS1Padding, true)},
-		{"publicDecrypt", 2, a.rsaFunction("publicDecrypt", rsaPKCS1Padding, false)},
-		{"publicEncrypt", 2, a.rsaFunction("publicEncrypt", rsaPKCS1OAEP, false)},
-		{"randomBytes", 2, a.randomBytes},
-		{"randomFill", 4, a.randomFill},
-		{"randomFillSync", 1, a.randomFillSync},
-		{"randomInt", 3, a.randomInt},
-		{"randomUUID", 1, a.randomUUID},
-		{"scrypt", 4, a.scrypt},
-		{"scryptSync", 3, a.scryptSync},
-		{"sign", 4, a.signOneShot},
-		{"setEngine", 2, nil},
-		{"timingSafeEqual", 0, a.timingSafeEqual},
-		{"getFips", 0, func(js.FunctionCall) (js.Value, error) { return a.val(0), nil }},
-		{"verify", 5, a.verifyOneShot},
-		{"hash", 2, a.hashOneShot},
+		{name: "checkPrime", length: 1, fn: a.checkPrime},
+		{name: "checkPrimeSync", length: 1, fn: a.checkPrimeSync},
+		{name: "createCipheriv", length: 4, fn: a.newInstance(&a.cipheriv)},
+		{name: "createDecipheriv", length: 4, fn: a.newInstance(&a.decipheriv)},
+		{name: "createDiffieHellman", length: 4, fn: a.newInstance(&a.dhc.dh)},
+		{name: "createDiffieHellmanGroup", length: 1, fn: a.newInstance(&a.dhc.group)},
+		{name: "createECDH", length: 1, fn: a.newInstance(&a.dhc.ecdh)},
+		{name: "createHash", length: 2, fn: a.newInstance(&a.hash)},
+		{name: "createHmac", length: 3, fn: a.newInstance(&a.hmac)},
+		{name: "createPrivateKey", length: 1, fn: a.createPrivateKey},
+		{name: "createPublicKey", length: 1, fn: a.createPublicKey},
+		{name: "createSecretKey", length: 2, fn: a.createSecretKey},
+		{name: "createSign", length: 2, fn: a.newInstance(&a.sign)},
+		{name: "createVerify", length: 2, fn: a.newInstance(&a.verify)},
+		{name: "diffieHellman", length: 2, fn: a.diffieHellman},
+		{name: "generatePrime", length: 3, fn: a.generatePrime},
+		{name: "generatePrimeSync", length: 1, fn: a.generatePrimeSync},
+		{name: "getCiphers"},
+		{name: "getCipherInfo", length: 2, fn: a.getCipherInfo},
+		{name: "getCurves"},
+		{name: "getDiffieHellman", alias: "createDiffieHellmanGroup"},
+		{name: "getHashes"},
+		{name: "hkdf", length: 6, fn: a.hkdf},
+		{name: "hkdfSync", length: 5, fn: a.hkdfSync},
+		{name: "pbkdf2", length: 6, fn: a.pbkdf2},
+		{name: "pbkdf2Sync", length: 5, fn: a.pbkdf2Sync},
+		{name: "generateKeyPair", length: 3, fn: a.generateKeyPair},
+		{name: "generateKeyPairSync", length: 2, fn: a.generateKeyPairSync},
+		{name: "generateKey", length: 3, fn: a.generateKey},
+		{name: "generateKeySync", length: 2, fn: a.generateKeySync},
+		{name: "privateDecrypt", length: 2, fn: a.privateDecrypt},
+		{name: "privateEncrypt", length: 2, fn: a.rsaFunction("privateEncrypt", rsaPKCS1Padding, true)},
+		{name: "publicDecrypt", length: 2, fn: a.rsaFunction("publicDecrypt", rsaPKCS1Padding, false)},
+		{name: "publicEncrypt", length: 2, fn: a.rsaFunction("publicEncrypt", rsaPKCS1OAEP, false)},
+		{name: "randomBytes", length: 2, fn: a.randomBytes},
+		{name: "randomFill", length: 4, fn: a.randomFill},
+		{name: "randomFillSync", length: 1, fn: a.randomFillSync},
+		{name: "randomInt", length: 3, fn: a.randomInt},
+		{name: "randomUUID", length: 1, fn: a.randomUUID},
+		{name: "scrypt", length: 4, fn: a.scrypt},
+		{name: "scryptSync", length: 3, fn: a.scryptSync},
+		{name: "sign", length: 4, fn: a.signOneShot},
+		{name: "setEngine", length: 2},
+		{name: "timingSafeEqual", fn: a.timingSafeEqual},
+		{name: "getFips", fn: func(js.FunctionCall) (js.Value, error) {
+			a.b.q.clear() // ncrypto::isFipsEnabled runs under ClearErrorOnReturn
+			return a.val(0), nil
+		}},
+		{name: "verify", length: 5, fn: a.verifyOneShot},
+		{name: "hash", length: 2, fn: a.hashOneShot},
 	}
 }
 
@@ -299,13 +313,19 @@ func (a *api) build(exports js.Value) error {
 	if err := a.installKeyObjects(); err != nil {
 		return err
 	}
+	if err := a.installDH(); err != nil {
+		return err
+	}
 	for _, e := range a.exportList() {
 		var f js.Value
-		if e.fn == nil {
+		switch {
+		case e.alias != "":
+			f, err = exports.Get(e.alias)
+		case e.fn == nil:
 			f, err = a.u.exports.Get(e.name)
-		} else if arrowExports[e.name] {
+		case arrowExports[e.name]:
 			f, err = r.NewScopedMethod("", e.length, e.fn)
-		} else {
+		default:
 			name := e.name
 			if n, ok := exportNames[name]; ok {
 				name = n
@@ -322,7 +342,8 @@ func (a *api) build(exports js.Value) error {
 	for _, kv := range []struct {
 		name string
 		v    js.Value
-	}{{"Cipheriv", a.cipheriv}, {"Decipheriv", a.decipheriv}, {"Hash", a.hash}, {"Hmac", a.hmac},
+	}{{"Cipheriv", a.cipheriv}, {"Decipheriv", a.decipheriv}, {"DiffieHellman", a.dhc.dh},
+		{"DiffieHellmanGroup", a.dhc.group}, {"ECDH", a.dhc.ecdh}, {"Hash", a.hash}, {"Hmac", a.hmac},
 		{"KeyObject", a.keyObject}, {"Sign", a.sign}, {"Verify", a.verify}} {
 		v := kv.v
 		// lib/crypto.js exports Hash and Hmac through deprecate (DEP0179, DEP0181).

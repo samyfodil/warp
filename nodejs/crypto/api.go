@@ -38,6 +38,7 @@ type api struct {
 	publicKey, privateKey            js.Value
 	asymmetricKey                    js.Value
 	webcrypto                        js.Value
+	dhc                              *dhClasses
 
 	randomCache       []byte
 	randomCacheOffset int
@@ -129,51 +130,120 @@ const scryptMemoryLimit = "error:030000AC:digital envelope routines::memory limi
 
 var opensslMessage = regexp.MustCompile(`^error:[0-9A-F]+:([^:]*)::(.*)$`)
 
-var libraryCodes = map[string]string{
-	"digital envelope routines": "EVP_", "rsa routines": "RSA_", "asn1 encoding routines": "ASN1_",
-	"elliptic curve routines": "EC_", "PEM routines": "PEM_",
-}
-
 // osslLibCodes are the libraries node names in an OpenSSL error's code: ERR_OSSL_<LIB>_<REASON>,
-// but ERR_SSL_<REASON> for SSL's.
+// but ERR_SSL_<REASON> for SSL's, and ERR_OSSL_<REASON> for the others'.
 var osslLibCodes = map[ossl.Lib]string{
-	ossl.LibRSA: "OSSL_RSA_", ossl.LibEVP: "OSSL_EVP_", ossl.LibDSA: "OSSL_DSA_", ossl.LibPEM: "OSSL_PEM_",
-	ossl.LibX509: "OSSL_X509_", ossl.LibASN1: "OSSL_ASN1_", ossl.LibCrypto: "OSSL_CRYPTO_",
-	ossl.LibEC: "OSSL_EC_", ossl.LibSSL: "SSL_", ossl.LibPKCS12: "OSSL_PKCS12_",
+	ossl.LibBN: "OSSL_BN_", ossl.LibRSA: "OSSL_RSA_", ossl.LibDH: "OSSL_DH_", ossl.LibEVP: "OSSL_EVP_",
+	ossl.LibDSA: "OSSL_DSA_", ossl.LibPEM: "OSSL_PEM_", ossl.LibX509: "OSSL_X509_",
+	ossl.LibASN1: "OSSL_ASN1_", ossl.LibCrypto: "OSSL_CRYPTO_", ossl.LibEC: "OSSL_EC_", ossl.LibSSL: "SSL_",
+	ossl.LibPKCS12: "OSSL_PKCS12_",
 }
 
-// OpenSSLError is the error node's ThrowCryptoError makes of errs, the errors OpenSSL raised first
-// to last (at least one): an Error of the first, with the ones after it newest first in
-// opensslErrorStack, and its library, reason and code.
-func OpenSSLError(r *js.Runtime, errs []ossl.Raised) (js.Value, error) {
-	first := errs[0]
-	o, err := r.NewError("Error", first.String())
+// errQueue is what OpenSSL's error queue of a runtime's thread holds between calls: errors an
+// operation raised and left there (node's DH parameter generation clears none), which the next
+// ThrowCryptoError reports ahead of the errors of its own, which fail the parsing of a private
+// key (TryParsePrivateKey takes any error queued for its own), and which an operation under
+// ClearErrorOnReturn drops before it starts.
+// errQueue is OpenSSL's error queue on a runtime's thread between operations: what one raised and
+// did not clear stays for the next to report, or to fail on.
+type errQueue struct{ left []string }
+
+type errQueueKey struct{}
+
+func errorQueue(r *js.Runtime) *errQueue {
+	q, _ := r.Data(errQueueKey{}).(*errQueue)
+	if q == nil {
+		q = &errQueue{}
+		r.SetData(errQueueKey{}, q)
+	}
+	return q
+}
+
+// ClearErrors is ERR_clear_error on r's thread, which an operation under ClearErrorOnReturn does
+// first.
+func ClearErrors(r *js.Runtime) { errorQueue(r).clear() }
+
+// Guarded makes the functions of fns named names clear r's error queue first, as node's methods
+// they are run under ClearErrorOnReturn.
+func Guarded(r *js.Runtime, fns map[string]js.Func, names ...string) {
+	for _, name := range names {
+		f := fns[name]
+		fns[name] = func(call js.FunctionCall) (js.Value, error) {
+			ClearErrors(r)
+			return f(call)
+		}
+	}
+}
+
+func (q *errQueue) clear() { q.left = nil }
+
+// leave puts errs on the queue, which an operation raised and did not clear.
+func (q *errQueue) leave(errs ...string) { q.left = append(q.left, errs...) }
+
+// take is the queue with more raised after it, which ThrowCryptoError's capture empties.
+func (q *errQueue) take(more ...string) []string {
+	all := append(q.left, more...)
+	q.left = nil
+	return all
+}
+
+// guardedCipherNames is cipherNames as the binding's getCiphers lists them, by Cipher::ForEach,
+// under ClearErrorOnReturn.
+func guardedCipherNames(r *js.Runtime) []string {
+	ClearErrors(r)
+	return cipherNames()
+}
+
+// opensslErrorOf is the Error node makes of q, OpenSSL's error queue first to last (at least one
+// error) when it fails: an Error of the first, with the others newest first in opensslErrorStack
+// (all of them, when node peeked at the first rather than taking it off the queue).
+func opensslErrorOf(r *js.Runtime, q []string, peek bool) (js.Value, error) {
+	o, err := r.NewError("Error", q[0])
 	if err != nil {
 		return js.Value{}, err
 	}
-	if len(errs) > 1 {
-		stack := make([]js.Value, 0, len(errs)-1)
-		for i := len(errs) - 1; i > 0; i-- {
-			v, err := r.ToValue(errs[i].String())
-			if err != nil {
-				return js.Value{}, err
-			}
-			stack = append(stack, v)
-		}
-		a, err := r.NewArray(stack...)
+	rest := q[1:]
+	if peek {
+		rest = q
+	}
+	if len(rest) == 0 {
+		return o, nil
+	}
+	stack := make([]js.Value, 0, len(rest))
+	for i := len(rest) - 1; i >= 0; i-- {
+		v, err := r.ToValue(rest[i])
 		if err != nil {
 			return js.Value{}, err
 		}
-		if err := o.Set("opensslErrorStack", a); err != nil {
-			return js.Value{}, err
+		stack = append(stack, v)
+	}
+	a, err := r.NewArray(stack...)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return o, o.Set("opensslErrorStack", a)
+}
+
+// cryptoError is the error node's ThrowCryptoError makes of q: opensslErrorOf's, with the first
+// error's library, reason and code, ERR_OSSL_<LIB>_<REASON>.
+func cryptoError(r *js.Runtime, q []string, peek bool) (js.Value, error) {
+	o, err := opensslErrorOf(r, q, peek)
+	if err != nil {
+		return js.Value{}, err
+	}
+	m := opensslMessage.FindStringSubmatch(q[0])
+	if m == nil {
+		return o, nil
+	}
+	library, reason := m[1], m[2]
+	prefix := "OSSL_"
+	if l, ok := ossl.LibNamed(library); ok {
+		if c, ok := osslLibCodes[l]; ok {
+			prefix = c
 		}
 	}
-	lib, ok := osslLibCodes[first.Lib]
-	if !ok {
-		lib = "OSSL_"
-	}
-	code := "ERR_" + lib + strings.ToUpper(strings.ReplaceAll(first.Reason, " ", "_"))
-	for _, kv := range [][2]string{{"library", first.Lib.Name()}, {"reason", first.Reason}, {"code", code}} {
+	code := "ERR_" + prefix + strings.ToUpper(strings.ReplaceAll(reason, " ", "_"))
+	for _, kv := range [][2]string{{"library", library}, {"reason", reason}, {"code", code}} {
 		if err := o.Set(kv[0], kv[1]); err != nil {
 			return js.Value{}, err
 		}
@@ -181,39 +251,45 @@ func OpenSSLError(r *js.Runtime, errs []ossl.Raised) (js.Value, error) {
 	return o, nil
 }
 
-// opensslError is an OpenSSL error ("error:1C800064:Provider routines::bad decrypt") as node makes
-// one: the library and the reason, and ERR_OSSL_<LIBRARY>_<REASON> as its code.
-func (a *api) opensslError(message string) (js.Value, error) {
-	e, err := a.r.NewError("Error", message)
-	if err != nil {
-		return js.Value{}, err
+// OpenSSLError is the error node's ThrowCryptoError makes of errs, the errors OpenSSL raised first
+// to last (at least one), after what r's error queue held, which it empties.
+func OpenSSLError(r *js.Runtime, errs []ossl.Raised) (js.Value, error) {
+	q := errorQueue(r).take()
+	for _, e := range errs {
+		q = append(q, e.String())
 	}
+	return cryptoError(r, q, false)
+}
+
+// peeked is whether node peeks at the error message names, rather than taking it off the queue,
+// when it throws one: the providers' and the decoders' errors, which keep it in
+// opensslErrorStack.
+func peeked(message string) bool {
 	m := opensslMessage.FindStringSubmatch(message)
-	if m == nil {
-		return e, nil
-	}
-	library, reason := m[1], m[2]
-	if (library == "DECODER routines" || library == "Provider routines") && reason != "invalid digest" {
-		stack, err := a.r.NewArray(a.val(message))
-		if err != nil {
-			return js.Value{}, err
-		}
-		if err := e.Set("opensslErrorStack", stack); err != nil {
-			return js.Value{}, err
-		}
-	}
-	code := "ERR_OSSL_" + libraryCodes[library] + strings.ReplaceAll(strings.ToUpper(reason), " ", "_")
-	for _, kv := range [][2]string{{"library", library}, {"reason", reason}, {"code", code}} {
-		if err := e.Set(kv[0], kv[1]); err != nil {
-			return js.Value{}, err
-		}
-	}
-	return e, nil
+	return m != nil && (m[1] == "DECODER routines" || m[1] == "Provider routines") && m[2] != "invalid digest"
+}
+
+// opensslError is the error of an OpenSSL failure message ("error:1C800064:Provider
+// routines::bad decrypt") after left, what the error queue held.
+func (a *api) opensslError(left []string, message string) (js.Value, error) {
+	return cryptoError(a.r, append(left, message), peeked(message))
 }
 
 func (a *api) throwOpenSSL(message string) error {
-	e, err := a.opensslError(message)
+	e, err := a.opensslError(a.b.q.take(), message)
 	return errors.Throw(e, err)
+}
+
+// throwCaptured throws the error of a job run on this thread that failed with message: what
+// CryptoErrorStore's capture took off the queue.
+func (a *api) throwCaptured(message string) error {
+	return errors.Throw(cryptoError(a.r, a.b.q.take(message), false))
+}
+
+// throwQueued throws what TryParsePrivateKey's failure for an error already queued makes: the
+// queue's first error, peeked at.
+func (b *binding) throwQueued() error {
+	return errors.Throw(cryptoError(b.r, b.q.take(), true))
 }
 
 // ── shared helpers (lib/internal/crypto/util.js, validators) ────────────────────────────────────
@@ -929,6 +1005,14 @@ func (a *api) later(fn func() error) error {
 	return a.r.QueueJob(job)
 }
 
+// randomSync fills p as randomFillSync does: a RandomBytesJob run on this thread, under
+// ClearErrorOnReturn.
+func (a *api) randomSync(p []byte) error {
+	a.b.q.clear()
+	_, err := io.ReadFull(a.b.rnd, p)
+	return err
+}
+
 func (a *api) randomBytes(c js.FunctionCall) (js.Value, error) {
 	n, err := a.assertSize(c.Argument(0), 1, 0, math.Inf(1))
 	if err != nil {
@@ -941,6 +1025,9 @@ func (a *api) randomBytes(c js.FunctionCall) (js.Value, error) {
 		}
 	}
 	p := make([]byte, n)
+	if cb.IsUndefined() && n > 0 {
+		a.b.q.clear()
+	}
 	if _, err := io.ReadFull(a.b.rnd, p); err != nil {
 		return js.Value{}, err
 	}
@@ -1007,7 +1094,7 @@ func (a *api) randomIntFrom(lo, hi float64, cb js.Value, isSync bool) (js.Value,
 	}
 	for isSync || a.randomCacheOffset < len(a.randomCache) {
 		if a.randomCacheOffset == len(a.randomCache) {
-			if _, err := io.ReadFull(a.b.rnd, a.randomCache); err != nil {
+			if err := a.randomSync(a.randomCache); err != nil {
 				return js.Value{}, err
 			}
 			a.randomCacheOffset = 0
@@ -1121,7 +1208,7 @@ func (a *api) randomUUID(c js.FunctionCall) (js.Value, error) {
 	}
 	if disable.ToBoolean() {
 		var p [16]byte
-		if _, err := io.ReadFull(a.b.rnd, p[:]); err != nil {
+		if err := a.randomSync(p[:]); err != nil {
 			return js.Value{}, err
 		}
 		return a.val(serializeUUID(p[:])), nil
@@ -1130,7 +1217,7 @@ func (a *api) randomUUID(c js.FunctionCall) (js.Value, error) {
 		a.uuidData = make([]byte, 16*kBatchSize)
 	}
 	if a.uuidBatch == 0 {
-		if _, err := io.ReadFull(a.b.rnd, a.uuidData); err != nil {
+		if err := a.randomSync(a.uuidData); err != nil {
 			return js.Value{}, err
 		}
 	}

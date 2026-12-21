@@ -9,7 +9,9 @@ import (
 type Lib int
 
 const (
+	LibBN      Lib = 3
 	LibRSA     Lib = 4
+	LibDH      Lib = 5
 	LibEVP     Lib = 6
 	LibDSA     Lib = 10
 	LibPEM     Lib = 9
@@ -24,7 +26,8 @@ const (
 )
 
 var libNames = map[Lib]string{
-	LibRSA: "rsa routines", LibEVP: "digital envelope routines", LibDSA: "dsa routines", LibPEM: "PEM routines",
+	LibBN: "bignum routines", LibRSA: "rsa routines", LibDH: "Diffie-Hellman routines",
+	LibEVP: "digital envelope routines", LibDSA: "dsa routines", LibPEM: "PEM routines",
 	LibX509: "x509 certificate routines", LibASN1: "asn1 encoding routines",
 	LibCrypto: "common libcrypto routines", LibEC: "elliptic curve routines", LibSSL: "SSL routines",
 	LibPKCS12: "PKCS12 routines", LibProv: "Provider routines", LibDecoder: "DECODER routines",
@@ -32,6 +35,16 @@ var libNames = map[Lib]string{
 
 // Name is the library's name as ERR_lib_error_string has it.
 func (l Lib) Name() string { return libNames[l] }
+
+// LibNamed is the library of name, as Name has it.
+func LibNamed(name string) (Lib, bool) {
+	for l, n := range libNames {
+		if n == name {
+			return l, true
+		}
+	}
+	return 0, false
+}
 
 // Error is a failure: the first error OpenSSL raises for it, which node reports, and those raised
 // after it, which node lists newest first in opensslErrorStack. A zero Reason is a failure OpenSSL
@@ -122,8 +135,11 @@ var reasons = map[Lib]map[string]uint32{
 		"unsupported encryption": 114, "header too long": 128, "missing dek iv": 129,
 		"unexpected dek iv": 130,
 	},
+	LibBN: {"bits too small": 118},
+	LibDH: {"bad generator": 101, "modulus too large": 103, "modulus too small": 126},
 	LibEVP: {
-		"unsupported cipher": 107, "decode error": 114, "unsupported private key algorithm": 118,
+		"not XOF or invalid length": 178,
+		"unsupported cipher":        107, "decode error": 114, "unsupported private key algorithm": 118,
 		"unknown pbe algorithm": 121, "cipher parameter error": 122, "unsupported keylength": 123,
 		"unsupported key derivation function": 124, "unsupported prf": 125,
 		"unsupported salt type": 126, "invalid key length": 130, "private key decode error": 145,
@@ -138,7 +154,10 @@ var reasons = map[Lib]map[string]uint32{
 	LibPKCS12: {
 		"decode error": 101, "key gen error": 107, "parse error": 114, "pkcs12 cipherfinal error": 116,
 	},
-	LibProv:   {"bad decrypt": 100, "wrong final block length": 107, "unable to get passphrase": 159},
+	LibProv: {
+		"bad decrypt": 100, "wrong final block length": 107, "unable to get passphrase": 159,
+		"failed during derivation": 164, "mismatching domain parameters": 203,
+	},
 	LibX509:   {"key values mismatch": 116},
 	LibSSL:    {"no cipher match": 185, "unknown certificate type": 247, "wrong ssl version": 266, "no renegotiation": 339},
 	LibRSA:    {},

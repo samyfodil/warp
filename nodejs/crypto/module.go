@@ -10,8 +10,8 @@
 // a callback runs off the JS goroutine and calls back on the event loop, as node's crypto jobs run
 // on libuv's thread pool.
 //
-// Not ported: the stream interface of Hash, Hmac, Cipheriv, Sign and Verify, Diffie-Hellman and
-// ECDH, encrypted private keys, DSA and RSA-PSS keys.
+// Not ported: the stream interface of Hash, Hmac, Cipheriv, Sign and Verify, encrypted private
+// keys, DSA and RSA-PSS keys.
 package crypto
 
 import (
@@ -42,8 +42,7 @@ type binding struct {
 	proto js.Value    // the prototype of every handle
 	fns   []namedFunc // what fn queued, for install to define
 	rnd   io.Reader   // the host's entropy (hostos.Entropy)
-	// openssl makes the error of a failed operation, node's OpenSSL error for an OpenSSL message.
-	openssl func(message string) (js.Value, error)
+	q     *errQueue   // OpenSSL's error queue
 	// keys is internal/crypto/keys's exports.
 	keys js.Value
 }
@@ -201,16 +200,49 @@ func (b *binding) async(cb js.Value, work func() (func() (js.Value, error), erro
 	return b.r.QueueJob(job)
 }
 
-// errorValue is the JS error for a failed operation: an OpenSSL-style error (crypto.js's
-// opensslError) for one that carries OpenSSL's words, a plain Error otherwise.
-func (b *binding) errorValue(err error) (js.Value, error) {
-	if b.openssl != nil {
-		return b.openssl(err.Error())
+// errorFrom is the JS error of an operation that failed with err after left, what OpenSSL's error
+// queue held: node's OpenSSL error for one OpenSSL raised (undecorated, as a job's, for an
+// opensslPlain), a plain Error otherwise.
+func (b *binding) errorFrom(left []string, err error) (js.Value, error) {
+	if p, ok := errors.AsType[opensslPlain](err); ok {
+		return opensslErrorOf(b.r, append(left, string(p)), false)
+	}
+	if msg := err.Error(); opensslMessage.MatchString(msg) {
+		return cryptoError(b.r, append(left, msg), peeked(msg))
 	}
 	return b.r.NewGoError(err)
 }
 
-func (b *binding) throw(err error) error { return nerrors.Throw(b.errorValue(err)) }
+// errorValue is the error an asynchronous operation's callback gets: its job ran on a thread of
+// the pool, whose error queue held nothing before.
+func (b *binding) errorValue(err error) (js.Value, error) { return b.errorFrom(nil, err) }
+
+// throw throws the error of a synchronous operation, which reports what the error queue held when
+// OpenSSL raised err.
+func (b *binding) throw(err error) error {
+	var left []string
+	if _, ok := errors.AsType[opensslPlain](err); ok || opensslMessage.MatchString(err.Error()) {
+		left = b.q.take()
+	}
+	return nerrors.Throw(b.errorFrom(left, err))
+}
+
+// parsedKey is the key KeyObjectData's GetPublicOrPrivateKeyFromJs or GetPrivateKeyFromJs parses
+// from data, or the error it throws. TryParsePrivateKey fails on any error queued, though the key
+// parsed.
+func (b *binding) parsedKey(data []byte, format, typ string, wantPrivate bool) (*keyData, error) {
+	k, err := parseKeyMaterial(data, format, typ, wantPrivate)
+	if err != nil {
+		return nil, b.throw(err)
+	}
+	if k.kind() == "private" && len(b.q.left) > 0 {
+		return nil, b.throwQueued()
+	}
+	if !wantPrivate {
+		k = k.publicHalf()
+	}
+	return k, nil
+}
 
 // fn queues f as the binding function name, which install defines.
 func (b *binding) fn(name string, f func(a *args) (js.Value, error)) {
@@ -315,10 +347,14 @@ func (b *binding) install() error {
 		if !ok || off < 0 || off+n > len(p) {
 			return js.Value{}, vm.ThrowTypeError("Invalid buffer")
 		}
+		cb := a.Argument(3)
+		if !cb.IsFunction() && n > 0 {
+			b.q.clear() // the job runs on this thread, under ClearErrorOnReturn
+		}
 		if _, err := io.ReadFull(b.rnd, p[off:off+n]); err != nil {
 			return js.Value{}, err
 		}
-		if cb := a.Argument(3); cb.IsFunction() {
+		if cb.IsFunction() {
 			err := b.async(cb, func() (func() (js.Value, error), error) {
 				return func() (js.Value, error) { return js.Value{}, nil }, nil
 			})
@@ -342,6 +378,7 @@ func (b *binding) install() error {
 			})
 			return js.Value{}, err
 		}
+		b.q.clear() // ncrypto's pbkdf2, scrypt and hkdf run under ClearErrorOnReturn
 		p, err := work()
 		if err != nil {
 			return js.Value{}, b.throw(err)
@@ -548,9 +585,9 @@ func (b *binding) install() error {
 		if a.err != nil {
 			return js.Value{}, a.err
 		}
-		k, err := parseKey(data, a.Argument(1).String(), a.Argument(2).String(), a.Argument(3).ToBoolean())
+		k, err := b.parsedKey(data, a.Argument(1).String(), a.Argument(2).String(), a.Argument(3).ToBoolean())
 		if err != nil {
-			return js.Value{}, b.throw(err)
+			return js.Value{}, err
 		}
 		return b.newHandle(k)
 	})
@@ -914,7 +951,7 @@ func Require(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	b := &binding{r: r, proto: proto, rnd: hostos.EntropyReader(r.Host())}
+	b := &binding{r: r, proto: proto, rnd: hostos.EntropyReader(r.Host()), q: errorQueue(r)}
 	if b.rnd == nil {
 		b.rnd = noEntropy{}
 	}
@@ -930,7 +967,6 @@ func Require(r *js.Runtime, module js.Value) error {
 	for _, f := range b.fns {
 		a.fns[f.name] = f.f
 	}
-	b.openssl = a.opensslError
 	exports, err := module.Get("exports")
 	if err != nil {
 		return err
@@ -965,7 +1001,7 @@ func cryptoBinding(r *js.Runtime) (js.Value, error) {
 		fn     js.Func
 	}{
 		{"getCachedAliases", 0, func(js.FunctionCall) (js.Value, error) { return cachedAliases(r) }},
-		{"getCiphers", 0, func(js.FunctionCall) (js.Value, error) { return r.ToValue(cipherNames()) }},
+		{"getCiphers", 0, func(js.FunctionCall) (js.Value, error) { return r.ToValue(guardedCipherNames(r)) }},
 		{"getCurves", 0, func(js.FunctionCall) (js.Value, error) { return r.ToValue(curves) }},
 		{"getHashes", 0, func(js.FunctionCall) (js.Value, error) { return r.ToValue(listedHashes(r)) }},
 		// Go's crypto keeps no secure heap: none of it is used.

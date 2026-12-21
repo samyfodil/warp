@@ -853,8 +853,24 @@ func (p preparedKey) object(a *api) (js.Value, error) {
 // prepareAsymmetricKey is prepareAsymmetric's key, as a handle.
 func (a *api) prepareAsymmetricKey(key js.Value, ctx int) (js.Value, error) {
 	p, err := a.prepareAsymmetric(key, ctx)
-	if err != nil || p.handle.Runtime() != nil {
-		return p.handle, err
+	if err != nil {
+		return js.Value{}, err
+	}
+	return a.keyHandle(p, ctx)
+}
+
+// guardedKeyHandle is keyHandle for signing and verifying, whose C++ parses the key under
+// ClearErrorOnReturn.
+func (a *api) guardedKeyHandle(p preparedKey, ctx int) (js.Value, error) {
+	a.b.q.clear()
+	return a.keyHandle(p, ctx)
+}
+
+// keyHandle is the handle of a prepared key, which KeyObjectData::GetPrivateKeyFromJs or
+// GetPublicOrPrivateKeyFromJs parses when it is no KeyObject.
+func (a *api) keyHandle(p preparedKey, ctx int) (js.Value, error) {
+	if p.handle.Runtime() != nil {
+		return p.handle, nil
 	}
 	if !p.enc.passphrase.IsUndefined() {
 		return js.Value{}, a.unsupported("encrypted private keys")
@@ -1292,7 +1308,7 @@ func (a *api) signSign(c js.FunctionCall) (js.Value, error) {
 	if !options.ToBoolean() {
 		return js.Value{}, a.coded("Error", "ERR_CRYPTO_SIGN_KEY_REQUIRED", "No key provided to sign")
 	}
-	key, err := a.prepareAsymmetricKey(options, kConsumePrivate)
+	p, err := a.prepareAsymmetric(options, kConsumePrivate)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1305,6 +1321,10 @@ func (a *api) signSign(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	dsa, err := a.dsaEncoding(options)
+	if err != nil {
+		return js.Value{}, err
+	}
+	key, err := a.guardedKeyHandle(p, kConsumePrivate)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1324,7 +1344,7 @@ func (a *api) signSign(c js.FunctionCall) (js.Value, error) {
 
 func (a *api) verifyVerify(c js.FunctionCall) (js.Value, error) {
 	options, signature, sigEncoding := c.Argument(0), c.Argument(1), c.Argument(2)
-	key, err := a.prepareAsymmetricKey(options, kConsumePublic)
+	p, err := a.prepareAsymmetric(options, kConsumePublic)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1341,6 +1361,10 @@ func (a *api) verifyVerify(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if signature, err = a.arrayBufferOrView(signature, "signature", sigEncoding); err != nil {
+		return js.Value{}, err
+	}
+	key, err := a.guardedKeyHandle(p, kConsumePublic)
+	if err != nil {
 		return js.Value{}, err
 	}
 	state, err := c.This.GetKey(a.kHandle)
@@ -1391,7 +1415,11 @@ func (a *api) signOneShot(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	h, err := a.prepareAsymmetricKey(key, kConsumePrivate)
+	p, err := a.prepareAsymmetric(key, kConsumePrivate)
+	if err != nil {
+		return js.Value{}, err
+	}
+	h, err := a.guardedKeyHandle(p, kConsumePrivate) // SignTraits::AdditionalConfig
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1439,7 +1467,11 @@ func (a *api) verifyOneShot(c js.FunctionCall) (js.Value, error) {
 	if !signature.IsArrayBufferView() {
 		return js.Value{}, errors.ArgType(a.r, "signature", []string{"Buffer", "TypedArray", "DataView"}, signature)
 	}
-	h, err := a.prepareAsymmetricKey(key, kConsumePublic)
+	p, err := a.prepareAsymmetric(key, kConsumePublic)
+	if err != nil {
+		return js.Value{}, err
+	}
+	h, err := a.guardedKeyHandle(p, kConsumePublic) // SignTraits::AdditionalConfig
 	if err != nil {
 		return js.Value{}, err
 	}

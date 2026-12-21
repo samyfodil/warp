@@ -85,6 +85,17 @@ var (
 // public key), or DER of the given type (pkcs1, spki, pkcs8, sec1). wantPrivate false accepts
 // either and makes a private key's public half.
 func parseKey(data []byte, format, typ string, wantPrivate bool) (*keyData, error) {
+	k, err := parseKeyMaterial(data, format, typ, wantPrivate)
+	if err != nil || wantPrivate {
+		return k, err
+	}
+	return k.publicHalf(), nil
+}
+
+func (k *keyData) publicHalf() *keyData { return &keyData{pub: k.pub} }
+
+// parseKeyMaterial is parseKey keeping a private key whole where a public one is wanted.
+func parseKeyMaterial(data []byte, format, typ string, wantPrivate bool) (*keyData, error) {
 	if format == "pem" {
 		rest := data
 		for {
@@ -131,9 +142,6 @@ func parseKey(data []byte, format, typ string, wantPrivate bool) (*keyData, erro
 			if wantPrivate && k448.kind() != "private" {
 				return nil, errUnsupportedKey
 			}
-			if !wantPrivate {
-				return &keyData{pub: k448.pub}, nil
-			}
 			return k448, nil
 		}
 	}
@@ -179,9 +187,6 @@ func parseKey(data []byte, format, typ string, wantPrivate bool) (*keyData, erro
 	}
 	if wantPrivate && k.kind() != "private" {
 		return nil, errUnsupportedKey
-	}
-	if !wantPrivate {
-		return &keyData{pub: k.pub}, nil
 	}
 	return k, nil
 }

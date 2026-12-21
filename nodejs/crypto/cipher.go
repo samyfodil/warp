@@ -71,8 +71,8 @@ func itoa(i int) string {
 	return string(b[n:])
 }
 
-// cipherNames is the binding's getCiphers: OpenSSL's names of the ciphers, sorted; it spells the
-// GCM ones' object names id-aesN-GCM.
+// cipherNames is OpenSSL's names of the ciphers, sorted; it spells the GCM ones' object names
+// id-aesN-GCM.
 func cipherNames() []string {
 	names := make([]string, 0, len(cipherSpecs))
 	for n := range cipherSpecs {
