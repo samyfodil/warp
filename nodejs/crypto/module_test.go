@@ -34,10 +34,11 @@ func TestErrorQueue(t *testing.T) { check(t, "testdata/errqueue.js") }
 
 func TestKeyParse(t *testing.T) { check(t, "testdata/keyparse.js") }
 
-// The legacy provider's digests, under --openssl-legacy-provider as node was for legacy.node.txt.
-//
-// Ablate: drop the option, and every legacy digest is unsupported.
-func TestLegacyDigests(t *testing.T) {
+// Every cipher of the default provider, and the legacy provider's known but not fetched.
+func TestCiphers(t *testing.T) { check(t, "testdata/ciphers.js") }
+
+// checkLegacy runs file under --openssl-legacy-provider, as node was for its .node.txt.
+func checkLegacy(t *testing.T, file string) {
 	o, err := builtin.NewOptions()
 	if err != nil {
 		t.Fatal(err)
@@ -45,8 +46,44 @@ func TestLegacyDigests(t *testing.T) {
 	if _, errs := o.Parse([]string{"--openssl-legacy-provider"}, false); len(errs) > 0 {
 		t.Fatal(errs)
 	}
-	nodetest.Check(t, "testdata/legacy.js", crypto.Enable, builtin.WithOptions(o))
+	nodetest.Check(t, file, crypto.Enable, builtin.WithOptions(o))
 }
+
+// The legacy provider's digests.
+//
+// Ablate: drop the option, and every legacy digest is unsupported.
+func TestLegacyDigests(t *testing.T) { checkLegacy(t, "testdata/legacy.js") }
+
+// The legacy provider's ciphers.
+//
+// Ablate: drop the option, and every legacy cipher fails to initialize.
+func TestLegacyCiphers(t *testing.T) { checkLegacy(t, "testdata/ciphers_legacy.js") }
+
+// Encrypted private keys decrypt through OpenSSL's PBE and PEM layers, over its cipher layer: every
+// cipher PBES2 and DEK-Info name, PBES1 and PKCS#12's PBEs, and the algorithm identifiers and
+// headers they refuse, with their errors.
+//
+// Ablate: give GCM's parameters to get_asn1_iv, and they are wrong data rather than a cipher
+// parameter error.
+func TestPBE(t *testing.T) { check(t, "testdata/pbe.js") }
+
+// Under --openssl-legacy-provider, the legacy ciphers and PBES1's PBKDF1 decrypt keys too.
+//
+// Ablate: refuse PBKDF1 whatever the providers, and PBES1 keys do not decrypt.
+func TestPBELegacy(t *testing.T) { checkLegacy(t, "testdata/pbe_legacy.js") }
+
+// Private keys export encrypted as OpenSSL writes them: PKCS#8 under PBES2 with each cipher, and
+// PKCS#1 and SEC1 PEM under DEK-Info, generateKeyPair's included, with the errors of the ciphers
+// they refuse.
+//
+// Ablate: give AES-128-CFB8 its own type rather than CFB128's, and its PKCS#8 has no object
+// identifier.
+func TestExportEncrypted(t *testing.T) { check(t, "testdata/export_enc.js") }
+
+// Under --openssl-legacy-provider, the legacy ciphers export keys too.
+//
+// Ablate: leave out RC2's key length, and RC2's PBKDF2 parameters lack it.
+func TestExportEncryptedLegacy(t *testing.T) { checkLegacy(t, "testdata/export_enc_legacy.js") }
 
 // Hash, Hmac and the ciphers are LazyTransforms, Sign and Verify Writables, as node's lib makes them.
 //
@@ -86,3 +123,8 @@ func TestInternals(t *testing.T) {
 		}, false)
 	})
 }
+
+// The EC curve names node takes, as written.
+//
+// Ablate: look curves up lowercased, and p-256 generates a key.
+func TestCurveNames(t *testing.T) { nodetest.Check(t, "testdata/curvenames.js", nil) }

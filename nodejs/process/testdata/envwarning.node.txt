@@ -1,0 +1,6 @@
+env [object Object]
+tag 16 true
+tag 8 true
+tag 12 true
+warning DeprecationWarning DEP0182 Using AES-GCM authentication tags of less than 128 bits without specifying the authTagLength option when initializing decryption is deprecated.
+done

@@ -494,3 +494,6 @@ func cryptoExtend(r *js.Runtime, o js.Value) error {
 	}
 	return goutil.SetFuncs(r, o, fns, "getBundledRootCertificates", "getSystemCACertificates", "getExtraCACertificates")
 }
+
+// legacyProvider is whether node loads OpenSSL's legacy provider: --openssl-legacy-provider.
+func legacyProvider(r *js.Runtime) bool { return builtin.OptionBool(r, "--openssl-legacy-provider") }

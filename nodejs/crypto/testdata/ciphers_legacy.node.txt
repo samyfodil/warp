@@ -1,0 +1,1599 @@
+ciphers 175 aes-128-cbc,aes-128-cbc-hmac-sha1,aes-128-cbc-hmac-sha256,aes-128-ccm,aes-128-cfb,aes-128-cfb1,aes-128-cfb8,aes-128-ctr,aes-128-ecb,aes-128-gcm,aes-128-ocb,aes-128-ofb,aes-128-xts,aes-192-cbc,aes-192-ccm,aes-192-cfb,aes-192-cfb1,aes-192-cfb8,aes-192-ctr,aes-192-ecb,aes-192-gcm,aes-192-ocb,aes-192-ofb,aes-256-cbc,aes-256-cbc-hmac-sha1,aes-256-cbc-hmac-sha256,aes-256-ccm,aes-256-cfb,aes-256-cfb1,aes-256-cfb8,aes-256-ctr,aes-256-ecb,aes-256-gcm,aes-256-ocb,aes-256-ofb,aes-256-xts,aes128,aes128-wrap,aes192,aes192-wrap,aes256,aes256-wrap,aria-128-cbc,aria-128-ccm,aria-128-cfb,aria-128-cfb1,aria-128-cfb8,aria-128-ctr,aria-128-ecb,aria-128-gcm,aria-128-ofb,aria-192-cbc,aria-192-ccm,aria-192-cfb,aria-192-cfb1,aria-192-cfb8,aria-192-ctr,aria-192-ecb,aria-192-gcm,aria-192-ofb,aria-256-cbc,aria-256-ccm,aria-256-cfb,aria-256-cfb1,aria-256-cfb8,aria-256-ctr,aria-256-ecb,aria-256-gcm,aria-256-ofb,aria128,aria192,aria256,bf,bf-cbc,bf-cfb,bf-ecb,bf-ofb,blowfish,camellia-128-cbc,camellia-128-cfb,camellia-128-cfb1,camellia-128-cfb8,camellia-128-ctr,camellia-128-ecb,camellia-128-ofb,camellia-192-cbc,camellia-192-cfb,camellia-192-cfb1,camellia-192-cfb8,camellia-192-ctr,camellia-192-ecb,camellia-192-ofb,camellia-256-cbc,camellia-256-cfb,camellia-256-cfb1,camellia-256-cfb8,camellia-256-ctr,camellia-256-ecb,camellia-256-ofb,camellia128,camellia192,camellia256,cast,cast-cbc,cast5-cbc,cast5-cfb,cast5-ecb,cast5-ofb,chacha20,chacha20-poly1305,des,des-cbc,des-cfb,des-cfb1,des-cfb8,des-ecb,des-ede,des-ede-cbc,des-ede-cfb,des-ede-ecb,des-ede-ofb,des-ede3,des-ede3-cbc,des-ede3-cfb,des-ede3-cfb1,des-ede3-cfb8,des-ede3-ecb,des-ede3-ofb,des-ofb,des3,des3-wrap,desx,desx-cbc,id-aes128-CCM,id-aes128-GCM,id-aes128-wrap,id-aes128-wrap-pad,id-aes192-CCM,id-aes192-GCM,id-aes192-wrap,id-aes192-wrap-pad,id-aes256-CCM,id-aes256-GCM,id-aes256-wrap,id-aes256-wrap-pad,id-smime-alg-CMS3DESwrap,idea,idea-cbc,idea-cfb,idea-ecb,idea-ofb,rc2,rc2-128,rc2-40,rc2-40-cbc,rc2-64,rc2-64-cbc,rc2-cbc,rc2-cfb,rc2-ecb,rc2-ofb,rc4,rc4-40,rc4-hmac-md5,seed,seed-cbc,seed-cfb,seed-ecb,seed-ofb,sm4,sm4-cbc,sm4-cfb,sm4-ctr,sm4-ecb,sm4-ofb
+bf {"mode":"cbc","name":"bf-cbc","nid":91,"blockSize":8,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cbc","name":"bf-cbc","nid":91,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"cbc","name":"bf-cbc","nid":91,"blockSize":8,"ivLength":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"cbc","name":"bf-cbc","nid":91,"blockSize":8,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"cbc","name":"bf-cbc","nid":91,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 8:93c9bc521f15 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:157a66cc15d6 - true
+ 15 16:1494fe060017 - true
+ 16 24:ee0383030809 - true
+ 16 nopad 16:f1613834ccbf true
+ 17 24:d7285f65ccbf - true
+ 47 48:5643f98d8b76 - true
+ 64 72:4830d63fac6c - true
+ 64 nopad 64:167e60f308ed true
+ streamed 72:2ff9cd790b40 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short 24:4da2aeb29647
+ key long 24:9291c21139f3
+ key empty 24:c53a44a34031
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:dbbed4650cb9
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:01e65d46f5b8 16:92d542a48842 8:af95775f1d98
+bf-cbc {"mode":"cbc","name":"bf-cbc","nid":91,"blockSize":8,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cbc","name":"bf-cbc","nid":91,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"cbc","name":"bf-cbc","nid":91,"blockSize":8,"ivLength":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"cbc","name":"bf-cbc","nid":91,"blockSize":8,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"cbc","name":"bf-cbc","nid":91,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 8:93c9bc521f15 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:157a66cc15d6 - true
+ 15 16:1494fe060017 - true
+ 16 24:ee0383030809 - true
+ 16 nopad 16:f1613834ccbf true
+ 17 24:d7285f65ccbf - true
+ 47 48:5643f98d8b76 - true
+ 64 72:4830d63fac6c - true
+ 64 nopad 64:167e60f308ed true
+ streamed 72:2ff9cd790b40 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short 24:4da2aeb29647
+ key long 24:9291c21139f3
+ key empty 24:c53a44a34031
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:dbbed4650cb9
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:01e65d46f5b8 16:92d542a48842 8:af95775f1d98
+bf-cfb {"mode":"cfb","name":"bf-cfb","nid":93,"blockSize":1,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cfb","name":"bf-cfb","nid":93,"blockSize":1,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"cfb","name":"bf-cfb","nid":93,"blockSize":1,"ivLength":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"cfb","name":"bf-cfb","nid":93,"blockSize":1,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"cfb","name":"bf-cfb","nid":93,"blockSize":1,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 0:e3b0c44298fc - true
+ 1 1:7902699be42c - true
+ 15 15:8c3c64d1e252 - true
+ 16 16:6a109dc55827 - true
+ 17 17:a7af59628977 - true
+ 47 47:2aecec37c628 - true
+ 64 64:c4f1a9b7501d - true
+ streamed 64:a7367c12e5ea 7+7+7+7+7+7+7+7+7+1+0
+ streamed decrypt true 5+5+5+5+5+5+5+5+5+3+0
+ key short 16:6ba9e6f7faab
+ key long 16:00d1c44e0b74
+ key empty 16:8e5a9c0e92b1
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk 32:8d381681d568
+ decrypt 5 5:1875e0f53edb
+ decrypt junk nopad 32:8d381681d568
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:c92b29299474 16:aa8518e98bd7 0:e3b0c44298fc
+bf-ecb {"mode":"ecb","name":"bf-ecb","nid":92,"blockSize":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"ecb","name":"bf-ecb","nid":92,"blockSize":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"ecb","name":"bf-ecb","nid":92,"blockSize":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"ecb","name":"bf-ecb","nid":92,"blockSize":8,"keyLength":1}
+ info {"ivLength":0} {"mode":"ecb","name":"bf-ecb","nid":92,"blockSize":8,"keyLength":16}
+ info {"ivLength":1} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 8:76311598e915 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:26ab95187f5f - true
+ 15 16:53844aefebf6 - true
+ 16 24:ab9f89116562 - true
+ 16 nopad 16:27b96d87cdf6 true
+ 17 24:c9e417e29022 - true
+ 47 48:a25ba034e2a0 - true
+ 64 72:b92bfb744ec8 - true
+ 64 nopad 64:612082496b10 true
+ streamed 72:004e4dfe3cc3 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short 24:c7a77e9746a4
+ key long 24:5b7d5cf4a718
+ key empty 24:0c60354300dc
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short 24:e7fed005622a
+ iv null 24:e7fed005622a
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:1c7cf0f610ac
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:e759aa95f112 16:f5853bf31e64 8:76311598e915
+bf-ofb {"mode":"ofb","name":"bf-ofb","nid":94,"blockSize":1,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"ofb","name":"bf-ofb","nid":94,"blockSize":1,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"ofb","name":"bf-ofb","nid":94,"blockSize":1,"ivLength":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"ofb","name":"bf-ofb","nid":94,"blockSize":1,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"ofb","name":"bf-ofb","nid":94,"blockSize":1,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 0:e3b0c44298fc - true
+ 1 1:7902699be42c - true
+ 15 15:5580caa6d30c - true
+ 16 16:32d51c667a56 - true
+ 17 17:a673dd49aef9 - true
+ 47 47:32c8f431e4e6 - true
+ 64 64:2fce852210fe - true
+ streamed 64:c9ccf28c2e6a 7+7+7+7+7+7+7+7+7+1+0
+ streamed decrypt true 5+5+5+5+5+5+5+5+5+3+0
+ key short 16:1730ee726231
+ key long 16:5cf849ff579d
+ key empty 16:a8479914d62d
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk 32:8fa8bfda1c74
+ decrypt 5 5:1875e0f53edb
+ decrypt junk nopad 32:8fa8bfda1c74
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:0516fa456b85 16:53c2959a15e9 0:e3b0c44298fc
+blowfish {"mode":"cbc","name":"bf-cbc","nid":91,"blockSize":8,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cbc","name":"bf-cbc","nid":91,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"cbc","name":"bf-cbc","nid":91,"blockSize":8,"ivLength":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"cbc","name":"bf-cbc","nid":91,"blockSize":8,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"cbc","name":"bf-cbc","nid":91,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 8:93c9bc521f15 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:157a66cc15d6 - true
+ 15 16:1494fe060017 - true
+ 16 24:ee0383030809 - true
+ 16 nopad 16:f1613834ccbf true
+ 17 24:d7285f65ccbf - true
+ 47 48:5643f98d8b76 - true
+ 64 72:4830d63fac6c - true
+ 64 nopad 64:167e60f308ed true
+ streamed 72:2ff9cd790b40 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short 24:4da2aeb29647
+ key long 24:9291c21139f3
+ key empty 24:c53a44a34031
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:dbbed4650cb9
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:01e65d46f5b8 16:92d542a48842 8:af95775f1d98
+cast {"mode":"cbc","name":"cast5-cbc","nid":108,"blockSize":8,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cbc","name":"cast5-cbc","nid":108,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"cbc","name":"cast5-cbc","nid":108,"blockSize":8,"ivLength":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"cbc","name":"cast5-cbc","nid":108,"blockSize":8,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"cbc","name":"cast5-cbc","nid":108,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 8:c7820bb0233e - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:0af9a8a990bd - true
+ 15 16:0e7da2c948a2 - true
+ 16 24:9bea2e0312f3 - true
+ 16 nopad 16:cd2b5e631cc1 true
+ 17 24:0357f57a0e61 - true
+ 47 48:a87af94dee14 - true
+ 64 72:f920d417e4c4 - true
+ 64 nopad 64:da8320884078 true
+ streamed 72:cfc351910e69 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short 24:f71930421a5a
+ key long 24:03abe675592c
+ key empty 24:e02962b0a6e8
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:79c1f3f8f075
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:af36569e2a0b 16:1429d6de52c6 8:157445b25433
+cast-cbc {"mode":"cbc","name":"cast5-cbc","nid":108,"blockSize":8,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cbc","name":"cast5-cbc","nid":108,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"cbc","name":"cast5-cbc","nid":108,"blockSize":8,"ivLength":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"cbc","name":"cast5-cbc","nid":108,"blockSize":8,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"cbc","name":"cast5-cbc","nid":108,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 8:c7820bb0233e - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:0af9a8a990bd - true
+ 15 16:0e7da2c948a2 - true
+ 16 24:9bea2e0312f3 - true
+ 16 nopad 16:cd2b5e631cc1 true
+ 17 24:0357f57a0e61 - true
+ 47 48:a87af94dee14 - true
+ 64 72:f920d417e4c4 - true
+ 64 nopad 64:da8320884078 true
+ streamed 72:cfc351910e69 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short 24:f71930421a5a
+ key long 24:03abe675592c
+ key empty 24:e02962b0a6e8
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:79c1f3f8f075
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:af36569e2a0b 16:1429d6de52c6 8:157445b25433
+cast5-cbc {"mode":"cbc","name":"cast5-cbc","nid":108,"blockSize":8,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cbc","name":"cast5-cbc","nid":108,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"cbc","name":"cast5-cbc","nid":108,"blockSize":8,"ivLength":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"cbc","name":"cast5-cbc","nid":108,"blockSize":8,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"cbc","name":"cast5-cbc","nid":108,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 8:c7820bb0233e - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:0af9a8a990bd - true
+ 15 16:0e7da2c948a2 - true
+ 16 24:9bea2e0312f3 - true
+ 16 nopad 16:cd2b5e631cc1 true
+ 17 24:0357f57a0e61 - true
+ 47 48:a87af94dee14 - true
+ 64 72:f920d417e4c4 - true
+ 64 nopad 64:da8320884078 true
+ streamed 72:cfc351910e69 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short 24:f71930421a5a
+ key long 24:03abe675592c
+ key empty 24:e02962b0a6e8
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:79c1f3f8f075
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:af36569e2a0b 16:1429d6de52c6 8:157445b25433
+cast5-cfb {"mode":"cfb","name":"cast5-cfb","nid":110,"blockSize":1,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cfb","name":"cast5-cfb","nid":110,"blockSize":1,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"cfb","name":"cast5-cfb","nid":110,"blockSize":1,"ivLength":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"cfb","name":"cast5-cfb","nid":110,"blockSize":1,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"cfb","name":"cast5-cfb","nid":110,"blockSize":1,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 0:e3b0c44298fc - true
+ 1 1:aaa9402664f1 - true
+ 15 15:ee65c15a394e - true
+ 16 16:e52d500f4878 - true
+ 17 17:70884a5ffc00 - true
+ 47 47:f080cc6c59f2 - true
+ 64 64:0420aa28256f - true
+ streamed 64:eb60c21a0bab 7+7+7+7+7+7+7+7+7+1+0
+ streamed decrypt true 5+5+5+5+5+5+5+5+5+3+0
+ key short 16:a3678f13232f
+ key long 16:280bf689aac6
+ key empty 16:5a6b65679700
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk 32:0af6d074e806
+ decrypt 5 5:2c03a2ebfa8b
+ decrypt junk nopad 32:0af6d074e806
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:ae34ccb59720 16:5d11764fb8ae 0:e3b0c44298fc
+cast5-ecb {"mode":"ecb","name":"cast5-ecb","nid":109,"blockSize":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"ecb","name":"cast5-ecb","nid":109,"blockSize":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"ecb","name":"cast5-ecb","nid":109,"blockSize":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"ecb","name":"cast5-ecb","nid":109,"blockSize":8,"keyLength":1}
+ info {"ivLength":0} {"mode":"ecb","name":"cast5-ecb","nid":109,"blockSize":8,"keyLength":16}
+ info {"ivLength":1} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 8:4c6d5b03ce0e - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:ab8a8dc3389b - true
+ 15 16:e4b38281756b - true
+ 16 24:eca0278f8394 - true
+ 16 nopad 16:6b5f5d6d45b5 true
+ 17 24:3ad4d5fc9fe6 - true
+ 47 48:9a69b16d0942 - true
+ 64 72:2c433a3369cc - true
+ 64 nopad 64:66ad55979e6a true
+ streamed 72:03d09b72c984 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short 24:8efa4e47279b
+ key long 24:20c96b792383
+ key empty 24:772d1b8cdfbe
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short 24:20c96b792383
+ iv null 24:20c96b792383
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:6fd6b6706aaa
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:fdb15d9f23af 16:ccdbfa6b5324 8:4c6d5b03ce0e
+cast5-ofb {"mode":"ofb","name":"cast5-ofb","nid":111,"blockSize":1,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"ofb","name":"cast5-ofb","nid":111,"blockSize":1,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"ofb","name":"cast5-ofb","nid":111,"blockSize":1,"ivLength":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"ofb","name":"cast5-ofb","nid":111,"blockSize":1,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"ofb","name":"cast5-ofb","nid":111,"blockSize":1,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 0:e3b0c44298fc - true
+ 1 1:aaa9402664f1 - true
+ 15 15:e2f34f21548c - true
+ 16 16:2b6305b0599b - true
+ 17 17:50a1b4ea1c87 - true
+ 47 47:502e5a5d64cb - true
+ 64 64:679dab2f431d - true
+ streamed 64:4a5aa7e628af 7+7+7+7+7+7+7+7+7+1+0
+ streamed decrypt true 5+5+5+5+5+5+5+5+5+3+0
+ key short 16:b36c9f0a7ed9
+ key long 16:82e68d724fd2
+ key empty 16:1270300e9136
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk 32:421246977ed1
+ decrypt 5 5:2c03a2ebfa8b
+ decrypt junk nopad 32:421246977ed1
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:476ea412392b 16:5ebbcfbee80b 0:e3b0c44298fc
+des {"mode":"cbc","name":"des-cbc","nid":31,"blockSize":8,"ivLength":8,"keyLength":8}
+ same true true
+ info {"keyLength":8} {"mode":"cbc","name":"des-cbc","nid":31,"blockSize":8,"ivLength":8,"keyLength":8}
+ info {"keyLength":9} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":8} {"mode":"cbc","name":"des-cbc","nid":31,"blockSize":8,"ivLength":8,"keyLength":8}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":8,"ivLength":16} undefined
+ 0 8:0d32eacfb60d - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:13a118de381d - true
+ 15 16:d11dc6f6822c - true
+ 16 24:52ec98c7da98 - true
+ 16 nopad 16:44c72f239567 true
+ 17 24:fa296d0d2143 - true
+ 47 48:a0f5db72553b - true
+ 64 72:01a560774323 - true
+ 64 nopad 64:5677e40feaaa true
+ streamed 72:44a71a510e1a 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:8d2a44c8ef43
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:8821a2429556 16:d2ad7dfcbeae 8:cfb631f74ce7
+des-cbc {"mode":"cbc","name":"des-cbc","nid":31,"blockSize":8,"ivLength":8,"keyLength":8}
+ same true true
+ info {"keyLength":8} {"mode":"cbc","name":"des-cbc","nid":31,"blockSize":8,"ivLength":8,"keyLength":8}
+ info {"keyLength":9} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":8} {"mode":"cbc","name":"des-cbc","nid":31,"blockSize":8,"ivLength":8,"keyLength":8}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":8,"ivLength":16} undefined
+ 0 8:0d32eacfb60d - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:13a118de381d - true
+ 15 16:d11dc6f6822c - true
+ 16 24:52ec98c7da98 - true
+ 16 nopad 16:44c72f239567 true
+ 17 24:fa296d0d2143 - true
+ 47 48:a0f5db72553b - true
+ 64 72:01a560774323 - true
+ 64 nopad 64:5677e40feaaa true
+ streamed 72:44a71a510e1a 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:8d2a44c8ef43
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:8821a2429556 16:d2ad7dfcbeae 8:cfb631f74ce7
+des-cfb {"mode":"cfb","name":"des-cfb","nid":30,"blockSize":1,"ivLength":8,"keyLength":8}
+ same true true
+ info {"keyLength":8} {"mode":"cfb","name":"des-cfb","nid":30,"blockSize":1,"ivLength":8,"keyLength":8}
+ info {"keyLength":9} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":8} {"mode":"cfb","name":"des-cfb","nid":30,"blockSize":1,"ivLength":8,"keyLength":8}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":8,"ivLength":16} undefined
+ 0 0:e3b0c44298fc - true
+ 1 1:383e5d7d58ca - true
+ 15 15:bedd16a03f73 - true
+ 16 16:0b3cf294e202 - true
+ 17 17:b07e2fafddf5 - true
+ 47 47:0673b79bcf9a - true
+ 64 64:0dedefdb7f15 - true
+ streamed 64:f758b3addfe0 7+7+7+7+7+7+7+7+7+1+0
+ streamed decrypt true 5+5+5+5+5+5+5+5+5+3+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk 32:a4ffc8412017
+ decrypt 5 5:6478e8a73a7c
+ decrypt junk nopad 32:a4ffc8412017
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:07731ef442fd 16:06a240921d8d 0:e3b0c44298fc
+des-cfb1 {"mode":"cfb","name":"des-cfb1","nid":656,"blockSize":1,"ivLength":8,"keyLength":8}
+ same true true
+ info {"keyLength":8} {"mode":"cfb","name":"des-cfb1","nid":656,"blockSize":1,"ivLength":8,"keyLength":8}
+ info {"keyLength":9} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":8} {"mode":"cfb","name":"des-cfb1","nid":656,"blockSize":1,"ivLength":8,"keyLength":8}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":8,"ivLength":16} undefined
+ 0 0:e3b0c44298fc - true
+ 1 1:a8100ae6aa19 - true
+ 15 15:e7896ed0c0d8 - true
+ 16 16:f89344fcee51 - true
+ 17 17:37bae0df9785 - true
+ 47 47:4db51963e122 - true
+ 64 64:dbb942919730 - true
+ streamed 64:0937b252787c 7+7+7+7+7+7+7+7+7+1+0
+ streamed decrypt true 5+5+5+5+5+5+5+5+5+3+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk 32:e62bf62a96cf
+ decrypt 5 5:4e8fa1a76cf7
+ decrypt junk nopad 32:e62bf62a96cf
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:2252675fcc05 16:72004f04b9ed 0:e3b0c44298fc
+des-cfb8 {"mode":"cfb","name":"des-cfb8","nid":657,"blockSize":1,"ivLength":8,"keyLength":8}
+ same true true
+ info {"keyLength":8} {"mode":"cfb","name":"des-cfb8","nid":657,"blockSize":1,"ivLength":8,"keyLength":8}
+ info {"keyLength":9} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":8} {"mode":"cfb","name":"des-cfb8","nid":657,"blockSize":1,"ivLength":8,"keyLength":8}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":8,"ivLength":16} undefined
+ 0 0:e3b0c44298fc - true
+ 1 1:383e5d7d58ca - true
+ 15 15:e1d41f2b074c - true
+ 16 16:4308a57ca7f5 - true
+ 17 17:f1d3d2370ec7 - true
+ 47 47:54446cd01711 - true
+ 64 64:d4414358b771 - true
+ streamed 64:0580b4497c6e 7+7+7+7+7+7+7+7+7+1+0
+ streamed decrypt true 5+5+5+5+5+5+5+5+5+3+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk 32:c0a3c168f3d2
+ decrypt 5 5:f14ad1de37d4
+ decrypt junk nopad 32:c0a3c168f3d2
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:3d8157b30dae 16:ea45d42caa71 0:e3b0c44298fc
+des-ecb {"mode":"ecb","name":"des-ecb","nid":29,"blockSize":8,"keyLength":8}
+ same true true
+ info {"keyLength":8} {"mode":"ecb","name":"des-ecb","nid":29,"blockSize":8,"keyLength":8}
+ info {"keyLength":9} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":0} {"mode":"ecb","name":"des-ecb","nid":29,"blockSize":8,"keyLength":8}
+ info {"ivLength":1} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":8,"ivLength":16} undefined
+ 0 8:e270e127720f - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:f2c81561f75c - true
+ 15 16:d33973583dfc - true
+ 16 24:6c56193c24eb - true
+ 16 nopad 16:6121dd0b1ebe true
+ 17 24:4ea81091fc53 - true
+ 47 48:271a56ef4b31 - true
+ 64 72:5dd5ae3dd75f - true
+ 64 nopad 64:30ac7bf001a2 true
+ streamed 72:b1159e35a87f 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short 24:69b8edb018a3
+ iv null 24:69b8edb018a3
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:6aab5629b5bb
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:602701e8e873 16:d829224787e1 8:e270e127720f
+des-ofb {"mode":"ofb","name":"des-ofb","nid":45,"blockSize":1,"ivLength":8,"keyLength":8}
+ same true true
+ info {"keyLength":8} {"mode":"ofb","name":"des-ofb","nid":45,"blockSize":1,"ivLength":8,"keyLength":8}
+ info {"keyLength":9} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":8} {"mode":"ofb","name":"des-ofb","nid":45,"blockSize":1,"ivLength":8,"keyLength":8}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":8,"ivLength":16} undefined
+ 0 0:e3b0c44298fc - true
+ 1 1:383e5d7d58ca - true
+ 15 15:c5a82e3976f5 - true
+ 16 16:6ae4f4cffa66 - true
+ 17 17:ac389b25f023 - true
+ 47 47:60a79fbc6dfd - true
+ 64 64:3de3e61a1d19 - true
+ streamed 64:72edeac25914 7+7+7+7+7+7+7+7+7+1+0
+ streamed decrypt true 5+5+5+5+5+5+5+5+5+3+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk 32:7962f6e52d2d
+ decrypt 5 5:6478e8a73a7c
+ decrypt junk nopad 32:7962f6e52d2d
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:e6a95cd4431d 16:de39be8132d1 0:e3b0c44298fc
+desx {"mode":"cbc","name":"desx-cbc","nid":80,"blockSize":8,"ivLength":8,"keyLength":24}
+ same true true
+ info {"keyLength":24} {"mode":"cbc","name":"desx-cbc","nid":80,"blockSize":8,"ivLength":8,"keyLength":24}
+ info {"keyLength":25} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":8} {"mode":"cbc","name":"desx-cbc","nid":80,"blockSize":8,"ivLength":8,"keyLength":24}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":24,"ivLength":16} undefined
+ 0 8:aa93a8e7d502 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:0bb1144e94dd - true
+ 15 16:f2e39a548b4f - true
+ 16 24:30db12714246 - true
+ 16 nopad 16:a4df86c91e0f true
+ 17 24:03d30c6687f7 - true
+ 47 48:096d3eea4547 - true
+ 64 72:1e6afaa7c622 - true
+ 64 nopad 64:8c88aebe8ac8 true
+ streamed 72:51917f2f2eaf 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:74be523667ca
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:779ee1b85261 16:ebca2880ddf7 8:ea96437e743d
+desx-cbc {"mode":"cbc","name":"desx-cbc","nid":80,"blockSize":8,"ivLength":8,"keyLength":24}
+ same true true
+ info {"keyLength":24} {"mode":"cbc","name":"desx-cbc","nid":80,"blockSize":8,"ivLength":8,"keyLength":24}
+ info {"keyLength":25} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":8} {"mode":"cbc","name":"desx-cbc","nid":80,"blockSize":8,"ivLength":8,"keyLength":24}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":24,"ivLength":16} undefined
+ 0 8:aa93a8e7d502 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:0bb1144e94dd - true
+ 15 16:f2e39a548b4f - true
+ 16 24:30db12714246 - true
+ 16 nopad 16:a4df86c91e0f true
+ 17 24:03d30c6687f7 - true
+ 47 48:096d3eea4547 - true
+ 64 72:1e6afaa7c622 - true
+ 64 nopad 64:8c88aebe8ac8 true
+ streamed 72:51917f2f2eaf 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:74be523667ca
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:779ee1b85261 16:ebca2880ddf7 8:ea96437e743d
+idea {"mode":"cbc","name":"idea-cbc","nid":34,"blockSize":8,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cbc","name":"idea-cbc","nid":34,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":8} {"mode":"cbc","name":"idea-cbc","nid":34,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 8:e47aa1c46c47 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:27c293e1eb44 - true
+ 15 16:df5ddb4bb942 - true
+ 16 24:449ee59c4ffb - true
+ 16 nopad 16:5944ea788c76 true
+ 17 24:345924c7fd61 - true
+ 47 48:d439e7b9e6e1 - true
+ 64 72:99db62225b53 - true
+ 64 nopad 64:0cde3be8e8bb true
+ streamed 72:902f43265aaa 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:5021d0aaa833
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:c9b822bf5966 16:9553fd066c9e 8:c66c253d93c4
+idea-cbc {"mode":"cbc","name":"idea-cbc","nid":34,"blockSize":8,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cbc","name":"idea-cbc","nid":34,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":8} {"mode":"cbc","name":"idea-cbc","nid":34,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 8:e47aa1c46c47 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:27c293e1eb44 - true
+ 15 16:df5ddb4bb942 - true
+ 16 24:449ee59c4ffb - true
+ 16 nopad 16:5944ea788c76 true
+ 17 24:345924c7fd61 - true
+ 47 48:d439e7b9e6e1 - true
+ 64 72:99db62225b53 - true
+ 64 nopad 64:0cde3be8e8bb true
+ streamed 72:902f43265aaa 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:5021d0aaa833
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:c9b822bf5966 16:9553fd066c9e 8:c66c253d93c4
+idea-cfb {"mode":"cfb","name":"idea-cfb","nid":35,"blockSize":1,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cfb","name":"idea-cfb","nid":35,"blockSize":1,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":8} {"mode":"cfb","name":"idea-cfb","nid":35,"blockSize":1,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 0:e3b0c44298fc - true
+ 1 1:27952171c7fc - true
+ 15 15:86f4ac55a393 - true
+ 16 16:54f8dfc46507 - true
+ 17 17:55120f591e63 - true
+ 47 47:1a3757f14ac4 - true
+ 64 64:95182b1f645a - true
+ streamed 64:ab8ae91eb811 7+7+7+7+7+7+7+7+7+1+0
+ streamed decrypt true 5+5+5+5+5+5+5+5+5+3+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk 32:5ab1b2f5b06e
+ decrypt 5 5:41f0fc58a325
+ decrypt junk nopad 32:5ab1b2f5b06e
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:f1dca4ff1860 16:66aa07c805a9 0:e3b0c44298fc
+idea-ecb {"mode":"ecb","name":"idea-ecb","nid":36,"blockSize":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"ecb","name":"idea-ecb","nid":36,"blockSize":8,"keyLength":16}
+ info {"keyLength":17} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":0} {"mode":"ecb","name":"idea-ecb","nid":36,"blockSize":8,"keyLength":16}
+ info {"ivLength":1} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 8:5081c2f17d9a - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:56a630677ae2 - true
+ 15 16:58621211e7bc - true
+ 16 24:586c8f58c782 - true
+ 16 nopad 16:44339b42e146 true
+ 17 24:5bb0237a7ce2 - true
+ 47 48:c88aa81e79a7 - true
+ 64 72:8ad92413f2e1 - true
+ 64 nopad 64:0f6ec6648ff6 true
+ streamed 72:ec990de087ec 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short 24:0408b212d42e
+ iv null 24:0408b212d42e
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:3b0a808f9f65
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:e9f0344020f5 16:c9c7e9944a97 8:5081c2f17d9a
+idea-ofb {"mode":"ofb","name":"idea-ofb","nid":46,"blockSize":1,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"ofb","name":"idea-ofb","nid":46,"blockSize":1,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":8} {"mode":"ofb","name":"idea-ofb","nid":46,"blockSize":1,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 0:e3b0c44298fc - true
+ 1 1:27952171c7fc - true
+ 15 15:91dfdc6ac4a4 - true
+ 16 16:79571185e14c - true
+ 17 17:c01fffd5906d - true
+ 47 47:8de2f5ab4b33 - true
+ 64 64:7ee963e9f3ae - true
+ streamed 64:6e41ec164adc 7+7+7+7+7+7+7+7+7+1+0
+ streamed decrypt true 5+5+5+5+5+5+5+5+5+3+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk 32:f9402dedb5bb
+ decrypt 5 5:41f0fc58a325
+ decrypt junk nopad 32:f9402dedb5bb
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:b08c6d0610a0 16:65c9bb5347b0 0:e3b0c44298fc
+rc2 {"mode":"cbc","name":"rc2-cbc","nid":37,"blockSize":8,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cbc","name":"rc2-cbc","nid":37,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"cbc","name":"rc2-cbc","nid":37,"blockSize":8,"ivLength":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"cbc","name":"rc2-cbc","nid":37,"blockSize":8,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"cbc","name":"rc2-cbc","nid":37,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 8:2d9113dd6ec2 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:c9398669f07f - true
+ 15 16:d2e1e5a8d225 - true
+ 16 24:978846bf084d - true
+ 16 nopad 16:2385b5b8606a true
+ 17 24:d6f9781f21a2 - true
+ 47 48:8a144a0e65e9 - true
+ 64 72:09232d5fedd8 - true
+ 64 nopad 64:c89c4a73f4b3 true
+ streamed 72:2267aa05c5d6 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short 24:8a0aa4d72a40
+ key long 24:fe8d5c290008
+ key empty 24:dffe251a3f33
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:86c946007ae2
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:edc21ff52a3b 16:cd64022b52ee 8:f217e1bbe4dd
+rc2-128 {"mode":"cbc","name":"rc2-cbc","nid":37,"blockSize":8,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cbc","name":"rc2-cbc","nid":37,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"cbc","name":"rc2-cbc","nid":37,"blockSize":8,"ivLength":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"cbc","name":"rc2-cbc","nid":37,"blockSize":8,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"cbc","name":"rc2-cbc","nid":37,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 8:2d9113dd6ec2 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:c9398669f07f - true
+ 15 16:d2e1e5a8d225 - true
+ 16 24:978846bf084d - true
+ 16 nopad 16:2385b5b8606a true
+ 17 24:d6f9781f21a2 - true
+ 47 48:8a144a0e65e9 - true
+ 64 72:09232d5fedd8 - true
+ 64 nopad 64:c89c4a73f4b3 true
+ streamed 72:2267aa05c5d6 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short 24:8a0aa4d72a40
+ key long 24:fe8d5c290008
+ key empty 24:dffe251a3f33
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:86c946007ae2
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:edc21ff52a3b 16:cd64022b52ee 8:f217e1bbe4dd
+rc2-40 {"mode":"cbc","name":"rc2-40-cbc","nid":98,"blockSize":8,"ivLength":8,"keyLength":5}
+ same true true
+ info {"keyLength":5} {"mode":"cbc","name":"rc2-40-cbc","nid":98,"blockSize":8,"ivLength":8,"keyLength":5}
+ info {"keyLength":6} {"mode":"cbc","name":"rc2-40-cbc","nid":98,"blockSize":8,"ivLength":8,"keyLength":6}
+ info {"keyLength":1} {"mode":"cbc","name":"rc2-40-cbc","nid":98,"blockSize":8,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"cbc","name":"rc2-40-cbc","nid":98,"blockSize":8,"ivLength":8,"keyLength":5}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":5,"ivLength":16} undefined
+ 0 8:660be8b43cb6 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:e2fdf4e61cbd - true
+ 15 16:a77f153b5c76 - true
+ 16 24:5ee4dd39f020 - true
+ 16 nopad 16:0bf8081ca7ef true
+ 17 24:fe6568995393 - true
+ 47 48:bd59efdabeaa - true
+ 64 72:7d1292a8b373 - true
+ 64 nopad 64:64157bc502bd true
+ streamed 72:6deabdd3e871 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short 24:96cefd77f468
+ key long 24:59d8dd3808fd
+ key empty 24:1de3c894264d
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:ced3bdd38a18
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:b5aa7cb98c7c 16:fd32e6f8f542 8:9f33356c5284
+rc2-40-cbc {"mode":"cbc","name":"rc2-40-cbc","nid":98,"blockSize":8,"ivLength":8,"keyLength":5}
+ same true true
+ info {"keyLength":5} {"mode":"cbc","name":"rc2-40-cbc","nid":98,"blockSize":8,"ivLength":8,"keyLength":5}
+ info {"keyLength":6} {"mode":"cbc","name":"rc2-40-cbc","nid":98,"blockSize":8,"ivLength":8,"keyLength":6}
+ info {"keyLength":1} {"mode":"cbc","name":"rc2-40-cbc","nid":98,"blockSize":8,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"cbc","name":"rc2-40-cbc","nid":98,"blockSize":8,"ivLength":8,"keyLength":5}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":5,"ivLength":16} undefined
+ 0 8:660be8b43cb6 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:e2fdf4e61cbd - true
+ 15 16:a77f153b5c76 - true
+ 16 24:5ee4dd39f020 - true
+ 16 nopad 16:0bf8081ca7ef true
+ 17 24:fe6568995393 - true
+ 47 48:bd59efdabeaa - true
+ 64 72:7d1292a8b373 - true
+ 64 nopad 64:64157bc502bd true
+ streamed 72:6deabdd3e871 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short 24:96cefd77f468
+ key long 24:59d8dd3808fd
+ key empty 24:1de3c894264d
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:ced3bdd38a18
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:b5aa7cb98c7c 16:fd32e6f8f542 8:9f33356c5284
+rc2-64 {"mode":"cbc","name":"rc2-64-cbc","nid":166,"blockSize":8,"ivLength":8,"keyLength":8}
+ same true true
+ info {"keyLength":8} {"mode":"cbc","name":"rc2-64-cbc","nid":166,"blockSize":8,"ivLength":8,"keyLength":8}
+ info {"keyLength":9} {"mode":"cbc","name":"rc2-64-cbc","nid":166,"blockSize":8,"ivLength":8,"keyLength":9}
+ info {"keyLength":1} {"mode":"cbc","name":"rc2-64-cbc","nid":166,"blockSize":8,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"cbc","name":"rc2-64-cbc","nid":166,"blockSize":8,"ivLength":8,"keyLength":8}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":8,"ivLength":16} undefined
+ 0 8:c4ae596dad11 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:9bf0cf0be461 - true
+ 15 16:f0a266d52ae2 - true
+ 16 24:ed1b29fd7b61 - true
+ 16 nopad 16:b676d3b5a90d true
+ 17 24:c1bf17914d4e - true
+ 47 48:0c3232eb33bd - true
+ 64 72:8a9b690fba3e - true
+ 64 nopad 64:2d4055be40ba true
+ streamed 72:5abe0999021d 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short 24:dc1808578dd8
+ key long 24:751d1aa0f6d6
+ key empty 24:aad60f84c6fe
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:97e68563d551
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:c6a429856293 16:9b0e74bdf1d8 8:66f4a95bbd3c
+rc2-64-cbc {"mode":"cbc","name":"rc2-64-cbc","nid":166,"blockSize":8,"ivLength":8,"keyLength":8}
+ same true true
+ info {"keyLength":8} {"mode":"cbc","name":"rc2-64-cbc","nid":166,"blockSize":8,"ivLength":8,"keyLength":8}
+ info {"keyLength":9} {"mode":"cbc","name":"rc2-64-cbc","nid":166,"blockSize":8,"ivLength":8,"keyLength":9}
+ info {"keyLength":1} {"mode":"cbc","name":"rc2-64-cbc","nid":166,"blockSize":8,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"cbc","name":"rc2-64-cbc","nid":166,"blockSize":8,"ivLength":8,"keyLength":8}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":8,"ivLength":16} undefined
+ 0 8:c4ae596dad11 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:9bf0cf0be461 - true
+ 15 16:f0a266d52ae2 - true
+ 16 24:ed1b29fd7b61 - true
+ 16 nopad 16:b676d3b5a90d true
+ 17 24:c1bf17914d4e - true
+ 47 48:0c3232eb33bd - true
+ 64 72:8a9b690fba3e - true
+ 64 nopad 64:2d4055be40ba true
+ streamed 72:5abe0999021d 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short 24:dc1808578dd8
+ key long 24:751d1aa0f6d6
+ key empty 24:aad60f84c6fe
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:97e68563d551
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:c6a429856293 16:9b0e74bdf1d8 8:66f4a95bbd3c
+rc2-cbc {"mode":"cbc","name":"rc2-cbc","nid":37,"blockSize":8,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cbc","name":"rc2-cbc","nid":37,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"cbc","name":"rc2-cbc","nid":37,"blockSize":8,"ivLength":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"cbc","name":"rc2-cbc","nid":37,"blockSize":8,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"cbc","name":"rc2-cbc","nid":37,"blockSize":8,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 8:2d9113dd6ec2 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:c9398669f07f - true
+ 15 16:d2e1e5a8d225 - true
+ 16 24:978846bf084d - true
+ 16 nopad 16:2385b5b8606a true
+ 17 24:d6f9781f21a2 - true
+ 47 48:8a144a0e65e9 - true
+ 64 72:09232d5fedd8 - true
+ 64 nopad 64:c89c4a73f4b3 true
+ streamed 72:2267aa05c5d6 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short 24:8a0aa4d72a40
+ key long 24:fe8d5c290008
+ key empty 24:dffe251a3f33
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:86c946007ae2
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:edc21ff52a3b 16:cd64022b52ee 8:f217e1bbe4dd
+rc2-cfb {"mode":"cfb","name":"rc2-cfb","nid":39,"blockSize":1,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cfb","name":"rc2-cfb","nid":39,"blockSize":1,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"cfb","name":"rc2-cfb","nid":39,"blockSize":1,"ivLength":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"cfb","name":"rc2-cfb","nid":39,"blockSize":1,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"cfb","name":"rc2-cfb","nid":39,"blockSize":1,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 0:e3b0c44298fc - true
+ 1 1:075198bfe617 - true
+ 15 15:70c75ee113c0 - true
+ 16 16:43dd80ebd40d - true
+ 17 17:e9954a5a67af - true
+ 47 47:ed78c29676fd - true
+ 64 64:8ec25e2c605c - true
+ streamed 64:82726140c61b 7+7+7+7+7+7+7+7+7+1+0
+ streamed decrypt true 5+5+5+5+5+5+5+5+5+3+0
+ key short 16:5ac1c2e51edc
+ key long 16:4a7ed56795e8
+ key empty 16:d2a3097089e2
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk 32:93cd2fc718a3
+ decrypt 5 5:b15a9077f060
+ decrypt junk nopad 32:93cd2fc718a3
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:cde1842e0f01 16:99b05ddbce81 0:e3b0c44298fc
+rc2-ecb {"mode":"ecb","name":"rc2-ecb","nid":38,"blockSize":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"ecb","name":"rc2-ecb","nid":38,"blockSize":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"ecb","name":"rc2-ecb","nid":38,"blockSize":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"ecb","name":"rc2-ecb","nid":38,"blockSize":8,"keyLength":1}
+ info {"ivLength":0} {"mode":"ecb","name":"rc2-ecb","nid":38,"blockSize":8,"keyLength":16}
+ info {"ivLength":1} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 8:91050554eba1 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 8:10757b52f023 - true
+ 15 16:712b9bc6298b - true
+ 16 24:4f40e6442ecc - true
+ 16 nopad 16:ed4fd8c2795e true
+ 17 24:9454342bba3f - true
+ 47 48:b764a2ae54b8 - true
+ 64 72:aac09fd9dab0 - true
+ 64 nopad 64:7ee8091362a1 true
+ streamed 72:3db4d0126986 0+8+8+8+8+8+8+8+0+8+8
+ streamed decrypt true 0+8+0+8+8+0+8+0+8+8+0+0+0
+ key short 24:96b1dfb07b27
+ key long 24:51f0643b1984
+ key empty 24:a56dcb8e1cd4
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short 24:2dff3bfa6653
+ iv null 24:2dff3bfa6653
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:789dfd298952
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:bc0c5bd93e8a 16:a7a986d31dfe 8:91050554eba1
+rc2-ofb {"mode":"ofb","name":"rc2-ofb","nid":40,"blockSize":1,"ivLength":8,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"ofb","name":"rc2-ofb","nid":40,"blockSize":1,"ivLength":8,"keyLength":16}
+ info {"keyLength":17} {"mode":"ofb","name":"rc2-ofb","nid":40,"blockSize":1,"ivLength":8,"keyLength":17}
+ info {"keyLength":1} {"mode":"ofb","name":"rc2-ofb","nid":40,"blockSize":1,"ivLength":8,"keyLength":1}
+ info {"ivLength":8} {"mode":"ofb","name":"rc2-ofb","nid":40,"blockSize":1,"ivLength":8,"keyLength":16}
+ info {"ivLength":9} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 0:e3b0c44298fc - true
+ 1 1:075198bfe617 - true
+ 15 15:03abb28b626a - true
+ 16 16:9363184eb4c8 - true
+ 17 17:78e3e93f4686 - true
+ 47 47:85e5d72f4468 - true
+ 64 64:bbdd83e8f2ee - true
+ streamed 64:9271a9ee0f73 7+7+7+7+7+7+7+7+7+1+0
+ streamed decrypt true 5+5+5+5+5+5+5+5+5+3+0
+ key short 16:da731537936b
+ key long 16:56d388f152fa
+ key empty 16:1587ee40cf8c
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk 32:79800d1e1adb
+ decrypt 5 5:b15a9077f060
+ decrypt junk nopad 32:79800d1e1adb
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:8e243890387e 16:d0d08a9a82b8 0:e3b0c44298fc
+rc4 {"mode":"stream","name":"rc4","nid":5,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"stream","name":"rc4","nid":5,"keyLength":16}
+ info {"keyLength":17} {"mode":"stream","name":"rc4","nid":5,"keyLength":17}
+ info {"keyLength":1} {"mode":"stream","name":"rc4","nid":5,"keyLength":1}
+ info {"ivLength":0} {"mode":"stream","name":"rc4","nid":5,"keyLength":16}
+ info {"ivLength":1} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 0:e3b0c44298fc - true
+ 1 1:f4f97c88c409 - true
+ 15 15:8abf08ae6c61 - true
+ 16 16:f31d88a01b08 - true
+ 17 17:87c58537e138 - true
+ 47 47:ea49aa4376b9 - true
+ 64 64:eb23ea74c8e6 - true
+ streamed 64:59a9548b3985 7+7+7+7+7+7+7+7+7+1+0
+ streamed decrypt true 5+5+5+5+5+5+5+5+5+3+0
+ key short 16:85e43a34c8d6
+ key long 16:4c3fb8d73bd2
+ key empty 16
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short 16:47358badf311
+ iv null 16:47358badf311
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk 32:d67f8e3a99d2
+ decrypt 5 5:046812884325
+ decrypt junk nopad 32:d67f8e3a99d2
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:70bce57bda3d 16:792846ab77ec 0:e3b0c44298fc
+rc4-40 {"mode":"stream","name":"rc4-40","nid":97,"keyLength":5}
+ same true true
+ info {"keyLength":5} {"mode":"stream","name":"rc4-40","nid":97,"keyLength":5}
+ info {"keyLength":6} {"mode":"stream","name":"rc4-40","nid":97,"keyLength":6}
+ info {"keyLength":1} {"mode":"stream","name":"rc4-40","nid":97,"keyLength":1}
+ info {"ivLength":0} {"mode":"stream","name":"rc4-40","nid":97,"keyLength":5}
+ info {"ivLength":1} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":5,"ivLength":16} undefined
+ 0 0:e3b0c44298fc - true
+ 1 1:9a7b7b3a5d50 - true
+ 15 15:bc05339285ee - true
+ 16 16:c086677898e8 - true
+ 17 17:f10b0ec85376 - true
+ 47 47:5b712ee3d6c7 - true
+ 64 64:3d85ddf38e9f - true
+ streamed 64:d4847d24189e 7+7+7+7+7+7+7+7+7+1+0
+ streamed decrypt true 5+5+5+5+5+5+5+5+5+3+0
+ key short 16:d2829cf1efc6
+ key long 16:bcaf4885bf15
+ key empty 16
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short 16:a0140b3f3ace
+ iv null 16:a0140b3f3ace
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk 32:684ee98b1391
+ decrypt 5 5:4766d361fd4d
+ decrypt junk nopad 32:684ee98b1391
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:f5c5a4efee05 16:7fc4615ebdb2 0:e3b0c44298fc
+rc4-hmac-md5 {"mode":"stream","name":"rc4-hmac-md5","nid":915,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"stream","name":"rc4-hmac-md5","nid":915,"keyLength":16}
+ info {"keyLength":17} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":0} {"mode":"stream","name":"rc4-hmac-md5","nid":915,"keyLength":16}
+ info {"ivLength":1} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 0:e3b0c44298fc - true
+ 1 1:f4f97c88c409 - true
+ 15 15:8abf08ae6c61 - true
+ 16 16:f31d88a01b08 - true
+ 17 17:87c58537e138 - true
+ 47 47:ea49aa4376b9 - true
+ 64 64:eb23ea74c8e6 - true
+ streamed 64:59a9548b3985 7+7+7+7+7+7+7+7+7+1+0
+ streamed decrypt true 5+5+5+5+5+5+5+5+5+3+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short 16:47358badf311
+ iv null 16:47358badf311
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk 32:d67f8e3a99d2
+ decrypt 5 5:046812884325
+ decrypt junk nopad 32:d67f8e3a99d2
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error ERR_OSSL_INVALID_KEY_LENGTH error:1C800069:Provider routines::invalid key length
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:70bce57bda3d 16:792846ab77ec 0:e3b0c44298fc
+seed {"mode":"cbc","name":"seed-cbc","nid":777,"blockSize":16,"ivLength":16,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cbc","name":"seed-cbc","nid":777,"blockSize":16,"ivLength":16,"keyLength":16}
+ info {"keyLength":17} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":16} {"mode":"cbc","name":"seed-cbc","nid":777,"blockSize":16,"ivLength":16,"keyLength":16}
+ info {"ivLength":17} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} {"mode":"cbc","name":"seed-cbc","nid":777,"blockSize":16,"ivLength":16,"keyLength":16}
+ 0 16:5a1edb0455b8 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 16:6bba14be8b7b - true
+ 15 16:b69748c959f5 - true
+ 16 32:86e920bedf67 - true
+ 16 nopad 16:a8596665086e true
+ 17 32:1efda44654e4 - true
+ 47 48:b90ba71ae8df - true
+ 64 80:3f2ba1cfe7ab - true
+ 64 nopad 64:a0150b6e2185 true
+ streamed 80:b794886a4f5f 0+0+16+0+16+0+16+0+0+16+16
+ streamed decrypt true 0+0+0+16+0+0+16+0+0+16+0+0+0+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 32:3804d9618afa
+ decrypt junk throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:24702dcfa299
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:a64b077da738 16:530ed4436d48 16:ea12b99f4f5a
+seed-cbc {"mode":"cbc","name":"seed-cbc","nid":777,"blockSize":16,"ivLength":16,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cbc","name":"seed-cbc","nid":777,"blockSize":16,"ivLength":16,"keyLength":16}
+ info {"keyLength":17} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":16} {"mode":"cbc","name":"seed-cbc","nid":777,"blockSize":16,"ivLength":16,"keyLength":16}
+ info {"ivLength":17} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} {"mode":"cbc","name":"seed-cbc","nid":777,"blockSize":16,"ivLength":16,"keyLength":16}
+ 0 16:5a1edb0455b8 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 16:6bba14be8b7b - true
+ 15 16:b69748c959f5 - true
+ 16 32:86e920bedf67 - true
+ 16 nopad 16:a8596665086e true
+ 17 32:1efda44654e4 - true
+ 47 48:b90ba71ae8df - true
+ 64 80:3f2ba1cfe7ab - true
+ 64 nopad 64:a0150b6e2185 true
+ streamed 80:b794886a4f5f 0+0+16+0+16+0+16+0+0+16+16
+ streamed decrypt true 0+0+0+16+0+0+16+0+0+16+0+0+0+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 32:3804d9618afa
+ decrypt junk throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:24702dcfa299
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:a64b077da738 16:530ed4436d48 16:ea12b99f4f5a
+seed-cfb {"mode":"cfb","name":"seed-cfb","nid":779,"blockSize":1,"ivLength":16,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"cfb","name":"seed-cfb","nid":779,"blockSize":1,"ivLength":16,"keyLength":16}
+ info {"keyLength":17} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":16} {"mode":"cfb","name":"seed-cfb","nid":779,"blockSize":1,"ivLength":16,"keyLength":16}
+ info {"ivLength":17} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} {"mode":"cfb","name":"seed-cfb","nid":779,"blockSize":1,"ivLength":16,"keyLength":16}
+ 0 0:e3b0c44298fc - true
+ 1 1:084fed08b978 - true
+ 15 15:7bef7961abf5 - true
+ 16 16:8ec7bd95bf20 - true
+ 17 17:68a1eba5ae30 - true
+ 47 47:e192bbaffdf2 - true
+ 64 64:232f81406049 - true
+ streamed 64:ae6cabfcd372 7+7+7+7+7+7+7+7+7+1+0
+ streamed decrypt true 5+5+5+5+5+5+5+5+5+3+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 16:42235d76378d
+ decrypt junk 32:4ea4b16bbbd4
+ decrypt 5 5:4c30aca88cf9
+ decrypt junk nopad 32:4ea4b16bbbd4
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:56ed535256bc 16:43d362211c2d 0:e3b0c44298fc
+seed-ecb {"mode":"ecb","name":"seed-ecb","nid":776,"blockSize":16,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"ecb","name":"seed-ecb","nid":776,"blockSize":16,"keyLength":16}
+ info {"keyLength":17} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":0} {"mode":"ecb","name":"seed-ecb","nid":776,"blockSize":16,"keyLength":16}
+ info {"ivLength":1} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} undefined
+ 0 16:daf81bc4f5b2 - true
+ 0 nopad 0:e3b0c44298fc true
+ 1 16:79d21827e587 - true
+ 15 16:23baeb99c82a - true
+ 16 32:134739b3c85a - true
+ 16 nopad 16:d814a152bde3 true
+ 17 32:7ac648537ec2 - true
+ 47 48:129355897d1b - true
+ 64 80:908a1cc58bd2 - true
+ 64 nopad 64:19acb142062a true
+ streamed 80:5bdf1424341e 0+0+16+0+16+0+16+0+0+16+16
+ streamed decrypt true 0+0+0+16+0+0+16+0+0+16+0+0+0+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short 32:3154db7cfff2
+ iv null 32:3154db7cfff2
+ iv 16 throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ decrypt junk throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ decrypt 5 throws Error ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH error:1C80006B:Provider routines::wrong final block length
+ decrypt junk nopad 32:9a3c11e49de4
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error undefined Trying to add data in unsupported state
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:6e29c0dd3dfd 16:dcf2eb603820 16:daf81bc4f5b2
+seed-ofb {"mode":"ofb","name":"seed-ofb","nid":778,"blockSize":1,"ivLength":16,"keyLength":16}
+ same true true
+ info {"keyLength":16} {"mode":"ofb","name":"seed-ofb","nid":778,"blockSize":1,"ivLength":16,"keyLength":16}
+ info {"keyLength":17} undefined
+ info {"keyLength":1} undefined
+ info {"ivLength":16} {"mode":"ofb","name":"seed-ofb","nid":778,"blockSize":1,"ivLength":16,"keyLength":16}
+ info {"ivLength":17} undefined
+ info {"ivLength":1} undefined
+ info {"keyLength":16,"ivLength":16} {"mode":"ofb","name":"seed-ofb","nid":778,"blockSize":1,"ivLength":16,"keyLength":16}
+ 0 0:e3b0c44298fc - true
+ 1 1:084fed08b978 - true
+ 15 15:7bef7961abf5 - true
+ 16 16:8ec7bd95bf20 - true
+ 17 17:b2168104ff83 - true
+ 47 47:ea0301b91903 - true
+ 64 64:2d6873f63b79 - true
+ streamed 64:f851e9378d00 7+7+7+7+7+7+7+7+7+1+0
+ streamed decrypt true 5+5+5+5+5+5+5+5+5+3+0
+ key short throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ key empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ iv long throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv short throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv null throws TypeError ERR_CRYPTO_INVALID_IV Invalid initialization vector
+ iv 16 16:42235d76378d
+ decrypt junk 32:d8fbb6eae6c5
+ decrypt 5 5:4c30aca88cf9
+ decrypt junk nopad 32:d8fbb6eae6c5
+ final twice throws Error ERR_CRYPTO_INVALID_STATE Invalid state
+ update after final throws Error ERR_OSSL_EVP_INVALID_KEY_LENGTH error:03000082:digital envelope routines::invalid key length
+ padding after final throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAutoPadding
+ setAAD throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation setAAD
+ getAuthTag throws Error ERR_CRYPTO_INVALID_STATE Invalid state for operation getAuthTag
+ two updates 16:56ed535256bc 16:863aa666be77 0:e3b0c44298fc
+name "SEED-OFB128" {"mode":"ofb","name":"seed-ofb","nid":778,"blockSize":1,"ivLength":16,"keyLength":16}
+name "1.2.410.200004.1.6" {"mode":"ofb","name":"seed-ofb","nid":778,"blockSize":1,"ivLength":16,"keyLength":16}
+name "IDEA-CFB64" {"mode":"cfb","name":"idea-cfb","nid":35,"blockSize":1,"ivLength":8,"keyLength":16}
+name "BLOWFISH" {"mode":"cbc","name":"bf-cbc","nid":91,"blockSize":8,"ivLength":8,"keyLength":16}
+name "1.3.6.1.4.1.3029.1.2" {"mode":"cbc","name":"bf-cbc","nid":91,"blockSize":8,"ivLength":8,"keyLength":16}
+name "RC2-128" {"mode":"cbc","name":"rc2-cbc","nid":37,"blockSize":8,"ivLength":8,"keyLength":16}
+name "1.2.840.113549.3.4" {"mode":"stream","name":"rc4","nid":5,"keyLength":16}
+name "CAST-CBC" {"mode":"cbc","name":"cast5-cbc","nid":108,"blockSize":8,"ivLength":8,"keyLength":16}
+name "DESX" {"mode":"cbc","name":"desx-cbc","nid":80,"blockSize":8,"ivLength":8,"keyLength":24}
+name "1.3.14.3.2.9" {"mode":"cfb","name":"des-cfb","nid":30,"blockSize":1,"ivLength":8,"keyLength":8}
+name "rc5-cbc" undefined
+keylen rc2-cbc 5 1d2caa877d785447ac53e09b7fa7037272b34f87b3c90abb45083d5976dc2456
+keylen rc2-40-cbc 16 555d1bd4393c309dc4ea2fcc354bb06a89b09ccd7992a8633603d2b3db9d4ebd
+keylen rc2-64-cbc 3 d322b0acc193fd4813f758fb7bbd03b5fea8c1627375b284c56acc2dfbd81512
+keylen bf-cbc 60 d409217a8ef5625eabede56a2615fe0767d73e45b61bd1cdb8af2361eb901a25
+keylen cast5-cbc 7 a35314179ef641f957b6dacde55405edb6a86c474208cf274ff2fa331786b20b
+keylen rc4 3 632bdfd0592532629ba094b823dfebd19a6880d26082786c
+keylen rc4-40 16 bb06a266fe0d5a2c5e32a3f7cf2a80005eb37d046957c9cb
+keylen rc4-hmac-md5 9 throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+keylen bf-ecb 0 8d1db191986b134198a03506c890522223086dcaac71ba0cb0d4acb28aa5ebe3
+keylen rc2-ecb 0 29574b73c532ff443d77468ad6e16dbc9ff594d19d34745acc63b4051be8fc45

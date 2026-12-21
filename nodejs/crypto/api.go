@@ -136,7 +136,7 @@ var osslLibCodes = map[ossl.Lib]string{
 	ossl.LibBN: "OSSL_BN_", ossl.LibRSA: "OSSL_RSA_", ossl.LibDH: "OSSL_DH_", ossl.LibEVP: "OSSL_EVP_",
 	ossl.LibDSA: "OSSL_DSA_", ossl.LibPEM: "OSSL_PEM_", ossl.LibX509: "OSSL_X509_",
 	ossl.LibASN1: "OSSL_ASN1_", ossl.LibCrypto: "OSSL_CRYPTO_", ossl.LibEC: "OSSL_EC_", ossl.LibSSL: "SSL_",
-	ossl.LibPKCS12: "OSSL_PKCS12_",
+	ossl.LibPKCS12: "OSSL_PKCS12_", ossl.LibOBJ: "OSSL_OBJ_",
 }
 
 // errQueue is OpenSSL's error queue of a runtime's thread: errors an operation raised and left there
@@ -152,6 +152,7 @@ func errorQueue(r *js.Runtime) *errQueue {
 	q, _ := r.Data(errQueueKey{}).(*errQueue)
 	if q == nil {
 		q = &errQueue{}
+		q.Legacy = legacyProvider(r)
 		r.SetData(errQueueKey{}, q)
 	}
 	return q
@@ -188,11 +189,11 @@ func (q *errQueue) take(more ...string) []string {
 	return append(all, more...)
 }
 
-// guardedCipherNames is cipherNames as the binding's getCiphers lists them, by Cipher::ForEach,
-// under ClearErrorOnReturn.
+// guardedCipherNames is the cipher names the binding's getCiphers lists, by Cipher::ForEach, under
+// ClearErrorOnReturn.
 func guardedCipherNames(r *js.Runtime) []string {
 	ClearErrors(r)
-	return cipherNames()
+	return ossl.CipherNames(legacyProvider(r))
 }
 
 // opensslErrorOf is the Error node makes of q, OpenSSL's error queue first to last (at least one

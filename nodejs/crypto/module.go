@@ -1,8 +1,9 @@
 // Package crypto is Node.js's "crypto" core module, on Go's crypto libraries (the standard library,
-// and golang.org/x/crypto for scrypt and ChaCha20-Poly1305): hashes, HMAC, random bytes and numbers,
-// PBKDF2, scrypt and HKDF, timingSafeEqual, AES and ChaCha20-Poly1305 ciphers, key objects, key pair
-// generation, signatures and RSA encryption, and the Web Crypto API (webcrypto*.go), which
-// globalThis.crypto is (Enable).
+// and golang.org/x/crypto for scrypt and ChaCha20-Poly1305) and internal/ossl, OpenSSL 3.0's
+// behavior over them: hashes, HMAC, random bytes and numbers, PBKDF2, scrypt and HKDF,
+// timingSafeEqual, the ciphers of OpenSSL's default and legacy providers (cipherbase.go), key
+// objects, key pair generation, signatures and RSA encryption, and the Web Crypto API
+// (webcrypto*.go), which globalThis.crypto is (Enable).
 //
 // The layering is node's own: the API (api*.go: node's lib/crypto.js and lib/internal/crypto/*.js,
 // argument validation and defaults, encodings, the Hash / Hmac / Cipheriv / KeyObject / Sign
@@ -18,6 +19,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/rsa"
 	"crypto/subtle"
+	"encoding/pem"
 	"errors"
 	"io"
 	"math/big"
@@ -227,6 +229,43 @@ func (b *binding) throw(err error) error {
 	}
 	return nerrors.Throw(b.errorFrom(left, err))
 }
+
+// exportEncrypted is WritePrivateKey of k as format and typ, encrypted with c under pass. It runs
+// under MarkPopErrorOnReturn: a failure throws the oldest error queued, with the errors queued
+// before the call, and its own errors go.
+func (b *binding) exportEncrypted(k *keyData, format, typ string, c *ossl.Cipher, pass []byte) ([]byte, error) {
+	der, err := exportKey(k, "der", typ)
+	if err != nil {
+		return nil, b.throw(err)
+	}
+	q := &b.q.Queue
+	q.SetMark()
+	var out []byte
+	var ok bool
+	if typ == "pkcs8" {
+		out, ok = ossl.EncryptPKCS8(q, b.rnd, c, pass, der)
+		if ok && format == "pem" {
+			out = pem.EncodeToMemory(&pem.Block{Type: "ENCRYPTED PRIVATE KEY", Bytes: out})
+		}
+	} else {
+		out, ok = ossl.EncryptPEM(q, b.rnd, pemTypes[typ], c, pass, der)
+	}
+	first, queued := q.Peek()
+	q.PopToMark()
+	switch {
+	case ok:
+		return out, nil
+	case !queued:
+		return nil, nerrors.Throw(b.r.NewError("Error", "Failed to encode private key"))
+	}
+	if left := b.q.take(); len(left) > 0 {
+		return nil, nerrors.Throw(cryptoError(b.r, left, true))
+	}
+	return nil, nerrors.Throw(cryptoError(b.r, []string{first.String()}, false))
+}
+
+// pemTypes are the PEM types of the private key encodings PEM_ASN1_write_bio writes.
+var pemTypes = map[string]string{"pkcs1": "RSA PRIVATE KEY", "sec1": "EC PRIVATE KEY"}
 
 // parsedKey is the key KeyObjectData's GetPrivateKeyFromJs (wantPrivate) or
 // GetPublicOrPrivateKeyFromJs parses from data with the passphrase pass (nil for none), the public
@@ -532,118 +571,6 @@ func (b *binding) install() error {
 		return vm.ToValue(len(x) == len(y) && subtle.ConstantTimeCompare(x, y) == 1)
 	})
 
-	// ── ciphers ──
-	b.fn("cipherNew", func(a *args) (js.Value, error) {
-		// (name, key, iv|null, decrypt, authTagLength) → a handle, or the reason it failed
-		ivArg := a.Argument(2)
-		tagLen := -1
-		if v := a.Argument(4); !v.IsUndefined() {
-			n, err := v.ToInteger()
-			if err != nil {
-				return js.Value{}, err
-			}
-			if n >= 0 {
-				tagLen = int(n)
-			}
-		}
-		key, iv := a.bytes(1), a.bytes(2)
-		if a.err != nil {
-			return js.Value{}, a.err
-		}
-		s, why := newCipherState(a.Argument(0).String(), key, iv, !ivArg.IsNull(), a.Argument(3).ToBoolean(), tagLen)
-		if s == nil {
-			return vm.ToValue(why)
-		}
-		return b.newHandle(s)
-	})
-	b.fn("cipherUpdate", func(a *args) (js.Value, error) {
-		s := handleOf[*cipherState](a, 0)
-		if a.err != nil {
-			return js.Value{}, a.err
-		}
-		if s.done {
-			return js.Value{}, nil
-		}
-		data := a.bytes(1)
-		if a.err != nil {
-			return js.Value{}, a.err
-		}
-		return b.buf(s.update(data))
-	})
-	b.fn("cipherFinal", func(a *args) (js.Value, error) {
-		s := handleOf[*cipherState](a, 0)
-		if a.err != nil {
-			return js.Value{}, a.err
-		}
-		out, why := s.final()
-		if why != "" {
-			return vm.ToValue(why)
-		}
-		return b.buf(out)
-	})
-	b.fn("cipherSetAutoPadding", func(a *args) (js.Value, error) {
-		s := handleOf[*cipherState](a, 0)
-		if a.err != nil {
-			return js.Value{}, a.err
-		}
-		return vm.ToValue(s.setAutoPadding(a.Argument(1).ToBoolean()))
-	})
-	b.fn("cipherSetAAD", func(a *args) (js.Value, error) {
-		s, aad := handleOf[*cipherState](a, 0), a.bytes(1)
-		if a.err != nil {
-			return js.Value{}, a.err
-		}
-		return vm.ToValue(s.setAAD(aad))
-	})
-	b.fn("cipherGetAuthTag", func(a *args) (js.Value, error) {
-		s := handleOf[*cipherState](a, 0)
-		if a.err != nil {
-			return js.Value{}, a.err
-		}
-		tag := s.getAuthTag()
-		if tag == nil {
-			return js.Value{}, nil
-		}
-		return b.buf(tag)
-	})
-	b.fn("cipherSetAuthTag", func(a *args) (js.Value, error) {
-		tag := a.bytes(1)
-		s := handleOf[*cipherState](a, 0)
-		if a.err != nil {
-			return js.Value{}, a.err
-		}
-		ok, badLen := s.setAuthTag(tag)
-		if badLen {
-			return vm.ToValue(-1)
-		}
-		return vm.ToValue(ok)
-	})
-	b.fn("cipherNames", func(*args) (js.Value, error) { return vm.ToValue(cipherNames()) })
-	b.fn("cipherInfo", func(a *args) (js.Value, error) {
-		spec, ok := cipherSpecs[lower(a.Argument(0).String())]
-		if !ok {
-			return js.Value{}, nil
-		}
-		modes := map[cipherMode]string{modeCBC: "cbc", modeECB: "ecb", modeCTR: "ctr", modeCFB: "cfb", modeOFB: "ofb", modeGCM: "gcm", modeChaCha: "stream"}
-		info, err := vm.NewObject()
-		if err != nil {
-			return js.Value{}, err
-		}
-		props := []prop{{"mode", modes[spec.mode]}, {"name", spec.name}, {"nid", spec.nid}}
-		switch spec.mode {
-		case modeCBC, modeECB:
-			props = append(props, prop{"blockSize", 16})
-		case modeChaCha: // OpenSSL reports none for a stream cipher
-		default:
-			props = append(props, prop{"blockSize", 1})
-		}
-		if spec.ivLen > 0 {
-			props = append(props, prop{"ivLength", spec.ivLen})
-		}
-		props = append(props, prop{"keyLength", spec.keyLen})
-		return info, setProps(info, props)
-	})
-
 	// ── keys ──
 	b.fn("keySecret", func(a *args) (js.Value, error) {
 		secret := a.bytes(0)
@@ -752,13 +679,31 @@ func (b *binding) install() error {
 		return b.buf(append([]byte(nil), k.secret...))
 	})
 	b.fn("keyExport", func(a *args) (js.Value, error) {
-		// (handle, format pem|der, type) → a PEM string or a DER Buffer
-		format := a.Argument(1).String()
+		// (handle, format pem|der, type[, cipher, passphrase]) → a PEM string or a DER Buffer
+		format, typ := a.Argument(1).String(), a.Argument(2).String()
 		k := handleOf[*keyData](a, 0)
+		var c *ossl.Cipher
+		var pass []byte
+		if name := a.Argument(3); name.IsString() {
+			if c = ossl.CipherByName(name.String(), b.q.Legacy); c == nil {
+				return js.Value{}, nerrors.Coded(b.r, "Error", "ERR_CRYPTO_UNKNOWN_CIPHER", "Unknown cipher")
+			}
+			pass = a.bytes(4)
+		}
 		if a.err != nil {
 			return js.Value{}, a.err
 		}
-		out, err := exportKey(k, format, a.Argument(2).String())
+		if c != nil {
+			out, err := b.exportEncrypted(k, format, typ, c, pass)
+			switch {
+			case err != nil:
+				return js.Value{}, err
+			case format == "der":
+				return b.buf(out)
+			}
+			return vm.ToValue(string(out))
+		}
+		out, err := exportKey(k, format, typ)
 		if err != nil {
 			return js.Value{}, b.throw(err)
 		}

@@ -1,0 +1,12 @@
+server-3des.pfx sesame | ok C=US,O=Warp,CN=localhost C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root
+server-3des.pfx x | Error undefined mac verify failure
+legacy.pfx sesame | Error ERR_CRYPTO_UNSUPPORTED_OPERATION Unsupported PKCS12 PFX data
+legacy.pfx x | Error undefined mac verify failure
+rc4.pfx sesame | Error ERR_CRYPTO_UNSUPPORTED_OPERATION Unsupported PKCS12 PFX data
+rc4.pfx x | Error undefined mac verify failure
+pbes1.pfx sesame | Error ERR_CRYPTO_UNSUPPORTED_OPERATION Unsupported PKCS12 PFX data
+pbes1.pfx x | Error undefined mac verify failure
+md4mac.pfx sesame | Error ERR_CRYPTO_UNSUPPORTED_OPERATION Unsupported PKCS12 PFX data
+md4mac.pfx x | Error ERR_CRYPTO_UNSUPPORTED_OPERATION Unsupported PKCS12 PFX data
+whirlpoolmac.pfx sesame | Error ERR_CRYPTO_UNSUPPORTED_OPERATION Unsupported PKCS12 PFX data
+whirlpoolmac.pfx x | Error ERR_CRYPTO_UNSUPPORTED_OPERATION Unsupported PKCS12 PFX data

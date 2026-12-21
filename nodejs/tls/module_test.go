@@ -20,6 +20,23 @@ func TestTLS(t *testing.T) { nodetest.Check(t, "testdata/tls.js", nil) }
 // with node's frames.
 func TestTLSAPI(t *testing.T) { nodetest.Check(t, "testdata/tls_api.js", nil) }
 
+// PKCS#12 files whose bags or MAC need the legacy provider are unsupported without it.
+func TestPFX(t *testing.T) { nodetest.Check(t, "testdata/pfx.js", nil) }
+
+// Under --openssl-legacy-provider, their RC2, RC4, PBES1, MD4 and Whirlpool load.
+//
+// Ablate: refuse the legacy MAC digests whatever the providers, and md4mac.pfx is unsupported.
+func TestPFXLegacy(t *testing.T) {
+	o, err := builtin.NewOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, errs := o.Parse([]string{"--openssl-legacy-provider"}, false); len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	nodetest.Check(t, "testdata/pfx_legacy.js", nil, builtin.WithOptions(o))
+}
+
 // _tls_wrap's API: TLSSocket's and Server's shapes and own properties, their option and argument
 // checks with node's frames, and the errors and events _tls_wrap makes itself over loopback.
 func TestTLSWrap(t *testing.T) { nodetest.Check(t, "testdata/tls_wrap.js", nil) }

@@ -7,6 +7,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 )
 
 // ── pbkdf2, scrypt, hkdf ────────────────────────────────────────────────────────────────────────
@@ -505,23 +506,31 @@ func (a *api) initCipher(decipher bool) func(this js.Value, args []js.Value) err
 		if err != nil {
 			return err
 		}
-		handle, err := a.call("cipherNew", cipher, kb, iv, a.val(decipher), tagLen)
+		keyData, err := a.b.bytesOf(kb)
 		if err != nil {
 			return err
 		}
-		if handle.IsString() {
-			switch handle.String() {
-			case "unknown":
-				return a.coded("Error", "ERR_CRYPTO_UNKNOWN_CIPHER", "Unknown cipher")
-			case "keylen":
-				return a.coded("RangeError", "ERR_CRYPTO_INVALID_KEYLEN", "Invalid key length")
-			case "iv":
-				return a.coded("TypeError", "ERR_CRYPTO_INVALID_IV", "Invalid initialization vector")
-			case "authtag":
-				return a.coded("TypeError", "ERR_CRYPTO_INVALID_AUTH_TAG", "Invalid authentication tag length: "+tagLen.String())
-			}
+		ivData, err := a.b.bytesOf(iv)
+		if err != nil {
+			return err
+		}
+		tl, err := tagLen.ToNumber()
+		if err != nil {
+			return err
+		}
+		authTagLen := uint32(noAuthTagLength)
+		if tl >= 0 {
+			authTagLen = uint32(tl)
+		}
+		c := newCipherBase(a.b, decipher)
+		handle, err := a.b.newHandle(c)
+		if err != nil {
+			return err
 		}
 		if err := this.SetKey(a.kHandle, handle); err != nil {
+			return err
+		}
+		if err := c.initIV(cipher.String(), keyData, ivData, authTagLen); err != nil {
 			return err
 		}
 		if err := this.Set("_decoder", a.null()); err != nil {
@@ -556,9 +565,27 @@ func (a *api) cipherUpdate(c js.FunctionCall) (js.Value, error) {
 	return ret, nil
 }
 
+// cipherOf is this[kHandle] of a Cipheriv or Decipheriv whose method method runs: V8's TypeError
+// for a handle that has none.
+func (a *api) cipherOf(this js.Value, method string) (*cipherBase, error) {
+	h, err := a.handle(this)
+	if err != nil {
+		return nil, err
+	}
+	if d, ok := a.r.HostData(h); ok {
+		if c, ok := d.(*cipherBase); ok {
+			return c, nil
+		}
+	}
+	if h.IsNullish() {
+		return nil, a.r.ThrowTypeError("Cannot read properties of %s (reading '%s')", h.String(), method)
+	}
+	return nil, a.r.ThrowTypeError("this[kHandle].%s is not a function", method)
+}
+
 // cipherUpdateHandle is this[kHandle].update(data, inEnc): the bytes data in inEnc became.
 func (a *api) cipherUpdateHandle(this, data, inEnc js.Value) (js.Value, error) {
-	h, err := a.handle(this)
+	c, err := a.cipherOf(this, "update")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -566,39 +593,28 @@ func (a *api) cipherUpdateHandle(this, data, inEnc js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	ret, err := a.call("cipherUpdate", h, buf)
+	in, err := a.b.bytesOf(buf)
 	if err != nil {
 		return js.Value{}, err
 	}
-	if ret.IsUndefined() {
-		return js.Value{}, a.plainError("Trying to add data in unsupported state")
+	out, err := c.update(in)
+	if err != nil {
+		return js.Value{}, err
 	}
-	return ret, nil
+	return a.b.buf(out)
 }
 
 // cipherFinalHandle is this[kHandle].final(): the last bytes, or the error it throws.
 func (a *api) cipherFinalHandle(this js.Value) (js.Value, error) {
-	h, err := a.handle(this)
+	c, err := a.cipherOf(this, "final")
 	if err != nil {
 		return js.Value{}, err
 	}
-	ret, err := a.call("cipherFinal", h)
+	out, err := c.final()
 	if err != nil {
 		return js.Value{}, err
 	}
-	if ret.IsString() {
-		switch ret.String() {
-		case "state":
-			return js.Value{}, a.invalidState("")
-		case "bad decrypt":
-			return js.Value{}, a.throwOpenSSL("error:1C800064:Provider routines::bad decrypt")
-		case "wrong final block length":
-			return js.Value{}, a.throwOpenSSL("error:1C80006B:Provider routines::wrong final block length")
-		case "auth":
-			return js.Value{}, a.plainError("Unsupported state or unable to authenticate data")
-		}
-	}
-	return ret, nil
+	return a.b.buf(out)
 }
 
 // cipherTransform is Cipheriv's and Decipheriv's _transform: what the handle makes of the chunk is
@@ -651,15 +667,11 @@ func (a *api) cipherFinal(c js.FunctionCall) (js.Value, error) {
 }
 
 func (a *api) setAutoPadding(c js.FunctionCall) (js.Value, error) {
-	h, err := a.handle(c.This)
+	cb, err := a.cipherOf(c.This, "setAutoPadding")
 	if err != nil {
 		return js.Value{}, err
 	}
-	ok, err := a.call("cipherSetAutoPadding", h, a.val(c.Argument(0).ToBoolean()))
-	if err != nil {
-		return js.Value{}, err
-	}
-	if !ok.ToBoolean() {
+	if !cb.setAutoPadding(c.Argument(0).ToBoolean()) {
 		return js.Value{}, a.invalidState("setAutoPadding")
 	}
 	return c.This, nil
@@ -671,40 +683,46 @@ func (a *api) setAAD(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if _, err := a.uintOption(options, "plaintextLength"); err != nil {
+	plaintextLength, err := a.uintOption(options, "plaintextLength")
+	if err != nil {
 		return js.Value{}, err
 	}
 	aad, err := a.arrayBufferOrView(c.Argument(0), "aadbuf", encoding)
 	if err != nil {
 		return js.Value{}, err
 	}
-	h, err := a.handle(c.This)
+	cb, err := a.cipherOf(c.This, "setAAD")
 	if err != nil {
 		return js.Value{}, err
 	}
-	ok, err := a.call("cipherSetAAD", h, aad)
+	data, err := a.b.bytesOf(aad)
 	if err != nil {
 		return js.Value{}, err
 	}
-	if !ok.ToBoolean() {
+	n, err := plaintextLength.ToNumber()
+	if err != nil {
+		return js.Value{}, err
+	}
+	ok, err := cb.setAAD(data, int(n))
+	if err != nil {
+		return js.Value{}, err
+	}
+	if !ok {
 		return js.Value{}, a.invalidState("setAAD")
 	}
 	return c.This, nil
 }
 
 func (a *api) getAuthTag(c js.FunctionCall) (js.Value, error) {
-	h, err := a.handle(c.This)
+	cb, err := a.cipherOf(c.This, "getAuthTag")
 	if err != nil {
 		return js.Value{}, err
 	}
-	ret, err := a.call("cipherGetAuthTag", h)
-	if err != nil {
-		return js.Value{}, err
-	}
-	if ret.IsUndefined() {
+	tag := cb.getAuthTag()
+	if tag == nil {
 		return js.Value{}, a.invalidState("getAuthTag")
 	}
-	return ret, nil
+	return a.b.buf(tag)
 }
 
 func (a *api) setAuthTag(c js.FunctionCall) (js.Value, error) {
@@ -712,22 +730,19 @@ func (a *api) setAuthTag(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	h, err := a.handle(c.This)
+	cb, err := a.cipherOf(c.This, "setAuthTag")
 	if err != nil {
 		return js.Value{}, err
 	}
-	ok, err := a.call("cipherSetAuthTag", h, tag)
+	data, err := a.b.bytesOf(tag)
 	if err != nil {
 		return js.Value{}, err
 	}
-	if n, _ := ok.ToNumber(); ok.IsNumber() && n == -1 {
-		bl, err := a.numberProp(tag, "byteLength")
-		if err != nil {
-			return js.Value{}, err
-		}
-		return js.Value{}, a.coded("TypeError", "ERR_CRYPTO_INVALID_AUTH_TAG", "Invalid authentication tag length: "+a.val(bl).String())
+	ok, err := cb.setAuthTag(data)
+	if err != nil {
+		return js.Value{}, err
 	}
-	if !ok.ToBoolean() {
+	if !ok {
 		return js.Value{}, a.invalidState("setAuthTag")
 	}
 	return c.This, nil
@@ -737,6 +752,11 @@ func (a *api) getCipherInfo(c js.FunctionCall) (js.Value, error) {
 	name, options := c.Argument(0), c.Argument(1)
 	if !name.IsString() && !name.IsNumber() {
 		return js.Value{}, errors.ArgType(a.r, "nameOrNid", []string{"string", "number"}, name)
+	}
+	if name.IsNumber() {
+		if err := errors.ValidateInt32(a.r, name, "nameOrNid", math.MinInt32, math.MaxInt32); err != nil {
+			return js.Value{}, err
+		}
 	}
 	var keyLength, ivLength js.Value
 	if !options.IsUndefined() {
@@ -761,39 +781,85 @@ func (a *api) getCipherInfo(c js.FunctionCall) (js.Value, error) {
 			}
 		}
 	}
-	if !name.IsString() {
+	return a.cipherInfo(name, keyLength, ivLength)
+}
+
+// cipherInfo is the binding's getCipherInfo, with getCipherInfo's lower-casing of the name: the
+// cipher of nameOrNID with keyLength and ivLength, when given, tried on a context; undefined for
+// a cipher not found or a length it refuses. Nothing pops the errors it raises.
+func (a *api) cipherInfo(nameOrNID, keyLength, ivLength js.Value) (js.Value, error) {
+	q := &a.b.q.Queue
+	legacy := legacyProvider(a.r)
+	var ci *ossl.Cipher
+	if nameOrNID.IsString() {
+		ci = ossl.CipherByName(cString(nameOrNID.String()), legacy)
+	} else {
+		nid, err := nameOrNID.ToInt32()
+		if err != nil {
+			return js.Value{}, err
+		}
+		ci = ossl.CipherByNID(q, int(nid), legacy)
+	}
+	if ci == nil {
 		return js.Value{}, nil
 	}
-	info, err := a.call("cipherInfo", name)
-	if err != nil || info.IsUndefined() {
+	ivLen, keyLen := ci.IV, ci.Key
+	if !keyLength.IsUndefined() || !ivLength.IsUndefined() {
+		ctx := &ossl.CipherCtx{Q: q, Legacy: legacy, Rand: a.b.rnd}
+		if !ctx.Init(ci, true, nil, nil) {
+			return js.Value{}, nil
+		}
+		if !keyLength.IsUndefined() {
+			n, err := keyLength.ToInt32()
+			if err != nil {
+				return js.Value{}, err
+			}
+			if !ctx.SetKeyLength(int(n)) {
+				return js.Value{}, nil
+			}
+			keyLen = int(n)
+		}
+		if !ivLength.IsUndefined() {
+			n32, err := ivLength.ToInt32()
+			if err != nil {
+				return js.Value{}, err
+			}
+			n := int(n32)
+			switch ci.Mode {
+			case "ccm":
+				if n < 7 || n > 13 {
+					return js.Value{}, nil
+				}
+			case "gcm":
+			case "ocb":
+				if !ctx.SetIVLength(n) {
+					return js.Value{}, nil
+				}
+			default:
+				if n != ivLen {
+					return js.Value{}, nil
+				}
+			}
+			ivLen = n
+		}
+	}
+	info, err := a.r.NewObject()
+	if err != nil {
 		return js.Value{}, err
 	}
-	if !keyLength.IsUndefined() {
-		kl, err := info.Get("keyLength")
-		if err != nil {
-			return js.Value{}, err
-		}
-		if !keyLength.StrictEquals(kl) {
-			return js.Value{}, nil
-		}
+	props := []prop{{"mode", ci.Mode}, {"name", strings.ToLower(ci.SN)}, {"nid", ci.NID}}
+	if ci.Mode != "stream" {
+		props = append(props, prop{"blockSize", ci.Block})
 	}
-	if !ivLength.IsUndefined() {
-		mode, err := info.Get("mode")
-		if err != nil {
-			return js.Value{}, err
-		}
-		aead := mode.EqualsString("gcm") || mode.EqualsString("stream")
-		il, err := info.Get("ivLength")
-		if err != nil {
-			return js.Value{}, err
-		}
-		n, _ := ivLength.ToNumber()
-		if aead && n < 1 || !aead && !ivLength.StrictEquals(il) {
-			return js.Value{}, nil
-		}
-		if err := info.Set("ivLength", ivLength); err != nil {
-			return js.Value{}, err
-		}
+	if ivLen != 0 {
+		props = append(props, prop{"ivLength", ivLen})
 	}
-	return info, nil
+	props = append(props, prop{"keyLength", keyLen})
+	return info, setProps(info, props)
+}
+
+// cString is s as the C string of its bytes that node passes OpenSSL: up to its first NUL.
+func cString(s string) string {
+	s, _, _ = strings.Cut(s, "\x00")
+	return s
 }

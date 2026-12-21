@@ -13,6 +13,7 @@ const (
 	LibRSA     Lib = 4
 	LibDH      Lib = 5
 	LibEVP     Lib = 6
+	LibOBJ     Lib = 8
 	LibDSA     Lib = 10
 	LibPEM     Lib = 9
 	LibX509    Lib = 11
@@ -27,7 +28,7 @@ const (
 
 var libNames = map[Lib]string{
 	LibBN: "bignum routines", LibRSA: "rsa routines", LibDH: "Diffie-Hellman routines",
-	LibEVP: "digital envelope routines", LibDSA: "dsa routines", LibPEM: "PEM routines",
+	LibEVP: "digital envelope routines", LibOBJ: "object identifier routines", LibDSA: "dsa routines", LibPEM: "PEM routines",
 	LibX509: "x509 certificate routines", LibASN1: "asn1 encoding routines",
 	LibCrypto: "common libcrypto routines", LibEC: "elliptic curve routines", LibSSL: "SSL routines",
 	LibPKCS12: "PKCS12 routines", LibProv: "Provider routines", LibDecoder: "DECODER routines",
@@ -52,10 +53,7 @@ func LibNamed(name string) (Lib, bool) {
 type Error struct {
 	Lib    Lib
 	Reason string
-	// Unsupported is ERR_R_UNSUPPORTED: an algorithm OpenSSL 3.0 has only in its legacy provider,
-	// which node does not load.
-	Unsupported bool
-	Then        []Raised
+	Then   []Raised
 }
 
 // Raised is one error on OpenSSL's queue.
@@ -106,12 +104,15 @@ func fail(reason string) error { return &Error{Reason: reason} }
 
 func libError(lib Lib, reason string) error { return &Error{Lib: lib, Reason: reason} }
 
-var errUnsupported = &Error{Lib: LibEVP, Reason: "unsupported", Unsupported: true}
+// errUnsupported is ERR_R_UNSUPPORTED: fetching an algorithm OpenSSL 3.0 has only in its legacy
+// provider, which is not loaded.
+var errUnsupported = &Error{Lib: LibEVP, Reason: "unsupported"}
 
 // commonReasons are the reasons every library shares (ERR_R_*, ERR_RFLAG_COMMON set).
 var commonReasons = map[string]uint32{
 	"RSA lib": 0x80004, "DSA lib": 0x8000A, "EC lib": 0x80010, "ASN1 lib": 0x8000D, "nested asn1 error": 0x8010A,
 	"interrupted or cancelled": 0x80109, "unsupported": 0x8010C, "passed invalid argument": 0x80106,
+	"EVP lib": 0x80006, "malloc failure": 0xC0100,
 }
 
 var reasons = map[Lib]map[string]uint32{
@@ -127,13 +128,14 @@ var reasons = map[Lib]map[string]uint32{
 		"sequence not constructed": 149, "string too short": 152, "too long": 155, "too large": 223,
 		"too small": 224, "type not constructed": 156, "type not primitive": 195,
 		"unexpected eoc": 159, "universalstring is wrong length": 215, "wrong tag": 168,
+		"cipher has no object identifier": 108,
 	},
 	LibPEM: {
 		"bad base64 decode": 100, "bad decrypt": 101, "bad end line": 102, "bad iv chars": 103,
 		"bad password read": 104, "not dek info": 105, "not encrypted": 106, "not proc type": 107,
 		"no start line": 108, "problems getting password": 109, "short header": 112,
 		"unsupported encryption": 114, "header too long": 128, "missing dek iv": 129,
-		"unexpected dek iv": 130,
+		"unexpected dek iv": 130, "unsupported cipher": 113,
 	},
 	LibBN: {"bits too small": 118},
 	LibDH: {"bad generator": 101, "modulus too large": 103, "modulus too small": 126},
@@ -145,7 +147,10 @@ var reasons = map[Lib]map[string]uint32{
 		"unsupported salt type": 126, "invalid key length": 130, "private key decode error": 145,
 		"unsupported algorithm": 156, "unknown cipher": 160, "unknown digest": 161,
 		"illegal scrypt parameters": 171, "memory limit exceeded": 172, "parameter too large": 187,
+		"no cipher set": 131, "ctrl operation not implemented": 133, "initialization error": 134,
+		"invalid operation": 148, "update error": 189,
 	},
+	LibOBJ: {"unknown nid": 101},
 	LibEC: {
 		"buffer too small": 100, "invalid encoding": 102, "point is not on curve": 107,
 		"invalid compressed point": 110, "ec group new by name failure": 119,
@@ -155,8 +160,14 @@ var reasons = map[Lib]map[string]uint32{
 		"decode error": 101, "key gen error": 107, "parse error": 114, "pkcs12 cipherfinal error": 116,
 	},
 	LibProv: {
-		"bad decrypt": 100, "wrong final block length": 107, "unable to get passphrase": 159,
-		"failed during derivation": 164, "mismatching domain parameters": 203,
+		"bad decrypt": 100, "cipher operation failed": 102, "failed to get parameter": 103,
+		"invalid key length": 105, "output buffer too small": 106, "wrong final block length": 107,
+		"invalid iv length": 109, "invalid tag": 110, "no key set": 114, "invalid tag length": 118,
+		"invalid iteration count": 123,
+		"tag not set":             119, "tag not needed": 120, "xts data unit is too large": 148,
+		"xts duplicated keys": 149, "unable to get passphrase": 159, "failed during derivation": 164,
+		"mismatching domain parameters": 203, "invalid input length": 230, "failed to set parameter": 104,
+		"unsupported key size": 153,
 	},
 	LibX509:   {"key values mismatch": 116},
 	LibSSL:    {"no cipher match": 185, "unknown certificate type": 247, "wrong ssl version": 266, "no renegotiation": 339},

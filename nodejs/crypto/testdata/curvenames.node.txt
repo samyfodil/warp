@@ -1,0 +1,16 @@
+gen P-256 prime256v1
+gen p-256 throws TypeError ERR_CRYPTO_INVALID_CURVE Invalid EC curve name
+gen prime256v1 prime256v1
+gen PRIME256V1 throws TypeError ERR_CRYPTO_INVALID_CURVE Invalid EC curve name
+gen secp256r1 throws TypeError ERR_CRYPTO_INVALID_CURVE Invalid EC curve name
+gen secp384r1 secp384r1
+gen SECP384R1 throws TypeError ERR_CRYPTO_INVALID_CURVE Invalid EC curve name
+gen P-384 secp384r1
+gen p-384 throws TypeError ERR_CRYPTO_INVALID_CURVE Invalid EC curve name
+gen P-521 secp521r1
+gen secp521r1 secp521r1
+gen nope throws TypeError ERR_CRYPTO_INVALID_CURVE Invalid EC curve name
+jwk P-256 prime256v1
+jwk p-256 throws TypeError ERR_INVALID_ARG_VALUE The property 'key.crv' must be one of: 'P-256', 'secp256k1', 'P-384', 'P-521'. Received 'p-256'
+jwk prime256v1 throws TypeError ERR_INVALID_ARG_VALUE The property 'key.crv' must be one of: 'P-256', 'secp256k1', 'P-384', 'P-521'. Received 'prime256v1'
+jwk secp256r1 throws TypeError ERR_INVALID_ARG_VALUE The property 'key.crv' must be one of: 'P-256', 'secp256k1', 'P-384', 'P-521'. Received 'secp256r1'

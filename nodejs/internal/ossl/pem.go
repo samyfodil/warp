@@ -2,7 +2,6 @@ package ossl
 
 import (
 	"bytes"
-	"crypto/aes"
 	"crypto/md5"
 	"slices"
 	"strings"
@@ -19,7 +18,11 @@ type PEM struct {
 // does (PEM_FLAG_EAY_COMPATIBLE). It strips a line's trailing bytes up to a space and from 0x80,
 // as sanitize_line's signed char compares them on x86-64, Windows and macOS, where node is
 // recorded; Linux on arm64 has char unsigned and keeps bytes from 0x80.
-type PEMReader struct{ in []byte }
+type PEMReader struct {
+	in []byte
+	// Legacy is whether OpenSSL's legacy provider is loaded, for the ciphers of encrypted blocks.
+	Legacy bool
+}
 
 func NewPEMReader(in []byte) *PEMReader { return &PEMReader{in: in} }
 
@@ -174,30 +177,39 @@ func (r *PEMReader) readBytes(match func(string) bool, pass []byte, passErr erro
 		if !match(b.Name) {
 			continue
 		}
-		if err := b.decrypt(pass, passErr); err != nil {
+		if err := b.decrypt(pass, passErr, r.Legacy); err != nil {
 			return nil, err
 		}
 		return b, nil
 	}
 }
 
-// decrypt is PEM_get_EVP_CIPHER_INFO and PEM_do_header: b's data decrypted as its header says, with
-// a password callback that gives pass, or fails raising passErr when pass is nil.
-func (b *PEM) decrypt(pass []byte, passErr error) error {
-	c, iv, err := cipherInfo(b.Header)
+// decrypt is PEM_get_EVP_CIPHER_INFO and PEM_do_header, with the legacy provider loaded or not:
+// b's data decrypted as its header says, with a password callback that gives pass, or fails
+// raising passErr when pass is nil. The key is EVP_BytesToKey's, salted with the IV's first 8
+// bytes.
+func (b *PEM) decrypt(pass []byte, passErr error, legacy bool) error {
+	c, iv, err := cipherInfo(b.Header, legacy)
 	if err != nil || c == nil {
 		return err
 	}
 	if pass == nil {
 		return raise(passErr, LibPEM, "bad password read")
 	}
-	if c.legacy {
-		return raise(errUnsupported, LibPEM, "bad decrypt")
+	var q Queue
+	x := &CipherCtx{Q: &q, Legacy: legacy}
+	// EVP_DecryptInit_ex reads as much of the IV as the context's IV length.
+	if x.Init(c, false, nil, nil) && x.Init(nil, false, bytesToKey(pass, iv[:8], c.Key), iv[:x.IVLength()]) {
+		out := make([]byte, x.OutSize(len(b.Data)))
+		if n, ok := x.Update(out, b.Data); ok {
+			if m, ok := x.Final(out[n:]); ok {
+				b.Data = out[:n+m]
+				return nil
+			}
+		}
 	}
-	if b.Data, err = c.decrypt(bytesToKey(pass, iv[:8], c.keyLen), iv, b.Data); err != nil {
-		return raise(err, LibPEM, "bad decrypt")
-	}
-	return nil
+	q.Raise(Raised{LibPEM, "bad decrypt"})
+	return errorOf(q.Take())
 }
 
 // ReadCertificate is PEM_read_bio_X509, or PEM_read_bio_X509_AUX when aux, with node's
@@ -221,55 +233,13 @@ func (r *PEMReader) ReadCertificate(aux bool) ([]byte, error) {
 // ASN1Lib is err and PEM_R_ASN1_LIB, which PEM_ASN1_read_bio raises after its d2i failed.
 func ASN1Lib(err error) error { return raise(err, LibPEM, "ASN1 lib") }
 
-type pemCipher struct {
-	cbcCipher
-	// legacy is a cipher of OpenSSL's legacy provider, whose name OpenSSL knows but node cannot
-	// decrypt with.
-	legacy bool
-}
+// maxIVLength is EVP_MAX_IV_LENGTH.
+const maxIVLength = 16
 
-func pemAES(keyLen int) pemCipher { return pemCipher{cbcCipher: cbcCipher{keyLen, 16, aes.NewCipher}} }
-
-func pemLegacy(keyLen, ivLen int) pemCipher {
-	return pemCipher{cbcCipher: cbcCipher{keyLen: keyLen, ivLen: ivLen}, legacy: true}
-}
-
-// pemCiphers are the DEK-Info ciphers by the names EVP_get_cipherbyname knows, without case. The
-// default provider's other ciphers (Camellia, ARIA, SM4, and modes other than CBC) are not here:
-// a block encrypted with one fails with "unsupported encryption" where node reads it.
-var pemCiphers = map[string]pemCipher{
-	"aes-128-cbc":  pemAES(16),
-	"aes128":       pemAES(16),
-	"aes-192-cbc":  pemAES(24),
-	"aes192":       pemAES(24),
-	"aes-256-cbc":  pemAES(32),
-	"aes256":       pemAES(32),
-	"des-ede3-cbc": {cbcCipher: desEDE3},
-	"des3":         {cbcCipher: desEDE3},
-	"des-ede-cbc":  {cbcCipher: desEDE},
-	"des-cbc":      pemLegacy(8, 8),
-	"des":          pemLegacy(8, 8),
-	"desx-cbc":     pemLegacy(24, 8),
-	"desx":         pemLegacy(24, 8),
-	"bf-cbc":       pemLegacy(16, 8),
-	"bf":           pemLegacy(16, 8),
-	"blowfish":     pemLegacy(16, 8),
-	"cast5-cbc":    pemLegacy(16, 8),
-	"cast-cbc":     pemLegacy(16, 8),
-	"cast":         pemLegacy(16, 8),
-	"idea-cbc":     pemLegacy(16, 8),
-	"idea":         pemLegacy(16, 8),
-	"rc2-cbc":      pemLegacy(16, 8),
-	"rc2":          pemLegacy(16, 8),
-	"rc2-40-cbc":   pemLegacy(5, 8),
-	"rc2-64-cbc":   pemLegacy(8, 8),
-	"seed-cbc":     pemLegacy(16, 16),
-	"seed":         pemLegacy(16, 16),
-}
-
-// cipherInfo is PEM_get_EVP_CIPHER_INFO: the cipher and IV the header's Proc-Type and DEK-Info
-// lines name, a nil cipher for an empty header.
-func cipherInfo(h []byte) (*pemCipher, []byte, error) {
+// cipherInfo is PEM_get_EVP_CIPHER_INFO: the cipher the header's Proc-Type and DEK-Info lines name,
+// by EVP_get_cipherbyname with the legacy provider loaded or not, and its IV, in EVP_MAX_IV_LENGTH
+// bytes zero past the cipher's; a nil cipher for an empty header.
+func cipherInfo(h []byte, legacy bool) (*Cipher, []byte, error) {
 	if len(h) == 0 || h[0] == '\n' {
 		return nil, nil, nil
 	}
@@ -300,17 +270,21 @@ func cipherInfo(h []byte) (*pemCipher, []byte, error) {
 	if n < 0 {
 		n = len(h)
 	}
-	c, ok := pemCiphers[strings.ToLower(string(h[:n]))]
-	if !ok {
+	c := CipherByName(string(h[:n]), legacy)
+	if c == nil {
 		return nil, nil, libError(LibPEM, "unsupported encryption")
 	}
 	h = skip(h[n:], " \t")
-	if len(h) == 0 || h[0] != ',' {
+	switch {
+	case c.IV > 0 && (len(h) == 0 || h[0] != ','):
 		return nil, nil, libError(LibPEM, "missing dek iv")
+	case c.IV > 0:
+		h = h[1:]
+	case len(h) > 0 && h[0] == ',':
+		return nil, nil, libError(LibPEM, "unexpected dek iv")
 	}
-	h = h[1:]
-	iv := make([]byte, c.ivLen)
-	for i := range 2 * c.ivLen {
+	iv := make([]byte, maxIVLength)
+	for i := range 2 * c.IV {
 		if i >= len(h) {
 			return nil, nil, libError(LibPEM, "bad iv chars")
 		}
@@ -320,7 +294,7 @@ func cipherInfo(h []byte) (*pemCipher, []byte, error) {
 		}
 		iv[i/2] |= byte(v) << (4 * (1 - i%2))
 	}
-	return &c, iv, nil
+	return c, iv, nil
 }
 
 func hexValue(c byte) int {

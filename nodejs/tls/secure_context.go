@@ -513,7 +513,7 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 			if p := call.Argument(1); p.IsString() {
 				pass = []byte(p.String())
 			}
-			k, err := ossl.ReadPrivateKey(data, pass)
+			k, err := ossl.ReadPrivateKey(data, pass, legacyProvider(r))
 			if err != nil {
 				return js.Value{}, throwOSSL(r, err, "PEM_read_bio_PrivateKey")
 			}
@@ -575,10 +575,10 @@ func secureContextClass(r *js.Runtime) (js.Value, error) {
 				pass = append([]byte{}, b...)
 			}
 			sc.leaf, sc.issuer = nil, nil
-			pfx, err := ossl.ParsePKCS12(data, pass)
+			pfx, err := ossl.ParsePKCS12(data, pass, legacyProvider(r))
 			if err != nil {
 				e := err.(*ossl.Error)
-				if e.Unsupported {
+				if e.Reason == "unsupported" {
 					return js.Value{}, nodeError("Error", "ERR_CRYPTO_UNSUPPORTED_OPERATION", "Unsupported PKCS12 PFX data")
 				}
 				if e.Reason == "" {
