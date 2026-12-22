@@ -1,0 +1,302 @@
+resolve_then status 0
+
+  | [--trace-promises] created promise #0
+  |     at f (<file>:1:31)
+  |     at <file>:2:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] resolved promise #0
+  |     at f (<file>:1:31)
+  |     at <file>:2:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] promise #0 created promise #1
+  |     at <file>:2:5
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] resolved promise #1
+  | 
+new status 0
+
+  | [--trace-promises] created promise #0
+  |     at <file>:1:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] resolved promise #0
+  |     at ex (<file>:1:32)
+  |     at <file>:1:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | 
+reject_catch status 0
+
+  | [--trace-promises] created promise #0
+  |     at <file>:1:9
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] resolved promise #0
+  |     at <file>:1:9
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] promise #0 created promise #1
+  |     at <file>:1:37
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] resolved promise #1
+  | 
+await status 0
+
+  | [--trace-promises] created promise #0
+  |     at a (<file>:1:17)
+  |     at <file>:2:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] promise #0 created promise #1
+  |     at a (<file>:1:22)
+  |     at <file>:2:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] resolved promise #1
+  |     at a (<file>:1:22)
+  |     at <file>:2:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] promise #1 created promise #2
+  |     at a (<file>:1:22)
+  |     at <file>:2:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] resolved promise #0
+  |     at a (<file>:1:34)
+  | 
+  | [--trace-promises] resolved promise #2
+  | 
+all status 0
+
+  | [--trace-promises] created promise #0
+  |     at <file>:1:25
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] resolved promise #0
+  |     at <file>:1:25
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] created promise #1
+  |     at <file>:1:9
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] created promise #2
+  |     at <file>:1:9
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] resolved promise #2
+  |     at <file>:1:9
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] promise #2 created promise #3
+  |     at <file>:1:9
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] promise #0 created promise #4
+  |     at <file>:1:9
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] resolved promise #3
+  | [--trace-promises] resolved promise #1
+  | [--trace-promises] resolved promise #4
+  | 
+chain status 0
+
+  | [--trace-promises] created promise #0
+  |     at <file>:1:9
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] resolved promise #0
+  |     at <file>:1:9
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] promise #0 created promise #1
+  |     at <file>:1:19
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] promise #1 created promise #2
+  |     at <file>:1:33
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | [--trace-promises] resolved promise #1
+  | [--trace-promises] resolved promise #2
+  | 
+timer status 0
+
+  | [--trace-promises] created promise #0
+  |     at t (<file>:1:35)
+  |     at listOnTimeout (node:internal/timers:608:17)
+  |     at processTimers (node:internal/timers:543:7)
+  | 
+  | [--trace-promises] resolved promise #0
+  |     at t (<file>:1:35)
+  |     at listOnTimeout (node:internal/timers:608:17)
+  |     at processTimers (node:internal/timers:543:7)
+  | 
+  | 

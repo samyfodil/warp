@@ -58,9 +58,22 @@ func init() {
 	worker.SetEnable(Enable)
 }
 
+// uncaughtFrames is the frame limit of the stack traces --trace-uncaught has messages keep, V8's
+// default for SetCaptureStackTraceForUncaughtExceptions.
+const uncaughtFrames = 10
+
 // Enable gives r the globals node has: process, console, WebAssembly, Buffer, URL and URLSearchParams, the web platform's
 // (EventTarget, AbortController, TextEncoder, performance, ...) and crypto (the Web Crypto API).
+// As node's Environment::InitializeDiagnostics, with --trace-uncaught the messages of r's throws
+// keep their stack traces, and with --trace-promises r's promises are traced (TracePromise).
 func Enable(r *js.Runtime) error {
+	// Environment::InitializeDiagnostics
+	if builtin.OptionBool(r, "--trace-uncaught") {
+		r.SetCaptureStackTraceForUncaughtExceptions(true, uncaughtFrames)
+	}
+	if loop := eventloop.Get(r); loop != nil && builtin.OptionBool(r, "--trace-promises") {
+		r.SetPromiseHook(loop.TracePromise)
+	}
 	for _, enable := range []func(*js.Runtime) error{nodeutil.Capture, process.Enable, console.Enable, buffer.Enable, url.Enable, web.Enable, crypto.Enable, wasm.Enable} {
 		if err := enable(r); err != nil {
 			return err

@@ -1,0 +1,564 @@
+error status 1
+  | <file>:1
+  | function f() { throw new Error('e'); }
+  |                ^
+  | 
+  | Error: e
+  |     at f (<file>:1:22)
+  |     at g (<file>:2:16)
+  |     at Object.<anonymous> (<file>:3:1)
+  |     at Module._compile (node:internal/modules/cjs/loader:1734:14)
+  |     at Object..js (node:internal/modules/cjs/loader:1899:10)
+  |     at Module.load (node:internal/modules/cjs/loader:1469:32)
+  |     at Function._load (node:internal/modules/cjs/loader:1286:12)
+  |     at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:151:5)
+  | Thrown at:
+  |     at f (<file>:1:22)
+  |     at g (<file>:2:16)
+  |     at <file>:3:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+primitive status 1
+  | 
+  | <file>:1
+  | function f() { throw 1; }
+  |                ^
+  | 1
+  | Thrown at:
+  |     at f (<file>:1:16)
+  |     at <file>:2:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+object status 1
+  | 
+  | <file>:1
+  | throw { a: 1 };
+  | ^
+  | { a: 1 }
+  | Thrown at:
+  |     at <file>:1:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+named status 1
+  | 
+  | <file>:1
+  | throw { name: 'Nm', message: 'msg' };
+  | ^
+  | { name: 'Nm', message: 'msg' }
+  | Thrown at:
+  |     at <file>:1:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+rethrown status 1
+  | <file>:3
+  | function t() { throw e; }
+  |                ^
+  | 
+  | Error: made
+  |     at mk (<file>:1:24)
+  |     at Object.<anonymous> (<file>:2:11)
+  |     at Module._compile (node:internal/modules/cjs/loader:1734:14)
+  |     at Object..js (node:internal/modules/cjs/loader:1899:10)
+  |     at Module.load (node:internal/modules/cjs/loader:1469:32)
+  |     at Function._load (node:internal/modules/cjs/loader:1286:12)
+  |     at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | Thrown at:
+  |     at mk (<file>:1:24)
+  |     at <file>:2:11
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+eval status 1
+  | 
+  | <anonymous_script>:1
+  | throw 1
+  | ^
+  | 1
+  | Thrown at:
+  |     at [eval] (:1:1)
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+eval_fn status 1
+  | 
+  | <anonymous_script>:1
+  | function h() { throw 2; } h()
+  |                ^
+  | 2
+  | Thrown at:
+  |     at [eval] (:1:16)
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+function status 1
+  | 
+  | <anonymous_script>:3
+  | throw { a: 1 }
+  | ^
+  | { a: 1 }
+  | Thrown at:
+  |     at [eval] (:3:1)
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+rejection status 1
+  | node:internal/process/promises:392
+  |       new UnhandledPromiseRejection(reason);
+  |       ^
+  | 
+  | UnhandledPromiseRejection: This error originated either by throwing inside of an async function without a catch block, or by rejecting a promise which was not handled with .catch(). The promise rejected with the reason "5".
+  |     at throwUnhandledRejectionsMode (node:internal/process/promises:392:7)
+  |     at processPromiseRejections (node:internal/process/promises:475:17)
+  |     at process.processTicksAndRejections (node:internal/process/task_queues:106:32) {
+  |   code: 'ERR_UNHANDLED_REJECTION'
+  | }
+  | Thrown at:
+  |     at throwUnhandledRejectionsMode (node:internal/process/promises:392:7)
+  |     at processPromiseRejections (node:internal/process/promises:475:17)
+  |     at processTicksAndRejections (node:internal/process/task_queues:106:32)
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+rejection_error status 1
+  | <file>:1
+  | Promise.reject(new Error('pe'));
+  |                ^
+  | 
+  | Error: pe
+  |     at Object.<anonymous> (<file>:1:16)
+  |     at Module._compile (node:internal/modules/cjs/loader:1734:14)
+  |     at Object..js (node:internal/modules/cjs/loader:1899:10)
+  |     at Module.load (node:internal/modules/cjs/loader:1469:32)
+  |     at Function._load (node:internal/modules/cjs/loader:1286:12)
+  |     at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | Thrown at:
+  |     at <file>:1:16
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+rejection_strict status 1
+  | node:internal/process/promises:343
+  |     reason : new UnhandledPromiseRejection(reason);
+  |              ^
+  | 
+  | UnhandledPromiseRejection: This error originated either by throwing inside of an async function without a catch block, or by rejecting a promise which was not handled with .catch(). The promise rejected with the reason "5".
+  |     at strictUnhandledRejectionsMode (node:internal/process/promises:343:14)
+  |     at processPromiseRejections (node:internal/process/promises:475:17)
+  |     at process.processTicksAndRejections (node:internal/process/task_queues:106:32) {
+  |   code: 'ERR_UNHANDLED_REJECTION'
+  | }
+  | Thrown at:
+  |     at strictUnhandledRejectionsMode (node:internal/process/promises:343:14)
+  |     at processPromiseRejections (node:internal/process/promises:475:17)
+  |     at processTicksAndRejections (node:internal/process/task_queues:106:32)
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+limit_zero status 1
+  | <file>:2
+  | function f() { throw new Error('z'); }
+  |                ^
+  | 
+  | [Error: z]
+  | Thrown at:
+  |     at f (<file>:2:22)
+  |     at <file>:3:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+limit_one status 1
+  | <file>:2
+  | function a() { throw new Error('one'); }
+  |                ^
+  | 
+  | Error: one
+  |     at a (<file>:2:22)
+  | Thrown at:
+  |     at a (<file>:2:22)
+  |     at b (<file>:3:16)
+  |     at <file>:4:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+limit_none status 1
+  | <file>:2
+  | function f() { throw new Error('u'); }
+  |                ^
+  | 
+  | [Error: u]
+  | Thrown at:
+  |     at f (<file>:2:22)
+  |     at <file>:3:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+type_error status 1
+  | <file>:1
+  | function f(o) { return o.x; }
+  |                          ^
+  | 
+  | TypeError: Cannot read properties of null (reading 'x')
+  |     at f (<file>:1:26)
+  |     at g (<file>:2:23)
+  |     at Object.<anonymous> (<file>:3:1)
+  |     at Module._compile (node:internal/modules/cjs/loader:1734:14)
+  |     at Object..js (node:internal/modules/cjs/loader:1899:10)
+  |     at Module.load (node:internal/modules/cjs/loader:1469:32)
+  |     at Function._load (node:internal/modules/cjs/loader:1286:12)
+  |     at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:151:5)
+  | Thrown at:
+  |     at f (<file>:1:26)
+  |     at g (<file>:2:23)
+  |     at <file>:3:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+captured status 1
+  | <file>:4
+  | throw e;
+  | ^
+  | 
+  | Error: c
+  |     at h (<file>:2:22)
+  |     at Object.<anonymous> (<file>:3:1)
+  |     at Module._compile (node:internal/modules/cjs/loader:1734:14)
+  |     at Object..js (node:internal/modules/cjs/loader:1899:10)
+  |     at Module.load (node:internal/modules/cjs/loader:1469:32)
+  |     at Function._load (node:internal/modules/cjs/loader:1286:12)
+  |     at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | Thrown at:
+  |     at h (<file>:2:22)
+  |     at <file>:3:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+captured_object status 1
+  | 
+  | <file>:4
+  | function t() { throw o; }
+  |                ^
+  | { message: 'm' }
+  | Thrown at:
+  |     at h (<file>:2:22)
+  |     at <file>:3:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+builtin status 1
+  | 
+  | <file>:1
+  | [1].forEach(function cb() { throw 2; });
+  |                             ^
+  | 2
+  | Thrown at:
+  |     at cb (<file>:1:29)
+  |     at <file>:1:5
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+timer status 1
+  | 
+  | <file>:1
+  | setTimeout(function tick() { throw 3; }, 1);
+  |                              ^
+  | 3
+  | Thrown at:
+  |     at tick (<file>:1:30)
+  |     at listOnTimeout (node:internal/timers:608:17)
+  |     at processTimers (node:internal/timers:543:7)
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+subclass status 1
+  | <file>:2
+  | function f() { throw new E('s'); }
+  |                ^
+  | 
+  | E [Error]: s
+  |     at f (<file>:2:22)
+  |     at Object.<anonymous> (<file>:3:1)
+  |     at Module._compile (node:internal/modules/cjs/loader:1734:14)
+  |     at Object..js (node:internal/modules/cjs/loader:1899:10)
+  |     at Module.load (node:internal/modules/cjs/loader:1469:32)
+  |     at Function._load (node:internal/modules/cjs/loader:1286:12)
+  |     at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | Thrown at:
+  |     at f (<file>:2:22)
+  |     at <file>:3:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+deep status 1
+  | <file>:1
+  | function r(n) { if (n === 0) throw new Error('deep'); r(n - 1); }
+  |                              ^
+  | 
+  | Error: deep
+  |     at r (<file>:1:36)
+  |     at r (<file>:1:55)
+  |     at r (<file>:1:55)
+  |     at r (<file>:1:55)
+  |     at r (<file>:1:55)
+  |     at r (<file>:1:55)
+  |     at r (<file>:1:55)
+  |     at r (<file>:1:55)
+  |     at r (<file>:1:55)
+  |     at r (<file>:1:55)
+  | Thrown at:
+  |     at r (<file>:1:36)
+  |     at r (<file>:1:55)
+  |     at r (<file>:1:55)
+  |     at r (<file>:1:55)
+  |     at r (<file>:1:55)
+  |     at r (<file>:1:55)
+  |     at r (<file>:1:55)
+  |     at r (<file>:1:55)
+  |     at r (<file>:1:55)
+  |     at r (<file>:1:55)
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+deep_primitive status 1
+  | 
+  | <file>:1
+  | function r(n) { if (n === 0) throw 'deep'; r(n - 1); }
+  |                              ^
+  | deep
+  | Thrown at:
+  |     at r (<file>:1:30)
+  |     at r (<file>:1:44)
+  |     at r (<file>:1:44)
+  |     at r (<file>:1:44)
+  |     at r (<file>:1:44)
+  |     at r (<file>:1:44)
+  |     at r (<file>:1:44)
+  |     at r (<file>:1:44)
+  |     at r (<file>:1:44)
+  |     at r (<file>:1:44)
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+caught_first status 1
+  | 
+  | <file>:2
+  | function f() { throw 7; }
+  |                ^
+  | 7
+  | Thrown at:
+  |     at f (<file>:2:16)
+  |     at <file>:3:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
+no_extra_info status 1
+  | 
+  | <file>:1
+  | throw 8;
+  | ^
+  | 8
+  | Thrown at:
+  |     at <file>:1:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | 
+report status 1
+  | <file>:4
+  | function f() { throw new Error('rep'); }
+  |                ^
+  | 
+  | Error: rep
+  |     at f (<file>:4:22)
+  |     at Object.<anonymous> (<file>:5:1)
+  |     at Module._compile (node:internal/modules/cjs/loader:1734:14)
+  |     at Object..js (node:internal/modules/cjs/loader:1899:10)
+  |     at Module.load (node:internal/modules/cjs/loader:1469:32)
+  |     at Function._load (node:internal/modules/cjs/loader:1286:12)
+  |     at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | Writing Node.js report to file: r.json
+  | Node.js report completed
+  | Thrown at:
+  |     at f (<file>:4:22)
+  |     at <file>:5:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | 
+  | Node.js v23.11.1
+  | 
