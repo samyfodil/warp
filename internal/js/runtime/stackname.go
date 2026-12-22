@@ -25,20 +25,28 @@ func (vm *VM) jsFuncProto(ref uint32) *bytecode.FuncProto {
 
 // sharedName is V8's SharedFunctionInfo::DebugName of flat function fn: its name as compiled, else the
 // name V8's inferrer gave it; empty for the function `new Function` makes, which V8 marks to print as
-// anonymous, and V8's name for a class's instance field initializer.
+// anonymous, and V8's names for a class's instance and static member initializers.
 func (vm *VM) sharedName(fn uint32) string {
+	switch vm.protoRef(fn).MemberInit {
+	case bytecode.MemberInitInstance:
+		return "<instance_members_initializer>"
+	case bytecode.MemberInitStatic:
+		return "<static_initializer>"
+	}
+	return vm.codeName(fn)
+}
+
+// codeName is V8's SharedFunctionInfo::DebugNameCStr of flat function fn, the name its code is logged
+// under: sharedName's, but a class's member initializer has its class's own name.
+func (vm *VM) codeName(fn uint32) string {
 	m := vm.modules[vm.fnRefMid(fn)]
 	if m.art.SourceName == dynamicFunctionSource && fn-m.fnBase == 1 {
 		return ""
 	}
-	p := vm.protoRef(fn)
-	switch p.Name {
-	case "":
-		return m.inferredName(fn - m.fnBase)
-	case fieldInitName:
-		return "<instance_members_initializer>"
+	if p := vm.protoRef(fn); p.Name != "" || p.MemberInit != 0 {
+		return p.Name
 	}
-	return p.Name
+	return m.inferredName(fn - m.fnBase)
 }
 
 // inferredName is the name V8's FuncNameInferrer gives the module's unnamed function i (`o.a.b =
@@ -69,11 +77,15 @@ func (m *module) inferredName(i uint32) string {
 
 // unitName is the name of unit up (bytecode.FuncProto.UnitUp) as V8 compiles it: a function's own,
 // unless V8 compiles that function with the code around it, whose unit's it then is; empty for the
-// program.
+// program, and for a class's member initializer, which V8's parser makes with no name its inferrer
+// sees.
 func (m *module) unitName(up int32) string {
 	for up != 0 {
 		if up > 0 {
 			p := &m.art.Funcs[up-1]
+			if p.MemberInit != 0 {
+				return ""
+			}
 			if n, ok := m.names.At(m.art.Source, p.SourceText); !ok || !n.Eager {
 				return p.Name
 			}
@@ -89,13 +101,10 @@ func (m *module) unitName(up int32) string {
 	return ""
 }
 
-// fieldInitName is the compiled name of a class's instance field initializer.
-const fieldInitName = "<field-init>"
-
 // isFieldInitializer reports whether function object fn is a class's instance field initializer.
 func (vm *VM) isFieldInitializer(fn uint32) bool {
 	p := vm.jsFuncProto(fn)
-	return p != nil && p.Name == fieldInitName
+	return p != nil && p.MemberInit == bytecode.MemberInitInstance
 }
 
 // debugName is V8's JSFunction::GetDebugName of function object ref: a "name" a script redefined to

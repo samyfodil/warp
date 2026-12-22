@@ -16,6 +16,7 @@ const bare = y => y;
 const asyncBare = async z => z;
 const o = { m() {}, get g() { return 1; }, ['k' + 1]() {}, async *gen() {}, 'q r'() {} };
 class C { static s() {} #p() {} meth(/* ( */ v) {} }
+class D { x = 1; constructor(w) {} }
 const bound = decl.bind(null, 1);
 const nested = function outer() { return function () {}; }();
 const renamed = () => {};
@@ -23,7 +24,7 @@ Object.defineProperty(renamed, 'name', { value: 'other' });
 const hidden = function shown() {};
 Object.defineProperty(hidden, 'name', { get() { throw 1; } });
 [decl, expr, arrow, bare, asyncBare, o.m, Object.getOwnPropertyDescriptor(o, 'g').get, o.k1, o.gen, o['q r'],
-	C.s, C.prototype.meth, bound, nested, C, renamed, hidden, Math.max, 1];`
+	C.s, C.prototype.meth, bound, nested, C, D, renamed, hidden, Math.max, 1];`
 	all := must(t)(r.RunScript("funcs.js", src))
 	want := []struct {
 		name, at string
@@ -33,7 +34,7 @@ Object.defineProperty(hidden, 'name', { get() { throw 1; } });
 		{"named", "() {};\nconst arrow", true},
 		{"arrow", "(x) => x", true},
 		{"bare", "y => y", true},
-		{"asyncBare", "z => z", true},
+		{"asyncBare", "async z => z", true}, // V8 starts an async arrow at its async
 		{"m", "() {}, get", true},
 		{"get g", "() { return 1", true},
 		{"k1", "() {}, async", true},
@@ -44,6 +45,7 @@ Object.defineProperty(hidden, 'name', { get() { throw 1; } });
 		{"decl", "(a, b) {", true},
 		{"", "() {}; }();", true},
 		{"C", "class C {", true},
+		{"D", "(w) {} }", true},
 		{"other", "() => {};\nObject", true},
 		{"shown", "() {};\nObject.defineProperty(hidden", true},
 		{"", "", false},

@@ -11,6 +11,7 @@
 package compiler
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -507,6 +508,7 @@ type funcEntry struct {
 	usesNewTarget     bool                       // body references new.target → gets the new.target frame slot
 	derivedCtor       bool                       // the constructor of an `extends` class → `this` is created by super() (set by compileClass)
 	classCtor         bool                       // any class constructor (base or derived) → [[Call]] without `new` throws TypeError
+	memberInit        uint8                      // a class's member initializer (→ FuncProto.MemberInit)
 	derivedThisBoxReg uint16                     // 1 + the `this`-box register in a derived ctor that exposes `this` to arrows (→ FuncProto.DerivedThisBoxReg)
 	fieldInit         uint32                     // 1 + the FuncProto index of a derived class's instance-field-init function (0 = none; set by compileClass)
 	fieldInitsInBody  bool                       // a base class constructor whose body runs the field-init closure first (→ FuncProto.FieldInitsInBody)
@@ -520,6 +522,7 @@ type funcEntry struct {
 	selfName          string                 // a named function expression's own name, self-bound at entry (→ FuncProto.SelfName)
 	unitUp            int32                  // the unit it compiled in (→ FuncProto.UnitUp)
 	source            string                 // the function's exact source text (→ FuncProto.SourceText)
+	startPos          ast.Pos                // V8's start_position (→ FuncProto.StartPos)
 	envRole           uint8                  // direct-eval Environment Record participation (→ FuncProto.EnvRole)
 	envShapeIdx       uint32                 // index into Artifact.EnvShapes for this function's top scope (env-mode only)
 	superPropOK       bool                   // static super context: super.x legal in a direct eval here (→ FuncProto.SuperPropOK)
@@ -1435,6 +1438,7 @@ func (c *compiler) layout() {
 			UsesNewTarget:      f.usesNewTarget,
 			DerivedCtor:        f.derivedCtor,
 			IsClassCtor:        f.classCtor,
+			MemberInit:         f.memberInit,
 			DerivedThisBoxReg:  f.derivedThisBoxReg,
 			FieldInit:          f.fieldInit,
 			FieldInitsInBody:   f.fieldInitsInBody,
@@ -1446,6 +1450,7 @@ func (c *compiler) layout() {
 			Strict:             f.strict,
 			Upvalues:           f.upvals,
 			SourceText:         f.source,
+			StartPos:           uint32(f.startPos),
 			UnitUp:             f.unitUp,
 			EnvRole:            f.envRole,
 			EnvShapeIdx:        f.envShapeIdx,
@@ -1519,7 +1524,8 @@ func (c *compiler) compileFunc(name string, params []ast.Param, rest string, bod
 	c.nextGenerator = false
 	fc.fieldInits, c.nextFieldInits = c.nextFieldInits, false
 	fc.ctorPos, c.nextCtor = c.nextCtor, [2]ast.Pos{}
-	fc.markPos(0, c.nextEntry)
+	start := c.nextEntry
+	fc.markPos(0, start)
 	c.nextEntry = 0
 	unitUp := c.unitUp()
 	// Strict mode is inherited from the enclosing scope and turned on by this body's own directive; it
@@ -2245,6 +2251,7 @@ func (c *compiler) compileFunc(name string, params []ast.Param, rest string, bod
 		selfName:       selfName,
 		unitUp:         unitUp,
 		source:         source,
+		startPos:       start,
 		positions:      c.encodeRows(fc.positions),
 		holes:          c.encodeRows(fc.holes),
 		evals:          c.encodeRows(fc.evals),
@@ -6892,11 +6899,18 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 		isBlock bool
 	}
 	var staticUnits []staticUnit
+	// Where V8 starts the instance and the static member initializer, its one function for all the
+	// static members: at the first member each runs.
+	var instanceAt, staticAt ast.Pos
 	for i, f := range ce.Fields {
 		composer := fieldComposerList[i]
+		if f.Static {
+			staticAt = cmp.Or(staticAt, f.Pos)
+		}
 		switch {
 		case !f.Static:
 			instanceInits = append(instanceInits, classFieldInit(f, i, composer)...)
+			instanceAt = cmp.Or(instanceAt, f.Pos)
 		case f.Block != nil: // a `static { ... }` block — its own function (see above)
 			staticUnits = append(staticUnits, staticUnit{body: f.Block, isBlock: true})
 		default: // a static field: extend the current field run, or start one
@@ -6992,7 +7006,9 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 		fc.c.nextSuperPropOK = true
 		fc.c.nextArgsForbidden = true // a field initializer has no `arguments` binding (ContainsArguments early error)
 		fc.c.nextEnvRole = fc.c.envRoles[classMemberKey{ce, memberFieldInit, 0}]
-		fidx := fc.c.compileFunc("<field-init>", nil, "", instanceInits)
+		fc.c.nextEntry = cmp.Or(instanceAt, ce.Pos)
+		fidx := fc.c.compileFunc(ce.Name, nil, "", instanceInits)
+		fc.c.funcs[fidx].memberInit = bytecode.MemberInitInstance
 		fc.c.funcs[cidx].fieldInit = uint32(fidx) + 1
 	}
 	rCtor := fc.pushTemp()
@@ -7208,7 +7224,9 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 	for _, u := range staticUnits {
 		fc.c.nextArgsForbidden = true                                             // a static field initializer / static block has no `arguments` binding
 		fc.c.nextEnvRole = fc.c.envRoles[classMemberKey{ce, memberStaticInit, 0}] // direct-eval role (EnvNone if absent)
-		sidx := fc.c.compileFunc("<static-init>", nil, "", u.body)
+		fc.c.nextEntry = staticAt
+		sidx := fc.c.compileFunc(ce.Name, nil, "", u.body)
+		fc.c.funcs[sidx].memberInit = bytecode.MemberInitStatic
 		mark := fc.top
 		base := fc.pushTemp() // R[base] = this (the class)
 		fc.e.Emit(bytecode.OpMov, base, rCtor, 0)

@@ -606,7 +606,7 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 					self.fniEnter(fniInitializer, false, initFrame)
 					block, _ := self.parseFunctionBody(false, true, false)
 					self.fniLeave()
-					fields.append(ast.ClassField{Static: true, Block: block, Elem: i})
+					fields.append(ast.ClassField{Static: true, Block: block, Elem: i, Pos: ast.Pos(elemStart)})
 					continue
 				}
 				static = true
@@ -772,7 +772,7 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 				break
 			}
 			backing := accessorBackingName(i, keyName)
-			fields.append(ast.ClassField{Name: backing, Private: true, Static: static, Init: init, Elem: i})
+			fields.append(ast.ClassField{Name: backing, Private: true, Static: static, Init: init, Elem: i, Pos: ast.Pos(elemStart)})
 			methods.append2(
 				ast.ClassMethod{
 					Name: keyName, Static: static, Kind: "get", Elem: i,
@@ -789,7 +789,7 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 			continue
 		}
 
-		field := ast.ClassField{Name: keyName, Computed: computed, Static: static, Private: private, Elem: i}
+		field := ast.ClassField{Name: keyName, Computed: computed, Static: static, Private: private, Elem: i, Pos: ast.Pos(elemStart)}
 		if computed {
 			field.KeyExpr = k.keyExpr
 		}

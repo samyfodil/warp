@@ -58,6 +58,8 @@ func TestStackFrameNames(t *testing.T) {
   out.push('acc-ctor:' + new Mod().run());
   class FI { x = info(here(), this, undefined); }
   out.push('field:' + new FI().x);
+  class SI { static x = info(here(), SI, undefined); static { SI.y = info(here(), SI, undefined); } }
+  out.push('static-field:' + SI.x, 'static-block:' + SI.y);
   out.push('eval-named:' + eval('(function ev() { return top(); })()'));
   out.push('eval-top:' + eval('top()'));
   const em = { m() { return eval('top()'); } };
@@ -109,6 +111,8 @@ strict5:Number,,sp,false,false,false,u,u,Number.sp
 proxy:Proxy,,pm,false,false,false,R,function,Proxy.pm
 acc-ctor:Mod.run
 field:FI,,<instance_members_initializer>,false,false,false,u,u,<instance_members_initializer>
+static-field:SI,,<static_initializer>,false,false,false,u,u,<static_initializer>
+static-block:SI,,<static_initializer>,false,false,false,u,u,<static_initializer>
 eval-named:ev (eval at <anonymous>
 eval-top:eval (eval at <anonymous>
 eval-in-method:eval (eval at m
