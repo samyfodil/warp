@@ -1,0 +1,40 @@
+to a file status 0
+  out | exit listeners 0 1
+  w.log | (node:PID) Warning: first
+  w.log | (Use `<argv0> --trace-warnings ...` to show where the warning was created)
+  w.log | (node:PID) [DEP0999] DeprecationWarning: old
+  w.log | (node:PID) [X1] Warning: later
+  w.log | some detail
+  w.log | 
+relative status 0
+  out | exit listeners 0 1
+  w.log | (node:PID) Warning: first
+  w.log | (Use `<argv0> --trace-warnings ...` to show where the warning was created)
+  w.log | (node:PID) [DEP0999] DeprecationWarning: old
+  w.log | (node:PID) [X1] Warning: later
+  w.log | some detail
+  w.log | 
+from the environment status 0
+  out | exit listeners 0 1
+  env.log | (node:PID) Warning: first
+  env.log | (Use `<argv0> --trace-warnings ...` to show where the warning was created)
+  env.log | (node:PID) [DEP0999] DeprecationWarning: old
+  env.log | (node:PID) [X1] Warning: later
+  env.log | some detail
+  env.log | 
+cannot open status 0
+  out | exit listeners 0 0
+  err | (node:PID) Warning: first
+  err | (Use `<argv0> --trace-warnings ...` to show where the warning was created)
+  err | (node:PID) [DEP0999] DeprecationWarning: old
+  err | (node:PID) [X1] Warning: later
+  err | some detail
+appends status 0
+  out | exit listeners 0 1
+  w.log | kept
+  w.log | (node:PID) Warning: first
+  w.log | (Use `<argv0> --trace-warnings ...` to show where the warning was created)
+  w.log | (node:PID) [DEP0999] DeprecationWarning: old
+  w.log | (node:PID) [X1] Warning: later
+  w.log | some detail
+  w.log | 
