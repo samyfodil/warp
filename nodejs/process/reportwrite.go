@@ -3,6 +3,7 @@ package process
 import (
 	"fmt"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -120,7 +121,10 @@ func (p *proc) reportHeader(w *jsonw.Writer, q reportRequest, filename string, e
 	w.Str("arch", arch())
 	w.Str("platform", goutil.Platform())
 	w.ObjectStart("componentVersions")
-	for _, kv := range componentVersions() {
+	// node writes them from a std::map, in name order.
+	versions := componentVersions()
+	slices.SortFunc(versions, func(a, b [2]string) int { return strings.Compare(a[0], b[0]) })
+	for _, kv := range versions {
 		w.Str(kv[0], kv[1])
 	}
 	w.ObjectEnd()

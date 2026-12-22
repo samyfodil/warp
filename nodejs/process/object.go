@@ -12,6 +12,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/events"
 	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/amaro"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 	"github.com/samyfodil/warp/nodejs/modules"
@@ -335,12 +336,13 @@ func (p *proc) build() error {
 // opensslVersion is the OpenSSL release node 23.11.1 builds with.
 const opensslVersion = "3.0.16"
 
-// componentVersions are process.versions, by name: node, and openssl for the crypto and TLS that
+// componentVersions are process.versions, by name, in node's order: node; amaro, whose wasm strips
+// TypeScript (internal/util's noTypeScript is its absence); and openssl for the crypto and TLS that
 // stand in for node's OpenSSL build (config's hasOpenSSL, crypto.constants.OPENSSL_VERSION_NUMBER):
 // node's lib and packages take versions.openssl for crypto support. Warp has no V8 or libuv whose
 // versions it could report.
 func componentVersions() [][2]string {
-	return [][2]string{{"node", strings.TrimPrefix(eventloop.NodeVersion, "v")}, {"openssl", opensslVersion}}
+	return [][2]string{{"node", strings.TrimPrefix(eventloop.NodeVersion, "v")}, {"amaro", amaro.Version}, {"openssl", opensslVersion}}
 }
 
 // createProcessObject is node's CreateProcessObject: version, versions, arch, platform, release,

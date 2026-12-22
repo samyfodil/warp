@@ -27,11 +27,20 @@ const named = new Set();
 	}
 })(path.join(__dirname, "..", ".."));
 
+// amaro's bundle holds its wasm in base64 on one line, which no error is thrown at; the module is
+// nodejs/internal/amaro's amaro.wasm.gz, so the line keeps an empty string in its place.
+function source(id) {
+	if (id !== "internal/deps/amaro/dist/index") {
+		return natives[id];
+	}
+	return natives[id].replace(/(var bytes = Buffer2\.from\(")[A-Za-z0-9+/=]*(", "base64"\);)/, "$1$2");
+}
+
 const ids = Object.keys(natives).sort();
 let out = "\0" + ids.join("\n") + "\0";
 for (const id of ids) {
 	if (named.has(id)) {
-		out += id + "\0" + natives[id] + "\0";
+		out += id + "\0" + source(id) + "\0";
 	}
 }
 fs.writeFileSync(path.join(__dirname, "libsrc.gz"), zlib.gzipSync(out, { level: 9 }));
