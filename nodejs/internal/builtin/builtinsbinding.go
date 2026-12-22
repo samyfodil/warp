@@ -3,6 +3,7 @@ package builtin
 import (
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"runtime"
 	"slices"
 	"strings"
@@ -22,7 +23,8 @@ var configDarwinArm64 []byte
 
 // Config is internalBinding('builtins').config, node's serialized config.gypi, from which
 // process.config is parsed: the recording of node on this platform (builtinsconfig.gen.js), or
-// node's linux x64 one where none was recorded.
+// node's linux x64 one where none was recorded, as configure writes it for a build without the
+// inspector (v8_enable_inspector 0), which warp is.
 var Config = sync.OnceValues(func() (string, error) {
 	src := configLinuxX64
 	if runtime.GOOS == "darwin" && runtime.GOARCH == "arm64" {
@@ -31,8 +33,16 @@ var Config = sync.OnceValues(func() (string, error) {
 	var rec struct {
 		Config string `json:"config"`
 	}
-	err := json.Unmarshal(src, &rec)
-	return rec.Config, err
+	if err := json.Unmarshal(src, &rec); err != nil {
+		return "", err
+	}
+	const inspector = `"v8_enable_inspector": `
+	i := strings.Index(rec.Config, inspector+"1")
+	if i < 0 {
+		return "", errors.New("builtins config: no v8_enable_inspector")
+	}
+	i += len(inspector)
+	return rec.Config[:i] + "0" + rec.Config[i+1:], nil
 })
 
 // cannotBeRequired are the ids BuiltinLoader::GetBuiltinCategories names as never required by users
