@@ -133,3 +133,25 @@ log('undefined', e.catchJS(), outcome(() => e.rethrow(), undefined));
 log('throwJS', caught(() => e.throwJS(obj)) === obj, caught(() => e.throwJS(null)), caught(() => e.throwJS(undefined)));
 throwing = own;
 log('own back', caught(() => e.rethrow()) === own, caught(() => e.catchTag()) === own);
+
+// The legacy instructions, which Emscripten emits for C++ exceptions: try, catch, catch_all,
+// rethrow and delegate. Imports: function 0 js.thrower, tag 0 js.itag; tag 1 own is the module's.
+const legacy = new W.Instance(new W.Module(mod({
+  types: [[[T.i32], []], [[], [T.i32]], [[], []]],
+  imports: [['js', 'thrower', [0, 2]], ['js', 'itag', [4, 0, 0]]],
+  funcs: [1, 1, 2, 1, 1],
+  tags: [0],
+  exports: [['own', 0, 1], ['all', 0, 2], ['rethrow', 0, 3], ['delegate', 0, 4], ['itag', 0, 5]],
+  code: [
+    [0x06, T.i32, 0x41, 42, 0x08, 1, 0x07, 1, 0x0b],
+    [0x06, T.i32, 0x10, 0, 0x41, 0, 0x19, 0x41, 7, 0x0b],
+    [0x06, 0x40, 0x10, 0, 0x19, 0x09, 0, 0x0b],
+    [0x06, T.i32, 0x06, T.i32, 0x41, 5, 0x08, 1, 0x18, 0, 0x07, 1, 0x41, 0xe4, 0, 0x6a, 0x0b],
+    [0x06, T.i32, 0x10, 0, 0x41, 0, 0x07, 0, 0x0b],
+  ],
+})), { js: { thrower: () => { throw throwing; }, itag } }).exports;
+log('legacy own', legacy.own(), 'delegate', legacy.delegate());
+for (const [label, v] of [['object', obj], ['itag', ix], ['own', ox]]) {
+  throwing = v;
+  log('legacy', label, outcome(() => legacy.all(), v), outcome(() => legacy.rethrow(), v), outcome(() => legacy.itag(), v));
+}

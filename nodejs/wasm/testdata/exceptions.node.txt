@@ -59,3 +59,7 @@ catchJS null null
 undefined undefined threw it
 throwJS true null undefined
 own back true true
+legacy own 42 delegate 105
+legacy object returned 7 threw it threw it
+legacy itag returned 7 threw it returned 9
+legacy own returned 7 threw it threw it
