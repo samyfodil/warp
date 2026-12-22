@@ -221,6 +221,7 @@ const (
 	FeatureRegExpDuplicateNamedGroups = jsruntime.FeatureRegExpDuplicateNamedGroups
 	FeatureSourcePhaseImports         = jsruntime.FeatureSourcePhaseImports
 	FeatureImportDefer                = jsruntime.FeatureImportDefer
+	FeatureFunctionNames              = jsruntime.FeatureFunctionNames
 )
 
 // WithoutFeatures makes a Runtime without the features f names: their builtins are not there and
