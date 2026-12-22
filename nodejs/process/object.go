@@ -382,9 +382,11 @@ func (p *proc) createProcessObject(b *builder) error {
 }
 
 // installEmitter makes process an EventEmitter as node's bootstrap does: its prototype, the process
-// template's prototype object, inherits from EventEmitter.prototype, and EventEmitter initializes it.
+// template's prototype object (ObjectGetPrototypeOf(process), which needs no Object.prototype's
+// __proto__ --disable-proto takes away), inherits from EventEmitter.prototype, and EventEmitter
+// initializes it.
 func installEmitter(r *js.Runtime, o js.Value) error {
-	proto, err := goGet(r, o, "__proto__")
+	proto, err := o.Prototype()
 	if err != nil {
 		return err
 	}
