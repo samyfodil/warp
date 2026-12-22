@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/process"
 )
@@ -13,20 +14,29 @@ import (
 type workerMain struct {
 	t     *thread
 	r     *js.Runtime
+	f     *goutil.Frames
 	proc  js.Value
 	port  js.Value
 	io    js.Value
 	debug js.Value
 	types map[string]string // internal/worker/io's messageTypes
 	// wantsMore is kStdioWantsMoreDataCallback; onUncaught, process._fatalException before the
-	// worker's replaced it (onGlobalUncaughtException).
-	wantsMore, onUncaught js.Value
+	// worker's replaced it (onGlobalUncaughtException); fatal, workerOnGlobalUncaughtException.
+	wantsMore, onUncaught, fatal js.Value
 }
+
+// fatalName is the name of the function that replaces process._fatalException.
+const fatalName = "workerOnGlobalUncaughtException"
+
+// at moves the frame of the file's function fn ("" for the top level and the anonymous ones) to
+// line:col.
+func (w *workerMain) at(fn string, line, col int) { w.f.At(fn, line, col) }
 
 // main is lib/internal/main/worker_thread.js: the worker takes the script to run (and its stdin)
 // from its environment port, and an uncaught exception goes to its parent before it exits.
 func (t *thread) main(r *js.Runtime) error {
-	w := &workerMain{t: t, r: r, port: t.envPort, types: map[string]string{}}
+	w := &workerMain{t: t, r: r, f: goutil.NewFrames(r, "node:internal/main/worker_thread"), port: t.envPort,
+		types: map[string]string{}}
 	var err error
 	if w.proc, err = r.Get("process"); err != nil {
 		return err
@@ -57,6 +67,12 @@ func (t *thread) main(r *js.Runtime) error {
 		return err
 	}
 	w.proc, w.io, w.wantsMore, w.debug = w.proc.Keep(), w.io.Keep(), w.wantsMore.Keep(), w.debug.Keep()
+	return w.f.In("", 66, 1, w.top)
+}
+
+// top is the file's top level from prepareWorkerThreadExecution() on.
+func (w *workerMain) top() error {
+	r, t := w.r, w.t
 	prepare, err := w.require("internal/process/pre_execution", "prepareWorkerThreadExecution")
 	if err != nil {
 		return err
@@ -64,20 +80,24 @@ func (t *thread) main(r *js.Runtime) error {
 	if _, err := w.apply(prepare, js.Value{}); err != nil {
 		return err
 	}
+	w.at("", 68, 1)
 	if err := w.log("[%d] is setting up worker child environment", t.id); err != nil {
 		return err
 	}
 	if fd, _ := t.host.LookupEnv("NODE_CHANNEL_FD"); fd != "" {
-		for _, name := range []string{"channel", "connected"} {
+		for i, name := range []string{"channel", "connected"} {
+			w.at("", 81+6*i, 28)
 			get, err := process.Unavailable(r, "process."+name)
 			if err != nil {
 				return err
 			}
+			w.at("", 78+6*i, 3)
 			if err := w.proc.DefineAccessorProperty(name, get, js.Value{}, false, false); err != nil {
 				return err
 			}
 		}
-		for _, name := range []string{"send", "disconnect"} {
+		for i, name := range []string{"send", "disconnect"} {
+			w.at("", 90+2*i, 36-13*i)
 			f, err := process.Unavailable(r, "process."+name+"()")
 			if err != nil {
 				return err
@@ -88,11 +108,13 @@ func (t *thread) main(r *js.Runtime) error {
 		}
 	}
 	onMessage, err := r.NewFunction("", func(call js.FunctionCall) (js.Value, error) {
-		return js.Value{}, w.onMessage(call.Argument(0))
+		message := call.Argument(0)
+		return js.Value{}, w.f.Method("", 96, 15, call.This, js.Value{}, func() error { return w.onMessage(message) })
 	})
 	if err != nil {
 		return err
 	}
+	w.at("", 95, 6)
 	if _, err := w.call(w.port, "on", "message", onMessage); err != nil {
 		return err
 	}
@@ -100,12 +122,14 @@ func (t *thread) main(r *js.Runtime) error {
 		return err
 	}
 	w.onUncaught = w.onUncaught.Keep()
-	fatal, err := r.NewFunction("workerOnGlobalUncaughtException", func(call js.FunctionCall) (js.Value, error) {
-		return w.uncaught(call.Argument(0), call.Argument(1))
+	fatal, err := r.NewFunction(fatalName, func(call js.FunctionCall) (js.Value, error) {
+		return w.uncaughtIn(call.This, call.Argument(0), call.Argument(1))
 	})
 	if err != nil {
 		return err
 	}
+	w.fatal = fatal.Keep()
+	w.at("", 283, 9)
 	if err := w.proc.Set("_fatalException", fatal); err != nil {
 		return err
 	}
@@ -113,12 +137,15 @@ func (t *thread) main(r *js.Runtime) error {
 	if err != nil {
 		return err
 	}
+	w.at("", 285, 1)
 	if _, err := w.call(perf, "markBootstrapComplete"); err != nil {
 		return err
 	}
+	w.at("", 288, 1)
 	if err := resetRegExpStatics(r); err != nil {
 		return err
 	}
+	w.at("", 290, 6)
 	_, err = w.call(w.port, "start")
 	return err
 }
@@ -232,36 +259,41 @@ func (w *workerMain) onMessage(message js.Value) error {
 		if err != nil {
 			return err
 		}
-		stream, err := w.proc.Get(name)
-		if err != nil {
-			return err
-		}
 		chunks, err := message.Get("chunks")
 		if err != nil {
 			return err
 		}
-		n, err := chunks.Length()
+		forEach, err := w.prim("ArrayPrototypeForEach")
 		if err != nil {
 			return err
 		}
-		for i := range n {
-			c, err := chunks.GetIndex(i)
-			if err != nil {
+		push, err := w.r.NewFunction("", func(call js.FunctionCall) (js.Value, error) {
+			c := call.Argument(0)
+			return js.Value{}, w.f.In("", 218, 37, func() error {
+				chunk, err := c.Get("chunk")
+				if err != nil {
+					return err
+				}
+				encoding, err := c.Get("encoding")
+				if err != nil {
+					return err
+				}
+				w.at("", 219, 14)
+				stream, err := w.proc.Get(name)
+				if err != nil {
+					return err
+				}
+				w.at("", 219, 23)
+				_, err = w.call(stream, "push", chunk, encoding)
 				return err
-			}
-			chunk, err := c.Get("chunk")
-			if err != nil {
-				return err
-			}
-			encoding, err := c.Get("encoding")
-			if err != nil {
-				return err
-			}
-			if _, err := w.call(stream, "push", chunk, encoding); err != nil {
-				return err
-			}
+			})
+		})
+		if err != nil {
+			return err
 		}
-		return nil
+		w.at("", 218, 5)
+		_, err = w.r.Call(forEach, js.Value{}, chunks, push)
+		return err
 	}
 	assert, err := builtin.Require(w.r, "internal/assert")
 	if err != nil {
@@ -272,6 +304,7 @@ func (w *workerMain) onMessage(message js.Value) error {
 		return err
 	}
 	ok := w.is(typ, "STDIO_WANTS_MORE_DATA")
+	w.at("", 222, 5)
 	if _, err := w.apply(assert, js.Value{}, ok, "Unknown worker message type "+ts); err != nil {
 		return err
 	}
@@ -279,16 +312,28 @@ func (w *workerMain) onMessage(message js.Value) error {
 	if err != nil {
 		return err
 	}
+	w.at("", 227, 12)
 	stream, err := w.proc.Get(name)
 	if err != nil {
 		return err
 	}
+	w.at("", 227, 20)
 	fn, err := stream.GetKey(w.wantsMore)
 	if err != nil {
 		return err
 	}
+	w.at("", 227, 49)
 	_, err = w.r.Call(fn, stream)
 	return err
+}
+
+// prim is primordials[name].
+func (w *workerMain) prim(name string) (js.Value, error) {
+	prim, err := builtin.Primordials(w.r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return prim.Get(name)
 }
 
 func (w *workerMain) stdioStream(message js.Value) (string, error) {
@@ -305,6 +350,7 @@ func (w *workerMain) stdioStream(message js.Value) (string, error) {
 // (doEval 'classic', or an ES module's for 'module'), or the file as its main module.
 func (w *workerMain) loadScript(message js.Value) error {
 	r := w.r
+	w.at("", 97, 10)
 	if _, err := w.call(w.port, "unref"); err != nil {
 		return err
 	}
@@ -319,26 +365,22 @@ func (w *workerMain) loadScript(message js.Value) error {
 	}
 	doEval, filename := fields["doEval"], fields["filename"]
 	internal := doEval.EqualsString("internal")
-	argv, err := w.proc.Get("argv")
-	if err != nil {
-		return err
-	}
 	if !internal {
 		if a := fields["argv"]; !a.IsUndefined() {
-			n, err := a.Length()
+			argv, err := w.proc.Get("argv")
 			if err != nil {
 				return err
 			}
-			for i := range n {
-				v, err := a.GetIndex(i)
-				if err != nil {
-					return err
-				}
-				if _, err := w.call(argv, "push", v); err != nil {
-					return err
-				}
+			pushApply, err := w.prim("ArrayPrototypePushApply")
+			if err != nil {
+				return err
+			}
+			w.at("", 112, 9)
+			if _, err := r.Call(pushApply, js.Value{}, argv, a); err != nil {
+				return err
 			}
 		}
+		w.at("", 115, 28)
 		public, err := builtin.Require(r, "worker_threads")
 		if err != nil {
 			return err
@@ -350,10 +392,12 @@ func (w *workerMain) loadScript(message js.Value) error {
 			return err
 		}
 	}
+	w.at("", 120, 5)
 	assign, err := w.require("internal/worker", "assignEnvironmentData")
 	if err != nil {
 		return err
 	}
+	w.at("", 120, 32)
 	if _, err := r.Call(assign, js.Value{}, fields["environmentData"]); err != nil {
 		return err
 	}
@@ -361,14 +405,17 @@ func (w *workerMain) loadScript(message js.Value) error {
 	if err != nil {
 		return err
 	}
+	w.at("", 121, 5)
 	if err := msg.setupPort(fields["mainThreadPort"]); err != nil {
 		return err
 	}
+	w.at("", 130, 19)
 	if err := w.patchCwd(fields["cwdCounter"]); err != nil {
 		return err
 	}
 	loaderWorker := false
 	if internal {
+		w.at("", 143, 20)
 		id, err := w.require("internal/modules/esm/utils", "loaderWorkerId")
 		if err != nil {
 			return err
@@ -379,6 +426,7 @@ func (w *workerMain) loadScript(message js.Value) error {
 	if err != nil {
 		return err
 	}
+	w.at("", 145, 5)
 	if _, err := r.Call(setupUserModules, js.Value{}, r.Bool(loaderWorker)); err != nil {
 		return err
 	}
@@ -391,11 +439,12 @@ func (w *workerMain) loadScript(message js.Value) error {
 		if err != nil {
 			return err
 		}
+		w.at("", 148, 21)
 		if _, err := w.call(stdin, "push", null); err != nil {
 			return err
 		}
 	}
-	cwd, err := w.call(w.proc, "cwd")
+	fname, err := filename.ToString()
 	if err != nil {
 		return err
 	}
@@ -403,30 +452,35 @@ func (w *workerMain) loadScript(message js.Value) error {
 	if err != nil {
 		return err
 	}
-	fname, err := filename.ToString()
+	w.at("", 151, 34)
+	cwd, err := w.call(w.proc, "cwd")
 	if err != nil {
 		return err
 	}
-	if err := w.log("[%d] starts worker script %s (eval = %s) at cwd = %s", w.t.id, fname, evalName, cwd.String()); err != nil {
+	cwdText, err := cwd.ToString()
+	if err != nil {
 		return err
 	}
+	w.at("", 150, 5)
+	if err := w.log("[%d] starts worker script %s (eval = %s) at cwd = %s", w.t.id, fname, evalName, cwdText); err != nil {
+		return err
+	}
+	w.at("", 152, 10)
 	if err := w.postType("UP_AND_RUNNING"); err != nil {
 		return err
 	}
 	switch {
 	case internal:
+		w.at("", 156, 9)
 		mw, err := builtin.Binding(r, "module_wrap")
 		if err != nil {
 			return err
 		}
-		prim, err := builtin.Primordials(r)
+		safeWeakMap, err := w.prim("SafeWeakMap")
 		if err != nil {
 			return err
 		}
-		safeWeakMap, err := prim.Get("SafeWeakMap")
-		if err != nil {
-			return err
-		}
+		w.at("", 156, 54)
 		m, err := r.New(safeWeakMap)
 		if err != nil {
 			return err
@@ -434,60 +488,88 @@ func (w *workerMain) loadScript(message js.Value) error {
 		if err := mw.Set("callbackMap", m); err != nil {
 			return err
 		}
+		w.at("", 157, 9)
 		fn, err := builtin.Require(r, fname)
 		if err != nil {
 			return err
 		}
+		w.at("", 157, 26)
 		_, err = r.Call(fn, js.Value{}, fields["workerData"], fields["publicPort"])
 		return err
 	case evalName == "classic" && builtin.OptionString(r, "--input-type") != "module":
-		return w.evalClassic(argv, filename)
+		return w.evalClassic(filename)
 	case evalName == "classic", evalName == "module":
 		eval, err := w.require("internal/process/execution", "evalModuleEntryPoint")
 		if err != nil {
 			return err
 		}
+		w.at("", 200, 30)
 		p, err := r.Call(eval, js.Value{}, filename)
 		if err != nil {
 			return err
 		}
 		onRejected, err := r.NewFunction("", func(call js.FunctionCall) (js.Value, error) {
-			return w.uncaught(call.Argument(0), r.Bool(true))
+			e := call.Argument(0)
+			return js.Value{}, w.f.In("", 201, 11, func() error {
+				_, err := w.uncaughtIn(js.Value{}, e, r.Bool(true))
+				return err
+			})
 		})
 		if err != nil {
 			return err
 		}
-		prim, err := builtin.Primordials(r)
+		then, err := w.prim("PromisePrototypeThen")
 		if err != nil {
 			return err
 		}
-		then, err := prim.Get("PromisePrototypeThen")
-		if err != nil {
-			return err
-		}
+		w.at("", 200, 9)
 		_, err = r.Call(then, js.Value{}, p, js.Value{}, onRejected)
 		return err
 	}
-	if _, err := w.call(argv, "splice", 1, 0, filename); err != nil {
+	if err := w.spliceArgv(210, filename); err != nil {
 		return err
 	}
-	loader, err := w.require("internal/modules/cjs/loader", "Module")
+	w.at("", 211, 27)
+	cjs, err := builtin.Require(r, "internal/modules/cjs/loader")
 	if err != nil {
 		return err
 	}
+	w.at("", 212, 19)
+	loader, err := cjs.Get("Module")
+	if err != nil {
+		return err
+	}
+	w.at("", 212, 26)
 	_, err = w.call(loader, "runMain", filename)
+	return err
+}
+
+// spliceArgv is ArrayPrototypeSplice(process.argv, 1, 0, name) on the given line: the argv a preload
+// may have replaced, with the splice it cannot.
+func (w *workerMain) spliceArgv(line int, name any) error {
+	argv, err := w.proc.Get("argv")
+	if err != nil {
+		return err
+	}
+	splice, err := w.prim("ArrayPrototypeSplice")
+	if err != nil {
+		return err
+	}
+	w.at("", line, 9)
+	_, err = w.apply(splice, js.Value{}, argv, 1, 0, name)
 	return err
 }
 
 // evalClassic evaluates the worker's code as `node -e` would: as '[worker eval]', process._eval
 // the code.
-func (w *workerMain) evalClassic(argv, code js.Value) error {
+func (w *workerMain) evalClassic(code js.Value) error {
 	r := w.r
 	const name = "[worker eval]"
+	w.at("", 165, 9)
 	if err := w.proc.DefineDataProperty("_eval", code, false, true, true); err != nil {
 		return err
 	}
-	if _, err := w.call(argv, "splice", 1, 0, name); err != nil {
+	if err := w.spliceArgv(171, name); err != nil {
 		return err
 	}
 	ts := builtin.OptionBool(r, "--experimental-strip-types")
@@ -497,6 +579,7 @@ func (w *workerMain) evalClassic(argv, code js.Value) error {
 		if err != nil {
 			return err
 		}
+		w.at("", 178, 11)
 		_, err = r.Call(f, js.Value{}, code, r.Bool(false))
 		return err
 	}
@@ -512,6 +595,7 @@ func (w *workerMain) evalClassic(argv, code js.Value) error {
 	if err != nil {
 		return err
 	}
+	w.at("", 194, 9)
 	_, err = w.apply(f, js.Value{}, name, code)
 	return err
 }
@@ -542,24 +626,26 @@ func (w *workerMain) patchCwd(counter js.Value) error {
 	counter, original, load = counter.Keep(), original.Keep(), load.Keep()
 	var cached js.Value
 	last := -1.0
-	cwd, err := r.NewFunction("", func(js.FunctionCall) (js.Value, error) {
-		v, err := r.Call(load, js.Value{}, counter, r.Number(0))
-		if err != nil {
-			return js.Value{}, err
-		}
-		n, err := v.ToNumber()
-		if err != nil {
-			return js.Value{}, err
-		}
-		if n == last {
-			return cached, nil
-		}
-		last = n
-		if cached, err = r.Call(original, js.Value{}); err != nil {
-			return js.Value{}, err
-		}
-		cached = cached.Keep()
-		return cached, nil
+	cwd, err := r.NewFunction("", func(call js.FunctionCall) (js.Value, error) {
+		err := w.f.Method("process.cwd", 131, 32, call.This, js.Value{}, func() error {
+			v, err := r.Call(load, js.Value{}, counter, r.Number(0))
+			if err != nil {
+				return err
+			}
+			n, err := v.ToNumber()
+			if err != nil || n == last {
+				return err
+			}
+			last = n
+			w.at("process.cwd", 135, 21)
+			v, err = r.Call(original, js.Value{})
+			if err != nil {
+				return err
+			}
+			cached = v.Keep()
+			return nil
+		})
+		return cached, err
 	})
 	if err != nil {
 		return err
@@ -568,6 +654,16 @@ func (w *workerMain) patchCwd(counter js.Value) error {
 		return err
 	}
 	return w.io.Set("sharedCwdCounter", counter)
+}
+
+// uncaughtIn runs uncaught in the frame of workerOnGlobalUncaughtException called on this: process,
+// as process._fatalException, or none when a module's rejection calls it.
+func (w *workerMain) uncaughtIn(this, errVal, fromPromise js.Value) (out js.Value, err error) {
+	err = w.f.Method(fatalName, 232, 3, this, w.fatal, func() (err error) {
+		out, err = w.uncaught(errVal, fromPromise)
+		return err
+	})
+	return out, err
 }
 
 // uncaught is workerOnGlobalUncaughtException: an exception no 'uncaughtException' listener
@@ -579,6 +675,7 @@ func (w *workerMain) uncaught(errVal, fromPromise js.Value) (js.Value, error) {
 		return js.Value{}, err
 	}
 	handled, handlerThrew := false, false
+	w.at(fatalName, 236, 15)
 	res, err := r.Call(w.onUncaught, js.Value{}, errVal, fromPromise)
 	var ex *js.Exception
 	switch {
@@ -589,32 +686,43 @@ func (w *workerMain) uncaught(errVal, fromPromise js.Value) (js.Value, error) {
 	default:
 		handled = res.ToBoolean()
 	}
+	w.at(fatalName, 241, 3)
 	if err := w.log("[%d] uncaught exception handled = %t", w.t.id, handled); err != nil {
 		return js.Value{}, err
 	}
 	if handled {
 		return r.Bool(true), nil
 	}
+	w.at(fatalName, 247, 16)
 	exiting, err := w.proc.Get("_exiting")
 	if err != nil {
 		return js.Value{}, err
 	}
 	if !exiting.ToBoolean() {
 		err := func() error {
+			w.at(fatalName, 249, 15)
 			if err := w.proc.Set("_exiting", true); err != nil {
 				return err
 			}
+			w.at(fatalName, 250, 15)
 			if err := w.proc.Set("exitCode", 1); err != nil {
 				return err
 			}
 			if handlerThrew {
 				return nil
 			}
+			w.at(fatalName, 252, 17)
+			emit, err := w.proc.Get("emit")
+			if err != nil {
+				return err
+			}
+			w.at(fatalName, 252, 38)
 			code, err := w.proc.Get("exitCode")
 			if err != nil {
 				return err
 			}
-			_, err = w.call(w.proc, "emit", "exit", code)
+			w.at(fatalName, 252, 17)
+			_, err = w.apply(emit, w.proc, "exit", code)
 			return err
 		}()
 		if err != nil && !errors.As(err, &ex) {
@@ -622,31 +730,39 @@ func (w *workerMain) uncaught(errVal, fromPromise js.Value) (js.Value, error) {
 		}
 	}
 	var serialized js.Value
+	w.at(fatalName, 261, 32)
 	serialize, err := w.require("internal/error_serdes", "serializeError")
 	if err == nil {
+		w.at(fatalName, 262, 18)
 		serialized, err = r.Call(serialize, js.Value{}, errVal)
 	}
 	if err != nil && !errors.As(err, &ex) {
 		return js.Value{}, err
 	}
 	ok := err == nil && serialized.ToBoolean()
+	w.at(fatalName, 266, 3)
 	if err := w.log("[%d] uncaught exception serialized = %t", w.t.id, ok); err != nil {
 		return js.Value{}, err
 	}
 	if ok {
+		w.at(fatalName, 268, 10)
 		err = w.postType("ERROR_MESSAGE", "error", serialized)
 	} else {
+		w.at(fatalName, 273, 10)
 		err = w.postType("COULD_NOT_SERIALIZE_ERROR")
 	}
 	if err != nil {
 		return js.Value{}, err
 	}
+	w.at(fatalName, 275, 33)
 	clear, err := w.require("internal/async_hooks", "clearAsyncIdStack")
 	if err != nil {
 		return js.Value{}, err
 	}
+	w.at(fatalName, 276, 3)
 	if _, err := r.Call(clear, js.Value{}); err != nil {
 		return js.Value{}, err
 	}
+	w.at(fatalName, 278, 11)
 	return w.call(w.proc, "exit")
 }

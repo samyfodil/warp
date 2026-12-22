@@ -1,6 +1,7 @@
 package worker_test
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/samyfodil/warp/js"
@@ -37,6 +38,18 @@ func TestExitOrder(t *testing.T) { nodetest.Check(t, "testdata/exitorder.js", ni
 // worker_threads channel, terminate's deprecated callback, a stopped worker's getHeapSnapshot,
 // process.chdir's wrapper and the constructor's errors; the module's shapes.
 func TestFrames(t *testing.T) { nodetest.Check(t, "testdata/frames.js", nil) }
+
+// The worker main's frames under the code it runs and its _fatalException, the error the parent
+// gets, and the argv it gives the worker.
+func TestMainFrames(t *testing.T) {
+	nodetest.Check(t, "testdata/main_frames.js", func(r *js.Runtime) error {
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			return err
+		}
+		return r.Set("TMP", dir)
+	})
+}
 
 // internal/error_serdes: each encoding serializeError picks, the properties it keeps, what it does
 // when a step throws, the frames a getter it calls sees, and deserializeError's values; against
