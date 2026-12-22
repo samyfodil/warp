@@ -100,13 +100,14 @@ func TestLoad(t *testing.T) {
 
 // TestDir: a unit put in the directory is seen before it is written and read back by a new store
 // over the directory; it lives in this build's subdirectory; a stale subdirectory of another build
-// is removed by the first write, a recent one kept; PutSync's unit is on disk when it returns.
+// is removed by the first write, with the directories an embedder keeps in it, a recent one kept;
+// PutSync's unit is on disk when it returns.
 func TestDir(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "a", "b")
 	h := hostos.Real()
 	old := filepath.Join(dir, "oldbuild")
 	recent := filepath.Join(dir, "recentbuild")
-	for _, d := range []string{old, recent} {
+	for _, d := range []string{old, recent, filepath.Join(old, "wasm", "v1")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
