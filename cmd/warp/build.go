@@ -703,5 +703,6 @@ func runArchive(path string, args []string, memMiB int, opts []js.Option) (int, 
 	if runErr != nil && !errors.As(runErr, &ee) {
 		return exitUsage, fmt.Errorf("%s: %w", path, runErr)
 	}
+	nodeSignaled(loop)
 	return loop.ExitCode(), nil
 }

@@ -1,11 +1,10 @@
 package process
 
 import (
-	"fmt"
 	"io"
-	"strings"
 
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
 // OutOfMemory is node's OOMErrorHandler for the main thread's JS heap, which reached its limit
@@ -28,10 +27,5 @@ func OutOfMemory(r *js.Runtime) {
 	if report {
 		p.triggerReport(reportRequest{message: message, trigger: "OOMError", noEnv: true}, "")
 	}
-	var b strings.Builder
-	b.WriteString("----- Native stack trace -----\n\n")
-	for i, f := range nativeFrames(p.inv.ExecPath) {
-		fmt.Fprintf(&b, "%2d: %#x %s\n", i+1, f.pc, f.symbol)
-	}
-	io.WriteString(stderr, b.String())
+	io.WriteString(stderr, builtin.NativeBacktrace(p.inv.ExecPath))
 }

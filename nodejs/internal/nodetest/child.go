@@ -122,5 +122,8 @@ func RunChild(t *testing.T) {
 		os.Stderr.WriteString(err.Error() + "\n")
 		os.Exit(70)
 	}
+	if sig := loop.ExitSignal(); sig != 0 {
+		hostos.DieBySignal(sig)
+	}
 	os.Exit(loop.ExitCode())
 }

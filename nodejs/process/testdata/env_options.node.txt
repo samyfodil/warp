@@ -1,0 +1,148 @@
+paths  status 0 null
+3 3
+paths --no-global-search-paths status 0 null
+0 0
+paths --global-search-paths status 0 null
+3 3
+pop --expose-internals --no-deprecation status 1 null
+
+  | Error: async hook stack has become corrupted (actual: 5, expected: 6)
+  | ----- Native stack trace -----
+  | 
+  | 
+  | ----- JavaScript stack trace -----
+  | 
+  | 1: popAsyncContext (node:internal/async_hooks:559:12)
+  | 2: emitAfterScript (node:internal/async_hooks:521:3)
+  | 3: <file>:3:13
+  | 4: node:internal/modules/cjs/loader:1734:14
+  | 5: node:internal/modules/cjs/loader:1899:10
+  | 6: node:internal/modules/cjs/loader:1469:32
+  | 7: node:internal/modules/cjs/loader:1286:12
+  | 8: traceSync (node:diagnostics_channel:322:14)
+  | 9: wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  | 10: executeUserEntryPoint (node:internal/modules/run_main:151:5)
+pop --expose-internals --no-deprecation --no-force-async-hooks-checks status 0 null
+popped
+pop --expose-internals --no-deprecation --abort-on-uncaught-exception status null SIGABRT
+
+  | Error: async hook stack has become corrupted (actual: 5, expected: 6)
+  | ----- Native stack trace -----
+  | 
+  | 
+  | ----- JavaScript stack trace -----
+  | 
+  | 1: popAsyncContext (node:internal/async_hooks:559:12)
+  | 2: emitAfterScript (node:internal/async_hooks:521:3)
+  | 3: <file>:3:13
+  | 4: node:internal/modules/cjs/loader:1734:14
+  | 5: node:internal/modules/cjs/loader:1899:10
+  | 6: node:internal/modules/cjs/loader:1469:32
+  | 7: node:internal/modules/cjs/loader:1286:12
+  | 8: traceSync (node:diagnostics_channel:322:14)
+  | 9: wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  | 10: executeUserEntryPoint (node:internal/modules/run_main:151:5)
+push --expose-internals --no-deprecation status null SIGABRT
+grown at 16
+  | 
+  |   #  <title>[PID]: void node::AsyncHooks::push_async_context(double, double, v8::Local<v8::Object>) at ../src/env.cc:130
+  |   #  Assertion failed: (async_id) >= (-1)
+  | 
+  | ----- Native stack trace -----
+  | 
+  | 
+  | ----- JavaScript stack trace -----
+  | 
+  | 1: pushAsyncContext (node:internal/async_hooks:543:12)
+  | 2: emitBeforeScript (node:internal/async_hooks:510:3)
+  | 3: <file>:8:13
+  | 4: node:internal/modules/cjs/loader:1734:14
+  | 5: node:internal/modules/cjs/loader:1899:10
+  | 6: node:internal/modules/cjs/loader:1469:32
+  | 7: node:internal/modules/cjs/loader:1286:12
+  | 8: traceSync (node:diagnostics_channel:322:14)
+  | 9: wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  | 10: executeUserEntryPoint (node:internal/modules/run_main:151:5)
+push --expose-internals --no-deprecation status null SIGABRT
+grown at 16
+  | 
+  |   #  <title>[PID]: void node::AsyncHooks::push_async_context(double, double, v8::Local<v8::Object>) at ../src/env.cc:131
+  |   #  Assertion failed: (trigger_async_id) >= (-1)
+  | 
+  | ----- Native stack trace -----
+  | 
+  | 
+  | ----- JavaScript stack trace -----
+  | 
+  | 1: pushAsyncContext (node:internal/async_hooks:543:12)
+  | 2: emitBeforeScript (node:internal/async_hooks:510:3)
+  | 3: <file>:8:13
+  | 4: node:internal/modules/cjs/loader:1734:14
+  | 5: node:internal/modules/cjs/loader:1899:10
+  | 6: node:internal/modules/cjs/loader:1469:32
+  | 7: node:internal/modules/cjs/loader:1286:12
+  | 8: traceSync (node:diagnostics_channel:322:14)
+  | 9: wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  | 10: executeUserEntryPoint (node:internal/modules/run_main:151:5)
+push --expose-internals --no-deprecation --no-force-async-hooks-checks status 0 null
+grown at 16
+pushed
+  | (node:PID) internal/test/binding: These APIs are for internal testing only. Do not use them.
+  | (Use `node --trace-warnings ...` to show where the warning was created)
+abort  status null SIGABRT
+aborting
+  | ----- Native stack trace -----
+  | 
+  | 
+  | ----- JavaScript stack trace -----
+  | 
+  | 1: aborts (<file>:2:29)
+  | 2: <file>:3:1
+  | 3: node:internal/modules/cjs/loader:1734:14
+  | 4: node:internal/modules/cjs/loader:1899:10
+  | 5: node:internal/modules/cjs/loader:1469:32
+  | 6: node:internal/modules/cjs/loader:1286:12
+  | 7: traceSync (node:diagnostics_channel:322:14)
+  | 8: wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  | 9: executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  | 10: node:internal/main/run_main_module:33:47
+check --expose-internals --no-deprecation status null SIGABRT
+
+  | 
+  |   #  <title>[PID]: void node::performance::CreateELDHistogram(const v8::FunctionCallbackInfo<v8::Value>&) at ../src/node_perf.cc:284
+  |   #  Assertion failed: (interval) > (0)
+  | 
+  | ----- Native stack trace -----
+  | 
+  | 
+  | ----- JavaScript stack trace -----
+  | 
+  | 1: <file>:2:32
+  | 2: node:internal/modules/cjs/loader:1734:14
+  | 3: node:internal/modules/cjs/loader:1899:10
+  | 4: node:internal/modules/cjs/loader:1469:32
+  | 5: node:internal/modules/cjs/loader:1286:12
+  | 6: traceSync (node:diagnostics_channel:322:14)
+  | 7: wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  | 8: executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  | 9: node:internal/main/run_main_module:33:47
+check_titled --expose-internals --no-deprecation status null SIGABRT
+
+  | 
+  |   #  zztitle[PID]: void node::performance::CreateELDHistogram(const v8::FunctionCallbackInfo<v8::Value>&) at ../src/node_perf.cc:284
+  |   #  Assertion failed: (interval) > (0)
+  | 
+  | ----- Native stack trace -----
+  | 
+  | 
+  | ----- JavaScript stack trace -----
+  | 
+  | 1: <file>:3:32
+  | 2: node:internal/modules/cjs/loader:1734:14
+  | 3: node:internal/modules/cjs/loader:1899:10
+  | 4: node:internal/modules/cjs/loader:1469:32
+  | 5: node:internal/modules/cjs/loader:1286:12
+  | 6: traceSync (node:diagnostics_channel:322:14)
+  | 7: wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  | 8: executeUserEntryPoint (node:internal/modules/run_main:151:5)
+  | 9: node:internal/main/run_main_module:33:47

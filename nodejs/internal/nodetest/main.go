@@ -85,5 +85,8 @@ func runNode(args []string) int {
 		os.Stderr.WriteString(err.Error() + "\n")
 		return 70
 	}
+	if sig := loop.ExitSignal(); sig != 0 {
+		hostos.DieBySignal(sig)
+	}
 	return loop.ExitCode()
 }

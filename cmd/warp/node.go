@@ -86,6 +86,7 @@ func runNode(args []string, memMiB int, opts []js.Option) (int, error) {
 	if runErr != nil && !errors.As(runErr, &ee) {
 		return exitUsage, runErr // an engine fault, not a JS throw
 	}
+	nodeSignaled(loop)
 	return loop.ExitCode(), nil
 }
 
@@ -95,5 +96,12 @@ func nodeOutOfMemory(rt *js.Runtime, err error) {
 	if rt != nil && errors.Is(err, js.ErrOutOfMemory) {
 		process.OutOfMemory(rt)
 		hostos.DieBySignal(int(syscall.SIGABRT))
+	}
+}
+
+// nodeSignaled ends the process by the signal node's process ended by, its abort's SIGABRT.
+func nodeSignaled(loop *eventloop.EventLoop) {
+	if sig := loop.ExitSignal(); sig != 0 {
+		hostos.DieBySignal(sig)
 	}
 }

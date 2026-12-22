@@ -54,10 +54,13 @@ const StackBytes = 8 << 20
 // ExitError is what Run returns when the process ended the loop before it ran out of work:
 // process.exit() (Err nil), or an uncaught exception or unhandled rejection nothing handled (Err is
 // the *js.Exception; the loop has already printed it to its stderr). Code is the exit code node
-// would have exited with.
+// would have exited with. Signal, when not 0, is the signal node's process ends by instead, SIGABRT
+// as it aborts (abort.go), for the embedder to end the process by (hostos.DieBySignal); Code is then
+// the status a shell reports for it.
 type ExitError struct {
-	Code int
-	Err  error
+	Code   int
+	Err    error
+	Signal int
 }
 
 func (e *ExitError) Error() string {
@@ -172,6 +175,7 @@ type EventLoop struct {
 	hasExitCode bool
 	exiting     bool
 	fatal       error
+	aborted     atomic.Pointer[ExitError] // AbortFrom's, which Run returns
 
 	stdout, stderr io.Writer
 	enableConsole  bool
@@ -708,7 +712,29 @@ func (loop *EventLoop) Run(fn func(*js.Runtime)) error {
 	loop.runDrained()
 	loop.spinExit()
 	loop.setStopped()
+	if ee := loop.aborted.Load(); ee != nil {
+		loop.fatal = ee
+	}
 	return loop.fatal
+}
+
+// AbortFrom ends the environment from any goroutine as ee, a signal's end (ExitError.Signal),
+// which a worker's abort is for node's whole process: the JS running stops, as Exit stops it, and
+// Run returns ee.
+func (loop *EventLoop) AbortFrom(ee *ExitError) {
+	if loop.aborted.CompareAndSwap(nil, ee) {
+		loop.Exit()
+	}
+}
+
+// ExitSignal is the signal the process ends by, 0 for none: the embedder ends its process so
+// (hostos.DieBySignal) once Run returned.
+func (loop *EventLoop) ExitSignal() int {
+	var ee *ExitError
+	if errors.As(loop.fatal, &ee) {
+		return ee.Signal
+	}
+	return 0
 }
 
 // RunMain runs file (an absolute path) as node's main entry point, from Run's function, as node
@@ -1431,14 +1457,6 @@ func (loop *EventLoop) TriggerUncaughtException(errVal js.Value, fromPromise boo
 	if loop.triggerUncaught(errVal, fromPromise) {
 		return nil
 	}
-	return &js.EngineError{Err: loop.fatal}
-}
-
-// Abort ends the process as node's C++ does on a fatal internal error: msg on stderr, then exit
-// with code. The returned error unwinds every JS frame.
-func (loop *EventLoop) Abort(code int, msg string) error {
-	loop.stderr.Write(builtin.CStdio(msg + "\n"))
-	loop.fatal = &ExitError{Code: code}
 	return &js.EngineError{Err: loop.fatal}
 }
 

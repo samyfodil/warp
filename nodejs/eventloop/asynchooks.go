@@ -204,7 +204,12 @@ func (loop *EventLoop) emitBeforeScript(h *asyncHooks, id, trigger, resource js.
 	if err != nil {
 		return err
 	}
-	if err := h.push(loop.vm, n, t, resource); err != nil {
+	if h.pushChecks(n, t) {
+		err = loop.in(h, ahsEmitBeforePush, js.Value{}, func() error { return loop.pushScript(h, n, t, resource) })
+	} else {
+		err = h.push(loop.vm, n, t, resource)
+	}
+	if err != nil {
 		return err
 	}
 	if !h.hooked(kBefore) {
@@ -224,8 +229,55 @@ func (loop *EventLoop) emitAfterScript(h *asyncHooks, id js.Value) error {
 	if err != nil {
 		return err
 	}
-	_, err = loop.popAsyncContext(n)
-	return err
+	return loop.emitAfterPop(h, n, js.FrameSite{})
+}
+
+// emitAfterPop is emitAfterScript's popAsyncContext(asyncId). Should the pop crash, its caller's
+// frame is moved to at first (when not the zero FrameSite), its call of emitAfter.
+func (loop *EventLoop) emitAfterPop(h *asyncHooks, id float64, at js.FrameSite) error {
+	if _, ok := h.pop(id); ok {
+		return nil
+	}
+	if at != (js.FrameSite{}) {
+		loop.vm.MoveFrame(at)
+	}
+	return loop.in(h, ahsEmitAfterPop, js.Value{}, func() error { return loop.popCrash(h, id) })
+}
+
+// pushScript is lib's pushAsyncContext: the context pushed, by the native push
+// (pushAsyncContext_) from pushAsyncContext's frame where that grows the id stack, with its checks.
+func (loop *EventLoop) pushScript(h *asyncHooks, id, trigger float64, resource js.Value) error {
+	if !h.pushChecks(id, trigger) {
+		return h.push(loop.vm, id, trigger, resource)
+	}
+	return loop.in(h, ahsPushAsyncContext, js.Value{}, func() error { return loop.pushAsyncContext(id, trigger, resource) })
+}
+
+// pushChecks reports whether lib's push of id and trigger fails the native push's checks: the push
+// grows the id stack, so it is native, the checks are on and an id is below -1.
+func (h *asyncHooks) pushChecks(id, trigger float64) bool {
+	if id >= -1 && trigger >= -1 {
+		return false
+	}
+	h.flushTicks()
+	f, _, stack := h.views()
+	return f != nil && f[kCheck] > 0 && int(f[kStackLength])*2 >= len(stack)
+}
+
+// popScript is lib's popAsyncContext(asyncId): the context popped, or on a mismatch while the
+// checks are on the native pop's crash (popAsyncContext_), from popAsyncContext's frame.
+func (loop *EventLoop) popScript(h *asyncHooks, id float64) (bool, error) {
+	if more, ok := h.pop(id); ok {
+		return more, nil
+	}
+	return false, loop.popCrash(h, id)
+}
+
+// popCrash is the crash of lib's popAsyncContext(id), in its frame.
+func (loop *EventLoop) popCrash(h *asyncHooks, id float64) error {
+	return loop.in(h, ahsPopAsyncContext, js.Value{}, func() error {
+		return loop.failCorruptedAsyncStack(h.executionID(), id)
+	})
 }
 
 // emitDestroyScript is emitDestroyScript: id queued for the destroy hooks, when there are any.
@@ -959,14 +1011,14 @@ func loadInternalAsyncHooks(r *js.Runtime, module js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			return undefined, h.push(r, n, t, call.Argument(2).Keep())
+			return undefined, loop.pushScript(h, n, t, call.Argument(2).Keep())
 		}},
 		{"popAsyncContext", 1, func(call js.FunctionCall) (js.Value, error) {
 			n, err := arg(call).ToNumber()
 			if err != nil {
 				return js.Value{}, err
 			}
-			more, err := loop.popAsyncContext(n)
+			more, err := loop.popScript(h, n)
 			return r.Bool(more), err
 		}},
 		{"useDomainTrampoline", 1, func(call js.FunctionCall) (js.Value, error) {

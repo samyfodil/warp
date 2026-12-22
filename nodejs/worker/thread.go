@@ -92,6 +92,8 @@ func (t *thread) runEnv() {
 		t.exitCode, t.exitSet = loop.ExitCode(), true
 		var ee *eventloop.ExitError
 		switch {
+		case errors.As(runErr, &ee) && ee.Signal != 0:
+			t.parent.AbortFrom(ee) // node's abort ends the whole process
 		case runErr == nil, errors.As(runErr, &ee):
 		case errors.Is(runErr, js.ErrOutOfMemory):
 			t.exitCode = 1
