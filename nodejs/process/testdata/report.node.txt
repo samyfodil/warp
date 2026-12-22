@@ -1,0 +1,80 @@
+own ["writeReport","getReport","directory","filename","compact","excludeNetwork","signal","reportOnFatalError","reportOnSignal","reportOnUncaughtException","excludeEnv"]
+  writeReport undefined undefined function true true writeReport/2
+  getReport undefined undefined function true true getReport/1
+  directory function function undefined true true ""
+  filename function function undefined true true ""
+  compact function function undefined true true false
+  excludeNetwork function function undefined true true false
+  signal function function undefined true true "SIGUSR2"
+  reportOnFatalError function function undefined true true false
+  reportOnSignal function function undefined true true false
+  reportOnUncaughtException function function undefined true true false
+  excludeEnv function function undefined true true false
+directory=1 threw TypeError ERR_INVALID_ARG_TYPE The "directory" argument must be of type string. Received type number (1)
+filename=null threw TypeError ERR_INVALID_ARG_TYPE The "filename" argument must be of type string. Received null
+compact="x" threw TypeError ERR_INVALID_ARG_TYPE The "compact" argument must be of type boolean. Received type string ('x')
+excludeNetwork=0 threw TypeError ERR_INVALID_ARG_TYPE The "excludeNetwork" argument must be of type boolean. Received type number (0)
+excludeEnv=0 threw TypeError ERR_INVALID_ARG_TYPE The "excludeEnv" argument must be of type boolean. Received type number (0)
+signal=1 threw TypeError ERR_INVALID_ARG_TYPE The "signal" argument must be of type string. Received type number (1)
+signal=SIGFOO threw TypeError ERR_UNKNOWN_SIGNAL Unknown signal: SIGFOO
+reportOnFatalError=1 threw TypeError ERR_INVALID_ARG_TYPE The "trigger" argument must be of type boolean. Received type number (1)
+reportOnSignal=1 threw TypeError ERR_INVALID_ARG_TYPE The "trigger" argument must be of type boolean. Received type number (1)
+reportOnUncaughtException=1 threw TypeError ERR_INVALID_ARG_TYPE The "trigger" argument must be of type boolean. Received type number (1)
+signal=SIGUSR1 -> SIGUSR1
+reportOnSignal=true -> true 1
+signal=SIGUSR2 while on -> 0 1
+reportOnSignal=false -> 0
+reportOnFatalError=true -> true
+reportOnUncaughtException=true -> true
+getReport(1) threw TypeError ERR_INVALID_ARG_TYPE The "err" argument must be of type object. Received type number (1)
+getReport(null) threw TypeError ERR_INVALID_ARG_TYPE The "err" argument must be of type object. Received null
+writeReport(1) threw TypeError ERR_INVALID_ARG_TYPE The "file" argument must be of type string. Received type number (1)
+writeReport("f", 1) threw TypeError ERR_INVALID_ARG_TYPE The "err" argument must be of type object. Received type number (1)
+writeReport("a\0b") threw TypeError ERR_INVALID_ARG_VALUE The argument 'path' must be a string, Uint8Array, or URL without null bytes. Received 'a\x00b'
+sections ["header","javascriptStack","javascriptHeap","nativeStack","resourceUsage","uvthreadResourceUsage","libuv","workers","environmentVariables","userLimits","sharedObjects"]
+header ["reportVersion","event","trigger","filename","dumpEventTime","dumpEventTimeStamp","processId","threadId","cwd","commandLine","nodejsVersion","wordSize","arch","platform","componentVersions","release","osName","osRelease","osVersion","osMachine","cpus","networkInterfaces","host"]
+values 5 JavaScript API GetReport null string string true 0 true true true 64 true true
+components true true
+release ["name","headersUrl","sourceUrl"] true
+os true true true true true
+cpus true ["model","speed","user","nice","sys","idle","irq"] ["string","number","number","number","number","number","number"]
+networkInterfaces true ["name","internal","mac","address","netmask","family"]
+stack Error [ERR_SYNTHETIC]: JavaScript Callstack at Object.getReport (node:internal/process/report:39:13) {"code":"ERR_SYNTHETIC"}
+heap ["totalMemory","executableMemory","totalCommittedMemory","availableMemory","totalGlobalHandlesMemory","usedGlobalHandlesMemory","usedMemory","memoryLimit","mallocedMemory","externalMemory","peakMallocedMemory","nativeContextCount","detachedContextCount","doesZapGarbage","heapSpaces"] true ["memorySize","committedMemory","capacity","used","available"]
+native true true ["pc","symbol"] true
+usage ["free_memory","total_memory","rss","constrained_memory","available_memory","userCpuSeconds","kernelCpuSeconds","cpuConsumptionPercent","userCpuConsumptionPercent","kernelCpuConsumptionPercent","maxRss","pageFaults","fsActivity"] ["number","number","number","number","number","number","number","number","number","number","number","object","object"]
+uvthread ["userCpuSeconds","kernelCpuSeconds","cpuConsumptionPercent","userCpuConsumptionPercent","kernelCpuConsumptionPercent","fsActivity"]
+env true
+limits ["core_file_size_blocks","data_seg_size_bytes","file_size_blocks","max_locked_memory_bytes","max_memory_size_bytes","open_files","stack_size_bytes","cpu_time_seconds","max_user_processes","virtual_memory_bytes"] {"soft":"n","hard":"n"}
+shared true true
+workers []
+frame at Object.getReport (node:internal/process/report:39:13)
+err TypeError: bad at Object.<anonymous> (<file>:93:11) {"code":"E_X","extra":"[object Object]"}
+plain {"message":"No stack.","stack":["Unavailable."],"errorProperties":{}}
+write named -> one.json JavaScript API API one.json Error [ERR_SYNTHETIC]: JavaScript Callstack at Object.writeReport (node:internal/process/report:30:13)
+write err -> two.json TypeError: bad {"code":"E_X","extra":"[object Object]"}
+write err only -> three.json RangeError: r
+write default name -> true true
+write compact -> 2 true JavaScript API
+write excludes -> false false false false
+write absolute -> 
+pretty -> |{|  "header": {|    "reportVersion": 5,
+tcp {"type":"tcp","is_active":true,"is_referenced":true,"address":"addr","localEndpoint":{"host":"localhost","ip4":"127.0.0.1","port":"n"},"remoteEndpoint":null,"sendBufferSize":"n","recvBufferSize":"n","fd":"n","writeQueueSize":"n","readable":false,"writable":false} localhost 127.0.0.1
+tcp client {"type":"tcp","is_active":true,"is_referenced":true,"address":"addr","localEndpoint":{"host":"localhost","ip4":"127.0.0.1","port":"n"},"remoteEndpoint":{"host":"localhost","ip4":"127.0.0.1","port":"n"},"sendBufferSize":"n","recvBufferSize":"n","fd":"n","writeQueueSize":"n","readable":true,"writable":true} 127.0.0.1
+tcp client excludeNetwork {"type":"tcp","is_active":true,"is_referenced":true,"address":"addr","localEndpoint":{"ip4":"127.0.0.1","host":"127.0.0.1","port":"n"},"remoteEndpoint":{"ip4":"127.0.0.1","host":"127.0.0.1","port":"n"},"sendBufferSize":"n","recvBufferSize":"n","fd":"n","writeQueueSize":"n","readable":true,"writable":true}
+udp {"type":"udp","is_active":true,"is_referenced":true,"address":"addr","localEndpoint":{"host":"localhost","ip4":"127.0.0.1","port":"n"},"remoteEndpoint":null,"sendBufferSize":"n","recvBufferSize":"n","fd":"n","writeQueueSize":"n","writeQueueCount":"n"}
+pipe [{"type":"pipe","is_active":true,"is_referenced":true,"address":"addr","localEndpoint":"<TMP>/s.sock","remoteEndpoint":null,"sendBufferSize":"n","recvBufferSize":"n","fd":"n","writeQueueSize":"n","readable":false,"writable":false}]
+timer {"type":"timer","is_active":true,"is_referenced":true,"address":"addr","repeat":"n","firesInMsFromNow":"n","expired":false}
+timer unref true false
+fs_event [{"type":"fs_event","is_active":true,"is_referenced":true,"address":"addr","filename":"<TMP>"}]
+fs_poll [{"type":"fs_poll","is_active":true,"is_referenced":true,"address":"addr","filename":"<TMP>/one.json"}]
+signal 1 [{"type":"signal","is_active":true,"is_referenced":false,"address":"addr","signum":"n","signal":"SIGHUP"}]
+message ports 2
+worker 1 ["header","javascriptStack","javascriptHeap","nativeStack","resourceUsage","uvthreadResourceUsage","libuv","workers","environmentVariables","userLimits","sharedObjects"] ["reportVersion","event","trigger","filename","dumpEventTime","dumpEventTimeStamp","processId","threadId","cwd","commandLine","nodejsVersion","wordSize","arch","platform","componentVersions","release","osName","osRelease","osVersion","osMachine","cpus","networkInterfaces","host"]
+worker header Worker thread subreport GetReport true null true 0
+worker stack {"message":"No stack.","stack":["Unavailable."],"errorProperties":{}}
+worker write 1 API Worker thread subreport
+worker gone 0
+busy GetReport ["at spin ([worker eval]:1:19)","at  ([worker eval]:1:31)"]
+blocked GetReport ["at block ([worker eval]:2:32)"]
+terminate 1 0

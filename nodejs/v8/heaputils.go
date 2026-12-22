@@ -2,10 +2,7 @@ package v8
 
 import (
 	"bytes"
-	"fmt"
 	"os"
-	"sync/atomic"
-	"time"
 
 	"github.com/samyfodil/warp/js"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
@@ -55,7 +52,7 @@ func createHeapSnapshotStream(r *js.Runtime, numbers bool) (js.Value, error) {
 func triggerHeapSnapshot(r *js.Runtime, name js.Value, numbers bool) (js.Value, error) {
 	var path string
 	if name.IsUndefined() {
-		path = diagnosticFilename(r, "Heap", "heapsnapshot")
+		path = builtin.DiagnosticFilename(r, builtin.ThreadID(r), "Heap", "heapsnapshot")
 	} else if b, ok := r.Bytes(name); ok {
 		path = string(b)
 	} else {
@@ -213,14 +210,4 @@ func writeSnapshotFile(r *js.Runtime, path string, numbers bool) error {
 		return builtin.UVException(r, err, "close", path, "")
 	}
 	return nil
-}
-
-var diagnosticSeq atomic.Int32
-
-// diagnosticFilename is node's DiagnosticFilename: prefix.YYYYMMDD.HHMMSS.pid.thread.seq.ext, the
-// sequence counting every such name the process makes.
-func diagnosticFilename(r *js.Runtime, prefix, ext string) string {
-	now := time.Now()
-	pid := nodehost.Of(r).Host.Proc.Getpid()
-	return fmt.Sprintf("%s.%s.%d.0.%03d.%s", prefix, now.Format("20060102.150405"), pid, diagnosticSeq.Add(1), ext)
 }

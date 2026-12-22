@@ -113,7 +113,7 @@ func signalWrapBinding(r *js.Runtime) (js.Value, error) {
 		s := &signalWrap{loop: loop, wrap: w, handle: loop.NewHandle()}
 		s.handle.Unref()
 		userRef := true
-		s.untrack = loop.TrackHandleWrap(w, func() bool { return userRef && !s.closed })
+		s.untrack = loop.TrackHandleWrap(w, s, func() bool { return userRef && !s.closed })
 		syncRef := func() {
 			if userRef && s.signum != 0 && !s.closed {
 				s.handle.Ref()

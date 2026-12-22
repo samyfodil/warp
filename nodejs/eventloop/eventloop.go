@@ -145,6 +145,7 @@ type EventLoop struct {
 	rejections         rejections
 	handleWraps        resources
 	reqWraps           resources
+	early              bool                         // in BeforeLibuv
 	signals            [maxSignal + 1][]*signalWrap // the started Signal handles, by signal
 	signalCount        [maxSignal + 1]atomic.Int32  // how many, read off the loop (HasSignalHandler)
 	hasRejectionToWarn bool
@@ -873,6 +874,16 @@ func (loop *EventLoop) Terminate() {
 // It reports false if the loop is terminated.
 func (loop *EventLoop) RunOnLoop(fn func(*js.Runtime)) bool {
 	return loop.addAuxJob(func() { fn(loop.vm) })
+}
+
+// RequestInterrupt runs fn on the loop's goroutine soon, as node's Environment::RequestInterrupt: at
+// the next safe point of the JS running then (js.Runtime.RequestInterrupt), or from the loop when no
+// JS runs. fn must not run JS. Safe from any goroutine. It reports false if the loop is terminated;
+// fn may then never run.
+func (loop *EventLoop) RequestInterrupt(fn func(*js.Runtime)) bool {
+	vm := loop.vm
+	vm.RequestInterrupt(func() { fn(vm) })
+	return loop.RunOnLoop(func(r *js.Runtime) { r.RunInterrupts() })
 }
 
 func (loop *EventLoop) addAuxJob(fn func()) bool {

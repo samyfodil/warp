@@ -15,8 +15,7 @@ import (
 // tryGetCwd, and the uncaught exception handler that is process._fatalException, with the capture
 // callback process.setUncaughtExceptionCaptureCallback sets. process's three are the module's
 // functions, made with the process object; each runs in node's frame, with node's reads, calls and
-// conversions at their lines and columns. process.report is not in warp, so the capture callback
-// does not save and restore its reportOnUncaughtException.
+// conversions at their lines and columns.
 
 func init() { builtin.RegisterInternal("internal/process/execution", loadExecution) }
 
@@ -696,13 +695,17 @@ func (e *execution) stdinEnd(c js.FunctionCall) (js.Value, error) {
 // of 'uncaughtException'; null clears it.
 func (e *execution) setCaptureJS(c js.FunctionCall) (js.Value, error) {
 	fn := c.Argument(0)
-	if fn.IsNull() {
-		if err := e.state.Set("captureFn", fn); err != nil {
-			return js.Value{}, err
+	return e.in("setUncaughtExceptionCaptureCallback", 108, 7, c.This, e.fns[xSetCapture], func(x *goutil.Run) js.Value {
+		if fn.IsNull() {
+			x.Set(109, 37, e.state, "captureFn", fn)
+			if x.Err == nil {
+				x.Fail(e.toggleAbort(1))
+			}
+			report := x.Get(111, 13, e.p.o, "report")
+			flag := x.Get(111, 70, e.state, "reportFlag")
+			x.Set(111, 46, report, "reportOnUncaughtException", flag)
+			return js.Value{}
 		}
-		return js.Value{}, e.toggleAbort(1)
-	}
-	return e.in("setUncaughtExceptionCaptureCallback", 115, 11, c.This, e.fns[xSetCapture], func(x *goutil.Run) js.Value {
 		if !fn.IsFunction() {
 			e.throw(x, 115, 11, "ERR_INVALID_ARG_TYPE", x.Str("fn"), x.Array(x.Str("Function"), x.Str("null")), fn)
 			return js.Value{}
@@ -715,6 +718,9 @@ func (e *execution) setCaptureJS(c js.FunctionCall) (js.Value, error) {
 		if x.Err == nil {
 			x.Fail(e.toggleAbort(0))
 		}
+		on := x.Get(123, 20, x.Get(123, 13, e.p.o, "report"), "reportOnUncaughtException")
+		x.Set(122, 36, e.state, "reportFlag", x.Bool(on.IsBool() && on.ToBoolean()))
+		x.Set(124, 44, x.Get(124, 11, e.p.o, "report"), "reportOnUncaughtException", x.Bool(false))
 		return js.Value{}
 	})
 }

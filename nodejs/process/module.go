@@ -30,6 +30,20 @@ func newRelease(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	for _, kv := range releaseProps() {
+		v, err := r.ToValue(kv[1])
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := o.DefineDataProperty(kv[0], v, false, true, true); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return o, nil
+}
+
+// releaseProps are process.release's members, in its order.
+func releaseProps() [][2]string {
 	dir := "https://nodejs.org/download/release/" + eventloop.NodeVersion + "/"
 	base := dir + "node-" + eventloop.NodeVersion
 	props := [][2]string{{"name", "node"}, {"sourceUrl", base + ".tar.gz"}, {"headersUrl", base + "-headers.tar.gz"}}
@@ -40,16 +54,7 @@ func newRelease(r *js.Runtime) (js.Value, error) {
 		}
 		props = append(props, [2]string{"libUrl", dir + "win-" + a + "/node.lib"})
 	}
-	for _, kv := range props {
-		v, err := r.ToValue(kv[1])
-		if err != nil {
-			return js.Value{}, err
-		}
-		if err := o.DefineDataProperty(kv[0], v, false, true, true); err != nil {
-			return js.Value{}, err
-		}
-	}
-	return o, nil
+	return props
 }
 
 // envValue is the host environment's value of key.

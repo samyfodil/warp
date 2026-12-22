@@ -540,7 +540,7 @@ func histogramClasses(r *js.Runtime) (js.Value, js.Value, error) {
 			return js.Value{}, err
 		}
 		ih.wrap.MakeWeak()
-		ih.untrack = loop.TrackHandleWrap(ih.wrap, ih.hasRef)
+		ih.untrack = loop.TrackHandleWrap(ih.wrap, ih, ih.hasRef)
 		err = loop.OnCollect(obj, func() error {
 			ih.close(js.Value{})
 			return nil

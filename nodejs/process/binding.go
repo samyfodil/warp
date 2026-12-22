@@ -355,13 +355,22 @@ const (
 )
 
 func (p *proc) getrusage(syscallName string, who int) (hostos.Rusage, error) {
+	ru, err := p.rusage(who)
+	if err != nil {
+		return hostos.Rusage{}, builtin.UVException(p.r, err, syscallName, "", "")
+	}
+	return ru, nil
+}
+
+// rusage is uv_getrusage, or uv_getrusage_thread for rusageThread, which is Linux's.
+func (p *proc) rusage(who int) (hostos.Rusage, error) {
 	l, ok := p.h.Proc.(hostos.ResourceUser)
 	if !ok || who == rusageThread && runtime.GOOS != "linux" {
-		return hostos.Rusage{}, builtin.UVException(p.r, syscall.ENOSYS, syscallName, "", "")
+		return hostos.Rusage{}, syscall.ENOSYS
 	}
 	ru, err := l.Getrusage(who)
 	if err != nil {
-		return hostos.Rusage{}, builtin.UVException(p.r, err, syscallName, "", "")
+		return hostos.Rusage{}, err
 	}
 	if runtime.GOOS == "windows" {
 		// libuv reads each time through FileTimeToSystemTime: whole milliseconds, within a day.

@@ -8,6 +8,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 )
 
@@ -191,7 +192,7 @@ func nearHeapLimit(r *js.Runtime, n int) {
 				loop.HandleError(err)
 				return
 			}
-			name := diagnosticFilename(r, "Heap", "heapsnapshot")
+			name := builtin.DiagnosticFilename(r, builtin.ThreadID(r), "Heap", "heapsnapshot")
 			if dir != "" {
 				name = strings.TrimSuffix(dir, "/") + "/" + name
 			}

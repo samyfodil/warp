@@ -19,6 +19,12 @@ func init() {
 	builtin.RegisterInternal("internal/worker", loadLib)
 	builtin.RegisterInternal("worker_threads", loadThreads)
 	builtin.CoreModule("worker_threads", "worker_threads")
+	builtin.ThreadID = func(r *js.Runtime) uint64 {
+		if t, ok := r.Data(infoKey{}).(*thread); ok {
+			return uint64(t.id)
+		}
+		return 0
+	}
 }
 
 // lib is internal/worker in a Runtime.

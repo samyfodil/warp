@@ -40,6 +40,9 @@ type Invocation struct {
 	// Worker is a worker thread's process: it is not the main thread and does not own the process
 	// state (bootstrap/switches/is_not_main_thread.js and does_not_own_process_state.js).
 	Worker bool
+	// CommandLine is the process's own command line, which a diagnostic report shows (node's
+	// cmdline). Without one, a report shows Argv0, NodeArgs, ExecArgv and the rest of Argv.
+	CommandLine []string
 }
 
 type invocationKey struct{}
@@ -332,6 +335,14 @@ func (p *proc) build() error {
 // opensslVersion is the OpenSSL release node 23.11.1 builds with.
 const opensslVersion = "3.0.16"
 
+// componentVersions are process.versions, by name: node, and openssl for the crypto and TLS that
+// stand in for node's OpenSSL build (config's hasOpenSSL, crypto.constants.OPENSSL_VERSION_NUMBER):
+// node's lib and packages take versions.openssl for crypto support. Warp has no V8 or libuv whose
+// versions it could report.
+func componentVersions() [][2]string {
+	return [][2]string{{"node", strings.TrimPrefix(eventloop.NodeVersion, "v")}, {"openssl", opensslVersion}}
+}
+
 // createProcessObject is node's CreateProcessObject: version, versions, arch, platform, release,
 // _rawDebug.
 func (p *proc) createProcessObject(b *builder) error {
@@ -348,18 +359,14 @@ func (p *proc) createProcessObject(b *builder) error {
 		return err
 	}
 	b.data("version", eventloop.NodeVersion, false, true, true)
-	// versions lists node, and openssl for the crypto and TLS that stand in for node's OpenSSL
-	// build (config's hasOpenSSL, crypto.constants.OPENSSL_VERSION_NUMBER): node's lib and packages
-	// take versions.openssl for crypto support. Warp has no V8 or libuv whose versions it could report.
 	versions, err := r.NewObject()
 	if err != nil {
 		return err
 	}
-	if err := versions.DefineDataProperty("node", b.value(strings.TrimPrefix(eventloop.NodeVersion, "v")), false, true, true); err != nil {
-		return err
-	}
-	if err := versions.DefineDataProperty("openssl", b.value(opensslVersion), false, true, true); err != nil {
-		return err
+	for _, kv := range componentVersions() {
+		if err := versions.DefineDataProperty(kv[0], b.value(kv[1]), false, true, true); err != nil {
+			return err
+		}
 	}
 	b.data("versions", versions, false, true, true)
 	b.data("arch", arch(), false, true, true)

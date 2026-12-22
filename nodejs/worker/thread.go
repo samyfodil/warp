@@ -71,7 +71,11 @@ func (t *thread) runEnv() {
 			loop.HandleError(err)
 			return
 		}
-		port, err := messaging.NewPort(vm, t.childData)
+		var port js.Value
+		err := loop.BeforeLibuv(func() (err error) {
+			port, err = messaging.NewPort(vm, t.childData)
+			return err
+		})
 		if err != nil {
 			loop.HandleError(err)
 			return
@@ -105,6 +109,7 @@ func (t *thread) runEnv() {
 // messagePort is gone, and onexit(exitCode, customErr, customErrReason) runs.
 func (t *thread) join(r *js.Runtime) error {
 	t.running = false
+	subWorkersOf(t.r).remove(t)
 	t.uncleanup()
 	t.handle.Close()
 	defer t.wrap.MakeWeak()

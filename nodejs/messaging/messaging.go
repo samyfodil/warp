@@ -438,7 +438,7 @@ func (b *state) newPort(data *portData) (*port, error) {
 		data.own(nil)
 		return nil, err
 	}
-	p.untrack = b.loop.TrackHandleWrap(p.wrap, p.handle.HasRef)
+	p.untrack = b.loop.TrackHandleWrap(p.wrap, p, p.handle.HasRef)
 	// An environment freed with the port open (a worker's that ended) closes it, as node's
 	// CleanupHandles does: its siblings are no longer entangled with it.
 	p.uncleanup = b.loop.AddCleanupHook(func() {
