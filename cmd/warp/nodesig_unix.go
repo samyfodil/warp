@@ -7,6 +7,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"golang.org/x/sys/unix"
 )
@@ -58,7 +59,7 @@ func forwardNodeSignals(loop *eventloop.EventLoop) func() {
 					loop.Signal(sig)
 				case sig == int(syscall.SIGUSR1) || sig == int(syscall.SIGWINCH):
 				default:
-					dieBySignal(sig)
+					hostos.DieBySignal(sig)
 				}
 			case <-done:
 				return

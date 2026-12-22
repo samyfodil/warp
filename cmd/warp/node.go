@@ -94,6 +94,6 @@ func runNode(args []string, memMiB int, opts []js.Option) (int, error) {
 func nodeOutOfMemory(rt *js.Runtime, err error) {
 	if rt != nil && errors.Is(err, js.ErrOutOfMemory) {
 		process.OutOfMemory(rt)
-		dieBySignal(int(syscall.SIGABRT))
+		hostos.DieBySignal(int(syscall.SIGABRT))
 	}
 }
