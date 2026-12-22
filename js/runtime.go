@@ -2904,6 +2904,16 @@ func (r *Runtime) ErrorSite(v Value) (ThrowSite, bool) {
 	return r.vm.ErrorSite(r.own(v))
 }
 
+// CurrentSite is where a report of a value points when neither a throw of it nor its stack trace
+// places it: the innermost frame a stack trace would show now, when its script's source is known
+// (V8's ComputeLocation, which Exception::CreateMessage falls back to).
+func (r *Runtime) CurrentSite() (ThrowSite, bool) {
+	if r.faultErr != nil {
+		return ThrowSite{}, false
+	}
+	return r.vm.CurrentSite()
+}
+
 // ErrorFrames returns the frames of the Error v's stack (those Error.captureStackTrace last took for
 // it, else those it recorded when it was created), rendered the way its "stack" renders them after
 // the header line ("\n    at f (file.js:1:2)" per frame). ok is false when v is not an Error. A host

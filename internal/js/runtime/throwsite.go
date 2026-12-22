@@ -182,6 +182,16 @@ func (vm *VM) ErrorSite(v value.Value) (ThrowSite, bool) {
 	return ThrowSite{}, false
 }
 
+// CurrentSite is where a message made now points when neither a throw nor the value's own frames
+// place it (V8's ComputeLocation): the innermost frame a trace shows, past a builtin's.
+func (vm *VM) CurrentSite() (ThrowSite, bool) {
+	f, ok := vm.topScriptFrame()
+	if !ok {
+		return ThrowSite{}, false
+	}
+	return vm.frameSite(f)
+}
+
 // frameSite is the site of frame f, false for a frame with no script (a builtin's), and for a host
 // frame whose script's source the host does not give.
 func (vm *VM) frameSite(f traceFrame) (ThrowSite, bool) {
