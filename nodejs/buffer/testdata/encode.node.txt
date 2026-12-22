@@ -60,3 +60,61 @@ ucs2Write 6 <6:610047006b00> 2 0
 <4:f0908080> <6:efbfbdefbfbd> "Ø" "" "A"
 <1:61> <0:> <1:61> <1:61> <1:61> <1:fb> <1:fb>
 <1:ab> <0:> <0:> <1:12> <3:abcdef>
+"aGVsébG8=" <5:68656c6c6f> <5:68656c6c6f> 6 5 <7:0068656c6c6f00>
+"😀aGk=" <0:> <0:> 3 0 <7:00000000000000>
+"aG\ud800k=" <2:6869> <2:6869> 3 2 <7:00686900000000>
+"aGVsbG8g d29ybGQh" <12:68656c6c6f20776f726c6421> <12:68656c6c6f20776f726c6421> 12 5 <7:0068656c6c6f00>
+"aGk=aGk=" <2:6869> <2:6869> 5 2 <7:00686900000000>
+"aG=k" <1:68> <1:68> 3 1 <7:00680000000000>
+"aGVsbG8gd29ybGQsIGhlbGxvIGJhc2U2NCE=" <26:68656c6c6f20776f726c642c2068656c6c6f2062617365363421> <26:68656c6c6f20776f726c642c2068656c6c6f2062617365363421> 26 5 <7:0068656c6c6f00>
+"aGVsbG8gd29ybGQsIGhlbGxvIGJhc2U2NCE=é" <26:68656c6c6f20776f726c642c2068656c6c6f2062617365363421> <26:68656c6c6f20776f726c642c2068656c6c6f2062617365363421> 27 5 <7:0068656c6c6f00>
+"éaGVsbG8gd29ybGQsIGhlbGxvIGJhc2U2NCE=" <26:68656c6c6f20776f726c642c2068656c6c6f2062617365363421> <26:68656c6c6f20776f726c642c2068656c6c6f2062617365363421> 27 5 <7:0068656c6c6f00>
+"aGVsbG8gd€29ybGQsIGhlbGxvIGJhc2U2NCE=" <26:68656c6c6f20776f726c642c2068656c6c6f2062617365363421> <26:68656c6c6f20776f726c642c2068656c6c6f2062617365363421> 27 5 <7:0068656c6c6f00>
+"ŁŁŁŁ" <3:000000> <3:000000> 3 3 <7:00000000000000>
+"𜐲aGVsbG8gd29ybGQsIGhlbGxvIGJhc2U2NCE=" <27:d7668656c6c6f20776f726c642c2068656c6c6f206261736536342> <27:d7668656c6c6f20776f726c642c2068656c6c6f206261736536342> 27 5 <7:00d7668656c600>
+"aG𜐲aGVsbG8gd29ybGQsIGhlbGxvIGJhc2U2NCE=" <29:686d7668656c6c6f20776f726c642c2068656c6c6f2062617365363421> <29:686d7668656c6c6f20776f726c642c2068656c6c6f2062617365363421> 29 5 <7:00686d76686500>
+"aGVsbG8gd29ybGQsIGhlbGxvIGJhc2U2NCE=𐑁" <26:68656c6c6f20776f726c642c2068656c6c6f2062617365363421> <26:68656c6c6f20776f726c642c2068656c6c6f2062617365363421> 28 5 <7:0068656c6c6f00>
+"=" 0 0 <0:>
+"==" 0 0 <0:>
+"a===" 1 1 <0:>
+"é=" 0 0 <0:>
+"aGké==" 3 3 <2:6869>
+"é" 0 0 <0:>
+"aGé=" 2 2 <1:68>
+"abé1" <1:ab> 2
+"abé" <1:ab> 1
+"é" <0:> 0
+"a\ud800b" <0:> 1
+"abcé" <1:ab> 2
+"0a😀0b" <1:0a> 3
+"ıĲ" <1:12> 1
+"1Ĳab" <2:12ab> 2
+"𜐲ab" <2:12ab> 2
+"ab𜐲" <2:ab12> 2
+"a𜐲b" <2:a12b> 2
+"héllo" <5:68e96c6c6f> <5:68e96c6c6f> <10:6800e9006c006c006f00> 2 2 2
+"€" <1:ac> <1:ac> <2:ac20> 1 2 2
+"😀x" <3:3d0078> <3:3d0078> <6:3dd800de7800> 2 2 2
+"ab\ud800" <3:616200> <3:616200> <6:6100620000d8> 2 2 2
+"plain" <5:706c61696e> <5:706c61696e> <10:70006c00610069006e00> 2 2 2
+atob "aGk=" "hi"
+atob "aG k=" "hi"
+atob "aé==" InvalidCharacterError 5 Invalid character
+atob "a" InvalidCharacterError 5 The string to be decoded is not correctly encoded.
+atob " aGk = " "hi"
+atob "aGk" "hi"
+atob "aGk==" InvalidCharacterError 5 Invalid character
+atob "€" InvalidCharacterError 5 Invalid character
+atob "" ""
+btoa "héllo" "aOlsbG8="
+btoa "€" InvalidCharacterError 5 Invalid character
+btoa "abc" "YWJj"
+btoa "" ""
+btoa "ÿþ" "//4="
+fill "é" latin1 <5:e9e9e9e9e9>
+fill "é" utf8 <5:c3a9c3a9c3>
+fill "a" utf8 <5:6161616161>
+fill "ab" latin1 <5:6162616261>
+fill "😀" ucs2 <5:3dd800de3d>
+fill "" utf8 <5:0000000000>
+fill "Ā" latin1 <5:0000000000>

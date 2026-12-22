@@ -227,13 +227,13 @@ func (s *state) fromStringFast(str string, e encoding) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	length := unitLen(str)
-	if length >= maxLength {
-		return s.createFromString(str, e, byteLength(str, e))
+	units := unitLen(str)
+	if units >= maxLength {
+		return s.createFromString(str, e, unitsByteLength(str, units, e))
 	}
-	length *= 4
+	length := units * 4
 	if length >= maxLength {
-		length = byteLength(str, e)
+		length = unitsByteLength(str, units, e)
 	}
 	if length >= maxLength {
 		return s.createFromString(str, e, length)
