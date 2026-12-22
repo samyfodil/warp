@@ -286,18 +286,29 @@ func (d *Dir) prune() {
 		if err != nil || time.Since(fi.ModTime()) < StaleAge {
 			continue
 		}
-		if dir, err := d.fs.Open(sub); err == nil {
-			files, err := dir.ReadDir(-1)
-			dir.Close()
-			if err != nil {
-				continue
-			}
-			for _, f := range files {
-				d.fs.Remove(filepath.Join(sub, f.Name()))
+		d.removeTree(sub)
+	}
+}
+
+// removeTree removes the directory dir and all it holds (the units, and what an embedder keeps
+// beside them: see js.Runtime.CompileCacheRoot), as far as it can.
+func (d *Dir) removeTree(dir string) {
+	if f, err := d.fs.Open(dir); err == nil {
+		entries, err := f.ReadDir(-1)
+		f.Close()
+		if err != nil {
+			return
+		}
+		for _, e := range entries {
+			p := filepath.Join(dir, e.Name())
+			if e.IsDir() {
+				d.removeTree(p)
+			} else {
+				d.fs.Remove(p)
 			}
 		}
-		d.fs.Remove(sub)
 	}
+	d.fs.Remove(dir)
 }
 
 // DefaultDir is where units are kept when no directory is named: warp/units in the user's cache

@@ -626,3 +626,24 @@ func enableIn(r *js.Runtime, global js.Value, opts builtin.ContextOptions) error
 }
 
 func init() { builtin.OnNewContext(enableIn) }
+
+// MemoryObject is the main context's WebAssembly.Memory over mem, a memory of a module Go
+// instantiated in a wazy runtime of its own: one object for mem, whose buffer follows its growth
+// as an instance's memory's does.
+func MemoryObject(r *js.Runtime, mem wa.Memory) (js.Value, error) {
+	s, err := get(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return s.main.memoryObject(mem, source{s.main.name("memory"), "memory"}, false)
+}
+
+// TrapError is what JS throws for err, the failure of a wasm call Go made: the RuntimeError of its
+// trap, a RangeError for a stack overflow, as an export JS called would throw.
+func TrapError(r *js.Runtime, err error) error {
+	s, gerr := get(r)
+	if gerr != nil {
+		return gerr
+	}
+	return s.main.trapError(err)
+}

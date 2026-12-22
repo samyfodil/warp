@@ -1,0 +1,57 @@
+keys __esModule,transformSync
+__esModule {"value":true,"writable":false,"enumerable":false,"configurable":false}
+transformSync function get 0 undefined true false true
+fn transformSync 2 object
+strip ok {"code":"let x         = 1;\n                         "}
+nullish ok {"code":""}
+undefined ok {"code":""}
+number ok {"code":"12"}
+toString ok {"code":"let y         = \"\""}
+symbol TypeError: Cannot convert a Symbol value to a string | Object.transformSync (node:internal/deps/amaro/dist/index:498:17)
+unicode ok {"code":"const a = \"é😀\";            "}
+lone surrogate threw {"code":"InvalidSyntax","message":"  x Expected ';', '}' or <eof>\n   ,----\n 1 | let �x: number = 1\n   : ^|^ ^\n   :  `-- This is the expression part of an expression statement\n   `----\n  x Unexpected character '�'\n   ,----\n 1 | let �x: number = 1\n   :     ^\n   `----\n"}
+enum threw {"code":"UnsupportedSyntax","message":"  x TypeScript enum is not supported in strip-only mode\n   ,----\n 1 | enum A {}\n   : ^^^^^^^^^\n   `----\n"}
+invalid threw {"code":"InvalidSyntax","message":"  x Unexpected token `=`. Expected an identifier, void, yield, null, await, break, a string literal, a numeric literal, true, false, `, -, import, this, typeof, {, [, (\n   ,----\n 1 | let x: = 1\n   :        ^\n   `----\n"}
+eof threw {"code":"InvalidSyntax","message":"  x Unexpected eof\n   ,----\n 1 | xxx: \n   `----\n"}
+generic arrow ok {"code":"let x =     (a   ) => a;"}
+namespace threw {"code":"UnsupportedSyntax","message":"  x TypeScript namespace declaration is not supported in strip-only mode\n   ,----\n 1 | namespace N { export const x = 1 }\n   : ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n   `----\n"}
+namespace transform ok {"code":"(function(N) {\n    N.x = 1;\n})(N || (N = {}));\nvar N;\n"}
+module keyword threw {"code":"UnsupportedSyntax","message":"  x `module` keyword is not supported. Use `namespace` instead.\n   ,----\n 1 | module N { }\n   : ^^^^^^\n   `----\n"}
+enum transform ok {"code":"var E = /*#__PURE__*/ function(E) {\n    E[E[\"A\"] = 0] = \"A\";\n    E[E[\"B\"] = 5] = \"B\";\n    return E;\n}(E || {});\nexport { E };\n","map":"{\"version\":3,\"sources\":[\"<anon>\"],\"sourcesContent\":[\"enum E { A, B = 5 }\\nexport { E }\"],\"names\":[],\"mappings\":\"AAAA,IAAA,AAAK,2BAAA;;;WAAA;EAAA;AACL,SAAS,CAAC,GAAE\"}"}
+sourceMap filename ok {"code":"let x = 1;\n","map":"{\"version\":3,\"sources\":[\"f.ts\"],\"names\":[],\"mappings\":\"AAAA,IAAI,IAAY\"}"}
+param property threw {"code":"UnsupportedSyntax","message":"  x TypeScript parameter property is not supported in strip-only mode\n   ,----\n 1 | class A { constructor(public x: number) {} }\n   :                              ^^^^^^^^^\n   `----\n"}
+param property transform ok {"code":"class A {\n    x;\n    constructor(x){\n        this.x = x;\n    }\n}\n"}
+import type ok {"code":"                            import { B } from \"b\"; let v    = B;"}
+decorator ok {"code":"@dec class A {}"}
+angle assertion threw {"code":"UnsupportedSyntax","message":"  x The angle-bracket syntax for type assertions, `<T>expr`, is not supported in type strip mode. Instead, use the 'as' syntax: `expr as T`.\n   ,----\n 1 | let x = 1 as any satisfies unknown; let y = <any>x;\n   :                                             ^^^^^^\n   `----\n"}
+transform options ok {"code":"let x = 1;\n"}
+mode symbol Error: invalid type: JsValue(Symbol(q)), expected enum Mode | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+mode bare symbol Error: invalid type: JsValue(Symbol), expected enum Mode | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+mode arrow Error: invalid type: JsValue(Function), expected enum Mode | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+mode function Error: invalid type: JsValue(Function(named)), expected enum Mode | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+mode array Error: invalid length 3, expected 1 | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+mode object Error: unknown variant `a`, expected `strip-only` or `transform` | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+mode error Error: invalid length 0, expected 1 | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+mode date Error: invalid length 0, expected 1 | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+mode bigint Error: invalid type: JsValue(BigInt), expected enum Mode | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+mode null Error: invalid type: unit value, expected enum Mode | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+mode undefined Error: invalid type: unit value, expected enum Mode | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+mode true Error: invalid type: boolean `true`, expected enum Mode | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+mode number Error: invalid type: floating point `5.0`, expected enum Mode | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+mode bytes Error: invalid length 2, expected 1 | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+mode buffer Error: invalid length 0, expected 1 | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+mode map Error: invalid length 0, expected 1 | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+mode nope Error: unknown variant `nope`, expected `strip-only` or `transform` | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+mode strip-only ok {"code":"let x         = 1"}
+transform number Error: invalid type: floating point `5.0`, expected struct Config | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+transform array ok {"code":"let x = 1;\n"}
+filename bytes Error: invalid type: byte array, expected a string | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+sourceMap string Error: invalid type: string "yes", expected a boolean | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+sourceMap number Error: invalid type: floating point `1.0`, expected a boolean | module2.exports.__wbindgen_error_new (node:internal/deps/amaro/dist/index:404:19) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+getter throws Error: getter | Object.transformSync (node:internal/deps/amaro/dist/index:501:8)
+inner getter throws Error: inner | module2.exports.__wbg_getwithrefkey_1dc361bd10053bfe (node:internal/deps/amaro/dist/index:275:34) | module2.exports.transformSync (node:internal/deps/amaro/dist/index:232:14) | Object.transformSync (node:internal/deps/amaro/dist/index:499:30)
+proxy options ok {"code":"let x         = 1"}
+proxy log ownKeys,gopd mode,get mode
+reentrant ok {"code":"let x         = 1"}
+reentrant log ["let y         = \"\""]
+after errors ok {"code":"let z          = true"}

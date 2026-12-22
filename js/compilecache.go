@@ -15,6 +15,17 @@ func WithCompileCache(dir string) Option {
 	}
 }
 
+// CompileCacheRoot is the subdirectory of this build's units in the directory WithCompileCache
+// named, made if it is missing, where the embedder may keep what it compiles for this build too
+// (removed with the units once another build has replaced it); "" without a compile cache, or when
+// it cannot be made.
+func (r *Runtime) CompileCacheRoot() string {
+	if r.unitCache == nil || r.unitCache.MkdirRoot() != nil {
+		return ""
+	}
+	return r.unitCache.Root()
+}
+
 // A CompileCache is a store of compiled units over a directory that a compile names in its
 // ScriptOrigin, as V8's embedder hands a compile its CachedData (node's compile cache keeps the
 // user's modules there, not its own).

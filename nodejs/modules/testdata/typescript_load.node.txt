@@ -1,0 +1,16 @@
+a.ts {"n":2,"t":"number"}
+c.cts {"s":"cts"}
+enum.ts SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]:   x TypeScript enum is not supported in strip-only mode
+   ,----
+ 1 | enum E { A }
+   : ^^^^^^^^^^^^
+   `----
+ | parseTypeScript (node:internal/modules/typescript:67:15) | processTypeScriptCode (node:internal/modules/typescript:129:42) | stripTypeScriptModuleTypes (node:internal/modules/typescript:196:22) | Module._compile (node:internal/modules/cjs/loader:1686:15)
+bad.ts SyntaxError [ERR_INVALID_TYPESCRIPT_SYNTAX]:   x Unexpected token `=`. Expected an identifier, void, yield, null, await, break, a string literal, a numeric literal, true, false, `, -, import, this, typeof, {, [, (
+   ,----
+ 1 | let x: = 1;
+   :        ^
+   `----
+ | parseTypeScript (node:internal/modules/typescript:69:15) | processTypeScriptCode (node:internal/modules/typescript:129:42) | stripTypeScriptModuleTypes (node:internal/modules/typescript:196:22) | Module._compile (node:internal/modules/cjs/loader:1686:15)
+warning ExperimentalWarning Type Stripping is an experimental feature and might change at any time
+m.mts {"v":3}

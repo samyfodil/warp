@@ -13,8 +13,7 @@ const tsScript = "node:internal/modules/typescript"
 func init() { register("internal/modules/typescript", (*mod).typescriptExports) }
 
 // tsMod is internal/modules/typescript: TypeScript stripped of its types, or transformed, by amaro's
-// parser. warp is a build without amaro (no process.versions.amaro): where the parser would load,
-// internal/util's assertTypeScript throws ERR_NO_TYPESCRIPT, after the validation both share.
+// parser (internal/deps/amaro/dist/index, nodejs/internal/amaro).
 type tsMod struct {
 	m *mod
 	f *frames
@@ -230,7 +229,9 @@ func (t *tsMod) syntaxError(e js.Value, line int, code string) error {
 		return err
 	}
 	t.f.At("parseTypeScript", line, 15)
-	return nerrors.ThrowNew(t.m.r, "", code, msg)
+	err = nerrors.ThrowNew(t.m.r, "", code, msg)
+	t.f.At("parseTypeScript", line, 9)
+	return err
 }
 
 // process is node's processTypeScriptCode(code, options), in its frame: the parsed code, with its

@@ -22,5 +22,72 @@ Please open an issue with this stack trace at https://github.com/nodejs/node/iss
  | assert (node:internal/assert:11:11) | stripTypeScriptModuleTypes (node:internal/modules/typescript:168:3)
 module node_modules Error [ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING]: Stripping types is currently unsupported for files under node_modules, for "/a/node_modules/b.ts" | stripTypeScriptModuleTypes (node:internal/modules/typescript:170:11)
 module node_modules warn Error [ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING]: Stripping types is currently unsupported for files under node_modules, for "/a/node_modules/c.ts" | stripTypeScriptModuleTypes (node:internal/modules/typescript:170:11)
+parse strip ok "let a         = 1;\n                         \nconst f =     (v   )    => v;"
+parse strip unicode ok "const s         = \"é😀\\u{1F600}\";            "
+parse strip enum SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]:   x TypeScript enum is not supported in strip-only mode
+   ,----
+ 1 | enum E { A }
+   : ^^^^^^^^^^^^
+   `----
+ | parseTypeScript (node:internal/modules/typescript:67:15) | processTypeScriptCode (node:internal/modules/typescript:129:42) | stripTypeScriptTypes (node:internal/modules/typescript:106:10)
+parse strip namespace SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]:   x TypeScript namespace declaration is not supported in strip-only mode
+   ,----
+ 1 | namespace N { export const x = 1 }
+   : ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   `----
+ | parseTypeScript (node:internal/modules/typescript:67:15) | processTypeScriptCode (node:internal/modules/typescript:129:42) | stripTypeScriptTypes (node:internal/modules/typescript:106:10)
+parse strip param property SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]:   x TypeScript parameter property is not supported in strip-only mode
+   ,----
+ 1 | class A { constructor(public x: number) {} }
+   :                              ^^^^^^^^^
+   `----
+ | parseTypeScript (node:internal/modules/typescript:67:15) | processTypeScriptCode (node:internal/modules/typescript:129:42) | stripTypeScriptTypes (node:internal/modules/typescript:106:10)
+parse strip angle assertion SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]:   x The angle-bracket syntax for type assertions, `<T>expr`, is not supported in type strip mode. Instead, use the 'as' syntax: `expr as T`.
+   ,----
+ 1 | let y = <any>x;
+   :         ^^^^^^
+   `----
+ | parseTypeScript (node:internal/modules/typescript:67:15) | processTypeScriptCode (node:internal/modules/typescript:129:42) | stripTypeScriptTypes (node:internal/modules/typescript:106:10)
+parse invalid SyntaxError [ERR_INVALID_TYPESCRIPT_SYNTAX]:   x Unexpected token `=`. Expected an identifier, void, yield, null, await, break, a string literal, a numeric literal, true, false, `, -, import, this, typeof, {, [, (
+   ,----
+ 1 | let x: = 1
+   :        ^
+   `----
+ | parseTypeScript (node:internal/modules/typescript:69:15) | processTypeScriptCode (node:internal/modules/typescript:129:42) | stripTypeScriptTypes (node:internal/modules/typescript:106:10)
+parse invalid eof SyntaxError [ERR_INVALID_TYPESCRIPT_SYNTAX]:   x Unexpected eof
+   ,----
+ 1 | let x = (
+   `----
+ | parseTypeScript (node:internal/modules/typescript:69:15) | processTypeScriptCode (node:internal/modules/typescript:129:42) | stripTypeScriptTypes (node:internal/modules/typescript:106:10)
+parse transform ok "var E = /*#__PURE__*/ function(E) {\n    E[E[\"A\"] = 0] = \"A\";\n    E[E[\"B\"] = 5] = \"B\";\n    return E;\n}(E || {});\nexport { E };\n"
+parse transform class ok "class A {\n    x;\n    constructor(x){\n        this.x = x;\n    }\n}\n"
+parse transform module SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]:   x `module` keyword is not supported. Use `namespace` instead.
+   ,----
+ 1 | module N { }
+   : ^^^^^^
+   `----
+ | parseTypeScript (node:internal/modules/typescript:67:15) | processTypeScriptCode (node:internal/modules/typescript:129:42) | stripTypeScriptTypes (node:internal/modules/typescript:106:10)
+parse transform sourceMap ok "let a = 1;\nvar E = /*#__PURE__*/ function(E) {\n    E[E[\"A\"] = 0] = \"A\";\n    return E;\n}(E || {});\n\n\n//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIiJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiQUFBQSxJQUFJLElBQVk7QUFDaEIsSUFBQSxBQUFLLDJCQUFBOztXQUFBO0VBQUEifQ=="
+parse transform sourceUrl ok "let a = 1;\n\n\n//# sourceURL=file:///a.ts"
+parse many ok 4380
+module strip ok "                           \nexport const b    = 1;\n\n//# sourceURL=a.ts"
+module export enum SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]:   x TypeScript enum is not supported in strip-only mode
+   ,----
+ 1 | export enum E { A }
+   :        ^^^^^^^^^^^^
+   `----
+ | parseTypeScript (node:internal/modules/typescript:67:15) | processTypeScriptCode (node:internal/modules/typescript:129:42) | stripTypeScriptModuleTypes (node:internal/modules/typescript:196:22)
+module unsupported SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]:   x TypeScript enum is not supported in strip-only mode
+   ,----
+ 1 | enum E { A }
+   : ^^^^^^^^^^^^
+   `----
+ | parseTypeScript (node:internal/modules/typescript:67:15) | processTypeScriptCode (node:internal/modules/typescript:129:42) | stripTypeScriptModuleTypes (node:internal/modules/typescript:196:22)
+module invalid SyntaxError [ERR_INVALID_TYPESCRIPT_SYNTAX]:   x Unexpected token `=`. Expected an identifier, void, yield, null, await, break, a string literal, a numeric literal, true, false, `, -, import, this, typeof, {, [, (
+   ,----
+ 1 | let x: = 1
+   :        ^
+   `----
+ | parseTypeScript (node:internal/modules/typescript:69:15) | processTypeScriptCode (node:internal/modules/typescript:129:42) | stripTypeScriptModuleTypes (node:internal/modules/typescript:196:22)
 warning ExperimentalWarning stripTypeScriptTypes is an experimental feature and might change at any time
 warning ExperimentalWarning Type Stripping is an experimental feature and might change at any time

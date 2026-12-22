@@ -70,6 +70,7 @@ type Runtime struct {
 	nextWeak       int
 	globalReleased *globalReleases
 	compileCaches  []*unitcache.Dir // WithCompileCache's and SetCompileCache's stores, flushed by Close
+	unitCache      *unitcache.Dir   // WithCompileCache's
 	onGC           func(start bool) // OnGC's
 	gcCallbacks    []*gcCallback    // AddGCCallback's
 	vm             *jsruntime.VM
@@ -523,6 +524,7 @@ func New(opts ...Option) (*Runtime, error) {
 		}
 		d := unitcache.Open(h, c.compileCacheDir)
 		r.compileCaches = append(r.compileCaches, d)
+		r.unitCache = d
 		v.SetUnitCache(d)
 	}
 	if c.hostmods != nil {
