@@ -318,7 +318,7 @@ const EngineFeaturesOff = js.FeatureTemporal | js.FeatureShadowRealm | js.Featur
 	js.FeatureJointIteration | js.FeatureMathSumPrecise | js.FeaturePromiseAllKeyed | js.FeatureRegExpEscape |
 	js.FeatureUint8ArrayBase64 | js.FeatureImmutableArrayBuffer | js.FeatureUpsert | js.FeatureIntlLocaleInfoFunctions |
 	js.FeatureIntlLocaleVariants | js.FeatureErrorStackAccessor | js.FeatureStdMathPow | js.FeatureSourcePhaseImports |
-	js.FeatureImportDefer
+	js.FeatureImportDefer | js.FeatureFunctionNames
 
 // EngineOptions are the options js.New takes for a Runtime of o's process: the language of node's
 // V8 with the features o's V8 flags turn on, Error.stackTraceLimit (--stack-trace-limit) and the
