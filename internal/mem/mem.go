@@ -168,6 +168,8 @@ type Memory struct {
 	// heapNextAtSweep snapshots the bump pointer at the end of each Sweep: lowered-tier inline
 	// bumps don't tick allocsSinceSweep, so AllocsSinceSweep also reports the pointer having moved.
 	heapNextAtSweep uintptr
+	obs             allocObserver // ObserveAllocations'
+	limBase         uintptr       // the inline allocators' ceiling below no observer's step (setHeapLimit)
 	// The ALLOCATION BUFFER (LAB): the bump region [HdrHeapNext, HdrHeapLimit) that Go's alloc and the
 	// lowered tiers' inline bumps share. Two states:
 	//   - TAIL (labEnd() == 0): the buffer is [heapNext, len(mem)) and heapNext IS the heap frontier.
@@ -602,6 +604,13 @@ func CellTotal(bodyBytes uint32) uint32 {
 }
 
 func (m *Memory) alloc(tag uint8, bodyBytes uint32, zero bool) (Ref, error) {
+	if m.obs.o != nil {
+		return m.allocObserved(tag, bodyBytes, zero)
+	}
+	return m.allocCell(tag, bodyBytes, zero)
+}
+
+func (m *Memory) allocCell(tag uint8, bodyBytes uint32, zero bool) (Ref, error) {
 	m.syncFree()
 	total := align8(uintptr(cellHeaderSize)+uintptr(bodyBytes)) + m.prefix
 	m.allocsSinceSweep++ // counted even on the OOM path below — harmless (it only un-skips a collect)
@@ -805,7 +814,7 @@ func (m *Memory) installLAB(ref Ref, size uint32) {
 	end := uintptr(ref) + uintptr(size)
 	m.setLAB(end, flags)
 	m.recordYoung(uintptr(ref), end)
-	m.setHeapNext(uintptr(ref))
+	m.moveHeapNext(uintptr(ref))
 	m.publishLimit(end)
 }
 
@@ -858,7 +867,7 @@ func (m *Memory) batch() (next, end uintptr) {
 // has no inline allocation to keep going.
 func (m *Memory) fillLABBatch() {
 	end := m.labEnd()
-	if !labBatch || !labRefill || end == 0 || m.prefix != 0 && !m.birthLog || m.gcStress || m.allocBlack {
+	if !labBatch || !labRefill || end == 0 || m.prefix != 0 && !m.birthLog || m.gcStress || m.allocBlack || m.obs.o != nil {
 		return
 	}
 	if _, last := m.batch(); last != 0 {
@@ -910,7 +919,7 @@ func (m *Memory) advanceLAB(total uintptr) bool {
 	}
 	*m.u32At(next + 8) = uint32(m.sealRemainder())
 	start, size := uintptr(*m.u32At(next)), uintptr(*m.u32At(next + 4))
-	m.setHeapNext(start)
+	m.moveHeapNext(start)
 	m.setLAB(start+size, m.mem[next+12])
 	*m.u32At(HdrLabBatch) = uint32(next + LabEntrySize)
 	m.publishLimit(start + size)
@@ -964,7 +973,7 @@ func (m *Memory) retireLAB() {
 	}
 	m.settleLAB()
 	m.sealLAB()
-	m.setHeapNext(m.top)
+	m.moveHeapNext(m.top)
 	m.setLAB(0, 0)
 	m.top = 0
 	m.publishLimit(uintptr(len(m.mem)))

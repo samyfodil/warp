@@ -26,9 +26,9 @@ func (m *Memory) HeapNext() uintptr { return m.heapNext() }
 // allocation of them in Go readies Go's allocator for. The births log moves into the births list, a
 // paced ceiling below them is lifted (the collection it stands for is asked for, AttnGC, as a Go
 // allocation past the trigger asks for it), and a buffer that cannot hold them gives way to a free
-// block that can or to the tail, grown. While allocation is black the allocators allocate until
-// CloseRoom, which marks what they made. A memory with cell prefixes but no births log has no inline
-// allocation.
+// block that can or to the tail, grown, and an allocation observer's step they would cross is taken
+// there (obsRoom). While allocation is black the allocators allocate until CloseRoom, which marks
+// what they made. A memory with cell prefixes but no births log has no inline allocation.
 func (m *Memory) Room(need uintptr) error {
 	if m.prefix != 0 && !m.birthLog {
 		return ErrNoInlineAlloc
@@ -48,6 +48,9 @@ func (m *Memory) Room(need uintptr) error {
 			return err
 		}
 	}
+	if m.obs.o != nil {
+		m.obsRoom(need)
+	}
 	if m.allocBlack {
 		// The cells the allocators make are marked by a walk of the bytes they bump, so they take
 		// none off the free lists, whose heads Go keeps until CloseRoom.
@@ -60,7 +63,7 @@ func (m *Memory) Room(need uintptr) error {
 				*m.u32At(h) = 0
 			}
 		}
-		*m.hdrU64(HdrPrefixLimit) = uint64(min(m.bufferEnd(), 1<<32-8))
+		*m.hdrU64(HdrPrefixLimit) = uint64(min(m.obsCap(m.bufferEnd()), 1<<32-8))
 		return nil
 	}
 	m.setHeapLimit(m.bufferEnd())
