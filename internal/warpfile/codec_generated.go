@@ -1670,6 +1670,8 @@ func encBytecodeInlineRun(out []byte, v *bytecode.InlineRun) []byte {
 	out = appendBool(out, v.Framed)
 	out = binary.AppendUvarint(out, uint64(v.Base))
 	out = binary.AppendUvarint(out, uint64(v.Argc))
+	out = binary.AppendUvarint(out, uint64(v.Proto))
+	out = binary.AppendUvarint(out, uint64(v.StartPos))
 	return out
 }
 
@@ -1699,6 +1701,12 @@ func (r *valueReader) decBytecodeInlineRun(v *bytecode.InlineRun) error {
 		return err
 	}
 	if err := readUint(r, &v.Argc); err != nil {
+		return err
+	}
+	if err := readUint(r, &v.Proto); err != nil {
+		return err
+	}
+	if err := readUint(r, &v.StartPos); err != nil {
 		return err
 	}
 	return nil

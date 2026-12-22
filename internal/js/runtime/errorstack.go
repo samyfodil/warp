@@ -739,14 +739,22 @@ func (vm *VM) frameInfo(f traceFrame) StackFrame {
 	m, _ := vm.frameProto(f)
 	sf := StackFrame{FunctionName: vm.frameFunctionName(f), ScriptName: scriptDisplayName(m.resourceName()),
 		ScriptID: m.scriptID}
+	sf.Line, sf.Column = vm.frameLineCol(f)
+	return sf
+}
+
+// frameLineCol is where frame f runs, 1-based; 0, 0 when unknown.
+func (vm *VM) frameLineCol(f traceFrame) (line, col int) {
+	m, _ := vm.frameProto(f)
 	if m.hostLine != 0 {
-		sf.Line, sf.Column = m.hostLine, m.hostColumn
-	} else if f.ip >= 0 && m.art.Source != "" {
+		return m.hostLine, m.hostColumn
+	}
+	if f.ip >= 0 && m.art.Source != "" {
 		if pos, ok := vm.frameSourcePos(f); ok {
-			sf.Line, sf.Column = m.lineCol(int(pos) - 1)
+			return m.lineCol(int(pos) - 1)
 		}
 	}
-	return sf
+	return 0, 0
 }
 
 // renderFrames formats frames the way V8 does: "\n    at name (file:line:col)", or

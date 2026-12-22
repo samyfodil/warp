@@ -2273,7 +2273,8 @@ func (f *FuncProto) FastForOf() []FastForOfRegion {
 // makes. A Framed run is a call the inliner spliced with its call frame kept: the callee's this,
 // function object and Argc arguments stay in registers Base, Base+1 and Base+2 on while its body runs
 // (the parameters, which the body writes in place, among them), so the activation can be read as a
-// frame's (its function, its legacy arguments).
+// frame's (its function, its legacy arguments). A spliced run's callee is Proto, 1 + the index of its
+// FuncProto when it was compiled too (0 when not), which V8 starts at StartPos (FuncProto.StartPos's).
 type InlineRun struct {
 	Start, End uint32
 	Pos        uint32
@@ -2282,6 +2283,8 @@ type InlineRun struct {
 	Callee     string
 	Framed     bool
 	Base, Argc uint16
+	Proto      uint32
+	StartPos   uint32
 }
 
 // NoArrayMethod is the InlineRun.Method of a run that is no Array.prototype method's.

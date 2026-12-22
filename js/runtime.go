@@ -2594,7 +2594,7 @@ func (r *Runtime) newNamedHost(name string, h jsruntime.HostFunc) (value.Value, 
 // newNamedFastHost is newNamedHost for a function with a fast variant (nil for none).
 func (r *Runtime) newNamedFastHost(name string, h jsruntime.HostFunc, fast jsruntime.FastHostFunc) (value.Value, error) {
 	mark := r.vm.HostFuncCount()
-	f, err := r.vm.DefineFastHostFunc(h, fast)
+	f, err := r.vm.DefineCallback(h, fast)
 	if err == nil {
 		err = r.nameFunction(f, name)
 	}
@@ -2608,7 +2608,7 @@ func (r *Runtime) newNamedFastHost(name string, h jsruntime.HostFunc, fast jsrun
 // newFunctionRaw registers fn and names it; on failure the registration is rolled back.
 func (r *Runtime) newFunctionRaw(name string, fn Func) (value.Value, error) {
 	mark := r.vm.HostFuncCount()
-	f, err := r.vm.DefineHostFunc(r.hostFunc(fn, false))
+	f, err := r.vm.DefineCallback(r.hostFunc(fn, false), nil)
 	if err == nil && name != "" {
 		err = r.nameFunction(f, name)
 	}
@@ -2743,7 +2743,7 @@ func (r *Runtime) newConstructor(name string, fn Func, kind body, api bool) (Val
 // an API function when api.
 func (r *Runtime) newHostConstructor(name string, h jsruntime.HostFunc, fast jsruntime.FastHostFunc, api bool) (Value, error) {
 	mark := r.vm.HostFuncCount()
-	f, err := r.vm.DefineFastHostFunc(h, fast)
+	f, err := r.vm.DefineCallback(h, fast)
 	if err != nil {
 		return Value{}, r.convertErr(err)
 	}

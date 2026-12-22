@@ -37,10 +37,11 @@ func (vm *VM) sharedName(fn uint32) string {
 }
 
 // codeName is V8's SharedFunctionInfo::DebugNameCStr of flat function fn, the name its code is logged
-// under: sharedName's, but a class's member initializer has its class's own name.
+// under: sharedName's, but a class's member initializer has its class's own name, and a script's or
+// module's top level has none.
 func (vm *VM) codeName(fn uint32) string {
 	m := vm.modules[vm.fnRefMid(fn)]
-	if m.art.SourceName == dynamicFunctionSource && fn-m.fnBase == 1 {
+	if i := fn - m.fnBase; i == 0 || (i == 1 && m.art.SourceName == dynamicFunctionSource) {
 		return ""
 	}
 	if p := vm.protoRef(fn); p.Name != "" || p.MemberInit != 0 {

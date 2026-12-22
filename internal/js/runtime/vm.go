@@ -380,16 +380,18 @@ type VM struct {
 	// a full collection checks. hostFast is, per entry, its fast variant (DefineFastHostFunc), nil
 	// for most. hostFnObj is, per entry, the function object made for it, which names a builtin's
 	// frame in a stack trace (builtinframe.go). hostBody is, per entry, the embedder's form of its body
-	// (SetHostBody), nil for most.
-	hostFuncs  []HostFunc
-	hostFast   []FastHostFunc
-	hostTraits []uint8
-	hostOwner  []uint32
-	hostFnObj  []uint32
-	hostBody   []any
-	hostFree   []uint32
-	hostYoung  []uint32
-	hostOld    []uint32
+	// (SetHostBody), nil for most. hostCallback is, per entry, whether the embedder made it
+	// (DefineCallback).
+	hostFuncs    []HostFunc
+	hostFast     []FastHostFunc
+	hostTraits   []uint8
+	hostOwner    []uint32
+	hostFnObj    []uint32
+	hostBody     []any
+	hostCallback []bool
+	hostFree     []uint32
+	hostYoung    []uint32
+	hostOld      []uint32
 	// hostStackNames are the names V8's Builtins::NameForStackTrace gives some builtins' frames, by
 	// host-table entry (nameStackBuiltins).
 	hostStackNames map[uint32]string

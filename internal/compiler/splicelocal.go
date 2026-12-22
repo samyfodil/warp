@@ -1821,7 +1821,8 @@ func (fc *funcCompiler) spliceBodyOpts(si *spliceInfo, resultSlot, argBase uint1
 	fc.markArrayReserves(si.fn.Body)
 	savedUnit, savedSplice := fc.c.unitLink, fc.c.unitSplice
 	fc.spliceUnit(si)
-	run := bytecode.InlineRun{Pos: fc.callPos, Method: bytecode.NoArrayMethod, Spliced: true, Callee: si.frameName()}
+	run := bytecode.InlineRun{Pos: fc.callPos, Method: bytecode.NoArrayMethod, Spliced: true, Callee: si.frameName(),
+		Proto: uint32(si.proto), StartPos: uint32(si.fn.StartPos)}
 	if opts != nil {
 		run.Framed, run.Base, run.Argc = true, argBase-2, uint16(opts.argc)
 	}
