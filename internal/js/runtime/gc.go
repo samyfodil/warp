@@ -268,6 +268,10 @@ func (vm *VM) markRootSet() {
 	for _, h := range vm.hostFrames {
 		vm.markReachable(h.this)
 		vm.markReachable(h.fnObj)
+		if h.gen != 0 {
+			vm.tracer.Mark(mem.Ref(h.gen))
+			vm.markGeneratorFrame(h.gen)
+		}
 	}
 	vm.markThrowSites() // compared by identity: a freed cell could come back as another value
 	for _, v := range vm.privateSyms {

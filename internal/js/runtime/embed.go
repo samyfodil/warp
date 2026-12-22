@@ -45,7 +45,30 @@ func (vm *VM) SetClassCallHook(fn func(class value.Value) error) { vm.classCallH
 // non-function leaves that hook off.
 func (vm *VM) SetPromiseHooks(init, before, after, resolve value.Value) {
 	vm.promiseHooks = [4]value.Value{init, before, after, resolve}
-	vm.promiseHooksOn = false
+	vm.updatePromiseHooks()
+}
+
+// PromiseHookType is V8's PromiseHookType: the event a promise hook is called for.
+type PromiseHookType int
+
+const (
+	PromiseHookInit    PromiseHookType = iota // a promise is made
+	PromiseHookResolve                        // it is resolved or rejected
+	PromiseHookBefore                         // a reaction job of it is about to run
+	PromiseHookAfter                          // the job has run
+)
+
+// SetPromiseHook installs hook (nil: none) as the isolate's promise hook (V8's
+// Isolate::SetPromiseHook): after the context's hooks (SetPromiseHooks), each event calls it with
+// the promise and, for an init, the promise it derives from (undefined for none).
+func (vm *VM) SetPromiseHook(hook func(kind PromiseHookType, promise, parent value.Value)) {
+	vm.promiseHook = hook
+	vm.updatePromiseHooks()
+}
+
+// updatePromiseHooks has the promise paths that run no hook off while any hook is installed.
+func (vm *VM) updatePromiseHooks() {
+	vm.promiseHooksOn = vm.promiseHook != nil
 	for _, fn := range vm.promiseHooks {
 		vm.promiseHooksOn = vm.promiseHooksOn || fn.IsFunction()
 	}

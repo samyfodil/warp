@@ -825,6 +825,7 @@ func (t *Tracer) MarkReaction(react uint32) {
 			t.Mark(g)
 			t.hook(value.TagGenerator, g)
 		}
+		t.MarkReachable(t.H.ReadCellValue(react, value.ReactFulfillOff)) // the await's throwaway promise, if any
 	case value.ReactAsyncGen, value.ReactAsyncGenReturn:
 		t.MarkObjRef(d) // derived is the async generator OBJECT here, not a promise cell
 	case value.ReactBound, value.ReactBoundOne, value.ReactAggElement:

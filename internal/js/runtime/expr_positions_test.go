@@ -35,6 +35,16 @@ func TestMemberReadSites(t *testing.T) {
 	checkNodeFixture(t, "member_read_sites")
 }
 
+// TestEvalPositions checks where a frame making a direct eval points when the eval's source does not
+// compile, and when its code throws, against node: the source is checked before the eval's call, at
+// the position V8's ResolvePossiblyDirectEval has (compiler noteEval).
+//
+// Ablate: in frameSourcePos, skip the frameEvalResolve arm (the frames take the eval's column), or
+// drop the callee's readPos in the env-name call (nested takes the statement's column).
+func TestEvalPositions(t *testing.T) {
+	checkNodeFixture(t, "eval_positions")
+}
+
 // TestTDZPositions checks the message and frame of a binding read or written in its dead zone, of
 // `this` before super() and of a derived constructor's return, against node.
 func TestTDZPositions(t *testing.T) {

@@ -23,30 +23,48 @@ func invocation() js.Option {
 }
 
 // Main is TestMain for a package whose cases start node children (fork, or a spawn of
-// process.execPath): the test binary, started with node first, runs the script after it as the warp
-// CLI's node subcommand runs one, and exits with its exit code; started any other way, it runs the
-// tests.
+// process.execPath): the test binary, started with node first, runs node's command line after it as
+// the warp CLI's node subcommand runs one, and exits with its exit code; started any other way, it
+// runs the tests.
 func Main(m *testing.M) {
 	if len(os.Args) > 2 && os.Args[1] == nodeArgs[0] {
-		os.Exit(runNode(os.Args[2], os.Args[3:]))
+		os.Exit(runNode(os.Args[2:]))
 	}
 	os.Exit(m.Run())
 }
 
-// runNode runs file as node runs a program, on the native tier, with the process's own stdio.
-func runNode(file string, args []string) int {
-	abs, err := filepath.Abs(file)
-	if err != nil {
-		os.Stderr.WriteString(err.Error() + "\n")
-		return 9
+// runNode runs node's command line args as node runs a program, on the native tier, with the
+// process's own stdio: the options read as node reads them, then the main module the first
+// argument after them names, with the rest its arguments, else what node runs with none.
+func runNode(args []string) int {
+	host := hostos.Real()
+	cl := node.ParseCommandLine(args, host)
+	if code, done := node.Early(cl, args, "node", host, os.Stdout, os.Stderr); done {
+		return code
+	}
+	for _, e := range cl.Env {
+		if _, ok := os.LookupEnv(e.Key); !ok {
+			os.Setenv(e.Key, e.Value)
+		}
+	}
+	argv := []string{os.Args[0]}
+	var abs string
+	if len(cl.Rest) > 0 {
+		var err error
+		if abs, err = filepath.Abs(cl.Rest[0]); err != nil {
+			os.Stderr.WriteString(err.Error() + "\n")
+			return 9
+		}
+		argv = append(append(argv, abs), cl.Rest[1:]...)
 	}
 	if nativeErr != nil {
 		os.Stderr.WriteString(nativeErr.Error() + "\n")
 		return 70
 	}
-	inv := process.Invocation{Argv0: "node", Argv: append([]string{os.Args[0], abs}, args...), NodeArgs: nodeArgs}
-	loop, err := eventloop.NewEventLoop(eventloop.WithEngineOptions(append([]js.Option{js.WithHost(hostos.Real()),
-		js.WithStackLimit(1 << 20), process.WithInvocation(inv)}, node.EngineOptions()...)...))
+	inv := process.Invocation{Argv0: "node", Argv: argv, NodeArgs: nodeArgs, ExecArgv: cl.Options.ExecArgv}
+	opts := append([]js.Option{js.WithHost(host), process.WithInvocation(inv), node.WithOptions(cl.Options)},
+		node.EngineOptionsFor(cl.Options)...)
+	loop, err := eventloop.NewEventLoop(eventloop.WithEngineOptions(append(opts, js.WithStackLimit(1<<20))...))
 	if err != nil {
 		os.Stderr.WriteString(err.Error() + "\n")
 		return 70
@@ -54,6 +72,10 @@ func runNode(file string, args []string) int {
 	err = loop.Run(func(vm *js.Runtime) {
 		if err := node.Enable(vm); err != nil {
 			loop.HandleError(err)
+			return
+		}
+		if abs == "" {
+			loop.StartExecution()
 			return
 		}
 		loop.RunMain(abs)

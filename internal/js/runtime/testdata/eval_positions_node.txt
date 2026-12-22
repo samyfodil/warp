@@ -1,0 +1,30 @@
+stmt: SyntaxError: Unexpected end of input | at stmt 21:25
+exprStmt: SyntaxError: Unexpected end of input | at exprStmt 22:31
+argCall: SyntaxError: Unexpected end of input | at argCall 23:42
+argRead: SyntaxError: Unexpected end of input | at argRead 24:59
+argMember: SyntaxError: Unexpected end of input | at argMember 25:70
+argTemplate: SyntaxError: Unexpected end of input | at argTemplate 26:62
+nested: SyntaxError: Unexpected end of input | at nested 27:36
+assigned: SyntaxError: Unexpected end of input | at assigned 28:36
+withBody: SyntaxError: Unexpected end of input | at withBody 29:41
+withNested: SyntaxError: Unexpected end of input | at <anon>:30:65 < at withNested 30:90
+strict: SyntaxError: Unexpected end of input | at strict 31:41
+arrow: SyntaxError: Unexpected end of input | at f 32:44 < at arrow 32:64
+inCode: Error: x | at eval 1:9 < at inCode 33:34
+inCodeCall: TypeError: Cannot read properties of null (reading 'x') | at eval 1:13 < at inCodeCall 34:38
+early: SyntaxError: Identifier 'a' has already been declared | at early 35:26
+stmt: SyntaxError: Unexpected end of input | at stmt 21:25
+exprStmt: SyntaxError: Unexpected end of input | at exprStmt 22:31
+argCall: SyntaxError: Unexpected end of input | at argCall 23:42
+argRead: SyntaxError: Unexpected end of input | at argRead 24:59
+argMember: SyntaxError: Unexpected end of input | at argMember 25:70
+argTemplate: SyntaxError: Unexpected end of input | at argTemplate 26:62
+nested: SyntaxError: Unexpected end of input | at nested 27:36
+assigned: SyntaxError: Unexpected end of input | at assigned 28:36
+withBody: SyntaxError: Unexpected end of input | at withBody 29:41
+withNested: SyntaxError: Unexpected end of input | at <anon>:30:65 < at withNested 30:90
+strict: SyntaxError: Unexpected end of input | at strict 31:41
+arrow: SyntaxError: Unexpected end of input | at f 32:44 < at arrow 32:64
+inCode: Error: x | at eval 1:9 < at inCode 33:34
+inCodeCall: TypeError: Cannot read properties of null (reading 'x') | at eval 1:13 < at inCodeCall 34:38
+early: SyntaxError: Identifier 'a' has already been declared | at early 35:26

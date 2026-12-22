@@ -28,6 +28,15 @@ type hostFrame struct {
 	level int         // len(vm.stackSegs) when it was pushed, with the pending host call's made
 	this  value.Value // the function's receiver, Undefined for none; a GC root
 	fnObj value.Value // the function object, Undefined when not known; a GC root
+	gen   uint32      // a parked async function's generator cell (pushAsyncFrame), fn then 0
+}
+
+// pushAsyncFrame shows the async function frame parked in generator gen, at its await, as the
+// newest frame while the Go that V8 runs inside that frame runs outside it: an await's
+// PromiseResolve and the promises V8's Await makes. PopHostFrame pops it.
+func (vm *VM) pushAsyncFrame(gen uint32) {
+	vm.PushHostFrame(0, value.Undefined, value.Undefined)
+	vm.hostFrames[len(vm.hostFrames)-1].gen = gen
 }
 
 // HostSite is the site of a call function name of script makes at line and column (1-based; 0 for a
@@ -77,12 +86,12 @@ func WithScriptSource(source func(script string) (string, bool)) Option {
 // whose script the host gives no source of has none, and the JS frame below takes the throw. A throw
 // of v already going on keeps its own site: one JS made, which the host passes on.
 func (vm *VM) NoteHostThrow(v value.Value) {
-	if len(vm.hostFrames) == 0 || vm.liveThrow(v) >= 0 {
+	if len(vm.hostFrames) == 0 || vm.liveThrow(v) >= 0 || vm.hostFrames[len(vm.hostFrames)-1].gen != 0 {
 		return
 	}
 	fn := vm.hostFrames[len(vm.hostFrames)-1].fn
 	if _, ok := vm.hostSite(fn); ok {
-		vm.pushThrowSite(throwSite{v: v, fn: fn, ip: -1, src: value.Undefined})
+		vm.pushThrowSite(throwSite{v: v, fn: fn, ip: -1, src: value.Undefined, detail: vm.throwDetail(v, fn, -1, 0)})
 	}
 }
 

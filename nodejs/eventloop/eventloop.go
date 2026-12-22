@@ -146,6 +146,7 @@ type EventLoop struct {
 	handleWraps        resources
 	reqWraps           resources
 	early              bool                         // in BeforeLibuv
+	promiseTraceID     uint32                       // the number TracePromise gives the next promise
 	signals            [maxSignal + 1][]*signalWrap // the started Signal handles, by signal
 	signalCount        [maxSignal + 1]atomic.Int32  // how many, read off the loop (HasSignalHandler)
 	hasRejectionToWarn bool
@@ -1452,6 +1453,7 @@ func (loop *EventLoop) triggerUncaught(errVal js.Value, fromPromise bool) bool {
 			loop.fatal = ee
 		case errors.As(err, &ex): // the handler threw: kExceptionInFatalExceptionHandler
 			loop.report(ex.Value(), loop.throwSite(ex.Value(), false))
+			loop.traceExit(7)
 			loop.fatal = &ExitError{Code: 7, Err: loop.rendered(ex)}
 		default:
 			loop.fatal = err
@@ -1466,6 +1468,7 @@ func (loop *EventLoop) triggerUncaught(errVal js.Value, fromPromise bool) bool {
 	if loop.hasExitCode {
 		code = loop.exitCode
 	}
+	loop.traceExit(code)
 	loop.fatal = &ExitError{Code: code, Err: loop.rendered(loop.vm.Throw(errVal))}
 	return false
 }
@@ -1483,6 +1486,7 @@ func (loop *EventLoop) fatalException(errVal js.Value, fromPromise bool, site fa
 	}
 	if !fn.IsFunction() {
 		loop.report(errVal, site)
+		loop.traceExit(6)
 		return js.Value{}, &ExitError{Code: 6, Err: loop.vm.Throw(errVal)}
 	}
 	promised, err := loop.vm.ToValue(fromPromise)
@@ -1493,10 +1497,12 @@ func (loop *EventLoop) fatalException(errVal js.Value, fromPromise bool, site fa
 }
 
 // fatalSite is where the message of an exception a fatal report is about points, when it points
-// anywhere.
+// anywhere, and the message's stack trace, when it keeps one (--trace-uncaught).
 type fatalSite struct {
 	js.ThrowSite
-	ok bool
+	ok      bool
+	stack   []js.StackFrame
+	stackOK bool
 }
 
 // throwSite is where the message of errVal points (V8's message location): the site of its throw,
@@ -1505,15 +1511,18 @@ type fatalSite struct {
 // the frame running now (promises.js calling triggerUncaughtException).
 func (loop *EventLoop) throwSite(errVal js.Value, fromPromise bool) fatalSite {
 	var s fatalSite
+	thrown := false
 	if !fromPromise {
-		if s.ThrowSite, s.ok = loop.vm.ThrowSite(errVal); s.ok {
-			return s
-		}
+		s.ThrowSite, s.ok = loop.vm.ThrowSite(errVal)
+		thrown = s.ok
 	}
-	if s.ThrowSite, s.ok = loop.vm.ErrorSite(errVal); s.ok {
-		return s
+	if !s.ok {
+		s.ThrowSite, s.ok = loop.vm.ErrorSite(errVal)
 	}
-	s.ThrowSite, s.ok = loop.vm.CurrentSite()
+	if !s.ok {
+		s.ThrowSite, s.ok = loop.vm.CurrentSite()
+	}
+	s.stack, s.stackOK = loop.vm.MessageStack(errVal, thrown)
 	return s
 }
 
@@ -1548,8 +1557,9 @@ func programName(argv0 string) string {
 // arrow message -- the one it has (a compile's), else, for a native error, the line its message
 // points at with a caret under the place (AppendExceptionLine) -- unless its stack has it already
 // (DecorateErrorStack), then the error as util.inspect shows it. With no such text (a primitive) it
-// is fatalText and node's --trace-uncaught hint. Then the diagnostic report, if one is asked for, and
-// the node version, unless --no-extra-info-on-fatal-exception. For a value that is not a native
+// is fatalText and node's --trace-uncaught hint. Then the diagnostic report, if one is asked for,
+// with --trace-uncaught the message's stack trace ("Thrown at:"), which replaces the hint, and the
+// node version, unless --no-extra-info-on-fatal-exception. For a value that is not a native
 // error, the line goes out at once (AppendExceptionLine), with no blank line after.
 func (loop *EventLoop) report(errVal js.Value, site fatalSite) {
 	var b strings.Builder
@@ -1567,6 +1577,7 @@ func (loop *EventLoop) report(errVal js.Value, site fatalSite) {
 		arrow = ""
 	}
 	message := "Exception"
+	traceUncaught := builtin.OptionBool(loop.vm, "--trace-uncaught")
 	if trace, ok := loop.formatFatal(errVal); ok {
 		b.WriteString(arrowLine(arrow) + trace + "\n")
 	} else {
@@ -1575,10 +1586,16 @@ func (loop *EventLoop) report(errVal js.Value, site fatalSite) {
 			message = msg
 			text = arrowLine(arrow) + text
 		}
-		b.WriteString(text + "\n(Use `" + programName(Argv0(loop.vm)) + " --trace-uncaught ...` to show where the exception was thrown)\n")
+		b.WriteString(text + "\n")
+		if !traceUncaught {
+			b.WriteString("(Use `" + programName(Argv0(loop.vm)) + " --trace-uncaught ...` to show where the exception was thrown)\n")
+		}
 	}
 	loop.stderr.Write(builtin.CStdio(b.String()))
 	ReportFatal(loop.vm, message, errVal)
+	if traceUncaught && site.stackOK {
+		loop.stderr.Write(builtin.CStdio("Thrown at:\n" + builtin.FormatStackTrace(site.stack, false) + "\n"))
+	}
 	if v, _ := builtin.RuntimeOptions(loop.vm).Value("--extra-info-on-fatal-exception").(bool); v {
 		loop.stderr.Write(builtin.CStdio("\nNode.js " + NodeVersion + "\n"))
 	}

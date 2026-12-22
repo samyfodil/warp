@@ -210,3 +210,32 @@ func compileFailed(r *js.Runtime, err error, lineOffset, columnOffset int, decor
 	}
 	return ex
 }
+
+// FormatStackTrace is node's FormatStackTrace of frames, which PrintStackTrace writes: a line per
+// frame, "    at name (script:line:col)", or "    at script:line:col" for one with no function name,
+// each numbered ("1: ") in place of "    at " when numbered. The first frame of eval code is the
+// last, "[eval] (script:line:col)", or "[eval]:line:col" for one with no script id.
+func FormatStackTrace(frames []js.StackFrame, numbered bool) string {
+	var b strings.Builder
+	for i, f := range frames {
+		prefix := "    at "
+		if numbered {
+			prefix = strconv.Itoa(i+1) + ": "
+		}
+		pos := ":" + strconv.Itoa(f.Line) + ":" + strconv.Itoa(f.Column)
+		switch {
+		case f.IsEval && f.ScriptID == 0:
+			b.WriteString(prefix + "[eval]" + pos + "\n")
+		case f.IsEval:
+			b.WriteString(prefix + "[eval] (" + f.ScriptName + pos + ")\n")
+		case f.FunctionName == "":
+			b.WriteString(prefix + f.ScriptName + pos + "\n")
+		default:
+			b.WriteString(prefix + f.FunctionName + " (" + f.ScriptName + pos + ")\n")
+		}
+		if f.IsEval {
+			break
+		}
+	}
+	return b.String()
+}

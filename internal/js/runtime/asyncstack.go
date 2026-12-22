@@ -203,10 +203,14 @@ func (vm *VM) asyncModule(gen uint32) bool {
 }
 
 // asyncFrame is the frame of the parked async function or async generator gen, at the await or
-// yield it is parked on.
+// yield it is parked on, or at its entry before it starts: its first instruction, whose position
+// is V8's start_position.
 func (vm *VM) asyncFrame(gen uint32) traceFrame {
 	fn := vm.readU32(gen, value.GenFuncOff)
 	ip := (int32(vm.readU32(gen, value.GenPcOff))-int32(vm.protoRef(fn).Entry))/bytecode.InstrSize - 1
+	if vm.readU32(gen, value.GenStateOff) == value.GenStart {
+		ip = 0
+	}
 	f := vm.traceFrameOf(mem.Ref(vm.readU32(gen, value.GenFrameOff)), fn, max(ip, -1), false)
 	f.flags |= frameAsync
 	return f

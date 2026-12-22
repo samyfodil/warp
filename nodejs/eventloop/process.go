@@ -1,9 +1,12 @@
 package eventloop
 
 import (
+	"strconv"
+
 	"github.com/samyfodil/warp/js"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 )
 
 // The loop's side of the process object: the exit state behind process._exiting and
@@ -48,9 +51,78 @@ func (loop *EventLoop) SetProcessExitCode(code int, has bool) {
 // ReallyExit is process.reallyExit(code): the process ends, and nothing after it runs, not even a
 // finally block. The returned error unwinds every JS frame.
 func (loop *EventLoop) ReallyExit(code int) error {
+	loop.traceExit(code)
 	loop.fatal = &ExitError{Code: code}
 	return &js.EngineError{Err: loop.fatal}
 }
+
+// traceExit is what node's Environment::Exit writes as the environment ends with code, with
+// --trace-exit: a warning naming the process (and a worker's thread), then the stack running now,
+// at most --stack-trace-limit frames of it.
+func (loop *EventLoop) traceExit(code int) {
+	if !builtin.OptionBool(loop.vm, "--trace-exit") {
+		return
+	}
+	who := "node:" + strconv.Itoa(nodehost.Of(loop.vm).Host.Proc.Getpid())
+	if t := builtin.ThreadID(loop.vm); t != 0 {
+		who += ", thread:" + strconv.FormatUint(t, 10)
+	}
+	limit, _ := builtin.OptionValue(loop.vm, "--stack-trace-limit").(float64)
+	loop.stderr.Write(builtin.CStdio("(" + who + ") WARNING: Exited the environment with code " + strconv.Itoa(code) + "\n" +
+		builtin.FormatStackTrace(loop.vm.CurrentStack(int(limit)), false) + "\n"))
+}
+
+// TracePromise is node's Environment::TracePromises, the promise hook --trace-promises installs: as
+// a promise is made, or resolved, a line naming it by the number it was made with, and the promise
+// it derives from, then the stack running now. A promise made before the hook was installed is not
+// named when resolved.
+func (loop *EventLoop) TracePromise(kind js.PromiseHookType, promise, parent js.Value) {
+	if kind != js.PromiseHookInit && kind != js.PromiseHookResolve {
+		return
+	}
+	sym, err := builtin.PrivateSymbol(loop.vm, "promise_trace_id")
+	if err != nil {
+		return
+	}
+	idOf := func(p js.Value) (uint32, bool) {
+		v, err := p.GetKey(sym)
+		if err != nil || !v.IsNumber() {
+			return 0, false
+		}
+		n, err := v.ToNumber()
+		return uint32(n), err == nil
+	}
+	line := "[--trace-promises] "
+	if parent.IsPromise() {
+		if pid, ok := idOf(parent); ok {
+			line += "promise #" + strconv.FormatUint(uint64(pid), 10) + " "
+		}
+	}
+	var id uint32
+	if kind == js.PromiseHookInit {
+		id = loop.promiseTraceID
+		loop.promiseTraceID++
+		if promise.SetKey(sym, id) != nil {
+			return
+		}
+		line += "created"
+	} else {
+		var ok bool
+		if id, ok = idOf(promise); !ok {
+			return
+		}
+		line += "resolved"
+	}
+	line += " promise #" + strconv.FormatUint(uint64(id), 10) + "\n"
+	if frames := loop.vm.CurrentStack(tracePromiseFrames); len(frames) > 0 {
+		line += builtin.FormatStackTrace(frames, false) + "\n"
+	}
+	loop.stderr.Write(builtin.CStdio(line))
+}
+
+// tracePromiseFrames is how many frames TracePromise shows, node's kMaxFrameCountForLogging, which
+// PrintCurrentStackTrace asks for; a stack of none it does not print.
+const tracePromiseFrames = 10
 
 // NextTick is the tick queue's nextTick, process.nextTick.
 func (loop *EventLoop) NextTick() (js.Value, error) { return loop.nextTick, nil }

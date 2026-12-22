@@ -61,6 +61,9 @@ type ThrownError struct {
 	// finds the condition through Unwrap.
 	Cause error
 	sited bool // its throw site is recorded (noteThrow)
+	// inResolve: a direct eval's source check threw it (resolveDirectEval), where the frame making
+	// the eval is (frameEvalResolve).
+	inResolve bool
 	// Site is, for the SyntaxError a compile throws, where its source is wrong: V8's Message for
 	// it, which an embedder draws the source line from. nil for any other throw.
 	Site *parser.Site
@@ -174,6 +177,10 @@ type VM struct {
 	// throwSites are the sites of the throws no catch has taken (throwsite.go), ordered by throwSeq.
 	throwSites [throwSiteRing]throwSite
 	throwSeq   uint64
+	// captureDetail has messages keep a stack trace of up to detailLimit frames
+	// (SetCaptureStackTraceForUncaughtExceptions, messagestack.go).
+	captureDetail bool
+	detailLimit   int
 
 	// importResolver maps a (referrer, specifier, attrs) request to a runnable module artifact and a
 	// stable resolvedPath, used as the dedup key (the realm's moduleByPath) and as the referrer for nested
@@ -243,6 +250,9 @@ type VM struct {
 	// caller (evalThisOwner, eval.go). Zero when no direct eval is on the Go stack; runDirectEval saves and
 	// restores it. Read only by superCall.
 	evalThis evalThisOwner
+	// evalResolve is the frame whose direct eval is checking and compiling its source
+	// (resolveDirectEval), 0 for none.
+	evalResolve mem.Ref
 	// annexBEval is the direct eval currently on top of the stack: the interned key of each of its Annex B
 	// B.3.2.3 block-function names whose step-9.b.ii veto passed (annexBEvalVerdict). EvalDeclarationInstantiation
 	// decides, the reached-position copy in the eval body acts (envAssignVarEnv), and the decision needs
@@ -601,6 +611,9 @@ type VM struct {
 	promiseHooksOn bool
 	inPromiseHook  bool
 	promiseHookErr []error
+	// promiseHook is the isolate's promise hook (SetPromiseHook), run with promiseHooks' in V8's
+	// order (runPromiseHook, settledHooks).
+	promiseHook func(kind PromiseHookType, promise, parent value.Value)
 	// promiseWatches are every realm's promise protectors (watchPromise).
 	promiseWatches []promiseWatch
 	// reWatches are every realm's regexp protectors (watchRegExpGuards).
@@ -3059,6 +3072,12 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 		}
 		f, fr, p, en, ed, ok := vm.catchThrow(te.Value, frame, int(vm.fnRef(vm.curMid, uint32(curFunc))), handlerBase, throwIP)
 		if !ok {
+			if vm.promiseHooksOn && vm.curGen != 0 {
+				vm.noteGenThrow(stopFrame, frame, vm.fnRef(vm.curMid, uint32(curFunc)), int32(throwIP), func(fr mem.Ref, fn uint32) (mem.Ref, uint32, int32) {
+					c, rf, rpc, _ := vm.readCallRecord(fr, vm.protoRef(fn).NumRegs)
+					return c, rf, int32(vm.callerCallIP(rf, rpc))
+				})
+			}
 			// No handler in this segment: every frame from here down to stopFrame is about to be reclaimed by the
 			// deferred PopFrame, so close any for-of fast path the throw leaves in them now, innermost first, while
 			// their registers are still there.
@@ -5295,6 +5314,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				continue
 			}
 			if frame == stopFrame {
+				vm.noteGenExit(frame, uint32(pc))
 				return ret, nil // this invocation's root returns to Go; its deferred PopFrame unwinds
 			}
 			// Pop back to the caller recorded in this frame, deliver the result to its dst. retFunc is the caller's

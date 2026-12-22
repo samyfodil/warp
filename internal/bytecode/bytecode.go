@@ -2186,6 +2186,11 @@ type FuncRare struct {
 	// name's constant index, kept as EncodePositions writes them. The name "this" is a derived
 	// constructor's `this` before super().
 	HoleNames []byte
+	// EvalPositions gives each direct eval (an OpDirectEval or OpDirectEvalSpread) the position of
+	// V8's ResolvePossiblyDirectEval, the call before the eval's own that checks and compiles its
+	// source, which a throw there reports: rows of an instruction index and a source position, kept as
+	// EncodePositions writes them.
+	EvalPositions []byte
 	// ThisUpval is 1 + the upvalue an arrow's super references find `this` in: the box of the
 	// enclosing function's that it captures, as the arrow's own frame holds the receiver it was
 	// called with. 0 for an arrow with no super reference, and for any other function.
@@ -2201,18 +2206,34 @@ func (f *FuncProto) HoleName(ip int) (uint16, bool) {
 	if f.Rare == nil {
 		return 0, false
 	}
+	k, ok := rowAt(f.Rare.HoleNames, ip)
+	return uint16(k), ok
+}
+
+// EvalPos is the position FuncRare.EvalPositions gives the direct eval at ip.
+func (f *FuncProto) EvalPos(ip int) (uint32, bool) {
+	if f.Rare == nil {
+		return 0, false
+	}
+	pos, ok := rowAt(f.Rare.EvalPositions, ip)
+	return uint32(pos), ok
+}
+
+// rowAt is the value the rows b, as EncodePositions writes them, give instruction ip, false when
+// none is for ip.
+func rowAt(b []byte, ip int) (int64, bool) {
 	var at uint32
-	var k int64
-	for b := f.Rare.HoleNames; len(b) > 0; {
-		dip, dk, rest, whole := posRow(b)
+	var v int64
+	for len(b) > 0 {
+		dip, dv, rest, whole := posRow(b)
 		if !whole {
 			break
 		}
 		if at += uint32(dip); int(at) > ip {
 			break
 		}
-		if k += dk; int(at) == ip {
-			return uint16(k), true
+		if v += dv; int(at) == ip {
+			return v, true
 		}
 		b = rest
 	}

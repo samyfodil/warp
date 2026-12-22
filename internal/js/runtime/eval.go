@@ -484,10 +484,14 @@ func (vm *VM) opDirectEvalSpread(frame mem.Ref, base uint16, cf *bytecode.FuncPr
 	return vm.runDirectEvalSrc(frame, args[0], cf)
 }
 
+// frameEvalResolve marks a frame whose direct eval is checking and compiling its source: it is at
+// the position of that check (bytecode.FuncProto.EvalPos).
+const frameEvalResolve uint32 = 1 << 9
+
 // runDirectEvalSrc runs a confirmed-%eval% direct eval of `src` (the first eval argument) in the
 // caller's environment — shared by the static-args (opDirectEval) and spread (opDirectEvalSpread) paths.
 func (vm *VM) runDirectEvalSrc(frame mem.Ref, src value.Value, cf *bytecode.FuncProto) (value.Value, error) {
-	code, ok, err := vm.evalSourceOf(src)
+	art, key, ok, err := vm.resolveDirectEval(frame, src, cf)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -507,7 +511,26 @@ func (vm *VM) runDirectEvalSrc(frame mem.Ref, src value.Value, cf *bytecode.Func
 	if cf.SuperPropOK {
 		callerFuncObj = vm.readFuncObj(frame, cf.NumRegs)
 	}
-	return vm.directEvalString(code, callerLex, callerThis, callerNewTarget, callerFuncObj, vm.thisOwnerFor(frame, cf), cf)
+	return vm.directEvalString(art, key, callerLex, callerThis, callerNewTarget, callerFuncObj, vm.thisOwnerFor(frame, cf), cf)
+}
+
+// resolveDirectEval is V8's ResolvePossiblyDirectEval for a direct eval of src made in frame, a call
+// of its own before the eval's: the eval's code, compiled from src, or false when src is the eval's
+// value. Its frames show frame at that call, and what it throws is thrown there.
+func (vm *VM) resolveDirectEval(frame mem.Ref, src value.Value, cf *bytecode.FuncProto) (*bytecode.Artifact, directEvalKey, bool, error) {
+	outer := vm.evalResolve
+	vm.evalResolve = frame
+	var art *bytecode.Artifact
+	var key directEvalKey
+	code, ok, err := vm.evalSourceOf(src)
+	if err == nil && ok {
+		art, key, err = vm.directEvalCode(code, cf)
+	}
+	vm.evalResolve = outer
+	if te, isThrow := err.(*ThrownError); isThrow && !te.sited {
+		te.inResolve = true
+	}
+	return art, key, ok, err
 }
 
 // ── the `this` binding a direct eval SHARES with its caller ──────────────────────
@@ -561,29 +584,36 @@ func privNameKey(names []bytecode.PrivateName) string {
 	return b.String()
 }
 
-// directEvalString compiles source in env-resolved mode (strict if the caller is strict) and runs it
-// against the caller's environments. A STRICT eval gets its own variable environment (a fresh
-// declarative env) so its var/function declarations are isolated; a sloppy eval hoists them into the
-// caller's nearest function env. Either way its names resolve out through the caller's lexical chain.
-func (vm *VM) directEvalString(source string, callerLex, callerThis, callerNewTarget, callerFuncObj value.Value, thisOwner evalThisOwner, cf *bytecode.FuncProto) (value.Value, error) {
+// directEvalCode compiles source in env-resolved mode (strict if the caller is strict), for a direct
+// eval made in a frame of cf, and gives the key the compiled code is cached by.
+func (vm *VM) directEvalCode(source string, cf *bytecode.FuncProto) (*bytecode.Artifact, directEvalKey, error) {
 	callerStrict, superPropOK, superCallOK := cf.Strict, cf.SuperPropOK, cf.SuperCallOK
 	newTargetOK, argsForbidden, privateNames := cf.NewTargetOK, cf.ArgumentsForbidden, cf.PrivateNames()
 	key := directEvalKey{source, callerStrict, superPropOK, superCallOK, newTargetOK, argsForbidden, privNameKey(privateNames), vm.disabled}
-	art, ok := directEvalCacheGet(key)
-	if !ok {
-		// A direct eval parses with the caller's strictness (so `'use strict'; eval('var public')` throws)
-		// and may reference an enclosing class's private names (ParseEval skips that check).
-		prog, perr := parser.ParseEval("<eval>", source, callerStrict, vm.ParseOptions()...)
-		if perr != nil {
-			return vm.throwCompileError(perr, 0, 0)
-		}
-		a, cerr := compiler.CompileEvalEnv(prog, callerStrict, superPropOK, superCallOK, newTargetOK, argsForbidden, privateNames)
-		if cerr != nil {
-			return vm.throwCompileError(cerr, 0, 0)
-		}
-		art = a
-		directEvalCachePut(key, art)
+	if art, ok := directEvalCacheGet(key); ok {
+		return art, key, nil
 	}
+	// A direct eval parses with the caller's strictness (so `'use strict'; eval('var public')` throws)
+	// and may reference an enclosing class's private names (ParseEval skips that check).
+	prog, perr := parser.ParseEval("<eval>", source, callerStrict, vm.ParseOptions()...)
+	if perr != nil {
+		_, err := vm.throwCompileError(perr, 0, 0)
+		return nil, key, err
+	}
+	art, cerr := compiler.CompileEvalEnv(prog, callerStrict, superPropOK, superCallOK, newTargetOK, argsForbidden, privateNames)
+	if cerr != nil {
+		_, err := vm.throwCompileError(cerr, 0, 0)
+		return nil, key, err
+	}
+	directEvalCachePut(key, art)
+	return art, key, nil
+}
+
+// directEvalString runs art, a direct eval's code (directEvalCode) cached by key, against the
+// caller's environments. A STRICT eval gets its own variable environment (a fresh declarative env) so
+// its var/function declarations are isolated; a sloppy eval hoists them into the caller's nearest
+// function env. Either way its names resolve out through the caller's lexical chain.
+func (vm *VM) directEvalString(art *bytecode.Artifact, key directEvalKey, callerLex, callerThis, callerNewTarget, callerFuncObj value.Value, thisOwner evalThisOwner, cf *bytecode.FuncProto) (value.Value, error) {
 	// A DIRECT eval's <main> is env-resolved code (every name through the Environment Record chain)
 	// running on a borrowed-env frame, which no lowered tier admits — so this unit stays bytecode-only,
 	// exactly as before. Nothing here changes with the added-unit lowering.

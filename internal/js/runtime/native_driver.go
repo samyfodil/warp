@@ -897,6 +897,12 @@ func (vm *VM) nativeCatch(e error, termFrame, frame mem.Ref, funcIdx int, hbase 
 		if acct != 0 {
 			return vm.asyncCatch(herr, termFrame, frame, funcIdx, h, hi, acct)
 		}
+		if vm.promiseHooksOn && vm.curGen != 0 {
+			vm.noteGenThrow(termFrame, frame, uint32(funcIdx), int32(pc), func(f mem.Ref, fn uint32) (mem.Ref, uint32, int32) {
+				c, cf, off, _ := vm.readNativeCallRecord(f, vm.nat.Fns[fn].NumRegs)
+				return c, uint32(cf), int32(vm.nativePCAt(cf, off))
+			})
+		}
 		return frame, funcIdx, 0, herr
 	}
 	vm.adoptFnRealm(rfi)

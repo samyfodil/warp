@@ -78,7 +78,6 @@ type realmFields struct {
 
 	promiseProto                                                               uint32
 	promiseCtor, promiseResolveFn, promiseRejectFn, promiseAggFn, promiseAnyFn value.Value
-	resolveThenableJobFn                                                       value.Value
 	throwTypeErrorFn                                                           value.Value
 	capabilityExecutorFn                                                       value.Value
 	asyncFromSyncProto                                                         uint32
@@ -810,7 +809,7 @@ func (vm *VM) markRealm(r *realmFields) {
 		r.dataViewCtor, r.localeCtor, r.numberFormatCtor, r.dateTimeFormatCtor, r.listFormatCtor,
 		r.pluralRulesCtor, r.collatorCtor, r.relativeTimeFormatCtor, r.displayNamesCtor,
 		r.durationFormatCtor, r.segmenterCtor, r.promiseCtor, r.promiseResolveFn, r.promiseRejectFn, r.promiseAggFn, r.finallyDrain,
-		r.promiseAnyFn, r.resolveThenableJobFn, r.throwTypeErrorFn, r.capabilityExecutorFn,
+		r.promiseAnyFn, r.throwTypeErrorFn, r.capabilityExecutorFn,
 		r.asyncFromSyncUnwrapFn, r.asyncFromSyncCloseRejectFn, r.asyncDisposeContinueFn,
 		r.abstractModuleSourceCtor,
 		r.arrayValuesFn, r.fromAsyncFulfillFn, r.fromAsyncRejectFn, r.asyncIterDisposeUnwrapFn,
