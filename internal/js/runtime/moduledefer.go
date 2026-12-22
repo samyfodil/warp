@@ -503,6 +503,7 @@ func (vm *VM) evaluateModuleBody(mid int) (value.Value, error) {
 	// cycle) re-enters resolveModule while its body is running, and only a non-linked status sends that
 	// re-entry down the mid-evaluation branch instead of starting the body a second time.
 	m.status = modEvaluating
+	vm.perfBasicUnit(mid)
 	if m.art.Funcs[0].IsAsync {
 		// A top-level-await module: its evaluation PROMISE (which fulfills with the namespace) becomes the
 		// cached "namespace" — a dynamic import()'s promise adopts it, so the import settles only once the

@@ -823,6 +823,20 @@ func (m *module) resourceName() string {
 	return m.art.SourceName
 }
 
+// scriptName is V8's Script::name of m's script: "" for the engine's own units that have none (eval
+// code, new Function, ShadowRealm evaluate), else resourceName's.
+func (m *module) scriptName() string {
+	if m.isEval() {
+		return ""
+	}
+	switch n := m.resourceName(); n {
+	case dynamicFunctionSource, "<ShadowRealm>":
+		return ""
+	default:
+		return n
+	}
+}
+
 func scriptDisplayName(name string) string {
 	switch name {
 	case "", "<eval>", "<Function>", "<ShadowRealm>":

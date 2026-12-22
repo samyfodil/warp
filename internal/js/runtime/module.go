@@ -127,6 +127,8 @@ type module struct {
 	// resolve only through deps. instantiated is its InstantiateModuleRecord having succeeded.
 	explicit     bool
 	instantiated bool
+	// perfNamed is the unit's bytecode having been named in the perf map (perfBasicUnit).
+	perfNamed bool
 	// hostDefined is the unit's [[HostDefined]] (SetUnitHostDefined): what the dynamic import hook
 	// is handed to tell referrers apart.
 	hostDefined value.Value

@@ -103,6 +103,7 @@ func (vm *VM) evalUnit(art *bytecode.Artifact, deletable bool, cacheKey any, scr
 		vm.modules[mid].resource = scriptName
 	}
 	vm.setOrigin(mid, origin)
+	vm.perfBasicUnit(mid)
 	return vm.runEvalModule(mid)
 }
 
@@ -623,6 +624,7 @@ func (vm *VM) directEvalString(art *bytecode.Artifact, key directEvalKey, caller
 		return value.Undefined, merr
 	}
 	vm.setOrigin(mid, unitOrigin{evalFrom: caller + 1})
+	vm.perfBasicUnit(mid)
 	lexEnv, varEnv := callerLex, callerLex
 	// annexB is B.3.2.3's per-name verdict for the eval's block-function names, decided ONCE here (it
 	// depends on the caller's env chain) and consulted twice: the binding creation below, and the
