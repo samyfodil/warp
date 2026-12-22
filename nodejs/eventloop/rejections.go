@@ -270,7 +270,7 @@ func (loop *EventLoop) promiseRejectHandler(event js.PromiseRejectEvent, promise
 func (loop *EventLoop) printRejectCallbackException(exc js.Value) {
 	text := "Exception in PromiseRejectCallback:\n"
 	if site := loop.throwSite(exc, false); site.ok {
-		text += loop.fatalSource(site.ThrowSite)
+		text += builtin.ThrowSource(loop.vm, site.ThrowSite)
 	}
 	text += "\n" + loop.vm.NoSideEffectsToString(exc) + "\n\n"
 	loop.stderr.Write(builtin.CStdio(text))

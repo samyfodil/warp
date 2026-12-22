@@ -46,6 +46,72 @@ func errorSource(s js.SyntaxSite, lineOffset, columnOffset int) string {
 	return b.String()
 }
 
+// ThrowSource is node's GetErrorSource for the site of a throw: while source maps are on and s's
+// script names a map, the original source's line as the lib's getSourceMapErrorSource gives it (what
+// it throws is ignored, as node ignores it), else s's own (throwSiteSource).
+func ThrowSource(r *js.Runtime, s js.ThrowSite) string {
+	h := ErrorHooksOf(r)
+	if s.SourceMappingURL == "" || !h.SourceMapsEnabled || !h.SourceMapErrorSource.IsFunction() {
+		return throwSiteSource(s)
+	}
+	var name js.Value
+	if s.Script != "" {
+		v, err := r.ToValue(s.Script)
+		if err != nil {
+			return throwSiteSource(s)
+		}
+		name = v
+	}
+	v, err := r.Call(h.SourceMapErrorSource, js.Value{}, name, r.Number(float64(s.Line)), r.Number(float64(s.Start)))
+	if err != nil || !v.IsString() {
+		return throwSiteSource(s)
+	}
+	return v.String()
+}
+
+// throwSiteSource is node's GetErrorSource for site: "file:line\n<the line>\n", a script with no
+// name named "<anonymous_script>", then the caret line, which goes under the place by its count in
+// UTF-16 units with a tab where the line's byte at that index is one, and which node leaves out when
+// the place is past the line's end in bytes.
+func throwSiteSource(s js.ThrowSite) string {
+	file := s.Script
+	if file == "" {
+		file = "<anonymous_script>"
+	}
+	var b strings.Builder
+	b.WriteString(file + ":" + strconv.Itoa(s.Line) + "\n" + s.Text + "\n")
+	if s.Start < 0 || s.Start+1 > len(s.Text) {
+		return b.String()
+	}
+	for i := 0; i < s.Start && s.Text[i] != 0; i++ {
+		if s.Text[i] == '\t' {
+			b.WriteByte('\t')
+		} else {
+			b.WriteByte(' ')
+		}
+	}
+	b.WriteString("^\n")
+	return b.String()
+}
+
+// displayError is EvalMachine's displayErrors for the exception err a script's run threw: the
+// arrow of its throw put above its stack (DecorateErrorStack), or the arrow it has when no site of
+// its throw is known.
+func displayError(r *js.Runtime, err error) error {
+	var ex *js.Exception
+	if !errors.As(err, &ex) {
+		return err
+	}
+	var arrow string
+	if s, ok := r.ThrowSite(ex.Value()); ok {
+		arrow = ThrowSource(r, s)
+	}
+	if derr := decorateErrorStack(r, ex.Value(), arrow); derr != nil {
+		return derr
+	}
+	return err
+}
+
 // appendExceptionLine is node's AppendExceptionLine: err gets arrow as its arrow message, unless it
 // has one.
 func appendExceptionLine(r *js.Runtime, err js.Value, arrow string) error {
@@ -67,7 +133,7 @@ func appendExceptionLine(r *js.Runtime, err js.Value, arrow string) error {
 }
 
 // decorateErrorStack is node's DecorateErrorStack (src/node_errors.cc): the arrow message put above
-// err's stack, once.
+// err's stack, once; arrow is "" when the message has no source line, which leaves err's own.
 func decorateErrorStack(r *js.Runtime, err js.Value, arrow string) error {
 	if !err.IsObject() {
 		return nil
@@ -79,8 +145,10 @@ func decorateErrorStack(r *js.Runtime, err js.Value, arrow string) error {
 	if v, gerr := err.GetKey(decorated); gerr != nil || v.ToBoolean() {
 		return gerr
 	}
-	if aerr := appendExceptionLine(r, err, arrow); aerr != nil {
-		return aerr
+	if arrow != "" {
+		if aerr := appendExceptionLine(r, err, arrow); aerr != nil {
+			return aerr
+		}
 	}
 	sym, serr := PrivateSymbol(r, "arrow_message_private_symbol")
 	if serr != nil {

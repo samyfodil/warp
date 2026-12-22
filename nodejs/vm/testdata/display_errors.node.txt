@@ -1,0 +1,16 @@
+top threw f.js:1 / throw new Error("x") / ^ /  / Error: x []
+nodisplay threw Error: x /     at f.js:1:7 /     at Script.runInThisContext (node:vm:137:12) /     at Object.runInThisContext (node:vm:317:38) /     at vm.runInThisContext.filename (<file>:11:26) []
+offset threw o.js:4 /   throw new Error("o") /   ^ /  / Error: o []
+offset-line2 threw o2.js:5 / 	throw new Error("o2") / 	^ /  / Error: o2 []
+nested threw n.js:2 /   null.x; /        ^ /  / TypeError: Cannot read properties of null (reading 'x') []
+nonerror threw [object Object] ["a"]
+prim threw 5 
+twice threw t.js:1 / throw globalThis.e / ^ /  / Error: t []
+nodisplay-then-display threw u2.js:1 / throw globalThis.e2 / ^ /  / Error: u []
+caught-inside -> Error: c
+timeout threw Error: Script execution timed out after 20ms /     at Script.runInThisContext (node:vm:137:12) /     at Object.runInThisContext (node:vm:317:38) /     at vm.runInNewContext.filename (<file>:29:24) /     at Object.<anonymous> (<file>:38:20) ["code"]
+ctx threw x.js:1 / throw new TypeError("x") / ^ /  / TypeError: x []
+script-ctx threw g.js:1 / throw new Error("y") / ^ /  / Error: y []
+fn threw Error: cf /     at cf.js:1:7 /     at vm.runInThisContext.filename (<file>:32:86) /     at Object.<anonymous> (<file>:38:20) /     at Module._compile (node:internal/modules/cjs/loader:1734:14) []
+from-callback threw cb.js:1 / [1].map(() => { throw new RangeError("cb") }) /                 ^ /  / RangeError: cb []
+eval-inside threw <anonymous_script>:1 / throw new Error("ev") / ^ /  / Error: ev []

@@ -101,8 +101,8 @@ func heapSnapshotFile(r *js.Runtime, name string) {
 const EngineFeaturesOff = builtin.EngineFeaturesOff
 
 // EngineOptions are the options js.New takes for a Runtime that runs as node: the language of
-// node's V8.
-func EngineOptions() []js.Option { return []js.Option{js.WithoutFeatures(EngineFeaturesOff)} }
+// node's V8 and the source of node's lib scripts, as EngineOptionsFor gives them with no flags.
+func EngineOptions() []js.Option { return builtin.EngineOptions(nil) }
 
 // Options are a Runtime's node options, what getOptionValue answers: the defaults, as a command
 // line, NODE_OPTIONS or a Worker's execArgv set them.

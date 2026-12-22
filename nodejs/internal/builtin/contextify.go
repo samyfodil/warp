@@ -365,21 +365,26 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			breakOnSigint := call.Argument(3).ToBoolean()
+			display, breakOnSigint := call.Argument(2).ToBoolean(), call.Argument(3).ToBoolean()
 			origin := s.origin
 			if origin.HostDefined, err = call.This.GetKey(hostDefinedSym); err != nil {
 				return js.Value{}, err
 			}
+			run := func() (js.Value, error) { return r.RunProgramFrom(s.prog, origin) }
 			if c := call.Argument(0); c.IsObject() {
 				global, err := contextGlobal(r, c)
 				if err != nil {
 					return js.Value{}, err
 				}
-				return runBounded(r, timeout, breakOnSigint, func() (js.Value, error) {
-					return r.RunScriptFrom(global, s.prog.Source(), origin)
-				})
+				run = func() (js.Value, error) { return r.RunScriptFrom(global, s.prog.Source(), origin) }
 			}
-			return runBounded(r, timeout, breakOnSigint, func() (js.Value, error) { return r.RunProgramFrom(s.prog, origin) })
+			return runBounded(r, timeout, breakOnSigint, func() (js.Value, error) {
+				v, err := run()
+				if display {
+					err = displayError(r, err)
+				}
+				return v, err
+			})
 		},
 		"createCachedData": func(call js.FunctionCall) (js.Value, error) {
 			s, err := scriptOf(call.This)

@@ -80,4 +80,5 @@ func stderrOf(r *js.Runtime) io.Writer {
 
 func init() {
 	require.RegisterCoreModule(ModuleName, Require)
+	eventloop.Argv0 = func(r *js.Runtime) string { return InvocationOf(r).Argv0 }
 }

@@ -8,23 +8,46 @@ import (
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
 )
 
-// formatFatal is what node prints for a fatal exception after the source line: the error as
-// util.inspect(error, { customInspect: false, depth: 5 }) shows it (enhanceStackTrace's
-// afterInspector), a primitive as its string. When that throws, it is String(error.stack), and when
-// that throws too, node's placeholder.
-func (loop *EventLoop) formatFatal(er js.Value) string {
+// formatFatal is node's stack_trace for a fatal exception, what it prints after the source line: the
+// error as util.inspect(error, { customInspect: false, depth: 5 }) shows it (enhanceStackTrace's
+// afterInspector), or String(error.stack) when that throws. ok is false for a primitive, and for an
+// error whose text is empty that way or whose stack is undefined (fatalText is printed then).
+func (loop *EventLoop) formatFatal(er js.Value) (string, bool) {
 	if !er.IsObject() {
-		return er.String()
+		return "", false
 	}
 	if s, err := loop.formatObject(er); err == nil {
-		return s
+		return s, s != ""
 	}
-	if stack, err := er.Get("stack"); err == nil {
-		if s, err := jsString(stack); err == nil {
-			return s
+	stack, err := er.Get("stack")
+	if err != nil || stack.IsUndefined() {
+		return "", false
+	}
+	s := utf8Value(stack)
+	return s, s != ""
+}
+
+// fatalText is what node prints for a fatal exception with no stack_trace: "name: message" for an
+// object with both (named, and message is the report's), else the error as its string.
+func fatalText(er js.Value) (text, message string, named bool) {
+	if er.IsObject() {
+		msg, merr := er.Get("message")
+		name, nerr := er.Get("name")
+		if merr == nil && nerr == nil && !msg.IsUndefined() && !name.IsUndefined() {
+			message = utf8Value(msg)
+			return utf8Value(name) + ": " + message, message, true
 		}
 	}
-	return "<toString() threw exception>"
+	return utf8Value(er), "", false
+}
+
+// utf8Value is node's Utf8Value of v: its string, "" when ToString throws (a symbol's does).
+func utf8Value(v js.Value) string {
+	s, err := v.ToString()
+	if err != nil {
+		return ""
+	}
+	return s
 }
 
 // formatObject is formatFatal for an object: formatError for an instance of the global Error, else
