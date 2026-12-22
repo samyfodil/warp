@@ -800,6 +800,19 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0xE9) // jmp rel32
 		t.edge(EdgeToTarget)
 	case bytecode.OpReturn:
+		if b != 0 {
+			// An async function's (the linker's word): the result, then the return's code offset (c
+			// and d, jitcore.ParkOperands) on the running generator, as a park leaves its resume point.
+			t.copyFwd(0x87, slot(a), 0, t.fin&FwdA != 0)
+			t.a.emit(0x8B, 0x87) // mov eax, [rdi+record]
+			t.a.disp(uint32(numRegs) * slotSize)
+			t.a.emit(0x85, 0xC0, 0x74, 8)                                       // test eax, eax; jz past the store
+			t.a.emit(0xC7, 0x44, 0x06, byte(mem.CellHeaderSize+value.GenPcOff)) // mov dword [rsi+rax+pc], at
+			t.a.u32(jitcore.ParkResume(c, d))
+			t.a.emit(0xE9) // jmp rel32
+			t.edge(EdgeToReturn)
+			break
+		}
 		if d != 0 {
 			// A derived constructor's (the linker's word): an object is the result, undefined gives
 			// the bound this; any other value and an unbound this hand off (derivedReturn throws).

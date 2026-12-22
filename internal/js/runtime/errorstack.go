@@ -512,6 +512,14 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 						return openTop
 					}
 					first = false
+					if h.gen != 0 {
+						f := vm.asyncFrame(h.gen)
+						f.flags &^= frameAsync
+						if !emit(f) {
+							return openTop
+						}
+						continue
+					}
 					flags := frameHostCall
 					if vm.hostFrameMods[h.fn&^hostFrameBit].hostConstruct {
 						flags |= frameConstruct

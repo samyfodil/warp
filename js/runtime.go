@@ -1765,6 +1765,37 @@ func (r *Runtime) SetPromiseHooks(init, before, after, resolve Value) error {
 	return nil
 }
 
+// PromiseHookType is V8's PromiseHookType: the event a promise hook is called for.
+type PromiseHookType = jsruntime.PromiseHookType
+
+// The events of SetPromiseHook.
+const (
+	PromiseHookInit    = jsruntime.PromiseHookInit    // a promise is made
+	PromiseHookResolve = jsruntime.PromiseHookResolve // it is resolved or rejected
+	PromiseHookBefore  = jsruntime.PromiseHookBefore  // a reaction job of it is about to run
+	PromiseHookAfter   = jsruntime.PromiseHookAfter   // the job has run
+)
+
+// SetPromiseHook installs fn (nil: none) as the isolate's promise hook, V8's
+// Isolate::SetPromiseHook: after the hooks of SetPromiseHooks, each event calls fn with the
+// promise and, for an init, the promise it derives from (undefined for none). The values are locals
+// of the call, as in a HandleScope, and no collection runs while fn does. Node's --trace-promises is
+// built on it.
+func (r *Runtime) SetPromiseHook(fn func(kind PromiseHookType, promise, parent Value)) {
+	if fn == nil {
+		r.vm.SetPromiseHook(nil)
+		return
+	}
+	r.vm.SetPromiseHook(func(kind jsruntime.PromiseHookType, promise, parent value.Value) {
+		r.HandleScope(func() error {
+			r.depth++
+			fn(kind, r.value(promise), r.value(parent))
+			r.depth--
+			return nil
+		})
+	})
+}
+
 // PromiseHookErrors returns what the promise hooks and the promise reject callback threw since the
 // last call, each as the error a call into JS returns (an *Exception for a throw).
 func (r *Runtime) PromiseHookErrors() []error {

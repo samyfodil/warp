@@ -305,6 +305,9 @@ awjoin:
 	// The continuation data current at the park, which the resume restores (awaitOperand's).
 	LDP  const_hkContinuation(R1), (R9, R10)
 	STP  (R9, R10), const_hkReactCtx(R4)
+	// No throwaway promise: an await parks with one only while promise hooks are on (parkAwait).
+	MOVD $const_hkKindUndef, R9
+	STP  (R9, ZR), const_hkReactFulfill(R4)
 	MOVWU (R8), R10
 	MOVD $const_hkPromHandled, R9
 	ORR  R9, R10, R10

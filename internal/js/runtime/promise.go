@@ -10,6 +10,7 @@ package runtime
 // promise and attaches a ReactAsync reaction that resumes the frame.
 
 import (
+	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -31,28 +32,53 @@ const (
 	promiseHookResolve
 )
 
-// runPromiseHook calls the embedder's hook of kind with args, keeping what it throws.
+// promiseHookTypes are the PromiseHookType of each kind.
+var promiseHookTypes = [4]PromiseHookType{PromiseHookInit, PromiseHookBefore, PromiseHookAfter, PromiseHookResolve}
+
+// runPromiseHook calls the embedder's hook of kind with args, keeping what it throws, then the
+// isolate's hook (V8's RunAllPromiseHooks).
 func (vm *VM) runPromiseHook(kind int, args ...value.Value) {
-	fn := vm.promiseHooks[kind]
-	if vm.inPromiseHook || !fn.IsFunction() {
-		return
-	}
-	vm.inPromiseHook = true
-	_, err := vm.Call(fn, value.Undefined, args)
-	vm.inPromiseHook = false
-	if err != nil {
-		vm.promiseHookErr = append(vm.promiseHookErr, err)
+	vm.contextPromiseHook(kind, args)
+	if vm.promiseHook != nil {
+		parent := value.Undefined
+		if len(args) > 1 {
+			parent = args[1]
+		}
+		vm.promiseHook(promiseHookTypes[kind], args[0], parent)
 	}
 }
 
-// resolveHook runs the resolve hook for promCell once.
-func (vm *VM) resolveHook(promCell uint32) {
-	h := vm.mem.Cell(mem.Ref(promCell))
-	if h.Aux&value.PromResolvedHookAux != 0 {
+// contextPromiseHook calls the embedder's hook of kind with args, keeping what it throws.
+func (vm *VM) contextPromiseHook(kind int, args []value.Value) {
+	if fn := vm.promiseHooks[kind]; fn.IsFunction() && !vm.inPromiseHook {
+		vm.inPromiseHook = true
+		_, err := vm.Call(fn, value.Undefined, args)
+		vm.inPromiseHook = false
+		if err != nil {
+			vm.promiseHookErr = append(vm.promiseHookErr, err)
+		}
+	}
+}
+
+// resolvedHook runs the isolate's resolve hook for promCell as it is resolved, as V8's
+// JSPromise::Resolve runs it: with a thenable too, and again when the thenable settles it.
+func (vm *VM) resolvedHook(promCell uint32) {
+	if vm.promiseHook != nil {
+		vm.promiseHook(PromiseHookResolve, vm.promiseObj(promCell), value.Undefined)
+	}
+}
+
+// settledHooks runs the resolve hooks for promCell, settled now in state. The context's runs as a
+// promise settles; for a fulfillment the isolate's has run before it, as the promise was resolved,
+// and a rejection runs both (V8's JSPromise::Fulfill and Reject).
+func (vm *VM) settledHooks(promCell, state uint32) {
+	args := []value.Value{vm.promiseObj(promCell)}
+	if state == value.PromiseFulfilled {
+		vm.resolvedHook(promCell)
+		vm.contextPromiseHook(promiseHookResolve, args)
 		return
 	}
-	h.Aux |= value.PromResolvedHookAux
-	vm.runPromiseHook(promiseHookResolve, vm.promiseObj(promCell))
+	vm.runPromiseHook(promiseHookResolve, args...)
 }
 
 // newPromise allocates a pending Promise object (proto = %Promise.prototype%) and returns its value
@@ -104,8 +130,8 @@ func (vm *VM) promiseCellOf(v value.Value) uint32 {
 }
 
 // newReaction allocates a reaction/job node. For ReactNormal, onFulfill/onReject are the .then
-// handlers and derived is the promise to settle; for ReactAsync, gen is the suspended frame and
-// derived is the async result promise (handlers unused).
+// handlers and derived is the promise to settle; for ReactAsync, gen is the suspended frame,
+// derived is the async result promise and onFulfill the await's throwaway promise (parkAwait).
 func (vm *VM) newReaction(kind, source, derived, gen uint32, onFulfill, onReject value.Value) (uint32, error) {
 	cell, err := vm.mem.Alloc(value.TagReaction, value.ReactBodySize)
 	if err != nil {
@@ -123,23 +149,39 @@ func (vm *VM) newReaction(kind, source, derived, gen uint32, onFulfill, onReject
 }
 
 // setReactionCapability attaches a result [[Capability]] to a ReactNormal reaction: a holder object
-// carrying the capability's resolve/reject functions, stored by ref in ReactCapOff. runReaction then
-// completes via cap.resolve/cap.reject instead of settling ReactDerived — the spec's PerformPromiseThen
-// with a result capability, used when then's SpeciesConstructor is not %Promise% (the result is an
-// instance of C, not a native cell).
-func (vm *VM) setReactionCapability(react uint32, resolve, reject value.Value) error {
+// carrying the capability's promise and resolve/reject functions, stored by ref in ReactCapOff.
+// runReaction then completes via cap.resolve/cap.reject instead of settling ReactDerived — the spec's
+// PerformPromiseThen with a result capability, used when then's SpeciesConstructor is not %Promise%
+// (the result is an instance of C, not a native cell) — and runs the promise hooks for cap.promise.
+func (vm *VM) setReactionCapability(react uint32, c *promiseCapability) error {
 	holder, err := vm.newObject()
 	if err != nil {
 		return err
 	}
-	if err := vm.setMember(holder.Ref(), "resolve", resolve); err != nil {
-		return err
-	}
-	if err := vm.setMember(holder.Ref(), "reject", reject); err != nil {
-		return err
+	for _, m := range [...]struct {
+		name string
+		v    value.Value
+	}{{"promise", c.promise}, {"resolve", c.resolve}, {"reject", c.reject}} {
+		if err := vm.setMember(holder.Ref(), m.name, m.v); err != nil {
+			return err
+		}
 	}
 	vm.writeU32(react, value.ReactCapOff, holder.Ref())
 	return nil
+}
+
+// hookedPromise is the promise the hooks are told the reaction react runs for, V8's
+// promiseOrCapability: its derived promise, or its capability's promise, Undefined for none.
+func (vm *VM) hookedPromise(react uint32) value.Value {
+	if d := vm.readU32(react, value.ReactDerivedOff); d != 0 {
+		return vm.promiseObj(d)
+	}
+	if c := vm.readU32(react, value.ReactCapOff); c != 0 {
+		if p, err := vm.getMember(c, "promise"); err == nil && vm.promiseCellOf(p) != 0 {
+			return p
+		}
+	}
+	return value.Undefined
 }
 
 // The microtask job queue: a FIFO of TagReaction nodes (promise reactions and async-frame
@@ -187,7 +229,7 @@ func (vm *VM) settle(promCell, state uint32, result value.Value) {
 	vm.writeU32(promCell, value.PromStateOff, state)
 	vm.writeCellValue(promCell, value.PromResultOff, result)
 	if vm.promiseHooksOn {
-		vm.resolveHook(promCell)
+		vm.settledHooks(promCell, state)
 	}
 	// RejectPromise step 7: a rejection with no handler is reported to the host (spec 27.2.1.7).
 	if state == value.PromiseRejected && vm.rejectCallback.IsFunction() && vm.mem.Cell(mem.Ref(promCell)).Aux&value.PromHandledAux == 0 {
@@ -251,6 +293,7 @@ func (vm *VM) resolvePromise(promCell uint32, v value.Value) error {
 		if err != nil {
 			return err
 		}
+		vm.resolvedHook(promCell)
 		vm.rejectPromise(promCell, selfErr)
 		return nil
 	}
@@ -264,6 +307,7 @@ func (vm *VM) resolvePromise(promCell uint32, v value.Value) error {
 		then, terr := vm.getThen(v)
 		if terr != nil {
 			if te, ok := terr.(*ThrownError); ok { // a throwing `then` getter rejects the promise
+				vm.resolvedHook(promCell)
 				vm.rejectPromise(promCell, te.Value)
 				return nil
 			}
@@ -275,46 +319,16 @@ func (vm *VM) resolvePromise(promCell uint32, v value.Value) error {
 		}
 		// Any object with a callable then (a generic thenable or a promise) adopts via a deferred
 		// PromiseResolveThenableJob that calls then(resolve, reject), per the Promise Resolve
-		// Functions (steps 8-12). The job (runResolveThenable) takes V8's shortcut only where then's
-		// call would run no code of the program; promise hooks see every promise then makes, so with
-		// them on the job is the plain call.
-		if !vm.promiseHooksOn {
-			react, err := vm.newReaction(value.ReactResolveThenable, 0, promCell, 0, then, v)
-			if err != nil {
-				return err
-			}
-			vm.enqueueJob(react)
-			return nil
+		// Functions (steps 8-12).
+		react, err := vm.newReaction(value.ReactResolveThenable, 0, promCell, 0, then, v)
+		if err != nil {
+			return err
 		}
-		resolve, reject, cerr := vm.capabilityFns(vm.promiseObj(promCell))
-		if cerr != nil {
-			return cerr
-		}
-		vm.resolveHook(promCell) // resolved now, settled when the thenable settles it
-		return vm.enqueueThenableJob(then, v, resolve, reject)
+		vm.resolvedHook(promCell)
+		vm.enqueueJob(react)
+		return nil
 	}
 	vm.fulfillPromise(promCell, v)
-	return nil
-}
-
-// enqueueThenableJob schedules a PromiseResolveThenableJob: on the next microtask tick, call
-// then(thenable, resolve, reject) — so a thenable's then() never runs synchronously during resolution.
-// The job rides the reaction/job queue as the onFulfill of a throwaway already-fulfilled promise.
-func (vm *VM) enqueueThenableJob(then, thenable, resolve, reject value.Value) error {
-	job, err := vm.newBoundFunction(vm.resolveThenableJobFn, value.Undefined, []value.Value{then, thenable, resolve, reject})
-	if err != nil {
-		return err
-	}
-	_, tick, err := vm.newPromise()
-	if err != nil {
-		return err
-	}
-	vm.fulfillPromise(tick, value.Undefined)
-	react, err := vm.newReaction(value.ReactNormal, tick, tick, 0, job, value.Undefined)
-	if err != nil {
-		return err
-	}
-	vm.addReaction(tick, react) // already fulfilled ⇒ enqueued onto the microtask queue immediately
 	return nil
 }
 
@@ -324,10 +338,11 @@ func (vm *VM) enqueueThenableJob(then, thenable, resolve, reject value.Value) er
 // plain promise of the running realm (plainPromise), that call's only effects are the reaction it
 // registers on the thenable and the derived promise it makes, which nothing can reach; so, as V8
 // does, the job registers a reaction that passes the thenable's outcome straight to the promise.
+// Promise hooks see that derived promise, so with them on the job makes the call, as V8's does.
 func (vm *VM) runResolveThenable(react uint32) error {
 	promCell := vm.readU32(react, value.ReactDerivedOff)
 	then, thenable := vm.readCellValue(react, value.ReactFulfillOff), vm.readCellValue(react, value.ReactRejectOff)
-	if tc := vm.promiseCellOf(thenable); tc != 0 && vm.hostTrait(then) == hostTraitPromiseThen && vm.plainPromise(thenable.Ref()) {
+	if tc := vm.promiseCellOf(thenable); tc != 0 && !vm.promiseHooksOn && vm.hostTrait(then) == hostTraitPromiseThen && vm.plainPromise(thenable.Ref()) {
 		pass, err := vm.newReaction(value.ReactNormal, tc, promCell, 0, value.Undefined, value.Undefined)
 		if err != nil {
 			return err
@@ -375,25 +390,15 @@ func (vm *VM) plainPromise(obj uint32) bool {
 	return vm.hostTrait(vm.accessorGetter(uint32(vm.entryPayload(cell, off)))) == hostTraitReturnThis
 }
 
-// hostResolveThenableJob runs a deferred PromiseResolveThenableJob: bound args are (then, thenable,
-// resolve, reject). It calls then.call(thenable, resolve, reject); a thrown then() rejects via the
-// reject capability (mirroring CreateResolvingFunctions' abrupt-completion handling).
-func hostResolveThenableJob(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
-	then, thenable := arg(args, 0), arg(args, 1)
-	resolve, reject := arg(args, 2), arg(args, 3)
-	if _, err := vm.call2(then, thenable, resolve, reject); err != nil {
-		if te, ok := err.(*ThrownError); ok {
-			_, e := vm.call1(reject, value.Undefined, te.Value)
-			return value.Undefined, e
-		}
-		return value.Undefined, err
-	}
-	return value.Undefined, nil
-}
-
 // promiseResolveValue is PromiseResolve(%Promise%, v): v unchanged if it is already a promise, else a
 // new promise fulfilled with v. Returns the promise's TagPromise cell.
 func (vm *VM) promiseResolveValue(v value.Value) (uint32, error) {
+	return vm.promiseResolveFrom(v, value.Undefined)
+}
+
+// promiseResolveFrom is promiseResolveValue whose wrapping promise derives from parent, which the
+// init hook is told of, as V8's Await makes it.
+func (vm *VM) promiseResolveFrom(v, parent value.Value) (uint32, error) {
 	if c := vm.promiseCellOf(v); c != 0 {
 		// PromiseResolve: IsPromise(v) — return v unchanged only if v.constructor is %Promise% (the
 		// @@species identity guard). The Get(v,"constructor") is observable (a constructor getter runs).
@@ -413,7 +418,7 @@ func (vm *VM) promiseResolveValue(v value.Value) (uint32, error) {
 			return c, nil
 		}
 	}
-	_, cell, err := vm.newPromise()
+	_, cell, err := vm.newPromiseFrom(parent)
 	if err != nil {
 		return 0, err
 	}
@@ -496,9 +501,11 @@ func (vm *VM) runReaction(react uint32) error {
 	if vm.promiseHooksOn {
 		var hooked value.Value
 		switch vm.readU32(react, value.ReactKindOff) {
-		case value.ReactNormal, value.ReactAsync, value.ReactBound, value.ReactBoundOne:
-			if d := vm.readU32(react, value.ReactDerivedOff); d != 0 {
-				hooked = vm.promiseObj(d)
+		case value.ReactNormal, value.ReactBound, value.ReactBoundOne, value.ReactResolveThenable:
+			hooked = vm.hookedPromise(react)
+		case value.ReactAsync:
+			if t := vm.awaitThrowaway(react); t != 0 {
+				hooked = vm.promiseObj(t)
 			}
 		}
 		if hooked.IsObjectLike() {
@@ -541,6 +548,9 @@ func (vm *VM) reactionJob(react uint32) error {
 		gen := vm.readU32(react, value.ReactGenOff)
 		resultProm := vm.readU32(react, value.ReactDerivedOff)
 		// On fulfillment resume normally; on rejection inject a throw at the await.
+		if throwaway := vm.awaitThrowaway(react); throwaway != 0 {
+			return vm.advanceThrowaway(gen, resultProm, result, !fulfilled, react, throwaway)
+		}
 		return vm.advanceAsync(gen, resultProm, result, !fulfilled, react)
 	case value.ReactAsyncGen:
 		// An async generator awaiting: resume its current request on fulfillment; on rejection the
@@ -674,7 +684,7 @@ func (vm *VM) makeAsync(fnVal value.Value, args []value.Value, this value.Value)
 	if err != nil {
 		return value.Undefined, err
 	}
-	prom, promCell, err := vm.newPromise()
+	prom, promCell, err := vm.newAsyncPromise(genCell)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -701,6 +711,58 @@ func (vm *VM) makeAsync(fnVal value.Value, args []value.Value, this value.Value)
 	return prom, nil
 }
 
+// noteGenExit records on the running generator, if frame is its frame, that its body leaves at the
+// code offset before after (a return, or a throw it does not catch), as a park records its resume
+// point: asyncFrame then shows the frame there, as V8 shows an async function's frame as its
+// promise is resolved or rejected from inside it (AsyncFunctionResolve, AsyncFunctionReject).
+func (vm *VM) noteGenExit(frame mem.Ref, after uint32) {
+	if g := vm.curGen; g != 0 && mem.Ref(vm.readU32(g, value.GenFrameOff)) == frame {
+		vm.writeU32(g, value.GenPcOff, after)
+	}
+}
+
+// noteGenThrow is noteGenExit for a throw at instruction ip of flat function fn in frame that no
+// handler catches down to root, the frame of the run, which leaves root where it is: at the throw,
+// or at its call that the throw came out of. caller is a frame's caller, its function and the
+// instruction it is at.
+func (vm *VM) noteGenThrow(root, frame mem.Ref, fn uint32, ip int32, caller func(mem.Ref, uint32) (mem.Ref, uint32, int32)) {
+	if mem.Ref(vm.readU32(vm.curGen, value.GenFrameOff)) != root {
+		return
+	}
+	for frame != root {
+		if frame, fn, ip = caller(frame, fn); frame == 0 {
+			return
+		}
+	}
+	vm.writeU32(vm.curGen, value.GenPcOff, vm.protoRef(fn).Entry+uint32(ip+1)*bytecode.InstrSize)
+}
+
+// settleInFrame is asyncStepped's settling, with promise hooks on, of the promise of async frame
+// genCell, which ran to v or threw v: in the frame, where its body left it.
+func (vm *VM) settleInFrame(genCell, resultProm uint32, v value.Value, threw bool) error {
+	vm.pushAsyncFrame(genCell)
+	defer vm.PopHostFrame()
+	if threw {
+		vm.rejectPromise(resultProm, v)
+		return nil
+	}
+	return vm.resolvePromise(resultProm, v)
+}
+
+// newAsyncPromise is the result promise of the async frame genCell, made as V8's
+// AsyncFunctionEnter makes it, in the frame: the init hook sees the frame at its entry.
+func (vm *VM) newAsyncPromise(genCell uint32) (value.Value, uint32, error) {
+	if !vm.promiseHooksOn {
+		return vm.newPromise()
+	}
+	vm.genRoots = append(vm.genRoots, genCell)
+	vm.pushAsyncFrame(genCell)
+	prom, cell, err := vm.newPromise()
+	vm.PopHostFrame()
+	vm.genRoots = vm.genRoots[:len(vm.genRoots)-1]
+	return prom, cell, err
+}
+
 // advanceAsync resumes the async frame genCell with resumeVal (resumeThrow injects it as a thrown
 // exception at the await point — an await rejection, which a surrounding try/catch may handle). If
 // the body returns, it resolves the result promise; if it throws uncaught, it rejects it; if it
@@ -721,12 +783,18 @@ func (vm *VM) advanceAsync(genCell, resultProm uint32, resumeVal value.Value, as
 func (vm *VM) asyncStepped(genCell, resultProm uint32, v value.Value, kind uint8, err error, react uint32) error {
 	if err != nil {
 		if te, ok := err.(*ThrownError); ok {
+			if vm.promiseHooksOn {
+				return vm.settleInFrame(genCell, resultProm, te.Value, true)
+			}
 			vm.rejectPromise(resultProm, te.Value)
 			return nil
 		}
 		return err // engine fault
 	}
 	if kind != suspendAwait { // ran to completion (a plain async function never yields)
+		if vm.promiseHooksOn {
+			return vm.settleInFrame(genCell, resultProm, v, false)
+		}
 		return vm.resolvePromise(resultProm, v)
 	}
 	return vm.awaitOperand(genCell, resultProm, v, react)
@@ -744,24 +812,56 @@ func (vm *VM) awaitOperand(genCell, resultProm uint32, v value.Value, react uint
 	return err
 }
 
+// With promise hooks on it is V8's Await as the hooks see it: in the async function's frame, the
+// promise wrapping a value that is no promise derives from the async function's, and a throwaway
+// promise deriving from the awaited one is the reaction's, which its job's before and after hooks
+// are told of and which it resolves (awaitThrowaway).
 func (vm *VM) parkAwait(genCell, resultProm uint32, v value.Value, react uint32) error {
-	awaited, err := vm.promiseResolveValue(v)
+	parent, throwaway := value.Undefined, value.Undefined
+	if vm.promiseHooksOn {
+		vm.pushAsyncFrame(genCell)
+		defer vm.PopHostFrame()
+		parent = vm.promiseObj(resultProm)
+	}
+	awaited, err := vm.promiseResolveFrom(v, parent)
 	if err != nil {
 		return err
 	}
+	vm.livePromCells = append(vm.livePromCells, awaited)
+	defer func() { vm.livePromCells = vm.livePromCells[:len(vm.livePromCells)-1] }()
+	if vm.promiseHooksOn {
+		if throwaway, _, err = vm.newPromiseFrom(vm.promiseObj(awaited)); err != nil {
+			return err
+		}
+	}
 	if react == 0 {
-		vm.livePromCells = append(vm.livePromCells, awaited)
-		react, err = vm.newReaction(value.ReactAsync, awaited, resultProm, genCell, value.Undefined, value.Undefined)
-		vm.livePromCells = vm.livePromCells[:len(vm.livePromCells)-1]
-		if err != nil {
+		if react, err = vm.newReaction(value.ReactAsync, awaited, resultProm, genCell, throwaway, value.Undefined); err != nil {
 			return err
 		}
 	} else {
 		vm.writeU32(react, value.ReactSourceOff, awaited)
+		vm.writeCellValue(react, value.ReactFulfillOff, throwaway)
 		vm.writeCellValue(react, value.ReactCtxOff, vm.ContinuationData())
 	}
 	vm.addReaction(awaited, react)
 	return nil
+}
+
+// advanceThrowaway is advanceAsync for the job of an await with a throwaway promise, which the job
+// resolves once the step has run, as V8's await reaction resolves its promise. The step's next await
+// reuses react, so only this call holds the throwaway meanwhile.
+func (vm *VM) advanceThrowaway(genCell, resultProm uint32, resumeVal value.Value, asThrow bool, react, throwaway uint32) error {
+	vm.livePromCells = append(vm.livePromCells, throwaway)
+	defer func() { vm.livePromCells = vm.livePromCells[:len(vm.livePromCells)-1] }()
+	if err := vm.advanceAsync(genCell, resultProm, resumeVal, asThrow, react); err != nil {
+		return err
+	}
+	return vm.resolvePromise(throwaway, value.Undefined)
+}
+
+// awaitThrowaway is the throwaway promise of the ReactAsync reaction react (parkAwait), 0 for none.
+func (vm *VM) awaitThrowaway(react uint32) uint32 {
+	return vm.promiseCellOf(vm.readCellValue(react, value.ReactFulfillOff))
 }
 
 // ── Promise built-in (constructor + prototype + statics) ────────────────────────
@@ -808,10 +908,6 @@ func (vm *VM) installPromise() error {
 		return err
 	}
 	vm.capabilityExecutorFn, err = vm.DefineHostFunc(hostCapabilityExecutor)
-	if err != nil {
-		return err
-	}
-	vm.resolveThenableJobFn, err = vm.DefineHostFunc(hostResolveThenableJob)
 	if err != nil {
 		return err
 	}
@@ -1311,7 +1407,7 @@ func hostPromiseThen(vm *VM, this value.Value, args []value.Value) (value.Value,
 	if err != nil {
 		return value.Undefined, err
 	}
-	if err := vm.setReactionCapability(react, cap.resolve, cap.reject); err != nil {
+	if err := vm.setReactionCapability(react, cap); err != nil {
 		return value.Undefined, err
 	}
 	vm.addReaction(promCell, react)

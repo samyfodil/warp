@@ -605,6 +605,9 @@ type VM struct {
 	promiseHooksOn bool
 	inPromiseHook  bool
 	promiseHookErr []error
+	// promiseHook is the isolate's promise hook (SetPromiseHook), run with promiseHooks' in V8's
+	// order (runPromiseHook, settledHooks).
+	promiseHook func(kind PromiseHookType, promise, parent value.Value)
 	// promiseWatches are every realm's promise protectors (watchPromise).
 	promiseWatches []promiseWatch
 	// reWatches are every realm's regexp protectors (watchRegExpGuards).
@@ -3063,6 +3066,12 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 		}
 		f, fr, p, en, ed, ok := vm.catchThrow(te.Value, frame, int(vm.fnRef(vm.curMid, uint32(curFunc))), handlerBase, throwIP)
 		if !ok {
+			if vm.promiseHooksOn && vm.curGen != 0 {
+				vm.noteGenThrow(stopFrame, frame, vm.fnRef(vm.curMid, uint32(curFunc)), int32(throwIP), func(fr mem.Ref, fn uint32) (mem.Ref, uint32, int32) {
+					c, rf, rpc, _ := vm.readCallRecord(fr, vm.protoRef(fn).NumRegs)
+					return c, rf, int32(vm.callerCallIP(rf, rpc))
+				})
+			}
 			// No handler in this segment: every frame from here down to stopFrame is about to be reclaimed by the
 			// deferred PopFrame, so close any for-of fast path the throw leaves in them now, innermost first, while
 			// their registers are still there.
@@ -5299,6 +5308,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				continue
 			}
 			if frame == stopFrame {
+				vm.noteGenExit(frame, uint32(pc))
 				return ret, nil // this invocation's root returns to Go; its deferred PopFrame unwinds
 			}
 			// Pop back to the caller recorded in this frame, deliver the result to its dst. retFunc is the caller's
