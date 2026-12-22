@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"runtime"
 	"strings"
@@ -15,23 +16,46 @@ import (
 	"github.com/samyfodil/warp/nodejs/internal/whatwgurl"
 )
 
-// cpuProfile is the environment's --cpu-prof, node's V8CpuProfilerConnection: the profile starts
-// as the environment does and is written as it ends (EndStartedProfilers, node's at exit), in dir
-// (--cpu-prof-dir, or the working directory it started in) as name (--cpu-prof-name, or the
-// DiagnosticFilename made as it starts).
-type cpuProfile struct{ dir, name string }
+// profileFile is where one of the environment's profilers (--cpu-prof, --heap-prof), node's
+// V8ProfilerConnection, writes its profile as the environment ends (EndStartedProfilers, node's at
+// exit, so not at a signal's end): in dir (its --*-prof-dir, or the working directory the
+// environment started in) as name (its --*-prof-name, or the DiagnosticFilename made as it starts).
+type profileFile struct{ dir, name string }
+
+// newProfileFile is the file of the profiler of options opt, its DiagnosticFilename's prefix and
+// ext.
+func (loop *EventLoop) newProfileFile(opt, prefix, ext string) profileFile {
+	pf := profileFile{dir: builtin.OptionString(loop.vm, opt+"-dir"), name: builtin.OptionString(loop.vm, opt+"-name")}
+	if pf.dir == "" {
+		pf.dir = loop.startCwd()
+	}
+	if pf.name == "" {
+		pf.name = builtin.DiagnosticFilename(loop.vm, builtin.ThreadID(loop.vm), prefix, ext)
+	}
+	return pf
+}
+
+// startProfilers is node's StartProfilers: the CPU profile starts, then the heap profile.
+func (loop *EventLoop) startProfilers() {
+	loop.startCPUProfile()
+	loop.startHeapProfile()
+}
+
+// endProfilers is node's EndStartedProfilers: the CPU profile ends and is written, then the heap
+// profile.
+func (loop *EventLoop) endProfilers() {
+	loop.endCPUProfile()
+	loop.endHeapProfile()
+}
+
+// cpuProfile is the environment's --cpu-prof, node's V8CpuProfilerConnection.
+type cpuProfile struct{ profileFile }
 
 func (loop *EventLoop) startCPUProfile() {
 	if !builtin.OptionBool(loop.vm, "--cpu-prof") {
 		return
 	}
-	cp := &cpuProfile{dir: builtin.OptionString(loop.vm, "--cpu-prof-dir"), name: builtin.OptionString(loop.vm, "--cpu-prof-name")}
-	if cp.dir == "" {
-		cp.dir = loop.startCwd()
-	}
-	if cp.name == "" {
-		cp.name = builtin.DiagnosticFilename(loop.vm, builtin.ThreadID(loop.vm), "CPU", "cpuprofile")
-	}
+	cp := &cpuProfile{loop.newProfileFile("--cpu-prof", "CPU", "cpuprofile")}
 	interval, _ := builtin.OptionValue(loop.vm, "--cpu-prof-interval").(float64)
 	if loop.vm.StartCPUProfile(time.Duration(interval*float64(time.Microsecond))) == nil {
 		loop.cpuProf = cp
@@ -51,9 +75,6 @@ func (loop *EventLoop) startCwd() string {
 	return ""
 }
 
-// endCPUProfile writes the profile as WriteProfile does, unless the environment ends by a signal,
-// where node's process ends with no exit to write it at: its directory made by MKDirpSync, which
-// may find one there, the file mode 0600, a failure written to stderr.
 func (loop *EventLoop) endCPUProfile() {
 	cp := loop.cpuProf
 	if cp == nil {
@@ -64,16 +85,70 @@ func (loop *EventLoop) endCPUProfile() {
 	if p == nil || loop.ExitSignal() != 0 {
 		return
 	}
-	st := nodehost.Of(loop.vm)
-	if _, _, err := builtin.MKDirp(st, cp.dir, 0o777, false, uvCode); err != nil && uvCode(err) != "EEXIST" {
-		loop.stderr.Write(builtin.CStdio(fmt.Sprintf("%s: Failed to create CPU profile directory %s\n", uvCode(err), cp.dir)))
+	loop.writeProfile("CPU", cp.profileFile, func(b *bytes.Buffer) error {
+		return p.WriteJSON(b, js.ProfileFormat{URL: inspectorURL, Micros: func(t time.Time) int64 {
+			return (nodehost.Hrtime() - time.Since(t).Nanoseconds()) / 1000
+		}})
+	})
+}
+
+// heapProfile is the environment's --heap-prof, node's V8HeapProfilerConnection: the inspector's
+// startSampling, of stack depth 128, which refuses an interval of 0 (started false).
+type heapProfile struct {
+	profileFile
+	started bool
+}
+
+func (loop *EventLoop) startHeapProfile() {
+	if !builtin.OptionBool(loop.vm, "--heap-prof") {
 		return
 	}
-	path := cp.dir + string(os.PathSeparator) + cp.name
+	hp := &heapProfile{profileFile: loop.newProfileFile("--heap-prof", "Heap", "heapprofile")}
+	// node's -5 wraps past 2^64, which V8 then crashes on; the interval is the largest instead.
+	if interval, _ := builtin.OptionValue(loop.vm, "--heap-prof-interval").(float64); interval > 0 {
+		n := uint64(math.MaxUint64)
+		if interval < 1<<64 {
+			n = uint64(interval)
+		}
+		hp.started = loop.vm.StartSamplingHeapProfiler(n, 128)
+	}
+	loop.heapProf = hp
+}
+
+// endHeapProfile is the inspector's stopSampling, whose failure for a profile that never started
+// node prints as the response it got.
+func (loop *EventLoop) endHeapProfile() {
+	hp := loop.heapProf
+	if hp == nil {
+		return
+	}
+	loop.heapProf = nil
+	var p *js.HeapProfile
+	if hp.started {
+		p = loop.vm.StopSamplingHeapProfiler()
+	}
+	if loop.ExitSignal() != 0 {
+		return
+	}
+	if p == nil {
+		loop.stderr.Write(builtin.CStdio("Failed to get 'result' from heap profile response:\n" +
+			`{"id":3,"error":{"code":-32000,"message":"V8 sampling heap profiler was not started."}}` + "\n"))
+		return
+	}
+	loop.writeProfile("heap", hp.profileFile, func(b *bytes.Buffer) error { return p.WriteJSON(b, js.ProfileFormat{}) })
+}
+
+// writeProfile writes the profile of the profiler kind names as WriteProfile does: its directory
+// made by MKDirpSync, which may find one there, the file mode 0600, a failure written to stderr.
+func (loop *EventLoop) writeProfile(kind string, pf profileFile, write func(*bytes.Buffer) error) {
+	st := nodehost.Of(loop.vm)
+	if _, _, err := builtin.MKDirp(st, pf.dir, 0o777, false, uvCode); err != nil && uvCode(err) != "EEXIST" {
+		loop.stderr.Write(builtin.CStdio(fmt.Sprintf("%s: Failed to create %s profile directory %s\n", uvCode(err), kind, pf.dir)))
+		return
+	}
+	path := pf.dir + string(os.PathSeparator) + pf.name
 	var b bytes.Buffer
-	err := p.WriteJSON(&b, js.ProfileFormat{URL: inspectorURL, Micros: func(t time.Time) int64 {
-		return (nodehost.Hrtime() - time.Since(t).Nanoseconds()) / 1000
-	}})
+	err := write(&b)
 	if err == nil {
 		err = writeFile(st, path, b.Bytes())
 	}
