@@ -529,6 +529,7 @@ type funcEntry struct {
 	privateNames      []bytecode.PrivateName // enclosing class private env an eval-owner here sees (→ FuncProto.PrivateNames)
 	positions         []byte                 // pc→source-position side table, encoded (→ FuncProto.Positions)
 	holes             []byte                 // the names dead-zone checks report, encoded (→ FuncProto.HoleNames)
+	evals             []byte                 // the positions of direct evals' source checks, encoded (→ FuncRare.EvalPositions)
 	thisUpval         uint16                 // 1 + the upvalue an arrow's super references read `this` from (→ FuncRare.ThisUpval)
 	capturedParams    []uint16               // formal positions a nested function or class names (→ FuncRare.CapturedParams)
 	inlines           []bytecode.InlineRun   // calls inlined, for stack traces (→ FuncProto.Inlines)
@@ -1254,7 +1255,7 @@ func (c *compiler) compileProgram(p *ast.Program) {
 	bytecode.Optimize(fc.e.Code(), nil)
 	c.funcs[0] = funcEntry{name: "<main>", numParams: 0, numRegs: fc.maxReg, code: fc.e.Code(), strict: c.strict, isAsync: tla, envRole: fc.envRole, envShapeIdx: evalLexShapeIdx, topLevelEval: fc.topLevelEval,
 		superPropOK: fc.superPropOK, superCallOK: fc.superCallOK, newTargetOK: fc.newTargetOK, argsForbidden: fc.argsForbidden, privateNames: mainPrivateNames,
-		positions: c.encodeRows(fc.positions), holes: c.encodeRows(fc.holes), inlines: fc.inlineRuns}
+		positions: c.encodeRows(fc.positions), holes: c.encodeRows(fc.holes), evals: c.encodeRows(fc.evals), inlines: fc.inlineRuns}
 	c.layout()
 	if c.evalEnv {
 		// A direct-eval unit's var/function names are instantiated in the CALLER's var env by the VM, not
@@ -1457,9 +1458,9 @@ func (c *compiler) layout() {
 			BodyVarShapeIdx:    f.bodyVarShapeIdx,
 		}
 		if f.fastForOf != nil || f.mappedParamSlots != nil || f.selfName != "" || f.privateNames != nil || f.inlines != nil ||
-			f.holes != nil || f.thisUpval != 0 || f.capturedParams != nil {
+			f.holes != nil || f.evals != nil || f.thisUpval != 0 || f.capturedParams != nil {
 			funcs[i].Rare = &bytecode.FuncRare{FastForOf: f.fastForOf, MappedParamSlots: f.mappedParamSlots, SelfName: f.selfName,
-				PrivateNames: f.privateNames, Inlines: f.inlines, HoleNames: f.holes, ThisUpval: f.thisUpval,
+				PrivateNames: f.privateNames, Inlines: f.inlines, HoleNames: f.holes, EvalPositions: f.evals, ThisUpval: f.thisUpval,
 				CapturedParams: f.capturedParams}
 		}
 	}
@@ -2246,6 +2247,7 @@ func (c *compiler) compileFunc(name string, params []ast.Param, rest string, bod
 		source:         source,
 		positions:      c.encodeRows(fc.positions),
 		holes:          c.encodeRows(fc.holes),
+		evals:          c.encodeRows(fc.evals),
 		thisUpval:      fc.thisUpval,
 		capturedParams: capturedParams,
 		inlines:        fc.inlineRuns,
@@ -4957,6 +4959,8 @@ type funcCompiler struct {
 	// holes names the binding of each instruction that can find one in its dead zone, Pos holding the
 	// name's constant (FuncRare.HoleNames; noteHole).
 	holes []bytecode.PosEntry
+	// evals gives each direct eval the position of its source's check (FuncRare.EvalPositions; noteEval).
+	evals []bytecode.PosEntry
 	// thisUpval is 1 + the upvalue an arrow's super references read `this` from (superThis).
 	thisUpval uint16
 	// ctorPos is, in a derived class's explicit constructor, the '(' of its parameters and the '}'
@@ -8326,6 +8330,42 @@ func (c *compiler) encodeRows(t []bytecode.PosEntry) []byte {
 	return b
 }
 
+// underWith reports whether the code compiling now is in a `with` statement's body, in this function
+// or one it is nested in.
+func (fc *funcCompiler) underWith() bool {
+	for f := fc; f != nil; f = f.parent {
+		if len(f.withScopes) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// noteEval records the position of the source check of the direct eval just emitted: V8's
+// ResolvePossiblyDirectEval, a call before the eval's own (FuncRare.EvalPositions). Being a call, it
+// takes a pending expression position, unless an instruction before it does; else it has the
+// position of the instructions before it.
+func (fc *funcCompiler) noteEval() {
+	ip := fc.e.Len() - 1
+	pos := uint32(fc.pendPos)
+	if pos == 0 || fc.pendAt > ip {
+		pos = 0
+		for i := len(fc.positions) - 1; i >= 0; i-- {
+			if int(fc.positions[i].IP) <= ip {
+				pos = fc.positions[i].Pos
+				break
+			}
+		}
+	}
+	if pos == 0 {
+		return
+	}
+	if cap(fc.evals) == 0 {
+		fc.evals = fc.c.rows()
+	}
+	fc.evals = append(fc.evals, bytecode.PosEntry{IP: uint32(ip), Pos: pos})
+}
+
 // putPos is markPos without the pending position.
 func (fc *funcCompiler) putPos(ip int, pos ast.Pos) {
 	t := fc.positions
@@ -9379,9 +9419,14 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			fc.withReadForCall(this, id.Name)
 		} else if id, ok := n.Callee.(*ast.Ident); ok && fc.envRole == bytecode.EnvResolved && fc.isEnvNameCallee(id.Name) {
 			// A free-name callee in an EnvResolved unit (e.g. a function inside a `with`): resolve through
-			// the env chain and bind `this` to the with object (GetThisValue), else undefined.
+			// the env chain and bind `this` to the with object (GetThisValue), else undefined. Its read has
+			// a position, as any read's, but not inside a `with`, where V8 calls through a lookup that
+			// has none (a WITH_CALL).
 			this := fc.pushTemp() // base
 			fc.pushTemp()         // base+1 (fn) — both written by the op
+			if !fc.underWith() {
+				fc.readPos(id.Pos)
+			}
 			fc.e.Emit(bytecode.OpGetEnvNameForCall, this, fc.c.propNameConst(id.Name), 0)
 		} else {
 			this := fc.pushTemp() // base
@@ -9424,6 +9469,9 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 				spreadOp = bytecode.OpDirectEvalSpread
 			}
 			fc.e.Emit(spreadOp, base, base, 0)
+			if spreadOp == bytecode.OpDirectEvalSpread {
+				fc.noteEval()
+			}
 			fc.popTo(base + 1) // result in base; this/fn/argsArray reclaimed
 			return base
 		}
@@ -9444,6 +9492,9 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			op = bytecode.OpDirectEval
 		}
 		fc.e.Emit(op, base, base, uint16(len(n.Args)))
+		if op == bytecode.OpDirectEval {
+			fc.noteEval()
+		}
 		fc.popTo(base + 1) // result in base; this/fn/args reclaimed
 		return base
 

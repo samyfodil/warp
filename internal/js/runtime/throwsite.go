@@ -29,13 +29,15 @@ type ThrowSite struct {
 	SourceMappingURL string
 }
 
-// throwSite is a throw that no catch has taken, at instruction ip of flat function fn, or at byte
-// offset off of the JSON text src (a string). seq orders them; 0 marks a free entry. detail is the
-// stack trace its message keeps (messagestack.go), when it keeps one of the throw's own.
+// throwSite is a throw that no catch has taken, at instruction ip of flat function fn, in the frame
+// state flags (frameEvalResolve), or at byte offset off of the JSON text src (a string). seq orders
+// them; 0 marks a free entry. detail is the stack trace its message keeps (messagestack.go), when it
+// keeps one of the throw's own.
 type throwSite struct {
 	v      value.Value
 	fn     uint32
 	ip     int32
+	flags  uint32
 	src    value.Value
 	off    int
 	seq    uint64
@@ -64,7 +66,11 @@ func (vm *VM) noteThrow(te *ThrownError, fn uint32, ip int32) {
 // noteNewThrow records te as a throw of its own at instruction ip of flat function fn.
 func (vm *VM) noteNewThrow(te *ThrownError, fn uint32, ip int32) {
 	te.sited = true
-	vm.pushThrowSite(throwSite{v: te.Value, fn: fn, ip: ip, src: value.Undefined, detail: vm.throwDetail(te.Value, fn, ip)})
+	var flags uint32
+	if te.inResolve {
+		flags = frameEvalResolve
+	}
+	vm.pushThrowSite(throwSite{v: te.Value, fn: fn, ip: ip, flags: flags, src: value.Undefined, detail: vm.throwDetail(te.Value, fn, ip, flags)})
 }
 
 // noteTextThrow records v as thrown at byte offset off of the JSON text src.
@@ -145,7 +151,7 @@ func (vm *VM) ThrowSite(v value.Value) (ThrowSite, bool) {
 	}
 	var site ThrowSite
 	found := false
-	vm.emitInlined(traceFrame{fn: s.fn, ip: s.ip}, func(f traceFrame) bool {
+	vm.emitInlined(traceFrame{fn: s.fn, ip: s.ip, flags: s.flags}, func(f traceFrame) bool {
 		site, found = vm.frameSite(f)
 		return !found
 	})

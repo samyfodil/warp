@@ -25,7 +25,7 @@ const (
 	frameArrayRecv uint32 = 1 << 5
 	// frameArrayIterRecv marks the frame of an elided ArrayIterator's next: its receiver was never made.
 	frameArrayIterRecv uint32 = 1 << 6
-	inlineRunShift            = 9 // above frameHostCall
+	inlineRunShift            = 10 // above frameEvalResolve
 )
 
 // inlineRecvName is the type name of the receiver an inlined builtin frame keeps none of.
@@ -157,6 +157,11 @@ func (vm *VM) inlinedRun(f traceFrame) (*bytecode.InlineRun, bool) {
 func (vm *VM) frameSourcePos(f traceFrame) (uint32, bool) {
 	m, idx := vm.frameProto(f)
 	p := &m.art.Funcs[idx]
+	if f.flags&frameEvalResolve != 0 {
+		if pos, ok := p.EvalPos(int(f.ip)); ok {
+			return pos, true
+		}
+	}
 	if f.flags&(frameInlined|frameInlineCall) != 0 {
 		at := inlineRunsAt(p, f.ip)
 		runs := p.Inlines()

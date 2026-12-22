@@ -61,6 +61,9 @@ type ThrownError struct {
 	// finds the condition through Unwrap.
 	Cause error
 	sited bool // its throw site is recorded (noteThrow)
+	// inResolve: a direct eval's source check threw it (resolveDirectEval), where the frame making
+	// the eval is (frameEvalResolve).
+	inResolve bool
 	// Site is, for the SyntaxError a compile throws, where its source is wrong: V8's Message for
 	// it, which an embedder draws the source line from. nil for any other throw.
 	Site *parser.Site
@@ -247,6 +250,9 @@ type VM struct {
 	// caller (evalThisOwner, eval.go). Zero when no direct eval is on the Go stack; runDirectEval saves and
 	// restores it. Read only by superCall.
 	evalThis evalThisOwner
+	// evalResolve is the frame whose direct eval is checking and compiling its source
+	// (resolveDirectEval), 0 for none.
+	evalResolve mem.Ref
 	// annexBEval is the direct eval currently on top of the stack: the interned key of each of its Annex B
 	// B.3.2.3 block-function names whose step-9.b.ii veto passed (annexBEvalVerdict). EvalDeclarationInstantiation
 	// decides, the reached-position copy in the eval body acts (envAssignVarEnv), and the decision needs

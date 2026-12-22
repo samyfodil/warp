@@ -404,6 +404,9 @@ func (vm *VM) traceFrameOf(frame mem.Ref, fn uint32, ip int32, construct bool) t
 	if construct {
 		f.flags |= frameConstruct
 	}
+	if frame != 0 && frame == vm.evalResolve {
+		f.flags |= frameEvalResolve
+	}
 	return f
 }
 

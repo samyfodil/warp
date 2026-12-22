@@ -91,7 +91,7 @@ func (vm *VM) NoteHostThrow(v value.Value) {
 	}
 	fn := vm.hostFrames[len(vm.hostFrames)-1].fn
 	if _, ok := vm.hostSite(fn); ok {
-		vm.pushThrowSite(throwSite{v: v, fn: fn, ip: -1, src: value.Undefined, detail: vm.throwDetail(v, fn, -1)})
+		vm.pushThrowSite(throwSite{v: v, fn: fn, ip: -1, src: value.Undefined, detail: vm.throwDetail(v, fn, -1, 0)})
 	}
 }
 

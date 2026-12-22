@@ -57,10 +57,10 @@ func (vm *VM) errorDetail(v value.Value) (value.Value, bool) {
 	return trace, ok
 }
 
-// throwDetail is what a throw of v at instruction ip of flat function fn keeps for its message (V8's
-// CaptureDetailedStackTrace in CreateMessage): the stack, its top frame at ip, unless v is an error
-// with a trace of its own.
-func (vm *VM) throwDetail(v value.Value, fn uint32, ip int32) value.Value {
+// throwDetail is what a throw of v at instruction ip of flat function fn, in frame state flags, keeps
+// for its message (V8's CaptureDetailedStackTrace in CreateMessage): the stack, its top frame at ip,
+// unless v is an error with a trace of its own.
+func (vm *VM) throwDetail(v value.Value, fn uint32, ip int32, flags uint32) value.Value {
 	if !vm.captureDetail {
 		return value.Undefined
 	}
@@ -68,8 +68,11 @@ func (vm *VM) throwDetail(v value.Value, fn uint32, ip int32) value.Value {
 		return value.Undefined
 	}
 	frames, openTop := vm.liveFrames(vm.detailLimit)
-	if openTop != 0 && frames[0].fn == fn {
-		frames = vm.atInstr(frames, ip)
+	if len(frames) > 0 && frames[0].fn == fn {
+		if openTop != 0 {
+			frames = vm.atInstr(frames, ip)
+		}
+		frames[0].flags |= flags
 	}
 	trace, err := vm.newTrace(frames)
 	if err != nil {
