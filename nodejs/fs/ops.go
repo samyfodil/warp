@@ -320,75 +320,12 @@ func readAll(read func([]byte) (int, error), size int64) ([]byte, error) {
 	}
 }
 
-// mkdirp is node's MKDirpSync, or with async its MKDirpAsync: mkdir of path, of a missing parent
-// first, walking up the separators of path (on Windows of the resolved path node walks). first is
-// the first directory it made ("" for none); a failure's at is the path of the request that failed,
-// what an async error names (req->path), where a sync one names the caller's path.
+// mkdirp is node's MKDirpSync, or with async its MKDirpAsync (builtin.MKDirp), of path.
 func (b *binding) mkdirp(path string, mode os.FileMode, async bool) (first, at string, err error) {
-	seps := "/"
-	if isWindows {
-		if path, err = b.st.Abs(path); err != nil {
-			return "", path, err
-		}
-		seps = `\/`
-	}
-	paths := []string{path}
-	for len(paths) > 0 {
-		next := paths[len(paths)-1]
-		paths = paths[:len(paths)-1]
-		err := b.mkdir(next, mode)
-		for {
-			code := ""
-			if err != nil {
-				code, _ = uvCode(err)
-			}
-			switch {
-			case err == nil:
-				if first == "" {
-					first = next
-				}
-				if len(paths) == 0 {
-					return first, "", nil
-				}
-			case code == "EACCES" || code == "ENOTDIR" || code == "EPERM" || code == "ENOSPC" && !async:
-				return "", next, err
-			case code == "ENOENT":
-				dir := next
-				if i := strings.LastIndexAny(next, seps); i >= 0 {
-					dir = next[:i]
-				}
-				if dir != next {
-					paths = append(paths, next, dir)
-				} else if len(paths) == 0 {
-					err = iofs.ErrExist
-					continue
-				}
-			default:
-				fi, serr := b.stat(next)
-				dir := serr == nil && fi.IsDir()
-				if code == "EEXIST" && len(paths) > 0 { // a parent made meanwhile, or a file
-					switch {
-					case dir:
-					case serr != nil && !async:
-						return "", next, serr
-					default:
-						return "", next, hostos.ErrNotDir
-					}
-					break
-				}
-				switch {
-				case serr != nil:
-					return "", next, serr
-				case !dir:
-					return "", next, iofs.ErrExist
-				case async: // MKDirpAsync is done once its stat finds a directory
-					return first, "", nil
-				}
-			}
-			break
-		}
-	}
-	return first, "", nil
+	return builtin.MKDirp(b.st, path, mode, async, func(err error) string {
+		code, _ := uvCode(err)
+		return code
+	})
 }
 
 // The host's file system calls on a path resolved against the working directory.
