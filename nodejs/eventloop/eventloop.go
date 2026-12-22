@@ -108,7 +108,8 @@ type EventLoop struct {
 	cleanupHooks     map[uint64]func() // Environment's cleanup queue (cleanup.go)
 	cleanupSeq       uint64
 	freed            bool
-	mainResource     js.Value // the resource of the main script's callback scope
+	mainResource     js.Value    // the resource of the main script's callback scope
+	cpuProf          *cpuProfile // --cpu-prof's, while it runs (cpuprof.go)
 
 	// performance: the milestones (ns on the hrtime clock, -1 unset) and the arrays node's lib
 	// reads them through; the loop metrics libuv keeps (uv_metrics_idle_time, uv_metrics_info).
@@ -709,6 +710,7 @@ func (loop *EventLoop) Run(fn func(*js.Runtime)) error {
 		return err
 	}
 	loop.updateTime()
+	loop.startCPUProfile()
 	// node's StartExecution: the main script runs in a callback scope with async id 1.
 	loop.HandleError(loop.CallbackScope(func() error {
 		if err := loop.pushAsyncContext(1, 0, loop.mainResource); err != nil {
@@ -725,6 +727,7 @@ func (loop *EventLoop) Run(fn func(*js.Runtime)) error {
 	if ee := loop.aborted.Load(); ee != nil {
 		loop.fatal = ee
 	}
+	loop.endCPUProfile()
 	return loop.fatal
 }
 

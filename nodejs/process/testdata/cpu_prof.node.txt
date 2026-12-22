@@ -1,0 +1,81 @@
+plain --cpu-prof <TMP>/busy.js status 0 signal null
+  file r1/CPU.<date true>.<time>.<pid true>.0.001.cpuprofile mode 600 ends "}"
+    keys nodes,startTime,endTime,samples,timeDeltas node keys in order true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 then (program) preorder true
+    samples true true true true position ticks true
+    frame "" file://<TMP>/busy.js 0:0 id true
+    frame "outer" file://<TMP>/busy.js 2:14 id true
+    frame "spin" file://<TMP>/busy.js 1:13 id true
+exit --cpu-prof <TMP>/busy.js exit status 3 signal null
+  file r2/CPU.<date true>.<time>.<pid true>.0.001.cpuprofile mode 600 ends "}"
+    keys nodes,startTime,endTime,samples,timeDeltas node keys in order true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 then (program) preorder true
+    samples true true true true position ticks true
+    frame "" file://<TMP>/busy.js 0:0 id true
+    frame "outer" file://<TMP>/busy.js 2:14 id true
+    frame "spin" file://<TMP>/busy.js 1:13 id true
+throw --cpu-prof <TMP>/busy.js throw status 1 signal null
+  | <TMP>/busy.js:6
+  | if (process.argv[2] === 'throw') throw new Error('boom');
+  |                                  ^
+  | Error: boom
+  | Node.js v23.11.1
+  file r3/CPU.<date true>.<time>.<pid true>.0.001.cpuprofile mode 600 ends "}"
+    keys nodes,startTime,endTime,samples,timeDeltas node keys in order true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 then (program) preorder true
+    samples true true true true position ticks true
+    frame "" file://<TMP>/busy.js 0:0 id true
+    frame "outer" file://<TMP>/busy.js 2:14 id true
+    frame "spin" file://<TMP>/busy.js 1:13 id true
+worker --cpu-prof <TMP>/busy.js worker status 0 signal null
+  file r4/CPU.<date true>.<time>.<pid true>.0.001.cpuprofile mode 600 ends "}"
+    keys nodes,startTime,endTime,samples,timeDeltas node keys in order true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 then (program) preorder true
+    samples true true true true position ticks true
+    frame "" file://<TMP>/busy.js 0:0 id true
+    frame "outer" file://<TMP>/busy.js 2:14 id true
+    frame "spin" file://<TMP>/busy.js 1:13 id true
+  file r4/CPU.<date true>.<time>.<pid true>.1.002.cpuprofile mode 600 ends "}"
+    keys nodes,startTime,endTime,samples,timeDeltas node keys in order true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 then (program) preorder true
+    samples true true true true position ticks true
+    frame "" [worker eval]-wrapper 5:13 id true
+    frame "" [worker eval] 0:0 id true
+    frame "inWorker" [worker eval] 0:17 id true
+dir and name --cpu-prof --cpu-prof-dir=a/b --cpu-prof-name=n.cpuprofile <TMP>/busy.js status 0 signal null
+  file r5/a/b/n.cpuprofile mode 600 ends "}"
+    keys nodes,startTime,endTime,samples,timeDeltas node keys in order true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 then (program) preorder true
+    samples true true true true position ticks true
+    frame "" file://<TMP>/busy.js 0:0 id true
+    frame "outer" file://<TMP>/busy.js 2:14 id true
+    frame "spin" file://<TMP>/busy.js 1:13 id true
+diagnostic dir --cpu-prof --diagnostic-dir=diag <TMP>/busy.js status 0 signal null
+  file r6/diag/CPU.<date true>.<time>.<pid true>.0.001.cpuprofile mode 600 ends "}"
+    keys nodes,startTime,endTime,samples,timeDeltas node keys in order true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 then (program) preorder true
+    samples true true true true position ticks true
+    frame "" file://<TMP>/busy.js 0:0 id true
+    frame "outer" file://<TMP>/busy.js 2:14 id true
+    frame "spin" file://<TMP>/busy.js 1:13 id true
+interval --cpu-prof --cpu-prof-interval=100 <TMP>/busy.js status 0 signal null
+  file r7/CPU.<date true>.<time>.<pid true>.0.001.cpuprofile mode 600 ends "}"
+    keys nodes,startTime,endTime,samples,timeDeltas node keys in order true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 then (program) preorder true
+    samples true true true true position ticks true many true
+    frame "" file://<TMP>/busy.js 0:0 id true
+    frame "outer" file://<TMP>/busy.js 2:14 id true
+    frame "spin" file://<TMP>/busy.js 1:13 id true
+eval --cpu-prof -e const t = Date.now(); while (Date.now() - t < 30) {} status 0 signal null
+  file r8/CPU.<date true>.<time>.<pid true>.0.001.cpuprofile mode 600 ends "}"
+    keys nodes,startTime,endTime,samples,timeDeltas node keys in order true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 then (program) preorder true
+    samples true true true true position ticks true
+    frame "" [eval]-wrapper 5:13 id true
+    frame "" [eval] 0:0 id true
+none <TMP>/busy.js status 0 signal null
+  no profile
+dir is a file --cpu-prof --cpu-prof-dir=<TMP>/afile <TMP>/busy.js status 0 signal null
+  | ENOTDIR: Failed to write file <TMP>/afile/CPU.<date>.<time>.<pid>.0.001.cpuprofile
+  no profile
+signal status null SIGTERM files 0

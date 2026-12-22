@@ -19,6 +19,8 @@ func errCode(err error) string {
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		return "ENOENT"
+	case errors.Is(err, os.ErrExist):
+		return "EEXIST"
 	case errors.Is(err, os.ErrPermission):
 		return "EACCES"
 	case errors.Is(err, os.ErrClosed):
