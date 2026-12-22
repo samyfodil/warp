@@ -253,7 +253,8 @@ func (j *pollJob) run() error {
 }
 
 // NewEventLoop creates a loop over a new Runtime. It returns the error that kept the Runtime or the
-// globals the loop installs from being made (an arena that cannot hold the builtins, say).
+// globals the loop installs from being made (an arena that cannot hold the builtins, say), an
+// *ExitError when node's process would have ended there.
 func NewEventLoop(opts ...Option) (*EventLoop, error) {
 	loop := &EventLoop{
 		wakeupChan:    make(chan struct{}, 1),
@@ -279,6 +280,15 @@ func NewEventLoop(opts ...Option) (*EventLoop, error) {
 	engineOpts := append([]js.Option{js.WithStackLimit(StackBytes)}, loop.engineOpts...)
 	loop.marks[milestoneV8Start] = float64(nodehost.Hrtime())
 	vm, err := js.New(append(engineOpts, js.WithManualJobs(), js.WithPost(loop.post), js.WithTaskRunner(loop.postTask))...)
+	if errors.Is(err, js.ErrPerfMap) {
+		// There is no runtime to ask for process.execPath; the backtrace needs the file that has
+		// warp's code, which is this process's, whatever host the embedder gave.
+		var exe string
+		if a, ok := hostos.Real().Proc.(hostos.Argver); ok {
+			exe, _ = a.Executable()
+		}
+		return nil, v8Fatal(loop.stderr, exe, "Check failed: (perf_output_handle_) != nullptr.")
+	}
 	if err != nil {
 		return nil, err
 	}

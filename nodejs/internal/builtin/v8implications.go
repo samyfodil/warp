@@ -64,7 +64,8 @@ type engineImplication struct {
 // flag-definitions.h's order: FLAG_INPROGRESS_FEATURES's, FLAG_STAGED_FEATURES's and
 // FLAG_SHIPPING_FEATURES's, with --harmony's of --js-staging and --no-harmony-shipping's of
 // --no-js-shipping; then --lite-mode's, --jitless's and those of the flags --jitless implies, which
-// leave WebAssembly unexposed (expose_wasm); then --expose-gc-as's of --expose-gc. The rest of V8's
+// leave WebAssembly unexposed (expose_wasm); then --expose-gc-as's of --expose-gc, and
+// --perf-basic-prof-only-functions' of --perf-basic-prof. The rest of V8's
 // implications, which change nothing warp's engine reads, are not among them, so V8's help after
 // V8::Initialize differs from node's where a flag given sets one off.
 var engineImplications = sync.OnceValue(func() []engineImplication {
@@ -111,7 +112,8 @@ var engineImplications = sync.OnceValue(func() []engineImplication {
 		engineImplication{when: jitlessWasm, whenVal: true, then: "expose-wasm", val: false, warn: true},
 		engineImplication{when: "jitless", whenVal: true, then: "validate-asm", val: false},
 	)
-	return append(l, engineImplication{when: "expose-gc-as", whenVal: true, then: "expose-gc", val: true})
+	return append(l, engineImplication{when: "expose-gc-as", whenVal: true, then: "expose-gc", val: true},
+		engineImplication{when: "perf-basic-prof-only-functions", whenVal: true, then: "perf-basic-prof", val: true})
 })
 
 // enforceImplications is FlagList::EnforceFlagImplications: the implications applied to values over

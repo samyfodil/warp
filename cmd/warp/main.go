@@ -58,6 +58,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/internal/bytecode"
@@ -74,6 +75,10 @@ const (
 	exitUsage = 2 // it never ran: bad flags, unreadable file, parse or compile error
 )
 
+// perfNamed is whether the process writes a perf map, by -perf-map or node's --perf-basic-prof: the
+// map then names warp's own code once it has moved onto huge pages (hugeTextLater).
+var perfNamed atomic.Bool
+
 func main() {
 	lang, args := chooseLang(os.Args[0], os.Args[1:])
 	switch lang {
@@ -84,7 +89,7 @@ func main() {
 	case langBuild:
 		os.Exit(buildMain(args))
 	case langArchive:
-		hugeTextLater(false)
+		hugeTextLater()
 		code, err := runArchive(args[0], args[1:], 256, nil)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "warp:", err)
@@ -124,10 +129,11 @@ func jsMain(args []string) int {
 		args, nodeArgs = args[:i], args[i:]
 	}
 	fs.Parse(args)
+	perfNamed.Store(*perfMap)
 
 	if *asNode {
 		if *bigPages {
-			hugeTextLater(*perfMap)
+			hugeTextLater()
 		}
 		return mainNode(*evalSrc, *asModule, *doPrint, *outPath, *tier, *memMiB, *cacheDir, *perfMap, *tier2, *shapes, *jitStats, *gen, *inc, nodeArgs)
 	}
@@ -157,7 +163,7 @@ func jsMain(args []string) int {
 		return pyMain("warp", os.Args, pyArgs)
 	}
 	if *bigPages {
-		hugeTextLater(*perfMap)
+		hugeTextLater()
 	}
 
 	src, name, err := readSource(*evalSrc, fs.Args())

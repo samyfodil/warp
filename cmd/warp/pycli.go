@@ -398,7 +398,7 @@ func pyMain(progName string, origArgv, args []string) int {
 		return 0
 	}
 	if o.largePages {
-		hugeTextLater(false)
+		hugeTextLater()
 	}
 	exe, err := os.Executable()
 	if err != nil {

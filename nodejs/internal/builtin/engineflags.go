@@ -333,7 +333,8 @@ const EngineFeaturesOff = js.FeatureTemporal | js.FeatureShadowRealm | js.Featur
 	js.FeatureImportDefer | js.FeatureFunctionNames
 
 // EngineOptions are the options js.New takes for a Runtime of o's process: the language of node's
-// V8 with the features o's V8 flags turn on, the bytecode tier alone under --jitless,
+// V8 with the features o's V8 flags turn on, the bytecode tier alone under --jitless, Linux perf's
+// map of the code under --perf-basic-prof (V8 makes it only on Linux),
 // Error.stackTraceLimit (--stack-trace-limit) and the
 // gc extension (--expose-gc, --expose-gc-as), which the main realm gets once node.Enable has made
 // the globals node's snapshot holds; and the source of node's lib scripts, whose functions warp
@@ -342,6 +343,13 @@ func EngineOptions(o *Options) []js.Option {
 	opts := []js.Option{js.WithoutFeatures(featuresOff(o)), js.WithDeferredExtensions(), js.WithScriptSource(libsrc.Source)}
 	if o.EngineFlag("jitless") == true {
 		opts = append(opts, js.WithInterpreterOnly()) // no executable memory: the bytecode tier only
+	}
+	if o.EngineFlag("perf-basic-prof") == true && runtime.GOOS == "linux" {
+		dir, ok := o.EngineFlag("perf-basic-prof-path").(string)
+		if !ok {
+			dir = "/tmp"
+		}
+		opts = append(opts, js.WithPerfBasicProf(dir))
 	}
 	if n, ok := o.EngineFlag("stack-trace-limit").(int64); ok {
 		opts = append(opts, js.WithStackTraceLimit(int(n)))

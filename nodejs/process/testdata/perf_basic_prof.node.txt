@@ -1,0 +1,79 @@
+forms --perf-basic-prof status 0 signal null
+  > Eval: :1:1
+  > Eval: <TMP>/forms.js:1:1
+  > Eval: vmfn.js:1:1
+  > JS: :1:20
+  > JS: <TMP>/forms.js:1:1
+  > JS: <TMP>/forms.js:21:22
+  > JS: vmfn.js:1:1
+  > JS:Anon <TMP>/forms.js:21:14
+  > JS:Derived <TMP>/forms.js:19:1
+  > JS:Fields <TMP>/forms.js:20:1
+  > JS:Fields <TMP>/forms.js:20:16
+  > JS:Fields <TMP>/forms.js:20:40
+  > JS:NoCtor <TMP>/forms.js:18:1
+  > JS:WithCtor <TMP>/forms.js:17:29
+  > JS:afn <TMP>/forms.js:23:19
+  > JS:agfn <TMP>/forms.js:24:21
+  > JS:am <TMP>/forms.js:14:11
+  > JS:arrow <TMP>/forms.js:5:15
+  > JS:asyncArrow <TMP>/forms.js:7:20
+  > JS:bare <TMP>/forms.js:6:14
+  > JS:decl <TMP>/forms.js:2:14
+  > JS:evf :1:14
+  > JS:expr <TMP>/forms.js:3:23
+  > JS:gen <TMP>/forms.js:13:7
+  > JS:get g <TMP>/forms.js:10:8
+  > JS:get p <TMP>/forms.js:20:91
+  > JS:gfn <TMP>/forms.js:22:14
+  > JS:inEval :1:16
+  > JS:inScript vmscript.js:1:18
+  > JS:inner <TMP>/forms.js:4:29
+  > JS:m <TMP>/forms.js:9:4
+  > JS:method <TMP>/forms.js:17:55
+  > JS:method <TMP>/forms.js:18:22
+  > JS:o <TMP>/forms.js:12:12
+  > JS:off vmoffset.js:11:18
+  > JS:other <TMP>/forms.js:19:39
+  > JS:prop <TMP>/forms.js:15:18
+  > JS:set s <TMP>/forms.js:11:8
+  > JS:st <TMP>/forms.js:17:86
+  > Script: vmoffset.js:11:6
+  > Script: vmscript.js:1:1
+esm --perf-basic-prof status 0 signal null
+  > JS:arrowExport file://<TMP>/esm.mjs:2:28
+  > JS:inModule file://<TMP>/esm.mjs:1:18
+  > Script: file://<TMP>/esm.mjs:1:1
+only-functions --perf-basic-prof-only-functions status 0 signal null
+  > JS:arrowExport file://<TMP>/esm.mjs:2:28
+  > JS:inModule file://<TMP>/esm.mjs:1:18
+  > Script: file://<TMP>/esm.mjs:1:1
+worker --perf-basic-prof status 0 signal null
+  > Eval: <TMP>/worker.js:1:1
+  > Eval: [worker eval]:1:1
+  > JS: <TMP>/worker.js:1:1
+  > JS: <TMP>/worker.js:2:90
+  > JS: [worker eval]:1:1
+  > JS:inWorker [worker eval]:1:18
+  > Script: [worker eval]:1:1
+path --perf-basic-prof --perf-basic-prof-path=<TMP>/pdir status 0 signal null
+  > JS:arrowExport file://<TMP>/esm.mjs:2:28
+  > JS:inModule file://<TMP>/esm.mjs:1:18
+  > Script: file://<TMP>/esm.mjs:1:1
+none  status 0 signal null
+  no map
+later  status 0 signal null
+  no map
+missing status null signal SIGTRAP stdout ""
+  | 
+  | 
+  | #
+  | # Fatal error in , line 0
+  | # Check failed: (perf_output_handle_) != nullptr.
+  | #
+  | #
+  | #
+  | #FailureMessage Object: 0x<addr>
+  | ----- Native stack trace -----
+  | 
+  | 

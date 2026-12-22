@@ -2,6 +2,7 @@ package eventloop
 
 import (
 	"fmt"
+	"io"
 	"runtime"
 	"strconv"
 	"syscall"
@@ -84,6 +85,19 @@ func (loop *EventLoop) abortNoBacktrace() error {
 	}
 	loop.fatal = ee
 	return &js.EngineError{Err: loop.fatal}
+}
+
+// v8Fatal is V8_Fatal as node's release build has it, a CHECK of V8's failing with message before
+// any JavaScript runs: V8's report, node's native stack (exe the executable), then V8's OS::Abort
+// under --hard-abort, a trap. The *ExitError it returns ends the process by SIGTRAP; on Windows,
+// with the breakpoint exception's status.
+func v8Fatal(stderr io.Writer, exe, message string) *ExitError {
+	stderr.Write(builtin.CStdio(fmt.Sprintf("\n\n#\n# Fatal error in , line 0\n# %s\n#\n#\n#\n#FailureMessage Object: %p\n",
+		message, &message) + builtin.NativeBacktrace(exe)))
+	if runtime.GOOS == "windows" {
+		return &ExitError{Code: -0x7ffffffd} // STATUS_BREAKPOINT, 0x80000003
+	}
+	return &ExitError{Code: 128 + int(syscall.SIGTRAP), Signal: int(syscall.SIGTRAP)}
 }
 
 // processName is GetHumanReadableProcessName: the process title and the pid.
