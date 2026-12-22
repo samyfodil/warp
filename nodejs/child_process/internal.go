@@ -830,8 +830,8 @@ func (m *cpMod) maybeClose(x *goutil.Run, line, col int, subprocess js.Value) {
 // spawnSyncFn is spawnSync(options).
 func (m *cpMod) spawnSyncFn(c js.FunctionCall) (js.Value, error) {
 	options := c.Argument(0)
-	return m.run(m.fi, "spawnSync", 1106, 18, c.This, m.fn["spawnSync"], func(x *goutil.Run) js.Value {
-		result := x.Invoke(1106, 18, m.spawnSyncBinding, "spawn", "spawn_sync.spawn", options)
+	return m.run(m.fi, "spawnSync", 1106, 29, c.This, m.fn["spawnSync"], func(x *goutil.Run) js.Value {
+		result := x.Invoke(1106, 29, m.spawnSyncBinding, "spawn", "spawn_sync.spawn", options)
 		if x.Get(1108, 14, result, "output").ToBoolean() && x.Get(1108, 32, options, "encoding").ToBoolean() &&
 			!goutil.Is(x.Get(1108, 52, options, "encoding"), "buffer") {
 			for i := 0; below(x, 1109, 23, 39, i, x.Get(1109, 32, result, "output")); i++ {
