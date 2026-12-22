@@ -1501,6 +1501,17 @@ func (r *Runtime) Interrupt() {
 	r.vm.Interrupt()
 }
 
+// RequestInterrupt runs fn on the goroutine running this Runtime's JS at its next safe point (a
+// loop's back edge, the interpreter's sampled check, a long builtin's poll), after which the JS goes
+// on: V8's Isolate::RequestInterrupt. With no JS running, fn waits for the next run or for
+// RunInterrupts. fn must not run JS; it may read the Runtime's state, as CurrentStack and
+// HeapStatistics do. Safe from any goroutine; after Close, fn is dropped.
+func (r *Runtime) RequestInterrupt(fn func()) { r.vm.RequestInterrupt(fn) }
+
+// RunInterrupts runs the callbacks RequestInterrupt queued, now. The owner goroutine, between runs: a
+// host whose loop waits for events runs them when it wakes, as no JS runs to reach a safe point.
+func (r *Runtime) RunInterrupts() { r.vm.RunInterrupts() }
+
 // MemoryUsed reports the bytes the Runtime's heap holds: live cells (as of the last collection, plus
 // what was allocated since) and the current stack. WithMemoryLimit caps it.
 func (r *Runtime) MemoryUsed() int {

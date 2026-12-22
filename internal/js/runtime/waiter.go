@@ -149,8 +149,9 @@ func (vm *VM) deadlineTimer() (<-chan time.Time, func()) {
 }
 
 // waiterSuspend is SuspendThisAgent(WL, W): block this goroutine until the record is notified, its
-// timeout expires, or the VM's deadline passes, then settle its [[Result]]. Called with the critical
-// section NOT held (the record is already on the list).
+// timeout expires, the VM's deadline passes or an Interrupt stops it, then settle its [[Result]]. The
+// callbacks RequestInterrupt queues meanwhile run, and the wait goes on, as V8 handles interrupts in a
+// futex wait. Called with the critical section NOT held (the record is already on the list).
 func (vm *VM) waiterSuspend(w *waiterRecord, t float64) error {
 	var timeout <-chan time.Time
 	if d, finite := waitDuration(t); finite {
@@ -161,12 +162,25 @@ func (vm *VM) waiterSuspend(w *waiterRecord, t float64) error {
 	deadline, stop := vm.deadlineTimer()
 	defer stop()
 
-	expired := false
-	select {
-	case <-w.wake:
-	case <-timeout:
-	case <-deadline:
-		expired = true
+	wake := vm.hostIntr.wakeChan()
+	expired, interrupted := false, false
+wait:
+	for {
+		if vm.mem.InterruptRequested() {
+			interrupted = true
+			break
+		}
+		vm.RunInterrupts()
+		select {
+		case <-w.wake:
+			break wait
+		case <-timeout:
+			break wait
+		case <-deadline:
+			expired = true
+			break wait
+		case <-wake:
+		}
 	}
 	// Whatever woke us, the record's fate is decided under the lock. A notify that lands between the
 	// timer firing and this acquire still counts as a notify — that is the spec's "if notified is true,
@@ -179,7 +193,11 @@ func (vm *VM) waiterSuspend(w *waiterRecord, t float64) error {
 	waiterRemove(w)
 	notified := w.notified
 	waiterTab.mu.Unlock()
-	if expired && !notified {
+	switch {
+	case notified:
+	case interrupted:
+		return vm.interruptErr()
+	case expired:
 		return ErrDeadlineExceeded
 	}
 	return nil

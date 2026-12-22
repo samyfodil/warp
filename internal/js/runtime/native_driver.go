@@ -188,6 +188,10 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 				vm.abandonAsync(termFrame, frame, funcIdx)
 				return value.Undefined, vm.interruptErr()
 			}
+			if vm.mem.AttentionRequested(mem.AttnHost) {
+				ip := vm.nativePCAt(funcIdx, fn.Code.YieldResume(load.YieldExitIndex(code)))
+				vm.runInterruptsAt(frame, traceFrame{fn: uint32(funcIdx), ip: int32(ip)})
+			}
 			if vm.profiling {
 				// The frame runs in place, no exit parked for it: the walk starts at it.
 				ip := vm.nativePCAt(funcIdx, fn.Code.YieldResume(load.YieldExitIndex(code)))

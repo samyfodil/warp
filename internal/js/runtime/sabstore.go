@@ -244,6 +244,7 @@ func (vm *VM) sabReconcile() {
 // stores (never a stale read). Idempotent.
 func (vm *VM) Close() {
 	vm.StopCPUProfile()         // its ticker preempts the memory's runner until stopped
+	vm.closeInterrupts()        // so does a waiting RequestInterrupt's
 	vm.SetDeadline(time.Time{}) // an armed timer's callback holds vm until it fires
 	vm.releaseWaiters()         // an outstanding Atomics.waitAsync names a promise cell in the arena being dropped
 	for h := range vm.sabAdopted {
