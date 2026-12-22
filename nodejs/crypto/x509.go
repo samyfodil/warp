@@ -2,6 +2,7 @@ package crypto
 
 import (
 	"bytes"
+	"crypto/rsa"
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/sha512"
@@ -11,6 +12,7 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"sync"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
@@ -40,6 +42,36 @@ type x509Handle struct {
 	// issuers is the chain it came with, read by position as node's X509Certificate does: the first
 	// is getIssuerCert's, whose own issuers are the rest.
 	issuers []*x509.Certificate
+	cache   certCache
+}
+
+// certCache is what OpenSSL computes of an X509 once and keeps: its extensions' cache
+// (ossl_x509v3_cache_extensions), with the SHA-1 digest X509_digest then reads, and the legacy
+// key of its public key's EVP_PKEY, which the KeyObjects of publicKey share.
+type certCache struct {
+	mu     sync.Mutex
+	set    bool
+	noSHA1 bool
+	key    legacyKey
+}
+
+// extensions is ossl_x509v3_cache_extensions: computed the first time, which fails when no provider
+// answers its SHA-1 digest (fips=yes), and then kept without the digest, which fails no more.
+func (c *certCache) extensions(fips bool) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.set {
+		return true
+	}
+	c.set, c.noSHA1 = true, fips
+	return !fips
+}
+
+// sha1 is whether the extensions' cache holds the SHA-1 digest X509_digest takes from it.
+func (c *certCache) sha1() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.set && !c.noSHA1
 }
 
 // Clone is X509Certificate's TransferData: the copy holds the same certificate.
@@ -205,6 +237,12 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 			return r.ToValue(s)
 		})
 	}
+	fips := func() bool { return defaultProperties(r).FIPS() }
+	// X509_digest failing to fetch its digest leaves the fetch's error.
+	noDigest := func() (js.Value, error) {
+		errorQueue(r).leave(mdFetchFailed)
+		return js.Value{}, nil
+	}
 	keyOf := func(v js.Value) (*keyData, error) {
 		if d, ok := r.HostData(v); ok {
 			if k, ok := d.(*keyData); ok {
@@ -220,20 +258,31 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 		"infoAccess":     str(certobj.InfoAccess),
 		"validFrom":      str(func(c *x509.Certificate) (string, bool) { return certobj.ASN1Time(c.NotBefore), true }),
 		"validTo":        str(func(c *x509.Certificate) (string, bool) { return certobj.ASN1Time(c.NotAfter), true }),
-		"fingerprint": str(func(c *x509.Certificate) (string, bool) {
-			s := sha1.Sum(c.Raw)
-			return certobj.ColonHex(s[:]), true
+		// X509_digest, whose fetch fails under fips=yes: SHA-1's digest comes from the extensions'
+		// cache when it holds it.
+		"fingerprint": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
+			if fips() && !h.cache.sha1() {
+				return noDigest()
+			}
+			s := sha1.Sum(h.cert.Raw)
+			return r.ToValue(certobj.ColonHex(s[:]))
 		}),
-		"fingerprint256": str(func(c *x509.Certificate) (string, bool) {
-			s := sha256.Sum256(c.Raw)
-			return certobj.ColonHex(s[:]), true
+		"fingerprint256": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
+			if fips() {
+				return noDigest()
+			}
+			s := sha256.Sum256(h.cert.Raw)
+			return r.ToValue(certobj.ColonHex(s[:]))
 		}),
-		"fingerprint512": str(func(c *x509.Certificate) (string, bool) {
-			s := sha512.Sum512(c.Raw)
-			return certobj.ColonHex(s[:]), true
+		"fingerprint512": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
+			if fips() {
+				return noDigest()
+			}
+			s := sha512.Sum512(h.cert.Raw)
+			return r.ToValue(certobj.ColonHex(s[:]))
 		}),
 		"serialNumber": str(func(c *x509.Certificate) (string, bool) {
-			return strings.ToUpper(c.SerialNumber.Text(16)), true
+			return certobj.SerialHex(c.SerialNumber), true
 		}),
 		"pem": str(func(c *x509.Certificate) (string, bool) {
 			return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: c.Raw})), true
@@ -259,10 +308,11 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 			if err != nil {
 				return js.Value{}, b.throw(err)
 			}
+			k.legacy.Store(&h.cache.key)
 			return b.newHandle(k)
 		}),
 		"checkCA": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
-			return r.ToValue(h.cert.BasicConstraintsValid && h.cert.IsCA)
+			return r.ToValue(h.cache.extensions(fips()) && h.cert.BasicConstraintsValid && h.cert.IsCA)
 		}),
 		"checkHost": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
 			host := call.Argument(0).String()
@@ -319,9 +369,15 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			ok := bytes.Equal(h.cert.RawIssuer, other.cert.RawSubject) &&
-				(len(h.cert.AuthorityKeyId) == 0 || len(other.cert.SubjectKeyId) == 0 ||
-					bytes.Equal(h.cert.AuthorityKeyId, other.cert.SubjectKeyId))
+			// x509_likely_issued: the names, then the issuer's extensions cached, then the subject's.
+			if !bytes.Equal(h.cert.RawIssuer, other.cert.RawSubject) {
+				return r.ToValue(false)
+			}
+			if f := fips(); !other.cache.extensions(f) || !h.cache.extensions(f) {
+				return r.ToValue(false)
+			}
+			ok := len(h.cert.AuthorityKeyId) == 0 || len(other.cert.SubjectKeyId) == 0 ||
+				bytes.Equal(h.cert.AuthorityKeyId, other.cert.SubjectKeyId)
 			return r.ToValue(ok)
 		}),
 		"checkPrivateKey": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
@@ -329,10 +385,11 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if k.kind() != "private" {
+			if k.kind() != "private" || fips() {
 				return r.ToValue(false)
 			}
-			// X509_check_private_key: EVP_PKEY_eq of the certificate's key and k.
+			// X509_check_private_key: EVP_PKEY_eq of the certificate's key and k, which under
+			// fips=yes finds no provider to compare them in.
 			pub, err := certPublicKey(h.cert)
 			return r.ToValue(err == nil && publicKeysEqual(pub.pub, k.pub))
 		}),
@@ -345,10 +402,22 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			return r.ToValue(x509Verify(h.cert, k, b.q.Legacy))
+			return r.ToValue(x509Verify(h.cert, k, b.q.P))
 		}),
 		"toLegacy": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
-			return certobj.Object(r, h.cert)
+			// X509ToObject: ca by X509_check_ca, the RSA or EC key's fields off its legacy key,
+			// and the fingerprints by X509_digest.
+			f := fips()
+			m := certobj.Missing{CA: !h.cache.extensions(f), SHA2: f}
+			m.SHA1 = f && !h.cache.sha1()
+			key, _ := ossl.PUBKEY(h.cert.RawSubjectPublicKeyInfo)
+			switch k := key.(type) {
+			case *rsa.PublicKey, *ossl.RSAPSSPublicKey:
+				m.PublicKey = !h.cache.key.form(f)
+			case *ossl.ECPublicKey:
+				m.PublicKey = !k.SM2 && !h.cache.key.form(f)
+			}
+			return certobj.ObjectMissing(r, h.cert, m)
 		}),
 		"getIssuerCert": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
 			if len(h.issuers) == 0 {
@@ -437,8 +506,8 @@ func certPublicKey(c *x509.Certificate) (*keyData, error) {
 }
 
 // x509Verify is X509_verify: whether k signed c's TBSCertificate with the signature c holds, by the
-// algorithm c names, legacy whether the legacy provider is loaded.
-func x509Verify(c *x509.Certificate, k *keyData, legacy bool) bool {
+// algorithm c names, under the providers p.
+func x509Verify(c *x509.Certificate, k *keyData, p ossl.Providers) bool {
 	alg, sig, ok := ossl.CertSignature(c.Raw)
-	return ok && itemVerify(alg, sig, c.RawTBSCertificate, k, legacy) == nil
+	return ok && itemVerify(alg, sig, c.RawTBSCertificate, k, p) == nil
 }

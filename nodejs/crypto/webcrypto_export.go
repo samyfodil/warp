@@ -26,7 +26,7 @@ func (w *webCrypto) exportSpki(key *cryptoKey) (js.Value, error) {
 	n := key.alg.name
 	if key.typ == "public" && (isRSAKey(n) || n == "ECDSA" || n == "ECDH" || isCFRGKey(n)) {
 		k := key.key
-		return w.jobBytes(func() ([]byte, error) { return exportKey(k, "der", "spki") })
+		return w.exportBytes(func() ([]byte, error) { return exportKey(k, "der", "spki") })
 	}
 	return js.Value{}, w.domException("Unable to export a raw "+n+" "+key.typ+" key", "InvalidAccessError", js.Value{})
 }
@@ -35,7 +35,7 @@ func (w *webCrypto) exportPkcs8(key *cryptoKey) (js.Value, error) {
 	n := key.alg.name
 	if key.typ == "private" && (isRSAKey(n) || n == "ECDSA" || n == "ECDH" || isCFRGKey(n)) {
 		k := key.key
-		return w.jobBytes(func() ([]byte, error) { return exportKey(k, "der", "pkcs8") })
+		return w.exportBytes(func() ([]byte, error) { return exportKey(k, "der", "pkcs8") })
 	}
 	return js.Value{}, w.domException("Unable to export a pkcs8 "+n+" "+key.typ+" key", "InvalidAccessError", js.Value{})
 }
@@ -46,14 +46,14 @@ func (w *webCrypto) exportRaw(key *cryptoKey) (js.Value, error) {
 	switch n {
 	case "ECDSA", "ECDH":
 		if key.typ == "public" {
-			return w.jobBytes(func() ([]byte, error) {
+			return w.exportBytes(func() ([]byte, error) {
 				p := k.pub.(*ossl.ECPublicKey)
 				return p.Group.Curve.Encode(p.Point, ec.Uncompressed), nil
 			})
 		}
 	case "Ed25519", "Ed448", "X25519", "X448":
 		if key.typ == "public" {
-			return w.jobBytes(func() ([]byte, error) { return rawPublic(k) })
+			return w.exportBytes(func() ([]byte, error) { return rawPublic(k) })
 		}
 	case "AES-CTR", "AES-CBC", "AES-GCM", "AES-KW", "HMAC":
 		return w.arrayBuffer(append([]byte(nil), k.secret...))

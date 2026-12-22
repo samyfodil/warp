@@ -10,18 +10,18 @@
 // classes, node's errors) calls binding functions (module.go) that each do one operation. One given
 // a callback runs off the JS goroutine and calls back on the event loop, as node's crypto jobs run
 // on libuv's thread pool.
-//
-// Not ported: the stream interface of Hash, Hmac, Cipheriv, Sign and Verify, encrypted private
-// keys, DSA and RSA-PSS keys.
 package crypto
 
 import (
+	"crypto/ed25519"
 	"crypto/rsa"
 	"crypto/subtle"
 	"encoding/pem"
 	"errors"
 	"io"
 	"math/big"
+
+	"github.com/cloudflare/circl/sign/ed448"
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
@@ -228,6 +228,12 @@ func (b *binding) errorFrom(left []string, err error) (js.Value, error) {
 	return b.r.NewGoError(err)
 }
 
+// throwPopped is ThrowCryptoError of an error OpenSSL raised and its caller popped again: err is
+// the message, with what the queue held before, newest first, in opensslErrorStack.
+func (b *binding) throwPopped(err error) error {
+	return nerrors.Throw(cryptoError(b.r, append([]string{err.Error()}, b.q.take()...), false))
+}
+
 // errorValue is the error an asynchronous operation's callback gets: its job ran on a thread of
 // the pool, whose error queue held nothing before.
 func (b *binding) errorValue(err error) (js.Value, error) { return b.errorFrom(nil, err) }
@@ -348,10 +354,43 @@ func (b *binding) privateKey(data []byte, format, typ string, pass []byte) (*key
 	if !read {
 		return nil, b.throwMessage("Failed to read private key")
 	}
+	if defaultProperties(b.r).FIPS() {
+		// Under fips=yes d2i_PrivateKey of an EC_KEY fetches no key management to import it into,
+		// and the ED25519 and ED448 decoders fetch no digest to make the public key with, nor
+		// does the legacy reading PEM_read_bio_PrivateKey falls back on.
+		switch k.(type) {
+		case ed25519.PrivateKey, ed448.PrivateKey:
+			b.q.leave(ecxFIPSDecode...)
+			return nil, b.throwQueued()
+		case *ossl.ECPrivateKey:
+			if format == "der" && typ == "sec1" {
+				return nil, b.throw(errFetch)
+			}
+		}
+	}
 	return b.keyData(k)
 }
 
-var errBadPasswordRead = ossl.Raised{Lib: ossl.LibPEM, Reason: "bad password read"}
+// legacyForm is evp_pkey_get_legacy of k's EVP_PKEY, whose failure leaves the errors of exporting
+// the provider's key to a legacy one.
+func (b *binding) legacyForm(k *keyData) bool {
+	if k.legacyKey().form(defaultProperties(b.r).FIPS()) {
+		return true
+	}
+	b.q.leave(legacyExportFailed...)
+	return false
+}
+
+var legacyExportFailed = []ossl.Raised{
+	{Lib: ossl.LibEVP, Reason: "unsupported"}, {Lib: ossl.LibEVP, Reason: "malloc failure"},
+	{Lib: ossl.LibEVP, Reason: "keymgmt export failure"},
+}
+
+var (
+	errBadPasswordRead = ossl.Raised{Lib: ossl.LibPEM, Reason: "bad password read"}
+	noPublicFromECX    = ossl.Raised{Lib: ossl.LibEC, Reason: "failed making public key"}
+	ecxFIPSDecode      = []ossl.Raised{{Lib: ossl.LibDecoder, Reason: "unsupported"}, mdFetchFailed, noPublicFromECX, noPublicFromECX}
+)
 
 // keyData is the keyData of a key ossl read, which fails as the decoders' failure when it is one a
 // KeyObject cannot hold.
@@ -394,7 +433,7 @@ func (b *binding) install() error {
 		}
 		d, err := digestImplementation(vm, a.Argument(0), id, a.Argument(3))
 		if errors.Is(err, errFetch) {
-			return js.Value{}, b.throw(err)
+			return js.Value{}, b.throwDigestInit(true)
 		}
 		if err != nil || d == nil {
 			return js.Value{}, err
@@ -414,7 +453,7 @@ func (b *binding) install() error {
 	b.fn("hmacNew", func(a *args) (js.Value, error) {
 		d, err := fetchDigest(vm, a.Argument(0).String())
 		if err != nil {
-			return js.Value{}, b.throw(err)
+			return js.Value{}, b.throwDigestInit(false)
 		}
 		if d == nil {
 			return js.Value{}, nil
@@ -482,6 +521,9 @@ func (b *binding) install() error {
 		if !cb.IsFunction() && n > 0 {
 			b.q.clear() // the job runs on this thread, under ClearErrorOnReturn
 		}
+		if cb.IsFunction() && defaultProperties(vm).FIPS() {
+			return js.Value{}, b.async(cb, func() (func() (js.Value, error), error) { return nil, poolDRBGFailed })
+		}
 		if _, err := io.ReadFull(b.rnd, p[off:off+n]); err != nil {
 			return js.Value{}, err
 		}
@@ -542,7 +584,12 @@ func (b *binding) install() error {
 		if a.err != nil {
 			return js.Value{}, a.err
 		}
-		// OpenSSL's checks: N a power of two above 1, and 128 * N * r (plus the p lanes) within maxmem.
+		// EVP_PBE_scrypt_ex fetches the KDF, which no provider answers under fips=yes; then OpenSSL's
+		// checks: N a power of two above 1, and 128 * N * r (plus the p lanes) within maxmem.
+		if defaultProperties(vm).FIPS() {
+			b.q.leave(mdFetchFailed)
+			return vm.ToValue(false)
+		}
 		if n < 2 || n&(n-1) != 0 || r < 1 || p < 1 {
 			return vm.ToValue(false)
 		}
@@ -630,6 +677,11 @@ func (b *binding) install() error {
 				m[k] = v.String()
 			}
 		}
+		// EVP_PKEY_new_raw_private_key_ex and its public kin fetch the key management, which no
+		// provider answers under fips=yes.
+		if m["kty"] == "OKP" && defaultProperties(vm).FIPS() {
+			return js.Value{}, nil
+		}
 		k, err := jwkImport(m, a.Argument(1).ToBoolean())
 		if e, ok := errors.AsType[errInvalidJWK](err); ok {
 			return js.Value{}, nerrors.Coded(vm, "TypeError", "ERR_CRYPTO_INVALID_JWK", string(e))
@@ -644,7 +696,7 @@ func (b *binding) install() error {
 		if a.err != nil {
 			return js.Value{}, a.err
 		}
-		return b.newHandle(&keyData{pub: k.pub})
+		return b.newHandle(k.publicHalf())
 	})
 	b.fn("keyType", func(a *args) (js.Value, error) {
 		k := handleOf[*keyData](a, 0)
@@ -680,6 +732,14 @@ func (b *binding) install() error {
 			}
 			return o, setProps(o, append([]prop{{"modulusLength", p.N.BitLen()}, {"publicExponent", exponent}}, more...))
 		}
+		// The details of RSA, RSA-PSS, DSA and EC keys are read off their legacy keys. node v23.11.1
+		// aborts on an EC key's without one (GetEcKeyDetail's CHECK), which this leaves empty.
+		switch k.pub.(type) {
+		case *rsa.PublicKey, *ossl.RSAPSSPublicKey, *ossl.ECPublicKey:
+			if !b.legacyForm(k) {
+				return o, nil
+			}
+		}
 		switch p := k.pub.(type) {
 		case *rsa.PublicKey:
 			return rsaDetails(p)
@@ -692,7 +752,7 @@ func (b *binding) install() error {
 				prop{"mgf1HashAlgorithm", pssDigestName(s.MGF1Hash)}, prop{"saltLength", s.SaltLength})
 		case *ossl.DSAPublicKey:
 			// GetDsaKeyDetail exports the key to a legacy DSA, which fails for a negative public key.
-			if p.Y.Sign() < 0 {
+			if !b.legacyForm(k) || p.Y.Sign() < 0 {
 				return o, nil
 			}
 			return o, setProps(o, []prop{{"modulusLength", p.P.BitLen()}, {"divisorLength", p.Q.BitLen()}})
@@ -726,13 +786,19 @@ func (b *binding) install() error {
 		var c *ossl.Cipher
 		var pass []byte
 		if name := a.Argument(3); name.IsString() {
-			if c = ossl.CipherByName(name.String(), b.q.Legacy); c == nil {
+			if c = ossl.CipherByName(name.String(), b.q.P.Legacy); c == nil {
 				return js.Value{}, nerrors.Coded(b.r, "Error", "ERR_CRYPTO_UNKNOWN_CIPHER", "Unknown cipher")
 			}
 			pass = a.bytes(4)
 		}
 		if a.err != nil {
 			return js.Value{}, a.err
+		}
+		// PKCS#1 and SEC1 are written from the key's legacy RSA or EC_KEY.
+		_, isRSA := k.pub.(*rsa.PublicKey)
+		_, isEC := k.pub.(*ossl.ECPublicKey)
+		if (typ == "pkcs1" && isRSA || typ == "sec1" && isEC) && !k.legacyKey().form(defaultProperties(vm).FIPS()) {
+			return js.Value{}, b.throwPopped(errFetch)
 		}
 		if c != nil {
 			out, err := b.exportEncrypted(k, format, typ, c, pass)
@@ -757,6 +823,14 @@ func (b *binding) install() error {
 		k := handleOf[*keyData](a, 0)
 		if a.err != nil {
 			return js.Value{}, a.err
+		}
+		// ExportJWKRsaKey and ExportJWKEcKey read the legacy key: an RSA key without one exports
+		// nothing, and node v23.11.1 aborts on an EC key's (a CHECK), which this exports nothing for.
+		switch k.pub.(type) {
+		case *rsa.PublicKey, *ossl.ECPublicKey:
+			if !b.legacyForm(k) {
+				return js.Value{}, nil
+			}
 		}
 		members, err := jwk(k)
 		if errors.Is(err, errJWKUnsupported) {
@@ -807,16 +881,21 @@ func (b *binding) install() error {
 		// (digest|undefined, padding, saltLength, dsaEncoding)
 		o := signOptions(a, i+1, false)
 		if arg := a.Argument(i); !arg.IsNullish() {
-			d, err := fetchDigest(vm, arg.String())
-			if err != nil {
-				return o, err
-			}
+			d := lookupDigest(arg.String())
 			if d == nil {
 				return o, errInvalidDigest
 			}
 			o.d = d
 		}
 		return o, nil
+	}
+	// fipsKeytype is what a Sign's or a Verify's final throws under fips=yes: EVP_PKEY_sign_init
+	// finds no provider with the key's signature.
+	fipsKeytype := func() error {
+		if defaultProperties(vm).FIPS() {
+			return b.throw(osslRaised{errNoKeytypeOp.String()})
+		}
+		return nil
 	}
 	// signFinal and verifyFinal end a Sign's or a Verify's digest; EdDSA has none to end.
 	streamState := func(a *args, k *keyData) (*signState, error) {
@@ -842,6 +921,9 @@ func (b *binding) install() error {
 		if err != nil {
 			return js.Value{}, err
 		}
+		if err := fipsKeytype(); err != nil {
+			return js.Value{}, err
+		}
 		sum := s.h.sum()
 		s.h, o.d = nil, s.d
 		sig, err := signDigest(b.rnd, k, sum, o)
@@ -859,6 +941,9 @@ func (b *binding) install() error {
 		}
 		s, err := streamState(a, k)
 		if err != nil {
+			return js.Value{}, err
+		}
+		if err := fipsKeytype(); err != nil {
 			return js.Value{}, err
 		}
 		if n := rsBytes(k.pub); o.p1363 && n > 0 && len(sig) != 2*n {
@@ -882,14 +967,21 @@ func (b *binding) install() error {
 		if err != nil {
 			return js.Value{}, b.throw(err)
 		}
+		p := providers(vm)
+		run := func() ([]byte, error) {
+			if err := sigverInit(k, o, p); err != nil {
+				return nil, err
+			}
+			return sign(b.rnd, k, data, o)
+		}
 		if cb := a.Argument(6); cb.IsFunction() {
 			err := b.async(cb, func() (func() (js.Value, error), error) {
-				sig, err := sign(b.rnd, k, data, o)
+				sig, err := run()
 				return func() (js.Value, error) { return b.buf(sig) }, signJobFailure(err)
 			})
 			return js.Value{}, err
 		}
-		sig, err := sign(b.rnd, k, data, o)
+		sig, err := run()
 		if err != nil {
 			return js.Value{}, b.throw(signFailure(err))
 		}
@@ -905,14 +997,21 @@ func (b *binding) install() error {
 		if err != nil {
 			return js.Value{}, b.throw(err)
 		}
+		p := providers(vm)
+		run := func() (bool, error) {
+			if err := sigverInit(k, o, p); err != nil {
+				return false, err
+			}
+			return verify(k, data, sig, o)
+		}
 		if cb := a.Argument(7); cb.IsFunction() {
 			err := b.async(cb, func() (func() (js.Value, error), error) {
-				res, err := verify(k, data, sig, o)
+				res, err := run()
 				return func() (js.Value, error) { return vm.ToValue(res) }, signJobFailure(err)
 			})
 			return js.Value{}, err
 		}
-		res, err := verify(k, data, sig, o)
+		res, err := run()
 		if err != nil {
 			return js.Value{}, b.throw(signFailure(err))
 		}
@@ -926,13 +1025,17 @@ func (b *binding) install() error {
 		}
 		var h *digest
 		if arg := a.Argument(4); !arg.IsUndefined() {
-			var err error
-			if h, err = fetchDigest(vm, arg.String()); err != nil {
-				return js.Value{}, b.throw(err)
-			}
-			if h == nil {
+			if h = lookupDigest(arg.String()); h == nil {
 				return js.Value{}, nerrors.Coded(vm, "Error", "ERR_OSSL_EVP_INVALID_DIGEST", "Invalid digest used")
 			}
+		}
+		// EVP_PKEY_encrypt_init and its kin, then the OAEP digest's fetch.
+		p := providers(vm)
+		if p.Props.FIPS() {
+			return js.Value{}, b.throw(osslRaised{errNoKeytypeOp.String()})
+		}
+		if h != nil && !p.Fetch(h.legacy) {
+			return js.Value{}, b.throw(errFetch)
 		}
 		label := a.bytes(5)
 		if a.err != nil {

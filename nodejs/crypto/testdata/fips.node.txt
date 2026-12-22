@@ -1,0 +1,135 @@
+fips accessor deprecated/0 deprecated/0 -- setFips data setFips/1 wec getFips data getFips/0 wec
+deprecated prototype true
+getFips 0
+fips 0
+setFips false undefined
+setFips 0 undefined
+warning DeprecationWarning DEP0093 The crypto.fips is deprecated. Please use crypto.getFips()
+worker [0,"TypeError ERR_WORKER_UNSUPPORTED_OPERATION Calling crypto.setFips() is not supported in workers"]
+setFips true undefined
+getFips on 1
+worker [1,"TypeError ERR_WORKER_UNSUPPORTED_OPERATION Calling crypto.setFips() is not supported in workers"]
+getHashes ["RSA-SHA256","sha256","sha256WithRSAEncryption"]
+getCiphers 0
+getCurves 82
+getCipherInfo {"mode":"cbc","name":"aes-128-cbc","nid":419,"blockSize":16,"ivLength":16,"keyLength":16}
+getCipherInfo keyLength undefined
+cached hash "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+createHash sha256 "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+createHash SHA256 "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+createHash md5 throws Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:03000086:digital envelope routines::initialization error","error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+createHash unknown throws Error undefined Digest method not supported
+hash sha256 "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+hash sha512 throws Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:03000086:digital envelope routines::initialization error","error:0308010C:digital envelope routines::unsupported"]
+createHmac throws Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:03000086:digital envelope routines::initialization error"]
+createCipheriv throws Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+createCipheriv gcm throws Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+createDecipheriv throws Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+pbkdf2Sync throws Error undefined Deriving bits failed
+hkdfSync throws Error undefined Deriving bits failed
+scryptSync throws RangeError ERR_CRYPTO_INVALID_SCRYPT_PARAMS Invalid scrypt params: error:0308010C:digital envelope routines::unsupported
+scrypt throws RangeError ERR_CRYPTO_INVALID_SCRYPT_PARAMS Invalid scrypt params: error:0308010C:digital envelope routines::unsupported
+sign throws Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype
+sign null throws Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype
+verify throws Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype
+createSign throws Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:03000086:digital envelope routines::initialization error"]
+createVerify throws Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:03000086:digital envelope routines::initialization error"]
+publicEncrypt throws Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype
+privateDecrypt throws Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype
+privateEncrypt throws Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype
+diffieHellman throws Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype
+generateKeyPairSync ec throws Error undefined error:0308010C:digital envelope routines::unsupported
+generateKeyPairSync rsa throws Error undefined error:0308010C:digital envelope routines::unsupported
+generateKeyPairSync ed25519 throws Error undefined error:0308010C:digital envelope routines::unsupported
+generateKeyPairSync dh throws Error undefined error:0308010C:digital envelope routines::unsupported
+generateKeySync "secret"
+createPrivateKey pkcs8 "ec"
+createPrivateKey rsa "rsa"
+createPrivateKey sec1 der throws Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported
+createPrivateKey ed25519 throws Error ERR_OSSL_UNSUPPORTED error:1E08010C:DECODER routines::unsupported ["error:080000A6:elliptic curve routines::failed making public key","error:080000A6:elliptic curve routines::failed making public key","error:0308010C:digital envelope routines::unsupported","error:1E08010C:DECODER routines::unsupported"]
+createPublicKey ed25519 "ed25519"
+createPublicKey "ec"
+export pkcs8 138
+export sec1 throws Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported
+export encrypted throws Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported
+equals true
+createSecretKey 4
+ecdh 32
+getDiffieHellman 96
+randomBytes 4
+randomUUID 36
+randomInt "number"
+getRandomValues 4
+timingSafeEqual true
+checkPrimeSync true
+generatePrimeSync "object"
+x509 subject "CN=p256\nO=warp x509 keys"
+x509 fingerprint256 undefined
+x509 verify false
+x509 checkPrivateKey false
+x509 legacy "subject,issuer,ca,valid_from,valid_to,serialNumber,raw"
+x509 new "01"
+hmac before "c38edc8815c8489f64738978f44008f8596345545f0baa68ef6fcf5c53e57189"
+sign before throws Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype
+verify before throws Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype
+cipher before 16
+rsa details ""
+rsa details legacy "modulusLength,publicExponent"
+rsa details jwk "modulusLength,publicExponent"
+rsa jwk "undefined"
+rsa jwk legacy "kty,n,e,d,p,q,dp,dq,qi"
+rsa pkcs1 throws Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:030000CD:digital envelope routines::keymgmt export failure","error:030C0100:digital envelope routines::malloc failure","error:0308010C:digital envelope routines::unsupported","error:030000CD:digital envelope routines::keymgmt export failure","error:030C0100:digital envelope routines::malloc failure","error:0308010C:digital envelope routines::unsupported"]
+rsa pkcs1 legacy 1192
+rsa public pkcs1 legacy 270
+ec pair jwk "kty,x,y,crv"
+ec pair details {"namedCurve":"prime256v1"}
+createPrivateKey sec1 pem "ec"
+createPrivateKey ed25519 der throws Error ERR_OSSL_UNSUPPORTED error:1E08010C:DECODER routines::unsupported ["error:080000A6:elliptic curve routines::failed making public key","error:080000A6:elliptic curve routines::failed making public key","error:0308010C:digital envelope routines::unsupported","error:1E08010C:DECODER routines::unsupported"]
+createPublicKey ed25519 private pem throws Error ERR_OSSL_UNSUPPORTED error:1E08010C:DECODER routines::unsupported ["error:080000A6:elliptic curve routines::failed making public key","error:080000A6:elliptic curve routines::failed making public key","error:0308010C:digital envelope routines::unsupported","error:1E08010C:DECODER routines::unsupported"]
+createPrivateKey ed448 throws Error ERR_OSSL_UNSUPPORTED error:1E08010C:DECODER routines::unsupported ["error:080000A6:elliptic curve routines::failed making public key","error:080000A6:elliptic curve routines::failed making public key","error:0308010C:digital envelope routines::unsupported","error:1E08010C:DECODER routines::unsupported"]
+createPrivateKey x25519 "x25519"
+createPrivateKey encrypted throws Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+jwk ed25519 throws TypeError ERR_CRYPTO_INVALID_JWK Invalid JWK data
+jwk ed25519 public throws TypeError ERR_CRYPTO_INVALID_JWK Invalid JWK data
+jwk x25519 throws TypeError ERR_CRYPTO_INVALID_JWK Invalid JWK data
+x509 checkIssued false
+x509 checkIssued again true
+x509 ca after true
+x509 fingerprint after true
+x509 new publicKey "ec"
+x509 cached fingerprint false
+x509 cached legacy "subject,issuer,ca,valid_from,valid_to,fingerprint,serialNumber,raw"
+x509 rsa legacy "subject,issuer,ca,modulus,bits,exponent,pubkey,valid_from,valid_to,serialNumber,raw"
+x509 rsa publicKey details "modulusLength,publicExponent"
+x509 legacy again "subject,issuer,ca,valid_from,valid_to,serialNumber,raw"
+x509 fingerprint true
+certificate ""
+secure context throws Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0A0000A1:SSL routines::library has no ciphers"]
+tls getCiphers throws Error ERR_SSL_LIBRARY_HAS_NO_CIPHERS error:0A0000A1:SSL routines::library has no ciphers ["error:0A0000A1:SSL routines::library has no ciphers"]
+pbkdf2 job throws Error undefined Deriving bits failed
+hkdf job throws Error undefined Deriving bits failed
+sign job throws Error undefined error:03000096:digital envelope routines::operation not supported for this keytype
+verify job throws Error undefined error:03000096:digital envelope routines::operation not supported for this keytype
+generateKeyPair job throws Error undefined error:0308010C:digital envelope routines::unsupported
+randomBytes job throws Error undefined error:0308010C:digital envelope routines::unsupported ["error:12000090:random number generator::unable to fetch drbg"]
+randomFill job throws Error undefined error:0308010C:digital envelope routines::unsupported ["error:12000090:random number generator::unable to fetch drbg"]
+generateKey job throws Error undefined error:0308010C:digital envelope routines::unsupported ["error:12000090:random number generator::unable to fetch drbg"]
+checkPrime job throws Error undefined error:0308010C:digital envelope routines::unsupported ["error:12000090:random number generator::unable to fetch drbg"]
+generatePrime job throws Error undefined error:0308010C:digital envelope routines::unsupported ["error:12000090:random number generator::unable to fetch drbg","error:0308010C:digital envelope routines::unsupported","error:12000090:random number generator::unable to fetch drbg"]
+subtle digest rejects OperationError The operation failed for an operation-specific reason throws Error undefined error:0308010C:digital envelope routines::unsupported ["error:03000086:digital envelope routines::initialization error"]
+subtle generateKey rejects OperationError The operation failed for an operation-specific reason throws Error undefined error:0308010C:digital envelope routines::unsupported
+subtle importKey ok undefined
+subtle encrypt rejects OperationError The operation failed for an operation-specific reason throws Error undefined error:0308010C:digital envelope routines::unsupported
+subtle hmac rejects OperationError The operation failed for an operation-specific reason throws Error undefined error:0308010C:digital envelope routines::unsupported ["error:03000086:digital envelope routines::initialization error"]
+subtle hmac verify rejects OperationError The operation failed for an operation-specific reason throws Error undefined error:0308010C:digital envelope routines::unsupported ["error:03000086:digital envelope routines::initialization error"]
+subtle export spki ok 44
+subtle export pkcs8 ok 48
+subtle verify rejects OperationError The operation failed for an operation-specific reason throws Error undefined error:03000096:digital envelope routines::operation not supported for this keytype
+setFips false on throws Error undefined Ok
+getFips off 0
+createHash md5 off "9dd4e461268c8034f5c8564e155c67a6"
+fips = 1 1
+setFips x undefined
+setFips none throws Error undefined Ok
+fips = false undefined
+getFips last 0

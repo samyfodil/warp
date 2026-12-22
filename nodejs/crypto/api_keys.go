@@ -1,6 +1,7 @@
 package crypto
 
 import (
+	"io"
 	"math"
 
 	"github.com/samyfodil/warp/js"
@@ -1237,7 +1238,7 @@ func (a *api) options(kv ...any) (js.Value, error) {
 // keygenCipher is the check of the private key encoding's cipher the job makes when it is
 // created (GetPrivateKeyEncodingFromJs), before the key exists to encode.
 func (a *api) keygenCipher(enc keygenEnc) error {
-	if c := enc.priv.cipher; c.IsString() && ossl.CipherByName(c.String(), a.b.q.Legacy) == nil {
+	if c := enc.priv.cipher; c.IsString() && ossl.CipherByName(c.String(), a.b.q.P.Legacy) == nil {
 		return a.coded("Error", "ERR_CRYPTO_UNKNOWN_CIPHER", "Unknown cipher")
 	}
 	return nil
@@ -1300,48 +1301,88 @@ func (a *api) generateKeyPair(c js.FunctionCall) (js.Value, error) {
 	return js.Value{}, err
 }
 
-func (a *api) generateKeySync(c js.FunctionCall) (js.Value, error) {
-	typ, options := c.Argument(0), c.Argument(1)
+// secretKeyLength is generateKeyJob's check of type and options: the length of the key, in bytes.
+func (a *api) secretKeyLength(typ, options js.Value) (int, error) {
 	if err := errors.ValidateString(a.r, typ, "type"); err != nil {
-		return js.Value{}, err
+		return 0, err
 	}
 	if err := errors.ValidateObject(a.r, options, "options", 0); err != nil {
-		return js.Value{}, err
+		return 0, err
 	}
 	length, err := options.Get("length")
 	if err != nil {
-		return js.Value{}, err
+		return 0, err
 	}
 	switch typ.String() {
 	case "hmac":
 		if err := errors.ValidateIntegerIn(a.r, length, "options.length", 8, math.MaxInt32); err != nil {
-			return js.Value{}, err
+			return 0, err
 		}
 	case "aes":
 		if err := a.validateOneOf(length, "options.length", a.val(128), a.val(192), a.val(256)); err != nil {
-			return js.Value{}, err
+			return 0, err
 		}
 	default:
-		return js.Value{}, errors.ArgValue(a.r, "type", typ, "must be a supported key type")
+		return 0, errors.ArgValue(a.r, "type", typ, "must be a supported key type")
 	}
 	n, _ := length.ToNumber()
-	buf, err := a.randomBytes(js.FunctionCall{Arguments: []js.Value{a.val(math.Floor(n / 8))}})
+	return int(math.Floor(n / 8)), nil
+}
+
+func (a *api) generateKeySync(c js.FunctionCall) (js.Value, error) {
+	n, err := a.secretKeyLength(c.Argument(0), c.Argument(1))
+	if err != nil {
+		return js.Value{}, err
+	}
+	buf, err := a.randomBytes(js.FunctionCall{Arguments: []js.Value{a.val(n)}})
 	if err != nil {
 		return js.Value{}, err
 	}
 	return a.createSecretKeyFrom(buf, js.Value{})
 }
 
+// generateKey is a SecretKeyGenJob, whose random bytes come from a thread of the pool.
 func (a *api) generateKey(c js.FunctionCall) (js.Value, error) {
-	cb := c.Argument(2)
+	options, cb := c.Argument(1), c.Argument(2)
+	if options.IsFunction() {
+		cb, options = options, js.Value{}
+	}
 	if err := errors.ValidateFunction(a.r, cb, "callback"); err != nil {
 		return js.Value{}, err
 	}
-	key, err := a.generateKeySync(c)
+	n, err := a.secretKeyLength(c.Argument(0), options)
 	if err != nil {
 		return js.Value{}, err
 	}
-	return js.Value{}, a.nextTick(cb, a.null(), key)
+	fips := defaultProperties(a.r).FIPS()
+	cb = cb.Keep()
+	return js.Value{}, a.runJob("SecretKeyGenJob", func() (any, error) {
+		if fips {
+			return nil, poolDRBGFailed
+		}
+		key := make([]byte, n)
+		_, err := io.ReadFull(a.b.rnd, key)
+		return key, err
+	}, func(job js.Value, res any, err error) error {
+		if err != nil {
+			e, err := a.b.errorValue(err)
+			if err != nil {
+				return err
+			}
+			_, err = cb.Call(job, e)
+			return err
+		}
+		buf, err := a.b.buf(res.([]byte))
+		if err != nil {
+			return err
+		}
+		key, err := a.createSecretKeyFrom(buf, js.Value{})
+		if err != nil {
+			return err
+		}
+		_, err = cb.Call(job, a.null(), key)
+		return err
+	})
 }
 
 // ── signatures (lib/internal/crypto/sig.js) ─────────────────────────────────────────────────────
@@ -1388,7 +1429,7 @@ func (a *api) initSign(this js.Value, args []js.Value) error {
 	}
 	d, err := fetchDigest(a.r, algorithm.String())
 	if err != nil {
-		return a.throwOpenSSL(err.Error())
+		return a.b.throwDigestInit(false)
 	}
 	if d == nil {
 		return a.coded("TypeError", "ERR_CRYPTO_INVALID_DIGEST", "Invalid digest")

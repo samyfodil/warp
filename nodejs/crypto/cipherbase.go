@@ -99,7 +99,7 @@ func (c *cipherBase) initIV(name string, key, iv []byte, tagLen uint32) error {
 // commonInit is CipherBase::CommonInit. Node passes an empty key or IV as one, of no bytes.
 func (c *cipherBase) commonInit(name string, ci *ossl.Cipher, key, iv []byte, tagLen uint32) error {
 	defer c.mark()()
-	c.ctx = &ossl.CipherCtx{Q: c.queue(), Legacy: legacyProvider(c.b.r), Rand: c.b.rnd}
+	c.ctx = &ossl.CipherCtx{Q: c.queue(), P: providers(c.b.r), Rand: c.b.rnd}
 	encrypt := !c.decrypt
 	if !c.ctx.Init(ci, encrypt, nil, nil) {
 		return c.throwCryptoError("Failed to initialize cipher")

@@ -120,12 +120,15 @@ func mdCacheOf(r *js.Runtime) *mdCache {
 // fetch is FetchAndMaybeCacheMD: the id of the digest search names, fetched and its names cached the
 // first time; -1 for none, with the fetch's error for a digest whose provider is not loaded.
 func (m *mdCache) fetch(r *js.Runtime, search string) (int32, error) {
-	d, err := fetchDigest(r, search)
+	d := lookupDigest(search)
 	if d == nil {
-		return -1, err
+		return -1, nil
 	}
 	if id, ok := m.aliases[d.ossl[0]]; ok {
 		return id, nil
+	}
+	if _, err := fetchDigest(r, search); err != nil {
+		return -1, err
 	}
 	id := int32(len(m.mds))
 	m.mds = append(m.mds, d)
@@ -143,16 +146,19 @@ func (m *mdCache) emplace(name string, id int32) {
 	}
 }
 
-// listedHashes is the binding's getHashes: OpenSSL lists its digests sorted, and fetching each one
-// (SaveSupportedHashAlgorithmsAndCacheMD) caches it.
+// listedHashes is the binding's getHashes: OpenSSL lists its digests sorted, and each one cached or
+// fetched, and cached then (SaveSupportedHashAlgorithmsAndCacheMD), is listed.
 func listedHashes(r *js.Runtime) []string {
 	names := hashNames(legacyProvider(r))
 	sort.Strings(names)
 	m := mdCacheOf(r)
+	listed := names[:0]
 	for _, n := range names {
-		m.fetch(r, n)
+		if id, _ := m.fetch(r, n); id >= 0 {
+			listed = append(listed, n)
+		}
 	}
-	return names
+	return listed
 }
 
 // cryptoUtil is lib/internal/crypto/util.js.
@@ -275,9 +281,9 @@ func loadCryptoUtil(r *js.Runtime, module js.Value) error {
 	list := func(cached *[]string, names func() []string) (js.Value, error) {
 		return r.NewScopedMethod("", 0, func(js.FunctionCall) (js.Value, error) {
 			if *cached == nil {
-				*cached = filterDuplicateStrings(names())
+				*cached = append([]string{}, filterDuplicateStrings(names())...)
 			}
-			return r.ToValue(append([]string(nil), *cached...))
+			return r.ToValue(append([]string{}, *cached...))
 		})
 	}
 	secLevel, err := u.binding.Get("getOpenSSLSecLevelCrypto")

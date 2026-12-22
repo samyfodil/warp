@@ -151,21 +151,21 @@ func addOID(b *cryptobyte.Builder, oid string) {
 
 // EncryptPKCS8 is what OpenSSL's PrivateKeyInfo encoder makes of der, a PrivateKeyInfo, with
 // cipher c and passphrase pass: PKCS8_encrypt_ex's EncryptedPrivateKeyInfo under PBES2, which
-// encrypts with the cipher of the OID its AlgorithmIdentifier names. It raises on q, whose Legacy
-// says whether the legacy provider is loaded, and draws random bytes from rand.
+// encrypts with the cipher of the OID its AlgorithmIdentifier names. It raises on q, whose P are
+// the providers fetched from, and draws random bytes from rand.
 func EncryptPKCS8(q *Queue, rand io.Reader, c *Cipher, pass, der []byte) ([]byte, bool) {
 	// The encoder fetches the cipher first.
-	if !c.Fetchable(q.Legacy) {
+	if !c.Fetchable(q.P) {
 		q.Raise(Raised{LibEVP, "unsupported"})
 		return nil, false
 	}
-	x := &CipherCtx{Q: q, Legacy: q.Legacy, Rand: rand}
+	x := &CipherCtx{Q: q, P: q.P, Rand: rand}
 	alg, ok := pbe2Algorithm(x, c)
 	if !ok {
 		return nil, false
 	}
 	// The encoder's passphrase callback passes on what fits its buffer.
-	out, ok := pbeCrypt(&CipherCtx{Q: q, Legacy: q.Legacy, Rand: rand}, alg, pass[:min(len(pass), pemBufSize)], der, true)
+	out, ok := pbeCrypt(&CipherCtx{Q: q, P: q.P, Rand: rand}, alg, pass[:min(len(pass), pemBufSize)], der, true)
 	if !ok {
 		return nil, false
 	}
@@ -179,8 +179,8 @@ func EncryptPKCS8(q *Queue, rand io.Reader, c *Cipher, pass, der []byte) ([]byte
 
 // EncryptPEM is PEM_ASN1_write_bio of der, a key of PEM type name, encrypted with c under pass:
 // the key from the MD5 EVP_BytesToKey of pass and the first 8 bytes of the IV, which the DEK-Info
-// header gives. It raises on q, whose Legacy says whether the legacy provider is loaded, and draws
-// random bytes from rand.
+// header gives. It raises on q, whose P are the providers fetched from, and draws random bytes from
+// rand.
 func EncryptPEM(q *Queue, rand io.Reader, name string, c *Cipher, pass, der []byte) ([]byte, bool) {
 	if c.IV == 0 || c.IV > maxIVLength || len(c.SN)+23+2*c.IV+13 > pemBufSize {
 		q.Raise(Raised{LibPEM, "unsupported cipher"})
@@ -193,7 +193,7 @@ func EncryptPEM(q *Queue, rand io.Reader, name string, c *Cipher, pass, der []by
 	if _, err := io.ReadFull(rand, iv); err != nil {
 		return nil, false
 	}
-	x := &CipherCtx{Q: q, Legacy: q.Legacy, Rand: rand}
+	x := &CipherCtx{Q: q, P: q.P, Rand: rand}
 	if !x.Init(c, true, nil, nil) || !x.Init(nil, true, bytesToKey(pass, iv[:8], c.Key), iv[:x.IVLength()]) {
 		return nil, false
 	}

@@ -20,8 +20,10 @@ import (
 	"golang.org/x/crypto/scrypt"
 
 	"github.com/samyfodil/warp/js"
+	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/md"
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 )
 
 // A digest is one of the message digests OpenSSL offers node.
@@ -103,15 +105,48 @@ func hashNames(legacy bool) []string {
 // legacyProvider is whether node loaded OpenSSL's legacy provider (--openssl-legacy-provider).
 func legacyProvider(r *js.Runtime) bool { return builtin.OptionBool(r, "--openssl-legacy-provider") }
 
-// errFetch is EVP_MD_fetch's (and EVP_CIPHER_fetch's) error for an algorithm OpenSSL knows whose
-// provider is not loaded.
+// defaultProperties are the OpenSSL default properties of r's process, which setFips sets.
+func defaultProperties(r *js.Runtime) *ossl.Properties {
+	return builtin.ProcessData(r, ossl.PropertiesKey{}, ossl.NewProperties).(*ossl.Properties)
+}
+
+// providers are what node's OpenSSL answers a fetch from.
+func providers(r *js.Runtime) ossl.Providers {
+	return ossl.Providers{Legacy: legacyProvider(r), Props: defaultProperties(r)}
+}
+
+// errFetch is EVP_MD_fetch's (and EVP_CIPHER_fetch's) error for an algorithm OpenSSL knows that no
+// provider answers.
 var errFetch = errors.New("error:0308010C:digital envelope routines::unsupported")
 
+// What OpenSSL raises for a digest no provider answers: EVP_MD_fetch's error, and EVP_DigestInit_ex's
+// for the implicit digest node falls back to, whose own fetch fails first.
+var (
+	mdFetchFailed    = ossl.Raised{Lib: ossl.LibEVP, Reason: "unsupported"}
+	digestInitFailed = []ossl.Raised{mdFetchFailed, {Lib: ossl.LibEVP, Reason: "initialization error"}}
+)
+
+// poolDRBGFailed is what RAND raises on a thread of the pool under fips=yes: the thread's DRBG,
+// made the first time it asks, is fetched under the default properties, which no provider
+// answers. A thread whose DRBG an earlier job made would not fail; which thread runs a job is the
+// pool's choice, so this is a job on a thread none ran on.
+var poolDRBGFailed = jobFailed{mdFetchFailed.String(), ossl.Raised{Lib: ossl.LibRAND, Reason: "unable to fetch drbg"}.String()}
+
+// throwDigestInit throws ThrowCryptoError(ERR_get_error()) after EVP_DigestInit_ex failed for an
+// implicit digest, fetched (the digest node's GetDigestImplementation caches) or not.
+func (b *binding) throwDigestInit(fetched bool) error {
+	if fetched {
+		b.q.leave(mdFetchFailed)
+	}
+	b.q.leave(digestInitFailed...)
+	return nerrors.Throw(cryptoError(b.r, b.q.take(), false))
+}
+
 // fetchDigest is EVP_get_digestbyname and then EVP_MD_fetch: nil and no error for a name OpenSSL
-// does not know, errFetch for a legacy digest without the legacy provider.
+// does not know, errFetch for a digest the providers do not answer.
 func fetchDigest(r *js.Runtime, name string) (*digest, error) {
 	d := lookupDigest(name)
-	if d != nil && d.legacy && !legacyProvider(r) {
+	if d != nil && !providers(r).Fetch(d.legacy) {
 		return nil, errFetch
 	}
 	return d, nil

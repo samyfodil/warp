@@ -480,6 +480,13 @@ func cryptoExtend(r *js.Runtime, o js.Value) error {
 			return r.ToValue(systemCAs(r))
 		},
 		"getSSLCiphers": func(js.FunctionCall) (js.Value, error) {
+			if providers(r).Props.FIPS() {
+				o, err := ncrypto.OpenSSLErrorPeeked(r, []ossl.Raised{{Lib: ossl.LibSSL, Reason: "library has no ciphers"}})
+				if err != nil {
+					return js.Value{}, err
+				}
+				return js.Value{}, r.Throw(o)
+			}
 			return r.ToValue(sslCiphers())
 		},
 	}
@@ -495,5 +502,9 @@ func cryptoExtend(r *js.Runtime, o js.Value) error {
 	return goutil.SetFuncs(r, o, fns, "getBundledRootCertificates", "getSystemCACertificates", "getExtraCACertificates")
 }
 
-// legacyProvider is whether node loads OpenSSL's legacy provider: --openssl-legacy-provider.
-func legacyProvider(r *js.Runtime) bool { return builtin.OptionBool(r, "--openssl-legacy-provider") }
+// providers are what node's OpenSSL answers a fetch from: the legacy provider when
+// --openssl-legacy-provider loads it, under the process's default properties, which setFips sets.
+func providers(r *js.Runtime) ossl.Providers {
+	props := builtin.ProcessData(r, ossl.PropertiesKey{}, ossl.NewProperties).(*ossl.Properties)
+	return ossl.Providers{Legacy: builtin.OptionBool(r, "--openssl-legacy-provider"), Props: props}
+}

@@ -288,7 +288,7 @@ func (w *webCrypto) pair(pub, priv js.Value, privateFirst bool) (js.Value, error
 
 // pairOf makes a generated pair's two CryptoKeys: the public one always extractable.
 func (w *webCrypto) pairOf(k *keyData, alg js.Value, pubUsages, privUsages []string, extractable, privateFirst bool) (js.Value, error) {
-	pub, err := w.newKey(&keyData{pub: k.pub}, alg, pubUsages, true)
+	pub, err := w.newKey(k.publicHalf(), alg, pubUsages, true)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -718,23 +718,33 @@ func (w *webCrypto) hmacSignVerify(key *cryptoKey, data, signature []byte, verif
 		return m.Sum(nil)
 	}
 	if !verify {
-		return w.jobBytes(func() ([]byte, error) { return mac(), nil })
+		return w.digestJob(func() ([]byte, error) { return mac(), nil })
 	}
-	return w.verifyJob(func() (bool, error) {
+	var ok bool
+	return w.fetchingJob(digestJobFailed, func() ([]byte, error) {
 		sum := mac()
-		return len(sum) == len(signature) && subtle.ConstantTimeCompare(sum, signature) == 1, nil
-	})
+		ok = len(sum) == len(signature) && subtle.ConstantTimeCompare(sum, signature) == 1
+		return nil, nil
+	}, func([]byte) (js.Value, error) { return w.val(ok), nil }, nil)
 }
 
-// verifyJob is a verify job: a promise for a boolean.
+// verifyJob is an asymmetric key's verify job: a promise for a boolean.
 func (w *webCrypto) verifyJob(work func() (bool, error)) (js.Value, error) {
 	var ok bool
-	return w.job(func() ([]byte, error) {
+	return w.fetchingJob(keytypeJobFailed, func() ([]byte, error) {
 		var err error
 		ok, err = work()
 		return nil, err
-	}, func([]byte) (js.Value, error) { return w.val(ok), nil })
+	}, func([]byte) (js.Value, error) { return w.val(ok), nil }, nil)
 }
+
+// pkeyBytes is a job of an EVP_PKEY operation, which under fips=yes finds no implementation for
+// the key's type, whose result is an ArrayBuffer of its bytes.
+func (w *webCrypto) pkeyBytes(work func() ([]byte, error)) (js.Value, error) {
+	return w.fetchingJob(keytypeJobFailed, work, w.arrayBuffer, nil)
+}
+
+var keytypeJobFailed = jobFailed{errNoKeytypeOp.String()}
 
 // ── generic secret keys (HKDF, PBKDF2) ──────────────────────────────────────────────────────────
 
@@ -1022,7 +1032,7 @@ func (w *webCrypto) rsaOaepCipher(encrypt bool, key *cryptoKey, data []byte, alg
 	}
 	d := webDigest(key.alg.hash)
 	k := key.key
-	return w.jobBytes(func() ([]byte, error) {
+	return w.pkeyBytes(func() ([]byte, error) {
 		if encrypt {
 			out, err := oaepEncrypt(w.b.rnd, k.pub.(*rsa.PublicKey), d.new, data, label)
 			if err != nil {
@@ -1066,7 +1076,7 @@ func (w *webCrypto) rsaSignVerify(key *cryptoKey, data []byte, alg *algorithm, s
 	}
 	k := key.key
 	if !verify {
-		return w.jobBytes(func() ([]byte, error) {
+		return w.pkeyBytes(func() ([]byte, error) {
 			sig, err := sign(w.b.rnd, k, data, o)
 			if err != nil {
 				return nil, errSignJob
@@ -1254,7 +1264,7 @@ func (w *webCrypto) ecdsaSignVerify(key *cryptoKey, data []byte, alg *algorithm,
 	o := signOpts{d: webDigest(alg.hashName()), p1363: true}
 	k := key.key
 	if !verify {
-		return w.jobBytes(func() ([]byte, error) {
+		return w.pkeyBytes(func() ([]byte, error) {
 			sig, err := sign(w.b.rnd, k, data, o)
 			if err != nil {
 				return nil, errSignJob
@@ -1456,7 +1466,7 @@ func (w *webCrypto) eddsaSignVerify(key *cryptoKey, data []byte, alg *algorithm,
 	}
 	k := key.key
 	if !verify {
-		return w.jobBytes(func() ([]byte, error) {
+		return w.pkeyBytes(func() ([]byte, error) {
 			switch p := k.priv.(type) {
 			case ed25519.PrivateKey:
 				return ed25519.Sign(p, data), nil
@@ -1497,7 +1507,7 @@ func (w *webCrypto) ecdhDeriveBits(alg *algorithm, baseKey *cryptoKey, length *f
 		return js.Value{}, w.domException("Named curve mismatch", "InvalidAccessError", js.Value{})
 	}
 	priv, peer := baseKey.key, pub.key
-	return w.job(func() ([]byte, error) { return sharedSecret(priv, peer) }, func(bits []byte) (js.Value, error) {
+	return w.fetchingJob(keytypeJobFailed, func() ([]byte, error) { return sharedSecret(priv, peer) }, func(bits []byte) (js.Value, error) {
 		if length == nil {
 			return w.arrayBuffer(bits)
 		}
@@ -1510,7 +1520,7 @@ func (w *webCrypto) ecdhDeriveBits(alg *algorithm, baseKey *cryptoKey, length *f
 			out[n-1] &= byte(0xff << (8 - mod))
 		}
 		return w.arrayBuffer(out)
-	})
+	}, nil)
 }
 
 // sharedSecret is ECDH between a private key and a public one of the same kind.

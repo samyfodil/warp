@@ -47,12 +47,13 @@ for (const n of names) {
   }).join(',') + ` signer:${x.verify(crypto.createPublicKey(signer))} self:${x.verify(x.publicKey)}`);
   show(`${n} checkPrivateKey`, () => names.filter((m) => x.checkPrivateKey(certs[m].own)).join(',') +
     ` signer:${x.checkPrivateKey(signer)}`);
+  show(`${n} serialNumber`, () => x.serialNumber);
   // node v23.11.1 crashes on the legacy object of an EC key on a curve without a NIST name (it
   // reads EC_curve_nid2nist's NULL).
   if (noNIST.has(n)) continue;
   show(`${n} legacy`, () => {
     const o = x.toLegacyObject();
-    return ['bits', 'exponent', 'modulus', 'pubkey', 'asn1Curve', 'nistCurve'].map((f) => {
+    return ['bits', 'exponent', 'modulus', 'pubkey', 'asn1Curve', 'nistCurve', 'serialNumber'].map((f) => {
       const v = o[f];
       return `${f}=${v === undefined ? '-' : Buffer.isBuffer(v) ? digest(v) : typeof v === 'string' && v.length > 20 ? digest(v) : v}`;
     }).join(' ');

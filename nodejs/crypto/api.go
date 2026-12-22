@@ -152,7 +152,7 @@ func errorQueue(r *js.Runtime) *errQueue {
 	q, _ := r.Data(errQueueKey{}).(*errQueue)
 	if q == nil {
 		q = &errQueue{}
-		q.Legacy = legacyProvider(r)
+		q.P = providers(r)
 		r.SetData(errQueueKey{}, q)
 	}
 	return q
@@ -193,7 +193,7 @@ func (q *errQueue) take(more ...string) []string {
 // ClearErrorOnReturn.
 func guardedCipherNames(r *js.Runtime) []string {
 	ClearErrors(r)
-	return ossl.CipherNames(legacyProvider(r))
+	return ossl.CipherNames(providers(r))
 }
 
 // opensslErrorOf is the Error node makes of q, OpenSSL's error queue first to last (at least one
@@ -261,6 +261,16 @@ func OpenSSLError(r *js.Runtime, errs []ossl.Raised) (js.Value, error) {
 		q = append(q, e.String())
 	}
 	return cryptoError(r, q, false)
+}
+
+// OpenSSLErrorPeeked is OpenSSLError's error when node peeks at the first error rather than taking
+// it off the queue (ClearErrorOnReturn's peekError), which keeps it in opensslErrorStack.
+func OpenSSLErrorPeeked(r *js.Runtime, errs []ossl.Raised) (js.Value, error) {
+	q := errorQueue(r).take()
+	for _, e := range errs {
+		q = append(q, e.String())
+	}
+	return cryptoError(r, q, true)
 }
 
 // peeked is whether node peeks at the error message names, rather than taking it off the queue,
@@ -791,7 +801,7 @@ func (a *api) hashOneShot(c js.FunctionCall) (js.Value, error) {
 	}
 	d, err := a.u.digest(algorithm)
 	if stderrors.Is(err, errFetch) {
-		return js.Value{}, a.throwOpenSSL(err.Error())
+		return js.Value{}, a.b.throwDigestInit(true)
 	}
 	if err != nil {
 		return js.Value{}, err
@@ -995,11 +1005,41 @@ func (a *api) randomFill(c js.FunctionCall) (js.Value, error) {
 	if n == 0 {
 		return js.Value{}, callFn(cb, js.Value{}, a.null(), buf)
 	}
-	if err := a.fill(buf, off, n); err != nil {
-		return js.Value{}, err
+	return js.Value{}, a.randomJob(buf, off, n, cb)
+}
+
+// randomJob is random.js's RandomBytesJob filling n bytes of buf at off on a thread of the pool,
+// whose DRBG no provider gives under fips=yes, and onJobDone calling cb with the job as this. The
+// bytes are written as the job ends, on the JS goroutine: they are the arena's.
+func (a *api) randomJob(buf js.Value, off, n int, cb js.Value) error {
+	view, err := a.byteView(buf)
+	if err != nil {
+		return err
 	}
-	cb, buf = cb.Keep(), buf.Keep()
-	return js.Value{}, a.later(func() error { return callFn(cb, js.Value{}, a.null(), buf) })
+	fips := defaultProperties(a.r).FIPS()
+	view, buf, cb = view.Keep(), buf.Keep(), cb.Keep()
+	return a.runJob("RandomBytesJob", func() (any, error) {
+		if fips {
+			return nil, poolDRBGFailed
+		}
+		return nil, nil
+	}, func(job js.Value, _ any, err error) error {
+		if err == nil {
+			if p, ok := a.r.Bytes(view); ok && off+n <= len(p) {
+				_, err = io.ReadFull(a.b.rnd, p[off:off+n])
+			}
+		}
+		if err != nil {
+			e, err := a.b.errorValue(err)
+			if err != nil {
+				return err
+			}
+			_, err = cb.Call(job, e)
+			return err
+		}
+		_, err = cb.Call(job, a.null(), buf)
+		return err
+	})
 }
 
 // later runs fn after the current operation: off the loop's async queue as the binding's callbacks
@@ -1035,22 +1075,22 @@ func (a *api) randomBytes(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	p := make([]byte, n)
-	if cb.IsUndefined() && n > 0 {
-		a.b.q.clear()
-	}
-	if _, err := io.ReadFull(a.b.rnd, p); err != nil {
-		return js.Value{}, err
-	}
-	buf, err := buffer.WrapBytes(a.r, p)
+	buf, err := buffer.Alloc(a.r, n)
 	if err != nil {
 		return js.Value{}, err
 	}
-	if cb.IsUndefined() {
-		return buf, nil
+	switch {
+	case cb.IsUndefined():
+		if n > 0 {
+			a.b.q.clear()
+		}
+		_, err := io.ReadFull(a.b.rnd, buffer.Bytes(a.r, buf))
+		return buf, err
+	case n == 0:
+		// randomFill calls back at once for no bytes.
+		return js.Value{}, callFn(cb, js.Value{}, a.null(), buf)
 	}
-	cb, buf = cb.Keep(), buf.Keep()
-	return js.Value{}, a.later(func() error { return callFn(cb, js.Value{}, a.null(), buf) })
+	return js.Value{}, a.randomJob(buf, 0, n, cb)
 }
 
 const randMax = 0xFFFF_FFFF_FFFF
@@ -1132,7 +1172,11 @@ func (a *api) asyncRefillRandomIntCache() error {
 		return nil
 	}
 	a.asyncFilling = true
-	_, ferr := io.ReadFull(a.b.rnd, a.randomCache)
+	// randomFill's RandomBytesJob, whose pool thread has no DRBG under fips=yes.
+	var ferr error = poolDRBGFailed
+	if !defaultProperties(a.r).FIPS() {
+		_, ferr = io.ReadFull(a.b.rnd, a.randomCache)
+	}
 	return a.later(func() error {
 		a.asyncFilling = false
 		tasks := a.pendingInts
@@ -1150,7 +1194,7 @@ func (a *api) asyncRefillRandomIntCache() error {
 			}
 		}
 		if errorReceiver != nil {
-			e, err := a.r.NewGoError(ferr)
+			e, err := a.b.errorValue(ferr)
 			if err != nil {
 				return err
 			}

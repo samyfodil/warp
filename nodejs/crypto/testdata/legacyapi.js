@@ -18,9 +18,8 @@ const desc = (o, k) => {
   }
   return `data ${typeof d.value} ${d.writable ? 'w' : '-'}${flags}`;
 };
-const hidden = new Set(['fips', 'setFips']);
-print('exports', Reflect.ownKeys(crypto).filter((k) => !hidden.has(k)).map(String).join());
-for (const k of Reflect.ownKeys(crypto)) if (!hidden.has(k)) print(' ', String(k), desc(crypto, k));
+print('exports', Reflect.ownKeys(crypto).map(String).join());
+for (const k of Reflect.ownKeys(crypto)) print(' ', String(k), desc(crypto, k));
 
 print('prng before', desc(crypto, 'prng'));
 const prng = crypto.prng;

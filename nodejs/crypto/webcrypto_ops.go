@@ -41,7 +41,7 @@ func (w *webCrypto) digest(call js.FunctionCall) (js.Value, error) {
 	if d == nil {
 		return js.Value{}, w.domException("Unrecognized algorithm name", "NotSupportedError", js.Value{})
 	}
-	return w.jobBytes(func() ([]byte, error) {
+	return w.digestJob(func() ([]byte, error) {
 		h := d.new()
 		h.Write(data)
 		return h.Sum(nil), nil

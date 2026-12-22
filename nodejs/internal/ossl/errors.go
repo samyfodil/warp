@@ -22,6 +22,7 @@ const (
 	LibEC      Lib = 16
 	LibSSL     Lib = 20
 	LibPKCS12  Lib = 35
+	LibRAND    Lib = 36
 	LibSM2     Lib = 53
 	LibProv    Lib = 57
 	LibDecoder Lib = 60
@@ -32,7 +33,8 @@ var libNames = map[Lib]string{
 	LibEVP: "digital envelope routines", LibOBJ: "object identifier routines", LibDSA: "dsa routines", LibPEM: "PEM routines",
 	LibX509: "x509 certificate routines", LibASN1: "asn1 encoding routines",
 	LibCrypto: "common libcrypto routines", LibEC: "elliptic curve routines", LibSSL: "SSL routines",
-	LibPKCS12: "PKCS12 routines", LibSM2: "SM2 routines", LibProv: "Provider routines", LibDecoder: "DECODER routines",
+	LibPKCS12: "PKCS12 routines", LibRAND: "random number generator", LibSM2: "SM2 routines", LibProv: "Provider routines",
+	LibDecoder: "DECODER routines",
 }
 
 // Name is the library's name as ERR_lib_error_string has it.
@@ -165,8 +167,10 @@ var reasons = map[Lib]map[string]uint32{
 		"illegal scrypt parameters": 171, "memory limit exceeded": 172, "parameter too large": 187,
 		"no cipher set": 131, "ctrl operation not implemented": 133, "initialization error": 134,
 		"invalid operation": 148, "update error": 189, "expecting an rsa key": 127, "no default digest": 158,
+		"operation not supported for this keytype": 150, "keymgmt export failure": 205,
 	},
-	LibOBJ: {"unknown nid": 101},
+	LibRAND: {"unable to fetch drbg": 144},
+	LibOBJ:  {"unknown nid": 101},
 	LibEC: {
 		"asn1 error": 115, "bad signature": 156, "bignum out of range": 144, "buffer too small": 100,
 		"cannot invert": 165, "coordinates out of range": 146, "curve does not support ecdh": 160,
@@ -207,7 +211,8 @@ var reasons = map[Lib]map[string]uint32{
 		"pss saltlen too small": 172, "invalid salt length": 112, "missing OID": 209,
 	},
 	LibX509: {"key values mismatch": 116, "base64 decode error": 118},
-	LibSSL:  {"no cipher match": 185, "unknown certificate type": 247, "wrong ssl version": 266, "no renegotiation": 339},
+	LibSSL: {"library has no ciphers": 161, "no cipher match": 185, "unknown certificate type": 247, "wrong ssl version": 266,
+		"no renegotiation": 339},
 	LibRSA: {
 		"invalid trailer": 139, "invalid pss parameters": 149, "invalid salt length": 150, "pub exponent out of range": 178,
 		"bad e value": 101, "bad fixed header decrypt": 102, "bad pad byte count": 103, "bad signature": 104,

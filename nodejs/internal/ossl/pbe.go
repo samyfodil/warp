@@ -123,11 +123,11 @@ var pbes = map[string]pbe{
 }
 
 // Decrypt is PKCS12_pbe_crypt_ex decrypting data with the password-based encryption alg names (an
-// AlgorithmIdentifier, decoded as algorItem), with OpenSSL's legacy provider loaded or not. A nil
-// pass is no password, which PKCS#12's key derivation tells apart from an empty one.
-func Decrypt(alg *Value, pass, data []byte, legacy bool) ([]byte, error) {
+// AlgorithmIdentifier, decoded as algorItem), under the providers p. A nil pass is no password,
+// which PKCS#12's key derivation tells apart from an empty one.
+func Decrypt(alg *Value, pass, data []byte, p Providers) ([]byte, error) {
 	var q Queue
-	if out, ok := pbeCrypt(&CipherCtx{Q: &q, Legacy: legacy}, alg, pass, data, false); ok {
+	if out, ok := pbeCrypt(&CipherCtx{Q: &q, P: p}, alg, pass, data, false); ok {
 		return out, nil
 	}
 	if err := errorOf(q.Take()); err != nil {
@@ -223,7 +223,7 @@ func pbes1(x *CipherCtx, c *Cipher, md func() hash.Hash, param *Value, pass []by
 		x.Q.raise(raise(err, LibEVP, "decode error"))
 		return false
 	}
-	if !x.Legacy {
+	if !x.P.Fetch(true) {
 		x.Q.raise(errUnsupported)
 		return false
 	}

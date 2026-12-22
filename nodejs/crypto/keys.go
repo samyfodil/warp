@@ -16,6 +16,7 @@ import (
 	"math/big"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/cloudflare/circl/sign/ed448"
 
@@ -29,9 +30,10 @@ type keyData struct {
 	pub    crypto.PublicKey
 	// priv is an *rsa.PrivateKey, ed25519.PrivateKey, ed448.PrivateKey or one of ossl's EC, DSA, DH
 	// and RSA-PSS keys; nil for a public key.
-	priv  crypto.PrivateKey
-	xpriv *ecdh.PrivateKey
-	x448  *x448Key
+	priv   crypto.PrivateKey
+	xpriv  *ecdh.PrivateKey
+	x448   *x448Key
+	legacy atomic.Pointer[legacyKey]
 }
 
 func (k *keyData) kind() string {
@@ -116,7 +118,44 @@ var jwkCurves = map[string]string{"prime256v1": "P-256", "secp256k1": "secp256k1
 
 var errUnsupportedKey = errors.New("error:1E08010C:DECODER routines::unsupported")
 
-func (k *keyData) publicHalf() *keyData { return &keyData{pub: k.pub} }
+// publicHalf is k's public key, a KeyObject of the same EVP_PKEY.
+func (k *keyData) publicHalf() *keyData {
+	h := &keyData{pub: k.pub}
+	h.legacy.Store(k.legacyKey())
+	return h
+}
+
+// legacyKey is an EVP_PKEY's legacy key (its legacy_cache_pkey): exported from the provider's key
+// the first time a legacy API asks for it, and then kept. The KeyObjects of an EVP_PKEY share it.
+type legacyKey struct{ cached atomic.Bool }
+
+// form is evp_pkey_get_legacy's success: a legacy key kept, or one exported now, which no provider
+// does under fips=yes.
+func (l *legacyKey) form(fips bool) bool {
+	if l.cached.Load() {
+		return true
+	}
+	if fips {
+		return false
+	}
+	l.cached.Store(true)
+	return true
+}
+
+// legacyKey is the legacy key cache of k's EVP_PKEY.
+func (k *keyData) legacyKey() *legacyKey {
+	if l := k.legacy.Load(); l != nil {
+		return l
+	}
+	k.legacy.CompareAndSwap(nil, new(legacyKey))
+	return k.legacy.Load()
+}
+
+// bornLegacy is k made a legacy key, as node's JWK import of an RSA or EC key makes one.
+func (k *keyData) bornLegacy() *keyData {
+	k.legacyKey().cached.Store(true)
+	return k
+}
 
 // osslKeyData is the keyData of a key ossl read, nil for one a KeyObject cannot hold.
 func osslKeyData(k any) *keyData {
@@ -398,7 +437,7 @@ func jwkImport(m map[string]string, wantPrivate bool) (*keyData, error) {
 		}
 		pub := &rsa.PublicKey{N: n, E: int(e.Int64())}
 		if !hasD || !wantPrivate {
-			return &keyData{pub: pub}, nil
+			return (&keyData{pub: pub}).bornLegacy(), nil
 		}
 		var parts [3]*big.Int
 		for i, name := range []string{"d", "p", "q"} {
@@ -411,7 +450,7 @@ func jwkImport(m map[string]string, wantPrivate bool) (*keyData, error) {
 			return nil, err
 		}
 		priv.Precompute()
-		return privateKeyData(priv), nil
+		return privateKeyData(priv).bornLegacy(), nil
 	case "EC":
 		return jwkECKey(m, wantPrivate)
 	case "OKP":
@@ -500,9 +539,9 @@ func jwkECKey(m map[string]string, wantPrivate bool) (*keyData, error) {
 	}
 	d, hasD := m["d"]
 	if !wantPrivate || !hasD {
-		return &keyData{pub: pub}, nil
+		return (&keyData{pub: pub}).bornLegacy(), nil
 	}
-	return privateKeyData(&ossl.ECPrivateKey{ECPublicKey: *pub, D: new(big.Int).SetBytes(base64Loose(d)), Version: 1}), nil
+	return privateKeyData(&ossl.ECPrivateKey{ECPublicKey: *pub, D: new(big.Int).SetBytes(base64Loose(d)), Version: 1}).bornLegacy(), nil
 }
 
 func trimPad(s string) string {

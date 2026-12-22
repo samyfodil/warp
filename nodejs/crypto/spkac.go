@@ -103,7 +103,7 @@ func (a *api) verifySpkac(in []byte) (js.Value, error) {
 	if k == nil {
 		return a.r.Bool(false), nil
 	}
-	errs := itemVerify(s.Alg, s.Signature, s.Signed, k, a.b.q.Legacy)
+	errs := itemVerify(s.Alg, s.Signature, s.Signed, k, a.b.q.P)
 	a.b.q.leave(errs...)
 	return a.r.Bool(errs == nil), nil
 }

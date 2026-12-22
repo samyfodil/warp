@@ -13,7 +13,8 @@ import (
 // InitializeOncePerProcessInternal and Start): it prints the read's messages, then V8's help when
 // the read ended node, or node's refusals of it (argv0 naming the program); then it runs --run's
 // script (args being the command line after the program name, h the process's host), or prints
-// --version, --completion-bash or --v8-options. done says node ends there, with code.
+// --version, --completion-bash or --v8-options, or fails to turn FIPS mode on. done says node ends
+// there, with code.
 func Early(cl *CommandLine, args []string, argv0 string, h *hostos.Host, stdout, stderr io.Writer) (code int, done bool) {
 	for _, m := range cl.Messages {
 		stderr.Write(builtin.CStdio(m + "\n"))
@@ -47,6 +48,15 @@ func Early(cl *CommandLine, args []string, argv0 string, h *hostos.Host, stdout,
 	}
 	if on, _ := o.Value("--v8-options").(bool); on {
 		stdout.Write(builtin.CStdio(o.EngineHelp()))
+		return 0, true
+	}
+	enable, _ := o.Value("--enable-fips").(bool)
+	force, _ := o.Value("--force-fips").(bool)
+	if enable || force {
+		// ProcessFipsOptions: node's OpenSSL has no FIPS provider to load, which testFipsEnabled
+		// finds under ClearErrorOnReturn, so the queue printed is empty, and the exit code is
+		// ERR_GET_REASON of no error.
+		stderr.Write(builtin.CStdio(argv0 + ": OpenSSL error when trying to enable FIPS:\n\n"))
 		return 0, true
 	}
 	return 0, false
