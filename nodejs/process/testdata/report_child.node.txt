@@ -1,0 +1,60 @@
+uncaught status 1 signal null
+
+  | <TMP>/uncaught.js:4
+  | function thrower() { throw new Error('boom'); }
+  |                      ^
+  | 
+  | Error: boom
+  |     at thrower (<TMP>/uncaught.js:4:28)
+  |     at Object.<anonymous> (<TMP>/uncaught.js:5:1)
+  |     at Module._compile (node:internal/modules/cjs/loader:1734:14)
+  |     at Object..js (node:internal/modules/cjs/loader:1899:10)
+  |     at Module.load (node:internal/modules/cjs/loader:1469:32)
+  |     at Function._load (node:internal/modules/cjs/loader:1286:12)
+  |     at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | Writing Node.js report to file: u.json
+  | Node.js report completed
+  | 
+  | Node.js v23.11.1
+  | 
+  report Exception / Exception / u.json / 0
+  stack ["message","stack","errorProperties"] Error: boom | at thrower (<TMP>/uncaught.js:4:28) | at Object.<anonymous> (<TMP>/uncaught.js:5:1) {}
+primitive status 1 signal null
+
+  | 
+  | <TMP>/primitive.js:4
+  | throw 42;
+  | ^
+  | 42
+  | (Use `node --trace-uncaught ...` to show where the exception was thrown)
+  | 
+  | Writing Node.js report to file: p.json
+  | Node.js report completed
+  | 
+  | Node.js v23.11.1
+  | 
+  report Exception / Exception / p.json / 0
+  stack ["message","errorProperties"] 42 |  {}
+named status 1 signal null
+
+  | 
+  | <TMP>/named.js:4
+  | throw { name: 'Nm', message: 'msg' };
+  | ^
+  | { name: 'Nm', message: 'msg' }
+  | 
+  | Writing Node.js report to file: n.json
+  | Node.js report completed
+  | 
+  | Node.js v23.11.1
+  | 
+  report Exception / Exception / n.json / 0
+  stack ["message","stack","errorProperties"] No stack. | Unavailable. {}
+captured status 0 signal null
+captured taken
+  | 
+  no report

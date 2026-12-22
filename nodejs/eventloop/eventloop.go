@@ -26,8 +26,8 @@ import (
 	"io"
 	"math"
 	"os"
+	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -145,6 +145,7 @@ type EventLoop struct {
 	rejections         rejections
 	handleWraps        resources
 	reqWraps           resources
+	early              bool                         // in BeforeLibuv
 	signals            [maxSignal + 1][]*signalWrap // the started Signal handles, by signal
 	signalCount        [maxSignal + 1]atomic.Int32  // how many, read off the loop (HasSignalHandler)
 	hasRejectionToWarn bool
@@ -875,6 +876,16 @@ func (loop *EventLoop) RunOnLoop(fn func(*js.Runtime)) bool {
 	return loop.addAuxJob(func() { fn(loop.vm) })
 }
 
+// RequestInterrupt runs fn on the loop's goroutine soon, as node's Environment::RequestInterrupt: at
+// the next safe point of the JS running then (js.Runtime.RequestInterrupt), or from the loop when no
+// JS runs. fn must not run JS. Safe from any goroutine. It reports false if the loop is terminated;
+// fn may then never run.
+func (loop *EventLoop) RequestInterrupt(fn func(*js.Runtime)) bool {
+	vm := loop.vm
+	vm.RequestInterrupt(func() { fn(vm) })
+	return loop.RunOnLoop(func(r *js.Runtime) { r.RunInterrupts() })
+}
+
 func (loop *EventLoop) addAuxJob(fn func()) bool {
 	return loop.addJob(func() error { fn(); return nil }, false)
 }
@@ -1490,7 +1501,8 @@ type fatalSite struct {
 
 // throwSite is where the message of errVal points (V8's message location): the site of its throw,
 // unless it is a rejection's, whose message is made from the error itself (Exception::CreateMessage),
-// as is that of a value no JS threw: at the first frame of its stack trace with a script.
+// as is that of a value no JS threw: at the first frame of its stack trace with a script, else at
+// the frame running now (promises.js calling triggerUncaughtException).
 func (loop *EventLoop) throwSite(errVal js.Value, fromPromise bool) fatalSite {
 	var s fatalSite
 	if !fromPromise {
@@ -1498,47 +1510,86 @@ func (loop *EventLoop) throwSite(errVal js.Value, fromPromise bool) fatalSite {
 			return s
 		}
 	}
-	s.ThrowSite, s.ok = loop.vm.ErrorSite(errVal)
+	if s.ThrowSite, s.ok = loop.vm.ErrorSite(errVal); s.ok {
+		return s
+	}
+	s.ThrowSite, s.ok = loop.vm.CurrentSite()
 	return s
 }
 
+// ReportFatal writes the diagnostic report of a fatal exception, when r's options ask for one
+// (--report-uncaught-exception): message is its event. The process package sets it.
+var ReportFatal = func(r *js.Runtime, message string, err js.Value) {}
+
+// Argv0 is the name r's program was run by (node's env->argv()[0], process.argv0), "" for none. The
+// process package sets it.
+var Argv0 = func(r *js.Runtime) string { return "" }
+
+// programName is how node's --trace-uncaught hint names the program: argv0's file name without its
+// extension (std::filesystem's replace_extension, then filename), "node" for none.
+func programName(argv0 string) string {
+	if argv0 == "" {
+		argv0 = "node"
+	}
+	seps := "/"
+	if filepath.Separator == '\\' {
+		seps = `\/`
+	}
+	name := argv0[strings.LastIndexAny(argv0, seps)+1:]
+	if name != "." && name != ".." {
+		if i := strings.LastIndexByte(name, '.'); i > 0 {
+			name = name[:i]
+		}
+	}
+	return name
+}
+
 // report writes node's report of a fatal exception to stderr (ReportFatalException): the error's
-// arrow message -- the one it has (a compile's), else the line its message points at with a caret
-// under the place (AppendExceptionLine) -- unless its stack has it already (DecorateErrorStack), then
-// the error as util.inspect shows it (a primitive as itself, with node's --trace-uncaught hint), then
-// the node version. For a value that is not a native error, the line goes out at once
-// (AppendExceptionLine), with no blank line after.
+// arrow message -- the one it has (a compile's), else, for a native error, the line its message
+// points at with a caret under the place (AppendExceptionLine) -- unless its stack has it already
+// (DecorateErrorStack), then the error as util.inspect shows it. With no such text (a primitive) it
+// is fatalText and node's --trace-uncaught hint. Then the diagnostic report, if one is asked for, and
+// the node version, unless --no-extra-info-on-fatal-exception. For a value that is not a native
+// error, the line goes out at once (AppendExceptionLine), with no blank line after.
 func (loop *EventLoop) report(errVal js.Value, site fatalSite) {
 	var b strings.Builder
 	arrow, decorated := loop.arrowOf(errVal)
 	var src string
 	if site.ok && arrow == "" {
-		src = loop.fatalSource(site.ThrowSite)
+		src = builtin.ThrowSource(loop.vm, site.ThrowSite)
 	}
-	text := loop.formatFatal(errVal)
-	switch {
-	case errVal.IsObject() && loop.vm.IsNativeError(errVal):
-		if arrow == "" {
-			arrow = src
-		}
-		if arrow != "" && !decorated {
-			b.WriteString(arrow + "\n")
-		}
-		b.WriteString(text + "\n")
-	case errVal.IsObject():
-		if src != "" {
-			b.WriteString("\n" + src)
-		}
-		b.WriteString(text + "\n")
-	default:
-		if src != "" {
-			b.WriteString("\n" + src)
-		}
-		b.WriteString(text)
-		b.WriteString("\n(Use `node --trace-uncaught ...` to show where the exception was thrown)\n")
+	if errVal.IsObject() && loop.vm.IsNativeError(errVal) && arrow == "" {
+		arrow = src
+	} else if src != "" {
+		b.WriteString("\n" + src)
 	}
-	b.WriteString("\nNode.js " + NodeVersion + "\n")
+	if decorated {
+		arrow = ""
+	}
+	message := "Exception"
+	if trace, ok := loop.formatFatal(errVal); ok {
+		b.WriteString(arrowLine(arrow) + trace + "\n")
+	} else {
+		text, msg, named := fatalText(errVal)
+		if named {
+			message = msg
+			text = arrowLine(arrow) + text
+		}
+		b.WriteString(text + "\n(Use `" + programName(Argv0(loop.vm)) + " --trace-uncaught ...` to show where the exception was thrown)\n")
+	}
 	loop.stderr.Write(builtin.CStdio(b.String()))
+	ReportFatal(loop.vm, message, errVal)
+	if v, _ := builtin.RuntimeOptions(loop.vm).Value("--extra-info-on-fatal-exception").(bool); v {
+		loop.stderr.Write(builtin.CStdio("\nNode.js " + NodeVersion + "\n"))
+	}
+}
+
+// arrowLine is the line an arrow message takes before the error, "" for none.
+func arrowLine(arrow string) string {
+	if arrow == "" {
+		return ""
+	}
+	return arrow + "\n"
 }
 
 // arrowOf is the arrow message err has (node's arrow_message_private_symbol), "" for none, and
@@ -1558,52 +1609,4 @@ func (loop *EventLoop) arrowOf(err js.Value) (arrow string, decorated bool) {
 		}
 	}
 	return arrow, decorated
-}
-
-// fatalSource is node's GetErrorSource for s: while source maps are on and s's script names a map,
-// the original source's line as the lib's getSourceMapErrorSource gives it (what it throws is
-// ignored, as node ignores it), else s's own.
-func (loop *EventLoop) fatalSource(s js.ThrowSite) string {
-	h := builtin.ErrorHooksOf(loop.vm)
-	if s.SourceMappingURL == "" || !h.SourceMapsEnabled || !h.SourceMapErrorSource.IsFunction() {
-		return errorSource(s)
-	}
-	var name js.Value
-	if s.Script != "" {
-		v, err := loop.vm.ToValue(s.Script)
-		if err != nil {
-			return errorSource(s)
-		}
-		name = v
-	}
-	v, err := loop.vm.Call(h.SourceMapErrorSource, js.Value{}, name, loop.vm.Number(float64(s.Line)), loop.vm.Number(float64(s.Start)))
-	if err != nil || !v.IsString() {
-		return errorSource(s)
-	}
-	return v.String()
-}
-
-// errorSource is node's GetErrorSource for site: "file:line\n<the line>\n", a script with no name
-// named "<anonymous_script>", then the caret line, which goes under the place by its count in UTF-16
-// units with a tab where the line's byte at that index is one, and which node leaves out when the
-// place is past the line's end in bytes.
-func errorSource(s js.ThrowSite) string {
-	file := s.Script
-	if file == "" {
-		file = "<anonymous_script>"
-	}
-	var b strings.Builder
-	b.WriteString(file + ":" + strconv.Itoa(s.Line) + "\n" + s.Text + "\n")
-	if s.Start < 0 || s.Start+1 > len(s.Text) {
-		return b.String()
-	}
-	for i := 0; i < s.Start && s.Text[i] != 0; i++ {
-		if s.Text[i] == '\t' {
-			b.WriteByte('\t')
-		} else {
-			b.WriteByte(' ')
-		}
-	}
-	b.WriteString("^\n")
-	return b.String()
 }

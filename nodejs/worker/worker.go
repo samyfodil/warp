@@ -418,6 +418,8 @@ func (t *thread) startThread(call js.FunctionCall) (js.Value, error) {
 	t.mu.Unlock()
 	t.wrap.ClearWeak()
 	t.running = true
+	subs := subWorkersOf(t.r)
+	subs.threads = append(subs.threads, t)
 	t.handle = t.parent.NewHandle()
 	if !t.hasRef {
 		t.handle.Unref()

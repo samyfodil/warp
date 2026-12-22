@@ -21,9 +21,10 @@ var wrapNames = map[string]string{
 	"UDPSENDWRAP": "SendWrap", "ELDHISTOGRAM": "IntervalHistogram",
 }
 
-// TrackHandleWrap is TrackHandle for w, named as node names its provider's wraps.
-func (loop *EventLoop) TrackHandleWrap(w *AsyncWrap, hasRef func() bool) func() {
-	return loop.track(&loop.handleWraps, &resource{name: wrapNames[providerName(w.Provider)], object: w.Object, hasRef: hasRef})
+// TrackHandleWrap is TrackHandle for w, named as node names its provider's wraps, over the libuv
+// handle h.
+func (loop *EventLoop) TrackHandleWrap(w *AsyncWrap, h UVHandle, hasRef func() bool) func() {
+	return loop.track(&loop.handleWraps, &resource{name: wrapNames[providerName(w.Provider)], object: w.Object, hasRef: hasRef, uv: h})
 }
 
 // TrackRequestWrap is TrackRequest for w, named as node names its provider's wraps.
@@ -38,8 +39,10 @@ type resource struct {
 	name       string
 	object     func() js.Value
 	hasRef     func() bool // a handle wrap's ref state (uv_has_ref), nil for a request
+	uv         UVHandle    // a handle wrap's libuv handle, as a report shows it
 	prev, next *resource
 	gone       bool
+	early      bool // made before the environment's own libuv handles (BeforeLibuv)
 }
 
 // resources is node's ListHead of wraps: in the order they were made, each forgotten in constant
@@ -100,8 +103,18 @@ func (loop *EventLoop) TrackRequest(name string, object js.Value) func() {
 }
 
 func (loop *EventLoop) track(list *resources, res *resource) func() {
+	res.early = loop.early
 	list.push(res)
 	return func() { list.remove(res) }
+}
+
+// BeforeLibuv runs fn with the handles it makes coming, in uv_walk's order, before the ones the
+// environment makes itself: those node makes in Environment::InitializeLibuv, when LoadEnvironment
+// starts the environment, which a worker's environment port precedes (Worker::CreateEnvMessagePort).
+func (loop *EventLoop) BeforeLibuv(fn func() error) error {
+	loop.early = true
+	defer func() { loop.early = false }()
+	return fn()
 }
 
 // ActiveResourcesInfo is process.getActiveResourcesInfo(): the pending requests' names, the referenced

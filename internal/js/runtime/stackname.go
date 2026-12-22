@@ -109,8 +109,10 @@ func (vm *VM) debugName(ref uint32) string {
 	if vm.readU32(cell, value.FuncFlagsOff)&value.FuncFlagLazyMeta != 0 {
 		return vm.sharedName(fn)
 	}
-	if n, ok := vm.dataProperty(ref, "name"); ok && n.IsString() {
-		if s := vm.strContentBE(n.Ref()); s != vm.protoRef(fn).Name {
+	if n, holder, ok := vm.dataPropertyAt(ref, "name"); ok && n.IsString() {
+		s := vm.strContentBE(n.Ref())
+		native := holder != ref && !vm.featureOn(FeatureFunctionNames) && vm.isPlainFunction(holder) && s == vm.sharedNameOf(holder)
+		if s != vm.protoRef(fn).Name && !native {
 			return s
 		}
 	}
@@ -204,8 +206,8 @@ func (vm *VM) isProxyObject(ref uint32) bool {
 }
 
 // frameTypeName is V8's CallSiteInfo::GetTypeName: for a method call, the debug name of a function
-// receiver when it has one, "Proxy" for a proxy receiver, else the receiver's constructor name
-// (JSReceiver::GetConstructorName); "" (null) otherwise.
+// receiver when it has one (FeatureFunctionNames), "Proxy" for a proxy receiver, else the
+// receiver's constructor name (JSReceiver::GetConstructorName); "" (null) otherwise.
 func (vm *VM) frameTypeName(f traceFrame) string {
 	if !vm.frameMethodCall(f) {
 		return ""
@@ -213,7 +215,7 @@ func (vm *VM) frameTypeName(f traceFrame) string {
 	if name := inlineRecvName(f.flags); name != "" {
 		return name
 	}
-	if f.recv.IsFunction() && vm.isPlainFunction(f.recv.Ref()) {
+	if vm.featureOn(FeatureFunctionNames) && f.recv.IsFunction() && vm.isPlainFunction(f.recv.Ref()) {
 		if name := vm.debugName(f.recv.Ref()); name != "" {
 			return name
 		}
@@ -357,7 +359,7 @@ func (vm *VM) constructorName(v value.Value) string {
 			if p := vm.jsFuncProto(c.Ref()); p != nil && p.DerivedCtor {
 				break
 			}
-			if name := vm.debugName(c.Ref()); name != "" && name != "Object" {
+			if name := vm.ctorMapName(c.Ref()); name != "" && name != "Object" {
 				return name
 			}
 		}
@@ -399,7 +401,7 @@ func (vm *VM) constructorName(v value.Value) string {
 // function object its frame keeps.
 func (vm *VM) generatorDebugName(c uint32) string {
 	fn := vm.readU32(c, value.GenFuncOff)
-	if frame := vm.readU32(c, value.GenFrameOff); frame != 0 {
+	if frame := vm.readU32(c, value.GenFrameOff); frame != 0 && vm.featureOn(FeatureFunctionNames) {
 		if fo := vm.readFuncObj(mem.Ref(frame), vm.protoRef(fn).NumRegs); fo.IsFunction() {
 			return vm.debugName(fo.Ref())
 		}
@@ -407,11 +409,27 @@ func (vm *VM) generatorDebugName(c uint32) string {
 	return vm.sharedName(fn)
 }
 
+// ctorMapName is the name GetConstructorName gives an object by the function its map was made by:
+// the function's debug name, its compiled name without FeatureFunctionNames (V8 12.9's
+// SharedFunctionInfo::DebugName).
+func (vm *VM) ctorMapName(ref uint32) string {
+	if vm.featureOn(FeatureFunctionNames) {
+		return vm.debugName(ref)
+	}
+	return vm.sharedNameOf(ref)
+}
+
 // isPlainFunction reports whether function object ref is a JSFunction to V8: a JavaScript function
 // or a builtin, not a bound function or a proxy.
 func (vm *VM) isPlainFunction(ref uint32) bool {
 	cell := vm.objInternal(ref)
 	return cell != 0 && vm.mem.Cell(mem.Ref(cell)).Tag == value.TagFuncCell
+}
+
+// isClassCtor reports whether function object ref is a class's constructor.
+func (vm *VM) isClassCtor(ref uint32) bool {
+	p := vm.jsFuncProto(ref)
+	return p != nil && p.IsClassCtor
 }
 
 // sharedNameOf is V8's SharedFunctionInfo::DebugName of function object ref: the compiled name of a
@@ -629,9 +647,15 @@ func (vm *VM) frameName(f traceFrame) string {
 	return fname
 }
 
-// methodCallName is V8's AppendMethodCall.
+// methodCallName is V8's AppendMethodCall: V8 12.9's types a class constructor receiver by its debug
+// name (without FeatureFunctionNames).
 func (vm *VM) methodCallName(f traceFrame, fname string) string {
 	typeName := vm.frameTypeName(f)
+	if !vm.featureOn(FeatureFunctionNames) && f.recv.IsFunction() && vm.isClassCtor(f.recv.Ref()) {
+		if name := vm.debugName(f.recv.Ref()); name != "" {
+			typeName = name
+		}
+	}
 	method := vm.frameMethodName(f)
 	var b strings.Builder
 	if fname != "" {

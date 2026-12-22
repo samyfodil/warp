@@ -31,10 +31,11 @@ var gaiStrerror = map[int]string{
 
 // The getaddrinfo flags a caller passes in AddrInfo.Flags, as the host numbers them.
 const (
-	AIAddrconfig = aiAddrconfig
-	AIAll        = aiAll
-	AIV4mapped   = aiV4mapped
-	NINamereqd   = niNamereqd // getnameinfo's flag that wants a name, not a number
+	AIAddrconfig  = aiAddrconfig
+	AIAll         = aiAll
+	AIV4mapped    = aiV4mapped
+	NINamereqd    = niNamereqd // getnameinfo's flag that wants a name, not a number
+	NINumericserv = niNumericserv
 )
 
 // GaiName is the name of a GaiError's Code ("EAI_NONAME"), or "" for one the host does not define.

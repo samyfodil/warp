@@ -411,6 +411,9 @@ func (vm *VM) traceFrameOf(frame mem.Ref, fn uint32, ip int32, construct bool) t
 // returned frame is the bytecode frame the innermost frame was taken from when its instruction was
 // unknown (0 otherwise) — the stackFix candidate.
 func (vm *VM) walkStack(emit func(traceFrame) bool) (openTop mem.Ref) {
+	if h := &vm.hostIntr; h.top != nil {
+		return vm.walkStackFrom(h.topRef, *h.top, emit)
+	}
 	return vm.walkStackFrom(0, traceFrame{}, emit)
 }
 
@@ -1108,24 +1111,30 @@ func omitLong(s string) string {
 // ref's prototype chain, without running a getter (an accessor, or a proxy on the way, finds none;
 // an intercepted object's interceptor is skipped).
 func (vm *VM) dataProperty(ref uint32, name string) (value.Value, bool) {
+	v, _, ok := vm.dataPropertyAt(ref, name)
+	return v, ok
+}
+
+// dataPropertyAt is dataProperty and the object of ref's chain that holds the property.
+func (vm *VM) dataPropertyAt(ref uint32, name string) (value.Value, uint32, bool) {
 	k, err := vm.internPropKey(name)
 	if err != nil {
-		return value.Undefined, false
+		return value.Undefined, 0, false
 	}
 	for depth := 0; ref != 0 && depth < 64; depth++ {
 		var ok bool
 		if ref, ok = vm.skipInterceptor(ref); !ok {
-			return value.Undefined, false
+			return value.Undefined, 0, false
 		}
 		if cell, off, flags, found := vm.ownEntry(ref, k); found {
 			if flags&value.PropAccessor != 0 {
-				return value.Undefined, false
+				return value.Undefined, 0, false
 			}
-			return vm.entryValue(cell, off), true
+			return vm.entryValue(cell, off), ref, true
 		}
 		ref = vm.readU32(ref, value.ObjProtoOff)
 	}
-	return value.Undefined, false
+	return value.Undefined, 0, false
 }
 
 // skipInterceptor is where a lookup that skips interceptors, as V8's LookupIterator does with

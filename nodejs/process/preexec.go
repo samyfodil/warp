@@ -18,9 +18,8 @@ import (
 //
 // warp builds the process object patched: patchProcessObject leaves the native patchProcessObject's
 // properties, argv0 and argv[0] as the build made them (RunMain's argv[1] must survive), and does
-// the rest. Left out with what warp lacks: setupSQLite (node:sqlite), and initializeReport and
-// initializeReportSignalHandlers (process.report). warp's embedder options have no preload
-// (hasEmbedderPreload is false), so setupUserModules has no runEmbedderPreload to run.
+// the rest. Left out with what warp lacks: setupSQLite (node:sqlite). warp's embedder options have
+// no preload (hasEmbedderPreload is false), so setupUserModules has no runEmbedderPreload to run.
 
 func init() { builtin.RegisterInternal("internal/process/pre_execution", loadPreExecution) }
 
@@ -202,6 +201,7 @@ func (e *preExec) prepareExecution(expandArgv1, initializeModules, isMainThread 
 		e.step(x, 107, 3, "setupEventsource", 290, 8, e.setupEventsource)
 		e.step(x, 108, 3, "setupCodeCoverage", 352, 7, e.setupCodeCoverage)
 		e.step(x, 109, 3, "setupDebugEnv", 382, 3, e.setupDebugEnv)
+		e.step(x, 111, 3, "initializeReport", 370, 3, e.initializeReport)
 		e.step(x, 114, 3, "initializePermission", 542, 22, e.initializePermission)
 		e.step(x, 116, 3, "initializeSourceMapsHandlers", 631, 7, e.initializeSourceMapsHandlers)
 		e.step(x, 117, 3, "initializeDeprecations", 456, 30, e.initializeDeprecations)
@@ -212,6 +212,7 @@ func (e *preExec) prepareExecution(expandArgv1, initializeModules, isMainThread 
 			isMain := x.Get(124, 37, e.binding(x, 124, 12, "worker"), "isMainThread")
 			x.Call(124, 5, e.assert, js.Value{}, "assert", isMain)
 			e.step(x, 128, 5, "setupStacktracePrinterOnSigint", 360, 8, e.setupStacktracePrinterOnSigint)
+			e.step(x, 129, 5, "initializeReportSignalHandlers", 390, 7, e.initializeReportSignalHandlers)
 			e.step(x, 130, 5, "initializeHeapSnapshotSignalHandlers", 397, 18, e.initializeHeapSnapshotSignalHandlers)
 			e.step(x, 136, 5, "setupChildProcessIpcChannel", 516, 7, e.setupChildProcessIpcChannel)
 			e.step(x, 140, 5, "initializeClusterIPC", 533, 7, e.initializeClusterIPC)
@@ -492,6 +493,29 @@ func (e *preExec) setupDebugEnv(x *goutil.Run) {
 		realm := e.require(x, 384, 5, "internal/bootstrap/realm")
 		x.Invoke(384, 55, x.Get(384, 41, realm, "BuiltinModule"), "exposeInternals", "require(...).BuiltinModule.exposeInternals")
 	}
+}
+
+// initializeReport defines process.report: a getter that loads internal/process/report.
+func (e *preExec) initializeReport(x *goutil.Run) {
+	get := x.Do(370, 3, func() (js.Value, error) {
+		return e.r.NewScopedMethod("get", 0, func(c js.FunctionCall) (js.Value, error) {
+			return e.in("get", 375, 26, c.This, js.Value{}, func(y *goutil.Run) js.Value {
+				return y.Get(375, 13, e.require(y, 375, 26, "internal/process/report"), "report")
+			})
+		})
+	})
+	x.Do(370, 3, func() (js.Value, error) {
+		return js.Value{}, e.p.o.DefineAccessorProperty("report", get, js.Value{}, true, true)
+	})
+}
+
+// initializeReportSignalHandlers writes a report on --report-signal's signal with --report-on-signal.
+func (e *preExec) initializeReportSignalHandlers(x *goutil.Run) {
+	if !e.option(x, 390, 7, "--report-on-signal").ToBoolean() || x.Err != nil {
+		return
+	}
+	add := x.Get(391, 11, e.require(x, 391, 34, "internal/process/report"), "addSignalHandler")
+	x.Call(392, 5, add, js.Value{}, "addSignalHandler")
 }
 
 func (e *preExec) setupStacktracePrinterOnSigint(x *goutil.Run) {

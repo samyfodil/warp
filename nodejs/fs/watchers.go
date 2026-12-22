@@ -882,7 +882,7 @@ func (a *api) newStatPoll(this js.Value, bigint bool) error {
 	}
 	p := &statPoll{a: a, loop: loop, wrap: w, handle: loop.NewHandle(), bigint: bigint, userRef: true}
 	p.handle.Unref()
-	p.untrack = loop.TrackHandleWrap(w, p.HasRef)
+	p.untrack = loop.TrackHandleWrap(w, p, p.HasRef)
 	p.unhook = loop.AddCleanupHook(p.stop)
 	return a.r.SetHostData(this, p)
 }

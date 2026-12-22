@@ -371,7 +371,7 @@ func newStream(r *js.Runtime, obj js.Value, provider int, fdio hostos.StreamIO) 
 		return nil, err
 	}
 	st.Wrap = w
-	st.untrack = loop.TrackHandleWrap(w, func() bool { return st.refWanted })
+	st.untrack = loop.TrackHandleWrap(w, st, func() bool { return st.refWanted })
 	if err := r.SetHostData(obj, st); err != nil {
 		return nil, err
 	}
@@ -860,11 +860,7 @@ func (st *Common) complete(req *request, status int) error {
 }
 
 func (st *Stream) updateWriteQueueSize() error {
-	n := 0
-	for _, w := range st.writes {
-		n += len(w.data) + w.writing
-	}
-	return st.Object().Set("writeQueueSize", n)
+	return st.Object().Set("writeQueueSize", st.queuedBytes())
 }
 
 // Shutdown is uv_shutdown: once the queued writes are done, the write side shuts, and

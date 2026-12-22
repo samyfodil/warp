@@ -51,11 +51,16 @@ func checkNodeFixture(t *testing.T, name string, opts ...Option) {
 
 // checkNodeFixtureStress is checkNodeFixture with each GC stress setting in stresses.
 func checkNodeFixtureStress(t *testing.T, name string, stresses []bool, opts ...Option) {
+	checkFixture(t, name, name+"_node.txt", stresses, opts...)
+}
+
+// checkFixture is checkNodeFixtureStress against the lines in testdata/want.
+func checkFixture(t *testing.T, name, wantFile string, stresses []bool, opts ...Option) {
 	src, err := os.ReadFile("testdata/" + name + ".js")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := os.ReadFile("testdata/" + name + "_node.txt")
+	want, err := os.ReadFile("testdata/" + wantFile)
 	if err != nil {
 		t.Fatal(err)
 	}

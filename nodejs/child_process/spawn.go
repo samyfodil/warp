@@ -453,7 +453,7 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 					}
 				}
 				handle = loop.NewHandle()
-				untrack = loop.TrackHandleWrap(w, func() bool { return !exited && handle.HasRef() })
+				untrack = loop.TrackHandleWrap(w, processHandle{c.pid, &exited}, func() bool { return !exited && handle.HasRef() })
 				exit := func(code int, sig string) func(*js.Runtime) error {
 					return func(r *js.Runtime) error {
 						exited = true

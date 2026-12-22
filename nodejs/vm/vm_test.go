@@ -67,3 +67,9 @@ func TestSourceURL(t *testing.T) {
 func TestCodegenStrings(t *testing.T) {
 	nodetest.Check(t, "testdata/codegen_strings.js", nil)
 }
+
+// displayErrors: the source line and caret a run adds to the stack of the error it throws, and the
+// throws it leaves alone.
+func TestDisplayErrors(t *testing.T) {
+	nodetest.Check(t, "testdata/display_errors.js", nil)
+}

@@ -768,6 +768,7 @@ type VM struct {
 	// code: its loops poll the word, never the clock.
 	intrArmed bool
 	intrTimer *time.Timer
+	hostIntr  hostInterrupts
 	// prof is the CPU profile being recorded (StartCPUProfile), profiling whether one is, profHost the
 	// innermost host function running and profHostAt the depth of JS entries it runs at.
 	prof       *profiler
@@ -977,8 +978,12 @@ func (vm *VM) EnableInterrupt() { vm.intrArmed = true }
 
 // Interrupt aborts the run in progress, or the next one, with ErrInterrupted (ErrDeadlineExceeded if
 // the deadline has passed). Safe from any goroutine. The request stays until ClearInterrupt, so code
-// that a layer converts the error into an exception for cannot run on.
-func (vm *VM) Interrupt() { vm.mem.RequestInterrupt() }
+// that a layer converts the error into an exception for cannot run on. An Atomics.wait it blocks in
+// wakes for it.
+func (vm *VM) Interrupt() {
+	vm.mem.RequestInterrupt()
+	vm.hostIntr.poke()
+}
 
 // ClearInterrupt withdraws an Interrupt (or an expired deadline's request). The owner goroutine.
 func (vm *VM) ClearInterrupt() { vm.mem.ClearInterrupt() }
@@ -1052,6 +1057,7 @@ func (vm *VM) pollSlow() error {
 	if vm.deadlinePassed() {
 		return ErrDeadlineExceeded
 	}
+	vm.RunInterrupts()
 	if vm.profiling {
 		vm.profSample(nil, 0, vm.profHostHere())
 	}
@@ -3122,6 +3128,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				if vm.deadlinePassed() {
 					return value.Undefined, ErrDeadlineExceeded
 				}
+				vm.RunInterrupts()
 				if vm.profiling {
 					vm.profSample(nil, 0, false)
 				}

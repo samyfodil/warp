@@ -90,6 +90,15 @@ const (
 	// FeatureImportDefer (--js-defer-import-eval, which V8 12.9 does not have): import defer * as x
 	// from "m" and import.defer().
 	FeatureImportDefer
+	// FeatureFunctionNames: stack traces name functions as V8 13.6 does. A method call on a function
+	// receiver is typed by the function's debug name ("F.thrower", "Array.from"), and an object by
+	// the debug name of the function that made it, a "name" redefined to a string included. Without
+	// it they are named as V8 12.9 names them: a function receiver is typed by its constructor's name
+	// ("Function.from") in CallSite.getTypeName, and by its debug name in the trace's text only for a
+	// class constructor; an object by the compiled name of the function that made it; and a "name"
+	// the lookup finds on a function's prototype chain that is a function's own first one (12.9's
+	// native accessor) does not name it.
+	FeatureFunctionNames
 )
 
 // WithoutFeatures makes a VM without the features f names: their builtins are not there and their

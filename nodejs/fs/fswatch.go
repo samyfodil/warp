@@ -40,6 +40,7 @@ type fsEvent struct {
 	state   int
 	userRef bool
 	enc     string // the filenames' encoding, as ParseEncoding reads it
+	path    string
 	stop    func()
 	untrack func()
 	unhook  func()
@@ -85,8 +86,8 @@ func (e *fsEvent) stopWatch() {
 
 // start is FSEventWrap::Start: 0, or the failure's errno with the handle closed.
 func (e *fsEvent) start(path string, persistent, recursive bool, enc string) (int, error) {
-	e.enc, e.state, e.userRef = enc, fsevWatching, persistent
-	e.untrack = e.loop.TrackHandleWrap(e.wrap, e.HasRef)
+	e.enc, e.state, e.userRef, e.path = enc, fsevWatching, persistent, path
+	e.untrack = e.loop.TrackHandleWrap(e.wrap, e, e.HasRef)
 	e.unhook = e.loop.AddCleanupHook(e.stopWatch)
 	stop, err := e.a.watchPath(path, recursive, e.post)
 	if err != nil {

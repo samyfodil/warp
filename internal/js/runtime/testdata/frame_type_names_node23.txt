@@ -1,0 +1,67 @@
+userFnStatic: Function.thrower [as m] < <loc>
+classStatic: A.m < <loc>
+subclassStatic: B.m < <loc>
+anonFnStatic: Function.thrower [as m] < <loc>
+boundStatic: Function.thrower [as m] < <loc>
+arrowStatic: Function.thrower [as m] < <loc>
+renamedStatic: Function.thrower [as m] < <loc>
+numNameStatic: Function.thrower [as m] < <loc>
+inferredFnStatic: Function.thrower [as m] < <loc>
+deletedNameStatic: Function.thrower [as m] < <loc>
+getterNameStatic: Function.thrower [as m] < <loc>
+classMethodName: S.m < <loc>
+classFieldName: Field.m < <loc>
+sameName: Function.thrower [as Same] < <loc>
+prefixName: Function.PreM [as m] < <loc>
+asyncFnStatic: AsyncFunction.thrower [as m] < <loc>
+genFnStatic: GeneratorFunction.thrower [as m] < <loc>
+arrayFromCb: <loc> < Function.from
+arrayFromCall: <loc> < Function.from
+arrayFromCallObj: <loc> < Object.from
+objectKeys: Object.ownKeys < Function.keys
+jsonParse: Array.<anonymous> < JSON.parse
+mathMax: Object.valueOf < Math.max
+mathOnFn: Object.valueOf < Function.max
+mapGroupBy: <loc> < Function.groupBy
+stringRaw: get raw < Function.raw
+symbolFor: Object.toString < Function.for
+promiseResolve: new F2 < Function.resolve
+dateUTC: Object.valueOf < Function.UTC
+numberParse: Object.toString < Function.parseFloat
+objectAssign: get a < Function.assign
+arrayProtoMap: <loc> < Array.map
+objMethod: Object.thrower [as m] < <loc>
+genNext: gen < gen.next
+genSymNext: [Symbol.iterator] < go.next
+genMethodNext: Object.named < named.next
+genAnonNext: <loc> < Generator.next
+genClassNext: GC.g < g.next
+aggIter: [Symbol.iterator] < AggregateError.next
+arrayFromGen: [Symbol.iterator] < Array.from.next
+spreadGen: [Symbol.iterator] < Generator.next
+genRenamed: zz < gn.next
+genDeleted: gd < gd.next
+genNumName: gnum < gnum.next
+genComputed: Object.dyn < Generator.next
+genInferred: holder.gen < holder.gen.next
+genProtoSwap: gp < gp.next
+genObjMethod: gr.thrower [as m] < <loc>
+newRenamed: FR.thrower [as m] < <loc>
+ctorPropRenamed: P.thrower [as m] < <loc>
+newDeleted: DD.thrower [as m] < <loc>
+newInferred: h2.K.thrower [as m] < <loc>
+classRenamed: CR0.thrower [as m] < <loc>
+derivedNoCtor: Base0.m < <loc>
+derivedCtorGetter: Base0.m < <loc>
+newTargetSelf: N0.m < <loc>
+newTargetOther: Object.m < <loc>
+newTargetError: Error.m < <loc>
+newTargetOtherProtoChanged: Object.m < <loc>
+replacedProto: RP.m < <loc>
+replacedNullProto: RN.thrower [as m] < <loc>
+getTypeName classStatic: Function|m|m < null|null|null
+getTypeName userFnStatic: Function|thrower|m < null|null|null
+getTypeName arrayFrom: null|null|null < Function|from|from
+getTypeName genNext: null|gen|gen < gen|next|next
+getTypeName newRenamed: FR|thrower|m < null|null|null
+asyncGen: ag < ag.next

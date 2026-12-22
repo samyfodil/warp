@@ -221,6 +221,7 @@ const (
 	FeatureRegExpDuplicateNamedGroups = jsruntime.FeatureRegExpDuplicateNamedGroups
 	FeatureSourcePhaseImports         = jsruntime.FeatureSourcePhaseImports
 	FeatureImportDefer                = jsruntime.FeatureImportDefer
+	FeatureFunctionNames              = jsruntime.FeatureFunctionNames
 )
 
 // WithoutFeatures makes a Runtime without the features f names: their builtins are not there and
@@ -1499,6 +1500,17 @@ func (r *Runtime) Interrupt() {
 	r.interrupts.Add(1)
 	r.vm.Interrupt()
 }
+
+// RequestInterrupt runs fn on the goroutine running this Runtime's JS at its next safe point (a
+// loop's back edge, the interpreter's sampled check, a long builtin's poll), after which the JS goes
+// on: V8's Isolate::RequestInterrupt. With no JS running, fn waits for the next run or for
+// RunInterrupts. fn must not run JS; it may read the Runtime's state, as CurrentStack and
+// HeapStatistics do. Safe from any goroutine; after Close, fn is dropped.
+func (r *Runtime) RequestInterrupt(fn func()) { r.vm.RequestInterrupt(fn) }
+
+// RunInterrupts runs the callbacks RequestInterrupt queued, now. The owner goroutine, between runs: a
+// host whose loop waits for events runs them when it wakes, as no JS runs to reach a safe point.
+func (r *Runtime) RunInterrupts() { r.vm.RunInterrupts() }
 
 // MemoryUsed reports the bytes the Runtime's heap holds: live cells (as of the last collection, plus
 // what was allocated since) and the current stack. WithMemoryLimit caps it.
@@ -2901,6 +2913,16 @@ func (r *Runtime) ErrorSite(v Value) (ThrowSite, bool) {
 		return ThrowSite{}, false
 	}
 	return r.vm.ErrorSite(r.own(v))
+}
+
+// CurrentSite is where a report of a value points when neither a throw of it nor its stack trace
+// places it: the innermost frame a stack trace would show now, when its script's source is known
+// (V8's ComputeLocation, which Exception::CreateMessage falls back to).
+func (r *Runtime) CurrentSite() (ThrowSite, bool) {
+	if r.faultErr != nil {
+		return ThrowSite{}, false
+	}
+	return r.vm.CurrentSite()
 }
 
 // ErrorFrames returns the frames of the Error v's stack (those Error.captureStackTrace last took for
