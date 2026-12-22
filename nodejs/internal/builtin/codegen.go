@@ -16,13 +16,17 @@ import (
 // Here a context's flag is its own setting while source maps are off, which decides as the callback
 // would without a call, and off on every context while they are on; the callback is installed once
 // a context disallows code generation or source maps come on, and it decides from then on.
+//
+// The main context allows code generation unless the engine's --disallow-code-generation-from-strings
+// is on, which node's InitializeContextRuntime reads off the engine's flag.
 type codeGen struct {
-	r         *js.Runtime
-	main      js.Value
-	installed bool
-	on        bool        // source maps are on: every context's flag is off
-	allowing  []js.Global // the vm contexts that allow code generation, weakly
-	live      int         // len(allowing) when it was last pruned
+	r              *js.Runtime
+	main           js.Value
+	mainDisallowed bool
+	installed      bool
+	on             bool        // source maps are on: every context's flag is off
+	allowing       []js.Global // the vm contexts that allow code generation, weakly
+	live           int         // len(allowing) when it was last pruned
 }
 
 // codeGenDisallowed marks the global of a context whose setting disallows code generation from
@@ -42,6 +46,16 @@ func codeGenOf(r *js.Runtime) (*codeGen, error) {
 	}
 	c := &codeGen{r: r, main: g.Keep()}
 	r.SetData(codeGenKey{}, c)
+	if off, _ := RuntimeOptions(r).EngineFlag("disallow-code-generation-from-strings").(bool); off {
+		c.mainDisallowed = true
+		c.install()
+		if err := g.SetPrivate(codeGenDisallowed, r.Bool(true)); err != nil {
+			return nil, err
+		}
+		if err := r.AllowCodeGenerationFromStrings(g, false); err != nil {
+			return nil, err
+		}
+	}
 	return c, nil
 }
 
@@ -127,7 +141,7 @@ func (c *codeGen) setSourceMaps(on bool) error {
 		c.install()
 	}
 	c.prune()
-	if err := c.r.AllowCodeGenerationFromStrings(c.main, !on); err != nil {
+	if err := c.r.AllowCodeGenerationFromStrings(c.main, !on && !c.mainDisallowed); err != nil {
 		return err
 	}
 	for _, g := range c.allowing {

@@ -1,0 +1,46 @@
+forms status 0
+  > eval threw EvalError Code generation from strings disallowed for this context
+  > eval number threw EvalError Code generation from strings disallowed for this context
+  > eval object threw EvalError Code generation from strings disallowed for this context
+  > indirect eval threw EvalError Code generation from strings disallowed for this context
+  > Function threw EvalError Code generation from strings disallowed for this context
+  > constructor threw EvalError Code generation from strings disallowed for this context
+  > AsyncFunction threw EvalError Code generation from strings disallowed for this context
+  > GeneratorFunction threw EvalError Code generation from strings disallowed for this context
+  > newctx 7
+  > newctx strings 8
+  > newctx no strings Code generation from strings disallowed for this context
+  > createContext 10
+  > createContext no strings EvalError
+  > thisctx 11
+  > Script 12
+  > compileFunction 13
+  > WebAssembly function
+  > newctx eval number 14
+  | 
+worker status 0
+  > worker EvalError Code generation from strings disallowed for this context
+  | 
+uncaught status 1
+  > 
+  | <file>:1
+  | function f() { return eval('1 + 1'); }
+  |                ^
+  | 
+  | EvalError: Code generation from strings disallowed for this context
+  |     at f (<file>:1:16)
+  |     at Object.<anonymous> (<file>:2:1)
+  |     at Module._compile (node:internal/modules/cjs/loader:1734:14)
+  |     at Object..js (node:internal/modules/cjs/loader:1899:10)
+  |     at Module.load (node:internal/modules/cjs/loader:1469:32)
+  |     at Function._load (node:internal/modules/cjs/loader:1286:12)
+  |     at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | Node.js v23.11.1
+enable_source_maps status 0
+  > EvalError Code generation from strings disallowed for this context
+  > 2
+  | 
