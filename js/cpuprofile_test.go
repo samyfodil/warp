@@ -230,8 +230,9 @@ func TestCPUProfileGC(t *testing.T) {
 	}
 }
 
-// Time a Go function spends is charged to it, under its JS caller; time between entries into JS
-// goes to (program), or (idle) while the program says it is idle.
+// Time a Go function spends is charged to it, under its JS caller, its node of no script as V8's
+// API functions' are; time between entries into JS goes to (program), or (idle) while the program
+// says it is idle.
 func TestCPUProfileHostAndIdle(t *testing.T) {
 	r := newRT(t)
 	spin := must(t)(r.NewFunction("spin", func(FunctionCall) (Value, error) {
@@ -266,6 +267,11 @@ func TestCPUProfileHostAndIdle(t *testing.T) {
 	}{{[]string{"caller", "spin"}, 60}, {[]string{"(idle)"}, 40}, {[]string{"(program)"}, 20}} {
 		if n := f.hits(c.path...); n == 0 || float64(n) < c.ms*perMS/4 {
 			t.Fatalf("%d samples in %s, at %.2f a ms", n, strings.Join(c.path, ">"), perMS)
+		}
+	}
+	for _, n := range f.Nodes {
+		if c := n.CallFrame; c.FunctionName == "spin" && (c.URL != "" || c.ScriptID != "0") {
+			t.Errorf("spin's node is of script %q (id %s), want none", c.URL, c.ScriptID)
 		}
 	}
 	if r.StopCPUProfile() != nil {

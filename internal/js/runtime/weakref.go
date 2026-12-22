@@ -237,7 +237,8 @@ func (vm *VM) finRegLive(ref uint32) bool {
 }
 
 // finRegWeakPass is the collector's weak step (heap.FinRegWeakPass), run after marking and before the
-// sweep: records whose target died become due, and the cleanup job is enqueued when any did.
+// sweep: records whose target died become due, and the cleanup job is enqueued when any did; a heap
+// profile's samples of the cells that died go.
 func (vm *VM) finRegWeakPass() {
 	if vm.heap.FinRegWeakPass(&vm.finRegHead, vm.finRegLive, weakTargetRef) {
 		vm.finRegPending = true
@@ -245,6 +246,7 @@ func (vm *VM) finRegWeakPass() {
 	vm.heap.FinRegWeakPass(&vm.weakRefHead, vm.finRegLive, weakTargetRef) // a WeakRef has no cleanup
 	vm.pruneInterceptors()
 	vm.pruneWeakHostRoots()
+	vm.heapProfWeakPass()
 }
 
 // weakTargetRef is the cell a weakly held JS value refers to: an object's or a symbol's.

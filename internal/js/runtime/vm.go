@@ -791,6 +791,7 @@ type VM struct {
 	profiling  bool
 	profHost   value.Value
 	profHostAt int
+	heapProf   *heapProfiler // StartSamplingHeapProfiler's
 	// gcHold > 0 defers every collection (HoldCollection).
 	gcHold int
 	// gcCycles counts the collections that marked; gcVerify checks minor ones (tests, verifyDue), and
