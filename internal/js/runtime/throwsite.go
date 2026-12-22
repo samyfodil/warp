@@ -30,14 +30,16 @@ type ThrowSite struct {
 }
 
 // throwSite is a throw that no catch has taken, at instruction ip of flat function fn, or at byte
-// offset off of the JSON text src (a string). seq orders them; 0 marks a free entry.
+// offset off of the JSON text src (a string). seq orders them; 0 marks a free entry. detail is the
+// stack trace its message keeps (messagestack.go), when it keeps one of the throw's own.
 type throwSite struct {
-	v   value.Value
-	fn  uint32
-	ip  int32
-	src value.Value
-	off int
-	seq uint64
+	v      value.Value
+	fn     uint32
+	ip     int32
+	src    value.Value
+	off    int
+	seq    uint64
+	detail value.Value
 }
 
 // throwSiteRing is how many throws keep their sites: the throws going on at once -- one per finally
@@ -62,7 +64,7 @@ func (vm *VM) noteThrow(te *ThrownError, fn uint32, ip int32) {
 // noteNewThrow records te as a throw of its own at instruction ip of flat function fn.
 func (vm *VM) noteNewThrow(te *ThrownError, fn uint32, ip int32) {
 	te.sited = true
-	vm.pushThrowSite(throwSite{v: te.Value, fn: fn, ip: ip, src: value.Undefined})
+	vm.pushThrowSite(throwSite{v: te.Value, fn: fn, ip: ip, src: value.Undefined, detail: vm.throwDetail(te.Value, fn, ip)})
 }
 
 // noteTextThrow records v as thrown at byte offset off of the JSON text src.
@@ -118,6 +120,7 @@ func (vm *VM) markThrowSites() {
 		if s := &vm.throwSites[i]; s.seq != 0 {
 			vm.markReachable(s.v)
 			vm.markReachable(s.src)
+			vm.markReachable(s.detail)
 		}
 	}
 }

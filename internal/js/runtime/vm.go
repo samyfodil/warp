@@ -174,6 +174,10 @@ type VM struct {
 	// throwSites are the sites of the throws no catch has taken (throwsite.go), ordered by throwSeq.
 	throwSites [throwSiteRing]throwSite
 	throwSeq   uint64
+	// captureDetail has messages keep a stack trace of up to detailLimit frames
+	// (SetCaptureStackTraceForUncaughtExceptions, messagestack.go).
+	captureDetail bool
+	detailLimit   int
 
 	// importResolver maps a (referrer, specifier, attrs) request to a runnable module artifact and a
 	// stable resolvedPath, used as the dedup key (the realm's moduleByPath) and as the referrer for nested

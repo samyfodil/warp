@@ -2984,6 +2984,24 @@ func (r *Runtime) IncumbentGlobal() (Value, error) {
 	return r.wrap(r.vm.IncumbentGlobal())
 }
 
+// SetCaptureStackTraceForUncaughtExceptions is V8's Isolate::SetCaptureStackTraceForUncaughtExceptions:
+// with capture, the messages of the throws and the errors from now on keep a stack trace of up to
+// limit frames (MessageStack).
+func (r *Runtime) SetCaptureStackTraceForUncaughtExceptions(capture bool, limit int) {
+	r.vm.SetCaptureStackTraceForUncaughtExceptions(capture, limit)
+}
+
+// MessageStack is the stack trace of V8's message of v (Message::GetStackTrace), false when
+// SetCaptureStackTraceForUncaughtExceptions has messages keep none: an Error's own, taken as it was
+// made or by Error.captureStackTrace; else, when v is thrown (a message of its throw), the stack it was
+// thrown on; else the stack now, as Exception::CreateMessage makes one of a value nothing threw.
+func (r *Runtime) MessageStack(v Value, thrown bool) ([]StackFrame, bool) {
+	if r.faultErr != nil {
+		return nil, false
+	}
+	return r.vm.MessageStack(r.own(v), thrown)
+}
+
 // CurrentStack is the JS call stack now, innermost frame first, at most limit frames (V8's
 // StackTrace::CurrentStackTrace).
 func (r *Runtime) CurrentStack(limit int) []StackFrame {

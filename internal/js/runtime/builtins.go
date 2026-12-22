@@ -2138,7 +2138,7 @@ func hostErrorCaptureStackTrace(vm *VM, _ value.Value, args []value.Value) (valu
 	if !vm.isExtensible(target.Ref()) {
 		return value.Undefined, vm.typeErr("Cannot define property stack, object is not extensible")
 	}
-	trace, err := vm.captureTraceFor(arg(args, 1))
+	trace, detail, err := vm.captureTraceFor(arg(args, 1))
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2160,7 +2160,10 @@ func hostErrorCaptureStackTrace(vm *VM, _ value.Value, args []value.Value) (valu
 	if !defined {
 		return value.Undefined, vm.defineFailure(target.Ref(), k)
 	}
-	return value.Undefined, vm.setPrivateSlot(target.Ref(), capturedTraceKey, trace)
+	if err := vm.setPrivateSlot(target.Ref(), capturedTraceKey, trace); err != nil || !vm.captureDetail {
+		return value.Undefined, err
+	}
+	return value.Undefined, vm.keepDetail(target.Ref(), detail)
 }
 
 // capturedStackAccessors are the getter and setter of the "stack" captureStackTrace installs,
