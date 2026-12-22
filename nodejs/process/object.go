@@ -267,7 +267,6 @@ type proc struct {
 	inv  Invocation
 	exit exitState
 
-	title     string
 	debugPort int
 	stdio     stdio
 	nat       *natives
@@ -763,12 +762,22 @@ func (p *proc) patchNative(b *builder) {
 	if b.err != nil {
 		return
 	}
-	p.title = p.inv.Argv0
-	b.err = b.o.SetNativeDataProperty("title", func() (js.Value, error) { return r.ToValue(p.title) }, func(v js.Value) error {
-		s, err := v.ToString()
-		p.title = s
-		return err
-	}, true)
+	// The title is the process's (uv_get_process_title): --title's from the start, and only the
+	// thread that owns the process state sets it; a worker's assignment makes its own property.
+	title := func() (js.Value, error) { return r.ToValue(p.st.Title(p.inv.Argv0)) }
+	var setTitle func(js.Value) error
+	if !p.inv.Worker {
+		if t := builtin.OptionString(r, "--title"); t != "" {
+			p.st.SetTitle(t)
+		}
+		// A value whose string throws still sets the title, to "", as node's Utf8Value of it is.
+		setTitle = func(v js.Value) error {
+			s, err := v.ToString()
+			p.st.SetTitle(s)
+			return err
+		}
+	}
+	b.err = b.o.SetNativeDataProperty("title", title, setTitle, true)
 	argv := p.inv.Argv
 	if len(argv) > 0 {
 		argv = append([]string{p.inv.ExecPath}, argv[1:]...)

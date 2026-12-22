@@ -1,0 +1,19 @@
+child [] status 0
+  | argv0
+child ["set"] status 0
+  | argv0
+  | xy xy
+  | a title longer than the fifteen bytes of a name a title longer
+  | string 42
+  | TypeError Cannot convert a Symbol value to a string ""
+  | value,writable,enumerable,configurable true true true
+child ["--title=fromargs"] status 0
+  | "fromargs"
+child [] status 0
+  | "fromenv"
+child ["--title="] status 9
+  | <exec>: --title= requires an argument
+worker first main value,writable,enumerable,configurable true true
+worker after main set main again
+worker own own own
+main main again

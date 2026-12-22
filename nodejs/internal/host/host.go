@@ -45,11 +45,13 @@ type State struct {
 }
 
 // process is what the runtimes of one process's threads (a worker's and its parent's) share: the
-// descriptor table and the working directory.
+// descriptor table, the working directory and the title.
 type process struct {
-	mu  sync.Mutex
-	fds map[int]*FD
-	cwd string
+	mu     sync.Mutex
+	fds    map[int]*FD
+	cwd    string
+	title  string
+	titled bool
 }
 
 // FD is an open descriptor: the host's file, whether it was opened O_APPEND (a positioned write
@@ -143,6 +145,28 @@ func (s *State) Chdir(dir string) error {
 	s.p.cwd = p
 	s.p.mu.Unlock()
 	return nil
+}
+
+// Title is the process's title, process.title: what SetTitle last made it, or def while no thread
+// set one.
+func (s *State) Title(def string) string {
+	s.p.mu.Lock()
+	defer s.p.mu.Unlock()
+	if !s.p.titled {
+		return def
+	}
+	return s.p.title
+}
+
+// SetTitle makes t the process's title, and the host's for the process when it shows one
+// (hostos.Titler), as uv_set_process_title does.
+func (s *State) SetTitle(t string) {
+	s.p.mu.Lock()
+	defer s.p.mu.Unlock()
+	s.p.title, s.p.titled = t, true
+	if h, ok := s.Host.Proc.(hostos.Titler); ok {
+		h.SetProcessTitle(t)
+	}
 }
 
 // Abs is path resolved against the working directory: the name the host's file system takes.
