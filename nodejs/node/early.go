@@ -14,7 +14,7 @@ import (
 // the read ended node, or node's refusals of it (argv0 naming the program); then it runs --run's
 // script (args being the command line after the program name, h the process's host), or prints
 // --version, --completion-bash or --v8-options, or fails to turn FIPS mode on. done says node ends
-// there, with code.
+// there, with code; otherwise V8 initializes, printing the warnings of its flags' implications.
 func Early(cl *CommandLine, args []string, argv0 string, h *hostos.Host, stdout, stderr io.Writer) (code int, done bool) {
 	for _, m := range cl.Messages {
 		stderr.Write(builtin.CStdio(m + "\n"))
@@ -58,6 +58,10 @@ func Early(cl *CommandLine, args []string, argv0 string, h *hostos.Host, stdout,
 		// ERR_GET_REASON of no error.
 		stderr.Write(builtin.CStdio(argv0 + ": OpenSSL error when trying to enable FIPS:\n\n"))
 		return 0, true
+	}
+	// V8::Initialize, as the program is about to start.
+	for _, m := range o.EngineInitMessages() {
+		stderr.Write(builtin.CStdio(m + "\n"))
 	}
 	return 0, false
 }

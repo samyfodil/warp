@@ -595,9 +595,12 @@ func (s *realm) streaming(api string, source js.Value, compile func([]byte) (js.
 	return r.PromiseThen(resolved, onResponse, js.Value{})
 }
 
-// Enable defines the global WebAssembly, as V8 gives every context one: the main context's now, and
-// each context vm makes its own as it is made.
+// Enable defines the global WebAssembly, as V8 gives every context one while --expose-wasm is on
+// (--jitless turns it off): the main context's now, and each context vm makes its own as it is made.
 func Enable(r *js.Runtime) error {
+	if !exposed(r) {
+		return nil
+	}
 	s, err := get(r)
 	if err != nil {
 		return err
@@ -612,6 +615,9 @@ func Enable(r *js.Runtime) error {
 // enableIn gives the context whose global is global a WebAssembly of its own, which compiles no
 // code when the context refuses wasm code generation.
 func enableIn(r *js.Runtime, global js.Value, opts builtin.ContextOptions) error {
+	if !exposed(r) {
+		return nil
+	}
 	s, err := get(r)
 	if err != nil {
 		return err
@@ -626,6 +632,14 @@ func enableIn(r *js.Runtime, global js.Value, opts builtin.ContextOptions) error
 }
 
 func init() { builtin.OnNewContext(enableIn) }
+
+// exposed is --expose-wasm, which V8 reads as it makes each context.
+func exposed(r *js.Runtime) bool {
+	return builtin.RuntimeOptions(r).EngineFlag("expose-wasm") != false
+}
+
+// Exposed reports whether r's contexts have a WebAssembly (--expose-wasm, which --jitless turns off).
+func Exposed(r *js.Runtime) bool { return exposed(r) }
 
 // MemoryObject is the main context's WebAssembly.Memory over mem, a memory of a module Go
 // instantiated in a wazy runtime of its own: one object for mem, whose buffer follows its growth

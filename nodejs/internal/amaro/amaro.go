@@ -132,6 +132,9 @@ const (
 type instanceKey struct{}
 
 func instantiate(r *js.Runtime, f *goutil.Frames) (*instance, error) {
+	if !wasm.Exposed(r) {
+		return nil, throwNew(r, "ReferenceError", "WebAssembly is not defined")
+	}
 	rt, cm, err := compile(r)
 	if err != nil {
 		return nil, err
@@ -321,6 +324,14 @@ func must(err error) {
 	if err != nil {
 		panic(&thrown{err})
 	}
+}
+
+func throwNew(r *js.Runtime, kind, msg string) error {
+	e, err := r.NewError(kind, msg)
+	if err != nil {
+		return err
+	}
+	return r.Throw(e)
 }
 
 // ── the heap ───────────────────────────────────────────────────────────────────────────────────

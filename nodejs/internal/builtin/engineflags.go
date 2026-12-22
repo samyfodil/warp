@@ -222,11 +222,12 @@ func parseEngineFlags(args []string, remove bool) (values map[string]any, messag
 // gcName is the gc extension's function name, fixed as V8 registers the extension, at the start
 // (GCFunctionName): --expose-gc-as's, "gc" when it is empty or not given.
 type engineFlags struct {
-	mu      sync.Mutex
-	values  map[string]any
-	given   map[string]any
-	started map[string]any
-	gcName  string
+	mu       sync.Mutex
+	values   map[string]any
+	given    map[string]any
+	started  map[string]any
+	gcName   string
+	warnings []string // what V8::Initialize prints of the implications
 }
 
 func newEngineFlags() *engineFlags {
@@ -255,7 +256,7 @@ func (f *engineFlags) start(values map[string]any) {
 	defer f.mu.Unlock()
 	maps.Copy(f.given, values)
 	maps.Copy(f.values, values)
-	enforceImplications(f.values, f.given)
+	f.warnings = enforceImplications(f.values, f.given)
 	if as, _ := f.values["expose-gc-as"].(string); as != "" {
 		f.gcName = as
 	}
@@ -280,6 +281,17 @@ func (f *engineFlags) name() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.gcName
+}
+
+// EngineInitMessages are the lines V8::Initialize prints to stderr as it enforces the implications of
+// the flags the process starts with, as a flag --jitless disables.
+func (o *Options) EngineInitMessages() []string {
+	if o.engine == nil {
+		return nil
+	}
+	o.engine.mu.Lock()
+	defer o.engine.mu.Unlock()
+	return o.engine.warnings
 }
 
 // SetEngineFlags is V8's SetFlagsFromString: s's flags, split at white space, set for the process,
@@ -321,12 +333,16 @@ const EngineFeaturesOff = js.FeatureTemporal | js.FeatureShadowRealm | js.Featur
 	js.FeatureImportDefer | js.FeatureFunctionNames
 
 // EngineOptions are the options js.New takes for a Runtime of o's process: the language of node's
-// V8 with the features o's V8 flags turn on, Error.stackTraceLimit (--stack-trace-limit) and the
+// V8 with the features o's V8 flags turn on, the bytecode tier alone under --jitless,
+// Error.stackTraceLimit (--stack-trace-limit) and the
 // gc extension (--expose-gc, --expose-gc-as), which the main realm gets once node.Enable has made
 // the globals node's snapshot holds; and the source of node's lib scripts, whose functions warp
 // writes in Go. A nil o gives no flags.
 func EngineOptions(o *Options) []js.Option {
 	opts := []js.Option{js.WithoutFeatures(featuresOff(o)), js.WithDeferredExtensions(), js.WithScriptSource(libsrc.Source)}
+	if o.EngineFlag("jitless") == true {
+		opts = append(opts, js.WithInterpreterOnly()) // no executable memory: the bytecode tier only
+	}
 	if n, ok := o.EngineFlag("stack-trace-limit").(int64); ok {
 		opts = append(opts, js.WithStackTraceLimit(int(n)))
 	}
