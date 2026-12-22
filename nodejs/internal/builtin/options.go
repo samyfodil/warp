@@ -361,7 +361,7 @@ func optionsBinding(r *js.Runtime) (js.Value, error) {
 				NoGlobalSearchPaths        bool `js:"noGlobalSearchPaths"`
 				NoBrowserGlobals           bool `js:"noBrowserGlobals"`
 				HasEmbedderPreload         bool `js:"hasEmbedderPreload"`
-			}{})
+			}{NoGlobalSearchPaths: OptionBool(r, "--no-global-search-paths")})
 		},
 		"getEnvOptionsInputType": func(js.FunctionCall) (js.Value, error) {
 			entries := make([][2]any, len(table.EnvInputType))

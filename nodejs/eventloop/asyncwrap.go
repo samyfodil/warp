@@ -214,6 +214,9 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	h.fields.SetUint32(kCheck, 1)
+	if builtin.OptionBool(r, "--no-force-async-hooks-checks") {
+		h.fields.SetUint32(kCheck, h.fields.Uint32(kCheck)-1) // the Environment's no_force_checks
+	}
 	h.idFields.SetFloat64(kDefaultTriggerAsyncId, -1)
 	h.idFields.SetFloat64(kAsyncIdCounter, 1)
 	h.ticks = loop.tickCtx // the ticks queued before now get their contexts at the next flush
