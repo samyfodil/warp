@@ -141,6 +141,10 @@ restore();
   print('  module after', globalThis.module === m);
   restore();
 }
+// Detection compiles the script without the CommonJS wrapper's parameters: declaring one of their
+// names is no conflict, and the code stays a script.
+t('evalScript wrapper name', () => ex.evalScript('[eval]', 'const __dirname = 1; report("  this", typeof this)', false, false));
+restore();
 
 // Modules: evalModuleEntryPoint, and evalScript of a script with module syntax.
 t('evalModuleEntryPoint print', () => ex.evalModuleEntryPoint('1', true));

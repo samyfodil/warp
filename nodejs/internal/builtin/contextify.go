@@ -51,15 +51,15 @@ func shouldRetryAsESM(r *js.Runtime, code string) bool {
 	return r.CheckSyntax(code, true) == nil
 }
 
-// containsModuleSyntax is node's ContainsModuleSyntax: code does not compile as CommonJS (a function
-// of the wrapper's parameters, or a plain script without cjsVars) and does compile as a module.
-func containsModuleSyntax(r *js.Runtime, code string, cjsVars bool) bool {
-	var err error
+// containsModuleSyntax is node's ContainsModuleSyntax: code, compiled from filename as the body of a
+// function (CompileFunctionForCJSLoader's, of the wrapper's parameters when cjsVars, of none
+// otherwise), does not compile, and does compile as a module.
+func containsModuleSyntax(r *js.Runtime, code, filename string, cjsVars bool) bool {
+	var params []string
 	if cjsVars {
-		_, err = r.CompileFunction(js.Value{}, code, js.ScriptOrigin{}, cjsParams, nil)
-	} else {
-		err = r.CheckSyntax(code, false)
+		params = cjsParams
 	}
+	_, err := r.CompileFunction(js.Value{}, code, js.ScriptOrigin{Name: filename}, params, nil)
 	return err != nil && shouldRetryAsESM(r, code)
 }
 
@@ -143,10 +143,14 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			}
 			return res, nil
 		},
-		// containsModuleSyntax(code, filename, resourceName, cjsVar).
+		// containsModuleSyntax(code, filename, resourceName, cjsVar): a string cjsVar ("no CJS
+		// variables") compiles code without the CommonJS wrapper's parameters.
 		"containsModuleSyntax": func(call js.FunctionCall) (js.Value, error) {
-			cjsVar := call.Argument(3).IsUndefined() || call.Argument(3).ToBoolean()
-			return r.ToValue(containsModuleSyntax(r, call.Argument(0).String(), cjsVar))
+			var filename string
+			if f := call.Argument(1); !f.IsUndefined() {
+				filename = f.String()
+			}
+			return r.ToValue(containsModuleSyntax(r, call.Argument(0).String(), filename, !call.Argument(3).IsString()))
 		},
 		// shouldRetryAsESM(message, code, resourceName).
 		"shouldRetryAsESM": func(call js.FunctionCall) (js.Value, error) {

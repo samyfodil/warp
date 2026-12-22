@@ -57,8 +57,10 @@ evalScript frames -> undefined
   inner [eval]
 evalScript origModule -> undefined
   module after true
+  this object
+evalScript wrapper name -> undefined
 evalModuleEntryPoint print threw Error ERR_EVAL_ESM_CANNOT_PRINT --print cannot be used with ESM input
-   Object.evalModuleEntryPoint (node:internal/process/execution:68:11) | <file>:146:42
+   Object.evalModuleEntryPoint (node:internal/process/execution:68:11) | <file>:150:42
 evalModuleEntryPoint -> true
 evalScript module syntax -> true
   esm <cwdURL>/[eval1] undefined
