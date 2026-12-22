@@ -176,6 +176,7 @@ type EventLoop struct {
 	exitCode    int
 	hasExitCode bool
 	exiting     bool
+	traceSync   bool // --trace-sync-io while the loop spins (Environment's trace_sync_io_)
 	fatal       error
 	aborted     atomic.Pointer[ExitError] // AbortFrom's, which Run returns
 
@@ -721,6 +722,7 @@ func (loop *EventLoop) Run(fn func(*js.Runtime)) error {
 		_, err := loop.popAsyncContext(1)
 		return err
 	}))
+	loop.traceSync = builtin.OptionBool(loop.vm, "--trace-sync-io")
 	loop.run(false)
 	loop.runDrained()
 	loop.spinExit()
@@ -1175,6 +1177,7 @@ func (loop *EventLoop) spinExit() {
 	if loop.stopping() {
 		return
 	}
+	loop.traceSync = false
 	loop.mark(milestoneLoopExit)
 	loop.unsettledMain()
 	loop.afterCallback(loop.emitExit(), true)

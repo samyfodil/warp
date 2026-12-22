@@ -797,6 +797,7 @@ func (a *api) diffieHellman(c js.FunctionCall) (js.Value, error) {
 	}
 	fips := defaultProperties(a.r).FIPS()
 	if callback.IsUndefined() {
+		a.b.syncJob()
 		a.b.q.clear() // the job runs on this thread, under ClearErrorOnReturn
 		secret, err := dhStateless(priv, peer, fips)
 		if err != nil {
@@ -945,6 +946,7 @@ func (a *api) generatePrimeSync(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	a.b.syncJob()
 	p, err := generatePrime(a.b.rnd, j.bits, j.safe, j.add, j.rem)
 	if err != nil {
 		e, err := a.b.errorValue(err)
@@ -1034,6 +1036,7 @@ func (a *api) checkPrimeSync(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	a.b.syncJob()
 	a.b.q.clear() // the job runs on this thread, under ClearErrorOnReturn
 	ok, err := bnCheckPrime(a.b.rnd, w, checks, false)
 	if err != nil {

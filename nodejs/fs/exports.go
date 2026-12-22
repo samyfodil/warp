@@ -578,31 +578,60 @@ func (a *api) exportTail(consts js.Value) error {
 // run runs binding op name on args: in place when done is nil, returning its result or throwing
 // its error; else asynchronously, done getting the result or the error on the loop.
 func (b *binding) run(name string, args []js.Value, done func(res any, err error) error) (any, error) {
+	if done == nil {
+		var trace func(error)
+		if loop := b.syncTracing(); loop != nil {
+			trace = func(error) { loop.PrintSyncTrace() }
+		}
+		res, fail, err := b.runRaw(name, args, trace)
+		if err == nil && fail != nil {
+			err = errors.Throw(jsError(b.r, fail))
+		}
+		return res, err
+	}
 	call := &callArgs{FunctionCall: js.FunctionCall{Arguments: args}}
-	work := ops[name].prep(b, call, done != nil)
+	work := ops[name].prep(b, call, true)
 	if call.err != nil {
 		return nil, call.err
-	}
-	if done == nil {
-		res, err := work()
-		if err != nil {
-			return nil, errors.Throw(jsError(b.r, err))
-		}
-		return res, nil
 	}
 	return nil, b.later(work, done)
 }
 
 // runRaw runs binding op name on args in place: its result, or the Go error it failed with (fail),
-// for the caller to throw where node's call that failed is; err is what the arguments threw.
-func (b *binding) runRaw(name string, args []js.Value) (res any, fail, err error) {
+// for the caller to throw where node's call that failed is; err is what the arguments threw. trace,
+// when --trace-sync-io traces, is called before each of node's calls the op makes, with a
+// syncCall error naming it.
+func (b *binding) runRaw(name string, args []js.Value, trace func(call error)) (res any, fail, err error) {
 	call := &callArgs{FunctionCall: js.FunctionCall{Arguments: args}}
 	work := ops[name].prep(b, call, false)
 	if call.err != nil {
 		return nil, nil, call.err
 	}
+	if trace != nil {
+		switch opCalls[name] {
+		case callsEach:
+			call.trace = trace
+		case callsOnce:
+			trace(syncCall(name))
+		}
+	}
 	res, fail = work()
 	return res, fail, nil
+}
+
+// printSyncTrace is node's PrintSyncTrace, for a synchronous call of the binding outside its ops.
+func (b *binding) printSyncTrace() {
+	if loop := b.syncTracing(); loop != nil {
+		loop.PrintSyncTrace()
+	}
+}
+
+// syncTracing is the loop while --trace-sync-io traces node's synchronous calls, else nil.
+func (b *binding) syncTracing() *eventloop.EventLoop {
+	if loop := eventloop.Get(b.r); loop != nil && loop.TracesSync() {
+		return loop
+	}
+	return nil
 }
 
 // later runs work off the loop and done with its outcome on the loop, in a callback scope as

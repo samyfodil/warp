@@ -708,6 +708,7 @@ func (w *webCrypto) getRandomValues(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, w.r.ThrowTypeError("Expected a TypedArray")
 	}
 	if len(b) > 0 {
+		w.b.syncJob()
 		w.b.q.clear() // randomFillSync's job runs on this thread, under ClearErrorOnReturn
 	}
 	fill := make([]byte, len(b))

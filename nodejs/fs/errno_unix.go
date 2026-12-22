@@ -72,3 +72,28 @@ const (
 
 // rmdirErr is the host's rmdir error, which libuv reports as it is on Unix.
 func rmdirErr(err error) error { return err }
+
+// permissionDeniedCode is the errno node's RmSync reports a permission denied with.
+const permissionDeniedCode = "EACCES"
+
+// rmErrc is the std::errc err compares equal to, the errno's own.
+func rmErrc(err error) errc {
+	code, _ := uvCode(err)
+	switch code {
+	case "EPERM":
+		return errcNotPermitted
+	case "ENOTEMPTY":
+		return errcNotEmpty
+	case "ENOTDIR":
+		return errcNotDirectory
+	case "EACCES":
+		return errcPermissionDenied
+	case "EBUSY":
+		return errcBusy
+	case "EMFILE":
+		return errcTooManyFiles
+	case "ENFILE":
+		return errcTooManyFilesInSystem
+	}
+	return errcOther
+}

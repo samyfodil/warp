@@ -456,6 +456,7 @@ func (a *api) dirHandleRead(h *nativeDir, c js.FunctionCall) (js.Value, error) {
 	}
 	req := c.Argument(2)
 	if !req.IsObject() {
+		a.b.printSyncTrace()
 		ents, err := read()
 		if err != nil {
 			return js.Value{}, errors.Throw(jsError(a.r, wrap(err, "readdir", "")))
@@ -480,6 +481,7 @@ func (a *api) dirHandleRead(h *nativeDir, c js.FunctionCall) (js.Value, error) {
 func (a *api) dirHandleClose(h *nativeDir, c js.FunctionCall) (js.Value, error) {
 	req := c.Argument(0)
 	if !req.IsObject() {
+		a.b.printSyncTrace()
 		if err := h.close(); err != nil {
 			return js.Value{}, errors.Throw(jsError(a.r, wrap(err, "closedir", "")))
 		}

@@ -49,6 +49,13 @@ type binding struct {
 	keys js.Value
 }
 
+// syncJob is what CryptoJob::Run does first for a job run on this thread: PrintSyncTrace.
+func (b *binding) syncJob() {
+	if loop := eventloop.Get(b.r); loop != nil {
+		loop.PrintSyncTrace()
+	}
+}
+
 // noEntropy is the entropy of a host that gives none: every read fails.
 type noEntropy struct{}
 
@@ -519,6 +526,7 @@ func (b *binding) install() error {
 		}
 		cb := a.Argument(3)
 		if !cb.IsFunction() && n > 0 {
+			b.syncJob()
 			b.q.clear() // the job runs on this thread, under ClearErrorOnReturn
 		}
 		if cb.IsFunction() && defaultProperties(vm).FIPS() {
@@ -551,6 +559,7 @@ func (b *binding) install() error {
 			})
 			return js.Value{}, err
 		}
+		b.syncJob()
 		b.q.clear() // ncrypto's pbkdf2, scrypt and hkdf run under ClearErrorOnReturn
 		p, err := work()
 		if err != nil {
@@ -981,6 +990,7 @@ func (b *binding) install() error {
 			})
 			return js.Value{}, err
 		}
+		b.syncJob()
 		sig, err := run()
 		if err != nil {
 			return js.Value{}, b.throw(signFailure(err))
@@ -1011,6 +1021,7 @@ func (b *binding) install() error {
 			})
 			return js.Value{}, err
 		}
+		b.syncJob()
 		res, err := run()
 		if err != nil {
 			return js.Value{}, b.throw(signFailure(err))

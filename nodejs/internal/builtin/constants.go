@@ -57,6 +57,9 @@ func Errnos() []namedInt {
 	return append(out, extraErrnos...)
 }
 
+// ErrnoValue is the platform's errno named name (os.constants.errno's).
+func ErrnoValue(name string) (int, bool) { return errnoValue(name) }
+
 // ErrnoName is the name node gives errno n (the first in its list), or "".
 func ErrnoName(n int) string {
 	for _, e := range Errnos() {
