@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"os"
+	"syscall"
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
@@ -15,7 +16,8 @@ import (
 // command's own first word. A child process started on execPath, as fork starts one, runs as node
 // through the node subcommand.
 func nodeInvocation(abs, exe string, args []string) js.Option {
-	return process.WithInvocation(process.Invocation{Argv0: os.Args[0], Argv: append([]string{os.Args[0], abs}, args...), ExecPath: exe, NodeArgs: []string{"node"}})
+	return process.WithInvocation(process.Invocation{Argv0: os.Args[0], Argv: append([]string{os.Args[0], abs}, args...), ExecPath: exe,
+		NodeArgs: []string{"node"}, CommandLine: os.Args})
 }
 
 // nodeEngine is the engine a program running as node gets, from a file or from an archive. Its call
@@ -55,11 +57,12 @@ func runNode(args []string, memMiB int, opts []js.Option) (int, error) {
 	opts = append(opts, nodeEngine(memMiB, host, cl.Options)...)
 	opts = append(opts, node.WithOptions(cl.Options), process.WithInvocation(process.Invocation{
 		Argv0: os.Args[0], Argv: append([]string{os.Args[0]}, cl.Rest...), ExecPath: exe, NodeArgs: []string{"node"},
-		ExecArgv: cl.Options.ExecArgv}))
+		ExecArgv: cl.Options.ExecArgv, CommandLine: os.Args}))
 	loop, err := eventloop.NewEventLoop(eventloop.WithEngineOptions(opts...))
 	if err != nil {
 		return exitUsage, err
 	}
+	raiseFileLimit()
 	defer forwardNodeSignals(loop)()
 	var rt *js.Runtime
 	defer func() {
@@ -78,9 +81,19 @@ func runNode(args []string, memMiB int, opts []js.Option) (int, error) {
 		}
 		loop.StartExecution()
 	})
+	nodeOutOfMemory(rt, runErr)
 	var ee *eventloop.ExitError
 	if runErr != nil && !errors.As(runErr, &ee) {
 		return exitUsage, runErr // an engine fault, not a JS throw
 	}
 	return loop.ExitCode(), nil
+}
+
+// nodeOutOfMemory ends the process as node's ends when err is the main thread's JS heap reaching its
+// limit: OOMErrorHandler, then abort.
+func nodeOutOfMemory(rt *js.Runtime, err error) {
+	if rt != nil && errors.Is(err, js.ErrOutOfMemory) {
+		process.OutOfMemory(rt)
+		dieBySignal(int(syscall.SIGABRT))
+	}
 }

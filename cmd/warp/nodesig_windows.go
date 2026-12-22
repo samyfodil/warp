@@ -7,6 +7,9 @@ import (
 	"github.com/samyfodil/warp/nodejs/eventloop"
 )
 
+// raiseFileLimit does nothing: node raises the open file limit on Unix only.
+func raiseFileLimit() {}
+
 // forwardNodeSignals hands Ctrl+C to a vm run breaking on SIGINT, or else to the program as SIGINT
 // when it listens for it; otherwise it ends the process.
 func forwardNodeSignals(loop *eventloop.EventLoop) func() {

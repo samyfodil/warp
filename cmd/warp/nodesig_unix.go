@@ -8,7 +8,33 @@ import (
 	"syscall"
 
 	"github.com/samyfodil/warp/nodejs/eventloop"
+	"golang.org/x/sys/unix"
 )
+
+// raiseFileLimit is node's PlatformInit raising the open file limit: the soft limit to the hard one,
+// or, with none, to the most the system takes up to 1<<20. Go's start leaves it one short of the hard
+// limit and gives a child the original back; set here, it is a child's too, as node's is.
+func raiseFileLimit() {
+	var lim syscall.Rlimit
+	if syscall.Getrlimit(syscall.RLIMIT_NOFILE, &lim) != nil || lim.Cur == lim.Max {
+		return
+	}
+	lo, hi := lim.Cur, uint64(1<<20)
+	if lim.Max != uint64(unix.RLIM_INFINITY) {
+		lo, hi = lim.Max, lim.Max
+	}
+	for {
+		lim.Cur = lo + (hi-lo)/2
+		if syscall.Setrlimit(syscall.RLIMIT_NOFILE, &lim) != nil {
+			hi = lim.Cur
+		} else {
+			lo = lim.Cur
+		}
+		if lo+1 >= hi {
+			return
+		}
+	}
+}
 
 // forwardNodeSignals is node's signal handling for the process: SIGPIPE is ignored, as node ignores
 // it; SIGINT ends a vm run breaking on it, when one is running; a signal the program listens for

@@ -687,14 +687,18 @@ func runArchive(path string, args []string, memMiB int, opts []js.Option) (int, 
 	if err != nil {
 		return exitUsage, err
 	}
+	raiseFileLimit()
 	defer forwardNodeSignals(loop)()
+	var rt *js.Runtime
 	runErr := loop.Run(func(vm *js.Runtime) {
+		rt = vm
 		if err := node.Enable(vm); err != nil {
 			loop.HandleError(err)
 			return
 		}
 		loop.RunMain(main)
 	})
+	nodeOutOfMemory(rt, runErr)
 	var ee *eventloop.ExitError
 	if runErr != nil && !errors.As(runErr, &ee) {
 		return exitUsage, fmt.Errorf("%s: %w", path, runErr)
