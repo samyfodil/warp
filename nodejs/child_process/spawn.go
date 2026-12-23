@@ -591,6 +591,9 @@ func spawnSyncBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	err = goutil.SetFunc(r, o, "spawn", func(call js.FunctionCall) (js.Value, error) {
+		if loop := eventloop.Get(r); loop != nil {
+			loop.PrintSyncTrace()
+		}
 		opts := call.Argument(0)
 		rd := &reader{}
 		so := readOptions(rd, r, opts)

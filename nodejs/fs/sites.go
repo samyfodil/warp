@@ -22,6 +22,7 @@ const (
 	mGlob
 	mWatchers
 	mRecWatch
+	mErrors
 )
 
 var fsScripts = [...]string{
@@ -41,6 +42,7 @@ var fsScripts = [...]string{
 	mGlob:       "node:internal/fs/glob",
 	mWatchers:   "node:internal/fs/watchers",
 	mRecWatch:   "node:internal/fs/recursive_watch",
+	mErrors:     "node:internal/errors",
 }
 
 // fsSite is where a call is: the function making it in script, installed as method when that is
@@ -261,34 +263,49 @@ var (
 	sGlobPattern  = constructSite(mGlob, "Glob", 294, 7)
 	sAssert       = site(mAssert, "assert", 11, 11)
 
-	sGlobSyncWalk = site(mGlob, "globSync", 312, 29)
-	sGlobYield    = site(mGlob, "glob", 543, 9)
+	sGlobSyncWalk       = site(mGlob, "globSync", 312, 29)
+	sGlobSyncResults    = site(mGlob, "globSync", 318, 12)
+	sGlobSyncResultStat = site(mGlob, "", 320, 51)
+	sGlobYield          = site(mGlob, "glob", 543, 9)
 
-	sAddSubpatternResolve     = site(mGlob, "#addSubpattern", 331, 22)
-	sAddSubpatternStat        = site(mGlob, "#addSubpattern", 337, 40)
-	sAddSubpatternExcludeStat = site(mGlob, "#addSubpattern", 345, 28)
-	sAddSubpatternExcludePath = site(mGlob, "#addSubpattern", 349, 31)
+	// Cache's statSync and readdirSync, getDirentSync's lstatSync
+	sGlobCacheStatSync    = site(mGlob, "statSync", 133, 17)
+	sGetDirentSync        = site(mGlob, "getDirentSync", 67, 16)
+	sGlobCacheReaddirSync = site(mGlob, "readdirSync", 156, 13)
 
-	sAddSubpatternsResolve = site(mGlob, "#addSubpatterns", 364, 22)
-	sAddSubpatternsDrive   = site(mGlob, "#addSubpatterns", 376, 26)
-	sAddSubpatternsRoot    = site(mGlob, "#addSubpatterns", 381, 26)
-	sAddSubpatternsUp      = site(mGlob, "#addSubpatterns", 386, 26)
-	sAddSubpatternsDot     = site(mGlob, "#addSubpatterns", 391, 26)
-	sAddSubpatternsExclude = site(mGlob, "#addSubpatterns", 448, 71)
-	sAddSubpatternsChild   = site(mGlob, "#addSubpatterns", 532, 28)
+	sAddSubpatternResolve      = site(mGlob, "#addSubpattern", 331, 22)
+	sAddSubpatternIsDir        = site(mGlob, "#addSubpattern", 337, 21)
+	sAddSubpatternStat         = site(mGlob, "#addSubpattern", 337, 40)
+	sAddSubpatternExcludeTypes = site(mGlob, "#addSubpattern", 343, 34)
+	sAddSubpatternExcludeStat  = site(mGlob, "#addSubpattern", 345, 28)
+	sAddSubpatternExcludePath  = site(mGlob, "#addSubpattern", 349, 31)
 
-	sIterateResolve   = site(mGlob, "#iterateSubpatterns", 555, 22)
-	sIterateStat      = site(mGlob, "#iterateSubpatterns", 556, 18)
-	sIterateDrive     = site(mGlob, "#iterateSubpatterns", 567, 26)
-	sIterateRoot      = site(mGlob, "#iterateSubpatterns", 572, 26)
-	sIterateUp        = site(mGlob, "#iterateSubpatterns", 577, 26)
-	sIterateDot       = site(mGlob, "#iterateSubpatterns", 582, 26)
-	sIterateStatLast  = site(mGlob, "#iterateSubpatterns", 589, 20)
-	sIterateStatFirst = site(mGlob, "#iterateSubpatterns", 619, 20)
-	sIterateReaddir   = site(mGlob, "#iterateSubpatterns", 627, 18)
-	sIterateLength    = site(mGlob, "#iterateSubpatterns", 630, 34)
-	sIterateExclude   = site(mGlob, "#iterateSubpatterns", 648, 71)
-	sIterateChild     = site(mGlob, "#iterateSubpatterns", 756, 28)
+	sAddSubpatternsResolve   = site(mGlob, "#addSubpatterns", 364, 22)
+	sAddSubpatternsStat      = site(mGlob, "#addSubpatterns", 365, 30)
+	sAddSubpatternsDrive     = site(mGlob, "#addSubpatterns", 376, 26)
+	sAddSubpatternsRoot      = site(mGlob, "#addSubpatterns", 381, 26)
+	sAddSubpatternsUp        = site(mGlob, "#addSubpatterns", 386, 26)
+	sAddSubpatternsDot       = site(mGlob, "#addSubpatterns", 391, 26)
+	sAddSubpatternsStatLast  = site(mGlob, "#addSubpatterns", 398, 32)
+	sAddSubpatternsStatFirst = site(mGlob, "#addSubpatterns", 419, 32)
+	sAddSubpatternsReaddir   = site(mGlob, "#addSubpatterns", 427, 30)
+	sAddSubpatternsExclude   = site(mGlob, "#addSubpatterns", 448, 71)
+	sAddSubpatternsChild     = site(mGlob, "#addSubpatterns", 532, 28)
+
+	sIterateResolve     = site(mGlob, "#iterateSubpatterns", 555, 22)
+	sIterateStat        = site(mGlob, "#iterateSubpatterns", 556, 18)
+	sIterateDrive       = site(mGlob, "#iterateSubpatterns", 567, 26)
+	sIterateRoot        = site(mGlob, "#iterateSubpatterns", 572, 26)
+	sIterateUp          = site(mGlob, "#iterateSubpatterns", 577, 26)
+	sIterateDot         = site(mGlob, "#iterateSubpatterns", 582, 26)
+	sIterateStatLast    = site(mGlob, "#iterateSubpatterns", 589, 20)
+	sIterateStatFirst   = site(mGlob, "#iterateSubpatterns", 619, 20)
+	sIterateReaddir     = site(mGlob, "#iterateSubpatterns", 627, 18)
+	sIterateLength      = site(mGlob, "#iterateSubpatterns", 630, 34)
+	sIterateExclude     = site(mGlob, "#iterateSubpatterns", 648, 71)
+	sIterateYieldStat   = site(mGlob, "#iterateSubpatterns", 707, 61)
+	sIterateYieldParent = site(mGlob, "#iterateSubpatterns", 715, 61)
+	sIterateChild       = site(mGlob, "#iterateSubpatterns", 756, 28)
 )
 
 // fs.cp, fs.cpSync and fs.promises.cp, with util.callbackify's frames around cp's cpFn.
@@ -649,13 +666,14 @@ var (
 
 // fs.js's helpers.
 var (
-	sMakeCallback      = site(mFS, "makeCallback", 187, 3)
-	sMakeStatsCallback = site(mFS, "makeStatsCallback", 196, 3)
-	sTryStatSync       = site(mFS, "tryStatSync", 393, 25)
-	sTryStatSyncClose  = site(mFS, "tryStatSync", 395, 8)
-	sTryCreateBuffer   = site(mFS, "tryCreateBuffer", 405, 13)
-	sTryReadSync       = site(mFS, "tryReadSync", 419, 20)
-	sTryReadSyncClose  = site(mFS, "tryReadSync", 422, 32)
+	sMakeCallback         = site(mFS, "makeCallback", 187, 3)
+	sMakeStatsCallback    = site(mFS, "makeStatsCallback", 196, 3)
+	sTryStatSync          = site(mFS, "tryStatSync", 393, 25)
+	sTryStatSyncClose     = site(mFS, "tryStatSync", 395, 8)
+	sTryCreateBuffer      = site(mFS, "tryCreateBuffer", 405, 13)
+	sTryCreateBufferClose = site(mFS, "tryCreateBuffer", 410, 32)
+	sTryReadSync          = site(mFS, "tryReadSync", 419, 20)
+	sTryReadSyncClose     = site(mFS, "tryReadSync", 422, 32)
 )
 
 // fs.js's callback functions.
@@ -971,6 +989,11 @@ var (
 	sRmSyncOptions = site(mFS, "rmSync", 1247, 16)
 	sRmSync        = site(mFS, "rmSync", 1248, 18)
 	sRmSyncPath    = site(mFS, "rmSync", 1248, 25)
+
+	// validateRmOptionsSync, hideStackFrames's wrappedFn of a function whose lstat a failure's
+	// stack leaves out.
+	sRmOptionsSyncHidden = site(mErrors, "wrappedFn", 537, 14)
+	sRmOptionsSyncLstat  = site(mUtils, "", 858, 8)
 
 	sFdatasyncSync = site(mFS, "fdatasyncSync", 1273, 11)
 	sFsyncSync     = site(mFS, "fsyncSync", 1296, 11)
@@ -1374,13 +1397,20 @@ var (
 	sTruncateOpened = site(mFS, "", 1051, 20)
 	sTruncateClosed = site(mFS, "", 1055, 9)
 
-	sRmOptionsFailed  = site(mUtils, "", 830, 14)
-	sRmOptionsIsDir   = site(mUtils, "", 846, 14)
-	sRmChecked        = site(mFS, "", 1227, 14)
-	sRimrafCB         = site(mRimraf, "CB", 51, 5)
-	sRimrafGone       = site(mRimraf, "", 62, 16)
-	sRimrafUnlinked   = site(mRimraf, "", 82, 14)
-	sRimrafRemovedDir = site(mRimraf, "", 115, 5)
+	sRmOptionsFailed     = site(mUtils, "", 830, 14)
+	sRmOptionsIsDir      = site(mUtils, "", 846, 14)
+	sRmChecked           = site(mFS, "", 1227, 14)
+	sRmdirChecked        = site(mFS, "", 1165, 18)
+	sRimrafCB            = site(mRimraf, "CB", 51, 5)
+	sRimrafGone          = site(mRimraf, "", 62, 16)
+	sRimrafUnlinkGone    = site(mRimraf, "", 74, 18)
+	sRimrafUnlinked      = site(mRimraf, "", 82, 14)
+	sRimrafWinChmod      = site(mRimraf, "", 91, 14)
+	sRimrafWinStat       = site(mRimraf, "", 95, 16)
+	sRimrafNotDir        = site(mRimraf, "", 112, 16)
+	sRimrafRemovedDir    = site(mRimraf, "", 115, 5)
+	sRimrafScandirFailed = site(mRimraf, "", 125, 14)
+	sRimrafChildFailed   = site(mRimraf, "", 145, 18)
 
 	sReaddirTreeErr  = methodSite(mFS, "", "oncomplete", 1399, 9)
 	sReaddirTree     = methodSite(mFS, "", "oncomplete", 1417, 9)

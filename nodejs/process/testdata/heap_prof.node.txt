@@ -1,0 +1,76 @@
+plain --heap-prof <TMP>/keep.js status 0 signal null
+  file r1/Heap.<date true>.<time>.<pid true>.0.001.heapprofile mode 600 ends "}"
+    keys head,samples node keys true sample keys true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 id 1
+    ids distinct true sizes true ordinals distinct true self sizes are the samples' true
+interval --heap-prof --heap-prof-interval=1024 --expose-gc <TMP>/keep.js status 0 signal null
+  file r2/Heap.<date true>.<time>.<pid true>.0.001.heapprofile mode 600 ends "}"
+    keys head,samples node keys true sample keys true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 id 1
+    ids distinct true sizes true ordinals distinct true self sizes are the samples' true
+    frame "" <TMP>/keep.js 0:0 id true
+    frame "outer" <TMP>/keep.js 4:14 id true
+    frame "mid" <TMP>/keep.js 3:12 id true
+    frame "leaf" <TMP>/keep.js 2:13 id true
+    many true
+exit --heap-prof <TMP>/keep.js exit status 3 signal null
+  file r3/Heap.<date true>.<time>.<pid true>.0.001.heapprofile mode 600 ends "}"
+    keys head,samples node keys true sample keys true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 id 1
+    ids distinct true sizes true ordinals distinct true self sizes are the samples' true
+throw --heap-prof <TMP>/keep.js throw status 1 signal null
+  | <TMP>/keep.js:12
+  | if (process.argv[2] === 'throw') throw new Error('boom');
+  |                                  ^
+  | Error: boom
+  | Node.js v23.11.1
+  file r4/Heap.<date true>.<time>.<pid true>.0.001.heapprofile mode 600 ends "}"
+    keys head,samples node keys true sample keys true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 id 1
+    ids distinct true sizes true ordinals distinct true self sizes are the samples' true
+worker --heap-prof <TMP>/keep.js worker status 0 signal null
+  file r5/Heap.<date true>.<time>.<pid true>.0.001.heapprofile mode 600 ends "}"
+    keys head,samples node keys true sample keys true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 id 1
+    ids distinct true sizes true ordinals distinct true self sizes are the samples' true
+  file r5/Heap.<date true>.<time>.<pid true>.1.002.heapprofile mode 600 ends "}"
+    keys head,samples node keys true sample keys true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 id 1
+    ids distinct true sizes true ordinals distinct true self sizes are the samples' true
+dir and name --heap-prof --heap-prof-dir=a/b --heap-prof-name=n.heapprofile <TMP>/keep.js status 0 signal null
+  file r6/a/b/n.heapprofile mode 600 ends "}"
+    keys head,samples node keys true sample keys true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 id 1
+    ids distinct true sizes true ordinals distinct true self sizes are the samples' true
+diagnostic dir --heap-prof --diagnostic-dir=diag <TMP>/keep.js status 0 signal null
+  file r7/diag/Heap.<date true>.<time>.<pid true>.0.001.heapprofile mode 600 ends "}"
+    keys head,samples node keys true sample keys true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 id 1
+    ids distinct true sizes true ordinals distinct true self sizes are the samples' true
+with cpu --cpu-prof --heap-prof <TMP>/keep.js status 0 signal null
+  file r8/CPU.<date true>.<time>.<pid true>.0.001.cpuprofile mode 600 ends "}"
+  file r8/Heap.<date true>.<time>.<pid true>.0.002.heapprofile mode 600 ends "}"
+    keys head,samples node keys true sample keys true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 id 1
+    ids distinct true sizes true ordinals distinct true self sizes are the samples' true
+eval --heap-prof -e globalThis.k = Array.from({ length: 1000 }, (_, i) => ({ i })) status 0 signal null
+  file r9/Heap.<date true>.<time>.<pid true>.0.001.heapprofile mode 600 ends "}"
+    keys head,samples node keys true sample keys true
+    root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 id 1
+    ids distinct true sizes true ordinals distinct true self sizes are the samples' true
+none <TMP>/keep.js status 0 signal null
+  no profile
+interval 0 --heap-prof --heap-prof-interval=0 <TMP>/keep.js status 0 signal null
+  | Failed to get 'result' from heap profile response:
+  | {"id":3,"error":{"code":-32000,"message":"V8 sampling heap profiler was not started."}}
+  no profile
+dir is a file --heap-prof --heap-prof-dir=<TMP>/afile <TMP>/keep.js status 0 signal null
+  | ENOTDIR: Failed to write file <TMP>/afile/Heap.<date>.<time>.<pid>.0.001.heapprofile
+  no profile
+dir under a file --heap-prof --heap-prof-dir=<TMP>/afile/sub <TMP>/keep.js status 0 signal null
+  | ENOTDIR: Failed to create heap profile directory <TMP>/afile/sub
+  no profile
+cpu dir under a file --cpu-prof --cpu-prof-dir=<TMP>/afile/sub <TMP>/keep.js status 0 signal null
+  | ENOTDIR: Failed to create CPU profile directory <TMP>/afile/sub
+  no profile
+signal status null SIGTERM files 0

@@ -212,6 +212,7 @@ func (s *stream) write(call js.FunctionCall, async bool) (js.Value, error) {
 	if !async {
 		s.ctx.setBuffers(in, ob[outOff:outOff+outLen])
 		s.ctx.setFlush(int(flush))
+		s.loop.PrintSyncTrace()
 		s.ctx.work()
 		ok, err := s.checkError()
 		if err != nil {

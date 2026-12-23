@@ -15,6 +15,7 @@ import (
 	_ "github.com/samyfodil/warp/nodejs/fs" // stdin on a file is an fs.ReadStream
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 	"github.com/samyfodil/warp/nodejs/require"
 	_ "github.com/samyfodil/warp/nodejs/stream"
 	_ "github.com/samyfodil/warp/nodejs/util"
@@ -87,11 +88,6 @@ func stderrOf(r *js.Runtime) io.Writer {
 func init() {
 	require.RegisterCoreModule(ModuleName, Require)
 	eventloop.Argv0 = func(r *js.Runtime) string { return InvocationOf(r).Argv0 }
-	builtin.ProcessTitle = func(r *js.Runtime) string {
-		if p, ok := r.Data(procKey{}).(*proc); ok && p.title != "" {
-			return p.title
-		}
-		return InvocationOf(r).Argv0
-	}
+	builtin.ProcessTitle = func(r *js.Runtime) string { return nodehost.Of(r).Title(InvocationOf(r).Argv0) }
 	builtin.ExecPath = func(r *js.Runtime) string { return InvocationOf(r).ExecPath }
 }

@@ -214,6 +214,7 @@ func fsBinding(r *js.Runtime) (js.Value, error) {
 			}
 		}
 		chunk := append([]byte(nil), data[off:off+n]...)
+		b.printSyncTrace()
 		written, werr := b.writeFD(int(fd), chunk, pos)
 		if werr != nil {
 			ctx := call.Argument(6)

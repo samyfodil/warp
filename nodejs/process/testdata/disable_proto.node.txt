@@ -1,0 +1,30 @@
+none status 0
+  | descriptor get,set,enumerable,configurable function false "get __proto__" 0
+  | read true
+  | write false 
+  | literal null
+  | vm object read
+  | worker object
+delete status 0
+  | descriptor undefined undefined undefined undefined undefined
+  | read false
+  | write true __proto__
+  | literal null
+  | vm undefined read
+  | worker undefined
+throw status 0
+  | descriptor get,set,enumerable,configurable function true "" 0
+  | read throws Error ERR_PROTO_ACCESS Accessing Object.prototype.__proto__ has been disallowed with --disable-proto=throw code true
+  | write throws ERR_PROTO_ACCESS
+  | literal null
+  | vm object ERR_PROTO_ACCESS true
+  | worker object
+from NODE_OPTIONS status 0
+  | descriptor undefined undefined undefined undefined undefined
+  | read false
+  | write true __proto__
+  | literal null
+  | vm undefined read
+  | worker undefined
+neither status 12
+  | <exec>: invalid mode passed to --disable-proto

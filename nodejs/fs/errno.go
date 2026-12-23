@@ -145,6 +145,10 @@ func jsError(r *js.Runtime, err error) (js.Value, error) {
 	if errors.As(err, &se) {
 		return se.toJS(r)
 	}
+	var re *rmSyncError
+	if errors.As(err, &re) {
+		return re.toJS(r)
+	}
 	var fe *fsError
 	if !errors.As(err, &fe) {
 		fe = &fsError{err: err}

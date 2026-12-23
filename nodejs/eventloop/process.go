@@ -72,6 +72,21 @@ func (loop *EventLoop) traceExit(code int) {
 		builtin.FormatStackTrace(loop.vm.CurrentStack(int(limit)), false) + "\n"))
 }
 
+// TracesSync is whether PrintSyncTrace prints now.
+func (loop *EventLoop) TracesSync() bool { return loop.traceSync }
+
+// PrintSyncTrace is node's Environment::PrintSyncTrace, which each of node's synchronous calls into
+// the system makes first: with --trace-sync-io, from the end of the main script until 'exit', a
+// warning and the stack running now, at most --stack-trace-limit frames of it.
+func (loop *EventLoop) PrintSyncTrace() {
+	if !loop.traceSync {
+		return
+	}
+	limit, _ := builtin.OptionValue(loop.vm, "--stack-trace-limit").(float64)
+	loop.stderr.Write(builtin.CStdio("(node:" + strconv.Itoa(nodehost.Of(loop.vm).Host.Proc.Getpid()) +
+		") WARNING: Detected use of sync API\n" + builtin.FormatStackTrace(loop.vm.CurrentStack(int(limit)), false) + "\n"))
+}
+
 // TracePromise is node's Environment::TracePromises, the promise hook --trace-promises installs: as
 // a promise is made, or resolved, a line naming it by the number it was made with, and the promise
 // it derives from, then the stack running now. A promise made before the hook was installed is not

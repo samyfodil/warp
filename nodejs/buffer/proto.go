@@ -1122,10 +1122,13 @@ func (s *state) fillImpl(buf, value, offsetV, endV, encV, this js.Value, outer b
 			return js.Value{}, s.thrown(errors.UnknownEncoding(r, encV), this, sFillUnknown, outer)
 		}
 		str = value.String()
-		if units := wtf8.Decode(str); len(units) == 0 {
+		it := wtf8.NewUnits(str, 0)
+		first, nonEmpty := it.Next()
+		_, more := it.Next()
+		if !nonEmpty {
 			isNumber, num = true, 0
-		} else if len(units) == 1 && e == encUTF8 && units[0] < 128 || len(units) == 1 && e == encLatin1 {
-			isNumber, num = true, float64(units[0])
+		} else if !more && (e == encUTF8 && first < 128 || e == encLatin1) {
+			isNumber, num = true, float64(first)
 		}
 	case value.IsNumber():
 		isNumber = true

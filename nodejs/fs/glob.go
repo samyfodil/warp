@@ -210,9 +210,10 @@ type glob struct {
 	item     globItem
 	pi       int
 	itemOpen bool
-	// what a step wants a stat or readdir of, or yields
-	want string
-	out  js.Value
+	// what a step wants a stat or readdir of, or yields, and #addSubpatterns's call of it
+	want   string
+	wantAt fsite
+	out    js.Value
 }
 
 // globKinds is the agen kind of fs.promises.glob's generator and its generators' prototype, and,
@@ -563,8 +564,8 @@ func (g *glob) statEntry(p string, st statVals) *globEntry {
 	return &globEntry{name: g.p.Basename(p), parent: g.p.Dirname(p), st: st, stats: true}
 }
 
-// statSync is Cache's statSync: lstatSync(p, { throwIfNoEntry: false })'s Dirent.
-func (g *glob) statSync(p string) (*globEntry, error) {
+// statSync is Cache's statSync, called at at: lstatSync(p, { throwIfNoEntry: false })'s Dirent.
+func (g *glob) statSync(at fsite, p string) (*globEntry, error) {
 	if s, ok := g.stats[p]; ok && s.e != nil && !s.promise {
 		return s.e, nil
 	}
@@ -572,14 +573,27 @@ func (g *glob) statSync(p string) (*globEntry, error) {
 		_, err := g.a.validatedPath(g.a.val(p), "path")
 		return nil, err
 	}
-	fields, serr := g.a.b.statPath(p, true)
-	res, err := statResult(fields, serr, "lstat", p, false)
-	if err != nil {
-		return nil, errors.Throw(jsError(g.a.r, err))
-	}
+	a := g.a
+	a.at(at)
 	var e *globEntry
-	if st, ok := res.(statVals); ok {
-		e = g.statEntry(p, st)
+	err := a.in(sGlobCacheStatSync, js.Value{}, func() error {
+		return a.in(sGetDirentSync, js.Value{}, func() error {
+			return a.in(sLstatSync, a.exports, func() error {
+				a.b.printSyncTrace()
+				fields, serr := a.b.statPath(p, true)
+				res, err := statResult(fields, serr, "lstat", p, false)
+				if err != nil {
+					return errors.Throw(jsError(a.r, err))
+				}
+				if st, ok := res.(statVals); ok {
+					e = g.statEntry(p, st)
+				}
+				return nil
+			})
+		})
+	})
+	if err != nil {
+		return nil, err
 	}
 	g.stats[p] = statSlot{e: e}
 	return e, nil
@@ -602,8 +616,16 @@ func (g *glob) readdirSync(p string) []*globEntry {
 	if ents, ok := g.dirs[p]; ok {
 		return ents
 	}
+	if a := g.a; a.b.syncTracing() != nil {
+		a.in(sGlobCacheReaddirSync, js.Value{}, func() error {
+			return a.in(sReaddirSync, a.exports, func() error {
+				a.b.printSyncTrace()
+				return nil
+			})
+		})
+	}
 	ents := []*globEntry{}
-	if res, err := g.a.b.readdir(p, true, false); err == nil {
+	if res, err := g.a.b.readdir(p, true, false, nil); err == nil {
 		ents = g.direntsOf(res)
 	}
 	g.dirs[p] = ents
@@ -689,7 +711,7 @@ func (g *glob) addSubpatternIn(this js.Value, p string, pt *globPattern) error {
 	if err != nil {
 		return err
 	}
-	st, err := g.statSync(full)
+	st, err := g.statSync(sAddSubpatternIsDir, full)
 	if err != nil {
 		return err
 	}
@@ -707,7 +729,7 @@ func (g *glob) addSubpatternIn(this js.Value, p string, pt *globPattern) error {
 		g.a.at(sAddSubpatternExcludePath)
 		if g.withTypes {
 			// node stats p as it is, relative to the process's cwd, not the glob's
-			e, err := g.statSync(p)
+			e, err := g.statSync(sAddSubpatternExcludeTypes, p)
 			if err != nil {
 				return err
 			}
@@ -807,7 +829,7 @@ func (g *glob) step(f *globFrame, this js.Value) (int, error) {
 			if err != nil {
 				return 0, err
 			}
-			f.fullpath, g.want, f.pc = full, full, pcStatted
+			f.fullpath, g.want, g.wantAt, f.pc = full, full, sAddSubpatternsStat, pcStatted
 			return globStat, nil
 
 		case pcStatted:
@@ -839,7 +861,7 @@ func (g *glob) step(f *globFrame, this js.Value) (int, error) {
 				}
 			}
 			if last, ok := pt.literal(-1); f.isLast && ok {
-				f.lit, g.want, f.pc = last, g.p.Join(f.fullpath, last), pcLastStatted
+				f.lit, g.want, g.wantAt, f.pc = last, g.p.Join(f.fullpath, last), sAddSubpatternsStatLast, pcLastStatted
 				return globStat, nil
 			}
 			f.pc = pcHead
@@ -869,11 +891,11 @@ func (g *glob) step(f *globFrame, this js.Value) (int, error) {
 			}
 			if len(pt.indexes) == 1 {
 				if first, ok := pt.literal(pt.indexes[0]); ok {
-					f.lit, g.want, f.pc = first, g.p.Join(f.fullpath, first), pcFirstStatted
+					f.lit, g.want, g.wantAt, f.pc = first, g.p.Join(f.fullpath, first), sAddSubpatternsStatFirst, pcFirstStatted
 					return globStat, nil
 				}
 			}
-			g.want, f.pc = f.fullpath, pcRead
+			g.want, g.wantAt, f.pc = f.fullpath, sAddSubpatternsReaddir, pcRead
 			return globReaddir, nil
 
 		case pcFirstStatted:
@@ -991,7 +1013,7 @@ func (g *glob) step(f *globFrame, this js.Value) (int, error) {
 			if !g.seenAt(f.path, pt, next) {
 				g.cacheAdd(f.path, pt.child([]int{next}, nil))
 				full := f.fullpath
-				if y, err := g.result(f.path, func() (*globEntry, error) { return g.statSync(full) }); err != nil || y {
+				if y, err := g.result(f.path, func() (*globEntry, error) { return g.statSync(sIterateYieldStat, full) }); err != nil || y {
 					return globYield, err
 				}
 			}
@@ -1002,7 +1024,7 @@ func (g *glob) step(f *globFrame, this js.Value) (int, error) {
 			if !g.seenAt(f.path, pt, next) || !g.seenAt(f.parent, pt, next) {
 				g.cacheAdd(f.parent, pt.child([]int{next}, nil))
 				parent := g.p.Join(g.root, f.parent)
-				if y, err := g.result(f.parent, func() (*globEntry, error) { return g.statSync(parent) }); err != nil || y {
+				if y, err := g.result(f.parent, func() (*globEntry, error) { return g.statSync(sIterateYieldParent, parent) }); err != nil || y {
 					return globYield, err
 				}
 			}
@@ -1097,10 +1119,11 @@ func (g *glob) addSubpatterns(this js.Value, f *globFrame) error {
 			case globDone:
 				return nil
 			case globStat:
-				if f.got, err = g.statSync(g.want); err != nil {
+				if f.got, err = g.statSync(g.wantAt, g.want); err != nil {
 					return err
 				}
 			case globReaddir:
+				g.a.at(g.wantAt)
 				f.ents = g.readdirSync(g.want)
 			}
 		}
@@ -1129,7 +1152,8 @@ func (g *glob) globSyncIn(this js.Value) (js.Value, error) {
 		if !g.p.IsAbsolute(p) {
 			p = g.p.Join(g.root, p)
 		}
-		e, err := g.statSync(p)
+		g.a.at(sGlobSyncResults)
+		e, err := inV(g.a, sGlobSyncResultStat, js.Value{}, func() (*globEntry, error) { return g.statSync(sGlobSyncResultStat, p) })
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -1326,7 +1350,7 @@ func (g *glob) awaitReaddir(gen js.Value, f *globFrame, p string) error {
 		return g.a.fh.m.Await(gen, js.Value{}, globPhAwait)
 	}
 	b := g.a.b
-	return g.awaitOp(gen, func() (any, error) { return b.readdir(p, true, false) }, func(res any, werr error) {
+	return g.awaitOp(gen, func() (any, error) { return b.readdir(p, true, false, nil) }, func(res any, werr error) {
 		var ents []*globEntry
 		if werr == nil {
 			ents = g.direntsOf(res)

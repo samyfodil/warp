@@ -1,0 +1,591 @@
+readFileBuffer status 0 stdout "" traces 4
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at openSync (node:fs:563:18)
+  |     at readFileSync (node:fs:447:35)
+  |     at readFileBuffer (<tmp>/child.js:16:28)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at tryStatSync (node:fs:393:25)
+  |     at readFileSync (node:fs:449:17)
+  |     at readFileBuffer (<tmp>/child.js:16:28)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at readSync (node:fs:742:18)
+  |     at tryReadSync (node:fs:419:20)
+  |     at readFileSync (node:fs:465:19)
+  |     at readFileBuffer (<tmp>/child.js:16:28)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at closeSync (node:fs:520:11)
+  |     at readFileSync (node:fs:482:8)
+  |     at readFileBuffer (<tmp>/child.js:16:28)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+readFileUtf8 status 0 stdout "" traces 0
+readFileEmpty status 0 stdout "" traces 4
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at openSync (node:fs:563:18)
+  |     at readFileSync (node:fs:447:35)
+  |     at readFileEmpty (<tmp>/child.js:18:27)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at tryStatSync (node:fs:393:25)
+  |     at readFileSync (node:fs:449:17)
+  |     at readFileEmpty (<tmp>/child.js:18:27)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at readSync (node:fs:742:18)
+  |     at tryReadSync (node:fs:419:20)
+  |     at readFileSync (node:fs:473:19)
+  |     at readFileEmpty (<tmp>/child.js:18:27)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at closeSync (node:fs:520:11)
+  |     at readFileSync (node:fs:482:8)
+  |     at readFileEmpty (<tmp>/child.js:18:27)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+readFileFd status 0 stdout "" traces 4
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at openSync (node:fs:563:18)
+  |     at readFileFd (<tmp>/child.js:19:37)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at tryStatSync (node:fs:393:25)
+  |     at readFileSync (node:fs:449:17)
+  |     at readFileFd (<tmp>/child.js:19:53)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at readSync (node:fs:742:18)
+  |     at tryReadSync (node:fs:419:20)
+  |     at readFileSync (node:fs:465:19)
+  |     at readFileFd (<tmp>/child.js:19:53)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at closeSync (node:fs:520:11)
+  |     at readFileFd (<tmp>/child.js:19:74)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+readFileMissing status 0 stdout "ENOENT\n" traces 1
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at openSync (node:fs:563:18)
+  |     at readFileSync (node:fs:447:35)
+  |     at readFileMissing (<tmp>/child.js:20:37)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+writeFileString status 0 stdout "" traces 3
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at writeFileSync (node:fs:2427:20)
+  |     at writeFileString (<tmp>/child.js:21:29)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at writeFileSync (node:fs:2427:20)
+  |     at writeFileString (<tmp>/child.js:21:29)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at writeFileSync (node:fs:2427:20)
+  |     at writeFileString (<tmp>/child.js:21:29)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+writeFileEmpty status 0 stdout "" traces 2
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at writeFileSync (node:fs:2427:20)
+  |     at writeFileEmpty (<tmp>/child.js:22:28)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at writeFileSync (node:fs:2427:20)
+  |     at writeFileEmpty (<tmp>/child.js:22:28)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+writeFileBuffer status 0 stdout "" traces 3
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at openSync (node:fs:563:18)
+  |     at writeFileSync (node:fs:2441:35)
+  |     at writeFileBuffer (<tmp>/child.js:23:29)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at writeSync (node:fs:914:22)
+  |     at writeFileSync (node:fs:2447:26)
+  |     at writeFileBuffer (<tmp>/child.js:23:29)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at closeSync (node:fs:520:11)
+  |     at writeFileSync (node:fs:2456:23)
+  |     at writeFileBuffer (<tmp>/child.js:23:29)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+writeFileFlush status 0 stdout "" traces 4
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at openSync (node:fs:563:18)
+  |     at writeFileSync (node:fs:2441:35)
+  |     at writeFileFlush (<tmp>/child.js:24:28)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at writeSync (node:fs:914:22)
+  |     at writeFileSync (node:fs:2447:26)
+  |     at writeFileFlush (<tmp>/child.js:24:28)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at fsyncSync (node:fs:1296:11)
+  |     at writeFileSync (node:fs:2453:10)
+  |     at writeFileFlush (<tmp>/child.js:24:28)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at closeSync (node:fs:520:11)
+  |     at writeFileSync (node:fs:2456:23)
+  |     at writeFileFlush (<tmp>/child.js:24:28)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+appendFile status 0 stdout "" traces 3
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at writeFileSync (node:fs:2427:20)
+  |     at appendFileSync (node:fs:2509:6)
+  |     at appendFile (<tmp>/child.js:25:24)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at writeFileSync (node:fs:2427:20)
+  |     at appendFileSync (node:fs:2509:6)
+  |     at appendFile (<tmp>/child.js:25:24)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at writeFileSync (node:fs:2427:20)
+  |     at appendFileSync (node:fs:2509:6)
+  |     at appendFile (<tmp>/child.js:25:24)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+writeSync status 0 stdout "" traces 4
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at openSync (node:fs:563:18)
+  |     at writeSync (<tmp>/child.js:26:36)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at writeSync (node:fs:914:22)
+  |     at writeSync (<tmp>/child.js:26:59)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at writeSync (node:fs:922:22)
+  |     at writeSync (<tmp>/child.js:26:95)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at closeSync (node:fs:520:11)
+  |     at writeSync (<tmp>/child.js:26:118)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+stat status 0 stdout "" traces 3
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at statSync (node:fs:1737:25)
+  |     at stat (<tmp>/child.js:27:20)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at lstatSync (node:fs:1713:25)
+  |     at stat (<tmp>/child.js:27:36)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at accessSync (node:fs:245:11)
+  |     at stat (<tmp>/child.js:27:53)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+mkdir status 0 stdout "" traces 2
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at mkdirSync (node:fs:1361:26)
+  |     at mkdir (<tmp>/child.js:28:21)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at mkdirSync (node:fs:1361:26)
+  |     at mkdir (<tmp>/child.js:28:54)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+truncate status 0 stdout "" traces 3
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at openSync (node:fs:563:18)
+  |     at truncateSync (node:fs:1078:17)
+  |     at truncate (<tmp>/child.js:29:22)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at ftruncateSync (node:fs:1115:11)
+  |     at truncateSync (node:fs:1080:8)
+  |     at truncate (<tmp>/child.js:29:22)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at closeSync (node:fs:520:11)
+  |     at truncateSync (node:fs:1082:8)
+  |     at truncate (<tmp>/child.js:29:22)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+readdir status 0 stdout "" traces 2
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at readdirSync (node:fs:1581:26)
+  |     at readdir (<tmp>/child.js:30:23)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at readdirSync (node:fs:1581:26)
+  |     at readdir (<tmp>/child.js:30:42)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+readdirRecursive status 0 stdout "" traces 2
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at read (node:fs:1486:35)
+  |     at readdirSyncRecursive (node:fs:1504:5)
+  |     at readdirSync (node:fs:1578:12)
+  |     at readdirRecursive (<tmp>/child.js:31:30)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at read (node:fs:1486:35)
+  |     at readdirSyncRecursive (node:fs:1504:5)
+  |     at readdirSync (node:fs:1578:12)
+  |     at readdirRecursive (<tmp>/child.js:31:30)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+rmFile status 0 stdout "" traces 1
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at lstatSync (node:fs:1713:25)
+  |     at node:internal/fs/utils:858:8
+  |     at wrappedFn (node:internal/errors:537:14)
+  |     at rmSync (node:fs:1247:16)
+  |     at rmFile (<tmp>/child.js:32:20)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+rmTree status 0 stdout "" traces 1
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at lstatSync (node:fs:1713:25)
+  |     at node:internal/fs/utils:858:8
+  |     at wrappedFn (node:internal/errors:537:14)
+  |     at rmSync (node:fs:1247:16)
+  |     at rmTree (<tmp>/child.js:33:20)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+rmTreeForce status 0 stdout "" traces 0
+rmdir status 0 stdout "" traces 2
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at mkdirSync (node:fs:1361:26)
+  |     at rmdir (<tmp>/child.js:35:21)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at rmdirSync (node:fs:1202:11)
+  |     at rmdir (<tmp>/child.js:35:54)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+rmdirRecursive status 0 stdout "" traces 1
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at lstatSync (node:fs:1713:25)
+  |     at node:internal/fs/utils:858:8
+  |     at wrappedFn (node:internal/errors:537:14)
+  |     at rmdirSync (node:fs:1194:15)
+  |     at rmdirRecursive (<tmp>/child.js:36:28)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) [DEP0147] DeprecationWarning: In future versions of Node.js, fs.rmdir(path, { recursive: true }) will be removed. Use fs.rm(path, { recursive: true }) instead
+  | (Use `node --trace-deprecation ...` to show where the warning was created)
+dir status 0 stdout "" traces 3
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at readSync (node:internal/fs/dir:200:33)
+  |     at dir (<tmp>/child.js:37:77)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at readSync (node:internal/fs/dir:200:33)
+  |     at dir (<tmp>/child.js:37:77)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at closeSync (node:internal/fs/dir:258:18)
+  |     at dir (<tmp>/child.js:37:94)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+cp status 0 stdout "" traces 4
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at lstatSync (node:fs:1713:25)
+  |     at getStats (node:internal/fs/cp/cp-sync:64:19)
+  |     at cpSyncFn (node:internal/fs/cp/cp-sync:58:10)
+  |     at cpSync (node:fs:3129:3)
+  |     at cp (<tmp>/child.js:38:16)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at lstatSync (node:fs:1713:25)
+  |     at getStats (node:internal/fs/cp/cp-sync:65:20)
+  |     at cpSyncFn (node:internal/fs/cp/cp-sync:58:10)
+  |     at cpSync (node:fs:3129:3)
+  |     at cp (<tmp>/child.js:38:16)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at copyFileSync (node:fs:3087:11)
+  |     at copyFile (node:internal/fs/cp/cp-sync:104:3)
+  |     at onFile (node:internal/fs/cp/cp-sync:83:25)
+  |     at getStats (node:internal/fs/cp/cp-sync:72:12)
+  |     at cpSyncFn (node:internal/fs/cp/cp-sync:58:10)
+  |     at cpSync (node:fs:3129:3)
+  |     at cp (<tmp>/child.js:38:16)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at chmodSync (node:fs:2064:11)
+  |     at setDestMode (node:internal/fs/cp/cp-sync:126:10)
+  |     at copyFile (node:internal/fs/cp/cp-sync:106:10)
+  |     at onFile (node:internal/fs/cp/cp-sync:83:25)
+  |     at getStats (node:internal/fs/cp/cp-sync:72:12)
+  |     at cpSyncFn (node:internal/fs/cp/cp-sync:58:10)
+  |     at cpSync (node:fs:3129:3)
+  |     at cp (<tmp>/child.js:38:16)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+globLiteral status 0 stdout "" traces 3
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at lstatSync (node:fs:1713:25)
+  |     at getDirentSync (node:internal/fs/glob:67:16)
+  |     at statSync (node:internal/fs/glob:133:17)
+  |     at #addSubpatterns (node:internal/fs/glob:365:30)
+  |     at globSync (node:internal/fs/glob:312:29)
+  |     at globSync (node:fs:3212:37)
+  |     at globLiteral (<tmp>/child.js:39:25)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at lstatSync (node:fs:1713:25)
+  |     at getDirentSync (node:internal/fs/glob:67:16)
+  |     at statSync (node:internal/fs/glob:133:17)
+  |     at #addSubpatterns (node:internal/fs/glob:419:32)
+  |     at globSync (node:internal/fs/glob:312:29)
+  |     at globSync (node:fs:3212:37)
+  |     at globLiteral (<tmp>/child.js:39:25)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at lstatSync (node:fs:1713:25)
+  |     at getDirentSync (node:internal/fs/glob:67:16)
+  |     at statSync (node:internal/fs/glob:133:17)
+  |     at #addSubpatterns (node:internal/fs/glob:398:32)
+  |     at globSync (node:internal/fs/glob:312:29)
+  |     at globSync (node:fs:3212:37)
+  |     at globLiteral (<tmp>/child.js:39:25)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) ExperimentalWarning: globSync is an experimental feature and might change at any time
+  | (Use `node --trace-warnings ...` to show where the warning was created)
+globStar status 0 stdout "" traces 2
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at lstatSync (node:fs:1713:25)
+  |     at getDirentSync (node:internal/fs/glob:67:16)
+  |     at statSync (node:internal/fs/glob:133:17)
+  |     at #addSubpatterns (node:internal/fs/glob:365:30)
+  |     at globSync (node:internal/fs/glob:312:29)
+  |     at globSync (node:fs:3212:37)
+  |     at globStar (<tmp>/child.js:40:22)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at readdirSync (node:fs:1581:26)
+  |     at readdirSync (node:internal/fs/glob:156:13)
+  |     at #addSubpatterns (node:internal/fs/glob:427:30)
+  |     at globSync (node:internal/fs/glob:312:29)
+  |     at globSync (node:fs:3212:37)
+  |     at globStar (<tmp>/child.js:40:22)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) ExperimentalWarning: globSync is an experimental feature and might change at any time
+  | (Use `node --trace-warnings ...` to show where the warning was created)
+globstar status 0 stdout "" traces 3
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at lstatSync (node:fs:1713:25)
+  |     at getDirentSync (node:internal/fs/glob:67:16)
+  |     at statSync (node:internal/fs/glob:133:17)
+  |     at #addSubpatterns (node:internal/fs/glob:365:30)
+  |     at globSync (node:internal/fs/glob:312:29)
+  |     at globSync (node:fs:3212:37)
+  |     at globstar (<tmp>/child.js:41:22)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at readdirSync (node:fs:1581:26)
+  |     at readdirSync (node:internal/fs/glob:156:13)
+  |     at #addSubpatterns (node:internal/fs/glob:427:30)
+  |     at globSync (node:internal/fs/glob:312:29)
+  |     at globSync (node:fs:3212:37)
+  |     at globstar (<tmp>/child.js:41:22)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at readdirSync (node:fs:1581:26)
+  |     at readdirSync (node:internal/fs/glob:156:13)
+  |     at #addSubpatterns (node:internal/fs/glob:427:30)
+  |     at globSync (node:internal/fs/glob:312:29)
+  |     at globSync (node:fs:3212:37)
+  |     at globstar (<tmp>/child.js:41:22)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) ExperimentalWarning: globSync is an experimental feature and might change at any time
+  | (Use `node --trace-warnings ...` to show where the warning was created)
+globTypes status 0 stdout "" traces 4
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at lstatSync (node:fs:1713:25)
+  |     at getDirentSync (node:internal/fs/glob:67:16)
+  |     at statSync (node:internal/fs/glob:133:17)
+  |     at #addSubpatterns (node:internal/fs/glob:365:30)
+  |     at globSync (node:internal/fs/glob:312:29)
+  |     at globSync (node:fs:3212:37)
+  |     at globTypes (<tmp>/child.js:42:23)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at lstatSync (node:fs:1713:25)
+  |     at getDirentSync (node:internal/fs/glob:67:16)
+  |     at statSync (node:internal/fs/glob:133:17)
+  |     at #addSubpatterns (node:internal/fs/glob:419:32)
+  |     at globSync (node:internal/fs/glob:312:29)
+  |     at globSync (node:fs:3212:37)
+  |     at globTypes (<tmp>/child.js:42:23)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at lstatSync (node:fs:1713:25)
+  |     at getDirentSync (node:internal/fs/glob:67:16)
+  |     at statSync (node:internal/fs/glob:133:17)
+  |     at #addSubpattern (node:internal/fs/glob:343:34)
+  |     at #addSubpatterns (node:internal/fs/glob:532:28)
+  |     at globSync (node:internal/fs/glob:312:29)
+  |     at globSync (node:fs:3212:37)
+  |     at globTypes (<tmp>/child.js:42:23)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at readdirSync (node:fs:1581:26)
+  |     at readdirSync (node:internal/fs/glob:156:13)
+  |     at #addSubpatterns (node:internal/fs/glob:427:30)
+  |     at globSync (node:internal/fs/glob:312:29)
+  |     at globSync (node:fs:3212:37)
+  |     at globTypes (<tmp>/child.js:42:23)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+  | (node:<pid>) ExperimentalWarning: globSync is an experimental feature and might change at any time
+  | (Use `node --trace-warnings ...` to show where the warning was created)
+realpath status 0 stdout "" traces 5 past TMP
+realpathNative status 0 stdout "" traces 1
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at node:fs:2850:18
+  |     at realpathNative (<tmp>/child.js:44:41)
+  |     at later (<tmp>/child.js:53:25)
+  |     at processImmediate (node:internal/timers:505:21)
+require status 0 stdout "" traces 2
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at realpathSync (node:fs:2788:29)
+  |     at toRealPath (node:internal/modules/helpers:61:13)
+  |     at node:internal/modules/cjs/loader:769:24
+  |     at node:internal/modules/cjs/loader:1391:27
+  |     at defaultResolveImpl (node:internal/modules/cjs/loader:1061:19)
+  |     at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1066:22)
+  |     at node:internal/modules/cjs/loader:1215:37
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at node:internal/modules/cjs/loader:1491:12
+  | (node:<pid>) WARNING: Detected use of sync API
+  |     at realpathSync (node:fs:2788:29)
+  |     at toRealPath (node:internal/modules/helpers:61:13)
+  |     at node:internal/modules/cjs/loader:769:24
+  |     at node:internal/modules/cjs/loader:1391:27
+  |     at defaultResolveImpl (node:internal/modules/cjs/loader:1061:19)
+  |     at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1066:22)
+  |     at node:internal/modules/cjs/loader:1215:37
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at node:internal/modules/cjs/loader:1491:12
+zlib status 0 stdout "" traces 2
+  |     at zlib (<tmp>/child.js:46:58)
+  |     at later (<tmp>/child.js:53:25)
+  |     at zlib (<tmp>/child.js:46:31)
+  |     at later (<tmp>/child.js:53:25)
+random status 0 stdout "" traces 3
+  |     at random (<tmp>/child.js:47:50)
+  |     at later (<tmp>/child.js:53:25)
+  |     at random (<tmp>/child.js:47:86)
+  |     at later (<tmp>/child.js:53:25)
+  |     at random (<tmp>/child.js:47:120)
+  |     at later (<tmp>/child.js:53:25)
+kdf status 0 stdout "" traces 3
+  |     at kdf (<tmp>/child.js:48:47)
+  |     at later (<tmp>/child.js:53:25)
+  |     at kdf (<tmp>/child.js:48:87)
+  |     at later (<tmp>/child.js:53:25)
+  |     at kdf (<tmp>/child.js:48:114)
+  |     at later (<tmp>/child.js:53:25)
+hash status 0 stdout "" traces 0
+spawn status 0 stdout "" traces 1
+  |     at spawn (<tmp>/child.js:50:41)
+  |     at later (<tmp>/child.js:53:25)
+rmSync EACCES, Permission denied: <tmp>/locked '<tmp>/locked' | EACCES | 13 | rm | <tmp>/locked | errno,code,path,syscall | at Object.rmSync (node:fs:1248:18)
+rmSync maxRetries EACCES, Permission denied: <tmp>/locked '<tmp>/locked' | EACCES | 13 | rm | <tmp>/locked | errno,code,path,syscall | at Object.rmSync (node:fs:1248:18)
+rmdirSync recursive EACCES, Permission denied: <tmp>/locked '<tmp>/locked' | EACCES | 13 | rm | <tmp>/locked | errno,code,path,syscall | at Object.rmdirSync (node:fs:1196:22)
+rmdirSync recursive file ENOTDIR: not a directory, rmdir '<tmp>/file' | ENOTDIR | -20 | rmdir | <tmp>/file | errno,code,syscall,path | at Object.rmdirSync (node:fs:1202:11)
+rmdirSync recursive locked file EACCES: permission denied, rmdir '<tmp>/locked/sub/f' | EACCES | -13 | rmdir | <tmp>/locked/sub/f | errno,code,syscall,path | at Object.rmdirSync (node:fs:1202:11)
+rm EACCES: permission denied, unlink '<tmp>/locked/sub/f' | EACCES | -13 | unlink | <tmp>/locked/sub/f | errno,code,syscall,path | 
+  | at CB (node:internal/fs/rimraf:51:5)
+  | at node:internal/fs/rimraf:145:18
+  | at CB (node:internal/fs/rimraf:51:5)
+  | at node:internal/fs/rimraf:145:18
+  | at CB (node:internal/fs/rimraf:51:5)
+  | at node:internal/fs/rimraf:82:14
+  | at FSReqCallback.oncomplete (node:fs:189:23)
+rmdir recursive EACCES: permission denied, unlink '<tmp>/locked/sub/f' | EACCES | -13 | unlink | <tmp>/locked/sub/f | errno,code,syscall,path | 
+  | at node:fs:189:23
+  | at CB (node:internal/fs/rimraf:51:5)
+  | at node:internal/fs/rimraf:145:18
+  | at CB (node:internal/fs/rimraf:51:5)
+  | at node:internal/fs/rimraf:145:18
+  | at CB (node:internal/fs/rimraf:51:5)
+  | at node:internal/fs/rimraf:82:14
+  | at FSReqCallback.oncomplete (node:fs:189:23)
+rmdir recursive file ENOTDIR: not a directory, rmdir '<tmp>/file' | ENOTDIR | -20 | rmdir | <tmp>/file | errno,code,syscall,path | 
+  | at FSReqCallback.oncomplete (node:fs:189:23)
+rmdir recursive missing ENOENT: no such file or directory, lstat '<tmp>/none' | ENOENT | -2 | lstat | <tmp>/none | errno,code,syscall,path | 
+  | at node:fs:189:23
+  | at node:fs:1165:18
+  | at node:internal/fs/utils:830:14
+  | at FSReqCallback.oncomplete (node:fs:199:21)
+rm missing forced removed
+  | at CB (node:internal/fs/rimraf:51:5)
+  | at node:internal/fs/rimraf:62:16
+  | at FSReqCallback.oncomplete (node:fs:199:21)
+promises.rm EACCES: permission denied, unlink '<tmp>/locked/sub/f' | EACCES | -13 | unlink | <tmp>/locked/sub/f | errno,code,syscall,path | 
+unlocked removed
+rm tree removed
+  | at CB (node:internal/fs/rimraf:51:5)
+  | at FSReqCallback.oncomplete (node:fs:189:23)
+rm file removed
+  | at CB (node:internal/fs/rimraf:51:5)
+  | at node:internal/fs/rimraf:82:14
+  | at FSReqCallback.oncomplete (node:fs:189:23)
+rm empty dir removed
+  | at CB (node:internal/fs/rimraf:51:5)
+  | at node:internal/fs/rimraf:115:5
+  | at FSReqCallback.oncomplete (node:fs:189:23)
+cleaned false

@@ -1059,6 +1059,7 @@ func (a *api) later(fn func() error) error {
 // randomSync fills p as randomFillSync does: a RandomBytesJob run on this thread, under
 // ClearErrorOnReturn.
 func (a *api) randomSync(p []byte) error {
+	a.b.syncJob()
 	a.b.q.clear()
 	_, err := io.ReadFull(a.b.rnd, p)
 	return err
@@ -1082,6 +1083,7 @@ func (a *api) randomBytes(c js.FunctionCall) (js.Value, error) {
 	switch {
 	case cb.IsUndefined():
 		if n > 0 {
+			a.b.syncJob()
 			a.b.q.clear()
 		}
 		_, err := io.ReadFull(a.b.rnd, buffer.Bytes(a.r, buf))

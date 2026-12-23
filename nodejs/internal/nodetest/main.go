@@ -39,7 +39,7 @@ func Main(m *testing.M) {
 func runNode(args []string) int {
 	host := hostos.Real()
 	cl := node.ParseCommandLine(args, host)
-	if code, done := node.Early(cl, args, "node", host, os.Stdout, os.Stderr); done {
+	if code, done := node.Early(cl, args, os.Args[0], host, os.Stdout, os.Stderr); done {
 		return code
 	}
 	for _, e := range cl.Env {

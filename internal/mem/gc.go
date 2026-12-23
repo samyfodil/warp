@@ -383,7 +383,7 @@ func (m *Memory) freeRun(start, end uintptr) (listed bool) {
 		}
 	}
 	if !m.noShrink && !m.sw.on && end == m.heapNext() {
-		m.setHeapNext(start)
+		m.moveHeapNext(start)
 		if m.reduceMemory {
 			m.releasePages(start, end)
 		}

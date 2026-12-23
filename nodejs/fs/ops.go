@@ -177,7 +177,48 @@ func direntType(m iofs.FileMode) int {
 // checks once the operation has its arguments.
 type callArgs struct {
 	js.FunctionCall
-	err error
+	err   error
+	trace func(call error) // runRaw's, for an op of callsEach
+}
+
+// sys is node's PrintSyncTrace as it makes its call syscall, for an op making several of node's
+// calls; c is nil for one that is not the binding's call.
+func (c *callArgs) sys(syscall string) {
+	if c.tracing() {
+		c.trace(syncCall(syscall))
+	}
+}
+
+// tracing is whether c's calls are traced.
+func (c *callArgs) tracing() bool { return c != nil && c.trace != nil }
+
+// How many of node's synchronous calls of the binding (SyncCall's, which --trace-sync-io traces) an
+// op makes: one, the default; none; or each it makes, as it makes it (callArgs.sys).
+const (
+	callsOnce = iota
+	callsNone
+	callsEach
+)
+
+var opCalls = map[string]int{
+	"exists": callsNone, "readFile": callsEach, "writeFile": callsEach, "readdir": callsEach, "rm": callsEach,
+	"rmdir": callsEach, "realpath": callsEach,
+}
+
+// errSyncCall is what a syncCall failed with.
+var errSyncCall = errors.New("synchronous call")
+
+// syncCall is node's call syscall, a trace is made for, as the failure of that call would name it
+// for the frames it is made in.
+func syncCall(syscall string) error { return wrap(errSyncCall, syscall, "") }
+
+// isSyncCall is whether err is a syncCall, or a sized read's.
+func isSyncCall(err error) bool {
+	if s, ok := err.(sizedReadError); ok {
+		err = s.error
+	}
+	e, ok := err.(*fsError)
+	return ok && e.err == errSyncCall
 }
 
 func (c *callArgs) fail(err error) {
@@ -442,7 +483,7 @@ func (c *realpathCache) call(name string, args ...js.Value) (js.Value, error) {
 // path resolved again from its root through the link. A failure is that call's, of that prefix.
 // With a cache (realpathSync's), a prefix it maps to itself is real and a link it maps is resolved
 // without a call; the walk adds each prefix it finds real, each link it reads, and p's real path.
-func (b *binding) realpathWalk(p string, cache *realpathCache) (realpathEnd, error) {
+func (b *binding) realpathWalk(p string, cache *realpathCache, call *callArgs) (realpathEnd, error) {
 	win := runtime.GOOS == "windows"
 	type linkID struct{ dev, ino int64 }
 	seen := map[linkID]string{}
@@ -453,6 +494,9 @@ func (b *binding) realpathWalk(p string, cache *realpathCache) (realpathEnd, err
 	current := splitRoot(p)
 	base, pos := current, len(current)
 	if win {
+		if call.tracing() {
+			call.trace(rootMissing{syncCall("lstat"), true})
+		}
 		if _, err := b.statPath(base, true); err != nil {
 			return end, rootMissing{wrap(err, "lstat", base), true}
 		}
@@ -497,6 +541,7 @@ func (b *binding) realpathWalk(p string, cache *realpathCache) (realpathEnd, err
 			}
 		}
 		if resolved == "" {
+			call.sys("lstat")
 			st, err := b.statPath(base, true)
 			if err != nil {
 				return end, wrap(err, "lstat", base)
@@ -514,11 +559,13 @@ func (b *binding) realpathWalk(p string, cache *realpathCache) (realpathEnd, err
 			id := linkID{st[0], st[7]}
 			target, ok := seen[id]
 			if win || !ok {
+				call.sys("stat")
 				lst, err := b.statPath(base, false)
 				if err != nil {
 					return end, wrap(err, "stat", base)
 				}
 				mode = lst[1]
+				call.sys("readlink")
 				if target, err = b.readlinkPath(base); err != nil {
 					return end, wrap(err, "readlink", base)
 				}
@@ -540,6 +587,9 @@ func (b *binding) realpathWalk(p string, cache *realpathCache) (realpathEnd, err
 		base, pos = current, len(current)
 		end.root = 0
 		if win && !known[base] {
+			if call.tracing() {
+				call.trace(rootMissing{syncCall("lstat"), false})
+			}
 			if _, err := b.statPath(base, true); err != nil {
 				return end, rootMissing{wrap(err, "lstat", base), false}
 			}
@@ -732,12 +782,15 @@ func (b *binding) readDir(path string) ([]os.DirEntry, error) {
 	return ents, err
 }
 
-func (b *binding) readdir(path string, withTypes, recursive bool) (any, error) {
+// readdir lists path, recursive as node's readdirSyncRecursive, which reads each directory with a
+// call of the binding (traced for call).
+func (b *binding) readdir(path string, withTypes, recursive bool, call *callArgs) (any, error) {
 	var names []string
 	var typed dirents
 	queue := []string{path}
 	for i := 0; i < len(queue); i++ {
 		dir := queue[i]
+		call.sys("scandir")
 		entries, err := b.readDir(dir)
 		if err != nil {
 			if i > 0 {
@@ -901,9 +954,13 @@ var ops = map[string]op{
 	// fstat its other readers start with, so a bad fd fails its read.
 	"readFile": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
 		target, flags, utf8 := call.pathOrFd(0), hostFlags(int(call.num(1))), call.boolean(2)
+		if utf8 {
+			call = nil // readFileUtf8, none of whose calls is traced
+		}
 		return func() (any, error) {
 			var f hostos.File
 			if target.isFd {
+				call.sys("fstat")
 				d, err := b.st.Get(target.fd)
 				if err != nil {
 					if utf8 {
@@ -913,13 +970,30 @@ var ops = map[string]op{
 				}
 				f = d.File
 			} else {
+				call.sys("open")
 				var err error
 				if f, err = b.openFile(target.path, flags, 0o666); err != nil {
 					return nil, wrap(err, "open", target.path)
 				}
-				defer f.Close()
+				call.sys("fstat")
 			}
-			data, inSize, err := readAllFile(f, !utf8)
+			data, inSize, err := readAllFile(f, !utf8, call)
+			if !target.isFd {
+				// node closes it where it failed: tryCreateBuffer, tryReadSync, or readFileSync
+				var ce *codedError
+				switch {
+				case !call.tracing():
+				case errors.As(err, &ce):
+					call.sys("closeBuffer")
+				case inSize:
+					call.trace(sizedReadError{syncCall("closeRead")})
+				case err != nil:
+					call.sys("closeRead")
+				default:
+					call.sys("close")
+				}
+				f.Close()
+			}
 			var ce *codedError
 			switch {
 			case errors.As(err, &ce):
@@ -936,27 +1010,38 @@ var ops = map[string]op{
 		target, content := call.pathOrFd(0), call.data(b, 1, async)
 		flags, mode, flush := hostFlags(int(call.num(2))), fileMode(call.num(3)), call.boolean(4)
 		return func() (any, error) {
+			// writeFileSync writes while there is data left; writeFile writes it once, even empty
+			write := async || len(content) > 0
 			if target.isFd {
-				// writeFileSync writes while there is data left; writeFile writes it once, even empty
-				if async || len(content) > 0 {
+				if write {
+					call.sys("write")
 					if err := b.writeAllFD(target.fd, content); err != nil {
 						return nil, wrap(err, "write", "")
 					}
 				}
 				if flush {
+					call.sys("fsync")
 					return nil, wrap(b.fsyncFD(target.fd), "fsync", "")
 				}
 				return nil, nil
 			}
+			call.sys("open")
 			f, err := b.openFile(target.path, flags, mode)
 			if err != nil {
 				return nil, wrap(err, "open", target.path)
 			}
-			defer f.Close()
-			if _, err := f.Write(content); err != nil {
-				return nil, wrap(err, "write", "")
+			defer func() {
+				call.sys("close")
+				f.Close()
+			}()
+			if write {
+				call.sys("write")
+				if _, err := f.Write(content); err != nil {
+					return nil, wrap(err, "write", "")
+				}
 			}
 			if flush {
+				call.sys("fsync")
 				return nil, wrap(f.Sync(), "fsync", "")
 			}
 			return nil, nil
@@ -991,7 +1076,7 @@ var ops = map[string]op{
 			if recursive && promises {
 				return b.readdirStack(path, withTypes)
 			}
-			return b.readdir(path, withTypes, recursive)
+			return b.readdir(path, withTypes, recursive, call)
 		}
 	}},
 	"mkdir": {3, func(b *binding, call *callArgs, async bool) func() (any, error) {
@@ -1013,44 +1098,46 @@ var ops = map[string]op{
 			return b.st.NamespacedPath(first), nil
 		}
 	}},
-	// rm(path, recursive, force) is Node's rmSync: a missing path is an lstat ENOENT (ignored with
-	// force), a directory needs recursive (else ERR_FS_EISDIR), anything else is removed. Its result
-	// is what it removed (rmGone...).
-	"rm": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+	// rm(path, recursive, force, maxRetries, retryDelay) is Node's rmSync, and async its rm: a
+	// missing path is an lstat ENOENT (ignored with force), a directory needs recursive (else
+	// ERR_FS_EISDIR), anything else is removed, by RmSync (sync) or rimraf (async, its result
+	// rimraf's end).
+	"rm": {5, func(b *binding, call *callArgs, async bool) func() (any, error) {
 		path, recursive, force := call.str(0), call.boolean(1), call.boolean(2)
+		retry := rmRetries{max: int(call.num(3)), delay: int(call.num(4))}
 		return func() (any, error) {
+			if !force || !recursive {
+				call.sys("lstat") // validateRmOptionsSync's; the removal is no SyncCall
+			}
 			p, err := b.st.Abs(path)
 			if err != nil {
 				return nil, wrap(err, "lstat", path)
 			}
 			fi, err := b.lstat(p)
-			if err != nil {
-				if force && errors.Is(err, iofs.ErrNotExist) {
-					return rmGone, nil
-				}
+			switch {
+			case err != nil && (!force || !errors.Is(err, iofs.ErrNotExist)):
 				return nil, wrap(err, "lstat", path)
+			case err == nil && fi.IsDir() && !recursive:
+				return nil, &systemError{code: "ERR_FS_EISDIR", ctx: []prop{{"code", "EISDIR"},
+					{"message", "is a directory"}, {"path", path}, {"syscall", "rm"}, {"errno", eisdir}}}
+			case async:
+				return b.rimraf(path, retry)
+			case err != nil:
+				return nil, nil
 			}
-			if fi.IsDir() {
-				if !recursive {
-					return nil, &systemError{code: "ERR_FS_EISDIR", ctx: []prop{{"code", "EISDIR"},
-						{"message", "is a directory"}, {"path", path}, {"syscall", "rm"}, {"errno", eisdir}}}
-				}
-				// rimraf's order: rmdir, and the children only when that fails
-				if b.st.Host.FS.Remove(p) == nil {
-					return rmEmptyDir, nil
-				}
-				return rmTree, wrap(b.st.Host.RemoveAll(p), "rm", path)
-			}
-			return rmFile, wrap(b.st.Host.FS.Remove(p), "rm", path)
+			return nil, retry.removeSync(path, func() error { return b.st.Host.RemoveAll(p) })
 		}
 	}},
-	// rmdir(path, recursive): recursive rmdirLstat removes a directory's tree once lstat finds a
-	// directory (node's validateRmOptions), rmdirStat once stat does (fs.promises.rmdir); what is
-	// not a directory, and every path for rmdirPlain, is rmdir(2)'s.
-	"rmdir": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+	// rmdir(path, recursive, maxRetries, retryDelay): recursive rmdirLstat removes a directory's tree
+	// once lstat finds a directory (node's validateRmOptions), rmdirStat once stat does
+	// (fs.promises.rmdir), as rm does (an async removal's result rimraf's end); what is not a
+	// directory, and every path for rmdirPlain, is rmdir(2)'s.
+	"rmdir": {4, func(b *binding, call *callArgs, async bool) func() (any, error) {
 		path, recursive := call.str(0), int(call.num(1))
+		retry := rmRetries{max: int(call.num(2)), delay: int(call.num(3))}
 		return func() (any, error) {
 			if recursive != rmdirPlain {
+				call.sys("lstat")
 				p, err := b.st.Abs(path)
 				var fi iofs.FileInfo
 				if err == nil {
@@ -1067,9 +1154,13 @@ var ops = map[string]op{
 					return nil, wrap(err, "lstat", path)
 				}
 				if fi.IsDir() {
-					return nil, wrap(b.st.Host.RemoveAll(p), "rmdir", path)
+					if async {
+						return b.rimraf(path, retry)
+					}
+					return nil, retry.removeSync(path, func() error { return b.st.Host.RemoveAll(p) })
 				}
 			}
+			call.sys("rmdir")
 			return nil, wrap(rmdirErr(b.rmdir(path)), "rmdir", path)
 		}
 	}},
@@ -1106,8 +1197,9 @@ var ops = map[string]op{
 				if err != nil {
 					return nil, wrap(err, "lstat", path)
 				}
-				return b.realpathWalk(abs, cache)
+				return b.realpathWalk(abs, cache, call)
 			}
+			call.sys("realpath")
 			if err == nil {
 				abs, err = b.st.Host.Realpath(abs)
 			}

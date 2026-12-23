@@ -192,6 +192,12 @@ type Killer interface {
 	Kill(pid, sig int) error
 }
 
+// Titler is a host that gives the process the title its program set, as the system names a
+// process (uv_set_process_title); without it the title is the program's alone.
+type Titler interface {
+	SetProcessTitle(title string)
+}
+
 // Spawner is a host that starts programs and waits for its children (os.posix_spawn,
 // _posixsubprocess.fork_exec, os.waitpid); without it those fail with ENOSYS. There is no fork: a
 // child is always a program.
@@ -682,6 +688,8 @@ func (realProc) Getwd() (string, error)    { return getwd() }
 func (realProc) Hostname() (string, error) { return os.Hostname() }
 func (realProc) Umask(mask int) int        { return umask(mask) }
 func (realProc) Uname() [5]string          { return uname() }
+
+func (realProc) SetProcessTitle(title string) { setProcessTitle(title) }
 
 func (realProc) ReadEntropy(p []byte) error {
 	_, err := rand.Read(p)

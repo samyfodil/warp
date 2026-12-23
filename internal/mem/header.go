@@ -584,10 +584,13 @@ func (m *Memory) inlineLimit() uintptr {
 	return uintptr(*m.hdrU64(HdrHeapLimit))
 }
 
-// setHeapLimit publishes the inline-alloc ceiling (HdrHeapLimit = len(mem)). Clamped just under
-// 2^32 so the lowered tiers' f64 capacity compare (built from U32ToF) can never observe a wrapped
-// value — a clamped limit only sends borderline allocations to the service, never the reverse.
+// setHeapLimit publishes the inline-alloc ceiling (HdrHeapLimit = len(mem)), below an allocation
+// observer's next step (limBase keeps the ceiling without it). Clamped just under 2^32 so the
+// lowered tiers' f64 capacity compare (built from U32ToF) can never observe a wrapped value — a
+// clamped limit only sends borderline allocations to the service, never the reverse.
 func (m *Memory) setHeapLimit(n uintptr) {
+	m.limBase = n
+	n = m.obsCap(n)
 	const maxInline = 1<<32 - 8
 	if n > maxInline {
 		n = maxInline

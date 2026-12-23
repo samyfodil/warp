@@ -102,6 +102,11 @@ func get(r *js.Runtime) (_ *state, err error) {
 	if _, err := codeGenOf(r); err != nil {
 		return nil, err
 	}
+	if g, err := r.GlobalObject(); err != nil {
+		return nil, err
+	} else if err := disableProto(r, g); err != nil {
+		return nil, err
+	}
 	defer func() {
 		if err != nil {
 			r.SetData(stateKey{}, nil) // a half-built state must not answer the next call

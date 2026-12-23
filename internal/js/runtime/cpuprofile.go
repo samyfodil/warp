@@ -245,45 +245,15 @@ func (vm *VM) profSample(top *traceFrame, topRef mem.Ref, host bool) {
 	p.frames = frames
 	node := 0
 	for i := len(frames) - 1; i >= 0; i-- {
-		f := frames[i]
-		if f.fn&hostFrameBit != 0 {
-			name := vm.frameInfo(f)
-			node = p.node(node, profKey{fn: f.fn, host: name.FunctionName}, ProfileNode{FunctionName: name.FunctionName, ScriptName: name.ScriptName})
+		k, run, ok := vm.profKeyOf(node, frames[i])
+		if !ok {
 			continue
 		}
-		if int(f.fn) >= len(vm.fnMid) {
+		if j, ok := p.children[k]; ok {
+			node = j
 			continue
 		}
-		fn, k := f.fn, profKey{parent: node, fn: f.fn}
-		var run *bytecode.InlineRun
-		if f.flags&frameInlined != 0 {
-			r, ok := vm.inlinedRun(f)
-			if !ok {
-				continue
-			}
-			m := vm.modules[vm.fnMid[f.fn]]
-			if r.Proto > 0 {
-				fn = m.fnBase + r.Proto - 1
-				k.fn = fn
-			} else {
-				k.fn, k.pos, run = m.fnBase, r.StartPos, r
-			}
-		} else if !vm.frameVisible(f.fn, f.ip) {
-			continue
-		}
-		if i, ok := p.children[k]; ok {
-			node = i
-			continue
-		}
-		var n ProfileNode
-		if run != nil {
-			m := vm.modules[vm.fnMid[f.fn]]
-			n = ProfileNode{FunctionName: run.Callee, ScriptName: m.scriptName(), ScriptID: m.scriptID}
-			n.Line, n.Column = m.lineCol(max(int(run.StartPos)-1, 0))
-		} else {
-			n = vm.profFrame(fn)
-		}
-		node = p.node(node, k, n)
+		node = p.node(node, k, vm.profNodeOf(frames[i], k, run))
 	}
 	if host && vm.profHost.IsObjectLike() {
 		name := vm.functionName(vm.profHost.Ref())
@@ -327,6 +297,52 @@ func (vm *VM) profHostHere() bool {
 }
 
 func (vm *VM) jsDepth() int { return len(vm.stackSegs) + vm.loweredDepth }
+
+// profKeyOf is the key under parent of the node of frame f in a profile: a host function's by its
+// name, a JS function's by its flat id, a spliced function compiled nowhere else by its start in its
+// module, with its run; ok is false for a frame a profile does not show.
+func (vm *VM) profKeyOf(parent int, f traceFrame) (k profKey, run *bytecode.InlineRun, ok bool) {
+	if f.fn&hostFrameBit != 0 {
+		return profKey{parent: parent, fn: f.fn, host: vm.frameFunctionName(f)}, nil, true
+	}
+	if int(f.fn) >= len(vm.fnMid) {
+		return profKey{}, nil, false
+	}
+	k = profKey{parent: parent, fn: f.fn}
+	if f.flags&frameInlined == 0 {
+		return k, nil, vm.frameVisible(f.fn, f.ip)
+	}
+	r, ok := vm.inlinedRun(f)
+	if !ok {
+		return profKey{}, nil, false
+	}
+	m := vm.modules[vm.fnMid[f.fn]]
+	if r.Proto > 0 {
+		k.fn = m.fnBase + r.Proto - 1
+		return k, nil, true
+	}
+	k.fn, k.pos = m.fnBase, r.StartPos
+	return k, r, true
+}
+
+// profNodeOf is the node of frame f, which profKeyOf keyed k: a host function's of its unit's
+// script if it has one (a builtin's has none), at no line V8 would know.
+func (vm *VM) profNodeOf(f traceFrame, k profKey, run *bytecode.InlineRun) ProfileNode {
+	switch {
+	case f.fn&hostFrameBit != 0:
+		n := ProfileNode{FunctionName: k.host}
+		if m, _ := vm.frameProto(f); m.scriptName() != "" {
+			n.ScriptName, n.ScriptID = m.scriptName(), m.scriptID
+		}
+		return n
+	case run != nil:
+		m := vm.modules[vm.fnMid[f.fn]]
+		n := ProfileNode{FunctionName: run.Callee, ScriptName: m.scriptName(), ScriptID: m.scriptID}
+		n.Line, n.Column = m.lineCol(max(int(run.StartPos)-1, 0))
+		return n
+	}
+	return vm.profFrame(k.fn)
+}
 
 // profFrame is the node of JS function fn, as V8's CodeEntry names it: its debug name ("" for an
 // anonymous function), its script's name and id, and where V8 starts it.

@@ -25,6 +25,10 @@ type warnings struct {
 	sites      *warningSites
 	helperSeen bool
 	disabled   map[string]bool
+	file       string // --redirect-warnings', once fileRead
+	fileRead   bool
+	fd         js.Value // the file's descriptor, once fdOpen
+	fdOpen     bool
 }
 
 type warningsKey struct{}
@@ -521,7 +525,91 @@ func (w *warnings) onWarning(call js.FunctionCall) (js.Value, error) {
 		msg.WriteString("\n(Use `" + argv0 + " " + flag + " ...` to show where the warning was created)")
 		w.helperSeen = true
 	}
+	if !w.fileRead {
+		w.file, w.fileRead = builtin.OptionString(r, "--redirect-warnings"), true
+	}
+	if w.file != "" {
+		return js.Value{}, w.writeToFile(msg.String())
+	}
 	return js.Value{}, w.writeOut(msg.String())
+}
+
+// writeToFile is node's writeToFile, of --redirect-warnings' file: opened for appending at the
+// first warning (one it cannot open is written out instead, and the next tries again) and closed at
+// the process's exit, each message appended by fs.appendFile, and written out when that fails.
+func (w *warnings) writeToFile(message string) error {
+	r := w.r
+	fs, err := require.Require(r, "fs")
+	if err != nil {
+		return err
+	}
+	if !w.fdOpen {
+		file, err := r.ToValue(w.file)
+		if err != nil {
+			return err
+		}
+		flags, err := r.ToValue("a")
+		if err != nil {
+			return err
+		}
+		fd, err := w.call(fs, "openSync", file, flags)
+		if _, thrown := goutil.Thrown(err); thrown {
+			return w.writeOut(message)
+		} else if err != nil {
+			return err
+		}
+		w.fd, w.fdOpen = fd, true
+		if err := w.closeAtExit(fd); err != nil {
+			return err
+		}
+	}
+	line, err := r.ToValue(message + "\n")
+	if err != nil {
+		return err
+	}
+	done, err := goutil.Function(r, "", 1, func(c js.FunctionCall) (js.Value, error) {
+		if c.Argument(0).ToBoolean() {
+			return js.Value{}, w.writeOut(message)
+		}
+		return js.Value{}, nil
+	})
+	if err != nil {
+		return err
+	}
+	_, err = w.call(fs, "appendFile", w.fd, line, done)
+	return err
+}
+
+// closeAtExit closes fd at the process's exit, whatever closing it throws.
+func (w *warnings) closeAtExit(fd js.Value) error {
+	closeFile, err := goutil.Function(w.r, "", 0, func(js.FunctionCall) (js.Value, error) {
+		fs, err := require.Require(w.r, "fs")
+		if err == nil {
+			_, err = w.call(fs, "closeSync", fd)
+		}
+		if _, thrown := goutil.Thrown(err); thrown {
+			return js.Value{}, nil
+		}
+		return js.Value{}, err
+	})
+	if err != nil {
+		return err
+	}
+	exit, err := w.r.ToValue("exit")
+	if err != nil {
+		return err
+	}
+	_, err = w.call(w.process, "on", exit, closeFile)
+	return err
+}
+
+// call is o[name](...args).
+func (w *warnings) call(o js.Value, name string, args ...js.Value) (js.Value, error) {
+	fn, err := o.Get(name)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return w.r.Call(fn, o, args...)
 }
 
 // warningString is `${warning.toString()}`, or Error.prototype.toString for a warning without one.

@@ -197,6 +197,8 @@ function runPrimary() {
     print('one worker', served.join(' '));
     const full = await start();
     full.send({ do: 'listen', max: 0 });
+    // The worker's report, then the primary's 'listening', which w1's connections must not pass.
+    await until('listening', full);
     await until('listening', full);
     served.length = 0;
     for (let i = 0; i < 3; i++) {

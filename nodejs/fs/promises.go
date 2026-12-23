@@ -154,11 +154,11 @@ func (a *api) pRm(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 		a.at(sPRmOptions)
-		rec, force, err := a.rmdirOptions(c.Argument(1), true)
+		o, err := a.rmdirOptions(c.Argument(1), true)
 		if err != nil {
 			return js.Value{}, err
 		}
-		return a.promised("rm", awaited{}, a.none, p, rec, force)
+		return a.promised("rm", awaited{}, a.none, p, o.recursive, o.force, o.maxRetries, o.retryDelay)
 	})
 }
 
@@ -169,7 +169,7 @@ func (a *api) pRmdir(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		mode, err := a.rmdirMode(c.Argument(1), rmdirStat, false, &pRmdirAt)
+		mode, o, err := a.rmdirMode(c.Argument(1), rmdirStat, false, &pRmdirAt)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -184,7 +184,7 @@ func (a *api) pRmdir(c js.FunctionCall) (js.Value, error) {
 				return chain[2:]
 			}
 			return nil
-		}, a.none, p, mode)
+		}, a.none, p, mode, o.maxRetries, o.retryDelay)
 	})
 }
 

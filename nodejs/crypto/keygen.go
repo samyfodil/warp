@@ -722,6 +722,7 @@ func (b *binding) generateKeyPair(a *args) (js.Value, error) {
 			return func() (js.Value, error) { return pair(k) }, err
 		})
 	}
+	b.syncJob()
 	k, err := j.run(b.rnd, p)
 	if err != nil {
 		return js.Value{}, b.throw(err)
