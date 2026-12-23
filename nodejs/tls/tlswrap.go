@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"os"
 	"reflect"
 	"slices"
 	"strconv"
@@ -928,12 +927,12 @@ func (w *tlsWrap) sslSite(err error) (sslSite, bool) {
 }
 
 // threadID is what ERR_print_errors prints of the thread that raised an error, node's main thread:
-// the bytes of its id, in memory order.
-var threadID = sync.OnceValue(func() string {
+// the bytes of its id, the host's process id here, in memory order.
+func threadID(r *js.Runtime) string {
 	var b [8]byte
-	binary.LittleEndian.PutUint64(b[:], uint64(os.Getpid()))
+	binary.LittleEndian.PutUint64(b[:], uint64(r.Host().Proc.Getpid()))
 	return strings.ToUpper(hex.EncodeToString(b[:]))
-})
+}
 
 // sslError is node's error for an SSL failure of a session (TLSWrap::GetSSLError), err raised at
 // s when ok: what ERR_print_errors prints of OpenSSL's error, with its code, library and reason.
@@ -947,7 +946,7 @@ func sslError(r *js.Runtime, err error, s sslSite, ok bool) (js.Value, error) {
 		return e, e.Set("code", "ERR_SSL_"+strings.ToUpper(strings.NewReplacer(" ", "_", ":", "", "'", "").Replace(msg)))
 	}
 	code := "ERR_SSL_" + strings.ToUpper(strings.ReplaceAll(s.reason, " ", "_"))
-	msg := fmt.Sprintf("%s:error:%08X:SSL routines:%s:%s:../deps/openssl/openssl/ssl/%s:%d:%s\n", threadID(), 0x0A000000|s.errno, s.fn, s.reason,
+	msg := fmt.Sprintf("%s:error:%08X:SSL routines:%s:%s:../deps/openssl/openssl/ssl/%s:%d:%s\n", threadID(r), 0x0A000000|s.errno, s.fn, s.reason,
 		s.file, s.line, s.data)
 	e, nerr := nerrors.NewNativeError(r, "Error", code, msg)
 	if nerr != nil {
