@@ -3,6 +3,7 @@ package js
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -73,7 +74,7 @@ func TestExposeGC(t *testing.T) {
 			}
 
 			snap := filepath.Join(dir, "x.heapsnapshot")
-			run(`gc({type: "major-snapshot", filename: ` + "`" + snap + "`" + `})`)
+			run(`gc({type: "major-snapshot", filename: ` + strconv.Quote(snap) + `})`)
 			b, err := os.ReadFile(snap)
 			if err != nil || !strings.HasPrefix(string(b), `{"snapshot":{"meta":`) {
 				t.Errorf("snapshot: %v %.40q", err, b)
