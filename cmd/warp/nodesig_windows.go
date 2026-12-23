@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/signal"
 
+	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 )
 
@@ -27,7 +28,7 @@ func forwardNodeSignals(loop *eventloop.EventLoop) func() {
 					loop.Signal(2)
 					continue
 				}
-				dieBySignal(2)
+				hostos.DieBySignal(2)
 			case <-done:
 				return
 			}

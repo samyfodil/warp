@@ -221,9 +221,10 @@ type VM struct {
 	useNative bool           // set by WithNative: functions run baseline code
 	shapes    bool           // set by WithShapes: plain objects take hidden classes (docs/45)
 	base      *baselineState // the baseline tier's state (baseline_native.go), nil until it links a function
-	// perfMapHost (WithPerfMap), when set, is the host each function's machine code is named for perf
-	// on (perfmap.go).
+	// perfMapHost (WithPerfMap, WithPerfBasicProf), when set, is the host each function's machine code
+	// is named for perf on (perfmap.go); perfBasic names it as V8's --perf-basic-prof does.
 	perfMapHost *hostos.Host
+	perfBasic   bool
 	// census (WithHandoffCensus) counts machine code's handoffs, nil when off. censusWhy is why the
 	// host call about to hand off was not made in place (goCallRefusal), for its count.
 	census    map[string]int
@@ -379,16 +380,18 @@ type VM struct {
 	// a full collection checks. hostFast is, per entry, its fast variant (DefineFastHostFunc), nil
 	// for most. hostFnObj is, per entry, the function object made for it, which names a builtin's
 	// frame in a stack trace (builtinframe.go). hostBody is, per entry, the embedder's form of its body
-	// (SetHostBody), nil for most.
-	hostFuncs  []HostFunc
-	hostFast   []FastHostFunc
-	hostTraits []uint8
-	hostOwner  []uint32
-	hostFnObj  []uint32
-	hostBody   []any
-	hostFree   []uint32
-	hostYoung  []uint32
-	hostOld    []uint32
+	// (SetHostBody), nil for most. hostCallback is, per entry, whether the embedder made it
+	// (DefineCallback).
+	hostFuncs    []HostFunc
+	hostFast     []FastHostFunc
+	hostTraits   []uint8
+	hostOwner    []uint32
+	hostFnObj    []uint32
+	hostBody     []any
+	hostCallback []bool
+	hostFree     []uint32
+	hostYoung    []uint32
+	hostOld      []uint32
 	// hostStackNames are the names V8's Builtins::NameForStackTrace gives some builtins' frames, by
 	// host-table entry (nameStackBuiltins).
 	hostStackNames map[uint32]string
@@ -2862,6 +2865,9 @@ func (vm *VM) Run() (value.Value, error) {
 		}
 	}
 	vm.lastRanNative = false
+	if len(vm.modules) > 0 {
+		vm.perfBasicUnit(0)
+	}
 
 	// A top-level-await module's <main> is an async function: drive it as a parked heap frame whose body
 	// can suspend at an await, blocking (draining the microtask loop) until evaluation settles. This MUST

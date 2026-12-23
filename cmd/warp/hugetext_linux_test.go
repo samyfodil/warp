@@ -78,8 +78,9 @@ func TestLargePagesFlag(t *testing.T) {
 	}
 }
 
-// TestPerfMapNamesMovedText runs Node with -perf-map past the move: its perf map, which names the
-// machine code (" js:" lines), then also names Go functions, perf no longer finding them in the file.
+// TestPerfMapNamesMovedText runs Node with -perf-map, and with node's --perf-basic-prof, past the
+// move: its perf map, which names the machine code (" js:" lines, or V8's " JS:" and the like),
+// then also names Go functions, perf no longer finding them in the file.
 //
 // Ablate: drop nameText's call in hugeTextLater; the map names only machine code.
 func TestPerfMapNamesMovedText(t *testing.T) {
@@ -89,20 +90,22 @@ func TestPerfMapNamesMovedText(t *testing.T) {
 	dir := t.TempDir()
 	js := "const fs = require('fs'), f = `/tmp/perf-${process.pid}.map`, t = Date.now();\n" +
 		"let named = false;\n" +
-		"while (!named && Date.now() - t < 15000) named = fs.readFileSync(f, 'utf8').split('\\n').some(l => l && !l.includes(' js:'));\n" +
+		"while (!named && Date.now() - t < 15000) named = fs.readFileSync(f, 'utf8').split('\\n').some(l => l && !/ (js|JS|Script|Eval):/.test(l));\n" +
 		"console.log(process.pid, named);\n"
 	if err := os.WriteFile(dir+"/named.js", []byte(js), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	out, stderr, code := warpIn(t, dir, "", nil, "-node", "-perf-map", "named.js")
-	pid, named, _ := strings.Cut(strings.TrimSpace(out), " ")
-	if _, err := strconv.Atoi(pid); err == nil {
-		for _, ext := range []string{"map", "ops", "pcs", "tier2"} {
-			os.Remove("/tmp/perf-" + pid + "." + ext)
+	for _, flag := range []string{"-perf-map", "--perf-basic-prof"} {
+		out, stderr, code := warpIn(t, dir, "", nil, "-node", flag, "named.js")
+		pid, named, _ := strings.Cut(strings.TrimSpace(out), " ")
+		if _, err := strconv.Atoi(pid); err == nil {
+			for _, ext := range []string{"map", "ops", "pcs", "tier2"} {
+				os.Remove("/tmp/perf-" + pid + "." + ext)
+			}
 		}
-	}
-	if code != 0 || named != "true" {
-		t.Fatalf("status %d, printed %q, stderr %s; want the map to name Go functions", code, out, stderr)
+		if code != 0 || named != "true" {
+			t.Fatalf("%s: status %d, printed %q, stderr %s; want the map to name Go functions", flag, code, out, stderr)
+		}
 	}
 }
 

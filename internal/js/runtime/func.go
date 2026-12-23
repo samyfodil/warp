@@ -86,6 +86,30 @@ func (vm *VM) SetFastPanic(f func(p any) error) { vm.fastPanic = f }
 // shared per-realm target with newBoundHost instead (boundhost.go).
 func (vm *VM) DefineHostFunc(fn HostFunc) (value.Value, error) { return vm.defineHost(fn, nil) }
 
+// DefineCallback is DefineFastHostFunc for a function of the embedder's own, not the engine's: a CPU
+// profile charges its time to a node of its own, as V8's charges an API callback's, where a builtin's
+// is its caller's.
+func (vm *VM) DefineCallback(fn HostFunc, fast FastHostFunc) (value.Value, error) {
+	f, err := vm.defineHost(fn, fast)
+	if err == nil {
+		vm.hostCallback[vm.readU32(vm.objInternal(f.Ref()), value.FuncTargetOff)] = true
+	}
+	return f, err
+}
+
+// isCallback reports whether fn is a host function DefineCallback made.
+func (vm *VM) isCallback(fn value.Value) bool {
+	if !fn.IsObjectLike() {
+		return false
+	}
+	cell := vm.objInternal(fn.Ref())
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) != value.FuncKindHost {
+		return false
+	}
+	id := vm.readU32(cell, value.FuncTargetOff)
+	return id < uint32(len(vm.hostCallback)) && vm.hostCallback[id]
+}
+
 // DefineFastHostFunc is DefineHostFunc for a function with a fast variant, which machine code calls
 // in its place (GoCall).
 func (vm *VM) DefineFastHostFunc(fn HostFunc, fast FastHostFunc) (value.Value, error) {
@@ -115,7 +139,7 @@ func (vm *VM) newHostID(fn HostFunc) uint32 {
 		id := vm.hostFree[n-1]
 		vm.hostFree = vm.hostFree[:n-1]
 		vm.hostFuncs[id], vm.hostFast[id], vm.hostTraits[id], vm.hostOwner[id], vm.hostFnObj[id] = fn, nil, hostTraitOf(fn), 0, 0
-		vm.hostBody[id] = nil
+		vm.hostBody[id], vm.hostCallback[id] = nil, false
 		return id
 	}
 	vm.hostFuncs = append(vm.hostFuncs, fn)
@@ -124,13 +148,14 @@ func (vm *VM) newHostID(fn HostFunc) uint32 {
 	vm.hostOwner = append(vm.hostOwner, 0)
 	vm.hostFnObj = append(vm.hostFnObj, 0)
 	vm.hostBody = append(vm.hostBody, nil)
+	vm.hostCallback = append(vm.hostCallback, false)
 	return uint32(len(vm.hostFuncs) - 1)
 }
 
 // releaseHostID frees host-table entry id, whose function no cell carries.
 func (vm *VM) releaseHostID(id uint32) {
 	vm.hostFuncs[id], vm.hostFast[id], vm.hostTraits[id], vm.hostOwner[id], vm.hostFnObj[id] = nil, nil, hostTraitNone, 0, 0
-	vm.hostBody[id] = nil
+	vm.hostBody[id], vm.hostCallback[id] = nil, false
 	delete(vm.hostStackNames, id)
 	vm.hostFree = append(vm.hostFree, id)
 }
@@ -182,7 +207,7 @@ func (vm *VM) TruncateHostFuncs(n int) {
 	clear(vm.hostFast[n:])
 	vm.hostFuncs, vm.hostFast, vm.hostTraits, vm.hostOwner = vm.hostFuncs[:n], vm.hostFast[:n], vm.hostTraits[:n], vm.hostOwner[:n]
 	clear(vm.hostBody[n:])
-	vm.hostFnObj, vm.hostBody = vm.hostFnObj[:n], vm.hostBody[:n]
+	vm.hostFnObj, vm.hostBody, vm.hostCallback = vm.hostFnObj[:n], vm.hostBody[:n], vm.hostCallback[:n]
 	appended := func(id uint32) bool { return id >= uint32(n) }
 	vm.hostFree = slices.DeleteFunc(vm.hostFree, appended)
 	vm.hostYoung = slices.DeleteFunc(vm.hostYoung, appended)

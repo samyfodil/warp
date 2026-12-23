@@ -1,0 +1,72 @@
+wasm --jitless status 0
+  > undefined undefined 2 true
+  | Warning: disabling flag --expose_wasm due to conflicting flags
+wasm --jitless --expose-wasm status 0
+  > undefined undefined 2 true
+  | Warning: disabling flag --expose_wasm due to conflicting flags
+wasm --jitless --no-expose-wasm status 0
+  > undefined undefined 2 true
+  | 
+wasm --jitless --correctness-fuzzer-suppressions status 0
+  > object object 2 true
+  | 
+wasm --lite-mode status 0
+  > undefined undefined 2 true
+  | Warning: disabling flag --expose_wasm due to conflicting flags
+wasm --no-jitless status 0
+  > object object 2 true
+  | 
+wasm --no-expose-wasm status 0
+  > undefined undefined 2 true
+  | 
+later --jitless status 0
+  > undefined object
+  > undefined
+  | Warning: disabling flag --expose_wasm due to conflicting flags
+later  status 0
+  > object object
+  | 
+worker --jitless status 0
+  > ERR_WORKER_INVALID_EXEC_ARGV Initiated Worker with invalid execArgv flags: --jitless
+  > worker undefined
+  | Warning: disabling flag --expose_wasm due to conflicting flags
+worker  status 0
+  > ERR_WORKER_INVALID_EXEC_ARGV Initiated Worker with invalid execArgv flags: --jitless
+  > worker object
+  | 
+early --version status 0 warned false
+early --v8-options status 0 warned false
+early --bogus-option status 9 warned false
+help --jitless status 0
+  > --maglev (enable the maglev optimizing compiler) | type: bool  default: --no-maglev
+  > --jitless (Disable runtime allocation of executable memory.) | type: bool  default: --jitless
+  > --track-field-types (track field types) | type: bool  default: --no-track-field-types
+  > --sparkplug (enable Sparkplug baseline compiler) | type: bool  default: --no-sparkplug
+  > --turbofan (use the Turbofan optimizing compiler) | type: bool  default: --no-turbofan
+  > --optimize-for-size (Enables optimizations which favor memory size over execution speed) | type: bool  default: --no-optimize-for-size
+  > --expose-wasm (expose wasm interface to JavaScript) | type: bool  default: --no-expose-wasm
+  > --jitless-and-not-correctness-fuzzer-suppressions (jitless && !correctness_fuzzer_suppressions) | type: bool  default: --jitless-and-not-correctness-fuzzer-suppressions
+  > --validate-asm (validate asm.js modules and translate them to Wasm) | type: bool  default: --no-validate-asm
+  > --regexp-interpret-all (interpret all regexp code) | type: bool  default: --regexp-interpret-all
+help --lite-mode status 0
+  > --maglev (enable the maglev optimizing compiler) | type: bool  default: --no-maglev
+  > --jitless (Disable runtime allocation of executable memory.) | type: bool  default: --jitless
+  > --track-field-types (track field types) | type: bool  default: --no-track-field-types
+  > --sparkplug (enable Sparkplug baseline compiler) | type: bool  default: --no-sparkplug
+  > --turbofan (use the Turbofan optimizing compiler) | type: bool  default: --no-turbofan
+  > --optimize-for-size (Enables optimizations which favor memory size over execution speed) | type: bool  default: --optimize-for-size
+  > --expose-wasm (expose wasm interface to JavaScript) | type: bool  default: --no-expose-wasm
+  > --jitless-and-not-correctness-fuzzer-suppressions (jitless && !correctness_fuzzer_suppressions) | type: bool  default: --jitless-and-not-correctness-fuzzer-suppressions
+  > --validate-asm (validate asm.js modules and translate them to Wasm) | type: bool  default: --no-validate-asm
+  > --regexp-interpret-all (interpret all regexp code) | type: bool  default: --regexp-interpret-all
+help  status 0
+  > --maglev (enable the maglev optimizing compiler) | type: bool  default: --maglev
+  > --jitless (Disable runtime allocation of executable memory.) | type: bool  default: --no-jitless
+  > --track-field-types (track field types) | type: bool  default: --track-field-types
+  > --sparkplug (enable Sparkplug baseline compiler) | type: bool  default: --sparkplug
+  > --turbofan (use the Turbofan optimizing compiler) | type: bool  default: --turbofan
+  > --optimize-for-size (Enables optimizations which favor memory size over execution speed) | type: bool  default: --no-optimize-for-size
+  > --expose-wasm (expose wasm interface to JavaScript) | type: bool  default: --expose-wasm
+  > --jitless-and-not-correctness-fuzzer-suppressions (jitless && !correctness_fuzzer_suppressions) | type: bool  default: --no-jitless-and-not-correctness-fuzzer-suppressions
+  > --validate-asm (validate asm.js modules and translate them to Wasm) | type: bool  default: --validate-asm
+  > --regexp-interpret-all (interpret all regexp code) | type: bool  default: --no-regexp-interpret-all

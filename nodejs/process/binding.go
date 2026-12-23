@@ -11,6 +11,7 @@ import (
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/dotenv"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
@@ -121,7 +122,7 @@ func (p *proc) natives() (*natives, error) {
 			if isWindows {
 				return js.Value{}, p.reallyExit(-1073741819)
 			}
-			return js.Value{}, p.kill(p.h.Proc.Getpid(), int(syscall.SIGSEGV))
+			return js.Value{}, &js.EngineError{Err: &eventloop.ExitError{Code: 128 + int(syscall.SIGSEGV), Signal: int(syscall.SIGSEGV)}}
 		},
 		nChdir: func(call js.FunctionCall) (js.Value, error) {
 			dir := call.Argument(0)

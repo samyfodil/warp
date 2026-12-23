@@ -11,6 +11,7 @@ import (
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -53,16 +54,18 @@ func (p *proc) credentials(b *builder) {
 	})
 }
 
-// abort is the native abort: SIGABRT, which ends the process, from the process itself; on Windows
-// _exit(134), ExitCode::kAbort.
+// abort is the native abort, node's Abort(): the native and JavaScript stacks on stderr, then the
+// process ended by SIGABRT, on Windows with _exit(134) (eventloop.NativeAbort). Without a loop, the
+// script Run is running ends so.
 func (p *proc) abort() error {
-	if isWindows {
-		return p.reallyExit(134)
+	if p.loop != nil {
+		return p.loop.NativeAbort()
 	}
-	if err := p.kill(p.h.Proc.Getpid(), int(syscall.SIGABRT)); err != nil {
-		return p.cErrnoException(err, "abort")
+	ee := &eventloop.ExitError{Code: 134}
+	if !isWindows {
+		ee.Signal = int(syscall.SIGABRT)
 	}
-	return nil
+	return &js.EngineError{Err: ee}
 }
 
 // chdir is the native chdir.

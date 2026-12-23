@@ -196,6 +196,7 @@ func encBytecodeFuncProto(out []byte, v *bytecode.FuncProto) []byte {
 	out = appendBool(out, v.UsesNewTarget)
 	out = appendBool(out, v.DerivedCtor)
 	out = appendBool(out, v.IsClassCtor)
+	out = binary.AppendUvarint(out, uint64(v.MemberInit))
 	out = binary.AppendUvarint(out, uint64(v.FieldInit))
 	out = appendBool(out, v.FieldInitsInBody)
 	out = binary.AppendUvarint(out, uint64(v.DerivedThisBoxReg))
@@ -208,6 +209,7 @@ func encBytecodeFuncProto(out []byte, v *bytecode.FuncProto) []byte {
 	out = encSliceBytecodeUpvalSource(out, &v.Upvalues)
 	out = appendBool(out, v.UsesContext)
 	out = appendString(out, v.SourceText)
+	out = binary.AppendUvarint(out, uint64(v.StartPos))
 	out = binary.AppendVarint(out, int64(v.UnitUp))
 	out = encSliceUint8(out, &v.Positions)
 	out = binary.AppendUvarint(out, uint64(v.EnvRole))
@@ -268,6 +270,9 @@ func (r *valueReader) decBytecodeFuncProto(v *bytecode.FuncProto) error {
 	if err := readBool(r, &v.IsClassCtor); err != nil {
 		return err
 	}
+	if err := readUint(r, &v.MemberInit); err != nil {
+		return err
+	}
 	if err := readUint(r, &v.FieldInit); err != nil {
 		return err
 	}
@@ -302,6 +307,9 @@ func (r *valueReader) decBytecodeFuncProto(v *bytecode.FuncProto) error {
 		return err
 	}
 	if err := readString(r, &v.SourceText); err != nil {
+		return err
+	}
+	if err := readUint(r, &v.StartPos); err != nil {
 		return err
 	}
 	if err := readInt(r, &v.UnitUp); err != nil {
@@ -1662,6 +1670,8 @@ func encBytecodeInlineRun(out []byte, v *bytecode.InlineRun) []byte {
 	out = appendBool(out, v.Framed)
 	out = binary.AppendUvarint(out, uint64(v.Base))
 	out = binary.AppendUvarint(out, uint64(v.Argc))
+	out = binary.AppendUvarint(out, uint64(v.Proto))
+	out = binary.AppendUvarint(out, uint64(v.StartPos))
 	return out
 }
 
@@ -1691,6 +1701,12 @@ func (r *valueReader) decBytecodeInlineRun(v *bytecode.InlineRun) error {
 		return err
 	}
 	if err := readUint(r, &v.Argc); err != nil {
+		return err
+	}
+	if err := readUint(r, &v.Proto); err != nil {
+		return err
+	}
+	if err := readUint(r, &v.StartPos); err != nil {
 		return err
 	}
 	return nil

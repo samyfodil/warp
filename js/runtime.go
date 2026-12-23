@@ -162,6 +162,8 @@ type config struct {
 	interpOnly bool
 	jit        bool   // WithJIT
 	perfMap    bool   // WithPerfMap
+	perfBasic  bool   // WithPerfBasicProf
+	perfDir    string // WithPerfBasicProf
 	census     bool   // WithHandoffCensus
 	tier2      string // WithTier2
 	shapes     bool   // WithShapes
@@ -331,6 +333,18 @@ func WithJIT() Option { return func(c *config) { c.jit = true } }
 // host WithHost gives, for its process.
 func WithPerfMap() Option { return func(c *config) { c.perfMap = true } }
 
+// WithPerfBasicProf has the runtime name the machine code it installs for Linux perf as V8's
+// --perf-basic-prof does: in perf-PID.map alone, in dir (V8's --perf-basic-prof-path, /tmp unless
+// set), on the host WithHost gives, for its process, each function's code named as V8 names it,
+// "JS:^fib /app/a.js:1:13". New makes the map, which the runtimes of the process share, the first
+// one's: it fails with ErrPerfMap when the map cannot be made. It takes the place of WithPerfMap.
+func WithPerfBasicProf(dir string) Option {
+	return func(c *config) { c.perfBasic, c.perfDir = true, dir }
+}
+
+// ErrPerfMap matches the error of New for a perf map WithPerfBasicProf's that cannot be made.
+var ErrPerfMap = errors.New("js: the perf map cannot be made")
+
 // WithHandoffCensus has the runtime count the instructions machine code hands to Go (HandoffCensus),
 // at a cost to every handoff.
 func WithHandoffCensus() Option { return func(c *config) { c.census = true } }
@@ -431,12 +445,19 @@ func New(opts ...Option) (*Runtime, error) {
 	default:
 		vmOpts = append(vmOpts, jsruntime.WithNative())
 	}
-	if c.perfMap {
+	if c.perfMap || c.perfBasic {
 		h := c.host
 		if h == nil {
 			h = hostos.None()
 		}
-		vmOpts = append(vmOpts, jsruntime.WithPerfMap(h))
+		if c.perfBasic {
+			if err := jsruntime.OpenPerfMap(h, c.perfDir); err != nil {
+				return nil, fmt.Errorf("%w: %v", ErrPerfMap, err)
+			}
+			vmOpts = append(vmOpts, jsruntime.WithPerfBasicProf(h))
+		} else {
+			vmOpts = append(vmOpts, jsruntime.WithPerfMap(h))
+		}
 	}
 	if c.census {
 		vmOpts = append(vmOpts, jsruntime.WithHandoffCensus())
@@ -2573,7 +2594,7 @@ func (r *Runtime) newNamedHost(name string, h jsruntime.HostFunc) (value.Value, 
 // newNamedFastHost is newNamedHost for a function with a fast variant (nil for none).
 func (r *Runtime) newNamedFastHost(name string, h jsruntime.HostFunc, fast jsruntime.FastHostFunc) (value.Value, error) {
 	mark := r.vm.HostFuncCount()
-	f, err := r.vm.DefineFastHostFunc(h, fast)
+	f, err := r.vm.DefineCallback(h, fast)
 	if err == nil {
 		err = r.nameFunction(f, name)
 	}
@@ -2587,7 +2608,7 @@ func (r *Runtime) newNamedFastHost(name string, h jsruntime.HostFunc, fast jsrun
 // newFunctionRaw registers fn and names it; on failure the registration is rolled back.
 func (r *Runtime) newFunctionRaw(name string, fn Func) (value.Value, error) {
 	mark := r.vm.HostFuncCount()
-	f, err := r.vm.DefineHostFunc(r.hostFunc(fn, false))
+	f, err := r.vm.DefineCallback(r.hostFunc(fn, false), nil)
 	if err == nil && name != "" {
 		err = r.nameFunction(f, name)
 	}
@@ -2722,7 +2743,7 @@ func (r *Runtime) newConstructor(name string, fn Func, kind body, api bool) (Val
 // an API function when api.
 func (r *Runtime) newHostConstructor(name string, h jsruntime.HostFunc, fast jsruntime.FastHostFunc, api bool) (Value, error) {
 	mark := r.vm.HostFuncCount()
-	f, err := r.vm.DefineFastHostFunc(h, fast)
+	f, err := r.vm.DefineCallback(h, fast)
 	if err != nil {
 		return Value{}, r.convertErr(err)
 	}

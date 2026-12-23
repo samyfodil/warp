@@ -348,34 +348,13 @@ func (p *proc) reportHeap(w *jsonw.Writer) {
 // out, each frame its return address and its function in the executable.
 func reportNativeStack(w *jsonw.Writer, exe string) {
 	w.ArrayStart("nativeStack")
-	for _, f := range nativeFrames(exe) {
+	for _, f := range builtin.NativeFrames(exe) {
 		w.Start()
-		w.Str("pc", fmt.Sprintf("0x%016x", f.pc))
-		w.Str("symbol", f.symbol)
+		w.Str("pc", fmt.Sprintf("0x%016x", f.PC))
+		w.Str("symbol", f.Symbol)
 		w.End()
 	}
 	w.ArrayEnd()
-}
-
-type nativeFrame struct {
-	pc     uintptr
-	symbol string
-}
-
-// nativeFrames is the native stack of nativeFrames' caller, from it outward, as node's
-// NativeSymbolDebuggingContext gives it: each return address with the name of its function and the
-// file, exe, that has it ("" for code no function has, as JIT code).
-func nativeFrames(exe string) []nativeFrame {
-	var pcs [256]uintptr
-	n := runtime.Callers(2, pcs[:])
-	frames := make([]nativeFrame, n)
-	for i, pc := range pcs[:n] {
-		frames[i].pc = pc
-		if fn := runtime.FuncForPC(pc - 1); fn != nil {
-			frames[i].symbol = fn.Name() + " [" + exe + "]"
-		}
-	}
-	return frames
 }
 
 func (p *proc) reportResourceUsage(w *jsonw.Writer) {

@@ -62,6 +62,9 @@ func (vm *VM) collect() {
 	if vm.gcHold > 0 {
 		return // a host holds raw values (HoldCollection); the pressure that asked persists
 	}
+	if vm.profiling {
+		defer vm.profGCEnd(vm.profGCStart())
+	}
 	// An incremental mark (docs/83, incremental.go): the pressure asks for its start or its next step
 	// until its work is done or the collection's own trigger comes; then this collection is its final
 	// pause. A collection asked for in full, reducing memory or for the memory the buffers hold outside

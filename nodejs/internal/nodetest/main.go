@@ -65,6 +65,13 @@ func runNode(args []string) int {
 	opts := append([]js.Option{js.WithHost(host), process.WithInvocation(inv), node.WithOptions(cl.Options)},
 		node.EngineOptionsFor(cl.Options)...)
 	loop, err := eventloop.NewEventLoop(eventloop.WithEngineOptions(append(opts, js.WithStackLimit(1<<20))...))
+	var ee *eventloop.ExitError
+	if errors.As(err, &ee) {
+		if ee.Signal != 0 {
+			hostos.DieBySignal(ee.Signal)
+		}
+		return ee.Code
+	}
 	if err != nil {
 		os.Stderr.WriteString(err.Error() + "\n")
 		return 70
@@ -80,10 +87,12 @@ func runNode(args []string) int {
 		}
 		loop.RunMain(abs)
 	})
-	var ee *eventloop.ExitError
 	if err != nil && !errors.As(err, &ee) {
 		os.Stderr.WriteString(err.Error() + "\n")
 		return 70
+	}
+	if sig := loop.ExitSignal(); sig != 0 {
+		hostos.DieBySignal(sig)
 	}
 	return loop.ExitCode()
 }

@@ -20,8 +20,12 @@ type cpuProfileFile struct {
 			LineNumber   int    `json:"lineNumber"`
 			ColumnNumber int    `json:"columnNumber"`
 		} `json:"callFrame"`
-		HitCount int   `json:"hitCount"`
-		Children []int `json:"children"`
+		HitCount      int   `json:"hitCount"`
+		Children      []int `json:"children"`
+		PositionTicks []struct {
+			Line  int `json:"line"`
+			Ticks int `json:"ticks"`
+		} `json:"positionTicks"`
 	} `json:"nodes"`
 	StartTime  int64   `json:"startTime"`
 	EndTime    int64   `json:"endTime"`
@@ -35,7 +39,7 @@ func readCPUProfile(t *testing.T, p *CPUProfile) *cpuProfileFile {
 		t.Fatal("no profile")
 	}
 	var buf bytes.Buffer
-	if err := p.WriteJSON(&buf); err != nil {
+	if err := p.WriteJSON(&buf, ProfileFormat{}); err != nil {
 		t.Fatal(err)
 	}
 	var f cpuProfileFile
@@ -93,7 +97,7 @@ func (f *cpuProfileFile) hits(path ...string) int {
 }
 
 // A profile charges a hot function's samples to it, under the function that calls it, on every
-// tier.
+// tier, each to the line of its body it ran (positionTicks).
 func TestCPUProfileJS(t *testing.T) {
 	for _, opts := range [][]Option{nil, {WithInterpreterOnly()}} {
 		r := newRT(t, opts...)
@@ -119,10 +123,110 @@ func TestCPUProfileJS(t *testing.T) {
 			t.Fatalf("interp=%v: %d of %d samples in outer>hot", opts != nil, hot, all)
 		}
 		for _, n := range f.Nodes {
-			if n.CallFrame.FunctionName == "hot" && (n.CallFrame.LineNumber != 1 || n.CallFrame.ColumnNumber != 3) {
+			if n.CallFrame.FunctionName != "hot" {
+				continue
+			}
+			if n.CallFrame.LineNumber != 1 || n.CallFrame.ColumnNumber != 15 { // V8's: its parameter list's '('
 				t.Fatalf("hot at %d:%d", n.CallFrame.LineNumber, n.CallFrame.ColumnNumber)
 			}
+			ticks := 0
+			for _, pt := range n.PositionTicks {
+				if pt.Line < 2 || pt.Line > 6 {
+					t.Fatalf("hot's ticks on line %d: %+v", pt.Line, n.PositionTicks)
+				}
+				ticks += pt.Ticks
+			}
+			if ticks != n.HitCount {
+				t.Fatalf("hot: %d position ticks, %d hits", ticks, n.HitCount)
+			}
 		}
+	}
+}
+
+// A builtin's time is its JS caller's, as V8's profiler shows no node for one, and the embedder's
+// functions' own (TestCPUProfileHostAndIdle).
+//
+// Ablate: drop profEnterHost's isCallback test; the time goes to nodes "now", "parse" and "sqrt".
+func TestCPUProfileBuiltins(t *testing.T) {
+	r := newRT(t)
+	if err := r.StartCPUProfile(time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.RunString(`
+		function useNow(ms) { const t = Date.now(); while (Date.now() - t < ms) {} }
+		function useJSON(ms) { const t = Date.now(); const s = JSON.stringify({ a: [1, 2, 3], b: 'x'.repeat(200) }); while (Date.now() - t < ms) JSON.parse(s); }
+		function useMath(ms) { const t = Date.now(); let s = 0; while (Date.now() - t < ms) for (let i = 0; i < 1000; i++) s += Math.sqrt(i) + Math.sin(i); return s; }
+		useNow(50); useJSON(50); useMath(50);`); err != nil {
+		t.Fatal(err)
+	}
+	f := readCPUProfile(t, r.StopCPUProfile())
+	for _, fn := range []string{"useNow", "useJSON", "useMath"} {
+		if n := f.hits(fn); n == 0 {
+			t.Errorf("no sample is %s's own", fn)
+		}
+	}
+	for _, n := range f.Nodes {
+		if n.CallFrame.ScriptID == "0" && !strings.HasPrefix(n.CallFrame.FunctionName, "(") {
+			t.Errorf("builtin %q has a node", n.CallFrame.FunctionName)
+		}
+	}
+}
+
+// A function the compiler spliced into its caller has a node of its own under the caller's, named
+// and placed as V8 names and starts it, as V8's inlined functions do.
+//
+// Ablate: skip frameInlined frames in profSample's emit; spin's samples are main's child's.
+func TestCPUProfileSpliced(t *testing.T) {
+	r := newRT(t)
+	if err := r.StartCPUProfile(time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.RunString(`'use strict';
+		function spin(ms) { const end = Date.now() + ms; let s = 0; while (Date.now() < end) s++; return s; }
+		function main() { const outer = () => spin(80); return outer(); }
+		main();`); err != nil {
+		t.Fatal(err)
+	}
+	f := readCPUProfile(t, r.StopCPUProfile())
+	if n := f.hits("main", "outer", "spin"); n == 0 {
+		t.Fatalf("no sample in main>outer>spin (main>spin: %d)", f.hits("main", "spin"))
+	}
+	for _, n := range f.Nodes {
+		if c := n.CallFrame; c.FunctionName == "outer" && (c.LineNumber != 2 || c.ColumnNumber != 34 || c.ScriptID == "0") {
+			t.Fatalf("outer at %d:%d, script %s", c.LineNumber, c.ColumnNumber, c.ScriptID)
+		}
+	}
+}
+
+// Time the collector runs is charged to (garbage collector), whose node is there only once it is.
+//
+// Ablate: drop collect's profGCStart/profGCEnd; no sample is the collector's.
+func TestCPUProfileGC(t *testing.T) {
+	r := newRT(t)
+	if err := r.StartCPUProfile(100 * time.Microsecond); err != nil {
+		t.Fatal(err)
+	}
+	f := readCPUProfile(t, r.StopCPUProfile())
+	for _, n := range f.Nodes {
+		if name := n.CallFrame.FunctionName; name == "(garbage collector)" || name == "(idle)" {
+			t.Fatalf("a profile of nothing has a %s node", name)
+		}
+	}
+	if err := r.StartCPUProfile(100 * time.Microsecond); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.RunString(`
+		const end = Date.now() + 150;
+		let keep = [];
+		while (Date.now() < end) {
+			for (let i = 0; i < 1000; i++) keep.push({ i, s: 'x' + i, a: [i, i] });
+			if (keep.length > 50000) keep = [];
+		}`); err != nil {
+		t.Fatal(err)
+	}
+	f = readCPUProfile(t, r.StopCPUProfile())
+	if n := f.hits("(root)", "(garbage collector)"); n == 0 {
+		t.Fatalf("no sample of %d is the collector's", len(f.Samples))
 	}
 }
 

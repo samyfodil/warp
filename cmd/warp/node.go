@@ -45,6 +45,9 @@ func runNode(args []string, memMiB int, opts []js.Option) (int, error) {
 	if code, done := node.Early(cl, args, os.Args[0], host, os.Stdout, os.Stderr); done {
 		return code, nil
 	}
+	if cl.Options.EngineFlag("perf-basic-prof") == true {
+		perfNamed.Store(true)
+	}
 	for _, e := range cl.Env {
 		if _, ok := os.LookupEnv(e.Key); !ok {
 			os.Setenv(e.Key, e.Value)
@@ -59,6 +62,13 @@ func runNode(args []string, memMiB int, opts []js.Option) (int, error) {
 		Argv0: os.Args[0], Argv: append([]string{os.Args[0]}, cl.Rest...), ExecPath: exe, NodeArgs: []string{"node"},
 		ExecArgv: cl.Options.ExecArgv, CommandLine: os.Args}))
 	loop, err := eventloop.NewEventLoop(eventloop.WithEngineOptions(opts...))
+	var ee *eventloop.ExitError
+	if errors.As(err, &ee) {
+		if ee.Signal != 0 {
+			hostos.DieBySignal(ee.Signal)
+		}
+		return ee.Code, nil
+	}
 	if err != nil {
 		return exitUsage, err
 	}
@@ -82,10 +92,10 @@ func runNode(args []string, memMiB int, opts []js.Option) (int, error) {
 		loop.StartExecution()
 	})
 	nodeOutOfMemory(rt, runErr)
-	var ee *eventloop.ExitError
 	if runErr != nil && !errors.As(runErr, &ee) {
 		return exitUsage, runErr // an engine fault, not a JS throw
 	}
+	nodeSignaled(loop)
 	return loop.ExitCode(), nil
 }
 
@@ -94,6 +104,13 @@ func runNode(args []string, memMiB int, opts []js.Option) (int, error) {
 func nodeOutOfMemory(rt *js.Runtime, err error) {
 	if rt != nil && errors.Is(err, js.ErrOutOfMemory) {
 		process.OutOfMemory(rt)
-		dieBySignal(int(syscall.SIGABRT))
+		hostos.DieBySignal(int(syscall.SIGABRT))
+	}
+}
+
+// nodeSignaled ends the process by the signal node's process ended by, its abort's SIGABRT.
+func nodeSignaled(loop *eventloop.EventLoop) {
+	if sig := loop.ExitSignal(); sig != 0 {
+		hostos.DieBySignal(sig)
 	}
 }

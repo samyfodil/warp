@@ -54,7 +54,7 @@ func (r *Runtime) toRaw(x any) (value.Value, error) {
 	case func(FunctionCall) Value:
 		return r.newFunctionRaw("", func(c FunctionCall) (Value, error) { return v(c), nil })
 	case HostFunction:
-		return r.vm.DefineHostFunc(v.hostFunc(r))
+		return r.vm.DefineCallback(v.hostFunc(r), nil)
 	case error:
 		return r.newErrorRaw("Error", v.Error())
 	}

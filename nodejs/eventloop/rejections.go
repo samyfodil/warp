@@ -798,7 +798,7 @@ func (loop *EventLoop) reportRejection(promise, id js.Value, needPop bool) (bool
 		loop.rto("processPromiseRejections", 480, 7)
 		n, nerr := asyncID.ToNumber()
 		if nerr == nil {
-			_, nerr = loop.popAsyncContext(n)
+			_, nerr = loop.popScript(loop.async, n)
 		}
 		if err == nil {
 			err = nerr

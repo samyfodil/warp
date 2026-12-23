@@ -22,11 +22,11 @@ import (
 const hugeTextDelay = 2 * time.Second
 
 // hugeTextLater moves the executable's text onto 2 MiB pages once the process has run for
-// hugeTextDelay, off the main goroutine. With named (-perf-map), the perf map then names the Go
-// functions that moved (nameText).
-func hugeTextLater(named bool) {
+// hugeTextDelay, off the main goroutine. When the process writes a perf map then (perfNamed), the
+// map names the Go functions that moved (nameText).
+func hugeTextLater() {
 	time.AfterFunc(hugeTextDelay, func() {
-		if lo, hi := hugeText(); lo < hi && named {
+		if lo, hi := hugeText(); lo < hi && perfNamed.Load() {
 			nameText(lo, hi)
 		}
 	})

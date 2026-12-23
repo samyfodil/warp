@@ -133,6 +133,7 @@ func (vm *VM) runArtFresh(e *evalCacheEntry) (value.Value, error) {
 	caller := vm.curMid
 	mid := vm.registerModule(m)
 	vm.setOrigin(mid, unitOrigin{evalFrom: caller + 1})
+	vm.perfBasicUnit(mid)
 	return vm.runEvalModule(mid)
 }
 

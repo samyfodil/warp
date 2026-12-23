@@ -695,6 +695,7 @@ type ClassField struct {
 	Init     Expr
 	Block    []Stmt // non-nil for a `static { ... }` block (Static is true, Name/Init empty)
 	Elem     int    // the element's index in the class body, the order computed keys are evaluated in
+	Pos      Pos    // where the element starts, at its decorators or `static`: V8 starts a member initializer at its first element's
 	Last     Pos    // where the field's last token begins, its semicolon's if it has one: V8's place for a private name declared again
 	// Decorators are the field's `@expr` list in source order, called last-listed first with
 	// (undefined, context); a returned function becomes a per-field initializer composer that

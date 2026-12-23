@@ -199,6 +199,30 @@ func TestCallbackWithoutLoop(t *testing.T) {
 	}
 }
 
+// A recursive mkdir under /proc, which takes no directories, fails with ENOENT, sync and async,
+// where node's MKDirpSync and MKDirpAsync try the parent again forever.
+//
+// Ablate: drop builtin.MKDirp's retried check; the test hangs.
+func TestMkdirRecursiveUnderProc(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("/proc is Linux's")
+	}
+	vm := newVM(t)
+	run(t, vm, `
+		const fs = require("fs");
+		var out = [];
+		try { fs.mkdirSync("/proc/nope/deeper", { recursive: true }); out.push("made"); } catch (e) { out.push(e.code + " " + e.message); }
+		fs.mkdir("/proc/nope/deeper", { recursive: true }, (e) => out.push(e ? e.code + " " + e.message : "made"));
+		fs.promises.mkdir("/proc/nope", { recursive: true }).then(() => out.push("made"), (e) => out.push(e.code + " " + e.message));`)
+	got := run(t, vm, `out.join("\n")`)
+	want := "ENOENT ENOENT: no such file or directory, mkdir '/proc/nope/deeper'\n" +
+		"ENOENT ENOENT: no such file or directory, mkdir '/proc/nope'\n" +
+		"ENOENT ENOENT: no such file or directory, mkdir '/proc/nope'"
+	if got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 func TestCp(t *testing.T) { check(t, "testdata/cp.js") }
 
 // fs's and fs.promises' keys in node's order, each property's attributes and each function's

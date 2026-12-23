@@ -2012,6 +2012,12 @@ func (r FastForOfRegion) Covers(ip uint32) bool {
 	return true
 }
 
+// The kinds of FuncProto.MemberInit.
+const (
+	MemberInitInstance = 1 + iota
+	MemberInitStatic
+)
+
 type FuncProto struct {
 	Name      string // declared name, or the inferred binding name (Named Evaluation) → the function's .name
 	NumParams uint16 // positional parameter count
@@ -2062,6 +2068,11 @@ type FuncProto struct {
 	// behavior — invoking it without `new` (new.target undefined) is a TypeError thrown at the call
 	// boundary, before the body runs. Construction (`new`, super(), bound-construct) is unaffected.
 	IsClassCtor bool
+	// MemberInit marks a class's member initializer, the function its instance fields, or its static
+	// fields and blocks, run in (V8's kClassMembersInitializerFunction and
+	// kClassStaticInitializerFunction): MemberInitInstance or MemberInitStatic. Its Name is its class's
+	// own name, as V8's is: "" for a class expression without one.
+	MemberInit uint8
 	// FieldInit, when non-zero, is 1 + the FuncProto index of a class constructor's synthesized
 	// instance-field-initializer function: super() invokes it (with this = the new instance) after
 	// binding this in a derived class, so its fields initialize after super() returns; a base class's
@@ -2110,6 +2121,11 @@ type FuncProto struct {
 	// Empty for the top-level <main>. A .warp stores it as a reference into Artifact.Source when it is
 	// a slice of it.
 	SourceText string
+	// StartPos is where V8 starts the function (SharedFunctionInfo::StartPosition), a 1-based byte
+	// offset into Artifact.Source: its parameter list's opening parenthesis, an arrow function's first
+	// token, a class's constructor's, or the class keyword of one with none. 0 for the top-level
+	// <main>, which starts at the source's start.
+	StartPos uint32
 	// UnitUp is the unit the function was compiled in: 0 the program, i > 0 the function Funcs[i-1],
 	// i < 0 the spliced body Artifact.SpliceUnits[-i-1]. A stack trace names an unnamed function
 	// after the unit's name, as V8's FuncNameInferrer does (Artifact.Parse).
@@ -2257,7 +2273,8 @@ func (f *FuncProto) FastForOf() []FastForOfRegion {
 // makes. A Framed run is a call the inliner spliced with its call frame kept: the callee's this,
 // function object and Argc arguments stay in registers Base, Base+1 and Base+2 on while its body runs
 // (the parameters, which the body writes in place, among them), so the activation can be read as a
-// frame's (its function, its legacy arguments).
+// frame's (its function, its legacy arguments). A spliced run's callee is Proto, 1 + the index of its
+// FuncProto when it was compiled too (0 when not), which V8 starts at StartPos (FuncProto.StartPos's).
 type InlineRun struct {
 	Start, End uint32
 	Pos        uint32
@@ -2266,6 +2283,8 @@ type InlineRun struct {
 	Callee     string
 	Framed     bool
 	Base, Argc uint16
+	Proto      uint32
+	StartPos   uint32
 }
 
 // NoArrayMethod is the InlineRun.Method of a run that is no Array.prototype method's.
