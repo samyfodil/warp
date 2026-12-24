@@ -93,7 +93,42 @@ const killSignals = true
 
 func inheritBlocking(*hostos.Host, uintptr) {}
 
-// watchExit has waitOff wait for the child: a Windows host waits for its children on goroutines.
-func (c *child) watchExit(_ *eventloop.EventLoop, _ func(code int, sig string), waitOff func()) {
-	waitOff()
+// watchExit waits for the child's end in the loop's poll, which hears of it after the ends of the
+// child's pipes, as node does from its completion port; a host without such a watch has waitOff wait.
+func (c *child) watchExit(loop *eventloop.EventLoop, done func(code int, sig string), waitOff func()) {
+	pw, ok := c.h.Proc.(interface {
+		hostos.ProcessWatcher
+		hostos.StreamIO
+	})
+	if !ok {
+		waitOff()
+		return
+	}
+	fd, err := pw.WatchProcess(c.pid)
+	if err != nil {
+		waitOff()
+		return
+	}
+	var w *eventloop.IOWatcher
+	w = loop.NewIOWatcher(fd, func(int16) error {
+		w.Stop()
+		pw.Close(fd)
+		pid, status, _, err := c.sp.Wait4(c.pid, wnohang)
+		switch {
+		case err != nil:
+			done(0, "")
+		case pid == 0:
+			waitOff()
+		default:
+			done(ended(status))
+		}
+		return nil
+	})
+	if w.Start(eventloop.PollIn) != nil {
+		pw.Close(fd)
+		waitOff()
+	}
 }
+
+// wnohang is wait4's WNOHANG, which Wait4 takes on Windows too.
+const wnohang = 1
