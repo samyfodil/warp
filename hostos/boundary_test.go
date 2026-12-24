@@ -25,7 +25,7 @@ var boundaryPkgs = map[string]bool{
 // built by functions, error helpers, byte-level codecs, and crypto/rand's Int, which reads only the
 // reader it is given.
 var boundaryPure = map[string]bool{
-	"rand.Int": true,
+	"rand.Int":      true,
 	"syscall.Errno": true, "syscall.Signal": true, "os.FileMode": true,
 	"os.IsExist": true, "os.IsNotExist": true, "os.IsPermission": true, "os.IsTimeout": true, "os.NewSyscallError": true,
 	"unix.CmsgSpace": true, "unix.CmsgLen": true, "unix.ByteSliceToString": true, "unix.BytePtrFromString": true,
