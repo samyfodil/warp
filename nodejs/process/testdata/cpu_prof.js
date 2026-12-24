@@ -24,6 +24,12 @@ const script = path.join(TMP, 'busy.js');
 fs.writeFileSync(script, busy);
 const clean = (s) => s.split(TMP).join('<TMP>');
 const nameRE = /^CPU\.(\d{8})\.(\d{6})\.(\d+)\.(\d+)\.(\d{3})\.cpuprofile$/;
+// More samples than the default interval, 1ms, could take over the profile's span; how many and
+// over what span when not.
+const manySamples = (p) => {
+  const span = p.endTime - p.startTime;
+  return p.samples.length > span / 1000 ? [true] : [false, p.samples.length, 'in', span, 'us'];
+};
 const describe = (file, pid, many) => {
   const base = path.basename(file);
   const m = nameRE.exec(base);
@@ -57,7 +63,7 @@ const describe = (file, pid, many) => {
     'preorder', preorder);
   print('    samples', p.samples.length === p.timeDeltas.length, p.samples.every((s) => ids.has(s)),
     p.timeDeltas.every(Number.isInteger), Number.isInteger(p.startTime) && p.startTime <= p.endTime,
-    'position ticks', ticksAgree, ...(many ? ['many', p.samples.length > 200] : []));
+    'position ticks', ticksAgree, ...(many ? ['many', ...manySamples(p)] : []));
   // The script's frames down to its hottest node, the busy loop's.
   const parent = new Map();
   for (const n of p.nodes) for (const c of n.children ?? []) parent.set(c, n.id);

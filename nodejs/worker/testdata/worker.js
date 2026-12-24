@@ -58,7 +58,8 @@ async function main() {
     process.on('exit', (c) => require('worker_threads').parentPort.postMessage('exit event ' + c));
     throw new Error('with exit listener');
   `);
-  console.log('8', JSON.stringify(r.events));
+  // The exit listener's message and the error come over two ports, which nothing orders.
+  console.log('8', JSON.stringify(r.events.filter((e) => e[0] !== 'message')), JSON.stringify(r.events.filter((e) => e[0] === 'message')));
   r = await run(`const e = new Error('custom'); e.code = 'E_X'; e.extra = 1; throw e;`);
   console.log('9', JSON.stringify(r.events));
   r = await run(`throw 42`);
