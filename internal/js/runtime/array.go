@@ -168,11 +168,13 @@ func (vm *VM) opAppendSpread(dst, src value.Value, s errSite) error {
 		return nil
 	}
 	// General iterable: drive the iterator protocol. A non-iterable source is a TypeError. [[NextMethod]] is captured once
-	// (7.4.2 step 5).
+	// (7.4.2 step 5). Between steps the record is held in Go alone, and a step can run JS that collects (an
+	// interceptor's), so it is held in closeRoots for the loop, as iterToArray holds its own.
 	iter, next, err := vm.getIteratorRecordAt(src, s)
 	if err != nil {
 		return err
 	}
+	defer vm.releaseRoots(vm.holdRoots(iter, next))
 	for {
 		if err := vm.poll(); err != nil {
 			return err
