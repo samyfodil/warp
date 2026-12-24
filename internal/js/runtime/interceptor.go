@@ -571,7 +571,7 @@ func (vm *VM) cacheForwardedGlobal(gcacheRef, constIdx uint32, e *interceptorEnt
 	if !ok || vm.isSymbolKey(keyRef) {
 		return
 	}
-	fwd := fi.Forward(value.NewObject(e.global))
+	fwd := vm.icCallForward(fi, value.NewObject(e.global))
 	if !fwd.IsObject() {
 		return
 	}
@@ -644,7 +644,7 @@ func (vm *VM) watchedForGlobals(objRef uint32) bool {
 // icReadGlobal is a global variable load: the getter, then the realm's own global properties.
 // typeofSoft makes an unresolvable name undefined rather than a ReferenceError.
 func (vm *VM) icReadGlobal(e *interceptorEntry, target, keyRef uint32, typeofSoft bool) (value.Value, error) {
-	v, hit, err := e.named.Get(value.NewObject(e.global), vm.keyValue(keyRef))
+	v, hit, err := vm.icCallGet(e.named, value.NewObject(e.global), vm.keyValue(keyRef))
 	if err != nil || hit {
 		return v, err
 	}
@@ -664,7 +664,7 @@ func (vm *VM) icReadGlobal(e *interceptorEntry, target, keyRef uint32, typeofSof
 // WriteToReadOnlyProperty), a TypeError in strict code.
 func (vm *VM) icPutGlobal(e *interceptorEntry, target, keyRef uint32, v value.Value, strict bool) error {
 	global, key := value.NewObject(e.global), vm.keyValue(keyRef)
-	flags, queried, err := e.named.Query(global, key)
+	flags, queried, err := vm.icCallQuery(e.named, global, key)
 	if err != nil {
 		return err
 	}
@@ -674,7 +674,7 @@ func (vm *VM) icPutGlobal(e *interceptorEntry, target, keyRef uint32, v value.Va
 			return err
 		}
 	}
-	hit, err := e.named.Set(global, key, v, true, strict)
+	hit, err := vm.icCallSet(e.named, global, key, v, true, strict)
 	if err != nil || hit {
 		return err
 	}
@@ -698,11 +698,82 @@ func (vm *VM) icPutGlobal(e *interceptorEntry, target, keyRef uint32, v value.Va
 	return nil
 }
 
+// ── the embedder's callbacks ─────────────────────────────────────────────────────────────────────
+//
+// A callback runs as a host function does (callHost counts it in hostCallDepth): the engine code that
+// asks holds values only Go has, a builtin's that reads an intercepted object's items among them, so
+// collection waits for the callback. One that calls JS holding no raw values lifts its own hold
+// (LeaveHostCall), and no other.
+
+func (vm *VM) icCallGet(ic Interceptor, holder, key value.Value) (value.Value, bool, error) {
+	depth := vm.hostCallDepth
+	vm.hostCallDepth = depth + 1
+	v, hit, err := ic.Get(holder, key)
+	vm.hostCallDepth = depth
+	return v, hit, err
+}
+
+func (vm *VM) icCallSet(ic Interceptor, holder, key, v value.Value, contextual, throwOnError bool) (bool, error) {
+	depth := vm.hostCallDepth
+	vm.hostCallDepth = depth + 1
+	hit, err := ic.Set(holder, key, v, contextual, throwOnError)
+	vm.hostCallDepth = depth
+	return hit, err
+}
+
+func (vm *VM) icCallQuery(ic Interceptor, holder, key value.Value) (uint32, bool, error) {
+	depth := vm.hostCallDepth
+	vm.hostCallDepth = depth + 1
+	flags, hit, err := ic.Query(holder, key)
+	vm.hostCallDepth = depth
+	return flags, hit, err
+}
+
+func (vm *VM) icCallDelete(ic Interceptor, holder, key value.Value) (bool, bool, error) {
+	depth := vm.hostCallDepth
+	vm.hostCallDepth = depth + 1
+	deleted, hit, err := ic.Delete(holder, key)
+	vm.hostCallDepth = depth
+	return deleted, hit, err
+}
+
+func (vm *VM) icCallDefine(ic Interceptor, holder, key, desc value.Value) (bool, error) {
+	depth := vm.hostCallDepth
+	vm.hostCallDepth = depth + 1
+	hit, err := ic.Define(holder, key, desc)
+	vm.hostCallDepth = depth
+	return hit, err
+}
+
+func (vm *VM) icCallDescriptor(ic Interceptor, holder, key value.Value) (value.Value, bool, error) {
+	depth := vm.hostCallDepth
+	vm.hostCallDepth = depth + 1
+	desc, hit, err := ic.Descriptor(holder, key)
+	vm.hostCallDepth = depth
+	return desc, hit, err
+}
+
+func (vm *VM) icCallKeys(ic Interceptor, holder value.Value) ([]value.Value, error) {
+	depth := vm.hostCallDepth
+	vm.hostCallDepth = depth + 1
+	keys, err := ic.Keys(holder)
+	vm.hostCallDepth = depth
+	return keys, err
+}
+
+func (vm *VM) icCallForward(fi ForwardingInterceptor, holder value.Value) value.Value {
+	depth := vm.hostCallDepth
+	vm.hostCallDepth = depth + 1
+	fwd := fi.Forward(holder)
+	vm.hostCallDepth = depth
+	return fwd
+}
+
 // ── the proxy operations, for a global proxy or an intercepted object ─────────────────────────────
 
 func (vm *VM) icGet(e *interceptorEntry, targetRef, keyRef uint32, receiver value.Value) (value.Value, error) {
 	if ic := vm.handlerFor(e, keyRef); ic != nil {
-		v, hit, err := ic.Get(value.NewObject(e.global), vm.keyValue(keyRef))
+		v, hit, err := vm.icCallGet(ic, value.NewObject(e.global), vm.keyValue(keyRef))
 		if err != nil || hit {
 			return v, err
 		}
@@ -720,7 +791,7 @@ func (vm *VM) icSet(e *interceptorEntry, targetRef, keyRef uint32, v, receiver v
 	if e.object && !isReceiver {
 		// V8's SetPropertyInternal at an interceptor that is not the receiver's: no setter; a key the
 		// query reports goes to the receiver as its own property, read-only refusing.
-		flags, hit, err := ic.Query(holder, key)
+		flags, hit, err := vm.icCallQuery(ic, holder, key)
 		if err != nil {
 			return false, err
 		}
@@ -732,7 +803,7 @@ func (vm *VM) icSet(e *interceptorEntry, targetRef, keyRef uint32, v, receiver v
 		}
 		return vm.createDataOnReceiver(keyRef, v, receiver)
 	}
-	hit, err := ic.Set(holder, key, v, !isReceiver, false)
+	hit, err := vm.icCallSet(ic, holder, key, v, !isReceiver, false)
 	if err != nil {
 		return false, err
 	}
@@ -742,7 +813,7 @@ func (vm *VM) icSet(e *interceptorEntry, targetRef, keyRef uint32, v, receiver v
 	if e.object {
 		// OrdinarySet over the own property the query reports: a read-only one refuses, which a strict
 		// store throws for.
-		flags, hit, err := ic.Query(holder, key)
+		flags, hit, err := vm.icCallQuery(ic, holder, key)
 		if err != nil {
 			return false, err
 		}
@@ -755,7 +826,7 @@ func (vm *VM) icSet(e *interceptorEntry, targetRef, keyRef uint32, v, receiver v
 
 func (vm *VM) icHas(e *interceptorEntry, targetRef, keyRef uint32) (bool, error) {
 	if ic := vm.handlerFor(e, keyRef); ic != nil {
-		_, hit, err := ic.Query(value.NewObject(e.global), vm.keyValue(keyRef))
+		_, hit, err := vm.icCallQuery(ic, value.NewObject(e.global), vm.keyValue(keyRef))
 		if err != nil || hit {
 			return hit, err
 		}
@@ -765,7 +836,7 @@ func (vm *VM) icHas(e *interceptorEntry, targetRef, keyRef uint32) (bool, error)
 
 func (vm *VM) icDelete(e *interceptorEntry, targetRef, keyRef uint32) (bool, error) {
 	if ic := vm.handlerFor(e, keyRef); ic != nil {
-		deleted, hit, err := ic.Delete(value.NewObject(e.global), vm.keyValue(keyRef))
+		deleted, hit, err := vm.icCallDelete(ic, value.NewObject(e.global), vm.keyValue(keyRef))
 		if err != nil || hit {
 			return deleted, err
 		}
@@ -784,12 +855,12 @@ func (vm *VM) icOwnKeys(e *interceptorEntry, targetRef uint32) ([]value.Value, e
 	holder := value.NewObject(e.global)
 	var indexed, named []value.Value
 	if e.object && e.indexed != nil {
-		if indexed, err = e.indexed.Keys(holder); err != nil {
+		if indexed, err = vm.icCallKeys(e.indexed, holder); err != nil {
 			return nil, err
 		}
 	}
 	if e.named != nil {
-		if named, err = e.named.Keys(holder); err != nil {
+		if named, err = vm.icCallKeys(e.named, holder); err != nil {
 			return nil, err
 		}
 	}
@@ -833,18 +904,18 @@ func (vm *VM) icGetOwnProperty(e *interceptorEntry, targetRef, keyRef uint32) (v
 		return vm.targetOwnDescriptor(targetRef, keyRef)
 	}
 	holder, key := value.NewObject(e.global), vm.keyValue(keyRef)
-	desc, hit, err := ic.Descriptor(holder, key)
+	desc, hit, err := vm.icCallDescriptor(ic, holder, key)
 	if err != nil || hit {
 		return desc, err
 	}
-	flags, hit, err := ic.Query(holder, key)
+	flags, hit, err := vm.icCallQuery(ic, holder, key)
 	if err != nil {
 		return value.Undefined, err
 	}
 	if !hit {
 		return vm.targetOwnDescriptor(targetRef, keyRef)
 	}
-	v, hit, err := ic.Get(holder, key)
+	v, hit, err := vm.icCallGet(ic, holder, key)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -865,7 +936,7 @@ func (vm *VM) icDefineOwnProperty(e *interceptorEntry, targetRef, keyRef uint32,
 				return false, err
 			}
 		}
-		hit, err := ic.Define(value.NewObject(e.global), vm.keyValue(keyRef), descObj)
+		hit, err := vm.icCallDefine(ic, value.NewObject(e.global), vm.keyValue(keyRef), descObj)
 		if err != nil {
 			return false, err
 		}

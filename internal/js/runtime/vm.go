@@ -1388,7 +1388,7 @@ func (vm *VM) setGlobalRef(keyRef uint32, v value.Value) error {
 	g := vm.globalObj
 	if e, target := vm.globalInterceptor(); e != nil {
 		// V8 initializes a declared global with a store, which the setter sees before the global does.
-		hit, err := e.named.Set(value.NewObject(e.global), vm.keyValue(keyRef), v, true, false)
+		hit, err := vm.icCallSet(e.named, value.NewObject(e.global), vm.keyValue(keyRef), v, true, false)
 		if err != nil || hit {
 			return err
 		}
