@@ -305,6 +305,16 @@ func (m *mountFS) Rmdir(name string) error {
 	return m.base.Remove(name)
 }
 
+func (m *mountFS) Delete(name string) error {
+	if err := m.readOnly("remove", name); err != nil {
+		return err
+	}
+	if d, ok := m.base.(Deleter); ok {
+		return d.Delete(name)
+	}
+	return m.base.Remove(name)
+}
+
 func (m *mountFS) Symlink(oldname, newname string) error {
 	if _, in := m.rel(newname); in {
 		return &fs.PathError{Op: "symlink", Path: newname, Err: syscall.EEXIST}
