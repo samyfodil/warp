@@ -408,7 +408,11 @@ func (r *Runtime) mathSumprod(args []Value) (Value, error) {
 	intUsed, fltUsed := false, false
 	var flt tripleLength
 	pdone, qdone := false, false
+	mark := len(r.roots)
 	for {
+		// What the last step held is let go of, the total kept, so a long input's items and products
+		// do not pile up.
+		r.keepRoots(mark, total)
 		var p, q Value
 		var pok, qok bool
 		if !pdone {
@@ -416,12 +420,18 @@ func (r *Runtime) mathSumprod(args []Value) (Value, error) {
 				return Value{}, err
 			}
 			pdone = !pok
+			if pok {
+				r.hold(p) // across the next of the second iterator and the product, which can run Python
+			}
 		}
 		if !qdone {
 			if q, qok, err = r.next(qit); err != nil {
 				return Value{}, err
 			}
 			qdone = !qok
+			if qok {
+				r.hold(q)
+			}
 		}
 		finished := !pok && !qok
 		if !finished && (!pok || !qok) {

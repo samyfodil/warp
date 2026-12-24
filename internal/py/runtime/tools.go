@@ -270,28 +270,40 @@ func functoolsModule() {
 		if err != nil {
 			return Value{}, err
 		}
-		var acc Value
-		if len(args) == 3 {
+		// The result so far and the last call's arguments, which CPython's args tuple keeps until the
+		// next call, are held across the iterator's __next__ and the function: both run Python, which
+		// can collect.
+		mark := len(r.roots)
+		acc, started := Value{}, len(args) == 3
+		if started {
 			acc = args[2]
-		} else {
+		}
+		for {
 			x, ok, err := r.next(it)
 			if err != nil {
 				return Value{}, err
 			}
 			if !ok {
-				return Value{}, raise("TypeError", "reduce() of empty iterable with no initial value")
+				break
 			}
-			acc = x
-		}
-		for {
-			x, ok, err := r.next(it)
-			if err != nil || !ok {
-				return acc, err
+			if !started {
+				acc, started = x, true
+				r.keepRoots(mark, acc)
+				continue
+			}
+			r.keepRoots(mark, acc, x)
+			if r.gcDue() {
+				r.autoGC()
 			}
 			if acc, err = r.call(args[0], []Value{acc, x}); err != nil {
 				return Value{}, err
 			}
+			r.hold(acc)
 		}
+		if !started {
+			return Value{}, raise("TypeError", "reduce() of empty iterable with no initial value")
+		}
+		return acc, nil
 	})
 	partial := modFn("_functools", "partial", nil)
 	partialBuiltin = partial

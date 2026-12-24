@@ -606,6 +606,17 @@ func (r *Runtime) dropRoots(n int) {
 	r.roots = r.roots[:n]
 }
 
+// keepRoots makes vs the roots past n, for a loop that carries them into its next iteration: what
+// the roots past n held before is let go of once vs are counted, so a value kept never reaches zero.
+func (r *Runtime) keepRoots(n int, vs ...Value) {
+	r.hold(vs...)
+	kept := len(r.roots) - len(vs)
+	for _, v := range r.roots[n:kept] {
+		r.decRef(v)
+	}
+	r.roots = append(r.roots[:n], r.roots[kept:]...)
+}
+
 // releaseCell lets go of what the cell at c, storage its owner dropped, held.
 func (r *Runtime) releaseCell(c mem.Ref) {
 	if r.decRefVisit == nil {
