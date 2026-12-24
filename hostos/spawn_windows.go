@@ -280,6 +280,26 @@ func (realProc) Wait4(pid, options int) (int, int, Rusage, error) {
 	return pid, int(code), Rusage{}, nil
 }
 
+// WatchProcess waits for the child on a duplicate of its handle, which Wait4 keeps for its exit code.
+func (realProc) WatchProcess(pid int) (int, error) {
+	children.Lock()
+	h, ok := children.handles[pid]
+	children.Unlock()
+	if !ok {
+		return 0, syscall.ECHILD
+	}
+	self := windows.CurrentProcess()
+	var dup windows.Handle
+	if err := windows.DuplicateHandle(self, windows.Handle(h), self, &dup, windows.SYNCHRONIZE, false, 0); err != nil {
+		return 0, err
+	}
+	fd, err := watchChild(dup)
+	if err != nil {
+		windows.CloseHandle(dup)
+	}
+	return fd, err
+}
+
 // Terminator is a Windows host's control of other processes, which has no signals: end one with an
 // exit code, and tell whether one is still running. Both fail as OpenProcess does for a process
 // they cannot open.

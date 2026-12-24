@@ -49,6 +49,7 @@ const (
 	pipeConnect pipeOpKind = iota // ConnectNamedPipe on a server instance
 	pipePeek                      // a zero-byte ReadFile
 	pipeWrite
+	pipeExit // a child's end, which the goroutine waiting for it posts (WatchProcess)
 )
 
 // pipeOp is a call under way. The system writes its OVERLAPPED until the port gives it back, so
@@ -107,6 +108,10 @@ type pipeStream struct {
 	events  int16
 	note    windows.Overlapped
 	noteSet *afdSet // where its note is posted and not yet taken
+
+	// A child's watch (WatchProcess), whose h is the child's handle: readable once the child has
+	// ended. A close before the wait ended sets ev, and the goroutine waiting closes both.
+	child, exited, waited bool
 }
 
 var pipes struct {
@@ -192,6 +197,8 @@ func (op *pipeOp) finish(err error) {
 		if p.shut {
 			p.finishShutdown()
 		}
+	case pipeExit:
+		p.exited = true
 	case pipeConnect:
 		op.inst.op = nil
 		if p.closed {
@@ -505,6 +512,12 @@ func (winNet) PipeWriting(fd int) (int, error) {
 
 // ready is what p is ready for now, with pipes held.
 func (p *pipeStream) ready() int16 {
+	if p.child {
+		if p.exited {
+			return PollIn
+		}
+		return 0
+	}
 	if p.server != nil {
 		if len(p.server.connected) > 0 {
 			return PollIn
@@ -526,7 +539,7 @@ func (p *pipeStream) ready() int16 {
 
 // ensure starts what p waits on for the events it is armed for, with pipes held.
 func (p *pipeStream) ensure() {
-	if p.closed || p.gone || p.server != nil || p.events&PollIn == 0 {
+	if p.closed || p.gone || p.server != nil || p.child || p.events&PollIn == 0 {
 		return
 	}
 	if p.shut && p.write == nil && p.eofTimer == nil {
@@ -595,6 +608,43 @@ func (p *pipeStream) syncWrite(op *pipeOp, buf []byte) {
 	pipes.Lock()
 	op.finish(err)
 	pipes.Unlock()
+}
+
+// watchChild is a descriptor that owns process handle h and is readable once the process has ended.
+// The goroutine waiting on h posts the end to the pipes' port, behind the completions the end queued
+// first, the breaks of the process's pipes, as libuv's wait posts a process's end to the loop's port.
+func watchChild(h windows.Handle) (int, error) {
+	if _, err := pipePort(); err != nil {
+		return 0, err
+	}
+	ev, err := windows.CreateEvent(nil, 1, 0, nil)
+	if err != nil {
+		return 0, err
+	}
+	p := &pipeStream{fd: int(ev), h: h, ev: ev, child: true}
+	pipes.Lock()
+	fd := newPipe(p)
+	pipes.Unlock()
+	go p.waitExit()
+	return fd, nil
+}
+
+func (p *pipeStream) waitExit() {
+	windows.WaitForMultipleObjects([]windows.Handle{p.h, p.ev}, false, windows.INFINITE)
+	pipes.Lock()
+	defer pipes.Unlock()
+	p.waited = true
+	if p.closed {
+		windows.CloseHandle(p.ev)
+		windows.CloseHandle(p.h)
+		return
+	}
+	op := &pipeOp{kind: pipeExit, p: p}
+	pipes.ops[uintptr(unsafe.Pointer(&op.o))] = op
+	if windows.PostQueuedCompletionStatus(pipes.port, 0, 0, &op.o) != nil {
+		delete(pipes.ops, uintptr(unsafe.Pointer(&op.o)))
+		op.finish(nil)
+	}
 }
 
 // notify posts p's note to the set it is armed in when it is ready for what it waits on, with pipes
@@ -790,6 +840,13 @@ func (p *pipeStream) close() error {
 	p.closed = true
 	p.set, p.events = nil, 0
 	delete(pipes.byFd, p.fd)
+	if p.child {
+		if !p.waited {
+			return windows.SetEvent(p.ev)
+		}
+		windows.CloseHandle(p.ev)
+		return windows.CloseHandle(p.h)
+	}
 	if s := p.server; s != nil {
 		for _, inst := range s.pending {
 			windows.CloseHandle(inst.h)
