@@ -1,7 +1,6 @@
 package process
 
 import (
-	"path"
 	"strings"
 
 	"github.com/samyfodil/warp/js"
@@ -9,6 +8,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodeutil"
+	npath "github.com/samyfodil/warp/nodejs/path"
 	"github.com/samyfodil/warp/nodejs/require"
 )
 
@@ -525,7 +525,11 @@ func (w *warnings) onWarning(call js.FunctionCall) (js.Value, error) {
 				return js.Value{}, err
 			}
 		}
-		argv0 = strings.TrimSuffix(path.Base(argv0), ".exe")
+		p, err := npath.Of(w.r)
+		if err != nil {
+			return js.Value{}, err
+		}
+		argv0 = p.BasenameExt(argv0, ".exe")
 		msg.WriteString("\n(Use `" + argv0 + " " + flag + " ...` to show where the warning was created)")
 		w.helperSeen = true
 	}

@@ -108,6 +108,15 @@ func (g *Go) Basename(p string) string {
 	return wtf8.Encode(basename(us, nil, false, 0, isPosixPathSeparator))
 }
 
+// BasenameExt is path.basename(p, ext).
+func (g *Go) BasenameExt(p, ext string) string {
+	us := u(p)
+	if g.win {
+		return wtf8.Encode(basename(us, u(ext), true, driveStart(us), isPathSeparator))
+	}
+	return wtf8.Encode(basename(us, u(ext), true, 0, isPosixPathSeparator))
+}
+
 // Normalize is path.normalize(p).
 func (g *Go) Normalize(p string) string {
 	if g.win {
