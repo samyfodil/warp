@@ -1,0 +1,7 @@
+warning Warning Failed to load the ES module: $DIR\esmwarning_esm.js. Make sure to set "type": "module" in the nearest package.json file or use the .mjs extension.
+first caught SyntaxError Unexpected token 'export'
+warning Warning Failed to load the ES module: $DIR\esmwarning_esm.js. Make sure to set "type": "module" in the nearest package.json file or use the .mjs extension.
+second caught SyntaxError Unexpected token 'export'
+warning Warning Failed to load the ES module: $DIR\esmwarning_esm.js. Make sure to set "type": "module" in the nearest package.json file or use the .mjs extension.
+throwing listener caught Error listener
+end
