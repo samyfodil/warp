@@ -129,19 +129,19 @@ func TestNodeCommandLine(t *testing.T) {
 		{args: []string{"-e", phaseProbe}, stdout: "SyntaxError: Unexpected identifier 'source'\nSyntaxError: Unexpected identifier 'defer'\n"},
 		{args: []string{"--js-source-phase-imports", "-e", phaseProbe}, stdout: "ok\nSyntaxError: Unexpected identifier 'defer'\n"},
 		// --check compiles the program in its format and runs none of it; its SyntaxError rejects
-		// checkSyntax's promise.
+		// checkSyntax's promise, reported as an uncaught exception, which node prints through the C library.
 		{args: []string{"--check", "good.js", "a", "b"}},
 		{args: []string{"--check", "tla.mjs"}},
 		{args: []string{"-c", "pkg/m.js"}},
 		{args: []string{"--check", "--input-type=module"}, stdin: `import x from "y"; await 1`},
-		{args: []string{"--check", "bad.js"}, code: 1, errs: "$D/bad.js:2\nlet x = ;\n        ^\n\nSyntaxError: Unexpected token ';'\n" +
+		{args: []string{"--check", "bad.js"}, code: 1, c: true, errs: "$D/bad.js:2\nlet x = ;\n        ^\n\nSyntaxError: Unexpected token ';'\n" +
 			"    at wrapSafe (node:internal/modules/cjs/loader:1666:18)\n    at checkSyntax (node:internal/main/check_syntax:76:3)\n\nNode.js v23.11.1\n"},
-		{args: []string{"-c", "bad.mjs"}, code: 1, errs: "$D/bad.mjs:2\nexport let = 1;\n           ^\n\nSyntaxError: Unexpected token '='\n" +
+		{args: []string{"-c", "bad.mjs"}, code: 1, c: true, errs: "$D/bad.mjs:2\nexport let = 1;\n           ^\n\nSyntaxError: Unexpected token '='\n" +
 			"    at checkSyntax (node:internal/main/check_syntax:72:5)\n\nNode.js v23.11.1\n"},
-		{args: []string{"--check", "missing.js"}, code: 1, errs: "node:internal/modules/cjs/loader:1408\n  throw err;\n  ^\n\n" +
+		{args: []string{"--check", "missing.js"}, code: 1, c: true, errs: "node:internal/modules/cjs/loader:1408\n  throw err;\n  ^\n\n" +
 			"Error: Cannot find module '$D/missing.js'\n    at node:internal/modules/cjs/loader:1405:15\n" +
 			"    at node:internal/main/check_syntax:33:20 {\n  code: 'MODULE_NOT_FOUND',\n  requireStack: []\n}\n\nNode.js v23.11.1\n"},
-		{args: []string{"--check"}, stdin: "let x = ;", code: 1, errs: "[stdin]:1\nlet x = ;\n        ^\n\nSyntaxError: Unexpected token ';'\n" +
+		{args: []string{"--check"}, stdin: "let x = ;", code: 1, c: true, errs: "[stdin]:1\nlet x = ;\n        ^\n\nSyntaxError: Unexpected token ';'\n" +
 			"    at wrapSafe (node:internal/modules/cjs/loader:1666:18)\n    at checkSyntax (node:internal/main/check_syntax:76:3)\n" +
 			"    at node:internal/main/check_syntax:45:5\n    at Socket.<anonymous> (node:internal/process/execution:200:5)\n" +
 			"    at Socket.emit (node:events:519:35)\n    at endReadableNT (node:internal/streams/readable:1696:12)\n" +
