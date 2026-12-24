@@ -38,7 +38,8 @@ const warningScript = "node:internal/process/warning"
 // warningSites are the calls of node's lib/internal/process/warning.js that a stack trace shows.
 type warningSites struct {
 	noDeprecation, ctor, code, detailType, detail, typ, validateType, validateCode, create, notError, name,
-	noDeprecationAgain, throwDeprecation, throwTick, tick, capture, syncEmit, syncCreate, doEmit js.FrameSite
+	noDeprecationAgain, throwDeprecation, throwTick, tick, capture, syncEmit, syncCreate, doEmit,
+	onFile, onOut, outError, fileOpen, fileOut, fileOn, fileAppend, appendOut, closeSync js.FrameSite
 }
 
 func (w *warnings) site() *warningSites {
@@ -54,6 +55,9 @@ func (w *warnings) site() *warningSites {
 			capture:  at("createWarningObject", 199, 3),
 			syncEmit: at("emitWarningSync", 184, 11), syncCreate: at("emitWarningSync", 184, 27),
 			doEmit: at("doEmitWarning", 85, 11),
+			onFile: at("onWarning", 130, 12), onOut: at("onWarning", 132, 3), outError: at("writeOut", 56, 3),
+			fileOpen: at("writeToFile", 71, 15), fileOut: at("writeToFile", 73, 14), fileOn: at("writeToFile", 75, 13),
+			fileAppend: at("writeToFile", 77, 6), appendOut: at("", 79, 7), closeSync: at("closeFdOnExit", 61, 8),
 		}
 	}
 	return w.sites
@@ -529,9 +533,9 @@ func (w *warnings) onWarning(call js.FunctionCall) (js.Value, error) {
 		w.file, w.fileRead = builtin.OptionString(r, "--redirect-warnings"), true
 	}
 	if w.file != "" {
-		return js.Value{}, w.writeToFile(msg.String())
+		return js.Value{}, r.InFrameOf(w.site().onFile, call.This, w.listener, func() error { return w.writeToFile(msg.String()) })
 	}
-	return js.Value{}, w.writeOut(msg.String())
+	return js.Value{}, r.InFrameOf(w.site().onOut, call.This, w.listener, func() error { return w.writeOut(msg.String()) })
 }
 
 // writeToFile is node's writeToFile, of --redirect-warnings' file: opened for appending at the
@@ -552,14 +556,18 @@ func (w *warnings) writeToFile(message string) error {
 		if err != nil {
 			return err
 		}
-		fd, err := w.call(fs, "openSync", file, flags)
+		var fd js.Value
+		err = r.InFrame(w.site().fileOpen, js.Value{}, func() (err error) {
+			fd, err = w.call(fs, "openSync", file, flags)
+			return err
+		})
 		if _, thrown := goutil.Thrown(err); thrown {
-			return w.writeOut(message)
+			return r.InFrame(w.site().fileOut, js.Value{}, func() error { return w.writeOut(message) })
 		} else if err != nil {
 			return err
 		}
 		w.fd, w.fdOpen = fd, true
-		if err := w.closeAtExit(fd); err != nil {
+		if err := r.InFrame(w.site().fileOn, js.Value{}, func() error { return w.closeAtExit(fd) }); err != nil {
 			return err
 		}
 	}
@@ -569,23 +577,28 @@ func (w *warnings) writeToFile(message string) error {
 	}
 	done, err := goutil.Function(r, "", 1, func(c js.FunctionCall) (js.Value, error) {
 		if c.Argument(0).ToBoolean() {
-			return js.Value{}, w.writeOut(message)
+			return js.Value{}, r.InFrame(w.site().appendOut, js.Value{}, func() error { return w.writeOut(message) })
 		}
 		return js.Value{}, nil
 	})
 	if err != nil {
 		return err
 	}
-	_, err = w.call(fs, "appendFile", w.fd, line, done)
-	return err
+	return r.InFrame(w.site().fileAppend, js.Value{}, func() error {
+		_, err := w.call(fs, "appendFile", w.fd, line, done)
+		return err
+	})
 }
 
-// closeAtExit closes fd at the process's exit, whatever closing it throws.
+// closeAtExit has closeFdOnExit close fd at the process's exit, whatever closing it throws.
 func (w *warnings) closeAtExit(fd js.Value) error {
-	closeFile, err := goutil.Function(w.r, "", 0, func(js.FunctionCall) (js.Value, error) {
+	closeFile, err := goutil.Function(w.r, "closeFdOnExit", 0, func(js.FunctionCall) (js.Value, error) {
 		fs, err := require.Require(w.r, "fs")
 		if err == nil {
-			_, err = w.call(fs, "closeSync", fd)
+			err = w.r.InFrame(w.site().closeSync, js.Value{}, func() error {
+				_, err := w.call(fs, "closeSync", fd)
+				return err
+			})
 		}
 		if _, thrown := goutil.Thrown(err); thrown {
 			return js.Value{}, nil
@@ -644,8 +657,10 @@ func (w *warnings) writeOut(message string) error {
 	if err != nil {
 		return err
 	}
-	_, err = w.r.Call(logError, console, m)
-	return err
+	return w.r.InFrame(w.site().outError, js.Value{}, func() error {
+		_, err := w.r.Call(logError, console, m)
+		return err
+	})
 }
 
 // goGet is v[name] for any value, a primitive's through its wrapper's prototype.
