@@ -122,15 +122,17 @@ func (vm *VM) SetProfileIdle(idle bool) {
 }
 
 // tick counts a tick every interval and asks the runner to stop for it. A Go timer can end up to a
-// millisecond late, so an interval shorter than one is slept on a thread of its own, as V8's sampler
-// thread sleeps.
+// millisecond late, so an interval shorter than one is waited on a thread of its own, as V8's sampler
+// thread waits.
 func (p *profiler) tick(m *mem.Memory) {
 	defer close(p.done)
 	if p.interval < time.Millisecond {
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
+		t := hostos.NewThreadTicker(p.interval)
+		defer t.Stop()
 		for {
-			hostos.SleepThread(p.interval)
+			t.Wait()
 			select {
 			case <-p.stop:
 				return
