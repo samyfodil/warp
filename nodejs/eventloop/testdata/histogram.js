@@ -97,7 +97,10 @@ port1.postMessage(h);
 
 setTimeout(() => {
   const s = Date.now(); while (Date.now() - s < 60);
-  setTimeout(() => {
+  // The monitor's timer ticks at the clock's quantum (15.6 ms on Windows), late on a loaded machine:
+  // its samples are waited for, not a fixed time.
+  setTimeout(function check() {
+    if (m.count <= 3 && Date.now() - s < 5000) return setTimeout(check, 10);
     m.disable();
     const n = m.count;
     log('eld ran', n > 3, m.min > 1e6, m.max >= 50e6, m.max >= m.min, m.mean > 0, m.percentile(50) >= m.min, m.exceeds);

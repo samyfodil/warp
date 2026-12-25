@@ -58,11 +58,11 @@ diagnostic dir --cpu-prof --diagnostic-dir=diag <TMP>/busy.js status 0 signal nu
     frame "" file://<TMP>/busy.js 0:0 id true
     frame "outer" file://<TMP>/busy.js 2:14 id true
     frame "spin" file://<TMP>/busy.js 1:13 id true
-interval --cpu-prof --cpu-prof-interval=100 <TMP>/busy.js status 0 signal null
+interval --cpu-prof --cpu-prof-interval=10000 <TMP>/busy.js status 0 signal null
   file r7/CPU.<date true>.<time>.<pid true>.0.001.cpuprofile mode 600 ends "}"
     keys nodes,startTime,endTime,samples,timeDeltas node keys in order true
     root {"functionName":"(root)","scriptId":"0","url":"","lineNumber":-1,"columnNumber":-1} 0 then (program) preorder true
-    samples true true true true position ticks true many true
+    samples true true true true position ticks true spaced true
     frame "" file://<TMP>/busy.js 0:0 id true
     frame "outer" file://<TMP>/busy.js 2:14 id true
     frame "spin" file://<TMP>/busy.js 1:13 id true

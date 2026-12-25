@@ -7,6 +7,7 @@ package console
 
 import (
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodeutil"
 	"github.com/samyfodil/warp/nodejs/require"
@@ -49,7 +50,10 @@ type state struct {
 	bind, unshift, apply, repeat, slice                js.Value
 	objectKeys, objectValues, ownKeys, hasOwn, isArray js.Value
 	getOwnPropertyDescriptor, arrayFrom, toStringTag   js.Value
+	traceFn                                            js.Value
 
+	// fr are constructor.js's frames, which the methods run their calls that can reach JS in.
+	fr   *goutil.Frames
 	mods map[string]js.Value
 }
 
@@ -59,7 +63,8 @@ func get(r *js.Runtime) (*state, error) {
 	if s, ok := r.Data(stateKey{}).(*state); ok {
 		return s, nil
 	}
-	s := &state{r: r, sym: map[string]js.Value{}, mods: map[string]js.Value{}}
+	s := &state{r: r, sym: map[string]js.Value{}, mods: map[string]js.Value{},
+		fr: goutil.NewFrames(r, "node:internal/console/constructor")}
 	r.SetData(stateKey{}, s)
 	if err := s.init(); err != nil {
 		r.SetData(stateKey{}, nil)
@@ -170,6 +175,20 @@ func (s *state) init() error {
 	return s.defineConsole()
 }
 
+// in runs fn in the frame of node's function name called on this, at line:col, its first call that
+// can reach JS; at moves the frame to another of its calls.
+func (s *state) in(name string, line, col int, this js.Value, fn func() (js.Value, error)) (js.Value, error) {
+	var v js.Value
+	err := s.r.InFrame(s.fr.Site(name, line, col), this, func() error {
+		var err error
+		v, err = fn()
+		return err
+	})
+	return v, err
+}
+
+func (s *state) at(name string, line, col int) { s.fr.At(name, line, col) }
+
 // call calls f with this and args.
 func (s *state) call(f, this js.Value, args ...js.Value) (js.Value, error) {
 	return f.Call(this, args...)
@@ -243,6 +262,11 @@ func (s *state) defineConsole() error {
 	if s.proto, err = ctor.Get("prototype"); err != nil {
 		return err
 	}
+	// An instance is named by its constructor, as V8 names one new Console made (the global console
+	// is no instance, so its @@toStringTag names it).
+	if err := r.SetClassName(s.proto, "Console"); err != nil {
+		return err
+	}
 	hasInstance, err := r.NewFunction("value", func(call js.FunctionCall) (js.Value, error) {
 		inst := call.Argument(0)
 		if inst.IsNullish() {
@@ -269,8 +293,8 @@ func (s *state) defineConsole() error {
 		{"kBindProperties", 2, s.bindProperties},
 		{"kWriteToConsole", 2, s.writeToConsole},
 		{"kGetInspectOptions", 1, s.getInspectOptions},
-		{"kFormatForStdout", 1, s.formatFor("_stdout")},
-		{"kFormatForStderr", 1, s.formatFor("_stderr")},
+		{"kFormatForStdout", 1, s.formatFor("_stdout", 334)},
+		{"kFormatForStderr", 1, s.formatFor("_stderr", 343)},
 	} {
 		f, err := s.newFunc("value", m.length, m.fn)
 		if err != nil {
@@ -281,11 +305,11 @@ func (s *state) defineConsole() error {
 		}
 	}
 	for _, m := range []method{
-		{"log", 0, s.logTo("console.log", true)},
-		{"info", 0, s.logTo("console.info", true)},
-		{"debug", 0, s.logTo("console.debug", true)},
-		{"warn", 0, s.logTo("console.warn", false)},
-		{"error", 0, s.logTo("console.error", false)},
+		{"log", 0, s.logTo("log", 380, "console.log", true)},
+		{"info", 0, s.logTo("info", 387, "console.info", true)},
+		{"debug", 0, s.logTo("debug", 394, "console.debug", true)},
+		{"warn", 0, s.logTo("warn", 401, "console.warn", false)},
+		{"error", 0, s.logTo("error", 408, "console.error", false)},
 		{"dir", 2, s.dir},
 		{"time", 0, s.time},
 		{"timeEnd", 0, s.timeEnd},
@@ -302,6 +326,9 @@ func (s *state) defineConsole() error {
 		f, err := s.newFunc(m.name, m.length, m.fn)
 		if err != nil {
 			return err
+		}
+		if m.name == "trace" {
+			s.traceFn = f
 		}
 		if err := s.proto.Set(m.name, f); err != nil {
 			return err
@@ -561,22 +588,30 @@ func (s *state) safeMap() (js.Value, error) {
 // not yet emitted gets a noop listener, so it is not an uncaught exception.
 func (s *state) writeErrorHandler(call js.FunctionCall) (js.Value, error) {
 	instance, e := call.Argument(0), call.Argument(2)
-	stream, err := s.streamOf(instance, call.Argument(1))
-	if err != nil || e.IsNull() {
-		return js.Value{}, err
+	col := 35
+	if call.Argument(1).SameAs(s.sym["kUseStdout"]) {
+		col = 16
 	}
-	ws, err := stream.Get("_writableState")
-	if err != nil {
-		return js.Value{}, err
-	}
-	if ws.IsNullish() {
-		return js.Value{}, s.r.ThrowTypeError("Cannot read properties of %s (reading 'errorEmitted')", ws.String())
-	}
-	emitted, err := ws.Get("errorEmitted")
-	if err != nil || emitted.ToBoolean() {
-		return js.Value{}, err
-	}
-	return js.Value{}, s.noopOnError(stream)
+	return s.in("", 357, col, js.Value{}, func() (js.Value, error) {
+		stream, err := s.streamOf(instance, call.Argument(1))
+		if err != nil || e.IsNull() {
+			return js.Value{}, err
+		}
+		s.at("", 358, 33)
+		ws, err := stream.Get("_writableState")
+		if err != nil {
+			return js.Value{}, err
+		}
+		s.at("", 358, 48)
+		if ws.IsNullish() {
+			return js.Value{}, s.r.ThrowTypeError("Cannot read properties of %s (reading 'errorEmitted')", ws.String())
+		}
+		emitted, err := ws.Get("errorEmitted")
+		if err != nil || emitted.ToBoolean() {
+			return js.Value{}, err
+		}
+		return js.Value{}, s.noopOnError(stream, "", 364, 18, 16)
+	})
 }
 
 func (s *state) streamOf(instance, streamSymbol js.Value) (js.Value, error) {
@@ -586,19 +621,27 @@ func (s *state) streamOf(instance, streamSymbol js.Value) (js.Value, error) {
 	return instance.Get("_stderr")
 }
 
-// noopOnError adds the noop 'error' listener when the stream has none.
-func (s *state) noopOnError(stream js.Value) error {
+// noopOnError adds the noop 'error' listener when the stream has none: node's function name asks at
+// line:countCol, and adds it on the next line at onceCol.
+func (s *state) noopOnError(stream js.Value, name string, line, countCol, onceCol int) error {
+	s.at(name, line, countCol)
 	n, err := s.invoke(stream, "listenerCount", s.val("error"))
 	if err != nil {
 		return err
 	}
 	if x, _ := n.ToNumber(); x == 0 {
+		s.at(name, line+1, onceCol)
 		_, err = s.invoke(stream, "once", s.val("error"), s.noop)
 	}
 	return err
 }
 
+// writeToConsole is kWriteToConsole, the function "value" of node's.
 func (s *state) writeToConsole(call js.FunctionCall) (js.Value, error) {
+	return s.in("value", 271, 33, call.This, func() (js.Value, error) { return s.writeToConsoleIn(call) })
+}
+
+func (s *state) writeToConsoleIn(call js.FunctionCall) (js.Value, error) {
 	this := call.This
 	ignoreErrors, err := this.Get("_ignoreErrors")
 	if err != nil {
@@ -609,18 +652,21 @@ func (s *state) writeToConsole(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	useStdout := call.Argument(0).SameAs(s.sym["kUseStdout"])
+	streamCol, handler, handlerCol := 54, "_stderrErrorHandler", 41
+	if useStdout {
+		streamCol, handler, handlerCol = 39, "_stdoutErrorHandler", 14
+	}
+	s.at("value", 275, streamCol)
 	stream, err := s.streamOf(this, call.Argument(0))
 	if err != nil {
 		return js.Value{}, err
 	}
-	handler := "_stderrErrorHandler"
-	if useStdout {
-		handler = "_stdoutErrorHandler"
-	}
+	s.at("value", 277, handlerCol)
 	errorHandler, err := this.Get(handler)
 	if err != nil {
 		return js.Value{}, err
 	}
+	s.at("value", 285, 14)
 	str, err := call.Argument(1).ToString()
 	if err != nil {
 		return js.Value{}, err
@@ -630,15 +676,18 @@ func (s *state) writeToConsole(call js.FunctionCall) (js.Value, error) {
 	}
 	str += "\n"
 	if ignoreErrors.IsBool() && !ignoreErrors.ToBoolean() {
+		s.at("value", 287, 49)
 		return s.invoke(stream, "write", s.val(str))
 	}
 	if stream.IsNullish() {
+		s.at("value", 306, 16)
 		return js.Value{}, s.r.ThrowTypeError("Cannot read properties of %s (reading 'removeListener')", stream.String())
 	}
 	werr := func() error {
-		if err := s.noopOnError(stream); err != nil {
+		if err := s.noopOnError(stream, "value", 295, 20, 18); err != nil {
 			return err
 		}
+		s.at("value", 298, 16)
 		_, err := s.invoke(stream, "write", s.val(str), errorHandler)
 		return err
 	}()
@@ -648,6 +697,7 @@ func (s *state) writeToConsole(call js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
+			s.at("value", 302, 13)
 			is, err := overflow.Call(js.Value{}, ex.Value())
 			if err != nil {
 				return js.Value{}, err
@@ -657,6 +707,7 @@ func (s *state) writeToConsole(call js.FunctionCall) (js.Value, error) {
 			}
 		}
 	}
+	s.at("value", 306, 16)
 	if _, err := s.invoke(stream, "removeListener", s.val("error"), s.noop); err != nil {
 		return js.Value{}, err
 	}
@@ -675,143 +726,166 @@ func replaceNewlines(s, with string) string {
 	return string(out)
 }
 
+// getInspectOptions is kGetInspectOptions, the function "value" of node's.
 func (s *state) getInspectOptions(call js.FunctionCall) (js.Value, error) {
 	this := call.This
-	color, err := this.GetKey(s.sym["kColorMode"])
-	if err != nil {
-		return js.Value{}, err
-	}
-	if color.EqualsString("auto") {
-		should, err := s.fn("internal/util/colors", "shouldColorize")
+	return s.in("value", 314, 23, this, func() (js.Value, error) {
+		color, err := this.GetKey(s.sym["kColorMode"])
 		if err != nil {
 			return js.Value{}, err
 		}
-		if color, err = should.Call(js.Value{}, call.Argument(0)); err != nil {
-			return js.Value{}, err
-		}
-	}
-	options, err := this.GetPrivate(inspectOptions)
-	if err != nil {
-		return js.Value{}, err
-	}
-	if options.ToBoolean() {
-		colors, err := options.Get("colors")
-		if err != nil {
-			return js.Value{}, err
-		}
-		if colors.IsUndefined() {
-			if err := options.Set("colors", color); err != nil {
+		if color.EqualsString("auto") {
+			should, err := s.fn("internal/util/colors", "shouldColorize")
+			if err != nil {
+				return js.Value{}, err
+			}
+			s.at("value", 316, 34)
+			if color, err = should.Call(js.Value{}, call.Argument(0)); err != nil {
 				return js.Value{}, err
 			}
 		}
-		return options, nil
-	}
-	if color.ToBoolean() {
-		return s.colorOpts, nil
-	}
-	return s.noColorOpts, nil
+		options, err := this.GetPrivate(inspectOptions)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if options.ToBoolean() {
+			s.at("value", 321, 21)
+			colors, err := options.Get("colors")
+			if err != nil {
+				return js.Value{}, err
+			}
+			if colors.IsUndefined() {
+				s.at("value", 322, 26)
+				if err := options.Set("colors", color); err != nil {
+					return js.Value{}, err
+				}
+			}
+			return options, nil
+		}
+		if color.ToBoolean() {
+			return s.colorOpts, nil
+		}
+		return s.noColorOpts, nil
+	})
 }
 
-// formatFor is kFormatForStdout or kFormatForStderr: args with the stream's inspect options put
-// first, formatted by formatWithOptions.
-func (s *state) formatFor(stream string) js.Func {
+// formatFor is kFormatForStdout or kFormatForStderr, the function "value" of node's at line: args
+// with the stream's inspect options put first, formatted by formatWithOptions.
+func (s *state) formatFor(stream string, line int) js.Func {
 	return func(call js.FunctionCall) (js.Value, error) {
 		this, args := call.This, call.Argument(0)
-		st, err := this.Get(stream)
-		if err != nil {
-			return js.Value{}, err
-		}
-		opts, err := s.invoke(this, s.sym["kGetInspectOptions"], st)
-		if err != nil {
-			return js.Value{}, err
-		}
-		if _, err := s.unshift.Call(args, opts); err != nil {
-			return js.Value{}, err
-		}
-		format, err := s.fn("internal/util/inspect", "formatWithOptions")
-		if err != nil {
-			return js.Value{}, err
-		}
-		return s.apply.Call(js.Value{}, format, js.Value{}, args)
+		return s.in("value", line, 50, this, func() (js.Value, error) {
+			st, err := this.Get(stream)
+			if err != nil {
+				return js.Value{}, err
+			}
+			s.at("value", line, 44)
+			opts, err := s.invoke(this, s.sym["kGetInspectOptions"], st)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if _, err := s.unshift.Call(args, opts); err != nil {
+				return js.Value{}, err
+			}
+			format, err := s.fn("internal/util/inspect", "formatWithOptions")
+			if err != nil {
+				return js.Value{}, err
+			}
+			s.at("value", line+2, 14)
+			return s.apply.Call(js.Value{}, format, js.Value{}, args)
+		})
 	}
 }
 
 // ── the methods ─────────────────────────────────────────────────────────────────────────────────
 
-// logTo is log, info, debug (to stdout), warn and error (to stderr), publishing their arguments on
-// the diagnostics channel named ch first.
-func (s *state) logTo(ch string, stdout bool) js.Func {
+// logTo is log, info, debug (to stdout), warn and error (to stderr), node's method name at line:
+// their arguments published on the diagnostics channel named ch first.
+func (s *state) logTo(name string, line int, ch string, stdout bool) js.Func {
 	return func(call js.FunctionCall) (js.Value, error) {
 		this := call.This
 		args, err := s.r.NewArray(call.Arguments...)
 		if err != nil {
 			return js.Value{}, err
 		}
-		if err := s.publish(ch, args); err != nil {
+		return s.in(name, line+1, len(name)+12, this, func() (js.Value, error) {
+			if err := s.publish(name, line, ch, args); err != nil {
+				return js.Value{}, err
+			}
+			format, use := s.sym["kFormatForStderr"], s.sym["kUseStderr"]
+			if stdout {
+				format, use = s.sym["kFormatForStdout"], s.sym["kUseStdout"]
+			}
+			s.at(name, line+4, 61)
+			str, err := s.invoke(this, format, args)
+			if err != nil {
+				return js.Value{}, err
+			}
+			s.at(name, line+4, 26)
+			_, err = s.invoke(this, s.sym["kWriteToConsole"], use, str)
 			return js.Value{}, err
-		}
-		format, use := s.sym["kFormatForStderr"], s.sym["kUseStderr"]
-		if stdout {
-			format, use = s.sym["kFormatForStdout"], s.sym["kUseStdout"]
-		}
-		str, err := s.invoke(this, format, args)
-		if err != nil {
-			return js.Value{}, err
-		}
-		_, err = s.invoke(this, s.sym["kWriteToConsole"], use, str)
-		return js.Value{}, err
+		})
 	}
 }
 
-func (s *state) publish(name string, args js.Value) error {
+// publish publishes args on the channel named ch when it has subscribers, as node's method name at
+// line does on the next two lines (onLog.hasSubscribers, onLog.publish).
+func (s *state) publish(name string, line int, ch string, args js.Value) error {
 	channel, err := s.fn("diagnostics_channel", "channel")
 	if err != nil {
 		return err
 	}
-	ch, err := channel.Call(js.Value{}, s.val(name))
+	c, err := channel.Call(js.Value{}, s.val(ch))
 	if err != nil {
 		return err
 	}
-	has, err := ch.Get("hasSubscribers")
+	has, err := c.Get("hasSubscribers")
 	if err != nil || !has.ToBoolean() {
 		return err
 	}
-	_, err = s.invoke(ch, "publish", args)
+	s.at(name, line+2, len(name)+10)
+	_, err = s.invoke(c, "publish", args)
 	return err
 }
 
 func (s *state) dir(call js.FunctionCall) (js.Value, error) {
 	this := call.This
-	opts, err := s.r.NewObject()
-	if err != nil {
-		return js.Value{}, err
-	}
-	if err := opts.Set("customInspect", false); err != nil {
-		return js.Value{}, err
-	}
-	stdout, err := this.Get("_stdout")
-	if err != nil {
-		return js.Value{}, err
-	}
-	io, err := s.invoke(this, s.sym["kGetInspectOptions"], stdout)
-	if err != nil {
-		return js.Value{}, err
-	}
-	for _, src := range []js.Value{io, call.Argument(1)} {
-		if err := s.spread(opts, src); err != nil {
+	return s.in("dir", 418, 40, this, func() (js.Value, error) {
+		opts, err := s.r.NewObject()
+		if err != nil {
 			return js.Value{}, err
 		}
-	}
-	inspect, err := s.fn("internal/util/inspect", "inspect")
-	if err != nil {
+		if err := opts.Set("customInspect", false); err != nil {
+			return js.Value{}, err
+		}
+		stdout, err := this.Get("_stdout")
+		if err != nil {
+			return js.Value{}, err
+		}
+		s.at("dir", 418, 34)
+		io, err := s.invoke(this, s.sym["kGetInspectOptions"], stdout)
+		if err != nil {
+			return js.Value{}, err
+		}
+		for i, src := range []js.Value{io, call.Argument(1)} {
+			s.at("dir", 418+i, 7)
+			if err := s.spread(opts, src); err != nil {
+				return js.Value{}, err
+			}
+		}
+		inspect, err := s.fn("internal/util/inspect", "inspect")
+		if err != nil {
+			return js.Value{}, err
+		}
+		s.at("dir", 416, 39)
+		str, err := inspect.Call(js.Value{}, call.Argument(0), opts)
+		if err != nil {
+			return js.Value{}, err
+		}
+		s.at("dir", 416, 26)
+		_, err = s.invoke(this, s.sym["kWriteToConsole"], s.sym["kUseStdout"], str)
 		return js.Value{}, err
-	}
-	str, err := inspect.Call(js.Value{}, call.Argument(0), opts)
-	if err != nil {
-		return js.Value{}, err
-	}
-	_, err = s.invoke(this, s.sym["kWriteToConsole"], s.sym["kUseStdout"], str)
-	return js.Value{}, err
+	})
 }
 
 // spread copies src's own enumerable properties onto dst, as {...src} does.
@@ -991,6 +1065,7 @@ func (s *state) timeLogImpl(this js.Value, label string, lv js.Value, implementa
 	return true, err
 }
 
+// trace runs in its own frame, which captureStackTrace(err, trace) leaves out with those above it.
 func (s *state) trace(call js.FunctionCall) (js.Value, error) {
 	r := s.r
 	this := call.This
@@ -998,35 +1073,38 @@ func (s *state) trace(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	msg, err := s.invoke(this, s.sym["kFormatForStderr"], args)
-	if err != nil {
-		return js.Value{}, err
-	}
-	e, err := r.NewObject()
-	if err != nil {
-		return js.Value{}, err
-	}
-	if err := e.Set("name", "Trace"); err != nil {
-		return js.Value{}, err
-	}
-	if err := e.Set("message", msg); err != nil {
-		return js.Value{}, err
-	}
-	errCtor, err := nodeutil.Error(r)
-	if err != nil {
-		return js.Value{}, err
-	}
-	// A host function is no frame of the stack, as a V8 API function is not, so the trace starts at
-	// the caller with no constructorOpt to cut at.
-	if _, err := s.invoke(errCtor, "captureStackTrace", e); err != nil {
-		return js.Value{}, err
-	}
-	stack, err := e.Get("stack")
-	if err != nil {
-		return js.Value{}, err
-	}
-	_, err = s.invoke(this, "error", stack)
-	return js.Value{}, err
+	return js.Value{}, r.InFrameOf(s.fr.Site("trace", 438, 38), this, s.traceFn, func() error {
+		msg, err := s.invoke(this, s.sym["kFormatForStderr"], args)
+		if err != nil {
+			return err
+		}
+		e, err := r.NewObject()
+		if err != nil {
+			return err
+		}
+		if err := e.Set("name", "Trace"); err != nil {
+			return err
+		}
+		if err := e.Set("message", msg); err != nil {
+			return err
+		}
+		errCtor, err := nodeutil.Error(r)
+		if err != nil {
+			return err
+		}
+		s.at("trace", 440, 5)
+		if _, err := s.invoke(errCtor, "captureStackTrace", e, s.traceFn); err != nil {
+			return err
+		}
+		s.at("trace", 441, 20)
+		stack, err := e.Get("stack")
+		if err != nil {
+			return err
+		}
+		s.at("trace", 441, 10)
+		_, err = s.invoke(this, "error", stack)
+		return err
+	})
 }
 
 func (s *state) assert(call js.FunctionCall) (js.Value, error) {
@@ -1042,16 +1120,19 @@ func (s *state) assert(call js.FunctionCall) (js.Value, error) {
 	} else {
 		args = append([]js.Value{s.val("Assertion failed")}, args...)
 	}
-	warn, err := call.This.Get("warn")
-	if err != nil {
-		return js.Value{}, err
-	}
 	arr, err := s.r.NewArray(args...)
 	if err != nil {
 		return js.Value{}, err
 	}
-	_, err = s.apply.Call(js.Value{}, warn, call.This, arr)
-	return js.Value{}, err
+	return s.in("assert", 453, 25, call.This, func() (js.Value, error) {
+		warn, err := call.This.Get("warn")
+		if err != nil {
+			return js.Value{}, err
+		}
+		s.at("assert", 453, 7)
+		_, err = s.apply.Call(js.Value{}, warn, call.This, arr)
+		return js.Value{}, err
+	})
 }
 
 func (s *state) clear(call js.FunctionCall) (js.Value, error) {
@@ -1087,6 +1168,10 @@ func (s *state) clear(call js.FunctionCall) (js.Value, error) {
 }
 
 func (s *state) count(call js.FunctionCall) (js.Value, error) {
+	return s.in("count", 477, 13, call.This, func() (js.Value, error) { return s.countIn(call) })
+}
+
+func (s *state) countIn(call js.FunctionCall) (js.Value, error) {
 	label, lv, err := s.label(call.Argument(0))
 	if err != nil {
 		return js.Value{}, err
@@ -1110,6 +1195,7 @@ func (s *state) count(call js.FunctionCall) (js.Value, error) {
 	if _, err := s.invoke(counts, "set", lv, s.val(n)); err != nil {
 		return js.Value{}, err
 	}
+	s.at("count", 486, 10)
 	_, err = s.invoke(call.This, "log", s.val(label+": "+s.val(n).String()))
 	return js.Value{}, err
 }
@@ -1127,29 +1213,39 @@ func (s *state) countReset(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	label, lv, err := s.label(raw)
-	if err != nil {
-		return js.Value{}, err
-	}
+	line, col := 497, 19
 	if !has.ToBoolean() {
-		return js.Value{}, s.emitWarning("Count for '" + label + "' does not exist")
+		line, col = 493, 27
 	}
-	_, err = s.invoke(counts, "delete", lv)
-	return js.Value{}, err
+	return s.in("countReset", line, col, call.This, func() (js.Value, error) {
+		label, lv, err := s.label(raw)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if !has.ToBoolean() {
+			s.at("countReset", 493, 15)
+			return js.Value{}, s.emitWarning("Count for '" + label + "' does not exist")
+		}
+		_, err = s.invoke(counts, "delete", lv)
+		return js.Value{}, err
+	})
 }
 
 func (s *state) group(call js.FunctionCall) (js.Value, error) {
 	this := call.This
 	if len(call.Arguments) > 0 {
-		log, err := this.Get("log")
-		if err != nil {
-			return js.Value{}, err
-		}
 		args, err := s.r.NewArray(call.Arguments...)
 		if err != nil {
 			return js.Value{}, err
 		}
-		if _, err := s.apply.Call(js.Value{}, log, this, args); err != nil {
+		if _, err := s.in("group", 502, 25, this, func() (js.Value, error) {
+			log, err := this.Get("log")
+			if err != nil {
+				return js.Value{}, err
+			}
+			s.at("group", 502, 7)
+			return s.apply.Call(js.Value{}, log, this, args)
+		}); err != nil {
 			return js.Value{}, err
 		}
 	}

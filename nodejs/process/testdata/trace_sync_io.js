@@ -74,7 +74,7 @@ for (const name of ['readFileBuffer', 'readFileUtf8', 'readFileEmpty', 'readFile
   'spawn']) {
   fs.rmSync(path.join(TMP, 'w'), { recursive: true, force: true });
   const c = spawnSync(process.execPath, ['--trace-sync-io', child, name], { encoding: 'utf8' });
-  const traces = c.stderr.split('WARNING: Detected use of sync API\n').length - 1;
+  const traces = c.stderr.split(/WARNING: Detected use of sync API\r?\n/).length - 1;
   print(name, 'status', c.status, 'stdout', JSON.stringify(c.stdout),
     'traces', name === 'realpath' ? `${traces - depth} past TMP` : traces);
   if (['zlib', 'random', 'kdf', 'spawn'].includes(name)) {
@@ -120,7 +120,8 @@ const steps = [
   ['rmdir recursive missing', (cb) => fs.rmdir(path.join(TMP, 'none'), { recursive: true }, cb)],
   ['rm missing forced', (cb) => fs.rm(path.join(TMP, 'none'), { recursive: true, force: true }, cb)],
   ['promises.rm', (cb) => fs.promises.rm(locked, { recursive: true, maxRetries: 1, retryDelay: 1 }).then(() => cb(null), cb)],
-  ['unlocked', (cb) => { fs.chmodSync(path.join(locked, 'sub'), 0o700); cb(null); }],
+  // A mode does not keep Windows from removing a directory's entries, so the tree is gone there.
+  ['unlocked', (cb) => { if (fs.existsSync(path.join(locked, 'sub'))) fs.chmodSync(path.join(locked, 'sub'), 0o700); cb(null); }],
   ['rm tree', (cb) => fs.rm(locked, { recursive: true }, cb)],
   ['rm file', (cb) => fs.rm(path.join(TMP, 'file'), cb)],
   ['rm empty dir', (cb) => { fs.mkdirSync(locked); fs.rm(locked, { recursive: true }, cb); }],

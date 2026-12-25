@@ -227,8 +227,10 @@ show('giant p', () => crypto.createDiffieHellman(giant).verifyError);
 for (const g of ['modp1', 'modp2', 'modp5', 'modp14', 'modp15', 'modp16', 'modp17', 'modp18', 'MODP14', 'modp3', 'nope', 'ffdhe2048']) {
   show(`group ${g}`, () => {
     const dh = crypto.getDiffieHellman(g);
+    // A group's private key fills its last byte half the time (MODP14's 225 bits), so the longest
+    // of 8 would be a byte short once in 256 runs, in node too.
     let max = 0;
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 32; i++) {
       const d = crypto.getDiffieHellman(g);
       d.generateKeys();
       max = Math.max(max, d.getPrivateKey().length);

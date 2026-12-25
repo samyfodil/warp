@@ -16,3 +16,6 @@ func TestConsoleAgainstNode(t *testing.T) { nodetest.CheckProcess(t, "testdata/c
 func TestConsoleMethodsAgainstNode(t *testing.T) {
 	nodetest.CheckProcess(t, "testdata/methods.js", false)
 }
+
+// The frames of node's console functions in stacks taken under them.
+func TestConsoleFrames(t *testing.T) { nodetest.Check(t, "testdata/frames.js", nil) }

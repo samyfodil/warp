@@ -77,7 +77,7 @@ func newSlotsObject(b *kbuild.B, proto uint32, body int32, keys int32, vals ...k
 		b.Store64(box, cellBody+8, v.Payload)
 		e := int32(cellBody + value.ObjEntriesOff + i*value.PropEntrySize)
 		b.Store32(obj, e+value.PropNameOff, b.Load32(b.Const(0), keys+int32(4*i)))
-		b.Store32(obj, e+value.PropFlagsOff, b.Const(uint64(value.PropPrivate|value.PropWritable)))
+		b.Store32(obj, e+value.PropFlagsOff, b.Const(uint64(value.PropPrivate|value.PropWritable|value.PropConfigurable)))
 		b.Store64(obj, e+value.PropValueOff, b.Const(value.KindBox))
 		b.Store64(obj, e+value.PropValueOff+8, box)
 	}
