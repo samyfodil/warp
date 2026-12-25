@@ -102,7 +102,7 @@ func (r *Runtime) constructPlain(cls Value, ci *ctorInfo, args []Value, kwn []st
 		}
 		return inst, nil
 	}
-	res, err := r.callKw(ci.init, append([]Value{inst}, args...), kwn, kwv)
+	res, err := r.callSpecialKw(ci.init, inst, args, kwn, kwv)
 	if err != nil {
 		return Value{}, err
 	}

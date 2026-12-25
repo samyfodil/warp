@@ -200,7 +200,7 @@ func (r *Runtime) constructInstance(cls Value, args []Value, kwn []string, kwv [
 		return inst, nil
 	}
 	r.hold(inst)
-	res, err := r.callKw(init, append([]Value{inst}, args...), kwn, kwv)
+	res, err := r.callSpecialKw(init, inst, args, kwn, kwv)
 	if err != nil {
 		return Value{}, err
 	}
