@@ -156,6 +156,7 @@ func (r *Runtime) subset(g Value, xs []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
+	r.hold(d) // across the __notes__ lookup and copy, which can run Python
 	if !r.isGroup(d) {
 		return Value{}, raise("TypeError", "derive must return an instance of BaseExceptionGroup")
 	}

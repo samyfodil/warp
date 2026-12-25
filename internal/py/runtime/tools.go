@@ -91,7 +91,14 @@ func (r *Runtime) nextTool(ref mem.Ref) (Value, bool, error) {
 	if fn.Kind == model.KNone {
 		return Value{}, false, nil
 	}
+	// As calliter_iternext: a StopIteration from the callable ends the iteration as the sentinel does,
+	// and either lets go of both.
 	v, err := r.call(fn, nil)
+	if r.errIs(err, "StopIteration") {
+		r.setTS(ref, 0, None)
+		r.setTS(ref, 1, None)
+		return Value{}, false, nil
+	}
 	if err != nil {
 		return Value{}, false, err
 	}
@@ -99,10 +106,15 @@ func (r *Runtime) nextTool(ref mem.Ref) (Value, bool, error) {
 	// first, as calliter_iternext compares.
 	mark := len(r.roots)
 	r.hold(v)
-	if eq, err := r.equal(r.ts(ref, 1), v); err != nil || eq {
-		r.dropRoots(mark)
-		r.setTS(ref, 0, None)
+	eq, err := r.equal(r.ts(ref, 1), v)
+	r.dropRoots(mark)
+	if err != nil {
 		return Value{}, false, err
+	}
+	if eq {
+		r.setTS(ref, 0, None)
+		r.setTS(ref, 1, None)
+		return Value{}, false, nil
 	}
 	return v, true, nil
 }

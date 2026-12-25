@@ -1285,9 +1285,16 @@ func (r *Runtime) dequeCompare(v, w Value, op bytecode.Op) (Value, error) {
 	r.hold(it2)
 	var x, y Value
 	var xok, yok bool
+	// Each pair is held across the other's __next__, __eq__, its answer's __bool__ and the ordering:
+	// all can run Python, which may let go of an item (a deque cleared).
+	mark := len(r.roots)
 	for {
+		r.dropRoots(mark)
 		if x, xok, err = r.next(it1); err != nil {
 			return Value{}, err
+		}
+		if xok {
+			r.hold(x)
 		}
 		if y, yok, err = r.next(it2); err != nil {
 			return Value{}, err
@@ -1295,6 +1302,7 @@ func (r *Runtime) dequeCompare(v, w Value, op bytecode.Op) (Value, error) {
 		if !xok || !yok {
 			break
 		}
+		r.hold(y)
 		eq, err := r.equal(x, y)
 		if err != nil {
 			return Value{}, err
