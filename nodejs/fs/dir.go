@@ -257,7 +257,7 @@ func (a *api) installDirHandle() error {
 		return err
 	}
 	illegal := func(js.FunctionCall) (js.Value, error) { return js.Value{}, r.ThrowTypeError("Illegal constructor") }
-	ctor, err := goutil.Class(r, "DirHandle", 0, r.NewScopedFunction, illegal)
+	ctor, err := r.NewScopedAPIConstructor("DirHandle", illegal)
 	if err != nil {
 		return err
 	}
@@ -288,7 +288,7 @@ func (a *api) installDirHandle() error {
 		}
 	}
 	s.native = proto.Keep()
-	req, err := goutil.Class(r, "FSReqCallback", 1, r.NewScopedFunction, func(js.FunctionCall) (js.Value, error) {
+	req, err := r.NewScopedAPIConstructor("FSReqCallback", func(js.FunctionCall) (js.Value, error) {
 		return js.Value{}, nil
 	})
 	if err != nil {
@@ -456,6 +456,7 @@ func (a *api) dirHandleRead(h *nativeDir, c js.FunctionCall) (js.Value, error) {
 	}
 	req := c.Argument(2)
 	if !req.IsObject() {
+		a.b.printSyncTrace()
 		ents, err := read()
 		if err != nil {
 			return js.Value{}, errors.Throw(jsError(a.r, wrap(err, "readdir", "")))
@@ -480,6 +481,7 @@ func (a *api) dirHandleRead(h *nativeDir, c js.FunctionCall) (js.Value, error) {
 func (a *api) dirHandleClose(h *nativeDir, c js.FunctionCall) (js.Value, error) {
 	req := c.Argument(0)
 	if !req.IsObject() {
+		a.b.printSyncTrace()
 		if err := h.close(); err != nil {
 			return js.Value{}, errors.Throw(jsError(a.r, wrap(err, "closedir", "")))
 		}

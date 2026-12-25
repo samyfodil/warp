@@ -477,3 +477,161 @@ func TestRawHasOwnProperty(t *testing.T) {
 		t.Errorf("ran code %d times", n)
 	}
 }
+
+func TestRawPropertyIsEnumerable(t *testing.T) {
+	r := newRT(t)
+	must(t)(r.RunString(`var sym = Symbol("s"), hidden = Symbol("h"), touched = 0;
+		var plain = { a: 1, [sym]: 2 };
+		Object.defineProperty(plain, "b", { value: 1, enumerable: false });
+		Object.defineProperty(plain, hidden, { value: 1, enumerable: false });
+		var acc = { get g() { touched++; return 1; } };
+		var arr = [1, , 3];
+		var sparse = []; sparse[1e6] = 1;
+		var str = new String("ab");
+		var ta = new Uint8Array(2);
+		function fn() {}
+		var proxy = new Proxy({ a: 1 }, { getOwnPropertyDescriptor() { touched++; } });`))
+	type res struct{ is, ok bool }
+	cases := []struct {
+		o, key string
+		want   res
+	}{
+		{"plain", `"a"`, res{true, true}},
+		{"plain", `"b"`, res{false, true}},
+		{"plain", `"c"`, res{false, true}},
+		{"plain", `"toString"`, res{false, true}},
+		{"plain", "sym", res{true, true}},
+		{"plain", "hidden", res{false, true}},
+		{"acc", `"g"`, res{true, true}},
+		{"arr", `"0"`, res{true, true}},
+		{"arr", `"1"`, res{false, true}},
+		{"arr", `"length"`, res{false, true}},
+		{"sparse", `"1000000"`, res{true, true}},
+		{"str", `"0"`, res{true, true}},
+		{"str", `"length"`, res{false, true}},
+		{"ta", `"1"`, res{true, true}},
+		{"ta", `"2"`, res{false, true}},
+		{"ta", `"-0"`, res{false, true}},
+		{"fn", `"name"`, res{false, true}},
+		{"fn", `"prototype"`, res{false, true}},
+		{"proxy", `"a"`, res{}},
+		{"plain", "1", res{}},
+		{"1", `"a"`, res{}},
+	}
+	for _, c := range cases {
+		o := must(t)(r.RunString(c.o)).Raw()
+		k := must(t)(r.RunString(c.key)).Raw()
+		is, ok := r.PropertyIsEnumerable(o, k)
+		if got := (res{is, ok}); got != c.want {
+			t.Errorf("%s, %s: got %+v, want %+v", c.o, c.key, got, c.want)
+		}
+		if !ok {
+			continue
+		}
+		js := must(t)(r.RunString("Object.prototype.propertyIsEnumerable.call(" + c.o + ", " + c.key + ")")).ToBoolean()
+		if js != is {
+			t.Errorf("%s, %s: %v, JS says %v", c.o, c.key, is, js)
+		}
+	}
+	if n, _ := must(t)(r.RunString("touched")).ToInteger(); n != 0 {
+		t.Errorf("ran code %d times", n)
+	}
+}
+
+func TestRawObjectProtoToString(t *testing.T) {
+	r := newRT(t)
+	must(t)(r.RunString(`var touched = 0;
+		var tagged = { [Symbol.toStringTag]: "T" };
+		var numTag = { [Symbol.toStringTag]: 1 };
+		var getterTag = { get [Symbol.toStringTag]() { touched++; return "G"; } };
+		class Static { static get [Symbol.toStringTag]() { touched++; return "S"; } }
+		var inherits = Object.create(tagged);
+		var proxy = new Proxy({}, { get() { touched++; } });
+		var behindProxy = Object.create(proxy);
+		var args = (function () { return arguments; })(1);
+		var err = new TypeError("x");
+		class MyErr extends Error {}
+		var noProto = Object.create(null);
+		var fakeDate = Object.create(Date.prototype);
+		var protoless = Object.setPrototypeOf([1], null);
+		function* gen() {}`))
+	cases := []struct {
+		o  string
+		ok bool
+	}{
+		{"({})", true}, {"[]", true}, {"protoless", true}, {"args", true}, {"(function () {})", true},
+		{"(async () => {})", true}, {"gen", true}, {"gen()", true}, {"(class {})", true}, {"err", true},
+		{"new MyErr()", true}, {"new Date(0)", true}, {"fakeDate", true}, {"/x/g", true},
+		{"new Boolean(false)", true}, {"new Number(1)", true}, {"new String('s')", true},
+		{"Object(Symbol())", true}, {"Object(1n)", true}, {"new Map()", true}, {"new Set()", true},
+		{"new WeakMap()", true}, {"Promise.resolve()", true}, {"new ArrayBuffer(1)", true},
+		{"new DataView(new ArrayBuffer(1))", true}, {"JSON", true}, {"Math", true}, {"globalThis", true},
+		{"tagged", true}, {"numTag", true}, {"inherits", true}, {"noProto", true},
+		{"new Uint8Array(1)", false}, {"getterTag", false}, {"Static", false}, {"proxy", false},
+		{"behindProxy", false}, {"1", false}, {"'s'", false}, {"undefined", false},
+	}
+	for _, c := range cases {
+		v := must(t)(r.RunString(c.o))
+		s, ok := r.ObjectProtoToString(v.Raw())
+		if ok != c.ok {
+			t.Errorf("%s: ok %v, want %v", c.o, ok, c.ok)
+		}
+		if !ok {
+			continue
+		}
+		must(t)(r.RunString("var v = " + c.o))
+		if js := must(t)(r.RunString("Object.prototype.toString.call(v)")).String(); js != s {
+			t.Errorf("%s: %q, JS says %q", c.o, s, js)
+		}
+	}
+	if n, _ := must(t)(r.RunString("touched")).ToInteger(); n != 0 {
+		t.Errorf("ran code %d times", n)
+	}
+}
+
+func TestRawOwnData(t *testing.T) {
+	r := newRT(t)
+	must(t)(r.RunString(`var sym = Symbol("s"), touched = 0;
+		var plain = Object.freeze({ a: 1, [sym]: "s", 3: "three" });
+		var acc = { get g() { touched++; return 1; } };
+		var child = Object.create(plain);
+		var arr = [1];
+		function fn() {}
+		var str = new String("ab");
+		var proxy = new Proxy({ a: 1 }, { get() { touched++; }, getOwnPropertyDescriptor() { touched++; } });
+		var globalVar = 7;`))
+	cases := []struct {
+		o, key string
+		want   string // the value's String, "" when ok is false
+	}{
+		{"plain", `"a"`, "1"},
+		{"plain", "sym", "s"},
+		{"plain", `"3"`, ""},
+		{"plain", `"b"`, ""},
+		{"acc", `"g"`, ""},
+		{"child", `"a"`, ""},
+		{"arr", `"0"`, ""},
+		{"arr", `"length"`, ""},
+		{"fn", `"name"`, "fn"},
+		{"str", `"length"`, ""},
+		{"proxy", `"a"`, ""},
+		{"globalThis", `"globalVar"`, "7"},
+		{"1", `"a"`, ""},
+		{"plain", "1", ""},
+	}
+	for _, c := range cases {
+		o := must(t)(r.RunString(c.o)).Raw()
+		k := must(t)(r.RunString(c.key)).Raw()
+		v, ok := r.OwnData(o, k)
+		got := ""
+		if ok {
+			got = must(t)(r.Call(must(t)(r.Get("String")), Value{}, v)).String()
+		}
+		if got != c.want {
+			t.Errorf("%s[%s]: got %q (ok %v), want %q", c.o, c.key, got, ok, c.want)
+		}
+	}
+	if n, _ := must(t)(r.RunString("touched")).ToInteger(); n != 0 {
+		t.Errorf("ran code %d times", n)
+	}
+}

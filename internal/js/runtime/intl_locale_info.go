@@ -14,26 +14,22 @@ import (
 // the "fw" relevant extension key behind Intl.Locale.prototype.firstDayOfWeek (intl_locale.go).
 //
 // Each getXxx is CreateArrayFromListOrRestricted(list, restricted) over a per-locale List: the
-// locale's own relevant -u- keyword, when present, REPLACES the list outright. x/text does not export
-// the refining CLDR data (calendar preference, timeData, week data, region→time-zone), so the
-// proposal's baselines are reported (empty calendars « "gregory" », no numbering system « "latn" »,
-// no collation data « "emoji", "eor" »), except where the engine already commits to an answer:
+// locale's own relevant -u- keyword, when present, REPLACES the list outright. Each list is the one
+// the formatters resolve with, so the two never disagree:
 //
-//   - hour cycle: DateTimeFormat formats every locale h12 (resolveDTFHourCycle), so getHourCycles
-//     reports that; the two must not disagree.
-//   - collations: x/text ships real per-locale tailorings (cldrCollations), added on top of root's.
+//   - calendars: CLDR calendarPreferenceData and hour cycles: timeData, both read for the locale's
+//     supplementalRegion (which honours -u-rg-).
+//   - numbering systems: the locale's defaultNumberingSystem.
+//   - collations: x/text's per-locale tailorings (cldrCollations), added on top of root's.
 //   - direction: x/text's Add Likely Subtags gives the script, and script direction is Unicode
 //     script metadata (rtlScripts).
+//   - week: ICU's weekData for the supplementalRegion, as its Calendar keeps it (icuWeekOf).
 
-// weekdayTable is Table 1 of the proposal: each weekday's -u-fw- type, the numeric spelling the
-// firstDayOfWeek option also accepts for it, and its [[FirstDay]] value (1 = Monday … 7 = Sunday).
-// Both "0" and "7" spell Sunday.
-var weekdayTable = []struct {
-	num, str string
-	val      float64
-}{
-	{"1", "mon", 1}, {"2", "tue", 2}, {"3", "wed", 3}, {"4", "thu", 4},
-	{"5", "fri", 5}, {"6", "sat", 6}, {"7", "sun", 7}, {"0", "sun", 7},
+// weekdayTable is Table 1 of the proposal: each weekday's -u-fw- type and the numeric spelling the
+// firstDayOfWeek option also accepts for it. Both "0" and "7" spell Sunday.
+var weekdayTable = []struct{ num, str string }{
+	{"1", "mon"}, {"2", "tue"}, {"3", "wed"}, {"4", "thu"},
+	{"5", "fri"}, {"6", "sat"}, {"7", "sun"}, {"0", "sun"},
 }
 
 // weekdayToString is WeekdayToString( fw ): a weekday number spelling ("0".."7") becomes that
@@ -46,17 +42,6 @@ func weekdayToString(fw string) string {
 		}
 	}
 	return fw
-}
-
-// weekdayValue maps a -u-fw- type back onto its [[FirstDay]] number. ok=false for a type that names
-// no weekday ("primidi"), which leaves the locale's own first day in place.
-func weekdayValue(s string) (float64, bool) {
-	for _, w := range weekdayTable {
-		if s == w.str {
-			return w.val, true
-		}
-	}
-	return 0, false
 }
 
 // rtlScripts are the ISO 15924 scripts whose default character ordering is right-to-left (CLDR
@@ -112,6 +97,15 @@ func (vm *VM) localeInfoArray(ref uint32, slot string, list []string) (value.Val
 	return vm.arrayFromValues(vals)
 }
 
+// localeFullTag returns a Locale instance's [[Locale]], extensions included (-u-rg- moves the
+// region the supplemental data is read for).
+func (vm *VM) localeFullTag(ref uint32) string {
+	if v, ok := vm.localeSlot(ref, localeTagSlot); ok {
+		return vm.strContentBE(v.Ref())
+	}
+	return ""
+}
+
 // localeBaseOf returns a Locale instance's baseName (its unicode_language_id), the key every
 // per-locale lookup below is made on.
 func (vm *VM) localeBaseOf(ref uint32) string {
@@ -128,9 +122,7 @@ func hostLocaleGetCalendars(vm *VM, this value.Value, _ []value.Value) (value.Va
 	if err != nil {
 		return value.Undefined, err
 	}
-	// CalendarsOfLocale: no per-region calendar preference data ⇒ the proposal's own empty-list
-	// result, which is also the calendar DateTimeFormat resolves for every locale.
-	return vm.localeInfoArray(ref, localeCalSlot, []string{"gregory"})
+	return vm.localeInfoArray(ref, localeCalSlot, cldrCalendarsOf(vm.localeFullTag(ref)))
 }
 
 func hostLocaleGetCollations(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
@@ -148,7 +140,7 @@ func hostLocaleGetHourCycles(vm *VM, this value.Value, _ []value.Value) (value.V
 	}
 	// HourCyclesOfLocale: the region's preferred cycle from CLDR supplemental timeData — the one
 	// DateTimeFormat actually formats with (resolveDTFHourCycle reads the same table).
-	dflt, _, _ := dtfLocaleHourCycles(vm.localeBaseOf(ref))
+	dflt, _, _ := dtfLocaleHourCycles(vm.localeFullTag(ref))
 	return vm.localeInfoArray(ref, localeHcSlot, []string{dflt})
 }
 
@@ -157,9 +149,9 @@ func hostLocaleGetNumberingSystems(vm *VM, this value.Value, _ []value.Value) (v
 	if err != nil {
 		return value.Undefined, err
 	}
-	// NumberingSystemsOfLocale: the proposal's not-found result, and the numbering system
-	// NumberFormat resolves for every locale (its "nu" default).
-	return vm.localeInfoArray(ref, localeNuSlot, []string{nfDefaultNumberingSystem})
+	// NumberingSystemsOfLocale: the locale's defaultNumberingSystem, the one NumberFormat resolves
+	// for it (its "nu" default).
+	return vm.localeInfoArray(ref, localeNuSlot, []string{defaultNumberingSystemOf(vm.localeBaseOf(ref))})
 }
 
 func hostLocaleGetTimeZones(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
@@ -169,15 +161,15 @@ func hostLocaleGetTimeZones(vm *VM, this value.Value, _ []value.Value) (value.Va
 	}
 	// TimeZonesOfLocale is only defined for a locale that HAS a region: without one there is nothing
 	// to enumerate the zones of, and the method returns undefined before ever calling it.
-	if _, ok := vm.localeSlot(ref, localeRegionSlot); !ok {
+	rv, ok := vm.localeSlot(ref, localeRegionSlot)
+	if !ok {
 		return value.Undefined, nil
 	}
-	// The region→time-zone mapping itself is CLDR/IANA metadata neither x/text nor Go's time/tzdata
-	// exposes (tzdata ships the zone rules, not zone.tab), so the list cannot be narrowed to the
-	// region: what is reported is every canonical zone identifier this implementation knows, in
-	// code-unit order — the same set Intl.supportedValuesOf("timeZone") reports.
-	vals := make([]value.Value, len(intlTimeZones))
-	for i, s := range intlTimeZones {
+	// V8 reports ICU's canonical zones of the region (CLDR canonical IDs, Asia/Calcutta for IN),
+	// sorted.
+	zones := icuZonesByRegion()[vm.strContentBE(rv.Ref())]
+	vals := make([]value.Value, len(zones))
+	for i, s := range zones {
 		sv, err := vm.AllocString(s)
 		if err != nil {
 			return value.Undefined, err
@@ -208,25 +200,31 @@ func hostLocaleGetTextInfo(vm *VM, this value.Value, _ []value.Value) (value.Val
 }
 
 func hostLocaleGetWeekInfo(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	ref, err := vm.thisLocale(this, "Intl.Locale.prototype.getWeekInfo")
-	if err != nil {
+	if _, err := vm.thisLocale(this, "Intl.Locale.prototype.getWeekInfo"); err != nil {
 		return value.Undefined, err
 	}
-	first, weekend := weekInfoOfLocale()
-	// [[FirstDayOfWeek]] overrides the locale's own first day — but only when it names a weekday:
-	// "en-u-fw-primidi" is a well-formed fw with no Table 1 row, and [[FirstDay]] stays as it was.
-	if v, ok := vm.localeSlot(ref, localeFwSlot); ok {
-		if n, named := weekdayValue(vm.strContentBE(v.Ref())); named {
-			first = n
+	// V8 asks an ICU Calendar for the locale, its -u-fw-, -u-rg- and -u-ca- keys included: a fw
+	// naming no weekday ("primidi") leaves the region's first day in place. ICU numbers days from
+	// Sunday = 1, the proposal from Monday = 1.
+	tag, _ := vm.localeTagOf(this)
+	ca := ""
+	if l, ok := canonicalizeUnicodeLocale(tag); ok {
+		ca, _ = l.lookup("ca")
+	}
+	w := icuWeekOf(tag, ca)
+	first := float64(w.firstDay - 1)
+	if w.firstDay == 1 {
+		first = 7
+	}
+	var wvals []value.Value
+	for i := 1; i <= 7; i++ {
+		if w.weekend(i%7 + 1) {
+			wvals = append(wvals, value.Number(float64(i)))
 		}
 	}
 	info, err := vm.newObject()
 	if err != nil {
 		return value.Undefined, err
-	}
-	wvals := make([]value.Value, len(weekend))
-	for i, d := range weekend {
-		wvals[i] = value.Number(d)
 	}
 	warr, err := vm.arrayFromValues(wvals)
 	if err != nil {
@@ -285,10 +283,4 @@ func localeDirection(base string) (string, bool) {
 		return "rtl", true
 	}
 	return "ltr", true
-}
-
-// weekInfoOfLocale is WeekInfoOfLocale(loc) minus the per-region refinement: every locale gets the
-// world ("001") default, week starting Monday, weekend Saturday + Sunday in ascending order.
-func weekInfoOfLocale() (firstDay float64, weekend []float64) {
-	return 1, []float64{6, 7}
 }

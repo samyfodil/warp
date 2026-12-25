@@ -190,7 +190,7 @@ func (h *helpersMod) setup() error {
 // call runs fn in the frame of the exported function name, called on c.This, at line:col.
 func (h *helpersMod) call(name string, line, col int, c js.FunctionCall, fn func() (js.Value, error)) (js.Value, error) {
 	var out js.Value
-	err := h.f.method(name, line, col, c.This, h.fns[name], func() (err error) {
+	err := h.f.Method(name, line, col, c.This, h.fns[name], func() (err error) {
 		out, err = fn()
 		return err
 	})
@@ -236,13 +236,11 @@ func (h *helpersMod) initializeCjsConditions(c js.FunctionCall) (js.Value, error
 func (h *helpersMod) initCjsConditions() error {
 	r := h.m.r
 	names := []js.Value{}
-	conds := []any{"require", "node"}
-	if no, _ := builtin.OptionValue("--no-addons").(bool); !no {
+	conds := []string{"require", "node"}
+	if !builtin.OptionBool(r, "--no-addons") {
 		conds = append(conds, "node-addons")
 	}
-	if user, ok := builtin.OptionValue("--conditions").([]any); ok {
-		conds = append(conds, user...)
-	}
+	conds = append(conds, builtin.OptionList(r, "--conditions")...)
 	for _, c := range conds {
 		v, err := r.ToValue(c)
 		if err != nil {
@@ -258,13 +256,13 @@ func (h *helpersMod) initCjsConditions() error {
 	if err != nil {
 		return err
 	}
-	h.f.at("initializeCjsConditions", 76, 19)
+	h.f.At("initializeCjsConditions", 76, 19)
 	set, err := r.New(safeSet, list)
 	if err != nil {
 		return err
 	}
-	if on, _ := builtin.OptionValue("--experimental-require-module").(bool); on {
-		h.f.at("initializeCjsConditions", 83, 19)
+	if builtin.OptionBool(r, "--experimental-require-module") {
+		h.f.At("initializeCjsConditions", 83, 19)
 		v, err := r.ToValue("module-sync")
 		if err != nil {
 			return err
@@ -280,7 +278,7 @@ func (h *helpersMod) initCjsConditions() error {
 func (h *helpersMod) getCjsConditions(c js.FunctionCall) (js.Value, error) {
 	return h.call("getCjsConditions", 92, 5, c, func() (js.Value, error) {
 		if !h.cjsConditions.IsObject() {
-			if err := h.f.in("initializeCjsConditions", 72, 26, h.initCjsConditions); err != nil {
+			if err := h.f.In("initializeCjsConditions", 72, 26, h.initCjsConditions); err != nil {
 				return js.Value{}, err
 			}
 		}
@@ -299,18 +297,18 @@ func (h *helpersMod) loadBuiltinModule(c js.FunctionCall) (js.Value, error) {
 		if err != nil || !can.ToBoolean() {
 			return js.Value{}, err
 		}
-		h.f.at(fn, 106, 29)
+		h.f.At(fn, 106, 29)
 		builtins, err := h.builtinModule.Get("map")
 		if err != nil {
 			return js.Value{}, err
 		}
-		h.f.at(fn, 106, 33)
+		h.f.At(fn, 106, 33)
 		mod, err := builtins.MapGet(id)
 		if err != nil {
 			return js.Value{}, err
 		}
 		if h.debug.On() {
-			h.f.at(fn, 107, 3)
+			h.f.At(fn, 107, 3)
 			msg, err := r.ToValue("load built-in module %s")
 			if err != nil {
 				return js.Value{}, err
@@ -319,7 +317,7 @@ func (h *helpersMod) loadBuiltinModule(c js.FunctionCall) (js.Value, error) {
 				return js.Value{}, err
 			}
 		}
-		h.f.at(fn, 109, 7)
+		h.f.At(fn, 109, 7)
 		if _, err := h.method(mod, "compileForPublicLoader"); err != nil {
 			return js.Value{}, err
 		}
@@ -365,13 +363,13 @@ func (h *helpersMod) makeRequireFunction(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		h.f.at(fn, 130, 11)
+		h.f.At(fn, 130, 11)
 		is, err := r.InstanceOf(mod, module)
 		if err != nil {
 			return js.Value{}, err
 		}
 		if !is {
-			h.f.at(fn, 131, 11)
+			h.f.At(fn, 131, 11)
 			return js.Value{}, nerrors.ArgType(r, "mod", []string{"Module"}, mod)
 		}
 		require, err := h.requireT.New(mod)
@@ -382,7 +380,7 @@ func (h *helpersMod) makeRequireFunction(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		h.f.at(fn, 148, 19)
+		h.f.At(fn, 148, 19)
 		if err := require.Set("resolve", resolve); err != nil {
 			return js.Value{}, err
 		}
@@ -390,16 +388,16 @@ func (h *helpersMod) makeRequireFunction(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		h.f.at(fn, 159, 17)
+		h.f.At(fn, 159, 17)
 		if err := resolve.Set("paths", paths); err != nil {
 			return js.Value{}, err
 		}
-		h.f.at(fn, 161, 43)
+		h.f.At(fn, 161, 43)
 		main, err := h.process.Get("mainModule")
 		if err != nil {
 			return js.Value{}, err
 		}
-		h.f.at(fn, 161, 3)
+		h.f.At(fn, 161, 3)
 		if err := require.DefineDataProperty("main", main, true, true, true); err != nil {
 			return js.Value{}, err
 		}
@@ -407,7 +405,7 @@ func (h *helpersMod) makeRequireFunction(c js.FunctionCall) (js.Value, error) {
 			key, from string
 			line, col int
 		}{{"extensions", "_extensions", 164, 31}, {"cache", "_cache", 166, 26}} {
-			h.f.at(fn, p.line, p.col)
+			h.f.At(fn, p.line, p.col)
 			v, err := module.Get(p.from)
 			if err != nil {
 				return js.Value{}, err
@@ -423,7 +421,7 @@ func (h *helpersMod) makeRequireFunction(c js.FunctionCall) (js.Value, error) {
 // require is a module's require(path): mod.require(path).
 func (h *helpersMod) require(c js.FunctionCall) (js.Value, error) {
 	var out js.Value
-	err := h.f.method("require", 135, 16, c.This, js.Value{}, func() (err error) {
+	err := h.f.Method("require", 135, 16, c.This, js.Value{}, func() (err error) {
 		fn, err := c.Data.GetProp(h.kRequire)
 		if err != nil {
 			return err
@@ -439,7 +437,7 @@ func (h *helpersMod) require(c js.FunctionCall) (js.Value, error) {
 func (h *helpersMod) resolve(c js.FunctionCall) (js.Value, error) {
 	r := h.m.r
 	var out js.Value
-	err := h.f.method("resolve", 144, 5, c.This, js.Value{}, func() error {
+	err := h.f.Method("resolve", 144, 5, c.This, js.Value{}, func() error {
 		request := c.Argument(0)
 		if err := nerrors.ValidateString(r, request, "request"); err != nil {
 			return err
@@ -448,7 +446,7 @@ func (h *helpersMod) resolve(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		h.f.at("resolve", 145, 19)
+		h.f.At("resolve", 145, 19)
 		out, err = h.method(h.module, "_resolveFilename", request, c.Data, no, c.Argument(1))
 		return err
 	})
@@ -458,12 +456,12 @@ func (h *helpersMod) resolve(c js.FunctionCall) (js.Value, error) {
 // paths is require.resolve.paths(request): Module._resolveLookupPaths(request, mod).
 func (h *helpersMod) paths(c js.FunctionCall) (js.Value, error) {
 	var out js.Value
-	err := h.f.method("paths", 155, 5, c.This, js.Value{}, func() error {
+	err := h.f.Method("paths", 155, 5, c.This, js.Value{}, func() error {
 		request := c.Argument(0)
 		if err := nerrors.ValidateString(h.m.r, request, "request"); err != nil {
 			return err
 		}
-		h.f.at("paths", 156, 19)
+		h.f.At("paths", 156, 19)
 		var err error
 		out, err = h.method(h.module, "_resolveLookupPaths", request, c.Data)
 		return err
@@ -483,7 +481,7 @@ func (h *helpersMod) stripBOM(c js.FunctionCall) (js.Value, error) {
 		if f, err := code.ToNumber(); err != nil || f != 0xFEFF {
 			return content, err
 		}
-		h.f.at("stripBOM", 179, 15)
+		h.f.At("stripBOM", 179, 15)
 		return h.primordial("StringPrototypeSlice", content, h.one)
 	})
 }
@@ -503,12 +501,12 @@ func (h *helpersMod) addBuiltinLibsToObject(c js.FunctionCall) (js.Value, error)
 		if err != nil {
 			return js.Value{}, err
 		}
-		h.f.at(fn, 192, 11)
+		h.f.At(fn, 192, 11)
 		builtinModules, err := module.Get("builtinModules")
 		if err != nil {
 			return js.Value{}, err
 		}
-		h.f.at(fn, 197, 23)
+		h.f.At(fn, 197, 23)
 		dummy, err := r.New(module, c.Argument(1))
 		if err != nil {
 			return js.Value{}, err
@@ -521,7 +519,7 @@ func (h *helpersMod) addBuiltinLibsToObject(c js.FunctionCall) (js.Value, error)
 		if err != nil {
 			return js.Value{}, err
 		}
-		h.f.at(fn, 199, 3)
+		h.f.At(fn, 199, 3)
 		_, err = h.primordial("ArrayPrototypeForEach", builtinModules, each)
 		return js.Value{}, err
 	})
@@ -539,15 +537,15 @@ func (h *helpersMod) addBuiltinLib(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	return js.Value{}, h.f.in("", 202, 9, func() error {
+	return js.Value{}, h.f.In("", 202, 9, func() error {
 		first, err := name.GetIndex(0)
 		if err != nil {
 			return err
 		}
-		if first.IsString() && first.String() == "_" {
+		if first.EqualsString("_") {
 			return nil
 		}
-		h.f.at("", 203, 9)
+		h.f.At("", 203, 9)
 		slash, err := r.ToValue("/")
 		if err != nil {
 			return err
@@ -556,7 +554,7 @@ func (h *helpersMod) addBuiltinLib(c js.FunctionCall) (js.Value, error) {
 		if err != nil || has.ToBoolean() {
 			return err
 		}
-		h.f.at("", 204, 9)
+		h.f.At("", 204, 9)
 		own, err := h.hasOwn(object, name)
 		if err != nil || own {
 			return err
@@ -576,7 +574,7 @@ func (h *helpersMod) addBuiltinLib(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		h.f.at("", 220, 5)
+		h.f.At("", 220, 5)
 		return object.DefineAccessorProperty(name, get, set, false, true)
 	})
 }
@@ -606,7 +604,7 @@ func (h *helpersMod) builtinGetter(c js.FunctionCall) (js.Value, error) {
 	}
 	object, name, dummy, set := at[0], at[1], at[2], at[3]
 	var lib js.Value
-	err := h.f.in("get", 223, 33, func() (err error) {
+	err := h.f.In("get", 223, 33, func() (err error) {
 		if lib, err = h.method(dummy, "require", name); err != nil {
 			return err
 		}
@@ -618,7 +616,7 @@ func (h *helpersMod) builtinGetter(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		h.f.at("get", 228, 11)
+		h.f.At("get", 228, 11)
 		if err := object.DefineAccessorProperty(name, get, set, false, true); err != nil {
 			if _, ok := thrown(err); !ok {
 				return err
@@ -639,11 +637,11 @@ func (h *helpersMod) setReal(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	return js.Value{}, h.f.in("setReal", 216, 7, func() error {
+	return js.Value{}, h.f.In("setReal", 216, 7, func() error {
 		if err := object.DeleteKey(name); err != nil {
 			return err
 		}
-		h.f.at("setReal", 217, 20)
+		h.f.At("setReal", 217, 20)
 		return object.SetKeyValue(name, c.Argument(0))
 	})
 }
@@ -664,25 +662,25 @@ func (h *helpersMod) normalizeReferrerURL(c js.FunctionCall) (js.Value, error) {
 				return js.Value{}, err
 			}
 			if abs.ToBoolean() {
-				h.f.at(fn, 263, 14)
+				h.f.At(fn, 263, 14)
 				u, err := h.urlFn("pathToFileURL", ref)
 				if err != nil {
 					return js.Value{}, err
 				}
-				h.f.at(fn, 263, 42)
+				h.f.At(fn, 263, 42)
 				return u.Get("href")
 			}
 			if strings.HasPrefix(ref.String(), "file://") {
 				return ref, nil
 			}
-			h.f.at(fn, 267, 9)
+			h.f.At(fn, 267, 9)
 			ok, err := r.Call(h.m.urlCanParse, js.Value{}, ref)
 			if err != nil || !ok.ToBoolean() {
 				return js.Value{}, err
 			}
 			return ref, nil
 		}
-		h.f.at(fn, 274, 48)
+		h.f.At(fn, 274, 48)
 		util, err := builtin.Require(r, "internal/util/inspect")
 		if err != nil {
 			return js.Value{}, err
@@ -699,7 +697,7 @@ func (h *helpersMod) normalizeReferrerURL(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		h.f.at(fn, 274, 10)
+		h.f.At(fn, 274, 10)
 		assert, err := builtin.Require(r, "internal/assert")
 		if err != nil {
 			return js.Value{}, err
@@ -736,7 +734,7 @@ func (h *helpersMod) urlToFilename(c js.FunctionCall) (js.Value, error) {
 		if !file {
 			return url, nil
 		}
-		h.f.at("urlToFilename", 283, 12)
+		h.f.At("urlToFilename", 283, 12)
 		return h.urlFn("fileURLToPath", url)
 	})
 }
@@ -761,7 +759,7 @@ func (h *helpersMod) assertBufferSource(body js.Value, allowString bool, hookNam
 	if allowString {
 		want = "string, " + want
 	}
-	h.f.at("assertBufferSource", 340, 9)
+	h.f.At("assertBufferSource", 340, 9)
 	return nerrors.ThrowNew(r, "", "ERR_INVALID_RETURN_PROPERTY_VALUE", want, hookName, "source", body)
 }
 
@@ -778,12 +776,12 @@ func (h *helpersMod) stringify(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if err := h.f.in("assertBufferSource", 340, 9, func() error {
+		if err := h.f.In("assertBufferSource", 340, 9, func() error {
 			return h.assertBufferSource(body, false, load)
 		}); err != nil {
 			return js.Value{}, err
 		}
-		h.f.at("stringify", 360, 18)
+		h.f.At("stringify", 360, 18)
 		b, _ := r.Bytes(body)
 		return r.ToValue(textcodec.DecodeUTF8(b))
 	})
@@ -797,12 +795,12 @@ func (h *helpersMod) enableCompileCache(c js.FunctionCall) (js.Value, error) {
 		r := h.m.r
 		dir := c.Argument(0)
 		if dir.IsUndefined() {
-			h.f.at(fn, 373, 21)
+			h.f.At(fn, 373, 21)
 			tmp, err := h.lazyTmpdir()
 			if err != nil {
 				return js.Value{}, err
 			}
-			h.f.at(fn, 373, 16)
+			h.f.At(fn, 373, 16)
 			if dir, err = r.ToValue(h.m.path.Join(tmp.String(), "node-compile-cache")); err != nil {
 				return js.Value{}, err
 			}
@@ -811,7 +809,7 @@ func (h *helpersMod) enableCompileCache(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		h.f.at(fn, 375, 24)
+		h.f.At(fn, 375, 24)
 		native, err := r.Call(enable, js.Value{}, dir)
 		if err != nil {
 			return js.Value{}, err
@@ -942,7 +940,7 @@ func GetBuiltinModule(r *js.Runtime) (js.Value, error) {
 func (b *builtins) get(c js.FunctionCall) (js.Value, error) {
 	r := b.r
 	var out js.Value
-	err := b.f.method("getBuiltinModule", 308, 3, c.This, b.fn, func() error {
+	err := b.f.Method("getBuiltinModule", 308, 3, c.This, b.fn, func() error {
 		id := c.Argument(0)
 		if err := nerrors.ValidateString(r, id, "id"); err != nil {
 			return err
@@ -958,7 +956,7 @@ func (b *builtins) get(c js.FunctionCall) (js.Value, error) {
 			}
 			b.builtinModule = bm.Keep()
 		}
-		b.f.at("getBuiltinModule", 309, 38)
+		b.f.At("getBuiltinModule", 309, 38)
 		normalize, err := b.builtinModule.Get("normalizeRequirableId")
 		if err != nil {
 			return err
@@ -967,7 +965,7 @@ func (b *builtins) get(c js.FunctionCall) (js.Value, error) {
 		if err != nil || !normalized.ToBoolean() {
 			return err
 		}
-		b.f.at("getBuiltinModule", 310, 25)
+		b.f.At("getBuiltinModule", 310, 25)
 		out, err = builtin.Require(r, normalized.String())
 		return err
 	})

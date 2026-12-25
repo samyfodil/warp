@@ -1,0 +1,350 @@
+keys toggleTraceCategoryState,buildAllowedFlags,wrapProcessMethods,hrtime,hrtimeBigInt,arch,platform,version,ref,unref
+toggleTraceCategoryState fn "toggleTraceCategoryState" 1 [length name prototype] 0
+buildAllowedFlags fn "buildAllowedFlags" 0 [length name prototype] 0
+wrapProcessMethods fn "wrapProcessMethods" 1 [length name prototype] 0
+hrtime fn "hrtime" 1 [length name prototype bigint] 0
+hrtimeBigInt fn "hrtimeBigInt" 0 [length name prototype] 0
+arch true
+platform true
+version true
+ref fn "ref" 1 [length name prototype] 0
+unref fn "unref" 1 [length name prototype] 0
+same as process true true true true
+hrtime() -> [number, number]
+hrtime(t) -> [true, true]
+hrtime([1]) threw RangeError ERR_OUT_OF_RANGE The value of "time" is out of range. It must be 2. Received 1
+   Object.hrtime (node:internal/process/per_thread:84:13) | <file>:54:27
+hrtime(5) threw TypeError ERR_INVALID_ARG_TYPE The "time" argument must be an instance of Array. Received type number (5)
+   Object.hrtime (node:internal/process/per_thread:82:5) | <file>:55:25
+hrtime(arguments) threw TypeError ERR_INVALID_ARG_TYPE The "time" argument must be an instance of Array. Received an instance of Object
+   Object.hrtime (node:internal/process/per_thread:82:5) | <file>:56:55
+  get 0 Array.get (<file>:59:58) | Object.hrtime (node:internal/process/per_thread:87:65) | <file>:61:13
+  get 1 Array.get (<file>:60:58) | Object.hrtime (node:internal/process/per_thread:88:36) | <file>:61:13
+hrtime getters -> [number, number]
+  proto 1 Array.get (<file>:65:74) | Object.hrtime (node:internal/process/per_thread:88:36) | <file>:67:15
+hrtime holes -> [number, number]
+  proxy get length
+  proxy get length
+  proxy get 0
+  proxy get 1
+hrtime length getter -> [number, number]
+  valueOf Object.valueOf (<file>:76:74) | Object.hrtime (node:internal/process/per_thread:88:30) | <file>:76:30
+hrtime valueOf -> [number, number]
+hrtime bigint threw TypeError undefined Cannot mix BigInt and other types, use explicit conversions
+   Object.hrtime (node:internal/process/per_thread:87:59) | <file>:78:29
+hrtime symbol threw TypeError undefined Cannot convert a Symbol value to a number
+   Object.hrtime (node:internal/process/per_thread:88:30) | <file>:79:29
+hrtimeBigInt -> bigint
+hrtimeBigInt this -> bigint
+process.hrtime -> bigint
+  get nodejs
+  called nodejs true 0 Object.<anonymous> (<file>:93:84) | Object.ref (node:internal/process/per_thread:532:33) | <file>:100:30
+ref nodejs -> undefined
+  get nodejs
+  called nodejs true 0 Object.<anonymous> (<file>:93:84) | Object.unref (node:internal/process/per_thread:539:33) | <file>:101:32
+unref nodejs -> undefined
+  get nodejs
+  get node
+  called node true 0 Object.<anonymous> (<file>:93:84) | Object.ref (node:internal/process/per_thread:532:33) | <file>:100:30
+ref node -> undefined
+  get nodejs
+  get node
+  called node true 0 Object.<anonymous> (<file>:93:84) | Object.unref (node:internal/process/per_thread:539:33) | <file>:101:32
+unref node -> undefined
+  get nodejs
+  get node
+  get plain
+  called plain true 0 Object.<anonymous> (<file>:93:84) | Object.ref (node:internal/process/per_thread:532:33) | <file>:100:30
+ref plain -> undefined
+  get nodejs
+  get node
+  get plain
+  called plain true 0 Object.<anonymous> (<file>:93:84) | Object.unref (node:internal/process/per_thread:539:33) | <file>:101:32
+unref plain -> undefined
+  get nodejs
+  get node
+  get plain
+ref none -> undefined
+  get nodejs
+  get node
+  get plain
+unref none -> undefined
+ref null -> undefined
+ref undefined -> undefined
+ref 5 -> undefined
+ref string -> undefined
+ref non-function -> undefined
+ref throws threw Error undefined in ref
+   Object.ref (<file>:108:46) | Object.ref (node:internal/process/per_thread:532:33) | <file>:108:26
+unref getter throws threw Error undefined in get
+   get unref (<file>:109:68) | process.unref (node:internal/process/per_thread:538:26) | <file>:109:40
+  proxy get Symbol(nodejs.ref)
+  proxy get Symbol(node:ref)
+  proxy get ref
+ref proxy -> undefined
+destructured get:cpuUsage get:threadCpuUsage get:memoryUsage get:rss get:resourceUsage get:loadEnvFile get:execve
+wrapped keys _rawDebug,cpuUsage,threadCpuUsage,resourceUsage,memoryUsage,kill,exit,execve,loadEnvFile
+w._rawDebug fn "_rawDebug" 0 [length name prototype] 0
+w.cpuUsage fn "cpuUsage" 1 [length name prototype] 0
+w.threadCpuUsage fn "threadCpuUsage" 1 [length name prototype] 0
+w.resourceUsage fn "resourceUsage" 0 [length name prototype] 0
+w.memoryUsage fn "memoryUsage" 0 [length name prototype rss] 0
+w.kill fn "kill" 2 [length name prototype] 0
+w.exit fn "exit" 1 [length name prototype] 0
+w.execve fn "execve" 3 [length name prototype] 0
+w.loadEnvFile fn "loadEnvFile" 0 [length name prototype] 0
+rss true fresh true not process true true
+_rawDebug -> undefined
+  log get:_rawDebug _rawDebug(1 "a 1 { x: [Array] } extra")
+_rawDebug none -> undefined
+  log get:_rawDebug _rawDebug(1 "")
+_rawDebug this -> undefined
+  log get:_rawDebug _rawDebug(1 "5")
+cpuUsage() -> {user: 5, system: 7}
+cpuUsage() again -> {user: 5, system: 7}
+cpuUsage(prev) -> {user: 4, system: 5}
+cpuUsage(0) -> {user: 5, system: 7}
+cpuUsage("") -> {user: 5, system: 7}
+  log cpuUsage(Float64Array 2 true) cpuUsage(Float64Array 2 true) cpuUsage(Float64Array 2 true) cpuUsage(Float64Array 2 true) cpuUsage(Float64Array 2 true)
+cpuUsage getters -> {user: 4, system: 5}
+  log user system cpuUsage(Float64Array 2 true) user system
+   get user (<file>:177:66) | Object.cpuUsage (node:internal/process/per_thread:130:43) | <file>:177:30
+   get user (<file>:177:66) | Object.cpuUsage (node:internal/process/per_thread:151:40) | <file>:177:30
+cpuUsage frames -> {user: 5, system: 7}
+   get system (<file>:178:84) | Object.cpuUsage (node:internal/process/per_thread:138:43) | <file>:178:37
+   get system (<file>:178:84) | Object.cpuUsage (node:internal/process/per_thread:152:42) | <file>:178:37
+cpuUsage frames system -> {user: 5, system: 7}
+   get user (<file>:179:74) | Object.cpuUsage (node:internal/process/per_thread:130:43) | <file>:179:38
+   get user (<file>:179:74) | Object.cpuUsage (node:internal/process/per_thread:133:34) | <file>:179:38
+   get user (<file>:179:74) | Object.cpuUsage (node:internal/process/per_thread:135:62) | <file>:179:38
+cpuUsage frames invalid threw RangeError ERR_INVALID_ARG_VALUE The property 'prevValue.user' is invalid. Received -1
+   Object.cpuUsage (node:internal/process/per_thread:134:15) | <file>:179:38
+  proxy get user
+  proxy get system
+  proxy get user
+  proxy get system
+cpuUsage proxy -> {user: 4, system: 6}
+cpuUsage binding throws threw Error undefined native
+   cpuUsage (<file>:181:79) | Object.cpuUsage (node:internal/process/per_thread:146:5) | <file>:181:105
+cpuUsage binding missing threw TypeError undefined _cpuUsage is not a function
+   Object.cpuUsage (node:internal/process/per_thread:146:5) | <file>:182:63
+memoryUsage binding missing threw TypeError undefined _memoryUsage is not a function
+   Object.memoryUsage (node:internal/process/per_thread:217:5) | <file>:183:66
+rss missing -> undefined
+wrap null threw TypeError undefined Cannot destructure property 'cpuUsage' of 'binding' as it is null.
+   Object.wrapProcessMethods (node:internal/process/per_thread:109:15) | <file>:185:25
+wrap 5 -> 9
+cpuUsage user -1 threw RangeError ERR_INVALID_ARG_VALUE The property 'prevValue.user' is invalid. Received -1
+   Object.cpuUsage (node:internal/process/per_thread:134:15) | <file>:187:31
+cpuUsage user x threw TypeError ERR_INVALID_ARG_TYPE The "prevValue.user" property must be of type number. Received type string ('x')
+   Object.cpuUsage (node:internal/process/per_thread:133:9) | <file>:188:30
+cpuUsage user big threw RangeError ERR_INVALID_ARG_VALUE The property 'prevValue.user' is invalid. Received 9007199254740992
+   Object.cpuUsage (node:internal/process/per_thread:134:15) | <file>:189:32
+cpuUsage system -1 threw RangeError ERR_INVALID_ARG_VALUE The property 'prevValue.system' is invalid. Received -1
+   Object.cpuUsage (node:internal/process/per_thread:140:15) | <file>:190:33
+cpuUsage system x threw TypeError ERR_INVALID_ARG_TYPE The "prevValue.system" property must be of type number. Received type string ('x')
+   Object.cpuUsage (node:internal/process/per_thread:139:9) | <file>:191:32
+cpuUsage 5 threw TypeError ERR_INVALID_ARG_TYPE The "prevValue" argument must be of type object. Received type number (5)
+   Object.cpuUsage (node:internal/process/per_thread:131:9) | <file>:192:25
+cpuUsage fn threw TypeError ERR_INVALID_ARG_TYPE The "prevValue" argument must be of type object. Received function 
+   Object.cpuUsage (node:internal/process/per_thread:131:9) | <file>:193:26
+cpuUsage array threw TypeError ERR_INVALID_ARG_TYPE The "prevValue" argument must be of type object. Received an instance of Array
+   Object.cpuUsage (node:internal/process/per_thread:131:9) | <file>:194:29
+cpuUsage NaN threw RangeError ERR_INVALID_ARG_VALUE The property 'prevValue.user' is invalid. Received NaN
+   Object.cpuUsage (node:internal/process/per_thread:134:15) | <file>:195:27
+  log cpuUsage(Float64Array 2 true) cpuUsage(Float64Array 2 true) cpuUsage(Float64Array 2 true)
+threadCpuUsage() -> {user: 11, system: 13}
+threadCpuUsage(prev) -> {user: 10, system: 10}
+threadCpuUsage system x threw TypeError ERR_INVALID_ARG_TYPE The "prevValue.system" property must be of type number. Received type string ('x')
+   Object.threadCpuUsage (node:internal/process/per_thread:179:9) | <file>:199:38
+threadCpuUsage 5 threw TypeError ERR_INVALID_ARG_TYPE The "prevValue" argument must be of type object. Received type number (5)
+   Object.threadCpuUsage (node:internal/process/per_thread:171:9) | <file>:200:31
+  log threadCpuUsage(Float64Array 2 true) threadCpuUsage(Float64Array 2 true)
+memoryUsage() -> {rss: 1, heapTotal: 2, heapUsed: 3, external: 4, arrayBuffers: 5}
+memoryUsage this -> {rss: 1, heapTotal: 2, heapUsed: 3, external: 4, arrayBuffers: 5}
+memoryUsage.rss -> 99
+resourceUsage() -> {userCPUTime: 0, systemCPUTime: 10, maxRSS: 20, sharedMemorySize: 30, unsharedDataSize: 40, unsharedStackSize: 50, minorPageFault: 60, majorPageFault: 70, swappedOut: 80, fsRead: 90, fsWrite: 100, ipcSent: 110, ipcReceived: 120, signalsCount: 130, voluntaryContextSwitches: 140, involuntaryContextSwitches: 150}
+  log memoryUsage(Float64Array 5 true) memoryUsage(Float64Array 5 true) resourceUsage(Float64Array 16 true)
+loadEnvFile() -> undefined
+loadEnvFile(undefined) -> undefined
+loadEnvFile(null) -> undefined
+loadEnvFile(path) -> undefined
+loadEnvFile(buffer) -> undefined
+loadEnvFile(url) -> undefined
+loadEnvFile(5) threw TypeError ERR_INVALID_ARG_TYPE The "path" argument must be of type string or an instance of Buffer or URL. Received type number (5)
+   Object.loadEnvFile (node:internal/process/per_thread:361:14) | <file>:215:29
+loadEnvFile(nul) threw TypeError ERR_INVALID_ARG_VALUE The argument 'path' must be a string, Uint8Array, or URL without null bytes. Received 'a\x00b'
+   Object.loadEnvFile (node:internal/process/per_thread:361:14) | <file>:216:31
+loadEnvFile(http url) threw TypeError ERR_INVALID_URL_SCHEME The URL must be of scheme file
+   Object.loadEnvFile (node:internal/process/per_thread:361:14) | <file>:217:36
+  log loadEnvFile(0 ) loadEnvFile(0 ) loadEnvFile(0 ) loadEnvFile(1 some.env) loadEnvFile(1 b.env) loadEnvFile(1 /tmp/u.env)
+execve 1 threw TypeError ERR_INVALID_ARG_TYPE The "execPath" argument must be of type string. Received type number (1)
+   Object.execve (node:internal/process/per_thread:293:5) | <file>:222:23
+execve args 5 threw TypeError ERR_INVALID_ARG_TYPE The "args" argument must be an instance of Array. Received type number (5)
+   Object.execve (node:internal/process/per_thread:294:5) | <file>:223:28
+execve args nul threw TypeError ERR_INVALID_ARG_VALUE The argument 'args[1]' must be a string without null bytes. Received 'b\x00'
+   Object.execve (node:internal/process/per_thread:299:15) | <file>:224:30
+execve args number threw TypeError ERR_INVALID_ARG_VALUE The argument 'args[1]' must be a string without null bytes. Received 1
+   Object.execve (node:internal/process/per_thread:299:15) | <file>:225:33
+execve env 5 threw TypeError ERR_INVALID_ARG_TYPE The "env" argument must be of type object. Received type number (5)
+   Object.execve (node:internal/process/per_thread:305:7) | <file>:226:27
+execve env value threw TypeError ERR_INVALID_ARG_VALUE The argument 'env' must be an object with string keys and values without null bytes. Received { A: 1 }
+   Object.execve (node:internal/process/per_thread:314:17) | <file>:227:31
+execve env nul threw TypeError ERR_INVALID_ARG_VALUE The argument 'env' must be an object with string keys and values without null bytes. Received { 'A\x00': 'b' }
+   Object.execve (node:internal/process/per_thread:314:17) | <file>:228:29
+  published {"execPath":"/bin/x","args":["x","y"],"env":["A=a","B=b"]}
+execve -> undefined
+  published {"execPath":"/bin/x","args":[],"env":[]}
+execve no env -> undefined
+   get A (<file>:231:77) | entries (<anonymous>) | Object.execve (node:internal/process/per_thread:307:42) | <file>:231:32
+  published {"execPath":"/bin/x","args":[],"env":["A=v"]}
+execve env getter -> undefined
+   Array.get (<file>:234:53) | Object.execve (node:internal/process/per_thread:297:23) | <file>:235:12
+   Array.get (<file>:234:53) | JSON.stringify (<anonymous>) | sub (<file>:220:46)
+  published {"execPath":"/bin/x","args":["p","v"],"env":[]}
+   Array.get (<file>:234:53) | JSON.stringify (<anonymous>) | <file>:142:57
+execve args getter -> undefined
+  published {"execPath":"/x","args":[],"env":[]}
+execve binding throws threw Error undefined native
+   execve (<file>:237:75) | Object.execve (node:internal/process/per_thread:328:5) | <file>:237:101
+execve unsubscribed -> undefined
+  log execve("/bin/x",["x","y"],["A=a","B=b"]) execve("/bin/x",[],[]) execve("/bin/x",[],["A=v"]) execve("/bin/x",["p","v"],[]) execve("/bin/x",[],[])
+kill(1) -> true
+kill(1, 0) -> true
+kill(1, 9) -> true
+kill(1, "SIGINT") -> true
+kill(1, "") -> true
+kill("1") -> true
+kill(1.5) threw TypeError ERR_INVALID_ARG_TYPE The "pid" argument must be of type number. Received type number (1.5)
+   Object.kill (node:internal/process/per_thread:259:13) | <file>:253:24
+kill("x") threw TypeError ERR_INVALID_ARG_TYPE The "pid" argument must be of type number. Received type string ('x')
+   Object.kill (node:internal/process/per_thread:259:13) | <file>:254:24
+kill(1, "SIGNOPE") threw TypeError ERR_UNKNOWN_SIGNAL Unknown signal: SIGNOPE
+   Object.kill (node:internal/process/per_thread:272:15) | <file>:255:33
+kill(1, 9.5) threw TypeError ERR_UNKNOWN_SIGNAL Unknown signal: 9.5
+   Object.kill (node:internal/process/per_thread:272:15) | <file>:256:27
+kill(1, {}) threw TypeError ERR_UNKNOWN_SIGNAL Unknown signal: {}
+   Object.kill (node:internal/process/per_thread:272:15) | <file>:257:26
+kill(1, "toString") threw TypeError ERR_UNKNOWN_SIGNAL Unknown signal: toString
+   Object.kill (node:internal/process/per_thread:272:15) | <file>:258:34
+kill ESRCH threw Error ESRCH kill ESRCH
+   Object.kill (node:internal/process/per_thread:277:13) | <file>:260:25
+   Object.valueOf (<file>:262:62) | Object.kill (node:internal/process/per_thread:258:21) | <file>:262:31
+   Object.valueOf (<file>:262:62) | Object.kill (node:internal/process/per_thread:258:13) | <file>:262:31
+kill pid valueOf -> true
+   Object.valueOf (<file>:263:65) | Object.kill (node:internal/process/per_thread:263:22) | <file>:263:31
+kill sig valueOf threw TypeError ERR_UNKNOWN_SIGNAL Unknown signal: { valueOf: [Function: valueOf] }
+   Object.kill (node:internal/process/per_thread:272:15) | <file>:263:31
+kill _kill throws threw Error undefined in _kill
+   process._kill (<file>:264:37) | Object.kill (node:internal/process/per_thread:270:23) | <file>:265:32
+kill no _kill threw TypeError undefined process._kill is not a function
+   Object.kill (node:internal/process/per_thread:270:23) | <file>:267:28
+process.kill -> true
+  log _kill(1,15) true _kill(1,0) true _kill(1,9) true _kill(1,2) true _kill(1,15) true _kill(1,15) true _kill(1,15) true _kill([object Object],15) true _kill(2,1) true
+exit() -> undefined
+exit(3) -> undefined
+  exitCode 3
+exit(undefined) -> undefined
+  exitCode undefined
+exit("x") threw TypeError ERR_INVALID_ARG_TYPE The "code" argument must be of type number. Received type string ('x')
+   process.set [as exitCode] (node:internal/bootstrap/node:119:9) | Object.exit (node:internal/process/per_thread:231:24) | <file>:281:24
+exit(0) -> undefined
+exit reallyExit throws threw Error undefined in reallyExit
+   process.reallyExit (<file>:283:42) | Object.exit (node:internal/process/per_thread:241:13) | <file>:284:37
+  log reallyExit(0) true 1 reallyExit(3) true 1 reallyExit(0) true 1 reallyExit(0) true 1
+flags true true true true true true true
+class fn "NodeEnvironmentFlagsSet" 1 [length name prototype] true true
+proto constructor,add,delete,clear,has,entries,forEach,size,values,keys,Symbol(Symbol.iterator)
+  constructor fn "NodeEnvironmentFlagsSet" 1 [length name prototype] false false false
+  add fn "add" 0 [length name] false false false
+  delete fn "delete" 0 [length name] false false false
+  clear fn "clear" 0 [length name] false false false
+  has fn "has" 1 [length name] false false false
+  entries fn "entries" 0 [length name] false false false
+  forEach fn "forEach" 1 [length name] false false false
+  size get fn "get size" 0 [length name] undefined false false
+  values fn "values" 0 [length name] false false false
+  keys fn "values" 0 [length name] false false false
+  Symbol(Symbol.iterator) fn "values" 0 [length name] false false false
+iter true true
+own Symbol(internal properties)
+  has "--max-old-space-size" true
+  has "max-old-space-size" true
+  has "max_old_space_size" true
+  has "--max_old_space_size=4" true
+  has "-r" true
+  has "r" true
+  has "--require" true
+  has "--no-deprecation" true
+  has "no-deprecation" true
+  has "--inspect" true
+  has "--nope" false
+  has "nope" false
+  has "" false
+  has "-" false
+  has "--" false
+  has 5 false false false
+add -> true
+delete -> false
+clear -> undefined
+  size true
+  forEach true true true 3
+  forEach count true
+forEach throws threw Error undefined cb
+   <file>:317:52 | node:internal/process/per_thread:483:16 | Array.forEach (<anonymous>) | NodeEnvironmentFlagsSet.forEach (node:internal/process/per_thread:481:7) | <file>:317:30
+forEach not callable threw TypeError undefined Function.prototype.apply was called on 5, which is a number and not a function
+   node:internal/process/per_thread:483:16 | Array.forEach (<anonymous>) | NodeEnvironmentFlagsSet.forEach (node:internal/process/per_thread:481:7) | <file>:318:36
+  values false true true true
+has other this threw TypeError undefined Cannot read properties of undefined (reading 'array')
+   Object.has (node:internal/process/per_thread:467:57) | <file>:322:43
+has other this plain -> false
+size other this threw TypeError undefined Cannot read properties of undefined (reading 'array')
+   get size (node:internal/process/per_thread:488:30) | <file>:324:85
+values other this threw TypeError undefined Cannot read properties of undefined (reading 'set')
+   Object.values (node:internal/process/per_thread:492:11) | <file>:325:49
+Set has -> false
+new C -> [2, true, false, false, false, 1]
+C() threw TypeError undefined Class constructor NodeEnvironmentFlagsSet cannot be invoked without 'new'
+   <file>:331:16
+toggleTraceCategoryState(false) -> undefined
+toggleTraceCategoryState() -> undefined
+process.cpuUsage threw RangeError ERR_INVALID_ARG_VALUE The property 'prevValue.user' is invalid. Received -1
+   process.cpuUsage (node:internal/process/per_thread:134:15) | <file>:337:37
+process.cpuUsage system threw TypeError ERR_INVALID_ARG_TYPE The "prevValue.system" property must be of type number. Received type string ('x')
+   process.cpuUsage (node:internal/process/per_thread:139:9) | <file>:338:44
+process.threadCpuUsage threw TypeError ERR_INVALID_ARG_TYPE The "prevValue" argument must be of type object. Received type number (5)
+   process.threadCpuUsage (node:internal/process/per_thread:171:9) | <file>:339:43
+process.kill threw TypeError ERR_INVALID_ARG_TYPE The "pid" argument must be of type number. Received type string ('x')
+   process.kill (node:internal/process/per_thread:259:13) | <file>:340:33
+process.kill signal threw TypeError ERR_UNKNOWN_SIGNAL Unknown signal: SIGNOPE
+   process.kill (node:internal/process/per_thread:272:15) | <file>:341:40
+process.execve threw TypeError ERR_INVALID_ARG_TYPE The "execPath" argument must be of type string. Received type number (1)
+   process.execve (node:internal/process/per_thread:293:5) | <file>:342:35
+process.loadEnvFile threw Error ENOENT ENOENT: no such file or directory, open '/nonexistent/.env'
+   process.loadEnvFile (node:internal/process/per_thread:362:7) | <file>:343:40
+process.hrtime threw RangeError ERR_OUT_OF_RANGE The value of "time" is out of range. It must be 2. Received 1
+   process.hrtime (node:internal/process/per_thread:84:13) | <file>:344:35
+process.hrtime 5 threw TypeError ERR_INVALID_ARG_TYPE The "time" argument must be an instance of Array. Received type number (5)
+   process.hrtime (node:internal/process/per_thread:82:5) | <file>:345:37
+process.ref threw Error undefined g
+   get ref (<file>:346:56) | process.ref (node:internal/process/per_thread:531:110) | <file>:346:32
+   Array.get (<file>:349:53) | process.hrtime (node:internal/process/per_thread:87:65) | <file>:350:18
+process.hrtime getter -> 2
+   get user (<file>:352:80) | process.cpuUsage (node:internal/process/per_thread:130:43) | <file>:352:44
+   get user (<file>:352:80) | process.cpuUsage (node:internal/process/per_thread:151:40) | <file>:352:44
+process.cpuUsage getter -> true
+process.memoryUsage -> rss,heapTotal,heapUsed,external,arrayBuffers
+process.resourceUsage -> userCPUTime,systemCPUTime,maxRSS,sharedMemorySize,unsharedDataSize,unsharedStackSize,minorPageFault,majorPageFault,swappedOut,fsRead,fsWrite,ipcSent,ipcReceived,signalsCount,voluntaryContextSwitches,involuntaryContextSwitches
+process.cpuUsage() -> user,system
+process._rawDebug fn "_rawDebug" 0 [length name prototype]
+process.cpuUsage fn "cpuUsage" 1 [length name prototype]
+process.threadCpuUsage fn "threadCpuUsage" 1 [length name prototype]
+process.resourceUsage fn "resourceUsage" 0 [length name prototype]
+process.memoryUsage fn "memoryUsage" 0 [length name prototype rss]
+process.kill fn "kill" 2 [length name prototype]
+process.exit fn "exit" 1 [length name prototype]
+process.execve fn "execve" 3 [length name prototype]
+process.loadEnvFile fn "loadEnvFile" 0 [length name prototype]
+process.hrtime fn "hrtime" 1 [length name prototype bigint]
+process.ref fn "ref" 1 [length name prototype]
+process.unref fn "unref" 1 [length name prototype]

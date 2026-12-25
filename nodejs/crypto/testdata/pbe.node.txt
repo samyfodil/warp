@@ -1,0 +1,277 @@
+pkcs8 aes-128-cbc | ok ec c0b3120d
+sec1 aes-128-cbc | ok ec c0b3120d
+sec1 id-aes128-ccm | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:04800065:PEM routines::bad decrypt","error:1C800066:Provider routines::cipher operation failed"]
+pkcs8 aes-128-cfb | ok ec c0b3120d
+sec1 aes-128-cfb | ok ec c0b3120d
+pkcs8 aes-128-cfb1 | ok ec c0b3120d
+sec1 aes-128-cfb1 | ok ec c0b3120d
+pkcs8 aes-128-cfb8 | ok ec c0b3120d
+sec1 aes-128-cfb8 | ok ec c0b3120d
+sec1 aes-128-ctr | ok ec c0b3120d
+pkcs8 aes-128-ecb | ok ec c0b3120d
+sec1 id-aes128-gcm | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+sec1 aes-128-ocb | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+pkcs8 aes-128-ofb | ok ec c0b3120d
+sec1 aes-128-ofb | ok ec c0b3120d
+sec1 aes-128-xts | ok ec c0b3120d
+pkcs8 aes-192-cbc | ok ec c0b3120d
+sec1 aes-192-cbc | ok ec c0b3120d
+sec1 id-aes192-ccm | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:04800065:PEM routines::bad decrypt","error:1C800066:Provider routines::cipher operation failed"]
+pkcs8 aes-192-cfb | ok ec c0b3120d
+sec1 aes-192-cfb | ok ec c0b3120d
+pkcs8 aes-192-cfb1 | ok ec c0b3120d
+sec1 aes-192-cfb1 | ok ec c0b3120d
+pkcs8 aes-192-cfb8 | ok ec c0b3120d
+sec1 aes-192-cfb8 | ok ec c0b3120d
+sec1 aes-192-ctr | ok ec c0b3120d
+pkcs8 aes-192-ecb | ok ec c0b3120d
+sec1 id-aes192-gcm | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+sec1 aes-192-ocb | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+pkcs8 aes-192-ofb | ok ec c0b3120d
+sec1 aes-192-ofb | ok ec c0b3120d
+pkcs8 aes-256-cbc | ok ec c0b3120d
+sec1 aes-256-cbc | ok ec c0b3120d
+sec1 id-aes256-ccm | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:04800065:PEM routines::bad decrypt","error:1C800066:Provider routines::cipher operation failed"]
+pkcs8 aes-256-cfb | ok ec c0b3120d
+sec1 aes-256-cfb | ok ec c0b3120d
+pkcs8 aes-256-cfb1 | ok ec c0b3120d
+sec1 aes-256-cfb1 | ok ec c0b3120d
+pkcs8 aes-256-cfb8 | ok ec c0b3120d
+sec1 aes-256-cfb8 | ok ec c0b3120d
+sec1 aes-256-ctr | ok ec c0b3120d
+pkcs8 aes-256-ecb | ok ec c0b3120d
+sec1 id-aes256-gcm | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+sec1 aes-256-ocb | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+pkcs8 aes-256-ofb | ok ec c0b3120d
+sec1 aes-256-ofb | ok ec c0b3120d
+sec1 aes-256-xts | ok ec c0b3120d
+pkcs8 aria-128-cbc | ok ec c0b3120d
+sec1 aria-128-cbc | ok ec c0b3120d
+sec1 aria-128-ccm | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:04800065:PEM routines::bad decrypt","error:1C800066:Provider routines::cipher operation failed"]
+pkcs8 aria-128-cfb | ok ec c0b3120d
+sec1 aria-128-cfb | ok ec c0b3120d
+sec1 aria-128-cfb1 | ok ec c0b3120d
+sec1 aria-128-cfb8 | ok ec c0b3120d
+pkcs8 aria-128-ctr | ok ec c0b3120d
+sec1 aria-128-ctr | ok ec c0b3120d
+pkcs8 aria-128-ecb | ok ec c0b3120d
+sec1 aria-128-gcm | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+pkcs8 aria-128-ofb | ok ec c0b3120d
+sec1 aria-128-ofb | ok ec c0b3120d
+pkcs8 aria-192-cbc | ok ec c0b3120d
+sec1 aria-192-cbc | ok ec c0b3120d
+sec1 aria-192-ccm | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:04800065:PEM routines::bad decrypt","error:1C800066:Provider routines::cipher operation failed"]
+pkcs8 aria-192-cfb | ok ec c0b3120d
+sec1 aria-192-cfb | ok ec c0b3120d
+sec1 aria-192-cfb1 | ok ec c0b3120d
+sec1 aria-192-cfb8 | ok ec c0b3120d
+pkcs8 aria-192-ctr | ok ec c0b3120d
+sec1 aria-192-ctr | ok ec c0b3120d
+pkcs8 aria-192-ecb | ok ec c0b3120d
+sec1 aria-192-gcm | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+pkcs8 aria-192-ofb | ok ec c0b3120d
+sec1 aria-192-ofb | ok ec c0b3120d
+pkcs8 aria-256-cbc | ok ec c0b3120d
+sec1 aria-256-cbc | ok ec c0b3120d
+sec1 aria-256-ccm | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:04800065:PEM routines::bad decrypt","error:1C800066:Provider routines::cipher operation failed"]
+pkcs8 aria-256-cfb | ok ec c0b3120d
+sec1 aria-256-cfb | ok ec c0b3120d
+sec1 aria-256-cfb1 | ok ec c0b3120d
+sec1 aria-256-cfb8 | ok ec c0b3120d
+pkcs8 aria-256-ctr | ok ec c0b3120d
+sec1 aria-256-ctr | ok ec c0b3120d
+pkcs8 aria-256-ecb | ok ec c0b3120d
+sec1 aria-256-gcm | Error ERR_OSSL_PEM_BAD_DECRYPT error:04800065:PEM routines::bad decrypt ["error:04800065:PEM routines::bad decrypt"]
+pkcs8 aria-256-ofb | ok ec c0b3120d
+sec1 aria-256-ofb | ok ec c0b3120d
+pkcs8 bf-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+sec1 bf-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+sec1 bf-cfb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+sec1 bf-ofb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+pkcs8 camellia-128-cbc | ok ec c0b3120d
+sec1 camellia-128-cbc | ok ec c0b3120d
+pkcs8 camellia-128-cfb | ok ec c0b3120d
+sec1 camellia-128-cfb | ok ec c0b3120d
+sec1 camellia-128-cfb1 | ok ec c0b3120d
+sec1 camellia-128-cfb8 | ok ec c0b3120d
+pkcs8 camellia-128-ctr | ok ec c0b3120d
+sec1 camellia-128-ctr | ok ec c0b3120d
+pkcs8 camellia-128-ecb | ok ec c0b3120d
+pkcs8 camellia-128-ofb | ok ec c0b3120d
+sec1 camellia-128-ofb | ok ec c0b3120d
+pkcs8 camellia-192-cbc | ok ec c0b3120d
+sec1 camellia-192-cbc | ok ec c0b3120d
+pkcs8 camellia-192-cfb | ok ec c0b3120d
+sec1 camellia-192-cfb | ok ec c0b3120d
+sec1 camellia-192-cfb1 | ok ec c0b3120d
+sec1 camellia-192-cfb8 | ok ec c0b3120d
+pkcs8 camellia-192-ctr | ok ec c0b3120d
+sec1 camellia-192-ctr | ok ec c0b3120d
+pkcs8 camellia-192-ecb | ok ec c0b3120d
+pkcs8 camellia-192-ofb | ok ec c0b3120d
+sec1 camellia-192-ofb | ok ec c0b3120d
+pkcs8 camellia-256-cbc | ok ec c0b3120d
+sec1 camellia-256-cbc | ok ec c0b3120d
+pkcs8 camellia-256-cfb | ok ec c0b3120d
+sec1 camellia-256-cfb | ok ec c0b3120d
+sec1 camellia-256-cfb1 | ok ec c0b3120d
+sec1 camellia-256-cfb8 | ok ec c0b3120d
+pkcs8 camellia-256-ctr | ok ec c0b3120d
+sec1 camellia-256-ctr | ok ec c0b3120d
+pkcs8 camellia-256-ecb | ok ec c0b3120d
+pkcs8 camellia-256-ofb | ok ec c0b3120d
+sec1 camellia-256-ofb | ok ec c0b3120d
+pkcs8 cast5-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+sec1 cast5-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+sec1 cast5-cfb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+sec1 cast5-ofb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+sec1 chacha20 | ok ec c0b3120d
+sec1 chacha20-poly1305 | ok ec c0b3120d
+pkcs8 des-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+sec1 des-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+pkcs8 des-cfb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+sec1 des-cfb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+pkcs8 des-cfb1 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+sec1 des-cfb1 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+pkcs8 des-cfb8 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+sec1 des-cfb8 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+pkcs8 des-ecb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+pkcs8 des-ede | ok ec c0b3120d
+sec1 des-ede-cbc | ok ec c0b3120d
+sec1 des-ede-cfb | ok ec c0b3120d
+sec1 des-ede-ofb | ok ec c0b3120d
+pkcs8 des-ede3-cbc | ok ec c0b3120d
+sec1 des-ede3-cbc | ok ec c0b3120d
+pkcs8 des-ede3-cfb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+sec1 des-ede3-cfb | ok ec c0b3120d
+pkcs8 des-ede3-cfb1 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+sec1 des-ede3-cfb1 | ok ec c0b3120d
+pkcs8 des-ede3-cfb8 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+sec1 des-ede3-cfb8 | ok ec c0b3120d
+sec1 des-ede3-ofb | ok ec c0b3120d
+pkcs8 des-ofb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+sec1 des-ofb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+sec1 desx-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+pkcs8 idea-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+sec1 idea-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+sec1 idea-cfb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+sec1 idea-ofb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+pkcs8 rc2-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+sec1 rc2-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+pkcs8 rc2-40-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+sec1 rc2-40-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+pkcs8 rc2-64-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+sec1 rc2-64-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+sec1 rc2-cfb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+sec1 rc2-ofb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+pkcs8 rc4 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+pkcs8 rc4-40 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+pkcs8 seed-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+sec1 seed-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+pkcs8 seed-cfb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+sec1 seed-cfb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+pkcs8 seed-ecb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+pkcs8 seed-ofb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported","error:0308010C:digital envelope routines::unsupported"]
+sec1 seed-ofb | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:04800065:PEM routines::bad decrypt","error:0308010C:digital envelope routines::unsupported"]
+pkcs8 sm4-cbc | ok ec c0b3120d
+sec1 sm4-cbc | ok ec c0b3120d
+pkcs8 sm4-cfb | ok ec c0b3120d
+sec1 sm4-cfb | ok ec c0b3120d
+pkcs8 sm4-ctr | ok ec c0b3120d
+sec1 sm4-ctr | ok ec c0b3120d
+pkcs8 sm4-ecb | ok ec c0b3120d
+pkcs8 sm4-ofb | ok ec c0b3120d
+sec1 sm4-ofb | ok ec c0b3120d
+v1 PBE-MD5-DES | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+v1 PBE-SHA1-DES | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+v1 PBE-MD5-RC2-64 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+v1 PBE-SHA1-RC2-64 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+v1 PBE-SHA1-RC4-128 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+v1 PBE-SHA1-RC4-40 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+v1 PBE-SHA1-3DES | ok ec c0b3120d
+v1 PBE-SHA1-2DES | ok ec c0b3120d
+v1 PBE-SHA1-RC2-128 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+v1 PBE-SHA1-RC2-40 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+v1 PBE-SHA1-3DES iter 1 | ok ec c0b3120d
+v2 aes-128-cbc hmacWithSHA1 | ok ec c0b3120d
+v2 aes-128-cbc hmacWithSHA224 | ok ec c0b3120d
+v2 aes-128-cbc hmacWithSHA256 | ok ec c0b3120d
+v2 aes-128-cbc hmacWithSHA384 | ok ec c0b3120d
+v2 aes-128-cbc hmacWithSHA512 | ok ec c0b3120d
+v2 aes-128-cbc hmacWithSHA512-224 | ok ec c0b3120d
+v2 aes-128-cbc hmacWithSHA512-256 | ok ec c0b3120d
+v2 aes-128-cbc hmacWithMD5 | ok ec c0b3120d
+v2 aes-128-cbc hmacWithSM3 | Error ERR_OSSL_EVP_UNSUPPORTED_PRF error:0300007D:digital envelope routines::unsupported prf ["error:0300007D:digital envelope routines::unsupported prf"]
+v2 aes-128-cbc id-hmacWithSHA3-256 | Error ERR_OSSL_EVP_UNSUPPORTED_PRF error:0300007D:digital envelope routines::unsupported prf ["error:0300007D:digital envelope routines::unsupported prf"]
+v2 rc2-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+v2 rc2-40-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+v2 rc2-64-cbc | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+scrypt aes-256-cbc | ok ec c0b3120d
+scrypt camellia-128-cbc | ok ec c0b3120d
+outer pbkdf2 | Error ERR_OSSL_EVP_NO_CIPHER_SET error:03000083:digital envelope routines::no cipher set ["error:03000083:digital envelope routines::no cipher set"]
+outer unknown | Error ERR_OSSL_EVP_UNKNOWN_PBE_ALGORITHM error:03000079:digital envelope routines::unknown pbe algorithm ["error:03000079:digital envelope routines::unknown pbe algorithm"]
+outer pbes2 no params | Error ERR_OSSL_EVP_DECODE_ERROR error:03000072:digital envelope routines::decode error ["error:03000072:digital envelope routines::decode error"]
+pbes1 md2-des | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:030000A1:digital envelope routines::unknown digest","error:0308010C:digital envelope routines::unsupported"]
+pbes1 md2-rc2 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:030000A1:digital envelope routines::unknown digest","error:0308010C:digital envelope routines::unsupported"]
+pbes1 sha1-des null params | Error ERR_OSSL_EVP_DECODE_ERROR error:03000072:digital envelope routines::decode error ["error:03000072:digital envelope routines::decode error"]
+pbes1 sha1-des no params | Error ERR_OSSL_EVP_DECODE_ERROR error:03000072:digital envelope routines::decode error ["error:03000072:digital envelope routines::decode error"]
+pbes1 sha1-des short params | Error ERR_OSSL_ASN1_FIELD_MISSING error:06800079:asn1 encoding routines::field missing ["error:03000072:digital envelope routines::decode error","error:0680006E:asn1 encoding routines::decode error","error:06800079:asn1 encoding routines::field missing"]
+pbes1 md5-des iter 0 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+pbes1 md5-des iter -1 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+pkcs12 3des null params | Error ERR_OSSL_PKCS12_DECODE_ERROR error:11800065:PKCS12 routines::decode error ["error:11800065:PKCS12 routines::decode error"]
+pkcs12 3des iter -1 | Error ERR_OSSL_PKCS12_KEY_GEN_ERROR error:1180006B:PKCS12 routines::key gen error ["error:1180006B:PKCS12 routines::key gen error"]
+pkcs12 3des iter 0 | Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt ["error:11800074:PKCS12 routines::pkcs12 cipherfinal error","error:1C800064:Provider routines::bad decrypt"]
+pkcs12 rc4 iter 1 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+pbes2 kdf unknown | Error ERR_OSSL_EVP_UNSUPPORTED_KEY_DERIVATION_FUNCTION error:0300007C:digital envelope routines::unsupported key derivation function ["error:0300007C:digital envelope routines::unsupported key derivation function"]
+pbes2 kdf pbes2 | Error ERR_OSSL_EVP_UNSUPPORTED_KEY_DERIVATION_FUNCTION error:0300007C:digital envelope routines::unsupported key derivation function ["error:0300007C:digital envelope routines::unsupported key derivation function"]
+pbes2 cipher unknown | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0300006B:digital envelope routines::unsupported cipher","error:0308010C:digital envelope routines::unsupported"]
+pbes2 prf unknown | Error ERR_OSSL_EVP_UNSUPPORTED_PRF error:0300007D:digital envelope routines::unsupported prf ["error:0300007D:digital envelope routines::unsupported prf"]
+pbes2 prf md2 | Error ERR_OSSL_EVP_UNSUPPORTED_PRF error:0300007D:digital envelope routines::unsupported prf ["error:0300007D:digital envelope routines::unsupported prf"]
+pbes2 keylength 8 | Error ERR_OSSL_EVP_UNSUPPORTED_KEYLENGTH error:0300007B:digital envelope routines::unsupported keylength ["error:0300007B:digital envelope routines::unsupported keylength"]
+pbes2 keylength 16 | ok ec c0b3120d
+pbes2 iter 0 | Error ERR_OSSL_INVALID_ITERATION_COUNT error:1C80007B:Provider routines::invalid iteration count ["error:1C80007B:Provider routines::invalid iteration count"]
+pbes2 iter -1 | Error undefined Failed to read private key undefined
+pbes2 aes-128-cbc no iv | ok ec c0b3120d
+pbes2 aes-128-cbc null iv | Error ERR_OSSL_ASN1_DATA_IS_WRONG error:0680006D:asn1 encoding routines::data is wrong ["error:0300007A:digital envelope routines::cipher parameter error","error:0300007A:digital envelope routines::cipher parameter error","error:0680006D:asn1 encoding routines::data is wrong"]
+pbes2 aes-128-cbc iv 8 | Error ERR_OSSL_EVP_CIPHER_PARAMETER_ERROR error:0300007A:digital envelope routines::cipher parameter error ["error:0300007A:digital envelope routines::cipher parameter error","error:0300007A:digital envelope routines::cipher parameter error"]
+pbes2 aes-128-cbc iv integer | Error ERR_OSSL_ASN1_DATA_IS_WRONG error:0680006D:asn1 encoding routines::data is wrong ["error:0300007A:digital envelope routines::cipher parameter error","error:0300007A:digital envelope routines::cipher parameter error","error:0680006D:asn1 encoding routines::data is wrong"]
+pbes2 aes-128-cbc iv context | Error ERR_OSSL_ASN1_DATA_IS_WRONG error:0680006D:asn1 encoding routines::data is wrong ["error:0300007A:digital envelope routines::cipher parameter error","error:0300007A:digital envelope routines::cipher parameter error","error:0680006D:asn1 encoding routines::data is wrong"]
+pbes2 aes-128-ecb | ok ec c0b3120d
+pbes2 aes-128-ecb empty iv | ok ec c0b3120d
+pbes2 aes-128-ecb iv 16 | Error ERR_OSSL_EVP_CIPHER_PARAMETER_ERROR error:0300007A:digital envelope routines::cipher parameter error ["error:0300007A:digital envelope routines::cipher parameter error","error:0300007A:digital envelope routines::cipher parameter error"]
+pbes2 aes-128-gcm | Error ERR_OSSL_EVP_CIPHER_PARAMETER_ERROR error:0300007A:digital envelope routines::cipher parameter error ["error:0300007A:digital envelope routines::cipher parameter error","error:0300007A:digital envelope routines::cipher parameter error"]
+pbes2 aes-128-gcm no params | Error ERR_OSSL_EVP_CIPHER_PARAMETER_ERROR error:0300007A:digital envelope routines::cipher parameter error ["error:0300007A:digital envelope routines::cipher parameter error","error:0300007A:digital envelope routines::cipher parameter error"]
+pbes2 aes-128-ccm | Error ERR_OSSL_EVP_UNSUPPORTED_CIPHER error:0300006B:digital envelope routines::unsupported cipher ["error:0300007A:digital envelope routines::cipher parameter error","error:0300006B:digital envelope routines::unsupported cipher"]
+pbes2 aes-128-xts | Error ERR_OSSL_EVP_UNSUPPORTED_CIPHER error:0300006B:digital envelope routines::unsupported cipher ["error:0300007A:digital envelope routines::cipher parameter error","error:0300006B:digital envelope routines::unsupported cipher"]
+pbes2 aes-128-wrap | ok ec c0b3120d
+pbes2 aes-128-wrap iv | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:11880006:PKCS12 routines::EVP lib","error:030000BD:digital envelope routines::update error","error:1C800066:Provider routines::cipher operation failed"]
+pbes2 aes-128-wrap-pad | ok ec c0b3120d
+pbes2 aes-128-wrap junk | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:11880006:PKCS12 routines::EVP lib","error:030000BD:digital envelope routines::update error","error:1C800066:Provider routines::cipher operation failed"]
+pbes2 des3-wrap | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:11880006:PKCS12 routines::EVP lib","error:1C800066:Provider routines::cipher operation failed"]
+pbes2 rc2 no params | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+pbes2 rc2 null params | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+pbes2 rc2 iv only | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+pbes2 rc2 version 7 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+pbes2 rc2 iv 4 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+pbes2 rc2 version 58 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+pbes2 rc2 version 120 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+pbes2 rc2 version 160 | Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital envelope routines::unsupported ["error:0308010C:digital envelope routines::unsupported"]
+pbes2 wrong data | Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt ["error:11800074:PKCS12 routines::pkcs12 cipherfinal error","error:1C800064:Provider routines::bad decrypt"]
+pbes2 aes-256-cbc wrong passphrase | Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt ["error:11800074:PKCS12 routines::pkcs12 cipherfinal error","error:1C800064:Provider routines::bad decrypt","error:11800074:PKCS12 routines::pkcs12 cipherfinal error","error:1C800064:Provider routines::bad decrypt"]
+v1 PBE-SHA1-3DES wrong passphrase | Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt ["error:11800074:PKCS12 routines::pkcs12 cipherfinal error","error:1C800064:Provider routines::bad decrypt"]
+v1 PBE-SHA1-3DES passphrase not utf-8 | Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt ["error:11800074:PKCS12 routines::pkcs12 cipherfinal error","error:1C800064:Provider routines::bad decrypt"]
+v1 PBE-SHA1-3DES passphrase past U+10FFFF | Error ERR_OSSL_PKCS12_MALLOC_FAILURE error:118C0100:PKCS12 routines::malloc failure ["error:1180006B:PKCS12 routines::key gen error","error:118C0100:PKCS12 routines::malloc failure"]
+dek aes-128-cbc lower | ok ec c0b3120d
+dek aes128 alias | ok ec c0b3120d
+dek aes-128-ecb iv | Error ERR_OSSL_PEM_UNEXPECTED_DEK_IV error:04800082:PEM routines::unexpected dek iv ["error:04800082:PEM routines::unexpected dek iv"]
+dek aes-128-ecb | Error ERR_OSSL_PEM_UNSUPPORTED_ENCRYPTION error:04800072:PEM routines::unsupported encryption ["error:04800072:PEM routines::unsupported encryption"]
+dek aes-128-cbc no iv | Error ERR_OSSL_PEM_UNSUPPORTED_ENCRYPTION error:04800072:PEM routines::unsupported encryption ["error:04800072:PEM routines::unsupported encryption"]
+dek aes-128-cbc bad iv chars | Error ERR_OSSL_PEM_BAD_IV_CHARS error:04800067:PEM routines::bad iv chars ["error:04800067:PEM routines::bad iv chars"]
+dek aes-128-cbc short iv | Error ERR_OSSL_PEM_BAD_IV_CHARS error:04800067:PEM routines::bad iv chars ["error:04800067:PEM routines::bad iv chars"]
+dek aes-128-cbc long iv | ok ec c0b3120d
+dek aes-128-cbc spaces | ok ec c0b3120d
+dek unknown cipher | Error ERR_OSSL_PEM_UNSUPPORTED_ENCRYPTION error:04800072:PEM routines::unsupported encryption ["error:04800072:PEM routines::unsupported encryption"]
+dek chacha20-poly1305 | Error ERR_OSSL_UNSUPPORTED error:1E08010C:DECODER routines::unsupported ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported"]
+dek id-aes128-wrap | Error ERR_OSSL_CIPHER_OPERATION_FAILED error:1C800066:Provider routines::cipher operation failed ["error:04800065:PEM routines::bad decrypt","error:030000BD:digital envelope routines::update error","error:1C800066:Provider routines::cipher operation failed"]
+dek aes-128-xts | Error ERR_OSSL_UNSUPPORTED error:1E08010C:DECODER routines::unsupported ["error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:0688010A:asn1 encoding routines::nested asn1 error","error:068000A8:asn1 encoding routines::wrong tag","error:1E08010C:DECODER routines::unsupported"]
+dek wrong passphrase | Error ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt ["error:04800065:PEM routines::bad decrypt","error:1C800064:Provider routines::bad decrypt"]

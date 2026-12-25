@@ -3,6 +3,7 @@ package builtin
 import (
 	_ "embed"
 	"math/big"
+	"strconv"
 	"unicode"
 
 	"golang.org/x/text/width"
@@ -138,7 +139,7 @@ func typesBinding(r *js.Runtime) (js.Value, error) {
 		{"isSymbolObject", boxed("symbol")},
 		{"isNativeError", r.IsNativeError},
 		{"isRegExp", class("RegExp")},
-		{"isAsyncFunction", func(v js.Value) bool { _, async := r.FunctionKind(v); return async }},
+		{"isAsyncFunction", func(v js.Value) bool { return goutil.IsAsyncFunction(r, v) }},
 		{"isGeneratorFunction", func(v js.Value) bool { gen, _ := r.FunctionKind(v); return gen }},
 		{"isGeneratorObject", class("Generator", "AsyncGenerator")},
 		{"isPromise", class("Promise")},
@@ -175,13 +176,14 @@ func typesBinding(r *js.Runtime) (js.Value, error) {
 	return o, nil
 }
 
-// utilIntrospection puts on o the introspection half of internalBinding('util') (src/node_util.cc)
-// that util.inspect reads, in node's order. getConstructorName answers the builtin kind of an object
-// whose prototype chain names no constructor, where V8 answers the class it was made by.
-func utilIntrospection(r *js.Runtime, o js.Value) error {
+// utilIntrospection is the introspection half of internalBinding('util') (src/node_util.cc) that
+// util.inspect reads: its constants, and its functions, which it adds to into. getConstructorName
+// answers the builtin kind of an object whose prototype chain names no constructor, where V8
+// answers the class it was made by.
+func utilIntrospection(r *js.Runtime, into map[string]js.Func) (js.Value, error) {
 	constants, err := r.NewObject()
 	if err != nil {
-		return err
+		return js.Value{}, err
 	}
 	for _, c := range []struct {
 		name string
@@ -191,11 +193,8 @@ func utilIntrospection(r *js.Runtime, o js.Value) error {
 		{"ONLY_CONFIGURABLE", int(js.OnlyConfigurable)}, {"SKIP_STRINGS", int(js.SkipStrings)}, {"SKIP_SYMBOLS", int(js.SkipSymbols)},
 		{"kDisallowCloneAndTransfer", 0}, {"kTransferable", 1}, {"kCloneable", 2}} {
 		if err := constants.Set(c.name, c.v); err != nil {
-			return err
+			return js.Value{}, err
 		}
-	}
-	if err := o.Set("constants", constants); err != nil {
-		return err
 	}
 	fns := []struct {
 		name string
@@ -262,11 +261,9 @@ func utilIntrospection(r *js.Runtime, o js.Value) error {
 		{"getExternalValue", func(js.FunctionCall) (js.Value, error) { return r.ToValue(big.NewInt(0)) }},
 	}
 	for _, f := range fns {
-		if err := goutil.SetFunc(r, o, f.name, f.fn); err != nil {
-			return err
-		}
+		into[f.name] = f.fn
 	}
-	return nil
+	return constants, nil
 }
 
 // StringWidth is node's icu.getStringWidth(str) with its defaults (ambiguous characters narrow,
@@ -302,31 +299,74 @@ func init() {
 		})
 		return o, err
 	})
-	// hasIntl: the engine has Intl, and string widths come from Unicode's tables (icu above).
-	// hasOpenSSL: the build has crypto and TLS (Go's, in nodejs/crypto and nodejs/tls).
+	// internalBinding('config') (src/node_config.cc): what the build has, as read-only properties in
+	// node's order. hasOpenSSL (and fipsMode, which node sets with it): crypto and TLS, Go's in
+	// nodejs/crypto and nodejs/tls. hasIntl: Intl, string widths from Unicode's tables (icu above).
+	// hasNodeOptions: NODE_OPTIONS is read. warp has no tracing agent and no inspector yet.
+	// getDefaultLocale: the engine's default locale (v8::Isolate::GetDefaultLocale).
 	RegisterBinding("config", func(r *js.Runtime) (js.Value, error) {
 		o, err := r.NewObject()
 		if err != nil {
 			return js.Value{}, err
 		}
-		if err := o.Set("hasOpenSSL", true); err != nil {
-			return js.Value{}, err
+		for _, p := range []struct {
+			name string
+			v    any
+		}{{"isDebugBuild", false}, {"hasOpenSSL", true}, {"fipsMode", true}, {"hasIntl", true}, {"hasTracing", false},
+			{"hasNodeOptions", true}, {"hasInspector", false}, {"noBrowserGlobals", false}, {"bits", strconv.IntSize}} {
+			v, err := r.ToValue(p.v)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if err := o.DefineDataProperty(p.name, v, false, true, true); err != nil {
+				return js.Value{}, err
+			}
 		}
-		return o, o.Set("hasIntl", true)
+		return o, goutil.SetFunc(r, o, "getDefaultLocale", func(js.FunctionCall) (js.Value, error) {
+			return r.ToValue(r.DefaultLocale())
+		})
 	})
-	// internalBinding('builtins') (src/node_builtins.cc): the builtin ids, each one's function, and
-	// where realm.js hands back its loaders.
+	// internalBinding('builtins') (src/node_builtins.cc): the builtin ids and their categories, the
+	// serialized config.gypi, each module's function, what was compiled, and where the realm hands
+	// back its loaders. natives (the sources of the lib files run as JS, of which there are none),
+	// builtinIds and builtinCategories are native data properties, made afresh on every read.
 	RegisterBinding("builtins", func(r *js.Runtime) (js.Value, error) {
 		o, err := r.NewObject()
 		if err != nil {
 			return js.Value{}, err
 		}
-		if err := o.Set("builtinIds", builtinIDs()); err != nil {
+		err = o.SetNativeDataProperty("natives", func() (js.Value, error) { return r.NewObject() }, nil, true)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := o.SetNativeDataProperty("builtinCategories", func() (js.Value, error) { return builtinCategories(r) }, nil, true); err != nil {
+			return js.Value{}, err
+		}
+		err = o.SetNativeDataProperty("builtinIds", func() (js.Value, error) { return r.ToValue(builtinIDs()) }, nil, true)
+		if err != nil {
+			return js.Value{}, err
+		}
+		config, err := Config()
+		if err != nil {
+			return js.Value{}, err
+		}
+		cv, err := r.ToValue(config)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := o.DefineDataProperty("config", cv, false, true, false); err != nil {
 			return js.Value{}, err
 		}
 		fns := map[string]js.Func{
+			"getCacheUsage": func(js.FunctionCall) (js.Value, error) { return cacheUsage(r) },
 			"compileFunction": func(call js.FunctionCall) (js.Value, error) {
-				return compileFunction(r, call.Argument(0).String())
+				s, err := get(r)
+				if err != nil {
+					return js.Value{}, err
+				}
+				id := call.Argument(0).String()
+				s.noteCompiled(id)
+				return compileFunction(r, id)
 			},
 			"setInternalLoaders": func(call js.FunctionCall) (js.Value, error) {
 				s, err := get(r)
@@ -339,23 +379,10 @@ func init() {
 			// No code cache is built in: every builtin compiles from its source.
 			"hasCachedBuiltins": func(js.FunctionCall) (js.Value, error) { return r.ToValue(false) },
 		}
-		for name, f := range fns {
-			if err := goutil.SetFunc(r, o, name, f); err != nil {
-				return js.Value{}, err
-			}
-		}
-		natives, err := r.NewObject()
-		if err != nil {
+		if err := goutil.SetFuncs(r, o, fns, "getCacheUsage", "compileFunction", "hasCachedBuiltins", "setInternalLoaders"); err != nil {
 			return js.Value{}, err
 		}
-		for _, id := range builtinIDs() {
-			if src := source(id); src != "" {
-				if err := natives.Set(id, src); err != nil {
-					return js.Value{}, err
-				}
-			}
-		}
-		return o, o.Set("natives", natives)
+		return o, frozenBinding(r, o)
 	})
 
 }

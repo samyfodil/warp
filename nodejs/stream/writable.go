@@ -215,7 +215,7 @@ func (m *writableMod) writeChunkIn(stream, chunk, encoding, cb js.Value) (js.Val
 	if !v.has(kObjectMode) {
 		if !encoding.ToBoolean() {
 			encoding = v.defaultEncoding()
-		} else if !(encoding.IsString() && encoding.String() == "buffer") {
+		} else if !(encoding.EqualsString("buffer")) {
 			if ok, err := m.isEncoding(encoding); err != nil {
 				return js.Value{}, err
 			} else if !ok {
@@ -386,7 +386,7 @@ func (m *writableMod) writeOrBuffer(stream js.Value, v ws, chunk, encoding, cb j
 		if err := v.field(wfBuffered).Push(chunk, encoding, cb); err != nil {
 			return false, err
 		}
-		if v.has(wAllBuffers) && !(encoding.IsString() && encoding.String() == "buffer") {
+		if v.has(wAllBuffers) && !(encoding.EqualsString("buffer")) {
 			v.off(wAllBuffers)
 		}
 		if v.has(wAllNoop) && !cb.StrictEquals(m.nop) {

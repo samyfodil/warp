@@ -91,11 +91,11 @@ func hostShadowRealmEvaluate(vm *VM, this value.Value, args []value.Value) (valu
 	if !ok {
 		prog, perr := parser.Parse("<ShadowRealm>", vm.toString(src), vm.ParseOptions()...)
 		if perr != nil {
-			return vm.throwSyntaxError(perr.Error())
+			return vm.throwCompileError(perr, 0, 0)
 		}
 		a, cerr := compiler.Compile(prog)
 		if cerr != nil {
-			return vm.throwSyntaxError(cerr.Error())
+			return vm.throwCompileError(cerr, 0, 0)
 		}
 		e = &evalCacheEntry{art: a}
 		evalCachePut(evalCacheKey{src: vm.toString(src), disabled: vm.disabled}, e)
@@ -133,6 +133,7 @@ func (vm *VM) runArtFresh(e *evalCacheEntry) (value.Value, error) {
 	caller := vm.curMid
 	mid := vm.registerModule(m)
 	vm.setOrigin(mid, unitOrigin{evalFrom: caller + 1})
+	vm.perfBasicUnit(mid)
 	return vm.runEvalModule(mid)
 }
 

@@ -23,7 +23,7 @@ const ModuleName = "buffer"
 var Builtin struct {
 	PrivateSymbol       func(r *js.Runtime, name string) (js.Value, error)
 	Require             func(r *js.Runtime, id string) (js.Value, error)
-	OptionValue         func(name string) any
+	OptionBool          func(r *js.Runtime, name string) bool
 	IsInsideNodeModules func(r *js.Runtime, limit int, def bool) bool
 	Primordials         func(r *js.Runtime) (js.Value, error)
 }
@@ -59,6 +59,7 @@ type state struct {
 	ops               js.Value             // the receiver of the encoding ops' frames
 	writers           [encHex + 1]js.Value // the <encoding>Write methods
 	slicers           [encHex + 1]js.Value // the <encoding>Slice methods
+	readWrites        map[string]js.Value  // the numeric read and write methods, by name
 	objectValueOf     js.Value             // Object.prototype.valueOf
 	indexOf           js.Value             // Buffer.prototype.indexOf
 	subarrayFn        js.Value             // Buffer.prototype.subarray
@@ -249,7 +250,12 @@ func Require(r *js.Runtime, module js.Value) error {
 		if call.NewTarget.IsUndefined() {
 			return js.Value{}, r.ThrowTypeError("Class constructor FastBuffer cannot be invoked without 'new'")
 		}
-		return r.Construct(s.uint8Array, call.NewTarget, call.Arguments...)
+		var v js.Value
+		err := s.in(sFastBuffer, js.Value{}, func() (err error) {
+			v, err = r.Construct(s.uint8Array, call.NewTarget, call.Argument(0), call.Argument(1), call.Argument(2))
+			return err
+		})
+		return v, err
 	}); err != nil {
 		return err
 	}
@@ -337,7 +343,7 @@ func (s *state) showFlaggedDeprecation() error {
 	if s.checks > 10000 {
 		return nil
 	}
-	if Builtin.OptionValue("--pending-deprecation") != true && Builtin.IsInsideNodeModules(s.r, 100, true) {
+	if !Builtin.OptionBool(s.r, "--pending-deprecation") && Builtin.IsInsideNodeModules(s.r, 100, true) {
 		return nil
 	}
 	s.warned = true

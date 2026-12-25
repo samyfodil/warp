@@ -1,0 +1,65 @@
+Tag length,name,arguments,caller,prototype constructor [object WebAssembly.Tag]
+Exception length,name,arguments,caller,prototype constructor,getArg,is [object WebAssembly.Exception] true 2 1
+JSTag true [object WebAssembly.Tag]  {"value":{},"writable":false,"enumerable":false,"configurable":true}
+Tag no new threw TypeError WebAssembly.Tag(): WebAssembly.Tag must be invoked with 'new'
+Tag no arg threw TypeError WebAssembly.Tag(): Argument 0 must be a tag type
+Tag number threw TypeError WebAssembly.Tag(): Argument 0 must be a tag type
+Tag no parameters threw TypeError WebAssembly.Tag(): Argument 0 must be a tag type with 'parameters'
+Tag parameters 5 threw TypeError WebAssembly.Tag(): Argument 0 must be a tag type with 'parameters'
+Tag bad type threw TypeError WebAssembly.Tag(): Argument 0 parameter type at index #0 must be a value type
+Tag all types threw TypeError WebAssembly.Tag(): Argument 0 parameter type at index #6 must be a value type
+Tag v128 [object WebAssembly.Tag]
+Tag exnref [object WebAssembly.Tag]
+Tag iterable threw TypeError WebAssembly.Tag(): Argument 0 contains parameters without 'length'
+Tag length 1001 threw TypeError WebAssembly.Tag(): Argument 0 contains too many parameters
+Tag length 1000 threw TypeError WebAssembly.Tag(): Argument 0 parameter type at index #0 must be a value type
+Tag length -1 threw TypeError WebAssembly.Tag(): Argument 0 contains parameters without 'length'
+Tag length x threw TypeError WebAssembly.Tag(): Argument 0 contains parameters without 'length'
+Tag length 2.7 threw TypeError WebAssembly.Tag(): Argument 0 contains parameters without 'length'
+Tag length 8589934592 threw TypeError WebAssembly.Tag(): Argument 0 contains parameters without 'length'
+Tag array-like [object WebAssembly.Tag]
+Exception no new threw TypeError WebAssembly.Exception(): WebAssembly.Exception must be invoked with 'new'
+Exception no arg threw TypeError WebAssembly.Exception(): Argument 0 must be a WebAssembly tag
+Exception not tag threw TypeError WebAssembly.Exception(): Argument 0 must be a WebAssembly tag
+Exception no payload threw TypeError WebAssembly.Exception(): Exception values must be an iterable object
+Exception payload 5 threw TypeError WebAssembly.Exception(): Exception values must be an iterable object
+Exception short threw TypeError WebAssembly.Exception(): Number of exception values does not match signature length
+Exception long threw TypeError WebAssembly.Exception(): Number of exception values does not match signature length
+Exception JSTag threw TypeError WebAssembly.Exception(): Argument 0 cannot be WebAssembly.JSTag
+Exception coerce 7
+Exception i64 number threw TypeError Cannot convert 1 to a BigInt
+Exception i64 -9223372036854775808n { k: 1 }
+plain false  false [object WebAssembly.Exception] true false
+traced stack string ["get","set","enumerable","configurable"]
+traced false 
+is not tag threw TypeError WebAssembly.Exception.is(): Argument 0 must be a WebAssembly.Tag
+getArg not tag threw TypeError WebAssembly.Exception.getArg(): Argument 0 must be a WebAssembly.Tag
+getArg other tag threw TypeError WebAssembly.Exception.getArg(): First argument does not match the exception tag
+getArg index threw RangeError WebAssembly.Exception.getArg(): Index out of range
+getArg index -1 threw TypeError WebAssembly.Exception.getArg(): Index must be non-negative
+getArg index str 3
+is receiver threw TypeError WebAssembly.Exception.is(): Receiver is not a WebAssembly.Exception
+module [{"module":"js","name":"thrower","kind":"function"},{"module":"js","name":"jstag","kind":"tag"},{"module":"js","name":"itag","kind":"tag"}] [{"name":"throwOwn","kind":"function"},{"name":"catchAll","kind":"function"},{"name":"catchTag","kind":"function"},{"name":"catchJS","kind":"function"},{"name":"rethrow","kind":"function"},{"name":"throwJS","kind":"function"},{"name":"throwPair","kind":"function"},{"name":"catchOwn","kind":"function"},{"name":"own","kind":"tag"},{"name":"pair","kind":"tag"},{"name":"itag","kind":"tag"},{"name":"jstag","kind":"tag"}]
+link not tag threw LinkError WebAssembly.Instance(): Import #2 "js" "itag": tag import requires a WebAssembly.Tag
+link type threw LinkError WebAssembly.Instance(): Import #2 "js" "itag": imported tag does not match the expected type
+link jstag type threw LinkError WebAssembly.Instance(): Import #1 "js" "jstag": imported tag does not match the expected type
+exports throwOwn,catchAll,catchTag,catchJS,rethrow,throwJS,throwPair,catchOwn,own,pair,itag,jstag true true true false [object WebAssembly.Tag]
+throwOwn true true false 7 false 
+throwPair 3 2.5
+pair other tag threw TypeError WebAssembly.Exception.getArg(): First argument does not match the exception tag
+pair index threw RangeError WebAssembly.Exception.getArg(): Index out of range
+catchOwn 42
+object returned 1 threw it returned it threw it
+string returned 1 threw it returned it threw it
+itag returned 1 returned 9 threw it threw it
+own returned 1 threw it threw it threw it
+wasm own returned 1 threw it threw it threw it
+catchJS number 5
+catchJS null null
+undefined undefined threw it
+throwJS true null undefined
+own back true true
+legacy own 42 delegate 105
+legacy object returned 7 threw it threw it
+legacy itag returned 7 threw it returned 9
+legacy own returned 7 threw it threw it

@@ -1,11 +1,7 @@
 package builtin
 
 import (
-	"context"
 	"errors"
-	"strconv"
-	"strings"
-	"time"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
@@ -44,7 +40,7 @@ func isSyntaxError(err error) bool {
 		return false
 	}
 	name, nerr := ex.Value().Get("name")
-	return nerr == nil && name.String() == "SyntaxError"
+	return nerr == nil && name.EqualsString("SyntaxError")
 }
 
 // shouldRetryAsESM is node's ShouldRetryAsESM for source that failed to compile as CommonJS: it is
@@ -55,15 +51,15 @@ func shouldRetryAsESM(r *js.Runtime, code string) bool {
 	return r.CheckSyntax(code, true) == nil
 }
 
-// containsModuleSyntax is node's ContainsModuleSyntax: code does not compile as CommonJS (a function
-// of the wrapper's parameters, or a plain script without cjsVars) and does compile as a module.
-func containsModuleSyntax(r *js.Runtime, code string, cjsVars bool) bool {
-	var err error
+// containsModuleSyntax is node's ContainsModuleSyntax: code, compiled from filename as the body of a
+// function (CompileFunctionForCJSLoader's, of the wrapper's parameters when cjsVars, of none
+// otherwise), does not compile, and does compile as a module.
+func containsModuleSyntax(r *js.Runtime, code, filename string, cjsVars bool) bool {
+	var params []string
 	if cjsVars {
-		_, err = r.CompileFunction(js.Value{}, code, js.ScriptOrigin{}, cjsParams, nil)
-	} else {
-		err = r.CheckSyntax(code, false)
+		params = cjsParams
 	}
+	_, err := r.CompileFunction(js.Value{}, code, js.ScriptOrigin{Name: filename}, params, nil)
 	return err != nil && shouldRetryAsESM(r, code)
 }
 
@@ -96,33 +92,6 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	warnedRequireESM := false
-	// withTimeout runs f bounded by timeout milliseconds (-1: none); running out is node's
-	// ERR_SCRIPT_EXECUTION_TIMEOUT.
-	withTimeout := func(timeout int64, f func() (js.Value, error)) (js.Value, error) {
-		if timeout < 0 {
-			return f()
-		}
-		var res js.Value
-		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Millisecond)
-		defer cancel()
-		err := r.RunContext(ctx, func() error {
-			var err error
-			res, err = f()
-			return err
-		})
-		if errors.Is(err, context.DeadlineExceeded) {
-			return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_SCRIPT_EXECUTION_TIMEOUT", "Script execution timed out after "+strconv.FormatInt(timeout, 10)+"ms"))
-		}
-		return res, err
-	}
-	sourceMapURLOf := func(src string) (js.Value, error) {
-		if u, ok := sourceMappingURL(src); ok {
-			return r.ToValue(u)
-		}
-		return js.Value{}, nil
-	}
-
 	fns := map[string]js.Func{
 		// compileFunctionForCJSLoader(content, filename, isSeaMain, shouldDetectModule).
 		"compileFunctionForCJSLoader": func(call js.FunctionCall) (js.Value, error) {
@@ -143,17 +112,15 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			canParseAsESM := false
 			if cerr != nil {
 				if !isSyntaxError(cerr) || !shouldRetryAsESM(r, code) {
-					return js.Value{}, cerr
+					return js.Value{}, compileFailed(r, cerr, 0, 0, true)
 				}
 				canParseAsESM = true
 				if !detect {
-					if !warnedRequireESM {
-						warnedRequireESM = true
-						if err := emitWarningSync(r, "Failed to load the ES module: "+filename+". Make sure to set \"type\": \"module\" in the nearest package.json file or use the .mjs extension."); err != nil {
-							return js.Value{}, err
-						}
+					// Node never sets its warned_about_require_esm, so every such require warns.
+					if err := ProcessEmitWarningSync(r, "Failed to load the ES module: "+filename+". Make sure to set \"type\": \"module\" in the nearest package.json file or use the .mjs extension."); err != nil {
+						return js.Value{}, err
 					}
-					return js.Value{}, cerr
+					return js.Value{}, compileFailed(r, cerr, 0, 0, true)
 				}
 			}
 			res, err := nullProtoObject(r)
@@ -162,7 +129,7 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			}
 			smu := js.Value{}
 			if cerr == nil {
-				if smu, err = sourceMapURLOf(code); err != nil {
+				if smu, err = sourceMapURL(r, r.FunctionSourceMappingURL(fn)); err != nil {
 					return js.Value{}, err
 				}
 			}
@@ -176,10 +143,14 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			}
 			return res, nil
 		},
-		// containsModuleSyntax(code, filename, resourceName, cjsVar).
+		// containsModuleSyntax(code, filename, resourceName, cjsVar): a string cjsVar ("no CJS
+		// variables") compiles code without the CommonJS wrapper's parameters.
 		"containsModuleSyntax": func(call js.FunctionCall) (js.Value, error) {
-			cjsVar := call.Argument(3).IsUndefined() || call.Argument(3).ToBoolean()
-			return r.ToValue(containsModuleSyntax(r, call.Argument(0).String(), cjsVar))
+			var filename string
+			if f := call.Argument(1); !f.IsUndefined() {
+				filename = f.String()
+			}
+			return r.ToValue(containsModuleSyntax(r, call.Argument(0).String(), filename, !call.Argument(3).IsString()))
 		},
 		// shouldRetryAsESM(message, code, resourceName).
 		"shouldRetryAsESM": func(call js.FunctionCall) (js.Value, error) {
@@ -224,7 +195,7 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			id := call.Argument(9)
 			fn, err := compileFunctionFrom(r, inContext, filename, code, params, exts, int(lineOff), int(colOff), id, nil)
 			if err != nil {
-				return js.Value{}, err
+				return js.Value{}, compileFailed(r, err, int(lineOff), int(colOff), true)
 			}
 			if err := fn.SetKey(hostDefinedSym, id); err != nil {
 				return js.Value{}, err
@@ -233,7 +204,7 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			smu, err := sourceMapURLOf(code)
+			smu, err := sourceMapURL(r, r.FunctionSourceMappingURL(fn))
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -244,8 +215,29 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 				return js.Value{}, err
 			}
 			if !call.Argument(4).IsUndefined() {
-				// A V8 code cache, which this engine cannot read.
+				// A code cache, which this engine does not take for a function.
 				if err := res.Set("cachedDataRejected", true); err != nil {
+					return js.Value{}, err
+				}
+			}
+			if call.Argument(5).ToBoolean() {
+				// The function's code cache: its body compiled ahead of time, as LoadProgram reads one.
+				p, err := r.CompileFunctionProgram(filename, code, params)
+				if err != nil {
+					return js.Value{}, err
+				}
+				data, err := p.Marshal()
+				if err != nil {
+					return js.Value{}, err
+				}
+				buf, err := buffer.WrapBytes(r, data)
+				if err != nil {
+					return js.Value{}, err
+				}
+				if err := res.Set("cachedData", buf); err != nil {
+					return js.Value{}, err
+				}
+				if err := res.Set("cachedDataProduced", true); err != nil {
 					return js.Value{}, err
 				}
 			}
@@ -281,10 +273,12 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			return p, resolve(res)
 		},
 	}
-	for name, f := range fns {
-		if err := goutil.SetFunc(r, o, name, f); err != nil {
+	// node_contextify.cc's order: these two, ContextifyScript, then the rest.
+	for _, name := range []string{"makeContext", "compileFunction"} {
+		if err := goutil.SetFunc(r, o, name, fns[name]); err != nil {
 			return js.Value{}, err
 		}
+		delete(fns, name)
 	}
 
 	// ContextifyScript(code, filename, lineOffset, columnOffset, cachedData, produceCachedData,
@@ -297,7 +291,7 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 		}
 		return nil, nerrors.Throw(r.NewError("TypeError", "Illegal invocation"))
 	}
-	ctor, err := r.NewScopedConstructor("ContextifyScript", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewScopedAPIConstructor("ContextifyScript", func(call js.FunctionCall) (js.Value, error) {
 		code, filename := call.Argument(0).String(), call.Argument(1).String()
 		var lineOff, colOff int64
 		if len(call.Arguments) > 2 {
@@ -320,9 +314,9 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			}
 		}
 		if s.prog == nil {
-			p, err := js.Compile(filename, code)
+			p, err := r.Compile(filename, code)
 			if err != nil {
-				return js.Value{}, nerrors.Throw(r.NewError("SyntaxError", strings.TrimPrefix(err.Error(), "SyntaxError: ")))
+				return js.Value{}, compileFailed(r, err, int(lineOff), int(colOff), true)
 			}
 			s.prog = p
 		}
@@ -347,7 +341,7 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 				return js.Value{}, err
 			}
 		}
-		smu, err := sourceMapURLOf(code)
+		smu, err := sourceMapURL(r, s.prog.SourceMappingURL())
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -375,20 +369,26 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
+			display, breakOnSigint := call.Argument(2).ToBoolean(), call.Argument(3).ToBoolean()
 			origin := s.origin
 			if origin.HostDefined, err = call.This.GetKey(hostDefinedSym); err != nil {
 				return js.Value{}, err
 			}
+			run := func() (js.Value, error) { return r.RunProgramFrom(s.prog, origin) }
 			if c := call.Argument(0); c.IsObject() {
 				global, err := contextGlobal(r, c)
 				if err != nil {
 					return js.Value{}, err
 				}
-				return withTimeout(timeout, func() (js.Value, error) {
-					return r.RunScriptFrom(global, s.prog.Source(), origin)
-				})
+				run = func() (js.Value, error) { return r.RunScriptFrom(global, s.prog.Source(), origin) }
 			}
-			return withTimeout(timeout, func() (js.Value, error) { return r.RunProgramFrom(s.prog, origin) })
+			return runBounded(r, timeout, breakOnSigint, func() (js.Value, error) {
+				v, err := run()
+				if display {
+					err = displayError(r, err)
+				}
+				return v, err
+			})
 		},
 		"createCachedData": func(call js.FunctionCall) (js.Value, error) {
 			s, err := scriptOf(call.This)
@@ -402,12 +402,21 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 			return buffer.WrapBytes(r, data)
 		},
 	}
-	for name, f := range methods {
-		if err := goutil.SetScopedFunc(r, proto, name, f); err != nil {
+	if err := goutil.DropConstructor(proto); err != nil {
+		return js.Value{}, err
+	}
+	for _, name := range []string{"createCachedData", "runInContext"} {
+		if err := goutil.SetScopedFunc(r, proto, name, methods[name]); err != nil {
 			return js.Value{}, err
 		}
 	}
+	if err := goutil.ConstructorLast(proto, ctor); err != nil {
+		return js.Value{}, err
+	}
 	if err := o.Set("ContextifyScript", ctor); err != nil {
+		return js.Value{}, err
+	}
+	if err := goutil.SetFuncs(r, o, fns, "measureMemory", "compileFunctionForCJSLoader", "containsModuleSyntax", "shouldRetryAsESM"); err != nil {
 		return js.Value{}, err
 	}
 
@@ -446,22 +455,4 @@ func contextifyBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	return o, o.Set("constants", constants)
-}
-
-// emitWarningSync is node's ProcessEmitWarningSync: process.emitWarning(message), now.
-func emitWarningSync(r *js.Runtime, message string) error {
-	proc, err := processObject(r)
-	if err != nil {
-		return err
-	}
-	emit, err := proc.Get("emitWarning")
-	if err != nil || !emit.IsFunction() {
-		return err
-	}
-	m, err := r.ToValue(message)
-	if err != nil {
-		return err
-	}
-	_, err = r.Call(emit, proc, m)
-	return err
 }

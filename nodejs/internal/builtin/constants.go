@@ -57,6 +57,9 @@ func Errnos() []namedInt {
 	return append(out, extraErrnos...)
 }
 
+// ErrnoValue is the platform's errno named name (os.constants.errno's).
+func ErrnoValue(name string) (int, bool) { return errnoValue(name) }
+
 // ErrnoName is the name node gives errno n (the first in its list), or "".
 func ErrnoName(n int) string {
 	for _, e := range Errnos() {
@@ -229,12 +232,6 @@ func init() {
 		if err != nil {
 			return js.Value{}, err
 		}
-		for _, e := range uvErrors {
-			n, _ := UVErrno(e.name)
-			if err := o.Set("UV_"+e.name, n); err != nil {
-				return js.Value{}, err
-			}
-		}
 		err = goutil.SetFunc(r, o, "errname", func(call js.FunctionCall) (js.Value, error) {
 			n, err := call.Argument(0).ToInteger()
 			if err != nil {
@@ -249,6 +246,12 @@ func init() {
 		})
 		if err != nil {
 			return js.Value{}, err
+		}
+		for _, e := range uvErrors {
+			n, _ := UVErrno(e.name)
+			if err := o.Set("UV_"+e.name, n); err != nil {
+				return js.Value{}, err
+			}
 		}
 		err = goutil.SetFunc(r, o, "getErrorMap", func(call js.FunctionCall) (js.Value, error) {
 			mapCtor, err := r.Get("Map")

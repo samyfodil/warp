@@ -38,6 +38,9 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"os"
+	"path/filepath"
+	"reflect"
 	"runtime"
 	"runtime/debug"
 	"slices"
@@ -46,6 +49,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unsafe"
 	"weak"
 
 	"github.com/samyfodil/warp/hostmod"
@@ -53,17 +57,22 @@ import (
 	"github.com/samyfodil/warp/internal/bytecode"
 	jsruntime "github.com/samyfodil/warp/internal/js/runtime"
 	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/parser"
 	"github.com/samyfodil/warp/internal/unitcache"
 	"github.com/samyfodil/warp/internal/value"
 )
 
 // Runtime is one JS realm with its own heap.
 type Runtime struct {
-	// The weak root slots Globals made weak (global.go), and the Globals Go dropped.
+	// The weak root slots Globals made weak (global.go), and the Globals Go dropped: a queue of its
+	// own, as a pending cleanup's argument is a root and must not reach the Runtime.
 	freeWeak       []int
 	nextWeak       int
-	globalReleased globalReleases
+	globalReleased *globalReleases
 	compileCaches  []*unitcache.Dir // WithCompileCache's and SetCompileCache's stores, flushed by Close
+	unitCache      *unitcache.Dir   // WithCompileCache's
+	onGC           func(start bool) // OnGC's
+	gcCallbacks    []*gcCallback    // AddGCCallback's
 	vm             *jsruntime.VM
 	memBytes       int // WithMemoryLimit's cap
 
@@ -82,6 +91,8 @@ type Runtime struct {
 	goCycleDone *atomic.Bool
 	// pinsAtGoGC is the live pin count when releasePins last ran the Go collector.
 	pinsAtGoGC int
+	// snapshotFile writes the heap snapshot the gc extension asks for (SetHeapSnapshotFile).
+	snapshotFile func(name string)
 
 	depth   int      // host functions currently on the Go stack
 	scripts []string // names of the scripts being run, innermost last
@@ -94,8 +105,9 @@ type Runtime struct {
 	args      []Value
 	rawBuf    []value.Value // rawArgs' stack
 
-	data     map[any]any
-	hostData []any // SetHostData's data, by the object's engine slot
+	data     map[dataKey]any
+	dataHot  [32]dataEntry // Data's cache of data, by the key's type
+	hostData []any         // SetHostData's data, by the object's engine slot
 	closed   bool
 	// newWasmMemory is the embedder's WebAssembly.Memory over a shared buffer (SetWasmMemoryMaker).
 	newWasmMemory func(buffer Value, maximumPages int32, memory64 bool) (Value, error)
@@ -119,13 +131,14 @@ type Runtime struct {
 	recordMeta   func(*Module, Value) error // SetImportMeta
 	hostmods     *hostBinding               // SetHostModules
 
-	timeout  time.Duration   // WithTimeout / SetTimeout: the bound on each outermost Go→JS call
-	ctx      context.Context // RunContext's context while it runs, else nil
-	stopCtx  func() bool     // disarms ctx's interrupt hook for the call in progress
-	deadline time.Time       // the deadline armed for the call in progress (zero: none)
-	awaitDL  time.Time       // Await's deadline while it runs: it bounds every outermost call made meanwhile
-	ctxHook  func()          // ctx's interrupt hook: it interrupts the VM, then counts itself in ctxFired
-	ctxFired atomic.Uint32   // hook runs finished; ctxSeen is its value when the hook was armed
+	timeout  time.Duration     // WithTimeout / SetTimeout: the bound on each outermost Go→JS call
+	ctx      context.Context   // RunContext's context while it runs, else nil
+	bounds   []context.Context // the contexts of the RunContext calls made from host functions, innermost last
+	stopCtx  func() bool       // disarms ctx's interrupt hook for the call in progress
+	deadline time.Time         // the deadline armed for the call in progress (zero: none)
+	awaitDL  time.Time         // Await's deadline while it runs: it bounds every outermost call made meanwhile
+	ctxHook  func()            // ctx's interrupt hook: it interrupts the VM, then counts itself in ctxFired
+	ctxFired atomic.Uint32     // hook runs finished; ctxSeen is its value when the hook was armed
 	ctxSeen  uint32
 
 	interrupts     atomic.Uint64 // Interrupt calls; interruptsSeen is their count as of the last outermost call's end
@@ -134,6 +147,9 @@ type Runtime struct {
 	faultErr  *EngineError // set once native code faulted: the Runtime refuses all further work
 	faultOn   bool         // panic-on-fault is armed by the outermost call in progress
 	faultPrev bool         // the goroutine's setting before it was armed
+
+	builders []*StringBuilder // BuildString's builders, one per nesting depth
+	building int              // the builders in use
 }
 
 // zzCtxHookDelay delays RunContext's interrupt hook (tests: it widens the window in which the hook
@@ -146,6 +162,8 @@ type config struct {
 	interpOnly bool
 	jit        bool   // WithJIT
 	perfMap    bool   // WithPerfMap
+	perfBasic  bool   // WithPerfBasicProf
+	perfDir    string // WithPerfBasicProf
 	census     bool   // WithHandoffCensus
 	tier2      string // WithTier2
 	shapes     bool   // WithShapes
@@ -153,12 +171,18 @@ type config struct {
 	inc        bool   // WithIncrementalMarking
 	manualJobs bool
 	postTo     func(func() error)
+	taskRunner func(func() error, time.Duration) // WithTaskRunner
 	timeout    time.Duration
 	host       *hostos.Host
 	hostmods   *hostmod.Registry
 	disabled   Feature
 	zzVMOpts   []jsruntime.Option // tests: extra VM options
-	data       map[any]any
+
+	stackTraceLimit *int                               // WithStackTraceLimit
+	exposeGC        string                             // WithExposeGC
+	deferExt        bool                               // WithDeferredExtensions
+	scriptSource    func(script string) (string, bool) // WithScriptSource
+	data            map[dataKey]any
 
 	compileCache    bool
 	compileCacheDir string
@@ -190,11 +214,100 @@ const (
 	FeatureIntlLocaleInfoFunctions    = jsruntime.FeatureIntlLocaleInfoFunctions
 	FeatureIntlLocaleVariants         = jsruntime.FeatureIntlLocaleVariants
 	FeatureErrorStackAccessor         = jsruntime.FeatureErrorStackAccessor
+	FeatureStdMathPow                 = jsruntime.FeatureStdMathPow
+	FeatureIteratorHelpers            = jsruntime.FeatureIteratorHelpers
+	FeatureSetMethods                 = jsruntime.FeatureSetMethods
+	FeaturePromiseTry                 = jsruntime.FeaturePromiseTry
+	FeatureIntlDurationFormat         = jsruntime.FeatureIntlDurationFormat
+	FeatureImportAttributes           = jsruntime.FeatureImportAttributes
+	FeatureRegExpModifiers            = jsruntime.FeatureRegExpModifiers
+	FeatureRegExpDuplicateNamedGroups = jsruntime.FeatureRegExpDuplicateNamedGroups
+	FeatureSourcePhaseImports         = jsruntime.FeatureSourcePhaseImports
+	FeatureImportDefer                = jsruntime.FeatureImportDefer
+	FeatureFunctionNames              = jsruntime.FeatureFunctionNames
 )
 
 // WithoutFeatures makes a Runtime without the features f names: their builtins are not there and
-// their syntax is a syntax error, as in an engine that predates them.
-func WithoutFeatures(f Feature) Option { return func(c *config) { c.disabled |= f } }
+// their syntax is a syntax error, as in an engine that predates them. A later WithoutFeatures
+// replaces an earlier one, as a flag's last value is its value: a Worker's options, after the ones
+// its parent was made with, give it the features of the parent's flags now.
+func WithoutFeatures(f Feature) Option { return func(c *config) { c.disabled = f } }
+
+// WithStackTraceLimit makes n the Error.stackTraceLimit every realm starts with (default 10), as
+// V8's --stack-trace-limit does.
+func WithStackTraceLimit(n int) Option { return func(c *config) { c.stackTraceLimit = &n } }
+
+// WithExposeGC installs V8's gc extension in every realm as the global name ("" for none), as V8's
+// --expose-gc ("gc") and --expose-gc-as do: a function that collects at once with no argument, and
+// as its options object says otherwise (type "minor", "major" or "major-snapshot", execution "sync"
+// or "async", flavor "regular" or "last-resort", and the snapshot's filename). A snapshot is written
+// through the host's file system (WithHost), unless SetHeapSnapshotFile says otherwise.
+func WithExposeGC(name string) Option { return func(c *config) { c.exposeGC = name } }
+
+// WithScriptSource gives the Runtime the source of the scripts its InFrame sites name, the library a
+// host writes in Go in place of JS: source(script) is the script's text, false for one the host has
+// none of. A throw from a host function then has the line of its frame's site as its place, which an
+// uncaught exception's report shows, as V8 places a throw in the script of the innermost frame.
+func WithScriptSource(source func(script string) (string, bool)) Option {
+	return func(c *config) { c.scriptSource = source }
+}
+
+// SetExposeGC is WithExposeGC for the realms made from now on, as setting V8's --expose-gc while it
+// runs is: a realm made before keeps what it has.
+func (r *Runtime) SetExposeGC(name string) { r.vm.SetExposeGC(name) }
+
+// WithDeferredExtensions has the Runtime's extensions (WithExposeGC) wait for InstallExtensions in
+// its first realm, as V8 installs them in a context it deserializes from a snapshot after the
+// globals the snapshot holds: for an embedder that makes those globals once the Runtime is made.
+func WithDeferredExtensions() Option { return func(c *config) { c.deferExt = true } }
+
+// InstallExtensions installs the extensions WithDeferredExtensions held back.
+func (r *Runtime) InstallExtensions() error { return r.vm.InstallExtensions() }
+
+// SetStackTraceLimit is WithStackTraceLimit for the realms made from now on.
+func (r *Runtime) SetStackTraceLimit(n int) { r.vm.SetStackTraceLimit(n) }
+
+// SetWithoutFeatures makes f the features the realms made and the code parsed from now on are
+// without, in place of WithoutFeatures's: a realm made before keeps what it has.
+func (r *Runtime) SetWithoutFeatures(f Feature) { r.vm.SetWithoutFeatures(f) }
+
+// SetHeapSnapshotFile sets what writes the heap snapshot the gc extension's major-snapshot
+// collection asks for to the file name (nil: none is written).
+func (r *Runtime) SetHeapSnapshotFile(write func(name string)) { r.snapshotFile = write }
+
+// forcedGC runs before a collection the gc extension asks for: the pins of the Values Go dropped
+// are released first, as V8's forced collections run the embedder's weak callbacks.
+func (r *Runtime) forcedGC() {
+	if r.faultErr == nil {
+		r.releaseDropped()
+	}
+}
+
+func (r *Runtime) gcSnapshot(name string) {
+	if r.snapshotFile != nil && r.faultErr == nil {
+		r.snapshotFile(name)
+	}
+}
+
+// hostSnapshotFile writes a heap snapshot to the file name of h's file system, a relative name
+// against its working directory. A failure writes none, as V8's gc extension treats none as fatal.
+func (r *Runtime) hostSnapshotFile(h *hostos.Host) func(string) {
+	return func(name string) {
+		if !filepath.IsAbs(name) {
+			wd, err := h.Proc.Getwd()
+			if err != nil {
+				return
+			}
+			name = filepath.Join(wd, name)
+		}
+		f, err := h.FS.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o666)
+		if err != nil {
+			return
+		}
+		r.WriteHeapSnapshot(f, true)
+		f.Close()
+	}
+}
 
 // WithMemoryLimit sets the arena cap in bytes (default 256 MiB, at most 4 GiB). The call-stack budget
 // scales with it, in the ratio the warp CLI and the conformance runner use.
@@ -219,6 +332,18 @@ func WithJIT() Option { return func(c *config) { c.jit = true } }
 // (start, size, function name), with each function's opcode counts in /tmp/perf-PID.ops, made on the
 // host WithHost gives, for its process.
 func WithPerfMap() Option { return func(c *config) { c.perfMap = true } }
+
+// WithPerfBasicProf has the runtime name the machine code it installs for Linux perf as V8's
+// --perf-basic-prof does: in perf-PID.map alone, in dir (V8's --perf-basic-prof-path, /tmp unless
+// set), on the host WithHost gives, for its process, each function's code named as V8 names it,
+// "JS:^fib /app/a.js:1:13". New makes the map, which the runtimes of the process share, the first
+// one's: it fails with ErrPerfMap when the map cannot be made. It takes the place of WithPerfMap.
+func WithPerfBasicProf(dir string) Option {
+	return func(c *config) { c.perfBasic, c.perfDir = true, dir }
+}
+
+// ErrPerfMap matches the error of New for a perf map WithPerfBasicProf's that cannot be made.
+var ErrPerfMap = errors.New("js: the perf map cannot be made")
 
 // WithHandoffCensus has the runtime count the instructions machine code hands to Go (HandoffCensus),
 // at a cost to every handoff.
@@ -270,6 +395,15 @@ func WithManualJobs() Option { return func(c *config) { c.manualJobs = true } }
 // run none.
 func WithPost(post func(fn func() error)) Option { return func(c *config) { c.postTo = post } }
 
+// WithTaskRunner gives the Runtime post, its foreground task runner, as V8's platform gives an
+// isolate one: the host runs each task it posts on the Runtime's goroutine, outside any call into
+// JS, delay after it is posted (0: as soon as it can), and reports its error. An Atomics.waitAsync
+// is then settled as V8 settles one, by a task posted when an agent notifies it or by its timeout's
+// delayed task, and no drain waits for an outstanding one. post is called from any goroutine.
+func WithTaskRunner(post func(task func() error, delay time.Duration)) Option {
+	return func(c *config) { c.taskRunner = post }
+}
+
 // WithTimeout bounds every outermost call from Go into JS (RunScript, Call, a module evaluation, the
 // promise jobs drained after it, and each drain RunJobs makes) to d of wall-clock time. A call that runs past it fails with an
 // error matching ErrTimeout, which JS cannot catch. SetTimeout changes it later.
@@ -288,9 +422,9 @@ func WithHostModules(reg *hostmod.Registry) Option { return func(c *config) { c.
 func WithData(key, v any) Option {
 	return func(c *config) {
 		if c.data == nil {
-			c.data = map[any]any{}
+			c.data = map[dataKey]any{}
 		}
-		c.data[key] = v
+		c.data[dataKeyOf(key)] = v
 	}
 }
 
@@ -311,12 +445,19 @@ func New(opts ...Option) (*Runtime, error) {
 	default:
 		vmOpts = append(vmOpts, jsruntime.WithNative())
 	}
-	if c.perfMap {
+	if c.perfMap || c.perfBasic {
 		h := c.host
 		if h == nil {
 			h = hostos.None()
 		}
-		vmOpts = append(vmOpts, jsruntime.WithPerfMap(h))
+		if c.perfBasic {
+			if err := jsruntime.OpenPerfMap(h, c.perfDir); err != nil {
+				return nil, fmt.Errorf("%w: %v", ErrPerfMap, err)
+			}
+			vmOpts = append(vmOpts, jsruntime.WithPerfBasicProf(h))
+		} else {
+			vmOpts = append(vmOpts, jsruntime.WithPerfMap(h))
+		}
 	}
 	if c.census {
 		vmOpts = append(vmOpts, jsruntime.WithHandoffCensus())
@@ -339,6 +480,18 @@ func New(opts ...Option) (*Runtime, error) {
 	if c.disabled != 0 {
 		vmOpts = append(vmOpts, jsruntime.WithoutFeatures(c.disabled))
 	}
+	if c.stackTraceLimit != nil {
+		vmOpts = append(vmOpts, jsruntime.WithStackTraceLimit(*c.stackTraceLimit))
+	}
+	if c.exposeGC != "" {
+		vmOpts = append(vmOpts, jsruntime.WithExposeGC(c.exposeGC))
+	}
+	if c.scriptSource != nil {
+		vmOpts = append(vmOpts, jsruntime.WithScriptSource(c.scriptSource))
+	}
+	if c.deferExt {
+		vmOpts = append(vmOpts, jsruntime.WithDeferredExtensions())
+	}
 	vmOpts = append(vmOpts, c.zzVMOpts...)
 	// 256 MiB : 128 KiB stack is the CLI's ratio (cmd/warp).
 	stack := c.memBytes / 2048
@@ -354,10 +507,11 @@ func New(opts ...Option) (*Runtime, error) {
 		return nil, err
 	}
 	r := &Runtime{
-		vm:       v,
-		memBytes: c.memBytes,
-		data:     map[any]any{},
-		wake:     make(chan struct{}, 1),
+		globalReleased: &globalReleases{},
+		vm:             v,
+		memBytes:       c.memBytes,
+		data:           map[dataKey]any{},
+		wake:           make(chan struct{}, 1),
 	}
 	for k, v := range c.data {
 		r.data[k] = v
@@ -370,9 +524,16 @@ func New(opts ...Option) (*Runtime, error) {
 		r.ctxFired.Add(1)
 	}
 	v.SetGCPrologue(r.releasePins)
+	v.SetForcedGCHooks(r.forcedGC, r.gcSnapshot)
+	if c.host != nil {
+		r.snapshotFile = r.hostSnapshotFile(c.host)
+	}
 	v.SetFastPanic(r.fastPanicked)
 	r.manualJobs = c.manualJobs
 	r.postTo = c.postTo
+	if c.taskRunner != nil {
+		v.SetForegroundTaskRunner(c.taskRunner)
+	}
 	r.native = !c.interpOnly
 	r.memCap = c.memBytes
 	r.timeout = c.timeout
@@ -384,6 +545,7 @@ func New(opts ...Option) (*Runtime, error) {
 		}
 		d := unitcache.Open(h, c.compileCacheDir)
 		r.compileCaches = append(r.compileCaches, d)
+		r.unitCache = d
 		v.SetUnitCache(d)
 	}
 	if c.hostmods != nil {
@@ -936,6 +1098,7 @@ type Exception struct {
 	frames string
 	stack  string
 	lazy   *Runtime
+	site   *parser.Site
 }
 
 func (e *Exception) render() {
@@ -991,7 +1154,7 @@ func (r *Runtime) convertErr(err error) error {
 		// V8 formats a stack when it is first read, its frames' method names looked up on their
 		// receivers then: a throw that Go hands back to JS never pays for it. The message is kept now,
 		// for a caller that reads it after Close.
-		return &Exception{val: val, msg: r.describe(r.own(val)), lazy: r}
+		return &Exception{val: val, msg: r.describe(r.own(val)), lazy: r, site: te.Site}
 	}
 	var ee *EngineError
 	if errors.As(err, &ee) {
@@ -1088,6 +1251,18 @@ func (r *Runtime) NewErrorWithOptions(ctorName, msg string, options Value) (Valu
 		}
 		return r.wrapErr(r.vm.ConstructError(ctorName, m, opts))
 	})
+}
+
+// RegExpLiteral is what the regular expression literal /source/flags evaluates to: a new RegExp each
+// time, sharing one compiled matcher with every other evaluation of it, as V8 makes a literal's
+// object from its boilerplate. A host porting a library's JS keeps the literal's cost, with no parse
+// or compile after the first. A bad pattern throws its SyntaxError here, where a script's literal
+// throws it when parsed.
+func (r *Runtime) RegExpLiteral(source, flags string) (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	return r.alloc(func() (Value, error) { return r.wrapErr(r.vm.NewRegExpLiteral(source, flags)) })
 }
 
 // NewTypeError is NewError("TypeError", fmt.Sprintf(format, args...)).
@@ -1349,6 +1524,17 @@ func (r *Runtime) Interrupt() {
 	r.vm.Interrupt()
 }
 
+// RequestInterrupt runs fn on the goroutine running this Runtime's JS at its next safe point (a
+// loop's back edge, the interpreter's sampled check, a long builtin's poll), after which the JS goes
+// on: V8's Isolate::RequestInterrupt. With no JS running, fn waits for the next run or for
+// RunInterrupts. fn must not run JS; it may read the Runtime's state, as CurrentStack and
+// HeapStatistics do. Safe from any goroutine; after Close, fn is dropped.
+func (r *Runtime) RequestInterrupt(fn func()) { r.vm.RequestInterrupt(fn) }
+
+// RunInterrupts runs the callbacks RequestInterrupt queued, now. The owner goroutine, between runs: a
+// host whose loop waits for events runs them when it wakes, as no JS runs to reach a safe point.
+func (r *Runtime) RunInterrupts() { r.vm.RunInterrupts() }
+
 // MemoryUsed reports the bytes the Runtime's heap holds: live cells (as of the last collection, plus
 // what was allocated since) and the current stack. WithMemoryLimit caps it.
 func (r *Runtime) MemoryUsed() int {
@@ -1374,11 +1560,86 @@ func (r *Runtime) SetTimeout(d time.Duration) { r.timeout = d }
 // included: cancelling ctx interrupts it (the error matches ErrInterrupted and ctx.Err()), and ctx's
 // deadline acts as a timeout (ErrTimeout and context.DeadlineExceeded). An Await in f also stops
 // waiting when ctx is done. It returns f's error.
+//
+// Called from a host function, while JS runs, it bounds the calls into JS that f makes, as node's
+// Watchdog bounds a vm script with V8's TerminateExecution: the stop ends at f, which gets the error
+// an outermost call would, and the JS around it runs on (CancelTerminateExecution) unless something
+// stopped that too.
 func (r *Runtime) RunContext(ctx context.Context, f func() error) error {
+	if r.depth > 0 {
+		return r.runContextNested(ctx, f)
+	}
 	saved := r.ctx
 	r.ctx = ctx
 	defer func() { r.ctx = saved }()
 	return f()
+}
+
+// runContextNested is RunContext from a host function. ctx's deadline, when it comes first, replaces
+// the VM's for f, and its cancellation interrupts the VM. Once f returns, the timer and the hook are
+// disarmed (a firing one waited out), an interrupt ctx asked for is withdrawn, and the outer deadline
+// is armed again, which asks again for an interrupt it is owed; so do an Interrupt made meanwhile and
+// an enclosing context that is done.
+func (r *Runtime) runContextNested(ctx context.Context, f func() error) error {
+	outer := r.deadline
+	dl := outer
+	if d, ok := ctx.Deadline(); ok && (dl.IsZero() || d.Before(dl)) {
+		dl = d
+	}
+	if !dl.Equal(outer) {
+		r.setDeadline(dl)
+	}
+	var fired atomic.Bool
+	stop := context.AfterFunc(ctx, func() {
+		r.vm.Interrupt()
+		fired.Store(true)
+	})
+	interrupts := r.interrupts.Load()
+	r.bounds = append(r.bounds, ctx)
+	err := f()
+	r.bounds = r.bounds[:len(r.bounds)-1]
+	if !stop() {
+		for !fired.Load() {
+			runtime.Gosched()
+		}
+	}
+	if !dl.Equal(outer) {
+		r.setDeadline(time.Time{})
+	}
+	cause := ctx.Err()
+	if d, ok := ctx.Deadline(); ok && cause == nil && !time.Now().Before(d) {
+		cause = context.DeadlineExceeded
+	}
+	if cause == nil {
+		if !dl.Equal(outer) {
+			r.setDeadline(outer)
+		}
+		return err
+	}
+	r.vm.ClearInterrupt()
+	r.setDeadline(outer)
+	if r.interrupts.Load() != interrupts || r.ctx != nil && r.ctx.Err() != nil || r.boundDone() {
+		r.vm.Interrupt()
+	}
+	if !isLimitErr(err) {
+		return err
+	}
+	return &EngineError{fmt.Errorf("%w (%w)", err, cause)}
+}
+
+func (r *Runtime) setDeadline(t time.Time) {
+	r.vm.SetDeadline(t)
+	r.deadline = t
+}
+
+// boundDone reports whether the context of an enclosing RunContext made from a host function is done.
+func (r *Runtime) boundDone() bool {
+	for _, c := range r.bounds {
+		if c.Err() != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // RunScriptContext is RunScript bounded by ctx (see RunContext).
@@ -1480,6 +1741,10 @@ func (r *Runtime) RunJobs() error {
 			if err := r.drainJobs(); err != nil {
 				return err
 			}
+		} else {
+			// V8's checkpoint ends with ClearKeptObjects, jobs or none: the WeakRef targets the
+			// macrotask kept are its no longer.
+			r.vm.ClearKeptObjects()
 		}
 		if ran, err := r.runPosted(); !ran || err != nil {
 			return err
@@ -1523,8 +1788,39 @@ func (r *Runtime) SetPromiseHooks(init, before, after, resolve Value) error {
 	return nil
 }
 
-// PromiseHookErrors returns what the promise hooks threw since the last call, each as the error a
-// call into JS returns (an *Exception for a throw).
+// PromiseHookType is V8's PromiseHookType: the event a promise hook is called for.
+type PromiseHookType = jsruntime.PromiseHookType
+
+// The events of SetPromiseHook.
+const (
+	PromiseHookInit    = jsruntime.PromiseHookInit    // a promise is made
+	PromiseHookResolve = jsruntime.PromiseHookResolve // it is resolved or rejected
+	PromiseHookBefore  = jsruntime.PromiseHookBefore  // a reaction job of it is about to run
+	PromiseHookAfter   = jsruntime.PromiseHookAfter   // the job has run
+)
+
+// SetPromiseHook installs fn (nil: none) as the isolate's promise hook, V8's
+// Isolate::SetPromiseHook: after the hooks of SetPromiseHooks, each event calls fn with the
+// promise and, for an init, the promise it derives from (undefined for none). The values are locals
+// of the call, as in a HandleScope, and no collection runs while fn does. Node's --trace-promises is
+// built on it.
+func (r *Runtime) SetPromiseHook(fn func(kind PromiseHookType, promise, parent Value)) {
+	if fn == nil {
+		r.vm.SetPromiseHook(nil)
+		return
+	}
+	r.vm.SetPromiseHook(func(kind jsruntime.PromiseHookType, promise, parent value.Value) {
+		r.HandleScope(func() error {
+			r.depth++
+			fn(kind, r.value(promise), r.value(parent))
+			r.depth--
+			return nil
+		})
+	})
+}
+
+// PromiseHookErrors returns what the promise hooks and the promise reject callback threw since the
+// last call, each as the error a call into JS returns (an *Exception for a throw).
 func (r *Runtime) PromiseHookErrors() []error {
 	errs := r.vm.TakePromiseHookErrors()
 	for i, err := range errs {
@@ -1600,42 +1896,48 @@ func (r *Runtime) drainJobs() (err error) {
 	return r.convertErr(err)
 }
 
-// PromiseRejection is one report of the ECMAScript HostPromiseRejectionTracker: a promise rejected
-// while it had no handler (Handled false), or a handler attached to such a promise later (Handled
-// true). Reason is the rejection reason.
-type PromiseRejection struct {
-	Promise, Reason Value
-	Handled         bool
-}
+// PromiseRejectEvent is what a promise reject callback is told of, V8's v8::PromiseRejectEvent.
+type PromiseRejectEvent int
 
-// TrackPromiseRejections starts recording HostPromiseRejectionTracker reports for
-// PromiseRejections. Node's 'unhandledRejection' and 'rejectionHandled' are built on them.
-func (r *Runtime) TrackPromiseRejections() { r.vm.TrackRejections(true) }
+const (
+	// PromiseRejectWithNoHandler: a promise rejected while it had no handler (the ECMAScript
+	// HostPromiseRejectionTracker's "reject"); the value is the reason.
+	PromiseRejectWithNoHandler PromiseRejectEvent = jsruntime.PromiseRejectWithNoHandler
+	// PromiseHandlerAddedAfterReject: a handler attached to such a promise later ("handle"); the
+	// value is undefined.
+	PromiseHandlerAddedAfterReject PromiseRejectEvent = jsruntime.PromiseHandlerAddedAfterReject
+	// PromiseRejectAfterResolved: a promise's reject function called after it was resolved; the value
+	// is the reason.
+	PromiseRejectAfterResolved PromiseRejectEvent = jsruntime.PromiseRejectAfterResolved
+	// PromiseResolveAfterResolved: its resolve function called after it was resolved; the value is
+	// the resolution.
+	PromiseResolveAfterResolved PromiseRejectEvent = jsruntime.PromiseResolveAfterResolved
+)
 
-// PromiseRejections returns the reports recorded since the last call, oldest first. On an error
-// (ErrOutOfMemory) the reports stay recorded for the next call.
-func (r *Runtime) PromiseRejections() ([]PromiseRejection, error) {
+// SetPromiseRejectCallback installs fn (nil: none) as the promise reject callback, V8's
+// Isolate::SetPromiseRejectCallback: fn is called with the event, the promise and the value at once,
+// from inside the operation that reports it (a reject, a then, an await, a resolving function's call),
+// as the stack of that operation's caller stands. No collection runs while it does. The promise, the
+// value and every Value fn makes are local to the call, as a scoped host function's are: fn Keeps
+// what it holds after it returns. What it throws is kept for PromiseHookErrors. Node's
+// 'unhandledRejection', 'rejectionHandled' and 'multipleResolves' are built on it.
+func (r *Runtime) SetPromiseRejectCallback(fn func(event PromiseRejectEvent, promise, v Value) error) error {
 	if r.faultErr != nil {
-		return nil, r.faultErr
+		return r.faultErr
 	}
-	recs := r.vm.Rejections()
-	if len(recs) == 0 {
-		return nil, nil
+	if fn == nil {
+		r.vm.SetPromiseRejectCallback(value.Undefined)
+		return nil
 	}
-	out := make([]PromiseRejection, len(recs))
-	for i, rec := range recs { // wrapped while the VM's record still roots them
-		p, err := r.wrap(rec.Promise)
-		if err != nil {
-			return nil, err
-		}
-		reason, err := r.wrap(r.vm.PromiseResult(rec.Promise))
-		if err != nil {
-			return nil, err
-		}
-		out[i] = PromiseRejection{Promise: p, Reason: reason, Handled: rec.Handled}
+	cb, err := r.NewScopedFunction("", func(c FunctionCall) (Value, error) {
+		event, _ := c.Argument(0).ToNumber()
+		return Value{}, fn(PromiseRejectEvent(event), c.Argument(1), c.Argument(2))
+	})
+	if err != nil {
+		return err
 	}
-	r.vm.ClearRejections()
-	return out, nil
+	r.vm.SetPromiseRejectCallback(r.own(cb))
+	return nil
 }
 
 // Call calls fn with the given this and arguments.
@@ -1817,6 +2119,39 @@ func (r *Runtime) op(f func() (value.Value, error)) (_ Value, err error) {
 		return Value{}, err
 	}
 	return out, nil
+}
+
+// opCallback is opErr for an operation that calls Go back (ForIn, ForOf): f gets what entering JS
+// did, for asCaller.
+func (r *Runtime) opCallback(f func(e jsEntry) error) (err error) {
+	if r.faultErr != nil {
+		return r.faultErr
+	}
+	defer r.endFault(r.armFault(), &err)
+	r.enter()
+	e := r.enterJS()
+	err = f(e)
+	r.leaveJS(e)
+	return r.leave(err)
+}
+
+// asCaller runs fn on v as the Go of the body that began the operation calling it back (e is what
+// its enterJS did): v and the Values fn makes are that body's, a scoped host call's locals, as V8
+// puts a callback's handles in its caller's HandleScope, not pinned as Go the VM calls mid-instruction
+// pins them.
+func (r *Runtime) asCaller(e jsEntry, v value.Value, fn func(Value) error) error {
+	r.leaveJS(e)
+	x, err := r.wrap(v)
+	if err == nil {
+		err = fn(x)
+	}
+	if e&jsPushed != 0 {
+		r.bodies = append(r.bodies, goCode)
+	}
+	if e&jsLifted != 0 {
+		r.vm.LeaveHostCall()
+	}
+	return err
 }
 
 // opErr is op for an operation with no result.
@@ -2025,6 +2360,18 @@ func (r *Runtime) localsOf(kind body, dst []Value, args []value.Value) []Value {
 		out[i] = Value{r: r, v: a, p: p}
 	}
 	return dst
+}
+
+// CallFunc runs fn, the Go body of a host function, with this and args as a scoped host function's
+// call passes them: Arguments is a window of the runtime's argument stack, valid during the call and
+// cleared after it, so the caller's args stay on its own stack.
+func (r *Runtime) CallFunc(fn Func, this Value, args ...Value) (Value, error) {
+	top := len(r.args)
+	r.args = append(r.args, args...)
+	v, err := fn(FunctionCall{This: this, Arguments: r.args[top:len(r.args):len(r.args)]})
+	clear(r.args[top:])
+	r.args = r.args[:top]
+	return v, err
 }
 
 // lentRecs is lentRec once for each argument of a lent body's call of up to its length.
@@ -2247,7 +2594,7 @@ func (r *Runtime) newNamedHost(name string, h jsruntime.HostFunc) (value.Value, 
 // newNamedFastHost is newNamedHost for a function with a fast variant (nil for none).
 func (r *Runtime) newNamedFastHost(name string, h jsruntime.HostFunc, fast jsruntime.FastHostFunc) (value.Value, error) {
 	mark := r.vm.HostFuncCount()
-	f, err := r.vm.DefineFastHostFunc(h, fast)
+	f, err := r.vm.DefineCallback(h, fast)
 	if err == nil {
 		err = r.nameFunction(f, name)
 	}
@@ -2261,7 +2608,7 @@ func (r *Runtime) newNamedFastHost(name string, h jsruntime.HostFunc, fast jsrun
 // newFunctionRaw registers fn and names it; on failure the registration is rolled back.
 func (r *Runtime) newFunctionRaw(name string, fn Func) (value.Value, error) {
 	mark := r.vm.HostFuncCount()
-	f, err := r.vm.DefineHostFunc(r.hostFunc(fn, false))
+	f, err := r.vm.DefineCallback(r.hostFunc(fn, false), nil)
 	if err == nil && name != "" {
 		err = r.nameFunction(f, name)
 	}
@@ -2282,12 +2629,13 @@ func (r *Runtime) nameFunction(f value.Value, name string) error {
 }
 
 // makeConstructor names the host function f and gives it a prototype object whose constructor is f,
-// as a class has.
-func (r *Runtime) makeConstructor(f value.Value, name string, noHandler bool) error {
+// as a class has; an API function (api) also owns arguments and caller, null, between its name and
+// its prototype.
+func (r *Runtime) makeConstructor(f value.Value, name string, api bool) error {
 	if err := r.nameFunction(f, name); err != nil {
 		return err
 	}
-	if noHandler {
+	if api {
 		for _, k := range []string{"arguments", "caller"} {
 			key, err := r.str(k)
 			if err != nil {
@@ -2324,17 +2672,17 @@ func (r *Runtime) MakeConstructor(f Value, length int) error {
 	})
 }
 
-// NewConstructor makes a constructor named name, a host function as V8's FunctionTemplate makes one:
-// `new` gives fn a fresh This whose prototype is newTarget.prototype, and ctor.prototype is an
-// ordinary object to put methods on. fn sees NewTarget undefined on a plain call; returning an object
-// from fn replaces This as the result, as in JS. A nil fn is a template without a call handler, whose
-// function returns This (the global object on a plain call) and, as V8 makes it, owns arguments and caller (null). It returns
-// ErrOutOfMemory on a full arena.
+// NewConstructor makes a constructor named name, shaped as a strict function declaration (own length,
+// name and prototype): `new` gives fn a fresh This whose prototype is newTarget.prototype, and
+// ctor.prototype is an ordinary object to put methods on. fn sees NewTarget undefined on a plain
+// call; returning an object from fn replaces This as the result, as in JS. A nil fn is a V8
+// FunctionTemplate without a call handler, whose function returns This (the global object on a plain
+// call) and is an API function, as NewAPIConstructor's. It returns ErrOutOfMemory on a full arena.
 func (r *Runtime) NewConstructor(name string, fn Func) (Value, error) {
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
 	}
-	return r.alloc(func() (Value, error) { return r.newConstructor(name, fn, pinnedBody) })
+	return r.alloc(func() (Value, error) { return r.newConstructor(name, fn, pinnedBody, fn == nil) })
 }
 
 // NewScopedConstructor is NewConstructor for a scoped host function (NewScopedFunction).
@@ -2342,7 +2690,7 @@ func (r *Runtime) NewScopedConstructor(name string, fn Func) (Value, error) {
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
 	}
-	return r.alloc(func() (Value, error) { return r.newConstructor(name, fn, scopedBody) })
+	return r.alloc(func() (Value, error) { return r.newConstructor(name, fn, scopedBody, fn == nil) })
 }
 
 // NewLentConstructor is NewScopedConstructor in lent mode (NewLentFunction).
@@ -2350,14 +2698,30 @@ func (r *Runtime) NewLentConstructor(name string, fn Func) (Value, error) {
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
 	}
-	return r.alloc(func() (Value, error) { return r.newConstructor(name, fn, lentBody) })
+	return r.alloc(func() (Value, error) { return r.newConstructor(name, fn, lentBody, fn == nil) })
+}
+
+// NewAPIConstructor is NewConstructor as V8's FunctionTemplate makes the constructor: an API function,
+// which also owns arguments and caller, both null, as a sloppy function's.
+func (r *Runtime) NewAPIConstructor(name string, fn Func) (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	return r.alloc(func() (Value, error) { return r.newConstructor(name, fn, pinnedBody, true) })
+}
+
+// NewScopedAPIConstructor is NewAPIConstructor for a scoped host function (NewScopedFunction).
+func (r *Runtime) NewScopedAPIConstructor(name string, fn Func) (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	return r.alloc(func() (Value, error) { return r.newConstructor(name, fn, scopedBody, true) })
 }
 
 // newConstructor makes the constructor name running fn in a body of kind pinnedBody, scopedBody or
-// lentBody.
-func (r *Runtime) newConstructor(name string, fn Func, kind body) (Value, error) {
-	noHandler := fn == nil
-	if noHandler {
+// lentBody, an API function when api.
+func (r *Runtime) newConstructor(name string, fn Func, kind body, api bool) (Value, error) {
+	if fn == nil {
 		fn = func(call FunctionCall) (Value, error) {
 			if call.This.IsNullish() {
 				return r.GlobalObject()
@@ -2372,17 +2736,18 @@ func (r *Runtime) newConstructor(name string, fn Func, kind body) (Value, error)
 	case lentBody:
 		h = r.lentHostFunc(fn, true)
 	}
-	return r.newHostConstructor(name, h, nil, noHandler)
+	return r.newHostConstructor(name, h, nil, api)
 }
 
-// newHostConstructor makes h the constructor name, with fast its calls' fast variant when not nil.
-func (r *Runtime) newHostConstructor(name string, h jsruntime.HostFunc, fast jsruntime.FastHostFunc, noHandler bool) (Value, error) {
+// newHostConstructor makes h the constructor name, with fast its calls' fast variant when not nil,
+// an API function when api.
+func (r *Runtime) newHostConstructor(name string, h jsruntime.HostFunc, fast jsruntime.FastHostFunc, api bool) (Value, error) {
 	mark := r.vm.HostFuncCount()
-	f, err := r.vm.DefineFastHostFunc(h, fast)
+	f, err := r.vm.DefineCallback(h, fast)
 	if err != nil {
 		return Value{}, r.convertErr(err)
 	}
-	if err := r.makeConstructor(f, name, noHandler); err != nil {
+	if err := r.makeConstructor(f, name, api); err != nil {
 		r.vm.TruncateHostFuncs(mark)
 		return Value{}, r.convertErr(err)
 	}
@@ -2604,6 +2969,16 @@ func (r *Runtime) ErrorSite(v Value) (ThrowSite, bool) {
 	return r.vm.ErrorSite(r.own(v))
 }
 
+// CurrentSite is where a report of a value points when neither a throw of it nor its stack trace
+// places it: the innermost frame a stack trace would show now, when its script's source is known
+// (V8's ComputeLocation, which Exception::CreateMessage falls back to).
+func (r *Runtime) CurrentSite() (ThrowSite, bool) {
+	if r.faultErr != nil {
+		return ThrowSite{}, false
+	}
+	return r.vm.CurrentSite()
+}
+
 // ErrorFrames returns the frames of the Error v's stack (those Error.captureStackTrace last took for
 // it, else those it recorded when it was created), rendered the way its "stack" renders them after
 // the header line ("\n    at f (file.js:1:2)" per frame). ok is false when v is not an Error. A host
@@ -2663,6 +3038,24 @@ func (r *Runtime) IncumbentGlobal() (Value, error) {
 	return r.wrap(r.vm.IncumbentGlobal())
 }
 
+// SetCaptureStackTraceForUncaughtExceptions is V8's Isolate::SetCaptureStackTraceForUncaughtExceptions:
+// with capture, the messages of the throws and the errors from now on keep a stack trace of up to
+// limit frames (MessageStack).
+func (r *Runtime) SetCaptureStackTraceForUncaughtExceptions(capture bool, limit int) {
+	r.vm.SetCaptureStackTraceForUncaughtExceptions(capture, limit)
+}
+
+// MessageStack is the stack trace of V8's message of v (Message::GetStackTrace), false when
+// SetCaptureStackTraceForUncaughtExceptions has messages keep none: an Error's own, taken as it was
+// made or by Error.captureStackTrace; else, when v is thrown (a message of its throw), the stack it was
+// thrown on; else the stack now, as Exception::CreateMessage makes one of a value nothing threw.
+func (r *Runtime) MessageStack(v Value, thrown bool) ([]StackFrame, bool) {
+	if r.faultErr != nil {
+		return nil, false
+	}
+	return r.vm.MessageStack(r.own(v), thrown)
+}
+
 // CurrentStack is the JS call stack now, innermost frame first, at most limit frames (V8's
 // StackTrace::CurrentStackTrace).
 func (r *Runtime) CurrentStack(limit int) []StackFrame {
@@ -2686,6 +3079,16 @@ func (r *Runtime) FunctionSource(fn Value) (FunctionSource, bool) {
 		return FunctionSource{}, false
 	}
 	return r.vm.FunctionSource(r.own(fn))
+}
+
+// FunctionSourceMappingURL is the `//# sourceMappingURL=` comment of the script that defines fn, a
+// bound function's target (V8's Function::GetScriptOrigin().SourceMapUrl()): "" for none, or for a
+// value that is not a function a script defined.
+func (r *Runtime) FunctionSourceMappingURL(fn Value) string {
+	if r.faultErr != nil {
+		return ""
+	}
+	return r.vm.FunctionSourceMappingURL(r.own(fn))
 }
 
 // FrameSite is a call a function of the host's own JS library makes, a frame InFrame shows.
@@ -2751,7 +3154,29 @@ func (r *Runtime) InFrameOf(site FrameSite, this, callee Value, fn func() error)
 	}
 	r.vm.PushHostFrame(site.id, recv, fnObj)
 	defer r.vm.PopHostFrame()
-	return fn()
+	err = fn()
+	if err != nil {
+		r.noteHostThrow(err)
+	}
+	return err
+}
+
+// noteHostThrow places err, a throw leaving the innermost host frame, at that frame's site, unless
+// it goes on with a throw JS made (jsruntime.VM.NoteHostThrow).
+func (r *Runtime) noteHostThrow(err error) {
+	var ex *Exception
+	if errors.As(err, &ex) {
+		if ex.val.r == r {
+			if v, err := r.raw(ex.val); err == nil {
+				r.vm.NoteHostThrow(v)
+			}
+		}
+		return
+	}
+	var te *jsruntime.ThrownError
+	if errors.As(err, &te) {
+		r.vm.NoteHostThrow(te.Value)
+	}
 }
 
 // MoveFrame moves the innermost InFrame frame to site, another call its function makes.
@@ -2945,8 +3370,9 @@ func (r *Runtime) Bytes(v Value) ([]byte, bool) {
 
 // Intrinsic returns one of the realm's intrinsics by V8's v8::Intrinsic name: "ArrayPrototype",
 // "AsyncIteratorPrototype", "ErrorPrototype", "IteratorPrototype" or "ArrayProto_values", or
-// "AsyncFunctionPrototype" (%AsyncFunction.prototype%), or "AsyncGeneratorFunctionPrototype"
-// (%AsyncGeneratorFunction.prototype%); undefined for another name.
+// "AsyncFunctionPrototype" (%AsyncFunction.prototype%), "AsyncGeneratorFunctionPrototype"
+// (%AsyncGeneratorFunction.prototype%), "GeneratorFunctionPrototype" (%GeneratorFunction.prototype%)
+// or "GeneratorPrototype" (%GeneratorPrototype%); undefined for another name.
 func (r *Runtime) Intrinsic(name string) (Value, error) {
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
@@ -3011,6 +3437,30 @@ func (r *Runtime) InstanceOf(v, ctor Value) (bool, error) {
 	return ok, r.convertErr(err)
 }
 
+// Equals is `a == b`, the abstract equality of the == operator (V8's Value::Equals): an object
+// compared with a primitive is converted by ToPrimitive, which may run its valueOf or toString, and a
+// throw from one of them is returned as its *Exception.
+func (r *Runtime) Equals(a, b Value) (bool, error) {
+	if r.faultErr != nil {
+		return false, r.faultErr
+	}
+	x, err := r.raw(a)
+	if err != nil {
+		return false, err
+	}
+	y, err := r.raw(b)
+	if err != nil {
+		return false, err
+	}
+	var eq bool
+	_, err = r.op(func() (value.Value, error) {
+		var err error
+		eq, err = r.vm.AbstractEquals(x, y)
+		return value.Undefined, err
+	})
+	return eq, err
+}
+
 // ToPrimitive is ToPrimitive(v) with no hint, the conversion the + and == operators apply: a
 // primitive is returned as it is; an object's Symbol.toPrimitive is called with "default", else its
 // valueOf then its toString. A throw from one of them is returned as its *Exception. It is V8's
@@ -3060,6 +3510,16 @@ func (r *Runtime) LessThan(a, b Value) (bool, error) { return r.relational(a, b,
 // GreaterThan is a > b, as LessThan is a < b, a converted first.
 func (r *Runtime) GreaterThan(a, b Value) (bool, error) { return r.relational(a, b, r.vm.GreaterThan) }
 
+// LessThanOrEqual is a <= b, as LessThan is a < b, a converted first: false when either is NaN.
+func (r *Runtime) LessThanOrEqual(a, b Value) (bool, error) {
+	return r.relational(a, b, r.vm.LessThanOrEqual)
+}
+
+// GreaterThanOrEqual is a >= b, as LessThan is a < b, a converted first: false when either is NaN.
+func (r *Runtime) GreaterThanOrEqual(a, b Value) (bool, error) {
+	return r.relational(a, b, r.vm.GreaterThanOrEqual)
+}
+
 func (r *Runtime) relational(a, b Value, op func(x, y value.Value) (bool, error)) (bool, error) {
 	if r.faultErr != nil {
 		return false, r.faultErr
@@ -3101,6 +3561,58 @@ func (r *Runtime) Iterate(v Value) ([]Value, error) {
 // nil otherwise.
 var BreakLoop = jsruntime.ErrBreak
 
+// ForIn runs fn on each key `for (const key in v)` visits, in its order: the enumerable string keys
+// of v and of its prototype chain (V8's Object::GetPropertyNames with its defaults), taken first, each
+// visited only if v still has it when it comes up, as the statement does. BreakLoop from fn ends the
+// loop; another error ends it and is returned.
+func (r *Runtime) ForIn(v Value, fn func(key Value) error) error {
+	if r.faultErr != nil {
+		return r.faultErr
+	}
+	x, err := r.raw(v)
+	if err != nil {
+		return err
+	}
+	return r.opCallback(func(e jsEntry) error {
+		return r.vm.ForIn(x, func(key value.Value) error { return r.asCaller(e, key, fn) })
+	})
+}
+
+// ArrayIterationIntact reports whether a for-of or a spread over an array the runtime made runs no
+// JS, as V8's Protectors::IsArrayIteratorLookupChainIntact does: %Array.prototype%[@@iterator] and
+// %ArrayIteratorPrototype%.next are the realm's own and no iterator has a return method. While it
+// holds, a host function written as JS that spreads or loops over its own array may read the elements
+// itself.
+func (r *Runtime) ArrayIterationIntact() bool {
+	return r.faultErr == nil && r.vm.ArrayIterationIntact()
+}
+
+// DefaultLocale is the locale Intl falls back to, the host's as ICU reads it (v8::Isolate::GetDefaultLocale):
+// from Windows's user locale, else LC_ALL, LC_MESSAGES or LANG, "en-US" when they name none.
+func (r *Runtime) DefaultLocale() string { return r.vm.DefaultLocale() }
+
+// RegExpExecUnmodified reports whether RegExp.prototype.exec and test run on rx run no JS, as V8's
+// RegExpUtils::IsUnmodifiedRegExp tells: rx is a RegExp of the running realm whose only own property
+// is its lastIndex, holding a Number, and %RegExp.prototype%.exec is the realm's own. While it holds,
+// a host function that tests its own RegExp may answer as the RegExp would.
+func (r *Runtime) RegExpExecUnmodified(rx Value) bool {
+	if r.faultErr != nil {
+		return false
+	}
+	x, err := r.raw(rx)
+	return err == nil && r.vm.RegExpExecUnmodified(x)
+}
+
+// RegExpReplaceUnmodified is RegExpExecUnmodified for RegExp.prototype[Symbol.replace], which reads
+// rx's flags as well: %RegExp.prototype%'s flag getters are the realm's own too.
+func (r *Runtime) RegExpReplaceUnmodified(rx Value) bool {
+	if r.faultErr != nil {
+		return false
+	}
+	x, err := r.raw(rx)
+	return err == nil && r.vm.RegExpReplaceUnmodified(x)
+}
+
 // ForOf runs fn on each value an iterable yields, one after another as `for (const x of v)` does;
 // an error from fn stops the loop and closes the iterator.
 func (r *Runtime) ForOf(v Value, fn func(item Value) error) error {
@@ -3111,14 +3623,24 @@ func (r *Runtime) ForOf(v Value, fn func(item Value) error) error {
 	if err != nil {
 		return err
 	}
-	return r.opErr(func() error {
-		return r.vm.ForOf(x, func(item value.Value) error {
-			v, err := r.wrap(item)
-			if err != nil {
-				return err
-			}
-			return fn(v)
-		})
+	return r.opCallback(func(e jsEntry) error {
+		return r.vm.ForOf(x, func(item value.Value) error { return r.asCaller(e, item, fn) })
+	})
+}
+
+// ForOfNamed is ForOf of the expression name, as the code a host function stands for would write it:
+// a v that is not iterable throws V8's "<name> is not iterable" (V8 names the iterable at its call
+// site).
+func (r *Runtime) ForOfNamed(v Value, name string, fn func(item Value) error) error {
+	if r.faultErr != nil {
+		return r.faultErr
+	}
+	x, err := r.raw(v)
+	if err != nil {
+		return err
+	}
+	return r.opCallback(func(e jsEntry) error {
+		return r.vm.ForOfNamed(x, name, func(item value.Value) error { return r.asCaller(e, item, fn) })
 	})
 }
 
@@ -3137,13 +3659,9 @@ func (r *Runtime) ForOfAt(v Value, at ForOfSites, fn func(item Value) error) err
 	if err != nil {
 		return err
 	}
-	return r.opErr(func() error {
+	return r.opCallback(func(e jsEntry) error {
 		return r.vm.ForOfMoving(x, at.Iterator.id, at.Next.id, at.Close.id, func(item value.Value) error {
-			v, err := r.wrap(item)
-			if err != nil {
-				return err
-			}
-			return fn(v)
+			return r.asCaller(e, item, fn)
 		})
 	})
 }
@@ -3175,11 +3693,43 @@ func (r *Runtime) SetData(key, v any) {
 	if x, ok := v.(Value); ok {
 		v = x.Keep()
 	}
-	r.data[key] = v
+	r.data[dataKeyOf(key)] = v
+	*r.dataSlot(key) = dataEntry{key: key, v: v, ok: true}
 }
 
 // Data returns what SetData stored under key.
-func (r *Runtime) Data(key any) any { return r.data[key] }
+func (r *Runtime) Data(key any) any {
+	e := r.dataSlot(key)
+	if e.ok && e.key == key {
+		return e.v
+	}
+	v := r.data[dataKeyOf(key)]
+	*e = dataEntry{key: key, v: v, ok: true}
+	return v
+}
+
+// A dataEntry is a key and its data in Data's cache, which saves the common lookup, a module's of its
+// state on each call, from hashing the key's type and value. Most keys are a struct{} type of their
+// own, so the type picks the slot.
+type dataEntry struct {
+	key, v any
+	ok     bool
+}
+
+func (r *Runtime) dataSlot(key any) *dataEntry {
+	typ := uint64(uintptr((*[2]unsafe.Pointer)(unsafe.Pointer(&key))[0]))
+	return &r.dataHot[typ*0x9E3779B97F4A7C15>>59]
+}
+
+// dataKey is a SetData key with its dynamic type. Go hashes an interface by its value alone, and all
+// values of zero-size types (the struct{} key types modules use) hash alike: keyed by the bare key,
+// every such key would share one probe sequence, each lookup comparing its way along it.
+type dataKey struct {
+	t   reflect.Type
+	key any
+}
+
+func dataKeyOf(key any) dataKey { return dataKey{reflect.TypeOf(key), key} }
 
 // SetHostData attaches Go data to the object obj, brand-checkably: HostData(obj) returns it, and
 // nothing else answers to it, an object inheriting from obj included; nil data is none. The Go side

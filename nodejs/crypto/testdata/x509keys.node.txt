@@ -1,0 +1,170 @@
+brainpool publicKey | public ec {"namedCurve":"brainpoolP256r1"} b1154e886075c4de true true
+brainpool verify | brainpool signer:true self:true
+brainpool checkPrivateKey | brainpool signer:true
+brainpool serialNumber | 01
+dh publicKey | public dh {} 639e706307e0ec2f true true
+dh verify | rsa-md5,rsa-pss-sig,rsa-sha1,rsa-sha256 signer:true self:false
+dh checkPrivateKey | dh signer:false
+dh serialNumber | 02
+dh legacy | bits=- exponent=- modulus=- pubkey=- asn1Curve=- nistCurve=- serialNumber=02
+dhx publicKey | public  {} b5fadc24c5e1ad29 true true
+dhx verify | rsa-md5,rsa-pss-sig,rsa-sha1,rsa-sha256 signer:true self:false
+dhx checkPrivateKey | dhx signer:false
+dhx serialNumber | 02
+dhx legacy | bits=- exponent=- modulus=- pubkey=- asn1Curve=- nistCurve=- serialNumber=02
+dsa-by-pss publicKey | public dsa {"modulusLength":1024,"divisorLength":160} 72fa9671b3f91c3f true true
+dsa-by-pss verify | pss256 signer:true self:false
+dsa-by-pss checkPrivateKey | dsa-by-pss,dsa-sha1,dsa-sha256 signer:false
+dsa-by-pss serialNumber | 02
+dsa-by-pss legacy | bits=- exponent=- modulus=- pubkey=- asn1Curve=- nistCurve=- serialNumber=02
+dsa-sha1 publicKey | public dsa {"modulusLength":1024,"divisorLength":160} 72fa9671b3f91c3f true true
+dsa-sha1 verify | dsa-by-pss,dsa-sha1,dsa-sha256 signer:true self:true
+dsa-sha1 checkPrivateKey | dsa-by-pss,dsa-sha1,dsa-sha256 signer:true
+dsa-sha1 serialNumber | 01
+dsa-sha1 legacy | bits=- exponent=- modulus=- pubkey=- asn1Curve=- nistCurve=- serialNumber=01
+dsa-sha256 publicKey | public dsa {"modulusLength":1024,"divisorLength":160} 72fa9671b3f91c3f true true
+dsa-sha256 verify | dsa-by-pss,dsa-sha1,dsa-sha256 signer:true self:true
+dsa-sha256 checkPrivateKey | dsa-by-pss,dsa-sha1,dsa-sha256 signer:true
+dsa-sha256 serialNumber | 01
+dsa-sha256 legacy | bits=- exponent=- modulus=- pubkey=- asn1Curve=- nistCurve=- serialNumber=01
+ed25519 publicKey | public ed25519 {} 05b49180f5b2feef true true
+ed25519 verify | ed25519 signer:true self:true
+ed25519 checkPrivateKey | ed25519 signer:true
+ed25519 serialNumber | 01
+ed25519 legacy | bits=- exponent=- modulus=- pubkey=- asn1Curve=- nistCurve=- serialNumber=01
+ed448 publicKey | public ed448 {} e40c45fd00c5ac80 true true
+ed448 verify | ed448 signer:true self:true
+ed448 checkPrivateKey | ed448 signer:true
+ed448 serialNumber | 01
+ed448 legacy | bits=- exponent=- modulus=- pubkey=- asn1Curve=- nistCurve=- serialNumber=01
+p256-sha1 publicKey | public ec {"namedCurve":"prime256v1"} 32f2cd64ae8be087 true true
+p256-sha1 verify | p256-sha1,p256 signer:true self:true
+p256-sha1 checkPrivateKey | p256-sha1,p256 signer:true
+p256-sha1 serialNumber | 01
+p256-sha1 legacy | bits=256 exponent=- modulus=- pubkey=712e7ec6cdd67610 asn1Curve=prime256v1 nistCurve=P-256 serialNumber=01
+p256 publicKey | public ec {"namedCurve":"prime256v1"} 32f2cd64ae8be087 true true
+p256 verify | p256-sha1,p256 signer:true self:true
+p256 checkPrivateKey | p256-sha1,p256 signer:true
+p256 serialNumber | 01
+p256 legacy | bits=256 exponent=- modulus=- pubkey=712e7ec6cdd67610 asn1Curve=prime256v1 nistCurve=P-256 serialNumber=01
+pss publicKey | public rsa-pss {"modulusLength":1024,"publicExponent":"65537n"} d86638da92df10d0 true true
+pss verify | pss signer:true self:true
+pss checkPrivateKey | pss signer:true
+pss serialNumber | 01
+pss legacy | bits=1024 exponent=0x10001 modulus=9bc0cd579442981e pubkey=387defe40ac2586d asn1Curve=- nistCurve=- serialNumber=01
+pss256 publicKey | public rsa-pss {"modulusLength":1024,"publicExponent":"65537n","hashAlgorithm":"sha256","mgf1HashAlgorithm":"sha1","saltLength":20} 58f53a4449d09b09 true true
+pss256 verify | pss256 signer:true self:true
+pss256 checkPrivateKey | pss256 signer:true
+pss256 serialNumber | 01
+pss256 legacy | bits=1024 exponent=0x10001 modulus=878ca5f91f599742 pubkey=f2ad742964533991 asn1Curve=- nistCurve=- serialNumber=01
+rsa-bige publicKey | public rsa {"modulusLength":1024,"publicExponent":"4294967295n"} b46b63a4a8a6054d true true
+rsa-bige verify | rsa-bige signer:true self:true
+rsa-bige checkPrivateKey | rsa-bige signer:true
+rsa-bige serialNumber | 01
+rsa-bige legacy | bits=1024 exponent=0xffffffff modulus=f63447b5c9e3c072 pubkey=b46b63a4a8a6054d asn1Curve=- nistCurve=- serialNumber=01
+rsa-md5 publicKey | public rsa {"modulusLength":1024,"publicExponent":"65537n"} a6aaa694c3216c4c true true
+rsa-md5 verify | rsa-md5,rsa-pss-sig,rsa-sha1,rsa-sha256 signer:true self:true
+rsa-md5 checkPrivateKey | rsa-md5,rsa-pss-sig,rsa-sha1,rsa-sha256 signer:true
+rsa-md5 serialNumber | 01
+rsa-md5 legacy | bits=1024 exponent=0x10001 modulus=53f5e3426ce4cfbd pubkey=a6aaa694c3216c4c asn1Curve=- nistCurve=- serialNumber=01
+rsa-pss-sig publicKey | public rsa {"modulusLength":1024,"publicExponent":"65537n"} a6aaa694c3216c4c true true
+rsa-pss-sig verify | rsa-md5,rsa-pss-sig,rsa-sha1,rsa-sha256 signer:true self:true
+rsa-pss-sig checkPrivateKey | rsa-md5,rsa-pss-sig,rsa-sha1,rsa-sha256 signer:true
+rsa-pss-sig serialNumber | 01
+rsa-pss-sig legacy | bits=1024 exponent=0x10001 modulus=53f5e3426ce4cfbd pubkey=a6aaa694c3216c4c asn1Curve=- nistCurve=- serialNumber=01
+rsa-sha1 publicKey | public rsa {"modulusLength":1024,"publicExponent":"65537n"} a6aaa694c3216c4c true true
+rsa-sha1 verify | rsa-md5,rsa-pss-sig,rsa-sha1,rsa-sha256 signer:true self:true
+rsa-sha1 checkPrivateKey | rsa-md5,rsa-pss-sig,rsa-sha1,rsa-sha256 signer:true
+rsa-sha1 serialNumber | 01
+rsa-sha1 legacy | bits=1024 exponent=0x10001 modulus=53f5e3426ce4cfbd pubkey=a6aaa694c3216c4c asn1Curve=- nistCurve=- serialNumber=01
+rsa-sha256 publicKey | public rsa {"modulusLength":1024,"publicExponent":"65537n"} a6aaa694c3216c4c true true
+rsa-sha256 verify | rsa-md5,rsa-pss-sig,rsa-sha1,rsa-sha256 signer:true self:true
+rsa-sha256 checkPrivateKey | rsa-md5,rsa-pss-sig,rsa-sha1,rsa-sha256 signer:true
+rsa-sha256 serialNumber | 01
+rsa-sha256 legacy | bits=1024 exponent=0x10001 modulus=53f5e3426ce4cfbd pubkey=a6aaa694c3216c4c asn1Curve=- nistCurve=- serialNumber=01
+rsa3 publicKey | public rsa {"modulusLength":1024,"publicExponent":"3n"} 87102f5fcbc19ff0 true true
+rsa3 verify | rsa3 signer:true self:true
+rsa3 checkPrivateKey | rsa3 signer:true
+rsa3 serialNumber | 01
+rsa3 legacy | bits=1024 exponent=0x3 modulus=c45a81eab0b38ced pubkey=87102f5fcbc19ff0 asn1Curve=- nistCurve=- serialNumber=01
+secp256k1 publicKey | public ec {"namedCurve":"secp256k1"} e4a5900a9000ad0d true true
+secp256k1 verify | secp256k1 signer:true self:true
+secp256k1 checkPrivateKey | secp256k1 signer:true
+secp256k1 serialNumber | 01
+sect163k1 publicKey | public ec {"namedCurve":"sect163k1"} 5f0f2af6185dd533 true true
+sect163k1 verify | sect163k1 signer:true self:true
+sect163k1 checkPrivateKey | sect163k1 signer:true
+sect163k1 serialNumber | 01
+sect163k1 legacy | bits=163 exponent=- modulus=- pubkey=e24d33b83c92fac5 asn1Curve=sect163k1 nistCurve=K-163 serialNumber=01
+sm2 publicKey | public  {} 4a87217efd76ab86 true true
+sm2 verify | sm2 signer:true self:true
+sm2 checkPrivateKey | sm2 signer:true
+sm2 serialNumber | 01
+x25519 publicKey | public x25519 {} 2546cf5951d5d322 true true
+x25519 verify | p256-sha1,p256 signer:true self:false
+x25519 checkPrivateKey | x25519 signer:false
+x25519 serialNumber | 02
+x25519 legacy | bits=- exponent=- modulus=- pubkey=- asn1Curve=- nistCurve=- serialNumber=02
+x448 publicKey | public x448 {} d8e773baf59f0efd true true
+x448 verify | ed448 signer:true self:false
+x448 checkPrivateKey | x448 signer:false
+x448 serialNumber | 02
+x448 legacy | bits=- exponent=- modulus=- pubkey=- asn1Curve=- nistCurve=- serialNumber=02
+verify private | TypeError ERR_INVALID_ARG_VALUE The argument 'pkey' is invalid. Received PrivateKeyObject [KeyObject] { [Symbol(kKeyType)]: 'private' } undefined
+verify secret | TypeError ERR_INVALID_ARG_VALUE The argument 'pkey' is invalid. Received SecretKeyObject [KeyObject] { [Symbol(kKeyType)]: 'secret' } undefined
+checkPrivateKey public | TypeError ERR_INVALID_ARG_VALUE The argument 'pkey' is invalid. Received PublicKeyObject [KeyObject] { [Symbol(kKeyType)]: 'public' } undefined
+verify string | TypeError ERR_INVALID_ARG_TYPE The "pkey" argument must be an instance of KeyObject. Received type string ('x') undefined
+subtle spki rsa-sha256 | RSA-PSS:RSA-PSS RSASSA-PKCS1-v1_5:RSASSA-PKCS1-v1_5 RSA-OAEP:RSA-OAEP ECDSA:DataError:Invalid key type ECDH:DataError:Invalid key type Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey rsa-sha256 RSA-PSS | RSA-PSS public
+toCryptoKey rsa-sha256 RSASSA-PKCS1-v1_5 | RSASSA-PKCS1-v1_5 public
+subtle spki rsa3 | RSA-PSS:RSA-PSS RSASSA-PKCS1-v1_5:RSASSA-PKCS1-v1_5 RSA-OAEP:RSA-OAEP ECDSA:DataError:Invalid key type ECDH:DataError:Invalid key type Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey rsa3 RSA-PSS | RSA-PSS public
+toCryptoKey rsa3 RSASSA-PKCS1-v1_5 | RSASSA-PKCS1-v1_5 public
+subtle spki rsa-bige | RSA-PSS:RSA-PSS RSASSA-PKCS1-v1_5:RSASSA-PKCS1-v1_5 RSA-OAEP:RSA-OAEP ECDSA:DataError:Invalid key type ECDH:DataError:Invalid key type Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey rsa-bige RSA-PSS | RSA-PSS public
+toCryptoKey rsa-bige RSASSA-PKCS1-v1_5 | RSASSA-PKCS1-v1_5 public
+subtle spki pss | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Invalid key type ECDH:DataError:Invalid key type Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey pss RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey pss RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle spki pss256 | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Invalid key type ECDH:DataError:Invalid key type Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey pss256 RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey pss256 RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle spki dsa-sha256 | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Invalid key type ECDH:DataError:Invalid key type Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey dsa-sha256 RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey dsa-sha256 RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle spki dh | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Invalid key type ECDH:DataError:Invalid key type Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey dh RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey dh RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle spki dhx | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Invalid key type ECDH:DataError:Invalid key type Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey dhx RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey dhx RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle spki p256 | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:ECDSA ECDH:ECDH Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey p256 RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey p256 RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle spki brainpool | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Named curve mismatch ECDH:DataError:Named curve mismatch Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey brainpool RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey brainpool RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle spki secp256k1 | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Named curve mismatch ECDH:DataError:Named curve mismatch Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey secp256k1 RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey secp256k1 RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle spki sect163k1 | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Named curve mismatch ECDH:DataError:Named curve mismatch Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey sect163k1 RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey sect163k1 RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle spki sm2 | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Invalid key type ECDH:DataError:Invalid key type Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey sm2 RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey sm2 RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle spki ed25519 | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Invalid key type ECDH:DataError:Invalid key type Ed25519:Ed25519 Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey ed25519 RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey ed25519 RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle spki ed448 | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Invalid key type ECDH:DataError:Invalid key type Ed25519:DataError:Invalid key type Ed448:Ed448 X25519:DataError:Invalid key type X448:DataError:Invalid key type
+toCryptoKey ed448 RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey ed448 RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle spki x25519 | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Invalid key type ECDH:DataError:Invalid key type Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:X25519 X448:DataError:Invalid key type
+toCryptoKey x25519 RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey x25519 RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle spki x448 | RSA-PSS:DataError:Invalid key type RSASSA-PKCS1-v1_5:DataError:Invalid key type RSA-OAEP:DataError:Invalid key type ECDSA:DataError:Invalid key type ECDH:DataError:Invalid key type Ed25519:DataError:Invalid key type Ed448:DataError:Invalid key type X25519:DataError:Invalid key type X448:X448
+toCryptoKey x448 RSA-PSS | DataError 0 Invalid key type undefined
+toCryptoKey x448 RSASSA-PKCS1-v1_5 | DataError 0 Invalid key type undefined
+subtle pkcs8 pss | DataError 0 Invalid key type undefined
+subtle pkcs8 dsa-sha256 | DataError 0 Invalid key type undefined
+subtle pkcs8 dh | DataError 0 Invalid key type undefined

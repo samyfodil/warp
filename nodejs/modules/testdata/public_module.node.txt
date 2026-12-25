@@ -1,0 +1,6 @@
+loaded before false
+throws no flushCompileCache | at node:module:28:26
+seen register:function constants:object enableCompileCache:function findPackageJSON:function
+loaded after throw false
+seen again flushCompileCache:function getCompileCacheDir:function stripTypeScriptTypes:function findSourceMap:function SourceMap:function getSourceMapsSupport:function setSourceMapsSupport:function
+exports true true true

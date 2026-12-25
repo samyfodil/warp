@@ -38,6 +38,7 @@ const (
 	bhDateTimeFormatFormat                    // Intl.DateTimeFormat's bound format — bound (dateTimeFormat)
 	bhLazyDataGet                             // a lazy or native data property's getter — bound (holder, key, enumerable, fn id, native)
 	bhLazyDataSet                             // its setter — bound the same
+	bhReturnUndefined                         // a handler that returns undefined, unbound (topLevelPromise)
 	numBoundHosts
 )
 
@@ -53,6 +54,7 @@ func (vm *VM) installBoundHosts() error {
 		bhDateTimeFormatFormat: hostDTFBoundFormat,
 		bhLazyDataGet:          hostLazyDataGet,
 		bhLazyDataSet:          hostLazyDataSet,
+		bhReturnUndefined:      hostReturnUndefined,
 	} {
 		f, err := vm.DefineHostFunc(fn)
 		if err != nil {
@@ -77,4 +79,8 @@ func (vm *VM) installBoundHosts() error {
 // [[Construct]]) that calls the realm's shared target id with state prepended to its arguments.
 func (vm *VM) newBoundHost(id boundHostID, length int, state ...value.Value) (value.Value, error) {
 	return vm.newAnonBoundFnLen(vm.boundHosts[id], state, length)
+}
+
+func hostReturnUndefined(*VM, value.Value, []value.Value) (value.Value, error) {
+	return value.Undefined, nil
 }

@@ -1,0 +1,134 @@
+map SafeMap false 11
+translator module function "moduleStrategy" 3 object false [Function: moduleStrategy]
+translator commonjs-sync function "requireCommonJS" 3 object false [Function: requireCommonJS]
+translator require-commonjs function "" 3 undefined false [Function (anonymous)]
+translator require-commonjs-typescript function "" 3 undefined false [Function (anonymous)]
+translator commonjs function "commonjsStrategy" 3 object false [Function: commonjsStrategy]
+translator builtin function "builtinStrategy" 1 object false [Function: builtinStrategy]
+translator json function "jsonStrategy" 2 object false [Function: jsonStrategy]
+translator wasm function "" 2 undefined true [AsyncFunction (anonymous)]
+translator addon function "translateAddon" 3 object false [Function: translateAddon]
+translator commonjs-typescript function "" 2 object false [Function (anonymous)]
+translator module-typescript function "" 2 object false [Function (anonymous)]
+module string ok ModuleWrap(file://TMP/m1.mjs) [sourceMapURL,url]
+module wrap ModuleWrap true file://TMP/m1.mjs 0 true 0
+module evaluated a: 1, Symbol(Symbol.toStringTag): 'Module'
+module buffer ok ModuleWrap(file://TMP/m2.mjs) [sourceMapURL,url]
+module buffer evaluated default: 2, Symbol(Symbol.toStringTag): 'Module'
+module bytes ok ModuleWrap(file://TMP/m3.mjs) [sourceMapURL,url]
+module bytes evaluated u: 3, Symbol(Symbol.toStringTag): 'Module'
+module array buffer ok ModuleWrap(file://TMP/m4.mjs) [sourceMapURL,url]
+module number TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected string, array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got type number (5)." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected string, array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got type number (5)." | assertBufferSource (node:internal/modules/helpers:340:9) | Object.moduleStrategy (node:internal/modules/esm/translators:102:3)
+module null TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected string, array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got null." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected string, array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got null." | assertBufferSource (node:internal/modules/helpers:340:9) | Object.moduleStrategy (node:internal/modules/esm/translators:102:3)
+module syntax SyntaxError |  | "Unexpected token '='" | "SyntaxError: Unexpected token '='" | compileSourceTextModule (node:internal/modules/esm/utils:344:16) | Object.moduleStrategy (node:internal/modules/esm/translators:106:18)
+module no this ok ModuleWrap(file://TMP/m8.mjs) [sourceMapURL,url]
+json ok ModuleWrap(file://TMP/j1.json) [url]
+json wrap true file://TMP/j1.json 0 false {exports: {x: {0: 1, 1: 2, length: 2}}, loaded: true}
+json evaluated default: {x: {0: 1, 1: 2, length: 2}}, Symbol(Symbol.toStringTag): 'Module'
+json cached ok ModuleWrap(file://TMP/j1.json) [url]
+json cached evaluated default: {x: {0: 1, 1: 2, length: 2}}, Symbol(Symbol.toStringTag): 'Module'
+json query ok ModuleWrap(file://TMP/j2.json?q=1) [url]
+json query cache undefined
+json query evaluated default: {q: 1}, Symbol(Symbol.toStringTag): 'Module'
+json hash ok ModuleWrap(file://TMP/j3.json#h) [url]
+json hash evaluated default: {0: 3, length: 1}, Symbol(Symbol.toStringTag): 'Module'
+json data ok ModuleWrap(data:application/json,{"d":4}) [url]
+json data evaluated default: {d: 4}, Symbol(Symbol.toStringTag): 'Module'
+json from cjs cache ok ModuleWrap(file://TMP/j4.json) [url]
+json from cjs cache evaluated default: {fromCache: true}, Symbol(Symbol.toStringTag): 'Module'
+json cjs cache not loaded ok ModuleWrap(file://TMP/j5.json) [url]
+json cjs cache replaced {exports: {fresh: 5}, loaded: true}
+json cjs cache not loaded evaluated default: {fresh: 5}, Symbol(Symbol.toStringTag): 'Module'
+json bad SyntaxError |  | "TMP\\j6.json: Unexpected end of JSON input" | "SyntaxError: TMP\\j6.json: Unexpected end of JSON input" | parse (<anonymous>) | Object.jsonStrategy (node:internal/modules/esm/translators:462:21)
+json bad data SyntaxError |  | "data:application/json,x: Unexpected token 'x', \"x\" is not valid JSON" | "SyntaxError: data:application/json,x: Unexpected token 'x', \"x\" is not valid JSON" | parse (<anonymous>) | Object.jsonStrategy (node:internal/modules/esm/translators:462:21)
+json bad https SyntaxError |  | "https://example.com/a.json: Expected property name or '}' in JSON at position 1 (line 1 column 2)" | "SyntaxError: https://example.com/a.json: Expected property name or '}' in JSON at position 1 (line 1 column 2)" | parse (<anonymous>) | Object.jsonStrategy (node:internal/modules/esm/translators:462:21)
+json number TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected string, array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got type number (7)." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected string, array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got type number (7)." | assertBufferSource (node:internal/modules/helpers:340:9) | Object.jsonStrategy (node:internal/modules/esm/translators:427:3)
+json bad not cached undefined
+builtin fs ok ModuleWrap(node:fs) [url]
+builtin wrap true node:fs 4 false true
+builtin nope Error | ERR_UNKNOWN_BUILTIN_MODULE | "No such built-in module: node:nope" | "Error [ERR_UNKNOWN_BUILTIN_MODULE]: No such built-in module: node:nope" | Object.builtinStrategy (node:internal/modules/esm/translators:419:11)
+builtin no scheme Error | ERR_UNKNOWN_BUILTIN_MODULE | "No such built-in module: fs" | "Error [ERR_UNKNOWN_BUILTIN_MODULE]: No such built-in module: fs" | Object.builtinStrategy (node:internal/modules/esm/translators:419:11)
+builtin other scheme Error | ERR_UNKNOWN_BUILTIN_MODULE | "No such built-in module: xxxxxfs" | "Error [ERR_UNKNOWN_BUILTIN_MODULE]: No such built-in module: xxxxxfs" | Object.builtinStrategy (node:internal/modules/esm/translators:419:11)
+commonjs plain ok ModuleWrap(file://TMP/c1.cjs) [url,Symbol(imported_cjs_symbol)]
+commonjs plain wrap true file://TMP/c1.cjs 0 true
+commonjs plain cache Module TMP\c1.cjs TMP\c1.cjs false true a,b,c string TMP\node_modules
+commonjs plain evaluated a: 1, b: 2, c: 3, default: {a: 1, b: 2, c: 3}, module.exports: {a: 1, b: 2, c: 3}, Symbol(Symbol.toStringTag): 'Module'
+commonjs plain cache after Module TMP\c1.cjs TMP\c1.cjs true true a,b,c string TMP\node_modules
+commonjs reexport ok ModuleWrap(file://TMP/c2.cjs) [url,Symbol(imported_cjs_symbol)]
+commonjs reexport wrap true file://TMP/c2.cjs 0 true
+commonjs reexport cache Module TMP\c2.cjs TMP\c2.cjs false true a,b,c string TMP\node_modules
+commonjs reexport evaluated a: 1, b: 2, c: 3, default: {a: 1, b: 2, c: 3, d: 4}, module.exports: {a: 1, b: 2, c: 3, d: 4}, Symbol(Symbol.toStringTag): 'Module'
+commonjs reexport cache after Module TMP\c2.cjs TMP\c2.cjs true true a,b,c string TMP\node_modules
+commonjs missing reexport ok ModuleWrap(file://TMP/c3.cjs) [url,Symbol(imported_cjs_symbol)]
+commonjs missing reexport wrap true file://TMP/c3.cjs 0 true
+commonjs missing reexport cache Module TMP\c3.cjs TMP\c3.cjs false true e string TMP\node_modules
+commonjs missing reexport evaluated throws Error | MODULE_NOT_FOUND | "Cannot find module './missing.cjs'\nRequire stack:\n- TMP\\c3.cjs" | "Error: Cannot find module './missing.cjs'\nRequire stack:\n- TMP\\c3.cjs" | Module._resolveFilename (node:internal/modules/cjs/loader:1405:15) | defaultResolveImpl (node:internal/modules/cjs/loader:1061:19) | resolveForCJSWithHooks (node:internal/modules/cjs/loader:1066:22) | Module._load (node:internal/modules/cjs/loader:1215:37) | TracingChannel.traceSync (node:diagnostics_channel:322:14) | wrapModuleLoad (node:internal/modules/cjs/loader:235:24) | Module.require (node:internal/modules/cjs/loader:1491:12) | require (node:internal/modules/helpers:135:16) | Object.<anonymous> (TMP\c3.cjs:1:18) | Module._compile (node:internal/modules/cjs/loader:1734:14) | Object..js (node:internal/modules/cjs/loader:1899:10) | Module.load (node:internal/modules/cjs/loader:1469:32) | Module._load (node:internal/modules/cjs/loader:1286:12) | TracingChannel.traceSync (node:diagnostics_channel:322:14) | wrapModuleLoad (node:internal/modules/cjs/loader:235:24) | cjsLoader (node:internal/modules/esm/translators:315:5) | ModuleWrap.<anonymous> (node:internal/modules/esm/translators:207:7)
+commonjs missing reexport cache after not cached
+commonjs getter ok ModuleWrap(file://TMP/c4.cjs) [url,Symbol(imported_cjs_symbol)]
+commonjs getter wrap true file://TMP/c4.cjs 0 true
+commonjs getter cache Module TMP\c4.cjs TMP\c4.cjs false true h string TMP\node_modules
+commonjs getter evaluated throws Error |  | "getter" | "Error: getter" | Object.get [as g] (TMP\c4.cjs:1:68)
+commonjs getter cache after Module TMP\c4.cjs TMP\c4.cjs true true h string TMP\node_modules
+commonjs never ok ModuleWrap(file://TMP/c5.cjs) [url,Symbol(imported_cjs_symbol)]
+commonjs never wrap true file://TMP/c5.cjs 0 true
+commonjs never cache Module TMP\c5.cjs TMP\c5.cjs false true never,yes string TMP\node_modules
+commonjs never evaluated default: {yes: 1}, module.exports: {yes: 1}, never: undefined, yes: 1, Symbol(Symbol.toStringTag): 'Module'
+commonjs never cache after Module TMP\c5.cjs TMP\c5.cjs true true never,yes string TMP\node_modules
+commonjs number ok ModuleWrap(file://TMP/c6.cjs) [url,Symbol(imported_cjs_symbol)]
+commonjs number wrap true file://TMP/c6.cjs 0 true
+commonjs number cache Module TMP\c6.cjs TMP\c6.cjs false true x string TMP\node_modules
+commonjs number evaluated default: 42, module.exports: 42, x: undefined, Symbol(Symbol.toStringTag): 'Module'
+commonjs number cache after Module TMP\c6.cjs TMP\c6.cjs true true x string TMP\node_modules
+commonjs throws ok ModuleWrap(file://TMP/c7.cjs) [url,Symbol(imported_cjs_symbol)]
+commonjs throws wrap true file://TMP/c7.cjs 0 true
+commonjs throws cache Module TMP\c7.cjs TMP\c7.cjs false true before string TMP\node_modules
+commonjs throws evaluated throws RangeError |  | "cjs boom" | "RangeError: cjs boom" | Object.<anonymous> (TMP\c7.cjs:2:7) | Module._compile (node:internal/modules/cjs/loader:1734:14) | Object..js (node:internal/modules/cjs/loader:1899:10) | Module.load (node:internal/modules/cjs/loader:1469:32) | Module._load (node:internal/modules/cjs/loader:1286:12) | TracingChannel.traceSync (node:diagnostics_channel:322:14) | wrapModuleLoad (node:internal/modules/cjs/loader:235:24) | cjsLoader (node:internal/modules/esm/translators:315:5) | ModuleWrap.<anonymous> (node:internal/modules/esm/translators:207:7)
+commonjs throws cache after not cached
+commonjs own names ok ModuleWrap(file://TMP/c8.cjs) [url,Symbol(imported_cjs_symbol)]
+commonjs own names wrap true file://TMP/c8.cjs 0 true
+commonjs own names cache Module TMP\c8.cjs TMP\c8.cjs false true default,module.exports,z string TMP\node_modules
+commonjs own names evaluated default: {default: 'own default', module.exports: 'own', z: 1}, module.exports: {default: 'own default', module.exports: 'own', z: 1}, z: 1, Symbol(Symbol.toStringTag): 'Module'
+commonjs own names cache after Module TMP\c8.cjs TMP\c8.cjs true true default,module.exports,z string TMP\node_modules
+commonjs no file Error | ENOENT | "ENOENT: no such file or directory, open 'TMP\\none.cjs'" | "Error: ENOENT: no such file or directory, open 'TMP\\none.cjs'" | Object.openSync (node:fs:563:18) | readFileSync (node:fs:447:35) | getSourceSync (node:internal/modules/esm/load:62:14) | getSource (node:internal/modules/esm/translators:69:10) | createCJSModuleWrap (node:internal/modules/esm/translators:186:32) | Object.commonjsStrategy (node:internal/modules/esm/translators:324:10)
+commonjs no file wrap undefined
+commonjs source ok ModuleWrap(file://TMP/s1.cjs) [url,Symbol(imported_cjs_symbol)]
+commonjs source cache Module TMP\s1.cjs TMP\s1.cjs false true req,r,res,fs,json,self,args string TMP\node_modules
+commonjs source evaluated args: {0: 'string', 1: 'string', length: 2}, default: {req: function require, r: {a: 1, b: 2, c: 3}, res: 'TMP\\c1.cjs', fs: true, json: {sj: true}, self: true, args: {0: 'string', 1: 'string', length: 2}}, fs: true, json: {sj: true}, module.exports: {req: function require, r: {a: 1, b: 2, c: 3}, res: 'TMP\\c1.cjs', fs: true, json: {sj: true}, self: true, args: {0: 'string', 1: 'string', length: 2}}, r: {a: 1, b: 2, c: 3}, req: function require, res: 'TMP\\c1.cjs', self: true, Symbol(Symbol.toStringTag): 'Module'
+commonjs require function "resolve" 1 object false [Function: resolve] require 1 object resolve,main true true
+commonjs require.resolve builtin ok 'node:path'
+commonjs require.resolve missing Error | MODULE_NOT_FOUND | "Cannot find module './nope.cjs'\nRequire stack:\n- TMP\\s1.cjs" | "Error: Cannot find module './nope.cjs'\nRequire stack:\n- TMP\\s1.cjs" | Module._resolveFilename (node:internal/modules/cjs/loader:1405:15) | require.resolve (node:internal/modules/esm/translators:155:30)
+commonjs require missing Error | MODULE_NOT_FOUND | "Cannot find module './nope.cjs'\nRequire stack:\n- TMP\\s1.cjs" | "Error: Cannot find module './nope.cjs'\nRequire stack:\n- TMP\\s1.cjs" | Module._resolveFilename (node:internal/modules/cjs/loader:1405:15) | require (node:internal/modules/esm/translators:137:30)
+commonjs source cache after Module TMP\s1.cjs TMP\s1.cjs true true req,r,res,fs,json,self,args string TMP\node_modules
+commonjs source throws ok ModuleWrap(file://TMP/s2.cjs) [url,Symbol(imported_cjs_symbol)]
+commonjs source throws evaluated throws TypeError |  | "Cannot read properties of null (reading 'f')" | "TypeError: Cannot read properties of null (reading 'f')" | Object.<anonymous> (TMP\s2.cjs:2:6) | loadCJSModule (node:internal/modules/esm/translators:165:3) | ModuleWrap.<anonymous> (node:internal/modules/esm/translators:207:7)
+commonjs number source TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got type number (3)." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got type number (3)." | assertBufferSource (node:internal/modules/helpers:340:9) | stringify (node:internal/modules/helpers:357:3) | createCJSModuleWrap (node:internal/modules/esm/translators:186:12) | Object.commonjsStrategy (node:internal/modules/esm/translators:324:10)
+require-commonjs ok ModuleWrap(file://TMP/r1.cjs) [url,Symbol(imported_cjs_symbol)]
+require-commonjs cache Module TMP\r1.cjs TMP\r1.cjs false true r1 string TMP\node_modules
+require-commonjs evaluated default: {r1: 1}, module.exports: {r1: 1}, r1: 1, Symbol(Symbol.toStringTag): 'Module'
+commonjs-sync ok ModuleWrap(file://TMP/r2.cjs) [url,Symbol(imported_cjs_symbol)]
+commonjs-sync evaluated default: {r2: 2}, module.exports: {r2: 2}, r2: 2, Symbol(Symbol.toStringTag): 'Module'
+commonjs-sync replaced ok ModuleWrap(file://TMP/r3.cjs) [url,Symbol(imported_cjs_symbol)]
+commonjs-sync replaced evaluated throws Error | ERR_INTERNAL_ASSERTION | "This is caused by either a bug in Node.js or incorrect usage of Node.js internals.\nPlease open an issue with this stack trace at https://github.com/nodejs/node/issues\n" | "Error [ERR_INTERNAL_ASSERTION]: This is caused by either a bug in Node.js or incorrect usage of Node.js internals.\nPlease open an issue with this stack trace at https://github.com/nodejs/node/issues\n" | assert (node:internal/assert:11:11) | node:internal/modules/esm/translators:281:5 | ModuleWrap.<anonymous> (node:internal/modules/esm/translators:207:7)
+commonjs main ok ModuleWrap(file://TMP/main.cjs) [url,Symbol(imported_cjs_symbol)]
+commonjs main set TMP\main.cjs true
+commonjs main evaluated default: {main: true}, main: true, module.exports: {main: true}, Symbol(Symbol.toStringTag): 'Module'
+addon string TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected null to be returned for the \"source\" from the \"load\" hook but got type string ('source')." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected null to be returned for the \"source\" from the \"load\" hook but got type string ('source')." | Object.translateAddon (node:internal/modules/esm/translators:528:11)
+addon undefined TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected null to be returned for the \"source\" from the \"load\" hook but got undefined." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected null to be returned for the \"source\" from the \"load\" hook but got undefined." | Object.translateAddon (node:internal/modules/esm/translators:528:11)
+addon ok ModuleWrap(file://TMP/ad.cjs) [url,Symbol(imported_cjs_symbol)]
+addon wrap true file://TMP/ad.cjs 0 true
+addon cache Module TMP\ad.cjs TMP\ad.cjs false true undefined undefined TMP\node_modules
+addon evaluated default: {ad: 1}, module.exports: {ad: 1}, Symbol(Symbol.toStringTag): 'Module'
+addon missing ok ModuleWrap(file://TMP/none.node) [url,Symbol(imported_cjs_symbol)]
+addon missing evaluated throws Error | MODULE_NOT_FOUND | "Cannot find module 'TMP\\none.node'" | "Error: Cannot find module 'TMP\\none.node'" | Module._resolveFilename (node:internal/modules/cjs/loader:1405:15) | defaultResolveImpl (node:internal/modules/cjs/loader:1061:19) | resolveForCJSWithHooks (node:internal/modules/cjs/loader:1066:22) | Module._load (node:internal/modules/cjs/loader:1215:37) | TracingChannel.traceSync (node:diagnostics_channel:322:14) | wrapModuleLoad (node:internal/modules/cjs/loader:235:24) | ModuleWrap.evaluationCallback (node:internal/modules/esm/translators:260:7)
+wasm returns true
+wasm settles true
+wasm wrap true file://TMP/w.wasm 0 true 0
+wasm evaluated f: function 0, Symbol(Symbol.toStringTag): 'Module'
+wasm string ticks 1
+wasm string TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got type string ('x')." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got type string ('x')." | assertBufferSource (node:internal/modules/helpers:340:9) | Object.<anonymous> (node:internal/modules/esm/translators:489:3)
+wasm null ticks 1
+wasm null TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got null." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got null." | assertBufferSource (node:internal/modules/helpers:340:9) | Object.<anonymous> (node:internal/modules/esm/translators:489:3)
+module-typescript number TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected string, array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got type number (1)." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected string, array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got type number (1)." | assertBufferSource (node:internal/modules/helpers:340:9) | Object.<anonymous> (node:internal/modules/esm/translators:550:3)
+commonjs-typescript number TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected string, array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got type number (1)." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected string, array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got type number (1)." | assertBufferSource (node:internal/modules/helpers:340:9) | Object.<anonymous> (node:internal/modules/esm/translators:542:3)
+require-commonjs-typescript number TypeError | ERR_INVALID_RETURN_PROPERTY_VALUE | "Expected array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got type number (1)." | "TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected array buffer, or typed array to be returned for the \"source\" from the \"load\" hook but got type number (1)." | assertBufferSource (node:internal/modules/helpers:340:9) | stringify (node:internal/modules/helpers:357:3) | Object.<anonymous> (node:internal/modules/esm/translators:299:43)
+warnings ExperimentalWarning: Importing addons is an experimental feature and might change at any time / ExperimentalWarning: Importing WebAssembly modules is an experimental feature and might change at any time

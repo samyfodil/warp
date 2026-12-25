@@ -213,25 +213,31 @@ func (vm *VM) regExpInitialize(objRef uint32, source, flags string) error {
 
 // reInitKey / reInitEntry memoize regExpValidate: every early error it raises is a function of the
 // source and flags strings alone, so a pair that passed once passes again (a regexp LITERAL in a loop is
-// a fresh RegExp per evaluation). Only successes are kept (an error re-derives its message), and only
-// while the program table has room, so the map is bounded by reProgMax.
-type reInitKey struct{ source, flags string }
+// a fresh RegExp per evaluation) by an engine without the same syntax. Only successes are kept (an
+// error re-derives its message), and only while the program table has room, so the map is bounded by
+// reProgMax.
+type reInitKey struct {
+	source, flags string
+	without       regexp2.Without
+}
 
 type reInitEntry struct{ bits, slot uint32 }
 
-// regExpCheck is RegExpInitialize's validation as a pure function of the source and flags strings:
-// the flag bits, or the SyntaxError message. It parses the pattern as compileRegex would, so a pattern
-// it accepts compiles.
-func regExpCheck(source, flags string) (bits uint32, msg string) {
+// regExpCheck is RegExpInitialize's validation as a pure function of the source and flags strings
+// and the syntax the engine is without: the flag bits, or the SyntaxError message. It parses the
+// pattern as compileRegex would, so a pattern it accepts compiles.
+func regExpCheck(source, flags string, without regexp2.Without) (bits uint32, msg string) {
 	bits, ferr := parseRegExpFlags(flags)
 	if ferr != nil {
 		return 0, "Invalid flags supplied to RegExp constructor '" + flags + "'"
 	}
-	if verr := regexp2.ValidateECMAScript(source, bits&value.ReUnicode != 0, bits&value.ReUnicodeSets != 0); verr != nil {
-		return 0, "Invalid regular expression: /" + source + "/: " + verr.Error()
+	unicode := bits&(value.ReUnicode|value.ReUnicodeSets) != 0
+	err := regexp2.ValidateECMAScript(source, bits&value.ReUnicode != 0, bits&value.ReUnicodeSets != 0, without)
+	if err == nil {
+		err = regexp2.Check(rePatternForMatcher(source, unicode), reCompileOpts(bits))
 	}
-	if perr := regexp2.Check(rePatternForMatcher(source, bits&(value.ReUnicode|value.ReUnicodeSets) != 0), reCompileOpts(bits)); perr != nil {
-		return 0, "Invalid regular expression: /" + source + "/: " + perr.Error()
+	if err != nil {
+		return 0, "Invalid regular expression: /" + source + "/" + regExpFlagsString(bits) + ": " + err.Error()
 	}
 	return bits, ""
 }
@@ -241,11 +247,11 @@ func regExpCheck(source, flags string) (bits uint32, msg string) {
 // is made and compiles it when one first runs; every failure is the SyntaxError RegExpInitialize
 // throws.
 func (vm *VM) regExpValidate(source, flags string) (bits, slot uint32, err error) {
-	key := reInitKey{source, flags}
+	key := reInitKey{source, flags, regExpWithout(vm.disabled)}
 	if e, ok := vm.reInitCache[key]; ok {
 		return e.bits, e.slot, nil
 	}
-	bits, msg := regExpCheck(source, flags)
+	bits, msg := regExpCheck(source, flags, key.without)
 	if msg != "" {
 		return 0, 0, &ThrownError{Value: mustError(vm, "SyntaxError", msg)}
 	}

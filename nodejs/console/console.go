@@ -307,7 +307,8 @@ func (s *state) defineConsole() error {
 			return err
 		}
 	}
-	for alias, of := range map[string]string{"dirxml": "log", "groupCollapsed": "group"} {
+	for _, a := range [][2]string{{"dirxml", "log"}, {"groupCollapsed", "group"}} {
+		alias, of := a[0], a[1]
 		f, err := s.proto.Get(of)
 		if err != nil {
 			return err
@@ -680,7 +681,7 @@ func (s *state) getInspectOptions(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if color.IsString() && color.String() == "auto" {
+	if color.EqualsString("auto") {
 		should, err := s.fn("internal/util/colors", "shouldColorize")
 		if err != nil {
 			return js.Value{}, err
@@ -1074,7 +1075,7 @@ func (s *state) clear(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if term.IsString() && term.String() == "dumb" {
+	if term.EqualsString("dumb") {
 		return js.Value{}, nil
 	}
 	// readline's cursorTo(stream, 0, 0) and clearScreenDown(stream).

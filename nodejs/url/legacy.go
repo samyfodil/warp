@@ -194,7 +194,7 @@ func or(a, b js.Value) js.Value {
 	return b
 }
 
-func isStr(v js.Value, s string) bool { return v.IsString() && v.String() == s }
+func isStr(v js.Value, s string) bool { return v.EqualsString(s) }
 
 func isCode(v js.Value, c float64) bool {
 	if !v.IsNumber() {

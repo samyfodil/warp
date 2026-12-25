@@ -404,6 +404,9 @@ func (vm *VM) traceFrameOf(frame mem.Ref, fn uint32, ip int32, construct bool) t
 	if construct {
 		f.flags |= frameConstruct
 	}
+	if frame != 0 && frame == vm.evalResolve {
+		f.flags |= frameEvalResolve
+	}
 	return f
 }
 
@@ -411,6 +414,9 @@ func (vm *VM) traceFrameOf(frame mem.Ref, fn uint32, ip int32, construct bool) t
 // returned frame is the bytecode frame the innermost frame was taken from when its instruction was
 // unknown (0 otherwise) — the stackFix candidate.
 func (vm *VM) walkStack(emit func(traceFrame) bool) (openTop mem.Ref) {
+	if h := &vm.hostIntr; h.top != nil {
+		return vm.walkStackFrom(h.topRef, *h.top, emit)
+	}
 	return vm.walkStackFrom(0, traceFrame{}, emit)
 }
 
@@ -441,7 +447,8 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 			first = false
 			caller, cfn, cip, cnative, ok := vm.frameCaller(frame, fn, native)
 			construct := slices.Contains(vm.ctorRoots, frame)
-			if ok {
+			executor := ok && native && vm.kernelExecutor(frame, fn)
+			if ok && !executor {
 				construct = vm.constructsAt(cfn, cip)
 			}
 			t := vm.traceFrameOf(frame, fn, ip, construct)
@@ -455,6 +462,8 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 			if !ok { // the segment's Go-entered root, under the builtin that entered it
 				act, at, found := vm.enteringBuiltin(frame)
 				switch {
+				case !found && vm.drainedFinally(t.fnObj):
+					return vm.emitBuiltin(hostAct{cell: vm.objInternal(vm.boundHosts[bhFinallyThunk].Ref()), this: value.Undefined}, emit)
 				case !found:
 					return true
 				case at < 0:
@@ -465,6 +474,9 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 				}
 				actHi, actLo = at, vm.builtinRun(at)
 				return showActs(nextHF)
+			}
+			if executor && !vm.emitBuiltin(hostAct{cell: vm.objInternal(vm.promiseCtor.Ref()), this: value.Undefined, ctor: true}, emit) {
+				return false
 			}
 			if cf, found := vm.callFrame(caller, cfn, cip); found && !emit(cf) {
 				return false
@@ -503,6 +515,14 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 						return openTop
 					}
 					first = false
+					if h.gen != 0 {
+						f := vm.asyncFrame(h.gen)
+						f.flags &^= frameAsync
+						if !emit(f) {
+							return openTop
+						}
+						continue
+					}
 					flags := frameHostCall
 					if vm.hostFrameMods[h.fn&^hostFrameBit].hostConstruct {
 						flags |= frameConstruct
@@ -630,7 +650,7 @@ func (vm *VM) captureTrace(limit int, skip traceSkip) (frames []traceFrame, open
 			}
 			return true
 		}
-		if f.fn&hostFrameBit == 0 && !vm.frameVisible(f.fn) {
+		if f.fn&hostFrameBit == 0 && !vm.frameVisible(f.fn, f.ip) {
 			return true
 		}
 		if len(frames) >= limit {
@@ -657,19 +677,60 @@ func (vm *VM) captureTrace(limit int, skip traceSkip) (frames []traceFrame, open
 	return frames, openTop
 }
 
-// frameVisible hides the frames of a host's internal helper scripts (InternalScriptName).
-func (vm *VM) frameVisible(fn uint32) bool {
-	return vm.modules[vm.fnRefMid(fn)].art.SourceName != InternalScriptName
+// frameVisible hides the frames of a host's internal helper scripts (InternalScriptName), and a
+// module's top level at ip while it has not reached its body. V8 evaluates the modules a module
+// requests before it runs the module (InnerModuleEvaluation), so no frame of the module is on the
+// stack then. This engine's module <main> requests them from its prologue.
+func (vm *VM) frameVisible(fn uint32, ip int32) bool {
+	m := vm.modules[vm.fnRefMid(fn)]
+	if m.art.SourceName == InternalScriptName {
+		return false
+	}
+	return ip < 0 || vm.fnRefIdx(fn) != 0 || ip >= m.bodyStart()
+}
+
+// bodyStart is the instruction index where the module's <main> starts its body: past the prologue
+// that requests its dependencies, OpGenStart, and the loop after it that awaits the pending ones (the
+// compiler's module prologue). 0 for code that requests no module.
+func (m *module) bodyStart() int32 {
+	if m.bodyStartSet {
+		return m.bodyStartAt
+	}
+	m.bodyStartSet = true
+	if m.art.ModuleRecord == nil || len(m.art.ModuleRecord.Requested) == 0 || len(m.art.Funcs) == 0 {
+		return 0
+	}
+	main := &m.art.Funcs[0]
+	code := m.art.Code[main.Entry : main.Entry+main.Length]
+	n := int32(len(code) / bytecode.InstrSize)
+	start := int32(-1)
+	for i := int32(0); i < n; i++ {
+		op, _, _, _ := bytecode.DecodeAt(code, int(i)*bytecode.InstrSize)
+		if start < 0 {
+			if op == bytecode.OpGenStart {
+				start = i + 1
+				m.bodyStartAt = start
+			}
+			continue
+		}
+		if op == bytecode.OpJump && int32(bytecode.TargetAt(code, int(i)*bytecode.InstrSize)/bytecode.InstrSize) == start {
+			m.bodyStartAt = i + 1
+			break
+		}
+	}
+	return m.bodyStartAt
 }
 
 // StackFrame is one frame of a stack trace: its function's name ("" for top-level and anonymous
 // code), the script it is in as a trace names it and that script's id (V8's StackFrame::GetScriptId),
-// and the 1-based line and column (0 when unknown).
+// and the 1-based line and column (0 when unknown). IsEval is V8's StackFrame::IsEval: the code is
+// eval's or a Function's body.
 type StackFrame struct {
 	FunctionName string
 	ScriptName   string
 	ScriptID     int
 	Line, Column int
+	IsEval       bool
 }
 
 // frameInfo is what a trace shows of frame f, its function named as V8's StackFrame::GetFunctionName
@@ -678,14 +739,22 @@ func (vm *VM) frameInfo(f traceFrame) StackFrame {
 	m, _ := vm.frameProto(f)
 	sf := StackFrame{FunctionName: vm.frameFunctionName(f), ScriptName: scriptDisplayName(m.resourceName()),
 		ScriptID: m.scriptID}
+	sf.Line, sf.Column = vm.frameLineCol(f)
+	return sf
+}
+
+// frameLineCol is where frame f runs, 1-based; 0, 0 when unknown.
+func (vm *VM) frameLineCol(f traceFrame) (line, col int) {
+	m, _ := vm.frameProto(f)
 	if m.hostLine != 0 {
-		sf.Line, sf.Column = m.hostLine, m.hostColumn
-	} else if f.ip >= 0 && m.art.Source != "" {
+		return m.hostLine, m.hostColumn
+	}
+	if f.ip >= 0 && m.art.Source != "" {
 		if pos, ok := vm.frameSourcePos(f); ok {
-			sf.Line, sf.Column = m.lineCol(int(pos) - 1)
+			return m.lineCol(int(pos) - 1)
 		}
 	}
-	return sf
+	return 0, 0
 }
 
 // renderFrames formats frames the way V8 does: "\n    at name (file:line:col)", or
@@ -723,22 +792,8 @@ func (vm *VM) renderFrame(f traceFrame) string {
 // StackTrace::CurrentStackTrace). A frame of a script with no name (eval code, new Function) has
 // ScriptName "", as V8's StackFrame::GetScriptName gives such a frame no name.
 func (vm *VM) CurrentStack(limit int) []StackFrame {
-	var out []StackFrame
-	vm.walkStack(func(f traceFrame) bool {
-		if f.flags&frameBuiltin != 0 || f.fn&hostFrameBit == 0 && !vm.frameVisible(f.fn) {
-			return true // V8's detailed traces show no builtin
-		}
-		if len(out) >= limit {
-			return false
-		}
-		sf := vm.frameInfo(f)
-		if m, _ := vm.frameProto(f); anonymousUnit(m.resourceName()) {
-			sf.ScriptName = ""
-		}
-		out = append(out, sf)
-		return true
-	})
-	return out
+	frames, _ := vm.liveFrames(limit)
+	return vm.stackFrames(frames)
 }
 
 // IncumbentGlobal is the global object of the realm whose code is running: the realm of the
@@ -774,6 +829,20 @@ func (m *module) resourceName() string {
 		return m.resource
 	}
 	return m.art.SourceName
+}
+
+// scriptName is V8's Script::name of m's script: "" for the engine's own units that have none (eval
+// code, new Function, ShadowRealm evaluate), else resourceName's.
+func (m *module) scriptName() string {
+	if m.isEval() {
+		return ""
+	}
+	switch n := m.resourceName(); n {
+	case dynamicFunctionSource, "<ShadowRealm>":
+		return ""
+	default:
+		return n
+	}
 }
 
 func scriptDisplayName(name string) string {
@@ -876,17 +945,30 @@ func (m *module) u16Offset(src string, off int) int {
 }
 
 // errorStackData is the [[ErrorData]] value for a new error: the trace of the stack it is made on
-// (callsite.go), or True when Error.stackTraceLimit says to capture none.
+// (callsite.go), or True when Error.stackTraceLimit says to capture none. When messages keep a
+// stack trace, the frames of the error's detailed one go in its errorDetailKey (messagestack.go).
 func (vm *VM) errorStackData(obj uint32, skip traceSkip) (value.Value, error) {
 	// A newer capture supersedes a pending fix: the older error is not the one about to be thrown, and
 	// once collected its ref may be this error's.
 	vm.stackFix = stackFix{}
 	limit, ok := vm.stackTraceLimit()
 	if !ok {
-		return value.True, nil
+		if !vm.captureDetail {
+			return value.True, nil
+		}
+		frames, openTop := vm.liveFrames(vm.detailLimit)
+		if openTop != 0 {
+			vm.stackFix = stackFix{obj: obj, frame: openTop}
+		}
+		return value.True, vm.keepDetail(obj, frames)
 	}
-	frames, openTop := vm.captureTrace(limit, skip)
-	trace, err := vm.newTrace(frames)
+	frames, openTop := vm.captureTrace(vm.detailCapture(limit), skip)
+	if vm.captureDetail {
+		if err := vm.keepDetail(obj, frames); err != nil {
+			return value.Undefined, err
+		}
+	}
+	trace, err := vm.newTrace(frames[:min(limit, len(frames))])
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -904,13 +986,18 @@ func (vm *VM) applyStackFix(thrown value.Value, frame mem.Ref, ip int) {
 	if !thrown.IsObjectLike() || thrown.Ref() != fix.obj || frame != fix.frame {
 		return
 	}
+	if vm.captureDetail {
+		vm.fixDetail(fix.obj, frame, int32(ip))
+	}
 	if trace, _, ok := vm.privateSlot(fix.obj, errorDataKey); ok && trace.IsObjectLike() {
-		if frames := vm.traceFrames(trace); len(frames) > 0 && frames[0].fn&hostFrameBit == 0 &&
-			len(inlineRunsAt(vm.protoRef(frames[0].fn), int32(ip))) > 0 {
+		switch frames := vm.traceFrames(trace); {
+		case len(frames) == 0: // the detailed trace's capture
+		case frames[0].fn&hostFrameBit == 0 && len(inlineRunsAt(vm.protoRef(frames[0].fn), int32(ip))) > 0:
+			frames[0].frame = frame
 			vm.inlineStackFix(thrown, frames, int32(ip))
-			return
+		default:
+			vm.defineIndexValue(trace, value.Number(1), value.Number(float64(ip))) // frame 0's instruction; a number allocates nothing
 		}
-		vm.defineIndexValue(trace, value.Number(1), value.Number(float64(ip))) // frame 0's instruction; a number allocates nothing
 	}
 }
 
@@ -918,23 +1005,17 @@ func (vm *VM) applyStackFix(thrown value.Value, frame mem.Ref, ip int) {
 // becomes frames with the frames of those calls above the top one, a builtin's poisoning those under
 // it, as captureTrace would have made it.
 func (vm *VM) inlineStackFix(thrown value.Value, frames []traceFrame, ip int32) {
-	top := frames[0]
-	top.ip = ip
-	var out []traceFrame
-	vm.emitInlined(top, func(f traceFrame) bool {
-		out = append(out, f)
-		return true
-	})
+	out := vm.atInstr(frames, ip)
+	n := len(out) - len(frames) + 1
 	var strict uint32
-	for i := range out {
+	for i := range out[:n] {
 		if vm.frameFnStrict(out[i]) {
 			strict = frameStrict
 		}
 		out[i].flags = out[i].flags&^frameStrict | strict
 	}
-	for _, f := range frames[1:] {
-		f.flags |= strict
-		out = append(out, f)
+	for i := range out[n:] {
+		out[n+i].flags |= strict
 	}
 	if limit, ok := vm.stackTraceLimit(); ok && len(out) > limit {
 		out = out[:limit]
@@ -944,6 +1025,19 @@ func (vm *VM) inlineStackFix(thrown value.Value, frames []traceFrame, ip int32) 
 		vm.setPrivateSlot(thrown.Ref(), errorDataKey, trace)
 	}
 	vm.TruncateHostLocals(locals)
+}
+
+// atInstr is frames with the top one, whose activation is frames[0].frame, at instruction ip: the
+// frames of the calls it runs inlined there come above it (emitInlined).
+func (vm *VM) atInstr(frames []traceFrame, ip int32) []traceFrame {
+	top := frames[0]
+	top.ip = ip
+	var out []traceFrame
+	vm.emitInlined(top, func(f traceFrame) bool {
+		out = append(out, f)
+		return true
+	})
+	return append(out, frames[1:]...)
 }
 
 // errorStackOf is `get Error.prototype.stack` for an object with [[ErrorData]]: undefined when it
@@ -957,14 +1051,23 @@ func (vm *VM) errorStackOf(this value.Value, data value.Value) (value.Value, err
 
 // captureTraceFor is Error.captureStackTrace's trace: the frames below constructorOpt (all of them
 // when it is a function that is not running), else below captureStackTrace's own; none when
-// Error.stackTraceLimit is not a Number.
-func (vm *VM) captureTraceFor(ctorOpt value.Value) (value.Value, error) {
+// Error.stackTraceLimit is not a Number. When messages keep a stack trace, detail is the frames of
+// the target's detailed one (messagestack.go).
+func (vm *VM) captureTraceFor(ctorOpt value.Value) (trace value.Value, detail []traceFrame, err error) {
 	limit, ok := vm.stackTraceLimit()
 	if !ok {
-		return vm.newTrace(nil)
+		if vm.captureDetail {
+			detail, _ = vm.liveFrames(vm.detailLimit)
+		}
+		trace, err = vm.newTrace(nil)
+		return trace, detail, err
 	}
-	frames, _ := vm.captureTrace(limit, vm.skipThrough(ctorOpt))
-	return vm.newTrace(frames)
+	frames, _ := vm.captureTrace(vm.detailCapture(limit), vm.skipThrough(ctorOpt))
+	if vm.captureDetail {
+		detail = frames
+	}
+	trace, err = vm.newTrace(frames[:min(limit, len(frames))])
+	return trace, detail, err
 }
 
 // NoSideEffectsToString is V8's Object::NoSideEffectsToString: a string for v that runs no JS, the
@@ -1063,24 +1166,30 @@ func omitLong(s string) string {
 // ref's prototype chain, without running a getter (an accessor, or a proxy on the way, finds none;
 // an intercepted object's interceptor is skipped).
 func (vm *VM) dataProperty(ref uint32, name string) (value.Value, bool) {
+	v, _, ok := vm.dataPropertyAt(ref, name)
+	return v, ok
+}
+
+// dataPropertyAt is dataProperty and the object of ref's chain that holds the property.
+func (vm *VM) dataPropertyAt(ref uint32, name string) (value.Value, uint32, bool) {
 	k, err := vm.internPropKey(name)
 	if err != nil {
-		return value.Undefined, false
+		return value.Undefined, 0, false
 	}
 	for depth := 0; ref != 0 && depth < 64; depth++ {
 		var ok bool
 		if ref, ok = vm.skipInterceptor(ref); !ok {
-			return value.Undefined, false
+			return value.Undefined, 0, false
 		}
 		if cell, off, flags, found := vm.ownEntry(ref, k); found {
 			if flags&value.PropAccessor != 0 {
-				return value.Undefined, false
+				return value.Undefined, 0, false
 			}
-			return vm.entryValue(cell, off), true
+			return vm.entryValue(cell, off), ref, true
 		}
 		ref = vm.readU32(ref, value.ObjProtoOff)
 	}
-	return value.Undefined, false
+	return value.Undefined, 0, false
 }
 
 // skipInterceptor is where a lookup that skips interceptors, as V8's LookupIterator does with

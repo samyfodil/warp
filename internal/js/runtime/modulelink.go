@@ -200,12 +200,12 @@ func (vm *VM) linkCheck(rootPath string, rootArt *bytecode.Artifact) error {
 }
 
 // linkFailure is where a link check failed: the module whose import or re-export names the export
-// that does not resolve, and the name's position in its source (ast.Pos).
+// that does not resolve, and where in its source (ast.Pos) V8 points: the local binding of a default
+// import, the name an import imports, or all of a re-export's `a as b`.
 type linkFailure struct {
-	art  *bytecode.Artifact
-	path string
-	pos  int32
-	name string
+	art      *bytecode.Artifact
+	path     string
+	pos, end int32
 }
 
 // linkCheckAt is linkCheck, also saying where a failure points.
@@ -234,7 +234,7 @@ func (vm *VM) linkCheckAt(rootPath string, rootArt *bytecode.Artifact) (*linkFai
 		for _, ie := range mr.IndirectExports {
 			kind := l.resolveExport(path, art, ie.Exported, nil).kind
 			if kind == resNull || kind == resAmbiguous {
-				failure = &linkFailure{art: art, path: path, pos: ie.Pos, name: ie.Import}
+				failure = &linkFailure{art: art, path: path, pos: ie.Pos, end: ie.End}
 			}
 			switch kind {
 			case resNull:
@@ -253,7 +253,7 @@ func (vm *VM) linkCheckAt(rootPath string, rootArt *bytecode.Artifact) (*linkFai
 			}
 			kind := l.resolveExport(dep.path, dep.art, im.Import, nil).kind
 			if kind == resNull || kind == resAmbiguous {
-				failure = &linkFailure{art: art, path: path, pos: im.Pos, name: im.Import}
+				failure = &linkFailure{art: art, path: path, pos: im.Pos, end: im.End}
 			}
 			switch kind {
 			case resNull:

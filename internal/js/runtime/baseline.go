@@ -97,6 +97,7 @@ func (vm *VM) baselineOp(frame mem.Ref, idx int, ip uint32) (uint32, value.Value
 					return 0, value.Undefined, err
 				}
 			}
+			vm.noteGenExit(frame, fn.Entry+(ip+1)*bytecode.InstrSize)
 			return stepReturned, ret, nil
 		}
 		if hFunc == idx {

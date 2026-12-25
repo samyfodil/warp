@@ -398,7 +398,7 @@ func pyMain(progName string, origArgv, args []string) int {
 		return 0
 	}
 	if o.largePages {
-		hugeTextLater(false)
+		hugeTextLater()
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -670,7 +670,7 @@ func pyExit(r *pyruntime.Runtime, err error) int {
 	}
 	var se *pyruntime.SignalExit
 	if errors.As(err, &se) {
-		dieBySignal(se.Signal)
+		hostos.DieBySignal(se.Signal)
 	}
 	var pe *pyruntime.PyError
 	if !errors.As(err, &pe) {
@@ -685,7 +685,7 @@ func pyExit(r *pyruntime.Runtime, err error) int {
 		return code
 	}
 	if pe.Type == "KeyboardInterrupt" {
-		dieBySignal(2)
+		hostos.DieBySignal(2)
 	}
 	return exitThrew
 }

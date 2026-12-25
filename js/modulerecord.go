@@ -48,30 +48,55 @@ const (
 // NewSourceModule compiles source as the Module at url. A syntax error is thrown as a SyntaxError.
 // Two modules may have one url: it names a module in stack traces, it is not its identity.
 func (r *Runtime) NewSourceModule(url, source string) (*Module, error) {
+	return r.NewSourceModuleAt(url, source, 0, 0)
+}
+
+// NewSourceModuleAt is NewSourceModule for source that starts lineOffset lines and (on its first
+// line) columnOffset columns into its resource, V8's ScriptOrigin offsets: its SyntaxError's Site
+// and its stack frames are in the resource's lines and columns.
+func (r *Runtime) NewSourceModuleAt(url, source string, lineOffset, columnOffset int) (*Module, error) {
+	syntax := func(err error) error {
+		return r.convertErr(r.vm.CompileErrorAt(fmt.Errorf("%w: %w", jsruntime.ErrModuleSyntax, err), lineOffset, columnOffset))
+	}
 	prog, err := parser.ParseModule(url, source, r.vm.ParseOptions()...)
 	if err != nil {
 		if errors.Is(err, parser.ErrUnsupported) {
 			return nil, err
 		}
-		return nil, r.hostThrow(fmt.Errorf("%w: %v", jsruntime.ErrModuleSyntax, err))
+		return nil, syntax(err)
 	}
 	art, err := compiler.CompileModule(prog)
 	if err != nil {
 		if errors.Is(err, compiler.ErrEarlySyntax) {
-			return nil, r.hostThrow(fmt.Errorf("%w: %v", jsruntime.ErrModuleSyntax, err))
+			return nil, syntax(err)
 		}
 		return nil, err
 	}
-	return r.addModule(art, url, nil, nil)
+	return r.addModuleAt(art, url, lineOffset, columnOffset)
 }
 
 // NewProgramModule is the Module at url compiled ahead of time as p (CompileModule, LoadProgram of
 // its Marshal), as V8's CompileModule consumes a code cache: nothing is parsed or compiled again.
 func (r *Runtime) NewProgramModule(url string, p *Program) (*Module, error) {
+	return r.NewProgramModuleAt(url, p, 0, 0)
+}
+
+// NewProgramModuleAt is NewProgramModule for source that starts lineOffset lines and (on its first
+// line) columnOffset columns into its resource, as NewSourceModuleAt.
+func (r *Runtime) NewProgramModuleAt(url string, p *Program, lineOffset, columnOffset int) (*Module, error) {
 	if !p.IsModule() {
 		return nil, fmt.Errorf("%w: %s is a Script, not a Module", ErrConfig, p.name)
 	}
-	return r.addModule(p.art, url, nil, nil)
+	return r.addModuleAt(p.art, url, lineOffset, columnOffset)
+}
+
+func (r *Runtime) addModuleAt(art *bytecode.Artifact, url string, lineOffset, columnOffset int) (*Module, error) {
+	m, err := r.addModule(art, url, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	r.vm.SetModuleRecordOrigin(m.mid, lineOffset, columnOffset)
+	return m, nil
 }
 
 // NewSyntheticModule makes the Synthetic Module at url, whose namespace has exactly exports.
@@ -121,6 +146,10 @@ func (r *Runtime) addModule(art *bytecode.Artifact, url string, locals map[strin
 
 // URL is the url the module was made under.
 func (m *Module) URL() string { return m.url }
+
+// SourceMappingURL is the value of a source text module's last `//# sourceMappingURL=` comment, ""
+// for none or a synthetic module: V8's UnboundModuleScript::GetSourceMappingURL.
+func (m *Module) SourceMappingURL() string { return m.r.vm.UnitSourceMappingURL(m.mid) }
 
 // Requests are the module's requests, in source order, each specifier once.
 func (m *Module) Requests() []ModuleRequest {
@@ -265,8 +294,10 @@ type ImportReferrer struct {
 }
 
 // SetDynamicImport makes every import() call fn at the call, with the referrer, the specifier and the
-// attributes: the import's promise adopts what fn returns, and fn's error rejects it (an *Exception
-// with its value, any other error with a TypeError). nil restores the ModuleHost's loading.
+// attributes: a promise fn returns is the import's own, as V8's import() returns the embedder's promise
+// (HostImportModuleDynamically); anything else it returns resolves the import's promise, and fn's
+// error rejects it (an *Exception with its value, any other error with a TypeError). nil restores the
+// ModuleHost's loading.
 func (r *Runtime) SetDynamicImport(fn func(ref ImportReferrer, specifier string, attrs map[string]string) (Value, error)) {
 	if fn == nil {
 		r.vm.SetDynamicImportHook(nil)

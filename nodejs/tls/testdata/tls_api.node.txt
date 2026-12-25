@@ -1,0 +1,481 @@
+exports CLIENT_RENEG_LIMIT: data w e c number, CLIENT_RENEG_WINDOW: data w e c number, DEFAULT_CIPHERS: data w e c string, DEFAULT_ECDH_CURVE: data w e c string, DEFAULT_MIN_VERSION: data w e c string, DEFAULT_MAX_VERSION: data w e c string, getCiphers: data w e c function "" 0 no-prototype, rootCertificates: accessor e undefined, getCACertificates: data w e c function "getCACertificates" 0 prototype, convertALPNProtocols: data w e c function "convertALPNProtocols" 2 prototype, checkServerIdentity: data w e c function "checkServerIdentity" 2 prototype, createSecureContext: data w e c function "createSecureContext" 1 prototype, SecureContext: data w e c function "SecureContext" 4 prototype, TLSSocket: data w e c function "TLSSocket" 2 prototype, Server: data w e c function "Server" 2 prototype, createServer: data w e c function "createServer" 2 prototype, connect: data w e c function "connect" 0 prototype, createSecurePair: data w e c function "deprecated" 0 prototype
+defaults 3 600 auto TLSv1.2 TLSv1.3 string true
+_tls_common SecureContext: function "SecureContext" 4 prototype, createSecureContext: function "createSecureContext" 1 prototype, translatePeerCertificate: function "translatePeerCertificate" 1 prototype
+same true true true
+getCiphers false true true true
+rootCertificates true true true
+ca default ok [ true, true, true ]
+ca bundled ok true
+ca system ok [ true, true, true ]
+ca extra ok [ [], true ]
+ca bad type threw TypeError | ERR_INVALID_ARG_VALUE | "The argument 'type' is invalid. Received 'nope'" | "TypeError [ERR_INVALID_ARG_VALUE]: The argument 'type' is invalid. Received 'nope'" | Object.getCACertificates (node:tls:170:13)
+ca not string threw TypeError | ERR_INVALID_ARG_TYPE | "The \"type\" argument must be of type string. Received type number (1)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"type\" argument must be of type string. Received type number (1)" | Object.getCACertificates (node:tls:158:3)
+ca null threw TypeError | ERR_INVALID_ARG_TYPE | "The \"type\" argument must be of type string. Received null" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"type\" argument must be of type string. Received null" | Object.getCACertificates (node:tls:158:3)
+alpn array ok [ undefined, { ALPNProtocols: <Buffer 02 68 32 08 68 74 74 70 2f 31 2e 31> } ]
+alpn empty ok [ undefined, { ALPNProtocols: <Buffer > } ]
+alpn utf8 ok [ undefined, { ALPNProtocols: <Buffer 02 c3 a9> } ]
+alpn uint8 ok [ undefined, { ALPNProtocols: <Buffer 02 68 32> } ]
+alpn dataview ok [ undefined, { ALPNProtocols: <Buffer 02 68 32> } ]
+alpn int16 ok [ undefined, { ALPNProtocols: <Buffer 01 00 02 00> } ]
+alpn string ok [ undefined, {} ]
+alpn too long threw RangeError | ERR_OUT_OF_RANGE | "The byte length of the protocol at index 1 exceeds the maximum length. It must be <= 255. Received 256" | "RangeError [ERR_OUT_OF_RANGE]: The byte length of the protocol at index 1 exceeds the maximum length. It must be <= 255. Received 256" | node:tls:182:13 | Array.reduce (<anonymous>) | convertProtocols (node:tls:179:45) | Object.convertALPNProtocols (node:tls:202:25)
+alpn not string threw TypeError | ERR_INVALID_ARG_TYPE | "The \"string\" argument must be of type string or an instance of Buffer or ArrayBuffer. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"string\" argument must be of type string or an instance of Buffer or ArrayBuffer. Received type number (5)" | Buffer.byteLength (node:buffer:777:11) | node:tls:180:24 | Array.reduce (<anonymous>) | convertProtocols (node:tls:179:45) | Object.convertALPNProtocols (node:tls:202:25)
+alpn out undefined ok [ undefined, { ALPNProtocols: <Buffer 02 68 32> } ]
+alpn out null threw TypeError |  | "Cannot set properties of null (setting 'ALPNProtocols')" | "TypeError: Cannot set properties of null (setting 'ALPNProtocols')" | Object.convertALPNProtocols (node:tls:202:23)
+alpn uint8 out null threw TypeError |  | "Cannot set properties of null (setting 'ALPNProtocols')" | "TypeError: Cannot set properties of null (setting 'ALPNProtocols')" | Object.convertALPNProtocols (node:tls:205:23)
+alpn view out null threw TypeError |  | "Cannot set properties of null (setting 'ALPNProtocols')" | "TypeError: Cannot set properties of null (setting 'ALPNProtocols')" | Object.convertALPNProtocols (node:tls:207:23)
+alpn negative length threw RangeError |  | "Invalid array length" | "RangeError: Invalid array length" | convertProtocols (node:tls:178:16) | Object.convertALPNProtocols (node:tls:202:25)
+alpn own reduce threw TypeError | ERR_INVALID_ARG_TYPE | "The \"size\" argument must be of type number. Received type string ('x')" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"size\" argument must be of type number. Received type string ('x')" | Buffer.allocUnsafe (node:buffer:408:3) | convertProtocols (node:tls:179:23) | Object.convertALPNProtocols (node:tls:202:25)
+alpn own reduce count ok [ [ '', 3, false, 3 ], <Buffer 02 68 32> ]
+cn ok 'valid'
+cn mismatch ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: Host: b.com. is not cert's CN: a.com" | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: Host: b.com. is not cert's CN: a.com" | Object.checkServerIdentity (node:tls:386:12)`, "Host: b.com. is not cert's CN: a.com", 'b.com', true ]
+cn array ok 'valid'
+cn array mismatch ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: Host: c.com. is not cert's CN: a.com,b.com" | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: Host: c.com. is not cert's CN: a.com,b.com" | Object.checkServerIdentity (node:tls:386:12)`, "Host: c.com. is not cert's CN: a.com,b.com", 'c.com', true ]
+cn wildcard ok 'valid'
+cn wildcard apex ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: Host: a.com. is not cert's CN: *.a.com" | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: Host: a.com. is not cert's CN: *.a.com" | Object.checkServerIdentity (node:tls:386:12)`, "Host: a.com. is not cert's CN: *.a.com", 'a.com', true ]
+cn wildcard deep ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: Host: x.y.a.com. is not cert's CN: *.a.com" | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: Host: x.y.a.com. is not cert's CN: *.a.com" | Object.checkServerIdentity (node:tls:386:12)`, "Host: x.y.a.com. is not cert's CN: *.a.com", 'x.y.a.com', true ]
+cn wildcard two labels ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: Host: x.com. is not cert's CN: *.com" | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: Host: x.com. is not cert's CN: *.com" | Object.checkServerIdentity (node:tls:386:12)`, "Host: x.com. is not cert's CN: *.com", 'x.com', true ]
+cn partial wildcard ok 'valid'
+cn partial wildcard short ok 'valid'
+cn two wildcards ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: Host: xay.a.com. is not cert's CN: x*a*y.a.com" | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: Host: xay.a.com. is not cert's CN: x*a*y.a.com" | Object.checkServerIdentity (node:tls:386:12)`, "Host: xay.a.com. is not cert's CN: x*a*y.a.com", 'xay.a.com', true ]
+cn idn wildcard ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: Host: xn--x.a.com. is not cert's CN: xn--*.a.com" | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: Host: xn--x.a.com. is not cert's CN: xn--*.a.com" | Object.checkServerIdentity (node:tls:386:12)`, "Host: xn--x.a.com. is not cert's CN: xn--*.a.com", 'xn--x.a.com', true ]
+cn uppercase host ok 'valid'
+cn uppercase pattern ok 'valid'
+cn trailing dot ok 'valid'
+cn pattern trailing dot ok 'valid'
+cn empty label ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: Host: a.com. is not cert's CN: a..com" | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: Host: a.com. is not cert's CN: a..com" | Object.checkServerIdentity (node:tls:386:12)`, "Host: a.com. is not cert's CN: a..com", 'a.com', true ]
+cn non-ascii ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: Host: é.com. is not cert's CN: é.com" | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: Host: é.com. is not cert's CN: é.com" | Object.checkServerIdentity (node:tls:386:12)`, "Host: é.com. is not cert's CN: é.com", 'é.com', true ]
+cn empty ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: Cert does not contain a DNS name" | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: Cert does not contain a DNS name" | Object.checkServerIdentity (node:tls:386:12)`, 'Cert does not contain a DNS name', 'a.com', true ]
+dns ok 'valid'
+dns not cn ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: Host: a.com. is not in the cert's altnames: DNS:b.com" | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: Host: a.com. is not in the cert's altnames: DNS:b.com" | Object.checkServerIdentity (node:tls:386:12)`, "Host: a.com. is not in the cert's altnames: DNS:b.com", 'a.com', true ]
+dns wildcard ok 'valid'
+dns uri only ok 'valid'
+ip ok 'valid'
+ip mismatch ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: IP: 10.0.0.1 is not in the cert's list: 127.0.0.1, ::1" | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: IP: 10.0.0.1 is not in the cert's list: 127.0.0.1, ::1" | Object.checkServerIdentity (node:tls:386:12)`, "IP: 10.0.0.1 is not in the cert's list: 127.0.0.1, ::1", '10.0.0.1', true ]
+ip6 canonical ok 'valid'
+ip not in cn ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: IP: 127.0.0.1 is not in the cert's list: " | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: IP: 127.0.0.1 is not in the cert's list: " | Object.checkServerIdentity (node:tls:386:12)`, "IP: 127.0.0.1 is not in the cert's list: ", '127.0.0.1', true ]
+quoted ok 'valid'
+quoted second ok 'valid'
+quoted bad threw SyntaxError | ERR_TLS_CERT_ALTNAME_FORMAT | "Invalid subject alternative name string" | "SyntaxError [ERR_TLS_CERT_ALTNAME_FORMAT]: Invalid subject alternative name string" | splitEscapedAltNames (node:tls:311:15) | Object.checkServerIdentity (node:tls:340:7)
+no names ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: Cert does not contain a DNS name" | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: Cert does not contain a DNS name" | Object.checkServerIdentity (node:tls:386:12)`, 'Cert does not contain a DNS name', 'a.com', true ]
+no names subject ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: Cert does not contain a DNS name" | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: Cert does not contain a DNS name" | Object.checkServerIdentity (node:tls:386:12)`, 'Cert does not contain a DNS name', 'a.com', true ]
+number host ok 'valid'
+null cert threw TypeError |  | "Cannot read properties of null (reading 'subject')" | "TypeError: Cannot read properties of null (reading 'subject')" | Object.checkServerIdentity (node:tls:331:24)
+symbol host threw TypeError |  | "Cannot convert a Symbol value to a string" | "TypeError: Cannot convert a Symbol value to a string" | Object.checkServerIdentity (node:tls:336:17)
+empty host ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: Host: . is not cert's CN: a" | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: Host: . is not cert's CN: a" | Object.checkServerIdentity (node:tls:386:12)`, "Host: . is not cert's CN: a", '', true ]
+cn number threw TypeError |  | "host.replace is not a function" | "TypeError: host.replace is not a function" | unfqdn (node:tls:215:15) | splitHost (node:tls:225:10) | check (node:tls:233:24) | wildcard (node:tls:362:35) | Object.checkServerIdentity (node:tls:376:17)
+cn array number threw TypeError |  | "host.replace is not a function" | "TypeError: host.replace is not a function" | unfqdn (node:tls:215:15) | splitHost (node:tls:225:10) | check (node:tls:233:24) | wildcard (node:tls:362:35) | Array.some (<anonymous>) | Object.checkServerIdentity (node:tls:374:20)
+cn symbol threw TypeError |  | "host.replace is not a function" | "TypeError: host.replace is not a function" | unfqdn (node:tls:215:15) | splitHost (node:tls:225:10) | check (node:tls:233:24) | wildcard (node:tls:362:35) | Object.checkServerIdentity (node:tls:376:17)
+cn own replace ok 'valid'
+cn own replace chain ok 'valid'
+altnames number threw TypeError |  | "altNames.includes is not a function" | "TypeError: altNames.includes is not a function" | Object.checkServerIdentity (node:tls:339:36)
+altnames array threw TypeError |  | "altNames.split is not a function" | "TypeError: altNames.split is not a function" | Object.checkServerIdentity (node:tls:341:16)
+altnames object ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: Host: b.com. is not in the cert's altnames: [object Object]" | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: Host: b.com. is not in the cert's altnames: [object Object]" | Object.checkServerIdentity (node:tls:386:12)`, "Host: b.com. is not in the cert's altnames: [object Object]", 'b.com', true ]
+altnames object quoted ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: Cert does not contain a DNS name" | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: Cert does not contain a DNS name" | Object.checkServerIdentity (node:tls:386:12)`, 'Cert does not contain a DNS name', 'b.com', true ]
+ip invalid ok [ `Error | ERR_TLS_CERT_ALTNAME_INVALID | "Hostname/IP does not match certificate's altnames: IP: 127.0.0.1 is not in the cert's list: " | "Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: IP: 127.0.0.1 is not in the cert's list: " | Object.checkServerIdentity (node:tls:386:12)`, "IP: 127.0.0.1 is not in the cert's list: ", '127.0.0.1', true ]
+cn reads ok [ 2, "Host: b.com. is not cert's CN: a.com" ]
+subject reads ok [ 0, undefined, 11 ]
+SecureContext call ok [ true, [ 'context' ], 'SecureContext' ]
+SecureContext new ok [ 'context' ]
+SecureContext method ok 'SecureContext'
+SecureContext method min conflict threw TypeError | ERR_TLS_PROTOCOL_VERSION_CONFLICT | "TLS protocol version \"TLSv1.2\" conflicts with secureProtocol \"TLSv1_2_method\"" | "TypeError [ERR_TLS_PROTOCOL_VERSION_CONFLICT]: TLS protocol version \"TLSv1.2\" conflicts with secureProtocol \"TLSv1_2_method\"" | new SecureContext (node:_tls_common:80:13)
+SecureContext method max conflict threw TypeError | ERR_TLS_PROTOCOL_VERSION_CONFLICT | "TLS protocol version \"TLSv1.3\" conflicts with secureProtocol \"TLSv1_2_method\"" | "TypeError [ERR_TLS_PROTOCOL_VERSION_CONFLICT]: TLS protocol version \"TLSv1.3\" conflicts with secureProtocol \"TLSv1_2_method\"" | new SecureContext (node:_tls_common:82:13)
+SecureContext bad min threw TypeError | ERR_TLS_INVALID_PROTOCOL_VERSION | "\"TLSv0\" is not a valid minimum TLS protocol version" | "TypeError [ERR_TLS_INVALID_PROTOCOL_VERSION]: \"TLSv0\" is not a valid minimum TLS protocol version" | toV (node:_tls_common:65:9) | new SecureContext (node:_tls_common:87:21)
+SecureContext bad max threw TypeError | ERR_TLS_INVALID_PROTOCOL_VERSION | "\"SSLv3\" is not a valid maximum TLS protocol version" | "TypeError [ERR_TLS_INVALID_PROTOCOL_VERSION]: \"SSLv3\" is not a valid maximum TLS protocol version" | toV (node:_tls_common:65:9) | new SecureContext (node:_tls_common:88:21)
+SecureContext null min ok [ 'context' ]
+SecureContext options float threw RangeError | ERR_OUT_OF_RANGE | "The value of \"secureOptions\" is out of range. It must be an integer. Received 1.5" | "RangeError [ERR_OUT_OF_RANGE]: The value of \"secureOptions\" is out of range. It must be an integer. Received 1.5" | new SecureContext (node:_tls_common:91:5)
+SecureContext options string threw TypeError | ERR_INVALID_ARG_TYPE | "The \"secureOptions\" argument must be of type number. Received type string ('1')" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"secureOptions\" argument must be of type number. Received type string ('1')" | new SecureContext (node:_tls_common:91:5)
+SecureContext options ok [ 'context' ]
+ctx none ok [ true, [ 'context' ] ]
+ctx empty ok [ true, [ 'context' ] ]
+ctx null ok [ true, [ 'context' ] ]
+ctx number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options\" argument must be of type object. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options\" argument must be of type object. Received type number (5)" | configSecureContext (node:internal/tls/secure-context:130:3) | Object.createSecureContext (node:_tls_common:113:3)
+ctx string threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options\" argument must be of type object. Received type string ('x')" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options\" argument must be of type object. Received type string ('x')" | configSecureContext (node:internal/tls/secure-context:130:3) | Object.createSecureContext (node:_tls_common:113:3)
+ctx key cert ca ok [ true, [ 'context' ] ]
+ctx arrays ok [ true, [ 'context' ] ]
+ctx key object ok [ true, [ 'context' ] ]
+ctx honorCipherOrder ok [ true, [ 'context' ] ]
+ctx honorCipherOrder symbol threw TypeError |  | "Cannot convert a Symbol value to a number" | "TypeError: Cannot convert a Symbol value to a number" | Object.createSecureContext (node:_tls_common:108:22)
+ctx honorCipherOrder string ok [ true, [ 'context' ] ]
+ctx ca bad pem ok [ true, [ 'context' ] ]
+ctx cert bad pem threw Error | ERR_OSSL_PEM_NO_START_LINE | "error:0480006C:PEM routines::no start line" | "Error: error:0480006C:PEM routines::no start line" | node:internal/tls/secure-context:70:13 | Array.forEach (<anonymous>) | setCerts (node:internal/tls/secure-context:68:3) | configSecureContext (node:internal/tls/secure-context:191:5) | Object.createSecureContext (node:_tls_common:113:3)
+ctx key bad pem threw Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | setKey (node:internal/tls/secure-context:93:11) | configSecureContext (node:internal/tls/secure-context:209:7) | Object.createSecureContext (node:_tls_common:113:3)
+ctx pfx bad threw Error |  | "header too long" | "Error: header too long" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+ctx pfx array bad threw Error |  | "header too long" | "Error: header too long" | node:internal/tls/secure-context:284:19 | Array.forEach (<anonymous>) | configSecureContext (node:internal/tls/secure-context:280:7) | Object.createSecureContext (node:_tls_common:113:3)
+ctx crl bad threw Error | ERR_CRYPTO_OPERATION_FAILED | "Failed to parse CRL" | "Error: Failed to parse CRL" | configSecureContext (node:internal/tls/secure-context:269:15) | Object.createSecureContext (node:_tls_common:113:3)
+ctx dhparam bad ok [ true, [ 'context' ] ]
+ctx ecdhCurve bad threw Error | ERR_CRYPTO_OPERATION_FAILED | "Failed to set ECDH curve" | "Error: Failed to set ECDH curve" | configSecureContext (node:internal/tls/secure-context:252:11) | Object.createSecureContext (node:_tls_common:113:3)
+ctx sigalgs bad threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+ctx ciphers bad threw Error | ERR_SSL_NO_CIPHER_MATCH | "error:0A0000B9:SSL routines::no cipher match" | "Error: error:0A0000B9:SSL routines::no cipher match" | configSecureContext (node:internal/tls/secure-context:169:11) | Object.createSecureContext (node:_tls_common:113:3)
+ctx min max ok [ true, [ 'context' ] ]
+ctx bad min threw TypeError | ERR_TLS_INVALID_PROTOCOL_VERSION | "\"TLSv1.4\" is not a valid minimum TLS protocol version" | "TypeError [ERR_TLS_INVALID_PROTOCOL_VERSION]: \"TLSv1.4\" is not a valid minimum TLS protocol version" | toV (node:_tls_common:65:9) | new SecureContext (node:_tls_common:87:21) | Object.createSecureContext (node:_tls_common:110:13)
+ctx protocol conflict threw TypeError | ERR_TLS_PROTOCOL_VERSION_CONFLICT | "TLS protocol version \"TLSv1.2\" conflicts with secureProtocol \"TLSv1_2_method\"" | "TypeError [ERR_TLS_PROTOCOL_VERSION_CONFLICT]: TLS protocol version \"TLSv1.2\" conflicts with secureProtocol \"TLSv1_2_method\"" | new SecureContext (node:_tls_common:82:13) | Object.createSecureContext (node:_tls_common:110:13)
+ctx secureOptions threw RangeError | ERR_OUT_OF_RANGE | "The value of \"secureOptions\" is out of range. It must be an integer. Received -1.5" | "RangeError [ERR_OUT_OF_RANGE]: The value of \"secureOptions\" is out of range. It must be an integer. Received -1.5" | new SecureContext (node:_tls_common:91:5) | Object.createSecureContext (node:_tls_common:110:13)
+ctx ciphers number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.ciphers\" property must be of type string. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.ciphers\" property must be of type string. Received type number (5)" | configSecureContext (node:internal/tls/secure-context:156:5) | Object.createSecureContext (node:_tls_common:113:3)
+ctx ciphers empty list threw TypeError | ERR_INVALID_ARG_VALUE | "The property 'options.ciphers' is invalid. Received [ '', '' ]" | "TypeError [ERR_INVALID_ARG_VALUE]: The property 'options.ciphers' is invalid. Received [ '', '' ]" | processCiphers (node:internal/tls/secure-context:124:11) | configSecureContext (node:internal/tls/secure-context:165:7) | Object.createSecureContext (node:_tls_common:113:3)
+ctx ciphers suites ok [ true, [ 'context' ] ]
+ctx ciphers null ok [ true, [ 'context' ] ]
+ctx ca number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.ca\" property must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.ca\" property must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)" | validateKeyOrCertOption (node:internal/tls/secure-context:76:11) | node:internal/tls/secure-context:62:5 | Array.forEach (<anonymous>) | addCACerts (node:internal/tls/secure-context:61:3) | configSecureContext (node:internal/tls/secure-context:181:5) | Object.createSecureContext (node:_tls_common:113:3)
+ctx ca array number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.ca\" property must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.ca\" property must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)" | validateKeyOrCertOption (node:internal/tls/secure-context:76:11) | node:internal/tls/secure-context:62:5 | Array.forEach (<anonymous>) | addCACerts (node:internal/tls/secure-context:61:3) | configSecureContext (node:internal/tls/secure-context:181:5) | Object.createSecureContext (node:_tls_common:113:3)
+ctx cert number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.cert\" property must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.cert\" property must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)" | validateKeyOrCertOption (node:internal/tls/secure-context:76:11) | node:internal/tls/secure-context:69:5 | Array.forEach (<anonymous>) | setCerts (node:internal/tls/secure-context:68:3) | configSecureContext (node:internal/tls/secure-context:191:5) | Object.createSecureContext (node:_tls_common:113:3)
+ctx key number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.key\" property must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.key\" property must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)" | validateKeyOrCertOption (node:internal/tls/secure-context:76:11) | setKey (node:internal/tls/secure-context:90:3) | configSecureContext (node:internal/tls/secure-context:209:7) | Object.createSecureContext (node:_tls_common:113:3)
+ctx key object number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.key\" property must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.key\" property must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)" | validateKeyOrCertOption (node:internal/tls/secure-context:76:11) | setKey (node:internal/tls/secure-context:90:3) | configSecureContext (node:internal/tls/secure-context:206:9) | Object.createSecureContext (node:_tls_common:113:3)
+ctx passphrase number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.passphrase\" property must be of type string. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.passphrase\" property must be of type string. Received type number (5)" | setKey (node:internal/tls/secure-context:92:5) | configSecureContext (node:internal/tls/secure-context:209:7) | Object.createSecureContext (node:_tls_common:113:3)
+ctx key passphrase number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.passphrase\" property must be of type string. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.passphrase\" property must be of type string. Received type number (5)" | setKey (node:internal/tls/secure-context:92:5) | configSecureContext (node:internal/tls/secure-context:206:9) | Object.createSecureContext (node:_tls_common:113:3)
+ctx sigalgs empty threw TypeError | ERR_INVALID_ARG_VALUE | "The property 'options.sigalgs' is invalid. Received ''" | "TypeError [ERR_INVALID_ARG_VALUE]: The property 'options.sigalgs' is invalid. Received ''" | configSecureContext (node:internal/tls/secure-context:217:13) | Object.createSecureContext (node:_tls_common:113:3)
+ctx sigalgs number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.sigalgs\" property must be of type string. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.sigalgs\" property must be of type string. Received type number (5)" | configSecureContext (node:internal/tls/secure-context:214:5) | Object.createSecureContext (node:_tls_common:113:3)
+ctx identifier no engine threw TypeError | ERR_INVALID_ARG_VALUE | "The property 'options.privateKeyEngine' is invalid. Received undefined" | "TypeError [ERR_INVALID_ARG_VALUE]: The property 'options.privateKeyEngine' is invalid. Received undefined" | configSecureContext (node:internal/tls/secure-context:225:13) | Object.createSecureContext (node:_tls_common:113:3)
+ctx identifier and key threw TypeError | ERR_INVALID_ARG_VALUE | "The property 'options.privateKeyIdentifier' is invalid. Received 'k'" | "TypeError [ERR_INVALID_ARG_VALUE]: The property 'options.privateKeyIdentifier' is invalid. Received 'k'" | configSecureContext (node:internal/tls/secure-context:230:13) | Object.createSecureContext (node:_tls_common:113:3)
+ctx identifier number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.privateKeyIdentifier\" property must be of type string or one of null or undefined. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.privateKeyIdentifier\" property must be of type string or one of null or undefined. Received type number (5)" | configSecureContext (node:internal/tls/secure-context:241:13) | Object.createSecureContext (node:_tls_common:113:3)
+ctx engine number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.privateKeyEngine\" property must be of type string or one of null or undefined. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.privateKeyEngine\" property must be of type string or one of null or undefined. Received type number (5)" | configSecureContext (node:internal/tls/secure-context:245:13) | Object.createSecureContext (node:_tls_common:113:3)
+ctx ecdhCurve number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.ecdhCurve\" property must be of type string. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.ecdhCurve\" property must be of type string. Received type number (5)" | configSecureContext (node:internal/tls/secure-context:251:3) | Object.createSecureContext (node:_tls_common:113:3)
+ctx ecdhCurve null threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.ecdhCurve\" property must be of type string. Received null" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.ecdhCurve\" property must be of type string. Received null" | configSecureContext (node:internal/tls/secure-context:251:3) | Object.createSecureContext (node:_tls_common:113:3)
+ctx dhparam number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.dhparam\" property must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.dhparam\" property must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)" | validateKeyOrCertOption (node:internal/tls/secure-context:76:11) | configSecureContext (node:internal/tls/secure-context:255:5) | Object.createSecureContext (node:_tls_common:113:3)
+ctx crl number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.crl\" property must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.crl\" property must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)" | validateKeyOrCertOption (node:internal/tls/secure-context:76:11) | configSecureContext (node:internal/tls/secure-context:268:7) | Object.createSecureContext (node:_tls_common:113:3)
+ctx crl array number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.crl\" property must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.crl\" property must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)" | validateKeyOrCertOption (node:internal/tls/secure-context:76:11) | configSecureContext (node:internal/tls/secure-context:264:9) | Object.createSecureContext (node:_tls_common:113:3)
+ctx sessionIdContext number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.sessionIdContext\" property must be of type string. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.sessionIdContext\" property must be of type string. Received type number (5)" | configSecureContext (node:internal/tls/secure-context:274:5) | Object.createSecureContext (node:_tls_common:113:3)
+ctx sessionIdContext ok [ true, [ 'context' ] ]
+ctx clientCertEngine number threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.clientCertEngine\" property must be of type string or one of null or undefined. Received type number (5)" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.clientCertEngine\" property must be of type string or one of null or undefined. Received type number (5)" | configSecureContext (node:internal/tls/secure-context:302:11) | Object.createSecureContext (node:_tls_common:113:3)
+ctx ticketKeys string threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.ticketKeys\" property must be an instance of Buffer, TypedArray, or DataView. Received type string ('x')" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.ticketKeys\" property must be an instance of Buffer, TypedArray, or DataView. Received type string ('x')" | configSecureContext (node:internal/tls/secure-context:308:5) | Object.createSecureContext (node:_tls_common:113:3)
+ctx ticketKeys short threw TypeError | ERR_INVALID_ARG_VALUE | "The property 'options.ticketKeys' must be exactly 48 bytes. Received 10" | "TypeError [ERR_INVALID_ARG_VALUE]: The property 'options.ticketKeys' must be exactly 48 bytes. Received 10" | configSecureContext (node:internal/tls/secure-context:310:13) | Object.createSecureContext (node:_tls_common:113:3)
+ctx ticketKeys ok [ true, [ 'context' ] ]
+ctx sessionTimeout negative threw RangeError | ERR_OUT_OF_RANGE | "The value of \"options.sessionTimeout\" is out of range. It must be >= 0 && <= 2147483647. Received -1" | "RangeError [ERR_OUT_OF_RANGE]: The value of \"options.sessionTimeout\" is out of range. It must be >= 0 && <= 2147483647. Received -1" | configSecureContext (node:internal/tls/secure-context:319:5) | Object.createSecureContext (node:_tls_common:113:3)
+ctx sessionTimeout string threw TypeError | ERR_INVALID_ARG_TYPE | "The \"options.sessionTimeout\" property must be of type number. Received type string ('1')" | "TypeError [ERR_INVALID_ARG_TYPE]: The \"options.sessionTimeout\" property must be of type number. Received type string ('1')" | configSecureContext (node:internal/tls/secure-context:319:5) | Object.createSecureContext (node:_tls_common:113:3)
+ctx sessionTimeout ok [ true, [ 'context' ] ]
+translate null ok null
+translate undefined ok null
+translate plain ok { subject: { CN: 'a' } }
+translate infoAccess ok { infoAccess: [Object: null prototype] { 'OCSP - URI': [ 'http://o.example', 'http://p.example' ], 'CA Issuers - URI': [ 'http://i.example/A' ] } }
+translate issuer ok [ true, true, true, [Object: null prototype] { 'OCSP - URI': [ 'http://r' ] } ]
+translate infoAccess number threw TypeError |  | "info.replace is not a function" | "TypeError: info.replace is not a function" | Object.translatePeerCertificate (node:_tls_common:133:10)
+translate bad json threw SyntaxError |  | "Unterminated string in JSON at position 4 (line 1 column 5)" | "SyntaxError: Unterminated string in JSON at position 4 (line 1 column 5)" | parse (<anonymous>) | node:_tls_common:141:28 | String.replace (<anonymous>) | Object.translatePeerCertificate (node:_tls_common:133:10)
+translate no colon ok { infoAccess: [Object: null prototype] { k: [ 'v' ], '': [ '' ] } }
+translate own replace ok [
+  [ '/([^\\n:]*):([^\\n]*)(?:\\n|$)/g', '', 3, false, undefined ],
+  { infoAccess: [Object: null prototype] { k: [ 'A' ] } }
+]
+slots two types ok [ 'CN=self.example', null ]
+slots other type key ok 'CN=self.example'
+slots key then other cert ok 'C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root'
+slots mismatch threw Error | ERR_OSSL_X509_KEY_VALUES_MISMATCH | "error:05800074:x509 certificate routines::key values mismatch" | "Error: error:05800074:x509 certificate routines::key values mismatch" | 
+slots unset ok [ null, null ]
+issuer from ca ok [ 'C=US,O=Warp,CN=localhost', 'C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root' ]
+issuer from chain ok [ 'C=US,O=Warp,CN=localhost', 'C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root' ]
+issuer roots ok [ 'C=US,O=Warp,CN=localhost', null ]
+issuer self ok [ 'CN=self.example', 'CN=self.example' ]
+issuer chain order ok [ 'C=US,O=Warp,CN=localhost', 'C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root' ]
+issuer ca bad first ok [ 'C=US,O=Warp,CN=localhost', null ]
+issuer ca after key ok [ 'C=US,O=Warp,CN=localhost', 'C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root' ]
+issuer trusted ca ok [ 'C=US,O=Warp,CN=localhost', 'C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root' ]
+trusted cert ok [ 'C=US,O=Warp,CN=localhost', 'C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root' ]
+trusted chain skipped ok [ 'C=US,O=Warp,CN=localhost', null ]
+store swap ok [ 'C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root', null ]
+cert bad chain ok [ 'Error | ERR_OSSL_ASN1_FIELD_MISSING | "error:06800079:asn1 encoding routines::field missing" | "Error: error:06800079:asn1 encoding routines::field missing" | node:internal/tls/secure-context:70:13 | Array.forEach (<anonymous>) | setCerts (node:internal/tls/secure-context:68:3) | configSecureContext (node:internal/tls/secure-context:191:5) | Object.createSecureContext (node:_tls_common:113:3)', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0488000D:PEM routines::ASN1 lib' ] ]
+cert bad first ok [ 'Error | ERR_OSSL_ASN1_WRONG_TAG | "error:068000A8:asn1 encoding routines::wrong tag" | "Error: error:068000A8:asn1 encoding routines::wrong tag" | node:internal/tls/secure-context:70:13 | Array.forEach (<anonymous>) | setCerts (node:internal/tls/secure-context:68:3) | configSecureContext (node:internal/tls/secure-context:191:5) | Object.createSecureContext (node:_tls_common:113:3)', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0488000D:PEM routines::ASN1 lib', 'error:0688010A:asn1 encoding routines::nested asn1 error' ] ]
+crl cert pem threw Error | ERR_CRYPTO_OPERATION_FAILED | "Failed to parse CRL" | "Error: Failed to parse CRL" | configSecureContext (node:internal/tls/secure-context:269:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx default ok [ 'C=US,O=Warp,CN=localhost', 'C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root' ]
+pfx default wrong threw Error |  | "mac verify failure" | "Error: mac verify failure" | configSecureContext (node:internal/tls/secure-context:290:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx default none threw Error |  | "mac verify failure" | "Error: mac verify failure" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx default empty threw Error |  | "mac verify failure" | "Error: mac verify failure" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx 3des ok [ 'C=US,O=Warp,CN=localhost', 'C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root' ]
+pfx 3des wrong threw Error |  | "mac verify failure" | "Error: mac verify failure" | configSecureContext (node:internal/tls/secure-context:290:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx 2des ok [ 'C=US,O=Warp,CN=localhost', 'C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root' ]
+pfx empty none ok [ 'C=US,O=Warp,CN=localhost', null ]
+pfx empty given threw Error |  | "mac verify failure" | "Error: mac verify failure" | configSecureContext (node:internal/tls/secure-context:290:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx plain none ok [ 'C=US,O=Warp,CN=localhost', null ]
+pfx plain given threw Error |  | "mac absent" | "Error: mac absent" | configSecureContext (node:internal/tls/secure-context:290:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx cert only threw Error | ERR_CRYPTO_OPERATION_FAILED | "Unable to load private key from PFX data" | "Error: Unable to load private key from PFX data" | configSecureContext (node:internal/tls/secure-context:290:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx utf8 pass ok [ 'C=US,O=Warp,CN=localhost', 'C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root' ]
+pfx utf8 pass latin1 threw Error |  | "bad decrypt" | "Error: bad decrypt" | configSecureContext (node:internal/tls/secure-context:290:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx self ok [ 'CN=self.example', null ]
+pfx array ok [ 'C=US,O=Warp,CN=localhost', 'C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root' ]
+pfx array outer pass ok [ 'C=US,O=Warp,CN=localhost', 'C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root' ]
+pfx array two ok [ 'CN=self.example', null ]
+pfx and cert ok [ 'C=US,O=Warp,CN=localhost', 'C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root' ]
+pfx string threw Error |  | "header too long" | "Error: header too long" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx nomac-pass.pfx none threw Error |  | "bad decrypt" | "Error: bad decrypt" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx nomac-pass.pfx sesame threw Error |  | "mac absent" | "Error: mac absent" | configSecureContext (node:internal/tls/secure-context:290:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx nomac-pass.pfx x threw Error |  | "mac absent" | "Error: mac absent" | configSecureContext (node:internal/tls/secure-context:290:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx legacy.pfx none threw Error |  | "mac verify failure" | "Error: mac verify failure" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx legacy.pfx sesame threw Error | ERR_CRYPTO_UNSUPPORTED_OPERATION | "Unsupported PKCS12 PFX data" | "Error: Unsupported PKCS12 PFX data" | configSecureContext (node:internal/tls/secure-context:290:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx legacy.pfx x threw Error |  | "mac verify failure" | "Error: mac verify failure" | configSecureContext (node:internal/tls/secure-context:290:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx md5mac.pfx none threw Error |  | "mac verify failure" | "Error: mac verify failure" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx md5mac.pfx sesame ok [ 'C=US,O=Warp,CN=localhost', null ]
+pfx md5mac.pfx x threw Error |  | "mac verify failure" | "Error: mac verify failure" | configSecureContext (node:internal/tls/secure-context:290:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx mixed.pfx none threw Error |  | "mac verify failure" | "Error: mac verify failure" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx mixed.pfx sesame ok [ 'C=US,O=Warp,CN=localhost', null ]
+pfx mixed.pfx x threw Error |  | "mac verify failure" | "Error: mac verify failure" | configSecureContext (node:internal/tls/secure-context:290:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx garbage  threw Error |  | "not enough data" | "Error: not enough data" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx garbage 30 threw Error |  | "header too long" | "Error: header too long" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx garbage 3003020103 threw Error |  | "field missing" | "Error: field missing" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx garbage 30800000 threw Error |  | "field missing" | "Error: field missing" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx garbage 300502 threw Error |  | "not enough data" | "Error: not enough data" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx garbage 040100 threw Error |  | "wrong tag" | "Error: wrong tag" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx garbage 3000 threw Error |  | "field missing" | "Error: field missing" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx garbage 3003020105 threw Error |  | "field missing" | "Error: field missing" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx garbage 3006020103300100 threw Error |  | "header too long" | "Error: header too long" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx garbage 3084ffffffff threw Error |  | "header too long" | "Error: header too long" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx garbage 308201 threw Error |  | "header too long" | "Error: header too long" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx garbage 3081050102030405 threw Error |  | "wrong tag" | "Error: wrong tag" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx garbage 020103 threw Error |  | "wrong tag" | "Error: wrong tag" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx truncated threw Error |  | "not enough data" | "Error: not enough data" | configSecureContext (node:internal/tls/secure-context:292:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx trailing ok [ 'C=US,O=Warp,CN=localhost', 'C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root' ]
+pfx mac flipped threw Error |  | "mac verify failure" | "Error: mac verify failure" | configSecureContext (node:internal/tls/secure-context:290:15) | Object.createSecureContext (node:_tls_common:113:3)
+pfx content flipped threw Error |  | "mac verify failure" | "Error: mac verify failure" | configSecureContext (node:internal/tls/secure-context:290:15) | Object.createSecureContext (node:_tls_common:113:3)
+pkcs12 no args threw TypeError | ERR_MISSING_ARGS | "PFX certificate argument is mandatory" | "TypeError: PFX certificate argument is mandatory" | 
+pkcs12 number threw Error | ERR_CRYPTO_OPERATION_FAILED | "Unable to load PFX certificate" | "Error: Unable to load PFX certificate" | 
+pkcs12 pass number threw TypeError | ERR_INVALID_ARG_TYPE | "Pass phrase must be a buffer" | "TypeError: Pass phrase must be a buffer" | 
+pkcs12 pass string threw TypeError | ERR_INVALID_ARG_TYPE | "Pass phrase must be a buffer" | "TypeError: Pass phrase must be a buffer" | 
+pkcs12 pass undefined threw TypeError | ERR_INVALID_ARG_TYPE | "Pass phrase must be a buffer" | "TypeError: Pass phrase must be a buffer" | 
+pkcs12 pass nul ok 'C=US,O=Warp,CN=localhost'
+pkcs12 pass empty ok null
+pkcs12 failed keeps none ok [ null, null ]
+key scrypt ok [ 'C=US,O=Warp,CN=localhost', null ]
+key scrypt wrong threw Error | ERR_OSSL_BAD_DECRYPT | "error:1C800064:Provider routines::bad decrypt" | "Error: error:1C800064:Provider routines::bad decrypt" | setKey (node:internal/tls/secure-context:93:11) | configSecureContext (node:internal/tls/secure-context:206:9) | Object.createSecureContext (node:_tls_common:113:3)
+key scrypt none threw Error | ERR_OSSL_BAD_DECRYPT | "error:1C800064:Provider routines::bad decrypt" | "Error: error:1C800064:Provider routines::bad decrypt" | setKey (node:internal/tls/secure-context:93:11) | configSecureContext (node:internal/tls/secure-context:206:9) | Object.createSecureContext (node:_tls_common:113:3)
+key pkcs12 pbe ok [ 'C=US,O=Warp,CN=localhost', null ]
+key pkcs12 pbe wrong threw Error | ERR_OSSL_BAD_DECRYPT | "error:1C800064:Provider routines::bad decrypt" | "Error: error:1C800064:Provider routines::bad decrypt" | setKey (node:internal/tls/secure-context:93:11) | configSecureContext (node:internal/tls/secure-context:206:9) | Object.createSecureContext (node:_tls_common:113:3)
+key sha512 prf ok [ 'C=US,O=Warp,CN=localhost', null ]
+key sha512 prf wrong threw Error | ERR_OSSL_BAD_DECRYPT | "error:1C800064:Provider routines::bad decrypt" | "Error: error:1C800064:Provider routines::bad decrypt" | setKey (node:internal/tls/secure-context:93:11) | configSecureContext (node:internal/tls/secure-context:206:9) | Object.createSecureContext (node:_tls_common:113:3)
+dh dh512.pem threw TypeError | ERR_INVALID_ARG_VALUE | "DH parameter is less than 1024 bits" | "TypeError: DH parameter is less than 1024 bits" | 
+dh dh1024.pem ok 'DH parameter is less than 2048 bits'
+dh dh1536x.pem ok 'DH parameter is less than 2048 bits'
+dh dh2048x.pem ok undefined
+dh true ok undefined
+dh false ok undefined
+dh string ok undefined
+dh empty ok undefined
+dh empty buffer ok undefined
+dh cert ok undefined
+dh 1024 then 512 ok 'DH parameter is less than 2048 bits'
+dh 512 then 1024 threw TypeError | ERR_INVALID_ARG_VALUE | "DH parameter is less than 1024 bits" | "TypeError: DH parameter is less than 1024 bits" | 
+dh x942 as pkcs3 ok undefined
+dh pkcs3 as x942 threw Error | ERR_CRYPTO_OPERATION_FAILED | "Error setting temp DH parameter" | "Error: Error setting temp DH parameter" | 
+dh length none ok 'DH parameter is less than 2048 bits'
+dh length 100 threw Error | ERR_CRYPTO_OPERATION_FAILED | "Error setting temp DH parameter" | "Error: Error setting temp DH parameter" | 
+dh length 159 threw Error | ERR_CRYPTO_OPERATION_FAILED | "Error setting temp DH parameter" | "Error: Error setting temp DH parameter" | 
+dh length 160 threw Error | ERR_CRYPTO_OPERATION_FAILED | "Error setting temp DH parameter" | "Error: Error setting temp DH parameter" | 
+dh length 200 ok 'DH parameter is less than 2048 bits'
+dh length zero ok 'DH parameter is less than 2048 bits'
+dh length empty ok 'DH parameter is less than 2048 bits'
+dh length two ok undefined
+dh length minus one ok 'DH parameter is less than 2048 bits'
+dh length minus two threw Error | ERR_CRYPTO_OPERATION_FAILED | "Error setting temp DH parameter" | "Error: Error setting temp DH parameter" | 
+dh length padded ok undefined
+dh length nine bytes ok undefined
+dh length int32 max ok 'DH parameter is less than 2048 bits'
+dh length int32 over ok undefined
+dh length octet ok undefined
+sigalgs "RSA+SHA256" ok [ true, [ 'context' ] ]
+sigalgs "rsa+sha256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA+sha256" ok [ true, [ 'context' ] ]
+sigalgs "SHA256+RSA" ok [ true, [ 'context' ] ]
+sigalgs "RSA-PSS+SHA256" ok [ true, [ 'context' ] ]
+sigalgs "PSS+SHA384" ok [ true, [ 'context' ] ]
+sigalgs "ECDSA+SHA256" ok [ true, [ 'context' ] ]
+sigalgs "ECDSA+SHA224" ok [ true, [ 'context' ] ]
+sigalgs "ECDSA+SHA1" ok [ true, [ 'context' ] ]
+sigalgs "DSA+SHA256" ok [ true, [ 'context' ] ]
+sigalgs "RSA+SHA1" ok [ true, [ 'context' ] ]
+sigalgs "RSA+SHA224" ok [ true, [ 'context' ] ]
+sigalgs "RSA+MD5" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA+SHA512-256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "ECDSA+SHA3-256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "ed25519" ok [ true, [ 'context' ] ]
+sigalgs "ed448" ok [ true, [ 'context' ] ]
+sigalgs "ED25519" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "rsa_pss_rsae_sha256" ok [ true, [ 'context' ] ]
+sigalgs "rsa_pss_pss_sha256" ok [ true, [ 'context' ] ]
+sigalgs "rsa_pkcs1_sha256" ok [ true, [ 'context' ] ]
+sigalgs "rsa_pkcs1_sha224" ok [ true, [ 'context' ] ]
+sigalgs "rsa_pkcs1_sha1" ok [ true, [ 'context' ] ]
+sigalgs "ecdsa_secp256r1_sha256" ok [ true, [ 'context' ] ]
+sigalgs "ecdsa_sha224" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "ecdsa_sha1" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "dsa_sha256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "ecdsa_brainpoolP256r1_sha256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "rsa_pkcs1_md5_sha1" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA+SHA256:RSA+SHA256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA+SHA256:rsa_pkcs1_sha256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA-PSS+SHA256:rsa_pss_rsae_sha256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA-PSS+SHA256:rsa_pss_pss_sha256" ok [ true, [ 'context' ] ]
+sigalgs " RSA+SHA256 : ed25519 " ok [ true, [ 'context' ] ]
+sigalgs "RSA+SHA256:" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs ":RSA+SHA256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA+" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "+SHA256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA+SHA256+X" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA+RSA" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "SHA256+SHA384" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA+sha-256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA+SHA256\t" ok [ true, [ 'context' ] ]
+sigalgs "RSA+SHA2-256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA+sha256WithRSAEncryption" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA+RSA-SHA256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA+id-sha256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "gostr34102012_256a" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA-PSS+SHA256                        x" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA+SHA256:RSA+SHA256:RSA+SHA256:RSA+SHA256:RSA+SHA256:RSA+ threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "ecdsa+sha256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "Ecdsa+SHA256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA+ SHA256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA +SHA256" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "RSA+SHA256\u0000junk" ok [ true, [ 'context' ] ]
+sigalgs "\u0000" threw Error |  | "error:00000000:lib(0)::reason(0)" | "Error: error:00000000:lib(0)::reason(0)" | configSecureContext (node:internal/tls/secure-context:219:13) | Object.createSecureContext (node:_tls_common:113:3)
+sigalgs "ed25519:ed448:ECDSA+SHA256:ECDSA+SHA384:ECDSA+SHA512:RSA-PS ok [ true, [ 'context' ] ]
+pem ok ok 'C=US,O=Warp,CN=localhost'
+pem blank before end ok [ 'Error |  | "SSL_CTX_use_certificate_chain" | "Error: SSL_CTX_use_certificate_chain" | ', [], undefined ]
+pem blank inside ok [ 'Error | ERR_OSSL_PEM_NOT_PROC_TYPE | "error:0480006B:PEM routines::not proc type" | "Error: error:0480006B:PEM routines::not proc type" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem two blanks ok [ 'Error | ERR_OSSL_PEM_BAD_END_LINE | "error:04800066:PEM routines::bad end line" | "Error: error:04800066:PEM routines::bad end line" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem header ok [ 'Error | ERR_OSSL_PEM_NOT_PROC_TYPE | "error:0480006B:PEM routines::not proc type" | "Error: error:0480006B:PEM routines::not proc type" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem header no blank ok [ 'Error |  | "SSL_CTX_use_certificate_chain" | "Error: SSL_CTX_use_certificate_chain" | ', [], undefined ]
+pem proc type 5 ok [ 'Error |  | "SSL_CTX_use_certificate_chain" | "Error: SSL_CTX_use_certificate_chain" | ', [], undefined ]
+pem not encrypted ok [ 'Error | ERR_OSSL_PEM_NOT_ENCRYPTED | "error:0480006A:PEM routines::not encrypted" | "Error: error:0480006A:PEM routines::not encrypted" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem encrypted junk ok [ 'Error | ERR_OSSL_PEM_SHORT_HEADER | "error:04800070:PEM routines::short header" | "Error: error:04800070:PEM routines::short header" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem encryptedx ok [ 'Error | ERR_OSSL_PEM_NOT_ENCRYPTED | "error:0480006A:PEM routines::not encrypted" | "Error: error:0480006A:PEM routines::not encrypted" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem no dek info ok [ 'Error | ERR_OSSL_PEM_NOT_DEK_INFO | "error:04800069:PEM routines::not dek info" | "Error: error:04800069:PEM routines::not dek info" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem unknown cipher ok [ 'Error | ERR_OSSL_PEM_UNSUPPORTED_ENCRYPTION | "error:04800072:PEM routines::unsupported encryption" | "Error: error:04800072:PEM routines::unsupported encryption" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem cipher no iv ok [ 'Error | ERR_OSSL_PEM_UNSUPPORTED_ENCRYPTION | "error:04800072:PEM routines::unsupported encryption" | "Error: error:04800072:PEM routines::unsupported encryption" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem cipher space iv ok [ 'Error | ERR_OSSL_PEM_MISSING_DEK_IV | "error:04800081:PEM routines::missing dek iv" | "Error: error:04800081:PEM routines::missing dek iv" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem bad iv ok [ 'Error | ERR_OSSL_PEM_BAD_IV_CHARS | "error:04800067:PEM routines::bad iv chars" | "Error: error:04800067:PEM routines::bad iv chars" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem short iv ok [ 'Error | ERR_OSSL_PEM_BAD_IV_CHARS | "error:04800067:PEM routines::bad iv chars" | "Error: error:04800067:PEM routines::bad iv chars" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem aes ok 'C=US,O=Warp,CN=localhost'
+pem aes lowercase ok 'C=US,O=Warp,CN=localhost'
+pem aes alias ok 'C=US,O=Warp,CN=localhost'
+pem aes wrong pass ok [ 'Error | ERR_OSSL_BAD_DECRYPT | "error:1C800064:Provider routines::bad decrypt" | "Error: error:1C800064:Provider routines::bad decrypt" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:04800065:PEM routines::bad decrypt' ] ]
+pem aes not encrypted data ok [ 'Error | ERR_OSSL_WRONG_FINAL_BLOCK_LENGTH | "error:1C80006B:Provider routines::wrong final block length" | "Error: error:1C80006B:Provider routines::wrong final block length" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:04800065:PEM routines::bad decrypt' ] ]
+pem des3 ok 'C=US,O=Warp,CN=localhost'
+pem des ede ok 'C=US,O=Warp,CN=localhost'
+pem des legacy ok [ 'Error | ERR_OSSL_EVP_UNSUPPORTED | "error:0308010C:digital envelope routines::unsupported" | "Error: error:0308010C:digital envelope routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:04800065:PEM routines::bad decrypt' ] ]
+pem bad base64 ok [ 'Error | ERR_OSSL_PEM_BAD_BASE64_DECODE | "error:04800064:PEM routines::bad base64 decode" | "Error: error:04800064:PEM routines::bad base64 decode" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem padding inside ok [ 'Error | ERR_OSSL_PEM_BAD_BASE64_DECODE | "error:04800064:PEM routines::bad base64 decode" | "Error: error:04800064:PEM routines::bad base64 decode" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem dash inside ok [ 'Error | ERR_OSSL_PEM_BAD_BASE64_DECODE | "error:04800064:PEM routines::bad base64 decode" | "Error: error:04800064:PEM routines::bad base64 decode" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem crlf ok 'C=US,O=Warp,CN=localhost'
+pem trailing spaces ok 'C=US,O=Warp,CN=localhost'
+pem leading spaces ok 'C=US,O=Warp,CN=localhost'
+pem bom ok 'C=US,O=Warp,CN=localhost'
+pem bom second line ok [ 'Error | ERR_OSSL_PEM_NO_START_LINE | "error:0480006C:PEM routines::no start line" | "Error: error:0480006C:PEM routines::no start line" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem high byte ok 'C=US,O=Warp,CN=localhost'
+pem nul ok [ 'Error | ERR_OSSL_PEM_BAD_BASE64_DECODE | "error:04800064:PEM routines::bad base64 decode" | "Error: error:04800064:PEM routines::bad base64 decode" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem end mismatch ok [ 'Error | ERR_OSSL_PEM_BAD_END_LINE | "error:04800066:PEM routines::bad end line" | "Error: error:04800066:PEM routines::bad end line" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem no end ok [ 'Error | ERR_OSSL_PEM_BAD_END_LINE | "error:04800066:PEM routines::bad end line" | "Error: error:04800066:PEM routines::bad end line" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem end trailing ok [ 'Error | ERR_OSSL_PEM_BAD_END_LINE | "error:04800066:PEM routines::bad end line" | "Error: error:04800066:PEM routines::bad end line" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem begin no tail ok [ 'Error | ERR_OSSL_PEM_NO_START_LINE | "error:0480006C:PEM routines::no start line" | "Error: error:0480006C:PEM routines::no start line" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem begin trailing ok [ 'Error | ERR_OSSL_PEM_NO_START_LINE | "error:0480006C:PEM routines::no start line" | "Error: error:0480006C:PEM routines::no start line" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem garbage before ok 'C=US,O=Warp,CN=localhost'
+pem one line ok 'C=US,O=Warp,CN=localhost'
+pem ragged lines ok 'C=US,O=Warp,CN=localhost'
+pem long line after blank ok [ 'Error |  | "SSL_CTX_use_certificate_chain" | "Error: SSL_CTX_use_certificate_chain" | ', [], undefined ]
+pem short line after blank ok [ 'Error | ERR_OSSL_PEM_BAD_END_LINE | "error:04800066:PEM routines::bad end line" | "Error: error:04800066:PEM routines::bad end line" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem x509 certificate ok 'C=US,O=Warp,CN=localhost'
+pem trusted empty aux ok 'C=US,O=Warp,CN=localhost'
+pem trusted aux ok 'C=US,O=Warp,CN=localhost'
+pem trusted bad aux ok [ 'Error | ERR_OSSL_ASN1_WRONG_TAG | "error:068000A8:asn1 encoding routines::wrong tag" | "Error: error:068000A8:asn1 encoding routines::wrong tag" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0488000D:PEM routines::ASN1 lib', 'error:0688010A:asn1 encoding routines::nested asn1 error' ] ]
+pem trusted bad aux oid ok [ 'Error | ERR_OSSL_ASN1_INVALID_OBJECT_ENCODING | "error:068000D8:asn1 encoding routines::invalid object encoding" | "Error: error:068000D8:asn1 encoding routines::invalid object encoding" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0488000D:PEM routines::ASN1 lib', 'error:0688010A:asn1 encoding routines::nested asn1 error' ] ]
+pem trusted aux too long ok [ 'Error | ERR_OSSL_ASN1_TOO_LONG | "error:0680009B:asn1 encoding routines::too long" | "Error: error:0680009B:asn1 encoding routines::too long" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0488000D:PEM routines::ASN1 lib', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:06800066:asn1 encoding routines::bad object header' ] ]
+pem key block first ok 'C=US,O=Warp,CN=localhost'
+pem bad block first ok [ 'Error | ERR_OSSL_PEM_BAD_BASE64_DECODE | "error:04800064:PEM routines::bad base64 decode" | "Error: error:04800064:PEM routines::bad base64 decode" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem empty block first ok [ 'Error |  | "SSL_CTX_use_certificate_chain" | "Error: SSL_CTX_use_certificate_chain" | ', [], undefined ]
+pem truncated der ok [ 'Error | ERR_OSSL_ASN1_TOO_LONG | "error:0680009B:asn1 encoding routines::too long" | "Error: error:0680009B:asn1 encoding routines::too long" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0488000D:PEM routines::ASN1 lib', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:06800066:asn1 encoding routines::bad object header' ] ]
+pem huge length ok [ 'Error | ERR_OSSL_ASN1_TOO_LONG | "error:0680009B:asn1 encoding routines::too long" | "Error: error:0680009B:asn1 encoding routines::too long" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0488000D:PEM routines::ASN1 lib', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:06800066:asn1 encoding routines::bad object header' ] ]
+pem long form length ok [ 'Error | ERR_OSSL_ASN1_HEADER_TOO_LONG | "error:0680007B:asn1 encoding routines::header too long" | "Error: error:0680007B:asn1 encoding routines::header too long" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0488000D:PEM routines::ASN1 lib', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:06800066:asn1 encoding routines::bad object header' ] ]
+pem wrong inner tag ok [ 'Error | ERR_OSSL_ASN1_WRONG_TAG | "error:068000A8:asn1 encoding routines::wrong tag" | "Error: error:068000A8:asn1 encoding routines::wrong tag" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0488000D:PEM routines::ASN1 lib', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error' ] ]
+pem extra bad ok [ 'Error | ERR_OSSL_PEM_BAD_BASE64_DECODE | "error:04800064:PEM routines::bad base64 decode" | "Error: error:04800064:PEM routines::bad base64 decode" | ', [ 'library', 'reason', 'code' ], undefined ]
+pem extra blank ok [ 'Error |  | "SSL_CTX_use_certificate_chain" | "Error: SSL_CTX_use_certificate_chain" | ', [], undefined ]
+pem extra trusted ok 'C=US,O=Warp,CN=localhost'
+pem extra garbage after ok 'C=US,O=Warp,CN=localhost'
+pem extra truncated ok [ 'Error | ERR_OSSL_ASN1_TOO_LONG | "error:0680009B:asn1 encoding routines::too long" | "Error: error:0680009B:asn1 encoding routines::too long" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0488000D:PEM routines::ASN1 lib', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:06800066:asn1 encoding routines::bad object header' ] ]
+pem ca bad block first ok [ 'C=US,O=Warp,CN=localhost', null ]
+pem ca then blank ok [ 'C=US,O=Warp,CN=localhost', 'C=US,ST=Texas,O=Warp Test CA,CN=Warp Test Root' ]
+pem ca encrypted ok [ 'C=US,O=Warp,CN=localhost', null ]
+pem crl blank threw Error | ERR_CRYPTO_OPERATION_FAILED | "Failed to parse CRL" | "Error: Failed to parse CRL" | configSecureContext (node:internal/tls/secure-context:269:15) | Object.createSecureContext (node:_tls_common:113:3)
+dh blank before end ok undefined
+dh header ok undefined
+pem key blank before end ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key garbage first ok 'ok'
+key bad base64 first ok 'ok'
+key blank first ok 'ok'
+key short header ok 'ok'
+key long header ok [ 'Error | ERR_OSSL_PEM_NOT_PROC_TYPE | "error:0480006B:PEM routines::not proc type" | "Error: error:0480006B:PEM routines::not proc type" | ', [ 'library', 'reason', 'code' ], undefined ]
+key cert first ok 'ok'
+key crlf ok 'ok'
+key no end ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key dh params first ok 'ok'
+key other block first ok 'ok'
+key unknown cipher first ok [ 'Error | ERR_OSSL_PEM_UNSUPPORTED_ENCRYPTION | "error:04800072:PEM routines::unsupported encryption" | "Error: error:04800072:PEM routines::unsupported encryption" | ', [ 'library', 'reason', 'code' ], undefined ]
+key public key ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key der ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key empty ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key traditional ok 'ok'
+key traditional none ok [ 'Error | ERR_OSSL_BAD_DECRYPT | "error:1C800064:Provider routines::bad decrypt" | "Error: error:1C800064:Provider routines::bad decrypt" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:04800065:PEM routines::bad decrypt' ] ]
+key traditional wrong ok [ 'Error | ERR_OSSL_BAD_DECRYPT | "error:1C800064:Provider routines::bad decrypt" | "Error: error:1C800064:Provider routines::bad decrypt" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:04800065:PEM routines::bad decrypt' ] ]
+key traditional long passphrase ok [ 'Error | ERR_OSSL_CRYPTO_INTERRUPTED_OR_CANCELLED | "error:07880109:common libcrypto routines::interrupted or cancelled" | "Error: error:07880109:common libcrypto routines::interrupted or cancelled" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:04800068:PEM routines::bad password read', 'error:07880109:common libcrypto routines::interrupted or cancelled' ] ]
+key epki ok 'ok'
+key epki none ok [ 'Error | ERR_OSSL_BAD_DECRYPT | "error:1C800064:Provider routines::bad decrypt" | "Error: error:1C800064:Provider routines::bad decrypt" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:11800074:PKCS12 routines::pkcs12 cipherfinal error', 'error:1C800064:Provider routines::bad decrypt', 'error:11800074:PKCS12 routines::pkcs12 cipherfinal error' ] ]
+key epki 1024 passphrase ok [ 'Error | ERR_OSSL_BAD_DECRYPT | "error:1C800064:Provider routines::bad decrypt" | "Error: error:1C800064:Provider routines::bad decrypt" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:11800074:PKCS12 routines::pkcs12 cipherfinal error', 'error:1C800064:Provider routines::bad decrypt', 'error:11800074:PKCS12 routines::pkcs12 cipherfinal error' ] ]
+key epki long passphrase ok [ 'Error | ERR_OSSL_CRYPTO_INTERRUPTED_OR_CANCELLED | "error:07880109:common libcrypto routines::interrupted or cancelled" | "Error: error:07880109:common libcrypto routines::interrupted or cancelled" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:04800068:PEM routines::bad password read', 'error:07880109:common libcrypto routines::interrupted or cancelled', 'error:1C80009F:Provider routines::unable to get passphrase', 'error:07880109:common libcrypto routines::interrupted or cancelled' ] ]
+key epki in ec name ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag' ] ]
+key epki in plain name ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag' ] ]
+key unknown pbe ok [ 'Error | ERR_OSSL_EVP_UNKNOWN_PBE_ALGORITHM | "error:03000079:digital envelope routines::unknown pbe algorithm" | "Error: error:03000079:digital envelope routines::unknown pbe algorithm" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:03000079:digital envelope routines::unknown pbe algorithm' ] ]
+key pbe md5 des ok [ 'Error | ERR_OSSL_ASN1_WRONG_TAG | "error:068000A8:asn1 encoding routines::wrong tag" | "Error: error:068000A8:asn1 encoding routines::wrong tag" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:03000072:digital envelope routines::decode error', 'error:0680006E:asn1 encoding routines::decode error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag', 'error:03000072:digital envelope routines::decode error', 'error:0680006E:asn1 encoding routines::decode error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error' ] ]
+key unknown kdf ok [ 'Error | ERR_OSSL_EVP_UNSUPPORTED_KEY_DERIVATION_FUNCTION | "error:0300007C:digital envelope routines::unsupported key derivation function" | "Error: error:0300007C:digital envelope routines::unsupported key derivation function" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0300007C:digital envelope routines::unsupported key derivation function' ] ]
+key junk ec ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag' ] ]
+key junk ec version ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag', 'error:08080010:elliptic curve routines::EC lib' ] ]
+key junk rsa ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:06800079:asn1 encoding routines::field missing', 'error:06800079:asn1 encoding routines::field missing' ] ]
+key junk dsa ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:06800079:asn1 encoding routines::field missing', 'error:0508000A:dsa routines::DSA lib', 'error:06800079:asn1 encoding routines::field missing' ] ]
+key junk pkcs8 ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:06800079:asn1 encoding routines::field missing' ] ]
+key junk epki ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag' ] ]
+key junk then junk ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag' ] ]
+key unknown algorithm ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:03000076:digital envelope routines::unsupported private key algorithm', 'error:0300009C:digital envelope routines::unsupported algorithm' ] ]
+key pkcs8 off curve ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0800008E:elliptic curve routines::decode error', 'error:08080010:elliptic curve routines::EC lib', 'error:0800006B:elliptic curve routines::point is not on curve' ] ]
+key pkcs8 other curve ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:08000081:elliptic curve routines::unknown group' ] ]
+key sec1 other curve ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag', 'error:08080010:elliptic curve routines::EC lib', 'error:08000077:elliptic curve routines::ec group new by name failure', 'error:08000081:elliptic curve routines::unknown group' ] ]
+key sec1 off curve ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag', 'error:08080010:elliptic curve routines::EC lib', 'error:0800006B:elliptic curve routines::point is not on curve' ] ]
+key sec1 compressed ok 'ok'
+key sec1 no public key ok 'ok'
+key sec1 no parameters ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag', 'error:08080010:elliptic curve routines::EC lib' ] ]
+key sec1 zero ok 'ok'
+key sec1 short ok 'ok'
+key ec pkcs8 as PRIVATE KEY ok 'ok'
+key ec sec1 as PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag' ] ]
+key rsa pkcs8 as PRIVATE KEY ok 'ok'
+key rsa pkcs1 as PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag' ] ]
+key ed pkcs8 as PRIVATE KEY ok 'ok'
+key ec pkcs8 as RSA PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key ec sec1 as RSA PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag' ] ]
+key rsa pkcs8 as RSA PRIVATE KEY ok 'ok'
+key rsa pkcs1 as RSA PRIVATE KEY ok 'ok'
+key ed pkcs8 as RSA PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key ec pkcs8 as EC PRIVATE KEY ok 'ok'
+key ec sec1 as EC PRIVATE KEY ok 'ok'
+key rsa pkcs8 as EC PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key rsa pkcs1 as EC PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag' ] ]
+key ed pkcs8 as EC PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key ec pkcs8 as DSA PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key ec sec1 as DSA PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag', 'error:0508000A:dsa routines::DSA lib', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag' ] ]
+key rsa pkcs8 as DSA PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key rsa pkcs1 as DSA PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag', 'error:0508000A:dsa routines::DSA lib', 'error:06800094:asn1 encoding routines::sequence length mismatch' ] ]
+key ed pkcs8 as DSA PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key ec pkcs8 as ANY PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key ec sec1 as ANY PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key rsa pkcs8 as ANY PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key rsa pkcs1 as ANY PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key ed pkcs8 as ANY PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key ec pkcs8 as ENCRYPTED PRIVATE KEY ok 'ok'
+key ec sec1 as ENCRYPTED PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag' ] ]
+key rsa pkcs8 as ENCRYPTED PRIVATE KEY ok 'ok'
+key rsa pkcs1 as ENCRYPTED PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag' ] ]
+key ed pkcs8 as ENCRYPTED PRIVATE KEY ok 'ok'
+key ec pkcs8 as ec PRIVATE KEY ok 'ok'
+key ec sec1 as ec PRIVATE KEY ok 'ok'
+key rsa pkcs8 as ec PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key rsa pkcs1 as ec PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag' ] ]
+key ed pkcs8 as ec PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key ec pkcs8 as Rsa PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+key ec sec1 as Rsa PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'opensslErrorStack', 'library', 'reason', 'code' ], [ 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:0688010A:asn1 encoding routines::nested asn1 error', 'error:068000A8:asn1 encoding routines::wrong tag' ] ]
+key rsa pkcs8 as Rsa PRIVATE KEY ok 'ok'
+key rsa pkcs1 as Rsa PRIVATE KEY ok 'ok'
+key ed pkcs8 as Rsa PRIVATE KEY ok [ 'Error | ERR_OSSL_UNSUPPORTED | "error:1E08010C:DECODER routines::unsupported" | "Error: error:1E08010C:DECODER routines::unsupported" | ', [ 'library', 'reason', 'code' ], undefined ]
+warnings 

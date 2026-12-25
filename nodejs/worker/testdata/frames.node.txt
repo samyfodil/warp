@@ -1,0 +1,35 @@
+exports isInternalThread isMainThread MessagePort MessageChannel markAsUncloneable markAsUntransferable isMarkedAsUntransferable moveMessagePortToContext receiveMessageOnPort resourceLimits postMessageToThread threadId SHARE_ENV Worker parentPort workerData BroadcastChannel setEnvironmentData getEnvironmentData
+Worker length:number:c name:string:c prototype:object:
+Worker.prototype constructor:Worker/1:wc postMessage:postMessage/0:wc terminate:terminate/1:wc ref:ref/0:wc unref:unref/0:wc threadId:get threadId/0:c stdin:get stdin/0:c stdout:get stdout/0:c stderr:get stderr/0:c resourceLimits:get resourceLimits/0:c getHeapSnapshot:getHeapSnapshot/1:wc Symbol(kOnExit):[kOnExit]/3:wc Symbol(kOnCouldNotSerializeErr):[kOnCouldNotSerializeErr]/0:wc Symbol(kOnErrorMessage):[kOnErrorMessage]/1:wc Symbol(kOnMessage):[kOnMessage]/1:wc Symbol(kDispose):[kDispose]/0:wc
+chain true symbol Symbol(nodejs.worker_threads.SHARE_ENV)
+chdir  1
+chdir missing Error ENOENT ENOENT: no such file or directory, chdir '<cwd>' -> '/nonexistent-dir-for-frames' | at process.chdir (node:internal/worker:111:5)
+bare path TypeError ERR_WORKER_PATH The worker script or module filename must be an absolute path or a relative path starting with './' or '../'. Received "x.js" | at new Worker (node:internal/worker:187:15)
+number TypeError ERR_INVALID_ARG_TYPE The "filename" argument must be of type string or an instance of URL. Received type number (1) | at new Worker (node:internal/worker:177:15)
+eval number TypeError ERR_INVALID_ARG_VALUE The property 'options.eval' must be false when 'filename' is not a string. Received true | at new Worker (node:internal/worker:159:15)
+env TypeError ERR_INVALID_ARG_TYPE The "options.env" property must be of type object or one of undefined, null, or worker_threads.SHARE_ENV. Received type number (1) | at new Worker (node:internal/worker:201:13)
+name TypeError ERR_INVALID_ARG_TYPE The "options.name" property must be of type string. Received type number (1) | at new Worker (node:internal/worker:209:7)
+execArgv TypeError ERR_INVALID_ARG_TYPE The "options.execArgv" property must be an instance of Array. Received type string ('x') | at new Worker (node:internal/worker:145:7)
+argv TypeError ERR_INVALID_ARG_TYPE The "options.argv" property must be an instance of Array. Received type string ('x') | at new Worker (node:internal/worker:149:7)
+getter options Error undefined eval getter | at new Worker (node:internal/worker:157:24)
+env value Error undefined env value | at node:internal/worker:196:51 | at new Worker (node:internal/worker:194:7)
+limits Error undefined limit | at parseResourceLimits (node:internal/worker:502:18) | at new Worker (node:internal/worker:218:36)
+transferList Error undefined tl | at new Worker (node:internal/worker:263:7)
+environment data DataCloneError 25 () => {} could not be cloned. | at new Worker (node:internal/worker:271:17)
+pipe Error undefined pipe | at pipeWithoutWarning (node:internal/worker:482:8) | at new Worker (node:internal/worker:250:7)
+environment undefined
+channel true at new Worker (node:internal/worker:295:28)
+perf eventLoopUtilization:bound eventLoopUtilization/2:ewc bound eventLoopUtilization 2
+elu before online {"idle":0,"active":0,"utilization":0}
+stdio null ReadableWorkerStdio ReadableWorkerStdio
+worker event true at Object.onceWrapper (node:events:622:26) | at process.emit (node:events:507:28) | at node:internal/worker:293:36
+online at Object.onceWrapper (node:events:621:28) | at Worker.emit (node:events:507:28) | at [kOnMessage] (node:internal/worker:334:21) | at MessagePort.<anonymous> (node:internal/worker:233:57)
+message hi at Object.onceWrapper (node:events:622:26) | at Worker.emit (node:events:507:28) | at MessagePort.<anonymous> (node:internal/worker:268:53)
+error RangeError in worker at Object.onceWrapper (node:events:622:26) | at Worker.emit (node:events:507:28) | at [kOnErrorMessage] (node:internal/worker:327:10) | at [kOnMessage] (node:internal/worker:338:37) | at MessagePort.<anonymous> (node:internal/worker:233:57)
+exit 1 at Object.onceWrapper (node:events:622:26) | at Worker.emit (node:events:507:28) | at [kOnExit] (node:internal/worker:316:10) | at Worker.<computed>.onexit (node:internal/worker:230:20)
+after exit -1 {} undefined undefined undefined
+terminate after exit undefined
+snapshot ERR_WORKER_NOT_RUNNING Worker instance not running at node:internal/worker:456:45 | at Worker.getHeapSnapshot (node:internal/worker:455:12)
+channel true at new Worker (node:internal/worker:295:28)
+warning DEP0132 at Worker.terminate (node:internal/worker:390:15)
+terminate cb null 0 at Worker.<anonymous> (node:internal/worker:395:39) | at Object.onceWrapper (node:events:622:26) | at Worker.emit (node:events:519:35) | at [kOnExit] (node:internal/worker:316:10) | at Worker.<computed>.onexit (node:internal/worker:230:20)

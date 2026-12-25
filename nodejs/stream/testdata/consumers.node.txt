@@ -1,0 +1,34 @@
+arrayBuffer,blob,buffer,text,json true
+arrayBuffer 1 length,name true
+blob 1 length,name true
+buffer 1 length,name true
+text 1 length,name true
+json 1 length,name true
+text abé
+text split euro "€"
+text dangling "�"
+json {"a":[1,2]}
+json bad SyntaxError Expected property name or '}' in JSON at position 1 (line 1 column 2)
+blob Blob 5 "" abcde
+arrayBuffer ArrayBuffer 3 120,121,122
+buffer true xyz
+empty "" 0 0
+web text web!
+gen buffer g1g2
+sync iterable sy
+text 5 threw TypeError undefined stream is not async iterable
+blob null threw TypeError undefined Cannot read properties of null (reading 'Symbol(Symbol.asyncIterator)')
+json undefined threw TypeError undefined Cannot read properties of undefined (reading 'Symbol(Symbol.asyncIterator)')
+text number chunk threw TypeError ERR_INVALID_ARG_TYPE The "input" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.
+buffer object chunk [object Object]
+json number chunk threw TypeError ERR_INVALID_ARG_TYPE The "input" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.
+stream error boom true
+closed TypeError 1
+not closed at end 1
+ticks text 4
+ticks json 5
+ticks blob 4
+ticks arrayBuffer 9
+ticks buffer 10
+ticks text empty 2
+returns a promise true

@@ -39,9 +39,17 @@ type commons struct {
 
 	// pending is the read streambase hands onStreamRead's Go body (EmitToJS).
 	pending pendingRead
+	// f is node:internal/stream_base_commons's frames, which onStreamRead runs in; rd is the call
+	// readIn, its body, takes and returns through, so a read makes no closure.
+	f      *goutil.Frames
+	rd     readCall
+	readIn func() error
 
 	pub Commons
 }
+
+// readCall is an onStreamRead call's receiver and argument, and what it returns.
+type readCall struct{ handle, arg, ret js.Value }
 
 type pendingRead struct {
 	set   bool
@@ -127,7 +135,8 @@ func loadCommons(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	c := &commons{r: r, s: s, dbg: builtin.Debuglog(r, "stream")}
+	c := &commons{r: r, s: s, dbg: builtin.Debuglog(r, "stream"), f: goutil.NewFrames(r, "node:internal/stream_base_commons")}
+	c.readIn = c.onStreamReadIn
 	if err := c.init(); err != nil {
 		return err
 	}
@@ -638,9 +647,29 @@ func (c *commons) str(s string) js.Value {
 
 // onStreamReadJS is node's onStreamRead(arrayBuffer), this the handle: the read's size (or its
 // error, or the end) is streamBaseState's kReadBytesOrError, its bytes the arrayBuffer from
-// kArrayBufferOffset; streambase's own reads come with both in pending.
+// kArrayBufferOffset; streambase's own reads come with both in pending. It runs in node's frame,
+// moved to each of its calls that can run JavaScript, so a 'data' listener's stack shows it.
 func (c *commons) onStreamReadJS(call js.FunctionCall) (js.Value, error) {
-	r, handle := c.r, call.This
+	c.rd = readCall{handle: call.This, arg: call.Argument(0)}
+	if err := c.f.Method("onStreamRead", 172, 23, call.This, c.onStreamRead, c.readIn); err != nil {
+		return js.Value{}, err
+	}
+	ret := c.rd.ret
+	c.rd = readCall{}
+	return ret, nil
+}
+
+// onStreamReadIn is onStreamRead's body: it takes its call from rd before anything it calls can
+// read another stream, and leaves what it returns there.
+func (c *commons) onStreamReadIn() error {
+	ret, err := c.onStreamReadBody(c.rd.handle, c.rd.arg)
+	c.rd.ret = ret
+	return err
+}
+
+func (c *commons) onStreamReadBody(handle, arrayBuffer js.Value) (js.Value, error) {
+	const fn = "onStreamRead"
+	r := c.r
 	nread := int(c.s.getState(r, kReadBytesOrError))
 	var data []byte
 	direct := c.pending.set
@@ -655,16 +684,15 @@ func (c *commons) onStreamReadJS(call js.FunctionCall) (js.Value, error) {
 	if err := c.updateTimer(stream); err != nil {
 		return js.Value{}, err
 	}
-	destroyed := func() (bool, error) {
-		d, err := stream.GetProp(c.k.destroyed)
-		return d.ToBoolean(), err
-	}
 	// A read on a destroyed stream falls to the error path below, as in node.
 	gone := false
 	if nread > 0 {
-		if gone, err = destroyed(); err != nil {
+		c.f.At(fn, 174, 28)
+		d, err := stream.GetProp(c.k.destroyed)
+		if err != nil {
 			return js.Value{}, err
 		}
+		gone = d.ToBoolean()
 	}
 	if nread > 0 && !gone {
 		var ret js.Value
@@ -678,6 +706,7 @@ func (c *commons) onStreamReadJS(call js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
+			c.f.At(fn, 179, 34)
 			res, err := cb.Call(stream, r.Number(float64(nread)), userBuf)
 			if err != nil {
 				return js.Value{}, err
@@ -688,10 +717,12 @@ func (c *commons) onStreamReadJS(call js.FunctionCall) (js.Value, error) {
 				return js.Value{}, err
 			}
 			if !bufGen.IsNull() {
+				c.f.At(fn, 182, 23)
 				next, err := bufGen.Call(js.Value{})
 				if err != nil {
 					return js.Value{}, err
 				}
+				c.f.At(fn, 183, 13)
 				is, err := c.isUint8Array.Call(js.Value{}, next)
 				if err != nil {
 					return js.Value{}, err
@@ -709,11 +740,13 @@ func (c *commons) onStreamReadJS(call js.FunctionCall) (js.Value, error) {
 				buf, err = buffer.New(r, data)
 			} else {
 				offset := c.s.getState(r, kArrayBufferOffset)
-				buf, err = r.New(c.fastBuffer, call.Argument(0), r.Number(float64(offset)), r.Number(float64(nread)))
+				c.f.At(fn, 188, 19)
+				buf, err = r.New(c.fastBuffer, arrayBuffer, r.Number(float64(offset)), r.Number(float64(nread)))
 			}
 			if err != nil {
 				return js.Value{}, err
 			}
+			c.f.At(fn, 189, 23)
 			res, err := invoke(stream, c.k.push, buf)
 			if err != nil {
 				return js.Value{}, err
@@ -724,20 +757,24 @@ func (c *commons) onStreamReadJS(call js.FunctionCall) (js.Value, error) {
 			if err := handle.SetProp(c.k.reading, c.fls); err != nil {
 				return js.Value{}, err
 			}
-			gone, err := destroyed()
+			c.f.At(fn, 193, 19)
+			d, err := stream.GetProp(c.k.destroyed)
 			if err != nil {
 				return js.Value{}, err
 			}
-			if !gone {
+			if !d.ToBoolean() {
+				c.f.At(fn, 194, 28)
 				code, err := invoke(handle, c.k.readStop)
 				if err != nil {
 					return js.Value{}, err
 				}
 				if code.ToBoolean() {
+					c.f.At(fn, 196, 24)
 					e, err := c.errno(code, "read", js.Value{})
 					if err != nil {
 						return js.Value{}, err
 					}
+					c.f.At(fn, 196, 16)
 					if _, err := invoke(stream, c.k.destroy, e); err != nil {
 						return js.Value{}, err
 					}
@@ -750,10 +787,12 @@ func (c *commons) onStreamReadJS(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, nil
 	}
 	if nread != uvErr("EOF") {
+		c.f.At(fn, 216, 20)
 		e, err := c.errno(r.Number(float64(nread)), "read", js.Value{})
 		if err != nil {
 			return js.Value{}, err
 		}
+		c.f.At(fn, 216, 12)
 		_, err = invoke(stream, c.k.destroy, e)
 		return js.Value{}, err
 	}
@@ -771,18 +810,22 @@ func (c *commons) onStreamReadJS(call js.FunctionCall) (js.Value, error) {
 	}
 	if endEmitted.ToBoolean() {
 		if maybeDestroy.ToBoolean() {
+			c.f.At(fn, 223, 28)
 			_, err = maybeDestroy.Call(stream)
 		}
 		return js.Value{}, err
 	}
 	if maybeDestroy.ToBoolean() {
+		c.f.At(fn, 226, 14)
 		if _, err := invoke(stream, c.k.on, c.str("end"), maybeDestroy); err != nil {
 			return js.Value{}, err
 		}
 	}
+	c.f.At(fn, 231, 12)
 	if _, err := invoke(stream, c.k.push, c.null); err != nil {
 		return js.Value{}, err
 	}
+	c.f.At(fn, 232, 12)
 	_, err = invoke(stream, c.k.read, r.Number(0))
 	return js.Value{}, err
 }

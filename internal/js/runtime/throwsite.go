@@ -18,21 +18,30 @@ import (
 
 // A ThrowSite is a line of a script and a place on it.
 type ThrowSite struct {
-	Script string // "" for a script with no name: eval code, a Function's body, a JSON text
+	// Script is the script's sourceURL, else its name, as V8's message names it (GetNameOrSourceURL):
+	// "" for one with neither: eval code, a Function's body, a JSON text.
+	Script string
 	Line   int    // the line, numbered as a stack trace numbers it
 	Text   string // the line's text
 	Start  int    // the place in Text, in UTF-16 code units from its start
+	// SourceMappingURL is the script's sourceMappingURL magic comment, "" for none (V8's message
+	// GetScriptOrigin().SourceMapUrl()).
+	SourceMappingURL string
 }
 
-// throwSite is a throw that no catch has taken, at instruction ip of flat function fn, or at byte
-// offset off of the JSON text src (a string). seq orders them; 0 marks a free entry.
+// throwSite is a throw that no catch has taken, at instruction ip of flat function fn, in the frame
+// state flags (frameEvalResolve), or at byte offset off of the JSON text src (a string). seq orders
+// them; 0 marks a free entry. detail is the stack trace its message keeps (messagestack.go), when it
+// keeps one of the throw's own.
 type throwSite struct {
-	v   value.Value
-	fn  uint32
-	ip  int32
-	src value.Value
-	off int
-	seq uint64
+	v      value.Value
+	fn     uint32
+	ip     int32
+	flags  uint32
+	src    value.Value
+	off    int
+	seq    uint64
+	detail value.Value
 }
 
 // throwSiteRing is how many throws keep their sites: the throws going on at once -- one per finally
@@ -40,9 +49,11 @@ type throwSite struct {
 const throwSiteRing = 8
 
 // noteThrow records the site of te, raised at instruction ip of flat function fn, the first time a
-// catch sees it: a new site for a throw statement, else the site of the throw it goes on with.
+// catch sees it: a new site for a throw statement, else the site of the throw it goes on with. A
+// frame of a host's internal helper script (InternalScriptName) is no site, as V8 locates a throw in
+// a frame with a script: the frame below it takes the throw.
 func (vm *VM) noteThrow(te *ThrownError, fn uint32, ip int32) {
-	if te.sited {
+	if te.sited || int(fn) < len(vm.fnMid) && vm.modules[vm.fnRefMid(fn)].art.SourceName == InternalScriptName {
 		return
 	}
 	te.sited = true
@@ -55,7 +66,11 @@ func (vm *VM) noteThrow(te *ThrownError, fn uint32, ip int32) {
 // noteNewThrow records te as a throw of its own at instruction ip of flat function fn.
 func (vm *VM) noteNewThrow(te *ThrownError, fn uint32, ip int32) {
 	te.sited = true
-	vm.pushThrowSite(throwSite{v: te.Value, fn: fn, ip: ip, src: value.Undefined})
+	var flags uint32
+	if te.inResolve {
+		flags = frameEvalResolve
+	}
+	vm.pushThrowSite(throwSite{v: te.Value, fn: fn, ip: ip, flags: flags, src: value.Undefined, detail: vm.throwDetail(te.Value, fn, ip, flags)})
 }
 
 // noteTextThrow records v as thrown at byte offset off of the JSON text src.
@@ -111,6 +126,7 @@ func (vm *VM) markThrowSites() {
 		if s := &vm.throwSites[i]; s.seq != 0 {
 			vm.markReachable(s.v)
 			vm.markReachable(s.src)
+			vm.markReachable(s.detail)
 		}
 	}
 }
@@ -130,9 +146,12 @@ func (vm *VM) ThrowSite(v value.Value) (ThrowSite, bool) {
 		line, text, start := lineAt(vm.mem.ViewString(flat), s.off)
 		return ThrowSite{Line: line, Text: strings.Clone(text), Start: start}, true
 	}
+	if s.fn&hostFrameBit != 0 {
+		return vm.hostSite(s.fn)
+	}
 	var site ThrowSite
 	found := false
-	vm.emitInlined(traceFrame{fn: s.fn, ip: s.ip}, func(f traceFrame) bool {
+	vm.emitInlined(traceFrame{fn: s.fn, ip: s.ip, flags: s.flags}, func(f traceFrame) bool {
 		site, found = vm.frameSite(f)
 		return !found
 	})
@@ -172,8 +191,22 @@ func (vm *VM) ErrorSite(v value.Value) (ThrowSite, bool) {
 	return ThrowSite{}, false
 }
 
-// frameSite is the site of frame f, false for a frame with no script (a builtin's).
+// CurrentSite is where a message made now points when neither a throw nor the value's own frames
+// place it (V8's ComputeLocation): the innermost frame a trace shows, past a builtin's.
+func (vm *VM) CurrentSite() (ThrowSite, bool) {
+	f, ok := vm.topScriptFrame()
+	if !ok {
+		return ThrowSite{}, false
+	}
+	return vm.frameSite(f)
+}
+
+// frameSite is the site of frame f, false for a frame with no script (a builtin's), and for a host
+// frame whose script's source the host does not give.
 func (vm *VM) frameSite(f traceFrame) (ThrowSite, bool) {
+	if f.fn&hostFrameBit != 0 {
+		return vm.hostSite(f.fn)
+	}
 	m, _ := vm.frameProto(f)
 	if f.ip < 0 || m.art.Source == "" {
 		return ThrowSite{}, false
@@ -183,10 +216,12 @@ func (vm *VM) frameSite(f traceFrame) (ThrowSite, bool) {
 		return ThrowSite{}, false
 	}
 	line, text, start := m.lineText(int(pos) - 1)
-	s := ThrowSite{Script: m.resourceName(), Line: line, Text: text, Start: start}
-	switch s.Script {
-	case "<eval>", "<Function>", "<ShadowRealm>":
-		s.Script = ""
+	s := ThrowSite{Script: m.art.SourceURL, Line: line, Text: text, Start: start, SourceMappingURL: m.art.SourceMappingURL}
+	if s.Script == "" {
+		switch s.Script = m.resourceName(); s.Script {
+		case "<eval>", "<Function>", "<ShadowRealm>":
+			s.Script = ""
+		}
 	}
 	return s, true
 }

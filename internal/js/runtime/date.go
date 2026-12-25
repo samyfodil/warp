@@ -529,14 +529,17 @@ func (vm *VM) timeZoneString(tv float64) string {
 	return s
 }
 
-// localZoneName is the parenthesised name above. A zone CLDR has no name for still renders as its
-// localized-GMT form ("GMT-6") rather than a wrong name, which dtfZoneDisplayName already handles.
+// localZoneName is the parenthesised name above: V8's, the host zone's long standard or daylight
+// name in the default locale, as of now, by whether the instant is on daylight time.
 func (vm *VM) localZoneName(tv float64) string {
 	if !zoneKnown(tv) {
 		return ""
 	}
-	g := time.UnixMilli(int64(tv)).In(vm.localZone())
-	return vm.dtfZoneDisplayName(dtfLocaleData("en"), vm.systemTimeZoneId(), g, true, false, false)
+	loc := vm.localZone()
+	_, dst := icuZoneOffsets(time.UnixMilli(int64(tv)).In(loc))
+	locale := vm.defaultLocale()
+	f := icuTimeZoneFormat(locale, vm.localeDefaultNu([]string{locale}, intlAvailCalendar))
+	return f.localZoneName(vm.systemTimeZoneId(), dst != 0, time.Now().In(loc))
 }
 
 // ToDateString(tv) is DateString(t) + " " + TimeString(t) + TimeZoneString(tv) where t is
@@ -625,7 +628,7 @@ func dateToLocaleFn(method, required, defaults string, fallback func(*VM, float6
 		if err != nil {
 			return value.Undefined, err
 		}
-		if err := vm.createDateTimeFormat(obj.Ref(), arg(args, 0), arg(args, 1), required, defaults, ""); err != nil {
+		if err := vm.createDateTimeFormat(obj.Ref(), arg(args, 0), arg(args, 1), required, defaults, "", method); err != nil {
 			return value.Undefined, err
 		}
 		// A Date is an exact instant, so the formatter's time zone applies — dtfKindOthers is the
@@ -872,9 +875,9 @@ func (vm *VM) installDate() error {
 		"toString":           dateStringFn("toString", (*VM).dateToString),
 		"toDateString":       dateStringFn("toDateString", (*VM).dateToDateString),
 		"toTimeString":       dateStringFn("toTimeString", (*VM).dateToTimeString),
-		"toLocaleString":     dateToLocaleFn("toLocaleString", "any", "all", (*VM).dateToString),
-		"toLocaleDateString": dateToLocaleFn("toLocaleDateString", "date", "date", (*VM).dateToDateString),
-		"toLocaleTimeString": dateToLocaleFn("toLocaleTimeString", "time", "time", (*VM).dateToTimeString),
+		"toLocaleString":     dateToLocaleFn("Date.prototype.toLocaleString", "any", "all", (*VM).dateToString),
+		"toLocaleDateString": dateToLocaleFn("Date.prototype.toLocaleDateString", "date", "date", (*VM).dateToDateString),
+		"toLocaleTimeString": dateToLocaleFn("Date.prototype.toLocaleTimeString", "time", "time", (*VM).dateToTimeString),
 		"toUTCString":        datePrototypeToUTCStringFn,
 		"toISOString":        datePrototypeToISOStringFn,
 		"toJSON":             hostDateToJSON,

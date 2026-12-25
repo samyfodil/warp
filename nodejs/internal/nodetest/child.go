@@ -14,7 +14,6 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/node"
-	"github.com/samyfodil/warp/nodejs/process"
 )
 
 // childEnv names the tier, TMP directory and case a CheckChild child runs.
@@ -92,7 +91,7 @@ func RunChild(t *testing.T) {
 		t.Fatal(nativeErr)
 	}
 	t.Chdir(filepath.Dir(file))
-	loop, err := eventloop.NewEventLoop(eventloop.EnableConsole(false), eventloop.WithEngineOptions(append(append([]js.Option{js.WithHost(hostos.Real()), js.WithStackLimit(1 << 20), process.WithInvocation(process.Invocation{Argv0: "node"})}, node.EngineOptions()...), Tiers[i].Opts...)...))
+	loop, err := eventloop.NewEventLoop(eventloop.EnableConsole(false), eventloop.WithEngineOptions(append(append([]js.Option{js.WithHost(hostos.Real()), js.WithStackLimit(1 << 20), invocation()}, node.EngineOptions()...), Tiers[i].Opts...)...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,6 +121,9 @@ func RunChild(t *testing.T) {
 	if err != nil && !errors.As(err, &ee) {
 		os.Stderr.WriteString(err.Error() + "\n")
 		os.Exit(70)
+	}
+	if sig := loop.ExitSignal(); sig != 0 {
+		hostos.DieBySignal(sig)
 	}
 	os.Exit(loop.ExitCode())
 }

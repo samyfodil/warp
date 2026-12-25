@@ -188,6 +188,28 @@ func main() {
 	if len(likely) == 0 {
 		fatal("likelySubtags.json produced no entries")
 	}
+	// parentLocales: the locales whose fallback parent is not their truncation (en-GB → en-001,
+	// pt-MO → pt-PT, es-MX → es-419); "root" is spelled "und".
+	var parentDoc struct {
+		Supplemental struct {
+			ParentLocales struct {
+				ParentLocale map[string]string `json:"parentLocale"`
+			} `json:"parentLocales"`
+		} `json:"supplemental"`
+	}
+	if err := json.Unmarshal(fetch(repo+"cldr-core/supplemental/parentLocales.json"), &parentDoc); err != nil {
+		fatal("parse parentLocales.json: %v", err)
+	}
+	parents := map[string]string{}
+	for k, v := range parentDoc.Supplemental.ParentLocales.ParentLocale {
+		if v == "root" {
+			v = "und"
+		}
+		parents[k] = v
+	}
+	if len(parents) == 0 {
+		fatal("parentLocales.json produced no entries")
+	}
 	// scriptAlias: a deprecated script (title-case) → replacement (Qaai → Zinh).
 	scriptAlias := map[string]string{}
 	for k, v := range sup.Supplemental.Metadata.Alias.Script {
@@ -209,6 +231,7 @@ func main() {
 	emitList(&b, "cldrTerritoryAliasMulti", "deprecated region (upper) → its FULL replacement list, for the\n// regions whose replacement is multi-valued and must be resolved through likely subtags. Regions\n// absent here are single-valued; cldrTerritoryAlias alone answers those", territoryAliasMulti)
 	emitFlat(&b, "cldrScriptAlias", "deprecated script (title-case) → replacement script", scriptAlias)
 	emitFlat(&b, "cldrLikelySubtags", "CLDR Add Likely Subtags: a partial language id\n// (lang, lang-Script, lang-REGION or und-Script) → the full lang-Script-Region it most likely denotes", likely)
+	emitFlat(&b, "cldrParentLocales", "CLDR parentLocales: a locale → its fallback parent, where that is not its\n// truncation (en-GB → en-001); \"und\" is root", parents)
 	b.WriteString("// cldrTypeAliases[key][aliasValue] = canonicalValue for a Unicode -u- extension keyword.\n")
 	b.WriteString("var cldrTypeAliases = map[string]map[string]string{\n")
 	keys := make([]string, 0, len(out))

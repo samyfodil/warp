@@ -49,9 +49,6 @@ func urlBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := o.Set("urlComponents", components); err != nil {
-		return js.Value{}, err
-	}
 	// publish writes rec's components and returns its href.
 	publish := func(rec record) (js.Value, error) {
 		c := rec.c
@@ -130,12 +127,11 @@ func urlBinding(r *js.Runtime) (js.Value, error) {
 			return r.ToValue(domainTo(call.Argument(0).String(), true))
 		},
 	}
-	for name, f := range fns {
-		if err := goutil.SetScopedFunc(r, o, name, f); err != nil {
-			return js.Value{}, err
-		}
+	if err := goutil.SetScopedFuncs(r, o, fns, "domainToASCII", "domainToUnicode", "format", "getOrigin",
+		"parse", "pathToFileURL", "update", "canParse"); err != nil {
+		return js.Value{}, err
 	}
-	return o, nil
+	return o, o.Set("urlComponents", components)
 }
 
 // formatHref is node's binding format(href, hash, unicode, search, auth): href without the

@@ -9,13 +9,14 @@ import (
 // The attention word is the high u32 of the 8-byte word at HdrInterrupt; the low u32 is the interrupt
 // flag generated code polls. One load of the word answers whether anything wants the owner's
 // attention: an interrupt, a finished background compile, heap pressure, a young generation over its
-// threshold, a thread switch. A request is recorded in attnReq before the word is written, so a grow
-// that moves the backing republishes it (publishInterruptWord).
+// threshold, a thread switch, a callback the embedder queued. A request is recorded in attnReq before
+// the word is written, so a grow that moves the backing republishes it (publishInterruptWord).
 const (
 	AttnJITReady uint32 = 1 << iota // a compile worker published code
 	AttnGC                          // HeapPressure(), for a memory whose cells all come from Go's alloc (a cell prefix)
 	AttnYoung                       // a runtime's young generation reached the birth mark
 	AttnSwitch                      // another thread or a signal asks for the runtime's lock
+	AttnHost                        // the embedder queued a callback for the owner's next safe point
 )
 
 // AttnWord is the Attention() value for the attention bits b.

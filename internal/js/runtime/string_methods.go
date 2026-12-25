@@ -201,11 +201,11 @@ func (vm *VM) localeCompare(a, b string, locales, options value.Value) (value.Va
 		}
 		return value.Number(0), nil
 	}
-	col, err := vm.construct(vm.collatorCtor, []value.Value{locales, options}, vm.collatorCtor)
+	col, err := vm.newCollator(locales, options, "String.prototype.localeCompare")
 	if err != nil {
 		return value.Undefined, err
 	}
-	return value.Number(float64(vm.colCompareStrings(col.Ref(), a, b))), nil
+	return value.Number(float64(vm.colCompareStrings(col, a, b))), nil
 }
 
 // splitArray is CreateArrayFromList of sv's substrings at the unit extents pieces[2k], pieces[2k+1].

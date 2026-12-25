@@ -1,0 +1,2075 @@
+{
+ "node": "v23.11.1",
+ "cases": [
+  {
+   "name": "none",
+   "args": [
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "defaults": {
+    "--run": "",
+    "--experimental-sea-config": "",
+    "--env-file-if-exists": "",
+    "--report-uncaught-exception": false,
+    "--cpu-prof-name": "",
+    "--max-http-header-size": 16384,
+    "--redirect-warnings": "",
+    "--heap-prof": false,
+    "--test-coverage-include": [],
+    "--env-file": "",
+    "--experimental-network-inspection": false,
+    "--cpu-prof-dir": "",
+    "--report-on-signal": false,
+    "--heap-prof-interval": 524288,
+    "--cpu-prof-interval": 1000,
+    "--cpu-prof": false,
+    "--tls-max-v1.3": false,
+    "--test-udp-no-try-send": false,
+    "--experimental-addon-modules": false,
+    "--test-coverage-functions": 0,
+    "--heapsnapshot-signal": "",
+    "--trace-tls": false,
+    "--permission": false,
+    "--experimental-loader": [],
+    "--test-coverage-exclude": [],
+    "--trace-env": false,
+    "--experimental-detect-module": true,
+    "--allow-addons": false,
+    "--trace-promises": false,
+    "--test-skip-pattern": [],
+    "--test-concurrency": 0,
+    "--disable-sigusr1": false,
+    "--allow-wasi": false,
+    "--experimental-transform-types": false,
+    "--inspect-wait": false,
+    "--input-type": "",
+    "--enable-source-maps": false,
+    "--diagnostic-dir": "",
+    "--force-async-hooks-checks": true,
+    "--experimental-sqlite": true,
+    "--inspect-publish-uid": "stderr,http",
+    "--debug": false,
+    "--allow-fs-read": [],
+    "--build-snapshot": false,
+    "--inspect-brk": false,
+    "--experimental-require-module": true,
+    "--experimental-default-config-file": false,
+    "--check": false,
+    "--inspect": false,
+    "--inspect-port": {
+     "host": "127.0.0.1",
+     "port": 9229
+    },
+    "--throw-deprecation": false,
+    "--trace-deprecation": false,
+    "--eval": "",
+    "--heap-prof-dir": "",
+    "--trace-env-native-stack": false,
+    "--report-exclude-network": false,
+    "--print": false,
+    "--allow-worker": false,
+    "--secure-heap-min": 2,
+    "--abort-on-uncaught-exception": false,
+    "--disable-wasm-trap-handler": false,
+    "--snapshot-blob": "",
+    "--unhandled-rejections": "",
+    "--watch": false,
+    "--test-coverage-lines": 0,
+    "--experimental-strip-types": true,
+    "--test": false,
+    "--import": [],
+    "--localstorage-file": "",
+    "--trace-sigint": false,
+    "--openssl-shared-config": false,
+    "--conditions": [],
+    "--help": false,
+    "[has_eval_string]": false,
+    "--security-revert": [],
+    "--watch-path": [],
+    "--tls-cipher-list": "TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-AES256-GCM-SHA384:DHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-SHA256:DHE-RSA-AES128-SHA256:ECDHE-RSA-AES256-SHA384:DHE-RSA-AES256-SHA384:ECDHE-RSA-AES256-SHA256:DHE-RSA-AES256-SHA256:HIGH:!aNULL:!eNULL:!EXPORT:!DES:!RC4:!MD5:!PSK:!SRP:!CAMELLIA",
+    "--interactive": false,
+    "--disable-proto": "",
+    "--zero-fill-buffers": false,
+    "--require": [],
+    "--experimental-webstorage": false,
+    "--openssl-legacy-provider": false,
+    "--v8-pool-size": 4,
+    "--force-fips": false,
+    "--experimental-shadow-realm": false,
+    "--preserve-symlinks": false,
+    "--completion-bash": false,
+    "--test-reporter-destination": [],
+    "--trace-env-js-stack": false,
+    "--trace-event-file-pattern": "node_trace.${rotation}.log",
+    "--allow-child-process": false,
+    "--trace-event-categories": "",
+    "--v8-options": false,
+    "--build-snapshot-config": "",
+    "--addons": true,
+    "--experimental-test-coverage": false,
+    "--trace-exit": false,
+    "--tls-min-v1.3": false,
+    "--experimental-websocket": true,
+    "--enable-fips": false,
+    "--report-on-fatalerror": false,
+    "--node-snapshot": true,
+    "--icu-data-dir": "",
+    "--report-filename": "",
+    "--trace-require-module": "",
+    "--experimental-import-meta-resolve": false,
+    "--experimental-wasm-modules": false,
+    "--use-openssl-ca": false,
+    "--experimental-print-required-tla": false,
+    "--use-bundled-ca": false,
+    "--test-shard": "",
+    "[ssl_openssl_cert_store]": false,
+    "--experimental-global-navigator": true,
+    "--tls-min-v1.1": false,
+    "--use-system-ca": false,
+    "--warnings": true,
+    "--test-name-pattern": [],
+    "--verify-base-objects": false,
+    "--use-largepages": "off",
+    "--test-reporter": [],
+    "--experimental-eventsource": false,
+    "--secure-heap": 0,
+    "--experimental-test-module-mocks": false,
+    "--debug-arraybuffer-allocations": false,
+    "--report-compact": false,
+    "--trace-sync-io": false,
+    "--test-isolation": "process",
+    "--entry-url": false,
+    "--experimental-repl-await": true,
+    "--openssl-config": "",
+    "--trace-uncaught": false,
+    "--trace-warnings": false,
+    "[has_env_file_string]": false,
+    "--prof-process": false,
+    "--global-search-paths": true,
+    "--test-coverage-branches": 0,
+    "--test-update-snapshots": false,
+    "--test-timeout": 0,
+    "--experimental-async-context-frame": false,
+    "--report-dir": "",
+    "--network-family-autoselection-attempt-timeout": 250,
+    "--experimental-vm-modules": false,
+    "--heap-prof-name": "",
+    "--version": false,
+    "--frozen-intrinsics": false,
+    "--watch-preserve-output": false,
+    "--insecure-http-parser": false,
+    "--force-node-api-uncaught-exceptions-policy": false,
+    "--report-exclude-env": false,
+    "--expose-internals": true,
+    "--tls-keylog": "",
+    "--pending-deprecation": false,
+    "--tls-min-v1.2": false,
+    "--stack-trace-limit": 10,
+    "--extra-info-on-fatal-exception": true,
+    "--debug-brk": false,
+    "--tls-max-v1.2": false,
+    "--track-heap-objects": false,
+    "--experimental-config-file": "",
+    "--preserve-symlinks-main": false,
+    "--allow-fs-write": [],
+    "--disable-warning": [],
+    "--heapsnapshot-near-heap-limit": 0,
+    "--title": "",
+    "--force-context-aware": false,
+    "--tls-min-v1.0": false,
+    "--inspect-brk-node": false,
+    "--deprecation": true,
+    "--test-force-exit": false,
+    "--report-signal": "SIGUSR2",
+    "--network-family-autoselection": true,
+    "--dns-result-order": "",
+    "--test-only": false
+   },
+   "execArgv": [
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "bools",
+   "args": [
+    "--no-warnings",
+    "--trace-warnings",
+    "--no-deprecation",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--warnings": false,
+    "--trace-warnings": true,
+    "--deprecation": false
+   },
+   "execArgv": [
+    "--no-warnings",
+    "--trace-warnings",
+    "--no-deprecation",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "require import",
+   "args": [
+    "-r",
+    "./a.js",
+    "--require=./a.js",
+    "--import",
+    "./b.mjs",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--import": [
+     "./b.mjs"
+    ],
+    "--require": [
+     "./a.js",
+     "./a.js"
+    ]
+   },
+   "execArgv": [
+    "-r",
+    "./a.js",
+    "--require=./a.js",
+    "--import",
+    "./b.mjs",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "underscores",
+   "args": [
+    "--trace_warnings",
+    "--no_deprecation",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--trace-warnings": true,
+    "--deprecation": false
+   },
+   "execArgv": [
+    "--trace_warnings",
+    "--no_deprecation",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "conditions",
+   "args": [
+    "--conditions=dev",
+    "-C",
+    "prod",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--conditions": [
+     "dev",
+     "prod"
+    ]
+   },
+   "execArgv": [
+    "--conditions=dev",
+    "-C",
+    "prod",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "inspect port",
+   "args": [
+    "--inspect-port=0.0.0.0:9230",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--inspect-port": {
+     "host": "0.0.0.0",
+     "port": 9230
+    }
+   },
+   "execArgv": [
+    "--inspect-port=0.0.0.0:9230",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "inspect port host only",
+   "args": [
+    "--inspect-port=[::1]",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--inspect-port": {
+     "host": "::1",
+     "port": 9229
+    }
+   },
+   "execArgv": [
+    "--inspect-port=[::1]",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "debug port alias",
+   "args": [
+    "--debug-port=9333",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--inspect-port": {
+     "host": "127.0.0.1",
+     "port": 9333
+    }
+   },
+   "execArgv": [
+    "--debug-port=9333",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "inspect port low",
+   "args": [
+    "--inspect-port=80",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "node: must be 0 or in range 1024 to 65535.\n",
+   "stdout": ""
+  },
+  {
+   "name": "inspect port junk",
+   "args": [
+    "--inspect-port=a:b:c",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--inspect-port": {
+     "host": "a:b",
+     "port": 0
+    }
+   },
+   "execArgv": [
+    "--inspect-port=a:b:c",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "publish uid",
+   "args": [
+    "--inspect-publish-uid=stderr,http",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {},
+   "execArgv": [
+    "--inspect-publish-uid=stderr,http",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "publish uid bad",
+   "args": [
+    "--inspect-publish-uid=stderr,ftp",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "node: --inspect-publish-uid destination can be stderr or http\n",
+   "stdout": ""
+  },
+  {
+   "name": "unknown",
+   "args": [
+    "--unknown-flag",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "node: bad option: --unknown-flag\n",
+   "stdout": ""
+  },
+  {
+   "name": "unknown v8 style",
+   "args": [
+    "--no-such-v8-flag=3",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "node: bad option: --no-such-v8-flag=3\n",
+   "stdout": ""
+  },
+  {
+   "name": "missing value",
+   "args": [
+    "--title"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "node: --title requires an argument\n",
+   "stdout": ""
+  },
+  {
+   "name": "bad negation",
+   "args": [
+    "--no-title",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "node: --no-title is an invalid negation because it is not a boolean option\n",
+   "stdout": ""
+  },
+  {
+   "name": "negated bool",
+   "args": [
+    "--no-experimental-require-module",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--experimental-require-module": false
+   },
+   "execArgv": [
+    "--no-experimental-require-module",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "title",
+   "args": [
+    "--title=foo bar",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--title": "foo bar"
+   },
+   "execArgv": [
+    "--title=foo bar",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "per process",
+   "args": [
+    "--v8-pool-size=4",
+    "--zero-fill-buffers",
+    "--secure-heap=0",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--zero-fill-buffers": true
+   },
+   "execArgv": [
+    "--v8-pool-size=4",
+    "--zero-fill-buffers",
+    "--secure-heap=0",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "openssl ca both",
+   "args": [
+    "--use-openssl-ca",
+    "--use-bundled-ca",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "node: either --use-openssl-ca or --use-bundled-ca can be used, not both\n",
+   "stdout": ""
+  },
+  {
+   "name": "secure heap",
+   "args": [
+    "--secure-heap=3",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "node: --secure-heap must be a power of 2\n",
+   "stdout": ""
+  },
+  {
+   "name": "secure heap min",
+   "args": [
+    "--secure-heap=64",
+    "--secure-heap-min=3",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "node: --secure-heap-min must be a power of 2\n",
+   "stdout": ""
+  },
+  {
+   "name": "largepages",
+   "args": [
+    "--use-largepages=maybe",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "node: invalid value for --use-largepages\n",
+   "stdout": ""
+  },
+  {
+   "name": "input type",
+   "args": [
+    "--input-type=json",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "node: --input-type must be \"module\",\"commonjs\", \"module-typescript\" or \"commonjs-typescript\"\n",
+   "stdout": ""
+  },
+  {
+   "name": "security revert",
+   "args": [
+    "--security-revert=CVE-2009-0000",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 12,
+   "stderr": "node: Error: Attempt to revert an unknown CVE [CVE-2009-0000]\n",
+   "stdout": ""
+  },
+  {
+   "name": "disable proto bad",
+   "args": [
+    "--disable-proto=hide",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 12,
+   "stderr": "node: invalid mode passed to --disable-proto\n",
+   "stdout": ""
+  },
+  {
+   "name": "disable proto",
+   "args": [
+    "--disable-proto=delete",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--disable-proto": "delete"
+   },
+   "execArgv": [
+    "--disable-proto=delete",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "stack trace limit",
+   "args": [
+    "--stack-trace-limit=5",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--stack-trace-limit": 5
+   },
+   "execArgv": [
+    "--stack-trace-limit=5",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 5,
+   "gc": false
+  },
+  {
+   "name": "stack trace limit next arg",
+   "args": [
+    "--stack-trace-limit",
+    "7",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "Error: illegal value for flag --stack-trace-limit of type int\nTry --help for options\nnode: bad option: --stack-trace-limit\nnode: bad option: --harmony-import-attributes\n",
+   "stdout": ""
+  },
+  {
+   "name": "stack trace limit junk",
+   "args": [
+    "--stack-trace-limit=lots",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "Error: illegal value for flag --stack-trace-limit=lots of type int\nTry --help for options\nnode: bad option: --stack-trace-limit=lots\nnode: bad option: --harmony-import-attributes\n",
+   "stdout": ""
+  },
+  {
+   "name": "v8 bool value",
+   "args": [
+    "--expose-gc=maybe",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "Error: illegal value for flag --expose-gc=maybe of type bool\nTo set or unset a boolean flag, use --flag or --no-flag.\nTry --help for options\nnode: bad option: --expose-gc=maybe\nnode: bad option: --harmony-import-attributes\n",
+   "stdout": ""
+  },
+  {
+   "name": "expose gc",
+   "args": [
+    "--expose_gc",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {},
+   "execArgv": [
+    "--expose_gc",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": true
+  },
+  {
+   "name": "max old space",
+   "args": [
+    "--max-old-space-size=64",
+    "--max-semi-space-size",
+    "2",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "Error: illegal value for flag --max-semi-space-size of type size_t\nTry --help for options\nnode: bad option: --max-semi-space-size\nnode: bad option: --harmony-import-attributes\n",
+   "stdout": ""
+  },
+  {
+   "name": "abort on uncaught",
+   "args": [
+    "--abort-on-uncaught-exception",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--abort-on-uncaught-exception": true
+   },
+   "execArgv": [
+    "--abort-on-uncaught-exception",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "import attributes off",
+   "args": [
+    "--no-harmony-import-attributes",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {},
+   "execArgv": [
+    "--no-harmony-import-attributes",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "shadow realm",
+   "args": [
+    "--experimental-shadow-realm",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--experimental-shadow-realm": true
+   },
+   "execArgv": [
+    "--experimental-shadow-realm",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "transform types",
+   "args": [
+    "--experimental-transform-types",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--experimental-transform-types": true,
+    "--enable-source-maps": true
+   },
+   "execArgv": [
+    "--experimental-transform-types",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "check watch",
+   "args": [
+    "--check",
+    "--watch",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "node: either --watch or --check can be used, not both\n",
+   "stdout": ""
+  },
+  {
+   "name": "eval",
+   "args": [
+    "--expose-internals",
+    "-e",
+    "require('./probe.js')",
+    "y"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--eval": "require('./probe.js')",
+    "[has_eval_string]": true
+   },
+   "execArgv": [
+    "--expose-internals",
+    "-e",
+    "require('./probe.js')"
+   ],
+   "argv": [],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "print eval alias",
+   "args": [
+    "--expose-internals",
+    "-pe",
+    "require('./probe.js')"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--eval": "require('./probe.js')",
+    "--print": true,
+    "[has_eval_string]": true
+   },
+   "execArgv": [
+    "--expose-internals",
+    "-pe",
+    "require('./probe.js')"
+   ],
+   "argv": [],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "terminator",
+   "args": [
+    "--expose-internals",
+    "--",
+    "probe.js",
+    "--no-warnings"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {},
+   "execArgv": [
+    "--expose-internals"
+   ],
+   "argv": [
+    "--no-warnings"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "dash",
+   "args": [
+    "--no-warnings",
+    "-"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "stdout": ""
+  },
+  {
+   "name": "version",
+   "args": [
+    "--version"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "stdout": "v23.11.1\n"
+  },
+  {
+   "name": "NODE_OPTIONS",
+   "args": [
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {
+    "NODE_OPTIONS": "--require ./a.js --no-warnings  \"--conditions=a b\""
+   },
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--conditions": [
+     "a b"
+    ],
+    "--require": [
+     "./a.js"
+    ],
+    "--warnings": false
+   },
+   "execArgv": [
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "NODE_OPTIONS v8",
+   "args": [
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {
+    "NODE_OPTIONS": "--stack-trace-limit=3 --expose-gc"
+   },
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--stack-trace-limit": 3
+   },
+   "execArgv": [
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 3,
+   "gc": true
+  },
+  {
+   "name": "NODE_OPTIONS per process",
+   "args": [
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {
+    "NODE_OPTIONS": "--title=t --v8-pool-size=2"
+   },
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--v8-pool-size": 2,
+    "--title": "t"
+   },
+   "execArgv": [
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "NODE_OPTIONS eval",
+   "args": [
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {
+    "NODE_OPTIONS": "--eval 1"
+   },
+   "files": {},
+   "status": 9,
+   "stderr": "node: --eval is not allowed in NODE_OPTIONS\n",
+   "stdout": ""
+  },
+  {
+   "name": "NODE_OPTIONS terminator",
+   "args": [
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {
+    "NODE_OPTIONS": "--no-warnings -- x"
+   },
+   "files": {},
+   "status": 9,
+   "stderr": "node: -- is not allowed in NODE_OPTIONS\n",
+   "stdout": ""
+  },
+  {
+   "name": "NODE_OPTIONS escape",
+   "args": [
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {
+    "NODE_OPTIONS": "\"--title=a\\"
+   },
+   "files": {},
+   "status": 9,
+   "stderr": "node: invalid value for NODE_OPTIONS (invalid escape)\n\n",
+   "stdout": ""
+  },
+  {
+   "name": "NODE_OPTIONS quoted escape",
+   "args": [
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {
+    "NODE_OPTIONS": "\"--title=a\\\"b\""
+   },
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--title": "a\"b"
+   },
+   "execArgv": [
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "NODE_OPTIONS bad option",
+   "args": [
+    "--no-warnings",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {
+    "NODE_OPTIONS": "--bogus"
+   },
+   "files": {},
+   "status": 9,
+   "stderr": "node: --bogus is not allowed in NODE_OPTIONS\n",
+   "stdout": ""
+  },
+  {
+   "name": "NODE_OPTIONS and argv",
+   "args": [
+    "--trace-warnings",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {
+    "NODE_OPTIONS": "--no-deprecation"
+   },
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--trace-warnings": true,
+    "--deprecation": false
+   },
+   "execArgv": [
+    "--trace-warnings",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "env options",
+   "args": [
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {
+    "NODE_PENDING_DEPRECATION": "1",
+    "NODE_PRESERVE_SYMLINKS": "1",
+    "NODE_REDIRECT_WARNINGS": "w.txt"
+   },
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--redirect-warnings": "w.txt",
+    "--preserve-symlinks": true,
+    "--pending-deprecation": true
+   },
+   "execArgv": [
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "env options not 1",
+   "args": [
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {
+    "NODE_PENDING_DEPRECATION": "yes",
+    "NODE_PRESERVE_SYMLINKS_MAIN": "1"
+   },
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--preserve-symlinks-main": true
+   },
+   "execArgv": [
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "redirect warnings wins",
+   "args": [
+    "--redirect-warnings=r.txt",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {
+    "NODE_REDIRECT_WARNINGS": "w.txt"
+   },
+   "files": {},
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--redirect-warnings": "r.txt"
+   },
+   "execArgv": [
+    "--redirect-warnings=r.txt",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "env file",
+   "args": [
+    "--env-file=.env",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {
+    ".env": "FOO=bar\nNODE_OPTIONS=\"--no-warnings --stack-trace-limit=4\"\n"
+   },
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--env-file": ".env",
+    "--warnings": false,
+    "[has_env_file_string]": true,
+    "--stack-trace-limit": 4
+   },
+   "execArgv": [
+    "--env-file=.env",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": "bar",
+    "BAR": null
+   },
+   "stackTraceLimit": 4,
+   "gc": false
+  },
+  {
+   "name": "env files later wins",
+   "args": [
+    "--env-file=one.env",
+    "--env-file",
+    "two.env",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {
+    "one.env": "FOO=one\nBAR=b\n",
+    "two.env": "FOO=two\n"
+   },
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--env-file": "two.env",
+    "[has_env_file_string]": true
+   },
+   "execArgv": [
+    "--env-file=one.env",
+    "--env-file",
+    "two.env",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": "two",
+    "BAR": "b"
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "env file env wins",
+   "args": [
+    "--env-file=.env",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {
+    "FOO": "env"
+   },
+   "files": {
+    ".env": "FOO=file\n"
+   },
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--env-file": ".env",
+    "[has_env_file_string]": true
+   },
+   "execArgv": [
+    "--env-file=.env",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": "env",
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "env file NODE_OPTIONS env wins",
+   "args": [
+    "--env-file=.env",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {
+    "NODE_OPTIONS": "--trace-warnings"
+   },
+   "files": {
+    ".env": "NODE_OPTIONS=--no-warnings\n"
+   },
+   "status": 0,
+   "stderr": "",
+   "options": {
+    "--env-file": ".env",
+    "--trace-warnings": true,
+    "[has_env_file_string]": true
+   },
+   "execArgv": [
+    "--env-file=.env",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "env file missing",
+   "args": [
+    "--env-file=missing.env",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "node: missing.env: not found\n",
+   "stdout": ""
+  },
+  {
+   "name": "env file optional missing",
+   "args": [
+    "--env-file-if-exists=missing.env",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 0,
+   "stderr": "missing.env not found. Continuing without it.\n",
+   "options": {
+    "--env-file-if-exists": "missing.env",
+    "[has_env_file_string]": true
+   },
+   "execArgv": [
+    "--env-file-if-exists=missing.env",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "env file after script",
+   "args": [
+    "probe.js",
+    "--env-file=missing.env"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "node: missing.env: not found\n",
+   "stdout": ""
+  },
+  {
+   "name": "config",
+   "args": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {
+    "cfg.json": "{\"nodeOptions\": {\"warnings\": false, \"import\": [\"./b.mjs\"], \"conditions\": \"dev\", \"title\": \"t\"}}"
+   },
+   "status": 0,
+   "stderr": "(node:1506649) ExperimentalWarning: --experimental-config-file is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+   "options": {
+    "--import": [
+     "./b.mjs"
+    ],
+    "--conditions": [
+     "dev"
+    ],
+    "--experimental-config-file": "cfg.json",
+    "--title": "t"
+   },
+   "execArgv": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "config default",
+   "args": [
+    "--experimental-default-config-file",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {
+    "node.config.json": "{\"other\": 1, \"nodeOptions\": {\"trace-warnings\": true, \"conditions\": [\"a\", \"b\"]}}"
+   },
+   "status": 0,
+   "stderr": "(node:1506660) ExperimentalWarning: --experimental-config-file is an experimental feature and might change at any time\n    at emitExperimentalWarning (node:internal/util:285:11)\n    at initializeConfigFileSupport (node:internal/process/pre_execution:320:5)\n    at prepareExecution (node:internal/process/pre_execution:119:3)\n    at prepareMainThreadExecution (node:internal/process/pre_execution:47:10)\n    at node:internal/main/run_main_module:15:19\n",
+   "options": {
+    "--experimental-default-config-file": true,
+    "--conditions": [
+     "a",
+     "b"
+    ],
+    "--trace-warnings": true
+   },
+   "execArgv": [
+    "--experimental-default-config-file",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "config default and file",
+   "args": [
+    "--experimental-default-config-file",
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {
+    "cfg.json": "{\"nodeOptions\": {\"trace-warnings\": true}}"
+   },
+   "status": 0,
+   "stderr": "(node:1506667) ExperimentalWarning: --experimental-config-file is an experimental feature and might change at any time\n    at emitExperimentalWarning (node:internal/util:285:11)\n    at initializeConfigFileSupport (node:internal/process/pre_execution:320:5)\n    at prepareExecution (node:internal/process/pre_execution:119:3)\n    at prepareMainThreadExecution (node:internal/process/pre_execution:47:10)\n    at node:internal/main/run_main_module:15:19\n",
+   "options": {
+    "--experimental-default-config-file": true,
+    "--trace-warnings": true,
+    "--experimental-config-file": "cfg.json"
+   },
+   "execArgv": [
+    "--experimental-default-config-file",
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "config no nodeOptions",
+   "args": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {
+    "cfg.json": "{\"other\": {\"warnings\": false}}"
+   },
+   "status": 0,
+   "stderr": "(node:1506674) ExperimentalWarning: --experimental-config-file is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+   "options": {
+    "--experimental-config-file": "cfg.json"
+   },
+   "execArgv": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "config v8",
+   "args": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {
+    "cfg.json": "{\"nodeOptions\": {\"stack-trace-limit\": 6}}"
+   },
+   "status": 0,
+   "stderr": "(node:1506681) ExperimentalWarning: --experimental-config-file is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+   "options": {
+    "--stack-trace-limit": 6,
+    "--experimental-config-file": "cfg.json"
+   },
+   "execArgv": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 6,
+   "gc": false
+  },
+  {
+   "name": "config unknown",
+   "args": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {
+    "cfg.json": "{\"nodeOptions\": {\"warnings\": true, \"bogus\": true}}"
+   },
+   "status": 9,
+   "stderr": "Unknown or not allowed option bogus\": true}}\nnode: cfg.json: invalid content\n",
+   "stdout": ""
+  },
+  {
+   "name": "config bad value",
+   "args": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {
+    "cfg.json": "{\"nodeOptions\": {\"warnings\": \"yes\"}}"
+   },
+   "status": 9,
+   "stderr": "Invalid value for --warnings\nnode: cfg.json: invalid content\n",
+   "stdout": ""
+  },
+  {
+   "name": "config bad list",
+   "args": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {
+    "cfg.json": "{\"nodeOptions\": {\"conditions\": [1]}}"
+   },
+   "status": 9,
+   "stderr": "Invalid value for --conditions\nnode: cfg.json: invalid content\n",
+   "stdout": ""
+  },
+  {
+   "name": "config nodeOptions not object",
+   "args": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {
+    "cfg.json": "{\"nodeOptions\": [1]}"
+   },
+   "status": 9,
+   "stderr": "\"nodeOptions\" value unexpected for cfg.json\n\nnode: cfg.json: invalid content\n",
+   "stdout": ""
+  },
+  {
+   "name": "config not object",
+   "args": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {
+    "cfg.json": "[1]"
+   },
+   "status": 9,
+   "stderr": "Root value unexpected not an object for cfg.json\n\nnode: cfg.json: invalid content\n",
+   "stdout": ""
+  },
+  {
+   "name": "config bad json",
+   "args": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {
+    "cfg.json": "{"
+   },
+   "status": 9,
+   "stderr": "Can't parse cfg.json\nnode: cfg.json: invalid content\n",
+   "stdout": ""
+  },
+  {
+   "name": "config missing",
+   "args": [
+    "--experimental-config-file",
+    "nope.json",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {},
+   "status": 9,
+   "stderr": "Cannot read configuration from nope.json: no such file or directory\nnode: nope.json: not found\n",
+   "stdout": ""
+  },
+  {
+   "name": "config not allowed",
+   "args": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {
+    "cfg.json": "{\"nodeOptions\": {\"eval\": \"1\"}}"
+   },
+   "status": 9,
+   "stderr": "Unknown or not allowed option eval\": \"1\"}}\nnode: cfg.json: invalid content\n",
+   "stdout": ""
+  },
+  {
+   "name": "config value with space",
+   "args": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {
+    "cfg.json": "{\"nodeOptions\": {\"title\": \"a b\"}}"
+   },
+   "status": 9,
+   "stderr": "node: The number of NODE_OPTIONS doesn't match the number of flags in the config file\n",
+   "stdout": ""
+  },
+  {
+   "name": "config NODE_OPTIONS wins",
+   "args": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {
+    "NODE_OPTIONS": "--trace-warnings"
+   },
+   "files": {
+    "cfg.json": "{\"nodeOptions\": {\"warnings\": false}}"
+   },
+   "status": 0,
+   "stderr": "(node:1506697) ExperimentalWarning: --experimental-config-file is an experimental feature and might change at any time\n    at emitExperimentalWarning (node:internal/util:285:11)\n    at initializeConfigFileSupport (node:internal/process/pre_execution:320:5)\n    at prepareExecution (node:internal/process/pre_execution:119:3)\n    at prepareMainThreadExecution (node:internal/process/pre_execution:47:10)\n    at node:internal/main/run_main_module:15:19\n",
+   "options": {
+    "--trace-warnings": true,
+    "--experimental-config-file": "cfg.json"
+   },
+   "execArgv": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  },
+  {
+   "name": "config and env file",
+   "args": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--env-file=.env",
+    "--expose-internals",
+    "probe.js",
+    "x"
+   ],
+   "env": {},
+   "files": {
+    "cfg.json": "{\"nodeOptions\": {\"trace-warnings\": true}}",
+    ".env": "NODE_OPTIONS=--no-deprecation\n"
+   },
+   "status": 0,
+   "stderr": "(node:1506704) ExperimentalWarning: --experimental-config-file is an experimental feature and might change at any time\n    at emitExperimentalWarning (node:internal/util:285:11)\n    at initializeConfigFileSupport (node:internal/process/pre_execution:320:5)\n    at prepareExecution (node:internal/process/pre_execution:119:3)\n    at prepareMainThreadExecution (node:internal/process/pre_execution:47:10)\n    at node:internal/main/run_main_module:15:19\n",
+   "options": {
+    "--env-file": ".env",
+    "--trace-warnings": true,
+    "[has_env_file_string]": true,
+    "--experimental-config-file": "cfg.json",
+    "--deprecation": false
+   },
+   "execArgv": [
+    "--experimental-config-file",
+    "cfg.json",
+    "--env-file=.env",
+    "--expose-internals"
+   ],
+   "argv": [
+    "x"
+   ],
+   "envVars": {
+    "FOO": null,
+    "BAR": null
+   },
+   "stackTraceLimit": 10,
+   "gc": false
+  }
+ ]
+}

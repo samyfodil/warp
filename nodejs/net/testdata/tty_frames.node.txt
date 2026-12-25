@@ -1,0 +1,142 @@
+isatty,ReadStream,WriteStream isatty 1 object
+ReadStream 2 length,name,prototype true true constructor:ReadStream/2:false:true setRawMode:/1:true:true
+WriteStream 1 length,name,prototype true true constructor:WriteStream/1:false:true isTTY:true:true:true getColorDepth:getColorDepth/0:true:true hasColors:hasColors/2:true:true _refreshSize:/0:true:true cursorTo:/3:true:true moveCursor:/3:true:true clearLine:/2:true:true clearScreenDown:/1:true:true getWindowSize:/0:true:true
+isatty -1 false
+isatty 1.5 false
+isatty 2147483648 false
+isatty 2147483647 false
+isatty 1 false
+isatty null false
+isatty undefined false
+isatty NaN false
+isatty 1000 false
+isatty [object Object] false
+ReadStream -1 RangeError ERR_INVALID_FD "fd" must be a positive integer: -1 | at new ReadStream (node:tty:55:11)
+WriteStream -1 RangeError ERR_INVALID_FD "fd" must be a positive integer: -1 | at new WriteStream (node:tty:92:11) | at Object.WriteStream (node:tty:90:12)
+ReadStream 1.5 RangeError ERR_INVALID_FD "fd" must be a positive integer: 1.5 | at new ReadStream (node:tty:55:11)
+WriteStream 1.5 RangeError ERR_INVALID_FD "fd" must be a positive integer: 1.5 | at new WriteStream (node:tty:92:11) | at Object.WriteStream (node:tty:90:12)
+ReadStream 1 RangeError ERR_INVALID_FD "fd" must be a positive integer: 1 | at new ReadStream (node:tty:55:11)
+WriteStream 1 RangeError ERR_INVALID_FD "fd" must be a positive integer: 1 | at new WriteStream (node:tty:92:11) | at Object.WriteStream (node:tty:90:12)
+ReadStream 2147483648 RangeError ERR_INVALID_FD "fd" must be a positive integer: 2147483648 | at new ReadStream (node:tty:55:11)
+WriteStream 2147483648 RangeError ERR_INVALID_FD "fd" must be a positive integer: 2147483648 | at new WriteStream (node:tty:92:11) | at Object.WriteStream (node:tty:90:12)
+ReadStream null RangeError ERR_INVALID_FD "fd" must be a positive integer: null | at new ReadStream (node:tty:55:11)
+WriteStream null RangeError ERR_INVALID_FD "fd" must be a positive integer: null | at new WriteStream (node:tty:92:11) | at Object.WriteStream (node:tty:90:12)
+ReadStream undefined RangeError ERR_INVALID_FD "fd" must be a positive integer: undefined | at new ReadStream (node:tty:55:11)
+WriteStream undefined RangeError ERR_INVALID_FD "fd" must be a positive integer: undefined | at new WriteStream (node:tty:92:11) | at Object.WriteStream (node:tty:90:12)
+valueOf
+ReadStream object RangeError ERR_INVALID_FD "fd" must be a positive integer: { valueOf: [Function: valueOf] } | at new ReadStream (node:tty:55:11)
+valueOf
+WriteStream object RangeError ERR_INVALID_FD "fd" must be a positive integer: { valueOf: [Function: valueOf] } | at new WriteStream (node:tty:92:11) | at Object.WriteStream (node:tty:90:12)
+ReadStream bigint TypeError undefined Cannot mix BigInt and other types, use explicit conversions | at new ReadStream (node:tty:54:10)
+WriteStream bigint TypeError undefined Cannot mix BigInt and other types, use explicit conversions | at new WriteStream (node:tty:91:10) | at Object.WriteStream (node:tty:90:12)
+ReadStream symbol TypeError undefined Cannot convert a Symbol value to a number | at new ReadStream (node:tty:54:10)
+WriteStream symbol TypeError undefined Cannot convert a Symbol value to a number | at new WriteStream (node:tty:91:10) | at Object.WriteStream (node:tty:90:12)
+ReadStream object Error undefined vo | at new ReadStream (node:tty:54:10)
+WriteStream object Error undefined vo | at new WriteStream (node:tty:91:10) | at Object.WriteStream (node:tty:90:12)
+ReadStream options RangeError ERR_INVALID_FD "fd" must be a positive integer: -1 | at new ReadStream (node:tty:55:11)
+ReadStream file SystemError ERR_TTY_INIT_FAILED TTY initialization failed: uv_tty_init returned EINVAL (invalid argument) | at new ReadStream (node:tty:60:11) | at Object.ReadStream (node:tty:53:12)
+WriteStream file SystemError ERR_TTY_INIT_FAILED TTY initialization failed: uv_tty_init returned EINVAL (invalid argument) | at new WriteStream (node:tty:97:11)
+raw true
+setRawMode ok ok true
+setRawMode err ok before
+setRawMode no handle ok true
+setRawMode throws Error undefined x | at ReadStream.setRawMode (node:tty:79:29)
+setRawMode null TypeError undefined Cannot read properties of null (reading '_handle') | at ReadStream.setRawMode (node:tty:79:20)
+setRawMode no fn TypeError undefined this._handle?.setRawMode is not a function | at ReadStream.setRawMode (node:tty:79:29)
+setRawMode bad err TypeError ERR_INVALID_ARG_TYPE The "err" argument must be of type number. Received type string ('bad') | at ReadStream.setRawMode (node:tty:81:24)
+events error Error:EINVAL:setRawMode EINVAL:setRawMode:-22
+refresh 3 4 resize
+refresh err ok undefined
+refresh {} TypeError undefined Cannot read properties of undefined (reading 'getWindowSize') | at WriteStream._refreshSize (node:tty:134:28)
+events error Error:EBADF:getWindowSize EBADF:getWindowSize:-9
+getWindowSize ok 5x6
+write "\u001b[5;4H" undefined
+cursorTo ok true
+write "\u001b[1D\u001b[2B" function
+moveCursor ok true
+write "\u001b[2K" undefined
+clearLine ok true
+write "\u001b[0J" undefined
+clearScreenDown ok true
+cursorTo bad ok true
+isTTY true undefined true function
+{} 1
+{"FORCE_COLOR":""} 4
+{"FORCE_COLOR":"1"} 4
+{"FORCE_COLOR":"true"} 4
+{"FORCE_COLOR":"2"} 8
+{"FORCE_COLOR":"3"} 24
+{"FORCE_COLOR":"4"} 1
+{"FORCE_COLOR":0} 1
+{"NO_COLOR":""} 1
+{"NODE_DISABLE_COLORS":"1"} 1
+{"TERM":"dumb"} 1
+{"TMUX":"1"} 8
+{"CI":"1"} 1
+{"CI":"1","GITHUB_ACTIONS":""} 8
+{"CI":"1","CI_NAME":"codeship"} 8
+{"TEAMCITY_VERSION":"9.1.0"} 4
+{"TEAMCITY_VERSION":"8.0"} 1
+{"TEAMCITY_VERSION":"10.0"} 4
+{"TERM_PROGRAM":"iTerm.app"} 8
+{"TERM_PROGRAM":"iTerm.app","TERM_PROGRAM_VERSION":"3.1"} 24
+{"TERM_PROGRAM":"iTerm.app","TERM_PROGRAM_VERSION":"2.9"} 8
+{"TERM_PROGRAM":"HyperTerm"} 24
+{"TERM_PROGRAM":"Apple_Terminal"} 8
+{"COLORTERM":"truecolor"} 24
+{"COLORTERM":"24bit"} 24
+{"TERM":"xterm-256color"} 8
+{"TERM":"Konsole"} 4
+{"TERM":"rxvt-unicode-24bit"} 24
+{"TERM":"xterm"} 4
+{"TERM":"SCREEN"} 4
+{"TERM":"con132x25"} 4
+{"TERM":"vt220"} 1
+{"TERM":"Linux"} 4
+{"COLORTERM":"x"} 4
+{"TERM":"constructor"} function Object() { [native code] }
+{} 1 get FORCE_COLOR,get NODE_DISABLE_COLORS,get NO_COLOR,get TERM,get TMUX,get CI,has TEAMCITY_VERSION,get TERM_PROGRAM,get COLORTERM,get COLORTERM,get TERM,get COLORTERM
+{"CI":"1"} 1 get FORCE_COLOR,get NODE_DISABLE_COLORS,get NO_COLOR,get TERM,get TMUX,get CI,has APPVEYOR,has BUILDKITE,has CIRCLECI,has DRONE,has GITHUB_ACTIONS,has GITLAB_CI,has TRAVIS,get CI_NAME
+{"CI":"1","CI_NAME":"x"} 1 get FORCE_COLOR,get NODE_DISABLE_COLORS,get NO_COLOR,get TERM,get TMUX,get CI,has APPVEYOR,has BUILDKITE,has CIRCLECI,has DRONE,has GITHUB_ACTIONS,has GITLAB_CI,has TRAVIS,get CI_NAME
+{"TERM":"xterm"} 4 get FORCE_COLOR,get NODE_DISABLE_COLORS,get NO_COLOR,get TERM,get TMUX,get CI,has TEAMCITY_VERSION,get TERM_PROGRAM,get COLORTERM,get COLORTERM,get TERM,get TERM,get TERM
+{"TEAMCITY_VERSION":"9.1"} 1 get FORCE_COLOR,get NODE_DISABLE_COLORS,get NO_COLOR,get TERM,get TMUX,get CI,has TEAMCITY_VERSION,get TEAMCITY_VERSION
+{"FORCE_COLOR":"1","NO_COLOR":"","NODE_DISABLE_COLORS":""} 4 get FORCE_COLOR,get FORCE_COLOR,get NODE_DISABLE_COLORS,get NO_COLOR
+{"FORCE_COLOR":"2","NO_COLOR":""} 8 get FORCE_COLOR,get FORCE_COLOR
+some 7
+patched some 8
+env null TypeError undefined Cannot read properties of null (reading 'FORCE_COLOR') | at getColorDepth (node:internal/tty:109:11)
+env throwing Error undefined env | at getColorDepth (node:internal/tty:109:11)
+false true true true
+hasColors [null,{"FORCE_COLOR":"3"}] TypeError ERR_INVALID_ARG_TYPE The "count" argument must be of type number. Received undefined | at hasColors (node:internal/tty:228:5)
+hasColors [0,{}] RangeError ERR_OUT_OF_RANGE The value of "count" is out of range. It must be >= 2 && <= 9007199254740991. Received 0 | at hasColors (node:internal/tty:228:5)
+hasColors ["16",{}] TypeError ERR_INVALID_ARG_TYPE The "count" argument must be of type number. Received type string ('16') | at hasColors (node:internal/tty:228:5)
+hasColors [1.5,{}] RangeError ERR_OUT_OF_RANGE The value of "count" is out of range. It must be an integer. Received 1.5 | at hasColors (node:internal/tty:228:5)
+hasColors [9007199254740992,{}] RangeError ERR_OUT_OF_RANGE The value of "count" is out of range. It must be >= 2 && <= 9007199254740991. Received 9_007_199_254_740_992 | at hasColors (node:internal/tty:228:5)
+hasColors [null] TypeError ERR_INVALID_ARG_TYPE The "count" argument must be of type number. Received null | at hasColors (node:internal/tty:228:5)
+TERM toString
+TERM toString
+TERM toString ok 4
+TERM symbol TypeError undefined Cannot convert a Symbol value to a string | at getColorDepth (node:internal/tty:201:9)
+TEAMCITY throws Error undefined tc | at getColorDepth (node:internal/tty:177:12)
+TERM_PROGRAM_VERSION symbol TypeError undefined Cannot convert a Symbol value to a string | at getColorDepth (node:internal/tty:184:9)
+has throws Error undefined has | at getColorDepth (node:internal/tty:176:26)
+CI has throws Error undefined drone | at node:internal/tty:170:27 | at getColorDepth (node:internal/tty:170:7)
+warning emit throws ok 24
+proto bigint ok 3
+proto bigint has TypeError undefined Cannot mix BigInt and other types, use explicit conversions | at hasColors (node:internal/tty:231:21)
+zzobj valueOf
+proto object has ok true
+proto getter Error undefined proto getter | at getColorDepth (node:internal/tty:207:18)
+this keys 16 true
+proto this ok 1
+proto constructor has ok false
+hasColors null env TypeError undefined Cannot read properties of null (reading 'FORCE_COLOR') | at getColorDepth (node:internal/tty:109:11) | at hasColors (node:internal/tty:231:24)
+release called
+win32 first ok 24
+win32 cached ok 24
+process.env ok number
+env string TypeError undefined Cannot use 'in' operator to search for 'TEAMCITY_VERSION' in abc | at getColorDepth (node:internal/tty:176:26)
+env number TypeError undefined Cannot use 'in' operator to search for 'TEAMCITY_VERSION' in 5 | at getColorDepth (node:internal/tty:176:26)
+some not a function TypeError undefined ["APPVEYOR","BUILDKITE","CIRCLECI","DRONE","GITHUB_ACTIONS","GITLAB_CI","TRAVIS"].some is not a function | at getColorDepth (node:internal/tty:170:7)
+moved
+warning Warning The 'NODE_DISABLE_COLORS' and 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.

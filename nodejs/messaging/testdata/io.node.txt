@@ -1,0 +1,85 @@
+MessagePort length:number:c name:string:c arguments:object: caller:object: prototype:object:w
+MessagePort.prototype postMessage:postMessage/0:ewc start:start/0:ewc constructor:MessagePort/0:wc ref:ref/0:ewc unref:unref/0:ewc hasRef:/0:ewc onmessage:get onmessage/0:ec onmessageerror:get onmessageerror/0:ec close:/1:ewc Symbol(kCreateEvent):value/2: Symbol(oninit):oninit/0:e Symbol(handle_onclose):onclose/0: Symbol(nodejs.util.inspect.custom):inspect/0:
+chain NodeEventTarget NodeEventTarget
+BroadcastChannel length:number:c name:string:c prototype:object:
+BroadcastChannel.prototype constructor:BroadcastChannel/1:wc name:get name/0:ec close:close/0:ewc postMessage:postMessage/1:ewc ref:ref/0:wc unref:unref/0:wc onmessage:get onmessage/0:ec onmessageerror:get onmessageerror/0:ec Symbol(nodejs.util.inspect.custom):[nodejs.util.inspect.custom]/2:wc
+functions receiveMessageOnPort 1 markAsUncloneable 1
+inspect prototype NodeEventTarget [EventTarget] {
+port MessagePort [EventTarget] {
+  active: true,
+  refed: false,
+  [Symbol(kEvents)]: SafeMap(2) [Map] {
+    'newListener' => { size: 1, next: [Listener], resistStopPropagation: false },
+    'removeListener' => { size: 1, next: [Listener], resistStopPropagation: false }
+  },
+  [Symbol(events.maxEventTargetListeners)]: 10,
+  [Symbol(events.maxEventTargetListenersWarned)]: false,
+  [Symbol(kHandlers)]: SafeMap(0) [Map] {},
+  [Symbol(kNewListener)]: [Function (anonymous)],
+  [Symbol(kRemoveListener)]: [Function (anonymous)],
+  [Symbol(nodejs.internal.kCurrentlyReceivingPorts)]: undefined
+}
+hasRef new false
+hasRef listening true MessagePort [EventTarget] {
+  active: true,
+  refed: true,
+  [Symbol(kEvents)]: SafeMap(3) [Map] {
+    'newListener' => { size: 1, next: [Listener], resistStopPropagation: false },
+    'removeListener' => { size: 1, next: [Listener], resistStopPropagation: false },
+    'message' => { size: 1, next: [Listener], resistStopPropagation: false }
+  },
+  [Symbol(events.maxEventTargetListeners)]: 10,
+  [Symbol(events.maxEventTargetListenersWarned)]: false,
+  [Symbol(kHandlers)]: SafeMap(0) [Map] {},
+  [Symbol(kNewListener)]: [Function (anonymous)],
+  [Symbol(kRemoveListener)]: [Function (anonymous)],
+  [Symbol(nodejs.internal.kCurrentlyReceivingPorts)]: undefined
+}
+hasRef removed false
+hasRef event listener true
+hasRef event listener removed false
+hasRef on object TypeError undefined Illegal invocation | at MessagePort.hasRef (node:internal/worker/io:125:12)
+hasRef on port proto TypeError undefined Illegal invocation | at MessagePort.hasRef (node:internal/worker/io:125:12)
+close on object TypeError undefined Illegal invocation | at MessagePort.close (node:internal/worker/io:185:3)
+new MessagePort TypeError ERR_CONSTRUCT_CALL_INVALID Constructor cannot be called | 
+second port fails Error undefined second port | at setupPortReferencing (node:internal/worker/io:215:8) | at MessagePort.oninit (node:internal/worker/io:150:3)
+unref calls 2
+receive {"message":{"a":1}} {"message":"two"} undefined
+receive non-port TypeError ERR_INVALID_ARG_TYPE The "port" argument must be a MessagePort instance | at receiveMessageOnPort (node:internal/worker/io:342:19)
+receive nothing TypeError ERR_INVALID_ARG_TYPE The "port" argument must be a MessagePort instance | at receiveMessageOnPort (node:internal/worker/io:342:19)
+clone marked DataCloneError 25 Cannot clone object of unsupported type. | at new DOMException (node:internal/per_context/domexception:53:5) | at structuredClone (node:internal/worker/js_transferable:126:26)
+post marked DataCloneError 25 Cannot clone object of unsupported type. | at new DOMException (node:internal/per_context/domexception:53:5)
+marked function function
+new BroadcastChannel() TypeError ERR_MISSING_ARGS The "name" argument must be specified | at new BroadcastChannel (node:internal/worker/io:361:13)
+BroadcastChannel() TypeError undefined Class constructor BroadcastChannel cannot be invoked without 'new' | 
+bc io-chan BroadcastChannel { name: 'io-chan', active: true } { bc: BroadcastChannel } BroadcastChannel
+name on object TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at get name (node:internal/worker/io:395:13)
+postMessage() TypeError ERR_MISSING_ARGS The "message" argument must be specified | at BroadcastChannel.postMessage (node:internal/worker/io:424:13)
+postMessage on object TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at Object.postMessage (node:internal/worker/io:422:13)
+ref on object TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at Object.ref (node:internal/worker/io:440:13)
+unref on object TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at Object.unref (node:internal/worker/io:455:13)
+close on object TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at Object.close (node:internal/worker/io:404:13)
+inspect on object TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at [nodejs.util.inspect.custom] (node:internal/worker/io:375:13)
+ref returns true true
+fake name TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at get name (node:internal/worker/io:395:13)
+fake inspect TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at [nodejs.util.inspect.custom] (node:internal/worker/io:375:13)
+fake postMessage TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at BroadcastChannel.postMessage (node:internal/worker/io:422:13)
+fake close TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at BroadcastChannel.close (node:internal/worker/io:404:13)
+ref on number TypeError ERR_INVALID_THIS Value of "this" must be of type BroadcastChannel | at Number.ref (node:internal/worker/io:440:13)
+fake hasRef TypeError undefined Illegal invocation | at MessagePort.hasRef (node:internal/worker/io:125:12)
+fake port close TypeError undefined Illegal invocation | at MessagePort.close (node:internal/worker/io:185:3)
+hasRef on undefined TypeError undefined Illegal invocation | at MessagePort.hasRef (node:internal/worker/io:125:12)
+inspect fake port true
+inspect depth BroadcastChannel [Object] [ [ BroadcastChannel ] ]
+receive bc undefined
+closed BroadcastChannel { name: 'io-chan', active: false } true
+postMessage closed InvalidStateError 11 BroadcastChannel is closed. | at new DOMException (node:internal/per_context/domexception:53:5) | at BroadcastChannel.postMessage (node:internal/worker/io:426:13)
+receive closed bc TypeError ERR_INVALID_ARG_TYPE The "port" argument must be a MessagePort instance | at receiveMessageOnPort (node:internal/worker/io:342:19)
+events MessageEvent message "with port" 1 true
+  bc MessageEvent hello 0
+  close cb true 1
+  close event 1
+  stdin to worker
+order port1 close, port1 cb, port1 cb again, port2 close
+closed port active: false, [Symbol(kEvents)]: SafeMap(3) [Map] {
+worker exit 0 "out ReadableWorkerStdio:Readable WritableWorkerStdio:Writable WritableWorkerStdio:Writable\n" "err\n" ReadableWorkerStdio WritableWorkerStdio

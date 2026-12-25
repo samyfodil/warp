@@ -15,6 +15,7 @@ package runtime
 // collector, since a module is referenced by escaped closures, live frames and IC sites.)
 
 import (
+	"errors"
 	"strings"
 	"sync"
 	"time"
@@ -102,6 +103,7 @@ func (vm *VM) evalUnit(art *bytecode.Artifact, deletable bool, cacheKey any, scr
 		vm.modules[mid].resource = scriptName
 	}
 	vm.setOrigin(mid, origin)
+	vm.perfBasicUnit(mid)
 	return vm.runEvalModule(mid)
 }
 
@@ -252,7 +254,7 @@ func (vm *VM) evalSourceNamed(name, source string, deletable bool, origin unitOr
 			prog, perr = parser.Parse(parseName, source, opts...)
 		}
 		if perr != nil {
-			return vm.throwSyntaxError(perr.Error())
+			return vm.throwCompileError(perr, origin.lineOffset, origin.columnOffset)
 		}
 		// eval code's top-level let/const are eval-scoped (CompileEvalCode); a Script's ($262.evalScript,
 		// deletable=false) are global lexicals (Compile).
@@ -262,7 +264,7 @@ func (vm *VM) evalSourceNamed(name, source string, deletable bool, origin unitOr
 		}
 		a, cerr := compileFn(prog)
 		if cerr != nil {
-			return vm.throwSyntaxError(cerr.Error())
+			return vm.throwCompileError(cerr, origin.lineOffset, origin.columnOffset)
 		}
 		if persist {
 			storeUnit(store, key, a)
@@ -483,10 +485,14 @@ func (vm *VM) opDirectEvalSpread(frame mem.Ref, base uint16, cf *bytecode.FuncPr
 	return vm.runDirectEvalSrc(frame, args[0], cf)
 }
 
+// frameEvalResolve marks a frame whose direct eval is checking and compiling its source: it is at
+// the position of that check (bytecode.FuncProto.EvalPos).
+const frameEvalResolve uint32 = 1 << 9
+
 // runDirectEvalSrc runs a confirmed-%eval% direct eval of `src` (the first eval argument) in the
 // caller's environment — shared by the static-args (opDirectEval) and spread (opDirectEvalSpread) paths.
 func (vm *VM) runDirectEvalSrc(frame mem.Ref, src value.Value, cf *bytecode.FuncProto) (value.Value, error) {
-	code, ok, err := vm.evalSourceOf(src)
+	art, key, ok, err := vm.resolveDirectEval(frame, src, cf)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -506,7 +512,26 @@ func (vm *VM) runDirectEvalSrc(frame mem.Ref, src value.Value, cf *bytecode.Func
 	if cf.SuperPropOK {
 		callerFuncObj = vm.readFuncObj(frame, cf.NumRegs)
 	}
-	return vm.directEvalString(code, callerLex, callerThis, callerNewTarget, callerFuncObj, vm.thisOwnerFor(frame, cf), cf)
+	return vm.directEvalString(art, key, callerLex, callerThis, callerNewTarget, callerFuncObj, vm.thisOwnerFor(frame, cf), cf)
+}
+
+// resolveDirectEval is V8's ResolvePossiblyDirectEval for a direct eval of src made in frame, a call
+// of its own before the eval's: the eval's code, compiled from src, or false when src is the eval's
+// value. Its frames show frame at that call, and what it throws is thrown there.
+func (vm *VM) resolveDirectEval(frame mem.Ref, src value.Value, cf *bytecode.FuncProto) (*bytecode.Artifact, directEvalKey, bool, error) {
+	outer := vm.evalResolve
+	vm.evalResolve = frame
+	var art *bytecode.Artifact
+	var key directEvalKey
+	code, ok, err := vm.evalSourceOf(src)
+	if err == nil && ok {
+		art, key, err = vm.directEvalCode(code, cf)
+	}
+	vm.evalResolve = outer
+	if te, isThrow := err.(*ThrownError); isThrow && !te.sited {
+		te.inResolve = true
+	}
+	return art, key, ok, err
 }
 
 // ── the `this` binding a direct eval SHARES with its caller ──────────────────────
@@ -560,29 +585,36 @@ func privNameKey(names []bytecode.PrivateName) string {
 	return b.String()
 }
 
-// directEvalString compiles source in env-resolved mode (strict if the caller is strict) and runs it
-// against the caller's environments. A STRICT eval gets its own variable environment (a fresh
-// declarative env) so its var/function declarations are isolated; a sloppy eval hoists them into the
-// caller's nearest function env. Either way its names resolve out through the caller's lexical chain.
-func (vm *VM) directEvalString(source string, callerLex, callerThis, callerNewTarget, callerFuncObj value.Value, thisOwner evalThisOwner, cf *bytecode.FuncProto) (value.Value, error) {
+// directEvalCode compiles source in env-resolved mode (strict if the caller is strict), for a direct
+// eval made in a frame of cf, and gives the key the compiled code is cached by.
+func (vm *VM) directEvalCode(source string, cf *bytecode.FuncProto) (*bytecode.Artifact, directEvalKey, error) {
 	callerStrict, superPropOK, superCallOK := cf.Strict, cf.SuperPropOK, cf.SuperCallOK
 	newTargetOK, argsForbidden, privateNames := cf.NewTargetOK, cf.ArgumentsForbidden, cf.PrivateNames()
 	key := directEvalKey{source, callerStrict, superPropOK, superCallOK, newTargetOK, argsForbidden, privNameKey(privateNames), vm.disabled}
-	art, ok := directEvalCacheGet(key)
-	if !ok {
-		// A direct eval parses with the caller's strictness (so `'use strict'; eval('var public')` throws)
-		// and may reference an enclosing class's private names (ParseEval skips that check).
-		prog, perr := parser.ParseEval("<eval>", source, callerStrict, vm.ParseOptions()...)
-		if perr != nil {
-			return vm.throwSyntaxError(perr.Error())
-		}
-		a, cerr := compiler.CompileEvalEnv(prog, callerStrict, superPropOK, superCallOK, newTargetOK, argsForbidden, privateNames)
-		if cerr != nil {
-			return vm.throwSyntaxError(cerr.Error())
-		}
-		art = a
-		directEvalCachePut(key, art)
+	if art, ok := directEvalCacheGet(key); ok {
+		return art, key, nil
 	}
+	// A direct eval parses with the caller's strictness (so `'use strict'; eval('var public')` throws)
+	// and may reference an enclosing class's private names (ParseEval skips that check).
+	prog, perr := parser.ParseEval("<eval>", source, callerStrict, vm.ParseOptions()...)
+	if perr != nil {
+		_, err := vm.throwCompileError(perr, 0, 0)
+		return nil, key, err
+	}
+	art, cerr := compiler.CompileEvalEnv(prog, callerStrict, superPropOK, superCallOK, newTargetOK, argsForbidden, privateNames)
+	if cerr != nil {
+		_, err := vm.throwCompileError(cerr, 0, 0)
+		return nil, key, err
+	}
+	directEvalCachePut(key, art)
+	return art, key, nil
+}
+
+// directEvalString runs art, a direct eval's code (directEvalCode) cached by key, against the
+// caller's environments. A STRICT eval gets its own variable environment (a fresh declarative env) so
+// its var/function declarations are isolated; a sloppy eval hoists them into the caller's nearest
+// function env. Either way its names resolve out through the caller's lexical chain.
+func (vm *VM) directEvalString(art *bytecode.Artifact, key directEvalKey, callerLex, callerThis, callerNewTarget, callerFuncObj value.Value, thisOwner evalThisOwner, cf *bytecode.FuncProto) (value.Value, error) {
 	// A DIRECT eval's <main> is env-resolved code (every name through the Environment Record chain)
 	// running on a borrowed-env frame, which no lowered tier admits — so this unit stays bytecode-only,
 	// exactly as before. Nothing here changes with the added-unit lowering.
@@ -592,6 +624,7 @@ func (vm *VM) directEvalString(source string, callerLex, callerThis, callerNewTa
 		return value.Undefined, merr
 	}
 	vm.setOrigin(mid, unitOrigin{evalFrom: caller + 1})
+	vm.perfBasicUnit(mid)
 	lexEnv, varEnv := callerLex, callerLex
 	// annexB is B.3.2.3's per-name verdict for the eval's block-function names, decided ONCE here (it
 	// depends on the caller's env chain) and consulted twice: the binding creation below, and the
@@ -860,7 +893,7 @@ func (vm *VM) runDirectEval(mid int, lexEnv, varEnv, callerThis, callerNewTarget
 	return res, rerr
 }
 
-// throwSyntaxError throws a JS SyntaxError carrying msg — eval's response to a parse/compile failure.
+// throwSyntaxError throws a JS SyntaxError carrying msg.
 func (vm *VM) throwSyntaxError(msg string) (value.Value, error) {
 	thrown, terr := vm.newError("SyntaxError", msg)
 	if terr != nil {
@@ -869,13 +902,57 @@ func (vm *VM) throwSyntaxError(msg string) (value.Value, error) {
 	return value.Undefined, &ThrownError{Value: thrown}
 }
 
+// throwCompileError throws the SyntaxError a failed parse or compile is, as V8 throws it: the first
+// error's text, and where it is as the throw's Site, in the coordinates of a script whose source
+// starts lineOffset lines and (on its first line) columnOffset columns into its resource.
+func (vm *VM) throwCompileError(err error, lineOffset, columnOffset int) (value.Value, error) {
+	msg, site := CompileErrorMessage(err, lineOffset, columnOffset)
+	thrown, terr := vm.newError("SyntaxError", msg)
+	if terr != nil {
+		return value.Undefined, terr
+	}
+	return value.Undefined, &ThrownError{Value: thrown, Site: site}
+}
+
+// CompileErrorMessage is the message and site of the SyntaxError a parse or compile failing with err
+// throws, as V8 reports it: the first error's text, and where it is, in the coordinates of a script
+// whose source starts lineOffset lines and (on its first line) columnOffset columns into its
+// resource; a nil site for an early error that records none.
+func CompileErrorMessage(err error, lineOffset, columnOffset int) (string, *parser.Site) {
+	msg, site := parser.SyntaxError(err)
+	var early *compiler.EarlyError
+	if errors.As(err, &early) {
+		msg, site = early.Msg, parser.SiteAt(early.Name, early.Source, early.Pos, 0, early.End)
+	}
+	if site != nil {
+		if site.Line == 1 {
+			site.StartCol += columnOffset
+			site.EndCol += columnOffset
+		}
+		site.Line += lineOffset
+	}
+	return msg, site
+}
+
+// CompileError is the error a host's compile failing with err throws: the SyntaxError, with its
+// Site.
+func (vm *VM) CompileError(err error) error { return vm.CompileErrorAt(err, 0, 0) }
+
+// CompileErrorAt is CompileError for source that starts lineOffset lines and (on its first line)
+// columnOffset columns into its resource: the Site is in the resource's coordinates.
+func (vm *VM) CompileErrorAt(err error, lineOffset, columnOffset int) error {
+	_, terr := vm.throwCompileError(err, lineOffset, columnOffset)
+	return terr
+}
+
 // CompileScriptArtifact parses and compiles source as a Script, with no VM: the artifact can be run
 // by any number of VMs (RunArtifact), each building its own module from it. name is the file name
 // its stack frames report ("<anonymous>" when empty). A syntax or early error is returned as is. The
 // unit is the eval cache's, as a named script's is, so compiling the same source again under the
-// same name compiles nothing (V8's compilation cache): the parse is with every feature on.
-func CompileScriptArtifact(name, source string) (*bytecode.Artifact, error) {
-	key := evalCacheKey{src: source, name: name}
+// same name compiles nothing (V8's compilation cache). The parse is a VM's without the features
+// disabled.
+func CompileScriptArtifact(name, source string, disabled Feature) (*bytecode.Artifact, error) {
+	key := evalCacheKey{src: source, name: name, disabled: disabled}
 	if e, ok := evalCacheGet(key); ok {
 		return e.art, nil
 	}
@@ -883,7 +960,7 @@ func CompileScriptArtifact(name, source string) (*bytecode.Artifact, error) {
 	if parseName == "" {
 		parseName = "<anonymous>"
 	}
-	prog, err := parser.Parse(parseName, source)
+	prog, err := parser.Parse(parseName, source, ParseOptionsWithout(disabled)...)
 	if err != nil {
 		return nil, err
 	}

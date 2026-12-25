@@ -1,0 +1,12 @@
+isSea,getAsset,getRawAsset,getAssetAsBlob isSea:0:undefined:length/name getAsset:2:object:length/name/prototype getRawAsset:1:object:length/name/prototype getAssetAsBlob:2:object:length/name/prototype
+false true true false true false
+getAsset 1 Error ERR_NOT_IN_SINGLE_EXECUTABLE_APPLICATION Operation cannot be invoked when not in a single-executable application     at getRawAsset (node:sea:27:11)|    at Object.getAsset (node:sea:50:17)
+getAsset 1 TypeError ERR_INVALID_ARG_TYPE The "key" argument must be of type string. Received type number (1)     at getRawAsset (node:sea:24:3)|    at Object.getAsset (node:sea:50:17)
+getAsset 2 TypeError ERR_INVALID_ARG_TYPE The "encoding" argument must be of type string. Received type number (1)     at Object.getAsset (node:sea:48:5)|    at Object.<anonymous> (FILE:12:11)
+getAsset 2 Error ERR_NOT_IN_SINGLE_EXECUTABLE_APPLICATION Operation cannot be invoked when not in a single-executable application     at getRawAsset (node:sea:27:11)|    at Object.getAsset (node:sea:50:17)
+getRawAsset 1 Error ERR_NOT_IN_SINGLE_EXECUTABLE_APPLICATION Operation cannot be invoked when not in a single-executable application     at Object.getRawAsset (node:sea:27:11)|    at Object.<anonymous> (FILE:12:11)
+getRawAsset 1 TypeError ERR_INVALID_ARG_TYPE The "key" argument must be of type string. Received null     at Object.getRawAsset (node:sea:24:3)|    at Object.<anonymous> (FILE:12:11)
+getAssetAsBlob 1 Error ERR_NOT_IN_SINGLE_EXECUTABLE_APPLICATION Operation cannot be invoked when not in a single-executable application     at getRawAsset (node:sea:27:11)|    at Object.getAssetAsBlob (node:sea:67:17)
+getAssetAsBlob 0 TypeError ERR_INVALID_ARG_TYPE The "key" argument must be of type string. Received undefined     at getRawAsset (node:sea:24:3)|    at Object.getAssetAsBlob (node:sea:67:17)
+MODULE_NOT_FOUND Cannot find module 'sea'
+    at getRawAsset (node:sea:27:11)

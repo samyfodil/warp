@@ -55,13 +55,13 @@ func verifyChain(sc *secureContext, chain []*x509.Certificate, now time.Time) ve
 		inter.AddCert(c)
 	}
 	roots := x509.NewCertPool()
-	for _, c := range sc.cas {
+	for _, c := range sc.store.certs {
 		roots.AddCert(c)
 	}
 	if sc.partial {
 		// A CA certificate of the store anchors a chain even when it is not self-signed.
 		for _, c := range chain {
-			for _, ca := range sc.cas {
+			for _, ca := range sc.store.certs {
 				if bytes.Equal(c.Raw, ca.Raw) && !selfSigned(c) {
 					roots.AddCert(c)
 				}
@@ -111,14 +111,14 @@ func verifyChain(sc *secureContext, chain []*x509.Certificate, now time.Time) ve
 		}
 		return errUnspecifiedFailure
 	}
-	if len(sc.crls) > 0 && len(verified) > 0 {
+	if len(sc.store.crls) > 0 && len(verified) > 0 {
 		path := verified[0]
 		for i, c := range path {
 			if i+1 >= len(path) {
 				break
 			}
 			issuer := path[i+1]
-			for _, crl := range sc.crls {
+			for _, crl := range sc.store.crls {
 				if !bytes.Equal(crl.RawIssuer, issuer.RawSubject) || crl.CheckSignatureFrom(issuer) != nil {
 					continue
 				}

@@ -13,6 +13,10 @@ import (
 func TestReadable(t *testing.T) { nodetest.Check(t, "testdata/readable.js", nil) }
 func TestFrames(t *testing.T)   { nodetest.Check(t, "testdata/frames.js", nil) }
 
+// stream/consumers over node streams, web streams and async iterables: results, errors, the
+// iterator's close, and the ticks each takes.
+func TestConsumers(t *testing.T) { nodetest.Check(t, "testdata/consumers.js", nil) }
+
 // internal/streams/utils' stream-kind predicates over each kind of value, their reads in node's
 // order, and the frames of a throw from each read, against node with --expose-internals.
 //
@@ -42,6 +46,9 @@ func TestDuplexState(t *testing.T)   { nodetest.Check(t, "testdata/duplex_state.
 // Every export, class static and prototype property, and each function's name, length, own keys and
 // constructibility.
 func TestShape(t *testing.T) { nodetest.Check(t, "testdata/shape.js", nil) }
+
+// The _stream_ modules: stream's classes under their old names, and _stream_wrap's deprecation.
+func TestOldNames(t *testing.T) { nodetest.CheckProcess(t, "testdata/oldnames.js", false) }
 
 // _undestroy on readable, writable and one-sided duplex streams, before and after a destroy, and on
 // plain-object states.

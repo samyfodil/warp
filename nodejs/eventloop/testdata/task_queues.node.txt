@@ -1,0 +1,13 @@
+export setupTaskQueue function "setupTaskQueue" 0 false
+export queueMicrotask function "queueMicrotask" 1 true
+queueMicrotask true
+setup proto true
+setup nextTick function "nextTick" 1 true
+setup runNextTicks function "runNextTicks" 0 true
+setup again false true true true
+ran tick,micro,queued
+micro only undefined micro only
+nothing undefined 
+method <file>:42:47 | processTicksAndRejections (node:internal/process/task_queues:85:11) | Object.runNextTicks (node:internal/process/task_queues:69:3) | Object.<anonymous> (<file>:43:3)
+plain <file>:45:46 | processTicksAndRejections (node:internal/process/task_queues:85:11) | runNextTicks (node:internal/process/task_queues:69:3) | Object.<anonymous> (<file>:46:1)
+later tick

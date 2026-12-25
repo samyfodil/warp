@@ -400,7 +400,7 @@ func (a *api) rwWatchEntry(ws *watchState, this js.Value, s *rwState, file js.Va
 	if cerr != nil {
 		return cerr
 	}
-	if code.IsString() && code.String() == "ENOENT" {
+	if code.EqualsString("ENOENT") {
 		return nil
 	}
 	return err
@@ -582,7 +582,7 @@ func (a *api) rwStart(ws *watchState, this, filename js.Value) error {
 	if cerr != nil {
 		return cerr
 	}
-	if !code.IsString() || code.String() != "ENOENT" {
+	if !code.EqualsString("ENOENT") {
 		return nil
 	}
 	if serr := ex.Set("filename", root); serr != nil {

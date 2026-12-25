@@ -57,7 +57,7 @@ func (s *state) newGlobal() (js.Value, error) {
 		return js.Value{}, err
 	}
 	for _, p := range props {
-		if p.IsString() && p.String() == "constructor" {
+		if p.EqualsString("constructor") {
 			continue
 		}
 		desc, err := s.getOwnPropertyDescriptor.Call(js.Value{}, s.proto, p)

@@ -19,3 +19,8 @@ func TestVMContext(t *testing.T) { nodetest.Check(t, "testdata/vmcontext.js", ni
 // build lets a strict store to the read-only global succeed after 14 TypeErrors (and keeps it after
 // the delete), where its Linux and macOS builds throw every time.
 func TestVMGlobals(t *testing.T) { nodetest.Check(t, "testdata/vmglobals.js", nil) }
+
+// vm's JS as scripts see it: the exports' shapes, Script's and each function's checks with node's
+// frames, the order options are read in, the contexts' options, compileFunction, measureMemory's
+// checks, and runs that break on SIGINT.
+func TestVMFrames(t *testing.T) { nodetest.Check(t, "testdata/vm_frames.js", nil) }

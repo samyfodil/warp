@@ -1,0 +1,315 @@
+sign undefined sha256 f2124d5aa45c6ca8 true
+Sign undefined sha256 f2124d5aa45c6ca8 true
+sign undefined sha224 ad3a45cedc318f30 true
+Sign undefined sha224 ad3a45cedc318f30 true
+sign undefined sha3-256 a8bfe746c024d6e4 true
+Sign undefined sha3-256 a8bfe746c024d6e4 true
+sign undefined blake2s256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign undefined blake2s256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+sign undefined shake256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign undefined shake256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+verify undefined bad false
+verify undefined good true
+Verify undefined bad false
+Verify undefined good true
+ecdsa undefined true
+sign 0 sha256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Sign 0 sha256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 0 sha224 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Sign 0 sha224 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 0 sha3-256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Sign 0 sha3-256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 0 blake2s256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 0 blake2s256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 0 shake256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 0 shake256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+verify 0 bad throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+verify 0 good throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Verify 0 bad false
+Verify 0 good false
+ecdsa 0 true
+sign 1 sha256 f2124d5aa45c6ca8 true
+Sign 1 sha256 f2124d5aa45c6ca8 true
+sign 1 sha224 ad3a45cedc318f30 true
+Sign 1 sha224 ad3a45cedc318f30 true
+sign 1 sha3-256 a8bfe746c024d6e4 true
+Sign 1 sha3-256 a8bfe746c024d6e4 true
+sign 1 blake2s256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 1 blake2s256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+sign 1 shake256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 1 shake256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+verify 1 bad false
+verify 1 good true
+Verify 1 bad false
+Verify 1 good true
+ecdsa 1 true
+sign 2 sha256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Sign 2 sha256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 2 sha224 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Sign 2 sha224 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 2 sha3-256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Sign 2 sha3-256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 2 blake2s256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 2 blake2s256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 2 shake256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 2 shake256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+verify 2 bad throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+verify 2 good throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Verify 2 bad false
+Verify 2 good false
+ecdsa 2 true
+sign 3 sha256 throws Error ERR_OSSL_INVALID_PADDING_MODE error:1C8000A8:Provider routines::invalid padding mode
+Sign 3 sha256 throws Error ERR_OSSL_INVALID_PADDING_MODE error:1C8000A8:Provider routines::invalid padding mode
+sign 3 sha224 throws Error ERR_OSSL_INVALID_PADDING_MODE error:1C8000A8:Provider routines::invalid padding mode
+Sign 3 sha224 throws Error ERR_OSSL_INVALID_PADDING_MODE error:1C8000A8:Provider routines::invalid padding mode
+sign 3 sha3-256 throws Error ERR_OSSL_INVALID_PADDING_MODE error:1C8000A8:Provider routines::invalid padding mode
+Sign 3 sha3-256 throws Error ERR_OSSL_INVALID_PADDING_MODE error:1C8000A8:Provider routines::invalid padding mode
+sign 3 blake2s256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 3 blake2s256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+sign 3 shake256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 3 shake256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+verify 3 bad throws Error ERR_OSSL_INVALID_PADDING_MODE error:1C8000A8:Provider routines::invalid padding mode
+verify 3 good throws Error ERR_OSSL_INVALID_PADDING_MODE error:1C8000A8:Provider routines::invalid padding mode
+Verify 3 bad false
+Verify 3 good false
+ecdsa 3 true
+sign 4 sha256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Sign 4 sha256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 4 sha224 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Sign 4 sha224 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 4 sha3-256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Sign 4 sha3-256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 4 blake2s256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 4 blake2s256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 4 shake256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 4 shake256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+verify 4 bad throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+verify 4 good throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Verify 4 bad false
+Verify 4 good false
+ecdsa 4 true
+sign 5 sha256 93222ae3cc241f93 true
+Sign 5 sha256 throws Error ERR_OSSL_INVALID_X931_DIGEST error:1C8000AA:Provider routines::invalid x931 digest
+sign 5 sha224 throws Error ERR_OSSL_INVALID_X931_DIGEST error:1C8000AA:Provider routines::invalid x931 digest
+Sign 5 sha224 throws Error ERR_OSSL_INVALID_X931_DIGEST error:1C8000AA:Provider routines::invalid x931 digest
+sign 5 sha3-256 throws Error ERR_OSSL_INVALID_X931_DIGEST error:1C8000AA:Provider routines::invalid x931 digest
+Sign 5 sha3-256 throws Error ERR_OSSL_INVALID_X931_DIGEST error:1C8000AA:Provider routines::invalid x931 digest
+sign 5 blake2s256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 5 blake2s256 throws Error ERR_OSSL_INVALID_X931_DIGEST error:1C8000AA:Provider routines::invalid x931 digest
+sign 5 shake256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 5 shake256 throws Error ERR_OSSL_INVALID_X931_DIGEST error:1C8000AA:Provider routines::invalid x931 digest
+verify 5 bad false
+verify 5 good false
+Verify 5 bad false
+Verify 5 good false
+ecdsa 5 true
+sign 6 sha256 pss(256) true
+Sign 6 sha256 pss(256) true
+sign 6 sha224 pss(256) true
+Sign 6 sha224 pss(256) true
+sign 6 sha3-256 pss(256) true
+Sign 6 sha3-256 pss(256) true
+sign 6 blake2s256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 6 blake2s256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+sign 6 shake256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 6 shake256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+verify 6 bad false
+verify 6 good false
+Verify 6 bad false
+Verify 6 good false
+ecdsa 6 true
+sign 7 sha256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Sign 7 sha256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 7 sha224 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Sign 7 sha224 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 7 sha3-256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Sign 7 sha3-256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 7 blake2s256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 7 blake2s256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 7 shake256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 7 shake256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+verify 7 bad throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+verify 7 good throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Verify 7 bad false
+Verify 7 good false
+ecdsa 7 true
+sign -1 sha256 f2124d5aa45c6ca8 true
+Sign -1 sha256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign -1 sha224 ad3a45cedc318f30 true
+Sign -1 sha224 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign -1 sha3-256 a8bfe746c024d6e4 true
+Sign -1 sha3-256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign -1 blake2s256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign -1 blake2s256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign -1 shake256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign -1 shake256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+verify -1 bad false
+verify -1 good true
+Verify -1 bad false
+Verify -1 good false
+ecdsa -1 true
+sign -5 sha256 f2124d5aa45c6ca8 true
+Sign -5 sha256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign -5 sha224 ad3a45cedc318f30 true
+Sign -5 sha224 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign -5 sha3-256 a8bfe746c024d6e4 true
+Sign -5 sha3-256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign -5 blake2s256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign -5 blake2s256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign -5 shake256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign -5 shake256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+verify -5 bad false
+verify -5 good true
+Verify -5 bad false
+Verify -5 good false
+ecdsa -5 true
+sign 2147483647 sha256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Sign 2147483647 sha256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 2147483647 sha224 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Sign 2147483647 sha224 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 2147483647 sha3-256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Sign 2147483647 sha3-256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 2147483647 blake2s256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 2147483647 blake2s256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+sign 2147483647 shake256 throws Error ERR_OSSL_DIGEST_NOT_ALLOWED error:1C8000AE:Provider routines::digest not allowed
+Sign 2147483647 shake256 throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+verify 2147483647 bad throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+verify 2147483647 good throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Verify 2147483647 bad false
+Verify 2147483647 good false
+ecdsa 2147483647 true
+pss salt undefined true,true,false,false,false,false,true,false true
+Sign pss salt undefined true
+verify pss salt undefined false
+Verify pss salt undefined false
+pkcs1 salt undefined f2124d5aa45c6ca8
+pss salt -1 false,true,true,false,false,true,false,false true
+Sign pss salt -1 true
+verify pss salt -1 false
+Verify pss salt -1 false
+pkcs1 salt -1 f2124d5aa45c6ca8
+pss salt -2 true,true,false,false,false,false,true,false true
+Sign pss salt -2 true
+verify pss salt -2 false
+Verify pss salt -2 false
+pkcs1 salt -2 f2124d5aa45c6ca8
+pss salt -3 true,true,false,false,false,false,true,false true
+Sign pss salt -3 true
+verify pss salt -3 false
+Verify pss salt -3 false
+pkcs1 salt -3 f2124d5aa45c6ca8
+pss salt -4 throws Error ERR_OSSL_INVALID_SALT_LENGTH error:1C800070:Provider routines::invalid salt length
+Sign pss salt -4 throws Error ERR_OSSL_INVALID_SALT_LENGTH error:1C800070:Provider routines::invalid salt length
+verify pss salt -4 throws Error ERR_OSSL_INVALID_SALT_LENGTH error:1C800070:Provider routines::invalid salt length
+Verify pss salt -4 false
+pkcs1 salt -4 f2124d5aa45c6ca8
+pss salt -5 throws Error ERR_OSSL_INVALID_SALT_LENGTH error:1C800070:Provider routines::invalid salt length
+Sign pss salt -5 throws Error ERR_OSSL_INVALID_SALT_LENGTH error:1C800070:Provider routines::invalid salt length
+verify pss salt -5 throws Error ERR_OSSL_INVALID_SALT_LENGTH error:1C800070:Provider routines::invalid salt length
+Verify pss salt -5 false
+pkcs1 salt -5 f2124d5aa45c6ca8
+pss salt 0 false,true,false,true,false,false,false,false true
+Sign pss salt 0 true
+verify pss salt 0 false
+Verify pss salt 0 false
+pkcs1 salt 0 f2124d5aa45c6ca8
+pss salt 1 false,true,false,false,false,false,false,false true
+Sign pss salt 1 true
+verify pss salt 1 false
+Verify pss salt 1 false
+pkcs1 salt 1 f2124d5aa45c6ca8
+pss salt 32 false,true,true,false,false,true,false,false true
+Sign pss salt 32 true
+verify pss salt 32 false
+Verify pss salt 32 false
+pkcs1 salt 32 f2124d5aa45c6ca8
+pss salt 222 true,true,false,false,false,false,true,false true
+Sign pss salt 222 true
+verify pss salt 222 false
+Verify pss salt 222 false
+pkcs1 salt 222 f2124d5aa45c6ca8
+pss salt 223 throws Error ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_KEY_SIZE error:0200006E:rsa routines::data too large for key size
+Sign pss salt 223 throws Error ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_KEY_SIZE error:0200006E:rsa routines::data too large for key size
+verify pss salt 223 false
+Verify pss salt 223 false
+pkcs1 salt 223 f2124d5aa45c6ca8
+pss salt 300 throws Error ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_KEY_SIZE error:0200006E:rsa routines::data too large for key size
+Sign pss salt 300 throws Error ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_KEY_SIZE error:0200006E:rsa routines::data too large for key size
+verify pss salt 300 false
+Verify pss salt 300 false
+pkcs1 salt 300 f2124d5aa45c6ca8
+pss empty salt 2deacaf2d59b4e30
+small sha1 a8841d803ed72c22
+small pss sha1 64
+small pss digest sha1 64
+small pss empty sha1 1add69f20522b43d
+small x931 sha1 c38753fe4b2c7ee7
+small Sign sha1 a8841d803ed72c22
+small verify sha1 false
+small sha256 9dae163fd7f07c11
+small pss sha256 64
+small pss digest sha256 throws Error ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_KEY_SIZE error:0200006E:rsa routines::data too large for key size
+small pss empty sha256 a8f2d110746d5a08
+small x931 sha256 bd540f88071f509a
+small Sign sha256 9dae163fd7f07c11
+small verify sha256 false
+small sha384 throws Error ERR_OSSL_RSA_DIGEST_TOO_BIG_FOR_RSA_KEY error:02000070:rsa routines::digest too big for rsa key
+small pss sha384 64
+small pss digest sha384 throws Error ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_KEY_SIZE error:0200006E:rsa routines::data too large for key size
+small pss empty sha384 677c37e1a7cacd8a
+small x931 sha384 f077ecd896b720f3
+small Sign sha384 throws Error ERR_OSSL_RSA_DIGEST_TOO_BIG_FOR_RSA_KEY error:02000070:rsa routines::digest too big for rsa key
+small verify sha384 false
+small sha512 throws Error ERR_OSSL_RSA_DIGEST_TOO_BIG_FOR_RSA_KEY error:02000070:rsa routines::digest too big for rsa key
+small pss sha512 throws Error ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_KEY_SIZE error:0200006E:rsa routines::data too large for key size
+small pss digest sha512 throws Error ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_KEY_SIZE error:0200006E:rsa routines::data too large for key size
+small pss empty sha512 throws Error ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_KEY_SIZE error:0200006E:rsa routines::data too large for key size
+small x931 sha512 throws Error ERR_OSSL_KEY_SIZE_TOO_SMALL error:1C8000AB:Provider routines::key size too small
+small Sign sha512 throws Error ERR_OSSL_RSA_DIGEST_TOO_BIG_FOR_RSA_KEY error:02000070:rsa routines::digest too big for rsa key
+small verify sha512 false
+small sha3-512 throws Error ERR_OSSL_RSA_DIGEST_TOO_BIG_FOR_RSA_KEY error:02000070:rsa routines::digest too big for rsa key
+small pss sha3-512 throws Error ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_KEY_SIZE error:0200006E:rsa routines::data too large for key size
+small pss digest sha3-512 throws Error ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_KEY_SIZE error:0200006E:rsa routines::data too large for key size
+small pss empty sha3-512 throws Error ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_KEY_SIZE error:0200006E:rsa routines::data too large for key size
+small x931 sha3-512 throws Error ERR_OSSL_INVALID_X931_DIGEST error:1C8000AA:Provider routines::invalid x931 digest
+small Sign sha3-512 throws Error ERR_OSSL_RSA_DIGEST_TOO_BIG_FOR_RSA_KEY error:02000070:rsa routines::digest too big for rsa key
+small verify sha3-512 false
+small md5-sha1 969fd2f86a406c68
+small pss md5-sha1 64
+small pss digest md5-sha1 throws Error ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_KEY_SIZE error:0200006E:rsa routines::data too large for key size
+small pss empty md5-sha1 47420aedb834c708
+small x931 md5-sha1 throws Error ERR_OSSL_INVALID_X931_DIGEST error:1C8000AA:Provider routines::invalid x931 digest
+small Sign md5-sha1 969fd2f86a406c68
+small verify md5-sha1 false
+ed25519 cad2c0da1866c8b362721a27315b26a881b92ea2745e2fa27575d399686da158d895ac60b64eb0f77d07f059743be34ae60295ef62c07e19ceb32d2272561f03 true false
+ed25519 digest throws Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest
+ed25519 verify digest throws Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest
+ed25519 Sign throws Error ERR_CRYPTO_UNSUPPORTED_OPERATION Unsupported crypto operation
+ed25519 Verify throws Error ERR_CRYPTO_UNSUPPORTED_OPERATION Unsupported crypto operation
+ed448 ee189df8bc001f47b73afa9d4f18ccb622796c1b410e2d9c74b8aea2669ed2bb98173616b533b5664a9e259ceb4ae21c12f86077c889cc9280d0ec61ce78e0f6272f5e8ae4934dd4449c3efc3e9e34c3f3647bbdbf3f74092884041cd340cf330e90b061ba56dbddcc43b92ba91162913900 true false
+ed448 digest throws Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest
+ed448 verify digest throws Error ERR_OSSL_INVALID_DIGEST error:1C80007A:Provider routines::invalid digest
+ed448 Sign throws Error ERR_CRYPTO_UNSUPPORTED_OPERATION Unsupported crypto operation
+ed448 Verify throws Error ERR_CRYPTO_UNSUPPORTED_OPERATION Unsupported crypto operation
+x25519 sign throws Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype
+x25519 verify throws Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype
+x25519 Sign throws Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype
+x25519 Verify throws Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype
+x448 sign throws Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype
+x448 verify throws Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype
+x448 Sign throws Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype
+x448 Verify throws Error ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE error:03000096:digital envelope routines::operation not supported for this keytype
+Sign f2124d5aa45c6ca8
+Sign again throws Error ERR_CRYPTO_INVALID_STATE Not initialised
+Sign update after throws Error ERR_CRYPTO_INVALID_STATE Not initialised
+Sign failing throws Error ERR_OSSL_ILLEGAL_OR_UNSUPPORTED_PADDING_MODE error:1C8000A5:Provider routines::illegal or unsupported padding mode
+Sign after failing throws Error ERR_CRYPTO_INVALID_STATE Not initialised
+Verify true
+Verify again throws Error ERR_CRYPTO_INVALID_STATE Not initialised
+Verify update after throws Error ERR_CRYPTO_INVALID_STATE Not initialised
+Verify p1363 short throws Error ERR_CRYPTO_OPERATION_FAILED Malformed signature
+verify p1363 short false
+Verify p1363 64 true
+Verify short rsa false
+verify short rsa false
+x931 short signature true 0

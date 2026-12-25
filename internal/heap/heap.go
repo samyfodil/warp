@@ -29,6 +29,8 @@ type Heap struct {
 
 	shapes shapeTable // the interned shape roots, the metadata budget, the weak shape-ref cells (shape.go)
 
+	reorder reorderScratch // ReorderEntries' buffers, kept across the objects it reorders
+
 	// Count, when set, sees every value stored into a slot through WriteCellValue and WriteBox, with
 	// the value it replaced, and every prototype an object is born with: a runtime that counts
 	// references keeps its counts there (docs/65). A slot that holds its value weakly is written

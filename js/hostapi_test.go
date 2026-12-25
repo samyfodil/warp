@@ -85,17 +85,13 @@ func TestPromiseResolverAndThen(t *testing.T) {
 		t.Fatalf("reactions %v, want [ok:x]", got)
 	}
 	q := must(t)(r.NewPendingPromise())
-	r.TrackPromiseRejections()
+	recs := recordRejects(t, r)
 	r.MarkPromiseHandled(q)
 	if err := r.RejectPromise(q, must(t)(r.ToValue("no one listens"))); err != nil {
 		t.Fatal(err)
 	}
-	rej, err := r.PromiseRejections()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rej) != 0 {
-		t.Fatalf("a handled rejection was reported: %v", rej)
+	if len(*recs) != 0 {
+		t.Fatalf("a handled rejection was reported: %v", *recs)
 	}
 	if err := r.ResolvePromise(must(t)(r.NewObject()), Value{}); err == nil {
 		t.Fatal("ResolvePromise on a non-promise succeeded")
@@ -652,6 +648,87 @@ func TestSetNativeDataProperty(t *testing.T) {
 	}
 }
 
+// A define of a native data property's attributes alone keeps it native, as V8 keeps an AccessorInfo
+// (node's process.debugPort): its setter still takes the writes it allows. Read-only, a write to it or
+// through an object inheriting it fails; non-configurable, it is redefined as a data property is.
+// Freezing its holder makes it read-only, its getter still running on every read.
+func TestNativeDataPropertyAttributes(t *testing.T) {
+	r := newRT(t)
+	o := must(t)(r.NewObject())
+	port, n := 9229, 0
+	set := func(v Value) error {
+		p, err := v.ToInteger()
+		if err != nil {
+			return err
+		}
+		if p > 65535 {
+			e := must(t)(r.NewError("RangeError", "out of range"))
+			return r.Throw(e)
+		}
+		port = int(p)
+		return nil
+	}
+	if err := o.SetNativeDataProperty("port", func() (Value, error) { return r.ToValue(port) }, set, true); err != nil {
+		t.Fatal(err)
+	}
+	f := must(t)(r.NewObject())
+	if err := f.SetNativeDataProperty("count", func() (Value, error) { n++; return r.ToValue(n) }, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Set("o", o); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Set("f", f); err != nil {
+		t.Fatal(err)
+	}
+	got := must(t)(r.RunString(`"use strict";
+		const out = [], d = (o, k) => JSON.stringify(Object.getOwnPropertyDescriptor(o, k));
+		const tryit = (fn) => { try { fn(); return "ok"; } catch (e) { return e.constructor.name + ": " + e.message; } };
+		Object.defineProperty(o, "port", { enumerable: false });
+		out.push(d(o, "port"), tryit(() => { o.port = 70000; }), o.port);
+		Object.defineProperty(o, "port", { writable: false });
+		out.push(d(o, "port"), tryit(() => { o.port = 4000; }), o.port);
+		Object.defineProperty(o, "port", { writable: true });
+		out.push(d(o, "port"), tryit(() => { o.port = 70000; }), tryit(() => { o.port = 4001; }), o.port);
+		const child = Object.create(o);
+		Object.defineProperty(o, "port", { writable: false, configurable: false });
+		out.push(d(o, "port"), tryit(() => { child.port = 1; }), Object.hasOwn(child, "port"));
+		out.push(tryit(() => Object.defineProperty(o, "port", { writable: true })), tryit(() => Object.defineProperty(o, "port", { enumerable: true })),
+			tryit(() => Object.defineProperty(o, "port", { writable: false })));
+		out.push(tryit(() => Object.defineProperty(o, "port", { value: 4001 })), tryit(() => Object.defineProperty(o, "port", { value: 5 })));
+		Object.freeze(f);
+		out.push(Object.isFrozen(f), d(f, "count"), f.count, f.count, tryit(() => { f.count = 0; }), tryit(() => { delete f.count; }), f.count);
+		out.join("\n")`)).String()
+	want := `{"value":9229,"writable":true,"enumerable":false,"configurable":true}
+RangeError: out of range
+9229
+{"value":9229,"writable":false,"enumerable":false,"configurable":true}
+TypeError: Cannot assign to read only property 'port' of object '#<Object>'
+9229
+{"value":9229,"writable":true,"enumerable":false,"configurable":true}
+RangeError: out of range
+ok
+4001
+{"value":4001,"writable":false,"enumerable":false,"configurable":false}
+TypeError: Cannot assign to read only property 'port' of object '#<Object>'
+false
+TypeError: Cannot redefine property: port
+TypeError: Cannot redefine property: port
+ok
+ok
+TypeError: Cannot redefine property: port
+true
+{"value":1,"writable":false,"enumerable":true,"configurable":false}
+2
+3
+TypeError: Cannot assign to read only property 'count' of object '#<Object>'
+TypeError: Cannot delete property 'count' of #<Object>
+4`
+	if got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}
+
 // A lazy or native data property's callbacks run inside the operation that reads or writes the
 // property: what they call in JS leaves the jobs the script queued before it for after the script, as
 // a host function's calls do.
@@ -749,6 +826,42 @@ func TestOwnPropertyNames(t *testing.T) {
 	}
 }
 
+// An object whose internal cell adds no own property (a Date, a Map, a boxed number) answers from its
+// entries; a String wrapper keeps its indices and length; a frozen array's length is not writable.
+func TestOwnPropertyNamesInternal(t *testing.T) {
+	r := newRT(t)
+	must(t)(r.RunString(`var withKeys = (o) => { o.b = 1; o[3] = 2; Object.defineProperty(o, "h", { value: 1 }); o[Symbol.for("s")] = 3; return o; }`))
+	for _, c := range []struct {
+		src  string
+		f    PropertyFilter
+		skip bool
+		want string
+	}{
+		{"withKeys(new Date(0))", 0, false, "3,b,h,Symbol(s)"},
+		{"withKeys(new Date(0))", OnlyEnumerable, true, "b,Symbol(s)"},
+		{"withKeys(new Map())", OnlyEnumerable | SkipSymbols, true, "b"},
+		{"withKeys(/x/g)", 0, true, "lastIndex,b,h,Symbol(s)"},
+		{"withKeys(new Number(1))", OnlyEnumerable, false, "3,b,Symbol(s)"},
+		{"withKeys(new String('ab'))", 0, false, "0,1,3,length,b,h,Symbol(s)"},
+		{"withKeys(new String('ab'))", OnlyEnumerable, true, "b,Symbol(s)"},
+		{"Object.freeze(withKeys([1]))", OnlyWritable, true, ""},
+		{"withKeys([1])", OnlyWritable | SkipSymbols, true, "length,b"},
+		{"withKeys(function f() {})", OnlyEnumerable, true, "b,Symbol(s)"},
+	} {
+		ks, err := must(t)(r.RunString(c.src)).OwnPropertyNames(c.f, c.skip)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b []string
+		for _, k := range ks {
+			b = append(b, must(t)(r.Call(must(t)(r.Get("String")), Value{}, k)).String())
+		}
+		if got := strings.Join(b, ","); got != c.want {
+			t.Errorf("%s filter %d skip %v: got %s, want %s", c.src, c.f, c.skip, got, c.want)
+		}
+	}
+}
+
 // WithData's value is there before the runtime runs anything.
 func TestWithData(t *testing.T) {
 	type key struct{}
@@ -777,7 +890,7 @@ func TestReact(t *testing.T) {
 	throw := must(t)(r.NewFunction("throw", func(FunctionCall) (Value, error) {
 		return Value{}, r.ThrowTypeError("handler threw")
 	}))
-	r.TrackPromiseRejections()
+	recs := recordRejects(t, r)
 	p, q, e := must(t)(r.NewPendingPromise()), must(t)(r.NewPendingPromise()), must(t)(r.NewPendingPromise())
 	if err := r.React(p, rec("ok"), rec("err"), must(t)(r.ToValue("s1")), must(t)(r.ToValue(2))); err != nil {
 		t.Fatal(err)
@@ -800,8 +913,8 @@ func TestReact(t *testing.T) {
 	if strings.Join(got, ",") != "ok:s1:2:x,rej:s:why" {
 		t.Fatalf("reactions %v", got)
 	}
-	if rej, err := r.PromiseRejections(); err != nil || len(rej) != 0 {
-		t.Fatalf("rejections reported: %v, %v", rej, err)
+	if len(*recs) != 0 {
+		t.Fatalf("rejections reported: %v", *recs)
 	}
 	if err := r.React(must(t)(r.NewObject()), rec("no"), Value{}); err == nil {
 		t.Fatal("React on a non-promise succeeded")

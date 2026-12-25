@@ -241,7 +241,7 @@ func (t *Timers) setup() error {
 	if t.reflectApply, err = prim.Get("ReflectApply"); err != nil {
 		return err
 	}
-	t.frames = builtin.OptionValue("--experimental-async-context-frame") == true
+	t.frames = builtin.OptionBool(t.r, "--experimental-async-context-frame")
 	t.setupSites()
 	if t.known, err = r.NewObjectWithPrototype(t.null); err != nil {
 		return err

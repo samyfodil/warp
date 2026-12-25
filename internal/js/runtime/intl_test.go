@@ -11,7 +11,7 @@ func TestIntlSupportedValueListsSortedUnique(t *testing.T) {
 	lists := map[string][]string{
 		"calendar": intlCalendars, "collation": intlCollations,
 		"numberingSystem": intlNumberingSystems, "unit": intlUnits,
-		"currency": intlCurrencies, "timeZone": intlTimeZones,
+		"currency": intlCurrencies, "timeZone": ianaTZPrimaryIdentifiers,
 	}
 	for key, l := range lists {
 		if !sort.StringsAreSorted(l) {

@@ -100,6 +100,14 @@ func TestErrorStackTrace(t *testing.T) {
 		{"builtin_callback",
 			"function cb(x) { throw new Error(\"cb\") }\nfunction run() { [1].map(cb) }\nvar r; try { run() } catch (e) { r = e.stack } r",
 			"Error: cb\n    at cb (test.js:1:24)\n    at Array.map (<anonymous>)\n    at run (test.js:2:22)\n    at test.js:3:14"},
+		// A promise's resolve function reading a thenable's then: V8 shows the nameless builtin, a
+		// method's name and type when it is called as one.
+		{"promise_resolving_function",
+			"var r;\nnew Promise(function ex(res) { res({ get then() { r = new Error(\"t\").stack } }) });\nr",
+			"Error: t\n    at get then (test.js:2:55)\n    at <anonymous>\n    at ex (test.js:2:32)\n    at new Promise (<anonymous>)\n    at test.js:2:1"},
+		{"promise_resolving_function_method",
+			"var r, o = {};\nnew Promise(function ex(res) { o.res = res });\no.res({ get then() { r = new Error(\"m\").stack } });\nr",
+			"Error: m\n    at get then (test.js:3:26)\n    at Object.res (<anonymous>)\n    at test.js:3:3"},
 		// Direct eval's code is its own unit: "eval" with V8's eval origin, then the calling frames.
 		{"direct_eval",
 			"function f() { return eval(\"new Error('e')\") }\nf().stack",
@@ -149,6 +157,28 @@ func TestErrorStackTrace(t *testing.T) {
 			if got, _ := runStackProg(t, c.src, tr.opts...); got != c.want {
 				t.Errorf("%s [%s]:\n got %q\nwant %q", c.name, tr.name, got, c.want)
 			}
+		}
+	}
+}
+
+// Promise.prototype.finally's thenFinally and catchFinally show a nameless frame under onFinally, as
+// V8's do: Go's thunk on the bytecode tier, the onFinally the machine-code drain entered on the native
+// one.
+func TestErrorStackTraceFinally(t *testing.T) {
+	src := "var r = [];\nPromise.resolve(1).finally(function onF() { r.push(new Error(\"f\").stack) });\n" +
+		"Promise.reject(1).finally(function onR() { r.push(new Error(\"r\").stack) }).catch(function () {});\n"
+	want := "Error: f\n    at onF (test.js:2:52)\n    at <anonymous>|Error: r\n    at onR (test.js:3:51)\n    at <anonymous>"
+	for _, tr := range stackTiers {
+		_, v := runStackProg(t, src, tr.opts...)
+		if err := v.RunJobs(); err != nil {
+			t.Fatal(err)
+		}
+		got, err := v.EvalScript("r.join('|')")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s := v.strContentBE(got.Ref()); s != want {
+			t.Errorf("[%s]:\n got %q\nwant %q", tr.name, s, want)
 		}
 	}
 }

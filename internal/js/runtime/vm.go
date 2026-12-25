@@ -26,6 +26,7 @@ import (
 	"github.com/samyfodil/warp/internal/jitcore"
 	"github.com/samyfodil/warp/internal/load"
 	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/parser"
 	"github.com/samyfodil/warp/internal/regexp2"
 	"github.com/samyfodil/warp/internal/value"
 	"github.com/samyfodil/warp/internal/warpfile"
@@ -60,6 +61,12 @@ type ThrownError struct {
 	// finds the condition through Unwrap.
 	Cause error
 	sited bool // its throw site is recorded (noteThrow)
+	// inResolve: a direct eval's source check threw it (resolveDirectEval), where the frame making
+	// the eval is (frameEvalResolve).
+	inResolve bool
+	// Site is, for the SyntaxError a compile throws, where its source is wrong: V8's Message for
+	// it, which an embedder draws the source line from. nil for any other throw.
+	Site *parser.Site
 }
 
 func (e *ThrownError) Error() string { return "uncaught exception" }
@@ -93,10 +100,11 @@ type VM struct {
 	art *bytecode.Artifact // loaded program; nil until a Load* succeeds
 
 	// host is the system the program sees (host.go); zone and zoneID its local zone and that zone's
-	// SystemTimeZoneIdentifier.
+	// SystemTimeZoneIdentifier, locale its DefaultLocale (intl_default_locale.go).
 	host   *hostos.Host
 	zone   *time.Location
 	zoneID string
+	locale string
 
 	// args holds the reused argument vectors of call boundaries (argstack.go).
 	args argStack
@@ -164,9 +172,15 @@ type VM struct {
 	evalMod map[evalModKey]int
 	// callees memoizes the callee text of the call sites a TypeError was thrown at (calleetext.go).
 	callees map[calleeKey]calleeText
+	// collators are the collators Intl.Collator compares with (intl_collator.go).
+	collators colCache
 	// throwSites are the sites of the throws no catch has taken (throwsite.go), ordered by throwSeq.
 	throwSites [throwSiteRing]throwSite
 	throwSeq   uint64
+	// captureDetail has messages keep a stack trace of up to detailLimit frames
+	// (SetCaptureStackTraceForUncaughtExceptions, messagestack.go).
+	captureDetail bool
+	detailLimit   int
 
 	// importResolver maps a (referrer, specifier, attrs) request to a runnable module artifact and a
 	// stable resolvedPath, used as the dedup key (the realm's moduleByPath) and as the referrer for nested
@@ -207,9 +221,10 @@ type VM struct {
 	useNative bool           // set by WithNative: functions run baseline code
 	shapes    bool           // set by WithShapes: plain objects take hidden classes (docs/45)
 	base      *baselineState // the baseline tier's state (baseline_native.go), nil until it links a function
-	// perfMapHost (WithPerfMap), when set, is the host each function's machine code is named for perf
-	// on (perfmap.go).
+	// perfMapHost (WithPerfMap, WithPerfBasicProf), when set, is the host each function's machine code
+	// is named for perf on (perfmap.go); perfBasic names it as V8's --perf-basic-prof does.
 	perfMapHost *hostos.Host
+	perfBasic   bool
 	// census (WithHandoffCensus) counts machine code's handoffs, nil when off. censusWhy is why the
 	// host call about to hand off was not made in place (goCallRefusal), for its count.
 	census    map[string]int
@@ -236,6 +251,9 @@ type VM struct {
 	// caller (evalThisOwner, eval.go). Zero when no direct eval is on the Go stack; runDirectEval saves and
 	// restores it. Read only by superCall.
 	evalThis evalThisOwner
+	// evalResolve is the frame whose direct eval is checking and compiling its source
+	// (resolveDirectEval), 0 for none.
+	evalResolve mem.Ref
 	// annexBEval is the direct eval currently on top of the stack: the interned key of each of its Annex B
 	// B.3.2.3 block-function names whose step-9.b.ii veto passed (annexBEvalVerdict). EvalDeclarationInstantiation
 	// decides, the reached-position copy in the eval body acts (envAssignVarEnv), and the decision needs
@@ -258,8 +276,8 @@ type VM struct {
 	heap heap.Heap
 	// tracer marks through the shared layouts; its Hook traces generator frames and the SAB census.
 	tracer heap.Tracer
-	// gcObserver hears each collection begin (true) and end (false). It runs no JS.
-	gcObserver func(start bool)
+	// gcObserver hears each collection begin (true) and end (false), with its type. It runs no JS.
+	gcObserver func(start bool, typ GCType)
 	// gcPrologue runs at the start of each collection, before marking (SetGCPrologue).
 	gcPrologue func()
 	// prepareStackTrace is the host's stack formatting callback (SetPrepareStackTrace); formattingStack
@@ -319,18 +337,36 @@ type VM struct {
 	// one of them made progress.
 	asyncWaits []*waiterRecord
 	asyncWake  chan struct{}
+	// taskRunner is the embedder's foreground task runner (SetForegroundTaskRunner); settlePosted is
+	// set while the task that settles ready waits is posted to it.
+	taskRunner   func(task func() error, delay time.Duration)
+	settlePosted atomic.Bool
 
 	// jobErrorHandler gets what a callable job (QueueJob) throws; nil lets it end the job run.
 	jobErrorHandler func(value.Value) error
 
-	// trackRejections turns on the HostPromiseRejectionTracker record (TrackRejections): unhandled
-	// rejections and late handlers append to rejectionLog in order for TakeRejections. The log is a GC root.
-	trackRejections bool
-	rejectionLog    []rejectionRecord
+	// rejectCallback is the embedder's promise reject callback (SetPromiseRejectCallback), a GC root.
+	rejectCallback value.Value
 
 	// cannotBlock is the agent's [[CanBlock]], inverted so the zero VM is suspendable. Set by
 	// WithCannotBlock; Atomics.wait throws a TypeError on such an agent.
 	cannotBlock bool
+
+	// initialStackTraceLimit is the Error.stackTraceLimit each realm starts with (WithStackTraceLimit).
+	initialStackTraceLimit int
+
+	// exposeGC is the global name V8's gc extension takes in each realm made from now on, "" for
+	// none (gcext.go); gcForced the collection it asked for, which the next collection is;
+	// gcAsync its async collections not yet run, whose promises are GC roots; gcForcedPrologue
+	// and gcSnapshot the embedder's hooks (SetForcedGCHooks). extDeferred holds the first realm's
+	// extensions back (WithDeferredExtensions); extPending says InstallExtensions has them to install.
+	exposeGC         string
+	extDeferred      bool
+	extPending       bool
+	gcForced         gcForce
+	gcAsync          []asyncGC
+	gcForcedPrologue func()
+	gcSnapshot       func(filename string)
 
 	// smallIntStrs caches the canonical string ref for each small integer ("0".."255"), filled lazily
 	// from internPropKey; the refs are pinned interned strings so they survive every sweep.
@@ -344,16 +380,18 @@ type VM struct {
 	// a full collection checks. hostFast is, per entry, its fast variant (DefineFastHostFunc), nil
 	// for most. hostFnObj is, per entry, the function object made for it, which names a builtin's
 	// frame in a stack trace (builtinframe.go). hostBody is, per entry, the embedder's form of its body
-	// (SetHostBody), nil for most.
-	hostFuncs  []HostFunc
-	hostFast   []FastHostFunc
-	hostTraits []uint8
-	hostOwner  []uint32
-	hostFnObj  []uint32
-	hostBody   []any
-	hostFree   []uint32
-	hostYoung  []uint32
-	hostOld    []uint32
+	// (SetHostBody), nil for most. hostCallback is, per entry, whether the embedder made it
+	// (DefineCallback).
+	hostFuncs    []HostFunc
+	hostFast     []FastHostFunc
+	hostTraits   []uint8
+	hostOwner    []uint32
+	hostFnObj    []uint32
+	hostBody     []any
+	hostCallback []bool
+	hostFree     []uint32
+	hostYoung    []uint32
+	hostOld      []uint32
 	// hostStackNames are the names V8's Builtins::NameForStackTrace gives some builtins' frames, by
 	// host-table entry (nameStackBuiltins).
 	hostStackNames map[uint32]string
@@ -456,6 +494,10 @@ type VM struct {
 	hostFrames    []hostFrame
 	hostFrameMods []*module
 	hostFrameIdx  map[string]uint32
+	// scriptSource is the host's source of the scripts its host frames name (WithScriptSource), and
+	// hostSites the site of each host frame site found from it (hostSite).
+	scriptSource func(script string) (string, bool)
+	hostSites    map[uint32]hostSiteEntry
 	// scriptIDs is the last script id given (V8's Script::Id): to each unit registered, and to each
 	// script a host frame site names; hostScriptIDs is the latter's, by script name.
 	scriptIDs     int
@@ -572,6 +614,9 @@ type VM struct {
 	promiseHooksOn bool
 	inPromiseHook  bool
 	promiseHookErr []error
+	// promiseHook is the isolate's promise hook (SetPromiseHook), run with promiseHooks' in V8's
+	// order (runPromiseHook, settledHooks).
+	promiseHook func(kind PromiseHookType, promise, parent value.Value)
 	// promiseWatches are every realm's promise protectors (watchPromise).
 	promiseWatches []promiseWatch
 	// reWatches are every realm's regexp protectors (watchRegExpGuards).
@@ -739,12 +784,14 @@ type VM struct {
 	// code: its loops poll the word, never the clock.
 	intrArmed bool
 	intrTimer *time.Timer
+	hostIntr  hostInterrupts
 	// prof is the CPU profile being recorded (StartCPUProfile), profiling whether one is, profHost the
 	// innermost host function running and profHostAt the depth of JS entries it runs at.
 	prof       *profiler
 	profiling  bool
 	profHost   value.Value
 	profHostAt int
+	heapProf   *heapProfiler // StartSamplingHeapProfiler's
 	// gcHold > 0 defers every collection (HoldCollection).
 	gcHold int
 	// gcCycles counts the collections that marked; gcVerify checks minor ones (tests, verifyDue), and
@@ -818,6 +865,10 @@ type callCtx struct {
 	// of builtins with a frame running, innermost last (builtinframe.go).
 	hostCell uint32
 	hostActs []hostAct
+	// boundResolving is the call of a promise resolving function callBound is making: V8's are
+	// closures, called on their receiver, so the builtin frame of the host function a resolving
+	// function is bound over shows the resolving function and that receiver (pushHostAct).
+	boundResolving boundCall
 	// jsEntry names the innermost entry from Go into JS, out of the jsEntries made; builtinEntries are
 	// the ones builtins made themselves (enterJS).
 	jsEntry, jsEntries uint64
@@ -944,8 +995,12 @@ func (vm *VM) EnableInterrupt() { vm.intrArmed = true }
 
 // Interrupt aborts the run in progress, or the next one, with ErrInterrupted (ErrDeadlineExceeded if
 // the deadline has passed). Safe from any goroutine. The request stays until ClearInterrupt, so code
-// that a layer converts the error into an exception for cannot run on.
-func (vm *VM) Interrupt() { vm.mem.RequestInterrupt() }
+// that a layer converts the error into an exception for cannot run on. An Atomics.wait it blocks in
+// wakes for it.
+func (vm *VM) Interrupt() {
+	vm.mem.RequestInterrupt()
+	vm.hostIntr.poke()
+}
 
 // ClearInterrupt withdraws an Interrupt (or an expired deadline's request). The owner goroutine.
 func (vm *VM) ClearInterrupt() { vm.mem.ClearInterrupt() }
@@ -1019,6 +1074,7 @@ func (vm *VM) pollSlow() error {
 	if vm.deadlinePassed() {
 		return ErrDeadlineExceeded
 	}
+	vm.RunInterrupts()
 	if vm.profiling {
 		vm.profSample(nil, 0, vm.profHostHere())
 	}
@@ -1084,9 +1140,23 @@ func WithCannotBlock() Option {
 	return func(vm *VM) { vm.cannotBlock = true }
 }
 
+// defaultStackTraceLimit is V8's --stack-trace-limit default (JSC's is 100).
+const defaultStackTraceLimit = 10
+
+// WithStackTraceLimit makes n the Error.stackTraceLimit every realm starts with, as V8's
+// --stack-trace-limit does.
+func WithStackTraceLimit(n int) Option {
+	return func(vm *VM) { vm.initialStackTraceLimit = n }
+}
+
+// SetStackTraceLimit makes n the Error.stackTraceLimit of the realms made from now on, as setting
+// V8's --stack-trace-limit while it runs (V8::SetFlagsFromString) does.
+func (vm *VM) SetStackTraceLimit(n int) { vm.initialStackTraceLimit = n }
+
 // New constructs a VM over the given Memory substrate, applying any options.
 func New(m *mem.Memory, opts ...Option) *VM {
-	vm := &VM{mem: m, shapes: enableShapes, hostNewTarget: value.Undefined, pendingNewTarget: value.Undefined}
+	vm := &VM{mem: m, shapes: enableShapes, hostNewTarget: value.Undefined, pendingNewTarget: value.Undefined,
+		initialStackTraceLimit: defaultStackTraceLimit}
 	// The embedder's continuation-preserved data (V8's ContinuationPreservedEmbedderData) lives in the
 	// arena header (mem.HdrContinuation), where the native builtins read it: each reaction captures it
 	// when made and runs with it restored. Node's AsyncContextFrame is it.
@@ -1118,6 +1188,7 @@ func New(m *mem.Memory, opts ...Option) *VM {
 	for _, opt := range opts {
 		opt(vm)
 	}
+	m.WriteUint8(mem.HdrLegacyPow, vm.legacyPowFlag())
 	vm.initTier2()
 	return vm
 }
@@ -2309,6 +2380,9 @@ func (vm *VM) strictEquals(a, b value.Value) bool {
 // StrictEquals is a === b.
 func (vm *VM) StrictEquals(a, b value.Value) bool { return vm.strictEquals(a, b) }
 
+// AbstractEquals is IsLooselyEqual(a, b), the == operator.
+func (vm *VM) AbstractEquals(a, b value.Value) (bool, error) { return vm.abstractEquals(a, b) }
+
 // abstractEquals implements JS `==`: same kind defers to ===; null and undefined equal only each
 // other; a boolean operand is ToNumber-coerced and re-compared; a number/string mix compares as numbers.
 func (vm *VM) abstractEquals(a, b value.Value) (bool, error) {
@@ -2422,8 +2496,19 @@ func relCmp(op bytecode.Op, cmp, _ int) bool {
 // typeOf returns the JS `typeof` string for v as an interned heap string. The result names are
 // allocated once and pinned.
 func (vm *VM) typeOf(v value.Value) (value.Value, error) {
-	var idx int
-	var name string
+	idx, name := vm.typeClass(v)
+	if c := vm.typeofVals[idx]; c.IsString() { // the interned result refs are pinned, so a cached hit skips the intern probe
+		return c, nil
+	}
+	tv, err := vm.internType(name)
+	if err == nil {
+		vm.typeofVals[idx] = tv
+	}
+	return tv, err
+}
+
+// typeClass is v's `typeof` name and its index in typeofVals.
+func (vm *VM) typeClass(v value.Value) (idx int, name string) {
 	switch {
 	case v.IsNumber():
 		idx, name = 0, value.TypeNameNumber
@@ -2442,14 +2527,7 @@ func (vm *VM) typeOf(v value.Value) (value.Value, error) {
 	default: // null and objects
 		idx, name = 7, value.TypeNameObject
 	}
-	if c := vm.typeofVals[idx]; c.IsString() { // the interned result refs are pinned, so a cached hit skips the intern probe
-		return c, nil
-	}
-	tv, err := vm.internType(name)
-	if err == nil {
-		vm.typeofVals[idx] = tv
-	}
-	return tv, err
+	return idx, name
 }
 
 // internType returns the interned, pinned heap string value for a typeof result name; it shares the
@@ -2788,6 +2866,9 @@ func (vm *VM) Run() (value.Value, error) {
 		}
 	}
 	vm.lastRanNative = false
+	if len(vm.modules) > 0 {
+		vm.perfBasicUnit(0)
+	}
 
 	// A top-level-await module's <main> is an async function: drive it as a parked heap frame whose body
 	// can suspend at an await, blocking (draining the microtask loop) until evaluation settles. This MUST
@@ -2878,6 +2959,19 @@ func (vm *VM) drainAfterMain(res value.Value, err error) (value.Value, error) {
 			if cerr := vm.runFinRegCleanups(); cerr != nil {
 				if err == nil {
 					err = cerr
+				}
+				break
+			}
+			continue
+		}
+		if vm.taskRunner != nil {
+			break // the runner's tasks settle the waits and run the gc extension's async collections
+		}
+		// The gc extension's async collections, the tasks V8 posts, run once the queue is empty.
+		if len(vm.gcAsync) > 0 {
+			if gerr := vm.runAsyncGC(vm.gcAsync[0].cell); gerr != nil {
+				if err == nil {
+					err = gerr
 				}
 				break
 			}
@@ -2985,6 +3079,12 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 		}
 		f, fr, p, en, ed, ok := vm.catchThrow(te.Value, frame, int(vm.fnRef(vm.curMid, uint32(curFunc))), handlerBase, throwIP)
 		if !ok {
+			if vm.promiseHooksOn && vm.curGen != 0 {
+				vm.noteGenThrow(stopFrame, frame, vm.fnRef(vm.curMid, uint32(curFunc)), int32(throwIP), func(fr mem.Ref, fn uint32) (mem.Ref, uint32, int32) {
+					c, rf, rpc, _ := vm.readCallRecord(fr, vm.protoRef(fn).NumRegs)
+					return c, rf, int32(vm.callerCallIP(rf, rpc))
+				})
+			}
 			// No handler in this segment: every frame from here down to stopFrame is about to be reclaimed by the
 			// deferred PopFrame, so close any for-of fast path the throw leaves in them now, innermost first, while
 			// their registers are still there.
@@ -3054,6 +3154,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				if vm.deadlinePassed() {
 					return value.Undefined, ErrDeadlineExceeded
 				}
+				vm.RunInterrupts()
 				if vm.profiling {
 					vm.profSample(nil, 0, false)
 				}
@@ -3285,7 +3386,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				// and re-enters with the bound this), like a host call.
 				args, top := vm.regArgs(frame, b+2, int(c))
 				vm.pubCall(frame, pc, entry)
-				res, berr := vm.callBound(cell, args)
+				res, berr := vm.callBound(fnVal, vm.getReg(frame, b), cell, args)
 				vm.boundArgs = vm.boundArgs[:top]
 				vm.callIPFrame = 0
 				if berr != nil {
@@ -4933,7 +5034,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				case bytecode.OpMod:
 					r = value.Mod(x, y)
 				default: // OpPow
-					r = value.Pow(x, y)
+					r = vm.pow(x, y)
 				}
 				vm.setReg(frame, a, value.Number(r))
 				break
@@ -5220,6 +5321,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				continue
 			}
 			if frame == stopFrame {
+				vm.noteGenExit(frame, uint32(pc))
 				return ret, nil // this invocation's root returns to Go; its deferred PopFrame unwinds
 			}
 			// Pop back to the caller recorded in this frame, deliver the result to its dst. retFunc is the caller's

@@ -1,0 +1,53 @@
+exports registerModule,initializeESM,initializeHooks,getDefaultConditions,getConditionsSet,loaderWorkerId,forceDefaultLoader,compileSourceTextModule
+registerModule registerModule/2 true Function [Function: registerModule]
+initializeESM initializeESM/0 true Function [Function: initializeESM]
+initializeHooks initializeHooks/0 false AsyncFunction [AsyncFunction: initializeHooks]
+getDefaultConditions getDefaultConditions/0 true Function [Function: getDefaultConditions]
+getConditionsSet getConditionsSet/1 true Function [Function: getConditionsSet]
+loaderWorkerId "internal/modules/esm/worker"
+forceDefaultLoader forceDefaultLoader/0 true Function [Function: forceDefaultLoader]
+compileSourceTextModule compileSourceTextModule/3 true Function [Function: compileSourceTextModule]
+default conditions ["node","import","module-sync","node-addons"] true true true
+default set SafeSet node,import,module-sync,node-addons true true true
+conditions array ok "SafeSet a,b"
+conditions copy ok false
+conditions string TypeError [ERR_INVALID_ARG_VALUE]: The argument 'conditions' expected an array. Received 'abc' | Object.getConditionsSet (node:internal/modules/esm/utils:96:13)
+conditions null TypeError [ERR_INVALID_ARG_VALUE]: The argument 'conditions' expected an array. Received null | Object.getConditionsSet (node:internal/modules/esm/utils:96:13)
+conditions object TypeError [ERR_INVALID_ARG_VALUE]: The argument 'conditions' expected an array. Received { '0': 'x', length: 1 } | Object.getConditionsSet (node:internal/modules/esm/utils:96:13)
+conditions proxy array ok "p"
+conditions revoked TypeError [undefined]: Cannot perform 'IsArray' on a proxy that has been revoked | isArray (<anonymous>) | Object.getConditionsSet (node:internal/modules/esm/utils:95:10)
+conditions iterator ok "j"
+iterator log iterate
+conditions throwing iterator RangeError [undefined]: iter | new Set (<anonymous>) | new SafeSet (node:internal/per_context/primordials:422:22) | Object.getConditionsSet (node:internal/modules/esm/utils:99:12)
+forceDefaultLoader false
+register plain TypeError [undefined]: Invalid value used as weak map key | WeakMap.set (<anonymous>) | Object.registerModule (node:internal/modules/esm/utils:180:20)
+register null TypeError [undefined]: Cannot read properties of null (reading 'Symbol(node:host_defined_option_symbol)') | Object.registerModule (node:internal/modules/esm/utils:167:28)
+register undefined registry TypeError [undefined]: Cannot read properties of undefined (reading 'callbackReferrer') | Object.registerModule (node:internal/modules/esm/utils:179:3)
+register frozen registry TypeError [undefined]: Cannot add property callbackReferrer, object is not extensible | Object.registerModule (node:internal/modules/esm/utils:179:29)
+register getter registry TypeError [undefined]: Invalid value used as weak map key | WeakMap.set (<anonymous>) | Object.registerModule (node:internal/modules/esm/utils:180:20)
+register getter log get callbackReferrer
+register setter registry TypeError [undefined]: Invalid value used as weak map key | WeakMap.set (<anonymous>) | Object.registerModule (node:internal/modules/esm/utils:180:20)
+register setter log set callbackReferrer [object Object]
+register string TypeError [undefined]: Invalid value used as weak map key | WeakMap.set (<anonymous>) | Object.registerModule (node:internal/modules/esm/utils:180:20)
+compile ok "ModuleWrap file:///x.mjs undefined"
+compile loader ok "file:///y.mjs \"y.map\""
+compile syntax SyntaxError [undefined]: Unexpected end of input | Object.compileSourceTextModule (node:internal/modules/esm/utils:344:16)
+compile shape ok "3 compileSourceTextModule"
+import file ok "true true true function dirname,filename,resolve,url"
+import from module ok "dep"
+import builtin 17 ok true
+import missing 4 Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'DIR\no-such-module.mjs' imported from DIR\esm_utils.js | finalizeResolution (node:internal/modules/esm/resolve:275:11) | moduleResolve (node:internal/modules/esm/resolve:860:10) | defaultResolve (node:internal/modules/esm/resolve:984:11) | ModuleLoader.defaultResolve (node:internal/modules/esm/loader:780:12) | #cachedDefaultResolve (node:internal/modules/esm/loader:704:25) | ModuleLoader.resolve (node:internal/modules/esm/loader:687:38) | ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:305:38) | onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:643:36) | TracingChannel.tracePromise (node:diagnostics_channel:344:14) | ModuleLoader.import (node:internal/modules/esm/loader:642:21) | defaultImportModuleDynamicallyForScript (node:internal/modules/esm/utils:234:31) | importModuleDynamicallyCallback (node:internal/modules/esm/utils:256:12)
+import bad attributes 12 TypeError [ERR_IMPORT_ATTRIBUTE_TYPE_INCOMPATIBLE]: Module "node:path" is not of type "json" | handleInvalidType (node:internal/modules/esm/assert:109:9) | validateAttributes (node:internal/modules/esm/assert:77:14) | defaultLoad (node:internal/modules/esm/load:129:3) | ModuleLoader.load (node:internal/modules/esm/loader:800:12) | ModuleLoader.loadAndTranslate (node:internal/modules/esm/loader:580:43) | #createModuleJob (node:internal/modules/esm/loader:604:36) | #getJobFromResolveResult (node:internal/modules/esm/loader:338:34) | ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:306:41) | async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:643:25)
+vm none 1 TypeError [ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING]: A dynamic import callback was not specified. | importModuleDynamicallyCallback (node:internal/modules/esm/utils:272:9) | TMP\none.js:1:1 | Script.runInThisContext (node:vm:137:12)
+vm callback 1 TypeError [ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING_FLAG]: A dynamic import callback was invoked without --experimental-vm-modules | importModuleDynamicallyCallback (node:internal/modules/esm/utils:270:11) | TMP\callback.js:1:1 | Script.runInThisContext (node:vm:137:12)
+vm callback log 
+vm main context 9 ok true
+vm main context missing 4 Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'TMP\nope.js' imported from TMP\main2.js | finalizeResolution (node:internal/modules/esm/resolve:275:11) | moduleResolve (node:internal/modules/esm/resolve:860:10) | defaultResolve (node:internal/modules/esm/resolve:984:11) | ModuleLoader.defaultResolve (node:internal/modules/esm/loader:780:12) | #cachedDefaultResolve (node:internal/modules/esm/loader:704:25) | ModuleLoader.resolve (node:internal/modules/esm/loader:687:38) | ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:305:38) | onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:643:36) | TracingChannel.tracePromise (node:diagnostics_channel:344:14) | ModuleLoader.import (node:internal/modules/esm/loader:642:21) | defaultImportModuleDynamicallyForScript (node:internal/modules/esm/utils:234:31) | importModuleDynamicallyCallback (node:internal/modules/esm/utils:251:12) | TMP\main2.js:1:1 | Script.runInThisContext (node:vm:137:12)
+vm function 9 ok true
+eval import 9 ok true
+warnings ExperimentalWarning vm.USE_MAIN_CONTEXT_DEFAULT_LOADER is an experimental feature and might change at any time
+forceDefaultLoader after true
+forceDefaultLoader reset false false false
+import after reinit 9 ok true
+hooks promise Promise { Hooks { allowImportMetaResolve: false } }
+hooks 2 ok "Hooks"

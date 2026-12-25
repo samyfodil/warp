@@ -316,6 +316,11 @@ function callSites() {
 
 function misc() {
   show('isDeepStrictEqual', () => [util.isDeepStrictEqual({ a: [1] }, { a: [1] }), util.isDeepStrictEqual(1, '1')].join());
+  show('isDeepStrictEqual getter throws', () => {
+    const o = () => ({ get a() { throw new Error('getter'); } });
+    return util.isDeepStrictEqual(o(), o());
+  });
+  show('isDeepStrictEqual on this', () => util.isDeepStrictEqual.call({}, [{ a: 1 }], [{ a: 1 }]));
   show('toUSVString', () => util.toUSVString('a\ud800b\udc00'));
   show('toUSVString number', () => util.toUSVString(12));
   show('toUSVString object', () => util.toUSVString({ toString() { print('  toString'); return 'o'; } }));

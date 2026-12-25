@@ -193,7 +193,7 @@ globalThis.run = function (n) { for (var i = 0; i < n; i++) body(i); };`, true, 
 		t.Fatal(err)
 	}
 	collections, unparked := 0, 0
-	v.gcObserver = func(start bool) {
+	v.gcObserver = func(start bool, _ GCType) {
 		if !start {
 			return
 		}

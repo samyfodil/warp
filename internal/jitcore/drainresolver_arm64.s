@@ -95,7 +95,12 @@ args:
 	CMP  $const_hkKindBool, R9
 	BNE  gobail
 	MOVD const_hkBody+8(R13), R9
-	CBNZ R9, taken
+	CBZ  R9, unresolved
+	// Called after its promise was resolved: a promise reject callback hears of that in Go.
+	MOVBU const_hkRejectCallback(R1), R9
+	CBNZW R9, gobail
+	B    taken
+unresolved:
 	MOVWU const_hkPromState(R16), R9
 	CBNZW R9, flip
 	CMP  $const_hkPromFulfilled, R15

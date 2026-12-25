@@ -9833,10 +9833,11 @@ absent:
 handoff:
 	HANDOFF
 
-// handPrivSymSet: handSetIndex's write of a private symbol, as privateSymPut writes it, to an object:
-// into the box of its own private element, as handSetPrivate stores into one; with none among its first
-// hkPrivScanMax entries and no more than that, handAddPrivate's append. The element is added whatever
-// the object's extensibility, which handAddPrivate refuses by handing off.
+// handPrivSymSet: handSetIndex's write of a private symbol, as privateSymSet writes it, to an object:
+// into the box of its own writable private data element, as handSetPrivate stores into one; with none
+// among its first hkPrivScanMax entries and no more than that, handAddPrivate's append, whose element
+// is a private symbol's added one too. A read-only or accessor element hands off, and so does an add
+// to a non-extensible object, which handAddPrivate refuses.
 TEXT ·handPrivSymSet(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	MOVD (R10), R13
@@ -9849,6 +9850,9 @@ found:
 	MOVD const_hkPropValue(R8), R6
 	CMP  $const_hkKindBox, R6
 	BNE  handoff
+	MOVWU 4(R8), R6
+	TST  $const_hkPropWritable, R6
+	BEQ  handoff
 	MOVWU (const_hkPropValue+8)(R8), R13
 	MOVD R12, R11
 	ADD  R13, R1, R14
@@ -14285,7 +14289,12 @@ args:
 	LDP  32(R3), (R11, R12)
 value:
 	MOVD const_hkBody+8(R14), R7
-	CBNZ R7, answer
+	CBZ  R7, unresolved
+	// Called after its promise was resolved: a promise reject callback hears of that in Go.
+	MOVBU const_hkRejectCallback(R1), R7
+	CBNZW R7, handoff
+	B    answer
+unresolved:
 	MOVWU const_hkPromState(R5), R7
 	CBNZW R7, flip
 	CMP  $const_hkPromFulfilled, R15

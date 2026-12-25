@@ -1174,11 +1174,11 @@ func hostNumberToLocaleString(vm *VM, this value.Value, args []value.Value) (val
 	if !vm.numberFormatCtor.IsFunction() { // realm without Intl: fall back to ToString(x)
 		return vm.AllocString(vm.toString(value.Number(n)))
 	}
-	nf, err := vm.construct(vm.numberFormatCtor, []value.Value{arg(args, 0), arg(args, 1)}, vm.numberFormatCtor)
+	nf, err := vm.newNumberFormat(arg(args, 0), arg(args, 1), "Number.prototype.toLocaleString")
 	if err != nil {
 		return value.Undefined, err
 	}
-	return vm.nfFormatValue(nf.Ref(), value.Number(n))
+	return vm.nfFormatValue(nf, value.Number(n))
 }
 
 // numberToRadixString is Number::toString(x, radix) (6.1.6.1.20) for radix ≠ 10. Step 5 asks for
@@ -3270,61 +3270,64 @@ func (vm *VM) sortPoll() {
 	}
 }
 
-// sortValues sorts vals in place per Array.prototype.sort: undefined elements move to the end, and the
-// rest are ordered by the comparator (cmp(a,b) < 0) or, with no comparator, by their string form. A
-// throwing comparator aborts and surfaces the error.
-func (vm *VM) sortValues(vals []value.Value, cmp value.Value) error {
-	if cmp.IsFunction() {
-		// slices.SortStableFunc is sort.SliceStable's algorithm (the same generated code, asking only
-		// cmp < 0 where that asks less), so the comparator sees the same calls, without the reflective
-		// swapper sort.SliceStable allocates per call.
-		var sortErr error
-		slices.SortStableFunc(vals, func(a, b value.Value) int {
-			if sortErr != nil {
-				return 0
-			}
-			switch {
-			case a == value.Undefined:
-				return 0 // undefined sorts to the end
-			case b == value.Undefined:
-				return -1
-			}
-			r, err := vm.call2(cmp, value.Undefined, a, b)
-			if err != nil {
-				sortErr = err
-				return 0
-			}
-			n, err := vm.toNumberErr(r) // SortCompare: ToNumber the comparator result (NaN → 0)
-			if err != nil {
-				sortErr = err
-				return 0
-			}
-			if n < 0 {
-				return -1
-			}
-			return 0
-		})
-		return sortErr
-	}
-	// Default comparator: decorate-once — ToString each element a single time (n conversions instead
-	// of ~2·n·log n inside the comparator), sort the (key, value) pairs, write the values back. With
-	// fewer than two non-undefined elements SortCompare never converts anything (an undefined operand
-	// short-circuits), so match that: just partition the undefineds to the end.
-	nonUndef := 0
+// sortValues sorts vals in place per Array.prototype.sort as V8 does (array-sort.tq): the undefined
+// elements leave, the rest are ordered by the comparator (cmp(a,b) < 0) or, with no comparator, by
+// their string forms, with V8's TimSort (sortTimSort), and the undefineds follow them. A throwing
+// comparator or conversion aborts and surfaces the error. Array.prototype.sort (inPlace) sorts fewer
+// than 8 elements by binary insertion alone, as V8's does; toSorted does not.
+func (vm *VM) sortValues(vals []value.Value, cmp value.Value, inPlace bool) error {
+	n, observable := 0, false
 	for _, v := range vals {
 		if v != value.Undefined {
-			nonUndef++
+			vals[n] = v
+			n++
+			observable = observable || v.IsObjectLike()
 		}
 	}
-	if nonUndef < 2 {
-		slices.SortStableFunc(vals, func(a, b value.Value) int {
-			if a != value.Undefined && b == value.Undefined {
-				return -1
-			}
-			return 0
-		})
+	for i := n; i < len(vals); i++ {
+		vals[i] = value.Undefined
+	}
+	vals = vals[:n]
+	if n < 2 {
 		return nil
 	}
+	if cmp.IsFunction() {
+		return vm.sortPolled(func() {
+			sortTimSort(vals, func(a, b value.Value) bool {
+				vm.sortPoll()
+				r, err := vm.call2(cmp, value.Undefined, a, b)
+				if err != nil {
+					panic(sortAbort{err})
+				}
+				f, err := vm.toNumberErr(r) // SortCompare: ToNumber the comparator result (NaN → 0)
+				if err != nil {
+					panic(sortAbort{err})
+				}
+				return f < 0
+			}, inPlace)
+		})
+	}
+	if observable {
+		// An object's ToString runs code, so it runs where V8's SortCompareDefault runs it: x's then
+		// y's, in each comparison.
+		return vm.sortPolled(func() {
+			sortTimSort(vals, func(a, b value.Value) bool {
+				vm.sortPoll()
+				x, err := vm.toStringInline(a)
+				if err != nil {
+					panic(sortAbort{err})
+				}
+				y, err := vm.toStringInline(b)
+				if err != nil {
+					panic(sortAbort{err})
+				}
+				return wtf8.Compare(x, y) < 0
+			}, inPlace)
+		})
+	}
+	// Primitives' string forms run no code: decorate-once — ToString each element a single time (n
+	// conversions instead of ~2·n·log n inside the comparator), sort the (key, value) pairs stably,
+	// which orders them as any stable sort does, and write the values back.
 	type kv struct {
 		key string
 		val value.Value
@@ -3337,25 +3340,15 @@ func (vm *VM) sortValues(vals []value.Value, cmp value.Value) error {
 		if err := vm.poll(); err != nil {
 			return err
 		}
-		keyed[i].val = v
-		if v != value.Undefined {
-			s, err := vm.toStringInline(v) // the default comparator compares ToString(x) lexicographically
-			if err != nil {
-				return err
-			}
-			keyed[i].key = s
-			keyed[i].supp = wtf8.HasSupplementary(s)
+		s, err := vm.toStringInline(v) // the default comparator compares ToString(x) lexicographically
+		if err != nil {
+			return err
 		}
+		keyed[i] = kv{key: s, val: v, supp: wtf8.HasSupplementary(s)}
 	}
 	if err := vm.sortPolled(func() {
 		slices.SortStableFunc(keyed, func(a, b kv) int {
 			vm.sortPoll()
-			switch {
-			case a.val == value.Undefined:
-				return 0 // undefined sorts to the end
-			case b.val == value.Undefined:
-				return -1
-			}
 			// SortCompare step 5 with no comparator is IsLessThan over the two ToString results, and a JS
 			// string orders by UTF-16 CODE UNIT (6.1.4), not by the WTF-8 bytes that spell it. Go's `<` is
 			// byte-lexicographic (code-POINT order), and the two disagree exactly where a supplementary
@@ -3421,7 +3414,7 @@ func hostArraySort(vm *VM, this value.Value, args []value.Value) (value.Value, e
 		vm.valStack = append(vm.valStack, v)
 	}
 	vals := vm.valStack[base:len(vm.valStack):len(vm.valStack)]
-	if err := vm.sortValues(vals, cmp); err != nil {
+	if err := vm.sortValues(vals, cmp, true); err != nil {
 		return value.Undefined, err
 	}
 	itemCount := int64(len(vals))
@@ -3468,7 +3461,7 @@ func hostArrayToSorted(vm *VM, this value.Value, args []value.Value) (value.Valu
 			return value.Undefined, err
 		}
 	}
-	if err := vm.sortValues(vals, cmp); err != nil {
+	if err := vm.sortValues(vals, cmp, false); err != nil {
 		return value.Undefined, err
 	}
 	for i := int64(0); i < length; i++ {

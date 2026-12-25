@@ -6,8 +6,8 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
+	"github.com/samyfodil/warp/hostos"
 	pyruntime "github.com/samyfodil/warp/internal/py/runtime"
 )
 
@@ -28,7 +28,7 @@ func forwardSignals(r *pyruntime.Runtime) func() {
 			case s := <-ch:
 				sig := int(s.(syscall.Signal))
 				if r.SignalFatal(sig) {
-					dieBySignal(sig)
+					hostos.DieBySignal(sig)
 				}
 				r.Signal(sig)
 			case <-done:
@@ -40,16 +40,4 @@ func forwardSignals(r *pyruntime.Runtime) func() {
 		signal.Stop(ch)
 		close(done)
 	}
-}
-
-// dieBySignal ends the process with sig's default action, as CPython does after an uncaught
-// KeyboardInterrupt (SIGINT) or when a signal's default action ends the program. Go's runtime
-// catches some signals without acting on them (SIGUSR1, SIGALRM...) and SIGABRT dumps its
-// goroutines, so the disposition is set to SIG_DFL first (setDefault).
-func dieBySignal(sig int) {
-	signal.Reset(syscall.Signal(sig))
-	setDefault(sig)
-	syscall.Kill(os.Getpid(), syscall.Signal(sig))
-	time.Sleep(100 * time.Millisecond)
-	os.Exit(128 + sig)
 }

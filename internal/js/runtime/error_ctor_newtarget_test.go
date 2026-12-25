@@ -39,7 +39,7 @@ import "testing"
 // DisposableStack / AsyncDisposableStack / ShadowRealm). Three engine-specific values are deliberately
 // kept OUT of every row because the oracles disagree with each other: the "stack" descriptor shape
 // (node: accessor; bun and warp: data property), Error.stackTraceLimit's value (node 10, bun 100) and
-// Error.captureStackTrace.length (node 2, bun 0; warp uses 1, the count of non-optional parameters).
+// Error.captureStackTrace.length (node 2, bun 0; warp has V8's 2).
 func TestErrorCtorUsesNewTargetNotReceiver(t *testing.T) {
 	for _, c := range []struct{ name, src, want string }{
 		// ── the reported bugs ────────────────────────────────────────────────────────────────

@@ -1,0 +1,101 @@
+process binding fn "binding" 1 [length name prototype] true
+process _linkedBinding fn "_linkedBinding" 1 [length name prototype] true
+moduleLoadList: object false true true
+process.binding nope threw Error undefined "No such module: nope"
+   process.binding (node:internal/bootstrap/realm:167:11) | <file>:40:41
+process._linkedBinding nope threw Error ERR_INVALID_MODULE "No such binding was linked: nope"
+   process._linkedBinding (node:internal/bootstrap/realm:174:34) | <file>:41:48
+internalBinding nope threw Error ERR_INVALID_MODULE "No such binding: nope"
+   internalBinding (node:internal/bootstrap/realm:190:34) | filteredInternalBinding (node:internal/test/binding:25:10) | <file>:42:33
+internalBinding internal_only threw Error ERR_INVALID_MODULE "No such binding: internal_only_x"
+   filteredInternalBinding (node:internal/test/binding:21:19) | <file>:43:42
+internalBinding fs -> true
+realm function fn "" 4 [length name prototype] true
+setPrepareStackTraceCallback function
+setEnhanceStackForFatalException function function
+realm returns undefined
+prepareStackTrace: fn "ErrorPrepareStackTrace" 2 [length name prototype] true true false true
+asked builtins,module_wrap,errors
+process keys emitWarning,moduleLoadList,binding,_linkedBinding
+moduleLoadList: object false true true
+binding: fn "binding" 1 [length name prototype] true true true true
+_linkedBinding: fn "_linkedBinding" 1 [length name prototype] true true true true
+moduleLoadList Internal Binding builtins,Internal Binding module_wrap,Internal Binding errors,NativeModule internal/errors
+loaders fn "internalBinding" 1 [length name prototype] true fn "requireBuiltin" 1 [length name prototype] true
+loaderExports internalBinding,BuiltinModule,require true true true true
+class fn "BuiltinModule" 1 [length name prototype allowRequireByUsers setRealmAllowRequireByUsers exposeInternals exists canBeRequiredByUsers canBeRequiredWithoutScheme normalizeRequirableId isBuiltin getSchemeOnlyModuleNames getAllBuiltinModuleIds map] true
+static prototype: object false false false
+static allowRequireByUsers: fn "allowRequireByUsers" 1 [length name] false true false true
+static setRealmAllowRequireByUsers: fn "setRealmAllowRequireByUsers" 1 [length name] false true false true
+static exposeInternals: fn "exposeInternals" 0 [length name] false true false true
+static exists: fn "exists" 1 [length name] false true false true
+static canBeRequiredByUsers: fn "canBeRequiredByUsers" 1 [length name] false true false true
+static canBeRequiredWithoutScheme: fn "canBeRequiredWithoutScheme" 1 [length name] false true false true
+static normalizeRequirableId: fn "normalizeRequirableId" 1 [length name] false true false true
+static isBuiltin: fn "isBuiltin" 1 [length name] false true false true
+static getSchemeOnlyModuleNames: fn "getSchemeOnlyModuleNames" 0 [length name] false true false true
+static getAllBuiltinModuleIds: fn "getAllBuiltinModuleIds" 0 [length name] false true false true
+static map: object true true true
+proto constructor: fn "BuiltinModule" 1 [length name prototype allowRequireByUsers setRealmAllowRequireByUsers exposeInternals exists canBeRequiredByUsers canBeRequiredWithoutScheme normalizeRequirableId isBuiltin getSchemeOnlyModuleNames getAllBuiltinModuleIds map] true true false true
+proto compileForPublicLoader: fn "compileForPublicLoader" 0 [length name] false true false true
+proto getESMFacade: fn "getESMFacade" 0 [length name] false true false true
+proto syncExports: fn "syncExports" 0 [length name] false true false true
+proto compileForInternalLoader: fn "compileForInternalLoader" 0 [length name] false true false true
+map false true true true
+instance filename,id,exports,loaded,loading,module,exportKeys true path.js path {} false false undefined undefined
+new filename,id,exports,loaded,loading,module,exportKeys x/y.js x/y false
+call without new threw TypeError undefined "Class constructor BuiltinModule cannot be invoked without 'new'"
+   <file>:107:29
+new with a symbol threw TypeError undefined "Cannot convert a Symbol value to a string"
+   new BuiltinModule (node:internal/bootstrap/realm:242:24) | <file>:108:30
+static of path true true true path true
+static of fs true true true fs true
+static of node:fs false false false fs true
+static of node:path false false false path true
+static of internal/util true false false undefined false
+static of node:internal/util false false false undefined false
+static of internal/bootstrap/realm true false false undefined false
+static of nope false false false undefined false
+static of 5 false false false undefined false
+isBuiltin false false false
+normalizeRequirableId undefined threw TypeError undefined "String.prototype.startsWith called on null or undefined"
+   startsWith (<anonymous>) | BuiltinModule.normalizeRequirableId (node:internal/bootstrap/realm:305:9) | <file>:115:47
+scheme only sea,sqlite,quic,test,test/reporters true
+all ids node:sea,node:sqlite,node:quic,node:test,node:test/reporters true false false
+missing internal module threw TypeError undefined "Missing internal module 'internal/nope'"
+   requireBuiltin (node:internal/bootstrap/realm:433:19) | <file>:120:36
+missing number threw TypeError undefined "Missing internal module '5'"
+   requireBuiltin (node:internal/bootstrap/realm:433:19) | <file>:121:27
+loaded encodeStr,hexTable,isHexTable true false true true NativeModule internal/querystring
+public internal threw Error undefined "Should not compile internal/querystring for public use"
+   BuiltinModule.compileForPublicLoader (node:internal/bootstrap/realm:340:13) | <file>:126:34
+public true true true true true
+facade true true true true true undefined
+facade before public threw TypeError undefined "Cannot convert undefined or null to object"
+   slice (<anonymous>) | BuiltinModule.getESMFacade (node:internal/bootstrap/realm:356:25) | <file>:134:50
+compile the realm as a module threw TypeError undefined "ObjectDefineProperty is not a function"
+   node:internal/bootstrap/realm:75:1 | BuiltinModule.compileForInternalLoader (node:internal/bootstrap/realm:403:7) | <file>:136:47
+after false false NativeModule path
+allow self threw Error undefined "Should not allow internal/bootstrap/realm"
+   BuiltinModule.allowRequireByUsers (node:internal/bootstrap/realm:269:13) | <file>:139:26
+allowed true true internal/util internal/util
+exposed true false true true
+realm allow fs:true/true internal/util:false/true bogus:false/true path:true/true os:false/false fs,internal/util,bogus,path,node:sea,node:sqlite,node:quic,node:test,node:test/reporters
+realm allow undefined threw TypeError undefined "Array.prototype.filter called on null or undefined"
+   filter (<anonymous>) | BuiltinModule.setRealmAllowRequireByUsers (node:internal/bootstrap/realm:279:19) | <file>:149:37
+binding fs -> true
+emitWarning Access to process.binding('async_wrap') is deprecated. DeprecationWarning DEP0111
+binding async_wrap -> true
+binding util -> isExternal,isDate,isNativeError,isRegExp,isAsyncFunction,isPromise,isMap,isSet,isMapIterator,isSetIterator,isArrayBuffer,isDataView,isAnyArrayBuffer,isArrayBufferView,isTypedArray,isUint8Array
+binding natives -> object
+binding nope threw Error undefined "No such module: nope"
+   process.binding (node:internal/bootstrap/realm:167:11) | <file>:155:30
+binding symbol threw Error undefined "No such module: Symbol(s)"
+   process.binding (node:internal/bootstrap/realm:167:11) | <file>:156:32
+linked threw Error undefined "no linked x"
+   getLinked (<file>:72:37) | process._linkedBinding (node:internal/bootstrap/realm:174:34) | <file>:157:24
+internalBinding fs -> true
+moduleLoadList Internal Binding builtins,Internal Binding module_wrap,Internal Binding errors,NativeModule internal/errors,NativeModule internal/querystring,Internal Binding fs,Internal Binding async_wrap
+asked builtins,module_wrap,errors,fs,async_wrap
+realm without setPrepareStackTraceCallback threw TypeError undefined "setPrepareStackTraceCallback is not a function"
+   setupPrepareStackTrace (node:internal/bootstrap/realm:463:3) | node:internal/bootstrap/realm:480:1 | <file>:162:55

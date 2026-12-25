@@ -24,7 +24,7 @@ func ParseWrapped(filename, src string, params []string, extensions int, opts ..
 	fparams := make([]ast.Param, len(params))
 	for i, name := range params {
 		if !isParamName(name) {
-			return nil, fmt.Errorf("%s: Line 1:1 Unexpected token in parameter name '%s'", filename, name)
+			return nil, fmt.Errorf("SyntaxError: Unexpected token in parameter name '%s'", name)
 		}
 		fparams[i] = ast.Param{Name: name}
 	}
@@ -45,7 +45,7 @@ func ParseWrapped(filename, src string, params []string, extensions int, opts ..
 	}
 	p.closeScope()
 	if err := p.errors.Err(); err != nil {
-		return nil, err
+		return nil, p.located(err)
 	}
 	fn := &ast.FuncLit{Params: fparams, Body: body,
 		Source: "function (" + strings.Join(params, ", ") + ") {\n" + src + "\n}"}
@@ -61,10 +61,11 @@ func ParseWrapped(filename, src string, params []string, extensions int, opts ..
 	}
 	program := &ast.Program{Body: []ast.Stmt{&ast.ExprStmt{X: top}}}
 	if err := checkEarlyErrors(program.Body, p.sawSuper, p.sawPrivate); err != nil {
-		return nil, err
+		return nil, p.located(err)
 	}
 	program.Source = &ast.SourceInfo{Name: p.file.Name(), Text: src, Parse: ast.ParseSpec{Kind: ast.SourceWrapped,
-		NoUsing: p.noUsing, Eager: p.eagerAll, Params: params, Extensions: extensions}}
+		Without: p.without, Eager: p.eagerAll, Params: params, Extensions: extensions},
+		SourceURL: p.sourceURL.value, SourceMappingURL: p.sourceMappingURL.value}
 	return program, nil
 }
 

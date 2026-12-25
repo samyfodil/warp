@@ -24,6 +24,10 @@ const (
 	ahsEmitInitScript
 	ahsEmitBeforeScript
 	ahsEmitAfterScript
+	ahsEmitAfterPop
+	ahsPopAsyncContext
+	ahsEmitBeforePush
+	ahsPushAsyncContext
 
 	ahsHookCtor
 	ahsHookThrowInit
@@ -111,6 +115,10 @@ var ahSites = [numAhs]struct {
 	ahsEmitInitScript:     {script: scriptInternalHooks, name: "emitInitScript", line: 505, column: 3},
 	ahsEmitBeforeScript:   {script: scriptInternalHooks, name: "emitBeforeScript", line: 513, column: 5},
 	ahsEmitAfterScript:    {script: scriptInternalHooks, name: "emitAfterScript", line: 519, column: 5},
+	ahsEmitAfterPop:       {script: scriptInternalHooks, name: "emitAfterScript", line: 521, column: 3},
+	ahsPopAsyncContext:    {script: scriptInternalHooks, name: "popAsyncContext", line: 559, column: 12},
+	ahsEmitBeforePush:     {script: scriptInternalHooks, name: "emitBeforeScript", line: 510, column: 3},
+	ahsPushAsyncContext:   {script: scriptInternalHooks, name: "pushAsyncContext", line: 543, column: 12},
 
 	ahsHookCtor:                {script: scriptHooks, name: "AsyncHook", line: 76, column: 17, construct: true},
 	ahsHookThrowInit:           {script: scriptHooks, name: "AsyncHook", line: 78, column: 13, construct: true},

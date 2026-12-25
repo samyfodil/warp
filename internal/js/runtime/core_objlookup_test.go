@@ -164,7 +164,7 @@ func TestCorePrivateSymbolLookups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := vm.toString(want); got != "true,42,,function,function,function" {
+	if got := vm.toString(want); got != "true,42,,undefined,function,undefined" {
 		t.Errorf("got %q", got)
 	}
 }

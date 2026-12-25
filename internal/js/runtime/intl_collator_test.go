@@ -13,12 +13,31 @@ func TestCollatorDropsUnsupportedCollation(t *testing.T) {
 		{`new Intl.Collator("en-US-u-co-phonebk").resolvedOptions().collation`, "default"}, // no en tailoring
 		// de HAS a phonebk tailoring in the CLDR data we ship, so it is honored and reflected.
 		{`new Intl.Collator("de-DE-u-co-phonebk").resolvedOptions().collation`, "phonebk"},
-		{`new Intl.Collator("de-DE-u-co-phonebk").resolvedOptions().locale`, "de-DE-u-co-phonebk"},
+		// ICU's collation tree has de and de_AT but no de_DE, so V8's Collator resolves de-DE as de.
+		{`new Intl.Collator("de-DE-u-co-phonebk").resolvedOptions().locale`, "de-u-co-phonebk"},
 		// An unsupported collation OPTION falls back to the extension, not to the option.
 		{`new Intl.Collator("de-u-co-phonebk",{collation:"pinyin"}).resolvedOptions().collation`, "phonebk"},
 		{`new Intl.Collator("en-u-co-phonebk",{collation:"pinyin"}).resolvedOptions().collation`, "default"},
 		// usage "search" never reports a collation.
 		{`new Intl.Collator("de-DE-u-co-phonebk",{usage:"search"}).resolvedOptions().collation`, "default"},
+	}
+	for _, c := range cases {
+		if got := evalString(t, c.src); got != c.want {
+			t.Errorf("%s = %q, want %q", c.src, got, c.want)
+		}
+	}
+}
+
+// ignorePunctuation makes punctuation and spaces ignorable and leaves letters ordered; Thai turns it
+// on by default. Expectations are node 26's.
+func TestCollatorIgnorePunctuationKeepsLetterOrder(t *testing.T) {
+	cases := []struct{ src, want string }{
+		{`String(new Intl.Collator("en",{ignorePunctuation:true}).compare("a","b"))`, "-1"},
+		{`String(new Intl.Collator("en",{ignorePunctuation:true}).compare("a b","ab"))`, "0"},
+		{`String(new Intl.Collator("en",{ignorePunctuation:true}).compare("a-b","ab"))`, "0"},
+		{`String(new Intl.Collator("th").compare("ก","ข"))`, "-1"},
+		{`["c","a","b"].sort(new Intl.Collator("th").compare).join()`, "a,b,c"},
+		{`String("a".localeCompare("b","th"))`, "-1"},
 	}
 	for _, c := range cases {
 		if got := evalString(t, c.src); got != c.want {

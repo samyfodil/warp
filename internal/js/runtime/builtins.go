@@ -150,7 +150,11 @@ func (vm *VM) InstallBuiltins() error {
 	if err := vm.markExitFrameBuiltins(); err != nil {
 		return err
 	}
-	return vm.nameStackBuiltins()
+	if err := vm.nameStackBuiltins(); err != nil {
+		return err
+	}
+	// After the builtins, as V8 installs its extensions: an API function, which no stack trace shows.
+	return vm.installExtensions()
 }
 
 func (vm *VM) installBuiltins() error {
@@ -414,16 +418,15 @@ func (vm *VM) installBuiltins() error {
 		if err := vm.defineMethods(errCtor, map[string]HostFunc{"captureStackTrace": hostErrorCaptureStackTrace}); err != nil {
 			return err
 		}
-		if err := vm.setMethodLengths(errCtor.Ref(), map[string]int{"isError": 1, "captureStackTrace": 1}); err != nil {
+		if err := vm.setMethodLengths(errCtor.Ref(), map[string]int{"isError": 1, "captureStackTrace": 2}); err != nil {
 			return err
 		}
 		// Error.stackTraceLimit: how many frames an Error records when created (errorstack.go reads it).
-		// Default 10 follows V8 (JSC uses 100).
 		limitKey, err := vm.internPropKey("stackTraceLimit")
 		if err != nil {
 			return err
 		}
-		if err := vm.defineOwnProp(errCtor.Ref(), limitKey, value.Number(10), value.PropWritable|value.PropEnumerable|value.PropConfigurable); err != nil {
+		if err := vm.defineOwnProp(errCtor.Ref(), limitKey, value.Number(float64(vm.initialStackTraceLimit)), value.PropWritable|value.PropEnumerable|value.PropConfigurable); err != nil {
 			return err
 		}
 	}
@@ -531,6 +534,10 @@ func (vm *VM) installBuiltins() error {
 	// arms a protector: a delete moves the entries after it and trips a watched object's latch, which
 	// would leave a realm built without a feature with its fast paths off for good.
 	if err := vm.removeDisabledFeatures(); err != nil {
+		return err
+	}
+	// V8's key order moves entries too, so it comes before the same captures.
+	if err := vm.orderBuiltinKeys(); err != nil {
 		return err
 	}
 	vm.watchPromise()
@@ -1450,7 +1457,7 @@ func (vm *VM) installErrorCtor(name string, parentProto uint32, displayName stri
 // newError builds an Error-family instance of the given kind ("TypeError", "ReferenceError", …)
 // with message msg. With builtins installed it is a real object whose [[Prototype]] is the
 // kind's prototype (so .name is inherited and `e instanceof TypeError` holds); otherwise it
-// falls back to the "Kind: msg" message string.
+// falls back to the "Kind: msg" message string. Its message is non-enumerable, as the constructor's.
 func (vm *VM) newError(kind, msg string) (value.Value, error) {
 	if proto, ok := vm.errProtos[kind]; ok && proto != 0 {
 		obj, err := vm.newObject()
@@ -1465,7 +1472,7 @@ func (vm *VM) newError(kind, msg string) (value.Value, error) {
 		if err != nil {
 			return value.Undefined, err
 		}
-		if err := vm.SetProperty(obj, "message", msgV); err != nil {
+		if err := vm.defineOwnProp(obj.Ref(), vm.mustKey("message"), msgV, value.PropWritable|value.PropConfigurable); err != nil {
 			return value.Undefined, err
 		}
 		return obj, nil
@@ -2078,9 +2085,12 @@ func (vm *VM) addErrorData(this value.Value) error {
 
 // hasErrorData reports whether objRef has the [[ErrorData]] internal slot (an Error instance).
 func (vm *VM) hasErrorData(objRef uint32) bool {
-	k, err := vm.internPropKey(errorDataKey)
-	if err != nil {
-		return false
+	k := vm.mem.ReadUint32(mem.HdrErrorDataKey)
+	if k == 0 {
+		var err error
+		if k, err = vm.internPropKey(errorDataKey); err != nil {
+			return false
+		}
 	}
 	_, ok := vm.privateEntry(objRef, k)
 	return ok
@@ -2128,7 +2138,7 @@ func hostErrorCaptureStackTrace(vm *VM, _ value.Value, args []value.Value) (valu
 	if !vm.isExtensible(target.Ref()) {
 		return value.Undefined, vm.typeErr("Cannot define property stack, object is not extensible")
 	}
-	trace, err := vm.captureTraceFor(arg(args, 1))
+	trace, detail, err := vm.captureTraceFor(arg(args, 1))
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2150,7 +2160,10 @@ func hostErrorCaptureStackTrace(vm *VM, _ value.Value, args []value.Value) (valu
 	if !defined {
 		return value.Undefined, vm.defineFailure(target.Ref(), k)
 	}
-	return value.Undefined, vm.setPrivateSlot(target.Ref(), capturedTraceKey, trace)
+	if err := vm.setPrivateSlot(target.Ref(), capturedTraceKey, trace); err != nil || !vm.captureDetail {
+		return value.Undefined, err
+	}
+	return value.Undefined, vm.keepDetail(target.Ref(), detail)
 }
 
 // capturedStackAccessors are the getter and setter of the "stack" captureStackTrace installs,

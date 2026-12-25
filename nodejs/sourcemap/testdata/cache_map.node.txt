@@ -1,0 +1,33 @@
+size empty ok 0
+set a ok undefined
+set b ok undefined
+get k1 ok a
+get k2 same ok true
+get k3 ok b
+get none ok undefined
+size ok 3
+instance keys ok 0
+set again ok undefined
+after set again ok a2,a,a2
+order ok k1=a2,k2=a,k3=a2
+iterate adding ok k1,k2,k3,k4
+iterator shape ok true,next Symbol(Symbol.iterator),next,0,false,true
+iterator done stays ok {"done":false,"value":["k1",{"d":"a2"}]} {"done":true} value,done
+set primitive TypeError WeakRef: invalid target | at SourceMapCacheMap.set (node:internal/source_map/source_map_cache_map:64:21)
+set undefined TypeError WeakRef: invalid target | at SourceMapCacheMap.set (node:internal/source_map/source_map_cache_map:64:21)
+size after bad ok 5
+set string keys ok undefined
+get a b ok s,s,
+set keys null TypeError Array.prototype.forEach called on null or undefined | at SourceMapCacheMap.set (node:internal/source_map/source_map_cache_map:65:5)
+other keys ok n,n,n,n,
+set returns ok undefined
+size end ok 11
+brand get TypeError Cannot read private member #weakModuleMap from an object whose class did not declare it | at Object.get (node:internal/source_map/source_map_cache_map:75:26)
+brand size TypeError Cannot read private member #weakModuleMap from an object whose class did not declare it | at get size (node:internal/source_map/source_map_cache_map:88:17)
+brand set TypeError Cannot read private member #weakModuleMap from an object whose class did not declare it | at node:internal/source_map/source_map_cache_map:65:47 | at Object.set (node:internal/source_map/source_map_cache_map:65:5)
+brand set empty TypeError Cannot read private member #finalizationRegistry from an object whose class did not declare it | at Object.set (node:internal/source_map/source_map_cache_map:67:10)
+brand iterator TypeError Cannot read private member #weakModuleMap from an object whose class did not declare it | at [Symbol.iterator] (node:internal/source_map/source_map_cache_map:92:27)
+proto frozen ok true
+proto keys ok constructor,set,get,size,Symbol(Symbol.iterator)
+class ok SourceMapCacheMap,0,function
+call class TypeError Class constructor SourceMapCacheMap cannot be invoked without 'new' | 

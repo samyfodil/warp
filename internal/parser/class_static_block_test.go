@@ -39,14 +39,14 @@ func TestClassStaticBlockEarlyErrors(t *testing.T) {
 		{"arguments via arrow param default", `class A { static { ((v = arguments) => v)() } }`, "'arguments'"},
 
 		// ── [~Return] ───────────────────────────────────────────────────────────────────────────
-		{"bare return", `class A { static { return; } }`, "'return'"},
-		{"return with value", `class A { static { return 1; } }`, "'return'"},
-		{"return in nested block", `class A { static { if (b) { return 1; } } }`, "'return'"},
-		{"return in loop", `class A { static { for (;;) { return; } } }`, "'return'"},
-		{"return in try", `class A { static { try { return } finally {} } }`, "'return'"},
-		{"return in switch", `class A { static { switch (b) { case 1: return; } } }`, "'return'"},
-		{"return in labelled block", `class A { static { L: { return; } } }`, "'return'"},
-		{"return in nested class block", `class A { static { class B { static { return; } } } }`, "'return'"},
+		{"bare return", `class A { static { return; } }`, "Illegal return statement"},
+		{"return with value", `class A { static { return 1; } }`, "Illegal return statement"},
+		{"return in nested block", `class A { static { if (b) { return 1; } } }`, "Illegal return statement"},
+		{"return in loop", `class A { static { for (;;) { return; } } }`, "Illegal return statement"},
+		{"return in try", `class A { static { try { return } finally {} } }`, "Illegal return statement"},
+		{"return in switch", `class A { static { switch (b) { case 1: return; } } }`, "Illegal return statement"},
+		{"return in labelled block", `class A { static { L: { return; } } }`, "Illegal return statement"},
+		{"return in nested class block", `class A { static { class B { static { return; } } } }`, "Illegal return statement"},
 
 		// ── NEGATIVE rows: what must NOT change ─────────────────────────────────────────────────
 		// `arguments` inside a nested ORDINARY function is that function's own binding.
@@ -76,8 +76,8 @@ func TestClassStaticBlockEarlyErrors(t *testing.T) {
 			case c.wantErr != "" && err == nil:
 				t.Fatalf("accepted, want SyntaxError: %q", c.src)
 			case c.wantErr != "":
-				if !strings.Contains(err.Error(), "SyntaxError") || !strings.Contains(err.Error(), c.wantErr) {
-					t.Fatalf("wrong error for %q: got %v, want a SyntaxError mentioning %s", c.src, err, c.wantErr)
+				if !strings.Contains(err.Error(), c.wantErr) {
+					t.Fatalf("wrong error for %q: got %v, want one mentioning %s", c.src, err, c.wantErr)
 				}
 			}
 		})

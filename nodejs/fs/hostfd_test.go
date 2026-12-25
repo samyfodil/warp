@@ -1,15 +1,18 @@
 package fs_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
+
+	"github.com/samyfodil/warp/hostos"
 )
 
 // The program's descriptors number the files it opened through the host (docs/57), the lowest free
-// number first after the standard streams, and nothing else: a number it did not open reaches no
-// descriptor of the embedding process.
+// number first after the standard streams and the descriptors the process inherited (fork's IPC
+// channel, a lock flock(1) holds), as node's are; and nothing else: a number it did not open reaches
+// no descriptor of the embedding process.
 func TestDescriptorsAreTheProgramsOwn(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "f")
 	if err := os.WriteFile(path, []byte("hello"), 0o644); err != nil {
@@ -40,10 +43,19 @@ func TestDescriptorsAreTheProgramsOwn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := v.String(), "3 4 hello 3 EBADF EBADF"; got != want {
-		t.Fatalf("got %q, want %q", got, want)
+	taken := map[int]bool{}
+	if in, ok := hostos.Real().Proc.(hostos.Inheritor); ok {
+		for _, d := range in.Inherited() {
+			taken[d.Fd] = true
+		}
 	}
-	if !strings.HasPrefix(v.String(), "3 ") {
-		t.Fatal("descriptors do not start after the standard streams")
+	var free []int
+	for fd := 3; len(free) < 2; fd++ {
+		if !taken[fd] {
+			free = append(free, fd)
+		}
+	}
+	if got, want := v.String(), fmt.Sprintf("%d %d hello %d EBADF EBADF", free[0], free[1], free[0]); got != want {
+		t.Fatalf("got %q, want %q", got, want)
 	}
 }

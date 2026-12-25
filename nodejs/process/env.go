@@ -69,6 +69,14 @@ func (e *envInterceptor) Get(_, key js.Value) (js.Value, bool, error) {
 }
 
 func (e *envInterceptor) Set(_, key, v js.Value, _, _ bool) (bool, error) {
+	if builtin.OptionBool(e.r, "--pending-deprecation") && !v.IsString() && !v.IsNumber() && !v.IsBool() &&
+		builtin.EmitProcessEnvWarning(e.r) {
+		if err := builtin.ProcessEmitWarning(e.r, "Assigning any value other than a string, number, or boolean to a "+
+			"process.env property is deprecated. Please make sure to convert the value to a string before setting "+
+			"process.env with it.", "DeprecationWarning", "DEP0104"); err != nil {
+			return false, err
+		}
+	}
 	k, err := key.ToString()
 	if err != nil {
 		return false, err

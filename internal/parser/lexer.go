@@ -261,6 +261,15 @@ func (self *_parser) peek() token.Token {
 	return tok
 }
 
+// peekLine is peek, and whether a line terminator comes before that token.
+func (self *_parser) peekLine() (token.Token, bool) {
+	implicitSemicolon, insertSemicolon, chr, chrOffset, offset := self.implicitSemicolon, self.insertSemicolon, self.chr, self.chrOffset, self.offset
+	tok, _, _, _ := self.scan()
+	newline := self.implicitSemicolon || self.lineBreakSeen
+	self.implicitSemicolon, self.insertSemicolon, self.chr, self.chrOffset, self.offset = implicitSemicolon, insertSemicolon, chr, chrOffset, offset
+	return tok, newline
+}
+
 func (self *_parser) scan() (tkn token.Token, literal string, parsedLiteral unistring.String, idx file.Idx) {
 
 	self.implicitSemicolon = false
@@ -398,7 +407,7 @@ func (self *_parser) scan() (tkn token.Token, literal string, parsedLiteral unis
 				// Annex B's SingleLineHTMLCloseComment: in a script, --> at the start of a line (nothing but
 				// whitespace and comments before it since the line break, or the input's start) is a comment.
 				if self.chr == '-' && (self.lineBreakSeen || !self.scannedAny) && strings.HasPrefix(self.str[self.chrOffset:], "->") {
-					self.htmlComment(idx)
+					self.htmlComment(idx, len("-->"))
 					continue
 				}
 				tkn = self.switch3(token.MINUS, token.SUBTRACT_ASSIGN, '-', token.DECREMENT)
@@ -414,6 +423,9 @@ func (self *_parser) scan() (tkn token.Token, literal string, parsedLiteral unis
 				}
 			case '/':
 				if self.chr == '/' {
+					if self.offset < self.length && (self.str[self.offset] == '#' || self.str[self.offset] == '@') {
+						self.magicComment(self.offset + 1)
+					}
 					self.skipSingleLineComment()
 					continue
 				} else if self.chr == '*' {
@@ -434,7 +446,7 @@ func (self *_parser) scan() (tkn token.Token, literal string, parsedLiteral unis
 				tkn = self.switch2(token.EXCLUSIVE_OR, token.EXCLUSIVE_OR_ASSIGN)
 			case '<':
 				if self.chr == '!' && strings.HasPrefix(self.str[self.chrOffset:], "!--") { // Annex B's SingleLineHTMLOpenComment
-					self.htmlComment(idx)
+					self.htmlComment(idx, len("<!--"))
 					continue
 				}
 				tkn = self.switch4(token.LESS, token.LESS_OR_EQUAL, '<', token.SHIFT_LEFT, token.SHIFT_LEFT_ASSIGN)
@@ -609,6 +621,85 @@ func (self *_parser) read() {
 	}
 }
 
+// A magicURL is the value of the last magic comment of its kind, and the offset of its '='.
+type magicURL struct {
+	value string
+	at    int
+}
+
+// set records value, read at offset at, unless a later comment was read before: a rescan of the
+// text ahead of it changes nothing.
+func (m *magicURL) set(at int, value string) {
+	if at >= m.at {
+		m.at, m.value = at, value
+	}
+}
+
+// magicComment reads a `//#` or `//@` comment, its text after the sign starting at i, as V8's
+// Scanner::TryToParseMagicComment does: whitespace, then `sourceURL=` or `sourceMappingURL=`, then
+// the value, which ends at whitespace. Whitespace may follow it; anything else clears it.
+func (self *_parser) magicComment(i int) {
+	s := self.str
+	r, w := magicRune(s, i)
+	if !isLineWhiteSpace(r) {
+		return
+	}
+	for isLineWhiteSpace(r) {
+		i += w
+		r, w = magicRune(s, i)
+	}
+	name := i
+	for r >= 0 && r != '=' && !isLineWhiteSpace(r) && !isLineTerminator(r) {
+		i += w
+		r, w = magicRune(s, i)
+	}
+	var m *magicURL
+	switch s[name:i] {
+	case "sourceURL":
+		m = &self.sourceURL
+	case "sourceMappingURL":
+		m = &self.sourceMappingURL
+	default:
+		return
+	}
+	if r != '=' {
+		return
+	}
+	at := i
+	i += w
+	r, w = magicRune(s, i)
+	for isLineWhiteSpace(r) {
+		i += w
+		r, w = magicRune(s, i)
+	}
+	start := i
+	for r >= 0 && !isLineWhiteSpace(r) && !isLineTerminator(r) {
+		i += w
+		r, w = magicRune(s, i)
+	}
+	value := s[start:i]
+	for r >= 0 && !isLineTerminator(r) {
+		if !isLineWhiteSpace(r) {
+			value = ""
+			break
+		}
+		i += w
+		r, w = magicRune(s, i)
+	}
+	m.set(at, value)
+}
+
+// magicRune is the character at offset i of s and its width, -1 at the end.
+func magicRune(s string, i int) (rune, int) {
+	if i >= len(s) {
+		return -1, 0
+	}
+	if b := s[i]; b < utf8.RuneSelf {
+		return rune(b), 1
+	}
+	return wtf8.DecodeRuneInString(s[i:])
+}
+
 // skipSingleLineComment's fast path bulk-finds the next line terminator or EOF in self.str; it bails to
 // the original loop on a non-ASCII byte (WTF-8, U+2028/U+2029).
 func (self *_parser) skipSingleLineComment() {
@@ -769,7 +860,12 @@ func (self *_parser) scanMantissa(base int, allowSeparator bool) {
 		afterUnderscore := self.chr == '_'
 		self.read()
 		if afterUnderscore && !isDigit(self.chr, base) {
-			self.error(self.chrOffset, "Only one underscore is allowed as numeric separator")
+			at := self.idxOf(self.chrOffset)
+			if self.chr == '_' {
+				self.errorSpan(at, at+1, "Only one underscore is allowed as numeric separator")
+			} else {
+				self.errorSpan(at, at+1, "Numeric separators are not allowed at the end of numeric literals")
+			}
 		}
 	}
 }
@@ -907,13 +1003,17 @@ func (self *_parser) scanString(offset int, parse bool) (literal string, parsed 
 	literal = self.str[offset:self.chrOffset]
 	if parse {
 		parsed, err = parseStringLiteral(literal[1:len(literal)-1], length, isUnicode, false)
+		if err != "" {
+			self.escapeError(offset+1, literal[1:len(literal)-1])
+		}
 	}
 	return
 
 newline:
-	self.scanNewline()
+	// A string's ILLEGAL token ends before the line terminator, as V8's does.
 	errStr := "String not terminated"
 	if quote == '/' || quote == -1 {
+		self.scanNewline()
 		errStr = "Invalid regular expression: missing /"
 		self.error(self.idxOf(offset), errStr)
 	}
@@ -934,7 +1034,14 @@ func (self *_parser) scanNewline() {
 	self.read()
 }
 
-func (self *_parser) parseTemplateCharacters() (literal string, parsed unistring.String, finished bool, parseErr, err string) {
+// templateEscape is a template segment's first escape that does not cook: V8's message and its
+// extent in the source, as offsets.
+type templateEscape struct {
+	msg        string
+	start, end int
+}
+
+func (self *_parser) parseTemplateCharacters() (literal string, parsed unistring.String, finished bool, bad templateEscape, err string) {
 	offset := self.chrOffset
 	var end int
 	length := 0
@@ -958,11 +1065,6 @@ func (self *_parser) parseTemplateCharacters() (literal string, parsed unistring
 				}
 				self.scanNewline()
 			} else {
-				if self.chr == '8' || self.chr == '9' {
-					if parseErr == "" {
-						parseErr = "\\8 and \\9 are not allowed in template strings."
-					}
-				}
 				l, u := self.scanEscape('`')
 				length += l
 				if u {
@@ -990,11 +1092,17 @@ func (self *_parser) parseTemplateCharacters() (literal string, parsed unistring
 		length++
 	}
 	literal = self.str[offset:end]
+	if msg, s, e := badEscape(literal, true); msg != "" {
+		bad = templateEscape{msg, offset + s, offset + e}
+	}
 	if hasCR {
 		literal = normaliseCRLF(literal)
 	}
-	if parseErr == "" {
-		parsed, parseErr = parseStringLiteral(literal, length, isUnicode, true)
+	if bad.msg == "" {
+		var perr string
+		if parsed, perr = parseStringLiteral(literal, length, isUnicode, true); perr != "" {
+			bad = templateEscape{perr, offset, offset}
+		}
 	}
 	self.insertSemicolon = true
 	return
@@ -1322,6 +1430,11 @@ func (self *_parser) scanNumericLiteral(decimalPoint bool) (token.Token, string)
 				base = 2
 			case '.', 'e', 'E':
 			default:
+				if self.chr == '_' {
+					at := self.idxOf(self.chrOffset)
+					self.errorSpan(at, at+1, "Numeric separator can not be used after leading 0.")
+					return token.ILLEGAL, self.str[offset:self.chrOffset]
+				}
 				// LegacyOctalLikeDecimalIntegerLiteral. Consume the octal-looking run first.
 				self.scanMantissa(8, false)
 				if !isDecimalDigit(self.chr) {
@@ -1335,6 +1448,11 @@ func (self *_parser) scanNumericLiteral(decimalPoint bool) (token.Token, string)
 				// `.` DecimalDigits_opt ExponentPart_opt applies to it too — `08.5` is 8.5 and `09e2`
 				// is 900. Fall through to the fraction/exponent code below.
 				self.scanMantissa(10, false)
+				if self.chr == '_' { // V8 scans a NonOctalDecimalIntegerLiteral's digits with no separators
+					at := self.idxOf(self.chrOffset)
+					self.errorSpan(at, at+1, "Invalid or unexpected token")
+					return token.ILLEGAL, self.str[offset:self.chrOffset]
+				}
 			}
 			if base > 0 {
 				self.read()
@@ -1377,11 +1495,90 @@ end:
 	return tkn, self.str[offset:self.chrOffset]
 }
 
-// htmlComment skips an Annex B HTML-like comment (<!-- or -->) to the end of its line. A module has
-// none: V8 reports it there, where the spec would read the characters as operators.
-func (self *_parser) htmlComment(idx file.Idx) {
+// htmlComment skips an Annex B HTML-like comment (<!-- or -->, its opener n long, at idx) to the end
+// of its line. A module has none: V8 reports it there, at the opener's last character, where the spec
+// would read the characters as operators.
+func (self *_parser) htmlComment(idx file.Idx, n int) {
 	if self.isModule {
-		self.error(idx, "HTML comments are not allowed in modules")
+		at := idx + file.Idx(n-1)
+		self.errorSpan(at, at+1, "HTML comments are not allowed in modules")
 	}
 	self.skipSingleLineComment()
+}
+
+const errUnicodeEscape = "Invalid Unicode escape sequence"
+
+// escapeError reports V8's error for the first escape that does not scan in s, a string literal's
+// text at offset off.
+func (self *_parser) escapeError(off int, s string) {
+	if msg, start, end := badEscape(s, false); msg != "" {
+		self.errorSpan(self.idxOf(off+start), self.idxOf(off+end), msg)
+	}
+}
+
+// badEscape finds the first escape in s that V8's scanner rejects, and the message and extent V8
+// gives it: a short \x or \u escape over the escape as long as it should be, a \u{ with no digits or
+// no closing brace at that character, a code point past U+10FFFF through the digit that overflows.
+// A template's text (template) also rejects an octal escape, over its digits after the first (V8's
+// octal_pos), and \8 and \9, at the backslash.
+func badEscape(s string, template bool) (msg string, start, end int) {
+	hexRun := func(i, n int) bool {
+		for j := i; j < i+n; j++ {
+			if j >= len(s) {
+				return false
+			}
+			if _, ok := hex2decimal(s[j]); !ok {
+				return false
+			}
+		}
+		return true
+	}
+	for i := 0; i+1 < len(s); i++ {
+		if s[i] != '\\' {
+			continue
+		}
+		switch c := s[i+1]; {
+		case c == 'x':
+			if !hexRun(i+2, 2) {
+				return "Invalid hexadecimal escape sequence", i, i + 4
+			}
+			i += 3
+		case c == 'u':
+			if i+2 < len(s) && s[i+2] == '{' {
+				j, v := i+3, rune(0)
+				for ; j < len(s); j++ {
+					d, ok := hex2decimal(s[j])
+					if !ok {
+						break
+					}
+					if v = v<<4 | d; v > utf8.MaxRune {
+						return "Undefined Unicode code-point", i, j + 1
+					}
+				}
+				if j == i+3 || j >= len(s) || s[j] != '}' {
+					return errUnicodeEscape, j, j + 1
+				}
+				i = j
+			} else {
+				if !hexRun(i+2, 4) {
+					return errUnicodeEscape, i, i + 6
+				}
+				i += 5
+			}
+		case template && c >= '0' && c <= '7':
+			j, v := i+2, int(c-'0')
+			for ; j < len(s) && j < i+4 && s[j] >= '0' && s[j] <= '7' && v*8+int(s[j]-'0') < 256; j++ {
+				v = v*8 + int(s[j]-'0')
+			}
+			if c != '0' || j > i+2 || j < len(s) && (s[j] == '8' || s[j] == '9') {
+				return "Octal escape sequences are not allowed in template strings.", i + 1, j - 1
+			}
+			i++
+		case template && (c == '8' || c == '9'):
+			return "\\8 and \\9 are not allowed in template strings.", i, i + 1
+		default:
+			i++
+		}
+	}
+	return "", 0, 0
 }

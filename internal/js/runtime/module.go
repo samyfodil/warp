@@ -42,6 +42,13 @@ type module struct {
 	realmKnown, dead bool
 	// pins is the cells pinned for this module alone (pinOwned), unpinned when it dies.
 	pins []uint32
+	// placeholders are boxes for top-level bindings, by interned name, made for a namespace read
+	// between the module's instantiation and the start of its body (V8 makes a module's bindings
+	// when it instantiates the module). The prologue adopts them when it publishes its bindings.
+	placeholders map[uint32]uint32
+	// bodyStartAt caches bodyStart once bodyStartSet.
+	bodyStartAt  int32
+	bodyStartSet bool
 	// resource is the name the embedder ran or registered the unit under (V8's ScriptOrigin
 	// resource name), which its frames report: stored code keeps the name it was compiled under, and
 	// runs under another. Empty when that is the compiled name.
@@ -101,6 +108,9 @@ type module struct {
 	// Evaluate state machine can carry both distinctly.
 	namespace   value.Value
 	evalPromise value.Value
+	// topLevel is V8's [[TopLevelCapability]] of a module with top-level await, which Module::Evaluate
+	// hands the host (topLevelPromise): undefined until it is first asked for.
+	topLevel value.Value
 	// deferredNs is the spec's [[DeferredNamespace]]: the DEFERRED Module Namespace exotic every
 	// `import defer` / `import.defer` of this module shares. It is a different object from namespace
 	// (GetModuleNamespace keys the cache on the phase), exists from the first deferred import, and
@@ -117,6 +127,8 @@ type module struct {
 	// resolve only through deps. instantiated is its InstantiateModuleRecord having succeeded.
 	explicit     bool
 	instantiated bool
+	// perfNamed is the unit's bytecode having been named in the perf map (perfBasicUnit).
+	perfNamed bool
 	// hostDefined is the unit's [[HostDefined]] (SetUnitHostDefined): what the dynamic import hook
 	// is handed to tell referrers apart.
 	hostDefined value.Value

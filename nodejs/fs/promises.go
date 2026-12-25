@@ -154,11 +154,11 @@ func (a *api) pRm(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 		a.at(sPRmOptions)
-		rec, force, err := a.rmdirOptions(c.Argument(1), true)
+		o, err := a.rmdirOptions(c.Argument(1), true)
 		if err != nil {
 			return js.Value{}, err
 		}
-		return a.promised("rm", awaited{}, a.none, p, rec, force)
+		return a.promised("rm", awaited{}, a.none, p, o.recursive, o.force, o.maxRetries, o.retryDelay)
 	})
 }
 
@@ -169,7 +169,7 @@ func (a *api) pRmdir(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		mode, err := a.rmdirMode(c.Argument(1), rmdirStat, false, &pRmdirAt)
+		mode, o, err := a.rmdirMode(c.Argument(1), rmdirStat, false, &pRmdirAt)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -184,7 +184,7 @@ func (a *api) pRmdir(c js.FunctionCall) (js.Value, error) {
 				return chain[2:]
 			}
 			return nil
-		}, a.none, p, mode)
+		}, a.none, p, mode, o.maxRetries, o.retryDelay)
 	})
 }
 
@@ -613,10 +613,10 @@ func (a *api) promisesWriteFile(this, path, data, options js.Value) (js.Value, e
 		if err != nil {
 			return js.Value{}, err
 		}
-		// open's failure goes on to what awaits writeFile; the write's and the sync's end at
-		// handleFdClose's and handleFdSync's then
+		// open's failure goes on to what awaits writeFile; the write's and the sync's go on from the
+		// last await to it too, as V8 follows handleFdClose's then into writeFile's promise
 		chain := []awaited{awaitAt(sPOpen, js.Value{}), awaitAt(sPWriteFile, this), awaitAt(sPWriteView, js.Value{}),
-			a.lastAwait(sPWFHViewWrote), awaitAt(sPFsync, js.Value{}), a.lastAwait(sPFsCall)}
+			awaitAt(sPWFHViewWrote, js.Value{}), awaitAt(sPFsync, js.Value{}), awaitAt(sPFsCall, js.Value{})}
 		return a.promisedVia("writeFile", chain, func(chain []awaited, werr error) []awaited {
 			switch {
 			case failedIn(werr, "open"):
@@ -714,9 +714,10 @@ func (a *api) promisesReadFile(this, path, options js.Value) (js.Value, error) {
 		return js.Value{}, err
 	}
 	enc = enc.Keep()
-	// open's failure goes on to what awaits readFile; readFileHandle's ends at handleFdClose's then
+	// open's failure goes on to what awaits readFile, and so does readFileHandle's, through handleFdClose's
+	// then
 	chain := []awaited{awaitAt(sPOpen, js.Value{}), awaitAt(sPReadFile, this), throwAt(sPRFHTooLarge, js.Value{}),
-		a.lastAwait(sPRFHRead)}
+		awaitAt(sPRFHRead, js.Value{})}
 	return a.promisedVia("readFile", chain, func(chain []awaited, werr error) []awaited {
 		var ce *codedError
 		switch {
@@ -816,10 +817,6 @@ func (a *api) installMachines() error {
 		return err
 	}
 	s.rejectWith = s.rejectWith.Keep()
-	if s.unawaited, err = r.NewPendingPromise(); err != nil {
-		return err
-	}
-	s.unawaited = s.unawaited.Keep()
 	return nil
 }
 

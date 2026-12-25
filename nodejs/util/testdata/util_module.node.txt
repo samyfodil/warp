@@ -177,6 +177,8 @@ getCallSites sourceMap ok ""
 getCallSite deprecated ok 1
 -- misc
 isDeepStrictEqual ok "true,false"
+isDeepStrictEqual getter throws Error: getter | <anonymous> | objEquiv (node:internal/util/comparisons:774:28) | keyCheck (node:internal/util/comparisons:436:12) | innerDeepEqual (node:internal/util/comparisons:231:12) | isDeepStrictEqual (node:internal/util/comparisons:815:12) | Object.isDeepStrictEqual (node:util:449:12) | <anonymous>
+isDeepStrictEqual on this ok true
 toUSVString ok "a�b�"
 toUSVString number ok "12"
   toString

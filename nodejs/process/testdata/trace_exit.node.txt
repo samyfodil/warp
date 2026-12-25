@@ -1,0 +1,126 @@
+exit status 2
+
+  | (node:PID) WARNING: Exited the environment with code 2
+  |     at exit (node:internal/process/per_thread:241:13)
+  |     at f (<file>:1:24)
+  |     at g (<file>:2:16)
+  |     at <file>:3:1
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  | 
+  | 
+uncaught status 1
+
+  | 
+  | <file>:1
+  | throw 1;
+  | ^
+  | 1
+  | (Use `node --trace-uncaught ...` to show where the exception was thrown)
+  | 
+  | Node.js v23.11.1
+  | (node:PID) WARNING: Exited the environment with code 1
+  | 
+  | 
+rejection status 1
+
+  | <file>:1
+  | Promise.reject(new Error('r'));
+  |                ^
+  | 
+  | Error: r
+  |     at Object.<anonymous> (<file>:1:16)
+  |     at Module._compile (node:internal/modules/cjs/loader:1734:14)
+  |     at Object..js (node:internal/modules/cjs/loader:1899:10)
+  |     at Module.load (node:internal/modules/cjs/loader:1469:32)
+  |     at Function._load (node:internal/modules/cjs/loader:1286:12)
+  |     at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | Node.js v23.11.1
+  | (node:PID) WARNING: Exited the environment with code 1
+  |     at throwUnhandledRejectionsMode (node:internal/process/promises:394:5)
+  |     at processPromiseRejections (node:internal/process/promises:475:17)
+  |     at processTicksAndRejections (node:internal/process/task_queues:106:32)
+  | 
+  | 
+timer status 0
+
+  | (node:PID) WARNING: Exited the environment with code 0
+  |     at exit (node:internal/process/per_thread:241:13)
+  |     at t (<file>:1:35)
+  |     at listOnTimeout (node:internal/timers:608:17)
+  |     at processTimers (node:internal/timers:543:7)
+  | 
+  | 
+exit_code status 4
+
+  | 
+natural status 0
+done
+  | 
+in_exit_listener status 5
+exit 2
+  | (node:PID) WARNING: Exited the environment with code 5
+  |     at exit (node:internal/process/per_thread:241:13)
+  |     at onExit (<file>:1:73)
+  |     at emit (node:events:507:28)
+  |     at exit (node:internal/process/per_thread:236:15)
+  |     at <file>:2:9
+  |     at node:internal/modules/cjs/loader:1734:14
+  |     at node:internal/modules/cjs/loader:1899:10
+  |     at node:internal/modules/cjs/loader:1469:32
+  |     at node:internal/modules/cjs/loader:1286:12
+  |     at traceSync (node:diagnostics_channel:322:14)
+  | 
+  | 
+uncaught_exit_code status 1
+
+  | <file>:2
+  | throw new Error('x');
+  | ^
+  | 
+  | Error: x
+  |     at Object.<anonymous> (<file>:2:7)
+  |     at Module._compile (node:internal/modules/cjs/loader:1734:14)
+  |     at Object..js (node:internal/modules/cjs/loader:1899:10)
+  |     at Module.load (node:internal/modules/cjs/loader:1469:32)
+  |     at Function._load (node:internal/modules/cjs/loader:1286:12)
+  |     at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+  |     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+  |     at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:151:5)
+  |     at node:internal/main/run_main_module:33:47
+  | 
+  | Node.js v23.11.1
+  | (node:PID) WARNING: Exited the environment with code 1
+  | 
+  | 
+worker status 0
+worker exit 3
+  | (node:PID, thread:1) WARNING: Exited the environment with code 3
+  |     at exit (node:internal/process/per_thread:241:13)
+  |     at w ([worker eval]:1:24)
+  |     at [worker eval]:1:35
+  |     at runScriptInThisContext (node:internal/vm:209:10)
+  |     at node:internal/process/execution:449:12
+  |     at [worker eval]-wrapper:6:24
+  |     at runScriptInContext (node:internal/process/execution:447:60)
+  |     at evalFunction (node:internal/process/execution:280:30)
+  |     at evalTypeScript (node:internal/process/execution:292:3)
+  |     at node:internal/main/worker_thread:194:9
+  | 
+  | 
+limit status 1
+
+  | (node:PID) WARNING: Exited the environment with code 1
+  |     at exit (node:internal/process/per_thread:241:13)
+  |     at r (<file>:1:38)
+  |     at r (<file>:1:47)
+  | 
+  | 

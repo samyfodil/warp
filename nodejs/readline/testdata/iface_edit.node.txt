@@ -1,0 +1,185 @@
+listeners in onerror onData onkeypress ontermend 
+listeners out onresize raw raw true,resume undefined undefined undefined
+prompt "" 0 "\u001b[1G\u001b[0J> \u001b[3G" 
+type "hello" 5 "hello" 
+ctrl a "hello" 0 "\u001b[5D" 
+insert X "Xhello" 1 "\u001b[1G\u001b[0J> Xhello\u001b[4G" 
+ctrl e "Xhello" 6 "\u001b[5C" 
+ctrl b "Xhello" 5 "\u001b[1D" 
+ctrl f "Xhello" 6 "\u001b[1C" 
+left "Xhello" 5 "\u001b[1D" 
+right "Xhello" 6 "\u001b[1C" 
+home "Xhello" 0 "\u001b[6D" 
+end "Xhello" 6 "\u001b[6C" 
+backspace "Xhell" 5 "\u001b[1G\u001b[0J> Xhell\u001b[8G" 
+ctrl h "Xhel" 4 "\u001b[1G\u001b[0J> Xhel\u001b[7G" 
+home "Xhel" 0 "\u001b[4D" 
+delete "hel" 0 "\u001b[1G\u001b[0J> hel\u001b[3G" 
+ctrl d "el" 0 "\u001b[1G\u001b[0J> el\u001b[3G" 
+end "el" 2 "\u001b[2C" 
+ctrl d at end "el" 2 "" 
+ctrl u "" 0 "\u001b[1G\u001b[0J> \u001b[3G" 
+words "foo bar.baz  qux" 16 "foo bar.baz  qux" 
+meta b "foo bar.baz  qux" 13 "\u001b[3D" 
+meta b "foo bar.baz  qux" 8 "\u001b[5D" 
+ctrl left "foo bar.baz  qux" 7 "\u001b[1D" 
+meta f "foo bar.baz  qux" 8 "\u001b[1C" 
+ctrl right "foo bar.baz  qux" 13 "\u001b[5C" 
+ctrl w "foo bar.qux" 8 "\u001b[1G\u001b[0J> foo bar.qux\u001b[11G" 
+meta backspace "foo barqux" 7 "\u001b[1G\u001b[0J> foo barqux\u001b[10G" 
+ctrl backspace "foo qux" 4 "\u001b[1G\u001b[0J> foo qux\u001b[7G" 
+home "foo qux" 0 "\u001b[4D" 
+ctrl delete "qux" 0 "\u001b[1G\u001b[0J> qux\u001b[3G" 
+meta d "" 0 "\u001b[1G\u001b[0J> \u001b[3G" 
+meta delete "" 0 "" 
+undo "qux" 0 "\u001b[1G\u001b[0J> qux\u001b[3G" 
+undo "foo qux" 0 "\u001b[1G\u001b[0J> foo qux\u001b[3G" 
+redo "qux" 0 "\u001b[1G\u001b[0J> qux\u001b[3G" 
+redo "" 0 "\u001b[1G\u001b[0J> \u001b[3G" 
+redo none "" 0 "" 
+ctrl u "" 0 "\u001b[1G\u001b[0J> \u001b[3G" 
+kill words "one two three" 13 "one two three" 
+ctrl a "one two three" 0 "\u001b[13D" 
+meta f "one two three" 4 "\u001b[4C" 
+ctrl k "one " 4 "\u001b[1G\u001b[0J> one \u001b[7G" 
+ctrl u "" 0 "\u001b[1G\u001b[0J> \u001b[3G" 
+ctrl y "one " 4 "one " 
+meta y "two three" 9 "\u001b[1G\u001b[0J> two three\u001b[12G" 
+meta y "el" 2 "\u001b[1G\u001b[0J> el\u001b[5G" 
+meta y "one " 4 "\u001b[1G\u001b[0J> one \u001b[7G" 
+x "one x" 5 "x" 
+meta y after x "one x" 5 "" 
+ctrl shift backspace "" 0 "\u001b[1G\u001b[0J> \u001b[3G" 
+ctrl shift delete "" 0 "\u001b[1G\u001b[0J> \u001b[3G" 
+escape "" 0 "" 
+ctrl l "" 0 "\u001b[1;1H\u001b[0J\u001b[1G\u001b[0J> \u001b[3G" 
+ctrl unknown "" 0 "" 
+meta unknown "" 0 "" 
+closed "" 0 "" pause close
+after close pause,raw false true true    
+closed twice "" 0 "" 
+type "abd" 3 "abd" 
+return "" 0 "\r\n" history[abd,seen,abc,x] line="abd"
+history abd|seen|abc|x -1
+enter ignored "" 0 "" 
+type "new" 3 "new" 
+enter "" 0 "\r\n" history[new,abd,seen,abc] line="new"
+history new|abd|seen|abc -1
+blank "   " 3 "   " 
+return "" 0 "\r\n" line="   "
+history new|abd|seen|abc
+ab "ab" 2 "ab" 
+up "abd" 3 "\u001b[1G\u001b[0J> abd\u001b[6G" 
+up "abc" 3 "\u001b[1G\u001b[0J> abc\u001b[6G" 
+up "ab" 2 "\u001b[1G\u001b[0J> ab\u001b[5G" 
+down "abc" 3 "\u001b[1G\u001b[0J> abc\u001b[6G" 
+down "abd" 3 "\u001b[1G\u001b[0J> abd\u001b[6G" 
+down "ab" 2 "\u001b[1G\u001b[0J> ab\u001b[5G" 
+ctrl p "new" 3 "\u001b[1G\u001b[0J> new\u001b[6G" 
+ctrl p "abd" 3 "\u001b[1G\u001b[0J> abd\u001b[6G" 
+ctrl n "new" 3 "\u001b[1G\u001b[0J> new\u001b[6G" 
+shift up "abd" 3 "\u001b[1G\u001b[0J> abd\u001b[6G" 
+multi "three" 5 "one\r\ntwo\r\nthree" history[abdone,new,abd,seen] line="abdone" history[two,abdone,new,abd] line="two"
+history two|abdone|new|abd
+secret "" 0 "pw\r\n" history[threepw,two,abdone,new] line="threepw"
+history two|abdone|new
+no history "" 0 "zz\r\n" line="zz"
+history two|abdone|new
+tab a paused true raw true,resume,pause
+tab a "a" 1 "a" pause resume
+tab a again paused true resume,pause
+tab a again "a" 1 "\r\napple    apricot  avocado\r\n\r\n\u001b[1G\u001b[0J> a\u001b[4G" pause resume
+p "ap" 2 "p" 
+tab ap paused true resume,pause
+tab ap "ap" 2 "" pause resume
+clear "" 0 "\u001b[1G\u001b[0J> \u001b[3G" 
+tab pe paused true resume,pause
+tab pe "pea" 3 "pea" pause resume
+tab pe again paused true resume,pause
+tab pe again "pea" 3 "\r\npear   peach\r\n\r\n\u001b[1G\u001b[0J> pea\u001b[6G" pause resume
+clear "" 0 "\u001b[1G\u001b[0J> \u001b[3G" 
+tab ban paused true resume,pause
+tab ban "banana" 6 "banana" pause resume
+clear "" 0 "\u001b[1G\u001b[0J> \u001b[3G" 
+tab boom paused false resume,pause,resume
+tab boom "boom" 4 "boomTab completion error: 'boom'" pause resume
+clear "" 0 "\u001b[1G\u001b[0J> \u001b[3G" 
+tab rej paused true pause
+tab rej "rej" 3 "rejTab completion error: 'rej'" pause resume
+clear "" 0 "\u001b[1G\u001b[0J> \u001b[3G" 
+tab none paused true resume,pause
+tab none "none" 4 "none" pause resume
+clear "" 0 "\u001b[1G\u001b[0J> \u001b[3G" 
+tab grp paused true resume,pause
+tab grp "grp" 3 "grp" pause resume
+tab grp again paused true resume,pause
+tab grp again "grp" 3 "\r\nga  gb\r\n\r\ngc\r\n\r\n\u001b[1G\u001b[0J> grp\u001b[6G" pause resume
+tab disabled "grp\t" 4 "\t" 
+completer saw a|a|ap|pe|pea|ban|boom|rej|none|grp|grp
+kTabCompleter direct "grp\t" 4 "\r\nx1   x2   xyz\r\n\r\n\u001b[1G\u001b[0J> grp\t\u001b[9G" 
+kTabCompleter object "grp\tq" 5 "q" 
+SIGINT
+ctrl c listener "" 0 "" 
+SIGTSTP
+ctrl z listener "" 0 "" 
+rejected AbortError ABORT_ERR Aborted with Ctrl+C
+ctrl c "" 0 "" pause close
+closed true raw true,resume,pause,raw false
+rejected AbortError ABORT_ERR Aborted with Ctrl+D
+ctrl d empty "" 0 "" pause close
+closed true
+prompt >>>  10
+wide "日本語abc" 6 "\u001b[1G\u001b[0J>>> 日本語abc\u001b[4G" 
+pos {"cols":3,"rows":1} 1
+emoji "日本語abc😀😀" 10 "😀😀" 
+pos {"cols":7,"rows":1} 1
+left over emoji "日本語abc😀😀" 8 "\u001b[2D" 
+backspace emoji "日本語abc😀" 6 "\u001b[1A\u001b[1G\u001b[0J>>> 日本語abc😀\u001b[4G" 
+ctrl a "日本語abc😀" 0 "\u001b[1A\u001b[1G\u001b[0J>>> 日本語abc😀\u001b[5G\u001b[1A" 
+delete wide "本語abc😀" 0 "\u001b[1G\u001b[0J>>> 本語abc😀\u001b[5G\u001b[1A" 
+prompt with tab, newline, color "本語abc😀" 0 "\u001b[1G\u001b[0Ja\tb\n\u001b[31mc> 本語abc😀\u001b[4G\u001b[1A" 
+pos {"cols":3,"rows":1} 1
+prompt preserve "本語abc😀" 0 "\u001b[1A\u001b[1G\u001b[0Ja\tb\n\u001b[31mc> 本語abc😀\u001b[4G\u001b[1A" 
+columns 0 Infinity {"cols":3,"rows":1}
+resize "本語abc😀" 0 "\u001b[1A\u001b[1G\u001b[0Ja\tb\n\u001b[31mc> 本語abc😀\u001b[4G" 
+displayPos "" {"cols":0,"rows":0}
+displayPos "abc" {"cols":3,"rows":0}
+displayPos "\t" {"cols":8,"rows":0}
+displayPos "a\tb" {"cols":9,"rows":0}
+displayPos "\n" {"cols":0,"rows":1}
+displayPos "ab\ncd" {"cols":2,"rows":1}
+displayPos "日" {"cols":2,"rows":0}
+displayPos "́e" {"cols":1,"rows":0}
+displayPos "xxxxxxxxxxxxxxxxxxxxxxxxx" {"cols":5,"rows":2}
+displayPos "\u001b[2Jz" {"cols":1,"rows":0}
+tabSize 3 {"cols":7,"rows":0}
+question "" 0 "\u001b[1G\u001b[0Jname? \u001b[7G" 
+question pending "" 0 "\u001b[1G\u001b[0Jname? \u001b[7G" 
+answer "Ada" > 
+answer "" 0 "Ada\r\n" history[Ada]
+typed "zz" 2 "\u001b[1G\u001b[0Jcancel? \u001b[9Gzz" 
+cancelled "" 0 "\r\n" 
+kOnLine "" 0 "" line="direct"
+paused true undefined true undefined
+pause resume "" 0 "" pause resume
+write resumes "q" 1 "q" pause resume
+prompt resumes "q" 0 "\u001b[1G\u001b[0J> q\u001b[3G" pause resume
+dumb prompt "q" 0 "> " 
+disposed true pause close
+late question Error ERR_USE_AFTER_CLOSE readline was closed
+keys "h!i" 2 "hi\u001b[1D\u001b[1G\u001b[0J> h!i\u001b[5G" false true
+surrogate "\ud83d" "\u001b[1C\r\n\ud83d\u001b[1G\u001b[0J> \ud83d\u001b[4G" "h!i"
+error event in
+end "h!i","\ud83dtail" true "tail"
+plain listeners ondata onend onerror  resume
+lines "abc","d😀","e","","f","gstr" ""
+error event boom
+ended "abc","d😀","e","","f","gstr","h" true    pause
+iterator true function [object Object]
+iterated one|two|three
+abort listeners 1
+close on abort
+aborted true 0
+closed first 0
+pre-aborted undefined
+pre-aborted later true

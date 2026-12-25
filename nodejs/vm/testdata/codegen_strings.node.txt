@@ -1,0 +1,107 @@
+off main eval string ok 2
+off main eval object ok object
+off main eval number ok 5
+off main indirect eval ok 2
+off main Function ok 3
+off main new Function ok 4
+off main eval sourceURL ok 6
+off allow eval string ok 2
+off allow eval object ok object
+off allow eval number ok 5
+off allow indirect eval ok 2
+off allow Function ok 3
+off allow new Function ok 4
+off allow eval sourceURL ok 6
+off deny eval string EvalError Code generation from strings disallowed for this context own=true
+off deny eval object EvalError Code generation from strings disallowed for this context own=true
+off deny eval number EvalError Code generation from strings disallowed for this context own=true
+off deny indirect eval EvalError Code generation from strings disallowed for this context own=true
+off deny Function EvalError Code generation from strings disallowed for this context own=true
+off deny new Function EvalError Code generation from strings disallowed for this context own=true
+off deny eval sourceURL EvalError Code generation from strings disallowed for this context own=true
+off wasmOff eval string ok 2
+off wasmOff eval object ok object
+off wasmOff eval number ok 5
+off wasmOff indirect eval ok 2
+off wasmOff Function ok 3
+off wasmOff new Function ok 4
+off wasmOff eval sourceURL ok 6
+on main eval string ok 2
+on main eval object ok object
+on main eval number ok 5
+on main indirect eval ok 2
+on main Function ok 3
+on main new Function ok 4
+on main eval sourceURL ok 6
+on old allow eval string ok 2
+on old allow eval object ok object
+on old allow eval number ok 5
+on old allow indirect eval ok 2
+on old allow Function ok 3
+on old allow new Function ok 4
+on old allow eval sourceURL ok 6
+on old deny eval string EvalError Code generation from strings disallowed for this context own=true
+on old deny eval object EvalError Code generation from strings disallowed for this context own=true
+on old deny eval number EvalError Code generation from strings disallowed for this context own=true
+on old deny indirect eval EvalError Code generation from strings disallowed for this context own=true
+on old deny Function EvalError Code generation from strings disallowed for this context own=true
+on old deny new Function EvalError Code generation from strings disallowed for this context own=true
+on old deny eval sourceURL EvalError Code generation from strings disallowed for this context own=true
+on new allow eval string ok 2
+on new allow eval object ok object
+on new allow eval number ok 5
+on new allow indirect eval ok 2
+on new allow Function ok 3
+on new allow new Function ok 4
+on new allow eval sourceURL ok 6
+on new deny eval string EvalError Code generation from strings disallowed for this context own=true
+on new deny eval object EvalError Code generation from strings disallowed for this context own=true
+on new deny eval number EvalError Code generation from strings disallowed for this context own=true
+on new deny indirect eval EvalError Code generation from strings disallowed for this context own=true
+on new deny Function EvalError Code generation from strings disallowed for this context own=true
+on new deny new Function EvalError Code generation from strings disallowed for this context own=true
+on new deny eval sourceURL EvalError Code generation from strings disallowed for this context own=true
+on new wasmOff eval string ok 2
+on new wasmOff eval object ok object
+on new wasmOff eval number ok 5
+on new wasmOff indirect eval ok 2
+on new wasmOff Function ok 3
+on new wasmOff new Function ok 4
+on new wasmOff eval sourceURL ok 6
+on find gen undefined
+newContext deny EvalError Code generation from strings disallowed for this context
+off again main eval string ok 2
+off again main eval object ok object
+off again main eval number ok 5
+off again main indirect eval ok 2
+off again main Function ok 3
+off again main new Function ok 4
+off again main eval sourceURL ok 6
+off again old allow eval string ok 2
+off again old allow eval object ok object
+off again old allow eval number ok 5
+off again old allow indirect eval ok 2
+off again old allow Function ok 3
+off again old allow new Function ok 4
+off again old allow eval sourceURL ok 6
+off again old deny eval string EvalError Code generation from strings disallowed for this context own=true
+off again old deny eval object EvalError Code generation from strings disallowed for this context own=true
+off again old deny eval number EvalError Code generation from strings disallowed for this context own=true
+off again old deny indirect eval EvalError Code generation from strings disallowed for this context own=true
+off again old deny Function EvalError Code generation from strings disallowed for this context own=true
+off again old deny new Function EvalError Code generation from strings disallowed for this context own=true
+off again old deny eval sourceURL EvalError Code generation from strings disallowed for this context own=true
+off again new allow eval string ok 2
+off again new allow eval object ok object
+off again new allow eval number ok 5
+off again new allow indirect eval ok 2
+off again new allow Function ok 3
+off again new allow new Function ok 4
+off again new allow eval sourceURL ok 6
+off again new deny eval string EvalError Code generation from strings disallowed for this context own=true
+off again new deny eval object EvalError Code generation from strings disallowed for this context own=true
+off again new deny eval number EvalError Code generation from strings disallowed for this context own=true
+off again new deny indirect eval EvalError Code generation from strings disallowed for this context own=true
+off again new deny Function EvalError Code generation from strings disallowed for this context own=true
+off again new deny new Function EvalError Code generation from strings disallowed for this context own=true
+off again new deny eval sourceURL EvalError Code generation from strings disallowed for this context own=true

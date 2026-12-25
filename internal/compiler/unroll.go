@@ -220,7 +220,7 @@ func unrollHead(n *ast.ForStmt) (name string, start, limit float64, ok bool) {
 		return "", 0, 0, false
 	}
 	lit, isNum := vd.Bindings[0].Init.(*ast.NumberLit)
-	if !isNum || lit.LegacyOctal || lit.Value != math.Trunc(lit.Value) || lit.Value < 0 {
+	if !isNum || lit.Octal.Kind != ast.NoOctal || lit.Value != math.Trunc(lit.Value) || lit.Value < 0 {
 		return "", 0, 0, false
 	}
 	name, start = p.Name, lit.Value
@@ -232,7 +232,7 @@ func unrollHead(n *ast.ForStmt) (name string, start, limit float64, ok bool) {
 	}
 	lhs, lok := bin.Left.(*ast.Ident)
 	rhs, rok := bin.Right.(*ast.NumberLit)
-	if !lok || !rok || lhs.Name != name || rhs.LegacyOctal ||
+	if !lok || !rok || lhs.Name != name || rhs.Octal.Kind != ast.NoOctal ||
 		rhs.Value != math.Trunc(rhs.Value) || rhs.Value <= start {
 		return "", 0, 0, false
 	}

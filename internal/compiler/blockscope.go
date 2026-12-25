@@ -82,7 +82,7 @@ func (fc *funcCompiler) openLexScope(decls []lexDecl) func() {
 			// duplicate entries", 14.7.4.1 for a for-head, 14.2.1 for a block), NOT a coverage gap, so
 			// it must reach the host as a throwable SyntaxError. The parser already catches the brace-block
 			// shapes; only a for-head (`for (let i = 0, i = 1;;)`) reaches this line.
-			fc.c.earlyError("redeclaration of %q", d.name)
+			fc.c.earlyError("Identifier '%s' has already been declared", d.name)
 		}
 		seen[d.name] = true
 		if d.fn != nil {

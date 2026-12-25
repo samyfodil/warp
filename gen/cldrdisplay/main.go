@@ -12,7 +12,8 @@
 //     currencies.json does not even list AED), so the ENGLISH table is what "a currency this
 //     implementation can name" means, and that is what Intl.supportedValuesOf("currency") reports.
 //
-// WHICH locales: the same modern-coverage base set the other CLDR generators use, plus root.
+// WHICH locales: the base locales ICU has a bundle for (icudata), as the other CLDR generators use,
+// plus root.
 // Per-locale entries that repeat the fallback parent's are dropped; the runtime walks the same
 // truncation chain, so the answer is unchanged.
 //
@@ -31,6 +32,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/samyfodil/warp/gen/internal/cldrjson"
+	"github.com/samyfodil/warp/gen/internal/icudata"
 	"github.com/samyfodil/warp/gen/internal/lazytab"
 )
 
@@ -53,7 +56,7 @@ type localeData struct {
 }
 
 func main() {
-	locales := modernBaseLocales()
+	locales := icudata.BaseLocales()
 	fmt.Fprintf(os.Stderr, "locales: %d\n", len(locales))
 
 	data := map[string]*localeData{}
@@ -123,8 +126,9 @@ func fetchLocale(loc string) *localeData {
 	return ld
 }
 
-// dedup drops an entry a locale's FALLBACK PARENT already spells the same way, deepest locale first
-// against the parent's ORIGINAL table so dropping a parent's entry never changes what a child reads.
+// dedup drops an entry a locale's FALLBACK PARENT (CLDR parentLocales, else truncation: the chain
+// the runtime walks) already spells the same way, deepest locale first against the parent's
+// ORIGINAL table so dropping a parent's entry never changes what a child reads.
 func dedup(locales []string, data map[string]*localeData) {
 	snap := map[string]localeData{}
 	for loc, ld := range data {
@@ -144,11 +148,7 @@ func dedup(locales []string, data map[string]*localeData) {
 		if loc == "und" {
 			continue
 		}
-		parent := "und"
-		if i := strings.LastIndexByte(loc, '-'); i > 0 {
-			parent = loc[:i]
-		}
-		ld, p := data[loc], snap[parent]
+		ld, p := data[loc], snap[cldrjson.Parent(loc)]
 		if ld == nil {
 			continue
 		}
@@ -213,36 +213,6 @@ func emitTable(b *strings.Builder, name, what string, locales []string, data map
 		b.WriteString("},\n")
 	}
 	b.WriteString("}\n")
-}
-
-// modernBaseLocales: region-free locales at modern coverage + "und" (same rule as gen/cldrdates).
-func modernBaseLocales() []string {
-	var doc struct {
-		Levels map[string]string `json:"effectiveCoverageLevels"`
-	}
-	must(json.Unmarshal(fetch(repo+"cldr-core/coverageLevels.json"), &doc))
-	set := map[string]bool{"und": true}
-	for loc, lv := range doc.Levels {
-		if lv != "modern" {
-			continue
-		}
-		parts := strings.Split(loc, "-")
-		ok := true
-		for _, p := range parts[1:] {
-			if len(p) != 4 {
-				ok = false
-			}
-		}
-		if ok {
-			set[loc] = true
-		}
-	}
-	out := make([]string, 0, len(set))
-	for l := range set {
-		out = append(out, l)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // ── plumbing ─────────────────────────────────────────────────────────────────────────

@@ -76,6 +76,10 @@ func (vm *VM) weakRefCell(v value.Value) (uint32, bool) {
 // targets of the WeakRefs that job created or dereferenced be collected.
 func (vm *VM) clearKeptObjects() { vm.keptObjects = vm.keptObjects[:0] }
 
+// ClearKeptObjects is clearKeptObjects for an embedder whose job ends with no job queued: V8's
+// Isolate::ClearKeptObjects, which its microtask checkpoint calls.
+func (vm *VM) ClearKeptObjects() { vm.clearKeptObjects() }
+
 // ── FinalizationRegistry ────────────────────────────────────────────────────────────
 //
 // The registry's [[CleanupCallback]] and [[Cells]] live in its TagFinRegistry internal cell (see the
@@ -92,7 +96,7 @@ func hostFinRegCtor(vm *VM, this value.Value, args []value.Value) (value.Value, 
 	}
 	cb := arg(args, 0)
 	if !cb.IsFunction() {
-		return value.Undefined, vm.throwType("FinalizationRegistry: cleanup callback must be callable")
+		return value.Undefined, vm.throwType("FinalizationRegistry: cleanup must be callable")
 	}
 	return value.Undefined, vm.initFinRegistry(this.Ref(), cb)
 }
@@ -233,7 +237,8 @@ func (vm *VM) finRegLive(ref uint32) bool {
 }
 
 // finRegWeakPass is the collector's weak step (heap.FinRegWeakPass), run after marking and before the
-// sweep: records whose target died become due, and the cleanup job is enqueued when any did.
+// sweep: records whose target died become due, and the cleanup job is enqueued when any did; a heap
+// profile's samples of the cells that died go.
 func (vm *VM) finRegWeakPass() {
 	if vm.heap.FinRegWeakPass(&vm.finRegHead, vm.finRegLive, weakTargetRef) {
 		vm.finRegPending = true
@@ -241,6 +246,7 @@ func (vm *VM) finRegWeakPass() {
 	vm.heap.FinRegWeakPass(&vm.weakRefHead, vm.finRegLive, weakTargetRef) // a WeakRef has no cleanup
 	vm.pruneInterceptors()
 	vm.pruneWeakHostRoots()
+	vm.heapProfWeakPass()
 }
 
 // weakTargetRef is the cell a weakly held JS value refers to: an object's or a symbol's.

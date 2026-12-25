@@ -150,6 +150,62 @@ func TestHeapStatistics(t *testing.T) {
 	}
 }
 
+// AddGCCallback's callbacks each hear every collection begin and end with its type, a young one's
+// and a full one's both, beside OnGC's; a removed one hears no more.
+func TestGCCallbacks(t *testing.T) {
+	r := newRT(t, WithMemoryLimit(64<<20))
+	types := map[GCType]int{}
+	var open []GCType
+	removeA := r.AddGCCallback(func(start bool, typ GCType) {
+		if start {
+			open = append(open, typ)
+			types[typ]++
+			return
+		}
+		if n := len(open); n == 0 || open[n-1] != typ {
+			t.Errorf("a %d collection ended; open: %v", typ, open)
+		} else {
+			open = open[:n-1]
+		}
+	})
+	var b, onGC int
+	removeB := r.AddGCCallback(func(start bool, _ GCType) {
+		if start {
+			b++
+		}
+	})
+	r.OnGC(func(start bool) {
+		if start {
+			onGC++
+		}
+	})
+	if _, err := r.RunString(`globalThis.kept = []; for (let i = 0; i < 600000; i++) { const o = { i, s: "x" + i }; if (i % 7 == 0) kept.push(o) }`); err != nil {
+		t.Fatal(err)
+	}
+	if types[GCMinorMarkSweep] == 0 || types[GCMarkSweepCompact] == 0 {
+		t.Errorf("collections by type: %v", types)
+	}
+	all := 0
+	for _, n := range types {
+		all += n
+	}
+	if b != all || onGC != all || len(open) != 0 {
+		t.Errorf("A heard %d, B %d, OnGC %d; open %v", all, b, onGC, open)
+	}
+	removeA()
+	removeB()
+	if _, err := r.RunString(`kept = []; for (let i = 0; i < 300000; i++) ({ i, s: "y" + i });`); err != nil {
+		t.Fatal(err)
+	}
+	heard := 0
+	for _, n := range types {
+		heard += n
+	}
+	if heard != all || b != all || onGC <= all {
+		t.Errorf("after removal A heard %d, B %d (were %d); OnGC %d", heard, b, all, onGC)
+	}
+}
+
 // ReduceMemory collects what the script dropped, so the heap uses less than it did.
 func TestReduceMemory(t *testing.T) {
 	r := newRT(t, WithMemoryLimit(64<<20))

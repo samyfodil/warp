@@ -166,7 +166,7 @@ func (m *mod) callFn(f, o js.Value, name string, want *protoMethod, args ...js.V
 		return js.Value{}, m.r.ThrowTypeError("%s is not a function", name)
 	}
 	if want != nil && f.StrictEquals(want.v) {
-		return want.fn(js.FunctionCall{This: o, Arguments: args})
+		return m.r.CallFunc(want.fn, o, args...)
 	}
 	if o.IsFunction() && f.StrictEquals(m.fnCall) {
 		var this js.Value
@@ -301,6 +301,13 @@ type eventSites struct {
 	// EventEmitter.setMaxListeners: the validation, a target's test, its two stores, its own
 	// setMaxListeners read and called, and the type error.
 	maxValidate, maxIsTarget, maxStore, maxStoreWarned, maxGetSet, maxCallSet, maxThrow js.FrameSite
+	// checkListener's validation, and _addListener calling it.
+	checkListener, addCheck js.FrameSite
+	// removeListener's 'removeListener' events: for a lone listener, and for one of a list.
+	removedOne, removedOfList js.FrameSite
+	// The methods that call checkListener, by name: addListener and prependListener through
+	// _addListener.
+	checkCallers map[string]js.FrameSite
 }
 
 func newEventSites(r *js.Runtime) eventSites {
@@ -316,7 +323,14 @@ func newEventSites(r *js.Runtime) eventSites {
 		maxValidate: site("setMaxListeners", 304, 5), maxIsTarget: site("setMaxListeners", 313, 13),
 		maxStore: site("setMaxListeners", 314, 44), maxStoreWarned: site("setMaxListeners", 315, 50),
 		maxGetSet: site("setMaxListeners", 316, 34), maxCallSet: site("setMaxListeners", 317, 18),
-		maxThrow: site("setMaxListeners", 319, 17),
+		maxThrow:      site("setMaxListeners", 319, 17),
+		checkListener: site("checkListener", 264, 3), addCheck: site("_addListener", 540, 3),
+		removedOne: site("removeListener", 690, 18), removedOfList: site("removeListener", 715, 16),
+		checkCallers: map[string]js.FrameSite{
+			"addListener": site("addListener", 599, 10), "prependListener": site("prependListener", 613, 14),
+			"once": site("once", 641, 3), "prependOnceListener": site("prependOnceListener", 656, 7),
+			"removeListener": site("removeListener", 670, 7),
+		},
 	}
 }
 
@@ -411,7 +425,7 @@ func (m *mod) emitUnhandledRejectionOrErr(call js.FunctionCall) (js.Value, error
 	})
 }
 
-func isErrorType(v js.Value) bool { return v.IsString() && v.String() == "error" }
+func isErrorType(v js.Value) bool { return v.EqualsString("error") }
 
 // isError is isErrorType through the interned "error".
 func (m *mod) isError(v js.Value) bool { return v.IsString() && v.StrictEquals(m.k.error.Value()) }
@@ -603,7 +617,7 @@ func (m *mod) enhanceStackTraceImpl(call js.FunctionCall) (js.Value, error) {
 	ctorInfo := ""
 	if c, err := goutil.Get(r, this, m.val("constructor")); err == nil {
 		if name, err := goutil.Get(r, c, m.val("name")); err == nil {
-			if !(name.IsString() && name.String() == "EventEmitter") {
+			if !(name.EqualsString("EventEmitter")) {
 				if s, err := name.ToString(); err == nil {
 					ctorInfo = " on " + s + " instance"
 				}
@@ -686,10 +700,39 @@ func (m *mod) arrayClone(arr js.Value, out []js.Value) ([]js.Value, error) {
 	return out, nil
 }
 
+// checkListener is checkListener(listener) of the method name called on this: a listener that is no
+// function throws there, in node's frames (checkListener's, _addListener's for addListener and
+// prependListener, the method's). The frames are pushed only to throw.
+func (m *mod) checkListener(this, listener js.Value, name string) error {
+	if listener.IsFunction() {
+		return nil
+	}
+	r, s := m.r, m.sites
+	var callee js.Value
+	if pm := m.byName[name]; pm != nil {
+		callee = pm.v
+	}
+	check := func() error {
+		return r.InFrame(s.checkListener, js.Value{}, func() error {
+			return errors.ValidateFunction(r, listener, "listener")
+		})
+	}
+	return r.InFrameOf(s.checkCallers[name], this, callee, func() error {
+		if name == "addListener" || name == "prependListener" {
+			return r.InFrame(s.addCheck, js.Value{}, check)
+		}
+		return check()
+	})
+}
+
 // addListener is node's _addListener.
 func (m *mod) addListener(target, typ, listener js.Value, prepend bool) (js.Value, error) {
 	r := m.r
-	if err := errors.ValidateFunction(r, listener, "listener"); err != nil {
+	caller := "addListener"
+	if prepend {
+		caller = "prependListener"
+	}
+	if err := m.checkListener(target, listener, caller); err != nil {
 		return js.Value{}, err
 	}
 	events, err := m.getk(target, m.k.events)
@@ -930,7 +973,7 @@ func (m *mod) onceWrap(target, typ, listener js.Value) (js.Value, error) {
 func (m *mod) removeListenerImpl(call js.FunctionCall) (js.Value, error) {
 	r := m.r
 	this, typ, listener := call.This, call.Argument(0), call.Argument(1)
-	if err := errors.ValidateFunction(r, listener, "listener"); err != nil {
+	if err := m.checkListener(this, listener, "removeListener"); err != nil {
 		return js.Value{}, err
 	}
 	events, err := m.getk(this, m.k.events)
@@ -987,7 +1030,7 @@ func (m *mod) removeListenerImpl(call js.FunctionCall) (js.Value, error) {
 			if !shown.ToBoolean() {
 				shown = listener
 			}
-			if _, err := m.call(this, "emit", m.k.removeListener.Value(), typ, shown); err != nil {
+			if err := m.emitRemoved(this, typ, shown, m.sites.removedOne); err != nil {
 				return js.Value{}, err
 			}
 		}
@@ -1043,11 +1086,24 @@ func (m *mod) removeListenerImpl(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if !rl.IsUndefined() {
-		if _, err := m.call(this, "emit", m.k.removeListener.Value(), typ, listener); err != nil {
+		if err := m.emitRemoved(this, typ, listener, m.sites.removedOfList); err != nil {
 			return js.Value{}, err
 		}
 	}
 	return this, nil
+}
+
+// emitRemoved is removeListener's this.emit('removeListener', type, listener) at site, in its
+// frame.
+func (m *mod) emitRemoved(this, typ, listener js.Value, site js.FrameSite) error {
+	var callee js.Value
+	if pm := m.byName["removeListener"]; pm != nil {
+		callee = pm.v
+	}
+	return m.r.InFrameOf(site, this, callee, func() error {
+		_, err := m.call(this, "emit", m.k.removeListener.Value(), typ, listener)
+		return err
+	})
 }
 
 // spliceOne is internal/util's: list[index] removed, the rest moved down, the length one less.
@@ -1139,7 +1195,7 @@ func (m *mod) removeAllListenersImpl(call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 		for _, key := range keys {
-			if key.IsString() && key.String() == "removeListener" {
+			if key.EqualsString("removeListener") {
 				continue
 			}
 			if _, err := m.call(this, "removeAllListeners", key); err != nil {

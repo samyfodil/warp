@@ -744,6 +744,9 @@ func (vm *VM) superPut(this value.Value, sp, keyRef uint32, v value.Value, stric
 	if err != nil || ok || !strict {
 		return err
 	}
+	if vm.isPrivateSymRef(keyRef) {
+		return vm.privateSymSetFailure(vm.refValue(sp), keyRef, this)
+	}
 	if !this.IsObjectLike() {
 		// V8 reports a super write that cannot land on a primitive receiver as a read-only one.
 		return vm.readOnlyError(this, keyRef)

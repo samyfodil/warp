@@ -6,11 +6,13 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
+	ncrypto "github.com/samyfodil/warp/nodejs/crypto"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/certobj"
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 	"github.com/samyfodil/warp/nodejs/internal/streambase"
 )
 
@@ -25,6 +27,25 @@ func wrapOf(r *js.Runtime, v js.Value) (*tlsWrap, error) {
 	return nil, nerrors.Throw(r.NewError("TypeError", "Illegal invocation"))
 }
 
+// peerCerts is what the session has of the peer's certificates as OpenSSL keeps them: a server's
+// SSL_get_peer_certificate (a client has none) and SSL_get_peer_cert_chain, which on a client
+// starts with the peer's certificate and on a server does not. getPeerX509Certificate empties
+// that chain: node takes the client's first certificate out of it, and X509Certificate's
+// constructor each issuer after, so later calls see none of it.
+func (w *tlsWrap) peerCerts() (cert *x509.Certificate, chain []*x509.Certificate) {
+	if !w.handshaken {
+		return nil, nil
+	}
+	chain = w.state.PeerCertificates
+	if w.server && len(chain) > 0 {
+		cert, chain = chain[0], chain[1:]
+	}
+	if w.peerChainGone {
+		chain = nil
+	}
+	return cert, chain
+}
+
 // tlsWrapBinding is internalBinding('tls_wrap'): wrap(handle, context, isServer,
 // hasActiveWriteFromPrevOwner) and the TLSWrap class.
 func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
@@ -36,7 +57,7 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	ctor, err := r.NewConstructor("TLSWrap", func(js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor("TLSWrap", func(js.FunctionCall) (js.Value, error) {
 		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
 	})
 	if err != nil {
@@ -49,7 +70,22 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 	if err := proto.SetPrototype(asyncProto); err != nil {
 		return js.Value{}, err
 	}
-	if err := streambase.AddStreamBaseMethods(r, proto); err != nil {
+	if err := goutil.DropConstructor(proto); err != nil {
+		return js.Value{}, err
+	}
+	// writeQueueSize is the bytes written and not yet encrypted, as node's getter has them pending in
+	// the session's output BIO.
+	queueSize, err := r.NewScopedFunction("get writeQueueSize", func(call js.FunctionCall) (js.Value, error) {
+		w, err := wrapOf(r, call.This)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return r.Number(float64(w.writeQueued)), nil
+	})
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := proto.DefineAccessorProperty("writeQueueSize", queueSize, js.Value{}, true, false); err != nil {
 		return js.Value{}, err
 	}
 	method := func(f func(w *tlsWrap, call js.FunctionCall) (js.Value, error)) js.Func {
@@ -84,6 +120,14 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 				w.hold()
 			}
 			return js.Value{}, nil
+		}),
+		// renegotiate is SSL_renegotiate: a TLS 1.3 session has none. Go's TLS starts no renegotiation
+		// of its own, so any other session refuses one as OpenSSL does under SSL_OP_NO_RENEGOTIATION.
+		"renegotiate": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
+			if w.handshaken && w.state.Version == tls.VersionTLS13 {
+				return js.Value{}, cryptoError(r, ossl.LibSSL, "wrong ssl version")
+			}
+			return js.Value{}, cryptoError(r, ossl.LibSSL, "no renegotiation")
 		}),
 		"setVerifyMode": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
 			w.mu.Lock()
@@ -140,6 +184,7 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			}
 			w.mu.Lock()
 			w.session = cs
+			w.offered = cs
 			w.mu.Unlock()
 			return js.Value{}, nil
 		}),
@@ -147,14 +192,15 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			w.mu.Lock()
 			cs := w.session
 			w.mu.Unlock()
-			if cs == nil {
+			if cs != nil {
+				if data, err := encodeSession(cs); err == nil {
+					return buffer.WrapBytes(r, data)
+				}
+			}
+			if !w.handshaken {
 				return js.Value{}, nil
 			}
-			data, err := encodeSession(cs)
-			if err != nil {
-				return js.Value{}, nil
-			}
-			return buffer.WrapBytes(r, data)
+			return buffer.WrapBytes(r, handshakeSession(w.state))
 		}),
 		"getTLSTicket": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
 			w.mu.Lock()
@@ -188,37 +234,51 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			return e, e.Set("code", res.code)
 		}),
 		"getPeerCertificate": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
-			st, ok := stateOf(w)
-			if !ok || len(st.PeerCertificates) == 0 {
-				return js.Value{}, nil
+			cert, chain := w.peerCerts()
+			if cert != nil {
+				chain = append([]*x509.Certificate{cert}, chain...)
 			}
-			return certobj.PeerObject(r, st.PeerCertificates, w.sc.cas, call.Argument(0).ToBoolean())
+			return certobj.PeerObject(r, chain, w.sc.store.certs, call.Argument(0).ToBoolean())
 		}),
 		"getCertificate": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
-			if len(w.sc.chain) == 0 {
-				return js.Value{}, nil
+			if s := w.sc.current; s != nil && s.cert != nil {
+				return certobj.Object(r, s.cert)
 			}
-			c, err := x509.ParseCertificate(w.sc.chain[0])
-			if err != nil {
-				return js.Value{}, nil
+			return js.Value{}, nil
+		}),
+		"getPeerX509Certificate": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
+			cert, chain := w.peerCerts()
+			if cert == nil {
+				if len(chain) == 0 {
+					return js.Value{}, nil
+				}
+				cert, chain = chain[0], chain[1:]
 			}
-			return certobj.Object(r, c)
+			w.peerChainGone = true
+			return ncrypto.NewX509Handle(r, cert, chain)
+		}),
+		"getX509Certificate": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
+			if s := w.sc.current; s != nil && s.cert != nil {
+				return ncrypto.NewX509Handle(r, s.cert, nil)
+			}
+			return js.Value{}, nil
 		}),
 		"getCipher": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
 			st, ok := stateOf(w)
 			if !ok {
 				return js.Value{}, nil
 			}
-			return r.ToValue(map[string]any{
-				"name":         cipherName(st.CipherSuite),
-				"standardName": tls.CipherSuiteName(st.CipherSuite),
-				"version":      cipherVersion(st.CipherSuite),
-			})
+			return r.ToValue(struct {
+				Name         string `js:"name"`
+				StandardName string `js:"standardName"`
+				Version      string `js:"version"`
+			}{cipherName(st.CipherSuite), tls.CipherSuiteName(st.CipherSuite), cipherVersion(st.CipherSuite)})
 		}),
 		"getProtocol": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
 			st, ok := stateOf(w)
 			if !ok {
-				return js.Value{}, nil
+				// OpenSSL's SSL starts at TLS 1.3 whatever its context allows, and says so until a handshake.
+				return r.ToValue("TLSv1.3")
 			}
 			return r.ToValue(protocolNames[st.Version])
 		}),
@@ -231,7 +291,11 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			if !known {
 				return r.NewObject()
 			}
-			return r.ToValue(map[string]any{"type": "ECDH", "name": c.name, "size": c.size})
+			return r.ToValue(struct {
+				Type string `js:"type"`
+				Name string `js:"name"`
+				Size int    `js:"size"`
+			}{"ECDH", c.name, c.size})
 		}),
 		"getSharedSigalgs": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
 			return r.NewArray()
@@ -311,10 +375,23 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			return r.ToValue(0)
 		}),
 	}
-	for name, f := range fns {
-		if err := goutil.SetFunc(r, proto, name, f); err != nil {
-			return js.Value{}, err
-		}
+	ncrypto.Guarded(r, fns, "renegotiate", "getCertificate", "getX509Certificate", "getPeerCertificate",
+		"getPeerX509Certificate")
+	// tls_wrap.cc's order: its methods, then StreamBase's.
+	if err := goutil.SetFuncs(r, proto, fns, "certCbDone", "destroySSL", "enableCertCb", "enableALPNCb",
+		"enableKeylogCallback", "enableSessionCallbacks", "getServername", "receive", "renegotiate", "requestOCSP",
+		"setALPNProtocols", "setKeyCert", "setOCSPResponse", "setServername", "setSession", "setVerifyMode", "start",
+		"writesIssuedByPrevListenerDone", "exportKeyingMaterial", "isSessionReused", "getALPNNegotiatedProtocol",
+		"getCertificate", "getX509Certificate", "getCipher", "getEphemeralKeyInfo", "getPeerCertificate",
+		"getPeerX509Certificate", "getProtocol", "getSession", "getSharedSigalgs", "getTLSTicket", "verifyError",
+		"setMaxSendFragment"); err != nil {
+		return js.Value{}, err
+	}
+	if err := streambase.AddStreamBaseMethods(r, proto); err != nil {
+		return js.Value{}, err
+	}
+	if err := goutil.ConstructorLast(proto, ctor); err != nil {
+		return js.Value{}, err
 	}
 	err = goutil.SetFunc(r, o, "wrap", func(call js.FunctionCall) (js.Value, error) {
 		under, ok := streambase.BaseOf(r, call.Argument(0))
@@ -353,7 +430,7 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 		w.mc = newMemConn(func(p []byte) {
 			w.post(func() error { return w.queueOut(p) })
 		})
-		// A handshake waiting for the peer holds the loop no more: begin's hold goes until a feed.
+		// A session waiting for the peer holds the loop no more: its hold goes until a feed.
 		w.mc.onIdle = func() {
 			w.post(func() error {
 				w.release()
@@ -366,9 +443,6 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			if err := w.begin(); err != nil {
 				return js.Value{}, err
 			}
-		}
-		if err := obj.Set("writeQueueSize", 0); err != nil {
-			return js.Value{}, err
 		}
 		return obj, nil
 	})
@@ -386,9 +460,6 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 func cryptoExtend(r *js.Runtime, o js.Value) error {
 	sc, err := secureContextClass(r)
 	if err != nil {
-		return err
-	}
-	if err := o.Set("SecureContext", sc); err != nil {
 		return err
 	}
 	fns := map[string]js.Func{
@@ -409,13 +480,31 @@ func cryptoExtend(r *js.Runtime, o js.Value) error {
 			return r.ToValue(systemCAs(r))
 		},
 		"getSSLCiphers": func(js.FunctionCall) (js.Value, error) {
+			if providers(r).Props.FIPS() {
+				o, err := ncrypto.OpenSSLErrorPeeked(r, []ossl.Raised{{Lib: ossl.LibSSL, Reason: "library has no ciphers"}})
+				if err != nil {
+					return js.Value{}, err
+				}
+				return js.Value{}, r.Throw(o)
+			}
 			return r.ToValue(sslCiphers())
 		},
 	}
-	for name, f := range fns {
-		if err := goutil.SetFunc(r, o, name, f); err != nil {
-			return err
-		}
+	ncrypto.Guarded(r, fns, "getSSLCiphers", "getSystemCACertificates", "getExtraCACertificates")
+	// node_crypto's order.
+	if err := goutil.SetFunc(r, o, "getSSLCiphers", fns["getSSLCiphers"]); err != nil {
+		return err
 	}
-	return nil
+	delete(fns, "getSSLCiphers")
+	if err := o.Set("SecureContext", sc); err != nil {
+		return err
+	}
+	return goutil.SetFuncs(r, o, fns, "getBundledRootCertificates", "getSystemCACertificates", "getExtraCACertificates")
+}
+
+// providers are what node's OpenSSL answers a fetch from: the legacy provider when
+// --openssl-legacy-provider loads it, under the process's default properties, which setFips sets.
+func providers(r *js.Runtime) ossl.Providers {
+	props := builtin.ProcessData(r, ossl.PropertiesKey{}, ossl.NewProperties).(*ossl.Properties)
+	return ossl.Providers{Legacy: builtin.OptionBool(r, "--openssl-legacy-provider"), Props: props}
 }

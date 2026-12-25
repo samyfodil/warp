@@ -98,7 +98,11 @@ func (c *contextInterceptor) realAttrs(o, key js.Value) (js.PropertyFlags, bool,
 
 func descFlags(d js.Value) (js.PropertyFlags, error) {
 	var f js.PropertyFlags
-	for name, bit := range map[string]js.PropertyFlags{"writable": js.Writable, "enumerable": js.Enumerable, "configurable": js.Configurable} {
+	for _, p := range []struct {
+		name string
+		bit  js.PropertyFlags
+	}{{"writable", js.Writable}, {"enumerable", js.Enumerable}, {"configurable", js.Configurable}} {
+		name, bit := p.name, p.bit
 		v, err := d.Get(name)
 		if err != nil {
 			return 0, err
@@ -342,10 +346,11 @@ func makeContext(r *js.Runtime, call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if !cc.allowStrings {
-		if err := r.AllowCodeGenerationFromStrings(global, false); err != nil {
-			return js.Value{}, err
-		}
+	if err := contextCodeGeneration(r, global, cc.allowStrings); err != nil {
+		return js.Value{}, err
+	}
+	if err := disableProto(r, global); err != nil {
+		return js.Value{}, err
 	}
 	for _, f := range contextInits {
 		if err := f(r, global, ContextOptions{AllowWasm: cc.allowWasm}); err != nil {
@@ -411,7 +416,7 @@ func makeContext(r *js.Runtime, call js.FunctionCall) (js.Value, error) {
 }
 
 // setHidden sets o's element of a private symbol key, which no reflection lists.
-func setHidden(o, key, v js.Value) error { return o.SetKey(key, v) }
+func setHidden(o, key, v js.Value) error { return o.SetPrivateSymbol(key, v) }
 
 // contextGlobal is the global of the context a contextified object (a sandbox, or a vanilla
 // context's global) names.
@@ -465,7 +470,7 @@ func constructorName(o js.Value) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if n.IsString() && n.String() != "" {
+		if n.IsString() && !n.EqualsString("") {
 			return n.String(), nil
 		}
 	}

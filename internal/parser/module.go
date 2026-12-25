@@ -1,6 +1,8 @@
 package parser
 
 import (
+	"fmt"
+
 	"github.com/samyfodil/warp/internal/ast"
 	"github.com/samyfodil/warp/internal/parser/file"
 	"github.com/samyfodil/warp/internal/parser/token"
@@ -11,8 +13,8 @@ import (
 // side-effect `import "specifier"`). Dynamic `import(...)` and `import.meta` are expressions
 // handled by parseImportExpression; the caller has already ensured this is the statement form.
 func (self *_parser) parseImportDeclaration() ast.Stmt {
-	self.expect(token.IMPORT)
-	decl := &ast.ImportDecl{}
+	importIdx := self.expect(token.IMPORT)
+	decl := &ast.ImportDecl{Pos: ast.Pos(importIdx)}
 
 	if self.token == token.STRING {
 		decl.Source = self.parsedLiteral.String() // a module specifier is opaque — not a ModuleExportName
@@ -24,13 +26,15 @@ func (self *_parser) parseImportDeclaration() ast.Stmt {
 
 	// `import source ImportedBinding FromClause ;` — the source-phase import declaration. `source`
 	// is a contextual keyword, so it is ALSO a legal ImportedBinding.
-	if self.isContextual("source") {
+	if self.isContextual("source") && self.without&ast.SyntaxSourcePhaseImports == 0 {
 		st := self.mark(nil)
 		self.next()
 		self.tokenToBindingId()
 		if self.token == token.IDENTIFIER && !(self.isContextual("from") && self.peek() == token.STRING) {
 			decl.Phase = ast.PhaseSource
+			decl.DefaultPos = ast.Pos(self.idx)
 			decl.Default = self.parseImportedBinding()
+			decl.DefaultEnd = ast.Pos(self.prevEnd)
 			decl.Source = self.parseFromClause()
 			decl.Attributes = self.parseWithClause()
 			self.semicolon()
@@ -40,7 +44,7 @@ func (self *_parser) parseImportDeclaration() ast.Stmt {
 	}
 
 	// `import defer NameSpaceImport FromClause ;` — the defer-phase import declaration.
-	if self.isContextual("defer") && self.peek() == token.MULTIPLY {
+	if self.isContextual("defer") && self.without&ast.SyntaxImportDefer == 0 && self.peek() == token.MULTIPLY {
 		self.next()
 		decl.Phase = ast.PhaseDefer
 		self.parseNameSpaceImport(decl)
@@ -58,6 +62,7 @@ func (self *_parser) parseImportDeclaration() ast.Stmt {
 	default:
 		decl.DefaultPos = ast.Pos(self.idx)
 		decl.Default = self.parseImportedBinding()
+		decl.DefaultEnd = ast.Pos(self.prevEnd)
 		if self.token == token.COMMA {
 			self.next()
 			switch self.token {
@@ -80,6 +85,7 @@ func (self *_parser) parseImportDeclaration() ast.Stmt {
 func (self *_parser) parseNameSpaceImport(decl *ast.ImportDecl) {
 	self.expect(token.MULTIPLY)
 	self.expectContextual("as")
+	decl.NamespacePos = ast.Pos(self.idx)
 	decl.Namespace = self.parseImportedBinding()
 }
 
@@ -87,13 +93,18 @@ func (self *_parser) parseNamedImports(decl *ast.ImportDecl) {
 	self.expect(token.LEFT_BRACE)
 	for self.token != token.RIGHT_BRACE && self.token != token.EOF {
 		pos := ast.Pos(self.idx)
+		tkn, lit := self.token, self.literal
 		imported := self.parseModuleExportName()
-		local := imported
+		end := ast.Pos(self.prevEnd)
+		local, localPos := imported, pos
 		if self.isContextual("as") {
 			self.next()
+			localPos = ast.Pos(self.idx)
 			local = self.parseImportedBinding()
+		} else if tkn != token.IDENTIFIER || strictReserved[lit] || lit == "await" {
+			self.errorAtPrevToken("Unexpected reserved word")
 		}
-		decl.Named = append(decl.Named, ast.ImportSpec{Imported: imported, Local: local, Pos: pos})
+		decl.Named = append(decl.Named, ast.ImportSpec{Imported: imported, Local: local, Pos: pos, End: end, LocalPos: localPos})
 		if self.token != token.COMMA {
 			break
 		}
@@ -105,7 +116,7 @@ func (self *_parser) parseNamedImports(decl *ast.ImportDecl) {
 // parseExportDeclaration parses every form of `export ...`.
 func (self *_parser) parseExportDeclaration() ast.Stmt {
 	self.expect(token.EXPORT)
-	decl := &ast.ExportDecl{}
+	decl := &ast.ExportDecl{Pos: ast.Pos(self.idx)}
 
 	switch self.token {
 	case token.MULTIPLY:
@@ -113,7 +124,9 @@ func (self *_parser) parseExportDeclaration() ast.Stmt {
 		decl.Star = true
 		if self.isContextual("as") {
 			self.next()
+			decl.Pos = ast.Pos(self.idx)
 			decl.StarAs = self.parseModuleExportName()
+			decl.End = ast.Pos(self.prevEnd)
 		}
 		decl.Source = self.parseFromClause()
 		self.parseWithClause() // not threaded past the parser layer yet — see ImportDecl.Attributes doc
@@ -126,7 +139,7 @@ func (self *_parser) parseExportDeclaration() ast.Stmt {
 			decl.Source = self.parseFromClause()
 			self.parseWithClause()
 		} else if stringLocal != 0 {
-			self.error(stringLocal, "String literal module export names must be followed by a 'from' clause")
+			self.errorToken(stringLocal, "String literal module export names must be followed by a 'from' clause")
 		}
 		self.semicolon()
 
@@ -146,6 +159,7 @@ func (self *_parser) parseExportDeclaration() ast.Stmt {
 			decl.Decl = classExprToDecl(self.parseClass(false, nil).(*ast.ClassExpr))
 		default:
 			decl.Default = self.parseAssignmentExpression()
+			decl.End = ast.Pos(self.prevEnd)
 			self.semicolon()
 		}
 		if decl.Decl != nil {
@@ -181,6 +195,9 @@ func (self *_parser) parseExportDeclaration() ast.Stmt {
 		self.errorUnexpectedToken(self.token)
 	}
 
+	if decl.End == 0 {
+		decl.End = ast.Pos(self.prevEnd)
+	}
 	return decl
 }
 
@@ -201,7 +218,7 @@ func (self *_parser) parseExportSpecifiers() ([]ast.ExportSpec, file.Idx) {
 			self.next()
 			exported = self.parseModuleExportName()
 		}
-		specs = append(specs, ast.ExportSpec{Local: local, Exported: exported, Pos: pos})
+		specs = append(specs, ast.ExportSpec{Local: local, Exported: exported, Pos: pos, End: ast.Pos(self.prevEnd)})
 		if self.token != token.COMMA {
 			break
 		}
@@ -218,11 +235,11 @@ func (self *_parser) parseImportExpression() ast.Expr {
 	switch self.token {
 	case token.PERIOD:
 		self.next()
-		if self.literal == "source" {
+		if self.literal == "source" && self.without&ast.SyntaxSourcePhaseImports == 0 {
 			self.next()
 			return self.parseImportCallArguments(ast.PhaseSource)
 		}
-		if self.literal == "defer" {
+		if self.literal == "defer" && self.without&ast.SyntaxImportDefer == 0 {
 			self.next()
 			return self.parseImportCallArguments(ast.PhaseDefer)
 		}
@@ -251,7 +268,7 @@ func (self *_parser) parseImportCallArguments(phase ast.ImportPhase) ast.Expr {
 	self.next()
 	arg := self.parseAssignmentExpression()
 	var options ast.Expr
-	if self.token == token.COMMA {
+	if self.token == token.COMMA && self.without&ast.SyntaxImportAttributes == 0 {
 		self.next()
 		if self.token != token.RIGHT_PARENTHESIS {
 			options = self.parseAssignmentExpression()
@@ -266,7 +283,7 @@ func (self *_parser) parseImportCallArguments(phase ast.ImportPhase) ast.Expr {
 
 // parseWithClause parses an optional import-attributes WithClause — `with { key: "value", ... }`.
 func (self *_parser) parseWithClause() []ast.ImportAttribute {
-	if self.token != token.WITH {
+	if self.token != token.WITH || self.without&ast.SyntaxImportAttributes != 0 {
 		return nil
 	}
 	self.next()
@@ -303,9 +320,9 @@ func (self *_parser) parseWithClause() []ast.ImportAttribute {
 // the well-formed-Unicode early error a StringLiteral form carries.
 func (self *_parser) parseModuleExportName() string {
 	if self.token == token.STRING {
-		name := self.parsedLiteral
+		name, idx := self.parsedLiteral, self.idx
 		self.next()
-		return self.moduleExportNameChecked(name)
+		return self.moduleExportNameChecked(name, idx)
 	}
 	name := self.parsedLiteral
 	if !token.IsId(self.token) {
@@ -316,15 +333,14 @@ func (self *_parser) parseModuleExportName() string {
 }
 
 // moduleExportNameChecked reports the 16.2.3.1/16.2.2.1 early error ("It is a Syntax Error if
-// IsStringWellFormedUnicode(StringValue) is false") and returns the plain string either way.
-func (self *_parser) moduleExportNameChecked(s unistring.String) string {
-	name, err := moduleExportName(s)
-	if err != nil {
-		self.error(self.idx, "%s", err.Error())
+// IsStringWellFormedUnicode(StringValue) is false") at the string, at idx, and returns the plain
+// string either way.
+func (self *_parser) moduleExportNameChecked(s unistring.String, idx file.Idx) string {
+	if !wellFormed(s) {
+		self.errorToken(idx, "Invalid module export name: contains unpaired surrogate")
 	}
-	return name
+	return s.String()
 }
-
 func (self *_parser) parseImportedBinding() string {
 	self.tokenToBindingId()
 	name := self.parsedLiteral.String()
@@ -349,10 +365,16 @@ func (self *_parser) isContextual(word string) bool {
 	return self.token == token.IDENTIFIER && self.literal == word && self.parsedLiteral == unistring.String(word)
 }
 
+// expectContextual is V8's ExpectContextualKeyword: the keyword word, else the token is an unexpected
+// one, and word written with escapes is reported over its token.
 func (self *_parser) expectContextual(word string) {
-	if self.isContextual(word) {
+	switch {
+	case self.isContextual(word):
 		self.next()
-		return
+	case self.token == token.IDENTIFIER && self.parsedLiteral == unistring.String(word):
+		self.errorSpan(self.idx, self.idx+file.Idx(len(self.literal)), fmt.Sprintf("'%s' must not contain escaped characters", word))
+		self.next()
+	default:
+		self.errorUnexpectedToken(self.token)
 	}
-	self.error(self.idx, "Unexpected token, expected '%s'", word)
 }

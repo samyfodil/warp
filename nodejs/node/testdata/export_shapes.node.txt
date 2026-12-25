@@ -1,0 +1,712 @@
+assert length,name,prototype,fail,AssertionError,ok,equal,notEqual,deepEqual,notDeepEqual,deepStrictEqual,notDeepStrictEqual,strictEqual,notStrictEqual,partialDeepStrictEqual,throws,rejects,doesNotThrow,doesNotReject,ifError,match,doesNotMatch,CallTracker,strict 0 "ok" [constructor]
+assert.fail length,name,prototype 5 "fail" [constructor]
+assert.AssertionError length,name,prototype 1 "AssertionError" [constructor,toString]
+assert.equal length,name,prototype 3 "equal" [constructor]
+assert.notEqual length,name,prototype 3 "notEqual" [constructor]
+assert.deepEqual length,name,prototype 3 "deepEqual" [constructor]
+assert.notDeepEqual length,name,prototype 3 "notDeepEqual" [constructor]
+assert.deepStrictEqual length,name,prototype 3 "deepStrictEqual" [constructor]
+assert.notDeepStrictEqual length,name,prototype 3 "notDeepStrictEqual" [constructor]
+assert.strictEqual length,name,prototype 3 "strictEqual" [constructor]
+assert.notStrictEqual length,name,prototype 3 "notStrictEqual" [constructor]
+assert.partialDeepStrictEqual length,name,prototype 3 "partialDeepStrictEqual" [constructor]
+assert.throws length,name,prototype 1 "throws" [constructor]
+assert.rejects length,name 1 "rejects"
+assert.doesNotThrow length,name,prototype 1 "doesNotThrow" [constructor]
+assert.doesNotReject length,name 1 "doesNotReject"
+assert.ifError length,name,prototype 1 "ifError" [constructor]
+assert.match length,name,prototype 3 "match" [constructor]
+assert.doesNotMatch length,name,prototype 3 "doesNotMatch" [constructor]
+assert.CallTracker length,name,prototype 0 "deprecated" [constructor,reset,getCalls,calls,report,verify]
+assert.strict length,name,prototype,fail,AssertionError,ok,equal,notEqual,deepEqual,notDeepEqual,deepStrictEqual,notDeepStrictEqual,strictEqual,notStrictEqual,partialDeepStrictEqual,throws,rejects,doesNotThrow,doesNotReject,ifError,match,doesNotMatch,CallTracker,strict 0 "strict" [constructor]
+async_hooks.AsyncLocalStorage length,name,prototype,bind,snapshot 0 "AsyncLocalStorage"
+async_hooks.createHook length,name,prototype 1 "createHook" [constructor]
+async_hooks.executionAsyncId length,name,prototype 0 "executionAsyncId" [constructor]
+async_hooks.triggerAsyncId length,name,prototype 0 "triggerAsyncId" [constructor]
+async_hooks.executionAsyncResource length,name,prototype 0 "executionAsyncResource" [constructor]
+async_hooks.AsyncResource length,name,prototype,bind 1 "AsyncResource" [constructor,runInAsyncScope,emitDestroy,asyncId,triggerAsyncId,bind]
+buffer.Buffer length,name,prototype,poolSize,from,copyBytesFrom,of,alloc,allocUnsafe,allocUnsafeSlow,isBuffer,compare,isEncoding,concat,byteLength 3 "Buffer" [constructor,readBigUInt64LE,readBigUInt64BE,readBigUint64LE,readBigUint64BE,readBigInt64LE,readBigInt64BE,writeBigUInt64LE,writeBigUInt64BE,writeBigUint64LE,writeBigUint64BE,writeBigInt64LE,writeBigInt64BE,readUIntLE,readUInt32LE,readUInt16LE,readUInt8,readUIntBE,readUInt32BE,readUInt16BE,readUintLE,readUint32LE,readUint16LE,readUint8,readUintBE,readUint32BE,readUint16BE,readIntLE,readInt32LE,readInt16LE,readInt8,readIntBE,readInt32BE,readInt16BE,writeUIntLE,writeUInt32LE,writeUInt16LE,writeUInt8,writeUIntBE,writeUInt32BE,writeUInt16BE,writeUintLE,writeUint32LE,writeUint16LE,writeUint8,writeUintBE,writeUint32BE,writeUint16BE,writeIntLE,writeInt32LE,writeInt16LE,writeInt8,writeIntBE,writeInt32BE,writeInt16BE,readFloatLE,readFloatBE,readDoubleLE,readDoubleBE,writeFloatLE,writeFloatBE,writeDoubleLE,writeDoubleBE,asciiSlice,base64Slice,base64urlSlice,latin1Slice,hexSlice,ucs2Slice,utf8Slice,asciiWrite,base64Write,base64urlWrite,latin1Write,hexWrite,ucs2Write,utf8Write,parent,offset,copy,toString,equals,inspect,compare,indexOf,lastIndexOf,includes,fill,write,toJSON,subarray,slice,swap16,swap32,swap64,toLocaleString]
+buffer.SlowBuffer length,name,prototype 1 "SlowBuffer" [constructor]
+buffer.transcode length,name,prototype 3 "transcode" [constructor]
+buffer.isUtf8 length,name,prototype 1 "isUtf8" [constructor]
+buffer.isAscii length,name,prototype 1 "isAscii" [constructor]
+buffer.btoa length,name,prototype 1 "btoa" [constructor]
+buffer.atob length,name,prototype 1 "atob" [constructor]
+buffer.Blob length,name,prototype 0 "Blob" [constructor,type,size,slice,arrayBuffer,text,bytes,stream]
+buffer.resolveObjectURL length,name,prototype 1 "resolveObjectURL" [constructor]
+buffer.File length,name,prototype 2 "File" [constructor,name,lastModified]
+child_process._forkChild length,name,prototype 2 "_forkChild" [constructor]
+child_process.ChildProcess length,name,prototype 0 "ChildProcess" [constructor,spawn,kill,ref,unref]
+child_process.exec length,name,prototype 3 "exec" [constructor]
+child_process.execFile length,name,prototype 4 "execFile" [constructor]
+child_process.execFileSync length,name,prototype 3 "execFileSync" [constructor]
+child_process.execSync length,name,prototype 2 "execSync" [constructor]
+child_process.fork length,name,prototype 1 "fork" [constructor]
+child_process.spawn length,name,prototype 3 "spawn" [constructor]
+child_process.spawnSync length,name,prototype 3 "spawnSync" [constructor]
+cluster.Worker length,name,prototype 1 "Worker" [constructor,kill,send,isDead,isConnected,disconnect,destroy]
+cluster.setupPrimary length,name,prototype 1 "" [constructor]
+cluster.fork length,name,prototype 1 "" [constructor]
+cluster.disconnect length,name,prototype 1 "" [constructor]
+console.log length,name 0 "log"
+console.info length,name 0 "info"
+console.debug length,name 0 "debug"
+console.warn length,name 0 "warn"
+console.error length,name 0 "error"
+console.dir length,name 0 "dir"
+console.time length,name 0 "time"
+console.timeEnd length,name 0 "timeEnd"
+console.timeLog length,name 0 "timeLog"
+console.trace length,name 0 "trace"
+console.assert length,name 0 "assert"
+console.clear length,name 0 "clear"
+console.count length,name 0 "count"
+console.countReset length,name 0 "countReset"
+console.group length,name 0 "group"
+console.groupEnd length,name 0 "groupEnd"
+console.table length,name 0 "table"
+console.dirxml length,name 0 "dirxml"
+console.groupCollapsed length,name 0 "groupCollapsed"
+console._stdoutErrorHandler length,name 1 ""
+console._stderrErrorHandler length,name 1 ""
+console.Console length,name,prototype 1 "Console" [constructor,log,info,debug,warn,error,dir,time,timeEnd,timeLog,trace,assert,clear,count,countReset,group,groupEnd,table,dirxml,groupCollapsed]
+console.profile length,name 0 "profile"
+console.profileEnd length,name 0 "profileEnd"
+console.timeStamp length,name 0 "timeStamp"
+console.context length,name 1 "context"
+console.createTask length,name 0 "createTask"
+console._stdout.destroySoon length,name,prototype 2 "" [constructor]
+console._stdout._destroy length,name,prototype 2 "dummyDestroy" [constructor]
+crypto.createCipheriv length,name,prototype 4 "createCipheriv" [constructor]
+crypto.createDecipheriv length,name,prototype 4 "createDecipheriv" [constructor]
+crypto.createHash length,name,prototype 2 "createHash" [constructor]
+crypto.createHmac length,name,prototype 3 "createHmac" [constructor]
+crypto.createPrivateKey length,name,prototype 1 "createPrivateKey" [constructor]
+crypto.createPublicKey length,name,prototype 1 "createPublicKey" [constructor]
+crypto.createSecretKey length,name,prototype 2 "createSecretKey" [constructor]
+crypto.createSign length,name,prototype 2 "createSign" [constructor]
+crypto.createVerify length,name,prototype 2 "createVerify" [constructor]
+crypto.getCiphers length,name 0 ""
+crypto.getCipherInfo length,name,prototype 2 "getCipherInfo" [constructor]
+crypto.getCurves length,name 0 ""
+crypto.getHashes length,name 0 ""
+crypto.hkdf length,name,prototype 6 "hkdf" [constructor]
+crypto.hkdfSync length,name,prototype 5 "hkdfSync" [constructor]
+crypto.pbkdf2 length,name,prototype 6 "pbkdf2" [constructor]
+crypto.pbkdf2Sync length,name,prototype 5 "pbkdf2Sync" [constructor]
+crypto.generateKeyPair length,name,prototype 3 "generateKeyPair" [constructor]
+crypto.generateKeyPairSync length,name,prototype 2 "generateKeyPairSync" [constructor]
+crypto.generateKey length,name,prototype 3 "generateKey" [constructor]
+crypto.generateKeySync length,name,prototype 2 "generateKeySync" [constructor]
+crypto.privateDecrypt length,name 2 ""
+crypto.privateEncrypt length,name 2 ""
+crypto.publicDecrypt length,name 2 ""
+crypto.publicEncrypt length,name 2 ""
+crypto.randomBytes length,name,prototype 2 "randomBytes" [constructor]
+crypto.randomFill length,name,prototype 4 "randomFill" [constructor]
+crypto.randomFillSync length,name,prototype 1 "randomFillSync" [constructor]
+crypto.randomInt length,name,prototype 3 "randomInt" [constructor]
+crypto.randomUUID length,name,prototype 1 "randomUUID" [constructor]
+crypto.scrypt length,name,prototype 4 "scrypt" [constructor]
+crypto.scryptSync length,name,prototype 3 "scryptSync" [constructor]
+crypto.sign length,name,prototype 4 "signOneShot" [constructor]
+crypto.timingSafeEqual length,name 0 ""
+crypto.getFips length,name,prototype 0 "getFips" [constructor]
+crypto.verify length,name,prototype 5 "verifyOneShot" [constructor]
+crypto.hash length,name,prototype 2 "hash" [constructor]
+crypto.Cipheriv length,name,prototype 4 "Cipheriv" [constructor,_transform,_flush,update,final,setAutoPadding,getAuthTag,setAAD]
+crypto.Decipheriv length,name,prototype 4 "Decipheriv" [constructor,_transform,_flush,update,final,setAutoPadding,setAuthTag,setAAD]
+crypto.Hash length,name,prototype 0 "deprecated" [constructor,copy,_transform,_flush,update,digest]
+crypto.Hmac length,name,prototype 0 "deprecated" [constructor,update,digest,_flush,_transform]
+crypto.KeyObject length,name,prototype,from 2 "KeyObject" [constructor,type,equals]
+crypto.Sign length,name,prototype 2 "Sign" [constructor,_write,update,sign]
+crypto.Verify length,name,prototype 2 "Verify" [constructor,_write,update,verify]
+crypto.X509Certificate length,name,prototype 1 "X509Certificate" [constructor,subject,subjectAltName,issuer,issuerCertificate,infoAccess,validFrom,validTo,validFromDate,validToDate,fingerprint,fingerprint256,fingerprint512,keyUsage,serialNumber,raw,publicKey,toString,toJSON,ca,checkHost,checkEmail,checkIP,checkIssued,checkPrivateKey,verify,toLegacyObject]
+crypto.getRandomValues length,name,prototype 1 "getRandomValues" [constructor]
+dgram._createSocketHandle length,name,prototype 0 "deprecated" [constructor]
+dgram.createSocket length,name,prototype 2 "createSocket" [constructor]
+dgram.Socket length,name,prototype 2 "Socket" [constructor,bind,connect,disconnect,sendto,send,close,address,remoteAddress,setBroadcast,setTTL,setMulticastTTL,setMulticastLoopback,setMulticastInterface,addMembership,dropMembership,addSourceSpecificMembership,dropSourceSpecificMembership,ref,unref,setRecvBufferSize,setSendBufferSize,getRecvBufferSize,getSendBufferSize,getSendQueueSize,getSendQueueCount,_handle,_receiving,_bindState,_queue,_reuseAddr,_healthCheck,_stopReceiving]
+diagnostics_channel.channel length,name,prototype 1 "channel" [constructor]
+diagnostics_channel.hasSubscribers length,name,prototype 1 "hasSubscribers" [constructor]
+diagnostics_channel.subscribe length,name,prototype 2 "subscribe" [constructor]
+diagnostics_channel.tracingChannel length,name,prototype 1 "tracingChannel" [constructor]
+diagnostics_channel.unsubscribe length,name,prototype 2 "unsubscribe" [constructor]
+diagnostics_channel.Channel length,name,prototype 1 "Channel" [constructor,subscribe,unsubscribe,bindStore,unbindStore,hasSubscribers,publish,runStores]
+dns.lookup length,name,prototype 3 "lookup" [constructor]
+dns.lookupService length,name,prototype 3 "lookupService" [constructor]
+dns.Resolver length,name,prototype 0 "Resolver" [constructor,resolveAny,resolve4,resolve6,resolveCaa,resolveCname,resolveMx,resolveNs,resolveTlsa,resolveTxt,resolveSrv,resolvePtr,resolveNaptr,resolveSoa,reverse,resolve]
+dns.getDefaultResultOrder length,name,prototype 0 "getDefaultResultOrder" [constructor]
+dns.setDefaultResultOrder length,name,prototype 1 "setDefaultResultOrder" [constructor]
+dns.setServers length,name,prototype 1 "defaultResolverSetServers" [constructor]
+dns.getServers length,name 0 "bound getServers"
+dns.resolve length,name 3 "bound resolve"
+dns.resolve4 length,name 2 "bound queryA"
+dns.resolve6 length,name 2 "bound queryAaaa"
+dns.resolveAny length,name 2 "bound queryAny"
+dns.resolveCaa length,name 2 "bound queryCaa"
+dns.resolveCname length,name 2 "bound queryCname"
+dns.resolveMx length,name 2 "bound queryMx"
+dns.resolveNaptr length,name 2 "bound queryNaptr"
+dns.resolveNs length,name 2 "bound queryNs"
+dns.resolvePtr length,name 2 "bound queryPtr"
+dns.resolveSoa length,name 2 "bound querySoa"
+dns.resolveSrv length,name 2 "bound querySrv"
+dns.resolveTlsa length,name 2 "bound queryTlsa"
+dns.resolveTxt length,name 2 "bound queryTxt"
+dns.reverse length,name 2 "bound getHostByAddr"
+dns.promises.lookup length,name,prototype 2 "lookup" [constructor]
+dns.promises.lookupService length,name,prototype 2 "lookupService" [constructor]
+dns.promises.Resolver length,name,prototype 0 "Resolver" [constructor,resolveAny,resolve4,resolve6,resolveCaa,resolveCname,resolveMx,resolveNs,resolveTlsa,resolveTxt,resolveSrv,resolvePtr,resolveNaptr,resolveSoa,reverse,resolve]
+dns.promises.setServers length,name,prototype 1 "defaultResolverSetServers" [constructor]
+dns.promises.getServers length,name 0 "bound getServers"
+dns.promises.resolve length,name 2 "bound resolve"
+dns.promises.resolve4 length,name 2 "bound queryA"
+dns.promises.resolve6 length,name 2 "bound queryAaaa"
+dns.promises.resolveAny length,name 2 "bound queryAny"
+dns.promises.resolveCaa length,name 2 "bound queryCaa"
+dns.promises.resolveCname length,name 2 "bound queryCname"
+dns.promises.resolveMx length,name 2 "bound queryMx"
+dns.promises.resolveNaptr length,name 2 "bound queryNaptr"
+dns.promises.resolveNs length,name 2 "bound queryNs"
+dns.promises.resolvePtr length,name 2 "bound queryPtr"
+dns.promises.resolveSoa length,name 2 "bound querySoa"
+dns.promises.resolveSrv length,name 2 "bound querySrv"
+dns.promises.resolveTlsa length,name 2 "bound queryTlsa"
+dns.promises.resolveTxt length,name 2 "bound queryTxt"
+dns.promises.reverse length,name 2 "bound getHostByAddr"
+events length,name,prototype,addAbortListener,once,on,getEventListeners,getMaxListeners,EventEmitter,usingDomains,captureRejectionSymbol,captureRejections,EventEmitterAsyncResource,errorMonitor,defaultMaxListeners,kMaxEventTargetListeners,kMaxEventTargetListenersWarned,setMaxListeners,init,listenerCount 1 "EventEmitter" [constructor,_events,_eventsCount,_maxListeners,setMaxListeners,getMaxListeners,emit,addListener,on,prependListener,once,prependOnceListener,removeListener,off,removeAllListeners,listeners,rawListeners,listenerCount,eventNames]
+events.prototype.setMaxListeners length,name,prototype 1 "setMaxListeners" [constructor]
+events.prototype.getMaxListeners length,name,prototype 0 "getMaxListeners" [constructor]
+events.prototype.emit length,name,prototype 1 "emit" [constructor]
+events.prototype.addListener length,name,prototype 2 "addListener" [constructor]
+events.prototype.prependListener length,name,prototype 2 "prependListener" [constructor]
+events.prototype.once length,name,prototype 2 "once" [constructor]
+events.prototype.prependOnceListener length,name,prototype 2 "prependOnceListener" [constructor]
+events.prototype.removeListener length,name,prototype 2 "removeListener" [constructor]
+events.prototype.removeAllListeners length,name,prototype 1 "removeAllListeners" [constructor]
+events.prototype.listeners length,name,prototype 1 "listeners" [constructor]
+events.prototype.rawListeners length,name,prototype 1 "rawListeners" [constructor]
+events.prototype.listenerCount length,name,prototype 2 "listenerCount" [constructor]
+events.prototype.eventNames length,name,prototype 0 "eventNames" [constructor]
+events.addAbortListener length,name,prototype 2 "addAbortListener" [constructor]
+events.once length,name 2 "once"
+events.on length,name,prototype 2 "on" [constructor]
+events.getEventListeners length,name,prototype 2 "getEventListeners" [constructor]
+events.getMaxListeners length,name,prototype 1 "getMaxListeners" [constructor]
+events.EventEmitterAsyncResource length,name,prototype 0 "EventEmitterAsyncResource" [constructor,emit,emitDestroy,asyncId,triggerAsyncId,asyncResource]
+events.setMaxListeners length,name,prototype 0 "" [constructor]
+events.init length,name,prototype 1 "" [constructor]
+events.listenerCount length,name,prototype 2 "" [constructor]
+fs.appendFile length,name,prototype 4 "appendFile" [constructor]
+fs.appendFileSync length,name,prototype 3 "appendFileSync" [constructor]
+fs.access length,name,prototype 3 "access" [constructor]
+fs.accessSync length,name,prototype 2 "accessSync" [constructor]
+fs.chown length,name,prototype 4 "chown" [constructor]
+fs.chownSync length,name,prototype 3 "chownSync" [constructor]
+fs.chmod length,name,prototype 3 "chmod" [constructor]
+fs.chmodSync length,name,prototype 2 "chmodSync" [constructor]
+fs.close length,name,prototype 1 "close" [constructor]
+fs.closeSync length,name,prototype 1 "closeSync" [constructor]
+fs.copyFile length,name,prototype 4 "copyFile" [constructor]
+fs.copyFileSync length,name,prototype 3 "copyFileSync" [constructor]
+fs.cp length,name,prototype 4 "cp" [constructor]
+fs.cpSync length,name,prototype 3 "cpSync" [constructor]
+fs.createReadStream length,name,prototype 2 "createReadStream" [constructor]
+fs.createWriteStream length,name,prototype 2 "createWriteStream" [constructor]
+fs.exists length,name,prototype 2 "exists" [constructor]
+fs.existsSync length,name,prototype 1 "existsSync" [constructor]
+fs.fchown length,name,prototype 4 "fchown" [constructor]
+fs.fchownSync length,name,prototype 3 "fchownSync" [constructor]
+fs.fchmod length,name,prototype 3 "fchmod" [constructor]
+fs.fchmodSync length,name,prototype 2 "fchmodSync" [constructor]
+fs.fdatasync length,name,prototype 2 "fdatasync" [constructor]
+fs.fdatasyncSync length,name,prototype 1 "fdatasyncSync" [constructor]
+fs.fstat length,name,prototype 1 "fstat" [constructor]
+fs.fstatSync length,name,prototype 1 "fstatSync" [constructor]
+fs.fsync length,name,prototype 2 "fsync" [constructor]
+fs.fsyncSync length,name,prototype 1 "fsyncSync" [constructor]
+fs.ftruncate length,name,prototype 1 "ftruncate" [constructor]
+fs.ftruncateSync length,name,prototype 1 "ftruncateSync" [constructor]
+fs.futimes length,name,prototype 4 "futimes" [constructor]
+fs.futimesSync length,name,prototype 3 "futimesSync" [constructor]
+fs.glob length,name,prototype 3 "glob" [constructor]
+fs.globSync length,name,prototype 2 "globSync" [constructor]
+fs.lchown length,name,prototype 4 "lchown" [constructor]
+fs.lchownSync length,name,prototype 3 "lchownSync" [constructor]
+fs.link length,name,prototype 3 "link" [constructor]
+fs.linkSync length,name,prototype 2 "linkSync" [constructor]
+fs.lstat length,name,prototype 1 "lstat" [constructor]
+fs.lstatSync length,name,prototype 1 "lstatSync" [constructor]
+fs.lutimes length,name,prototype 4 "lutimes" [constructor]
+fs.lutimesSync length,name,prototype 3 "lutimesSync" [constructor]
+fs.mkdir length,name,prototype 3 "mkdir" [constructor]
+fs.mkdirSync length,name,prototype 2 "mkdirSync" [constructor]
+fs.mkdtemp length,name,prototype 3 "mkdtemp" [constructor]
+fs.mkdtempSync length,name,prototype 2 "mkdtempSync" [constructor]
+fs.open length,name,prototype 4 "open" [constructor]
+fs.openSync length,name,prototype 3 "openSync" [constructor]
+fs.openAsBlob length,name,prototype 1 "openAsBlob" [constructor]
+fs.readdir length,name,prototype 3 "readdir" [constructor]
+fs.readdirSync length,name,prototype 2 "readdirSync" [constructor]
+fs.read length,name,prototype 6 "read" [constructor]
+fs.readSync length,name,prototype 5 "readSync" [constructor]
+fs.readv length,name,prototype 4 "readv" [constructor]
+fs.readvSync length,name,prototype 3 "readvSync" [constructor]
+fs.readFile length,name,prototype 3 "readFile" [constructor]
+fs.readFileSync length,name,prototype 2 "readFileSync" [constructor]
+fs.readlink length,name,prototype 3 "readlink" [constructor]
+fs.readlinkSync length,name,prototype 2 "readlinkSync" [constructor]
+fs.realpath length,name,prototype,native 3 "realpath" [constructor]
+fs.realpathSync length,name,prototype,native 2 "realpathSync" [constructor]
+fs.rename length,name,prototype 3 "rename" [constructor]
+fs.renameSync length,name,prototype 2 "renameSync" [constructor]
+fs.rm length,name,prototype 3 "rm" [constructor]
+fs.rmSync length,name,prototype 2 "rmSync" [constructor]
+fs.rmdir length,name,prototype 3 "rmdir" [constructor]
+fs.rmdirSync length,name,prototype 2 "rmdirSync" [constructor]
+fs.stat length,name,prototype 1 "stat" [constructor]
+fs.statfs length,name,prototype 1 "statfs" [constructor]
+fs.statSync length,name,prototype 1 "statSync" [constructor]
+fs.statfsSync length,name,prototype 1 "statfsSync" [constructor]
+fs.symlink length,name,prototype 4 "symlink" [constructor]
+fs.symlinkSync length,name,prototype 3 "symlinkSync" [constructor]
+fs.truncate length,name,prototype 3 "truncate" [constructor]
+fs.truncateSync length,name,prototype 2 "truncateSync" [constructor]
+fs.unwatchFile length,name,prototype 2 "unwatchFile" [constructor]
+fs.unlink length,name,prototype 2 "unlink" [constructor]
+fs.unlinkSync length,name,prototype 1 "unlinkSync" [constructor]
+fs.utimes length,name,prototype 4 "utimes" [constructor]
+fs.utimesSync length,name,prototype 3 "utimesSync" [constructor]
+fs.watch length,name,prototype 3 "watch" [constructor]
+fs.watchFile length,name,prototype 3 "watchFile" [constructor]
+fs.writeFile length,name,prototype 4 "writeFile" [constructor]
+fs.writeFileSync length,name,prototype 3 "writeFileSync" [constructor]
+fs.write length,name,prototype 6 "write" [constructor]
+fs.writeSync length,name,prototype 5 "writeSync" [constructor]
+fs.writev length,name,prototype 4 "writev" [constructor]
+fs.writevSync length,name,prototype 3 "writevSync" [constructor]
+fs.Dirent length,name,prototype 3 "Dirent" [constructor,isDirectory,isFile,isBlockDevice,isCharacterDevice,isSymbolicLink,isFIFO,isSocket,path]
+fs.Stats length,name,prototype 0 "deprecated" [constructor,atime,mtime,ctime,birthtime,_checkModeProperty]
+fs.ReadStream length,name,prototype 2 "ReadStream" [constructor,autoClose,open,_construct,_read,_destroy,close,pending]
+fs.WriteStream length,name,prototype 2 "WriteStream" [constructor,autoClose,open,_construct,_write,_writev,_destroy,close,destroySoon,pending]
+fs._toUnixTimestamp length,name,prototype 1 "toUnixTimestamp" [constructor]
+fs.Dir length,name,prototype 3 "Dir" [constructor,path,read,processReadResult,readSyncRecursive,readSync,close,closeSync,entries]
+fs.opendir length,name,prototype 3 "opendir" [constructor]
+fs.opendirSync length,name,prototype 2 "opendirSync" [constructor]
+fs.promises.access length,name 1 "access"
+fs.promises.copyFile length,name 3 "copyFile"
+fs.promises.cp length,name 3 "cp"
+fs.promises.glob length,name,prototype 2 "glob" []
+fs.promises.open length,name 3 "open"
+fs.promises.opendir length,name,prototype 3 "opendir" [constructor]
+fs.promises.rename length,name 2 "rename"
+fs.promises.truncate length,name 1 "truncate"
+fs.promises.rm length,name 2 "rm"
+fs.promises.rmdir length,name 2 "rmdir"
+fs.promises.mkdir length,name 2 "mkdir"
+fs.promises.readdir length,name 2 "readdir"
+fs.promises.readlink length,name 2 "readlink"
+fs.promises.symlink length,name 3 "symlink"
+fs.promises.lstat length,name 1 "lstat"
+fs.promises.stat length,name 1 "stat"
+fs.promises.statfs length,name 1 "statfs"
+fs.promises.link length,name 2 "link"
+fs.promises.unlink length,name 1 "unlink"
+fs.promises.chmod length,name 2 "chmod"
+fs.promises.lchmod length,name 2 "lchmod"
+fs.promises.lchown length,name 3 "lchown"
+fs.promises.chown length,name 3 "chown"
+fs.promises.utimes length,name 3 "utimes"
+fs.promises.lutimes length,name 3 "lutimes"
+fs.promises.realpath length,name 2 "realpath"
+fs.promises.mkdtemp length,name 2 "mkdtemp"
+fs.promises.writeFile length,name 3 "writeFile"
+fs.promises.appendFile length,name 3 "appendFile"
+fs.promises.readFile length,name 2 "readFile"
+fs.promises.watch length,name,prototype 1 "_watch" []
+http._connectionListener length,name,prototype 1 "connectionListener" [constructor]
+http.Agent length,name,prototype,defaultMaxSockets 1 "Agent" [constructor,createConnection,getName,addRequest,createSocket,removeSocket,keepSocketAlive,reuseSocket,destroy]
+http.ClientRequest length,name,prototype 3 "ClientRequest" [constructor,_finish,_implicitHeader,abort,destroy,onSocket,_deferToConnect,setTimeout,setNoDelay,setSocketKeepAlive,clearTimeout]
+http.IncomingMessage length,name,prototype 1 "IncomingMessage" [constructor,connection,headers,headersDistinct,trailers,trailersDistinct,setTimeout,_read,_destroy,_addHeaderLines,_addHeaderLine,_addHeaderLineDistinct,_dump]
+http.OutgoingMessage length,name,prototype 1 "OutgoingMessage" [constructor,errored,closed,writableFinished,writableObjectMode,writableLength,writableHighWaterMark,writableCorked,_headers,connection,socket,_headerNames,_renderHeaders,cork,uncork,setTimeout,destroy,_send,_writeRaw,_storeHeader,setHeader,setHeaders,appendHeader,getHeader,getHeaderNames,getRawHeaderNames,getHeaders,hasHeader,removeHeader,_implicitHeader,headersSent,writableEnded,writableNeedDrain,write,addTrailers,end,_finish,_flush,_flushOutput,flushHeaders,pipe]
+http.Server length,name,prototype 2 "Server" [constructor,close,closeAllConnections,closeIdleConnections,setTimeout]
+http.ServerResponse length,name,prototype 2 "ServerResponse" [constructor,_finish,statusCode,statusMessage,assignSocket,detachSocket,writeContinue,writeProcessing,writeEarlyHints,_implicitHeader,writeHead,writeHeader]
+http.createServer length,name,prototype 2 "createServer" [constructor]
+http.validateHeaderName length,name,prototype,withoutStackTrace 0 "wrappedFn" [constructor]
+http.validateHeaderValue length,name,prototype,withoutStackTrace 0 "wrappedFn" [constructor]
+http.get length,name,prototype 3 "get" [constructor]
+http.request length,name,prototype 3 "request" [constructor]
+http.setMaxIdleHTTPParsers length,name 1 "setMaxIdleHTTPParsers"
+https.Agent length,name,prototype 1 "Agent" [constructor,createConnection,getName,_getSession,_cacheSession,_evictSession]
+https.Server length,name,prototype 2 "Server" [constructor,closeAllConnections,closeIdleConnections,setTimeout,close]
+https.createServer length,name,prototype 2 "createServer" [constructor]
+https.get length,name,prototype 3 "get" [constructor]
+https.request length,name,prototype 0 "request" [constructor]
+module length,name,prototype,_stat,_cache,_pathCache,_extensions,globalPaths,wrap,wrapper,_debug,isBuiltin,_readPackage,_findPath,_nodeModulePaths,_resolveLookupPaths,_load,_resolveFilename,createRequire,_initPaths,_preloadModules,syncBuiltinESMExports,Module,registerHooks,builtinModules,runMain,register,constants,enableCompileCache,findPackageJSON,flushCompileCache,getCompileCacheDir,stripTypeScriptTypes,findSourceMap,SourceMap,getSourceMapsSupport,setSourceMapsSupport 0 "Module" [constructor,isPreloading,parent,load,require,_compile]
+module.prototype.load length,name,prototype 1 "" [constructor]
+module.prototype.require length,name,prototype,main 1 "" [constructor]
+module.prototype._compile length,name,prototype 3 "" [constructor]
+module._stat length,name,prototype 1 "stat" [constructor]
+module._extensions..js length,name,prototype 2 "" [constructor]
+module._extensions..json length,name,prototype 2 "" [constructor]
+module._extensions..node length,name,prototype 2 "" [constructor]
+module._extensions..cts length,name,prototype 2 "loadCTS" [constructor]
+module._extensions..ts length,name,prototype 2 "loadTS" [constructor]
+module._extensions..mts length,name,prototype 2 "loadMTS" [constructor]
+module.wrap length,name,prototype 1 "wrap" [constructor]
+module._debug length,name,prototype 0 "deprecated" [constructor]
+module.isBuiltin length,name 1 "isBuiltin"
+module._readPackage length,name,prototype 1 "readPackage" [constructor]
+module._findPath length,name,prototype 3 "" [constructor]
+module._nodeModulePaths length,name,prototype 1 "" [constructor]
+module._resolveLookupPaths length,name,prototype 2 "" [constructor]
+module._load length,name,prototype 3 "" [constructor]
+module._resolveFilename length,name,prototype 4 "" [constructor]
+module.createRequire length,name,prototype 1 "createRequire" [constructor]
+module._initPaths length,name,prototype 0 "" [constructor]
+module._preloadModules length,name,prototype 1 "" [constructor]
+module.syncBuiltinESMExports length,name,prototype 0 "syncBuiltinESMExports" [constructor]
+module.registerHooks length,name,prototype 1 "registerHooks" [constructor]
+module.runMain length,name,prototype 0 "executeUserEntryPoint" [constructor]
+module.register length,name,prototype 1 "register" [constructor]
+module.enableCompileCache length,name,prototype 1 "enableCompileCache" [constructor]
+module.findPackageJSON length,name,prototype 1 "findPackageJSON" [constructor]
+module.flushCompileCache length,name 0 "flushCompileCache"
+module.getCompileCacheDir length,name,prototype 0 "getCompileCacheDir" [constructor]
+module.stripTypeScriptTypes length,name,prototype 1 "stripTypeScriptTypes" [constructor]
+module.findSourceMap length,name,prototype 1 "findSourceMap" [constructor]
+module.SourceMap length,name,prototype 1 "SourceMap" [constructor,payload,lineLengths,findEntry,findOrigin]
+module.getSourceMapsSupport length,name,prototype 0 "getSourceMapsSupport" [constructor]
+module.setSourceMapsSupport length,name,prototype 1 "setSourceMapsSupport" [constructor]
+net._createServerHandle length,name,prototype 5 "createServerHandle" [constructor]
+net._normalizeArgs length,name,prototype 1 "normalizeArgs" [constructor]
+net._setSimultaneousAccepts length,name,prototype 0 "_setSimultaneousAccepts" [constructor]
+net.BlockList length,name,prototype,isBlockList 0 "BlockList" [constructor,addAddress,addRange,addSubnet,check,rules]
+net.SocketAddress length,name,prototype,isSocketAddress,parse 0 "SocketAddress" [constructor,address,port,family,flowlabel,toJSON]
+net.connect length,name,prototype 0 "connect" [constructor]
+net.createServer length,name,prototype 2 "createServer" [constructor]
+net.isIP length,name,prototype 1 "isIP" [constructor]
+net.isIPv4 length,name,prototype 1 "isIPv4" [constructor]
+net.isIPv6 length,name,prototype 1 "isIPv6" [constructor]
+net.Server length,name,prototype 2 "Server" [constructor,_listen2,listen,listening,address,getConnections,close,_emitCloseIfDrained,_setupWorker,ref,unref]
+net.Socket length,name,prototype 1 "Socket" [constructor,_unrefTimer,_final,setTimeout,_onTimeout,setNoDelay,setKeepAlive,address,_connecting,pending,readyState,bufferSize,_read,end,resetAndDestroy,pause,resume,read,destroySoon,_destroy,_reset,_getpeername,bytesRead,remoteAddress,remoteFamily,remotePort,_getsockname,localAddress,localPort,localFamily,_writeGeneric,_writev,_write,_bytesDispatched,bytesWritten,connect,ref,unref,_handle]
+net.getDefaultAutoSelectFamily length,name,prototype 0 "getDefaultAutoSelectFamily" [constructor]
+net.setDefaultAutoSelectFamily length,name,prototype 1 "setDefaultAutoSelectFamily" [constructor]
+net.getDefaultAutoSelectFamilyAttemptTimeout length,name,prototype 0 "getDefaultAutoSelectFamilyAttemptTimeout" [constructor]
+net.setDefaultAutoSelectFamilyAttemptTimeout length,name,prototype 1 "setDefaultAutoSelectFamilyAttemptTimeout" [constructor]
+os.arch length,name,prototype 0 "arch" [constructor]
+os.availableParallelism length,name 0 "getAvailableParallelism"
+os.cpus length,name,prototype 0 "cpus" [constructor]
+os.endianness length,name,prototype 0 "endianness" [constructor]
+os.freemem length,name 0 "getFreeMem"
+os.getPriority length,name,prototype 1 "getPriority" [constructor]
+os.homedir length,name,prototype,withoutStackTrace 0 "wrappedFn" [constructor]
+os.hostname length,name,prototype,withoutStackTrace 0 "wrappedFn" [constructor]
+os.loadavg length,name,prototype 0 "loadavg" [constructor]
+os.networkInterfaces length,name,prototype 0 "networkInterfaces" [constructor]
+os.platform length,name,prototype 0 "platform" [constructor]
+os.release length,name 0 "getOSRelease"
+os.setPriority length,name,prototype 2 "setPriority" [constructor]
+os.tmpdir length,name,prototype 0 "tmpdir" [constructor]
+os.totalmem length,name 0 "getTotalMem"
+os.type length,name 0 "getOSType"
+os.userInfo length,name,prototype 1 "userInfo" [constructor]
+os.uptime length,name,prototype,withoutStackTrace 0 "wrappedFn" [constructor]
+os.version length,name 0 "getOSVersion"
+os.machine length,name 0 "getMachine"
+path.resolve length,name 0 "resolve"
+path.normalize length,name 1 "normalize"
+path.isAbsolute length,name 1 "isAbsolute"
+path.join length,name 0 "join"
+path.relative length,name 2 "relative"
+path.toNamespacedPath length,name 1 "toNamespacedPath"
+path.dirname length,name 1 "dirname"
+path.basename length,name 2 "basename"
+path.extname length,name 1 "extname"
+path.format length,name 1 "bound _format"
+path.parse length,name 1 "parse"
+path.matchesGlob length,name 2 "matchesGlob"
+path.win32.resolve length,name 0 "resolve"
+path.win32.normalize length,name 1 "normalize"
+path.win32.isAbsolute length,name 1 "isAbsolute"
+path.win32.join length,name 0 "join"
+path.win32.relative length,name 2 "relative"
+path.win32.toNamespacedPath length,name 1 "toNamespacedPath"
+path.win32.dirname length,name 1 "dirname"
+path.win32.basename length,name 2 "basename"
+path.win32.extname length,name 1 "extname"
+path.win32.format length,name 1 "bound _format"
+path.win32.parse length,name 1 "parse"
+path.win32.matchesGlob length,name 2 "matchesGlob"
+perf_hooks.Performance length,name,prototype 0 "Performance" [constructor,clearMarks,clearMeasures,clearResourceTimings,getEntries,getEntriesByName,getEntriesByType,mark,measure,now,setResourceTimingBufferSize,timeOrigin,toJSON,eventLoopUtilization,nodeTiming,markResourceTiming,timerify,onresourcetimingbufferfull]
+perf_hooks.PerformanceEntry length,name,prototype 0 "PerformanceEntry" [constructor,name,entryType,startTime,duration,toJSON]
+perf_hooks.PerformanceMark length,name,prototype 1 "PerformanceMark" [constructor,detail,toJSON]
+perf_hooks.PerformanceMeasure length,name,prototype 0 "PerformanceMeasure" [constructor,detail,toJSON]
+perf_hooks.PerformanceObserver length,name,prototype,supportedEntryTypes 1 "PerformanceObserver" [constructor,observe,disconnect,takeRecords]
+perf_hooks.PerformanceObserverEntryList length,name,prototype 0 "PerformanceObserverEntryList" [constructor,getEntries,getEntriesByType,getEntriesByName]
+perf_hooks.PerformanceResourceTiming length,name,prototype 0 "PerformanceResourceTiming" [constructor,name,startTime,duration,initiatorType,workerStart,redirectStart,redirectEnd,fetchStart,domainLookupStart,domainLookupEnd,connectStart,connectEnd,secureConnectionStart,nextHopProtocol,requestStart,responseStart,responseEnd,encodedBodySize,decodedBodySize,transferSize,deliveryType,responseStatus,toJSON]
+perf_hooks.monitorEventLoopDelay length,name,prototype 0 "monitorEventLoopDelay" [constructor]
+perf_hooks.createHistogram length,name,prototype 0 "createHistogram" [constructor]
+querystring.unescapeBuffer length,name,prototype 2 "unescapeBuffer" [constructor]
+querystring.unescape length,name,prototype 2 "qsUnescape" [constructor]
+querystring.escape length,name,prototype 1 "qsEscape" [constructor]
+querystring.stringify length,name,prototype 4 "stringify" [constructor]
+querystring.parse length,name,prototype 4 "parse" [constructor]
+readline.Interface length,name,prototype 4 "Interface" [constructor,question,_decoder,_line_buffer,_oldPrompt,_previousKey,_prompt,_questionCallback,_sawKeyPress,_sawReturnAt,_setRawMode,_onLine,_writeToOutput,_addHistory,_refreshLine,_normalWrite,_insertString,_tabComplete,_wordLeft,_wordRight,_deleteLeft,_deleteRight,_deleteWordLeft,_deleteWordRight,_deleteLineLeft,_deleteLineRight,_line,_historyNext,_historyPrev,_getDisplayPos,_getCursorPos,_moveCursor,_ttyWrite]
+readline.clearLine length,name,prototype 3 "clearLine" [constructor]
+readline.clearScreenDown length,name,prototype 2 "clearScreenDown" [constructor]
+readline.createInterface length,name,prototype 4 "createInterface" [constructor]
+readline.cursorTo length,name,prototype 4 "cursorTo" [constructor]
+readline.emitKeypressEvents length,name,prototype 1 "emitKeypressEvents" [constructor]
+readline.moveCursor length,name,prototype 4 "moveCursor" [constructor]
+readline.promises.Interface length,name,prototype 4 "Interface" [constructor,question]
+readline.promises.Readline length,name,prototype 1 "Readline" [constructor,cursorTo,moveCursor,clearLine,clearScreenDown,commit,rollback]
+readline.promises.createInterface length,name,prototype 4 "createInterface" [constructor]
+stream length,name,prototype,isDestroyed,isDisturbed,isErrored,isReadable,isWritable,Readable,Writable,Duplex,Transform,PassThrough,duplexPair,pipeline,addAbortSignal,finished,destroy,compose,setDefaultHighWaterMark,getDefaultHighWaterMark,promises,Stream,_isArrayBufferView,_isUint8Array,_uint8ArrayToBuffer 1 "Stream" [constructor,pipe,eventNames]
+stream.prototype.pipe length,name,prototype 2 "" [constructor]
+stream.prototype.eventNames length,name,prototype 0 "eventNames" [constructor]
+stream.isDestroyed length,name,prototype 1 "isDestroyed" [constructor]
+stream.isDisturbed length,name,prototype 1 "isDisturbed" [constructor]
+stream.isErrored length,name,prototype 1 "isErrored" [constructor]
+stream.isReadable length,name,prototype 1 "isReadable" [constructor]
+stream.isWritable length,name,prototype 1 "isWritable" [constructor]
+stream.Readable length,name,prototype,ReadableState,_fromList,from,fromWeb,toWeb,wrap 1 "Readable" [constructor,destroy,_undestroy,_destroy,push,unshift,isPaused,setEncoding,read,_read,pipe,unpipe,on,addListener,removeListener,off,removeAllListeners,resume,pause,wrap,iterator,readable,readableDidRead,readableAborted,readableHighWaterMark,readableBuffer,readableFlowing,readableLength,readableObjectMode,readableEncoding,errored,closed,destroyed,readableEnded,drop,filter,flatMap,map,take,compose,every,forEach,reduce,toArray,some,find]
+stream.Writable length,name,prototype,WritableState,fromWeb,toWeb 1 "Writable" [constructor,pipe,write,cork,uncork,setDefaultEncoding,_write,_writev,end,closed,destroyed,writable,writableFinished,writableObjectMode,writableBuffer,writableEnded,writableNeedDrain,writableHighWaterMark,writableCorked,writableLength,errored,writableAborted,destroy,_undestroy,_destroy]
+stream.Duplex length,name,prototype,fromWeb,toWeb,from 1 "Duplex" [constructor,write,cork,uncork,setDefaultEncoding,_write,_writev,end,destroy,writable,writableHighWaterMark,writableObjectMode,writableBuffer,writableLength,writableFinished,writableCorked,writableEnded,writableNeedDrain,destroyed]
+stream.Transform length,name,prototype 1 "Transform" [constructor,_final,_transform,_write,_read]
+stream.PassThrough length,name,prototype 1 "PassThrough" [constructor,_transform]
+stream.duplexPair length,name,prototype 1 "duplexPair" [constructor]
+stream.pipeline length,name,prototype 0 "pipeline" [constructor]
+stream.addAbortSignal length,name,prototype 2 "addAbortSignal" [constructor]
+stream.finished length,name,prototype,finished 3 "eos" [constructor]
+stream.destroy length,name,prototype 2 "destroyer" [constructor]
+stream.compose length,name,prototype 0 "compose" [constructor]
+stream.setDefaultHighWaterMark length,name,prototype 2 "setDefaultHighWaterMark" [constructor]
+stream.getDefaultHighWaterMark length,name,prototype 1 "getDefaultHighWaterMark" [constructor]
+stream.promises.finished length,name,prototype 2 "finished" [constructor]
+stream.promises.pipeline length,name,prototype 0 "pipeline" [constructor]
+stream._isArrayBufferView length,name 1 "isView"
+stream._isUint8Array length,name,prototype 1 "isUint8Array" [constructor]
+stream._uint8ArrayToBuffer length,name,prototype 1 "_uint8ArrayToBuffer" [constructor]
+stream/web.ReadableStream length,name,prototype,from 0 "ReadableStream" [constructor,locked,cancel,getReader,pipeThrough,pipeTo,tee,values]
+stream/web.ReadableStreamDefaultReader length,name,prototype 1 "ReadableStreamDefaultReader" [constructor,read,releaseLock,closed,cancel]
+stream/web.ReadableStreamBYOBReader length,name,prototype 1 "ReadableStreamBYOBReader" [constructor,read,releaseLock,closed,cancel]
+stream/web.ReadableStreamBYOBRequest length,name,prototype 0 "ReadableStreamBYOBRequest" [constructor,view,respond,respondWithNewView]
+stream/web.ReadableByteStreamController length,name,prototype 0 "ReadableByteStreamController" [constructor,byobRequest,desiredSize,close,enqueue,error]
+stream/web.ReadableStreamDefaultController length,name,prototype 0 "ReadableStreamDefaultController" [constructor,desiredSize,close,enqueue,error]
+stream/web.TransformStream length,name,prototype 0 "TransformStream" [constructor,readable,writable]
+stream/web.TransformStreamDefaultController length,name,prototype 0 "TransformStreamDefaultController" [constructor,desiredSize,enqueue,error,terminate]
+stream/web.WritableStream length,name,prototype 0 "WritableStream" [constructor,locked,abort,close,getWriter]
+stream/web.WritableStreamDefaultWriter length,name,prototype 1 "WritableStreamDefaultWriter" [constructor,closed,desiredSize,ready,abort,close,releaseLock,write]
+stream/web.WritableStreamDefaultController length,name,prototype 0 "WritableStreamDefaultController" [constructor,signal,error]
+stream/web.ByteLengthQueuingStrategy length,name,prototype 1 "ByteLengthQueuingStrategy" [constructor,highWaterMark,size]
+stream/web.CountQueuingStrategy length,name,prototype 1 "CountQueuingStrategy" [constructor,highWaterMark,size]
+stream/web.TextEncoderStream length,name,prototype 0 "TextEncoderStream" [constructor,encoding,readable,writable]
+stream/web.TextDecoderStream length,name,prototype 0 "TextDecoderStream" [constructor,encoding,fatal,ignoreBOM,readable,writable]
+stream/web.CompressionStream length,name,prototype 1 "CompressionStream" [constructor,readable,writable]
+stream/web.DecompressionStream length,name,prototype 1 "DecompressionStream" [constructor,readable,writable]
+string_decoder.StringDecoder length,name,prototype 1 "StringDecoder" [constructor,write,end,text,lastChar,lastNeed,lastTotal]
+timers.setTimeout length,name,prototype 2 "setTimeout" [constructor]
+timers.clearTimeout length,name,prototype 1 "clearTimeout" [constructor]
+timers.setImmediate length,name,prototype 1 "setImmediate" [constructor]
+timers.clearImmediate length,name,prototype 1 "clearImmediate" [constructor]
+timers.setInterval length,name,prototype 2 "setInterval" [constructor]
+timers.clearInterval length,name,prototype 1 "clearInterval" [constructor]
+timers._unrefActive length,name,prototype 0 "deprecated" [constructor]
+timers.active length,name,prototype 0 "deprecated" [constructor]
+timers.unenroll length,name,prototype 0 "deprecated" [constructor]
+timers.enroll length,name,prototype 0 "deprecated" [constructor]
+timers.promises.setTimeout length,name,prototype 2 "setTimeout" [constructor]
+timers.promises.setImmediate length,name,prototype 1 "setImmediate" [constructor]
+timers.promises.setInterval length,name,prototype 2 "setInterval" []
+tls.getCiphers length,name 0 ""
+tls.getCACertificates length,name,prototype 0 "getCACertificates" [constructor]
+tls.convertALPNProtocols length,name,prototype 2 "convertALPNProtocols" [constructor]
+tls.checkServerIdentity length,name,prototype 2 "checkServerIdentity" [constructor]
+tls.createSecureContext length,name,prototype 1 "createSecureContext" [constructor]
+tls.SecureContext length,name,prototype 4 "SecureContext" [constructor]
+tls.TLSSocket length,name,prototype 2 "TLSSocket" [constructor,disableRenegotiation,_wrapHandle,_destroySSL,_init,renegotiate,exportKeyingMaterial,setMaxSendFragment,_handleTimeout,_emitTLSError,_tlsError,_releaseControl,_finishInit,_start,setServername,setSession,getPeerCertificate,getCertificate,getPeerX509Certificate,getX509Certificate,setKeyCert,getCipher,getSharedSigalgs,getEphemeralKeyInfo,getFinished,getPeerFinished,getProtocol,getSession,getTLSTicket,isSessionReused,enableTrace]
+tls.Server length,name,prototype 2 "Server" [constructor,setSecureContext,_getServerData,_setServerData,getTicketKeys,setTicketKeys,setOptions,addContext]
+tls.createServer length,name,prototype 2 "createServer" [constructor]
+tls.connect length,name,prototype 0 "connect" [constructor]
+tls.createSecurePair length,name,prototype 0 "deprecated" [constructor]
+tty.isatty length,name,prototype 1 "isatty" [constructor]
+tty.ReadStream length,name,prototype 2 "ReadStream" [constructor,setRawMode]
+tty.WriteStream length,name,prototype 1 "WriteStream" [constructor,isTTY,getColorDepth,hasColors,_refreshSize,cursorTo,moveCursor,clearLine,clearScreenDown,getWindowSize]
+url.Url length,name,prototype 0 "Url" [constructor,parse,format,resolve,resolveObject,parseHost]
+url.parse length,name,prototype 3 "urlParse" [constructor]
+url.resolve length,name,prototype 2 "urlResolve" [constructor]
+url.resolveObject length,name,prototype 2 "urlResolveObject" [constructor]
+url.format length,name,prototype 2 "urlFormat" [constructor]
+url.URL length,name,prototype,parse,canParse,createObjectURL,revokeObjectURL 1 "URL" [constructor,toString,href,origin,protocol,username,password,host,hostname,port,pathname,search,searchParams,hash,toJSON]
+url.URLPattern length,name,arguments,caller,prototype 0 "URLPattern" [protocol,username,password,hostname,port,pathname,search,hash,hasRegExpGroups,exec,test,constructor]
+url.URLSearchParams length,name,prototype 0 "URLSearchParams" [constructor,size,append,delete,get,getAll,has,set,sort,entries,forEach,keys,values,toString]
+url.domainToASCII length,name,prototype 1 "domainToASCII" [constructor]
+url.domainToUnicode length,name,prototype 1 "domainToUnicode" [constructor]
+url.pathToFileURL length,name,prototype 2 "pathToFileURL" [constructor]
+url.fileURLToPath length,name,prototype 1 "fileURLToPath" [constructor]
+url.urlToHttpOptions length,name,prototype 1 "urlToHttpOptions" [constructor]
+util._errnoException length,name,prototype 0 "_errnoException" [constructor]
+util._exceptionWithHostPort length,name,prototype 0 "_exceptionWithHostPort" [constructor]
+util._extend length,name,prototype 0 "deprecated" [constructor]
+util.callbackify length,name,prototype 1 "callbackify" [constructor]
+util.debug length,name,prototype 2 "debuglog" [constructor]
+util.deprecate length,name,prototype 4 "deprecate" [constructor]
+util.format length,name,prototype 0 "format" [constructor]
+util.styleText length,name,prototype 2 "styleText" [constructor]
+util.formatWithOptions length,name,prototype 1 "formatWithOptions" [constructor]
+util.getCallSite length,name,prototype 0 "deprecated" [constructor]
+util.getCallSites length,name,prototype 0 "getCallSites" [constructor]
+util.getSystemErrorMap length,name,prototype 0 "getSystemErrorMap" [constructor]
+util.getSystemErrorName length,name,prototype 1 "getSystemErrorName" [constructor]
+util.getSystemErrorMessage length,name,prototype 1 "getSystemErrorMessage" [constructor]
+util.inherits length,name,prototype 2 "inherits" [constructor]
+util.inspect length,name,prototype,custom,defaultOptions,colors,styles 2 "inspect" [constructor]
+util.isArray length,name,prototype 0 "deprecated" [constructor]
+util.isDeepStrictEqual length,name 2 "isDeepStrictEqual"
+util.promisify length,name,prototype,custom 1 "promisify" [constructor]
+util.stripVTControlCharacters length,name,prototype 1 "stripVTControlCharacters" [constructor]
+util.toUSVString length,name 1 "toUSVString"
+util.transferableAbortSignal length,name,prototype 1 "transferableAbortSignal" [constructor]
+util.transferableAbortController length,name,prototype 0 "transferableAbortController" [constructor]
+util.aborted length,name 2 "aborted"
+util.types.isExternal length,name 0 "isExternal"
+util.types.isDate length,name 0 "isDate"
+util.types.isArgumentsObject length,name 0 "isArgumentsObject"
+util.types.isBigIntObject length,name 0 "isBigIntObject"
+util.types.isBooleanObject length,name 0 "isBooleanObject"
+util.types.isNumberObject length,name 0 "isNumberObject"
+util.types.isStringObject length,name 0 "isStringObject"
+util.types.isSymbolObject length,name 0 "isSymbolObject"
+util.types.isNativeError length,name 0 "isNativeError"
+util.types.isRegExp length,name 0 "isRegExp"
+util.types.isAsyncFunction length,name 0 "isAsyncFunction"
+util.types.isGeneratorFunction length,name 0 "isGeneratorFunction"
+util.types.isGeneratorObject length,name 0 "isGeneratorObject"
+util.types.isPromise length,name 0 "isPromise"
+util.types.isMap length,name 0 "isMap"
+util.types.isSet length,name 0 "isSet"
+util.types.isMapIterator length,name 0 "isMapIterator"
+util.types.isSetIterator length,name 0 "isSetIterator"
+util.types.isWeakMap length,name 0 "isWeakMap"
+util.types.isWeakSet length,name 0 "isWeakSet"
+util.types.isArrayBuffer length,name 0 "isArrayBuffer"
+util.types.isDataView length,name 0 "isDataView"
+util.types.isSharedArrayBuffer length,name 0 "isSharedArrayBuffer"
+util.types.isProxy length,name 0 "isProxy"
+util.types.isModuleNamespaceObject length,name 0 "isModuleNamespaceObject"
+util.types.isAnyArrayBuffer length,name 0 "isAnyArrayBuffer"
+util.types.isBoxedPrimitive length,name 0 "isBoxedPrimitive"
+util.types.isTypedArray length,name,prototype 1 "isTypedArray" [constructor]
+util.types.isUint8ClampedArray length,name,prototype 1 "isUint8ClampedArray" [constructor]
+util.types.isUint16Array length,name,prototype 1 "isUint16Array" [constructor]
+util.types.isUint32Array length,name,prototype 1 "isUint32Array" [constructor]
+util.types.isInt8Array length,name,prototype 1 "isInt8Array" [constructor]
+util.types.isInt16Array length,name,prototype 1 "isInt16Array" [constructor]
+util.types.isInt32Array length,name,prototype 1 "isInt32Array" [constructor]
+util.types.isFloat32Array length,name,prototype 1 "isFloat32Array" [constructor]
+util.types.isFloat64Array length,name,prototype 1 "isFloat64Array" [constructor]
+util.types.isBigInt64Array length,name,prototype 1 "isBigInt64Array" [constructor]
+util.types.isBigUint64Array length,name,prototype 1 "isBigUint64Array" [constructor]
+util.types.isKeyObject length,name 1 "value"
+util.types.isCryptoKey length,name 1 "value"
+util.parseEnv length,name,prototype 1 "parseEnv" [constructor]
+util.parseArgs length,name 0 "parseArgs"
+util.TextDecoder length,name,prototype 0 "TextDecoder" [constructor,decode,encoding,fatal,ignoreBOM]
+util.TextEncoder length,name,prototype 0 "TextEncoder" [constructor,encoding,encode,encodeInto]
+util.MIMEType length,name,prototype 1 "MIMEType" [constructor,type,subtype,essence,params,toString,toJSON]
+util.MIMEParams length,name,prototype 0 "MIMEParams" [constructor,delete,get,has,set,entries,keys,values,toString,toJSON]
+util.diff length,name,prototype 2 "diff" [constructor]
+v8.cachedDataVersionTag length,name 0 "cachedDataVersionTag"
+v8.getHeapSnapshot length,name,prototype 1 "getHeapSnapshot" [constructor]
+v8.getHeapStatistics length,name,prototype 0 "getHeapStatistics" [constructor]
+v8.getHeapSpaceStatistics length,name,prototype 0 "getHeapSpaceStatistics" [constructor]
+v8.getHeapCodeStatistics length,name,prototype 0 "getHeapCodeStatistics" [constructor]
+v8.getCppHeapStatistics length,name,prototype 0 "getCppHeapStatistics" [constructor]
+v8.setFlagsFromString length,name,prototype 1 "setFlagsFromString" [constructor]
+v8.Serializer length,name,arguments,caller,prototype 0 "Serializer" [writeHeader,writeValue,releaseBuffer,transferArrayBuffer,writeUint32,writeUint64,writeDouble,writeRawBytes,_setTreatArrayBufferViewsAsHostObjects,constructor,_getDataCloneError]
+v8.Deserializer length,name,arguments,caller,prototype 1 "Deserializer" [readHeader,readValue,getWireFormatVersion,transferArrayBuffer,readUint32,readUint64,readDouble,_readRawBytes,constructor,readRawBytes]
+v8.DefaultSerializer length,name,prototype 0 "DefaultSerializer" [constructor,_writeHostObject]
+v8.DefaultDeserializer length,name,prototype 0 "DefaultDeserializer" [constructor,_readHostObject]
+v8.deserialize length,name,prototype 1 "deserialize" [constructor]
+v8.serialize length,name,prototype 1 "serialize" [constructor]
+v8.writeHeapSnapshot length,name,prototype 2 "writeHeapSnapshot" [constructor]
+v8.promiseHooks.createHook length,name,prototype 0 "createHook" [constructor]
+v8.promiseHooks.onInit length,name 1 ""
+v8.promiseHooks.onBefore length,name 1 ""
+v8.promiseHooks.onAfter length,name 1 ""
+v8.promiseHooks.onSettled length,name 1 ""
+v8.queryObjects length,name,prototype 1 "queryObjects" [constructor]
+v8.startupSnapshot.addDeserializeCallback length,name,prototype 2 "addDeserializeCallback" [constructor]
+v8.startupSnapshot.addSerializeCallback length,name,prototype 2 "addSerializeCallback" [constructor]
+v8.startupSnapshot.setDeserializeMainFunction length,name,prototype 2 "setDeserializeMainFunction" [constructor]
+v8.startupSnapshot.isBuildingSnapshot length,name,prototype 0 "isBuildingSnapshot" [constructor]
+v8.setHeapSnapshotNearHeapLimit length,name,prototype 1 "setHeapSnapshotNearHeapLimit" [constructor]
+v8.GCProfiler length,name,prototype 0 "GCProfiler" [constructor,start,stop]
+v8.isStringOneByteRepresentation length,name,prototype 1 "isStringOneByteRepresentation" [constructor]
+vm.Script length,name,prototype 1 "Script" [constructor,runInThisContext,runInContext,runInNewContext]
+vm.createContext length,name,prototype 0 "createContext" [constructor]
+vm.createScript length,name,prototype 2 "createScript" [constructor]
+vm.runInContext length,name,prototype 3 "runInContext" [constructor]
+vm.runInNewContext length,name,prototype 3 "runInNewContext" [constructor]
+vm.runInThisContext length,name,prototype 2 "runInThisContext" [constructor]
+vm.isContext length,name,prototype 1 "isContext" [constructor]
+vm.compileFunction length,name,prototype 2 "compileFunction" [constructor]
+vm.measureMemory length,name,prototype 0 "measureMemory" [constructor]
+worker_threads.MessagePort length,name,arguments,caller,prototype 0 "MessagePort" [postMessage,start,constructor,ref,unref,hasRef,onmessage,onmessageerror,close]
+worker_threads.MessageChannel length,name,arguments,caller,prototype 0 "MessageChannel" [constructor]
+worker_threads.markAsUncloneable length,name,prototype 1 "markAsUncloneable" [constructor]
+worker_threads.markAsUntransferable length,name,prototype 1 "markAsUntransferable" [constructor]
+worker_threads.isMarkedAsUntransferable length,name,prototype 1 "isMarkedAsUntransferable" [constructor]
+worker_threads.moveMessagePortToContext length,name 0 "moveMessagePortToContext"
+worker_threads.receiveMessageOnPort length,name,prototype 1 "receiveMessageOnPort" [constructor]
+worker_threads.postMessageToThread length,name 4 "postMessageToThread"
+worker_threads.Worker length,name,prototype 1 "Worker" [constructor,postMessage,terminate,ref,unref,threadId,stdin,stdout,stderr,resourceLimits,getHeapSnapshot]
+worker_threads.BroadcastChannel length,name,prototype 1 "BroadcastChannel" [constructor,name,close,postMessage,ref,unref,onmessage,onmessageerror]
+worker_threads.setEnvironmentData length,name,prototype 2 "setEnvironmentData" [constructor]
+worker_threads.getEnvironmentData length,name,prototype 1 "getEnvironmentData" [constructor]
+zlib.crc32 length,name,prototype 1 "crc32" [constructor]
+zlib.Deflate length,name,prototype 1 "Deflate" [constructor]
+zlib.Inflate length,name,prototype 1 "Inflate" [constructor]
+zlib.Gzip length,name,prototype 1 "Gzip" [constructor]
+zlib.Gunzip length,name,prototype 1 "Gunzip" [constructor]
+zlib.DeflateRaw length,name,prototype 1 "DeflateRaw" [constructor]
+zlib.InflateRaw length,name,prototype 1 "InflateRaw" [constructor]
+zlib.Unzip length,name,prototype 1 "Unzip" [constructor]
+zlib.BrotliCompress length,name,prototype 1 "BrotliCompress" [constructor]
+zlib.BrotliDecompress length,name,prototype 1 "BrotliDecompress" [constructor]
+zlib.ZstdCompress length,name,prototype 1 "ZstdCompress" [constructor]
+zlib.ZstdDecompress length,name,prototype 1 "ZstdDecompress" [constructor]
+zlib.deflate length,name,prototype 3 "asyncBufferWrapper" [constructor]
+zlib.deflateSync length,name,prototype 2 "syncBufferWrapper" [constructor]
+zlib.gzip length,name,prototype 3 "asyncBufferWrapper" [constructor]
+zlib.gzipSync length,name,prototype 2 "syncBufferWrapper" [constructor]
+zlib.deflateRaw length,name,prototype 3 "asyncBufferWrapper" [constructor]
+zlib.deflateRawSync length,name,prototype 2 "syncBufferWrapper" [constructor]
+zlib.unzip length,name,prototype 3 "asyncBufferWrapper" [constructor]
+zlib.unzipSync length,name,prototype 2 "syncBufferWrapper" [constructor]
+zlib.inflate length,name,prototype 3 "asyncBufferWrapper" [constructor]
+zlib.inflateSync length,name,prototype 2 "syncBufferWrapper" [constructor]
+zlib.gunzip length,name,prototype 3 "asyncBufferWrapper" [constructor]
+zlib.gunzipSync length,name,prototype 2 "syncBufferWrapper" [constructor]
+zlib.inflateRaw length,name,prototype 3 "asyncBufferWrapper" [constructor]
+zlib.inflateRawSync length,name,prototype 2 "syncBufferWrapper" [constructor]
+zlib.brotliCompress length,name,prototype 3 "asyncBufferWrapper" [constructor]
+zlib.brotliCompressSync length,name,prototype 2 "syncBufferWrapper" [constructor]
+zlib.brotliDecompress length,name,prototype 3 "asyncBufferWrapper" [constructor]
+zlib.brotliDecompressSync length,name,prototype 2 "syncBufferWrapper" [constructor]
+zlib.zstdCompress length,name,prototype 3 "asyncBufferWrapper" [constructor]
+zlib.zstdCompressSync length,name,prototype 2 "syncBufferWrapper" [constructor]
+zlib.zstdDecompress length,name,prototype 3 "asyncBufferWrapper" [constructor]
+zlib.zstdDecompressSync length,name,prototype 2 "syncBufferWrapper" [constructor]
+zlib.createDeflate length,name,prototype 1 "value" [constructor]
+zlib.createInflate length,name,prototype 1 "value" [constructor]
+zlib.createDeflateRaw length,name,prototype 1 "value" [constructor]
+zlib.createInflateRaw length,name,prototype 1 "value" [constructor]
+zlib.createGzip length,name,prototype 1 "value" [constructor]
+zlib.createGunzip length,name,prototype 1 "value" [constructor]
+zlib.createUnzip length,name,prototype 1 "value" [constructor]
+zlib.createBrotliCompress length,name,prototype 1 "value" [constructor]
+zlib.createBrotliDecompress length,name,prototype 1 "value" [constructor]
+zlib.createZstdCompress length,name,prototype 1 "value" [constructor]
+zlib.createZstdDecompress length,name,prototype 1 "value" [constructor]

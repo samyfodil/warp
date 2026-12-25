@@ -86,6 +86,30 @@ func (vm *VM) SetFastPanic(f func(p any) error) { vm.fastPanic = f }
 // shared per-realm target with newBoundHost instead (boundhost.go).
 func (vm *VM) DefineHostFunc(fn HostFunc) (value.Value, error) { return vm.defineHost(fn, nil) }
 
+// DefineCallback is DefineFastHostFunc for a function of the embedder's own, not the engine's: a CPU
+// profile charges its time to a node of its own, as V8's charges an API callback's, where a builtin's
+// is its caller's.
+func (vm *VM) DefineCallback(fn HostFunc, fast FastHostFunc) (value.Value, error) {
+	f, err := vm.defineHost(fn, fast)
+	if err == nil {
+		vm.hostCallback[vm.readU32(vm.objInternal(f.Ref()), value.FuncTargetOff)] = true
+	}
+	return f, err
+}
+
+// isCallback reports whether fn is a host function DefineCallback made.
+func (vm *VM) isCallback(fn value.Value) bool {
+	if !fn.IsObjectLike() {
+		return false
+	}
+	cell := vm.objInternal(fn.Ref())
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) != value.FuncKindHost {
+		return false
+	}
+	id := vm.readU32(cell, value.FuncTargetOff)
+	return id < uint32(len(vm.hostCallback)) && vm.hostCallback[id]
+}
+
 // DefineFastHostFunc is DefineHostFunc for a function with a fast variant, which machine code calls
 // in its place (GoCall).
 func (vm *VM) DefineFastHostFunc(fn HostFunc, fast FastHostFunc) (value.Value, error) {
@@ -115,7 +139,7 @@ func (vm *VM) newHostID(fn HostFunc) uint32 {
 		id := vm.hostFree[n-1]
 		vm.hostFree = vm.hostFree[:n-1]
 		vm.hostFuncs[id], vm.hostFast[id], vm.hostTraits[id], vm.hostOwner[id], vm.hostFnObj[id] = fn, nil, hostTraitOf(fn), 0, 0
-		vm.hostBody[id] = nil
+		vm.hostBody[id], vm.hostCallback[id] = nil, false
 		return id
 	}
 	vm.hostFuncs = append(vm.hostFuncs, fn)
@@ -124,13 +148,14 @@ func (vm *VM) newHostID(fn HostFunc) uint32 {
 	vm.hostOwner = append(vm.hostOwner, 0)
 	vm.hostFnObj = append(vm.hostFnObj, 0)
 	vm.hostBody = append(vm.hostBody, nil)
+	vm.hostCallback = append(vm.hostCallback, false)
 	return uint32(len(vm.hostFuncs) - 1)
 }
 
 // releaseHostID frees host-table entry id, whose function no cell carries.
 func (vm *VM) releaseHostID(id uint32) {
 	vm.hostFuncs[id], vm.hostFast[id], vm.hostTraits[id], vm.hostOwner[id], vm.hostFnObj[id] = nil, nil, hostTraitNone, 0, 0
-	vm.hostBody[id] = nil
+	vm.hostBody[id], vm.hostCallback[id] = nil, false
 	delete(vm.hostStackNames, id)
 	vm.hostFree = append(vm.hostFree, id)
 }
@@ -182,7 +207,7 @@ func (vm *VM) TruncateHostFuncs(n int) {
 	clear(vm.hostFast[n:])
 	vm.hostFuncs, vm.hostFast, vm.hostTraits, vm.hostOwner = vm.hostFuncs[:n], vm.hostFast[:n], vm.hostTraits[:n], vm.hostOwner[:n]
 	clear(vm.hostBody[n:])
-	vm.hostFnObj, vm.hostBody = vm.hostFnObj[:n], vm.hostBody[:n]
+	vm.hostFnObj, vm.hostBody, vm.hostCallback = vm.hostFnObj[:n], vm.hostBody[:n], vm.hostCallback[:n]
 	appended := func(id uint32) bool { return id >= uint32(n) }
 	vm.hostFree = slices.DeleteFunc(vm.hostFree, appended)
 	vm.hostYoung = slices.DeleteFunc(vm.hostYoung, appended)
@@ -209,6 +234,9 @@ const (
 	hostTraitRejectCapability
 	hostTraitAggElement
 	hostTraitAnyElement
+	// Promise.prototype.finally's thenFinally and catchFinally, whose frame a stack trace shows
+	// (anonFrameBuiltin).
+	hostTraitFinallyThunk
 )
 
 // builtinTraits is the trait of each builtin that has one, by its code pointer: a host function's
@@ -229,6 +257,7 @@ func init() {
 		{setPrototypeAddFn, hostTraitSetAdd}, {hostPromiseResolveStatic, hostTraitPromiseResolve},
 		{hostResolveCapability, hostTraitResolveCapability}, {hostRejectCapability, hostTraitRejectCapability},
 		{hostAggElement, hostTraitAggElement}, {hostAnyElement, hostTraitAnyElement},
+		{hostFinallyThunk, hostTraitFinallyThunk},
 	} {
 		builtinTraits[reflect.ValueOf(t.fn).Pointer()] = t.trait
 	}
@@ -398,9 +427,9 @@ func (vm *VM) materializeFuncTail(objRef, cell uint32) error {
 	vm.writeU32(cell, value.FuncFlagsOff, flags&^value.FuncFlagLazyTail)
 	userCount := int(vm.readU32(objRef, value.ObjCountOff)) - 2 // own props added while lazy (after length,name)
 
-	meta := vm.protoRef(vm.readU32(cell, value.FuncTargetOff))
+	host := vm.readU32(cell, value.FuncKindOff) == value.FuncKindHost
 	fnVal := value.NewFunction(objRef)
-	if !meta.Strict { // sloppy ordinary: the legacy arguments and caller come before .prototype
+	if vm.lazyTailSloppy(cell) { // sloppy ordinary: the legacy arguments and caller come before .prototype
 		if err := vm.installLegacyFunctionAccessors(objRef); err != nil {
 			return err
 		}
@@ -427,8 +456,11 @@ func (vm *VM) materializeFuncTail(objRef, cell uint32) error {
 	if err := vm.defineOwnProp(proto.Ref(), vm.ctorKeyRef(), fnVal, value.PropWritable|value.PropConfigurable); err != nil {
 		return err
 	}
-	if err := vm.setPrivateSlot(proto.Ref(), initialCtorKey, fnVal); err != nil {
-		return err
+	// A host function's is MakeConstructor's prototype, which names no instances.
+	if !host {
+		if err := vm.setPrivateSlot(proto.Ref(), initialCtorKey, fnVal); err != nil {
+			return err
+		}
 	}
 	// The tail [(arguments, caller,) prototype] was just APPENDED after any own props the user added
 	// while the tail was lazy. But its birth position is right after [length, name] — spec
@@ -539,7 +571,7 @@ func (vm *VM) forEachDeferredKey(objRef uint32, fn func(keyRef uint32)) {
 	if flags&value.FuncFlagLazyTail == 0 {
 		return
 	}
-	if !vm.protoRef(vm.readU32(cell, value.FuncTargetOff)).Strict && vm.legacyCallerGet.IsFunction() {
+	if vm.lazyTailSloppy(cell) && vm.legacyCallerGet.IsFunction() {
 		if vm.tailKeyArgs == 0 {
 			vm.tailKeys()
 		}
@@ -547,6 +579,13 @@ func (vm *VM) forEachDeferredKey(objRef uint32, fn func(keyRef uint32)) {
 		fn(vm.tailKeyCaller)
 	}
 	fn(vm.protoKeyRef())
+}
+
+// lazyTailSloppy reports whether the lazy tail of the function whose FuncCell is cell holds the
+// legacy arguments and caller: a sloppy JS function's does, a host constructor's
+// (MakeConstructorLazy) never.
+func (vm *VM) lazyTailSloppy(cell uint32) bool {
+	return vm.readU32(cell, value.FuncKindOff) != value.FuncKindHost && !vm.protoRef(vm.readU32(cell, value.FuncTargetOff)).Strict
 }
 
 // lazyFuncCell is the FuncCell of objRef if it is a function with any of flags set, else 0.
@@ -1077,9 +1116,10 @@ func (vm *VM) newBoundFunction(target, thisArg value.Value, boundArgs []value.Va
 	return value.NewFunction(obj.Ref()), nil
 }
 
-// callBound invokes a bound function (internal cell boundCell): call the bound target with this =
-// the bound this and arguments = the bound leading args followed by callArgs.
-func (vm *VM) callBound(boundCell uint32, callArgs []value.Value) (value.Value, error) {
+// callBound invokes the bound function fn (internal cell boundCell), called on this: call the bound
+// target with this = the bound this and arguments = the bound leading args followed by callArgs. A
+// promise resolving function's builtin frame shows fn called on this (boundResolving).
+func (vm *VM) callBound(fn, this value.Value, boundCell uint32, callArgs []value.Value) (value.Value, error) {
 	target := value.NewFunction(vm.readU32(boundCell, value.BoundTargetOff))
 	thisArg := vm.readBox(vm.readU32(boundCell, value.BoundThisOff))
 	if bound := vm.readU32(boundCell, value.BoundArgsOff); vm.readU32(bound, value.ElemLengthOff) != 0 {
@@ -1087,7 +1127,12 @@ func (vm *VM) callBound(boundCell uint32, callArgs []value.Value) (value.Value, 
 		top := len(vm.boundArgs)
 		vm.boundArgs = vm.appendBoundArgs(vm.boundArgs, boundCell)
 		vm.boundArgs = append(vm.boundArgs, callArgs...)
+		if tc := vm.objInternal(target.Ref()); vm.mem.Cell(mem.Ref(tc)).Tag == value.TagFuncCell &&
+			vm.readU32(tc, value.FuncFlagsOff)&(value.FuncFlagPromiseResolve|value.FuncFlagPromiseReject) != 0 {
+			vm.boundResolving = boundCall{cell: tc, fn: fn, this: this}
+		}
 		res, err := vm.Call(target, thisArg, vm.boundArgs[top:len(vm.boundArgs):len(vm.boundArgs)])
+		vm.boundResolving = boundCall{}
 		vm.boundArgs = vm.boundArgs[:top]
 		return res, err
 	}
@@ -1379,6 +1424,9 @@ func (vm *VM) freezeObjectRef(ref uint32) error {
 		vm.writeU32(cellRef, eOff+value.PropFlagsOff, f)
 		return true
 	})
+	if err := vm.freezeDataAccessors(ref); err != nil {
+		return err
+	}
 	if elems := vm.arrayElements(ref); elems != 0 {
 		return vm.arraySetIntegrity(elems, true)
 	}
@@ -2378,7 +2426,7 @@ func (vm *VM) callSlow(fn, this value.Value, args []value.Value) (value.Value, e
 		vm.deoptCallerFrame, vm.deoptCallerFunc = 0, 0
 	}
 	if tag := vm.mem.Cell(mem.Ref(cell)).Tag; tag == value.TagBound {
-		return vm.callBound(cell, args)
+		return vm.callBound(fn, this, cell, args)
 	} else if tag == value.TagProxy {
 		return vm.proxyCall(vm.readU32(cell, value.ProxyTargetOff), vm.readU32(cell, value.ProxyHandlerOff), this, args)
 	} else if tag == value.TagWrappedFunc {
@@ -2792,7 +2840,7 @@ func (vm *VM) CallStaged(fn, this value.Value, n int) (value.Value, error) {
 	args := append(vm.stagedArgs, vm.CallStage(n)...)
 	vm.stagedArgs = args
 	res, err := vm.Call(fn, this, args[len(args)-n:])
-	vm.stagedArgs = args[:len(args)-n]
+	vm.stagedArgs = vm.stagedArgs[:len(args)-n]
 	return res, err
 }
 
@@ -3269,8 +3317,29 @@ func (vm *VM) WriteUTF8(dst []byte, v value.Value) (int, error) {
 // NewUint8Array is a new %Uint8Array% of the running realm over a new ArrayBuffer of n zero bytes.
 func (vm *VM) NewUint8Array(n uint32) (value.Value, error) { return vm.newTypedArray(value.TAUint8, n) }
 
-// StringFromUnits is a new string holding the code units, written straight into an arena cell.
+// StringFromUnits is a new string holding the code units, written straight into an arena cell: ASCII
+// units as their bytes, the string born ASCII.
 func (vm *VM) StringFromUnits(units []uint16) (value.Value, error) {
+	ascii := true
+	for _, u := range units {
+		if u >= 0x80 {
+			ascii = false
+			break
+		}
+	}
+	if ascii {
+		n := uint32(len(units))
+		ref, err := vm.mem.AllocStringN(tagString, n, n)
+		if err != nil {
+			return value.Undefined, err
+		}
+		body := vm.mem.Body(ref)[mem.StringHeaderSize:]
+		for i, u := range units {
+			body[i] = byte(u)
+		}
+		vm.heap.SetStrASCII(uint32(ref), true)
+		return value.NewString(uint32(ref)), nil
+	}
 	var b arenastr.Builder
 	b.Init(vm.mem)
 	if err := b.Grow(len(units)); err != nil {
@@ -3283,4 +3352,46 @@ func (vm *VM) StringFromUnits(units []uint16) (value.Value, error) {
 	}
 	ref, err := b.Finish()
 	return value.NewString(ref), err
+}
+
+// Substring is s.substring(from, to) for the string s: the code units between from and to, each
+// clamped to the string, the smaller first (V8's Factory::NewSubString). A piece of an all-ASCII
+// string is born ASCII; a piece whose ends fall between code points is its bytes, copied; a surrogate
+// pair an end cuts leaves its half.
+func (vm *VM) Substring(s value.Value, from, to int) (value.Value, error) {
+	flat, err := vm.flattenStr(s.Ref())
+	if err != nil {
+		return value.Undefined, err
+	}
+	from, to = max(from, 0), max(to, 0)
+	if from > to {
+		from, to = to, from
+	}
+	ascii := vm.stringAsciiState(flat) == value.StrAsciiYes
+	a, b := from, to
+	if ascii {
+		n := int(vm.readU32(flat, 0))
+		a, b = min(from, n), min(to, n)
+	} else {
+		text := vm.mem.ViewString(mem.Ref(flat))
+		u, off := wtf8.Seek(text, 0, 0, from)
+		if u != from && off < len(text) {
+			return vm.AllocString(unitSlice(text, from, to))
+		}
+		a = off
+		v, end := wtf8.Seek(text, u, off, to)
+		if v != to && end < len(text) {
+			return vm.AllocString(unitSlice(text, from, to))
+		}
+		b = end
+	}
+	ref, err := vm.mem.AllocStringN(tagString, uint32(b-a), uint32(b-a))
+	if err != nil {
+		return value.Undefined, err
+	}
+	copy(vm.mem.Body(ref)[mem.StringHeaderSize:], vm.mem.Body(mem.Ref(flat))[mem.StringHeaderSize+a:mem.StringHeaderSize+b])
+	if ascii {
+		vm.heap.SetStrASCII(uint32(ref), true)
+	}
+	return value.NewString(uint32(ref)), nil
 }

@@ -227,24 +227,30 @@ func (u *internalUtil) decorateErrorStack(c js.FunctionCall) (js.Value, error) {
 	return js.Value{}, e.SetKeyValue(decorated, r.Bool(true))
 }
 
-// isErrorValue is isError(e): a native error, or an instance of Error.
-func (u *internalUtil) isErrorValue(e js.Value) (bool, error) {
+// isErrorValue is isError(e) called plainly: a native error, or an instance of Error.
+func (u *internalUtil) isErrorValue(e js.Value) (bool, error) { return u.isErrorOn(js.Value{}, e) }
+
+func (u *internalUtil) isError(c js.FunctionCall) (js.Value, error) {
+	ok, err := u.isErrorOn(c.This, c.Argument(0))
+	return u.r.Bool(ok), err
+}
+
+// isErrorOn is isError(e) called on this, its instanceof in node's frame, which a proxy's trap or an
+// Error[Symbol.hasInstance] sees.
+func (u *internalUtil) isErrorOn(this, e js.Value) (bool, error) {
 	if u.r.IsNativeError(e) {
 		return true, nil
-	}
-	if !e.IsObject() {
-		return false, nil
 	}
 	errCtor, err := u.primordial("Error")
 	if err != nil {
 		return false, err
 	}
-	return u.r.InstanceOf(e, errCtor)
-}
-
-func (u *internalUtil) isError(c js.FunctionCall) (js.Value, error) {
-	ok, err := u.isErrorValue(c.Argument(0))
-	return u.r.Bool(ok), err
+	var is bool
+	err = u.in(u.sites.isError, this, js.Value{}, func() (err error) {
+		is, err = u.r.InstanceOf(e, errCtor)
+		return err
+	})
+	return is, err
 }
 
 func (u *internalUtil) defineOperation(c js.FunctionCall) (js.Value, error) {
@@ -596,7 +602,7 @@ func (u *internalUtil) getConstructorOf(c js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if !(name.IsString() && name.String() == "") {
+			if !(name.EqualsString("")) {
 				return ctor, nil
 			}
 		}
@@ -657,7 +663,7 @@ func (u *internalUtil) getCWDURL(c js.FunctionCall) (js.Value, error) {
 			u.cwdURL = v.Keep()
 		}
 	}
-	if !cwd.IsNullish() && !(u.cwdKnown && cwd.IsString() && cwd.String() == u.cwd) {
+	if !cwd.IsNullish() && !(u.cwdKnown && cwd.EqualsString(u.cwd)) {
 		p, err := u.plusAny(cwd, sep)
 		if err != nil {
 			return js.Value{}, err

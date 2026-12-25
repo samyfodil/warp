@@ -72,6 +72,22 @@ func InstanceSymbols(r *js.Runtime) (shapeMode, capture js.Value, ok bool) {
 	return m.kShapeMode, m.kCapture, true
 }
 
+// OwnInit reports whether EventEmitter's constructor still runs the module's own EventEmitter.init:
+// a port that gives an emitter EventEmitter's fields itself, in their places, stands in for the
+// constructor only then. domain replaces init, and its init adds a property before those fields.
+func OwnInit(r *js.Runtime) bool {
+	m, ok := r.Data(modKey{}).(*mod)
+	if !ok {
+		return true
+	}
+	init, err := m.ctor.GetProp(m.k.init)
+	if err != nil || !init.StrictEquals(m.initFn) {
+		return false
+	}
+	call, err := init.GetProp(m.k.call)
+	return err == nil && call.StrictEquals(m.fnCall)
+}
+
 // Method is the Go body of f when f is EventEmitter or one of EventEmitter.prototype's methods, for
 // a Go caller that holds f and calls it with no JS call in between (EventEmitter's body is
 // EventEmitter.call(this, opts), not new EventEmitter).
@@ -186,16 +202,9 @@ func Require(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	abortListener := al.fn
-	once, err := r.NewMethod("once", 2, m.onceStatic)
+	// node's once is an async function.
+	once, err := goutil.AsyncFunction(r, "once", 2, m.onceStatic)
 	if err != nil {
-		return err
-	}
-	// node's once is an async function: it inherits from AsyncFunction.prototype.
-	asyncFunctionProto, err := r.Intrinsic("AsyncFunctionPrototype")
-	if err != nil {
-		return err
-	}
-	if err := once.SetPrototype(asyncFunctionProto); err != nil {
 		return err
 	}
 	on, err := m.fn("on", 2, m.onStatic)
@@ -367,7 +376,7 @@ func Require(r *js.Runtime, module js.Value) error {
 		}},
 		{"once", 2, func(call js.FunctionCall) (js.Value, error) {
 			listener := call.Argument(1)
-			if err := errors.ValidateFunction(r, listener, "listener"); err != nil {
+			if err := m.checkListener(call.This, listener, "once"); err != nil {
 				return js.Value{}, err
 			}
 			wrapped, err := m.onceWrap(call.This, call.Argument(0), listener)
@@ -381,7 +390,7 @@ func Require(r *js.Runtime, module js.Value) error {
 		}},
 		{"prependOnceListener", 2, func(call js.FunctionCall) (js.Value, error) {
 			listener := call.Argument(1)
-			if err := errors.ValidateFunction(r, listener, "listener"); err != nil {
+			if err := m.checkListener(call.This, listener, "prependOnceListener"); err != nil {
 				return js.Value{}, err
 			}
 			wrapped, err := m.onceWrap(call.This, call.Argument(0), listener)

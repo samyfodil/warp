@@ -113,6 +113,45 @@ func TestV8Pow(t *testing.T) {
 	}
 }
 
+// TestV8LegacyPow wants of LegacyPow, and of its Go version, the bits V8's own pow answers (node
+// 23.11.1 on x86-64: testdata/legacypowref.txt.gz holds x, y and the answer, legacypowref.js makes
+// it). A build that fuses products (node's on macOS arm64) answers one of its points an ulp apart.
+func TestV8LegacyPow(t *testing.T) {
+	fh, err := os.Open("testdata/legacypowref.txt.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fh.Close()
+	z, err := gzip.NewReader(fh)
+	if err != nil {
+		t.Fatal(err)
+	}
+	same := func(a, b uint64) bool {
+		return a == b || math.IsNaN(math.Float64frombits(a)) && math.IsNaN(math.Float64frombits(b))
+	}
+	n, bad := 0, 0
+	sc := bufio.NewScanner(z)
+	for sc.Scan() {
+		var w [3]uint64
+		for i, s := range strings.Fields(sc.Text()) {
+			if w[i], err = strconv.ParseUint(s, 16, 64); err != nil {
+				t.Fatal(err)
+			}
+		}
+		n++
+		got := eagerM{O: &Eager{}}.LegacyPow(w[0], w[1])
+		goGot := math.Float64bits(LegacyPow(math.Float64frombits(w[0]), math.Float64frombits(w[1])))
+		if !same(got, w[2]) || !same(goGot, w[2]) {
+			if bad++; bad <= 5 {
+				t.Errorf("%s: got %016x, Go %016x", sc.Text(), got, goGot)
+			}
+		}
+	}
+	if n < 5000 || bad > 0 {
+		t.Errorf("%d of %d differ", bad, n)
+	}
+}
+
 func keys[F any](m map[string]F) map[string]bool {
 	r := map[string]bool{}
 	for k := range m {

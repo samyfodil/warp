@@ -175,7 +175,7 @@ func (vm *VM) installPluralRules(intlObj value.Value) error {
 	if err := vm.setToStringTag(proto.Ref(), "Intl.PluralRules"); err != nil {
 		return err
 	}
-	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": hostNFSupportedLocalesOf}); err != nil {
+	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": intlSupportedLocalesOf(intlAvailPlurals, "Intl.PluralRules.supportedLocalesOf")}); err != nil {
 		return err
 	}
 	if err := vm.setMethodLengths(fn.Ref(), map[string]int{"supportedLocalesOf": 1}); err != nil {
@@ -215,7 +215,7 @@ func hostPluralRulesCtor(vm *VM, _ value.Value, args []value.Value) (value.Value
 	if err != nil {
 		return value.Undefined, err
 	}
-	optsRef, err := vm.coerceOptions(arg(args, 1))
+	optsRef, err := vm.coerceOptionsToObject(arg(args, 1), "Intl.PluralRules")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -238,15 +238,9 @@ func hostPluralRulesCtor(vm *VM, _ value.Value, args []value.Value) (value.Value
 	if err := vm.setNumberFormatDigitOptions(obj.Ref(), optsRef, 0, 3, notation); err != nil {
 		return value.Undefined, err
 	}
-	locale := vm.resolveLocale(requested)
-	for k, s := range map[string]string{prLocale: locale, prType: typ, prNotation: notation, prCompact: compact} {
-		sv, err := vm.AllocString(s)
-		if err != nil {
-			return value.Undefined, err
-		}
-		if err := vm.setSlot(obj.Ref(), k, sv); err != nil {
-			return value.Undefined, err
-		}
+	locale := vm.resolveLocale(requested, intlAvailPlurals)
+	if err := vm.setStrSlots(obj.Ref(), prLocale, locale, prType, typ, prNotation, notation, prCompact, compact); err != nil {
+		return value.Undefined, err
 	}
 	if err := vm.setSlot(obj.Ref(), prBrand, value.True); err != nil {
 		return value.Undefined, err
@@ -265,7 +259,7 @@ func (vm *VM) prExponent(ref uint32, x float64) int {
 	r := ratFromFloat(math.Abs(x))
 	switch notation {
 	case "compact":
-		view := nfLocaleView(vm.slotStr(ref, prLocale, intlDefaultLocale))
+		view := nfLocaleView(vm.slotStr(ref, prLocale, vm.defaultLocale()), "latn")
 		return nfCompactExponent(view.compactTable(vm.slotStr(ref, prCompact, "short") == "long"), ratExponent(r, false))
 	case "engineering":
 		return ratExponent(r, true)
@@ -306,7 +300,7 @@ func cardinalCategory(locale string, x float64) string {
 
 // pluralForm computes the CLDR plural category for x under this object's rules.
 func (vm *VM) pluralForm(ref uint32, x float64) string {
-	return cldrPluralSelect(vm.slotStr(ref, prLocale, intlDefaultLocale),
+	return cldrPluralSelect(vm.slotStr(ref, prLocale, vm.defaultLocale()),
 		vm.slotStr(ref, prType, "cardinal") == "ordinal",
 		plOperandsOf(vm.prRoundedDecimal(ref, x), vm.prExponent(ref, x)))
 }
@@ -361,7 +355,7 @@ func hostPRSelectRange(vm *VM, this value.Value, args []value.Value) (value.Valu
 // pluralCategories is the set of categories this locale+type can produce, in canonical order: the
 // categories the locale's rules NAME, since a CLDR rule set only carries a category it can select.
 func (vm *VM) pluralCategories(ref uint32) []string {
-	locale := baseLocaleName(vm.slotStr(ref, prLocale, intlDefaultLocale))
+	locale := baseLocaleName(vm.slotStr(ref, prLocale, vm.defaultLocale()))
 	table := cldrPluralCardinal()
 	if vm.slotStr(ref, prType, "cardinal") == "ordinal" {
 		table = cldrPluralOrdinal()

@@ -91,7 +91,7 @@ func (vm *VM) installDateTimeFormat(intlObj value.Value) error {
 	if err := vm.setToStringTag(proto.Ref(), "Intl.DateTimeFormat"); err != nil {
 		return err
 	}
-	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": hostNFSupportedLocalesOf}); err != nil {
+	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": intlSupportedLocalesOf(intlAvailCalendar, "Intl.DateTimeFormat.supportedLocalesOf")}); err != nil {
 		return err
 	}
 	if err := vm.setMethodLengths(fn.Ref(), map[string]int{"supportedLocalesOf": 1}); err != nil {
@@ -157,20 +157,21 @@ func hostDTFCtor(vm *VM, this value.Value, args []value.Value) (value.Value, err
 // initDateTimeFormat is CreateDateTimeFormat(…, required, defaults) with the arguments
 // Intl.DateTimeFormat itself passes: "any" / "date".
 func (vm *VM) initDateTimeFormat(objRef uint32, localesArg, optionsArg value.Value) error {
-	return vm.createDateTimeFormat(objRef, localesArg, optionsArg, "any", "date", "")
+	return vm.createDateTimeFormat(objRef, localesArg, optionsArg, "any", "date", "", "Intl.DateTimeFormat")
 }
 
 // createDateTimeFormat is CreateDateTimeFormat. `required` names which format components count as
 // "the caller already said what to show" and `defaults` which ones are filled in otherwise. The
 // Temporal-only values (year-month, month-day, zoned-date-time) live in dtfKindFields.
 // toLocaleStringTimeZone is present ONLY for Temporal.ZonedDateTime.prototype.toLocaleString: the
-// instance's zone becomes the formatter's, and any timeZone option is a TypeError.
-func (vm *VM) createDateTimeFormat(objRef uint32, localesArg, optionsArg value.Value, required, defaults, toLocaleStringTimeZone string) error {
+// instance's zone becomes the formatter's, and any timeZone option is a TypeError. method names
+// the caller in a TypeError.
+func (vm *VM) createDateTimeFormat(objRef uint32, localesArg, optionsArg value.Value, required, defaults, toLocaleStringTimeZone, method string) error {
 	requested, err := vm.canonicalizeLocaleList(localesArg)
 	if err != nil {
 		return err
 	}
-	optsRef, err := vm.coerceOptionsToObject(optionsArg) // CoerceOptionsToObject: a PRIMITIVE is boxed, not rejected
+	optsRef, err := vm.coerceOptionsToObject(optionsArg, method)
 	if err != nil {
 		return err
 	}
@@ -339,17 +340,10 @@ func (vm *VM) createDateTimeFormat(objRef uint32, localesArg, optionsArg value.V
 	if hour12Set {
 		hcOpt, hcSet = dtfHourCycleNull, true
 	}
-	// The nu keyLocaleData default is the LOCALE's defaultNumberingSystem, read off the matched base tag.
-	nuDflt := "latn"
-	if base, _ := intlLookupMatcher(requested); base != "" {
-		if d := cldrRegionalDefaultNu()[base]; d != "" { // regional delta first: ar-EG is arab over ar's latn
-			nuDflt = d
-		} else if d := dtfLocaleData(base).defaultNu; d != "" {
-			nuDflt = d
-		}
-	}
-	locale, resolved := vm.resolveLocaleKeys(requested, []intlExtKey{
-		{key: "ca", dflt: "gregory", opt: canonicalizeCalendar(calendar), optSet: calSet, supports: isAvailableCalendar},
+	nuDflt := vm.localeDefaultNu(requested, intlAvailCalendar)
+	matched, _ := vm.intlLookupMatcher(requested, intlAvailCalendar)
+	locale, resolved := vm.resolveLocaleKeys(requested, intlAvailCalendar, []intlExtKey{
+		{key: "ca", dflt: cldrCalendarsOf(matched)[0], opt: canonicalizeCalendar(calendar), optSet: calSet, supports: isAvailableCalendar},
 		{key: "hc", dflt: dtfHourCycleNull, opt: hcOpt, optSet: hcSet, supports: isDTFHourCycle},
 		{key: "nu", dflt: nuDflt, opt: strings.ToLower(numbering), optSet: numSet, supports: isSupportedNumberingSystem},
 	})
@@ -661,62 +655,65 @@ func (vm *VM) dtfPartition(ref uint32, ms float64, kind dtfFormatKind) []dtfPart
 			loc = l
 		}
 	}
-	t := time.UnixMilli(int64(ms)).In(loc)
 	locale := vm.slotStr(ref, dtfLocale, "und")
 	calID := vm.slotStr(ref, dtfCalendar, "gregory")
-	data := dtfCalendarView(locale, dtfLocaleData(locale), calID)
-	hc := vm.slotStr(ref, dtfHourCycle, "h23")
-	var pat string
-	if _, dsSet := vm.getSlot(ref, dtfDateStyle); dsSet {
-		pat = vm.dtfStylePattern(data, ref, kind, hc)
-	} else if _, tsSet := vm.getSlot(ref, dtfTimeStyle); tsSet {
-		pat = vm.dtfStylePattern(data, ref, kind, hc)
-	} else {
-		fields := vm.dtfKindFields(ref, kind)
-		pat = dtfSelectPattern(data, fields, hc)
-		// fractionalSecondDigits: ROUND DOWN to the requested digit count; it follows the second,
-		// separated by the NUMBERING SYSTEM's decimal separator (en-u-nu-arab writes "٫"), or is a bare
-		// field when alone.
-		if _, ok := fields[dtfFracSecond]; ok {
-			if fv, ok2 := vm.getSlot(ref, dtfFracSecond); ok2 {
-				nu := vm.slotStr(ref, dtfNumbering, "latn")
-				sep := data.nuDecimal[nu] // the locale's own symbols for this numbering system…
-				if sep == "" {
-					sep = cldrNuDecimal()[nu] // …then the system's usual separator (arab "٫" from ar)
-				}
-				if sep == "" {
-					sep = "."
-				}
-				pat = dtfInsertFraction(pat, int(fv.Number()), sep)
-			}
-		}
-		// timeZoneName appends to the matched pattern (UTS 35 appendItems Timezone "{0} {1}").
-		if w, ok := fields[dtfTZName]; ok {
-			z := map[string]string{"short": "z", "long": "zzzz", "shortOffset": "O", "longOffset": "OOOO",
-				"shortGeneric": "v", "longGeneric": "vvvv"}[w]
-			if pat == "" {
-				pat = z
-			} else {
-				pat += " " + z
-			}
-		}
-	}
-	f := dtfComputeFields(t, calID)
-	parts := vm.dtfRenderPattern(pat, data, calID, f, ref)
-	// FormatDateTimePattern renders every numeric field through a NumberFormat carrying the
-	// [[NumberingSystem]] of the DateTimeFormat, so the digits are that system's, not latn's.
-	if nu := vm.slotStr(ref, dtfNumbering, "latn"); nu != "latn" {
-		for i := range parts {
-			parts[i].val = localizeDigits(parts[i].val, nu)
-		}
+	data := dtfCalendarView(locale, calID)
+	f := dtfComputeFields(time.UnixMilli(int64(ms)).In(loc), calID)
+	pat, ovr := vm.dtfPattern(ref, kind)
+	return vm.dtfFinishParts(ref, vm.dtfRenderPattern(pat, data, calID, f, ref, ovr))
+}
+
+// dtfFinishParts is what every formatted part goes through last: V8's ReplaceUnicodeSpaces, which
+// turns the U+202F CLDR puts before a day period back into a space.
+func (vm *VM) dtfFinishParts(ref uint32, parts []dtfPart) []dtfPart {
+	for i := range parts {
+		parts[i].val = strings.ReplaceAll(parts[i].val, " ", " ")
 	}
 	return parts
 }
 
-// dtfStylePattern is DateTimeStyleFormat + the per-kind AdjustDateTimeStyleFormat: the locale's
-// dateFormats/timeFormats patterns for the requested styles, restricted to the kind's fields and
-// glued when both halves apply. The time half's hour field is rewritten to the resolved cycle.
-func (vm *VM) dtfStylePattern(data *dtfCLDRLocale, ref uint32, kind dtfFormatKind, hc string) string {
+// dtfPattern is the pattern the formatter renders a value of kind with — the style pattern under
+// dateStyle/timeStyle, else the skeleton V8 builds from the components through the locale's pattern
+// generator — and the numbering overrides of the SimpleDateFormat V8 formats it with.
+func (vm *VM) dtfPattern(ref uint32, kind dtfFormatKind) (string, dtfNumOverride) {
+	locale := vm.slotStr(ref, dtfLocale, "und")
+	calID := vm.slotStr(ref, dtfCalendar, "gregory")
+	hc := vm.slotStr(ref, dtfHourCycle, "h23")
+	_, ds := vm.getSlot(ref, dtfDateStyle)
+	_, ts := vm.getSlot(ref, dtfTimeStyle)
+	if ds || ts {
+		pat, dateOvr, timeOvr := vm.dtfStylePattern(locale, calID, ref, kind, hc)
+		return pat, dtfOverrides(locale, calID, pat, dateOvr, timeOvr)
+	}
+	fields := vm.dtfKindFields(ref, kind)
+	digits := 0
+	if _, ok := fields[dtfFracSecond]; ok {
+		if fv, ok := vm.getSlot(ref, dtfFracSecond); ok {
+			digits = int(fv.Number())
+		}
+	}
+	pat := dtfSkeletonPattern(locale, calID, dtfRequestSkeleton(fields, hc, digits), hc, vm.dtfDecimal(ref, locale))
+	return pat, dtfOverrides(locale, calID, pat, "", "")
+}
+
+// dtfDecimal is the decimal separator fractional seconds follow the seconds with: the pattern
+// generator's, DecimalFormatSymbols' for the locale in the formatter's numbering system
+// (en-u-nu-arab writes "٫").
+func (vm *VM) dtfDecimal(ref uint32, locale string) string {
+	if sep := nfLocaleView(locale, vm.slotStr(ref, dtfNumbering, "latn")).symbols().decimal; sep != "" {
+		return sep
+	}
+	return "."
+}
+
+// dtfStylePattern is V8's DateTimeStylePattern with the per-kind AdjustDateTimeStyleFormat: the
+// locale's dateFormats/timeFormats patterns for the requested styles, restricted to the kind's
+// fields, glued as ICU's createDateTimeInstance glues them (the "at" form for a full or long date),
+// and regenerated from its skeleton when its hour cycle is not the resolved one. It also returns
+// the date and time numbering overrides of those patterns, which only the formatter ICU built from
+// the styles carries: one regenerated for the hour cycle, or for a plain Temporal kind, has none.
+func (vm *VM) dtfStylePattern(locale, calID string, ref uint32, kind dtfFormatKind, hc string) (pat, dateOvr, timeOvr string) {
+	data := dtfCalendarView(locale, calID)
 	styleIdx := func(s string) int {
 		switch s {
 		case "full":
@@ -732,7 +729,7 @@ func (vm *VM) dtfStylePattern(data *dtfCLDRLocale, ref uint32, kind dtfFormatKin
 	ts := vm.slotStr(ref, dtfTimeStyle, "")
 	var datePat, timePat string
 	if ds != "" && kind.styleHasDate() {
-		datePat = data.dateFmt[styleIdx(ds)]
+		datePat, dateOvr = data.dateFmt[styleIdx(ds)], data.dateOvr[styleIdx(ds)]
 		switch kind {
 		case dtfKindPlainYearMonth:
 			datePat = dtfFilterPattern(datePat, func(c byte) bool { return c == 'G' || c == 'y' || c == 'M' })
@@ -741,37 +738,26 @@ func (vm *VM) dtfStylePattern(data *dtfCLDRLocale, ref uint32, kind dtfFormatKin
 		}
 	}
 	if ts != "" && kind.styleHasTime() {
-		timePat = data.timeFmt[styleIdx(ts)]
-		timePat = dtfAdjustPattern(timePat, []dtfField{{'h', "numeric"}, {'m', ""}, {'s', ""}}, hc)
+		timePat, timeOvr = data.timeFmt[styleIdx(ts)], data.timeOvr[styleIdx(ts)]
 		if kind.isPlain() { // a wall-clock type shows no zone name
 			timePat = dtfFilterPattern(timePat, func(c byte) bool { return c != 'z' && c != 'v' && c != 'O' && c != 'Z' })
 		}
 	}
+	if kind.isPlain() {
+		dateOvr, timeOvr = "", ""
+	}
 	switch {
-	case datePat == "":
-		return timePat
 	case timePat == "":
-		return datePat
+		return datePat, dateOvr, ""
+	case datePat == "":
+		pat, dateOvr = timePat, ""
+	default:
+		pat = dtpgFormat(data.dateTimeGlue(styleIdx(ds)), timePat, datePat)
 	}
-	glue := data.glue[styleIdx(ds)]
-	return strings.ReplaceAll(strings.ReplaceAll(glue, "{1}", datePat), "{0}", timePat)
-}
-
-// dtfInsertFraction adds the fractionalSecond field to a pattern: after the seconds run when there is
-// one (separated by sep, the numbering system's decimal separator), else as a bare field.
-func dtfInsertFraction(pat string, digits int, sep string) string {
-	field := strings.Repeat("S", digits)
-	if i := strings.IndexByte(pat, 's'); i >= 0 {
-		j := i
-		for j < len(pat) && pat[j] == 's' {
-			j++
-		}
-		return pat[:j] + dtfQuoteLiteral(sep) + field + pat[j:]
+	if dtpgPatternHourCycle(pat) != hc {
+		return dtfStyleHourCycle(locale, calID, pat, hc), "", ""
 	}
-	if pat == "" {
-		return field
-	}
-	return pat + " " + field
+	return pat, dateOvr, timeOvr
 }
 
 // dtfCycleHour maps a 0-23 wall hour into an hour cycle's range: h23 0-23, h24 1-24, h12 1-12,

@@ -6,8 +6,8 @@ import "testing"
 // `\101`, `\08`) or a NonOctalDecimalEscapeSequence (`\8`, `\9`).
 //
 // The lexer's strict flag is decided at scan time, before the directive prologue sets strictness, so
-// the check lives in the strictCheck walk. hasLegacyOctalEscape scans StringLit.Raw because Value is
-// already decoded; property keys carry KeyLegacyOctalEscape, recorded at translation time.
+// the check lives in the strictCheck walk, over the Octal the parser records on each string literal
+// and property key (stringOctal reads the raw spelling, since Value is already decoded).
 func TestStrictLegacyOctalEscape(t *testing.T) {
 	bad := []struct{ name, src string }{
 		{"three-digit", `"use strict"; '\101'`},

@@ -1,0 +1,6 @@
+readFile dir EISDIR | async readFileHandle (node:internal/fs/promises:550:24) | async user | async
+readFile dir utf8 EISDIR | async readFileHandle (node:internal/fs/promises:550:24) | async user | async
+writeFile full ENOSPC | async write (node:internal/fs/promises:739:8) | async writeFileHandle (node:internal/fs/promises:496:7) | async user | async
+writeFile full buffer ENOSPC | async write (node:internal/fs/promises:739:8) | async writeFileHandle (node:internal/fs/promises:496:7) | async user | async
+writeFile flush EINVAL | async fsync (node:internal/fs/promises:835:10) | async fsCall (node:internal/fs/promises:461:12) | async user | async
+writeFile flush buffer EINVAL | async fsync (node:internal/fs/promises:835:10) | async fsCall (node:internal/fs/promises:461:12) | async user | async

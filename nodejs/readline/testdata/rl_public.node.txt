@@ -1,0 +1,155 @@
+readline exports Interface,clearLine,clearScreenDown,createInterface,cursorTo,emitKeypressEvents,moveCursor,promises
+same helpers true true true true true true
+Interface function Interface 4 length,name,prototype object --w true true
+proto constructor fn "Interface"/4 -cw proto
+proto question fn "question"/3 ecw proto
+proto _decoder accessor get="get"/0 set="set"/1 --
+proto _line_buffer accessor get="get"/0 set="set"/1 --
+proto _oldPrompt accessor get="get"/0 set="set"/1 --
+proto _previousKey accessor get="get"/0 set="set"/1 --
+proto _prompt accessor get="get"/0 set="set"/1 --
+proto _questionCallback accessor get="get"/0 set="set"/1 --
+proto _sawKeyPress accessor get="get"/0 set="set"/1 --
+proto _sawReturnAt accessor get="get"/0 set="set"/1 --
+proto _setRawMode fn "[_setRawMode]"/1 ecw
+proto _onLine fn "[_onLine]"/1 ecw
+proto _writeToOutput fn "[_writeToOutput]"/1 ecw
+proto _addHistory fn "[_addHistory]"/0 ecw
+proto _refreshLine fn "[_refreshLine]"/0 ecw
+proto _normalWrite fn "[_normalWrite]"/1 ecw
+proto _insertString fn "[_insertString]"/1 ecw
+proto _tabComplete fn ""/1 ecw proto
+proto _wordLeft fn "[_wordLeft]"/0 ecw
+proto _wordRight fn "[_wordRight]"/0 ecw
+proto _deleteLeft fn "[_deleteLeft]"/0 ecw
+proto _deleteRight fn "[_deleteRight]"/0 ecw
+proto _deleteWordLeft fn "[_deleteWordLeft]"/0 ecw
+proto _deleteWordRight fn "[_deleteWordRight]"/0 ecw
+proto _deleteLineLeft fn "[_deleteLineLeft]"/0 ecw
+proto _deleteLineRight fn "[_deleteLineRight]"/0 ecw
+proto _line fn "[_line]"/0 ecw
+proto _historyNext fn "[_historyNext]"/0 ecw
+proto _historyPrev fn "[_historyPrev]"/0 ecw
+proto _getDisplayPos fn "[_getDisplayPos]"/1 ecw
+proto _getCursorPos fn "getCursorPos"/0 ecw
+proto _moveCursor fn "[_moveCursor]"/1 ecw
+proto _ttyWrite fn "[_ttyWrite]"/2 ecw
+proto [_setRawMode] accessor get="get"/0 set=undefined/undefined --
+proto [_onLine] accessor get="get"/0 set=undefined/undefined --
+proto [_writeToOutput] accessor get="get"/0 set=undefined/undefined --
+proto [_addHistory] accessor get="get"/0 set=undefined/undefined --
+proto [_refreshLine] accessor get="get"/0 set=undefined/undefined --
+proto [_normalWrite] accessor get="get"/0 set=undefined/undefined --
+proto [_insertString] accessor get="get"/0 set=undefined/undefined --
+proto [_tabComplete] accessor get="get"/0 set=undefined/undefined --
+proto [_wordLeft] accessor get="get"/0 set=undefined/undefined --
+proto [_wordRight] accessor get="get"/0 set=undefined/undefined --
+proto [_deleteLeft] accessor get="get"/0 set=undefined/undefined --
+proto [_deleteRight] accessor get="get"/0 set=undefined/undefined --
+proto [_deleteWordLeft] accessor get="get"/0 set=undefined/undefined --
+proto [_deleteWordRight] accessor get="get"/0 set=undefined/undefined --
+proto [_deleteLineLeft] accessor get="get"/0 set=undefined/undefined --
+proto [_deleteLineRight] accessor get="get"/0 set=undefined/undefined --
+proto [_line] accessor get="get"/0 set=undefined/undefined --
+proto [_historyNext] accessor get="get"/0 set=undefined/undefined --
+proto [_historyPrev] accessor get="get"/0 set=undefined/undefined --
+proto [_getDisplayPos] accessor get="get"/0 set=undefined/undefined --
+proto [_moveCursor] accessor get="get"/0 set=undefined/undefined --
+proto [_ttyWrite] accessor get="get"/0 set=undefined/undefined --
+question custom length,name,prototype,[nodejs.util.promisify.custom] fn "question"/2 ecw proto
+alias _setRawMode true
+alias _onLine true
+alias _writeToOutput true
+alias _addHistory true
+alias _refreshLine true
+alias _normalWrite true
+alias _insertString true
+alias _wordLeft true
+alias _wordRight true
+alias _deleteLeft true
+alias _deleteRight true
+alias _deleteWordLeft true
+alias _deleteWordRight true
+alias _deleteLineLeft true
+alias _deleteLineRight true
+alias _line true
+alias _historyNext true
+alias _historyPrev true
+alias _getDisplayPos true
+alias _moveCursor true
+alias _ttyWrite true
+alias _getCursorPos true
+promises exports Interface,Readline,createInterface true
+promises Interface function Interface 4 length,name,prototype object --- true
+promises proto constructor fn "Interface"/4 -cw proto
+promises proto question fn "question"/1 -cw
+createInterface createInterface 4 createInterface 4
+called true false true
+called positional true true
+completer 1 false  2
+completer 2 true
+completer positional false completer 2
+completer options replaced false  2 true
+new Interface historySize RangeError ERR_OUT_OF_RANGE "The value of \"historySize\" is out of range. It must be >= 0. Received -1" Interface.InterfaceConstructor (node:internal/readline/interface:204:3) | new Interface (node:readline:115:3)
+Interface() historySize RangeError ERR_OUT_OF_RANGE "The value of \"historySize\" is out of range. It must be >= 0. Received -1" Interface.InterfaceConstructor (node:internal/readline/interface:204:3) | new Interface (node:readline:115:3) | Interface (node:readline:103:12)
+createInterface historySize RangeError ERR_OUT_OF_RANGE "The value of \"historySize\" is out of range. It must be >= 0. Received -1" Interface.InterfaceConstructor (node:internal/readline/interface:204:3) | new Interface (node:readline:115:3) | Object.createInterface (node:readline:212:10)
+promises historySize RangeError ERR_OUT_OF_RANGE "The value of \"historySize\" is out of range. It must be >= 0. Received -1" new InterfaceConstructor (node:internal/readline/interface:204:3) | new Interface (node:internal/readline/interface:350:5) | new Interface (node:readline/promises:32:5) | Object.createInterface (node:readline/promises:66:10)
+Interface no input TypeError undefined "Cannot read properties of undefined (reading 'on')" Interface.InterfaceConstructor (node:internal/readline/interface:284:9) | new Interface (node:readline:115:3) | Object.createInterface (node:readline:212:10)
+_prompt "$ "
+_prompt set "# "
+_decoder StringDecoder
+_decoder set null
+_line_buffer undefined
+_line_buffer after "part"
+_sawReturnAt 0 _sawKeyPress false _previousKey null _oldPrompt undefined _questionCallback undefined
+own after sets none
+replaced insert a, refresh "ab"
+replaced tty tty b b
+tab legacy "alp" 3
+tab legacy list true
+tab legacy error "Tab completion error: Error: nope"
+tab sync completer "xyz"
+_tabComplete direct pause,resume "q"
+dumb own _ttyWrite fn "bound _ttyWriteDumb"/2 ecw bound _ttyWriteDumb
+dumb typed "hey" 3 "hey"
+dumb ignored "hey" ""
+dumb return enter ["hey"] "" "\r\n"
+dumb enter ["hey",""]
+dumb ctrl+c 1 undefined
+dumb no key "zz"
+dumb ctrl+d true
+dumb ctrl+c close true
+dumb plain own _ttyWrite fn "bound _ttyWriteDumb"/2 ecw
+dumb no line TypeError undefined "Cannot mix BigInt and other types, use explicit conversions" Interface._ttyWriteDumb (node:readline:508:26)
+dumb symbol line TypeError undefined "Cannot convert a Symbol value to a string" Interface._ttyWriteDumb (node:readline:507:22)
+asked "one? "
+answer one "first"
+answer two "second"
+no callback "two? " null
+with signal "four? " function
+aborted null "\r\n"
+pre-aborted "" null
+signal no callback "six? " function
+answer seven ans
+after answer abort "\r\nseven? "
+question bad signal TypeError ERR_INVALID_ARG_TYPE "The \"options.signal\" property must be an instance of AbortSignal. Received type string ('nope')" Interface.question (node:readline:140:5)
+question on closed Error ERR_USE_AFTER_CLOSE "readline was closed" [kQuestion] (node:internal/readline/interface:401:13) | Interface.question (node:readline:158:20)
+promisified yes
+custom null options two
+custom pre-aborted AbortError ABORT_ERR The operation was aborted why
+custom aborted AbortError later object
+custom bad signal TypeError ERR_INVALID_ARG_TYPE addAbortListener (node:internal/events/abort_listener:28:3) | node:readline:179:26 | new Promise (<anonymous>) | Interface.question (node:readline:171:10)
+custom closed ERR_USE_AFTER_CLOSE [kQuestion] (node:internal/readline/interface:401:13) | Interface.question (node:readline:158:20) | node:readline:186:10 | new Promise (<anonymous>) | Interface.question (node:readline:171:10)
+promises instance true false true
+promises asked "pq? "
+promises answer pa
+promises pre-aborted AbortError ABORT_ERR pre node:readline/promises:42:13 | new Promise (<anonymous>) | Interface.question (node:readline/promises:35:12)
+promises aborted AbortError mid undefined "y? \r\n"
+promises bad signal TypeError ERR_INVALID_ARG_TYPE node:readline/promises:39:9 | new Promise (<anonymous>) | Interface.question (node:readline/promises:35:12)
+promises null options nn
+promises answered then abort mm
+promises closed ERR_USE_AFTER_CLOSE [kQuestion] (node:internal/readline/interface:401:13) | node:readline/promises:60:22 | new Promise (<anonymous>) | Interface.question (node:readline/promises:35:12)
+promises ctrl+c AbortError Aborted with Ctrl+C true
+promises positional true false
+abort listeners AbortSignal.onAborted (node:internal/readline/interface:329:34) / AbortSignal.onAbort (node:readline:146:28) / AbortSignal.onAbort (node:readline/promises:46:32)
+done

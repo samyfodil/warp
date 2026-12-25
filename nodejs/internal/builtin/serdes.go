@@ -128,7 +128,7 @@ func serdesBinding(r *js.Runtime) (js.Value, error) {
 	}
 	undef := js.Value{}
 
-	ser, err := r.NewConstructor("Serializer", func(call js.FunctionCall) (js.Value, error) {
+	ser, err := r.NewAPIConstructor("Serializer", func(call js.FunctionCall) (js.Value, error) {
 		if call.NewTarget.IsUndefined() {
 			return undef, native("ERR_CONSTRUCT_CALL_REQUIRED", "Class constructor Serializer cannot be invoked without 'new'")
 		}
@@ -247,7 +247,7 @@ func serdesBinding(r *js.Runtime) (js.Value, error) {
 		}
 	}
 
-	des, err := r.NewConstructor("Deserializer", func(call js.FunctionCall) (js.Value, error) {
+	des, err := r.NewAPIConstructor("Deserializer", func(call js.FunctionCall) (js.Value, error) {
 		if call.NewTarget.IsUndefined() {
 			return undef, native("ERR_CONSTRUCT_CALL_REQUIRED", "Class constructor Deserializer cannot be invoked without 'new'")
 		}

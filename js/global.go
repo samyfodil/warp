@@ -60,7 +60,7 @@ func (r *Runtime) NewGlobal(v Value) (Global, error) {
 		c.q.slots = append(c.q.slots, c.s)
 		c.q.queued.Store(true)
 		c.q.mu.Unlock()
-	}, globalCleanup{&r.globalReleased, s})
+	}, globalCleanup{r.globalReleased, s})
 	return Global{g}, nil
 }
 
@@ -132,7 +132,7 @@ func (r *Runtime) releaseSlot(s *globalSlot) {
 
 // releaseDroppedGlobals releases the slots of the Globals Go dropped without Reset.
 func (r *Runtime) releaseDroppedGlobals() {
-	q := &r.globalReleased
+	q := r.globalReleased
 	if !q.queued.Load() {
 		return
 	}

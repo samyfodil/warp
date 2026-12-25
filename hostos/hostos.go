@@ -192,6 +192,12 @@ type Killer interface {
 	Kill(pid, sig int) error
 }
 
+// Titler is a host that gives the process the title its program set, as the system names a
+// process (uv_set_process_title); without it the title is the program's alone.
+type Titler interface {
+	SetProcessTitle(title string)
+}
+
 // Spawner is a host that starts programs and waits for its children (os.posix_spawn,
 // _posixsubprocess.fork_exec, os.waitpid); without it those fail with ENOSYS. There is no fork: a
 // child is always a program.
@@ -237,9 +243,10 @@ type SpawnAttr struct {
 	// Umask is the child's file mode creation mask, -1 to keep the parent's.
 	Umask int
 	// Detached starts a Windows child in a process group of its own with no console
-	// (DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP); HideWindow gives a console child no window.
-	// A Unix child detaches with Setsid.
-	Detached, HideWindow bool
+	// (DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP); HideWindow starts a child's window hidden
+	// (SW_HIDE), and NoWindow gives a console child no console window (CREATE_NO_WINDOW). A Unix
+	// child detaches with Setsid.
+	Detached, HideWindow, NoWindow bool
 	// Verbatim makes a Windows child's command line its arguments joined by spaces, none quoted.
 	Verbatim bool
 }
@@ -544,6 +551,19 @@ type Fder interface {
 	Fd() uintptr
 }
 
+// Inheritor is a process that can have descriptors beyond its standard streams from whoever started
+// it (a parent's extra stdio, node's IPC channel): Inherited is each one it still has.
+type Inheritor interface {
+	Inherited() []InheritedFd
+}
+
+// InheritedFd is a descriptor the process inherited, as a File, and whether it is in append mode.
+type InheritedFd struct {
+	Fd     int
+	File   File
+	Append bool
+}
+
 // HandleStater is a host that makes the stat of an open file from its handle (an Fder's Fd) its own
 // way, rather than as its files' Stat does.
 type HandleStater interface {
@@ -668,6 +688,8 @@ func (realProc) Getwd() (string, error)    { return getwd() }
 func (realProc) Hostname() (string, error) { return os.Hostname() }
 func (realProc) Umask(mask int) int        { return umask(mask) }
 func (realProc) Uname() [5]string          { return uname() }
+
+func (realProc) SetProcessTitle(title string) { setProcessTitle(title) }
 
 func (realProc) ReadEntropy(p []byte) error {
 	_, err := rand.Read(p)

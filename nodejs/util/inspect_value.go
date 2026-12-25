@@ -561,7 +561,7 @@ func (m *inspectMod) getConstructorName(obj js.Value, ctx *inspectCtx, recurseTi
 				if err != nil {
 					return err
 				}
-				if !(n.IsString() && n.String() == "") {
+				if !(n.EqualsString("")) {
 					m.at(fn, 639, 9)
 					is, err := m.isInstanceof(tmp, ctor)
 					if err != nil {
@@ -730,7 +730,7 @@ func (m *inspectMod) addPrototypeProperties(ctx *inspectCtx, main, obj js.Value,
 			}
 			ctx.seen = append(ctx.seen, main)
 			for _, key := range keys {
-				if key.IsString() && key.String() == "constructor" {
+				if key.EqualsString("constructor") {
 					continue
 				}
 				m.at(fn, 713, 11)

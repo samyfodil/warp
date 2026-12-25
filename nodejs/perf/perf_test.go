@@ -43,6 +43,9 @@ func TestTiming(t *testing.T) {
 		"usertiming", "internal/perf/usertiming", "entries", "internal/perf/performance_entry", "observe", "internal/perf/observe"))
 }
 
+// gc entries: the observer, its entries and their deprecated accessors, and GCProfiler's types.
+func TestGC(t *testing.T) { nodetest.Check(t, "testdata/perf_gc.js", nil) }
+
 // internal/histogram, internal/perf/event_loop_delay, timerify, event_loop_utilization and
 // resource_timing: the exports, histograms and their clones, the delay monitor, timerified functions,
 // event loop utilization and resource timing entries, and the frames of their throws.

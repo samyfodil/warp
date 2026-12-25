@@ -13,6 +13,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/eventloop"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/webidl"
 	"github.com/samyfodil/wazy"
@@ -56,17 +57,26 @@ type state struct {
 	// are not traced, so a value handed to wasm lives as long as the runtime.
 	externs    js.Value
 	externNext uint64
+
+	// tags are the Tag objects' data by tag, the first one made for each; jsTag is the JS tag.
+	tags  map[wa.Tag]*tagObj
+	jsTag *tagObj
+	// exceptions are the Exception objects of wasm exceptions, weakly; exceptionsLive is how many
+	// lived at the last sweep of the dead ones.
+	exceptions     map[wa.Exception]js.Global
+	exceptionsLive int
 }
 
 // realm is one context's WebAssembly namespace, its classes and errors made of the context's own
 // builtins, as V8 gives each context its own.
 type realm struct {
 	*state
-	ns                                      js.Value
-	module, instance, memory, global, table class
-	compileError, linkError, runtimeError   js.Value
+	ns                                                      js.Value
+	module, instance, memory, global, table, tag, exception class
+	compileError, linkError, runtimeError                   js.Value
+	jsTagObj                                                js.Value
 
-	freeze, isView js.Value
+	freeze, isView, captureStack js.Value
 	// noCodegen is a context's refusal of wasm code generation (vm's codeGeneration.wasm false).
 	noCodegen bool
 }
@@ -124,18 +134,14 @@ func (s *realm) init() error {
 	r := s.r
 	var err error
 	for _, in := range []struct {
-		dst *js.Value
-		src string
-	}{{&s.freeze, "freeze"}, {&s.isView, "isView"}} {
-		holder := "Object"
-		if in.src == "isView" {
-			holder = "ArrayBuffer"
-		}
-		h, err := r.Get(holder)
+		dst          *js.Value
+		holder, name string
+	}{{&s.freeze, "Object", "freeze"}, {&s.isView, "ArrayBuffer", "isView"}, {&s.captureStack, "Error", "captureStackTrace"}} {
+		h, err := r.Get(in.holder)
 		if err != nil {
 			return err
 		}
-		if *in.dst, err = h.Get(in.src); err != nil {
+		if *in.dst, err = h.Get(in.name); err != nil {
 			return err
 		}
 	}
@@ -166,10 +172,19 @@ func (s *realm) init() error {
 	}{
 		{&s.module, "Module", s.newModule}, {&s.instance, "Instance", s.newInstance},
 		{&s.table, "Table", s.newTable}, {&s.memory, "Memory", s.newMemory}, {&s.global, "Global", s.newGlobal},
+		{&s.tag, "Tag", s.newTag}, {&s.exception, "Exception", s.newException},
 	} {
+		if c.dst == &s.exception {
+			if err := s.defineJSTag(); err != nil {
+				return err
+			}
+		}
 		if *c.dst, err = s.defineClass(c.name, c.fn); err != nil {
 			return err
 		}
+	}
+	if err := s.defineExceptionProto(); err != nil {
+		return err
 	}
 	if err := s.defineModuleStatics(); err != nil {
 		return err
@@ -220,7 +235,7 @@ func (s *realm) method(o js.Value, name string, length int, fn js.Func) error {
 // prototype tagged "WebAssembly.<name>".
 func (s *realm) defineClass(name string, construct func(js.FunctionCall) (js.Value, error)) (class, error) {
 	r := s.r
-	ctor, err := r.NewConstructor(name, func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor(name, func(call js.FunctionCall) (js.Value, error) {
 		if call.NewTarget.IsUndefined() {
 			return js.Value{}, s.typeError("WebAssembly."+name+"()", "WebAssembly."+name+" must be invoked with 'new'")
 		}
@@ -331,29 +346,8 @@ func wazyMessage(err error) string {
 
 // ── promises ────────────────────────────────────────────────────────────────────────────────────
 
-func thrown(err error) (js.Value, bool) {
-	ex, ok := err.(*js.Exception)
-	if !ok {
-		return js.Value{}, false
-	}
-	return ex.Value(), true
-}
-
 // settle is an async function's completion: v resolved, or what err throws rejected.
-func (s *realm) settle(v js.Value, err error) (js.Value, error) {
-	p, perr := s.r.NewPendingPromise()
-	if perr != nil {
-		return js.Value{}, perr
-	}
-	if err != nil {
-		x, ok := thrown(err)
-		if !ok {
-			return js.Value{}, err
-		}
-		return p, s.r.RejectPromise(p, x)
-	}
-	return p, s.r.ResolvePromise(p, v)
-}
+func (s *realm) settle(v js.Value, err error) (js.Value, error) { return goutil.Settle(s.r, v, err) }
 
 // offLoop runs work off the event loop, then done on it, settling the promise it returns with done's
 // result, as V8's asynchronous compile resolves.
@@ -365,7 +359,7 @@ func (s *realm) offLoop(work func(), done func() (js.Value, error)) (js.Value, e
 	finish := func(r *js.Runtime) error {
 		v, err := done()
 		if err != nil {
-			x, ok := thrown(err)
+			x, ok := goutil.Thrown(err)
 			if !ok {
 				return err
 			}
@@ -550,7 +544,7 @@ func (s *realm) streaming(api string, source js.Value, compile func([]byte) (js.
 		if err != nil {
 			return js.Value{}, err
 		}
-		if !ct.IsString() || ct.String() != "application/wasm" {
+		if !ct.EqualsString("application/wasm") {
 			shown := "null"
 			if ct.IsString() {
 				shown = ct.String()
@@ -601,9 +595,12 @@ func (s *realm) streaming(api string, source js.Value, compile func([]byte) (js.
 	return r.PromiseThen(resolved, onResponse, js.Value{})
 }
 
-// Enable defines the global WebAssembly, as V8 gives every context one: the main context's now, and
-// each context vm makes its own as it is made.
+// Enable defines the global WebAssembly, as V8 gives every context one while --expose-wasm is on
+// (--jitless turns it off): the main context's now, and each context vm makes its own as it is made.
 func Enable(r *js.Runtime) error {
+	if !exposed(r) {
+		return nil
+	}
 	s, err := get(r)
 	if err != nil {
 		return err
@@ -618,6 +615,9 @@ func Enable(r *js.Runtime) error {
 // enableIn gives the context whose global is global a WebAssembly of its own, which compiles no
 // code when the context refuses wasm code generation.
 func enableIn(r *js.Runtime, global js.Value, opts builtin.ContextOptions) error {
+	if !exposed(r) {
+		return nil
+	}
 	s, err := get(r)
 	if err != nil {
 		return err
@@ -632,3 +632,32 @@ func enableIn(r *js.Runtime, global js.Value, opts builtin.ContextOptions) error
 }
 
 func init() { builtin.OnNewContext(enableIn) }
+
+// exposed is --expose-wasm, which V8 reads as it makes each context.
+func exposed(r *js.Runtime) bool {
+	return builtin.RuntimeOptions(r).EngineFlag("expose-wasm") != false
+}
+
+// Exposed reports whether r's contexts have a WebAssembly (--expose-wasm, which --jitless turns off).
+func Exposed(r *js.Runtime) bool { return exposed(r) }
+
+// MemoryObject is the main context's WebAssembly.Memory over mem, a memory of a module Go
+// instantiated in a wazy runtime of its own: one object for mem, whose buffer follows its growth
+// as an instance's memory's does.
+func MemoryObject(r *js.Runtime, mem wa.Memory) (js.Value, error) {
+	s, err := get(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return s.main.memoryObject(mem, source{s.main.name("memory"), "memory"}, false)
+}
+
+// TrapError is what JS throws for err, the failure of a wasm call Go made: the RuntimeError of its
+// trap, a RangeError for a stack overflow, as an export JS called would throw.
+func TrapError(r *js.Runtime, err error) error {
+	s, gerr := get(r)
+	if gerr != nil {
+		return gerr
+	}
+	return s.main.trapError(err)
+}

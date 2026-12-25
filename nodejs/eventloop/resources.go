@@ -21,9 +21,10 @@ var wrapNames = map[string]string{
 	"UDPSENDWRAP": "SendWrap", "ELDHISTOGRAM": "IntervalHistogram",
 }
 
-// TrackHandleWrap is TrackHandle for w, named as node names its provider's wraps.
-func (loop *EventLoop) TrackHandleWrap(w *AsyncWrap, hasRef func() bool) func() {
-	return loop.track(&loop.handleWraps, &resource{name: wrapNames[providerName(w.Provider)], object: w.Object, hasRef: hasRef})
+// TrackHandleWrap is TrackHandle for w, named as node names its provider's wraps, over the libuv
+// handle h.
+func (loop *EventLoop) TrackHandleWrap(w *AsyncWrap, h UVHandle, hasRef func() bool) func() {
+	return loop.track(&loop.handleWraps, &resource{name: wrapNames[providerName(w.Provider)], object: w.Object, hasRef: hasRef, uv: h})
 }
 
 // TrackRequestWrap is TrackRequest for w, named as node names its provider's wraps.
@@ -35,9 +36,57 @@ func (loop *EventLoop) TrackRequestWrap(w *AsyncWrap) func() {
 // strongly as the wrap does: the record lives as long as the Go state that can forget it, and that
 // state is often the object's own host data.
 type resource struct {
-	name   string
-	object func() js.Value
-	hasRef func() bool // a handle wrap's ref state (uv_has_ref), nil for a request
+	name       string
+	object     func() js.Value
+	hasRef     func() bool // a handle wrap's ref state (uv_has_ref), nil for a request
+	uv         UVHandle    // a handle wrap's libuv handle, as a report shows it
+	prev, next *resource
+	gone       bool
+	early      bool // made before the environment's own libuv handles (BeforeLibuv)
+}
+
+// resources is node's ListHead of wraps: in the order they were made, each forgotten in constant
+// time. A forgotten record keeps its next, so a walk standing on it goes on.
+type resources struct{ head, tail *resource }
+
+func (l *resources) push(res *resource) {
+	res.prev = l.tail
+	if l.tail != nil {
+		l.tail.next = res
+	} else {
+		l.head = res
+	}
+	l.tail = res
+}
+
+func (l *resources) remove(res *resource) {
+	if res.gone {
+		return
+	}
+	res.gone = true
+	if res.prev != nil {
+		res.prev.next = res.next
+	} else {
+		l.head = res.next
+	}
+	if res.next != nil {
+		res.next.prev = res.prev
+	} else {
+		l.tail = res.prev
+	}
+}
+
+// each calls fn with each record, in order, until fn fails.
+func (l *resources) each(fn func(*resource) error) error {
+	for res := l.head; res != nil; res = res.next {
+		if res.gone {
+			continue
+		}
+		if err := fn(res); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // TrackHandle records an open handle wrap named name over object, reported while hasRef says it is
@@ -53,30 +102,25 @@ func (loop *EventLoop) TrackRequest(name string, object js.Value) func() {
 	return loop.track(&loop.reqWraps, &resource{name: name, object: func() js.Value { return object }})
 }
 
-func (loop *EventLoop) track(list *[]*resource, res *resource) func() {
-	*list = append(*list, res)
-	return func() {
-		for i, x := range *list {
-			if x == res {
-				*list = append((*list)[:i:i], (*list)[i+1:]...)
-				return
-			}
-		}
-	}
+func (loop *EventLoop) track(list *resources, res *resource) func() {
+	res.early = loop.early
+	list.push(res)
+	return func() { list.remove(res) }
+}
+
+// BeforeLibuv runs fn with the handles it makes coming, in uv_walk's order, before the ones the
+// environment makes itself: those node makes in Environment::InitializeLibuv, when LoadEnvironment
+// starts the environment, which a worker's environment port precedes (Worker::CreateEnvMessagePort).
+func (loop *EventLoop) BeforeLibuv(fn func() error) error {
+	loop.early = true
+	defer func() { loop.early = false }()
+	return fn()
 }
 
 // ActiveResourcesInfo is process.getActiveResourcesInfo(): the pending requests' names, the referenced
 // handles', then "Timeout" for each referenced timer and "Immediate" for each referenced immediate.
 func (loop *EventLoop) ActiveResourcesInfo() ([]string, error) {
-	var names []string
-	for _, res := range loop.reqWraps {
-		names = append(names, res.name)
-	}
-	for _, res := range loop.handleWraps {
-		if res.hasRef() {
-			names = append(names, res.name)
-		}
-	}
+	names := loop.ActiveWrapsInfo()
 	for range int32(loop.timeoutInfo.Uint32(0)) {
 		names = append(names, "Timeout")
 	}
@@ -86,31 +130,50 @@ func (loop *EventLoop) ActiveResourcesInfo() ([]string, error) {
 	return names, nil
 }
 
+// ActiveWrapsInfo is the process_methods binding's getActiveResourcesInfo(): the pending requests'
+// names, then the referenced handles'.
+func (loop *EventLoop) ActiveWrapsInfo() []string {
+	var names []string
+	loop.reqWraps.each(func(res *resource) error {
+		names = append(names, res.name)
+		return nil
+	})
+	loop.handleWraps.each(func(res *resource) error {
+		if res.hasRef() {
+			names = append(names, res.name)
+		}
+		return nil
+	})
+	return names
+}
+
 // ActiveHandles is process._getActiveHandles(): the owners of the referenced handles.
 func (loop *EventLoop) ActiveHandles() ([]js.Value, error) {
 	var out []js.Value
-	for _, res := range loop.handleWraps {
+	err := loop.handleWraps.each(func(res *resource) error {
 		if !res.hasRef() {
-			continue
+			return nil
 		}
 		owner, err := loop.owner(res.object())
-		if err != nil {
-			return nil, err
-		}
 		out = append(out, owner)
+		return err
+	})
+	if err != nil {
+		return nil, err
 	}
 	return out, nil
 }
 
 // ActiveRequests is process._getActiveRequests(): the owners of the pending requests.
 func (loop *EventLoop) ActiveRequests() ([]js.Value, error) {
-	out := make([]js.Value, 0, len(loop.reqWraps))
-	for _, res := range loop.reqWraps {
+	out := []js.Value{}
+	err := loop.reqWraps.each(func(res *resource) error {
 		owner, err := loop.owner(res.object())
-		if err != nil {
-			return nil, err
-		}
 		out = append(out, owner)
+		return err
+	})
+	if err != nil {
+		return nil, err
 	}
 	return out, nil
 }

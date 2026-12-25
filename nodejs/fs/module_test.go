@@ -199,6 +199,30 @@ func TestCallbackWithoutLoop(t *testing.T) {
 	}
 }
 
+// A recursive mkdir under /proc, which takes no directories, fails with ENOENT, sync and async,
+// where node's MKDirpSync and MKDirpAsync try the parent again forever.
+//
+// Ablate: drop builtin.MKDirp's retried check; the test hangs.
+func TestMkdirRecursiveUnderProc(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("/proc is Linux's")
+	}
+	vm := newVM(t)
+	run(t, vm, `
+		const fs = require("fs");
+		var out = [];
+		try { fs.mkdirSync("/proc/nope/deeper", { recursive: true }); out.push("made"); } catch (e) { out.push(e.code + " " + e.message); }
+		fs.mkdir("/proc/nope/deeper", { recursive: true }, (e) => out.push(e ? e.code + " " + e.message : "made"));
+		fs.promises.mkdir("/proc/nope", { recursive: true }).then(() => out.push("made"), (e) => out.push(e.code + " " + e.message));`)
+	got := run(t, vm, `out.join("\n")`)
+	want := "ENOENT ENOENT: no such file or directory, mkdir '/proc/nope/deeper'\n" +
+		"ENOENT ENOENT: no such file or directory, mkdir '/proc/nope'\n" +
+		"ENOENT ENOENT: no such file or directory, mkdir '/proc/nope'"
+	if got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 func TestCp(t *testing.T) { check(t, "testdata/cp.js") }
 
 // fs's and fs.promises' keys in node's order, each property's attributes and each function's
@@ -287,3 +311,12 @@ EACCES -13 open EACCES: permission denied, open '<f>'`
 // FileHandle.readableWebStream: the file as a byte stream, the handle's states, the options check,
 // a close or a cancel while streaming, and a read the program replaced.
 func TestReadableWebStream(t *testing.T) { check(t, "testdata/webstream.js") }
+
+// An async trace past readFile's and writeFile's last await goes on to what awaits them. It fails a
+// write on /dev/full and an fsync on /dev/null, which only Linux has as it needs them.
+func TestFramesFdClose(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("needs /dev/full, and an fsync of /dev/null that fails")
+	}
+	check(t, "testdata/frames_fdclose.js")
+}

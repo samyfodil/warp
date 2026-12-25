@@ -188,7 +188,7 @@ func (h *hooksMod) newHooks(c js.FunctionCall) (js.Value, error) {
 	r := h.m.r
 	this, resolve, load := c.This, c.Argument(0), c.Argument(1)
 	const fn = "ModuleHooks"
-	return js.Value{}, h.f.construct(fn, 73, 20, this, func() error {
+	return js.Value{}, h.f.Construct(fn, 73, 20, this, func() error {
 		id, err := r.NewSymbol("module-hook-" + strconv.Itoa(h.nextHookID))
 		if err != nil {
 			return err
@@ -210,12 +210,12 @@ func (h *hooksMod) newHooks(c js.FunctionCall) (js.Value, error) {
 			if !l.hook.ToBoolean() {
 				continue
 			}
-			h.f.constructAt(fn, l.line, 7)
+			h.f.ConstructAt(fn, l.line, 7)
 			if _, err := r.Call(h.push, js.Value{}, l.list, this); err != nil {
 				return err
 			}
 		}
-		h.f.constructAt(fn, 85, 5)
+		h.f.ConstructAt(fn, 85, 5)
 		_, err = r.Call(h.freeze, js.Value{}, this)
 		return err
 	})
@@ -225,7 +225,7 @@ func (h *hooksMod) newHooks(c js.FunctionCall) (js.Value, error) {
 func (h *hooksMod) deregister(c js.FunctionCall) (js.Value, error) {
 	r := h.m.r
 	const fn = "deregister"
-	return js.Value{}, h.f.method(fn, 95, 20, c.This, h.deregFn, func() error {
+	return js.Value{}, h.f.Method(fn, 95, 20, c.This, h.deregFn, func() error {
 		id, err := goutil.Get(r, c.This, h.hookID)
 		if err != nil {
 			return err
@@ -242,7 +242,7 @@ func (h *hooksMod) deregister(c js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return err
 			}
-			h.f.at(fn, l.line, l.find)
+			h.f.At(fn, l.line, l.find)
 			index, err := r.Call(h.findIndex, js.Value{}, l.list, same)
 			if err != nil {
 				return err
@@ -250,7 +250,7 @@ func (h *hooksMod) deregister(c js.FunctionCall) (js.Value, error) {
 			if index.StrictEquals(r.Number(-1)) {
 				continue
 			}
-			h.f.at(fn, l.line+2, l.splice)
+			h.f.At(fn, l.line+2, l.splice)
 			if _, err := r.Call(h.splice, js.Value{}, l.list, index, r.Number(1)); err != nil {
 				return err
 			}
@@ -277,7 +277,7 @@ func (h *hooksMod) sameHook(c js.FunctionCall) (js.Value, error) {
 	l, _ := line.ToInteger()
 	k, _ := col.ToInteger()
 	var out js.Value
-	err = h.f.in("", int(l), int(k), func() error {
+	err = h.f.In("", int(l), int(k), func() error {
 		v, err := goutil.Get(r, c.Argument(0), h.hookID)
 		out = r.Bool(v.StrictEquals(id))
 		return err
@@ -290,7 +290,7 @@ func (h *hooksMod) registerHooks(c js.FunctionCall) (js.Value, error) {
 	r := h.m.r
 	const fn = "registerHooks"
 	var out js.Value
-	err := h.f.method(fn, 113, 11, c.This, h.registerFn, func() error {
+	err := h.f.Method(fn, 113, 11, c.This, h.registerFn, func() error {
 		hooks := c.Argument(0)
 		resolve, err := goutil.Destructure(r, hooks, "resolve", "hooks")
 		if err != nil {
@@ -308,12 +308,12 @@ func (h *hooksMod) registerHooks(c js.FunctionCall) (js.Value, error) {
 			if !v.hook.ToBoolean() {
 				continue
 			}
-			h.f.at(fn, v.line, 5)
+			h.f.At(fn, v.line, 5)
 			if _, err := util.Validate(r, util.ValidateFunction, v.hook, h.str(v.name)); err != nil {
 				return err
 			}
 		}
-		h.f.at(fn, 120, 10)
+		h.f.At(fn, 120, 10)
 		out, err = r.New(h.hooksClass, resolve, load)
 		return err
 	})
@@ -344,7 +344,7 @@ func (h *hooksMod) convertCJSFilenameToURL(c js.FunctionCall) (js.Value, error) 
 	r := h.m.r
 	const fn = "convertCJSFilenameToURL"
 	var out js.Value
-	err := h.f.method(fn, 129, 35, c.This, h.toURLFn, func() error {
+	err := h.f.Method(fn, 129, 35, c.This, h.toURLFn, func() error {
 		filename := c.Argument(0)
 		out = filename
 		if !filename.ToBoolean() {
@@ -362,17 +362,17 @@ func (h *hooksMod) convertCJSFilenameToURL(c js.FunctionCall) (js.Value, error) 
 			out, err = r.ToValue("node:" + s)
 			return err
 		}
-		h.f.at(fn, 135, 7)
+		h.f.At(fn, 135, 7)
 		abs, err := r.Call(h.isAbsolute, js.Value{}, filename)
 		if err != nil || !abs.ToBoolean() {
 			return err
 		}
-		h.f.at(fn, 136, 12)
+		h.f.At(fn, 136, 12)
 		u, err := r.Call(h.pathToFileURL, js.Value{}, filename)
 		if err != nil {
 			return err
 		}
-		h.f.at(fn, 136, 36)
+		h.f.At(fn, 136, 36)
 		out, err = u.Get("href")
 		return err
 	})
@@ -385,7 +385,7 @@ func (h *hooksMod) convertURLToCJSFilename(c js.FunctionCall) (js.Value, error) 
 	r := h.m.r
 	const fn = "convertURLToCJSFilename"
 	var out js.Value
-	err := h.f.method(fn, 147, 35, c.This, h.toFilenameFn, func() error {
+	err := h.f.Method(fn, 147, 35, c.This, h.toFilenameFn, func() error {
 		url := c.Argument(0)
 		out = url
 		if !url.ToBoolean() {
@@ -399,12 +399,12 @@ func (h *hooksMod) convertURLToCJSFilename(c js.FunctionCall) (js.Value, error) 
 			out = id
 			return nil
 		}
-		h.f.at(fn, 151, 7)
+		h.f.At(fn, 151, 7)
 		file, err := h.hasPrefix(url, "file://")
 		if err != nil || !file {
 			return err
 		}
-		h.f.at(fn, 152, 12)
+		h.f.At(fn, 152, 12)
 		out, err = r.Call(h.fileURLToPath, js.Value{}, url)
 		return err
 	})
@@ -418,7 +418,7 @@ func (h *hooksMod) buildHooks(hooks js.Value, name string, validate int, default
 	r := h.m.r
 	const fn = "buildHooks"
 	var last js.Value
-	err := h.f.in(fn, 168, 28, func() error {
+	err := h.f.In(fn, 168, 28, func() error {
 		n, err := hooks.Length()
 		if err != nil {
 			return err
@@ -442,7 +442,7 @@ func (h *hooksMod) buildHooks(hooks js.Value, name string, validate int, default
 			if err != nil {
 				return err
 			}
-			h.f.at(fn, 195, 49)
+			h.f.At(fn, 195, 49)
 			hook, err := goutil.Get(r, entry, h.str(name))
 			if err != nil {
 				return err
@@ -490,18 +490,18 @@ func (h *hooksMod) nextStep(c js.FunctionCall) (js.Value, error) {
 	}
 	const fn = "nextStep"
 	var out js.Value
-	err = h.f.method(fn, 181, 7, c.This, self, func() error {
+	err = h.f.Method(fn, 181, 7, c.This, self, func() error {
 		arg0, context := c.Argument(0), c.Argument(1)
 		if err := state.SetIndex(0, indexV); err != nil {
 			return err
 		}
 		if context.ToBoolean() && !context.StrictEquals(merged) {
-			h.f.at(fn, 183, 9)
+			h.f.At(fn, 183, 9)
 			if _, err := r.Call(h.assign, js.Value{}, merged, context); err != nil {
 				return err
 			}
 		}
-		h.f.at(fn, 185, 26)
+		h.f.At(fn, 185, 26)
 		if !hook.IsFunction() {
 			return r.ThrowTypeError("userHookOrDefault is not a function")
 		}
@@ -516,7 +516,7 @@ func (h *hooksMod) nextStep(c js.FunctionCall) (js.Value, error) {
 		last, _ := lastV.ToNumber()
 		index, _ := indexV.ToNumber()
 		if last > 0 && last == index {
-			h.f.at(fn, 186, 69)
+			h.f.At(fn, 186, 69)
 			short, err := goutil.Get(r, result, h.str("shortCircuit"))
 			if err != nil {
 				return err
@@ -526,11 +526,11 @@ func (h *hooksMod) nextStep(c js.FunctionCall) (js.Value, error) {
 				if err != nil {
 					return err
 				}
-				h.f.at(fn, 188, 64)
+				h.f.At(fn, 188, 64)
 				if short, err = result.Get("shortCircuit"); err != nil {
 					return err
 				}
-				h.f.at(fn, 187, 15)
+				h.f.At(fn, 187, 15)
 				return nerrors.ThrowNew(r, "", "ERR_INVALID_RETURN_PROPERTY_VALUE", "true", name, "shortCircuit", short)
 			}
 		}
@@ -538,7 +538,7 @@ func (h *hooksMod) nextStep(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		h.f.at(fn, 190, 14)
+		h.f.At(fn, 190, 14)
 		if k, _ := validate.ToInteger(); k == validateLoad {
 			out, err = h.validateLoad(arg0, result)
 		} else {
@@ -574,7 +574,7 @@ func (h *hooksMod) validateResolve(result js.Value) (js.Value, error) {
 	r := h.m.r
 	const fn = "validateResolve"
 	var out js.Value
-	err := h.f.in(fn, 217, 11, func() error {
+	err := h.f.In(fn, 217, 11, func() error {
 		url, err := goutil.Destructure(r, result, "url", "result")
 		if err != nil {
 			return err
@@ -589,13 +589,13 @@ func (h *hooksMod) validateResolve(result js.Value) (js.Value, error) {
 		}
 		switch {
 		case !url.IsString():
-			h.f.at(fn, 219, 11)
+			h.f.At(fn, 219, 11)
 			return h.returned("a URL string", "resolve", "url", url)
 		case format.ToBoolean() && !format.IsString():
-			h.f.at(fn, 228, 11)
+			h.f.At(fn, 228, 11)
 			return h.returned("a string", "resolve", "format", format)
 		case attrs.ToBoolean() && attrs.TypeOf() != "object":
-			h.f.at(fn, 237, 11)
+			h.f.At(fn, 237, 11)
 			return h.returned("an object", "resolve", "importAttributes", attrs)
 		}
 		out, err = h.result("url", url, "format", format, "importAttributes", attrs)
@@ -619,7 +619,7 @@ func (h *hooksMod) validateLoad(url, result js.Value) (js.Value, error) {
 	r := h.m.r
 	const fn = "validateLoad"
 	var out js.Value
-	err := h.f.in(fn, 268, 11, func() error {
+	err := h.f.In(fn, 268, 11, func() error {
 		source, err := goutil.Destructure(r, result, "source", "result")
 		if err != nil {
 			return err
@@ -628,24 +628,24 @@ func (h *hooksMod) validateLoad(url, result js.Value) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		h.f.at(fn, 272, 8)
+		h.f.At(fn, 272, 8)
 		builtinURL, err := h.hasPrefix(url, "node:")
 		if err != nil {
 			return err
 		}
 		if !builtinURL {
-			h.f.at(fn, 273, 19)
+			h.f.At(fn, 273, 19)
 			again, err := result.Get("source")
 			if err != nil {
 				return err
 			}
 			if !again.IsString() && !h.isAnyArrayBuffer(source) && !source.IsArrayBufferView() {
-				h.f.at(fn, 276, 11)
+				h.f.At(fn, 276, 11)
 				return h.returned("a string, an ArrayBuffer, or a TypedArray", "load", "source", source)
 			}
 		}
 		if !format.IsString() && !format.IsUndefined() {
-			h.f.at(fn, 285, 11)
+			h.f.At(fn, 285, 11)
 			return h.returned("a string", "load", "format", format)
 		}
 		out, err = h.result("format", format, "source", source)
@@ -665,7 +665,7 @@ var textFormats = map[string]bool{
 func (h *hooksMod) withHooks(c js.FunctionCall, fn string, callee, ctxClass, hooks js.Value, validate int, lines [5][2]int, then func(js.Value) error) (js.Value, error) {
 	r := h.m.r
 	var out js.Value
-	err := h.f.method(fn, lines[0][0], lines[0][1], c.This, callee, func() error {
+	err := h.f.Method(fn, lines[0][0], lines[0][1], c.This, callee, func() error {
 		arg0 := c.Argument(0)
 		def := c.Argument(4)
 		if h.debug.On() {
@@ -677,7 +677,7 @@ func (h *hooksMod) withHooks(c js.FunctionCall, fn string, callee, ctxClass, hoo
 				return err
 			}
 		}
-		h.f.at(fn, lines[1][0], lines[1][1])
+		h.f.At(fn, lines[1][0], lines[1][1])
 		context, err := r.New(ctxClass, c.Argument(1), c.Argument(2), c.Argument(3))
 		if err != nil {
 			return err
@@ -687,7 +687,7 @@ func (h *hooksMod) withHooks(c js.FunctionCall, fn string, callee, ctxClass, hoo
 			return err
 		}
 		if n == 0 {
-			h.f.at(fn, lines[2][0], lines[2][1])
+			h.f.At(fn, lines[2][0], lines[2][1])
 			if !def.IsFunction() {
 				name := "defaultResolve"
 				if validate == validateLoad {
@@ -702,12 +702,12 @@ func (h *hooksMod) withHooks(c js.FunctionCall, fn string, callee, ctxClass, hoo
 		if validate == validateLoad {
 			name = "load"
 		}
-		h.f.at(fn, lines[3][0], lines[3][1])
+		h.f.At(fn, lines[3][0], lines[3][1])
 		runner, err := h.buildHooks(hooks, name, validate, def, context)
 		if err != nil {
 			return err
 		}
-		h.f.at(fn, lines[4][0], lines[4][1])
+		h.f.At(fn, lines[4][0], lines[4][1])
 		if out, err = r.Call(runner, js.Value{}, arg0, context); err != nil {
 			return err
 		}
@@ -726,7 +726,7 @@ func (h *hooksMod) loadWithHooks(c js.FunctionCall) (js.Value, error) {
 	const fn = "loadWithHooks"
 	lines := [5][2]int{{340, 3}, {341, 19}, {343, 12}, {346, 18}, {348, 18}}
 	return h.withHooks(c, fn, h.loadFn, h.loadContext, h.loadHooks, validateLoad, lines, func(result js.Value) error {
-		h.f.at(fn, 349, 11)
+		h.f.At(fn, 349, 11)
 		source, err := goutil.Destructure(r, result, "source", "result")
 		if err != nil {
 			return err
@@ -742,7 +742,7 @@ func (h *hooksMod) loadWithHooks(c js.FunctionCall) (js.Value, error) {
 			return nil
 		}
 		if !h.decoder.IsObject() {
-			h.f.at(fn, 363, 24)
+			h.f.At(fn, 363, 24)
 			encoding, err := builtin.Require(r, "internal/encoding")
 			if err != nil {
 				return err
@@ -751,14 +751,14 @@ func (h *hooksMod) loadWithHooks(c js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return err
 			}
-			h.f.at(fn, 363, 19)
+			h.f.At(fn, 363, 19)
 			d, err := r.New(ctor)
 			if err != nil {
 				return err
 			}
 			h.decoder = d.Keep()
 		}
-		h.f.at(fn, 364, 23)
+		h.f.At(fn, 364, 23)
 		decode, err := h.decoder.Get("decode")
 		if err != nil {
 			return err

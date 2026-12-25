@@ -145,15 +145,6 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 	if h.idsStack, err = newView(r, "Float64Array", 16*2); err != nil {
 		return js.Value{}, err
 	}
-	for _, kv := range []struct {
-		k string
-		v js.Value
-	}{{"async_hook_fields", h.fields.Array()}, {"async_id_fields", h.idFields.Array()},
-		{"async_ids_stack", h.idsStack.Array()}} {
-		if err := o.Set(kv.k, kv.v); err != nil {
-			return js.Value{}, err
-		}
-	}
 	consts, err := r.NewObject()
 	if err != nil {
 		return js.Value{}, err
@@ -170,9 +161,6 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	if err := o.Set("constants", consts); err != nil {
-		return js.Value{}, err
-	}
 	providers, err := r.NewObject()
 	if err != nil {
 		return js.Value{}, err
@@ -181,9 +169,6 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 		if err := providers.Set(p, i); err != nil {
 			return js.Value{}, err
 		}
-	}
-	if err := o.Set("Providers", providers); err != nil {
-		return js.Value{}, err
 	}
 	// The registry behind registerDestroyHook: a resource collected before it was destroyed (its
 	// propBag's destroyed not set) queues its destroy hook.
@@ -229,6 +214,9 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	h.fields.SetUint32(kCheck, 1)
+	if builtin.OptionBool(r, "--no-force-async-hooks-checks") {
+		h.fields.SetUint32(kCheck, h.fields.Uint32(kCheck)-1) // the Environment's no_force_checks
+	}
 	h.idFields.SetFloat64(kDefaultTriggerAsyncId, -1)
 	h.idFields.SetFloat64(kAsyncIdCounter, 1)
 	h.ticks = loop.tickCtx // the ticks queued before now get their contexts at the next flush
@@ -279,9 +267,6 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 			}
 			return js.Value{}, loop.EmitDestroy(id)
 		}},
-		{"registerDestroyHook", func(call js.FunctionCall) (js.Value, error) {
-			return js.Value{}, loop.registerDestroyHook(h, call.Argument(0), call.Argument(1), call.Argument(2), len(call.Arguments) > 2)
-		}},
 		{"setPromiseHooks", func(call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, h.setPromiseHooks(r, [numPromiseHooks]js.Value{call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3)})
 		}},
@@ -292,9 +277,21 @@ func asyncWrapBinding(r *js.Runtime) (js.Value, error) {
 			}
 			return r.ToValue(out)
 		}},
+		{"registerDestroyHook", func(call js.FunctionCall) (js.Value, error) {
+			return js.Value{}, loop.registerDestroyHook(h, call.Argument(0), call.Argument(1), call.Argument(2), len(call.Arguments) > 2)
+		}},
 	}
 	for _, f := range fns {
 		if err := goutil.SetFunc(r, o, f.name, f.f); err != nil {
+			return js.Value{}, err
+		}
+	}
+	for _, kv := range []struct {
+		k string
+		v js.Value
+	}{{"async_hook_fields", h.fields.Array()}, {"async_id_fields", h.idFields.Array()},
+		{"async_ids_stack", h.idsStack.Array()}, {"constants", consts}, {"Providers", providers}} {
+		if err := o.Set(kv.k, kv.v); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -328,8 +325,14 @@ func (loop *EventLoop) pushAsyncContext(id, trigger float64, resource js.Value) 
 	if err != nil {
 		return err
 	}
-	if h.fields.Uint32(kCheck) > 0 && (!(id >= -1) || !(trigger >= -1)) {
-		return loop.Abort(134, fmt.Sprintf("Assertion failed: async_id >= -1 (async id %v, trigger %v)", id, trigger))
+	if h.fields.Uint32(kCheck) > 0 {
+		const fn = "void node::AsyncHooks::push_async_context(double, double, v8::Local<v8::Object>)"
+		switch {
+		case !(id >= -1):
+			return loop.CheckFailed(fn, "../src/env.cc:130", "(async_id) >= (-1)")
+		case !(trigger >= -1):
+			return loop.CheckFailed(fn, "../src/env.cc:131", "(trigger_async_id) >= (-1)")
+		}
 	}
 	return h.push(loop.vm, id, trigger, resource)
 }
@@ -412,14 +415,23 @@ func (loop *EventLoop) popAsyncContext(id float64) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	more, ok := h.pop(id)
+	if !ok {
+		return false, loop.failCorruptedAsyncStack(h.executionID(), id)
+	}
+	return more, nil
+}
+
+// pop is pop_async_context but for its crash: false, the stack as it was, when another context
+// than id's is on top while the checks are on.
+func (h *asyncHooks) pop(id float64) (more, ok bool) {
 	h.flushTicks()
 	f, ids, stack := h.views()
 	if f == nil || f[kStackLength] == 0 {
-		return false, nil
+		return false, true
 	}
 	if f[kCheck] > 0 && ids[kExecutionAsyncId] != id {
-		return false, loop.Abort(1, fmt.Sprintf("Error: async hook stack has become corrupted (actual: %.f, expected: %.f)",
-			ids[kExecutionAsyncId], id))
+		return false, false
 	}
 	offset := int(f[kStackLength]) - 1
 	if 2*offset+1 < len(stack) {
@@ -432,7 +444,7 @@ func (loop *EventLoop) popAsyncContext(id float64) (bool, error) {
 		clear(h.native[offset:])
 		h.native = h.native[:offset]
 	}
-	return offset > 0, nil
+	return offset > 0, true
 }
 
 // views are the fields, the id fields and the id stack as their elements, valid until the next
@@ -737,7 +749,7 @@ func (loop *EventLoop) callbackScope(w *AsyncWrap, skipTicks, caught bool, recv,
 	if useTrampoline {
 		ret, err = loop.callbackTrampoline(h, recv, w.ID, fn, body, args)
 	} else if body != nil {
-		ret, err = body(js.FunctionCall{This: recv, Arguments: args})
+		ret, err = loop.vm.CallFunc(body, recv, args...)
 	} else {
 		ret, err = fn.Call(recv, args...)
 	}

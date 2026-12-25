@@ -1235,7 +1235,7 @@ func (s *streams) wrote(c js.FunctionCall, at writeAllAt) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if code.IsString() && code.String() == "EAGAIN" {
+		if code.EqualsString("EAGAIN") {
 			er, bytesWritten = js.Value{}, a.val(0)
 		}
 	}

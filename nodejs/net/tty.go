@@ -1,6 +1,7 @@
 package net
 
 import (
+	"runtime"
 	"syscall"
 
 	"github.com/samyfodil/warp/js"
@@ -26,7 +27,7 @@ func ttyBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	ctor, err := r.NewConstructor("TTY", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor("TTY", func(call js.FunctionCall) (js.Value, error) {
 		fdn, err := call.Argument(0).ToInteger()
 		if err != nil {
 			return js.Value{}, err
@@ -36,7 +37,7 @@ func ttyBinding(r *js.Runtime) (js.Value, error) {
 		if err == nil {
 			switch builtin.HandleType(r, fd) {
 			case "FILE", "UNKNOWN":
-				err = syscall.EINVAL // uv_tty_init takes no file
+				err = ttyInitNotTerminal()
 			}
 		}
 		if err != nil {
@@ -61,6 +62,9 @@ func ttyBinding(r *js.Runtime) (js.Value, error) {
 	}
 	proto, err := ctor.Get("prototype")
 	if err != nil {
+		return js.Value{}, err
+	}
+	if err := goutil.DropConstructor(proto); err != nil {
 		return js.Value{}, err
 	}
 	if err := proto.SetPrototype(streamProto); err != nil {
@@ -111,7 +115,7 @@ func ttyBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	if err := o.Set("TTY", ctor); err != nil {
+	if err := goutil.ConstructorLast(proto, ctor); err != nil {
 		return js.Value{}, err
 	}
 	err = goutil.SetFunc(r, o, "isTTY", func(call js.FunctionCall) (js.Value, error) {
@@ -121,7 +125,10 @@ func ttyBinding(r *js.Runtime) (js.Value, error) {
 		}
 		return r.ToValue(builtin.IsTerminal(r, int(fd)))
 	})
-	return o, err
+	if err != nil {
+		return js.Value{}, err
+	}
+	return o, o.Set("TTY", ctor)
 }
 
 // collectUVExceptionInfo is node's Environment::CollectUVExceptionInfo: ctx, when an object, gets
@@ -140,4 +147,13 @@ func collectUVExceptionInfo(r *js.Runtime, ctx js.Value, err error, sys string) 
 		}
 	}
 	return nil
+}
+
+// ttyInitNotTerminal is what uv_tty_init returns for a descriptor that is no terminal: EINVAL, or on
+// Windows, where the handle's console mode cannot be read, EBADF.
+func ttyInitNotTerminal() error {
+	if runtime.GOOS == "windows" {
+		return syscall.EBADF
+	}
+	return syscall.EINVAL
 }

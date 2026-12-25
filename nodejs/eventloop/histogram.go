@@ -4,6 +4,7 @@ import (
 	"math"
 	"math/big"
 	"slices"
+	"strconv"
 	"sync"
 
 	"github.com/samyfodil/warp/js"
@@ -182,10 +183,11 @@ func newHistogramHandle(r *js.Runtime, h *histogram) (js.Value, error) {
 	return obj, c.init(obj)
 }
 
-// assertionFailed is a failed CHECK in node's C++, which aborts the process.
-func assertionFailed(r *js.Runtime, expr string) error {
+// assertionFailed is a failed CHECK in node's C++ (CheckFailed), which aborts the process; without
+// a loop, an Error r throws.
+func assertionFailed(r *js.Runtime, function, fileLine, expr string) error {
 	if loop := Get(r); loop != nil {
-		return loop.Abort(134, "Assertion failed: "+expr)
+		return loop.CheckFailed(function, fileLine, expr)
 	}
 	return nerrors.Throw(r.NewError("Error", "Assertion failed: "+expr))
 }
@@ -205,15 +207,15 @@ func int64Of(v js.Value) (int64, bool) {
 	return int64(f), true
 }
 
-// histogramClasses puts the Histogram constructor and createELDHistogram on the binding o.
-func histogramClasses(r *js.Runtime, o js.Value) error {
+// histogramClasses is the binding's Histogram constructor and createELDHistogram.
+func histogramClasses(r *js.Runtime) (js.Value, js.Value, error) {
 	prim, err := builtin.Primordials(r)
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	mapSet, err := prim.Get("MapPrototypeSet")
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	mapSet = mapSet.Keep()
 	impl := func(f func(h *histogram, call js.FunctionCall) (js.Value, error)) js.Func {
@@ -237,13 +239,20 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 			return r.ToValue(v)
 		})
 	}
-	percentile := func(call js.FunctionCall) (float64, error) {
+	// percentile is the percentile HistogramImpl's GetPercentile (method, at line) reads, which
+	// Histogram::Percentile checks.
+	percentile := func(call js.FunctionCall, method, line string) (float64, error) {
 		if !call.Argument(0).IsNumber() {
-			return 0, assertionFailed(r, "args[0]->IsNumber()")
+			return 0, assertionFailed(r, "static void node::HistogramImpl::"+method+"(const v8::FunctionCallbackInfo<v8::Value>&)",
+				"../src/histogram.cc:"+line, "args[0]->IsNumber()")
 		}
 		p, _ := call.Argument(0).ToNumber()
-		if !(p > 0) || p > 100 {
-			return 0, assertionFailed(r, "(percentile) > (0) && (percentile) <= (100)")
+		const fn = "int64_t node::Histogram::Percentile(double) const"
+		switch {
+		case !(p > 0):
+			return 0, assertionFailed(r, fn, "../src/histogram-inl.h:56", "(percentile) > (0)")
+		case !(p <= 100):
+			return 0, assertionFailed(r, fn, "../src/histogram-inl.h:57", "(percentile) <= (100)")
 		}
 		return p, nil
 	}
@@ -288,7 +297,7 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 		{"mean", locked(func(h *histogram) any { return h.hdr.Mean() })},
 		{"stddev", locked(func(h *histogram) any { return h.hdr.Stddev() })},
 		{"percentile", impl(func(h *histogram, call js.FunctionCall) (js.Value, error) {
-			p, err := percentile(call)
+			p, err := percentile(call, "GetPercentile", "525")
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -308,7 +317,7 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 		{"minBigInt", locked(func(h *histogram) any { return big.NewInt(h.hdr.Min()) })},
 		{"maxBigInt", locked(func(h *histogram) any { return big.NewInt(h.hdr.Max()) })},
 		{"percentileBigInt", impl(func(h *histogram, call js.FunctionCall) (js.Value, error) {
-			p, err := percentile(call)
+			p, err := percentile(call, "GetPercentileBigInt", "535")
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -346,22 +355,25 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 
 	// HistogramBase: record and recordDelta on each instance, add on the prototype.
 	var base *histogramClass
-	baseCtor, err := r.NewScopedConstructor("Histogram", func(call js.FunctionCall) (js.Value, error) {
+	baseCtor, err := r.NewScopedAPIConstructor("Histogram", func(call js.FunctionCall) (js.Value, error) {
+		const fn = "static void node::HistogramBase::New(const v8::FunctionCallbackInfo<v8::Value>&)"
 		for i, arg := range []string{"args[0]", "args[1]"} {
 			if a := call.Argument(i); !a.IsNumber() && !a.IsBigInt() {
-				return js.Value{}, assertionFailed(r, "!"+arg+"->IsNumber() implies "+arg+"->IsBigInt()")
+				return js.Value{}, assertionFailed(r, fn, "../src/histogram.cc:"+strconv.Itoa(252+i),
+					"!(!"+arg+"->IsNumber()) || ("+arg+"->IsBigInt())")
 			}
 		}
 		fig := call.Argument(2)
 		f, _ := fig.ToNumber()
 		if !fig.IsNumber() || f < 0 || f > 1<<32-1 || f != float64(int64(f)) {
-			return js.Value{}, assertionFailed(r, "args[2]->IsUint32()")
+			return js.Value{}, assertionFailed(r, fn, "../src/histogram.cc:254", "args[2]->IsUint32()")
 		}
 		lowest, _ := int64Of(call.Argument(0))
 		highest, _ := int64Of(call.Argument(1))
 		hdr, ok := hdrhistogram.New(lowest, highest, int32(uint32(f)))
 		if !ok {
-			return js.Value{}, assertionFailed(r, "(0) == (hdr_init(options.lowest, options.highest, options.figures, &histogram))")
+			return js.Value{}, assertionFailed(r, "node::Histogram::Histogram(const Options&)", "../src/histogram.cc:31",
+				"(0) == (hdr_init(options.lowest, options.highest, options.figures, &histogram))")
 		}
 		if err := r.SetHostData(call.This, &histogramHandle{h: &histogram{hdr: hdr}}); err != nil {
 			return js.Value{}, err
@@ -369,13 +381,14 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 		return js.Value{}, base.init(call.This)
 	})
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	baseOwn := append([]namedFunc{
 		{"record", impl(func(h *histogram, call js.FunctionCall) (js.Value, error) {
 			a := call.Argument(0)
 			if !a.IsNumber() && !a.IsBigInt() {
-				return js.Value{}, assertionFailed(r, "!args[0]->IsNumber() implies args[0]->IsBigInt()")
+				return js.Value{}, assertionFailed(r, "static void node::HistogramBase::Record(const v8::FunctionCallbackInfo<v8::Value>&)",
+					"../src/histogram.cc:182", "!(!args[0]->IsNumber()) || (args[0]->IsBigInt())")
 			}
 			v, lossless := int64Of(a)
 			if !lossless || v < 1 {
@@ -397,7 +410,8 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 			d, _ := r.HostData(call.Argument(0))
 			other, ok := d.(*histogramHandle)
 			if !ok {
-				return js.Value{}, assertionFailed(r, "GetConstructorTemplate(env->isolate_data())->HasInstance(args[0])")
+				return js.Value{}, assertionFailed(r, "static void node::HistogramBase::Add(const v8::FunctionCallbackInfo<v8::Value>&)",
+					"../src/histogram.cc:213", "GetConstructorTemplate(env->isolate_data())->HasInstance(args[0])")
 			}
 			h.mu.Lock()
 			o := other.h
@@ -410,12 +424,9 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 		})},
 	}, implProto...)
 	if base, err = newClass(baseCtor, baseOwn, baseProto); err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	r.SetData(histogramKey{}, base)
-	if err := o.Set("Histogram", baseCtor); err != nil {
-		return err
-	}
 
 	// IntervalHistogram: a HandleWrap (close, hasRef, ref, unref), itself an AsyncWrap.
 	interval := func(f func(ih *intervalHistogram, call js.FunctionCall) (js.Value, error)) js.Func {
@@ -431,13 +442,13 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 	illegal := func(js.FunctionCall) (js.Value, error) {
 		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
 	}
-	asyncCtor, err := r.NewScopedConstructor("AsyncWrap", illegal)
+	asyncCtor, err := r.NewScopedAPIConstructor("AsyncWrap", illegal)
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	asyncProto, err := asyncCtor.Get("prototype")
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	for _, m := range []namedFunc{
 		{"getAsyncId", interval(func(ih *intervalHistogram, _ js.FunctionCall) (js.Value, error) { return r.ToValue(ih.wrap.ID) })},
@@ -453,19 +464,19 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 		})},
 	} {
 		if err := goutil.SetScopedFunc(r, asyncProto, m.name, m.fn); err != nil {
-			return err
+			return js.Value{}, js.Value{}, err
 		}
 	}
-	handleCtor, err := r.NewScopedConstructor("HandleWrap", illegal)
+	handleCtor, err := r.NewScopedAPIConstructor("HandleWrap", illegal)
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	handleProto, err := handleCtor.Get("prototype")
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	if err := handleProto.SetPrototype(asyncProto); err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	for _, m := range []namedFunc{
 		{"close", interval(func(ih *intervalHistogram, call js.FunctionCall) (js.Value, error) {
@@ -487,19 +498,19 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 		})},
 	} {
 		if err := goutil.SetScopedFunc(r, handleProto, m.name, m.fn); err != nil {
-			return err
+			return js.Value{}, js.Value{}, err
 		}
 	}
-	intervalCtor, err := r.NewScopedConstructor("Histogram", illegal)
+	intervalCtor, err := r.NewScopedAPIConstructor("Histogram", illegal)
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	intervalProto, err := intervalCtor.Get("prototype")
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	if err := intervalProto.SetPrototype(handleProto); err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	intervalOwn := append(slices.Clip(implOwn),
 		namedFunc{"start", interval(func(ih *intervalHistogram, call js.FunctionCall) (js.Value, error) {
@@ -514,19 +525,20 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 	)
 	ic, err := newClass(intervalCtor, intervalOwn, implProto)
 	if err != nil {
-		return err
+		return js.Value{}, js.Value{}, err
 	}
 	r.SetData(intervalHistogramKey{}, ic)
 
 	// createELDHistogram(interval): the delay monitor's handle, 1000 its lowest value (ns).
-	return goutil.SetFunc(r, o, "createELDHistogram", func(call js.FunctionCall) (js.Value, error) {
+	eld, err := r.NewMethod("createELDHistogram", 0, func(call js.FunctionCall) (js.Value, error) {
 		loop := Get(r)
 		if loop == nil {
 			return js.Value{}, nerrors.Throw(r.NewError("Error", "createELDHistogram needs an event loop"))
 		}
 		ms, _ := int64Of(call.Argument(0))
 		if ms <= 0 {
-			return js.Value{}, assertionFailed(r, "(interval) > (0)")
+			return js.Value{}, assertionFailed(r, "void node::performance::CreateELDHistogram(const v8::FunctionCallbackInfo<v8::Value>&)",
+				"../src/node_perf.cc:284", "(interval) > (0)")
 		}
 		hdr, _ := hdrhistogram.New(1000, math.MaxInt64, 3)
 		ih := &intervalHistogram{h: &histogram{hdr: hdr}, loop: loop, interval: float64(int32(ms))}
@@ -543,11 +555,12 @@ func histogramClasses(r *js.Runtime, o js.Value) error {
 			return js.Value{}, err
 		}
 		ih.wrap.MakeWeak()
-		ih.untrack = loop.TrackHandleWrap(ih.wrap, ih.hasRef)
+		ih.untrack = loop.TrackHandleWrap(ih.wrap, ih, ih.hasRef)
 		err = loop.OnCollect(obj, func() error {
 			ih.close(js.Value{})
 			return nil
 		})
 		return obj, err
 	})
+	return baseCtor, eld, err
 }

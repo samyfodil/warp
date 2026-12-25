@@ -570,7 +570,7 @@ func (m *agentMod) callOwn(s asite, this js.Value, h goutil.HostFn, o js.Value, 
 			return err
 		}
 		if f.StrictEquals(h.V) {
-			ret, err = h.Fn(js.FunctionCall{This: o, Arguments: args})
+			ret, err = m.r.CallFunc(h.Fn, o, args...)
 			return err
 		}
 		ret, err = callMethod(m.r, f, o, agentCallees[s], args...)
@@ -724,9 +724,11 @@ func (m *agentMod) init(this, options js.Value, isNew bool) error {
 	var u js.Value
 	values := [...]js.Value{u, u, u, u, u, r.Number(80), m.str.httpProtocol, opts, requests, sockets, free,
 		keepAliveMsecs, keepAlive, maxSockets, maxFree, scheduling, maxTotal, r.Number(0)}
-	ok, err := m.template.Configure(this, values[:]...)
-	if err != nil {
-		return err
+	var ok bool
+	if events.OwnInit(r) {
+		if ok, err = m.template.Configure(this, values[:]...); err != nil {
+			return err
+		}
 	}
 	if ok {
 		_, err = m.eeInit(js.FunctionCall{This: this})
@@ -1089,7 +1091,7 @@ func (m *agentMod) takeFree(this, freeSockets, name js.Value) (js.Value, error) 
 		return js.Value{}, err
 	}
 	var socket js.Value
-	if scheduling.IsString() && scheduling.String() == "fifo" {
+	if scheduling.EqualsString("fifo") {
 		socket, err = freeSockets.Shift()
 	} else {
 		socket, err = m.pop(freeSockets)
@@ -1145,7 +1147,7 @@ func (m *agentMod) normalizeServerName(options, req js.Value) error {
 	if err != nil {
 		return err
 	}
-	if sn.ToBoolean() || (sn.IsString() && sn.String() == "") {
+	if sn.ToBoolean() || (sn.EqualsString("")) {
 		return nil
 	}
 	var name js.Value
@@ -1878,7 +1880,7 @@ func (m *agentMod) freeSocketErrorListenerJS(c js.FunctionCall) (js.Value, error
 
 func (m *agentMod) maybeEnableKeylogJS(c js.FunctionCall) (js.Value, error) {
 	r, k, this := m.r, &m.k, c.This
-	if ev := c.Argument(0); !ev.IsString() || ev.String() != "keylog" {
+	if ev := c.Argument(0); !ev.EqualsString("keylog") {
 		return js.Value{}, nil
 	}
 	if _, err := m.call(asKeylogRemove, this, this, k.removeListener, m.str.newListener, m.maybeKeylog); err != nil {

@@ -7,6 +7,7 @@ import (
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/streambase"
 )
 
 // compressionError is node's CompressionError: the message, its code, and the library's number.
@@ -57,7 +58,7 @@ type streamCls struct {
 func streamClass(r *js.Runtime, name string, newCtx func(call js.FunctionCall) (context, error),
 	initFn func(s *stream, call js.FunctionCall) (js.Value, error), params js.Func) (js.Value, error) {
 	cls := &streamCls{}
-	ctor, err := r.NewScopedConstructor(name, func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewScopedAPIConstructor(name, func(call js.FunctionCall) (js.Value, error) {
 		ctx, err := newCtx(call)
 		if err != nil {
 			return js.Value{}, err
@@ -82,6 +83,13 @@ func streamClass(r *js.Runtime, name string, newCtx func(call js.FunctionCall) (
 		return js.Value{}, err
 	}
 	if err := goutil.DropConstructor(proto); err != nil {
+		return js.Value{}, err
+	}
+	asyncProto, err := streambase.AsyncWrapPrototype(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := proto.SetPrototype(asyncProto); err != nil {
 		return js.Value{}, err
 	}
 	method := func(f func(s *stream, call js.FunctionCall) (js.Value, error)) js.Func {
@@ -112,7 +120,6 @@ func streamClass(r *js.Runtime, name string, newCtx func(call js.FunctionCall) (
 			}
 			return js.Value{}, nil
 		})},
-		{"getAsyncId", method(func(s *stream, call js.FunctionCall) (js.Value, error) { return r.ToValue(s.wrap.ID) })},
 	} {
 		if err := goutil.SetScopedFunc(r, proto, m.name, m.f); err != nil {
 			return js.Value{}, err
@@ -128,6 +135,9 @@ func streamClass(r *js.Runtime, name string, newCtx func(call js.FunctionCall) (
 	}
 	return ctor, nil
 }
+
+// AsyncWrap is what AsyncWrap.prototype's methods act on.
+func (s *stream) AsyncWrap() *eventloop.AsyncWrap { return s.wrap }
 
 var (
 	writeResultKey = js.NewPrivate("zlib write result")
@@ -202,6 +212,7 @@ func (s *stream) write(call js.FunctionCall, async bool) (js.Value, error) {
 	if !async {
 		s.ctx.setBuffers(in, ob[outOff:outOff+outLen])
 		s.ctx.setFlush(int(flush))
+		s.loop.PrintSyncTrace()
 		s.ctx.work()
 		ok, err := s.checkError()
 		if err != nil {

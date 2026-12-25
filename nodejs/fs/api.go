@@ -75,8 +75,20 @@ func (a *api) vals(args []any) []js.Value {
 
 // runFailing runs binding op name in place, as one that does the work of several of node's calls: a
 // failure is thrown from within the frames frames runs its throw in, those of the call that failed.
+//
+// With --trace-sync-io, each of node's calls it makes is traced from within the frames frames runs
+// a failure of that call in, given the call's syncCall.
 func (a *api) runFailing(name string, frames func(fail error, throw func() error) error, args ...any) (any, error) {
-	res, fail, err := a.b.runRaw(name, a.vals(args))
+	var trace func(error)
+	if loop := a.b.syncTracing(); loop != nil {
+		trace = func(call error) {
+			frames(call, func() error {
+				loop.PrintSyncTrace()
+				return nil
+			})
+		}
+	}
+	res, fail, err := a.b.runRaw(name, a.vals(args), trace)
 	if err != nil {
 		return nil, err
 	}
@@ -271,6 +283,12 @@ func (a *api) readFileSyncFailed(fail error, throw func() error) error {
 	case failedIn(fail, "fstat"):
 		a.at(sReadFileSyncStat)
 		return a.in(sTryStatSync, js.Value{}, throw)
+	case failedIn(fail, "close"):
+		a.at(sReadFileSyncClose)
+		return a.in(sCloseSync, a.exports, throw)
+	case failedIn(fail, "closeBuffer"):
+		a.at(sReadFileSyncBuffer)
+		return a.in(sTryCreateBufferClose, js.Value{}, func() error { return a.in(sCloseSync, a.exports, throw) })
 	case stderrors.As(fail, &ce):
 		a.at(sReadFileSyncBuffer)
 		return a.in(sTryCreateBuffer, js.Value{}, throw)
@@ -278,6 +296,9 @@ func (a *api) readFileSyncFailed(fail error, throw func() error) error {
 		a.at(sReadFileSyncReadSized)
 	default:
 		a.at(sReadFileSyncReadChunks)
+	}
+	if failedIn(fail, "closeRead") || failedIn(sized.error, "closeRead") {
+		return a.in(sTryReadSyncClose, js.Value{}, func() error { return a.in(sCloseSync, a.exports, throw) })
 	}
 	return a.in(sTryReadSync, js.Value{}, func() error { return a.in(sReadSync, a.exports, throw) })
 }
@@ -662,8 +683,14 @@ func (a *api) writeFileSyncFailed(fail error, throw func() error) error {
 	case failedIn(fail, "fsync"):
 		a.at(sWriteFileSyncFsync)
 		return a.in(sFsyncSync, a.exports, throw)
+	case failedIn(fail, "close"):
+		a.at(sWriteFileSyncClose)
+		return a.in(sCloseSync, a.exports, throw)
 	}
 	a.at(sWriteFileSyncWrite)
+	if isSyncCall(fail) {
+		return a.in(sWriteSyncBuffer, a.exports, throw)
+	}
 	return a.in(sWriteSync, a.exports, throw)
 }
 
@@ -1416,22 +1443,29 @@ func (a *api) mkdir(c js.FunctionCall) (js.Value, error) {
 	return js.Value{}, err
 }
 
+// rmOptions are rm's options, and a recursive rmdir's: how many times a removal that failed with one
+// of the errors node retries is tried again, and the delay that grows by retryDelay (ms) before each.
+type rmOptions struct {
+	recursive, force       bool
+	maxRetries, retryDelay int
+}
+
 // rmdirOptions is validateRmdirOptions(options, defaults) (rm adds force).
-func (a *api) rmdirOptions(options js.Value, rm bool) (recursive, force bool, err error) {
+func (a *api) rmdirOptions(options js.Value, rm bool) (rmOptions, error) {
 	defaults := a.options("retryDelay", 100, "maxRetries", 0, "recursive", false)
 	if rm {
 		defaults = a.options("recursive", false, "force", false, "retryDelay", 100, "maxRetries", 0)
 	}
 	o, err := defaults()
 	if err != nil {
-		return false, false, err
+		return rmOptions{}, err
 	}
 	if !options.IsUndefined() {
 		if err := errors.ValidateObject(a.r, options, "options", 0); err != nil {
-			return false, false, err
+			return rmOptions{}, err
 		}
 		if o, err = a.spread(o, options); err != nil {
-			return false, false, err
+			return rmOptions{}, err
 		}
 	}
 	get := func(k string) js.Value {
@@ -1444,28 +1478,34 @@ func (a *api) rmdirOptions(options js.Value, rm bool) (recursive, force bool, er
 	}
 	rec := get("recursive")
 	if err != nil {
-		return false, false, err
+		return rmOptions{}, err
 	}
 	if err := errors.ValidateBoolean(a.r, rec, "options.recursive"); err != nil {
-		return false, false, err
+		return rmOptions{}, err
 	}
-	if err := errors.ValidateInt32(a.r, get("retryDelay"), "options.retryDelay", 0, math.MaxInt32); err != nil {
-		return false, false, err
+	delay := get("retryDelay")
+	if err := errors.ValidateInt32(a.r, delay, "options.retryDelay", 0, math.MaxInt32); err != nil {
+		return rmOptions{}, err
 	}
-	if err := errors.ValidateUint32(a.r, get("maxRetries"), "options.maxRetries", false); err != nil {
-		return false, false, err
+	retries := get("maxRetries")
+	if err := errors.ValidateUint32(a.r, retries, "options.maxRetries", false); err != nil {
+		return rmOptions{}, err
 	}
+	d, _ := delay.ToNumber()
+	n, _ := retries.ToNumber()
+	ro := rmOptions{recursive: rec.ToBoolean(), maxRetries: int(n), retryDelay: int(d)}
 	if !rm {
-		return rec.ToBoolean(), false, err
+		return ro, err
 	}
 	f := get("force")
 	if err != nil {
-		return false, false, err
+		return rmOptions{}, err
 	}
 	if err := errors.ValidateBoolean(a.r, f, "options.force"); err != nil {
-		return false, false, err
+		return rmOptions{}, err
 	}
-	return rec.ToBoolean(), f.ToBoolean(), nil
+	ro.force = f.ToBoolean()
+	return ro, nil
 }
 
 // rmSync is node's: validateRmOptionsSync checks the options and, unless forced to remove a tree,
@@ -1473,11 +1513,11 @@ func (a *api) rmdirOptions(options js.Value, rm bool) (recursive, force bool, er
 // fails in the frame of the one that failed.
 func (a *api) rmSync(c js.FunctionCall) (js.Value, error) {
 	a.at(sRmSyncOptions)
-	rec, force, err := a.rmdirOptions(c.Argument(1), true)
+	o, err := a.rmdirOptions(c.Argument(1), true)
 	if err != nil {
 		return js.Value{}, err
 	}
-	if !force || !rec {
+	if !o.force || !o.recursive {
 		a.at(sRmSyncOptions)
 	} else {
 		a.at(sRmSyncPath)
@@ -1487,12 +1527,23 @@ func (a *api) rmSync(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	_, err = a.runFailing("rm", func(fail error, throw func() error) error {
-		if !rmChecked(fail) {
+		switch {
+		case isSyncCall(fail):
+			return a.rmOptionsLstat(throw)
+		case !rmChecked(fail):
 			a.at(sRmSync)
 		}
 		return throw()
-	}, p, rec, force)
+	}, p, o.recursive, o.force, o.maxRetries, o.retryDelay)
 	return js.Value{}, err
+}
+
+// rmOptionsLstat runs fn in the frames of validateRmOptionsSync's lstatSync, which a failure's stack
+// leaves out.
+func (a *api) rmOptionsLstat(fn func() error) error {
+	return a.in(sRmOptionsSyncHidden, js.Value{}, func() error {
+		return a.in(sRmOptionsSyncLstat, js.Value{}, func() error { return a.in(sLstatSync, a.exports, fn) })
+	})
 }
 
 // rmChecked is whether fail is a failure of validateRmOptionsSync's check of the path rm or rmdir
@@ -1514,7 +1565,7 @@ func (a *api) rm(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	a.at(sRmOptions)
-	rec, force, err := a.rmdirOptions(options, true)
+	o, err := a.rmdirOptions(options, true)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1538,38 +1589,36 @@ func (a *api) rm(c js.FunctionCall) (js.Value, error) {
 			}
 		}
 		return a.complete(removed(res, werr), f, e)
-	}, p, rec, force)
+	}, p, o.recursive, o.force, o.maxRetries, o.retryDelay)
 	return js.Value{}, err
 }
 
-// What the rm op removed.
-const (
-	rmGone = iota + 1 // nothing, the path missing and forced
-	rmFile
-	rmEmptyDir
-	rmTree
-)
-
-// removed are the frames fs.rm's callback runs under: validateRmOptions's when its lstat failed or
-// found a directory to remove without recursive, else rimraf's CB, from where rimraf removed what it
-// did.
+// removed are the frames fs.rm's callback runs under: rimraf's from where it ended, else
+// validateRmOptions's when its lstat failed or found a directory to remove without recursive.
 func removed(res any, werr error) cbFrames {
+	if end, ok := res.(rimrafEnd); ok {
+		return end.frames()
+	}
 	var se *systemError
-	switch {
-	case failedIn(werr, "lstat"):
-		return cbFrames{sStatsOncompleteErr, []fsite{sRmOptionsFailed, sRmChecked}}
-	case stderrors.As(werr, &se):
+	if stderrors.As(werr, &se) {
 		return cbFrames{sStatsOncomplete, []fsite{sRmOptionsIsDir, sRmChecked}}
 	}
-	switch res {
-	case rmGone:
-		return cbFrames{sStatsOncompleteErr, []fsite{sRimrafGone, sRimrafCB}}
-	case rmFile:
-		return cbFrames{sOncomplete, []fsite{sRimrafUnlinked, sRimrafCB}}
-	case rmEmptyDir:
-		return cbFrames{sOncomplete, []fsite{sRimrafRemovedDir, sRimrafCB}}
+	return cbFrames{sStatsOncompleteErr, []fsite{sRmOptionsFailed, sRmChecked}}
+}
+
+// rmdirRemoved are the frames a recursive fs.rmdir's callback, makeCallback's, runs under:
+// rimraf's from where it ended, validateRmOptions's when its lstat failed, else the rmdir's of
+// what is no directory.
+func rmdirRemoved(res any, werr error) cbFrames {
+	if end, ok := res.(rimrafEnd); ok {
+		f := end.frames()
+		f.calls = append(f.calls, sMadeCallback)
+		return f
 	}
-	return cbFrames{sOncomplete, []fsite{sRimrafCB}}
+	if failedIn(werr, "lstat") {
+		return cbFrames{sStatsOncompleteErr, []fsite{sRmOptionsFailed, sRmdirChecked, sMadeCallback}}
+	}
+	return madeCallback
 }
 
 // The binding's rmdir modes.
@@ -1591,13 +1640,12 @@ var (
 
 // rmdirMode validates rmdir's options: rmdirPlain, or recursive (lstat- or stat-checked). A
 // truthy options?.recursive warns DEP0147, before the validation (warnFirst, the callback and sync
-// forms) or after it (fs.promises).
-func (a *api) rmdirMode(options js.Value, recursive int, warnFirst bool, at *rmdirSites) (int, error) {
+// forms) or after it (fs.promises). o is a recursive removal's options.
+func (a *api) rmdirMode(options js.Value, recursive int, warnFirst bool, at *rmdirSites) (mode int, o rmOptions, err error) {
 	var rec js.Value
 	if options.IsObject() {
-		var err error
 		if rec, err = options.Get("recursive"); err != nil {
-			return 0, err
+			return 0, o, err
 		}
 	}
 	if warnFirst && rec.ToBoolean() {
@@ -1605,7 +1653,7 @@ func (a *api) rmdirMode(options js.Value, recursive int, warnFirst bool, at *rmd
 			a.at(at.warn)
 		}
 		if err := a.rmdirRecursiveWarning(); err != nil {
-			return 0, err
+			return 0, o, err
 		}
 	}
 	if at != nil {
@@ -1615,19 +1663,19 @@ func (a *api) rmdirMode(options js.Value, recursive int, warnFirst bool, at *rmd
 			a.at(at.options)
 		}
 	}
-	r, _, err := a.rmdirOptions(options, false)
-	if err != nil || !r {
-		return rmdirPlain, err
+	o, err = a.rmdirOptions(options, false)
+	if err != nil || !o.recursive {
+		return rmdirPlain, o, err
 	}
 	if !warnFirst {
 		if at != nil {
 			a.at(at.warn)
 		}
 		if err := a.rmdirRecursiveWarning(); err != nil {
-			return 0, err
+			return 0, o, err
 		}
 	}
-	return recursive, nil
+	return recursive, o, nil
 }
 
 // rmdirRecursiveWarning is emitRecursiveRmdirWarning: DEP0147 once, never under
@@ -1688,23 +1736,29 @@ func (a *api) rmdirSync(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	mode, err := a.rmdirMode(c.Argument(1), rmdirLstat, true, &rmdirSyncAt)
+	mode, o, err := a.rmdirMode(c.Argument(1), rmdirLstat, true, &rmdirSyncAt)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if mode == rmdirPlain {
 		a.at(sRmdirSync)
-		_, err = a.run("rmdir", nil, p, mode)
+		_, err = a.run("rmdir", nil, p, mode, 0, 0)
 		return js.Value{}, err
 	}
 	_, err = a.runFailing("rmdir", func(fail error, throw func() error) error {
-		if rmChecked(fail) {
+		switch {
+		case isSyncCall(fail) && failedIn(fail, "lstat"):
 			a.at(sRmdirSyncRmOptions)
-		} else {
+			return a.rmOptionsLstat(throw)
+		case rmChecked(fail):
+			a.at(sRmdirSyncRmOptions)
+		case failedIn(fail, "rmdir"): // what is not a directory, binding.rmdir's
+			a.at(sRmdirSync)
+		default:
 			a.at(sRmdirSyncRm)
 		}
 		return throw()
-	}, p, mode)
+	}, p, mode, o.maxRetries, o.retryDelay)
 	return js.Value{}, err
 }
 
@@ -1722,11 +1776,25 @@ func (a *api) rmdir(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	mode, err := a.rmdirMode(options, rmdirLstat, true, &rmdirAt)
+	mode, o, err := a.rmdirMode(options, rmdirLstat, true, &rmdirAt)
 	if err != nil {
 		return js.Value{}, err
 	}
-	_, err = a.run("rmdir", a.plain(cb.Keep()), p, mode)
+	cb = cb.Keep()
+	done := a.plain(cb)
+	if mode != rmdirPlain {
+		done = func(res any, werr error) error {
+			e := a.null()
+			if werr != nil {
+				var err error
+				if e, err = a.errValue(werr); err != nil {
+					return err
+				}
+			}
+			return a.complete(rmdirRemoved(res, werr), cb, e)
+		}
+	}
+	_, err = a.run("rmdir", done, p, mode, o.maxRetries, o.retryDelay)
 	return js.Value{}, err
 }
 
@@ -2613,8 +2681,18 @@ func (a *api) writeSync(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	a.at(sWriteSync)
-	res, err := a.run("write", nil, fd, b, off, n, pos)
+	// the binding's call, which handleErrorFromBinding throws a failure of after
+	if c.Argument(1).IsArrayBufferView() {
+		a.at(sWriteSyncBuffer)
+	} else {
+		a.at(sWriteSyncString)
+	}
+	res, err := a.runFailing("write", func(fail error, throw func() error) error {
+		if !isSyncCall(fail) {
+			a.at(sWriteSync)
+		}
+		return throw()
+	}, fd, b, off, n, pos)
 	if err != nil {
 		return js.Value{}, err
 	}

@@ -61,6 +61,8 @@ func encBytecodeArtifact(out []byte, v *bytecode.Artifact) []byte {
 	out = encSliceString(out, &v.Strings)
 	out = appendString(out, v.SourceName)
 	out = appendString(out, v.Source)
+	out = appendString(out, v.SourceURL)
+	out = appendString(out, v.SourceMappingURL)
 	out = encBytecodeParseSpec(out, &v.Parse)
 	out = encSliceBytecodeSpliceUnit(out, &v.SpliceUnits)
 	out = appendBool(out, v.MentionsTypedArrays)
@@ -103,6 +105,12 @@ func (r *valueReader) decBytecodeArtifact(v *bytecode.Artifact) error {
 		return err
 	}
 	if err := readString(r, &v.Source); err != nil {
+		return err
+	}
+	if err := readString(r, &v.SourceURL); err != nil {
+		return err
+	}
+	if err := readString(r, &v.SourceMappingURL); err != nil {
 		return err
 	}
 	if err := r.decBytecodeParseSpec(&v.Parse); err != nil {
@@ -188,6 +196,7 @@ func encBytecodeFuncProto(out []byte, v *bytecode.FuncProto) []byte {
 	out = appendBool(out, v.UsesNewTarget)
 	out = appendBool(out, v.DerivedCtor)
 	out = appendBool(out, v.IsClassCtor)
+	out = binary.AppendUvarint(out, uint64(v.MemberInit))
 	out = binary.AppendUvarint(out, uint64(v.FieldInit))
 	out = appendBool(out, v.FieldInitsInBody)
 	out = binary.AppendUvarint(out, uint64(v.DerivedThisBoxReg))
@@ -200,6 +209,7 @@ func encBytecodeFuncProto(out []byte, v *bytecode.FuncProto) []byte {
 	out = encSliceBytecodeUpvalSource(out, &v.Upvalues)
 	out = appendBool(out, v.UsesContext)
 	out = appendString(out, v.SourceText)
+	out = binary.AppendUvarint(out, uint64(v.StartPos))
 	out = binary.AppendVarint(out, int64(v.UnitUp))
 	out = encSliceUint8(out, &v.Positions)
 	out = binary.AppendUvarint(out, uint64(v.EnvRole))
@@ -260,6 +270,9 @@ func (r *valueReader) decBytecodeFuncProto(v *bytecode.FuncProto) error {
 	if err := readBool(r, &v.IsClassCtor); err != nil {
 		return err
 	}
+	if err := readUint(r, &v.MemberInit); err != nil {
+		return err
+	}
 	if err := readUint(r, &v.FieldInit); err != nil {
 		return err
 	}
@@ -294,6 +307,9 @@ func (r *valueReader) decBytecodeFuncProto(v *bytecode.FuncProto) error {
 		return err
 	}
 	if err := readString(r, &v.SourceText); err != nil {
+		return err
+	}
+	if err := readUint(r, &v.StartPos); err != nil {
 		return err
 	}
 	if err := readInt(r, &v.UnitUp); err != nil {
@@ -413,7 +429,7 @@ func (r *valueReader) decSliceString(v *[]string) error {
 func encBytecodeParseSpec(out []byte, v *bytecode.ParseSpec) []byte {
 	out = binary.AppendUvarint(out, uint64(v.Kind))
 	out = appendBool(out, v.StrictEval)
-	out = appendBool(out, v.NoUsing)
+	out = binary.AppendUvarint(out, uint64(v.Without))
 	out = appendBool(out, v.Eager)
 	out = encSliceString(out, &v.Params)
 	out = binary.AppendVarint(out, int64(v.Extensions))
@@ -427,7 +443,7 @@ func (r *valueReader) decBytecodeParseSpec(v *bytecode.ParseSpec) error {
 	if err := readBool(r, &v.StrictEval); err != nil {
 		return err
 	}
-	if err := readBool(r, &v.NoUsing); err != nil {
+	if err := readUint(r, &v.Without); err != nil {
 		return err
 	}
 	if err := readBool(r, &v.Eager); err != nil {
@@ -923,6 +939,7 @@ func encBytecodeFuncRare(out []byte, v *bytecode.FuncRare) []byte {
 	out = encSliceBytecodePrivateName(out, &v.PrivateNames)
 	out = encSliceBytecodeInlineRun(out, &v.Inlines)
 	out = encSliceUint8(out, &v.HoleNames)
+	out = encSliceUint8(out, &v.EvalPositions)
 	out = binary.AppendUvarint(out, uint64(v.ThisUpval))
 	out = encSliceUint16(out, &v.CapturedParams)
 	return out
@@ -945,6 +962,9 @@ func (r *valueReader) decBytecodeFuncRare(v *bytecode.FuncRare) error {
 		return err
 	}
 	if err := r.decSliceUint8(&v.HoleNames); err != nil {
+		return err
+	}
+	if err := r.decSliceUint8(&v.EvalPositions); err != nil {
 		return err
 	}
 	if err := readUint(r, &v.ThisUpval); err != nil {
@@ -1486,6 +1506,7 @@ func encBytecodeModuleImport(out []byte, v *bytecode.ModuleImport) []byte {
 	out = appendString(out, v.Import)
 	out = appendString(out, v.Local)
 	out = binary.AppendVarint(out, int64(v.Pos))
+	out = binary.AppendVarint(out, int64(v.End))
 	return out
 }
 
@@ -1500,6 +1521,9 @@ func (r *valueReader) decBytecodeModuleImport(v *bytecode.ModuleImport) error {
 		return err
 	}
 	if err := readInt(r, &v.Pos); err != nil {
+		return err
+	}
+	if err := readInt(r, &v.End); err != nil {
 		return err
 	}
 	return nil
@@ -1526,6 +1550,7 @@ func encBytecodeModuleReexport(out []byte, v *bytecode.ModuleReexport) []byte {
 	out = appendString(out, v.Source)
 	out = appendString(out, v.Import)
 	out = binary.AppendVarint(out, int64(v.Pos))
+	out = binary.AppendVarint(out, int64(v.End))
 	return out
 }
 
@@ -1540,6 +1565,9 @@ func (r *valueReader) decBytecodeModuleReexport(v *bytecode.ModuleReexport) erro
 		return err
 	}
 	if err := readInt(r, &v.Pos); err != nil {
+		return err
+	}
+	if err := readInt(r, &v.End); err != nil {
 		return err
 	}
 	return nil
@@ -1642,6 +1670,8 @@ func encBytecodeInlineRun(out []byte, v *bytecode.InlineRun) []byte {
 	out = appendBool(out, v.Framed)
 	out = binary.AppendUvarint(out, uint64(v.Base))
 	out = binary.AppendUvarint(out, uint64(v.Argc))
+	out = binary.AppendUvarint(out, uint64(v.Proto))
+	out = binary.AppendUvarint(out, uint64(v.StartPos))
 	return out
 }
 
@@ -1671,6 +1701,12 @@ func (r *valueReader) decBytecodeInlineRun(v *bytecode.InlineRun) error {
 		return err
 	}
 	if err := readUint(r, &v.Argc); err != nil {
+		return err
+	}
+	if err := readUint(r, &v.Proto); err != nil {
+		return err
+	}
+	if err := readUint(r, &v.StartPos); err != nil {
 		return err
 	}
 	return nil

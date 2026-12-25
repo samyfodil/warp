@@ -10047,10 +10047,11 @@ absent:
 handoff:
 	HANDOFF
 
-// handPrivSymSet: handSetIndex's write of a private symbol, as privateSymPut writes it, to an object:
-// into the box of its own private element, as handSetPrivate stores into one; with none among its first
-// hkPrivScanMax entries and no more than that, handAddPrivate's append. The element is added whatever
-// the object's extensibility, which handAddPrivate refuses by handing off.
+// handPrivSymSet: handSetIndex's write of a private symbol, as privateSymSet writes it, to an object:
+// into the box of its own writable private data element, as handSetPrivate stores into one; with none
+// among its first hkPrivScanMax entries and no more than that, handAddPrivate's append, whose element
+// is a private symbol's added one too. A read-only or accessor element hands off, and so does an add
+// to a non-extensible object, which handAddPrivate refuses.
 TEXT ·handPrivSymSet(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	CMPQ (DI)(R10*1), $const_hkKindObject
@@ -10064,6 +10065,8 @@ TEXT ·handPrivSymSet(SB), NOSPLIT|NOFRAME, $0-0
 found:
 	CMPQ const_hkPropValue(SI)(R10*1), $const_hkKindBox
 	JNE  handoff
+	TESTL $const_hkPropWritable, 4(SI)(R10*1)
+	JEQ  handoff
 	MOVL (const_hkPropValue+8)(SI)(R10*1), AX
 	MOVQ X0, R8
 	STOREBOX
@@ -14409,7 +14412,12 @@ args:
 	MOVOU 32(DI)(R8*1), X0
 value:
 	CMPQ const_hkBody+8(SI)(R10*1), $0
-	JNE  answer
+	JEQ  unresolved
+	// Called after its promise was resolved: a promise reject callback hears of that in Go.
+	CMPB const_hkRejectCallback(SI), $0
+	JNE  handoff
+	JMP  answer
+unresolved:
 	CMPL const_hkPromState(SI)(R9*1), $0
 	JNE  flip
 	MOVQ X0, AX

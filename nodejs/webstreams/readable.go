@@ -1862,9 +1862,6 @@ func (m *realm) defineReadable() error {
 	}); err != nil {
 		return err
 	}
-	if err := m.defineReaderCommon(m.defaultReader, "ReadableStreamDefaultReader", false); err != nil {
-		return err
-	}
 	if err := m.defaultReader.RawMethod("read", 0, func(c js.RawCall) (js.Raw, error) {
 		this := c.Lend(c.This())
 		reader := m.view(this)
@@ -1886,6 +1883,9 @@ func (m *realm) defineReadable() error {
 	}); err != nil {
 		return err
 	}
+	if err := m.defineReaderCommon(m.defaultReader, "ReadableStreamDefaultReader", false); err != nil {
+		return err
+	}
 
 	// ReadableStreamBYOBReader
 	if m.byobReader, err = m.class("ReadableStreamBYOBReader", 1, func(call js.FunctionCall) (any, error) {
@@ -1896,15 +1896,15 @@ func (m *realm) defineReadable() error {
 	}); err != nil {
 		return err
 	}
-	if err := m.defineReaderCommon(m.byobReader, "ReadableStreamBYOBReader", true); err != nil {
-		return err
-	}
 	if err := m.byobReader.Method("read", 1, func(call js.FunctionCall) (js.Value, error) {
 		if !call.This.HasPrivate(sReaderFlags) || !m.isBYOBReader(call.This) {
 			return m.rejected(m.invalidThis("ReadableStreamBYOBReader"))
 		}
 		return m.settled(m.byobRead(call.This, call.Argument(0), call.Argument(1)))
 	}); err != nil {
+		return err
+	}
+	if err := m.defineReaderCommon(m.byobReader, "ReadableStreamBYOBReader", true); err != nil {
 		return err
 	}
 
@@ -2108,11 +2108,23 @@ func (m *realm) defineReadable() error {
 	})
 }
 
-// defineReaderCommon defines what both readers have: closed, cancel and releaseLock.
+// defineReaderCommon defines what both readers have after read, in node's order: releaseLock,
+// closed and cancel.
 func (m *realm) defineReaderCommon(c *webidl.Class, iface string, byob bool) error {
 	r := m.r
 	check := func(this js.Value) bool {
 		return this.HasPrivate(sReaderFlags) && m.isBYOBReader(this) == byob
+	}
+	if err := c.Method("releaseLock", 0, func(call js.FunctionCall) (js.Value, error) {
+		if !check(call.This) {
+			return js.Value{}, r.Throw(m.invalidThis(iface))
+		}
+		if field(call.This, fStream).IsUndefined() {
+			return js.Value{}, nil
+		}
+		return js.Value{}, m.readerRelease(call.This)
+	}); err != nil {
+		return err
 	}
 	if err := c.Attribute("closed", func(call js.FunctionCall) (js.Value, error) {
 		if !check(call.This) {
@@ -2122,7 +2134,7 @@ func (m *realm) defineReaderCommon(c *webidl.Class, iface string, byob bool) err
 	}, nil); err != nil {
 		return err
 	}
-	if err := c.Method("cancel", 0, func(call js.FunctionCall) (js.Value, error) {
+	return c.Method("cancel", 0, func(call js.FunctionCall) (js.Value, error) {
 		if !check(call.This) {
 			return m.rejected(m.invalidThis(iface))
 		}
@@ -2131,17 +2143,6 @@ func (m *realm) defineReaderCommon(c *webidl.Class, iface string, byob bool) err
 			return m.rejected(m.invalidState("The reader is not attached to a stream"))
 		}
 		return m.settled(m.cancelStream(stream, call.Argument(0)))
-	}); err != nil {
-		return err
-	}
-	return c.Method("releaseLock", 0, func(call js.FunctionCall) (js.Value, error) {
-		if !check(call.This) {
-			return js.Value{}, r.Throw(m.invalidThis(iface))
-		}
-		if field(call.This, fStream).IsUndefined() {
-			return js.Value{}, nil
-		}
-		return js.Value{}, m.readerRelease(call.This)
 	})
 }
 

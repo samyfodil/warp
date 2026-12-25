@@ -65,7 +65,7 @@ func (s *state) installStatics() error {
 		{"compare", 2, s.compare, false},
 		{"isEncoding", 1, func(call js.FunctionCall) (js.Value, error) {
 			e := call.Argument(0)
-			if !e.IsString() || e.String() == "" {
+			if !e.IsString() || e.EqualsString("") {
 				return r.ToValue(false)
 			}
 			_, ok := getEncoding(e.String())
@@ -227,13 +227,13 @@ func (s *state) fromStringFast(str string, e encoding) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	length := unitLen(str)
-	if length >= maxLength {
-		return s.createFromString(str, e, byteLength(str, e))
+	units := unitLen(str)
+	if units >= maxLength {
+		return s.createFromString(str, e, unitsByteLength(str, units, e))
 	}
-	length *= 4
+	length := units * 4
 	if length >= maxLength {
-		length = byteLength(str, e)
+		length = unitsByteLength(str, units, e)
 	}
 	if length >= maxLength {
 		return s.createFromString(str, e, length)
@@ -355,7 +355,7 @@ func (s *state) fromObject(obj js.Value) (b js.Value, ok bool, err error) {
 		if err != nil {
 			return err
 		}
-		if typ.IsString() && typ.String() == "Buffer" {
+		if typ.EqualsString("Buffer") {
 			s.move(sObjectData)
 			data, err := obj.Get("data")
 			if err != nil {
@@ -533,7 +533,7 @@ func (s *state) alloc(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if !fill.IsUndefined() && !(fill.IsNumber() && fill.String() == "0") && size > 0 {
+	if !fill.IsUndefined() && !goutil.IsNumber(fill, 0) && size > 0 {
 		b, err := s.newSized(size)
 		if err != nil {
 			return js.Value{}, err

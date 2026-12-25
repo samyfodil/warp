@@ -338,12 +338,12 @@ func (r *Runtime) loadModule(referrer, specifier string, attrs map[string]string
 		if errors.Is(perr, parser.ErrUnsupported) {
 			return "", nil, perr // an engine gap, not the program's syntax error
 		}
-		return "", nil, fmt.Errorf("%w: %v", jsruntime.ErrModuleSyntax, perr)
+		return "", nil, fmt.Errorf("%w: %w", jsruntime.ErrModuleSyntax, perr)
 	}
 	art, cerr := compiler.CompileModule(prog)
 	if cerr != nil {
 		if errors.Is(cerr, compiler.ErrEarlySyntax) {
-			return "", nil, fmt.Errorf("%w: %v", jsruntime.ErrModuleSyntax, cerr)
+			return "", nil, fmt.Errorf("%w: %w", jsruntime.ErrModuleSyntax, cerr)
 		}
 		return "", nil, cerr
 	}
@@ -498,11 +498,10 @@ func (r *Runtime) hostThrow(err error) error {
 	if errors.As(err, &ex) || errors.As(err, &ee) || errors.As(err, &ge) {
 		return err
 	}
-	kind := "TypeError"
 	if errors.Is(err, jsruntime.ErrModuleSyntax) {
-		kind = "SyntaxError"
+		return r.convertErr(r.vm.CompileError(err))
 	}
-	e, nerr := r.NewError(kind, err.Error())
+	e, nerr := r.NewError("TypeError", err.Error())
 	if nerr != nil {
 		return nerr
 	}

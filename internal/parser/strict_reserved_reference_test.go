@@ -30,40 +30,40 @@ func TestStrictReservedWordAsReference(t *testing.T) {
 		want string
 	}{
 		// ── the cluster: a class body is strict, so a reserved word READ in one is an early error ──
-		{"field-init-yield", `class A { x = yield; }`, `"yield" cannot be used as an identifier`},
-		{"field-init-yield-star", `function* g(){ class A { x = yield* [1]; } }`, `"yield" cannot be used as an identifier`},
-		{"field-init-fn-yield", `function* g(){ class A { x = function(){ return yield; }; } }`, `"yield" cannot be used as an identifier`},
-		{"field-init-static", `class A { x = static; }`, `"static" cannot be used as an identifier`},
-		{"field-init-implements", `class A { x = implements; }`, `"implements" cannot be used as an identifier`},
-		{"field-init-cond-yield", `class A { x = 1 ? yield : 2; }`, `"yield" cannot be used as an identifier`},
-		{"field-init-optchain", `class A { x = ({})?.[static]; }`, `"static" cannot be used as an identifier`},
-		{"field-init-tagged-template", "function t(){ return 1 }\nclass A { x = t`abc${static}`; }", `"static" cannot be used as an identifier`},
-		{"method-body-static", `class A { m() { return static; } }`, `"static" cannot be used as an identifier`},
-		{"ctor-body-private", `class A { constructor(){ this.q = private; } }`, `"private" cannot be used as an identifier`},
-		{"static-block-interface", `class A { static { var y = interface; } }`, `"interface" cannot be used as an identifier`},
-		{"static-block-yield", `class A { static { var z = yield; } }`, `"yield" cannot be used as an identifier`},
-		{"nested-class-in-method", `class A { m(){ class B { y = yield; } return 1 } }`, `"yield" cannot be used as an identifier`},
+		{"field-init-yield", `class A { x = yield; }`, `Unexpected strict mode reserved word`},
+		{"field-init-yield-star", `function* g(){ class A { x = yield* [1]; } }`, `Unexpected strict mode reserved word`},
+		{"field-init-fn-yield", `function* g(){ class A { x = function(){ return yield; }; } }`, `Unexpected strict mode reserved word`},
+		{"field-init-static", `class A { x = static; }`, `Unexpected strict mode reserved word`},
+		{"field-init-implements", `class A { x = implements; }`, `Unexpected strict mode reserved word`},
+		{"field-init-cond-yield", `class A { x = 1 ? yield : 2; }`, `Unexpected strict mode reserved word`},
+		{"field-init-optchain", `class A { x = ({})?.[static]; }`, `Unexpected strict mode reserved word`},
+		{"field-init-tagged-template", "function t(){ return 1 }\nclass A { x = t`abc${static}`; }", `Unexpected strict mode reserved word`},
+		{"method-body-static", `class A { m() { return static; } }`, `Unexpected strict mode reserved word`},
+		{"ctor-body-private", `class A { constructor(){ this.q = private; } }`, `Unexpected strict mode reserved word`},
+		{"static-block-interface", `class A { static { var y = interface; } }`, `Unexpected strict mode reserved word`},
+		{"static-block-yield", `class A { static { var z = yield; } }`, `Unexpected strict mode reserved word`},
+		{"nested-class-in-method", `class A { m(){ class B { y = yield; } return 1 } }`, `Unexpected strict mode reserved word`},
 		// Parts of a class that must be walked as strict.
-		{"computed-element-name", `var static = "k"; class A { [static] = 1; }`, `"static" cannot be used as an identifier`},
-		{"heritage", `var static = 1; class A extends static { }`, `"static" cannot be used as an identifier`},
-		{"method-param-default", `class A { m(a = static){ return a } }`, `"static" cannot be used as an identifier`},
+		{"computed-element-name", `var static = "k"; class A { [static] = 1; }`, `Unexpected strict mode reserved word`},
+		{"heritage", `var static = 1; class A extends static { }`, `Unexpected strict mode reserved word`},
+		{"method-param-default", `class A { m(a = static){ return a } }`, `Unexpected strict mode reserved word`},
 		// The class's own BindingIdentifier is part of the class, so it is strict even in sloppy code —
 		// and unlike a REFERENCE this one does include eval/arguments (13.1.1's BindingIdentifier clause).
-		{"class-decl-name-static", `class static { }`, `"static" cannot be used as a binding`},
-		{"class-expr-name-static", `var C = class static { };`, `"static" cannot be used as a binding`},
-		{"class-decl-name-eval", `class eval { }`, `"eval" cannot be used as a binding`},
-		{"class-decl-name-arguments", `class arguments { }`, `"arguments" cannot be used as a binding`},
+		{"class-decl-name-static", `class static { }`, `Unexpected strict mode reserved word`},
+		{"class-expr-name-static", `var C = class static { };`, `Unexpected strict mode reserved word`},
+		{"class-decl-name-eval", `class eval { }`, `Unexpected eval or arguments in strict mode`},
+		{"class-decl-name-arguments", `class arguments { }`, `Unexpected eval or arguments in strict mode`},
 
 		// ── the same rule outside a class, wherever the scope is strict ──
-		{"use-strict-fn-package", `"use strict";` + "\n" + `function f(){ return package; }`, `"package" cannot be used as an identifier`},
-		{"use-strict-paren-let", `"use strict";` + "\n" + `(let);`, `"let" cannot be used as an identifier`},
-		{"use-strict-typeof-yield", `"use strict";` + "\n" + `typeof yield;`, `"yield" cannot be used as an identifier`},
+		{"use-strict-fn-package", `"use strict";` + "\n" + `function f(){ return package; }`, `Unexpected strict mode reserved word`},
+		{"use-strict-paren-let", `"use strict";` + "\n" + `(let);`, `Unexpected strict mode reserved word`},
+		{"use-strict-typeof-yield", `"use strict";` + "\n" + `typeof yield;`, `Unexpected strict mode reserved word`},
 
 		// ── LabelIdentifier is an Identifier too ──
-		{"label-in-method", `class A { m(){ static: { } return 1 } }`, `"static" cannot be used as a label`},
-		{"break-label-in-method", `class A { m(){ yield: { break yield; } return 1 } }`, `"yield" cannot be used as a label`},
-		{"use-strict-label", `"use strict";` + "\n" + `static: { }`, `"static" cannot be used as a label`},
-		{"use-strict-break-label", `"use strict";` + "\n" + `yield: { break yield; }`, `"yield" cannot be used as a label`},
+		{"label-in-method", `class A { m(){ static: { } return 1 } }`, `Unexpected strict mode reserved word`},
+		{"break-label-in-method", `class A { m(){ yield: { break yield; } return 1 } }`, `Unexpected strict mode reserved word`},
+		{"use-strict-label", `"use strict";` + "\n" + `static: { }`, `Unexpected strict mode reserved word`},
+		{"use-strict-break-label", `"use strict";` + "\n" + `yield: { break yield; }`, `Unexpected strict mode reserved word`},
 
 		// ── NEGATIVE ROWS ── the net is wide; these are where it must not reach. ─────────────────
 		// Sloppy code: all nine names are ordinary identifiers there.

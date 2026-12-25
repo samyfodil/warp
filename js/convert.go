@@ -54,7 +54,7 @@ func (r *Runtime) toRaw(x any) (value.Value, error) {
 	case func(FunctionCall) Value:
 		return r.newFunctionRaw("", func(c FunctionCall) (Value, error) { return v(c), nil })
 	case HostFunction:
-		return r.vm.DefineHostFunc(v.hostFunc(r))
+		return r.vm.DefineCallback(v.hostFunc(r), nil)
 	case error:
 		return r.newErrorRaw("Error", v.Error())
 	}
@@ -332,6 +332,15 @@ func (r *Runtime) view(raw value.Value) Value {
 		raw = raw.SmiToNumber()
 	}
 	return Value{r: r, v: raw}
+}
+
+// DateValue is V8's Date::ValueOf: the Date v's time value, NaN for an invalid date. ok is false for
+// anything else.
+func (v Value) DateValue() (ms float64, ok bool) {
+	if v.r == nil || v.r.faultErr != nil {
+		return 0, false
+	}
+	return v.r.dateMs(v.val())
 }
 
 // dateMs reports a Date's time value (NaN for an invalid date).

@@ -110,7 +110,6 @@ func (s *realm) link(api string, m *module, imports js.Value) (*instance, error)
 	var order []string
 	var funcImports []source
 	var memImport js.Value
-	funcIdx, tagIdx := 0, 0
 	for i, imp := range d.ImportSection {
 		ns, err := imports.Get(imp.Module)
 		if err != nil {
@@ -129,7 +128,6 @@ func (s *realm) link(api string, m *module, imports js.Value) (*instance, error)
 		switch byte(imp.Type) {
 		case externFunc:
 			it.ft = &d.TypeSection[imp.DescFunc]
-			funcIdx++
 			if !v.IsFunction() {
 				return nil, s.throwNew(s.linkError, api+": "+where+": function import requires a callable")
 			}
@@ -158,9 +156,15 @@ func (s *realm) link(api string, m *module, imports js.Value) (*instance, error)
 			}
 			it.src = t.src
 		case externTag:
-			it.ft = &d.TypeSection[d.TagSection[tagIdx].Type]
-			tagIdx++
-			return nil, s.throwNew(s.linkError, api+": "+where+": tag import requires a WebAssembly.Tag")
+			it.ft = &d.TypeSection[imp.DescTag]
+			t, ok := s.tagOf(v)
+			if !ok {
+				return nil, s.throwNew(s.linkError, api+": "+where+": tag import requires a WebAssembly.Tag")
+			}
+			if !tagMatches(t.tag, it.ft) {
+				return nil, s.throwNew(s.linkError, api+": "+where+": imported tag does not match the expected type")
+			}
+			it.src = t.src
 		}
 		if _, seen := byNS[imp.Module]; !seen {
 			order = append(order, imp.Module)
@@ -180,9 +184,9 @@ func (s *realm) link(api string, m *module, imports js.Value) (*instance, error)
 	cfg := wazy.NewModuleConfig().WithName(name).WithStartFunctions()
 	mod, err := s.call(func() (wa.Module, error) { return s.rt.InstantiateModule(ctx, m.compiled, cfg) })
 	if err != nil {
-		var t *jsThrow
-		if errors.As(err, &t) {
-			return nil, t.err
+		var exc wa.Exception
+		if _, ok := asThrow(err); ok || errors.As(err, &exc) {
+			return nil, s.escaped(err)
 		}
 		msg := wazyMessage(err)
 		if strings.Contains(err.Error(), "wasm error:") || strings.Contains(msg, "out of bounds") {
@@ -290,40 +294,40 @@ func (s *realm) hostFunction(fn js.Value, ft *binary.FunctionType) wa.GoModuleFu
 	results := append([]binary.ValueType(nil), ft.Results...)
 	return wa.GoModuleFunc(func(_ context.Context, _ wa.Module, stack []uint64) {
 		if err := s.refreshMemories(); err != nil {
-			panic(&jsThrow{err})
+			panic(s.thrown(err))
 		}
 		args := make([]js.Value, len(params))
 		for i, t := range params {
 			v, err := s.toJS(stack[i], t)
 			if err != nil {
-				panic(&jsThrow{err})
+				panic(s.thrown(err))
 			}
 			args[i] = v
 		}
 		ret, err := fn.Call(js.Value{}, args...)
 		if err != nil {
-			panic(&jsThrow{err})
+			panic(s.thrown(err))
 		}
 		switch len(results) {
 		case 0:
 		case 1:
 			x, err := s.toWasm(ret, results[0])
 			if err != nil {
-				panic(&jsThrow{err})
+				panic(s.thrown(err))
 			}
 			stack[0] = x
 		default:
 			vals, err := s.r.Iterate(ret)
 			if err != nil {
-				panic(&jsThrow{err})
+				panic(s.thrown(err))
 			}
 			if len(vals) != len(results) {
-				panic(&jsThrow{s.r.ThrowTypeError("multi-return length mismatch")})
+				panic(s.thrown(s.r.ThrowTypeError("multi-return length mismatch")))
 			}
 			for i, t := range results {
 				x, err := s.toWasm(vals[i], t)
 				if err != nil {
-					panic(&jsThrow{err})
+					panic(s.thrown(err))
 				}
 				stack[i] = x
 			}
@@ -420,6 +424,10 @@ func (s *realm) attachExports(obj js.Value, inst *instance) error {
 			if v, err = s.tableObject(source{inst.name, e.Name}, s.exportedTableType(d, e.Index)); err != nil {
 				return err
 			}
+		case externTag:
+			if v, err = s.tagObject(inst.mod.ExportedTag(e.Name), source{inst.name, e.Name}); err != nil {
+				return err
+			}
 		default:
 			continue
 		}
@@ -458,11 +466,7 @@ func (s *realm) exportedFunction(inst *instance, name string, index uint32) (js.
 			return nil, cerr
 		})
 		if err != nil {
-			var t *jsThrow
-			if errors.As(err, &t) {
-				return js.Value{}, t.err
-			}
-			return js.Value{}, s.trapError(err)
+			return js.Value{}, s.escaped(err)
 		}
 		switch len(results) {
 		case 0:

@@ -190,10 +190,7 @@ func (s *realm) funcRefValue(ref uint64) (js.Value, error) {
 			return nil, cerr
 		})
 		if err != nil {
-			if t, ok := asThrow(err); ok {
-				return js.Value{}, t.err
-			}
-			return js.Value{}, s.trapError(err)
+			return js.Value{}, s.escaped(err)
 		}
 		return s.results(res, results)
 	})

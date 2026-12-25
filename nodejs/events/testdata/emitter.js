@@ -165,3 +165,45 @@ print('defaultMaxListeners', EventEmitter.defaultMaxListeners);
   e.on('error', (err) => print('captured', err.message));
   e.emit('x');
 }
+
+// A listener that is no function: checkListener's frames, under each method and alias that checks it.
+{
+  const frames = (err) => err.stack.split('\n').filter((l) => l.includes('node:events')).map((l) => l.trim().slice(3)).join(' | ');
+  class Sub extends EventEmitter {}
+  for (const [label, f] of [
+    ['on', () => new EventEmitter().on('x', 5)],
+    ['addListener', () => new Sub().addListener('x', 5)],
+    ['prependListener', () => new Sub().prependListener('x', {})],
+    ['once', () => new Sub().once('x', null)],
+    ['prependOnceListener', () => new EventEmitter().prependOnceListener('x', 'f')],
+    ['off', () => new Sub().off('x', 1)],
+    ['removeListener', () => new EventEmitter().removeListener('x', 1)],
+    ['call on {}', () => EventEmitter.prototype.on.call({}, 'x', 5)],
+  ]) {
+    try {
+      f();
+      print('listener', label, 'no throw');
+    } catch (err) {
+      print('listener', label, err.code, frames(err));
+    }
+  }
+}
+
+// 'removeListener' runs in removeListener's frame: for a lone listener and for one of a list, called
+// as removeListener and as off.
+{
+  const frames = () => new Error().stack.split('\n').filter((l) => l.includes('node:events')).map((l) => l.trim().slice(3)).join(' | ');
+  class Sub extends EventEmitter {}
+  const e = new Sub();
+  e.on('removeListener', (type) => print('removed', type, frames()));
+  const f = () => {};
+  const g = () => {};
+  e.on('one', f);
+  e.removeListener('one', f);
+  e.on('one', f);
+  e.off('one', f);
+  e.on('two', f);
+  e.on('two', g);
+  e.removeListener('two', g);
+  e.off('two', f);
+}

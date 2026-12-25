@@ -396,6 +396,10 @@ func (vm *VM) makeAccessor(getter, setter value.Value) (uint32, error) {
 // accessors have no [[Writable]]). An existing entry is repurposed: its value ref points at the
 // accessor cell instead of a value box. Used by Object.defineProperty and object-literal accessors.
 func (vm *VM) defineAccessor(objRef, keyRef uint32, getter, setter value.Value, flags uint32) error {
+	if vm.isPrivateSymRef(keyRef) {
+		return vm.privateSymDefineOrThrow(objRef, keyRef, descFields{hasGet: true, getter: getter, hasSet: true, setter: setter,
+			hasConfig: true, configurable: flags&value.PropConfigurable != 0})
+	}
 	if vm.taGetterKey(keyRef) {
 		vm.noteTALength(objRef)
 	}
@@ -628,6 +632,9 @@ func (vm *VM) boxedStringUnitLen(objRef uint32) (int, bool) {
 }
 
 func (vm *VM) readMember(recv value.Value, objRef, keyRef uint32) (value.Value, error) {
+	if vm.isPrivateSymRef(keyRef) {
+		return vm.privateSymRead(vm.refValue(objRef), keyRef, recv)
+	}
 	// Walk the prototype chain a level at a time so a Proxy link (the receiver itself, a nested target,
 	// or an ancestor) consults its get trap with the original receiver rather than being skipped. Past
 	// the receiver the chain cache may answer for the rest of the walk (chainProbe), and a walk that
@@ -819,7 +826,10 @@ func (vm *VM) setInherited(objRef, keyRef uint32, v value.Value) (bool, error) {
 				if flags&value.PropAccessor != 0 {
 					acc := vm.entryPayload(eCell, eOff)
 					if vm.isLazyDataGetter(vm.accessorGetter(acc)) {
-						break // an inherited lazy data property is a writable data property: shadow it
+						if !vm.accessorSetter(acc).IsFunction() {
+							return false, nil // an inherited read-only one blocks the write
+						}
+						break // an inherited writable lazy data property: shadow it
 					}
 					return vm.invokeSetterResult(acc, value.NewObject(objRef), v)
 				}
@@ -851,6 +861,9 @@ func (vm *VM) setInherited(objRef, keyRef uint32, v value.Value) (bool, error) {
 // target. The found descriptor comes from target's chain, but a data write (or property creation)
 // lands on Receiver, and an accessor setter runs with this=Receiver.
 func (vm *VM) setWithReceiver(target value.Value, keyRef uint32, v, receiver value.Value) (bool, error) {
+	if vm.isPrivateSymRef(keyRef) {
+		return vm.privateSymSet(target, keyRef, v, receiver)
+	}
 	if vm.isNamespace(target.Ref()) {
 		return false, nil // a Module Namespace's [[Set]] always fails (exports are read-only from outside)
 	}
@@ -888,7 +901,10 @@ func (vm *VM) setWithReceiver(target value.Value, keyRef uint32, v, receiver val
 		if flags&value.PropAccessor != 0 {
 			acc := vm.entryPayload(eCell, eOff)
 			if !(receiver.IsObjectLike() && receiver.Ref() == cur) && vm.isLazyDataGetter(vm.accessorGetter(acc)) {
-				break // a lazy data property is a writable data property: the write lands on the Receiver
+				if !vm.accessorSetter(acc).IsFunction() {
+					return false, nil // a read-only lazy data property blocks the write
+				}
+				break // a writable lazy data property: the write lands on the Receiver
 			}
 			return vm.invokeSetterResult(acc, receiver, v) // setter this = Receiver
 		}
@@ -1032,6 +1048,16 @@ func (vm *VM) appendPropBox(objRef, keyRef, boxRef, flags uint32) error {
 // place; a new one is appended with the flags. (Honoring a non-configurable property's redefine
 // rules is a later refinement; this is the raw installer.)
 func (vm *VM) defineOwnProp(objRef, keyRef uint32, v value.Value, flags uint32) error {
+	if vm.isPrivateSymRef(keyRef) {
+		d := descFields{hasConfig: true, configurable: flags&value.PropConfigurable != 0}
+		if flags&value.PropAccessor != 0 {
+			acc := uint32(v.Payload)
+			d.hasGet, d.getter, d.hasSet, d.setter = true, vm.accessorGetter(acc), true, vm.accessorSetter(acc)
+		} else {
+			d.hasValue, d.value, d.hasWritable, d.writable = true, v, true, flags&value.PropWritable != 0
+		}
+		return vm.privateSymDefineOrThrow(objRef, keyRef, d)
+	}
 	if vm.taGetterKey(keyRef) {
 		vm.noteTALength(objRef)
 	}
@@ -2190,6 +2216,12 @@ func (vm *VM) setFailure(receiver, start value.Value, keyRef uint32) error {
 				return vm.readOnlyError(receiver, vm.lengthKeyRef())
 			}
 		}
+		if writable, ok := vm.dataAccessorWritable(ref, keyRef); ok {
+			if !writable {
+				return vm.readOnlyError(receiver, keyRef)
+			}
+			break
+		}
 		desc, err := vm.targetOwnDescriptor(ref, keyRef)
 		if err != nil {
 			return err
@@ -2212,6 +2244,9 @@ func (vm *VM) setFailure(receiver, start value.Value, keyRef uint32) error {
 	case !receiver.IsObjectLike():
 		return vm.typeErr("Cannot create property '" + name + "' on " + vm.typeName(receiver) + " '" + vm.NoSideEffectsToString(receiver) + "'")
 	case start.Ref() != receiver.Ref():
+		if _, ok := vm.dataAccessorWritable(receiver.Ref(), keyRef); ok {
+			return vm.readOnlyError(receiver, keyRef)
+		}
 		if desc, err := vm.targetOwnDescriptor(receiver.Ref(), keyRef); err != nil || desc != value.Undefined {
 			if err != nil {
 				return err
@@ -2234,6 +2269,9 @@ func (vm *VM) readOnlyError(receiver value.Value, keyRef uint32) error {
 // defineFailure is V8's TypeError for a [[DefineOwnProperty]] of keyRef on objRef that returned false.
 func (vm *VM) defineFailure(objRef, keyRef uint32) error {
 	if _, _, isProxy := vm.proxyParts(objRef); isProxy {
+		if vm.isPrivateSymRef(keyRef) {
+			return vm.typeErr(proxyPrivateMessage)
+		}
 		return vm.typeErr("'defineProperty' on proxy: trap returned falsish for property '" + vm.keyName(keyRef) + "'")
 	}
 	if desc, err := vm.targetOwnDescriptor(objRef, keyRef); err != nil || desc != value.Undefined {
@@ -2270,11 +2308,8 @@ func (vm *VM) deleteFailure(objRef, keyRef uint32) error {
 
 // typeName is typeof v.
 func (vm *VM) typeName(v value.Value) string {
-	t, err := vm.typeOf(v)
-	if err != nil {
-		return value.TypeNameObject
-	}
-	return vm.mem.ReadString(t.Ref())
+	_, name := vm.typeClass(v)
+	return name
 }
 
 // opDeleteProp executes OpDeleteProp: R[a] = delete R[b][Strings[c]]. A nullish base is a
@@ -2399,8 +2434,13 @@ func (vm *VM) deleteIndexValue(o, k value.Value, strict bool) (value.Value, erro
 		return value.Undefined, vm.typeErr("Cannot convert undefined or null to object")
 	}
 	if vm.isPrivateSymbol(k) {
-		vm.privateSymDelete(o, k)
-		return value.True, nil
+		if vm.privateSymDelete(o, k.Ref()) {
+			return value.True, nil
+		}
+		if strict {
+			return value.Undefined, vm.deleteFailure(o.Ref(), k.Ref())
+		}
+		return value.False, nil
 	}
 	keyRef, err := vm.propKeyOf(k)
 	if err != nil {

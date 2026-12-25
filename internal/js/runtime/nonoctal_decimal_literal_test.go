@@ -64,9 +64,9 @@ func TestNonOctalDecimalLiteralWithFractionOrExponent(t *testing.T) {
 			"E:SyntaxError"},
 		// ── REGRESSION rows: a legacy literal in PROPERTY-KEY position ───────────────────
 		// The strict early error also covers PROPERTY-KEY position: staticKey canonicalises a numeric key to
-		// its string form ("8.5"), dropping the raw spelling. ast.Property/ObjPatProp.KeyLegacyOctal carries
+		// its string form ("8.5"), dropping the raw spelling. ast.Property/ObjPatProp.KeyOctal carries
 		// the spelling to the strict pass, and a class body — always strict — is rejected in the translation.
-		// Ablate: drop the KeyLegacyOctal checks in internal/parser/validate.go and the legacyOctalKey
+		// Ablate: drop the KeyOctal checks in internal/parser/validate.go and the octal key
 		// calls in internal/parser/parser.go — every strict_key_* row returns a value instead.
 		{"strict_key_object_frac",
 			`var r; try { r = String(eval("'use strict'; ({08.5: 'a'})['8.5']")) } catch (e) { r = "E:" + e.name } r`,

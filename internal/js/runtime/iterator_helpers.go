@@ -334,7 +334,7 @@ func hostAsyncIterDispose(vm *VM, this value.Value, _ []value.Value) (value.Valu
 	if err != nil {
 		return value.Undefined, err
 	}
-	if err := vm.setReactionCapability(react, cap.resolve, cap.reject); err != nil {
+	if err := vm.setReactionCapability(react, cap); err != nil {
 		return value.Undefined, err
 	}
 	vm.addReaction(wrapCell, react)

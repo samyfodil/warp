@@ -12,12 +12,11 @@ package require
 // Unicode's ID_Start / ID_Continue, which the original takes from acorn.
 
 import (
-	"errors"
 	"strconv"
 	"strings"
 	"unicode"
-	"unicode/utf16"
-	"unicode/utf8"
+
+	"github.com/samyfodil/warp/internal/wtf8"
 )
 
 // cjsExports are the export names and reexport specifiers the lexer found, in the order found.
@@ -63,21 +62,64 @@ type cjsLexer struct {
 	unsafeGetters        orderedSet
 	reexports            orderedSet
 	ch                   int // the original's implicit global `ch` (tryParseObjectHasOwnProperty)
+
+	trace bool
+	calls []LexCall
 }
 
-var errLexerESMSyntax = errors.New("ERR_LEXER_ESM_SYNTAX")
+// A LexErrorKind is the kind of error node's lexer.js throws.
+type LexErrorKind int
 
-// parseCJS lexes source. An error is what the original throws (an unterminated construct, or ES
-// module syntax); node then offers no named exports at all.
-func parseCJS(source string) (res cjsExports, err error) {
+const (
+	LexSyntax    LexErrorKind = iota // new Error(msg)
+	LexESMSyntax                     // esmSyntaxErr(msg): an Error whose code is ERR_LEXER_ESM_SYNTAX
+	// LexUndefined is the ReferenceError templateString throws for an unterminated template: it calls
+	// syntaxError, which lexer.js does not define.
+	LexUndefined
+)
+
+// A LexCall is a frame of lexer.js: the function, and the place in it of the call it is making, or
+// of its throw.
+type LexCall struct {
+	Fn        string
+	Line, Col int
+}
+
+// A LexError is what node's lexer.js throws for a source it cannot lex.
+type LexError struct {
+	Kind LexErrorKind
+	Msg  string
+	Pos  int // the lexer's position when it threw, in UTF-16 code units
+	// Calls are lexer.js's frames when it threw, from parseSource's (which parseCJS calls) to the
+	// thrower's; only TraceLexError fills them.
+	Calls []LexCall
+}
+
+func (e *LexError) Error() string { return e.Msg }
+
+// TraceLexError lexes src again, following its calls: the error LexCommonJS returned for it, with
+// its Calls. nil for a source that lexes.
+func TraceLexError(src string) *LexError {
+	_, err := parseCJS(src, true)
+	if err == nil {
+		return nil
+	}
+	return err.(*LexError)
+}
+
+// parseCJS lexes source. An error, a *LexError, is what the original throws (an unterminated
+// construct, or ES module syntax); node then offers no named exports at all. A traced lex records
+// the error's Calls.
+func parseCJS(source string, trace bool) (res cjsExports, err error) {
 	l := &cjsLexer{
-		src:               utf16.Encode([]rune(source)),
+		src:               wtf8.Decode(source),
 		templateDepth:     -1,
 		lastTokenPos:      -1,
 		templateStack:     make([]int, 1024),
 		openTokenPosStack: make([]int, 1024),
 		openClassPosStack: make([]bool, 1024),
 		starExportMap:     map[string]string{},
+		trace:             trace,
 	}
 	defer func() {
 		if p := recover(); p != nil {
@@ -98,9 +140,35 @@ func parseCJS(source string) (res cjsExports, err error) {
 	return res, nil
 }
 
-type lexError struct{ err error }
+type lexError struct{ err *LexError }
 
-func (l *cjsLexer) fail(msg string) { panic(lexError{errors.New(msg)}) }
+// fail throws msg, of kind, from the lexer.js function fn at line:col.
+func (l *cjsLexer) fail(kind LexErrorKind, msg, fn string, line, col int) {
+	l.call(fn, line, col)
+	panic(lexError{&LexError{Kind: kind, Msg: msg, Pos: l.pos, Calls: l.calls}})
+}
+
+// call enters, in a traced lex, the function that the lexer.js function fn calls at line:col.
+func (l *cjsLexer) call(fn string, line, col int) {
+	if l.trace {
+		l.calls = append(l.calls, LexCall{fn, line, col})
+	}
+}
+
+// ret returns from the function call entered.
+func (l *cjsLexer) ret() {
+	if l.trace {
+		l.calls = l.calls[:len(l.calls)-1]
+	}
+}
+
+// tryParseRequireAt is tryParseRequire, called by the lexer.js function fn at line:col.
+func (l *cjsLexer) tryParseRequireAt(fn string, line, col, requireType int) bool {
+	l.call(fn, line, col)
+	ok := l.tryParseRequire(requireType)
+	l.ret()
+	return ok
+}
 
 // at is charCodeAt: -1 (NaN, which compares unequal to everything) out of range.
 func (l *cjsLexer) at(i int) int {
@@ -146,7 +214,7 @@ func (l *cjsLexer) slice(a, b int) string {
 	if a >= b {
 		return ""
 	}
-	return string(utf16.Decode(l.src[a:b]))
+	return wtf8.Encode(l.src[a:b])
 }
 
 const (
@@ -188,13 +256,15 @@ func (l *cjsLexer) parseSource() {
 			switch ch {
 			case 'i':
 				if l.startsWith("mport", l.pos+1) && l.keywordStart(l.pos) {
+					l.call("parseSource", 113, 13)
 					l.throwIfImportStatement()
+					l.ret()
 				}
 				l.lastTokenPos = l.pos
 				continue
 			case 'r':
 				startPos := l.pos
-				if l.tryParseRequire(reqImport) && l.keywordStart(startPos) {
+				if l.tryParseRequireAt("parseSource", 118, 15, reqImport) && l.keywordStart(startPos) {
 					l.tryBacktrackAddStarExportBinding(startPos - 1)
 				}
 				l.lastTokenPos = l.pos
@@ -206,7 +276,7 @@ func (l *cjsLexer) parseSource() {
 					if l.at(l.pos) == '(' {
 						l.pos++
 						l.pushOpen(l.lastTokenPos)
-						if l.tryParseRequire(reqImport) && l.keywordStart(startPos) {
+						if l.tryParseRequireAt("parseSource", 129, 19, reqImport) && l.keywordStart(startPos) {
 							l.tryBacktrackAddStarExportBinding(startPos - 1)
 						}
 					}
@@ -219,7 +289,7 @@ func (l *cjsLexer) parseSource() {
 						l.pushOpen(l.lastTokenPos)
 						l.pos++
 						if l.at(l.pos) == 'r' {
-							l.tryParseRequire(reqExportStar)
+							l.tryParseRequireAt("parseSource", 141, 17, reqExportStar)
 						}
 					}
 				}
@@ -231,9 +301,13 @@ func (l *cjsLexer) parseSource() {
 		case 'e':
 			if l.startsWith("xport", l.pos+1) && l.keywordStart(l.pos) {
 				if l.at(l.pos+6) == 's' {
+					l.call("parseSource", 153, 13)
 					l.tryParseExportsDotAssign(false)
+					l.ret()
 				} else if l.openTokenDepth == 0 {
+					l.call("parseSource", 155, 13)
 					l.throwIfExportStatement()
+					l.ret()
 				}
 			}
 		case 'c':
@@ -242,17 +316,21 @@ func (l *cjsLexer) parseSource() {
 			}
 		case 'm':
 			if l.startsWith("odule", l.pos+1) && l.keywordStart(l.pos) {
+				l.call("parseSource", 164, 11)
 				l.tryParseModuleExportsDotAssign()
+				l.ret()
 			}
 		case 'O':
 			if l.startsWith("bject", l.pos+1) && l.keywordStart(l.pos) {
+				l.call("parseSource", 168, 11)
 				l.tryParseObjectDefineOrKeys(l.openTokenDepth == 0)
+				l.ret()
 			}
 		case '(':
 			l.pushOpen(l.lastTokenPos)
 		case ')':
 			if l.openTokenDepth == 0 {
-				l.fail("Unexpected closing bracket.")
+				l.fail(LexSyntax, "Unexpected closing bracket.", "parseSource", 175, 17)
 			}
 			l.openTokenDepth--
 		case '{':
@@ -261,18 +339,22 @@ func (l *cjsLexer) parseSource() {
 			l.pushOpen(l.lastTokenPos)
 		case '}':
 			if l.openTokenDepth == 0 {
-				l.fail("Unexpected closing brace.")
+				l.fail(LexSyntax, "Unexpected closing brace.", "parseSource", 185, 17)
 			}
 			d := l.openTokenDepth
 			l.openTokenDepth--
 			if d == l.templateDepth {
 				l.templateStackDepthPop()
+				l.call("parseSource", 188, 11)
 				l.templateString()
+				l.ret()
 			} else if l.templateDepth != -1 && l.openTokenDepth < l.templateDepth {
-				l.fail("Unexpected closing brace.")
+				l.fail(LexSyntax, "Unexpected closing brace.", "parseSource", 192, 19)
 			}
 		case '\'', '"':
+			l.call("parseSource", 200, 9)
 			l.stringLiteral(ch)
+			l.ret()
 		case '/':
 			next := l.at(l.pos + 1)
 			if next == '/' {
@@ -291,43 +373,54 @@ func (l *cjsLexer) parseSource() {
 				lastToken == '/' && l.lastSlashWasDivision ||
 				l.isExpressionKeyword(l.lastTokenPos) ||
 				lastToken <= 0 {
+				l.call("parseSource", 228, 13)
 				l.regularExpression()
+				l.ret()
 				l.lastSlashWasDivision = false
 			} else {
 				l.lastSlashWasDivision = true
 			}
 		case '`':
+			l.call("parseSource", 238, 9)
 			l.templateString()
+			l.ret()
 		}
 		l.lastTokenPos = l.pos
 	}
 	if l.templateDepth != -1 {
-		l.fail("Unterminated template.")
+		l.fail(LexSyntax, "Unterminated template.", "parseSource", 245, 11)
 	}
 	if l.openTokenDepth != 0 {
-		l.fail("Unterminated braces.")
+		l.fail(LexSyntax, "Unterminated braces.", "parseSource", 248, 11)
 	}
 }
 
-// Fixed 1024-entry stacks, as in the original lexer: reads beyond what was written are undefined.
+// The stacks are JS arrays in the original: 1024 slots to begin with, growing as they are written
+// past; a slot never written reads as undefined, which as a position is 0.
 func (l *cjsLexer) pushOpen(v int) {
-	if l.openTokenDepth >= len(l.openTokenPosStack) {
-		l.fail("Nesting too deep.")
-	}
-	l.openTokenPosStack[l.openTokenDepth] = v
+	l.openTokenPosStack = setSlot(l.openTokenPosStack, l.openTokenDepth, v)
 	l.openTokenDepth++
+}
+
+func setSlot[T any](s []T, i int, v T) []T {
+	for i >= len(s) {
+		var zero T
+		s = append(s, zero)
+	}
+	s[i] = v
+	return s
 }
 
 func (l *cjsLexer) openPos(d int) int {
 	if d < 0 || d >= len(l.openTokenPosStack) {
-		return -1
+		return 0
 	}
 	return l.openTokenPosStack[d]
 }
 
 func (l *cjsLexer) setClass(d int, v bool) {
-	if d >= 0 && d < len(l.openClassPosStack) {
-		l.openClassPosStack[d] = v
+	if d >= 0 {
+		l.openClassPosStack = setSlot(l.openClassPosStack, d, v)
 	}
 }
 
@@ -458,11 +551,11 @@ func (l *cjsLexer) tryParseObjectHasOwnProperty(itID string) bool {
 	return true
 }
 
-func len16(s string) int { return len(utf16.Encode([]rune(s))) }
+func len16(s string) int { return len(wtf8.Decode(s)) }
 
 // startsWith16 is startsWith for a string that may hold non-ASCII (an identifier read from source).
 func (l *cjsLexer) startsWith16(s string, i int) bool {
-	u := utf16.Encode([]rune(s))
+	u := wtf8.Decode(s)
 	for k, c := range u {
 		if l.at(i+k) != int(c) {
 			return false
@@ -503,7 +596,9 @@ func (l *cjsLexer) tryParseObjectDefineOrKeys(keys bool) {
 					break
 				}
 				exportPos := l.pos
+				l.call("tryParseObjectDefineOrKeys", 354, 9)
 				l.stringLiteral(ch)
+				l.ret()
 				l.pos++
 				expt, haveExpt = l.slice(exportPos, l.pos), true
 				ch = l.commentWhitespace()
@@ -612,7 +707,9 @@ func (l *cjsLexer) tryParseObjectDefineOrKeys(keys bool) {
 						l.pos++
 						ch = l.commentWhitespace()
 						if ch == '\'' || ch == '"' {
+							l.call("tryParseObjectDefineOrKeys", 425, 51)
 							l.stringLiteral(ch)
+							l.ret()
 						} else {
 							break
 						}
@@ -1251,7 +1348,9 @@ func (l *cjsLexer) tryParseModuleExportsDotAssign() {
 		l.pos++
 		ch = l.commentWhitespace()
 		if ch == 'e' && l.startsWith("xports", l.pos+1) {
+			l.call("tryParseModuleExportsDotAssign", 865, 7)
 			l.tryParseExportsDotAssign(true)
+			l.ret()
 			return
 		}
 	}
@@ -1280,7 +1379,9 @@ func (l *cjsLexer) tryParseExportsDotAssign(assign bool) {
 		ch = l.commentWhitespace()
 		if ch == '\'' || ch == '"' {
 			startPos := l.pos
+			l.call("tryParseExportsDotAssign", 898, 9)
 			l.stringLiteral(ch)
+			l.ret()
 			l.pos++
 			endPos := l.pos
 			ch = l.commentWhitespace()
@@ -1302,11 +1403,13 @@ func (l *cjsLexer) tryParseExportsDotAssign(assign bool) {
 			l.pos++
 			ch = l.commentWhitespace()
 			if ch == '{' {
+				l.call("tryParseExportsDotAssign", 918, 11)
 				l.tryParseLiteralExports()
+				l.ret()
 				return
 			}
 			if ch == 'r' {
-				l.tryParseRequire(reqExportAssign)
+				l.tryParseRequireAt("tryParseExportsDotAssign", 924, 11, reqExportAssign)
 			}
 		}
 	}
@@ -1323,7 +1426,9 @@ func (l *cjsLexer) tryParseRequire(requireType int) bool {
 			ch = l.commentWhitespace()
 			start := l.pos
 			if ch == '\'' || ch == '"' {
+				l.call("tryParseRequire", 942, 9)
 				l.stringLiteral(ch)
+				l.ret()
 				l.pos++
 				end := l.pos
 				ch = l.commentWhitespace()
@@ -1368,7 +1473,7 @@ func (l *cjsLexer) tryParseLiteralExports() {
 			l.exports.add(decodeJSString(l.slice(startPos, endPos)))
 		} else if ch == '.' && l.startsWith("..", l.pos+1) {
 			l.pos += 3
-			if l.at(l.pos) == 'r' && l.tryParseRequire(reqExportAssign) {
+			if l.at(l.pos) == 'r' && l.tryParseRequireAt("tryParseLiteralExports", 987, 50, reqExportAssign) {
 				l.pos++
 			} else if !l.identifier() {
 				l.pos = revertPos
@@ -1377,7 +1482,9 @@ func (l *cjsLexer) tryParseLiteralExports() {
 			ch = l.commentWhitespace()
 		} else if ch == '\'' || ch == '"' {
 			startPos := l.pos
+			l.call("tryParseLiteralExports", 998, 7)
 			l.stringLiteral(ch)
+			l.ret()
 			l.pos++
 			endPos := l.pos
 			ch = l.commentWhitespace()
@@ -1451,7 +1558,8 @@ func (l *cjsLexer) throwIfImportStatement() {
 		l.pushOpen(startPos)
 		return
 	case '.': // import.meta
-		panic(lexError{errLexerESMSyntax})
+		l.call("throwIfImportStatement", 1167, 13)
+		l.fail(LexESMSyntax, "Unexpected import.meta in CJS module.", "esmSyntaxErr", 1153, 24)
 	case '"', '\'', '{', '*':
 	default:
 		if l.pos == startPos+6 { // no space after "import": not the keyword
@@ -1462,7 +1570,8 @@ func (l *cjsLexer) throwIfImportStatement() {
 		l.pos--
 		return
 	}
-	panic(lexError{errLexerESMSyntax})
+	l.call("throwIfImportStatement", 1183, 13)
+	l.fail(LexESMSyntax, "Unexpected import statement in CJS module.", "esmSyntaxErr", 1153, 24)
 }
 
 func (l *cjsLexer) throwIfExportStatement() {
@@ -1472,7 +1581,8 @@ func (l *cjsLexer) throwIfExportStatement() {
 	if l.pos == curPos && !isPunctuator(ch) {
 		return
 	}
-	panic(lexError{errLexerESMSyntax})
+	l.call("throwIfExportStatement", 1193, 9)
+	l.fail(LexESMSyntax, "Unexpected export statement in CJS module.", "esmSyntaxErr", 1153, 24)
 }
 
 func (l *cjsLexer) commentWhitespace() int {
@@ -1508,10 +1618,7 @@ func (l *cjsLexer) templateString() {
 		ch := l.at(l.pos)
 		if ch == '$' && l.at(l.pos+1) == '{' {
 			l.pos++
-			if l.tsd >= len(l.templateStack) {
-				l.fail("Nesting too deep.")
-			}
-			l.templateStack[l.tsd] = l.templateDepth
+			l.templateStack = setSlot(l.templateStack, l.tsd, l.templateDepth)
 			l.tsd++
 			l.openTokenDepth++
 			l.templateDepth = l.openTokenDepth
@@ -1524,7 +1631,7 @@ func (l *cjsLexer) templateString() {
 			l.pos++
 		}
 	}
-	l.fail("Unterminated template.")
+	l.fail(LexUndefined, "syntaxError is not defined", "templateString", 1230, 3)
 }
 
 func (l *cjsLexer) blockComment() {
@@ -1574,7 +1681,7 @@ func (l *cjsLexer) stringLiteral(quote int) {
 			break
 		}
 	}
-	l.fail("Unterminated string.")
+	l.fail(LexSyntax, "Unterminated string.", "stringLiteral", 1265, 9)
 }
 
 func (l *cjsLexer) regexCharacterClass() int {
@@ -1593,7 +1700,7 @@ func (l *cjsLexer) regexCharacterClass() int {
 			break
 		}
 	}
-	l.fail("Syntax error reading regular expression class.")
+	l.fail(LexSyntax, "Syntax error reading regular expression class.", "regexCharacterClass", 1278, 9)
 	return 0
 }
 
@@ -1608,14 +1715,16 @@ func (l *cjsLexer) regularExpression() {
 			return
 		}
 		if ch == '[' {
+			l.call("regularExpression", 1287, 12)
 			l.regexCharacterClass()
+			l.ret()
 		} else if ch == '\\' {
 			l.pos++
 		} else if ch == '\n' || ch == '\r' {
 			break
 		}
 	}
-	l.fail("Syntax error reading regular expression.")
+	l.fail(LexSyntax, "Syntax error reading regular expression.", "regularExpression", 1293, 9)
 }
 
 func isBrOrWs(c int) bool { return c > 8 && c < 14 || c == 32 || c == 160 }
@@ -1777,9 +1886,9 @@ func isIdentifierChar(c int) bool {
 	return unicode.In(r, unicode.Mn, unicode.Mc, unicode.Nd, unicode.Pc, unicode.Other_ID_Continue) && !unicode.In(r, unicode.Pattern_Syntax, unicode.Pattern_White_Space)
 }
 
-// decodeJSString is the original's decode(): a quoted string literal is evaluated (its escapes
-// decoded), and one that holds a lone surrogate or does not evaluate is dropped (ok false); anything
-// else (an identifier) is itself.
+// decodeJSString is the original's decode(): a quoted string literal is evaluated, as the sloppy
+// indirect eval it runs does (Annex B's octal escapes, \8 and \9 included), and one that holds a
+// lone surrogate or does not evaluate is dropped (ok false); anything else (an identifier) is itself.
 func decodeJSString(s string) (string, bool) {
 	if s == "" || (s[0] != '"' && s[0] != '\'') {
 		return s, true
@@ -1790,10 +1899,9 @@ func decodeJSString(s string) (string, bool) {
 	body := s[1 : len(s)-1]
 	var units []uint16
 	for i := 0; i < len(body); {
-		c := body[i]
-		if c != '\\' {
-			r, n := utf8.DecodeRuneInString(body[i:])
-			units = append(units, utf16.Encode([]rune{r})...)
+		if body[i] != '\\' {
+			r, n := wtf8.DecodeRuneInString(body[i:])
+			units = appendUnits(units, r)
 			i += n
 			continue
 		}
@@ -1801,8 +1909,8 @@ func decodeJSString(s string) (string, bool) {
 		if i >= len(body) {
 			return "", false
 		}
-		e := body[i]
-		i++
+		e, n := wtf8.DecodeRuneInString(body[i:])
+		i += n
 		switch e {
 		case 'n':
 			units = append(units, '\n')
@@ -1816,16 +1924,11 @@ func decodeJSString(s string) (string, bool) {
 			units = append(units, '\f')
 		case 'v':
 			units = append(units, '\v')
-		case '0':
-			if i < len(body) && body[i] >= '0' && body[i] <= '9' {
-				return "", false // a legacy octal escape: not supported, the name is dropped
-			}
-			units = append(units, 0)
 		case '\r':
 			if i < len(body) && body[i] == '\n' {
 				i++
 			}
-		case '\n':
+		case '\n', ' ', ' ':
 		case 'x':
 			if i+2 > len(body) {
 				return "", false
@@ -1846,7 +1949,7 @@ func decodeJSString(s string) (string, bool) {
 				if err != nil || n > 0x10FFFF {
 					return "", false
 				}
-				units = append(units, utf16.Encode([]rune{rune(n)})...)
+				units = appendUnits(units, rune(n))
 				i += j + 1
 			} else {
 				if i+4 > len(body) {
@@ -1859,13 +1962,16 @@ func decodeJSString(s string) (string, bool) {
 				units = append(units, uint16(n))
 				i += 4
 			}
-		default:
-			if e >= '1' && e <= '9' {
-				return "", false
+		case '0', '1', '2', '3', '4', '5', '6', '7':
+			// LegacyOctalEscapeSequence: up to three digits, the first of a three 0-3; \0 alone is NUL.
+			v := int(e - '0')
+			for k := 0; k < 2 && i < len(body) && body[i] >= '0' && body[i] <= '7' && (k == 0 || e <= '3'); k++ {
+				v = v*8 + int(body[i]-'0')
+				i++
 			}
-			r, n := utf8.DecodeRuneInString(body[i-1:])
-			units = append(units, utf16.Encode([]rune{r})...)
-			i += n - 1
+			units = append(units, uint16(v))
+		default: // \8, \9 and the identity escapes of any other character
+			units = appendUnits(units, e)
 		}
 	}
 	for k := 0; k < len(units); k++ {
@@ -1879,5 +1985,14 @@ func decodeJSString(s string) (string, bool) {
 			return "", false
 		}
 	}
-	return string(utf16.Decode(units)), true
+	return wtf8.Encode(units), true
+}
+
+// appendUnits appends the UTF-16 code units of r, a surrogate as itself.
+func appendUnits(units []uint16, r rune) []uint16 {
+	if r < 0x10000 {
+		return append(units, uint16(r))
+	}
+	r -= 0x10000
+	return append(units, uint16(0xD800+r>>10), uint16(0xDC00+r&0x3FF))
 }

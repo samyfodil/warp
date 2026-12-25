@@ -780,6 +780,13 @@ func (k *Linker) instrTemplate(pc int, op bytecode.Op, a, b, c uint16) bool {
 			if fn.DerivedCtor && fn.EnvRole == bytecode.EnvNone && !fn.TopLevelEval {
 				d = 1
 			}
+			// An async function's return leaves its code offset on the generator, as a park leaves
+			// its resume point (b 1, c and d jitcore.ParkOperands): there the promise hooks see the
+			// frame as its promise is resolved.
+			if fn.IsAsync {
+				b = 1
+				c, d = jitcore.ParkOperands(fn.Entry+uint32(pc+1)*bytecode.InstrSize, 0)
+			}
 		case bytecode.OpSuperCall:
 			// The super call's kernel binds this in the frame alone: none of a field initializer, a box
 			// arrows share this through, or an environment a direct eval binds it in.

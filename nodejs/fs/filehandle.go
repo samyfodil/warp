@@ -48,7 +48,6 @@ type fhState struct {
 
 	handleErrorFromBinding js.Value
 	rejectWith             js.Value // (p, e) rejecting p with e
-	unawaited              js.Value // a pending promise nothing reacts to, where an async trace ends
 }
 
 // promiseStatic is Promise[method](v).
@@ -226,7 +225,7 @@ func (a *api) installNativeHandle() error {
 		return err
 	}
 	illegal := func(js.FunctionCall) (js.Value, error) { return js.Value{}, r.ThrowTypeError("Illegal constructor") }
-	ctor, err := goutil.Class(r, "FileHandle", 0, r.NewScopedFunction, illegal)
+	ctor, err := r.NewScopedAPIConstructor("FileHandle", illegal)
 	if err != nil {
 		return err
 	}
@@ -283,7 +282,7 @@ func (a *api) installNativeHandle() error {
 	}
 	s.native = proto.Keep()
 
-	reqCtor, err := goutil.Class(r, "FileHandleCloseReq", 0, r.NewScopedFunction, illegal)
+	reqCtor, err := r.NewScopedAPIConstructor("FileHandleCloseReq", illegal)
 	if err != nil {
 		return err
 	}

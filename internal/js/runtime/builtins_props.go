@@ -509,6 +509,16 @@ func hostPropertyIsEnumerable(vm *VM, this value.Value, args []value.Value) (val
 			// absent in the dict — may be an accessor evicted to a named entry (getOwnProp below)
 		}
 	}
+	if ta := vm.typedArrayParts(ref); ta != 0 && name != "" {
+		// A typed array's numeric keys are its elements: an index in range is enumerable, and any other
+		// numeric key ("2" past the end, "-0", "1.5") names no property at all.
+		if idx, ok := canonicalIndexString(name); ok {
+			return value.Bool(!vm.taDetached(ta) && idx < vm.taLength(ta)), nil
+		}
+		if _, ok := canonicalNumericIndex(name); ok {
+			return value.False, nil
+		}
+	}
 	if err := vm.nsOwnPropertyGuard(ref, kr); err != nil { // reports via [[GetOwnProperty]] → [[Get]]
 		return value.Undefined, err
 	}
@@ -861,6 +871,9 @@ func hostObjectFreeze(vm *VM, _ value.Value, args []value.Value) (value.Value, e
 		vm.writeU32(cellRef, eOff+value.PropFlagsOff, f)
 		return true
 	})
+	if err := vm.freezeDataAccessors(o.Ref()); err != nil {
+		return value.Undefined, err
+	}
 	if o.Ref() == vm.globalObj {
 		// Freeze writes flags RAW (above), bypassing defineOwnProp's repurpose hook: every global
 		// just lost its writable bit, so the cached free-global WRITE fast path must die.

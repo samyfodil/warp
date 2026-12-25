@@ -70,7 +70,7 @@ func Unescape(input string) (string, error) {
 		if p.rightMost() {
 			return "", p.getErr(ErrIllegalEndEscape)
 		}
-		r, err := p.scanCharEscape()
+		r, err := p.scanCharEscape(false)
 		if err != nil {
 			return "", err
 		}

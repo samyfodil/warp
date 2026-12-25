@@ -141,18 +141,6 @@ func (rm *runMain) method(o js.Value, name string, args ...js.Value) (js.Value, 
 	return rm.r.Call(fn, o, args...)
 }
 
-// optionList is getOptionValue(name) of an option that is a list.
-func optionList(name string) []string {
-	vs, _ := builtin.OptionValue(name).([]any)
-	out := make([]string, 0, len(vs))
-	for _, v := range vs {
-		if s, ok := v.(string); ok {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
 // endsWith is StringPrototypeEndsWith(v, suffix).
 func (rm *runMain) endsWith(v js.Value, suffix string) (bool, error) {
 	if v.IsString() {
@@ -171,7 +159,7 @@ func (rm *runMain) endsWith(v js.Value, suffix string) (bool, error) {
 func (rm *runMain) resolveMainPath(main js.Value) (js.Value, error) {
 	const fn = "resolveMainPath"
 	var out js.Value
-	err := rm.f.in(fn, 33, 22, func() error {
+	err := rm.f.In(fn, 33, 22, func() error {
 		r := rm.r
 		loader, err := builtin.Require(r, "internal/modules/cjs/loader")
 		if err != nil {
@@ -181,21 +169,21 @@ func (rm *runMain) resolveMainPath(main js.Value) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		rm.f.at(fn, 34, 36)
+		rm.f.At(fn, 34, 36)
 		resolved, err := rm.m.path.ResolveValue(rm.m.path.Module(), main)
 		if err != nil {
 			return err
 		}
-		rm.f.at(fn, 34, 21)
+		rm.f.At(fn, 34, 21)
 		mainPath, err := rm.method(module, "_findPath", rm.str(resolved), rm.m.null, r.Bool(true))
 		if err != nil || !mainPath.ToBoolean() {
 			return err
 		}
-		if on, _ := builtin.OptionValue("--preserve-symlinks-main").(bool); on {
+		if builtin.OptionBool(rm.r, "--preserve-symlinks-main") {
 			out = mainPath
 			return nil
 		}
-		rm.f.at(fn, 39, 28)
+		rm.f.At(fn, 39, 28)
 		helpers, err := builtin.Require(r, "internal/modules/helpers")
 		if err != nil {
 			return err
@@ -204,7 +192,7 @@ func (rm *runMain) resolveMainPath(main js.Value) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		rm.f.at(fn, 40, 16)
+		rm.f.At(fn, 40, 16)
 		out, err = r.Call(toRealPath, js.Value{}, mainPath)
 		return err
 	})
@@ -217,14 +205,14 @@ func (rm *runMain) resolveMainPath(main js.Value) (js.Value, error) {
 func (rm *runMain) shouldUseESMLoader(mainPath js.Value) (bool, error) {
 	const fn = "shouldUseESMLoader"
 	var use bool
-	err := rm.f.in(fn, 55, 23, func() error {
-		if len(optionList("--experimental-loader")) > 0 || len(optionList("--import")) > 0 {
+	err := rm.f.In(fn, 55, 23, func() error {
+		if len(builtin.OptionList(rm.r, "--experimental-loader")) > 0 || len(builtin.OptionList(rm.r, "--import")) > 0 {
 			use = true
 			return nil
 		}
 		has := mainPath.ToBoolean()
 		suffix := func(line, col int, s string) (bool, error) {
-			rm.f.at(fn, line, col)
+			rm.f.At(fn, line, col)
 			return rm.endsWith(mainPath, s)
 		}
 		if has {
@@ -240,7 +228,7 @@ func (rm *runMain) shouldUseESMLoader(mainPath js.Value) (bool, error) {
 		if cjs, err := suffix(65, 20, ".cjs"); err != nil || cjs {
 			return err
 		}
-		if on, _ := builtin.OptionValue("--experimental-strip-types").(bool); on {
+		if builtin.OptionBool(rm.r, "--experimental-strip-types") {
 			if cts, err := suffix(68, 22, ".cts"); err != nil || cts {
 				return err
 			}
@@ -250,7 +238,7 @@ func (rm *runMain) shouldUseESMLoader(mainPath js.Value) (bool, error) {
 				return err
 			}
 		}
-		rm.f.at(fn, 73, 16)
+		rm.f.At(fn, 73, 16)
 		typ, err := rm.r.Call(rm.getNearestParentPackageJSONTypeFn, js.Value{}, mainPath)
 		if err != nil {
 			return err
@@ -266,40 +254,40 @@ func (rm *runMain) shouldUseESMLoader(mainPath js.Value) (bool, error) {
 // --entry-url names it).
 func (rm *runMain) executeUserEntryPoint(c js.FunctionCall) (js.Value, error) {
 	const fn = "executeUserEntryPoint"
-	return js.Value{}, rm.f.method(fn, 140, 7, c.This, rm.executeFn, func() error {
+	return js.Value{}, rm.f.Method(fn, 140, 7, c.This, rm.executeFn, func() error {
 		r := rm.r
 		main := c.Argument(0)
 		if main.IsUndefined() {
-			rm.f.at(fn, 137, 47)
+			rm.f.At(fn, 137, 47)
 			argv, err := rm.process.Get("argv")
 			if err != nil {
 				return err
 			}
-			rm.f.at(fn, 137, 51)
+			rm.f.At(fn, 137, 51)
 			if main, err = goutil.Get(r, argv, r.Number(1)); err != nil {
 				return err
 			}
 		}
-		entryURL, _ := builtin.OptionValue("--entry-url").(bool)
+		entryURL := builtin.OptionBool(rm.r, "--entry-url")
 		useESM := entryURL
 		var resolvedMain js.Value
 		if !entryURL {
-			rm.f.at(fn, 143, 20)
+			rm.f.At(fn, 143, 20)
 			var err error
 			if resolvedMain, err = rm.resolveMainPath(main); err != nil {
 				return err
 			}
-			rm.f.at(fn, 144, 20)
+			rm.f.At(fn, 144, 20)
 			if useESM, err = rm.shouldUseESMLoader(resolvedMain); err != nil {
 				return err
 			}
 		}
 		if !useESM {
-			rm.f.at(fn, 149, 23)
+			rm.f.At(fn, 149, 23)
 			if _, err := builtin.Require(r, "internal/modules/cjs/loader"); err != nil {
 				return err
 			}
-			rm.f.at(fn, 151, 5)
+			rm.f.At(fn, 151, 5)
 			_, err := rm.m.cjs.wrapModuleLoad(main, rm.m.null, r.Bool(true))
 			return err
 		}
@@ -310,17 +298,17 @@ func (rm *runMain) executeUserEntryPoint(c js.FunctionCall) (js.Value, error) {
 		var mainURL js.Value
 		var err error
 		if entryURL {
-			rm.f.at(fn, 154, 71)
+			rm.f.At(fn, 154, 71)
 			cwd, err := r.Call(rm.getCWDURL, js.Value{})
 			if err != nil {
 				return err
 			}
-			rm.f.at(fn, 154, 53)
+			rm.f.At(fn, 154, 53)
 			if mainURL, err = r.New(rm.urlCtor, mainPath, cwd); err != nil {
 				return err
 			}
 		} else {
-			rm.f.at(fn, 154, 86)
+			rm.f.At(fn, 154, 86)
 			if mainURL, err = r.Call(rm.pathToFileURL, js.Value{}, mainPath); err != nil {
 				return err
 			}
@@ -328,7 +316,7 @@ func (rm *runMain) executeUserEntryPoint(c js.FunctionCall) (js.Value, error) {
 		mainURL = mainURL.Keep()
 		callback, err := r.NewScopedMethod("", 1, func(c js.FunctionCall) (js.Value, error) {
 			var out js.Value
-			err := rm.f.in("", 159, 29, func() error {
+			err := rm.f.In("", 159, 29, func() error {
 				opts, err := r.NewObjectWithPrototype(rm.m.null)
 				if err != nil {
 					return err
@@ -341,7 +329,7 @@ func (rm *runMain) executeUserEntryPoint(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		rm.f.at(fn, 156, 5)
+		rm.f.At(fn, 156, 5)
 		_, err = rm.runEntry(callback)
 		return err
 	})
@@ -353,7 +341,7 @@ func (rm *runMain) executeUserEntryPoint(c js.FunctionCall) (js.Value, error) {
 // exit.
 func (rm *runMain) runEntryPointWithESMLoader(c js.FunctionCall) (js.Value, error) {
 	var out js.Value
-	err := rm.f.method("runEntryPointWithESMLoader", 120, 19, c.This, rm.runEntryFn, func() (err error) {
+	err := rm.f.Method("runEntryPointWithESMLoader", 120, 19, c.This, rm.runEntryFn, func() (err error) {
 		out, err = rm.runEntryBody(c.Argument(0))
 		return err
 	})
@@ -363,7 +351,7 @@ func (rm *runMain) runEntryPointWithESMLoader(c js.FunctionCall) (js.Value, erro
 // runEntry is runEntryPointWithESMLoader(callback), plainly called.
 func (rm *runMain) runEntry(callback js.Value) (js.Value, error) {
 	var out js.Value
-	err := rm.f.in("runEntryPointWithESMLoader", 120, 19, func() (err error) {
+	err := rm.f.In("runEntryPointWithESMLoader", 120, 19, func() (err error) {
 		out, err = rm.runEntryBody(callback)
 		return err
 	})
@@ -379,7 +367,7 @@ func (rm *runMain) runEntryBody(callback js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	rm.f.at("runEntryPointWithESMLoader", 124, 50)
+	rm.f.At("runEntryPointWithESMLoader", 124, 50)
 	return promise, g.SetKeyValue(rm.entryPromise, promise)
 }
 
@@ -398,7 +386,7 @@ func (rm *runMain) asyncRun(callback js.Value) (js.Value, error) {
 	if err := st.SetInternalField(rmCallback, callback); err != nil {
 		return js.Value{}, err
 	}
-	if err := rm.f.in(asyncRunName, 87, 26, func() error { return rm.start(st) }); err != nil {
+	if err := rm.f.In(asyncRunName, 87, 26, func() error { return rm.start(st) }); err != nil {
 		if err := m.EndErr(st, err); err != nil {
 			return js.Value{}, err
 		}
@@ -412,7 +400,7 @@ func (rm *runMain) start(st js.Value) error {
 	if err != nil {
 		return err
 	}
-	rm.f.at(asyncRunName, 87, 65)
+	rm.f.At(asyncRunName, 87, 65)
 	loader, err := rm.method(esmLoader, "getOrInitializeCascadedLoader")
 	if err != nil {
 		return err
@@ -421,19 +409,19 @@ func (rm *runMain) start(st js.Value) error {
 		return err
 	}
 	return rm.try(st, func() error {
-		if len(optionList("--import")) == 0 {
-			rm.f.at(asyncRunName, 96, 22)
+		if len(builtin.OptionList(rm.r, "--import")) == 0 {
+			rm.f.At(asyncRunName, 96, 22)
 			if _, err := rm.method(loader, "forceLoadHooks"); err != nil {
 				return err
 			}
 			return rm.awaitCallback(st)
 		}
-		rm.f.at(asyncRunName, 91, 25)
+		rm.f.At(asyncRunName, 91, 25)
 		cwd, err := rm.r.Call(rm.getCWDURL, js.Value{})
 		if err != nil {
 			return err
 		}
-		rm.f.at(asyncRunName, 91, 37)
+		rm.f.At(asyncRunName, 91, 37)
 		parentURL, err := goutil.Get(rm.r, cwd, rm.str("href"))
 		if err != nil {
 			return err
@@ -466,17 +454,17 @@ func (rm *runMain) try(st js.Value, body func() error) error {
 // set, else triggerUncaughtException(err, true).
 func (rm *runMain) catch(ex js.Value) error {
 	r := rm.r
-	rm.f.at(asyncRunName, 100, 9)
+	rm.f.At(asyncRunName, 100, 9)
 	has, err := r.Call(rm.hasCaptureCallback, js.Value{})
 	if err != nil {
 		return err
 	}
 	if has.ToBoolean() {
-		rm.f.at(asyncRunName, 101, 15)
+		rm.f.At(asyncRunName, 101, 15)
 		_, err := rm.method(rm.process, "_fatalException", ex)
 		return err
 	}
-	rm.f.at(asyncRunName, 104, 5)
+	rm.f.At(asyncRunName, 104, 5)
 	_, err = r.Call(rm.triggerUncaught, js.Value{}, ex, r.Bool(true))
 	return err
 }
@@ -486,22 +474,22 @@ func (rm *runMain) awaitImport(st js.Value, i int) error {
 	if err := st.SetInternalFieldNumber(rmIndex, float64(i)); err != nil {
 		return err
 	}
-	rm.f.at(asyncRunName, 93, 30)
-	p, err := rm.method(agen.Field(st, rmLoader), "import", rm.str(optionList("--import")[i]), agen.Field(st, rmParentURL), rm.m.emptyObject)
+	rm.f.At(asyncRunName, 93, 30)
+	p, err := rm.method(agen.Field(st, rmLoader), "import", rm.str(builtin.OptionList(rm.r, "--import")[i]), agen.Field(st, rmParentURL), rm.m.emptyObject)
 	if err != nil {
 		return err
 	}
-	return rm.machines.AwaitAt(st, p, rmAwaitImport, rm.f.site(asyncRunName, 93, 9), js.Value{})
+	return rm.machines.AwaitAt(st, p, rmAwaitImport, rm.f.Site(asyncRunName, 93, 9), js.Value{})
 }
 
 // awaitCallback awaits callback(loader).
 func (rm *runMain) awaitCallback(st js.Value) error {
-	rm.f.at(asyncRunName, 98, 11)
+	rm.f.At(asyncRunName, 98, 11)
 	v, err := rm.r.Call(agen.Field(st, rmCallback), js.Value{}, agen.Field(st, rmLoader))
 	if err != nil {
 		return err
 	}
-	return rm.machines.AwaitAt(st, v, rmAwaitCallback, rm.f.site(asyncRunName, 98, 5), js.Value{})
+	return rm.machines.AwaitAt(st, v, rmAwaitCallback, rm.f.Site(asyncRunName, 98, 5), js.Value{})
 }
 
 // step goes on after one of the function's awaits settles, in its frame at that await.
@@ -510,13 +498,13 @@ func (rm *runMain) step(st js.Value, phase int, ok bool, v js.Value) error {
 	if phase == rmAwaitImport {
 		line, col = 93, 9
 	}
-	err := rm.f.in(asyncRunName, line, col, func() error {
+	err := rm.f.In(asyncRunName, line, col, func() error {
 		return rm.try(st, func() error {
 			if !ok {
 				return rm.r.Throw(v)
 			}
 			if phase == rmAwaitImport {
-				if i := agen.IntField(st, rmIndex) + 1; i < len(optionList("--import")) {
+				if i := agen.IntField(st, rmIndex) + 1; i < len(builtin.OptionList(rm.r, "--import")) {
 					return rm.awaitImport(st, i)
 				}
 				return rm.awaitCallback(st)

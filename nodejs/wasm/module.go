@@ -113,14 +113,14 @@ func (s *realm) defineModuleStatics() error {
 		return m, nil
 	}
 	descriptors := func(list []js.Value) (js.Value, error) { return s.r.NewArray(list...) }
-	if err := s.method(ctor, "exports", 1, func(call js.FunctionCall) (js.Value, error) {
-		m, err := arg(call, "WebAssembly.Module.exports()")
+	if err := s.method(ctor, "imports", 1, func(call js.FunctionCall) (js.Value, error) {
+		m, err := arg(call, "WebAssembly.Module.imports()")
 		if err != nil {
 			return js.Value{}, err
 		}
 		var out []js.Value
-		for _, e := range m.decoded.ExportSection {
-			o, err := s.object("name", e.Name, "kind", externKinds[byte(e.Type)])
+		for _, i := range m.decoded.ImportSection {
+			o, err := s.object("module", i.Module, "name", i.Name, "kind", externKinds[byte(i.Type)])
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -130,14 +130,14 @@ func (s *realm) defineModuleStatics() error {
 	}); err != nil {
 		return err
 	}
-	if err := s.method(ctor, "imports", 1, func(call js.FunctionCall) (js.Value, error) {
-		m, err := arg(call, "WebAssembly.Module.imports()")
+	if err := s.method(ctor, "exports", 1, func(call js.FunctionCall) (js.Value, error) {
+		m, err := arg(call, "WebAssembly.Module.exports()")
 		if err != nil {
 			return js.Value{}, err
 		}
 		var out []js.Value
-		for _, i := range m.decoded.ImportSection {
-			o, err := s.object("module", i.Module, "name", i.Name, "kind", externKinds[byte(i.Type)])
+		for _, e := range m.decoded.ExportSection {
+			o, err := s.object("name", e.Name, "kind", externKinds[byte(e.Type)])
 			if err != nil {
 				return js.Value{}, err
 			}

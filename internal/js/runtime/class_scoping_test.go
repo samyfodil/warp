@@ -55,7 +55,7 @@ func TestUsingForOfIsALexicalDeclaration(t *testing.T) {
 
 // Each `static { … }` block is its own function (ClassStaticBlockDefinitionEvaluation builds its body
 // with OrdinaryFunctionCreate), so a `var` it declares is scoped to that block alone. Ablation:
-// concatenate the static units back into one <static-init> function.
+// concatenate the static units back into one static initializer function.
 func TestClassStaticBlockIsItsOwnVarScope(t *testing.T) {
 	cases := []struct {
 		name, src string

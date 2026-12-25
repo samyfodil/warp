@@ -5,7 +5,9 @@
 //	                             run through a link named python, python3 or python3.12)
 //	warp js [flags] <script.js | app.wjs | -> [args...]
 //	                             run JavaScript (also: warp javascript)
-//	warp node app.js [args...]   run a Node.js program (also: warp js -node)
+//	warp node [flags] [node's options] [app.js | -e code | -] [args...]
+//	                             run a Node.js program with node's command line (also: warp js
+//	                             -node): NODE_OPTIONS, node's options and V8's, after warp's flags
 //	warp <file> [args...]        run a file in the language its extension, .warp header or #! line
 //	                             names; Python's own options (-c, -I, -X...) or `-m module` choose
 //	                             Python, warp's flags (-e, -tier...) JavaScript
@@ -56,6 +58,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/internal/bytecode"
@@ -72,6 +75,10 @@ const (
 	exitUsage = 2 // it never ran: bad flags, unreadable file, parse or compile error
 )
 
+// perfNamed is whether the process writes a perf map, by -perf-map or node's --perf-basic-prof: the
+// map then names warp's own code once it has moved onto huge pages (hugeTextLater).
+var perfNamed atomic.Bool
+
 func main() {
 	lang, args := chooseLang(os.Args[0], os.Args[1:])
 	switch lang {
@@ -82,7 +89,7 @@ func main() {
 	case langBuild:
 		os.Exit(buildMain(args))
 	case langArchive:
-		hugeTextLater(false)
+		hugeTextLater()
 		code, err := runArchive(args[0], args[1:], 256, nil)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "warp:", err)
@@ -114,16 +121,21 @@ func jsMain(args []string) int {
 		bigPages = fs.Bool("largepages", true, "on Linux, move warp's own code onto 2 MiB pages once the process has run two seconds: fewer instruction TLB misses for a long-running server, for about 26 MiB more memory (-largepages=false keeps 4 KiB pages)")
 	)
 	fs.Usage = func() {
-		fmt.Fprintf(os.Stderr, "usage: warp py [option] ... [-c cmd | -m mod | file | -] [arg] ...\n       warp js [flags] <script.js | app.wjs | -> [args...]\n       warp node app.js [args...]\n       warp <file> [args...]\n       warp -o <app.wjs | prog.wpy> <source>\n\nJavaScript flags:\n")
+		fmt.Fprintf(os.Stderr, "usage: warp py [option] ... [-c cmd | -m mod | file | -] [arg] ...\n       warp js [flags] <script.js | app.wjs | -> [args...]\n       warp node [flags] [node's options] [app.js | -e code | -] [args...]\n       warp <file> [args...]\n       warp -o <app.wjs | prog.wpy> <source>\n\nJavaScript flags:\n")
 		fs.PrintDefaults()
 	}
+	nodeArgs := []string(nil)
+	if i := nodeArgsStart(fs, args); i >= 0 {
+		args, nodeArgs = args[:i], args[i:]
+	}
 	fs.Parse(args)
+	perfNamed.Store(*perfMap)
 
 	if *asNode {
 		if *bigPages {
-			hugeTextLater(*perfMap)
+			hugeTextLater()
 		}
-		return mainNode(*evalSrc, *asModule, *doPrint, *tier, *memMiB, *cacheDir, *perfMap, *tier2, *shapes, *jitStats, *gen, *inc, fs.Args())
+		return mainNode(*evalSrc, *asModule, *doPrint, *outPath, *tier, *memMiB, *cacheDir, *perfMap, *tier2, *shapes, *jitStats, *gen, *inc, nodeArgs)
 	}
 	if rest := fs.Args(); *evalSrc == "" && len(rest) > 0 && (*outPath != "" || isPython(rest[0])) {
 		if *outPath != "" {
@@ -151,7 +163,7 @@ func jsMain(args []string) int {
 		return pyMain("warp", os.Args, pyArgs)
 	}
 	if *bigPages {
-		hugeTextLater(*perfMap)
+		hugeTextLater()
 	}
 
 	src, name, err := readSource(*evalSrc, fs.Args())
@@ -209,14 +221,41 @@ func jsMain(args []string) int {
 	return code
 }
 
-// mainNode is main for -node. The flags that shape a plain script run do not apply to a node program.
-func mainNode(evalSrc string, asModule, doPrint bool, tier string, memMiB int, cacheDir string, perfMap bool, tier2 string, shapes, jitStats, gen, inc bool, args []string) int {
-	if evalSrc != "" || asModule || doPrint {
-		fmt.Fprintln(os.Stderr, "warp: -node runs a file; it does not take -e, -m or -print")
-		return exitUsage
+// nodeArgsStart is where node's command line starts in args, after warp's flags, when they include
+// -node: at the first argument that is not one of warp's flags, or is one of the flags -node does not
+// take (-e, -m, -print, -o), which are node's there. It is -1 without -node.
+func nodeArgsStart(fs *flag.FlagSet, args []string) int {
+	asNode := false
+	i := 0
+	for i < len(args) {
+		arg := args[i]
+		if len(arg) < 2 || arg[0] != '-' || arg == "--" {
+			break
+		}
+		name, _, hasValue := strings.Cut(strings.TrimPrefix(arg[1:], "-"), "=")
+		f := fs.Lookup(name)
+		if f == nil || asNode && notNodeFlags[name] {
+			break
+		}
+		asNode = asNode || name == "node"
+		i++
+		if b, ok := f.Value.(interface{ IsBoolFlag() bool }); !hasValue && !(ok && b.IsBoolFlag()) {
+			i++
+		}
 	}
-	if len(args) == 0 || args[0] == "-" {
-		fmt.Fprintln(os.Stderr, "warp: -node needs a file")
+	if !asNode {
+		return -1
+	}
+	return min(i, len(args))
+}
+
+// notNodeFlags are warp js's flags that do not shape a node program.
+var notNodeFlags = map[string]bool{"e": true, "m": true, "print": true, "o": true}
+
+// mainNode is main for -node: warp's flags that shape the engine, then node's command line args.
+func mainNode(evalSrc string, asModule, doPrint bool, outPath, tier string, memMiB int, cacheDir string, perfMap bool, tier2 string, shapes, jitStats, gen, inc bool, args []string) int {
+	if evalSrc != "" || asModule || doPrint || outPath != "" {
+		fmt.Fprintln(os.Stderr, "warp: -node takes node's command line after warp's flags: give -e, -p and the like there; -m and -o do not apply")
 		return exitUsage
 	}
 	var opts []js.Option
@@ -246,7 +285,7 @@ func mainNode(evalSrc string, asModule, doPrint bool, tier string, memMiB int, c
 		opts = append(opts, js.WithHandoffCensus())
 	}
 	opts = append(opts, js.WithGenerational(gen), js.WithIncrementalMarking(inc))
-	code, err := runNode(args[0], args[1:], memMiB, opts)
+	code, err := runNode(args, memMiB, opts)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "warp:", err)
 	}

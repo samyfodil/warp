@@ -110,7 +110,7 @@ func (m *mod) fileURLToPathIn(path, options js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if protocol.String() != "file:" || !protocol.IsString() {
+	if !protocol.EqualsString("file:") {
 		m.at(fn, 1510, 11)
 		return js.Value{}, errors.Coded(r, "TypeError", "ERR_INVALID_URL_SCHEME", "The URL must be of scheme file")
 	}
@@ -213,7 +213,7 @@ func (m *mod) pathFromURLPosix(u js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if !h.IsString() || h.String() != "" {
+	if !h.EqualsString("") {
 		m.at(fn, 1487, 11)
 		return js.Value{}, errors.Coded(m.r, "TypeError", "ERR_INVALID_FILE_URL_HOST", `File URL host must be "localhost" or empty on `+goutil.Platform())
 	}
@@ -377,7 +377,7 @@ func (m *mod) urlToHttpOptions(call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	if port := parts["port"]; !(port.IsString() && port.String() == "") {
+	if port := parts["port"]; !(port.EqualsString("")) {
 		n, err := port.ToNumber()
 		if err != nil {
 			return js.Value{}, err

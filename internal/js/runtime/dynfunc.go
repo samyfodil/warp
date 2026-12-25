@@ -59,11 +59,11 @@ func (vm *VM) createDynamicFunction(this value.Value, args []value.Value, prefix
 	if !ok {
 		prog, perr := parser.Parse(dynamicFunctionSource, src, vm.ParseOptions()...)
 		if perr != nil {
-			return vm.throwSyntaxError(perr.Error()) // a bad params/body is a SyntaxError
+			return vm.throwCompileError(perr, 0, 0) // a bad params/body is a SyntaxError
 		}
 		a, cerr := compiler.Compile(prog)
 		if cerr != nil {
-			return vm.throwSyntaxError(cerr.Error())
+			return vm.throwCompileError(cerr, 0, 0)
 		}
 		e = &evalCacheEntry{art: a}
 		evalCachePut(evalCacheKey{src: src, disabled: vm.disabled}, e)

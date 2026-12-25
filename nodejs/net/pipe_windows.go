@@ -6,6 +6,7 @@ import (
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
+	"github.com/samyfodil/warp/nodejs/internal/streambase"
 )
 
 // On Windows a pipe is a named pipe of the host's (hostos.PipeStreams), as libuv's uv_pipe_t is:
@@ -19,6 +20,39 @@ func (t *conn) pipeStreams() (hostos.PipeStreams, error) {
 		return nil, syscall.ENOTSUP
 	}
 	return ps, nil
+}
+
+// pipeOSMethods is what a Pipe has on Windows only: setPendingInstances, uv_pipe_pending_instances,
+// the instances of the server it binds, which a bound pipe keeps as they are.
+func pipeOSMethods(method methodMaker) []namedFunc {
+	return []namedFunc{{"setPendingInstances", method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+		n, err := call.Argument(0).ToInt32()
+		if err != nil {
+			return js.Value{}, err
+		}
+		if t.Fd() < 0 {
+			t.pendingInstances = int(n)
+		}
+		return js.Value{}, nil
+	})}}
+}
+
+// tcpOSMethods is what a TCP has on Windows only: setSimultaneousAccepts,
+// uv_tcp_simultaneous_accepts, which turns a server's many waiting accepts into one and never back.
+func tcpOSMethods(r *js.Runtime, method methodMaker) []namedFunc {
+	return []namedFunc{{"setSimultaneousAccepts", method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+		enable := call.Argument(0).IsBool() && call.Argument(0).ToBoolean()
+		switch {
+		case t.connection:
+			return r.ToValue(streambase.UVErr("EINVAL"))
+		case enable != t.singleAccept:
+			return r.ToValue(0)
+		case enable:
+			return r.ToValue(streambase.UVErr("ENOTSUP"))
+		}
+		t.singleAccept = true
+		return r.ToValue(0)
+	})}}
 }
 
 // chmodPipe lets everyone read and/or write the pipe: its name is no file to chmod.
@@ -38,7 +72,7 @@ func (t *conn) bindPipe(name string) error {
 	if t.Fd() >= 0 {
 		return syscall.EINVAL
 	}
-	fd, err := ps.PipeBind(name)
+	fd, err := ps.PipeBind(name, t.pendingInstances)
 	if err != nil {
 		return err
 	}

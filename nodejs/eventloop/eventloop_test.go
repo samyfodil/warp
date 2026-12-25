@@ -933,6 +933,10 @@ func newLoop(t *testing.T, opts ...Option) *EventLoop {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := DefineGlobals(loop.vm, "setTimeout", "clearTimeout", "setInterval", "clearInterval", "setImmediate",
+		"clearImmediate", "queueMicrotask"); err != nil {
+		t.Fatal(err)
+	}
 	return loop
 }
 

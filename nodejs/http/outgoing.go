@@ -875,12 +875,15 @@ func (m *outgoingMod) values(dst []js.Value, outputData, chunked, hwm, reject js
 
 // configure gives this the fields of tmpl at once, EventEmitter's in their places before
 // Stream.call(this) sets them, or, when ee, holding what it sets (the receiver is new made and no
-// Stream.call(this) is needed once they are given); a receiver the template cannot configure gets
-// each in turn.
+// Stream.call(this) is needed once they are given); a receiver the template cannot configure, or one
+// whose EventEmitter.init is not events' own, gets Stream.call(this) and then each in turn.
 func (m *outgoingMod) configure(this js.Value, tmpl *js.ObjectTemplate, fields []messageField, values []js.Value, ee bool) error {
-	ok, err := tmpl.Configure(this, values...)
-	if err != nil || (ok && ee) {
-		return err
+	var ok bool
+	var err error
+	if events.OwnInit(m.r) {
+		if ok, err = tmpl.Configure(this, values...); err != nil || (ok && ee) {
+			return err
+		}
 	}
 	if _, err := m.stream.Call(this); err != nil || ok {
 		return err

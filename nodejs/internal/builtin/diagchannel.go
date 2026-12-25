@@ -447,7 +447,7 @@ func (m *dcMod) installActive() error {
 			if subs, err = m.get(this, "_subscribers"); err != nil {
 				return js.Value{}, err
 			}
-			if _, err := m.prim("ArrayPrototypePush", subs, sub); err != nil {
+			if err := subs.Push(sub); err != nil {
 				return js.Value{}, err
 			}
 			name, err := m.nameOf(this)
@@ -1298,7 +1298,7 @@ func requireDiagnosticsChannel(r *js.Runtime, module js.Value) error {
 		if err != nil {
 			return err
 		}
-		if err := v.DefineDataProperty("length", m.val(f.length), false, false, true); err != nil {
+		if err := r.MakeConstructor(v, f.length); err != nil {
 			return err
 		}
 		if err := exports.Set(f.name, v); err != nil {

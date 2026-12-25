@@ -1,0 +1,42 @@
+script "var a = 1;\n  (" | SyntaxError | "Unexpected end of input" | "/s/p.js:2\n  (\n   \n" | true | "/s/p.js:2\n  (\n   \n\nSyntaxError: Unexpected end of input" | at new Script (node:vm:117:7)
+script "a b" | SyntaxError | "Unexpected identifier 'b'" | "/s/p.js:1\na b\n  ^\n" | true | "/s/p.js:1\na b\n  ^\n\nSyntaxError: Unexpected identifier 'b'" | at new Script (node:vm:117:7)
+script "function () {}" | SyntaxError | "Function statements require a function name" | "/s/p.js:1\nfunction () {}\n^^^^^^^^\n" | true | "/s/p.js:1\nfunction () {}\n^^^^^^^^\n\nSyntaxError: Function statements require a function name" | at new Script (node:vm:117:7)
+script "function* () {}" | SyntaxError | "Function statements require a function name" | "/s/p.js:1\nfunction* () {}\n        ^\n" | true | "/s/p.js:1\nfunction* () {}\n        ^\n\nSyntaxError: Function statements require a function name" | at new Script (node:vm:117:7)
+script "}" | SyntaxError | "Unexpected token '}'" | "/s/p.js:1\n}\n^\n" | true | "/s/p.js:1\n}\n^\n\nSyntaxError: Unexpected token '}'" | at new Script (node:vm:117:7)
+script "if (a) }" | SyntaxError | "Unexpected token '}'" | "/s/p.js:1\nif (a) }\n       ^\n" | true | "/s/p.js:1\nif (a) }\n       ^\n\nSyntaxError: Unexpected token '}'" | at new Script (node:vm:117:7)
+script "x = ☃" | SyntaxError | "Invalid or unexpected token" | "/s/p.js:1\nx = ☃\n    \n" | true | "/s/p.js:1\nx = ☃\n    \n\nSyntaxError: Invalid or unexpected token" | at new Script (node:vm:117:7)
+script "x = 💩" | SyntaxError | "Invalid or unexpected token" | "/s/p.js:1\nx = 💩\n    ^\n" | true | "/s/p.js:1\nx = 💩\n    ^\n\nSyntaxError: Invalid or unexpected token" | at new Script (node:vm:117:7)
+script "x = #" | SyntaxError | "Invalid or unexpected token" | "/s/p.js:1\nx = #\n    ^\n" | true | "/s/p.js:1\nx = #\n    ^\n\nSyntaxError: Invalid or unexpected token" | at new Script (node:vm:117:7)
+script "x ☃ y" | SyntaxError | "Invalid or unexpected token" | "/s/p.js:1\nx ☃ y\n  \n" | true | "/s/p.js:1\nx ☃ y\n  \n\nSyntaxError: Invalid or unexpected token" | at new Script (node:vm:117:7)
+script "1 +" | SyntaxError | "Unexpected end of input" | "/s/p.js:1\n1 +\n   \n" | true | "/s/p.js:1\n1 +\n   \n\nSyntaxError: Unexpected end of input" | at new Script (node:vm:117:7)
+script "var 1" | SyntaxError | "Unexpected number" | "/s/p.js:1\nvar 1\n    ^\n" | true | "/s/p.js:1\nvar 1\n    ^\n\nSyntaxError: Unexpected number" | at new Script (node:vm:117:7)
+script "a.b c" | SyntaxError | "Unexpected identifier 'c'" | "/s/p.js:1\na.b c\n    ^\n" | true | "/s/p.js:1\na.b c\n    ^\n\nSyntaxError: Unexpected identifier 'c'" | at new Script (node:vm:117:7)
+script "f(1 2)" | SyntaxError | "missing ) after argument list" | "/s/p.js:1\nf(1 2)\n  ^\n" | true | "/s/p.js:1\nf(1 2)\n  ^\n\nSyntaxError: missing ) after argument list" | at new Script (node:vm:117:7)
+script "[1, 2" | SyntaxError | "Unexpected end of input" | "/s/p.js:1\n[1, 2\n     \n" | true | "/s/p.js:1\n[1, 2\n     \n\nSyntaxError: Unexpected end of input" | at new Script (node:vm:117:7)
+script "({ a: 1 b })" | SyntaxError | "Unexpected identifier 'b'" | "/s/p.js:1\n({ a: 1 b })\n        ^\n" | true | "/s/p.js:1\n({ a: 1 b })\n        ^\n\nSyntaxError: Unexpected identifier 'b'" | at new Script (node:vm:117:7)
+script "x = `a" | SyntaxError | "Unexpected end of input" | "/s/p.js:1\nx = `a\n      \n" | true | "/s/p.js:1\nx = `a\n      \n\nSyntaxError: Unexpected end of input" | at new Script (node:vm:117:7)
+script "x = \"a\n\"" | SyntaxError | "Invalid or unexpected token" | "/s/p.js:1\nx = \"a\n    ^^\n" | true | "/s/p.js:1\nx = \"a\n    ^^\n\nSyntaxError: Invalid or unexpected token" | at new Script (node:vm:117:7)
+script "x\ty z" | SyntaxError | "Unexpected identifier 'y'" | "/s/p.js:1\nx\ty z\n \t^\n" | true | "/s/p.js:1\nx\ty z\n \t^\n\nSyntaxError: Unexpected identifier 'y'" | at new Script (node:vm:117:7)
+script "new a?.b()" | SyntaxError | "Invalid optional chain from new expression" | "/s/p.js:1\nnew a?.b()\n     ^^\n" | true | "/s/p.js:1\nnew a?.b()\n     ^^\n\nSyntaxError: Invalid optional chain from new expression" | at new Script (node:vm:117:7)
+script "new a?.b" | SyntaxError | "Invalid optional chain from new expression" | "/s/p.js:1\nnew a?.b\n     ^^\n" | true | "/s/p.js:1\nnew a?.b\n     ^^\n\nSyntaxError: Invalid optional chain from new expression" | at new Script (node:vm:117:7)
+script "new a()?.b" no throw
+script "new new a()?.b" | SyntaxError | "Invalid optional chain from new expression" | "/s/p.js:1\nnew new a()?.b\n           ^^\n" | true | "/s/p.js:1\nnew new a()?.b\n           ^^\n\nSyntaxError: Invalid optional chain from new expression" | at new Script (node:vm:117:7)
+script offsets | SyntaxError | "Unexpected identifier 'b'" | "/s/o.js:4\na b\n  ^\n" | true | "/s/o.js:4\na b\n  ^\n\nSyntaxError: Unexpected identifier 'b'" | at new Script (node:vm:117:7)
+script offsets line 2 | SyntaxError | "Unexpected identifier 'b'" | "/s/o.js:5\n a b\n   ^\n" | true | "/s/o.js:5\n a b\n   ^\n\nSyntaxError: Unexpected identifier 'b'" | at new Script (node:vm:117:7)
+runInThisContext | SyntaxError | "Unexpected identifier 'b'" | "/s/r.js:1\na b\n  ^\n" | true | "/s/r.js:1\na b\n  ^\n\nSyntaxError: Unexpected identifier 'b'" | at new Script (node:vm:117:7)
+compileFunction | SyntaxError | "Unexpected end of input" | "/s/f.js:1\n(\n \n" | true | "/s/f.js:1\n(\n \n\nSyntaxError: Unexpected end of input" | at internalCompileFunction (node:internal/vm:128:18)
+compileFunction body | SyntaxError | "Unexpected identifier 'y'" | "/s/f.js:2\n  x y\n    ^\n" | true | "/s/f.js:2\n  x y\n    ^\n\nSyntaxError: Unexpected identifier 'y'" | at internalCompileFunction (node:internal/vm:128:18)
+compileFunction offsets | SyntaxError | "Unexpected identifier 'b'" | "/s/f.js:3\na b\n  ^\n" | true | "/s/f.js:3\na b\n  ^\n\nSyntaxError: Unexpected identifier 'b'" | at internalCompileFunction (node:internal/vm:128:18)
+eval | SyntaxError | "Unexpected identifier 'b'" | "undefined" | false | "SyntaxError: Unexpected identifier 'b'" | <fixture>
+indirect eval | SyntaxError | "Unexpected end of input" | "undefined" | false | "SyntaxError: Unexpected end of input" | <fixture>
+Function | SyntaxError | "Unexpected identifier 'b'" | "undefined" | false | "SyntaxError: Unexpected identifier 'b'" | <fixture>
+ModuleWrap | SyntaxError | "Unexpected end of input" | "file:///z.mjs:1\nexport const a = (\n                  \n" | false | "SyntaxError: Unexpected end of input" | <fixture>
+ModuleWrap token | SyntaxError | "Unexpected token 'export'" | "file:///z.mjs:2\nexport y\n^^^^^^\n" | false | "SyntaxError: Unexpected token 'export'" | <fixture>
+ModuleWrap "import { \"a\" } from \"x\";" | SyntaxError | "Unexpected reserved word" | "file:///z.mjs:1\nimport { \"a\" } from \"x\";\n         ^^^\n" | false | "SyntaxError: Unexpected reserved word" | <fixture>
+ModuleWrap "import { if } from \"x\";" | SyntaxError | "Unexpected reserved word" | "file:///z.mjs:1\nimport { if } from \"x\";\n         ^^\n" | false | "SyntaxError: Unexpected reserved word" | <fixture>
+ModuleWrap "import { let } from \"x\";" | SyntaxError | "Unexpected reserved word" | "file:///z.mjs:1\nimport { let } from \"x\";\n         ^^^\n" | false | "SyntaxError: Unexpected reserved word" | <fixture>
+ModuleWrap "import { await } from \"x\";" | SyntaxError | "Unexpected reserved word" | "file:///z.mjs:1\nimport { await } from \"x\";\n         ^^^^^\n" | false | "SyntaxError: Unexpected reserved word" | <fixture>
+ModuleWrap "import { implements } from \"x\";" | SyntaxError | "Unexpected reserved word" | "file:///z.mjs:1\nimport { implements } from \"x\";\n         ^^^^^^^^^^\n" | false | "SyntaxError: Unexpected reserved word" | <fixture>
+ModuleWrap "import { \"a\" as a, b, c as if2 } from \"x\";" no throw
+require | SyntaxError | "Unexpected identifier 'b'" | "<tmp>\\bad.js:3\n  b: 2\n  ^\n" | true | "<tmp>\\bad.js:3\n  b: 2\n  ^\n\nSyntaxError: Unexpected identifier 'b'" | at wrapSafe (node:internal/modules/cjs/loader:1666:18)
+import | SyntaxError | "Unexpected token ';'" | "file://<tmp>/bad.mjs:2\nexport const b = ;\n                 ^\n" | false | "SyntaxError: Unexpected token ';'" | at compileSourceTextModule (node:internal/modules/esm/utils:344:16)

@@ -44,6 +44,13 @@ const writevKeep = 1 << 20
 // readBufs are read's buffers: every listener copies what it keeps of a read before returning.
 var readBufs = sync.Pool{New: func() any { return new([readSize]byte) }}
 
+// ReadBuf is a read buffer of libuv's size, from the pool reads share; PutReadBuf gives it back once
+// what was read into it has been copied.
+func ReadBuf() *[readSize]byte { return readBufs.Get().(*[readSize]byte) }
+
+// PutReadBuf gives back a buffer ReadBuf returned.
+func PutReadBuf(b *[readSize]byte) { readBufs.Put(b) }
+
 // Hooks are what a handle's class does on its descriptor's events beyond reading and writing.
 type Hooks struct {
 	// Readable runs instead of reading when the class waits for its own readiness (a listening
@@ -69,6 +76,12 @@ type Base interface {
 	FD() int
 }
 
+// A SyncReader is a Base whose ReadStart emits its reads before it returns, as HeapSnapshotStream
+// serializes the whole snapshot: what onread throws reaches readStart's caller.
+type SyncReader interface {
+	ReadStartSync() (int, error)
+}
+
 // Listener is a StreamListener pushed on a stream (an HTTP parser consuming its socket, a TLS
 // session over it): it gets every read, nread > 0 with the bytes, or a negative libuv code for the
 // end or an error.
@@ -85,6 +98,21 @@ type Common struct {
 
 	userBuf                 js.Value
 	BytesRead, BytesWritten int64
+
+	// onread is the handle's onread, the function its reads go to; onStream marks it as
+	// stream_base_commons' onStreamRead, which the commons keep.
+	onread   js.Value
+	onStream bool
+}
+
+// onreadFn is the handle's onread.
+func (c *Common) onreadFn() js.Value {
+	if c.onStream {
+		if cm := commonsOf(c.R); cm != nil {
+			return cm.onStreamRead
+		}
+	}
+	return c.onread
 }
 
 // Core is c itself, for a Base that embeds it.
@@ -123,6 +151,7 @@ type Stream struct {
 	unwritable bool // uv_shutdown cleared the handle's writable flag: later writes are UV_EPIPE
 	closing    bool
 	untrack    func() // out of the loop's handle wraps
+	ipc        *ipc   // an IPC pipe's (SetIPC), nil for any other stream
 }
 
 // request is a write or shutdown: a JS request object (its oncomplete), or Go's done.
@@ -135,7 +164,10 @@ type request struct {
 
 type write struct {
 	request
-	data []byte
+	data    []byte
+	writing int     // bytes the descriptor took and still writes (a Windows pipe's), which the request waits for
+	send    *Stream // the handle that goes with the first bytes (WriteHandle), nil for none
+	xfer    *ipcXfer
 }
 
 // object is the request's JS object: its own, or its wrap's for a request that keeps none.
@@ -288,6 +320,25 @@ func (s *state) setState(r *js.Runtime, field int, v int32) {
 	}
 }
 
+// ReadState is streamBaseState's kReadBytesOrError and kArrayBufferOffset: the read an onread is
+// called for.
+func ReadState(r *js.Runtime) (nread, offset int32, err error) {
+	s, err := getState(r)
+	if err != nil {
+		return 0, 0, err
+	}
+	return s.getState(r, kReadBytesOrError), s.getState(r, kArrayBufferOffset), nil
+}
+
+// LastWriteWasAsync is streamBaseState[kLastWriteWasAsync]: the last write did not finish at once.
+func LastWriteWasAsync(r *js.Runtime) (bool, error) {
+	s, err := getState(r)
+	if err != nil {
+		return false, err
+	}
+	return s.getState(r, kLastWriteWasAsync) != 0, nil
+}
+
 // New makes the stream of a handle object obj, of provider provider, with no descriptor yet. The
 // handle keeps the loop alive until it closes or JS unrefs it, as a libuv handle does once active;
 // a handle that does nothing yet is not active, so New leaves it unreferenced until Activate.
@@ -320,7 +371,7 @@ func newStream(r *js.Runtime, obj js.Value, provider int, fdio hostos.StreamIO) 
 		return nil, err
 	}
 	st.Wrap = w
-	st.untrack = loop.TrackHandleWrap(w, func() bool { return st.refWanted })
+	st.untrack = loop.TrackHandleWrap(w, st, func() bool { return st.refWanted })
 	if err := r.SetHostData(obj, st); err != nil {
 		return nil, err
 	}
@@ -486,7 +537,9 @@ func (st *Stream) read() error {
 		}
 		var n int
 		var err error
-		if st.file != nil {
+		if st.ipc != nil {
+			n, err = st.recvIPC(buf)
+		} else if st.file != nil {
 			n, err = st.file.read(buf)
 		} else {
 			n, err = st.fdio.Read(st.fd, buf)
@@ -494,6 +547,11 @@ func (st *Stream) read() error {
 		switch {
 		case n > 0:
 			st.BytesRead += int64(n)
+			if st.ipc != nil && len(st.ipc.got) > 0 {
+				if err := st.pendingHandle(); err != nil {
+					return err
+				}
+			}
 			if err := st.EmitRead(n, buf[:n]); err != nil {
 				return err
 			}
@@ -505,10 +563,12 @@ func (st *Stream) read() error {
 		case err == nil || errors.Is(err, io.EOF):
 			st.eof = true
 			st.reading = false
+			st.settle() // uv__stream_eof stops the handle before read_cb
 			code, _ := builtin.UVErrno("EOF")
 			return st.EmitRead(code, nil)
 		default:
 			st.reading = false
+			st.settle()
 			_, code, _ := builtin.UVError(err)
 			return st.EmitRead(code, nil)
 		}
@@ -523,10 +583,7 @@ func (st *Common) EmitToJS(nread int, data []byte) error {
 	if err != nil {
 		return err
 	}
-	onread, err := st.Object().Get("onread")
-	if err != nil {
-		return err
-	}
+	onread := st.onreadFn()
 	if !onread.IsFunction() {
 		return nil
 	}
@@ -614,7 +671,7 @@ func (st *Stream) Write(req js.Value, data []byte) (int, error) {
 	if st.unwritable || st.file != nil && st.file.wr == nil {
 		return uvErr("EPIPE"), nil
 	}
-	n := 0
+	n, writing := 0, 0
 	if len(st.writes) == 0 {
 		var werr error
 		n, werr = st.tryWrite(data)
@@ -623,8 +680,13 @@ func (st *Stream) Write(req js.Value, data []byte) (int, error) {
 		}
 		st.BytesWritten += int64(n)
 		if n == len(data) {
-			s.setState(st.R, kLastWriteWasAsync, 0)
-			return 0, nil
+			if writing, werr = st.writing(); werr != nil {
+				return uvCode(werr), nil
+			}
+			if writing == 0 {
+				s.setState(st.R, kLastWriteWasAsync, 0)
+				return 0, nil
+			}
 		}
 	}
 	rest := append([]byte(nil), data[n:]...) // before the wrap's init hooks run JS
@@ -632,7 +694,7 @@ func (st *Stream) Write(req js.Value, data []byte) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	st.writes = append(st.writes, &write{request: request{obj: req.Keep(), wrap: w, untrack: st.Loop.TrackRequestWrap(w)}, data: rest})
+	st.writes = append(st.writes, &write{request: request{obj: req.Keep(), wrap: w, untrack: st.Loop.TrackRequestWrap(w)}, data: rest, writing: writing})
 	s.setState(st.R, kLastWriteWasAsync, 1)
 	return st.queued()
 }
@@ -648,21 +710,24 @@ func (st *Stream) WriteGo(data []byte, done func(status int) error) error {
 		st.Handle.Post(func(*js.Runtime) error { return done(code) })
 		return nil
 	}
-	n := 0
+	n, writing := 0, 0
 	if len(st.writes) == 0 {
 		var werr error
-		if n, werr = st.tryWrite(data); werr != nil {
+		if n, werr = st.tryWrite(data); werr == nil && n == len(data) {
+			writing, werr = st.writing()
+		}
+		if werr != nil {
 			code := uvCode(werr)
 			st.Handle.Post(func(*js.Runtime) error { return done(code) })
 			return nil
 		}
 		st.BytesWritten += int64(n)
-		if n == len(data) {
+		if n == len(data) && writing == 0 {
 			st.Handle.Post(func(*js.Runtime) error { return done(0) })
 			return nil
 		}
 	}
-	st.writes = append(st.writes, &write{request: request{done: done}, data: append([]byte(nil), data[n:]...)})
+	st.writes = append(st.writes, &write{request: request{done: done}, data: append([]byte(nil), data[n:]...), writing: writing})
 	if _, err := st.queued(); err != nil {
 		return err
 	}
@@ -689,6 +754,14 @@ func (st *Stream) tryWrite(data []byte) (int, error) {
 		}
 		return n, err
 	}
+	if st.ipc != nil {
+		return st.writeIPC(data)
+	}
+	return st.writeFd(data)
+}
+
+// writeFd writes what the descriptor takes of data.
+func (st *Stream) writeFd(data []byte) (int, error) {
 	total := 0
 	for total < len(data) {
 		n, err := st.fdio.Write(st.fd, data[total:])
@@ -715,27 +788,28 @@ func (st *Stream) tryWrite(data []byte) (int, error) {
 func (st *Stream) flush() error {
 	for len(st.writes) > 0 && !st.closing {
 		w := st.writes[0]
-		n, err := st.tryWrite(w.data)
-		st.BytesWritten += int64(n)
-		w.data = w.data[n:]
-		if err != nil {
-			st.writes = st.writes[1:]
-			if err := st.updateWriteQueueSize(); err != nil {
-				return err
-			}
-			if err := st.complete(&w.request, uvCode(err)); err != nil {
-				return err
-			}
-			continue
+		var err error
+		if w.writing == 0 {
+			var n int
+			n, err = st.writeOut(w)
+			st.BytesWritten += int64(n)
+			w.data = w.data[n:]
 		}
-		if len(w.data) > 0 {
+		if err == nil && len(w.data) == 0 {
+			w.writing, err = st.writing()
+		}
+		if err == nil && (len(w.data) > 0 || w.writing > 0) {
 			return st.updateWriteQueueSize()
 		}
 		st.writes = st.writes[1:]
 		if err := st.updateWriteQueueSize(); err != nil {
 			return err
 		}
-		if err := st.complete(&w.request, 0); err != nil {
+		status := 0
+		if err != nil {
+			status = uvCode(err)
+		}
+		if err := st.complete(&w.request, status); err != nil {
 			return err
 		}
 	}
@@ -786,11 +860,7 @@ func (st *Common) complete(req *request, status int) error {
 }
 
 func (st *Stream) updateWriteQueueSize() error {
-	n := 0
-	for _, w := range st.writes {
-		n += len(w.data)
-	}
-	return st.Object().Set("writeQueueSize", n)
+	return st.Object().Set("writeQueueSize", st.queuedBytes())
 }
 
 // Shutdown is uv_shutdown: once the queued writes are done, the write side shuts, and
@@ -875,6 +945,7 @@ func (st *Stream) Close(cb js.Value) error {
 			return err
 		}
 	}
+	st.closeQueued()
 	if st.fd >= 0 {
 		if err := st.fdio.Close(st.fd); err != nil {
 			return err
@@ -988,18 +1059,8 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 	if s.streamBaseState, err = r.New(ctor, size); err != nil {
 		return js.Value{}, err
 	}
-	for _, c := range []struct {
-		k string
-		v any
-	}{{"streamBaseState", s.streamBaseState}, {"kReadBytesOrError", kReadBytesOrError},
-		{"kArrayBufferOffset", kArrayBufferOffset}, {"kBytesWritten", kBytesWritten},
-		{"kLastWriteWasAsync", kLastWriteWasAsync}} {
-		if err := o.Set(c.k, c.v); err != nil {
-			return js.Value{}, err
-		}
-	}
 	// AsyncWrap.prototype: a resource's ids.
-	asyncCtor, err := r.NewConstructor("AsyncWrap", func(js.FunctionCall) (js.Value, error) {
+	asyncCtor, err := r.NewAPIConstructor("AsyncWrap", func(js.FunctionCall) (js.Value, error) {
 		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
 	})
 	if err != nil {
@@ -1054,7 +1115,7 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	// HandleWrap.prototype: close, ref, unref, hasRef.
-	handleCtor, err := r.NewConstructor("HandleWrap", func(js.FunctionCall) (js.Value, error) {
+	handleCtor, err := r.NewAPIConstructor("HandleWrap", func(js.FunctionCall) (js.Value, error) {
 		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
 	})
 	if err != nil {
@@ -1107,7 +1168,7 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	// LibuvStreamWrap.prototype: StreamBase's methods and accessors.
-	streamCtor, err := r.NewConstructor("LibuvStreamWrap", func(js.FunctionCall) (js.Value, error) {
+	streamCtor, err := r.NewAPIConstructor("LibuvStreamWrap", func(js.FunctionCall) (js.Value, error) {
 		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
 	})
 	if err != nil {
@@ -1125,13 +1186,10 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 	if err := AddStreamBaseMethods(r, s.streamProto); err != nil {
 		return js.Value{}, err
 	}
-	if err := o.Set("LibuvStreamWrap", streamCtor); err != nil {
-		return js.Value{}, err
-	}
 	// ShutdownWrap and WriteWrap are plain request objects JS makes; a write or shutdown that
 	// waits gives one its async identity.
 	for _, name := range []string{"ShutdownWrap", "WriteWrap"} {
-		c, err := r.NewScopedConstructor(name, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
+		c, err := r.NewScopedAPIConstructor(name, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -1143,6 +1201,16 @@ func streamWrapBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, err
 		}
 		if err := o.Set(name, c); err != nil {
+			return js.Value{}, err
+		}
+	}
+	for _, c := range []struct {
+		k string
+		v any
+	}{{"kReadBytesOrError", kReadBytesOrError}, {"kArrayBufferOffset", kArrayBufferOffset},
+		{"kBytesWritten", kBytesWritten}, {"kLastWriteWasAsync", kLastWriteWasAsync},
+		{"streamBaseState", s.streamBaseState}} {
+		if err := o.Set(c.k, c.v); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -1191,7 +1259,7 @@ func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			n, err := st.Write(call.Argument(0), writeData(r, call.Argument(1), enc))
+			n, err := writeReq(st, call.Argument(0), writeData(r, call.Argument(1), enc), call.Argument(2))
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -1225,6 +1293,13 @@ func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
 			st, err := stream(call.This)
 			if err != nil {
 				return js.Value{}, err
+			}
+			if s, ok := st.(SyncReader); ok {
+				n, err := s.ReadStartSync()
+				if err != nil {
+					return js.Value{}, err
+				}
+				return r.ToValue(n)
 			}
 			return r.ToValue(st.ReadStart())
 		}},
@@ -1306,7 +1381,7 @@ func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			n, err := st.Write(call.Argument(0), writeData(r, call.Argument(1), "buffer"))
+			n, err := writeReq(st, call.Argument(0), writeData(r, call.Argument(1), "buffer"), call.Argument(2))
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -1319,7 +1394,42 @@ func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
 	}); err != nil {
 		return err
 	}
-	return proto.Set("isStreamBase", true)
+	if err := proto.Set("isStreamBase", true); err != nil {
+		return err
+	}
+	return addOnread(r, proto)
+}
+
+// addOnread puts the onread accessor on proto: the function the stream's reads go to, kept in Go
+// as node keeps it in the handle's internal field.
+func addOnread(r *js.Runtime, proto js.Value) error {
+	getter, err := r.NewScopedFunction("get onread", func(call js.FunctionCall) (js.Value, error) {
+		st, ok := BaseOf(r, call.This)
+		if !ok {
+			return js.Value{}, nil
+		}
+		return st.Core().onreadFn(), nil
+	})
+	if err != nil {
+		return err
+	}
+	setter, err := r.NewScopedFunction("set onread", func(call js.FunctionCall) (js.Value, error) {
+		st, ok := BaseOf(r, call.This)
+		if !ok {
+			return js.Value{}, nil
+		}
+		c, v := st.Core(), call.Argument(0)
+		if cm := commonsOf(r); cm != nil && v.StrictEquals(cm.onStreamRead) {
+			c.onread, c.onStream = js.Value{}, true
+			return js.Value{}, nil
+		}
+		c.onread, c.onStream = v.Keep(), false
+		return js.Value{}, nil
+	})
+	if err != nil {
+		return err
+	}
+	return proto.DefineAccessorProperty("onread", getter, setter, false, false)
 }
 
 type method struct {

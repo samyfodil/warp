@@ -211,7 +211,7 @@ func (m *parseArgsMod) prim(name string, args ...js.Value) (js.Value, error) {
 
 func (m *parseArgsMod) str(s string) js.Value { return m.u.str(s) }
 
-func isStr(v js.Value, s string) bool { return v.IsString() && v.String() == s }
+func isStr(v js.Value, s string) bool { return v.EqualsString(s) }
 
 // length is v.length at line and column of f.
 func (m *parseArgsMod) length(f *paFn, line, col int, v js.Value) (js.Value, error) {

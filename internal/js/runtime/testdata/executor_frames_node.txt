@@ -1,0 +1,33 @@
+named: at exec 26:61 < at new Promise < at named 26:27
+arrow: at 27:51 < at new Promise < at arrow 27:27
+nested: at thrower 25:28 < at 28:54 < at new Promise < at nested 28:28
+sub: at exec 29:53 < at new Promise < at new P 24:1 < at sub 29:25
+capture: at exec 30:72 < at new Promise < at capture 30:36
+captureExec: at new Promise < at captureExec 33:3
+inner2: at deeper 36:84 < at new Promise < at 36:48 < at new Promise < at inner2 36:28
+callSites: exec/false < Promise/true < callSites/false
+resolveIn: at 38:74 < at new Promise < at resolveIn 38:31
+named: at exec 26:61 < at new Promise < at named 26:27
+arrow: at 27:51 < at new Promise < at arrow 27:27
+nested: at thrower 25:28 < at 28:54 < at new Promise < at nested 28:28
+sub: at exec 29:53 < at new Promise < at new P 24:1 < at sub 29:25
+capture: at exec 30:72 < at new Promise < at capture 30:36
+captureExec: at new Promise < at captureExec 33:3
+inner2: at deeper 36:84 < at new Promise < at 36:48 < at new Promise < at inner2 36:28
+callSites: exec/false < Promise/true < callSites/false
+resolveIn: at 38:74 < at new Promise < at resolveIn 38:31
+named: at exec 26:61 < at new Promise < at named 26:27
+arrow: at 27:51 < at new Promise < at arrow 27:27
+nested: at thrower 25:28 < at 28:54 < at new Promise < at nested 28:28
+sub: at exec 29:53 < at new Promise < at new P 24:1 < at sub 29:25
+capture: at exec 30:72 < at new Promise < at capture 30:36
+captureExec: at new Promise < at captureExec 33:3
+inner2: at deeper 36:84 < at new Promise < at 36:48 < at new Promise < at inner2 36:28
+callSites: exec/false < Promise/true < callSites/false
+resolveIn: at 38:74 < at new Promise < at resolveIn 38:31
+rejected: at thrower 25:28 < at exec 48:82 < at new Promise < at rejects 48:52
+rejected: at 49:83 < at new Promise < at rejectsArrow 49:57
+rejected: at thrower 25:28 < at exec 48:82 < at new Promise < at rejects 48:52
+rejected: at 49:83 < at new Promise < at rejectsArrow 49:57
+rejected: at thrower 25:28 < at exec 48:82 < at new Promise < at rejects 48:52
+rejected: at 49:83 < at new Promise < at rejectsArrow 49:57

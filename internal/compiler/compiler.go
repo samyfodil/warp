@@ -11,6 +11,7 @@
 package compiler
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/samyfodil/warp/internal/ast"
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/fdlibm"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 	"github.com/samyfodil/warp/internal/wtf8"
@@ -232,13 +234,13 @@ func (c *compiler) buildModuleRecord(p *ast.Program) *bytecode.ModuleRecord {
 				continue
 			}
 			if n.Default != "" {
-				mr.Imports = append(mr.Imports, bytecode.ModuleImport{Source: n.Source, Import: "default", Local: n.Default, Pos: int32(n.DefaultPos)})
+				mr.Imports = append(mr.Imports, bytecode.ModuleImport{Source: n.Source, Import: "default", Local: n.Default, Pos: int32(n.DefaultPos), End: int32(n.DefaultEnd)})
 			}
 			if n.Namespace != "" {
 				mr.Imports = append(mr.Imports, bytecode.ModuleImport{Source: n.Source, Import: "*", Local: n.Namespace})
 			}
 			for _, sp := range n.Named {
-				mr.Imports = append(mr.Imports, bytecode.ModuleImport{Source: n.Source, Import: sp.Imported, Local: sp.Local, Pos: int32(sp.Pos)})
+				mr.Imports = append(mr.Imports, bytecode.ModuleImport{Source: n.Source, Import: sp.Imported, Local: sp.Local, Pos: int32(sp.Pos), End: int32(sp.End)})
 			}
 		case *ast.ExportDecl:
 			if n.Source != "" {
@@ -250,7 +252,7 @@ func (c *compiler) buildModuleRecord(p *ast.Program) *bytecode.ModuleRecord {
 					mr.StarExports = append(mr.StarExports, n.Source)
 				default: // export { a, b as c } from "m"
 					for _, sp := range n.Named {
-						mr.IndirectExports = append(mr.IndirectExports, bytecode.ModuleReexport{Exported: sp.Exported, Source: n.Source, Import: sp.Local, Pos: int32(sp.Pos)})
+						mr.IndirectExports = append(mr.IndirectExports, bytecode.ModuleReexport{Exported: sp.Exported, Source: n.Source, Import: sp.Local, Pos: int32(sp.Pos), End: int32(sp.End)})
 					}
 				}
 				continue
@@ -513,6 +515,7 @@ type funcEntry struct {
 	usesNewTarget     bool                       // body references new.target → gets the new.target frame slot
 	derivedCtor       bool                       // the constructor of an `extends` class → `this` is created by super() (set by compileClass)
 	classCtor         bool                       // any class constructor (base or derived) → [[Call]] without `new` throws TypeError
+	memberInit        uint8                      // a class's member initializer (→ FuncProto.MemberInit)
 	derivedThisBoxReg uint16                     // 1 + the `this`-box register in a derived ctor that exposes `this` to arrows (→ FuncProto.DerivedThisBoxReg)
 	fieldInit         uint32                     // 1 + the FuncProto index of a derived class's instance-field-init function (0 = none; set by compileClass)
 	fieldInitsInBody  bool                       // a base class constructor whose body runs the field-init closure first (→ FuncProto.FieldInitsInBody)
@@ -526,6 +529,7 @@ type funcEntry struct {
 	selfName          string                 // a named function expression's own name, self-bound at entry (→ FuncProto.SelfName)
 	unitUp            int32                  // the unit it compiled in (→ FuncProto.UnitUp)
 	source            string                 // the function's exact source text (→ FuncProto.SourceText)
+	startPos          ast.Pos                // V8's start_position (→ FuncProto.StartPos)
 	envRole           uint8                  // direct-eval Environment Record participation (→ FuncProto.EnvRole)
 	envShapeIdx       uint32                 // index into Artifact.EnvShapes for this function's top scope (env-mode only)
 	superPropOK       bool                   // static super context: super.x legal in a direct eval here (→ FuncProto.SuperPropOK)
@@ -535,6 +539,7 @@ type funcEntry struct {
 	privateNames      []bytecode.PrivateName // enclosing class private env an eval-owner here sees (→ FuncProto.PrivateNames)
 	positions         []byte                 // pc→source-position side table, encoded (→ FuncProto.Positions)
 	holes             []byte                 // the names dead-zone checks report, encoded (→ FuncProto.HoleNames)
+	evals             []byte                 // the positions of direct evals' source checks, encoded (→ FuncRare.EvalPositions)
 	thisUpval         uint16                 // 1 + the upvalue an arrow's super references read `this` from (→ FuncRare.ThisUpval)
 	capturedParams    []uint16               // formal positions a nested function or class names (→ FuncRare.CapturedParams)
 	inlines           []bytecode.InlineRun   // calls inlined, for stack traces (→ FuncProto.Inlines)
@@ -558,7 +563,12 @@ func (c *compiler) bail(format string, args ...any) {
 // a SyntaxError before evaluation), not a coverage gap. Use it only where the rejection is correct per
 // the static semantics — the runner credits negative:parse tests that fail this way.
 func (c *compiler) earlyError(format string, args ...any) {
-	panic(bailout{err: fmt.Errorf("%w: %s", ErrEarlySyntax, fmt.Sprintf(format, args...))})
+	c.earlyErrorAt(0, 0, fmt.Sprintf(format, args...))
+}
+
+// earlyErrorAt is the early error msg, which V8 reports from pos to end.
+func (c *compiler) earlyErrorAt(pos, end ast.Pos, msg string) {
+	panic(bailout{err: &EarlyError{Msg: msg, Name: c.art.SourceName, Source: c.art.Source, Pos: pos, End: end}})
 }
 
 // run drives compileProgram, converting a bailout panic into a returned error.
@@ -579,8 +589,9 @@ func (c *compiler) run(p *ast.Program) (err error) {
 	c.funcs = make([]funcEntry, 0, 1+int(c.captureIdx.funcs)+int(c.captureIdx.funcs)/8)
 	if p.Source != nil {
 		c.art.SourceName, c.art.Source = p.Source.Name, p.Source.Text // what FuncProto.Positions index
+		c.art.SourceURL, c.art.SourceMappingURL = p.Source.SourceURL, p.Source.SourceMappingURL
 		s := p.Source.Parse
-		c.art.Parse = bytecode.ParseSpec{Kind: uint8(s.Kind), StrictEval: s.StrictEval, NoUsing: s.NoUsing, Eager: s.Eager,
+		c.art.Parse = bytecode.ParseSpec{Kind: uint8(s.Kind), StrictEval: s.StrictEval, Without: uint8(s.Without), Eager: s.Eager,
 			Params: s.Params, Extensions: int32(s.Extensions)}
 	}
 	if c.wide {
@@ -881,14 +892,8 @@ func (c *compiler) compileProgram(p *ast.Program) {
 	// while a DIRECT eval carries its calling function's context (evalSuper* / evalNewTargetOK). A method's
 	// eval may use super.x but not super(); a plain function's eval may use new.target but no super; a
 	// global eval may use none. (super/new.target inside a nested method/class in the source is not in this
-	// governed region — evalLexicalUse does not descend into one.)
-	if prop, call, newTarget, args := evalLexicalUse(p.Body); (prop && !c.evalSuperPropOK) || (call && !c.evalSuperCallOK) {
-		c.earlyError("'super' keyword unexpected here")
-	} else if newTarget && !c.evalNewTargetOK {
-		c.earlyError("new.target expression is not allowed here")
-	} else if args && c.evalArgsForbidden {
-		c.earlyError("'arguments' is not allowed in a class field initializer")
-	}
+	// governed region — lexicalUse does not descend into one.)
+	c.lexicalUseErrors(p.Body)
 	fc := &funcCompiler{c: c, locals: map[string]uint16{}, captured: map[uint16]bool{}, tdzInit: map[uint16]bool{}, strict: c.strict, cptnReg: -1}
 	if c.evalEnv {
 		fc.envRole = bytecode.EnvResolved // a direct-eval unit resolves names through the caller's env chain
@@ -1214,6 +1219,7 @@ func (c *compiler) compileProgram(p *ast.Program) {
 		for _, st := range p.Body {
 			if es, ok := st.(*ast.ExprStmt); ok {
 				fc.popTo(fc.tempBase)
+				fc.statementPos(es.Pos)
 				result = int(fc.compileExpr(es.X))
 				continue
 			}
@@ -1260,7 +1266,7 @@ func (c *compiler) compileProgram(p *ast.Program) {
 	bytecode.Optimize(fc.e.Code(), nil)
 	c.funcs[0] = funcEntry{name: "<main>", numParams: 0, numRegs: fc.maxReg, code: fc.e.Code(), strict: c.strict, isAsync: tla, envRole: fc.envRole, envShapeIdx: evalLexShapeIdx, topLevelEval: fc.topLevelEval,
 		superPropOK: fc.superPropOK, superCallOK: fc.superCallOK, newTargetOK: fc.newTargetOK, argsForbidden: fc.argsForbidden, privateNames: mainPrivateNames,
-		positions: c.encodeRows(fc.positions), holes: c.encodeRows(fc.holes), inlines: fc.inlineRuns}
+		positions: c.encodeRows(fc.positions), holes: c.encodeRows(fc.holes), evals: c.encodeRows(fc.evals), inlines: fc.inlineRuns}
 	c.layout()
 	if c.evalEnv {
 		// A direct-eval unit's var/function names are instantiated in the CALLER's var env by the VM, not
@@ -1440,6 +1446,7 @@ func (c *compiler) layout() {
 			UsesNewTarget:      f.usesNewTarget,
 			DerivedCtor:        f.derivedCtor,
 			IsClassCtor:        f.classCtor,
+			MemberInit:         f.memberInit,
 			DerivedThisBoxReg:  f.derivedThisBoxReg,
 			FieldInit:          f.fieldInit,
 			FieldInitsInBody:   f.fieldInitsInBody,
@@ -1451,6 +1458,7 @@ func (c *compiler) layout() {
 			Strict:             f.strict,
 			Upvalues:           f.upvals,
 			SourceText:         f.source,
+			StartPos:           uint32(f.startPos),
 			UnitUp:             f.unitUp,
 			EnvRole:            f.envRole,
 			EnvShapeIdx:        f.envShapeIdx,
@@ -1463,9 +1471,9 @@ func (c *compiler) layout() {
 			BodyVarShapeIdx:    f.bodyVarShapeIdx,
 		}
 		if f.fastForOf != nil || f.mappedParamSlots != nil || f.selfName != "" || f.privateNames != nil || f.inlines != nil ||
-			f.holes != nil || f.thisUpval != 0 || f.capturedParams != nil {
+			f.holes != nil || f.evals != nil || f.thisUpval != 0 || f.capturedParams != nil {
 			funcs[i].Rare = &bytecode.FuncRare{FastForOf: f.fastForOf, MappedParamSlots: f.mappedParamSlots, SelfName: f.selfName,
-				PrivateNames: f.privateNames, Inlines: f.inlines, HoleNames: f.holes, ThisUpval: f.thisUpval,
+				PrivateNames: f.privateNames, Inlines: f.inlines, HoleNames: f.holes, EvalPositions: f.evals, ThisUpval: f.thisUpval,
 				CapturedParams: f.capturedParams}
 		}
 	}
@@ -1524,7 +1532,8 @@ func (c *compiler) compileFunc(name string, params []ast.Param, rest string, bod
 	c.nextGenerator = false
 	fc.fieldInits, c.nextFieldInits = c.nextFieldInits, false
 	fc.ctorPos, c.nextCtor = c.nextCtor, [2]ast.Pos{}
-	fc.markPos(0, c.nextEntry)
+	start := c.nextEntry
+	fc.markPos(0, start)
 	c.nextEntry = 0
 	unitUp := c.unitUp()
 	// Strict mode is inherited from the enclosing scope and turned on by this body's own directive; it
@@ -2250,8 +2259,10 @@ func (c *compiler) compileFunc(name string, params []ast.Param, rest string, bod
 		selfName:       selfName,
 		unitUp:         unitUp,
 		source:         source,
+		startPos:       start,
 		positions:      c.encodeRows(fc.positions),
 		holes:          c.encodeRows(fc.holes),
+		evals:          c.encodeRows(fc.evals),
 		thisUpval:      fc.thisUpval,
 		capturedParams: capturedParams,
 		inlines:        fc.inlineRuns,
@@ -4545,7 +4556,7 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 	case *ast.BreakStmt:
 		lc := fc.breakTarget(n.Label)
 		if lc == nil {
-			fc.c.earlyError("break has no matching target") // ContainsUndefinedBreakTarget: a spec Early Error
+			fc.c.undefinedTarget(n.Label, "Illegal break statement") // ContainsUndefinedBreakTarget: a spec Early Error
 		}
 		// Leave every try handler between here and the target, balance the env chain, and jump to the
 		// break pad — all of it in emitAbruptJump, because a crossed finally does not finish the sequence
@@ -4556,7 +4567,7 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 	case *ast.ContinueStmt:
 		lc := fc.continueTarget(n.Label)
 		if lc == nil {
-			fc.c.earlyError("continue has no matching loop") // ContainsUndefinedContinueTarget: a spec Early Error
+			fc.c.undefinedTarget(n.Label, "Illegal continue statement: no surrounding iteration statement") // ContainsUndefinedContinueTarget
 		}
 		fc.emitAbruptJump(lc, true)
 
@@ -4963,6 +4974,8 @@ type funcCompiler struct {
 	// holes names the binding of each instruction that can find one in its dead zone, Pos holding the
 	// name's constant (FuncRare.HoleNames; noteHole).
 	holes []bytecode.PosEntry
+	// evals gives each direct eval the position of its source's check (FuncRare.EvalPositions; noteEval).
+	evals []bytecode.PosEntry
 	// thisUpval is 1 + the upvalue an arrow's super references read `this` from (superThis).
 	thisUpval uint16
 	// ctorPos is, in a derived class's explicit constructor, the '(' of its parameters and the '}'
@@ -5372,6 +5385,19 @@ func (fc *funcCompiler) noteSuperThis() {
 func (fc *funcCompiler) superThis() uint16 {
 	fc.noteSuperThis()
 	return fc.compileExpr(&ast.ThisExpr{})
+}
+
+// superThisFirst is GetThisBinding for a `super.k` reference, whose ops read `this` themselves: where
+// `this` can be in its dead zone (a derived constructor, or an arrow in one) it is checked first, so
+// the throw is at the statement and comes before the value of `super.k = v` runs. V8 loads `this`
+// first everywhere, which takes a pending statement position.
+func (fc *funcCompiler) superThisFirst() {
+	if fc.superCallOK {
+		fc.popTo(fc.superThis())
+		return
+	}
+	fc.noteSuperThis()
+	fc.stmtTaken()
 }
 
 // thisHole is noteHole for the read of thisBinding just emitted: in a derived constructor, or an arrow
@@ -6881,11 +6907,18 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 		isBlock bool
 	}
 	var staticUnits []staticUnit
+	// Where V8 starts the instance and the static member initializer, its one function for all the
+	// static members: at the first member each runs.
+	var instanceAt, staticAt ast.Pos
 	for i, f := range ce.Fields {
 		composer := fieldComposerList[i]
+		if f.Static {
+			staticAt = cmp.Or(staticAt, f.Pos)
+		}
 		switch {
 		case !f.Static:
 			instanceInits = append(instanceInits, classFieldInit(f, i, composer)...)
+			instanceAt = cmp.Or(instanceAt, f.Pos)
 		case f.Block != nil: // a `static { ... }` block — its own function (see above)
 			staticUnits = append(staticUnits, staticUnit{body: f.Block, isBlock: true})
 		default: // a static field: extend the current field run, or start one
@@ -6981,7 +7014,9 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 		fc.c.nextSuperPropOK = true
 		fc.c.nextArgsForbidden = true // a field initializer has no `arguments` binding (ContainsArguments early error)
 		fc.c.nextEnvRole = fc.c.envRoles[classMemberKey{ce, memberFieldInit, 0}]
-		fidx := fc.c.compileFunc("<field-init>", nil, "", instanceInits)
+		fc.c.nextEntry = cmp.Or(instanceAt, ce.Pos)
+		fidx := fc.c.compileFunc(ce.Name, nil, "", instanceInits)
+		fc.c.funcs[fidx].memberInit = bytecode.MemberInitInstance
 		fc.c.funcs[cidx].fieldInit = uint32(fidx) + 1
 	}
 	rCtor := fc.pushTemp()
@@ -7208,7 +7243,9 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 	for _, u := range staticUnits {
 		fc.c.nextArgsForbidden = true                                             // a static field initializer / static block has no `arguments` binding
 		fc.c.nextEnvRole = fc.c.envRoles[classMemberKey{ce, memberStaticInit, 0}] // direct-eval role (EnvNone if absent)
-		sidx := fc.c.compileFunc("<static-init>", nil, "", u.body)
+		fc.c.nextEntry = staticAt
+		sidx := fc.c.compileFunc(ce.Name, nil, "", u.body)
+		fc.c.funcs[sidx].memberInit = bytecode.MemberInitStatic
 		mark := fc.top
 		base := fc.pushTemp() // R[base] = this (the class)
 		fc.e.Emit(bytecode.OpMov, base, rCtor, 0)
@@ -7865,6 +7902,7 @@ type assignTargetRef struct {
 	// and keyReg the already-coerced key, so the store goes through OpSuperSetB with `this` as the
 	// receiver. compileSuperRef always materializes the key in a register, computed or not.
 	super bool
+	pos   ast.Pos // a SuperProperty target's property, where its store reports
 }
 
 // isMemberTargetPat reports whether pat is a member-shaped ASSIGNMENT leaf — an ordinary member
@@ -7888,9 +7926,12 @@ func (fc *funcCompiler) evalMemberTargetRef(pat ast.Pat) assignTargetRef {
 	case *ast.SuperMemberPat:
 		// MakeSuperPropertyReference: the GetThisBinding / super-base capture and the key coercion
 		// all happen here, exactly as for `super.k op= v` — so a throwing key or a null super base
-		// aborts before the source value is read.
+		// aborts before the source value is read. V8 evaluates the target at its property, where a
+		// `this` in its dead zone throws.
+		restore := fc.markPoint(p.Pos)
 		rkey, rbase := fc.compileSuperRef(p.Computed, p.Key, p.KeyExpr)
-		return assignTargetRef{obj: rbase, keyReg: rkey, super: true}
+		restore()
+		return assignTargetRef{obj: rbase, keyReg: rkey, super: true, pos: p.Pos}
 	}
 	fc.c.bail("member destructuring target %T", pat)
 	return assignTargetRef{}
@@ -7914,7 +7955,9 @@ func (fc *funcCompiler) evalAssignTargetRef(mp *ast.MemberPat) assignTargetRef {
 func (fc *funcCompiler) storeAssignTargetRef(r assignTargetRef, val uint16) {
 	switch {
 	case r.super:
+		restore := fc.markPoint(r.pos)
 		fc.e.Emit(bytecode.OpSuperSetB, r.obj, r.keyReg, val)
+		restore()
 	case r.computed:
 		fc.e.Emit(bytecode.OpSetIndex, r.obj, r.keyReg, val)
 	default:
@@ -8086,7 +8129,7 @@ func (fc *funcCompiler) compileFuncLit(n *ast.FuncLit, name string) uint16 {
 func (fc *funcCompiler) compileSuperRef(computed bool, key string, keyExpr ast.Expr) (rkey, rbase uint16) {
 	if !computed {
 		// A static name is already a property key, so there is no coercion to order against.
-		fc.noteSuperThis()
+		fc.superThisFirst()
 		rkey = fc.pushTemp()
 		fc.loadName(rkey, key)
 		rbase = fc.pushTemp()
@@ -8327,6 +8370,42 @@ func (c *compiler) encodeRows(t []bytecode.PosEntry) []byte {
 	return b
 }
 
+// underWith reports whether the code compiling now is in a `with` statement's body, in this function
+// or one it is nested in.
+func (fc *funcCompiler) underWith() bool {
+	for f := fc; f != nil; f = f.parent {
+		if len(f.withScopes) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// noteEval records the position of the source check of the direct eval just emitted: V8's
+// ResolvePossiblyDirectEval, a call before the eval's own (FuncRare.EvalPositions). Being a call, it
+// takes a pending expression position, unless an instruction before it does; else it has the
+// position of the instructions before it.
+func (fc *funcCompiler) noteEval() {
+	ip := fc.e.Len() - 1
+	pos := uint32(fc.pendPos)
+	if pos == 0 || fc.pendAt > ip {
+		pos = 0
+		for i := len(fc.positions) - 1; i >= 0; i-- {
+			if int(fc.positions[i].IP) <= ip {
+				pos = fc.positions[i].Pos
+				break
+			}
+		}
+	}
+	if pos == 0 {
+		return
+	}
+	if cap(fc.evals) == 0 {
+		fc.evals = fc.c.rows()
+	}
+	fc.evals = append(fc.evals, bytecode.PosEntry{IP: uint32(ip), Pos: pos})
+}
+
 // putPos is markPos without the pending position.
 func (fc *funcCompiler) putPos(ip int, pos ast.Pos) {
 	t := fc.positions
@@ -8535,6 +8614,15 @@ func (fc *funcCompiler) effectFree(ip int, op bytecode.Op) bool {
 		return true
 	}
 	return false
+}
+
+// commaPos is V8's SetExpressionAsStatementPosition for operand i of a comma sequence, which every
+// operand after the first gets: code in it with no position of its own, an import() among it,
+// reports the operand's.
+func (fc *funcCompiler) commaPos(n *ast.SeqExpr, i int) {
+	if i > 0 && i < len(n.OperandPos) {
+		fc.statementPos(n.OperandPos[i])
+	}
 }
 
 // markPoint gives the next instruction emitted the source position pos, the place a TypeError it
@@ -9379,9 +9467,14 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			fc.withReadForCall(this, id.Name)
 		} else if id, ok := n.Callee.(*ast.Ident); ok && fc.envRole == bytecode.EnvResolved && fc.isEnvNameCallee(id.Name) {
 			// A free-name callee in an EnvResolved unit (e.g. a function inside a `with`): resolve through
-			// the env chain and bind `this` to the with object (GetThisValue), else undefined.
+			// the env chain and bind `this` to the with object (GetThisValue), else undefined. Its read has
+			// a position, as any read's, but not inside a `with`, where V8 calls through a lookup that
+			// has none (a WITH_CALL).
 			this := fc.pushTemp() // base
 			fc.pushTemp()         // base+1 (fn) — both written by the op
+			if !fc.underWith() {
+				fc.readPos(id.Pos)
+			}
 			fc.e.Emit(bytecode.OpGetEnvNameForCall, this, fc.c.propNameConst(id.Name), 0)
 		} else {
 			this := fc.pushTemp() // base
@@ -9424,6 +9517,9 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 				spreadOp = bytecode.OpDirectEvalSpread
 			}
 			fc.e.Emit(spreadOp, base, base, 0)
+			if spreadOp == bytecode.OpDirectEvalSpread {
+				fc.noteEval()
+			}
 			fc.popTo(base + 1) // result in base; this/fn/argsArray reclaimed
 			return base
 		}
@@ -9444,6 +9540,9 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			op = bytecode.OpDirectEval
 		}
 		fc.e.Emit(op, base, base, uint16(len(n.Args)))
+		if op == bytecode.OpDirectEval {
+			fc.noteEval()
+		}
 		fc.popTo(base + 1) // result in base; this/fn/args reclaimed
 		return base
 
@@ -9525,17 +9624,18 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 	case *ast.SuperMemberExpr:
 		// super.x / super[e] read: look up the key from the super prototype with this = current `this`.
 		r := fc.pushTemp()
-		fc.expressionPos(n.Pos)
 		if n.Computed {
 			// MakeSuperPropertyReference does GetThisBinding() BEFORE evaluating the key — a derived
 			// ctor's `this` in the TDZ throws ReferenceError before `super[expr]`'s key runs.
 			fc.popTo(fc.superThis())
 			rk := fc.compileExpr(n.KeyExpr)
+			fc.expressionPos(n.Pos)
 			fc.e.Emit(bytecode.OpSuperGet, r, rk, 1)
 			fc.popTo(r + 1) // drop the key temp; result stays in r
 			return r
 		}
-		fc.noteSuperThis()
+		fc.superThisFirst()
+		fc.expressionPos(n.Pos)
 		fc.superGetNamed(r, n.Key)
 		return r
 
@@ -9547,13 +9647,15 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			fc.popTo(fc.superThis())
 			rk := fc.compileExpr(n.KeyExpr) // base — the key register
 			rv := fc.compileExpr(n.Value)   // base+1
+			fc.expressionPos(n.Pos)
 			fc.e.Emit(bytecode.OpSuperSet, rk, rv, 1)
 			fc.e.Emit(bytecode.OpMov, rk, rv, 0) // collapse v into a single live temp (the expression's value)
 			fc.popTo(rk + 1)
 			return rk
 		}
-		fc.noteSuperThis()
+		fc.superThisFirst()
 		rv := fc.compileExpr(n.Value)
+		fc.expressionPos(n.Pos)
 		fc.superSetNamed(n.Key, rv)
 		return rv
 
@@ -9584,6 +9686,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			if rv := fc.compileExpr(n.Value); rv != rcur {
 				fc.c.bail("logical super compound assign operand register mismatch")
 			}
+			fc.expressionPos(n.Pos)
 			fc.e.Emit(bytecode.OpSuperSetB, rbase, rkey, rcur)
 			fc.e.PatchTarget(j, fc.here())
 		} else {
@@ -9594,6 +9697,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			rv := fc.compileExpr(n.Value)
 			fc.e.Emit(op, rcur, rcur, rv) // rcur = current OP v
 			fc.popTo(rcur + 1)            // drop v; the result stays in rcur
+			fc.expressionPos(n.Pos)
 			fc.e.Emit(bytecode.OpSuperSetB, rbase, rkey, rcur)
 		}
 		fc.e.Emit(bytecode.OpMov, rkey, rcur, 0) // collapse: result → the reference's lowest temp
@@ -9613,6 +9717,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		fc.e.Emit(bytecode.OpToNumeric, rold, rold, 0) // numeric old value (postfix result; BigInt preserved)
 		rnew := fc.pushTemp()
 		fc.e.Emit(bytecode.OpInc, rnew, rold, incC) // new = old ± 1, typed
+		fc.expressionPos(n.Pos)
 		fc.e.Emit(bytecode.OpSuperSetB, rbase, rkey, rnew)
 		result := rnew
 		if !n.Prefix {
@@ -9773,6 +9878,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			if rv := fc.compileExpr(n.Value); rv != rcur {
 				fc.c.bail("logical private compound assign operand register mismatch")
 			}
+			fc.expressionPos(n.NamePos)
 			fc.e.Emit(setOp, robj, key, rcur)
 			fc.e.PatchTarget(j, fc.here())
 		} else {
@@ -9783,6 +9889,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			rv := fc.compileExpr(n.Value)
 			fc.e.Emit(op, rcur, rcur, rv)
 			fc.popTo(rcur + 1)
+			fc.expressionPos(n.NamePos)
 			fc.e.Emit(setOp, robj, key, rcur)
 		}
 		fc.e.Emit(bytecode.OpMov, robj, rcur, 0) // collapse: result → the object's register
@@ -9910,6 +10017,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			fc.e.Emit(bytecode.OpToNumeric, rold, rold, 0) // numeric old value (postfix result; BigInt preserved)
 			rnew := fc.pushTemp()                          // robj+3
 			fc.e.Emit(bytecode.OpInc, rnew, rold, incC)    // new = old ± 1, typed
+			fc.expressionPos(n.Pos)
 			fc.e.Emit(setOp, robj, key, rnew)
 			result := rnew
 			if !n.Prefix {
@@ -9947,6 +10055,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			fc.e.Emit(bytecode.OpToNumeric, rold, rold, 0) // numeric old value (postfix result; BigInt preserved)
 			rnew := fc.pushTemp()
 			fc.e.Emit(bytecode.OpInc, rnew, rold, incC) // new = old ± 1, typed
+			fc.expressionPos(n.Pos)
 			if m.Computed {
 				fc.e.Emit(bytecode.OpSetIndex, robj, rkey, rnew)
 			} else {
@@ -10238,9 +10347,11 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		// effects, discard all but the last, and yield the last. Each intermediate result is
 		// released with popTo so only the final result is left live on top (top == result+1).
 		last := len(n.Exprs) - 1
-		for _, sub := range n.Exprs[:last] {
+		for i, sub := range n.Exprs[:last] {
+			fc.commaPos(n, i)
 			fc.compileExprDiscard(sub)
 		}
+		fc.commaPos(n, last)
 		return fc.compileExpr(n.Exprs[last])
 
 	case *ast.ImportCall:
@@ -10602,7 +10713,8 @@ func (fc *funcCompiler) emitLoadNumber(r uint16, v float64) {
 // + - * / and unary - / + fold to one OpLoadConst instead of a runtime op chain (which a loop body
 // would recompute every iteration). % and ** call the VM's own value.Mod and value.Pow and the bitwise
 // and shift operators its ToInt32 / ToUint32, so a folded result is bit-identical to the one the number
-// fast path computes at run time.
+// fast path computes at run time. A VM may compute ** with V8's own pow (FeatureStdMathPow), so ** folds
+// only where the two pows agree.
 // foldStringConcat constant-folds a `+` chain of string literals into one UTF-16 unit slice
 // (`"a" + "b" + "c"` → "abc"). Every leaf must be a string literal and every operator `+`; a
 // non-literal or other operator bails, so `"a" + x` / `"a" + 1` fall through to the runtime `+`.
@@ -10672,7 +10784,9 @@ func foldNumber(e ast.Expr, consts map[string]float64) (float64, bool) {
 		case "%":
 			return value.Mod(a, b), true
 		case "**":
-			return value.Pow(a, b), true
+			r := value.Pow(a, b)
+			l := fdlibm.LegacyPow(a, b)
+			return r, math.Float64bits(r) == math.Float64bits(l) || math.IsNaN(r) && math.IsNaN(l)
 		case "&":
 			return float64(value.ToInt32(a) & value.ToInt32(b)), true
 		case "|":
@@ -10859,4 +10973,44 @@ func litPropCount(props []ast.Property) uint16 {
 		}
 	}
 	return uint16(min(n, 0xFFFF))
+}
+
+// lexicalUseErrors reports the first use in a program's own scope of a super, new.target or
+// arguments its context does not allow, as V8 does: at that keyword.
+func (c *compiler) lexicalUseErrors(body []ast.Stmt) {
+	use := lexicalUse(body)
+	var at, end ast.Pos
+	msg := ""
+	note := func(pos ast.Pos, n int, m string) {
+		if msg == "" || pos != 0 && (at == 0 || pos < at) {
+			at, end, msg = pos, pos+ast.Pos(n), m
+		}
+	}
+	if use.prop && !c.evalSuperPropOK {
+		note(use.propAt, len("super"), "'super' keyword unexpected here")
+	}
+	if use.call && !c.evalSuperCallOK {
+		note(use.callAt, len("super"), "'super' keyword unexpected here")
+	}
+	if use.newTarget && !c.evalNewTargetOK {
+		note(use.newTargetAt, len("target"), "new.target expression is not allowed here")
+	}
+	if use.args && c.evalArgsForbidden {
+		note(use.argsAt, len("arguments"), "'arguments' is not allowed in class field initializer or static initialization block")
+	}
+	if msg != "" {
+		if at == 0 {
+			end = 0
+		}
+		c.earlyErrorAt(at, end, msg)
+	}
+}
+
+// undefinedTarget is the early error of a break or continue with no target: V8's for a label no
+// statement around it has, or msg.
+func (c *compiler) undefinedTarget(label string, msg string) {
+	if label != "" {
+		c.earlyError("Undefined label '%s'", label)
+	}
+	c.earlyError("%s", msg)
 }

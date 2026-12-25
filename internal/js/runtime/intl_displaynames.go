@@ -13,7 +13,9 @@ import (
 // currency and calendar names from the tables gen/cldrdisplay emits (intl_display_cldr_data.go), which
 // also back AvailableCurrencies.
 //
-// No dateTimeField display data, and languageDisplay (dialect/standard) is resolved but not applied.
+// dateTimeField names are the date-field names gen/cldrfields emits (intl_rtf_cldr_data.go), read as
+// ICU's DateTimePatternGenerator::getFieldDisplayName does. languageDisplay (dialect/standard) is
+// resolved but not applied.
 
 const (
 	dnLocale      = "\x00dn.locale"
@@ -24,10 +26,35 @@ const (
 	dnBrand       = "\x00dn.brand"
 )
 
-var dnDateTimeFields = map[string]bool{
-	"era": true, "year": true, "quarter": true, "month": true, "weekOfYear": true,
-	"weekday": true, "day": true, "dayPeriod": true, "hour": true, "minute": true,
-	"second": true, "timeZoneName": true,
+// dnDateTimeFields maps a dateTimeField code to the CLDR date field V8 names it by.
+var dnDateTimeFields = map[string]string{
+	"era": "era", "year": "year", "quarter": "quarter", "month": "month", "weekOfYear": "week",
+	"weekday": "weekday", "day": "day", "dayPeriod": "dayperiod", "hour": "hour", "minute": "minute",
+	"second": "second", "timeZoneName": "zone",
+}
+
+// cldrFieldNames is one locale's date-field display names: field → [long, short, narrow], an empty
+// narrower name being the wider one.
+type cldrFieldNames map[string][3]string
+
+// cldrFieldDisplayName is the CLDR date field's display name at width (0 long, 1 short, 2 narrow):
+// the first locale of the lookup chain that names the field, a narrower name falling back to the
+// wider one.
+func cldrFieldDisplayName(locale, field string, width int) string {
+	for _, t := range cldrLookupTags(locale) {
+		names, ok := cldrFieldDisplayNames.get(t)
+		if !ok {
+			continue
+		}
+		if n, ok := (*names)[field]; ok {
+			for w := width; w >= 0; w-- {
+				if n[w] != "" {
+					return n[w]
+				}
+			}
+		}
+	}
+	return ""
 }
 
 func (vm *VM) installDisplayNames(intlObj value.Value) error {
@@ -60,7 +87,7 @@ func (vm *VM) installDisplayNames(intlObj value.Value) error {
 	if err := vm.setToStringTag(proto.Ref(), "Intl.DisplayNames"); err != nil {
 		return err
 	}
-	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": hostNFSupportedLocalesOf}); err != nil {
+	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": intlSupportedLocalesOf(intlAvailCalendar, "Intl.DisplayNames.supportedLocalesOf")}); err != nil {
 		return err
 	}
 	if err := vm.setMethodLengths(fn.Ref(), map[string]int{"supportedLocalesOf": 1}); err != nil {
@@ -116,7 +143,7 @@ func hostDisplayNamesCtor(vm *VM, _ value.Value, args []value.Value) (value.Valu
 		return value.Undefined, err
 	}
 	if !typSet {
-		return value.Undefined, vm.throwType("Intl.DisplayNames: options.type is required")
+		return value.Undefined, vm.throwType("invalid_argument")
 	}
 	fallback, _, err := vm.getEnumOption(optsRef, "fallback", []string{"code", "none"}, "code")
 	if err != nil {
@@ -126,7 +153,7 @@ func hostDisplayNamesCtor(vm *VM, _ value.Value, args []value.Value) (value.Valu
 	if err != nil {
 		return value.Undefined, err
 	}
-	locale := vm.resolveLocale(requested)
+	locale := vm.resolveLocale(requested, intlAvailCalendar)
 
 	strs := map[string]string{dnLocale: locale, dnStyle: style, dnType: typ, dnFallback: fallback, dnLangDisplay: langDisplay}
 	for k, s := range strs {
@@ -161,14 +188,14 @@ func (vm *VM) getEnumOptionNoDefault(optsRef uint32, name string, allowed []stri
 }
 
 // canonicalCodeForDisplay validates code against the structural grammar for type and returns its
-// canonical form, or a RangeError when malformed.
+// canonical form, or V8's RangeError when malformed.
 func (vm *VM) canonicalCodeForDisplay(typ, code string) (string, error) {
 	switch typ {
 	case "language":
 		// CanonicalCodeForDisplayNames(language) matches unicode_language_id (lang-script-region-variants,
 		// NO extensions) — stricter than language.Parse, which accepts -u-/-x- and reshapes odd subtags.
 		if !isStructurallyValidLanguageId(code) {
-			return "", vm.throwRange("invalid language code: " + code)
+			return "", vm.throwRange("invalid_argument")
 		}
 		if canon, ok := canonicalizeLangTag(code); ok {
 			return canon, nil
@@ -178,29 +205,26 @@ func (vm *VM) canonicalCodeForDisplay(typ, code string) (string, error) {
 		if len(code) == 2 && isAlphaStr(code) || len(code) == 3 && isDigitStr(code) {
 			return strings.ToUpper(code), nil
 		}
-		return "", vm.throwRange("invalid region code: " + code)
 	case "script":
 		if len(code) == 4 && isAlphaStr(code) {
 			return strings.ToUpper(code[:1]) + strings.ToLower(code[1:]), nil
 		}
-		return "", vm.throwRange("invalid script code: " + code)
 	case "currency":
 		if isWellFormedCurrency(code) {
 			return strings.ToUpper(code), nil
 		}
-		return "", vm.throwRange("invalid currency code: " + code)
 	case "calendar":
 		if isWellFormedCollation(code) { // same 3–8 alphanum type-value grammar
 			return strings.ToLower(code), nil
 		}
-		return "", vm.throwRange("invalid calendar code: " + code)
 	case "dateTimeField":
-		if dnDateTimeFields[code] {
+		if _, ok := dnDateTimeFields[code]; ok {
 			return code, nil
 		}
-		return "", vm.throwRange("invalid dateTimeField: " + code)
+	default:
+		return code, nil
 	}
-	return code, nil
+	return "", vm.throwRange("invalid_argument")
 }
 
 // dnLookup returns the CLDR display name for canon, or "" when no data (→ caller applies fallback).
@@ -231,23 +255,16 @@ func dnLookup(locale, typ, canon string) string {
 	return ""
 }
 
-// dnCLDRName reads one of the generated display-name tables through the locale fallback chain; the
-// tables are sparse (an entry equal to the parent's is not repeated).
+// dnCLDRName reads one of the generated display-name tables through the locale's CLDR fallback
+// chain (pa-Arab inherits from root, not pa); the tables are sparse (an entry equal to the parent's
+// is not repeated).
 func dnCLDRName(table map[string]map[string]string, locale, key string) string {
-	if j := strings.Index(locale, "-u-"); j >= 0 {
-		locale = locale[:j]
-	}
-	for {
-		if n, ok := table[locale][key]; ok {
+	for _, t := range cldrLookupTags(locale) {
+		if n, ok := table[t][key]; ok {
 			return n
 		}
-		i := strings.LastIndexByte(locale, '-')
-		if i < 0 {
-			break
-		}
-		locale = locale[:i]
 	}
-	return table["und"][key]
+	return ""
 }
 
 func hostDNOf(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
@@ -264,13 +281,28 @@ func hostDNOf(vm *VM, this value.Value, args []value.Value) (value.Value, error)
 	if err != nil {
 		return value.Undefined, err
 	}
-	if name := dnLookup(vm.slotStr(ref, dnLocale, "en-US"), typ, canon); name != "" {
+	locale := vm.slotStr(ref, dnLocale, "en-US")
+	name := dnLookup(locale, typ, canon)
+	if typ == "dateTimeField" {
+		width := map[string]int{"long": 0, "short": 1, "narrow": 2}[vm.slotStr(ref, dnStyle, "long")]
+		name = cldrFieldDisplayName(locale, dnDateTimeFields[canon], width)
+	}
+	if name != "" {
 		return vm.AllocString(name)
 	}
 	if vm.slotStr(ref, dnFallback, "code") == "none" {
 		return value.Undefined, nil
 	}
-	return vm.AllocString(canon) // fallback: "code"
+	// fallback "code": V8 asks ICU for a calendar by its legacy key, which ICU hands back.
+	if typ == "calendar" {
+		switch canon {
+		case "gregory":
+			canon = "gregorian"
+		case "ethioaa":
+			canon = "ethiopic-amete-alem"
+		}
+	}
+	return vm.AllocString(canon)
 }
 
 func hostDNResolvedOptions(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {

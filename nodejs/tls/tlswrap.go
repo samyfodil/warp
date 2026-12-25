@@ -3,10 +3,15 @@ package tls
 import (
 	"crypto/tls"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"net"
+	"os"
+	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -19,6 +24,11 @@ import (
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 	"github.com/samyfodil/warp/nodejs/internal/streambase"
 )
+
+// extStatusRequest is the status_request extension a client asks for an OCSP staple with. Go's
+// client sends it in every ClientHello, so a server sees an OCSP request from a warp client that
+// did not pass requestOCSP; node's client sends it only then.
+const extStatusRequest = 5
 
 // TLSWrap (src/crypto/crypto_tls.cc): a TLS session over another stream (a TCP or pipe handle, a
 // JSStream), and to JS a stream itself, of the cleartext. Go's crypto/tls runs the session on a
@@ -33,6 +43,8 @@ type tlsWrap struct {
 	under  streambase.Layer
 	server bool
 	sc     *secureContext
+	// helloRead is a server's session past the ClientHello.
+	helloRead atomic.Bool
 
 	mu       sync.Mutex // guards what the session's goroutines read: the settings below
 	conn     *tls.Conn
@@ -45,12 +57,16 @@ type tlsWrap struct {
 	alpn                            []string
 	servername                      string
 	session                         *tls.ClientSessionState
-	ocspRequested                   bool
-	ocspResponse                    []byte
-	certCb, alpnCb, sessionCb       bool
-	keylog                          bool
-	dead                            chan struct{} // closed when the session is destroyed
-	certCbWait                      chan *secureContext
+	// offered is the session setSession gave, which a full handshake (not a resumption) leaves behind.
+	offered                   *tls.ClientSessionState
+	ocspRequested             bool
+	ocspResponse              []byte
+	certCb, alpnCb, sessionCb bool
+	keylog                    bool
+	// peerChainGone: getPeerX509Certificate used up SSL_get_peer_cert_chain (see peerCerts).
+	peerChainGone bool
+	dead          chan struct{} // closed when the session is destroyed
+	certCbWait    chan *secureContext
 
 	// Loop-side state.
 	eof         bool
@@ -74,6 +90,7 @@ type tlsWrap struct {
 	// jobsOut counts the writes and shutdowns on the session's goroutine whose end the loop has not run.
 	jobsOut   int
 	destroyed bool
+	failed    bool // the session reported an SSL error
 }
 
 // post runs fn on the loop, from a session goroutine.
@@ -89,6 +106,9 @@ func (w *tlsWrap) hold() {
 }
 
 func (w *tlsWrap) release() {
+	if w.inflight == 0 { // destroy released all
+		return
+	}
 	if w.inflight--; w.inflight == 0 {
 		w.handle.Unref()
 	}
@@ -173,9 +193,6 @@ func (w *tlsWrap) Write(req js.Value, data []byte) (int, error) {
 	// writes started by then reaches it while the session still encrypts it.
 	w.finishing = append(w.finishing, finishing{req: req, wrap: wrap, seq: seq, upTo: -1})
 	w.writeQueued += len(data)
-	if err := w.updateQueue(); err != nil {
-		return 0, err
-	}
 	conn := w.conn
 	queued := !w.handshaken || w.jobsOut > 0
 	write := func() {
@@ -186,9 +203,6 @@ func (w *tlsWrap) Write(req js.Value, data []byte) (int, error) {
 			}
 			w.release()
 			w.writeQueued -= len(data)
-			if err := w.updateQueue(); err != nil {
-				return err
-			}
 			if werr == nil {
 				w.BytesWritten += int64(len(data))
 			}
@@ -292,8 +306,6 @@ func (w *tlsWrap) finishWrites() error {
 	return nil
 }
 
-func (w *tlsWrap) updateQueue() error { return w.Object().Set("writeQueueSize", w.writeQueued) }
-
 // complete calls req.oncomplete(status, handle, error), error being msg when there is one, which
 // req.error holds too, as StreamReq::Done sets it.
 func (w *tlsWrap) complete(req js.Value, wrap *eventloop.AsyncWrap, status int, msg string) error {
@@ -376,10 +388,6 @@ var lateJobs atomic.Int64
 
 // config is the session's tls.Config from the context sc and the TLSWrap's settings.
 func (w *tlsWrap) config(sc *secureContext) (*tls.Config, error) {
-	certs, err := sc.certificate()
-	if err != nil {
-		return nil, err
-	}
 	min, max := sc.versions()
 	curves := sc.curves
 	if curves == nil {
@@ -400,10 +408,11 @@ func (w *tlsWrap) config(sc *secureContext) (*tls.Config, error) {
 		cfg.KeyLogWriter = keylogWriter{w}
 	}
 	if w.server {
-		cfg.Certificates = certs
-		if len(certs) > 0 && w.ocspResponse != nil {
-			cfg.Certificates[0].OCSPStaple = w.ocspResponse
+		cfg.Certificates = sc.certificates()
+		for i := range cfg.Certificates {
+			cfg.Certificates[i].OCSPStaple = w.ocspResponse
 		}
+		cfg.ClientCAs = sc.clientCAPool()
 		cfg.SetSessionTicketKeys([][32]byte{sc.sessionTicketKey()})
 		if w.requestCert {
 			cfg.ClientAuth = tls.RequestClientCert
@@ -411,16 +420,14 @@ func (w *tlsWrap) config(sc *secureContext) (*tls.Config, error) {
 				cfg.ClientAuth = tls.RequireAnyClientCert
 			}
 		}
-		reject := w.rejectUnauthorized
+		// A client certificate that fails verification does not fail the handshake: node's
+		// VerifyCallback accepts every one, and onServerSocketSecure destroys the socket after.
 		cfg.VerifyConnection = func(cs tls.ConnectionState) error {
 			res := verifyChain(sc, cs.PeerCertificates, time.Now())
 			w.post(func() error {
 				w.verify, w.verified = res, true
 				return nil
 			})
-			if reject && w.requestCert && res != verifyOK {
-				return errCertVerifyFailed
-			}
 			return nil
 		}
 		return cfg, nil
@@ -429,8 +436,8 @@ func (w *tlsWrap) config(sc *secureContext) (*tls.Config, error) {
 	if ip := net.ParseIP(w.servername); ip == nil {
 		cfg.ServerName = w.servername
 	}
-	if len(certs) > 0 {
-		cfg.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) { return &certs[0], nil }
+	if c := sc.clientCertificate(); c != nil {
+		cfg.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) { return c, nil }
 	}
 	cfg.ClientSessionCache = sessionCache{w}
 	cfg.VerifyConnection = func(cs tls.ConnectionState) error {
@@ -443,8 +450,6 @@ func (w *tlsWrap) config(sc *secureContext) (*tls.Config, error) {
 	}
 	return cfg, nil
 }
-
-var errCertVerifyFailed = errors.New("certificate verify failed")
 
 // sessionCache is the client's one session: the one setSession gave, and each new one the server
 // issues, which onnewsession hands JS.
@@ -499,11 +504,25 @@ func encodeSession(cs *tls.ClientSessionState) ([]byte, error) {
 	return append(out, sb...), nil
 }
 
+// handshakeSession is getSession's session of a handshake that left nothing to resume, as OpenSSL's
+// SSL_get_session has one from the handshake on: a server's, a client's whose server issued no ticket
+// or whose TLS 1.3 ticket is still to come. Like OpenSSL's non-resumable session, setSession takes it
+// and the next handshake is a full one: decodeSession makes it no session (nil). It is an empty
+// ticket, then the version and cipher suite.
+func handshakeSession(st tls.ConnectionState) []byte {
+	out := binary.BigEndian.AppendUint32(nil, 0)
+	out = binary.BigEndian.AppendUint16(out, st.Version)
+	return binary.BigEndian.AppendUint16(out, st.CipherSuite)
+}
+
 func decodeSession(data []byte) (*tls.ClientSessionState, error) {
 	if len(data) < 4 {
 		return nil, errors.New("bad session")
 	}
 	n := binary.BigEndian.Uint32(data)
+	if n == 0 {
+		return nil, nil
+	}
 	if int(n) > len(data)-4 {
 		return nil, errors.New("bad session")
 	}
@@ -560,6 +579,7 @@ func (w *tlsWrap) begin() error {
 // clientHello is the server's SSL_CTX selection, from its goroutine: onhandshakestart, the
 // certificate callback (SNI, OCSP) and the ALPN callback, each answered by JS on the loop.
 func (w *tlsWrap) clientHello(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+	w.helloRead.Store(true)
 	now := float64(nodehost.Hrtime()) / 1e6
 	w.post(func() error {
 		v, err := w.R.ToValue(now)
@@ -585,6 +605,9 @@ func (w *tlsWrap) clientHello(hello *tls.ClientHelloInfo) (*tls.Config, error) {
 				return err
 			}
 			if err := info.Set("servername", hello.ServerName); err != nil {
+				return err
+			}
+			if err := info.Set("OCSPRequest", slices.Contains(hello.Extensions, extStatusRequest)); err != nil {
 				return err
 			}
 			w.certCbWait = done
@@ -613,36 +636,64 @@ func (w *tlsWrap) clientHello(hello *tls.ClientHelloInfo) (*tls.Config, error) {
 		}
 	}
 	if alpnCb && len(hello.SupportedProtos) > 0 {
-		chosen, ok := w.ask(func() (any, error) {
-			info, err := w.R.NewObject()
-			if err != nil {
-				return nil, err
-			}
-			if err := info.Set("servername", hello.ServerName); err != nil {
-				return nil, err
-			}
-			if err := info.Set("protocols", hello.SupportedProtos); err != nil {
-				return nil, err
-			}
-			v, err := w.call("ALPNCallback", info)
-			if err != nil || v.IsUndefined() {
-				return "", err
-			}
-			return v.String(), nil
-		}).(string)
+		chosen, ok := w.ask(func() (any, error) { return w.selectALPN(hello.SupportedProtos) }).(alpnChoice)
 		if !ok {
 			return nil, net.ErrClosed
 		}
 		c := cfg.Clone()
-		if chosen == "" {
-			c.NextProtos = nil
-		} else {
-			c.NextProtos = []string{chosen}
+		c.NextProtos = []string{chosen.proto}
+		if !chosen.ok {
+			c.NextProtos = []string{unofferedProto(hello.SupportedProtos)}
 		}
 		cfg = c
 	}
 	cfg.CurvePreferences = serverCurves(cfg.CurvePreferences, hello.SupportedCurves)
 	return cfg, nil
+}
+
+// alpnChoice is what the ALPN callback chose: proto, or with ok false none of the client's.
+type alpnChoice struct {
+	proto string
+	ok    bool
+}
+
+// selectALPN is SelectALPNCallback with the callback enabled: handle.ALPNCallback gets a copy of
+// the client's protocol list in its wire form and returns the offset in it of the one it chose, or
+// undefined to refuse them all.
+func (w *tlsWrap) selectALPN(protos []string) (alpnChoice, error) {
+	var wire []byte
+	for _, p := range protos {
+		wire = append(wire, byte(len(p)))
+		wire = append(wire, p...)
+	}
+	buf, err := buffer.WrapBytes(w.R, wire)
+	if err != nil {
+		return alpnChoice{}, err
+	}
+	v, err := w.call("ALPNCallback", buf)
+	if err != nil || !v.IsNumber() {
+		return alpnChoice{}, err
+	}
+	n, err := v.ToNumber()
+	if err != nil {
+		return alpnChoice{}, err
+	}
+	off := int(n)
+	if off < 0 || off >= len(wire) || off+1+int(wire[off]) > len(wire) {
+		return alpnChoice{}, nil
+	}
+	return alpnChoice{proto: string(wire[off+1 : off+1+int(wire[off])]), ok: true}, nil
+}
+
+// unofferedProto is a protocol the client did not offer, nor h2 (which Go lets an http/1.1 client
+// past): a server offering only it ends the handshake with no_application_protocol, the fatal
+// alert OpenSSL sends when the ALPN callback refuses every protocol.
+func unofferedProto(offered []string) string {
+	p := "\x00"
+	for slices.Contains(offered, p) {
+		p += "\x00"
+	}
+	return p
 }
 
 func (w *tlsWrap) ocspResponseSet() bool {
@@ -651,22 +702,34 @@ func (w *tlsWrap) ocspResponseSet() bool {
 	return w.ocspResponse != nil
 }
 
-// run is the session's goroutine: the handshake, then the cleartext it reads, each posted.
+// run is the session's goroutine: the handshake, then the cleartext it reads, each posted. It holds
+// the loop while it works (begin's hold, then each feed's that wakes it): node's session works inside
+// the call that feeds it, so what a feed gives is out before the loop looks for more to do.
 func (w *tlsWrap) run(conn *tls.Conn) {
 	err := conn.Handshake()
 	w.mc.handshook()
 	if err != nil {
 		w.post(func() error {
 			w.release()
-			herr := w.handshakeFailed(err)
-			w.mc.unhold(w.destroyed)
-			return herr
+			// The alert the session sent goes out before the failure is reported, which destroys
+			// the socket (ClearOut's EncOut before onerror).
+			out := w.mc.takeHeld()
+			if s, ok := w.sslSite(err); ok && s.alert != 0 {
+				ver := []byte{3, 3}
+				if h := w.mc.firstHeader(); s.echo && len(h) == 5 {
+					ver = h[1:3]
+				}
+				out = append(out, 21, ver[0], ver[1], 0, 2, 2, s.alert)
+			}
+			if qerr := w.queueOut(out); qerr != nil {
+				return qerr
+			}
+			return w.handshakeFailed(err)
 		})
 		return
 	}
 	state := conn.ConnectionState()
 	w.post(func() error {
-		w.release()
 		herr := w.handshakeDone(state)
 		w.mc.unhold(w.destroyed)
 		return herr
@@ -682,7 +745,10 @@ func (w *tlsWrap) run(conn *tls.Conn) {
 			if errors.Is(err, net.ErrClosed) {
 				return
 			}
-			w.post(func() error { return w.readFailed(err) })
+			w.post(func() error {
+				w.release()
+				return w.readFailed(err)
+			})
 			return
 		}
 	}
@@ -693,6 +759,13 @@ func (w *tlsWrap) handshakeDone(state tls.ConnectionState) error {
 		return nil
 	}
 	w.state, w.handshaken = state, true
+	if !w.server && !state.DidResume {
+		w.mu.Lock()
+		if w.session == w.offered {
+			w.session = nil
+		}
+		w.mu.Unlock()
+	}
 	if !w.server && w.ocspRequested && len(state.OCSPResponse) > 0 {
 		b, err := buffer.WrapBytes(w.R, append([]byte(nil), state.OCSPResponse...))
 		if err != nil {
@@ -731,14 +804,19 @@ func (w *tlsWrap) readFailed(err error) error {
 	return w.onError(err)
 }
 
-// onError hands JS the session's failure as node's SSL error.
+// onError hands JS the session's failure as node's SSL error, then the end of the stream underneath
+// if it ended already (OnStreamRead: ClearOut, then EmitRead).
 func (w *tlsWrap) onError(err error) error {
-	e, jerr := sslError(w.R, err)
+	w.failed = true
+	s, ok := w.sslSite(err)
+	e, jerr := sslError(w.R, err, s, ok)
 	if jerr != nil {
 		return jerr
 	}
-	_, cerr := w.call("onerror", e)
-	return cerr
+	if _, cerr := w.call("onerror", e); cerr != nil || w.destroyed || !w.mc.ended() {
+		return cerr
+	}
+	return w.gotEnd(streambase.UVErr("EOF"))
 }
 
 // alertReasons are OpenSSL's reasons for a TLS alert received, by alert number.
@@ -754,44 +832,131 @@ var alertReasons = map[uint8]string{
 	120: "tlsv1 alert no application protocol",
 }
 
-// sslError is node's error for an SSL failure: OpenSSL's message, code, library and reason.
-func sslError(r *js.Runtime, err error) (js.Value, error) {
-	reason, errno := "", 0
-	var alert tls.AlertError
+// sslSite is where node's OpenSSL (3.0.16) raises an SSL error (SSLfatal): the reason and its
+// number, the function and the source line, and the error's data. alert is the alert OpenSSL sends
+// there that Go's TLS does not, 0 for none, echo that its record has the version of the record it
+// rejects.
+type sslSite struct {
+	reason string
+	errno  int
+	fn     string
+	file   string
+	line   int
+	data   string
+	alert  uint8
+	echo   bool
+}
+
+var (
+	siteNoSigalg       = sslSite{reason: "no suitable signature algorithm", errno: 0x76, fn: "tls_choose_sigalg", file: "t1_lib.c", line: 3253}
+	siteNoSharedCipher = sslSite{reason: "no shared cipher", errno: 0xC1, fn: "tls_post_process_client_hello", file: "statem/statem_srvr.c", line: 2220}
+	siteClientVersion  = sslSite{reason: "unsupported protocol", errno: 0x102, fn: "tls_early_post_process_client_hello", file: "statem/statem_srvr.c", line: 1657}
+	siteServerVersion  = sslSite{reason: "unsupported protocol", errno: 0x102, fn: "ssl_choose_client_version", file: "statem/statem_lib.c", line: 1957}
+	siteNoALPN         = sslSite{reason: "no application protocol", errno: 0xEB, fn: "tls_handle_alpn", file: "statem/statem_srvr.c", line: 2165}
+	siteNoClientCert   = sslSite{reason: "peer did not return a certificate", errno: 0xC7, fn: "tls_process_client_certificate", file: "statem/statem_srvr.c", line: 3509}
+	siteHTTPRequest    = sslSite{reason: "http request", errno: 0x9C, fn: "ssl3_get_record", file: "record/ssl3_record.c", line: 345}
+	siteProxyRequest   = sslSite{reason: "https proxy request", errno: 0x9B, fn: "ssl3_get_record", file: "record/ssl3_record.c", line: 348}
+	siteWrongVersion   = sslSite{reason: "wrong version number", errno: 0x10B, fn: "ssl3_get_record", file: "record/ssl3_record.c", line: 354}
+	siteTooLong        = sslSite{reason: "packet length too long", errno: 0xC6, fn: "ssl3_get_record", file: "record/ssl3_record.c", line: 384}
+	siteUnexpected     = sslSite{reason: "unexpected message", errno: 0xF4, fn: "ssl3_read_bytes", file: "record/rec_layer_s3.c", line: 1542, alert: 10, echo: true}
+	siteServerCCS      = sslSite{reason: "unexpected message", errno: 0xF4, fn: "ossl_statem_server_read_transition", file: "statem/statem_srvr.c", line: 312, alert: 10}
+	siteClientCCS      = sslSite{reason: "unexpected message", errno: 0xF4, fn: "ossl_statem_client_read_transition", file: "statem/statem_clnt.c", line: 398, alert: 10}
+)
+
+// unsuitableCert are the failures of Go's TLS to sign with the certificate's key, where OpenSSL
+// finds no signature algorithm for it.
+var unsuitableCert = []string{
+	"does not implement crypto.Signer", "unsupported certificate", "doesn't support any of the certificate's signature algorithms",
+	"doesn't support the certificate custom signature algorithms", "RSA key size too small", "internal error: unsupported key",
+}
+
+// sslSite is the site of OpenSSL's that fails as the session's Go TLS failed with err, false for
+// a failure that has none.
+func (w *tlsWrap) sslSite(err error) (sslSite, bool) {
+	server := w.server
+	var op *net.OpError
+	if errors.As(err, &op) && op.Op == "remote error" {
+		// A server takes nothing but a ClientHello first.
+		if server && !w.helloRead.Load() {
+			return siteUnexpected, true
+		}
+		// Go's alert type is unexported: the alert received is its value.
+		if v := reflect.ValueOf(op.Err); v.Kind() == reflect.Uint8 {
+			n := uint8(v.Uint())
+			if reason := alertReasons[n]; reason != "" {
+				return sslSite{reason: reason, errno: 1000 + int(n), fn: "ssl3_read_bytes", file: "record/rec_layer_s3.c", line: 1605,
+					data: "SSL alert number " + strconv.Itoa(int(n))}, true
+			}
+		}
+		return sslSite{}, false
+	}
+	var rh tls.RecordHeaderError
+	if errors.As(err, &rh) {
+		h := rh.RecordHeader[:]
+		switch {
+		case strings.HasPrefix(rh.Msg, "oversized record"):
+			return siteTooLong, true
+		case h[1] == 3 && h[0] == 20 && server:
+			return siteServerCCS, true
+		case h[1] == 3 && h[0] == 20:
+			return siteClientCCS, true
+		case h[1] == 3:
+			return siteUnexpected, true
+		case slices.ContainsFunc([]string{"GET ", "POST ", "HEAD ", "PUT "}, func(m string) bool { return strings.HasPrefix(string(h), m) }):
+			return siteHTTPRequest, true
+		case string(h) == "CONNE":
+			return siteProxyRequest, true
+		}
+		return siteWrongVersion, true
+	}
 	msg := err.Error()
 	switch {
-	case errors.As(err, &alert) && alertReasons[uint8(alert)] != "":
-		reason, errno = alertReasons[uint8(alert)], 1000+int(alert)
-	case errors.Is(err, errCertVerifyFailed) || strings.Contains(msg, "certificate verify failed"):
-		reason, errno = "certificate verify failed", 0x86
 	case strings.Contains(msg, "client didn't provide a certificate"):
-		reason, errno = "peer did not return a certificate", 0xC7
-	case strings.Contains(msg, "does not look like a TLS handshake"):
-		reason, errno = "wrong version number", 0x10B
+		return siteNoClientCert, true
 	case strings.Contains(msg, "no cipher suite supported"):
-		reason, errno = "no shared cipher", 0xC1
-	case strings.Contains(msg, "unsupported versions") || strings.Contains(msg, "protocol version not supported"):
-		reason, errno = "unsupported protocol", 0x102
-	case strings.Contains(msg, "no application protocol"):
-		reason, errno = "no application protocol", 0xEB
-	default:
-		e, nerr := r.NewError("Error", strings.TrimPrefix(msg, "tls: "))
+		return siteNoSharedCipher, true
+	case strings.Contains(msg, "client offered only unsupported versions"):
+		return siteClientVersion, true
+	case strings.Contains(msg, "server selected unsupported protocol version"):
+		return siteServerVersion, true
+	case strings.Contains(msg, "client requested unsupported application protocols"):
+		return siteNoALPN, true
+	case slices.ContainsFunc(unsuitableCert, func(s string) bool { return strings.Contains(msg, s) }):
+		return siteNoSigalg, true
+	}
+	return sslSite{}, false
+}
+
+// threadID is what ERR_print_errors prints of the thread that raised an error, node's main thread:
+// the bytes of its id, in memory order.
+var threadID = sync.OnceValue(func() string {
+	var b [8]byte
+	binary.LittleEndian.PutUint64(b[:], uint64(os.Getpid()))
+	return strings.ToUpper(hex.EncodeToString(b[:]))
+})
+
+// sslError is node's error for an SSL failure of a session (TLSWrap::GetSSLError), err raised at
+// s when ok: what ERR_print_errors prints of OpenSSL's error, with its code, library and reason.
+func sslError(r *js.Runtime, err error, s sslSite, ok bool) (js.Value, error) {
+	if !ok {
+		msg := strings.TrimPrefix(err.Error(), "tls: ")
+		e, nerr := r.NewError("Error", msg)
 		if nerr != nil {
 			return js.Value{}, nerr
 		}
-		return e, e.Set("code", "ERR_SSL_"+strings.ToUpper(strings.NewReplacer(" ", "_", ":", "", "'", "").Replace(strings.TrimPrefix(msg, "tls: "))))
+		return e, e.Set("code", "ERR_SSL_"+strings.ToUpper(strings.NewReplacer(" ", "_", ":", "", "'", "").Replace(msg)))
 	}
-	code := "ERR_SSL_" + strings.ToUpper(strings.ReplaceAll(reason, " ", "_"))
-	e, nerr := nerrors.NewNativeError(r, "Error", code, fmt.Sprintf("error:%08X:SSL routines::%s", 0x0A000000|errno, reason))
+	code := "ERR_SSL_" + strings.ToUpper(strings.ReplaceAll(s.reason, " ", "_"))
+	msg := fmt.Sprintf("%s:error:%08X:SSL routines:%s:%s:../deps/openssl/openssl/ssl/%s:%d:%s\n", threadID(), 0x0A000000|s.errno, s.fn, s.reason,
+		s.file, s.line, s.data)
+	e, nerr := nerrors.NewNativeError(r, "Error", code, msg)
 	if nerr != nil {
 		return js.Value{}, nerr
 	}
-	for k, v := range map[string]string{"library": "SSL routines", "reason": reason} {
-		if err := e.Set(k, v); err != nil {
-			return js.Value{}, err
-		}
+	if err := e.Set("library", "SSL routines"); err != nil {
+		return js.Value{}, err
 	}
-	return e, nil
+	return e, e.Set("reason", s.reason)
 }
 
 // destroy is DestroySSL: the session goes, the stream underneath gets its reads back, and a write
@@ -829,6 +994,10 @@ func (w *tlsWrap) underRead(nread int, data []byte) error {
 		return nil
 	}
 	if nread == streambase.UVErr("EOF") {
+		// A session that failed reads no more, and the end is the stream's (OnStreamRead).
+		if w.failed {
+			return w.gotEnd(nread)
+		}
 		ends, woke := w.mc.feedEOF()
 		if woke {
 			w.hold()

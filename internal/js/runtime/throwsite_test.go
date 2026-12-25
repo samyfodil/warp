@@ -17,15 +17,20 @@ func siteText(s ThrowSite, ok bool) string {
 	if name == "" {
 		name = "-"
 	}
+	if s.SourceMappingURL != "" {
+		return fmt.Sprintf("%s %d:%d %s map=%s", name, s.Line, s.Start, s.Text, s.SourceMappingURL)
+	}
 	return fmt.Sprintf("%s %d:%d %s", name, s.Line, s.Start, s.Text)
 }
 
 // TestThrowSite: the site of an uncaught throw is V8's message location of it, where node's report
 // puts its caret: the throw statement (not the error's creation), the property read that failed,
 // the place in a JSON text, the yield a generator was thrown into, a line of eval or Function code
-// (a script with no name); a throw that goes on through a builtin or out of a finally keeps its site,
-// even past more throws caught in the finally than the sites kept, and a catch that throws again
-// makes a new one, as does a throw statement in the finally. The want is node's report of each.
+// (a script with no name); a script with a sourceURL is named by it, as node's report names it,
+// and the site carries its sourceMappingURL; a throw that goes on through a builtin or out of a
+// finally keeps its site, even past more throws caught in the finally than the sites kept, and a
+// catch that throws again makes a new one, as does a throw statement in the finally. The want is
+// node's report of each.
 //
 // Ablate: return at the top of noteThrow (every case but json and gen-throw fails); drop the
 // throwStmtAt test from noteThrow (finally-throw fails); have caughtThrow do nothing (finally-many
@@ -45,6 +50,9 @@ func TestThrowSite(t *testing.T) {
 		{"eval", "eval('1;\\n  throw new Error(\"f\")');", "- 2:2   throw new Error(\"f\")"},
 		{"function", "new Function('a', '\\n  throw 1')();", "- 4:2   throw 1"},
 		{"primitive", "throw 42;", "test.js 1:0 throw 42;"},
+		{"source-url", "throw 1;\n//# sourceURL=n.js", "n.js 1:0 throw 1;"},
+		{"eval-source-url", "eval('1;\\n  throw new Error(\"f\")\\n//# sourceURL=e.js');", "e.js 2:2   throw new Error(\"f\")"},
+		{"source-mapping-url", "throw 1;\n//# sourceMappingURL=m.map", "test.js 1:0 throw 1; map=m.map"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

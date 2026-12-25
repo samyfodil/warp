@@ -43,7 +43,8 @@ type readyQueue interface {
 	arm(fd int, events int16) error
 	disarm(fd int)
 	// wait blocks for up to timeout (negative: until descriptors are ready) and appends the ready
-	// ones, with poll(2)'s revents, to ready; woken says the poller was woken.
+	// ones, with poll(2)'s revents, to ready (a child an exitQueue waits for, ended, as the entry
+	// ^pid); woken says the poller was woken.
 	wait(ready []hostos.PollFd, timeout time.Duration) (_ []hostos.PollFd, woken bool, err error)
 	close()
 }
@@ -64,6 +65,7 @@ type poller struct {
 	waking   wakingQueue // q, where it wakes without the wake pipe
 	interest map[int]int16
 	watchers map[int]*IOWatcher
+	exits    map[int]*ExitWatcher // by pid
 	wakeR    hostos.File
 	wakeW    hostos.File
 	wakeRfd  int
@@ -124,11 +126,73 @@ func (w *IOWatcher) active() bool {
 	return p.watchers[w.fd] == w
 }
 
+// An exitQueue is a readiness queue that also waits for a child process to end: kqueue's
+// EVFILT_PROC with NOTE_EXIT.
+type exitQueue interface {
+	armExit(pid int) error
+	disarmExit(pid int)
+}
+
+// An ExitWatcher waits in the loop's readiness queue for a child process to end, once: its
+// callback runs in the poll phase that learns of the end, among the descriptors that became ready
+// with it, as a BSD host's libuv learns of it from its SIGCHLD pipe. Start, Stop and the callback
+// run on the loop.
+type ExitWatcher struct {
+	loop *EventLoop
+	pid  int
+	cb   func() error
+}
+
+// NewExitWatcher makes a watcher of the child pid that calls cb when it ends.
+func (loop *EventLoop) NewExitWatcher(pid int, cb func() error) *ExitWatcher {
+	return &ExitWatcher{loop: loop, pid: pid, cb: cb}
+}
+
+// Start arms the watcher. It reports errors.ErrUnsupported where the loop's queue cannot wait for a
+// process, and the queue's error otherwise (ESRCH: the child had already ended).
+func (w *ExitWatcher) Start() error {
+	p, err := w.loop.ioPoller()
+	if err != nil {
+		return err
+	}
+	q, ok := p.q.(exitQueue)
+	if !ok {
+		return errors.ErrUnsupported
+	}
+	p.mu.Lock()
+	p.exits[w.pid] = w
+	p.mu.Unlock()
+	if err := q.armExit(w.pid); err != nil {
+		p.mu.Lock()
+		delete(p.exits, w.pid)
+		p.mu.Unlock()
+		return err
+	}
+	return nil
+}
+
+// Stop disarms the watcher.
+func (w *ExitWatcher) Stop() {
+	p := w.loop.io
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	mine := p.exits[w.pid] == w
+	if mine {
+		delete(p.exits, w.pid)
+	}
+	p.mu.Unlock()
+	if q, ok := p.q.(exitQueue); ok && mine {
+		q.disarmExit(w.pid)
+	}
+}
+
 func (loop *EventLoop) ioPoller() (*poller, error) {
 	if loop.io != nil {
 		return loop.io, loop.io.err
 	}
-	p := &poller{interest: map[int]int16{}, watchers: map[int]*IOWatcher{}, drain: make([]byte, 64)}
+	p := &poller{interest: map[int]int16{}, watchers: map[int]*IOWatcher{}, exits: map[int]*ExitWatcher{}, drain: make([]byte, 64)}
 	loop.io = p
 	host := loop.vm.Host()
 	if q := newWakingQueue(host.Proc); q != nil {
@@ -239,7 +303,7 @@ func (loop *EventLoop) pollQueue(p *poller, timeout time.Duration) {
 	ready, woken, err := p.q.wait(p.ready[:0], timeout)
 	if timeout != 0 {
 		loop.sleeping.Store(nil)
-		loop.idleNs += nodehost.Hrtime() - idle
+		loop.idleNs.Add(nodehost.Hrtime() - idle)
 	}
 	p.ready = ready
 	if err != nil && !errors.Is(err, syscall.EINTR) {
@@ -248,6 +312,13 @@ func (loop *EventLoop) pollQueue(p *poller, timeout time.Duration) {
 	}
 	loop.pendingLock.Lock()
 	for _, f := range ready {
+		if f.Fd < 0 {
+			if w := p.exits[^f.Fd]; w != nil && !loop.terminated {
+				delete(p.exits, ^f.Fd)
+				loop.pending = append(loop.pending, pollJob{fn: w.cb, io: true})
+			}
+			continue
+		}
 		w := p.watchers[f.Fd]
 		if w == nil || loop.terminated {
 			continue

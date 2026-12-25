@@ -11,6 +11,7 @@ import (
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -53,21 +54,42 @@ func (p *proc) credentials(b *builder) {
 	})
 }
 
+// abort is the native abort, node's Abort(): the native and JavaScript stacks on stderr, then the
+// process ended by SIGABRT, on Windows with _exit(134) (eventloop.NativeAbort). Without a loop, the
+// script Run is running ends so.
+func (p *proc) abort() error {
+	if p.loop != nil {
+		return p.loop.NativeAbort()
+	}
+	ee := &eventloop.ExitError{Code: 134}
+	if !isWindows {
+		ee.Signal = int(syscall.SIGABRT)
+	}
+	return &js.EngineError{Err: ee}
+}
+
+// chdir is the native chdir.
+func (p *proc) chdir(dir string) error {
+	if err := p.st.Chdir(dir); err != nil {
+		wd, _ := p.st.Cwd() // only for the message, as node's uv_cwd is
+		return builtin.UVException(p.r, err, "chdir", wd, dir)
+	}
+	return nil
+}
+
 // ownProcessState is bootstrap/switches/does_own_process_state.js: abort, umask, chdir, cwd and the
 // credential setters.
 func (p *proc) ownProcessState(b *builder) {
 	r := p.r
-	b.method("abort", "abort", 0, func(js.FunctionCall) (js.Value, error) {
-		// node aborts: SIGABRT, which ends the process, from the process itself; on Windows
-		// _exit(134), ExitCode::kAbort.
-		if isWindows {
-			return js.Value{}, p.reallyExit(134)
-		}
-		if err := p.kill(p.h.Proc.Getpid(), int(syscall.SIGABRT)); err != nil {
-			return js.Value{}, p.cErrnoException(err, "abort")
-		}
-		return js.Value{}, nil
-	})
+	if b.err != nil {
+		return
+	}
+	n, err := p.natives()
+	if err != nil {
+		b.err = err
+		return
+	}
+	b.set("abort", n.fn[nAbort])
 	b.jsMethod("umask", "wrappedUmask", 1, func(call js.FunctionCall) (js.Value, error) {
 		mask := call.Argument(0)
 		if mask.IsUndefined() {
@@ -86,11 +108,7 @@ func (p *proc) ownProcessState(b *builder) {
 		if err := nerrors.ValidateString(r, dir, "directory"); err != nil {
 			return js.Value{}, err
 		}
-		if err := p.st.Chdir(dir.String()); err != nil {
-			wd, _ := p.st.Cwd() // only for the message, as node's uv_cwd is
-			return js.Value{}, builtin.UVException(r, err, "chdir", wd, dir.String())
-		}
-		return js.Value{}, nil
+		return js.Value{}, p.chdir(dir.String())
 	})
 	b.jsMethod("cwd", "wrappedCwd", 0, func(js.FunctionCall) (js.Value, error) {
 		wd, err := p.st.Cwd()

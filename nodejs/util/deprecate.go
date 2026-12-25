@@ -166,7 +166,7 @@ func (u *internalUtil) emitDeprecation(d, self, this js.Value, site js.FrameSite
 		return err
 	}
 	state := int(n)
-	if state&depWarned != 0 || pending && !isPendingDeprecation() {
+	if state&depWarned != 0 || pending && !isPendingDeprecation(u.r) {
 		return nil
 	}
 	st, err := u.r.ToValue(state | depWarned)
@@ -185,7 +185,7 @@ func (u *internalUtil) emitDeprecation(d, self, this js.Value, site js.FrameSite
 		return err
 	}
 	return u.in(site, this, self, func() error {
-		if code.IsString() && code.String() == "ExperimentalWarning" {
+		if code.EqualsString("ExperimentalWarning") {
 			return u.in(u.sites.emitDeprecation, js.Value{}, js.Value{}, func() error { return u.emitWarning(msg, code, self) })
 		}
 		if code.IsUndefined() {
@@ -220,10 +220,8 @@ func (u *internalUtil) emitDeprecation(d, self, this js.Value, site js.FrameSite
 }
 
 // isPendingDeprecation is --pending-deprecation without --no-deprecation.
-func isPendingDeprecation() bool {
-	pending, _ := builtin.OptionValue("--pending-deprecation").(bool)
-	no, _ := builtin.OptionValue("--no-deprecation").(bool)
-	return pending && !no
+func isPendingDeprecation(r *js.Runtime) bool {
+	return builtin.OptionBool(r, "--pending-deprecation") && !builtin.OptionBool(r, "--no-deprecation")
 }
 
 // reflectApply is ReflectApply(fn, this, args): the call, or for an fn that is no function the

@@ -102,7 +102,7 @@ func (vm *VM) numericBinop(op bytecode.Op, lhs, rhs value.Value) (value.Value, e
 		case bytecode.OpMod:
 			return value.Number(value.Mod(x, y)), nil
 		default: // OpPow
-			return value.Number(value.Pow(x, y)), nil
+			return value.Number(vm.pow(x, y)), nil
 		}
 	}
 	var err error
@@ -134,7 +134,7 @@ func (vm *VM) numericBinop(op bytecode.Op, lhs, rhs value.Value) (value.Value, e
 	case bytecode.OpMod:
 		return value.Number(value.Mod(x, y)), nil
 	default: // OpPow
-		return value.Number(value.Pow(x, y)), nil
+		return value.Number(vm.pow(x, y)), nil
 	}
 }
 
@@ -601,11 +601,11 @@ func hostBigIntToLocaleString(vm *VM, this value.Value, args []value.Value) (val
 		}
 		return vm.AllocString(text)
 	}
-	nf, err := vm.construct(vm.numberFormatCtor, []value.Value{arg(args, 0), arg(args, 1)}, vm.numberFormatCtor)
+	nf, err := vm.newNumberFormat(arg(args, 0), arg(args, 1), "BigInt.prototype.toLocaleString")
 	if err != nil {
 		return value.Undefined, err
 	}
-	return vm.nfFormatValue(nf.Ref(), b)
+	return vm.nfFormatValue(nf, b)
 }
 
 func hostBigIntValueOf(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {

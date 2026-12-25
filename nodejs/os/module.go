@@ -124,12 +124,22 @@ func binding(r *js.Runtime) (js.Value, error) {
 			}
 			return r.ToValue(name)
 		}},
-		{"getHomeDirectory", func(call js.FunctionCall) (js.Value, error) {
-			d, err := homedir(h)
-			if err != nil {
-				return fail(lastArg(call), err, "uv_os_homedir")
+		{"getLoadAvg", func(call js.FunctionCall) (js.Value, error) {
+			var avg [3]float64
+			if s, err := sys(h); err == nil {
+				avg = s.LoadAvg()
 			}
-			return r.ToValue(d)
+			arr := call.Argument(0)
+			for i, v := range avg {
+				key, err := r.ToValue(i)
+				if err != nil {
+					return js.Value{}, err
+				}
+				if err := arr.SetKey(key, v); err != nil {
+					return js.Value{}, err
+				}
+			}
+			return js.Value{}, nil
 		}},
 		{"getUptime", func(call js.FunctionCall) (js.Value, error) {
 			s, err := sys(h)
@@ -158,24 +168,6 @@ func binding(r *js.Runtime) (js.Value, error) {
 			}
 			return r.ToValue(float64(s.FreeMem()))
 		}},
-		{"getAvailableParallelism", func(js.FunctionCall) (js.Value, error) {
-			s, err := sys(h)
-			if err != nil {
-				return r.ToValue(1)
-			}
-			return r.ToValue(s.AvailableParallelism())
-		}},
-		{"getOSInformation", func(call js.FunctionCall) (js.Value, error) {
-			s, err := sys(h)
-			if err != nil {
-				return fail(lastArg(call), err, "uv_os_uname")
-			}
-			info, err := s.OSInfo()
-			if err != nil {
-				return fail(lastArg(call), err, "uv_os_uname")
-			}
-			return r.ToValue([]string{info.Sysname, info.Version, info.Release, info.Machine})
-		}},
 		{"getCPUs", func(js.FunctionCall) (js.Value, error) {
 			s, err := sys(h)
 			if err != nil {
@@ -191,23 +183,6 @@ func binding(r *js.Runtime) (js.Value, error) {
 			}
 			return r.ToValue(vals)
 		}},
-		{"getLoadAvg", func(call js.FunctionCall) (js.Value, error) {
-			var avg [3]float64
-			if s, err := sys(h); err == nil {
-				avg = s.LoadAvg()
-			}
-			arr := call.Argument(0)
-			for i, v := range avg {
-				key, err := r.ToValue(i)
-				if err != nil {
-					return js.Value{}, err
-				}
-				if err := arr.SetKey(key, v); err != nil {
-					return js.Value{}, err
-				}
-			}
-			return js.Value{}, nil
-		}},
 		{"getInterfaceAddresses", func(call js.FunctionCall) (js.Value, error) {
 			s, err := sys(h)
 			if err != nil {
@@ -222,6 +197,13 @@ func binding(r *js.Runtime) (js.Value, error) {
 				vals = append(vals, e.Name, e.Addr, e.Mask, e.Family, e.MAC, e.Internal, e.Scope)
 			}
 			return r.ToValue(vals)
+		}},
+		{"getHomeDirectory", func(call js.FunctionCall) (js.Value, error) {
+			d, err := homedir(h)
+			if err != nil {
+				return fail(lastArg(call), err, "uv_os_homedir")
+			}
+			return r.ToValue(d)
 		}},
 		{"getUserInfo", func(call js.FunctionCall) (js.Value, error) {
 			s, err := sys(h)
@@ -268,21 +250,6 @@ func binding(r *js.Runtime) (js.Value, error) {
 			}
 			return u, u.Set("shell", shell)
 		}},
-		{"getPriority", func(call js.FunctionCall) (js.Value, error) {
-			pid, err := call.Argument(0).ToInteger()
-			if err != nil {
-				return js.Value{}, err
-			}
-			s, err := sys(h)
-			if err != nil {
-				return fail(lastArg(call), err, "uv_os_getpriority")
-			}
-			p, err := s.ProcessPriority(int(pid))
-			if err != nil {
-				return fail(lastArg(call), priorityErr(err), "uv_os_getpriority")
-			}
-			return r.ToValue(p)
-		}},
 		{"setPriority", func(call js.FunctionCall) (js.Value, error) {
 			pid, err := call.Argument(0).ToInteger()
 			if err != nil {
@@ -306,6 +273,39 @@ func binding(r *js.Runtime) (js.Value, error) {
 			}
 			return r.ToValue(0)
 		}},
+		{"getPriority", func(call js.FunctionCall) (js.Value, error) {
+			pid, err := call.Argument(0).ToInteger()
+			if err != nil {
+				return js.Value{}, err
+			}
+			s, err := sys(h)
+			if err != nil {
+				return fail(lastArg(call), err, "uv_os_getpriority")
+			}
+			p, err := s.ProcessPriority(int(pid))
+			if err != nil {
+				return fail(lastArg(call), priorityErr(err), "uv_os_getpriority")
+			}
+			return r.ToValue(p)
+		}},
+		{"getAvailableParallelism", func(js.FunctionCall) (js.Value, error) {
+			s, err := sys(h)
+			if err != nil {
+				return r.ToValue(1)
+			}
+			return r.ToValue(s.AvailableParallelism())
+		}},
+		{"getOSInformation", func(call js.FunctionCall) (js.Value, error) {
+			s, err := sys(h)
+			if err != nil {
+				return fail(lastArg(call), err, "uv_os_uname")
+			}
+			info, err := s.OSInfo()
+			if err != nil {
+				return fail(lastArg(call), err, "uv_os_uname")
+			}
+			return r.ToValue([]string{info.Sysname, info.Version, info.Release, info.Machine})
+		}},
 	}
 	for _, e := range fns {
 		f, err := r.NewMethod(e.name, 0, e.f)
@@ -327,13 +327,11 @@ func credentials(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	h := nodehost.Of(r).Host
-	err = goutil.SetFunc(r, o, "getTempDir", func(js.FunctionCall) (js.Value, error) {
-		for _, k := range []string{"TMPDIR", "TMP", "TEMP"} {
-			if d := h.Getenv(k); d != "" {
-				if len(d) > 1 && strings.HasSuffix(d, "/") {
-					d = d[:len(d)-1]
-				}
-				return r.ToValue(d)
+	err = goutil.SetFunc(r, o, "safeGetenv", func(call js.FunctionCall) (js.Value, error) {
+		key := call.Argument(0).String()
+		for _, kv := range h.Env.Environ() {
+			if v, ok := strings.CutPrefix(kv, key+"="); ok {
+				return r.ToValue(v)
 			}
 		}
 		return js.Value{}, nil
@@ -341,11 +339,13 @@ func credentials(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	err = goutil.SetFunc(r, o, "safeGetenv", func(call js.FunctionCall) (js.Value, error) {
-		key := call.Argument(0).String()
-		for _, kv := range h.Env.Environ() {
-			if v, ok := strings.CutPrefix(kv, key+"="); ok {
-				return r.ToValue(v)
+	err = goutil.SetFunc(r, o, "getTempDir", func(js.FunctionCall) (js.Value, error) {
+		for _, k := range []string{"TMPDIR", "TMP", "TEMP"} {
+			if d := h.Getenv(k); d != "" {
+				if len(d) > 1 && strings.HasSuffix(d, "/") {
+					d = d[:len(d)-1]
+				}
+				return r.ToValue(d)
 			}
 		}
 		return js.Value{}, nil

@@ -123,6 +123,9 @@ func hostReflectDeleteProperty(vm *VM, _ value.Value, args []value.Value) (value
 	if err != nil {
 		return value.Undefined, err
 	}
+	if vm.isPrivateSymRef(keyRef) {
+		return value.Bool(vm.privateSymDelete(vm.refValue(ref), keyRef)), nil
+	}
 	if t, h, ok := vm.proxyParts(ref); ok { // a proxy's deleteProperty trap can throw — propagate it
 		deleted, perr := vm.proxyDelete(t, h, keyRef)
 		return value.Bool(deleted), perr
@@ -379,6 +382,10 @@ func (vm *VM) valueArray(vals []value.Value) (value.Value, error) {
 // hasPropertyRef is [[HasProperty]] for an already-interned key (string or symbol): walk the
 // prototype chain (plus array index/length on the way), diverting to a Proxy link's has trap.
 func (vm *VM) hasPropertyRef(objRef, keyRef uint32, name string) (bool, error) {
+	if vm.isPrivateSymRef(keyRef) {
+		_, _, _, found := vm.privateSymEntry(objRef, keyRef)
+		return found, nil
+	}
 	for p := objRef; p != 0; p = vm.readU32(p, value.ObjProtoOff) {
 		if t, h, ok := vm.proxyParts(p); ok { // a proxy (receiver, nested target, or ancestor): its has trap
 			return vm.proxyHas(t, h, keyRef)
@@ -456,6 +463,9 @@ func (vm *VM) defineFromDesc(objRef, keyRef uint32, name string, desc value.Valu
 // descriptor before defining any. A proxy target's trap takes a descriptor OBJECT, so the record is
 // materialized back through FromPropertyDescriptor; every other target consumes the record directly.
 func (vm *VM) defineFromFields(objRef, keyRef uint32, name string, d descFields) (bool, error) {
+	if vm.isPrivateSymRef(keyRef) {
+		return vm.privateSymDefine(objRef, keyRef, d)
+	}
 	if t, h, ok := vm.proxyParts(objRef); ok {
 		// Hand the proxy the RECORD; it builds the object only if a trap exists to receive it
 		// (proxyDefineOwnPropertyWith), and forwards the record itself to the target otherwise.
@@ -469,6 +479,9 @@ func (vm *VM) defineFromFields(objRef, keyRef uint32, name string, d descFields)
 // so CreateDataProperty over array indices (the Array.prototype result builders) can build the descriptor
 // directly — no per-element descriptor object.
 func (vm *VM) defineOwnDesc(objRef, keyRef uint32, name string, d descFields) (bool, error) {
+	if vm.isPrivateSymRef(keyRef) {
+		return vm.privateSymDefine(objRef, keyRef, d)
+	}
 	if vm.taGetterKey(keyRef) {
 		vm.noteTALength(objRef) // even a define that fails or changes nothing: set-only is the safe side
 	}
@@ -477,6 +490,9 @@ func (vm *VM) defineOwnDesc(objRef, keyRef uint32, name string, d descFields) (b
 	// admits no mutation — but the evaluation is the observable part.)
 	if err := vm.deferredTouch(objRef, keyRef); err != nil {
 		return false, err
+	}
+	if handled, ok, err := vm.defineDataAccessorAttrs(objRef, keyRef, d); handled {
+		return ok, err
 	}
 	if err := vm.realizeDataAccessor(objRef, keyRef); err != nil {
 		return false, err
@@ -786,5 +802,8 @@ func (vm *VM) createDataProperty(objRef, keyRef uint32, name string, v value.Val
 // deletePropertyKey is O.[[Delete]](P), proxy-aware: a proxy's deleteProperty trap may throw, which
 // propagates; an ordinary object's delete cannot throw.
 func (vm *VM) deletePropertyKey(objRef, keyRef uint32) (bool, error) {
+	if vm.isPrivateSymRef(keyRef) {
+		return vm.privateSymDelete(vm.refValue(objRef), keyRef), nil
+	}
 	return vm.targetDeleteResult(objRef, keyRef)
 }

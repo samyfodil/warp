@@ -1,0 +1,94 @@
+async_context_frame getContinuationPreservedEmbedderData,setContinuationPreservedEmbedderData
+block_list BlockList,SocketAddress,AF_INET,AF_INET6
+cares_wrap getaddrinfo,getnameinfo,canonicalizeIP,convertIpv6StringToBuffer,strerror,AF_INET,AF_INET6,AF_UNSPEC,AI_ADDRCONFIG,AI_ALL,AI_V4MAPPED,DNS_ORDER_VERBATIM,DNS_ORDER_IPV4_FIRST,DNS_ORDER_IPV6_FIRST,GetAddrInfoReqWrap,GetNameInfoReqWrap,QueryReqWrap,ChannelWrap
+encoding_binding encodeInto,encodeUtf8String,decodeUTF8,toASCII,toUnicode,decodeLatin1,encodeIntoResults
+errors setPrepareStackTraceCallback,setGetSourceMapErrorSource,setSourceMapsEnabled,setMaybeCacheGeneratedSourceMap,setEnhanceStackForFatalException,noSideEffectsToString,triggerUncaughtException,exitCodes
+http_parser HTTPParser,ConnectionsList,methods,allMethods
+js_stream JSStream
+messaging MessageChannel,MessagePort,exposeLazyDOMExceptionProperty,stopMessagePort,checkMessagePort,drainMessagePort,receiveMessageOnPort,moveMessagePortToContext,setDeserializerCreateObjectFunction,broadcastChannel,structuredClone,DOMException
+modules readPackageJSON,getNearestParentPackageJSONType,getNearestParentPackageJSON,getPackageScopeConfig,enableCompileCache,getCompileCacheDir,flushCompileCache,getCompileCacheEntry,saveCompileCacheEntry,compileCacheStatus,cachedCodeTypes
+module_wrap ModuleWrap,setImportModuleDynamicallyCallback,setInitializeImportMetaObjectCallback,createRequiredModuleFacade,throwIfPromiseRejected,kUninstantiated,kInstantiating,kInstantiated,kEvaluating,kEvaluated,kErrored
+options getCLIOptionsValues,getCLIOptionsInfo,getEmbedderOptions,getEnvOptionsInputType,envSettings,types
+os getHostname,getLoadAvg,getUptime,getTotalMem,getFreeMem,getCPUs,getInterfaceAddresses,getHomeDirectory,getUserInfo,setPriority,getPriority,getAvailableParallelism,getOSInformation,isBigEndian
+performance Histogram,setupObservers,installGarbageCollectionTracking,removeGarbageCollectionTracking,notify,loopIdleTime,createELDHistogram,markBootstrapComplete,uvMetricsInfo,now,observerCounts,milestones,constants
+permission has
+pipe_wrap Pipe,PipeConnectWrap,constants
+process_wrap Process
+serdes Serializer,Deserializer
+signal_wrap Signal
+spawn_sync spawn
+stream_wrap ShutdownWrap,WriteWrap,kReadBytesOrError,kArrayBufferOffset,kBytesWritten,kLastWriteWasAsync,streamBaseState
+string_decoder kIncompleteCharactersStart,kIncompleteCharactersEnd,kMissingBytes,kBufferedBytes,kEncodingField,kNumFields,encodings,kSize,decode,flush
+symbols fs_use_promises_symbol,async_id_symbol,constructor_key_symbol,handle_onclose,no_message_symbol,messaging_deserialize_symbol,imported_cjs_symbol,messaging_transfer_symbol,messaging_clone_symbol,messaging_transfer_list_symbol,oninit,owner_symbol,onpskexchange,resource_symbol,trigger_async_id_symbol,source_text_module_default_hdo,vm_context_no_contextify,vm_dynamic_import_default_internal,vm_dynamic_import_main_context_default,vm_dynamic_import_missing_flag,vm_dynamic_import_no_callback
+tcp_wrap TCP,TCPConnectWrap,constants
+tls_wrap wrap,HAVE_SSL_TRACE,TLSWrap
+tty_wrap isTTY,TTY
+types isExternal,isDate,isArgumentsObject,isBigIntObject,isBooleanObject,isNumberObject,isStringObject,isSymbolObject,isNativeError,isRegExp,isAsyncFunction,isGeneratorFunction,isGeneratorObject,isPromise,isMap,isSet,isMapIterator,isSetIterator,isWeakMap,isWeakSet,isArrayBuffer,isDataView,isSharedArrayBuffer,isProxy,isModuleNamespaceObject,isAnyArrayBuffer,isBoxedPrimitive
+udp_wrap UDP,SendWrap,constants
+url domainToASCII,domainToUnicode,format,getOrigin,parse,pathToFileURL,update,canParse,urlComponents
+url_pattern URLPattern
+uv errname,UV_E2BIG,UV_EACCES,UV_EADDRINUSE,UV_EADDRNOTAVAIL,UV_EAFNOSUPPORT,UV_EAGAIN,UV_EAI_ADDRFAMILY,UV_EAI_AGAIN,UV_EAI_BADFLAGS,UV_EAI_BADHINTS,UV_EAI_CANCELED,UV_EAI_FAIL,UV_EAI_FAMILY,UV_EAI_MEMORY,UV_EAI_NODATA,UV_EAI_NONAME,UV_EAI_OVERFLOW,UV_EAI_PROTOCOL,UV_EAI_SERVICE,UV_EAI_SOCKTYPE,UV_EALREADY,UV_EBADF,UV_EBUSY,UV_ECANCELED,UV_ECHARSET,UV_ECONNABORTED,UV_ECONNREFUSED,UV_ECONNRESET,UV_EDESTADDRREQ,UV_EEXIST,UV_EFAULT,UV_EFBIG,UV_EHOSTUNREACH,UV_EINTR,UV_EINVAL,UV_EIO,UV_EISCONN,UV_EISDIR,UV_ELOOP,UV_EMFILE,UV_EMSGSIZE,UV_ENAMETOOLONG,UV_ENETDOWN,UV_ENETUNREACH,UV_ENFILE,UV_ENOBUFS,UV_ENODEV,UV_ENOENT,UV_ENOMEM,UV_ENONET,UV_ENOPROTOOPT,UV_ENOSPC,UV_ENOSYS,UV_ENOTCONN,UV_ENOTDIR,UV_ENOTEMPTY,UV_ENOTSOCK,UV_ENOTSUP,UV_EOVERFLOW,UV_EPERM,UV_EPIPE,UV_EPROTO,UV_EPROTONOSUPPORT,UV_EPROTOTYPE,UV_ERANGE,UV_EROFS,UV_ESHUTDOWN,UV_ESPIPE,UV_ESRCH,UV_ETIMEDOUT,UV_ETXTBSY,UV_EXDEV,UV_UNKNOWN,UV_EOF,UV_ENXIO,UV_EMLINK,UV_EHOSTDOWN,UV_EREMOTEIO,UV_ENOTTY,UV_EFTYPE,UV_EILSEQ,UV_ESOCKTNOSUPPORT,UV_ENODATA,UV_EUNATCH,UV_ENOEXEC,getErrorMap,getErrorMessage
+v8 heapStatisticsBuffer,heapCodeStatisticsBuffer,heapSpaceStatisticsBuffer,cachedDataVersionTag,setHeapSnapshotNearHeapLimit,updateHeapStatisticsBuffer,updateHeapCodeStatisticsBuffer,getCppHeapStatistics,kHeapSpaces,updateHeapSpaceStatisticsBuffer,kTotalHeapSizeIndex,kTotalHeapSizeExecutableIndex,kTotalPhysicalSizeIndex,kTotalAvailableSize,kUsedHeapSizeIndex,kHeapSizeLimitIndex,kMallocedMemoryIndex,kPeakMallocedMemoryIndex,kDoesZapGarbageIndex,kNumberOfNativeContextsIndex,kNumberOfDetachedContextsIndex,kTotalGlobalHandlesSizeIndex,kUsedGlobalHandlesSizeIndex,kExternalMemoryIndex,kCodeAndMetadataSizeIndex,kBytecodeAndMetadataSizeIndex,kExternalScriptSourceSizeIndex,kCPUProfilerMetaDataSizeIndex,kSpaceSizeIndex,kSpaceUsedSizeIndex,kSpaceAvailableSizeIndex,kPhysicalSpaceSizeIndex,setFlagsFromString,isStringOneByteRepresentation,GCProfiler,detailLevel
+block_list.BlockList.prototype addAddress,addRange,addSubnet,check,getRules,constructor
+block_list.SocketAddress.prototype detail,legacyDetail,flowlabel,constructor
+cares_wrap.ChannelWrap.prototype queryAny,queryA,queryAaaa,queryCaa,queryCname,queryMx,queryNs,queryTlsa,queryTxt,querySrv,queryPtr,queryNaptr,querySoa,getHostByAddr,getServers,setServers,setLocalAddress,cancel,constructor
+contextify.ContextifyScript.prototype createCachedData,runInContext,constructor
+http_parser.HTTPParser.prototype close,free,remove,execute,finish,initialize,pause,resume,consume,unconsume,getCurrentBuffer,duration,headersCompleted,constructor
+http_parser.ConnectionsList.prototype all,idle,active,expired,constructor
+messaging.MessagePort.prototype postMessage,start,constructor
+messaging.DOMException.prototype constructor,name,message,code,INDEX_SIZE_ERR,DOMSTRING_SIZE_ERR,HIERARCHY_REQUEST_ERR,WRONG_DOCUMENT_ERR,INVALID_CHARACTER_ERR,NO_DATA_ALLOWED_ERR,NO_MODIFICATION_ALLOWED_ERR,NOT_FOUND_ERR,NOT_SUPPORTED_ERR,INUSE_ATTRIBUTE_ERR,INVALID_STATE_ERR,SYNTAX_ERR,INVALID_MODIFICATION_ERR,NAMESPACE_ERR,INVALID_ACCESS_ERR,VALIDATION_ERR,TYPE_MISMATCH_ERR,SECURITY_ERR,NETWORK_ERR,ABORT_ERR,URL_MISMATCH_ERR,QUOTA_EXCEEDED_ERR,TIMEOUT_ERR,INVALID_NODE_TYPE_ERR,DATA_CLONE_ERR
+module_wrap.ModuleWrap.prototype link,getModuleRequests,instantiateSync,evaluateSync,getNamespaceSync,instantiate,evaluate,setExport,createCachedData,getNamespace,getStatus,getError,constructor
+performance.Histogram.prototype add,countBigInt,exceedsBigInt,minBigInt,maxBigInt,percentileBigInt,percentiles,percentilesBigInt,constructor
+pipe_wrap.Pipe.prototype bind,listen,connect,open,fchmod,constructor
+serdes.Serializer.prototype writeHeader,writeValue,releaseBuffer,transferArrayBuffer,writeUint32,writeUint64,writeDouble,writeRawBytes,_setTreatArrayBufferViewsAsHostObjects,constructor
+serdes.Deserializer.prototype readHeader,readValue,getWireFormatVersion,transferArrayBuffer,readUint32,readUint64,readDouble,_readRawBytes,constructor
+tcp_wrap.TCP.prototype open,bind,listen,connect,bind6,connect6,getsockname,getpeername,setNoDelay,setKeepAlive,reset,constructor
+tty_wrap.TTY.prototype getWindowSize,setRawMode,constructor
+udp_wrap.UDP.prototype fd,recvStart,recvStop,open,bind,connect,send,bind6,connect6,send6,disconnect,getpeername,getsockname,addMembership,dropMembership,addSourceSpecificMembership,dropSourceSpecificMembership,setMulticastInterface,setMulticastTTL,setMulticastLoopback,setBroadcast,setTTL,bufferSize,getSendQueueSize,getSendQueueCount,constructor
+url_pattern.URLPattern.prototype protocol,username,password,hostname,port,pathname,search,hash,hasRegExpGroups,exec,test,constructor
+v8.GCProfiler.prototype start,stop,constructor
+block_list.BlockList length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+block_list.SocketAddress length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+cares_wrap.GetAddrInfoReqWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+cares_wrap.GetNameInfoReqWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+cares_wrap.QueryReqWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+cares_wrap.ChannelWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+contextify.ContextifyScript length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+crypto.SecureContext length,name,arguments,caller,prototype,kTicketKeyReturnIndex,kTicketKeyHMACIndex,kTicketKeyAESIndex,kTicketKeyNameIndex,kTicketKeyIVIndex {"value":null,"writable":false,"enumerable":false,"configurable":false}
+http_parser.HTTPParser length,name,arguments,caller,prototype,REQUEST,RESPONSE,kOnMessageBegin,kOnHeaders,kOnHeadersComplete,kOnBody,kOnMessageComplete,kOnExecute,kOnTimeout,kLenientNone,kLenientHeaders,kLenientChunkedLength,kLenientKeepAlive,kLenientTransferEncoding,kLenientVersion,kLenientDataAfterClose,kLenientOptionalLFAfterCR,kLenientOptionalCRLFAfterChunk,kLenientOptionalCRBeforeLF,kLenientSpacesAfterChunkSize,kLenientAll {"value":null,"writable":false,"enumerable":false,"configurable":false}
+http_parser.ConnectionsList length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+js_stream.JSStream length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+messaging.MessageChannel length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+messaging.MessagePort length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+module_wrap.ModuleWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+performance.Histogram length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+pipe_wrap.Pipe length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+pipe_wrap.PipeConnectWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+process_wrap.Process length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+serdes.Serializer length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+serdes.Deserializer length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+signal_wrap.Signal length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+stream_wrap.ShutdownWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+stream_wrap.WriteWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+tcp_wrap.TCP length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+tcp_wrap.TCPConnectWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+tls_wrap.TLSWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+tty_wrap.TTY length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+udp_wrap.UDP length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+udp_wrap.SendWrap length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+url_pattern.URLPattern length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+v8.GCProfiler length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+worker.Worker length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+zlib.Zlib length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+zlib.BrotliEncoder length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+zlib.BrotliDecoder length,name,arguments,caller,prototype {"value":null,"writable":false,"enumerable":false,"configurable":false}
+task_queue.enqueueMicrotask length,name 0
+performance.setupObservers length,name 0
+performance.installGarbageCollectionTracking length,name 0
+performance.removeGarbageCollectionTracking length,name 0
+performance.notify length,name 0
+performance.loopIdleTime length,name 0
+performance.createELDHistogram length,name 0
+performance.markBootstrapComplete length,name 0
+performance.uvMetricsInfo length,name 0
+performance.now length,name 0

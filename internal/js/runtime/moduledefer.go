@@ -46,7 +46,8 @@ func (vm *VM) hostLoadModule(referrer, specifier string, attrs bytecode.ImportAt
 			return nil, "", te // the host built the error itself (node's ERR_MODULE_NOT_FOUND, say)
 		}
 		if errors.Is(rerr, ErrModuleSyntax) {
-			return nil, "", vm.makeThrow("SyntaxError", rerr.Error())
+			_, terr := vm.throwCompileError(rerr, 0, 0)
+			return nil, "", terr
 		}
 		return nil, "", vm.makeThrow("TypeError", rerr.Error())
 	}
@@ -502,6 +503,7 @@ func (vm *VM) evaluateModuleBody(mid int) (value.Value, error) {
 	// cycle) re-enters resolveModule while its body is running, and only a non-linked status sends that
 	// re-entry down the mid-evaluation branch instead of starting the body a second time.
 	m.status = modEvaluating
+	vm.perfBasicUnit(mid)
 	if m.art.Funcs[0].IsAsync {
 		// A top-level-await module: its evaluation PROMISE (which fulfills with the namespace) becomes the
 		// cached "namespace" — a dynamic import()'s promise adopts it, so the import settles only once the

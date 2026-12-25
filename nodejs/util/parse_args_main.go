@@ -298,8 +298,7 @@ func (m *parseArgsMod) argsToTokens(args, options js.Value) ([]*paToken, js.Valu
 		}
 		push := func(arr js.Value, line, col int, v js.Value) error {
 			m.at(f, line, col)
-			_, err := m.prim("ArrayPrototypePush", arr, v)
-			return err
+			return arr.Push(v)
 		}
 		addToken := func(line, col int, t *paToken) error {
 			var err error
@@ -728,7 +727,7 @@ func (m *parseArgsMod) parseArgs(config js.Value) (js.Value, error) {
 			}
 			m.at(self, 401, 26)
 			d, err := m.objectGetOwn(optionConfig, m.str("default"))
-			if err != nil || key.String() == "__proto__" {
+			if err != nil || key.EqualsString("__proto__") {
 				return err
 			}
 			return values.SetKeyValue(key, d)

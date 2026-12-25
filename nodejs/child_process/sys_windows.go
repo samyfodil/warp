@@ -6,6 +6,7 @@ import (
 	"syscall"
 
 	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 )
 
 const isWindows = true
@@ -59,5 +60,40 @@ func lookPath(h *hostos.Host, file string, env []string, cwd string) (string, er
 	return "", syscall.ENOENT
 }
 
-// stdioPair: a child's pipes on Windows are the host's (hostos.Piper), read and written as files.
-func stdioPair(*hostos.Host) (parent, child int, ok bool) { return -1, -1, false }
+// stdioPair is the pipe libuv makes for a child's stdio on Windows (uv__create_stdio_pipe_pair): a
+// named pipe of the host's whose server end is the parent's, its client end the child's, overlapped
+// for an 'overlapped' or IPC pipe. ok is false on a host without such pipes, whose pipes are its
+// files.
+func stdioPair(h *hostos.Host, overlapped bool) (parent int, child uintptr, ok bool) {
+	ps, isPS := h.Net.(hostos.PipeStreams)
+	if !isPS {
+		return -1, 0, false
+	}
+	fd, c, err := ps.StdioPipe(overlapped)
+	if err != nil {
+		return -1, 0, false
+	}
+	return fd, c, true
+}
+
+// closeChildEnd closes the child's end of a stdio pipe once the child has it.
+func closeChildEnd(h *hostos.Host, fd uintptr) {
+	if wh, ok := h.Proc.(hostos.WinHandles); ok {
+		wh.CloseHandle(fd)
+	}
+}
+
+// wrapPasses reports whether a stream of the class can be a child's stdio: on Windows a pipe or a
+// terminal, whose handle libuv passes (UV_INHERIT_STREAM); a socket cannot be.
+func wrapPasses(class string) bool { return class == "pipe" || class == "tty" }
+
+// killSignals: libuv on Windows reports the signal of the last kill that succeeded as the exit's
+// (uv_process_kill sets exit_signal), as TerminateProcess leaves none in the exit code.
+const killSignals = true
+
+func inheritBlocking(*hostos.Host, uintptr) {}
+
+// watchExit has waitOff wait for the child: a Windows host waits for its children on goroutines.
+func (c *child) watchExit(_ *eventloop.EventLoop, _ func(code int, sig string), waitOff func()) {
+	waitOff()
+}

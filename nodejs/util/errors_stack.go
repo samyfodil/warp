@@ -350,7 +350,7 @@ func (m *errMod) aggregateTwoErrors(this, inner, outer js.Value) (js.Value, erro
 				return err
 			}
 			m.to(name, 169, 7)
-			if _, err := m.u.callPrimordial("ArrayPrototypePush", errs, inner); err != nil {
+			if err := errs.Push(inner); err != nil {
 				return err
 			}
 			out = outer
@@ -417,6 +417,16 @@ func (m *errMod) aggregateTwoErrors(this, inner, outer js.Value) (js.Value, erro
 		return nil
 	})
 	return out, err
+}
+
+// ErrorStackTraceLimitWritable is internal/errors' isErrorStackTraceLimitWritable() for Go
+// modules, called from the running frame.
+func ErrorStackTraceLimitWritable(r *js.Runtime) (bool, error) {
+	m, err := errorsOf(r)
+	if err != nil {
+		return false, err
+	}
+	return m.limitWritable()
 }
 
 // limitWritable is isErrorStackTraceLimitWritable(), called from the running frame.
@@ -858,7 +868,7 @@ func (m *errMod) afterInspector(this, e js.Value) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		if platform.String() == "win32" {
+		if platform.EqualsString("win32") {
 			if useColors, err = m.windowsColors(); err != nil {
 				return err
 			}

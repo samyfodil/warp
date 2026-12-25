@@ -4,9 +4,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/ecdh"
-	"crypto/ecdsa"
 	"crypto/ed25519"
-	"crypto/elliptic"
 	"crypto/hkdf"
 	"crypto/hmac"
 	"crypto/pbkdf2"
@@ -21,6 +19,8 @@ import (
 
 	"github.com/cloudflare/circl/sign/ed448"
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/internal/ec"
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
@@ -288,7 +288,7 @@ func (w *webCrypto) pair(pub, priv js.Value, privateFirst bool) (js.Value, error
 
 // pairOf makes a generated pair's two CryptoKeys: the public one always extractable.
 func (w *webCrypto) pairOf(k *keyData, alg js.Value, pubUsages, privUsages []string, extractable, privateFirst bool) (js.Value, error) {
-	pub, err := w.newKey(&keyData{pub: k.pub}, alg, pubUsages, true)
+	pub, err := w.newKey(k.publicHalf(), alg, pubUsages, true)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -414,7 +414,6 @@ var (
 	errCipherJob      = errors.New("Cipher job failed")
 	errWebBadDecrypt  = errors.New("error:1C800064:Provider routines::bad decrypt")
 	errCipherOpFailed = errors.New("error:1C800066:Provider routines::cipher operation failed")
-	errReadAsymmetric = errors.New("Failed to read asymmetric key")
 )
 
 func (w *webCrypto) aesCipher(encrypt bool, key *cryptoKey, data []byte, alg *algorithm) (js.Value, error) {
@@ -719,23 +718,33 @@ func (w *webCrypto) hmacSignVerify(key *cryptoKey, data, signature []byte, verif
 		return m.Sum(nil)
 	}
 	if !verify {
-		return w.jobBytes(func() ([]byte, error) { return mac(), nil })
+		return w.digestJob(func() ([]byte, error) { return mac(), nil })
 	}
-	return w.verifyJob(func() (bool, error) {
+	var ok bool
+	return w.fetchingJob(digestJobFailed, func() ([]byte, error) {
 		sum := mac()
-		return len(sum) == len(signature) && subtle.ConstantTimeCompare(sum, signature) == 1, nil
-	})
+		ok = len(sum) == len(signature) && subtle.ConstantTimeCompare(sum, signature) == 1
+		return nil, nil
+	}, func([]byte) (js.Value, error) { return w.val(ok), nil }, nil)
 }
 
-// verifyJob is a verify job: a promise for a boolean.
+// verifyJob is an asymmetric key's verify job: a promise for a boolean.
 func (w *webCrypto) verifyJob(work func() (bool, error)) (js.Value, error) {
 	var ok bool
-	return w.job(func() ([]byte, error) {
+	return w.fetchingJob(keytypeJobFailed, func() ([]byte, error) {
 		var err error
 		ok, err = work()
 		return nil, err
-	}, func([]byte) (js.Value, error) { return w.val(ok), nil })
+	}, func([]byte) (js.Value, error) { return w.val(ok), nil }, nil)
 }
+
+// pkeyBytes is a job of an EVP_PKEY operation, which under fips=yes finds no implementation for
+// the key's type, whose result is an ArrayBuffer of its bytes.
+func (w *webCrypto) pkeyBytes(work func() ([]byte, error)) (js.Value, error) {
+	return w.fetchingJob(keytypeJobFailed, work, w.arrayBuffer, nil)
+}
+
+var keytypeJobFailed = jobFailed{errNoKeytypeOp.String()}
 
 // ── generic secret keys (HKDF, PBKDF2) ──────────────────────────────────────────────────────────
 
@@ -889,9 +898,15 @@ func (w *webCrypto) rsaGenerateKey(alg *algorithm, extractable bool, usages []st
 	return &keyGen{
 		pair: true,
 		generate: func() (*keyData, error) {
-			p, err := generateRSA(w.b.rnd, int(modulusLength), int(exponent))
+			// bigIntArrayToUnsignedInt ors the bytes into a JS int32, which generateKeyPair's
+			// validateUint32 refuses when the top bit is set.
+			if e := int32(exponent); e < 0 {
+				return nil, &codedError{"RangeError", "ERR_OUT_OF_RANGE", `The value of "options.publicExponent" is out of range. ` +
+					"It must be >= 0 && <= 4294967295. Received " + strconv.Itoa(int(e))}
+			}
+			p, err := generateRSA(w.b.rnd, int(modulusLength), uint64(exponent))
 			if err != nil {
-				return nil, err
+				return nil, keygenFailure(err)
 			}
 			return privateKeyData(p), nil
 		},
@@ -926,15 +941,15 @@ func (w *webCrypto) rsaImportKey(in *keyInput, alg *algorithm, extractable bool,
 		if err := w.verifyRsaKeyUse(alg.name, true, usages); err != nil {
 			return js.Value{}, err
 		}
-		if k, err = parseKey(in.raw, "der", "spki", false); err != nil {
-			return js.Value{}, w.invalidKeyData(errReadAsymmetric)
+		if k, err = w.b.parsedKey(in.raw, "der", "spki", nil, false); err != nil {
+			return js.Value{}, w.invalidKeyData(err) // createPublicKey's error
 		}
 	case "pkcs8":
 		if err := w.verifyRsaKeyUse(alg.name, false, usages); err != nil {
 			return js.Value{}, err
 		}
-		if k, err = parseKey(in.raw, "der", "pkcs8", true); err != nil {
-			return js.Value{}, w.invalidKeyData(errReadAsymmetric)
+		if k, err = w.b.parsedKey(in.raw, "der", "pkcs8", nil, true); err != nil {
+			return js.Value{}, w.invalidKeyData(err) // createPrivateKey's error
 		}
 	case "jwk":
 		kty, _ := in.jwkString("kty")
@@ -1017,17 +1032,16 @@ func (w *webCrypto) rsaOaepCipher(encrypt bool, key *cryptoKey, data []byte, alg
 	}
 	d := webDigest(key.alg.hash)
 	k := key.key
-	return w.jobBytes(func() ([]byte, error) {
-		var out []byte
-		var err error
+	return w.pkeyBytes(func() ([]byte, error) {
 		if encrypt {
-			out, err = rsa.EncryptOAEP(d.new(), w.b.rnd, k.pub.(*rsa.PublicKey), data, label)
+			out, err := oaepEncrypt(w.b.rnd, k.pub.(*rsa.PublicKey), d.new, data, label)
 			if err != nil {
 				return nil, errDataTooLarge
 			}
 			return out, nil
 		}
-		if out, err = rsa.DecryptOAEP(d.new(), w.b.rnd, k.priv.(*rsa.PrivateKey), data, label); err != nil {
+		out, ok := oaepDecrypt(k.priv.(*rsa.PrivateKey), d.new, data, label)
+		if !ok {
 			return nil, errDecrypt
 		}
 		return out, nil
@@ -1056,13 +1070,13 @@ func (w *webCrypto) rsaSignVerify(key *cryptoKey, data []byte, alg *algorithm, s
 			return w.rejected(e)
 		}
 	}
-	o := signOpts{d: webDigest(key.alg.hash)}
+	o := signOpts{d: webDigest(key.alg.hash), padding: rsaPKCS1Padding}
 	if pss {
 		o.padding, o.saltLength, o.hasSalt = rsaPKCS1PSSPadding, int(salt), true
 	}
 	k := key.key
 	if !verify {
-		return w.jobBytes(func() ([]byte, error) {
+		return w.pkeyBytes(func() ([]byte, error) {
 			sig, err := sign(w.b.rnd, k, data, o)
 			if err != nil {
 				return nil, errSignJob
@@ -1111,7 +1125,8 @@ func (w *webCrypto) verifyEcKeyUse(name string, public bool, usages []string) er
 	return nil
 }
 
-var webCurves = map[string]elliptic.Curve{"P-256": elliptic.P256(), "P-384": elliptic.P384(), "P-521": elliptic.P521()}
+// webCurve is the curve of a Web Crypto namedCurve.
+func webCurve(namedCurve string) *ec.Curve { return ec.ByName(namedCurveAliases[namedCurve]) }
 
 func (w *webCrypto) ecGenerateKey(alg *algorithm, extractable bool, usages []string) (*keyGen, error) {
 	namedCurve := alg.members["namedCurve"].(string)
@@ -1129,7 +1144,7 @@ func (w *webCrypto) ecGenerateKey(alg *algorithm, extractable bool, usages []str
 	return &keyGen{
 		pair: true,
 		generate: func() (*keyData, error) {
-			p, err := ecdsa.GenerateKey(webCurves[namedCurve], w.b.rnd)
+			p, err := ossl.GenerateECKey(w.b.rnd, ossl.NamedGroup(webCurve(namedCurve), false), false)
 			if err != nil {
 				return nil, err
 			}
@@ -1163,15 +1178,15 @@ func (w *webCrypto) ecImportKey(in *keyInput, alg *algorithm, extractable bool, 
 		if err := w.verifyEcKeyUse(alg.name, true, usages); err != nil {
 			return js.Value{}, err
 		}
-		if k, err = parseKey(in.raw, "der", "spki", false); err != nil {
-			return js.Value{}, w.invalidKeyData(errReadAsymmetric)
+		if k, err = w.b.parsedKey(in.raw, "der", "spki", nil, false); err != nil {
+			return js.Value{}, w.invalidKeyData(err) // createPublicKey's error
 		}
 	case "pkcs8":
 		if err := w.verifyEcKeyUse(alg.name, false, usages); err != nil {
 			return js.Value{}, err
 		}
-		if k, err = parseKey(in.raw, "der", "pkcs8", true); err != nil {
-			return js.Value{}, w.invalidKeyData(errReadAsymmetric)
+		if k, err = w.b.parsedKey(in.raw, "der", "pkcs8", nil, true); err != nil {
+			return js.Value{}, w.invalidKeyData(err) // createPrivateKey's error
 		}
 	case "jwk":
 		kty, _ := in.jwkString("kty")
@@ -1207,17 +1222,28 @@ func (w *webCrypto) ecImportKey(in *keyInput, alg *algorithm, extractable bool, 
 		if err := w.verifyEcKeyUse(alg.name, true, usages); err != nil {
 			return js.Value{}, err
 		}
-		pub, err := ecRawPublic(webCurves[namedCurve], in.raw)
+		// KeyObjectHandle::InitECRaw: the point as EC_POINT_oct2point reads it.
+		c := webCurve(namedCurve)
+		pt, err := c.Decode(in.raw)
 		if err != nil {
 			return js.Value{}, w.domException("Invalid keyData", "DataError", js.Value{})
 		}
-		k = &keyData{pub: pub}
+		k = &keyData{pub: &ossl.ECPublicKey{Group: ossl.NamedGroup(c, false), Point: pt, Form: ec.Uncompressed}}
 	}
-	pub, ok := k.pub.(*ecdsa.PublicKey)
-	if !ok {
+	if k.asymmetricKeyType() != "ec" {
 		return js.Value{}, w.domException("Invalid key type", "DataError", js.Value{})
 	}
-	if curveNames[pub.Curve] != namedCurveAliases[namedCurve] {
+	pub := k.pub.(*ossl.ECPublicKey)
+	// KeyObjectHandle::CheckEcKeyData: EVP_PKEY_check of a private key, EVP_PKEY_public_check of
+	// a public one.
+	valid := pub.CheckKey() == nil
+	if p, ok := k.priv.(*ossl.ECPrivateKey); ok {
+		valid = p.CheckGroup() == nil && p.CheckKey() == nil
+	}
+	if !valid {
+		return js.Value{}, w.domException("Invalid keyData", "DataError", js.Value{})
+	}
+	if curveName(pub.Group.Curve) != namedCurveAliases[namedCurve] {
 		return js.Value{}, w.domException("Named curve mismatch", "DataError", js.Value{})
 	}
 	a, err := w.object("name", alg.name, "namedCurve", namedCurve)
@@ -1225,19 +1251,6 @@ func (w *webCrypto) ecImportKey(in *keyInput, alg *algorithm, extractable bool, 
 		return js.Value{}, err
 	}
 	return w.newKeyFrom(in, k, a, usages, extractable)
-}
-
-// ecRawPublic reads an EC point, uncompressed or compressed, as OpenSSL's oct2point does.
-func ecRawPublic(curve elliptic.Curve, data []byte) (*ecdsa.PublicKey, error) {
-	if len(data) > 0 && (data[0] == 2 || data[0] == 3) {
-		x, y := elliptic.UnmarshalCompressed(curve, data)
-		if x == nil {
-			return nil, errUnsupportedKey
-		}
-		size := (curve.Params().BitSize + 7) / 8
-		data = append(append([]byte{4}, padded(x, size)...), padded(y, size)...)
-	}
-	return ecdsa.ParseUncompressedPublicKey(curve, data)
 }
 
 func (w *webCrypto) ecdsaSignVerify(key *cryptoKey, data []byte, alg *algorithm, signature []byte, verify bool) (js.Value, error) {
@@ -1251,7 +1264,7 @@ func (w *webCrypto) ecdsaSignVerify(key *cryptoKey, data []byte, alg *algorithm,
 	o := signOpts{d: webDigest(alg.hashName()), p1363: true}
 	k := key.key
 	if !verify {
-		return w.jobBytes(func() ([]byte, error) {
+		return w.pkeyBytes(func() ([]byte, error) {
 			sig, err := sign(w.b.rnd, k, data, o)
 			if err != nil {
 				return nil, errSignJob
@@ -1300,7 +1313,7 @@ func (w *webCrypto) cfrgGenerateKey(alg *algorithm, extractable bool, usages []s
 	return &keyGen{
 		pair: true,
 		generate: func() (*keyData, error) {
-			return generateKeyPair(w.b.rnd, strings.ToLower(alg.name), 0, 0, "")
+			return generateKeyPair(w.b.rnd, strings.ToLower(alg.name))
 		},
 		make: func(k *keyData) (js.Value, error) {
 			a, err := w.object("name", alg.name)
@@ -1343,15 +1356,15 @@ func (w *webCrypto) cfrgImportKey(in *keyInput, alg *algorithm, extractable bool
 		if err := w.verifyCfrgKeyUse(name, true, usages); err != nil {
 			return js.Value{}, err
 		}
-		if k, err = parseKey(in.raw, "der", "spki", false); err != nil {
-			return js.Value{}, w.invalidKeyData(errReadAsymmetric)
+		if k, err = w.b.parsedKey(in.raw, "der", "spki", nil, false); err != nil {
+			return js.Value{}, w.invalidKeyData(err) // createPublicKey's error
 		}
 	case "pkcs8":
 		if err := w.verifyCfrgKeyUse(name, false, usages); err != nil {
 			return js.Value{}, err
 		}
-		if k, err = parseKey(in.raw, "der", "pkcs8", true); err != nil {
-			return js.Value{}, w.invalidKeyData(errReadAsymmetric)
+		if k, err = w.b.parsedKey(in.raw, "der", "pkcs8", nil, true); err != nil {
+			return js.Value{}, w.invalidKeyData(err) // createPrivateKey's error
 		}
 	case "jwk":
 		kty, _ := in.jwkString("kty")
@@ -1453,7 +1466,7 @@ func (w *webCrypto) eddsaSignVerify(key *cryptoKey, data []byte, alg *algorithm,
 	}
 	k := key.key
 	if !verify {
-		return w.jobBytes(func() ([]byte, error) {
+		return w.pkeyBytes(func() ([]byte, error) {
 			switch p := k.priv.(type) {
 			case ed25519.PrivateKey:
 				return ed25519.Sign(p, data), nil
@@ -1494,7 +1507,7 @@ func (w *webCrypto) ecdhDeriveBits(alg *algorithm, baseKey *cryptoKey, length *f
 		return js.Value{}, w.domException("Named curve mismatch", "InvalidAccessError", js.Value{})
 	}
 	priv, peer := baseKey.key, pub.key
-	return w.job(func() ([]byte, error) { return sharedSecret(priv, peer) }, func(bits []byte) (js.Value, error) {
+	return w.fetchingJob(keytypeJobFailed, func() ([]byte, error) { return sharedSecret(priv, peer) }, func(bits []byte) (js.Value, error) {
 		if length == nil {
 			return w.arrayBuffer(bits)
 		}
@@ -1507,26 +1520,22 @@ func (w *webCrypto) ecdhDeriveBits(alg *algorithm, baseKey *cryptoKey, length *f
 			out[n-1] &= byte(0xff << (8 - mod))
 		}
 		return w.arrayBuffer(out)
-	})
+	}, nil)
 }
 
 // sharedSecret is ECDH between a private key and a public one of the same kind.
 func sharedSecret(priv, peer *keyData) ([]byte, error) {
 	switch p := priv.priv.(type) {
-	case *ecdsa.PrivateKey:
-		pp, ok := peer.pub.(*ecdsa.PublicKey)
+	case *ossl.ECPrivateKey:
+		pp, ok := peer.pub.(*ossl.ECPublicKey)
 		if !ok {
 			return nil, errDeriveBits
 		}
-		a, err := p.ECDH()
+		s, err := p.ECDH(pp)
 		if err != nil {
 			return nil, errDeriveBits
 		}
-		b, err := pp.ECDH()
-		if err != nil {
-			return nil, errDeriveBits
-		}
-		return a.ECDH(b)
+		return s, nil
 	}
 	if priv.xpriv != nil {
 		pp, ok := peer.pub.(*ecdh.PublicKey)

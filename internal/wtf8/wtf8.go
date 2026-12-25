@@ -546,10 +546,21 @@ func PointUnits(s string, off int) (hi, lo uint16, pair bool) {
 	return hi, 0, false
 }
 
-// CountUnits returns the UTF-16 code-unit length of WTF-8 bytes without allocating.
+// CountUnits returns the UTF-16 code-unit length of WTF-8 bytes without allocating, eight ASCII bytes
+// at a time.
 func CountUnits(s string) int {
 	n := 0
 	for i := 0; i < len(s); {
+		if i+8 <= len(s) {
+			b := s[i : i+8] // a fixed-length window: the eight loads fold into one (see IsASCII)
+			w := uint64(b[0]) | uint64(b[1])<<8 | uint64(b[2])<<16 | uint64(b[3])<<24 |
+				uint64(b[4])<<32 | uint64(b[5])<<40 | uint64(b[6])<<48 | uint64(b[7])<<56
+			if w&0x8080808080808080 == 0 {
+				i += 8
+				n += 8
+				continue
+			}
+		}
 		switch c := s[i]; {
 		case c < 0x80:
 			i++

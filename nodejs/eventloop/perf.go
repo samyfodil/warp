@@ -33,6 +33,8 @@ var milestoneNames = [numMilestones]string{"TIME_ORIGIN_TIMESTAMP", "TIME_ORIGIN
 
 var entryTypes = []string{"gc", "http", "http2", "net", "dns"}
 
+const entryTypeGC = 0
+
 // node's PerformanceGCKind and PerformanceGCFlags.
 var gcConstants = []struct {
 	name string
@@ -99,12 +101,6 @@ func performanceBinding(r *js.Runtime) (js.Value, error) {
 		loop.milestones, loop.observerCounts = milestones, observers
 		loop.writeMilestones()
 	}
-	if err := o.Set("milestones", milestones); err != nil {
-		return js.Value{}, err
-	}
-	if err := o.Set("observerCounts", observers); err != nil {
-		return js.Value{}, err
-	}
 	consts, err := r.NewObject()
 	if err != nil {
 		return js.Value{}, err
@@ -131,7 +127,11 @@ func performanceBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	if err := o.DefineDataProperty("constants", consts, false, false, false); err != nil {
+	hist, eld, err := histogramClasses(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := o.Set("Histogram", hist); err != nil {
 		return js.Value{}, err
 	}
 	var entryCallback js.Value
@@ -141,6 +141,18 @@ func performanceBinding(r *js.Runtime) (js.Value, error) {
 	}{
 		{"setupObservers", func(call js.FunctionCall) (js.Value, error) {
 			entryCallback = call.Argument(0)
+			return js.Value{}, nil
+		}},
+		{"installGarbageCollectionTracking", func(js.FunctionCall) (js.Value, error) {
+			if loop != nil {
+				loop.trackGC(&entryCallback)
+			}
+			return js.Value{}, nil
+		}},
+		{"removeGarbageCollectionTracking", func(js.FunctionCall) (js.Value, error) {
+			if loop != nil {
+				loop.untrackGC()
+			}
 			return js.Value{}, nil
 		}},
 		{"notify", func(call js.FunctionCall) (js.Value, error) {
@@ -156,13 +168,7 @@ func performanceBinding(r *js.Runtime) (js.Value, error) {
 			if loop == nil {
 				return r.ToValue(0)
 			}
-			return r.ToValue(float64(loop.idleNs) / 1e6)
-		}},
-		{"uvMetricsInfo", func(js.FunctionCall) (js.Value, error) {
-			if loop == nil {
-				return r.ToValue([]any{0, 0, 0})
-			}
-			return r.ToValue([]any{loop.loopCount, loop.events, loop.eventsWaiting})
+			return r.ToValue(float64(loop.idleNs.Load()) / 1e6)
 		}},
 		{"markBootstrapComplete", func(js.FunctionCall) (js.Value, error) {
 			if loop != nil {
@@ -170,24 +176,111 @@ func performanceBinding(r *js.Runtime) (js.Value, error) {
 			}
 			return js.Value{}, nil
 		}},
+		{"uvMetricsInfo", func(js.FunctionCall) (js.Value, error) {
+			if loop == nil {
+				return r.ToValue([]any{0, 0, 0})
+			}
+			return r.ToValue([]any{loop.loopCount, loop.events, loop.eventsWaiting})
+		}},
 	}
+	// node_perf.cc's order: createELDHistogram comes after loopIdleTime.
 	for _, f := range fns {
-		if err := goutil.SetFunc(r, o, f.name, f.f); err != nil {
+		if f.name == "markBootstrapComplete" {
+			if err := o.Set("createELDHistogram", eld); err != nil {
+				return js.Value{}, err
+			}
+		}
+		if err := goutil.SetMethod(r, o, f.name, f.f); err != nil {
 			return js.Value{}, err
 		}
-	}
-	if err := histogramClasses(r, o); err != nil {
-		return js.Value{}, err
 	}
 	now, err := r.NewFastMethod("now", 0, func(js.FastCall) (js.Raw, bool) { return Now(), true },
 		func(js.RawCall) (js.Raw, error) { return Now(), nil })
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := o.Set("now", now); err != nil {
-		return js.Value{}, err
+	for _, kv := range []struct {
+		k string
+		v js.Value
+	}{{"now", now}, {"observerCounts", observers}, {"milestones", milestones}} {
+		if err := o.Set(kv.k, kv.v); err != nil {
+			return js.Value{}, err
+		}
 	}
-	return o, nil
+	return o, o.DefineDataProperty("constants", consts, false, false, false)
+}
+
+// gcTracking is node's MarkGarbageCollectionStart and MarkGarbageCollectionEnd: the type and start
+// of the collection under way, one at a time, as node ignores one that begins inside another.
+type gcTracking struct {
+	remove func()
+	typ    js.GCType
+	start  int64
+}
+
+// trackGC is installGarbageCollectionTracking: each collection's end queues a gc entry for the
+// next check phase, without keeping the loop alive, which hands it to the entry callback.
+func (loop *EventLoop) trackGC(entryCallback *js.Value) {
+	g := &loop.gc
+	if g.remove != nil {
+		return
+	}
+	g.remove = loop.vm.AddGCCallback(func(start bool, typ js.GCType) {
+		if start {
+			if g.typ == 0 {
+				g.typ, g.start = typ, nodehost.Hrtime()
+			}
+			return
+		}
+		if typ != g.typ {
+			return
+		}
+		g.typ = 0
+		begin, end := g.start, nodehost.Hrtime()
+		loop.nativeImmediates = append(loop.nativeImmediates, func() error {
+			return loop.notifyGC(*entryCallback, begin, end, typ)
+		})
+	})
+}
+
+// untrackGC is removeGarbageCollectionTracking.
+func (loop *EventLoop) untrackGC() {
+	if loop.gc.remove != nil {
+		loop.gc.remove()
+	}
+	loop.gc = gcTracking{}
+}
+
+// notifyGC is GCPerformanceEntry's Notify, while anyone observes gc entries: the entry callback
+// called with the entry's name, type, start (ms since the time origin), duration and detail.
+func (loop *EventLoop) notifyGC(callback js.Value, begin, end int64, typ js.GCType) error {
+	if loop.info(loop.observerCounts, entryTypeGC) == 0 || !callback.IsFunction() {
+		return nil
+	}
+	r := loop.vm
+	global, err := r.GlobalObject()
+	if err != nil {
+		return err
+	}
+	detail, err := r.NewObject()
+	if err != nil {
+		return err
+	}
+	if err := detail.Set("kind", int(typ)); err != nil {
+		return err
+	}
+	if err := detail.Set("flags", 0); err != nil {
+		return err
+	}
+	args := make([]js.Value, 5)
+	for i, v := range []any{"gc", "gc", float64(begin-int64(loop.marks[milestoneTimeOrigin])) / 1e6, float64(end-begin) / 1e6} {
+		if args[i], err = r.ToValue(v); err != nil {
+			return err
+		}
+	}
+	args[4] = detail
+	_, err = callback.Call(global, args...)
+	return err
 }
 
 // Now is the binding's now(): the milliseconds since the time origin.

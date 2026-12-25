@@ -352,7 +352,7 @@ func (m *mod) formatPath(sepV, pathObject js.Value) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if !(first.IsString() && first.String() == ".") {
+			if !(first.EqualsString(".")) {
 				base += "."
 			}
 			s, err := ext.ToString()

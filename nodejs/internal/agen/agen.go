@@ -560,6 +560,16 @@ const (
 // GetAsyncIterator is GetIterator(src, async) into st's iterator at base. A failure is thrown as an
 // async generator's yield* throws it when delegate, as a for await does otherwise.
 func (a *Machines) GetAsyncIterator(st js.Value, base int, src js.Value, delegate bool) error {
+	return a.getAsyncIterator(st, base, src, delegate, src.TypeOf())
+}
+
+// ForAwait is GetAsyncIterator for a for await over the expression expr, the source text V8 names
+// when src is not async iterable.
+func (a *Machines) ForAwait(st js.Value, base int, src js.Value, expr string) error {
+	return a.getAsyncIterator(st, base, src, false, expr)
+}
+
+func (a *Machines) getAsyncIterator(st js.Value, base int, src js.Value, delegate bool, expr string) error {
 	r := a.r
 	if src.IsNullish() {
 		return r.ThrowTypeError("Cannot read properties of %s (reading 'Symbol(Symbol.asyncIterator)')", src.String())
@@ -568,7 +578,7 @@ func (a *Machines) GetAsyncIterator(st js.Value, base int, src js.Value, delegat
 		if delegate {
 			return r.ThrowTypeError("%s is not a function", callSiteName(m))
 		}
-		return r.ThrowTypeError("%s is not async iterable", src.TypeOf())
+		return r.ThrowTypeError("%s is not async iterable", expr)
 	}
 	method, err := src.GetKey(a.symAsync)
 	if err != nil {

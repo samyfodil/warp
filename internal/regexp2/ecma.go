@@ -1,539 +1,1013 @@
 package regexp2
 
 import (
-	"fmt"
-	"strings"
+	"unicode"
+	"unicode/utf16"
+
+	"github.com/samyfodil/warp/internal/regexp2/syntax"
+	"github.com/samyfodil/warp/internal/wtf8"
 )
 
-// ValidateECMAScript enforces the early errors of an ECMAScript pattern that the lenient,
-// .NET-derived parser does not: modifier groups, duplicate group names, and, in Unicode mode (u, or v
-// with its class grammar), the escapes UnicodeMode forbids. Both the RegExp constructor and the
-// parser's check of a literal run it, so the two cannot disagree.
-func ValidateECMAScript(source string, unicode, unicodeSets bool) error {
-	if err := validateModifierGroups(source); err != nil {
-		return err
-	}
-	if err := validateDuplicateGroupNames(source); err != nil {
-		return err
-	}
-	if err := validateQuantifiedLookbehind(source); err != nil {
-		return err
-	}
-	if unicode || unicodeSets {
-		return validateUnicodeEscapes(source, unicodeSets)
-	}
+// SyntaxError is an ECMAScript pattern's early error, with the text V8's RegExpError gives it.
+type SyntaxError struct{ Msg string }
+
+func (e *SyntaxError) Error() string { return e.Msg }
+
+// V8's RegExpError texts.
+const (
+	errUnterminatedGroup             = "Unterminated group"
+	errUnmatchedParen                = "Unmatched ')'"
+	errEscapeAtEndOfPattern          = "\\ at end of pattern"
+	errInvalidPropertyName           = "Invalid property name"
+	errInvalidEscape                 = "Invalid escape"
+	errInvalidDecimalEscape          = "Invalid decimal escape"
+	errInvalidUnicodeEscape          = "Invalid Unicode escape"
+	errNothingToRepeat               = "Nothing to repeat"
+	errLoneQuantifierBrackets        = "Lone quantifier brackets"
+	errRangeOutOfOrder               = "numbers out of order in {} quantifier"
+	errIncompleteQuantifier          = "Incomplete quantifier"
+	errInvalidQuantifier             = "Invalid quantifier"
+	errInvalidGroup                  = "Invalid group"
+	errMultipleFlagDashes            = "Multiple dashes in flag group"
+	errRepeatedFlag                  = "Repeated flag in flag group"
+	errInvalidFlagGroup              = "Invalid flag group"
+	errTooManyCaptures               = "Too many captures"
+	errInvalidCaptureGroupName       = "Invalid capture group name"
+	errDuplicateCaptureGroupName     = "Duplicate capture group name"
+	errInvalidNamedReference         = "Invalid named reference"
+	errInvalidNamedCaptureReferenced = "Invalid named capture referenced"
+	errInvalidClassPropertyName      = "Invalid property name in character class"
+	errInvalidCharacterClass         = "Invalid character class"
+	errUnterminatedCharacterClass    = "Unterminated character class"
+	errOutOfOrderCharacterClass      = "Range out of order in character class"
+	errInvalidClassSetOperation      = "Invalid set operation in character class"
+	errInvalidCharacterInClass       = "Invalid character in character class"
+	errNegatedClassWithStrings       = "Negated character class may contain strings"
+)
+
+// Without is a set of the pattern syntax of language features an engine can be without, as V8 is
+// without the feature its flag turns off.
+type Without uint8
+
+const (
+	// WithoutModifiers is V8 without --js-regexp-modifiers: (?ims-ims:...) is an invalid group.
+	WithoutModifiers Without = 1 << iota
+	// WithoutDuplicateNamedGroups is V8 without --js-regexp-duplicate-named-groups: no two captures
+	// share a name, in different alternatives either.
+	WithoutDuplicateNamedGroups
+)
+
+// ValidateECMAScript reports the first early error of an ECMAScript pattern as V8's RegExpParser
+// finds it — reading left to right, in the grammar unicode (u) or unicodeSets (v) selects, without
+// the syntax without names — with V8's text. Both the RegExp constructor and the parser's check of a
+// literal run it, so the two cannot disagree.
+func ValidateECMAScript(source string, unicode, unicodeSets bool, without Without) (err error) {
+	c := &checker{s: patternUnits(source, unicode || unicodeSets), unicode: unicode || unicodeSets, sets: unicodeSets,
+		without: without}
+	defer func() {
+		if r := recover(); r != nil {
+			e, ok := r.(*SyntaxError)
+			if !ok {
+				panic(r)
+			}
+			err = e
+		}
+	}()
+	c.disjunction()
+	c.resolveNamedReferences()
 	return nil
 }
 
-// validateDuplicateGroupNames enforces the ES2025 early error for a repeated GroupSpecifier name (the
-// lenient, .NET-derived regexp2 engine does not): duplicate `(?<name>…)` declarations are legal only in
-// MUTUALLY EXCLUSIVE alternatives (`(?<x>a)|(?<x>b)`), never on one execution path (`(?<x>a)(?<x>b)`).
-// A static scan of the source text tracks, per open paren, a branch index bumped by each sibling-level
-// `|` (as reCountGroups does); each `(?<name>` records the stack of its STRICT ancestors' branch indices
-// as its path, and two occurrences of a name conflict iff one path is a prefix of the other.
-func validateDuplicateGroupNames(source string) error {
-	type occurrence struct {
-		name string
-		path []int
-	}
-	var occurs []occurrence
-	stack := []int{0}
-	inClass := false
-	for i := 0; i < len(source); i++ {
-		switch c := source[i]; {
-		case c == '\\':
-			i++ // skip the escaped character
-		case inClass:
-			if c == ']' {
-				inClass = false
-			}
-		case c == '[':
-			inClass = true
-		case c == '|':
-			stack[len(stack)-1]++
-		case c == '(':
-			if i+3 < len(source) && source[i+1] == '?' && source[i+2] == '<' && source[i+3] != '=' && source[i+3] != '!' {
-				j := i + 3
-				for j < len(source) && source[j] != '>' {
-					j++
-				}
-				if j < len(source) {
-					path := append([]int(nil), stack...)
-					occurs = append(occurs, occurrence{name: source[i+3 : j], path: path})
-				}
-			}
-			stack = append(stack, 0)
-		case c == ')':
-			if len(stack) > 1 {
-				stack = stack[:len(stack)-1]
-			}
+// patternUnits is source as V8's parser reads it: code points under u or v, UTF-16 code units
+// otherwise, a lone surrogate being one unit either way.
+func patternUnits(source string, unicodeMode bool) []rune {
+	out := make([]rune, 0, len(source))
+	for i := 0; i < len(source); {
+		r, w := wtf8.DecodeRuneInString(source[i:])
+		i += w
+		switch {
+		case !unicodeMode && r > 0xFFFF:
+			a, b := utf16.EncodeRune(r)
+			out = append(out, a, b)
+		case unicodeMode && isTrail(r) && len(out) > 0 && isLead(out[len(out)-1]):
+			out[len(out)-1] = utf16.DecodeRune(out[len(out)-1], r)
+		default:
+			out = append(out, r)
 		}
 	}
-	byName := map[string][][]int{}
-	for _, o := range occurs {
-		byName[o.name] = append(byName[o.name], o.path)
-	}
-	for name, paths := range byName {
-		for a := 0; a < len(paths); a++ {
-			for b := a + 1; b < len(paths); b++ {
-				if pathIsPrefix(paths[a], paths[b]) || pathIsPrefix(paths[b], paths[a]) {
-					return fmt.Errorf("duplicate capture group name %q", name)
-				}
-			}
-		}
-	}
-	return nil
+	return out
 }
 
-// pathIsPrefix reports whether a is a prefix of b (equal slices count as a prefix of each other).
-func pathIsPrefix(a, b []int) bool {
-	if len(a) > len(b) {
-		return false
+const (
+	endMarker   rune = -1
+	maxCaptures      = 1 << 16
+	infinity         = 1<<31 - 1
+)
+
+type groupKind uint8
+
+const (
+	capturing groupKind = iota
+	grouping
+	lookahead
+	lookbehind
+)
+
+// alternative is one level of a group's place: the disjunction (the pattern's, 0, or a group's) and
+// which of its alternatives.
+type alternative struct{ disjunction, index int }
+
+type openGroup struct {
+	kind groupKind
+	name string        // a named capture's
+	path []alternative // where a named capture is
+}
+
+type namedCapture struct {
+	name string
+	path []alternative
+}
+
+// checker is V8's RegExpParser reduced to its errors.
+type checker struct {
+	s             []rune
+	pos           int
+	unicode, sets bool
+	without       Without
+
+	capturesStarted int
+	captureCount    int // every capture in the pattern, once scanned
+	scanned         bool
+	hasNamed        bool
+	disjunctions    int
+	named           []namedCapture
+	refs            []string
+}
+
+func (c *checker) at(i int) rune {
+	if i < len(c.s) {
+		return c.s[i]
 	}
-	for i := range a {
-		if a[i] != b[i] {
+	return endMarker
+}
+
+func (c *checker) cur() rune       { return c.at(c.pos) }
+func (c *checker) next() rune      { return c.at(c.pos + 1) }
+func (c *checker) advance(n int)   { c.pos += n }
+func (c *checker) fail(msg string) { panic(&SyntaxError{Msg: msg}) }
+
+func (c *checker) disjunction() {
+	var groups []openGroup
+	path := []alternative{{}}
+	for {
+		quantifiable := true
+		switch c.cur() {
+		case endMarker:
+			if len(groups) > 0 {
+				c.fail(errUnterminatedGroup)
+			}
+			return
+		case ')':
+			if len(groups) == 0 {
+				c.fail(errUnmatchedParen)
+			}
+			c.advance(1)
+			g := groups[len(groups)-1]
+			groups, path = groups[:len(groups)-1], path[:len(path)-1]
+			if g.name != "" {
+				c.createNamedCapture(g)
+			}
+			quantifiable = g.kind != lookbehind && !(g.kind == lookahead && c.unicode)
+		case '|':
+			c.advance(1)
+			path[len(path)-1].index++
+			continue
+		case '*', '+', '?':
+			c.fail(errNothingToRepeat)
+		case '^', '$':
+			c.advance(1)
+			continue
+		case '(':
+			groups = append(groups, c.openParenthesis(path))
+			c.disjunctions++
+			path = append(path, alternative{disjunction: c.disjunctions})
+			continue
+		case '[':
+			c.characterClass()
+		case '\\':
+			if !c.atomEscape() {
+				continue
+			}
+		case '{':
+			if _, _, ok := c.intervalQuantifier(); ok {
+				c.fail(errNothingToRepeat)
+			}
+			fallthrough
+		case '}', ']':
+			if c.unicode {
+				c.fail(errLoneQuantifierBrackets)
+			}
+			c.advance(1)
+		default:
+			c.advance(1)
+		}
+		c.quantifier(quantifiable)
+	}
+}
+
+// quantifier reads the quantifier, if any, after an atom.
+func (c *checker) quantifier(quantifiable bool) {
+	switch c.cur() {
+	case '*', '+', '?':
+		c.advance(1)
+	case '{':
+		min, max, ok := c.intervalQuantifier()
+		if !ok {
+			if c.unicode {
+				c.fail(errIncompleteQuantifier)
+			}
+			return
+		}
+		if max < min {
+			c.fail(errRangeOutOfOrder)
+		}
+	default:
+		return
+	}
+	if c.cur() == '?' {
+		c.advance(1)
+	}
+	if !quantifiable {
+		c.fail(errInvalidQuantifier)
+	}
+}
+
+// intervalQuantifier reads {n}, {n,} or {n,m}, a count past the largest int clamped to it; when
+// there is none it leaves the position alone.
+func (c *checker) intervalQuantifier() (min, max int, ok bool) {
+	start := c.pos
+	c.advance(1)
+	if !isDecimalDigit(c.cur()) {
+		c.pos = start
+		return 0, 0, false
+	}
+	min = c.decimal()
+	switch c.cur() {
+	case '}':
+		max = min
+		c.advance(1)
+	case ',':
+		c.advance(1)
+		if c.cur() == '}' {
+			max = infinity
+			c.advance(1)
+			break
+		}
+		max = c.decimal()
+		if c.cur() != '}' {
+			c.pos = start
+			return 0, 0, false
+		}
+		c.advance(1)
+	default:
+		c.pos = start
+		return 0, 0, false
+	}
+	return min, max, true
+}
+
+func (c *checker) decimal() int {
+	n := 0
+	for isDecimalDigit(c.cur()) {
+		d := int(c.cur() - '0')
+		if n > (infinity-d)/10 {
+			for isDecimalDigit(c.cur()) {
+				c.advance(1)
+			}
+			return infinity
+		}
+		n = n*10 + d
+		c.advance(1)
+	}
+	return n
+}
+
+// openParenthesis reads a group's opening, through its name for a named capture.
+func (c *checker) openParenthesis(path []alternative) openGroup {
+	g := openGroup{kind: capturing}
+	named := false
+	c.advance(1)
+	if c.cur() == '?' {
+		var modifiers uint8
+		removing, parsing := false, false
+		for {
+			if n := c.next(); c.without&WithoutModifiers != 0 && (n == '-' || n == 'i' || n == 'm' || n == 's') {
+				c.fail(errInvalidGroup)
+			}
+			switch c.next() {
+			case '-':
+				c.advance(1)
+				parsing = true
+				if removing {
+					c.fail(errMultipleFlagDashes)
+				}
+				removing = true
+			case 'i', 'm', 's':
+				c.advance(1)
+				parsing = true
+				bit := uint8(1) << (c.cur() % 8)
+				if modifiers&bit != 0 {
+					c.fail(errRepeatedFlag)
+				}
+				modifiers |= bit
+			case ':':
+				c.advance(2)
+				parsing = false
+				g.kind = grouping
+			case '=', '!':
+				c.advance(2)
+				g.kind = lookahead
+			case '<':
+				c.advance(1)
+				if n := c.next(); n == '=' || n == '!' {
+					c.advance(2)
+					g.kind = lookbehind
+					break
+				}
+				named, c.hasNamed = true, true
+				c.advance(1)
+			default:
+				c.fail(errInvalidGroup)
+			}
+			if !parsing {
+				break
+			}
+		}
+		if removing && modifiers == 0 {
+			c.fail(errInvalidFlagGroup)
+		}
+	}
+	if g.kind == capturing {
+		if c.capturesStarted >= maxCaptures {
+			c.fail(errTooManyCaptures)
+		}
+		c.capturesStarted++
+		if named {
+			g.name = c.captureGroupName()
+			g.path = append([]alternative(nil), path...)
+		}
+	}
+	return g
+}
+
+// captureGroupName reads a group name through its >, as V8 does with Unicode escapes and surrogate
+// pairs read as code points in any mode.
+func (c *checker) captureGroupName() string {
+	var name []rune
+	for start := true; ; start = false {
+		ch := c.cur()
+		c.advance(1)
+		if isLead(ch) && isTrail(c.cur()) {
+			ch = utf16.DecodeRune(ch, c.cur())
+			c.advance(1)
+		}
+		if ch == '\\' && c.cur() == 'u' {
+			c.advance(1)
+			v, ok := c.unicodeEscape(true)
+			if !ok {
+				c.fail(errInvalidUnicodeEscape)
+			}
+			ch = v
+		}
+		switch {
+		case ch == '\\':
+			c.fail(errInvalidCaptureGroupName)
+		case start:
+			if ch != '$' && ch != '_' && !unicode.Is(syntax.IDStart, ch) {
+				c.fail(errInvalidCaptureGroupName)
+			}
+		case ch == '>':
+			return string(name)
+		case ch != '$' && ch != '‌' && ch != '‍' && !unicode.Is(syntax.IDContinue, ch):
+			c.fail(errInvalidCaptureGroupName)
+		}
+		name = append(name, ch)
+	}
+}
+
+// createNamedCapture records a named capture as its group closes. Two captures may share a name only
+// when they are in different alternatives of one disjunction, so no match can take part in both, and
+// the engine has duplicate named groups.
+func (c *checker) createNamedCapture(g openGroup) {
+	for _, n := range c.named {
+		if n.name == g.name && (c.without&WithoutDuplicateNamedGroups != 0 || mayBothParticipate(n.path, g.path)) {
+			c.fail(errDuplicateCaptureGroupName)
+		}
+	}
+	c.named = append(c.named, namedCapture{name: g.name, path: g.path})
+}
+
+func mayBothParticipate(a, b []alternative) bool {
+	for i := 0; i < len(a) && i < len(b); i++ {
+		if a[i].disjunction != b[i].disjunction {
+			return true
+		}
+		if a[i].index != b[i].index {
 			return false
 		}
 	}
 	return true
 }
 
-// validateModifierGroups enforces the ES early errors for inline modifier groups `(?ims:…)` /
-// `(?ims-ims:…)` that the (lenient, .NET-derived) regexp2 engine does not: each modifier char must be
-// one of i/m/s, no char may repeat within or across the add/remove sets, and a `-` form may not have
-// both sets empty. Returns a SyntaxError-worthy error, or nil when no modifier group is malformed.
-func validateModifierGroups(source string) error {
-	inClass := false
-	for i := 0; i < len(source); i++ {
-		switch c := source[i]; {
-		case c == '\\':
-			i++ // skip the escaped character
-		case inClass:
-			if c == ']' {
-				inClass = false
+func (c *checker) resolveNamedReferences() {
+	for _, r := range c.refs {
+		found := false
+		for _, n := range c.named {
+			if n.name == r {
+				found = true
+				break
 			}
-		case c == '[':
+		}
+		if !found {
+			c.fail(errInvalidNamedCaptureReferenced)
+		}
+	}
+}
+
+// atomEscape reads an escape outside a class, and reports whether it was an atom rather than an
+// assertion (\b, \B).
+func (c *checker) atomEscape() bool {
+	switch n := c.next(); {
+	case n == endMarker:
+		c.fail(errEscapeAtEndOfPattern)
+	case n == 'b' || n == 'B':
+		c.advance(2)
+		return false
+	case n >= '1' && n <= '9':
+		if c.backReference() {
+			return true
+		}
+		if c.unicode {
+			c.fail(errInvalidEscape)
+		}
+		if n == '8' || n == '9' {
+			c.advance(2)
+			return true
+		}
+		c.advance(1)
+		c.octal()
+		return true
+	case n == '0':
+		c.advance(1)
+		if c.unicode && isDecimalDigit(c.next()) {
+			c.fail(errInvalidDecimalEscape)
+		}
+		c.octal()
+		return true
+	case n == 'k' && (c.unicode || c.namedCaptures(false)):
+		c.advance(2)
+		if c.cur() != '<' {
+			c.fail(errInvalidNamedReference)
+		}
+		c.advance(1)
+		c.refs = append(c.refs, c.captureGroupName())
+		return true
+	}
+	if ok, _ := c.classEscape(false, c.sets); ok {
+		return true
+	}
+	c.characterEscape(false)
+	return true
+}
+
+// backReference reads a decimal escape that numbers a capture of the pattern, and reports whether
+// it did; otherwise it leaves the position alone.
+func (c *checker) backReference() bool {
+	start := c.pos
+	v := int(c.next() - '0')
+	c.advance(2)
+	for isDecimalDigit(c.cur()) {
+		v = v*10 + int(c.cur()-'0')
+		if v > maxCaptures {
+			c.pos = start
+			return false
+		}
+		c.advance(1)
+	}
+	if v > c.capturesStarted {
+		c.scanForCaptures(false)
+		if v > c.captureCount {
+			c.pos = start
+			return false
+		}
+	}
+	return true
+}
+
+func (c *checker) namedCaptures(inClass bool) bool {
+	if !c.hasNamed && !c.scanned {
+		c.scanForCaptures(inClass)
+	}
+	return c.hasNamed
+}
+
+// scanForCaptures counts the captures from here on, and notes whether any is named. Started in a
+// class, it skips to the class's end first.
+func (c *checker) scanForCaptures(inClass bool) {
+	if c.scanned {
+		return
+	}
+	c.scanned = true
+	count := c.capturesStarted
+	for i := c.pos; i < len(c.s); {
+		ch := c.s[i]
+		i++
+		switch ch {
+		case '\\':
+			i++
+		case '[':
 			inClass = true
-		case c == '(' && i+1 < len(source) && source[i+1] == '?':
-			j := i + 2
-			if j >= len(source) {
-				continue
+		case ']':
+			inClass = false
+		case '(':
+			if inClass {
+				break
 			}
-			switch source[j] { // (?: (?= (?! (?< … are not modifier groups
-			case ':', '=', '!', '<':
-				continue
+			if c.at(i) == '?' {
+				i++
+				if c.at(i) != '<' {
+					break
+				}
+				i++
+				if x := c.at(i); x == '=' || x == '!' {
+					break
+				}
+				c.hasNamed = true
 			}
-			start := j
-			for j < len(source) && source[j] != ':' && source[j] != ')' {
-				j++
-			}
-			if j >= len(source) || source[j] != ':' {
-				continue // not a `(?…:` modifier group — let regexp2 judge it
-			}
-			if err := validateModifierString(source[start:j]); err != nil {
-				return err
-			}
+			count++
 		}
 	}
-	return nil
+	c.captureCount = count
 }
 
-// validateModifierString validates the text between `(?` and `:` — e.g. "i", "i-s", "ims-m", "-", "d".
-func validateModifierString(mods string) error {
-	add, remove := mods, ""
-	if d := strings.IndexByte(mods, '-'); d >= 0 {
-		add, remove = mods[:d], mods[d+1:]
-		if strings.IndexByte(remove, '-') >= 0 {
-			return fmt.Errorf("multiple '-' in modifiers")
-		}
-		if add == "" && remove == "" {
-			return fmt.Errorf("empty modifiers")
-		}
-	}
-	seen := map[byte]bool{}
-	for _, part := range [2]string{add, remove} {
-		for k := 0; k < len(part); k++ {
-			ch := part[k]
-			if ch != 'i' && ch != 'm' && ch != 's' {
-				return fmt.Errorf("invalid modifier %q", string(ch))
-			}
-			if seen[ch] {
-				return fmt.Errorf("duplicate modifier %q", string(ch))
-			}
-			seen[ch] = true
+// octal reads Annex B's LegacyOctalEscapeSequence from its first digit: up to three octal digits
+// worth less than 256.
+func (c *checker) octal() rune {
+	v := c.cur() - '0'
+	c.advance(1)
+	if isOctalDigit(c.cur()) {
+		v = v*8 + c.cur() - '0'
+		c.advance(1)
+		if v < 32 && isOctalDigit(c.cur()) {
+			v = v*8 + c.cur() - '0'
+			c.advance(1)
 		}
 	}
-	return nil
+	return v
 }
 
-func reHexDigit(b byte) bool {
-	return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F')
+// classEscape reads a CharacterClassEscape (\d \D \s \S \w \W, and under u or v \p{} and \P{}),
+// reporting whether there was one and whether it may match strings (a property of strings, which
+// only strings allows).
+func (c *checker) classEscape(inClass, strings bool) (ok, mayStrings bool) {
+	switch n := c.next(); n {
+	case 'd', 'D', 's', 'S', 'w', 'W':
+		c.advance(2)
+		return true, false
+	case 'p', 'P':
+		if !c.unicode {
+			return false, false
+		}
+		c.advance(2)
+		name, named := c.propertyName()
+		ofStrings := named && strings && n == 'p' && syntax.IsStringProperty(name)
+		if !named || !ofStrings && !syntax.IsECMAProperty(name) {
+			if inClass {
+				c.fail(errInvalidClassPropertyName)
+			}
+			c.fail(errInvalidPropertyName)
+		}
+		return true, ofStrings
+	}
+	return false, false
 }
 
-func reAsciiLetter(b byte) bool {
-	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+// propertyName reads {Name} or {Name=Value}, each spelled in letters, digits and _.
+func (c *checker) propertyName() (string, bool) {
+	if c.cur() != '{' {
+		return "", false
+	}
+	var b []rune
+	c.advance(1)
+	for c.cur() != '}' && c.cur() != '=' {
+		if !isPropertyChar(c.cur()) || c.next() == endMarker {
+			return "", false
+		}
+		b = append(b, c.cur())
+		c.advance(1)
+	}
+	if c.cur() == '=' {
+		b = append(b, '=')
+		c.advance(1)
+		for c.cur() != '}' {
+			if !isPropertyChar(c.cur()) || c.next() == endMarker {
+				return "", false
+			}
+			b = append(b, c.cur())
+			c.advance(1)
+		}
+	}
+	c.advance(1)
+	return string(b), true
 }
 
-func reIsQuantifierStart(b byte) bool { return b == '*' || b == '+' || b == '?' || b == '{' }
+// characterEscape reads a CharacterEscape from its backslash and returns the character.
+func (c *checker) characterEscape(inClass bool) rune {
+	e := c.next()
+	c.advance(2)
+	switch e {
+	case 'f':
+		return '\f'
+	case 'n':
+		return '\n'
+	case 'r':
+		return '\r'
+	case 't':
+		return '\t'
+	case 'v':
+		return '\v'
+	case 'c':
+		l := c.cur()
+		if u := l &^ ('A' ^ 'a'); u >= 'A' && u <= 'Z' {
+			c.advance(1)
+			return l & 0x1F
+		}
+		if c.unicode {
+			c.fail(errInvalidUnicodeEscape)
+		}
+		if inClass && (isDecimalDigit(l) || l == '_') { // Annex B's ClassControlLetter
+			c.advance(1)
+			return l & 0x1F
+		}
+		c.pos-- // a lone backslash, the c read next
+		return '\\'
+	case '0':
+		if !isDecimalDigit(c.cur()) {
+			return 0
+		}
+		fallthrough
+	case '1', '2', '3', '4', '5', '6', '7':
+		if c.unicode {
+			c.fail(errInvalidDecimalEscape)
+		}
+		c.pos--
+		return c.octal()
+	case 'x':
+		if v, ok := c.hexEscape(2); ok {
+			return v
+		}
+		if c.unicode {
+			c.fail(errInvalidEscape)
+		}
+		return 'x'
+	case 'u':
+		if v, ok := c.unicodeEscape(c.unicode); ok {
+			return v
+		}
+		if c.unicode {
+			c.fail(errInvalidUnicodeEscape)
+		}
+		return 'u'
+	case 'k':
+		if !c.unicode && c.namedCaptures(inClass) {
+			c.fail(errInvalidEscape)
+		}
+	}
+	if !c.unicode || isSyntaxCharOrSlash(e) || inClass && (e == '-' || c.sets && isClassSetReservedPunctuator(e)) {
+		return e
+	}
+	c.fail(errInvalidEscape)
+	return 0
+}
 
-// reGroupIsAssertion reports whether the group opening at source[i]=='(' is a lookaround assertion
-// (`(?=` / `(?!` / `(?<=` / `(?<!`) — which u-mode forbids quantifying.
-func reGroupIsAssertion(source string, i int) bool {
-	if i+2 >= len(source) || source[i+1] != '?' {
+// unicodeEscape reads the body of a \u escape: four hex digits, under unicodeMode joined with a
+// following \u trail surrogate, or {hex digits} there.
+func (c *checker) unicodeEscape(unicodeMode bool) (rune, bool) {
+	if c.cur() == '{' && unicodeMode {
+		start := c.pos
+		c.advance(1)
+		if v, ok := c.unlimitedHex(unicode.MaxRune); ok && c.cur() == '}' {
+			c.advance(1)
+			return v, true
+		}
+		c.pos = start
+		return 0, false
+	}
+	v, ok := c.hexEscape(4)
+	if ok && unicodeMode && isLead(v) && c.cur() == '\\' {
+		start := c.pos
+		if c.next() == 'u' {
+			c.advance(2)
+			if t, ok := c.hexEscape(4); ok && isTrail(t) {
+				return utf16.DecodeRune(v, t), true
+			}
+		}
+		c.pos = start
+	}
+	return v, ok
+}
+
+func (c *checker) hexEscape(n int) (rune, bool) {
+	start := c.pos
+	var v rune
+	for range n {
+		d := hexValue(c.cur())
+		if d < 0 {
+			c.pos = start
+			return 0, false
+		}
+		v = v*16 + d
+		c.advance(1)
+	}
+	return v, true
+}
+
+func (c *checker) unlimitedHex(max rune) (rune, bool) {
+	d := hexValue(c.cur())
+	if d < 0 {
+		return 0, false
+	}
+	var v rune
+	for d >= 0 {
+		if v = v*16 + d; v > max {
+			return 0, false
+		}
+		c.advance(1)
+		d = hexValue(c.cur())
+	}
+	return v, true
+}
+
+// characterClass reads a class from its [ through its ], and reports whether it may contain strings
+// (only a v-mode class can).
+func (c *checker) characterClass() bool {
+	c.advance(1)
+	negated := c.cur() == '^'
+	if negated {
+		c.advance(1)
+	}
+	if c.cur() == ']' {
+		c.advance(1)
 		return false
 	}
-	switch source[i+2] {
-	case '=', '!': // lookahead
-		return true
-	case '<': // lookbehind (?<= / (?<!  — but not a named group (?<name>
-		return i+3 < len(source) && (source[i+3] == '=' || source[i+3] == '!')
+	if c.sets {
+		return c.classSetExpression(negated)
 	}
+	for c.cur() != endMarker && c.cur() != ']' {
+		from, fromClass := c.classAtom()
+		if c.cur() != '-' {
+			continue
+		}
+		c.advance(1)
+		if c.cur() == endMarker || c.cur() == ']' {
+			break
+		}
+		to, toClass := c.classAtom()
+		if fromClass || toClass {
+			if c.unicode {
+				c.fail(errInvalidCharacterClass)
+			}
+			continue
+		}
+		if from > to {
+			c.fail(errOutOfOrderCharacterClass)
+		}
+	}
+	if c.cur() == endMarker {
+		c.fail(errUnterminatedCharacterClass)
+	}
+	c.advance(1)
 	return false
 }
 
-// reClassEscRangeLow reports whether the CharacterClassEscape ending at source[end] is the low bound of a
-// class range — `\d-a` (a `-` followed by a real atom, not the literal trailing `-` in `[\d-]`).
-//
-// Under `v` a doubled dash is the ClassSetDifference operator and a CharacterClassEscape is a valid
-// operand, so `[\d--_]` is "digits except underscore", not a range starting at `\d`.
-func reClassEscRangeLow(source string, end int, unicodeSets bool) bool {
-	if end+2 >= len(source) || source[end+1] != '-' || source[end+2] == ']' {
-		return false
+// classAtom reads one ClassAtom of a class outside v mode: its character, or that it is a class
+// escape.
+func (c *checker) classAtom() (rune, bool) {
+	if c.cur() != '\\' {
+		ch := c.cur()
+		c.advance(1)
+		return ch, false
 	}
-	return !(unicodeSets && source[end+2] == '-')
+	switch c.next() {
+	case 'b':
+		c.advance(2)
+		return '\b', false
+	case '-':
+		if c.unicode {
+			c.advance(2)
+			return '-', false
+		}
+	case endMarker:
+		c.fail(errEscapeAtEndOfPattern)
+	}
+	if ok, _ := c.classEscape(true, false); ok {
+		return 0, true
+	}
+	return c.characterEscape(true), false
 }
 
-// validateQuantifiedLookbehind rejects a quantifier on a lookbehind, which no mode allows (Annex B
-// lets only a lookahead take one, outside Unicode mode).
-func validateQuantifiedLookbehind(source string) error {
-	var lookbehind []bool // per open group
-	inClass := false
-	for i := 0; i < len(source); i++ {
-		switch c := source[i]; {
-		case c == '\\':
-			i++
-		case inClass:
-			inClass = c != ']'
-		case c == '[':
-			inClass = true
-		case c == '(':
-			lookbehind = append(lookbehind, i+3 < len(source) && source[i+1] == '?' && source[i+2] == '<' &&
-				(source[i+3] == '=' || source[i+3] == '!'))
-		case c == ')' && len(lookbehind) > 0:
-			lb := lookbehind[len(lookbehind)-1]
-			lookbehind = lookbehind[:len(lookbehind)-1]
-			if lb && i+1 < len(source) {
-				q := source[i+1]
-				if q == '*' || q == '+' || q == '?' {
-					return fmt.Errorf("quantified assertion")
-				}
-				if _, ok := reQuantifierEnd(source, i+1); q == '{' && ok {
-					return fmt.Errorf("quantified assertion")
-				}
-			}
+type operandKind uint8
+
+const (
+	setCharacter operandKind = iota
+	setRange
+	setClassEscape
+	setStringDisjunction
+	setNestedClass
+)
+
+// classSetExpression reads a v-mode class past its [ and ^ through its ]: a union, an intersection
+// or a subtraction, as its first operator says.
+func (c *checker) classSetExpression(negated bool) bool {
+	kind, strings, ch := c.classSetOperand()
+	switch {
+	case c.cur() == '-' && c.next() == '-':
+		return c.classSetOperation('-', negated, strings)
+	case c.cur() == '&' && c.next() == '&':
+		return c.classSetOperation('&', negated, strings)
+	}
+	return c.classUnion(negated, kind, strings, ch)
+}
+
+func (c *checker) classSetOperand() (operandKind, bool, rune) {
+	if c.cur() == '\\' {
+		if c.next() == 'q' {
+			return setStringDisjunction, c.classStringDisjunction(), 0
+		}
+		if ok, strings := c.classEscape(true, true); ok {
+			return setClassEscape, strings, 0
 		}
 	}
-	return nil
+	if c.cur() == '[' {
+		return setNestedClass, c.characterClass(), 0
+	}
+	return setCharacter, false, c.classSetCharacter()
 }
 
-// reQuantifierEnd validates a `{n}` / `{n,}` / `{n,m}` quantifier starting at source[i]=='{', returning
-// the index of the closing `}` and whether it is well-formed.
-func reQuantifierEnd(source string, i int) (int, bool) {
-	n := len(source)
-	j := i + 1
-	start := j
-	for j < n && source[j] >= '0' && source[j] <= '9' {
-		j++
+func (c *checker) classSetCharacter() rune {
+	ch := c.cur()
+	if ch == '\\' {
+		switch c.next() {
+		case 'b':
+			c.advance(2)
+			return '\b'
+		case endMarker:
+			c.fail(errEscapeAtEndOfPattern)
+		}
+		return c.characterEscape(true)
 	}
-	if j == start {
-		return 0, false // need at least one digit
+	if isClassSetSyntaxChar(ch) {
+		c.fail(errInvalidCharacterInClass)
 	}
-	if j < n && source[j] == ',' {
-		j++
-		for j < n && source[j] >= '0' && source[j] <= '9' {
-			j++
+	if isClassSetReservedDoublePunctuator(ch) && c.next() == ch {
+		c.fail(errInvalidClassSetOperation)
+	}
+	c.advance(1)
+	return ch
+}
+
+// classStringDisjunction reads \q{...} and reports whether any of its strings is not one character
+// long.
+func (c *checker) classStringDisjunction() bool {
+	c.advance(2)
+	if c.cur() != '{' {
+		c.fail(errInvalidEscape)
+	}
+	c.advance(1)
+	strings, n := false, 0
+	for c.cur() != endMarker && c.cur() != '}' {
+		if c.cur() == '|' {
+			strings = strings || n != 1
+			n = 0
+			c.advance(1)
+			continue
+		}
+		c.classSetCharacter()
+		n++
+	}
+	c.advance(1) // a missing } leaves the class unterminated
+	return strings || n != 1
+}
+
+func (c *checker) classUnion(negated bool, last operandKind, strings bool, from rune) bool {
+	for c.cur() != endMarker && c.cur() != ']' {
+		if c.cur() == '-' {
+			if last != setCharacter {
+				c.fail(errInvalidCharacterClass)
+			}
+			c.advance(1)
+			kind, _, to := c.classSetOperand()
+			if kind != setCharacter {
+				c.fail(errInvalidCharacterClass)
+			}
+			if from > to {
+				c.fail(errOutOfOrderCharacterClass)
+			}
+			last = setRange
+			continue
+		}
+		if c.cur() == '&' && c.next() == '&' {
+			c.fail(errInvalidClassSetOperation)
+		}
+		var s bool
+		last, s, from = c.classSetOperand()
+		strings = strings || s
+	}
+	return c.closeClassSet(negated, strings)
+}
+
+// classSetOperation reads the rest of an intersection (op &) or a subtraction (op -) after its first
+// operand. An intersection may contain strings only when all its operands may, a subtraction only
+// when its first may.
+func (c *checker) classSetOperation(op rune, negated, strings bool) bool {
+	for c.cur() != endMarker && c.cur() != ']' {
+		if c.cur() != op || c.next() != op {
+			c.fail(errInvalidClassSetOperation)
+		}
+		c.advance(2)
+		if op == '&' && c.cur() == '&' {
+			c.fail(errInvalidCharacterInClass)
+		}
+		_, s, _ := c.classSetOperand()
+		if op == '&' {
+			strings = strings && s
 		}
 	}
-	if j < n && source[j] == '}' {
-		return j, true
-	}
-	return 0, false
+	return c.closeClassSet(negated, strings)
 }
 
-// reCountGroups counts capturing groups: `(` not opening a `(?…` special form, plus `(?<name>…` named
-// captures (but not lookbehind `(?<=`/`(?<!`). Skips escapes and character classes.
-func reCountGroups(source string) int {
-	count, inClass := 0, false
-	for i := 0; i < len(source); i++ {
-		switch c := source[i]; {
-		case c == '\\':
-			i++
-		case inClass:
-			if c == ']' {
-				inClass = false
-			}
-		case c == '[':
-			inClass = true
-		case c == '(':
-			if i+1 < len(source) && source[i+1] == '?' {
-				if i+3 < len(source) && source[i+2] == '<' && source[i+3] != '=' && source[i+3] != '!' {
-					count++ // named capture group
-				}
-			} else {
-				count++
-			}
-		}
+func (c *checker) closeClassSet(negated, strings bool) bool {
+	if c.cur() == endMarker {
+		c.fail(errUnterminatedCharacterClass)
 	}
-	return count
+	c.advance(1)
+	if negated && strings {
+		c.fail(errNegatedClassWithStrings)
+	}
+	return strings
 }
 
-// reClassSetSyntaxChar reports the v-mode ClassSetSyntaxCharacters `( ) [ ] { } / - \ |` (22.2.1): inside
-// a `v` class each one is grammar, so to stand for itself it has to be escaped. Callers carve out the ones
-// that ARE grammar at their position — `[`/`]` nest, `-` is the range/difference operator, `\` opens an
-// escape, `|` separates the alternatives of a `\q{}` disjunction.
-func reClassSetSyntaxChar(c byte) bool {
-	switch c {
+func isLead(r rune) bool  { return r >= 0xD800 && r <= 0xDBFF }
+func isTrail(r rune) bool { return r >= 0xDC00 && r <= 0xDFFF }
+
+func isDecimalDigit(r rune) bool { return r >= '0' && r <= '9' }
+func isOctalDigit(r rune) bool   { return r >= '0' && r <= '7' }
+
+func hexValue(r rune) rune {
+	switch {
+	case r >= '0' && r <= '9':
+		return r - '0'
+	case r >= 'a' && r <= 'f':
+		return r - 'a' + 10
+	case r >= 'A' && r <= 'F':
+		return r - 'A' + 10
+	}
+	return -1
+}
+
+func isPropertyChar(r rune) bool {
+	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_'
+}
+
+func isSyntaxCharOrSlash(r rune) bool { return r == '/' || IsSyntaxChar(r) }
+
+// isClassSetSyntaxChar reports the v-mode ClassSetSyntaxCharacters a class must escape.
+func isClassSetSyntaxChar(r rune) bool {
+	switch r {
 	case '(', ')', '[', ']', '{', '}', '/', '-', '\\', '|':
 		return true
 	}
 	return false
 }
 
-// reClassSetReservedDoublePunct reports the leading character of a v-mode ClassSetReservedDoublePunctuator
-// (22.2.1) other than `&&`: doubled, each of these is reserved for a future set operator, so `[a!!b]` and
-// `[a^^b]` are early errors even though `[a!b]` and `[a^b]` are fine. `&&` is excluded because it already
-// IS an operator (ClassIntersection); its own rule — a ClassSetOperand on each side — is checked where a
-// class opens. `--` is set difference and `__` is not reserved at all, so neither appears here.
-func reClassSetReservedDoublePunct(c byte) bool {
-	switch c {
-	case '!', '#', '$', '%', '*', '+', ',', '.', ':', ';', '<', '=', '>', '?', '@', '^', '`', '~':
+// isClassSetReservedDoublePunctuator reports the characters that, doubled, are reserved in a v-mode
+// class.
+func isClassSetReservedDoublePunctuator(r rune) bool {
+	switch r {
+	case '&', '!', '#', '$', '%', '*', '+', ',', '.', ':', ';', '<', '=', '>', '?', '@', '^', '`', '~':
 		return true
 	}
 	return false
 }
 
-// reClassSetReservedPunct reports the v-mode ClassSetReservedPunctuators `& - ! # % , : ; < = > @ ` ~`
-// (22.2.1), which a ClassSetCharacter may escape on top of the SyntaxCharacters — so `[\&]` and `[\~]` are
-// legal under `v` where `/\&/v` outside a class is not.
-func reClassSetReservedPunct(c byte) bool {
-	switch c {
+// isClassSetReservedPunctuator reports the characters a v-mode class may escape beyond the syntax
+// characters.
+func isClassSetReservedPunctuator(r rune) bool {
+	switch r {
 	case '&', '-', '!', '#', '%', ',', ':', ';', '<', '=', '>', '@', '`', '~':
 		return true
 	}
 	return false
-}
-
-// validateUnicodeEscapes enforces the UnicodeMode early errors that regexp2 (lenient, Annex-B-ish) accepts:
-// every `\` must begin a valid CharacterEscape / CharacterClassEscape / backreference. An identity escape
-// is allowed only for a SyntaxCharacter or `/`; a decimal `\1`-`\9` must reference an existing group;
-// `\c`/`\x`/`\u`/`\p`/`\k` must be well-formed.
-//
-// unicodeSets selects the `v` grammar. Outside a class `u` and `v` are the same Pattern production, so the
-// whole scan above applies to both; INSIDE a class `v` replaces ClassRanges with ClassSetExpression, which
-// differs in four ways this scan has to know about:
-//
-//   - classes NEST (`[[a-z]--[aeiou]]`), so membership is a depth, not a flag — a `]` that closes an inner
-//     class must not make the outer body read as pattern text (that is what turns `[[a]]` into a lone `]`);
-//   - `\q{a|bc}` (ClassStringDisjunction) is a class atom, so `\q` is a valid escape there and only there,
-//     and its body is ClassString — ClassSetCharacters and `|`, so a bare `-`, `(` or `{` inside it is an
-//     early error even though `-` is legal in the surrounding class;
-//   - ClassSetCharacter admits `\` + ClassSetReservedPunctuator (`[\&]`, `[\~]`), which `u` rejects;
-//   - and it EXCLUDES the unescaped ClassSetSyntaxCharacters (`[(]`, `[|]`) and any doubled
-//     ClassSetReservedDoublePunctuator (`[a!!b]`), which `u` accepts as ordinary members.
-func validateUnicodeEscapes(source string, unicodeSets bool) error {
-	groups := reCountGroups(source)
-	classDepth := 0         // 0 or 1 under u; a v-mode class nests, so it can go deeper
-	inClassString := false  // inside a v-mode `\q{…}` ClassStringDisjunction
-	var grpAssertion []bool // group-type stack: true ⇒ a lookaround assertion (not quantifiable)
-	n := len(source)
-	for i := 0; i < n; i++ {
-		c := source[i]
-		if c == '[' && !inClassString && (classDepth == 0 || unicodeSets) {
-			classDepth++
-			if unicodeSets {
-				if i+1 < n && source[i+1] == '^' {
-					i++ // the class negation, not a ClassSetCharacter — `[^^]` has one lone `^`
-				}
-				// ClassIntersection is `ClassSetOperand && ClassSetOperand`; an operand is never empty,
-				// so a class that opens on `&&` (`[&&]`, `[&&a]`) has nothing to intersect.
-				if i+2 < n && source[i+1] == '&' && source[i+2] == '&' {
-					return fmt.Errorf("`&&` without a left operand")
-				}
-			}
-			continue
-		}
-		if c == ']' && classDepth > 0 && !inClassString {
-			classDepth--
-			continue
-		}
-		if unicodeSets && classDepth > 0 && c != '\\' {
-			if inClassString {
-				if c == '}' { // end of the disjunction; back to the enclosing class body
-					inClassString = false
-					continue
-				}
-				if c == '|' { // the ClassString separator, not a ClassSetCharacter
-					continue
-				}
-			}
-			// `-` is the class body's range/difference operator, but inside `\q{}` it is only ever a
-			// ClassSetSyntaxCharacter, so `[\q{a-b}]` is an early error where `[a-b]` is a range.
-			if reClassSetSyntaxChar(c) && (inClassString || c != '-') {
-				return fmt.Errorf("unescaped %q in a v-mode class", string(c))
-			}
-			if i+1 < n && source[i+1] == c && reClassSetReservedDoublePunct(c) {
-				return fmt.Errorf("reserved double punctuator %q", string(c)+string(c))
-			}
-			continue
-		}
-		if classDepth == 0 {
-			switch c {
-			case ']', '}': // unescaped, not closing a class or a quantifier — a u-mode early error
-				return fmt.Errorf("lone %q", string(c))
-			case '{': // must be a complete quantifier `{n}` / `{n,}` / `{n,m}`
-				end, ok := reQuantifierEnd(source, i)
-				if !ok {
-					return fmt.Errorf("incomplete quantifier")
-				}
-				i = end
-				continue
-			case '(':
-				grpAssertion = append(grpAssertion, reGroupIsAssertion(source, i))
-				continue
-			case ')':
-				if len(grpAssertion) > 0 {
-					assertion := grpAssertion[len(grpAssertion)-1]
-					grpAssertion = grpAssertion[:len(grpAssertion)-1]
-					if assertion && i+1 < n && reIsQuantifierStart(source[i+1]) {
-						return fmt.Errorf("quantified assertion")
-					}
-				}
-				continue
-			}
-		}
-		if c != '\\' {
-			continue
-		}
-		if i+1 >= n {
-			return fmt.Errorf("trailing backslash")
-		}
-		i++
-		switch x := source[i]; {
-		case x == 'f' || x == 'n' || x == 'r' || x == 't' || x == 'v' || x == 'b':
-			// ControlEscape / word-boundary (or backspace in a class) — a valid range bound
-		case x == 'd' || x == 'D' || x == 's' || x == 'S' || x == 'w' || x == 'W':
-			// CharacterClassEscape: valid, but not as the low bound of a class range ([\d-a])
-			if classDepth > 0 && reClassEscRangeLow(source, i, unicodeSets) {
-				return fmt.Errorf("character class escape as range bound")
-			}
-		case x == 'B':
-			if classDepth > 0 {
-				return fmt.Errorf("\\B in character class")
-			}
-		case x == '0':
-			if i+1 < n && source[i+1] >= '0' && source[i+1] <= '9' {
-				return fmt.Errorf("legacy octal escape \\0%c", source[i+1])
-			}
-		case x >= '1' && x <= '9':
-			if classDepth > 0 {
-				return fmt.Errorf("backreference \\%c in character class", x)
-			}
-			num := int(x - '0')
-			for i+1 < n && source[i+1] >= '0' && source[i+1] <= '9' {
-				i++
-				num = num*10 + int(source[i]-'0')
-			}
-			if num > groups {
-				return fmt.Errorf("backreference \\%d to nonexistent group", num)
-			}
-		case x == 'c':
-			if i+1 >= n || !reAsciiLetter(source[i+1]) {
-				return fmt.Errorf("invalid \\c escape")
-			}
-			i++
-		case x == 'x':
-			if i+2 >= n || !reHexDigit(source[i+1]) || !reHexDigit(source[i+2]) {
-				return fmt.Errorf("invalid \\x escape")
-			}
-			i += 2
-		case x == 'u':
-			adv, ok := validateUnicodeEscapeSeq(source, i+1)
-			if !ok {
-				return fmt.Errorf("invalid \\u escape")
-			}
-			i += adv
-		case x == 'p' || x == 'P':
-			if i+1 >= n || source[i+1] != '{' {
-				return fmt.Errorf("invalid \\%c escape", x)
-			}
-			j := i + 2
-			for j < n && source[j] != '}' {
-				j++
-			}
-			if j >= n {
-				return fmt.Errorf("unterminated \\%c{", x)
-			}
-			i = j
-			if classDepth > 0 && reClassEscRangeLow(source, i, unicodeSets) { // [\p{L}-a]
-				return fmt.Errorf("character class escape as range bound")
-			}
-		case x == 'k':
-			// A named backreference is an AtomEscape, and ClassAtom/ClassSetCharacter has no such
-			// production, so `[\k<a>]` is an early error in both modes (Annex B's ClassAtom relaxation
-			// is what makes it the two characters "k<a>" without u/v — and this scan is UnicodeMode-only).
-			if classDepth > 0 {
-				return fmt.Errorf("named backreference \\k in character class")
-			}
-			if i+1 >= n || source[i+1] != '<' {
-				return fmt.Errorf("invalid \\k escape")
-			}
-			j := i + 2
-			for j < n && source[j] != '>' {
-				j++
-			}
-			if j >= n {
-				return fmt.Errorf("unterminated \\k<")
-			}
-			i = j
-		case unicodeSets && classDepth > 0 && !inClassString && x == 'q':
-			// ClassStringDisjunction `\q{ ClassString (| ClassString)* }` — a class atom, so `\q` is an
-			// escape only here. The `{` is consumed; the body is left to the loop, which is already in
-			// ClassString mode and so validates the escapes inside it (`[\q{a\zb}]` is an early error).
-			if i+1 >= n || source[i+1] != '{' {
-				return fmt.Errorf("\\q not followed by {")
-			}
-			i++
-			inClassString = true
-		case IsSyntaxChar(rune(x)) || x == '/' || (classDepth > 0 && x == '-') ||
-			(unicodeSets && classDepth > 0 && reClassSetReservedPunct(x)):
-			// IdentityEscape (a SyntaxCharacter or '/'; '-' is also escapable inside a class). A v-mode
-			// class additionally escapes the ClassSetReservedPunctuators, which is why `[\&]` is legal
-			// under v while `/a\&b/v` — outside any class — is not.
-		default:
-			return fmt.Errorf("invalid identity escape \\%c", x)
-		}
-	}
-	return nil
-}
-
-// validateUnicodeEscapeSeq validates a RegExpUnicodeEscapeSequence body starting at source[j] (the char
-// after `\u`): either Hex4 or `{ Hex+ }`. Returns the number of bytes consumed after `u`, and ok.
-func validateUnicodeEscapeSeq(source string, j int) (int, bool) {
-	n := len(source)
-	if j < n && source[j] == '{' {
-		k := j + 1
-		for k < n && reHexDigit(source[k]) {
-			k++
-		}
-		if k == j+1 || k >= n || source[k] != '}' {
-			return 0, false
-		}
-		return k - j + 1, true
-	}
-	if j+3 < n && reHexDigit(source[j]) && reHexDigit(source[j+1]) && reHexDigit(source[j+2]) && reHexDigit(source[j+3]) {
-		return 4, true
-	}
-	return 0, false
 }
 
 // IsSyntaxChar reports whether cp is an ECMAScript SyntaxCharacter.
@@ -543,4 +1017,48 @@ func IsSyntaxChar(cp rune) bool {
 		return true
 	}
 	return false
+}
+
+// v8Kind is the V8 RegExpError kind nearest an error of the matcher's parser.
+func v8Kind(code syntax.ErrorCode) string {
+	switch code {
+	case syntax.ErrInvalidCharRange, syntax.ErrReversedCharRange:
+		return errOutOfOrderCharacterClass
+	case syntax.ErrInvalidRepeatSize:
+		return errRangeOutOfOrder
+	case syntax.ErrUnexpectedParen:
+		return errUnmatchedParen
+	case syntax.ErrMissingParen:
+		return errUnterminatedGroup
+	case syntax.ErrMissingBrace:
+		return errIncompleteQuantifier
+	case syntax.ErrInvalidRepeatOp, syntax.ErrMissingRepeatArgument:
+		return errNothingToRepeat
+	case syntax.ErrInvalidGroupName:
+		return errInvalidCaptureGroupName
+	case syntax.ErrUndefinedNameRef:
+		return errInvalidNamedCaptureReferenced
+	case syntax.ErrMalformedNameRef:
+		return errInvalidNamedReference
+	case syntax.ErrIllegalEndEscape:
+		return errEscapeAtEndOfPattern
+	case syntax.ErrMalformedSlashP, syntax.ErrIncompleteSlashP, syntax.ErrUnknownSlashP:
+		return errInvalidPropertyName
+	case syntax.ErrMissingControl, syntax.ErrUnrecognizedControl, syntax.ErrInvalidHex:
+		return errInvalidUnicodeEscape
+	case syntax.ErrCapNumNotZero, syntax.ErrUndefinedBackRef, syntax.ErrCaptureGroupOutOfRange,
+		syntax.ErrUnrecognizedEscape, syntax.ErrTooFewHex:
+		return errInvalidEscape
+	case syntax.ErrBadClassInCharRange:
+		return errInvalidCharacterClass
+	case syntax.ErrUnterminatedBracket:
+		return errUnterminatedCharacterClass
+	case syntax.ErrSubtractionMustBeLast:
+		return errInvalidClassSetOperation
+	case syntax.ErrUnrecognizedGrouping, syntax.ErrConditionalExpression, syntax.ErrTooManyAlternates,
+		syntax.ErrAlternationCantCapture, syntax.ErrAlternationCantHaveComment, syntax.ErrMalformedReference,
+		syntax.ErrUndefinedReference:
+		return errInvalidGroup
+	}
+	return string(code)
 }

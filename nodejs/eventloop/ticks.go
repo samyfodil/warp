@@ -201,8 +201,7 @@ func (loop *EventLoop) exitTick(i int, failed bool) error {
 		loop.vm.MoveFrame(t.after)
 		return loop.emitAfterScript(h, loop.vm.Number(rt.ctx.id))
 	}
-	_, err := loop.popAsyncContext(rt.ctx.id)
-	return err
+	return loop.emitAfterPop(h, rt.ctx.id, t.after)
 }
 
 // tickResource is the tick object of the running tick rt, made now and kept as its context's

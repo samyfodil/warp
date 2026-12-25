@@ -747,17 +747,43 @@ func (v Value) SetKeyValue(key, x Value) error {
 	return v.setKey(k, val)
 }
 
-// setKey is v[k] = x. A private symbol's element is set with no call into JS: it runs no code.
+// setKey is v[k] = x, as strict code assigns it: for a private symbol k too, which a proxy v refuses
+// as V8 does (SetPrivateSymbol is the embedder's write that does not).
 func (v Value) setKey(k, x value.Value) error {
 	if v.IsObject() {
 		if ok, err := v.r.vm.SetKeyCached(v.val(), k, x); ok {
 			return v.r.convertErr(err)
 		}
-		if ok, err := v.r.vm.PrivateSymbolPut(v.val(), k, x); ok {
-			return v.r.convertErr(err)
-		}
 	}
 	return v.r.opErr(func() error { return v.r.vm.ObjectSet(v.val(), k, x) })
+}
+
+// SetPrivateSymbol sets v's element for key, a private symbol NewPrivateSymbol made (V8's
+// Object::SetPrivate): it is added whatever v's extensibility, a proxy included, and runs no code.
+// It is an error when v is not an object or key not a private symbol.
+func (v Value) SetPrivateSymbol(key, x Value) error {
+	if v.r != nil && v.r.faultErr != nil {
+		return v.r.faultErr
+	}
+	if v.r == nil {
+		return ErrZeroValue
+	}
+	if !v.IsObject() {
+		return v.r.ThrowTypeError("SetPrivateSymbol on %s", v.TypeOf())
+	}
+	val, err := v.r.raw(x)
+	if err != nil {
+		return err
+	}
+	k, err := v.r.raw(key)
+	if err != nil {
+		return err
+	}
+	ok, err := v.r.vm.PrivateSymbolPut(v.val(), k, val)
+	if !ok {
+		return v.r.ThrowTypeError("SetPrivateSymbol: %s is no private symbol", key.String())
+	}
+	return v.r.convertErr(err)
 }
 
 // SetValue is Set for an x that is already a Value, boxing nothing.

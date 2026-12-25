@@ -5,6 +5,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	_ "github.com/samyfodil/warp/nodejs/child_process" // cluster requires it
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
 	_ "github.com/samyfodil/warp/nodejs/net"
 )
@@ -24,6 +25,12 @@ func TestSocketIO(t *testing.T) { nodetest.Check(t, "testdata/socket_io.js", nil
 //
 // Ablate: return from Stream.events before Arm when a callback failed (the reads after 'a' go).
 func TestReadThrow(t *testing.T) { nodetest.Check(t, "testdata/read_throw.js", nil) }
+
+// A socket whose read side ends with bytes unread stops keeping the loop alive, as libuv's handle
+// stops at the end.
+//
+// Ablate: drop the settle at the end in Stream.read (the unref'd timer runs).
+func TestReadEnd(t *testing.T) { nodetest.Check(t, "testdata/read_end.js", nil) }
 
 // net.Socket (Go, internal/net/socket): the prototype's keys, names, lengths and descriptors, the
 // constructor's own properties and option checks, and the state getters through connecting, open,
@@ -78,6 +85,10 @@ func TestTCPCollected(t *testing.T) { nodetest.Check(t, "testdata/tcpgc.js", nil
 // dgram over loopback: bind, send/receive with rinfo, a connected socket, send callbacks, options.
 func TestUDP(t *testing.T) { nodetest.Check(t, "testdata/udp.js", nil) }
 
+// dgram's surface as scripts see it: shapes, option reads, the errors and stacks of each method,
+// lookups, the send queue, listener frames and the deprecated accessors' warnings.
+func TestDgramPublic(t *testing.T) { nodetest.Check(t, "testdata/dgram_public.js", nil) }
+
 // net over a Unix-domain socket path.
 func TestPipe(t *testing.T) {
 	nodetest.Check(t, "testdata/pipe.js", func(vm *js.Runtime) error { return vm.Set("TMP", t.TempDir()) })
@@ -87,6 +98,42 @@ func TestPipe(t *testing.T) {
 // SERVFAIL, a timeout, a truncated answer retried over TCP, cancel, and numeric lookups.
 func TestDNS(t *testing.T) { nodetest.Check(t, "testdata/dns.js", nil) }
 
+// dns and dns/promises' shapes, validation errors and the frames they show, numeric and localhost
+// lookups, a resolver whose server never answers, setServers' formats and the 'dns' perf entries.
+func TestDNSFrames(t *testing.T) { nodetest.Check(t, "testdata/dns_frames.js", nil) }
+
+// internal/net, which node records with --expose-internals; here the test hands the module over.
+func TestInternalNet(t *testing.T) {
+	nodetest.Check(t, "testdata/inet_frames.js", func(vm *js.Runtime) error {
+		if err := vm.Set("TMP", t.TempDir()); err != nil {
+			return err
+		}
+		m, err := builtin.Require(vm, "internal/net")
+		if err != nil {
+			return err
+		}
+		return vm.Set("InternalNet", m)
+	})
+}
+
 // net.SocketAddress and net.BlockList over internalBinding('block_list'): parsing and printing
 // addresses, the rules across IPv4 and IPv6, clones sharing a list's rules, a refused connect.
 func TestBlockList(t *testing.T) { nodetest.Check(t, "testdata/blocklist.js", nil) }
+
+// SocketAddress and BlockList as classes: shapes, the order options are read in, other receivers,
+// inspect, a replaced URL.parse, and the errors with internal/socketaddress's and internal/blocklist's
+// frames.
+func TestBlockListFrames(t *testing.T) { nodetest.Check(t, "testdata/blocklist_frames.js", nil) }
+
+// tty without a terminal: isatty, the streams' shapes and fd checks, a descriptor that is no
+// terminal, the prototype methods on other receivers, and internal/tty's color depth: env reads in
+// order, FORCE_COLOR's warning, errors in node's frames.
+func TestTTYFrames(t *testing.T) { nodetest.Check(t, "testdata/tty_frames.js", nil) }
+
+// cluster, with the fixture as its own workers: the shapes, setupPrimary, the events in their order,
+// a round-robin handle's connections, messages, disconnect and destroy from either side, a UDP
+// socket's shared handle and the errors with their frames. The workers are this test binary run as
+// node (nodetest.Main).
+func TestCluster(t *testing.T) { nodetest.Check(t, "testdata/cluster.js", nil) }
+
+func TestMain(m *testing.M) { nodetest.Main(m) }

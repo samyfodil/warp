@@ -29,19 +29,20 @@ func init() {
 }
 
 // taskQueue is the part of internalBinding('task_queue') the ported modules use: enqueueMicrotask,
-// V8's EnqueueMicrotask, whose callback's exception is an uncaught exception.
+// V8's EnqueueMicrotask of the function, whose exception is an uncaught exception.
 func taskQueue(r *js.Runtime) (js.Value, error) {
 	o, err := r.NewObject()
 	if err != nil {
 		return js.Value{}, err
 	}
-	loop := Get(r)
-	if loop == nil {
+	if Get(r) == nil {
 		return js.Value{}, nerrors.Throw(r.NewError("Error", "task_queue: no event loop"))
 	}
-	qm, err := loop.QueueMicrotask()
-	if err != nil {
-		return js.Value{}, err
-	}
-	return o, o.Set("enqueueMicrotask", qm)
+	return o, goutil.SetMethod(r, o, "enqueueMicrotask", func(call js.FunctionCall) (js.Value, error) {
+		cb := call.Argument(0)
+		if err := nerrors.ValidateFunction(r, cb, "callback"); err != nil {
+			return js.Value{}, err
+		}
+		return js.Value{}, r.QueueJob(cb)
+	})
 }

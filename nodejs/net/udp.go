@@ -70,7 +70,7 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	ctor, err := r.NewConstructor("UDP", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewScopedAPIConstructor("UDP", func(call js.FunctionCall) (js.Value, error) {
 		st, err := streambase.New(r, call.This, eventloop.Provider("UDPWRAP"))
 		if err != nil {
 			return js.Value{}, err
@@ -92,6 +92,9 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	if err := goutil.DropConstructor(proto); err != nil {
+		return js.Value{}, err
+	}
 	if err := proto.SetPrototype(handleProto); err != nil {
 		return js.Value{}, err
 	}
@@ -111,16 +114,8 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if err := setNonblock(r, int(fd)); err != nil {
+			if err := u.openFd(r, int(fd)); err != nil {
 				return code(err)
-			}
-			u.Open(int(fd))
-			if sa, err := u.net.Getsockname(int(fd)); err == nil {
-				if _, ok := sa.(*hostos.SockaddrInet6); ok {
-					u.family = afInet6
-				} else {
-					u.family = afInet
-				}
 			}
 			return r.ToValue(0)
 		}),
@@ -229,9 +224,13 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 			}
 			fail := func(code string) (js.Value, error) {
 				ctx := call.Argument(2)
-				_, errno, msg := builtin.UVError(uvError(code))
-				for k, v := range map[string]any{"errno": errno, "code": code, "message": msg, "syscall": name} {
-					if err := ctx.Set(k, v); err != nil {
+				errno, _ := builtin.UVErrno(code)
+				msg := builtin.UVMessage(code)
+				for _, kv := range []struct {
+					k string
+					v any
+				}{{"errno", errno}, {"code", code}, {"message", msg}, {"syscall", name}} {
+					if err := ctx.Set(kv.k, kv.v); err != nil {
 						return js.Value{}, err
 					}
 				}
@@ -261,12 +260,7 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 			return r.ToValue(len(u.sends))
 		}),
 	}
-	for name, f := range fns {
-		if err := goutil.SetFunc(r, proto, name, f); err != nil {
-			return js.Value{}, err
-		}
-	}
-	fdGetter, err := r.NewFunction("get fd", func(call js.FunctionCall) (js.Value, error) {
+	fdGetter, err := r.NewScopedFunction("get fd", func(call js.FunctionCall) (js.Value, error) {
 		u, err := udpOf(r, call.This)
 		if err != nil {
 			return r.ToValue(-1)
@@ -279,10 +273,23 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 	if err := proto.DefineAccessorProperty("fd", fdGetter, js.Value{}, false, true); err != nil {
 		return js.Value{}, err
 	}
+	// udp_wrap.cc's order: the fd accessor, then these.
+	for _, name := range []string{"recvStart", "recvStop", "open", "bind", "connect", "send", "bind6", "connect6",
+		"send6", "disconnect", "getpeername", "getsockname", "addMembership", "dropMembership",
+		"addSourceSpecificMembership", "dropSourceSpecificMembership", "setMulticastInterface", "setMulticastTTL",
+		"setMulticastLoopback", "setBroadcast", "setTTL", "bufferSize", "getSendQueueSize", "getSendQueueCount"} {
+		if err := goutil.SetScopedFunc(r, proto, name, fns[name]); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if err := goutil.ConstructorLast(proto, ctor); err != nil {
+		return js.Value{}, err
+	}
+	r.SetData(udpCtorKey{}, ctor)
 	if err := o.Set("UDP", ctor); err != nil {
 		return js.Value{}, err
 	}
-	sendCtor, err := r.NewConstructor("SendWrap", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
+	sendCtor, err := r.NewScopedAPIConstructor("SendWrap", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -309,11 +316,6 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 		}
 	}
 	return o, o.Set("constants", consts)
-}
-
-func uvError(code string) error {
-	n, _ := builtin.UVErrno(code)
-	return syscall.Errno(-n)
 }
 
 // socket makes the handle's socket of family when it has none; bindAny binds it to the wildcard
@@ -446,7 +448,7 @@ func (u *udp) send(r *js.Runtime, call js.FunctionCall, family int) (js.Value, e
 	}); err != nil {
 		return js.Value{}, err
 	}
-	u.sends = append(u.sends, &udpSend{obj: req, wrap: w, data: data, to: to, size: len(data), callback: hasCallback})
+	u.sends = append(u.sends, &udpSend{obj: req.Keep(), wrap: w, data: data, to: to, size: len(data), callback: hasCallback})
 	u.Activate()
 	return r.ToValue(errCode(u.Arm()))
 }
@@ -489,16 +491,17 @@ func (u *udp) flush() error {
 // error to onmessage(error, handle).
 func (u *udp) recv() error {
 	r := u.R
-	buf := make([]byte, 64*1024)
+	bp := streambase.ReadBuf()
+	defer streambase.PutReadBuf(bp)
 	for count := 0; count < 32 && u.receiving && !u.Closing(); count++ {
-		n, from, err := u.net.Recvfrom(u.Fd(), buf, 0)
+		n, from, err := u.net.Recvfrom(u.Fd(), bp[:], 0)
 		if err != nil {
 			if hostos.WouldBlock(err) || errors.Is(err, syscall.EINTR) {
 				return nil
 			}
 			return u.onMessage(streambase.UVCode(err), js.Value{}, js.Value{})
 		}
-		b, err := buffer.WrapBytes(r, append([]byte(nil), buf[:n]...))
+		b, err := buffer.New(r, bp[:n])
 		if err != nil {
 			return err
 		}
@@ -664,4 +667,24 @@ func (u *udp) multicastInterface(r *js.Runtime, iface string) error {
 		a = ip.As4()
 	}
 	return u.net.Setsockopt(u.Fd(), ipprotoIP, ipMulticastIf, a[:], 0)
+}
+
+// udpCtorKey keys a Runtime's UDP constructor, for the handles an IPC pipe receives.
+type udpCtorKey struct{}
+
+// openFd is uv_udp_open: the descriptor, made non-blocking, is the handle's own, of the family its
+// address is.
+func (u *udp) openFd(r *js.Runtime, fd int) error {
+	if err := setNonblock(r, fd); err != nil {
+		return err
+	}
+	u.Open(fd)
+	if sa, err := u.net.Getsockname(fd); err == nil {
+		if _, ok := sa.(*hostos.SockaddrInet6); ok {
+			u.family = afInet6
+		} else {
+			u.family = afInet
+		}
+	}
+	return nil
 }

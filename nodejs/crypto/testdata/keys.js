@@ -17,7 +17,8 @@ const vectors = JSON.parse(read('vectors.json'));
 const details = (k) => JSON.stringify(k.asymmetricKeyDetails, (_, v) => (typeof v === 'bigint' ? `${v}n` : v));
 const msg = Buffer.from('the quick brown fox');
 
-const files = ['rsa.pem', 'rsa-pkcs1.pem', 'p256.pem', 'p256-sec1.pem', 'p384.pem', 'p521-sec1.pem', 'ed25519.pem', 'x25519.pem'];
+const files = ['rsa.pem', 'rsa-pkcs1.pem', 'rsa512.pem', 'p256.pem', 'p256-sec1.pem', 'p384.pem', 'p521-sec1.pem', 'ed25519.pem', 'x25519.pem',
+  'ed448.pem', 'x448.pem'];
 const priv = {};
 for (const f of files) {
   const k = crypto.createPrivateKey(read(f));
@@ -142,7 +143,7 @@ show('create public from secret', () => crypto.createPublicKey(secret));
 
 // Key pairs: the keys are random, their shapes are not.
 for (const [type, opts] of [['rsa', { modulusLength: 1024 }], ['ec', { namedCurve: 'P-256' }], ['ec', { namedCurve: 'secp384r1' }],
-  ['ed25519', undefined], ['x25519', {}]]) {
+  ['ed25519', undefined], ['x25519', {}], ['ed448', {}], ['x448', undefined]]) {
   const { publicKey, privateKey } = crypto.generateKeyPairSync(type, opts);
   print('generateKeyPairSync', type, publicKey.type, privateKey.type, privateKey.asymmetricKeyType, details(privateKey),
     crypto.createPublicKey(privateKey).equals(publicKey));

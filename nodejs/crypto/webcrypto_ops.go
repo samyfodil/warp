@@ -41,7 +41,7 @@ func (w *webCrypto) digest(call js.FunctionCall) (js.Value, error) {
 	if d == nil {
 		return js.Value{}, w.domException("Unrecognized algorithm name", "NotSupportedError", js.Value{})
 	}
-	return w.jobBytes(func() ([]byte, error) {
+	return w.digestJob(func() ([]byte, error) {
 		h := d.new()
 		h.Write(data)
 		return h.Sum(nil), nil
@@ -706,6 +706,10 @@ func (w *webCrypto) getRandomValues(call js.FunctionCall) (js.Value, error) {
 	b, ok := w.r.Bytes(data)
 	if !ok {
 		return js.Value{}, w.r.ThrowTypeError("Expected a TypedArray")
+	}
+	if len(b) > 0 {
+		w.b.syncJob()
+		w.b.q.clear() // randomFillSync's job runs on this thread, under ClearErrorOnReturn
 	}
 	fill := make([]byte, len(b))
 	if _, err := io.ReadFull(w.b.rnd, fill); err != nil {

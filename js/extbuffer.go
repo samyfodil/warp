@@ -1,5 +1,11 @@
 package js
 
+import (
+	"runtime"
+
+	jsruntime "github.com/samyfodil/warp/internal/js/runtime"
+)
+
 // NewExternalArrayBuffer is an ArrayBuffer over data, bytes the embedder keeps outside the arena
 // (V8's ArrayBuffer over an external BackingStore): JS reads and writes data itself. JS cannot
 // detach it; the embedder must keep data valid until DetachExternalArrayBuffer.
@@ -62,4 +68,35 @@ func (r *Runtime) SharedArrayBufferStore(v Value) (SharedStore, bool) {
 	}
 	h, ok := r.vm.SharedArrayBufferHandle(r.own(v))
 	return SharedStore{h}, ok
+}
+
+// SharedBackingStore holds the backing store of a SharedArrayBuffer (V8's shared_ptr<BackingStore>
+// from GetBackingStore): its bytes stay alive while the holder is reachable, and any runtime, on any
+// goroutine, makes a buffer over them with NewSharedArrayBufferFrom.
+type SharedBackingStore struct{ h uint32 }
+
+// SharedArrayBufferBackingStore holds the backing store of v, when v is a SharedArrayBuffer.
+func (r *Runtime) SharedArrayBufferBackingStore(v Value) (*SharedBackingStore, bool) {
+	if r.faultErr != nil {
+		return nil, false
+	}
+	h, ok := r.vm.SharedArrayBufferHandle(r.own(v))
+	if !ok || !jsruntime.HoldSharedStore(h) {
+		return nil, false
+	}
+	s := &SharedBackingStore{h}
+	runtime.AddCleanup(s, jsruntime.ReleaseSharedStore, h)
+	return s, true
+}
+
+// NewSharedArrayBufferFrom is a SharedArrayBuffer over the store s holds (V8's
+// SharedArrayBuffer::New over a backing store): it shares its bytes with every buffer over it, in
+// any runtime.
+func (r *Runtime) NewSharedArrayBufferFrom(s *SharedBackingStore) (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	v, err := r.alloc(func() (Value, error) { return r.wrapErr(r.vm.NewSharedArrayBufferFromHandle(s.h)) })
+	runtime.KeepAlive(s)
+	return v, err
 }

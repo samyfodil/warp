@@ -78,7 +78,6 @@ type realmFields struct {
 
 	promiseProto                                                               uint32
 	promiseCtor, promiseResolveFn, promiseRejectFn, promiseAggFn, promiseAnyFn value.Value
-	resolveThenableJobFn                                                       value.Value
 	throwTypeErrorFn                                                           value.Value
 	capabilityExecutorFn                                                       value.Value
 	asyncFromSyncProto                                                         uint32
@@ -810,7 +809,7 @@ func (vm *VM) markRealm(r *realmFields) {
 		r.dataViewCtor, r.localeCtor, r.numberFormatCtor, r.dateTimeFormatCtor, r.listFormatCtor,
 		r.pluralRulesCtor, r.collatorCtor, r.relativeTimeFormatCtor, r.displayNamesCtor,
 		r.durationFormatCtor, r.segmenterCtor, r.promiseCtor, r.promiseResolveFn, r.promiseRejectFn, r.promiseAggFn, r.finallyDrain,
-		r.promiseAnyFn, r.resolveThenableJobFn, r.throwTypeErrorFn, r.capabilityExecutorFn,
+		r.promiseAnyFn, r.throwTypeErrorFn, r.capabilityExecutorFn,
 		r.asyncFromSyncUnwrapFn, r.asyncFromSyncCloseRejectFn, r.asyncDisposeContinueFn,
 		r.abstractModuleSourceCtor,
 		r.arrayValuesFn, r.fromAsyncFulfillFn, r.fromAsyncRejectFn, r.asyncIterDisposeUnwrapFn,
@@ -956,7 +955,8 @@ func (vm *VM) IsCodeLike(v value.Value) bool { return vm.codeLike(v) }
 // validateDynamicSource is V8's Compiler::ValidateDynamicCompilationSource: the code to compile for
 // src and true, or false when there is none, which leaves an eval's argument unchanged. A string
 // compiles as it is while the current realm allows code generation; otherwise the code generation
-// hook decides, and with none, only a non-string escapes the EvalError.
+// hook decides, the source it gives or else src compiling when it allows, and with no hook, only a
+// non-string escapes the EvalError.
 func (vm *VM) validateDynamicSource(src value.Value, codeLike bool) (string, bool, error) {
 	allowed := !vm.codeGenDisallowed[vm.globalObj]
 	if allowed && src.IsString() {
@@ -967,13 +967,15 @@ func (vm *VM) validateDynamicSource(src value.Value, codeLike bool) (string, boo
 		if err != nil {
 			return "", false, err
 		}
-		if v.Allowed && v.Has {
+		switch {
+		case !v.Allowed:
+			return "", false, vm.codeGenError()
+		case v.Has:
 			return v.Source, true, nil
+		case src.IsString():
+			return vm.strContentBE(src.Ref()), true, nil
 		}
-		if v.Allowed {
-			return "", false, nil
-		}
-		return "", false, vm.codeGenError()
+		return "", false, nil
 	}
 	if src.IsString() {
 		return "", false, vm.codeGenError()

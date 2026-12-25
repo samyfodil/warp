@@ -73,6 +73,8 @@ type Binding struct {
 	Init   Expr
 	// InitPos is where Init begins, a parenthesis included.
 	InitPos Pos
+	// Pos and End are where Target begins and ends.
+	Pos, End Pos
 }
 
 // Pat is a binding pattern: a leaf name, an array pattern, or an object pattern.
@@ -83,8 +85,11 @@ type Pat interface {
 	WalkChildren(v Visitor)
 }
 
-// IdentPat binds a single name.
-type IdentPat struct{ Name string }
+// IdentPat binds a single name; Pos is the name's, 0 for one the parser wrote.
+type IdentPat struct {
+	Name string
+	Pos  Pos
+}
 
 // MemberPat is a member-expression leaf in an assignment destructuring pattern (`[a.b] = x`,
 // `({k: o.p} = y)`): the destructured value is assigned to the property rather than bound to a
@@ -95,8 +100,9 @@ type MemberPat struct{ Member *MemberExpr }
 // `for (o.#x of …)`): the destructured value is stored to the private field via PrivateFieldSet.
 // Like MemberPat, valid only in assignment patterns.
 type PrivateMemberPat struct {
-	Obj  Expr
-	Name string
+	Obj    Expr
+	Name   string
+	DotPos Pos // the `.`, where V8 reports a name no enclosing class declares
 }
 
 // SuperMemberPat is a super-property leaf in an assignment destructuring pattern (`[super.p] = x`,
@@ -107,6 +113,8 @@ type SuperMemberPat struct {
 	Key      string
 	KeyExpr  Expr
 	Computed bool
+	SuperPos Pos // the super keyword's
+	Pos      Pos // the property's: where the store reports
 }
 
 // PatEl is one element of an array pattern. Pat is nil for an elision hole; Default is the
@@ -130,6 +138,8 @@ type ArrayPat struct {
 	// non-iterable source points, as V8 puts it: the initializer of a declaration, the = of an
 	// assignment, the ] of a for-of declaration head, the ( of a parameter list; 0 means Pos.
 	Pos, End, Site Pos
+	// RestPos is where Rest is.
+	RestPos Pos
 }
 
 // ObjPatProp is one property of an object pattern: source key -> target sub-pattern, with
@@ -140,13 +150,9 @@ type ObjPatProp struct {
 	Computed bool
 	Value    Pat
 	Default  Expr
-	// KeyLegacyOctal marks a non-computed NUMERIC source key spelled as a LegacyOctalIntegerLiteral or
-	// a NonOctalDecimalIntegerLiteral (`var {08.5: q} = o`) — a strict-mode Syntax Error, see
-	// Property.KeyLegacyOctal.
-	KeyLegacyOctal bool
-	// KeyLegacyOctalEscape marks a non-computed STRING source key containing a LegacyOctalEscapeSequence
-	// or NonOctalDecimalEscapeSequence (`var {'\101': q} = o`) — see Property.KeyLegacyOctalEscape.
-	KeyLegacyOctalEscape bool
+	// KeyOctal is a non-computed source key's spelling strict mode code may not have (`var {08.5: q} = o`,
+	// `var {'\101': q} = o`): Key holds only the canonical string.
+	KeyOctal Octal
 	// Pos is where V8 puts the read of the source's property: the target, or the key expression when
 	// the key is computed.
 	Pos Pos
@@ -163,6 +169,8 @@ type ObjectPat struct {
 	// property's target, or its key when it has a default, the rest target when that comes first,
 	// and the brace when there is no property or the first key is computed.
 	Pos Pos
+	// RestPos is where Rest is.
+	RestPos Pos
 }
 
 func (*IdentPat) aPat()         {}
@@ -192,6 +200,8 @@ type AssignExpr struct {
 	CompoundRead *Ident
 	// Pos is the '=' of `x = y`, where V8 puts the store; 0 for a compound or synthesized one.
 	Pos Pos
+	// NamePos is where Name is.
+	NamePos Pos
 }
 
 // CompoundMemberAssign is a compound or logical assignment to a member target: `o.k += v`,
@@ -251,6 +261,10 @@ type DoWhileStmt struct {
 // SeqExpr is the comma operator: evaluate each in order, result is the last.
 type SeqExpr struct {
 	Exprs []Expr
+	// OperandPos holds V8's position for each of Exprs, which the comma makes a statement position
+	// for every operand after the first (SetExpressionAsStatementPosition); nil for a sequence the
+	// parser wrote.
+	OperandPos []Pos
 }
 
 // EmptyStmt is a lone semicolon.
@@ -270,6 +284,7 @@ type Param struct {
 	Pat     Pat  // non-nil for a destructured parameter; Name is "" then
 	Default Expr // nil if no default
 	Rest    bool // a destructured rest parameter `...[a,b]` / `...{x}` (Pat is set, no Default)
+	Pos     Pos  // where Name or Pat begins
 }
 
 // FuncDecl is a hoisted function declaration statement. Rest is the rest-parameter name
@@ -283,6 +298,10 @@ type FuncDecl struct {
 	IsAsync     bool
 	Source      string // the declaration's exact source text (Function.prototype.toString's [[SourceText]])
 	StartPos    Pos    // V8's start_position: the '(' of the parameters
+	Pos         Pos    // where the declaration begins: its function or async
+	NamePos     Pos
+	RestPos     Pos // where Rest is
+	StarPos     Pos // a generator's *
 }
 
 // ReturnStmt is `return Value` (Value is nil for a bare `return`).
@@ -305,6 +324,8 @@ type FuncLit struct {
 	IsMethod    bool   // object-literal method shorthand (`{ m() {} }`): forbids duplicate params
 	Source      string // the function's exact source text (Function.prototype.toString's [[SourceText]])
 	StartPos    Pos    // V8's start_position: the '(' of the parameters, an arrow's first token
+	NamePos     Pos
+	RestPos     Pos // where Rest is
 }
 
 // AwaitExpr is `await Arg` inside an async function.
@@ -348,6 +369,8 @@ type ForOfStmt struct {
 	SourcePos Pos
 	// EachPos is where the target begins: V8's position of each step's next() call.
 	EachPos Pos
+	// NamePos is where Name is.
+	NamePos Pos
 }
 
 // ForInStmt is `for (Kind Name in Source) Body` (iterates enumerable keys).
@@ -360,6 +383,8 @@ type ForInStmt struct {
 	Pos    Pos
 	// InitAnnexB marks `for (var x = init in o)` (Annex B, sloppy code only): Source is (x = init, o).
 	InitAnnexB bool
+	// NamePos is where Name is; InitEnd is where an Annex B initializer ends.
+	NamePos, InitEnd Pos
 }
 
 // CallExpr is Callee(Args...). Optional marks an optional call `Callee?.(Args)`: if Callee is
@@ -403,6 +428,10 @@ type UpdateExpr struct {
 	Name       string             // identifier target ("" when Target/PrivTarget is set)
 	Target     *MemberExpr        // member target (`obj.x++`, `a[i]--`); nil otherwise
 	PrivTarget *PrivateMemberExpr // private member target (`this.#y++`); nil otherwise
+	NamePos    Pos                // where Name is
+	// Pos is V8's CountOperation position, where the store reports: a postfix operator's, and the
+	// last token of a prefix one's operand.
+	Pos Pos
 }
 
 // ForStmt is `for (Init; Test; Update) Body`. Init is a VarDecl or ExprStmt (or nil);
@@ -419,12 +448,16 @@ type ForStmt struct {
 type BreakStmt struct {
 	Label string
 	Pos   Pos
+	// LabelPos is where Label is.
+	LabelPos Pos
 }
 
 // ContinueStmt is `continue` or `continue label`. Label is "" when unlabeled.
 type ContinueStmt struct {
 	Label string
 	Pos   Pos
+	// LabelPos is where Label is.
+	LabelPos Pos
 }
 
 // LabeledStmt is `Label: Body`. A labeled loop can be targeted by `continue Label`; any
@@ -432,6 +465,8 @@ type ContinueStmt struct {
 type LabeledStmt struct {
 	Label string
 	Body  Stmt
+	// LabelPos is where Label is.
+	LabelPos Pos
 }
 
 // ThrowStmt is `throw Value`.
@@ -445,6 +480,7 @@ type ThrowStmt struct {
 type WithStmt struct {
 	Obj  Expr
 	Body Stmt
+	Pos  Pos // the with keyword's
 }
 
 // SwitchCase is one case (or the default, when Test is nil) of a switch.
@@ -463,13 +499,14 @@ type SwitchStmt struct {
 // TryStmt is try/catch/finally. HasCatch distinguishes `catch {}` from no catch clause;
 // CatchParam is "" for a binding-less `catch {}`. Finally is nil when absent.
 type TryStmt struct {
-	Body       []Stmt
-	HasCatch   bool
-	CatchParam string // simple identifier binding ("" for `catch {}` or when CatchPat is set)
-	CatchPat   Pat    // destructured catch binding (`catch ([a,b])` / `catch ({a})`), or nil
-	CatchBody  []Stmt
-	HasFinally bool // a `finally` clause is present (distinguishes an empty `finally {}` from no finally)
-	Finally    []Stmt
+	Body          []Stmt
+	HasCatch      bool
+	CatchParam    string // simple identifier binding ("" for `catch {}` or when CatchPat is set)
+	CatchPat      Pat    // destructured catch binding (`catch ([a,b])` / `catch ({a})`), or nil
+	CatchParamPos Pos    // where CatchParam is
+	CatchBody     []Stmt
+	HasFinally    bool // a `finally` clause is present (distinguishes an empty `finally {}` from no finally)
+	Finally       []Stmt
 }
 
 // ThisExpr is the `this` keyword.
@@ -488,14 +525,9 @@ type Property struct {
 	// ValuePos is the value's position, V8's for it (a method's is the property's start); 0 for one
 	// the parser wrote.
 	ValuePos Pos
-	// KeyLegacyOctal marks a non-computed numeric key written as a LegacyOctalIntegerLiteral
-	// (`{017: 1}`) or NonOctalDecimalIntegerLiteral (`{08: 1}`): a strict-mode Syntax Error
-	// (12.9.3.1). Key holds only the canonical string, so the spelling is recorded here.
-	KeyLegacyOctal bool
-	// KeyLegacyOctalEscape is the same for a non-computed string key containing a
-	// LegacyOctalEscapeSequence or NonOctalDecimalEscapeSequence (`{'\101': 1}`), a strict-mode
-	// Syntax Error (12.9.4.1); Key holds the decoded text.
-	KeyLegacyOctalEscape bool
+	// KeyOctal is a non-computed key's spelling strict mode code may not have (`{017: 1}`, `{08: 1}`,
+	// `{'\101': 1}`, 12.9.3.1, 12.9.4.1): Key holds only the canonical string.
+	KeyOctal Octal
 }
 
 // ObjectLit is an object literal: { k: v, ... }.
@@ -558,6 +590,8 @@ type ClassMethod struct {
 	Source      string // exact source slice from the key (incl. `get`/`set`/`#`) to body end (Function.prototype.toString [[SourceText]])
 	Elem        int    // the element's index in the class body, the order computed keys are evaluated in
 	StartPos    Pos    // V8's start_position: the '(' of the parameters
+	Last        Pos    // where the method's last token begins, V8's place for a private name declared again
+	RestPos     Pos    // where Rest is
 	// Decorators are the method's `@expr` list in source order, applied last-listed first at
 	// class-definition time; a non-undefined return replaces the method. Only a public,
 	// non-computed, non-accessor method is supported; the compiler bails on other combinations.
@@ -567,15 +601,17 @@ type ClassMethod struct {
 // ClassExpr is a class expression. It lowers to a constructor function whose .prototype
 // carries the instance methods and whose own properties carry the static methods.
 type ClassExpr struct {
-	Name string // "" if anonymous
+	Name    string // "" if anonymous
+	NamePos Pos    // where Name is
 	// Source is the class's exact source text, which ClassDefinitionEvaluation stores as the
 	// constructor's [[SourceText]], including for an implicit default constructor.
-	Source     string
-	Super      Expr // the `extends` expression, or nil
-	HasCtor    bool
-	CtorParams []Param
-	CtorRest   string
-	CtorBody   []Stmt
+	Source      string
+	Super       Expr // the `extends` expression, or nil
+	HasCtor     bool
+	CtorParams  []Param
+	CtorRest    string
+	CtorRestPos Pos // where CtorRest is
+	CtorBody    []Stmt
 	// CtorPos is the '(' of an explicit constructor's parameters and CtorEnd the '}' closing its
 	// body, V8's positions for the constructor and for its explicit returns; 0 without one.
 	CtorPos, CtorEnd Pos
@@ -603,7 +639,8 @@ type SuperMemberExpr struct {
 	KeyExpr  Expr
 	Computed bool
 	// Pos is V8's position of the property: the name's, or the '[' of a computed one.
-	Pos Pos
+	Pos      Pos
+	SuperPos Pos // the super keyword's
 }
 
 // SuperMemberAssign is `super.Key = Value` / `super[KeyExpr] = Value`: the [[Set]] uses the home
@@ -613,7 +650,9 @@ type SuperMemberAssign struct {
 	Key      string
 	KeyExpr  Expr
 	Computed bool
+	SuperPos Pos // the super keyword's
 	Value    Expr
+	Pos      Pos // the '=''s: where the store reports
 }
 
 // SuperMemberCompound is `super.Key op= Value` / `super[KeyExpr] op= Value`, including the logical
@@ -625,9 +664,11 @@ type SuperMemberCompound struct {
 	Key      string
 	KeyExpr  Expr
 	Computed bool
+	SuperPos Pos    // the super keyword's
 	Op       string // the underlying binary operator ("+", "&&", …)
 	Logical  bool   // ||= / &&= / ??=: short-circuits, and then stores nothing
 	Value    Expr
+	Pos      Pos // the operator's: where the store reports
 }
 
 // SuperMemberUpdate is `super.Key++` / `--super[KeyExpr]` — the same one-Reference rule as
@@ -636,8 +677,10 @@ type SuperMemberUpdate struct {
 	Key      string
 	KeyExpr  Expr
 	Computed bool
+	SuperPos Pos    // the super keyword's
 	Op       string // "++" or "--"
 	Prefix   bool
+	Pos      Pos // as UpdateExpr's
 }
 
 // ClassField is a class field declaration (`x = 1`, `static y`, `[k] = v`, `#p = 1`). Init is nil
@@ -652,6 +695,8 @@ type ClassField struct {
 	Init     Expr
 	Block    []Stmt // non-nil for a `static { ... }` block (Static is true, Name/Init empty)
 	Elem     int    // the element's index in the class body, the order computed keys are evaluated in
+	Pos      Pos    // where the element starts, at its decorators or `static`: V8 starts a member initializer at its first element's
+	Last     Pos    // where the field's last token begins, its semicolon's if it has one: V8's place for a private name declared again
 	// Decorators are the field's `@expr` list in source order, called last-listed first with
 	// (undefined, context); a returned function becomes a per-field initializer composer that
 	// each construction threads the raw initial value through. Only public fields are supported;
@@ -693,6 +738,7 @@ func (n *PrivateMemberExpr) ReadPos() Pos {
 type PrivateInExpr struct {
 	Name string
 	Obj  Expr
+	Pos  Pos // the private name's
 }
 
 // PrivateMemberAssign is `Obj.#Name = Value`, or a compound/logical form (`Obj.#Name += v`,
@@ -705,6 +751,8 @@ type PrivateMemberAssign struct {
 	Op      string
 	Logical bool
 	Pos     Pos // where a failed access points: a plain assignment's `=`, a compound one's `.`
+	DotPos  Pos // the `.`, where V8 reports a name no enclosing class declares
+	NamePos Pos // the private name: where a compound one's store reports
 }
 
 // PrivateFieldInit is a COMPILER-SYNTHESIZED node (never produced by the parser): it installs a
@@ -730,6 +778,8 @@ type PrivateMethodInstall struct {
 type ClassDecl struct {
 	Name  string
 	Class *ClassExpr
+	// Pos and End are where the declaration begins and ends.
+	Pos, End Pos
 }
 
 // NewExpr is `new Callee(Args...)`.
@@ -749,9 +799,10 @@ type CondExpr struct {
 // NumberLit is a numeric literal. JS numbers are IEEE-754 doubles.
 type NumberLit struct {
 	Value float64
-	// LegacyOctal is true for a LegacyOctalIntegerLiteral (`017`) or NonOctalDecimalIntegerLiteral
-	// (`08`) — a leading-zero integer literal, which is a SyntaxError in strict mode.
-	LegacyOctal bool
+	// Octal is a leading-zero integer literal's spelling (`017`, `08`), which strict mode code may
+	// not have.
+	Octal Octal
+	Pos   Pos
 }
 
 // StringLit holds a string literal as UTF-16 code units, preserving lone surrogates the
@@ -762,6 +813,9 @@ type StringLit struct {
 	// (synthesized literals). Used to recognize a Use Strict Directive, which must be the exact text
 	// `use strict` with NO escape sequences or line continuations.
 	Raw string
+	Pos Pos // the opening quote's
+	// Octal is the literal's last escape strict mode code may not have (`'\01'`, `'\8'`), which V8 reports.
+	Octal Octal
 }
 
 // BoolLit is a true/false literal.
@@ -813,11 +867,14 @@ const (
 //	import source s from "mod";      // PhaseSource, Default = "s"
 //	import defer * as ns from "mod"; // PhaseDefer, Namespace = "ns"
 type ImportDecl struct {
-	Source     string
-	Default    string       // local name for the default import ("" if none)
-	DefaultPos Pos          // where Default is
-	Namespace  string       // local name for `* as ns` ("" if none)
-	Named      []ImportSpec // named imports
+	Source       string
+	Default      string       // local name for the default import ("" if none)
+	DefaultPos   Pos          // where Default is
+	DefaultEnd   Pos          // where it ends
+	Pos          Pos          // the import keyword's
+	NamespacePos Pos          // where Namespace is
+	Namespace    string       // local name for `* as ns` ("" if none)
+	Named        []ImportSpec // named imports
 	// Phase is the declaration's ModuleRequest [[Phase]]: PhaseSource binds the module's
 	// ModuleSource object (local name in Default), PhaseDefer binds a deferred namespace.
 	Phase ImportPhase
@@ -833,6 +890,8 @@ type ImportSpec struct {
 	Imported string
 	Local    string
 	Pos      Pos // the imported name, where a link error about it points
+	End      Pos // where the imported name ends
+	LocalPos Pos // where Local is
 }
 
 // ImportAttribute is one `key: "value"` entry of an ImportDecl's WithClause.
@@ -858,6 +917,10 @@ type ExportDecl struct {
 	Star      bool         // `export * [as ns] from ...`
 	StarAs    string       // `export * as ns` ("" for a plain star)
 	Source    string       // re-export / star source specifier ("" for a local export)
+	// Pos and End are the extent of what follows `export` that V8 reports a conflict at: the declaration
+	// (its semicolon included), the default keyword through its expression or declaration, or the name
+	// a star export exports.
+	Pos, End Pos
 }
 
 // ExportSpec is one named export: the Local name (in the source module for a re-export)
@@ -866,6 +929,7 @@ type ExportSpec struct {
 	Local    string
 	Exported string
 	Pos      Pos // the local name (the source module's export, for a re-export)
+	End      Pos // where the exported name ends
 }
 
 // ImportCall is a dynamic `import(Arg)` expression: it evaluates to a promise for the module
@@ -885,7 +949,7 @@ type ImportMeta struct{}
 
 // NewTargetExpr is the `new.target` meta-property: the constructor invoked by `new` in the
 // current function, or undefined for an ordinary call.
-type NewTargetExpr struct{}
+type NewTargetExpr struct{ Pos Pos } // Pos is the target name's
 
 // NullLit is the null literal.
 type NullLit struct{}
@@ -1043,3 +1107,21 @@ func (*RegExpLit) aExpr()            {}
 func (*AwaitExpr) aExpr()            {}
 func (*CondExpr) aExpr()             {}
 func (*InvalidExpr) aExpr()          {}
+
+// Octal is a literal's spelling strict mode code may not have, and the extent V8 reports it at; the
+// zero Octal is none.
+type Octal struct {
+	Kind     OctalKind
+	Pos, End Pos
+}
+
+// OctalKind is which spelling an Octal is.
+type OctalKind uint8
+
+const (
+	NoOctal            OctalKind = iota
+	OctalLiteral                 // a LegacyOctalIntegerLiteral, `017`
+	LeadingZeroDecimal           // a NonOctalDecimalIntegerLiteral, `08`, `09.5`
+	OctalEscape                  // a LegacyOctalEscapeSequence, `\01`, `\7`
+	Escape8Or9                   // a NonOctalDecimalEscapeSequence, `\8`
+)

@@ -1,0 +1,340 @@
+exports type,converters,convertToInt,createEnumConverter,createInterfaceConverter,createSequenceConverter,createDictionaryConverter,evenRound,makeException
+fn type "type" 1 true length,name,prototype
+fn convertToInt "convertToInt" 3 true length,name,prototype
+fn createEnumConverter "createEnumConverter" 2 true length,name,prototype
+fn createInterfaceConverter "createInterfaceConverter" 2 true length,name,prototype
+fn createSequenceConverter "createSequenceConverter" 1 true length,name,prototype
+fn createDictionaryConverter "createDictionaryConverter" 1 true length,name,prototype
+fn evenRound "evenRound" 1 true length,name,prototype
+fn makeException "makeException" 1 true length,name,prototype
+converters null any,object,DOMString,sequence<object>
+conv any "" 1 false length,name
+conv object "" 1 false length,name
+conv DOMString "DOMString" 1 true length,name,prototype
+conv sequence<object> "" 1 true length,name,prototype
+made enum "" 1 true length,name,prototype
+made dict "" 1 true length,name,prototype
+made seq "" 1 true length,name,prototype
+made iface "" 1 false length,name
+distinct true true
+type undefined Symbol(undefined)
+type null Symbol(null)
+type true Symbol(boolean)
+type 0 Symbol(number)
+type NaN Symbol(number)
+type "x" Symbol(string)
+type Symbol(s) Symbol(symbol)
+type 1n Symbol(bigint)
+type {} Symbol(object)
+type [] Symbol(object)
+type [function f] Symbol(object)
+type [function ] Symbol(object)
+type {} Symbol(object)
+type {} Symbol(object)
+type none Symbol(undefined) true symbol false true
+evenRound 0 ok 0
+evenRound -0 ok 0
+evenRound 0.5 ok 0
+evenRound 1.5 ok 2
+evenRound 2.5 ok 2
+evenRound 3.5 ok 4
+evenRound -0.5 ok 0
+evenRound -1.5 ok -2
+evenRound -2.5 ok -2
+evenRound -3.5 ok -4
+evenRound 0.4 ok 0
+evenRound 0.6 ok 0
+evenRound -0.4 ok 0
+evenRound -0.6 ok 0
+evenRound 1.49999 ok 1
+evenRound 7.25 ok 7
+evenRound -7.75 ok -8
+evenRound 4503599627370496 ok 4503599627370496
+evenRound 9007199254740992 ok 9007199254740992
+evenRound -9007199254740992 ok -9007199254740992
+evenRound 1e+21 ok 1e+21
+evenRound NaN ok NaN
+evenRound Infinity ok Infinity
+evenRound -Infinity ok -Infinity
+evenRound "2.5" ok 2
+evenRound "" ok 0
+evenRound null ok 0
+evenRound undefined ok NaN
+evenRound true ok 1
+evenRound [] ok 0
+evenRound [3.5] ok 4
+evenRound "x" ok NaN
+evenRound valueOf ok 2 | v.valueOf v.valueOf
+evenRound bigint threw TypeError undefined "Cannot convert a BigInt value to a number" | trunc (<anonymous>) | evenRound (node:internal/webidl:73:13) | <file>:131:35
+evenRound symbol threw TypeError undefined "Cannot convert a Symbol value to a number" | trunc (<anonymous>) | evenRound (node:internal/webidl:73:13) | <file>:132:35
+evenRound valueOf then bigint threw TypeError undefined "Cannot mix BigInt and other types, use explicit conversions" | valueOf valueOf | evenRound (node:internal/webidl:74:30) | <file>:135:10
+evenRound valueOf throws second threw Error undefined "second" | evenRound (node:internal/webidl:74:30) | <file>:144:10
+int 8 undefined 0 0 1 -1 0 0 1 2 -2 127 128 255 255 0 1 -128 -129 255 0 0 255 0 0 1 0 2 0 0 0 0 0 0 42 16 12 0 0 0 0 1 0 0 7 0
+int 8 {} 0 0 1 -1 0 0 1 2 -2 127 128 255 255 0 1 -128 -129 255 0 0 255 0 0 1 0 2 0 0 0 0 0 0 42 16 12 0 0 0 0 1 0 0 7 0
+int 8 {"signed":true} 0 0 1 -1 0 0 1 2 -2 127 -128 -1 -1 0 1 -128 -129 -1 0 0 -1 0 0 1 0 2 0 0 0 0 0 0 42 16 12 0 0 0 0 1 0 0 7 0
+int 8 {"enforceRange":true} 0 0 1 !ERR_INVALID_ARG_VALUE 0 -0 1 2 !ERR_INVALID_ARG_VALUE 127 128 255 255 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 42 16 12 !ERR_INVALID_ARG_VALUE 0 0 !ERR_INVALID_ARG_VALUE 1 0 0 7 !ERR_INVALID_ARG_VALUE
+int 8 {"signed":true,"enforceRange":true} 0 0 1 -1 0 -0 1 2 -2 127 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE -128 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 42 16 12 !ERR_INVALID_ARG_VALUE 0 0 !ERR_INVALID_ARG_VALUE 1 0 0 7 !ERR_INVALID_ARG_VALUE
+int 8 {"clamp":true} 0 0 1 0 0 0 2 2 0 127 128 255 255 255 255 0 0 255 255 255 255 0 255 255 255 255 0 255 0 0 255 0 42 16 12 0 0 0 0 1 0 0 7 0
+int 8 {"signed":true,"clamp":true} 0 0 1 -1 0 0 2 2 -2 127 127 127 127 127 127 -128 -128 127 127 127 127 -128 127 127 127 127 -128 127 -128 0 127 -128 42 16 12 0 0 0 0 1 0 0 7 0
+int 8 {"enforceRange":true,"clamp":true} 0 0 1 !ERR_INVALID_ARG_VALUE 0 -0 1 2 !ERR_INVALID_ARG_VALUE 127 128 255 255 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 42 16 12 !ERR_INVALID_ARG_VALUE 0 0 !ERR_INVALID_ARG_VALUE 1 0 0 7 !ERR_INVALID_ARG_VALUE
+int 8 {"signed":1,"clamp":"y"} 0 0 1 -1 0 0 2 2 -2 127 127 127 127 127 127 -128 -128 127 127 127 127 -128 127 127 127 127 -128 127 -128 0 127 -128 42 16 12 0 0 0 0 1 0 0 7 0
+int 16 undefined 0 0 1 -1 0 0 1 2 -2 127 128 255 255 256 257 -128 -129 65535 0 0 65535 0 0 1 0 2 0 0 0 0 0 0 42 16 12 0 0 0 0 1 0 0 7 0
+int 16 {} 0 0 1 -1 0 0 1 2 -2 127 128 255 255 256 257 -128 -129 65535 0 0 65535 0 0 1 0 2 0 0 0 0 0 0 42 16 12 0 0 0 0 1 0 0 7 0
+int 16 {"signed":true} 0 0 1 -1 0 0 1 2 -2 127 128 255 255 256 257 -128 -129 -1 0 0 -1 0 0 1 0 2 0 0 0 0 0 0 42 16 12 0 0 0 0 1 0 0 7 0
+int 16 {"enforceRange":true} 0 0 1 !ERR_INVALID_ARG_VALUE 0 -0 1 2 !ERR_INVALID_ARG_VALUE 127 128 255 255 256 257 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 65535 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 42 16 12 !ERR_INVALID_ARG_VALUE 0 0 !ERR_INVALID_ARG_VALUE 1 0 0 7 !ERR_INVALID_ARG_VALUE
+int 16 {"signed":true,"enforceRange":true} 0 0 1 -1 0 -0 1 2 -2 127 128 255 255 256 257 -128 -129 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 42 16 12 !ERR_INVALID_ARG_VALUE 0 0 !ERR_INVALID_ARG_VALUE 1 0 0 7 !ERR_INVALID_ARG_VALUE
+int 16 {"clamp":true} 0 0 1 0 0 0 2 2 0 127 128 255 256 256 257 0 0 65535 65535 65535 65535 0 65535 65535 65535 65535 0 65535 0 0 65535 0 42 16 12 0 0 0 0 1 0 0 7 0
+int 16 {"signed":true,"clamp":true} 0 0 1 -1 0 0 2 2 -2 127 128 255 256 256 257 -128 -129 32767 32767 32767 32767 -32768 32767 32767 32767 32767 -32768 32767 -32768 0 32767 -32768 42 16 12 0 0 0 0 1 0 0 7 0
+int 16 {"enforceRange":true,"clamp":true} 0 0 1 !ERR_INVALID_ARG_VALUE 0 -0 1 2 !ERR_INVALID_ARG_VALUE 127 128 255 255 256 257 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 65535 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 42 16 12 !ERR_INVALID_ARG_VALUE 0 0 !ERR_INVALID_ARG_VALUE 1 0 0 7 !ERR_INVALID_ARG_VALUE
+int 16 {"signed":1,"clamp":"y"} 0 0 1 -1 0 0 2 2 -2 127 128 255 256 256 257 -128 -129 32767 32767 32767 32767 -32768 32767 32767 32767 32767 -32768 32767 -32768 0 32767 -32768 42 16 12 0 0 0 0 1 0 0 7 0
+int 32 undefined 0 0 1 -1 0 0 1 2 -2 127 128 255 255 256 257 -128 -129 65535 65536 2147483648 2147483647 -2147483648 0 1 0 2 0 0 0 0 0 0 42 16 12 0 0 0 0 1 0 0 7 0
+int 32 {} 0 0 1 -1 0 0 1 2 -2 127 128 255 255 256 257 -128 -129 65535 65536 2147483648 2147483647 -2147483648 0 1 0 2 0 0 0 0 0 0 42 16 12 0 0 0 0 1 0 0 7 0
+int 32 {"signed":true} 0 0 1 -1 0 0 1 2 -2 127 128 255 255 256 257 -128 -129 65535 65536 -2147483648 2147483647 -2147483648 0 1 0 2 0 0 0 0 0 0 42 16 12 0 0 0 0 1 0 0 7 0
+int 32 {"enforceRange":true} 0 0 1 !ERR_INVALID_ARG_VALUE 0 -0 1 2 !ERR_INVALID_ARG_VALUE 127 128 255 255 256 257 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 65535 65536 2147483648 2147483647 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 42 16 12 !ERR_INVALID_ARG_VALUE 0 0 !ERR_INVALID_ARG_VALUE 1 0 0 7 !ERR_INVALID_ARG_VALUE
+int 32 {"signed":true,"enforceRange":true} 0 0 1 -1 0 -0 1 2 -2 127 128 255 255 256 257 -128 -129 65535 65536 !ERR_INVALID_ARG_VALUE 2147483647 -2147483648 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 42 16 12 !ERR_INVALID_ARG_VALUE 0 0 !ERR_INVALID_ARG_VALUE 1 0 0 7 !ERR_INVALID_ARG_VALUE
+int 32 {"clamp":true} 0 0 1 0 0 0 2 2 0 127 128 255 256 256 257 0 0 65535 65536 2147483648 2147483647 0 4294967295 4294967295 4294967295 4294967295 0 4294967295 0 0 4294967295 0 42 16 12 0 0 0 0 1 0 0 7 0
+int 32 {"signed":true,"clamp":true} 0 0 1 -1 0 0 2 2 -2 127 128 255 256 256 257 -128 -129 65535 65536 2147483647 2147483647 -2147483648 2147483647 2147483647 2147483647 2147483647 -2147483648 2147483647 -2147483648 0 2147483647 -2147483648 42 16 12 0 0 0 0 1 0 0 7 0
+int 32 {"enforceRange":true,"clamp":true} 0 0 1 !ERR_INVALID_ARG_VALUE 0 -0 1 2 !ERR_INVALID_ARG_VALUE 127 128 255 255 256 257 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 65535 65536 2147483648 2147483647 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 42 16 12 !ERR_INVALID_ARG_VALUE 0 0 !ERR_INVALID_ARG_VALUE 1 0 0 7 !ERR_INVALID_ARG_VALUE
+int 32 {"signed":1,"clamp":"y"} 0 0 1 -1 0 0 2 2 -2 127 128 255 256 256 257 -128 -129 65535 65536 2147483647 2147483647 -2147483648 2147483647 2147483647 2147483647 2147483647 -2147483648 2147483647 -2147483648 0 2147483647 -2147483648 42 16 12 0 0 0 0 1 0 0 7 0
+int 64 undefined 0 0 1 -1 0 0 1 2 -2 127 128 255 255 256 257 -128 -129 65535 65536 2147483648 2147483647 -2147483648 4294967296 4294967297 9007199254740992 9007199254740994 -9007199254740992 0 0 0 0 0 42 16 12 0 0 0 0 1 0 0 7 0
+int 64 {} 0 0 1 -1 0 0 1 2 -2 127 128 255 255 256 257 -128 -129 65535 65536 2147483648 2147483647 -2147483648 4294967296 4294967297 9007199254740992 9007199254740994 -9007199254740992 0 0 0 0 0 42 16 12 0 0 0 0 1 0 0 7 0
+int 64 {"signed":true} 0 0 1 -1 0 0 1 2 -2 127 128 255 255 256 257 -128 -129 65535 65536 2147483648 2147483647 -2147483648 4294967296 4294967297 9007199254740992 9007199254740994 -9007199254740992 0 0 0 0 0 42 16 12 0 0 0 0 1 0 0 7 0
+int 64 {"enforceRange":true} 0 0 1 !ERR_INVALID_ARG_VALUE 0 -0 1 2 !ERR_INVALID_ARG_VALUE 127 128 255 255 256 257 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 65535 65536 2147483648 2147483647 !ERR_INVALID_ARG_VALUE 4294967296 4294967297 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 42 16 12 !ERR_INVALID_ARG_VALUE 0 0 !ERR_INVALID_ARG_VALUE 1 0 0 7 !ERR_INVALID_ARG_VALUE
+int 64 {"signed":true,"enforceRange":true} 0 0 1 -1 0 -0 1 2 -2 127 128 255 255 256 257 -128 -129 65535 65536 2147483648 2147483647 -2147483648 4294967296 4294967297 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 42 16 12 !ERR_INVALID_ARG_VALUE 0 0 !ERR_INVALID_ARG_VALUE 1 0 0 7 !ERR_INVALID_ARG_VALUE
+int 64 {"clamp":true} 0 0 1 0 0 0 2 2 0 127 128 255 256 256 257 0 0 65535 65536 2147483648 2147483647 0 4294967296 4294967297 9007199254740991 9007199254740991 0 9007199254740991 0 0 9007199254740991 0 42 16 12 0 0 0 0 1 0 0 7 0
+int 64 {"signed":true,"clamp":true} 0 0 1 -1 0 0 2 2 -2 127 128 255 256 256 257 -128 -129 65535 65536 2147483648 2147483647 -2147483648 4294967296 4294967297 9007199254740991 9007199254740991 -9007199254740991 9007199254740991 -9007199254740991 0 9007199254740991 -9007199254740991 42 16 12 0 0 0 0 1 0 0 7 0
+int 64 {"enforceRange":true,"clamp":true} 0 0 1 !ERR_INVALID_ARG_VALUE 0 -0 1 2 !ERR_INVALID_ARG_VALUE 127 128 255 255 256 257 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 65535 65536 2147483648 2147483647 !ERR_INVALID_ARG_VALUE 4294967296 4294967297 !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE !ERR_INVALID_ARG_VALUE 42 16 12 !ERR_INVALID_ARG_VALUE 0 0 !ERR_INVALID_ARG_VALUE 1 0 0 7 !ERR_INVALID_ARG_VALUE
+int 64 {"signed":1,"clamp":"y"} 0 0 1 -1 0 0 2 2 -2 127 128 255 256 256 257 -128 -129 65535 65536 2147483648 2147483647 -2147483648 4294967296 4294967297 9007199254740991 9007199254740991 -9007199254740991 9007199254740991 -9007199254740991 0 9007199254740991 -9007199254740991 42 16 12 0 0 0 0 1 0 0 7 0
+int enforce NaN threw TypeError ERR_INVALID_ARG_VALUE "The argument 'size' is invalid. Received NaN" | convertToInt (node:internal/webidl:151:13) | <file>:170:34
+int enforce range threw TypeError ERR_INVALID_ARG_VALUE "The argument 'size' is invalid. Received 8589934592" | convertToInt (node:internal/webidl:158:13) | <file>:171:36
+int enforce negative threw TypeError ERR_INVALID_ARG_VALUE "The argument 'size' is invalid. Received -1" | convertToInt (node:internal/webidl:158:13) | <file>:172:39
+int enforce dotted name threw TypeError ERR_INVALID_ARG_VALUE "The property 'options.size' is invalid. Received -1" | convertToInt (node:internal/webidl:158:13) | <file>:173:42
+int enforce name object threw TypeError ERR_INVALID_ARG_VALUE "The argument '[object Object]' is invalid. Received Infinity" | convertToInt (node:internal/webidl:151:13) | <file>:174:42
+int enforce -0.5 ok -0
+int symbol threw TypeError undefined "Cannot convert a Symbol value to a number" | convertToInt (node:internal/webidl:140:11) | <file>:176:29
+int bigint threw TypeError undefined "Cannot convert a BigInt value to a number" | convertToInt (node:internal/webidl:140:11) | <file>:177:29
+int valueOf ok 44 | v.valueOf
+int throwing valueOf threw Error undefined "boom" | convertToInt (node:internal/webidl:140:11) | <file>:179:39
+int options null threw TypeError undefined "Cannot read properties of null (reading 'signed')" | convertToInt (node:internal/webidl:114:11) | <file>:180:35
+int options 5 ok 44
+int options string ok 44
+int options tracked ok -2 | get o.signed get o.enforceRange get o.clamp
+int options getter throws threw Error undefined "getter" | convertToInt (node:internal/webidl:114:27) | <file>:184:44
+int no args ok 0
+int bits string ok 44
+int bits valueOf ok 44 | b.valueOf b.valueOf b.valueOf b.valueOf
+int bits valueOf signed ok -56 | b.valueOf b.valueOf b.valueOf b.valueOf b.valueOf b.valueOf b.valueOf
+int bits valueOf clamp ok 200 | b.valueOf b.valueOf
+int bits bigint threw TypeError undefined "Cannot mix BigInt and other types, use explicit conversions" | pow2 (node:internal/webidl:90:14) | convertToInt (node:internal/webidl:130:18) | <file>:194:34
+int bits bigint signed threw TypeError undefined "Cannot mix BigInt and other types, use explicit conversions" | convertToInt (node:internal/webidl:135:34) | <file>:195:41
+int bits symbol threw TypeError undefined "Cannot convert a Symbol value to a number" | pow2 (node:internal/webidl:89:16) | convertToInt (node:internal/webidl:130:18) | <file>:196:34
+int bits throwing valueOf threw Error undefined "bits" | pow2 (node:internal/webidl:89:16) | convertToInt (node:internal/webidl:130:18) | <file>:197:44
+int bits 0 ok "0 -1 0 0 -2147483649"
+int bits 0 enforce threw TypeError ERR_INVALID_ARG_VALUE "The argument 'n' is invalid. Received 5" | convertToInt (node:internal/webidl:158:13) | <file>:204:48
+int bits 1 ok "0 0 1 1 0"
+int bits 1 enforce threw TypeError ERR_INVALID_ARG_VALUE "The argument 'n' is invalid. Received 5" | convertToInt (node:internal/webidl:158:13) | <file>:204:48
+int bits 7.5 ok "0 0 127 3 5"
+int bits 7.5 enforce ok 5
+int bits 30 ok "852516352 -852516352 1073741823 3 5"
+int bits 30 enforce ok 5
+int bits 31 ok "852516352 -852516352 2147483647 3 5"
+int bits 31 enforce ok 5
+int bits 32 ok "3000000000 -3000000000 4294967295 3 5"
+int bits 32 enforce ok 5
+int bits 33 ok "3000000000 -3000000000 8589934591 3 5"
+int bits 33 enforce ok 5
+int bits 33.5 ok "3000000000 -3000000000 10000000000 6191447787.622208 5"
+int bits 33.5 enforce ok 5
+int bits 52 ok "3000000000 -3000000000 10000000000 1099511627779 5"
+int bits 52 enforce ok 5
+int bits 53 ok "3000000000 -3000000000 10000000000 1099511627779 5"
+int bits 53 enforce ok 5
+int bits 54 ok "3000000000 -3000000000 10000000000 1099511627779 5"
+int bits 54 enforce ok 5
+int bits 63 ok "3000000000 -3000000000 10000000000 1099511627779 5"
+int bits 63 enforce ok 5
+int bits 65 ok "3000000000 -3000000000 10000000000 1099511627779 5"
+int bits 65 enforce ok 5
+int bits 1100 ok "3000000000 -3000000000 10000000000 1099511627779 5"
+int bits 1100 enforce ok 5
+int bits -1 ok "852516352 -852516352 -2147483649 3 5"
+int bits -1 enforce ok 5
+int bits -31 ok "0 0 1 1 0"
+int bits -31 enforce threw TypeError ERR_INVALID_ARG_VALUE "The argument 'n' is invalid. Received 5" | convertToInt (node:internal/webidl:158:13) | <file>:204:48
+int bits 0.5 ok "0 0 0 0 0"
+int bits 0.5 enforce threw TypeError ERR_INVALID_ARG_VALUE "The argument 'n' is invalid. Received 5" | convertToInt (node:internal/webidl:158:13) | <file>:204:48
+int bits NaN ok "NaN NaN NaN NaN NaN"
+int bits NaN enforce ok 5
+int bits Infinity ok "3000000000 -3000000000 10000000000 1099511627779 5"
+int bits Infinity enforce ok 5
+int bits -Infinity ok "0 0 0 0 0"
+int bits -Infinity enforce threw TypeError ERR_INVALID_ARG_VALUE "The argument 'n' is invalid. Received 5" | convertToInt (node:internal/webidl:158:13) | <file>:204:48
+int bits undefined ok "NaN NaN NaN NaN NaN"
+int bits undefined enforce ok 5
+any ok 5
+any none ok undefined
+object {} ok {}
+object [] ok []
+object [function f] ok [function f]
+object null threw TypeError ERR_INVALID_ARG_TYPE "Value is not an object" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | Object.object (node:internal/webidl:54:11) | <file>:211:49
+object undefined threw TypeError ERR_INVALID_ARG_TYPE "Value is not an object" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | Object.object (node:internal/webidl:54:11) | <file>:211:49
+object 5 threw TypeError ERR_INVALID_ARG_TYPE "Value is not an object" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | Object.object (node:internal/webidl:54:11) | <file>:211:49
+object "x" threw TypeError ERR_INVALID_ARG_TYPE "Value is not an object" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | Object.object (node:internal/webidl:54:11) | <file>:211:49
+object Symbol(s) threw TypeError ERR_INVALID_ARG_TYPE "Value is not an object" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | Object.object (node:internal/webidl:54:11) | <file>:211:49
+object 1n threw TypeError ERR_INVALID_ARG_TYPE "Value is not an object" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | Object.object (node:internal/webidl:54:11) | <file>:211:49
+object opts ignored threw TypeError ERR_INVALID_ARG_TYPE "Value is not an object" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | Object.object (node:internal/webidl:54:11) | <file>:213:49
+object plain call threw TypeError ERR_INVALID_ARG_TYPE "Value is not an object" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:54:11 | <file>:216:10
+object as another method threw TypeError ERR_INVALID_ARG_TYPE "Value is not an object" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | Object.check (node:internal/webidl:54:11) | <file>:218:74
+DOMString "s" ok "s"
+DOMString 1 ok "1"
+DOMString -0 ok "0"
+DOMString null ok "null"
+DOMString undefined ok "undefined"
+DOMString true ok "true"
+DOMString 1n ok "1"
+DOMString {} ok "[object Object]"
+DOMString [1, 2] ok "1,2"
+DOMString {toString=[function toString]} ok "T" | toString
+DOMString symbol threw TypeError ERR_INVALID_ARG_VALUE "The argument 'value' is invalid. Received Symbol(s)" | Object.DOMString (node:internal/webidl:207:11) | <file>:222:46
+DOMString throwing toString threw Error undefined "ts" | String (<anonymous>) | Object.DOMString (node:internal/webidl:210:10) | <file>:223:57
+DOMString plain call threw TypeError ERR_INVALID_ARG_VALUE "The argument 'value' is invalid. Received Symbol(x)" | DOMString (node:internal/webidl:207:11) | <file>:226:10
+DOMString as another method threw TypeError ERR_INVALID_ARG_VALUE "The argument 'value' is invalid. Received Symbol(x)" | Object.DOMString [as str] (node:internal/webidl:207:11) | <file>:228:78
+seq array ok [{a=1}, [2]]
+seq set ok [{}, []]
+seq empty ok []
+seq string threw TypeError ERR_INVALID_ARG_TYPE "Value can not be converted to sequence." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:342:13 | <file>:235:29
+seq number threw TypeError ERR_INVALID_ARG_TYPE "Value can not be converted to sequence." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:342:13 | <file>:236:29
+seq number ctx threw TypeError ERR_INVALID_ARG_TYPE "P: C can not be converted to sequence." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:342:13 | <file>:237:33
+seq null threw TypeError ERR_INVALID_ARG_TYPE "Value can not be converted to sequence." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:342:13 | <file>:238:27
+seq opts null threw TypeError undefined "Cannot read properties of null (reading 'prefix')" | makeException (node:internal/webidl:223:23) | node:internal/webidl:342:13 | <file>:239:32
+seq no iterator threw TypeError ERR_INVALID_ARG_TYPE "Value can not be converted to sequence." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:348:13 | <file>:240:34
+seq bad element threw TypeError ERR_INVALID_ARG_TYPE "Value is not an object" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:54:11 | node:internal/webidl:361:19 | <file>:241:34
+seq bad element ctx threw TypeError ERR_INVALID_ARG_TYPE "Value is not an object" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:54:11 | node:internal/webidl:361:19 | <file>:242:38
+seq iterator not callable threw TypeError undefined "V?.[SymbolIterator] is not a function" | node:internal/webidl:346:39 | <file>:243:44
+seq iterator undefined threw TypeError ERR_INVALID_ARG_TYPE "Value can not be converted to sequence." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:348:13 | <file>:244:41
+seq iterator null threw TypeError ERR_INVALID_ARG_TYPE "Value can not be converted to sequence." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:356:15 | <file>:245:36
+seq iterator 5 threw TypeError ERR_INVALID_ARG_TYPE "Value can not be converted to sequence." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:356:15 | <file>:246:33
+seq next not callable threw TypeError undefined "iter?.next is not a function" | node:internal/webidl:354:31 | <file>:247:40
+seq next missing threw TypeError ERR_INVALID_ARG_TYPE "Value can not be converted to sequence." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:356:15 | <file>:248:35
+seq next undefined threw TypeError ERR_INVALID_ARG_TYPE "Value can not be converted to sequence." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:356:15 | <file>:249:37
+seq next null threw TypeError undefined "Cannot read properties of null (reading 'done')" | node:internal/webidl:360:15 | <file>:250:32
+seq next 5 threw TypeError ERR_INVALID_ARG_TYPE "Value is not an object" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:54:11 | node:internal/webidl:361:19 | <file>:251:29
+seq done truthy ok [{}, {}]
+seq throwing next threw Error undefined "next" | node:internal/webidl:354:31 | <file>:256:36
+seq throwing iterator threw Error undefined "iter" | node:internal/webidl:346:39 | <file>:257:40
+seq tracked ok [{x=1}] | get V.Symbol(Symbol.iterator) iter get it.next next get res.done get res.value ownKeys opts gopd opts.context get opts.context gopd opts.prefix get opts.prefix get opts.context get it.next next get res.done
+seq context throws threw Error undefined "ctx" | node:internal/webidl:364:26 | <file>:274:37
+seq as another method threw TypeError ERR_INVALID_ARG_TYPE "Value can not be converted to sequence." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | Object.s (node:internal/webidl:342:13) | <file>:275:53
+seq plain call threw TypeError ERR_INVALID_ARG_TYPE "Value can not be converted to sequence." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:342:13 | <file>:278:10
+createSequence custom ok [1, 2] | conv 1 {null: prefix="p", context="c[0]", other=1} true conv 2 {null: prefix="p", context="c[1]", other=1} true
+createSequence no opts ok [1] | conv 1 {null: context="undefined[0]"} true
+createSequence opts without context ok [1] | conv 1 {null: z=1, context="undefined[0]"} true
+createSequence non-callable converter threw TypeError undefined "converter is not a function" | node:internal/webidl:361:19 | <file>:287:82
+createSequence none ok []
+createSequence none 1 threw TypeError undefined "converter is not a function" | node:internal/webidl:361:19 | <file>:289:65
+makeException none ok "true | TypeError | \"Value msg\" | ERR_INVALID_ARG_TYPE | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:297:51"
+makeException empty ok "true | TypeError | \"Value msg\" | ERR_INVALID_ARG_TYPE | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:297:51"
+makeException prefix ok "true | TypeError | \"P: Value msg\" | ERR_INVALID_ARG_TYPE | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:297:51"
+makeException context ok "true | TypeError | \"C msg\" | ERR_INVALID_ARG_TYPE | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:297:51"
+makeException empty context ok "true | TypeError | \"msg\" | ERR_INVALID_ARG_TYPE | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:297:51"
+makeException array context ok "true | TypeError | \"msg\" | ERR_INVALID_ARG_TYPE | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:297:51"
+makeException length0 ok "true | TypeError | \"msg\" | ERR_INVALID_ARG_TYPE | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:297:51"
+makeException code ok "true | TypeError | \"Value msg\" | ERR_X | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:297:51"
+makeException falsy code ok "true | TypeError | \"Value msg\" | ERR_INVALID_ARG_TYPE | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:297:51"
+makeException all ok "true | TypeError | \"P: C msg\" | ERR_Y | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:297:51"
+makeException number prefix ok "true | TypeError | \"7: Value msg\" | ERR_INVALID_ARG_TYPE | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:297:51"
+makeException null context ok "true | TypeError | \"Value msg\" | ERR_INVALID_ARG_TYPE | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:297:51"
+makeException number context ok "true | TypeError | \"5 msg\" | ERR_INVALID_ARG_TYPE | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:297:51"
+makeException primitive opts ok "true | TypeError | \"Value msg\" | ERR_INVALID_ARG_TYPE | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:297:51"
+makeException string opts ok "true | TypeError | \"Value msg\" | ERR_INVALID_ARG_TYPE | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:297:51"
+makeException tracked ok "true | TypeError | \"P: C msg\" | E | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:299:48" | get o.prefix get o.prefix get o.context get o.context get o.code
+makeException null opts threw TypeError undefined "Cannot read properties of null (reading 'prefix')" | makeException (node:internal/webidl:223:23) | <file>:300:42
+makeException symbol prefix threw TypeError undefined "Cannot convert a Symbol value to a string" | makeException (node:internal/webidl:223:44) | <file>:301:46
+makeException symbol context threw TypeError undefined "Cannot convert a Symbol value to a string" | makeException (node:internal/webidl:225:36) | <file>:302:47
+makeException symbol message threw TypeError undefined "Cannot convert a Symbol value to a string" | makeException (node:internal/webidl:227:27) | <file>:303:47
+makeException throwing context threw Error undefined "c" | makeException (node:internal/webidl:225:36) | <file>:304:49
+makeException throwing message threw Error undefined "m" | makeException (node:internal/webidl:227:27) | <file>:305:49
+makeException object message ok "true | TypeError | \"Value M\" | ERR_INVALID_ARG_TYPE | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:306:55" | toString
+makeException prefix valueOf ok "true | TypeError | \"V: Value m\" | ERR_INVALID_ARG_TYPE | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:307:55" | p.valueOf
+makeException no args ok "true | TypeError | \"Value undefined\" | ERR_INVALID_ARG_TYPE | code | stack,message,code | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:308:48"
+makeException code setter ok "true | TypeError | \"Value m\" |  |  | stack,message | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | <file>:317:20" | set code ERR_INVALID_ARG_TYPE
+enum ok ok "red"
+enum coerces ok "green" | toString
+enum bad threw TypeError ERR_INVALID_ARG_VALUE "Value value 'blue' is not a valid enum value of type Color." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:239:13 | <file>:327:27
+enum bad opts threw TypeError ERR_INVALID_ARG_VALUE "P: C value 'blue' is not a valid enum value of type Color." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:239:13 | <file>:328:32
+enum bad tracked opts threw TypeError ERR_INVALID_ARG_VALUE "P: C value 'blue' is not a valid enum value of type Color." | ownKeys o gopd o.prefix get o.prefix gopd o.context get o.context | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:239:13 | <file>:329:40
+enum bad null opts threw TypeError ERR_INVALID_ARG_VALUE "Value value 'blue' is not a valid enum value of type Color." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:239:13 | <file>:330:37
+enum symbol threw TypeError ERR_INVALID_ARG_VALUE "Value value 'Symbol(s)' is not a valid enum value of type Color." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:239:13 | <file>:331:30
+enum throwing toString threw Error undefined "ts" | String (<anonymous>) | node:internal/webidl:236:15 | <file>:332:41
+enum as another method threw TypeError ERR_INVALID_ARG_VALUE "Value value 'x' is not a valid enum value of type Color." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | Object.e (node:internal/webidl:239:13) | <file>:333:56
+enum plain call threw TypeError ERR_INVALID_ARG_VALUE "Value value 'x' is not a valid enum value of type Color." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:239:13 | <file>:336:10
+enum values set ok "a"
+enum values tracked ok "b" | get vals.Symbol(Symbol.iterator) get vals.length get vals.0 get vals.length get vals.1 get vals.length
+enum values string ok "a"
+enum values undefined threw TypeError ERR_INVALID_ARG_VALUE "Value value 'undefined' is not a valid enum value of type T." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:239:13 | <file>:341:64
+enum values number threw TypeError undefined "number 5 is not iterable (cannot read property Symbol(Symbol.iterator))" | new Set (<anonymous>) | new SafeSet (node:internal/per_context/primordials:422:22) | createEnumConverter (node:internal/webidl:233:13) | <file>:342:37
+enum values non-string threw TypeError ERR_INVALID_ARG_VALUE "Value value '1' is not a valid enum value of type T." | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:239:13 | <file>:343:70
+enum name object threw TypeError ERR_INVALID_ARG_VALUE "Value value 'x' is not a valid enum value of type N." | name | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:239:13 | <file>:344:108
+enum name symbol threw TypeError undefined "Cannot convert a Symbol value to a string" | node:internal/webidl:240:59 | <file>:345:71
+dict ok ok {null: alpha="dflt", mid={}, zeta="1"}
+dict all ok {null: alpha=2, mid=[], zeta="1"}
+dict missing required threw TypeError ERR_INVALID_ARG_TYPE "Value cannot be converted because of the missing 'mid'" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:327:15 | <file>:355:40
+dict missing required ctx threw TypeError ERR_INVALID_ARG_TYPE "P: C cannot be converted because of the missing 'mid'" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:327:15 | <file>:356:44
+dict null threw TypeError ERR_INVALID_ARG_TYPE "Value cannot be converted because of the missing 'mid'" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:327:15 | <file>:357:28
+dict undefined threw TypeError ERR_INVALID_ARG_TYPE "Value cannot be converted because of the missing 'mid'" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:327:15 | <file>:358:33
+dict primitive threw TypeError ERR_INVALID_ARG_TYPE "Value cannot be converted to a dictionary" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:294:13 | <file>:359:33
+dict primitive ctx threw TypeError ERR_INVALID_ARG_TYPE "C cannot be converted to a dictionary" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:294:13 | <file>:360:37
+dict function ok {null: alpha="dflt", mid={}}
+dict member throws threw TypeError ERR_INVALID_ARG_VALUE "The argument 'value' is invalid. Received Symbol(s)" | DOMString (node:internal/webidl:207:11) | node:internal/webidl:314:32 | <file>:362:37
+dict member throws ctx threw TypeError ERR_INVALID_ARG_TYPE "Value is not an object" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:54:11 | node:internal/webidl:314:32 | <file>:363:41
+dict tracked ok {null: alpha="dflt", mid={}, zeta="z"} | get V.alpha get V.mid get V.zeta
+dict tracked opts ok {null: alpha="dflt", mid={}, zeta="z"} | get o.context get o.context get o.prefix get o.context get o.context get o.prefix
+dict inherited ok {null: alpha="dflt", mid={}, zeta="inherited"}
+dict as another method threw TypeError ERR_INVALID_ARG_TYPE "Value cannot be converted to a dictionary" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | Object.d (node:internal/webidl:294:13) | <file>:367:55
+dict plain call threw TypeError ERR_INVALID_ARG_TYPE "Value cannot be converted to a dictionary" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:294:13 | <file>:370:10
+dict sort ok {null: a=1, b=2, c=3} | -- get m1.key get m0.key get m1.key get m0.key get m2.key get m1.key get m2.key get m1.key get m2.key get m0.key get m2.key get m0.key get m3.key get m0.key get m3.key get m0.key get m3.key get m1.key get m4.key get m0.key get m4.key get m0.key get m4.key get m2.key get m4.key get m2.key -- get m1.key get m1.converter conv a {null: prefix="P", context="a in X"} true get m3.key get m3.converter conv a {null: prefix="P", context="a in X"} true get m0.key get m0.converter conv b {null: prefix="P", context="b in X"} true get m2.key get m2.converter conv c {null: prefix="P", context="c in X"} true get m4.key get m4.defaultValue get m4.required
+dict members 5 ok {null: }
+dict members undefined threw TypeError undefined "Cannot convert undefined or null to object" | toSorted (<anonymous>) | createDictionaryConverter (node:internal/webidl:282:25) | <file>:386:41
+dict members array-like ok {null: k=1}
+dict key getter throws threw Error undefined "key" | node:internal/webidl:283:21 | Array.toSorted (<anonymous>) | createDictionaryConverter (node:internal/webidl:282:25) | <file>:388:41
+dict symbol keys compare threw TypeError undefined "Cannot convert a Symbol value to a number" | node:internal/webidl:286:18 | Array.toSorted (<anonymous>) | createDictionaryConverter (node:internal/webidl:282:25) | <file>:389:43
+dict symbol key ok {null: }
+dict symbol key present threw TypeError undefined "Cannot convert a Symbol value to a string" | node:internal/webidl:312:79 | <file>:393:76
+dict converter not callable threw TypeError undefined "converter is not a function" | node:internal/webidl:314:32 | <file>:395:101
+dict defaultValue non-function threw TypeError ERR_INVALID_ARG_TYPE "Value cannot be converted because of the missing 'k'" | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:327:15 | <file>:396:123
+dict defaultValue this ok {null: k=1} | this k
+dict defaultValue throws threw Error undefined "dv" | node:internal/webidl:324:39 | <file>:404:127
+dict member null threw TypeError undefined "Cannot read properties of null (reading 'key')" | node:internal/webidl:303:26 | <file>:405:68
+dict member 5 ok {null: }
+dict key toString #1 threw Error undefined "toString#1" | toString#1 | node:internal/webidl:308:26 | <file>:408:119
+dict key toString #1 ctx threw Error undefined "toString#1" | toString#1 | node:internal/webidl:308:26 | <file>:409:123
+dict key toString #1 default threw Error undefined "toString#1" | toString#1 | node:internal/webidl:308:26 | <file>:410:123
+dict key toString #1 required threw Error undefined "toString#1" | toString#1 | node:internal/webidl:308:26 | <file>:411:117
+dict key toString #2 threw Error undefined "toString#2" | toString#1 toString#2 | node:internal/webidl:312:79 | <file>:408:119
+dict key toString #2 ctx threw Error undefined "toString#2" | toString#1 toString#2 | node:internal/webidl:312:49 | <file>:409:123
+dict key toString #2 default threw Error undefined "toString#2" | toString#1 toString#2 | node:internal/webidl:325:22 | <file>:410:123
+dict key toString #2 required threw Error undefined "toString#2" | toString#1 toString#2 | node:internal/webidl:328:58 | <file>:411:117
+dict key toString #3 threw Error undefined "toString#3" | toString#1 toString#2 toString#3 | node:internal/webidl:322:22 | <file>:408:119
+dict key toString #3 ctx threw Error undefined "toString#3" | toString#1 toString#2 toString#3 | node:internal/webidl:322:22 | <file>:409:123
+dict key toString #3 default ok {null: k=2} | toString#1 toString#2
+dict key toString #3 required threw TypeError ERR_INVALID_ARG_TYPE "Value cannot be converted because of the missing 'k'" | toString#1 toString#2 | codedTypeError (node:internal/webidl:217:15) | makeException (node:internal/webidl:226:10) | node:internal/webidl:327:15 | attempt (<file>:46:15)
+iface ok ok true
+iface inherited ok true
+iface bad threw TypeError ERR_INVALID_ARG_TYPE "The \"value\" argument must be an instance of Foo. Received an instance of Object" | node:internal/webidl:379:11 | <file>:419:28
+iface bad ctx threw TypeError ERR_INVALID_ARG_TYPE "The \"signal\" argument must be an instance of Foo. Received an instance of Object" | node:internal/webidl:379:11 | <file>:420:32
+iface bad ctx number threw TypeError ERR_INVALID_ARG_TYPE "The \"value\" argument must be an instance of Foo. Received an instance of Object" | node:internal/webidl:379:11 | <file>:421:39
+iface primitive threw TypeError ERR_INVALID_ARG_TYPE "The \"value\" argument must be an instance of Foo. Received type number (5)" | node:internal/webidl:379:11 | <file>:422:34
+iface null threw TypeError ERR_INVALID_ARG_TYPE "The \"value\" argument must be an instance of Foo. Received null" | node:internal/webidl:379:11 | <file>:423:29
+iface opts null threw TypeError undefined "Cannot read properties of null (reading 'context')" | node:internal/webidl:380:19 | <file>:424:34
+iface tracked opts threw TypeError ERR_INVALID_ARG_TYPE "The \"c\" argument must be an instance of Foo. Received type number (5)" | get o.context get o.context | node:internal/webidl:379:11 | <file>:425:37
+iface context getter threw Error ERR_INTERNAL_ASSERTION "'name' must be a string" | context context | assert (node:internal/assert:11:11) | TypeError.<anonymous> (node:internal/errors:1371:5) | getMessage (node:internal/errors:598:12) | new NodeError (node:internal/errors:470:20) | node:internal/webidl:379:11 | <file>:428:10
+iface proxy ok true | getPrototypeOf
+iface I null threw TypeError undefined "Cannot convert undefined or null to object" | isPrototypeOf (<anonymous>) | node:internal/webidl:377:9 | <file>:441:66
+iface I null primitive threw TypeError ERR_INVALID_ARG_TYPE "The \"value\" argument must be an instance of X. Received type number (5)" | node:internal/webidl:379:11 | <file>:442:76
+iface as another method threw TypeError ERR_INVALID_ARG_TYPE "The \"value\" argument must be an instance of Foo. Received type number (5)" | Object.f (node:internal/webidl:379:11) | <file>:443:56
+iface plain call threw TypeError ERR_INVALID_ARG_TYPE "The \"value\" argument must be an instance of Foo. Received type number (5)" | node:internal/webidl:379:11 | <file>:446:10
+iface name array threw TypeError ERR_INVALID_ARG_TYPE "The \"value\" argument must be an instance of A or B. Received type number (1)" | node:internal/webidl:379:11 | <file>:448:86
+iface name lower threw TypeError ERR_INVALID_ARG_TYPE "The \"value\" argument must be foo. Received type number (1)" | node:internal/webidl:379:11 | <file>:449:81
+enum spread throws threw Error undefined "spread" | node:internal/webidl:241:31 | <file>:457:37
+seq spread throws threw Error undefined "spread" | node:internal/webidl:363:12 | <file>:458:36
+dict context throws threw Error undefined "ctx" | node:internal/webidl:312:64 | <file>:459:38

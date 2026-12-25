@@ -3,23 +3,15 @@ package runtime
 import (
 	"sort"
 	"strings"
-
-	"golang.org/x/text/language"
 )
 
 // CanonicalizeUnicodeLocaleId (ECMA-402) with CLDR alias replacement, on top of the structural parse in
 // intl_locale.go:
 //
-//   - base language_id: golang.org/x/text/language with All canonicalization MINUS SuppressScript
-//     (ECMA-402 keeps a redundant script, en-Latn-US stays), covering legacy/grandfathered/deprecated/
-//     macrolanguage aliases (cmn→zh, ji→yi, de-DD→de-DE, i-klingon→tlh);
+//   - base language_id: the generated CLDR language/script/territory/variant alias tables, the data
+//     ICU's canonicalizer reads (cmn→zh, ji→yi, de-DD→de-DE, sh→sr-Latn), with a redundant script
+//     kept (en-Latn-US stays);
 //   - -u- keyword type values: the generated CLDR bcp47 alias tables (cldrTypeAliases).
-//
-// x/text mangles the -u-/-t- extensions (it drops the type value), so they are handled here and
-// x/text only sees the base language_id.
-
-// baseCanon canonicalizes a language_id the ECMA-402 way: x/text's aliases WITHOUT SuppressScript.
-var baseCanon = language.All &^ language.SuppressScript
 
 // canonicalizeLangTag returns the canonical form of a BCP-47 tag and whether it is structurally valid
 // (IsStructurallyValidLanguageTag). A well-formed tag with unregistered subtags is still valid.
@@ -38,15 +30,24 @@ func canonicalizeLangTag(tag string) (canon string, ok bool) {
 // canonicalizeAliases is the CLDR alias-replacement half of CanonicalizeUnicodeLocaleId, applied to an
 // already parsed locale. Intl.Locale runs it AGAIN after ApplyOptionsToTag and the -u- keyword options.
 func (l *uLocale) canonicalizeAliases() {
-	l.applyComplexLangAlias() // CLDR complex (multi-subtag) language aliases x/text misses (sgn-GR→gss)
-	l.canonicalizeBase()      // language/script/region aliases + case via x/text
+	l.applyComplexLangAlias() // CLDR complex (multi-subtag) language aliases (sgn-GR→gss)
+	l.canonicalizeBase()      // language/script/region aliases
 	l.canonicalizeVariants()  // variant aliases (heploc→alalc97) then re-sort + dedup
+	// ICU's toLanguageTag writes a lone POSIX variant as the -u-va-posix keyword (en-US-POSIX), unless
+	// the tag already has a va keyword, which wins; beside other variants it stays one (de-1996-posix).
+	if len(l.variants) == 1 && l.variants[0] == "posix" {
+		l.variants = nil
+		if _, has := l.lookup("va"); !has {
+			l.setKeyword("va", "posix")
+		}
+	}
 	l.canonicalizeExtensions()
 }
 
 // applyComplexLangAlias applies a CLDR complex (multi-subtag) languageAlias: a key like "sgn-gr"
 // (language+region) or "aa-saaho" (language+variant) replaces those subtags with a canonical language_id.
-// Only the multi-subtag aliases live here; the simple language aliases (cmn→zh, ji→yi) are x/text's job.
+// Only the multi-subtag aliases live here; the simple language aliases (cmn→zh, ji→yi) are
+// canonicalizeBase's.
 func (l *uLocale) applyComplexLangAlias() {
 	// language + region (e.g. sgn-GR → gss: the region is consumed by the replacement).
 	if l.region != "" {
@@ -113,12 +114,11 @@ func (l *uLocale) canonicalizeVariants() {
 }
 
 // canonicalizeBase replaces the language/script/region with their CLDR-canonical forms (aliases, macro-
-// language, case), leaving the (already-sorted) variants in place. Variants are excluded from the x/text
-// round-trip because x/text canonicalizes only the language_id core.
+// language), leaving the (already-sorted) variants in place. golang.org/x/text is not consulted: its
+// alias data predates CLDR 48 and disagrees with ICU's (nb→no, mo→ro-MD).
 func (l *uLocale) canonicalizeBase() {
 	// A simple language alias (cnr→sr-ME, mo→ro) replaces the language, and adds the replacement's script/
-	// region ONLY where the input has none (input subtags win: sh→sr-Latn but sh-Cyrl→sr-Cyrl). x/text's
-	// alias data lags CLDR (misses cnr), so apply ours first; x/text then only normalizes case/macro.
+	// region ONLY where the input has none (input subtags win: sh→sr-Latn but sh-Cyrl→sr-Cyrl).
 	if repl, ok := cldrLangAlias()[l.lang]; ok {
 		var rl, rs, rr string
 		for _, sub := range strings.Split(repl, "-") {
@@ -140,7 +140,7 @@ func (l *uLocale) canonicalizeBase() {
 		}
 	}
 	// A deprecated region (SU→RU, 810→RU, CS→RS) or script (Qaai→Zinh) canonicalizes via the CLDR
-	// territory/script aliases — x/text does not apply these. A multi-valued territoryAlias is resolved
+	// territory/script aliases. A multi-valued territoryAlias is resolved
 	// against this locale's own language/script (resolveTerritoryAlias), so hy-SU → hy-AM, not hy-RU.
 	if l.region != "" {
 		if r, ok := resolveTerritoryAlias(l.region, l.lang, l.script); ok {
@@ -150,28 +150,6 @@ func (l *uLocale) canonicalizeBase() {
 	if l.script != "" {
 		if s, ok := cldrScriptAlias()[l.script]; ok {
 			l.script = s
-		}
-	}
-	// Canonicalize ONLY the language subtag via x/text; script/region are not round-tripped because
-	// x/text drops subtags it does not recognize (de-RT → de). On a parse failure keep the language.
-	// A language.ValueError (well-formed but unregistered) still returns `und`, so tolerating it would
-	// rewrite "xx" to "und": only replace a subtag x/text RECOGNIZES.
-	t, err := baseCanon.Parse(l.lang)
-	if err != nil {
-		return
-	}
-	s := t.String()
-	if s == "" {
-		return
-	}
-	for i, sub := range strings.Split(s, "-") { // take the language (and a script the alias adds if we have none)
-		switch {
-		case i == 0:
-			l.lang = strings.ToLower(sub)
-		case l.script == "" && isScript(sub):
-			l.script = titleCase(sub)
-		case l.region == "" && isRegion(sub):
-			l.region = strings.ToUpper(sub)
 		}
 	}
 }

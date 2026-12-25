@@ -61,6 +61,7 @@ func (vm *VM) ensureHandlerCap(n uint32) error {
 			vm.writeU32(cell, int(j)*4, vm.readU32(vm.handlerStack(), int(j)*4))
 		}
 		vm.mem.Unpin(vm.handlerStack())
+		vm.heapProfFreed(mem.Ref(vm.handlerStack()))
 		vm.mem.Free(vm.handlerStack())
 	}
 	vm.setHandlerStack(uint32(cell))

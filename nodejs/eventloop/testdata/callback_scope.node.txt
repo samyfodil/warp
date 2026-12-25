@@ -1,0 +1,120 @@
+message await
+  continued | -
+message rejected
+  caught | -
+message asyncThrow
+  caught | -
+message unhandled
+  continued | -
+  unhandledRejection u | at process.emit (node:events:507:28) | at emitUnhandledRejection (node:internal/process/promises:252:13) | at throwUnhandledRejectionsMode (node:internal/process/promises:388:19) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+message tick
+  tick | at process.processTicksAndRejections (node:internal/process/task_queues:85:11)
+  caught | at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+message late
+  unhandledRejection Error: late | at process.emit (node:events:507:28) | at emitUnhandledRejection (node:internal/process/promises:252:13) | at throwUnhandledRejectionsMode (node:internal/process/promises:388:19) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  rejectionHandled true | at process.emit (node:events:507:28) | at processPromiseRejections (node:internal/process/promises:444:18) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+message lateWarned
+  unhandledRejection Error: lateWarned | at process.emit (node:events:507:28) | at emitUnhandledRejection (node:internal/process/promises:252:13) | at throwUnhandledRejectionsMode (node:internal/process/promises:388:19) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  warning PromiseRejectionHandledWarning Promise rejection was handled asynchronously (rejection id: 6) 6 | at process.emit (node:events:519:35) | at doEmitWarning (node:internal/process/warning:85:11) | at process.processTicksAndRejections (node:internal/process/task_queues:89:21) | at handledRejection (node:internal/process/promises:283:23) | at promiseRejectHandler (node:internal/process/promises:192:7) | at Promise.then (<anonymous>) | at Promise.catch (<anonymous>) | at Timeout._onTimeout (<file>:76:14) | at listOnTimeout (node:internal/timers:608:17) | at process.processTimers (node:internal/timers:543:7)
+message uncaughtString
+  uncaughtException unhandledRejection false UnhandledPromiseRejection ERR_UNHANDLED_REJECTION code,name | at Object.onceWrapper (node:events:622:26) | at process.emit (node:events:507:28) | at process._fatalException (node:internal/process/execution:154:25) | at throwUnhandledRejectionsMode (node:internal/process/promises:394:5) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  error UnhandledPromiseRejection: This error originated either by throwing inside of an async function without a catch block, or by rejecting a promise which was not handled with .catch(). The promise rejected with the reason "v". | at throwUnhandledRejectionsMode (node:internal/process/promises:392:7) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+message uncaughtError
+  uncaughtException unhandledRejection true Error undefined  | at Object.onceWrapper (node:events:622:26) | at process.emit (node:events:507:28) | at process._fatalException (node:internal/process/execution:154:25) | at throwUnhandledRejectionsMode (node:internal/process/promises:394:5) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  error Error: w | at <file>:84:33 | at Object.uncaughtError (<file>:19:18) | at <file>:107:17 | at MessagePort.<anonymous> (<file>:90:27) | at [nodejs.internal.kHybridDispatch] (node:internal/event_target:827:20) | at MessagePort.<anonymous> (node:internal/per_context/messageport:23:28)
+message uncaughtErrorLike
+  uncaughtException unhandledRejection false UnhandledPromiseRejection ERR_UNHANDLED_REJECTION code,name | at Object.onceWrapper (node:events:622:26) | at process.emit (node:events:507:28) | at process._fatalException (node:internal/process/execution:154:25) | at throwUnhandledRejectionsMode (node:internal/process/promises:394:5) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  error UnhandledPromiseRejection: This error originated either by throwing inside of an async function without a catch block, or by rejecting a promise which was not handled with .catch(). The promise rejected with the reason "Error". | at throwUnhandledRejectionsMode (node:internal/process/promises:392:7) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+message uncaughtOwnStack
+  uncaughtException unhandledRejection true undefined undefined stack | at Object.onceWrapper (node:events:622:26) | at process.emit (node:events:507:28) | at process._fatalException (node:internal/process/execution:154:25) | at throwUnhandledRejectionsMode (node:internal/process/promises:394:5) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  error own stack | -
+fs await
+  continued | -
+fs rejected
+  caught | -
+fs asyncThrow
+  caught | -
+fs unhandled
+  continued | -
+  unhandledRejection u | at process.emit (node:events:507:28) | at emitUnhandledRejection (node:internal/process/promises:252:13) | at throwUnhandledRejectionsMode (node:internal/process/promises:388:19) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+fs tick
+  tick | at process.processTicksAndRejections (node:internal/process/task_queues:85:11)
+  caught | at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+fs late
+  unhandledRejection Error: late | at process.emit (node:events:507:28) | at emitUnhandledRejection (node:internal/process/promises:252:13) | at throwUnhandledRejectionsMode (node:internal/process/promises:388:19) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  rejectionHandled true | at process.emit (node:events:507:28) | at processPromiseRejections (node:internal/process/promises:444:18) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+fs lateWarned
+  unhandledRejection Error: lateWarned | at process.emit (node:events:507:28) | at emitUnhandledRejection (node:internal/process/promises:252:13) | at throwUnhandledRejectionsMode (node:internal/process/promises:388:19) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  warning PromiseRejectionHandledWarning Promise rejection was handled asynchronously (rejection id: 16) 16 | at process.emit (node:events:519:35) | at doEmitWarning (node:internal/process/warning:85:11) | at process.processTicksAndRejections (node:internal/process/task_queues:89:21) | at handledRejection (node:internal/process/promises:283:23) | at promiseRejectHandler (node:internal/process/promises:192:7) | at Promise.then (<anonymous>) | at Promise.catch (<anonymous>) | at Timeout._onTimeout (<file>:76:14) | at listOnTimeout (node:internal/timers:608:17) | at process.processTimers (node:internal/timers:543:7)
+fs uncaughtString
+  uncaughtException unhandledRejection false UnhandledPromiseRejection ERR_UNHANDLED_REJECTION code,name | at Object.onceWrapper (node:events:622:26) | at process.emit (node:events:507:28) | at process._fatalException (node:internal/process/execution:154:25) | at throwUnhandledRejectionsMode (node:internal/process/promises:394:5) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  error UnhandledPromiseRejection: This error originated either by throwing inside of an async function without a catch block, or by rejecting a promise which was not handled with .catch(). The promise rejected with the reason "v". | at throwUnhandledRejectionsMode (node:internal/process/promises:392:7) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+fs uncaughtError
+  uncaughtException unhandledRejection true Error undefined  | at Object.onceWrapper (node:events:622:26) | at process.emit (node:events:507:28) | at process._fatalException (node:internal/process/execution:154:25) | at throwUnhandledRejectionsMode (node:internal/process/promises:394:5) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  error Error: w | at <file>:84:33 | at Object.uncaughtError (<file>:19:18) | at <file>:107:17 | at <file>:93:41 | at FSReqCallback.oncomplete (node:fs:200:5)
+fs uncaughtErrorLike
+  uncaughtException unhandledRejection false UnhandledPromiseRejection ERR_UNHANDLED_REJECTION code,name | at Object.onceWrapper (node:events:622:26) | at process.emit (node:events:507:28) | at process._fatalException (node:internal/process/execution:154:25) | at throwUnhandledRejectionsMode (node:internal/process/promises:394:5) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  error UnhandledPromiseRejection: This error originated either by throwing inside of an async function without a catch block, or by rejecting a promise which was not handled with .catch(). The promise rejected with the reason "Error". | at throwUnhandledRejectionsMode (node:internal/process/promises:392:7) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+fs uncaughtOwnStack
+  uncaughtException unhandledRejection true undefined undefined stack | at Object.onceWrapper (node:events:622:26) | at process.emit (node:events:507:28) | at process._fatalException (node:internal/process/execution:154:25) | at throwUnhandledRejectionsMode (node:internal/process/promises:394:5) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  error own stack | -
+immediate await
+  continued | -
+immediate rejected
+  caught | -
+immediate asyncThrow
+  caught | -
+immediate unhandled
+  continued | -
+  unhandledRejection u | at process.emit (node:events:507:28) | at emitUnhandledRejection (node:internal/process/promises:252:13) | at throwUnhandledRejectionsMode (node:internal/process/promises:388:19) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+immediate tick
+  tick | at process.processTicksAndRejections (node:internal/process/task_queues:85:11)
+  caught | at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+immediate late
+  unhandledRejection Error: late | at process.emit (node:events:507:28) | at emitUnhandledRejection (node:internal/process/promises:252:13) | at throwUnhandledRejectionsMode (node:internal/process/promises:388:19) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  rejectionHandled true | at process.emit (node:events:507:28) | at processPromiseRejections (node:internal/process/promises:444:18) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+immediate lateWarned
+  unhandledRejection Error: lateWarned | at process.emit (node:events:507:28) | at emitUnhandledRejection (node:internal/process/promises:252:13) | at throwUnhandledRejectionsMode (node:internal/process/promises:388:19) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  warning PromiseRejectionHandledWarning Promise rejection was handled asynchronously (rejection id: 26) 26 | at process.emit (node:events:519:35) | at doEmitWarning (node:internal/process/warning:85:11) | at process.processTicksAndRejections (node:internal/process/task_queues:89:21) | at handledRejection (node:internal/process/promises:283:23) | at promiseRejectHandler (node:internal/process/promises:192:7) | at Promise.then (<anonymous>) | at Promise.catch (<anonymous>) | at Timeout._onTimeout (<file>:76:14) | at listOnTimeout (node:internal/timers:608:17) | at process.processTimers (node:internal/timers:543:7)
+immediate uncaughtString
+  uncaughtException unhandledRejection false UnhandledPromiseRejection ERR_UNHANDLED_REJECTION code,name | at Object.onceWrapper (node:events:622:26) | at process.emit (node:events:507:28) | at process._fatalException (node:internal/process/execution:154:25) | at throwUnhandledRejectionsMode (node:internal/process/promises:394:5) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  error UnhandledPromiseRejection: This error originated either by throwing inside of an async function without a catch block, or by rejecting a promise which was not handled with .catch(). The promise rejected with the reason "v". | at throwUnhandledRejectionsMode (node:internal/process/promises:392:7) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+immediate uncaughtError
+  uncaughtException unhandledRejection true Error undefined  | at Object.onceWrapper (node:events:622:26) | at process.emit (node:events:507:28) | at process._fatalException (node:internal/process/execution:154:25) | at throwUnhandledRejectionsMode (node:internal/process/promises:394:5) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  error Error: w | at <file>:84:33 | at Object.uncaughtError (<file>:19:18) | at Immediate.<anonymous> (<file>:107:17) | at process.processImmediate (node:internal/timers:505:21)
+immediate uncaughtErrorLike
+  uncaughtException unhandledRejection false UnhandledPromiseRejection ERR_UNHANDLED_REJECTION code,name | at Object.onceWrapper (node:events:622:26) | at process.emit (node:events:507:28) | at process._fatalException (node:internal/process/execution:154:25) | at throwUnhandledRejectionsMode (node:internal/process/promises:394:5) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  error UnhandledPromiseRejection: This error originated either by throwing inside of an async function without a catch block, or by rejecting a promise which was not handled with .catch(). The promise rejected with the reason "Error". | at throwUnhandledRejectionsMode (node:internal/process/promises:392:7) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+immediate uncaughtOwnStack
+  uncaughtException unhandledRejection true undefined undefined stack | at Object.onceWrapper (node:events:622:26) | at process.emit (node:events:507:28) | at process._fatalException (node:internal/process/execution:154:25) | at throwUnhandledRejectionsMode (node:internal/process/promises:394:5) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  error own stack | -
+timeout await
+  continued | -
+timeout rejected
+  caught | -
+timeout asyncThrow
+  caught | -
+timeout unhandled
+  continued | -
+  unhandledRejection u | at process.emit (node:events:507:28) | at emitUnhandledRejection (node:internal/process/promises:252:13) | at throwUnhandledRejectionsMode (node:internal/process/promises:388:19) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+timeout tick
+  tick | at process.processTicksAndRejections (node:internal/process/task_queues:85:11)
+  caught | at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+timeout late
+  unhandledRejection Error: late | at process.emit (node:events:507:28) | at emitUnhandledRejection (node:internal/process/promises:252:13) | at throwUnhandledRejectionsMode (node:internal/process/promises:388:19) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  rejectionHandled true | at process.emit (node:events:507:28) | at processPromiseRejections (node:internal/process/promises:444:18) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+timeout lateWarned
+  unhandledRejection Error: lateWarned | at process.emit (node:events:507:28) | at emitUnhandledRejection (node:internal/process/promises:252:13) | at throwUnhandledRejectionsMode (node:internal/process/promises:388:19) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  warning PromiseRejectionHandledWarning Promise rejection was handled asynchronously (rejection id: 36) 36 | at process.emit (node:events:519:35) | at doEmitWarning (node:internal/process/warning:85:11) | at process.processTicksAndRejections (node:internal/process/task_queues:89:21) | at handledRejection (node:internal/process/promises:283:23) | at promiseRejectHandler (node:internal/process/promises:192:7) | at Promise.then (<anonymous>) | at Promise.catch (<anonymous>) | at Timeout._onTimeout (<file>:76:14) | at listOnTimeout (node:internal/timers:608:17) | at process.processTimers (node:internal/timers:543:7)
+timeout uncaughtString
+  uncaughtException unhandledRejection false UnhandledPromiseRejection ERR_UNHANDLED_REJECTION code,name | at Object.onceWrapper (node:events:622:26) | at process.emit (node:events:507:28) | at process._fatalException (node:internal/process/execution:154:25) | at throwUnhandledRejectionsMode (node:internal/process/promises:394:5) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  error UnhandledPromiseRejection: This error originated either by throwing inside of an async function without a catch block, or by rejecting a promise which was not handled with .catch(). The promise rejected with the reason "v". | at throwUnhandledRejectionsMode (node:internal/process/promises:392:7) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+timeout uncaughtError
+  uncaughtException unhandledRejection true Error undefined  | at Object.onceWrapper (node:events:622:26) | at process.emit (node:events:507:28) | at process._fatalException (node:internal/process/execution:154:25) | at throwUnhandledRejectionsMode (node:internal/process/promises:394:5) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  error Error: w | at <file>:84:33 | at Object.uncaughtError (<file>:19:18) | at Timeout._onTimeout (<file>:107:17) | at listOnTimeout (node:internal/timers:608:17) | at process.processTimers (node:internal/timers:543:7)
+timeout uncaughtErrorLike
+  uncaughtException unhandledRejection false UnhandledPromiseRejection ERR_UNHANDLED_REJECTION code,name | at Object.onceWrapper (node:events:622:26) | at process.emit (node:events:507:28) | at process._fatalException (node:internal/process/execution:154:25) | at throwUnhandledRejectionsMode (node:internal/process/promises:394:5) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  error UnhandledPromiseRejection: This error originated either by throwing inside of an async function without a catch block, or by rejecting a promise which was not handled with .catch(). The promise rejected with the reason "Error". | at throwUnhandledRejectionsMode (node:internal/process/promises:392:7) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+timeout uncaughtOwnStack
+  uncaughtException unhandledRejection true undefined undefined stack | at Object.onceWrapper (node:events:622:26) | at process.emit (node:events:507:28) | at process._fatalException (node:internal/process/execution:154:25) | at throwUnhandledRejectionsMode (node:internal/process/promises:394:5) | at processPromiseRejections (node:internal/process/promises:475:17) | at process.processTicksAndRejections (node:internal/process/task_queues:106:32)
+  error own stack | -

@@ -667,8 +667,7 @@ func (c *vcall) run(id Validator) (js.Value, error) {
 		v := c.a[0]
 		ok := v.IsFunction()
 		if ok {
-			_, async := c.m.r.FunctionKind(v)
-			ok = !async
+			ok = !goutil.IsAsyncFunction(c.m.r, v)
 		}
 		return js.Value{}, c.typeIs(ok, 474, 11, "Function")
 	case ValidatePort:
@@ -973,7 +972,7 @@ func (c *vcall) validateEncoding() error {
 	}
 	c.at(408, 23)
 	length, err := goutil.Get(c.m.r, data, c.str("length"))
-	if err != nil || !normalized.IsString() || normalized.String() != "hex" {
+	if err != nil || !normalized.EqualsString("hex") {
 		return err
 	}
 	c.at(410, 46)

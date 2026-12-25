@@ -282,6 +282,9 @@ func callSiteMethodTable() map[string]func(vm *VM, f traceFrame) (value.Value, e
 		},
 		"getScriptNameOrSourceURL": func(vm *VM, f traceFrame) (value.Value, error) {
 			m, _ := vm.frameProto(f)
+			if u := m.art.SourceURL; u != "" {
+				return vm.allocStr(u)
+			}
 			if anonymousUnit(m.resourceName()) {
 				return value.Undefined, nil
 			}
@@ -320,7 +323,7 @@ func callSiteMethodTable() map[string]func(vm *VM, f traceFrame) (value.Value, e
 			if m.evalSite == "" {
 				return value.Undefined, nil
 			}
-			return vm.allocStr(m.evalSite)
+			return vm.allocStr(m.evalOrigin())
 		},
 		"isToplevel": func(vm *VM, f traceFrame) (value.Value, error) {
 			return value.Bool(vm.frameToplevel(f)), nil
@@ -392,29 +395,52 @@ func (vm *VM) enclosingPos(f traceFrame) (line, col int) {
 	}
 }
 
-// evalSiteOf is V8's eval origin for code the running frame evaluates: "eval at name (where)".
+// evalSiteOf is V8's FormatEvalOrigin for code the running frame evaluates: "eval at name (where)",
+// where being the caller's own origin when it is eval code, else its script's name and position. The
+// caller is named by its debug name, which eval code's top level has none of.
 func (vm *VM) evalSiteOf() string {
 	f, ok := vm.topScriptFrame()
 	if !ok {
 		return ""
 	}
 	sf := vm.frameInfo(f)
-	name := sf.FunctionName
+	name := vm.frameDebugName(f)
 	if name == "" {
 		name = "<anonymous>"
 	}
-	return "eval at " + name + " (" + vm.frameLocation(f, sf) + ")"
+	if m, _ := vm.frameProto(f); m.evalSite != "" {
+		return "eval at " + name + " (" + m.evalOrigin() + ")"
+	}
+	return "eval at " + name + " (" + sf.ScriptName + linePos(sf) + ")"
 }
 
-// frameLocation is where frame f is, as a stack line shows it: "file:line:col", an eval's origin
-// first.
-func (vm *VM) frameLocation(f traceFrame, sf StackFrame) string {
-	loc := sf.ScriptName
-	if sf.Line > 0 {
-		loc += ":" + strconv.Itoa(sf.Line) + ":" + strconv.Itoa(sf.Column)
+// evalOrigin is V8's FormatEvalOrigin of m, eval code: its sourceURL, else where it was made.
+func (m *module) evalOrigin() string {
+	if m.art.SourceURL != "" {
+		return m.art.SourceURL
 	}
-	if m, _ := vm.frameProto(f); m.evalSite != "" {
+	return m.evalSite
+}
+
+// frameLocation is where frame f is, as a stack line shows it (V8's AppendFileLocation):
+// "file:line:col", the file named by the script's sourceURL when it has one, and eval code with no
+// sourceURL led by its origin.
+func (vm *VM) frameLocation(f traceFrame, sf StackFrame) string {
+	m, _ := vm.frameProto(f)
+	if u := m.art.SourceURL; u != "" {
+		return u + linePos(sf)
+	}
+	loc := sf.ScriptName + linePos(sf)
+	if m.evalSite != "" {
 		loc = m.evalSite + ", " + loc
 	}
 	return loc
+}
+
+// linePos is ":line:col" of sf, "" when its position is unknown.
+func linePos(sf StackFrame) string {
+	if sf.Line <= 0 {
+		return ""
+	}
+	return ":" + strconv.Itoa(sf.Line) + ":" + strconv.Itoa(sf.Column)
 }

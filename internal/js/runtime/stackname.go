@@ -25,20 +25,29 @@ func (vm *VM) jsFuncProto(ref uint32) *bytecode.FuncProto {
 
 // sharedName is V8's SharedFunctionInfo::DebugName of flat function fn: its name as compiled, else the
 // name V8's inferrer gave it; empty for the function `new Function` makes, which V8 marks to print as
-// anonymous, and V8's name for a class's instance field initializer.
+// anonymous, and V8's names for a class's instance and static member initializers.
 func (vm *VM) sharedName(fn uint32) string {
+	switch vm.protoRef(fn).MemberInit {
+	case bytecode.MemberInitInstance:
+		return "<instance_members_initializer>"
+	case bytecode.MemberInitStatic:
+		return "<static_initializer>"
+	}
+	return vm.codeName(fn)
+}
+
+// codeName is V8's SharedFunctionInfo::DebugNameCStr of flat function fn, the name its code is logged
+// under: sharedName's, but a class's member initializer has its class's own name, and a script's or
+// module's top level has none.
+func (vm *VM) codeName(fn uint32) string {
 	m := vm.modules[vm.fnRefMid(fn)]
-	if m.art.SourceName == dynamicFunctionSource && fn-m.fnBase == 1 {
+	if i := fn - m.fnBase; i == 0 || (i == 1 && m.art.SourceName == dynamicFunctionSource) {
 		return ""
 	}
-	p := vm.protoRef(fn)
-	switch p.Name {
-	case "":
-		return m.inferredName(fn - m.fnBase)
-	case fieldInitName:
-		return "<instance_members_initializer>"
+	if p := vm.protoRef(fn); p.Name != "" || p.MemberInit != 0 {
+		return p.Name
 	}
-	return p.Name
+	return m.inferredName(fn - m.fnBase)
 }
 
 // inferredName is the name V8's FuncNameInferrer gives the module's unnamed function i (`o.a.b =
@@ -53,7 +62,7 @@ func (m *module) inferredName(i uint32) string {
 	if m.names == nil {
 		s := m.art.Parse
 		names, err := parser.InferNames(m.art.Source, ast.ParseSpec{Kind: ast.SourceKind(s.Kind), StrictEval: s.StrictEval,
-			NoUsing: s.NoUsing, Eager: s.Eager, Params: s.Params, Extensions: int(s.Extensions)})
+			Without: ast.Syntax(s.Without), Eager: s.Eager, Params: s.Params, Extensions: int(s.Extensions)})
 		if err != nil || names == nil {
 			names = parser.Names{}
 		}
@@ -69,11 +78,15 @@ func (m *module) inferredName(i uint32) string {
 
 // unitName is the name of unit up (bytecode.FuncProto.UnitUp) as V8 compiles it: a function's own,
 // unless V8 compiles that function with the code around it, whose unit's it then is; empty for the
-// program.
+// program, and for a class's member initializer, which V8's parser makes with no name its inferrer
+// sees.
 func (m *module) unitName(up int32) string {
 	for up != 0 {
 		if up > 0 {
 			p := &m.art.Funcs[up-1]
+			if p.MemberInit != 0 {
+				return ""
+			}
 			if n, ok := m.names.At(m.art.Source, p.SourceText); !ok || !n.Eager {
 				return p.Name
 			}
@@ -89,13 +102,10 @@ func (m *module) unitName(up int32) string {
 	return ""
 }
 
-// fieldInitName is the compiled name of a class's instance field initializer.
-const fieldInitName = "<field-init>"
-
 // isFieldInitializer reports whether function object fn is a class's instance field initializer.
 func (vm *VM) isFieldInitializer(fn uint32) bool {
 	p := vm.jsFuncProto(fn)
-	return p != nil && p.Name == fieldInitName
+	return p != nil && p.MemberInit == bytecode.MemberInitInstance
 }
 
 // debugName is V8's JSFunction::GetDebugName of function object ref: a "name" a script redefined to
@@ -109,8 +119,10 @@ func (vm *VM) debugName(ref uint32) string {
 	if vm.readU32(cell, value.FuncFlagsOff)&value.FuncFlagLazyMeta != 0 {
 		return vm.sharedName(fn)
 	}
-	if n, ok := vm.dataProperty(ref, "name"); ok && n.IsString() {
-		if s := vm.strContentBE(n.Ref()); s != vm.protoRef(fn).Name {
+	if n, holder, ok := vm.dataPropertyAt(ref, "name"); ok && n.IsString() {
+		s := vm.strContentBE(n.Ref())
+		native := holder != ref && !vm.featureOn(FeatureFunctionNames) && vm.isPlainFunction(holder) && s == vm.sharedNameOf(holder)
+		if s != vm.protoRef(fn).Name && !native {
 			return s
 		}
 	}
@@ -129,6 +141,16 @@ func (vm *VM) frameEval(f traceFrame) bool {
 // frameFunctionName is V8's CallSiteInfo::GetFunctionName: the debug name of the frame's function,
 // "eval" for an unnamed one eval made, "" (null) for any other unnamed one.
 func (vm *VM) frameFunctionName(f traceFrame) string {
+	name := vm.frameDebugName(f)
+	if name == "" && vm.frameEval(f) {
+		return "eval"
+	}
+	return name
+}
+
+// frameDebugName is the debug name of the frame's function (V8's SharedFunctionInfo::DebugName), ""
+// for an unnamed one.
+func (vm *VM) frameDebugName(f traceFrame) string {
 	var name string
 	switch {
 	case f.flags&frameBuiltin != 0:
@@ -152,9 +174,6 @@ func (vm *VM) frameFunctionName(f traceFrame) string {
 		name = vm.debugName(f.fnObj.Ref())
 	case vm.fnRefIdx(f.fn) != 0:
 		name = vm.sharedName(f.fn)
-	}
-	if name == "" && vm.frameEval(f) {
-		return "eval"
 	}
 	return name
 }
@@ -197,8 +216,8 @@ func (vm *VM) isProxyObject(ref uint32) bool {
 }
 
 // frameTypeName is V8's CallSiteInfo::GetTypeName: for a method call, the debug name of a function
-// receiver when it has one, "Proxy" for a proxy receiver, else the receiver's constructor name
-// (JSReceiver::GetConstructorName); "" (null) otherwise.
+// receiver when it has one (FeatureFunctionNames), "Proxy" for a proxy receiver, else the
+// receiver's constructor name (JSReceiver::GetConstructorName); "" (null) otherwise.
 func (vm *VM) frameTypeName(f traceFrame) string {
 	if !vm.frameMethodCall(f) {
 		return ""
@@ -206,7 +225,7 @@ func (vm *VM) frameTypeName(f traceFrame) string {
 	if name := inlineRecvName(f.flags); name != "" {
 		return name
 	}
-	if f.recv.IsFunction() && vm.isPlainFunction(f.recv.Ref()) {
+	if vm.featureOn(FeatureFunctionNames) && f.recv.IsFunction() && vm.isPlainFunction(f.recv.Ref()) {
 		if name := vm.debugName(f.recv.Ref()); name != "" {
 			return name
 		}
@@ -350,7 +369,7 @@ func (vm *VM) constructorName(v value.Value) string {
 			if p := vm.jsFuncProto(c.Ref()); p != nil && p.DerivedCtor {
 				break
 			}
-			if name := vm.debugName(c.Ref()); name != "" && name != "Object" {
+			if name := vm.ctorMapName(c.Ref()); name != "" && name != "Object" {
 				return name
 			}
 		}
@@ -392,7 +411,7 @@ func (vm *VM) constructorName(v value.Value) string {
 // function object its frame keeps.
 func (vm *VM) generatorDebugName(c uint32) string {
 	fn := vm.readU32(c, value.GenFuncOff)
-	if frame := vm.readU32(c, value.GenFrameOff); frame != 0 {
+	if frame := vm.readU32(c, value.GenFrameOff); frame != 0 && vm.featureOn(FeatureFunctionNames) {
 		if fo := vm.readFuncObj(mem.Ref(frame), vm.protoRef(fn).NumRegs); fo.IsFunction() {
 			return vm.debugName(fo.Ref())
 		}
@@ -400,11 +419,27 @@ func (vm *VM) generatorDebugName(c uint32) string {
 	return vm.sharedName(fn)
 }
 
+// ctorMapName is the name GetConstructorName gives an object by the function its map was made by:
+// the function's debug name, its compiled name without FeatureFunctionNames (V8 12.9's
+// SharedFunctionInfo::DebugName).
+func (vm *VM) ctorMapName(ref uint32) string {
+	if vm.featureOn(FeatureFunctionNames) {
+		return vm.debugName(ref)
+	}
+	return vm.sharedNameOf(ref)
+}
+
 // isPlainFunction reports whether function object ref is a JSFunction to V8: a JavaScript function
 // or a builtin, not a bound function or a proxy.
 func (vm *VM) isPlainFunction(ref uint32) bool {
 	cell := vm.objInternal(ref)
 	return cell != 0 && vm.mem.Cell(mem.Ref(cell)).Tag == value.TagFuncCell
+}
+
+// isClassCtor reports whether function object ref is a class's constructor.
+func (vm *VM) isClassCtor(ref uint32) bool {
+	p := vm.jsFuncProto(ref)
+	return p != nil && p.IsClassCtor
 }
 
 // sharedNameOf is V8's SharedFunctionInfo::DebugName of function object ref: the compiled name of a
@@ -622,9 +657,15 @@ func (vm *VM) frameName(f traceFrame) string {
 	return fname
 }
 
-// methodCallName is V8's AppendMethodCall.
+// methodCallName is V8's AppendMethodCall: V8 12.9's types a class constructor receiver by its debug
+// name (without FeatureFunctionNames).
 func (vm *VM) methodCallName(f traceFrame, fname string) string {
 	typeName := vm.frameTypeName(f)
+	if !vm.featureOn(FeatureFunctionNames) && f.recv.IsFunction() && vm.isClassCtor(f.recv.Ref()) {
+		if name := vm.debugName(f.recv.Ref()); name != "" {
+			typeName = name
+		}
+	}
 	method := vm.frameMethodName(f)
 	var b strings.Builder
 	if fname != "" {

@@ -23,6 +23,11 @@ type signalWrap struct {
 	closed  bool
 }
 
+// InterruptSigint offers SIGINT to the newest vm run breaking on it (breakOnSigint), which it ends with
+// ERR_SCRIPT_EXECUTION_INTERRUPTED, and reports whether one took it: an embedder offers each SIGINT
+// here before the program. It is safe from any goroutine.
+func InterruptSigint() bool { return builtin.InterruptSigint() }
+
 // HasSignalHandler reports whether a started Signal handle watches sig. It is safe from any
 // goroutine.
 func (loop *EventLoop) HasSignalHandler(sig int) bool {
@@ -95,7 +100,7 @@ func signalWrapBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	ctor, err := r.NewConstructor("Signal", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor("Signal", func(call js.FunctionCall) (js.Value, error) {
 		loop := Get(r)
 		if loop == nil {
 			return js.Value{}, r.ThrowTypeError("Signal needs an event loop")
@@ -108,7 +113,7 @@ func signalWrapBinding(r *js.Runtime) (js.Value, error) {
 		s := &signalWrap{loop: loop, wrap: w, handle: loop.NewHandle()}
 		s.handle.Unref()
 		userRef := true
-		s.untrack = loop.TrackHandleWrap(w, func() bool { return userRef && !s.closed })
+		s.untrack = loop.TrackHandleWrap(w, s, func() bool { return userRef && !s.closed })
 		syncRef := func() {
 			if userRef && s.signum != 0 && !s.closed {
 				s.handle.Ref()

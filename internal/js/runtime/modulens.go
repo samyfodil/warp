@@ -12,6 +12,7 @@ import (
 	"sort"
 
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 	"github.com/samyfodil/warp/internal/wtf8"
 )
@@ -40,12 +41,104 @@ func (vm *VM) boxForBinding(mid int, local string) uint32 {
 	return 0
 }
 
+// placeholderBox is the box of module mid's top-level binding local before its body has run, holding
+// what the module's prologue first gives the binding's register: uninitialized for a let, const or
+// class, undefined for the rest. 0 when the module has no such binding.
+//
+// A function declaration's binding reads undefined here until the body starts, where V8 has
+// instantiated the function at link time. Only a host read between Instantiate and Evaluate sees
+// that; inside a graph a module's prologue hoists its functions before its dependencies run. Closing
+// it means running the prologue at that read, up to the main's OpGenStart, and parking the frame
+// there for Evaluate to resume.
+func (vm *VM) placeholderBox(mid int, local string) (uint32, error) {
+	m := vm.modules[mid]
+	if len(m.art.Funcs) == 0 {
+		return 0, nil
+	}
+	shapeIdx := m.art.Funcs[0].EnvShapeIdx
+	if int(shapeIdx) >= len(m.envShapes) {
+		return 0, nil
+	}
+	keyRef, err := vm.internPropKey(local)
+	if err != nil {
+		return 0, err
+	}
+	if box, ok := m.placeholders[keyRef]; ok {
+		return box, nil
+	}
+	sh := m.envShapes[shapeIdx]
+	for i, nm := range sh.names {
+		if nm != keyRef {
+			continue
+		}
+		box, err := vm.allocBox(prologueInit(m.art, sh.regs[i]))
+		if err != nil {
+			return 0, err
+		}
+		if m.placeholders == nil {
+			m.placeholders = map[uint32]uint32{}
+		}
+		m.placeholders[keyRef] = box
+		return box, nil
+	}
+	return 0, nil
+}
+
+// prologueInit is the value the <main> prologue of art first loads into register reg: the TDZ
+// sentinel (OpLoadTDZ) for a lexical binding, else undefined.
+func prologueInit(art *bytecode.Artifact, reg uint16) value.Value {
+	main := &art.Funcs[0]
+	code := art.Code[main.Entry : main.Entry+main.Length]
+	for pc := 0; pc < len(code); pc += bytecode.InstrSize {
+		switch op, a, _, _ := bytecode.DecodeAt(code, pc); op {
+		case bytecode.OpLoadTDZ:
+			if a == reg {
+				return value.Missing(0)
+			}
+		case bytecode.OpLoadUndef:
+			if a == reg {
+				return value.Undefined
+			}
+		case bytecode.OpBoxLocal:
+			return value.Undefined
+		}
+	}
+	return value.Undefined
+}
+
+// adoptPlaceholders makes the boxes a namespace taken before module mid's body ran views the boxes
+// of its bindings: at the prologue's publish (OpEnvPublish), which runs before anything has captured
+// the boxes the prologue just made, each binding register takes over its placeholder, with the value
+// the prologue gave the binding.
+func (vm *VM) adoptPlaceholders(mid int, frame mem.Ref, sh resolvedEnvShape) {
+	m := vm.modules[mid]
+	for i, nm := range sh.names {
+		box, ok := m.placeholders[nm]
+		if !ok {
+			continue
+		}
+		reg := sh.regs[i]
+		if made := vm.getReg(frame, reg); made.IsBox() {
+			vm.writeBox(box, vm.readBox(made.Ref()))
+			vm.setReg(frame, reg, value.NewBox(box))
+		}
+	}
+	m.placeholders = nil
+}
+
 // buildModuleNamespace builds (and caches on module.namespace) the Module Namespace exotic for module
 // mid: a null-prototype, non-extensible object whose own keys are the module's exported names (sorted,
 // code-unit order) each backed by the defining module's live binding box, plus a non-enumerable
 // Symbol.toStringTag "Module". It evaluates re-export sources first so their bindings exist, and caches
 // the object eagerly before populating so a circular re-entry shares the same (being-filled) namespace.
 func (vm *VM) buildModuleNamespace(mid int) (value.Value, error) {
+	return vm.buildNamespace(mid, false)
+}
+
+// buildNamespace is buildModuleNamespace, or, early, the namespace the host reads of an instantiated
+// module before its body runs (V8's Module::GetModuleNamespace): it evaluates nothing, and views the
+// bindings as instantiation left them (placeholderBox).
+func (vm *VM) buildNamespace(mid int, early bool) (value.Value, error) {
 	m := vm.modules[mid]
 	if m.namespace.IsObjectLike() {
 		return m.namespace, nil // already built, or being built (circular re-entry)
@@ -71,7 +164,7 @@ func (vm *VM) buildModuleNamespace(mid int) (value.Value, error) {
 	// the moment the module is LOADED, and the whole point of the source phase is that the module is
 	// never linked or evaluated.
 	for _, ie := range art.ModuleRecord.IndirectExports {
-		if ie.Import == bytecode.ImportNameSource {
+		if ie.Import == bytecode.ImportNameSource || early {
 			continue
 		}
 		if _, e := vm.resolveModule(m.path, ie.Source, false, art.ModuleRecord.RequestAttrs[ie.Source]); e != nil {
@@ -79,6 +172,9 @@ func (vm *VM) buildModuleNamespace(mid int) (value.Value, error) {
 		}
 	}
 	for _, src := range art.ModuleRecord.StarExports {
+		if early {
+			break
+		}
 		if _, e := vm.resolveModule(m.path, src, false, art.ModuleRecord.RequestAttrs[src]); e != nil {
 			return value.Undefined, e
 		}
@@ -123,7 +219,7 @@ func (vm *VM) buildModuleNamespace(mid int) (value.Value, error) {
 			if !ok {
 				continue
 			}
-			nsv, e := vm.buildModuleNamespace(srcMid)
+			nsv, e := vm.buildNamespace(srcMid, early && vm.modules[srcMid].status < modEvaluating)
 			if e != nil {
 				return value.Undefined, e
 			}
@@ -137,6 +233,11 @@ func (vm *VM) buildModuleNamespace(mid int) (value.Value, error) {
 			continue
 		}
 		box := vm.boxForBinding(defMid, res.name)
+		if box == 0 && early && vm.modules[defMid].status < modEvaluating {
+			if box, kerr = vm.placeholderBox(defMid, res.name); kerr != nil {
+				return value.Undefined, kerr
+			}
+		}
 		if box == 0 {
 			continue // defining module not yet published / binding absent
 		}

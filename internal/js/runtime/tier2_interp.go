@@ -268,6 +268,7 @@ func (h *tier2Host) Poll() error {
 			if vm.deadlinePassed() {
 				return ErrDeadlineExceeded
 			}
+			vm.RunInterrupts()
 		}
 	}
 	return nil

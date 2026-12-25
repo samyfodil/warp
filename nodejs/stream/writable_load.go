@@ -342,7 +342,7 @@ func newWritable(r *js.Runtime) (*writableMod, error) {
 				if err != nil {
 					return js.Value{}, err
 				}
-				if !(name.IsString() && name.String() == "AbortError") {
+				if !(name.EqualsString("AbortError")) {
 					return js.Value{}, r.RejectPromise(p, e)
 				}
 			}

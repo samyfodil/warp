@@ -15,3 +15,7 @@ func TestDecoder(t *testing.T) { nodetest.Check(t, "testdata/decoder.js", nil) }
 // "get" accessors), what an instance owns, encodings by every spelling, and calls without new,
 // detached, on other receivers, overridden and subclassed.
 func TestShape(t *testing.T) { nodetest.Check(t, "testdata/shape.js", nil) }
+
+// StringDecoder's throws in node's frames: the constructor's encodings and receivers, write's argument
+// and receiver, end's and text's calls of this.write and buf.slice, the accessors on other receivers.
+func TestFrames(t *testing.T) { nodetest.Check(t, "testdata/frames.js", nil) }

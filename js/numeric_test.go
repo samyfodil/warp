@@ -188,8 +188,8 @@ func TestToInt32(t *testing.T) {
 	}
 }
 
-// LessThan and GreaterThan answer as JS's < and > do on the same operands, converting them in the
-// same order with the same hint.
+// LessThan, GreaterThan, LessThanOrEqual and GreaterThanOrEqual answer as JS's <, >, <= and >= do on
+// the same operands, converting them in the same order with the same hint.
 func TestRelational(t *testing.T) {
 	r := newRT(t)
 	must(t)(r.RunString(`var log = [];
@@ -201,16 +201,15 @@ func TestRelational(t *testing.T) {
 	}
 	for _, a := range operands {
 		for _, b := range operands {
-			for _, op := range []string{"<", ">"} {
+			for _, op := range []string{"<", ">", "<=", ">="} {
 				must(t)(r.RunString(`log.length = 0`))
 				want := must(t)(r.RunString(`String(` + a + ` ` + op + ` ` + b + `) + " " + log.join()`)).String()
 				must(t)(r.RunString(`log.length = 0`))
 				x, y := must(t)(r.RunString(a)), must(t)(r.RunString(b))
 				must(t)(r.RunString(`log.length = 0`))
-				f := r.LessThan
-				if op == ">" {
-					f = r.GreaterThan
-				}
+				f := map[string]func(a, b Value) (bool, error){
+					"<": r.LessThan, ">": r.GreaterThan, "<=": r.LessThanOrEqual, ">=": r.GreaterThanOrEqual,
+				}[op]
 				got, err := f(x, y)
 				if err != nil {
 					t.Fatalf("%s %s %s: %v", a, op, b, err)
@@ -224,6 +223,9 @@ func TestRelational(t *testing.T) {
 	for _, src := range []string{`Symbol("s")`, `({ valueOf() { throw new RangeError("v"); } })`} {
 		if _, err := r.LessThan(r.Number(1), must(t)(r.RunString(src))); err == nil {
 			t.Errorf("1 < %s did not throw", src)
+		}
+		if _, err := r.GreaterThanOrEqual(r.Number(1), must(t)(r.RunString(src))); err == nil {
+			t.Errorf("1 >= %s did not throw", src)
 		}
 	}
 }

@@ -8,12 +8,16 @@ import (
 )
 
 // node's lib/internal/events/abort_listener.js: addAbortListener, one function per runtime, which
-// events exports and node's lib requires as internal/events/abort_listener.
+// events exports and node's lib requires as internal/events/abort_listener. It runs in node's
+// frames, so what it throws shows node's stack.
+
+const abortScript = "node:internal/events/abort_listener"
 
 type abortListenerKey struct{}
 
 type abortListener struct {
 	r                *js.Runtime
+	f                *goutil.Frames
 	fn, dispose, run js.Value
 }
 
@@ -21,7 +25,7 @@ func abortListenerOf(r *js.Runtime) (*abortListener, error) {
 	if a, ok := r.Data(abortListenerKey{}).(*abortListener); ok {
 		return a, nil
 	}
-	a := &abortListener{r: r}
+	a := &abortListener{r: r, f: goutil.NewFrames(r, abortScript)}
 	if err := r.Unscoped(a.init); err != nil {
 		return nil, err
 	}
@@ -40,29 +44,35 @@ func (a *abortListener) init() error {
 	// ahead, undefined when the signal was already aborted.
 	if a.dispose, err = r.NewMethod("", 0, func(call js.FunctionCall) (js.Value, error) {
 		signal := call.Argument(0)
-		if signal.IsUndefined() {
-			return js.Value{}, nil
-		}
-		remove, err := goutil.Get(r, signal, a.val("removeEventListener"))
-		if err != nil {
-			return js.Value{}, err
-		}
-		if !remove.IsFunction() {
-			return js.Value{}, r.ThrowTypeError("signal.removeEventListener is not a function")
-		}
-		_, err = remove.Call(signal, a.val("abort"), call.Argument(1))
-		return js.Value{}, err
+		return js.Value{}, a.f.Method("[Symbol.dispose]", 46, 7, call.This, js.Value{}, func() error {
+			if signal.IsUndefined() {
+				return nil
+			}
+			return a.f.In("removeEventListener", 40, 14, func() error {
+				remove, err := goutil.Get(r, signal, a.val("removeEventListener"))
+				if err != nil {
+					return err
+				}
+				if !remove.IsFunction() {
+					return r.ThrowTypeError("signal.removeEventListener is not a function")
+				}
+				_, err = remove.Call(signal, a.val("abort"), call.Argument(1))
+				return err
+			})
+		})
 	}); err != nil {
 		return err
 	}
 	// run is () => listener(), with listener bound ahead.
 	if a.run, err = r.NewMethod("", 0, func(call js.FunctionCall) (js.Value, error) {
 		listener := call.Argument(0)
-		if !listener.IsFunction() {
-			return js.Value{}, r.ThrowTypeError("listener is not a function")
-		}
-		_, err := listener.Call(js.Value{})
-		return js.Value{}, err
+		return js.Value{}, a.f.In("", 34, 26, func() error {
+			if !listener.IsFunction() {
+				return r.ThrowTypeError("listener is not a function")
+			}
+			_, err := listener.Call(js.Value{})
+			return err
+		})
 	}); err != nil {
 		return err
 	}
@@ -86,24 +96,37 @@ func (a *abortListener) internal(id, name string) (js.Value, error) {
 }
 
 // add is addAbortListener(signal, listener).
-func (a *abortListener) add(call js.FunctionCall) (js.Value, error) {
+func (a *abortListener) add(call js.FunctionCall) (out js.Value, err error) {
+	return out, a.f.Method("addAbortListener", 25, 14, call.This, a.fn, func() error {
+		out, err = a.addBody(call.Argument(0), call.Argument(1))
+		return err
+	})
+}
+
+func (a *abortListener) at(line, col int) { a.f.At("addAbortListener", line, col) }
+
+func (a *abortListener) addBody(signal, listener js.Value) (js.Value, error) {
 	r := a.r
-	signal, listener := call.Argument(0), call.Argument(1)
 	if signal.IsUndefined() {
+		a.at(26, 11)
 		return js.Value{}, errors.ArgType(r, "signal", []string{"AbortSignal"}, signal)
 	}
+	a.at(28, 3)
 	if err := errors.ValidateAbortSignal(r, signal, "signal"); err != nil {
 		return js.Value{}, err
 	}
+	a.at(29, 3)
 	if err := errors.ValidateFunction(r, listener, "listener"); err != nil {
 		return js.Value{}, err
 	}
+	a.at(32, 14)
 	aborted, err := goutil.Get(r, signal, a.val("aborted"))
 	if err != nil {
 		return js.Value{}, err
 	}
 	removeSignal, removeListener := js.Value{}, js.Value{}
 	if aborted.ToBoolean() {
+		a.at(33, 24)
 		queueMicrotask, err := a.internal("internal/process/task_queues", "queueMicrotask")
 		if err != nil {
 			return js.Value{}, err
@@ -112,10 +135,12 @@ func (a *abortListener) add(call js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(34, 5)
 		if _, err := queueMicrotask.Call(js.Value{}, run); err != nil {
 			return js.Value{}, err
 		}
 	} else {
+		a.at(36, 32)
 		resist, err := a.internal("internal/event_target", "kResistStopPropagation")
 		if err != nil {
 			return js.Value{}, err
@@ -133,6 +158,7 @@ func (a *abortListener) add(call js.FunctionCall) (js.Value, error) {
 		if err := opts.SetKey(resist, a.val(true)); err != nil {
 			return js.Value{}, err
 		}
+		a.at(38, 12)
 		add, err := goutil.Get(r, signal, a.val("addEventListener"))
 		if err != nil {
 			return js.Value{}, err

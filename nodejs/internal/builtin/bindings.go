@@ -10,7 +10,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/dotenv"
 	"github.com/samyfodil/warp/nodejs/internal/nodeutil"
-	sd "github.com/samyfodil/warp/nodejs/string_decoder"
+	sd "github.com/samyfodil/warp/nodejs/internal/stringdecoder"
 )
 
 // The bindings node's C++ side gives the ported lib/*.js files, written in Go (and, where a binding
@@ -22,19 +22,66 @@ func init() {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if err := utilIntrospection(r, o); err != nil {
+		priv, err := r.NewObject()
+		if err != nil {
 			return js.Value{}, err
 		}
-		// defineLazyProperties(target, id, keys, enumerable = true): node's DefineLazyProperties.
-		err = goutil.SetFunc(r, o, "defineLazyProperties", func(call js.FunctionCall) (js.Value, error) {
-			keys, err := arrayItems(call.Argument(2))
+		for _, p := range privateSymbols {
+			sym, err := PrivateSymbol(r, p[0])
 			if err != nil {
 				return js.Value{}, err
 			}
-			enumerable := call.Argument(3).IsUndefined() || call.Argument(3).ToBoolean()
-			return js.Value{}, DefineLazyProperties(r, call.Argument(0), call.Argument(1), keys, enumerable)
-		})
+			if err := priv.Set(p[0], sym); err != nil {
+				return js.Value{}, err
+			}
+		}
+		if err := o.Set("privateSymbols", priv); err != nil {
+			return js.Value{}, err
+		}
+		fns := map[string]js.Func{
+			"isInsideNodeModules": func(call js.FunctionCall) (js.Value, error) {
+				limit, err := call.Argument(0).ToInteger()
+				if err != nil {
+					return js.Value{}, err
+				}
+				return r.ToValue(IsInsideNodeModules(r, int(limit), call.Argument(1).ToBoolean()))
+			},
+			// defineLazyProperties(target, id, keys, enumerable = true): node's DefineLazyProperties.
+			"defineLazyProperties": func(call js.FunctionCall) (js.Value, error) {
+				keys, err := arrayItems(call.Argument(2))
+				if err != nil {
+					return js.Value{}, err
+				}
+				enumerable := call.Argument(3).IsUndefined() || call.Argument(3).ToBoolean()
+				return js.Value{}, DefineLazyProperties(r, call.Argument(0), call.Argument(1), keys, enumerable)
+			},
+			"getCallSites": func(call js.FunctionCall) (js.Value, error) {
+				frames, err := call.Argument(0).ToInteger()
+				if err != nil {
+					return js.Value{}, err
+				}
+				return CallSites(r, int(frames))
+			},
+			"sleep": func(call js.FunctionCall) (js.Value, error) {
+				ms, err := call.Argument(0).ToInteger()
+				if err != nil {
+					return js.Value{}, err
+				}
+				time.Sleep(time.Duration(ms) * time.Millisecond)
+				return js.Value{}, nil
+			},
+		}
+		constants, err := utilIntrospection(r, fns)
 		if err != nil {
+			return js.Value{}, err
+		}
+		if err := o.Set("constants", constants); err != nil {
+			return js.Value{}, err
+		}
+		// node_util.cc's order.
+		if err := goutil.SetFuncs(r, o, fns, "isInsideNodeModules", "defineLazyProperties", "getPromiseDetails",
+			"getProxyDetails", "previewEntries", "getOwnNonIndexProperties", "getConstructorName",
+			"getExternalValue", "getCallSites", "sleep"); err != nil {
 			return js.Value{}, err
 		}
 		// parseEnv(content) is node's ParseEnv: Dotenv::ParseContent's variables as an object.
@@ -53,22 +100,6 @@ func init() {
 		if err != nil {
 			return js.Value{}, err
 		}
-		priv, err := r.NewObject()
-		if err != nil {
-			return js.Value{}, err
-		}
-		for name := range privateSymbols {
-			sym, err := PrivateSymbol(r, name)
-			if err != nil {
-				return js.Value{}, err
-			}
-			if err := priv.Set(name, sym); err != nil {
-				return js.Value{}, err
-			}
-		}
-		if err := o.Set("privateSymbols", priv); err != nil {
-			return js.Value{}, err
-		}
 		err = goutil.SetFunc(r, o, "guessHandleType", func(call js.FunctionCall) (js.Value, error) {
 			fd, err := call.Argument(0).ToInteger()
 			if err != nil {
@@ -79,35 +110,19 @@ func init() {
 		if err != nil {
 			return js.Value{}, err
 		}
-		err = goutil.SetFunc(r, o, "isInsideNodeModules", func(call js.FunctionCall) (js.Value, error) {
-			limit, err := call.Argument(0).ToInteger()
-			if err != nil {
-				return js.Value{}, err
-			}
-			return r.ToValue(IsInsideNodeModules(r, int(limit), call.Argument(1).ToBoolean()))
-		})
+		// The Environment's should_abort_on_uncaught_toggle: 1, and 0 while a capture callback is set.
+		u32, err := r.Get("Uint32Array")
 		if err != nil {
 			return js.Value{}, err
 		}
-		err = goutil.SetFunc(r, o, "getCallSites", func(call js.FunctionCall) (js.Value, error) {
-			frames, err := call.Argument(0).ToInteger()
-			if err != nil {
-				return js.Value{}, err
-			}
-			return CallSites(r, int(frames))
-		})
+		toggle, err := r.New(u32, r.Number(1))
 		if err != nil {
 			return js.Value{}, err
 		}
-		err = goutil.SetFunc(r, o, "sleep", func(call js.FunctionCall) (js.Value, error) {
-			ms, err := call.Argument(0).ToInteger()
-			if err != nil {
-				return js.Value{}, err
-			}
-			time.Sleep(time.Duration(ms) * time.Millisecond)
-			return js.Value{}, nil
-		})
-		return o, err
+		if err := toggle.SetIndex(0, r.Number(1)); err != nil {
+			return js.Value{}, err
+		}
+		return o, o.Set("shouldAbortOnUncaughtToggle", toggle)
 	})
 
 	// internalBinding('buffer'): the part of node's (src/node_buffer.cc) the ported modules call
@@ -128,12 +143,18 @@ func init() {
 		return o, err
 	})
 	RegisterBinding("string_decoder", stringDecoderBinding)
-	RegisterBinding("event_symbols", EventSymbols)
+	RegisterInternal("internal/events/symbols", func(r *js.Runtime, module js.Value) error {
+		exports, err := EventSymbols(r)
+		if err != nil {
+			return err
+		}
+		return module.Set("exports", exports)
+	})
 }
 
 type eventSymbolsKey struct{}
 
-// EventSymbols is lib/internal/events/symbols.js's exports ({ kFirstEventParam }), made here so
+// EventSymbols is internal/events/symbols's exports ({ kFirstEventParam }), made here so
 // that the events module (nodejs/events, which the loader itself may need before it can run a
 // module) shares the symbol without loading one.
 func EventSymbols(r *js.Runtime) (js.Value, error) {
@@ -234,7 +255,7 @@ func stringDecoderBinding(r *js.Runtime) (js.Value, error) {
 		v    int
 	}{{"kIncompleteCharactersStart", sd.IncompleteStart}, {"kIncompleteCharactersEnd", sd.IncompleteEnd},
 		{"kMissingBytes", sd.MissingBytes}, {"kBufferedBytes", sd.BufferedBytes},
-		{"kEncodingField", sd.EncodingField}, {"kNumFields", sd.NumFields}, {"kSize", sd.Size}} {
+		{"kEncodingField", sd.EncodingField}, {"kNumFields", sd.NumFields}} {
 		if err := o.Set(c.name, c.v); err != nil {
 			return js.Value{}, err
 		}
@@ -250,6 +271,9 @@ func stringDecoderBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if err := o.Set("encodings", encodings); err != nil {
+		return js.Value{}, err
+	}
+	if err := o.Set("kSize", sd.Size); err != nil {
 		return js.Value{}, err
 	}
 	err = goutil.SetFunc(r, o, "decode", func(call js.FunctionCall) (js.Value, error) {

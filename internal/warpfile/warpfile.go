@@ -86,7 +86,7 @@ const (
 )
 
 // Version is the format version this build writes and reads.
-const Version uint16 = 16
+const Version uint16 = 18
 
 // Section ids. Append-only and grouped, with gaps reserved for the sections
 // later slices add — a value, once assigned, never changes, so an older decoder

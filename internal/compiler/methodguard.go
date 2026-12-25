@@ -53,18 +53,17 @@ func (fc *funcCompiler) emitMethodResolve(fn, this uint16, m *ast.MemberExpr, ro
 
 // emitMethodGet is fn = this.<m.Key>, the method a call of m reads. The read is at m's property
 // name, as V8's is: reading it from null or undefined, or a getter's frame, points there, not at
-// whatever came before.
+// whatever came before. The position stays for the arguments' code that has none of its own (an
+// import()), as V8's table gives such code the last position before it.
 func (fc *funcCompiler) emitMethodGet(fn, this uint16, m *ast.MemberExpr) {
-	restore := fc.markPoint(m.Pos)
+	fc.markPos(fc.e.Len(), m.Pos)
 	fc.getNamed(fn, this, m.Key)
-	restore()
 }
 
 // emitMethodIndex is emitMethodGet for a computed member, fn = this[R[key]].
 func (fc *funcCompiler) emitMethodIndex(fn, this, key uint16, m *ast.MemberExpr) {
-	restore := fc.markPoint(m.Pos)
+	fc.markPos(fc.e.Len(), m.Pos)
 	fc.e.Emit(bytecode.OpGetIndex, fn, this, key)
-	restore()
 }
 
 // methodGuardRowForOp is the registry lookup for a fold OPCODE — see bytecode.MethodGuardForOp.

@@ -3,6 +3,7 @@ package goutil
 import (
 	"fmt"
 	"regexp"
+	"strings"
 	"sync"
 
 	"github.com/samyfodil/warp/js"
@@ -121,6 +122,12 @@ func Class(r *js.Runtime, name string, length int, mk FuncMaker, init js.Func) (
 	return build(r, plain, name, length, f)
 }
 
+// ClassFrom is Class for an init function made already: one of a js.FunctionTemplate, whose data
+// keeps what the class's methods share, for a class made per call of the code that makes it.
+func ClassFrom(r *js.Runtime, name string, length int, init js.Value) (js.Value, error) {
+	return build(r, plain, name, length, init)
+}
+
 // ClassWithNewTarget is Class for an init that reads NewTarget, which costs the constructor an
 // argument per construction.
 func ClassWithNewTarget(r *js.Runtime, name string, length int, mk FuncMaker, init js.Func) (js.Value, error) {
@@ -165,6 +172,62 @@ func Subclass(r *js.Runtime, name string, length int, base js.Value, mk FuncMake
 		return js.Value{}, err
 	}
 	return ctor, ctor.DefineDataProperty("length", r.Number(float64(length)), false, false, true)
+}
+
+// A Method is one of a class's methods: its key (a string or a symbol), its function's name and
+// length, and its body. A name starting "get " makes it its key's getter.
+type Method struct {
+	Key    any
+	Name   string
+	Length int
+	Fn     js.Func
+	dst    *js.Value
+	async  bool
+}
+
+// NewMethod is the method key, its function named name, of length length, running fn.
+func NewMethod(key any, name string, length int, fn js.Func) Method {
+	return Method{Key: key, Name: name, Length: length, Fn: fn}
+}
+
+// Into keeps the method's function in dst when DefineMethods makes it.
+func (m Method) Into(dst *js.Value) Method {
+	m.dst = dst
+	return m
+}
+
+// Async makes the method an async one, of prototype %AsyncFunction.prototype%: Fn returns its promise.
+func (m Method) Async() Method {
+	m.async = true
+	return m
+}
+
+// DefineMethods defines methods on proto as a class body does, in their order: not enumerable, a
+// method writable and configurable, a getter configurable.
+func DefineMethods(r *js.Runtime, proto js.Value, methods ...Method) error {
+	for _, m := range methods {
+		fn, err := r.NewScopedMethod(m.Name, m.Length, m.Fn)
+		if err != nil {
+			return err
+		}
+		if m.async {
+			if err := asyncShape(r, fn); err != nil {
+				return err
+			}
+		}
+		if m.dst != nil {
+			*m.dst = fn.Keep()
+		}
+		if strings.HasPrefix(m.Name, "get ") {
+			err = proto.DefineAccessorProperty(m.Key, fn, js.Value{}, false, true)
+		} else {
+			err = proto.DefineDataProperty(m.Key, fn, true, false, true)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Extends makes class c inherit from super: c's prototype from super's, c from super. It is for a

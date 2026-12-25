@@ -307,7 +307,7 @@ func (m *outgoingMod) addProp(o js.Value, k js.PropKey, v js.Value) error {
 }
 
 // isString is v === s.
-func isString(v js.Value, s string) bool { return v.IsString() && v.String() == s }
+func isString(v js.Value, s string) bool { return v.EqualsString(s) }
 
 // writeRawJS is _writeRaw(data, encoding, callback, size): data written to the socket when the
 // message is the socket's current one, queued in outputData otherwise.

@@ -1,0 +1,153 @@
+class SourceMap 1 object true
+desc constructor value SourceMap 1 false true true
+desc payload get get payload 0 false true undefined
+desc lineLengths get get lineLengths 0 false true undefined
+desc findEntry value findEntry 2 false true true
+desc findOrigin value findOrigin 2 false true true
+desc Symbol(kMappings) get get [kMappings] 0 false true undefined
+call TypeError undefined Class constructor SourceMap cannot be invoked without 'new' | 
+no payload TypeError ERR_INVALID_ARG_TYPE The "payload" argument must be of type object. Received undefined | at cloneSourceMapV3 (node:internal/source_map/source_map:365:3) | at new SourceMap (node:internal/source_map/source_map:145:21)
+null payload TypeError ERR_INVALID_ARG_TYPE The "payload" argument must be of type object. Received null | at cloneSourceMapV3 (node:internal/source_map/source_map:365:3) | at new SourceMap (node:internal/source_map/source_map:145:21)
+string payload TypeError ERR_INVALID_ARG_TYPE The "payload" argument must be of type object. Received type string ('x') | at cloneSourceMapV3 (node:internal/source_map/source_map:365:3) | at new SourceMap (node:internal/source_map/source_map:145:21)
+no sources TypeError undefined Cannot read properties of undefined (reading 'length') | at #parseMap (node:internal/source_map/source_map:266:37) | at #parseMappingPayload (node:internal/source_map/source_map:177:21) | at new SourceMap (node:internal/source_map/source_map:146:30)
+sources not array ok {}
+no mappings TypeError undefined String.prototype.charAt called on null or undefined | at StringCharIterator.peek (node:internal/source_map/source_map:110:12) | at #parseMap (node:internal/source_map/source_map:279:30) | at #parseMappingPayload (node:internal/source_map/source_map:177:21) | at new SourceMap (node:internal/source_map/source_map:146:30)
+null options TypeError undefined Cannot destructure property 'lineLengths' of '(intermediate value)(intermediate value)(intermediate value)' as it is null. | at new SourceMap (node:internal/source_map/source_map:137:26)
+number options ok "<u>"
+lineLengths ok [[3,4,9],[3,4,7],false]
+lineLengths empty ok "<u>"
+lineLengths not array ok "<u>"
+ownKeys payload
+gopd payload version
+get payload version
+gopd payload file
+get payload file
+gopd payload sources
+get payload sources
+gopd payload sourcesContent
+get payload sourcesContent
+gopd payload names
+get payload names
+gopd payload mappings
+get payload mappings
+gopd payload extra
+get payload extra
+payload reads ok {"generatedLine":0,"generatedColumn":0,"originalSource":"a.js","originalLine":0,"originalColumn":0,"name":"<u>"}
+payload clone ok [false,["a.js","b.js"],[1,[2,3]],true,false,true]
+findEntry 0,0 ok {"generatedLine":0,"generatedColumn":0,"originalSource":"a.js","originalLine":0,"originalColumn":0,"name":"<u>"}
+findEntry 0,3 ok {"generatedLine":0,"generatedColumn":0,"originalSource":"a.js","originalLine":0,"originalColumn":0,"name":"<u>"}
+findEntry 0,4 ok {"generatedLine":0,"generatedColumn":4,"originalSource":"a.js","originalLine":0,"originalColumn":4,"name":"foo"}
+findEntry 0,9 ok {"generatedLine":0,"generatedColumn":4,"originalSource":"a.js","originalLine":0,"originalColumn":4,"name":"foo"}
+findEntry 1,0 ok {"generatedLine":0,"generatedColumn":4,"originalSource":"a.js","originalLine":0,"originalColumn":4,"name":"foo"}
+findEntry 2,0 ok {"generatedLine":0,"generatedColumn":4,"originalSource":"a.js","originalLine":0,"originalColumn":4,"name":"foo"}
+findEntry 2,1 ok {"generatedLine":2,"generatedColumn":1,"originalSource":"a.js","originalLine":1,"originalColumn":5,"name":"<u>"}
+findEntry 2,2 ok {"generatedLine":2,"generatedColumn":1,"originalSource":"a.js","originalLine":1,"originalColumn":5,"name":"<u>"}
+findEntry 2,4 ok {"generatedLine":2,"generatedColumn":4,"originalSource":"a.js","originalLine":1,"originalColumn":8,"name":"bar"}
+findEntry 2,6 ok {"generatedLine":2,"generatedColumn":4,"originalSource":"a.js","originalLine":1,"originalColumn":8,"name":"bar"}
+findEntry 2,11 ok {"generatedLine":2,"generatedColumn":9,"originalSource":"a.js","originalLine":1,"originalColumn":13,"name":"<u>"}
+findEntry 2,15 ok {"generatedLine":2,"generatedColumn":9,"originalSource":"a.js","originalLine":1,"originalColumn":13,"name":"<u>"}
+findEntry 3,0 ok {"generatedLine":3,"generatedColumn":0,"originalSource":"b.js","originalLine":1,"originalColumn":5,"name":"bar"}
+findEntry 3,1 ok {"generatedLine":3,"generatedColumn":0,"originalSource":"b.js","originalLine":1,"originalColumn":5,"name":"bar"}
+findEntry 4,0 ok {"generatedLine":3,"generatedColumn":0,"originalSource":"b.js","originalLine":1,"originalColumn":5,"name":"bar"}
+findEntry -1,5 ok {}
+findEntry 0,-1 ok {}
+findEntry NaN,0 ok {"generatedLine":3,"generatedColumn":0,"originalSource":"b.js","originalLine":1,"originalColumn":5,"name":"bar"}
+findEntry 2,4 ok {"generatedLine":2,"generatedColumn":9,"originalSource":"a.js","originalLine":1,"originalColumn":13,"name":"<u>"}
+findEntry 2.5,0 ok {"generatedLine":2,"generatedColumn":9,"originalSource":"a.js","originalLine":1,"originalColumn":13,"name":"<u>"}
+findEntry undefined,undefined ok {"generatedLine":3,"generatedColumn":0,"originalSource":"b.js","originalLine":1,"originalColumn":5,"name":"bar"}
+findOrigin 1,1 ok {"name":"<u>","fileName":"a.js","lineNumber":1,"columnNumber":1}
+findOrigin 1,5 ok {"name":"foo","fileName":"a.js","lineNumber":1,"columnNumber":5}
+findOrigin 3,2 ok {"name":"<u>","fileName":"a.js","lineNumber":2,"columnNumber":6}
+findOrigin 3,9 ok {"name":"bar","fileName":"a.js","lineNumber":2,"columnNumber":13}
+findOrigin 3,12 ok {"name":"<u>","fileName":"a.js","lineNumber":2,"columnNumber":16}
+findOrigin 3,16 ok {"name":"<u>","fileName":"a.js","lineNumber":2,"columnNumber":20}
+findOrigin 4,1 ok {"name":"bar","fileName":"b.js","lineNumber":2,"columnNumber":6}
+findOrigin 0,0 ok {}
+findOrigin 5,5 ok {"name":"bar","fileName":"b.js","lineNumber":3,"columnNumber":10}
+findOrigin 3,3 ok {"name":"<u>","fileName":"a.js","lineNumber":2,"columnNumber":7}
+findEntry this TypeError undefined Cannot read private member #mappings from an object whose class did not declare it | at Object.findEntry (node:internal/source_map/source_map:199:22)
+payload this TypeError undefined Cannot read private member #payload from an object whose class did not declare it | at get payload (node:internal/source_map/source_map:156:34)
+mappings ok [[0,0,"a.js",0,0,"<u>"],[0,4,"a.js",0,4,"foo"],[2,1,"a.js",1,5,"<u>"],[2,4,"a.js",1,8,"bar"],[2,9,"a.js",1,13,"<u>"],[3,0,"b.js",1,5,"bar"]]
+mappings same ok true
+mappings "" ok []
+mappings ";" ok []
+mappings ";;" ok []
+mappings "," ok [[0,0,"s.js",0,0,"n0"]]
+mappings ",," ok [[0,0,"s.js",0,0,"n0"]]
+mappings "A" ok [[0,0,"s.js",0,0,"n0"]]
+mappings "AA" ok [[0,0,"s.js",0,0,"n0"]]
+mappings "AAA" ok [[0,0,"s.js",0,0,"n0"]]
+mappings "AAAAA" ok [[0,0,"s.js",0,0,"n0"]]
+mappings "AAAAAA" ok [[0,0,"s.js",0,0,"n0"],[0,0,"s.js",0,0,"n0"]]
+mappings "AAAAAAA" ok [[0,0,"s.js",0,0,"n0"],[0,0,"s.js",0,0,"n0"]]
+mappings "A;A" ok [[0,0],[1,0,"s.js",0,0,"n0"]]
+mappings "D,C" ok [[0,-1],[0,0,"s.js",0,0,"n0"]]
+mappings "C,D" ok [[0,0,"s.js",0,0,"n0"],[0,1]]
+mappings "B" ok [[0,-2147483648,"s.js",0,0,"n0"]]
+mappings "BAAA" ok [[0,-2147483648,"s.js",0,0,"n0"]]
+mappings "AAAB" ok [[0,0,"s.js",0,-2147483648,"n0"]]
+mappings "AAAAB" ok [[0,0,"s.js",0,0,"<u>"]]
+mappings "AAAAD" ok [[0,0,"s.js",0,0,"<u>"]]
+mappings "gB" ok [[0,16,"s.js",0,0,"n0"]]
+mappings "/" ok [[0,-15,"s.js",0,0,"n0"]]
+mappings "+" ok [[0,15,"s.js",0,0,"n0"]]
+mappings "g" ok [[0,0,"s.js",0,0,"n0"]]
+mappings "!" ok [[0,0,"s.js",0,0,"n0"]]
+mappings "A!A" ok [[0,0,"s.js",0,0,"n0"]]
+mappings "AC!A" ok [[0,0,"t.js",0,0,"n0"]]
+mappings "gggggggB" ok [[0,4,"s.js",0,0,"n0"]]
+mappings "ggggggggggB" ok [[0,131072,"s.js",0,0,"n0"]]
+mappings "//////D" ok [[0,-2147483647,"s.js",0,0,"n0"]]
+mappings "AAAA;CAAC;DAAD" ok [[0,0,"s.js",0,0,"<u>"],[1,1,"s.js",0,1,"<u>"],[2,-1,"s.js",0,0,"n0"]]
+mappings "EAAA,AAAA" ok [[0,2,"s.js",0,0,"<u>"],[0,2,"s.js",0,0,"n0"]]
+mappings "AAAA,AAAA" ok [[0,0,"s.js",0,0,"<u>"],[0,0,"s.js",0,0,"n0"]]
+mappings "IAAA,EAAA,AAAA" ok [[0,4,"s.js",0,0,"<u>"],[0,6,"s.js",0,0,"<u>"],[0,6,"s.js",0,0,"n0"]]
+mappings "ACAA,ACAA,ADAA" ok [[0,0,"t.js",0,0,"<u>"],[0,0,"<u>",0,0,"<u>"],[0,0,"t.js",0,0,"n0"]]
+mappings "ADAA" ok [[0,0,"<u>",0,0,"n0"]]
+mappings "AEAA" ok [[0,0,"<u>",0,0,"n0"]]
+mappings "AAAAC,AAAAC,AAAAC" ok [[0,0,"s.js",0,0,"n1"],[0,0,"s.js",0,0,"n2"],[0,0,"s.js",0,0,"<u>"]]
+mappings "zzzzzzz" ok [[0,-1939662649,"s.js",0,0,"n0"]]
+mappings "ÿ" ok [[0,0,"s.js",0,0,"n0"]]
+mappings "A\ud800A" ok [[0,0,"s.js",0,0,"n0"]]
+mappings "kB;;;Q" ok [[0,18],[3,8,"s.js",0,0,"n0"]]
+get names length
+get names constructor
+get names 0
+get names 1
+names reads ok [[0,0,"s.js",0,0,"x"],[0,1,"s.js",0,0,"y"],[0,2,"s.js",0,0,"y"]]
+names holes ok [[0,0,"s.js",0,0,"x"],[0,1,"s.js",0,0,"<u>"],[0,2,"s.js",0,0,"z"]]
+names values ok [[0,0,"s.js",0,0,1],[0,1,"s.js",0,0,null],[0,2,"s.js",0,0,{}],[0,3,"s.js",0,0,"<u>"]]
+sources values ok [[0,0,1,0,0,"<u>"],[0,0,null,0,0,"<u>"],[0,0,"x",0,0,"<u>"],[0,0,"<u>",0,0,"<u>"],[0,0,1,0,0,"<u>"]]
+get sources length
+get sources constructor
+get sources 0
+get sources 1
+get content length
+get content constructor
+get content 0
+get content 1
+sources reads ok {"generatedLine":0,"generatedColumn":0,"originalSource":"b","originalLine":0,"originalColumn":0,"name":"<u>"}
+no names ok [[0,0,"a",0,0,"<u>"]]
+sections ok [[0,0,"y.js",0,0,"<u>"],[0,2,"y.js",0,2,"<u>"],[2,5,"x.js",0,0,"nx"],[2,6,"x.js",0,1,"<u>"],[3,0,"x.js",1,1,"nx"]]
+sections findEntry ok {"generatedLine":2,"generatedColumn":6,"originalSource":"x.js","originalLine":0,"originalColumn":1,"name":"<u>"}
+get sections length
+get sections constructor
+get sections 0
+get section map
+get section offset
+get offset line
+get section offset
+get offset column
+get map sources
+get map sources
+get map sourcesContent
+get map sources
+get map mappings
+get map names
+sections reads ok [[1,1,"z",0,0,"<u>"]]
+sections string offset ok [["1","20","z",0,0,"<u>"],["1","201","z",0,0,"<u>"],["11",0,"z",0,0,"<u>"]]
+sections missing offset TypeError undefined Cannot read properties of undefined (reading 'line') | at #parseSections (node:internal/source_map/source_map:188:50) | at #parseMappingPayload (node:internal/source_map/source_map:175:26) | at new SourceMap (node:internal/source_map/source_map:146:30)
+sections not array ok [[0,0,"<u>",0,0,"<u>"]]
+sort stable ok [[0,0,"a",1,1,"<u>"],[0,0,"a",1,1,"<u>"],[0,1,"a",0,0,"<u>"],[0,1,"a",1,0,"<u>"]]
+instance keys ok []
+subclass ok {"generatedLine":0,"generatedColumn":0,"originalSource":"q","originalLine":0,"originalColumn":0,"name":"<u>"}

@@ -8,62 +8,48 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 )
 
-// gcListeners fans the Runtime's one collection observer out to the profilers and the
-// near-heap-limit watch.
-type gcListeners struct {
-	list []func(start bool)
-}
-
-type gcListenersKey struct{}
-
-func listeners(r *js.Runtime) *gcListeners {
-	if l, ok := r.Data(gcListenersKey{}).(*gcListeners); ok {
-		return l
-	}
-	l := &gcListeners{}
-	r.SetData(gcListenersKey{}, l)
-	r.OnGC(func(start bool) {
-		for _, f := range l.list {
-			f(start)
-		}
-	})
-	return l
-}
-
-func (l *gcListeners) add(f func(start bool)) int {
-	l.list = append(l.list, f)
-	return len(l.list) - 1
-}
-
-func (l *gcListeners) remove(i int) { l.list[i] = func(bool) {} }
-
-// gcProfiler is node's GCProfiler: a JSON record of each collection between start and stop, the
-// heap before and after and the time it took. Every collection here is a full mark-sweep, the kind
-// V8 calls MarkSweepCompact.
+// gcProfiler is node's GCProfiler: a JSON record of each collection between start and stop, its
+// type, the heap before and after and the time it took. A collection that begins inside another is
+// not recorded, as node's is not.
 type gcProfiler struct {
 	r       *js.Runtime
 	state   int // 0 initialized, 1 started, 2 stopped
 	out     strings.Builder
 	first   bool
 	began   int64
-	inGC    bool
-	handler int
+	current js.GCType
+	remove  func()
+}
+
+// gcTypeName is node's GetGCTypeName, which names no minor mark-sweep.
+func gcTypeName(t js.GCType) string {
+	switch t {
+	case js.GCMarkSweepCompact:
+		return "MarkSweepCompact"
+	case js.GCIncrementalMarking:
+		return "IncrementalMarking"
+	}
+	return "Unknown"
 }
 
 func (*gcProfiler) LibObject() {}
 
 func gcProfilerClass(r *js.Runtime) (js.Value, error) {
-	ctor, err := r.NewConstructor("GCProfiler", func(call js.FunctionCall) (js.Value, error) {
-		return js.Value{}, r.SetHostData(call.This, &gcProfiler{r: r, first: true})
+	ctor, err := r.NewAPIConstructor("GCProfiler", func(call js.FunctionCall) (js.Value, error) {
+		return js.Value{}, r.SetHostData(call.This, newGCProfiler(r))
 	})
 	if err != nil {
 		return js.Value{}, err
 	}
 	proto, err := ctor.Get("prototype")
 	if err != nil {
+		return js.Value{}, err
+	}
+	if err := goutil.DropConstructor(proto); err != nil {
 		return js.Value{}, err
 	}
 	method := func(f func(p *gcProfiler) (js.Value, error)) js.Func {
@@ -77,50 +63,67 @@ func gcProfilerClass(r *js.Runtime) (js.Value, error) {
 		}
 	}
 	if err := goutil.SetFunc(r, proto, "start", method(func(p *gcProfiler) (js.Value, error) {
-		if p.state != 0 {
-			return js.Value{}, nil
-		}
-		p.out.WriteString(`{"version":1,"startTime":` + strconv.FormatInt(time.Now().UnixMilli(), 10) + `,"statistics":[`)
-		p.handler = listeners(r).add(p.observe)
-		p.state = 1
+		p.start()
 		return js.Value{}, nil
 	})); err != nil {
 		return js.Value{}, err
 	}
 	if err := goutil.SetFunc(r, proto, "stop", method(func(p *gcProfiler) (js.Value, error) {
-		if p.state != 1 {
+		data, ok := p.stop()
+		if !ok {
 			return js.Value{}, nil
 		}
-		listeners(r).remove(p.handler)
-		p.out.WriteString(`],"endTime":` + strconv.FormatInt(time.Now().UnixMilli(), 10) + `}`)
-		p.state = 2
-		return r.ToValue(p.out.String())
+		return r.ToValue(data)
 	})); err != nil {
 		return js.Value{}, err
 	}
-	return ctor, nil
+	return ctor, goutil.ConstructorLast(proto, ctor)
 }
 
-func (p *gcProfiler) observe(start bool) {
+func newGCProfiler(r *js.Runtime) *gcProfiler { return &gcProfiler{r: r, first: true} }
+
+// start records the collections from now on, once.
+func (p *gcProfiler) start() {
+	if p.state != 0 {
+		return
+	}
+	p.out.WriteString(`{"version":1,"startTime":` + strconv.FormatInt(time.Now().UnixMilli(), 10) + `,"statistics":[`)
+	p.remove = p.r.AddGCCallback(p.observe)
+	p.state = 1
+}
+
+// stop ends the record and is its JSON; ok is false unless the profiler was started and not yet
+// stopped.
+func (p *gcProfiler) stop() (data string, ok bool) {
+	if p.state != 1 {
+		return "", false
+	}
+	p.remove()
+	p.out.WriteString(`],"endTime":` + strconv.FormatInt(time.Now().UnixMilli(), 10) + `}`)
+	p.state = 2
+	return p.out.String(), true
+}
+
+func (p *gcProfiler) observe(start bool, typ js.GCType) {
 	if start {
-		if p.inGC {
+		if p.current != 0 {
 			return
 		}
 		if !p.first {
 			p.out.WriteByte(',')
 		}
 		p.first = false
-		p.out.WriteString(`{"gcType":"MarkSweepCompact","beforeGC":{`)
+		p.out.WriteString(`{"gcType":"` + gcTypeName(typ) + `","beforeGC":{`)
 		p.heap()
 		p.out.WriteString(`}`)
-		p.inGC = true
+		p.current = typ
 		p.began = nodehost.Hrtime()
 		return
 	}
-	if !p.inGC {
+	if typ != p.current {
 		return
 	}
-	p.inGC = false
+	p.current = 0
 	cost := float64(nodehost.Hrtime()-p.began) / 1e3
 	p.out.WriteString(`,"cost":` + strconv.FormatFloat(cost, 'g', 6, 64) + `,"afterGC":{`)
 	p.heap()
@@ -167,10 +170,9 @@ func nearHeapLimit(r *js.Runtime, n int) {
 	if n <= 0 {
 		return
 	}
-	l := listeners(r)
 	taken, pending := 0, false
-	var handler int
-	handler = l.add(func(start bool) {
+	var remove func()
+	remove = r.AddGCCallback(func(start bool, _ js.GCType) {
 		if start || pending {
 			return
 		}
@@ -190,7 +192,7 @@ func nearHeapLimit(r *js.Runtime, n int) {
 				loop.HandleError(err)
 				return
 			}
-			name := diagnosticFilename(r, "Heap", "heapsnapshot")
+			name := builtin.DiagnosticFilename(r, builtin.ThreadID(r), "Heap", "heapsnapshot")
 			if dir != "" {
 				name = strings.TrimSuffix(dir, "/") + "/" + name
 			}
@@ -199,7 +201,7 @@ func nearHeapLimit(r *js.Runtime, n int) {
 				return
 			}
 			if taken++; taken == n {
-				l.remove(handler)
+				remove()
 			}
 		})
 	})

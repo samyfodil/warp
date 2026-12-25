@@ -29,6 +29,16 @@ type hostAct struct {
 	entry uint64
 	ctor  bool
 	hf    int
+	// fn is the function the frame shows when it is not the builtin itself: a promise resolving
+	// function bound over it (boundCall).
+	fn value.Value
+}
+
+// boundCall is a call of the bound function fn on this whose target is the builtin of function cell
+// cell.
+type boundCall struct {
+	cell     uint32
+	fn, this value.Value
 }
 
 // pushHostAct notes a host call of cell with receiver this in vm.hostActs when cell is a builtin with
@@ -39,7 +49,12 @@ type hostAct struct {
 func (vm *VM) pushHostAct(cell uint32, this value.Value, ctor bool) int {
 	n := len(vm.hostActs)
 	if cell != 0 && vm.readU32(cell, value.FuncFlagsOff)&value.FuncFlagBuiltinFrame != 0 {
-		vm.hostActs = append(vm.hostActs, hostAct{cell: cell, this: this, entry: vm.jsEntry, ctor: ctor, hf: len(vm.hostFrames)})
+		act := hostAct{cell: cell, this: this, entry: vm.jsEntry, ctor: ctor, hf: len(vm.hostFrames)}
+		if b := vm.boundResolving; b.cell == cell {
+			act.this, act.fn = b.this, b.fn
+			vm.boundResolving = boundCall{}
+		}
+		vm.hostActs = append(vm.hostActs, act)
 	}
 	return n
 }
@@ -88,15 +103,49 @@ func (vm *VM) builtinRun(at int) (lo int) {
 	return lo
 }
 
-// emitBuiltin emits the frame of builtin call act, unless its function has no name: an internal
-// closure (a bound compare or format function, a promise's resolving functions), which V8 makes
-// without the native flag a builtin frame needs.
+// emitBuiltin emits the frame of builtin call act, unless its function has no name and V8 shows no
+// frame for it (anonFrameBuiltin).
 func (vm *VM) emitBuiltin(act hostAct, emit func(traceFrame) bool) bool {
 	f := vm.builtinTraceFrame(act)
-	if !f.fnObj.IsFunction() || vm.functionName(f.fnObj.Ref()) == "" {
+	if !f.fnObj.IsFunction() || vm.functionName(f.fnObj.Ref()) == "" && !vm.anonFrameBuiltin(act.cell) {
 		return true
 	}
 	return emit(f)
+}
+
+// anonFrameBuiltin reports whether the builtin of function cell cell, which has no name, has a frame:
+// a promise's resolve and reject functions and Promise.prototype.finally's thenFinally and
+// catchFinally are builtins of V8's own, shown nameless ("at <anonymous>", or "at Object.res
+// (<anonymous>)" called as a method). Other internal closures (Intl's bound compare and format
+// functions) V8 makes without the native flag a builtin frame needs.
+func (vm *VM) anonFrameBuiltin(cell uint32) bool {
+	id := vm.readU32(cell, value.FuncTargetOff)
+	if id >= uint32(len(vm.hostTraits)) {
+		return false
+	}
+	switch vm.hostTraits[id] {
+	case hostTraitResolveCapability, hostTraitRejectCapability, hostTraitFinallyThunk:
+		return true
+	}
+	return false
+}
+
+// drainedFinally reports whether fn is the onFinally a native drain entered for a thenFinally or
+// catchFinally (jitcore.DrainState.Finally): the root frame of a run of JS frames whose function it is
+// shows that thunk's frame under it.
+func (vm *VM) drainedFinally(fn value.Value) bool {
+	if !fn.IsFunction() {
+		return false
+	}
+	for _, st := range vm.drainStates[:vm.drainDepth] {
+		if st.Finally == 0 {
+			continue
+		}
+		if on := vm.elemAt(uint32(st.Finally), 0); on.IsFunction() && on.Ref() == fn.Ref() {
+			return true
+		}
+	}
+	return false
 }
 
 // enteringBuiltin reports the builtin call whose entry into JS ran root frame, if one did: at is its
@@ -124,7 +173,9 @@ func (vm *VM) builtinFrameCell(cell uint32) bool {
 // builtinTraceFrame is the frame of the builtin call act.
 func (vm *VM) builtinTraceFrame(act hostAct) traceFrame {
 	f := traceFrame{fn: hostFrameBit | vm.hostFrameModule("", ""), ip: -1, recv: act.this, fnObj: value.Undefined, flags: frameBuiltin}
-	if id := vm.readU32(act.cell, value.FuncTargetOff); id < uint32(len(vm.hostFnObj)) && vm.hostFnObj[id] != 0 {
+	if act.fn.IsFunction() {
+		f.fnObj = act.fn
+	} else if id := vm.readU32(act.cell, value.FuncTargetOff); id < uint32(len(vm.hostFnObj)) && vm.hostFnObj[id] != 0 {
 		f.fnObj = value.NewFunction(vm.hostFnObj[id])
 	}
 	if act.ctor {
@@ -136,7 +187,7 @@ func (vm *VM) builtinTraceFrame(act hostAct) traceFrame {
 // topScriptFrame is the innermost frame a trace shows, past a builtin's.
 func (vm *VM) topScriptFrame() (top traceFrame, found bool) {
 	vm.walkStack(func(f traceFrame) bool {
-		if f.flags&frameBuiltin != 0 || f.fn&hostFrameBit == 0 && !vm.frameVisible(f.fn) {
+		if f.flags&frameBuiltin != 0 || f.fn&hostFrameBit == 0 && !vm.frameVisible(f.fn, f.ip) {
 			return true
 		}
 		top, found = f, true
@@ -147,11 +198,11 @@ func (vm *VM) topScriptFrame() (top traceFrame, found bool) {
 
 // hideBuiltinFrames takes the frame away from the builtins V8 runs with none of their own: those that
 // call their target in their own place (Function.prototype.call and apply, Reflect.apply and
-// construct, eval) and the Array constructor. The Error constructors and Error.captureStackTrace
-// keep theirs, which their own traces skip (skipThrough).
+// construct, eval), and the Array and Proxy constructors. The Error constructors and
+// Error.captureStackTrace keep theirs, which their own traces skip (skipThrough).
 func (vm *VM) hideBuiltinFrames() error {
 	paths := [][]string{{"Function", "prototype", "call"}, {"Function", "prototype", "apply"}, {"Reflect", "apply"},
-		{"Reflect", "construct"}, {"eval"}, {"Array"}}
+		{"Reflect", "construct"}, {"eval"}, {"Array"}, {"Proxy"}}
 	for _, path := range paths {
 		v := value.NewObject(vm.globalObj)
 		for _, key := range path {

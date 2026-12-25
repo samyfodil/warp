@@ -4,7 +4,6 @@ import (
 	"path"
 	"strings"
 
-	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
@@ -26,6 +25,10 @@ type warnings struct {
 	sites      *warningSites
 	helperSeen bool
 	disabled   map[string]bool
+	file       string // --redirect-warnings', once fileRead
+	fileRead   bool
+	fd         js.Value // the file's descriptor, once fdOpen
+	fdOpen     bool
 }
 
 type warningsKey struct{}
@@ -191,7 +194,7 @@ func (w *warnings) emitWarning(call js.FunctionCall) (js.Value, error) {
 func (w *warnings) emitWarningAt(s *warningSites, warning, typ, code, ctor js.Value) error {
 	r := w.r
 	noDeprecation, err := w.truthy("noDeprecation")
-	if err != nil || noDeprecation && typ.IsString() && typ.String() == "DeprecationWarning" {
+	if err != nil || noDeprecation && typ.EqualsString("DeprecationWarning") {
 		return err
 	}
 	var detail js.Value
@@ -261,7 +264,7 @@ func (w *warnings) emitWarningAt(s *warningSites, warning, typ, code, ctor js.Va
 	if err != nil {
 		return err
 	}
-	if name.IsString() && name.String() == "DeprecationWarning" {
+	if name.EqualsString("DeprecationWarning") {
 		r.MoveFrame(s.noDeprecationAgain)
 		if noDeprecation, err = w.truthy("noDeprecation"); err != nil || noDeprecation {
 			return err
@@ -408,12 +411,8 @@ func (w *warnings) onWarning(call js.FunctionCall) (js.Value, error) {
 	warning := call.Argument(0)
 	if w.disabled == nil {
 		w.disabled = map[string]bool{}
-		if list, ok := builtin.OptionValue("--disable-warning").([]any); ok {
-			for _, x := range list {
-				if s, ok := x.(string); ok {
-					w.disabled[s] = true
-				}
-			}
+		for _, s := range builtin.OptionList(r, "--disable-warning") {
+			w.disabled[s] = true
 		}
 	}
 	field := func(name string) (js.Value, error) {
@@ -444,7 +443,7 @@ func (w *warnings) onWarning(call js.FunctionCall) (js.Value, error) {
 	if ok, err := w.isError(warning); err != nil || !ok {
 		return js.Value{}, err
 	}
-	isDeprecation := name.IsString() && name.String() == "DeprecationWarning"
+	isDeprecation := name.EqualsString("DeprecationWarning")
 	if isDeprecation {
 		if no, err := w.truthy("noDeprecation"); err != nil || no {
 			return js.Value{}, err
@@ -526,7 +525,91 @@ func (w *warnings) onWarning(call js.FunctionCall) (js.Value, error) {
 		msg.WriteString("\n(Use `" + argv0 + " " + flag + " ...` to show where the warning was created)")
 		w.helperSeen = true
 	}
+	if !w.fileRead {
+		w.file, w.fileRead = builtin.OptionString(r, "--redirect-warnings"), true
+	}
+	if w.file != "" {
+		return js.Value{}, w.writeToFile(msg.String())
+	}
 	return js.Value{}, w.writeOut(msg.String())
+}
+
+// writeToFile is node's writeToFile, of --redirect-warnings' file: opened for appending at the
+// first warning (one it cannot open is written out instead, and the next tries again) and closed at
+// the process's exit, each message appended by fs.appendFile, and written out when that fails.
+func (w *warnings) writeToFile(message string) error {
+	r := w.r
+	fs, err := require.Require(r, "fs")
+	if err != nil {
+		return err
+	}
+	if !w.fdOpen {
+		file, err := r.ToValue(w.file)
+		if err != nil {
+			return err
+		}
+		flags, err := r.ToValue("a")
+		if err != nil {
+			return err
+		}
+		fd, err := w.call(fs, "openSync", file, flags)
+		if _, thrown := goutil.Thrown(err); thrown {
+			return w.writeOut(message)
+		} else if err != nil {
+			return err
+		}
+		w.fd, w.fdOpen = fd, true
+		if err := w.closeAtExit(fd); err != nil {
+			return err
+		}
+	}
+	line, err := r.ToValue(message + "\n")
+	if err != nil {
+		return err
+	}
+	done, err := goutil.Function(r, "", 1, func(c js.FunctionCall) (js.Value, error) {
+		if c.Argument(0).ToBoolean() {
+			return js.Value{}, w.writeOut(message)
+		}
+		return js.Value{}, nil
+	})
+	if err != nil {
+		return err
+	}
+	_, err = w.call(fs, "appendFile", w.fd, line, done)
+	return err
+}
+
+// closeAtExit closes fd at the process's exit, whatever closing it throws.
+func (w *warnings) closeAtExit(fd js.Value) error {
+	closeFile, err := goutil.Function(w.r, "", 0, func(js.FunctionCall) (js.Value, error) {
+		fs, err := require.Require(w.r, "fs")
+		if err == nil {
+			_, err = w.call(fs, "closeSync", fd)
+		}
+		if _, thrown := goutil.Thrown(err); thrown {
+			return js.Value{}, nil
+		}
+		return js.Value{}, err
+	})
+	if err != nil {
+		return err
+	}
+	exit, err := w.r.ToValue("exit")
+	if err != nil {
+		return err
+	}
+	_, err = w.call(w.process, "on", exit, closeFile)
+	return err
+}
+
+// call is o[name](...args).
+func (w *warnings) call(o js.Value, name string, args ...js.Value) (js.Value, error) {
+	fn, err := o.Get(name)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return w.r.Call(fn, o, args...)
 }
 
 // warningString is `${warning.toString()}`, or Error.prototype.toString for a warning without one.
@@ -568,29 +651,4 @@ func (w *warnings) writeOut(message string) error {
 // goGet is v[name] for any value, a primitive's through its wrapper's prototype.
 func goGet(r *js.Runtime, v js.Value, name string) (js.Value, error) {
 	return v.Get(name)
-}
-
-// install adds onWarning as process's 'warning' listener, as node's pre-execution does unless
-// --no-warnings or NODE_NO_WARNINGS=1.
-func (w *warnings) install(env hostos.Env) error {
-	if b, ok := builtin.OptionValue("--warnings").(bool); ok && !b {
-		return nil
-	}
-	if v, set := envValue(env, "NODE_NO_WARNINGS"); set && v == "1" {
-		return nil
-	}
-	onWarning, err := w.onWarningFn()
-	if err != nil {
-		return err
-	}
-	on, err := w.process.Get("on")
-	if err != nil {
-		return err
-	}
-	event, err := w.r.ToValue("warning")
-	if err != nil {
-		return err
-	}
-	_, err = w.r.Call(on, w.process, event, onWarning)
-	return err
 }

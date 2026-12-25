@@ -325,45 +325,20 @@ func TestWalkFindWEBranches(t *testing.T) {
 	}
 }
 
-// ── checkClassErrors: direct calls for dead code paths ──────────────────────
-// Goja catches static prototype and constructor accessor errors before our
-// classExpr() runs, making those checkClassErrors branches dead via Parse().
-// We test them directly with crafted ClassExpr values.
+// ── class element names V8 rejects while it reads the element ───────────────
 
-func TestCheckClassErrorsDeadCode(t *testing.T) {
-	// static prototype method
-	if err := checkClassErrors(&ast.ClassExpr{
-		Methods: []ast.ClassMethod{{Static: true, Name: "prototype"}},
-	}); err == nil || !strings.Contains(err.Error(), "prototype") {
-		t.Errorf("static prototype method: got %v", err)
-	}
-
-	// non-static constructor accessor (Kind "get")
-	if err := checkClassErrors(&ast.ClassExpr{
-		Methods: []ast.ClassMethod{{Static: false, Name: "constructor", Kind: "get"}},
-	}); err == nil {
-		t.Errorf("constructor accessor: expected error")
-	}
-
-	// private field named #constructor
-	if err := checkClassErrors(&ast.ClassExpr{
-		Fields: []ast.ClassField{{Private: true, Name: "constructor"}},
-	}); err == nil {
-		t.Errorf("#constructor field: expected error")
-	}
-
-	// static prototype field
-	if err := checkClassErrors(&ast.ClassExpr{
-		Fields: []ast.ClassField{{Static: true, Name: "prototype"}},
-	}); err == nil {
-		t.Errorf("static prototype field: expected error")
-	}
-
-	// instance field named constructor
-	if err := checkClassErrors(&ast.ClassExpr{
-		Fields: []ast.ClassField{{Static: false, Name: "constructor"}},
-	}); err == nil {
-		t.Errorf("instance constructor field: expected error")
+func TestClassElementNameErrors(t *testing.T) {
+	for _, c := range []struct{ src, want string }{
+		{`class C { static prototype() {} }`, "Classes may not have a static property named 'prototype'"},
+		{`class C { static prototype = 1 }`, "Classes may not have a static property named 'prototype'"},
+		{`class C { get constructor() {} }`, "Class constructor may not be an accessor"},
+		{`class C { #constructor = 1 }`, "Classes may not have a field named 'constructor'"},
+		{`class C { #constructor() {} }`, "Class constructor may not be a private method"},
+		{`class C { constructor = 1 }`, "Classes may not have a field named 'constructor'"},
+	} {
+		if _, err := Parse("t.js", c.src); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want %q", c.src, err, c.want)
+		}
 	}
 }
 
@@ -376,7 +351,7 @@ func TestRegExpInvalidPattern(t *testing.T) {
 	}
 }
 
-// ── dupNamedGroups: backslash skip ──────────────────────────────────────────
+// ── duplicate group names: backslash skip ───────────────────────────────────
 
 func TestDupNamedGroupsBackslash(t *testing.T) {
 	// A backslash in a pattern causes the next char to be skipped.

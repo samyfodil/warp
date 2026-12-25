@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,6 +19,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 	"github.com/samyfodil/warp/nodejs/internal/streambase"
+	"github.com/samyfodil/warp/nodejs/process"
 )
 
 // spawnOptions is what uv_spawn takes, read from the options object lib/child_process.js
@@ -36,11 +38,13 @@ type spawnOptions struct {
 }
 
 type stdioEntry struct {
-	kind   string // pipe, overlapped, ignore, inherit, fd
-	fd     int
-	handle js.Value // the Pipe placeholder of an async pipe
-	input  []byte   // spawnSync's input for this pipe
-	hasIn  bool
+	kind     string   // pipe, overlapped, wrap, ignore, inherit, fd
+	fd       int      // the descriptor of an fd or inherit entry, or of a wrap entry's handle
+	handle   js.Value // the Pipe placeholder of an async pipe, or the handle a wrap entry passes
+	ipc      bool     // the pipe is an IPC pipe
+	wrapType string   // a wrap entry's handle class: pipe, tty, tcp or udp
+	input    []byte   // spawnSync's input for this pipe
+	hasIn    bool
 }
 
 // reader reads the options object. A read that fails leaves its error in err and a zero value, so
@@ -88,6 +92,9 @@ func readOptions(rd *reader, r *js.Runtime, o js.Value) spawnOptions {
 	h := nodehost.Of(r).Host
 	so := spawnOptions{file: rd.get(o, "file").String(), uid: -1, gid: -1}
 	so.args = rd.strings(rd.get(o, "args"))
+	if exe, node := process.NodeCommand(r); len(node) > 0 && so.file == exe && len(so.args) > 0 {
+		so.args = append(append([]string{so.args[0]}, node...), so.args[1:]...)
+	}
 	if cwd := rd.get(o, "cwd"); cwd.IsString() {
 		so.cwd = cwd.String()
 	}
@@ -116,6 +123,17 @@ func readOptions(rd *reader, r *js.Runtime, o js.Value) spawnOptions {
 					se.fd = rd.integer(fd)
 				}
 				se.handle = rd.get(e, "handle")
+				switch se.kind {
+				case "wrap":
+					se.fd = -1
+					if st, ok := streambase.Of(r, se.handle); ok {
+						se.fd = st.Fd()
+					}
+					se.wrapType = rd.get(e, "wrapType").String()
+				case "pipe", "overlapped":
+					st, ok := streambase.Of(r, se.handle)
+					se.ipc = ok && st.IsIPC()
+				}
 				if in := rd.get(e, "input"); !in.IsNullish() {
 					se.hasIn = true
 					se.input = append([]byte(nil), buffer.Bytes(r, in)...)
@@ -190,12 +208,18 @@ func (c *child) wait() (int, string) {
 		if err != nil {
 			return 0, ""
 		}
-		code, sig, signaled := hostos.ExitStatus(status)
-		if signaled {
-			return 0, builtin.SignalName(sig)
-		}
-		return code, ""
+		return ended(status)
 	}
+}
+
+// ended is the exit code of a child that ended with wait status, or the name of the signal that
+// ended it.
+func ended(status int) (int, string) {
+	code, sig, signaled := hostos.ExitStatus(status)
+	if signaled {
+		return 0, builtin.SignalName(sig)
+	}
+	return code, ""
 }
 
 // hostDesc is the host's own descriptor of a file it gave, which a child is handed.
@@ -232,17 +256,13 @@ func start(st *nodehost.State, so spawnOptions, sockets bool) (*child, []childPi
 	if len(argv) == 0 {
 		argv = []string{so.file}
 	}
-	n := len(so.stdio)
-	if isWindows {
-		n = 3 // CreateProcess takes exactly the three standard handles
-	}
-	files := make([]uintptr, n)
+	files := make([]uintptr, max(len(so.stdio), 3))
 	var pipes []childPipe
 	var childEnds []hostos.File
-	var childFds []int
+	var childFds []uintptr
 	closeChildFds := func() {
 		for _, fd := range childFds {
-			childPipe{fd: fd}.close(h)
+			closeChildEnd(h, fd)
 		}
 	}
 	closeAll := func() {
@@ -263,10 +283,10 @@ func start(st *nodehost.State, so spawnOptions, sockets bool) (*child, []childPi
 		switch e.kind {
 		case "pipe", "overlapped":
 			if sockets {
-				if parent, childFd, ok := stdioPair(h); ok {
+				if parent, childFd, ok := stdioPair(h, e.kind == "overlapped" || e.ipc); ok {
 					pipes = append(pipes, childPipe{index: i, fd: parent, childReads: i == 0})
 					childFds = append(childFds, childFd)
-					files[i] = uintptr(childFd)
+					files[i] = childFd
 					continue
 				}
 			}
@@ -288,6 +308,20 @@ func start(st *nodehost.State, so spawnOptions, sockets bool) (*child, []childPi
 				pipes = append(pipes, childPipe{index: i, parent: pr})
 			}
 			childEnds = append(childEnds, f)
+		case "wrap":
+			if !wrapPasses(e.wrapType) {
+				closeAll()
+				return nil, nil, syscall.ENOTSUP
+			}
+			if e.fd < 0 {
+				closeAll()
+				return nil, nil, syscall.EBADF
+			}
+			files[i] = uintptr(e.fd)
+			if i <= 2 {
+				inheritBlocking(h, files[i])
+			}
+			continue
 		case "inherit", "fd":
 			d, err := st.Get(e.fd)
 			if err != nil {
@@ -295,10 +329,17 @@ func start(st *nodehost.State, so spawnOptions, sockets bool) (*child, []childPi
 				return nil, nil, err
 			}
 			f = d.File
-		default: // ignore: the null device, read-only for stdin and write-only for the rest, as os/exec opens it
-			flags := os.O_WRONLY
-			if i == 0 {
+		default: // ignore: no descriptor above 2, and the null device for 0 to 2 as libuv opens it
+			if i > 2 {
+				files[i] = ^uintptr(0)
+				continue
+			}
+			flags := os.O_RDWR
+			switch {
+			case i == 0:
 				flags = os.O_RDONLY
+			case isWindows:
+				flags = os.O_WRONLY
 			}
 			if f, err = h.FS.OpenFile(os.DevNull, flags, 0); err != nil {
 				closeAll()
@@ -310,9 +351,14 @@ func start(st *nodehost.State, so spawnOptions, sockets bool) (*child, []childPi
 			closeAll()
 			return nil, nil, err
 		}
+		if i <= 2 && (e.kind == "inherit" || e.kind == "fd") {
+			inheritBlocking(h, files[i])
+		}
 	}
+	// libuv gives a hidden child no console window unless one of its stdio entries is the program's.
+	noWindow := so.windowsHide && isWindows && !slices.ContainsFunc(so.stdio, func(e stdioEntry) bool { return e.kind == "inherit" || e.kind == "fd" })
 	pid, err := sp.Spawn(path, argv, so.env, &hostos.SpawnAttr{Dir: dir, Files: files, Setsid: so.detached && !isWindows,
-		Detached: so.detached && isWindows, HideWindow: so.windowsHide, Verbatim: so.verbatim && isWindows,
+		Detached: so.detached && isWindows, HideWindow: so.windowsHide, NoWindow: noWindow, Verbatim: so.verbatim && isWindows,
 		Uid: so.uid, Gid: so.gid, Umask: -1})
 	if err != nil {
 		closeAll()
@@ -338,7 +384,7 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	process, err := r.NewConstructor("Process", func(call js.FunctionCall) (js.Value, error) {
+	process, err := r.NewAPIConstructor("Process", func(call js.FunctionCall) (js.Value, error) {
 		var w *eventloop.AsyncWrap
 		if loop := eventloop.Get(r); loop != nil {
 			var err error
@@ -350,6 +396,7 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 		var handle *eventloop.Handle
 		untrack := func() {}
 		exited := false
+		killedBy := 0 // the signal of the last kill that succeeded, which killSignals reports
 		fns := []struct {
 			name string
 			f    js.Func
@@ -392,6 +439,7 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 					}
 					if p.parent == nil {
 						st.Open(p.fd)
+						st.SetIPCPeer(c.pid)
 						continue
 					}
 					fd := -1
@@ -405,10 +453,9 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 					}
 				}
 				handle = loop.NewHandle()
-				untrack = loop.TrackHandleWrap(w, func() bool { return !exited && handle.HasRef() })
-				go func() {
-					code, sig := c.wait()
-					handle.Post(func(r *js.Runtime) error {
+				untrack = loop.TrackHandleWrap(w, processHandle{c.pid, &exited}, func() bool { return !exited && handle.HasRef() })
+				exit := func(code int, sig string) func(*js.Runtime) error {
+					return func(r *js.Runtime) error {
 						exited = true
 						handle.Close()
 						obj := w.Object()
@@ -425,6 +472,8 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 						var signal any
 						if sig != "" {
 							signal = sig
+						} else if killSignals && killedBy != 0 {
+							signal = builtin.SignalName(killedBy)
 						}
 						sv, err := r.ToValue(signal)
 						if err != nil {
@@ -436,8 +485,23 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 						}
 						_, err = loop.MakeCallback(w, obj, onexit, cv, sv)
 						return err
-					})
-				}()
+					}
+				}
+				// The exit is fed to the end of the poll phase that learns of it. The child's
+				// descriptors were closed before it could be reaped, so their ends are ready in that
+				// phase too, and run first, as node runs them before the exit its SIGCHLD pipe brings:
+				// a pidfd, or the kqueue's EVFILT_PROC, is ready as the child ends. A post from a
+				// goroutine that waits, where the host has neither, can come in ahead.
+				done := func(code int, sig string) { handle.Feed(exit(code, sig)) }
+				c.watchExit(loop, done, func() {
+					go func() {
+						code, sig := c.wait()
+						handle.Post(func(*js.Runtime) error {
+							done(code, sig)
+							return nil
+						})
+					}()
+				})
 				return r.ToValue(0)
 			}},
 			{"kill", func(call js.FunctionCall) (js.Value, error) {
@@ -452,6 +516,7 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 				if err := builtin.Kill(cmd.h.Proc, cmd.pid, int(sig)); err != nil {
 					return r.ToValue(killErrno(err))
 				}
+				killedBy = int(sig)
 				return r.ToValue(0)
 			}},
 			{"close", func(js.FunctionCall) (js.Value, error) {
@@ -526,6 +591,9 @@ func spawnSyncBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	err = goutil.SetFunc(r, o, "spawn", func(call js.FunctionCall) (js.Value, error) {
+		if loop := eventloop.Get(r); loop != nil {
+			loop.PrintSyncTrace()
+		}
 		opts := call.Argument(0)
 		rd := &reader{}
 		so := readOptions(rd, r, opts)
@@ -556,9 +624,6 @@ func spawnSyncBinding(r *js.Runtime) (js.Value, error) {
 		if err != nil {
 			return res, setProps(res, prop{"error", uvErrno(err)}, prop{"status", nil}, prop{"signal", nil},
 				prop{"output", nil}, prop{"pid", 0})
-		}
-		if err := res.Set("pid", cmd.pid); err != nil {
-			return js.Value{}, err
 		}
 		outputs := make([][]byte, len(so.stdio))
 		var mu sync.Mutex
@@ -618,6 +683,16 @@ func spawnSyncBinding(r *js.Runtime) (js.Value, error) {
 		if timer != nil {
 			timer.Stop()
 		}
+		// node's BuildResultObject: error (when there is one), status, signal, output, pid.
+		mu.Lock()
+		why := failure
+		mu.Unlock()
+		if why != "" {
+			n, _ := builtin.UVErrno(why)
+			if err := res.Set("error", n); err != nil {
+				return js.Value{}, err
+			}
+		}
 		if sig != "" {
 			err = setProps(res, prop{"status", nil}, prop{"signal", sig})
 		} else {
@@ -644,11 +719,7 @@ func spawnSyncBinding(r *js.Runtime) (js.Value, error) {
 		if err := res.Set("output", output); err != nil {
 			return js.Value{}, err
 		}
-		if failure != "" {
-			n, _ := builtin.UVErrno(failure)
-			return res, res.Set("error", n)
-		}
-		return res, nil
+		return res, res.Set("pid", cmd.pid)
 	})
 	return o, err
 }

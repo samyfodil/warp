@@ -6,6 +6,7 @@ import (
 	iofs "io/fs"
 	"os"
 	"runtime"
+	"slices"
 	"syscall"
 	"time"
 
@@ -115,22 +116,37 @@ func (b *binding) readAllFD(fd int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, _, err := readAllFile(d.File, false)
+	data, _, err := readAllFile(d.File, false, nil)
 	return data, err
 }
 
 // readAllFile reads f to its end, in one read of its size when it is a regular file. With sized it
-// reads as node's readFile in JS does: a regular file's size must be at most kIoMaxLength bytes
-// (ERR_FS_FILE_TOO_LARGE) and is all it reads. inSize is whether a read that failed was one of the
-// size's, node's first read loop. A failed read's error is libuv's (fdIOError).
-func readAllFile(f hostos.File, sized bool) (data []byte, inSize bool, err error) {
+// reads as node's readFileSync in JS does: a regular file's size must be at most kIoMaxLength bytes
+// (ERR_FS_FILE_TOO_LARGE) and is all it reads, any other file is read 8192 bytes at a time, each of
+// those reads traced for call. inSize is whether a read that failed was one of the size's, node's
+// first read loop. A failed read's error is libuv's (fdIOError).
+func readAllFile(f hostos.File, sized bool, call *callArgs) (data []byte, inSize bool, err error) {
 	var size int64
 	if fi, err := f.Stat(); err == nil && fi.Mode().IsRegular() {
 		size = fi.Size()
 	}
-	if !sized || size == 0 {
+	if !sized {
 		data, err = readAll(f.Read, size)
 		return data, false, fdIOError(err)
+	}
+	if size == 0 {
+		for {
+			data = slices.Grow(data, 8192)
+			call.sys("read")
+			n, err := f.Read(data[len(data) : len(data)+8192])
+			data = data[:len(data)+n]
+			if err == io.EOF || n == 0 && err == nil {
+				return data, false, nil
+			}
+			if err != nil {
+				return nil, false, fdIOError(err)
+			}
+		}
 	}
 	if size > kIoMaxLength {
 		return nil, false, fileTooLarge(size)
@@ -138,6 +154,9 @@ func readAllFile(f hostos.File, sized bool) (data []byte, inSize bool, err error
 	buf := make([]byte, size)
 	pos := 0
 	for pos < len(buf) {
+		if call.tracing() {
+			call.trace(sizedReadError{syncCall("read")})
+		}
 		n, err := f.Read(buf[pos:])
 		pos += n
 		if err == io.EOF || n == 0 && err == nil {

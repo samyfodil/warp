@@ -23,6 +23,76 @@ func likelyKey(lang, script, region string) string {
 	return key
 }
 
+// supplementalRegion is ICU's ulocimp_getRegionForSupplementalData with inferRegion: the region the
+// CLDR supplemental tables (timeData, calendarPreferenceData) are read for. That is the -u-rg-
+// keyword's region, else the region subtag, else the -u-sd- keyword's, else the likely region
+// ("de" → DE, "uz-Arab" → AF), else "001". lang is the tag's language subtag.
+func supplementalRegion(tag string) (lang, region string) {
+	subs := strings.Split(strings.ToLower(tag), "-")
+	lang = subs[0]
+	script, rg, sd := "", "", ""
+	i := 1
+	for ; i < len(subs) && len(subs[i]) > 1; i++ {
+		switch s := subs[i]; {
+		case len(s) == 4 && s[0] >= 'a' && script == "" && region == "":
+			script = strings.ToUpper(s[:1]) + s[1:]
+		case region == "" && (len(s) == 2 || len(s) == 3 && s[0] >= '0' && s[0] <= '9'):
+			region = strings.ToUpper(s)
+		}
+	}
+	for ; i < len(subs) && subs[i] != "x"; i++ {
+		if subs[i] != "u" {
+			continue
+		}
+		for i++; i+1 < len(subs) && len(subs[i]) > 1; i++ {
+			switch subs[i] {
+			case "rg":
+				rg = subdivisionRegion(subs[i+1])
+			case "sd":
+				sd = subdivisionRegion(subs[i+1])
+			}
+		}
+		break
+	}
+	switch {
+	case rg != "":
+		return lang, rg
+	case region != "":
+		return lang, region
+	case sd != "":
+		return lang, sd
+	}
+	if _, _, r, ok := addLikelySubtags(lang, script, ""); ok && r != "" {
+		return lang, r
+	}
+	return lang, "001"
+}
+
+// subdivisionRegion is the region of a -u-rg-/-u-sd- value (a unicode_subdivision_id: "gbzzzz",
+// "gbsct") as ICU's GetRegionFromKey reads it: three to six characters whose first two are
+// letters naming a region ICU knows (no subdivision starts with a numeric region), else "".
+func subdivisionRegion(v string) string {
+	if len(v) < 3 || len(v) > 6 || !isAlphaStr(v[:2]) {
+		return ""
+	}
+	r := strings.ToUpper(v[:2])
+	if i := int(r[0]-'A')*26 + int(r[1]-'A'); icuValidRegions[i/32]&(1<<(i%32)) == 0 {
+		return ""
+	}
+	return r
+}
+
+// icuValidRegions is ICU's RegionValidateMap (icu4c common/loclikely.cpp): one bit per two-letter
+// region code, AA through ZZ, set for the codes ICU's region data knows.
+var icuValidRegions = [22]uint32{
+	0xeedf597c, 0xdeddbdef, 0x15943f3f, 0x0e00d580,
+	0xb0095c00, 0x0015fb9f, 0x781c068d, 0x0340400f,
+	0xf42b1d00, 0xfd4f8141, 0x25d7fffc, 0x0100084b,
+	0x538f3c40, 0x40000001, 0xfdf15100, 0x9fbb7ae7,
+	0x0410419a, 0x00408557, 0x00004002, 0x00100001,
+	0x00400408, 0x00000001,
+}
+
 // splitLikely splits a table value (always a full lang-Script-Region) into its three subtags.
 func splitLikely(v string) (lang, script, region string) {
 	parts := strings.Split(v, "-")

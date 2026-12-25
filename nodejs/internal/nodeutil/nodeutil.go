@@ -88,7 +88,7 @@ func EncodingIndex(name string) (int, bool) {
 
 // NormalizeEncoding is normalizeEncoding(enc): the canonical name, ok false when enc names none.
 func NormalizeEncoding(r *js.Runtime, enc js.Value) (string, bool, error) {
-	is := func(s string) bool { return enc.IsString() && enc.String() == s }
+	is := func(s string) bool { return enc.EqualsString(s) }
 	if enc.IsNullish() || is("utf8") || is("utf-8") {
 		return "utf8", true, nil
 	}

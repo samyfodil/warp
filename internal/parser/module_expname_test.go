@@ -11,7 +11,7 @@ import (
 // Error if IsStringWellFormedUnicode(StringValue of StringLiteral) is false."
 //
 // An export name is carried into the AST as a Go string and unistring turns a lone surrogate into U+FFFD,
-// so moduleExportName runs the well-formedness test on code units before that conversion. The corpus
+// so wellFormed runs the well-formedness test on code units before that conversion. The corpus
 // negative:parse files cannot witness this: they call $DONOTEVALUATE() and any throw is credited.
 func TestModuleExportNameWellFormedUnicode(t *testing.T) {
 	for _, tc := range []struct {
@@ -53,8 +53,8 @@ func TestModuleExportNameWellFormedUnicode(t *testing.T) {
 			switch {
 			case tc.wantErr && err == nil:
 				t.Fatalf("ParseModule(%q): want a SyntaxError, parsed fine", tc.src)
-			case tc.wantErr && !strings.Contains(err.Error(), "SyntaxError"):
-				t.Fatalf("ParseModule(%q): want a SyntaxError, got %v", tc.src, err)
+			case tc.wantErr && !strings.Contains(err.Error(), "Invalid module export name: contains unpaired surrogate"):
+				t.Fatalf("ParseModule(%q): want the unpaired-surrogate error, got %v", tc.src, err)
 			case !tc.wantErr && err != nil:
 				t.Fatalf("ParseModule(%q): %v", tc.src, err)
 			}

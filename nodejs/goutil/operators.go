@@ -1,8 +1,10 @@
 package goutil
 
 import (
+	"math"
 	"math/big"
 
+	"github.com/samyfodil/warp/internal/value"
 	"github.com/samyfodil/warp/internal/wtf8"
 	"github.com/samyfodil/warp/js"
 )
@@ -43,6 +45,26 @@ func Sub(r *js.Runtime, a, b js.Value) (js.Value, error) {
 	return arith(r, a, b, func(x, y float64) float64 { return x - y }, (*big.Int).Sub)
 }
 
+// Dec is --v's value: v's numeric value less one, of its type.
+func Dec(r *js.Runtime, v js.Value) (js.Value, error) {
+	if v.IsNumber() {
+		f, _ := v.ToNumber()
+		return r.Number(f - 1), nil
+	}
+	n, err := r.ToNumeric(v)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if n.IsBigInt() {
+		return r.NewBigInt(new(big.Int).Sub(n.ToBigInt(), big.NewInt(1)))
+	}
+	f, err := n.ToNumber()
+	if err != nil {
+		return js.Value{}, err
+	}
+	return r.Number(f - 1), nil
+}
+
 // Mul is the * operator.
 func Mul(r *js.Runtime, a, b js.Value) (js.Value, error) {
 	if x, y, ok := numbers(a, b); ok {
@@ -56,22 +78,52 @@ func Div(r *js.Runtime, a, b js.Value) (js.Value, error) {
 	if x, y, ok := numbers(a, b); ok {
 		return r.Number(x / y), nil
 	}
-	na, err := r.ToNumeric(a)
+	na, nb, err := dividing(r, a, b)
 	if err != nil {
 		return js.Value{}, err
 	}
-	nb, err := r.ToNumeric(b)
+	return arith(r, na, nb, func(x, y float64) float64 { return x / y }, (*big.Int).Quo)
+}
+
+// Mod is the % operator: the remainder takes the dividend's sign, and a zero BigInt divisor is a
+// RangeError.
+func Mod(r *js.Runtime, a, b js.Value) (js.Value, error) {
+	if x, y, ok := numbers(a, b); ok {
+		return r.Number(math.Mod(x, y)), nil
+	}
+	na, nb, err := dividing(r, a, b)
 	if err != nil {
 		return js.Value{}, err
+	}
+	return arith(r, na, nb, math.Mod, (*big.Int).Rem)
+}
+
+// dividing is ToNumeric of a dividend and a divisor, or the RangeError of a zero BigInt divisor.
+func dividing(r *js.Runtime, a, b js.Value) (na, nb js.Value, err error) {
+	if na, err = r.ToNumeric(a); err != nil {
+		return
+	}
+	if nb, err = r.ToNumeric(b); err != nil {
+		return
 	}
 	if na.IsBigInt() && nb.IsBigInt() && nb.ToBigInt().Sign() == 0 {
 		e, err := r.NewError("RangeError", "Division by zero")
 		if err != nil {
-			return js.Value{}, err
+			return js.Value{}, js.Value{}, err
 		}
-		return js.Value{}, r.Throw(e)
+		return js.Value{}, js.Value{}, r.Throw(e)
 	}
-	return arith(r, na, nb, func(x, y float64) float64 { return x / y }, (*big.Int).Quo)
+	return na, nb, nil
+}
+
+// BitAnd is the & operator.
+func BitAnd(r *js.Runtime, a, b js.Value) (js.Value, error) {
+	return arith(r, a, b, func(x, y float64) float64 { return float64(value.ToInt32(x) & value.ToInt32(y)) }, (*big.Int).And)
+}
+
+// BitOr is the | operator.
+func BitOr(r *js.Runtime, a, b js.Value) (js.Value, error) {
+	return arith(r, a, b, func(x, y float64) float64 { return float64(value.ToInt32(x) | value.ToInt32(y)) }, (*big.Int).Or)
 }
 
 // Positive is v > 0.

@@ -1,0 +1,23 @@
+register initialize threw RangeError initialize threw []
+frames at initialize (file://TMP/hooks.mjs:4:30) | at Hooks.addCustomLoader (node:internal/modules/esm/hooks:183:24) | at Hooks.register (node:internal/modules/esm/hooks:157:16) | at async handleMessage (node:internal/modules/esm/worker:199:18)
+register undefined
+v:init {"n":1}
+v:bytes bytes
+v:view view
+v:ab ab
+v:pooled pooled
+v:shared Object undefined []
+v:throw TypeError resolve threw [code="ERR_X",extra={"n":1}]
+frames at resolve (file://TMP/hooks.mjs:11:41) | at nextResolve (node:internal/modules/esm/hooks:748:28) | at Hooks.resolve (node:internal/modules/esm/hooks:240:30) | at handleMessage (node:internal/modules/esm/worker:199:24)
+v:num number 42
+v:str string a string
+v:undef undefined undefined
+v:null object null
+v:sym symbol Symbol(s)
+v:fn string [Function: thrown]
+v:obj Object undefined [a=1,b=[2]]
+v:bad Error "./hooks.mjs 'resolve'" did not call the next hook in its chain and did not explicitly signal a short circuit. If this is intentional, include `shortCircuit: true` in the hook's return. [code="ERR_LOADER_CHAIN_INCOMPLETE"]
+v:missing Error Only URLs with a scheme in: file, data, and node are supported by the default ESM loader. Received protocol 'v:' [code="ERR_UNSUPPORTED_ESM_URL_SCHEME"]
+import.meta.resolve v:init TypeError resolve threw [code="ERR_X",extra={"n":1}]
+frames at resolve (file://TMP/hooks.mjs:11:41) | at nextResolve (node:internal/modules/esm/hooks:748:28) | at Hooks.resolve (node:internal/modules/esm/hooks:240:30) | at handleMessage (node:internal/modules/esm/worker:199:24)
+exit 7

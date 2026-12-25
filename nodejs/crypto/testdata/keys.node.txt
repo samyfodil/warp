@@ -12,6 +12,13 @@ key rsa-pkcs1.pem private rsa {"modulusLength":2048,"publicExponent":"65537n"} p
   jwk {"kty":"RSA","n":"nU4wz10-3mZlhW4I2nesUdqi3gaikq1LRrvKo0gs_4WMzskwvJJgTwtvQL1GlwnBNsmbIFDmYbQJmAHrHFO3pC_7v3Ls2mp7mFg2T_Bm7gANo7lte8hHI25ePwzTuSKxboObXSCcubpolokd_L1j8CsfK617cp2lDj4AGHRqxr8clyLca8ZMVqcPWAj0HtWFKS5ToIndEDnS5iZkFDM4DLQbJ0EMQLyFOyCZ84iNsOhmlnlUTEUSxSwKMnNRpsmP22QWAHDnreOdw-Gm6GJEx3cw3-UTaYbpFjy3jQ3ERCSwfa9d5IIgvqT_qtYaPkHqf4KLMfZOPdbBEmAUB9TuXw","e":"AQAB","d":"AdxbTYx2WSjao7kKooflliABG625LRF6YVYbKExypnxIOe6MqTqTj-4Xpj2Kv3ZBgbTJMVwY9fEyf6oz299BpZ8tNXh0plMPLqYorAcepGOciL2NvNl9dMssGRak_lIfsRe8r-PN6pzmdGR0vZd7XN9ckbK_FP3pKVn3vGqzXTf__LSWckD58WZkWzSs0ZqSLSt104utOSNJsO5EuCUWqU5_wkERHfH21rbE4gmff6Eyzkx7SagO7egp51HBOCMwHIXVHhWydBGHKFchh48IRNPe8QU7jyVJ7qQGtpQx-lvSm5SX9RsthRDTlAzturp0Aa4wGvn1toc1WSy_JwZugQ","p":"3XZP7MwylJBk9pWugeyzxBJUH2zbyvVXk2Ph0-LbHam2w014C8PI8GitSIMMkz_nAEHBSPOp2NUduJpN1mzg70R42_lCAy6qWQNTe3x5IyRgNYDNHQOKUQitTzAGB0RRckjg8_9mxU19GLla7i7zbgeArVYajr8zC5LmFEOBUck","q":"tdZ51hdm7neGA5nB2ChlMSKz-mlG6eUf9ii2bqAUME1ozPjWGppglBhNxkqb7VJ1NfBQvjespQkDDze1d_Wngd1KSrlD2VjMZNfDpT_yf1cfzRkHeu2Rr8oNMwuPChaQ8Unz3ZJNcD6AgNHdNdwL2nWFfb3diHxCcdFO_mVEEuc","dp":"MqFk3mdEvRBR9Mn9rnh2FMJ39wNFMJ5smibAr1dy7tIpFXd1lYL6QnQ8AZLsYhG-9yERVmNWllsKw3SLjRUxS6Jk2y2eOOoHSfhnspiffThIwpKi0hpIGgSY0rzQ9AJbeHxO6ZmfXkY77lYaAtA7GRGgCoDf63is6912unVAcHk","dq":"j-PMPZH_Laz_K1I8hmRQzvT7Hqi4KNXa2NuWoSujTiWzTJ-MLTkEO6yPvt3DTaT2g1xLSHqd72qWNTCMNQT7LFSEOWUpP5B5DUN_2gAkUIgM7itkM-5SXpywnTgEVKNOxuESTL888BlFbqqjNb-O0aw1mi7oYtyRZ6eNrtlLaPk","qi":"py17vvG7ZtOB9J1meexlME3VNEeCRMOUeNy2NDhnXuVzAIK25PT739SEq7sxohcUXUHCSWPNP-kuA6RQaLstg2lBhnApTwRX_aeq1OIsACWL36GGJgvmaIVUrYts8OICmtC8C1A3fOMHbnBBjred7HH3fyKZa8dgMN0JJwihnio"} {"kty":"RSA","n":"nU4wz10-3mZlhW4I2nesUdqi3gaikq1LRrvKo0gs_4WMzskwvJJgTwtvQL1GlwnBNsmbIFDmYbQJmAHrHFO3pC_7v3Ls2mp7mFg2T_Bm7gANo7lte8hHI25ePwzTuSKxboObXSCcubpolokd_L1j8CsfK617cp2lDj4AGHRqxr8clyLca8ZMVqcPWAj0HtWFKS5ToIndEDnS5iZkFDM4DLQbJ0EMQLyFOyCZ84iNsOhmlnlUTEUSxSwKMnNRpsmP22QWAHDnreOdw-Gm6GJEx3cw3-UTaYbpFjy3jQ3ERCSwfa9d5IIgvqT_qtYaPkHqf4KLMfZOPdbBEmAUB9TuXw","e":"AQAB"}
   pkcs1 1679 MIIBCgKCAQEAnU4wz10+3mZlhW4I2nesUdqi3gaikq1LRrvKo0gs/4WMzskwvJJgTwtvQL1GlwnBNsmbIFDmYbQJmAHrHFO3pC/7v3Ls2mp7mFg2T/Bm7gANo7lte8hHI25ePwzTuSKxboObXSCcubpolokd/L1j8CsfK617cp2lDj4AGHRqxr8clyLca8ZMVqcPWAj0HtWFKS5ToIndEDnS5iZkFDM4DLQbJ0EMQLyFOyCZ84iNsOhmlnlUTEUSxSwKMnNRpsmP22QWAHDnreOdw+Gm6GJEx3cw3+UTaYbpFjy3jQ3ERCSwfa9d5IIgvqT/qtYaPkHqf4KLMfZOPdbBEmAUB9TuXwIDAQAB
   round trip true,true,true,true,true,true false true
+key rsa512.pem private rsa {"modulusLength":512,"publicExponent":"65537n"} public rsa [object KeyObject] true undefined
+  spki MFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBAMXyfUfhYLQKZGHH9nb3RMBzJOZSbksnSP6pa1P8gOfMDCWRy8edouRdBXjdf/2gKzZKIB0h3/c6wwRmkNTxATsCAwEAAQ==
+  spki der MFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBAMXyfUfhYLQKZGHH9nb3RMBzJOZSbksnSP6pa1P8gOfMDCWRy8edouRdBXjdf/2gKzZKIB0h3/c6wwRmkNTxATsCAwEAAQ==
+  pkcs8 MIIBVAIBADANBgkqhkiG9w0BAQEFAASCAT4wggE6AgEAAkEAxfJ9R+FgtApkYcf2dvdEwHMk5lJuSydI/qlrU/yA58wMJZHLx52i5F0FeN1//aArNkogHSHf9zrDBGaQ1PEBOwIDAQABAkBpBBIFHYPhYJYK7jxKtzppY20TKG5NPsVSHe3L++0ji8WLYIMkuEtnzJIqVO9F0Fkby2VaJLIWPFLzrHDPWhKZAiEA5XxQVypLRFncQhWttsKAJcZuZJ5XFWTT96eV6o+RuxUCIQDc0Va6/LvuFGcNZHl0YCfip1V74iWB9awXqgMPQKGfDwIhALxk4+fLFuNUChhOh7/jySQ51OLRgphToBhOAisAFhlJAiBU1kzHHHCrgMUy/QY4svS//OA372PPsW6DzPrN8lvl+wIgGSYejBN9iksKBScomSXoAx8kgjXhBhe21QltMHgkNX4=
+  jwk {"kty":"RSA","n":"xfJ9R-FgtApkYcf2dvdEwHMk5lJuSydI_qlrU_yA58wMJZHLx52i5F0FeN1__aArNkogHSHf9zrDBGaQ1PEBOw","e":"AQAB","d":"aQQSBR2D4WCWCu48Src6aWNtEyhuTT7FUh3ty_vtI4vFi2CDJLhLZ8ySKlTvRdBZG8tlWiSyFjxS86xwz1oSmQ","p":"5XxQVypLRFncQhWttsKAJcZuZJ5XFWTT96eV6o-RuxU","q":"3NFWuvy77hRnDWR5dGAn4qdVe-IlgfWsF6oDD0Chnw8","dp":"vGTj58sW41QKGE6Hv-PJJDnU4tGCmFOgGE4CKwAWGUk","dq":"VNZMxxxwq4DFMv0GOLL0v_zgN-9jz7Fug8z6zfJb5fs","qi":"GSYejBN9iksKBScomSXoAx8kgjXhBhe21QltMHgkNX4"} {"kty":"RSA","n":"xfJ9R-FgtApkYcf2dvdEwHMk5lJuSydI_qlrU_yA58wMJZHLx52i5F0FeN1__aArNkogHSHf9zrDBGaQ1PEBOw","e":"AQAB"}
+  pkcs1 493 MEgCQQDF8n1H4WC0CmRhx/Z290TAcyTmUm5LJ0j+qWtT/IDnzAwlkcvHnaLkXQV43X/9oCs2SiAdId/3OsMEZpDU8QE7AgMBAAE=
+  round trip true,true,true,true,true,true false true
 key p256.pem private ec {"namedCurve":"prime256v1"} public ec [object KeyObject] true undefined
   spki MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUcAhcFjkejlu5FzDwdFq9pU09WSiQUTDahBUi+yguECKl2U7lpXm7HbXgl8PqYkJ0919IX0c5pjq2QjgyZCAjg==
   spki der MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUcAhcFjkejlu5FzDwdFq9pU09WSiQUTDahBUi+yguECKl2U7lpXm7HbXgl8PqYkJ0919IX0c5pjq2QjgyZCAjg==
@@ -51,6 +58,18 @@ key x25519.pem private x25519 {} public x25519 [object KeyObject] true undefined
   spki der MCowBQYDK2VuAyEA2FE6feaUOIit3ieDzhn2ygALOUcnQqY8GeGrPVWZqHU=
   pkcs8 MC4CAQAwBQYDK2VuBCIEIHBaoFyDSZzxASZxOOgyuR84ozUEdLSO3wd8kIcp5QlI
   jwk {"crv":"X25519","d":"cFqgXINJnPEBJnE46DK5HzijNQR0tI7fB3yQhynlCUg","x":"2FE6feaUOIit3ieDzhn2ygALOUcnQqY8GeGrPVWZqHU","kty":"OKP"} {"crv":"X25519","x":"2FE6feaUOIit3ieDzhn2ygALOUcnQqY8GeGrPVWZqHU","kty":"OKP"}
+  round trip true,true,true,true,true,true false true
+key ed448.pem private ed448 {} public ed448 [object KeyObject] true undefined
+  spki MEMwBQYDK2VxAzoA6tjP82noFCFaEZzMuwqSEsI8MEqTuUVD+ru80EPEz9JojZaSDvcWZAGP5zi0gbx7TT8JS4pyS14A
+  spki der MEMwBQYDK2VxAzoA6tjP82noFCFaEZzMuwqSEsI8MEqTuUVD+ru80EPEz9JojZaSDvcWZAGP5zi0gbx7TT8JS4pyS14A
+  pkcs8 MEcCAQAwBQYDK2VxBDsEOa66yEA9+xJkXSBXI7ZQxGXG8yIEgo7b0gevlS5Un3iMzgpzmzcLA7Kj/6/nHNBR9PaTd5Cf/Gp4lg==
+  jwk {"crv":"Ed448","d":"rrrIQD37EmRdIFcjtlDEZcbzIgSCjtvSB6-VLlSfeIzOCnObNwsDsqP_r-cc0FH09pN3kJ_8aniW","x":"6tjP82noFCFaEZzMuwqSEsI8MEqTuUVD-ru80EPEz9JojZaSDvcWZAGP5zi0gbx7TT8JS4pyS14A","kty":"OKP"} {"crv":"Ed448","x":"6tjP82noFCFaEZzMuwqSEsI8MEqTuUVD-ru80EPEz9JojZaSDvcWZAGP5zi0gbx7TT8JS4pyS14A","kty":"OKP"}
+  round trip true,true,true,true,true,true false true
+key x448.pem private x448 {} public x448 [object KeyObject] true undefined
+  spki MEIwBQYDK2VvAzkAP9G3EX7HB2puR+dlc7TCy48cG+ODjxQBnHg255ZHFcNoOzxQA915unpkdsS/vEQSut4K8aJFw2s=
+  spki der MEIwBQYDK2VvAzkAP9G3EX7HB2puR+dlc7TCy48cG+ODjxQBnHg255ZHFcNoOzxQA915unpkdsS/vEQSut4K8aJFw2s=
+  pkcs8 MEYCAQAwBQYDK2VvBDoEODBvJRK45DnhBM0oerI0kbjYdsJ/0MlKo9Zv+MRiclpVuzv2qupTQBvxpYGP6VfdIfn3iZu2dYzX
+  jwk {"crv":"X448","d":"MG8lErjkOeEEzSh6sjSRuNh2wn_QyUqj1m_4xGJyWlW7O_aq6lNAG_GlgY_pV90h-feJm7Z1jNc","x":"P9G3EX7HB2puR-dlc7TCy48cG-ODjxQBnHg255ZHFcNoOzxQA915unpkdsS_vEQSut4K8aJFw2s","kty":"OKP"} {"crv":"X448","x":"P9G3EX7HB2puR-dlc7TCy48cG-ODjxQBnHg255ZHFcNoOzxQA915unpkdsS_vEQSut4K8aJFw2s","kty":"OKP"}
   round trip true,true,true,true,true,true false true
 equal files true true false
 public from spki true
@@ -109,6 +128,8 @@ generateKeyPairSync ec public private ec {"namedCurve":"prime256v1"} true
 generateKeyPairSync ec public private ec {"namedCurve":"secp384r1"} true
 generateKeyPairSync ed25519 public private ed25519 {} true
 generateKeyPairSync x25519 public private x25519 {} true
+generateKeyPairSync ed448 public private ed448 {} true
+generateKeyPairSync x448 public private x448 {} true
 encoded pair -----BEGIN PUBLIC KEY----- true ec
 keygen type throws TypeError ERR_INVALID_ARG_VALUE The argument 'type' must be a supported key type. Received 'nope'
 keygen modulus throws TypeError ERR_INVALID_ARG_TYPE The "options.modulusLength" property must be of type number. Received undefined

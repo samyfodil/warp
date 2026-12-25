@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -34,7 +35,6 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/node"
-	"github.com/samyfodil/warp/nodejs/process"
 )
 
 // init wires the native tier's lowerer before any case runs. js.WithNative wires it process-wide
@@ -106,7 +106,7 @@ func Exec(t *testing.T, file string, setup func(*js.Runtime) error, opts ...js.O
 	t.Chdir(filepath.Dir(file)) // node ran the case from its own directory
 	var out, stderr strings.Builder
 	// stdout, which console writes through process.stdout as node's does, is the buffer print shares.
-	loop, err := eventloop.NewEventLoop(eventloop.EnableConsole(false), eventloop.WithEngineOptions(append(append([]js.Option{js.WithHost(hostos.Real()), js.WithStackLimit(1 << 20), process.WithInvocation(process.Invocation{Argv0: "node"})}, node.EngineOptions()...), opts...)...),
+	loop, err := eventloop.NewEventLoop(eventloop.EnableConsole(false), eventloop.WithEngineOptions(append(append([]js.Option{js.WithHost(hostos.Real()), js.WithStackLimit(1 << 20), invocation()}, node.EngineOptions()...), opts...)...),
 		eventloop.WithStdout(&out), eventloop.WithStderr(&stderr))
 	if err != nil {
 		t.Fatal(err)
@@ -195,8 +195,9 @@ func fileExists(p string) bool {
 	return err == nil
 }
 
-// Check runs file on every tier and compares its output with the .node.txt file beside it.
-func Check(t *testing.T, file string, setup func(*js.Runtime) error) {
+// Check runs file on every tier, with opts, and compares its output with the .node.txt file
+// beside it.
+func Check(t *testing.T, file string, setup func(*js.Runtime) error, opts ...js.Option) {
 	t.Helper()
 	want, err := os.ReadFile(Recording(caseBase(file), ".txt"))
 	if err != nil {
@@ -204,7 +205,7 @@ func Check(t *testing.T, file string, setup func(*js.Runtime) error) {
 	}
 	for _, tier := range Tiers {
 		t.Run(tier.Name, func(t *testing.T) {
-			if got := Run(t, file, setup, tier.Opts...); got != string(want) {
+			if got := Run(t, file, setup, append(slices.Clone(opts), tier.Opts...)...); got != string(want) {
 				Diff(t, got, string(want))
 			}
 		})

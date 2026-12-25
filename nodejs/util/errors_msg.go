@@ -272,7 +272,7 @@ func init() {
 		"ERR_PACKAGE_PATH_NOT_EXPORTED": {1635, 7, func(c *mcall) (js.Value, error) {
 			pkg, sub, base := c.a(0), c.a(1), c.a(2)
 			var t *tb
-			if sub.IsString() && sub.String() == "." {
+			if sub.EqualsString(".") {
 				t = c.t().s(`No "exports" main defined in `).v(pkg, 1636, 44).s("package.json")
 				if base.ToBoolean() {
 					t.s(" imported from ").v(base, 1637, 25)
@@ -405,7 +405,7 @@ func init() {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if platform.String() == "win32" {
+			if platform.EqualsString("win32") {
 				p := t.get(url, "protocol", 1837, 24)
 				if n := t.get(p, "length", 1837, 33); t.err == nil {
 					if f, _ := n.ToNumber(); n.IsNumber() && f == 2 {
@@ -639,7 +639,7 @@ func invalidPackageTarget(c *mcall) (js.Value, error) {
 	if relError {
 		rel = `; targets must start with "./"`
 	}
-	if key.IsString() && key.String() == "." {
+	if key.EqualsString(".") {
 		c.at(1489, 7)
 		if err := m.assert(isImport.IsBool() && !isImport.ToBoolean()); err != nil {
 			return js.Value{}, err

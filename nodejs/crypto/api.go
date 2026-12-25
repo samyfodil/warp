@@ -12,6 +12,8 @@ import (
 	"github.com/samyfodil/warp/nodejs/buffer"
 	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/eventloop"
+	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 )
 
 // The crypto API: node's lib/crypto.js and lib/internal/crypto/*.js (hash, random, pbkdf2, scrypt,
@@ -21,6 +23,8 @@ import (
 type api struct {
 	r   *js.Runtime
 	b   *binding
+	u   *cryptoUtil
+	kf  *goutil.Frames // node:internal/crypto/keys
 	fns map[string]js.Func
 
 	bufferCtor                       js.Value
@@ -32,8 +36,9 @@ type api struct {
 	writable                         js.Value // stream.Writable, which Sign and Verify call
 	keyObject, secretKey             js.Value
 	publicKey, privateKey            js.Value
-	asymmetricKey, domException      js.Value
+	asymmetricKey                    js.Value
 	webcrypto                        js.Value
+	dhc                              *dhClasses
 
 	randomCache       []byte
 	randomCacheOffset int
@@ -121,70 +126,196 @@ func (a *api) scryptParams(why string) error {
 	return a.coded("RangeError", "ERR_CRYPTO_INVALID_SCRYPT_PARAMS", msg)
 }
 
-const scryptMemoryLimit = "error:030000AC:digital envelope routines::memory limit exceeded"
+var scryptMemoryLimit = ossl.Raised{Lib: ossl.LibEVP, Reason: "memory limit exceeded"}
 
 var opensslMessage = regexp.MustCompile(`^error:[0-9A-F]+:([^:]*)::(.*)$`)
 
-var libraryCodes = map[string]string{
-	"digital envelope routines": "EVP_", "rsa routines": "RSA_", "asn1 encoding routines": "ASN1_",
-	"elliptic curve routines": "EC_", "PEM routines": "PEM_",
+// osslLibCodes are the libraries node names in an OpenSSL error's code: ERR_OSSL_<LIB>_<REASON>,
+// but ERR_SSL_<REASON> for SSL's, and ERR_OSSL_<REASON> for the others'.
+var osslLibCodes = map[ossl.Lib]string{
+	ossl.LibBN: "OSSL_BN_", ossl.LibRSA: "OSSL_RSA_", ossl.LibDH: "OSSL_DH_", ossl.LibEVP: "OSSL_EVP_",
+	ossl.LibDSA: "OSSL_DSA_", ossl.LibPEM: "OSSL_PEM_", ossl.LibX509: "OSSL_X509_",
+	ossl.LibASN1: "OSSL_ASN1_", ossl.LibCrypto: "OSSL_CRYPTO_", ossl.LibEC: "OSSL_EC_", ossl.LibSSL: "SSL_",
+	ossl.LibPKCS12: "OSSL_PKCS12_", ossl.LibOBJ: "OSSL_OBJ_", ossl.LibSM2: "OSSL_SM2_",
 }
 
-// opensslError is an OpenSSL error ("error:1C800064:Provider routines::bad decrypt") as node makes
-// one: the library and the reason, and ERR_OSSL_<LIBRARY>_<REASON> as its code.
-func (a *api) opensslError(message string) (js.Value, error) {
-	e, err := a.r.NewError("Error", message)
+// errQueue is OpenSSL's error queue of a runtime's thread: errors an operation raised and left there
+// (node's DH parameter generation clears none), which the next ThrowCryptoError reports ahead of
+// the errors of its own, which fail the parsing of a private key (TryParsePrivateKey takes any
+// error queued for its own), and which an operation under ClearErrorOnReturn drops before it
+// starts.
+type errQueue struct{ ossl.Queue }
+
+type errQueueKey struct{}
+
+func errorQueue(r *js.Runtime) *errQueue {
+	q, _ := r.Data(errQueueKey{}).(*errQueue)
+	if q == nil {
+		q = &errQueue{}
+		q.P = providers(r)
+		r.SetData(errQueueKey{}, q)
+	}
+	return q
+}
+
+// ClearErrors is ERR_clear_error on r's thread, which an operation under ClearErrorOnReturn does
+// first.
+func ClearErrors(r *js.Runtime) { errorQueue(r).clear() }
+
+// Guarded makes the functions of fns named names clear r's error queue first, as node's methods
+// they are run under ClearErrorOnReturn.
+func Guarded(r *js.Runtime, fns map[string]js.Func, names ...string) {
+	for _, name := range names {
+		f := fns[name]
+		fns[name] = func(call js.FunctionCall) (js.Value, error) {
+			ClearErrors(r)
+			return f(call)
+		}
+	}
+}
+
+func (q *errQueue) clear() { q.Clear() }
+
+// leave puts errs on the queue, which an operation raised and did not clear.
+func (q *errQueue) leave(errs ...ossl.Raised) { q.Raise(errs...) }
+
+// take is what the queue held followed by more, as ThrowCryptoError's capture, which empties it,
+// has them.
+func (q *errQueue) take(more ...string) []string {
+	var all []string
+	for _, r := range q.Take() {
+		all = append(all, r.String())
+	}
+	return append(all, more...)
+}
+
+// guardedCipherNames is the cipher names the binding's getCiphers lists, by Cipher::ForEach, under
+// ClearErrorOnReturn.
+func guardedCipherNames(r *js.Runtime) []string {
+	ClearErrors(r)
+	return ossl.CipherNames(providers(r))
+}
+
+// opensslErrorOf is the Error node makes of q, OpenSSL's error queue first to last (at least one
+// error) when it fails: an Error of the first, with the others newest first in opensslErrorStack
+// (all of them, when node peeked at the first rather than taking it off the queue).
+func opensslErrorOf(r *js.Runtime, q []string, peek bool) (js.Value, error) {
+	o, err := r.NewError("Error", q[0])
 	if err != nil {
 		return js.Value{}, err
 	}
-	m := opensslMessage.FindStringSubmatch(message)
-	if m == nil {
-		return e, nil
+	rest := q[1:]
+	if peek {
+		rest = q
 	}
-	library, reason := m[1], m[2]
-	if (library == "DECODER routines" || library == "Provider routines") && reason != "invalid digest" {
-		stack, err := a.r.NewArray(a.val(message))
+	if len(rest) == 0 {
+		return o, nil
+	}
+	stack := make([]js.Value, 0, len(rest))
+	for i := len(rest) - 1; i >= 0; i-- {
+		v, err := r.ToValue(rest[i])
 		if err != nil {
 			return js.Value{}, err
 		}
-		if err := e.Set("opensslErrorStack", stack); err != nil {
-			return js.Value{}, err
+		stack = append(stack, v)
+	}
+	a, err := r.NewArray(stack...)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return o, o.Set("opensslErrorStack", a)
+}
+
+// cryptoError is the error node's ThrowCryptoError makes of q: opensslErrorOf's, with the first
+// error's library, reason and code, ERR_OSSL_<LIB>_<REASON>.
+func cryptoError(r *js.Runtime, q []string, peek bool) (js.Value, error) {
+	o, err := opensslErrorOf(r, q, peek)
+	if err != nil {
+		return js.Value{}, err
+	}
+	m := opensslMessage.FindStringSubmatch(q[0])
+	if m == nil {
+		return o, nil
+	}
+	library, reason := m[1], m[2]
+	prefix := "OSSL_"
+	if l, ok := ossl.LibNamed(library); ok {
+		if c, ok := osslLibCodes[l]; ok {
+			prefix = c
 		}
 	}
-	code := "ERR_OSSL_" + libraryCodes[library] + strings.ReplaceAll(strings.ToUpper(reason), " ", "_")
+	code := "ERR_" + prefix + strings.ToUpper(strings.ReplaceAll(reason, " ", "_"))
 	for _, kv := range [][2]string{{"library", library}, {"reason", reason}, {"code", code}} {
-		if err := e.Set(kv[0], kv[1]); err != nil {
+		if err := o.Set(kv[0], kv[1]); err != nil {
 			return js.Value{}, err
 		}
 	}
-	return e, nil
+	return o, nil
+}
+
+// OpenSSLError is the error node's ThrowCryptoError makes of errs, the errors OpenSSL raised first
+// to last (at least one), after what r's error queue held, which it empties.
+func OpenSSLError(r *js.Runtime, errs []ossl.Raised) (js.Value, error) {
+	q := errorQueue(r).take()
+	for _, e := range errs {
+		q = append(q, e.String())
+	}
+	return cryptoError(r, q, false)
+}
+
+// OpenSSLErrorPeeked is OpenSSLError's error when node peeks at the first error rather than taking
+// it off the queue (ClearErrorOnReturn's peekError), which keeps it in opensslErrorStack.
+func OpenSSLErrorPeeked(r *js.Runtime, errs []ossl.Raised) (js.Value, error) {
+	q := errorQueue(r).take()
+	for _, e := range errs {
+		q = append(q, e.String())
+	}
+	return cryptoError(r, q, true)
+}
+
+// peeked is whether node peeks at the error message names, rather than taking it off the queue,
+// when it throws one: the providers' and the decoders' errors, which keep it in
+// opensslErrorStack.
+func peeked(message string) bool {
+	m := opensslMessage.FindStringSubmatch(message)
+	return m != nil && (m[1] == "DECODER routines" || m[1] == "Provider routines") && m[2] != "invalid digest"
+}
+
+// poppedError is err as ThrowCryptoError(env, ERR_get_error()) throws it: its error taken off the
+// queue, where a provider's error would otherwise stay.
+func poppedError(err error) error {
+	if msg := err.Error(); peeked(msg) {
+		return osslRaised{msg}
+	}
+	return err
+}
+
+// opensslError is the error of an OpenSSL failure message ("error:1C800064:Provider
+// routines::bad decrypt") after left, what the error queue held.
+func (a *api) opensslError(left []string, message string) (js.Value, error) {
+	return cryptoError(a.r, append(left, message), peeked(message))
 }
 
 func (a *api) throwOpenSSL(message string) error {
-	e, err := a.opensslError(message)
+	e, err := a.opensslError(a.b.q.take(), message)
 	return errors.Throw(e, err)
+}
+
+// throwCaptured throws the error of a job run on this thread that failed raising messages, first
+// to last: what CryptoErrorStore's capture took off the queue.
+func (a *api) throwCaptured(messages ...string) error {
+	return errors.Throw(cryptoError(a.r, a.b.q.take(messages...), false))
+}
+
+// throwQueued throws what TryParsePrivateKey's failure for an error already queued makes: the
+// queue's first error, peeked at.
+func (b *binding) throwQueued() error {
+	return errors.Throw(cryptoError(b.r, b.q.take(), true))
 }
 
 // ── shared helpers (lib/internal/crypto/util.js, validators) ────────────────────────────────────
 
-func (a *api) isAnyArrayBuffer(v js.Value) (bool, error) {
-	if !v.IsObject() || v.IsArrayBufferView() {
-		return false, nil
-	}
-	for _, name := range []string{"ArrayBuffer", "SharedArrayBuffer"} {
-		ctor, err := a.global(name)
-		if err != nil {
-			return false, err
-		}
-		if !ctor.IsFunction() {
-			continue
-		}
-		if ok, err := a.r.InstanceOf(v, ctor); err != nil || ok {
-			return ok, err
-		}
-	}
-	return false, nil
-}
+func (a *api) isAnyArrayBuffer(v js.Value) (bool, error) { return a.u.isAnyArrayBuffer(v), nil }
 
 func (a *api) validateEncoding(data, encoding js.Value) error {
 	if encoding.IsUndefined() {
@@ -215,29 +346,12 @@ func (a *api) bufferFrom(args ...js.Value) (js.Value, error) {
 	return from.Call(a.bufferCtor, args...)
 }
 
-func (a *api) toBuf(v, encoding js.Value) (js.Value, error) {
-	if !v.IsString() {
-		return v, nil
-	}
-	if encoding.IsString() && encoding.String() == "buffer" {
-		encoding = a.val("utf8")
-	}
-	return a.bufferFrom(v, encoding)
-}
+func (a *api) toBuf(v, encoding js.Value) (js.Value, error) { return a.u.toBuf(v, encoding) }
 
 var bufferSourceTypes = []string{"string", "ArrayBuffer", "Buffer", "TypedArray", "DataView"}
 
 func (a *api) arrayBufferOrView(buf js.Value, name string, encoding js.Value) (js.Value, error) {
-	if ok, err := a.isAnyArrayBuffer(buf); err != nil || ok {
-		return buf, err
-	}
-	if buf.IsString() {
-		return a.toBuf(buf, encoding)
-	}
-	if !buf.IsArrayBufferView() {
-		return js.Value{}, errors.ArgType(a.r, name, bufferSourceTypes, buf)
-	}
-	return buf, nil
+	return a.u.arrayBufferOrView(buf, name, encoding)
 }
 
 func (a *api) stringOption(options js.Value, key string) (js.Value, error) {
@@ -289,7 +403,7 @@ func (a *api) toStringIn(buf, encoding js.Value) (js.Value, error) {
 // encode is a digest's or a cipher's output in outputEncoding: a string for an encoding Buffer
 // knows, the Buffer itself otherwise (node's C++ falls back to BUFFER).
 func (a *api) encode(buf, outputEncoding js.Value) (js.Value, error) {
-	if !outputEncoding.ToBoolean() || (outputEncoding.IsString() && outputEncoding.String() == "buffer") {
+	if !outputEncoding.ToBoolean() || (outputEncoding.EqualsString("buffer")) {
 		return buf, nil
 	}
 	ok, err := a.isEncoding(outputEncoding)
@@ -416,7 +530,11 @@ func (a *api) initHash(this js.Value, args []js.Value) error {
 	if isCopy {
 		handle, err = a.call("hashCopy", copyOf, xofLen)
 	} else {
-		handle, err = a.call("hashNew", algorithm, xofLen)
+		var id int32
+		if id, err = a.u.cachedHashID(algorithm); err != nil {
+			return err
+		}
+		handle, err = a.call("hashNew", algorithm, xofLen, a.val(id), a.u.hashCache)
 		if err == nil && handle.IsUndefined() {
 			return a.plainError("Digest method not supported")
 		}
@@ -511,7 +629,7 @@ func isUTF8Name(enc js.Value) bool {
 
 // digestOut is the digest in outputEncoding: hex and base64 straight from Go, else by encode.
 func (a *api) digestOut(sum []byte, outputEncoding js.Value) (js.Value, error) {
-	if outputEncoding.IsString() && outputEncoding.String() == "hex" {
+	if outputEncoding.EqualsString("hex") {
 		return a.val(hex.EncodeToString(sum)), nil
 	}
 	buf, err := a.b.buf(sum)
@@ -642,7 +760,7 @@ func (a *api) hmacDigest(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if out.ToBoolean() && !(out.IsString() && out.String() == "buffer") {
+		if out.ToBoolean() && !(out.EqualsString("buffer")) {
 			return a.toStringIn(buf, out)
 		}
 		return buf, nil
@@ -669,7 +787,7 @@ func (a *api) hashOneShot(c js.FunctionCall) (js.Value, error) {
 	if !input.IsString() && !input.IsArrayBufferView() {
 		return js.Value{}, errors.ArgType(a.r, "input", []string{"Buffer", "TypedArray", "DataView", "string"}, input)
 	}
-	if !(out.IsString() && out.String() == "hex") {
+	if !(out.EqualsString("hex")) {
 		if err := errors.ValidateString(a.r, out, "outputEncoding"); err != nil {
 			return js.Value{}, err
 		}
@@ -681,9 +799,15 @@ func (a *api) hashOneShot(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, errors.ArgValue(a.r, "outputEncoding", out, "is invalid")
 		}
 	}
-	d := lookupDigest(algorithm.String())
+	d, err := a.u.digest(algorithm)
+	if stderrors.Is(err, errFetch) {
+		return js.Value{}, a.b.throwDigestInit(true)
+	}
+	if err != nil {
+		return js.Value{}, err
+	}
 	if d == nil {
-		return js.Value{}, a.plainError("Digest method not supported")
+		return js.Value{}, a.plainError("Digest method " + algorithm.String() + " is not supported")
 	}
 	s := newHashState(d, -1)
 	if input.IsString() {
@@ -881,11 +1005,41 @@ func (a *api) randomFill(c js.FunctionCall) (js.Value, error) {
 	if n == 0 {
 		return js.Value{}, callFn(cb, js.Value{}, a.null(), buf)
 	}
-	if err := a.fill(buf, off, n); err != nil {
-		return js.Value{}, err
+	return js.Value{}, a.randomJob(buf, off, n, cb)
+}
+
+// randomJob is random.js's RandomBytesJob filling n bytes of buf at off on a thread of the pool,
+// whose DRBG no provider gives under fips=yes, and onJobDone calling cb with the job as this. The
+// bytes are written as the job ends, on the JS goroutine: they are the arena's.
+func (a *api) randomJob(buf js.Value, off, n int, cb js.Value) error {
+	view, err := a.byteView(buf)
+	if err != nil {
+		return err
 	}
-	cb, buf = cb.Keep(), buf.Keep()
-	return js.Value{}, a.later(func() error { return callFn(cb, js.Value{}, a.null(), buf) })
+	fips := defaultProperties(a.r).FIPS()
+	view, buf, cb = view.Keep(), buf.Keep(), cb.Keep()
+	return a.runJob("RandomBytesJob", func() (any, error) {
+		if fips {
+			return nil, poolDRBGFailed
+		}
+		return nil, nil
+	}, func(job js.Value, _ any, err error) error {
+		if err == nil {
+			if p, ok := a.r.Bytes(view); ok && off+n <= len(p) {
+				_, err = io.ReadFull(a.b.rnd, p[off:off+n])
+			}
+		}
+		if err != nil {
+			e, err := a.b.errorValue(err)
+			if err != nil {
+				return err
+			}
+			_, err = cb.Call(job, e)
+			return err
+		}
+		_, err = cb.Call(job, a.null(), buf)
+		return err
+	})
 }
 
 // later runs fn after the current operation: off the loop's async queue as the binding's callbacks
@@ -902,6 +1056,15 @@ func (a *api) later(fn func() error) error {
 	return a.r.QueueJob(job)
 }
 
+// randomSync fills p as randomFillSync does: a RandomBytesJob run on this thread, under
+// ClearErrorOnReturn.
+func (a *api) randomSync(p []byte) error {
+	a.b.syncJob()
+	a.b.q.clear()
+	_, err := io.ReadFull(a.b.rnd, p)
+	return err
+}
+
 func (a *api) randomBytes(c js.FunctionCall) (js.Value, error) {
 	n, err := a.assertSize(c.Argument(0), 1, 0, math.Inf(1))
 	if err != nil {
@@ -913,19 +1076,23 @@ func (a *api) randomBytes(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	p := make([]byte, n)
-	if _, err := io.ReadFull(a.b.rnd, p); err != nil {
-		return js.Value{}, err
-	}
-	buf, err := buffer.WrapBytes(a.r, p)
+	buf, err := buffer.Alloc(a.r, n)
 	if err != nil {
 		return js.Value{}, err
 	}
-	if cb.IsUndefined() {
-		return buf, nil
+	switch {
+	case cb.IsUndefined():
+		if n > 0 {
+			a.b.syncJob()
+			a.b.q.clear()
+		}
+		_, err := io.ReadFull(a.b.rnd, buffer.Bytes(a.r, buf))
+		return buf, err
+	case n == 0:
+		// randomFill calls back at once for no bytes.
+		return js.Value{}, callFn(cb, js.Value{}, a.null(), buf)
 	}
-	cb, buf = cb.Keep(), buf.Keep()
-	return js.Value{}, a.later(func() error { return callFn(cb, js.Value{}, a.null(), buf) })
+	return js.Value{}, a.randomJob(buf, 0, n, cb)
 }
 
 const randMax = 0xFFFF_FFFF_FFFF
@@ -980,7 +1147,7 @@ func (a *api) randomIntFrom(lo, hi float64, cb js.Value, isSync bool) (js.Value,
 	}
 	for isSync || a.randomCacheOffset < len(a.randomCache) {
 		if a.randomCacheOffset == len(a.randomCache) {
-			if _, err := io.ReadFull(a.b.rnd, a.randomCache); err != nil {
+			if err := a.randomSync(a.randomCache); err != nil {
 				return js.Value{}, err
 			}
 			a.randomCacheOffset = 0
@@ -1007,7 +1174,11 @@ func (a *api) asyncRefillRandomIntCache() error {
 		return nil
 	}
 	a.asyncFilling = true
-	_, ferr := io.ReadFull(a.b.rnd, a.randomCache)
+	// randomFill's RandomBytesJob, whose pool thread has no DRBG under fips=yes.
+	var ferr error = poolDRBGFailed
+	if !defaultProperties(a.r).FIPS() {
+		_, ferr = io.ReadFull(a.b.rnd, a.randomCache)
+	}
 	return a.later(func() error {
 		a.asyncFilling = false
 		tasks := a.pendingInts
@@ -1025,7 +1196,7 @@ func (a *api) asyncRefillRandomIntCache() error {
 			}
 		}
 		if errorReceiver != nil {
-			e, err := a.r.NewGoError(ferr)
+			e, err := a.b.errorValue(ferr)
 			if err != nil {
 				return err
 			}
@@ -1094,7 +1265,7 @@ func (a *api) randomUUID(c js.FunctionCall) (js.Value, error) {
 	}
 	if disable.ToBoolean() {
 		var p [16]byte
-		if _, err := io.ReadFull(a.b.rnd, p[:]); err != nil {
+		if err := a.randomSync(p[:]); err != nil {
 			return js.Value{}, err
 		}
 		return a.val(serializeUUID(p[:])), nil
@@ -1103,131 +1274,12 @@ func (a *api) randomUUID(c js.FunctionCall) (js.Value, error) {
 		a.uuidData = make([]byte, 16*kBatchSize)
 	}
 	if a.uuidBatch == 0 {
-		if _, err := io.ReadFull(a.b.rnd, a.uuidData); err != nil {
+		if err := a.randomSync(a.uuidData); err != nil {
 			return js.Value{}, err
 		}
 	}
 	a.uuidBatch = (a.uuidBatch + 1) % kBatchSize
 	return a.val(serializeUUID(a.uuidData[a.uuidBatch*16:])), nil
-}
-
-// installDOMException is the Web Crypto API's errors' class: Error's subclass with a name.
-func (a *api) installDOMException() error {
-	errCtor, err := a.global("Error")
-	if err != nil {
-		return err
-	}
-	errCtor = errCtor.Keep()
-	ctor, err := a.r.NewScopedConstructor("DOMException", func(c js.FunctionCall) (js.Value, error) {
-		if c.NewTarget.IsUndefined() {
-			return js.Value{}, a.r.ThrowTypeError("Class constructor DOMException cannot be invoked without 'new'")
-		}
-		msg, name := c.Argument(0), c.Argument(1)
-		if msg.IsUndefined() {
-			msg = a.val("")
-		}
-		if name.IsUndefined() {
-			name = a.val("Error")
-		}
-		e, err := a.r.Construct(errCtor, c.NewTarget, msg)
-		if err != nil {
-			return js.Value{}, err
-		}
-		return e, e.DefineDataProperty("name", name, true, false, true)
-	})
-	if err != nil {
-		return err
-	}
-	proto, err := ctor.Get("prototype")
-	if err != nil {
-		return err
-	}
-	errProto, err := errCtor.Get("prototype")
-	if err != nil {
-		return err
-	}
-	if err := proto.SetPrototype(errProto); err != nil {
-		return err
-	}
-	if err := ctor.SetPrototype(errCtor); err != nil {
-		return err
-	}
-	a.domException = ctor.Keep()
-	return nil
-}
-
-func (a *api) domError(msg, name string) error {
-	e, err := a.r.New(a.domException, a.val(msg), a.val(name))
-	return errors.Throw(e, err)
-}
-
-func (a *api) getRandomValues(c js.FunctionCall) (js.Value, error) {
-	data := c.Argument(0)
-	ok := false
-	if data.IsArrayBufferView() {
-		tag, err := a.typedArrayTag(data)
-		if err != nil {
-			return js.Value{}, err
-		}
-		ok = tag != "" && tag != "Float32Array" && tag != "Float64Array" && tag != "Float16Array"
-	}
-	if !ok {
-		return js.Value{}, a.domError("The data argument must be an integer-type TypedArray", "TypeMismatchError")
-	}
-	bl, err := a.numberProp(data, "byteLength")
-	if err != nil {
-		return js.Value{}, err
-	}
-	if bl > 65536 {
-		return js.Value{}, a.domError("The requested length exceeds 65,536 bytes", "QuotaExceededError")
-	}
-	return a.randomFillSync(js.FunctionCall{Arguments: []js.Value{data, a.val(0)}})
-}
-
-// typedArrayTag is %TypedArray%.prototype[@@toStringTag] of v: its kind, "" for a DataView.
-func (a *api) typedArrayTag(v js.Value) (string, error) {
-	u8, err := a.global("Uint8Array")
-	if err != nil {
-		return "", err
-	}
-	u8proto, err := u8.Get("prototype")
-	if err != nil {
-		return "", err
-	}
-	taProto, err := u8proto.Prototype()
-	if err != nil {
-		return "", err
-	}
-	tag, err := a.r.Symbol("toStringTag")
-	if err != nil {
-		return "", err
-	}
-	get, err := a.ownGetter(taProto, tag)
-	if err != nil {
-		return "", err
-	}
-	t, err := get.Call(v)
-	if err != nil || t.IsUndefined() {
-		return "", err
-	}
-	return t.String(), nil
-}
-
-// ownGetter is Object.getOwnPropertyDescriptor(o, key).get.
-func (a *api) ownGetter(o, key js.Value) (js.Value, error) {
-	obj, err := a.global("Object")
-	if err != nil {
-		return js.Value{}, err
-	}
-	gopd, err := obj.Get("getOwnPropertyDescriptor")
-	if err != nil {
-		return js.Value{}, err
-	}
-	desc, err := gopd.Call(obj, o, key)
-	if err != nil || !desc.IsObject() {
-		return js.Value{}, err
-	}
-	return desc.Get("get")
 }
 
 func isException(err error) (*js.Exception, bool) {

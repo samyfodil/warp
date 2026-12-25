@@ -1,0 +1,61 @@
+keys Agent,globalAgent,Server,createServer,get,request
+Agent Agent/1/object/length,name,prototype
+Server Server/2/object/length,name,prototype
+createServer createServer/2/object/length,name,prototype
+get get/3/object/length,name,prototype
+request request/0/object/length,name,prototype
+Server chain true true
+Server.prototype constructor,closeAllConnections,closeIdleConnections,setTimeout,close,Symbol(Symbol.asyncDispose)
+closeAllConnections true
+closeIdleConnections true
+setTimeout true
+close /0/object/length,name,prototype
+asyncDispose "" 0 false true
+Agent chain true true
+Agent.prototype constructor,createConnection,getName,_getSession,_cacheSession,_evictSession
+Agent.createConnection createConnection/3/object/length,name,prototype
+Agent.getName getName/0/object/length,name,prototype
+Agent._getSession _getSession/1/object/length,name,prototype
+Agent._cacheSession _cacheSession/2/object/length,name,prototype
+Agent._evictSession _evictSession/1/object/length,name,prototype
+globalAgent true 443 https: 100 {"map":{},"list":[]} true lifo {"keepAlive":true,"scheduling":"lifo","timeout":5000,"noDelay":true,"path":null}
+server 0 null false 0 1 addListener 2 object false 08687474702f312e31
+ALPN given 026832
+Server() true 1
+options 5 TypeError ERR_INVALID_ARG_TYPE "The \"options\" argument must be of type object. Received type number (5)" new Server (node:https:72:5) | Object.createServer (node:https:135:10)
+options [] TypeError ERR_INVALID_ARG_TYPE "The \"options\" argument must be of type object. Received an instance of Array" new Server (node:https:72:5)
+listener 5 TypeError ERR_INVALID_ARG_TYPE "The \"listener\" argument must be of type function. Received type number (5)" checkListener (node:events:264:3) | _addListener (node:events:540:3) | Server.addListener (node:events:599:10) | new Server (node:https:91:10) | Object.createServer (node:https:135:10)
+maxHeaderSize TypeError ERR_INVALID_ARG_TYPE "The \"maxHeaderSize\" argument must be of type number. Received type string ('x')" Server.storeHTTPOptions (node:_http_server:450:5) | new Server (node:https:79:3) | Object.createServer (node:https:135:10)
+ALPN both TypeError ERR_TLS_ALPN_CALLBACK_WITH_PROTOCOLS "The ALPNCallback and ALPNProtocols TLS options are mutually exclusive" Server (node:_tls_wrap:1342:11) | new Server (node:https:80:3) | Object.Server (node:https:63:41)
+ALPN getter Error undefined "alpn" new Server (node:https:75:14) | Object.createServer (node:https:135:10)
+options spread getter Error undefined "spread" new Server (node:https:84:30) | Object.createServer (node:https:135:10)
+agents 2 100 100 true
+getName localhost::::::::::::::::::::::
+getName all h:1::C:X,Y:e:c:k:p:false:s:a:b:sp:r:0:ec:dh:5:id:["x","y"]:pi:pe
+getName servername h:::::::::::::::::::::: h::::::::::s::::::::::::
+getName getter ok localhost:::second:::::::::::::::::::
+getName getter throws Error undefined "cert" Agent.getName (node:https:244:15)
+getName getter throws late Error undefined "key" Agent.getName (node:https:257:21)
+getName toString Error undefined "toString" Agent.getName (node:https:241:21)
+getName symbol TypeError undefined "Cannot convert a Symbol value to a string" Agent.getName (node:https:265:21)
+getName toJSON Error undefined "toJSON" stringify (<anonymous>) | Agent.getName (node:https:309:13)
+cache {"map":{"k2":"s2","k3":"s3"},"list":["k2","k3"]} undefined s3
+cache after {"map":{"k3":"s3b"},"list":["k3"]}
+cache 0 {"map":{},"list":[]}
+cache valueOf {"map":{"y":2},"list":["y"]}
+getSession no cache TypeError undefined "Cannot read properties of undefined (reading 'map')" Object._getSession (node:https:323:29)
+cacheSession no cache TypeError undefined "Cannot read properties of undefined (reading 'map')" Object._cacheSession (node:https:332:26)
+evictSession no cache TypeError undefined "Cannot read properties of undefined (reading 'list')" Object._evictSession (node:https:349:58)
+createConnection host spread Error undefined "spread" Agent.createConnection (node:https:145:5)
+createConnection options spread Error undefined "spread" Agent.createConnection (node:https:149:5)
+createConnection session spread Error undefined "session spread" Agent.createConnection (node:https:168:12)
+request bad URL TypeError ERR_INVALID_URL "Invalid URL" new URL (node:internal/url:819:25) | Object.request (node:https:369:32)
+get bad URL TypeError ERR_INVALID_URL "Invalid URL" new URL (node:internal/url:819:25) | request (node:https:369:32) | Object.get (node:https:417:15)
+request bad agent TypeError ERR_INVALID_ARG_TYPE "The \"options.agent\" property must be one of Agent-like Object, undefined, or false. Received type number (5)" new ClientRequest (node:_http_client:170:11) | Object.request (node:https:381:10)
+request http URL TypeError ERR_INVALID_PROTOCOL "Protocol \"http:\" not supported. Expected \"https:\"" new ClientRequest (node:_http_client:190:11) | Object.request (node:https:381:10)
+first 200 GET /x false
+cached 1 true true
+second 200 GET /y true
+URL 200 GET /u?q=1 false
+clientErrors ERR_SSL_WRONG_VERSION_NUMBER true
+disposed true undefined false

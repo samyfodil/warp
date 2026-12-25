@@ -1,22 +1,23 @@
 package parser
 
 import (
-	"fmt"
+	"errors"
 
 	"github.com/samyfodil/warp/internal/ast"
 )
 
-// Early-error checks the lenient vendored parser does not perform, reported at parse time:
+// Early-error checks the grammar alone does not make, reported as V8 reports them: its message, at
+// the place it gives (see earlyError):
 //
 //   - Lexical redeclaration: a let/const/class (and, in a block, a function declaration) name
-//     declared twice in one scope, or also declared as a var in the same scope.
-//   - const without an initializer.
+//     declared twice in one scope, or also declared as a var in the same scope, at the declaration
+//     V8 reads second.
 //   - Declarations compared across a scope boundary: a catch Block against its CatchParameter
 //     (checkCatchBody, 14.15.1 + Annex B B.3.4) and a loop body against its for head
 //     (checkForBodyVarConflict, 14.7.4.1 / 14.7.5.1).
 //   - `let` as the bound name of a let/const declaration (noLetBinding, 14.3.1.1).
-//   - Strict-mode literal early errors: legacy octal number (12.9.3.1) and legacy octal escape in a
-//     string (hasLegacyOctalEscape, 12.9.4.1).
+//   - Strict-mode literal early errors: a legacy octal number (12.9.3.1) or escape (12.9.4.1), the
+//     Octal the parser records on the literal.
 //   - Strict-mode reserved words as a REFERENCE (13.1.1, strictBadRef).
 //
 // checkScope's walk does not descend into function expression or class-expression method bodies,
@@ -59,23 +60,26 @@ func strictBadRef(name string) bool {
 
 // hasUseStrict reports whether a body begins with a "use strict" directive prologue (a leading
 // run of string-literal expression statements containing "use strict").
-func hasUseStrict(body []ast.Stmt) bool {
+func hasUseStrict(body []ast.Stmt) bool { return useStrictDirective(body) != nil }
+
+// useStrictDirective is the "use strict" directive in body's directive prologue, or nil.
+func useStrictDirective(body []ast.Stmt) *ast.StringLit {
 	for _, s := range body {
 		es, ok := s.(*ast.ExprStmt)
 		if !ok {
-			return false
+			return nil
 		}
 		sl, ok := es.X.(*ast.StringLit)
 		if !ok {
-			return false
+			return nil
 		}
 		// A Use Strict Directive is the EXACT source text `use strict` (no escapes), so match the RAW
-		// characters — `'use strict'` decodes to "use strict" but is NOT a directive.
+		// characters — `'use\u0020strict'` decodes to "use strict" but is NOT a directive.
 		if sl.Raw == "use strict" {
-			return true
+			return sl
 		}
 	}
-	return false
+	return nil
 }
 
 func utf16ToRunes(u []uint16) []rune {
@@ -104,18 +108,18 @@ func strictStmt(s ast.Stmt, strict bool) error {
 	case *ast.VarDecl:
 		lexical := n.Kind == "let" || n.Kind == "const"
 		for _, b := range n.Bindings {
-			names := patternNames(b.Target)
-			if lexical {
-				if err := noLetBinding(names); err != nil {
-					return err
+			var err error
+			walkPatternNames(b.Target, func(name string, pos ast.Pos) {
+				switch {
+				case err != nil:
+				case lexical && name == "let":
+					err = earlyAt(pos, "let is disallowed as a lexically bound name")
+				case strict && strictBadBinding(name):
+					err = strictBindErr(name, pos)
 				}
-			}
-			if strict {
-				for _, name := range names {
-					if strictBadBinding(name) {
-						return strictBindErr(name)
-					}
-				}
+			})
+			if err != nil {
+				return err
 			}
 			if err := strictPat(b.Target, strict); err != nil {
 				return err
@@ -128,7 +132,7 @@ func strictStmt(s ast.Stmt, strict bool) error {
 		}
 	case *ast.WithStmt:
 		if strict {
-			return fmt.Errorf("SyntaxError: 'with' statements are not allowed in strict mode")
+			return earlyAt(n.Pos, "Strict mode code may not include a with statement")
 		}
 		if err := strictExpr(n.Obj, strict); err != nil {
 			return err
@@ -138,20 +142,20 @@ func strictStmt(s ast.Stmt, strict bool) error {
 		// A body's "use strict" makes the function's name strict mode code too.
 		fnStrict := strict || hasUseStrict(n.Body)
 		if fnStrict && strictBadBinding(n.Name) {
-			return strictBindErr(n.Name)
+			return strictBindErr(n.Name, n.NamePos)
 		}
-		return strictFunc(n.Params, n.Rest, n.Body, fnStrict, false)
+		return strictFunc(n.Params, n.Rest, n.RestPos, n.Body, fnStrict, false)
 	case *ast.ClassDecl:
 		// NOT gated on `strict`: 11.2.2 makes ALL parts of a ClassDeclaration strict mode code, and the
 		// BindingIdentifier is one of them — `class static {}` and `class eval {}` are Syntax Errors in a
 		// sloppy script too. (strictClass repeats this for the expression form's own name.)
 		if strictBadBinding(n.Name) {
-			return strictBindErr(n.Name)
+			return strictBindErr(n.Name, n.Class.NamePos)
 		}
 		return strictClass(n.Class, strict) // class bodies are always strict
 	case *ast.BlockStmt:
 		if strict && n.IfFunction {
-			return fmt.Errorf("SyntaxError: In strict mode code, functions can only be declared at top level or inside a block.")
+			return earlyAt(n.Body[0].(*ast.FuncDecl).Pos, "In strict mode code, functions can only be declared at top level or inside a block.")
 		}
 		if err := strictRepeatedFuncs(n.Body, strict); err != nil {
 			return err
@@ -195,11 +199,11 @@ func strictStmt(s ast.Stmt, strict bool) error {
 		}
 		return strictStmt(n.Body, strict)
 	case *ast.ForOfStmt:
-		if err := noLetBinding(forDeclNames(n.Kind, n.Name, n.Pat)); err != nil {
+		if err := noLetBinding(forDecls(n.Kind, n.Name, n.NamePos, n.Pat)); err != nil {
 			return err
 		}
 		if strict && n.Name != "" && strictBadBinding(n.Name) {
-			return strictBindErr(n.Name)
+			return strictBindErr(n.Name, n.NamePos)
 		}
 		if err := strictPat(n.Pat, strict); err != nil {
 			return err
@@ -210,13 +214,13 @@ func strictStmt(s ast.Stmt, strict bool) error {
 		return strictStmt(n.Body, strict)
 	case *ast.ForInStmt:
 		if strict && n.InitAnnexB {
-			return fmt.Errorf("SyntaxError: for-in loop variable declaration may not have an initializer")
+			return earlySpan(n.NamePos, n.InitEnd, "for-in loop variable declaration may not have an initializer.")
 		}
-		if err := noLetBinding(forDeclNames(n.Kind, n.Name, n.Pat)); err != nil {
+		if err := noLetBinding(forDecls(n.Kind, n.Name, n.NamePos, n.Pat)); err != nil {
 			return err
 		}
 		if strict && n.Name != "" && strictBadBinding(n.Name) {
-			return strictBindErr(n.Name)
+			return strictBindErr(n.Name, n.NamePos)
 		}
 		if err := strictPat(n.Pat, strict); err != nil {
 			return err
@@ -229,16 +233,16 @@ func strictStmt(s ast.Stmt, strict bool) error {
 		// LabelIdentifier is an Identifier, so 13.1.1's strict clause reaches a label too: `static: ;`
 		// is legal sloppy code and a Syntax Error under "use strict" or inside a class body.
 		if strict && strictBadRef(n.Label) {
-			return strictLabelErr(n.Label)
+			return strictLabelErr(n.Label, n.LabelPos)
 		}
 		return strictStmt(n.Body, strict)
 	case *ast.BreakStmt:
 		if strict && strictBadRef(n.Label) {
-			return strictLabelErr(n.Label)
+			return strictLabelErr(n.Label, n.LabelPos)
 		}
 	case *ast.ContinueStmt:
 		if strict && strictBadRef(n.Label) {
-			return strictLabelErr(n.Label)
+			return strictLabelErr(n.Label, n.LabelPos)
 		}
 	case *ast.SwitchStmt:
 		if err := strictExpr(n.Disc, strict); err != nil {
@@ -263,7 +267,7 @@ func strictStmt(s ast.Stmt, strict bool) error {
 		}
 	case *ast.TryStmt:
 		if strict && n.CatchParam != "" && strictBadBinding(n.CatchParam) {
-			return strictBindErr(n.CatchParam)
+			return strictBindErr(n.CatchParam, n.CatchParamPos)
 		}
 		if err := strictCheck(n.Body, strict); err != nil {
 			return err
@@ -292,16 +296,16 @@ func strictExpr(e ast.Expr, strict bool) error {
 		// so reaching an *ast.Ident here really is a reference, never a property or method name —
 		// `o.static`, `class A { static(){} }` and `#static` all stay legal.
 		if strict && strictBadRef(n.Name) {
-			return strictRefErr(n.Name)
+			return strictRefErr(n.Name, n.Pos)
 		}
 	case *ast.AssignExpr:
 		if strict && strictBadBinding(n.Name) {
-			return strictAssignErr(n.Name)
+			return strictAssignErr(n.Name, n.NamePos)
 		}
 		return strictExpr(n.Value, strict)
 	case *ast.UpdateExpr:
 		if strict && strictBadBinding(n.Name) {
-			return strictAssignErr(n.Name)
+			return strictAssignErr(n.Name, n.NamePos)
 		}
 		if n.Target != nil { // `o[static]++` — the member target is an ordinary expression
 			return strictExpr(n.Target, strict)
@@ -312,19 +316,19 @@ func strictExpr(e ast.Expr, strict bool) error {
 	case *ast.UnaryExpr:
 		// `delete x` where x is an unqualified identifier is a SyntaxError in strict mode.
 		if strict && n.Op == "delete" {
-			if _, ok := n.X.(*ast.Ident); ok {
-				return fmt.Errorf("SyntaxError: Delete of an unqualified identifier in strict mode")
+			if id, ok := n.X.(*ast.Ident); ok {
+				return earlyAt(id.Pos, "Delete of an unqualified identifier in strict mode.")
 			}
 		}
 		return strictExpr(n.X, strict)
 	case *ast.FuncLit:
 		fnStrict := strict || hasUseStrict(n.Body)
 		if fnStrict && n.Name != "" && strictBadBinding(n.Name) {
-			return strictBindErr(n.Name)
+			return strictBindErr(n.Name, n.NamePos)
 		}
 		// Arrows and methods forbid duplicate params even in sloppy mode (so does a non-simple
 		// list, handled inside checkParams).
-		return strictFunc(n.Params, n.Rest, n.Body, fnStrict, n.IsArrow || n.IsMethod)
+		return strictFunc(n.Params, n.Rest, n.RestPos, n.Body, fnStrict, n.IsArrow || n.IsMethod)
 	case *ast.BinaryExpr:
 		if err := strictExpr(n.Left, strict); err != nil {
 			return err
@@ -430,11 +434,8 @@ func strictExpr(e ast.Expr, strict bool) error {
 		return strictExpr(n.X, strict)
 	case *ast.ObjectLit:
 		for _, p := range n.Props {
-			if strict && p.KeyLegacyOctal {
-				return errLegacyOctalStrict
-			}
-			if strict && p.KeyLegacyOctalEscape {
-				return errLegacyOctalEscapeStrict
+			if strict && p.KeyOctal.Kind != ast.NoOctal {
+				return octalErr(p.KeyOctal)
 			}
 			if p.Computed {
 				if err := strictExpr(p.KeyExpr, strict); err != nil {
@@ -461,12 +462,12 @@ func strictExpr(e ast.Expr, strict bool) error {
 	case *ast.ClassExpr:
 		return strictClass(n, strict)
 	case *ast.NumberLit:
-		if strict && n.LegacyOctal {
-			return errLegacyOctalStrict
+		if strict && n.Octal.Kind != ast.NoOctal {
+			return octalErr(n.Octal)
 		}
 	case *ast.StringLit:
-		if strict && hasLegacyOctalEscape(n.Raw) {
-			return errLegacyOctalEscapeStrict
+		if strict && n.Octal.Kind != ast.NoOctal {
+			return octalErr(n.Octal)
 		}
 	}
 	return nil
@@ -501,7 +502,7 @@ func strictClass(c *ast.ClassExpr, outerStrict bool) error {
 	// static {}` is an error even in sloppy code. (The declaration form is checked by strictStmt,
 	// which sees the name before Class may be nil.)
 	if c.Name != "" && strictBadBinding(c.Name) {
-		return strictBindErr(c.Name)
+		return strictBindErr(c.Name, c.NamePos)
 	}
 	if err := strictExpr(c.Super, true); err != nil {
 		return err
@@ -510,7 +511,7 @@ func strictClass(c *ast.ClassExpr, outerStrict bool) error {
 		return err
 	}
 	if c.HasCtor {
-		if err := strictFunc(c.CtorParams, c.CtorRest, c.CtorBody, true, true); err != nil {
+		if err := strictFunc(c.CtorParams, c.CtorRest, c.CtorRestPos, c.CtorBody, true, true); err != nil {
 			return err
 		}
 	}
@@ -524,7 +525,7 @@ func strictClass(c *ast.ClassExpr, outerStrict bool) error {
 		if err := strictExprs(m.Decorators, outerStrict); err != nil {
 			return err
 		}
-		if err := strictFunc(m.Params, m.Rest, m.Body, true, true); err != nil {
+		if err := strictFunc(m.Params, m.Rest, m.RestPos, m.Body, true, true); err != nil {
 			return err
 		}
 	}
@@ -555,14 +556,14 @@ func strictClass(c *ast.ClassExpr, outerStrict bool) error {
 // conflict, the parameter DEFAULTS (ordinary expressions, and the only place a reference can hide in
 // a signature — `function f(a = static)`), and finally the body. alwaysNoDup is checkParams'
 // arrow/method flag.
-func strictFunc(params []ast.Param, rest string, body []ast.Stmt, strict, alwaysNoDup bool) error {
+func strictFunc(params []ast.Param, rest string, restPos ast.Pos, body []ast.Stmt, strict, alwaysNoDup bool) error {
 	if err := checkUseStrictParams(params, rest, body); err != nil {
 		return err
 	}
-	if err := checkParams(params, rest, strict, alwaysNoDup); err != nil {
+	if err := checkParams(params, rest, restPos, strict, alwaysNoDup); err != nil {
 		return err
 	}
-	if err := checkParamBodyConflict(params, rest, body); err != nil {
+	if err := checkParamBodyConflict(params, rest, restPos, body); err != nil {
 		return err
 	}
 	for i := range params {
@@ -592,78 +593,58 @@ func nonSimpleParams(params []ast.Param, rest string) bool {
 }
 
 // checkUseStrictParams enforces that a function with a non-simple parameter list may not have
-// an explicit "use strict" directive in its body (a Syntax Error per the spec).
+// an explicit "use strict" directive in its body (a Syntax Error per the spec), at the directive.
 func checkUseStrictParams(params []ast.Param, rest string, body []ast.Stmt) error {
-	if nonSimpleParams(params, rest) && hasUseStrict(body) {
-		return fmt.Errorf("SyntaxError: Illegal 'use strict' directive in function with non-simple parameter list")
+	if !nonSimpleParams(params, rest) {
+		return nil
+	}
+	if d := useStrictDirective(body); d != nil {
+		return earlyAt(d.Pos, "Illegal 'use strict' directive in function with non-simple parameter list")
 	}
 	return nil
 }
 
-// checkParams enforces parameter early errors: duplicate names (when strict, an arrow/method,
-// or a non-simple parameter list) and forbidden names (when strict).
-func checkParams(params []ast.Param, rest string, strict, alwaysNoDup bool) error {
-	nonSimple := rest != ""
-	for _, p := range params {
-		if p.Default != nil || p.Pat != nil {
-			nonSimple = true
-		}
-	}
-	dupCheck := strict || alwaysNoDup || nonSimple
-	seen := map[string]bool{}
-	check := func(name string) error {
-		if strict && strictBadBinding(name) {
-			return strictBindErr(name)
-		}
-		if dupCheck {
-			if seen[name] {
-				return fmt.Errorf("SyntaxError: Duplicate parameter name %q not allowed in this context", name)
-			}
-			seen[name] = true
-		}
-		return nil
-	}
+// walkParams calls yield for each name a parameter list binds and where it is, in order.
+func walkParams(params []ast.Param, rest string, restPos ast.Pos, yield func(name string, pos ast.Pos)) {
 	for _, p := range params {
 		if p.Pat != nil {
-			var err error
-			walkPatternNames(p.Pat, func(name string) {
-				if err == nil {
-					err = check(name)
-				}
-			})
-			if err != nil {
-				return err
-			}
-			continue
-		}
-		if err := check(p.Name); err != nil {
-			return err
+			walkPatternNames(p.Pat, yield)
+		} else {
+			yield(p.Name, p.Pos)
 		}
 	}
 	if rest != "" {
-		if err := check(rest); err != nil {
-			return err
-		}
+		yield(rest, restPos)
 	}
-	return nil
+}
+
+// checkParams enforces parameter early errors: duplicate names (when strict, an arrow/method,
+// or a non-simple parameter list) and forbidden names (when strict).
+func checkParams(params []ast.Param, rest string, restPos ast.Pos, strict, alwaysNoDup bool) error {
+	dupCheck := strict || alwaysNoDup || nonSimpleParams(params, rest)
+	seen := map[string]bool{}
+	var err error
+	walkParams(params, rest, restPos, func(name string, pos ast.Pos) {
+		switch {
+		case err != nil:
+		case strict && strictBadBinding(name):
+			err = strictBindErr(name, pos)
+		case dupCheck && seen[name]:
+			err = earlyAt(pos, "Duplicate parameter name not allowed in this context")
+		default:
+			seen[name] = true
+		}
+	})
+	return err
 }
 
 // checkParamBodyConflict enforces the early error that a function parameter name must not also be a
 // lexical declaration (let/const/class) at the top level of the function body — in any mode. (A var
 // or a nested-block let does not conflict.) The BoundNames of FormalParameters and the
 // LexicallyDeclaredNames of FunctionBody must be disjoint.
-func checkParamBodyConflict(params []ast.Param, rest string, body []ast.Stmt) error {
+func checkParamBodyConflict(params []ast.Param, rest string, restPos ast.Pos, body []ast.Stmt) error {
 	pnames := map[string]bool{}
-	for _, p := range params {
-		if p.Pat != nil {
-			walkPatternNames(p.Pat, func(n string) { pnames[n] = true })
-		} else {
-			pnames[p.Name] = true
-		}
-	}
-	if rest != "" {
-		pnames[rest] = true
-	}
+	walkParams(params, rest, restPos, func(name string, _ ast.Pos) { pnames[name] = true })
 	if len(pnames) == 0 {
 		return nil
 	}
@@ -673,9 +654,9 @@ func checkParamBodyConflict(params []ast.Param, rest string, body []ast.Stmt) er
 			if n.Kind == "let" || n.Kind == "const" {
 				for _, b := range n.Bindings {
 					var err error
-					walkPatternNames(b.Target, func(name string) {
+					walkPatternNames(b.Target, func(name string, pos ast.Pos) {
 						if err == nil && pnames[name] {
-							err = redeclared(name)
+							err = nameDecl(name, pos).redeclared()
 						}
 					})
 					if err != nil {
@@ -685,62 +666,33 @@ func checkParamBodyConflict(params []ast.Param, rest string, body []ast.Stmt) er
 			}
 		case *ast.ClassDecl:
 			if pnames[n.Name] {
-				return redeclared(n.Name)
+				return classDecl(n).redeclared()
 			}
 		}
 	}
 	return nil
 }
 
-func strictBindErr(name string) error {
-	return fmt.Errorf("SyntaxError: %q cannot be used as a binding in strict mode", name)
-}
-
-func strictAssignErr(name string) error {
-	return fmt.Errorf("SyntaxError: cannot assign to %q in strict mode", name)
-}
-
-// strictRefErr is 13.1.1's error for reading a future-reserved word in strict code; strictBindErr's
-// "as a binding" wording would mislead.
-func strictRefErr(name string) error {
-	return fmt.Errorf("SyntaxError: %q cannot be used as an identifier in strict mode", name)
-}
-
-func strictLabelErr(name string) error {
-	return fmt.Errorf("SyntaxError: %q cannot be used as a label in strict mode", name)
-}
-
-// errLegacyOctalStrict is the 12.9.3.1 early error for a legacy octal or non-octal decimal integer
-// literal in strict code.
-var errLegacyOctalStrict = fmt.Errorf("SyntaxError: octal literals are not allowed in strict mode")
-
-// errLegacyOctalEscapeStrict is the 12.9.4.1 early error for a LegacyOctalEscapeSequence /
-// NonOctalDecimalEscapeSequence inside a StringLiteral in strict code — a different production from
-// errLegacyOctalStrict's numeric literals, hence a different message.
-var errLegacyOctalEscapeStrict = fmt.Errorf("SyntaxError: octal escape sequences are not allowed in strict mode")
-
-// hasLegacyOctalEscape reports whether a string literal's RAW source (escapes not decoded) contains
-// a LegacyOctalEscapeSequence (`\7`, `\101`, `\08`) or a NonOctalDecimalEscapeSequence (`\8`, `\9`),
-// a Syntax Error in strict code (12.9.4.1). Value cannot be used: `'\101'` and `'A'` decode alike.
-//
-// Per 12.9.4, `\0` is the legal NUL escape only when no decimal digit follows. The escaped character
-// is consumed before testing so `'\\101'` and `'\x41'` do not match.
-func hasLegacyOctalEscape(raw string) bool {
-	for i := 0; i < len(raw); i++ {
-		if raw[i] != '\\' {
-			continue
-		}
-		i++
-		if i >= len(raw) {
-			break // a literal cannot end mid-escape; the lexer has already rejected that source
-		}
-		if c := raw[i]; c >= '1' && c <= '9' {
-			return true
-		} else if c == '0' && i+1 < len(raw) && raw[i+1] >= '0' && raw[i+1] <= '9' {
-			return true
-		}
+// strictBindErr is the error of binding name, at pos, in strict code: eval and arguments, or a
+// strict mode reserved word.
+func strictBindErr(name string, pos ast.Pos) error {
+	if name == "eval" || name == "arguments" {
+		return earlyAt(pos, "Unexpected eval or arguments in strict mode")
 	}
-	return false
+	return earlyAt(pos, "Unexpected strict mode reserved word")
+}
+
+// strictAssignErr is the error of assigning eval or arguments, at pos, in strict code.
+func strictAssignErr(name string, pos ast.Pos) error { return strictBindErr(name, pos) }
+
+// strictRefErr is 13.1.1's error for reading a future-reserved word, at pos, in strict code.
+func strictRefErr(_ string, pos ast.Pos) error {
+	return earlyAt(pos, "Unexpected strict mode reserved word")
+}
+
+// strictLabelErr is the error of a future-reserved word as a label, at pos, in strict code.
+func strictLabelErr(_ string, pos ast.Pos) error {
+	return earlyAt(pos, "Unexpected strict mode reserved word")
 }
 
 // strictPat walks a destructuring pattern for the strict-mode early errors that live in it. A
@@ -753,7 +705,7 @@ func strictPat(p ast.Pat, strict bool) error {
 		// A binding or an assignment target: eval and arguments are as forbidden as the reserved
 		// words (13.15.1 for an assignment pattern's leaf).
 		if strict && strictBadBinding(n.Name) {
-			return strictBindErr(n.Name)
+			return strictBindErr(n.Name, n.Pos)
 		}
 	case *ast.MemberPat:
 		if n.Member != nil {
@@ -773,16 +725,13 @@ func strictPat(p ast.Pat, strict bool) error {
 			}
 		}
 		if strict && n.Rest != "" && strictBadBinding(n.Rest) {
-			return strictBindErr(n.Rest)
+			return strictBindErr(n.Rest, n.RestPos)
 		}
 		return strictPat(n.RestPat, strict)
 	case *ast.ObjectPat:
 		for _, pr := range n.Props {
-			if strict && pr.KeyLegacyOctal {
-				return errLegacyOctalStrict
-			}
-			if strict && pr.KeyLegacyOctalEscape {
-				return errLegacyOctalEscapeStrict
+			if strict && pr.KeyOctal.Kind != ast.NoOctal {
+				return octalErr(pr.KeyOctal)
 			}
 			if pr.Computed {
 				if err := strictExpr(pr.KeyExpr, strict); err != nil {
@@ -797,7 +746,7 @@ func strictPat(p ast.Pat, strict bool) error {
 			}
 		}
 		if strict && n.Rest != "" && strictBadBinding(n.Rest) {
-			return strictBindErr(n.Rest)
+			return strictBindErr(n.Rest, n.RestPos)
 		}
 		return strictPat(n.RestPat, strict)
 	}
@@ -816,22 +765,26 @@ func checkScope(list []ast.Stmt, topLevel bool) error {
 // LexicallyDeclaredNames from containing. They seed the duplicate set but deliberately NOT lexOrder,
 // so the lexical-vs-var loop below does not fire for them: Annex B B.3.4 keeps `catch (e) { var e; }`
 // legal, and checkCatchBody applies the var half of the rule itself, gated the way B.3.4 gates it.
-func checkScopeBound(list []ast.Stmt, topLevel bool, bound []string) error {
+func checkScopeBound(list []ast.Stmt, topLevel bool, bound []decl) error {
 	lex := map[string]bool{}
-	for _, name := range bound {
-		lex[name] = true
+	for _, d := range bound {
+		lex[d.name] = true
 	}
-	var lexOrder []string
-	addLex := func(name string) error {
-		if lex[name] {
-			return redeclared(name)
+	// V8 reads declarations in order, so of all the conflicts here and in the scopes nested here it
+	// reports the one whose second declaration comes first.
+	var first error
+	var lexOrder []decl
+	addLex := func(d decl) {
+		if lex[d.name] {
+			first = earlier(first, d.redeclared())
+			return
 		}
-		lex[name] = true
-		lexOrder = append(lexOrder, name)
-		return nil
+		lex[d.name] = true
+		lexOrder = append(lexOrder, d)
 	}
+	addPat := func(name string, pos ast.Pos) { addLex(nameDecl(name, pos)) }
 
-	vars := map[string]bool{}
+	vars := map[string]decl{}
 	collectVars(list, vars)
 	plainFuncs := map[string]bool{} // the lexical names a plain function declaration bound
 
@@ -840,68 +793,56 @@ func checkScopeBound(list []ast.Stmt, topLevel bool, bound []string) error {
 		case *ast.VarDecl:
 			if n.Kind == "let" || n.Kind == "const" {
 				for _, b := range n.Bindings {
-					if n.Kind == "const" && b.Init == nil {
-						return fmt.Errorf("SyntaxError: Missing initializer in const declaration")
-					}
-					var addLexErr error
-					walkPatternNames(b.Target, func(name string) {
-						if addLexErr == nil {
-							addLexErr = addLex(name)
-						}
-					})
-					if err := addLexErr; err != nil {
-						return err
-					}
+					walkPatternNames(b.Target, addPat)
 				}
 			}
 		case *ast.UsingDecl:
 			for _, b := range n.Bindings {
-				var addLexErr error
-				walkPatternNames(b.Target, func(name string) {
-					if addLexErr == nil {
-						addLexErr = addLex(name)
-					}
-				})
-				if err := addLexErr; err != nil {
-					return err
-				}
+				walkPatternNames(b.Target, addPat)
 			}
 		case *ast.ClassDecl:
-			if err := addLex(n.Name); err != nil {
-				return err
-			}
+			addLex(classDecl(n))
 		case *ast.FuncDecl:
 			plain := !n.IsGenerator && !n.IsAsync
 			switch {
 			case topLevel:
-				vars[n.Name] = true // top-level function declarations are var-scoped
+				addVar(vars, funcDecl(n)) // top-level function declarations are var-scoped
 			case plain && plainFuncs[n.Name]:
 				// Annex B (B.3.2.4, B.3.2.5): plain function declarations of one name may repeat in a block
 				// of sloppy code; strictStmt rejects the repeat in strict code.
 			default:
-				if err := addLex(n.Name); err != nil {
-					return err
-				}
+				addLex(funcDecl(n))
 				plainFuncs[n.Name] = plain
 			}
 		}
 	}
 	// A lexical name may not also be a var name in the same scope.
-	for _, name := range lexOrder {
-		if vars[name] {
-			return redeclared(name)
+	for _, d := range lexOrder {
+		if v, ok := vars[d.name]; ok {
+			first = earlier(first, later(d, v).redeclared())
 		}
 	}
 
 	for _, s := range list {
-		if err := checkNested(s); err != nil {
-			return err
-		}
-		if err := checkExprScopes(s); err != nil {
-			return err
-		}
+		first = earlier(first, checkNested(s))
+		first = earlier(first, checkExprScopes(s))
 	}
-	return nil
+	return first
+}
+
+// earlier is the one of two errors V8 reports first: the one placed first in the source.
+func earlier(a, b error) error {
+	if a == nil {
+		return b
+	}
+	if b == nil {
+		return a
+	}
+	var ea, eb *earlyError
+	if errors.As(a, &ea) && errors.As(b, &eb) && eb.pos < ea.pos {
+		return b
+	}
+	return a
 }
 
 // checkExprScopes checks the scopes of the functions and classes held in a node's own expressions:
@@ -942,47 +883,24 @@ func checkNested(s ast.Stmt) error {
 	case *ast.BlockStmt:
 		return checkScope(n.Body, false)
 	case *ast.IfStmt:
-		if err := checkNested(n.Then); err != nil {
-			return err
-		}
 		if n.Else != nil {
-			return checkNested(n.Else)
+			return earlier(checkNested(n.Then), checkNested(n.Else))
 		}
+		return checkNested(n.Then)
 	case *ast.WhileStmt:
 		return checkNested(n.Body)
 	case *ast.DoWhileStmt:
 		return checkNested(n.Body)
 	case *ast.ForStmt:
-		head := forStmtHeadNames(n.Init)
-		// 14.3.1.1: the BoundNames of a LexicalDeclaration's BindingList may not repeat. The compiler's
-		// engine error is not a SyntaxError. (for-in/of heads: forHeadDupCheck.)
-		seen := map[string]bool{}
-		for _, name := range head {
-			if seen[name] {
-				return redeclared(name)
-			}
-			seen[name] = true
-		}
-		if err := checkForBodyVarConflict(head, n.Body); err != nil {
-			return err
-		}
-		return checkNested(n.Body)
+		// 14.3.1.1: the BoundNames of a LexicalDeclaration's BindingList may not repeat.
+		head := forStmtHeadDecls(n.Init)
+		return earlier(earlier(dupDecl(head), checkForBodyVarConflict(head, n.Body)), checkNested(n.Body))
 	case *ast.ForOfStmt:
-		if err := forHeadDupCheck(n.Pat, n.Kind); err != nil {
-			return err
-		}
-		if err := checkForBodyVarConflict(forDeclNames(n.Kind, n.Name, n.Pat), n.Body); err != nil {
-			return err
-		}
-		return checkNested(n.Body)
+		head := forDecls(n.Kind, n.Name, n.NamePos, n.Pat)
+		return earlier(earlier(dupDecl(head), checkForBodyVarConflict(head, n.Body)), checkNested(n.Body))
 	case *ast.ForInStmt:
-		if err := forHeadDupCheck(n.Pat, n.Kind); err != nil {
-			return err
-		}
-		if err := checkForBodyVarConflict(forDeclNames(n.Kind, n.Name, n.Pat), n.Body); err != nil {
-			return err
-		}
-		return checkNested(n.Body)
+		head := forDecls(n.Kind, n.Name, n.NamePos, n.Pat)
+		return earlier(earlier(dupDecl(head), checkForBodyVarConflict(head, n.Body)), checkNested(n.Body))
 	case *ast.LabeledStmt:
 		return checkNested(n.Body)
 	case *ast.SwitchStmt:
@@ -992,35 +910,14 @@ func checkNested(s ast.Stmt) error {
 		}
 		return checkScope(all, false)
 	case *ast.TryStmt:
-		// CatchParameter : BindingPattern — its BoundNames must not contain duplicates (`catch ([x, x])`).
-		if n.CatchPat != nil {
-			seen := map[string]bool{}
-			var dupErr error
-			walkPatternNames(n.CatchPat, func(name string) {
-				if dupErr != nil {
-					return
-				}
-				if seen[name] {
-					dupErr = fmt.Errorf("SyntaxError: duplicate binding %q in catch parameter", name)
-					return
-				}
-				seen[name] = true
-			})
-			if dupErr != nil {
-				return dupErr
-			}
-		}
-		if err := checkScope(n.Body, false); err != nil {
-			return err
-		}
+		first := checkScope(n.Body, false)
 		if n.HasCatch {
-			if err := checkCatchBody(n); err != nil {
-				return err
-			}
+			first = earlier(first, checkCatchBody(n))
 		}
 		if n.Finally != nil {
-			return checkScope(n.Finally, false)
+			first = earlier(first, checkScope(n.Finally, false))
 		}
+		return first
 	case *ast.FuncDecl:
 		return checkScope(n.Body, true)
 	case *ast.ClassDecl:
@@ -1032,76 +929,77 @@ func checkNested(s ast.Stmt) error {
 }
 
 // checkCatchBody applies the Catch early errors that compare the CatchParameter's bound names with
-// the catch Block's own declarations (14.15.1), then checks the Block as an ordinary scope.
+// each other and with the catch Block's own declarations (14.15.1), then checks the Block as an
+// ordinary scope.
 //
+//   - A CatchParameter : BindingPattern's BoundNames may not repeat (`catch ([x, x])`).
 //   - A lexical declaration in the Block may never redeclare a catch parameter (`catch (e) { let e; }`,
 //     including a block-level function). Annex B B.3.4 retains this clause, so it holds in sloppy code.
 //   - A `var` may redeclare the parameter only when it is `CatchParameter : BindingIdentifier`
 //     (B.3.4). Var hoists out of nested blocks, so the whole Block's VarDeclaredNames count.
 func checkCatchBody(n *ast.TryStmt) error {
-	var names []string
+	var params []decl
+	var first error
 	switch {
 	case n.CatchPat != nil:
-		names = patternNames(n.CatchPat)
-		vars := map[string]bool{}
+		walkPatternNames(n.CatchPat, func(name string, pos ast.Pos) { params = append(params, nameDecl(name, pos)) })
+		first = dupDecl(params)
+		vars := map[string]decl{}
 		collectVars(n.CatchBody, vars)
-		for _, name := range names {
-			if vars[name] {
-				return redeclared(name)
+		for _, d := range params {
+			if v, ok := vars[d.name]; ok {
+				first = earlier(first, later(d, v).redeclared())
 			}
 		}
 	case n.CatchParam != "":
-		names = []string{n.CatchParam}
+		params = []decl{nameDecl(n.CatchParam, n.CatchParamPos)}
 	}
-	return checkScopeBound(n.CatchBody, false, names)
+	return earlier(first, checkScopeBound(n.CatchBody, false, params))
 }
 
 // checkForBodyVarConflict enforces 14.7.4.1 / 14.7.5.1: a BoundName of the head's LexicalDeclaration
 // may not occur in the VarDeclaredNames of the body. checkScope cannot see it because the head's
 // scope encloses the body. Only var names collide (`for (let x of []) { let x; }` is legal); var
 // hoists out of blocks but not into nested functions.
-func checkForBodyVarConflict(names []string, body ast.Stmt) error {
-	if len(names) == 0 || body == nil {
+func checkForBodyVarConflict(head []decl, body ast.Stmt) error {
+	if len(head) == 0 || body == nil {
 		return nil
 	}
-	vars := map[string]bool{}
+	vars := map[string]decl{}
 	collectVarsStmt(body, vars)
-	for _, name := range names {
-		if vars[name] {
-			return redeclared(name)
+	var first error
+	for _, d := range head {
+		if v, ok := vars[d.name]; ok {
+			first = earlier(first, later(d, v).redeclared())
 		}
 	}
-	return nil
+	return first
 }
 
-// forDeclNames returns the BoundNames of a for-in/for-of ForDeclaration — the let/const head of
+// forDecls is the declarations of a for-in/for-of ForDeclaration — the let/const head of
 // `for (const [a, b] of …)`. A `var` head, or an assignment to an existing binding, declares nothing
 // lexically and yields nil.
-func forDeclNames(kind, name string, pat ast.Pat) []string {
+func forDecls(kind, name string, namePos ast.Pos, pat ast.Pat) []decl {
 	if kind != "let" && kind != "const" && kind != "using" && kind != "await using" {
 		return nil
 	}
-	if pat != nil {
-		return patternNames(pat)
-	}
-	if name == "" {
-		return nil
-	}
-	return []string{name}
+	var ds []decl
+	walkForHead(name, namePos, pat, func(name string, pos ast.Pos) { ds = append(ds, nameDecl(name, pos)) })
+	return ds
 }
 
-// forStmtHeadNames returns the BoundNames of a C-style for head's LexicalDeclaration
+// forStmtHeadDecls is the declarations of a C-style for head's LexicalDeclaration
 // (`for (let i = 0, j = 1; …)`), and nil for a `var` head, an expression head, or no head at all.
-func forStmtHeadNames(init ast.Stmt) []string {
+func forStmtHeadDecls(init ast.Stmt) []decl {
 	d, ok := init.(*ast.VarDecl)
 	if !ok || (d.Kind != "let" && d.Kind != "const") {
 		return nil
 	}
-	var names []string
+	var ds []decl
 	for _, b := range d.Bindings {
-		walkPatternNames(b.Target, func(name string) { names = append(names, name) })
+		walkPatternNames(b.Target, func(name string, pos ast.Pos) { ds = append(ds, nameDecl(name, pos)) })
 	}
-	return names
+	return ds
 }
 
 // noLetBinding enforces 14.3.1.1 and 14.7.5.1: `let` may not be a BoundName of a lexical declaration.
@@ -1110,36 +1008,27 @@ func forStmtHeadNames(init ast.Stmt) []string {
 //
 // It hangs off strictCheck because that walk descends into function expressions, arrows and class
 // methods, and this rule needs no scope context.
-func noLetBinding(names []string) error {
-	for _, name := range names {
-		if name == "let" {
-			return fmt.Errorf("SyntaxError: 'let' is disallowed as a lexically declared name")
+func noLetBinding(ds []decl) error {
+	for _, d := range ds {
+		if d.name == "let" {
+			return earlyAt(d.pos, "let is disallowed as a lexically bound name")
 		}
 	}
 	return nil
 }
 
-// forHeadDupCheck enforces the early error "the BoundNames of a for-in/for-of ForDeclaration (let/const)
-// must not contain duplicate entries" — e.g. `for (let [x, x] of [])`. Only a destructuring head can
-// duplicate; a single-name head cannot.
-func forHeadDupCheck(pat ast.Pat, kind string) error {
-	if (kind != "let" && kind != "const") || pat == nil {
+// dupDecl is the error of the first of ds that declares a name one before it did: a binding list's
+// own repeat (`for (let [x, x] of [])`, `catch ([x, x])`).
+func dupDecl(ds []decl) error {
+	if len(ds) < 2 {
 		return nil
 	}
-	seen := map[string]bool{}
-	var dupErr error
-	walkPatternNames(pat, func(name string) {
-		if dupErr != nil {
-			return
+	seen := make(map[string]bool, len(ds))
+	for _, d := range ds {
+		if seen[d.name] {
+			return d.redeclared()
 		}
-		if seen[name] {
-			dupErr = fmt.Errorf("SyntaxError: duplicate binding %q in for-of/for-in declaration", name)
-			return
-		}
-		seen[name] = true
-	})
-	if dupErr != nil {
-		return dupErr
+		seen[d.name] = true
 	}
 	return nil
 }
@@ -1182,20 +1071,28 @@ func checkClass(c *ast.ClassExpr) error {
 	return nil
 }
 
-// collectVars gathers var-declared names reachable from list without crossing a function
-// boundary (var hoists through blocks and control flow, but not into nested functions).
-func collectVars(list []ast.Stmt, set map[string]bool) {
+// collectVars gathers the var declarations reachable from list without crossing a function
+// boundary (var hoists through blocks and control flow, but not into nested functions), each name's
+// first.
+func collectVars(list []ast.Stmt, set map[string]decl) {
 	for _, s := range list {
 		collectVarsStmt(s, set)
 	}
 }
 
-func collectVarsStmt(s ast.Stmt, set map[string]bool) {
+// addVar notes d among the var declarations in set, unless one of its name comes before it.
+func addVar(set map[string]decl, d decl) {
+	if v, ok := set[d.name]; !ok || d.pos < v.pos {
+		set[d.name] = d
+	}
+}
+
+func collectVarsStmt(s ast.Stmt, set map[string]decl) {
 	switch n := s.(type) {
 	case *ast.VarDecl:
 		if n.Kind == "var" {
 			// One closure for the whole binding list, not one per binding.
-			addName := func(name string) { set[name] = true }
+			addName := func(name string, pos ast.Pos) { addVar(set, nameDecl(name, pos)) }
 			for _, b := range n.Bindings {
 				walkPatternNames(b.Target, addName)
 			}
@@ -1217,10 +1114,14 @@ func collectVarsStmt(s ast.Stmt, set map[string]bool) {
 		}
 		collectVarsStmt(n.Body, set)
 	case *ast.ForOfStmt:
-		addVarHeadNames(n.Kind, n.Name, n.Pat, set)
+		if n.Kind == "var" {
+			walkForHead(n.Name, n.NamePos, n.Pat, func(name string, pos ast.Pos) { addVar(set, nameDecl(name, pos)) })
+		}
 		collectVarsStmt(n.Body, set)
 	case *ast.ForInStmt:
-		addVarHeadNames(n.Kind, n.Name, n.Pat, set)
+		if n.Kind == "var" {
+			walkForHead(n.Name, n.NamePos, n.Pat, func(name string, pos ast.Pos) { addVar(set, nameDecl(name, pos)) })
+		}
 		collectVarsStmt(n.Body, set)
 	case *ast.WithStmt:
 		collectVarsStmt(n.Body, set) // `with` is not a var scope — a var in its body hoists straight through
@@ -1238,28 +1139,23 @@ func collectVarsStmt(s ast.Stmt, set map[string]bool) {
 	}
 }
 
-// addVarHeadNames records the VarDeclaredNames of a for-in/for-of head into set. A DESTRUCTURING var
-// head (`for (var [e] of …)`) binds every name in the pattern, not just Name — which is "" there.
-func addVarHeadNames(kind, name string, pat ast.Pat, set map[string]bool) {
-	if kind != "var" {
-		return
-	}
+// walkForHead calls yield for each name a for-in/for-of head binds and where it is: the pattern's,
+// or the one name at namePos. A DESTRUCTURING head (`for (var [e] of …)`) binds every name in the
+// pattern, not just name — which is "" there.
+func walkForHead(name string, namePos ast.Pos, pat ast.Pat, yield func(name string, pos ast.Pos)) {
 	if pat != nil {
-		walkPatternNames(pat, func(n string) { set[n] = true })
-		return
-	}
-	if name != "" {
-		set[name] = true
+		walkPatternNames(pat, yield)
+	} else if name != "" {
+		yield(name, namePos)
 	}
 }
 
-// patternNames returns the bound names of a binding pattern (identifier, array, or object).
-// walkPatternNames calls yield, in order, for every BoundName in p without allocating a slice;
-// prefer it when a caller only iterates once.
-func walkPatternNames(p ast.Pat, yield func(name string)) {
+// walkPatternNames calls yield, in order, for every BoundName in p and where it is, without
+// allocating a slice; prefer it to patternNames when a caller only iterates once.
+func walkPatternNames(p ast.Pat, yield func(name string, pos ast.Pos)) {
 	switch x := p.(type) {
 	case *ast.IdentPat:
-		yield(x.Name)
+		yield(x.Name, x.Pos)
 	case *ast.ArrayPat:
 		for _, el := range x.Elems {
 			if el.Pat != nil {
@@ -1267,7 +1163,7 @@ func walkPatternNames(p ast.Pat, yield func(name string)) {
 			}
 		}
 		if x.Rest != "" {
-			yield(x.Rest)
+			yield(x.Rest, x.RestPos)
 		}
 		if x.RestPat != nil {
 			walkPatternNames(x.RestPat, yield)
@@ -1277,11 +1173,12 @@ func walkPatternNames(p ast.Pat, yield func(name string)) {
 			walkPatternNames(pr.Value, yield)
 		}
 		if x.Rest != "" {
-			yield(x.Rest)
+			yield(x.Rest, x.RestPos)
 		}
 	}
 }
 
+// patternNames returns the bound names of a binding pattern (identifier, array, or object).
 func patternNames(p ast.Pat) []string {
 	var names []string
 	appendPatternNames(p, &names)
@@ -1319,8 +1216,34 @@ func appendPatternNames(p ast.Pat, names *[]string) {
 	}
 }
 
-func redeclared(name string) error {
-	return fmt.Errorf("SyntaxError: Identifier %q has already been declared", name)
+// decl is a declared name and the place V8 reports when another declaration of it conflicts: from
+// pos to end, or through the token at last where end is 0 (pos's own token where last is 0 too).
+type decl struct {
+	name           string
+	pos, last, end ast.Pos
+}
+
+// nameDecl is a name declared by the identifier at pos.
+func nameDecl(name string, pos ast.Pos) decl { return decl{name: name, pos: pos} }
+
+// funcDecl is the declaration a function declaration makes: V8 places it at the first column of
+// its keyword.
+func funcDecl(f *ast.FuncDecl) decl { return decl{name: f.Name, pos: f.Pos, end: f.Pos + 1} }
+
+// classDecl is the declaration a class declaration makes, the whole class.
+func classDecl(c *ast.ClassDecl) decl { return decl{name: c.Name, pos: c.Pos, end: c.End} }
+
+// redeclared is the error of declaring d again.
+func (d decl) redeclared() error {
+	return &earlyError{msg: "Identifier '" + d.name + "' has already been declared", pos: d.pos, last: d.last, end: d.end}
+}
+
+// later is the one of two conflicting declarations V8 reports: the one it reads second.
+func later(a, b decl) decl {
+	if b.pos > a.pos {
+		return b
+	}
+	return a
 }
 
 // strictRepeatedFuncs rejects, in strict code, the repeated function declarations Annex B lets a block
@@ -1333,7 +1256,7 @@ func strictRepeatedFuncs(list []ast.Stmt, strict bool) error {
 	for _, s := range list {
 		if f, ok := s.(*ast.FuncDecl); ok {
 			if seen[f.Name] {
-				return redeclared(f.Name)
+				return funcDecl(f).redeclared()
 			}
 			seen[f.Name] = true
 		}

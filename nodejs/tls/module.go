@@ -1,12 +1,12 @@
-// Package tls is node's tls and https modules: node's own lib (tls.js, _tls_wrap.js,
-// _tls_common.js, https.js) over internalBinding('tls_wrap') and the crypto binding's
-// SecureContext, written in Go on crypto/tls. A session runs over any stream handle (TCP, pipe,
-// a JS duplex through JSStream), so its bytes go through the host as the stream's do.
+// Package tls is node's tls and https modules: tls, _tls_common, _tls_wrap, https,
+// internal/tls/secure-context, internal/tls/secure-pair and internal/js_stream_socket in Go, over
+// internalBinding('tls_wrap') and the crypto binding's SecureContext, written in Go on crypto/tls.
+// A session runs over any stream handle (TCP, pipe, a JS duplex through JSStream), so its bytes go
+// through the host as the stream's do.
 package tls
 
 import (
 	"crypto/x509"
-	"embed"
 	"encoding/pem"
 
 	"github.com/samyfodil/warp/hostos"
@@ -14,11 +14,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
-//go:embed all:lib
-var lib embed.FS
-
 func init() {
-	builtin.RegisterFS(lib, "lib")
 	for _, m := range []string{"tls", "https", "_tls_common", "_tls_wrap"} {
 		builtin.CoreModule(m, m)
 	}

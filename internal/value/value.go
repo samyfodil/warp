@@ -1290,9 +1290,9 @@ const (
 
 	// PromHandledAux is the promise's [[PromiseIsHandled]], a bit of the TagPromise cell header's Aux.
 	PromHandledAux uint16 = 1
-	// PromResolvedHookAux records that the embedder's resolve hook ran for the promise (when it was
-	// resolved with a thenable), so its settling does not run it again.
-	PromResolvedHookAux uint16 = 2
+	// PromPlainAux marks a promise that a resolution fulfills as it is, reading no then: an async
+	// module body's, which V8 settles with undefined where this engine's carries the module's exports.
+	PromPlainAux uint16 = 4
 )
 
 // ── Promise reaction / microtask job (TagReaction) ──────────────────────────────
@@ -1303,7 +1303,8 @@ const (
 //
 //	ReactNormal — a `.then(onFulfill, onReject)`: call the matching handler and resolve `derived`.
 //	ReactAsync  — an async function awaiting: resume `gen` on fulfillment, or reject `derived`
-//	              (the async result promise) on rejection. (onFulfill/onReject unused.)
+//	              (the async result promise) on rejection. onFulfill holds the await's throwaway
+//	              promise, made while promise hooks are on and resolved by the job; onReject is unused.
 const (
 	ReactKindOff    = 0  // u32: ReactNormal | ReactAsync
 	ReactSourceOff  = 4  // u32: the source promise this reaction is registered on
@@ -1312,7 +1313,7 @@ const (
 	ReactGenOff     = 16 // u32: the suspended async frame's TagGenerator cell (ReactAsync), the bound arguments' Array (ReactBound, 0 for none), the one bound object (ReactBoundOne)
 	ReactCapOff     = 20 // u32: 0 ⇒ settle ReactDerived directly; else a [[Capability]] holder object
 	//	{resolve, reject} settled instead (a non-%Promise% species then). Reuses former padding at 20.
-	ReactFulfillOff = 24 // tagged Value (16 B): the onFulfill handler (ReactNormal only)
+	ReactFulfillOff = 24 // tagged Value (16 B): the onFulfill handler (ReactNormal), the await's throwaway promise (ReactAsync)
 	ReactRejectOff  = 40 // tagged Value (16 B): the onReject handler (ReactNormal only)
 	ReactCtxOff     = 56 // tagged Value (16 B): the continuation data current when the reaction was made
 	ReactBodySize   = 72
@@ -1775,7 +1776,8 @@ const (
 	// number of the realm it was made in (its [[Realm]]) plus one, 0 when that realm has no number of
 	// its own (realmNoDirect), so the call path tells a same-realm call without walking.
 	FuncFlagRealmShift = 12
-	// FuncFlagLazyTail (JS functions only): the own-property tail [prototype, (caller, arguments)] has
+	// FuncFlagLazyTail (JS functions, and host constructors a FunctionTemplate makes): the
+	// own-property tail [prototype, (caller, arguments)] has
 	// NOT been materialized yet — the object carries only [length, name], or nothing while those are
 	// lazy too (FuncFlagLazyMeta). The property machinery
 	// (ownEntry / forEachEntry) materializes it on first observation. Lets an ordinary closure that is

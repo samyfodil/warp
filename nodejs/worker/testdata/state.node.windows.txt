@@ -1,0 +1,15 @@
+1 copy [["parent",null],["worker","x",true,true]] parent undefined
+2 own [[["A","B"],"1","two"],[["A","1"],["B","two"],["C","3"]]]
+3 shared ["parent"] from worker
+4 unavailable [["chdir","TypeError","ERR_WORKER_UNSUPPORTED_OPERATION","process.chdir() is not supported in workers",true,"unavailableInWorker"],["abort","TypeError","ERR_WORKER_UNSUPPORTED_OPERATION","process.abort() is not supported in workers",true,"unavailableInWorker"],["setuid","undefined"],["setgid","undefined"],["initgroups","undefined"],["umask","ERR_WORKER_UNSUPPORTED_OPERATION","Setting process.umask() is not supported in workers"],["umask read","number"]]
+5 cwd ["",".."]
+6 piped ["err:worker stderr\n","out:no newline","out:worker stdout\n"]
+7 stdin ["hello stdin"]
+8 no stdin ["stdin ended"]
+9 execArgv [[["--no-warnings"],2]]
+10 inherited execArgv true
+11 [["undefined","undefined",false,"number",true]]
+to parent stdout
+12 done
+13 true EBADF
+13 false true

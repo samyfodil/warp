@@ -1,6 +1,7 @@
 // Package messaging is node's internalBinding('messaging') (src/node_messaging.cc): structuredClone,
-// MessageChannel and MessagePort, and BroadcastChannel's ports, with node's own
-// lib/internal/worker/io.js and js_transferable.js over them. A message is V8's serialization of the
+// MessageChannel and MessagePort, and BroadcastChannel's ports, with ports of node's
+// lib/internal/worker/io.js and js_transferable.js over them (io.go, transferable.go). A message
+// is V8's serialization of the
 // value with node's delegate: a host object is written as its index in the message's transferables
 // (a MessagePort, a binding object that clones, or a JS object marked transferable or cloneable,
 // whose [kTransfer]/[kClone] data follows the value), transferred ArrayBuffers are detached into
@@ -9,9 +10,9 @@
 package messaging
 
 import (
-	"embed"
 	"errors"
 	"sync"
+	"sync/atomic"
 
 	"github.com/samyfodil/warp/js"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
@@ -21,14 +22,8 @@ import (
 	"github.com/samyfodil/warp/nodejs/internal/warning"
 )
 
-//go:embed all:lib
-var lib embed.FS
-
 func init() {
-	builtin.RegisterFS(lib, "lib")
 	builtin.RegisterBinding("messaging", binding)
-	builtin.RegisterBinding("worker", workerBinding)
-	builtin.CoreModule("worker_threads", "worker_threads")
 }
 
 // Cloneable is a binding's object postMessage and structuredClone may clone (node's
@@ -68,11 +63,11 @@ type transferData struct {
 }
 
 // message is node's Message: the serialized value and what goes with it, or a group's close
-// message.
+// message. It holds nothing of the runtime that made it, so a port of any runtime takes it.
 type message struct {
 	data          []byte
-	arrayBuffers  []js.Value
-	sabs          []js.Value
+	arrayBuffers  []*js.ArrayBufferContents
+	sabs          []*js.SharedBackingStore
 	transferables []transferData
 	wasmModules   []Cloneable
 	close         bool
@@ -81,8 +76,11 @@ type message struct {
 func (m *message) hasTransferables() bool { return len(m.transferables) > 0 || len(m.arrayBuffers) > 0 }
 
 // siblingGroup is the ports a message is dispatched to: a channel's two, or a BroadcastChannel's.
+// Its ports can be in runtimes on other goroutines: mu guards members, and a named group's change
+// under groupsMu first, so a group leaves groups with its last port.
 type siblingGroup struct {
 	name    string
+	mu      sync.Mutex
 	members []*portData
 }
 
@@ -92,12 +90,20 @@ var (
 )
 
 func (g *siblingGroup) entangle(d *portData) {
+	g.mu.Lock()
 	g.members = append(g.members, d)
+	g.mu.Unlock()
 	d.group = g
 }
 
 // disentangle takes d out; the last port of a channel is then sent its close message.
 func (g *siblingGroup) disentangle(d *portData) {
+	if g.name != "" {
+		groupsMu.Lock()
+		defer groupsMu.Unlock()
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	for i, m := range g.members {
 		if m == d {
 			g.members = append(g.members[:i], g.members[i+1:]...)
@@ -107,9 +113,7 @@ func (g *siblingGroup) disentangle(d *portData) {
 	d.group = nil
 	if g.name != "" {
 		if len(g.members) == 0 {
-			groupsMu.Lock()
 			delete(groups, g.name)
-			groupsMu.Unlock()
 		}
 		return
 	}
@@ -121,6 +125,8 @@ func (g *siblingGroup) disentangle(d *portData) {
 // dispatch is SiblingGroup::Dispatch: m to every other port of the group, false when there is
 // none; error is the warning a lost message raises.
 func (g *siblingGroup) dispatch(source *portData, m *message) (sent bool, warn string, err error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	if len(g.members) <= 1 {
 		return false, "", nil
 	}
@@ -141,18 +147,36 @@ func (g *siblingGroup) dispatch(source *portData, m *message) (sent bool, warn s
 	return true, "", nil
 }
 
-// portData is node's MessagePortData: the queue and group, which move with a transferred port.
+// portData is node's MessagePortData: the queue and group, which move with a transferred port. A
+// port of a runtime on another goroutine adds to the queue: mu guards incoming and owner.
 type portData struct {
+	mu       sync.Mutex
 	incoming []*message
 	group    *siblingGroup
 	owner    *port
 }
 
 func (d *portData) add(m *message) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	d.incoming = append(d.incoming, m)
 	if d.owner != nil {
 		d.owner.trigger()
 	}
+}
+
+// queued is how many messages wait in d.
+func (d *portData) queued() int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return len(d.incoming)
+}
+
+// own makes p the owner of d, or d ownerless for a nil p.
+func (d *portData) own(p *port) {
+	d.mu.Lock()
+	d.owner = p
+	d.mu.Unlock()
 }
 
 // port is node's MessagePort: a handle over a portData, delivering its messages on the loop.
@@ -161,10 +185,12 @@ type port struct {
 	handle    *eventloop.Handle
 	wrap      *eventloop.AsyncWrap // its object, strong until the port closes
 	untrack   func()               // out of the loop's handle wraps
+	uncleanup func()               // out of the loop's cleanup hooks
 	data      *portData
 	receiving bool
 	closing   bool
-	triggered bool
+	closed    bool // the close callback has run: the wrap is detached, its methods do nothing
+	triggered atomic.Bool
 }
 
 // state is the binding's per-Runtime state.
@@ -188,29 +214,102 @@ type state struct {
 
 func (p *port) detached() bool { return p.data == nil || p.closing }
 
-// trigger is uv_async_send: deliver on the loop.
+type stateKey struct{}
+
+// stateOf is r's binding state, the binding loaded first when r has not loaded it.
+func stateOf(r *js.Runtime) (*state, error) {
+	if b, ok := r.Data(stateKey{}).(*state); ok {
+		return b, nil
+	}
+	if _, err := builtin.Binding(r, "messaging"); err != nil {
+		return nil, err
+	}
+	b, ok := r.Data(stateKey{}).(*state)
+	if !ok {
+		return nil, errors.New("messaging: the binding keeps no state")
+	}
+	return b, nil
+}
+
+// PortData is the queue of a MessagePort another runtime makes: node's MessagePortData, which a
+// Worker entangles with its parent port and hands its thread.
+type PortData struct{ d *portData }
+
+// EntangledPort is a new MessagePort of r entangled with the PortData it returns, over which
+// NewPort makes its sibling in another runtime: the Worker constructor's MessagePort::New, then
+// MessagePort::Entangle with a new MessagePortData.
+func EntangledPort(r *js.Runtime) (js.Value, *PortData, error) {
+	b, err := stateOf(r)
+	if err != nil {
+		return js.Value{}, nil, err
+	}
+	p, err := b.newPort(nil)
+	if err != nil {
+		return js.Value{}, nil, err
+	}
+	d := &portData{}
+	g := &siblingGroup{}
+	g.entangle(p.data)
+	g.entangle(d)
+	return p.wrap.Object(), &PortData{d}, nil
+}
+
+// NewPort is r's MessagePort over d (MessagePort::New with the data).
+func NewPort(r *js.Runtime, d *PortData) (js.Value, error) {
+	b, err := stateOf(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	p, err := b.newPort(d.d)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return p.wrap.Object(), nil
+}
+
+// Close disentangles d when no port was made over it, as a MessagePortData's destructor does: its
+// sibling is sent the close message. Any goroutine may call it.
+func (d *PortData) Close() {
+	d.d.mu.Lock()
+	owned := d.d.owner != nil
+	d.d.mu.Unlock()
+	if !owned && d.d.group != nil {
+		d.d.group.disentangle(d.d)
+	}
+}
+
+// trigger is uv_async_send: deliver on the loop. Any goroutine may call it.
 func (p *port) trigger() {
-	if p.closing || p.triggered {
+	if p.triggered.Swap(true) {
 		return
 	}
-	p.triggered = true
-	p.handle.Post(func(*js.Runtime) error {
-		p.triggered = false
+	if !p.handle.Post(func(*js.Runtime) error {
+		p.triggered.Store(false)
+		if p.closing {
+			return nil
+		}
 		return p.onMessage(false)
-	})
+	}) {
+		p.triggered.Store(false)
+	}
 }
 
 // receive pops the next message the port takes: any, when forced, else only while receiving (a
 // close message always). nil for none; a close message closes the port.
 func (p *port) receive(force bool) (*message, error) {
-	if p.data == nil || len(p.data.incoming) == 0 {
+	d := p.data
+	if d == nil {
 		return nil, nil
 	}
-	m := p.data.incoming[0]
-	if !force && !p.receiving && !m.close {
+	d.mu.Lock()
+	if len(d.incoming) == 0 || !force && !p.receiving && !d.incoming[0].close {
+		d.mu.Unlock()
 		return nil, nil
 	}
-	p.data.incoming = p.data.incoming[1:]
+	m := d.incoming[0]
+	d.incoming[0] = nil
+	d.incoming = d.incoming[1:]
+	d.mu.Unlock()
 	if m.close {
 		return nil, p.close(js.Value{})
 	}
@@ -224,7 +323,7 @@ func (p *port) onMessage(force bool) error {
 	b := p.b
 	limit := -1
 	if !force && p.data != nil {
-		limit = max(len(p.data.incoming), 1000)
+		limit = max(p.data.queued(), 1000)
 	}
 	for p.data != nil {
 		if limit == 0 {
@@ -284,23 +383,20 @@ func (p *port) close(cb js.Value) error {
 	b.loop.Closing(func() error {
 		p.handle.Close()
 		p.untrack()
-		if p.data != nil {
-			d := p.data
-			p.data = nil
-			d.owner = nil
-			if d.group != nil {
-				d.group.disentangle(d)
-			}
-		}
+		p.uncleanup()
+		p.disentangle()
 		obj := p.wrap.Object()
 		fn, err := obj.GetKey(b.onclose)
 		if err != nil {
+			p.closed = true
 			return err
 		}
 		if fn.IsFunction() {
-			if _, err := b.loop.MakeCallback(p.wrap, obj, fn); err != nil {
-				return err
-			}
+			_, err = b.loop.MakeCallback(p.wrap, obj, fn)
+		}
+		p.closed = true
+		if err != nil {
+			return err
 		}
 		p.wrap.MakeWeak()
 		return b.loop.EmitDestroy(p.wrap.ID)
@@ -308,40 +404,59 @@ func (p *port) close(cb js.Value) error {
 	return nil
 }
 
+// disentangle takes the port's data out of it and out of its group.
+func (p *port) disentangle() {
+	if d := p.detach(); d != nil && d.group != nil {
+		d.group.disentangle(d)
+	}
+}
+
 // detach is MessagePort::Detach: the port's data, taken out of it for a transfer.
 func (p *port) detach() *portData {
 	d := p.data
 	if d != nil {
-		p.data, d.owner = nil, nil
+		d.own(nil)
+		p.data = nil
 	}
 	return d
 }
 
 // newPort makes a port object over data (a new portData when nil) and runs its oninit.
 func (b *state) newPort(data *portData) (*port, error) {
-	p := &port{b: b, handle: b.loop.NewHandle()}
+	p := &port{b: b, handle: b.loop.NewAsyncHandle()}
 	if data == nil {
 		data = &portData{}
 	}
-	p.data, data.owner = data, p
+	p.data = data
+	data.own(p)
 	obj, err := b.r.NewHostObject(b.proto, p)
+	if err == nil {
+		p.wrap, err = b.loop.NewAsyncWrap(obj, eventloop.Provider("MESSAGEPORT"))
+	}
 	if err != nil {
+		p.handle.Close()
+		data.own(nil)
 		return nil, err
 	}
-	if p.wrap, err = b.loop.NewAsyncWrap(obj, eventloop.Provider("MESSAGEPORT")); err != nil {
-		return nil, err
-	}
-	p.untrack = b.loop.TrackHandleWrap(p.wrap, p.handle.HasRef)
+	p.untrack = b.loop.TrackHandleWrap(p.wrap, p, p.handle.HasRef)
+	// An environment freed with the port open (a worker's that ended) closes it, as node's
+	// CleanupHandles does: its siblings are no longer entangled with it.
+	p.uncleanup = b.loop.AddCleanupHook(func() {
+		p.closing = true
+		p.disentangle()
+	})
 	init, err := obj.GetKey(b.oninit)
+	if err == nil && init.IsFunction() {
+		_, err = b.r.Call(init, obj)
+	}
 	if err != nil {
+		// A port whose construction failed closes, as MessagePort's constructor does.
+		if cerr := p.close(js.Value{}); cerr != nil {
+			return nil, cerr
+		}
 		return nil, err
 	}
-	if init.IsFunction() {
-		if _, err := b.r.Call(init, obj); err != nil {
-			return nil, err
-		}
-	}
-	if len(data.incoming) > 0 {
+	if data.queued() > 0 {
 		p.trigger()
 	}
 	return p, nil
@@ -437,6 +552,7 @@ type serializer struct {
 	s           *js.ValueSerializer
 	m           *message
 	hosts       []js.Value
+	sabs        []js.Value // the message's SharedArrayBuffers, by their ids
 	firstCloned int
 }
 
@@ -500,13 +616,18 @@ func (d *serializer) GetWasmModuleTransferID(_ *js.ValueSerializer, module js.Va
 }
 
 func (d *serializer) GetSharedArrayBufferID(_ *js.ValueSerializer, sab js.Value) (uint32, error) {
-	for i, s := range d.m.sabs {
+	for i, s := range d.sabs {
 		if s.SameAs(sab) {
 			return uint32(i), nil
 		}
 	}
-	d.m.sabs = append(d.m.sabs, sab)
-	return uint32(len(d.m.sabs) - 1), nil
+	store, ok := d.b.r.SharedArrayBufferBackingStore(sab)
+	if !ok {
+		return 0, errSilent
+	}
+	d.sabs = append(d.sabs, sab)
+	d.m.sabs = append(d.m.sabs, store)
+	return uint32(len(d.sabs) - 1), nil
 }
 
 func (d *serializer) indexOf(o js.Value) int {
@@ -736,11 +857,11 @@ func (b *state) serialize(value js.Value, transferList []js.Value, sourcePort js
 		return nil, err
 	}
 	for _, ab := range buffers {
-		moved, err := r.TransferArrayBuffer(ab)
+		c, err := r.DetachArrayBufferContents(ab)
 		if err != nil {
 			return nil, err
 		}
-		m.arrayBuffers = append(m.arrayBuffers, moved)
+		m.arrayBuffers = append(m.arrayBuffers, c)
 	}
 	if err := d.finish(); err != nil {
 		return nil, err
@@ -767,7 +888,7 @@ func constructorName(o js.Value) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			if n.IsString() && n.String() != "" {
+			if n.IsString() && !n.EqualsString("") {
 				return n.String(), nil
 			}
 		}
@@ -881,15 +1002,17 @@ func (b *state) deserialize(m *message, portList bool) (value, ports js.Value, e
 		}
 	}
 	sabs := make([]js.Value, len(m.sabs))
-	for i, sab := range m.sabs {
-		c, err := r.CloneSharedArrayBuffer(sab)
+	for i, s := range m.sabs {
+		if sabs[i], err = r.NewSharedArrayBufferFrom(s); err != nil {
+			return js.Value{}, js.Value{}, err
+		}
+	}
+	vd := r.NewValueDeserializer(m.data, &deserializer{hosts: hosts, sabs: sabs, wasm: m.wasmModules})
+	for i, c := range m.arrayBuffers {
+		ab, err := r.NewArrayBufferFrom(c)
 		if err != nil {
 			return js.Value{}, js.Value{}, err
 		}
-		sabs[i] = c
-	}
-	vd := r.NewValueDeserializer(m.data, &deserializer{hosts: hosts, sabs: sabs, wasm: m.wasmModules})
-	for i, ab := range m.arrayBuffers {
 		vd.TransferArrayBuffer(uint32(i), ab)
 	}
 	if err := vd.ReadHeader(); err != nil {
@@ -926,16 +1049,35 @@ func (b *state) setupJSTransferables() error {
 	if b.createObject.IsFunction() {
 		return nil
 	}
-	m, err := builtin.Require(b.r, "internal/worker/js_transferable")
+	t, err := transferableOf(b.r)
 	if err != nil {
 		return err
 	}
-	setup, err := m.Get("setup")
+	return t.setup()
+}
+
+// structuredClone is the binding's structuredClone(value, options), the options webidl converted:
+// their transfer an array.
+func (b *state) structuredClone(value, options js.Value) (js.Value, error) {
+	transfer, err := options.Get("transfer")
 	if err != nil {
-		return err
+		return js.Value{}, err
 	}
-	_, err = setup.Call(m)
-	return err
+	list, _, err := b.readIterable(transfer)
+	if err != nil {
+		return js.Value{}, err
+	}
+	m, err := b.serialize(value, list, js.Value{})
+	if err == nil {
+		var v js.Value
+		if v, _, err = b.deserialize(m, false); err == nil {
+			return v, nil
+		}
+	}
+	if err == errSilent {
+		return js.Value{}, nil
+	}
+	return js.Value{}, err
 }
 
 // readIterable is ReadIterable: an array's elements, or what an iterable yields; false for
@@ -1065,6 +1207,7 @@ func binding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, nerrors.Throw(r.NewError("Error", "messaging needs an event loop"))
 	}
 	b := &state{r: r, loop: loop}
+	r.SetData(stateKey{}, b)
 	syms, err := builtin.Binding(r, "symbols")
 	if err != nil {
 		return js.Value{}, err
@@ -1107,7 +1250,7 @@ func binding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 
-	channel, err := r.NewConstructor("MessageChannel", func(call js.FunctionCall) (js.Value, error) {
+	channel, err := r.NewAPIConstructor("MessageChannel", func(call js.FunctionCall) (js.Value, error) {
 		if call.NewTarget.IsUndefined() {
 			return undef, b.nativeError("TypeError", "ERR_CONSTRUCT_CALL_REQUIRED", "Cannot call constructor without `new`")
 		}
@@ -1117,7 +1260,10 @@ func binding(r *js.Runtime) (js.Value, error) {
 		}
 		p2, err := b.newPort(nil)
 		if err != nil {
-			return undef, p1.close(undef)
+			if cerr := p1.close(undef); cerr != nil {
+				return undef, cerr
+			}
+			return undef, err
 		}
 		g := &siblingGroup{}
 		g.entangle(p1.data)
@@ -1160,25 +1306,33 @@ func binding(r *js.Runtime) (js.Value, error) {
 		{"getAsyncId", func(p *port, _ js.FunctionCall) (js.Value, error) { return r.ToValue(p.wrap.ID) }},
 	}
 	illegal := func() error { return nerrors.Throw(r.NewError("TypeError", "Illegal invocation")) }
+	// A method of a closed port's detached wrap returns undefined, as ASSIGN_OR_RETURN_UNWRAP does.
 	method := func(fn func(p *port, call js.FunctionCall) (js.Value, error)) js.Func {
 		return func(call js.FunctionCall) (js.Value, error) {
 			p := b.portOf(call.This)
 			if p == nil {
 				return undef, illegal()
 			}
+			if p.closed {
+				return undef, nil
+			}
 			return fn(p, call)
 		}
 	}
 	for _, m := range handleMethods {
-		f, err := r.NewMethod(m.name, 0, method(m.fn))
+		body := method(m.fn)
+		f, err := r.NewMethod(m.name, 0, body)
 		if err != nil {
+			return js.Value{}, err
+		}
+		if err := goutil.AddBody(r, f, body); err != nil {
 			return js.Value{}, err
 		}
 		if err := handleProto.DefineDataProperty(m.name, f, true, true, true); err != nil {
 			return js.Value{}, err
 		}
 	}
-	portCtor, err := r.NewConstructor("MessagePort", func(js.FunctionCall) (js.Value, error) {
+	portCtor, err := r.NewAPIConstructor("MessagePort", func(js.FunctionCall) (js.Value, error) {
 		return undef, b.nativeError("TypeError", "ERR_CONSTRUCT_CALL_INVALID", "Constructor cannot be called")
 	})
 	if err != nil {
@@ -1214,7 +1368,7 @@ func binding(r *js.Runtime) (js.Value, error) {
 			}
 			if p.data != nil {
 				p.receiving = true
-				if len(p.data.incoming) > 0 {
+				if p.data.queued() > 0 {
 					p.trigger()
 				}
 			}
@@ -1224,6 +1378,9 @@ func binding(r *js.Runtime) (js.Value, error) {
 	for _, m := range portMethods {
 		f, err := r.NewMethod(m.name, 0, m.fn)
 		if err != nil {
+			return js.Value{}, err
+		}
+		if err := goutil.AddBody(r, f, m.fn); err != nil {
 			return js.Value{}, err
 		}
 		if err := b.proto.DefineDataProperty(m.name, f, true, true, true); err != nil {
@@ -1312,42 +1469,22 @@ func binding(r *js.Runtime) (js.Value, error) {
 		}},
 		{"broadcastChannel", func(call js.FunctionCall) (js.Value, error) {
 			name := call.Argument(0).String()
+			p, err := b.newPort(nil)
+			if err != nil {
+				return undef, err
+			}
 			groupsMu.Lock()
 			g := groups[name]
 			if g == nil {
 				g = &siblingGroup{name: name}
 				groups[name] = g
 			}
-			groupsMu.Unlock()
-			p, err := b.newPort(nil)
-			if err != nil {
-				return undef, err
-			}
 			g.entangle(p.data)
+			groupsMu.Unlock()
 			return p.wrap.Object(), nil
 		}},
-		// structuredClone(value, options) takes the options webidl converted, their transfer an array.
 		{"structuredClone", func(call js.FunctionCall) (js.Value, error) {
-			options := call.Argument(1)
-			transfer, err := options.Get("transfer")
-			if err != nil {
-				return undef, err
-			}
-			list, _, err := b.readIterable(transfer)
-			if err != nil {
-				return undef, err
-			}
-			m, err := b.serialize(call.Argument(0), list, undef)
-			if err == nil {
-				var v js.Value
-				if v, _, err = b.deserialize(m, false); err == nil {
-					return v, nil
-				}
-			}
-			if err == errSilent {
-				return undef, nil
-			}
-			return undef, err
+			return b.structuredClone(call.Argument(0), call.Argument(1))
 		}},
 	}
 	for _, f := range fns {
@@ -1356,36 +1493,4 @@ func binding(r *js.Runtime) (js.Value, error) {
 		}
 	}
 	return o, o.Set("DOMException", b.domException)
-}
-
-// workerBinding is internalBinding('worker') for the main thread: no environment message port, no
-// resource limits of its own. Worker threads are not run yet: Worker is absent.
-func workerBinding(r *js.Runtime) (js.Value, error) {
-	o, err := r.NewObject()
-	if err != nil {
-		return js.Value{}, err
-	}
-	f64, err := r.Get("Float64Array")
-	if err != nil {
-		return js.Value{}, err
-	}
-	n, err := r.ToValue(4)
-	if err != nil {
-		return js.Value{}, err
-	}
-	limits, err := r.New(f64, n)
-	if err != nil {
-		return js.Value{}, err
-	}
-	for k, v := range map[string]any{
-		"isMainThread": true, "isInternalThread": false, "ownsProcessState": true, "threadId": 0,
-		"kMaxYoungGenerationSizeMb": 0, "kMaxOldGenerationSizeMb": 1, "kCodeRangeSizeMb": 2, "kStackSizeMb": 3,
-		"kTotalResourceLimitCount": 4, "resourceLimits": limits,
-	} {
-		if err := o.Set(k, v); err != nil {
-			return js.Value{}, err
-		}
-	}
-	err = goutil.SetFunc(r, o, "getEnvMessagePort", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
-	return o, err
 }

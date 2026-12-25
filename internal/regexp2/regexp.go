@@ -71,11 +71,20 @@ type Regexp struct {
 	idle *atomic.Pointer[runner]
 }
 
-// Check reports the error Compile would give for expr with opt, nil when it parses: it parses expr
-// and compiles nothing, and a pattern that parses compiles.
+// Check reports why Compile would fail for expr with opt, nil when it parses: it parses expr and
+// compiles nothing, and a pattern that parses compiles. The error is a *SyntaxError with the V8
+// RegExpError text nearest the parser's, for a pattern ValidateECMAScript accepts that this engine
+// still cannot parse.
 func Check(expr string, opt RegexOptions) error {
 	_, err := syntax.Parse(expr, syntax.RegexOptions(opt))
-	return err
+	if err == nil {
+		return nil
+	}
+	var serr *syntax.Error
+	if !errors.As(err, &serr) {
+		return &SyntaxError{Msg: err.Error()}
+	}
+	return &SyntaxError{Msg: v8Kind(serr.Code)}
 }
 
 // Compile parses a regular expression and returns, if successful,

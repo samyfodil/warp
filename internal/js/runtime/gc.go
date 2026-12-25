@@ -40,12 +40,16 @@ func SetGenerationalForTest(on, verify bool) (restore func()) {
 
 // minorDue reports whether the next collection is a minor one: in generational mode, until the
 // memory says a full one is due, or all but every stressFullEvery-th under the stress option, and
-// never while reducing memory, asked for a full one (gcFull) or for the memory the buffers hold
-// outside the arena (mem.ExternalDue).
+// never while reducing memory, asked for a full one (gcFull, or the gc extension's) or for the
+// memory the buffers hold outside the arena (mem.ExternalDue); always when the gc extension asked
+// for a minor one.
 func (vm *VM) minorDue() bool {
 	switch {
-	case !vm.mem.Generational() || vm.mem.ReducingMemory() || vm.gcFull || vm.mem.ExternalDue():
+	case !vm.mem.Generational() || vm.mem.ReducingMemory() || vm.gcFull || vm.gcForced == gcForcedMajor ||
+		vm.mem.ExternalDue():
 		return false
+	case vm.gcForced == gcForcedMinor:
+		return true
 	case vm.mem.GCStress():
 		return vm.gcCycles%stressFullEvery != stressFullEvery-1
 	}
@@ -58,15 +62,19 @@ func (vm *VM) collect() {
 	if vm.gcHold > 0 {
 		return // a host holds raw values (HoldCollection); the pressure that asked persists
 	}
+	if vm.profiling {
+		defer vm.profGCEnd(vm.profGCStart())
+	}
 	// An incremental mark (docs/83, incremental.go): the pressure asks for its start or its next step
 	// until its work is done or the collection's own trigger comes; then this collection is its final
 	// pause. A collection asked for in full, reducing memory or for the memory the buffers hold outside
 	// the arena (rare: one per 64 MB it grows) drops it and marks afresh: it frees what died since the
 	// mark began. In generational mode a mark begins only where a full collection would run. A lazy
 	// sweep under way (mem.SweepStep) is stepped the same way, and a collection finishes it as it
-	// begins.
-	whole := vm.gcFull || vm.mem.ReducingMemory() || vm.mem.ExternalDue()
-	if vm.mem.Sweeping() && !whole && (!vm.mem.SweepStep() || !vm.mem.HeapPressure()) {
+	// begins. A collection the gc extension asked for (gcForced) steps nothing: it collects, a minor
+	// one asked for while a mark is under way that mark's final pause.
+	whole := vm.gcFull || vm.gcForced == gcForcedMajor || vm.mem.ReducingMemory() || vm.mem.ExternalDue()
+	if vm.mem.Sweeping() && !whole && vm.gcForced == 0 && (!vm.mem.SweepStep() || !vm.mem.HeapPressure()) {
 		return
 	}
 	finishing := vm.mem.Marking()
@@ -74,11 +82,11 @@ func (vm *VM) collect() {
 	case finishing && whole:
 		vm.dropMarking()
 		finishing = false
-	case finishing:
+	case finishing && vm.gcForced == 0:
 		if !vm.mem.MarkEndDue() && !vm.markStep() {
 			return
 		}
-	case !whole && !vm.minorDue() && vm.mem.MarkDue():
+	case !whole && vm.gcForced == 0 && !vm.minorDue() && vm.mem.MarkDue():
 		vm.beginMarking()
 		return
 	}
@@ -110,10 +118,15 @@ func (vm *VM) collect() {
 	if vm.gcPrologue != nil {
 		vm.gcPrologue()
 	}
-	if vm.gcObserver != nil {
-		vm.gcObserver(true)
-	}
 	minor := !finishing && vm.minorDue()
+	vm.gcForced = 0
+	typ := GCMarkSweepCompact
+	if minor {
+		typ = GCMinorMarkSweep
+	}
+	if vm.gcObserver != nil {
+		vm.gcObserver(true, typ)
+	}
 	vm.gcCycles++
 	verify := minor && vm.gcVerify && vm.verifyDue()
 	if verify {
@@ -166,7 +179,7 @@ func (vm *VM) collect() {
 	vm.publishSweepGen() // refresh the ext-slot IC sweepGen guard
 	vm.gcLowered = nil
 	if vm.gcObserver != nil {
-		vm.gcObserver(false)
+		vm.gcObserver(false, typ)
 	}
 }
 
@@ -258,6 +271,10 @@ func (vm *VM) markRootSet() {
 	for _, h := range vm.hostFrames {
 		vm.markReachable(h.this)
 		vm.markReachable(h.fnObj)
+		if h.gen != 0 {
+			vm.tracer.Mark(mem.Ref(h.gen))
+			vm.markGeneratorFrame(h.gen)
+		}
 	}
 	vm.markThrowSites() // compared by identity: a freed cell could come back as another value
 	for _, v := range vm.privateSyms {
@@ -271,6 +288,7 @@ func (vm *VM) markRootSet() {
 	for _, fn := range vm.promiseHooks {
 		vm.markReachable(fn)
 	}
+	vm.markReachable(vm.rejectCallback)
 	for fn := range vm.callFrames {
 		vm.markObjRef(fn)
 	}
@@ -309,9 +327,9 @@ func (vm *VM) markRootSet() {
 	for _, w := range vm.asyncWaits {
 		vm.markReachable(vm.promiseObj(w.promCell))
 	}
-	// Rejection-tracker records the host has not taken yet (TrackRejections).
-	for _, rr := range vm.rejectionLog {
-		vm.markReachable(vm.promiseObj(rr.promCell))
+	// The gc extension's async collections' promises, which their posted tasks resolve.
+	for _, a := range vm.gcAsync {
+		vm.markReachable(vm.promiseObj(a.cell))
 	}
 	// Generator/async frames currently being DRIVEN (heap TagFrames, not on the stack) — EVERY level
 	// of the nest, not just the innermost: curGen is only the top of this stack, and the outer levels

@@ -1,0 +1,13 @@
+notified 1
+not-equal {"async":false,"value":"not-equal"}
+timeout 0 {"async":false,"value":"timed-out"}
+sync
+tick
+micro
+wait ok
+immediate
+notified 1
+micro2
+wait2 ok
+immediate2
+timed timed-out

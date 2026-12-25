@@ -4,8 +4,9 @@ import "github.com/samyfodil/warp/internal/value"
 
 // Intrinsic is the current realm's intrinsic name (V8's v8::Intrinsic): "ArrayPrototype",
 // "AsyncIteratorPrototype", "ErrorPrototype", "IteratorPrototype" or "ArrayProto_values"; and
-// "AsyncFunctionPrototype" and "AsyncGeneratorFunctionPrototype", %AsyncFunction.prototype% and
-// %AsyncGeneratorFunction.prototype%, which V8 keeps in its native context.
+// "AsyncFunctionPrototype", "AsyncGeneratorFunctionPrototype", "GeneratorFunctionPrototype" and
+// "GeneratorPrototype", %AsyncFunction.prototype%, %AsyncGeneratorFunction.prototype%,
+// %GeneratorFunction.prototype% and %GeneratorPrototype%, which V8 keeps in its native context.
 func (vm *VM) Intrinsic(name string) (value.Value, bool) {
 	var ref uint32
 	switch name {
@@ -21,6 +22,10 @@ func (vm *VM) Intrinsic(name string) (value.Value, bool) {
 		ref = vm.asyncFuncProto
 	case "AsyncGeneratorFunctionPrototype":
 		ref = vm.asyncGenFuncProto
+	case "GeneratorFunctionPrototype":
+		ref = vm.genFuncProto
+	case "GeneratorPrototype":
+		ref = vm.generatorProto
 	case "ArrayProto_values":
 		return vm.arrayValuesFn, vm.arrayValuesFn.IsObjectLike()
 	}

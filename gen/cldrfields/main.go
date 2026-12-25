@@ -10,9 +10,13 @@
 //   - the relative-type-N literals ("yesterday", "w zeszłym mies."), which is what numeric:"auto"
 //     substitutes for a small integer offset.
 //
-// WHICH locales: the same set gen/cldrdates uses — the BASE (region-free) locales CLDR rates at
-// "modern" coverage, plus root ("und"). Region variants are served by their parent at run time;
-// CLDR carries no per-region relative-time deltas for them to lose.
+// And per locale, the date fields' display names (cldrFieldDisplayNames): Intl.DisplayNames'
+// dateTimeField names, and the field names DateTimeFormat's pattern generator writes into an
+// appendItems pattern.
+//
+// WHICH locales: every locale ICU has a bundle for (icudata), plus root ("und"). A base locale's
+// tables are whole; a regional locale (en-GB, fr-CA) keeps only the units and names that differ from
+// its CLDR parent's (en-GB's is en-001), which the runtime reads for the rest.
 //
 // A style whose cell is IDENTICAL to the next wider style's is dropped, and the runtime falls back
 // narrow → short → long → next locale in the chain. That is the same answer with a third of the
@@ -34,6 +38,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/samyfodil/warp/gen/internal/cldrjson"
+	"github.com/samyfodil/warp/gen/internal/icudata"
 	"github.com/samyfodil/warp/gen/internal/lazytab"
 )
 
@@ -67,11 +73,59 @@ func (u *unitData) equal(v *unitData) bool {
 // localeData is one locale's three style tables, each unit → cell.
 type localeData [3]map[string]*unitData
 
+func (ld localeData) empty() bool { return len(ld[0])+len(ld[1])+len(ld[2]) == 0 }
+
+// nameFields are the CLDR date fields whose display names are emitted: the fields ICU's
+// DateTimePatternGenerator names in its appendItems ("2024 (day: 4)"), which include every
+// Intl.DisplayNames dateTimeField code's.
+var nameFields = []string{"era", "year", "quarter", "month", "week", "weekOfMonth", "weekday", "dayOfYear",
+	"weekdayOfMonth", "day", "dayperiod", "hour", "minute", "second", "zone"}
+
+// fieldNames is one locale's display name per field, [long, short, narrow]; a narrower name equal to
+// the next wider one is left empty.
+type fieldNames map[string][3]string
+
 func main() {
-	locales := modernBaseLocales()
+	locales := icudata.BaseLocales()
 	fmt.Fprintf(os.Stderr, "locales: %d\n", len(locales))
 
+	data, names := fetchAll(locales)
+
+	// cldr-json's data is resolved: a regional locale's tables are what the runtime must answer for
+	// it, and its nearest fetched parent's are what the runtime answers without an entry.
+	regional := icudata.RegionalLocales()
+	fmt.Fprintf(os.Stderr, "regional locales: %d\n", len(regional))
+	full, fullNames := fetchAll(regional)
+	all := locales
+	for _, loc := range regional {
+		pd, pn := parentTables(loc, full, data, fullNames, names)
+		ld, fn := diffUnits(full[loc], pd), diffNames(fullNames[loc], pn)
+		if ld.empty() && len(fn) == 0 {
+			continue
+		}
+		data[loc], names[loc] = ld, fn
+		all = append(all, loc)
+	}
+	sort.Strings(all)
+	emit(all, data, names)
+}
+
+// parentTables is the tables of loc's nearest fetched ancestor, regional or base.
+func parentTables(loc string, full, base map[string]localeData, fullNames, baseNames map[string]fieldNames) (localeData, fieldNames) {
+	for p := cldrjson.Parent(loc); p != ""; p = cldrjson.Parent(p) {
+		if d, ok := full[p]; ok {
+			return d, fullNames[p]
+		}
+		if d, ok := base[p]; ok {
+			return d, baseNames[p]
+		}
+	}
+	return localeData{}, nil
+}
+
+func fetchAll(locales []string) (map[string]localeData, map[string]fieldNames) {
 	data := map[string]localeData{}
+	names := map[string]fieldNames{}
 	var mu sync.Mutex
 	sem := make(chan struct{}, 8)
 	var wg sync.WaitGroup
@@ -81,19 +135,70 @@ func main() {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			ld := fetchLocale(loc)
+			ld, fn := fetchLocale(loc)
 			mu.Lock()
-			data[loc] = ld
+			data[loc], names[loc] = ld, fn
 			mu.Unlock()
 		}(loc)
 	}
 	wg.Wait()
-	emit(locales, data)
+	return data, names
 }
 
-func fetchLocale(loc string) localeData {
+// diffUnits is the units of ld whose cells differ from parent's at some width, each with all its
+// widths, so a lookup that finds the unit in ld never needs the parent's.
+func diffUnits(ld, parent localeData) localeData {
+	var out localeData
+	for _, unit := range rtfUnits {
+		same := true
+		for si := range ld {
+			if !ld[si][unit].equal(parent[si][unit]) {
+				same = false
+			}
+		}
+		if same {
+			continue
+		}
+		for si := range ld {
+			if u, ok := ld[si][unit]; ok {
+				if out[si] == nil {
+					out[si] = map[string]*unitData{}
+				}
+				out[si][unit] = u
+			}
+		}
+	}
+	return out
+}
+
+func diffNames(fn, parent fieldNames) fieldNames {
+	out := fieldNames{}
+	for f, n := range fn {
+		if parent[f] != n {
+			out[f] = n
+		}
+	}
+	return out
+}
+
+func fetchLocale(loc string) (localeData, fieldNames) {
 	doc := fetchJSON(repo + "cldr-dates-full/main/" + loc + "/dateFields.json")
 	fields := dig(doc, "main", loc, "dates", "fields")
+	fn := fieldNames{}
+	for _, f := range nameFields {
+		var n [3]string
+		for si, suffix := range styleSuffix {
+			n[si] = str(dig(fields, f+suffix, "displayName"))
+		}
+		for si := 2; si >= 1; si-- {
+			if n[si] == n[si-1] {
+				n[si] = ""
+			}
+		}
+		if n != ([3]string{}) {
+			fn[f] = n
+		}
+	}
 	var ld localeData
 	for si, suffix := range styleSuffix {
 		ld[si] = map[string]*unitData{}
@@ -127,7 +232,7 @@ func fetchLocale(loc string) localeData {
 			}
 		}
 	}
-	return ld
+	return ld, fn
 }
 
 // countMap reads a relativeTime-type-{future,past} object into count → pattern.
@@ -178,7 +283,7 @@ func autoMap(v any) map[int]string {
 	return out
 }
 
-func emit(locales []string, data map[string]localeData) {
+func emit(locales []string, data map[string]localeData, names map[string]fieldNames) {
 	var b strings.Builder
 	b.WriteString("// Code generated by gen/cldrfields; DO NOT EDIT.\n")
 	b.WriteString("// CLDR relative-time data for Intl.RelativeTimeFormat (intl_relativetimeformat.go).\n")
@@ -229,8 +334,22 @@ func emit(locales []string, data map[string]localeData) {
 		}
 		b.WriteString("}},\n")
 	}
+	b.WriteString("}\n\n")
+	b.WriteString("// cldrFieldDisplayNames maps a CLDR locale to its date fields' display names, [long, short,\n")
+	b.WriteString("// narrow]; an empty narrower name is spelled the same as the next wider one.\n")
+	b.WriteString("var cldrFieldDisplayNames = map[string]*cldrFieldNames{\n")
+	for _, loc := range locales {
+		if len(names[loc]) == 0 {
+			continue
+		}
+		fmt.Fprintf(&b, "%q: {", loc)
+		for _, f := range sortedKeys(names[loc]) {
+			fmt.Fprintf(&b, "%q: %#v, ", f, names[loc][f])
+		}
+		b.WriteString("},\n")
+	}
 	b.WriteString("}\n")
-	src, err := lazytab.Rewrite([]byte(b.String()))
+	src, err := lazytab.Rewrite([]byte(b.String()), "cldrFieldDisplayNames")
 	if err != nil {
 		panic(err)
 	}
@@ -243,36 +362,6 @@ func emitStrMap(b *strings.Builder, m map[string]string) {
 		fmt.Fprintf(b, "%q: %q, ", k, m[k])
 	}
 	b.WriteString("}")
-}
-
-// modernBaseLocales: region-free locales at modern coverage + "und" (same rule as gen/cldrdates).
-func modernBaseLocales() []string {
-	var doc struct {
-		Levels map[string]string `json:"effectiveCoverageLevels"`
-	}
-	must(json.Unmarshal(fetch(repo+"cldr-core/coverageLevels.json"), &doc))
-	set := map[string]bool{"und": true}
-	for loc, lv := range doc.Levels {
-		if lv != "modern" {
-			continue
-		}
-		parts := strings.Split(loc, "-")
-		ok := true
-		for _, p := range parts[1:] {
-			if len(p) != 4 { // only script subtags survive; regions (2-3) and variants (5+) drop
-				ok = false
-			}
-		}
-		if ok {
-			set[loc] = true
-		}
-	}
-	out := make([]string, 0, len(set))
-	for l := range set {
-		out = append(out, l)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // ── plumbing ─────────────────────────────────────────────────────────────────────────
@@ -359,3 +448,5 @@ func fatal(format string, a ...any) {
 	fmt.Fprintf(os.Stderr, format+"\n", a...)
 	os.Exit(1)
 }
+
+func str(v any) string { s, _ := v.(string); return s }

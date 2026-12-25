@@ -2,12 +2,14 @@ package runtime
 
 import (
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/samyfodil/warp/internal/value"
 )
 
-// Intl.ListFormat (ECMA-402). Locale list data is a small hand-curated table (separators per
-// type×style); add a locale to listSepTable when needed, the format algorithm is locale-agnostic.
+// Intl.ListFormat (ECMA-402). The list patterns are the pinned CLDR's (intl_lf_cldr_data.go,
+// gen/cldrlists).
 
 const (
 	lfLocale = "\x00lf.locale"
@@ -16,44 +18,88 @@ const (
 	lfBrand  = "\x00lf.brand"
 )
 
-// listSeps are the four list-assembly separators. A list of n items is item[0] + start + item[1] +
-// middle×(n-3) + … + end + item[n-1]; a 2-item list uses pair. Every CLDR list pattern has the form
-// "{0}<sep>{1}", so the separator alone captures it.
-type listSeps struct{ pair, start, middle, end string }
+// listPatterns are a type and style's four CLDR list patterns, each holding {0} and {1} once: a
+// two-item list is pair(a, b), a longer one end(…middle(start(a, b), c)…, z), as ICU's
+// ListFormatter nests them ("{0}ን {1}ን" puts text after the item, not only between).
+type listPatterns struct{ pair, start, middle, end string }
 
-// listSepTable[lang][type/style]. en is fully populated; es covers the unit combos test262 checks;
-// unknown locales fall back to en.
-var listSepTable = map[string]map[string]listSeps{
-	"en": {
-		"conjunction/long":   {" and ", ", ", ", ", ", and "},
-		"conjunction/short":  {" & ", ", ", ", ", ", & "},
-		"conjunction/narrow": {" ", " ", " ", " "},
-		"disjunction/long":   {" or ", ", ", ", ", ", or "},
-		"disjunction/short":  {" or ", ", ", ", ", ", or "},
-		"disjunction/narrow": {" ", " ", " ", " "},
-		"unit/long":          {", ", ", ", ", ", ", "},
-		"unit/short":         {", ", ", ", ", ", ", "},
-		"unit/narrow":        {" ", " ", " ", " "},
-	},
-	"es": {
-		"unit/long":   {" y ", ", ", ", ", " y "},
-		"unit/short":  {" y ", ", ", ", ", ", "},
-		"unit/narrow": {" ", " ", " ", " "},
-	},
+// lfCLDRLocale is one locale's list patterns per type and style, slot lfSlot; a slot whose bit is
+// clear in has is not given (a regional locale holds only what differs from its base).
+type lfCLDRLocale struct {
+	has      uint16
+	patterns [9]listPatterns
 }
 
-func listSepsFor(locale, typ, style string) listSeps {
-	lang := locale
-	if i := strings.IndexByte(lang, '-'); i >= 0 {
-		lang = lang[:i]
+// lfSlot is the slot of a type and style: type major (conjunction, disjunction, unit), then long,
+// short, narrow.
+func lfSlot(typ, style string) int {
+	slot := 0
+	switch typ {
+	case "disjunction":
+		slot = 3
+	case "unit":
+		slot = 6
 	}
-	key := typ + "/" + style
-	if t, ok := listSepTable[lang]; ok {
-		if s, ok := t[key]; ok {
-			return s
+	switch style {
+	case "short":
+		slot++
+	case "narrow":
+		slot += 2
+	}
+	return slot
+}
+
+// listPatternsFor is the patterns the resolved locale lists with, the first of its lookup chain's
+// that gives them; root gives every slot.
+func listPatternsFor(locale, typ, style string) listPatterns {
+	slot := lfSlot(typ, style)
+	for _, t := range cldrLookupTags(locale) {
+		if d, ok := lfCLDRLocales.get(t); ok && d.has&(1<<slot) != 0 {
+			return d.patterns[slot]
 		}
 	}
-	return listSepTable["en"][key]
+	d, _ := lfCLDRLocales.get("und")
+	return d.patterns[slot]
+}
+
+// lfContextual is ICU's contextual list patterns (listformatter.cpp), which apply to the two-item and
+// end patterns: Spanish "y" is "e" before an "i" sound and "o" is "u" before an "o" sound, and Hebrew
+// "ו" takes a hyphen before a word not in Hebrew script; next is the pattern's {1}.
+func lfContextual(lang, pattern, next string) string {
+	switch {
+	case lang == "es" && pattern == "{0} y {1}" && lfBeforeI(next):
+		return "{0} e {1}"
+	case lang == "es" && pattern == "{0} o {1}" && lfBeforeO(next):
+		return "{0} u {1}"
+	case (lang == "he" || lang == "iw") && pattern == "{0} ו{1}" && next != "":
+		if r, _ := utf8.DecodeRuneInString(next); !unicode.Is(unicode.Hebrew, r) {
+			return "{0} ו-{1}"
+		}
+	}
+	return pattern
+}
+
+// lfBeforeI is ICU's shouldChangeToE: next starts with "i", or with "hi" not followed by "a" or "e".
+func lfBeforeI(s string) bool {
+	lower := func(i int) byte {
+		if i >= len(s) {
+			return 0
+		}
+		return s[i] | 0x20
+	}
+	return lower(0) == 'i' || lower(0) == 'h' && lower(1) == 'i' && (len(s) == 2 || lower(2) != 'a' && lower(2) != 'e')
+}
+
+// lfBeforeO is ICU's shouldChangeToU: next starts with "o", "ho" or "8", or is "11" or starts "11 ".
+func lfBeforeO(s string) bool {
+	if s == "" {
+		return false
+	}
+	c0 := s[0] | 0x20
+	if c0 == 'o' || s[0] == '8' || c0 == 'h' && len(s) > 1 && s[1]|0x20 == 'o' {
+		return true
+	}
+	return strings.HasPrefix(s, "11") && (len(s) == 2 || s[2] == ' ')
 }
 
 func (vm *VM) installListFormat(intlObj value.Value) error {
@@ -86,7 +132,7 @@ func (vm *VM) installListFormat(intlObj value.Value) error {
 	if err := vm.setToStringTag(proto.Ref(), "Intl.ListFormat"); err != nil {
 		return err
 	}
-	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": hostNFSupportedLocalesOf}); err != nil {
+	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": intlSupportedLocalesOf(intlAvailLists, "Intl.ListFormat.supportedLocalesOf")}); err != nil {
 		return err
 	}
 	if err := vm.setMethodLengths(fn.Ref(), map[string]int{"supportedLocalesOf": 1}); err != nil {
@@ -142,15 +188,9 @@ func hostListFormatCtor(vm *VM, _ value.Value, args []value.Value) (value.Value,
 	if err != nil {
 		return value.Undefined, err
 	}
-	locale := vm.resolveLocale(requested)
-	for k, s := range map[string]string{lfLocale: locale, lfType: typ, lfStyle: style} {
-		sv, err := vm.AllocString(s)
-		if err != nil {
-			return value.Undefined, err
-		}
-		if err := vm.setSlot(obj.Ref(), k, sv); err != nil {
-			return value.Undefined, err
-		}
+	locale := vm.resolveLocale(requested, intlAvailLists)
+	if err := vm.setStrSlots(obj.Ref(), lfLocale, locale, lfType, typ, lfStyle, style); err != nil {
+		return value.Undefined, err
 	}
 	if err := vm.setSlot(obj.Ref(), lfBrand, value.True); err != nil {
 		return value.Undefined, err
@@ -188,28 +228,72 @@ func (vm *VM) stringListFromIterable(list value.Value) ([]string, error) {
 	}
 }
 
-// lfAssemble builds the parts ("element"/"literal") for a list under the given separators.
-func lfAssemble(items []string, s listSeps) []nfPart {
+// lfAssemble builds the parts ("element"/"literal") for a list under the locale's patterns.
+func lfAssemble(items []string, locale string, p listPatterns) []nfPart {
+	lang, _, _ := strings.Cut(locale, "-")
 	n := len(items)
 	if n == 0 {
 		return nil
 	}
 	parts := []nfPart{{"element", items[0]}}
 	for i := 1; i < n; i++ {
-		var sep string
+		var pattern string
 		switch {
 		case n == 2:
-			sep = s.pair
+			pattern = lfContextual(lang, p.pair, items[i])
 		case i == 1:
-			sep = s.start
+			pattern = p.start
 		case i == n-1:
-			sep = s.end
+			pattern = lfContextual(lang, p.end, items[i])
 		default:
-			sep = s.middle
+			pattern = p.middle
 		}
-		parts = append(parts, nfPart{"literal", sep}, nfPart{"element", items[i]})
+		parts = lfApply(pattern, parts, items[i])
 	}
 	return parts
+}
+
+// lfApply substitutes the list so far for a pattern's {0} and next for its {1}; the pattern's text
+// is literal parts, adjacent literals one.
+func lfApply(pattern string, sofar []nfPart, next string) []nfPart {
+	out := make([]nfPart, 0, len(sofar)+4)
+	literal := func(s string) {
+		if s == "" {
+			return
+		}
+		if k := len(out); k > 0 && out[k-1].typ == "literal" {
+			out[k-1].val += s
+			return
+		}
+		out = append(out, nfPart{"literal", s})
+	}
+	add := func(parts []nfPart) {
+		for _, q := range parts {
+			if q.typ == "literal" {
+				literal(q.val)
+			} else {
+				out = append(out, q)
+			}
+		}
+	}
+	for rest := pattern; rest != ""; {
+		i := strings.IndexByte(rest, '{')
+		if i < 0 || len(rest) < i+3 {
+			literal(rest)
+			break
+		}
+		literal(rest[:i])
+		switch rest[i : i+3] {
+		case "{0}":
+			add(sofar)
+		case "{1}":
+			out = append(out, nfPart{"element", next})
+		default:
+			literal(rest[i : i+3])
+		}
+		rest = rest[i+3:]
+	}
+	return out
 }
 
 func (vm *VM) lfParts(ref uint32, list value.Value) ([]nfPart, error) {
@@ -217,8 +301,9 @@ func (vm *VM) lfParts(ref uint32, list value.Value) ([]nfPart, error) {
 	if err != nil {
 		return nil, err
 	}
-	seps := listSepsFor(vm.slotStr(ref, lfLocale, "en-US"), vm.slotStr(ref, lfType, "conjunction"), vm.slotStr(ref, lfStyle, "long"))
-	return lfAssemble(items, seps), nil
+	locale := vm.slotStr(ref, lfLocale, vm.defaultLocale())
+	patterns := listPatternsFor(locale, vm.slotStr(ref, lfType, "conjunction"), vm.slotStr(ref, lfStyle, "long"))
+	return lfAssemble(items, locale, patterns), nil
 }
 
 func hostLFFormat(vm *VM, this value.Value, args []value.Value) (value.Value, error) {

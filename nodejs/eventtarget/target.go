@@ -220,12 +220,8 @@ func (m *mod) addSize(root js.Value, by int) (int, error) {
 
 // setNext is rec.next = next, rec a listener or a type record.
 func (m *mod) setNext(rec, next js.Value) error {
-	f := rec.Fields()
-	if err := f.Set(liNext, next); err != nil {
+	if err := rec.Fields().Set(liNext, next); err != nil {
 		return err
-	}
-	if b, _ := f.Number(0); b != brandType {
-		return nil
 	}
 	return rec.SetProp(m.keys.next, next)
 }
@@ -265,9 +261,14 @@ func (m *mod) removeRecord(rec js.Value) error {
 		if err := next.Fields().Set(liPrevious, prev); err != nil {
 			return err
 		}
+		if err := next.SetProp(m.keys.previous, prev); err != nil {
+			return err
+		}
 	}
 	flags := flagsOf(f, liFlags)
-	f.SetNumber(liFlags, float64(flags|flagRemoved))
+	if err := m.setListenerFlags(rec, flags|flagRemoved); err != nil {
+		return err
+	}
 	if flags&flagWeak != 0 {
 		registry, err := m.weakListeners()
 		if err != nil {
@@ -322,54 +323,51 @@ func (m *mod) cleanupWeakListener(c js.FunctionCall) (js.Value, error) {
 // after previous.
 func (m *mod) newRecord(target, typ, previous, listener js.Value, o *listenerOptions) error {
 	r := m.r
-	rec, f, err := m.record(liCount, brandListener)
+	flags := o.flags
+	weak := o.weak.ToBoolean()
+	if weak {
+		flags |= flagWeak
+	}
+	held, callback := listener, listener
+	var err error
+	switch {
+	case weak:
+		if held, err = r.New(m.weakRefCtor, listener); err != nil {
+			return err
+		}
+		callback = held
+	case !listener.IsFunction():
+		if callback, err = m.handleEventCallback.Call(js.Value{}, listener); err != nil {
+			return err
+		}
+	}
+	rec, _, err := m.listenerRecord(previous, held, flags, callback)
 	if err != nil {
 		return err
 	}
 	if err := m.setNext(previous, rec); err != nil {
 		return err
 	}
-	if err := f.Set(liPrevious, previous); err != nil {
+	if !weak {
+		return nil
+	}
+	registry, err := m.weakListeners()
+	if err != nil {
 		return err
 	}
-	flags := o.flags
-	weak := o.weak.ToBoolean()
-	if weak {
-		flags |= flagWeak
+	targetRef, err := r.New(m.weakRefCtor, target)
+	if err != nil {
+		return err
 	}
-	f.SetNumber(liFlags, float64(flags))
-	switch {
-	case weak:
-		registry, err := m.weakListeners()
-		if err != nil {
-			return err
-		}
-		ref, err := r.New(m.weakRefCtor, listener)
-		if err != nil {
-			return err
-		}
-		targetRef, err := r.New(m.weakRefCtor, target)
-		if err != nil {
-			return err
-		}
-		held, err := m.newData(targetRef, rec, typ)
-		if err != nil {
-			return err
-		}
-		if _, err := m.registryRegister.Call(js.Value{}, registry, listener, held, rec); err != nil {
-			return err
-		}
-		if _, err := m.weakMapSet.Call(js.Value{}, m.weakRetainers, o.weak, listener); err != nil {
-			return err
-		}
-		listener = ref
-		fallthrough
-	case listener.IsFunction():
-		if err := f.Set(liCallback, listener); err != nil {
-			return err
-		}
+	data, err := m.newData(targetRef, rec, typ)
+	if err != nil {
+		return err
 	}
-	return f.Set(liListener, listener)
+	if _, err := m.registryRegister.Call(js.Value{}, registry, listener, data, rec); err != nil {
+		return err
+	}
+	_, err = m.weakMapSet.Call(js.Value{}, m.weakRetainers, o.weak, listener)
+	return err
 }
 
 // readOptions is node's validateEventListenerOptions(options).

@@ -4,11 +4,8 @@ import (
 	"bytes"
 	"crypto"
 	"crypto/ecdh"
-	"crypto/ecdsa"
 	"crypto/ed25519"
-	"crypto/elliptic"
 	"crypto/rsa"
-	"crypto/sha1"
 	"crypto/subtle"
 	"crypto/x509"
 	"encoding/asn1"
@@ -17,40 +14,62 @@ import (
 	"errors"
 	"io"
 	"math/big"
+	"slices"
+	"strings"
+	"sync/atomic"
 
 	"github.com/cloudflare/circl/sign/ed448"
+
+	"github.com/samyfodil/warp/nodejs/internal/ec"
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 )
 
 // A keyData is what a KeyObject holds: secret bytes, or an asymmetric key (public or private).
 type keyData struct {
 	secret []byte
 	pub    crypto.PublicKey
-	priv   crypto.Signer // *rsa.PrivateKey, *ecdsa.PrivateKey, ed25519.PrivateKey, ed448.PrivateKey; nil for a public key
+	// priv is an *rsa.PrivateKey, ed25519.PrivateKey, ed448.PrivateKey or one of ossl's EC, DSA, DH
+	// and RSA-PSS keys; nil for a public key.
+	priv   crypto.PrivateKey
 	xpriv  *ecdh.PrivateKey
 	x448   *x448Key
+	legacy atomic.Pointer[legacyKey]
 }
 
 func (k *keyData) kind() string {
 	switch {
-	case k.secret != nil:
-		return "secret"
+	case k.pub == nil && k.priv == nil && k.xpriv == nil && k.x448 == nil:
+		return "secret" // of any length, none included
 	case k.priv != nil || k.xpriv != nil || k.x448 != nil:
 		return "private"
 	}
 	return "public"
 }
 
-// asymmetricKeyType is node's: rsa, ec, ed25519, ed448, x25519, x448.
+// asymmetricKeyType is node's: rsa, rsa-pss, dsa, dh, ec, ed25519, ed448, x25519, x448; "" for an
+// X9.42 DH key or an SM2 key, which node has no name for.
 func (k *keyData) asymmetricKeyType() string {
-	switch k.pub.(type) {
+	switch p := k.pub.(type) {
+	case *ossl.ECPublicKey:
+		if p.SM2 {
+			return ""
+		}
+		return "ec"
+	case *ossl.RSAPSSPublicKey:
+		return "rsa-pss"
+	case *ossl.DSAPublicKey:
+		return "dsa"
+	case *ossl.DHPublicKey:
+		if p.X942 {
+			return ""
+		}
+		return "dh"
 	case ed448.PublicKey:
 		return "ed448"
 	case x448Public:
 		return "x448"
 	case *rsa.PublicKey:
 		return "rsa"
-	case *ecdsa.PublicKey:
-		return "ec"
 	case ed25519.PublicKey:
 		return "ed25519"
 	case *ecdh.PublicKey:
@@ -59,139 +78,115 @@ func (k *keyData) asymmetricKeyType() string {
 	return ""
 }
 
-// curveNames maps a curve to node's (OpenSSL's) name for it, and back.
-var curveNames = map[elliptic.Curve]string{
-	elliptic.P256(): "prime256v1",
-	elliptic.P384(): "secp384r1",
-	elliptic.P521(): "secp521r1",
+// nistCurves are the curves EC_curve_nist2nid finds by their NIST names.
+var nistCurves = map[string]string{
+	"B-163": "sect163r2", "B-233": "sect233r1", "B-283": "sect283r1", "B-409": "sect409r1", "B-571": "sect571r1",
+	"K-163": "sect163k1", "K-233": "sect233k1", "K-283": "sect283k1", "K-409": "sect409k1", "K-571": "sect571k1",
+	"P-192": "prime192v1", "P-224": "secp224r1", "P-256": "prime256v1", "P-384": "secp384r1", "P-521": "secp521r1",
 }
 
-var curvesByName = map[string]elliptic.Curve{
-	"prime256v1": elliptic.P256(), "p-256": elliptic.P256(), "secp256r1": elliptic.P256(),
-	"secp384r1": elliptic.P384(), "p-384": elliptic.P384(),
-	"secp521r1": elliptic.P521(), "p-521": elliptic.P521(),
+// curveFromName is GetCurveFromName: the short name of the object EC_curve_nist2nid, then
+// OBJ_sn2nid finds for name, which need not be a curve; false for none.
+func curveFromName(name string) (string, bool) {
+	if sn, ok := nistCurves[name]; ok {
+		return sn, true
+	}
+	return name, ossl.KnownShortName(name)
 }
 
-var jwkCurveNames = map[elliptic.Curve]string{elliptic.P256(): "P-256", elliptic.P384(): "P-384", elliptic.P521(): "P-521"}
+// curveName is OBJ_nid2sn of the curve's NID: UNDEF for explicit parameters of no curve OpenSSL has.
+func curveName(c *ec.Curve) string {
+	if c.NID == 0 {
+		return "UNDEF"
+	}
+	return c.Name
+}
+
+// builtinCurveNames are the short names of EC_get_builtin_curves' curves, in its order.
+func builtinCurveNames() []string {
+	var names []string
+	for _, c := range ec.Curves() {
+		names = append(names, c.Name)
+	}
+	return names
+}
+
+// jwkCurves are the curves ExportJWKEcKey names, by their short names.
+var jwkCurves = map[string]string{"prime256v1": "P-256", "secp256k1": "secp256k1", "secp384r1": "P-384", "secp521r1": "P-521"}
 
 // ── parsing ──────────────────────────────────────────────────────────────────────────────────────
 
-var (
-	errUnsupportedKey = errors.New("error:1E08010C:DECODER routines::unsupported")
-	errEncryptedKey   = errors.New("error:07880109:common libcrypto routines::interrupted or cancelled")
-)
+var errUnsupportedKey = errors.New("error:1E08010C:DECODER routines::unsupported")
 
-// parseKey reads a public or private key: PEM (any of its key block types, or a certificate for a
-// public key), or DER of the given type (pkcs1, spki, pkcs8, sec1). wantPrivate false accepts
-// either and makes a private key's public half.
-func parseKey(data []byte, format, typ string, wantPrivate bool) (*keyData, error) {
-	if format == "pem" {
-		rest := data
-		for {
-			var block *pem.Block
-			block, rest = pem.Decode(rest)
-			if block == nil {
-				return nil, errUnsupportedKey
-			}
-			switch block.Type {
-			case "PUBLIC KEY":
-				typ = "spki"
-			case "RSA PUBLIC KEY":
-				typ = "pkcs1-public"
-			case "PRIVATE KEY":
-				typ = "pkcs8"
-			case "RSA PRIVATE KEY":
-				typ = "pkcs1"
-			case "EC PRIVATE KEY":
-				typ = "sec1"
-			case "CERTIFICATE":
-				if wantPrivate {
-					continue
-				}
-				cert, err := x509.ParseCertificate(block.Bytes)
-				if err != nil {
-					return nil, err
-				}
-				return &keyData{pub: cert.PublicKey}, nil
-			case "ENCRYPTED PRIVATE KEY":
-				return nil, errEncryptedKey
-			default:
-				continue
-			}
-			if block.Headers["Proc-Type"] != "" {
-				return nil, errEncryptedKey
-			}
-			data = block.Bytes
-			break
-		}
+// publicHalf is k's public key, a KeyObject of the same EVP_PKEY.
+func (k *keyData) publicHalf() *keyData {
+	h := &keyData{pub: k.pub}
+	h.legacy.Store(k.legacyKey())
+	return h
+}
+
+// legacyKey is an EVP_PKEY's legacy key (its legacy_cache_pkey): exported from the provider's key
+// the first time a legacy API asks for it, and then kept. The KeyObjects of an EVP_PKEY share it.
+type legacyKey struct{ cached atomic.Bool }
+
+// form is evp_pkey_get_legacy's success: a legacy key kept, or one exported now, which no provider
+// does under fips=yes.
+func (l *legacyKey) form(fips bool) bool {
+	if l.cached.Load() {
+		return true
 	}
-	var k *keyData
-	if typ == "spki" || typ == "pkcs8" {
-		if k448, ok := parse448(data, typ); ok {
-			if wantPrivate && k448.kind() != "private" {
-				return nil, errUnsupportedKey
-			}
-			if !wantPrivate {
-				return &keyData{pub: k448.pub}, nil
-			}
-			return k448, nil
-		}
+	if fips {
+		return false
 	}
-	switch typ {
-	case "spki":
-		pub, err := x509.ParsePKIXPublicKey(data)
+	l.cached.Store(true)
+	return true
+}
+
+// legacyKey is the legacy key cache of k's EVP_PKEY.
+func (k *keyData) legacyKey() *legacyKey {
+	if l := k.legacy.Load(); l != nil {
+		return l
+	}
+	k.legacy.CompareAndSwap(nil, new(legacyKey))
+	return k.legacy.Load()
+}
+
+// bornLegacy is k made a legacy key, as node's JWK import of an RSA or EC key makes one.
+func (k *keyData) bornLegacy() *keyData {
+	k.legacyKey().cached.Store(true)
+	return k
+}
+
+// osslKeyData is the keyData of a key ossl read, nil for one a KeyObject cannot hold.
+func osslKeyData(k any) *keyData {
+	switch k := k.(type) {
+	case ossl.X448PrivateKey:
+		x, err := newX448(k)
 		if err != nil {
-			return nil, errUnsupportedKey
+			return nil
 		}
-		k = &keyData{pub: pub}
-	case "pkcs1-public":
-		pub, err := x509.ParsePKCS1PublicKey(data)
-		if err != nil {
-			return nil, errUnsupportedKey
-		}
-		k = &keyData{pub: pub}
-	case "pkcs1":
-		if pub, err := x509.ParsePKCS1PublicKey(data); err == nil && !wantPrivate {
-			return &keyData{pub: pub}, nil
-		}
-		priv, err := x509.ParsePKCS1PrivateKey(data)
-		if err != nil {
-			return nil, errUnsupportedKey
-		}
-		k = privateKeyData(priv)
-	case "pkcs8":
-		priv, err := x509.ParsePKCS8PrivateKey(data)
-		if err != nil {
-			return nil, errUnsupportedKey
-		}
-		k = privateKeyData(priv)
-	case "sec1":
-		priv, err := x509.ParseECPrivateKey(data)
-		if err != nil {
-			return nil, errUnsupportedKey
-		}
-		k = privateKeyData(priv)
-	default:
-		return nil, errUnsupportedKey
+		return x448KeyData(x)
+	case ossl.X448PublicKey:
+		return &keyData{pub: x448Public(k)}
+	case *rsa.PublicKey, *ossl.ECPublicKey, ed25519.PublicKey, ed448.PublicKey, *ecdh.PublicKey,
+		*ossl.RSAPSSPublicKey, *ossl.DSAPublicKey, *ossl.DHPublicKey:
+		return &keyData{pub: k}
 	}
-	if k == nil {
-		return nil, errUnsupportedKey
-	}
-	if wantPrivate && k.kind() != "private" {
-		return nil, errUnsupportedKey
-	}
-	if !wantPrivate {
-		return &keyData{pub: k.pub}, nil
-	}
-	return k, nil
+	return privateKeyData(k)
 }
 
 func privateKeyData(priv any) *keyData {
 	switch p := priv.(type) {
+	case *ossl.RSAPSSPrivateKey:
+		return &keyData{pub: p.Public(), priv: p}
+	case *ossl.DSAPrivateKey:
+		return &keyData{pub: &p.DSAPublicKey, priv: p}
+	case *ossl.DHPrivateKey:
+		return &keyData{pub: &p.DHPublicKey, priv: p}
 	case *rsa.PrivateKey:
 		return &keyData{pub: &p.PublicKey, priv: p}
-	case *ecdsa.PrivateKey:
-		return &keyData{pub: &p.PublicKey, priv: p}
+	case *ossl.ECPrivateKey:
+		return &keyData{pub: &p.ECPublicKey, priv: p}
 	case ed25519.PrivateKey:
 		return &keyData{pub: p.Public(), priv: p}
 	case ed448.PrivateKey:
@@ -228,6 +223,16 @@ func exportKey(k *keyData, format, typ string) ([]byte, error) {
 			return pem.EncodeToMemory(&pem.Block{Type: bt, Bytes: d}), nil
 		}
 	}
+	switch {
+	case typ == "spki":
+		if d, ok, err := ossl.MarshalSPKI(k.pub); ok {
+			return osslEncoded(d, err, format, "PUBLIC KEY", errEncodePublic)
+		}
+	case typ == "pkcs8" && private:
+		if d, ok, err := ossl.MarshalPKCS8(k.priv); ok {
+			return osslEncoded(d, err, format, "PRIVATE KEY", errEncodePrivate)
+		}
+	}
 	switch typ {
 	case "spki":
 		der, err = x509.MarshalPKIXPublicKey(k.pub)
@@ -236,13 +241,13 @@ func exportKey(k *keyData, format, typ string) ([]byte, error) {
 		if private {
 			p, ok := k.priv.(*rsa.PrivateKey)
 			if !ok {
-				return nil, errUnsupportedKey
+				return nil, errEncodePrivate
 			}
 			der, blockType = x509.MarshalPKCS1PrivateKey(p), "RSA PRIVATE KEY"
 		} else {
 			p, ok := k.pub.(*rsa.PublicKey)
 			if !ok {
-				return nil, errUnsupportedKey
+				return nil, errExpectingRSAKey
 			}
 			der, blockType = x509.MarshalPKCS1PublicKey(p), "RSA PUBLIC KEY"
 		}
@@ -254,17 +259,48 @@ func exportKey(k *keyData, format, typ string) ([]byte, error) {
 		der, err = x509.MarshalPKCS8PrivateKey(priv)
 		blockType = "PRIVATE KEY"
 	case "sec1":
-		p, ok := k.priv.(*ecdsa.PrivateKey)
-		if !ok {
-			return nil, errUnsupportedKey
+		// An SM2 key is no EVP_PKEY_EC, which SEC1 takes.
+		p, ok := k.priv.(*ossl.ECPrivateKey)
+		if !ok || p.SM2 {
+			return nil, errEncodePrivate
 		}
-		der, err = x509.MarshalECPrivateKey(p)
-		blockType = "EC PRIVATE KEY"
+		d, err := ossl.MarshalSEC1(p)
+		return osslEncoded(d, err, format, "EC PRIVATE KEY", errEncodePrivate)
 	default:
 		return nil, errUnsupportedKey
 	}
 	if err != nil {
 		return nil, err
+	}
+	if format == "der" {
+		return der, nil
+	}
+	return pem.EncodeToMemory(&pem.Block{Type: blockType, Bytes: der}), nil
+}
+
+// encodeFailure is an export's failure that OpenSSL raises nothing for, which node throws as a
+// plain Error.
+type encodeFailure string
+
+func (e encodeFailure) Error() string { return string(e) }
+
+const (
+	errEncodePrivate = encodeFailure("Failed to encode private key")
+	errEncodePublic  = encodeFailure("Failed to encode public key")
+)
+
+// errExpectingRSAKey is EVP_PKEY_get0_RSA's failure on a key of another type, which
+// PEM_write_bio_RSAPublicKey and i2d_RSAPublicKey_bio raise.
+var errExpectingRSAKey = errors.New("error:0300007F:digital envelope routines::expecting an rsa key")
+
+// osslEncoded is the DER ossl encoded, PEM of blockType for format pem; for its error, the first
+// error OpenSSL raised, taken off the queue (ERR_get_error), or failed when it raised nothing.
+func osslEncoded(der []byte, err error, format, blockType string, failed error) ([]byte, error) {
+	if err != nil {
+		if e, ok := err.(*ossl.Error); ok && e.Reason != "" {
+			return nil, osslRaised{ossl.Raised{Lib: e.Lib, Reason: e.Reason}.String()}
+		}
+		return nil, failed
 	}
 	if format == "der" {
 		return der, nil
@@ -285,7 +321,7 @@ func padded(n *big.Int, size int) []byte {
 
 // jwk is KeyObject.export({ format: 'jwk' }): the members in node's order.
 func jwk(k *keyData) ([][2]string, error) {
-	if k.secret != nil {
+	if k.kind() == "secret" {
 		return [][2]string{{"kty", "oct"}, {"k", b64u(k.secret)}}, nil
 	}
 	switch pub := k.pub.(type) {
@@ -298,19 +334,23 @@ func jwk(k *keyData) ([][2]string, error) {
 				[2]string{"dq", b64u(p.Precomputed.Dq.Bytes())}, [2]string{"qi", b64u(p.Precomputed.Qinv.Bytes())})
 		}
 		return out, nil
-	case *ecdsa.PublicKey:
-		size := (pub.Curve.Params().BitSize + 7) / 8
-		pt, err := pub.Bytes() // uncompressed: 0x04 || X || Y
-		if err != nil {
-			return nil, err
+	case *ossl.ECPublicKey:
+		// ExportJWKEcKey: the coordinates and the private number at the field's length.
+		if pub.SM2 {
+			return nil, errJWKUnsupported
 		}
-		out := [][2]string{{"kty", "EC"}, {"x", b64u(pt[1 : 1+size])}, {"y", b64u(pt[1+size:])}, {"crv", jwkCurveNames[pub.Curve]}}
-		if p, ok := k.priv.(*ecdsa.PrivateKey); ok {
-			d, err := p.Bytes()
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, [2]string{"d", b64u(d)})
+		c := pub.Group.Curve
+		if pub.Point.Infinity() {
+			return nil, osslRaised{ossl.Raised{Lib: ossl.LibEC, Reason: "point at infinity"}.String()}
+		}
+		crv, ok := jwkCurves[c.Name]
+		if !ok || c.NID == 0 {
+			return nil, errJWKCurve("Unsupported JWK EC curve: " + curveName(c) + ".")
+		}
+		out := [][2]string{{"kty", "EC"}, {"x", b64u(padded(pub.Point.X, c.FieldLen))},
+			{"y", b64u(padded(pub.Point.Y, c.FieldLen))}, {"crv", crv}}
+		if p, ok := k.priv.(*ossl.ECPrivateKey); ok {
+			out = append(out, [2]string{"d", b64u(binPad(p.D, c.FieldLen))})
 		}
 		return out, nil
 	case ed25519.PublicKey:
@@ -338,7 +378,25 @@ func jwk(k *keyData) ([][2]string, error) {
 		}
 		return append(out, [2]string{"x", b64u(pub[:])}, [2]string{"kty", "OKP"}), nil
 	}
-	return nil, errUnsupportedKey
+	return nil, errJWKUnsupported
+}
+
+// errJWKUnsupported is ExportJWKAsymmetricKey's failure on a key JWK has no type for: DSA, DH,
+// SM2, and RSA-PSS but for Web Crypto's.
+var errJWKUnsupported = errors.New("Unsupported JWK Key Type.")
+
+// errJWKCurve is ExportJWKEcKey's failure on a curve JWK has no name for.
+type errJWKCurve string
+
+func (e errJWKCurve) Error() string { return string(e) }
+
+// binPad is n's bytes padded to size, as SetEncodedValue writes them. For an n of more bytes,
+// BN_bn2binpad fails and node exports its buffer as malloc left it; zeros here.
+func binPad(n *big.Int, size int) []byte {
+	if len(n.Bytes()) > size {
+		return make([]byte, size)
+	}
+	return padded(n, size)
 }
 
 // jwkImport makes a key of a JWK's members (kty RSA, EC, OKP or oct).
@@ -379,7 +437,7 @@ func jwkImport(m map[string]string, wantPrivate bool) (*keyData, error) {
 		}
 		pub := &rsa.PublicKey{N: n, E: int(e.Int64())}
 		if !hasD || !wantPrivate {
-			return &keyData{pub: pub}, nil
+			return (&keyData{pub: pub}).bornLegacy(), nil
 		}
 		var parts [3]*big.Int
 		for i, name := range []string{"d", "p", "q"} {
@@ -392,39 +450,9 @@ func jwkImport(m map[string]string, wantPrivate bool) (*keyData, error) {
 			return nil, err
 		}
 		priv.Precompute()
-		return privateKeyData(priv), nil
+		return privateKeyData(priv).bornLegacy(), nil
 	case "EC":
-		curve := curvesByName[lower(m["crv"])]
-		if curve == nil {
-			return nil, errors.New("unsupported curve")
-		}
-		x, err := dec("x")
-		if err != nil {
-			return nil, err
-		}
-		y, err := dec("y")
-		if err != nil {
-			return nil, err
-		}
-		pub, err := ecdsa.ParseUncompressedPublicKey(curve, append(append([]byte{4}, x...), y...))
-		if err != nil {
-			return nil, err
-		}
-		if !hasD || !wantPrivate {
-			return &keyData{pub: pub}, nil
-		}
-		d, err := dec("d")
-		if err != nil {
-			return nil, err
-		}
-		priv, err := ecdsa.ParseRawPrivateKey(curve, d)
-		if err != nil {
-			return nil, err
-		}
-		if !priv.PublicKey.Equal(pub) {
-			return nil, errors.New("invalid key")
-		}
-		return privateKeyData(priv), nil
+		return jwkECKey(m, wantPrivate)
 	case "OKP":
 		x, err := dec("x")
 		if err != nil {
@@ -486,6 +514,36 @@ func jwkImport(m map[string]string, wantPrivate bool) (*keyData, error) {
 	return nil, errors.New("unsupported key type")
 }
 
+// errInvalidJWK is a JWK's import failure node throws with its own message.
+type errInvalidJWK string
+
+func (e errInvalidJWK) Error() string { return string(e) }
+
+// jwkECKey is ImportJWKEcKey: the public key the coordinates give, which must be a point of the
+// curve's order (EC_KEY_set_public_key_affine_coordinates), and a private number, taken as it is.
+func jwkECKey(m map[string]string, wantPrivate bool) (*keyData, error) {
+	sn, ok := curveFromName(m["crv"])
+	c := ec.ByName(sn)
+	if !ok || c == nil {
+		return nil, errInvalidJWK("Invalid EC curve name")
+	}
+	invalid := errInvalidJWK("Invalid JWK EC key")
+	x, y := new(big.Int).SetBytes(base64Loose(m["x"])), new(big.Int).SetBytes(base64Loose(m["y"]))
+	pt := ec.Point{X: x, Y: y}
+	if x.Cmp(c.P) >= 0 || y.Cmp(c.P) >= 0 {
+		return nil, invalid
+	}
+	pub := &ossl.ECPublicKey{Group: ossl.NamedGroup(c, false), Point: pt, Form: ec.Uncompressed}
+	if pub.CheckKey() != nil {
+		return nil, invalid
+	}
+	d, hasD := m["d"]
+	if !wantPrivate || !hasD {
+		return (&keyData{pub: pub}).bornLegacy(), nil
+	}
+	return privateKeyData(&ossl.ECPrivateKey{ECPublicKey: *pub, D: new(big.Int).SetBytes(base64Loose(d)), Version: 1}).bornLegacy(), nil
+}
+
 func trimPad(s string) string {
 	for len(s) > 0 && s[len(s)-1] == '=' {
 		s = s[:len(s)-1]
@@ -493,17 +551,16 @@ func trimPad(s string) string {
 	return s
 }
 
-func lower(s string) string { return string(bytes.ToLower([]byte(s))) }
-
 func (k *keyData) equals(o *keyData) bool {
-	if k.secret != nil || o.secret != nil {
-		return k.secret != nil && o.secret != nil && len(k.secret) == len(o.secret) &&
-			subtle.ConstantTimeCompare(k.secret, o.secret) == 1
-	}
 	if k.kind() != o.kind() {
 		return false
 	}
-	type equaler interface{ Equal(crypto.PublicKey) bool }
+	if k.kind() == "secret" {
+		return len(k.secret) == len(o.secret) && subtle.ConstantTimeCompare(k.secret, o.secret) == 1
+	}
+	if eq, ok := typedKeysEqual(k.pub, o.pub); ok {
+		return eq
+	}
 	if k.priv != nil {
 		e, ok := k.priv.(interface{ Equal(crypto.PrivateKey) bool })
 		return ok && e.Equal(o.priv)
@@ -514,37 +571,47 @@ func (k *keyData) equals(o *keyData) bool {
 	if k.x448 != nil {
 		return o.x448 != nil && subtle.ConstantTimeCompare(k.x448.secret[:], o.x448.secret[:]) == 1
 	}
-	if p, ok := k.pub.(x448Public); ok {
-		q, ok := o.pub.(x448Public)
+	return publicKeysEqual(k.pub, o.pub)
+}
+
+// publicKeysEqual is EVP_PKEY_eq of two public keys.
+func publicKeysEqual(a, b crypto.PublicKey) bool {
+	if eq, ok := typedKeysEqual(a, b); ok {
+		return eq
+	}
+	if p, ok := a.(x448Public); ok {
+		q, ok := b.(x448Public)
 		return ok && p == q
 	}
-	e, ok := k.pub.(equaler)
-	return ok && e.Equal(o.pub)
+	e, ok := a.(interface{ Equal(crypto.PublicKey) bool })
+	return ok && e.Equal(b)
 }
 
 // ── key generation ───────────────────────────────────────────────────────────────────────────────
 
-func generateKeyPair(rnd io.Reader, typ string, modulusLength, publicExponent int, namedCurve string) (*keyData, error) {
+// ecKeygen is EcKeyGenTraits' key: on the curve GetCurveFromName finds for name, its parameters
+// encoded in full for explicit; or for the name of an EdDSA or ECDH key type, a key of it.
+func ecKeygen(rnd io.Reader, name string, explicit bool) (*keyData, error) {
+	sn, _ := curveFromName(name)
+	switch sn {
+	case "ED25519", "ED448", "X25519", "X448":
+		return generateKeyPair(rnd, strings.ToLower(sn))
+	}
+	c := ec.ByName(sn)
+	if c == nil {
+		return nil, keygenFailure(&ossl.Error{Lib: ossl.LibEC, Reason: "invalid curve"})
+	}
+	g := ossl.NamedGroup(c, explicit)
+	p, err := ossl.GenerateECKey(rnd, g, g.SM2())
+	if err != nil {
+		return nil, err
+	}
+	return privateKeyData(p), nil
+}
+
+// generateKeyPair is an EdDSA or ECDH key of typ (keygen.go has the other types).
+func generateKeyPair(rnd io.Reader, typ string) (*keyData, error) {
 	switch typ {
-	case "rsa":
-		if publicExponent != 65537 {
-			return nil, errors.New("error:1C8000AE:Provider routines::invalid exponent") // Go's rsa uses 65537
-		}
-		p, err := rsa.GenerateKey(rnd, modulusLength)
-		if err != nil {
-			return nil, err
-		}
-		return privateKeyData(p), nil
-	case "ec":
-		curve := curvesByName[lower(namedCurve)]
-		if curve == nil {
-			return nil, errors.New("Invalid EC curve name")
-		}
-		p, err := ecdsa.GenerateKey(curve, rnd)
-		if err != nil {
-			return nil, err
-		}
-		return privateKeyData(p), nil
 	case "ed25519":
 		_, p, err := ed25519.GenerateKey(rnd)
 		if err != nil {
@@ -570,105 +637,340 @@ const (
 	rsaPKCS1Padding    = 1
 	rsaNoPadding       = 3
 	rsaPKCS1OAEP       = 4
+	rsaX931Padding     = 5
 	rsaPKCS1PSSPadding = 6
 
 	pssSaltLenDigest  = -1
 	pssSaltLenMaxSign = -2
 	pssSaltLenAuto    = -2
+	pssSaltLenMax     = -3
 )
 
 type signOpts struct {
-	d          *digest // nil: the key's default (Ed25519 takes none)
-	padding    int     // 0: the key type's default
+	d          *digest // nil: the key's default (EdDSA takes none)
+	padding    int
+	hasPadding bool // padding given, not the key's default
 	saltLength int
 	hasSalt    bool
 	p1363      bool // ECDSA's r || s rather than DER
+	stream     bool // a Sign's or a Verify's: OpenSSL is given the padding before the digest
 }
 
-func (o signOpts) hash(data []byte) ([]byte, crypto.Hash) {
-	d := o.d
-	if d == nil {
-		d = digests["sha256"]
+// eddsa is whether k is an Ed25519 or an Ed448 key, which signs data whole.
+func (k *keyData) eddsa() bool {
+	switch k.pub.(type) {
+	case ed25519.PublicKey, ed448.PublicKey:
+		return true
 	}
-	h := d.new()
-	h.Write(data)
-	return h.Sum(nil), d.std
+	return false
 }
 
-func (o signOpts) pss(sign bool) *rsa.PSSOptions {
-	salt := rsa.PSSSaltLengthAuto
-	if o.hasSalt {
-		switch o.saltLength {
-		case pssSaltLenDigest:
-			salt = rsa.PSSSaltLengthEqualsHash
-		case pssSaltLenMaxSign: // = pssSaltLenAuto: the longest when signing, detected when verifying
-			salt = rsa.PSSSaltLengthAuto
-		default:
-			salt = o.saltLength
+func (o signOpts) digest() *digest {
+	if o.d == nil {
+		return digests["sha256"]
+	}
+	return o.d
+}
+
+// digestOf is data's digest as the signature takes it: an XOF's of its default length.
+func (o signOpts) digestOf(data []byte) []byte {
+	s := newHashState(o.digest(), -1)
+	s.write(data)
+	return s.sum()
+}
+
+// rsaSetup is what OpenSSL checks as an RSA signature is set up. crypto.sign and crypto.verify give
+// it the digest, then the padding and its salt length; a Sign or a Verify gives it the padding
+// first, when X9.31 has no digest to take.
+func (o signOpts) rsaSetup() (*digest, error) {
+	d := o.digest()
+	if !o.stream && d.rsa == nil {
+		return nil, errDigestNotAllowed
+	}
+	switch o.padding {
+	case rsaPKCS1Padding, rsaNoPadding, rsaX931Padding, rsaPKCS1PSSPadding:
+	default:
+		return nil, errPaddingNotRSA
+	}
+	if !o.stream {
+		if err := o.paddingTakes(d); err != nil {
+			return nil, err
 		}
-	} else if !sign {
-		salt = rsa.PSSSaltLengthAuto
+	} else if o.padding == rsaX931Padding {
+		return nil, errInvalidX931Digest
 	}
-	return &rsa.PSSOptions{SaltLength: salt}
+	if o.padding == rsaPKCS1PSSPadding && o.hasSalt && o.saltLength < pssSaltLenMax {
+		return nil, errInvalidSaltLength
+	}
+	if !o.stream {
+		return d, nil
+	}
+	if d.rsa == nil {
+		return nil, errDigestNotAllowed
+	}
+	return d, o.paddingTakes(d)
+}
+
+// paddingTakes is rsa_check_padding: no padding takes no digest, X9.31 only those it has an id for.
+func (o signOpts) paddingTakes(d *digest) error {
+	switch o.padding {
+	case rsaNoPadding:
+		return errInvalidPadding
+	case rsaX931Padding:
+		if _, ok := x931HashID[d.name]; !ok {
+			return errInvalidX931Digest
+		}
+	}
+	return nil
+}
+
+// salt is the PSS salt length OpenSSL is given: by default, the longest when signing and any when
+// verifying.
+func (o signOpts) salt() int {
+	if o.hasSalt {
+		return o.saltLength
+	}
+	return pssSaltLenAuto
 }
 
 var (
-	errNotSigningKey = errors.New("error:03000096:digital envelope routines::operation not supported for this keytype")
-	errInvalidDigest = errors.New("error:1C80007A:Provider routines::invalid digest")
+	errNotSigningKey     = errors.New("error:03000096:digital envelope routines::operation not supported for this keytype")
+	errInvalidDigest     = errors.New("error:1C80007A:Provider routines::invalid digest")
+	errDigestNotAllowed  = errors.New("error:1C8000AE:Provider routines::digest not allowed")
+	errInvalidPadding    = errors.New("error:1C8000A8:Provider routines::invalid padding mode")
+	errInvalidX931Digest = errors.New("error:1C8000AA:Provider routines::invalid x931 digest")
+	errKeySizeTooSmall   = errors.New("error:1C8000AB:Provider routines::key size too small")
+	errInvalidSaltLength = errors.New("error:1C800070:Provider routines::invalid salt length")
+	errDigestTooBig      = errors.New("error:02000070:rsa routines::digest too big for rsa key")
 )
 
+// sign is crypto.sign: EdDSA signs the data, the other keys its digest.
 func sign(rnd io.Reader, k *keyData, data []byte, o signOpts) ([]byte, error) {
 	switch p := k.priv.(type) {
-	case *rsa.PrivateKey:
-		sum, h := o.hash(data)
-		if o.padding == rsaPKCS1PSSPadding {
-			return rsa.SignPSS(rnd, p, h, sum, o.pss(true))
+	case ed25519.PrivateKey:
+		if o.d != nil {
+			return nil, errInvalidDigest
 		}
-		return rsa.SignPKCS1v15(rnd, p, h, sum)
-	case *ecdsa.PrivateKey:
-		sum, _ := o.hash(data)
-		sig, err := ecdsa.SignASN1(rnd, p, sum)
+		return ed25519.Sign(p, data), nil
+	case ed448.PrivateKey:
+		if o.d != nil {
+			return nil, errInvalidDigest
+		}
+		return ed448.Sign(p, data, ""), nil
+	case *ossl.ECPrivateKey:
+		if p.SM2 {
+			o, err := o.sm2()
+			if err != nil {
+				return nil, err
+			}
+			e, err := sm2Digest(&p.ECPublicKey, o.d, data)
+			if err != nil {
+				return nil, osslErrors(err)
+			}
+			return signDigest(rnd, k, e, o)
+		}
+	}
+	o, err := o.keyDigest(k)
+	if err != nil {
+		return nil, err
+	}
+	return signDigest(rnd, k, o.digestOf(data), o)
+}
+
+// sm2 is o for an SM2 key's signature, which takes SM3 only, by default (sm2sig_set_mdname).
+func (o signOpts) sm2() (signOpts, error) {
+	switch {
+	case o.d == nil:
+		o.d = digests["sm3"]
+	case o.d.name != "sm3":
+		return o, errInvalidDigest
+	}
+	return o, nil
+}
+
+// sm2Digest is what crypto.sign and crypto.verify sign by an SM2 key (EVP_DigestSign): the digest
+// of the key's Z and the data.
+func sm2Digest(k *ossl.ECPublicKey, d *digest, data []byte) ([]byte, error) {
+	z, err := k.SM2Z(d.new())
+	if err != nil {
+		return nil, err
+	}
+	h := d.new()
+	h.Write(z)
+	h.Write(data)
+	return h.Sum(nil), nil
+}
+
+// signDigest signs sum, a digest made with o's digest.
+func signDigest(rnd io.Reader, k *keyData, sum []byte, o signOpts) ([]byte, error) {
+	switch p := k.priv.(type) {
+	case *rsa.PrivateKey:
+		d, err := o.rsaSetup()
+		if err != nil {
+			return nil, err
+		}
+		switch o.padding {
+		case rsaPKCS1PSSPadding:
+			if d.name == "mdc2" {
+				return nil, errInvalidPadding // OpenSSL signs MDC-2 with PKCS#1 v1.5 only
+			}
+			return pssSign(rnd, p, d.new, d.new, sum, o.salt())
+		case rsaX931Padding:
+			em, err := x931Encode(d, sum, p.Size())
+			if err != nil {
+				return nil, err
+			}
+			return x931Sign(p, em)
+		}
+		em := append(slices.Clip(d.rsa), sum...)
+		if len(em)+11 > p.Size() {
+			return nil, errDigestTooBig
+		}
+		return pkcs1Sign(p, em)
+	case *ossl.ECPrivateKey:
+		sig := p.SignECDSA
+		if p.SM2 {
+			// A Sign's digest, which EVP_PKEY_sign signs without Z.
+			if _, err := o.sm2(); err != nil {
+				return nil, err
+			}
+			sig = p.SignSM2
+		}
+		r, s, err := sig(rnd, sum)
+		if err != nil {
+			return nil, osslErrors(err)
+		}
+		if n := rsBytes(&p.ECPublicKey); o.p1363 && n > 0 {
+			return append(padded(r, n), padded(s, n)...), nil
+		}
+		return asn1.Marshal(ecdsaSig{r, s})
+	case *ossl.DSAPrivateKey:
+		sig, err := dsaSign(rnd, p, sum)
 		if err != nil || !o.p1363 {
 			return sig, err
 		}
-		return derToP1363(sig, (p.Curve.Params().BitSize+7)/8)
-	case ed25519.PrivateKey:
-		if o.d != nil {
-			return nil, errInvalidDigest // Ed25519 hashes itself
+		return derToP1363(sig, (p.Q.BitLen()+7)/8)
+	case *ossl.RSAPSSPrivateKey:
+		s, err := o.pssKeySetup(p.Public(), false)
+		if err != nil {
+			return nil, err
 		}
-		return ed25519.Sign(p, data), nil
+		return pssSign(rnd, p.Key, s.d.new, s.mgf1.new, sum, s.salt)
 	}
 	return nil, errNotSigningKey
 }
 
+// verify is crypto.verify: false for a signature that does not verify, an error for options the key
+// does not take.
 func verify(k *keyData, data, sig []byte, o signOpts) (bool, error) {
 	switch p := k.pub.(type) {
-	case *rsa.PublicKey:
-		sum, h := o.hash(data)
-		if o.padding == rsaPKCS1PSSPadding {
-			return rsa.VerifyPSS(p, h, sum, sig, o.pss(false)) == nil, nil
-		}
-		return rsa.VerifyPKCS1v15(p, h, sum, sig) == nil, nil
-	case *ecdsa.PublicKey:
-		sum, _ := o.hash(data)
-		if o.p1363 {
-			der, err := p1363ToDER(sig, (p.Curve.Params().BitSize+7)/8)
-			if err != nil {
-				return false, nil
-			}
-			sig = der
-		}
-		return ecdsa.VerifyASN1(p, sum, sig), nil
 	case ed25519.PublicKey:
 		if o.d != nil {
 			return false, errInvalidDigest
 		}
 		return ed25519.Verify(p, data, sig), nil
+	case ed448.PublicKey:
+		if o.d != nil {
+			return false, errInvalidDigest
+		}
+		return ed448.Verify(p, data, sig, ""), nil
+	case *ossl.ECPublicKey:
+		if p.SM2 {
+			o, err := o.sm2()
+			if err != nil {
+				return false, err
+			}
+			e, err := sm2Digest(p, o.d, data)
+			if err != nil {
+				return false, nil
+			}
+			return verifyDigest(k, e, sig, o)
+		}
+	}
+	o, err := o.keyDigest(k)
+	if err != nil {
+		return false, err
+	}
+	return verifyDigest(k, o.digestOf(data), sig, o)
+}
+
+// verifyDigest verifies sig over sum, a digest made with o's digest.
+func verifyDigest(k *keyData, sum, sig []byte, o signOpts) (bool, error) {
+	switch p := k.pub.(type) {
+	case *rsa.PublicKey:
+		d, err := o.rsaSetup()
+		if err != nil {
+			return false, err
+		}
+		switch o.padding {
+		case rsaPKCS1PSSPadding:
+			return pssVerify(p, d.new, d.new, sum, sig, o.salt()) == nil, nil
+		case rsaX931Padding:
+			want, err := x931Encode(d, sum, p.Size())
+			if err != nil {
+				return false, nil
+			}
+			return x931Verify(p, want, sig), nil
+		}
+		return pkcs1Verify(p, d, sum, sig) == nil, nil
+	case *ossl.ECPublicKey:
+		if n := rsBytes(p); o.p1363 && n > 0 {
+			der, err := p1363ToDER(sig, n)
+			if err != nil {
+				return false, nil
+			}
+			sig = der
+		}
+		if p.SM2 {
+			if _, err := o.sm2(); err != nil {
+				return false, err
+			}
+		}
+		// ECDSA_verify and ossl_sm2_internal_verify: a signature that is the DER of its numbers.
+		var s ecdsaSig
+		if rest, err := asn1.Unmarshal(sig, &s); err != nil || len(rest) != 0 {
+			return false, nil
+		}
+		if der, err := asn1.Marshal(s); err != nil || !bytes.Equal(der, sig) {
+			return false, nil
+		}
+		if p.SM2 {
+			return p.VerifySM2(sum, s.R, s.S), nil
+		}
+		return p.VerifyECDSA(sum, s.R, s.S), nil
+	case *ossl.DSAPublicKey:
+		if o.p1363 {
+			der, err := p1363ToDER(sig, (p.Q.BitLen()+7)/8)
+			if err != nil {
+				return false, nil
+			}
+			sig = der
+		}
+		return dsaVerify(p, sum, sig), nil
+	case *ossl.RSAPSSPublicKey:
+		s, err := o.pssKeySetup(p, true)
+		if err != nil {
+			return false, err
+		}
+		return pssVerify(p.Key, s.d.new, s.mgf1.new, sum, sig, s.salt) == nil, nil
 	}
 	return false, errNotSigningKey
 }
 
 type ecdsaSig struct{ R, S *big.Int }
+
+// osslErrors is the errors an *ossl.Error raised, first to last.
+func osslErrors(err error) error {
+	e, ok := err.(*ossl.Error)
+	if !ok || e.Reason == "" {
+		return err
+	}
+	var out osslRaised
+	for _, r := range e.Errors() {
+		out = append(out, r.String())
+	}
+	return out
+}
 
 func derToP1363(der []byte, size int) ([]byte, error) {
 	var s ecdsaSig
@@ -689,7 +991,6 @@ func p1363ToDER(sig []byte, size int) ([]byte, error) {
 
 var (
 	errDecrypt       = errors.New("error:02000079:rsa routines::oaep decoding error")
-	errPKCS1Decrypt  = errors.New("error:0200009F:rsa routines::pkcs decoding error")
 	errDataTooLarge  = errors.New("error:0200006E:rsa routines::data too large for key size")
 	errNotRSAKey     = errNotSigningKey
 	errPaddingNotRSA = errors.New("error:1C8000A5:Provider routines::illegal or unsupported padding mode")
@@ -697,7 +998,7 @@ var (
 
 func oaepHash(d *digest) *digest {
 	if d == nil {
-		return &digest{name: "sha1", new: sha1.New, std: crypto.SHA1}
+		return digests["sha1"]
 	}
 	return d
 }
@@ -708,44 +1009,37 @@ func rsaPublicEncrypt(rnd io.Reader, k *keyData, data []byte, padding int, h *di
 	if !ok {
 		return nil, errNotRSAKey
 	}
-	var out []byte
-	var err error
 	switch padding {
 	case rsaPKCS1OAEP:
-		out, err = rsa.EncryptOAEP(oaepHash(h).new(), rnd, pub, data, label)
+		return oaepEncrypt(rnd, pub, oaepHash(h).new, data, label)
 	case rsaPKCS1Padding:
-		out, err = rsa.EncryptPKCS1v15(rnd, pub, data)
+		em, err := pkcs1Pad(rnd, pub.Size(), 2, data)
+		if err != nil {
+			return nil, err
+		}
+		return rawRSA(pub, em, nil)
 	case rsaNoPadding:
-		return rawRSA(pub, data, nil)
-	default:
-		return nil, errPaddingNotRSA
+		return noPadding(pub, data, nil)
 	}
-	if errors.Is(err, rsa.ErrMessageTooLong) {
-		err = errDataTooLarge
-	}
-	return out, err
+	return nil, errPaddingNotRSA
 }
 
-func rsaPrivateDecrypt(rnd io.Reader, k *keyData, data []byte, padding int, h *digest, label []byte) ([]byte, error) {
+// rsaPrivateDecrypt takes no PKCS#1 v1.5 padding: node refuses it (CVE-2023-46809) before it gets
+// here, OpenSSL 3.0 having no implicit rejection.
+func rsaPrivateDecrypt(k *keyData, data []byte, padding int, h *digest, label []byte) ([]byte, error) {
 	priv, ok := k.priv.(*rsa.PrivateKey)
 	if !ok {
 		return nil, errNotRSAKey
 	}
 	switch padding {
 	case rsaPKCS1OAEP:
-		out, err := rsa.DecryptOAEP(oaepHash(h).new(), rnd, priv, data, label)
-		if err != nil {
+		out, ok := oaepDecrypt(priv, oaepHash(h).new, data, label)
+		if !ok {
 			return nil, errDecrypt
 		}
 		return out, nil
-	case rsaPKCS1Padding:
-		out, err := rsa.DecryptPKCS1v15(rnd, priv, data)
-		if err != nil {
-			return nil, errPKCS1Decrypt
-		}
-		return out, nil
 	case rsaNoPadding:
-		return rawRSA(&priv.PublicKey, data, priv)
+		return noPadding(&priv.PublicKey, data, priv)
 	}
 	return nil, errPaddingNotRSA
 }
@@ -758,9 +1052,9 @@ func rsaPrivateEncrypt(k *keyData, data []byte, padding int) ([]byte, error) {
 	}
 	switch padding {
 	case rsaPKCS1Padding:
-		return rsa.SignPKCS1v15(nil, priv, 0, data)
+		return pkcs1Sign(priv, data)
 	case rsaNoPadding:
-		return rawRSA(&priv.PublicKey, data, priv)
+		return noPadding(&priv.PublicKey, data, priv)
 	}
 	return nil, errPaddingNotRSA
 }
@@ -770,43 +1064,28 @@ func rsaPublicDecrypt(k *keyData, data []byte, padding int) ([]byte, error) {
 	if !ok {
 		return nil, errNotRSAKey
 	}
-	m, err := rawRSA(pub, data, nil)
-	if err != nil || padding == rsaNoPadding {
-		return m, err
-	}
-	if padding != rsaPKCS1Padding {
+	// EVP_PKEY_CTX_set_rsa_padding refuses the paddings before the provider's verify_recover runs.
+	switch padding {
+	case rsaPKCS1Padding, rsaNoPadding:
+	case rsaX931Padding:
+		return nil, errInvalidX931Digest
+	default:
 		return nil, errPaddingNotRSA
 	}
-	// EM = 0x00 || 0x01 || PS (0xff...) || 0x00 || M
-	if len(m) < 11 || m[0] != 0 || m[1] != 1 {
-		return nil, errors.New("error:02000086:rsa routines::invalid padding")
+	m, errs := rsaPublicRaw(pub, data)
+	if errs == nil && padding == rsaPKCS1Padding {
+		m, errs = pkcs1Type1(m)
 	}
-	i := 2
-	for i < len(m) && m[i] == 0xff {
-		i++
+	if errs != nil {
+		return nil, raisedError(append(errs, provRSALib))
 	}
-	if i == len(m) || m[i] != 0 || i < 10 {
-		return nil, errors.New("error:02000086:rsa routines::invalid padding")
-	}
-	return m[i+1:], nil
+	return m, nil
 }
 
-// rawRSA is RSA without padding: c^e mod n with a public key, c^d mod n with a private one; the
-// result is the key's size.
-func rawRSA(pub *rsa.PublicKey, data []byte, priv *rsa.PrivateKey) ([]byte, error) {
-	size := pub.Size()
-	if len(data) != size {
+// noPadding is RSA_NO_PADDING's raw RSA, of data the key's size.
+func noPadding(pub *rsa.PublicKey, data []byte, priv *rsa.PrivateKey) ([]byte, error) {
+	if len(data) != pub.Size() {
 		return nil, errDataTooLarge
 	}
-	c := new(big.Int).SetBytes(data)
-	if c.Cmp(pub.N) >= 0 {
-		return nil, errDataTooLarge
-	}
-	var m *big.Int
-	if priv != nil {
-		m = new(big.Int).Exp(c, priv.D, pub.N)
-	} else {
-		m = new(big.Int).Exp(c, big.NewInt(int64(pub.E)), pub.N)
-	}
-	return padded(m, size), nil
+	return rawRSA(pub, data, priv)
 }

@@ -46,11 +46,21 @@ globalThis.__out = lines.map((s) => s.split('\n').slice(1).map((l) => l.trim()).
 // lines it leaves in its global out against node's (testdata/name_node.txt). opts are added to each
 // VM's.
 func checkNodeFixture(t *testing.T, name string, opts ...Option) {
+	checkNodeFixtureStress(t, name, []bool{false, true}, opts...)
+}
+
+// checkNodeFixtureStress is checkNodeFixture with each GC stress setting in stresses.
+func checkNodeFixtureStress(t *testing.T, name string, stresses []bool, opts ...Option) {
+	checkFixture(t, name, name+"_node.txt", stresses, opts...)
+}
+
+// checkFixture is checkNodeFixtureStress against the lines in testdata/want.
+func checkFixture(t *testing.T, name, wantFile string, stresses []bool, opts ...Option) {
 	src, err := os.ReadFile("testdata/" + name + ".js")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := os.ReadFile("testdata/" + name + "_node.txt")
+	want, err := os.ReadFile("testdata/" + wantFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +70,7 @@ func checkNodeFixture(t *testing.T, name string, opts ...Option) {
 		name string
 		opts []Option
 	}{{"bytecode", nil}, {"native", []Option{WithNative()}}} {
-		for _, stress := range []bool{false, true} {
+		for _, stress := range stresses {
 			v := New(mem.New(1<<24, 1<<18), append(tier.opts[:len(tier.opts):len(tier.opts)], opts...)...)
 			if err := v.LoadProgram(p); err != nil {
 				t.Fatal(err)

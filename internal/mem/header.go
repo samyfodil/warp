@@ -123,6 +123,12 @@ const (
 	HdrHostCall = 201
 	// HostCallAsync is HdrHostCall's mark for an async function's call (jitcore's handAsyncCall).
 	HostCallAsync = 2
+	// HdrLegacyPow is 1 (u8) in the arena of a VM whose Math.pow is V8's own pow (fdlibm.LegacyPow,
+	// V8's --no-use-std-math-pow), 0 in one whose is the C library's.
+	HdrLegacyPow = 202
+	// HdrRejectCallback is 1 (u8) while the VM has a promise reject callback: native code then leaves
+	// a resolving function called after its promise was resolved to Go, which reports the call.
+	HdrRejectCallback = 203
 	// The running realm's %Promise.prototype% (u32, the other half of HdrRealmID's word) while the
 	// promise protector holds, so that native code may do Promise.prototype.then; 0 when it does not.
 	HdrPromiseProto = 204
@@ -578,10 +584,13 @@ func (m *Memory) inlineLimit() uintptr {
 	return uintptr(*m.hdrU64(HdrHeapLimit))
 }
 
-// setHeapLimit publishes the inline-alloc ceiling (HdrHeapLimit = len(mem)). Clamped just under
-// 2^32 so the lowered tiers' f64 capacity compare (built from U32ToF) can never observe a wrapped
-// value — a clamped limit only sends borderline allocations to the service, never the reverse.
+// setHeapLimit publishes the inline-alloc ceiling (HdrHeapLimit = len(mem)), below an allocation
+// observer's next step (limBase keeps the ceiling without it). Clamped just under 2^32 so the
+// lowered tiers' f64 capacity compare (built from U32ToF) can never observe a wrapped value — a
+// clamped limit only sends borderline allocations to the service, never the reverse.
 func (m *Memory) setHeapLimit(n uintptr) {
+	m.limBase = n
+	n = m.obsCap(n)
 	const maxInline = 1<<32 - 8
 	if n > maxInline {
 		n = maxInline

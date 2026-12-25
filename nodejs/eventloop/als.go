@@ -106,7 +106,7 @@ func loadFrameStorage(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	enabled := builtin.OptionValue("--experimental-async-context-frame") == true
+	enabled := builtin.OptionBool(r, "--experimental-async-context-frame")
 	mapCtor, err := r.Get("Map")
 	if err != nil {
 		return err

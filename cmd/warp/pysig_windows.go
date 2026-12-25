@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/signal"
 
+	"github.com/samyfodil/warp/hostos"
 	pyruntime "github.com/samyfodil/warp/internal/py/runtime"
 )
 
@@ -17,7 +18,7 @@ func forwardSignals(r *pyruntime.Runtime) func() {
 			select {
 			case <-ch:
 				if r.SignalFatal(2) {
-					dieBySignal(2)
+					hostos.DieBySignal(2)
 				}
 				r.Signal(2)
 			case <-done:
@@ -29,13 +30,4 @@ func forwardSignals(r *pyruntime.Runtime) func() {
 		signal.Stop(ch)
 		close(done)
 	}
-}
-
-// dieBySignal ends the process as Windows ends one on Ctrl+C (STATUS_CONTROL_C_EXIT) for SIGINT, or
-// with 128 plus the signal.
-func dieBySignal(sig int) {
-	if sig == 2 {
-		os.Exit(0xC000013A)
-	}
-	os.Exit(128 + sig)
 }

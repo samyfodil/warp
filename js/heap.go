@@ -3,6 +3,7 @@ package js
 import (
 	"bufio"
 	"io"
+	"slices"
 	"strconv"
 	"time"
 
@@ -103,7 +104,53 @@ func (r *Runtime) MemoryReducer() (time.Duration, bool) {
 
 // OnGC installs fn to hear each garbage collection begin (start true) and end; nil removes it. fn
 // runs inside the collection: it must not call into the Runtime.
-func (r *Runtime) OnGC(fn func(start bool)) { r.vm.SetGCObserver(fn) }
+func (r *Runtime) OnGC(fn func(start bool)) {
+	r.onGC = fn
+	r.observeGC()
+}
+
+// GCType is a collection's kind, by V8's GCType value.
+type GCType int
+
+const (
+	GCMinorMarkSweep     GCType = GCType(jsruntime.GCMinorMarkSweep)     // a young-generation collection
+	GCMarkSweepCompact   GCType = GCType(jsruntime.GCMarkSweepCompact)   // a full collection, an incremental mark's final pause too
+	GCIncrementalMarking GCType = GCType(jsruntime.GCIncrementalMarking) // the start of an incremental mark
+)
+
+type gcCallback struct{ fn func(start bool, typ GCType) }
+
+// AddGCCallback installs fn to hear each garbage collection begin (start true) and end, with its
+// type, as V8's AddGCPrologueCallback and AddGCEpilogueCallback do; remove takes it out, and may be
+// called from a callback. fn runs inside the collection: it must not call into the Runtime.
+func (r *Runtime) AddGCCallback(fn func(start bool, typ GCType)) (remove func()) {
+	c := &gcCallback{fn}
+	r.gcCallbacks = append(r.gcCallbacks, c)
+	r.observeGC()
+	return func() {
+		if i := slices.Index(r.gcCallbacks, c); i >= 0 {
+			// A new slice: a dispatch under way ranges over the old one.
+			r.gcCallbacks = slices.Concat(r.gcCallbacks[:i], r.gcCallbacks[i+1:])
+			r.observeGC()
+		}
+	}
+}
+
+// observeGC installs the collector's observer while anyone listens.
+func (r *Runtime) observeGC() {
+	if r.onGC == nil && len(r.gcCallbacks) == 0 {
+		r.vm.SetGCObserver(nil)
+		return
+	}
+	r.vm.SetGCObserver(func(start bool, typ jsruntime.GCType) {
+		if r.onGC != nil {
+			r.onGC(start)
+		}
+		for _, c := range r.gcCallbacks {
+			c.fn(start, GCType(typ))
+		}
+	})
+}
 
 // QueryObjects returns every object reachable now whose prototype chain holds proto (V8's
 // HeapProfiler::QueryObjects), after the Values Go dropped are released, as V8 collects first.

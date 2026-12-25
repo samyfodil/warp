@@ -870,6 +870,15 @@ func (u *URL) stripTrailingSpacesFromOpaquePath() {
 	u.Path[0] = strings.TrimRight(u.Path[0], " ")
 }
 
+// FromFilePath is node's url::FromFilePath: the file: URL of path, its '%'s escaped and the rest
+// parsed as a file URL's path is (ada's href_from_file: tabs and newlines dropped, backslashes
+// separators, dot segments resolved, percent-encoded as the path state encodes).
+func FromFilePath(path string) string {
+	u, _ := Parse("file:///", nil)
+	u.SetPathname(strings.ReplaceAll(path, "%", "%25"))
+	return u.Href()
+}
+
 // FileURLToPath is node's url::FileURLToPath: the path a file: URL names, its percent-encoding
 // decoded. ok is false (with node's reason) for a URL that is not file:, that has a host where the
 // platform takes none, or whose path holds an encoded '/' (or on Windows '\\').

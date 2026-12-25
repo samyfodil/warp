@@ -95,6 +95,7 @@ func (n *ObjPatProp) WalkChildren(v Visitor) {
 	if n.Default != nil {
 		v.VisitNode(n.Default)
 	}
+	n.KeyOctal.WalkChildren(v)
 }
 
 func (n *ObjectPat) WalkChildren(v Visitor) {
@@ -422,6 +423,7 @@ func (n *Property) WalkChildren(v Visitor) {
 		v.VisitNode(n.Value)
 	}
 	v.VisitString(n.Kind)
+	n.KeyOctal.WalkChildren(v)
 }
 
 func (n *ObjectLit) WalkChildren(v Visitor) {
@@ -654,10 +656,12 @@ func (n *CondExpr) WalkChildren(v Visitor) {
 }
 
 func (n *NumberLit) WalkChildren(v Visitor) {
+	n.Octal.WalkChildren(v)
 }
 
 func (n *StringLit) WalkChildren(v Visitor) {
 	v.VisitString(n.Raw)
+	n.Octal.WalkChildren(v)
 }
 
 func (n *BoolLit) WalkChildren(v Visitor) {
@@ -749,4 +753,7 @@ func (n *BinaryExpr) WalkChildren(v Visitor) {
 	if n.Right != nil {
 		v.VisitNode(n.Right)
 	}
+}
+
+func (n *Octal) WalkChildren(v Visitor) {
 }

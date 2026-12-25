@@ -1,0 +1,438 @@
+assert function length: number -c-; name: string -c-; prototype: ok --w; fail: fn "fail"/5 ecw proto; AssertionError: fn "AssertionError"/1 ecw proto; ok: fn "ok"/0 ecw proto; equal: fn "equal"/3 ecw proto; notEqual: fn "notEqual"/3 ecw proto; deepEqual: fn "deepEqual"/3 ecw proto; notDeepEqual: fn "notDeepEqual"/3 ecw proto; deepStrictEqual: fn "deepStrictEqual"/3 ecw proto; notDeepStrictEqual: fn "notDeepStrictEqual"/3 ecw proto; strictEqual: fn "strictEqual"/3 ecw proto; notStrictEqual: fn "notStrictEqual"/3 ecw proto; partialDeepStrictEqual: fn "partialDeepStrictEqual"/3 ecw proto; throws: fn "throws"/1 ecw proto; rejects: fn "rejects"/1 ecw; doesNotThrow: fn "doesNotThrow"/1 ecw proto; doesNotReject: fn "doesNotReject"/1 ecw; ifError: fn "ifError"/1 ecw proto; match: fn "match"/3 ecw proto; doesNotMatch: fn "doesNotMatch"/3 ecw proto; CallTracker: fn "deprecated"/0 ecw proto; strict: fn "strict"/0 ecw proto
+strict function length: number -c-; name: string -c-; prototype: strict --w; fail: fn "fail"/5 ecw proto; AssertionError: fn "AssertionError"/1 ecw proto; ok: fn "ok"/0 ecw proto; equal: fn "strictEqual"/3 ecw proto; notEqual: fn "notStrictEqual"/3 ecw proto; deepEqual: fn "deepStrictEqual"/3 ecw proto; notDeepEqual: fn "notDeepStrictEqual"/3 ecw proto; deepStrictEqual: fn "deepStrictEqual"/3 ecw proto; notDeepStrictEqual: fn "notDeepStrictEqual"/3 ecw proto; strictEqual: fn "strictEqual"/3 ecw proto; notStrictEqual: fn "notStrictEqual"/3 ecw proto; partialDeepStrictEqual: fn "partialDeepStrictEqual"/3 ecw proto; throws: fn "throws"/1 ecw proto; rejects: fn "rejects"/1 ecw; doesNotThrow: fn "doesNotThrow"/1 ecw proto; doesNotReject: fn "doesNotReject"/1 ecw; ifError: fn "ifError"/1 ecw proto; match: fn "match"/3 ecw proto; doesNotMatch: fn "doesNotMatch"/3 ecw proto; CallTracker: fn "deprecated"/0 ecw proto; strict: fn "strict"/0 ecw proto
+strict is true true true true true true true
+AssertionError function length: number -c-; name: string -c-; prototype: AssertionError ---
+AssertionError.prototype object constructor: fn "AssertionError"/1 -cw proto; toString: fn "toString"/0 -cw; [nodejs.util.inspect.custom]: fn "[nodejs.util.inspect.custom]"/2 -cw
+AssertionError proto true true
+ok true passed 
+ok none AssertionError ERR_ASSERTION true == undefined true
+ok none message "No value argument passed to `assert.ok()`"
+ok none frames here 78:27
+assert none AssertionError ERR_ASSERTION true == undefined true
+assert none message "No value argument passed to `assert.ok()`"
+assert none frames here 79:24
+ok false AssertionError ERR_ASSERTION true == false true
+ok false message "The expression evaluated to a falsy value:\n\n  assert.ok(false)\n"
+ok false frames here 80:28
+ok zero msg AssertionError ERR_ASSERTION false == 0 true
+ok zero msg message "zero is falsy"
+ok zero msg frames here 81:31
+ok msg error other TypeError undefined "own" here 82:41
+assert expr AssertionError ERR_ASSERTION true == false true
+assert expr message "The expression evaluated to a falsy value:\n\n  assert(typeof 1 === 'string')\n"
+assert expr frames here 83:24
+ok multiline AssertionError ERR_ASSERTION true == false true
+ok multiline message "The expression evaluated to a falsy value:\n\n  assert.ok(\n  [1, 2].includes(3) &&\n  true,\n  )\n"
+ok multiline frames here 84:32
+ok nested call AssertionError ERR_ASSERTION true == 0 true
+ok nested call message "The expression evaluated to a falsy value:\n\n  assert(x)\n"
+ok nested call frames here 88:46
+ok template AssertionError ERR_ASSERTION true == '' true
+ok template message "The expression evaluated to a falsy value:\n\n  assert.ok(`${''}`)\n"
+ok template frames here 89:31
+strict ok AssertionError ERR_ASSERTION true == '' true
+strict ok message "The expression evaluated to a falsy value:\n\n  strict('')\n"
+strict ok frames here 90:22
+ok control chars AssertionError ERR_ASSERTION true == false true
+ok control chars message "The expression evaluated to a falsy value:\n\n  assert.ok('\\u0001'.length === 2)\n"
+ok control chars frames here 91:36
+ok via call AssertionError ERR_ASSERTION true == false true
+ok via call message "The expression evaluated to a falsy value:\n\n  assert.ok.call(null, false)\n"
+ok via call frames here 92:34
+ok via apply AssertionError ERR_ASSERTION true == NaN true
+ok via apply message "The expression evaluated to a falsy value:\n\n  Reflect.apply(assert.ok, null, [NaN])\n"
+ok via apply frames here 93:33
+ok eval AssertionError ERR_ASSERTION true == false true
+ok eval message "false == true"
+ok eval frames here 94:20
+ok new Function AssertionError ERR_ASSERTION true == false true
+ok new Function message "false == true"
+ok new Function frames here 95:28
+equal passed 
+equal fail AssertionError ERR_ASSERTION true == 1 2
+equal fail message "1 == 2"
+equal fail frames here 99:30
+equal NaN passed 
+equal msg AssertionError ERR_ASSERTION false == 1 2
+equal msg message "one is not two"
+equal msg frames here 101:29
+equal err msg other RangeError undefined "mine" here 102:45
+equal args other TypeError ERR_MISSING_ARGS "The \"actual\" and \"expected\" arguments must be specified" assert.equal (node:assert:171:11) | here 103:30
+notEqual fail AssertionError ERR_ASSERTION true != 1 '1'
+notEqual fail message "1 != '1'"
+notEqual fail frames here 104:33
+notEqual passed 
+strictEqual fail AssertionError ERR_ASSERTION true strictEqual 1 '1'
+strictEqual fail message "Expected values to be strictly equal:\n\n1 !== '1'\n"
+strictEqual fail frames here 106:36
+strictEqual -0 AssertionError ERR_ASSERTION true strictEqual 0 -0
+strictEqual -0 message "Expected values to be strictly equal:\n+ actual - expected\n\n+ 0\n- -0\n"
+strictEqual -0 frames here 107:34
+strictEqual NaN passed 
+strictEqual strings AssertionError ERR_ASSERTION true strictEqual 'a\nb\nc\nd' 'a\nB\nc\nd'
+strictEqual strings message "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'a\\nb\\nc\\nd'\n- 'a\\nB\\nc\\nd'\n      ^\n"
+strictEqual strings frames here 109:39
+strictEqual long AssertionError ERR_ASSERTION true strictEqual 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxy'
+strictEqual long message "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'\n- 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxy'\n"
+strictEqual long frames here 110:36
+strictEqual objects AssertionError ERR_ASSERTION true strictEqual { a: 1 } { a: 1 }
+strictEqual objects message "Values have same structure but are not reference-equal:\n\n{\n  a: 1\n}\n"
+strictEqual objects frames here 111:39
+strictEqual same inspect AssertionError ERR_ASSERTION true strictEqual [ 1 ] [ 1 ]
+strictEqual same inspect message "Values have same structure but are not reference-equal:\n\n[\n  1\n]\n"
+strictEqual same inspect frames here 112:44
+strictEqual fns AssertionError ERR_ASSERTION true strictEqual [Function: f] [Function: f]
+strictEqual fns message "Expected \"actual\" to be reference-equal to \"expected\":\n+ actual - expected\n\n+ [Function: f]\n- [Function: f]\n"
+strictEqual fns frames here 113:35
+strictEqual symbol AssertionError ERR_ASSERTION true strictEqual Symbol(s) Symbol(s)
+strictEqual symbol message "Expected values to be strictly equal:\n+ actual - expected\n\n+ Symbol(s)\n- Symbol(s)\n"
+strictEqual symbol frames here 114:38
+strictEqual types AssertionError ERR_ASSERTION true strictEqual 1n 1
+strictEqual types message "Expected values to be strictly equal:\n\n1n !== 1\n"
+strictEqual types frames here 115:37
+notStrictEqual fail AssertionError ERR_ASSERTION true notStrictEqual 'same' 'same'
+notStrictEqual fail message "Expected \"actual\" to be strictly unequal to:\n\n'same'"
+notStrictEqual fail frames here 116:39
+notStrictEqual objects AssertionError ERR_ASSERTION true notStrictEqual { a: [ 1, 2 ] } { a: [ 1, 2 ] }
+notStrictEqual objects message "Expected \"actual\" not to be reference-equal to \"expected\":\n\n{\n  a: [\n    1,\n    2\n  ]\n}\n"
+notStrictEqual objects frames here 117:69
+notStrictEqual multiline AssertionError ERR_ASSERTION true notStrictEqual 'a\nb' 'a\nb'
+notStrictEqual multiline message "Expected \"actual\" to be strictly unequal to:\n\n'a\\nb'"
+notStrictEqual multiline frames here 118:64
+strict.equal AssertionError ERR_ASSERTION true strictEqual 2 '2'
+strict.equal message "Expected values to be strictly equal:\n\n2 !== '2'\n"
+strict.equal frames here 119:32
+deepEqual loose passed 
+deepEqual fail AssertionError ERR_ASSERTION true deepEqual { a: 1, b: [ 1, 2 ] } { a: 1, b: [ 1, 3 ] }
+deepEqual fail message "Expected values to be loosely deep-equal:\n\n{\n  a: 1,\n  b: [\n    1,\n    2\n  ]\n}\n\nshould loosely deep-equal\n\n{\n  a: 1,\n  b: [\n    1,\n    3\n  ]\n}"
+deepEqual fail frames here 123:34
+deepEqual proto passed 
+deepStrictEqual proto AssertionError ERR_ASSERTION true deepStrictEqual [Object: null prototype] {} {}
+deepStrictEqual proto message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [Object: null prototype] {}\n- {}\n"
+deepStrictEqual proto frames here 125:41
+deepStrictEqual objects AssertionError ERR_ASSERTION true deepStrictEqual { a: 1, b: { c: [Array] } } { a: 1, b: { c: [Array] } }
+deepStrictEqual objects message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n    a: 1,\n    b: {\n      c: [\n        1,\n        2,\n+       3\n-       4\n      ]\n    }\n  }\n"
+deepStrictEqual objects frames here 126:43
+deepStrictEqual arrays AssertionError ERR_ASSERTION true deepStrictEqual [
+  1, 2, 3, 4,  5,
+  6, 7, 8, 9, 10
+] [
+  1, 2, 3, 4,  5,
+  6, 7, 8, 9, 11
+]
+deepStrictEqual arrays message "Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  [\n    1,\n    2,\n    3,\n    4,\n...\n    9,\n+   10\n-   11\n  ]\n"
+deepStrictEqual arrays frames here 127:42
+deepStrictEqual long arrays AssertionError ERR_ASSERTION true deepStrictEqual [
+   0,  1,  2,  3,  4,  5,  6,  7,  8,  9,
+  10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+  20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
+  30, 31, 32, 33, 34, 35, 36, 37, 38, 39
+] [
+   0,  1,  2,  3,  4,  5,  6,  7,  8,  9,
+  10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+  -1, 21, 22, 23, 24, 25, 26, 27, 28, 29,
+  30, 31, 32, 33, 34, 35, 36, 37, 38, 39
+]
+deepStrictEqual long arrays message "Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  [\n    0,\n    1,\n    2,\n    3,\n...\n    19,\n+   20,\n-   -1,\n    21,\n    22,\n    23,\n    24,\n    25,\n"
+deepStrictEqual long arrays frames here 128:47
+deepStrictEqual map AssertionError ERR_ASSERTION true deepStrictEqual Map(1) { 1 => 'a' } Map(1) { 1 => 'b' }
+deepStrictEqual map message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Map(1) {\n+   1 => 'a'\n-   1 => 'b'\n  }\n"
+deepStrictEqual map frames here 130:39
+deepStrictEqual set AssertionError ERR_ASSERTION true deepStrictEqual Set(2) { 1, 2 } Set(2) { 1, 3 }
+deepStrictEqual set message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Set(2) {\n    1,\n+   2\n-   3\n  }\n"
+deepStrictEqual set frames here 131:39
+deepStrictEqual date AssertionError ERR_ASSERTION true deepStrictEqual 1970-01-01T00:00:00.000Z 1970-01-01T00:00:00.001Z
+deepStrictEqual date message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ 1970-01-01T00:00:00.000Z\n- 1970-01-01T00:00:00.001Z\n"
+deepStrictEqual date frames here 132:40
+deepStrictEqual regexp AssertionError ERR_ASSERTION true deepStrictEqual /a/g /a/i
+deepStrictEqual regexp message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ /a/g\n- /a/i\n"
+deepStrictEqual regexp frames here 133:42
+deepStrictEqual error AssertionError ERR_ASSERTION true deepStrictEqual [Error: a] [Error: b]
+deepStrictEqual error message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [Error: a]\n- [Error: b]\n"
+deepStrictEqual error frames here 134:41
+deepStrictEqual boxed AssertionError ERR_ASSERTION true deepStrictEqual [Number: 1] [Number: 2]
+deepStrictEqual boxed message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [Number: 1]\n- [Number: 2]\n"
+deepStrictEqual boxed frames here 135:41
+deepStrictEqual typed AssertionError ERR_ASSERTION true deepStrictEqual Uint8Array(2) [ 1, 2 ] Uint8Array(2) [ 1, 3 ]
+deepStrictEqual typed message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Uint8Array(2) [\n    1,\n+   2\n-   3\n  ]\n"
+deepStrictEqual typed frames here 136:41
+deepStrictEqual -0 AssertionError ERR_ASSERTION true deepStrictEqual [ 0 ] [ -0 ]
+deepStrictEqual -0 message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n+   0\n-   -0\n  ]\n"
+deepStrictEqual -0 frames here 137:38
+deepStrictEqual same passed 
+deepStrictEqual strings AssertionError ERR_ASSERTION true deepStrictEqual 'abc' 'abd'
+deepStrictEqual strings message "Expected values to be strictly deep-equal:\n\n'abc' !== 'abd'\n"
+deepStrictEqual strings frames here 140:43
+deepStrictEqual undefined key AssertionError ERR_ASSERTION true deepStrictEqual { a: undefined } {}
+deepStrictEqual undefined key message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ {\n+   a: undefined\n+ }\n- {}\n"
+deepStrictEqual undefined key frames here 141:49
+deepStrictEqual symbol key AssertionError ERR_ASSERTION true deepStrictEqual { [Symbol(k)]: 1 } { [Symbol(k)]: 2 }
+deepStrictEqual symbol key message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   [Symbol(k)]: 1\n-   [Symbol(k)]: 2\n  }\n"
+deepStrictEqual symbol key frames here 142:46
+deepStrictEqual msg AssertionError ERR_ASSERTION false deepStrictEqual 1 2
+deepStrictEqual msg message "custom\n\n1 !== 2\n"
+deepStrictEqual msg frames here 143:39
+deepStrictEqual identical inspect passed 
+deepStrictEqual nested long AssertionError ERR_ASSERTION true deepStrictEqual {
+  list: [
+    [Object], [Object],
+    [Object], [Object],
+    [Object], [Object],
+    [Object], [Object],
+    [Object], [Object],
+    [Object], [Object]
+  ],
+  x: 1
+} {
+  list: [
+    [Object], [Object],
+    [Object], [Object],
+    [Object], [Object],
+    [Object], [Object],
+    [Object], [Object],
+    [Object], [Object]
+  ],
+  x: 2
+}
+deepStrictEqual nested long message "Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  {\n    list: [\n      {\n        id: 0,\n        name: 'item 0',\n...\n    ],\n+   x: 1\n-   x: 2\n  }\n"
+deepStrictEqual nested long frames here 147:10
+notDeepEqual fail AssertionError ERR_ASSERTION true notDeepEqual { a: 1 } { a: '1' }
+notDeepEqual fail message "Expected values not to be loosely deep-equal:\n\n{\n  a: 1\n}\n\nshould not loosely deep-equal\n\n{\n  a: '1'\n}"
+notDeepEqual fail frames here 149:37
+notDeepStrictEqual fail AssertionError ERR_ASSERTION true notDeepStrictEqual { a: [ 1 ] } { a: [ 1 ] }
+notDeepStrictEqual fail message "Expected \"actual\" not to be strictly deep-equal to:\n\n{\n  a: [\n    1\n  ]\n}\n"
+notDeepStrictEqual fail frames here 150:43
+notDeepStrictEqual passed 
+strict.deepEqual AssertionError ERR_ASSERTION true deepStrictEqual { a: 1 } { a: '1' }
+strict.deepEqual message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   a: 1\n-   a: '1'\n  }\n"
+strict.deepEqual frames here 152:36
+partialDeepStrictEqual passed 
+partialDeepStrictEqual fail AssertionError ERR_ASSERTION true partialDeepStrictEqual { a: 1 } { a: 2 }
+partialDeepStrictEqual fail message "Expected values to be partially and strictly deep-equal:\n+ actual - expected\n\n  {\n+   a: 1\n-   a: 2\n  }\n"
+partialDeepStrictEqual fail frames here 154:47
+throws none AssertionError ERR_ASSERTION false throws undefined undefined
+throws none message "Missing expected exception."
+throws none frames here 161:31
+throws none msg AssertionError ERR_ASSERTION false throws undefined undefined
+throws none msg message "Missing expected exception: should throw"
+throws none msg frames here 162:35
+throws none class AssertionError ERR_ASSERTION false throws undefined [Function: TypeError]
+throws none class message "Missing expected exception (TypeError)."
+throws none class frames here 163:37
+throws any passed 
+throws class passed 
+throws class mismatch AssertionError ERR_ASSERTION true throws [Error: x] [class MyError extends Error]
+throws class mismatch message "The error is expected to be an instance of \"MyError\". Received \"Error\"\n\nError message:\n\nx"
+throws class mismatch frames here 166:41
+throws class mismatch msg AssertionError ERR_ASSERTION false throws [Error: x] [Function: TypeError]
+throws class mismatch msg message "wanted a TypeError"
+throws class mismatch msg frames here 167:45
+throws regexp passed 
+throws regexp mismatch AssertionError ERR_ASSERTION true throws [Error: boom] /bang/
+throws regexp mismatch message "The input did not match the regular expression /bang/. Input:\n\n'Error: boom'\n"
+throws regexp mismatch frames here 169:42
+throws regexp non-error AssertionError ERR_ASSERTION true throws 'just a string' /nope/
+throws regexp non-error message "The input did not match the regular expression /nope/. Input:\n\n'just a string'\n"
+throws regexp non-error frames here 170:43
+throws validator passed 
+throws validator false AssertionError ERR_ASSERTION true throws [Error: v] [Function (anonymous)]
+throws validator false message "The validation function is expected to return \"true\". Received false\n\nCaught error:\n\nError: v"
+throws validator false frames here 172:42
+throws validator arrow name AssertionError ERR_ASSERTION true throws [Error: v] [Function: check]
+throws validator arrow name message "The \"check\" validation function is expected to return \"true\". Received false\n\nCaught error:\n\nError: v"
+throws validator arrow name frames here 173:76
+throws object passed 
+throws object mismatch AssertionError ERR_ASSERTION true throws [MyError: m] { name: 'MyError', message: 'n', code: 'E_MINE' }
+throws object mismatch message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Comparison {\n    code: 'E_MINE',\n+   message: 'm',\n-   message: 'n',\n    name: 'MyError'\n  }\n"
+throws object mismatch frames here 175:42
+throws object regexp passed 
+throws object regexp mismatch AssertionError ERR_ASSERTION true throws [MyError: message here] { message: /there/ }
+throws object regexp mismatch message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Comparison {\n+   message: 'message here'\n-   message: /there/\n  }\n"
+throws object regexp mismatch frames here 177:49
+throws object missing key AssertionError ERR_ASSERTION true throws [Error: m] { nope: 1 }
+throws object missing key message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ Comparison {}\n- Comparison {\n-   nope: 1\n- }\n"
+throws object missing key frames here 178:45
+throws error instance passed 
+throws error instance mismatch AssertionError ERR_ASSERTION true throws [TypeError: t] [RangeError: t]
+throws error instance mismatch message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Comparison {\n    message: 't',\n+   name: 'TypeError'\n-   name: 'RangeError'\n  }\n"
+throws error instance mismatch frames here 180:50
+throws empty object other TypeError ERR_INVALID_ARG_VALUE "The argument 'error' may not be an empty object. Received {}" expectedException (node:assert:458:15) | expectsError (node:assert:622:3) | assert.throws (node:assert:677:3) | here 181:39
+throws non-object thrown AssertionError ERR_ASSERTION true throws 5 { message: 'x' }
+throws non-object thrown message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ 5\n- {\n-   message: 'x'\n- }\n"
+throws non-object thrown frames here 182:44
+throws primitive thrown AssertionError ERR_ASSERTION true throws undefined [Function: Error] { stackTraceLimit: 10 }
+throws primitive thrown message "The \"Error\" validation function is expected to return \"true\". Received Error\n    at ..."
+throws primitive thrown frames expectedException (node:assert:499:17) | expectsError (node:assert:622:3) | assert.throws (node:assert:677:3) | here 183:43
+throws bad fn other TypeError ERR_INVALID_ARG_TYPE "The \"fn\" argument must be of type function. Received type string ('not a fn')" getActual (node:assert:529:3) | assert.throws (node:assert:677:24) | here 184:33
+throws bad expected other TypeError ERR_INVALID_ARG_TYPE "The \"error\" argument must be of type function or an instance of Error, RegExp, or Object. Received type number (5)" expectsError (node:assert:598:11) | assert.throws (node:assert:677:3) | here 185:39
+throws same msg other TypeError ERR_AMBIGUOUS_ARGUMENT "The \"error/message\" argument is ambiguous. The error message \"dup\" is identical to the message." expectsError (node:assert:582:15) | assert.throws (node:assert:677:3) | here 186:35
+throws msg equal to error other TypeError ERR_AMBIGUOUS_ARGUMENT "The \"error/message\" argument is ambiguous. The error message \"foo\" is identical to the message." expectsError (node:assert:582:15) | assert.throws (node:assert:677:3) | here 187:45
+throws arrow class AssertionError ERR_ASSERTION true throws [Error: x] [Function (anonymous)]
+throws arrow class message "The validation function is expected to return \"true\". Received undefined\n\nCaught error:\n\nError: x"
+throws arrow class frames here 188:38
+doesNotThrow passed 
+doesNotThrow fail AssertionError ERR_ASSERTION false doesNotThrow [Error: dnt] undefined
+doesNotThrow fail message "Got unwanted exception.\nActual message: \"dnt\""
+doesNotThrow fail frames here 190:37
+doesNotThrow fail msg AssertionError ERR_ASSERTION false doesNotThrow [Error: dnt] undefined
+doesNotThrow fail msg message "Got unwanted exception: nope\nActual message: \"dnt\""
+doesNotThrow fail msg frames here 191:41
+doesNotThrow class match AssertionError ERR_ASSERTION false doesNotThrow [TypeError: dnt] [Function: TypeError]
+doesNotThrow class match message "Got unwanted exception.\nActual message: \"dnt\""
+doesNotThrow class match frames here 192:44
+doesNotThrow class other other TypeError undefined "dnt" here 193:65
+doesNotThrow regexp AssertionError ERR_ASSERTION false doesNotThrow [Error: dnt] /dnt/
+doesNotThrow regexp message "Got unwanted exception: with msg\nActual message: \"dnt\""
+doesNotThrow regexp frames here 194:39
+doesNotThrow bad fn other TypeError ERR_INVALID_ARG_TYPE "The \"fn\" argument must be of type function. Received type number (5)" getActual (node:assert:529:3) | assert.doesNotThrow (node:assert:697:32) | here 195:39
+ifError null passed 
+ifError undefined passed 
+ifError error AssertionError ERR_ASSERTION false ifError [Error: orig] null
+ifError error message "ifError got unwanted exception: orig"
+ifError error frames here 200:33
+ifError string AssertionError ERR_ASSERTION false ifError 'str' null
+ifError string message "ifError got unwanted exception: 'str'"
+ifError string frames here 201:34
+ifError zero AssertionError ERR_ASSERTION false ifError 0 null
+ifError zero message "ifError got unwanted exception: 0"
+ifError zero frames here 202:32
+ifError false AssertionError ERR_ASSERTION false ifError false null
+ifError false message "ifError got unwanted exception: false"
+ifError false frames here 203:33
+ifError object AssertionError ERR_ASSERTION false ifError { message: 'm' } null
+ifError object message "ifError got unwanted exception: m"
+ifError object frames here 204:34
+ifError stack AssertionError ERR_ASSERTION false ifError [Error: with stack] null
+ifError stack message "ifError got unwanted exception: with stack"
+ifError stack frames here 208:10
+ifError no message AssertionError ERR_ASSERTION false ifError [Error: ] null
+ifError no message message "ifError got unwanted exception: Error"
+ifError no message frames here 210:38
+match passed 
+match fail AssertionError ERR_ASSERTION true match 'abc' /d/
+match fail message "The input did not match the regular expression /d/. Input:\n\n'abc'\n"
+match fail frames here 212:30
+match msg AssertionError ERR_ASSERTION false match 'abc' /d/
+match msg message "no d"
+match msg frames here 213:29
+match not string AssertionError ERR_ASSERTION true match 5 /5/
+match not string message "The \"string\" argument must be of type string. Received type number (5)"
+match not string frames here 214:36
+match bad regexp other TypeError ERR_INVALID_ARG_TYPE "The \"regexp\" argument must be an instance of RegExp. Received type string ('5')" internalMatch (node:assert:772:11) | assert.match (node:assert:813:3) | here 215:36
+doesNotMatch passed 
+doesNotMatch fail AssertionError ERR_ASSERTION true doesNotMatch 'abc' /b/
+doesNotMatch fail message "The input was expected to not match the regular expression /b/. Input:\n\n'abc'\n"
+doesNotMatch fail frames here 217:37
+doesNotMatch not string AssertionError ERR_ASSERTION true doesNotMatch {} /b/
+doesNotMatch not string message "The \"string\" argument must be of type string. Received type object ({})"
+doesNotMatch not string frames here 218:43
+fail none AssertionError ERR_ASSERTION true fail undefined undefined
+fail none message "Failed"
+fail none frames here 219:29
+fail msg AssertionError ERR_ASSERTION false fail undefined undefined
+fail msg message "boom"
+fail msg frames here 220:28
+fail error other TypeError undefined "as is" here 221:35
+fail two AssertionError ERR_ASSERTION true != 1 2
+fail two message "1 != 2"
+fail two frames here 222:28
+fail three AssertionError ERR_ASSERTION true fail 1 2
+fail three message "1 fail 2"
+fail three frames here 223:30
+fail four AssertionError ERR_ASSERTION false > 1 2
+fail four message "msg"
+fail four frames here 224:29
+fail five AssertionError ERR_ASSERTION true >> 1 2
+fail five message "1 >> 2"
+fail five frames here 227:3
+fail null AssertionError ERR_ASSERTION true fail null undefined
+fail null message "Failed"
+fail null frames here 229:29
+direct AssertionError ERR_ASSERTION true "Expected values to be strictly equal:\n\n1 !== 2\n" generatedMessage,code,actual,expected,operator
+direct toString "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n1 !== 2\n"
+direct inspect "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:"
+direct props string -cw string -cw string ecw boolean ecw number ecw accessor get="" set="" -c
+new AssertionError passed 
+own false "own" x
+AssertionError message passed 
+operator deepStrictEqual "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   a: 1\n-   a: 2\n  }\n"
+operator strictEqual "Expected \"actual\" to be reference-equal to \"expected\":\n+ actual - expected\n\n  {\n+   a: 1\n-   a: 2\n  }\n"
+operator notDeepStrictEqual "Expected \"actual\" not to be strictly deep-equal to:\n\n{\n  a: 1\n}\n"
+operator notStrictEqual "Expected \"actual\" not to be reference-equal to \"expected\":\n\n{\n  a: 1\n}\n"
+operator deepEqual "Expected values to be loosely deep-equal:\n\n{\n  a: 1\n}\n\nshould loosely deep-equal\n\n{\n  a: 2\n}"
+operator equal "{\n  a: 1\n} equal {\n  a: 2\n}"
+operator notDeepEqual "Expected values not to be loosely deep-equal:\n\n{\n  a: 1\n}\n\nshould not loosely deep-equal\n\n{\n  a: 2\n}"
+operator notEqual "{\n  a: 1\n} notEqual {\n  a: 2\n}"
+operator notIdentical "{\n  a: 1\n} notIdentical {\n  a: 2\n}"
+operator fail "{\n  a: 1\n} fail {\n  a: 2\n}"
+operator == "{\n  a: 1\n} == {\n  a: 2\n}"
+operator undefined "{\n  a: 1\n} undefined {\n  a: 2\n}"
+AssertionError operators passed 
+AssertionError no options other TypeError ERR_INVALID_ARG_TYPE "The \"options\" argument must be of type object. Received undefined" new AssertionError (node:internal/assert/assertion_error:247:5) | here 251:38
+AssertionError bad options other TypeError ERR_INVALID_ARG_TYPE "The \"options\" argument must be of type object. Received type number (5)" new AssertionError (node:internal/assert/assertion_error:247:5) | here 252:39
+AssertionError call other TypeError undefined "Class constructor AssertionError cannot be invoked without 'new'" here 253:39
+stackStartFn here 256:32
+AssertionError stackStartFn passed 
+limit 0 "Expected values to be strictly equal:\n\n1 !== 2\n" "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n1 !== 2\n"
+AssertionError limit 0 passed 
+subclass true AssertionError "Expected values to be strictly equal:\n\n1 !== 2\n"
+AssertionError subclass passed 
+spread through a patched iterator passed '2,1,1,1,2,0,10,AssertionError'
+tracker object 
+CallTracker.prototype object constructor: fn "CallTracker"/0 -cw proto; reset: fn "reset"/1 -cw; getCalls: fn "getCalls"/1 -cw; calls: fn "calls"/1 -cw; report: fn "report"/0 -cw; verify: fn "verify"/0 -cw
+wrapped foo 2  0 3
+getCalls [{"arguments":[1,2]}]
+report 2 [{"message":"Expected the foo function to be executed 2 time(s) but was executed 1 time(s).","actual":1,"expected":2,"operator":"foo","stack":"object"},{"message":"Expected the calls function to be executed 1 time(s) but was executed 0 time(s).","actual":0,"expected":1,"operator":"calls","stack":"object"}]
+verify AssertionError ERR_ASSERTION false undefined undefined undefined
+verify message "Functions were not called the expected number of times"
+verify frames new AssertionError (node:internal/assert/assertion_error:376:5) | CallTracker.verify (node:internal/assert/calltracker:146:11) | here 314:13
+verified
+after reset []
+verify all AssertionError ERR_ASSERTION false undefined undefined undefined
+verify all message "Functions were not called the expected number of times"
+verify all frames new AssertionError (node:internal/assert/assertion_error:376:5) | CallTracker.verify (node:internal/assert/calltracker:146:11) | here 326:13
+calls bad other RangeError ERR_OUT_OF_RANGE "The value of \"expected\" is out of range. It must be >= 1 && <= 4294967295. Received 0" CallTracker.calls (node:internal/assert/calltracker:107:5) | here 330:58
+calls str other TypeError undefined "Cannot create proxy with a non-object as target or handler" CallTracker.calls (node:internal/assert/calltracker:115:21) | here 330:102
+getCalls bad other TypeError ERR_INVALID_ARG_VALUE "The argument 'tracked' is not a tracked function. Received [Function: foo]" #getTrackedFunction (node:internal/assert/calltracker:79:13) | CallTracker.getCalls (node:internal/assert/calltracker:94:36) | here 331:61
+reset bad other TypeError ERR_INVALID_ARG_VALUE "The argument 'tracked' is not a tracked function. Received [Function: foo]" #getTrackedFunction (node:internal/assert/calltracker:79:13) | CallTracker.reset (node:internal/assert/calltracker:90:29) | here 331:105
+calls exact other RangeError ERR_OUT_OF_RANGE "The value of \"expected\" is out of range. It must be >= 1 && <= 4294967295. Received -1" CallTracker.calls (node:internal/assert/calltracker:107:5) | here 332:60
+CallTracker passed 
+rejects returns true
+rejects resolved undefined
+rejects fn returns true
+rejects fn resolved undefined
+rejects none returns true
+rejects none AssertionError ERR_ASSERTION false rejects undefined undefined
+rejects none message "Missing expected rejection."
+rejects none frames process.processTicksAndRejections (node:internal/process/task_queues:105:5) | here 364:17
+rejects none msg returns true
+rejects none msg AssertionError ERR_ASSERTION false rejects undefined undefined
+rejects none msg message "Missing expected rejection: must reject"
+rejects none msg frames process.processTicksAndRejections (node:internal/process/task_queues:105:5) | here 364:17
+rejects mismatch returns true
+rejects mismatch AssertionError ERR_ASSERTION true rejects [Error: r] { message: 'x' }
+rejects mismatch message "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Comparison {\n+   message: 'r'\n-   message: 'x'\n  }\n"
+rejects mismatch frames process.processTicksAndRejections (node:internal/process/task_queues:105:5) | here 364:17
+rejects not promise returns true
+rejects not promise other TypeError ERR_INVALID_RETURN_VALUE "Expected instance of Promise to be returned from the \"promiseFn\" function but got type number (5)." waitForActual (node:assert:555:13) | assert.rejects (node:assert:687:31) | here 349:40
+rejects bad arg returns true
+rejects bad arg other TypeError ERR_INVALID_ARG_TYPE "The \"promiseFn\" argument must be of type function or an instance of Promise. Received type number (5)" waitForActual (node:assert:561:11) | assert.rejects (node:assert:687:31) | here 350:36
+rejects thenable returns true
+rejects thenable resolved undefined
+rejects sync throw returns true
+rejects sync throw other Error undefined "sync" here 352:61
+doesNotReject returns true
+doesNotReject resolved undefined
+doesNotReject fail returns true
+doesNotReject fail AssertionError ERR_ASSERTION false doesNotReject [Error: dnr] undefined
+doesNotReject fail message "Got unwanted rejection.\nActual message: \"dnr\""
+doesNotReject fail frames process.processTicksAndRejections (node:internal/process/task_queues:105:5) | here 364:17
+doesNotReject fn fail returns true
+doesNotReject fn fail AssertionError ERR_ASSERTION false doesNotReject [RangeError: dnr] undefined
+doesNotReject fn fail message "Got unwanted rejection: msg\nActual message: \"dnr\""
+doesNotReject fn fail frames process.processTicksAndRejections (node:internal/process/task_queues:105:5) | here 364:17
+doesNotReject not promise returns true
+doesNotReject not promise other TypeError ERR_INVALID_RETURN_VALUE "Expected instance of Promise to be returned from the \"promiseFn\" function but got type number (1)." waitForActual (node:assert:555:13) | assert.doesNotReject (node:assert:707:39) | here 356:46
+doesNotReject bad returns true
+doesNotReject bad other TypeError ERR_INVALID_ARG_TYPE "The \"promiseFn\" argument must be of type function or an instance of Promise. Received type string ('x')" waitForActual (node:assert:561:11) | assert.doesNotReject (node:assert:707:39) | here 357:38
+warnings ["ExperimentalWarning undefined assert.partialDeepStrictEqual is an experimental feature and might change at any time","DeprecationWarning DEP0094 assert.fail() with more than one argument is deprecated. Please use assert.strictEqual() instead or only pass a message.","DeprecationWarning DEP0173 assert.CallTracker is deprecated."]

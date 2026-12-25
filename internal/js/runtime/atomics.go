@@ -554,6 +554,9 @@ func (vm *VM) doWait(args []value.Value, async bool) (value.Value, error) {
 		w.promCell = promCell
 		w.wake = vm.asyncWakeChan()
 		w.setTimeoutTime(t)
+		if d, finite := waitDuration(t); finite && vm.taskRunner != nil {
+			vm.taskRunner(func() error { return vm.timeOut(w) }, d)
+		}
 	} else {
 		w.wake = make(chan struct{}, 1)
 	}
@@ -635,8 +638,14 @@ func hostAtomicsNotify(vm *VM, _ value.Value, args []value.Value) (value.Value, 
 	// inside the notify — that is what makes waitAsync-then-notify in one agent settle in the same
 	// turn. Another agent's record is left marked for its own event loop to pick up (step 3); this
 	// agent may not touch another VM's arena, and a promise cell lives in exactly one arena.
+	// With a foreground task runner every agent's record, this one's too, is settled by a task posted
+	// to its owner's runner, as V8's FutexEmulation resolves async waiters.
 	for _, w := range woken {
-		if w.async && w.owner == vm {
+		switch {
+		case !w.async:
+		case w.owner.taskRunner != nil:
+			w.owner.postSettle()
+		case w.owner == vm:
 			if err := vm.settleAsyncWait(w); err != nil {
 				return value.Undefined, err
 			}

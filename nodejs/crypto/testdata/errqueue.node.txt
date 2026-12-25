@@ -1,0 +1,93 @@
+nothing | ok | queued error:0280007E:Diffie-Hellman routines::modulus too small
+two left | ok | queued error:0280007E:Diffie-Hellman routines::modulus too small
+dh bad generator | Error ERR_OSSL_DH_MODULUS_TOO_SMALL error:0280007E:Diffie-Hellman routines::modulus too small ["error:02800065:Diffie-Hellman routines::bad generator"] | clear
+dh modulus too small | Error ERR_OSSL_DH_MODULUS_TOO_SMALL error:0280007E:Diffie-Hellman routines::modulus too small ["error:0280007E:Diffie-Hellman routines::modulus too small"] | clear
+dh group | ok [object Object] | clear
+dh given prime | ok [object Object] | clear
+dh unknown group | Error ERR_CRYPTO_UNKNOWN_DH_GROUP Unknown DH group undefined | queued error:0280007E:Diffie-Hellman routines::modulus too small
+ecdh | ok 65 | queued error:0280007E:Diffie-Hellman routines::modulus too small
+ecdh bad point | Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT undefined | queued error:0280007E:Diffie-Hellman routines::modulus too small
+private pem | Error ERR_OSSL_DH_MODULUS_TOO_SMALL error:0280007E:Diffie-Hellman routines::modulus too small ["error:0280007E:Diffie-Hellman routines::modulus too small"] | clear
+private pem twice left | Error ERR_OSSL_DH_MODULUS_TOO_SMALL error:0280007E:Diffie-Hellman routines::modulus too small ["error:02800067:Diffie-Hellman routines::modulus too large","error:0280007E:Diffie-Hellman routines::modulus too small"] | clear
+private der | Error ERR_OSSL_DH_MODULUS_TOO_SMALL error:0280007E:Diffie-Hellman routines::modulus too small ["error:0280007E:Diffie-Hellman routines::modulus too small"] | clear
+private jwk | ok [object KeyObject] | queued error:0280007E:Diffie-Hellman routines::modulus too small
+private garbage | Error ERR_OSSL_DH_MODULUS_TOO_SMALL error:0280007E:Diffie-Hellman routines::modulus too small ["error:1E08010C:DECODER routines::unsupported","error:0280007E:Diffie-Hellman routines::modulus too small"] | clear
+public pem | ok [object KeyObject] | queued error:0280007E:Diffie-Hellman routines::modulus too small
+public from private pem | Error ERR_OSSL_DH_MODULUS_TOO_SMALL error:0280007E:Diffie-Hellman routines::modulus too small ["error:0280007E:Diffie-Hellman routines::modulus too small"] | clear
+public from cert | ok [object KeyObject] | queued error:0280007E:Diffie-Hellman routines::modulus too small
+public from key object | ok [object KeyObject] | queued error:0280007E:Diffie-Hellman routines::modulus too small
+public garbage | Error ERR_OSSL_DH_MODULUS_TOO_SMALL error:0280007E:Diffie-Hellman routines::modulus too small ["error:1E08010C:DECODER routines::unsupported","error:0280007E:Diffie-Hellman routines::modulus too small"] | clear
+secret key | ok [object KeyObject] | queued error:0280007E:Diffie-Hellman routines::modulus too small
+export | ok -----BEGIN PRIVATE K | queued error:0280007E:Diffie-Hellman routines::modulus too small
+sign pem | ok true | clear
+sign key object | ok true | clear
+sign async | ok | clear
+sign bad padding | TypeError ERR_INVALID_ARG_VALUE The property 'options.padding' is invalid. Received 'x' undefined | queued error:0280007E:Diffie-Hellman routines::modulus too small
+Sign.sign pem | ok true | clear
+Sign.sign bad padding | TypeError ERR_INVALID_ARG_VALUE The property 'options.padding' is invalid. Received 'x' undefined | queued error:0280007E:Diffie-Hellman routines::modulus too small
+verify pem | ok false | clear
+Verify.verify | ok false | clear
+publicEncrypt | ok 256 | queued error:0280007E:Diffie-Hellman routines::modulus too small
+privateDecrypt pem | Error ERR_OSSL_DH_MODULUS_TOO_SMALL error:0280007E:Diffie-Hellman routines::modulus too small ["error:0280007E:Diffie-Hellman routines::modulus too small"] | clear
+privateDecrypt key object | ok 1 | queued error:0280007E:Diffie-Hellman routines::modulus too small
+decipher bad decrypt | Error ERR_OSSL_DH_MODULUS_TOO_SMALL error:0280007E:Diffie-Hellman routines::modulus too small ["error:1C800064:Provider routines::bad decrypt","error:0280007E:Diffie-Hellman routines::modulus too small"] | clear
+decipher bad decrypt twice left | Error ERR_OSSL_DH_MODULUS_TOO_SMALL error:0280007E:Diffie-Hellman routines::modulus too small ["error:1C800064:Provider routines::bad decrypt","error:02800067:Diffie-Hellman routines::modulus too large","error:0280007E:Diffie-Hellman routines::modulus too small"] | clear
+cipher | ok 16 | queued error:0280007E:Diffie-Hellman routines::modulus too small
+hash | ok 32 | queued error:0280007E:Diffie-Hellman routines::modulus too small
+hash not xof | Error ERR_OSSL_DH_MODULUS_TOO_SMALL error:0280007E:Diffie-Hellman routines::modulus too small ["error:030000B2:digital envelope routines::not XOF or invalid length"] | clear
+crypto.hash | ok 2d711642b726b0440162 | queued error:0280007E:Diffie-Hellman routines::modulus too small
+hmac | ok 32 | queued error:0280007E:Diffie-Hellman routines::modulus too small
+pbkdf2Sync | ok 8 | clear
+pbkdf2Sync keylen 0 | Error undefined Deriving bits failed undefined | clear
+pbkdf2 async | ok | queued error:0280007E:Diffie-Hellman routines::modulus too small
+hkdfSync | ok [object ArrayBuffer] | clear
+scryptSync | ok 8 | clear
+scryptSync bad N | RangeError ERR_CRYPTO_INVALID_SCRYPT_PARAMS Invalid scrypt params: error:0280007E:Diffie-Hellman routines::modulus too small undefined | queued error:0280007E:Diffie-Hellman routines::modulus too small
+scryptSync maxmem | RangeError ERR_CRYPTO_INVALID_SCRYPT_PARAMS Invalid scrypt params: error:030000AC:digital envelope routines::memory limit exceeded undefined | queued error:0280007E:Diffie-Hellman routines::modulus too small
+randomBytes 0 | ok 0 | queued error:0280007E:Diffie-Hellman routines::modulus too small
+randomBytes 1 | ok 1 | clear
+randomBytes async | ok | queued error:0280007E:Diffie-Hellman routines::modulus too small
+randomFillSync | ok 4 | clear
+randomFillSync 0 | ok 0 | queued error:0280007E:Diffie-Hellman routines::modulus too small
+getRandomValues | ok 4 | clear
+getRandomValues 0 | ok 0 | queued error:0280007E:Diffie-Hellman routines::modulus too small
+subtle importKey pkcs8 | ok | clear
+subtle importKey pkcs8 rsa | ok | clear
+subtle importKey spki | ok | queued error:0280007E:Diffie-Hellman routines::modulus too small
+subtle importKey jwk | ok | queued error:0280007E:Diffie-Hellman routines::modulus too small
+randomInt | ok true | clear
+randomInt again | ok true | queued error:0280007E:Diffie-Hellman routines::modulus too small
+randomUUID | ok 36 | clear
+randomUUID again | ok 36 | queued error:0280007E:Diffie-Hellman routines::modulus too small
+randomUUID uncached | ok 36 | clear
+generatePrimeSync | ok 1 | clear
+generatePrimeSync bits too small | Error undefined error:01800076:bignum routines::bits too small undefined | clear
+generatePrime async | ok | clear
+checkPrimeSync | ok true | clear
+checkPrime async | ok | queued error:0280007E:Diffie-Hellman routines::modulus too small
+diffieHellman | ok 32 | clear
+getFips | ok 0 | clear
+getCiphers | ok array | clear
+getCiphers again | ok array | queued error:0280007E:Diffie-Hellman routines::modulus too small
+getHashes | ok array | queued error:0280007E:Diffie-Hellman routines::modulus too small
+getCurves | ok array | queued error:0280007E:Diffie-Hellman routines::modulus too small
+getCipherInfo | ok aes-128-cbc | queued error:0280007E:Diffie-Hellman routines::modulus too small
+timingSafeEqual | ok true | queued error:0280007E:Diffie-Hellman routines::modulus too small
+x509 new | ok CN=self.example | clear
+x509 garbage | Error ERR_OSSL_PEM_NO_START_LINE error:0480006C:PEM routines::no start line undefined | clear
+x509 subject | ok CN=self.example | clear
+x509 subject cached | ok CN=self.example | queued error:0280007E:Diffie-Hellman routines::modulus too small
+x509 fingerprint | ok AA:8F:89:E2:48:5D:4E | queued error:0280007E:Diffie-Hellman routines::modulus too small
+x509 toString | ok -----BEGIN CERTIFICA | clear
+x509 publicKey | ok public | clear
+x509 checkHost | ok | clear
+x509 validToDate | ok true | queued error:0280007E:Diffie-Hellman routines::modulus too small
+x509 toLegacyObject | ok object | clear
+tls getCiphers | ok array | clear
+tls getCiphers again | ok array | queued error:0280007E:Diffie-Hellman routines::modulus too small
+tls createSecureContext | ok object | clear
+tls createSecureContext bad ciphers | Error ERR_SSL_NO_CIPHER_MATCH error:0A0000B9:SSL routines::no cipher match undefined | clear
+subtle importKey pkcs8 rejected DataError 0 Invalid keyData undefined | cause Error ERR_OSSL_DH_MODULUS_TOO_SMALL error:0280007E:Diffie-Hellman routines::modulus too small ["error:0280007E:Diffie-Hellman routines::modulus too small"]
+subtle importKey pkcs8 rsa rejected DataError 0 Invalid keyData undefined | cause Error ERR_OSSL_DH_MODULUS_TOO_SMALL error:0280007E:Diffie-Hellman routines::modulus too small ["error:0280007E:Diffie-Hellman routines::modulus too small"]
+subtle importKey spki resolved public
+subtle importKey jwk resolved private

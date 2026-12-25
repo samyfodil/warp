@@ -1,0 +1,8 @@
+_stream_duplex true true true true
+_stream_passthrough true true true true
+_stream_readable true true true true
+_stream_transform true true true true
+_stream_writable true true true true
+function JSStreamSocket true true true
+warning DeprecationWarning DEP0125 The _stream_wrap module is deprecated.
+again true

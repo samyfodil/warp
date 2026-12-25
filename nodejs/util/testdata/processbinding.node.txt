@@ -1,0 +1,8 @@
+keys util,natives
+util fn "util" 0 [length name] false
+natives fn "natives" 0 [length name] false
+util isExternal,isDate,isNativeError,isRegExp,isAsyncFunction,isPromise,isMap,isSet,isMapIterator,isSetIterator,isArrayBuffer,isDataView,isAnyArrayBuffer,isArrayBufferView,isTypedArray,isUint8Array
+util same true true false
+util desc {"value":"fn","writable":true,"enumerable":true,"configurable":true}
+natives object true true undefined false
+direct 16 false

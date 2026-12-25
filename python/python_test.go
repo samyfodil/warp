@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"math/big"
 	"reflect"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"weak"
 
 	pyrt "github.com/samyfodil/warp/internal/py/runtime"
 )
@@ -900,5 +902,33 @@ func TestCallAnyConverts(t *testing.T) {
 		}
 	}); n != 0 {
 		t.Errorf("CallAny allocates %v times", n)
+	}
+}
+
+// A Runtime whose own state holds one of its Values (a module function's closure here) is
+// collected once closed and dropped: a pending Value's cleanup must not keep the Runtime alive.
+func TestValueDoesNotKeepRuntime(t *testing.T) {
+	gone := func() weak.Pointer[Runtime] {
+		var held Value
+		rt, err := New(WithStdio(nil, io.Discard, io.Discard), WithMemoryLimit(64<<20), WithModule("selfheld", func(m *Module) error {
+			held = m.Value()
+			return m.Func("get", func([]Value, map[string]Value) (Value, error) { return held, nil })
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := rt.Exec("<test>", "import selfheld\nselfheld.get()"); err != nil {
+			t.Fatal(err)
+		}
+		if err := rt.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return weak.Make(rt)
+	}()
+	for i := 0; i < 5 && gone.Value() != nil; i++ {
+		goruntime.GC()
+	}
+	if gone.Value() != nil {
+		t.Fatal("a closed Runtime holding its own Value was never collected")
 	}
 }

@@ -2,15 +2,13 @@ package crypto
 
 import (
 	"crypto/ecdh"
-	"crypto/ecdsa"
 	"crypto/ed25519"
-	"crypto/rsa"
-	"errors"
 	"io"
-	"math/big"
 
 	"github.com/cloudflare/circl/sign/ed448"
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/internal/ec"
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 )
 
 // exportKey's formats (webcrypto.js's exportKeySpki, exportKeyPkcs8, exportKeyRaw, exportKeyJWK),
@@ -28,7 +26,7 @@ func (w *webCrypto) exportSpki(key *cryptoKey) (js.Value, error) {
 	n := key.alg.name
 	if key.typ == "public" && (isRSAKey(n) || n == "ECDSA" || n == "ECDH" || isCFRGKey(n)) {
 		k := key.key
-		return w.jobBytes(func() ([]byte, error) { return exportKey(k, "der", "spki") })
+		return w.exportBytes(func() ([]byte, error) { return exportKey(k, "der", "spki") })
 	}
 	return js.Value{}, w.domException("Unable to export a raw "+n+" "+key.typ+" key", "InvalidAccessError", js.Value{})
 }
@@ -37,7 +35,7 @@ func (w *webCrypto) exportPkcs8(key *cryptoKey) (js.Value, error) {
 	n := key.alg.name
 	if key.typ == "private" && (isRSAKey(n) || n == "ECDSA" || n == "ECDH" || isCFRGKey(n)) {
 		k := key.key
-		return w.jobBytes(func() ([]byte, error) { return exportKey(k, "der", "pkcs8") })
+		return w.exportBytes(func() ([]byte, error) { return exportKey(k, "der", "pkcs8") })
 	}
 	return js.Value{}, w.domException("Unable to export a pkcs8 "+n+" "+key.typ+" key", "InvalidAccessError", js.Value{})
 }
@@ -48,11 +46,14 @@ func (w *webCrypto) exportRaw(key *cryptoKey) (js.Value, error) {
 	switch n {
 	case "ECDSA", "ECDH":
 		if key.typ == "public" {
-			return w.jobBytes(func() ([]byte, error) { return k.pub.(*ecdsa.PublicKey).Bytes() })
+			return w.exportBytes(func() ([]byte, error) {
+				p := k.pub.(*ossl.ECPublicKey)
+				return p.Group.Curve.Encode(p.Point, ec.Uncompressed), nil
+			})
 		}
 	case "Ed25519", "Ed448", "X25519", "X448":
 		if key.typ == "public" {
-			return w.jobBytes(func() ([]byte, error) { return rawPublic(k) })
+			return w.exportBytes(func() ([]byte, error) { return rawPublic(k) })
 		}
 	case "AES-CTR", "AES-CBC", "AES-GCM", "AES-KW", "HMAC":
 		return w.arrayBuffer(append([]byte(nil), k.secret...))
@@ -194,56 +195,6 @@ func (w *webCrypto) toCryptoKey(ko, algArg, extArg, usagesArg js.Value) (js.Valu
 
 func readRand(r io.Reader, b []byte) (int, error) { return io.ReadFull(r, b) }
 
-var errRSAExponent = errors.New("error:1C8000AE:Provider routines::invalid exponent")
-
-// generateRSA makes an RSA key of bits with public exponent e, as OpenSSL does for any odd e > 1
-// and any size from 512 bits; Go's own generator (65537, 1024 bits and up) when it can.
-func generateRSA(rnd io.Reader, bits, e int) (*rsa.PrivateKey, error) {
-	if e < 3 || e%2 == 0 {
-		return nil, errRSAExponent
-	}
-	if e == 65537 && bits >= 1024 {
-		return rsa.GenerateKey(rnd, bits)
-	}
-	if bits < 512 {
-		return nil, errors.New("error:1C80006F:Provider routines::key size too small")
-	}
-	E := big.NewInt(int64(e))
-	one := big.NewInt(1)
-	for {
-		p, err := randomPrime(rnd, bits-bits/2)
-		if err != nil {
-			return nil, err
-		}
-		q, err := randomPrime(rnd, bits/2)
-		if err != nil {
-			return nil, err
-		}
-		if p.Cmp(q) == 0 {
-			continue
-		}
-		n := new(big.Int).Mul(p, q)
-		if n.BitLen() != bits {
-			continue
-		}
-		pm, qm := new(big.Int).Sub(p, one), new(big.Int).Sub(q, one)
-		if new(big.Int).GCD(nil, nil, E, pm).Cmp(one) != 0 || new(big.Int).GCD(nil, nil, E, qm).Cmp(one) != 0 {
-			continue
-		}
-		lambda := new(big.Int).Div(new(big.Int).Mul(pm, qm), new(big.Int).GCD(nil, nil, pm, qm))
-		d := new(big.Int).ModInverse(E, lambda)
-		if d == nil {
-			continue
-		}
-		if p.Cmp(q) < 0 {
-			p, q = q, p
-		}
-		priv := &rsa.PrivateKey{PublicKey: rsa.PublicKey{N: n, E: e}, D: d, Primes: []*big.Int{p, q}}
-		priv.Precompute()
-		return priv, nil
-	}
-}
-
 // webCryptoFns are the binding functions crypto.js reaches the Web Crypto API through: the module
 // (lazily, as lib/crypto.js's lazyWebCrypto), KeyObject.from and keyObject.toCryptoKey.
 func (b *binding) webCryptoFns() {
@@ -273,34 +224,4 @@ func (b *binding) webCryptoFns() {
 		}
 		return w.toCryptoKey(a.Argument(0), a.Argument(1), a.Argument(2), a.Argument(3))
 	})
-}
-
-// randomPrime is a prime of exactly bits bits from rnd, as crypto/rand.Prime finds one: the top two
-// bits set (so a product of two has twice the bits), odd, then tested.
-func randomPrime(rnd io.Reader, bits int) (*big.Int, error) {
-	top := uint(bits % 8)
-	if top == 0 {
-		top = 8
-	}
-	b := make([]byte, (bits+7)/8)
-	p := new(big.Int)
-	for {
-		if _, err := io.ReadFull(rnd, b); err != nil {
-			return nil, err
-		}
-		b[0] &= uint8(int(1<<top) - 1)
-		if top >= 2 {
-			b[0] |= 3 << (top - 2)
-		} else {
-			b[0] |= 1
-			if len(b) > 1 {
-				b[1] |= 0x80
-			}
-		}
-		b[len(b)-1] |= 1
-		p.SetBytes(b)
-		if p.ProbablyPrime(20) {
-			return p, nil
-		}
-	}
 }

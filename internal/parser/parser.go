@@ -10,7 +10,6 @@ import (
 	"github.com/samyfodil/warp/internal/ast"
 	"github.com/samyfodil/warp/internal/parser/unistring"
 	"github.com/samyfodil/warp/internal/regexp2"
-	"github.com/samyfodil/warp/internal/regexp2/syntax"
 )
 
 // ErrUnsupported marks a construct the grammar accepts structurally but the compiler does not lower yet
@@ -39,15 +38,16 @@ func (self *_parser) parseSource() (*ast.Program, error) {
 	self.next()
 	program := self.parseProgram()
 	if err := self.errors.Err(); err != nil {
-		return nil, err
+		return nil, self.located(err)
 	}
-	program.Source = &ast.SourceInfo{Name: self.file.Name(), Text: self.str, Parse: self.spec()}
+	program.Source = &ast.SourceInfo{Name: self.file.Name(), Text: self.str, Parse: self.spec(),
+		SourceURL: self.sourceURL.value, SourceMappingURL: self.sourceMappingURL.value}
 	return program, nil
 }
 
 // spec is how this parse reads its text.
 func (self *_parser) spec() ast.ParseSpec {
-	s := ast.ParseSpec{NoUsing: self.noUsing, Eager: self.eagerAll}
+	s := ast.ParseSpec{Without: self.without, Eager: self.eagerAll}
 	switch {
 	case self.isModule:
 		s.Kind = ast.SourceModule
@@ -72,10 +72,10 @@ func Parse(filename, src string, opts ...Option) (prog *ast.Program, err error) 
 	apply(p, opts)
 	body, err := p.parseSource()
 	if err != nil {
-		return nil, err
+		return nil, p.located(err)
 	}
 	if err := checkEarlyErrors(body.Body, p.sawSuper, p.sawPrivate); err != nil {
-		return nil, err
+		return nil, p.located(err)
 	}
 	return body, nil
 }
@@ -114,17 +114,17 @@ func ParseEval(filename, src string, callerStrict bool, opts ...Option) (prog *a
 	p.eval, p.strictEval = true, callerStrict
 	program, err := p.parseSource()
 	if err != nil {
-		return nil, err
+		return nil, p.located(err)
 	}
 	body := program.Body
 	if err := checkScope(body, true); err != nil {
-		return nil, err
+		return nil, p.located(err)
 	}
 	if err := checkSuperContext(body, true, p.sawSuper); err != nil {
-		return nil, err
+		return nil, p.located(err)
 	}
 	if err := strictCheck(body, callerStrict || hasUseStrict(body)); err != nil {
-		return nil, err
+		return nil, p.located(err)
 	}
 	return program, nil
 }
@@ -143,23 +143,23 @@ func ParseModule(filename, src string, opts ...Option) (prog *ast.Program, err e
 	p.isModule = true
 	program, err := p.parseSource()
 	if err != nil {
-		return nil, err
+		return nil, p.located(err)
 	}
 	body := program.Body
 	if err := checkScope(body, true); err != nil {
-		return nil, err
+		return nil, p.located(err)
 	}
 	if err := checkPrivateNames(body, p.sawPrivate); err != nil {
-		return nil, err
+		return nil, p.located(err)
 	}
 	if err := checkSuperContext(body, false, p.sawSuper); err != nil {
-		return nil, err
+		return nil, p.located(err)
 	}
 	if err := strictCheck(body, true); err != nil {
-		return nil, err
+		return nil, p.located(err)
 	}
 	if err := checkModuleEarlyErrors(body); err != nil {
-		return nil, err
+		return nil, p.located(err)
 	}
 	return program, nil
 }
@@ -175,37 +175,16 @@ func annexBIfClause(s ast.Stmt) ast.Stmt {
 	return s
 }
 
-// isLabelledFunction is IsLabelledFunction: s is a labelled statement whose item, through any further
-// labels, is a function declaration (held in the block annexBIfClause wraps it in).
-func isLabelledFunction(s ast.Stmt) bool {
+// labelledFunction is IsLabelledFunction: when s is a labelled statement whose item, through any
+// further labels, is a function declaration (held in the block annexBIfClause wraps it in), that
+// declaration; otherwise nil.
+func labelledFunction(s ast.Stmt) *ast.FuncDecl {
 	l, ok := s.(*ast.LabeledStmt)
 	for ok {
 		if b, fn := l.Body.(*ast.BlockStmt); fn && b.IfFunction {
-			return true
+			return b.Body[0].(*ast.FuncDecl)
 		}
 		l, ok = l.Body.(*ast.LabeledStmt)
-	}
-	return false
-}
-
-// disallowedBodyDecl reports a SyntaxError if s is a declaration that may not occupy a
-// single-statement body position: a lexical (let/const) declaration, a class declaration, a
-// 'using' declaration, or an async/generator function declaration. (A plain function declaration
-// is tolerated — Annex B permits it as an if/else body in sloppy mode.)
-func disallowedBodyDecl(s ast.Stmt) error {
-	switch n := s.(type) {
-	case *ast.FuncDecl:
-		if n.IsAsync || n.IsGenerator {
-			return fmt.Errorf("SyntaxError: an async or generator function declaration may not be a single-statement body")
-		}
-	case *ast.ClassDecl:
-		return fmt.Errorf("SyntaxError: a class declaration may not be a single-statement body")
-	case *ast.VarDecl:
-		if n.Kind == "let" || n.Kind == "const" {
-			return fmt.Errorf("SyntaxError: a lexical declaration may not be a single-statement body")
-		}
-	case *ast.UsingDecl:
-		return fmt.Errorf("SyntaxError: a 'using' declaration may not be a single-statement body")
 	}
 	return nil
 }
@@ -232,11 +211,11 @@ func toUTF16Str(s string) []uint16 {
 	return utf16.Encode([]rune(s))
 }
 
-// moduleExportName is a ModuleExportName's StringValue, carrying the early error the arbitrary-
-// module-namespace-names grammar attaches to it (16.2.3.1 Exports and 16.2.2.1 Imports, Static
-// Semantics: Early Errors — "ModuleExportName : StringLiteral — It is a Syntax Error if
+// wellFormed reports whether s, a ModuleExportName's StringValue, is well-formed Unicode: the early
+// error the arbitrary-module-namespace-names grammar attaches to a StringLiteral one (16.2.3.1
+// Exports and 16.2.2.1 Imports, Static Semantics: Early Errors — "It is a Syntax Error if
 // IsStringWellFormedUnicode(StringValue of StringLiteral) is false").
-func moduleExportName(s unistring.String) (string, error) {
+func wellFormed(s unistring.String) bool {
 	units := toUTF16(s)
 	for i := 0; i < len(units); i++ {
 		u := units[i]
@@ -244,11 +223,11 @@ func moduleExportName(s unistring.String) (string, error) {
 			continue
 		}
 		if u >= 0xDC00 || i+1 >= len(units) || units[i+1] < 0xDC00 || units[i+1] > 0xDFFF {
-			return "", fmt.Errorf("SyntaxError: module export name is not well-formed Unicode (lone surrogate \\u%04X)", u)
+			return false
 		}
 		i++
 	}
-	return s.String(), nil
+	return true
 }
 
 // rawStringBody strips the surrounding quotes from a string literal's source text, leaving the raw
@@ -261,12 +240,23 @@ func rawStringBody(literal string) string {
 	return literal
 }
 
-// validateRegExp checks a regex literal's flags and pattern at parse time, returning a SyntaxError
-// (a plain error) for an invalid one. It mirrors the eval-time compile so a literal that wouldn't
-// run is rejected up front (test262's regexp early-error tests are parse-phase).
-func validateRegExp(pattern, flags string) error {
+// regExpWithout is the pattern syntax a parse without s leaves out.
+func regExpWithout(s ast.Syntax) regexp2.Without {
+	var w regexp2.Without
+	if s&ast.SyntaxRegExpModifiers != 0 {
+		w |= regexp2.WithoutModifiers
+	}
+	if s&ast.SyntaxRegExpDuplicateNamedGroups != 0 {
+		w |= regexp2.WithoutDuplicateNamedGroups
+	}
+	return w
+}
+
+// validateRegExp checks a regex literal's flags and pattern at parse time, as V8 does, returning its
+// SyntaxError message, or "". An invalid or repeated flag is reported at the literal's first
+// character, any other error over the whole literal (overLiteral).
+func validateRegExp(pattern, flags string, without regexp2.Without) (msg string, overLiteral bool) {
 	opts := regexp2.RegexOptions(regexp2.ECMAScript)
-	// One bit per flag letter instead of a map[rune]bool.
 	const (
 		flagG uint8 = 1 << iota
 		flagY
@@ -298,89 +288,27 @@ func validateRegExp(pattern, flags string) error {
 		case 's':
 			bit, opts = flagS, opts|regexp2.Singleline
 		default:
-			return fmt.Errorf("SyntaxError: invalid regexp flag %q", f)
+			return errRegExpFlags, false
 		}
 		if seen&bit != 0 {
-			return fmt.Errorf("SyntaxError: duplicate regexp flag %q", f)
+			return errRegExpFlags, false
 		}
 		seen |= bit
 	}
 	if seen&flagU != 0 && seen&flagV != 0 {
-		return fmt.Errorf("SyntaxError: regexp flags 'u' and 'v' are incompatible")
+		return errRegExpFlags, true
 	}
-	if err := dupNamedGroups(pattern); err != nil {
-		return err
+	err := regexp2.ValidateECMAScript(pattern, seen&flagU != 0, seen&flagV != 0, without)
+	if err == nil {
+		err = regexp2.Check(pattern, opts)
 	}
-	if err := regexp2.ValidateECMAScript(pattern, seen&flagU != 0, seen&flagV != 0); err != nil {
-		return fmt.Errorf("SyntaxError: invalid regular expression: %w", err)
+	if err != nil {
+		return "Invalid regular expression: /" + pattern + "/" + flags + ": " + err.Error(), true
 	}
-	// regexp2.Compile is syntax.Parse followed by syntax.Write; Write only generates bytecode that would be
-	// discarded, so only Parse runs here (Write's errors are internal invariants, not pattern errors).
-	if _, err := syntax.Parse(pattern, syntax.RegexOptions(opts)); err != nil {
-		return fmt.Errorf("SyntaxError: invalid regular expression: %w", err)
-	}
-	return nil
+	return "", false
 }
 
-// dupNamedGroups reports a SyntaxError when a regex pattern declares the same capture-group name
-// twice in a way ECMAScript forbids. Per the duplicate-named-capturing-groups proposal (ES2025) a
-// name MAY repeat across separate alternatives of a disjunction (`(?<a>x)|(?<a>y)`), but NOT within
-// one alternative (`(?<a>x)(?<a>y)`).
-func dupNamedGroups(pattern string) error {
-	type frame struct{ branch, group map[string]bool }
-	newFrame := func() *frame { return &frame{branch: map[string]bool{}, group: map[string]bool{}} }
-	merge := func(dst, src map[string]bool) {
-		for k := range src {
-			dst[k] = true
-		}
-	}
-	stack := []*frame{newFrame()}
-	// Byte-indexed, not []rune(pattern): every delimiter looked for is ASCII and never part of a multi-byte
-	// UTF-8 sequence, so byte scanning finds the same positions without decoding; slices between them stay
-	// valid substrings.
-	inClass := false
-	for i := 0; i < len(pattern); i++ {
-		switch {
-		case pattern[i] == '\\':
-			i++
-		case inClass:
-			if pattern[i] == ']' {
-				inClass = false
-			}
-		case pattern[i] == '[':
-			inClass = true
-		case pattern[i] == '|':
-			top := stack[len(stack)-1]
-			merge(top.group, top.branch)
-			top.branch = map[string]bool{}
-		case pattern[i] == '(':
-			if i+2 < len(pattern) && pattern[i+1] == '?' && pattern[i+2] == '<' &&
-				!(i+3 < len(pattern) && (pattern[i+3] == '=' || pattern[i+3] == '!')) {
-				j := i + 3
-				for j < len(pattern) && pattern[j] != '>' {
-					j++
-				}
-				name := pattern[i+3 : j]
-				for _, f := range stack {
-					if f.branch[name] {
-						return fmt.Errorf("SyntaxError: duplicate capture group name '%s' in regular expression", name)
-					}
-				}
-				stack[len(stack)-1].branch[name] = true
-				i = j
-			}
-			stack = append(stack, newFrame())
-		case pattern[i] == ')':
-			if len(stack) > 1 {
-				top := stack[len(stack)-1]
-				merge(top.group, top.branch)
-				stack = stack[:len(stack)-1]
-				merge(stack[len(stack)-1].branch, top.group)
-			}
-		}
-	}
-	return nil
-}
+const errRegExpFlags = "Invalid regular expression flags"
 
 // Option changes what a parse accepts or what it records.
 type Option func(*_parser)
@@ -418,10 +346,7 @@ func InferNames(text string, spec ast.ParseSpec) (Names, error) {
 	if spec.Eager {
 		return named, nil
 	}
-	opts := []Option{withNames(named)}
-	if spec.NoUsing {
-		opts = append(opts, WithoutUsing())
-	}
+	opts := []Option{withNames(named), Without(spec.Without)}
 	var err error
 	switch spec.Kind {
 	case ast.SourceModule:
@@ -441,9 +366,11 @@ func withNames(named Names) Option {
 	return func(p *_parser) { p.infer, p.named = true, named }
 }
 
-// WithoutUsing parses as an engine without explicit resource management does: `using` and
-// `await using` are not declarations, so `using x = y` is a syntax error.
-func WithoutUsing() Option { return func(p *_parser) { p.noUsing = true } }
+// Without parses as an engine without the features whose syntax s names does: without explicit
+// resource management `using` and `await using` are not declarations, so `using x = y` is a syntax
+// error; without import attributes `with` ends no import or export and import() takes one argument;
+// a regular expression literal is checked without the pattern syntax s leaves out.
+func Without(s ast.Syntax) Option { return func(p *_parser) { p.without |= s } }
 
 func apply(p *_parser, opts []Option) {
 	for _, o := range opts {

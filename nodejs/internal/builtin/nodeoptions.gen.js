@@ -10,9 +10,13 @@
 const { internalBinding } = require('internal/test/binding');
 const o = internalBinding('options');
 const info = o.getCLIOptionsInfo();
+const values = o.getCLIOptionsValues();
+// The flag this run needs, not the default.
+values['--expose-internals'] = false;
+values['--no-expose-internals'] = true;
 const out = {
   node: process.version,
-  values: o.getCLIOptionsValues(),
+  values,
   options: [...info.options.entries()],
   aliases: [...info.aliases.entries()],
   envInputType: [...o.getEnvOptionsInputType().entries()],

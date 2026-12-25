@@ -191,13 +191,19 @@ func (s *state) btoa(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	units := wtf8.Decode(str)
-	b := make([]byte, len(units))
-	for i, u := range units {
+	if wtf8.IsASCII(str) {
+		return r.ToValue(base64.StdEncoding.EncodeToString([]byte(str)))
+	}
+	b := make([]byte, 0, len(str))
+	for it := wtf8.NewUnits(str, 0); ; {
+		u, ok := it.Next()
+		if !ok {
+			break
+		}
 		if u > 0xFF {
 			return js.Value{}, s.thrown(s.domException("Invalid character", "InvalidCharacterError"), this, sBtoaInvalid)
 		}
-		b[i] = byte(u)
+		b = append(b, byte(u))
 	}
 	return r.ToValue(base64.StdEncoding.EncodeToString(b))
 }
@@ -213,13 +219,15 @@ func (s *state) atob(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	var data []uint16
-	for _, u := range wtf8.Decode(str) {
-		switch u {
+	// The string's bytes: a character outside ASCII, whose bytes all are, fails the alphabet's check
+	// before the length's matters, as the character does.
+	data := make([]byte, 0, len(str))
+	for i := 0; i < len(str); i++ {
+		switch c := str[i]; c {
 		case '\t', '\n', '\f', '\r', ' ':
-			continue
+		default:
+			data = append(data, c)
 		}
-		data = append(data, u)
 	}
 	if len(data)%4 == 0 && len(data) > 0 && data[len(data)-1] == '=' {
 		data = data[:len(data)-1]
@@ -236,14 +244,10 @@ func (s *state) atob(call js.FunctionCall) (js.Value, error) {
 		err := s.domException("The string to be decoded is not correctly encoded.", "InvalidCharacterError")
 		return js.Value{}, s.thrown(err, this, sAtobRemainder)
 	}
-	raw := make([]byte, len(data))
-	for i, u := range data {
-		raw[i] = byte(u)
-	}
-	out, err := base64.RawStdEncoding.DecodeString(string(raw))
+	out, err := base64.RawStdEncoding.DecodeString(string(data))
 	if err != nil {
 		// A final group with bits set past its last byte decodes anyway, as the spec's algorithm does.
-		out, _ = base64.RawStdEncoding.WithPadding(base64.NoPadding).Strict().DecodeString(string(raw))
+		out, _ = base64.RawStdEncoding.WithPadding(base64.NoPadding).Strict().DecodeString(string(data))
 	}
 	return r.ToValue(latin1String(out, 0xFF))
 }

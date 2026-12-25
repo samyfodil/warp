@@ -9,8 +9,8 @@ import (
 // codeLikeRT makes a runtime of opts with script(text), which makes a code-like object holding text
 // as its code property, which its toString returns. With callback, a code generation callback
 // compiles a code-like object's code, refuses the string "refuse", replaces the string "40" with
-// "40+2", throws for a code-like object whose code is "throw", and leaves other strings and objects
-// alone, logging each call.
+// "40+2", throws for a code-like object whose code is "throw", allows a string holding "keep" with no
+// source of its own, and leaves other strings and objects alone, logging each call.
 func codeLikeRT(t *testing.T, callback bool, opts ...Option) (*Runtime, *[]string) {
 	t.Helper()
 	r := newRT(t, opts...)
@@ -52,6 +52,8 @@ func codeLikeRT(t *testing.T, callback bool, opts ...Option) (*Runtime, *[]strin
 			return ModifyCodeGenerationFromStringsResult{CodegenAllowed: true, ModifiedSource: code}, nil
 		case kind == "refuse":
 			return ModifyCodeGenerationFromStringsResult{}, nil
+		case strings.Contains(kind, "keep"):
+			return ModifyCodeGenerationFromStringsResult{CodegenAllowed: true}, nil
 		case kind == "40":
 			s, err := r.ToValue("40+2")
 			return ModifyCodeGenerationFromStringsResult{CodegenAllowed: true, ModifiedSource: s}, err
@@ -107,7 +109,8 @@ func TestCodeLikeNoCallback(t *testing.T) {
 
 // TestCodeLikeDisallowed: in a context that disallows code generation from strings the callback
 // decides for strings too: it refuses with V8's EvalError, replaces a source, or allows it, and it
-// is told a Function constructor's source is code-like only when all its arguments are.
+// is told a Function constructor's source is code-like only when all its arguments are. Allowing without
+// a source of its own compiles the string as it is, and leaves an object as it is.
 func TestCodeLikeDisallowed(t *testing.T) {
 	r, log := codeLikeRT(t, true)
 	g := must(t)(r.NewContext(nil))
@@ -132,6 +135,9 @@ func TestCodeLikeDisallowed(t *testing.T) {
 		{`eval("1 + 1")`, "2", "1 + 1:false"},
 		{`new Function(script("return 5"))()`, "5", "(function anonymous(\n) {\nreturn 5\n}):true"},
 		{`new Function("a", script("return a"))(9)`, "9", "(function anonymous(a\n) {\nreturn a\n}):false"},
+		{`eval("/*keep*/ 6")`, "6", "/*keep*/ 6:false"},
+		{`new Function("/*keep*/ return 4")()`, "4", "(function anonymous(\n) {\n/*keep*/ return 4\n}):false"},
+		{`typeof eval({})`, "object", "object:false"},
 	} {
 		*log = nil
 		if got := run(c.src); !strings.HasPrefix(got, c.want) {

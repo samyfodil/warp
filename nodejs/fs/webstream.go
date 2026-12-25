@@ -102,7 +102,7 @@ func (a *api) fhReadableWebStream(c js.FunctionCall) (js.Value, error) {
 		if !typ.IsUndefined() && !typ.IsString() {
 			return js.Value{}, errors.ArgType(r, "options.type", []string{"string"}, typ)
 		}
-		if !typ.IsString() || typ.String() != "bytes" {
+		if !typ.EqualsString("bytes") {
 			if err := warning.Emit(r, "A non-\"bytes\" options.type has no effect. A byte-oriented steam is always created.",
 				"ExperimentalWarning", ""); err != nil {
 				return js.Value{}, err

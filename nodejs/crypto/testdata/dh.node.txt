@@ -1,0 +1,402 @@
+lengths generatePrime:3:generatePrime:object generatePrimeSync:1:generatePrimeSync:object checkPrime:1:checkPrime:object checkPrimeSync:1:checkPrimeSync:object createDiffieHellman:4:createDiffieHellman:object createDiffieHellmanGroup:1:createDiffieHellmanGroup:object getDiffieHellman:1:createDiffieHellmanGroup:object createECDH:1:createECDH:object diffieHellman:2:diffieHellman:object DiffieHellman:4:DiffieHellman:object DiffieHellmanGroup:1:DiffieHellmanGroup:object ECDH:1:ECDH:object
+same fn true
+keys order checkPrime,checkPrimeSync,createCipheriv,createDecipheriv,createDiffieHellman,createDiffieHellmanGroup,createECDH,createHash,createVerify,diffieHellman,generatePrime,generatePrimeSync,getCiphers,getCurves,getDiffieHellman,getHashes,Decipheriv,DiffieHellman,DiffieHellmanGroup,ECDH,Hash
+protos constructor:4:DiffieHellman,generateKeys:1:dhGenerateKeys,computeSecret:3:dhComputeSecret,getPrime:1:dhGetPrime,getGenerator:1:dhGetGenerator,getPublicKey:1:dhGetPublicKey,getPrivateKey:1:dhGetPrivateKey,setPublicKey:2:setPublicKey,setPrivateKey:2:setPrivateKey | constructor:1:DiffieHellmanGroup,generateKeys:1:dhGenerateKeys,computeSecret:3:dhComputeSecret,getPrime:1:dhGetPrime,getGenerator:1:dhGetGenerator,getPublicKey:1:dhGetPublicKey,getPrivateKey:1:dhGetPrivateKey | constructor:1:ECDH,computeSecret:3:dhComputeSecret,setPrivateKey:2:setPrivateKey,setPublicKey:2:setPublicKey,getPrivateKey:1:dhGetPrivateKey,generateKeys:2:generateKeys,getPublicKey:2:getPublicKey
+ECDH own length,name,prototype,convertKey 5 convertKey
+shared methods true,true,false,true
+gen 512 undefined 0 64 02 24 23 true true 64
+gen 512 5 0 64 05 60 59 true true 64
+gen 512 3 0 64 03 12 11 true true 64
+gen 512 7 0 64 07 12 11 true true 64
+gen 512 1 throws Error ERR_OSSL_DH_BAD_GENERATOR error:02800065:Diffie-Hellman routines::bad generator library,reason,code
+gen 512 0 0 64 02 24 23 true true 64
+gen 512 -1 throws Error ERR_OSSL_DH_BAD_GENERATOR error:02800065:Diffie-Hellman routines::bad generator library,reason,code
+gen 512 4 0 64 04 12 11 true true 64
+gen 256 2 throws TypeError ERR_INVALID_ARG_VALUE Invalid DH parameters code
+gen 511 2 throws TypeError ERR_INVALID_ARG_VALUE Invalid DH parameters code
+gen 64 2 throws TypeError ERR_INVALID_ARG_VALUE Invalid DH parameters code
+gen 5 2 throws TypeError ERR_INVALID_ARG_VALUE Invalid DH parameters code
+gen 2 2 throws TypeError ERR_INVALID_ARG_VALUE Invalid DH parameters code
+gen 1 2 throws Error ERR_OSSL_DH_MODULUS_TOO_SMALL error:0280007E:Diffie-Hellman routines::modulus too small opensslErrorStack,library,reason,code
+gen 0 2 throws Error ERR_OSSL_DH_MODULUS_TOO_SMALL error:0280007E:Diffie-Hellman routines::modulus too small library,reason,code
+gen -5 2 throws Error ERR_OSSL_DH_MODULUS_TOO_SMALL error:0280007E:Diffie-Hellman routines::modulus too small library,reason,code
+gen 10001 2 throws TypeError ERR_INVALID_ARG_VALUE Invalid DH parameters code
+gen 100000 2 throws TypeError ERR_INVALID_ARG_VALUE Invalid DH parameters code
+gen not int32 generator throws TypeError ERR_INVALID_ARG_TYPE Second argument must be an int32 code
+gen string generator throws TypeError ERR_INVALID_ARG_TYPE Second argument must be an int32 code
+float throws RangeError ERR_OUT_OF_RANGE The value of "sizeOrKey" is out of range. It must be an integer. Received 512.5 code
+2^31 throws RangeError ERR_OUT_OF_RANGE The value of "sizeOrKey" is out of range. It must be >= -2147483648 && <= 2147483647. Received 2147483648 code
+prime gen 2 0 02 true 128
+prime gen 3 0 03 true 128
+prime gen 5 0 05 true 128
+prime gen 1 throws Error ERR_OSSL_DH_BAD_GENERATOR error:02800065:Diffie-Hellman routines::bad generator library,reason,code
+prime gen 0 0 02 true 128
+prime gen -1 throws Error ERR_OSSL_DH_BAD_GENERATOR error:02800065:Diffie-Hellman routines::bad generator library,reason,code
+prime gen buf:02/1 0 02 true 128
+prime gen buf:01/1 throws Error ERR_OSSL_DH_BAD_GENERATOR error:02800065:Diffie-Hellman routines::bad generator library,reason,code
+prime gen buf:00/1 throws Error ERR_OSSL_DH_BAD_GENERATOR error:02800065:Diffie-Hellman routines::bad generator library,reason,code
+prime gen buf:/0 throws Error ERR_OSSL_DH_BAD_GENERATOR error:02800065:Diffie-Hellman routines::bad generator library,reason,code
+prime gen 02 0 02 true 128
+prime gen AgM= throws Error ERR_OSSL_DH_BAD_GENERATOR error:02800065:Diffie-Hellman routines::bad generator library,reason,code
+prime gen buf:ffffffff/128 throws Error ERR_CRYPTO_OPERATION_FAILED Key generation failed code
+prime gen buf:01ffffff/129 8 01ffffffffffffff true 128
+prime gen buf:000002/3 0 02 true 128
+base64 gen enc 0203
+prime hex 0
+prime hex gen hex 05
+prime latin1 gen 03
+prime 23 128 2 throws ERR_CRYPTO_OPERATION_FAILED Key generation failed
+prime 24 129 2 throws ERR_CRYPTO_OPERATION_FAILED Key generation failed
+prime 0 throws Error ERR_CRYPTO_INVALID_STATE p is null code
+prime empty throws Error ERR_CRYPTO_INVALID_STATE p is null code
+prime 2^256-1 129 64 throws ERR_CRYPTO_OPERATION_FAILED Key generation failed
+prime not safe 512 2 128 true 64
+prime safe 512 0 128 true 64
+prime safe 256 128 64 throws ERR_CRYPTO_OPERATION_FAILED Key generation failed
+prime modp2 || 01 1 258 true 129
+g=p 8 throws ERR_CRYPTO_OPERATION_FAILED Key generation failed ffffff
+g=p setPriv throws Error ERR_CRYPTO_OPERATION_FAILED Key generation failed code
+g=p+1 8 true ffffff
+g=p+1 setPriv 01
+g=p-1 8 true ffffff
+g=p-1 setPriv ffffffffffff
+g=p+2 8 true ffffff
+g=p+2 setPriv 20
+g=2p 8 throws ERR_CRYPTO_OPERATION_FAILED Key generation failed 01ffff
+g=2p setPriv throws Error ERR_CRYPTO_OPERATION_FAILED Key generation failed code
+g=2p+2 8 true 01ffff
+g=2p+2 setPriv 20
+generator big 8
+types throws TypeError ERR_INVALID_ARG_TYPE The "sizeOrKey" argument must be one of type number or string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView. Received type boolean (true) code
+types gen throws TypeError ERR_INVALID_ARG_TYPE The "generator" argument must be one of type number or string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView. Received type boolean (true) code
+types gen obj throws TypeError ERR_INVALID_ARG_TYPE The "generator" argument must be one of type number or string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView. Received an instance of Object code
+gen float throws RangeError ERR_OUT_OF_RANGE The value of "generator" is out of range. It must be an integer. Received 2.5 code
+dh encodings throws TypeError ERR_UNKNOWN_ENCODING Unknown encoding: 05 code
+DiffieHellman call true
+Group call true
+pub before throws Error ERR_CRYPTO_INVALID_STATE No public key - did you forget to generate one? code
+priv before throws Error ERR_CRYPTO_INVALID_STATE No private key - did you forget to generate one? code
+secret before 0
+nopriv valid 
+nopriv zero throws RangeError ERR_CRYPTO_INVALID_KEYLEN Supplied key is too small code
+setPrivateKey pub throws Error ERR_CRYPTO_INVALID_STATE No public key - did you forget to generate one? code
+setPrivateKey gen 9a3a09a0aad21411 0102030405
+secret a78237fe3410bfcb 128 p4I3/jQQv8
+computeSecret 0 throws RangeError ERR_CRYPTO_INVALID_KEYLEN Supplied key is too small code
+computeSecret 1 throws RangeError ERR_CRYPTO_INVALID_KEYLEN Supplied key is too small code
+computeSecret 2 9a3a09a0aad21411 128
+computeSecret p-1 throws RangeError ERR_CRYPTO_INVALID_KEYLEN Supplied key is too large code
+computeSecret p throws RangeError ERR_CRYPTO_INVALID_KEYLEN Supplied key is too large code
+computeSecret p+1 throws RangeError ERR_CRYPTO_INVALID_KEYLEN Supplied key is too large code
+computeSecret p+2 throws RangeError ERR_CRYPTO_INVALID_KEYLEN Supplied key is too large code
+computeSecret 2p+2 throws RangeError ERR_CRYPTO_INVALID_KEYLEN Supplied key is too large code
+computeSecret p-2 65c5f65f552debee 128
+computeSecret 3 db1a56de71fca8d3 128
+computeSecret p*p throws RangeError ERR_CRYPTO_INVALID_KEYLEN Supplied key is too large code
+computeSecret huge throws RangeError ERR_CRYPTO_INVALID_KEYLEN Supplied key is too large code
+computeSecret empty throws RangeError ERR_CRYPTO_INVALID_KEYLEN Supplied key is too small code
+computeSecret long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Supplied key is too large code
+setPublicKey 05 throws ERR_CRYPTO_INVALID_STATE No private key - did you forget to generate one?
+setPrivateKey 0 throws Error ERR_CRYPTO_INVALID_STATE No public key - did you forget to generate one? code
+setPrivateKey big throws Error ERR_CRYPTO_INVALID_STATE No public key - did you forget to generate one? code
+priv 0 key 01 
+priv 1 key 02 00000000
+priv q key 01 
+priv p-1 key 01 
+small secret padding throws Error ERR_CRYPTO_OPERATION_FAILED Key generation failed code
+pub stays 09 08
+pubkey pad 02 01 1
+priv leading zeros 03
+pub leading zeros 03
+secret padded 1 128 000000
+pub padded 1 1
+setPrivateKey types throws TypeError ERR_INVALID_ARG_TYPE The "key" argument must be of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView. Received type number (5) code
+setPublicKey enc Cgs=
+computeSecret enc 0000000000000000
+computeSecret bad enc throws TypeError ERR_UNKNOWN_ENCODING Unknown encoding: nope code
+computeSecret type throws TypeError ERR_INVALID_ARG_TYPE The "key" argument must be of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView. Received type number (5) code
+getPrime enc throws TypeError ERR_UNKNOWN_ENCODING Unknown encoding: nope code
+small p compute 00 00
+small p compute nopriv 00
+even p 1
+even p gen throws Error ERR_CRYPTO_OPERATION_FAILED Key generation failed code
+even p compute 
+huge p 257 1251
+huge p gen throws Error ERR_CRYPTO_OPERATION_FAILED Key generation failed code
+huge p compute 0
+giant p throws Error ERR_CRYPTO_OPERATION_FAILED Checking DH parameters failed code
+group modp1 0 96 02 b52ba6a30265 96 undefined undefined verifyError true true
+group modp2 0 128 02 3f35a3f5f6c4 128 undefined undefined verifyError true true
+group modp5 0 192 02 64fcc83ec403 25 undefined undefined verifyError true true
+group modp14 0 256 02 d66436f79bbd 29 undefined undefined verifyError true true
+group modp15 0 384 02 48cf8b092fbc 35 undefined undefined verifyError true true
+group modp16 0 512 02 4ee95187682b 41 undefined undefined verifyError true true
+group modp17 0 768 02 d1bfe6d0925c 47 undefined undefined verifyError true true
+group modp18 0 1024 02 39ab4feab950 50 undefined undefined verifyError true true
+group MODP14 0 256 02 d66436f79bbd 29 undefined undefined verifyError true true
+group modp3 throws Error ERR_CRYPTO_UNKNOWN_DH_GROUP Unknown DH group code
+group nope throws Error ERR_CRYPTO_UNKNOWN_DH_GROUP Unknown DH group code
+group ffdhe2048 throws Error ERR_CRYPTO_UNKNOWN_DH_GROUP Unknown DH group code
+getDiffieHellman type throws TypeError ERR_INVALID_ARG_TYPE Group name must be a string code
+group same keys true
+dh same keys true
+group agree true 256
+modp14 pub 2 256
+modp14 pub 3 256
+modp14 pub 4 256
+modp14 pub 5 256
+modp14 pub p-2 throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Unspecified validation error code
+modp14 pub p-3 throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Unspecified validation error code
+modp14 as prime throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Unspecified validation error code
+modp14 gen 5 0 256
+modp14 setPriv long b779d89f 40
+setPublicKey big then gen 19
+props verifyError | object
+verifyError desc {"value":0,"writable":false,"enumerable":true,"configurable":false}
+inspect dh DiffieHellman {
+  verifyError: 0,
+  [Symbol(kHandle)]: DiffieHellman { verifyError: [Getter] }
+}
+inspect group DiffieHellmanGroup {
+  verifyError: 0,
+  [Symbol(kHandle)]: DiffieHellmanGroup { verifyError: [Getter] }
+}
+inspect ecdh ECDH { [Symbol(kHandle)]: ECDH {} }
+createECDH prime256v1 65 true 33 true
+createECDH P-256 throws TypeError ERR_CRYPTO_INVALID_CURVE Invalid EC curve name code
+createECDH secp384r1 97 true 49 true
+createECDH secp521r1 133 true 67 true
+createECDH x25519 throws TypeError ERR_CRYPTO_INVALID_CURVE Invalid EC curve name code
+createECDH X25519 throws Error ERR_CRYPTO_OPERATION_FAILED Failed to create key using named curve code
+createECDH Ed25519 throws TypeError ERR_CRYPTO_INVALID_CURVE Invalid EC curve name code
+createECDH nope throws TypeError ERR_CRYPTO_INVALID_CURVE Invalid EC curve name code
+createECDH PRIME256V1 throws TypeError ERR_CRYPTO_INVALID_CURVE Invalid EC curve name code
+createECDH type throws TypeError ERR_INVALID_ARG_TYPE The "curve" argument must be of type string. Received type number (5) code
+prime256v1 pub 046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5
+prime256v1 pub forms 03670d3f7fc470fa1e33ba30dba546ee667dc2a151dc4df039150cead8788dfb99 B2cNP3/EcPoe 65
+prime256v1 priv 0102030405060708090a
+prime256v1 secret 670d3f7fc470fa1e33ba30dba546ee667dc2a151dc4df039150cead8788dfb99 Zw0/f8Rw+h4zujDbpUbuZn3CoVHcTfA5FQzq2HiN+5k= 32
+prime256v1 generateKeys replaces 33 true true
+prime256v1 agree true 32
+prime256v1 setPrivateKey 0 throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Private key is not valid for specified curve. code
+prime256v1 setPrivateKey n throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Private key is not valid for specified curve. code
+prime256v1 setPrivateKey n-1 ffffffff 32 046b17d1f2
+prime256v1 setPrivateKey n+1 throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Private key is not valid for specified curve. code
+prime256v1 setPrivateKey long throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Private key is not valid for specified curve. code
+prime256v1 setPrivateKey empty throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Private key is not valid for specified curve. code
+prime256v1 setPrivateKey 00..01 01 1 046b17d1f2
+prime256v1 computeSecret inf throws Error ERR_CRYPTO_OPERATION_FAILED Failed to compute ECDH key code
+prime256v1 setPublicKey inf 00
+prime256v1 convertKey inf 00
+prime256v1 computeSecret bad throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+prime256v1 setPublicKey bad throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+prime256v1 convertKey bad throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+prime256v1 computeSecret short throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+prime256v1 setPublicKey short throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+prime256v1 convertKey short throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+prime256v1 computeSecret x only throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+prime256v1 setPublicKey x only throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+prime256v1 convertKey x only throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+prime256v1 computeSecret type 05 throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+prime256v1 setPublicKey type 05 throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+prime256v1 convertKey type 05 throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+prime256v1 computeSecret hybrid wrong 670d3f7fc470fa1e
+prime256v1 setPublicKey hybrid wrong 04670d3f7f
+prime256v1 convertKey hybrid wrong 03670d3f7fc470fa1e33ba30dba546ee667dc2a151dc4df039150cead8788dfb99
+prime256v1 computeSecret hybrid throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+prime256v1 setPublicKey hybrid throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+prime256v1 convertKey hybrid throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+prime256v1 computeSecret empty throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+prime256v1 setPublicKey empty throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+prime256v1 convertKey empty 
+prime256v1 convertKey 03670d3f7fc470fa1e33ba30dba546ee667dc2a151dc4df039150cead8788dfb99 04670d3f7fc470fa1e33ba30dba546ee667dc2a151dc4df039150cead8788dfb99de7a4376e7fa22b857661b66e981e8d3f8adc82441aba7bc496d1707efb115fb B2cNP3/EcPoeM7ow26VG7mZ9wqFR3E3wORUM6th4jfuZ3npDduf6IrhXZhtm6YHo0/ityCRBq6e8SW0XB++xFfs=
+secp384r1 pub 04aa87ca22be8b05378eb1c71ef320ad746e1d3b628ba79b9859f741e082542a385502f25dbf55296c3a545e3872760ab73617de4a96262c6f5d9e98bf9292dc29f8f41dbd289a147ce9da3113b5f0b8c00a60b1ce1d7e819d7a431d7c90ea0e5f
+secp384r1 pub forms 020e3c10fd0c2ac9e7a8e50058a51043238366d11f9c499a401739c26526ead429609eb87211484ee2b8a54012bb384355 Bg48EP0MKsnn 97
+secp384r1 priv 0102030405060708090a
+secp384r1 secret 0e3c10fd0c2ac9e7a8e50058a51043238366d11f9c499a401739c26526ead429609eb87211484ee2b8a54012bb384355 DjwQ/Qwqyeeo5QBYpRBDI4Nm0R+cSZpAFznCZSbq1ClgnrhyEUhO4rilQBK7OENV 48
+secp384r1 generateKeys replaces 49 true true
+secp384r1 agree true 48
+secp384r1 setPrivateKey 0 throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Private key is not valid for specified curve. code
+secp384r1 setPrivateKey n throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Private key is not valid for specified curve. code
+secp384r1 setPrivateKey n-1 ffffffff 48 04aa87ca22
+secp384r1 setPrivateKey n+1 throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Private key is not valid for specified curve. code
+secp384r1 setPrivateKey long throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Private key is not valid for specified curve. code
+secp384r1 setPrivateKey empty throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Private key is not valid for specified curve. code
+secp384r1 setPrivateKey 00..01 01 1 04aa87ca22
+secp384r1 computeSecret inf throws Error ERR_CRYPTO_OPERATION_FAILED Failed to compute ECDH key code
+secp384r1 setPublicKey inf 00
+secp384r1 convertKey inf 00
+secp384r1 computeSecret bad throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+secp384r1 setPublicKey bad throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp384r1 convertKey bad throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp384r1 computeSecret short throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+secp384r1 setPublicKey short throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp384r1 convertKey short throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp384r1 computeSecret x only throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+secp384r1 setPublicKey x only throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp384r1 convertKey x only throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp384r1 computeSecret type 05 throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+secp384r1 setPublicKey type 05 throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp384r1 convertKey type 05 throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp384r1 computeSecret hybrid wrong throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+secp384r1 setPublicKey hybrid wrong throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp384r1 convertKey hybrid wrong throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp384r1 computeSecret hybrid 0e3c10fd0c2ac9e7
+secp384r1 setPublicKey hybrid 040e3c10fd
+secp384r1 convertKey hybrid 020e3c10fd0c2ac9e7a8e50058a51043238366d11f9c499a401739c26526ead429609eb87211484ee2b8a54012bb384355
+secp384r1 computeSecret empty throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+secp384r1 setPublicKey empty throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp384r1 convertKey empty 
+secp384r1 convertKey 020e3c10fd0c2ac9e7a8e50058a51043238366d11f9c499a401739c26526ead429609eb87211484ee2b8a54012bb384355 040e3c10fd0c2ac9e7a8e50058a51043238366d11f9c499a401739c26526ead429609eb87211484ee2b8a54012bb384355b1e6ec98914cbe720de7c71cdbe464b55a99e2deadb5625a8d2e5149d57bace928912502fc59d7e67afebc863b08c6a6 Bg48EP0MKsnnqOUAWKUQQyODZtEfnEmaQBc5wmUm6tQpYJ64chFITuK4pUASuzhDVbHm7JiRTL5yDefHHNvkZLVameLerbViWo0uUUnVe6zpKJElAvxZ1+Z6/ryGOwjGpg==
+secp521r1 pub 0400c6858e06b70404e9cd9e3ecb662395b4429c648139053fb521f828af606b4d3dbaa14b5e77efe75928fe1dc127a2ffa8de3348b3c1856a429bf97e7e31c2e5bd66011839296a789a3bc0045c8a5fb42c7d1bd998f54449579b446817afbd17273e662c97ee72995ef42640c550b9013fad0761353c7086a272c24088be94769fd16650
+secp521r1 pub forms 03000588574e4c5b9d7a69bd47e1b5b53ec30fc401a9a0622505964a8e5babf50fe4bea4cecadfcc97f3c434242c5d79f956bba31ef36334cf0122604cb147728e1d2b BwAFiFdOTFud 133
+secp521r1 priv 0102030405060708090a
+secp521r1 secret 000588574e4c5b9d7a69bd47e1b5b53ec30fc401a9a0622505964a8e5babf50fe4bea4cecadfcc97f3c434242c5d79f956bba31ef36334cf0122604cb147728e1d2b AAWIV05MW516ab1H4bW1PsMPxAGpoGIlBZZKjlur9Q/kvqTOyt/Ml/PENCQsXXn5VrujHvNjNM8BImBMsUdyjh0r 66
+secp521r1 generateKeys replaces 67 true true
+secp521r1 agree true 66
+secp521r1 setPrivateKey 0 throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Private key is not valid for specified curve. code
+secp521r1 setPrivateKey n throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Private key is not valid for specified curve. code
+secp521r1 setPrivateKey n-1 throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Private key is not valid for specified curve. code
+secp521r1 setPrivateKey n+1 throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Private key is not valid for specified curve. code
+secp521r1 setPrivateKey long throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Private key is not valid for specified curve. code
+secp521r1 setPrivateKey empty throws RangeError ERR_CRYPTO_INVALID_KEYTYPE Private key is not valid for specified curve. code
+secp521r1 setPrivateKey 00..01 01 1 0400c6858e
+secp521r1 computeSecret inf throws Error ERR_CRYPTO_OPERATION_FAILED Failed to compute ECDH key code
+secp521r1 setPublicKey inf 00
+secp521r1 convertKey inf 00
+secp521r1 computeSecret bad throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+secp521r1 setPublicKey bad throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp521r1 convertKey bad throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp521r1 computeSecret short throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+secp521r1 setPublicKey short throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp521r1 convertKey short throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp521r1 computeSecret x only throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+secp521r1 setPublicKey x only throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp521r1 convertKey x only throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp521r1 computeSecret type 05 throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+secp521r1 setPublicKey type 05 throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp521r1 convertKey type 05 throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp521r1 computeSecret hybrid wrong 000588574e4c5b9d
+secp521r1 setPublicKey hybrid wrong 0400058857
+secp521r1 convertKey hybrid wrong 03000588574e4c5b9d7a69bd47e1b5b53ec30fc401a9a0622505964a8e5babf50fe4bea4cecadfcc97f3c434242c5d79f956bba31ef36334cf0122604cb147728e1d2b
+secp521r1 computeSecret hybrid throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+secp521r1 setPublicKey hybrid throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp521r1 convertKey hybrid throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp521r1 computeSecret empty throws Error ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve code
+secp521r1 setPublicKey empty throws Error ERR_CRYPTO_OPERATION_FAILED Failed to convert Buffer to EC_POINT code
+secp521r1 convertKey empty 
+secp521r1 convertKey 03000588574e4c5b9d7a69bd47e1b5b53ec30fc401a9a0622505964a8e5babf50fe4bea4cecadfcc97f3c434242c5d79f956bba31ef36334cf0122604cb147728e1d2b 04000588574e4c5b9d7a69bd47e1b5b53ec30fc401a9a0622505964a8e5babf50fe4bea4cecadfcc97f3c434242c5d79f956bba31ef36334cf0122604cb147728e1d2b006db108cada11b76e15926ba4047634b87cdcdb4ac8c826940e548fa8c54a5d820fdcb3b62c3a56d84c5ad913e20d77d847bdae3723403175785c438e8a5ce009b1 BwAFiFdOTFudemm9R+G1tT7DD8QBqaBiJQWWSo5bq/UP5L6kzsrfzJfzxDQkLF15+Va7ox7zYzTPASJgTLFHco4dKwBtsQjK2hG3bhWSa6QEdjS4fNzbSsjIJpQOVI+oxUpdgg/cs7YsOlbYTFrZE+INd9hHva43I0AxdXhcQ46KXOAJsQ==
+ecdh pub before throws Error ERR_CRYPTO_OPERATION_FAILED Failed to get ECDH public key code
+ecdh priv before throws Error ERR_CRYPTO_OPERATION_FAILED Failed to get ECDH private key code
+ecdh secret before throws RangeError ERR_CRYPTO_INVALID_KEYPAIR Invalid key pair code
+format bad throws TypeError ERR_CRYPTO_ECDH_INVALID_FORMAT Invalid ECDH format: nope code
+format gen bad throws TypeError ERR_CRYPTO_ECDH_INVALID_FORMAT Invalid ECDH format: nope code
+convertKey curve throws TypeError ERR_CRYPTO_INVALID_CURVE Invalid EC curve name code
+convertKey not a curve throws Error ERR_CRYPTO_OPERATION_FAILED Failed to get EC_GROUP code
+convertKey curve type throws TypeError ERR_INVALID_ARG_TYPE The "curve" argument must be of type string. Received type number (5) code
+convertKey format throws TypeError ERR_CRYPTO_ECDH_INVALID_FORMAT Invalid ECDH format: nope code
+setPublicKey pub only 0451590b7a throws ERR_CRYPTO_OPERATION_FAILED Failed to get ECDH private key throws ERR_CRYPTO_OPERATION_FAILED Failed to compute ECDH key
+pub after setPublic then priv 048e533b6fa0 throws ERR_CRYPTO_INVALID_KEYPAIR Invalid key pair
+ECDH props  function true
+dh ec true
+dh ec matches ECDH true
+dh ec priv as pub 32
+dh x25519 true
+dh x448 56
+dh curves throws Error ERR_OSSL_MISMATCHING_DOMAIN_PARAMETERS error:1C8000CB:Provider routines::mismatching domain parameters library,reason,code
+dh types throws Error ERR_CRYPTO_INCOMPATIBLE_KEY Incompatible key types for Diffie-Hellman: ec and x25519 code
+dh ed throws Error ERR_CRYPTO_INCOMPATIBLE_KEY Incompatible key types for Diffie-Hellman: ed25519 and ed25519 code
+dh pub as priv throws TypeError ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE Invalid key object type public, expected private. code
+dh secret key throws TypeError ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE Invalid key object type secret, expected private. code
+dh not key throws TypeError ERR_INVALID_ARG_VALUE The property 'options.privateKey' is invalid. Received 'x' code
+dh pub not key throws TypeError ERR_INVALID_ARG_VALUE The property 'options.publicKey' is invalid. Received {} code
+dh pub secret throws TypeError ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE Invalid key object type secret, expected private or public. code
+dh options throws TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (5) code
+dh cb type throws TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received type number (5) code
+dh x25519 low order throws Error ERR_OSSL_FAILED_DURING_DERIVATION error:1C8000A4:Provider routines::failed during derivation library,reason,code
+gp 1 undefined throws Error undefined error:01800076:bignum routines::bits too small 
+gp 2 undefined ab(1) 2
+gp 3 undefined ab(1) 3
+gp 4 undefined ab(1) 4
+gp 8 undefined ab(1) 8
+gp 2 { safe: true } throws Error undefined error:01800076:bignum routines::bits too small 
+gp 3 { safe: true } ab(1) 3
+gp 4 { safe: true } throws Error undefined error:01800076:bignum routines::bits too small 
+gp 5 { safe: true } throws Error undefined error:01800076:bignum routines::bits too small 
+gp 6 { safe: true } ab(1) 6
+gp 16 { add: 12n, rem: 11n } ab 16 11 true
+gp 16 { add: 12n, rem: 11n, safe: true } ab 16 11 true
+gp 8 { add: 1024n } throws RangeError ERR_OUT_OF_RANGE invalid options.add code
+gp 16 { add: 12n, rem: 12n } throws RangeError ERR_OUT_OF_RANGE invalid options.rem code
+gp 16 { add: 12n, rem: 13n } throws RangeError ERR_OUT_OF_RANGE invalid options.rem code
+gp 16 { rem: 3n } ab(2) 16
+gp 16 { add: 6n } ab 16 1 true
+gp 16 { add: <Buffer 0c>, rem: Uint8Array(1) [ 11 ] } ab 16 11 true
+gp 64 { bigint: true } big 64 true
+gp 64 { bigint: 1 } throws TypeError ERR_INVALID_ARG_TYPE The "options.bigint" property must be of type boolean. Received type number (1) code
+gp 64 { safe: 1 } throws TypeError ERR_INVALID_ARG_TYPE The "options.safe" property must be of type boolean. Received type number (1) code
+gp 64 { add: 'x' } throws TypeError ERR_INVALID_ARG_TYPE The "options.add" property must be of type bigint or an instance of ArrayBuffer, TypedArray, Buffer, or DataView. Received type string ('x') code
+gp 64 { rem: -1n } throws RangeError ERR_OUT_OF_RANGE The value of "options.rem" is out of range. It must be >= 0. Received -1n code
+gp 64 null throws TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received null code
+gp 64 5 throws TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (5) code
+gp 0 undefined throws RangeError ERR_OUT_OF_RANGE The value of "size" is out of range. It must be >= 1 && <= 2147483647. Received 0 code
+gp -1 undefined throws RangeError ERR_OUT_OF_RANGE The value of "size" is out of range. It must be >= 1 && <= 2147483647. Received -1 code
+gp 1.5 undefined throws RangeError ERR_OUT_OF_RANGE The value of "size" is out of range. It must be an integer. Received 1.5 code
+gp 8 undefined throws TypeError ERR_INVALID_ARG_TYPE The "size" argument must be of type number. Received type string ('8') code
+gp 2147483648 undefined throws RangeError ERR_OUT_OF_RANGE The value of "size" is out of range. It must be >= 1 && <= 2147483647. Received 2147483648 code
+gp 256 safe 256 true true
+gp 128 add rem 128 7 true
+gp2 rounds 03
+gp3 rounds 07
+gp3 safe rounds 07
+gp6 safe rounds 3b
+gp5 rounds 1d,1f
+gp4 add 6 rounds 0d
+gp5 add 6 rem 5 11,17,1d,29
+gp5 add 12 rem 11 safe 17,2f
+cp 0 false
+cp 1 false
+cp 2 true
+cp 3 true
+cp 4 false
+cp 5 true
+cp 9 false
+cp 561 false
+cp 170141183460469231731687303715884105727 true
+cp 340282366920938463463374607431768211457 false
+cp 6864797660130609714981900799081393217269435300143305409394463459185543183397656052122559640661454554977296311391480858037121987999716643812574028291115057151 true
+cp -1 throws RangeError ERR_OUT_OF_RANGE The value of "candidate" is out of range. It must be >= 0. Received -1n code
+cp <Buffer > false
+cp <Buffer 00 00 07> true
+cp Uint16Array(1) [ 7 ] false
+cp ArrayBuffer { [Uint8Contents]: <00>, byteLength: 1 } false
+cp DataView {
+  byteLength: 2,
+  byteOffset: 0,
+  buffer: ArrayBuffer { [Uint8Contents]: <00 00>, byteLength: 2 }
+} false
+cp 'x' throws TypeError ERR_INVALID_ARG_TYPE The "candidate" argument must be of type bigint or an instance of ArrayBuffer, TypedArray, Buffer, or DataView. Received type string ('x') code
+cp 7 throws TypeError ERR_INVALID_ARG_TYPE The "candidate" argument must be of type bigint or an instance of ArrayBuffer, TypedArray, Buffer, or DataView. Received type number (7) code
+cp opt { checks: 1 } true
+cp opt { checks: 0 } true
+cp opt { checks: -1 } throws RangeError ERR_OUT_OF_RANGE The value of "options.checks" is out of range. It must be >= 0 && <= 2147483647. Received -1 code
+cp opt { checks: 1.5 } throws RangeError ERR_OUT_OF_RANGE The value of "options.checks" is out of range. It must be an integer. Received 1.5 code
+cp opt { checks: '1' } throws TypeError ERR_INVALID_ARG_TYPE The "options.checks" property must be of type number. Received type string ('1') code
+cp opt null throws TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received null code
+cp opt 5 throws TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (5) code
+cp opt { checks: 2147483648 } throws RangeError ERR_OUT_OF_RANGE The value of "options.checks" is out of range. It must be >= 0 && <= 2147483647. Received 2147483648 code
+gp cb type throws TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received undefined code
+gp cb opt throws TypeError ERR_INVALID_ARG_TYPE The "options.safe" property must be of type boolean. Received type number (1) code
+cp cb type throws TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received undefined code
+cp cb opt throws RangeError ERR_OUT_OF_RANGE The value of "options.checks" is out of range. It must be >= 0 && <= 2147483647. Received -1 code
+cp bad cand cb throws TypeError ERR_INVALID_ARG_TYPE The "candidate" argument must be of type bigint or an instance of ArrayBuffer, TypedArray, Buffer, or DataView. Received type string ('x') code
+dh async 2 null 32 DHBitsJob
+dh async curves 1 Error undefined error:1C8000CB:Provider routines::mismatching domain parameters  undefined DHBitsJob
+dh async low order 1 Error undefined error:1C8000A4:Provider routines::failed during derivation  undefined DHBitsJob
+gp async err 1 Error undefined error:01800076:bignum routines::bits too small  undefined Object
+gp async safe err 1 Error undefined error:01800076:bignum routines::bits too small  undefined Object
+gp async 2 undefined big 16 true Object
+gp async ab 2 undefined ab(3) 24 Object
+cp async 2 undefined true CheckPrimeJob
+cp async opt 2 undefined false CheckPrimeJob
+cp async after sync code false

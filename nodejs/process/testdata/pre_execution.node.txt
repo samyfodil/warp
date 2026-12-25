@@ -1,0 +1,25 @@
+keys setupUserModules,prepareMainThreadExecution,prepareWorkerThreadExecution,prepareShadowRealmExecution,markBootstrapComplete,loadPreloadModules,initializeFrozenIntrinsics
+setupUserModules fn "setupUserModules" 0 [length name prototype] true
+prepareMainThreadExecution fn "prepareMainThreadExecution" 0 [length name prototype] true
+prepareWorkerThreadExecution fn "prepareWorkerThreadExecution" 0 [length name prototype] true
+prepareShadowRealmExecution fn "prepareShadowRealmExecution" 0 [length name prototype] true
+markBootstrapComplete fn "markBootstrapComplete" 0 [length name prototype] true
+loadPreloadModules fn "loadPreloadModules" 0 [length name prototype] true
+initializeFrozenIntrinsics fn "initializeFrozenIntrinsics" 0 [length name prototype] true
+warning listeners 1
+markBootstrapComplete -> undefined
+loadPreloadModules -> undefined
+initializeFrozenIntrinsics -> undefined
+setupUserModules threw Error ERR_INTERNAL_ASSERTION
+   assert (node:internal/assert:11:11) | Object.setupUserModules (node:internal/process/pre_execution:164:3) | <file>:38:32
+prepareMainThreadExecution -> true
+prepareMainThreadExecution no expand -> undefined
+warning listeners 3
+prepareWorkerThreadExecution threw Error ERR_INTERNAL_ASSERTION
+   assert (node:internal/assert:11:11) | prepareExecution (node:internal/process/pre_execution:145:5) | Object.prepareWorkerThreadExecution (node:internal/process/pre_execution:55:3) | <file>:43:44
+exitCode undefined false
+warning listeners 4
+navigator function undefined true true object false
+prepareShadowRealmExecution threw Error ERR_INTERNAL_ASSERTION
+   assert (node:internal/assert:11:11) | setupUserModules (node:internal/process/pre_execution:164:3) | Object.prepareShadowRealmExecution (node:internal/process/pre_execution:69:3) | <file>:49:43
+warning listeners 4

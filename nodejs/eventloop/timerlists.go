@@ -452,7 +452,7 @@ func (t *Timers) processTimers(now float64) (next float64, err error) {
 				}
 				if ran {
 					t.r.MoveFrame(s.timersTicks)
-					if err := t.loop.runNextTicks(); err != nil {
+					if err := t.loop.runNextTicks(js.Value{}); err != nil {
 						return err
 					}
 				}
@@ -545,7 +545,7 @@ func (t *Timers) runTimer(l *timerList, now float64, ran bool) (int, error) {
 	}
 	if ran {
 		r.MoveFrame(s.listTicks)
-		if err := t.loop.runNextTicks(); err != nil {
+		if err := t.loop.runNextTicks(js.Value{}); err != nil {
 			return 0, err
 		}
 	}
@@ -746,7 +746,7 @@ func (t *Timers) runImmediate(ran bool) (bool, error) {
 	}
 	if ran {
 		r.MoveFrame(s.immTicks)
-		if err := t.loop.runNextTicks(); err != nil {
+		if err := t.loop.runNextTicks(js.Value{}); err != nil {
 			return false, err
 		}
 	}

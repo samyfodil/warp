@@ -35,6 +35,13 @@ func (vm *VM) AddModuleRecord(art *bytecode.Artifact, url string) (int, error) {
 	return mid, nil
 }
 
+// SetModuleRecordOrigin places record mid's source in its resource, as a ScriptOrigin's offsets
+// do: its first line is resource line lineOffset+1, and that line's columns move columnOffset right.
+func (vm *VM) SetModuleRecordOrigin(mid, lineOffset, columnOffset int) {
+	m := vm.modules[mid]
+	m.lineOffset, m.columnOffset = lineOffset, columnOffset
+}
+
 // ModuleRequests are the specifiers record mid requests, in source order, and each one's import
 // attributes.
 func (vm *VM) ModuleRequests(mid int) ([]string, []bytecode.ImportAttrs) {
@@ -138,7 +145,7 @@ func (vm *VM) InstantiateModuleRecord(mid int) error {
 			return err
 		}
 		line, col, text := lineColText(failure.art.Source, int(failure.pos)-1)
-		return &ModuleLinkError{ThrownError: te, Path: failure.path, Line: line, Col: col, SourceLine: text, Length: utf16Len(failure.name)}
+		return &ModuleLinkError{ThrownError: te, Path: failure.path, Line: line, Col: col, SourceLine: text, Length: utf16Len(failure.art.Source[failure.pos-1 : failure.end-1])}
 	}
 	var mark func(int)
 	mark = func(id int) {
@@ -156,8 +163,9 @@ func (vm *VM) InstantiateModuleRecord(mid int) error {
 }
 
 // EvaluateModuleRecord is Module::Evaluate: the body (and its graph's) run once, and the result is
-// a promise: the evaluation promise of a graph with top-level await, else one already settled —
-// fulfilled, or rejected with what the evaluation threw (the same value on every later call).
+// a promise: the [[TopLevelCapability]] of a module with top-level await (topLevelPromise), the
+// evaluation promise of one waiting on its dependencies', else one already settled — fulfilled, or
+// rejected with what the evaluation threw (the same value on every later call).
 func (vm *VM) EvaluateModuleRecord(mid int) (value.Value, error) {
 	m := vm.modules[mid]
 	var err error
@@ -168,6 +176,9 @@ func (vm *VM) EvaluateModuleRecord(mid int) (value.Value, error) {
 		_, err = vm.evaluateModuleBody(mid)
 	}
 	if err == nil && m.status == modEvaluated && m.evalPromise.IsObjectLike() {
+		if m.art.Funcs[0].IsAsync {
+			return vm.topLevelPromise(m)
+		}
 		return m.evalPromise, nil
 	}
 	prom, cell, perr := vm.newPromise()
@@ -186,14 +197,38 @@ func (vm *VM) EvaluateModuleRecord(mid int) (value.Value, error) {
 	return prom, nil
 }
 
-// ModuleRecordNamespace is the record's module namespace object, once its evaluation has begun: the
-// bindings a namespace views are made by the module's body, so before that there is none to build.
+// topLevelPromise is the [[TopLevelCapability]] Module::Evaluate hands the host for m, a module with
+// top-level await, made the first time it is asked for. V8 settles it in a reaction to the promise of
+// the module's body (CallAsyncModuleFulfilled, CallAsyncModuleRejected), so a job after the body
+// settles: with undefined, or with the body's rejection. A module that is async only for its
+// dependencies needs none: V8 settles its capability in the job that runs its body.
+func (vm *VM) topLevelPromise(m *module) (value.Value, error) {
+	if m.topLevel.IsObjectLike() {
+		return m.topLevel, nil
+	}
+	prom, cell, err := vm.newPromise()
+	if err != nil {
+		return value.Undefined, err
+	}
+	body := vm.promiseCellOf(m.evalPromise)
+	react, err := vm.newReaction(value.ReactNormal, body, cell, 0, vm.boundHosts[bhReturnUndefined], value.Undefined)
+	if err != nil {
+		return value.Undefined, err
+	}
+	vm.addReaction(body, react)
+	m.topLevel = prom
+	return prom, nil
+}
+
+// ModuleRecordNamespace is the record's module namespace object (V8's Module::GetModuleNamespace),
+// once the record is instantiated. Before its body runs, the namespace views placeholder bindings,
+// which the body's prologue adopts (adoptPlaceholders).
 func (vm *VM) ModuleRecordNamespace(mid int) (value.Value, error) {
 	m := vm.modules[mid]
-	if m.status < modEvaluating {
-		return value.Undefined, vm.makeThrow("ReferenceError", "the namespace of module "+m.path+" is read before the module is evaluated")
+	if m.status < modEvaluating && !m.instantiated {
+		return value.Undefined, vm.makeThrow("ReferenceError", "the namespace of module "+m.path+" is read before the module is instantiated")
 	}
-	return vm.buildModuleNamespace(mid)
+	return vm.buildNamespace(mid, m.status < modEvaluating)
 }
 
 // ModuleRecordStatus is V8's Module::Status for the record: 0 uninstantiated, 1 instantiating,
@@ -264,23 +299,28 @@ func (vm *VM) ModuleRecordByURL(url string) (int, bool) {
 
 // SetDynamicImportHook makes every import() call fn at the call, V8's
 // HostImportModuleDynamically: fn gets the referring unit (UnitHostDefined, UnitName), the
-// specifier and the attributes, and the import's promise adopts what it returns. A returned
-// *ThrownError rejects the import. nil restores the VM's own loading through the import resolver.
+// specifier and the attributes. A promise it returns is the import's own, as V8's import() returns
+// the embedder's promise; anything else resolves the import's promise, and a returned *ThrownError
+// rejects it. nil restores the VM's own loading through the import resolver.
 func (vm *VM) SetDynamicImportHook(fn func(mid int, specifier string, attrs bytecode.ImportAttrs) (value.Value, error)) {
 	vm.dynamicImportHook = fn
 }
 
-func (vm *VM) hostDynamicImport(promCell uint32, specifier string, attrs bytecode.ImportAttrs) error {
+// hostDynamicImport is the import() of the hook: its promise, or prom settled by what it returned.
+func (vm *VM) hostDynamicImport(prom value.Value, promCell uint32, specifier string, attrs bytecode.ImportAttrs) (value.Value, error) {
 	res, err := vm.dynamicImportHook(vm.referrerUnit(vm.curMid), specifier, attrs)
 	if err != nil {
 		var te *ThrownError
 		if errors.As(err, &te) {
 			vm.rejectPromise(promCell, te.Value)
-			return nil
+			return prom, nil
 		}
-		return err
+		return value.Undefined, err
 	}
-	return vm.resolvePromise(promCell, res)
+	if vm.promiseCellOf(res) != 0 {
+		return res, nil
+	}
+	return prom, vm.resolvePromise(promCell, res)
 }
 
 // referrerUnit is the unit an import() in unit mid's code reports: mid, or for eval code the
@@ -318,3 +358,6 @@ func (vm *VM) UnitName(mid int) string {
 	}
 	return m.art.SourceName
 }
+
+// UnitSourceMappingURL is the value of unit mid's last `//# sourceMappingURL=` comment, "" for none.
+func (vm *VM) UnitSourceMappingURL(mid int) string { return vm.modules[mid].art.SourceMappingURL }

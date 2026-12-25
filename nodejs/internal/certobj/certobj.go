@@ -4,8 +4,6 @@ package certobj
 
 import (
 	"bytes"
-	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/rsa"
 	"crypto/sha1"
 	"crypto/sha256"
@@ -13,7 +11,10 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
+	"encoding/hex"
+	"errors"
 	"fmt"
+	"math/big"
 	"net"
 	"strconv"
 	"strings"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
+	"github.com/samyfodil/warp/nodejs/internal/ossl"
 )
 
 // NameKeys are OpenSSL's short names for the attribute types of a distinguished name.
@@ -117,6 +119,19 @@ func InfoAccess(c *x509.Certificate) (string, bool) {
 	return b.String(), b.Len() > 0
 }
 
+// SerialHex is BN_bn2hex of a serial number, as node prints one: whole bytes in upper case, "0"
+// for zero, and a minus for a negative one.
+func SerialHex(n *big.Int) string {
+	if n.Sign() == 0 {
+		return "0"
+	}
+	s := strings.ToUpper(hex.EncodeToString(new(big.Int).Abs(n).Bytes()))
+	if n.Sign() < 0 {
+		return "-" + s
+	}
+	return s
+}
+
 func ColonHex(b []byte) string {
 	var s strings.Builder
 	for i, c := range b {
@@ -133,13 +148,30 @@ func ASN1Time(t time.Time) string {
 	return t.UTC().Format("Jan _2 15:04:05 2006 GMT")
 }
 
-var curveNames = map[string][2]string{
-	"P-224": {"secp224r1", "P-224"}, "P-256": {"prime256v1", "P-256"},
-	"P-384": {"secp384r1", "P-384"}, "P-521": {"secp521r1", "P-521"},
+// nistNames are EC_curve_nid2nist's names, by the curves' short names.
+var nistNames = map[string]string{
+	"sect163r2": "B-163", "sect233r1": "B-233", "sect283r1": "B-283", "sect409r1": "B-409", "sect571r1": "B-571",
+	"sect163k1": "K-163", "sect233k1": "K-233", "sect283k1": "K-283", "sect409k1": "K-409", "sect571k1": "K-571",
+	"prime192v1": "P-192", "secp224r1": "P-224", "prime256v1": "P-256", "secp384r1": "P-384", "secp521r1": "P-521",
 }
 
 // Object is X509ToObject.
 func Object(r *js.Runtime, c *x509.Certificate) (js.Value, error) {
+	return ObjectMissing(r, c, Missing{})
+}
+
+// Missing is what OpenSSL fails to compute of a certificate for X509ToObject, which it then leaves
+// out: under fips=yes no provider answers a digest, nor exports a key to its legacy form, save
+// what OpenSSL computed before and kept.
+type Missing struct {
+	CA        bool // X509_check_ca's extensions' cache, computed now and failing
+	PublicKey bool // the legacy form of the certificate's key
+	SHA1      bool // X509_digest's SHA-1, none cached
+	SHA2      bool // the SHA-256 and SHA-512 fingerprints
+}
+
+// ObjectMissing is X509ToObject of c with what m says OpenSSL fails to compute.
+func ObjectMissing(r *js.Runtime, c *x509.Certificate, m Missing) (js.Value, error) {
 	o, err := r.NewObject()
 	if err != nil {
 		return js.Value{}, err
@@ -176,12 +208,20 @@ func Object(r *js.Runtime, c *x509.Certificate) (js.Value, error) {
 	props = append(props, struct {
 		k string
 		v any
-	}{"ca", c.BasicConstraintsValid && c.IsCA})
-	switch k := c.PublicKey.(type) {
+	}{"ca", c.BasicConstraintsValid && c.IsCA && !m.CA})
+	// X509_get0_pubkey: the key as OpenSSL reads it, none when it does not.
+	var key any
+	if !m.PublicKey {
+		key, _ = ossl.PUBKEY(c.RawSubjectPublicKeyInfo)
+	}
+	if p, ok := key.(*ossl.RSAPSSPublicKey); ok {
+		key = p.Key
+	}
+	switch k := key.(type) {
 	case *rsa.PublicKey:
-		spki, err := x509.MarshalPKIXPublicKey(k)
-		if err != nil {
-			return js.Value{}, err
+		spki, ok := ossl.RSAPUBKEY(c.RawSubjectPublicKeyInfo)
+		if !ok {
+			return js.Value{}, errors.New("certobj: no RSA key")
 		}
 		pub, err := buffer.WrapBytes(r, spki)
 		if err != nil {
@@ -192,32 +232,48 @@ func Object(r *js.Runtime, c *x509.Certificate) (js.Value, error) {
 			v any
 		}{{"modulus", strings.ToUpper(k.N.Text(16))}, {"bits", k.N.BitLen()},
 			{"exponent", "0x" + strconv.FormatInt(int64(k.E), 16)}, {"pubkey", pub}}...)
-	case *ecdsa.PublicKey:
-		// The uncompressed point (X9.62), as node gives it.
-		point := elliptic.Marshal(k.Curve, k.X, k.Y)
-		pub, err := buffer.WrapBytes(r, point)
+	case *ossl.ECPublicKey:
+		// The order's bits (GetECGroupBits), the point in the key's form (GetECPubKey), and for a
+		// named curve its short and NIST names, undefined for none. An SM2 key is no EVP_PKEY_EC.
+		if k.SM2 {
+			break
+		}
+		c := k.Group.Curve
+		pub, err := buffer.WrapBytes(r, c.Encode(k.Point, k.Form))
 		if err != nil {
 			return js.Value{}, err
 		}
 		props = append(props, []struct {
 			k string
 			v any
-		}{{"bits", k.Curve.Params().BitSize}, {"pubkey", pub}}...)
-		if n, ok := curveNames[k.Curve.Params().Name]; ok {
+		}{{"bits", c.N.BitLen()}, {"pubkey", pub}}...)
+		if c.NID != 0 {
+			var nist any = js.Value{}
+			if n, ok := nistNames[c.Name]; ok {
+				nist = n
+			}
 			props = append(props, []struct {
 				k string
 				v any
-			}{{"asn1Curve", n[0]}, {"nistCurve", n[1]}}...)
+			}{{"asn1Curve", c.Name}, {"nistCurve", nist}}...)
 		}
 	}
 	props = append(props, []struct {
 		k string
 		v any
-	}{
-		{"valid_from", ASN1Time(c.NotBefore)}, {"valid_to", ASN1Time(c.NotAfter)},
-		{"fingerprint", ColonHex(sum1[:])}, {"fingerprint256", ColonHex(sum256[:])},
-		{"fingerprint512", ColonHex(sum512[:])},
-	}...)
+	}{{"valid_from", ASN1Time(c.NotBefore)}, {"valid_to", ASN1Time(c.NotAfter)}}...)
+	if !m.SHA1 {
+		props = append(props, struct {
+			k string
+			v any
+		}{"fingerprint", ColonHex(sum1[:])})
+	}
+	if !m.SHA2 {
+		props = append(props, []struct {
+			k string
+			v any
+		}{{"fingerprint256", ColonHex(sum256[:])}, {"fingerprint512", ColonHex(sum512[:])}}...)
+	}
 	if usages := ExtKeyUsages(c); usages != nil {
 		props = append(props, struct {
 			k string
@@ -227,7 +283,7 @@ func Object(r *js.Runtime, c *x509.Certificate) (js.Value, error) {
 	props = append(props, []struct {
 		k string
 		v any
-	}{{"serialNumber", strings.ToUpper(c.SerialNumber.Text(16))}, {"raw", raw}}...)
+	}{{"serialNumber", SerialHex(c.SerialNumber)}, {"raw", raw}}...)
 	for _, p := range props {
 		if err := o.Set(p.k, p.v); err != nil {
 			return js.Value{}, err

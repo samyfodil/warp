@@ -1,0 +1,49 @@
+export getNavigatorPlatform function "getNavigatorPlatform" 2 true
+export navigator object
+export Navigator function "Navigator" 0 true
+globals true true true true [object Object]
+class function "Navigator" 0 true length,name,prototype 0
+proto constructor value,writable,enumerable,configurable false true function "Navigator" 0 true undefined
+proto hardwareConcurrency get,set,enumerable,configurable true true function "get hardwareConcurrency" 0 false undefined
+proto language get,set,enumerable,configurable true true function "get language" 0 false undefined
+proto languages get,set,enumerable,configurable true true function "get languages" 0 false undefined
+proto userAgent get,set,enumerable,configurable true true function "get userAgent" 0 false undefined
+proto platform get,set,enumerable,configurable true true function "get platform" 0 false undefined
+for in hardwareConcurrency,language,languages,userAgent,platform {} 0
+hardwareConcurrency ok number,true
+language ok en-US,true
+languages ok ["en-US"],true,true,true
+userAgent ok true
+platform ok true
+hardwareConcurrency on a plain object TypeError undefined Cannot read private member #availableParallelism from an object whose class did not declare it | get hardwareConcurrency (node:internal/navigator:99:9) | <file>:47:44
+language on a plain object ok en-US
+languages on a plain object TypeError undefined Cannot read private member #languages from an object whose class did not declare it | get languages (node:internal/navigator:116:9) | <file>:47:44
+userAgent on a plain object TypeError undefined Cannot read private member #userAgent from an object whose class did not declare it | get userAgent (node:internal/navigator:124:9) | <file>:47:44
+platform on a plain object TypeError undefined Cannot read private member #platform from an object whose class did not declare it | get platform (node:internal/navigator:132:9) | <file>:47:44
+languages on a plain object TypeError undefined Cannot read private member #languages from an object whose class did not declare it | get languages (node:internal/navigator:116:9) | <file>:49:57
+new TypeError ERR_ILLEGAL_CONSTRUCTOR Illegal constructor | new Navigator (node:internal/navigator:92:11) | <file>:50:16
+new with arguments TypeError ERR_ILLEGAL_CONSTRUCTOR Illegal constructor | new Navigator (node:internal/navigator:92:11) | <file>:51:31
+call TypeError undefined Class constructor Navigator cannot be invoked without 'new' | <file>:52:17
+subclass TypeError ERR_ILLEGAL_CONSTRUCTOR Illegal constructor | new Navigator (node:internal/navigator:92:11) | new <anonymous> (<file>:53:26)
+platform arm64 darwin ok MacIntel
+platform x64 win32 ok Win32
+platform ia32 linux ok Linux i686
+platform x64 linux ok Linux x86_64
+platform arm64 linux ok Linux arm64
+platform ia32 freebsd ok FreeBSD i386
+platform x64 freebsd ok FreeBSD amd64
+platform arm freebsd ok FreeBSD arm
+platform ia32 openbsd ok OpenBSD i386
+platform x64 openbsd ok OpenBSD amd64
+platform arm64 openbsd ok OpenBSD arm64
+platform ia32 sunos ok SunOS i86pc
+platform x64 sunos ok SunOS x64
+platform ppc64 aix ok AIX
+platform arm64 android ok Android arm64
+platform x64 haiku ok Haiku x64
+platform undefined x ok X undefined
+platform 1 y ok Y 1
+platform empty TypeError undefined String.prototype.toUpperCase called on null or undefined | toUpperCase (<anonymous>) | Object.getNavigatorPlatform (node:internal/navigator:78:13) | <file>:60:29
+platform number TypeError undefined String.prototype.toUpperCase called on null or undefined | toUpperCase (<anonymous>) | Object.getNavigatorPlatform (node:internal/navigator:78:13) | <file>:61:30
+platform symbol arch TypeError undefined Cannot convert a Symbol value to a string | Object.getNavigatorPlatform (node:internal/navigator:55:21) | <file>:62:35
+platform symbol arch other TypeError undefined Cannot convert a Symbol value to a string | Object.getNavigatorPlatform (node:internal/navigator:78:92) | <file>:63:41

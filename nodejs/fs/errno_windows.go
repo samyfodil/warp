@@ -95,3 +95,25 @@ func rmdirErr(err error) error {
 	}
 	return err
 }
+
+// permissionDeniedCode is the errno node's RmSync reports a permission denied with, EPERM on Windows.
+const permissionDeniedCode = "EPERM"
+
+// rmErrc is the std::errc err compares equal to: the Win32 error's in the MSVC runtime's table.
+func rmErrc(err error) errc {
+	code, ok := hostos.WinError(err)
+	if !ok {
+		return errcOther
+	}
+	switch code {
+	case 5, 16, 19, 32, 82: // ERROR_ACCESS_DENIED, _CURRENT_DIRECTORY, _WRITE_PROTECT, _SHARING_VIOLATION, _CANNOT_MAKE
+		return errcPermissionDenied
+	case 145: // ERROR_DIR_NOT_EMPTY
+		return errcNotEmpty
+	case 142, 170, 2404: // ERROR_BUSY_DRIVE, ERROR_BUSY, ERROR_DEVICE_IN_USE
+		return errcBusy
+	case 4: // ERROR_TOO_MANY_OPEN_FILES
+		return errcTooManyFiles
+	}
+	return errcOther
+}

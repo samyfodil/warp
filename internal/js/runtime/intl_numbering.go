@@ -158,3 +158,21 @@ var numberingSystemNames = func() []string {
 	sort.Strings(out)
 	return out
 }()
+
+// localeDefaultNu is the nu keyLocaleData default of the locale the service's lookup matcher picks
+// for requested (the default locale when none has data): its defaultNumberingSystem.
+func (vm *VM) localeDefaultNu(requested []string, svc intlService) string {
+	base, _ := vm.intlLookupMatcher(requested, svc)
+	return defaultNumberingSystemOf(base)
+}
+
+// defaultNumberingSystemOf is CLDR's defaultNumberingSystem of the locale base: the first its lookup
+// chain gives (ar-EG's "arab", ar's "latn"), else root's latn.
+func defaultNumberingSystemOf(base string) string {
+	for _, t := range cldrLookupTags(base) {
+		if d, ok := cldrDefaultNu()[t]; ok {
+			return d
+		}
+	}
+	return "latn"
+}

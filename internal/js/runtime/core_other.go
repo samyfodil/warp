@@ -68,7 +68,7 @@ func mathPowGo(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
 	if err != nil {
 		return value.Undefined, err
 	}
-	return value.Number(value.Pow(x, y)), nil
+	return value.Number(vm.pow(x, y)), nil
 }
 
 func mathAtan2Go(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {

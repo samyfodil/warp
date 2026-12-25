@@ -2,9 +2,11 @@ package crypto
 
 import (
 	"github.com/samyfodil/warp/js"
+	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/require"
+	nutil "github.com/samyfodil/warp/nodejs/util"
 )
 
 // defaultCipherList is lib/crypto.js's accessor on constants: --tls-cipher-list, read when first
@@ -14,7 +16,7 @@ func defaultCipherList(r *js.Runtime, consts js.Value) error {
 		return c.This.DefineDataProperty("defaultCipherList", v, true, true, true)
 	}
 	get, err := r.NewScopedMethod("get", 0, func(c js.FunctionCall) (js.Value, error) {
-		v, err := r.ToValue(builtin.OptionValue("--tls-cipher-list"))
+		v, err := builtin.OptionJS(r, "--tls-cipher-list")
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -32,11 +34,123 @@ func defaultCipherList(r *js.Runtime, consts js.Value) error {
 	return consts.DefineAccessorProperty("defaultCipherList", get, set, true, true)
 }
 
+// randomBytesAliases are prng, pseudoRandomBytes and rng (getRandomBytesAlias): accessors that
+// settle on the receiver as randomBytes, deprecated (DEP0115) under --pending-deprecation, or as
+// what is assigned.
+func (a *api) randomBytesAliases(exports js.Value) error {
+	randomBytes, err := exports.Get("randomBytes")
+	if err != nil {
+		return err
+	}
+	randomBytes = randomBytes.Keep()
+	for _, key := range []string{"prng", "pseudoRandomBytes", "rng"} {
+		get, err := a.r.NewScopedMethod("get", 0, func(c js.FunctionCall) (js.Value, error) {
+			v := randomBytes
+			if builtin.OptionBool(a.r, "--pending-deprecation") {
+				var err error
+				if v, err = nutil.Deprecate(a.r, v, a.val("crypto."+key+" is deprecated."), a.val("DEP0115")); err != nil {
+					return js.Value{}, err
+				}
+			}
+			return v, c.This.DefineDataProperty(key, v, true, false, true)
+		})
+		if err != nil {
+			return err
+		}
+		set, err := a.r.NewScopedMethod("set", 1, func(c js.FunctionCall) (js.Value, error) {
+			return js.Value{}, c.This.DefineDataProperty(key, c.Argument(0), true, true, true)
+		})
+		if err != nil {
+			return err
+		}
+		if err := exports.DefineAccessorProperty(key, get, set, false, true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// fipsEnabled is ncrypto::isFipsEnabled, which runs under ClearErrorOnReturn.
+func (a *api) fipsEnabled() bool {
+	a.b.q.clear()
+	return defaultProperties(a.r).FIPS()
+}
+
+// getFips is lib/crypto.js's getFips: the binding's getFipsCrypto, 1 when the default properties
+// are fips=yes.
+func (a *api) getFips(js.FunctionCall) (js.Value, error) {
+	if a.fipsEnabled() {
+		return a.val(1), nil
+	}
+	return a.val(0), nil
+}
+
+// setFips is lib/crypto.js's setFips(val): refused in a Worker, and under --force-fips for a
+// false val. The binding's setFipsCrypto then is ncrypto::setFipsEnabled, which reports turning
+// fips=yes off as a failure, since it then checks that fips=yes is on; nothing being queued, node
+// throws an Error of "Ok".
+func (a *api) setFips(c js.FunctionCall) (js.Value, error) {
+	val := c.Argument(0)
+	if builtin.OptionBool(a.r, "--force-fips") {
+		if val.ToBoolean() {
+			return js.Value{}, nil
+		}
+		return js.Value{}, nerrors.ThrowNew(a.r, "", "ERR_CRYPTO_FIPS_FORCED")
+	}
+	worker, err := builtin.Binding(a.r, "worker")
+	if err != nil {
+		return js.Value{}, err
+	}
+	owns, err := worker.Get("ownsProcessState")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if !owns.ToBoolean() {
+		return js.Value{}, nerrors.ThrowNew(a.r, "", "ERR_WORKER_UNSUPPORTED_OPERATION", "Calling crypto.setFips()")
+	}
+	enable := val.ToBoolean()
+	if a.fipsEnabled() == enable {
+		return js.Value{}, nil
+	}
+	defaultProperties(a.r).SetFIPS(enable)
+	if enable {
+		return js.Value{}, nil
+	}
+	return js.Value{}, nerrors.Throw(a.r.NewError("Error", "Ok"))
+}
+
+// fipsAccessor is lib/crypto.js's fips: getFips and setFips through deprecate, DEP0093.
+func (a *api) fipsAccessor(exports js.Value) error {
+	var fns [2]js.Value
+	for i, name := range []string{"getFips", "setFips"} {
+		f, err := exports.Get(name)
+		if err != nil {
+			return err
+		}
+		if fns[i], err = nutil.Deprecate(a.r, f, a.val("The crypto.fips is deprecated. Please use crypto."+name+"()"),
+			a.val("DEP0093")); err != nil {
+			return err
+		}
+	}
+	return exports.DefineAccessorProperty("fips", fns[0], fns[1], false, false)
+}
+
+// An export is a function of node's lib/crypto.js: a function declaration (constructible, with a
+// prototype) of its name or of exportNames', or one of arrowExports, an arrow function or a
+// binding's method, which has neither and no name; with no fn, internal/crypto/util's of its name;
+// with an alias, the export of that name.
 type export struct {
 	name   string
 	length int
 	fn     js.Func
+	alias  string
 }
+
+var (
+	exportNames  = map[string]string{"sign": "signOneShot", "verify": "verifyOneShot"}
+	arrowExports = map[string]bool{"getCiphers": true, "getCurves": true, "getHashes": true, "privateDecrypt": true,
+		"privateEncrypt": true, "publicDecrypt": true, "publicEncrypt": true, "timingSafeEqual": true}
+)
 
 // newInstance is a createX(...) factory: new ctor(...args).
 func (a *api) newInstance(ctor *js.Value) js.Func {
@@ -210,44 +324,77 @@ func (a *api) installClasses() error {
 
 func (a *api) exportList() []export {
 	return []export{
-		{"createCipheriv", 4, a.newInstance(&a.cipheriv)},
-		{"createDecipheriv", 4, a.newInstance(&a.decipheriv)},
-		{"createHash", 2, a.newInstance(&a.hash)},
-		{"createHmac", 3, a.newInstance(&a.hmac)},
-		{"createPrivateKey", 1, a.createPrivateKey},
-		{"createPublicKey", 1, a.createPublicKey},
-		{"createSecretKey", 2, a.createSecretKey},
-		{"createSign", 2, a.newInstance(&a.sign)},
-		{"createVerify", 2, a.newInstance(&a.verify)},
-		{"getCiphers", 0, a.getCiphers},
-		{"getCipherInfo", 2, a.getCipherInfo},
-		{"getCurves", 0, a.getCurves},
-		{"getHashes", 0, a.getHashes},
-		{"hkdf", 6, a.hkdf},
-		{"hkdfSync", 5, a.hkdfSync},
-		{"pbkdf2", 6, a.pbkdf2},
-		{"pbkdf2Sync", 5, a.pbkdf2Sync},
-		{"generateKeyPair", 3, a.generateKeyPair},
-		{"generateKeyPairSync", 2, a.generateKeyPairSync},
-		{"generateKey", 3, a.generateKey},
-		{"generateKeySync", 2, a.generateKeySync},
-		{"privateDecrypt", 2, a.privateDecrypt},
-		{"privateEncrypt", 2, a.rsaFunction("privateEncrypt", rsaPKCS1Padding, true)},
-		{"publicDecrypt", 2, a.rsaFunction("publicDecrypt", rsaPKCS1Padding, false)},
-		{"publicEncrypt", 2, a.rsaFunction("publicEncrypt", rsaPKCS1OAEP, false)},
-		{"randomBytes", 2, a.randomBytes},
-		{"randomFill", 4, a.randomFill},
-		{"randomFillSync", 1, a.randomFillSync},
-		{"randomInt", 3, a.randomInt},
-		{"randomUUID", 1, a.randomUUID},
-		{"scrypt", 4, a.scrypt},
-		{"scryptSync", 3, a.scryptSync},
-		{"sign", 4, a.signOneShot},
-		{"timingSafeEqual", 2, a.timingSafeEqual},
-		{"getFips", 0, func(js.FunctionCall) (js.Value, error) { return a.val(0), nil }},
-		{"verify", 5, a.verifyOneShot},
-		{"hash", 2, a.hashOneShot},
+		{name: "checkPrime", length: 1, fn: a.checkPrime},
+		{name: "checkPrimeSync", length: 1, fn: a.checkPrimeSync},
+		{name: "createCipheriv", length: 4, fn: a.newInstance(&a.cipheriv)},
+		{name: "createDecipheriv", length: 4, fn: a.newInstance(&a.decipheriv)},
+		{name: "createDiffieHellman", length: 4, fn: a.newInstance(&a.dhc.dh)},
+		{name: "createDiffieHellmanGroup", length: 1, fn: a.newInstance(&a.dhc.group)},
+		{name: "createECDH", length: 1, fn: a.newInstance(&a.dhc.ecdh)},
+		{name: "createHash", length: 2, fn: a.newInstance(&a.hash)},
+		{name: "createHmac", length: 3, fn: a.newInstance(&a.hmac)},
+		{name: "createPrivateKey", length: 1, fn: a.createPrivateKey},
+		{name: "createPublicKey", length: 1, fn: a.createPublicKey},
+		{name: "createSecretKey", length: 2, fn: a.createSecretKey},
+		{name: "createSign", length: 2, fn: a.newInstance(&a.sign)},
+		{name: "createVerify", length: 2, fn: a.newInstance(&a.verify)},
+		{name: "diffieHellman", length: 2, fn: a.diffieHellman},
+		{name: "generatePrime", length: 3, fn: a.generatePrime},
+		{name: "generatePrimeSync", length: 1, fn: a.generatePrimeSync},
+		{name: "getCiphers"},
+		{name: "getCipherInfo", length: 2, fn: a.getCipherInfo},
+		{name: "getCurves"},
+		{name: "getDiffieHellman", alias: "createDiffieHellmanGroup"},
+		{name: "getHashes"},
+		{name: "hkdf", length: 6, fn: a.hkdf},
+		{name: "hkdfSync", length: 5, fn: a.hkdfSync},
+		{name: "pbkdf2", length: 6, fn: a.pbkdf2},
+		{name: "pbkdf2Sync", length: 5, fn: a.pbkdf2Sync},
+		{name: "generateKeyPair", length: 3, fn: a.generateKeyPair},
+		{name: "generateKeyPairSync", length: 2, fn: a.generateKeyPairSync},
+		{name: "generateKey", length: 3, fn: a.generateKey},
+		{name: "generateKeySync", length: 2, fn: a.generateKeySync},
+		{name: "privateDecrypt", length: 2, fn: a.privateDecrypt},
+		{name: "privateEncrypt", length: 2, fn: a.rsaFunction("privateEncrypt", rsaPKCS1Padding, true)},
+		{name: "publicDecrypt", length: 2, fn: a.rsaFunction("publicDecrypt", rsaPKCS1Padding, false)},
+		{name: "publicEncrypt", length: 2, fn: a.rsaFunction("publicEncrypt", rsaPKCS1OAEP, false)},
+		{name: "randomBytes", length: 2, fn: a.randomBytes},
+		{name: "randomFill", length: 4, fn: a.randomFill},
+		{name: "randomFillSync", length: 1, fn: a.randomFillSync},
+		{name: "randomInt", length: 3, fn: a.randomInt},
+		{name: "randomUUID", length: 1, fn: a.randomUUID},
+		{name: "scrypt", length: 4, fn: a.scrypt},
+		{name: "scryptSync", length: 3, fn: a.scryptSync},
+		{name: "sign", length: 4, fn: a.signOneShot},
+		{name: "setEngine", length: 2},
+		{name: "timingSafeEqual", fn: a.timingSafeEqual},
+		{name: "getFips", fn: a.getFips},
+		{name: "setFips", length: 1, fn: a.setFips},
+		{name: "verify", length: 5, fn: a.verifyOneShot},
+		{name: "hash", length: 2, fn: a.hashOneShot},
 	}
+}
+
+// keygenPromisifyArgs names what generateKeyPair calls back with, which util.promisify resolves
+// with as an object: keygen.js's customPromisifyArgs.
+func (a *api) keygenPromisifyArgs(exports js.Value) error {
+	util, err := builtin.Require(a.r, "internal/util")
+	if err != nil {
+		return err
+	}
+	key, err := util.Get("customPromisifyArgs")
+	if err != nil {
+		return err
+	}
+	f, err := exports.Get("generateKeyPair")
+	if err != nil {
+		return err
+	}
+	names, err := a.r.NewArray(a.val("publicKey"), a.val("privateKey"))
+	if err != nil {
+		return err
+	}
+	return f.DefineDataProperty(key, names, false, false, false)
 }
 
 func (a *api) lazyWebCrypto() (js.Value, error) {
@@ -282,17 +429,31 @@ func (a *api) build(exports js.Value) error {
 		}
 		*p.dst = s.Keep()
 	}
-	if err := a.installDOMException(); err != nil {
-		return err
-	}
 	if err := a.installClasses(); err != nil {
 		return err
 	}
 	if err := a.installKeyObjects(); err != nil {
 		return err
 	}
+	if err := a.installDH(); err != nil {
+		return err
+	}
 	for _, e := range a.exportList() {
-		f, err := r.NewScopedMethod(e.name, e.length, e.fn)
+		var f js.Value
+		switch {
+		case e.alias != "":
+			f, err = exports.Get(e.alias)
+		case e.fn == nil:
+			f, err = a.u.exports.Get(e.name)
+		case arrowExports[e.name]:
+			f, err = r.NewScopedMethod("", e.length, e.fn)
+		default:
+			name := e.name
+			if n, ok := exportNames[name]; ok {
+				name = n
+			}
+			f, err = goutil.ScopedFunction(r, name, e.length, e.fn)
+		}
 		if err != nil {
 			return err
 		}
@@ -300,14 +461,47 @@ func (a *api) build(exports js.Value) error {
 			return err
 		}
 	}
+	if err := a.keygenPromisifyArgs(exports); err != nil {
+		return err
+	}
+	cert, err := a.newCertificate()
+	if err != nil {
+		return err
+	}
+	// Cipher and Decipher are undefined: lib/crypto.js takes them from internal/crypto/cipher, which
+	// exports neither.
 	for _, kv := range []struct {
 		name string
 		v    js.Value
-	}{{"Cipheriv", a.cipheriv}, {"Decipheriv", a.decipheriv}, {"Hash", a.hash}, {"Hmac", a.hmac},
+	}{{"Certificate", cert}, {"Cipher", js.Value{}}, {"Cipheriv", a.cipheriv}, {"Decipher", js.Value{}},
+		{"Decipheriv", a.decipheriv}, {"DiffieHellman", a.dhc.dh},
+		{"DiffieHellmanGroup", a.dhc.group}, {"ECDH", a.dhc.ecdh}, {"Hash", a.hash}, {"Hmac", a.hmac},
 		{"KeyObject", a.keyObject}, {"Sign", a.sign}, {"Verify", a.verify}} {
-		if err := exports.Set(kv.name, kv.v); err != nil {
+		v := kv.v
+		// lib/crypto.js exports Hash and Hmac through deprecate (DEP0179, DEP0181).
+		if code, ok := map[string]string{"Hash": "DEP0179", "Hmac": "DEP0181"}[kv.name]; ok {
+			if v, err = nutil.Deprecate(r, v, a.val("crypto."+kv.name+" constructor is deprecated."), a.val(code)); err != nil {
+				return err
+			}
+		}
+		if err := exports.Set(kv.name, v); err != nil {
 			return err
 		}
+	}
+	// X509Certificate's place in node's order; internal/crypto/x509 needs the keys build makes, so
+	// its value comes once build is done.
+	if err := exports.Set("X509Certificate", js.Value{}); err != nil {
+		return err
+	}
+	heap, err := a.u.exports.Get("secureHeapUsed")
+	if err != nil {
+		return err
+	}
+	if err := exports.Set("secureHeapUsed", heap); err != nil {
+		return err
+	}
+	if err := a.fipsAccessor(exports); err != nil {
+		return err
 	}
 	binding, err := builtin.Binding(r, "constants")
 	if err != nil {
@@ -337,7 +531,7 @@ func (a *api) build(exports js.Value) error {
 	if err != nil {
 		return err
 	}
-	getRandomValues, err := r.NewScopedMethod("getRandomValues", 1, func(c js.FunctionCall) (js.Value, error) {
+	getRandomValues, err := goutil.ScopedFunction(r, "getRandomValues", 1, func(c js.FunctionCall) (js.Value, error) {
 		w, err := a.lazyWebCrypto()
 		if err != nil {
 			return js.Value{}, err
@@ -364,6 +558,9 @@ func (a *api) build(exports js.Value) error {
 			return err
 		}
 	}
+	if err := a.randomBytesAliases(exports); err != nil {
+		return err
+	}
 	var preds [2]js.Value
 	for i, p := range []struct {
 		name string
@@ -385,25 +582,62 @@ func (a *api) build(exports js.Value) error {
 		}
 		preds[i] = f.Keep()
 	}
-	ko, err := a.options("KeyObject", a.keyObject, "SecretKeyObject", a.secretKey, "PublicKeyObject", a.publicKey,
-		"PrivateKeyObject", a.privateKey, "isKeyObject", preds[0], "isCryptoKey", preds[1], "kKeyObject", a.kHandle)
+	keys, err := r.NewObject()
 	if err != nil {
 		return err
 	}
-	// InternalCryptoKey is Web Crypto's, made when Web Crypto is first used.
-	internalKey, err := r.NewScopedMethod("get InternalCryptoKey", 0, func(js.FunctionCall) (js.Value, error) {
-		w, err := getWebCrypto(r)
-		if err != nil {
-			return js.Value{}, err
+	webCryptoCtor := func(ctor func(*webCrypto) js.Value) func() (js.Value, error) {
+		return func() (js.Value, error) {
+			w, err := getWebCrypto(r)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return ctor(w), nil
 		}
-		return w.internalKeyCtor, nil
-	})
-	if err != nil {
-		return err
 	}
-	if err := ko.DefineAccessorProperty("InternalCryptoKey", internalKey, js.Value{}, true, false); err != nil {
-		return err
+	fn := func(name string, length int, f js.Func) js.Value {
+		v, err := goutil.ScopedFunction(r, name, length, f)
+		if err != nil {
+			return js.Value{}
+		}
+		return v
 	}
-	a.b.keyObjects = ko.Keep()
+	for _, e := range []struct {
+		name string
+		v    js.Value
+		lazy func() (js.Value, error) // Web Crypto's, made when it is first used
+	}{
+		{name: "createSecretKey"}, {name: "createPublicKey"}, {name: "createPrivateKey"},
+		{name: "KeyObject", v: a.keyObject},
+		{name: "CryptoKey", lazy: webCryptoCtor(func(w *webCrypto) js.Value { return w.cryptoKeyCtor })},
+		{name: "InternalCryptoKey", lazy: webCryptoCtor(func(w *webCrypto) js.Value { return w.internalKeyCtor })},
+		{name: "parsePublicKeyEncoding", v: fn("parsePublicKeyEncoding", 3, a.parsePublicKeyEncodingCall)},
+		{name: "parsePrivateKeyEncoding", v: fn("parsePrivateKeyEncoding", 3, a.parsePrivateKeyEncodingCall)},
+		{name: "parseKeyEncoding", v: fn("parseKeyEncoding", 4, a.parseKeyEncodingCall)},
+		{name: "preparePrivateKey", v: fn("preparePrivateKey", 1, a.prepareKeyCall("preparePrivateKey", 667, kConsumePrivate))},
+		{name: "preparePublicOrPrivateKey", v: fn("preparePublicOrPrivateKey", 1,
+			a.prepareKeyCall("preparePublicOrPrivateKey", 671, kConsumePublic))},
+		{name: "prepareSecretKey", v: fn("prepareSecretKey", 2, a.prepareSecretKeyCall)},
+		{name: "SecretKeyObject", v: a.secretKey}, {name: "PublicKeyObject", v: a.publicKey},
+		{name: "PrivateKeyObject", v: a.privateKey},
+		{name: "isKeyObject", v: preds[0]}, {name: "isCryptoKey", v: preds[1]},
+		{name: "importGenericSecretKey", v: fn("importGenericSecretKey", 5, a.importGenericSecretKey)},
+	} {
+		var err error
+		switch {
+		case e.lazy != nil:
+			err = keys.SetLazyDataProperty(e.name, e.lazy, true)
+		case e.v.Runtime() == nil:
+			if e.v, err = exports.Get(e.name); err == nil {
+				err = keys.Set(e.name, e.v)
+			}
+		default:
+			err = keys.Set(e.name, e.v)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	a.b.keys = keys.Keep()
 	return nil
 }

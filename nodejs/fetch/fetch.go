@@ -14,10 +14,10 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/andybalholm/brotli"
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/eventloop"
+	"github.com/samyfodil/warp/nodejs/internal/brotli"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/webidl"
 	"github.com/samyfodil/warp/nodejs/webstreams"

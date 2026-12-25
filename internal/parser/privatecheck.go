@@ -1,8 +1,6 @@
 package parser
 
 import (
-	"fmt"
-
 	"github.com/samyfodil/warp/internal/ast"
 )
 
@@ -28,7 +26,8 @@ func checkPrivateNames(body []ast.Stmt, sawPrivate bool) error {
 	var walkPat func(ast.Pat)
 	var classNames func(*ast.ClassExpr) map[string]bool
 
-	checkRef := func(name string) {
+	// checkRef checks a reference to #name, which V8 reports at the one column at pos.
+	checkRef := func(name string, pos ast.Pos) {
 		if firstErr != nil {
 			return
 		}
@@ -40,7 +39,7 @@ func checkPrivateNames(body []ast.Stmt, sawPrivate bool) error {
 				return
 			}
 		}
-		firstErr = fmt.Errorf("SyntaxError: private field '#%s' must be declared in an enclosing class", name)
+		firstErr = earlySpan(pos, pos+1, "Private field '#%s' must be declared in an enclosing class", name)
 	}
 	classNames = func(c *ast.ClassExpr) map[string]bool {
 		n := 0
@@ -78,7 +77,7 @@ func checkPrivateNames(body []ast.Stmt, sawPrivate bool) error {
 		case *ast.SuperMemberPat:
 			walkE(n.KeyExpr) // `[super[#x in o ? 'a' : 'b']] = v`: the computed key is ordinary code
 		case *ast.PrivateMemberPat:
-			checkRef(n.Name)
+			checkRef(n.Name, n.DotPos)
 			walkE(n.Obj)
 		case *ast.ArrayPat:
 			for _, el := range n.Elems {
@@ -163,13 +162,13 @@ func checkPrivateNames(body []ast.Stmt, sawPrivate bool) error {
 		switch n := e.(type) {
 		case nil:
 		case *ast.PrivateMemberExpr:
-			checkRef(n.Name)
+			checkRef(n.Name, n.DotPos)
 			walkE(n.Obj)
 		case *ast.PrivateInExpr:
-			checkRef(n.Name)
+			checkRef(n.Name, n.Pos)
 			walkE(n.Obj)
 		case *ast.PrivateMemberAssign:
-			checkRef(n.Name)
+			checkRef(n.Name, n.DotPos)
 			walkE(n.Obj)
 			walkE(n.Value)
 		case *ast.UpdateExpr:

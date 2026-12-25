@@ -48,4 +48,21 @@ try { log(JSON.stringify(new TextDecoder('windows-1252').decode(new Uint8Array([
   const d = new TextDecoder(); log(JSON.stringify(d.decode(bad.subarray(0, 7), { stream: true }) + d.decode(new Uint8Array([0xac, 0x62]))));
   log(JSON.stringify(new TextDecoder().decode(new Uint8Array([0xed, 0xa0, 0x80, 0x41]))), new TextDecoder().decode(new Uint8Array(0)) === '');
 }
+// Input that is no BufferSource: each decode words it its own way, and a stream: true call leaves the
+// fast paths for good.
+{
+  const bad = (d, ...a) => { try { log(JSON.stringify(d.decode(...a))); } catch (e) { log(e.code, e.message); } };
+  const d = new TextDecoder();
+  bad(d, 5); bad(d, undefined, 5); bad(d, 5, { stream: true }); bad(d, 'x'); bad(d, undefined, 5);
+  for (const enc of ['utf-8', 'windows-1252', 'utf-16le']) {
+    bad(new TextDecoder(enc, { fatal: enc === 'utf-8' }), {});
+    const s = new TextDecoder(enc); bad(s, new Uint8Array([65]), { stream: true }); bad(s, null);
+  }
+  for (const enc of ['utf-8', 'windows-1252']) {
+    const ts = new TextDecoderStream(enc);
+    const read = ts.readable.getReader().read().catch((e) => e.code);
+    await ts.writable.getWriter().write(5).catch((e) => log('stream', enc, e.code, e.message));
+    log('read', await read);
+  }
+}
 })();

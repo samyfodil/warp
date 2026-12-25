@@ -1,9 +1,11 @@
 package js
 
 import (
-	"bufio"
+	"bytes"
 	"encoding/json"
 	"io"
+	"maps"
+	"slices"
 	"strconv"
 	"time"
 
@@ -45,9 +47,21 @@ func (r *Runtime) SetProfileIdle(idle bool) {
 // Samples is how many samples the profile took.
 func (p *CPUProfile) Samples() int { return len(p.p.Samples) }
 
-// WriteJSON writes the profile as the .cpuprofile JSON Chrome DevTools loads: V8's Profile of the
-// DevTools protocol, its nodes' call frames' lines and columns 0-based.
-func (p *CPUProfile) WriteJSON(w io.Writer) error {
+// ProfileFormat is how WriteJSON writes what V8's inspector client decides: a call frame's url, and
+// the clock of the profile's times.
+type ProfileFormat struct {
+	// URL is the url of a call frame of the script named name; nil keeps the name.
+	URL func(name string) string
+	// Micros is t on the clock the profile's startTime and endTime are on, in microseconds; nil is the
+	// Unix epoch's.
+	Micros func(t time.Time) int64
+}
+
+// WriteJSON writes the profile as the .cpuprofile JSON Chrome DevTools loads, as V8's inspector
+// writes its Profile: the nodes in preorder from the root, each a child of the node before it or of
+// one of that node's ancestors, their ids in the order they were made, their call frames' lines
+// and columns 0-based, their positionTicks' lines 1-based and in order.
+func (p *CPUProfile) WriteJSON(w io.Writer, f ProfileFormat) error {
 	type callFrame struct {
 		FunctionName string `json:"functionName"`
 		ScriptID     string `json:"scriptId"`
@@ -55,11 +69,16 @@ func (p *CPUProfile) WriteJSON(w io.Writer) error {
 		LineNumber   int    `json:"lineNumber"`
 		ColumnNumber int    `json:"columnNumber"`
 	}
+	type positionTick struct {
+		Line  int `json:"line"`
+		Ticks int `json:"ticks"`
+	}
 	type node struct {
-		ID        int       `json:"id"`
-		CallFrame callFrame `json:"callFrame"`
-		HitCount  int       `json:"hitCount"`
-		Children  []int     `json:"children,omitempty"`
+		ID            int            `json:"id"`
+		CallFrame     callFrame      `json:"callFrame"`
+		HitCount      int            `json:"hitCount"`
+		Children      []int          `json:"children,omitempty"`
+		PositionTicks []positionTick `json:"positionTicks,omitempty"`
 	}
 	type profile struct {
 		Nodes      []node  `json:"nodes"`
@@ -68,35 +87,53 @@ func (p *CPUProfile) WriteJSON(w io.Writer) error {
 		Samples    []int   `json:"samples"`
 		TimeDeltas []int64 `json:"timeDeltas"`
 	}
-	scripts := map[string]string{"": "0"}
-	out := profile{Nodes: make([]node, len(p.p.Nodes)), Samples: make([]int, len(p.p.Samples)),
-		TimeDeltas: make([]int64, len(p.p.Times))}
+	url, micros := f.URL, f.Micros
+	if url == nil {
+		url = func(name string) string { return name }
+	}
+	if micros == nil {
+		micros = time.Time.UnixMicro
+	}
+	nodes := make([]node, len(p.p.Nodes))
 	for i, n := range p.p.Nodes {
-		id, ok := scripts[n.ScriptName]
-		if !ok {
-			id = strconv.Itoa(len(scripts))
-			scripts[n.ScriptName] = id
+		on := &nodes[i]
+		*on = node{ID: i + 1, HitCount: n.HitCount, CallFrame: callFrame{FunctionName: n.FunctionName,
+			ScriptID: strconv.Itoa(n.ScriptID), URL: url(n.ScriptName), LineNumber: n.Line - 1, ColumnNumber: n.Column - 1}}
+		for _, line := range slices.Sorted(maps.Keys(n.LineTicks)) {
+			on.PositionTicks = append(on.PositionTicks, positionTick{line, n.LineTicks[line]})
 		}
-		out.Nodes[i] = node{ID: i + 1, HitCount: n.HitCount, CallFrame: callFrame{FunctionName: n.FunctionName, ScriptID: id,
-			URL: n.ScriptName, LineNumber: n.Line - 1, ColumnNumber: n.Column - 1}}
 		if n.Parent >= 0 {
-			out.Nodes[n.Parent].Children = append(out.Nodes[n.Parent].Children, i+1)
+			nodes[n.Parent].Children = append(nodes[n.Parent].Children, i+1)
+		}
+	}
+	out := profile{Nodes: make([]node, 0, len(nodes)), Samples: make([]int, len(p.p.Samples)),
+		TimeDeltas: make([]int64, len(p.p.Times))}
+	if len(nodes) > 0 {
+		for stack := []int{1}; len(stack) > 0; {
+			n := &nodes[stack[len(stack)-1]-1]
+			stack = stack[:len(stack)-1]
+			out.Nodes = append(out.Nodes, *n)
+			for i := len(n.Children) - 1; i >= 0; i-- {
+				stack = append(stack, n.Children[i])
+			}
 		}
 	}
 	for i, s := range p.p.Samples {
 		out.Samples[i] = s + 1
 	}
-	start := p.p.Start.UnixMicro()
-	out.StartTime, out.EndTime = start, p.p.End.UnixMicro()
+	out.StartTime, out.EndTime = micros(p.p.Start), micros(p.p.End)
 	last := int64(0)
 	for i, t := range p.p.Times {
 		at := t.Microseconds()
 		out.TimeDeltas[i] = at - last
 		last = at
 	}
-	bw := bufio.NewWriter(w)
-	if err := json.NewEncoder(bw).Encode(out); err != nil {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(out); err != nil {
 		return err
 	}
-	return bw.Flush()
+	_, err := w.Write(bytes.TrimSuffix(b.Bytes(), []byte("\n")))
+	return err
 }

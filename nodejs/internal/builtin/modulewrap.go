@@ -1,11 +1,11 @@
 package builtin
 
 import (
-	"context"
 	"errors"
+	"maps"
+	"slices"
 	"strconv"
-	"strings"
-	"time"
+	"unicode/utf16"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
@@ -19,9 +19,11 @@ import (
 // callbacks.
 
 type moduleWrap struct {
-	m     *js.Module
-	obj   js.Value
-	steps js.Value // a synthetic module's evaluation steps, until they run
+	m         *js.Module
+	obj       js.Value
+	synthetic bool
+	steps     js.Value // a synthetic module's evaluation steps, until they run
+	src       string   // a source text module's source
 }
 
 type moduleWraps struct {
@@ -66,13 +68,19 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 		}
 		return nil, illegal()
 	}
-	ctor, err := r.NewConstructor("ModuleWrap", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := r.NewAPIConstructor("ModuleWrap", func(call js.FunctionCall) (js.Value, error) {
 		if call.NewTarget.IsUndefined() {
 			return js.Value{}, illegal()
 		}
 		url := call.Argument(0).String()
-		if !call.Argument(1).IsUndefined() {
-			return js.Value{}, nerrors.Throw(r.NewError("Error", "ModuleWrap: a module of a vm context needs the contextify binding's contexts"))
+		// A module of a vm context is made, and so runs, in that context.
+		in := func(f func() error) error { return f() }
+		if sandbox := call.Argument(1); !sandbox.IsUndefined() {
+			global, err := contextGlobal(r, sandbox)
+			if err != nil {
+				return js.Value{}, err
+			}
+			in = func(f func() error) error { return r.InContext(global, f) }
 		}
 		w := &moduleWrap{obj: call.This}
 		if names := call.Argument(2); names.IsArray() {
@@ -84,11 +92,14 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 			for i, n := range items {
 				exports[i] = n.String()
 			}
-			w.steps = call.Argument(3)
-			if w.m, err = r.NewSyntheticModule(url, exports, func(*js.Module) error {
-				steps := w.steps
-				w.steps = js.Value{}
-				_, err := r.Call(steps, w.obj)
+			w.synthetic, w.steps = true, call.Argument(3)
+			if err := in(func() (err error) {
+				w.m, err = r.NewSyntheticModule(url, exports, func(*js.Module) error {
+					steps := w.steps
+					w.steps = js.Value{}
+					_, err := r.Call(steps, w.obj)
+					return err
+				})
 				return err
 			}); err != nil {
 				return js.Value{}, err
@@ -100,13 +111,25 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 			}
 		} else {
 			src := call.Argument(2).String()
+			lineOff, err := call.Argument(3).ToInt32()
+			if err != nil {
+				return js.Value{}, err
+			}
+			colOff, err := call.Argument(4).ToInt32()
+			if err != nil {
+				return js.Value{}, err
+			}
+			var p *js.Program
 			if opt := call.Argument(5); !opt.IsUndefined() && !opt.IsSymbol() {
-				// A V8 code cache: this engine's compiled form is not V8's, so every one is rejected.
-				return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_VM_MODULE_CACHED_DATA_REJECTED", "cachedData buffer was rejected"))
+				// A code cache, as createCachedData gives one: the module compiled ahead of time.
+				cached, err := js.LoadProgram(buffer.Bytes(r, opt))
+				if err != nil || !cached.IsModule() || cached.Source() != src {
+					return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_VM_MODULE_CACHED_DATA_REJECTED", "cachedData buffer was rejected"))
+				}
+				p = cached
 			}
 			id := call.Argument(5)
 			if !id.IsSymbol() {
-				var err error
 				if id, err = r.NewSymbol(url); err != nil {
 					return js.Value{}, err
 				}
@@ -114,29 +137,31 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 			if err := require.Sealed(r, url, true); err != nil {
 				return js.Value{}, err
 			}
-			p, err := require.CompiledFor(r, url, src)
-			if err != nil {
-				return js.Value{}, err
+			if p == nil {
+				if p, err = require.CompiledFor(r, url, src); err != nil {
+					return js.Value{}, err
+				}
 			}
-			if p != nil && p.IsModule() {
-				w.m, err = r.NewProgramModule(url, p)
-			} else {
-				w.m, err = r.NewSourceModule(url, src)
+			if err := in(func() (err error) {
+				if p != nil && p.IsModule() {
+					w.m, err = r.NewProgramModuleAt(url, p, int(lineOff), int(colOff))
+				} else {
+					w.m, err = r.NewSourceModuleAt(url, src, int(lineOff), int(colOff))
+				}
+				return err
+			}); err != nil {
+				return js.Value{}, compileFailed(r, err, 0, 0, false)
 			}
-			if err != nil {
-				return js.Value{}, err
-			}
+			w.src = src
 			if err := w.m.SetHostDefined(id); err != nil {
 				return js.Value{}, err
 			}
 			if err := call.This.SetKey(hostDefined, id); err != nil {
 				return js.Value{}, err
 			}
-			smu := js.Value{}
-			if u, ok := sourceMappingURL(src); ok {
-				if smu, err = r.ToValue(u); err != nil {
-					return js.Value{}, err
-				}
+			smu, err := sourceMapURL(r, w.m.SourceMappingURL())
+			if err != nil {
+				return js.Value{}, err
 			}
 			if err := call.This.Set("sourceMapURL", smu); err != nil {
 				return js.Value{}, err
@@ -213,8 +238,8 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 				if err != nil {
 					return js.Value{}, err
 				}
-				for k, v := range req.Attributes {
-					if err := attrs.Set(k, v); err != nil {
+				for _, k := range attributeKeys(req.Attributes) {
+					if err := attrs.Set(k, req.Attributes[k]); err != nil {
 						return js.Value{}, err
 					}
 				}
@@ -242,21 +267,7 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if timeout == -1 {
-				return w.m.Evaluate()
-			}
-			var res js.Value
-			ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Millisecond)
-			defer cancel()
-			err = r.RunContext(ctx, func() error {
-				var err error
-				res, err = w.m.Evaluate()
-				return err
-			})
-			if errors.Is(err, context.DeadlineExceeded) {
-				return js.Value{}, nerrors.Throw(nerrors.NewNativeError(r, "Error", "ERR_SCRIPT_EXECUTION_TIMEOUT", "Script execution timed out after "+strconv.FormatInt(timeout, 10)+"ms"))
-			}
-			return res, err
+			return runBounded(r, timeout, call.Argument(1).ToBoolean(), w.m.Evaluate)
 		}),
 		"evaluateSync": method(func(w *moduleWrap, call js.FunctionCall) (js.Value, error) {
 			p, err := w.m.Evaluate()
@@ -298,22 +309,33 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, w.m.SetExport(call.Argument(0).String(), call.Argument(1))
 		}),
 		"createCachedData": method(func(w *moduleWrap, call js.FunctionCall) (js.Value, error) {
-			// No V8 code cache to give: node hands back an empty Buffer when V8 makes none.
-			return buffer.WrapBytes(r, nil)
+			if w.synthetic {
+				return buffer.WrapBytes(r, nil)
+			}
+			p, err := r.CompileModule(w.m.URL(), w.src)
+			if err != nil {
+				return js.Value{}, err
+			}
+			data, err := p.Marshal()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return buffer.WrapBytes(r, data)
 		}),
 	}
-	for name, f := range fns {
-		if err := goutil.SetFunc(r, proto, name, f); err != nil {
-			return js.Value{}, err
-		}
+	if err := goutil.DropConstructor(proto); err != nil {
+		return js.Value{}, err
+	}
+	if err := goutil.SetFuncs(r, proto, fns, "link", "getModuleRequests", "instantiateSync", "evaluateSync",
+		"getNamespaceSync", "instantiate", "evaluate", "setExport", "createCachedData", "getNamespace",
+		"getStatus", "getError"); err != nil {
+		return js.Value{}, err
+	}
+	if err := goutil.ConstructorLast(proto, ctor); err != nil {
+		return js.Value{}, err
 	}
 	if err := o.Set("ModuleWrap", ctor); err != nil {
 		return js.Value{}, err
-	}
-	for i, name := range []string{"kUninstantiated", "kInstantiating", "kInstantiated", "kEvaluating", "kEvaluated", "kErrored"} {
-		if err := o.Set(name, i); err != nil {
-			return js.Value{}, err
-		}
 	}
 	statics := map[string]js.Func{
 		"setImportModuleDynamicallyCallback": func(call js.FunctionCall) (js.Value, error) {
@@ -323,8 +345,8 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 				if err != nil {
 					return js.Value{}, err
 				}
-				for k, v := range attrs {
-					if err := a.Set(k, v); err != nil {
+				for _, k := range attributeKeys(attrs) {
+					if err := a.Set(k, attrs[k]); err != nil {
 						return js.Value{}, err
 					}
 				}
@@ -378,12 +400,24 @@ func moduleWrapBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, throwIfRejected(r, call.Argument(0))
 		},
 	}
-	for name, f := range statics {
-		if err := goutil.SetFunc(r, o, name, f); err != nil {
+	if err := goutil.SetFuncs(r, o, statics, "setImportModuleDynamicallyCallback",
+		"setInitializeImportMetaObjectCallback", "createRequiredModuleFacade", "throwIfPromiseRejected"); err != nil {
+		return js.Value{}, err
+	}
+	for i, name := range []string{"kUninstantiated", "kInstantiating", "kInstantiated", "kEvaluating", "kEvaluated", "kErrored"} {
+		if err := o.Set(name, i); err != nil {
 			return js.Value{}, err
 		}
 	}
 	return o, nil
+}
+
+// attributeKeys is the keys of an import's attributes in V8's order of them: sorted, as V8 keeps
+// them (ImportAttributesKeyComparer).
+func attributeKeys(attrs map[string]string) []string {
+	return slices.SortedFunc(maps.Keys(attrs), func(a, b string) int {
+		return slices.Compare(utf16.Encode([]rune(a)), utf16.Encode([]rune(b)))
+	})
 }
 
 // decorateLinkError is node's AppendExceptionLine for a link failure: the error gets its arrow
@@ -394,28 +428,9 @@ func decorateLinkError(r *js.Runtime, err error) error {
 	if !errors.As(err, &le) || le.Line == 0 || !le.Value().IsObject() {
 		return err
 	}
-	sym, serr := PrivateSymbol(r, "arrow_message_private_symbol")
-	if serr != nil {
-		return serr
-	}
-	if v, gerr := le.Value().GetKey(sym); gerr != nil || v.IsString() {
-		return le.Exception
-	}
-	var b strings.Builder
-	b.WriteString(le.URL + ":" + strconv.Itoa(le.Line) + "\n" + le.SourceLine + "\n")
-	for i, c := range []rune(le.SourceLine) {
-		if i >= le.Column-1 {
-			break
-		}
-		if c == '\t' {
-			b.WriteByte('\t')
-		} else {
-			b.WriteByte(' ')
-		}
-	}
-	b.WriteString(strings.Repeat("^", le.Length) + "\n")
-	if serr := le.Value().SetKey(sym, b.String()); serr != nil {
-		return serr
+	site := js.SyntaxSite{Resource: le.URL, Line: le.Line, StartColumn: le.Column - 1, EndColumn: le.Column - 1 + le.Length, SourceLine: le.SourceLine}
+	if aerr := appendExceptionLine(r, le.Value(), errorSource(site, 0, 0)); aerr != nil {
+		return aerr
 	}
 	return le.Exception
 }
@@ -480,29 +495,11 @@ func nullProtoObject(r *js.Runtime) (js.Value, error) {
 	return o, o.SetPrototype(null)
 }
 
-// sourceMappingURL is the url of the source's last `//# sourceMappingURL=` (or `//@`) comment
-// line, as V8 reads a script's magic comment.
-func sourceMappingURL(src string) (string, bool) {
-	url, found := "", false
-	for len(src) > 0 {
-		line := src
-		if i := strings.IndexByte(src, '\n'); i >= 0 {
-			line, src = src[:i], src[i+1:]
-		} else {
-			src = ""
-		}
-		t := strings.TrimLeft(line, " \t")
-		if len(t) < 4 || t[0] != '/' || t[1] != '/' || t[2] != '#' && t[2] != '@' || t[3] != ' ' && t[3] != '\t' {
-			continue
-		}
-		rest, ok := strings.CutPrefix(strings.TrimLeft(t[4:], " \t"), "sourceMappingURL=")
-		if !ok {
-			continue
-		}
-		if i := strings.IndexAny(rest, " \t\r\"'"); i >= 0 {
-			rest = rest[:i]
-		}
-		url, found = rest, true
+// sourceMapURL is a script's sourceMapURL as V8 gives it: its `//# sourceMappingURL=` comment, url,
+// or undefined for none.
+func sourceMapURL(r *js.Runtime, url string) (js.Value, error) {
+	if url == "" {
+		return js.Value{}, nil
 	}
-	return url, found
+	return r.ToValue(url)
 }

@@ -142,6 +142,34 @@ func (vm *VM) SetFunctionLength(f value.Value, length float64) error {
 	return vm.setFuncLength(f.Ref(), length)
 }
 
+// MakeConstructorLazy is MakeConstructor(f) for a host function owning only its length and name, as
+// a FunctionTemplate's instance is born: the prototype is made when first observed, as V8 makes a
+// function's (FuncFlagLazyTail), not at birth.
+func (vm *VM) MakeConstructorLazy(f value.Value) error {
+	cell := vm.objInternal(f.Ref())
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) != value.FuncKindHost ||
+		vm.readU32(f.Ref(), value.ObjCountOff) != 2 || vm.readU32(cell, value.FuncFlagsOff)&value.FuncFlagLazyMeta != 0 {
+		return vm.MakeConstructor(f)
+	}
+	vm.writeU32(cell, value.FuncFlagsOff, vm.readU32(cell, value.FuncFlagsOff)|value.FuncFlagLazyTail)
+	return nil
+}
+
+// MakeAPIConstructor is MakeConstructor(f) for a host function as V8 makes an API function of a
+// FunctionTemplate, with the sloppy function map: after its length and name, its own arguments and
+// caller (read-only data, null unless it is running), then its prototype.
+func (vm *VM) MakeAPIConstructor(f value.Value) error {
+	if cell := vm.lazyFuncCell(f.Ref(), value.FuncFlagLazyMeta); cell != 0 {
+		if err := vm.materializeFuncMeta(f.Ref(), cell); err != nil {
+			return err
+		}
+	}
+	if err := vm.installLegacyFunctionAccessors(f.Ref()); err != nil {
+		return err
+	}
+	return vm.MakeConstructor(f)
+}
+
 // MakeConstructor is MakeConstructor(f): f's own prototype, writable only, an ordinary object of the
 // current realm whose own constructor, writable and configurable, is f.
 func (vm *VM) MakeConstructor(f value.Value) error {
@@ -264,6 +292,122 @@ func (vm *VM) HasOwnPropertyQuiet(o, key value.Value) (has, ok bool) {
 	return vm.hasOwnPropRef(ref, keyRef, name), true
 }
 
+// PropertyIsEnumerableQuiet is Object.prototype.propertyIsEnumerable.call(o, key) where answering runs
+// no code and throws nothing (V8's JSReceiver::GetOwnPropertyAttributes of a JSObject): o an object
+// that is no proxy and no module namespace, key a symbol or a string. ok is false for any other.
+func (vm *VM) PropertyIsEnumerableQuiet(o, key value.Value) (is, ok bool) {
+	if !o.IsObjectLike() || !key.IsString() && !key.IsSymbol() {
+		return false, false
+	}
+	ref := o.Ref()
+	if _, _, proxy := vm.proxyParts(ref); proxy {
+		return false, false
+	}
+	if vm.readU32(ref, value.ObjFlagsOff)&(value.ObjModuleNamespace|value.ObjDeferredNamespace) != 0 {
+		return false, false
+	}
+	args := [1]value.Value{key}
+	res, err := hostPropertyIsEnumerable(vm, o, args[:])
+	return res == value.True, err == nil
+}
+
+// OwnDataQuiet is o[key] where key names a data property among o's own entries, read with no code run:
+// o an object that is no proxy and no module namespace, key a symbol or a string that is no canonical
+// numeric one. ok is false for any other, and for an accessor, an element or a key o does not own.
+func (vm *VM) OwnDataQuiet(o, key value.Value) (v value.Value, ok bool) {
+	if !o.IsObjectLike() {
+		return value.Undefined, false
+	}
+	ref := o.Ref()
+	if _, _, proxy := vm.proxyParts(ref); proxy {
+		return value.Undefined, false
+	}
+	if vm.readU32(ref, value.ObjFlagsOff)&(value.ObjModuleNamespace|value.ObjDeferredNamespace) != 0 {
+		return value.Undefined, false
+	}
+	var keyRef uint32
+	switch {
+	case key.IsSymbol():
+		keyRef = key.Ref()
+	case key.IsString():
+		if keyRef, _, ok = vm.internedHasKey(key); !ok {
+			return value.Undefined, false
+		}
+	default:
+		return value.Undefined, false
+	}
+	cell, off, flags, found := vm.ownEntry(ref, keyRef)
+	if !found || flags&value.PropAccessor != 0 {
+		return value.Undefined, false
+	}
+	return vm.entryValue(cell, off), true
+}
+
+// ObjectProtoToStringQuiet is Object.prototype.toString.call(o) where answering runs no code and
+// throws nothing (V8's Object::ObjectProtoToString with no @@toStringTag getter to call): o an object
+// that is no proxy, whose @@toStringTag, if it has one, is a data property found before any proxy or
+// module namespace on its prototype chain. ok is false for any other.
+func (vm *VM) ObjectProtoToStringQuiet(o value.Value) (s string, ok bool) {
+	if !o.IsObjectLike() || vm.symToStringTag == 0 {
+		return "", false
+	}
+	for ref := o.Ref(); ref != 0; ref = vm.readU32(ref, value.ObjProtoOff) {
+		if _, _, proxy := vm.proxyParts(ref); proxy {
+			return "", false
+		}
+		if vm.readU32(ref, value.ObjFlagsOff)&(value.ObjModuleNamespace|value.ObjDeferredNamespace) != 0 {
+			return "", false
+		}
+		cell, off, flags, found := vm.ownEntry(ref, vm.symToStringTag)
+		if !found {
+			continue
+		}
+		if flags&value.PropAccessor != 0 {
+			return "", false
+		}
+		if tag, isStr := vm.StringContent(vm.entryValue(cell, off)); isStr {
+			return "[object " + tag + "]", true
+		}
+		break
+	}
+	return vm.builtinToStringTag(o), true
+}
+
+// builtinToStringTag is what Object.prototype.toString answers for the object o when no string
+// @@toStringTag names it: its builtin tag, from the internal slots it has.
+func (vm *VM) builtinToStringTag(o value.Value) string {
+	ref := o.Ref()
+	var tag uint8
+	if cell := vm.objInternal(ref); cell != 0 {
+		tag = vm.mem.Cell(mem.Ref(cell)).Tag
+	}
+	switch {
+	case tag == value.TagElements || tag == value.TagArrayDict:
+		return "[object Array]"
+	case tag == value.TagArguments:
+		return "[object Arguments]"
+	case o.IsFunction():
+		return "[object Function]"
+	case vm.hasErrorData(ref):
+		return "[object Error]"
+	case tag == value.TagDate:
+		return "[object Date]"
+	case tag == value.TagRegExp:
+		return "[object RegExp]"
+	case tag == value.TagPrimitive:
+		prim, _ := vm.boxedPrimitive(ref)
+		switch {
+		case prim.IsBool():
+			return "[object Boolean]"
+		case prim.IsNumber():
+			return "[object Number]"
+		case prim.IsString():
+			return "[object String]"
+		}
+	}
+	return "[object Object]"
+}
+
 // IsArrayBufferView is ArrayBuffer.isView(v) (V8's Value::IsArrayBufferView).
 func (vm *VM) IsArrayBufferView(v value.Value) bool {
 	res, err := arrayBufferIsViewFn(vm, value.Undefined, []value.Value{v})
@@ -295,6 +439,16 @@ func (vm *VM) LessThan(a, b value.Value) (bool, error) { return vm.relational(by
 
 // GreaterThan is a > b (V8's Object::GreaterThan).
 func (vm *VM) GreaterThan(a, b value.Value) (bool, error) { return vm.relational(bytecode.OpGt, a, b) }
+
+// LessThanOrEqual is a <= b (V8's Object::LessThanOrEqual).
+func (vm *VM) LessThanOrEqual(a, b value.Value) (bool, error) {
+	return vm.relational(bytecode.OpLte, a, b)
+}
+
+// GreaterThanOrEqual is a >= b (V8's Object::GreaterThanOrEqual).
+func (vm *VM) GreaterThanOrEqual(a, b value.Value) (bool, error) {
+	return vm.relational(bytecode.OpGte, a, b)
+}
 
 // DescriptiveString is String(v): a Symbol is "Symbol(desc)", anything else its ToString.
 func (vm *VM) DescriptiveString(v value.Value) (string, error) {
@@ -425,12 +579,22 @@ func (vm *VM) ForOf(v value.Value, fn func(value.Value) error) error {
 	return vm.ForOfMoving(v, 0, 0, 0, fn)
 }
 
+// ForOfNamed is ForOf of the expression a host function renders as name: a v with no callable
+// @@iterator throws V8's "<name> is not iterable", as V8 names the iterable at its call site.
+func (vm *VM) ForOfNamed(v value.Value, name string, fn func(value.Value) error) error {
+	return vm.forOf(v, errSite{name: name}, 0, 0, 0, fn)
+}
+
 // ForOfMoving is ForOf run by a host function: its newest host frame moves to site atIter to get the
 // iterator, to atNext for each step and to atClose to close it, as V8 shows a for-of loop's parts at
 // their own positions. A zero site leaves the frame where it is.
 func (vm *VM) ForOfMoving(v value.Value, atIter, atNext, atClose uint32, fn func(value.Value) error) error {
+	return vm.forOf(v, errSite{}, atIter, atNext, atClose, fn)
+}
+
+func (vm *VM) forOf(v value.Value, s errSite, atIter, atNext, atClose uint32, fn func(value.Value) error) error {
 	vm.moveHostFrameTo(atIter)
-	iter, next, err := vm.getIteratorRecord(v)
+	iter, next, err := vm.getIteratorRecordAt(v, s)
 	if err != nil {
 		return err
 	}
@@ -458,6 +622,38 @@ func (vm *VM) ForOfMoving(v value.Value, atIter, atNext, atClose uint32, fn func
 // ErrBreak, returned by a ForOf callback, ends the loop as `break` does: the iterator is closed with
 // a normal completion, so a throw from its return() propagates.
 var ErrBreak = errors.New("break")
+
+// ForIn is for (const key in v) fn(key): the statement's snapshot of the enumerable string keys of v
+// and its prototype chain (enumKeys), each visited only if still there when it comes up
+// (forInAlive). ErrBreak from fn ends the loop; another error ends it and is returned.
+func (vm *VM) ForIn(v value.Value, fn func(key value.Value) error) error {
+	keys, err := vm.enumKeys(v)
+	if err != nil {
+		return err
+	}
+	defer vm.releaseRoots(vm.holdRoots(keys, v))
+	n, _ := vm.ArrayLength(keys)
+	for i := uint32(0); i < n; i++ {
+		if err := vm.poll(); err != nil {
+			return err
+		}
+		key := vm.arrayElementAt(keys.Ref(), vm.arrayElements(keys.Ref()), i)
+		alive, err := vm.forInAlive(key, v)
+		if err != nil {
+			return err
+		}
+		if alive != value.True {
+			continue
+		}
+		if err := fn(key); err != nil {
+			if errors.Is(err, ErrBreak) {
+				return nil
+			}
+			return err
+		}
+	}
+	return nil
+}
 
 // moveHostFrameTo is MoveHostFrame for a site that is not zero.
 func (vm *VM) moveHostFrameTo(site uint32) {
@@ -602,13 +798,25 @@ func (vm *VM) DescriptorFields(desc value.Value) (val, get, set value.Value, acc
 	return val, g, s, hasGet || hasSet, vm.toBoolean(w), vm.toBoolean(e), vm.toBoolean(c)
 }
 
-// ordinaryOwnNames is OwnPropertyNames of an ordinary object (no internal cell, no namespace), whose
-// [[GetOwnProperty]] is its entries: filter reads each entry's attributes, as V8's key accumulator
-// reads property details, with no descriptor made and no lazy data property's getter run. ok is false
-// for any other object, for an index key the order would sort first, and for a legacy entry.
+// ordinaryOwnNames is OwnPropertyNames of an object whose own properties are its entries (entriesOnly,
+// no namespace), or of a dense array when skipIndices leaves out its elements: filter reads each
+// entry's attributes, as V8's key accumulator reads property details, with no descriptor made and no
+// lazy data property's getter run. ok is false for any other object, for an index key the order would
+// sort first, and for a legacy entry.
 func (vm *VM) ordinaryOwnNames(ref uint32, filter PropertyFilter, skipIndices bool) (keys []value.Value, ok bool) {
-	if vm.objInternal(ref) != 0 || vm.isNamespace(ref) {
+	elems := vm.arrayElements(ref)
+	if elems == 0 && !vm.entriesOnly(ref) || vm.isNamespace(ref) {
 		return nil, false
+	}
+	if elems != 0 {
+		if !skipIndices {
+			return nil, false
+		}
+		// After its indices, an array's own string keys start with "length": writable as the array
+		// keeps it, neither enumerable nor configurable.
+		if filter&(SkipStrings|OnlyEnumerable|OnlyConfigurable) == 0 && (filter&OnlyWritable == 0 || vm.arrayLengthWritable(elems)) {
+			keys = append(keys, value.NewString(vm.lengthKey))
+		}
 	}
 	ok = true
 	var syms []value.Value
@@ -644,6 +852,24 @@ func (vm *VM) ordinaryOwnNames(ref uint32, filter PropertyFilter, skipIndices bo
 		return nil, false
 	}
 	return append(keys, syms...), true
+}
+
+// entriesOnly reports whether all of ref's own properties are its entries: an ordinary object, or one
+// whose internal cell, as a Date's, a Map's or a RegExp's, adds no own property of its own.
+func (vm *VM) entriesOnly(ref uint32) bool {
+	cell := vm.objInternal(ref)
+	if cell == 0 {
+		return true
+	}
+	switch vm.mem.Cell(mem.Ref(cell)).Tag {
+	case value.TagDate, value.TagRegExp, value.TagMapTable, value.TagSetTable, value.TagWeakMapTable,
+		value.TagWeakSetTable, value.TagPromise, value.TagArrayBuffer, value.TagDataView:
+		return true
+	case value.TagPrimitive:
+		_, str := vm.boxedStringUnitLen(ref)
+		return !str
+	}
+	return false
 }
 
 // isIndexName reports whether name is an array index: the canonical string of an integer below 2^32-1.

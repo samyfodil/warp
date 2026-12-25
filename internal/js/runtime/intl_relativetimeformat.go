@@ -56,11 +56,9 @@ func rtfStyleIndex(style string) int {
 // rtfUnitData resolves (locale, style, unit) through the CLDR fallback chain. Within a locale a
 // narrower style falls back to the wider ones — gen/cldrfields drops a width that repeats the next
 // wider one, so an absent narrow cell means "spelled the same as short/long", not "no data". Across
-// locales it is the truncation fallback the other CLDR-backed services use, bottoming out at root.
+// locales it is the CLDR parent chain the other CLDR-backed services walk (en-GB → en-001 → en),
+// bottoming out at root; a regional locale holds only the units that differ from its parent's.
 func rtfUnitData(locale, style, unit string) *rtfCLDRUnit {
-	if j := strings.Index(locale, "-u-"); j >= 0 {
-		locale = locale[:j]
-	}
 	top := rtfStyleIndex(style)
 	pick := func(ld *rtfCLDRLocale) *rtfCLDRUnit {
 		for si := top; si >= 0; si-- {
@@ -70,20 +68,12 @@ func rtfUnitData(locale, style, unit string) *rtfCLDRUnit {
 		}
 		return nil
 	}
-	for {
-		if ld, ok := rtfCLDRLocales()[locale]; ok {
+	for _, t := range cldrLookupTags(locale) {
+		if ld, ok := rtfCLDRLocales()[t]; ok {
 			if u := pick(ld); u != nil {
 				return u
 			}
 		}
-		i := strings.LastIndexByte(locale, '-')
-		if i < 0 {
-			break
-		}
-		locale = locale[:i]
-	}
-	if ld, ok := rtfCLDRLocales()["und"]; ok {
-		return pick(ld)
 	}
 	return nil
 }
@@ -118,7 +108,7 @@ func (vm *VM) installRelativeTimeFormat(intlObj value.Value) error {
 	if err := vm.setToStringTag(proto.Ref(), "Intl.RelativeTimeFormat"); err != nil {
 		return err
 	}
-	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": hostNFSupportedLocalesOf}); err != nil {
+	if err := vm.defineMethods(fn, map[string]HostFunc{"supportedLocalesOf": intlSupportedLocalesOf(intlAvailCalendar, "Intl.RelativeTimeFormat.supportedLocalesOf")}); err != nil {
 		return err
 	}
 	if err := vm.setMethodLengths(fn.Ref(), map[string]int{"supportedLocalesOf": 1}); err != nil {
@@ -158,7 +148,7 @@ func hostRTFCtor(vm *VM, _ value.Value, args []value.Value) (value.Value, error)
 	if err != nil {
 		return value.Undefined, err
 	}
-	optsRef, err := vm.coerceOptionsToObject(arg(args, 1)) // RTF uses CoerceOptionsToObject (boxes primitives)
+	optsRef, err := vm.coerceOptionsToObject(arg(args, 1), "Intl.RelativeTimeFormat")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -182,18 +172,12 @@ func hostRTFCtor(vm *VM, _ value.Value, args []value.Value) (value.Value, error)
 		return value.Undefined, err
 	}
 	// [[RelevantExtensionKeys]] = « "nu" ».
-	locale, resolved := vm.resolveLocaleKeys(requested, []intlExtKey{
-		{key: "nu", dflt: "latn", opt: strings.ToLower(nuOpt), optSet: nuSet, supports: isSupportedNumberingSystem},
+	locale, resolved := vm.resolveLocaleKeys(requested, intlAvailCalendar, []intlExtKey{
+		{key: "nu", dflt: vm.localeDefaultNu(requested, intlAvailCalendar), opt: strings.ToLower(nuOpt), optSet: nuSet, supports: isSupportedNumberingSystem},
 	})
 	numbering := resolved["nu"]
-	for k, s := range map[string]string{rtfLocale: locale, rtfStyle: style, rtfNumeric: numeric, rtfNumbering: numbering} {
-		sv, e := vm.AllocString(s)
-		if e != nil {
-			return value.Undefined, e
-		}
-		if e := vm.setSlot(obj.Ref(), k, sv); e != nil {
-			return value.Undefined, e
-		}
+	if err := vm.setStrSlots(obj.Ref(), rtfLocale, locale, rtfStyle, style, rtfNumeric, numeric, rtfNumbering, numbering); err != nil {
+		return value.Undefined, err
 	}
 	if err := vm.setSlot(obj.Ref(), rtfBrand, value.True); err != nil {
 		return value.Undefined, err
@@ -219,7 +203,7 @@ func (vm *VM) rtfResolve(ref uint32, valueArg, unitArg value.Value) (special str
 	if !ok {
 		return "", false, "", "", 0, vm.throwRange("invalid unit: " + us)
 	}
-	locale := vm.slotStr(ref, rtfLocale, intlDefaultLocale)
+	locale := vm.slotStr(ref, rtfLocale, vm.defaultLocale())
 	cell := rtfUnitData(locale, vm.slotStr(ref, rtfStyle, "long"), unit)
 	if cell == nil { // root carries every unit, so this is unreachable in practice
 		return "", false, "", "", 0, vm.throwRange("no relative-time data for unit " + unit)
@@ -244,8 +228,8 @@ func (vm *VM) rtfResolve(ref uint32, valueArg, unitArg value.Value) (special str
 		pat = pats["other"]
 	}
 	prefix, suffix, found := strings.Cut(pat, "{0}")
-	if !found { // no placeholder: nothing to substitute, so the whole pattern is the prefix
-		prefix, suffix = pat, ""
+	if !found { // no placeholder: the pattern is the whole result, one literal ("قبل يوم واحد")
+		return pat, true, "", "", 0, nil
 	}
 	return "", false, prefix, suffix, math.Abs(x), nil
 }
@@ -259,10 +243,10 @@ func rtfNumberParts(n float64, locale, nu string) (string, []nfPart) {
 	if k := strings.IndexByte(combined, '.'); k >= 0 {
 		intStr, fracStr = combined[:k], combined[k+1:]
 	}
-	sym := localeNumberSymbols(locale)
+	sym := localeNumberSymbols(locale, nu)
 	// "auto" grouping honours the locale's minimumGroupingDigits, same as NumberFormat's default
 	// (pt-PT and es do not group a 4-digit integer).
-	parts := groupIntegerParts(intStr, "auto", sym, nfLocaleView(locale).minGrouping())
+	parts := groupIntegerParts(intStr, "auto", sym.group, sym.primary, sym.secondary, nfLocaleView(locale, nu).minGrouping())
 	if fracStr != "" {
 		parts = append(parts, nfPart{"decimal", sym.decimal}, nfPart{"fraction", fracStr})
 	}
@@ -286,7 +270,7 @@ func hostRTFFormat(vm *VM, this value.Value, args []value.Value) (value.Value, e
 	if isSpecial {
 		return vm.AllocString(special)
 	}
-	numStr, _ := rtfNumberParts(n, vm.slotStr(ref, rtfLocale, intlDefaultLocale), vm.slotStr(ref, rtfNumbering, "latn"))
+	numStr, _ := rtfNumberParts(n, vm.slotStr(ref, rtfLocale, vm.defaultLocale()), vm.slotStr(ref, rtfNumbering, "latn"))
 	return vm.AllocString(prefix + numStr + suffix)
 }
 
@@ -311,12 +295,15 @@ func hostRTFFormatToParts(vm *VM, this value.Value, args []value.Value) (value.V
 		if err != nil {
 			return value.Undefined, err
 		}
-		for k, s := range map[uint32]string{tk: typ, vk: val} {
-			sv, err := vm.AllocString(s)
+		for _, kv := range [2]struct {
+			k uint32
+			s string
+		}{{tk, typ}, {vk, val}} {
+			sv, err := vm.AllocString(kv.s)
 			if err != nil {
 				return value.Undefined, err
 			}
-			if err := vm.defineOwnProp(obj.Ref(), k, sv, da); err != nil {
+			if err := vm.defineOwnProp(obj.Ref(), kv.k, sv, da); err != nil {
 				return value.Undefined, err
 			}
 		}
@@ -347,7 +334,7 @@ func hostRTFFormatToParts(vm *VM, this value.Value, args []value.Value) (value.V
 			}
 			vals = append(vals, p)
 		}
-		_, numParts := rtfNumberParts(n, vm.slotStr(ref, rtfLocale, intlDefaultLocale), vm.slotStr(ref, rtfNumbering, "latn"))
+		_, numParts := rtfNumberParts(n, vm.slotStr(ref, rtfLocale, vm.defaultLocale()), vm.slotStr(ref, rtfNumbering, "latn"))
 		for _, np := range numParts {
 			p, err := mkPart(np.typ, np.val, unit)
 			if err != nil {

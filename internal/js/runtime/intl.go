@@ -5,10 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	"golang.org/x/text/collate"
-	"golang.org/x/text/language"
-	"golang.org/x/text/language/display"
-
 	"github.com/samyfodil/warp/internal/value"
 )
 
@@ -27,14 +23,13 @@ var (
 	// intlCurrencies is AvailableCurrencies(): the codes CLDR gives a display name, the same set
 	// Intl.DisplayNames can name (gen/cldrdisplay emits both from one table).
 	intlCurrencies = dnCurrencyCodes
-	intlTimeZones  = []string{"Africa/Cairo", "Africa/Johannesburg", "Africa/Lagos", "Africa/Nairobi", "America/Argentina/Buenos_Aires", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Mexico_City", "America/New_York", "America/Sao_Paulo", "America/Toronto", "Asia/Dubai", "Asia/Hong_Kong", "Asia/Kolkata", "Asia/Shanghai", "Asia/Singapore", "Asia/Tokyo", "Atlantic/Azores", "Atlantic/Reykjavik", "Australia/Sydney", "Europe/Berlin", "Europe/London", "Europe/Madrid", "Europe/Moscow", "Europe/Paris", "Indian/Maldives", "Pacific/Auckland", "Pacific/Honolulu", "UTC"}
 )
 
 // sanctionedUnitSet is the set of simple unit identifiers Intl.NumberFormat accepts (IsWellFormedUnit).
 var sanctionedUnitSet = map[string]bool{}
 
 func init() {
-	for _, l := range [][]string{intlCalendars, intlCollations, intlNumberingSystems, intlUnits, intlCurrencies, intlTimeZones} {
+	for _, l := range [][]string{intlCalendars, intlCollations, intlNumberingSystems, intlUnits, intlCurrencies} {
 		sort.Strings(l)
 	}
 	for _, u := range intlUnits {
@@ -205,52 +200,51 @@ func (vm *VM) unwrapIntlLegacy(o, ctor value.Value, brand string) (value.Value, 
 	return vm.getMemberValue(o, vm.intlFallbackSym)
 }
 
-// intlDefaultLocale is DefaultLocale(): the locale every constructor falls back to when none of the
-// requested locales has data.
-const intlDefaultLocale = "en-US"
+// intlService is the available-locale set a service resolves against: V8 builds one per service
+// from ICU's trees (gen/icucal's emitAvailability), as bits of icuAvailableLocales.
+type intlService uint8
 
-// cldrDataLanguages is the set of language subtags our locale data covers. It is DERIVED from
-// display.Supported, which enumerates the CLDR tables golang.org/x/text ships.
-var cldrDataLanguages = func() map[string]bool {
-	langs := map[string]bool{}
-	for _, t := range display.Supported.Tags() {
-		if b, c := t.Base(); c > language.No {
-			langs[strings.ToLower(b.String())] = true
-		}
-	}
-	for _, t := range collate.Supported() {
-		if b, c := t.Base(); c > language.No {
-			langs[strings.ToLower(b.String())] = true
-		}
-	}
-	return langs
-}()
+const (
+	intlAvailAny       intlService = 1 << iota // Segmenter
+	intlAvailCalendar                          // DateTimeFormat, RelativeTimeFormat, DisplayNames
+	intlAvailNumbers                           // NumberFormat, DurationFormat
+	intlAvailLists                             // ListFormat
+	intlAvailCollation                         // Collator
+	intlAvailPlurals                           // PluralRules
+)
 
-// intlAvailableLocale is BestAvailableLocale ≠ undefined for a canonical, extension-free tag: we have
-// data iff CLDR has data for its language (per-locale tables are selected by x/text's own matcher
-// from the full tag, so "de-AT" is served like "de"). Absent: "zxx", private-use and unregistered subtags.
-func intlAvailableLocale(tag string) bool {
-	lang := tag
-	if i := strings.IndexByte(lang, '-'); i >= 0 {
-		lang = lang[:i]
+// bestAvailableLocale is BestAvailableLocale: the longest truncation of an extension-free tag the
+// service has (a singleton goes with the subtag after it), "" for none.
+func (s intlService) bestAvailableLocale(tag string) string {
+	for c := tag; ; {
+		if icuAvailableLocales()[c]&uint8(s) != 0 {
+			return c
+		}
+		pos := strings.LastIndexByte(c, '-')
+		if pos < 0 {
+			return ""
+		}
+		if pos >= 2 && c[pos-2] == '-' {
+			pos -= 2
+		}
+		c = c[:pos]
 	}
-	return cldrDataLanguages[strings.ToLower(lang)]
 }
 
-// intlLookupMatcher picks the first requested locale we have data for and returns its extension-free
-// base tag together with its parsed form (so -u- keywords can be read). None available → the default
-// locale and a nil extension.
-func intlLookupMatcher(requested []string) (string, *uLocale) {
+// intlLookupMatcher is LookupMatcher: the service's best available locale for the first requested
+// one it has any for, with that request parsed (its -u- keywords are read from it). None → the
+// default locale and a nil request.
+func (vm *VM) intlLookupMatcher(requested []string, svc intlService) (string, *uLocale) {
 	for _, req := range requested {
 		lc, ok := canonicalizeUnicodeLocale(req)
 		if !ok {
 			continue
 		}
-		if base := lc.baseName(); intlAvailableLocale(base) {
-			return base, lc
+		if avail := svc.bestAvailableLocale(lc.baseName()); avail != "" {
+			return avail, lc
 		}
 	}
-	return intlDefaultLocale, nil
+	return vm.defaultLocale(), nil
 }
 
 // intlExtKey describes one element of a service's [[RelevantExtensionKeys]] for resolveLocaleKeys:
@@ -272,8 +266,10 @@ type intlExtKey struct {
 //   - a -u- value the implementation cannot honour is DROPPED, not echoed (en-u-nu-invalid → "en");
 //   - an option that OVERRIDES the extension clears the extension's contribution (en-u-nu-latn with
 //     {numberingSystem:"arab"} → "en"), while an option that AGREES with it leaves it in place.
-func (vm *VM) resolveLocaleKeys(requested []string, keys []intlExtKey) (string, map[string]string) {
-	base, lc := intlLookupMatcher(requested)
+//
+// A -u-va-posix keyword stays: ICU reads it as the POSIX variant, which outlives the extension.
+func (vm *VM) resolveLocaleKeys(requested []string, svc intlService, keys []intlExtKey) (string, map[string]string) {
+	base, lc := vm.intlLookupMatcher(requested, svc)
 	out := make(map[string]string, len(keys))
 	var ext strings.Builder
 	for _, k := range keys {
@@ -295,6 +291,11 @@ func (vm *VM) resolveLocaleKeys(requested []string, keys []intlExtKey) (string, 
 		}
 		out[k.key] = v
 		ext.WriteString(addition)
+	}
+	if lc != nil {
+		if va, _ := lc.lookup("va"); va == "posix" {
+			ext.WriteString("-va-posix")
+		}
 	}
 	if ext.Len() > 0 {
 		return base + "-u" + ext.String(), out
@@ -338,7 +339,11 @@ func (vm *VM) canonicalizeLocaleList(locales value.Value) ([]string, error) {
 		}
 		canon, ok := canonicalizeLangTag(tag)
 		if !ok {
-			return vm.throwRange("Incorrect locale information provided: " + tag)
+			// V8 names the tag as given when it fails the structural check, else lower-cased.
+			if startsWithUnicodeLanguageID(tag) {
+				tag = strings.ToLower(tag)
+			}
+			return vm.throwRange("Invalid language tag: " + tag)
 		}
 		if !seenSet[canon] {
 			seenSet[canon] = true

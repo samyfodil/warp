@@ -150,6 +150,43 @@ func fsBinding(r *js.Runtime) (js.Value, error) {
 		return js.Value{}, err
 	}
 	b := newBinding(r)
+	// readFileUtf8(path | fd, flags): the whole file as a string; failures throw node's
+	// UVException.
+	err = goutil.SetScopedFunc(r, o, "readFileUtf8", func(call js.FunctionCall) (js.Value, error) {
+		flags, err := call.Argument(1).ToInteger()
+		if err != nil {
+			return js.Value{}, err
+		}
+		var fd int
+		if a := call.Argument(0); a.IsNumber() {
+			n, err := a.ToInteger()
+			if err != nil {
+				return js.Value{}, err
+			}
+			fd = int(n)
+		} else {
+			path := a.String()
+			if fd, err = b.openFD(path, hostFlags(int(flags)), 0o666); err != nil {
+				return js.Value{}, errors.Throw(jsError(r, wrap(err, "open", path)))
+			}
+			defer b.closeFD(fd)
+		}
+		data, err := b.readAllFD(fd)
+		if err != nil {
+			return js.Value{}, errors.Throw(jsError(r, wrap(err, "read", "")))
+		}
+		return r.ToValue(string(data))
+	})
+	if err != nil {
+		return js.Value{}, err
+	}
+	// internalModuleStat(receiver, path): 0 for a file, 1 for a directory, else the negative errno.
+	err = goutil.SetScopedFunc(r, o, "internalModuleStat", func(call js.FunctionCall) (js.Value, error) {
+		return r.ToValue(b.moduleStat(call.Argument(1).String()))
+	})
+	if err != nil {
+		return js.Value{}, err
+	}
 	err = goutil.SetScopedFunc(r, o, "writeBuffer", func(call js.FunctionCall) (js.Value, error) {
 		fd, err := call.Argument(0).ToInteger()
 		if err != nil {
@@ -177,6 +214,7 @@ func fsBinding(r *js.Runtime) (js.Value, error) {
 			}
 		}
 		chunk := append([]byte(nil), data[off:off+n]...)
+		b.printSyncTrace()
 		written, werr := b.writeFD(int(fd), chunk, pos)
 		if werr != nil {
 			ctx := call.Argument(6)
@@ -184,51 +222,17 @@ func fsBinding(r *js.Runtime) (js.Value, error) {
 				return js.Value{}, werr
 			}
 			code, errno, _ := builtin.UVError(werr)
-			for k, v := range map[string]any{"errno": errno, "code": code, "syscall": "write"} {
-				if err := ctx.Set(k, v); err != nil {
+			for _, p := range []struct {
+				k string
+				v any
+			}{{"errno", errno}, {"code", code}, {"syscall", "write"}} {
+				if err := ctx.Set(p.k, p.v); err != nil {
 					return js.Value{}, err
 				}
 			}
 			return js.Value{}, nil
 		}
 		return r.ToValue(written)
-	})
-	if err != nil {
-		return js.Value{}, err
-	}
-	// internalModuleStat(receiver, path): 0 for a file, 1 for a directory, else the negative errno.
-	err = goutil.SetScopedFunc(r, o, "internalModuleStat", func(call js.FunctionCall) (js.Value, error) {
-		return r.ToValue(b.moduleStat(call.Argument(1).String()))
-	})
-	if err != nil {
-		return js.Value{}, err
-	}
-	// readFileUtf8(path | fd, flags): the whole file as a string; failures throw node's
-	// UVException.
-	err = goutil.SetScopedFunc(r, o, "readFileUtf8", func(call js.FunctionCall) (js.Value, error) {
-		flags, err := call.Argument(1).ToInteger()
-		if err != nil {
-			return js.Value{}, err
-		}
-		var fd int
-		if a := call.Argument(0); a.IsNumber() {
-			n, err := a.ToInteger()
-			if err != nil {
-				return js.Value{}, err
-			}
-			fd = int(n)
-		} else {
-			path := a.String()
-			if fd, err = b.openFD(path, hostFlags(int(flags)), 0o666); err != nil {
-				return js.Value{}, errors.Throw(jsError(r, wrap(err, "open", path)))
-			}
-			defer b.closeFD(fd)
-		}
-		data, err := b.readAllFD(fd)
-		if err != nil {
-			return js.Value{}, errors.Throw(jsError(r, wrap(err, "read", "")))
-		}
-		return r.ToValue(string(data))
 	})
 	if err != nil {
 		return js.Value{}, err
@@ -283,15 +287,15 @@ func (b *binding) legacyMainResolve(call js.FunctionCall) (js.Value, error) {
 	}
 	base := call.Argument(2)
 	if !base.IsString() {
-		return js.Value{}, errors.Throw(errors.NewTypeError(b.r, "ERR_INVALID_ARG_TYPE", "The \"base\" argument must be of type string or an instance of URL."))
+		return js.Value{}, errors.Throw(errors.NewNativeError(b.r, "TypeError", "ERR_INVALID_ARG_TYPE", "The \"base\" argument must be of type string or an instance of URL."))
 	}
 	u, ok := whatwgurl.Parse(base.String(), nil)
 	if !ok {
-		return js.Value{}, errors.Throw(errors.NewTypeError(b.r, "ERR_INVALID_URL", "Invalid URL"))
+		return js.Value{}, errors.Throw(errors.NewNativeError(b.r, "TypeError", "ERR_INVALID_URL", "Invalid URL"))
 	}
 	from, reason, ok := whatwgurl.FileURLToPath(u, filepath.Separator == '\\')
 	if !ok {
-		return js.Value{}, errors.Throw(errors.NewTypeError(b.r, "ERR_INVALID_FILE_URL_PATH", "%s", reason))
+		return js.Value{}, errors.Throw(errors.NewNativeError(b.r, "TypeError", "ERR_INVALID_FILE_URL_PATH", reason))
 	}
-	return js.Value{}, errors.Throw(errors.NewError(b.r, "ERR_MODULE_NOT_FOUND", "Cannot find package '%s' imported from %s", initial, from))
+	return js.Value{}, errors.Throw(errors.NewNativeError(b.r, "Error", "ERR_MODULE_NOT_FOUND", "Cannot find package '"+initial+"' imported from "+from))
 }

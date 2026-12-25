@@ -122,7 +122,7 @@ func (vm *VM) evaluateImportCall(specV, optionsV value.Value, phase bytecode.Imp
 		return prom, nil
 	}
 	if vm.dynamicImportHook != nil && phase == bytecode.PhaseEvaluation {
-		return prom, vm.hostDynamicImport(promCell, spec, attrs)
+		return vm.hostDynamicImport(prom, promCell, spec, attrs)
 	}
 	load := vm.loadModuleInto
 	switch phase {

@@ -172,7 +172,7 @@ func (m *outgoingMod) setHeadersJS(c js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return err
 			}
-			if key.IsString() && key.String() == "set-cookie" {
+			if key.EqualsString("set-cookie") {
 				if !value.IsArray() {
 					return cookies.Push(value)
 				}

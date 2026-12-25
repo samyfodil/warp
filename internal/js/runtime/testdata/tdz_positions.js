@@ -70,13 +70,18 @@ function writeTDZConst() { try { c = 1; const c = 2; } catch (e) { return show(e
 function writeTDZConstClosure() { try { f(); const c = 2; function f() { c  = 1; } } catch (e) { return show(e); } }
 function superProp() { class D extends B { constructor() { super.x; super(); } } try { new D(); } catch (e) { return show(e); } }
 function superPropArrow() { class D extends B { constructor() { const f = () =>   super.x; f(); super(); } } try { new D(); } catch (e) { return show(e); } }
+function superPropStore() { let ran = false; class D extends B { constructor() { super.x =  (ran = true); super(); } } try { new D(); } catch (e) { return show(e) + " ran " + ran; } }
+function superPropCompound() { class D extends B { constructor() { super.x  += 1; super(); } } try { new D(); } catch (e) { return show(e); } }
+function superPropUpdate() { class D extends B { constructor() { super.x ++; super(); } } try { new D(); } catch (e) { return show(e); } }
+function superPropPattern() { class D extends B { constructor() { [super.x] = [1]; super(); } } try { new D(); } catch (e) { return show(e); } }
 function driver(f) { return f(); }
 const cases = [readRet, readAdd, readComma, readSelf, readDefault, readTypeof, readClosure, readClosureMul,
   readClosureStore, readClosureArg, readHeritage, writeLocal, writeClosure, writeCompound, writeUpdate, writeConst,
   writeConstClosure, thisStore, thisAdd, thisArg, thisArrow, thisTry, thisTemplate, retBare, retUndef, retAfterCall,
   retInIf, retPrimitive, retFinallySuper, retArrowThis, fallEmpty, fallParams, fallCall, fallDecl, fallIf,
   superTwice, superTwiceArrow, declConst, declSecond, declVar, declFor, superNull, superObj, superAnon, superDefault,
-  superArrow, heritageNum, heritageProto, writeTDZConst, writeTDZConstClosure, superProp, superPropArrow];
+  superArrow, heritageNum, heritageProto, writeTDZConst, writeTDZConstClosure, superProp, superPropArrow,
+  superPropStore, superPropCompound, superPropUpdate, superPropPattern];
 for (let round = 0; round < 2; round++) {
   for (const f of cases) {
     let s;

@@ -33,7 +33,8 @@ func (vm *VM) startAsyncMain(target uint32) (value.Value, uint32, error) {
 	// evaluation's capability): every rejection of it is taken up by the engine — rethrown to an
 	// importer, adopted by an import() promise, or returned to the host — so it is no rejection the
 	// host's rejection tracker may hear of. Born handled, like performPromiseThen's derived promise.
-	vm.mem.Cell(mem.Ref(promCell)).Aux |= value.PromHandledAux
+	// Its body's return fulfills it as it is: an exported then is no thenable's.
+	vm.mem.Cell(mem.Ref(promCell)).Aux |= value.PromHandledAux | value.PromPlainAux
 	// Until advanceAsync's first reaction names it (ReactDerived) — or the caller stores it — this
 	// promise lives ONLY in these Go locals, and runEntry + the body's synchronous first segment run
 	// full JS below (the import prologue evaluates whole dependency graphs). Root it across that

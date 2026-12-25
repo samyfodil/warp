@@ -258,7 +258,7 @@ func (m *writableMod) initState(st, options, stream, isDuplex js.Value) error {
 			return err
 		}
 	}
-	if enc.IsNullish() || enc.IsString() && (enc.String() == "utf8" || enc.String() == "utf-8") {
+	if enc.IsNullish() || enc.EqualsString("utf8") || enc.EqualsString("utf-8") {
 		v.on(wDefaultUTF8Encoding)
 	} else if ok, err := m.isEncoding(enc); err != nil {
 		return err

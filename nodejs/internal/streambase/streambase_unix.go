@@ -30,3 +30,7 @@ func setBlocking(r *js.Runtime, fd int, blocking bool) error {
 	_, err = p.Fcntl(fd, unix.F_SETFL, fl)
 	return err
 }
+
+// writing is the bytes of the stream's last write that the descriptor still writes: none, as a
+// write it took here is written.
+func (st *Stream) writing() (int, error) { return 0, nil }

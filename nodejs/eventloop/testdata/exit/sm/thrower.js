@@ -1,0 +1,4 @@
+module.exports = function f() {
+  throw new Error('mapped');
+};
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIm9yaWcudHMiXSwibmFtZXMiOlsib3JpZyJdLCJzb3VyY2VzQ29udGVudCI6WyIvLyBvcmlnaW5hbFxuZXhwb3J0IGZ1bmN0aW9uIG9yaWcoKSB7XG5cdFx1MDBlOVx1NGUyZFx1ZDgzZFx1ZGUwMCB0aHJvdyBuZXcgRXJyb3IoJ21hcHBlZCcpO1xufVxuIl0sIm1hcHBpbmdzIjoiQUFDQSxpQkFBT0E7QUFDUCxFQUFNQSxNQUFNIn0=

@@ -19,6 +19,7 @@ type FunctionTemplate struct {
 	proto   Value
 	ctor    bool
 	noProto bool
+	legacy  bool
 }
 
 // NewConstructorTemplate is NewFunctionTemplate for functions `new` may call, as V8's
@@ -48,6 +49,11 @@ func (r *Runtime) NewConstructorTemplate(name string, length int, fn Func) (*Fun
 // are born without a prototype, for one the host gives them itself.
 func (t *FunctionTemplate) RemovePrototype() { t.noProto = true }
 
+// LegacyAccessors makes the functions of a constructor template V8's API functions in full: born
+// with their own arguments and caller, null, before their prototype, as V8 gives an API function
+// the sloppy function map. A template for a function of JavaScript's, strict, leaves it unset.
+func (t *FunctionTemplate) LegacyAccessors() { t.legacy = true }
+
 // NewFunctionTemplate makes the template for functions named name, of length length, that `new`
 // refuses, calling fn as scoped host functions (NewScopedFunction).
 func (r *Runtime) NewFunctionTemplate(name string, length int, fn Func) (*FunctionTemplate, error) {
@@ -61,7 +67,7 @@ func (r *Runtime) NewFunctionTemplate(name string, length int, fn Func) (*Functi
 	return &FunctionTemplate{r: r, proto: proto.Keep()}, nil
 }
 
-// New makes a function of t carrying data, an object.
+// New makes a function of t carrying data, an object, or none when data is undefined.
 func (t *FunctionTemplate) New(data Value) (Value, error) {
 	r := t.r
 	d, err := r.raw(data)
@@ -74,8 +80,12 @@ func (t *FunctionTemplate) New(data Value) (Value, error) {
 	}
 	return r.alloc(func() (Value, error) {
 		f, err := r.vm.NewHostInstance(p, d)
-		if err == nil && t.ctor && !t.noProto {
-			err = r.vm.MakeConstructor(f)
+		switch {
+		case err != nil || !t.ctor || t.noProto:
+		case t.legacy:
+			err = r.vm.MakeAPIConstructor(f)
+		default:
+			err = r.vm.MakeConstructorLazy(f)
 		}
 		return r.wrapErr(f, err)
 	})

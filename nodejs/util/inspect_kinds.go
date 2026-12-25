@@ -724,7 +724,7 @@ func (m *inspectMod) formatNamespaceObject(keys []js.Value, ctx *inspectCtx, val
 				if err != nil {
 					return err
 				}
-				isRef = name.IsString() && name.String() == "ReferenceError"
+				isRef = name.EqualsString("ReferenceError")
 			}
 			if !isRef {
 				if err := m.internalAssert(fn, 1726, 7); err != nil {
@@ -852,7 +852,8 @@ func (m *inspectMod) getFunctionBase(ctx *inspectCtx, value js.Value, constructo
 			}
 		}
 		typ := "Function"
-		generator, async := m.r.FunctionKind(value)
+		generator, _ := m.r.FunctionKind(value)
+		async := goutil.IsAsyncFunction(m.r, value)
 		if generator {
 			typ = "Generator" + typ
 		}
@@ -868,7 +869,7 @@ func (m *inspectMod) getFunctionBase(ctx *inspectCtx, value js.Value, constructo
 		if err != nil {
 			return err
 		}
-		if name.IsString() && name.String() == "" {
+		if name.EqualsString("") {
 			base += " (anonymous)"
 		} else {
 			m.at(fn, 1255, 31)
@@ -1169,7 +1170,7 @@ func (m *inspectMod) improveStack(stack string, constructor string, ctorNull boo
 			}
 		}
 		prefix := strings.TrimSuffix(getPrefix(constructor, ctorNull, tag, fallback, ""), " ")
-		if name.IsString() && name.String() == prefix {
+		if name.EqualsString(prefix) {
 			out = stack
 			return nil
 		}
@@ -1249,7 +1250,7 @@ func (m *inspectMod) removeDuplicateErrorKeys(ctx *inspectCtx, keys *[]js.Value,
 		for _, name := range [...]string{"name", "message", "stack"} {
 			index := -1
 			for i, k := range *keys {
-				if k.IsString() && k.String() == name {
+				if k.EqualsString(name) {
 					index = i
 					break
 				}
@@ -1487,7 +1488,7 @@ func (m *inspectMod) formatError(e js.Value, constructor string, ctorNull bool, 
 
 func hasStringKey(keys []js.Value, k string) bool {
 	for _, x := range keys {
-		if x.IsString() && x.String() == k {
+		if x.EqualsString(k) {
 			return true
 		}
 	}

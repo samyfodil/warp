@@ -115,11 +115,18 @@ type Runtime struct {
 	mark   int
 	closed bool
 	units  *unitcache.Dir // WithCompileCache's store, flushed by Close
-	deadMu sync.Mutex
-	dead   []int
-	// anyDead is set while dead holds a slot, for sweep to look without the lock.
-	anyDead atomic.Bool
-	args    []Value // the arguments of the Go functions' calls, a stack
+	dead   *deadPins
+	args   []Value // the arguments of the Go functions' calls, a stack
+}
+
+// deadPins are the slots of the Values Go dropped, to unpin. A pending cleanup's function and
+// argument are roots, so the queue is apart from the Runtime: a Value the Runtime itself holds
+// would otherwise keep the Runtime, and the queue, alive for good.
+type deadPins struct {
+	mu    sync.Mutex
+	slots []int
+	// any is set while slots holds one, for sweep to look without the lock.
+	any atomic.Bool
 }
 
 // New makes a runtime and runs CPython's start-up: the import system, the codecs, the standard
@@ -134,7 +141,7 @@ func New(opts ...Option) (*Runtime, error) {
 	if err != nil {
 		return nil, err
 	}
-	rt := &Runtime{}
+	rt := &Runtime{dead: &deadPins{}}
 	if len(c.modules) > 0 {
 		c.opts.Modules = map[string]func(pyrt.Value) error{}
 		for name, init := range c.modules {
@@ -486,7 +493,7 @@ func (rt *Runtime) wrap(v pyrt.Value) Value {
 func (rt *Runtime) wrapPinned(v pyrt.Value) Value {
 	slot := rt.r.Pin(v)
 	p := &pin{slot: slot}
-	runtime.AddCleanup(p, rt.release, slot)
+	runtime.AddCleanup(p, rt.dead.add, slot)
 	return Value{rt: rt, v: v, p: p}
 }
 
@@ -498,26 +505,27 @@ type pin struct {
 	_    *byte
 }
 
-func (rt *Runtime) release(slot int) {
-	rt.deadMu.Lock()
-	rt.dead = append(rt.dead, slot)
-	rt.anyDead.Store(true)
-	rt.deadMu.Unlock()
+func (d *deadPins) add(slot int) {
+	d.mu.Lock()
+	d.slots = append(d.slots, slot)
+	d.any.Store(true)
+	d.mu.Unlock()
 }
 
 // sweep unpins the values Go dropped; it runs on entry, with the GIL held.
 func (rt *Runtime) sweep() {
-	if rt.anyDead.Load() {
+	if rt.dead.any.Load() {
 		rt.sweepDead()
 	}
 }
 
 func (rt *Runtime) sweepDead() {
-	rt.deadMu.Lock()
-	dead := rt.dead
-	rt.dead = nil
-	rt.anyDead.Store(false)
-	rt.deadMu.Unlock()
+	d := rt.dead
+	d.mu.Lock()
+	dead := d.slots
+	d.slots = nil
+	d.any.Store(false)
+	d.mu.Unlock()
 	for _, slot := range dead {
 		rt.r.Unpin(slot)
 	}

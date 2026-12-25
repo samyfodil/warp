@@ -30,6 +30,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			},
 			nil,
 		}},
+		"agq": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "ā zūɛɛ", 0: "nɛ", 1: "tsʉtsʉ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
 		"ak": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "da {0} mu", "other": "nna {0} mu"}, past: map[string]string{"one": "da{0} a atwam", "other": "nna{0} a atwam"}, auto: map[int]string{-1: "nnora", 0: "ɛnnɛ", 1: "Ɔkyena"}},
@@ -90,6 +104,13 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"week":  {future: map[string]string{"few": "خلال {0} أسابيع", "many": "خلال {0} أسبوعًا", "one": "خلال أسبوع واحد", "other": "خلال {0} أسبوع", "two": "خلال أسبوعين", "zero": "خلال {0} أسبوع"}, past: map[string]string{"few": "قبل {0} أسابيع", "many": "قبل {0} أسبوعًا", "one": "قبل أسبوع واحد", "other": "قبل {0} أسبوع", "two": "قبل أسبوعين", "zero": "قبل {0} أسبوع"}, auto: map[int]string{-1: "الأسبوع الماضي", 0: "هذا الأسبوع", 1: "الأسبوع القادم"}},
 			},
 		}},
+		"ar-AE": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"year": {future: map[string]string{"few": "خلال {0} سنوات", "many": "خلال {0} سنة", "one": "خلال سنة واحدة", "other": "خلال {0} سنة", "two": "خلال سنتين", "zero": "خلال {0} سنة"}, past: map[string]string{"few": "قبل {0} سنوات", "many": "قبل {0} سنة", "one": "قبل سنة واحدة", "other": "قبل {0} سنة", "two": "قبل سنتين", "zero": "قبل {0} سنة"}, auto: map[int]string{-1: "السنة الماضية", 0: "هذه السنة", 1: "السنة التالية"}},
+			},
+			nil,
+			nil,
+		}},
 		"as": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "{0} দিনত", "other": "{0} দিনত"}, past: map[string]string{"one": "{0} দিন পূৰ্বে", "other": "{0} দিন পূৰ্বে"}, auto: map[int]string{-2: "পৰহি", -1: "কালি", 0: "আজি", 1: "কাইলৈ", 2: "পৰহিলৈ"}},
@@ -106,6 +127,50 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"month": {future: map[string]string{"one": "{0} মাহত", "other": "{0} মাহত"}, past: map[string]string{"one": "{0} মাহ পূৰ্বে", "other": "{0} মাহ পূৰ্বে"}, auto: map[int]string{-1: "যোৱা মা.", 0: "এই মা.", 1: "অহা মাহ"}},
 			},
 		}},
+		"asa": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Ighuo", 0: "Iyoo", 1: "Yavo"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"ast": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "en {0} día", "other": "en {0} díes"}, past: map[string]string{"one": "hai {0} día", "other": "hai {0} díes"}, auto: map[int]string{-2: "antayeri", -1: "ayeri", 0: "güei", 1: "mañana", 2: "pasao mañana"}},
+				"hour":    {future: map[string]string{"one": "en {0} hora", "other": "en {0} hores"}, past: map[string]string{"one": "hai {0} hora", "other": "hai {0} hores"}, auto: map[int]string{0: "esta hora"}},
+				"minute":  {future: map[string]string{"one": "en {0} minutu", "other": "en {0} minutos"}, past: map[string]string{"one": "hai {0} minutu", "other": "hai {0} minutos"}, auto: map[int]string{0: "esti minutu"}},
+				"month":   {future: map[string]string{"one": "en {0} mes", "other": "en {0} meses"}, past: map[string]string{"one": "hai {0} mes", "other": "hai {0} meses"}, auto: map[int]string{-1: "el mes pasáu", 0: "esti mes", 1: "el mes viniente"}},
+				"quarter": {future: map[string]string{"one": "en {0} trimestre", "other": "en {0} trimestres"}, past: map[string]string{"one": "hai {0} trimestre", "other": "hai {0} trimestres"}, auto: map[int]string{-1: "trimestre anterior", 0: "esti trimestre", 1: "trimestre viniente"}},
+				"second":  {future: map[string]string{"one": "en {0} segundu", "other": "en {0} segundos"}, past: map[string]string{"one": "hai {0} segundu", "other": "hai {0} segundos"}, auto: map[int]string{0: "agora"}},
+				"week":    {future: map[string]string{"one": "en {0} selmana", "other": "en {0} selmanes"}, past: map[string]string{"one": "hai {0} selmana", "other": "hai {0} selmanes"}, auto: map[int]string{-1: "la selmana pasada", 0: "esta selmana", 1: "la selmana viniente"}},
+				"year":    {future: map[string]string{"one": "en {0} añu", "other": "en {0} años"}, past: map[string]string{"one": "hai {0} añu", "other": "hai {0} años"}, auto: map[int]string{-1: "l’añu pasáu", 0: "esti añu", 1: "l’añu viniente"}},
+			},
+			{
+				"hour":    {future: map[string]string{"one": "en {0} h.", "other": "en {0} h."}, past: map[string]string{"one": "hai {0} h.", "other": "hai {0} h."}, auto: map[int]string{0: "esta hora"}},
+				"minute":  {future: map[string]string{"one": "en {0} min.", "other": "en {0} min."}, past: map[string]string{"one": "hai {0} min.", "other": "hai {0} min."}, auto: map[int]string{0: "esti min."}},
+				"month":   {future: map[string]string{"one": "en {0} mes", "other": "en {0} meses"}, past: map[string]string{"one": "hai {0} mes", "other": "hai {0} meses"}, auto: map[int]string{-1: "mes pas.", 0: "esti mes", 1: "mes vin."}},
+				"quarter": {future: map[string]string{"one": "en {0} trim.", "other": "en {0} trim."}, past: map[string]string{"one": "hai {0} trim.", "other": "hai {0} trim."}, auto: map[int]string{-1: "trim. ant.", 0: "esti trim.", 1: "trim. vin."}},
+				"second":  {future: map[string]string{"one": "en {0} seg.", "other": "en {0} seg."}, past: map[string]string{"one": "hai {0} seg.", "other": "hai {0} seg."}, auto: map[int]string{0: "agora"}},
+				"week":    {future: map[string]string{"one": "en {0} selm.", "other": "en {0} selm."}, past: map[string]string{"one": "hai {0} selm.", "other": "hai {0} selm."}, auto: map[int]string{-1: "selm. pasada", 0: "esta selm.", 1: "selm. viniente"}},
+				"year":    {future: map[string]string{"one": "en {0} añu", "other": "en {0} años"}, past: map[string]string{"one": "hai {0} añu", "other": "hai {0} años"}, auto: map[int]string{-1: "l’añu pas.", 0: "esti añu", 1: "l’añu vin."}},
+			},
+			{
+				"day":     {future: map[string]string{"one": "en {0} d.", "other": "en {0} d."}, past: map[string]string{"one": "hai {0} d.", "other": "hai {0} d."}, auto: map[int]string{-2: "antay.", -1: "ayeri", 0: "güei", 1: "mañ.", 2: "p. mañ."}},
+				"hour":    {future: map[string]string{"one": "en {0} h.", "other": "en {0} h."}, past: map[string]string{"one": "hai {0} h.", "other": "hai {0} h."}, auto: map[int]string{0: "esta h."}},
+				"month":   {future: map[string]string{"one": "en {0} m.", "other": "en {0} m."}, past: map[string]string{"one": "hai {0} m.", "other": "hai {0} m."}, auto: map[int]string{-1: "mes pas.", 0: "esti mes", 1: "mes vin."}},
+				"quarter": {future: map[string]string{"one": "en {0} tr.", "other": "en {0} tr."}, past: map[string]string{"one": "hai {0} tr.", "other": "hai {0} tr."}, auto: map[int]string{-1: "trim. ant.", 0: "esti trim.", 1: "trim. vin."}},
+				"second":  {future: map[string]string{"one": "en {0} s.", "other": "en {0} s."}, past: map[string]string{"one": "hai {0} s.", "other": "hai {0} s."}, auto: map[int]string{0: "agora"}},
+				"week":    {future: map[string]string{"one": "en {0} se.", "other": "en {0} se."}, past: map[string]string{"one": "hai {0} se.", "other": "hai {0} se."}, auto: map[int]string{-1: "selm. pas.", 0: "esta selm.", 1: "selm. vin."}},
+				"year":    {future: map[string]string{"one": "en {0} a.", "other": "en {0} a."}, past: map[string]string{"one": "hai {0} a.", "other": "hai {0} a."}, auto: map[int]string{-1: "añu pas.", 0: "esti añu", 1: "añu vin."}},
+			},
+		}},
 		"az": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "{0} gün ərzində", "other": "{0} gün ərzində"}, past: map[string]string{"one": "{0} gün öncə", "other": "{0} gün öncə"}, auto: map[int]string{-1: "dünən", 0: "bu gün", 1: "sabah"}},
@@ -116,6 +181,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"second":  {future: map[string]string{"one": "{0} saniyə ərzində", "other": "{0} saniyə ərzində"}, past: map[string]string{"one": "{0} saniyə öncə", "other": "{0} saniyə öncə"}, auto: map[int]string{0: "indi"}},
 				"week":    {future: map[string]string{"one": "{0} həftə ərzində", "other": "{0} həftə ərzində"}, past: map[string]string{"one": "{0} həftə öncə", "other": "{0} həftə öncə"}, auto: map[int]string{-1: "keçən həftə", 0: "bu həftə", 1: "gələn həftə"}},
 				"year":    {future: map[string]string{"one": "{0} il ərzində", "other": "{0} il ərzində"}, past: map[string]string{"one": "{0} il öncə", "other": "{0} il öncə"}, auto: map[int]string{-1: "keçən il", 0: "bu il", 1: "gələn il"}},
+			},
+			nil,
+			nil,
+		}},
+		"az-Cyrl": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
 			},
 			nil,
 			nil,
@@ -156,6 +235,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"week": {future: map[string]string{"other": "{0} аҙнанан"}, past: map[string]string{"other": "{0} аҙна элек"}, auto: map[int]string{-1: "үткән аҙнала", 0: "был аҙнала", 1: "киләһе аҙнала"}},
 			},
 		}},
+		"bas": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yààni", 0: "lɛ̀n", 1: "yàni"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
 		"be": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"few": "праз {0} дні", "many": "праз {0} дзён", "one": "праз {0} дзень", "other": "праз {0} дня"}, past: map[string]string{"few": "{0} дні таму", "many": "{0} дзён таму", "one": "{0} дзень таму", "other": "{0} дня таму"}, auto: map[int]string{-2: "пазаўчора", -1: "учора", 0: "сёння", 1: "заўтра", 2: "паслязаўтра"}},
@@ -176,6 +269,34 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"week":    {future: map[string]string{"few": "праз {0} тыд", "many": "праз {0} тыд", "one": "праз {0} тыд", "other": "праз {0} тыд"}, past: map[string]string{"few": "{0} тыд таму", "many": "{0} тыд таму", "one": "{0} тыд таму", "other": "{0} тыд таму"}, auto: map[int]string{-1: "на мін. тыд.", 0: "на гэтым тыд.", 1: "на наст. тыд."}},
 				"year":    {future: map[string]string{"few": "праз {0} г.", "many": "праз {0} г.", "one": "праз {0} г.", "other": "праз {0} г."}, past: map[string]string{"few": "{0} г. таму", "many": "{0} г. таму", "one": "{0} г. таму", "other": "{0} г. таму"}, auto: map[int]string{-1: "у мін. годзе", 0: "сёлета", 1: "у наст. годзе"}},
 			},
+			nil,
+		}},
+		"bem": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "Lelo", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"bez": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Igolo", 0: "Neng’u ni", 1: "Hilawu"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
 			nil,
 		}},
 		"bg": {styles: [3]map[string]*rtfCLDRUnit{
@@ -209,6 +330,70 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"year":    {future: map[string]string{"one": "сл. {0} г.", "other": "сл. {0} г."}, past: map[string]string{"one": "пр. {0} г.", "other": "пр. {0} г."}, auto: map[int]string{-1: "мин. г.", 0: "т. г.", 1: "сл. г."}},
 			},
 		}},
+		"bgc": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "काह्ल (बित्या होड)", 0: "आज", 1: "काह्ल (आण आला)"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "पिछला मिह्ना", 0: "इस मिह्ने", 1: "अगला मिह्ना"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "पिछला हफ़्ता", 0: "इस हफ़्ते", 1: "अगला हफ़्ता"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "पिछला साल", 0: "इस साल", 1: "अगला साल"}},
+			},
+			nil,
+			nil,
+		}},
+		"bho": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"blo": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "galaɩ", 0: "ʊrɔŋ", 1: "gacǝŋ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "gakɔŋkɔŋɔ̀ ŋgaɖe"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "gʊnaŋa ŋgʊɖe"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "aŋɔrɔ aboŋoka", 0: "aŋɔrɔ nnɖe", 1: "aŋɔrɔ afɔlɩ"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "ɩŋɔrɩriu ɩboŋoka", 0: "ɩŋɔrɩriu nnɖe", 1: "ɩŋɔrɩriu ɩfɔlɩ"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "nnyǝmǝ"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "bɔkɔɩ aboŋoka", 0: "bɔkɔɩ nnɖe", 1: "bɔkɔɩ afɔlɩ"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "gaja gaboŋoka", 0: "gaja ŋgaɖe", 1: "gaja gafɔlɩ"}},
+			},
+			{
+				"month": {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "aŋ. boŋo", 0: "aŋ. ɖe", 1: "aŋ. fɔlɩ"}},
+				"week":  {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "bk. boŋo", 0: "bk. ɖe", 1: "bk. fɔlɩ"}},
+				"year":  {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "gj. boŋo", 0: "gj. ɖe", 1: "gj. fɔlɩ"}},
+			},
+			{
+				"month": {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "aŋ boŋo", 0: "aŋ ɖe", 1: "aŋ fɔlɩ"}},
+				"week":  {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "bk boŋo", 0: "bk ɖe", 1: "bk fɔlɩ"}},
+				"year":  {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "gj boŋo", 0: "gj ɖe", 1: "gj fɔlɩ"}},
+			},
+		}},
+		"bm": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "kunu", 0: "bi", 1: "sini"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
 		"bn": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "{0} দিনের মধ্যে", "other": "{0} দিনের মধ্যে"}, past: map[string]string{"one": "{0} দিন আগে", "other": "{0} দিন আগে"}, auto: map[int]string{-2: "গত পরশু", -1: "গতকাল", 0: "আজ", 1: "আগামীকাল", 2: "আগামী পরশু"}},
@@ -223,6 +408,64 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			{
 				"second": {future: map[string]string{"one": "{0} সেকেন্ডে", "other": "{0} সেকেন্ডে"}, past: map[string]string{"one": "{0} সেকেন্ড আগে", "other": "{0} সেকেন্ড আগে"}, auto: map[int]string{0: "এখন"}},
 			},
+			nil,
+		}},
+		"bo": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-2: "ཁས་ཉིན་", -1: "ཁས་ས་", 0: "དེ་རིང་", 1: "སང་ཉིན་", 2: "གནངས་ཉིན་"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"br": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"few": "a-benn {0} deiz", "many": "a-benn {0} a zeizioù", "one": "a-benn {0} deiz", "other": "a-benn {0} deiz", "two": "a-benn {0} zeiz"}, past: map[string]string{"few": "{0} deiz zo", "many": "{0} a zeizioù zo", "one": "{0} deiz zo", "other": "{0} deiz zo", "two": "{0} zeiz zo"}, auto: map[int]string{-2: "dercʼhent-decʼh", -1: "decʼh", 0: "hiziv", 1: "warcʼhoazh"}},
+				"hour":    {future: map[string]string{"few": "a-benn {0} eur", "many": "a-benn {0} a eurioù", "one": "a-benn {0} eur", "other": "a-benn {0} eur", "two": "a-benn {0} eur"}, past: map[string]string{"few": "{0} eur zo", "many": "{0} a eurioù zo", "one": "{0} eur zo", "other": "{0} eur zo", "two": "{0} eur zo"}, auto: map[int]string{0: "dʼan eur-mañ"}},
+				"minute":  {future: map[string]string{"few": "a-benn {0} munut", "many": "a-benn {0} a vunutoù", "one": "a-benn {0} munut", "other": "a-benn {0} munut", "two": "a-benn {0} vunut"}, past: map[string]string{"few": "{0} munut zo", "many": "{0} a vunutoù zo", "one": "{0} munut zo", "other": "{0} munut zo", "two": "{0} vunut zo"}, auto: map[int]string{0: "ar munut-mañ"}},
+				"month":   {future: map[string]string{"few": "a-benn {0} miz", "many": "a-benn {0} a vizioù", "one": "a-benn {0} miz", "other": "a-benn {0} miz", "two": "a-benn {0} viz"}, past: map[string]string{"few": "{0} miz zo", "many": "{0} a vizioù zo", "one": "{0} miz zo", "other": "{0} miz zo", "two": "{0} viz zo"}, auto: map[int]string{-1: "ar miz diaraok", 0: "ar miz-mañ", 1: "ar miz a zeu"}},
+				"quarter": {future: map[string]string{"few": "a-benn {0} zrimiziad", "many": "a-benn {0} a drimiziadoù", "one": "a-benn {0} trimiziad", "other": "a-benn {0} trimiziad", "two": "a-benn {0} drimiziad"}, past: map[string]string{"few": "{0} zrimiziad zo", "many": "{0} a zrimiziadoù zo", "one": "{0} trimiziad zo", "other": "{0} trimiziad zo", "two": "{0} drimiziad zo"}, auto: map[int]string{-1: "an trimiziad diaraok", 0: "an trimiziad-mañ", 1: "an trimiziad a zeu"}},
+				"second":  {future: map[string]string{"few": "a-benn {0} eilenn", "many": "a-benn {0} a eilennoù", "one": "a-benn {0} eilenn", "other": "a-benn {0} eilenn", "two": "a-benn {0} eilenn"}, past: map[string]string{"few": "{0} eilenn zo", "many": "{0} eilenn zo", "one": "{0} eilenn zo", "other": "{0} eilenn zo", "two": "{0} eilenn zo"}, auto: map[int]string{0: "bremañ"}},
+				"week":    {future: map[string]string{"few": "a-benn {0} sizhun", "many": "a-benn {0} a sizhunioù", "one": "a-benn {0} sizhun", "other": "a-benn {0} sizhun", "two": "a-benn {0} sizhun"}, past: map[string]string{"few": "{0} sizhun zo", "many": "{0} a sizhunioù zo", "one": "{0} sizhun zo", "other": "{0} sizhun zo", "two": "{0} sizhun zo"}, auto: map[int]string{-1: "ar sizhun diaraok", 0: "ar sizhun-mañ", 1: "ar sizhun a zeu"}},
+				"year":    {future: map[string]string{"few": "a-benn {0} bloaz", "many": "a-benn {0} a vloazioù", "one": "a-benn {0} bloaz", "other": "a-benn {0} vloaz", "two": "a-benn {0} vloaz"}, past: map[string]string{"few": "{0} bloaz zo", "many": "{0} a vloazioù zo", "one": "{0} bloaz zo", "other": "{0} vloaz zo", "two": "{0} vloaz zo"}, auto: map[int]string{-1: "warlene", 0: "hevlene", 1: "ar bloaz a zeu"}},
+			},
+			{
+				"day":     {future: map[string]string{"few": "a-benn {0} d", "many": "a-benn {0} d", "one": "a-benn {0} d", "other": "a-benn {0} d", "two": "a-benn {0} d"}, past: map[string]string{"few": "{0} d zo", "many": "{0} d zo", "one": "{0} d zo", "other": "{0} d zo", "two": "{0} d zo"}, auto: map[int]string{-2: "dercʼhent-decʼh", -1: "decʼh", 0: "hiziv", 1: "warcʼhoazh"}},
+				"hour":    {future: map[string]string{"few": "a-benn {0} e", "many": "a-benn {0} e", "one": "a-benn {0} e", "other": "a-benn {0} e", "two": "a-benn {0} e"}, past: map[string]string{"few": "{0} e zo", "many": "{0} e zo", "one": "{0} e zo", "other": "{0} e zo", "two": "{0} e zo"}, auto: map[int]string{0: "dʼan eur-mañ"}},
+				"minute":  {future: map[string]string{"few": "a-benn {0} min", "many": "a-benn {0} min", "one": "a-benn {0} min", "other": "a-benn {0} min", "two": "a-benn {0} min"}, past: map[string]string{"few": "{0} min zo", "many": "{0} min zo", "one": "{0} min zo", "other": "{0} min zo", "two": "{0} min zo"}, auto: map[int]string{0: "ar munut-mañ"}},
+				"quarter": {future: map[string]string{"few": "a-benn {0} trim.", "many": "a-benn {0} trim.", "one": "a-benn {0} trim.", "other": "a-benn {0} trim.", "two": "a-benn {0} trim."}, past: map[string]string{"few": "{0} trim. zo", "many": "{0} trim. zo", "one": "{0} trim. zo", "other": "{0} trim. zo", "two": "{0} trim. zo"}, auto: map[int]string{-1: "an trim. diaraok", 0: "an trim.-mañ", 1: "an trim. a zeu"}},
+				"second":  {future: map[string]string{"few": "a-benn {0} s", "many": "a-benn {0} s", "one": "a-benn {0} s", "other": "a-benn {0} s", "two": "a-benn {0} s"}, past: map[string]string{"few": "{0} s zo", "many": "{0} s zo", "one": "{0} s zo", "other": "{0} s zo", "two": "{0} s zo"}, auto: map[int]string{0: "brem."}},
+				"week":    {future: map[string]string{"few": "a-benn {0} sizh.", "many": "a-benn {0} sizh.", "one": "a-benn {0} sizh.", "other": "a-benn {0} sizh.", "two": "a-benn {0} sizh."}, past: map[string]string{"few": "{0} sizh. zo", "many": "{0} sizh. zo", "one": "{0} sizh. zo", "other": "{0} sizh. zo", "two": "{0} sizh. zo"}, auto: map[int]string{-1: "ar sizh. diaraok", 0: "ar sizh.-mañ", 1: "ar sizh. a zeu"}},
+				"year":    {future: map[string]string{"few": "a-benn {0} bl.", "many": "a-benn {0} bl.", "one": "a-benn {0} bl.", "other": "a-benn {0} bl.", "two": "a-benn {0} bl."}, past: map[string]string{"few": "{0} bl. zo", "many": "{0} bl. zo", "one": "{0} bl. zo", "other": "{0} bl. zo", "two": "{0} bl. zo"}, auto: map[int]string{-1: "warlene", 0: "hevlene", 1: "ar bl. a zeu"}},
+			},
+			{
+				"day":     {future: map[string]string{"few": "+{0} d", "many": "+{0} d", "one": "+{0} d", "other": "+{0} d", "two": "+{0} d"}, past: map[string]string{"few": "-{0} d", "many": "-{0} d", "one": "-{0} d", "other": "-{0} d", "two": "-{0} d"}, auto: map[int]string{-2: "dercʼhent-decʼh", -1: "decʼh", 0: "hiziv", 1: "warcʼhoazh"}},
+				"hour":    {future: map[string]string{"few": "+{0} h", "many": "+{0} h", "one": "+{0} h", "other": "+{0} h", "two": "+{0} h"}, past: map[string]string{"few": "-{0} h", "many": "-{0} h", "one": "-{0} h", "other": "-{0} h", "two": "-{0} h"}, auto: map[int]string{0: "dʼan eur-mañ"}},
+				"minute":  {future: map[string]string{"few": "+{0} min", "many": "+{0} min", "one": "+{0} min", "other": "+{0} min", "two": "+{0} min"}, past: map[string]string{"few": "-{0} min", "many": "-{0} min", "one": "-{0} min", "other": "-{0} min", "two": "-{0} min"}, auto: map[int]string{0: "ar munut-mañ"}},
+				"month":   {future: map[string]string{"few": "+{0} miz", "many": "+{0} miz", "one": "+{0} miz", "other": "+{0} miz", "two": "+{0} miz"}, past: map[string]string{"few": "-{0} miz", "many": "-{0} miz", "one": "-{0} miz", "other": "-{0} miz", "two": "-{0} miz"}, auto: map[int]string{-1: "ar m. diaraok", 0: "ar m.-mañ", 1: "ar m. a zeu"}},
+				"quarter": {future: map[string]string{"few": "+{0} trim.", "many": "+{0} trim.", "one": "+{0} trim.", "other": "+{0} trim.", "two": "+{0} trim."}, past: map[string]string{"few": "-{0} trim.", "many": "-{0} trim.", "one": "-{0} trim.", "other": "-{0} trim.", "two": "-{0} trim."}, auto: map[int]string{-1: "an trim. diaraok", 0: "an trim.-mañ", 1: "an trim. a zeu"}},
+				"second":  {future: map[string]string{"few": "+{0} s", "many": "+{0} s", "one": "+{0} s", "other": "+{0} s", "two": "+{0} s"}, past: map[string]string{"few": "-{0} s", "many": "-{0} s", "one": "-{0} s", "other": "-{0} s", "two": "-{0} s"}, auto: map[int]string{0: "brem."}},
+				"year":    {future: map[string]string{"few": "+{0} bl.", "many": "+{0} bl.", "one": "+{0} bl.", "other": "+{0} bl.", "two": "+{0} bl."}, past: map[string]string{"few": "-{0} bl.", "many": "-{0} bl.", "one": "-{0} bl.", "other": "-{0} bl.", "two": "-{0} bl."}, auto: map[int]string{-1: "warlene", 0: "hevlene", 1: "ar bl. a zeu"}},
+			},
+		}},
+		"brx": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "{0} सानाव", "other": "{0} सानाव"}, past: map[string]string{"one": "{0} सान सिगां", "other": "{0} सान सिगां"}, auto: map[int]string{-1: "मैया", 0: "दिनै", 1: "गाबोन"}},
+				"hour":    {future: map[string]string{"one": "{0} घन्टायाव", "other": "{0} घन्टायाव"}, past: map[string]string{"one": "{0} घन्टा सिगां", "other": "{0} घन्टा सिगां"}, auto: map[int]string{0: "बे घन्टा"}},
+				"minute":  {future: map[string]string{"one": "{0} मिनिटआव", "other": "{0} मिनिटआव"}, past: map[string]string{"one": "{0} मिनिट सिगां", "other": "{0} मिनिट सिगां"}, auto: map[int]string{0: "बे मिनिट"}},
+				"month":   {future: map[string]string{"one": "{0} दानाव", "other": "{0} दानाव"}, past: map[string]string{"one": "{0} दान सिगां", "other": "{0} दान सिगां"}, auto: map[int]string{-1: "थांनाय दान", 0: "बे दान", 1: "फैगौ दान"}},
+				"quarter": {future: map[string]string{"one": "{0} खोन्दोसेआव", "other": "{0} खोन्दोसेआव"}, past: map[string]string{"one": "{0} खोन्दोसे सिगां", "other": "{0} खोन्दोसे सिगां"}, auto: map[int]string{-1: "थांनाय खोन्दोसे", 0: "बे खोन्दोसे", 1: "फैगौ खोन्दोसे"}},
+				"second":  {future: map[string]string{"one": "{0} सेकेण्डआव", "other": "{0} सेकेण्डआव"}, past: map[string]string{"one": "{0} सेकेण्ड सिगां", "other": "{0} सेकेण्ड सिगां"}, auto: map[int]string{0: "दा"}},
+				"week":    {future: map[string]string{"one": "{0} सप्थाहयाव", "other": "{0} सप्थाहयाव"}, past: map[string]string{"one": "{0} सप्थाह सिगां", "other": "{0} सप्थाह सिगां"}, auto: map[int]string{-1: "थांनाय सप्थाह", 0: "बे सप्थाह", 1: "फैगौ सप्थाह"}},
+				"year":    {future: map[string]string{"one": "{0} बोसोरआव", "other": "{0} बोसोरआव"}, past: map[string]string{"one": "{0} बोसोर सिगां", "other": "{0} बोसोर सिगां"}, auto: map[int]string{-1: "थांनाय बोसोर", 0: "बे बोसोर", 1: "फैगौ बोसोर"}},
+			},
+			nil,
 			nil,
 		}},
 		"bs": {styles: [3]map[string]*rtfCLDRUnit{
@@ -248,6 +491,28 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"year": {future: map[string]string{"few": "za {0} g.", "one": "za {0} g.", "other": "za {0} g."}, past: map[string]string{"few": "prije {0} g.", "one": "prije {0} g.", "other": "prije {0} g."}, auto: map[int]string{-1: "prošle godine", 0: "ove godine", 1: "sljedeće godine"}},
 			},
 		}},
+		"bs-Cyrl": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"few": "за {0} дана", "one": "за {0} дан", "other": "за {0} дана"}, past: map[string]string{"few": "прије {0} дана", "one": "прије {0} дан", "other": "прије {0} дана"}, auto: map[int]string{-2: "прекјуче", -1: "јуче", 0: "данас", 1: "сутра", 2: "прекосутра"}},
+				"hour":    {future: map[string]string{"few": "за {0} сата", "one": "за {0} сат", "other": "за {0} сати"}, past: map[string]string{"few": "прије {0} сата", "one": "прије {0} сат", "other": "прије {0} сати"}, auto: map[int]string{0: "овог сата"}},
+				"minute":  {future: map[string]string{"few": "за {0} минута", "one": "за {0} минут", "other": "за {0} минута"}, past: map[string]string{"few": "прије {0} минута", "one": "прије {0} минут", "other": "прије {0} минута"}, auto: map[int]string{0: "овог минута"}},
+				"month":   {future: map[string]string{"few": "за {0} мјесеца", "one": "за {0} мјесец", "other": "за {0} мјесеци"}, past: map[string]string{"few": "прије {0} мјесеца", "one": "прије {0} мјесец", "other": "прије {0} мјесеци"}, auto: map[int]string{-1: "прошлог мјесеца", 0: "овог мјесеца", 1: "сљедећег мјесеца"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "прошло тромјесечје", 0: "ово тромјесечје", 1: "сљедеће тромјесечје"}},
+				"second":  {future: map[string]string{"few": "за {0} секунде", "one": "за {0} секунд", "other": "за {0} секунди"}, past: map[string]string{"few": "прије {0} секунде", "one": "прије {0} секунд", "other": "прије {0} секунди"}, auto: map[int]string{0: "сада"}},
+				"week":    {future: map[string]string{"few": "за {0} седмице", "one": "за {0} седмицу", "other": "за {0} седмица"}, past: map[string]string{"few": "прије {0} седмице", "one": "прије {0} седмицу", "other": "прије {0} седмица"}, auto: map[int]string{-1: "прошле седмице", 0: "ове седмице", 1: "сљедеће седмице"}},
+				"year":    {future: map[string]string{"few": "за {0} године", "one": "за {0} годину", "other": "за {0} година"}, past: map[string]string{"few": "прије {0} године", "one": "прије {0} годину", "other": "прије {0} година"}, auto: map[int]string{-1: "прошле године", 0: "ове године", 1: "сљедеће године"}},
+			},
+			{
+				"month":  {future: map[string]string{"few": "за {0} мјесеца", "one": "за {0} мјесец", "other": "за {0} мјесеци"}, past: map[string]string{"few": "прије {0} мјесеца", "one": "прије {0} мјесец", "other": "прије {0} мјесеци"}, auto: map[int]string{-1: "прош. мјесеца", 0: "овог мјес.", 1: "сљед. мјесеца"}},
+				"second": {future: map[string]string{"few": "за {0} секунде", "one": "за {0} сек.", "other": "за {0} секунди"}, past: map[string]string{"few": "прије {0} сек.", "one": "прије {0} сек.", "other": "прије {0} сек."}, auto: map[int]string{0: "сада"}},
+				"week":   {future: map[string]string{"few": "за {0} седм.", "one": "за {0} седм.", "other": "за {0} седм."}, past: map[string]string{"few": "прије {0} седм.", "one": "прије {0} седм.", "other": "прије {0} седм."}, auto: map[int]string{-1: "прош. седм.", 0: "ове седм.", 1: "сљ. седм."}},
+				"year":   {future: map[string]string{"few": "за {0} године", "one": "за {0} годину", "other": "за {0} година"}, past: map[string]string{"few": "прије {0} године", "one": "прије {0} годину", "other": "прије {0} година"}, auto: map[int]string{-1: "прош. године", 0: "ове год.", 1: "сљед. године"}},
+			},
+			{
+				"minute": {future: map[string]string{"few": "за {0} минута", "one": "за {0} минут", "other": "за {0} минута"}, past: map[string]string{"few": "прије {0} мин.", "one": "прије {0} мин.", "other": "прије {0} мин."}, auto: map[int]string{0: "овог минута"}},
+				"month":  {future: map[string]string{"few": "за {0} мјес.", "one": "за {0} мјес.", "other": "за {0} мјес."}, past: map[string]string{"few": "прије {0} мјес.", "one": "прије {0} мјес.", "other": "прије {0} мјес."}, auto: map[int]string{-1: "прош. мјес.", 0: "ов. мјес.", 1: "сљ. мјес."}},
+			},
+		}},
 		"bs-Latn": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"few": "za {0} dana", "one": "za {0} dan", "other": "za {0} dana"}, past: map[string]string{"few": "prije {0} dana", "one": "prije {0} dan", "other": "prije {0} dana"}, auto: map[int]string{-2: "prekjučer", -1: "jučer", 0: "danas", 1: "sutra", 2: "prekosutra"}},
@@ -271,6 +536,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"year": {future: map[string]string{"few": "za {0} g.", "one": "za {0} g.", "other": "za {0} g."}, past: map[string]string{"few": "prije {0} g.", "one": "prije {0} g.", "other": "prije {0} g."}, auto: map[int]string{-1: "prošle godine", 0: "ove godine", 1: "sljedeće godine"}},
 			},
 		}},
+		"bua": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "үсэгэлдэр", 0: "мүнөө", 1: "үглөөдэр"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "үнгэрэгшэ һара", 0: "энэ һара", 1: "хойто һара"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "үнгэрэгшэ долоон хоног", 0: "энэ долоон хоног", 1: "хойто долоон хоног"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "үнгэрэгшэ жэл", 0: "энэ жэл", 1: "хойто жэл"}},
+			},
+			nil,
+			nil,
+		}},
 		"ca": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "d’aquí a {0} dia", "other": "d’aquí a {0} dies"}, past: map[string]string{"one": "fa {0} dia", "other": "fa {0} dies"}, auto: map[int]string{-2: "abans-d’ahir", -1: "ahir", 0: "avui", 1: "demà", 2: "demà passat"}},
@@ -293,6 +572,83 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"hour":    {future: map[string]string{"one": "d‘aquí a {0} h", "other": "d‘aquí a {0} h"}, past: map[string]string{"one": "fa {0} h", "other": "fa {0} h"}, auto: map[int]string{0: "aquesta hora"}},
 				"quarter": {future: map[string]string{"one": "d’aquí a {0} trim.", "other": "d’aquí a {0} trim."}, past: map[string]string{"one": "fa {0} trim.", "other": "fa {0} trim."}, auto: map[int]string{-1: "trim. passat", 0: "aquest trim.", 1: "trim. vinent"}},
 			},
+		}},
+		"ccp": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "{0} 𑄘𑄨𑄚𑄮 𑄟𑄧𑄖𑄴𑄙𑄳𑄠"}, past: map[string]string{"other": "{0} 𑄘𑄨𑄚𑄴 𑄃𑄉𑄬"}, auto: map[int]string{-2: "𑄉𑄬𑄣𑄧𑄘𑄬 𑄛𑄧𑄢𑄴𑄥𑄪", -1: "𑄉𑄬𑄣𑄴𑄣𑄳𑄠𑄇𑄬𑄣𑄳𑄠𑄬", 0: "𑄃𑄬𑄌𑄴𑄥𑄳𑄠", 1: "𑄃𑄬𑄎𑄬𑄖𑄴𑄖𑄳𑄠𑄇𑄬𑄣𑄳𑄠𑄬", 2: "𑄃𑄬𑄎𑄬𑄖𑄴𑄖𑄳𑄠𑄬 𑄛𑄧𑄢𑄴𑄥𑄪"}},
+				"hour":    {future: map[string]string{"other": "{0} 𑄊𑄮𑄚𑄴𑄓𑄠𑄴"}, past: map[string]string{"other": "{0} 𑄊𑄮𑄚𑄴𑄓 𑄃𑄉𑄬"}, auto: map[int]string{0: "𑄃𑄳𑄆𑄬 𑄊𑄮𑄚𑄴𑄓𑄠𑄴"}},
+				"minute":  {future: map[string]string{"other": "{0} 𑄟𑄨𑄚𑄨𑄘𑄬"}, past: map[string]string{"other": "{0} 𑄟𑄨𑄚𑄨𑄖𑄴 𑄃𑄉𑄬"}, auto: map[int]string{0: "𑄃𑄳𑄆𑄬 𑄟𑄨𑄚𑄨𑄖𑄴"}},
+				"month":   {future: map[string]string{"other": "{0} 𑄟𑄏𑄬"}, past: map[string]string{"other": "{0} 𑄟𑄏𑄧 𑄃𑄉𑄬"}, auto: map[int]string{-1: "𑄉𑄬𑄣𑄧𑄘𑄬 𑄟𑄏𑄴", 0: "𑄃𑄳𑄆𑄬 𑄟𑄏𑄴", 1: "𑄛𑄧𑄢𑄬 𑄟𑄏𑄴"}},
+				"quarter": {future: map[string]string{"one": "{0} 𑄖𑄨𑄚𑄴𑄟𑄏𑄬", "other": "{0} 𑄖𑄨𑄚𑄟𑄏𑄬"}, past: map[string]string{"other": "{0} 𑄖𑄨𑄚𑄴𑄟𑄏𑄧𑄢𑄴 𑄃𑄉𑄬"}, auto: map[int]string{-1: "𑄉𑄬𑄣𑄳𑄠𑄬 𑄖𑄨𑄚𑄴𑄟𑄏𑄧𑄢𑄴", 0: "𑄃𑄳𑄆𑄬 𑄖𑄨𑄚𑄴𑄟𑄏𑄧𑄢𑄴", 1: "𑄛𑄧𑄢𑄬 𑄖𑄨𑄚𑄴𑄟𑄏𑄧𑄢𑄴"}},
+				"second":  {future: map[string]string{"other": "{0} 𑄥𑄬𑄉𑄬𑄚𑄴𑄘𑄬"}, past: map[string]string{"other": "{0} 𑄥𑄬𑄉𑄬𑄚𑄴 𑄃𑄉𑄬"}, auto: map[int]string{0: "𑄃𑄨𑄇𑄴𑄅𑄚𑄪"}},
+				"week":    {future: map[string]string{"other": "{0} 𑄥𑄛𑄴𑄖𑄠𑄴"}, past: map[string]string{"other": "{0} 𑄥𑄛𑄴𑄖 𑄃𑄉𑄬"}, auto: map[int]string{-1: "𑄉𑄬𑄣𑄧𑄘𑄬 𑄥𑄛𑄴𑄖", 0: "𑄃𑄳𑄆𑄬 𑄥𑄛𑄴𑄖", 1: "𑄛𑄧𑄢𑄬 𑄥𑄛𑄴𑄖"}},
+				"year":    {future: map[string]string{"other": "{0} 𑄝𑄧𑄏𑄧𑄢𑄬"}, past: map[string]string{"other": "{0} 𑄝𑄧𑄏𑄧𑄢𑄴 𑄃𑄉𑄬"}, auto: map[int]string{-1: "𑄉𑄬𑄣𑄳𑄠𑄬 𑄝𑄧𑄏𑄧𑄢𑄴", 0: "𑄃𑄬 𑄝𑄧𑄏𑄧𑄢𑄴", 1: "𑄎𑄬𑄢𑄧 𑄝𑄧𑄏𑄧𑄢𑄴"}},
+			},
+			{
+				"day":     {future: map[string]string{"other": "{0} 𑄘𑄨𑄚𑄮 𑄟𑄧𑄖𑄴𑄙𑄳𑄠"}, past: map[string]string{"other": "{0} 𑄘𑄨𑄚𑄴 𑄃𑄉𑄬"}, auto: map[int]string{-2: "𑄉𑄬𑄣𑄧𑄘𑄬 𑄛𑄧𑄢𑄴𑄥𑄪", -1: "𑄉𑄬𑄣𑄴𑄣𑄳𑄠𑄇𑄬𑄣𑄴𑄣𑄳𑄠𑄬", 0: "𑄃𑄬𑄌𑄴𑄥𑄳𑄠𑄬", 1: "𑄃𑄬𑄎𑄬𑄖𑄴𑄖𑄳𑄠𑄇𑄬𑄣𑄴𑄣𑄳𑄠𑄬", 2: "𑄃𑄬𑄎𑄬𑄖𑄴𑄖𑄳𑄠𑄇𑄬𑄣𑄴𑄣𑄳𑄠𑄬 𑄛𑄧𑄢𑄴𑄥𑄪"}},
+				"month":   {future: map[string]string{"other": "{0} 𑄟𑄏𑄬"}, past: map[string]string{"one": "{0} 𑄇𑄏𑄧 𑄃𑄉𑄬", "other": "{0} 𑄟𑄏𑄧 𑄃𑄉𑄬"}, auto: map[int]string{-1: "𑄉𑄬𑄣𑄧𑄉𑄬 𑄟𑄏𑄴", 0: "𑄃𑄳𑄆𑄬 𑄟𑄏𑄴", 1: "𑄛𑄧𑄢𑄬 𑄟𑄏𑄴"}},
+				"quarter": {future: map[string]string{"one": "{0} 𑄖𑄨𑄚𑄴𑄟𑄏𑄬", "other": "{0} 𑄖𑄨𑄚𑄴𑄟𑄏𑄬"}, past: map[string]string{"other": "{0}𑄖𑄨𑄚𑄴𑄟𑄏𑄧𑄢𑄴 𑄃𑄉𑄬"}, auto: map[int]string{-1: "𑄉𑄬𑄣𑄳𑄠𑄬 𑄖𑄨𑄚𑄴𑄟𑄏𑄧𑄢𑄴", 0: "𑄃𑄳𑄆𑄬 𑄖𑄨𑄚𑄴𑄟𑄏𑄧𑄢𑄴", 1: "𑄛𑄧𑄢𑄬 𑄖𑄨𑄚𑄴𑄟𑄏𑄧𑄢𑄴"}},
+				"year":    {future: map[string]string{"other": "{0} 𑄝𑄧𑄏𑄧𑄢𑄬"}, past: map[string]string{"other": "{0} 𑄝𑄧𑄏𑄧𑄢𑄴 𑄃𑄉𑄬"}, auto: map[int]string{-1: "𑄉𑄬𑄣𑄳𑄠𑄬 𑄝𑄧𑄏𑄧𑄢𑄴", 0: "𑄃𑄳𑄆𑄬 𑄝𑄧𑄏𑄧𑄢𑄴", 1: "𑄛𑄧𑄢𑄬 𑄝𑄧𑄏𑄧𑄢𑄴"}},
+			},
+			{
+				"month":   {future: map[string]string{"other": "{0} 𑄟𑄏𑄬"}, past: map[string]string{"one": "{0} 𑄟𑄏𑄧 𑄃𑄉𑄬", "other": "{0} 𑄟𑄏𑄧 𑄃𑄉𑄬"}, auto: map[int]string{-1: "𑄉𑄬𑄣𑄧𑄘𑄬 𑄟𑄏𑄴", 0: "𑄃𑄳𑄆𑄬 𑄟𑄏𑄴", 1: "𑄛𑄧𑄢𑄬 𑄟𑄏𑄴"}},
+				"quarter": {future: map[string]string{"one": "{0} 𑄖𑄨𑄚𑄴𑄟𑄏𑄬", "other": "{0} 𑄖𑄨𑄚𑄴𑄟𑄏𑄬"}, past: map[string]string{"other": "{0} 𑄖𑄨𑄚𑄴𑄟𑄏𑄧𑄢𑄴 𑄃𑄬𑄉"}, auto: map[int]string{-1: "𑄉𑄬𑄣𑄳𑄠𑄬 𑄖𑄨𑄚𑄴𑄟𑄏𑄧𑄢𑄴", 0: "𑄃𑄳𑄆𑄬 𑄖𑄨𑄚𑄴𑄟𑄏𑄧𑄢𑄴", 1: "𑄛𑄧𑄢𑄬 𑄖𑄨𑄚𑄴𑄟𑄏𑄧𑄢𑄴"}},
+				"second":  {future: map[string]string{"one": "{0} 𑄥𑄬𑄉𑄬𑄚𑄴", "other": "{0} 𑄥𑄬𑄉𑄬𑄚𑄴𑄘𑄬"}, past: map[string]string{"other": "{0} 𑄥𑄬𑄉𑄬𑄚𑄴 𑄃𑄉𑄬"}, auto: map[int]string{0: "𑄃𑄨𑄇𑄴𑄅𑄚𑄪"}},
+				"week":    {future: map[string]string{"other": "{0} 𑄥𑄛𑄴𑄖𑄠𑄴"}, past: map[string]string{"one": "{0} 𑄥𑄛𑄴𑄖𑄢𑄴 𑄃𑄉𑄬", "other": "{0} 𑄥𑄛𑄴𑄖𑄢𑄴 𑄃𑄉𑄬"}, auto: map[int]string{-1: "𑄉𑄬𑄣𑄧𑄘𑄬 𑄥𑄛𑄴𑄖", 0: "𑄃𑄳𑄆𑄬 𑄥𑄛𑄴𑄖", 1: "𑄛𑄧𑄢𑄬 𑄥𑄛𑄴𑄖"}},
+			},
+		}},
+		"ce": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "{0} де даьлча", "other": "{0} де даьлча"}, past: map[string]string{"one": "{0} де хьалха", "other": "{0} де хьалха"}, auto: map[int]string{-1: "селхана", 0: "тахана", 1: "кхана"}},
+				"hour":    {future: map[string]string{"one": "{0} сахьт даьлча", "other": "{0} сахьт даьлча"}, past: map[string]string{"one": "{0} сахьт хьалха", "other": "{0} сахьт хьалха"}, auto: map[int]string{0: "хӀокху сахьтехь"}},
+				"minute":  {future: map[string]string{"one": "{0} минот яьлча", "other": "{0} минот яьлча"}, past: map[string]string{"one": "{0} минот хьалха", "other": "{0} минот хьалха"}, auto: map[int]string{0: "хӀокху минотехь"}},
+				"month":   {future: map[string]string{"one": "{0} бутт баьлча", "other": "{0} бутт баьлча"}, past: map[string]string{"one": "{0} бутт хьалха", "other": "{0} бутт хьалха"}, auto: map[int]string{-1: "баханчу баттахь", 0: "карарчу баттахь", 1: "рогӀерчу баттахь"}},
+				"quarter": {future: map[string]string{"one": "{0} квартал яьлча", "other": "{0} квартал яьлча"}, past: map[string]string{"one": "{0} квартал хьалха", "other": "{0} квартал хьалха"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"one": "{0} секунд яьлча", "other": "{0} секунд яьлча"}, past: map[string]string{"one": "{0} секунд хьалха", "other": "{0} секунд хьалха"}, auto: map[int]string{0: "хӀинца"}},
+				"week":    {future: map[string]string{"one": "{0} кӀира даьлча", "other": "{0} кӀира даьлча"}, past: map[string]string{"one": "{0} кӀира хьалха", "other": "{0} кӀира хьалха"}, auto: map[int]string{-1: "даханчу кӀирнахь", 0: "карарчу кӀирнахь", 1: "рогӀерчу кӀирнахь"}},
+				"year":    {future: map[string]string{"one": "{0} шо даьлча", "other": "{0} шо даьлча"}, past: map[string]string{"one": "{0} шо хьалха", "other": "{0} шо хьалха"}, auto: map[int]string{-1: "даханчу шарахь", 0: "карарчу шарахь", 1: "рогӀерчу шарахь"}},
+			},
+			{
+				"day":     {future: map[string]string{"one": "{0} д. даьлча", "other": "{0} д. даьлча"}, past: map[string]string{"one": "{0} д. хьалха", "other": "{0} де хьалха"}, auto: map[int]string{-1: "селхана", 0: "тахана", 1: "кхана"}},
+				"hour":    {future: map[string]string{"one": "{0} сахь. даьлча", "other": "{0} сахь. даьлча"}, past: map[string]string{"one": "{0} сахь. хьалха", "other": "{0} сахь. хьалха"}, auto: map[int]string{0: "хӀокху сахьтехь"}},
+				"minute":  {future: map[string]string{"one": "{0} мин. яьлча", "other": "{0} мин. яьлча"}, past: map[string]string{"one": "{0} мин. хьалха", "other": "{0} мин. хьалха"}, auto: map[int]string{0: "хӀокху минотехь"}},
+				"month":   {future: map[string]string{"one": "{0} б. баьлча", "other": "{0} б. баьлча"}, past: map[string]string{"one": "{0} б. хьалха", "other": "{0} б. хьалха"}, auto: map[int]string{-1: "баханчу баттахь", 0: "карарчу баттахь", 1: "рогӀерчу баттахь"}},
+				"quarter": {future: map[string]string{"one": "{0} кв. яьлча", "other": "{0} кв. яьлча"}, past: map[string]string{"one": "{0} кв. хьалха", "other": "{0} кв. хьалха"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"one": "{0} сек. яьлча", "other": "{0} сек. яьлча"}, past: map[string]string{"one": "{0} сек. хьалха", "other": "{0} сек. хьалха"}, auto: map[int]string{0: "хӀинца"}},
+				"week":    {future: map[string]string{"one": "{0} кӀир. даьлча", "other": "{0} кӀир. даьлча"}, past: map[string]string{"one": "{0} кӀир. хьалха", "other": "{0} кӀир. хьалха"}, auto: map[int]string{-1: "даханчу кӀирнахь", 0: "карарчу кӀирнахь", 1: "рогӀерчу кӀирнахь"}},
+				"year":    {future: map[string]string{"one": "{0} ш. даьлча", "other": "{0} ш. даьлча"}, past: map[string]string{"one": "{0} ш. хьалха", "other": "{0} ш. хьалха"}, auto: map[int]string{-1: "даханчу шарахь", 0: "карарчу шарахь", 1: "рогӀерчу шарахь"}},
+			},
+			{
+				"day": {future: map[string]string{"one": "{0} д. даьлча", "other": "{0} д. даьлча"}, past: map[string]string{"one": "де хьалха", "other": "{0} де хьалха"}, auto: map[int]string{-1: "селхана", 0: "тахана", 1: "кхана"}},
+			},
+		}},
+		"ceb": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "gahapon", 0: "karong adlawa", 1: "ugma"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "miaging buwan", 0: "karong buwana", 1: "sunod nga buwan"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "miaging semana", 0: "karong semanaha", 1: "sunod nga semana"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "miaging tuig", 0: "karong tuiga", 1: "sunod nga tuig"}},
+			},
+			nil,
+			nil,
+		}},
+		"cgg": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Nyomwabazyo", 0: "Erizooba", 1: "Nyenkyakare"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
 		}},
 		"chr": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -318,6 +674,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"month": {future: map[string]string{"one": "ᎾᎿ {0} ᎧᎸ.", "other": "ᎾᎿ {0} ᎧᎸ."}, past: map[string]string{"one": "{0} ᎧᎸ. ᏥᎨᏒ", "other": "{0} ᎧᎸ. ᏥᎨᏒ"}, auto: map[int]string{-1: "ᎧᎸ. ᏥᎨᏒ", 0: "ᎯᎠ ᎧᎸ.", 1: "ᏔᎵᏁ ᎧᎸ."}},
 			},
 		}},
+		"ckb": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
 		"cs": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"few": "za {0} dny", "many": "za {0} dne", "one": "za {0} den", "other": "za {0} dní"}, past: map[string]string{"few": "před {0} dny", "many": "před {0} dne", "one": "před {0} dnem", "other": "před {0} dny"}, auto: map[int]string{-2: "předevčírem", -1: "včera", 0: "dnes", 1: "zítra", 2: "pozítří"}},
@@ -339,6 +709,29 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"year":    {future: map[string]string{"few": "za {0} r.", "many": "za {0} r.", "one": "za {0} r.", "other": "za {0} l."}, past: map[string]string{"few": "před {0} r.", "many": "před {0} r.", "one": "před {0} r.", "other": "před {0} l."}, auto: map[int]string{-1: "minulý rok", 0: "tento rok", 1: "příští rok"}},
 			},
 			nil,
+		}},
+		"csw": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "ᑕᐦᑐ {0} ᑮᓯᑳᑭ", "other": "ᑕᐦᑐ {0} ᑮᓯᑳᑭ"}, past: map[string]string{"one": "{0} ᑳᑮ ᑕᐦᑐ ᑮᓯᑳᐠ", "other": "{0} ᑳᑮ ᑕᐦᑐ ᑮᓯᑳᐠ"}, auto: map[int]string{-1: "ᐅᑖᑯᓯᕽ", 0: "ᐊᓄᐦᐨ", 1: "ᐚᐸᐦᑫ"}},
+				"hour":    {future: map[string]string{"one": "ᑕᐦᑐ {0} ᐘᐢᑳᐸᓂᑭ", "other": "ᑕᐦᑐ {0} ᐘᐢᑳᐸᓂᑭ"}, past: map[string]string{"one": "{0} ᐘᐢᑳᐸᓂᑯᕽ", "other": "{0} ᐘᐢᑳᐸᓂᑯᕽ"}, auto: map[int]string{0: "ᐆᒪ ᐘᐢᑳᐸᓄᐤ"}},
+				"minute":  {future: map[string]string{"one": "ᑕᐦᑐ {0} ᑎᐸᐦᐃᑲᓂᓴ", "other": "ᑕᐦᑐ {0} ᑎᐸᐦᐃᑲᓂᓴ"}, past: map[string]string{"one": "{0} ᑎᐸᐦᐃᑲᓂᓯᐦᑯᕽ", "other": "{0} ᑎᐸᐦᐃᑲᓂᓯᐦᑯᕽ"}, auto: map[int]string{0: "ᐆᒪ ᑎᐸᐦᐃᑲᓂᐢ"}},
+				"month":   {future: map[string]string{"one": "ᓃᑳᐣ {0} ᐲᓯᒧᐤᐊᐧᐦᑭ", "other": "ᓃᑳᐣ {0} ᐲᓯᒧᐤᐊᐧᐦᑭ"}, past: map[string]string{"one": "{0} ᐃᐢᐠᐚᐨ ᐲᓯᒼ", "other": "{0} ᑕᐦᑐ ᐲᓯᒼ"}, auto: map[int]string{-1: "ᐃᐢᐠᐚᐨ ᐲᓯᒼ", 0: "ᐊᓄᐦᐨ ᐲᓯᒼ", 1: "ᒦᓇ ᐲᓯᒼ"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "ᒣᐠᐚᐨ"}},
+				"week":    {future: map[string]string{"one": "ᓃᑳᐣ {0} ᐃᐢᐸᓂᑭ", "other": "ᓃᑳᐣ {0} ᐃᐢᐸᓂᑭ"}, past: map[string]string{"one": "ᑳᑮ {0} ᐃᐢᐸᓂᐠ", "other": "ᑳᑮ {0} ᐃᐢᐸᓂᐠ"}, auto: map[int]string{-1: "ᐃᐢᐠᐚᐨ ᑳᐃᐢᐸᓂᐠ", 0: "ᐊᓄᐦᐨ ᑳᐃᐢᐸᓂᐠ", 1: "ᒦᓇ ᐃᐢᐸᓂᑭ"}},
+				"year":    {future: map[string]string{"one": "ᓃᑳᐣ {0} ᐊᐢᑮᐊᐧᐦᑭᕀ", "other": "ᓃᑳᐣ {0} ᐊᐢᑮᐊᐧᐦᑭ"}, past: map[string]string{"one": "{0} ᑲᔮᐢ ᐊᐢᑭᕀ", "other": "{0} ᑲᔮᐢ ᐊᐢᑭᕀ"}, auto: map[int]string{-1: "ᐃᐢᐠᐚᐨ ᐊᐢᑭᕀ", 0: "ᐆᒪ ᐊᐢᑫᕀ", 1: "ᒦᓇ ᐊᐢᑭᕀ"}},
+			},
+			{
+				"day":  {future: map[string]string{"one": "ᑕᐦᑐ {0} ᑮᓯᑳᑭ", "other": "ᑕᐦᑐ {0} ᑮᓯᑳᑭ"}, past: map[string]string{"one": "{0} ᑳᑮ ᑕᐦᑐ ᑮᓯᑳᐠ", "other": "{0} ᑳᑮ ᑕᐦᑐ ᑮᓯᑳᐠ"}, auto: map[int]string{-1: "ᐅᑖᑯᓰᕽ", 0: "ᐊᓄᐦᐨ", 1: "ᐚᐸᐦᑫ"}},
+				"year": {future: map[string]string{"one": "ᓃᑳᐣ {0} ᐊᐢᑮᐊᐧᐦᑭ", "other": "ᓃᑳᐣ {0} ᐊᐢᑮᐊᐧᐦᑭ"}, past: map[string]string{"one": "{0} ᑲᔮᐢ ᐊᐢᑭᕀ", "other": "{0} ᑲᔮᐢ ᐊᐢᑭᕀ"}, auto: map[int]string{-1: "ᐃᐢᐠᐚᐨ ᐊᐢᑭᕀ", 0: "ᐆᒪ ᐊᐢᑫᕀ", 1: "ᒦᓇ ᐊᐢᑭᕀ"}},
+			},
+			{
+				"day":   {future: map[string]string{"one": "ᑕᐦᑐ {0}ᑮᓯᑳᑭ", "other": "ᑕᐦᑐ {0}ᑮᓯᑳᑭ"}, past: map[string]string{"one": "{0} ᐅᑖᑯᓰᕽ", "other": "{0} ᑳᑮ ᑕᐦᑐ ᑮᓯᑳᐠ"}, auto: map[int]string{-1: "ᐅᑖᑯᓰᕽ", 0: "ᐊᓄᐦᐨ", 1: "ᐚᐸᐦᑫ"}},
+				"hour":  {future: map[string]string{"one": "ᑕᐦᑐ {0} ᐘᐢᑳᐸᓂᑭ", "other": "ᑕᐦᑐ {0} ᐘᐢᑳᐸᓂᑭ"}, past: map[string]string{"one": "{0} ᑕᐦᑐ ᐘᐢᑳᐸᓂᑭ", "other": "{0} ᐘᐢᑳᐸᓂᑯᕽ"}, auto: map[int]string{0: "ᐆᒪ ᐘᐢᑳᐸᓄᐤ"}},
+				"month": {future: map[string]string{"one": "ᓃᑳᐣ {0} ᐲᓯᒧᐤᐊᐧᐦᑭ", "other": "ᓃᑳᐣ {0} ᐲᓯᒧᐤᐊᐧᐦᑭ"}, past: map[string]string{"one": "{0} ᐃᐢᐠᐚᐨ ᐲᓯᒼ", "other": "{0} ᑕᐦᑐ ᐲᓯᒼ"}, auto: map[int]string{-1: "ᐃᐢᑳᐤᐨ ᐲᓯᒼ", 0: "ᐊᓄᐦᐨ ᐲᓯᒼ", 1: "ᒦᓇ ᐲᓯᒼ"}},
+				"week":  {future: map[string]string{"one": "ᓃᑳᐣ {0} ᐃᐢᐸᓂᑭ", "other": "ᓃᑳᐣ {0} ᐃᐢᐸᓂᑭ"}, past: map[string]string{"one": "{0} ᐅᑖᑯᓰᕽ", "other": "{0} ᑳᑮ ᐃᐢᐸᓂᐠ"}, auto: map[int]string{-1: "ᐃᐢᐠᐚᐨ ᑳᐃᐢᐸᓂᐠ", 0: "ᐊᓄᐦᐨ ᑳᐃᐢᐸᓂᐠ", 1: "ᒦᓇ ᐃᐢᐸᓂᑭ"}},
+				"year":  {future: map[string]string{"one": "ᓃᑳᐣ {0}ᐊᐢᑮᐊᐧᐦᑭ", "other": "ᓃᑳᐣ {0}ᐊᐢᑮᐊᐧᐦᑭ"}, past: map[string]string{"one": "{0} ᑲᔮᐢ ᐊᐢᑭᕀ", "other": "{0} ᑲᔮᐢ ᐊᐢᑭᕀ"}, auto: map[int]string{-1: "ᐃᐢᐠᐚᐨ ᐊᐢᑭᕀ", 0: "ᐆᒪ ᐊᐢᑫᕀ", 1: "ᒦᓇ ᐊᐢᑭᕀ"}},
+			},
 		}},
 		"cv": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -416,6 +809,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			},
 			nil,
 		}},
+		"dav": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Iguo", 0: "Idime", 1: "Kesho"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
 		"de": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "in {0} Tag", "other": "in {0} Tagen"}, past: map[string]string{"one": "vor {0} Tag", "other": "vor {0} Tagen"}, auto: map[int]string{-2: "vorgestern", -1: "gestern", 0: "heute", 1: "morgen", 2: "übermorgen"}},
@@ -440,6 +847,43 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"quarter": {future: map[string]string{"one": "in {0} Q", "other": "in {0} Q"}, past: map[string]string{"one": "vor {0} Q", "other": "vor {0} Q"}, auto: map[int]string{-1: "letztes Quartal", 0: "dieses Quartal", 1: "nächstes Quartal"}},
 				"second":  {future: map[string]string{"one": "in {0} s", "other": "in {0} s"}, past: map[string]string{"one": "vor {0} s", "other": "vor {0} s"}, auto: map[int]string{0: "jetzt"}},
 				"week":    {future: map[string]string{"one": "in {0} Wo.", "other": "in {0} Wo."}, past: map[string]string{"one": "vor {0} Wo.", "other": "vor {0} Wo."}, auto: map[int]string{-1: "letzte Woche", 0: "diese Woche", 1: "nächste Woche"}},
+			},
+		}},
+		"de-CH": {styles: [3]map[string]*rtfCLDRUnit{
+			nil,
+			nil,
+			nil,
+		}},
+		"dje": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Bi", 0: "Hõo", 1: "Suba"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"doi": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "जंदा कल", 0: "अज्ज", 1: "औंदे कल"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "एह् घैंटा/ इस घैंटे"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "एह् मिंट/ इस मिंट"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "पिछला म्हीना/पिछले म्हीनै", 0: "एह् म्हीना/इस म्हीनै", 1: "अगला म्हीना/अगले म्हीनै"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "आखरी त्रमाही", 0: "एह् त्रमाही", 1: "अगली त्रमाही"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "हून/इसलै"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "पिछला हफ्ता/पिछले हफ्तै", 0: "एह् हफ्ता/इस हफ्तै", 1: "अगला हफ्ता/अगले हफ्तै"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "पिछला ब’रा", 0: "एह् ब’रा", 1: "अगला ब’रा"}},
+			},
+			{
+				"year": {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "पिछला ब’रा/पिछले ब’रै", 0: "एह् ब’रा/इस ब’रै", 1: "अगला ब’रा/अगले ब’रै"}},
+			},
+			{
+				"year": {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "पिछला ब’रा", 0: "एह् ब’रा", 1: "अगला ब’रा"}},
 			},
 		}},
 		"dsb": {styles: [3]map[string]*rtfCLDRUnit{
@@ -472,6 +916,81 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"second":  {future: map[string]string{"few": "za {0} s", "one": "za {0} s", "other": "za {0} s", "two": "za {0} s"}, past: map[string]string{"few": "pśed {0} s", "one": "pśed {0} s", "other": "pśed {0} s", "two": "pśed {0} s"}, auto: map[int]string{0: "něnto"}},
 				"week":    {future: map[string]string{"few": "za {0} tyź.", "one": "za {0} tyź.", "other": "za {0} tyź.", "two": "za {0} tyź."}, past: map[string]string{"few": "pśed {0} tyź.", "one": "pśed {0} tyź.", "other": "pśed {0} tyź.", "two": "pśed {0} tyź."}, auto: map[int]string{-1: "zajź. tyźeń", 0: "te. tyźeń", 1: "pśid. tyźeń"}},
 				"year":    {future: map[string]string{"few": "za {0} l.", "one": "za {0} l.", "other": "za {0} l.", "two": "za {0} l."}, past: map[string]string{"few": "pśed {0} l.", "one": "pśed {0} l.", "other": "pśed {0} l.", "two": "pśed {0} l."}, auto: map[int]string{-1: "ło.", 0: "lět.", 1: "zno."}},
+			},
+		}},
+		"dua": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "kíɛlɛ nítómb́í", 0: "wɛ́ŋgɛ̄", 1: "kíɛlɛ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"dyo": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Fucen", 0: "Jaat", 1: "Kajom"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"dz": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "ཉིནམ་ {0} ནང་"}, past: map[string]string{"other": "ཉིནམ་ {0} ཧེ་མ་"}, auto: map[int]string{-2: "ཁ་ཉིམ", -1: "ཁ་ཙ་", 0: "ད་རིས་", 1: "ནངས་པ་", 2: "གནངས་ཚེ"}},
+				"hour":    {future: map[string]string{"other": "ཆུ་ཚོད་ {0} ནང་"}, past: map[string]string{"other": "ཆུ་ཚོད་ {0} ཧེ་མ་"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "སྐར་མ་ {0} ནང་"}, past: map[string]string{"other": "སྐར་མ་ {0} ཧེ་མ་"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "ཟླཝ་ {0} ནང་"}, past: map[string]string{"other": "ཟླཝ་ {0} ཧེ་མ་"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "སྐར་ཆ་ {0} ནང་"}, past: map[string]string{"other": "སྐར་ཆ་ {0} ཧེ་མ་"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "བངུན་ཕྲག་ {0} ནང་"}, past: map[string]string{"other": "བངུན་ཕྲག་ {0} ཧེ་མ་"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "ལོ་འཁོར་ {0} ནང་"}, past: map[string]string{"other": "ལོ་འཁོར་ {0} ཧེ་མ་"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"ebu": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Ĩgoro", 0: "Ũmũnthĩ", 1: "Rũciũ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"ee": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "le ŋkeke {0} me", "other": "le ŋkeke {0} wo me"}, past: map[string]string{"one": "ŋkeke {0} si va yi", "other": "ŋkeke {0} si wo va yi"}, auto: map[int]string{-2: "nyitsɔ si va yi", -1: "etsɔ si va yi", 0: "egbe", 1: "etsɔ si gbɔna", 2: "nyitsɔ si gbɔna"}},
+				"hour":    {future: map[string]string{"one": "le gaƒoƒo {0} me", "other": "le gaƒoƒo {0} wo me"}, past: map[string]string{"one": "gaƒoƒo {0} si va yi", "other": "gaƒoƒo {0} si wo va yi"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "le aɖabaƒoƒo {0} me", "other": "le aɖabaƒoƒo {0} wo me"}, past: map[string]string{"one": "aɖabaƒoƒo {0} si va yi", "other": "aɖabaƒoƒo {0} si wo va yi"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "le ɣleti {0} me", "other": "le ɣleti {0} wo me"}, past: map[string]string{"one": "ɣleti {0} si va yi", "other": "ɣleti {0} si wo va yi"}, auto: map[int]string{-1: "ɣleti si va yi", 0: "ɣleti sia", 1: "ɣleti si gbɔ na"}},
+				"quarter": {future: map[string]string{"one": "le kɔta {0} si gbɔ na me", "other": "le kɔta {0} si gbɔ na me"}, past: map[string]string{"one": "kɔta {0} si va yi me", "other": "kɔta {0} si va yi me"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"one": "le sekend {0} me", "other": "le sekend {0} wo me"}, past: map[string]string{"one": "sekend {0} si va yi", "other": "sekend {0} si wo va yi"}, auto: map[int]string{0: "fifi"}},
+				"week":    {future: map[string]string{"one": "le kɔsiɖa {0} me", "other": "le kɔsiɖa {0} wo me"}, past: map[string]string{"one": "kɔsiɖa {0} si va yi", "other": "kɔsiɖa {0} si wo va yi"}, auto: map[int]string{-1: "kɔsiɖa si va yi", 0: "kɔsiɖa sia", 1: "kɔsiɖa si gbɔ na"}},
+				"year":    {future: map[string]string{"one": "le ƒe {0} me", "other": "le ƒe {0} me"}, past: map[string]string{"one": "ƒe {0} si va yi", "other": "ƒe {0} si wo va yi"}, auto: map[int]string{-1: "ƒe si va yi", 0: "ƒe sia", 1: "ƒe si gbɔ na"}},
+			},
+			{
+				"year": {future: map[string]string{"one": "le ƒe {0} me", "other": "le ƒe {0} me"}, past: map[string]string{"one": "le ƒe {0} si va yi me", "other": "le ƒe {0} si va yi me"}, auto: map[int]string{-1: "ƒe si va yi", 0: "ƒe sia", 1: "ƒe si gbɔ na"}},
+			},
+			{
+				"quarter": {future: map[string]string{"one": "le kɔta {0} si gbɔna me", "other": "le kɔta {0} si gbɔ na me"}, past: map[string]string{"one": "kɔta {0} si va yi me", "other": "kɔta {0} si va yi me"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"year":    {future: map[string]string{"one": "le ƒe {0} si gbɔna me", "other": "le ƒe {0} si gbɔna me"}, past: map[string]string{"one": "ƒe {0} si va yi me", "other": "ƒe {0} si va yi me"}, auto: map[int]string{-1: "ƒe si va yi", 0: "ƒe sia", 1: "ƒe si gbɔ na"}},
 			},
 		}},
 		"el": {styles: [3]map[string]*rtfCLDRUnit{
@@ -536,6 +1055,108 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"year":    {future: map[string]string{"one": "in {0}y", "other": "in {0}y"}, past: map[string]string{"one": "{0}y ago", "other": "{0}y ago"}, auto: map[int]string{-1: "last yr.", 0: "this yr.", 1: "next yr."}},
 			},
 		}},
+		"en-001": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "in {0} day", "other": "in {0} days"}, past: map[string]string{"one": "{0} day ago", "other": "{0} days ago"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"one": "in {0} hour", "other": "in {0} hours"}, past: map[string]string{"one": "{0} hour ago", "other": "{0} hours ago"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "in {0} minute", "other": "in {0} minutes"}, past: map[string]string{"one": "{0} minute ago", "other": "{0} minutes ago"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "in {0} month", "other": "in {0} months"}, past: map[string]string{"one": "{0} month ago", "other": "{0} months ago"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"one": "in {0} quarter", "other": "in {0} quarters"}, past: map[string]string{"one": "{0} quarter ago", "other": "{0} quarters ago"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"one": "in {0} second", "other": "in {0} seconds"}, past: map[string]string{"one": "{0} second ago", "other": "{0} seconds ago"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"one": "in {0} week", "other": "in {0} weeks"}, past: map[string]string{"one": "{0} week ago", "other": "{0} weeks ago"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"one": "in {0} year", "other": "in {0} years"}, past: map[string]string{"one": "{0} year ago", "other": "{0} years ago"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			{
+				"hour":    {future: map[string]string{"one": "in {0} hr", "other": "in {0} hr"}, past: map[string]string{"one": "{0} hr ago", "other": "{0} hr ago"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "in {0} min", "other": "in {0} min"}, past: map[string]string{"one": "{0} min ago", "other": "{0} min ago"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "in {0} mo", "other": "in {0} mo"}, past: map[string]string{"one": "{0} mo ago", "other": "{0} mo ago"}, auto: map[int]string{-1: "last mo", 0: "this mo", 1: "next mo"}},
+				"quarter": {future: map[string]string{"one": "in {0} qtr", "other": "in {0} qtr"}, past: map[string]string{"one": "{0} qtr ago", "other": "{0} qtr ago"}, auto: map[int]string{-1: "last qtr.", 0: "this qtr.", 1: "next qtr."}},
+				"second":  {future: map[string]string{"one": "in {0} sec", "other": "in {0} sec"}, past: map[string]string{"one": "{0} sec ago", "other": "{0} sec ago"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"one": "in {0} wk", "other": "in {0} wk"}, past: map[string]string{"one": "{0} wk ago", "other": "{0} wk ago"}, auto: map[int]string{-1: "last wk", 0: "this wk", 1: "next wk"}},
+				"year":    {future: map[string]string{"one": "in {0} yr", "other": "in {0} yr"}, past: map[string]string{"one": "{0} yr ago", "other": "{0} yr ago"}, auto: map[int]string{-1: "last yr", 0: "this yr", 1: "next yr"}},
+			},
+			nil,
+		}},
+		"en-AU": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"hour":    {future: map[string]string{"one": "in {0} hour", "other": "in {0} hours"}, past: map[string]string{"one": "{0} hour ago", "other": "{0} hours ago"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "in {0} minute", "other": "in {0} minutes"}, past: map[string]string{"one": "{0} minute ago", "other": "{0} minutes ago"}, auto: map[int]string{0: "this minute"}},
+				"quarter": {future: map[string]string{"one": "in {0} quarter", "other": "in {0} quarters"}, past: map[string]string{"one": "{0} quarter ago", "other": "{0} quarters ago"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"one": "in {0} second", "other": "in {0} seconds"}, past: map[string]string{"one": "{0} second ago", "other": "{0} seconds ago"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"one": "in {0} week", "other": "in {0} weeks"}, past: map[string]string{"one": "{0} week ago", "other": "{0} weeks ago"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"one": "in {0} year", "other": "in {0} years"}, past: map[string]string{"one": "{0} year ago", "other": "{0} years ago"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			{
+				"hour":    {future: map[string]string{"one": "in {0} hr", "other": "in {0} hrs"}, past: map[string]string{"one": "{0} hr ago", "other": "{0} hrs ago"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "in {0} min", "other": "in {0} mins"}, past: map[string]string{"one": "{0} min ago", "other": "{0} mins ago"}, auto: map[int]string{0: "this minute"}},
+				"quarter": {future: map[string]string{"one": "in {0} qtr", "other": "in {0} qtrs"}, past: map[string]string{"one": "{0} qtr ago", "other": "{0} qtrs ago"}, auto: map[int]string{-1: "last qtr.", 0: "this qtr.", 1: "next qtr."}},
+				"second":  {future: map[string]string{"one": "in {0} sec", "other": "in {0} secs"}, past: map[string]string{"one": "{0} sec ago", "other": "{0} secs ago"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"one": "in {0} wk", "other": "in {0} wks"}, past: map[string]string{"one": "{0} wk ago", "other": "{0} wks ago"}, auto: map[int]string{-1: "last wk", 0: "this wk", 1: "next wk"}},
+				"year":    {future: map[string]string{"one": "in {0} yr", "other": "in {0} yrs"}, past: map[string]string{"one": "{0} yr ago", "other": "{0} yrs ago"}, auto: map[int]string{-1: "last yr", 0: "this yr", 1: "next yr"}},
+			},
+			nil,
+		}},
+		"en-CA": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"hour":    {future: map[string]string{"one": "in {0} hour", "other": "in {0} hours"}, past: map[string]string{"one": "{0} hour ago", "other": "{0} hours ago"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "in {0} minute", "other": "in {0} minutes"}, past: map[string]string{"one": "{0} minute ago", "other": "{0} minutes ago"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "in {0} month", "other": "in {0} months"}, past: map[string]string{"one": "{0} month ago", "other": "{0} months ago"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"one": "in {0} quarter", "other": "in {0} quarters"}, past: map[string]string{"one": "{0} quarter ago", "other": "{0} quarters ago"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"one": "in {0} second", "other": "in {0} seconds"}, past: map[string]string{"one": "{0} second ago", "other": "{0} seconds ago"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"one": "in {0} week", "other": "in {0} weeks"}, past: map[string]string{"one": "{0} week ago", "other": "{0} weeks ago"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"one": "in {0} year", "other": "in {0} years"}, past: map[string]string{"one": "{0} year ago", "other": "{0} years ago"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			{
+				"hour":    {future: map[string]string{"one": "in {0} hr", "other": "in {0} hrs"}, past: map[string]string{"one": "{0} hr ago", "other": "{0} hrs ago"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "in {0} min", "other": "in {0} mins"}, past: map[string]string{"one": "{0} min ago", "other": "{0} mins ago"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "in {0} mo", "other": "in {0} mos"}, past: map[string]string{"one": "{0} mo ago", "other": "{0} mos ago"}, auto: map[int]string{-1: "last mo", 0: "this mo", 1: "next mo"}},
+				"quarter": {future: map[string]string{"one": "in {0} qtr", "other": "in {0} qtrs"}, past: map[string]string{"one": "{0} qtr ago", "other": "{0} qtrs ago"}, auto: map[int]string{-1: "last qtr.", 0: "this qtr.", 1: "next qtr."}},
+				"second":  {future: map[string]string{"one": "in {0} sec", "other": "in {0} secs"}, past: map[string]string{"one": "{0} sec ago", "other": "{0} secs ago"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"one": "in {0} wk", "other": "in {0} wks"}, past: map[string]string{"one": "{0} wk ago", "other": "{0} wks ago"}, auto: map[int]string{-1: "last wk", 0: "this wk", 1: "next wk"}},
+				"year":    {future: map[string]string{"one": "in {0} yr", "other": "in {0} yrs"}, past: map[string]string{"one": "{0} yr ago", "other": "{0} yrs ago"}, auto: map[int]string{-1: "last yr", 0: "this yr", 1: "next yr"}},
+			},
+			nil,
+		}},
+		"en-SG": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"month":   {future: map[string]string{"one": "in {0} month", "other": "in {0} months"}, past: map[string]string{"one": "{0} month ago", "other": "{0} months ago"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"one": "in {0} quarter", "other": "in {0} quarters"}, past: map[string]string{"one": "{0} quarter ago", "other": "{0} quarters ago"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+			},
+			{
+				"month":   {future: map[string]string{"one": "in {0} mth", "other": "in {0} mth"}, past: map[string]string{"one": "{0} mth ago", "other": "{0} mth ago"}, auto: map[int]string{-1: "last mth", 0: "this mth", 1: "next mth"}},
+				"quarter": {future: map[string]string{"one": "in {0} qtr", "other": "in {0} qtrs"}, past: map[string]string{"one": "{0} qtr ago", "other": "{0} qtrs ago"}, auto: map[int]string{-1: "last qtr", 0: "this qtr", 1: "next qtr"}},
+			},
+			{
+				"month":   {future: map[string]string{"one": "in {0} mo", "other": "in {0} mo"}, past: map[string]string{"one": "{0} mo ago", "other": "{0} mo ago"}, auto: map[int]string{-1: "last mo", 0: "this mo", 1: "next mo"}},
+				"quarter": {future: map[string]string{"one": "in {0} qtr", "other": "in {0} qtr"}, past: map[string]string{"one": "{0} qtr ago", "other": "{0} qtr ago"}, auto: map[int]string{-1: "last qtr", 0: "this qtr", 1: "next qtr"}},
+			},
+		}},
+		"eo": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "post {0} tago", "other": "post {0} tagoj"}, past: map[string]string{"one": "antaŭ {0} tago", "other": "antaŭ {0} tagoj"}, auto: map[int]string{-1: "hieraŭ", 0: "hodiaŭ", 1: "morgaŭ"}},
+				"hour":    {future: map[string]string{"one": "post {0} horo", "other": "post {0} horoj"}, past: map[string]string{"one": "antaŭ {0} horo", "other": "antaŭ {0} horoj"}, auto: map[int]string{0: "nuna horo"}},
+				"minute":  {future: map[string]string{"one": "post {0} minuto", "other": "post {0} minutoj"}, past: map[string]string{"one": "antaŭ {0} minuto", "other": "antaŭ {0} minutoj"}, auto: map[int]string{0: "nuna minuto"}},
+				"month":   {future: map[string]string{"one": "post {0} monato", "other": "post {0} monatoj"}, past: map[string]string{"one": "antaŭ {0} monato", "other": "antaŭ {0} monatoj"}, auto: map[int]string{-1: "pasinta monato", 0: "nuna monato", 1: "venonta monato"}},
+				"quarter": {future: map[string]string{"one": "post {0} jarkvarono", "other": "post {0} jarkvaronoj"}, past: map[string]string{"one": "antaŭ {0} jarkvarono", "other": "antaŭ {0} jarkvaronoj"}, auto: map[int]string{-1: "pasinta jarkvarono", 0: "nuna jarkvarono", 1: "venonta jarkvarono"}},
+				"second":  {future: map[string]string{"one": "post {0} sekundo", "other": "post {0} sekundoj"}, past: map[string]string{"one": "antaŭ {0} sekundo", "other": "antaŭ {0} sekundoj"}, auto: map[int]string{0: "nun"}},
+				"week":    {future: map[string]string{"one": "post {0} semajno", "other": "post {0} semajnoj"}, past: map[string]string{"one": "antaŭ {0} semajno", "other": "antaŭ {0} semajnoj"}, auto: map[int]string{-1: "pasinta semajno", 0: "nuna semajno", 1: "venonta semajno"}},
+				"year":    {future: map[string]string{"one": "post {0} jaro", "other": "post {0} jaroj"}, past: map[string]string{"one": "antaŭ {0} jaro", "other": "antaŭ {0} jaroj"}, auto: map[int]string{-1: "pasinta jaro", 0: "nuna jaro", 1: "venonta jaro"}},
+			},
+			{
+				"minute": {future: map[string]string{"one": "post {0} min.", "other": "post {0} min."}, past: map[string]string{"one": "antaŭ {0} min.", "other": "antaŭ {0} min."}, auto: map[int]string{0: "nuna minuto"}},
+				"month":  {future: map[string]string{"one": "post {0} mon.", "other": "post {0} mon."}, past: map[string]string{"one": "antaŭ {0} mon.", "other": "antaŭ {0} mon."}, auto: map[int]string{-1: "pasinta mon.", 0: "nuna mon.", 1: "venonta mon."}},
+				"second": {future: map[string]string{"one": "post {0} sek.", "other": "post {0} sek."}, past: map[string]string{"one": "antaŭ {0} sek.", "other": "antaŭ {0} sek."}, auto: map[int]string{0: "nun"}},
+				"week":   {future: map[string]string{"one": "post {0} sem.", "other": "post {0} sem."}, past: map[string]string{"one": "antaŭ {0} sem.", "other": "antaŭ {0} sem."}, auto: map[int]string{-1: "pasinta sem.", 0: "nuna sem.", 1: "venonta sem."}},
+			},
+			{
+				"day":     {future: map[string]string{"one": "post {0} t.", "other": "post {0} t."}, past: map[string]string{"one": "antaŭ {0} t.", "other": "antaŭ {0} t."}, auto: map[int]string{-1: "hier.", 0: "hod.", 1: "morg."}},
+				"hour":    {future: map[string]string{"one": "post {0}\u202fh", "other": "post {0}\u202fh"}, past: map[string]string{"one": "antaŭ {0}\u202fh", "other": "antaŭ {0}\u202fh"}, auto: map[int]string{0: "nuna horo"}},
+				"minute":  {future: map[string]string{"one": "post {0}\u202fmin", "other": "post {0}\u202fmin"}, past: map[string]string{"one": "antaŭ {0}\u202fmin", "other": "antaŭ {0}\u202fmin"}, auto: map[int]string{0: "nuna minuto"}},
+				"quarter": {future: map[string]string{"one": "post {0} jk.", "other": "post {0} jk."}, past: map[string]string{"one": "antaŭ {0} jk.", "other": "antaŭ {0} jk."}, auto: map[int]string{-1: "pasinta jarkvarono", 0: "nuna jarkvarono", 1: "venonta jarkvarono"}},
+				"second":  {future: map[string]string{"one": "post {0}\u202fs", "other": "post {0}\u202fs"}, past: map[string]string{"one": "antaŭ {0}\u202fs", "other": "antaŭ {0}\u202fs"}, auto: map[int]string{0: "nun"}},
+				"year":    {future: map[string]string{"one": "post {0} j.", "other": "post {0} j."}, past: map[string]string{"one": "antaŭ {0} j.", "other": "antaŭ {0} j."}, auto: map[int]string{-1: "pasinta j.", 0: "nuna j.", 1: "venonta j."}},
+			},
+		}},
 		"es": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "dentro de {0} día", "other": "dentro de {0} días"}, past: map[string]string{"one": "hace {0} día", "other": "hace {0} días"}, auto: map[int]string{-2: "anteayer", -1: "ayer", 0: "hoy", 1: "mañana", 2: "pasado mañana"}},
@@ -556,6 +1177,110 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"second":  {future: map[string]string{"one": "dentro de {0} s", "other": "dentro de {0} s"}, past: map[string]string{"one": "hace {0} s", "other": "hace {0} s"}, auto: map[int]string{0: "ahora"}},
 				"week":    {future: map[string]string{"one": "dentro de {0} sem.", "other": "dentro de {0} sem."}, past: map[string]string{"one": "hace {0} sem.", "other": "hace {0} sem."}, auto: map[int]string{-1: "sem. ant.", 0: "esta sem.", 1: "próx. sem."}},
 				"year":    {future: map[string]string{"one": "dentro de {0} a", "other": "dentro de {0} a"}, past: map[string]string{"one": "hace {0} a", "other": "hace {0} a"}, auto: map[int]string{-1: "el año pasado", 0: "este año", 1: "el próximo año"}},
+			},
+			nil,
+		}},
+		"es-419": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":  {future: map[string]string{"one": "dentro de {0} día", "other": "dentro de {0} días"}, past: map[string]string{"one": "hace {0} día", "other": "hace {0} días"}, auto: map[int]string{-2: "anteayer", -1: "ayer", 0: "hoy", 1: "mañana", 2: "pasado mañana"}},
+				"week": {future: map[string]string{"one": "dentro de {0} semana", "other": "dentro de {0} semanas"}, past: map[string]string{"one": "hace {0} semana", "other": "hace {0} semanas"}, auto: map[int]string{-1: "la semana pasada", 0: "esta semana", 1: "la próxima semana"}},
+			},
+			{
+				"week": {future: map[string]string{"one": "dentro de {0} sem.", "other": "dentro de {0} sem."}, past: map[string]string{"one": "hace {0} sem.", "other": "hace {0} sem."}, auto: map[int]string{-1: "sem. pas.", 0: "esta sem.", 1: "próx. sem."}},
+			},
+			nil,
+		}},
+		"es-AR": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":    {future: map[string]string{"one": "dentro de {0} día", "other": "dentro de {0} días"}, past: map[string]string{"one": "hace {0} día", "other": "hace {0} días"}, auto: map[int]string{-2: "anteayer", -1: "ayer", 0: "hoy", 1: "mañana", 2: "pasado mañana"}},
+				"second": {future: map[string]string{"one": "dentro de {0} segundo", "other": "dentro de {0} segundos"}, past: map[string]string{"one": "hace {0} segundo", "other": "hace {0} segundos"}, auto: map[int]string{0: "ahora"}},
+			},
+			{
+				"day":    {future: map[string]string{"one": "dentro de {0} días", "other": "dentro de {0} días"}, past: map[string]string{"one": "hace {0} días", "other": "hace {0} días"}, auto: map[int]string{-2: "anteayer", -1: "ayer", 0: "hoy", 1: "mañana", 2: "pasado mañana"}},
+				"second": {future: map[string]string{"one": "dentro de {0} seg.", "other": "dentro de {0} seg."}, past: map[string]string{"one": "hace {0} seg.", "other": "hace {0} seg."}, auto: map[int]string{0: "ahora"}},
+			},
+			nil,
+		}},
+		"es-BO": {styles: [3]map[string]*rtfCLDRUnit{
+			nil,
+			nil,
+			nil,
+		}},
+		"es-CL": {styles: [3]map[string]*rtfCLDRUnit{
+			nil,
+			nil,
+			nil,
+		}},
+		"es-CO": {styles: [3]map[string]*rtfCLDRUnit{
+			nil,
+			nil,
+			nil,
+		}},
+		"es-CR": {styles: [3]map[string]*rtfCLDRUnit{
+			nil,
+			nil,
+			nil,
+		}},
+		"es-DO": {styles: [3]map[string]*rtfCLDRUnit{
+			nil,
+			nil,
+			nil,
+		}},
+		"es-EC": {styles: [3]map[string]*rtfCLDRUnit{
+			nil,
+			nil,
+			nil,
+		}},
+		"es-GT": {styles: [3]map[string]*rtfCLDRUnit{
+			nil,
+			nil,
+			nil,
+		}},
+		"es-MX": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "dentro de {0} día", "other": "dentro de {0} días"}, past: map[string]string{"one": "hace {0} día", "other": "hace {0} días"}, auto: map[int]string{-2: "anteayer", -1: "ayer", 0: "hoy", 1: "mañana", 2: "pasado mañana"}},
+				"hour":    {future: map[string]string{"one": "dentro de {0} hora", "other": "dentro de {0} horas"}, past: map[string]string{"one": "hace {0} hora", "other": "hace {0} horas"}, auto: map[int]string{0: "esta hora"}},
+				"month":   {future: map[string]string{"one": "en {0} mes", "other": "en {0} meses"}, past: map[string]string{"one": "hace {0} mes", "other": "hace {0} meses"}, auto: map[int]string{-1: "el mes pasado", 0: "este mes", 1: "el mes próximo"}},
+				"quarter": {future: map[string]string{"one": "en {0} trimestre", "other": "dentro de {0} trimetres"}, past: map[string]string{"one": "hace {0} trimestre", "other": "hace {0} trimestres"}, auto: map[int]string{-1: "el trimestre pasado", 0: "este trimestre", 1: "el próximo trimestre"}},
+				"second":  {future: map[string]string{"one": "dentro de {0} segundo", "other": "dentro de {0} segundos"}, past: map[string]string{"one": "hace {0} segundo", "other": "hace {0} segundos"}, auto: map[int]string{0: "ahora"}},
+				"week":    {future: map[string]string{"one": "dentro de {0} semana", "other": "dentro de {0} semanas"}, past: map[string]string{"one": "hace {0} semana", "other": "hace {0} semanas"}, auto: map[int]string{-1: "la semana pasada", 0: "esta semana", 1: "la semana próxima"}},
+				"year":    {future: map[string]string{"one": "dentro de {0} año", "other": "dentro de {0} años"}, past: map[string]string{"one": "hace {0} año", "other": "hace {0} años"}, auto: map[int]string{-1: "el año pasado", 0: "este año", 1: "el año próximo"}},
+			},
+			{
+				"day":     {future: map[string]string{"one": "en {0} día", "other": "en {0} días"}, past: map[string]string{"one": "hace {0} día", "other": "hace {0} días"}, auto: map[int]string{-2: "anteayer", -1: "ayer", 0: "hoy", 1: "mañana", 2: "pasado mañana"}},
+				"hour":    {future: map[string]string{"one": "en {0} h", "other": "en {0} h"}, past: map[string]string{"one": "hace {0} h", "other": "hace {0} h"}, auto: map[int]string{0: "esta hora"}},
+				"month":   {future: map[string]string{"one": "en {0} m", "other": "en {0} m"}, past: map[string]string{"one": "hace {0} m", "other": "hace {0} m"}, auto: map[int]string{-1: "el mes pasado", 0: "este mes", 1: "el mes próximo"}},
+				"quarter": {future: map[string]string{"one": "en {0} trim.", "other": "en {0} trim"}, past: map[string]string{"one": "hace {0} trim.", "other": "hace {0} trim."}, auto: map[int]string{-1: "el trimestre pasado", 0: "este trimestre", 1: "el próximo trimestre"}},
+				"second":  {future: map[string]string{"one": "en {0} s", "other": "en {0} s"}, past: map[string]string{"one": "hace {0} s", "other": "hace {0} s"}, auto: map[int]string{0: "ahora"}},
+				"week":    {future: map[string]string{"one": "en {0} sem.", "other": "en {0} sem."}, past: map[string]string{"one": "hace {0} sem.", "other": "hace {0} sem."}, auto: map[int]string{-1: "sem. pas.", 0: "esta sem.", 1: "próx. sem."}},
+				"year":    {future: map[string]string{"one": "en {0} a", "other": "en {0} a"}, past: map[string]string{"one": "hace {0} a", "other": "hace {0} a"}, auto: map[int]string{-1: "el año pasado", 0: "este año", 1: "el año próximo"}},
+			},
+			{
+				"quarter": {future: map[string]string{"one": "en {0} trim.", "other": "en {0} trim."}, past: map[string]string{"one": "hace {0} trim.", "other": "hace {0} trim."}, auto: map[int]string{-1: "el trimestre pasado", 0: "este trimestre", 1: "el próximo trimestre"}},
+			},
+		}},
+		"es-PY": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"second": {future: map[string]string{"one": "dentro de {0} segundo", "other": "dentro de {0} segundos"}, past: map[string]string{"one": "hace {0} segundo", "other": "hace {0} segundos"}, auto: map[int]string{0: "ahora"}},
+			},
+			{
+				"second": {future: map[string]string{"one": "dentro de {0} seg.", "other": "dentro de {0} seg."}, past: map[string]string{"one": "hace {0} seg.", "other": "hace {0} seg."}, auto: map[int]string{0: "ahora"}},
+			},
+			nil,
+		}},
+		"es-SV": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day": {future: map[string]string{"one": "dentro de {0} día", "other": "dentro de {0} días"}, past: map[string]string{"one": "hace {0} día", "other": "hace {0} días"}, auto: map[int]string{-2: "antier", -1: "ayer", 0: "hoy", 1: "mañana", 2: "pasado mañana"}},
+			},
+			nil,
+			nil,
+		}},
+		"es-US": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"week": {future: map[string]string{"one": "dentro de {0} semana", "other": "dentro de {0} semanas"}, past: map[string]string{"one": "hace {0} semana", "other": "hace {0} semanas"}, auto: map[int]string{-1: "la semana pasada", 0: "esta semana", 1: "la próxima semana"}},
+			},
+			{
+				"week": {future: map[string]string{"one": "dentro de {0} sem.", "other": "dentro de {0} sem."}, past: map[string]string{"one": "hace {0} sem.", "other": "hace {0} sem."}, auto: map[int]string{-1: "sem. pasada", 0: "esta sem.", 1: "próxima sem."}},
 			},
 			nil,
 		}},
@@ -604,6 +1329,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			},
 			nil,
 		}},
+		"ewo": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Angogé", 0: "Aná", 1: "Okírí"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
 		"fa": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "{0} روز دیگر", "other": "{0} روز دیگر"}, past: map[string]string{"one": "{0} روز پیش", "other": "{0} روز پیش"}, auto: map[int]string{-2: "پریروز", -1: "دیروز", 0: "امروز", 1: "فردا", 2: "پس\u200cفردا"}},
@@ -619,6 +1358,60 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			{
 				"day": {future: map[string]string{"one": "{0} روز بعد", "other": "{0} روز بعد"}, past: map[string]string{"one": "{0} روز پیش", "other": "{0} روز پیش"}, auto: map[int]string{-2: "پریروز", -1: "دیروز", 0: "امروز", 1: "فردا", 2: "پس\u200cفردا"}},
 			},
+		}},
+		"ff": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Haŋki", 0: "Hannde", 1: "Jaŋngo"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"ff-Adlm": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤻𞤢𞤤𞥆𞤢𞤤", "other": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤻𞤢𞤤𞥆𞤫"}, past: map[string]string{"one": "{0} 𞤻𞤢𞤤𞥆𞤢𞤤 𞤱𞤵𞤤𞤭𞥅𞤲𞥋𞤣𞤫", "other": "{0} 𞤻𞤢𞤤𞥆𞤫 𞤱𞤵𞤤𞤭𞥅𞤯𞤫"}, auto: map[int]string{-1: "𞤸𞤢𞤲𞤳𞤭", 0: "𞤸𞤢𞤲𞤣𞤫", 1: "𞤶𞤢𞤲𞤺𞤮"}},
+				"hour":    {future: map[string]string{"one": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤲𞥋𞤶𞤢𞤥𞤲𞥋𞤣𞤭", "other": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤲𞥋𞤶𞤢𞤥𞤤𞤭"}, past: map[string]string{"one": "{0} 𞤲𞥋𞤶𞤢𞤥𞤲𞥋𞤣𞤭 𞤱𞤵𞤤𞤭𞥅𞤲𞥋𞤣𞤭", "other": "{0} 𞤲𞥋𞤶𞤢𞤥𞤤𞤭 𞤱𞤵𞤤𞤭𞥅𞤯𞤭"}, auto: map[int]string{0: "𞤲𞥋𞤣𞤭𞥅 𞤯𞤮𞤮 𞤲𞥋𞤶𞤢𞤥𞤲𞥋𞤣𞤭"}},
+				"minute":  {future: map[string]string{"one": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤸𞤮𞤶𞤮𞤥𞤪𞤫", "other": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤳𞤮𞤶𞤮𞤥𞤶𞤫"}, past: map[string]string{"one": "{0} 𞤸𞤮𞤶𞤮𞤥𞤪𞤫 𞤱𞤵𞤤𞤭𞥅𞤲𞥋𞤣𞤫", "other": "{0} 𞤳𞤮𞤶𞤮𞤥𞤶𞤫 𞤱𞤵𞤤𞤭𞥅𞤯𞤫"}, auto: map[int]string{0: "𞤲𞥋𞤣𞤫𞥅 𞤯𞤮𞤮 𞤸𞤮𞤶𞤮𞤥𞤪𞤫"}},
+				"month":   {future: map[string]string{"one": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤤𞤫𞤱𞤪𞤵", "other": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤤𞤫𞤦𞥆𞤭"}, past: map[string]string{"one": "{0} 𞤤𞤫𞤱𞤪𞤵 𞤱𞤵𞤤𞤭𞥅𞤲𞥋𞤣𞤵", "other": "{0} 𞤤𞤫𞤦𞥆𞤭 𞤱𞤵𞤤𞤭𞥅𞤯𞤭"}, auto: map[int]string{-1: "𞤤𞤫𞤱𞤪𞤵 𞤬𞤫𞤰𞥆𞤵𞤲𞥋𞤣𞤵", 0: "𞤲𞥋𞤣𞤵𞥅 𞤯𞤮𞤮 𞤤𞤫𞤱𞤪𞤵", 1: "𞤤𞤫𞤱𞤪𞤵 𞤢𞤪𞤢𞤴𞤲𞥋𞤣𞤵"}},
+				"quarter": {future: map[string]string{"one": "𞤲𞤣𞤫𞤪 𞤲𞤢𞤴𞤩𞤭𞥅𞤪𞤫 {0}", "other": "𞤲𞤣𞤫𞤪 𞤲𞤢𞤴𞤩𞤭𞥅𞤶𞤫 {0}"}, past: map[string]string{"one": "𞤱𞤢𞤯𞤭𞥅 𞤲𞤢𞤴𞤩𞤭𞥅𞤪𞤫 {0}", "other": "{0} 𞤲𞤢𞤴𞤢𞤩𞤭𞥅𞤶𞤫 𞤱𞤵𞤤𞤭𞥅𞤯𞤫"}, auto: map[int]string{-1: "𞤲𞤢𞤴𞤩𞤭𞥅𞤪𞤫 𞤬𞤫𞤰𞥆𞤵𞤲𞥋𞤣𞤫", 0: "𞤲𞤣𞤫𞥅 𞤲𞤢𞤴𞤩𞤭𞥅𞤪𞤫", 1: "𞤲𞤢𞤴𞤩𞤭𞥅𞤪𞤫 𞤢𞤪𞤮𞥅𞤪𞤫"}},
+				"second":  {future: map[string]string{"one": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤳𞤭𞤲𞤰𞤢𞤤", "other": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤳𞤭𞤲𞤰𞤫"}, past: map[string]string{"one": "{0} 𞤳𞤭𞤲𞤰𞤢𞤤 𞤱𞤵𞤤𞤭𞥅𞤲𞥋𞤺𞤢𞤤", "other": "{0} 𞤳𞤭𞤲𞤰𞤫 𞤱𞤵𞤤𞤭𞥅𞤯𞤫"}, auto: map[int]string{0: "𞤶𞤮𞥅𞤲𞤭"}},
+				"week":    {future: map[string]string{"one": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤴𞤮𞤲𞤼𞤫𞤪𞤫", "other": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤶𞤮𞤲𞤼𞤫"}, past: map[string]string{"one": "{0} 𞤴𞤮𞤲𞤼𞤫𞤪𞤫 𞤱𞤵𞤤𞤭𞥅𞤲𞥋𞤣𞤫", "other": "{0} 𞤶𞤮𞤲𞤼𞤫 𞤱𞤵𞤤𞤭𞥅𞤯𞤫"}, auto: map[int]string{-1: "𞤴𞤮𞤲𞤼𞤫𞤪𞤫 𞤬𞤫𞤰𞥆𞤵𞤲𞥋𞤣𞤫", 0: "𞤲𞤣𞤫𞥅 𞤯𞤮𞤮 𞤴𞤮𞤲𞤼𞤫𞤪𞤫", 1: "𞤴𞤮𞤲𞤼𞤫𞤪𞤫 𞤢𞤪𞤢𞤴𞤲𞤣𞤫"}},
+				"year":    {future: map[string]string{"one": "𞤲𞤣𞤫𞤪 {0} 𞤸𞤭𞤼𞤢𞥄𞤲𞤣𞤫", "other": "𞤲𞤣𞤫𞤪 {0} 𞤳𞤭𞤼𞤢𞥄𞤤𞤫"}, past: map[string]string{"one": "𞤱𞤢𞤯𞤭𞥅 𞤸𞤭𞤼𞤢𞥄𞤲𞤣𞤫 {0}", "other": "{0} 𞤳𞤭𞤼𞤢𞥄𞤯𞤫 𞤪𞤫𞤱𞤢𞤲𞤭"}, auto: map[int]string{-1: "𞤪𞤮𞤱𞤢𞤲𞤭", 0: "𞤸𞤭𞤳𞥆𞤢", 1: "𞤸𞤭𞤼𞤢𞥄𞤲𞤣𞤫 𞤢𞤪𞤮𞥅𞤪𞤫"}},
+			},
+			{
+				"hour":    {future: map[string]string{"one": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤶𞤢.", "other": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤶𞤢."}, past: map[string]string{"one": "{0} 𞤶𞤢. 𞤱𞤵𞤤𞤭𞥅𞤲𞥋𞤣𞤭", "other": "{0} 𞤶𞤢. 𞤱𞤵𞤤𞤭𞥅𞤯𞤭"}, auto: map[int]string{0: "𞤐𞤣𞤭𞥅 𞤲𞤶𞤢𞤥𞤲𞤣𞤭"}},
+				"minute":  {future: map[string]string{"one": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤸𞤮𞤶.", "other": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤸𞤮𞤶."}, past: map[string]string{"one": "{0} 𞤸𞤮𞤶. 𞤱𞤵𞤤𞤭𞥅𞤲𞥋𞤣𞤫", "other": "{0} 𞤳𞤮𞤶. 𞤱𞤵𞤤𞤭𞥅𞤯𞤫"}, auto: map[int]string{0: "𞤲𞤣𞤫𞥅 𞤸𞤮𞤶𞤮𞤥𞤢𞥄𞤪𞤫"}},
+				"month":   {future: map[string]string{"one": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤤𞤫𞤱.", "other": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤤𞤫𞤦."}, past: map[string]string{"one": "{0} 𞤤𞤫𞤱. 𞤱𞤵𞤤𞤭𞥅𞤲𞥋𞤣𞤵", "other": "{0} 𞤤𞤫𞤦. 𞤱𞤵𞤤𞤭𞥅𞤯𞤭"}, auto: map[int]string{-1: "𞤤𞤫𞤱. 𞤬𞤫𞤰𞥆𞤵𞤲𞥋𞤣𞤵", 0: "𞤲𞤣𞤮𞥅 𞤯𞤮𞤮 𞤤𞤫𞤱.", 1: "𞤤𞤫𞤱. 𞤸𞤭𞤳𞥆𞤭𞥅𞤲𞤣𞤵"}},
+				"quarter": {future: map[string]string{"one": "𞤲𞤣𞤫𞤪 𞤲𞤢𞤴. {0}", "other": "𞤲𞤣𞤫𞤪 𞤲𞤢𞤴. {0}"}, past: map[string]string{"one": "𞤱𞤢𞤯𞤭𞥅 𞤲𞤢𞤴. {0}", "other": "{0} 𞤲𞤢𞤴𞤶. 𞤱𞤵𞤤𞤭𞥅𞤯𞤫"}, auto: map[int]string{-1: "𞤲𞤢𞤴. 𞤬𞤫𞤰.", 0: "𞤲𞤣𞤫𞥅 𞤲𞤢𞤴.", 1: "𞤲𞤢𞤴. 𞤢𞤪𞤮𞥅𞤪𞤫"}},
+				"second":  {future: map[string]string{"one": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤳𞤭𞤲.", "other": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤳𞤭𞤲."}, past: map[string]string{"one": "{0} 𞤳𞤭𞤲. 𞤱𞤵𞤤𞤭𞥅𞤲𞥋𞤺𞤢𞤤", "other": "{0} 𞤳𞤭𞤲. 𞤱𞤵𞤤𞤭𞥅𞤯𞤫"}, auto: map[int]string{0: "𞤶𞤮𞥅𞤲𞤭"}},
+				"week":    {future: map[string]string{"one": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤴𞤼.", "other": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤶𞤼."}, past: map[string]string{"one": "{0} 𞤴𞤼. 𞤱𞤵𞤤𞤭𞥅𞤲𞥋𞤣𞤫", "other": "{0} 𞤶𞤼. 𞤱𞤵𞤤𞤭𞥅𞤯𞤫"}, auto: map[int]string{-1: "𞤴𞤼. 𞤬𞤫𞤰𞥆𞤵𞤲𞥋𞤣𞤫", 0: "𞤲𞤣𞤫𞥅 𞤯𞤮𞤮 𞤴𞤼.", 1: "𞤴𞤼. 𞤸𞤭𞤳𞥆𞤭𞥅𞤲𞤣𞤫"}},
+				"year":    {future: map[string]string{"one": "𞤲𞤣𞤫𞤪 𞤸𞤭𞤼. {0}", "other": "𞤲𞤣𞤫𞤪 𞤳𞤭𞤼. {0}"}, past: map[string]string{"one": "{0} 𞤸𞤭𞤼. 𞤪𞤫𞤱𞤢𞤲𞤭", "other": "{0} 𞤳𞤭𞤼. 𞤪𞤫𞤱𞤢𞤲𞤭"}, auto: map[int]string{-1: "𞤪𞤮𞤱𞤢𞤲𞤭", 0: "𞤸𞤭𞤳𞥆𞤢", 1: "𞤸𞤭𞤼𞤢𞥄𞤲𞤣𞤫 𞤢𞤪𞤮𞥅𞤪𞤫"}},
+			},
+			{
+				"minute":  {future: map[string]string{"one": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤸𞤮𞤶.", "other": "𞤲𞥋𞤣𞤫𞤪 {0} 𞤸𞤮𞤶."}, past: map[string]string{"one": "{0} 𞤸𞤮𞤶. 𞤱𞤵𞤤𞤭𞥅𞤲𞥋𞤣𞤫", "other": "{0} 𞤸𞤮𞤶. 𞤱𞤵𞤤𞤭𞥅𞤯𞤫"}, auto: map[int]string{0: "𞤐𞤣𞤫𞥅 𞤸𞤮𞤶𞤮𞤥𞤢𞥄𞤪𞤫"}},
+				"quarter": {future: map[string]string{"one": "𞤲𞤣𞤫𞤪 𞤲𞤢𞤴. {0}", "other": "𞤲𞤣𞤫𞤪 𞤲𞤢𞤴. {0}"}, past: map[string]string{"one": "{0} 𞤲𞤢𞤴. 𞤱𞤵𞤤𞤭𞥅𞤲𞥋𞤣𞤫", "other": "{0} 𞤲𞤢𞤴𞤶. 𞤱𞤵𞤤𞤭𞥅𞤲𞥋𞤣𞤫"}, auto: map[int]string{-1: "𞤲𞤢𞤴. 𞤬𞤫𞤰.", 0: "𞤲𞤣𞤫𞥅 𞤲𞤢𞤴.", 1: "𞤲𞤢𞤴. 𞤢𞤪𞤮𞥅𞤪𞤫"}},
+				"year":    {future: map[string]string{"one": "𞤲𞤣𞤫𞤪 𞤸𞤭𞤼. {0}", "other": "𞤲𞤣𞤫𞤪 𞤳𞤭𞤼. {0}"}, past: map[string]string{"one": "{0} 𞤸𞤭𞤼. 𞤪𞤫𞤱𞤢𞤲𞤭", "other": "{0} 𞤳𞤭𞤼. 𞤪𞤫𞤱𞤢𞤲𞤭"}, auto: map[int]string{-1: "𞤪𞤮𞤱𞤢𞤲𞤭", 0: "𞤸𞤭𞤳𞥆𞤢", 1: "𞤸𞤭𞤼 𞤢𞤪𞤮𞥅𞤪𞤫"}},
+			},
+		}},
+		"ff-Latn": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Haŋki", 0: "Hannde", 1: "Jaŋngo"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
 		}},
 		"fi": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -669,6 +1462,33 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"week": {future: map[string]string{"one": "sa {0} linggo", "other": "sa {0} linggo"}, past: map[string]string{"one": "{0} linggo ang nakalipas", "other": "{0} linggo ang nakalipas"}, auto: map[int]string{-1: "nakaraang linggo", 0: "ngayong linggo", 1: "susunod na linggo"}},
 			},
 		}},
+		"fo": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "um {0} dag", "other": "um {0} dagar"}, past: map[string]string{"one": "{0} dagur síðan", "other": "{0} dagar síðan"}, auto: map[int]string{-2: "fyrradagin", -1: "í gjár", 0: "í dag", 1: "í morgin", 2: "í ovurmorgin"}},
+				"hour":    {future: map[string]string{"one": "um {0} tíma", "other": "um {0} tímar"}, past: map[string]string{"one": "{0} tími síðan", "other": "{0} tímar síðan"}, auto: map[int]string{0: "hendan tíman"}},
+				"minute":  {future: map[string]string{"one": "um {0} minutt", "other": "um {0} minuttir"}, past: map[string]string{"one": "{0} minutt síðan", "other": "{0} minuttir síðan"}, auto: map[int]string{0: "hendan minuttin"}},
+				"month":   {future: map[string]string{"one": "um {0} mánað", "other": "um {0} mánaðir"}, past: map[string]string{"one": "{0} mánað síðan", "other": "{0} mánaðir síðan"}, auto: map[int]string{-1: "seinasta mánað", 0: "henda mánaðin", 1: "næsta mánað"}},
+				"quarter": {future: map[string]string{"one": "um {0} ársfjórðing", "other": "um {0} ársfjórðingar"}, past: map[string]string{"one": "{0} ársfjórðing síðan", "other": "{0} ársfjórðingar síðan"}, auto: map[int]string{-1: "seinasta ársfjórðing", 0: "hendan ársfjórðingin", 1: "næsta ársfjórðing"}},
+				"second":  {future: map[string]string{"one": "um {0} sekund", "other": "um {0} sekund"}, past: map[string]string{"one": "{0} sekund síðan", "other": "{0} sekund síðan"}, auto: map[int]string{0: "nú"}},
+				"week":    {future: map[string]string{"one": "um {0} viku", "other": "um {0} vikur"}, past: map[string]string{"one": "{0} vika síðan", "other": "{0} vikur síðan"}, auto: map[int]string{-1: "seinastu viku", 0: "hesu viku", 1: "næstu viku"}},
+				"year":    {future: map[string]string{"one": "um {0} ár", "other": "um {0} ár"}, past: map[string]string{"one": "{0} ár síðan", "other": "{0} ár síðan"}, auto: map[int]string{-1: "í fjør", 0: "í ár", 1: "næsta ár"}},
+			},
+			{
+				"day":     {future: map[string]string{"one": "um {0} da.", "other": "um {0} da."}, past: map[string]string{"one": "{0} da. síðan", "other": "{0} da. síðan"}, auto: map[int]string{-2: "fyrradagin", -1: "í gjár", 0: "í dag", 1: "í morgin", 2: "í ovurmorgin"}},
+				"hour":    {future: map[string]string{"one": "um {0} t.", "other": "um {0} t."}, past: map[string]string{"one": "{0} t. síðan", "other": "{0} t. síðan"}, auto: map[int]string{0: "hendan tíman"}},
+				"minute":  {future: map[string]string{"one": "um {0} min.", "other": "um {0} min."}, past: map[string]string{"one": "{0} min. síðan", "other": "{0} min. síðan"}, auto: map[int]string{0: "hendan minuttin"}},
+				"month":   {future: map[string]string{"one": "um {0} mnð.", "other": "um {0} mnð."}, past: map[string]string{"one": "{0} mnð. síðan", "other": "{0} mnð. síðan"}, auto: map[int]string{-1: "seinasta mnð.", 0: "henda mnð.", 1: "næsta mnð."}},
+				"quarter": {future: map[string]string{"one": "um {0} ársfj.", "other": "um {0} ársfj."}, past: map[string]string{"one": "{0} ársfj. síðan", "other": "{0} ársfj. síðan"}, auto: map[int]string{-1: "seinasta ársfjórðing", 0: "hendan ársfjórðingin", 1: "næsta ársfjórðing"}},
+				"second":  {future: map[string]string{"one": "um {0} sek.", "other": "um {0} sek."}, past: map[string]string{"one": "{0} sek. síðan", "other": "{0} sek. síðan"}, auto: map[int]string{0: "nú"}},
+				"week":    {future: map[string]string{"one": "um {0} vi.", "other": "um {0} vi."}, past: map[string]string{"one": "{0} vi. síðan", "other": "{0} vi. síðan"}, auto: map[int]string{-1: "seinastu vi.", 0: "hesu vi.", 1: "næstu vi."}},
+			},
+			{
+				"day":    {future: map[string]string{"one": "um {0} d.", "other": "um {0} d."}, past: map[string]string{"one": "{0} d. síðan", "other": "{0} d. síðan"}, auto: map[int]string{-2: "fyrradagin", -1: "í gjár", 0: "í dag", 1: "í morgin", 2: "í ovurmorgin"}},
+				"minute": {future: map[string]string{"one": "um {0} m.", "other": "um {0} m."}, past: map[string]string{"one": "{0} m. síðan", "other": "{0} m. síðan"}, auto: map[int]string{0: "hendan minuttin"}},
+				"second": {future: map[string]string{"one": "um {0} s.", "other": "um {0} s."}, past: map[string]string{"one": "{0} s. síðan", "other": "{0} s. síðan"}, auto: map[int]string{0: "nú"}},
+				"week":   {future: map[string]string{"one": "um {0} v.", "other": "um {0} v."}, past: map[string]string{"one": "{0} v. síðan", "other": "{0} v. síðan"}, auto: map[int]string{-1: "seinastu v.", 0: "hesu v.", 1: "næstu v."}},
+			},
+		}},
 		"fr": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "dans {0} jour", "other": "dans {0} jours"}, past: map[string]string{"one": "il y a {0} jour", "other": "il y a {0} jours"}, auto: map[int]string{-2: "avant-hier", -1: "hier", 0: "aujourd’hui", 1: "demain", 2: "après-demain"}},
@@ -701,6 +1521,53 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"year":    {future: map[string]string{"one": "+{0} a", "other": "+{0} a"}, past: map[string]string{"one": "-{0} a", "other": "-{0} a"}, auto: map[int]string{-1: "l’an dernier", 0: "cette année", 1: "l’an prochain"}},
 			},
 		}},
+		"fr-CA": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"quarter": {future: map[string]string{"one": "dans {0} trimestre", "other": "dans {0} trimestres"}, past: map[string]string{"one": "il y a {0} trimestre", "other": "il y a {0} trimestres"}, auto: map[int]string{-1: "le trimestre dernier", 0: "ce trimestre-ci", 1: "le trimestre prochain"}},
+				"second":  {future: map[string]string{"one": "dans {0} seconde", "other": "dans {0} secondes"}, past: map[string]string{"one": "il y a {0} seconde", "other": "il y a {0} secondes"}, auto: map[int]string{0: "maintenant"}},
+			},
+			{
+				"quarter": {future: map[string]string{"one": "dans {0} trim.", "other": "dans {0} trim."}, past: map[string]string{"one": "il y a {0} trim.", "other": "il y a {0} trim."}, auto: map[int]string{-1: "trim. dernier", 0: "ce trim.", 1: "trim. prochain"}},
+				"second":  {future: map[string]string{"one": "dans {0}\u00a0s", "other": "dans {0}\u00a0s"}, past: map[string]string{"one": "il y a {0}\u00a0s", "other": "il y a {0}\u00a0s"}, auto: map[int]string{0: "maintenant"}},
+			},
+			{
+				"quarter": {future: map[string]string{"one": "+{0} trim.", "other": "+{0} trim."}, past: map[string]string{"one": "-{0} trim.", "other": "-{0} trim."}, auto: map[int]string{-1: "trim. dernier", 0: "ce trim.", 1: "trim.prochain"}},
+				"second":  {future: map[string]string{"one": "+ {0} s", "other": "+{0} s"}, past: map[string]string{"one": "-{0} s", "other": "-{0} s"}, auto: map[int]string{0: "maintenant"}},
+			},
+		}},
+		"fr-HT": {styles: [3]map[string]*rtfCLDRUnit{
+			nil,
+			nil,
+			nil,
+		}},
+		"fur": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "ca di {0} zornade", "other": "ca di {0} zornadis"}, past: map[string]string{"one": "{0} zornade indaûr", "other": "{0} zornadis indaûr"}, auto: map[int]string{-2: "îr l’altri", -1: "îr", 0: "vuê", 1: "doman", 2: "passantdoman"}},
+				"hour":    {future: map[string]string{"one": "ca di {0} ore", "other": "ca di {0} oris"}, past: map[string]string{"one": "{0} ore indaûr", "other": "{0} oris indaûr"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "ca di {0} minût", "other": "ca di {0} minûts"}, past: map[string]string{"one": "{0} minût indaûr", "other": "{0} minûts indaûr"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "ca di {0} mês", "other": "ca di {0} mês"}, past: map[string]string{"one": "{0} mês indaûr", "other": "{0} mês indaûr"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"one": "ca di {0} secont", "other": "ca di {0} seconts"}, past: map[string]string{"one": "{0} secont indaûr", "other": "{0} seconts indaûr"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"one": "ca di {0} setemane", "other": "ca di {0} setemanis"}, past: map[string]string{"one": "{0} setemane indaûr", "other": "{0} setemanis indaûr"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"one": "ca di {0} an", "other": "ca di {0} agns"}, past: map[string]string{"one": "{0} an indaûr", "other": "{0} agns indaûr"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"fy": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "Oer {0} dei", "other": "Oer {0} deien"}, past: map[string]string{"one": "{0} dei lyn", "other": "{0} deien lyn"}, auto: map[int]string{-2: "eergisteren", -1: "gisteren", 0: "vandaag", 1: "morgen", 2: "Oermorgen"}},
+				"hour":    {future: map[string]string{"one": "Oer {0} oere", "other": "Oer {0} oere"}, past: map[string]string{"one": "{0} oere lyn", "other": "{0} oere lyn"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "Oer {0} minút", "other": "Oer {0} minuten"}, past: map[string]string{"one": "{0} minút lyn", "other": "{0} minuten lyn"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "Oer {0} moanne", "other": "Oer {0} moannen"}, past: map[string]string{"one": "{0} moanne lyn", "other": "{0} moannen lyn"}, auto: map[int]string{-1: "foarige moanne", 0: "dizze moanne", 1: "folgjende moanne"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"one": "Oer {0} sekonde", "other": "Oer {0} sekonden"}, past: map[string]string{"one": "{0} sekonde lyn", "other": "{0} sekonden lyn"}, auto: map[int]string{0: "nu"}},
+				"week":    {future: map[string]string{"one": "Oer {0} wike", "other": "Oer {0} wiken"}, past: map[string]string{"one": "{0} wike lyn", "other": "{0} wiken lyn"}, auto: map[int]string{-1: "foarige wike", 0: "dizze wike", 1: "folgjende wike"}},
+				"year":    {future: map[string]string{"one": "Oer {0} jier", "other": "Oer {0} jier"}, past: map[string]string{"one": "{0} jier lyn", "other": "{0} jier lyn"}, auto: map[int]string{-1: "foarich jier", 0: "dit jier", 1: "folgjend jier"}},
+			},
+			nil,
+			nil,
+		}},
 		"ga": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"few": "i gceann {0} lá", "many": "i gceann {0} lá", "one": "i gceann {0} lá", "other": "i gceann {0} lá", "two": "i gceann {0} lá"}, past: map[string]string{"few": "{0} lá ó shin", "many": "{0} lá ó shin", "one": "{0} lá ó shin", "other": "{0} lá ó shin", "two": "{0} lá ó shin"}, auto: map[int]string{-2: "arú inné", -1: "inné", 0: "inniu", 1: "amárach", 2: "arú amárach"}},
@@ -730,6 +1597,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"week":    {future: map[string]string{"few": "i gceann {0} shcht.", "many": "+{0} scht.", "one": "+{0} scht.", "other": "+{0} scht.", "two": "i gceann {0} shcht."}, past: map[string]string{"few": "{0} shcht. ó shin", "many": "-{0} scht.", "one": "-{0} scht.", "other": "-{0} scht.", "two": "{0} shcht. ó shin"}, auto: map[int]string{-1: "an tscht. seo caite", 0: "an tscht. seo", 1: "an tscht. seo chugainn"}},
 				"year":    {future: map[string]string{"few": "+{0} bl.", "many": "+{0} mbl.", "one": "+{0} bhl.", "other": "+{0} bl.", "two": "+{0} bhl."}, past: map[string]string{"few": "-{0} bl.", "many": "-{0} mbl.", "one": "-{0} bhl.", "other": "-{0} bl.", "two": "-{0} bhl."}, auto: map[int]string{-1: "anuraidh", 0: "i mbl.", 1: "an bhl. seo chugainn"}},
 			},
+		}},
+		"gaa": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
 		}},
 		"gd": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -787,6 +1668,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"year":  {future: map[string]string{"one": "en {0} ano", "other": "en {0} anos"}, past: map[string]string{"one": "hai {0} ano", "other": "hai {0} anos"}, auto: map[int]string{-1: "o ano pas.", 0: "este ano", 1: "o próx. ano"}},
 			},
 		}},
+		"gsw": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-2: "vorgeschter", -1: "geschter", 0: "hüt", 1: "moorn", 2: "übermoorn"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
 		"gu": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "{0} દિવસમાં", "other": "{0} દિવસમાં"}, past: map[string]string{"one": "{0} દિવસ પહેલાં", "other": "{0} દિવસ પહેલાં"}, auto: map[int]string{-2: "ગયા પરમદિવસે", -1: "ગઈકાલે", 0: "આજે", 1: "આવતીકાલે", 2: "પરમદિવસે"}},
@@ -801,6 +1696,34 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			{
 				"week": {future: map[string]string{"one": "{0} અઠ. માં", "other": "{0} અઠ. માં"}, past: map[string]string{"one": "{0} અઠ. પહેલાં", "other": "{0} અઠ. પહેલાં"}, auto: map[int]string{-1: "ગયા અઠવાડિયે", 0: "આ અઠવાડિયે", 1: "આવતા અઠવાડિયે"}},
 			},
+			nil,
+		}},
+		"guz": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Igoro", 0: "Rero", 1: "Mambia"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"gv": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
 			nil,
 		}},
 		"ha": {styles: [3]map[string]*rtfCLDRUnit{
@@ -820,6 +1743,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			{
 				"week": {future: map[string]string{"one": "a cikin mako {0}", "other": "a cikin makonni {0}"}, past: map[string]string{"one": "mako {0} da ya gabata", "other": "mako {0} da ya gabata"}, auto: map[int]string{-1: "satin da ya gabata", 0: "wannan satin", 1: "sati na gaba"}},
 			},
+		}},
+		"haw": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
 		}},
 		"he": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -955,38 +1892,6 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"year":    {future: map[string]string{"few": "za {0} l.", "one": "za {0} l.", "other": "za {0} l.", "two": "za {0} l."}, past: map[string]string{"few": "před {0} l.", "one": "před {0} l.", "other": "před {0} l.", "two": "před {0} l."}, auto: map[int]string{-1: "lo.", 0: "lět.", 1: "klě."}},
 			},
 		}},
-		"ht": {styles: [3]map[string]*rtfCLDRUnit{
-			{
-				"day":     {future: map[string]string{"one": "dans {0} jour", "other": "dans {0} jours"}, past: map[string]string{"one": "il y a {0} jour", "other": "il y a {0} jours"}, auto: map[int]string{-2: "avant-hier", -1: "hier", 0: "aujourd’hui", 1: "demain", 2: "après-demain"}},
-				"hour":    {future: map[string]string{"one": "dans {0} heure", "other": "dans {0} heures"}, past: map[string]string{"one": "il y a {0} heure", "other": "il y a {0} heures"}, auto: map[int]string{0: "cette heure-ci"}},
-				"minute":  {future: map[string]string{"one": "dans {0} minute", "other": "dans {0} minutes"}, past: map[string]string{"one": "il y a {0} minute", "other": "il y a {0} minutes"}, auto: map[int]string{0: "cette minute-ci"}},
-				"month":   {future: map[string]string{"one": "dans {0} mois", "other": "dans {0} mois"}, past: map[string]string{"one": "il y a {0} mois", "other": "il y a {0} mois"}, auto: map[int]string{-1: "le mois dernier", 0: "ce mois-ci", 1: "le mois prochain"}},
-				"quarter": {future: map[string]string{"one": "dans {0} trimestre", "other": "dans {0} trimestres"}, past: map[string]string{"one": "il y a {0} trimestre", "other": "il y a {0} trimestres"}, auto: map[int]string{-1: "le trimestre dernier", 0: "ce trimestre", 1: "le trimestre prochain"}},
-				"second":  {future: map[string]string{"one": "dans {0} seconde", "other": "dans {0} secondes"}, past: map[string]string{"one": "il y a {0} seconde", "other": "il y a {0} secondes"}, auto: map[int]string{0: "maintenant"}},
-				"week":    {future: map[string]string{"one": "dans {0} semaine", "other": "dans {0} semaines"}, past: map[string]string{"one": "il y a {0} semaine", "other": "il y a {0} semaines"}, auto: map[int]string{-1: "la semaine dernière", 0: "cette semaine", 1: "la semaine prochaine"}},
-				"year":    {future: map[string]string{"one": "dans {0} an", "other": "dans {0} ans"}, past: map[string]string{"one": "il y a {0} an", "other": "il y a {0} ans"}, auto: map[int]string{-1: "l’année dernière", 0: "cette année", 1: "l’année prochaine"}},
-			},
-			{
-				"day":     {future: map[string]string{"one": "dans {0}\u00a0j", "other": "dans {0}\u00a0j"}, past: map[string]string{"one": "il y a {0}\u00a0j", "other": "il y a {0}\u00a0j"}, auto: map[int]string{-2: "avant-hier", -1: "hier", 0: "aujourd’hui", 1: "demain", 2: "après-demain"}},
-				"hour":    {future: map[string]string{"one": "dans {0}\u00a0h", "other": "dans {0}\u00a0h"}, past: map[string]string{"one": "il y a {0}\u00a0h", "other": "il y a {0}\u00a0h"}, auto: map[int]string{0: "cette heure-ci"}},
-				"minute":  {future: map[string]string{"one": "dans {0}\u00a0min", "other": "dans {0}\u00a0min"}, past: map[string]string{"one": "il y a {0}\u00a0min", "other": "il y a {0}\u00a0min"}, auto: map[int]string{0: "cette minute-ci"}},
-				"month":   {future: map[string]string{"one": "dans {0} m.", "other": "dans {0} m."}, past: map[string]string{"one": "il y a {0} m.", "other": "il y a {0} m."}, auto: map[int]string{-1: "le mois dernier", 0: "ce mois-ci", 1: "le mois prochain"}},
-				"quarter": {future: map[string]string{"one": "dans {0} trim.", "other": "dans {0} trim."}, past: map[string]string{"one": "il y a {0} trim.", "other": "il y a {0} trim."}, auto: map[int]string{-1: "le trimestre dernier", 0: "ce trimestre", 1: "le trimestre prochain"}},
-				"second":  {future: map[string]string{"one": "dans {0}\u00a0s", "other": "dans {0}\u00a0s"}, past: map[string]string{"one": "il y a {0}\u00a0s", "other": "il y a {0}\u00a0s"}, auto: map[int]string{0: "maintenant"}},
-				"week":    {future: map[string]string{"one": "dans {0} sem.", "other": "dans {0} sem."}, past: map[string]string{"one": "il y a {0} sem.", "other": "il y a {0} sem."}, auto: map[int]string{-1: "la semaine dernière", 0: "cette semaine", 1: "la semaine prochaine"}},
-				"year":    {future: map[string]string{"one": "dans {0} a", "other": "dans {0} a"}, past: map[string]string{"one": "il y a {0} a", "other": "il y a {0} a"}, auto: map[int]string{-1: "l’an dernier", 0: "cette année", 1: "l’an prochain"}},
-			},
-			{
-				"day":     {future: map[string]string{"one": "+{0} j", "other": "+{0} j"}, past: map[string]string{"one": "-{0} j", "other": "-{0} j"}, auto: map[int]string{-2: "avant-hier", -1: "hier", 0: "aujourd’hui", 1: "demain", 2: "après-demain"}},
-				"hour":    {future: map[string]string{"one": "+{0} h", "other": "+{0} h"}, past: map[string]string{"one": "-{0} h", "other": "-{0} h"}, auto: map[int]string{0: "cette heure-ci"}},
-				"minute":  {future: map[string]string{"one": "+{0} min", "other": "+{0} min"}, past: map[string]string{"one": "-{0} min", "other": "-{0} min"}, auto: map[int]string{0: "cette minute-ci"}},
-				"month":   {future: map[string]string{"one": "+{0} m.", "other": "+{0} m."}, past: map[string]string{"one": "-{0} m.", "other": "-{0} m."}, auto: map[int]string{-1: "le mois dernier", 0: "ce mois-ci", 1: "le mois prochain"}},
-				"quarter": {future: map[string]string{"one": "+{0} trim.", "other": "+{0} trim."}, past: map[string]string{"one": "-{0} trim.", "other": "-{0} trim."}, auto: map[int]string{-1: "le trimestre dernier", 0: "ce trimestre", 1: "le trimestre prochain"}},
-				"second":  {future: map[string]string{"one": "+{0} s", "other": "+{0} s"}, past: map[string]string{"one": "-{0} s", "other": "-{0} s"}, auto: map[int]string{0: "maintenant"}},
-				"week":    {future: map[string]string{"one": "+{0} sem.", "other": "+{0} sem."}, past: map[string]string{"one": "-{0} sem.", "other": "-{0} sem."}, auto: map[int]string{-1: "la semaine dernière", 0: "cette semaine", 1: "la semaine prochaine"}},
-				"year":    {future: map[string]string{"one": "+{0} a", "other": "+{0} a"}, past: map[string]string{"one": "-{0} a", "other": "-{0} a"}, auto: map[int]string{-1: "l’an dernier", 0: "cette année", 1: "l’an prochain"}},
-			},
-		}},
 		"hu": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "{0} nap múlva", "other": "{0} nap múlva"}, past: map[string]string{"one": "{0} nappal ezelőtt", "other": "{0} nappal ezelőtt"}, auto: map[int]string{-2: "tegnapelőtt", -1: "tegnap", 0: "ma", 1: "holnap", 2: "holnapután"}},
@@ -1036,6 +1941,28 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"week":   {future: map[string]string{"one": "{0} շաբ անց", "other": "{0} շաբ անց"}, past: map[string]string{"one": "{0} շաբ առաջ", "other": "{0} շաբ առաջ"}, auto: map[int]string{-1: "նախորդ շաբաթ", 0: "այս շաբաթ", 1: "հաջորդ շաբաթ"}},
 			},
 		}},
+		"ia": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "in {0} die", "other": "in {0} dies"}, past: map[string]string{"one": "{0} die retro", "other": "{0} dies retro"}, auto: map[int]string{-1: "heri", 0: "hodie", 1: "deman"}},
+				"hour":    {future: map[string]string{"one": "in {0} hora", "other": "in {0} horas"}, past: map[string]string{"one": "{0} hora retro", "other": "{0} horas retro"}, auto: map[int]string{0: "iste hora"}},
+				"minute":  {future: map[string]string{"one": "in {0} minuta", "other": "in {0} minutas"}, past: map[string]string{"one": "{0} minuta retro", "other": "{0} minutas retro"}, auto: map[int]string{0: "iste minuta"}},
+				"month":   {future: map[string]string{"one": "in {0} mense", "other": "in {0} menses"}, past: map[string]string{"one": "{0} mense retro", "other": "{0} menses retro"}, auto: map[int]string{-1: "le mense passate", 0: "iste mense", 1: "le mense proxime"}},
+				"quarter": {future: map[string]string{"one": "in {0} trimestre", "other": "in {0} trimestres"}, past: map[string]string{"one": "{0} trimestre retro", "other": "{0} trimestres retro"}, auto: map[int]string{-1: "le trimestre passate", 0: "iste trimestre", 1: "le trimestre proxime"}},
+				"second":  {future: map[string]string{"one": "in {0} secunda", "other": "in {0} secundas"}, past: map[string]string{"one": "{0} secunda retro", "other": "{0} secundas retro"}, auto: map[int]string{0: "ora"}},
+				"week":    {future: map[string]string{"one": "in {0} septimana", "other": "in {0} septimanas"}, past: map[string]string{"one": "{0} septimana retro", "other": "{0} septimanas retro"}, auto: map[int]string{-1: "le septimana passate", 0: "iste septimana", 1: "le septimana proxime"}},
+				"year":    {future: map[string]string{"one": "in {0} anno", "other": "in {0} annos"}, past: map[string]string{"one": "{0} anno retro", "other": "{0} annos retro"}, auto: map[int]string{-1: "le anno passate", 0: "iste anno", 1: "le anno proxime"}},
+			},
+			{
+				"hour":    {future: map[string]string{"one": "in {0} hr.", "other": "in {0} hr."}, past: map[string]string{"one": "{0} hr. retro", "other": "{0} hr. retro"}, auto: map[int]string{0: "iste hora"}},
+				"minute":  {future: map[string]string{"one": "in {0} min.", "other": "in {0} min."}, past: map[string]string{"one": "{0} min. retro", "other": "{0} min. retro"}, auto: map[int]string{0: "iste minuta"}},
+				"month":   {future: map[string]string{"one": "in {0} mns.", "other": "in {0} mns."}, past: map[string]string{"one": "{0} mns. retro", "other": "{0} mns. retro"}, auto: map[int]string{-1: "mns. pass.", 0: "iste mns.", 1: "mns. prox."}},
+				"quarter": {future: map[string]string{"one": "in {0} trim.", "other": "in {0} trim."}, past: map[string]string{"one": "{0} trim. retro", "other": "{0} trim. retro"}, auto: map[int]string{-1: "le trimestre passate", 0: "iste trimestre", 1: "le trimestre proxime"}},
+				"second":  {future: map[string]string{"one": "in {0} sec.", "other": "in {0} sec."}, past: map[string]string{"one": "{0} sec. retro", "other": "{0} sec. retro"}, auto: map[int]string{0: "ora"}},
+				"week":    {future: map[string]string{"one": "in {0} sept.", "other": "in {0} sept."}, past: map[string]string{"one": "{0} sept. retro", "other": "{0} sept. retro"}, auto: map[int]string{-1: "sept. pass.", 0: "iste sept.", 1: "sept. prox."}},
+				"year":    {future: map[string]string{"one": "in {0} an.", "other": "in {0} an."}, past: map[string]string{"one": "{0} an. retro", "other": "{0} an. retro"}, auto: map[int]string{-1: "an. pass.", 0: "iste an.", 1: "an. prox."}},
+			},
+			nil,
+		}},
 		"id": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"other": "dalam {0} hari"}, past: map[string]string{"other": "{0} hari yang lalu"}, auto: map[int]string{-2: "kemarin dulu", -1: "kemarin", 0: "hari ini", 1: "besok", 2: "lusa"}},
@@ -1061,6 +1988,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"hour": {future: map[string]string{"other": "dlm {0} jam"}, past: map[string]string{"other": "{0} jam lalu"}, auto: map[int]string{0: "jam ini"}},
 			},
 		}},
+		"ie": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-2: "anteyer", -1: "yer", 0: "hodie", 1: "deman", 2: "posdeman"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "ultim mensu", 0: "ho-mensu", 1: "sequent mensu"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "ultim annu", 0: "ho-annu", 1: "sequent annu"}},
+			},
+			nil,
+			nil,
+		}},
 		"ig": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Ụnyaahụ", 0: "Taa", 1: "Echi"}},
@@ -1079,6 +2020,22 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			{
 				"year": {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "Afọ {0} gara aga"}, auto: map[int]string{-1: "Afọ gara aga", 0: "Afọ a", 1: "afọ na-abịa"}},
 			},
+		}},
+		"ii": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-2: "ꎴꂿꋍꑍ", -1: "ꀋꅔꉇ", 0: "ꀃꑍ", 1: "ꃆꏂꑍ", 2: "ꌕꀿꑍ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "ꂴꁮꆪ", 0: "ꀋꃋꋋꁮꆪ", 1: "ꊁꁮꆪ"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "ꆏꊂꂴꂶꌠ", 0: "ꀋꃋꋋꆏꊂ", 1: "ꆏꊂꊁꂶꌠ"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "ꀋꉊꄹꈎ", 0: "ꀋꃋꎼꈎ", 1: "ꑎꉐꄻꈎ"}},
+			},
+			{
+				"year": {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "ꀋꉊꄹꈎ", 0: "ꎼꈎ", 1: "ꑎꉐꄻꈎ"}},
+			},
+			nil,
 		}},
 		"is": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -1150,6 +2107,34 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"year":    {future: map[string]string{"other": "{0}年後"}, past: map[string]string{"other": "{0}年前"}, auto: map[int]string{-1: "昨年", 0: "今年", 1: "来年"}},
 			},
 		}},
+		"jgo": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "Nǔu lɛ́Ꞌ {0}", "other": "Nǔu lɛ́Ꞌ {0}"}, past: map[string]string{"one": "Ɛ́ gɛ́ mɔ́ lɛ́Ꞌ {0}", "other": "Ɛ́ gɛ́ mɔ́ lɛ́Ꞌ {0}"}, auto: map[int]string{-1: "yesterday", 0: "lɔꞋɔ", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"one": "nǔu háwa {0}", "other": "nǔu háwa {0}"}, past: map[string]string{"one": "ɛ́ gɛ mɔ́ {0} háwa", "other": "ɛ́ gɛ mɔ́ {0} háwa"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "nǔu {0} minút", "other": "nǔu {0} minút"}, past: map[string]string{"one": "ɛ́ gɛ́ mɔ́ minút {0}", "other": "ɛ́ gɛ́ mɔ́ minút {0}"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "Nǔu {0} saŋ", "other": "Nǔu {0} saŋ"}, past: map[string]string{"one": "ɛ́ gɛ́ mɔ́ pɛsaŋ {0}", "other": "ɛ́ gɛ́ mɔ́ pɛsaŋ {0}"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"one": "Nǔu ŋgap-mbi {0}", "other": "Nǔu ŋgap-mbi {0}"}, past: map[string]string{"one": "Ɛ́ gɛ́ mɔ {0} ŋgap-mbi", "other": "Ɛ́ gɛ́ mɔ {0} ŋgap-mbi"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"one": "Nǔu ŋguꞋ {0}", "other": "Nǔu ŋguꞋ {0}"}, past: map[string]string{"one": "Ɛ́gɛ́ mɔ́ ŋguꞋ {0}", "other": "Ɛ́gɛ́ mɔ́ ŋguꞋ {0}"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"jmc": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Ukou", 0: "Inu", 1: "Ngama"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
 		"jv": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"other": "ing {0} dina"}, past: map[string]string{"other": "{0} dina kepungkur"}, auto: map[int]string{-1: "wingi", 0: "dino iki", 1: "sesuk"}},
@@ -1190,6 +2175,117 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			{
 				"week": {future: map[string]string{"one": "{0} კვირაში", "other": "{0} კვირაში"}, past: map[string]string{"one": "{0} კვირის წინ", "other": "{0} კვირის წინ"}, auto: map[int]string{-1: "გასულ კვირაში", 0: "ამ კვირაში", 1: "მომავალ კვირაში"}},
 			},
+		}},
+		"kab": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Iḍelli", 0: "Ass-a", 1: "Azekka"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"kam": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Ĩyoo", 0: "Ũmũnthĩ", 1: "Ũnĩ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"kde": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Lido", 0: "Nelo", 1: "Nundu"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"kea": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "di li {0} dia"}, past: map[string]string{"other": "a ten {0} dia"}, auto: map[int]string{-1: "onti", 0: "oji", 1: "manhan"}},
+				"hour":    {future: map[string]string{"other": "di li {0} ora"}, past: map[string]string{"other": "a ten {0} ora"}, auto: map[int]string{0: "es ora li"}},
+				"minute":  {future: map[string]string{"other": "di li {0} minutu"}, past: map[string]string{"other": "a ten {0} minutu"}, auto: map[int]string{0: "es minutu li"}},
+				"month":   {future: map[string]string{"other": "di li {0} mes"}, past: map[string]string{"other": "a ten {0} mes"}, auto: map[int]string{-1: "mes pasadu", 0: "es mes li", 1: "prósimu mes"}},
+				"quarter": {future: map[string]string{"other": "di li {0} trimestri"}, past: map[string]string{"other": "a ten {0} trimestri"}, auto: map[int]string{-1: "trimestri pasadu", 0: "es trimestri li", 1: "prósimu trimestri"}},
+				"second":  {future: map[string]string{"other": "di li {0} sigundu"}, past: map[string]string{"other": "a ten {0} sigundu"}, auto: map[int]string{0: "agora"}},
+				"week":    {future: map[string]string{"other": "di li {0} simana"}, past: map[string]string{"other": "a ten {0} simana"}, auto: map[int]string{-1: "simana pasadu", 0: "es simana li", 1: "prósimu simana"}},
+				"year":    {future: map[string]string{"other": "di li {0} anu"}, past: map[string]string{"other": "a ten {0} anu"}, auto: map[int]string{-1: "anu pasadu", 0: "es anu li", 1: "prósimu anu"}},
+			},
+			{
+				"minute":  {future: map[string]string{"other": "di li {0} min"}, past: map[string]string{"other": "a ten {0} min"}, auto: map[int]string{0: "es minutu li"}},
+				"quarter": {future: map[string]string{"other": "di li {0} trim."}, past: map[string]string{"other": "a ten {0} trim."}, auto: map[int]string{-1: "trimestri pasadu", 0: "es trimestri li", 1: "prósimu trimestri"}},
+				"second":  {future: map[string]string{"other": "di li {0} sig"}, past: map[string]string{"other": "a ten {0} sig"}, auto: map[int]string{0: "agora"}},
+				"week":    {future: map[string]string{"other": "di li {0} sim."}, past: map[string]string{"other": "a ten {0} sim."}, auto: map[int]string{-1: "simana pasadu", 0: "es simana li", 1: "prósimu simana"}},
+			},
+			{
+				"minute": {future: map[string]string{"other": "di li {0} m"}, past: map[string]string{"other": "a ten {0} m"}, auto: map[int]string{0: "es minutu li"}},
+				"second": {future: map[string]string{"other": "di li {0} s"}, past: map[string]string{"other": "a ten {0} s"}, auto: map[int]string{0: "agora"}},
+			},
+		}},
+		"kgp": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "kurã {0} kar kỹ"}, past: map[string]string{"other": "kurã {0} si ser"}, auto: map[int]string{-2: "rãké ũn tá", -1: "rãketá", 0: "uri", 1: "vajkỹ", 2: "vaj ũn ka"}},
+				"hour":    {future: map[string]string{"other": "óra {0} kar kỹ"}, past: map[string]string{"other": "óra {0} si ser"}, auto: map[int]string{0: "óra tag kã"}},
+				"minute":  {future: map[string]string{"other": "mĩnũtu {0} kar kỹ"}, past: map[string]string{"other": "mĩnũtu {0} si ser"}, auto: map[int]string{0: "mĩnũtu tag"}},
+				"month":   {future: map[string]string{"other": "kysã {0} kar kỹ"}, past: map[string]string{"other": "kysã {0} si ser"}, auto: map[int]string{-1: "kysã tĩ mũn kã", 0: "kysã tag kã", 1: "kysã ũn kã"}},
+				"quarter": {future: map[string]string{"other": "kysã-tẽgtũ {0} kar kỹ"}, past: map[string]string{"other": "kysã-tẽgtũ {0} si ser"}, auto: map[int]string{-1: "kysã tẽgtũ ẽg no", 0: "kysã tẽgtũ tag", 1: "kysã tẽgtũ ũn kã"}},
+				"second":  {future: map[string]string{"other": "segũno {0} kar kỹ"}, past: map[string]string{"other": "segũno {0} si ser"}, auto: map[int]string{0: "ha"}},
+				"week":    {future: map[string]string{"other": "simỹnỹ {0} kar kỹ"}, past: map[string]string{"other": "simỹnỹ {0} si ser"}, auto: map[int]string{-1: "simỹnỹ tĩ mũn kã", 0: "simỹnỹ tag kã", 1: "simỹnỹ ũn kã"}},
+				"year":    {future: map[string]string{"other": "prỹg {0} kar kỹ"}, past: map[string]string{"other": "prỹg {0} si ser"}, auto: map[int]string{-1: "prỹg tĩ mũnh kã", 0: "prỹg tag kã", 1: "prỹg ũ kã"}},
+			},
+			{
+				"hour":   {future: map[string]string{"one": "{0} h kar kỹ", "other": "{0} h kar kỹ"}, past: map[string]string{"one": "{0} h si ser", "other": "{0} h si ser"}, auto: map[int]string{0: "óra tag kã"}},
+				"minute": {future: map[string]string{"one": "mĩn. {0} kar kỹ", "other": "mĩn. {0} kar kỹ"}, past: map[string]string{"one": "mĩn. {0} si ser", "other": "mĩn. {0} si ser"}, auto: map[int]string{0: "mĩnũtu tag"}},
+				"second": {future: map[string]string{"one": "seg. {0} kar kỹ", "other": "seg. {0} kar kỹ"}, past: map[string]string{"one": "seg. {0} si ser", "other": "seg. {0} si ser"}, auto: map[int]string{0: "ha"}},
+				"week":   {future: map[string]string{"one": "sim. {0} kar kỹ", "other": "sim. {0} kar kỹ"}, past: map[string]string{"one": "sim. {0} si ser", "other": "sim. {0} si ser"}, auto: map[int]string{-1: "simỹnỹ tĩ mũn kã", 0: "simỹnỹ tag kã", 1: "simỹnỹ ũn kã"}},
+			},
+			nil,
+		}},
+		"khq": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Bi", 0: "Hõo", 1: "Suba"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"ki": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Ira", 0: "Ũmũthĩ", 1: "Rũciũ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
 		}},
 		"kk": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -1247,6 +2343,48 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"week":    {future: map[string]string{"one": "{0} ап. кейін", "other": "{0} ап. кейін"}, past: map[string]string{"one": "{0} ап. бұрын", "other": "{0} ап. бұрын"}, auto: map[int]string{-1: "өткен апта", 0: "осы апта", 1: "келесі апта"}},
 				"year":    {future: map[string]string{"one": "{0} ж. кейін", "other": "{0} ж. кейін"}, past: map[string]string{"one": "{0} ж. бұрын", "other": "{0} ж. бұрын"}, auto: map[int]string{-1: "былтырғы жыл", 0: "биылғы жыл", 1: "келесі жыл"}},
 			},
+			nil,
+		}},
+		"kkj": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "kwey", 0: "muka", 1: "nɛmɛnɔ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"kl": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "om {0} ulloq unnuarlu", "other": "om {0} ulloq unnuarlu"}, past: map[string]string{"one": "for {0} ulloq unnuarlu siden", "other": "for {0} ulloq unnuarlu siden"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"one": "om {0} nalunaaquttap-akunnera", "other": "om {0} nalunaaquttap-akunnera"}, past: map[string]string{"one": "for {0} nalunaaquttap-akunnera siden", "other": "for {0} nalunaaquttap-akunnera siden"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "om {0} minutsi", "other": "om {0} minutsi"}, past: map[string]string{"one": "for {0} minutsi siden", "other": "for {0} minutsi siden"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "om {0} qaammat", "other": "om {0} qaammat"}, past: map[string]string{"one": "for {0} qaammat siden", "other": "for {0} qaammat siden"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"one": "om {0} sekundi", "other": "om {0} sekundi"}, past: map[string]string{"one": "for {0} sekundi siden", "other": "for {0} sekundi siden"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"one": "om {0} sapaatip-akunnera", "other": "om {0} sapaatip-akunnera"}, past: map[string]string{"one": "for {0} sapaatip-akunnera siden", "other": "for {0} sapaatip-akunnera siden"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"one": "om {0} ukioq", "other": "om {0} ukioq"}, past: map[string]string{"one": "for {0} ukioq siden", "other": "for {0} ukioq siden"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"kln": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Amut", 0: "Raini", 1: "Mutai"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
 			nil,
 		}},
 		"km": {styles: [3]map[string]*rtfCLDRUnit{
@@ -1358,6 +2496,240 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"year":    {future: map[string]string{"one": "{0}वर्सान", "other": "{0}वर्सांनीं"}, past: map[string]string{"one": "{0}वर्स आदीं", "other": "{0}वर्सां आदीं"}, auto: map[int]string{-1: "पोरूं", 0: "हें वर्स", 1: "फुडलें वर्स"}},
 			},
 		}},
+		"kok-Latn": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "{0} disan", "other": "{0} disanim"}, past: map[string]string{"one": "{0} dis adim", "other": "{0} dis adim"}, auto: map[int]string{-1: "kal", 0: "aiz", 1: "faleam"}},
+				"hour":    {future: map[string]string{"one": "{0} voran", "other": "{0} voranim"}, past: map[string]string{"one": "{0} vor adim", "other": "{0} voram adim"}, auto: map[int]string{0: "hem vor"}},
+				"minute":  {future: map[string]string{"one": "{0} mintan", "other": "{0} mintanim"}, past: map[string]string{"one": "{0} minut adim", "other": "{0} mintam adim"}, auto: map[int]string{0: "ho minut"}},
+				"month":   {future: map[string]string{"one": "{0} mhoinean", "other": "{0} mhoineanim"}, past: map[string]string{"one": "{0} mhoino adim", "other": "{0} mhoine adim"}, auto: map[int]string{-1: "fattlo mhoino", 0: "ho mhoino", 1: "fuddlo mhoino"}},
+				"quarter": {future: map[string]string{"one": "{0} timhoinallean", "other": "{0} timhoinalleanim"}, past: map[string]string{"one": "{0} timhoinallem adim", "other": "{0} timhoinalle adim"}, auto: map[int]string{-1: "fattlem timhoinallem", 0: "hem timhoinallem", 1: "fuddlem timhoinallem"}},
+				"second":  {future: map[string]string{"one": "{0} sekondan", "other": "{0} sekondanim"}, past: map[string]string{"one": "{0} sekond adim", "other": "{0} sekond adim"}, auto: map[int]string{0: "atam"}},
+				"week":    {future: map[string]string{"one": "{0} sumanan", "other": "{0} sumananim"}, past: map[string]string{"one": "{0} suman adim", "other": "{0} suman adim"}, auto: map[int]string{-1: "fattlo suman", 0: "ho suman", 1: "fuddlo suman"}},
+				"year":    {future: map[string]string{"one": "{0} vorsan", "other": "{0} vorsanim"}, past: map[string]string{"one": "{0} voros adim", "other": "{0} vorsam adim"}, auto: map[int]string{-1: "porum", 0: "ondum", 1: "fuddlem voros"}},
+			},
+			{
+				"minute":  {future: map[string]string{"one": "{0} mintan", "other": "{0} min."}, past: map[string]string{"one": "{0} min. adim", "other": "{0} min. adim"}, auto: map[int]string{0: "ho min."}},
+				"month":   {future: map[string]string{"one": "{0} mhoinean", "other": "{0} mhoineanim"}, past: map[string]string{"one": "{0} mho. adim", "other": "{0} mho. adim"}, auto: map[int]string{-1: "fattlo mho.", 0: "ho mho.", 1: "fuddlo mho."}},
+				"quarter": {future: map[string]string{"one": "{0} timhoinallean", "other": "{0} timhoinalleanim"}, past: map[string]string{"one": "{0} timho. adim", "other": "{0} timho. adim"}, auto: map[int]string{-1: "fattlem timho.", 0: "hem timho.", 1: "fuddlem timho."}},
+				"second":  {future: map[string]string{"one": "{0} sekondan", "other": "{0} sekondanim"}, past: map[string]string{"one": "{0} sek. adim", "other": "{0} sek. adim"}, auto: map[int]string{0: "atam"}},
+			},
+			{
+				"day":     {future: map[string]string{"one": "{0}disan", "other": "{0}disanim"}, past: map[string]string{"one": "{0}d adim", "other": "{0}d adim"}, auto: map[int]string{-1: "kal", 0: "aiz", 1: "fal"}},
+				"hour":    {future: map[string]string{"one": "{0}voran", "other": "{0}voranim"}, past: map[string]string{"one": "{0}vor adim", "other": "{0}voram adim"}, auto: map[int]string{0: "hem vor"}},
+				"minute":  {future: map[string]string{"one": "{0}mintan", "other": "{0}min"}, past: map[string]string{"one": "{0}min adim", "other": "{0}min adim"}, auto: map[int]string{0: "ho min"}},
+				"month":   {future: map[string]string{"one": "{0}mhoinean", "other": "{0}mhoineanim"}, past: map[string]string{"one": "{0}mh adim", "other": "{0}mh adim"}, auto: map[int]string{-1: "fattlo mh", 0: "ho mh", 1: "fuddlo mh"}},
+				"quarter": {future: map[string]string{"one": "{0}timhoinallean", "other": "{0}timhoinalleanim"}, past: map[string]string{"one": "{0}timh adim", "other": "{0}timh adim"}, auto: map[int]string{-1: "fattlem timh", 0: "hem timh", 1: "fuddlem timh"}},
+				"second":  {future: map[string]string{"one": "{0}sekondan", "other": "{0}sekondanim"}, past: map[string]string{"one": "{0}sek adim", "other": "{0}sek adim"}, auto: map[int]string{0: "atam"}},
+				"week":    {future: map[string]string{"one": "{0}sumanan", "other": "{0}sumananim"}, past: map[string]string{"one": "{0}sum adim", "other": "{0}sum adim"}, auto: map[int]string{-1: "fattlo sum", 0: "ho sum", 1: "fuddlo sum"}},
+				"year":    {future: map[string]string{"one": "{0}vorsan", "other": "{0}vorsanim"}, past: map[string]string{"one": "{0}voros adim", "other": "{0}vorsam adim"}, auto: map[int]string{-1: "porum", 0: "ondum", 1: "fuddlem voros"}},
+			},
+		}},
+		"ks": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "راتھ", 0: "اَز", 1: "پگاہ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "پٔتِم ریتھؠ", 0: "یٕہ ریتھؠ", 1: "نو ریتھؠ"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "پٔتِم ہفتہ", 0: "یٕہ ہفتہ", 1: "نو ہفتہ"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "پٔتِم ؤری", 0: "یٕہ ؤری", 1: "نو ؤری"}},
+			},
+			nil,
+			nil,
+		}},
+		"ks-Arab": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "راتھ", 0: "اَز", 1: "پگاہ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "پٔتِم ریتھؠ", 0: "یٕہ ریتھؠ", 1: "نو ریتھؠ"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "پٔتِم ہفتہ", 0: "یٕہ ہفتہ", 1: "نو ہفتہ"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "پٔتِم ؤری", 0: "یٕہ ؤری", 1: "نو ؤری"}},
+			},
+			nil,
+			nil,
+		}},
+		"ks-Deva": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "राथ", 0: "अज़", 1: "पगाह"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"ksb": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Ghuo", 0: "Evi eo", 1: "Keloi"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"ksf": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Rinkɔɔ́", 0: "Gɛ́ɛnǝ", 1: "Ridúrǝ́"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"ksh": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-2: "vörjestere", -1: "jestere", 0: "hück", 1: "morje", 2: "övvermorje"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "lätzde Mohnd", 0: "diese Mohnd", 1: "nächste Mohnd"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "läz Woch", 0: "di Woch", 1: "nächste Woche"}},
+				"year":    {future: map[string]string{"one": "en {0} Johr", "other": "en {0} Johre", "zero": "en keinem Johr"}, past: map[string]string{"one": "vör {0} Johr", "other": "vör {0} Johre", "zero": "vör keijnem Johr"}, auto: map[int]string{-1: "läz Johr", 0: "diß Johr", 1: "näx Johr"}},
+			},
+			nil,
+			nil,
+		}},
+		"ku": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "piştî {0} rojê", "other": "piştî {0} rojan"}, past: map[string]string{"one": "berî {0} rojê", "other": "berî {0} rojan"}, auto: map[int]string{-1: "duh", 0: "îro", 1: "sibê"}},
+				"hour":    {future: map[string]string{"one": "piştî {0} saetê", "other": "piştî {0} saetan"}, past: map[string]string{"one": "berî {0} saetê", "other": "berî {0} saetan"}, auto: map[int]string{0: "ev saet"}},
+				"minute":  {future: map[string]string{"one": "piştî {0} deqîqeyê", "other": "piştî {0} deqîqeyan"}, past: map[string]string{"one": "berî {0} deqîqeyê", "other": "berî {0} deqîqeyan"}, auto: map[int]string{0: "ev deqîqe"}},
+				"month":   {future: map[string]string{"one": "piştî {0} mehê", "other": "piştî {0} mehan"}, past: map[string]string{"one": "berî {0} mehê", "other": "berî {0} mehan"}, auto: map[int]string{-1: "meha borî", 0: "ev meh", 1: "meha were"}},
+				"quarter": {future: map[string]string{"one": "piştî {0} çaryekê", "other": "piştî {0} çaryekan"}, past: map[string]string{"one": "berî {0} çaryekê", "other": "berî {0} çaryekan"}, auto: map[int]string{-1: "çaryeka dawî", 0: "ev çaryek", 1: "çaryeka were"}},
+				"second":  {future: map[string]string{"one": "piştî {0} saniyeyê", "other": "piştî {0} saniyeyan"}, past: map[string]string{"one": "berî {0} saniyeyê", "other": "berî {0} saniyeyan"}, auto: map[int]string{0: "niha"}},
+				"week":    {future: map[string]string{"one": "piştî {0} hefteyê", "other": "piştî {0} hefteyan"}, past: map[string]string{"one": "berî {0} hefteyê", "other": "berî {0} hefteyan"}, auto: map[int]string{-1: "hefteya borî", 0: "ev hefte", 1: "hefteya were"}},
+				"year":    {future: map[string]string{"one": "di {0} salê de", "other": "di {0} salan de"}, past: map[string]string{"one": "berî {0} salê", "other": "berî {0} salan"}, auto: map[int]string{-1: "sala borî", 0: "îsal", 1: "sala were"}},
+			},
+			{
+				"minute": {future: map[string]string{"one": "piştî {0} dq.", "other": "piştî {0} dq."}, past: map[string]string{"one": "berî {0} dq.", "other": "berî {0} dq."}, auto: map[int]string{0: "ev deqîqe"}},
+				"second": {future: map[string]string{"one": "piştî {0} sn.", "other": "piştî {0} sn."}, past: map[string]string{"one": "berî {0} sn.", "other": "berî {0} sn."}, auto: map[int]string{0: "niha"}},
+				"week":   {future: map[string]string{"one": "piştî {0} hefteyê", "other": "piştî {0} hefteyan"}, past: map[string]string{"one": "berî {0} hefteyê", "other": "berî {0} hefteyan"}, auto: map[int]string{-1: "hft. borî", 0: "ev hft.", 1: "hft. were"}},
+				"year":   {future: map[string]string{"one": "piştî {0} salê", "other": "piştî {0} salan"}, past: map[string]string{"one": "berî {0} salê", "other": "berî {0} salan"}, auto: map[int]string{-1: "sala borî", 0: "îsal", 1: "sala were"}},
+			},
+			nil,
+		}},
+		"ku-Latn": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "piştî {0} rojê", "other": "piştî {0} rojan"}, past: map[string]string{"one": "berî {0} rojê", "other": "berî {0} rojan"}, auto: map[int]string{-1: "duh", 0: "îro", 1: "sibê"}},
+				"hour":    {future: map[string]string{"one": "piştî {0} saetê", "other": "piştî {0} saetan"}, past: map[string]string{"one": "berî {0} saetê", "other": "berî {0} saetan"}, auto: map[int]string{0: "ev saet"}},
+				"minute":  {future: map[string]string{"one": "piştî {0} deqîqeyê", "other": "piştî {0} deqîqeyan"}, past: map[string]string{"one": "berî {0} deqîqeyê", "other": "berî {0} deqîqeyan"}, auto: map[int]string{0: "ev deqîqe"}},
+				"month":   {future: map[string]string{"one": "piştî {0} mehê", "other": "piştî {0} mehan"}, past: map[string]string{"one": "berî {0} mehê", "other": "berî {0} mehan"}, auto: map[int]string{-1: "meha borî", 0: "ev meh", 1: "meha were"}},
+				"quarter": {future: map[string]string{"one": "piştî {0} çaryekê", "other": "piştî {0} çaryekan"}, past: map[string]string{"one": "berî {0} çaryekê", "other": "berî {0} çaryekan"}, auto: map[int]string{-1: "çaryeka dawî", 0: "ev çaryek", 1: "çaryeka were"}},
+				"second":  {future: map[string]string{"one": "piştî {0} saniyeyê", "other": "piştî {0} saniyeyan"}, past: map[string]string{"one": "berî {0} saniyeyê", "other": "berî {0} saniyeyan"}, auto: map[int]string{0: "niha"}},
+				"week":    {future: map[string]string{"one": "piştî {0} hefteyê", "other": "piştî {0} hefteyan"}, past: map[string]string{"one": "berî {0} hefteyê", "other": "berî {0} hefteyan"}, auto: map[int]string{-1: "hefteya borî", 0: "ev hefte", 1: "hefteya were"}},
+				"year":    {future: map[string]string{"one": "di {0} salê de", "other": "di {0} salan de"}, past: map[string]string{"one": "berî {0} salê", "other": "berî {0} salan"}, auto: map[int]string{-1: "sala borî", 0: "îsal", 1: "sala were"}},
+			},
+			{
+				"minute": {future: map[string]string{"one": "piştî {0} dq.", "other": "piştî {0} dq."}, past: map[string]string{"one": "berî {0} dq.", "other": "berî {0} dq."}, auto: map[int]string{0: "ev deqîqe"}},
+				"second": {future: map[string]string{"one": "piştî {0} sn.", "other": "piştî {0} sn."}, past: map[string]string{"one": "berî {0} sn.", "other": "berî {0} sn."}, auto: map[int]string{0: "niha"}},
+				"week":   {future: map[string]string{"one": "piştî {0} hefteyê", "other": "piştî {0} hefteyan"}, past: map[string]string{"one": "berî {0} hefteyê", "other": "berî {0} hefteyan"}, auto: map[int]string{-1: "hft. borî", 0: "ev hft.", 1: "hft. were"}},
+				"year":   {future: map[string]string{"one": "piştî {0} salê", "other": "piştî {0} salan"}, past: map[string]string{"one": "berî {0} salê", "other": "berî {0} salan"}, auto: map[int]string{-1: "sala borî", 0: "îsal", 1: "sala were"}},
+			},
+			nil,
+		}},
+		"kw": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"kxv": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "raaala", 0: "inju", 1: "vie"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"kxv-Deva": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "रा-आला", 0: "इञ्जु", 1: "वि-ए"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"kxv-Latn": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "raaala", 0: "inju", 1: "vie"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"kxv-Orya": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "ରାଆଲା", 0: "ଇଞ୍ଜୁ", 1: "ୱି ଏ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"kxv-Telu": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "నిన్న", 0: "ఈ రోజు", 1: "రేపు"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
 		"ky": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "{0} күндөн кийин", "other": "{0} күндөн кийин"}, past: map[string]string{"one": "{0} күн мурун", "other": "{0} күн мурун"}, auto: map[int]string{-2: "мурдагы күнү", -1: "кечээ", 0: "бүгүн", 1: "эртең", 2: "бүрсүгүнү"}},
@@ -1387,6 +2759,122 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"second":  {future: map[string]string{"one": "{0} сек. кийн", "other": "{0} сек. кийн"}, past: map[string]string{"one": "{0} сек. мурн", "other": "{0} сек. мурн"}, auto: map[int]string{0: "азыр"}},
 			},
 		}},
+		"lag": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Niijo", 0: "Isikʉ", 1: "Lamʉtoondo"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"lb": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "an {0} Dag", "other": "a(n) {0} Deeg"}, past: map[string]string{"one": "virun {0} Dag", "other": "viru(n) {0} Deeg"}, auto: map[int]string{-1: "gëschter", 0: "haut", 1: "muer"}},
+				"hour":    {future: map[string]string{"one": "an {0} Stonn", "other": "a(n) {0} Stonnen"}, past: map[string]string{"one": "virun {0} Stonn", "other": "viru(n) {0} Stonnen"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "an {0} Minutt", "other": "a(n) {0} Minutten"}, past: map[string]string{"one": "virun {0} Minutt", "other": "viru(n) {0} Minutten"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "an {0} Mount", "other": "a(n) {0} Méint"}, past: map[string]string{"one": "virun {0} Mount", "other": "viru(n) {0} Méint"}, auto: map[int]string{-1: "leschte Mount", 0: "dëse Mount", 1: "nächste Mount"}},
+				"quarter": {future: map[string]string{"one": "an {0} Quartal", "other": "a(n) {0} Quartaler"}, past: map[string]string{"one": "virun {0} Quartal", "other": "viru(n) {0} Quartaler"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"one": "an {0} Sekonn", "other": "a(n) {0} Sekonnen"}, past: map[string]string{"one": "virun {0} Sekonn", "other": "viru(n) {0} Sekonnen"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"one": "an {0} Woch", "other": "a(n) {0} Wochen"}, past: map[string]string{"one": "virun {0} Woch", "other": "viru(n) {0} Wochen"}, auto: map[int]string{-1: "lescht Woch", 0: "dës Woch", 1: "nächst Woch"}},
+				"year":    {future: map[string]string{"one": "an {0} Joer", "other": "a(n) {0} Joer"}, past: map[string]string{"one": "virun {0} Joer", "other": "viru(n) {0} Joer"}, auto: map[int]string{-1: "lescht Joer", 0: "dëst Joer", 1: "nächst Joer"}},
+			},
+			{
+				"day":     {future: map[string]string{"one": "an {0} D.", "other": "a(n) {0} D."}, past: map[string]string{"one": "virun {0} D.", "other": "viru(n) {0} D."}, auto: map[int]string{-1: "gëschter", 0: "haut", 1: "muer"}},
+				"hour":    {future: map[string]string{"one": "an {0} St.", "other": "a(n) {0} St."}, past: map[string]string{"one": "virun {0} St.", "other": "viru(n) {0} St."}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "an {0} Min.", "other": "a(n) {0} Min."}, past: map[string]string{"one": "virun {0} Min.", "other": "viru(n) {0} Min."}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "an {0} M.", "other": "a(n) {0} M."}, past: map[string]string{"one": "virun {0} M.", "other": "viru(n) {0} M."}, auto: map[int]string{-1: "leschte Mount", 0: "dëse Mount", 1: "nächste Mount"}},
+				"quarter": {future: map[string]string{"one": "an {0} Q.", "other": "a(n) {0} Q."}, past: map[string]string{"one": "virun {0} Q.", "other": "viru(n) {0} Q."}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"one": "an {0} Sek.", "other": "a(n) {0} Sek."}, past: map[string]string{"one": "virun {0} Sek.", "other": "viru(n) {0} Sek."}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"one": "an {0} W.", "other": "a(n) {0} W."}, past: map[string]string{"one": "virun {0} W.", "other": "viru(n) {0} W."}, auto: map[int]string{-1: "lescht Woch", 0: "dës Woch", 1: "nächst Woch"}},
+				"year":    {future: map[string]string{"one": "an {0} J.", "other": "a(n) {0} J."}, past: map[string]string{"one": "virun {0} J.", "other": "viru(n) {0} J."}, auto: map[int]string{-1: "lescht Joer", 0: "dëst Joer", 1: "nächst Joer"}},
+			},
+			{
+				"day":     {future: map[string]string{"one": "+{0} D.", "other": "+{0} D."}, past: map[string]string{"one": "-{0} D.", "other": "-{0} D."}, auto: map[int]string{-1: "gëschter", 0: "haut", 1: "muer"}},
+				"hour":    {future: map[string]string{"one": "+{0} St.", "other": "+{0} St."}, past: map[string]string{"one": "-{0} St.", "other": "-{0} St."}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "+{0} Min.", "other": "+{0} Min."}, past: map[string]string{"one": "-{0} Min.", "other": "-{0} Min."}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "+{0} M.", "other": "+{0} M."}, past: map[string]string{"one": "-{0} M.", "other": "-{0} M."}, auto: map[int]string{-1: "leschte Mount", 0: "dëse Mount", 1: "nächste Mount"}},
+				"quarter": {future: map[string]string{"one": "+{0} Q.", "other": "+{0} Q."}, past: map[string]string{"one": "-{0} Q.", "other": "-{0} Q."}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"one": "+{0} Sek.", "other": "+{0} Sek."}, past: map[string]string{"one": "-{0} Sek.", "other": "-{0} Sek."}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"one": "+{0} W.", "other": "+{0} W."}, past: map[string]string{"one": "-{0} W.", "other": "-{0} W."}, auto: map[int]string{-1: "lescht Woch", 0: "dës Woch", 1: "nächst Woch"}},
+				"year":    {future: map[string]string{"one": "+{0} J.", "other": "+{0} J."}, past: map[string]string{"one": "-{0} J.", "other": "-{0} J."}, auto: map[int]string{-1: "lescht Joer", 0: "dëst Joer", 1: "nächst Joer"}},
+			},
+		}},
+		"lg": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Ggulo", 0: "Lwaleero", 1: "Nkya"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"lij": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"lkt": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "Letáŋhaŋ {0}-čháŋ kiŋháŋ"}, past: map[string]string{"other": "Hékta {0}-čháŋ k’uŋ héhaŋ"}, auto: map[int]string{-1: "Ȟtálehaŋ", 0: "Lé aŋpétu kiŋ", 1: "Híŋhaŋni kiŋháŋ"}},
+				"hour":    {future: map[string]string{"other": "Letáŋhaŋ owápȟe {0} kiŋháŋ"}, past: map[string]string{"other": "Hékta owápȟe {0} kʼuŋ héhaŋ"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "Letáŋhaŋ oȟ’áŋkȟo {0} kiŋháŋ"}, past: map[string]string{"other": "Hékta oȟ’áŋkȟo {0} k’uŋ héhaŋ"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "Letáŋhaŋ wíyawapi {0} kiŋháŋ"}, past: map[string]string{"other": "Hékta wíyawapi {0} kʼuŋ héhaŋ"}, auto: map[int]string{-1: "Wí kʼuŋ héhaŋ", 0: "Lé wí kiŋ", 1: "Tȟokáta wí kiŋháŋ"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "Letáŋhaŋ okpí {0} kiŋháŋ"}, past: map[string]string{"other": "Hékta okpí {0} k’uŋ héhaŋ"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "Letáŋhaŋ okó {0} kiŋháŋ"}, past: map[string]string{"other": "Hékta okó {0} kʼuŋ héhaŋ"}, auto: map[int]string{-1: "Okó kʼuŋ héhaŋ", 0: "Lé okó kiŋ", 1: "Tȟokáta okó kiŋháŋ"}},
+				"year":    {future: map[string]string{"other": "Letáŋhaŋ ómakȟa {0} kiŋháŋ"}, past: map[string]string{"other": "Hékta ómakȟa {0} kʼuŋ héhaŋ"}, auto: map[int]string{-1: "Ómakȟa kʼuŋ héhaŋ", 0: "Lé ómakȟa kiŋ", 1: "Tȟokáta ómakȟa kiŋháŋ"}},
+			},
+			nil,
+			nil,
+		}},
+		"lmo": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"ln": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Lóbi elékí", 0: "Lɛlɔ́", 1: "Lóbi ekoyâ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
 		"lo": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"other": "ໃນອີກ {0} ມື້"}, past: map[string]string{"other": "{0} ມື້ກ່ອນ"}, auto: map[int]string{-2: "ມື້ກ່ອນ", -1: "ມື້ວານ", 0: "ມື້ນີ້", 1: "ມື້ອື່ນ", 2: "ມື້ຮື"}},
@@ -1406,6 +2894,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"second":  {future: map[string]string{"other": "ໃນ {0} ວິ."}, past: map[string]string{"other": "{0} ວິ. ກ່ອນ"}, auto: map[int]string{0: "ຕອນນີ້"}},
 				"week":    {future: map[string]string{"other": "ໃນອີກ {0} ອທ."}, past: map[string]string{"other": "{0} ອທ. ກ່ອນ"}, auto: map[int]string{-1: "ອາທິດແລ້ວ", 0: "ອາທິດນີ້", 1: "ອາທິດໜ້າ"}},
 			},
+			nil,
+		}},
+		"lrc": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "دیروٙز", 0: "أمروٙ", 1: "شوٙصوٙ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
 			nil,
 		}},
 		"lt": {styles: [3]map[string]*rtfCLDRUnit{
@@ -1433,6 +2935,48 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"second": {future: map[string]string{"few": "po {0} s", "many": "po {0} s", "one": "po {0} s", "other": "po {0} s"}, past: map[string]string{"few": "prieš {0} s", "many": "prieš {0} s", "one": "prieš {0} s", "other": "prieš {0} s"}, auto: map[int]string{0: "dabar"}},
 			},
 		}},
+		"lu": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Makelela", 0: "Lelu", 1: "Malaba"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"luo": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "nyoro", 0: "kawuono", 1: "kiny"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"luy": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Mgorova", 0: "Lero", 1: "Mgamba"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
 		"lv": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "pēc {0} dienas", "other": "pēc {0} dienām", "zero": "pēc {0} dienām"}, past: map[string]string{"one": "pirms {0} dienas", "other": "pirms {0} dienām", "zero": "pirms {0} dienām"}, auto: map[int]string{-2: "aizvakar", -1: "vakar", 0: "šodien", 1: "rīt", 2: "parīt"}},
@@ -1458,6 +3002,138 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"hour":   {future: map[string]string{"one": "pēc {0} h", "other": "pēc {0} h", "zero": "pēc {0} h"}, past: map[string]string{"one": "pirms {0} h", "other": "pirms {0} h", "zero": "pirms {0} h"}, auto: map[int]string{0: "šajā stundā"}},
 				"minute": {future: map[string]string{"one": "pēc {0}\u00a0min", "other": "pēc {0} min", "zero": "pēc {0} min"}, past: map[string]string{"one": "pirms {0}\u00a0min", "other": "pirms {0}\u00a0min", "zero": "pirms {0}\u00a0min"}, auto: map[int]string{0: "šajā minūtē"}},
 				"second": {future: map[string]string{"one": "pēc {0}\u00a0s", "other": "pēc {0}\u00a0s", "zero": "pēc {0}\u00a0s"}, past: map[string]string{"one": "pirms {0} s", "other": "pirms {0}\u00a0s", "zero": "pirms {0}\u00a0s"}, auto: map[int]string{0: "tagad"}},
+			},
+		}},
+		"mai": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "{0} दिन मे"}, past: map[string]string{"other": "{0} दिन मे"}, auto: map[int]string{-1: "काल्हिक दिन", 0: "आजुक दिन", 1: "काल्हिक दिन"}},
+				"hour":    {future: map[string]string{"other": "{0} घंटा मे"}, past: map[string]string{"other": "{0} घंटा पहिले"}, auto: map[int]string{0: "एहि घंटा"}},
+				"minute":  {future: map[string]string{"other": "{0} मिनट मे"}, past: map[string]string{"other": "{0} मिनट पहिले"}, auto: map[int]string{0: "एहि मिनट"}},
+				"month":   {future: map[string]string{"other": "{0} माह मे"}, past: map[string]string{"other": "{0} माह पहिले"}, auto: map[int]string{-1: "बीतल माह", 0: "एहि माह", 1: "अगिला माह"}},
+				"quarter": {future: map[string]string{"other": "{0} तिमाही मे"}, past: map[string]string{"other": "{0} तिमाही पहिले"}, auto: map[int]string{-1: "बीतल तिमाही", 0: "एहि तिमाही", 1: "अगिला तिमाही"}},
+				"second":  {future: map[string]string{"other": "{0} सेकेंड मे"}, past: map[string]string{"other": "{0} सेकेंड पहिले"}, auto: map[int]string{0: "एहि समय"}},
+				"week":    {future: map[string]string{"other": "{0} सप्ताह मे"}, past: map[string]string{"other": "{0} सप्ताह पहिले"}, auto: map[int]string{-1: "बीतल सप्ताह", 0: "एहि सप्ताह", 1: "अगिला सप्ताह"}},
+				"year":    {future: map[string]string{"other": "{0} बरख मे"}, past: map[string]string{"other": "{0} बरख पहिले"}, auto: map[int]string{-1: "बीतल बरख", 0: "एहि बरख", 1: "अगिला बरख"}},
+			},
+			{
+				"day": {future: map[string]string{"other": "{0} दिन मे"}, past: map[string]string{"other": "{0}दिन पहिले"}, auto: map[int]string{-1: "बीतल काल्हि", 0: "आजुक दिन", 1: "आबय वला काल्हि"}},
+			},
+			{
+				"month": {future: map[string]string{"other": "{0}माह मे"}, past: map[string]string{"other": "{0}माह पहिले"}, auto: map[int]string{-1: "बीतल माह", 0: "एहि माह", 1: "अगिला माह"}},
+				"year":  {future: map[string]string{"other": "{0}बरख मे"}, past: map[string]string{"other": "{0}बरख पहिले"}, auto: map[int]string{-1: "बीतल बरख", 0: "एहि बरख", 1: "अगिला बरख"}},
+			},
+		}},
+		"mas": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Ŋolé", 0: "Táatá", 1: "Tááisérè"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"mer": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Ĩgoro", 0: "Narua", 1: "Rũjũ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"mfe": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Yer", 0: "Zordi", 1: "Demin"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"mg": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Omaly", 0: "Anio", 1: "Rahampitso"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"mgh": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "n’chana", 0: "lel’lo", 1: "me’llo"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"mgo": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "ikwiri", 0: "tèchɔ̀ŋ", 1: "isu", 2: "isu ywi"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"mi": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} rā"}, past: map[string]string{"other": "-{0} rā i mua"}, auto: map[int]string{-1: "inanahi", 0: "i tēnei rā", 1: "āpōpō"}},
+				"hour":    {future: map[string]string{"other": "+{0} haora"}, past: map[string]string{"other": "-{0} haora i mua"}, auto: map[int]string{0: "i tēnei haora"}},
+				"minute":  {future: map[string]string{"other": "+{0} meneti"}, past: map[string]string{"other": "-{0} meneti i mua"}, auto: map[int]string{0: "i tēnei meneti"}},
+				"month":   {future: map[string]string{"other": "+{0} marama"}, past: map[string]string{"other": "-{0} marama i mua"}, auto: map[int]string{-1: "i tērā marama", 0: "i tēnei marama", 1: "ā tērā marama"}},
+				"quarter": {future: map[string]string{"other": "+{0} hauwhā"}, past: map[string]string{"other": "-{0} hauwhā i mua"}, auto: map[int]string{-1: "hauwhā whakamutunga", 0: "tēnei hauwhā", 1: "tērā hauwhā"}},
+				"second":  {future: map[string]string{"other": "+{0} hēkona"}, past: map[string]string{"other": "-{0} hēkona i mua"}, auto: map[int]string{0: "ināianei"}},
+				"week":    {future: map[string]string{"other": "+{0} wiki"}, past: map[string]string{"other": "-{0} wiki i mua"}, auto: map[int]string{-1: "i tērā wiki", 0: "i tēnei wiki", 1: "ā tērā wiki"}},
+				"year":    {future: map[string]string{"other": "ā te {0} tau"}, past: map[string]string{"other": "i te {0} tau i mua"}, auto: map[int]string{-1: "i tērā tau", 0: "i tēnei tau", 1: "ā tērā tau"}},
+			},
+			{
+				"day":     {future: map[string]string{"other": "+{0} rā"}, past: map[string]string{"other": "-{0} rā"}, auto: map[int]string{-1: "inanahi", 0: "i tēnei rā", 1: "āpōpō"}},
+				"hour":    {future: map[string]string{"other": "+{0} h."}, past: map[string]string{"other": "-{0} h."}, auto: map[int]string{0: "i tēnei haora"}},
+				"minute":  {future: map[string]string{"other": "+{0} men."}, past: map[string]string{"other": "-{0} men."}, auto: map[int]string{0: "i tēnei meneti"}},
+				"month":   {future: map[string]string{"other": "+{0} m."}, past: map[string]string{"other": "-{0} m."}, auto: map[int]string{-1: "i tērā m.", 0: "i tēnei m.", 1: "ā tērā m."}},
+				"quarter": {future: map[string]string{"other": "+{0} hwh"}, past: map[string]string{"other": "-{0} hwh"}, auto: map[int]string{-1: "hauwhā whakamutunga", 0: "tēnei hauwhā", 1: "tērā hauwhā"}},
+				"second":  {future: map[string]string{"other": "+{0} h."}, past: map[string]string{"other": "-{0} h."}, auto: map[int]string{0: "ināianei"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "i tērā w.", 0: "i tēnei w.", 1: "ā tērā w."}},
+				"year":    {future: map[string]string{"other": "ā te {0} tau"}, past: map[string]string{"other": "i te {0} tau"}, auto: map[int]string{-1: "i tērā tau", 0: "i tēnei tau", 1: "ā tērā tau"}},
+			},
+			{
+				"day":     {future: map[string]string{"other": "+{0} r"}, past: map[string]string{"other": "-{0} r"}, auto: map[int]string{-1: "inanahi", 0: "i tēnei rā", 1: "āpōpō"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "i tēnei haora"}},
+				"minute":  {future: map[string]string{"other": "+{0} men"}, past: map[string]string{"other": "-{0} men"}, auto: map[int]string{0: "i tēnei meneti"}},
+				"quarter": {future: map[string]string{"other": "+{0} Hwh"}, past: map[string]string{"other": "-{0} hwh"}, auto: map[int]string{-1: "hauwhā whakamutunga", 0: "tēnei hauwhā", 1: "tērā hauwhā"}},
+				"second":  {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "ināianei"}},
 			},
 		}},
 		"mk": {styles: [3]map[string]*rtfCLDRUnit{
@@ -1510,6 +3186,34 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"second": {future: map[string]string{"one": "{0} сек дараа", "other": "{0} сек дараа"}, past: map[string]string{"one": "{0} сек өмнө", "other": "{0} сек өмнө"}, auto: map[int]string{0: "одоо"}},
 				"week":   {future: map[string]string{"one": "{0} 7 хоногийн дараа", "other": "{0} 7 хоногийн дараа"}, past: map[string]string{"one": "{0} 7 хоногийн өмнө", "other": "{0} 7 хоногийн өмнө"}, auto: map[int]string{-1: "өнгөрсөн 7 хоног", 0: "энэ 7 хоног", 1: "ирэх 7 хоног"}},
 			},
+			nil,
+		}},
+		"mni": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "ঙরাং", 0: "ঙসি", 1: "হয়েং"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "হাকুম/ মমাংগী চহি", 0: "কুমশি", 1: "মথং চহি"}},
+			},
+			nil,
+			nil,
+		}},
+		"mni-Beng": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "ঙরাং", 0: "ঙসি", 1: "হয়েং"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "হাকুম/ মমাংগী চহি", 0: "কুমশি", 1: "মথং চহি"}},
+			},
+			nil,
 			nil,
 		}},
 		"mr": {styles: [3]map[string]*rtfCLDRUnit{
@@ -1567,6 +3271,46 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"month": {future: map[string]string{"other": "dlm {0} bln"}, past: map[string]string{"other": "{0} bulan lalu"}, auto: map[int]string{-1: "bln lalu", 0: "bln ini", 1: "bln depan"}},
 			},
 		}},
+		"mt": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"few": "fi żmien {0} ġranet oħra", "many": "fi żmien {0}-il ġurnata oħra", "one": "fi żmien ġurnata", "other": "fi żmien {0} ġurnata oħra", "two": "fi żmien jumejn oħra"}, past: map[string]string{"few": "{0} ġranet ilu", "many": "{0}-il ġurnata ilu", "one": "ġurnata ilu", "other": "{0} ġurnata ilu", "two": "jumejn ilu"}, auto: map[int]string{-1: "lbieraħ", 0: "illum", 1: "għada"}},
+				"hour":    {future: map[string]string{"few": "fi żmien {0} sigħat", "many": "fi żmien {0}-il siegħa", "one": "fi żmien siegħa oħra", "other": "fi żmien {0} siegħa", "two": "fi żmien sagħtejn"}, past: map[string]string{"few": "{0} sigħat ilu", "many": "{0}-il siegħa ilu", "one": "siegħa ilu", "other": "{0} siegħa ilu", "two": "sagħtejn ilu"}, auto: map[int]string{0: "din is-siegħa"}},
+				"minute":  {future: map[string]string{"few": "sa {0} minuti oħra", "many": "sa {0}-il minuta oħra", "one": "sa minuta oħra", "other": "sa {0} minuta oħra", "two": "sa {0} minuti oħra"}, past: map[string]string{"few": "{0} minuti ilu", "many": "{0}-il minuta ilu", "one": "minuta ilu", "other": "{0} minuta ilu", "two": "{0} minuti ilu"}, auto: map[int]string{0: "din il-minuta"}},
+				"month":   {future: map[string]string{"few": "fi {0} xhur oħra", "many": "fi {0}-xahar oħra", "one": "sa xahar ieħor", "other": "fi {0} xahar oħra", "two": "fi xahrejn oħra"}, past: map[string]string{"few": "{0} xhur ilu", "many": "{0}-il xahar ilu", "one": "xahar ilu", "other": "{0} xahar ilu", "two": "xahrejn ilu"}, auto: map[int]string{-1: "ix-xahar li għadda", 0: "dan ix-xahar", 1: "ix-xahar id-dieħel"}},
+				"quarter": {future: map[string]string{"few": "f’{0} kwarti ta’ sena oħrajn", "many": "f’{0}-il kwart ta’ sena oħrajn", "one": "f’{0} kwart ta’ sena oħrajn", "other": "f’{0} kwart ta’ sena oħrajn", "two": "f’{0} kwarti ta’ sena oħrajn"}, past: map[string]string{"few": "{0} kwarti ta’ sena li għaddew", "many": "{0}-il kwart ta’ sena li għaddew", "one": "il-kwart ta’ sena li għadda", "other": "{0} kwart ta’ sena li għaddew", "two": "{0} kwarti ta’ sena li għaddew"}, auto: map[int]string{-1: "il-kwart ta’ sena li għadda", 0: "il-kwart ta’ sena li qegħdin fih", 1: "il-kwart li jmiss tas-sena"}},
+				"second":  {future: map[string]string{"few": "sa {0} sekondi oħra", "many": "sa {0}-il sekonda oħra", "one": "sa sekonda oħra", "other": "sa {0} sekonda oħra", "two": "sa {0} sekondi oħra"}, past: map[string]string{"few": "{0} sekondi ilu", "many": "{0}-il sekonda ilu", "one": "sekonda ilu", "other": "{0} sekonda ilu", "two": "{0} sekondi ilu"}, auto: map[int]string{0: "issa"}},
+				"week":    {future: map[string]string{"few": "sa {0} ġimgħat oħra", "many": "sa {0}-il ġimgħa oħra", "one": "sa ġimgħa oħra", "other": "sa {0} ġimgħa oħra", "two": "sa ġimagħtejn oħra"}, past: map[string]string{"few": "{0} ġimgħat ilu", "many": "{0}-il ġimgħa ilu", "one": "ġimgħa ilu", "other": "{0} ġimgħa ilu", "two": "ġimagħtejn ilu"}, auto: map[int]string{-1: "il-ġimgħa li għaddiet", 0: "din il-ġimgħa", 1: "il-ġimgħa d-dieħla"}},
+				"year":    {future: map[string]string{"few": "fi żmien {0} snin oħra", "many": "fi żmien {0}-il sena oħra", "one": "fi żmien sena", "other": "fi żmien {0} sena oħra", "two": "fi żmien sentejn oħra"}, past: map[string]string{"few": "{0} snin ilu", "many": "{0}-il sena ilu", "one": "sena ilu", "other": "{0} sena ilu", "two": "sentejn ilu"}, auto: map[int]string{-1: "is-sena l-oħra", 0: "din is-sena", 1: "is-sena d-dieħla"}},
+			},
+			{
+				"minute":  {future: map[string]string{"few": "sa {0} min. oħra", "many": "sa {0}-il min. oħra", "one": "sa min. oħra", "other": "sa {0} min. oħra", "two": "sa {0} min. oħra"}, past: map[string]string{"few": "{0} min. ilu", "many": "{0}-il min. ilu", "one": "min. ilu", "other": "{0} min. ilu", "two": "{0} min. ilu"}, auto: map[int]string{0: "din il-minuta"}},
+				"month":   {future: map[string]string{"few": "sa {0} xhur oħra", "many": "sa {0}-il xahar oħra", "one": "sa xahar ieħor", "other": "sa {0} xahar oħra", "two": "sa xahrejn oħra"}, past: map[string]string{"few": "{0} xhur ilu", "many": "{0}-il xahar ilu", "one": "{0} xahar ilu", "other": "{0} xahar ilu", "two": "xahrejn ilu"}, auto: map[int]string{-1: "ix-xahar li għadda", 0: "dan ix-xahar", 1: "ix-xahar id-dieħel"}},
+				"quarter": {future: map[string]string{"few": "f’{0} kwarti ta’ sena oħrajn", "many": "f’{0}-il kwart ta’ sena oħrajn", "one": "fil-kwart tas-sena li ġej", "other": "f’{0} kwart ta’ sena oħrajn", "two": "f’{0} kwarti ta’ sena oħrajn"}, past: map[string]string{"few": "{0} kwarti ta’ sena ilu", "many": "{0}-il kwart ta’ sena ilu", "one": "fil-kwart tas-sena li għadda", "other": "{0} kwart ta’ sena ilu", "two": "{0} kwarti ta’ sena ilu"}, auto: map[int]string{-1: "il-kwart ta’ sena li għadda", 0: "il-kwart ta’ sena li qegħdin fih", 1: "il-kwart li jmiss tas-sena"}},
+				"second":  {future: map[string]string{"few": "sa {0} sek. oħra", "many": "sa {0}-il sek. oħra", "one": "sa sek. oħra", "other": "sa {0} sek. oħra", "two": "sa {0} sek. oħra"}, past: map[string]string{"few": "{0} sek. ilu", "many": "{0}-il sek. ilu", "one": "sek. ilu", "other": "{0} sek. ilu", "two": "{0} sek. ilu"}, auto: map[int]string{0: "issa"}},
+				"year":    {future: map[string]string{"few": "fi żmien {0} snin oħra", "many": "fi żmien {0}-il sena oħra", "one": "fi żmien sena", "other": "fi żmien {0} sena oħra", "two": "fi żmien sentejn oħra"}, past: map[string]string{"few": "{0} snin ilu", "many": "{0}-il sena ilu", "one": "sa sena ilu", "other": "{0} sena ilu", "two": "sentejn ilu"}, auto: map[int]string{-1: "is-sena l-oħra", 0: "din is-sena", 1: "is-sena d-dieħla"}},
+			},
+			{
+				"day":     {future: map[string]string{"few": "fi żmien {0} ġurnata oħra", "many": "fi żmien {0}-il ġurnata oħra", "one": "fi żmien ġurnata", "other": "fi żmien {0} ġurnata oħra", "two": "fi żmien jumejn oħra"}, past: map[string]string{"few": "{0} ġranet ilu", "many": "{0}-il ġurnata ilu", "one": "ġurnata ilu", "other": "{0} ġurnata ilu", "two": "jumejn ilu"}, auto: map[int]string{-1: "lbieraħ", 0: "illum", 1: "għada"}},
+				"minute":  {future: map[string]string{"few": "sa {0} min. oħra", "many": "sa {0}-il min", "one": "sa min. oħra", "other": "sa {0} min. oħra", "two": "sa {0} min. oħra"}, past: map[string]string{"few": "{0} min. ilu", "many": "{0}-il min. ilu", "one": "min. ilu", "other": "{0} min. ilu", "two": "{0} min. ilu"}, auto: map[int]string{0: "din il-minuta"}},
+				"month":   {future: map[string]string{"few": "sa {0} xhur oħra", "many": "sa {0}-il xahar oħra", "one": "sa xahar ieħor", "other": "sa {0} xahar oħra", "two": "sa xahrejn oħra"}, past: map[string]string{"few": "{0} xhur ilu", "many": "{0}-il xahar ilu", "one": "xahar ilu", "other": "{0} xahar ilu", "two": "xahrejn ilu"}, auto: map[int]string{-1: "ix-xahar li għadda", 0: "dan ix-xahar", 1: "ix-xahar id-dieħel"}},
+				"quarter": {future: map[string]string{"few": "f’{0} kwarti ta’ sena oħrajn", "many": "f’{0}-il kwart ta’ sena oħrajn", "one": "fi kwart ta’ sena ieħor", "other": "f’{0} kwart ta’ sena oħrajn", "two": "f’{0} kwarti ta’ sena oħrajn"}, past: map[string]string{"few": "{0} kwarti ta’ sena ilu", "many": "{0}-il kwart ta’ sena ilu", "one": "fil-kwart tas-sena li għadda", "other": "{0} kwart ta’ sena ilu", "two": "{0} kwarti ta’ sena ilu"}, auto: map[int]string{-1: "il-kwart ta’ sena li għadda", 0: "il-kwart ta’ sena li qegħdin fih", 1: "il-kwart li jmiss tas-sena"}},
+				"year":    {future: map[string]string{"few": "fi żmien {0} snin oħra", "many": "fi żmien {0}-il sena oħra", "one": "fi żmien sena", "other": "fi żmien {0} sena oħra", "two": "fi żmien sentejn oħra"}, past: map[string]string{"few": "{0} snin ilu", "many": "{0}-il sena ilu", "one": "sena ilu", "other": "{0} sena ilu", "two": "sentejn ilu"}, auto: map[int]string{-1: "is-sena l-oħra", 0: "din is-sena", 1: "is-sena d-dieħla"}},
+			},
+		}},
+		"mua": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Tǝsoo", 0: "Tǝ’nahko", 1: "Tǝ’nane"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
 		"my": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"other": "{0} ရက်အတွင်း"}, past: map[string]string{"other": "ပြီးခဲ့သည့် {0} ရက်"}, auto: map[int]string{-2: "တစ်နေ့က", -1: "မနေ့က", 0: "ယနေ့", 1: "မနက်ဖြန်", 2: "သန်ဘက်ခါ"}},
@@ -1581,6 +3325,37 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			{
 				"quarter": {future: map[string]string{"other": "သုံးလပတ်ကာလ {0} ခုအတွင်း"}, past: map[string]string{"other": "ပြီးခဲ့သည့် သုံးလပတ်ကာလ {0} ခုအတွင်း"}, auto: map[int]string{-1: "ပြီးခဲ့သောသုံးလပတ်", 0: "ယခုသုံးလပတ်", 1: "နောက်လာမည့်သုံးလပတ်"}},
 			},
+			nil,
+		}},
+		"mzn": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "{0} روز دله"}, past: map[string]string{"other": "{0} روز پیش"}, auto: map[int]string{-1: "دیروز", 0: "اَمروز", 1: "فِردا"}},
+				"hour":    {future: map[string]string{"other": "{0} ساعِت دله"}, past: map[string]string{"other": "{0} ساعِت پیش"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "{0} دقیقه دله"}, past: map[string]string{"other": "{0} دَقه پیش"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "{0} ماه دله"}, past: map[string]string{"other": "{0} ماه پیش"}, auto: map[int]string{-1: "ماه قبل", 0: "این ماه", 1: "ماه ِبعد"}},
+				"quarter": {future: map[string]string{"other": "{0} ربع دله"}, past: map[string]string{"other": "{0} ربع پیش"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "{0} ثانیه دله"}, past: map[string]string{"other": "{0} ثانیه پیش"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "{0} هفته دله"}, past: map[string]string{"other": "{0} هفته پیش"}, auto: map[int]string{-1: "قبلی هفته", 0: "این هفته", 1: "بعدی هفته"}},
+				"year":    {future: map[string]string{"other": "{0} سال دله"}, past: map[string]string{"other": "{0} سال پیش"}, auto: map[int]string{-1: "پارسال", 0: "امسال", 1: "سال دیگه"}},
+			},
+			{
+				"hour":   {future: map[string]string{"other": "{0} ساعت دله"}, past: map[string]string{"other": "{0} ساعت پیش"}, auto: map[int]string{0: "this hour"}},
+				"minute": {future: map[string]string{"other": "{0} دَقه دله"}, past: map[string]string{"other": "{0} دَقه پیش"}, auto: map[int]string{0: "this minute"}},
+			},
+			nil,
+		}},
+		"naq": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "Neetsee", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
 			nil,
 		}},
 		"nb": {styles: [3]map[string]*rtfCLDRUnit{
@@ -1612,6 +3387,34 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"second":  {future: map[string]string{"one": "+{0} s", "other": "+{0} s"}, past: map[string]string{"one": "-{0} s", "other": "-{0} s"}, auto: map[int]string{0: "nå"}},
 				"year":    {future: map[string]string{"one": "+{0} år", "other": "+{0} år"}, past: map[string]string{"one": "-{0} år", "other": "-{0} år"}, auto: map[int]string{-1: "i fjor", 0: "i år", 1: "neste år"}},
 			},
+		}},
+		"nd": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Izolo", 0: "Lamuhla", 1: "Kusasa"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"nds": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
 		}},
 		"ne": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -1651,6 +3454,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"quarter": {future: map[string]string{"one": "over {0} kw.", "other": "over {0} kw."}, past: map[string]string{"one": "{0} kw. geleden", "other": "{0} kw. geleden"}, auto: map[int]string{-1: "vorig kwartaal", 0: "dit kwartaal", 1: "volgend kwartaal"}},
 			},
 		}},
+		"nmg": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Nakugú", 0: "Dɔl", 1: "Namáná"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
 		"nn": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "om {0} døgn", "other": "om {0} døgn"}, past: map[string]string{"one": "for {0} døgn sidan", "other": "for {0} døgn sidan"}, auto: map[int]string{-2: "i førgår", -1: "i går", 0: "i dag", 1: "i morgon", 2: "i overmorgon"}},
@@ -1679,6 +3496,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"quarter": {future: map[string]string{"one": "+{0} kv.", "other": "+{0} kv."}, past: map[string]string{"one": "–{0} kv.", "other": "–{0} kv."}, auto: map[int]string{-1: "forrige kv.", 0: "dette kv.", 1: "neste kv."}},
 				"second":  {future: map[string]string{"one": "+{0} s", "other": "+{0} s"}, past: map[string]string{"one": "–{0} s", "other": "–{0}\u00a0s"}, auto: map[int]string{0: "no"}},
 			},
+		}},
+		"nnh": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "jǔɔ gẅie à ka tɔ̌g", 0: "lyɛ̌ʼɔɔn", 1: "jǔɔ gẅie à ne ntóo"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
 		}},
 		"no": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -1710,6 +3541,119 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"year":    {future: map[string]string{"one": "+{0} år", "other": "+{0} år"}, past: map[string]string{"one": "-{0} år", "other": "-{0} år"}, auto: map[int]string{-1: "i fjor", 0: "i år", 1: "neste år"}},
 			},
 		}},
+		"nqo": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "ߞߎߣߎ߲߬", 0: "ߓߌ߬", 1: "ߛߌߣߌ߲߫"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "ߞߊߙߏ߫ ߕߊ߬ߡߌ߲߬ߣߍ߲", 0: "ߞߊߙߏ ߣߌ߲߬", 1: "ߞߊߙߏ߫ ߣߊ߬ߕߐ"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "ߟߐ߯ߕߍ߫ ߕߊ߬ߡߌ߲߬ߣߍ߲", 0: "ߟߐ߯ߕߍ ߣߌ߲߬", 1: "ߟߐ߯ߕߍ߫ ߣߊ߬ߕߐ"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "ߛߊߙߏ߲߬", 0: "ߢߌ߬ߣߊ߲߬", 1: "ߛߊ߲߬ߘߐ߫"}},
+			},
+			{
+				"month": {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "ߞߊߙߏ߫ ߕߊߡߌ߲߬ߣߍ߲", 0: "ߞߊߙߏ ߣߌ߲߬", 1: "ߞߊߙߏ߫ ߣߊ߬ߕߐ"}},
+				"year":  {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "ߛߊ߲߬ ߕߊ߬ߡߌ߲߬ߣߍ߲", 0: "ߢߌ߬ߣߊ߲߬", 1: "ߛߊ߲߬ߘߐ"}},
+			},
+			{
+				"day":   {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "ߊ߬ ߟߐ߯ߕߍ߫ {0} ߟߋ߫ ߣߌ߲߬"}, auto: map[int]string{-1: "ߞߎߣߎ߲߬", 0: "ߓߌ߬", 1: "ߛߌߣߌ߲߫"}},
+				"month": {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "ߞߊߙߏ߫ ߕߊ߬ߡߌ߲߬ߣߍ߲", 0: "ߞߊߙߏ ߣߌ߲߬", 1: "ߞߊߙߏ߫ ߣߊ߬ߕߐ"}},
+				"year":  {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "ߛߊ߲߬ߘߐ߫", 0: "ߢߌ߬ߣߊ߲߬", 1: "ߛߊ߲߬ߘߐ߫"}},
+			},
+		}},
+		"nso": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "maabane", 0: "lehono", 1: "gosasa"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "kgwedi ye e fetilego", 0: "kgwedi ye", 1: "kgwedi ye e tlago"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "beke ye e fetilego", 0: "beke ye", 1: "beke ye e tlago"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "ngwaga wa go feta", 0: "ngwaga wo", 1: "ngwaga wo o tlago"}},
+			},
+			nil,
+			nil,
+		}},
+		"nus": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Pan", 0: "Walɛ", 1: "Ruun"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"nyn": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Nyomwabazyo", 0: "Erizooba", 1: "Nyenkyakare"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"oc": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"oc-ES": {styles: [3]map[string]*rtfCLDRUnit{
+			nil,
+			nil,
+			nil,
+		}},
+		"om": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "guyyaa {0} keessatti", "other": "guyyoota {0} keessatti"}, past: map[string]string{"one": "guyyaa {0} darbe", "other": "guyyoota {0} darban"}, auto: map[int]string{-1: "kaleessa", 0: "har’a", 1: "boru"}},
+				"hour":    {future: map[string]string{"one": "sa’aatii {0} keessatti", "other": "sa’aatiiwwan {0} keessatti"}, past: map[string]string{"one": "sa’aatii {0} darbe", "other": "sa’aatiiwwan {0} darban"}, auto: map[int]string{0: "sa’aatii kana"}},
+				"minute":  {future: map[string]string{"one": "daqiiqaa {0} keessatti", "other": "daqiiqaawwan {0} keessatti"}, past: map[string]string{"one": "daqiiqaa {0} darbe", "other": "daqiiqaawwan {0} darban"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "ji’a {0} keessatti", "other": "ji’oota {0} keessatti"}, past: map[string]string{"one": "ji’a {0} darbe", "other": "ji’oota {0} darban"}, auto: map[int]string{-1: "ji’a darbe", 0: "ji’a kana", 1: "ji’a dhufu"}},
+				"quarter": {future: map[string]string{"one": "kurmaana {0} keessatti", "other": "kurmaanota {0} keessatti"}, past: map[string]string{"one": "kurmaana {0} darbe", "other": "kurmaanota {0} darban"}, auto: map[int]string{-1: "kurmaana darbe", 0: "kurmaana kana", 1: "kurmaana dhufu"}},
+				"second":  {future: map[string]string{"one": "sekoondii {0} keessatti", "other": "sekoondiiwwan {0} keessatti"}, past: map[string]string{"one": "sekoondii {0} darbe", "other": "sekoondiiwwan {0} darban"}, auto: map[int]string{0: "amma"}},
+				"week":    {future: map[string]string{"one": "torbee {0} keessatti", "other": "torbanoota {0} keessatti"}, past: map[string]string{"one": "torbee {0} darbe", "other": "torbanoota {0} darban"}, auto: map[int]string{-1: "torbee darbe", 0: "torbee kana", 1: "torbee dhufu"}},
+				"year":    {future: map[string]string{"one": "waggaa {0} keessatti", "other": "waggoota {0} keessatti"}, past: map[string]string{"one": "waggaa {0} dura", "other": "waggoota {0} dura"}, auto: map[int]string{-1: "waggaa darbe", 0: "waggaa kana", 1: "waggaa dhufu"}},
+			},
+			{
+				"hour":    {future: map[string]string{"one": "sa. {0} keessatti", "other": "sa. {0} keessatti"}, past: map[string]string{"one": "sa. {0} darbe", "other": "sa. {0} darbe"}, auto: map[int]string{0: "sa’aatii kana"}},
+				"minute":  {future: map[string]string{"one": "daq. {0} keessatti", "other": "daq. {0} keessatti"}, past: map[string]string{"one": "daq. {0} darbe", "other": "daq. {0} darbe"}, auto: map[int]string{0: "daqiiqaa kana"}},
+				"month":   {future: map[string]string{"one": "ji. {0} keessatti", "other": "ji. {0} keessatti"}, past: map[string]string{"one": "ji. {0} darbe", "other": "ji. {0} darbe"}, auto: map[int]string{-1: "ji. darbe", 0: "ji. kana", 1: "ji. dhufu"}},
+				"quarter": {future: map[string]string{"one": "kr. {0} keessatti", "other": "kr. {0} keessatti"}, past: map[string]string{"one": "kr. {0} darbe", "other": "kr. {0} darbe"}, auto: map[int]string{-1: "kr. darbe", 0: "kr. kana", 1: "kr. dhufu"}},
+				"second":  {future: map[string]string{"one": "sek. {0} keessatti", "other": "sek. {0} keessatti"}, past: map[string]string{"one": "sek. {0} darbe", "other": "sek. {0} darbe"}, auto: map[int]string{0: "amma"}},
+				"week":    {future: map[string]string{"one": "tr. {0} keessatti", "other": "tr. {0} keessatti"}, past: map[string]string{"one": "tr. {0} darbe", "other": "tr. {0} darbe"}, auto: map[int]string{-1: "tr. darbe", 0: "tr. kana", 1: "tr. dhufu"}},
+				"year":    {future: map[string]string{"one": "wg. {0} keessatti", "other": "wg. {0} keessatti"}, past: map[string]string{"one": "wg. {0} dura", "other": "wg. {0} dura"}, auto: map[int]string{-1: "wg. darbe", 0: "wg. kana", 1: "wg. dhufu"}},
+			},
+			{
+				"day":     {future: map[string]string{"one": "g {0} keessatti", "other": "g {0} keessatti"}, past: map[string]string{"one": "g {0} darbe", "other": "g {0} darbe"}, auto: map[int]string{-1: "kaleessa", 0: "har’a", 1: "boru"}},
+				"hour":    {future: map[string]string{"one": "h {0} keessatti", "other": "h {0} keessatti"}, past: map[string]string{"one": "h {0} darbe", "other": "h {0} darbe"}, auto: map[int]string{0: "sa’aatii kana"}},
+				"minute":  {future: map[string]string{"one": "d {0} keessatti", "other": "d {0} keessatti"}, past: map[string]string{"one": "d {0} darbe", "other": "d {0} darbe"}, auto: map[int]string{0: "daqiiqaa kana"}},
+				"month":   {future: map[string]string{"one": "ji {0} keessatti", "other": "ji {0} keessatti"}, past: map[string]string{"one": "ji {0} darbe", "other": "ji {0} darbe"}, auto: map[int]string{-1: "ji. darbe", 0: "ji. kana", 1: "ji. dhufu"}},
+				"quarter": {future: map[string]string{"one": "q {0} keessatti", "other": "q {0} keessatti"}, past: map[string]string{"one": "q {0} darbe", "other": "q {0} darbe"}, auto: map[int]string{-1: "q darbe", 0: "q kana", 1: "q dhufu"}},
+				"second":  {future: map[string]string{"one": "s {0} keessatti", "other": "s {0} keessatti"}, past: map[string]string{"one": "s {0} darbe", "other": "s {0} darbe"}, auto: map[int]string{0: "amma"}},
+				"week":    {future: map[string]string{"one": "w {0} keessatti", "other": "w {0} keessatti"}, past: map[string]string{"one": "w {0} darbe", "other": "w {0} darbe"}, auto: map[int]string{-1: "tr. darbe", 0: "tr. kana", 1: "tr. dhufu"}},
+				"year":    {future: map[string]string{"one": "w {0} keessatti", "other": "w {0} keessatti"}, past: map[string]string{"one": "w {0} dura", "other": "w {0} dura"}, auto: map[int]string{-1: "wg. darbe", 0: "wg. kana", 1: "wg. dhufu"}},
+			},
+		}},
 		"or": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "{0} ଦିନରେ", "other": "{0} ଦିନରେ"}, past: map[string]string{"one": "{0} ଦିନ ପୂର୍ବେ", "other": "{0} ଦିନ ପୂର୍ବେ"}, auto: map[int]string{-1: "ଗତକାଲି", 0: "ଆଜି", 1: "ଆସନ୍ତାକାଲି"}},
@@ -1734,6 +3678,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"quarter": {future: map[string]string{"one": "{0} ତ୍ରୟ. ରେ", "other": "{0} ତ୍ରୟ. ରେ"}, past: map[string]string{"one": "{0} ତ୍ରୟ. ପୂର୍ବେ", "other": "{0} ତ୍ରୟ. ପୂର୍ବେ"}, auto: map[int]string{-1: "ଗତ ତିନିମାସ", 0: "ଏହି ତିନିମାସ", 1: "ଆଗାମୀ ତିନିମାସ"}},
 			},
 		}},
+		"os": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "{0} боны фӕстӕ", "other": "{0} боны фӕстӕ"}, past: map[string]string{"one": "{0} бон раздӕр", "other": "{0} боны размӕ"}, auto: map[int]string{-2: "Ӕндӕрӕбон", -1: "Знон", 0: "Абон", 1: "Сом", 2: "Иннӕбон"}},
+				"hour":    {future: map[string]string{"one": "{0} сахаты фӕстӕ", "other": "{0} сахаты фӕстӕ"}, past: map[string]string{"one": "{0} сахаты размӕ", "other": "{0} сахаты размӕ"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
 		"pa": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "{0} ਦਿਨ ਵਿੱਚ", "other": "{0} ਦਿਨਾਂ ਵਿੱਚ"}, past: map[string]string{"one": "{0} ਦਿਨ ਪਹਿਲਾਂ", "other": "{0} ਦਿਨ ਪਹਿਲਾਂ"}, auto: map[int]string{-1: "ਬੀਤਿਆ ਕੱਲ੍ਹ", 0: "ਅੱਜ", 1: "ਭਲਕੇ"}},
@@ -1748,6 +3706,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			{
 				"quarter": {future: map[string]string{"one": "{0} ਤਿਮਾਹੀ ਵਿੱਚ", "other": "{0} ਤਿਮਾਹੀਆਂ ਵਿੱਚ"}, past: map[string]string{"one": "{0} ਤਿਮਾਹੀ ਪਹਿਲਾਂ", "other": "{0} ਤਿਮਾਹੀਆਂ ਪਹਿਲਾਂ"}, auto: map[int]string{-1: "ਪਿਛਲੀ ਤਿਮਾਹੀ", 0: "ਇਹ ਤਿਮਾਹੀ", 1: "ਅਗਲੀ ਤਿਮਾਹੀ"}},
 			},
+			nil,
+		}},
+		"pa-Arab": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
 			nil,
 		}},
 		"pa-Guru": {styles: [3]map[string]*rtfCLDRUnit{
@@ -1807,6 +3779,34 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"second": {future: map[string]string{"few": "za {0} s", "many": "za {0} s", "one": "za {0} s", "other": "za {0} s"}, past: map[string]string{"few": "{0} s temu", "many": "{0} s temu", "one": "{0} s temu", "other": "{0} s temu"}, auto: map[int]string{0: "teraz"}},
 			},
 		}},
+		"pms": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"prg": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
 		"ps": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "په {0} ورځ کې", "other": "په {0} ورځو کې"}, past: map[string]string{"one": "{0} ورځ مخکې", "other": "{0} ورځې مخکې"}, auto: map[int]string{-1: "پرون", 0: "نن", 1: "سبا"}},
@@ -1831,6 +3831,17 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"year":   {future: map[string]string{"one": "په {0} کال کې", "other": "په {0} کالونو کې"}, past: map[string]string{"one": "{0} کال مخکې", "other": "{0} کاله مخکې"}, auto: map[int]string{-1: "تير کال", 0: "سږ کال", 1: "راتلونکی کال"}},
 			},
 		}},
+		"ps-PK": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"year": {future: map[string]string{"one": "په {0} کال کے", "other": "په {0} کالونو کے"}, past: map[string]string{"one": "{0} کال مخکے", "other": "{0} کاله مخکے"}, auto: map[int]string{-1: "پروسږکال", 0: "سږکال", 1: "راتلونکی کال"}},
+			},
+			{
+				"year": {future: map[string]string{"one": "په {0} کال کے", "other": "په {0} کالونو کے"}, past: map[string]string{"one": "{0} کال مخکے", "other": "{0} کاله مخکے"}, auto: map[int]string{-1: "تېر کال", 0: "سږ کال", 1: "روتلونکی کال"}},
+			},
+			{
+				"year": {future: map[string]string{"one": "په {0} کال کے", "other": "په {0} کالونو کے"}, past: map[string]string{"one": "{0} کال مخکے", "other": "{0} کاله مخکے"}, auto: map[int]string{-1: "تير کال", 0: "سږ کال", 1: "راتلونکی کال"}},
+			},
+		}},
 		"pt": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "em {0} dia", "other": "em {0} dias"}, past: map[string]string{"one": "há {0} dia", "other": "há {0} dias"}, auto: map[int]string{-2: "anteontem", -1: "ontem", 0: "hoje", 1: "amanhã", 2: "depois de amanhã"}},
@@ -1851,6 +3862,35 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			},
 			nil,
 		}},
+		"pt-PT": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "dentro de {0} dia", "other": "dentro de {0} dias"}, past: map[string]string{"one": "há {0} dia", "other": "há {0} dias"}, auto: map[int]string{-2: "anteontem", -1: "ontem", 0: "hoje", 1: "amanhã", 2: "depois de amanhã"}},
+				"hour":    {future: map[string]string{"one": "dentro de {0} hora", "other": "dentro de {0} horas"}, past: map[string]string{"one": "há {0} hora", "other": "há {0} horas"}, auto: map[int]string{0: "esta hora"}},
+				"minute":  {future: map[string]string{"one": "dentro de {0} minuto", "other": "dentro de {0} minutos"}, past: map[string]string{"one": "há {0} minuto", "other": "há {0} minutos"}, auto: map[int]string{0: "este minuto"}},
+				"month":   {future: map[string]string{"one": "dentro de {0} mês", "other": "dentro de {0} meses"}, past: map[string]string{"one": "há {0} mês", "other": "há {0} meses"}, auto: map[int]string{-1: "mês passado", 0: "este mês", 1: "próximo mês"}},
+				"quarter": {future: map[string]string{"one": "dentro de {0} trimestre", "other": "dentro de {0} trimestres"}, past: map[string]string{"one": "há {0} trimestre", "other": "há {0} trimestres"}, auto: map[int]string{-1: "trimestre passado", 0: "este trimestre", 1: "próximo trimestre"}},
+				"second":  {future: map[string]string{"one": "dentro de {0} segundo", "other": "dentro de {0} segundos"}, past: map[string]string{"one": "há {0} segundo", "other": "há {0} segundos"}, auto: map[int]string{0: "agora"}},
+				"week":    {future: map[string]string{"one": "dentro de {0} semana", "other": "dentro de {0} semanas"}, past: map[string]string{"one": "há {0} semana", "other": "há {0} semanas"}, auto: map[int]string{-1: "semana passada", 0: "esta semana", 1: "próxima semana"}},
+				"year":    {future: map[string]string{"one": "dentro de {0} ano", "other": "dentro de {0} anos"}, past: map[string]string{"one": "há {0} ano", "other": "há {0} anos"}, auto: map[int]string{-1: "ano passado", 0: "este ano", 1: "próximo ano"}},
+			},
+			{
+				"hour":    {future: map[string]string{"one": "dentro de {0} h", "other": "dentro de {0} h"}, past: map[string]string{"one": "há {0} h", "other": "há {0} h"}, auto: map[int]string{0: "esta hora"}},
+				"minute":  {future: map[string]string{"one": "dentro de {0} min", "other": "dentro de {0} min"}, past: map[string]string{"one": "há {0} min", "other": "há {0} min"}, auto: map[int]string{0: "este minuto"}},
+				"quarter": {future: map[string]string{"one": "dentro de {0} trim.", "other": "dentro de {0} trim."}, past: map[string]string{"one": "há {0} trim.", "other": "há {0} trim."}, auto: map[int]string{-1: "trim. passado", 0: "este trim.", 1: "próximo trim."}},
+				"second":  {future: map[string]string{"one": "dentro de {0} s", "other": "dentro de {0} s"}, past: map[string]string{"one": "há {0} s", "other": "há {0} s"}, auto: map[int]string{0: "agora"}},
+				"week":    {future: map[string]string{"one": "dentro de {0} sem.", "other": "dentro de {0} sem."}, past: map[string]string{"one": "há {0} sem.", "other": "há {0} sem."}, auto: map[int]string{-1: "semana passada", 0: "esta semana", 1: "próxima semana"}},
+			},
+			{
+				"day":     {future: map[string]string{"one": "+{0} dia", "other": "+{0} dias"}, past: map[string]string{"one": "-{0} dia", "other": "-{0} dias"}, auto: map[int]string{-2: "anteontem", -1: "ontem", 0: "hoje", 1: "amanhã", 2: "depois de amanhã"}},
+				"hour":    {future: map[string]string{"one": "+{0} h", "other": "+{0} h"}, past: map[string]string{"one": "-{0} h", "other": "-{0} h"}, auto: map[int]string{0: "esta hora"}},
+				"minute":  {future: map[string]string{"one": "+{0} min", "other": "+{0} min"}, past: map[string]string{"one": "-{0} min", "other": "-{0} min"}, auto: map[int]string{0: "este minuto"}},
+				"month":   {future: map[string]string{"one": "+{0} mês", "other": "+{0} meses"}, past: map[string]string{"one": "-{0} mês", "other": "-{0} meses"}, auto: map[int]string{-1: "mês passado", 0: "este mês", 1: "próximo mês"}},
+				"quarter": {future: map[string]string{"one": "+{0} trim.", "other": "+{0} trim."}, past: map[string]string{"one": "-{0} trim.", "other": "-{0} trim."}, auto: map[int]string{-1: "trim. passado", 0: "este trim.", 1: "próximo trim."}},
+				"second":  {future: map[string]string{"one": "+{0} s", "other": "+{0} s"}, past: map[string]string{"one": "-{0} s", "other": "-{0} s"}, auto: map[int]string{0: "agora"}},
+				"week":    {future: map[string]string{"one": "+{0} sem.", "other": "+{0} sem."}, past: map[string]string{"one": "-{0} sem.", "other": "-{0} sem."}, auto: map[int]string{-1: "semana passada", 0: "esta semana", 1: "próxima semana"}},
+				"year":    {future: map[string]string{"one": "+{0} ano", "other": "+{0} anos"}, past: map[string]string{"one": "-{0} ano", "other": "-{0} anos"}, auto: map[int]string{-1: "ano passado", 0: "este ano", 1: "próximo ano"}},
+			},
+		}},
 		"qu": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"other": "{0} punchawpi"}, past: map[string]string{"other": "{0} qipa punchaw"}, auto: map[int]string{-1: "qayna punchaw", 0: "kunan punchaw", 1: "paqarin"}},
@@ -1868,6 +3908,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			{
 				"year": {future: map[string]string{"other": "{0} hamuq watapi"}, past: map[string]string{"other": "{0} ñawpaq watapi"}, auto: map[int]string{-1: "qayna wata", 0: "kunan wata", 1: "hamuq wata"}},
 			},
+		}},
+		"raj": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "काल", 0: "आज", 1: "काल"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "पाछलो मीनो", 0: "यों मीनो", 1: "आग्लो मीनो"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "पाछलां सप्ताह", 0: "ई सप्ताह", 1: "आग्ल सप्ताह"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "गत बरस", 0: "ई बरस", 1: "आग्ल बरस"}},
+			},
+			nil,
+			nil,
 		}},
 		"rm": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -1897,6 +3951,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"year":    {future: map[string]string{"one": "en {0}o", "other": "en {0}o"}, past: map[string]string{"one": "avant {0}o", "other": "avant {0}o"}, auto: map[int]string{-1: "l’onn passà", 0: "quest onn", 1: "l’onn prox."}},
 			},
 		}},
+		"rn": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Ejo (haheze)", 0: "Uyu musi", 1: "Ejo (hazoza)"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
 		"ro": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"few": "peste {0} zile", "one": "peste {0} zi", "other": "peste {0} de zile"}, past: map[string]string{"few": "acum {0} zile", "one": "acum {0} zi", "other": "acum {0} de zile"}, auto: map[int]string{-2: "alaltăieri", -1: "ieri", 0: "azi", 1: "mâine", 2: "poimâine"}},
@@ -1925,6 +3993,20 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"week":    {future: map[string]string{"few": "+{0} săpt.", "one": "+{0} săpt.", "other": "+{0} săpt."}, past: map[string]string{"few": "-{0} săpt.", "one": "-{0} săpt.", "other": "-{0} săpt."}, auto: map[int]string{-1: "săpt. trecută", 0: "săpt. aceasta", 1: "săpt. viitoare"}},
 				"year":    {future: map[string]string{"few": "+{0} ani", "one": "+{0} an", "other": "+{0} ani"}, past: map[string]string{"few": "-{0} ani", "one": "-{0} an", "other": "-{0} ani"}, auto: map[int]string{-1: "anul trecut", 0: "anul acesta", 1: "anul viitor"}},
 			},
+		}},
+		"rof": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Hiyo", 0: "Linu", 1: "Ng’ama"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
 		}},
 		"ru": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -1956,6 +4038,168 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"second":  {future: map[string]string{"few": "+{0} с", "many": "+{0} с", "one": "+{0} с", "other": "+{0} с"}, past: map[string]string{"few": "-{0} с", "many": "-{0} с", "one": "-{0} с", "other": "-{0} с"}, auto: map[int]string{0: "сейчас"}},
 				"week":    {future: map[string]string{"few": "+{0} нед.", "many": "+{0} нед.", "one": "+{0} нед.", "other": "+{0} нед."}, past: map[string]string{"few": "-{0} нед.", "many": "-{0} нед.", "one": "-{0} нед.", "other": "-{0} нед."}, auto: map[int]string{-1: "на пр. нед.", 0: "на эт. нед.", 1: "на след. нед."}},
 				"year":    {future: map[string]string{"few": "+{0} г.", "many": "+{0} л.", "one": "+{0} г.", "other": "+{0} г."}, past: map[string]string{"few": "-{0} г.", "many": "-{0} л.", "one": "-{0} г.", "other": "-{0} г."}, auto: map[int]string{-1: "в пр. г.", 0: "в эт. г.", 1: "в сл. г."}},
+			},
+		}},
+		"rw": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "ejo", 0: "uyu munsi", 1: "ejo"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "ukwezi gushize", 0: "uku kwezi", 1: "ukwezi gutaha"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "icyumweru gishize", 0: "iki cyumweru", 1: "icyumweru gitaha"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "umwaka ushize", 0: "uyu mwaka", 1: "umwaka utaha"}},
+			},
+			nil,
+			nil,
+		}},
+		"rwk": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Ukou", 0: "Inu", 1: "Ngama"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"sa": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "गतदिनम्", 0: "अद्य", 1: "श्वः"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			{
+				"day": {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "ह्यः", 0: "अद्य", 1: "श्वः"}},
+			},
+			nil,
+		}},
+		"sah": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "{0} күнүнэн"}, past: map[string]string{"other": "{0} күн ынараа өттүгэр"}, auto: map[int]string{-2: "Иллэрээ күн", -1: "Бэҕэһээ", 0: "Бүгүн", 1: "Сарсын", 2: "Өйүүн"}},
+				"hour":    {future: map[string]string{"other": "{0} чааһынан"}, past: map[string]string{"other": "{0} чаас ынараа өттүгэр"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "{0} мүнүүтэннэн"}, past: map[string]string{"other": "{0} мүнүүтэ ынараа өттүгэр"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "{0} ыйынан"}, past: map[string]string{"other": "{0} ый ынараа өттүгэр"}, auto: map[int]string{-1: "ааспыт ый", 0: "бу ый", 1: "аныгыскы ый"}},
+				"quarter": {future: map[string]string{"other": "{0} кыбаарталынан"}, past: map[string]string{"other": "{0} кыбаартал анараа өттүгэр"}, auto: map[int]string{-1: "ааспыт кыбаартал", 0: "бу кыбаартал", 1: "кэлэр кыбаартал"}},
+				"second":  {future: map[string]string{"other": "{0} сөкүүндэннэн"}, past: map[string]string{"other": "{0} сөкүүндэ ынараа өттүгэр"}, auto: map[int]string{0: "билигин"}},
+				"week":    {future: map[string]string{"other": "{0} нэдиэлэннэн"}, past: map[string]string{"other": "{0} нэдиэлэ анараа өттүгэр"}, auto: map[int]string{-1: "ааспыт нэдиэлэ", 0: "бу нэдиэлэ", 1: "кэлэр нэдиэлэ"}},
+				"year":    {future: map[string]string{"other": "{0} сылынан"}, past: map[string]string{"other": "{0} сыл ынараа өттүгэр"}, auto: map[int]string{-1: "Былырыын", 0: "быйыл", 1: "эһиил"}},
+			},
+			{
+				"quarter": {future: map[string]string{"other": "{0} кыбаарталынан"}, past: map[string]string{"other": "{0} кыб. анараа өттүгэр"}, auto: map[int]string{-1: "ааспыт кыбаартал", 0: "бу кыбаартал", 1: "кэлэр кыбаартал"}},
+				"second":  {future: map[string]string{"other": "{0} сөкүүндэннэн"}, past: map[string]string{"other": "{0} сөк. анараа өттүгэр"}, auto: map[int]string{0: "билигин"}},
+			},
+			nil,
+		}},
+		"saq": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Ng’ole", 0: "Duo", 1: "Taisere"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"sat": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "ᱦᱚᱞᱟ", 0: "ᱛᱮᱦᱮᱧ", 1: "ᱜᱟᱯᱟ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"sat-Olck": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "ᱦᱚᱞᱟ", 0: "ᱛᱮᱦᱮᱧ", 1: "ᱜᱟᱯᱟ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"sbp": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Imehe", 0: "Ineng’uni", 1: "Pamulaawu"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"sc": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "intro de {0} die", "other": "intro de {0} dies"}, past: map[string]string{"one": "{0} die a como", "other": "{0} dies a como"}, auto: map[int]string{-1: "eris", 0: "oe", 1: "cras"}},
+				"hour":    {future: map[string]string{"one": "intro de {0} ora", "other": "intro de {0} oras"}, past: map[string]string{"one": "{0} ora a como", "other": "{0} oras a como"}, auto: map[int]string{0: "cust’ora"}},
+				"minute":  {future: map[string]string{"one": "intro de {0} minutu", "other": "intro de {0} minutos"}, past: map[string]string{"one": "{0} minutu a como", "other": "{0} minutos a como"}, auto: map[int]string{0: "custu minutu"}},
+				"month":   {future: map[string]string{"one": "intro de {0} mese", "other": "intro de {0} meses"}, past: map[string]string{"one": "{0} mese a como", "other": "{0} meses a como"}, auto: map[int]string{-1: "su mese coladu", 0: "custu mese", 1: "su mese chi intrat"}},
+				"quarter": {future: map[string]string{"one": "intro de {0} trimestre", "other": "intro de {0} trimestres"}, past: map[string]string{"one": "{0} trimestre a como", "other": "{0} trimestres a como"}, auto: map[int]string{-1: "su trimestre coladu", 0: "custu trimestre", 1: "su trimestre chi intrat"}},
+				"second":  {future: map[string]string{"one": "intro de {0} segundu", "other": "intro de {0} segundos"}, past: map[string]string{"one": "{0} segundu a como", "other": "{0} segundos a como"}, auto: map[int]string{0: "como"}},
+				"week":    {future: map[string]string{"one": "intro de {0} chida", "other": "intro de {0} chidas"}, past: map[string]string{"one": "{0} chida a como", "other": "{0} chidas a como"}, auto: map[int]string{-1: "sa chida colada", 0: "custa chida", 1: "sa chida chi intrat"}},
+				"year":    {future: map[string]string{"one": "intro de {0} annu", "other": "intro de {0} annos"}, past: map[string]string{"one": "{0} annu a como", "other": "{0} annos a como"}, auto: map[int]string{-1: "ocannu coladu", 0: "ocannu", 1: "ocannu chi benit"}},
+			},
+			{
+				"minute":  {future: map[string]string{"one": "intro de {0} min.", "other": "intro de {0} min."}, past: map[string]string{"one": "{0} min. a como", "other": "{0} min. a como"}, auto: map[int]string{0: "custu minutu"}},
+				"quarter": {future: map[string]string{"one": "intro de {0} trim.", "other": "intro de {0} trim."}, past: map[string]string{"one": "{0} trim. a como", "other": "{0} trim. a como"}, auto: map[int]string{-1: "su trim. coladu", 0: "custu trim.", 1: "su trim. chi intrat"}},
+				"second":  {future: map[string]string{"one": "intro de {0} seg.", "other": "intro de {0} seg."}, past: map[string]string{"one": "{0} seg. a como", "other": "{0} seg. a como"}, auto: map[int]string{0: "como"}},
+				"week":    {future: map[string]string{"one": "intro de {0} ch.", "other": "intro de {0} ch."}, past: map[string]string{"one": "{0} ch. a como", "other": "{0} ch. a como"}, auto: map[int]string{-1: "sa chida colada", 0: "custa chida", 1: "sa chida chi intrat"}},
+			},
+			{
+				"hour":   {future: map[string]string{"one": "intro de {0} o", "other": "intro de {0} o"}, past: map[string]string{"one": "{0} o a como", "other": "{0} o a como"}, auto: map[int]string{0: "cust’ora"}},
+				"minute": {future: map[string]string{"one": "intro de {0} m", "other": "intro de {0} m"}, past: map[string]string{"one": "{0} m a como", "other": "{0} m a como"}, auto: map[int]string{0: "custu minutu"}},
+				"second": {future: map[string]string{"one": "intro de {0} s", "other": "intro de {0} s"}, past: map[string]string{"one": "{0} s a como", "other": "{0} s a como"}, auto: map[int]string{0: "como"}},
+			},
+		}},
+		"scn": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "ntra un jornu", "other": "ntra {0} jorna"}, past: map[string]string{"one": "un jornu nnarrè", "other": "{0} jorna nnarrè"}, auto: map[int]string{-1: "ajeri", 0: "oji", 1: "dumani"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "ntra un misi", "other": "ntra {0} misi"}, past: map[string]string{"one": "un misi nnarrè", "other": "{0} misi nnarrè"}, auto: map[int]string{-1: "u misi passatu", 0: "stu misi", 1: "u misi vinturu"}},
+				"quarter": {future: map[string]string{"one": "ntra un trimestri", "other": "ntra {0} trimestri"}, past: map[string]string{"one": "un trimestri nnarrè", "other": "{0} trimestri nnarrè"}, auto: map[int]string{-1: "l’ùrtimu trimestri", 0: "stu trimestri", 1: "u pròssimu trimestri"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "ora"}},
+				"week":    {future: map[string]string{"one": "ntra na simana", "other": "ntra {0} simani"}, past: map[string]string{"one": "na simana nnarrè", "other": "{0} simani nnarrè"}, auto: map[int]string{-1: "a simana passata", 0: "sta simana", 1: "a pròssima simana"}},
+				"year":    {future: map[string]string{"one": "ntra n’annu", "other": "ntra {0} anni"}, past: map[string]string{"one": "n’annu nnarrè", "other": "{0} anni nnarrè"}, auto: map[int]string{-1: "l’annu passatu", 0: "st’annu", 1: "l’annu vinturu"}},
+			},
+			{
+				"month":   {future: map[string]string{"one": "ntra un m.", "other": "ntra {0} m."}, past: map[string]string{"one": "un m. nnarrè", "other": "{0} m. nnarrè"}, auto: map[int]string{-1: "u m. passatu", 0: "stu m.", 1: "u m. vinturu"}},
+				"quarter": {future: map[string]string{"one": "ntra un tri.", "other": "ntra {0} tri."}, past: map[string]string{"one": "un tri. nnarrè", "other": "{0} tri. nnarrè"}, auto: map[int]string{-1: "l’ùrtimu trimestri", 0: "stu trimestri", 1: "u pròssimu trimestri"}},
+				"week":    {future: map[string]string{"one": "ntra na simana", "other": "ntra {0} simani"}, past: map[string]string{"one": "na simana nnarrè", "other": "{0} simani nnarrè"}, auto: map[int]string{-1: "a smn. passata", 0: "sta smn.", 1: "a pròssima smn."}},
+				"year":    {future: map[string]string{"one": "ntra n’annu", "other": "ntra {0} anni"}, past: map[string]string{"one": "n’annu nnarrè", "other": "{0} anni nnarrè"}, auto: map[int]string{-1: "l’a. passatu", 0: "st’a.", 1: "l’a. vinturu"}},
+			},
+			{
+				"quarter": {future: map[string]string{"one": "ntra un t.", "other": "ntra {0} t."}, past: map[string]string{"one": "un t. nnarrè", "other": "{0} t. nnarrè"}, auto: map[int]string{-1: "l’ùrtimu trimestri", 0: "stu trimestri", 1: "u pròssimu trimestri"}},
+				"year":    {future: map[string]string{"one": "ntra n’annu", "other": "ntra {0} anni"}, past: map[string]string{"one": "n’annu nnarrè", "other": "{0} anni nnarrè"}, auto: map[int]string{-1: "l’a. passatu", 0: "st’.a", 1: "l’a. vinturu"}},
 			},
 		}},
 		"sd": {styles: [3]map[string]*rtfCLDRUnit{
@@ -1999,6 +4243,144 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"week":   {future: map[string]string{"one": "{0}هفتي ۾", "other": "{0}هفتن ۾"}, past: map[string]string{"one": "{0} هفتو پهرين", "other": "{0} هفتا پهرين"}, auto: map[int]string{-1: "پوئين هفتي", 0: "هن هفتي", 1: "اڳين هفتي"}},
 				"year":   {future: map[string]string{"one": "{0}سال ۾", "other": "{0}سالن ۾"}, past: map[string]string{"one": "{0}سال پهرين", "other": "{0}سال پهرين"}, auto: map[int]string{-1: "پوئين سال", 0: "هن سال", 1: "اڳيئن سال"}},
 			},
+		}},
+		"sd-Deva": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "कल", 0: "अॼु", 1: "सुभाणे"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "पोएं महिने", 0: "हिन महिने", 1: "ईंदड़ महिने"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "पोएं हफ़्ते", 0: "हिन हफ़्ते", 1: "ईंदड़ हफ़्ते"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "पोएं साल", 0: "हिन साल", 1: "ईंदड़ साल"}},
+			},
+			nil,
+			nil,
+		}},
+		"se": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "{0} jándor maŋŋilit", "other": "{0} jándora maŋŋilit", "two": "{0} jándor amaŋŋilit"}, past: map[string]string{"one": "{0} jándor árat", "other": "{0} jándora árat", "two": "{0} jándora árat"}, auto: map[int]string{-2: "oovdebpeivvi", -1: "ikte", 0: "odne", 1: "ihttin", 2: "paijeelittáá"}},
+				"hour":    {future: map[string]string{"one": "{0} diibmu maŋŋilit", "other": "{0} diibmur maŋŋilit", "two": "{0} diibmur maŋŋilit"}, past: map[string]string{"one": "{0} diibmu árat", "other": "{0} diibmur árat", "two": "{0} diibmur árat"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "{0} minuhta maŋŋilit", "other": "{0} minuhtta maŋŋilit", "two": "{0} minuhtta maŋŋilit"}, past: map[string]string{"one": "{0} minuhta árat", "other": "{0} minuhtta árat", "two": "{0} minuhtta árat"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "{0} mánotbadji maŋŋilit", "other": "{0} mánotbadji maŋŋilit", "two": "{0} mánotbadji maŋŋilit"}, past: map[string]string{"one": "{0} mánotbadji árat", "other": "{0} mánotbadji árat", "two": "{0} mánotbadji árat"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"one": "{0} sekunda maŋŋilit", "other": "{0} sekundda maŋŋilit", "two": "{0} sekundda maŋŋilit"}, past: map[string]string{"one": "{0} sekunda árat", "other": "{0} sekundda árat", "two": "{0} sekundda árat"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"one": "{0} vahku maŋŋilit", "other": "{0} vahkku maŋŋilit", "two": "{0} vahkku maŋŋilit"}, past: map[string]string{"one": "{0} vahku árat", "other": "{0} vahkku árat", "two": "{0} vahkku árat"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"one": "{0} jahki maŋŋilit", "other": "{0} jahkki maŋŋilit", "two": "{0} jahkki maŋŋilit"}, past: map[string]string{"one": "{0} jahki árat", "other": "{0} jahkki árat", "two": "{0} jahkki árat"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"se-FI": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "{0} beaivve siste", "other": "{0} beaivve siste", "two": "{0} beaivve siste"}, past: map[string]string{"one": "ikte", "other": "{0} beaivve dás ovdal", "two": "ovddet beaivve"}, auto: map[int]string{-2: "ovddet beaivvi", -1: "ikte", 0: "odne", 1: "ihttin", 2: "don beaivve"}},
+				"hour":    {future: map[string]string{"one": "{0} diimmu siste", "other": "{0} diimmu siste", "two": "{0} diimmu siste"}, past: map[string]string{"one": "{0} diibmu áigi", "other": "{0} diimmu áigi", "two": "{0} diimmu áigi"}, auto: map[int]string{0: "dán diimmu"}},
+				"minute":  {future: map[string]string{"one": "{0} minuhta siste", "other": "{0} minuhta siste", "two": "{0} minuhta siste"}, past: map[string]string{"one": "{0} minuhtta áigi", "other": "{0} minuhta áigi", "two": "{0} minuhta áigi"}, auto: map[int]string{0: "dán minuhta"}},
+				"month":   {future: map[string]string{"one": "{0} mánu siste", "other": "{0} mánu siste", "two": "{0} mánu siste"}, past: map[string]string{"one": "{0} mánnu dás ovdal", "other": "{0} mánu dás ovdal", "two": "{0} mánu dás ovdal"}, auto: map[int]string{-1: "mannan mánu", 0: "dán mánu", 1: "boahtte mánu"}},
+				"quarter": {future: map[string]string{"one": "čuovvovaš {0} njealjádasjagi", "other": "čuovvovaš {0} njealjádasjagi", "two": "čuovvovaš {0} njealjádasjagi"}, past: map[string]string{"one": "-{0} njealjádasjagi dás ovdal", "other": "-{0} njealjádasjagi dás ovdal", "two": "-{0} njealjádasjagi dás ovdal"}, auto: map[int]string{-1: "mannan njealjádasjagi", 0: "dán njealjádasjagi", 1: "boahtte njealjádasjagi"}},
+				"second":  {future: map[string]string{"one": "{0} sekundda siste", "other": "{0} sekundda siste", "two": "{0} sekundda siste"}, past: map[string]string{"one": "{0} sekunda áigi", "other": "{0} sekundda áigi", "two": "{0} sekundda áigi"}, auto: map[int]string{0: "dál"}},
+				"week":    {future: map[string]string{"one": "{0} vahku geahčen", "other": "{0} vahku geahčen", "two": "{0} vahku geahčen"}, past: map[string]string{"one": "{0} vahkku dás ovdal", "other": "{0} vahku dás ovdal", "two": "{0} vahku dás ovdal"}, auto: map[int]string{-1: "mannan vahku", 0: "dán vahku", 1: "boahtte vahku"}},
+				"year":    {future: map[string]string{"one": "{0} jagi siste", "other": "{0} jagi siste", "two": "{0} jagi siste"}, past: map[string]string{"one": "diibmá", "other": "{0} jagi dás ovdal", "two": "ovddet jagi"}, auto: map[int]string{-1: "diibmá", 0: "dán jagi", 1: "boahtte jagi"}},
+			},
+			{
+				"hour":    {future: map[string]string{"one": "{0} dmu siste", "other": "{0} dmu siste", "two": "{0} diimmu siste"}, past: map[string]string{"one": "{0} dmu áigi", "other": "{0} dmu áigi", "two": "{0} diimmu áigi"}, auto: map[int]string{0: "dán diimmu"}},
+				"minute":  {future: map[string]string{"one": "{0} min. siste", "other": "{0} min. siste", "two": "{0} minuhta siste"}, past: map[string]string{"one": "{0} min. áigi", "other": "{0} min. áigi", "two": "{0} minuhta áigi"}, auto: map[int]string{0: "dán minuhta"}},
+				"quarter": {future: map[string]string{"one": "boahtte {0} njealj.j.", "other": "boahtte {0} njealj.j.", "two": "boahtte {0} njealjádasjagi"}, past: map[string]string{"one": "{0} njealj.j. dás ovdal", "other": "{0} njealj.j. dás ovdal", "two": "{0} njealjádasjagi dás ovdal"}, auto: map[int]string{-1: "mannan njealjádasjagi", 0: "dán njealjádasjagi", 1: "boahtte njealjádasjagi"}},
+				"second":  {future: map[string]string{"one": "{0} sek. siste", "other": "{0} sek. siste", "two": "{0} sekundda siste"}, past: map[string]string{"one": "{0} sek. áigi", "other": "{0} sek. áigi", "two": "{0} sekundda áigi"}, auto: map[int]string{0: "dál"}},
+				"week":    {future: map[string]string{"one": "{0} v(k) siste", "other": "{0} v(k) siste", "two": "{0} vahku siste"}, past: map[string]string{"one": "{0} v(k) dás ovdal", "other": "{0} v(k) dás ovdal", "two": "{0} vahku dás ovdal"}, auto: map[int]string{-1: "mannan vahku", 0: "dán vahku", 1: "boahtte vahku"}},
+				"year":    {future: map[string]string{"one": "{0} j. siste", "other": "{0} j. siste", "two": "{0} jagi siste"}, past: map[string]string{"one": "diibmá", "other": "{0} j. dás ovdal", "two": "ovddet jagi"}, auto: map[int]string{-1: "diibmá", 0: "dán jagi", 1: "boahtte jagi"}},
+			},
+			{
+				"month":   {future: map[string]string{"one": "{0} mánu geahčen", "other": "{0} mánu geahčen", "two": "{0} mánu geahčen"}, past: map[string]string{"one": "{0} mánnu dás ovdal", "other": "{0} mánu dás ovdal", "two": "{0} mánu dás ovdal"}, auto: map[int]string{-1: "mannan mánu", 0: "dán mánu", 1: "boahtte mánu"}},
+				"quarter": {future: map[string]string{"one": "boahtte {0} njealj.j.", "other": "boahtte {0} njealj.j.", "two": "boahtte {0} njealjádasjagi"}, past: map[string]string{"one": "{0} njealj.j. dás ovdal", "other": "{0} njealj.j. dás ovdal", "two": "-{0} njealjádasjagi dás ovdal"}, auto: map[int]string{-1: "mannan njealjádasjagi", 0: "dán njealjádasjagi", 1: "boahtte njealjádasjagi"}},
+				"week":    {future: map[string]string{"one": "{0} v(k) geahčen", "other": "{0} v(k) geahčen", "two": "{0} v(k) geahčen"}, past: map[string]string{"one": "{0} vahkku dás ovdal", "other": "{0} v(k) dás ovdal", "two": "{0} vahku dás ovdal"}, auto: map[int]string{-1: "mannan vahku", 0: "dán vahku", 1: "boahtte vahku"}},
+				"year":    {future: map[string]string{"one": "{0} jagi siste", "other": "{0} jagi siste", "two": "{0} jagi siste"}, past: map[string]string{"one": "{0} j. dás ovdal", "other": "{0} j. dás ovdal", "two": "{0} jagi dás ovdal"}, auto: map[int]string{-1: "diibmá", 0: "dán jagi", 1: "boahtte jagi"}},
+			},
+		}},
+		"seh": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Zuro", 0: "Lero", 1: "Manguana"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"ses": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Bi", 0: "Hõo", 1: "Suba"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"sg": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Bîrï", 0: "Lâsô", 1: "Kêkerêke"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"shi": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "ⵉⴹⵍⵍⵉ", 0: "ⴰⵙⵙⴰ", 1: "ⴰⵙⴽⴽⴰ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"shi-Latn": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "iḍlli", 0: "assa", 1: "askka"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"shi-Tfng": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "ⵉⴹⵍⵍⵉ", 0: "ⴰⵙⵙⴰ", 1: "ⴰⵙⴽⴽⴰ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
 		}},
 		"shn": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -2085,6 +4467,34 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"quarter": {future: map[string]string{"few": "čez {0} četr.", "one": "čez {0} četr.", "other": "čez {0} četr.", "two": "čez {0} četr."}, past: map[string]string{"few": "pred {0} četr.", "one": "pred {0} četr.", "other": "pred {0} četr.", "two": "pred {0} četr."}, auto: map[int]string{-1: "zadnje četrtletje", 0: "to četrtletje", 1: "naslednje četrtletje"}},
 				"week":    {future: map[string]string{"few": "čez {0} ted.", "one": "čez {0} ted.", "other": "čez {0} ted.", "two": "čez {0} ted."}, past: map[string]string{"few": "pred {0} ted.", "one": "pred {0} ted.", "other": "pred {0} ted.", "two": "pred {0} ted."}, auto: map[int]string{-1: "prej. ted.", 0: "ta ted.", 1: "nasl. ted."}},
 			},
+		}},
+		"smn": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"sn": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Nezuro", 0: "Nhasi", 1: "Mangwana"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
 		}},
 		"so": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -2186,6 +4596,34 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"year":   {future: map[string]string{"few": "за {0} г.", "one": "за {0} г.", "other": "за {0} г."}, past: map[string]string{"few": "пре {0} г.", "one": "пре {0} г.", "other": "пре {0} г."}, auto: map[int]string{-1: "прошле г.", 0: "ове г.", 1: "следеће г."}},
 			},
 		}},
+		"sr-Cyrl-BA": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"few": "за {0} дана", "one": "за {0} дан", "other": "за {0} дана"}, past: map[string]string{"few": "прије {0} дана", "one": "прије {0} дана", "other": "прије {0} дана"}, auto: map[int]string{-2: "прекјуче", -1: "јуче", 0: "данас", 1: "сутра", 2: "прекосутра"}},
+				"hour":    {future: map[string]string{"few": "за {0} сата", "one": "за {0} сат", "other": "за {0} сати"}, past: map[string]string{"few": "прије {0} сата", "one": "прије {0} сата", "other": "прије {0} сати"}, auto: map[int]string{0: "овог сата"}},
+				"minute":  {future: map[string]string{"few": "за {0} минута", "one": "за {0} минут", "other": "за {0} минута"}, past: map[string]string{"few": "прије {0} минута", "one": "прије {0} минута", "other": "прије {0} минута"}, auto: map[int]string{0: "овог минута"}},
+				"month":   {future: map[string]string{"few": "за {0} мјесеца", "one": "за {0} мјесец", "other": "за {0} мјесеци"}, past: map[string]string{"few": "прије {0} мјесеца", "one": "прије {0} мјесеца", "other": "прије {0} мјесеци"}, auto: map[int]string{-1: "прошлог мјесеца", 0: "овог мјесеца", 1: "сљедећег мјесеца"}},
+				"quarter": {future: map[string]string{"few": "за {0} квартала", "one": "за {0} квартал", "other": "за {0} квартала"}, past: map[string]string{"few": "прије {0} квартала", "one": "прије {0} квартала", "other": "прије {0} квартала"}, auto: map[int]string{-1: "прошлог квартала", 0: "овог квартала", 1: "сљедећег квартала"}},
+				"second":  {future: map[string]string{"few": "за {0} секунде", "one": "за {0} секунду", "other": "за {0} секунди"}, past: map[string]string{"few": "прије {0} секунде", "one": "прије {0} секунде", "other": "прије {0} секунди"}, auto: map[int]string{0: "сада"}},
+				"week":    {future: map[string]string{"few": "за {0} седмице", "one": "за {0} седмицу", "other": "за {0} седмица"}, past: map[string]string{"few": "прије {0} седмице", "one": "прије {0} седмице", "other": "прије {0} седмица"}, auto: map[int]string{-1: "прошле седмице", 0: "ове седмице", 1: "сљедеће седмице"}},
+				"year":    {future: map[string]string{"few": "за {0} године", "one": "за {0} годину", "other": "за {0} година"}, past: map[string]string{"few": "прије {0} године", "one": "прије {0} године", "other": "прије {0} година"}, auto: map[int]string{-1: "прошле године", 0: "ове године", 1: "сљедеће године"}},
+			},
+			{
+				"day":     {future: map[string]string{"few": "за {0} д.", "one": "за {0} д.", "other": "за {0} д."}, past: map[string]string{"few": "прије {0} д.", "one": "прије {0} д.", "other": "прије {0} д."}, auto: map[int]string{-2: "прекјуче", -1: "јуче", 0: "данас", 1: "сутра", 2: "прекосутра"}},
+				"hour":    {future: map[string]string{"few": "за {0} ч.", "one": "за {0} ч.", "other": "за {0} ч."}, past: map[string]string{"few": "прије {0} ч.", "one": "прије {0} ч.", "other": "прије {0} ч."}, auto: map[int]string{0: "овог сата"}},
+				"minute":  {future: map[string]string{"few": "за {0} мин.", "one": "за {0} мин.", "other": "за {0} мин."}, past: map[string]string{"few": "прије {0} мин.", "one": "прије {0} мин.", "other": "прије {0} мин."}, auto: map[int]string{0: "овог минута"}},
+				"month":   {future: map[string]string{"few": "за {0} мјес.", "one": "за {0} мјес.", "other": "за {0} мјес."}, past: map[string]string{"few": "прије {0} мјес.", "one": "прије {0} мјес.", "other": "прије {0} мјес."}, auto: map[int]string{-1: "прошлог мјес.", 0: "овог мјес.", 1: "сљедећег мјес."}},
+				"quarter": {future: map[string]string{"few": "за {0} кв.", "one": "за {0} кв.", "other": "за {0} кв."}, past: map[string]string{"few": "прије {0} кв.", "one": "прије {0} кв.", "other": "прије {0} кв."}, auto: map[int]string{-1: "прошлог квартала", 0: "овог квартала", 1: "сљедећег квартала"}},
+				"second":  {future: map[string]string{"few": "за {0} сек.", "one": "за {0} сек.", "other": "за {0} сек."}, past: map[string]string{"few": "прије {0} сек.", "one": "прије {0} сек.", "other": "прије {0} сек."}, auto: map[int]string{0: "сада"}},
+				"week":    {future: map[string]string{"few": "за {0} седм.", "one": "за {0} седм.", "other": "за {0} седм."}, past: map[string]string{"few": "прије {0} седм.", "one": "прије {0} седм.", "other": "прије {0} седм."}, auto: map[int]string{-1: "прошле седм.", 0: "ове седм.", 1: "сљедеће седм."}},
+				"year":    {future: map[string]string{"few": "за {0} год.", "one": "за {0} год.", "other": "за {0} год."}, past: map[string]string{"few": "прије {0} год.", "one": "прије {0} год.", "other": "прије {0} год."}, auto: map[int]string{-1: "прошле год.", 0: "ове год.", 1: "сљедеће год."}},
+			},
+			{
+				"month":  {future: map[string]string{"few": "за {0} м.", "one": "за {0} м.", "other": "за {0} м."}, past: map[string]string{"few": "прије {0} м.", "one": "прије {0} м.", "other": "прије {0} м."}, auto: map[int]string{-1: "прошлог мјес.", 0: "овог мјес.", 1: "сљедећег м."}},
+				"second": {future: map[string]string{"few": "за {0} с.", "one": "за {0} с.", "other": "за {0} с."}, past: map[string]string{"few": "прије {0} с.", "one": "прије {0} с.", "other": "прије {0} с."}, auto: map[int]string{0: "сада"}},
+				"week":   {future: map[string]string{"few": "за {0} с.", "one": "за {0} с.", "other": "за {0} с."}, past: map[string]string{"few": "прије {0} с.", "one": "прије {0} с.", "other": "прије {0} с."}, auto: map[int]string{-1: "прошле с.", 0: "ове с.", 1: "сљедеће с."}},
+				"year":   {future: map[string]string{"few": "за {0} г.", "one": "за {0} г.", "other": "за {0} г."}, past: map[string]string{"few": "прије {0} г.", "one": "прије {0} г.", "other": "прије {0} г."}, auto: map[int]string{-1: "прошле г.", 0: "ове г.", 1: "сљедеће г."}},
+			},
+		}},
 		"sr-Latn": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"few": "za {0} dana", "one": "za {0} dan", "other": "za {0} dana"}, past: map[string]string{"few": "pre {0} dana", "one": "pre {0} dana", "other": "pre {0} dana"}, auto: map[int]string{-2: "prekjuče", -1: "juče", 0: "danas", 1: "sutra", 2: "prekosutra"}},
@@ -2213,6 +4651,76 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"week":   {future: map[string]string{"few": "za {0} n.", "one": "za {0} n.", "other": "za {0} n."}, past: map[string]string{"few": "pre {0} n.", "one": "pre {0} n.", "other": "pre {0} n."}, auto: map[int]string{-1: "prošle n.", 0: "ove n.", 1: "sledeće n."}},
 				"year":   {future: map[string]string{"few": "za {0} g.", "one": "za {0} g.", "other": "za {0} g."}, past: map[string]string{"few": "pre {0} g.", "one": "pre {0} g.", "other": "pre {0} g."}, auto: map[int]string{-1: "prošle g.", 0: "ove g.", 1: "sledeće g."}},
 			},
+		}},
+		"sr-Latn-BA": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"few": "za {0} dana", "one": "za {0} dan", "other": "za {0} dana"}, past: map[string]string{"few": "prije {0} dana", "one": "prije {0} dana", "other": "prije {0} dana"}, auto: map[int]string{-2: "prekjuče", -1: "juče", 0: "danas", 1: "sutra", 2: "prekosutra"}},
+				"hour":    {future: map[string]string{"few": "za {0} sata", "one": "za {0} sat", "other": "za {0} sati"}, past: map[string]string{"few": "prije {0} sata", "one": "prije {0} sata", "other": "prije {0} sati"}, auto: map[int]string{0: "ovog sata"}},
+				"minute":  {future: map[string]string{"few": "za {0} minuta", "one": "za {0} minut", "other": "za {0} minuta"}, past: map[string]string{"few": "prije {0} minuta", "one": "prije {0} minuta", "other": "prije {0} minuta"}, auto: map[int]string{0: "ovog minuta"}},
+				"month":   {future: map[string]string{"few": "za {0} mjeseca", "one": "za {0} mjesec", "other": "za {0} mjeseci"}, past: map[string]string{"few": "prije {0} mjeseca", "one": "prije {0} mjeseca", "other": "prije {0} mjeseci"}, auto: map[int]string{-1: "prošlog mjeseca", 0: "ovog mjeseca", 1: "sljedećeg mjeseca"}},
+				"quarter": {future: map[string]string{"few": "za {0} kvartala", "one": "za {0} kvartal", "other": "za {0} kvartala"}, past: map[string]string{"few": "prije {0} kvartala", "one": "prije {0} kvartala", "other": "prije {0} kvartala"}, auto: map[int]string{-1: "prošlog kvartala", 0: "ovog kvartala", 1: "sljedećeg kvartala"}},
+				"second":  {future: map[string]string{"few": "za {0} sekunde", "one": "za {0} sekundu", "other": "za {0} sekundi"}, past: map[string]string{"few": "prije {0} sekunde", "one": "prije {0} sekunde", "other": "prije {0} sekundi"}, auto: map[int]string{0: "sada"}},
+				"week":    {future: map[string]string{"few": "za {0} sedmice", "one": "za {0} sedmicu", "other": "za {0} sedmica"}, past: map[string]string{"few": "prije {0} sedmice", "one": "prije {0} sedmice", "other": "prije {0} sedmica"}, auto: map[int]string{-1: "prošle sedmice", 0: "ove sedmice", 1: "sljedeće sedmice"}},
+				"year":    {future: map[string]string{"few": "za {0} godine", "one": "za {0} godinu", "other": "za {0} godina"}, past: map[string]string{"few": "prije {0} godine", "one": "prije {0} godine", "other": "prije {0} godina"}, auto: map[int]string{-1: "prošle godine", 0: "ove godine", 1: "sljedeće godine"}},
+			},
+			{
+				"day":     {future: map[string]string{"few": "za {0} d.", "one": "za {0} d.", "other": "za {0} d."}, past: map[string]string{"few": "prije {0} d.", "one": "prije {0} d.", "other": "prije {0} d."}, auto: map[int]string{-2: "prekjuče", -1: "juče", 0: "danas", 1: "sutra", 2: "prekosutra"}},
+				"hour":    {future: map[string]string{"few": "za {0} č.", "one": "za {0} č.", "other": "za {0} č."}, past: map[string]string{"few": "prije {0} č.", "one": "prije {0} č.", "other": "prije {0} č."}, auto: map[int]string{0: "ovog sata"}},
+				"minute":  {future: map[string]string{"few": "za {0} min.", "one": "za {0} min.", "other": "za {0} min."}, past: map[string]string{"few": "prije {0} min.", "one": "prije {0} min.", "other": "prije {0} min."}, auto: map[int]string{0: "ovog minuta"}},
+				"month":   {future: map[string]string{"few": "za {0} mjes.", "one": "za {0} mjes.", "other": "za {0} mjes."}, past: map[string]string{"few": "prije {0} mjes.", "one": "prije {0} mjes.", "other": "prije {0} mjes."}, auto: map[int]string{-1: "prošlog mjes.", 0: "ovog mjes.", 1: "sljedećeg mjes."}},
+				"quarter": {future: map[string]string{"few": "za {0} kv.", "one": "za {0} kv.", "other": "za {0} kv."}, past: map[string]string{"few": "prije {0} kv.", "one": "prije {0} kv.", "other": "prije {0} kv."}, auto: map[int]string{-1: "prošlog kvartala", 0: "ovog kvartala", 1: "sljedećeg kvartala"}},
+				"second":  {future: map[string]string{"few": "za {0} sek.", "one": "za {0} sek.", "other": "za {0} sek."}, past: map[string]string{"few": "prije {0} sek.", "one": "prije {0} sek.", "other": "prije {0} sek."}, auto: map[int]string{0: "sada"}},
+				"week":    {future: map[string]string{"few": "za {0} sedm.", "one": "za {0} sedm.", "other": "za {0} sedm."}, past: map[string]string{"few": "prije {0} sedm.", "one": "prije {0} sedm.", "other": "prije {0} sedm."}, auto: map[int]string{-1: "prošle sedm.", 0: "ove sedm.", 1: "sljedeće sedm."}},
+				"year":    {future: map[string]string{"few": "za {0} god.", "one": "za {0} god.", "other": "za {0} god."}, past: map[string]string{"few": "prije {0} god.", "one": "prije {0} god.", "other": "prije {0} god."}, auto: map[int]string{-1: "prošle god.", 0: "ove god.", 1: "sljedeće god."}},
+			},
+			{
+				"month":  {future: map[string]string{"few": "za {0} m.", "one": "za {0} m.", "other": "za {0} m."}, past: map[string]string{"few": "prije {0} m.", "one": "prije {0} m.", "other": "prije {0} m."}, auto: map[int]string{-1: "prošlog mjes.", 0: "ovog mjes.", 1: "sljedećeg m."}},
+				"second": {future: map[string]string{"few": "za {0} s.", "one": "za {0} s.", "other": "za {0} s."}, past: map[string]string{"few": "prije {0} s.", "one": "prije {0} s.", "other": "prije {0} s."}, auto: map[int]string{0: "sada"}},
+				"week":   {future: map[string]string{"few": "za {0} s.", "one": "za {0} s.", "other": "za {0} s."}, past: map[string]string{"few": "prije {0} s.", "one": "prije {0} s.", "other": "prije {0} s."}, auto: map[int]string{-1: "prošle s.", 0: "ove s.", 1: "sljedeće s."}},
+				"year":   {future: map[string]string{"few": "za {0} g.", "one": "za {0} g.", "other": "za {0} g."}, past: map[string]string{"few": "prije {0} g.", "one": "prije {0} g.", "other": "prije {0} g."}, auto: map[int]string{-1: "prošle g.", 0: "ove g.", 1: "sljedeće g."}},
+			},
+		}},
+		"st": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"su": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "kamari", 0: "dinten ieu", 1: "énjing"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "taun kamari", 0: "taun ieu", 1: "taun payun"}},
+			},
+			nil,
+			nil,
+		}},
+		"su-Latn": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "kamari", 0: "dinten ieu", 1: "énjing"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "taun kamari", 0: "taun ieu", 1: "taun payun"}},
+			},
+			nil,
+			nil,
 		}},
 		"sv": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -2263,6 +4771,44 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			{
 				"hour": {future: map[string]string{"one": "baada ya saa {0}", "other": "baada ya saa {0}"}, past: map[string]string{"one": "Saa {0} iliyopita", "other": "Saa {0} zilizopita"}, auto: map[int]string{0: "saa hii"}},
 			},
+		}},
+		"sw-CD": {styles: [3]map[string]*rtfCLDRUnit{
+			nil,
+			nil,
+			nil,
+		}},
+		"syr": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "ܒܚܕ ܝܘܡܐ", "other": "ܒ{0} ܝܘܡܢ̈ܐ"}, past: map[string]string{"one": "ܡ̣ܢ ܩܕܡ ܚܕ ܝܘܡܐ", "other": "ܡ̣ܢ ܩܕܡ {0} ܝܘܡܢ̈ܐ"}, auto: map[int]string{-1: "ܐܬܡܠܝ", 0: "ܐܕܝܘܡ", 1: "ܩܘܕܡܐ"}},
+				"hour":    {future: map[string]string{"one": "ܒܚܕܐ ܫܥܬܐ", "other": "ܒ{0} ܫܥ̈ܐ"}, past: map[string]string{"one": "ܡ̣ܢ ܩܕܡ ܚܕܐ ܫܥܬܐ", "other": "ܡ̣ܢ ܩܕܡ {0} ܫܥ̈ܐ"}, auto: map[int]string{0: "ܗܕܐ ܫܥܬܐ"}},
+				"minute":  {future: map[string]string{"one": "ܒܚܕܐ ܩܛܝܢܬܐ", "other": "ܒ{0} ܩܛܝ̈ܢܐ"}, past: map[string]string{"one": "ܡ̣ܢ ܩܕܡ ܚܕܐ ܩܛܝܢܬܐ", "other": "ܡ̣ܢ ܩܕܡ {0} ܩܛܝ̈ܢܐ"}, auto: map[int]string{0: "ܗܢܐ ܩܛܝܢܬܐ"}},
+				"month":   {future: map[string]string{"one": "ܒܚܕ ܝܪܚܐ", "other": "ܒ{0} ܝܪ̈ܚܐ"}, past: map[string]string{"one": "ܡ̣ܢ ܩܕܡ ܚܕ ܝܪܚܐ", "other": "ܡ̣ܢ ܩܕܡ {0} ܝܪ̈ܚܐ"}, auto: map[int]string{-1: "ܝܪܚܐ ܐܚܪܝܐ", 0: "ܗܢܐ ܝܪܚܐ", 1: "ܝܪܚܐ ܕܐܬܐ"}},
+				"quarter": {future: map[string]string{"one": "ܒܚܕ ܪܘܒܥܐ", "other": "ܒ{0} ܪ̈ܘܒܥܐ"}, past: map[string]string{"one": "ܡ̣ܢ ܩܕܡ ܚܕ ܪܘܒܥܐ", "other": "ܡ̣ܢ ܩܕܡ {0} ܪ̈ܘܒܥܐ"}, auto: map[int]string{-1: "ܪܘܒܥܐ ܕܥܒܪ", 0: "ܗܢܐ ܪܘܒܥܐ", 1: "ܪܘܒܥܐ ܕܐܬܐ"}},
+				"second":  {future: map[string]string{"one": "ܒܚܕ ܪܦܦܐ", "other": "ܒ{0} ܪ̈ܦܦܐ"}, past: map[string]string{"one": "ܡ̣ܢ ܩܕܡ ܚܕ ܪܦܦܐ", "other": "ܡ̣ܢ ܩܕܡ {0} ܖ̈ܦܦܐ"}, auto: map[int]string{0: "ܗܫܐ"}},
+				"week":    {future: map[string]string{"one": "ܒܚܕ ܫܒܘܥܐ", "other": "ܒ{0} ܫܒ̈ܘܥܐ"}, past: map[string]string{"one": "ܡ̣ܢ ܩܕܡ ܚܕ ܫܒܘܥܐ", "other": "ܡ̣ܢ ܩܕܡ {0} ܫܒ̈ܘܥܐ"}, auto: map[int]string{-1: "ܫܒܘܥܐ ܐܚܪܝܐ", 0: "ܗܢܐ ܫܒܘܥܐ", 1: "ܫܒܘܥܐ ܕܐܬܐ"}},
+				"year":    {future: map[string]string{"one": "ܒܚܕܐ ܫܢܬܐ", "other": "ܒ{0} ܫܢܝ̈ܐ"}, past: map[string]string{"one": "ܡ̣ܢ ܩܕܡ ܚܕܐ ܫܢܬܐ", "other": "ܡ̣ܢ ܩܕܡ {0} ܫܢܝ̈ܐ"}, auto: map[int]string{-1: "ܐܫܬܩܕܝ", 0: "ܗܕܐ ܫܢܬܐ", 1: "ܫܢܬܐ ܕܐܬܝܐ"}},
+			},
+			{
+				"day":   {future: map[string]string{"one": "ܒܚܕ ܝܘܡܐ", "other": "ܒ{0} ܝܘܡܢ̈ܐ"}, past: map[string]string{"one": "ܡ̣ܢ ܩܕܡ ܚܕ ܝܘܡܐ", "other": "ܡ̣ܢ ܩܕܡ {0} ܝܘܡܢ̈ܐ"}, auto: map[int]string{-1: "\u070fܬܡܠ", 0: "ܐܕܝܘܡ", 1: "\u070fܩܘܕܡ"}},
+				"month": {future: map[string]string{"one": "ܒܚܕ ܝܪܚܐ", "other": "ܒ{0} ܝܪ̈ܚܐ"}, past: map[string]string{"one": "ܡ̣ܢ ܩܕܡ ܚܕ ܝܪܚܐ", "other": "ܡ̣ܢ ܩܕܡ {0} ܝܖ̈ܚܐ"}, auto: map[int]string{-1: "\u070fܝܪܚ \u070fܐܚܪ", 0: "ܗܢ \u070fܝܪܚ", 1: "\u070fܝܪܚ ܕܐܬܐ"}},
+				"week":  {future: map[string]string{"one": "ܒܚܕ ܫܒܘܥܐ", "other": "ܒ{0} ܫܒ̈ܘܥܐ"}, past: map[string]string{"one": "ܡ̣ܢ ܩܕܡ ܚܕ ܫܒܘܥܐ", "other": "ܡ̣ܢ ܩܕܡ {0} ܫܒ̈ܘܥܐ"}, auto: map[int]string{-1: "\u070fܫܒܘ \u070fܐܚܪ", 0: "ܗܢ \u070fܫܒܘ", 1: "\u070fܫܒܘ ܕܐܬܐ"}},
+				"year":  {future: map[string]string{"one": "ܒܚܕܐ ܫܢܬܐ", "other": "ܒ{0} ܫܢܝ̈ܐ"}, past: map[string]string{"one": "ܡ̣ܢ ܩܕܡ ܚܕܐ ܫܢܬܐ", "other": "ܡ̣ܢ ܩܕܡ {0} ܫܢܝ̈ܐ"}, auto: map[int]string{-1: "\u070fܫܬܩܕ", 0: "ܗܕ \u070fܫܢ", 1: "\u070fܫܢ ܕܐܬܝܐ"}},
+			},
+			nil,
+		}},
+		"szl": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
 		}},
 		"ta": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -2317,6 +4863,42 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"second":  {future: map[string]string{"one": "{0} సెక.లో", "other": "{0} సెక. లో"}, past: map[string]string{"one": "{0} సెక. క్రితం", "other": "{0} సెక. క్రితం"}, auto: map[int]string{0: "ప్రస్తుతం"}},
 				"year":    {future: map[string]string{"one": "{0} సం.లో", "other": "{0} సం.ల్లో"}, past: map[string]string{"one": "{0} సం. క్రితం", "other": "{0} సం. క్రితం"}, auto: map[int]string{-1: "గత సం.", 0: "ఈ సం.", 1: "తదుపరి సం."}},
 			},
+		}},
+		"teo": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Jaan", 0: "Lolo", 1: "Moi"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"tg": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "пас аз {0} рӯз"}, past: map[string]string{"other": "{0} рӯз пеш"}, auto: map[int]string{-1: "дирӯз", 0: "имрӯз", 1: "фардо"}},
+				"hour":    {future: map[string]string{"other": "пас аз {0} соат"}, past: map[string]string{"other": "{0} соат пеш"}, auto: map[int]string{0: "соати ҷорӣ"}},
+				"minute":  {future: map[string]string{"other": "пас аз {0} дақиқа"}, past: map[string]string{"other": "{0} дақиқа пеш"}, auto: map[int]string{0: "дақиқаи ҷорӣ"}},
+				"month":   {future: map[string]string{"other": "пас аз {0} моҳ"}, past: map[string]string{"other": "{0} моҳ пеш"}, auto: map[int]string{-1: "моҳи гузашта", 0: "моҳи ҷорӣ", 1: "моҳи оянда"}},
+				"quarter": {future: map[string]string{"other": "пас аз {0} чоряк"}, past: map[string]string{"other": "{0} чоряк пеш"}, auto: map[int]string{-1: "чоряки гузашта", 0: "чоряки ҷорӣ", 1: "чоряки оянда"}},
+				"second":  {future: map[string]string{"other": "пас аз {0} сония"}, past: map[string]string{"other": "{0} сония пеш"}, auto: map[int]string{0: "ҳозир"}},
+				"week":    {future: map[string]string{"other": "пас аз {0} ҳафта"}, past: map[string]string{"other": "{0} ҳафта пеш"}, auto: map[int]string{-1: "ҳафтаи гузашта", 0: "ҳафтаи ҷорӣ", 1: "ҳафтаи оянда"}},
+				"year":    {future: map[string]string{"other": "пас аз {0} сол"}, past: map[string]string{"other": "{0} сол пеш"}, auto: map[int]string{-1: "соли гузашта", 0: "соли ҷорӣ", 1: "соли оянда"}},
+			},
+			{
+				"hour":    {future: map[string]string{"other": "пас аз {0} ст."}, past: map[string]string{"other": "{0} ст. пеш"}, auto: map[int]string{0: "соати ҷорӣ"}},
+				"minute":  {future: map[string]string{"other": "пас аз {0} дақ."}, past: map[string]string{"other": "{0} дақ. пеш"}, auto: map[int]string{0: "дақиқаи ҷорӣ"}},
+				"month":   {future: map[string]string{"other": "пас аз {0} м."}, past: map[string]string{"other": "{0} м. пеш"}, auto: map[int]string{-1: "моҳи г.", 0: "моҳи ҷ.", 1: "моҳи о."}},
+				"quarter": {future: map[string]string{"other": "пас аз {0} чр."}, past: map[string]string{"other": "{0} чр. пеш"}, auto: map[int]string{-1: "чоряки гузашта", 0: "чоряки ҷорӣ", 1: "чоряки оянда"}},
+				"second":  {future: map[string]string{"other": "пас аз {0} сон."}, past: map[string]string{"other": "{0} сон. пеш"}, auto: map[int]string{0: "ҳозир"}},
+				"week":    {future: map[string]string{"other": "пас аз {0} ҳ."}, past: map[string]string{"other": "{0} ҳ. пеш"}, auto: map[int]string{-1: "ҳафтаи г.", 0: "ҳафтаи ҷ.", 1: "ҳафтаи о."}},
+				"year":    {future: map[string]string{"other": "пас аз {0} с."}, past: map[string]string{"other": "{0} с. пеш"}, auto: map[int]string{-1: "соли г.", 0: "соли ҷ.", 1: "соли о."}},
+			},
+			nil,
 		}},
 		"th": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -2385,6 +4967,53 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"week":    {future: map[string]string{"one": "{0} h-den", "other": "{0} h-den"}, past: map[string]string{"one": "{0} h. öň", "other": "{0} h. öň"}, auto: map[int]string{-1: "geçen hepde", 0: "şu hepde", 1: "indiki hepde"}},
 			},
 		}},
+		"tn": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "maabane", 0: "gompieno", 1: "kamoso"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "kgwedi e fetileng", 0: "kgwedi eno", 1: "kgwedi e tlang"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "beke e fetileng", 0: "beke eno", 1: "beke e tlang"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "ngogola", 0: "monongwaga", 1: "ngwaga o tlang"}},
+			},
+			nil,
+			nil,
+		}},
+		"to": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "ʻi he ʻaho ʻe {0}"}, past: map[string]string{"other": "ʻaho ʻe {0} kuoʻosi"}, auto: map[int]string{-2: "ʻaneheafi", -1: "ʻaneafi", 0: "ʻahó ni", 1: "ʻapongipongi", 2: "ʻahepongipongi"}},
+				"hour":    {future: map[string]string{"other": "ʻi he houa ʻe {0}"}, past: map[string]string{"other": "houa ʻe {0} kuoʻosi"}, auto: map[int]string{0: "ko e houa ʻeni"}},
+				"minute":  {future: map[string]string{"other": "ʻi he miniti ʻe {0}"}, past: map[string]string{"other": "miniti ʻe {0} kuoʻosi"}, auto: map[int]string{0: "ko e miniti ʻeni"}},
+				"month":   {future: map[string]string{"other": "ʻi he māhina ʻe {0}"}, past: map[string]string{"other": "māhina ʻe {0} kuoʻosi"}, auto: map[int]string{-1: "māhina kuoʻosi", 0: "māhiná ni", 1: "māhina kahaʻu"}},
+				"quarter": {future: map[string]string{"other": "ʻi he kuata ʻe {0}"}, past: map[string]string{"other": "kuata ʻe {0} kuoʻosi"}, auto: map[int]string{-1: "kuata kuoʻosi", 0: "kuata koʻeni", 1: "kuata hoko"}},
+				"second":  {future: map[string]string{"other": "ʻi he sekoni ʻe {0}"}, past: map[string]string{"other": "sekoni ʻe {0} kuoʻosi"}, auto: map[int]string{0: "taimí ni"}},
+				"week":    {future: map[string]string{"other": "ʻi he uike ʻe {0}"}, past: map[string]string{"other": "uike ʻe {0} kuoʻosi"}, auto: map[int]string{-1: "uike kuoʻosi", 0: "uiké ni", 1: "uike kahaʻu"}},
+				"year":    {future: map[string]string{"other": "ʻi he taʻu ʻe {0}"}, past: map[string]string{"other": "taʻu ʻe {0} kuoʻosi"}, auto: map[int]string{-1: "taʻu kuoʻosi", 0: "taʻú ni", 1: "taʻu kahaʻu"}},
+			},
+			{
+				"day":   {future: map[string]string{"other": "ʻi he ʻaho ʻe {0}"}, past: map[string]string{"other": "ʻaho ʻe {0} kuoʻosi"}, auto: map[int]string{-2: "ʻahn", -1: "ʻane", 0: "ʻa.ni", 1: "ʻapo", 2: "ʻahepongipongi"}},
+				"month": {future: map[string]string{"other": "ʻi he māhina ʻe {0}"}, past: map[string]string{"other": "māhina ʻe {0} kuoʻosi"}, auto: map[int]string{-1: "mh.ʻosi", 0: "mh.ni", 1: "mh.haʻu"}},
+				"week":  {future: map[string]string{"other": "ʻi he uike ʻe {0}"}, past: map[string]string{"other": "uike ʻe {0} kuoʻosi"}, auto: map[int]string{-1: "ui.ʻosi", 0: "ui.ni", 1: "ui.haʻu"}},
+				"year":  {future: map[string]string{"other": "ʻi he taʻu ʻe {0}"}, past: map[string]string{"other": "taʻu ʻe {0} kuoʻosi"}, auto: map[int]string{-1: "t.ʻosi", 0: "t.ni", 1: "t.haʻu"}},
+			},
+			nil,
+		}},
+		"tok": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "tenpo suno kama {0}"}, past: map[string]string{"other": "tenpo suno pini {0}"}, auto: map[int]string{-1: "tenpo suno pini", 0: "tenpo suno ni", 1: "tenpo suno kama"}},
+				"hour":    {future: map[string]string{"other": "tenpo ilo kama {0}"}, past: map[string]string{"other": "tenpo ilo pini {0}"}, auto: map[int]string{0: "tenpo ilo ni"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "tenpo mun kama {0}"}, past: map[string]string{"other": "tenpo mun pini {0}"}, auto: map[int]string{-1: "tenpo mun pini", 0: "tenpo mun ni", 1: "tenpo mun kama"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "tenpo esun kama {0}"}, past: map[string]string{"other": "tenpo esun pini {0}"}, auto: map[int]string{-1: "tenpo esun pini", 0: "tenpo esun ni", 1: "tenpo esun kama"}},
+				"year":    {future: map[string]string{"other": "tenpo sike kama {0}"}, past: map[string]string{"other": "tenpo sike pini {0}"}, auto: map[int]string{-1: "tenpo sike pini", 0: "tenpo sike ni", 1: "tenpo sike wan"}},
+			},
+			nil,
+			nil,
+		}},
 		"tr": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "{0} gün sonra", "other": "{0} gün sonra"}, past: map[string]string{"one": "{0} gün önce", "other": "{0} gün önce"}, auto: map[int]string{-2: "evvelsi gün", -1: "dün", 0: "bugün", 1: "yarın", 2: "öbür gün"}},
@@ -2403,6 +5032,81 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"second":  {future: map[string]string{"one": "{0} sn. sonra", "other": "{0} sn. sonra"}, past: map[string]string{"one": "{0} sn. önce", "other": "{0} sn. önce"}, auto: map[int]string{0: "şimdi"}},
 				"week":    {future: map[string]string{"one": "{0} hf. sonra", "other": "{0} hf. sonra"}, past: map[string]string{"one": "{0} hf. önce", "other": "{0} hf. önce"}, auto: map[int]string{-1: "geçen hf.", 0: "bu hf.", 1: "gelecek hf."}},
 			},
+			nil,
+		}},
+		"tt": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "{0} көннән"}, past: map[string]string{"other": "{0} көн элек"}, auto: map[int]string{-1: "кичә", 0: "бүген", 1: "иртәгә"}},
+				"hour":    {future: map[string]string{"other": "{0} сәгатьтән"}, past: map[string]string{"other": "{0} сәгать элек"}, auto: map[int]string{0: "бу сәгатьтә"}},
+				"minute":  {future: map[string]string{"other": "{0} минуттан"}, past: map[string]string{"other": "{0} минут элек"}, auto: map[int]string{0: "бу минутта"}},
+				"month":   {future: map[string]string{"other": "{0} айдан"}, past: map[string]string{"other": "{0} ай элек"}, auto: map[int]string{-1: "узган айда", 0: "бу айда", 1: "киләсе айда"}},
+				"quarter": {future: map[string]string{"other": "{0} кварталдан"}, past: map[string]string{"other": "{0} квартал элек"}, auto: map[int]string{-1: "узган кварталда", 0: "бу кварталда", 1: "киләсе кварталда"}},
+				"second":  {future: map[string]string{"other": "{0} секундтан"}, past: map[string]string{"other": "{0} секунд элек"}, auto: map[int]string{0: "хәзер"}},
+				"week":    {future: map[string]string{"other": "{0} атнадан"}, past: map[string]string{"other": "{0} атна элек"}, auto: map[int]string{-1: "узган атнада", 0: "бу атнада", 1: "киләсе атнада"}},
+				"year":    {future: map[string]string{"other": "{0} елдан"}, past: map[string]string{"other": "{0} ел элек"}, auto: map[int]string{-1: "узган ел", 0: "быел", 1: "киләсе елда"}},
+			},
+			{
+				"hour":    {future: map[string]string{"other": "{0} сәг."}, past: map[string]string{"other": "{0} сәг. элек"}, auto: map[int]string{0: "бу сәгатьтә"}},
+				"minute":  {future: map[string]string{"other": "{0} мин."}, past: map[string]string{"other": "{0} мин. элек"}, auto: map[int]string{0: "бу минутта"}},
+				"quarter": {future: map[string]string{"other": "{0} кв."}, past: map[string]string{"other": "{0} кв. элек"}, auto: map[int]string{-1: "узган кварталда", 0: "бу кварталда", 1: "киләсе кварталда"}},
+				"second":  {future: map[string]string{"other": "{0} с."}, past: map[string]string{"other": "{0} с. элек"}, auto: map[int]string{0: "хәзер"}},
+			},
+			nil,
+		}},
+		"twq": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Bi", 0: "Hõo", 1: "Suba"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"tyv": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "эрткен чыл", 0: "амгы чыл", 1: "келир чыл"}},
+			},
+			nil,
+			nil,
+		}},
+		"tzm": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Assenaṭ", 0: "Assa", 1: "Asekka"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"ug": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "{0} كۈندىن كېيىن", "other": "{0} كۈندىن كېيىن"}, past: map[string]string{"one": "{0} كۈن ئىلگىرى", "other": "{0} كۈن ئىلگىرى"}, auto: map[int]string{-1: "تۈنۈگۈن", 0: "بۈگۈن", 1: "ئەتە"}},
+				"hour":    {future: map[string]string{"one": "{0} سائەتتىن كېيىن", "other": "{0} سائەتتىن كېيىن"}, past: map[string]string{"one": "{0} سائەت ئىلگىرى", "other": "{0} سائەت ئىلگىرى"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "{0} مىنۇتتىن كېيىن", "other": "{0} مىنۇتتىن كېيىن"}, past: map[string]string{"one": "{0} مىنۇت ئىلگىرى", "other": "{0} مىنۇت ئىلگىرى"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "{0} ئايدىن كېيىن", "other": "{0} ئايدىن كېيىن"}, past: map[string]string{"one": "{0} ئاي ئىلگىرى", "other": "{0} ئاي ئىلگىرى"}, auto: map[int]string{-1: "ئۆتكەن ئاي", 0: "بۇ ئاي", 1: "كېلەر ئاي"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"one": "{0} سېكۇنتتىن كېيىن", "other": "{0} سېكۇنتتىن كېيىن"}, past: map[string]string{"one": "{0} سېكۇنت ئىلگىرى", "other": "{0} سېكۇنت ئىلگىرى"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"one": "{0} ھەپتىدىن كېيىن", "other": "{0} ھەپتىدىن كېيىن"}, past: map[string]string{"one": "{0} ھەپتە ئىلگىرى", "other": "{0} ھەپتە ئىلگىرى"}, auto: map[int]string{-1: "ئۆتكەن ھەپتە", 0: "بۇ ھەپتە", 1: "كېلەر ھەپتە"}},
+				"year":    {future: map[string]string{"one": "{0} يىلدىن كېيىن", "other": "{0} يىلدىن كېيىن"}, past: map[string]string{"one": "{0} يىل ئىلگىرى", "other": "{0} يىل ئىلگىرى"}, auto: map[int]string{-1: "ئۆتكەن يىل", 0: "بۇ يىل", 1: "كېلەر يىل"}},
+			},
+			nil,
 			nil,
 		}},
 		"uk": {styles: [3]map[string]*rtfCLDRUnit{
@@ -2476,6 +5180,30 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"week":    {future: map[string]string{"one": "{0} ہفتہ میں", "other": "{0} ہفتے میں"}, past: map[string]string{"one": "{0} ہفتہ پہلے", "other": "{0} ہفتے پہلے"}, auto: map[int]string{-1: "پچھلے ہفتہ", 0: "اس ہفتہ", 1: "اگلے ہفتہ"}},
 			},
 		}},
+		"ur-IN": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":    {future: map[string]string{"one": "{0} دن میں", "other": "{0} دنوں میں"}, past: map[string]string{"one": "{0} دن پہلے", "other": "{0} دنوں پہلے"}, auto: map[int]string{-2: "گزشتہ پرسوں", -1: "گزشتہ کل", 0: "آج", 1: "آئندہ کل", 2: "آنے والا پرسوں"}},
+				"hour":   {future: map[string]string{"one": "{0} گھنٹے میں", "other": "{0} گھنٹے میں"}, past: map[string]string{"one": "{0} گھنٹہ پہلے", "other": "{0} گھنٹے پہلے"}, auto: map[int]string{0: "اس گھنٹے"}},
+				"minute": {future: map[string]string{"one": "{0} منٹ میں", "other": "{0} منٹ میں"}, past: map[string]string{"one": "{0} منٹ قبل", "other": "{0} منٹ قبل"}, auto: map[int]string{0: "اس منٹ"}},
+				"month":  {future: map[string]string{"one": "{0} ماہ میں", "other": "{0} ماہ میں"}, past: map[string]string{"one": "{0} ماہ قبل", "other": "{0} ماہ قبل"}, auto: map[int]string{-1: "گزشتہ ماہ", 0: "اس ماہ", 1: "اگلے ماہ"}},
+				"second": {future: map[string]string{"one": "{0} سیکنڈ میں", "other": "{0} سیکنڈ میں"}, past: map[string]string{"one": "{0} سیکنڈ قبل", "other": "{0} سیکنڈ قبل"}, auto: map[int]string{0: "اب"}},
+				"week":   {future: map[string]string{"one": "{0} ہفتہ میں", "other": "{0} ہفتوں میں"}, past: map[string]string{"one": "{0} ہفتہ قبل", "other": "{0} ہفتے قبل"}, auto: map[int]string{-1: "گزشتہ ہفتہ", 0: "اس ہفتہ", 1: "اگلے ہفتہ"}},
+				"year":   {future: map[string]string{"one": "{0} سال میں", "other": "{0} سالوں میں"}, past: map[string]string{"one": "{0} سال پہلے", "other": "{0} سال پہلے"}, auto: map[int]string{-1: "گزشتہ سال", 0: "اس سال", 1: "اگلے سال"}},
+			},
+			{
+				"day":   {future: map[string]string{"one": "{0} دنوں میں", "other": "{0} دنوں میں"}, past: map[string]string{"one": "{0} دن پہلے", "other": "{0} دن پہلے"}, auto: map[int]string{-2: "گزشتہ پرسوں", -1: "گزشتہ کل", 0: "آج", 1: "آئندہ کل", 2: "آنے والا پرسوں"}},
+				"hour":  {future: map[string]string{"one": "{0} گھنٹے میں", "other": "{0} گھنٹے میں"}, past: map[string]string{"one": "{0} گھنٹے قبل", "other": "{0} گھنٹے قبل"}, auto: map[int]string{0: "اس گھنٹے"}},
+				"month": {future: map[string]string{"one": "{0} ماہ میں", "other": "{0} ماہ میں"}, past: map[string]string{"one": "{0} ماہ قبل", "other": "{0} ماہ قبل"}, auto: map[int]string{-1: "پچھلے مہینہ", 0: "اس مہینہ", 1: "اگلے مہینہ"}},
+				"week":  {future: map[string]string{"one": "{0} ہفتے میں", "other": "{0} ہفتے میں"}, past: map[string]string{"one": "{0} ہفتے قبل", "other": "{0} ہفتے قبل"}, auto: map[int]string{-1: "پچھلے ہفتہ", 0: "اس ہفتہ", 1: "اگلے ہفتہ"}},
+				"year":  {future: map[string]string{"one": "{0} سال میں", "other": "{0} سالوں میں"}, past: map[string]string{"one": "{0} سال پہلے", "other": "{0} سالوں پہلے"}, auto: map[int]string{-1: "گزشتہ سال", 0: "اس سال", 1: "اگلے سال"}},
+			},
+			{
+				"day":   {future: map[string]string{"one": "{0} دنوں میں", "other": "{0} دنوں میں"}, past: map[string]string{"one": "{0} دن قبل", "other": "{0} دن قبل"}, auto: map[int]string{-2: "گزشتہ پرسوں", -1: "گزشتہ کل", 0: "آج", 1: "آئندہ کل", 2: "آنے والا پرسوں"}},
+				"hour":  {future: map[string]string{"one": "{0} گھنٹے میں", "other": "{0} گھنٹوں میں"}, past: map[string]string{"one": "{0} گھنٹہ قبل", "other": "{0} گھنٹے قبل"}, auto: map[int]string{0: "اس گھنٹے"}},
+				"month": {future: map[string]string{"one": "{0} ماہ میں", "other": "{0} ماہ میں"}, past: map[string]string{"one": "{0} ماہ قبل", "other": "{0} ماہ قبل"}, auto: map[int]string{-1: "گزشتہ ماہ", 0: "اس ماہ", 1: "اگلے ماہ"}},
+				"week":  {future: map[string]string{"one": "{0} ہفتہ میں", "other": "{0} ہفتے میں"}, past: map[string]string{"one": "{0} ہفتہ قبل", "other": "{0} ہفتے قبل"}, auto: map[int]string{-1: "پچھلے ہفتہ", 0: "اس ہفتہ", 1: "اگلے ہفتہ"}},
+			},
+		}},
 		"uz": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"one": "{0} kundan keyin", "other": "{0} kundan keyin"}, past: map[string]string{"one": "{0} kun oldin", "other": "{0} kun oldin"}, auto: map[int]string{-1: "kecha", 0: "bugun", 1: "ertaga"}},
@@ -2495,6 +5223,34 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			{
 				"year": {future: map[string]string{"one": "{0} yildan keyin", "other": "{0} yildan keyin"}, past: map[string]string{"one": "{0} yil oldin", "other": "{0} yil oldin"}, auto: map[int]string{-1: "o‘tgan yil", 0: "bu yil", 1: "keyingi yil"}},
 			},
+		}},
+		"uz-Arab": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"uz-Cyrl": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "{0} кундан сўнг", "other": "{0} кундан сўнг"}, past: map[string]string{"one": "{0} кун олдин", "other": "{0} кун олдин"}, auto: map[int]string{-1: "кеча", 0: "бугун", 1: "эртага"}},
+				"hour":    {future: map[string]string{"one": "{0} соатдан сўнг", "other": "{0} соатдан сўнг"}, past: map[string]string{"one": "{0} соат олдин", "other": "{0} соат олдин"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "{0} дақиқадан сўнг", "other": "{0} дақиқадан сўнг"}, past: map[string]string{"one": "{0} дақиқа олдин", "other": "{0} дақиқа олдин"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "{0} ойдан сўнг", "other": "{0} ойдан сўнг"}, past: map[string]string{"one": "{0} ой аввал", "other": "{0} ой аввал"}, auto: map[int]string{-1: "ўтган ой", 0: "бу ой", 1: "кейинги ой"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"one": "{0} сониядан сўнг", "other": "{0} сониядан сўнг"}, past: map[string]string{"one": "{0} сония олдин", "other": "{0} сония олдин"}, auto: map[int]string{0: "ҳозир"}},
+				"week":    {future: map[string]string{"one": "{0} ҳафтадан сўнг", "other": "{0} ҳафтадан сўнг"}, past: map[string]string{"one": "{0} ҳафта олдин", "other": "{0} ҳафта олдин"}, auto: map[int]string{-1: "ўтган ҳафта", 0: "бу ҳафта", 1: "кейинги ҳафта"}},
+				"year":    {future: map[string]string{"one": "{0} йилдан сўнг", "other": "{0} йилдан сўнг"}, past: map[string]string{"one": "{0} йил аввал", "other": "{0} йил аввал"}, auto: map[int]string{-1: "ўтган йил", 0: "бу йил", 1: "кейинги йил"}},
+			},
+			nil,
+			nil,
 		}},
 		"uz-Latn": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -2516,6 +5272,75 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 				"year": {future: map[string]string{"one": "{0} yildan keyin", "other": "{0} yildan keyin"}, past: map[string]string{"one": "{0} yil oldin", "other": "{0} yil oldin"}, auto: map[int]string{-1: "o‘tgan yil", 0: "bu yil", 1: "keyingi yil"}},
 			},
 		}},
+		"vai": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "ꖴꖸ", 0: "ꗦꗷ", 1: "ꔻꕯ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"vai-Latn": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "kunu", 0: "wɛlɛ", 1: "sina"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"vai-Vaii": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "ꖴꖸ", 0: "ꗦꗷ", 1: "ꔻꕯ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"vec": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "tenpo {0} dì", "other": "tenpo {0} dì"}, past: map[string]string{"one": "che’l ze {0} dì", "other": "che i ze {0} dì"}, auto: map[int]string{-1: "jeri", 0: "uncó", 1: "doman"}},
+				"hour":    {future: map[string]string{"one": "tenpo {0} ora", "other": "tenpo {0} ore"}, past: map[string]string{"one": "che la ze {0} ora", "other": "che le ze {0} ore"}, auto: map[int]string{0: "‘sta ora"}},
+				"minute":  {future: map[string]string{"one": "tenpo {0} menuto", "other": "tenpo {0} menuti"}, past: map[string]string{"one": "che’l ze {0} menuto", "other": "che i ze {0} menuti"}, auto: map[int]string{0: "‘sto menuto"}},
+				"month":   {future: map[string]string{"one": "tenpo {0} meze", "other": "tenpo {0} mezi"}, past: map[string]string{"one": "che’l ze {0} meze", "other": "che i ze {0} mezi"}, auto: map[int]string{-1: "el meze pasà", 0: "‘sto meze", 1: "el meze che vien"}},
+				"quarter": {future: map[string]string{"one": "tenpo {0} trimestre", "other": "tenpo {0} trimestri"}, past: map[string]string{"one": "che’l ze {0} trimestre", "other": "che i ze {0} trimestri"}, auto: map[int]string{-1: "el trimestre pasà", 0: "‘sto trimestre", 1: "el trimestre che vien"}},
+				"second":  {future: map[string]string{"one": "tenpo {0} segondo", "other": "tenpo {0} segondi"}, past: map[string]string{"one": "che’l ze {0} segondo", "other": "che i ze {0} segondi"}, auto: map[int]string{0: "deso"}},
+				"week":    {future: map[string]string{"one": "tenpo {0} setemana", "other": "tenpo {0} setemane"}, past: map[string]string{"one": "che la ze {0} setemana", "other": "che le ze {0} setemane"}, auto: map[int]string{-1: "la setemana pasada", 0: "‘sta setemana", 1: "la setemana che vien"}},
+				"year":    {future: map[string]string{"one": "tenpo {0} ano", "other": "tenpo {0} ani"}, past: map[string]string{"one": "che’l ze {0} ano", "other": "che i ze {0} ani"}, auto: map[int]string{-1: "l’ano pasà", 0: "‘st’ano", 1: "l’ano che vien"}},
+			},
+			{
+				"minute":  {future: map[string]string{"one": "tenpo {0} men", "other": "tenpo {0} men"}, past: map[string]string{"one": "che’l ze {0} men", "other": "che i ze {0} men"}, auto: map[int]string{0: "‘sto men"}},
+				"quarter": {future: map[string]string{"one": "tenpo {0} trim", "other": "tenpo {0} trim"}, past: map[string]string{"one": "che’l ze {0} trim", "other": "che i ze {0} trim"}, auto: map[int]string{-1: "el trim pasà", 0: "‘sto trim", 1: "el trim che vien"}},
+				"second":  {future: map[string]string{"one": "tenpo {0} seg", "other": "tenpo {0} seg"}, past: map[string]string{"one": "che’l ze {0} seg", "other": "che i ze {0} seg"}, auto: map[int]string{0: "deso"}},
+				"week":    {future: map[string]string{"one": "tenpo {0} set", "other": "tenpo {0} set"}, past: map[string]string{"one": "che la ze {0} set", "other": "che le ze {0} set"}, auto: map[int]string{-1: "la set pasada", 0: "‘sta set", 1: "la set che vien"}},
+			},
+			{
+				"hour":    {future: map[string]string{"one": "tenpo {0} o", "other": "tenpo {0} o"}, past: map[string]string{"one": "che la ze {0} o", "other": "che le ze {0} o"}, auto: map[int]string{0: "‘sta o"}},
+				"minute":  {future: map[string]string{"one": "tenpo {0} m", "other": "tenpo {0} m"}, past: map[string]string{"one": "che’l ze {0} m", "other": "che i ze {0} m"}, auto: map[int]string{0: "‘sto m"}},
+				"month":   {future: map[string]string{"one": "tenpo {0} meze", "other": "tenpo {0} mezi"}, past: map[string]string{"one": "che’l ze {0} meze", "other": "che i ze {0} mezi"}, auto: map[int]string{-1: "meze pasà", 0: "‘sto meze", 1: "meze che vien"}},
+				"quarter": {future: map[string]string{"one": "tenpo {0} trim", "other": "tenpo {0} trim"}, past: map[string]string{"one": "che’l ze {0} trim", "other": "che i ze {0} trim"}, auto: map[int]string{-1: "trim pasà", 0: "‘sto trim", 1: "trim che vien"}},
+				"second":  {future: map[string]string{"one": "tenpo {0} s", "other": "tenpo {0} s"}, past: map[string]string{"one": "che’l ze {0} s", "other": "che i ze {0} s"}, auto: map[int]string{0: "deso"}},
+				"week":    {future: map[string]string{"one": "tenpo {0} set", "other": "tenpo {0} set"}, past: map[string]string{"one": "che la ze {0} set", "other": "che le ze {0} set"}, auto: map[int]string{-1: "set pasada", 0: "‘sta set", 1: "set che vien"}},
+				"year":    {future: map[string]string{"one": "tenpo {0} ano", "other": "tenpo {0} ani"}, past: map[string]string{"one": "che’l ze {0} ano", "other": "che i ze {0} ani"}, auto: map[int]string{-1: "ano pasà", 0: "‘st’ano", 1: "ano che vien"}},
+			},
+		}},
 		"vi": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"other": "sau {0} ngày nữa"}, past: map[string]string{"other": "{0} ngày trước"}, auto: map[int]string{-2: "Hôm kia", -1: "Hôm qua", 0: "Hôm nay", 1: "Ngày mai", 2: "Ngày kia"}},
@@ -2532,6 +5357,154 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			},
 			nil,
 		}},
+		"vmw": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"vun": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Ukou", 0: "Inu", 1: "Ngama"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"wae": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "i {0} tag", "other": "i {0} täg"}, past: map[string]string{"one": "vor {0} tag", "other": "vor {0} täg"}, auto: map[int]string{-2: "Vorgešter", -1: "Gešter", 0: "Hitte", 1: "Móre", 2: "Ubermóre"}},
+				"hour":    {future: map[string]string{"one": "i {0} stund", "other": "i {0} stunde"}, past: map[string]string{"one": "vor {0} stund", "other": "vor {0} stunde"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"one": "i {0} minüta", "other": "i {0} minüte"}, past: map[string]string{"one": "vor {0} minüta", "other": "vor {0} minüte"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "I {0} mánet", "other": "I {0} mánet"}, past: map[string]string{"one": "vor {0} mánet", "other": "vor {0} mánet"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"one": "i {0} sekund", "other": "i {0} sekunde"}, past: map[string]string{"one": "vor {0} sekund", "other": "vor {0} sekunde"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"one": "i {0} wuča", "other": "i {0} wučä"}, past: map[string]string{"one": "vor {0} wuča", "other": "cor {0} wučä"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"one": "I {0} jár", "other": "I {0} jár"}, past: map[string]string{"one": "vor {0} jár", "other": "cor {0} jár"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"wo": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "fileek {0} fan"}, past: map[string]string{"other": "{0} fan ci ginaaw"}, auto: map[int]string{-1: "démb", 0: "tay", 1: "suba"}},
+				"hour":    {future: map[string]string{"other": "fileek {0} waxtu"}, past: map[string]string{"other": "{0} waxtu ci ginaaw"}, auto: map[int]string{0: "ci waxtu wii"}},
+				"minute":  {future: map[string]string{"other": "fileek {0} simili"}, past: map[string]string{"other": "{0} simili ci ginaaw"}, auto: map[int]string{0: "ci simili bii"}},
+				"month":   {future: map[string]string{"other": "fileek {0} weer"}, past: map[string]string{"other": "{0} weer ci ginaaw"}, auto: map[int]string{-1: "weer wi weesu", 0: "weer wii", 1: "weer wiy ñëw"}},
+				"quarter": {future: map[string]string{"other": "fileek {0} trimestre"}, past: map[string]string{"other": "{0} trimestre ci ginaaw"}, auto: map[int]string{-1: "trimestre bi weesu", 0: "trimestre bii", 1: "trimestre biy ñëw"}},
+				"second":  {future: map[string]string{"other": "fileek {0} saa"}, past: map[string]string{"other": "{0} saa ci ginaaw"}, auto: map[int]string{0: "leegi"}},
+				"week":    {future: map[string]string{"other": "fileek {0} ayi-bis"}, past: map[string]string{"other": "{0} ayi-bis ci ginaaw"}, auto: map[int]string{-1: "ayu-bis bi weesu", 0: "ayu-bis bii", 1: "ayu-bis biy ñëw"}},
+				"year":    {future: map[string]string{"other": "fileek {0} at"}, past: map[string]string{"other": "{0} at ci ginaaw"}, auto: map[int]string{-1: "daaw", 0: "ren", 1: "dewen"}},
+			},
+			{
+				"hour":    {future: map[string]string{"other": "fileek {0} wax."}, past: map[string]string{"other": "{0} wax. ci ginaaw"}, auto: map[int]string{0: "ci waxtu wii"}},
+				"minute":  {future: map[string]string{"other": "fileek {0} sim."}, past: map[string]string{"other": "{0} sim. ci ginaaw"}, auto: map[int]string{0: "ci simili bii"}},
+				"month":   {future: map[string]string{"other": "fileek {0} we."}, past: map[string]string{"other": "{0} we. ci ginaaw"}, auto: map[int]string{-1: "we. wi wees", 0: "we. wii", 1: "we. wiy ñëw"}},
+				"quarter": {future: map[string]string{"other": "fileek {0} trim."}, past: map[string]string{"other": "{0} trim. ci ginaaw"}, auto: map[int]string{-1: "trimestre bi weesu", 0: "trimestre bii", 1: "trimestre biy ñëw"}},
+				"week":    {future: map[string]string{"other": "fileek {0} ayi-b."}, past: map[string]string{"other": "{0} ayi-b. ci ginaaw"}, auto: map[int]string{-1: "ayu-b bi wees", 0: "ayu-b bii", 1: "ayu-b. ñëw"}},
+			},
+			nil,
+		}},
+		"xh": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "izolo", 0: "namhlanje", 1: "ngomso"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "ngale yure"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "ngalo mzuzu"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "inyanga ephelileyo", 0: "kule nyanga", 1: "kwinyanga ezayo"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "ikota edlulileyo", 0: "ikota esikuyo", 1: "ikota elandelayp"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "ngoku"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "kwiveki ephelileyo", 0: "ku;e veki", 1: "kwiveki ezayo"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "unyaka ophelileyo", 0: "kulo nyaka", 1: "kunyaka ozayo"}},
+			},
+			{
+				"month": {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "inyanga ephel.", 0: "kule nya.", 1: "kwinyanga eza."}},
+				"week":  {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "vek ephel.", 0: "kule vek.", 1: "vek eza."}},
+				"year":  {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "unyaka ophel.", 0: "kulo nyak.", 1: "kunyak oza."}},
+			},
+			{
+				"month": {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "inya ephel.", 0: "kule nya.", 1: "kwinya eza."}},
+				"week":  {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "veki ephel.", 0: "kule vek.", 1: "veki eza."}},
+				"year":  {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "unyaka ophel.", 0: "kulo nyak.", 1: "unyak oza."}},
+			},
+		}},
+		"xnr": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "{0} ध्याड़ेयां च"}, past: map[string]string{"other": "{0} ध्याड़े पैले"}, auto: map[int]string{-1: "पिछला कल", 0: "अज्ज", 1: "अगले कल"}},
+				"hour":    {future: map[string]string{"other": "{0} घंटे च"}, past: map[string]string{"other": "{0} घंटे पैले"}, auto: map[int]string{0: "एह घंटा"}},
+				"minute":  {future: map[string]string{"other": "{0} मिंटे च"}, past: map[string]string{"other": "{0} मिंट पैले"}, auto: map[int]string{0: "एह मिंट"}},
+				"month":   {future: map[string]string{"other": "{0} मीन्नेयां च"}, past: map[string]string{"other": "{0} मीन्ने पैले"}, auto: map[int]string{-1: "पिछले मीन्ने", 0: "एह मीन्ना", 1: "अगला मीन्ना"}},
+				"quarter": {future: map[string]string{"other": "{0} तिनां मीन्नेयां च"}, past: map[string]string{"other": "{0} तिनां मीन्नेयां च"}, auto: map[int]string{-1: "आखरी तिन मीन्ने", 0: "एह तिन मीन्ने", 1: "अगले तिन मीन्ने"}},
+				"second":  {future: map[string]string{"other": "{0} सकिंटे च"}, past: map[string]string{"other": "{0} सकिंट पैले"}, auto: map[int]string{0: "हुण"}},
+				"week":    {future: map[string]string{"other": "{0} हफ्तेयां च"}, past: map[string]string{"other": "{0} हफ्तेयां पैले"}, auto: map[int]string{-1: "पिछले हफ्ते", 0: "एह हफ्ता", 1: "अगले हफ्ते"}},
+				"year":    {future: map[string]string{"other": "{0} साल्लां च"}, past: map[string]string{"other": "{0} साल पैले"}, auto: map[int]string{-1: "पिछले साल", 0: "एह साल", 1: "अगला साल"}},
+			},
+			{
+				"hour":   {future: map[string]string{"other": "{0} घं॰ च"}, past: map[string]string{"other": "{0} घं॰ पैले"}, auto: map[int]string{0: "एह घंटा"}},
+				"minute": {future: map[string]string{"other": "{0} मि॰ च"}, past: map[string]string{"other": "{0} मि॰ पैले"}, auto: map[int]string{0: "एह मिंट"}},
+				"second": {future: map[string]string{"other": "{0} स॰ च"}, past: map[string]string{"other": "{0} स॰ पैले"}, auto: map[int]string{0: "हुण"}},
+			},
+			nil,
+		}},
+		"xog": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "Edho", 0: "Olwaleelo (leelo)", 1: "Enkyo"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"yav": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "púyoó", 0: "ínaan", 1: "nakinyám"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"yi": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "אין {0} טאָג אַרום", "other": "אין {0} טעג אַרום"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "נעכטן", 0: "היינט", 1: "מארגן"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"one": "איבער {0} חודש", "other": "איבער {0} חדשים"}, past: map[string]string{"one": "פֿאַר {0} חודש", "other": "פֿאַר {0} חדשים"}, auto: map[int]string{-1: "פֿאַרגאנגענעם חודש", 0: "דעם חודש", 1: "קומענדיקן חודש"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "איבער אַכט טאָג"}},
+				"year":    {future: map[string]string{"one": "איבער {0} יאָר", "other": "איבער {0} יאָר"}, past: map[string]string{"one": "פֿאַר {0} יאָר", "other": "פֿאַר {0} יאָר"}, auto: map[int]string{-1: "פֿאַראַיאָר", 0: "הײַ יאָר", 1: "איבער א יאָר"}},
+			},
+			{
+				"year": {future: map[string]string{"one": "איבער א יאָר", "other": "איבער {0} יאָר"}, past: map[string]string{"one": "פֿאַר {0} יאָר", "other": "פֿאַר {0} יאָר"}, auto: map[int]string{-1: "פֿאַראַיאָר", 0: "הײַ יאָר", 1: "איבער א יאָר"}},
+			},
+			{
+				"year": {future: map[string]string{"one": "איבער {0} יאָר", "other": "איבער {0} יאָר"}, past: map[string]string{"one": "פֿאַר {0} יאָר", "other": "פֿאַר {0} יאָר"}, auto: map[int]string{-1: "פֿאַראַיאָר", 0: "הײַ יאָר", 1: "איבער א יאָר"}},
+			},
+		}},
 		"yo": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-2: "íjẹta", -1: "Àná", 0: "Òní", 1: "Ọ̀la", 2: "òtúùnla"}},
@@ -2546,6 +5519,49 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			{
 				"year": {future: map[string]string{"other": "ní {0} Ọdún"}, past: map[string]string{"other": "Ọdún {0} sẹ́yìn"}, auto: map[int]string{-1: "Ọdún tó kọjá", 0: "Ọdún yìí", 1: "Ọdún tó ńbọ̀"}},
 			},
+			nil,
+		}},
+		"yo-BJ": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":    {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-2: "íjɛta", -1: "Àná", 0: "Òní", 1: "Ɔ̀la", 2: "òtúùnla"}},
+				"minute": {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "ìshɛ́jú yìí"}},
+				"month":  {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "óshù tó kɔjá", 0: "oshù yìí", 1: "óshù tó ń bɔ̀,"}},
+				"week":   {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "ɔ̀sɛ̀ tó kɔjá", 0: "ɔ̀sɛ̀ yìí", 1: "ɔ́sɛ̀ tó ń bɔ̀"}},
+				"year":   {future: map[string]string{"other": "ní {0} Ɔdún"}, past: map[string]string{"other": "{0} Ɔdún sɛ́yìn"}, auto: map[int]string{-1: "Èshí", 0: "Ɔdún yìí", 1: "Àmɔ́dún"}},
+			},
+			{
+				"year": {future: map[string]string{"other": "ní {0} Ɔdún"}, past: map[string]string{"other": "Ɔdún {0} sɛ́yìn"}, auto: map[int]string{-1: "Ɔdún tó kɔjá", 0: "Ɔdún yìí", 1: "Ɔdún tó ńbɔ̀"}},
+			},
+			nil,
+		}},
+		"yrl": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"one": "{0} ara resê", "other": "{0} ara itá resê"}, past: map[string]string{"one": "aikué {0} ara", "other": "aikué {0} ara itá"}, auto: map[int]string{-2: "amũ kuesê", -1: "kuesê", 0: "wií", 1: "wirãdé", 2: "wirãdé ariré"}},
+				"hour":    {future: map[string]string{"one": "{0} hura resê", "other": "{0} hura resê itá"}, past: map[string]string{"one": "aikué {0} hura", "other": "aikué {0} hura itá"}, auto: map[int]string{0: "kuá hura"}},
+				"minute":  {future: map[string]string{"one": "{0} minutu resê", "other": "{0} minutu resê itá"}, past: map[string]string{"one": "aikué {0} minutu", "other": "aikué {0} minutu itá"}, auto: map[int]string{0: "kuá minutu"}},
+				"month":   {future: map[string]string{"one": "{0} yasí resê", "other": "{0} yasí itá resê"}, past: map[string]string{"one": "aikué {0} yasí", "other": "aikué {0} yasí itá"}, auto: map[int]string{-1: "yasí kuera", 0: "kuá yasí", 1: "amũ yasí"}},
+				"quarter": {future: map[string]string{"one": "{0} musapíri-yasí resê", "other": "{0} musapíri-yasí itá resê"}, past: map[string]string{"one": "aikué {0} musapíri-yasí", "other": "aikué {0} musapíri-yasí itá"}, auto: map[int]string{-1: "kasakiriwara musapíri-yasí", 0: "kuá musapíri-yasí", 1: "amũ musapíri-yasí"}},
+				"second":  {future: map[string]string{"one": "{0} segũdu resê", "other": "{0} segũdu resê itá"}, past: map[string]string{"one": "aikué {0} segũdu", "other": "aikué {0} segũdu itá"}, auto: map[int]string{0: "kuíri"}},
+				"week":    {future: map[string]string{"one": "{0} sẽmãna resê", "other": "{0} sẽmãna itá resê"}, past: map[string]string{"one": "aikué {0} sẽmãna", "other": "aikué {0} sẽmãna itá"}, auto: map[int]string{-1: "sẽmãna kuera", 0: "kuá sẽmãna", 1: "amũ sẽmãna"}},
+				"year":    {future: map[string]string{"one": "{0} akayú resê", "other": "{0} akayú itá resê"}, past: map[string]string{"one": "aikué {0} akayú", "other": "aikué {0} akayú itá"}, auto: map[int]string{-1: "akayú kuera", 0: "kuá akayú", 1: "amũ akayú"}},
+			},
+			{
+				"hour":    {future: map[string]string{"one": "{0} h resê", "other": "{0} h resê itá"}, past: map[string]string{"one": "aikué {0} h", "other": "aikué {0} h itá"}, auto: map[int]string{0: "kuá hura"}},
+				"minute":  {future: map[string]string{"one": "{0} min. resê", "other": "{0} min. resê itá"}, past: map[string]string{"one": "aikué {0} min.", "other": "aikué {0} min. itá"}, auto: map[int]string{0: "kuá minutu"}},
+				"quarter": {future: map[string]string{"one": "{0} mu-y. resê", "other": "{0} mu-y. itá resê"}, past: map[string]string{"one": "aikué {0} mu-y.", "other": "aikué {0} mu-y. itá"}, auto: map[int]string{-1: "kasakiriwara musapíri-yasí", 0: "kuá musapíri-yasí", 1: "amũ musapíri-yasí"}},
+				"second":  {future: map[string]string{"one": "{0} seg. resê", "other": "{0} seg. resê itá"}, past: map[string]string{"one": "aikué {0} seg.", "other": "aikué {0} seg. itá"}, auto: map[int]string{0: "kuíri"}},
+				"week":    {future: map[string]string{"one": "{0} sẽm. resê", "other": "{0} sẽm. itá resê"}, past: map[string]string{"one": "aikué {0} sẽm.", "other": "aikué {0} sẽm. itá"}, auto: map[int]string{-1: "sẽmãna kuera", 0: "kuá sẽmãna", 1: "amũ sẽmãna"}},
+			},
+			nil,
+		}},
+		"yrl-CO": {styles: [3]map[string]*rtfCLDRUnit{
+			nil,
+			nil,
+			nil,
+		}},
+		"yrl-VE": {styles: [3]map[string]*rtfCLDRUnit{
+			nil,
+			nil,
 			nil,
 		}},
 		"yue": {styles: [3]map[string]*rtfCLDRUnit{
@@ -2596,6 +5612,34 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			},
 			nil,
 		}},
+		"za": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "yesterday", 0: "today", 1: "tomorrow"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
+		"zgh": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "+{0} d"}, past: map[string]string{"other": "-{0} d"}, auto: map[int]string{-1: "ⵉⴹⵍⵍⵉ", 0: "ⴰⵙⵙⴰ", 1: "ⴰⵙⴽⴽⴰ"}},
+				"hour":    {future: map[string]string{"other": "+{0} h"}, past: map[string]string{"other": "-{0} h"}, auto: map[int]string{0: "this hour"}},
+				"minute":  {future: map[string]string{"other": "+{0} min"}, past: map[string]string{"other": "-{0} min"}, auto: map[int]string{0: "this minute"}},
+				"month":   {future: map[string]string{"other": "+{0} m"}, past: map[string]string{"other": "-{0} m"}, auto: map[int]string{-1: "last month", 0: "this month", 1: "next month"}},
+				"quarter": {future: map[string]string{"other": "+{0} Q"}, past: map[string]string{"other": "-{0} Q"}, auto: map[int]string{-1: "last quarter", 0: "this quarter", 1: "next quarter"}},
+				"second":  {future: map[string]string{"other": "+{0} s"}, past: map[string]string{"other": "-{0} s"}, auto: map[int]string{0: "now"}},
+				"week":    {future: map[string]string{"other": "+{0} w"}, past: map[string]string{"other": "-{0} w"}, auto: map[int]string{-1: "last week", 0: "this week", 1: "next week"}},
+				"year":    {future: map[string]string{"other": "+{0} y"}, past: map[string]string{"other": "-{0} y"}, auto: map[int]string{-1: "last year", 0: "this year", 1: "next year"}},
+			},
+			nil,
+			nil,
+		}},
 		"zh": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"other": "{0}天后"}, past: map[string]string{"other": "{0}天前"}, auto: map[int]string{-2: "前天", -1: "昨天", 0: "今天", 1: "明天", 2: "后天"}},
@@ -2628,6 +5672,27 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			},
 			nil,
 		}},
+		"zh-Hans-HK": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"second": {future: map[string]string{"other": "{0}秒后"}, past: map[string]string{"other": "{0}秒前"}, auto: map[int]string{0: "现在"}},
+			},
+			nil,
+			nil,
+		}},
+		"zh-Hans-MO": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"second": {future: map[string]string{"other": "{0}秒后"}, past: map[string]string{"other": "{0}秒前"}, auto: map[int]string{0: "现在"}},
+			},
+			nil,
+			nil,
+		}},
+		"zh-Hans-SG": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"second": {future: map[string]string{"other": "{0}秒后"}, past: map[string]string{"other": "{0}秒前"}, auto: map[int]string{0: "现在"}},
+			},
+			nil,
+			nil,
+		}},
 		"zh-Hant": {styles: [3]map[string]*rtfCLDRUnit{
 			{
 				"day":     {future: map[string]string{"other": "{0} 天後"}, past: map[string]string{"other": "{0} 天前"}, auto: map[int]string{-2: "前天", -1: "昨天", 0: "今天", 1: "明天", 2: "後天"}},
@@ -2641,6 +5706,31 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 			},
 			nil,
 			nil,
+		}},
+		"zh-Hant-HK": {styles: [3]map[string]*rtfCLDRUnit{
+			{
+				"day":     {future: map[string]string{"other": "{0} 日後"}, past: map[string]string{"other": "{0} 日前"}, auto: map[int]string{-2: "前日", -1: "昨日", 0: "今日", 1: "明日", 2: "後日"}},
+				"hour":    {future: map[string]string{"other": "{0} 小時後"}, past: map[string]string{"other": "{0} 小時前"}, auto: map[int]string{0: "這個小時"}},
+				"minute":  {future: map[string]string{"other": "{0} 分鐘後"}, past: map[string]string{"other": "{0} 分鐘前"}, auto: map[int]string{0: "這分鐘"}},
+				"month":   {future: map[string]string{"other": "{0} 個月後"}, past: map[string]string{"other": "{0} 個月前"}, auto: map[int]string{-1: "上個月", 0: "本月", 1: "下個月"}},
+				"quarter": {future: map[string]string{"other": "{0} 季後"}, past: map[string]string{"other": "{0} 季前"}, auto: map[int]string{-1: "上一季", 0: "今季", 1: "下一季"}},
+				"second":  {future: map[string]string{"other": "{0} 秒後"}, past: map[string]string{"other": "{0} 秒前"}, auto: map[int]string{0: "現在"}},
+				"week":    {future: map[string]string{"other": "{0} 星期後"}, past: map[string]string{"other": "{0} 星期前"}, auto: map[int]string{-1: "上星期", 0: "本星期", 1: "下星期"}},
+				"year":    {future: map[string]string{"other": "{0} 年後"}, past: map[string]string{"other": "{0} 年前"}, auto: map[int]string{-1: "上年", 0: "今年", 1: "下年"}},
+			},
+			{
+				"quarter": {future: map[string]string{"other": "{0} 季後"}, past: map[string]string{"other": "{0} 季前"}, auto: map[int]string{-1: "上季", 0: "今季", 1: "下季"}},
+			},
+			{
+				"day":     {future: map[string]string{"other": "{0}日後"}, past: map[string]string{"other": "{0}日前"}, auto: map[int]string{-2: "前日", -1: "昨日", 0: "今日", 1: "明日", 2: "後日"}},
+				"hour":    {future: map[string]string{"other": "{0}小時後"}, past: map[string]string{"other": "{0}小時前"}, auto: map[int]string{0: "這個小時"}},
+				"minute":  {future: map[string]string{"other": "{0}分後"}, past: map[string]string{"other": "{0}分前"}, auto: map[int]string{0: "這分鐘"}},
+				"month":   {future: map[string]string{"other": "{0}個月後"}, past: map[string]string{"other": "{0}個月前"}, auto: map[int]string{-1: "上個月", 0: "本月", 1: "下個月"}},
+				"quarter": {future: map[string]string{"other": "+{0}Q"}, past: map[string]string{"other": "-{0}Q"}, auto: map[int]string{-1: "上季", 0: "今季", 1: "下季"}},
+				"second":  {future: map[string]string{"other": "{0}秒後"}, past: map[string]string{"other": "{0}秒前"}, auto: map[int]string{0: "現在"}},
+				"week":    {future: map[string]string{"other": "{0}星期後"}, past: map[string]string{"other": "{0}星期前"}, auto: map[int]string{-1: "上星期", 0: "本星期", 1: "下星期"}},
+				"year":    {future: map[string]string{"other": "{0}年後"}, past: map[string]string{"other": "{0}年前"}, auto: map[int]string{-1: "上年", 0: "今年", 1: "下年"}},
+			},
 		}},
 		"zu": {styles: [3]map[string]*rtfCLDRUnit{
 			{
@@ -2669,3 +5759,669 @@ var rtfCLDRLocales = sync.OnceValue(func() map[string]*rtfCLDRLocale {
 		}},
 	}
 })
+
+// cldrFieldDisplayNames maps a CLDR locale to its date fields' display names, [long, short,
+// narrow]; an empty narrower name is spelled the same as the next wider one.
+var cldrFieldDisplayNames = cldrTable[cldrFieldNames]{keys: []string{
+	"af", "agq", "ak", "am", "ar", "as", "asa", "ast", "az", "az-Cyrl", "az-Latn", "ba",
+	"bas", "be", "bem", "bez", "bg", "bgc", "bho", "blo", "bm", "bn", "bo", "br",
+	"brx", "bs", "bs-Cyrl", "bs-Latn", "bua", "ca", "ccp", "ce", "ceb", "cgg", "chr", "ckb",
+	"cs", "csw", "cv", "cy", "da", "dav", "de", "de-CH", "dje", "doi", "dsb", "dua",
+	"dyo", "dz", "ebu", "ee", "el", "en", "en-001", "en-CA", "en-SG", "eo", "es", "es-419",
+	"es-AR", "es-BO", "es-CL", "es-CO", "es-CR", "es-DO", "es-EC", "es-GT", "es-MX", "es-PY", "es-SV", "es-US",
+	"et", "eu", "ewo", "fa", "ff", "ff-Adlm", "ff-Latn", "fi", "fil", "fo", "fr", "fr-CA",
+	"fr-HT", "fur", "fy", "ga", "gaa", "gd", "gl", "gsw", "gu", "guz", "gv", "ha",
+	"haw", "he", "hi", "hi-Latn", "hr", "hsb", "hu", "hy", "ia", "id", "ie", "ig",
+	"ii", "is", "it", "ja", "jgo", "jmc", "jv", "ka", "kab", "kam", "kde", "kea",
+	"kgp", "khq", "ki", "kk", "kk-Arab", "kk-Cyrl", "kkj", "kl", "kln", "km", "kn", "ko",
+	"kok", "kok-Deva", "kok-Latn", "ks", "ks-Arab", "ks-Deva", "ksb", "ksf", "ksh", "ku", "ku-Latn", "kw",
+	"kxv", "kxv-Deva", "kxv-Latn", "kxv-Orya", "kxv-Telu", "ky", "lag", "lb", "lg", "lij", "lkt", "lmo",
+	"ln", "lo", "lrc", "lt", "lu", "luo", "luy", "lv", "mai", "mas", "mer", "mfe",
+	"mg", "mgh", "mgo", "mi", "mk", "ml", "mn", "mni", "mni-Beng", "mr", "ms", "mt",
+	"mua", "my", "mzn", "naq", "nb", "nd", "nds", "ne", "nl", "nmg", "nn", "nnh",
+	"no", "nqo", "nso", "nus", "nyn", "oc", "oc-ES", "om", "or", "os", "pa", "pa-Arab",
+	"pa-Guru", "pcm", "pl", "pms", "prg", "ps", "ps-PK", "pt", "pt-PT", "qu", "raj", "rm",
+	"rn", "ro", "rof", "ru", "rw", "rwk", "sa", "sah", "saq", "sat", "sat-Olck", "sbp",
+	"sc", "scn", "sd", "sd-Arab", "sd-Deva", "se", "se-FI", "seh", "ses", "sg", "shi", "shi-Latn",
+	"shi-Tfng", "shn", "si", "sk", "sl", "smn", "sn", "so", "sq", "sr", "sr-Cyrl", "sr-Cyrl-BA",
+	"sr-Latn", "sr-Latn-BA", "st", "su", "su-Latn", "sv", "sw", "sw-CD", "syr", "szl", "ta", "te",
+	"teo", "tg", "th", "ti", "tk", "tn", "to", "tok", "tr", "tt", "twq", "tyv",
+	"tzm", "ug", "uk", "und", "ur", "ur-IN", "uz", "uz-Arab", "uz-Cyrl", "uz-Latn", "vai", "vai-Latn",
+	"vai-Vaii", "vec", "vi", "vmw", "vun", "wae", "wo", "xh", "xnr", "xog", "yav", "yi",
+	"yo", "yo-BJ", "yrl", "yrl-CO", "yrl-VE", "yue", "yue-Hans", "yue-Hant", "za", "zgh", "zh", "zh-Hans",
+	"zh-Hant", "zh-Hant-HK", "zu",
+}, build: func(tag string) *cldrFieldNames {
+	switch tag {
+	case "af":
+		return &cldrFieldNames{"day": [3]string{"dag", "d.", ""}, "dayOfYear": [3]string{"dag van jaar", "dag van j.", ""}, "dayperiod": [3]string{"vm./nm.", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"uur", "u.", ""}, "minute": [3]string{"minuut", "min.", "m."}, "month": [3]string{"maand", "md.", ""}, "quarter": [3]string{"kwartaal", "kw.", ""}, "second": [3]string{"sekonde", "s.", ""}, "week": [3]string{"week", "wk.", ""}, "weekOfMonth": [3]string{"week van maand", "wk. v. md.", ""}, "weekday": [3]string{"dag van die week", "dag van wk.", ""}, "weekdayOfMonth": [3]string{"weekdag van die jaar", "wk.-dag van md.", ""}, "year": [3]string{"jaar", "j.", ""}, "zone": [3]string{"tydsone", "sone", ""}}
+	case "agq":
+		return &cldrFieldNames{"day": [3]string{"utsuʔ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"â tsɨ̀", "", ""}, "era": [3]string{"kɨtîgh", "", ""}, "hour": [3]string{"tàm", "", ""}, "minute": [3]string{"menè", "", ""}, "month": [3]string{"ndzɔŋ", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"sɛkɔ̀n", "", ""}, "week": [3]string{"ewɨn", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"tsuʔu mɨ̀ èwɨ̄n", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"kɨnûm", "", ""}, "zone": [3]string{"dɨŋò kɨ enɨ̀gha", "", ""}}
+	case "ak":
+		return &cldrFieldNames{"day": [3]string{"Da", "", ""}, "dayOfYear": [3]string{"afe mu da", "", ""}, "dayperiod": [3]string{"anɔpa/anwummerɛ", "", ""}, "era": [3]string{"berɛ", "", ""}, "hour": [3]string{"dɔnhwere", "", ""}, "minute": [3]string{"sima", "", ""}, "month": [3]string{"Bosome", "", ""}, "quarter": [3]string{"kɔta", "", ""}, "second": [3]string{"Simasin", "", ""}, "week": [3]string{"Nnawɔtwe", "", ""}, "weekOfMonth": [3]string{"bosome mu nnawɔtwe", "", ""}, "weekday": [3]string{"nnawɔtwe mu da", "", ""}, "weekdayOfMonth": [3]string{"nnawɔtwe mu da wɔ bosome mu", "", ""}, "year": [3]string{"Afe", "", ""}, "zone": [3]string{"berɛ mu wiase nkyekyɛmu", "nkyekyɛmu", ""}}
+	case "am":
+		return &cldrFieldNames{"day": [3]string{"ቀን", "", ""}, "dayOfYear": [3]string{"የዓመቱ ቀን", "", ""}, "dayperiod": [3]string{"ጥዋት/ከሰዓት", "", ""}, "era": [3]string{"ዘመን", "", ""}, "hour": [3]string{"ሰዓት", "", ""}, "minute": [3]string{"ደቂቃ", "", ""}, "month": [3]string{"ወር", "", ""}, "quarter": [3]string{"ሩብ", "", ""}, "second": [3]string{"ሰከንድ", "", ""}, "week": [3]string{"ሳምንት", "", ""}, "weekOfMonth": [3]string{"የወሩ ሳምንት", "", ""}, "weekday": [3]string{"አዘቦት", "", ""}, "weekdayOfMonth": [3]string{"የወሩ የሳምንት ቀን", "", ""}, "year": [3]string{"ዓመት", "", ""}, "zone": [3]string{"የሰዓት ሰቅ", "", ""}}
+	case "ar":
+		return &cldrFieldNames{"day": [3]string{"يوم", "", ""}, "dayOfYear": [3]string{"يوم من السنة", "يوم من سنة", "يوم/سنة"}, "dayperiod": [3]string{"ص/م", "", ""}, "era": [3]string{"العصر", "", ""}, "hour": [3]string{"الساعات", "", ""}, "minute": [3]string{"الدقائق", "", ""}, "month": [3]string{"الشهر", "", ""}, "quarter": [3]string{"ربع السنة", "", ""}, "second": [3]string{"الثواني", "", ""}, "week": [3]string{"الأسبوع", "", ""}, "weekOfMonth": [3]string{"الأسبوع من الشهر", "أسبوع من شهر", "أسبوع/شهر"}, "weekday": [3]string{"اليوم", "", ""}, "weekdayOfMonth": [3]string{"يوم عمل من الشهر", "يوم عمل من شهر", "يوم عمل/شهر"}, "year": [3]string{"السنة", "", ""}, "zone": [3]string{"التوقيت", "توقيت", ""}}
+	case "as":
+		return &cldrFieldNames{"day": [3]string{"দিন", "", ""}, "dayOfYear": [3]string{"বছৰৰ দিন", "", ""}, "dayperiod": [3]string{"পূৰ্বাহ্ন/অপৰাহ্ন", "", ""}, "era": [3]string{"যুগ", "", ""}, "hour": [3]string{"ঘণ্টা", "", ""}, "minute": [3]string{"মিনিট", "", ""}, "month": [3]string{"মাহ", "", ""}, "quarter": [3]string{"তিনি মাহ", "", ""}, "second": [3]string{"ছেকেণ্ড", "", ""}, "week": [3]string{"সপ্তাহ", "", ""}, "weekOfMonth": [3]string{"মাহৰ সপ্তাহ", "", ""}, "weekday": [3]string{"সপ্তাহৰ দিন", "", ""}, "weekdayOfMonth": [3]string{"মাহৰ সপ্তাহৰ দিন", "", ""}, "year": [3]string{"বছৰ", "", ""}, "zone": [3]string{"সময় ক্ষেত্ৰ", "ক্ষেত্ৰ", ""}}
+	case "asa":
+		return &cldrFieldNames{"day": [3]string{"Thiku", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Marango athiku", "", ""}, "era": [3]string{"Edhi", "", ""}, "hour": [3]string{"Thaa", "", ""}, "minute": [3]string{"Dakika", "", ""}, "month": [3]string{"Mweji", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Thekunde", "", ""}, "week": [3]string{"Ndisha", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Thiku ya ndisha", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Mwaka", "", ""}, "zone": [3]string{"Majira Athaa", "", ""}}
+	case "ast":
+		return &cldrFieldNames{"day": [3]string{"día", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"periodu del día", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"hora", "h.", ""}, "minute": [3]string{"minutu", "min.", "m."}, "month": [3]string{"mes", "", ""}, "quarter": [3]string{"trimestre", "tri.", ""}, "second": [3]string{"segundu", "s.", ""}, "week": [3]string{"selmana", "sel.", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"día de la selmana", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"añu", "", ""}, "zone": [3]string{"estaya horaria", "", ""}}
+	case "az":
+		return &cldrFieldNames{"day": [3]string{"Gün", "", ""}, "dayOfYear": [3]string{"ilin günü", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Saat", "saat", ""}, "minute": [3]string{"Dəqiqə", "dəq.", ""}, "month": [3]string{"Ay", "ay", ""}, "quarter": [3]string{"Rüb", "rüb", ""}, "second": [3]string{"Saniyə", "san.", ""}, "week": [3]string{"Həftə", "həftə", ""}, "weekOfMonth": [3]string{"Ayın həftəsi", "ay hft.", ""}, "weekday": [3]string{"Həftənin Günü", "hft. günü", ""}, "weekdayOfMonth": [3]string{"ayın həftəiçi günü", "ay hft. günü", ""}, "year": [3]string{"İl", "il", ""}, "zone": [3]string{"Saat Qurşağı", "qurşaq", ""}}
+	case "az-Cyrl":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "az-Latn":
+		return &cldrFieldNames{"day": [3]string{"Gün", "", ""}, "dayOfYear": [3]string{"ilin günü", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Saat", "saat", ""}, "minute": [3]string{"Dəqiqə", "dəq.", ""}, "month": [3]string{"Ay", "ay", ""}, "quarter": [3]string{"Rüb", "rüb", ""}, "second": [3]string{"Saniyə", "san.", ""}, "week": [3]string{"Həftə", "həftə", ""}, "weekOfMonth": [3]string{"Ayın həftəsi", "ay hft.", ""}, "weekday": [3]string{"Həftənin Günü", "hft. günü", ""}, "weekdayOfMonth": [3]string{"ayın həftəiçi günü", "ay hft. günü", ""}, "year": [3]string{"İl", "il", ""}, "zone": [3]string{"Saat Qurşağı", "qurşaq", ""}}
+	case "ba":
+		return &cldrFieldNames{"day": [3]string{"көн", "", ""}, "dayOfYear": [3]string{"йыл көнө", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"эра", "", ""}, "hour": [3]string{"сәғәт", "сәғ.", "сәғ"}, "minute": [3]string{"минут", "мин.", "мин"}, "month": [3]string{"ай", "", ""}, "quarter": [3]string{"квартал", "кв.", ""}, "second": [3]string{"секунд", "сек.", "сек"}, "week": [3]string{"аҙна", "", ""}, "weekOfMonth": [3]string{"ай аҙнаһы", "ай аҙн.", ""}, "weekday": [3]string{"аҙна көнө", "", ""}, "weekdayOfMonth": [3]string{"айҙың аҙна көнө", "айҙ. аҙн. к.", ""}, "year": [3]string{"йыл", "й.", ""}, "zone": [3]string{"сәғәт бүлкәте", "бүлкәт", ""}}
+	case "bas":
+		return &cldrFieldNames{"day": [3]string{"kɛl", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"njǎmùha", "", ""}, "era": [3]string{"kèk", "", ""}, "hour": [3]string{"ŋgɛŋ", "", ""}, "minute": [3]string{"ŋget", "", ""}, "month": [3]string{"soŋ", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"hìŋgeŋget", "", ""}, "week": [3]string{"sɔndɛ̂", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"hìlɔ hi sɔndɛ̂", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"ŋwìi", "", ""}, "zone": [3]string{"komboo i ŋgɛŋ", "", ""}}
+	case "be":
+		return &cldrFieldNames{"day": [3]string{"дзень", "", "д."}, "dayOfYear": [3]string{"дзень года", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"эра", "", ""}, "hour": [3]string{"гадзіна", "гадз", ""}, "minute": [3]string{"хвіліна", "хв", ""}, "month": [3]string{"месяц", "мес.", ""}, "quarter": [3]string{"квартал", "кв.", ""}, "second": [3]string{"секунда", "с", ""}, "week": [3]string{"тыд", "", ""}, "weekOfMonth": [3]string{"тыдзень месяца", "", ""}, "weekday": [3]string{"дзень тыдня", "", ""}, "weekdayOfMonth": [3]string{"дзень месяца", "", ""}, "year": [3]string{"год", "г.", ""}, "zone": [3]string{"часавы пояс", "", ""}}
+	case "bem":
+		return &cldrFieldNames{"day": [3]string{"Ubushiku", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Akasuba", "", ""}, "era": [3]string{"Inkulo", "", ""}, "hour": [3]string{"Insa", "", ""}, "minute": [3]string{"Mineti", "", ""}, "month": [3]string{"Umweshi", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekondi", "", ""}, "week": [3]string{"Umulungu", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Umwaka", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "bez":
+		return &cldrFieldNames{"day": [3]string{"Sihu", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Lwamelau", "", ""}, "era": [3]string{"Amajira", "", ""}, "hour": [3]string{"Saa", "", ""}, "minute": [3]string{"Dakika", "", ""}, "month": [3]string{"Mwedzi", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekunde", "", ""}, "week": [3]string{"Mlungu gumamfu", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Sihudza kasi", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Mwaha", "", ""}, "zone": [3]string{"Amajira ga saa", "", ""}}
+	case "bg":
+		return &cldrFieldNames{"day": [3]string{"ден", "д", ""}, "dayOfYear": [3]string{"ден от годината", "ден от г.", ""}, "dayperiod": [3]string{"пр.об./сл.об.", "", ""}, "era": [3]string{"ера", "", ""}, "hour": [3]string{"час", "ч", ""}, "minute": [3]string{"минута", "мин", ""}, "month": [3]string{"месец", "мес.", ""}, "quarter": [3]string{"тримесечие", "трим.", ""}, "second": [3]string{"секунда", "сек", ""}, "week": [3]string{"седмица", "седм.", ""}, "weekOfMonth": [3]string{"седмица от месеца", "седм. от мес.", ""}, "weekday": [3]string{"ден от седмицата", "ден от седм.", ""}, "weekdayOfMonth": [3]string{"работен ден от месеца", "раб. ден от мес.", ""}, "year": [3]string{"година", "год.", "г."}, "zone": [3]string{"часова зона", "час. зона", ""}}
+	case "bgc":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "bho":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "blo":
+		return &cldrFieldNames{"day": [3]string{"ʊshilé", "ʊsh.", "ʊsh"}, "dayOfYear": [3]string{"gaja kʊshilé", "", ""}, "dayperiod": [3]string{"ʊshilé kaŋkǝlǝ́", "", ""}, "era": [3]string{"saamanɩ", "", ""}, "hour": [3]string{"gakɔŋkɔŋɔ̀", "gk.", "gk"}, "minute": [3]string{"gʊnaŋa", "gn.", "gn"}, "month": [3]string{"aŋɔrɔ", "aŋ.", "aŋ"}, "quarter": [3]string{"ɩŋɔrɩriu", "ɩŋɔ.", "ɩŋɔ"}, "second": [3]string{"gɩpi", "gp.", "gp"}, "week": [3]string{"bɔkɔɩ", "bk.", "bk"}, "weekOfMonth": [3]string{"aŋɔrɔ kabɔkɔɩ", "", ""}, "weekday": [3]string{"bɔkɔɩ kʊshilé", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"gaja", "gj.", "gj"}, "zone": [3]string{"gakɔŋkɔŋɔ̀ kansaʊ", "", ""}}
+	case "bm":
+		return &cldrFieldNames{"day": [3]string{"don", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"sɔgɔma/tile/wula/su", "", ""}, "era": [3]string{"tile", "", ""}, "hour": [3]string{"lɛrɛ", "", ""}, "minute": [3]string{"miniti", "", ""}, "month": [3]string{"kalo", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"sekondi", "", ""}, "week": [3]string{"dɔgɔkun", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"san", "", ""}, "zone": [3]string{"sigikun tilena", "", ""}}
+	case "bn":
+		return &cldrFieldNames{"day": [3]string{"দিন", "", ""}, "dayOfYear": [3]string{"বছরের দিন", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"যুগ", "", ""}, "hour": [3]string{"ঘণ্টা", "", ""}, "minute": [3]string{"মিনিট", "", ""}, "month": [3]string{"মাস", "", ""}, "quarter": [3]string{"ত্রৈমাসিক", "", ""}, "second": [3]string{"সেকেন্ড", "", ""}, "week": [3]string{"সপ্তাহ", "", ""}, "weekOfMonth": [3]string{"মাসের সপ্তাহ", "", ""}, "weekday": [3]string{"সপ্তাহের দিন", "", ""}, "weekdayOfMonth": [3]string{"মাসের কার্য দিবস", "", ""}, "year": [3]string{"বছর", "", ""}, "zone": [3]string{"সময় অঞ্চল", "অঞ্চল", ""}}
+	case "bo":
+		return &cldrFieldNames{"day": [3]string{"ཉིན།", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"ཆུ་ཚོད་", "", ""}, "minute": [3]string{"སྐར་མ།", "", ""}, "month": [3]string{"ཟླ་བ་", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"སྐར་ཆ།", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"ལོ།", "", ""}, "zone": [3]string{"དུས་ཚོད།", "", ""}}
+	case "br":
+		return &cldrFieldNames{"day": [3]string{"deiz", "d.", ""}, "dayOfYear": [3]string{"deiz ar bloaz", "d. ar bl.", "d. ar b."}, "dayperiod": [3]string{"AM/GM", "", ""}, "era": [3]string{"amzervezh", "amzerv.", ""}, "hour": [3]string{"eur", "e", ""}, "minute": [3]string{"munut", "min", ""}, "month": [3]string{"miz", "", "m."}, "quarter": [3]string{"trimiziad", "trim.", "t."}, "second": [3]string{"eilenn", "s", ""}, "week": [3]string{"sizhun", "sizh.", ""}, "weekOfMonth": [3]string{"sizhun ar miz", "sizh. ar miz", "sizh. ar m."}, "weekday": [3]string{"deiz ar sizhun", "d. ar sizh.", ""}, "weekdayOfMonth": [3]string{"deiz ar miz", "d. ar miz", "d. ar m."}, "year": [3]string{"bloaz", "bl.", "b."}, "zone": [3]string{"takad eur", "takad", ""}}
+	case "brx":
+		return &cldrFieldNames{"day": [3]string{"सान", "", ""}, "dayOfYear": [3]string{"बोसोरनि सान", "", ""}, "dayperiod": [3]string{"फुं/बेलासे", "", ""}, "era": [3]string{"मुगा", "", ""}, "hour": [3]string{"घन्टा", "", ""}, "minute": [3]string{"मिनित", "", ""}, "month": [3]string{"दान", "", ""}, "quarter": [3]string{"ब्रै बाहागो खोन्दोेसे", "खोन्दोेसे", ""}, "second": [3]string{"सेकेण्ड", "", ""}, "week": [3]string{"सप्थाह", "", ""}, "weekOfMonth": [3]string{"दाननि सप्थाह", "", ""}, "weekday": [3]string{"सप्थाहनि सान", "", ""}, "weekdayOfMonth": [3]string{"दाननि सप्थाहयारि सान", "", ""}, "year": [3]string{"बोसोर", "", ""}, "zone": [3]string{"सम मण्डल", "मण्डल", ""}}
+	case "bs":
+		return &cldrFieldNames{"day": [3]string{"dan", "", ""}, "dayOfYear": [3]string{"dan u godini", "dan u god.", "dan u g."}, "dayperiod": [3]string{"prijepodne/poslijepodne", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"sat", "h", ""}, "minute": [3]string{"minuta", "min", ""}, "month": [3]string{"mjesec", "mj.", ""}, "quarter": [3]string{"kvartal", "kv.", ""}, "second": [3]string{"sekunda", "s", ""}, "week": [3]string{"sedmica", "sedm.", ""}, "weekOfMonth": [3]string{"sedmica u mjesecu", "sedm. u mj.", ""}, "weekday": [3]string{"dan u sedmici", "dan u sed.", ""}, "weekdayOfMonth": [3]string{"dan u mjesecu", "dan u mj.", ""}, "year": [3]string{"godina", "god.", "g."}, "zone": [3]string{"vremenska zona", "zona", ""}}
+	case "bs-Cyrl":
+		return &cldrFieldNames{"day": [3]string{"дан", "", ""}, "dayOfYear": [3]string{"дан у години", "дан у год.", ""}, "dayperiod": [3]string{"прије подне/послије подне", "", ""}, "era": [3]string{"ера", "", ""}, "hour": [3]string{"сат", "", ""}, "minute": [3]string{"минут", "мин.", "мин"}, "month": [3]string{"мјесец", "мјес.", ""}, "quarter": [3]string{"тромјесечје", "тромје.", "qtr."}, "second": [3]string{"секунд", "сек.", "сек"}, "week": [3]string{"седмица", "седм.", ""}, "weekOfMonth": [3]string{"седмица у мјесецу", "седм. у мјесецу", "седм. у мјес."}, "weekday": [3]string{"дан у седмици", "дан у седм.", ""}, "weekdayOfMonth": [3]string{"радни дан у мјесецу", "рад. дан у мјесецу", "рад. дан у мјес."}, "year": [3]string{"година", "год", "год."}, "zone": [3]string{"зона", "", ""}}
+	case "bs-Latn":
+		return &cldrFieldNames{"day": [3]string{"dan", "", ""}, "dayOfYear": [3]string{"dan u godini", "dan u god.", "dan u g."}, "dayperiod": [3]string{"prijepodne/poslijepodne", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"sat", "h", ""}, "minute": [3]string{"minuta", "min", ""}, "month": [3]string{"mjesec", "mj.", ""}, "quarter": [3]string{"kvartal", "kv.", ""}, "second": [3]string{"sekunda", "s", ""}, "week": [3]string{"sedmica", "sedm.", ""}, "weekOfMonth": [3]string{"sedmica u mjesecu", "sedm. u mj.", ""}, "weekday": [3]string{"dan u sedmici", "dan u sed.", ""}, "weekdayOfMonth": [3]string{"dan u mjesecu", "dan u mj.", ""}, "year": [3]string{"godina", "god.", "g."}, "zone": [3]string{"vremenska zona", "zona", ""}}
+	case "bua":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "ca":
+		return &cldrFieldNames{"day": [3]string{"dia", "", ""}, "dayOfYear": [3]string{"dia de l’any", "", ""}, "dayperiod": [3]string{"a.\u00a0m./p.\u00a0m.", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"hora", "h", ""}, "minute": [3]string{"minut", "min", ""}, "month": [3]string{"mes", "", ""}, "quarter": [3]string{"trimestre", "trim.", ""}, "second": [3]string{"segon", "s", ""}, "week": [3]string{"setmana", "setm.", ""}, "weekOfMonth": [3]string{"setmana del mes", "setm. del mes", ""}, "weekday": [3]string{"dia de la setmana", "dia de la setm.", ""}, "weekdayOfMonth": [3]string{"dia de la setmana del mes", "dia de la setm. del mes", ""}, "year": [3]string{"any", "", ""}, "zone": [3]string{"fus horari", "", ""}}
+	case "ccp":
+		return &cldrFieldNames{"day": [3]string{"𑄘𑄨𑄚𑄴", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"𑄡𑄪𑄇𑄴", "", ""}, "hour": [3]string{"𑄊𑄮𑄚𑄴𑄓", "", ""}, "minute": [3]string{"𑄟𑄨𑄚𑄨𑄖𑄴", "", ""}, "month": [3]string{"𑄟𑄏𑄴", "", ""}, "quarter": [3]string{"𑄖𑄨𑄚𑄴𑄟𑄏𑄧𑄢𑄴", "", ""}, "second": [3]string{"𑄥𑄬𑄉𑄬𑄚𑄴", "", ""}, "week": [3]string{"𑄥𑄛𑄴𑄖", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"𑄥𑄛𑄴𑄖𑄢𑄴 𑄘𑄨𑄚𑄴", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"𑄝𑄧𑄏𑄧𑄢𑄴", "", ""}, "zone": [3]string{"𑄃𑄧𑄇𑄴𑄖𑄧𑄢𑄴 𑄎𑄉", "", ""}}
+	case "ce":
+		return &cldrFieldNames{"day": [3]string{"де", "", ""}, "dayOfYear": [3]string{"шеран де", "", ""}, "dayperiod": [3]string{"делкъал тӀехьа", "", ""}, "era": [3]string{"мур", "", ""}, "hour": [3]string{"сахьт", "сахь.", ""}, "minute": [3]string{"минот", "мин.", ""}, "month": [3]string{"бутт", "бут.", ""}, "quarter": [3]string{"Квартал", "кв.", ""}, "second": [3]string{"секунд", "сек.", ""}, "week": [3]string{"кӀира", "кӀир.", ""}, "weekOfMonth": [3]string{"беттан кӀира", "", ""}, "weekday": [3]string{"кӀиранан де", "", ""}, "weekdayOfMonth": [3]string{"кӀиранан де", "", ""}, "year": [3]string{"шо", "ш.", ""}, "zone": [3]string{"сахьтан аса", "", ""}}
+	case "ceb":
+		return &cldrFieldNames{"day": [3]string{"adlaw", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"panahon", "", ""}, "hour": [3]string{"oras", "", ""}, "minute": [3]string{"minuto", "min.", "min"}, "month": [3]string{"buwan", "", ""}, "quarter": [3]string{"quarter", "qtr.", ""}, "second": [3]string{"segundo", "seg.", "seg"}, "week": [3]string{"semana", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"adlaw sa semana", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"tuig", "", ""}, "zone": [3]string{"time zone", "", ""}}
+	case "cgg":
+		return &cldrFieldNames{"day": [3]string{"Eizooba", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Nyomushana/nyekiro", "", ""}, "era": [3]string{"Obunaku", "", ""}, "hour": [3]string{"Shaaha", "", ""}, "minute": [3]string{"Edakiika", "", ""}, "month": [3]string{"Omwezi", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Obucweka/Esekendi", "", ""}, "week": [3]string{"Esande", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Eizooba ry’okukora", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Omwaka", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "chr":
+		return &cldrFieldNames{"day": [3]string{"ᎢᎦ", "", ""}, "dayOfYear": [3]string{"ᎢᎦ ᎤᏕᏘᏴᏌᏗᏒᎢ", "ᎢᎦ ᎤᏕ.", ""}, "dayperiod": [3]string{"ᏌᎾᎴ/ᏒᎯᏱ", "", ""}, "era": [3]string{"ᏗᏓᎴᏂᏍᎬ", "", ""}, "hour": [3]string{"ᏑᏟᎶᏓ", "ᏑᏟ.", ""}, "minute": [3]string{"ᎢᏯᏔᏬᏍᏔᏅ", "ᎢᏯᏔ.", ""}, "month": [3]string{"ᎧᎸᎢ", "ᎧᎸ.", ""}, "quarter": [3]string{"ᎩᏄᏙᏗ", "ᎩᏄᏘ.", ""}, "second": [3]string{"ᎠᏎᏢ", "ᎠᏎ.", ""}, "week": [3]string{"ᏒᎾᏙᏓᏆᏍᏗ", "ᏒᎾ.", ""}, "weekOfMonth": [3]string{"ᏒᎾᏙᏓᏆᏍᏗ ᎧᎸᎢ", "ᎡᎾ. ᎧᎸ.", ""}, "weekday": [3]string{"ᎢᎦ ᏕᎨᏌᏗᏒ", "ᎢᎦ ᏕᎨ.", ""}, "weekdayOfMonth": [3]string{"ᏒᎾᏙᏓᏆᏍᏗ ᎢᎦ ᎧᎸᎢ", "ᏒᎾ. ᎢᎦ ᎧᎸ.", ""}, "year": [3]string{"ᎤᏕᏘᏴᏌᏗᏒᎢ", "ᎤᏕ.", ""}, "zone": [3]string{"ᏂᎬᎾᏛ ᏧᏓᎴᏅᏓ ᏓᏟᎢᎵᏍᏒᎢ", "ᏂᎬᎾᏛ ᏧᏓᎴᏅᏓ", ""}}
+	case "ckb":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "cs":
+		return &cldrFieldNames{"day": [3]string{"den", "", ""}, "dayOfYear": [3]string{"den v roce", "den v r.", "d. v r."}, "dayperiod": [3]string{"část dne", "", "část d."}, "era": [3]string{"letopočet", "letop.", "let."}, "hour": [3]string{"hodina", "h", ""}, "minute": [3]string{"minuta", "min", ""}, "month": [3]string{"měsíc", "měs.", ""}, "quarter": [3]string{"čtvrtletí", "Q", ""}, "second": [3]string{"sekunda", "s", ""}, "week": [3]string{"týden", "týd.", ""}, "weekOfMonth": [3]string{"týden v měsíci", "týd. v m.", ""}, "weekday": [3]string{"den v týdnu", "den v týd.", "d. v týd."}, "weekdayOfMonth": [3]string{"den týdne v měsíci", "den týd. v měs.", "d. týd. v měs."}, "year": [3]string{"rok", "r.", ""}, "zone": [3]string{"časové pásmo", "čas. pásmo", "pásmo"}}
+	case "csw":
+		return &cldrFieldNames{"day": [3]string{"ᑮᓯᑳᐤ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"ᐚᐢᑳᐸᓂᐤ", "", ""}, "minute": [3]string{"ᑎᐸᐦᐃᑲᓂᐢ", "", ""}, "month": [3]string{"ᐲᓯᒼ", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"ᑮᓯᑳᐘ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"ᐊᐢᑭᕀ", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "cv":
+		return &cldrFieldNames{"day": [3]string{"кун", "", ""}, "dayOfYear": [3]string{"ҫулталӑкӑн кунӗ", "ҫул. кунӗ", ""}, "dayperiod": [3]string{"к.\u202fу./к.\u202fх.", "", "КУ/КХ"}, "era": [3]string{"самана", "сам.", ""}, "hour": [3]string{"сехет", "сех.", "сех"}, "minute": [3]string{"минут", "мин.", "мин"}, "month": [3]string{"уйӑх", "", ""}, "quarter": [3]string{"чӗрӗк", "чӗр.", ""}, "second": [3]string{"ҫеккунт", "ҫек.", "ҫ"}, "week": [3]string{"эрне", "", ""}, "weekOfMonth": [3]string{"уйӑхӑн эрни", "", ""}, "weekday": [3]string{"эрнен кунӗ", "эрн. кунӗ", ""}, "weekdayOfMonth": [3]string{"уйӑхӑн кунӗ", "", "уй. кунӗ"}, "year": [3]string{"ҫул", "", ""}, "zone": [3]string{"вӑхӑт тӑрӑхӗ", "вӑх. тӑрӑхӗ", ""}}
+	case "cy":
+		return &cldrFieldNames{"day": [3]string{"diwrnod", "", ""}, "dayOfYear": [3]string{"rhif y dydd yn y flwyddyn", "rhif y dydd yn y fl.", "dydd y fl."}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"oes", "", ""}, "hour": [3]string{"awr", "", ""}, "minute": [3]string{"munud", "mun.", ""}, "month": [3]string{"mis", "", ""}, "quarter": [3]string{"chwarter", "chw.", ""}, "second": [3]string{"eiliad", "", ""}, "week": [3]string{"wythnos", "", ""}, "weekOfMonth": [3]string{"rhif wythnos yn y mis", "wythnos y mis", ""}, "weekday": [3]string{"diwrnod o’r wythnos", "", ""}, "weekdayOfMonth": [3]string{"diwrnod yn y mis", "", ""}, "year": [3]string{"blwyddyn", "bl.", ""}, "zone": [3]string{"cylchfa amser", "", "cylchfa"}}
+	case "da":
+		return &cldrFieldNames{"day": [3]string{"dag", "", ""}, "dayOfYear": [3]string{"dag i året", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"æra", "", ""}, "hour": [3]string{"time", "t.", ""}, "minute": [3]string{"minut", "min.", ""}, "month": [3]string{"måned", "md.", ""}, "quarter": [3]string{"kvartal", "kvt.", ""}, "second": [3]string{"sekund", "sek.", "s"}, "week": [3]string{"uge", "", ""}, "weekOfMonth": [3]string{"uge i måneden", "uge i md.", ""}, "weekday": [3]string{"ugedag", "", ""}, "weekdayOfMonth": [3]string{"ugedag i måneden", "ugedag i md.", ""}, "year": [3]string{"år", "", ""}, "zone": [3]string{"tidszone", "zone", ""}}
+	case "dav":
+		return &cldrFieldNames{"day": [3]string{"Ituku", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"KE/PE", "", ""}, "era": [3]string{"Ngelo", "", ""}, "hour": [3]string{"Saa", "", ""}, "minute": [3]string{"Dakika", "", ""}, "month": [3]string{"Mori", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekunde", "", ""}, "week": [3]string{"Juma", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Mwaka", "", ""}, "zone": [3]string{"Majira ya saa", "", ""}}
+	case "de":
+		return &cldrFieldNames{"day": [3]string{"Tag", "", ""}, "dayOfYear": [3]string{"Tag des Jahres", "", "T/J"}, "dayperiod": [3]string{"Tageshälfte", "", "Tagesh."}, "era": [3]string{"Epoche", "Ep.", "E"}, "hour": [3]string{"Stunde", "Std.", ""}, "minute": [3]string{"Minute", "Min.", ""}, "month": [3]string{"Monat", "Mon.", "M"}, "quarter": [3]string{"Quartal", "Quart.", "Q"}, "second": [3]string{"Sekunde", "Sek.", ""}, "week": [3]string{"Woche", "", "W"}, "weekOfMonth": [3]string{"Woche des Monats", "W/M", ""}, "weekday": [3]string{"Wochentag", "", "Wochent."}, "weekdayOfMonth": [3]string{"Wochentag", "", "WT"}, "year": [3]string{"Jahr", "", "J"}, "zone": [3]string{"Zeitzone", "", "Zeitz."}}
+	case "de-CH":
+		return &cldrFieldNames{"dayOfYear": [3]string{"Tag des Jahres", "Tag d. J.", "T/J"}, "era": [3]string{"Epoche", "Ep.", "Epoche"}, "weekOfMonth": [3]string{"Woche im Monat", "Wo. i. M.", "W. i. Mon."}, "weekday": [3]string{"Wochentag", "", ""}, "weekdayOfMonth": [3]string{"Wochentag im Monat", "Wochent. i. Mo.", "Wochent. i. Mon."}}
+	case "dje":
+		return &cldrFieldNames{"day": [3]string{"Zaari", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Subbaahi/Zaarikay banda", "", ""}, "era": [3]string{"Zaman", "", ""}, "hour": [3]string{"Guuru", "", ""}, "minute": [3]string{"Miniti", "", ""}, "month": [3]string{"Handu", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Miti", "", ""}, "week": [3]string{"Hebu", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Jiiri", "", ""}, "zone": [3]string{"Leerazuu", "", ""}}
+	case "doi":
+		return &cldrFieldNames{"day": [3]string{"दिन", "", ""}, "dayOfYear": [3]string{"ब’रे दा दिन", "", ""}, "dayperiod": [3]string{"सवेर/बा.दपै.", "बडलै/स’ञां", ""}, "era": [3]string{"जुग", "", ""}, "hour": [3]string{"घैंटा", "घैं.", ""}, "minute": [3]string{"मिंट्\u200cट", "मिं.", ""}, "month": [3]string{"म्हीना", "म्ही.", ""}, "quarter": [3]string{"त्रमाही", "त्रमा.", ""}, "second": [3]string{"सकैंट", "सकैं.", ""}, "week": [3]string{"हफ्ता", "ह.", ""}, "weekOfMonth": [3]string{"म्हीने दा हफ्ता", "म्ही.दा ह.", ""}, "weekday": [3]string{"हफ्ते दा दिन", "कम्म-दिन", ""}, "weekdayOfMonth": [3]string{"म्हीने दा कम्म-दिन", "", ""}, "year": [3]string{"ब’रा", "ब.", ""}, "zone": [3]string{"समां खेत्तर", "ज़ोन", ""}}
+	case "dsb":
+		return &cldrFieldNames{"day": [3]string{"źeń", "", "ź"}, "dayOfYear": [3]string{"źeń lěta", "", "ź. lě."}, "dayperiod": [3]string{"połojca dnja", "", "poł. dnja"}, "era": [3]string{"epocha", "", ""}, "hour": [3]string{"góźina", "góź.", "g"}, "minute": [3]string{"minuta", "min.", "m"}, "month": [3]string{"mjasec", "mjas.", ""}, "quarter": [3]string{"kwartal", "kwart.", "kw."}, "second": [3]string{"sekunda", "sek.", "s"}, "week": [3]string{"tyźeń", "tyź.", ""}, "weekOfMonth": [3]string{"tyźeń mjaseca", "tyź. mjas.", ""}, "weekday": [3]string{"źeń tyźenja", "", ""}, "weekdayOfMonth": [3]string{"źeń tyźenja w mjasecu", "ź. tyź. w mjas.", "ź. t. w mjas."}, "year": [3]string{"lěto", "l.", ""}, "zone": [3]string{"casowe pasmo", "", "cas. pasmo"}}
+	case "dua":
+		return &cldrFieldNames{"day": [3]string{"búnyá", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"epasi a búnyá", "", ""}, "era": [3]string{"póndá", "", ""}, "hour": [3]string{"ŋgandɛ", "", ""}, "minute": [3]string{"ndɔkɔ", "", ""}, "month": [3]string{"mɔ́di", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"píndí", "", ""}, "week": [3]string{"disama", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"mínyá má disama", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"mbú", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "dyo":
+		return &cldrFieldNames{"day": [3]string{"Funak", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Bujom / Kalíim", "", ""}, "era": [3]string{"Jamanay", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Fuleeŋ", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Lóokuŋ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Emit", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "dz":
+		return &cldrFieldNames{"day": [3]string{"ཚེས་", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"སྔ་ཆ/ཕྱི་ཆ་", "", ""}, "era": [3]string{"དུས་བསྐལ", "", ""}, "hour": [3]string{"ཆུ་ཚོད", "", ""}, "minute": [3]string{"སྐར་མ", "", ""}, "month": [3]string{"ཟླ་ཝ་", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"སྐར་ཆཱ་", "", ""}, "week": [3]string{"བདུན་ཕྲག", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"བདུན་ཕྲག་གི་ཉིམ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"ལོ", "", ""}, "zone": [3]string{"དུས་ཀུལ", "", ""}}
+	case "ebu":
+		return &cldrFieldNames{"day": [3]string{"Mũthenya", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Ivinda", "", ""}, "hour": [3]string{"Ithaa", "", ""}, "minute": [3]string{"Ndagĩka", "", ""}, "month": [3]string{"Mweri", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekondi", "", ""}, "week": [3]string{"Kiumia", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Mũthenya kiumia-inĩ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Mwaka", "", ""}, "zone": [3]string{"Gĩthaa", "", ""}}
+	case "ee":
+		return &cldrFieldNames{"day": [3]string{"ŋkeke", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"ŋkekea me", "", ""}, "era": [3]string{"ŋɔli", "", ""}, "hour": [3]string{"gaƒoƒo", "", ""}, "minute": [3]string{"aɖabaƒoƒo", "", ""}, "month": [3]string{"ɣleti", "", ""}, "quarter": [3]string{"kɔta", "", ""}, "second": [3]string{"sekend", "", ""}, "week": [3]string{"kɔsiɖa ɖeka", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"kɔsiɖa me ŋkeke", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"ƒe", "", ""}, "zone": [3]string{"nutomegaƒoƒo", "", ""}}
+	case "el":
+		return &cldrFieldNames{"day": [3]string{"ημέρα", "ημ.", ""}, "dayOfYear": [3]string{"ημέρα έτους", "ημ. έτους", ""}, "dayperiod": [3]string{"π.μ./μ.μ.", "πμ/μμ", ""}, "era": [3]string{"περίοδος", "περ.", ""}, "hour": [3]string{"ώρα", "ώ.", ""}, "minute": [3]string{"λεπτό", "λεπ.", "λ."}, "month": [3]string{"μήνας", "μήν.", ""}, "quarter": [3]string{"τρίμηνο", "τρίμ.", ""}, "second": [3]string{"δευτερόλεπτο", "δευτ.", "δ."}, "week": [3]string{"εβδομάδα", "εβδ.", ""}, "weekOfMonth": [3]string{"εβδομάδα μήνα", "εβδ. μήνα", ""}, "weekday": [3]string{"καθημερινή", "καθημερ.", ""}, "weekdayOfMonth": [3]string{"καθημερινή μήνα", "καθημερ. μήνα", ""}, "year": [3]string{"έτος", "έτ.", ""}, "zone": [3]string{"ζώνη ώρας", "ζώνη", ""}}
+	case "en":
+		return &cldrFieldNames{"day": [3]string{"day", "", ""}, "dayOfYear": [3]string{"day of year", "day of yr.", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"hour", "hr.", "hr"}, "minute": [3]string{"minute", "min.", "min"}, "month": [3]string{"month", "mo.", "mo"}, "quarter": [3]string{"quarter", "qtr.", "qtr"}, "second": [3]string{"second", "sec.", "sec"}, "week": [3]string{"week", "wk.", "wk"}, "weekOfMonth": [3]string{"week of month", "wk. of mo.", ""}, "weekday": [3]string{"day of the week", "day of wk.", ""}, "weekdayOfMonth": [3]string{"weekday of the month", "wkday. of mo.", ""}, "year": [3]string{"year", "yr.", "yr"}, "zone": [3]string{"time zone", "zone", ""}}
+	case "en-001":
+		return &cldrFieldNames{"dayOfYear": [3]string{"day of year", "day of yr", ""}, "dayperiod": [3]string{"am/pm", "", ""}, "hour": [3]string{"hour", "hr", ""}, "minute": [3]string{"minute", "min", ""}, "month": [3]string{"month", "mo", ""}, "quarter": [3]string{"quarter", "qtr", ""}, "second": [3]string{"second", "sec", ""}, "week": [3]string{"week", "wk", ""}, "weekOfMonth": [3]string{"week of month", "wk of mo", ""}, "weekday": [3]string{"day of the week", "day of wk", ""}, "weekdayOfMonth": [3]string{"weekday of the month", "wkday of mo", ""}, "year": [3]string{"year", "yr", ""}}
+	case "en-CA":
+		return &cldrFieldNames{"dayOfYear": [3]string{"day of year", "day of yr", ""}, "dayperiod": [3]string{"a.m./p.m.", "", ""}, "hour": [3]string{"hour", "hr", ""}, "minute": [3]string{"minute", "min", ""}, "month": [3]string{"month", "mo", ""}, "quarter": [3]string{"quarter", "qtr", ""}, "second": [3]string{"second", "sec", ""}, "week": [3]string{"week", "wk", ""}, "weekOfMonth": [3]string{"week of month", "wk of mo", ""}, "weekday": [3]string{"day of the week", "day of wk", ""}, "weekdayOfMonth": [3]string{"weekday of the month", "wkday of mo", ""}, "year": [3]string{"year", "yr", ""}}
+	case "en-SG":
+		return &cldrFieldNames{"month": [3]string{"month", "mth", "mo"}}
+	case "eo":
+		return &cldrFieldNames{"day": [3]string{"tago", "", "t."}, "dayOfYear": [3]string{"tago de jaro", "jartago", ""}, "dayperiod": [3]string{"tagtempo", "", ""}, "era": [3]string{"erao", "", ""}, "hour": [3]string{"horo", "", "h"}, "minute": [3]string{"minuto", "min.", "min"}, "month": [3]string{"monato", "mon.", ""}, "quarter": [3]string{"jarkvarono", "", "jk."}, "second": [3]string{"sekundo", "sek.", "s"}, "week": [3]string{"semajno", "sem.", ""}, "weekOfMonth": [3]string{"semajno de monato", "sem. de mon.", ""}, "weekday": [3]string{"tago de semajno", "semajntago", "st."}, "weekdayOfMonth": [3]string{"semajntago de monato", "st. de monato", "st. de mon."}, "year": [3]string{"jaro", "", ""}, "zone": [3]string{"horzono", "", "zono"}}
+	case "es":
+		return &cldrFieldNames{"day": [3]string{"día", "d", ""}, "dayOfYear": [3]string{"día del año", "día del a", ""}, "dayperiod": [3]string{"a.\u00a0m./p.\u00a0m.", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"hora", "h", ""}, "minute": [3]string{"minuto", "min", ""}, "month": [3]string{"mes", "m", ""}, "quarter": [3]string{"trimestre", "trim.", ""}, "second": [3]string{"segundo", "s", ""}, "week": [3]string{"semana", "sem.", ""}, "weekOfMonth": [3]string{"semana del mes", "sem. de mes", ""}, "weekday": [3]string{"día de la semana", "día de sem.", ""}, "weekdayOfMonth": [3]string{"día de la semana del mes", "día de sem. de mes", ""}, "year": [3]string{"año", "a", ""}, "zone": [3]string{"zona horaria", "zona", ""}}
+	case "es-419":
+		return &cldrFieldNames{"dayOfYear": [3]string{"día del año", "", ""}, "dayperiod": [3]string{"a.m./p.m.", "", ""}, "weekOfMonth": [3]string{"semana del mes", "sem. del mes", ""}, "weekdayOfMonth": [3]string{"día hábil del mes", "", ""}}
+	case "es-AR":
+		return &cldrFieldNames{"dayperiod": [3]string{"a.\u00a0m./p.\u00a0m.", "", ""}, "second": [3]string{"segundo", "seg.", ""}}
+	case "es-BO":
+		return &cldrFieldNames{"dayperiod": [3]string{"a.\u00a0m./p.\u00a0m.", "", ""}}
+	case "es-CL":
+		return &cldrFieldNames{"dayperiod": [3]string{"a.\u00a0m./p.\u00a0m.", "", ""}}
+	case "es-CO":
+		return &cldrFieldNames{"dayperiod": [3]string{"a.\u00a0m./p.\u00a0m.", "", ""}}
+	case "es-CR":
+		return &cldrFieldNames{"dayperiod": [3]string{"a.\u00a0m./p.\u00a0m.", "", ""}}
+	case "es-DO":
+		return &cldrFieldNames{"day": [3]string{"Día", "d", ""}, "dayperiod": [3]string{"a.\u00a0m./p.\u00a0m.", "", ""}, "era": [3]string{"Era", "", ""}, "minute": [3]string{"Minuto", "min", ""}, "month": [3]string{"Mes", "m", ""}, "quarter": [3]string{"Trimestre", "trim.", ""}, "second": [3]string{"Segundo", "s", ""}, "week": [3]string{"Semana", "sem.", ""}, "weekday": [3]string{"Día de la semana", "día de sem.", ""}, "year": [3]string{"Año", "a", ""}}
+	case "es-EC":
+		return &cldrFieldNames{"dayperiod": [3]string{"a.\u00a0m./p.\u00a0m.", "", ""}}
+	case "es-GT":
+		return &cldrFieldNames{"dayperiod": [3]string{"a.\u00a0m./p.\u00a0m.", "", ""}}
+	case "es-MX":
+		return &cldrFieldNames{"dayOfYear": [3]string{"día del año", "día del a", ""}, "weekOfMonth": [3]string{"semana del mes", "sem. de m", ""}}
+	case "es-PY":
+		return &cldrFieldNames{"second": [3]string{"segundo", "seg.", ""}}
+	case "es-SV":
+		return &cldrFieldNames{"dayperiod": [3]string{"a.\u00a0m./p.\u00a0m.", "", ""}}
+	case "es-US":
+		return &cldrFieldNames{"dayOfYear": [3]string{"día del año", "día del a", ""}, "dayperiod": [3]string{"a.\u00a0m./p.\u00a0m.", "", ""}, "weekOfMonth": [3]string{"semana del mes", "sem. de m", ""}, "weekdayOfMonth": [3]string{"día de la semana del mes", "día sem. de m", ""}}
+	case "et":
+		return &cldrFieldNames{"day": [3]string{"päev", "p", ""}, "dayOfYear": [3]string{"aasta päev", "aasta p", ""}, "dayperiod": [3]string{"enne/pärast lõunat", "", ""}, "era": [3]string{"ajastu", "", ""}, "hour": [3]string{"tund", "t", ""}, "minute": [3]string{"minut", "min", ""}, "month": [3]string{"kuu", "k", ""}, "quarter": [3]string{"kvartal", "kv", ""}, "second": [3]string{"sekund", "sek", "s"}, "week": [3]string{"nädal", "näd", ""}, "weekOfMonth": [3]string{"kuu nädal", "kuu näd", ""}, "weekday": [3]string{"nädalapäev", "nädalap.", ""}, "weekdayOfMonth": [3]string{"kuu nädalapäev", "kuu nädalap.", ""}, "year": [3]string{"aasta", "a", ""}, "zone": [3]string{"ajavöönd", "vöönd", ""}}
+	case "eu":
+		return &cldrFieldNames{"day": [3]string{"eguna", "eg.", ""}, "dayOfYear": [3]string{"urteko #. eguna", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"aroa", "", ""}, "hour": [3]string{"ordua", "h", ""}, "minute": [3]string{"minutua", "min", ""}, "month": [3]string{"hilabetea", "hil.", ""}, "quarter": [3]string{"hiruhilekoa", "hiruhil.", ""}, "second": [3]string{"segundoa", "s", ""}, "week": [3]string{"astea", "ast.", ""}, "weekOfMonth": [3]string{"hileko #. astea", "", ""}, "weekday": [3]string{"asteguna", "", ""}, "weekdayOfMonth": [3]string{"hileko #. asteguna", "", ""}, "year": [3]string{"urtea", "", ""}, "zone": [3]string{"ordu-zona", "", ""}}
+	case "ewo":
+		return &cldrFieldNames{"day": [3]string{"Amǒs", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Kírí / Ngəgógəle", "", ""}, "era": [3]string{"Abǒg", "", ""}, "hour": [3]string{"Awola", "", ""}, "minute": [3]string{"Enútɛn", "", ""}, "month": [3]string{"Ngɔn", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Akábəga", "", ""}, "week": [3]string{"Sɔ́ndɔ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Amǒs yá sɔ́ndɔ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"M̀bú", "", ""}, "zone": [3]string{"Nkɔŋ Awola", "", ""}}
+	case "fa":
+		return &cldrFieldNames{"day": [3]string{"روز", "", ""}, "dayOfYear": [3]string{"روز سال", "", ""}, "dayperiod": [3]string{"ق.ظ/ب.ظ", "", ""}, "era": [3]string{"دوره", "", ""}, "hour": [3]string{"ساعت", "", ""}, "minute": [3]string{"دقیقه", "", ""}, "month": [3]string{"ماه", "", ""}, "quarter": [3]string{"سه\u200cماهه", "", ""}, "second": [3]string{"ثانیه", "", ""}, "week": [3]string{"هفته", "", ""}, "weekOfMonth": [3]string{"هفتهٔ ماه", "", ""}, "weekday": [3]string{"روز هفته", "", ""}, "weekdayOfMonth": [3]string{"روز کاری ماه", "", ""}, "year": [3]string{"سال", "", ""}, "zone": [3]string{"منطقهٔ زمانی", "", ""}}
+	case "ff":
+		return &cldrFieldNames{"day": [3]string{"Ñalnde", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Sahnga", "", ""}, "era": [3]string{"Jamaanu", "", ""}, "hour": [3]string{"Waktu", "", ""}, "minute": [3]string{"Hoƴom", "", ""}, "month": [3]string{"Lewru", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Majaango", "", ""}, "week": [3]string{"Yontere", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Ñalɗi yontere", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Hitaande", "", ""}, "zone": [3]string{"Diiwaan waktu", "", ""}}
+	case "ff-Adlm":
+		return &cldrFieldNames{"day": [3]string{"𞤻𞤢𞤤𞤢𞥄𞤲𞤣𞤫", "𞤻𞤢𞤤.", ""}, "dayOfYear": [3]string{"𞤻𞤢𞤤𞤢𞥄𞤲𞤣𞤫 𞤲𞤣𞤫𞤪 𞤸𞤭𞤼𞤢𞥄𞤲𞤣𞤫", "𞤻𞤢𞤤. 𞤲𞤣𞤫𞤪 𞤸𞤼.", ""}, "dayperiod": [3]string{"𞤀𞤎/𞤇𞤎", "", ""}, "era": [3]string{"𞤺𞤭𞤪𞤢𞤤", "", ""}, "hour": [3]string{"𞤲𞤶𞤢𞤥𞤣𞤭", "𞤶𞤢.", ""}, "minute": [3]string{"𞤸𞤮𞤶𞤮𞤥𞤢𞥄𞤪𞤫", "𞤸𞤮𞤶.", ""}, "month": [3]string{"𞤤𞤫𞤱𞤪𞤵", "𞤤𞤫𞤱.", ""}, "quarter": [3]string{"𞤲𞤢𞤴𞤢𞤩𞤭𞥅𞤪𞤫", "𞤲𞤢𞤴.", ""}, "second": [3]string{"𞤳𞤭𞤲𞤰𞤫𞤪𞤫", "𞤳𞤭𞤲.", ""}, "week": [3]string{"𞤴𞤮𞤲𞤼𞤫𞤪𞤫", "𞤴𞤼.", ""}, "weekOfMonth": [3]string{"𞤴𞤮𞤲𞤼𞤫𞤪𞤫 𞤲𞤣𞤫𞤪 𞤤𞤫𞤱𞤪𞤵", "𞤴𞤼. 𞤲𞤣𞤫𞤪 𞤤𞤫𞤱.", ""}, "weekday": [3]string{"𞤻𞤢𞤤𞤢𞥄𞤲𞤣𞤫 𞤲𞤣𞤫𞤪 𞤴𞤮𞤲𞤼𞤫𞤪𞤫", "𞤻𞤢𞤤. 𞤲𞤣𞤫𞤪 𞤴𞤼.", ""}, "weekdayOfMonth": [3]string{"𞤻𞤢𞤤𞤢𞥄𞤲𞤣𞤫 𞤲𞤣𞤫𞤪 𞤴𞤮𞤲𞤼𞤫𞤪𞤫", "𞤻𞤢𞤤.𞤲𞤣𞤫𞤪 𞤤𞤫𞤱.", "𞤻𞤢𞤤. 𞤲𞤣𞤫𞤪 𞤤𞤫𞤱."}, "year": [3]string{"𞤸𞤭𞤼𞤢𞥄𞤲𞤣𞤫", "𞤸𞤭𞤼.", ""}, "zone": [3]string{"𞤲𞤶𞤢𞤥𞤣𞤭 𞤲𞤮𞤳𞥆𞤵𞥅𞤪𞤫", "𞤲𞤮𞤳𞥆𞤵𞥅𞤪𞤫", "𞤲𞤶𞤢𞤥𞤣𞤭 𞤲𞤮𞤳𞥆𞤵𞥅𞤪𞤫"}}
+	case "ff-Latn":
+		return &cldrFieldNames{"day": [3]string{"Ñalnde", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Sahnga", "", ""}, "era": [3]string{"Jamaanu", "", ""}, "hour": [3]string{"Waktu", "", ""}, "minute": [3]string{"Hoƴom", "", ""}, "month": [3]string{"Lewru", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Majaango", "", ""}, "week": [3]string{"Yontere", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Ñalɗi yontere", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Hitaande", "", ""}, "zone": [3]string{"Diiwaan waktu", "", ""}}
+	case "fi":
+		return &cldrFieldNames{"day": [3]string{"päivä", "pv", ""}, "dayOfYear": [3]string{"vuodenpäivä", "vuodenpv", ""}, "dayperiod": [3]string{"vuorokaudenaika", "", ""}, "era": [3]string{"aikakausi", "", ""}, "hour": [3]string{"tunti", "t", ""}, "minute": [3]string{"minuutti", "min", ""}, "month": [3]string{"kuukausi", "kk", ""}, "quarter": [3]string{"neljännesvuosi", "neljännes", "nelj."}, "second": [3]string{"sekunti", "s", ""}, "week": [3]string{"viikko", "vk", ""}, "weekOfMonth": [3]string{"kuukauden viikko", "kuukauden vk", ""}, "weekday": [3]string{"viikonpäivä", "", ""}, "weekdayOfMonth": [3]string{"kuukauden viikonpäivä", "kuukauden vk päivä", ""}, "year": [3]string{"vuosi", "v", ""}, "zone": [3]string{"aikavyöhyke", "", ""}}
+	case "fil":
+		return &cldrFieldNames{"day": [3]string{"araw", "", ""}, "dayOfYear": [3]string{"araw ng taon", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"panahon", "", ""}, "hour": [3]string{"oras", "", ""}, "minute": [3]string{"minuto", "min.", ""}, "month": [3]string{"buwan", "", ""}, "quarter": [3]string{"quarter", "qtr.", ""}, "second": [3]string{"segundo", "seg.", ""}, "week": [3]string{"linggo", "", ""}, "weekOfMonth": [3]string{"linggo ng buwan", "", ""}, "weekday": [3]string{"araw ng linggo", "", ""}, "weekdayOfMonth": [3]string{"karaniwang araw ng buwan", "", ""}, "year": [3]string{"taon", "", ""}, "zone": [3]string{"time zone", "zone", ""}}
+	case "fo":
+		return &cldrFieldNames{"day": [3]string{"dagur", "da.", "d."}, "dayOfYear": [3]string{"dagur í árinum", "dagur í ár.", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"tíðarrokning", "", ""}, "hour": [3]string{"tími", "t.", ""}, "minute": [3]string{"minuttur", "min.", "m."}, "month": [3]string{"mánaður", "mnð.", ""}, "quarter": [3]string{"ársfjórðingur", "ársfj.", ""}, "second": [3]string{"sekund", "sek.", "s."}, "week": [3]string{"vika", "vi.", "v."}, "weekOfMonth": [3]string{"vika í mánaðinum", "vi. í mnð.", ""}, "weekday": [3]string{"vikudagur", "", ""}, "weekdayOfMonth": [3]string{"vikudagur í mánaðinum", "vikudagur í mnð.", ""}, "year": [3]string{"ár", "", ""}, "zone": [3]string{"tíðarøki", "", ""}}
+	case "fr":
+		return &cldrFieldNames{"day": [3]string{"jour", "j", ""}, "dayOfYear": [3]string{"jour (année)", "j (an)", ""}, "dayperiod": [3]string{"cadran", "", ""}, "era": [3]string{"ère", "", ""}, "hour": [3]string{"heure", "h", ""}, "minute": [3]string{"minute", "min", ""}, "month": [3]string{"mois", "m.", ""}, "quarter": [3]string{"trimestre", "trim.", ""}, "second": [3]string{"seconde", "s", ""}, "week": [3]string{"semaine", "sem.", ""}, "weekOfMonth": [3]string{"semaine (mois)", "sem. (m.)", ""}, "weekday": [3]string{"jour de la semaine", "j (sem.)", ""}, "weekdayOfMonth": [3]string{"jour (mois)", "", ""}, "year": [3]string{"année", "an", "a"}, "zone": [3]string{"fuseau horaire", "", ""}}
+	case "fr-CA":
+		return &cldrFieldNames{"dayOfYear": [3]string{"jour de l’année", "j de l’année", ""}, "weekOfMonth": [3]string{"semaine du mois", "sem. (mois)", ""}, "weekday": [3]string{"jour de la semaine", "j de la semaine", ""}, "weekdayOfMonth": [3]string{"jour du mois", "j du mois", "j (mois)"}, "year": [3]string{"année", "a", ""}}
+	case "fr-HT":
+		return &cldrFieldNames{"day": [3]string{"jour", "jr.", ""}, "hour": [3]string{"heure", "hr", ""}, "minute": [3]string{"minute", "min.", ""}, "second": [3]string{"seconde", "s", "sec."}}
+	case "fur":
+		return &cldrFieldNames{"day": [3]string{"dì", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"toc dal dì", "", ""}, "era": [3]string{"ere", "", ""}, "hour": [3]string{"ore", "", ""}, "minute": [3]string{"minût", "", ""}, "month": [3]string{"mês", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"secont", "", ""}, "week": [3]string{"setemane", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"dì de setemane", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"an", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "fy":
+		return &cldrFieldNames{"day": [3]string{"dei", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"Tiidsrin", "", ""}, "hour": [3]string{"oere", "", ""}, "minute": [3]string{"Minút", "", ""}, "month": [3]string{"Moanne", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekonde", "", ""}, "week": [3]string{"Wike", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"dei van de wike", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Jier", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "ga":
+		return &cldrFieldNames{"day": [3]string{"lá", "", ""}, "dayOfYear": [3]string{"lá den bhliain", "lá den bhl.", ""}, "dayperiod": [3]string{"a.m./p.m.", "", ""}, "era": [3]string{"ré", "", ""}, "hour": [3]string{"uair", "", "u"}, "minute": [3]string{"nóiméad", "nóim.", "n"}, "month": [3]string{"mí", "", ""}, "quarter": [3]string{"ráithe", "", ""}, "second": [3]string{"soicind", "soic.", "s"}, "week": [3]string{"seachtain", "scht.", ""}, "weekOfMonth": [3]string{"seachtain den mhí", "scht. den mhí", ""}, "weekday": [3]string{"lá den tseachtain", "lá den tscht.", ""}, "weekdayOfMonth": [3]string{"lá den tseachtain sa mhí", "lá oib. den mhí", ""}, "year": [3]string{"bliain", "bl.", ""}, "zone": [3]string{"crios ama", "crios", ""}}
+	case "gaa":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "gd":
+		return &cldrFieldNames{"day": [3]string{"latha", "là", ""}, "dayOfYear": [3]string{"là dhen bhliadhna", "là blia.", "là bl."}, "dayperiod": [3]string{"m/f", "", ""}, "era": [3]string{"linn", "", "li."}, "hour": [3]string{"uair a thìde", "uair", "u"}, "minute": [3]string{"mionaid", "mion.", "m"}, "month": [3]string{"mìos", "", "mì."}, "quarter": [3]string{"cairteal", "cairt.", "c."}, "second": [3]string{"diog", "", "d"}, "week": [3]string{"seachdain", "seachd.", "sn."}, "weekOfMonth": [3]string{"seachdain dhen mhìos", "seachd. mìos", ""}, "weekday": [3]string{"latha na seachdaine", "là seachd.", "là sn."}, "weekdayOfMonth": [3]string{"là na seachdaine dhen mhìos", "là seachd. mìos", "là sn. mìos"}, "year": [3]string{"bliadhna", "blia.", "bl."}, "zone": [3]string{"roinn-tìde", "roinn", ""}}
+	case "gl":
+		return &cldrFieldNames{"day": [3]string{"día", "", ""}, "dayOfYear": [3]string{"día do ano", "", ""}, "dayperiod": [3]string{"a.m./p.m.", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"hora", "h", ""}, "minute": [3]string{"minuto", "min", ""}, "month": [3]string{"mes", "", ""}, "quarter": [3]string{"trimestre", "trim.", ""}, "second": [3]string{"segundo", "s", ""}, "week": [3]string{"semana", "sem.", ""}, "weekOfMonth": [3]string{"semana do mes", "sem. do mes", ""}, "weekday": [3]string{"día da semana", "día da sem.", ""}, "weekdayOfMonth": [3]string{"semana do mes", "sem. do mes", ""}, "year": [3]string{"ano", "", ""}, "zone": [3]string{"fuso horario", "fuso", ""}}
+	case "gsw":
+		return &cldrFieldNames{"day": [3]string{"Tag", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Tageshälfti", "", ""}, "era": [3]string{"Epoche", "", ""}, "hour": [3]string{"Schtund", "", ""}, "minute": [3]string{"Minuute", "", ""}, "month": [3]string{"Monet", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekunde", "", ""}, "week": [3]string{"Wuche", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Wuchetag", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Jaar", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "gu":
+		return &cldrFieldNames{"day": [3]string{"દિવસ", "", ""}, "dayOfYear": [3]string{"વર્ષનો દિવસ", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"યુગ", "", ""}, "hour": [3]string{"કલાક", "ક૰", ""}, "minute": [3]string{"મિનિટ", "મિ૰", ""}, "month": [3]string{"મહિનો", "મ.", ""}, "quarter": [3]string{"ત્રિમાસિક", "ત્રિમાસ.", ""}, "second": [3]string{"સેકંડ", "સે.", ""}, "week": [3]string{"અઠવાડિયું", "અઠ.", ""}, "weekOfMonth": [3]string{"મહિનાનું અઠવાડિયું", "", ""}, "weekday": [3]string{"અઠવાડિયાનો દિવસ", "", ""}, "weekdayOfMonth": [3]string{"મહિનાના અઠવાડિયાનો દિવસ", "", ""}, "year": [3]string{"વર્ષ", "વ.", ""}, "zone": [3]string{"સમય ઝોન", "", ""}}
+	case "guz":
+		return &cldrFieldNames{"day": [3]string{"Rituko", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Mambia gose Morogoba", "", ""}, "era": [3]string{"Ebiro", "", ""}, "hour": [3]string{"Ensa", "", ""}, "minute": [3]string{"Edakika", "", ""}, "month": [3]string{"Omotienyi", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Esekendi", "", ""}, "week": [3]string{"Omokubio", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Rituko r’ewiki", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Omwaka", "", ""}, "zone": [3]string{"Chinse ‘chimo", "", ""}}
+	case "gv":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "ha":
+		return &cldrFieldNames{"day": [3]string{"kwana", "", ""}, "dayOfYear": [3]string{"Kwanan Shekara", "", ""}, "dayperiod": [3]string{"SF/YM", "", ""}, "era": [3]string{"zamani", "", ""}, "hour": [3]string{"awa", "", ""}, "minute": [3]string{"minti", "", ""}, "month": [3]string{"wata", "", ""}, "quarter": [3]string{"kwata", "", ""}, "second": [3]string{"daƙiƙa", "", ""}, "week": [3]string{"mako", "", ""}, "weekOfMonth": [3]string{"Makon Wata", "", "Mk. wt."}, "weekday": [3]string{"ranar mako", "", ""}, "weekdayOfMonth": [3]string{"Ranar Aikin Wata", "", ""}, "year": [3]string{"shekara", "", ""}, "zone": [3]string{"Lokacin yanki", "", ""}}
+	case "haw":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "he":
+		return &cldrFieldNames{"day": [3]string{"יום", "", ""}, "dayOfYear": [3]string{"יום בשנה", "", ""}, "dayperiod": [3]string{"לפנה״צ/אחה״צ", "AM/PM", ""}, "era": [3]string{"תקופה", "", ""}, "hour": [3]string{"שעה", "", "שע׳"}, "minute": [3]string{"דקה", "דק׳", ""}, "month": [3]string{"חודש", "חו׳", ""}, "quarter": [3]string{"רבעון", "רבע׳", ""}, "second": [3]string{"שנייה", "שנ׳", ""}, "week": [3]string{"שבוע", "שב׳", ""}, "weekOfMonth": [3]string{"השבוע בחודש", "", ""}, "weekday": [3]string{"יום בשבוע", "", ""}, "weekdayOfMonth": [3]string{"יום חול בחודש", "יום בחודש", ""}, "year": [3]string{"שנה", "שנ׳", ""}, "zone": [3]string{"אזור זמן", "אזור", ""}}
+	case "hi":
+		return &cldrFieldNames{"day": [3]string{"दिन", "", ""}, "dayOfYear": [3]string{"वर्ष का दिन", "", ""}, "dayperiod": [3]string{"पूर्वाह्न/अपराह्न", "पू/अ", ""}, "era": [3]string{"युग", "", ""}, "hour": [3]string{"घंटा", "घं॰", ""}, "minute": [3]string{"मिनट", "मि॰", ""}, "month": [3]string{"माह", "", ""}, "quarter": [3]string{"तिमाही", "", ""}, "second": [3]string{"सेकंड", "से॰", ""}, "week": [3]string{"सप्ताह", "", ""}, "weekOfMonth": [3]string{"माह का सप्ताह", "", ""}, "weekday": [3]string{"सप्ताह का दिन", "", ""}, "weekdayOfMonth": [3]string{"माह के कार्यदिवस", "", ""}, "year": [3]string{"वर्ष", "", ""}, "zone": [3]string{"समय क्षेत्र", "क्षेत्र", ""}}
+	case "hi-Latn":
+		return &cldrFieldNames{"day": [3]string{"din", "", ""}, "dayOfYear": [3]string{"saal kaa din", "yr kaa day", "saal kaa din"}, "dayperiod": [3]string{"am/pm", "AM/PM", "am/pm"}, "era": [3]string{"era", "", ""}, "hour": [3]string{"ghanta", "hr", ""}, "minute": [3]string{"minute", "min", ""}, "month": [3]string{"mahina", "mo", ""}, "quarter": [3]string{"quarter", "qtr", ""}, "second": [3]string{"second", "sec", ""}, "week": [3]string{"hafta", "wk", ""}, "weekOfMonth": [3]string{"month kaa week", "mo kaa wk", ""}, "weekday": [3]string{"Week kaa din", "wk kaa din", ""}, "weekdayOfMonth": [3]string{"month kaa weekday", "mo kaa wkday", ""}, "year": [3]string{"saal", "yr", ""}, "zone": [3]string{"time zone", "zone", ""}}
+	case "hr":
+		return &cldrFieldNames{"day": [3]string{"dan", "d.", ""}, "dayOfYear": [3]string{"dan u godini", "dan u god.", "dan u g."}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"sat", "h", ""}, "minute": [3]string{"minuta", "min", ""}, "month": [3]string{"mjesec", "mj.", "m."}, "quarter": [3]string{"kvartal", "kv.", ""}, "second": [3]string{"sekunda", "s", ""}, "week": [3]string{"tjedan", "tj.", ""}, "weekOfMonth": [3]string{"tjedan u mjesecu", "tj. u mj.", "tj. u mjesecu"}, "weekday": [3]string{"dan u tjednu", "dan u tjed.", "dan u tj."}, "weekdayOfMonth": [3]string{"radni dan u mjesecu", "radni dan u mj.", "r. dan u mj."}, "year": [3]string{"godina", "g.", ""}, "zone": [3]string{"vremenska zona", "zona", ""}}
+	case "hsb":
+		return &cldrFieldNames{"day": [3]string{"dźeń", "", "d"}, "dayOfYear": [3]string{"dźeń lěta", "dźeń l.", ""}, "dayperiod": [3]string{"połojca dnja", "", "poł. dnja"}, "era": [3]string{"doba", "", ""}, "hour": [3]string{"hodźina", "hodź.", "h"}, "minute": [3]string{"minuta", "min.", "m"}, "month": [3]string{"měsac", "měs.", ""}, "quarter": [3]string{"kwartal", "kwart.", "kw."}, "second": [3]string{"sekunda", "sek.", "s"}, "week": [3]string{"tydźeń", "tydź.", ""}, "weekOfMonth": [3]string{"tydźeń měsaca", "tydź. měs.", "t. měs."}, "weekday": [3]string{"dźeń tydźenja", "", "dź. tydźenja"}, "weekdayOfMonth": [3]string{"dźeń tydźenja w měsacu", "dn. tydź. w měs.", "d. t. w měs."}, "year": [3]string{"lěto", "l.", ""}, "zone": [3]string{"časowe pasmo", "", "čas. pasmo"}}
+	case "hu":
+		return &cldrFieldNames{"day": [3]string{"nap", "", ""}, "dayOfYear": [3]string{"év napja", "", ""}, "dayperiod": [3]string{"napszak", "", ""}, "era": [3]string{"éra", "", ""}, "hour": [3]string{"óra", "", "ó"}, "minute": [3]string{"perc", "", "p"}, "month": [3]string{"hónap", "", ""}, "quarter": [3]string{"negyedév", "n.év", ""}, "second": [3]string{"másodperc", "", "mp"}, "week": [3]string{"hét", "", ""}, "weekOfMonth": [3]string{"hónap hete", "", ""}, "weekday": [3]string{"hét napja", "", ""}, "weekdayOfMonth": [3]string{"hónap hétköznapja", "", ""}, "year": [3]string{"év", "", ""}, "zone": [3]string{"időzóna", "", ""}}
+	case "hy":
+		return &cldrFieldNames{"day": [3]string{"օր", "", ""}, "dayOfYear": [3]string{"տարվա օր", "", ""}, "dayperiod": [3]string{"ԿԱ/ԿՀ", "", ""}, "era": [3]string{"թվարկություն", "թ․", ""}, "hour": [3]string{"ժամ", "ժ", ""}, "minute": [3]string{"րոպե", "ր", ""}, "month": [3]string{"ամիս", "ամս", ""}, "quarter": [3]string{"եռամսյակ", "եռմս", ""}, "second": [3]string{"վայրկյան", "վ", ""}, "week": [3]string{"շաբաթ", "շաբ", ""}, "weekOfMonth": [3]string{"ամսվա շաբաթ", "ամսվա շաբ", "ամս շաբ"}, "weekday": [3]string{"շաբաթվա օր", "", ""}, "weekdayOfMonth": [3]string{"ամսվա օր", "", "ամս օր"}, "year": [3]string{"տարի", "տ", ""}, "zone": [3]string{"ժամային գոտի", "", ""}}
+	case "ia":
+		return &cldrFieldNames{"day": [3]string{"die", "", "d."}, "dayOfYear": [3]string{"die del anno", "die del an.", "d.d.a."}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"era", "", "e."}, "hour": [3]string{"hora", "hr.", "h."}, "minute": [3]string{"minuta", "min.", "m."}, "month": [3]string{"mense", "mns.", "m."}, "quarter": [3]string{"trimestre", "trim.", "t."}, "second": [3]string{"secunda", "sec.", "s."}, "week": [3]string{"septimana", "sept.", "s."}, "weekOfMonth": [3]string{"septimana del mense", "sept. del mns.", "s.d.m."}, "weekday": [3]string{"die del septimana", "die del sept.", "d.d.s."}, "weekdayOfMonth": [3]string{"die de septimana del mense", "die de sept. del mns.", "d.d.s.d.m."}, "year": [3]string{"anno", "an.", "a."}, "zone": [3]string{"fuso horari", "fuso", ""}}
+	case "id":
+		return &cldrFieldNames{"day": [3]string{"hari", "hr", "h"}, "dayOfYear": [3]string{"hari dalam setahun", "hari dlm setahun", "hari dlm 1 thn"}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"jam", "", "j"}, "minute": [3]string{"menit", "mnt.", "m"}, "month": [3]string{"bulan", "bln.", ""}, "quarter": [3]string{"kuartal", "krtl.", ""}, "second": [3]string{"detik", "dtk.", "d"}, "week": [3]string{"minggu", "mgg.", ""}, "weekOfMonth": [3]string{"minggu", "mgg.", ""}, "weekday": [3]string{"hari dalam seminggu", "hari dlm seminggu", ""}, "weekdayOfMonth": [3]string{"hari kerja", "hr kerja", ""}, "year": [3]string{"tahun", "thn.", ""}, "zone": [3]string{"zona waktu", "zona wkt", ""}}
+	case "ie":
+		return &cldrFieldNames{"day": [3]string{"die", "", "d"}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"midídie", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"hor", "", "h"}, "minute": [3]string{"minute", "min", "m"}, "month": [3]string{"mensu", "mn.", "mn"}, "quarter": [3]string{"trimestre", "", "tr"}, "second": [3]string{"seconde", "sec", "s"}, "week": [3]string{"semane", "sem.", "sem"}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"die del semane", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"annu", "", "a"}, "zone": [3]string{"zone horari", "", ""}}
+	case "ig":
+		return &cldrFieldNames{"day": [3]string{"Ụbọchị", "", ""}, "dayOfYear": [3]string{"ụbọchị na afọ", "Ụbọchị na afọ", ""}, "dayperiod": [3]string{"N’ụtụtụ/N’abalị", "", ""}, "era": [3]string{"Oge", "", ""}, "hour": [3]string{"Elekere", "", ""}, "minute": [3]string{"Nkeji", "", ""}, "month": [3]string{"Ọnwa", "", ""}, "quarter": [3]string{"Ọnwa atọ n’afọ", "", ""}, "second": [3]string{"Second", "sekọnd", ""}, "week": [3]string{"Izu", "", ""}, "weekOfMonth": [3]string{"ịzụ ọnwa", "", ""}, "weekday": [3]string{"Ụbọchị izu", "Ụbọchị ịzụ", ""}, "weekdayOfMonth": [3]string{"Ụbọchị ịzụ na ọnwa", "", ""}, "year": [3]string{"Afọ", "", ""}, "zone": [3]string{"Mpaghara oge", "", ""}}
+	case "ii":
+		return &cldrFieldNames{"day": [3]string{"ꃅꑍ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"ꎸꄑ/ꁯꋒ", "", ""}, "era": [3]string{"ꃅꋊ", "", ""}, "hour": [3]string{"ꄮꈉꂷ", "", ""}, "minute": [3]string{"ꄮꈉꃏ", "", ""}, "month": [3]string{"ꃅꆪ", "", ""}, "quarter": [3]string{"ꄮꐰ", "", ""}, "second": [3]string{"ꄮꈉꇅ", "", ""}, "week": [3]string{"ꆏꊂ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"ꆏꑍꃅꑍ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"ꃅꈎ", "", ""}, "zone": [3]string{"ꄮꈉꎖꌐꅉ", "", ""}}
+	case "is":
+		return &cldrFieldNames{"day": [3]string{"dagur", "", ""}, "dayOfYear": [3]string{"dagur í ári", "", ""}, "dayperiod": [3]string{"f.h./e.h.", "", ""}, "era": [3]string{"tímabil", "", ""}, "hour": [3]string{"klukkustund", "klst.", ""}, "minute": [3]string{"mínúta", "mín.", ""}, "month": [3]string{"mánuður", "mán.", ""}, "quarter": [3]string{"ársfjórðungur", "ársfjórð.", "ársfj."}, "second": [3]string{"sekúnda", "sek.", ""}, "week": [3]string{"vika", "", "v."}, "weekOfMonth": [3]string{"vika í mánuði", "", ""}, "weekday": [3]string{"vikudagur", "vikud.", ""}, "weekdayOfMonth": [3]string{"vikudagur í mánuði", "vikud. í mán.", ""}, "year": [3]string{"ár", "", ""}, "zone": [3]string{"tímabelti", "tímab.", ""}}
+	case "it":
+		return &cldrFieldNames{"day": [3]string{"giorno", "g.", ""}, "dayOfYear": [3]string{"giorno dell’anno", "giorno anno", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"ora", "h", ""}, "minute": [3]string{"minuto", "min", ""}, "month": [3]string{"mese", "", ""}, "quarter": [3]string{"trimestre", "trim.", ""}, "second": [3]string{"secondo", "s", ""}, "week": [3]string{"settimana", "sett.", ""}, "weekOfMonth": [3]string{"settimana del mese", "sett. mese", ""}, "weekday": [3]string{"giorno della settimana", "giorno settimana", "giorno sett."}, "weekdayOfMonth": [3]string{"giorno del mese", "giorno mese", ""}, "year": [3]string{"anno", "", ""}, "zone": [3]string{"fuso orario", "fuso", ""}}
+	case "ja":
+		return &cldrFieldNames{"day": [3]string{"日", "", ""}, "dayOfYear": [3]string{"年の通日", "", "通日"}, "dayperiod": [3]string{"午前/午後", "", ""}, "era": [3]string{"時代", "", ""}, "hour": [3]string{"時", "", ""}, "minute": [3]string{"分", "", ""}, "month": [3]string{"月", "", ""}, "quarter": [3]string{"四半期", "", ""}, "second": [3]string{"秒", "", ""}, "week": [3]string{"週", "", ""}, "weekOfMonth": [3]string{"月の週番号", "", ""}, "weekday": [3]string{"曜日", "", ""}, "weekdayOfMonth": [3]string{"月の曜日番号", "", ""}, "year": [3]string{"年", "", ""}, "zone": [3]string{"タイムゾーン", "", ""}}
+	case "jgo":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "jmc":
+		return &cldrFieldNames{"day": [3]string{"Mfiri", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Mfiri o siku", "", ""}, "era": [3]string{"Kacha", "", ""}, "hour": [3]string{"Saa", "", ""}, "minute": [3]string{"Dakyika", "", ""}, "month": [3]string{"Mori", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekunde", "", ""}, "week": [3]string{"Wiikyi", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Maka", "", ""}, "zone": [3]string{"Mfiri o saa", "", ""}}
+	case "jv":
+		return &cldrFieldNames{"day": [3]string{"dino", "", ""}, "dayOfYear": [3]string{"dina jroning taun", "", ""}, "dayperiod": [3]string{"isuk/wengi", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"jam", "", ""}, "minute": [3]string{"menit", "", ""}, "month": [3]string{"sasi", "", ""}, "quarter": [3]string{"triwulan", "", ""}, "second": [3]string{"detik", "", ""}, "week": [3]string{"pekan", "", ""}, "weekOfMonth": [3]string{"pekan jroning sesasi", "pekan jroning sasi", ""}, "weekday": [3]string{"dino sepekan", "", ""}, "weekdayOfMonth": [3]string{"dina jroning sasi", "", "dino jroning sasi"}, "year": [3]string{"taun", "", ""}, "zone": [3]string{"zona wektu", "", ""}}
+	case "ka":
+		return &cldrFieldNames{"day": [3]string{"დღე", "", ""}, "dayOfYear": [3]string{"წლის დღე", "წლ. დღე", ""}, "dayperiod": [3]string{"დღის ნახევარი", "დღ. ნახევარი", ""}, "era": [3]string{"ეპოქა", "", ""}, "hour": [3]string{"საათი", "სთ.", ""}, "minute": [3]string{"წუთი", "წთ.", ""}, "month": [3]string{"თვე", "", ""}, "quarter": [3]string{"კვარტალი", "კვარტ.", ""}, "second": [3]string{"წამი", "წმ.", ""}, "week": [3]string{"კვირა", "კვ.", ""}, "weekOfMonth": [3]string{"თვის კვირა", "თვ. კვირა", ""}, "weekday": [3]string{"კვირის დღე", "კვ. დღე", ""}, "weekdayOfMonth": [3]string{"კვირის დღე თვეში", "კვ. დღე თვეში", ""}, "year": [3]string{"წელი", "წ.", ""}, "zone": [3]string{"დროის სარტყელი", "დროის სარტყ.", ""}}
+	case "kab":
+		return &cldrFieldNames{"day": [3]string{"Ass", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"n tufat / n tmeddit", "", ""}, "era": [3]string{"Tallit", "", ""}, "hour": [3]string{"Tamert", "", ""}, "minute": [3]string{"Tamrect", "", ""}, "month": [3]string{"Aggur", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Tasint", "", ""}, "week": [3]string{"Ddurt", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Ussan n ddurt", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Aseggas", "", ""}, "zone": [3]string{"Aseglem asergan", "", ""}}
+	case "kam":
+		return &cldrFieldNames{"day": [3]string{"Mũthenya", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Ĩyakwakya/Ĩyawĩoo", "", ""}, "era": [3]string{"Ĩvinda", "", ""}, "hour": [3]string{"Saa", "", ""}, "minute": [3]string{"Ndatĩka", "", ""}, "month": [3]string{"Mwai", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"sekondi", "", ""}, "week": [3]string{"Kyumwa", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Kyumwanĩ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Mwaka", "", ""}, "zone": [3]string{"Kĩsio kya ĩsaa", "", ""}}
+	case "kde":
+		return &cldrFieldNames{"day": [3]string{"Lihiku", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Muhi/Chilo", "", ""}, "era": [3]string{"Mahiku", "", ""}, "hour": [3]string{"Saa", "", ""}, "minute": [3]string{"Dakika", "", ""}, "month": [3]string{"Mwedi", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekunde", "", ""}, "week": [3]string{"Lijuma", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Disiku dya lijuma", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Mwaka", "", ""}, "zone": [3]string{"Npanda wa muda", "", ""}}
+	case "kea":
+		return &cldrFieldNames{"day": [3]string{"dia", "", ""}, "dayOfYear": [3]string{"dia di anu", "", ""}, "dayperiod": [3]string{"am/pm", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"ora", "", "h"}, "minute": [3]string{"minutu", "min", "m"}, "month": [3]string{"mes", "", ""}, "quarter": [3]string{"trimestri", "trim.", ""}, "second": [3]string{"sigundu", "sig", "s"}, "week": [3]string{"simana", "sim.", ""}, "weekOfMonth": [3]string{"simana di mes", "sim. di mes", ""}, "weekday": [3]string{"dia di simana", "dia di sim.", ""}, "weekdayOfMonth": [3]string{"dia di simana di mes", "dia di sim. di mes", ""}, "year": [3]string{"anu", "", ""}, "zone": [3]string{"ora lokal", "", ""}}
+	case "kgp":
+		return &cldrFieldNames{"day": [3]string{"kurã", "", ""}, "dayOfYear": [3]string{"prỹg kurã ũ kã", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"vãsỹ", "", ""}, "hour": [3]string{"óra", "h", ""}, "minute": [3]string{"mĩnũtu", "mĩn.", ""}, "month": [3]string{"kysã", "", ""}, "quarter": [3]string{"kysã-tẽgtũ", "", ""}, "second": [3]string{"segũno", "seg.", ""}, "week": [3]string{"simỹnỹ", "sim.", ""}, "weekOfMonth": [3]string{"kysã simỹnỹ ũ kã", "kysã sim. ũ kã", "ysã sim. ũ kã"}, "weekday": [3]string{"simỹnỹ kurã ũ kã", "sim. kurã ũ kã", ""}, "weekdayOfMonth": [3]string{"simỹnỹ kurã ũ kã kysã tag kã", "sim. kurã ũ kã kysã tag kã", ""}, "year": [3]string{"prỹg", "", ""}, "zone": [3]string{"ẽmã ũ tá óra", "tá óra", ""}}
+	case "khq":
+		return &cldrFieldNames{"day": [3]string{"Jaari", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Adduha wala Aluula", "", ""}, "era": [3]string{"Zaman", "", ""}, "hour": [3]string{"Guuru", "", ""}, "minute": [3]string{"Miniti", "", ""}, "month": [3]string{"Handu", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Miti", "", ""}, "week": [3]string{"Hebu", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Jiiri", "", ""}, "zone": [3]string{"Leerazuu", "", ""}}
+	case "ki":
+		return &cldrFieldNames{"day": [3]string{"Mũthenya", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Kĩhinda", "", ""}, "hour": [3]string{"Ithaa", "", ""}, "minute": [3]string{"Ndagĩka", "", ""}, "month": [3]string{"Mweri", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekunde", "", ""}, "week": [3]string{"Kiumia", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Mũthenya kiumia-inĩ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Mwaka", "", ""}, "zone": [3]string{"Mũcooro wa mathaa", "", ""}}
+	case "kk":
+		return &cldrFieldNames{"day": [3]string{"күн", "", ""}, "dayOfYear": [3]string{"жылдағы күн", "", ""}, "dayperiod": [3]string{"АМ/РМ", "", ""}, "era": [3]string{"дәуір", "", ""}, "hour": [3]string{"сағат", "сағ", ""}, "minute": [3]string{"минут", "мин.", "мин"}, "month": [3]string{"ай", "", ""}, "quarter": [3]string{"ширек", "ш.", ""}, "second": [3]string{"секунд", "с", ""}, "week": [3]string{"апта", "ап.", ""}, "weekOfMonth": [3]string{"айдағы апта", "", ""}, "weekday": [3]string{"апта күні", "", ""}, "weekdayOfMonth": [3]string{"айдағы апта күні", "айдағы ап. күні", ""}, "year": [3]string{"жыл", "ж.", ""}, "zone": [3]string{"уақыт белдеуі", "уақ. белдеуі", ""}}
+	case "kk-Arab":
+		return &cldrFieldNames{"day": [3]string{"كۇن", "", ""}, "dayOfYear": [3]string{"جىلداعى كۇن", "", ""}, "dayperiod": [3]string{"تۇسكە دەيىن/تۇستەن كەيىن", "", ""}, "era": [3]string{"ءداۋىر", "", ""}, "hour": [3]string{"ساعات", "", ""}, "minute": [3]string{"مينۋت", "", ""}, "month": [3]string{"اي", "", ""}, "quarter": [3]string{"شيرەك", "", ""}, "second": [3]string{"سەكۋند", "", ""}, "week": [3]string{"اپتا", "", ""}, "weekOfMonth": [3]string{"ايداعى اپتا", "", ""}, "weekday": [3]string{"اپتا كۇنى", "", ""}, "weekdayOfMonth": [3]string{"ايداعى اپتا كۇنى", "", ""}, "year": [3]string{"جىل", "", ""}, "zone": [3]string{"ۋاقىت بەلدەۋى", "", ""}}
+	case "kk-Cyrl":
+		return &cldrFieldNames{"day": [3]string{"күн", "", ""}, "dayOfYear": [3]string{"жылдағы күн", "", ""}, "dayperiod": [3]string{"АМ/РМ", "", ""}, "era": [3]string{"дәуір", "", ""}, "hour": [3]string{"сағат", "сағ", ""}, "minute": [3]string{"минут", "мин.", "мин"}, "month": [3]string{"ай", "", ""}, "quarter": [3]string{"ширек", "ш.", ""}, "second": [3]string{"секунд", "с", ""}, "week": [3]string{"апта", "ап.", ""}, "weekOfMonth": [3]string{"айдағы апта", "", ""}, "weekday": [3]string{"апта күні", "", ""}, "weekdayOfMonth": [3]string{"айдағы апта күні", "айдағы ап. күні", ""}, "year": [3]string{"жыл", "ж.", ""}, "zone": [3]string{"уақыт белдеуі", "уақ. белдеуі", ""}}
+	case "kkj":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "kl":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "kln":
+		return &cldrFieldNames{"day": [3]string{"Betut", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"BE/KE", "", ""}, "era": [3]string{"Ibinta", "", ""}, "hour": [3]string{"Sait", "", ""}, "minute": [3]string{"Minitit", "", ""}, "month": [3]string{"Arawet", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekondit", "", ""}, "week": [3]string{"Wikit", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Betutab wikit", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Kenyit", "", ""}, "zone": [3]string{"Saitab sonit", "", ""}}
+	case "km":
+		return &cldrFieldNames{"day": [3]string{"ថ្ងៃ", "", ""}, "dayOfYear": [3]string{"ថ្ងៃនៃឆ្នាំ", "", ""}, "dayperiod": [3]string{"ព្រឹក/ល្ងាច", "", ""}, "era": [3]string{"សករាជ", "", ""}, "hour": [3]string{"ម៉ោង", "", ""}, "minute": [3]string{"នាទី", "", ""}, "month": [3]string{"ខែ", "", ""}, "quarter": [3]string{"ត្រីមាស", "", ""}, "second": [3]string{"វិនាទី", "", ""}, "week": [3]string{"សប្ដាហ៍", "", ""}, "weekOfMonth": [3]string{"សប្ដាហ៍នៃខែ", "", ""}, "weekday": [3]string{"ថ្ងៃ\u200bនៃ\u200bសប្ដាហ៍", "", ""}, "weekdayOfMonth": [3]string{"ថ្ងៃសប្ដាហ៍នៃខែ", "", ""}, "year": [3]string{"ឆ្នាំ", "", ""}, "zone": [3]string{"ល្វែងម៉ោង", "", ""}}
+	case "kn":
+		return &cldrFieldNames{"day": [3]string{"ದಿನ", "", ""}, "dayOfYear": [3]string{"ವರ್ಷದ ದಿನ", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"ಯುಗ", "", ""}, "hour": [3]string{"ಗಂಟೆ", "", ""}, "minute": [3]string{"ನಿಮಿಷ", "", ""}, "month": [3]string{"ತಿಂಗಳು", "ತಿಂ.", "ತಿಂ"}, "quarter": [3]string{"ತ್ರೈಮಾಸಿಕ", "", ""}, "second": [3]string{"ಸೆಕೆಂಡ್", "", ""}, "week": [3]string{"ವಾರ", "", ""}, "weekOfMonth": [3]string{"ತಿಂಗಳ ವಾರ", "", ""}, "weekday": [3]string{"ವಾರದ ದಿನ", "", ""}, "weekdayOfMonth": [3]string{"ತಿಂಗಳ ವಾರದ ದಿನ", "", ""}, "year": [3]string{"ವರ್ಷ", "", ""}, "zone": [3]string{"ಸಮಯ ವಲಯ", "ವಲಯ", ""}}
+	case "ko":
+		return &cldrFieldNames{"day": [3]string{"일", "", ""}, "dayOfYear": [3]string{"년의 일", "", ""}, "dayperiod": [3]string{"오전/오후", "", ""}, "era": [3]string{"연호", "", ""}, "hour": [3]string{"시", "", ""}, "minute": [3]string{"분", "", ""}, "month": [3]string{"월", "", ""}, "quarter": [3]string{"분기", "", ""}, "second": [3]string{"초", "", ""}, "week": [3]string{"주", "", ""}, "weekOfMonth": [3]string{"월의 주", "", ""}, "weekday": [3]string{"요일", "", ""}, "weekdayOfMonth": [3]string{"월의 평일", "", ""}, "year": [3]string{"년", "", ""}, "zone": [3]string{"시간대", "", ""}}
+	case "kok":
+		return &cldrFieldNames{"day": [3]string{"दीस", "", ""}, "dayOfYear": [3]string{"वर्साचो दीस", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"शक", "", ""}, "hour": [3]string{"वर", "", ""}, "minute": [3]string{"मिनीट", "", ""}, "month": [3]string{"म्हयनो", "", ""}, "quarter": [3]string{"त्रैमासीक", "", ""}, "second": [3]string{"सेकंद", "", ""}, "week": [3]string{"सप्तक", "", ""}, "weekOfMonth": [3]string{"म्हयन्यातलो सप्तक", "", ""}, "weekday": [3]string{"सप्तकाचो दीस", "", ""}, "weekdayOfMonth": [3]string{"म्हयन्यांत दीसाचो प्रसंग", "", ""}, "year": [3]string{"वर्स", "", ""}, "zone": [3]string{"वेळ झोन", "क्षेत्र", ""}}
+	case "kok-Deva":
+		return &cldrFieldNames{"day": [3]string{"दीस", "", ""}, "dayOfYear": [3]string{"वर्साचो दीस", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"शक", "", ""}, "hour": [3]string{"वर", "", ""}, "minute": [3]string{"मिनीट", "", ""}, "month": [3]string{"म्हयनो", "", ""}, "quarter": [3]string{"त्रैमासीक", "", ""}, "second": [3]string{"सेकंद", "", ""}, "week": [3]string{"सप्तक", "", ""}, "weekOfMonth": [3]string{"म्हयन्यातलो सप्तक", "", ""}, "weekday": [3]string{"सप्तकाचो दीस", "", ""}, "weekdayOfMonth": [3]string{"म्हयन्यांत दीसाचो प्रसंग", "", ""}, "year": [3]string{"वर्स", "", ""}, "zone": [3]string{"वेळ झोन", "क्षेत्र", ""}}
+	case "kok-Latn":
+		return &cldrFieldNames{"day": [3]string{"dis", "", "d"}, "dayOfYear": [3]string{"vorsacho dis", "", "vorsacho d."}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"yug", "", ""}, "hour": [3]string{"vor", "", ""}, "minute": [3]string{"minut", "min.", "min"}, "month": [3]string{"mhoino", "mho.", "mh"}, "quarter": [3]string{"timhoinallem", "timho.", "timh"}, "second": [3]string{"sekond", "sek.", "sek"}, "week": [3]string{"suman", "", "sum"}, "weekOfMonth": [3]string{"mhoineacho suman", "", "mhoineacho sum."}, "weekday": [3]string{"sumanacho dis", "", "sumanacho d."}, "weekdayOfMonth": [3]string{"mhoineant disacho prosong", "", ""}, "year": [3]string{"voros", "", ""}, "zone": [3]string{"vell kxetr", "kxetr", ""}}
+	case "ks":
+		return &cldrFieldNames{"day": [3]string{"دۄہ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"صُبح/راتھ", "", ""}, "era": [3]string{"دور", "", ""}, "hour": [3]string{"گٲنٹہٕ", "", ""}, "minute": [3]string{"مِنَٹ", "", ""}, "month": [3]string{"رؠتھ", "", ""}, "quarter": [3]string{"کوارٹر", "", ""}, "second": [3]string{"سؠکَنڈ", "", ""}, "week": [3]string{"ہفتہٕ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"ہفتُک دۄہ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"ؤری", "", ""}, "zone": [3]string{"وَکھ زون", "", ""}}
+	case "ks-Arab":
+		return &cldrFieldNames{"day": [3]string{"دۄہ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"صُبح/راتھ", "", ""}, "era": [3]string{"دور", "", ""}, "hour": [3]string{"گٲنٹہٕ", "", ""}, "minute": [3]string{"مِنَٹ", "", ""}, "month": [3]string{"رؠتھ", "", ""}, "quarter": [3]string{"کوارٹر", "", ""}, "second": [3]string{"سؠکَنڈ", "", ""}, "week": [3]string{"ہفتہٕ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"ہفتُک دۄہ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"ؤری", "", ""}, "zone": [3]string{"وَکھ زون", "", ""}}
+	case "ks-Deva":
+		return &cldrFieldNames{"day": [3]string{"दोह", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"दोर", "", ""}, "hour": [3]string{"गनटि", "", ""}, "minute": [3]string{"मिनट", "", ""}, "month": [3]string{"माह", "", ""}, "quarter": [3]string{"चूरिम", "", ""}, "second": [3]string{"सेकंड", "", ""}, "week": [3]string{"हफ़ति", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"हफ़तूक दोह", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"वरीह", "", ""}, "zone": [3]string{"वख ज़ून", "", ""}}
+	case "ksb":
+		return &cldrFieldNames{"day": [3]string{"Siku", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Namshii", "", ""}, "era": [3]string{"Mishi", "", ""}, "hour": [3]string{"Saa", "", ""}, "minute": [3]string{"Dakika", "", ""}, "month": [3]string{"Ng’ezi", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekunde", "", ""}, "week": [3]string{"Niki", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Mwesiku za wiki", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Ng’waka", "", ""}, "zone": [3]string{"Majila", "", ""}}
+	case "ksf":
+		return &cldrFieldNames{"day": [3]string{"Ŋwós", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Sárúwá / Cɛɛ́nko", "", ""}, "era": [3]string{"Byámɛɛn", "", ""}, "hour": [3]string{"Cámɛɛn", "", ""}, "minute": [3]string{"Mǝnít", "", ""}, "month": [3]string{"Ŋwíí", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Háu", "", ""}, "week": [3]string{"Sɔ́ndǝ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Mǝrú mǝ sɔ́ndǝ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Bǝk", "", ""}, "zone": [3]string{"Wáas", "", ""}}
+	case "ksh":
+		return &cldrFieldNames{"day": [3]string{"Daach", "D.", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Daachteil", "", ""}, "era": [3]string{"Ähra", "", ""}, "hour": [3]string{"Schtund", "Std.", "S."}, "minute": [3]string{"Menutt", "min.", "m."}, "month": [3]string{"Mohnd", "", "M."}, "quarter": [3]string{"Quattahl", "Q.", ""}, "second": [3]string{"Sekond", "sek.", "s."}, "week": [3]string{"Woch", "W.", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Wochedaach", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Johr", "J.", ""}, "zone": [3]string{"Zickzohn", "", ""}}
+	case "ku":
+		return &cldrFieldNames{"day": [3]string{"roj", "", ""}, "dayOfYear": [3]string{"roja salê", "", ""}, "dayperiod": [3]string{"BN/PN", "", ""}, "era": [3]string{"çax", "", ""}, "hour": [3]string{"saet", "sa.", ""}, "minute": [3]string{"deqîqe", "dq.", ""}, "month": [3]string{"meh", "", ""}, "quarter": [3]string{"çaryek", "çrk.", ""}, "second": [3]string{"sanîye", "sn.", ""}, "week": [3]string{"hefte", "hf.", "hf"}, "weekOfMonth": [3]string{"hefteya mehê", "", ""}, "weekday": [3]string{"roja hefteyê", "", ""}, "weekdayOfMonth": [3]string{"roja mehê", "", ""}, "year": [3]string{"sal", "", ""}, "zone": [3]string{"qada saetê", "qad", ""}}
+	case "ku-Latn":
+		return &cldrFieldNames{"day": [3]string{"roj", "", ""}, "dayOfYear": [3]string{"roja salê", "", ""}, "dayperiod": [3]string{"BN/PN", "", ""}, "era": [3]string{"çax", "", ""}, "hour": [3]string{"saet", "sa.", ""}, "minute": [3]string{"deqîqe", "dq.", ""}, "month": [3]string{"meh", "", ""}, "quarter": [3]string{"çaryek", "çrk.", ""}, "second": [3]string{"sanîye", "sn.", ""}, "week": [3]string{"hefte", "hf.", "hf"}, "weekOfMonth": [3]string{"hefteya mehê", "", ""}, "weekday": [3]string{"roja hefteyê", "", ""}, "weekdayOfMonth": [3]string{"roja mehê", "", ""}, "year": [3]string{"sal", "", ""}, "zone": [3]string{"qada saetê", "qad", ""}}
+	case "kw":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "kxv":
+		return &cldrFieldNames{"day": [3]string{"dina", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"am/pm", "", ""}, "era": [3]string{"jug", "", ""}, "hour": [3]string{"belā", "be", ""}, "minute": [3]string{"miniṭ", "min.", ""}, "month": [3]string{"lenju", "le", ""}, "quarter": [3]string{"kuarṭer", "", ""}, "second": [3]string{"sekenḍ", "sek.", ""}, "week": [3]string{"vara", "va", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"vara ti dina", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"barsa", "ba.", ""}, "zone": [3]string{"belā muṭha", "", ""}}
+	case "kxv-Deva":
+		return &cldrFieldNames{"day": [3]string{"दिना", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"ए-एम/पी-एम", "", ""}, "era": [3]string{"जुगाॅ", "", ""}, "hour": [3]string{"बेला", "बे", ""}, "minute": [3]string{"मिनिट", "मि", ""}, "month": [3]string{"लेञ्जु", "ले", ""}, "quarter": [3]string{"तिनिमासा", "", ""}, "second": [3]string{"सेकेन्ड", "से", ""}, "week": [3]string{"वारा", "वा", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"वारा ति दिना", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"बार्सा", "", ""}, "zone": [3]string{"बेला मुट्हा", "", ""}}
+	case "kxv-Latn":
+		return &cldrFieldNames{"day": [3]string{"dina", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"am/pm", "", ""}, "era": [3]string{"jug", "", ""}, "hour": [3]string{"belā", "be", ""}, "minute": [3]string{"miniṭ", "min.", ""}, "month": [3]string{"lenju", "le", ""}, "quarter": [3]string{"kuarṭer", "", ""}, "second": [3]string{"sekenḍ", "sek.", ""}, "week": [3]string{"vara", "va", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"vara ti dina", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"barsa", "ba.", ""}, "zone": [3]string{"belā muṭha", "", ""}}
+	case "kxv-Orya":
+		return &cldrFieldNames{"day": [3]string{"ଦିନା", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"ଜୁଗ", "", ""}, "hour": [3]string{"ବେଲା", "ବେ", ""}, "minute": [3]string{"ମିନିଟ", "ମି", ""}, "month": [3]string{"ଲେଞ୍ଜୁ", "ଲେ", ""}, "quarter": [3]string{"କ୍ୱାଟର", "", ""}, "second": [3]string{"ସେକେଣ୍ଡ", "ସେ", ""}, "week": [3]string{"ୱାରା", "ୱା", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"ୱାରା ତି ଦିନା", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"ବାର୍ସା", "ବା.", ""}, "zone": [3]string{"ବେଲା ମୁଟ୍ହା", "", ""}}
+	case "kxv-Telu":
+		return &cldrFieldNames{"day": [3]string{"దినం", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"యుగం", "", ""}, "hour": [3]string{"గంట", "గం.", ""}, "minute": [3]string{"నిమిషము", "నిమి.", ""}, "month": [3]string{"నెల", "", ""}, "quarter": [3]string{"త్రైమాసికం", "త్రై.", ""}, "second": [3]string{"సెకను", "సెక.", ""}, "week": [3]string{"వారము", "వా", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"వారంలో రోజు", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"సంవత్సరం", "సం.", ""}, "zone": [3]string{"సమయ మండలి", "", ""}}
+	case "ky":
+		return &cldrFieldNames{"day": [3]string{"күн", "", ""}, "dayOfYear": [3]string{"жылдын күнү", "", ""}, "dayperiod": [3]string{"ТЧ/ТК", "тң/тк", ""}, "era": [3]string{"заман", "", ""}, "hour": [3]string{"саат", "ст", ""}, "minute": [3]string{"мүнөт", "мүн.", "м."}, "month": [3]string{"ай", "", ""}, "quarter": [3]string{"чейрек", "чейр.", ""}, "second": [3]string{"секунд", "сек.", ""}, "week": [3]string{"апта", "апт", ""}, "weekOfMonth": [3]string{"айдын жумасы", "", ""}, "weekday": [3]string{"аптанын күнү", "", ""}, "weekdayOfMonth": [3]string{"айдын жумуш күнү", "", ""}, "year": [3]string{"жыл", "ж.", ""}, "zone": [3]string{"убакыт алкагы", "", ""}}
+	case "lag":
+		return &cldrFieldNames{"day": [3]string{"Sikʉ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Mpɨɨndɨ ja sikʉ", "", ""}, "era": [3]string{"Mpɨɨndɨ", "", ""}, "hour": [3]string{"Sáa", "", ""}, "minute": [3]string{"Dakíka", "", ""}, "month": [3]string{"Mweéri", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekúunde", "", ""}, "week": [3]string{"Wíiki", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Sikʉ ya júma", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Mwaáka", "", ""}, "zone": [3]string{"Mpɨɨndɨ ja mɨɨtʉ", "", ""}}
+	case "lb":
+		return &cldrFieldNames{"day": [3]string{"Dag", "D.", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dageshallschent", "", ""}, "era": [3]string{"Epoch", "", ""}, "hour": [3]string{"Stonn", "St.", ""}, "minute": [3]string{"Minutt", "Min.", ""}, "month": [3]string{"Mount", "M.", ""}, "quarter": [3]string{"Quartal", "Q.", ""}, "second": [3]string{"Sekonn", "Sek.", ""}, "week": [3]string{"Woch", "W.", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Wochendag", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Joer", "J.", ""}, "zone": [3]string{"Zäitzon", "", ""}}
+	case "lg":
+		return &cldrFieldNames{"day": [3]string{"Lunaku", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"Mulembe", "", ""}, "hour": [3]string{"Saawa", "", ""}, "minute": [3]string{"Dakiika", "", ""}, "month": [3]string{"Mwezi", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Kasikonda", "", ""}, "week": [3]string{"Sabbiiti", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Lunaku lw’omu sabbiiti", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Mwaka", "", ""}, "zone": [3]string{"Ssaawa za:", "", ""}}
+	case "lij":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "lkt":
+		return &cldrFieldNames{"day": [3]string{"Aŋpétu", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Owápȟe", "", ""}, "minute": [3]string{"Owápȟe oȟʼáŋkȟo", "", ""}, "month": [3]string{"Wí", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Okpí", "", ""}, "week": [3]string{"Okó", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Okó-aŋpétu", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Ómakȟa", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "lmo":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "ln":
+		return &cldrFieldNames{"day": [3]string{"Mokɔlɔ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Eleko ya mokɔlɔ", "", ""}, "era": [3]string{"Ntángo", "", ""}, "hour": [3]string{"Ngonga", "", ""}, "minute": [3]string{"Monúti", "", ""}, "month": [3]string{"Sánzá", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sɛkɔ́ndɛ", "", ""}, "week": [3]string{"Pɔ́sɔ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Mokɔlɔ ya pɔ́sɔ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Mobú", "", ""}, "zone": [3]string{"Ntáká ya ngonga", "", ""}}
+	case "lo":
+		return &cldrFieldNames{"day": [3]string{"ມື້", "", ""}, "dayOfYear": [3]string{"ມື້ຂອງປີ", "", ""}, "dayperiod": [3]string{"ກ່ອນທ່ຽງ/ຫຼັງທ່ຽງ", "", ""}, "era": [3]string{"ສະໄໝ", "", ""}, "hour": [3]string{"ຊົ່ວໂມງ", "ຊມ.", ""}, "minute": [3]string{"ນາທີ", "ນທ.", ""}, "month": [3]string{"ເດືອນ", "ດ.", ""}, "quarter": [3]string{"ໄຕຣມາດ", "ຕມ.", ""}, "second": [3]string{"ວິນາທີ", "ວິ.", ""}, "week": [3]string{"ອາທິດ", "ອ.", ""}, "weekOfMonth": [3]string{"ອາທິດຂອງເດືອນ", "ອທ ຂອງ ດ", ""}, "weekday": [3]string{"ມື້ຂອງອາທິດ", "", ""}, "weekdayOfMonth": [3]string{"ມື້ເຮັດວຽກຂອງເດືອນ", "ມຮວ ຂອງ ດ", ""}, "year": [3]string{"ປີ", "", ""}, "zone": [3]string{"ເຂດເວລາ", "", ""}}
+	case "lrc":
+		return &cldrFieldNames{"day": [3]string{"روٙز", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"گات روٙز", "", ""}, "era": [3]string{"سأرۉ", "", ""}, "hour": [3]string{"ساأت", "", ""}, "minute": [3]string{"دئیقە", "", ""}, "month": [3]string{"ما", "", ""}, "quarter": [3]string{"چارأک", "", ""}, "second": [3]string{"ثانیە", "", ""}, "week": [3]string{"ھأفتە", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"روٙز ھأفتە", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"سال", "", ""}, "zone": [3]string{"راساگە", "", ""}}
+	case "lt":
+		return &cldrFieldNames{"day": [3]string{"diena", "d.", ""}, "dayOfYear": [3]string{"metų diena", "", ""}, "dayperiod": [3]string{"iki pietų / po pietų", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"valanda", "val.", "h"}, "minute": [3]string{"minutė", "min.", ""}, "month": [3]string{"mėnuo", "mėn.", ""}, "quarter": [3]string{"ketvirtis", "ketv.", ""}, "second": [3]string{"sekundė", "sek.", "s"}, "week": [3]string{"savaitė", "sav.", ""}, "weekOfMonth": [3]string{"mėnesio savaitė", "", ""}, "weekday": [3]string{"savaitės diena", "", ""}, "weekdayOfMonth": [3]string{"mėnesio šiokiadienis", "", ""}, "year": [3]string{"metai", "m.", ""}, "zone": [3]string{"laiko juosta", "", ""}}
+	case "lu":
+		return &cldrFieldNames{"day": [3]string{"Dituku", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Mutantshi wa diba", "", ""}, "era": [3]string{"Tshipungu", "", ""}, "hour": [3]string{"Diba", "", ""}, "minute": [3]string{"Kasunsu", "", ""}, "month": [3]string{"Ngondo", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Kasunsukusu", "", ""}, "week": [3]string{"Lubingu", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Dituku dia lubingu", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Tshidimu", "", ""}, "zone": [3]string{"Nzeepu", "", ""}}
+	case "luo":
+		return &cldrFieldNames{"day": [3]string{"chieng’", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"odieochieng’/otieno", "", ""}, "era": [3]string{"ndalo", "", ""}, "hour": [3]string{"saa", "", ""}, "minute": [3]string{"dakika", "", ""}, "month": [3]string{"dwe", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"nyiriri mar saa", "", ""}, "week": [3]string{"juma", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"ndalo mar juma", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"higa", "", ""}, "zone": [3]string{"kar saa", "", ""}}
+	case "luy":
+		return &cldrFieldNames{"day": [3]string{"Ridiku", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Vuche/Vwira", "", ""}, "era": [3]string{"Rimenya", "", ""}, "hour": [3]string{"Isaa", "", ""}, "minute": [3]string{"Idagika", "", ""}, "month": [3]string{"Mweri", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekunde", "", ""}, "week": [3]string{"Risiza", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Mrisiza", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Muhiga", "", ""}, "zone": [3]string{"Havundu", "", ""}}
+	case "lv":
+		return &cldrFieldNames{"day": [3]string{"diena", "d.", ""}, "dayOfYear": [3]string{"gada diena", "", ""}, "dayperiod": [3]string{"priekšpusdienā/pēcpusdienā", "priekšpusd./pēcpusd.", ""}, "era": [3]string{"ēra", "", ""}, "hour": [3]string{"stundas", "st.", "h"}, "minute": [3]string{"minūtes", "min", ""}, "month": [3]string{"mēnesis", "mēn.", ""}, "quarter": [3]string{"ceturksnis", "cet.", ""}, "second": [3]string{"sekundes", "sek.", "s"}, "week": [3]string{"nedēļa", "ned.", ""}, "weekOfMonth": [3]string{"mēneša nedēļa", "mēneša ned.", ""}, "weekday": [3]string{"nedēļas diena", "", ""}, "weekdayOfMonth": [3]string{"mēneša nedēļas diena", "mēneša ned. diena", ""}, "year": [3]string{"gads", "g.", ""}, "zone": [3]string{"laika josla", "", ""}}
+	case "mai":
+		return &cldrFieldNames{"day": [3]string{"दिन", "", ""}, "dayOfYear": [3]string{"बरखक दिन", "", ""}, "dayperiod": [3]string{"पूर्वाह्न/अपराह्न", "", ""}, "era": [3]string{"महीना केर सप्ताह", "जुग", ""}, "hour": [3]string{"घंटा", "", ""}, "minute": [3]string{"मिनट", "", ""}, "month": [3]string{"महीना", "मास", ""}, "quarter": [3]string{"तिमाही", "", ""}, "second": [3]string{"सेकंड", "", ""}, "week": [3]string{"सप्ताह", "", ""}, "weekOfMonth": [3]string{"महीना केर सप्ताह", "", ""}, "weekday": [3]string{"सप्ताहक दिन", "", ""}, "weekdayOfMonth": [3]string{"माहक कार्यदिवस", "", ""}, "year": [3]string{"वर्ष", "", ""}, "zone": [3]string{"समय क्षेत्र", "", ""}}
+	case "mas":
+		return &cldrFieldNames{"day": [3]string{"Ɛnkɔlɔ́ŋ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Ɛnkakɛnyá/Ɛndámâ", "", ""}, "era": [3]string{"Ɛnkátá", "", ""}, "hour": [3]string{"Ɛ́sáâ", "", ""}, "minute": [3]string{"Oldákikaè", "", ""}, "month": [3]string{"Ɔlápà", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekunde", "", ""}, "week": [3]string{"Ewíkî", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Ɛnkɔ́lɔŋ ewíkî", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Ɔlárì", "", ""}, "zone": [3]string{"Ɛ́sáâ o inkuapí", "", ""}}
+	case "mer":
+		return &cldrFieldNames{"day": [3]string{"Ntukũ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Mũthenya", "", ""}, "era": [3]string{"Ĩgita", "", ""}, "hour": [3]string{"Ĩthaa", "", ""}, "minute": [3]string{"Ndagika", "", ""}, "month": [3]string{"Mweri", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekondi", "", ""}, "week": [3]string{"Kiumia", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Ntukũ ya ngũgĩ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Mwaka", "", ""}, "zone": [3]string{"Gũntũ kwa thaa", "", ""}}
+	case "mfe":
+		return &cldrFieldNames{"day": [3]string{"Zour", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Peryod dan lazourne", "", ""}, "era": [3]string{"Lepok", "", ""}, "hour": [3]string{"Ler", "", ""}, "minute": [3]string{"Minit", "", ""}, "month": [3]string{"Mwa", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Segonn", "", ""}, "week": [3]string{"Semenn", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Zour lasemenn", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Lane", "", ""}, "zone": [3]string{"Peryod letan", "", ""}}
+	case "mg":
+		return &cldrFieldNames{"day": [3]string{"Andro", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Ora", "", ""}, "minute": [3]string{"Minitra", "", ""}, "month": [3]string{"Volana", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Segondra", "", ""}, "week": [3]string{"Herinandro", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Taona", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "mgh":
+		return &cldrFieldNames{"day": [3]string{"nihuku", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"kal’lai", "", ""}, "hour": [3]string{"isaa", "", ""}, "minute": [3]string{"idakika", "", ""}, "month": [3]string{"mweri", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"isekunde", "", ""}, "week": [3]string{"iwiki mocha", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"nihuku no mwisho wa wiki", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"yaka", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "mgo":
+		return &cldrFieldNames{"day": [3]string{"anəg", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"iməg", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"nkap", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"anəg agu nkap", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"fituʼ", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "mi":
+		return &cldrFieldNames{"day": [3]string{"rā", "rā.", "rā"}, "dayOfYear": [3]string{"rā o te tau", "rā. o. t. t.", "rā o t t"}, "dayperiod": [3]string{"i te ata/i te ahiahi/i te pō", "ata/ahi/pō", "at/ah/pō"}, "era": [3]string{"takiwātanga", "tkwt.", "tkwt"}, "hour": [3]string{"hāora", "hr.", "hr"}, "minute": [3]string{"meneti", "men.", "men"}, "month": [3]string{"marama", "m.", "m"}, "quarter": [3]string{"hauwhā", "hw.", "hw"}, "second": [3]string{"hēkona", "hēk", ""}, "week": [3]string{"wiki", "w.", "w"}, "weekOfMonth": [3]string{"wiki o te marama", "w. o. t. m.", "w o t m"}, "weekday": [3]string{"rā o te wiki", "rā. o. t. w.", "rā o t w"}, "weekdayOfMonth": [3]string{"rā o te marama", "rā. o. t. m.", "rā o t m"}, "year": [3]string{"tau", "t.", "t"}, "zone": [3]string{"rohe wā", "r. wā.", "r wā"}}
+	case "mk":
+		return &cldrFieldNames{"day": [3]string{"ден", "", ""}, "dayOfYear": [3]string{"ден од годината", "ден од год.", ""}, "dayperiod": [3]string{"претпладне/попладне", "претпл./попл.", ""}, "era": [3]string{"ера", "", ""}, "hour": [3]string{"час", "ч.", ""}, "minute": [3]string{"минута", "мин.", ""}, "month": [3]string{"месец", "мес.", ""}, "quarter": [3]string{"тримесечје", "тримес.", ""}, "second": [3]string{"секунда", "сек.", ""}, "week": [3]string{"седмица", "сед.", ""}, "weekOfMonth": [3]string{"седмица од месецот", "сед. од мес.", ""}, "weekday": [3]string{"ден од неделата", "ден од нед.", ""}, "weekdayOfMonth": [3]string{"ден од месецот", "ден од мес.", ""}, "year": [3]string{"година", "год.", ""}, "zone": [3]string{"временска зона", "зона", ""}}
+	case "ml":
+		return &cldrFieldNames{"day": [3]string{"ദിവസം", "", ""}, "dayOfYear": [3]string{"വർഷത്തിലെ ദിവസം", "വർഷ. ദിവസം", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"കാലഘട്ടം", "", "കാല."}, "hour": [3]string{"മണിക്കൂർ", "മ.", ""}, "minute": [3]string{"മിനിറ്റ്", "മി.", ""}, "month": [3]string{"മാസം", "മാ.", ""}, "quarter": [3]string{"പാദം", "", ""}, "second": [3]string{"സെക്കൻഡ്", "സെ.", ""}, "week": [3]string{"ആഴ്ച", "ആ.", ""}, "weekOfMonth": [3]string{"മാസത്തിലെ ആഴ്\u200cച", "മാസ. ആഴ്\u200cച", ""}, "weekday": [3]string{"ആഴ്ചയിലെ ദിവസം", "ആഴ്\u200cച. ദിവസം", ""}, "weekdayOfMonth": [3]string{"മാസത്തിലെ പ്രവൃത്തി ദിവസം", "മാസ. പ്രവൃത്തി ദിവസം", ""}, "year": [3]string{"വർഷം", "വ.", ""}, "zone": [3]string{"സമയ മേഖല", "മേഖല", ""}}
+	case "mn":
+		return &cldrFieldNames{"day": [3]string{"өдөр", "", ""}, "dayOfYear": [3]string{"жилийн хоног", "", ""}, "dayperiod": [3]string{"ү.ө./ү.х.", "", ""}, "era": [3]string{"эрин", "", ""}, "hour": [3]string{"цаг", "ц", ""}, "minute": [3]string{"минут", "мин", ""}, "month": [3]string{"сар", "", ""}, "quarter": [3]string{"улирал", "", ""}, "second": [3]string{"секунд", "сек", ""}, "week": [3]string{"долоо хоног", "7 хоног", ""}, "weekOfMonth": [3]string{"сарын долоо хоног", "сарын 7 хоног", ""}, "weekday": [3]string{"гараг", "", ""}, "weekdayOfMonth": [3]string{"ажлын өдөр", "", ""}, "year": [3]string{"жил", "", ""}, "zone": [3]string{"цагийн бүс", "", ""}}
+	case "mni":
+		return &cldrFieldNames{"day": [3]string{"নুমিৎ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"এ এম/পি এম", "", ""}, "era": [3]string{"চক", "", ""}, "hour": [3]string{"পুং", "", ""}, "minute": [3]string{"মিনট", "", ""}, "month": [3]string{"থা", "", ""}, "quarter": [3]string{"মসুং", "", ""}, "second": [3]string{"সেকেণ্ড", "", ""}, "week": [3]string{"চয়োল", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"চয়োলগী নুমিৎ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"চহী", "", ""}, "zone": [3]string{"টাইম জোন", "", ""}}
+	case "mni-Beng":
+		return &cldrFieldNames{"day": [3]string{"নুমিৎ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"এ এম/পি এম", "", ""}, "era": [3]string{"চক", "", ""}, "hour": [3]string{"পুং", "", ""}, "minute": [3]string{"মিনট", "", ""}, "month": [3]string{"থা", "", ""}, "quarter": [3]string{"মসুং", "", ""}, "second": [3]string{"সেকেণ্ড", "", ""}, "week": [3]string{"চয়োল", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"চয়োলগী নুমিৎ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"চহী", "", ""}, "zone": [3]string{"টাইম জোন", "", ""}}
+	case "mr":
+		return &cldrFieldNames{"day": [3]string{"दिवस", "दि.", "दिवस"}, "dayOfYear": [3]string{"वर्षातील दिवस", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"युग", "", ""}, "hour": [3]string{"तास", "ता.", ""}, "minute": [3]string{"मिनिट", "मि.", ""}, "month": [3]string{"महिना", "म.", ""}, "quarter": [3]string{"तिमाही", "", ""}, "second": [3]string{"सेकंद", "से.", ""}, "week": [3]string{"आठवडा", "आठ.", ""}, "weekOfMonth": [3]string{"महिन्याचा आठवडा", "महिन्याचा आठ.", ""}, "weekday": [3]string{"आठवड्याचा दिवस", "", ""}, "weekdayOfMonth": [3]string{"महिन्यातील साप्ताहिक दिवस", "महिन्यातील साप्ता. दिवस", ""}, "year": [3]string{"वर्ष", "", ""}, "zone": [3]string{"टाइम झोन", "क्षेत्र", ""}}
+	case "ms":
+		return &cldrFieldNames{"day": [3]string{"hari", "", ""}, "dayOfYear": [3]string{"hari dalam tahun", "hari dlm thn", ""}, "dayperiod": [3]string{"PG/PTG", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"jam", "", ""}, "minute": [3]string{"minit", "min", ""}, "month": [3]string{"bulan", "bln", ""}, "quarter": [3]string{"suku tahun", "suku", ""}, "second": [3]string{"saat", "", ""}, "week": [3]string{"minggu", "mgu", ""}, "weekOfMonth": [3]string{"minggu dalam bulan", "minggu dlm bln", "mgu dlm bln"}, "weekday": [3]string{"Hari dalam Minggu", "", ""}, "weekdayOfMonth": [3]string{"Hari dalam Bulan", "Hari dlm bln", ""}, "year": [3]string{"tahun", "thn", ""}, "zone": [3]string{"zon waktu", "zon", ""}}
+	case "mt":
+		return &cldrFieldNames{"day": [3]string{"jum", "Jum", ""}, "dayOfYear": [3]string{"jum tas-sena", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"siegħa", "", ""}, "minute": [3]string{"minuta", "min.", "m"}, "month": [3]string{"xahar", "Xahar", ""}, "quarter": [3]string{"Quarter", "kwrt", "l-ewwel kwart tas-sena, it-tieni kwart tas-sena, it-tielet kwart tas-sena, ir-raba’ kwart tas-sena"}, "second": [3]string{"sekonda", "sek.", "s"}, "week": [3]string{"ġimgħa", "ġm", ""}, "weekOfMonth": [3]string{"ġimgħa tax-xahar", "", ""}, "weekday": [3]string{"jum tal-ġimgħa", "", ""}, "weekdayOfMonth": [3]string{"jum tax-xahar", "", "Weekday Of Month"}, "year": [3]string{"Sena", "Sn", "Sena"}, "zone": [3]string{"żona tal-ħin", "żona", ""}}
+	case "mua":
+		return &cldrFieldNames{"day": [3]string{"Zah’nane/ Comme", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Syii ma tãa", "", ""}, "hour": [3]string{"Cok comme", "", ""}, "minute": [3]string{"Cok comme ma laŋne", "", ""}, "month": [3]string{"Fĩi", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Cok comme ma laŋ tǝ biŋ", "", ""}, "week": [3]string{"Luma", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Kǝsyil luma", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Syii", "", ""}, "zone": [3]string{"Waŋ cok comme", "", ""}}
+	case "my":
+		return &cldrFieldNames{"day": [3]string{"ရက်", "", ""}, "dayOfYear": [3]string{"တစ်နှစ်အတွင်း ရက်ရေတွက်ပုံ", "", ""}, "dayperiod": [3]string{"နံနက်/ညနေ", "", ""}, "era": [3]string{"ခေတ်", "", ""}, "hour": [3]string{"နာရီ", "", ""}, "minute": [3]string{"မိနစ်", "", ""}, "month": [3]string{"လ", "", ""}, "quarter": [3]string{"သုံးလပတ်", "", ""}, "second": [3]string{"စက္ကန့်", "", ""}, "week": [3]string{"ပတ်", "", ""}, "weekOfMonth": [3]string{"တစ်လအတွင်းရှိသီတင်းပတ်", "", ""}, "weekday": [3]string{"နေ့", "", ""}, "weekdayOfMonth": [3]string{"တစ်လအတွင်းရှိအလုပ်ရက်", "", ""}, "year": [3]string{"နှစ်", "", ""}, "zone": [3]string{"ဇုန်", "", ""}}
+	case "mzn":
+		return &cldrFieldNames{"day": [3]string{"روز", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"صواحی/ظُر", "", ""}, "era": [3]string{"تقویم", "", ""}, "hour": [3]string{"ساعِت", "ساعت", ""}, "minute": [3]string{"دقیقه", "دَقه", ""}, "month": [3]string{"ماه", "", ""}, "quarter": [3]string{"ربع", "", ""}, "second": [3]string{"ثانیه", "", ""}, "week": [3]string{"هفته", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"هفته\u200cی ِروز", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"سال", "", ""}, "zone": [3]string{"زمونی منقطه", "", ""}}
+	case "naq":
+		return &cldrFieldNames{"day": [3]string{"Tsees", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"ǁgoas/ǃuis", "", ""}, "era": [3]string{"ǁAeǃgâs", "", ""}, "hour": [3]string{"Iiri", "", ""}, "minute": [3]string{"Haib", "", ""}, "month": [3]string{"ǁKhâb", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"ǀGâub", "", ""}, "week": [3]string{"Wekheb", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Wekheb tsees", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Kurib", "", ""}, "zone": [3]string{"ǁAeb ǀharib", "", ""}}
+	case "nb":
+		return &cldrFieldNames{"day": [3]string{"dag", "", "d."}, "dayOfYear": [3]string{"dag i året", "", "d. i året"}, "dayperiod": [3]string{"a.m./p.m.", "am/pm", ""}, "era": [3]string{"tidsalder", "", ""}, "hour": [3]string{"time", "t", ""}, "minute": [3]string{"minutt", "min", "m"}, "month": [3]string{"måned", "mnd.", "md."}, "quarter": [3]string{"kvartal", "kv.", ""}, "second": [3]string{"sekund", "sek", "s"}, "week": [3]string{"uke", "", "u."}, "weekOfMonth": [3]string{"uke i måneden", "uke i mnd.", "uke i md."}, "weekday": [3]string{"ukedag", "", "uked."}, "weekdayOfMonth": [3]string{"ukedag i måneden", "uked. i mnd.", "uked. i md."}, "year": [3]string{"år", "", ""}, "zone": [3]string{"tidssone", "", ""}}
+	case "nd":
+		return &cldrFieldNames{"day": [3]string{"Ilanga", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Ihola", "", ""}, "minute": [3]string{"Umuzuzu", "", ""}, "month": [3]string{"Inyangacale", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Isekendi", "", ""}, "week": [3]string{"Iviki", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Ilanga leviki", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Umnyaka", "", ""}, "zone": [3]string{"Isikhathi", "", ""}}
+	case "nds":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "ne":
+		return &cldrFieldNames{"day": [3]string{"बार", "", ""}, "dayOfYear": [3]string{"वर्षको बार", "", ""}, "dayperiod": [3]string{"पूर्वाह्न / अपराह्न", "", ""}, "era": [3]string{"काल", "", ""}, "hour": [3]string{"घण्टा", "", ""}, "minute": [3]string{"मिनेट", "", ""}, "month": [3]string{"महिना", "", ""}, "quarter": [3]string{"त्रैमासिक", "", ""}, "second": [3]string{"सेकेन्ड", "", ""}, "week": [3]string{"हप्ता", "", ""}, "weekOfMonth": [3]string{"महिनाको हप्ता", "", ""}, "weekday": [3]string{"हप्ताको बार", "", ""}, "weekdayOfMonth": [3]string{"महिनाको हप्तादिन", "", ""}, "year": [3]string{"वर्ष", "", ""}, "zone": [3]string{"क्षेत्र", "समय क्षेत्र", ""}}
+	case "nl":
+		return &cldrFieldNames{"day": [3]string{"dag", "", ""}, "dayOfYear": [3]string{"dag van het jaar", "dag van het jr", "dag v.h. jr"}, "dayperiod": [3]string{"a.m./p.m.", "", ""}, "era": [3]string{"tijdperk", "", ""}, "hour": [3]string{"uur", "", "u"}, "minute": [3]string{"minuut", "min", ""}, "month": [3]string{"maand", "mnd", ""}, "quarter": [3]string{"kwartaal", "", ""}, "second": [3]string{"seconde", "sec", "s"}, "week": [3]string{"week", "wk", ""}, "weekOfMonth": [3]string{"week van de maand", "wk van de mnd", "wk v.d. mnd"}, "weekday": [3]string{"dag van de week", "dag van de wk", "dag v.d. wk"}, "weekdayOfMonth": [3]string{"weekdag van de maand", "wkdag van de mnd", "wkdag v.d. mnd"}, "year": [3]string{"jaar", "jr", ""}, "zone": [3]string{"tijdzone", "zone", ""}}
+	case "nmg":
+		return &cldrFieldNames{"day": [3]string{"Duö", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Máná, Muó, Kugú, Bvul", "", ""}, "era": [3]string{"Pīl/Lahlɛ̄", "", ""}, "hour": [3]string{"Wulā", "", ""}, "minute": [3]string{"Mpálâ", "", ""}, "month": [3]string{"Ngwɛn", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Nyiɛl", "", ""}, "week": [3]string{"Sɔ́ndɔ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Mbvu", "", ""}, "zone": [3]string{"Nkɛ̌l wulā", "", ""}}
+	case "nn":
+		return &cldrFieldNames{"day": [3]string{"dag", "", "d."}, "dayOfYear": [3]string{"dag i året", "", "d. i året"}, "dayperiod": [3]string{"a.m./p.m.", "am/pm", ""}, "era": [3]string{"tidsalder", "", ""}, "hour": [3]string{"time", "t", ""}, "minute": [3]string{"minutt", "min", "m"}, "month": [3]string{"månad", "md.", ""}, "quarter": [3]string{"kvartal", "kv.", ""}, "second": [3]string{"sekund", "sek", "s"}, "week": [3]string{"veke", "", "v."}, "weekOfMonth": [3]string{"veke i månaden", "veke i md.", ""}, "weekday": [3]string{"vekedag", "", "veked."}, "weekdayOfMonth": [3]string{"vekedag i månaden", "veked. i md.", ""}, "year": [3]string{"år", "", ""}, "zone": [3]string{"tidssone", "", ""}}
+	case "nnh":
+		return &cldrFieldNames{"day": [3]string{"lyɛ̌ʼ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"tsɔ́ fʉ̀ʼ", "", ""}, "hour": [3]string{"fʉ̀ʼ nèm", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"ngàba láʼ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"ngùʼ", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "no":
+		return &cldrFieldNames{"day": [3]string{"dag", "", "d."}, "dayOfYear": [3]string{"dag i året", "", "d. i året"}, "dayperiod": [3]string{"a.m./p.m.", "am/pm", ""}, "era": [3]string{"tidsalder", "", ""}, "hour": [3]string{"time", "t", ""}, "minute": [3]string{"minutt", "min", "m"}, "month": [3]string{"måned", "mnd.", "md."}, "quarter": [3]string{"kvartal", "kv.", ""}, "second": [3]string{"sekund", "sek", "s"}, "week": [3]string{"uke", "", "u."}, "weekOfMonth": [3]string{"uke i måneden", "uke i mnd.", "uke i md."}, "weekday": [3]string{"ukedag", "", "uked."}, "weekdayOfMonth": [3]string{"ukedag i måneden", "uked. i mnd.", "uked. i md."}, "year": [3]string{"år", "", ""}, "zone": [3]string{"tidssone", "", ""}}
+	case "nqo":
+		return &cldrFieldNames{"day": [3]string{"ߟߏ߲", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"ߛ/ߥ", "", ""}, "era": [3]string{"ߕߎ߬ߡߊ", "", ""}, "hour": [3]string{"ߕߎ߬ߡߊ߬ߙߋ߲", "ߕ.", ""}, "minute": [3]string{"ߡߌ߬ߛߍ߲", "ߡ.", ""}, "month": [3]string{"ߞߊߙߏ", "", ""}, "quarter": [3]string{"ߣߊ߯ߣߌ߲ߢߐ߲߮", "", ""}, "second": [3]string{"ߝߌ߬ߟߊ߲", "ߝ.", ""}, "week": [3]string{"ߟߐ߯ߕߍ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"ߟߐ߯ߕߍ ߟߏ߲ ߠߎ߬", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"ߛߊ߲߭", "", ""}, "zone": [3]string{"ߝߊ߲߬ߕߙߊ߬ ߕߎߡߊ", "", ""}}
+	case "nso":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "nus":
+		return &cldrFieldNames{"day": [3]string{"Cäŋ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Gua̱a̱th Ruëc", "", ""}, "hour": [3]string{"Thaak", "", ""}, "minute": [3]string{"Minit", "", ""}, "month": [3]string{"Pay", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Thɛkɛni", "", ""}, "week": [3]string{"Jiɔk", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Ni̱n jokä", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Ruɔ̱n", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "nyn":
+		return &cldrFieldNames{"day": [3]string{"Eizooba", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Nyomushana/nyekiro", "", ""}, "era": [3]string{"Obunaku", "", ""}, "hour": [3]string{"Shaaha", "", ""}, "minute": [3]string{"Edakiika", "", ""}, "month": [3]string{"Omwezi", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Obucweka/Esekendi", "", ""}, "week": [3]string{"Esande", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Eizooba ry’okukora", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Omwaka", "", ""}, "zone": [3]string{"Eshaaha za", "", ""}}
+	case "oc":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "oc-ES":
+		return &cldrFieldNames{"dayperiod": [3]string{"Dayperiod", "deth maitin/deth vèspre", ""}, "weekday": [3]string{"Day of the Week", "dia dera setmana", ""}}
+	case "om":
+		return &cldrFieldNames{"day": [3]string{"guyyaa", "", ""}, "dayOfYear": [3]string{"guyyaa waggaa", "guyyaa kan wg.", ""}, "dayperiod": [3]string{"WD/WB", "", ""}, "era": [3]string{"bara", "", ""}, "hour": [3]string{"sa’aatii", "sa.", "sa"}, "minute": [3]string{"daqiiqaa", "dq.", "dq"}, "month": [3]string{"ji’a", "ji.", "ji"}, "quarter": [3]string{"kurmaana", "kr.", "kr"}, "second": [3]string{"sekoondii", "sek.", "sek"}, "week": [3]string{"torbee", "tr.", "tr"}, "weekOfMonth": [3]string{"torbrr ji’aa", "tr. kan ji.", "tr kan ji"}, "weekday": [3]string{"guyyaa kan torbee", "guyyaa kan tr.", ""}, "weekdayOfMonth": [3]string{"guyyaatorbee kan ji’aa", "gytr. kan ji.", ""}, "year": [3]string{"waggaa", "wg.", "wg"}, "zone": [3]string{"zoonii yeroo", "zoonii", ""}}
+	case "or":
+		return &cldrFieldNames{"day": [3]string{"ଦିନ", "", ""}, "dayOfYear": [3]string{"ବର୍ଷର ଦିନ", "ବ. ର ଦିନ", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"ଯୁଗ", "", ""}, "hour": [3]string{"ଘଣ୍ଟା", "ଘ.", ""}, "minute": [3]string{"ମିନିଟ୍", "ମି.", ""}, "month": [3]string{"ମାସ", "ମା.", ""}, "quarter": [3]string{"ତ୍ରୟମାସ", "ତ୍ରୟ.", ""}, "second": [3]string{"ସେକେଣ୍ଡ୍", "", "ସେ."}, "week": [3]string{"ସପ୍ତାହ", "ସ.", ""}, "weekOfMonth": [3]string{"ମାସର ସପ୍ତାହ", "ମା. ର ସ.", ""}, "weekday": [3]string{"ସ. ର ଦିନ", "", ""}, "weekdayOfMonth": [3]string{"ମାସର ସାପ୍ତାହିକ ଦିନ", "ମାସର ସାପ୍ତାହିକ ଦି.", ""}, "year": [3]string{"ବର୍ଷ", "ବ.", ""}, "zone": [3]string{"ସମୟ କ୍ଷେତ୍ର", "କ୍ଷେତ୍ର", ""}}
+	case "os":
+		return &cldrFieldNames{"day": [3]string{"Бон", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Боны период", "", ""}, "era": [3]string{"Дуг", "", ""}, "hour": [3]string{"Сахат", "", ""}, "minute": [3]string{"Минут", "", ""}, "month": [3]string{"Мӕй", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Секунд", "", ""}, "week": [3]string{"Къуыри", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Къуырийы бон", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Аз", "", ""}, "zone": [3]string{"Рӕстӕджы зонӕ", "", ""}}
+	case "pa":
+		return &cldrFieldNames{"day": [3]string{"ਦਿਨ", "", ""}, "dayOfYear": [3]string{"ਸਾਲ ਦਾ ਦਿਨ", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"ਸੰਮਤ", "", ""}, "hour": [3]string{"ਘੰਟਾ", "", "ਘੰ"}, "minute": [3]string{"ਮਿੰਟ", "", ""}, "month": [3]string{"ਮਹੀਨਾ", "", ""}, "quarter": [3]string{"ਤਿਮਾਹੀ", "", ""}, "second": [3]string{"ਸਕਿੰਟ", "", ""}, "week": [3]string{"ਹਫ਼ਤਾ", "", ""}, "weekOfMonth": [3]string{"ਮਹੀਨੇ ਦਾ ਹਫ਼ਤਾ", "", ""}, "weekday": [3]string{"ਹਫ਼ਤੇ ਦਾ ਦਿਨ", "", ""}, "weekdayOfMonth": [3]string{"ਮਹੀਨੇ ਦਾ ਹਫ਼ਤੇ ਦਾ ਦਿਨ", "", ""}, "year": [3]string{"ਸਾਲ", "", ""}, "zone": [3]string{"ਇਲਾਕਾਈ ਵੇਲਾ", "", ""}}
+	case "pa-Arab":
+		return &cldrFieldNames{"day": [3]string{"دئن", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"گھنٹا", "", ""}, "minute": [3]string{"منٹ", "", ""}, "month": [3]string{"مہينا", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"ہفتہ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"ہفتے دا دن", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"ورھا", "", ""}, "zone": [3]string{"ٹپہ", "", ""}}
+	case "pa-Guru":
+		return &cldrFieldNames{"day": [3]string{"ਦਿਨ", "", ""}, "dayOfYear": [3]string{"ਸਾਲ ਦਾ ਦਿਨ", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"ਸੰਮਤ", "", ""}, "hour": [3]string{"ਘੰਟਾ", "", "ਘੰ"}, "minute": [3]string{"ਮਿੰਟ", "", ""}, "month": [3]string{"ਮਹੀਨਾ", "", ""}, "quarter": [3]string{"ਤਿਮਾਹੀ", "", ""}, "second": [3]string{"ਸਕਿੰਟ", "", ""}, "week": [3]string{"ਹਫ਼ਤਾ", "", ""}, "weekOfMonth": [3]string{"ਮਹੀਨੇ ਦਾ ਹਫ਼ਤਾ", "", ""}, "weekday": [3]string{"ਹਫ਼ਤੇ ਦਾ ਦਿਨ", "", ""}, "weekdayOfMonth": [3]string{"ਮਹੀਨੇ ਦਾ ਹਫ਼ਤੇ ਦਾ ਦਿਨ", "", ""}, "year": [3]string{"ਸਾਲ", "", ""}, "zone": [3]string{"ਇਲਾਕਾਈ ਵੇਲਾ", "", ""}}
+	case "pcm":
+		return &cldrFieldNames{"day": [3]string{"Dè", "", ""}, "dayOfYear": [3]string{"Dè fọ yiẹ", "", ""}, "dayperiod": [3]string{"fọ mọ́nin fọ áftanun fọ ívnin fọ nait", "fọ mọ́nin/fọ áftanun, fọ ívnin, fọ nait", ""}, "era": [3]string{"Taim", "", ""}, "hour": [3]string{"Awa", "", ""}, "minute": [3]string{"Mínit", "", ""}, "month": [3]string{"Mọnt", "", ""}, "quarter": [3]string{"Kwọ́ta", "", ""}, "second": [3]string{"Sẹ́kọn", "", ""}, "week": [3]string{"Wik", "", ""}, "weekOfMonth": [3]string{"Wik fọ mọnt", "", ""}, "weekday": [3]string{"Dè fọ wik", "", ""}, "weekdayOfMonth": [3]string{"Dè fọ mọnt", "", ""}, "year": [3]string{"Yiẹ", "", ""}, "zone": [3]string{"Taím Zon", "", ""}}
+	case "pl":
+		return &cldrFieldNames{"day": [3]string{"dzień", "dz.", "d."}, "dayOfYear": [3]string{"dzień roku", "dz. roku", "dz. r."}, "dayperiod": [3]string{"rano / po południu / wieczorem", "", "rano / po poł. / wiecz."}, "era": [3]string{"era", "", ""}, "hour": [3]string{"godzina", "godz.", "g."}, "minute": [3]string{"minuta", "min", ""}, "month": [3]string{"miesiąc", "mies.", "mc"}, "quarter": [3]string{"kwartał", "kw.", ""}, "second": [3]string{"sekunda", "sek.", "s"}, "week": [3]string{"tydzień", "tydz.", ""}, "weekOfMonth": [3]string{"tydzień miesiąca", "tydz. mies.", ""}, "weekday": [3]string{"dzień tygodnia", "dzień tyg.", "dz. tyg."}, "weekdayOfMonth": [3]string{"dzień miesiąca", "dzień mies.", "dz. mies."}, "year": [3]string{"rok", "r.", ""}, "zone": [3]string{"strefa czasowa", "str. czasowa", "str. czas."}}
+	case "pms":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "prg":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "ps":
+		return &cldrFieldNames{"day": [3]string{"ورځ", "", ""}, "dayOfYear": [3]string{"د کال ورځ", "", ""}, "dayperiod": [3]string{"ورځ شېبه", "", ""}, "era": [3]string{"دور", "", ""}, "hour": [3]string{"ساعت", "", ""}, "minute": [3]string{"دقيقه", "", ""}, "month": [3]string{"مياشت", "", ""}, "quarter": [3]string{"څلورمه برخه", "", ""}, "second": [3]string{"ثانيه", "", ""}, "week": [3]string{"اونۍ", "", ""}, "weekOfMonth": [3]string{"د مياشتې اونۍ", "", ""}, "weekday": [3]string{"د اونۍ ورځ", "", ""}, "weekdayOfMonth": [3]string{"د مياشتې اونۍ ورځ", "", ""}, "year": [3]string{"کال", "", ""}, "zone": [3]string{"وخت سيمه", "", ""}}
+	case "ps-PK":
+		return &cldrFieldNames{"weekOfMonth": [3]string{"د مياشتے اونۍ", "", ""}, "weekdayOfMonth": [3]string{"د مياشتے اونۍ ورځ", "", ""}}
+	case "pt":
+		return &cldrFieldNames{"day": [3]string{"dia", "", ""}, "dayOfYear": [3]string{"dia do ano", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"hora", "h", ""}, "minute": [3]string{"minuto", "min.", "min"}, "month": [3]string{"mês", "", ""}, "quarter": [3]string{"trimestre", "trim.", ""}, "second": [3]string{"segundo", "seg.", ""}, "week": [3]string{"semana", "sem.", ""}, "weekOfMonth": [3]string{"semana do mês", "sem. do mês", ""}, "weekday": [3]string{"dia da semana", "dia da sem.", ""}, "weekdayOfMonth": [3]string{"dia da semana do mês", "dia da sem. do mês", ""}, "year": [3]string{"ano", "", ""}, "zone": [3]string{"fuso horário", "fuso", ""}}
+	case "pt-PT":
+		return &cldrFieldNames{"dayperiod": [3]string{"am/pm", "", ""}, "minute": [3]string{"minuto", "min", ""}, "second": [3]string{"segundo", "s", ""}, "zone": [3]string{"fuso horário", "", ""}}
+	case "qu":
+		return &cldrFieldNames{"day": [3]string{"punchaw", "", ""}, "dayOfYear": [3]string{"watamanta punchaw", "", ""}, "dayperiod": [3]string{"a. m. / p. m.", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"ura", "", ""}, "minute": [3]string{"minutu", "", ""}, "month": [3]string{"killa", "", ""}, "quarter": [3]string{"trimestral nisqa", "", ""}, "second": [3]string{"segundu", "", ""}, "week": [3]string{"simana", "", ""}, "weekOfMonth": [3]string{"killamanta simana", "", ""}, "weekday": [3]string{"simanamanta punchaw", "", ""}, "weekdayOfMonth": [3]string{"killamanta llamkaypa punchawnin", "", ""}, "year": [3]string{"wata", "", ""}, "zone": [3]string{"ura pachapi", "", ""}}
+	case "raj":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "rm":
+		return &cldrFieldNames{"day": [3]string{"di", "", "d"}, "dayOfYear": [3]string{"di da l’onn", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"èra", "", ""}, "hour": [3]string{"ura", "h", ""}, "minute": [3]string{"minuta", "min", ""}, "month": [3]string{"mais", "", "m."}, "quarter": [3]string{"quartal", "quart.", "Q"}, "second": [3]string{"secunda", "s", ""}, "week": [3]string{"emna", "", "e."}, "weekOfMonth": [3]string{"emna dal mais", "", "emna mais"}, "weekday": [3]string{"di da l’emna", "", ""}, "weekdayOfMonth": [3]string{"di dal mais", "", ""}, "year": [3]string{"onn", "", "o."}, "zone": [3]string{"zona d’urari", "", "zona"}}
+	case "rn":
+		return &cldrFieldNames{"day": [3]string{"Umusi", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"M.s/N.s", "", ""}, "era": [3]string{"Igihe", "", ""}, "hour": [3]string{"Isaha", "", ""}, "minute": [3]string{"Umunota", "", ""}, "month": [3]string{"Ukwezi", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Isegonda", "", ""}, "week": [3]string{"Indwi, Iyinga", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Iminsi y’iyinga", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Umwaka", "", ""}, "zone": [3]string{"Isaha yo mukarere", "", ""}}
+	case "ro":
+		return &cldrFieldNames{"day": [3]string{"zi", "", ""}, "dayOfYear": [3]string{"ziua din an", "", ""}, "dayperiod": [3]string{"a.m./p.m.", "", ""}, "era": [3]string{"eră", "", ""}, "hour": [3]string{"oră", "h", ""}, "minute": [3]string{"minut", "min.", "m"}, "month": [3]string{"lună", "", ""}, "quarter": [3]string{"trimestru", "trim.", ""}, "second": [3]string{"secundă", "sec.", "s"}, "week": [3]string{"săptămână", "săpt.", ""}, "weekOfMonth": [3]string{"săptămâna din lună", "săpt. din lună", ""}, "weekday": [3]string{"ziua din săptămână", "ziua din săpt.", ""}, "weekdayOfMonth": [3]string{"ziua săptămânii din lună", "ziua săpt. din lună", ""}, "year": [3]string{"an", "", ""}, "zone": [3]string{"fus orar", "fus", ""}}
+	case "rof":
+		return &cldrFieldNames{"day": [3]string{"Mfiri", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Nkwaya", "", ""}, "era": [3]string{"Kacha", "", ""}, "hour": [3]string{"Isaa", "", ""}, "minute": [3]string{"Dakika", "", ""}, "month": [3]string{"Mweri", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekunde", "", ""}, "week": [3]string{"Iwiki", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Mfiri a iwiki", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Muaka", "", ""}, "zone": [3]string{"Mfiri o saa", "", ""}}
+	case "ru":
+		return &cldrFieldNames{"day": [3]string{"день", "дн.", ""}, "dayOfYear": [3]string{"день года", "дн. года", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"эра", "", ""}, "hour": [3]string{"час", "ч", ""}, "minute": [3]string{"минута", "мин.", "мин"}, "month": [3]string{"месяц", "мес.", ""}, "quarter": [3]string{"квартал", "кв.", ""}, "second": [3]string{"секунда", "сек.", "с"}, "week": [3]string{"неделя", "нед.", ""}, "weekOfMonth": [3]string{"неделя месяца", "нед. месяца", "нед. мес."}, "weekday": [3]string{"день недели", "дн. недели", "дн. нед."}, "weekdayOfMonth": [3]string{"день недели в месяце", "дн. нед. в месяце", "дн. нед. в мес."}, "year": [3]string{"год", "г.", ""}, "zone": [3]string{"часовой пояс", "час. пояс", ""}}
+	case "rw":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "rwk":
+		return &cldrFieldNames{"day": [3]string{"Mfiri", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Mfiri o siku", "", ""}, "era": [3]string{"Kacha", "", ""}, "hour": [3]string{"Saa", "", ""}, "minute": [3]string{"Dakyika", "", ""}, "month": [3]string{"Mori", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekunde", "", ""}, "week": [3]string{"Wiikyi", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Maka", "", ""}, "zone": [3]string{"Mfiri o saa", "", ""}}
+	case "sa":
+		return &cldrFieldNames{"day": [3]string{"वासर:", "", "दिनम्"}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"पूर्वाह्न/अपराह्न", "", ""}, "era": [3]string{"युग", "", ""}, "hour": [3]string{"होरा", "", ""}, "minute": [3]string{"निमेष", "", ""}, "month": [3]string{"मास:", "मास", ""}, "quarter": [3]string{"त्रेमासिक", "", ""}, "second": [3]string{"क्षण", "पल", ""}, "week": [3]string{"सप्ताह:", "सप्ताह", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"सप्ताहस्य दिनं", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"वर्ष:", "", "वर्ष"}, "zone": [3]string{"समय मण्डल", "", ""}}
+	case "sah":
+		return &cldrFieldNames{"day": [3]string{"Күн", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"ЭИ/ЭК", "", ""}, "era": [3]string{"Ээрэ", "", ""}, "hour": [3]string{"Чаас", "", ""}, "minute": [3]string{"Мүнүүтэ", "", ""}, "month": [3]string{"Ый", "", ""}, "quarter": [3]string{"Чиэппэр", "чпр.", ""}, "second": [3]string{"Сөкүүндэ", "", ""}, "week": [3]string{"Нэдиэлэ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Нэдиэлэ күнэ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Сыл", "", ""}, "zone": [3]string{"Кэм балаһата", "", ""}}
+	case "saq":
+		return &cldrFieldNames{"day": [3]string{"Mpari", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"TS/TP", "", ""}, "era": [3]string{"Nyamata", "", ""}, "hour": [3]string{"Saai", "", ""}, "minute": [3]string{"Idakika", "", ""}, "month": [3]string{"Lapa", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Isekondi", "", ""}, "week": [3]string{"Saipa napo", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Lari", "", ""}, "zone": [3]string{"Majira ya saa", "", ""}}
+	case "sat":
+		return &cldrFieldNames{"day": [3]string{"ᱢᱟᱦᱟ", "", ""}, "dayOfYear": [3]string{"ᱥᱮᱨᱢᱟ ᱨᱮᱭᱟᱠ ᱢᱟᱦᱟ", "", ""}, "dayperiod": [3]string{"ᱥᱮᱛᱟᱜ/ᱟᱹᱭᱩᱵ", "", ""}, "era": [3]string{"ᱡᱩᱜᱽ", "ᱡᱩ", "ᱡ"}, "hour": [3]string{"ᱴᱟᱲᱟᱝ", "", ""}, "minute": [3]string{"ᱴᱤᱯᱤᱡ", "", ""}, "month": [3]string{"ᱪᱟᱸᱫᱚ", "", ""}, "quarter": [3]string{"ᱯᱮᱪᱟᱸᱫᱚ", "", ""}, "second": [3]string{"ᱴᱤᱨᱤᱡ", "", ""}, "week": [3]string{"ᱦᱟᱯᱛᱟ/ᱮᱢᱦᱟ", "", ""}, "weekOfMonth": [3]string{"ᱪᱟᱸᱫᱚ ᱨᱮᱭᱟᱠ ᱦᱟᱯᱛᱟ", "", ""}, "weekday": [3]string{"ᱦᱟᱯᱛᱟ ᱨᱮᱭᱟᱜ ᱢᱟᱦᱟ", "", ""}, "weekdayOfMonth": [3]string{"ᱪᱟᱸᱫᱚ ᱨᱮᱭᱟᱠ ᱢᱟᱦᱟ", "", ""}, "year": [3]string{"ᱥᱮᱨᱢᱟ/ᱵᱚᱪᱷᱚᱞᱨ", "ᱥᱮᱨᱢᱟ", ""}, "zone": [3]string{"ᱴᱚᱴᱷᱟ", "", ""}}
+	case "sat-Olck":
+		return &cldrFieldNames{"day": [3]string{"ᱢᱟᱦᱟ", "", ""}, "dayOfYear": [3]string{"ᱥᱮᱨᱢᱟ ᱨᱮᱭᱟᱠ ᱢᱟᱦᱟ", "", ""}, "dayperiod": [3]string{"ᱥᱮᱛᱟᱜ/ᱟᱹᱭᱩᱵ", "", ""}, "era": [3]string{"ᱡᱩᱜᱽ", "ᱡᱩ", "ᱡ"}, "hour": [3]string{"ᱴᱟᱲᱟᱝ", "", ""}, "minute": [3]string{"ᱴᱤᱯᱤᱡ", "", ""}, "month": [3]string{"ᱪᱟᱸᱫᱚ", "", ""}, "quarter": [3]string{"ᱯᱮᱪᱟᱸᱫᱚ", "", ""}, "second": [3]string{"ᱴᱤᱨᱤᱡ", "", ""}, "week": [3]string{"ᱦᱟᱯᱛᱟ/ᱮᱢᱦᱟ", "", ""}, "weekOfMonth": [3]string{"ᱪᱟᱸᱫᱚ ᱨᱮᱭᱟᱠ ᱦᱟᱯᱛᱟ", "", ""}, "weekday": [3]string{"ᱦᱟᱯᱛᱟ ᱨᱮᱭᱟᱜ ᱢᱟᱦᱟ", "", ""}, "weekdayOfMonth": [3]string{"ᱪᱟᱸᱫᱚ ᱨᱮᱭᱟᱠ ᱢᱟᱦᱟ", "", ""}, "year": [3]string{"ᱥᱮᱨᱢᱟ/ᱵᱚᱪᱷᱚᱞᱨ", "ᱥᱮᱨᱢᱟ", ""}, "zone": [3]string{"ᱴᱚᱴᱷᱟ", "", ""}}
+	case "sbp":
+		return &cldrFieldNames{"day": [3]string{"Lusiku", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Uluhaavi lwa lusiku", "", ""}, "era": [3]string{"Uluhaavi lwa", "", ""}, "hour": [3]string{"Ilisala", "", ""}, "minute": [3]string{"Idakika", "", ""}, "month": [3]string{"Mwesi", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Isekunde", "", ""}, "week": [3]string{"Ilijuma", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Ulusiku lwa Lijuma", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Mwakha", "", ""}, "zone": [3]string{"Uluhaavi lwa lisaa", "", ""}}
+	case "sc":
+		return &cldrFieldNames{"day": [3]string{"die", "", ""}, "dayOfYear": [3]string{"die de s’annu", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"ora", "", ""}, "minute": [3]string{"minutu", "min.", ""}, "month": [3]string{"mese", "", ""}, "quarter": [3]string{"trimestre", "trim.", ""}, "second": [3]string{"segundu", "seg.", ""}, "week": [3]string{"chida", "ch.", ""}, "weekOfMonth": [3]string{"chida de su mese", "ch. de su mese", "ch. de mese"}, "weekday": [3]string{"die de sa chida", "die de sa ch.", ""}, "weekdayOfMonth": [3]string{"die de su mese", "", ""}, "year": [3]string{"annu", "", ""}, "zone": [3]string{"fusu oràriu", "fusu", ""}}
+	case "scn":
+		return &cldrFieldNames{"day": [3]string{"jornu", "j.", ""}, "dayOfYear": [3]string{"jornu di l’annu", "j. di l’a.", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"èbbica", "èbb.", "èbb"}, "hour": [3]string{"ura", "u.", ""}, "minute": [3]string{"minutu", "min.", ""}, "month": [3]string{"misi", "m.", ""}, "quarter": [3]string{"trimestri", "tri.", "tri"}, "second": [3]string{"sicunnu", "sic.", ""}, "week": [3]string{"simana", "smn.", ""}, "weekOfMonth": [3]string{"simana dû misi", "smn. dû m.", ""}, "weekday": [3]string{"jornu dâ simana", "j. dâ smn.", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"annu", "a.", ""}, "zone": [3]string{"fusu urariu", "fusu", ""}}
+	case "sd":
+		return &cldrFieldNames{"day": [3]string{"ڏينهن", "", ""}, "dayOfYear": [3]string{"سال جو ڏينهن", "", ""}, "dayperiod": [3]string{"صبح/شام", "صبح، منجهند/منجهند، شام", ""}, "era": [3]string{"دور", "", ""}, "hour": [3]string{"ڪلاڪ", "", ""}, "minute": [3]string{"منٽ", "", ""}, "month": [3]string{"مهينو", "", ""}, "quarter": [3]string{"ٽي ماهي", "", ""}, "second": [3]string{"سيڪنڊ", "", ""}, "week": [3]string{"هفتو", "", ""}, "weekOfMonth": [3]string{"مهيني جي هفتي", "", ""}, "weekday": [3]string{"هفتي جو ڏينهن", "", ""}, "weekdayOfMonth": [3]string{"مهيني جي موڪل جو ڏينهن", "", ""}, "year": [3]string{"سال", "", ""}, "zone": [3]string{"ٽائيم زون", "", ""}}
+	case "sd-Arab":
+		return &cldrFieldNames{"day": [3]string{"ڏينهن", "", ""}, "dayOfYear": [3]string{"سال جو ڏينهن", "", ""}, "dayperiod": [3]string{"صبح/شام", "صبح، منجهند/منجهند، شام", ""}, "era": [3]string{"دور", "", ""}, "hour": [3]string{"ڪلاڪ", "", ""}, "minute": [3]string{"منٽ", "", ""}, "month": [3]string{"مهينو", "", ""}, "quarter": [3]string{"ٽي ماهي", "", ""}, "second": [3]string{"سيڪنڊ", "", ""}, "week": [3]string{"هفتو", "", ""}, "weekOfMonth": [3]string{"مهيني جي هفتي", "", ""}, "weekday": [3]string{"هفتي جو ڏينهن", "", ""}, "weekdayOfMonth": [3]string{"مهيني جي موڪل جو ڏينهن", "", ""}, "year": [3]string{"سال", "", ""}, "zone": [3]string{"ٽائيم زون", "", ""}}
+	case "sd-Deva":
+		return &cldrFieldNames{"day": [3]string{"दीं॒हुं", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"दीं॒हुं/ रातु", "", ""}, "era": [3]string{"दौर", "", ""}, "hour": [3]string{"कलाक", "", ""}, "minute": [3]string{"मिंटु", "", ""}, "month": [3]string{"महिनो", "", ""}, "quarter": [3]string{"टिमाही", "", ""}, "second": [3]string{"सेकिंडु", "", ""}, "week": [3]string{"हफ्तो", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"हफ्ते जो दीं॒हुं", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"साल", "", ""}, "zone": [3]string{"वक्तु जो दायरो", "", ""}}
+	case "se":
+		return &cldrFieldNames{"day": [3]string{"beaivi", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"beaivi ráidodássi", "", ""}, "era": [3]string{"éra", "", ""}, "hour": [3]string{"diibmu", "", ""}, "minute": [3]string{"minuhtta", "", ""}, "month": [3]string{"mánnu", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"sekunda", "", ""}, "week": [3]string{"váhkku", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"váhkkubeaivi", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"jáhki", "", ""}, "zone": [3]string{"áigeavádat", "", ""}}
+	case "se-FI":
+		return &cldrFieldNames{"day": [3]string{"beaivi", "b.", ""}, "dayOfYear": [3]string{"jagi beaivi", "j. beaivi", ""}, "dayperiod": [3]string{"ib/eb", "", ""}, "era": [3]string{"áigodat", "áig.", ""}, "hour": [3]string{"diibmu", "dmu", ""}, "minute": [3]string{"minuhtta", "min.", ""}, "month": [3]string{"mánnu", "m.", ""}, "quarter": [3]string{"njealjádasjahki", "njealj.j.", "jahkenjealjádas"}, "second": [3]string{"sekunda", "sek.", ""}, "week": [3]string{"vahkku", "v(k)", ""}, "weekOfMonth": [3]string{"mánu vahkku", "m. v(k)", ""}, "weekday": [3]string{"vahkkobeaivi", "v(k) beaivi", ""}, "weekdayOfMonth": [3]string{"mánu vahkkobeaivi", "m. v(k)b.", ""}, "year": [3]string{"jahki", "j.", ""}, "zone": [3]string{"áigeavádat", "á.av.", ""}}
+	case "seh":
+		return &cldrFieldNames{"day": [3]string{"Ntsiku", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hora", "", ""}, "minute": [3]string{"Minuto", "", ""}, "month": [3]string{"Mwezi", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Segundo", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Chaka", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "ses":
+		return &cldrFieldNames{"day": [3]string{"Zaari", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Adduha wala Aluula", "", ""}, "era": [3]string{"Zaman", "", ""}, "hour": [3]string{"Guuru", "", ""}, "minute": [3]string{"Miniti", "", ""}, "month": [3]string{"Handu", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Miti", "", ""}, "week": [3]string{"Hebu", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Jiiri", "", ""}, "zone": [3]string{"Leerazuu", "", ""}}
+	case "sg":
+		return &cldrFieldNames{"day": [3]string{"Lâ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Na lâ", "", ""}, "era": [3]string{"Kùotângo", "", ""}, "hour": [3]string{"Ngbonga", "", ""}, "minute": [3]string{"Ndurü ngbonga", "", ""}, "month": [3]string{"Nze", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Nzîna ngbonga", "", ""}, "week": [3]string{"Dimâsi", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Bïkua", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Ngû", "", ""}, "zone": [3]string{"Zukangbonga", "", ""}}
+	case "shi":
+		return &cldrFieldNames{"day": [3]string{"ⴰⵙⵙ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"ⵜⵉⵣⵉ ⴳ ⵡⴰⵙⵙ: ⵜⵉⴼⴰⵡⵜ/ⵜⴰⴷⴳⴳⵯⴰⵜ", "", ""}, "era": [3]string{"ⵜⴰⵙⵓⵜ", "", ""}, "hour": [3]string{"ⵜⴰⵙⵔⴰⴳⵜ", "", ""}, "minute": [3]string{"ⵜⵓⵙⴷⵉⴷⵜ", "", ""}, "month": [3]string{"ⴰⵢⵢⵓⵔ", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"ⵜⴰⵙⵉⵏⵜ", "", ""}, "week": [3]string{"ⵉⵎⴰⵍⴰⵙⵙ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"ⴰⵙⵙ ⴳ ⵉⵎⴰⵍⴰⵙⵙ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"ⴰⵙⴳⴳⵯⴰⵙ", "", ""}, "zone": [3]string{"ⴰⴽⵓⴷ ⵏ ⵓⴳⵎⵎⴰⴹ", "", ""}}
+	case "shi-Latn":
+		return &cldrFieldNames{"day": [3]string{"ass", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"tizi g wass: tifawt / tadggʷat", "", ""}, "era": [3]string{"tasut", "", ""}, "hour": [3]string{"tasragt", "", ""}, "minute": [3]string{"tusdidt", "", ""}, "month": [3]string{"ayyur", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"tasint", "", ""}, "week": [3]string{"imalass", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"ass g imalass", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"asggʷas", "", ""}, "zone": [3]string{"akud n ugmmaḍ", "", ""}}
+	case "shi-Tfng":
+		return &cldrFieldNames{"day": [3]string{"ⴰⵙⵙ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"ⵜⵉⵣⵉ ⴳ ⵡⴰⵙⵙ: ⵜⵉⴼⴰⵡⵜ/ⵜⴰⴷⴳⴳⵯⴰⵜ", "", ""}, "era": [3]string{"ⵜⴰⵙⵓⵜ", "", ""}, "hour": [3]string{"ⵜⴰⵙⵔⴰⴳⵜ", "", ""}, "minute": [3]string{"ⵜⵓⵙⴷⵉⴷⵜ", "", ""}, "month": [3]string{"ⴰⵢⵢⵓⵔ", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"ⵜⴰⵙⵉⵏⵜ", "", ""}, "week": [3]string{"ⵉⵎⴰⵍⴰⵙⵙ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"ⴰⵙⵙ ⴳ ⵉⵎⴰⵍⴰⵙⵙ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"ⴰⵙⴳⴳⵯⴰⵙ", "", ""}, "zone": [3]string{"ⴰⴽⵓⴷ ⵏ ⵓⴳⵎⵎⴰⴹ", "", ""}}
+	case "shn":
+		return &cldrFieldNames{"day": [3]string{"ဝၼ်း", "", ""}, "dayOfYear": [3]string{"ဝၼ်းၶွင်ပီ", "", ""}, "dayperiod": [3]string{"ၶၢဝ်းယၢမ်းဝၼ်း", "", ""}, "era": [3]string{"ပၢၼ်", "", ""}, "hour": [3]string{"မူင်း", "", ""}, "minute": [3]string{"မိၼိတ်ႉ", "", ""}, "month": [3]string{"လိူၼ်", "", ""}, "quarter": [3]string{"သၢမ်လိူၼ်ႁွပ်ႈ", "", ""}, "second": [3]string{"သႅၵ်ႉၵၢၼ်ႉ", "", ""}, "week": [3]string{"ဝူင်ႈ", "", ""}, "weekOfMonth": [3]string{"ဝူင်ႈၶွင်လိူၼ်", "", ""}, "weekday": [3]string{"ဝၼ်းၶွင်ဝူင်ႈ", "", ""}, "weekdayOfMonth": [3]string{"ဝၼ်းၼႂ်းဝူင်ႈၶွင်လိူၼ်", "", ""}, "year": [3]string{"ပီ", "", ""}, "zone": [3]string{"ၸူၼ်ႇၶၢဝ်းယၢမ်း", "ၸူၼ်ႇ", ""}}
+	case "si":
+		return &cldrFieldNames{"day": [3]string{"දිනය", "", ""}, "dayOfYear": [3]string{"වසරේ දිනය", "", ""}, "dayperiod": [3]string{"පෙ.ව/ප.ව", "", ""}, "era": [3]string{"යුගය", "", ""}, "hour": [3]string{"පැය", "", ""}, "minute": [3]string{"විනාඩිය", "විනා.", ""}, "month": [3]string{"මාසය", "මාස.", ""}, "quarter": [3]string{"කාර්තුව", "කාර්.", ""}, "second": [3]string{"තත්පරය", "තත්.", ""}, "week": [3]string{"සතිය", "සති.", ""}, "weekOfMonth": [3]string{"මාසයේ සතිය", "", ""}, "weekday": [3]string{"සතියේ දිනය", "", ""}, "weekdayOfMonth": [3]string{"මාසයේ සතියේ දිනය", "", ""}, "year": [3]string{"වර්ෂය", "වර්.", ""}, "zone": [3]string{"වේලා කලාපය", "කලාපය", ""}}
+	case "sk":
+		return &cldrFieldNames{"day": [3]string{"deň", "d.", ""}, "dayOfYear": [3]string{"deň roka", "deň r.", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"letopočet", "letop.", ""}, "hour": [3]string{"hodina", "h", ""}, "minute": [3]string{"minúta", "min", ""}, "month": [3]string{"mesiac", "mes.", ""}, "quarter": [3]string{"štvrťrok", "Q", ""}, "second": [3]string{"sekunda", "s", ""}, "week": [3]string{"týždeň", "týž.", ""}, "weekOfMonth": [3]string{"týždeň mesiaca", "týž. mes.", ""}, "weekday": [3]string{"deň týždňa", "deň týž.", ""}, "weekdayOfMonth": [3]string{"deň týždňa v\u00a0mesiaci", "d.\u00a0týž. v\u00a0mes.", ""}, "year": [3]string{"rok", "r.", ""}, "zone": [3]string{"časové pásmo", "pásmo", ""}}
+	case "sl":
+		return &cldrFieldNames{"day": [3]string{"dan", "", ""}, "dayOfYear": [3]string{"dan leta", "", ""}, "dayperiod": [3]string{"dop/pop", "", ""}, "era": [3]string{"doba", "", ""}, "hour": [3]string{"ura", "", "h"}, "minute": [3]string{"minuta", "min.", "min"}, "month": [3]string{"mesec", "mes.", ""}, "quarter": [3]string{"četrtletje", "četrtl.", "četr."}, "second": [3]string{"sekunda", "sek.", "s"}, "week": [3]string{"teden", "ted.", ""}, "weekOfMonth": [3]string{"teden meseca", "ted. v mes.", "teden meseca"}, "weekday": [3]string{"dan v tednu", "", ""}, "weekdayOfMonth": [3]string{"dan meseca", "", "dan v mes."}, "year": [3]string{"leto", "", ""}, "zone": [3]string{"časovni pas", "", ""}}
+	case "smn":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "sn":
+		return &cldrFieldNames{"day": [3]string{"Zuva", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Mukore", "", ""}, "hour": [3]string{"Awa", "", ""}, "minute": [3]string{"Mineti", "", ""}, "month": [3]string{"Mwedzi", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekondi", "", ""}, "week": [3]string{"Vhiki", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Zuva revhiki", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Gore", "", ""}, "zone": [3]string{"Nguva", "", ""}}
+	case "so":
+		return &cldrFieldNames{"day": [3]string{"maalin", "mln", ""}, "dayOfYear": [3]string{"maalinta sannadka", "maalinta sndka", ""}, "dayperiod": [3]string{"GH/GD", "", ""}, "era": [3]string{"saman", "", ""}, "hour": [3]string{"Saacad", "scd", ""}, "minute": [3]string{"daqiiqad", "dqqd", ""}, "month": [3]string{"Bil", "", "bil"}, "quarter": [3]string{"rubuc", "rbc", ""}, "second": [3]string{"ilbiriqsi", "ilbrqsi", ""}, "week": [3]string{"Toddobaad", "tdbd", ""}, "weekOfMonth": [3]string{"Toddobaadka Bisha", "", ""}, "weekday": [3]string{"maalinta toddobaadka", "maalinta tdbdka", ""}, "weekdayOfMonth": [3]string{"maalinta-toddobaadka bisha", "mlnta-tdbdka bsha", ""}, "year": [3]string{"sannad", "snd", ""}, "zone": [3]string{"wakhtiga aagga", "aagga", "Aagga"}}
+	case "sq":
+		return &cldrFieldNames{"day": [3]string{"ditë", "", ""}, "dayOfYear": [3]string{"ditë e vitit", "", ""}, "dayperiod": [3]string{"paradite/pasdite", "", ""}, "era": [3]string{"erë", "", ""}, "hour": [3]string{"orë", "", ""}, "minute": [3]string{"minutë", "min", ""}, "month": [3]string{"muaj", "", ""}, "quarter": [3]string{"tremujor", "tmj.", ""}, "second": [3]string{"sekondë", "sek", ""}, "week": [3]string{"javë", "", ""}, "weekOfMonth": [3]string{"javë e muajit", "", ""}, "weekday": [3]string{"ditë e javës", "", ""}, "weekdayOfMonth": [3]string{"ditë pune e muajit", "", ""}, "year": [3]string{"vit", "", ""}, "zone": [3]string{"brezi orar", "", ""}}
+	case "sr":
+		return &cldrFieldNames{"day": [3]string{"дан", "д.", ""}, "dayOfYear": [3]string{"дан у години", "дан у год.", ""}, "dayperiod": [3]string{"AM/PM", "пре подне/по подне", ""}, "era": [3]string{"ера", "", ""}, "hour": [3]string{"сат", "ч.", ""}, "minute": [3]string{"минут", "мин.", ""}, "month": [3]string{"месец", "мес.", ""}, "quarter": [3]string{"квартал", "кв.", ""}, "second": [3]string{"секунд", "сек.", "с"}, "week": [3]string{"недеља", "нед.", ""}, "weekOfMonth": [3]string{"недеља у месецу", "нед. у мес.", ""}, "weekday": [3]string{"дан у недељи", "", ""}, "weekdayOfMonth": [3]string{"дан у месецу", "", ""}, "year": [3]string{"година", "год.", "г."}, "zone": [3]string{"временска зона", "", ""}}
+	case "sr-Cyrl":
+		return &cldrFieldNames{"day": [3]string{"дан", "д.", ""}, "dayOfYear": [3]string{"дан у години", "дан у год.", ""}, "dayperiod": [3]string{"AM/PM", "пре подне/по подне", ""}, "era": [3]string{"ера", "", ""}, "hour": [3]string{"сат", "ч.", ""}, "minute": [3]string{"минут", "мин.", ""}, "month": [3]string{"месец", "мес.", ""}, "quarter": [3]string{"квартал", "кв.", ""}, "second": [3]string{"секунд", "сек.", "с"}, "week": [3]string{"недеља", "нед.", ""}, "weekOfMonth": [3]string{"недеља у месецу", "нед. у мес.", ""}, "weekday": [3]string{"дан у недељи", "", ""}, "weekdayOfMonth": [3]string{"дан у месецу", "", ""}, "year": [3]string{"година", "год.", "г."}, "zone": [3]string{"временска зона", "", ""}}
+	case "sr-Cyrl-BA":
+		return &cldrFieldNames{"dayperiod": [3]string{"прије подне/по подне", "", ""}, "month": [3]string{"мјесец", "мјес.", ""}, "week": [3]string{"седмица", "седм.", ""}, "weekOfMonth": [3]string{"седмица у мјесецу", "седм. у мјес.", ""}, "weekday": [3]string{"дан у седмици", "дан у седм.", ""}, "weekdayOfMonth": [3]string{"дан у мјесецу", "", ""}}
+	case "sr-Latn":
+		return &cldrFieldNames{"day": [3]string{"dan", "d.", ""}, "dayOfYear": [3]string{"dan u godini", "dan u god.", ""}, "dayperiod": [3]string{"AM/PM", "pre podne/po podne", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"sat", "č.", ""}, "minute": [3]string{"minut", "min.", ""}, "month": [3]string{"mesec", "mes.", ""}, "quarter": [3]string{"kvartal", "kv.", ""}, "second": [3]string{"sekund", "sek.", "s"}, "week": [3]string{"nedelja", "ned.", ""}, "weekOfMonth": [3]string{"nedelja u mesecu", "ned. u mes.", ""}, "weekday": [3]string{"dan u nedelji", "", ""}, "weekdayOfMonth": [3]string{"dan u mesecu", "", ""}, "year": [3]string{"godina", "god.", "g."}, "zone": [3]string{"vremenska zona", "", ""}}
+	case "sr-Latn-BA":
+		return &cldrFieldNames{"dayperiod": [3]string{"prije podne/po podne", "", ""}, "month": [3]string{"mjesec", "mjes.", ""}, "week": [3]string{"sedmica", "sedm.", ""}, "weekOfMonth": [3]string{"sedmica u mjesecu", "sedm. u mjes.", ""}, "weekday": [3]string{"dan u sedmici", "dan u sedm.", ""}, "weekdayOfMonth": [3]string{"dan u mjesecu", "", ""}}
+	case "st":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "su":
+		return &cldrFieldNames{"day": [3]string{"dinten", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"éra", "", ""}, "hour": [3]string{"jam", "j.", ""}, "minute": [3]string{"menit", "mnt.", ""}, "month": [3]string{"sasih", "sa.", ""}, "quarter": [3]string{"triwulan", "tri.", ""}, "second": [3]string{"detik", "dtk.", ""}, "week": [3]string{"minggu", "mgg.", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"dinten dina saminggu", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"taun", "", ""}, "zone": [3]string{"zona waktu", "", ""}}
+	case "su-Latn":
+		return &cldrFieldNames{"day": [3]string{"dinten", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"éra", "", ""}, "hour": [3]string{"jam", "j.", ""}, "minute": [3]string{"menit", "mnt.", ""}, "month": [3]string{"sasih", "sa.", ""}, "quarter": [3]string{"triwulan", "tri.", ""}, "second": [3]string{"detik", "dtk.", ""}, "week": [3]string{"minggu", "mgg.", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"dinten dina saminggu", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"taun", "", ""}, "zone": [3]string{"zona waktu", "", ""}}
+	case "sv":
+		return &cldrFieldNames{"day": [3]string{"dag", "d.", "d"}, "dayOfYear": [3]string{"dag under året", "d. under å.", "d u å"}, "dayperiod": [3]string{"fm/em", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"timme", "tim", "h"}, "minute": [3]string{"minut", "min", "m"}, "month": [3]string{"månad", "mån", "m"}, "quarter": [3]string{"kvartal", "kv.", ""}, "second": [3]string{"sekund", "sek", "s"}, "week": [3]string{"vecka", "v.", "v"}, "weekOfMonth": [3]string{"vecka i månaden", "v. i mån.", "v i mån"}, "weekday": [3]string{"veckodag", "veckod.", "vd"}, "weekdayOfMonth": [3]string{"veckodag i månad", "veckodag i mån.", "vd i m"}, "year": [3]string{"år", "", ""}, "zone": [3]string{"tidszon", "", ""}}
+	case "sw":
+		return &cldrFieldNames{"day": [3]string{"siku", "", ""}, "dayOfYear": [3]string{"siku ya mwaka", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"enzi", "", ""}, "hour": [3]string{"saa", "", ""}, "minute": [3]string{"dakika", "dak", ""}, "month": [3]string{"mwezi", "", ""}, "quarter": [3]string{"robo", "", ""}, "second": [3]string{"sekunde", "sek", ""}, "week": [3]string{"wiki", "", ""}, "weekOfMonth": [3]string{"wiki ya mwezi", "", ""}, "weekday": [3]string{"siku ya wiki", "", ""}, "weekdayOfMonth": [3]string{"siku ya mwezi", "", ""}, "year": [3]string{"mwaka", "", ""}, "zone": [3]string{"saa za eneo", "eneo", ""}}
+	case "sw-CD":
+		return &cldrFieldNames{"dayperiod": [3]string{"Muda wa siku", "", ""}, "era": [3]string{"Wakati", "", ""}, "week": [3]string{"Juma", "", ""}, "weekday": [3]string{"Siku ya juma", "", ""}, "zone": [3]string{"Majira ya saa", "eneo", ""}}
+	case "syr":
+		return &cldrFieldNames{"day": [3]string{"ܝܘܡܐ", "\u070fܝܘܡ", ""}, "dayOfYear": [3]string{"ܝܘܡܐ ܕܫܢܬܐ", "ܝܘܡ ܫܢܬܐ", ""}, "dayperiod": [3]string{"ܩܕܡ ܛܗܪܐ/ܒܬܪ ܛܗܪܐ", "\u070fܩܛ\u200c/\u070fܒܛ\u200c", ""}, "era": [3]string{"ܕܪܐ", "", ""}, "hour": [3]string{"ܫܥܬܐ", "\u070fܫܥ", ""}, "minute": [3]string{"ܩܛܝܢܬܐ", "\u070fܩܛܝܢ", ""}, "month": [3]string{"ܝܪܚܐ", "\u070fܝܪܚ", ""}, "quarter": [3]string{"ܪܘܒܥܐ ܕܫܢܬܐ", "ܪܒܘܥ \u070fܫܢ", ""}, "second": [3]string{"ܪܦܦܐ", "\u070fܪܦ", ""}, "week": [3]string{"ܫܒܘܥܐ", "\u070fܫܒܘ", ""}, "weekOfMonth": [3]string{"ܫܒܘܥܐ ܕܝܪܚܐ", "ܫܒܘܥ ܝܪܚܐ", ""}, "weekday": [3]string{"ܝܘܡܐ ܕܫܒܘܥܐ", "ܝܘܡܐ ܕܫܒܐ", ""}, "weekdayOfMonth": [3]string{"ܝܘܡܐ ܦܘܠܚܢܐ ܕܫܒܘܥܐ", "ܝܘܡܐ ܦܘܠܚܢܐ ܕܫܒܐ", ""}, "year": [3]string{"ܫܢܬܐ", "\u070fܫܢ", ""}, "zone": [3]string{"ܦܢܝܬܐ ܕܙܒܢܐ", "", ""}}
+	case "szl":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "ta":
+		return &cldrFieldNames{"day": [3]string{"நாள்", "", "நா."}, "dayOfYear": [3]string{"வருடத்தின் நாள்", "வருட. நாள்", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"காலம்", "", ""}, "hour": [3]string{"மணிநேரம்", "ம.", ""}, "minute": [3]string{"நிமிடம்", "நிமி.", ""}, "month": [3]string{"மாதம்", "மாத.", "மா."}, "quarter": [3]string{"காலாண்டு", "கா.", ""}, "second": [3]string{"விநாடி", "வி.", ""}, "week": [3]string{"வாரம்", "", "வா."}, "weekOfMonth": [3]string{"மாதத்தின் வாரம்", "மாத. வாரம்", ""}, "weekday": [3]string{"வாரத்தின் நாள்", "வார. நாள்", ""}, "weekdayOfMonth": [3]string{"மாதத்தின் வாரநாள்", "மாத. வாரநாள்", ""}, "year": [3]string{"ஆண்டு", "", "ஆ."}, "zone": [3]string{"நேர மண்டலம்", "மண்டலம்", ""}}
+	case "te":
+		return &cldrFieldNames{"day": [3]string{"రోజు", "", ""}, "dayOfYear": [3]string{"సంవత్సరంలో రోజు", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"యుగం", "", ""}, "hour": [3]string{"గంట", "గం.", "గం"}, "minute": [3]string{"నిమిషము", "నిమి.", ""}, "month": [3]string{"నెల", "", "నె"}, "quarter": [3]string{"త్రైమాసికం", "త్రై.", ""}, "second": [3]string{"సెకను", "సెక.", ""}, "week": [3]string{"వారము", "వా", ""}, "weekOfMonth": [3]string{"నెలలో వారం", "", ""}, "weekday": [3]string{"వారంలో రోజు", "", ""}, "weekdayOfMonth": [3]string{"నెలలో పనిదినం", "", ""}, "year": [3]string{"సంవత్సరం", "సం.", ""}, "zone": [3]string{"సమయ మండలి", "", ""}}
+	case "teo":
+		return &cldrFieldNames{"day": [3]string{"Aparan", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"TA/EB", "", ""}, "era": [3]string{"Enzi", "", ""}, "hour": [3]string{"Esaa", "", ""}, "minute": [3]string{"Idakika", "", ""}, "month": [3]string{"Elap", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Isekonde", "", ""}, "week": [3]string{"Ewiki", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Ekan", "", ""}, "zone": [3]string{"Majira ya saa", "", ""}}
+	case "tg":
+		return &cldrFieldNames{"day": [3]string{"рӯз", "", ""}, "dayOfYear": [3]string{"рӯзи сол", "рӯзи с.", ""}, "dayperiod": [3]string{"субҳ/бегоҳ", "", ""}, "era": [3]string{"мабдаи таърих", "", ""}, "hour": [3]string{"соат", "ст.", ""}, "minute": [3]string{"дақиқа", "дақ.", ""}, "month": [3]string{"моҳ", "м.", ""}, "quarter": [3]string{"чоряк", "чр.", ""}, "second": [3]string{"сония", "сон.", ""}, "week": [3]string{"ҳафта", "ҳ.", ""}, "weekOfMonth": [3]string{"ҳафтаи моҳ", "ҳ. м.", ""}, "weekday": [3]string{"рӯзи ҳафта", "рӯзи ҳ.", ""}, "weekdayOfMonth": [3]string{"рӯзи ҳафтаи моҳ", "рӯзи ҳ. м.", ""}, "year": [3]string{"сол", "с.", ""}, "zone": [3]string{"минтақаи вақт", "", ""}}
+	case "th":
+		return &cldrFieldNames{"day": [3]string{"วัน", "", ""}, "dayOfYear": [3]string{"วันของปี", "", ""}, "dayperiod": [3]string{"ช่วงวัน", "", ""}, "era": [3]string{"สมัย", "", ""}, "hour": [3]string{"ชั่วโมง", "ชม.", ""}, "minute": [3]string{"นาที", "", ""}, "month": [3]string{"เดือน", "", ""}, "quarter": [3]string{"ไตรมาส", "", ""}, "second": [3]string{"วินาที", "วิ", ""}, "week": [3]string{"สัปดาห์", "", ""}, "weekOfMonth": [3]string{"สัปดาห์ของเดือน", "", ""}, "weekday": [3]string{"วันของสัปดาห์", "", ""}, "weekdayOfMonth": [3]string{"วันของเดือน", "", ""}, "year": [3]string{"ปี", "", ""}, "zone": [3]string{"เขตเวลา", "โซน", "เขตเวลา"}}
+	case "ti":
+		return &cldrFieldNames{"day": [3]string{"መዓልቲ", "", ""}, "dayOfYear": [3]string{"መዓልቲ ናይ ዓመት", "መዓልቲ ናይ ዓ.", ""}, "dayperiod": [3]string{"ኤ.ኤም/ፒ.ኤም", "", ""}, "era": [3]string{"ዘመን", "", ""}, "hour": [3]string{"ሰዓት", "", ""}, "minute": [3]string{"ደቒቕ", "", "ደቒ."}, "month": [3]string{"ወርሒ", "", ""}, "quarter": [3]string{"ርብዒ", "", ""}, "second": [3]string{"ሴኮንድ", "", ""}, "week": [3]string{"ሰሙን", "", ""}, "weekOfMonth": [3]string{"ሰሙን ናይ ወርሒ", "ሰሙ. ናይ ወር.", ""}, "weekday": [3]string{"መዓልቲ ናይ ሰሙን", "", "መዓልቲ ናይ ሰ."}, "weekdayOfMonth": [3]string{"መዓልታት ስራሕ ናይ ወርሒ", "", "መ.ስራሕ ናይ ወርሒ"}, "year": [3]string{"ዓመት", "", ""}, "zone": [3]string{"ዞባ ግዜ", "ዞባ", ""}}
+	case "tk":
+		return &cldrFieldNames{"day": [3]string{"gün", "", ""}, "dayOfYear": [3]string{"ýylyň güni", "ý. güni", ""}, "dayperiod": [3]string{"günortadan öň/günortadan soň", "GÖ/GS", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"sagat", "sag.", ""}, "minute": [3]string{"minut", "min.", ""}, "month": [3]string{"aý", "", ""}, "quarter": [3]string{"çärýek", "çär.", ""}, "second": [3]string{"sekunt", "sek.", ""}, "week": [3]string{"hepde", "hep.", ""}, "weekOfMonth": [3]string{"aýyň hepdesi", "hep./aý", ""}, "weekday": [3]string{"hepdäniň güni", "hep. güni", ""}, "weekdayOfMonth": [3]string{"aýda hepdäň güni", "aýda hep. güni", ""}, "year": [3]string{"ýyl", "ý.", ""}, "zone": [3]string{"sagat guşaklygy", "guşaklyk", ""}}
+	case "tn":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "to":
+		return &cldrFieldNames{"day": [3]string{"ʻaho", "ʻa.", "ʻa"}, "dayOfYear": [3]string{"ʻaho ʻo e taʻu", "ʻaho ʻoe taʻu", ""}, "dayperiod": [3]string{"HH/EA", "", ""}, "era": [3]string{"kuonga", "", ""}, "hour": [3]string{"houa", "h.", "h"}, "minute": [3]string{"miniti", "m.", "m"}, "month": [3]string{"māhina", "mh.", "mh"}, "quarter": [3]string{"kuata", "kt.", "kt"}, "second": [3]string{"sekoni", "s.", "s"}, "week": [3]string{"uike", "ui.", "ui"}, "weekOfMonth": [3]string{"uike ʻo e māhina", "uike ʻoe māhina", "uk ʻoe mh"}, "weekday": [3]string{"ʻaho ʻo e uike", "ʻaho ʻoe uike", ""}, "weekdayOfMonth": [3]string{"ʻaho ʻo e mahina", "ʻaho ʻoe mahina", "ʻaho ʻo e mahina"}, "year": [3]string{"taʻu", "t.", "t"}, "zone": [3]string{"taimi fakavahe", "", ""}}
+	case "tok":
+		return &cldrFieldNames{"day": [3]string{"tenpo suno", "suno", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"tenpo", "", ""}, "hour": [3]string{"tenpo ilo", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"tenpo mun", "mun", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"tenpo esun", "esun", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"tenpo sike", "sike", ""}, "zone": [3]string{"nasin tenpo", "", ""}}
+	case "tr":
+		return &cldrFieldNames{"day": [3]string{"gün", "", ""}, "dayOfYear": [3]string{"yılın günü", "", ""}, "dayperiod": [3]string{"ÖÖ/ÖS", "", ""}, "era": [3]string{"çağ", "", ""}, "hour": [3]string{"saat", "sa.", ""}, "minute": [3]string{"dakika", "dk.", ""}, "month": [3]string{"ay", "", ""}, "quarter": [3]string{"çeyrek", "çyr.", ""}, "second": [3]string{"saniye", "sn.", ""}, "week": [3]string{"hafta", "hf.", ""}, "weekOfMonth": [3]string{"ayın haftası", "", ""}, "weekday": [3]string{"haftanın günü", "", ""}, "weekdayOfMonth": [3]string{"ayın günü", "", ""}, "year": [3]string{"yıl", "", ""}, "zone": [3]string{"saat dilimi", "dilim", ""}}
+	case "tt":
+		return &cldrFieldNames{"day": [3]string{"көн", "", ""}, "dayOfYear": [3]string{"елның көне", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"эра", "", ""}, "hour": [3]string{"сәгать", "сәг.", ""}, "minute": [3]string{"минут", "мин.", ""}, "month": [3]string{"ай", "", ""}, "quarter": [3]string{"квартал", "кв.", ""}, "second": [3]string{"секунд", "с.", ""}, "week": [3]string{"атна", "", ""}, "weekOfMonth": [3]string{"ай атнасы", "", ""}, "weekday": [3]string{"атна көне", "", ""}, "weekdayOfMonth": [3]string{"айның эш көне", "", ""}, "year": [3]string{"ел", "", ""}, "zone": [3]string{"вакыт өлкәсе", "", ""}}
+	case "twq":
+		return &cldrFieldNames{"day": [3]string{"Zaari", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Subbaahi/Zaarikay banda", "", ""}, "era": [3]string{"Zaman", "", ""}, "hour": [3]string{"Guuru", "", ""}, "minute": [3]string{"Miniti", "", ""}, "month": [3]string{"Handu", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Miti", "", ""}, "week": [3]string{"Hebu", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Jiiri", "", ""}, "zone": [3]string{"Leerazuu", "", ""}}
+	case "tyv":
+		return &cldrFieldNames{"day": [3]string{"хүн", "х.", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"эра", "", ""}, "hour": [3]string{"шак", "ш.", ""}, "minute": [3]string{"минута", "мин.", "мин"}, "month": [3]string{"ай", "", ""}, "quarter": [3]string{"квартал", "кв.", ""}, "second": [3]string{"секунда", "сек.", "с"}, "week": [3]string{"чедилик", "чед.", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"чедилик хүнү", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"чыл", "ч.", ""}, "zone": [3]string{"шак куржаа", "", ""}}
+	case "tzm":
+		return &cldrFieldNames{"day": [3]string{"Ass", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Zdat azal/Deffir azal", "", ""}, "era": [3]string{"Tallit", "", ""}, "hour": [3]string{"Tasragt", "", ""}, "minute": [3]string{"Tusdat", "", ""}, "month": [3]string{"Ayur", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Tusnat", "", ""}, "week": [3]string{"Imalass", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Ass n Imalass", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Asseggas", "", ""}, "zone": [3]string{"Aseglem asergan", "", ""}}
+	case "ug":
+		return &cldrFieldNames{"day": [3]string{"كۈن", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"چۈشتىن بۇرۇن/چۈشتىن كېيىن", "", ""}, "era": [3]string{"مىلادىيە", "", ""}, "hour": [3]string{"سائەت", "", ""}, "minute": [3]string{"مىنۇت", "", ""}, "month": [3]string{"ئاي", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"سېكۇنت", "", ""}, "week": [3]string{"ھەپتە", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"ھەپتە كۈنلىرى", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"يىل", "", ""}, "zone": [3]string{"ۋاقىت رايونى", "", ""}}
+	case "uk":
+		return &cldrFieldNames{"day": [3]string{"день", "д.", "д"}, "dayOfYear": [3]string{"день року", "д. року", "д. р."}, "dayperiod": [3]string{"дп/пп", "", ""}, "era": [3]string{"ера", "е.", "е"}, "hour": [3]string{"година", "год.", "год"}, "minute": [3]string{"хвилина", "хв.", "хв"}, "month": [3]string{"місяць", "міс.", "м"}, "quarter": [3]string{"квартал", "кв.", "кв"}, "second": [3]string{"секунда", "с", ""}, "week": [3]string{"тиждень", "тиж.", "т"}, "weekOfMonth": [3]string{"тиждень місяця", "тиж. місяця", "тиж. міс."}, "weekday": [3]string{"день тижня", "д. тижня", "д. тиж."}, "weekdayOfMonth": [3]string{"день місяця", "д. місяця", "д. міс."}, "year": [3]string{"рік", "р.", "р"}, "zone": [3]string{"часовий пояс", "час. пояс", "час. п."}}
+	case "und":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "ur":
+		return &cldrFieldNames{"day": [3]string{"دن", "", ""}, "dayOfYear": [3]string{"یوم سال", "", ""}, "dayperiod": [3]string{"قبل دوپہر/بعد دوپہر", "", ""}, "era": [3]string{"عہد", "", ""}, "hour": [3]string{"گھنٹہ", "", ""}, "minute": [3]string{"منٹ", "", ""}, "month": [3]string{"مہینہ", "ماہ", ""}, "quarter": [3]string{"سہ ماہی", "", ""}, "second": [3]string{"سیکنڈ", "", ""}, "week": [3]string{"ہفتہ", "", ""}, "weekOfMonth": [3]string{"مہینے کا ہفتہ", "", ""}, "weekday": [3]string{"ہفتے کا دن", "", ""}, "weekdayOfMonth": [3]string{"مہینے کا یوم ہفتہ", "", ""}, "year": [3]string{"سال", "", ""}, "zone": [3]string{"منطقۂ وقت", "", ""}}
+	case "ur-IN":
+		return &cldrFieldNames{"era": [3]string{"دور", "", ""}, "month": [3]string{"مہینہ", "", ""}}
+	case "uz":
+		return &cldrFieldNames{"day": [3]string{"kun", "", ""}, "dayOfYear": [3]string{"yilning kuni", "", ""}, "dayperiod": [3]string{"TO/TK", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"soat", "", ""}, "minute": [3]string{"daqiqa", "daq.", ""}, "month": [3]string{"oy", "", ""}, "quarter": [3]string{"chorak", "ch", ""}, "second": [3]string{"soniya", "son.", ""}, "week": [3]string{"hafta", "", ""}, "weekOfMonth": [3]string{"oyning haftasi", "", ""}, "weekday": [3]string{"hafta kuni", "", ""}, "weekdayOfMonth": [3]string{"oyning hafta kuni", "", ""}, "year": [3]string{"yil", "", ""}, "zone": [3]string{"vaqt mintaqasi", "", ""}}
+	case "uz-Arab":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "uz-Cyrl":
+		return &cldrFieldNames{"day": [3]string{"Кун", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Кун вақти", "", ""}, "era": [3]string{"Эра", "", ""}, "hour": [3]string{"Соат", "", ""}, "minute": [3]string{"Дақиқа", "", ""}, "month": [3]string{"Ой", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Сония", "", ""}, "week": [3]string{"Ҳафта", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Ҳафта куни", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Йил", "", ""}, "zone": [3]string{"Минтақа", "", ""}}
+	case "uz-Latn":
+		return &cldrFieldNames{"day": [3]string{"kun", "", ""}, "dayOfYear": [3]string{"yilning kuni", "", ""}, "dayperiod": [3]string{"TO/TK", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"soat", "", ""}, "minute": [3]string{"daqiqa", "daq.", ""}, "month": [3]string{"oy", "", ""}, "quarter": [3]string{"chorak", "ch", ""}, "second": [3]string{"soniya", "son.", ""}, "week": [3]string{"hafta", "", ""}, "weekOfMonth": [3]string{"oyning haftasi", "", ""}, "weekday": [3]string{"hafta kuni", "", ""}, "weekdayOfMonth": [3]string{"oyning hafta kuni", "", ""}, "year": [3]string{"yil", "", ""}, "zone": [3]string{"vaqt mintaqasi", "", ""}}
+	case "vai":
+		return &cldrFieldNames{"day": [3]string{"ꔎꔒ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"ꕌꕎ", "", ""}, "minute": [3]string{"ꕆꕇ", "", ""}, "month": [3]string{"ꕪꖃ", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"ꕧꕃꕧꕪ", "", ""}, "week": [3]string{"ꔨꔤꕃ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"ꔨꕃꕮ ꔎꔒ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"ꕢꘋ", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "vai-Latn":
+		return &cldrFieldNames{"day": [3]string{"tele", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"hawa", "", ""}, "minute": [3]string{"mini", "", ""}, "month": [3]string{"kalo", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"jaki-jaka", "", ""}, "week": [3]string{"wiki", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"wikiyɛma tele", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"saŋ", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "vai-Vaii":
+		return &cldrFieldNames{"day": [3]string{"ꔎꔒ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"ꕌꕎ", "", ""}, "minute": [3]string{"ꕆꕇ", "", ""}, "month": [3]string{"ꕪꖃ", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"ꕧꕃꕧꕪ", "", ""}, "week": [3]string{"ꔨꔤꕃ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"ꔨꕃꕮ ꔎꔒ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"ꕢꘋ", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "vec":
+		return &cldrFieldNames{"day": [3]string{"dì", "", "d"}, "dayOfYear": [3]string{"dì de l’ano", "dì/ano", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"ora", "", "o"}, "minute": [3]string{"menuto", "men", "m"}, "month": [3]string{"meze", "", ""}, "quarter": [3]string{"trimestre", "trim", ""}, "second": [3]string{"segondo", "seg", "s"}, "week": [3]string{"setemana", "set", ""}, "weekOfMonth": [3]string{"setemana de’l meze", "set/meze", ""}, "weekday": [3]string{"dì de la setemana", "dì/set", ""}, "weekdayOfMonth": [3]string{"dì de’l meze", "dì/meze", ""}, "year": [3]string{"ano", "", ""}, "zone": [3]string{"fuzorario", "", ""}}
+	case "vi":
+		return &cldrFieldNames{"day": [3]string{"Ngày", "", ""}, "dayOfYear": [3]string{"ngày trong năm", "", ""}, "dayperiod": [3]string{"SA/CH", "", ""}, "era": [3]string{"thời đại", "", ""}, "hour": [3]string{"Giờ", "", ""}, "minute": [3]string{"Phút", "", ""}, "month": [3]string{"Tháng", "", ""}, "quarter": [3]string{"Quý", "", ""}, "second": [3]string{"Giây", "", ""}, "week": [3]string{"Tuần", "", ""}, "weekOfMonth": [3]string{"tuần trong tháng", "", ""}, "weekday": [3]string{"ngày trong tuần", "", ""}, "weekdayOfMonth": [3]string{"ngày thường trong tháng", "", ""}, "year": [3]string{"Năm", "", ""}, "zone": [3]string{"Múi giờ", "", ""}}
+	case "vmw":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "vun":
+		return &cldrFieldNames{"day": [3]string{"Mfiri", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Mfiri o siku", "", ""}, "era": [3]string{"Kacha", "", ""}, "hour": [3]string{"Saa", "", ""}, "minute": [3]string{"Dakyika", "", ""}, "month": [3]string{"Mori", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekunde", "", ""}, "week": [3]string{"Wiikyi", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Maka", "", ""}, "zone": [3]string{"Mfiri o saa", "", ""}}
+	case "wae":
+		return &cldrFieldNames{"day": [3]string{"Tag", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"Epoča", "", ""}, "hour": [3]string{"Schtund", "", ""}, "minute": [3]string{"Mínütta", "", ""}, "month": [3]string{"Mánet", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Sekunda", "", ""}, "week": [3]string{"Wuča", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Wučetag", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Jár", "", ""}, "zone": [3]string{"Zitzóna", "", ""}}
+	case "wo":
+		return &cldrFieldNames{"day": [3]string{"fan", "", ""}, "dayOfYear": [3]string{"bisu at mi", "bisu at", ""}, "dayperiod": [3]string{"Sub/Ngo", "", ""}, "era": [3]string{"jamono", "", ""}, "hour": [3]string{"waxt", "wxt.", ""}, "minute": [3]string{"simili", "sim.", ""}, "month": [3]string{"weer", "we.", ""}, "quarter": [3]string{"ñeenti-weer", "ñw.", ""}, "second": [3]string{"saa", "saa.", ""}, "week": [3]string{"ayu-bis", "ayu-b.", ""}, "weekOfMonth": [3]string{"ayu-bisu weer", "ayu-b. we.", ""}, "weekday": [3]string{"bisu ayu-bis", "", ""}, "weekdayOfMonth": [3]string{"bisu ayu-bisu weer wi", "bisu ayu-b. weer", ""}, "year": [3]string{"at", "at.", ""}, "zone": [3]string{"goxu waxtu", "goxu", "gox"}}
+	case "xh":
+		return &cldrFieldNames{"day": [3]string{"usuku", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Kusasa/Emva kwemini", "", ""}, "era": [3]string{"ixesha leminyaka", "", ""}, "hour": [3]string{"iyure", "yur.", "yur"}, "minute": [3]string{"umzuzu", "umz.", "umz"}, "month": [3]string{"inyanga", "iny.", "nya"}, "quarter": [3]string{"ikota", "kot.", "kot"}, "second": [3]string{"umzuzwana", "zuzwa.", "mzuzwa."}, "week": [3]string{"iveki", "ive.", "vek"}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"usuku lweveki", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"unyaka", "uny.", "uny"}, "zone": [3]string{"ingingqi yexesha", "", ""}}
+	case "xnr":
+		return &cldrFieldNames{"day": [3]string{"ध्याड़ा", "", "दिन"}, "dayOfYear": [3]string{"साल्ले दा ध्याड़ा", "", ""}, "dayperiod": [3]string{"भ्यागा/संजा", "भ्/सं", ""}, "era": [3]string{"युग", "", ""}, "hour": [3]string{"घंटा", "घं॰", ""}, "minute": [3]string{"मिंट", "मि॰", ""}, "month": [3]string{"मीन्ना", "", ""}, "quarter": [3]string{"तिन मीन्ने", "", "तरमाही"}, "second": [3]string{"सकिंट", "स॰", ""}, "week": [3]string{"हफ्ता", "", ""}, "weekOfMonth": [3]string{"मीन्ने दा हफ्ता", "", ""}, "weekday": [3]string{"हफ्ते दा ध्याड़ा", "", ""}, "weekdayOfMonth": [3]string{"मीन्ने दा कम्मे आला ध्याड़ा", "", ""}, "year": [3]string{"साल", "", ""}, "zone": [3]string{"टैम लाका", "लाका", ""}}
+	case "xog":
+		return &cldrFieldNames{"day": [3]string{"Olunaku", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"munkyo/Eigulo", "", ""}, "era": [3]string{"Emulembe", "", ""}, "hour": [3]string{"Essawa", "", ""}, "minute": [3]string{"Edakiika", "", ""}, "month": [3]string{"Omwezi", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Obutikitiki", "", ""}, "week": [3]string{"Esabiiti", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Olunaka lwa sabiiti", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Omwaka", "", ""}, "zone": [3]string{"Essawa edha", "", ""}}
+	case "yav":
+		return &cldrFieldNames{"day": [3]string{"puɔ́sɛ́", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"kiɛmɛ́ɛm,kisɛ́ndɛ", "", ""}, "era": [3]string{"kipéŋén", "", ""}, "hour": [3]string{"kisikɛl,", "", ""}, "minute": [3]string{"minít", "", ""}, "month": [3]string{"oóli", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"síkɛn", "", ""}, "week": [3]string{"sɔ́ndiɛ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"metúk mɔ́sɔ́ndiɛ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"yɔɔŋ", "", ""}, "zone": [3]string{"kinúki kisikɛl ɔ́ pitɔŋ", "", ""}}
+	case "yi":
+		return &cldrFieldNames{"day": [3]string{"טאָג", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"תקופֿה", "", ""}, "hour": [3]string{"שעה", "", ""}, "minute": [3]string{"מינוט", "", ""}, "month": [3]string{"מאנאַט", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"סעקונדע", "", ""}, "week": [3]string{"וואך", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"טאָג אין דער וואך", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"יאָר", "", ""}, "zone": [3]string{"צײַטזאנע", "", ""}}
+	case "yo":
+		return &cldrFieldNames{"day": [3]string{"Ọjọ́", "", ""}, "dayOfYear": [3]string{"Ọjọ́ inú ọdún", "Ọjọ́ inú ọdún.", ""}, "dayperiod": [3]string{"Àárọ̀/ọ̀sán", "", ""}, "era": [3]string{"sáà", "", "Sáà"}, "hour": [3]string{"Wákàtí", "", ""}, "minute": [3]string{"Ìsẹ́jú", "", ""}, "month": [3]string{"Osù", "", "Oṣù"}, "quarter": [3]string{"Ìdá mẹ́rin", "", ""}, "second": [3]string{"Ìsẹ́jú Ààyá", "", ""}, "week": [3]string{"Ọ̀sẹ̀", "", ""}, "weekOfMonth": [3]string{"Ọṣẹ̀ inú Oṣù", "", ""}, "weekday": [3]string{"Ọjọ́ tó wà láàárín ọ̀sẹ̀", "ọjọ́ inú ọṣẹ̀.", ""}, "weekdayOfMonth": [3]string{"ọjọ́ ọṣẹ̀ inú oṣù", "", ""}, "year": [3]string{"Ọdún", "", ""}, "zone": [3]string{"Agbègbè àkókò", "Agbègbè", ""}}
+	case "yo-BJ":
+		return &cldrFieldNames{"day": [3]string{"Ɔjɔ́", "", ""}, "dayOfYear": [3]string{"Ɔjɔ́ inú ɔdún", "Ɔjɔ́ inú ɔdún.", ""}, "dayperiod": [3]string{"Àárɔ̀/ɔ̀sán", "", ""}, "minute": [3]string{"Ìsɛ́jú", "", ""}, "month": [3]string{"Osù", "", "Oshù"}, "quarter": [3]string{"Ìdá mɛ́rin", "", ""}, "second": [3]string{"Ìsɛ́jú Ààyá", "", ""}, "week": [3]string{"Ɔ̀sɛ̀", "", ""}, "weekOfMonth": [3]string{"Ɔshɛ̀ inú Oshù", "", ""}, "weekday": [3]string{"Ɔjɔ́ tó wà láàárín ɔ̀sɛ̀", "ɔjɔ́ inú ɔshɛ̀.", ""}, "weekdayOfMonth": [3]string{"ɔjɔ́ ɔshɛ̀ inú oshù", "", ""}, "year": [3]string{"Ɔdún", "", ""}}
+	case "yrl":
+		return &cldrFieldNames{"day": [3]string{"ara", "", ""}, "dayOfYear": [3]string{"ara akayú suí", "ara a. suí", "ara a.s."}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"era", "", ""}, "hour": [3]string{"hura", "h", ""}, "minute": [3]string{"minutu", "min.", ""}, "month": [3]string{"yasí", "", ""}, "quarter": [3]string{"musapíri-yasí", "mu-y.", ""}, "second": [3]string{"segũdu", "seg.", ""}, "week": [3]string{"sẽmãna", "sẽm.", ""}, "weekOfMonth": [3]string{"sẽmãna suí yasí suí", "s. suí y. suí", "s.s. y.s."}, "weekday": [3]string{"ara sẽmãna suí", "ara s. suí", "ara s.s."}, "weekdayOfMonth": [3]string{"ara sẽmãna suí yasí suí", "ara s. suí y. suí", "ara s.s. y.s."}, "year": [3]string{"akayú", "", ""}, "zone": [3]string{"eimã hura suí", "eimã", ""}}
+	case "yrl-CO":
+		return &cldrFieldNames{"dayperiod": [3]string{"a.\u00a0m./p.\u00a0m.", "", ""}}
+	case "yrl-VE":
+		return &cldrFieldNames{"dayperiod": [3]string{"a.\u00a0m./p.\u00a0m.", "", ""}}
+	case "yue":
+		return &cldrFieldNames{"day": [3]string{"日", "", ""}, "dayOfYear": [3]string{"年日", "", ""}, "dayperiod": [3]string{"上午/下午", "", ""}, "era": [3]string{"年代", "", ""}, "hour": [3]string{"小時", "", ""}, "minute": [3]string{"分鐘", "", ""}, "month": [3]string{"月", "", ""}, "quarter": [3]string{"季", "", ""}, "second": [3]string{"秒", "", ""}, "week": [3]string{"週", "", ""}, "weekOfMonth": [3]string{"月週", "", ""}, "weekday": [3]string{"週天", "", ""}, "weekdayOfMonth": [3]string{"月平日", "", ""}, "year": [3]string{"年", "", ""}, "zone": [3]string{"時區", "", ""}}
+	case "yue-Hans":
+		return &cldrFieldNames{"day": [3]string{"日", "", ""}, "dayOfYear": [3]string{"年日", "", ""}, "dayperiod": [3]string{"上午/下午", "", ""}, "era": [3]string{"年代", "", ""}, "hour": [3]string{"小时", "", ""}, "minute": [3]string{"分钟", "", ""}, "month": [3]string{"月", "", ""}, "quarter": [3]string{"季", "", ""}, "second": [3]string{"秒", "", ""}, "week": [3]string{"周", "", ""}, "weekOfMonth": [3]string{"月周", "", ""}, "weekday": [3]string{"周天", "", ""}, "weekdayOfMonth": [3]string{"月平日", "", ""}, "year": [3]string{"年", "", ""}, "zone": [3]string{"时区", "", ""}}
+	case "yue-Hant":
+		return &cldrFieldNames{"day": [3]string{"日", "", ""}, "dayOfYear": [3]string{"年日", "", ""}, "dayperiod": [3]string{"上午/下午", "", ""}, "era": [3]string{"年代", "", ""}, "hour": [3]string{"小時", "", ""}, "minute": [3]string{"分鐘", "", ""}, "month": [3]string{"月", "", ""}, "quarter": [3]string{"季", "", ""}, "second": [3]string{"秒", "", ""}, "week": [3]string{"週", "", ""}, "weekOfMonth": [3]string{"月週", "", ""}, "weekday": [3]string{"週天", "", ""}, "weekdayOfMonth": [3]string{"月平日", "", ""}, "year": [3]string{"年", "", ""}, "zone": [3]string{"時區", "", ""}}
+	case "za":
+		return &cldrFieldNames{"day": [3]string{"Day", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"Dayperiod", "", ""}, "era": [3]string{"Era", "", ""}, "hour": [3]string{"Hour", "", ""}, "minute": [3]string{"Minute", "", ""}, "month": [3]string{"Month", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"Second", "", ""}, "week": [3]string{"Week", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"Day of the Week", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"Year", "", ""}, "zone": [3]string{"Zone", "", ""}}
+	case "zgh":
+		return &cldrFieldNames{"day": [3]string{"ⴰⵙⵙ", "", ""}, "dayOfYear": [3]string{"Day Of Year", "", ""}, "dayperiod": [3]string{"ⵜⵉⵣⵉ ⴳ ⵡⴰⵙⵙ: ⵜⵉⴼⴰⵡⵜ/ⵜⴰⴷⴳⴳⵯⴰⵜ", "", ""}, "era": [3]string{"ⵜⴰⵙⵓⵜ", "", ""}, "hour": [3]string{"ⵜⴰⵙⵔⴰⴳⵜ", "", ""}, "minute": [3]string{"ⵜⵓⵙⴷⵉⴷⵜ", "", ""}, "month": [3]string{"ⴰⵢⵢⵓⵔ", "", ""}, "quarter": [3]string{"Quarter", "", ""}, "second": [3]string{"ⵜⴰⵙⵉⵏⵜ", "", ""}, "week": [3]string{"ⵉⵎⴰⵍⴰⵙⵙ", "", ""}, "weekOfMonth": [3]string{"Week Of Month", "", ""}, "weekday": [3]string{"ⴰⵙⵙ ⴳ ⵉⵎⴰⵍⴰⵙⵙ", "", ""}, "weekdayOfMonth": [3]string{"Weekday Of Month", "", ""}, "year": [3]string{"ⴰⵙⴳⴳⵯⴰⵙ", "", ""}, "zone": [3]string{"ⴰⴽⵓⴷ ⵏ ⵓⴳⵎⵎⴰⴹ", "", ""}}
+	case "zh":
+		return &cldrFieldNames{"day": [3]string{"日", "", ""}, "dayOfYear": [3]string{"年中日", "", ""}, "dayperiod": [3]string{"上午/下午", "", ""}, "era": [3]string{"纪元", "", ""}, "hour": [3]string{"小时", "", ""}, "minute": [3]string{"分钟", "分", ""}, "month": [3]string{"月", "", ""}, "quarter": [3]string{"季度", "季", ""}, "second": [3]string{"秒", "", ""}, "week": [3]string{"周", "", ""}, "weekOfMonth": [3]string{"月中周", "", ""}, "weekday": [3]string{"星期", "", ""}, "weekdayOfMonth": [3]string{"月中日", "", ""}, "year": [3]string{"年", "", ""}, "zone": [3]string{"时区", "", ""}}
+	case "zh-Hans":
+		return &cldrFieldNames{"day": [3]string{"日", "", ""}, "dayOfYear": [3]string{"年中日", "", ""}, "dayperiod": [3]string{"上午/下午", "", ""}, "era": [3]string{"纪元", "", ""}, "hour": [3]string{"小时", "", ""}, "minute": [3]string{"分钟", "分", ""}, "month": [3]string{"月", "", ""}, "quarter": [3]string{"季度", "季", ""}, "second": [3]string{"秒", "", ""}, "week": [3]string{"周", "", ""}, "weekOfMonth": [3]string{"月中周", "", ""}, "weekday": [3]string{"星期", "", ""}, "weekdayOfMonth": [3]string{"月中日", "", ""}, "year": [3]string{"年", "", ""}, "zone": [3]string{"时区", "", ""}}
+	case "zh-Hant":
+		return &cldrFieldNames{"day": [3]string{"日", "", ""}, "dayOfYear": [3]string{"該年第幾天", "", ""}, "dayperiod": [3]string{"時段", "", ""}, "era": [3]string{"紀元", "", ""}, "hour": [3]string{"小時", "時", ""}, "minute": [3]string{"分鐘", "分", ""}, "month": [3]string{"月", "", ""}, "quarter": [3]string{"季度", "", ""}, "second": [3]string{"秒", "", ""}, "week": [3]string{"週", "", ""}, "weekOfMonth": [3]string{"該月第幾週", "月週次", ""}, "weekday": [3]string{"星期", "", ""}, "weekdayOfMonth": [3]string{"該月第幾週", "", ""}, "year": [3]string{"年", "", ""}, "zone": [3]string{"時區", "", ""}}
+	case "zh-Hant-HK":
+		return &cldrFieldNames{"week": [3]string{"星期", "", ""}, "weekday": [3]string{"星期幾", "", ""}}
+	case "zu":
+		return &cldrFieldNames{"day": [3]string{"Usuku", "", ""}, "dayOfYear": [3]string{"Day Of Year", "usuku lonyaka", ""}, "dayperiod": [3]string{"AM/PM", "", ""}, "era": [3]string{"Isikhathi", "", ""}, "hour": [3]string{"Ihora", "", ""}, "minute": [3]string{"Iminithi", "", ""}, "month": [3]string{"Inyanga", "", ""}, "quarter": [3]string{"Ikota", "", ""}, "second": [3]string{"Isekhondi", "", ""}, "week": [3]string{"Iviki", "", ""}, "weekOfMonth": [3]string{"Iviki leNyanga", "", ""}, "weekday": [3]string{"Usuku evikini", "", ""}, "weekdayOfMonth": [3]string{"usuku lwenyanga", "", ""}, "year": [3]string{"Unyaka", "", ""}, "zone": [3]string{"Isikhathi sendawo", "", ""}}
+	}
+	return nil
+}}

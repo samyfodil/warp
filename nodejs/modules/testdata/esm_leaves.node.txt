@@ -1,0 +1,229 @@
+shared WORKER_TO_MAIN_THREAD_NOTIFICATION:number SHARED_MEMORY_BYTE_LENGTH:number {"WORKER_TO_MAIN_THREAD_NOTIFICATION":0,"SHARED_MEMORY_BYTE_LENGTH":4}
+formats extensionFormatMap:object getFormatOfExtensionlessFile:getFormatOfExtensionlessFile/1 p mimeToFormat:mimeToFormat/1 p
+map null [[".cjs","commonjs"],[".js","module"],[".json","json"],[".mjs","module"],[".ts","module-typescript"],[".mts","module-typescript"],[".cts","commonjs-typescript"]] true
+get_format defaultGetFormat:defaultGetFormat/2 p defaultGetFormatWithoutErrors:defaultGetFormatWithoutErrors/2 p extensionFormatMap:object extname:extname/1 p
+assert kImplicitTypeAttribute:string validateAttributes:validateAttributes/2 p javascript
+initialize_import_meta initializeImportMeta:initializeImportMeta/3 p
+mimeToFormat "text/javascript" ok "module"
+mimeToFormat " TEXT/JavaScript " ok "module"
+mimeToFormat "application/javascript;charset=utf-8" ok "module"
+mimeToFormat "application/javascript; Charset=UTF8 " ok "module"
+mimeToFormat "application/javascript ;charset=utf-8" ok "module"
+mimeToFormat "text/javascript;charset=latin1" ok null
+mimeToFormat "text/javascript;" ok null
+mimeToFormat "application/json" ok "json"
+mimeToFormat "application/json " ok null
+mimeToFormat "APPLICATION/JSON" ok null
+mimeToFormat "application/wasm" ok null
+mimeToFormat " ﻿text/javascript 　" ok "module"
+mimeToFormat "text/javaſcript" ok null
+mimeToFormat "teKt/javascript" ok null
+mimeToFormat "text/javascript\n;charset=utf8" ok "module"
+mimeToFormat "" ok null
+mimeToFormat null ok null
+mimeToFormat undefined ok null
+mimeToFormat 5 ok null
+mimeToFormat text/javascript ok "module"
+mime log toString toString
+mimeToFormat symbol TypeError [undefined]: Cannot convert a Symbol value to a string | RegExp.exec (<anonymous>) | Object.mimeToFormat (node:internal/modules/esm/formats:43:5)
+mimeToFormat throwing Error [undefined]: mime | RegExp.exec (<anonymous>) | Object.mimeToFormat (node:internal/modules/esm/formats:43:5)
+getFormatOfExtensionlessFile undefined ok "module"
+getFormatOfExtensionlessFile 5 ok "module"
+getFormatOfExtensionlessFile [object Object] ok "module"
+getFormatOfExtensionlessFile file:///x ok "module"
+validateAttributes module default ok true
+validateAttributes module empty ok true
+validateAttributes module javascript TypeError [ERR_IMPORT_ATTRIBUTE_UNSUPPORTED]: Import attribute "type" with value "javascript" is not supported | handleInvalidType (node:internal/modules/esm/assert:105:11) | validateAttributes (node:internal/modules/esm/assert:77:14)
+validateAttributes module json TypeError [ERR_IMPORT_ATTRIBUTE_TYPE_INCOMPATIBLE]: Module "u" is not of type "json" | handleInvalidType (node:internal/modules/esm/assert:109:9) | validateAttributes (node:internal/modules/esm/assert:77:14)
+validateAttributes module number TypeError [ERR_INVALID_ARG_TYPE]: The "type" argument must be of type string. Received type number (5) | handleInvalidType (node:internal/modules/esm/assert:101:3) | validateAttributes (node:internal/modules/esm/assert:77:14)
+validateAttributes module symbol TypeError [ERR_INVALID_ARG_TYPE]: The "type" argument must be of type string. Received type symbol (Symbol(s)) | handleInvalidType (node:internal/modules/esm/assert:101:3) | validateAttributes (node:internal/modules/esm/assert:77:14)
+validateAttributes module inherited ok true
+validateAttributes module undefined type TypeError [ERR_INVALID_ARG_TYPE]: The "type" argument must be of type string. Received undefined | handleInvalidType (node:internal/modules/esm/assert:101:3) | validateAttributes (node:internal/modules/esm/assert:77:14)
+validateAttributes json missing TypeError [ERR_IMPORT_ATTRIBUTE_MISSING]: Module "file:///m.json" needs an import attribute of "type: json" | validateAttributes (node:internal/modules/esm/assert:88:15)
+validateAttributes json json ok true
+validateAttributes json css TypeError [ERR_IMPORT_ATTRIBUTE_UNSUPPORTED]: Import attribute "type" with value "css" is not supported | handleInvalidType (node:internal/modules/esm/assert:105:11) | validateAttributes (node:internal/modules/esm/assert:90:14)
+validateAttributes json javascript TypeError [ERR_IMPORT_ATTRIBUTE_UNSUPPORTED]: Import attribute "type" with value "javascript" is not supported | handleInvalidType (node:internal/modules/esm/assert:105:11) | validateAttributes (node:internal/modules/esm/assert:90:14)
+validateAttributes json inherited ok true
+validateAttributes json inherited css TypeError [ERR_IMPORT_ATTRIBUTE_MISSING]: Module "u" needs an import attribute of "type: json" | validateAttributes (node:internal/modules/esm/assert:88:15)
+validateAttributes json symbol TypeError [ERR_INVALID_ARG_TYPE]: The "type" argument must be of type string. Received type symbol (Symbol(s)) | handleInvalidType (node:internal/modules/esm/assert:101:3) | validateAttributes (node:internal/modules/esm/assert:90:14)
+validateAttributes json other key TypeError [ERR_IMPORT_ATTRIBUTE_UNSUPPORTED]: Import attribute "a" with value "1" is not supported | validateAttributes (node:internal/modules/esm/assert:60:13)
+validateAttributes json other key object TypeError [ERR_IMPORT_ATTRIBUTE_UNSUPPORTED]: Import attribute "a" with value "{}" is not supported | validateAttributes (node:internal/modules/esm/assert:60:13)
+validateAttributes json other key symbol value TypeError [ERR_IMPORT_ATTRIBUTE_UNSUPPORTED]: Import attribute "a" with value "Symbol(v)" is not supported | validateAttributes (node:internal/modules/esm/assert:60:13)
+validateAttributes json keys after type TypeError [ERR_IMPORT_ATTRIBUTE_UNSUPPORTED]: Import attribute "b" with value "x" is not supported | validateAttributes (node:internal/modules/esm/assert:60:13)
+validateAttributes wasm ok true
+validateAttributes builtin json TypeError [ERR_IMPORT_ATTRIBUTE_TYPE_INCOMPATIBLE]: Module "node:fs" is not of type "json" | handleInvalidType (node:internal/modules/esm/assert:109:9) | validateAttributes (node:internal/modules/esm/assert:77:14)
+validateAttributes commonjs ok true
+validateAttributes other ok true
+validateAttributes undefined format ok true
+validateAttributes symbol format ok true
+validateAttributes __proto__ format ok true
+validateAttributes null TypeError [undefined]: Cannot convert undefined or null to object | keys (<anonymous>) | validateAttributes (node:internal/modules/esm/assert:57:16)
+validateAttributes string TypeError [ERR_IMPORT_ATTRIBUTE_UNSUPPORTED]: Import attribute "0" with value "a" is not supported | validateAttributes (node:internal/modules/esm/assert:60:13)
+validateAttributes number module ok true
+validateAttributes number json TypeError [ERR_IMPORT_ATTRIBUTE_MISSING]: Module "u" needs an import attribute of "type: json" | validateAttributes (node:internal/modules/esm/assert:88:15)
+validateAttributes object url TypeError [ERR_IMPORT_ATTRIBUTE_UNSUPPORTED]: Import attribute "type" with value "css" is not supported | handleInvalidType (node:internal/modules/esm/assert:105:11) | validateAttributes (node:internal/modules/esm/assert:90:14)
+validateAttributes number url TypeError [ERR_IMPORT_ATTRIBUTE_MISSING]: Module "7" needs an import attribute of "type: json" | validateAttributes (node:internal/modules/esm/assert:88:15)
+validateAttributes format object ok true
+format log format toString
+validateAttributes proxy json TypeError [ERR_IMPORT_ATTRIBUTE_UNSUPPORTED]: Import attribute "type" with value "css" is not supported | handleInvalidType (node:internal/modules/esm/assert:105:11) | validateAttributes (node:internal/modules/esm/assert:90:14)
+proxy json log ownKeys gopd type get type gopd type get type
+validateAttributes proxy module TypeError [ERR_IMPORT_ATTRIBUTE_UNSUPPORTED]: Import attribute "type" with value "css" is not supported | handleInvalidType (node:internal/modules/esm/assert:105:11) | validateAttributes (node:internal/modules/esm/assert:77:14)
+proxy module log ownKeys gopd type gopd type get type
+validateAttributes proxy json ok ok true
+proxy json ok log ownKeys gopd type get type
+validateAttributes getter json TypeError [ERR_IMPORT_ATTRIBUTE_TYPE_INCOMPATIBLE]: Module "u" is not of type "json" | handleInvalidType (node:internal/modules/esm/assert:109:9) | validateAttributes (node:internal/modules/esm/assert:90:14)
+getter json log type 1 type 2
+validateAttributes getter module TypeError [ERR_IMPORT_ATTRIBUTE_UNSUPPORTED]: Import attribute "type" with value "javascript" is not supported | handleInvalidType (node:internal/modules/esm/assert:105:11) | validateAttributes (node:internal/modules/esm/assert:77:14)
+getter module log type
+validateAttributes getter throws TypeError [undefined]: getter | validateAttributes (node:internal/modules/esm/assert:79:27)
+validateAttributes key getter throws TypeError [undefined]: a getter | validateAttributes (node:internal/modules/esm/assert:60:75)
+initializeImportMeta file ok "true dirname=$TMP/dir,filename=$TMP/dir/m.mjs,resolve=fn,url=file://$TMP/dir/m.mjs"
+initializeImportMeta data ok "true resolve=fn,url=data:text/javascript,1"
+initializeImportMeta no resolve ok "true url=data:x"
+initializeImportMeta resolve ok "true resolve=fn,url=data:x"
+initializeImportMeta number url ok "true resolve=fn,url=5"
+initializeImportMeta object url ok "true resolve=fn,url=file-ish"
+object url log url toString url toString
+initializeImportMeta symbol url TypeError [undefined]: Cannot convert a Symbol value to a string | Symbol.startsWith (<anonymous>) | initializeImportMeta (node:internal/modules/esm/initialize_import_meta:60:7)
+initializeImportMeta undefined url TypeError [undefined]: String.prototype.startsWith called on null or undefined | startsWith (<anonymous>) | initializeImportMeta (node:internal/modules/esm/initialize_import_meta:60:7)
+initializeImportMeta undefined context TypeError [undefined]: Cannot destructure property 'url' of 'context' as it is undefined. | initializeImportMeta (node:internal/modules/esm/initialize_import_meta:57:11)
+initializeImportMeta null meta TypeError [undefined]: Cannot set properties of null (setting 'resolve') | initializeImportMeta (node:internal/modules/esm/initialize_import_meta:69:18)
+initializeImportMeta encoded slash TypeError [ERR_INVALID_FILE_URL_PATH]:  | initializeImportMeta (node:internal/modules/esm/initialize_import_meta:63:22)
+initializeImportMeta frozen meta TypeError [undefined]: Cannot add property resolve, object is not extensible | initializeImportMeta (node:internal/modules/esm/initialize_import_meta:69:18)
+initializeImportMeta setters ok "true dirname=dirname,filename=filename,resolve=resolve,url=url"
+setters log get url get url get url set dirname set filename get allow set resolve set url
+resolve fn resolve 1 true length,name,prototype constructor
+resolve a ok "resolved:a"
+resolve missing ok "file:///found"
+resolve dir Error [ERR_UNSUPPORTED_DIR_IMPORT]: dir | resolve (node:internal/modules/esm/initialize_import_meta:33:25)
+resolve other Error [ERR_OTHER]: other | resolve (node:internal/modules/esm/initialize_import_meta:33:25)
+resolve null null | 
+resolve getter ok "got"
+resolve none TypeError [undefined]: Cannot destructure property 'url' of 'loader.resolveSync(...)' as it is undefined. | resolve (node:internal/modules/esm/initialize_import_meta:33:10)
+resolve no args ok "resolved:undefined"
+resolve this ok "resolved:a"
+resolve new ok [object Object]
+resolve calls "a" file://$TMP/dir/m.mjs this=true ; "missing" file://$TMP/dir/m.mjs this=true ; "dir" file://$TMP/dir/m.mjs this=true ; "other" file://$TMP/dir/m.mjs this=true ; "null" file://$TMP/dir/m.mjs this=true ; "getter" file://$TMP/dir/m.mjs this=true ; get url ; "none" file://$TMP/dir/m.mjs this=true ; undefined file://$TMP/dir/m.mjs this=true ; "a" file://$TMP/dir/m.mjs this=true ; "a" file://$TMP/dir/m.mjs this=true
+resolve not a function TypeError [undefined]: loader.resolveSync is not a function | Object.resolve (node:internal/modules/esm/initialize_import_meta:33:25)
+resolve null loader TypeError [undefined]: Cannot read properties of null (reading 'resolveSync') | Object.resolve (node:internal/modules/esm/initialize_import_meta:33:25)
+extname file:///a/b.js ok ".js"
+extname file:///a/.js ok ""
+extname file:///a/b ok ""
+extname file:///a.b/c ok ""
+extname file:///a/b.tar.gz ok ".gz"
+extname file:///a/b. ok "."
+extname file:///a/b.JS ok ".JS"
+extname node:fs ok ""
+extname data:text/javascript,a.js ok ".js"
+extname pathname "x.js" ok ".js"
+extname pathname ".js" ok ""
+extname pathname "a/.b" ok ""
+extname pathname "/.b" ok ""
+extname pathname "a.b" ok ".b"
+extname pathname "" ok ""
+extname pathname 5 ok ""
+extname pathname undefined TypeError [undefined]: Cannot read properties of undefined (reading 'length') | extname (node:internal/modules/esm/get_format:67:25)
+extname null TypeError [undefined]: Cannot destructure property 'pathname' of 'url' as it is null. | extname (node:internal/modules/esm/get_format:66:11)
+extname getter ok ".b"
+extname log pathname
+defaultGetFormat node:fs ok "builtin"
+defaultGetFormat node:nope ok "builtin"
+defaultGetFormat data:text/javascript,x ok "module"
+defaultGetFormat data:text/javascript;base64,eA== ok "module"
+defaultGetFormat data:application/json,{} ok "json"
+defaultGetFormat data:application/json;base64,e30= ok "json"
+defaultGetFormat data:application/json;charset=utf-8,{} ok "json"
+defaultGetFormat data:application/wasm,x ok null
+defaultGetFormat data:text/plain,x ok null
+defaultGetFormat data:,x ok null
+defaultGetFormat data:x ok null
+defaultGetFormat data:a/b;c ok null
+defaultGetFormat data:/b,x ok null
+defaultGetFormat data:a/,x ok null
+defaultGetFormat data:a,b/c, ok null
+defaultGetFormat data:text/javascript ;base64,x ok "module"
+defaultGetFormat http://x/y.js ok null
+defaultGetFormat https://x/y.mjs ok null
+defaultGetFormat blob:x ok null
+defaultGetFormat esm/a.js ok "module"
+defaultGetFormatWithoutErrors esm/a.js ok "module"
+defaultGetFormat cjs/a.js ok "commonjs"
+defaultGetFormatWithoutErrors cjs/a.js ok "commonjs"
+defaultGetFormat odd/a.js ok null
+defaultGetFormatWithoutErrors odd/a.js ok null
+defaultGetFormat typeless/a.js ok null
+defaultGetFormatWithoutErrors typeless/a.js ok null
+defaultGetFormat esm/a.mjs ok "module"
+defaultGetFormatWithoutErrors esm/a.mjs ok "module"
+defaultGetFormat cjs/a.mjs ok "module"
+defaultGetFormatWithoutErrors cjs/a.mjs ok "module"
+defaultGetFormat esm/a.cjs ok "commonjs"
+defaultGetFormatWithoutErrors esm/a.cjs ok "commonjs"
+defaultGetFormat esm/a.json ok "json"
+defaultGetFormatWithoutErrors esm/a.json ok "json"
+defaultGetFormat esm/a.ts ok "module-typescript"
+defaultGetFormatWithoutErrors esm/a.ts ok "module-typescript"
+defaultGetFormat cjs/a.ts ok "commonjs-typescript"
+defaultGetFormatWithoutErrors cjs/a.ts ok "commonjs-typescript"
+defaultGetFormat odd/a.ts ok null
+defaultGetFormatWithoutErrors odd/a.ts ok null
+defaultGetFormat esm/a.mts ok "module-typescript"
+defaultGetFormatWithoutErrors esm/a.mts ok "module-typescript"
+defaultGetFormat esm/a.cts ok "commonjs-typescript"
+defaultGetFormatWithoutErrors esm/a.cts ok "commonjs-typescript"
+defaultGetFormat esm/a ok "module"
+defaultGetFormatWithoutErrors esm/a ok "module"
+defaultGetFormat cjs/a ok "commonjs"
+defaultGetFormatWithoutErrors cjs/a ok "commonjs"
+defaultGetFormat odd/a ok null
+defaultGetFormatWithoutErrors odd/a ok null
+defaultGetFormat typeless/a ok null
+defaultGetFormatWithoutErrors typeless/a ok null
+defaultGetFormat esm/a.wasm TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".wasm" for $TMP/esm/a.wasm | Object.getFileProtocolModuleFormat [as file:] (node:internal/modules/esm/get_format:183:9) | defaultGetFormat (node:internal/modules/esm/get_format:209:36)
+defaultGetFormatWithoutErrors esm/a.wasm ok undefined
+defaultGetFormat esm/a.node TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".node" for $TMP/esm/a.node | Object.getFileProtocolModuleFormat [as file:] (node:internal/modules/esm/get_format:183:9) | defaultGetFormat (node:internal/modules/esm/get_format:209:36)
+defaultGetFormatWithoutErrors esm/a.node ok undefined
+defaultGetFormat esm/a.txt TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".txt" for $TMP/esm/a.txt | Object.getFileProtocolModuleFormat [as file:] (node:internal/modules/esm/get_format:183:9) | defaultGetFormat (node:internal/modules/esm/get_format:209:36)
+defaultGetFormatWithoutErrors esm/a.txt ok undefined
+defaultGetFormat esm/a. TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension "." for $TMP/esm/a. | Object.getFileProtocolModuleFormat [as file:] (node:internal/modules/esm/get_format:183:9) | defaultGetFormat (node:internal/modules/esm/get_format:209:36)
+defaultGetFormatWithoutErrors esm/a. ok undefined
+defaultGetFormat typeless/a.js esm ok "module"
+defaultGetFormat typeless/a esm ok "module"
+defaultGetFormat typeless/a.js cjs ok "commonjs"
+defaultGetFormat typeless/a cjs ok "commonjs"
+defaultGetFormat typeless/a.js empty ok null
+defaultGetFormat typeless/a empty ok null
+defaultGetFormat typeless/a.js buffer ok "module"
+defaultGetFormat typeless/a buffer ok "module"
+defaultGetFormat typeless/a.js object ok "module"
+defaultGetFormat typeless/a object ok "module"
+defaultGetFormat typeless/a.js ambiguous ok "commonjs"
+defaultGetFormat typeless/a ambiguous ok "commonjs"
+defaultGetFormat typeless/a.js await ok "module"
+defaultGetFormat typeless/a await ok "module"
+defaultGetFormat typeless/a.js import.meta ok "module"
+defaultGetFormat typeless/a import.meta ok "module"
+defaultGetFormat typeless/a.js require and import ok "module"
+defaultGetFormat typeless/a require and import ok "module"
+source log source toString source toString
+defaultGetFormat typeless/b.js esm warns once ok "module"
+defaultGetFormat node_modules esm ok "module"
+defaultGetFormat esm/a.js context getter ok "module"
+defaultGetFormat typeless/a.js context getter ok "module"
+context log get source get source
+defaultGetFormat null context TypeError [undefined]: Cannot destructure property 'source' of 'context' as it is null. | Object.getFileProtocolModuleFormat [as file:] (node:internal/modules/esm/get_format:112:11) | defaultGetFormat (node:internal/modules/esm/get_format:209:36)
+defaultGetFormat number context ok null
+defaultGetFormat protocol getter ok "builtin"
+defaultGetFormat protocol object ok "builtin"
+protocol log protocol protocol toString protocol toString
+defaultGetFormat protocol __proto__ ok null
+defaultGetFormat protocol undefined ok null
+defaultGetFormat null url TypeError [undefined]: Cannot read properties of null (reading 'protocol') | defaultGetFormat (node:internal/modules/esm/get_format:205:24)
+defaultGetFormat file object ok "module"
+defaultGetFormat file object no ext TypeError [ERR_INVALID_ARG_TYPE]: The "path" argument must be of type string or an instance of URL. Received an instance of Object | fileURLToPath (node:internal/url:1508:11) | Object.getFileProtocolModuleFormat [as file:] (node:internal/modules/esm/get_format:182:20) | defaultGetFormat (node:internal/modules/esm/get_format:209:36)
+defaultGetFormat file object throws RangeError [undefined]: pathname | extname (node:internal/modules/esm/get_format:66:11) | Object.getFileProtocolModuleFormat [as file:] (node:internal/modules/esm/get_format:113:15) | defaultGetFormat (node:internal/modules/esm/get_format:209:36)
+defaultGetFormat data object ok "json"
+defaultGetFormat data object number ok null
+warning Warning MODULE_TYPELESS_PACKAGE_JSON Module type of file://$TMP/typeless/a.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to $TMP/typeless/package.json.

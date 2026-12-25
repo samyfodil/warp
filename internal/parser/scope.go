@@ -17,6 +17,8 @@ type _scope struct {
 	allowYield   bool
 
 	labels []unistring.String
+	// loopLabels[i] is whether labels[i] labels an iteration statement, which continue may name.
+	loopLabels []bool
 }
 
 // openScope/closeScope are stack-disciplined: scopes are reachable only via self.scope and its outer chain,
@@ -38,6 +40,7 @@ func (self *_parser) openScope() {
 		s.allowAwait = false
 		s.allowYield = false
 		s.labels = s.labels[:0]
+		s.loopLabels = s.loopLabels[:0]
 	} else {
 		s = &_scope{outer: self.scope, allowIn: true}
 	}
@@ -51,15 +54,16 @@ func (self *_parser) closeScope() {
 	self.freeScopes = done
 }
 
-func (self *_scope) hasLabel(name unistring.String) bool {
-	for _, label := range self.labels {
+// label is whether name labels a statement continue or break can reach, and whether that statement
+// is an iteration statement.
+func (self *_scope) label(name unistring.String) (found, loop bool) {
+	for i, label := range self.labels {
 		if label == name {
-			return true
+			return true, self.loopLabels[i]
 		}
 	}
 	if self.outer != nil && !self.inFunction {
-		// Crossing a function boundary to look for a label is verboten
-		return self.outer.hasLabel(name)
+		return self.outer.label(name)
 	}
-	return false
+	return false, false
 }

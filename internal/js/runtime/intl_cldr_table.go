@@ -62,3 +62,23 @@ func (c *cldrTable[T]) get(tag string) (*T, bool) {
 	c.got.Store(&next)
 	return d, held
 }
+
+// cldrCache memoizes a value derived from the CLDR tables per locale tag. A program's locale tags can
+// be any number, so it keeps at most cldrMisses of them; a tag past that is derived on every call.
+type cldrCache[V any] struct {
+	m sync.Map
+	n atomic.Int32
+}
+
+func (c *cldrCache[V]) get(key string, derive func() V) V {
+	if v, ok := c.m.Load(key); ok {
+		return v.(V)
+	}
+	v := derive()
+	if c.n.Load() < cldrMisses {
+		if _, loaded := c.m.LoadOrStore(key, v); !loaded {
+			c.n.Add(1)
+		}
+	}
+	return v
+}
