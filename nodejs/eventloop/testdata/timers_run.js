@@ -36,13 +36,17 @@ cases.push(() => {
   c._timerArgs = ['c arg'];
   c._onTimeout = (x) => print('c with args', x);
   let dn = 0;
+  // e is looked at from d's second run: a timer of its own could come due before that run when the
+  // first pass of the timers is late, in node as here.
   const d = setTimeout(() => {
     print('d repeats', ++dn, d._destroyed, d._idleTimeout);
-    if (dn === 2) clearTimeout(d);
+    if (dn === 2) {
+      clearTimeout(d);
+      setTimeout(() => { print('e', e._destroyed); next(); }, 1);
+    }
   }, 1);
   d._repeat = 2;
   const e = setInterval(() => { print('e runs'); e._repeat = null; }, 1);
-  setTimeout(() => { print('e', e._destroyed); next(); }, 20);
   spin(3);
 });
 
