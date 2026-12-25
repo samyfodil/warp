@@ -1983,17 +1983,20 @@ func hostFuncApply(vm *VM, this value.Value, args []value.Value) (value.Value, e
 }
 
 // forwardCall is a forwarding builtin's last act (Function.prototype.call and apply, Reflect.apply
-// and construct): the call it makes for JS. The callee's frame roots fn, this and the arguments,
-// and the builtin uses nothing after it returns, so the builtin's own hold on collection (callHost
-// counts it in hostCallDepth) is lifted for the call (hostLifted), as if JS had called fn itself. A
-// builtin further up the stack still holds. The builtin stays an activation for the call stack's
+// and construct): the call it makes for JS. The builtin uses nothing after it returns, so its own
+// hold on collection (callHost counts it in hostCallDepth) is lifted for the call (hostLifted), as
+// if JS had called fn itself. A builtin further up the stack still holds. The arguments, which apply
+// built from an array-like, live in Go alone until a callee frame takes them, and JS can run before
+// one does (a proxy's trap lookup), so they are held (closeRoots) for the call. The builtin stays an activation for the call stack's
 // accounting (enterHostActivation). Without this, everything node's
 // lib calls through ReflectApply or FunctionPrototypeCall, a CommonJS module body included, ran
 // unable to collect.
 func (vm *VM) forwardCall(fn, this value.Value, args []value.Value) (value.Value, error) {
+	mark := vm.holdRoots(args...)
 	vm.hostLifted++
 	res, err := vm.Call(fn, this, args)
 	vm.hostLifted--
+	vm.releaseRoots(mark)
 	return res, err
 }
 

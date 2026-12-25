@@ -294,9 +294,11 @@ func hostReflectConstruct(vm *VM, _ value.Value, args []value.Value) (value.Valu
 	if err != nil {
 		return value.Undefined, err
 	}
-	vm.hostLifted++ // a forwarding builtin's last act, as forwardCall
+	mark := vm.holdRoots(list...) // held for the call, as forwardCall holds its arguments
+	vm.hostLifted++               // a forwarding builtin's last act, as forwardCall
 	res, err := vm.construct(fn, list, newTarget)
 	vm.hostLifted--
+	vm.releaseRoots(mark)
 	if err != nil {
 		return res, err
 	}
