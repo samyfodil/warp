@@ -815,12 +815,7 @@ func (r *Runtime) mappingUpdate(d mem.Ref, src Value) error {
 	if err != nil {
 		return raise("TypeError", "'%s' object is not a mapping", r.typeName(src))
 	}
-	ks, err := r.call(keysFn, nil)
-	if err != nil {
-		return err
-	}
-	r.hold(ks)
-	keys, err := r.items(ks)
+	keys, err := r.mappingKeys(src, keysFn)
 	if err != nil {
 		return err
 	}
@@ -838,6 +833,25 @@ func (r *Runtime) mappingUpdate(d mem.Ref, src Value) error {
 		}
 	}
 	return nil
+}
+
+// mappingKeys is PyMapping_Keys of src, a mapping other than a dict, through keysFn, its keys: what
+// that returns, as a list.
+func (r *Runtime) mappingKeys(src, keysFn Value) ([]Value, error) {
+	ks, err := r.call(keysFn, nil)
+	if err != nil {
+		return nil, err
+	}
+	r.hold(ks)
+	it, err := r.getIter(ks)
+	if err != nil {
+		if r.errIs(err, "TypeError") {
+			return nil, raise("TypeError", "%.200s.keys() returned a non-iterable (type %.200s)", r.typeName(src), r.typeName(ks))
+		}
+		return nil, err
+	}
+	r.hold(it)
+	return r.items(it)
 }
 
 // sortValues sorts by <, stably, as list.sort does; the first failed comparison is the error.

@@ -721,13 +721,15 @@ func (r *Runtime) funcStr(f Value) string {
 }
 
 // dictMerge is a call's **mapping into its keyword dict: str keys only, none repeated. callee names
-// the function in the error.
+// the function in the error. A dict that iterates as dicts do gives its records; any other mapping
+// its keys() and each key's item, as _PyDict_MergeEx does.
 func (r *Runtime) dictMerge(d mem.Ref, m, callee Value) error {
-	if m.Kind != model.KDict {
-		return raise("TypeError", "%s argument after ** must be a mapping, not %s", r.funcStr(callee), r.typeName(m))
+	u := r.unwrap(m)
+	if u.Kind != model.KDict || !r.dictIterPlain(m) {
+		return r.mappingMerge(d, m, callee)
 	}
-	entries := r.dictEntries(mem.Ref(m.Payload))
-	for e := 0; e < r.dictUsed(mem.Ref(m.Payload)); e++ {
+	entries := r.dictEntries(mem.Ref(u.Payload))
+	for e := 0; e < r.dictUsed(mem.Ref(u.Payload)); e++ {
 		k := r.recKey(entries, e)
 		if k.Kind == 0 {
 			continue
@@ -745,6 +747,48 @@ func (r *Runtime) dictMerge(d mem.Ref, m, callee Value) error {
 		if err := r.dictSet(d, k, r.recVal(entries, e)); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// mappingMerge is dictMerge of a mapping that is not a plain dict. A key that is not a str fails
+// the call once the mapping is merged, as the call's own check does in CPython.
+func (r *Runtime) mappingMerge(d mem.Ref, m, callee Value) error {
+	keysFn, err := r.getAttr(m, "keys")
+	if err != nil {
+		if r.errIs(err, "AttributeError") {
+			return raise("TypeError", "%s argument after ** must be a mapping, not %s", r.funcStr(callee), r.typeName(m))
+		}
+		return err
+	}
+	keys, err := r.mappingKeys(m, keysFn)
+	if err != nil {
+		return err
+	}
+	strKeys := true
+	for _, k := range keys {
+		ks, ok := r.strValue(k)
+		if _, dup, err := r.dictGet(d, k); err != nil {
+			return err
+		} else if dup {
+			if !ok {
+				return raise("TypeError", "keywords must be strings")
+			}
+			return raise("TypeError", "%s got multiple values for keyword argument '%s'", r.funcStr(callee), ks)
+		}
+		strKeys = strKeys && ok
+		v, err := r.getItem(m, k)
+		if err != nil {
+			return err
+		}
+		// Storing it hashes the key, which may run Python.
+		r.hold(v)
+		if err := r.dictSet(d, k, v); err != nil {
+			return err
+		}
+	}
+	if !strKeys {
+		return raise("TypeError", "keywords must be strings")
 	}
 	return nil
 }
