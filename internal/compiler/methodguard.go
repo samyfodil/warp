@@ -57,7 +57,7 @@ func (fc *funcCompiler) emitMethodResolve(fn, this uint16, m *ast.MemberExpr, ro
 // import()), as V8's table gives such code the last position before it.
 func (fc *funcCompiler) emitMethodGet(fn, this uint16, m *ast.MemberExpr) {
 	fc.markPos(fc.e.Len(), m.Pos)
-	fc.e.Emit(bytecode.OpGetProp, fn, this, fc.c.propNameConst(m.Key))
+	fc.getNamed(fn, this, m.Key)
 }
 
 // emitMethodIndex is emitMethodGet for a computed member, fn = this[R[key]].
