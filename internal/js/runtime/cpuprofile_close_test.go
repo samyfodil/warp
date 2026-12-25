@@ -21,6 +21,32 @@ func TestCPUProfileStopsAtClose(t *testing.T) {
 	}
 }
 
+// TestCPUProfileTicksLineOfNoPosition: a sample whose frame maps to no source position ticks its
+// function's own line, as V8's do, so a node's position ticks add up to its hit count.
+func TestCPUProfileTicksLineOfNoPosition(t *testing.T) {
+	v := drainVM(t, "var x = 1;\nfunction spin() { return 1; }", false, false)
+	defer v.Close()
+	fn := -1
+	for i := range v.fnMid {
+		if v.codeName(uint32(i)) == "spin" {
+			fn = i
+		}
+	}
+	if fn < 0 {
+		t.Fatal("no function spin")
+	}
+	v.StartCPUProfile(time.Hour)
+	defer v.StopCPUProfile()
+	p := v.prof
+	f := traceFrame{fn: uint32(fn), ip: -1}
+	k, run, _ := v.profKeyOf(0, f)
+	node := p.node(0, k, v.profNodeOf(f, k, run))
+	p.record(node, 3, v.profLine([]traceFrame{f}, node))
+	if n := p.out.Nodes[node]; n.Line != 2 || n.HitCount != 3 || n.LineTicks[2] != 3 {
+		t.Fatalf("line %d hits %d line ticks %v, want line 2's 3 ticks", n.Line, n.HitCount, n.LineTicks)
+	}
+}
+
 // TestCPUProfileLeavesInterruptArmed: a profile samples the bytecode tier of a VM whose interrupt
 // check is not armed, and an EnableInterrupt made while a profile runs still holds after it stops.
 func TestCPUProfileLeavesInterruptArmed(t *testing.T) {
