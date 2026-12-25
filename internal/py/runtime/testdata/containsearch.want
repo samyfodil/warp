@@ -1,0 +1,10 @@
+True [3]
+True ['next 0', 'next 1', 'next 2', 'next 3', 'next 4'] [2, 3, 4]
+True False
+True ['item 0', 'item 1', 'item 2']
+False ['item 0', 'item 1', 'item 2', 'item 3', 'item 4']
+False ['eq a', 'del b', 'probe eq a', 'del a']
+False ['eq c', 'del d', 'probe eq c', 'del c']
+True False
+argument of type 'int' is not iterable
+argument of type 'NoneType' is not iterable
