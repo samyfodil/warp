@@ -1016,7 +1016,9 @@ func init() {
 			r.hold(get)
 		}
 		one := Int(1)
+		mark := len(r.roots)
 		for {
+			r.loopPoint(mark)
 			k, ok, err := r.next(it)
 			if err != nil {
 				return Value{}, err
@@ -1039,6 +1041,7 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
+			r.hold(n) // across the key's __hash__ and __eq__
 			if err := r.setItem(mapping, k, n); err != nil {
 				return Value{}, err
 			}

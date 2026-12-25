@@ -824,12 +824,16 @@ func (r *Runtime) mappingUpdate(d mem.Ref, src Value) error {
 	if err != nil {
 		return err
 	}
+	mark := len(r.roots)
 	for _, k := range keys {
 		v, err := r.getItem(src, k)
 		if err != nil {
 			return err
 		}
-		if err := r.dictSet(d, k, v); err != nil {
+		r.hold(v) // across the key's __hash__ and __eq__
+		err = r.dictSet(d, k, v)
+		r.dropRoots(mark)
+		if err != nil {
 			return err
 		}
 	}
@@ -858,7 +862,11 @@ func (r *Runtime) toInt(v Value) (Value, error) {
 	} else if isInstance(v) {
 		for _, name := range []string{"__int__", "__index__"} {
 			if fn, ok := r.special(v, name); ok {
-				return r.callSpecial(fn, v)
+				res, err := r.callSpecial(fn, v)
+				if err != nil {
+					return Value{}, err
+				}
+				return r.intResult(res, name)
 			}
 		}
 	}

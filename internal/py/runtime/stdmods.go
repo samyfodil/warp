@@ -22,45 +22,77 @@ func (r *Runtime) heapArg(v Value) (mem.Ref, error) {
 	return mem.Ref(v.Payload), nil
 }
 
-// siftDown and siftUp are heapq's _siftdown and _siftup.
+// siftDown and siftUp are _heapq's siftdown and siftup: they swap items, so the list holds each of
+// them all along.
 func (r *Runtime) siftDown(h mem.Ref, start, pos int) error {
-	item := r.listAt(h, pos)
+	size := r.listLen(h)
+	if pos >= size {
+		return raise("IndexError", "index out of range")
+	}
 	for pos > start {
 		parentPos := (pos - 1) >> 1
-		parent := r.listAt(h, parentPos)
-		lt, err := r.less(item, parent)
+		lt, err := r.heapLess(h, size, pos, parentPos)
 		if err != nil {
 			return err
 		}
 		if !lt {
 			break
 		}
-		r.listSet(h, pos, parent)
+		r.listSwap(h, pos, parentPos)
 		pos = parentPos
 	}
-	r.listSet(h, pos, item)
 	return nil
 }
 
 func (r *Runtime) siftUp(h mem.Ref, pos int) error {
-	end, start, item := r.listLen(h), pos, r.listAt(h, pos)
-	child := 2*pos + 1
-	for child < end {
-		if right := child + 1; right < end {
-			lt, err := r.less(r.listAt(h, child), r.listAt(h, right))
+	end, start := r.listLen(h), pos
+	if pos >= end {
+		return raise("IndexError", "index out of range")
+	}
+	for limit := end >> 1; pos < limit; {
+		child := 2*pos + 1
+		if child+1 < end {
+			lt, err := r.heapLess(h, end, child, child+1)
 			if err != nil {
 				return err
 			}
 			if !lt {
-				child = right
+				child++
 			}
 		}
-		r.listSet(h, pos, r.listAt(h, child))
+		r.listSwap(h, child, pos)
 		pos = child
-		child = 2*pos + 1
 	}
-	r.listSet(h, pos, item)
 	return r.siftDown(h, start, pos)
+}
+
+// heapLess is h[i] < h[j], both held while the comparison runs Python, which may change the heap: a
+// heap whose size is no longer size is a RuntimeError.
+func (r *Runtime) heapLess(h mem.Ref, size, i, j int) (bool, error) {
+	mark := len(r.roots)
+	a, b := r.listAt(h, i), r.listAt(h, j)
+	r.hold(a, b)
+	lt, err := r.less(a, b)
+	r.dropRoots(mark)
+	if err == nil && r.listLen(h) != size {
+		err = raise("RuntimeError", "list changed size during iteration")
+	}
+	return lt, err
+}
+
+// heapTop puts item at the top of heap h and sifts it into place; it returns the item that was there,
+// held, since the list lets go of it and the sifting runs Python.
+func (r *Runtime) heapTop(h mem.Ref, item Value) (Value, error) {
+	top := r.listAt(h, 0)
+	r.hold(top)
+	r.listSet(h, 0, item)
+	return top, r.siftUp(h, 0)
+}
+
+func (r *Runtime) listSwap(h mem.Ref, i, j int) {
+	x, y := r.listAt(h, i), r.listAt(h, j)
+	r.listSet(h, j, x)
+	r.listSet(h, i, y)
 }
 
 // bisect is bisect_left (left) or bisect_right over a sequence, comparing key(a[mid]) when key is
@@ -98,6 +130,9 @@ func (r *Runtime) bisect(a, x, lov, hv, key Value, left bool) (int, error) {
 		}
 		hi = n
 	}
+	// The item, then what the key makes of it, is held across the comparison, whose methods run
+	// Python, and let go of after it, as bisect's litem is.
+	mark := len(r.roots)
 	for lo < hi {
 		// The unsigned sum cannot overflow: lo and hi are both non-negative.
 		mid := int((uint64(lo) + uint64(hi)) / 2)
@@ -105,10 +140,12 @@ func (r *Runtime) bisect(a, x, lov, hv, key Value, left bool) (int, error) {
 		if err != nil {
 			return 0, err
 		}
+		r.hold(v)
 		if key.Kind != 0 && key.Kind != model.KNone {
 			if v, err = r.call(key, []Value{v}); err != nil {
 				return 0, err
 			}
+			r.keepRoots(mark, v)
 		}
 		var lt bool
 		if left {
@@ -116,6 +153,7 @@ func (r *Runtime) bisect(a, x, lov, hv, key Value, left bool) (int, error) {
 		} else {
 			lt, err = r.less(x, v)
 		}
+		r.dropRoots(mark)
 		if err != nil {
 			return 0, err
 		}
@@ -460,32 +498,30 @@ func init() {
 		if n == 1 {
 			return last, nil
 		}
-		top := r.listAt(h, 0)
-		r.listSet(h, 0, last)
-		return top, r.siftUp(h, 0)
+		return r.heapTop(h, last)
 	})
 	heap("heapreplace", 2, func(r *Runtime, h mem.Ref, args []Value) (Value, error) {
 		if r.listLen(h) == 0 {
 			return Value{}, raise("IndexError", "index out of range")
 		}
-		top := r.listAt(h, 0)
-		r.listSet(h, 0, args[0])
-		return top, r.siftUp(h, 0)
+		return r.heapTop(h, args[0])
 	})
 	heap("heappushpop", 2, func(r *Runtime, h mem.Ref, args []Value) (Value, error) {
 		item := args[0]
-		if r.listLen(h) > 0 {
-			lt, err := r.less(r.listAt(h, 0), item)
-			if err != nil {
-				return Value{}, err
-			}
-			if lt {
-				top := r.listAt(h, 0)
-				r.listSet(h, 0, item)
-				return top, r.siftUp(h, 0)
-			}
+		if r.listLen(h) == 0 {
+			return item, nil
 		}
-		return item, nil
+		top, mark := r.listAt(h, 0), len(r.roots)
+		r.hold(top) // across the comparison, which can change the heap
+		lt, err := r.less(top, item)
+		r.dropRoots(mark)
+		if err != nil || !lt {
+			return item, err
+		}
+		if r.listLen(h) == 0 {
+			return Value{}, raise("IndexError", "index out of range")
+		}
+		return r.heapTop(h, item)
 	})
 	heap("heapify", 1, func(r *Runtime, h mem.Ref, args []Value) (Value, error) {
 		for i := r.listLen(h)/2 - 1; i >= 0; i-- {
@@ -524,6 +560,7 @@ func init() {
 				if err != nil {
 					return Value{}, err
 				}
+				r.hold(k) // across the search, whose key calls and comparisons run Python
 				probe = k
 			}
 			i, err := r.bisect(a[0], probe, a[2], a[3], a[4], left)

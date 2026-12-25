@@ -275,10 +275,18 @@ func (r *Runtime) nextMap(ref mem.Ref) (Value, bool, error) {
 		args = make([]Value, 0, n)
 	}
 	args = args[:n]
+	// With several iterators, each item is held across the next ones' __next__ and the call, and let
+	// go of after it, as map_next's stack is.
+	if n > 1 {
+		defer r.dropRoots(len(r.roots))
+	}
 	for i := range args {
 		x, ok, err := r.next(r.field(ref, 1+i))
 		if !ok || err != nil {
 			return Value{}, false, err
+		}
+		if n > 1 {
+			r.hold(x)
 		}
 		args[i] = x
 	}
@@ -288,13 +296,16 @@ func (r *Runtime) nextMap(ref mem.Ref) (Value, bool, error) {
 
 func (r *Runtime) nextFilter(ref mem.Ref) (Value, bool, error) {
 	fn := r.field(ref, 0)
+	mark := len(r.roots)
 	for {
+		r.loopPoint(mark)
 		x, ok, err := r.next(r.field(ref, 1))
 		if !ok || err != nil {
 			return Value{}, false, err
 		}
 		test := x
 		if fn.Kind != model.KNone {
+			r.hold(x) // across the function and the result's __bool__
 			if test, err = r.call(fn, []Value{x}); err != nil {
 				return Value{}, false, err
 			}

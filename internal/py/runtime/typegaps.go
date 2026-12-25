@@ -529,13 +529,7 @@ func (r *Runtime) indexValue(v Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	if !isIntLike(i) {
-		if b, ok := r.baseOf(i); ok && isIntLike(b) {
-			return b, nil
-		}
-		return Value{}, raise("TypeError", "__index__ returned non-int (type %s)", r.typeName(i))
-	}
-	return i, nil
+	return r.intResult(i, "__index__")
 }
 
 // cellCompare is cell_richcompare: the contents compared, an empty cell ordered before a full one.

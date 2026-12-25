@@ -95,7 +95,12 @@ func (r *Runtime) nextTool(ref mem.Ref) (Value, bool, error) {
 	if err != nil {
 		return Value{}, false, err
 	}
-	if eq, err := r.equal(v, r.ts(ref, 1)); err != nil || eq {
+	// The result is held across the comparison, which can run Python; the sentinel's __eq__ goes
+	// first, as calliter_iternext compares.
+	mark := len(r.roots)
+	r.hold(v)
+	if eq, err := r.equal(r.ts(ref, 1), v); err != nil || eq {
+		r.dropRoots(mark)
 		r.setTS(ref, 0, None)
 		return Value{}, false, err
 	}
@@ -257,6 +262,7 @@ func (r *Runtime) getterCall(f Value, obj Value) (Value, error) {
 		if vals[i], err = one(a); err != nil {
 			return Value{}, err
 		}
+		r.hold(vals[i]) // across the next item's or attribute's lookup, which can run Python
 	}
 	return r.newTuple(vals)
 }

@@ -196,15 +196,23 @@ func (r *Runtime) mathProd(args []Value) (Value, error) {
 	if len(args) == 2 {
 		acc = args[1]
 	}
+	mark := len(r.roots)
 	for {
 		x, ok, err := r.next(it)
 		if err != nil || !ok {
 			return acc, err
 		}
+		// The item is held across the product: the left operand's method can let go of it and run
+		// Python before the item's reflected one is called.
+		r.hold(x)
 		if acc, err = r.binary(bytecode.OpPyMul, acc, x); err != nil {
 			return Value{}, err
 		}
-		r.hold(acc)
+		// The last product and the item are let go of, as math_prod's Py_SETREF and Py_DECREF.
+		r.keepRoots(mark, acc)
+		if r.gcDue() {
+			r.autoGC()
+		}
 	}
 }
 
