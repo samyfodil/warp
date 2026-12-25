@@ -42,7 +42,11 @@ task('echo json', (done) => {
       for (const x of msgs) print('send returns', c.send(x));
     }
   });
-  c.on('disconnect', () => { events.push('disconnect'); print('connected after disconnect', c.connected, c.channel); });
+  c.on('disconnect', () => {
+    events.push('disconnect');
+    print('connected after disconnect', c.connected, c.channel);
+    c.stdin.end();
+  });
   c.on('exit', (code, sig) => events.push(`exit:${code}:${sig}`));
   collect(c, 'echo json', () => { print('events', events.filter((e, j) => e !== events[j - 1]).join(' ')); done(); });
 });
@@ -165,6 +169,7 @@ task('errors', (done) => {
     c.send('bye');
   });
   c.on('error', (e) => print('error event', e.code, e.message));
+  c.on('disconnect', () => c.stdin.end());
   collect(c, 'errors', done);
 });
 
