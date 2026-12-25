@@ -71,6 +71,10 @@ func pipeBinding(r *js.Runtime) (js.Value, error) {
 				if pipeUnlinks && t.pipeName != "" && t.pipeName[0] != 0 {
 					host.FS.Remove(t.pipeName) // libuv ignores the unlink's result too
 				}
+				if t.closeWith != nil {
+					t.closeWith()
+					t.closeWith = nil
+				}
 			},
 		}
 		return js.Value{}, nil
