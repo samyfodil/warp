@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"math/big"
+	"math/bits"
 
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/heap"
@@ -15,23 +16,41 @@ import (
 
 func (r *Runtime) less(a, b Value) (bool, error) { return r.compare(bytecode.OpPyLt, a, b) }
 
-func (r *Runtime) heapArg(v Value) (mem.Ref, error) {
-	if v.Kind != model.KList {
-		return 0, raise("TypeError", "heap argument must be a list")
+// heapOrder is which way a heap runs: a goes before b when a < b in _heapq's heaps, b < a in its
+// max-heaps.
+type heapOrder bool
+
+const (
+	heapMin heapOrder = false
+	heapMax heapOrder = true
+)
+
+// operands are a and b in the order a < b or b < a compares them.
+func (o heapOrder) operands(a, b Value) (Value, Value) {
+	if o == heapMax {
+		return b, a
 	}
-	return mem.Ref(v.Payload), nil
+	return a, b
 }
 
 // siftDown and siftUp are _heapq's siftdown and siftup: they swap items, so the list holds each of
 // them all along.
-func (r *Runtime) siftDown(h mem.Ref, start, pos int) error {
+func (r *Runtime) siftDown(h mem.Ref, start, pos int, before heapOrder) error {
 	size := r.listLen(h)
 	if pos >= size {
 		return raise("IndexError", "index out of range")
 	}
 	for pos > start {
 		parentPos := (pos - 1) >> 1
-		lt, err := r.heapLess(h, size, pos, parentPos)
+		// heapLess, but siftdown lets go of the parent first.
+		item, parent := r.listAt(h, pos), r.listAt(h, parentPos)
+		mark := len(r.roots)
+		r.hold(parent, item)
+		lt, err := r.less(before.operands(item, parent))
+		r.dropRoots(mark)
+		if err == nil && r.listLen(h) != size {
+			err = raise("RuntimeError", "list changed size during iteration")
+		}
 		if err != nil {
 			return err
 		}
@@ -44,7 +63,7 @@ func (r *Runtime) siftDown(h mem.Ref, start, pos int) error {
 	return nil
 }
 
-func (r *Runtime) siftUp(h mem.Ref, pos int) error {
+func (r *Runtime) siftUp(h mem.Ref, pos int, before heapOrder) error {
 	end, start := r.listLen(h), pos
 	if pos >= end {
 		return raise("IndexError", "index out of range")
@@ -52,7 +71,7 @@ func (r *Runtime) siftUp(h mem.Ref, pos int) error {
 	for limit := end >> 1; pos < limit; {
 		child := 2*pos + 1
 		if child+1 < end {
-			lt, err := r.heapLess(h, end, child, child+1)
+			lt, err := r.heapLess(h, end, child, child+1, before)
 			if err != nil {
 				return err
 			}
@@ -63,14 +82,15 @@ func (r *Runtime) siftUp(h mem.Ref, pos int) error {
 		r.listSwap(h, child, pos)
 		pos = child
 	}
-	return r.siftDown(h, start, pos)
+	return r.siftDown(h, start, pos, before)
 }
 
-// heapLess is h[i] < h[j], both held while the comparison runs Python, which may change the heap: a
-// heap whose size is no longer size is a RuntimeError.
-func (r *Runtime) heapLess(h mem.Ref, size, i, j int) (bool, error) {
+// heapLess is whether h[i] goes before h[j], both held while the comparison runs Python, which may
+// change the heap: a heap whose size is no longer size is a RuntimeError. The left operand of the <
+// is let go of first, as in siftup and siftup_max.
+func (r *Runtime) heapLess(h mem.Ref, size, i, j int, before heapOrder) (bool, error) {
 	mark := len(r.roots)
-	a, b := r.listAt(h, i), r.listAt(h, j)
+	a, b := before.operands(r.listAt(h, i), r.listAt(h, j))
 	r.hold(a, b)
 	lt, err := r.less(a, b)
 	r.dropRoots(mark)
@@ -82,11 +102,73 @@ func (r *Runtime) heapLess(h mem.Ref, size, i, j int) (bool, error) {
 
 // heapTop puts item at the top of heap h and sifts it into place; it returns the item that was there,
 // held, since the list lets go of it and the sifting runs Python.
-func (r *Runtime) heapTop(h mem.Ref, item Value) (Value, error) {
+func (r *Runtime) heapTop(h mem.Ref, item Value, before heapOrder) (Value, error) {
 	top := r.listAt(h, 0)
 	r.hold(top)
 	r.listSet(h, 0, item)
-	return top, r.siftUp(h, 0)
+	return top, r.siftUp(h, 0, before)
+}
+
+// heapPop is heappop_internal: the last item fills the root, which the list lets go of to its caller.
+func (r *Runtime) heapPop(h mem.Ref, before heapOrder) (Value, error) {
+	n := r.listLen(h)
+	if n == 0 {
+		return Value{}, raise("IndexError", "index out of range")
+	}
+	last := r.listAt(h, n-1)
+	if err := r.listDelete(h, n-1, n); err != nil {
+		return Value{}, err
+	}
+	if n == 1 {
+		return last, nil
+	}
+	return r.heapTop(h, last, before)
+}
+
+// heapReplace is heapreplace_internal: item takes the root's place.
+func (r *Runtime) heapReplace(h mem.Ref, item Value, before heapOrder) (Value, error) {
+	if r.listLen(h) == 0 {
+		return Value{}, raise("IndexError", "index out of range")
+	}
+	return r.heapTop(h, item, before)
+}
+
+// heapify is heapify_internal: siftUp of every node with a child, the last first, in
+// cache_friendly_heapify's order past 2500 items (the same heap, children sifted just before their
+// parent, so __lt__ sees CPython's comparisons).
+func (r *Runtime) heapify(h mem.Ref, before heapOrder) error {
+	n := r.listLen(h)
+	if n <= 2500 {
+		for i := n/2 - 1; i >= 0; i-- {
+			if err := r.siftUp(h, i, before); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	m := n >> 1
+	leftmost := 1<<(bits.Len(uint(m+1))-1) - 1
+	sift := func(i int) error {
+		for j := i; ; j >>= 1 {
+			if err := r.siftUp(h, j, before); err != nil {
+				return err
+			}
+			if j&1 == 0 {
+				return nil
+			}
+		}
+	}
+	for i := leftmost - 1; i >= m>>1; i-- {
+		if err := sift(i); err != nil {
+			return err
+		}
+	}
+	for i := m - 1; i >= leftmost; i-- {
+		if err := sift(i); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (r *Runtime) listSwap(h mem.Ref, i, j int) {
@@ -468,43 +550,34 @@ func floorDiv(a, b *big.Int) *big.Int {
 func init() {
 	spec("_heapq").accelerator = true
 	spec("_bisect").accelerator = true
+	// The heap is a list or an instance of a subclass (subclass_of='&PyList_Type'); the argument count
+	// is checked as clinic checks it (cpythonSigs).
 	heap := func(name string, n int, fn func(r *Runtime, h mem.Ref, args []Value) (Value, error)) {
+		which := "argument 1"
+		if n == 1 {
+			which = "argument"
+		}
 		modFn("_heapq", name, func(r *Runtime, args []Value) (Value, error) {
-			if err := arity(name, args, n, n); err != nil {
-				return Value{}, err
+			h := r.unwrap(args[0])
+			if h.Kind != model.KList {
+				return Value{}, raise("TypeError", "%s() %s must be list, not %s", name, which, r.argTypeName(args[0]))
 			}
-			h, err := r.heapArg(args[0])
-			if err != nil {
-				return Value{}, err
-			}
-			return fn(r, h, args[1:])
+			return fn(r, mem.Ref(h.Payload), args[1:])
 		})
 	}
 	heap("heappush", 2, func(r *Runtime, h mem.Ref, args []Value) (Value, error) {
 		if err := r.listAppend(h, args[0]); err != nil {
 			return Value{}, err
 		}
-		return None, r.siftDown(h, 0, r.listLen(h)-1)
+		return None, r.siftDown(h, 0, r.listLen(h)-1, heapMin)
 	})
-	heap("heappop", 1, func(r *Runtime, h mem.Ref, args []Value) (Value, error) {
-		n := r.listLen(h)
-		if n == 0 {
-			return Value{}, raise("IndexError", "index out of range")
-		}
-		last := r.listAt(h, n-1)
-		if err := r.listDelete(h, n-1, n); err != nil {
-			return Value{}, err
-		}
-		if n == 1 {
-			return last, nil
-		}
-		return r.heapTop(h, last)
-	})
+	heap("heappop", 1, func(r *Runtime, h mem.Ref, args []Value) (Value, error) { return r.heapPop(h, heapMin) })
+	heap("_heappop_max", 1, func(r *Runtime, h mem.Ref, args []Value) (Value, error) { return r.heapPop(h, heapMax) })
 	heap("heapreplace", 2, func(r *Runtime, h mem.Ref, args []Value) (Value, error) {
-		if r.listLen(h) == 0 {
-			return Value{}, raise("IndexError", "index out of range")
-		}
-		return r.heapTop(h, args[0])
+		return r.heapReplace(h, args[0], heapMin)
+	})
+	heap("_heapreplace_max", 2, func(r *Runtime, h mem.Ref, args []Value) (Value, error) {
+		return r.heapReplace(h, args[0], heapMax)
 	})
 	heap("heappushpop", 2, func(r *Runtime, h mem.Ref, args []Value) (Value, error) {
 		item := args[0]
@@ -518,18 +591,13 @@ func init() {
 		if err != nil || !lt {
 			return item, err
 		}
-		if r.listLen(h) == 0 {
-			return Value{}, raise("IndexError", "index out of range")
-		}
-		return r.heapTop(h, item)
+		return r.heapReplace(h, item, heapMin)
 	})
 	heap("heapify", 1, func(r *Runtime, h mem.Ref, args []Value) (Value, error) {
-		for i := r.listLen(h)/2 - 1; i >= 0; i-- {
-			if err := r.siftUp(h, i); err != nil {
-				return Value{}, err
-			}
-		}
-		return None, nil
+		return None, r.heapify(h, heapMin)
+	})
+	heap("_heapify_max", 1, func(r *Runtime, h mem.Ref, args []Value) (Value, error) {
+		return None, r.heapify(h, heapMax)
 	})
 	bisectFn := func(name string, impl func(r *Runtime, a []Value) (Value, error)) {
 		p := &clinicParser{name, 0, []string{"a", "x", "lo", "hi", "key"}}
