@@ -24,11 +24,13 @@ const script = path.join(TMP, 'busy.js');
 fs.writeFileSync(script, busy);
 const clean = (s) => s.split(TMP).join('<TMP>');
 const nameRE = /^CPU\.(\d{8})\.(\d{6})\.(\d+)\.(\d+)\.(\d{3})\.cpuprofile$/;
-// More samples than the default interval, 1ms, could take over the profile's span; how many and
-// over what span when not.
+// Samples closer than the default interval, 1ms, could take them: half their deltas under 500us. A
+// loaded machine starves the sampler thread at times, node's as warp's, which thins the samples
+// over the profile's span but not the spacing of those it takes.
 const manySamples = (p) => {
-  const span = p.endTime - p.startTime;
-  return p.samples.length > span / 1000 ? [true] : [false, p.samples.length, 'in', span, 'us'];
+  const d = p.timeDeltas.slice(1).sort((a, b) => a - b);
+  const median = d[d.length >> 1];
+  return median < 500 ? [true] : [false, 'median delta', median, 'us of', d.length];
 };
 const describe = (file, pid, many) => {
   const base = path.basename(file);
