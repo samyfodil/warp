@@ -1804,8 +1804,8 @@ func hostObjectKeys(vm *VM, _ value.Value, args []value.Value) (value.Value, err
 	if err := vm.nsUninitCheckAll(ref); err != nil { // each key is reported via [[GetOwnProperty]]
 		return value.Undefined, err
 	}
-	if t, h, ok := vm.proxyParts(ref); ok {
-		keys, err := vm.proxyEnumerableStringKeys(t, h)
+	if _, _, ok := vm.proxyParts(ref); ok {
+		keys, err := vm.proxyEnumerableStringKeys(ref)
 		if err != nil {
 			return value.Undefined, err
 		}
@@ -2331,6 +2331,8 @@ func hostErrorStackSet(vm *VM, this value.Value, args []value.Value) (value.Valu
 		if derr != nil {
 			return value.Undefined, derr
 		}
+		// The trap may have revoked it.
+		t, h, _ = vm.proxyParts(this.Ref())
 		if desc == value.Undefined { // CreateDataPropertyOrThrow(O, "stack", v)
 			descObj, merr := vm.makeDescriptor(v, value.DefaultDataAttrs)
 			if merr != nil {

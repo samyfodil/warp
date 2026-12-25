@@ -643,7 +643,6 @@ func (vm *VM) integrityDesc(lockWritable bool) (value.Value, error) {
 // directly and so never fires a proxy's traps; a proxy must instead visit each [[OwnPropertyKeys]]
 // result through [[GetOwnProperty]] (frozen, to classify data vs accessor) and [[DefineOwnProperty]].
 func (vm *VM) setIntegrityProxy(objRef uint32, frozen bool) error {
-	t, h, _ := vm.proxyParts(objRef)
 	keys, err := vm.allOwnKeys(objRef) // [[OwnPropertyKeys]] (proxy-aware)
 	if err != nil {
 		return err
@@ -670,6 +669,8 @@ func (vm *VM) setIntegrityProxy(objRef uint32, frozen bool) error {
 		if err != nil {
 			return err
 		}
+		// Read now: a trap may have revoked it.
+		t, h, _ := vm.proxyParts(objRef)
 		ok, err := vm.proxyDefineOwnProperty(t, h, keyRef, desc) // DefinePropertyOrThrow
 		if err != nil {
 			return err

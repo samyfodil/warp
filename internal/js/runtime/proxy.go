@@ -861,8 +861,10 @@ func (vm *VM) proxyDefineOwnPropertyWith(targetRef, handlerRef, keyRef uint32, d
 
 // proxyEnumerableStringKeys is EnumerableOwnPropertyNames for a proxy (Object.keys / for-in / JSON):
 // the own string keys whose [[GetOwnProperty]] descriptor exists and is enumerable, in trap order.
-func (vm *VM) proxyEnumerableStringKeys(targetRef, handlerRef uint32) ([]value.Value, error) {
-	keys, err := vm.proxyOwnKeys(targetRef, handlerRef)
+// Each step reads the proxy's handler afresh, as a trap may have revoked it.
+func (vm *VM) proxyEnumerableStringKeys(proxyRef uint32) ([]value.Value, error) {
+	t, h, _ := vm.proxyParts(proxyRef)
+	keys, err := vm.proxyOwnKeys(t, h)
 	if err != nil {
 		return nil, err
 	}
@@ -875,7 +877,7 @@ func (vm *VM) proxyEnumerableStringKeys(targetRef, handlerRef uint32) ([]value.V
 		if err != nil {
 			return nil, err
 		}
-		desc, err := vm.proxyGetOwnProperty(targetRef, handlerRef, kr)
+		desc, err := vm.ownDescriptorResult(proxyRef, kr)
 		if err != nil {
 			return nil, err
 		}
