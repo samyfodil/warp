@@ -1750,16 +1750,49 @@ func (r *Runtime) contains(item, coll Value) (bool, error) {
 		}
 		return (x-start)%step == 0, nil
 	}
-	xs, err := r.items(coll)
+	// A list's or an iterator's item is held while it is compared, as an __eq__ may let go of it.
+	// list_contains reads the list's length again at each step, and any other container is searched
+	// as it iterates, stopping at the first match.
+	mark := len(r.roots)
+	switch coll.Kind {
+	case model.KTuple:
+		t := mem.Ref(coll.Payload)
+		for i := range r.tupleLen(t) {
+			if eq, err := r.equal(r.tupleAt(t, i), item); err != nil || eq {
+				return eq, err
+			}
+		}
+		return false, nil
+	case model.KList:
+		l := mem.Ref(coll.Payload)
+		for i := 0; i < r.listLen(l); i++ {
+			x := r.listAt(l, i)
+			r.keepRoots(mark, x)
+			if eq, err := r.equal(x, item); err != nil || eq {
+				return eq, err
+			}
+		}
+		return false, nil
+	}
+	it, err := r.getIter(coll)
 	if err != nil {
+		if r.errIs(err, "TypeError") {
+			return false, raise("TypeError", "argument of type '%s' is not iterable", r.typeName(coll))
+		}
 		return false, err
 	}
-	for _, x := range xs {
+	r.hold(it)
+	mark = len(r.roots)
+	for {
+		x, ok, err := r.next(it)
+		if err != nil || !ok {
+			return false, err
+		}
+		r.keepRoots(mark, x)
 		if eq, err := r.equal(x, item); err != nil || eq {
 			return eq, err
 		}
 	}
-	return false, nil
 }
 
 // lenResult is what __len__ returned as a length, as slot_sq_length takes it: an index that fits a
