@@ -51,6 +51,7 @@ Module function Module 0 true true
 null protos null null null
 builtinModules true true true
 isBuiltin true true false registerHooks
+internals false false MODULE_NOT_FOUND
 wrapper ["(function (exports, require, module, __filename, __dirname) { ","\n});"] true (function (exports, require, module, __filename, __dirname) { X
 });
 main true . true false null []

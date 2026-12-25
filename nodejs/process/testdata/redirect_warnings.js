@@ -30,7 +30,14 @@ const run = (label, args, env = {}, setup = () => {}) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) {
       const p = path.join(d, e.name);
       if (e.isDirectory()) walk(p);
-      else for (const l of fs.readFileSync(p, 'utf8').split('\n')) print('  ' + path.relative(dir, p), '|', clean(l));
+      else {
+        // Each warning is an append of its own on the thread pool, which does not fix their order:
+        // the warnings after what the file held are printed sorted.
+        const text = fs.readFileSync(p, 'utf8');
+        const at = text.indexOf('(node:');
+        const sorted = at < 0 ? text : text.slice(0, at) + text.slice(at).split(/(?=\(node:)/).sort().join('');
+        for (const l of sorted.split('\n')) print('  ' + path.relative(dir, p), '|', clean(l));
+      }
     }
   };
   walk(dir);

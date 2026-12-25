@@ -119,8 +119,9 @@ func (t *conn) connectPipe(name string) (bool, error) {
 	return true, nil
 }
 
-// openFd is uv_pipe_open: the pipe is a duplicate of the OS handle under program descriptor fd, so
-// that closing it never closes a standard stream.
+// openFd is uv_pipe_open: the pipe is a duplicate of the OS handle under program descriptor fd. A
+// standard stream's descriptor stays open when the pipe closes; any other the pipe takes over and
+// closes with it, as libuv does, so a forked child's disconnect ends the channel for its parent.
 func (t *conn) openFd(r *js.Runtime, fd int) error {
 	ps, err := t.pipeStreams()
 	if err != nil {
@@ -142,5 +143,8 @@ func (t *conn) openFd(r *js.Runtime, fd int) error {
 		return err
 	}
 	t.Open(pfd)
+	if fd > 2 {
+		t.closeWith = func() { nodehost.Of(r).Close(fd) }
+	}
 	return nil
 }

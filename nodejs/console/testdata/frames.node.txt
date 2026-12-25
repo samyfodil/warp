@@ -1,0 +1,24 @@
+log at Console.value (node:internal/console/constructor:298:16) | at Console.log (node:internal/console/constructor:384:26) | at <file>:30:20
+info at Console.value (node:internal/console/constructor:298:16) | at Console.info (node:internal/console/constructor:391:26) | at <file>:31:21
+debug at Console.value (node:internal/console/constructor:298:16) | at Console.debug (node:internal/console/constructor:398:26) | at <file>:32:22
+warn at Console.value (node:internal/console/constructor:298:16) | at Console.warn (node:internal/console/constructor:405:26) | at <file>:33:21
+error at Console.value (node:internal/console/constructor:298:16) | at Console.error (node:internal/console/constructor:412:26) | at <file>:34:22
+dir at Console.value (node:internal/console/constructor:298:16) | at Console.dir (node:internal/console/constructor:416:26) | at <file>:35:20
+count at Console.value (node:internal/console/constructor:298:16) | at Console.log (node:internal/console/constructor:384:26) | at Console.count (node:internal/console/constructor:486:10) | at <file>:36:22
+assert at Console.value (node:internal/console/constructor:298:16) | at Console.warn (node:internal/console/constructor:405:26) | at Console.assert (node:internal/console/constructor:453:7) | at <file>:37:23
+group at Console.value (node:internal/console/constructor:298:16) | at Console.log (node:internal/console/constructor:384:26) | at Console.group (node:internal/console/constructor:502:7) | at <file>:38:22
+custom inspect at Console.value (node:internal/console/constructor:336:14) | at Console.log (node:internal/console/constructor:384:61) | at <file>:40:31
+custom inspect at Console.value (node:internal/console/constructor:298:16) | at Console.log (node:internal/console/constructor:384:26) | at <file>:40:31
+toString in a format at Console.value (node:internal/console/constructor:336:14) | at Console.log (node:internal/console/constructor:384:61) | at <file>:41:37
+toString in a format at Console.value (node:internal/console/constructor:298:16) | at Console.log (node:internal/console/constructor:384:26) | at <file>:41:37
+subscriber at Console.warn (node:internal/console/constructor:403:14) | at <file>:44:27
+subscriber at Console.value (node:internal/console/constructor:298:16) | at Console.warn (node:internal/console/constructor:405:26) | at <file>:44:27
+inspect options getter at Console.value (node:internal/console/constructor:321:21) | at Console.value (node:internal/console/constructor:334:44) | at Console.log (node:internal/console/constructor:384:61) | at <file>:48:66
+inspect options getter at Console.value (node:internal/console/constructor:336:14) | at Console.log (node:internal/console/constructor:384:61) | at <file>:48:66
+inspect options getter at Console.value (node:internal/console/constructor:298:16) | at Console.log (node:internal/console/constructor:384:26) | at <file>:48:66
+listener check at Console.value (node:internal/console/constructor:295:20) | at Console.log (node:internal/console/constructor:384:26) | at <file>:51:50
+failed write at Console.value (node:internal/console/constructor:295:20) | at Console.log (node:internal/console/constructor:384:26) | at Object.<anonymous> (<file>:58:22)
+failed write at node:internal/console/constructor:364:18
+trace Trace: t | at <file>:69:23
+global log at console.value (node:internal/console/constructor:298:16) | at console.log (node:internal/console/constructor:384:26) | at <file>:73:11
+warning at Console.countReset (node:internal/console/constructor:493:15) | at <file>:63:5

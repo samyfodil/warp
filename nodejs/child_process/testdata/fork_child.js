@@ -8,10 +8,14 @@ const shape = () => [typeof process.send, typeof process.disconnect, process.con
 
 switch (mode) {
   case 'echo':
-    // Every message comes back as {echo}, until 'bye', which disconnects.
+    // Every message comes back as {echo}, until 'bye', which disconnects. The child then lives until
+    // the parent, told of the end, closes its stdin: otherwise a parent that has not yet read every
+    // echo reads the channel's end after the exit and the pipes' ends, and node too emits 'close'
+    // before 'disconnect'.
     process.on('message', (m) => {
       if (m === 'bye') {
         process.disconnect();
+        process.stdin.resume();
         return;
       }
       process.send({ echo: m });

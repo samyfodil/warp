@@ -41,6 +41,9 @@ type conn struct {
 	// instances a pipe server keeps waiting (uv_pipe_pending_instances; 0: libuv's default).
 	singleAccept     bool
 	pendingInstances int
+	// closeWith is what closing an opened pipe closes too: on Windows the descriptor above 2 it took
+	// over, as libuv's pipe closes the C runtime descriptor uv_pipe_open was given.
+	closeWith func()
 }
 
 type connectReq struct {

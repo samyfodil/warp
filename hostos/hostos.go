@@ -207,6 +207,14 @@ type Spawner interface {
 	Wait4(pid, options int) (wpid, status int, rusage Rusage, err error)
 }
 
+// ProcessWatcher is a host whose SocketPoll tells of a child's end, as Windows' completion port
+// tells libuv: WatchProcess gives a descriptor the poll reports readable once the child Spawn
+// started has ended, after what its end made ready first, the ends of its pipes. StreamIO's Close
+// ends the watch.
+type ProcessWatcher interface {
+	WatchProcess(pid int) (int, error)
+}
+
 // ResourceUser is a host that reports the process's resource use: getrusage(2), or on Windows
 // what the system counts of it.
 type ResourceUser interface {

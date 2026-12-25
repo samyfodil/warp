@@ -310,9 +310,13 @@ threading.Thread(target=forever.wait, daemon=True).start()
 
 # a non-daemon thread still running at the end is joined
 late = []
+# It starts on main's last line, which a slow machine could otherwise print after it.
+main_done = threading.Event()
 def finisher():
+    main_done.wait()
     time.sleep(0.02)
     late.append(1)
     print("finisher done")
 threading.Thread(target=finisher).start()
 print("main done")
+main_done.set()

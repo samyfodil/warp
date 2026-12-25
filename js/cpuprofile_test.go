@@ -212,22 +212,31 @@ func TestCPUProfileGC(t *testing.T) {
 			t.Fatalf("a profile of nothing has a %s node", name)
 		}
 	}
-	if err := r.StartCPUProfile(100 * time.Microsecond); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := r.RunString(`
-		const end = Date.now() + 150;
-		let keep = [];
-		while (Date.now() < end) {
-			for (let i = 0; i < 1000; i++) keep.push({ i, s: 'x' + i, a: [i, i] });
-			if (keep.length > 50000) keep = [];
+	// A sample lands in a collection by chance, and a loaded or virtual machine wakes the sampler
+	// far less often than asked (macOS coalesces its timers), so the profile is taken again until one
+	// does.
+	samples := 0
+	for range 20 {
+		if err := r.StartCPUProfile(100 * time.Microsecond); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.RunString(`{
+			const end = Date.now() + 150;
+			let keep = [];
+			while (Date.now() < end) {
+				for (let i = 0; i < 1000; i++) keep.push({ i, s: 'x' + i, a: [i, i] });
+				if (keep.length > 50000) keep = [];
+			}
 		}`); err != nil {
-		t.Fatal(err)
+			t.Fatal(err)
+		}
+		f = readCPUProfile(t, r.StopCPUProfile())
+		if f.hits("(root)", "(garbage collector)") > 0 {
+			return
+		}
+		samples += len(f.Samples)
 	}
-	f = readCPUProfile(t, r.StopCPUProfile())
-	if n := f.hits("(root)", "(garbage collector)"); n == 0 {
-		t.Fatalf("no sample of %d is the collector's", len(f.Samples))
-	}
+	t.Fatalf("no sample of %d is the collector's", samples)
 }
 
 // Time a Go function spends is charged to it, under its JS caller, its node of no script as V8's

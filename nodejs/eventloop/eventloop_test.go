@@ -33,7 +33,7 @@ func TestRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startTime := time.Now()
+	startTime := clockNow()
 	loop.Run(func(vm *js.Runtime) {
 		if err = vm.Set("now", now(vm)); err != nil {
 			return
@@ -73,7 +73,7 @@ func TestStart(t *testing.T) {
 	}
 
 	loop := newLoop(t)
-	startTime := time.Now()
+	startTime := clockNow()
 	if err := loop.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func TestStartInForeground(t *testing.T) {
 	}
 
 	loop := newLoop(t)
-	startTime := time.Now()
+	startTime := clockNow()
 	go func() {
 		if err := loop.StartInForeground(); err != nil {
 			t.Error(err)
@@ -901,11 +901,15 @@ func TestStartTwice(t *testing.T) {
 // compiled unit by source), so the "program" is the source itself.
 func compile(src string) (string, error) { return src, nil }
 
-// now stands in for goja's reflection of time.Now: it returns the wall clock in Unix microseconds,
-// which exportTime (standing in for ExportTo) turns back into a time.Time.
+// now stands in for goja's reflection of time.Now: it returns clockNow in microseconds, which
+// exportTime (standing in for ExportTo) turns back into a time.Time.
 func now(vm *js.Runtime) js.Func {
-	return func(js.FunctionCall) (js.Value, error) { return vm.ToValue(time.Now().UnixMicro()) }
+	return func(js.FunctionCall) (js.Value, error) { return vm.ToValue(clockNow().UnixMicro()) }
 }
+
+// clockNow reads the clock the loop times its timers by, as libuv reads uv_hrtime: Go's own clocks
+// move in steps of up to 15.6ms on Windows, which can make a timer look a step early.
+func clockNow() time.Time { return time.UnixMicro(hostos.Monotonic() / 1e3) }
 
 func integerOf(vm *js.Runtime, name string) (int64, error) {
 	v, err := vm.Get(name)

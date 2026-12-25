@@ -1125,7 +1125,7 @@ var ops = map[string]op{
 			case err != nil:
 				return nil, nil
 			}
-			return nil, retry.removeSync(path, func() error { return b.st.Host.RemoveAll(p) })
+			return nil, retry.removeSync(path, func() error { return b.removeAll(p) })
 		}
 	}},
 	// rmdir(path, recursive, maxRetries, retryDelay): recursive rmdirLstat removes a directory's tree
@@ -1157,7 +1157,7 @@ var ops = map[string]op{
 					if async {
 						return b.rimraf(path, retry)
 					}
-					return nil, retry.removeSync(path, func() error { return b.st.Host.RemoveAll(p) })
+					return nil, retry.removeSync(path, func() error { return b.removeAll(p) })
 				}
 			}
 			call.sys("rmdir")

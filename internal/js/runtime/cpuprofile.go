@@ -122,15 +122,17 @@ func (vm *VM) SetProfileIdle(idle bool) {
 }
 
 // tick counts a tick every interval and asks the runner to stop for it. A Go timer can end up to a
-// millisecond late, so an interval shorter than one is slept on a thread of its own, as V8's sampler
-// thread sleeps.
+// millisecond late, so an interval shorter than one is waited on a thread of its own, as V8's sampler
+// thread waits.
 func (p *profiler) tick(m *mem.Memory) {
 	defer close(p.done)
 	if p.interval < time.Millisecond {
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
+		t := hostos.NewThreadTicker(p.interval)
+		defer t.Stop()
 		for {
-			hostos.SleepThread(p.interval)
+			t.Wait()
 			select {
 			case <-p.stop:
 				return
@@ -262,11 +264,18 @@ func (vm *VM) profSample(top *traceFrame, topRef mem.Ref, host bool) {
 	if node == 0 {
 		node = p.node(0, profKey{host: "(program)"}, ProfileNode{FunctionName: "(program)"}) // no frame a profile shows
 	}
-	line := 0
+	p.record(node, n, vm.profLine(frames, node))
+}
+
+// profLine is the line a sample at node ticks: its innermost script frame's, else its node's own, as
+// V8's symbolizer falls back to the code entry's line for a pc of no source position. 0 for none.
+func (vm *VM) profLine(frames []traceFrame, node int) int {
 	if len(frames) > 0 {
-		line, _ = vm.frameLineCol(frames[0])
+		if line, _ := vm.frameLineCol(frames[0]); line > 0 {
+			return line
+		}
 	}
-	p.record(node, n, line)
+	return vm.prof.out.Nodes[node].Line
 }
 
 // profEnterHost makes fn the innermost host function, giving back the one it replaces for

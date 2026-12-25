@@ -6,7 +6,7 @@ main true 0 {}
 5 ["online",["error","RangeError","boom",null],["exit",1]]
 6 ["online",["error","TypeError","rejected",null],["exit",1]]
 7 ["online",["message","caught late"],["exit",0]]
-8 ["online",["message","exit event 1"],["error","Error","with exit listener",null],["exit",1]]
+8 ["online",["error","Error","with exit listener",null],["exit",1]] [["message","exit event 1"]]
 9 ["online",["error","Error","custom","E_X"],["exit",1]]
 10 ["online",["error",null,null,null],["exit",1]]
 11 terminate 1 -1

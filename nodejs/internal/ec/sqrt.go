@@ -1,8 +1,9 @@
 package ec
 
 import (
-	"crypto/rand"
+	"crypto/sha256"
 	"math/big"
+	"math/rand/v2"
 )
 
 // The BN reasons BN_mod_sqrt raises, which EC raises ERR_R_BN_LIB over, except a non-square.
@@ -53,15 +54,18 @@ func modSqrt(a, p *big.Int) (*big.Int, error) {
 func tonelliShanks(A, p *big.Int, e int) (*big.Int, error) {
 	y := new(big.Int)
 	r := 0
+	var g *rand.ChaCha8
 	for i := 2; ; i++ {
 		if i < 22 {
 			y.SetInt64(int64(i))
 		} else {
-			// BN_priv_rand_ex of p's bits, less p when not below it.
-			b := make([]byte, (p.BitLen()+7)/8)
-			if _, err := rand.Read(b); err != nil {
-				return nil, ErrBNLib
+			// BN_priv_rand_ex of p's bits, less p when not below it. The draws only look for a
+			// non-square modulo a public p, so a generator seeded by A and p makes them.
+			if g == nil {
+				g = rand.NewChaCha8(sha256.Sum256(append(A.Bytes(), p.Bytes()...)))
 			}
+			b := make([]byte, (p.BitLen()+7)/8)
+			g.Read(b)
 			if excess := uint(8*len(b) - p.BitLen()); excess > 0 {
 				b[0] &= 0xff >> excess
 			}

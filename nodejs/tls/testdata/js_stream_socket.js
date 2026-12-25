@@ -141,6 +141,9 @@ async function flows() {
     events(s, log, 's');
     s.write('a', () => log.push('write cb'));
     s.end(() => log.push('end cb'));
+    // The timed write ends 5ms after the stream gets it, which a loaded machine can put past any
+    // fixed wait.
+    await new Promise((resolve) => s.once('finish', resolve));
     await settle();
     print('shutdown after write', log);
     s.destroy();

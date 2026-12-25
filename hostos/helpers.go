@@ -156,6 +156,14 @@ type Unlinker interface {
 	Rmdir(name string) error
 }
 
+// Deleter is a file system that removes a file or an empty directory with one call, as Windows'
+// C++ library does (MSVC's std::filesystem::remove): through a handle opened for deletion, with
+// POSIX semantics (the name goes at once, though others hold it open) and the read-only attribute
+// ignored. Delete fails with the system's error, a missing name's among them.
+type Deleter interface {
+	Delete(name string) error
+}
+
 // Statxer is a file system that reports what stat(2) does not, as libuv's stat does on Linux with
 // statx(2): Statx of a path (follow false for lstat); Fstatx of a host descriptor. StatOf reads
 // the FileInfo's StatSys, the birth time among it.
