@@ -24,15 +24,15 @@ const script = path.join(TMP, 'busy.js');
 fs.writeFileSync(script, busy);
 const clean = (s) => s.split(TMP).join('<TMP>');
 const nameRE = /^CPU\.(\d{8})\.(\d{6})\.(\d+)\.(\d+)\.(\d{3})\.cpuprofile$/;
-// Samples closer than the default interval, 1ms, could take them: half their deltas under 500us. A
-// loaded machine starves the sampler thread at times, node's as warp's, which thins the samples
-// over the profile's span but not the spacing of those it takes.
-const manySamples = (p) => {
+// The samples come at the interval asked for, one longer than the default 1ms: half their deltas at
+// least 0.7 of it. A loaded machine only spreads them further, and a host whose timers cannot fire
+// under a millisecond (a macOS VM, node's sampler as warp's) still keeps it.
+const spacedSamples = (p, us) => {
   const d = p.timeDeltas.slice(1).sort((a, b) => a - b);
   const median = d[d.length >> 1];
-  return median < 500 ? [true] : [false, 'median delta', median, 'us of', d.length];
+  return median >= us * 0.7 ? [true] : [false, 'median delta', median, 'us of', d.length];
 };
-const describe = (file, pid, many) => {
+const describe = (file, pid, spaced) => {
   const base = path.basename(file);
   const m = nameRE.exec(base);
   let name = base;
@@ -65,7 +65,7 @@ const describe = (file, pid, many) => {
     'preorder', preorder);
   print('    samples', p.samples.length === p.timeDeltas.length, p.samples.every((s) => ids.has(s)),
     p.timeDeltas.every(Number.isInteger), Number.isInteger(p.startTime) && p.startTime <= p.endTime,
-    'position ticks', ticksAgree, ...(many ? ['many', ...manySamples(p)] : []));
+    'position ticks', ticksAgree, ...(spaced ? ['spaced', ...spacedSamples(p, spaced)] : []));
   // The script's frames down to its hottest node, the busy loop's.
   const parent = new Map();
   for (const n of p.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
@@ -97,7 +97,7 @@ const run = (label, args, opts = {}) => {
     }
   };
   walk(dir);
-  for (const f of files) describe(f, pid, opts.many);
+  for (const f of files) describe(f, pid, opts.spaced);
   if (!files.length) print('  no profile');
 };
 run('plain', ['--cpu-prof', script]);
@@ -106,7 +106,7 @@ run('throw', ['--cpu-prof', script, 'throw']);
 run('worker', ['--cpu-prof', script, 'worker']);
 run('dir and name', ['--cpu-prof', '--cpu-prof-dir=a/b', '--cpu-prof-name=n.cpuprofile', script]);
 run('diagnostic dir', ['--cpu-prof', '--diagnostic-dir=diag', script]);
-run('interval', ['--cpu-prof', '--cpu-prof-interval=100', script], { many: true });
+run('interval', ['--cpu-prof', '--cpu-prof-interval=10000', script], { spaced: 10000 });
 run('eval', ['--cpu-prof', '-e', 'const t = Date.now(); while (Date.now() - t < 30) {}']);
 run('none', [script]);
 fs.writeFileSync(path.join(TMP, 'afile'), '');
