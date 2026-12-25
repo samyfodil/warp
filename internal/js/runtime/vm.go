@@ -4768,9 +4768,13 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				err = vm.notCallableError(callee, vm.siteAt(curFunc, pc, entry))
 			}
 			if err == nil {
+				// A lone f(...x) reads x's own elements, which x need not keep: script run before a
+				// callee frame takes them (a proxy's trap lookup) can empty x.
+				mark := vm.holdRoots(args...)
 				vm.pubCall(frame, pc, entry)
 				res, err = vm.Call(vm.getReg(frame, b+1), vm.getReg(frame, b), args)
 				vm.callIPFrame = 0
+				vm.releaseRoots(mark)
 			}
 			if err != nil {
 				if catch(err) {

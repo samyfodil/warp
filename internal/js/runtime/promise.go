@@ -304,7 +304,10 @@ func (vm *VM) resolvePromise(promCell uint32, v value.Value) error {
 			vm.fulfillPromise(promCell, v)
 			return nil
 		}
+		// v can be Go's alone (what a job's handler answered), and the lookup can run script.
+		mark := vm.holdRoots(v)
 		then, terr := vm.getThen(v)
+		vm.releaseRoots(mark)
 		if terr != nil {
 			if te, ok := terr.(*ThrownError); ok { // a throwing `then` getter rejects the promise
 				vm.resolvedHook(promCell)
@@ -354,6 +357,9 @@ func (vm *VM) runResolveThenable(react uint32) error {
 	if err != nil {
 		return err
 	}
+	// The resolving functions are Go's alone until then's frame takes them, and a then that is a
+	// proxy runs script first.
+	defer vm.releaseRoots(vm.holdRoots(resolve, reject))
 	if _, err := vm.call2(then, thenable, resolve, reject); err != nil {
 		if te, ok := err.(*ThrownError); ok {
 			_, e := vm.call1(reject, value.Undefined, te.Value)
@@ -580,14 +586,18 @@ func (vm *VM) reactionJob(react uint32) error {
 	cap := vm.readU32(react, value.ReactCapOff)
 	// completeFulfill/completeReject finish the reaction: through the result [[Capability]]'s
 	// resolve/reject when one is attached (a non-%Promise% species then), else by settling the
-	// native derived promise directly (the %Promise% fast path).
+	// native derived promise directly (the %Promise% fast path). What the handler answered or threw
+	// lives in Go alone until the callee's frame takes it, and a resolve or reject that is a proxy
+	// runs script first (its trap lookup), so it is held for the call.
 	completeFulfill := func(v value.Value) error {
 		if cap != 0 {
 			resolve, err := vm.getMember(cap, "resolve")
 			if err != nil {
 				return err
 			}
+			mark := vm.holdRoots(v)
 			_, err = vm.call1(resolve, value.Undefined, v)
+			vm.releaseRoots(mark)
 			return err
 		}
 		return vm.resolvePromise(derived, v)
@@ -598,7 +608,9 @@ func (vm *VM) reactionJob(react uint32) error {
 			if err != nil {
 				return err
 			}
+			mark := vm.holdRoots(v)
 			_, err = vm.call1(reject, value.Undefined, v)
+			vm.releaseRoots(mark)
 			return err
 		}
 		vm.rejectPromise(derived, v)
