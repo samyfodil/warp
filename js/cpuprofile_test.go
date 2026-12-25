@@ -3,6 +3,7 @@ package js
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"runtime/pprof"
 	"strings"
@@ -96,6 +97,34 @@ func (f *cpuProfileFile) hits(path ...string) int {
 	return total
 }
 
+// sampled is a profile take made that check finds nothing wrong with, taken up to 10 times: a loaded
+// or virtual machine can starve the sampler thread through a span as short as a test's (macOS
+// coalesces its timers), V8's as this one. check says what is wrong, "" for nothing.
+func sampled(t *testing.T, take func() *cpuProfileFile, check func(*cpuProfileFile) string) *cpuProfileFile {
+	t.Helper()
+	var why string
+	for range 10 {
+		f := take()
+		if why = check(f); why == "" {
+			return f
+		}
+	}
+	t.Fatal(why)
+	return nil
+}
+
+// profileRun is the profile, at interval, of running src.
+func profileRun(t *testing.T, r *Runtime, interval time.Duration, src string) *cpuProfileFile {
+	t.Helper()
+	if err := r.StartCPUProfile(interval); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.RunString(src); err != nil {
+		t.Fatal(err)
+	}
+	return readCPUProfile(t, r.StopCPUProfile())
+}
+
 // A profile charges a hot function's samples to it, under the function that calls it, on every
 // tier, each to the line of its body it ran (positionTicks).
 func TestCPUProfileJS(t *testing.T) {
@@ -111,17 +140,12 @@ func TestCPUProfileJS(t *testing.T) {
 			function outer(ms) { const end = Date.now() + ms; let t = 0; while (Date.now() < end) t += fns[0](1e6); return t; }`); err != nil {
 			t.Fatal(err)
 		}
-		if err := r.StartCPUProfile(time.Millisecond); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := r.RunString(`outer(150)`); err != nil {
-			t.Fatal(err)
-		}
-		f := readCPUProfile(t, r.StopCPUProfile())
-		all, hot := len(f.Samples), f.hits("outer", "hot")
-		if hot < 10 || hot*2 < all {
-			t.Fatalf("interp=%v: %d of %d samples in outer>hot", opts != nil, hot, all)
-		}
+		f := sampled(t, func() *cpuProfileFile { return profileRun(t, r, time.Millisecond, `outer(150)`) }, func(f *cpuProfileFile) string {
+			if all, hot := len(f.Samples), f.hits("outer", "hot"); hot < 10 || hot*2 < all {
+				return fmt.Sprintf("interp=%v: %d of %d samples in outer>hot", opts != nil, hot, all)
+			}
+			return ""
+		})
 		for _, n := range f.Nodes {
 			if n.CallFrame.FunctionName != "hot" {
 				continue
@@ -149,22 +173,20 @@ func TestCPUProfileJS(t *testing.T) {
 // Ablate: drop profEnterHost's isCallback test; the time goes to nodes "now", "parse" and "sqrt".
 func TestCPUProfileBuiltins(t *testing.T) {
 	r := newRT(t)
-	if err := r.StartCPUProfile(time.Millisecond); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := r.RunString(`
+	f := sampled(t, func() *cpuProfileFile {
+		return profileRun(t, r, time.Millisecond, `
 		function useNow(ms) { const t = Date.now(); while (Date.now() - t < ms) {} }
 		function useJSON(ms) { const t = Date.now(); const s = JSON.stringify({ a: [1, 2, 3], b: 'x'.repeat(200) }); while (Date.now() - t < ms) JSON.parse(s); }
 		function useMath(ms) { const t = Date.now(); let s = 0; while (Date.now() - t < ms) for (let i = 0; i < 1000; i++) s += Math.sqrt(i) + Math.sin(i); return s; }
-		useNow(50); useJSON(50); useMath(50);`); err != nil {
-		t.Fatal(err)
-	}
-	f := readCPUProfile(t, r.StopCPUProfile())
-	for _, fn := range []string{"useNow", "useJSON", "useMath"} {
-		if n := f.hits(fn); n == 0 {
-			t.Errorf("no sample is %s's own", fn)
+		useNow(50); useJSON(50); useMath(50);`)
+	}, func(f *cpuProfileFile) string {
+		for _, fn := range []string{"useNow", "useJSON", "useMath"} {
+			if f.hits(fn) == 0 {
+				return fmt.Sprintf("no sample is %s's own", fn)
+			}
 		}
-	}
+		return ""
+	})
 	for _, n := range f.Nodes {
 		if n.CallFrame.ScriptID == "0" && !strings.HasPrefix(n.CallFrame.FunctionName, "(") {
 			t.Errorf("builtin %q has a node", n.CallFrame.FunctionName)
@@ -178,19 +200,17 @@ func TestCPUProfileBuiltins(t *testing.T) {
 // Ablate: skip frameInlined frames in profSample's emit; spin's samples are main's child's.
 func TestCPUProfileSpliced(t *testing.T) {
 	r := newRT(t)
-	if err := r.StartCPUProfile(time.Millisecond); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := r.RunString(`'use strict';
+	f := sampled(t, func() *cpuProfileFile {
+		return profileRun(t, r, time.Millisecond, `'use strict';
 		function spin(ms) { const end = Date.now() + ms; let s = 0; while (Date.now() < end) s++; return s; }
 		function main() { const outer = () => spin(80); return outer(); }
-		main();`); err != nil {
-		t.Fatal(err)
-	}
-	f := readCPUProfile(t, r.StopCPUProfile())
-	if n := f.hits("main", "outer", "spin"); n == 0 {
-		t.Fatalf("no sample in main>outer>spin (main>spin: %d)", f.hits("main", "spin"))
-	}
+		main();`)
+	}, func(f *cpuProfileFile) string {
+		if f.hits("main", "outer", "spin") == 0 {
+			return fmt.Sprintf("no sample in main>outer>spin (main>spin: %d)", f.hits("main", "spin"))
+		}
+		return ""
+	})
 	for _, n := range f.Nodes {
 		if c := n.CallFrame; c.FunctionName == "outer" && (c.LineNumber != 2 || c.ColumnNumber != 34 || c.ScriptID == "0") {
 			t.Fatalf("outer at %d:%d, script %s", c.LineNumber, c.ColumnNumber, c.ScriptID)
@@ -255,29 +275,34 @@ func TestCPUProfileHostAndIdle(t *testing.T) {
 	if _, err := r.RunString(`function caller() { spin(); }`); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.StartCPUProfile(time.Millisecond); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := r.RunString(`caller()`); err != nil {
-		t.Fatal(err)
-	}
-	r.SetProfileIdle(true)
-	time.Sleep(40 * time.Millisecond)
-	r.SetProfileIdle(false)
-	time.Sleep(20 * time.Millisecond)
-	f := readCPUProfile(t, r.StopCPUProfile())
-	// A loaded host's 1 ms ticker can fire a third as often (darwin CI), and unevenly: a windows-arm64
-	// runner's fired 13 times in the 60 ms spin ran while it averaged 0.61 a ms. Each part is held to
-	// a quarter of its share of the ticks the profile counted rather than to a count of them.
-	perMS := float64(len(f.Samples)) / (float64(f.EndTime-f.StartTime) / 1000)
-	for _, c := range []struct {
-		path []string
-		ms   float64
-	}{{[]string{"caller", "spin"}, 60}, {[]string{"(idle)"}, 40}, {[]string{"(program)"}, 20}} {
-		if n := f.hits(c.path...); n == 0 || float64(n) < c.ms*perMS/4 {
-			t.Fatalf("%d samples in %s, at %.2f a ms", n, strings.Join(c.path, ">"), perMS)
+	f := sampled(t, func() *cpuProfileFile {
+		if err := r.StartCPUProfile(time.Millisecond); err != nil {
+			t.Fatal(err)
 		}
-	}
+		if _, err := r.RunString(`caller()`); err != nil {
+			t.Fatal(err)
+		}
+		r.SetProfileIdle(true)
+		time.Sleep(40 * time.Millisecond)
+		r.SetProfileIdle(false)
+		time.Sleep(20 * time.Millisecond)
+		return readCPUProfile(t, r.StopCPUProfile())
+	}, func(f *cpuProfileFile) string {
+		// A loaded host's 1 ms ticker can fire a third as often (darwin CI), and unevenly: a
+		// windows-arm64 runner's fired 13 times in the 60 ms spin ran while it averaged 0.61 a ms. Each
+		// part is held to a quarter of its share of the ticks the profile counted rather than to a
+		// count of them.
+		perMS := float64(len(f.Samples)) / (float64(f.EndTime-f.StartTime) / 1000)
+		for _, c := range []struct {
+			path []string
+			ms   float64
+		}{{[]string{"caller", "spin"}, 60}, {[]string{"(idle)"}, 40}, {[]string{"(program)"}, 20}} {
+			if n := f.hits(c.path...); n == 0 || float64(n) < c.ms*perMS/4 {
+				return fmt.Sprintf("%d samples in %s, at %.2f a ms", n, strings.Join(c.path, ">"), perMS)
+			}
+		}
+		return ""
+	})
 	for _, n := range f.Nodes {
 		if c := n.CallFrame; c.FunctionName == "spin" && (c.URL != "" || c.ScriptID != "0") {
 			t.Errorf("spin's node is of script %q (id %s), want none", c.URL, c.ScriptID)
