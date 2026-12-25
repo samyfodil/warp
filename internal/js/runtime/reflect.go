@@ -327,6 +327,11 @@ func (vm *VM) createListFromArrayLike(v value.Value) ([]value.Value, error) {
 	if n > maxArgListLen {
 		return nil, vm.throwRange("too many arguments in function call")
 	}
+	// The elements read so far live in Go alone while the next index's getter runs, and where the
+	// caller lets JS collect (an object spread reading a proxy's ownKeys result) that getter can, so
+	// each is held (closeRoots) until the list is complete.
+	mark := vm.holdRoots()
+	defer vm.releaseRoots(mark)
 	out := make([]value.Value, 0, n)
 	for i := int64(0); i < n; i++ {
 		el, err := vm.idxGet(v.Ref(), i)
@@ -334,6 +339,7 @@ func (vm *VM) createListFromArrayLike(v value.Value) ([]value.Value, error) {
 			return nil, err
 		}
 		out = append(out, el)
+		vm.holdRoots(el)
 	}
 	return out, nil
 }
