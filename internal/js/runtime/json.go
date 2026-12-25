@@ -966,8 +966,8 @@ func (vm *VM) appendJSONOwnKeys(dst []uint32, ref uint32) ([]uint32, error) {
 	if keys, ok := vm.jsonOwnKeyRefs(dst, ref); ok {
 		return keys, nil
 	}
-	if t, h, ok := vm.proxyParts(ref); ok {
-		keys, err := vm.proxyEnumerableStringKeys(t, h)
+	if _, _, ok := vm.proxyParts(ref); ok {
+		keys, err := vm.proxyEnumerableStringKeys(ref)
 		if err != nil {
 			return dst, err
 		}

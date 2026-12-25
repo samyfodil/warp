@@ -90,7 +90,7 @@ func (vm *VM) annexbLookupAccessor(this, p value.Value, isGetter bool) (value.Va
 			if descV != value.Undefined {
 				return vm.descAccessorHalf(descV, isGetter), nil
 			}
-			proto, perr := vm.proxyGetProto(t, h)
+			proto, perr := vm.getProtoResult(ref) // through ref: the trap may have revoked it
 			if perr != nil {
 				return value.Undefined, perr
 			}
