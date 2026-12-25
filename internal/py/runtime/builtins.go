@@ -819,8 +819,7 @@ func (r *Runtime) mappingUpdate(d mem.Ref, src Value) error {
 	if err != nil {
 		return err
 	}
-	r.hold(ks)
-	keys, err := r.items(ks)
+	keys, err := r.keysList(src, ks)
 	if err != nil {
 		return err
 	}
@@ -831,6 +830,93 @@ func (r *Runtime) mappingUpdate(d mem.Ref, src Value) error {
 			return err
 		}
 		r.hold(v) // across the key's __hash__ and __eq__
+		err = r.dictSet(d, k, v)
+		r.dropRoots(mark)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// keysList is method_output_as_list of ks, what mapping m's keys() returned: the list itself, or
+// what iterating it yields.
+func (r *Runtime) keysList(m, ks Value) ([]Value, error) {
+	r.hold(ks)
+	if ks.Kind == model.KList {
+		return r.items(ks)
+	}
+	it, err := r.getIter(ks)
+	if err != nil {
+		if r.errIs(err, "TypeError") {
+			return nil, raise("TypeError", "%s.keys() returned a non-iterable (type %s)", r.typeName(m), r.typeName(ks))
+		}
+		return nil, err
+	}
+	return r.items(it)
+}
+
+// dictMergeNew is _PyDict_MergeEx(d, m, 2), a call's **m into its keywords d: a key d has already is
+// KeyError(key). A plain dict's entries go in as dictUpdate stores them; any other mapping goes
+// through the keys() it lists and its __getitem__, each key looked up in d first. A key and its
+// value are held while d's lookup and store run Python (a key's __eq__ or __hash__).
+func (r *Runtime) dictMergeNew(d mem.Ref, m Value) error {
+	mark := len(r.roots)
+	if u := r.unwrap(m); u.Kind == model.KDict && r.dictIterPlain(m) {
+		o := mem.Ref(u.Payload)
+		st := r.dictEntries(o)
+		entries := !r.isTable(st)
+		used := r.dictUsed(o)
+		for e := 0; e < used; e++ {
+			if !entries {
+				st = r.dictEntries(o)
+			}
+			k := r.recKey(st, e)
+			if k.Kind == 0 {
+				continue
+			}
+			v := r.recVal(st, e)
+			r.keepRoots(mark, k, v)
+			h := r.recHash(st, e)
+			if !r.isTable(st) && h == ^uint64(0) {
+				h--
+			}
+			if _, i, err := r.dictLookupHashed(d, k, h); err != nil || i >= 0 {
+				if err == nil {
+					err = r.keyError(k)
+				}
+				return err
+			}
+			if err := r.dictSetHashed(d, k, v, h); err != nil {
+				return err
+			}
+			if entries && r.dictEntries(o) != st || r.dictUsed(o) != used {
+				return raise("RuntimeError", "dict mutated during update")
+			}
+		}
+		return nil
+	}
+	ks, err := r.callMethod(m, "keys")
+	if err != nil {
+		return err
+	}
+	keys, err := r.keysList(m, ks)
+	if err != nil {
+		return err
+	}
+	mark = len(r.roots)
+	for _, k := range keys {
+		if _, i, _, err := r.dictLookup(d, k); err != nil || i >= 0 {
+			if err == nil {
+				err = r.keyError(k)
+			}
+			return err
+		}
+		v, err := r.getItem(m, k)
+		if err != nil {
+			return err
+		}
+		r.hold(v)
 		err = r.dictSet(d, k, v)
 		r.dropRoots(mark)
 		if err != nil {

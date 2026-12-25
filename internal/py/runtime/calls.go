@@ -697,7 +697,10 @@ func (r *Runtime) callEx(callee, args, kwargs Value) (Value, error) {
 	if kwargs.Kind == model.KDict {
 		keys, vals := r.dictRecords(mem.Ref(kwargs.Payload))
 		for i, k := range keys {
-			name, _ := r.strValue(k)
+			name, ok := r.strValue(k)
+			if !ok {
+				return Value{}, raise("TypeError", "keywords must be strings")
+			}
 			kwn = append(kwn, name)
 			kwv = append(kwv, vals[i])
 		}
@@ -720,33 +723,52 @@ func (r *Runtime) funcStr(f Value) string {
 	return r.typeName(f) + " object"
 }
 
-// dictMerge is a call's **mapping into its keyword dict: str keys only, none repeated. callee names
-// the function in the error.
+// dictMerge is DICT_MERGE, a call's **m into its keyword dict d (dictMergeNew), its errors reworded
+// as format_kwargs_error does: an AttributeError of one argument is m not being a mapping, a
+// KeyError of one a keyword given twice. callee names the function. Keys that are not strings are
+// the call's error (callEx).
 func (r *Runtime) dictMerge(d mem.Ref, m, callee Value) error {
-	if m.Kind != model.KDict {
+	err := r.dictMergeNew(d, m)
+	if err == nil {
+		return nil
+	}
+	if _, ok := r.soleArg(err, "AttributeError"); ok {
 		return raise("TypeError", "%s argument after ** must be a mapping, not %s", r.funcStr(callee), r.typeName(m))
 	}
-	entries := r.dictEntries(mem.Ref(m.Payload))
-	for e := 0; e < r.dictUsed(mem.Ref(m.Payload)); e++ {
-		k := r.recKey(entries, e)
-		if k.Kind == 0 {
-			continue
-		}
-		ks, ok := r.strValue(k)
-		if !ok {
-			return raise("TypeError", "keywords must be strings")
-		}
-		if _, dup, err := r.dictGet(d, k); err != nil || dup {
-			if err == nil {
-				err = raise("TypeError", "%s got multiple values for keyword argument '%s'", r.funcStr(callee), ks)
-			}
+	if k, ok := r.soleArg(err, "KeyError"); ok {
+		s, err := r.toStr(k)
+		if err != nil {
 			return err
 		}
-		if err := r.dictSet(d, k, r.recVal(entries, e)); err != nil {
-			return err
-		}
+		return raise("TypeError", "%s got multiple values for keyword argument '%s'", r.funcStr(callee), s)
 	}
-	return nil
+	return err
+}
+
+// soleArg is the argument of err when it is an exception of type name (or a subclass) with exactly
+// one.
+func (r *Runtime) soleArg(err error, name string) (Value, bool) {
+	pe, ok := err.(*PyError)
+	if !ok || !r.errIs(err, name) {
+		return Value{}, false
+	}
+	switch {
+	case pe.Exc.Kind == model.KExc:
+		args := r.excArgs(mem.Ref(pe.Exc.Payload))
+		if args.Kind != model.KTuple || r.tupleLen(mem.Ref(args.Payload)) != 1 {
+			return Value{}, false
+		}
+		return r.tupleAt(mem.Ref(args.Payload), 0), true
+	case pe.Args != nil:
+		if len(pe.Args) != 1 {
+			return Value{}, false
+		}
+		return pe.Args[0], true
+	case pe.Msg != "":
+		s, err := r.newStr(pe.Msg)
+		return s, err == nil
+	}
+	return Value{}, false
 }
 
 // valueSelf is the arguments of builtin id with an instance of a builtin subclass as self replaced
