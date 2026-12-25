@@ -49,7 +49,9 @@ cases.push(() => {
 cases.push(() => {
   print('--- refresh');
   let n = 0;
-  const t = setTimeout(() => { print('refreshed fired', n); next(); }, 20);
+  // Far longer than the interval: a tick late by a clock quantum (15.6 ms on Windows) must not let
+  // the timeout expire between two refreshes, in node as here.
+  const t = setTimeout(() => { print('refreshed fired', n); next(); }, 200);
   const iv = setInterval(() => {
     n++;
     t.refresh();
