@@ -2446,7 +2446,7 @@ func (vm *VM) relational(op bytecode.Op, a, b value.Value) (bool, error) {
 	if a, err = vm.toPrimitiveErr(a, hintNumber); err != nil { // ToPrimitive(number): user valueOf/toString
 		return false, err
 	}
-	if b, err = vm.toPrimitiveErr(b, hintNumber); err != nil {
+	if b, err = vm.toPrimitiveAfter(a, b, hintNumber); err != nil {
 		return false, err
 	}
 	if a.IsSymbol() || b.IsSymbol() { // a symbol operand is not a string, so it reaches ToNumber and throws
@@ -2668,7 +2668,7 @@ func (vm *VM) jsAdd(l, r value.Value) (value.Value, error) {
 	if err != nil {
 		return value.Undefined, err
 	}
-	rhs, err := vm.toPrimitiveInline(r, hintDefault)
+	rhs, err := vm.toPrimitiveAfter(lhs, r, hintDefault)
 	if err != nil {
 		return value.Undefined, err
 	}
