@@ -52,6 +52,25 @@ const (
 	hintString  = "string"
 )
 
+// toPrimitiveAfter is ToPrimitive(v, hint) for an operator's right operand once the left one's gave
+// held. That may be a value the conversion just made, which nothing but Go holds, and a v whose
+// conversion runs JS can collect, so held is rooted (closeRoots) while it runs.
+func (vm *VM) toPrimitiveAfter(held, v value.Value, hint string) (value.Value, error) {
+	if !v.IsObjectLike() {
+		return v, nil
+	}
+	mark := vm.holdRoots(held)
+	var p value.Value
+	var err error
+	if hint == hintNumber {
+		p, err = vm.toPrimitiveErr(v, hint)
+	} else {
+		p, err = vm.toPrimitiveInline(v, hint)
+	}
+	vm.releaseRoots(mark)
+	return p, err
+}
+
 // toPrimitiveErr is the spec ToPrimitive(input, hint): @@toPrimitive if present, else
 // OrdinaryToPrimitive (valueOf/toString in hint order). A primitive passes through. This is the
 // FALLIBLE form — it may run user code (a throwing valueOf/toString propagates) and reject a
