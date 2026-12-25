@@ -2735,6 +2735,8 @@ func (vm *VM) opSpread(dst, src value.Value, excluded []value.Value) error {
 		if err != nil {
 			return err
 		}
+		// The keys live in Go alone while each key's traps and getter run.
+		defer vm.releaseRoots(vm.holdRoots(keys...))
 		for _, k := range keys {
 			kr, name, kerr := vm.propKeyArg(k)
 			if kerr != nil {
