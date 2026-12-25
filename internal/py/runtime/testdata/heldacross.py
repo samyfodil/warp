@@ -1,8 +1,12 @@
 # A builtin's loop holds what it carries from one call into Python to the next, which can collect:
-# functools.reduce's result so far, math.sumprod's item of its first input while it asks the second.
+# functools.reduce's result so far, math.sumprod's item of its first input while it asks the second,
+# a mapping's item while its key hashes, a format field's value while its spec's fields are looked
+# up, zip's and map's items while the next iterator steps, filter's item while its test runs, and
+# itemgetter's and attrgetter's results while the next is looked up.
 import functools
 import gc
 import math
+import operator
 from fractions import Fraction
 
 log = []
@@ -106,3 +110,140 @@ class Right:
 # The second input's item outlives the first's __mul__, which lets go of it and collects.
 log.clear()
 print(math.sumprod(Making(lambda i: Left(), 3), Making(Right, 3)), log)
+
+
+class Key:
+    """A key whose hash runs Python that collects."""
+
+    def __init__(self, n):
+        self.n = n
+
+    def __hash__(self):
+        gc.collect()
+        return self.n
+
+    def __eq__(self, other):
+        return isinstance(other, Key) and other.n == self.n
+
+
+class Mapping:
+    """A mapping whose items only it made: nothing else holds the one __getitem__ returns."""
+
+    def keys(self):
+        log.append('keys')
+        return [Key(i) for i in range(3)]
+
+    def __getitem__(self, k):
+        log.append('get %d' % k.n)
+        return A(k.n)
+
+
+def update():
+    d = {}
+    d.update(Mapping())
+    return d
+
+
+# Each item outlives its key's hash, which collects, as the dict stores it.
+for make in (lambda: dict(Mapping()), lambda: {**Mapping()}, lambda: {'z': A(9), **Mapping()}, update):
+    log.clear()
+    d = make()
+    log.append('made')
+    print(sorted(v.n for v in d.values()), log)
+    del d
+
+
+class Field:
+    def __init__(self, name):
+        self.name = name
+
+    def __format__(self, spec):
+        gc.collect()
+        log.append('format %s %r' % (self.name, spec))
+        return self.name
+
+    def __del__(self):
+        log.append('del field %s' % self.name)
+
+    def __str__(self):
+        gc.collect()
+        return Field('str ' + self.name).name
+
+    @property
+    def attr(self):
+        gc.collect()
+        return Field(self.name + '.attr')
+
+
+class Width(Field):
+    def __format__(self, spec):
+        gc.collect()
+        return '8'
+
+
+class Fields:
+    def __getitem__(self, k):
+        log.append('get %s' % k)
+        gc.collect()
+        return Width(k) if k == 'w' else Field(k)
+
+
+# A field's value outlives the lookups its spec's own fields make, until it is formatted; one
+# converted first is let go of once it is.
+for fmt in ('{a:{b}} {c}', '{a.attr:{b.attr}>{c}}', '{a!s:>{w}}|'):
+    log.clear()
+    print(repr(fmt.format_map(Fields())), log)
+
+
+class Named:
+    """What only the iterator made: the item it hands out is held by nothing else."""
+
+    def __init__(self, name):
+        self.name = name
+
+
+class Naming:
+    def __init__(self, tag, n):
+        self.tag, self.i, self.n = tag, 0, n
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        gc.collect()
+        if self.i == self.n:
+            raise StopIteration
+        self.i += 1
+        return Named('%s%d' % (self.tag, self.i))
+
+
+# The first input's item outlives the next input's __next__, which collects.
+print([(a.name, b.name) for a, b in zip(Naming('a', 2), Naming('b', 2))])
+print([(a.name, b.name, c.name) for a, b, c in zip(Naming('a', 2), Naming('b', 2), Naming('c', 2), strict=True)])
+print(list(map(lambda a, b: (a.name, b.name), Naming('a', 2), Naming('b', 2))))
+
+
+class Truthy:
+    def __bool__(self):
+        gc.collect()
+        return True
+
+
+# filter's item outlives its test's result's __bool__, which collects.
+log.clear()
+print([x.n for x in filter(lambda x: Truthy(), Making(A, 3))], log)
+
+
+class Items:
+    def __getitem__(self, i):
+        gc.collect()
+        return Named('item%d' % i)
+
+    def __getattr__(self, name):
+        gc.collect()
+        return Named('attr ' + name)
+
+
+# Each result outlives the next one's lookup, which collects.
+print([x.name for x in operator.itemgetter(0, 1, 2)(Items())])
+print([x.name for x in operator.attrgetter('a', 'b', 'c')(Items())])
