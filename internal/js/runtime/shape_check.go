@@ -30,6 +30,9 @@ import (
 //	    allows.
 //	S6  a shape's lookup holds each of its entries once, by its edge's key and index, in a table at
 //	    most half full, and a probe for an entry's key finds the first entry of that key.
+//	S7  an edge's flags are its parent's and its own entry's (heap.Heap.ShapeEdgeFlags) but for the
+//	    closed bit, which an edge of MaxShapedProps entries has.
+//	S8  (heap-wide) the shape budget counts the bytes its trees hold, by their roots.
 
 // layoutCheckOn gates the collection hook; only SetLayoutCheckForTest sets it.
 var layoutCheckOn bool
@@ -62,6 +65,9 @@ func (vm *VM) checkLayouts() {
 		}
 		return true
 	})
+	if u, h := vm.heap.ShapeMetaUsed(), vm.heap.ShapeMetaHeld(); u != h {
+		panic(layoutFault{0, "S8", fmt.Sprintf("the shape budget counts %d bytes, its trees hold %d", u, h)})
+	}
 	layoutChecks++
 }
 
@@ -169,6 +175,13 @@ func (vm *VM) checkObjectShape(obj, s, count uint32, fail func(clause, format st
 		}
 		if name != key || attrs != vm.readU32(e, value.ShapeAttrsOff) {
 			fail("S3", "entry %d is (%#x, %#x), edge %#x says (%#x, %#x)", i, name, attrs, e, key, vm.readU32(e, value.ShapeAttrsOff))
+		}
+	}
+	for i, e := range edges[:n] {
+		f, pf := vm.readU32(e, value.ShapeFlagsOff), vm.readU32(edges[i+1], value.ShapeFlagsOff)
+		want := pf&^value.ShapeClosed | vm.heap.ShapeEdgeFlags(vm.readU32(e, value.ShapeKeyOff), vm.readU32(e, value.ShapeAttrsOff))
+		if f&^value.ShapeClosed != want || vm.readU32(e, value.ShapeNPropsOff) == value.MaxShapedProps && f&value.ShapeClosed == 0 {
+			fail("S7", "edge %#x has flags %#x, its parent %#x and its entry give %#x", e, f, pf, want)
 		}
 	}
 	vm.checkShapeLookup(obj, s, edges, fail)

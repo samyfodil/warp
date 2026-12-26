@@ -557,3 +557,27 @@ yet. `baseline/tier2a.go` reads a kind-2 way's prototype from its data (tier 2's
 A shape-keyed probe takes no kind 7: the collector clears ways only in a collection where a shape
 tree died, so a kind-7 way may outlive its prototype, whose ref a shape can then take. Kinds 3 and 4
 under such a ref are safe: every sweep moves the epoch they hold under.
+
+### Step 3, first half: transitions made in the kernel
+
+`SHAPESTEP` (both kernel files: `handDefineProp`, `handPropSet`'s append, `handAddPrivate`) makes a
+transition the tree lacks, as `heap.Heap.ShapeChild` makes it, when the parent is not closed, has no
+child yet (trans word 0), has the object's count of entries, lacks the key on its path (a caller
+skips its scan for the name on a transition, so an edge must never name a key the object holds), is
+young or remembered (its trans word takes the child's ref with no barrier), and the tree's bound
+(`ShapeTreeBudget`), the metadata budget and the allocation buffer (with `labRefill`) have room. The
+child is bump-allocated and written whole: parent, key, attributes, count, flags (the parent's but
+closed, the edge's, closed at `MaxShapedProps`), prototype, root, layout and the direct value's
+displacement. Anything else hands off as before.
+
+The budget moved where a kernel can count against it: the bytes and the limit are the header's
+`mem.HdrShapeMeta` words, and a tree's shapes are its root's count of shapes, so the kernel's shape is
+one `INCL` of the root's count and one add to the header word, neither a ref, so neither needs a
+barrier. Go keeps only a tree's tables (transition and lookup) by its root, and a dead root returns
+its tables' bytes and its count's shapes. The layout checker gained S7 (an edge's flags) and S8 (the
+budget equals what the trees hold).
+
+What still hands off (shift 4 census of the failing tests' handoffs, Go's `ShapeChild` run from a
+handoff, by the parent's state): almost every remaining edge is from an old parent with a table, the
+realm's root of a capacity (old, unremembered or remembered), plus a few old parents with one child.
+The second half needs the kernel barrier (perf-arena-remset) and table inserts in the kernel.

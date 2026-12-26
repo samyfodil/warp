@@ -411,14 +411,9 @@ pstr: \
 	CMP  w, t; \
 	BNE  shnone
 
-// SHAPESTEP is an append's shape step (docs/45): the shape an object takes when it gains the entry
-// key of the attributes attrs (attrsHi their term of the table's hash: hkDataAttrs and hkDataAttrsHi
-// for a data entry), left in hkScratch2: its shape's transition for the entry, the one child or the table's way; for an unshaped, empty, plain object with the realm's
-// Object.prototype, the realm's root of its capacity (SHROOT). An unshaped object otherwise stays so
-// (0). A transition not made yet hands off, and the bytecode tier's append makes it, unless the shape
-// is closed (value.ShapeClosed): then the object demotes, as the bytecode tier's would. obj is the
-// object's address, cnt its count; s, t, i, w and m are scratch.
-#define SHAPESTEP(obj, key, cnt, s, t, i, w, m, attrs, attrsHi) \
+// SHAPESTEP is an append's shape step (docs/45), hand_amd64.s's, the transition it makes too. obj is
+// the object's address, cnt its count; s, t, i, w and m are scratch.
+#define SHAPESTEP(obj, key, cnt, s, t, i, w, m, attrs, attrsHi, edge) \
 	MOVWU const_hkObjShape(obj), s; \
 	CBNZ s, shstep; \
 	CBNZ cnt, shnone; \
@@ -477,9 +472,96 @@ shmiss: \
 	SHROOT(obj, s, t, w); \
 shclosed: \
 	ADD  s, R1, t; \
-	MOVWU const_hkShapeFlags(t), t; \
-	TBZ  $const_hkShapeClosedBit, t, handoff; \
-	B    shnone; \
+	MOVWU const_hkShapeFlags(t), i; \
+	TBNZ $const_hkShapeClosedBit, i, shnone; \
+	MOVWU const_hkShapeTrans(t), i; \
+	CBNZ i, handoff; \
+	MOVWU const_hkShapeNProps(t), i; \
+	CMP  cnt, i; \
+	BNE  handoff; \
+	MOVD t, w; \
+shwalk: \
+	MOVWU const_hkShapeKey(w), i; \
+	CMP  key, i; \
+	BEQ  handoff; \
+	MOVWU const_hkShapeParent(w), i; \
+	ADD  i, R1, w; \
+	CBNZ i, shwalk; \
+	MOVBU const_hkGCFlags(t), i; \
+	TBZ  $const_hkOldBit, i, shyoung; \
+	TBZ  $const_hkRememberedBit, i, handoff; \
+shyoung: \
+	MOVWU const_hkShapeRoot(t), i; \
+	ADD  i, R1, m; \
+	MOVWU const_hkShapeCount(m), w; \
+	CMP  $const_hkShapeTreeBudget, w; \
+	BHS  handoff; \
+	MOVWU const_hkShapeMetaUsed(R1), w; \
+	ADD  $const_hkShapeTotal, w, w; \
+	MOVWU const_hkShapeMetaLimit(R1), i; \
+	CMP  i, w; \
+	BHI  handoff; \
+shbump: \
+	MOVD const_hkHeapNext(R1), i; \
+	ADD  $const_hkShapeTotal, i, w; \
+	MOVD const_hkHeapLimit(R1), s; \
+	CMP  s, w; \
+	BHI  shrefill; \
+	MOVD w, const_hkHeapNext(R1); \
+	ADD  i, R1, w; \
+	MOVD $const_hkShapeHeader, s; \
+	MOVD s, (w); \
+	MOVWU const_hkShapeCount(m), s; \
+	ADD  $1, s, s; \
+	MOVW s, const_hkShapeCount(m); \
+	MOVWU const_hkShapeMetaUsed(R1), s; \
+	ADD  $const_hkShapeTotal, s, s; \
+	MOVW s, const_hkShapeMetaUsed(R1); \
+	SUB  R1, m, s; \
+	MOVW s, const_hkShapeRoot(w); \
+	SUB  R1, t, s; \
+	MOVW s, const_hkShapeParent(w); \
+	MOVW key, const_hkShapeKey(w); \
+	MOVD $attrs, s; \
+	MOVW s, const_hkShapeAttrs(w); \
+	MOVD ZR, const_hkShapeTrans(w); \
+	MOVD ZR, const_hkShapeLookup(w); \
+	MOVWU const_hkShapeProto(t), s; \
+	MOVW s, const_hkShapeProto(w); \
+	MOVWU const_hkShapeLayout(t), s; \
+	MOVW s, const_hkShapeLayout(w); \
+	MOVWU const_hkShapeNProps(t), m; \
+	ADD  $1, m, m; \
+	MOVW m, const_hkShapeNProps(w); \
+	MOVBU const_hkShapeLayout(t), s; \
+	CMP  s, m; \
+	BHI  shextent; \
+	MOVD $const_hkPropEntry, s; \
+	MUL  m, s, s; \
+	ADD  $(const_hkShapeDispBase-const_hkPropEntry), s, s; \
+	MOVW s, const_hkShapeValueDisp(w); \
+shextent: \
+	MOVWU const_hkShapeFlags(t), s; \
+	AND  $const_hkShapeInherited, s, s; \
+	CMP  $const_hkMaxShapedProps, m; \
+	BNE  shopen; \
+	ORR  $const_hkShapeClosed, s, s; \
+shopen: \
+	MOVD $edge, m; \
+	ORR  m, s, s; \
+	ADD  key, R1, m; \
+	MOVBU (m), m; \
+	CMP  $const_hkTagSymbol, m; \
+	BNE  shsym; \
+	ORR  $const_hkShapeHasSymbol, s, s; \
+shsym: \
+	MOVW s, const_hkShapeFlags(w); \
+	MOVW i, const_hkShapeTrans(t); \
+	MOVD i, t; \
+	B    shdone; \
+shrefill: \
+	REFILL(shbump); \
+	B    handoff; \
 shhit: \
 	MOVWU (const_hkSTEntries+8)(s), t; \
 	B    shdone; \
@@ -2823,7 +2905,7 @@ keyed:
 slotkey:
 	MOVWU 8(R11), R5
 key:
-	SHAPESTEP(R4, R5, R6, R13, R14, R15, R16, R7, const_hkDataAttrs, const_hkDataAttrsHi)
+	SHAPESTEP(R4, R5, R6, R13, R14, R15, R16, R7, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge)
 	// R8: the direct block's capacity, from the cell's size.
 	MOVWU const_hkCellSize(R4), R13
 	MOVD $const_hkDirectProps, R8
@@ -4724,7 +4806,7 @@ append:
 	MOVWU const_hkObjCount(R4), R6
 	CMP  $const_hkAppendMax, R6
 	BHS  handoff
-	SHAPESTEP(R4, R5, R6, R13, R14, R15, R16, R7, const_hkDataAttrs, const_hkDataAttrsHi)
+	SHAPESTEP(R4, R5, R6, R13, R14, R15, R16, R7, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge)
 	MOVWU const_hkCellSize(R4), R13
 	MOVD $const_hkDirectProps, R8
 	CMP  $const_hkObjTotal, R13
@@ -9445,7 +9527,7 @@ hashless:
 	CMP  $const_hkAppendMax, R6
 	BHS  handoff
 	MOVWU 8(R11), R5
-	SHAPESTEP(R4, R5, R6, R13, R14, R15, R16, R7, const_hkPrivAttrs, const_hkPrivAttrsHi)
+	SHAPESTEP(R4, R5, R6, R13, R14, R15, R16, R7, const_hkPrivAttrs, const_hkPrivAttrsHi, const_hkPrivEdge)
 	// R8: the direct block's capacity, from the cell's size.
 	MOVWU const_hkCellSize(R4), R13
 	MOVD $const_hkDirectProps, R8

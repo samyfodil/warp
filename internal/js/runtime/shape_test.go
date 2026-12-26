@@ -257,6 +257,71 @@ func TestShapeKernelAppends(t *testing.T) {
 	}
 }
 
+// TestShapeKernelTransitions: machine code makes the transitions its appends take from a young or
+// remembered shape with no child yet, as the bytecode tier makes them, for property writes, a symbol
+// key and private fields, and makes none for a literal's define of a key the object holds: the
+// first object of a tree hands off only an edge from a parent that is old or has a child, the trees
+// match edge for edge, and the checker holds under a collection at every allocation exit, its budget
+// clause (S8) through constructors whose trees die with their kernel-made shapes.
+func TestShapeKernelTransitions(t *testing.T) {
+	defer SetShapesForTest(true)()
+	defer SetLayoutCheckForTest(true)()
+	const src = `
+		var sym = Symbol("s");
+		function mk(i) { var o = new Object(); o.ka = i; o.kb = i; o.kc = i; o.kd = i; o.ke = i; o.kf = i; o.kg = i; o.kh = i; o.ki = i; o.kj = i; return o; }
+		function ms(i) { var o = new Object(); o.sa = i; o[sym] = i; o.sb = i; o.sc = i; return o; }
+		class K { #p = 1; #q = 2; #r = 3; constructor() { this.f = 1; this.g = 2; } m() { return this.#p + this.#q + this.#r; } }
+		function mkp(i) { function C(i) { this.x = i; this.y = i; this.z = i; } return new C(i); }
+		function dup(i) { var o = {p: i, q: i, ["p"]: i + 1}; o.r = i; return o; }
+		var a = mk(1), b = mk(2), c = ms(1), d = ms(2), k = new K(), k2 = new K(), e = dup(1), f = dup(2);
+		for (var j = 0; j < 30; j++) mkp(j);`
+	type edge struct {
+		key                                string
+		attrs, nprops, flags, disp, layout uint32
+	}
+	chain := func(v *VM, name string) []edge {
+		var es []edge
+		for e := v.globalShape(t, name); e != 0; e = v.readU32(e, value.ShapeParentOff) {
+			k := ""
+			if kr := v.readU32(e, value.ShapeKeyOff); kr != 0 {
+				k = v.keyName(kr)
+			}
+			es = append(es, edge{k, v.readU32(e, value.ShapeAttrsOff), v.readU32(e, value.ShapeNPropsOff),
+				v.readU32(e, value.ShapeFlagsOff), v.readU32(e, value.ShapeValueDispOff), v.readU32(e, value.ShapeLayoutOff)})
+		}
+		return es
+	}
+	n := 0
+	ZZBaselineStepHook = func(op bytecode.Op) {
+		if op == bytecode.OpSetProp || op == bytecode.OpSetIndex || op == bytecode.OpAddPrivate {
+			n++
+		}
+	}
+	runGetPropProgram(t, compileProgram(t, src), true)
+	ZZBaselineStepHook = nil
+	nv := shapeVM(t, src, true)
+	bv := shapeVM(t, src, false)
+	for _, p := range [][2]string{{"a", "b"}, {"c", "d"}, {"k", "k2"}, {"e", "f"}} {
+		if s := nv.globalShape(t, p[0]); s == 0 || s != nv.globalShape(t, p[1]) {
+			t.Errorf("%s %#x, %s %#x: want one shape", p[0], s, p[1], nv.globalShape(t, p[1]))
+		}
+		got, want := chain(nv, p[0]), chain(bv, p[0])
+		if len(got) != len(want) {
+			t.Fatalf("%s: %d edges, the bytecode tier's %d", p[0], len(got), len(want))
+		}
+		for i := range got {
+			if got[i] != want[i] {
+				t.Errorf("%s edge %d: %+v, the bytecode tier's %+v", p[0], i, got[i], want[i])
+			}
+		}
+	}
+	// With no collection between them, only the first edges of mk's and ms's trees hand off: the
+	// realm's root is old and has a table. A constructor's root is young.
+	if n > 2 {
+		t.Errorf("%d append handoffs, want at most 2", n)
+	}
+}
+
 // TestShapeWaysRead: a property read in machine code of objects of two layouts at one name fills the
 // name's two shape ways and reads through both, four layouts take turns in them, and an object whose layout changed under a way
 // (a rollback, a demotion, a reattribute, a value write) reads what it holds; under a collection at

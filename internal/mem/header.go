@@ -39,6 +39,7 @@ import "unsafe"
 //	HdrIdxFreeProto    the VM (the prototype whose chain holds no indexed property, vm.protoChainIndexed)
 //	HdrLabEnd .. HdrLabEntries mem and the inline allocators' refill (jitcore labRefill), which
 //	               moves the buffer on to the batch's next block as Go does (Memory.advanceLAB)
+//	HdrShapeMeta   the heap (its shape metadata bytes and limit; kernels that make a shape add to it)
 //	HdrRealmID         the VM (the running realm's number, published by loadRealm)
 //	HdrHostCall        the call kernel sets it, the native driver clears it (a handoff's host callee)
 //	HdrRealmProtos     the VM (the wrapper-prototype table cell's ref, written when it is made)
@@ -281,8 +282,11 @@ const (
 	HdrLabEntries = HdrLabCall + 8
 	LabBatchMax   = 8
 	LabEntrySize  = 16
+	// HdrShapeMeta is the heap's shape metadata budget (docs/45): the u32 bytes live trees hold, then
+	// the u32 limit, both the heap's, which a kernel that makes a shape counts it against.
+	HdrShapeMeta = HdrLabEntries + LabBatchMax*LabEntrySize
 	// HeaderSize is the machine-visible header's size, where the reserved zone ends.
-	HeaderSize = HdrLabEntries + LabBatchMax*LabEntrySize
+	HeaderSize = HdrShapeMeta + 16
 	// StrCursorMin is the bytes of the shortest string the string cursor is kept for: a shorter one
 	// is walked from its start.
 	StrCursorMin = 64
