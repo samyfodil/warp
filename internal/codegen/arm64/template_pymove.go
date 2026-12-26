@@ -42,7 +42,7 @@ func (t *tmpl) pyMove(a, b uint16, pool bool) bool {
 	t.ldrAbs(15, base, d+payloadOff)
 	t.ldrAbs(9, regWindow, t.slot(a))
 	t.ldrAbs(11, regWindow, t.slot(a)+payloadOff)
-	t.pyIncRef(13, 15, &s)
+	t.pyIncRefShared(&s)
 	t.strX(13, t.slot(a))
 	t.strX(15, t.slot(a)+payloadOff)
 	// An old value this write would leave at zero goes to Go, which lets go of it and then of the

@@ -1064,8 +1064,14 @@ func (t *tmpl) pyCounted(k, p byte, none *[]int) {
 
 // pyIncRef counts one more reference to the value of kind register k and payload register p, as
 // incRef does: a mortal live object's count goes up, an immortal one's stays; a dead one, which incRef
-// revives, joins slow. It uses w.
+// revives, joins slow. It uses w; the value of R12 and R13 is counted in the shared kernel
+// jitcore.HandPyIncRef when t enters kernels directly, using no register.
 func (t *tmpl) pyIncRef(k, p, w byte, slow *[]int) {
+	if k == pcR12 && p == pcR13 && !t.indirect {
+		t.pyCallStub(jitcore.HandPyIncRef)
+		*slow = append(*slow, t.a.jLongCond(0x85))
+		return
+	}
 	var none []int
 	t.pyCounted(k, p, &none)
 	t.pyMem(0x8B, w, p, -mem.CellPrefixSize)
@@ -1872,12 +1878,19 @@ func (t *tmpl) pyForIter(b, c uint16) {
 	}
 	t.pyLoadReg(3, slot(c))
 	t.pyLoadReg(8, slot(c)+payloadOff)
-	t.pyOldCheck(&slow)
-	t.pyIncRef(12, 13, 11, &slow)
-	t.pyMem(0x89, 9, 10, pyIterPos)
-	t.pyStoreReg(12, slot(c))
-	t.pyStoreReg(13, slot(c)+payloadOff)
-	t.pyDecRef(3, 8, 11)
+	store := func() {
+		t.pyMem(0x89, 9, 10, pyIterPos)
+		t.pyStoreReg(12, slot(c))
+		t.pyStoreReg(13, slot(c)+payloadOff)
+	}
+	if t.owe || len(t.pyLoose) == 0 {
+		t.pySwapCounts(3, 8, 11, &slow, store)
+	} else {
+		t.pyOldCheck(&slow)
+		t.pyIncRef(12, 13, 11, &slow)
+		store()
+		t.pyDecRef(3, 8, 11)
+	}
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)

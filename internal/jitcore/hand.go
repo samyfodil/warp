@@ -429,6 +429,9 @@ const (
 	// R8) one fewer. It answers with the zero flag set, or clear with nothing changed when the old value's
 	// count would reach zero or the new value is dead (codegen pyWriteCounted).
 	HandPyCountedSwap
+	// HandPyIncRef counts one more reference to the value of kind R12 and payload R13 (arm64 R13, R15),
+	// entered as HandPyCountedSwap: the zero flag clear, with nothing changed, for a dead object.
+	HandPyIncRef
 	NumHand
 )
 

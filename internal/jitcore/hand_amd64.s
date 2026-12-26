@@ -307,6 +307,8 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1176(DI)
 	LEAQ ·handPyCountedSwap(SB), AX
 	MOVQ AX, 1184(DI)
+	LEAQ ·handPyIncRef(SB), AX
+	MOVQ AX, 1192(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -16488,5 +16490,23 @@ done:
 	XORL R11, R11
 	RET
 fail:
+	TESTQ SP, SP
+	RET
+
+// handPyIncRef: HandPyIncRef, entered by CALL, returning by RET. Uses no register.
+TEXT ·handPyIncRef(SB), NOSPLIT|NOFRAME, $0-0
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(R12*1)
+	JEQ  done
+	TESTQ R13, R13
+	JEQ  done
+	TESTQ $const_hkPyRCImmortalDead, -const_hkCellPrefix(SI)(R13*1)
+	JNE  special
+	ADDQ $const_hkPyRCOne, -const_hkCellPrefix(SI)(R13*1)
+done:
+	CMPQ R13, R13
+	RET
+special:
+	TESTQ $const_hkPyRCImmortal, -const_hkCellPrefix(SI)(R13*1)
+	JNE  done
 	TESTQ SP, SP
 	RET

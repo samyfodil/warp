@@ -390,7 +390,7 @@ func (t *tmpl) pyLoadMethod(a, b uint16, site uint32) {
 		t.pyIncRefCheck(8, 11, &s)
 	}
 	// Every check before the first write.
-	t.pyIncRef(13, 15, &s)
+	t.pyIncRefShared(&s)
 	t.strX(13, t.slot(a))
 	t.strX(15, t.slot(a)+payloadOff)
 	if self {
@@ -502,7 +502,7 @@ func (t *tmpl) pySuperMethod(a, b uint16, site uint32) {
 	t.pyIncRefCheck(13, 15, &s)
 	t.pyIncRefCheck(8, 11, &s)
 	// Every check before the first write.
-	t.pyIncRef(13, 15, &s)
+	t.pyIncRefShared(&s)
 	t.strX(13, t.slot(a))
 	t.strX(15, t.slot(a)+payloadOff)
 	t.pyIncRef(8, 11, &s)

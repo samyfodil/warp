@@ -1748,12 +1748,19 @@ func (t *tmpl) pyForIter(b, c uint16) {
 	writeAt := len(t.a.buf)
 	t.ldrAbs(7, regWindow, t.slot(c))
 	t.ldrAbs(8, regWindow, t.slot(c)+payloadOff)
-	t.pyOldCheck(&s)
-	t.pyIncRef(13, 15, &s)
-	t.a.strX(11, 9, pyIterPos)
-	t.strX(13, t.slot(c))
-	t.strX(15, t.slot(c)+payloadOff)
-	t.pyDecRef(7, 8)
+	store := func() {
+		t.a.strX(11, 9, pyIterPos)
+		t.strX(13, t.slot(c))
+		t.strX(15, t.slot(c)+payloadOff)
+	}
+	if t.owe || len(t.pyLoose) == 0 {
+		t.pySwapCounts(7, 8, &s, store)
+	} else {
+		t.pyOldCheck(&s)
+		t.pyIncRef(13, 15, &s)
+		store()
+		t.pyDecRef(7, 8)
+	}
 	t.pyRelease()
 	t.edge(EdgeToNext)
 
@@ -2106,4 +2113,11 @@ func (t *tmpl) pySwapCounts(k, p byte, s *pySlow, store func()) {
 	t.pyCallStub(jitcore.HandPyCountedSwap)
 	s.conds = append(s.conds, t.a.bCond(condNE))
 	store()
+}
+
+// pyIncRefShared is pyIncRef of the value of kind X13 and payload X15 in the shared kernel
+// jitcore.HandPyIncRef. It uses X10, X12, X16 and X17.
+func (t *tmpl) pyIncRefShared(s *pySlow) {
+	t.pyCallStub(jitcore.HandPyIncRef)
+	s.conds = append(s.conds, t.a.bCond(condNE))
 }

@@ -308,6 +308,8 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1176(R3)
 	MOVD $·handPyCountedSwap(SB), R4
 	MOVD R4, 1184(R3)
+	MOVD $·handPyIncRef(SB), R4
+	MOVD R4, 1192(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.
@@ -16502,5 +16504,26 @@ done:
 	CMP  ZR, ZR
 	JMP  (R17)
 fail:
+	CMN  $1, ZR
+	JMP  (R17)
+
+// handPyIncRef: HandPyIncRef, returning to R17. Uses R10 and R12.
+TEXT ·handPyIncRef(SB), NOSPLIT|NOFRAME, $0-0
+	ADD  R13, R1, R10
+	MOVBU const_hkHdrPyCounted(R10), R10
+	TBZ  $0, R10, done
+	CBZ  R15, done
+	SUB  $const_hkCellPrefix, R15, R10
+	MOVD (R1)(R10), R12
+	TST  $const_hkPyRCImmortalDead, R12
+	BNE  special
+	ADD  $const_hkPyRCOne, R12
+	MOVD R12, (R1)(R10)
+done:
+	CMP  ZR, ZR
+	JMP  (R17)
+special:
+	TST  $const_hkPyRCImmortal, R12
+	BNE  done
 	CMN  $1, ZR
 	JMP  (R17)
