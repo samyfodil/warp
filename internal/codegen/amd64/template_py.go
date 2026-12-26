@@ -570,16 +570,29 @@ func (t *tmpl) pyCompare(op bytecode.Op, a, b, c uint16) {
 	}
 	t.a.emit(0x41, 0x0F, setInt, 0xC2) // setcc r10b
 	write := []int{t.pyJmp()}
-	t.patchAll(notInt)
+	floats, written := 0, 0
 	if op == bytecode.OpPyEq || op == bytecode.OpPyNe {
-		notStr := t.pyStrEq(&slow)
-		if op == bytecode.OpPyNe {
-			t.a.emit(0x41, 0x83, 0xF2, 0x01) // xor r10d, 1
-		}
-		write = append(write, t.pyJmp())
-		t.patchAll(notStr)
-		write = append(write, t.pyIdentityEq(op == bytecode.OpPyNe)...)
+		// Strs and identity in the cold part; floats come back.
+		t.outOfLine(notInt, func() {
+			var slow []int
+			notStr := t.pyStrEq(&slow)
+			if op == bytecode.OpPyNe {
+				t.a.emit(0x41, 0x83, 0xF2, 0x01) // xor r10d, 1
+			}
+			back := []int{t.pyJmp()}
+			t.patchAll(notStr)
+			back = append(back, t.pyIdentityEq(op == bytecode.OpPyNe)...)
+			t.a.patchRel32At(t.pyJmp(), floats)
+			for _, at := range back {
+				t.a.patchRel32At(at, written)
+			}
+			t.patchAll(slow)
+			t.handoff()
+		})
+	} else {
+		t.patchAll(notInt)
 	}
+	floats = t.a.label()
 	t.pyToDoubleExact(0, pyKindB, pyPayloadB, &slow)
 	t.pyToDoubleExact(1, pyKindC, pyPayloadC, &slow)
 	// Unordered sets ZF, PF and CF: a (above) and ae are false for it, = and != test PF too.
@@ -604,6 +617,7 @@ func (t *tmpl) pyCompare(op bytecode.Op, a, b, c uint16) {
 		t.a.emit(0x45, 0x08, 0xDA)       // or r10b, r11b
 	}
 	t.patchAll(write)
+	written = t.a.label()
 	t.a.emit(0x4D, 0x0F, 0xB6, 0xD2) // movzx r10, r10b
 	t.pyKind(model.KBool)
 	t.pyWrite(a, slow)
@@ -727,14 +741,14 @@ func (t *tmpl) pyContains(a, b, c uint16) {
 	t.a.emit(0x48, 0x3D) // cmp rax, KDict
 	t.a.u32(uint32(model.KDict))
 	notDict := t.a.jLongCond(0x85)
-	kernel := t.pyDictKernel(jitcore.GenPyDictHas, &slow)
+	hashed := t.pyDictHashed()
 	var missing, nohash []int
 	t.pyDictSlot(&slow, &missing, &nohash, -1)
 	t.a.emit(0x41, 0xBA) // mov r10d, 1
 	t.a.u32(1)
 	found := []int{t.pyJmp()}
-	t.patchAll(nohash)
-	kernel = append(kernel, t.pyDictKernelRun(jitcore.GenPyDictHas, &slow)...)
+	answer := 0
+	t.pyDictKernelCold(jitcore.GenPyDictHas, append(hashed, nohash...), &answer)
 	t.a.patchRel32At(notDict, t.a.label())
 	t.a.emit(0x48, 0x3D) // cmp rax, KSet
 	t.a.u32(uint32(model.KSet))
@@ -744,7 +758,7 @@ func (t *tmpl) pyContains(a, b, c uint16) {
 	slow = append(slow, t.a.jLongCond(0x85))
 	t.a.patchRel32At(set, t.a.label())
 	t.pyRunKernel(jitcore.GenPySetHas, &slow, [2]byte{pcRAX, pcR8}, [2]byte{pcRCX, pcR9})
-	t.patchAll(kernel)
+	answer = t.a.label()
 	t.a.emit(0x4D, 0x89, 0xEA) // mov r10, r13: the kernel's answer
 	found = append(found, t.pyJmp())
 	t.patchAll(missing)
@@ -766,22 +780,28 @@ func (t *tmpl) pySubscrBase(slow *[]int) {
 	}
 	t.a.emit(0x48, 0x3D) // cmp rax, KObj
 	t.a.u32(uint32(model.KObj))
-	other := t.a.jLongCond(0x85)
-	t.a.emit(0x49, 0xBA) // mov r10, the entry
-	t.a.u64(uint64(t.pySite))
-	t.pyArenaMem(false, []byte{0x8B}, pyaRAX, pyaRSI, pyaR10, value.PyICKindOff)
-	t.a.emit(0x25) // and eax, the kind
-	t.a.u32(value.PyICKindMask)
-	t.a.emit(0x83, 0xF8, value.PyICSubscrBase) // cmp eax, PyICSubscrBase
-	*slow = append(*slow, t.a.jLongCond(0x85))
-	t.pyClassGuard(slow)
-	t.pyArenaMem(true, []byte{0x81}, 7, pyaRSI, pyaR8, mem.CellHeaderSize+value.PyInstBaseOff) // cmp qword [base kind], KDict
-	t.a.u32(uint32(model.KDict))
-	*slow = append(*slow, t.a.jLongCond(0x85))
-	t.pyArenaMem(false, []byte{0x8B}, pyaR8, pyaRSI, pyaR8, mem.CellHeaderSize+value.PyInstBaseOff+payloadOff)
-	t.a.emit(0xB8) // mov eax, KDict
-	t.a.u32(uint32(model.KDict))
-	t.a.patchRel32At(other, t.a.label())
+	back := 0
+	t.outOfLine([]int{t.a.jLongCond(0x84)}, func() {
+		var slow []int
+		t.a.emit(0x49, 0xBA) // mov r10, the entry
+		t.a.u64(uint64(t.pySite))
+		t.pyArenaMem(false, []byte{0x8B}, pyaRAX, pyaRSI, pyaR10, value.PyICKindOff)
+		t.a.emit(0x25) // and eax, the kind
+		t.a.u32(value.PyICKindMask)
+		t.a.emit(0x83, 0xF8, value.PyICSubscrBase) // cmp eax, PyICSubscrBase
+		slow = append(slow, t.a.jLongCond(0x85))
+		t.pyClassGuard(&slow)
+		t.pyArenaMem(true, []byte{0x81}, 7, pyaRSI, pyaR8, mem.CellHeaderSize+value.PyInstBaseOff) // cmp qword [base kind], KDict
+		t.a.u32(uint32(model.KDict))
+		slow = append(slow, t.a.jLongCond(0x85))
+		t.pyArenaMem(false, []byte{0x8B}, pyaR8, pyaRSI, pyaR8, mem.CellHeaderSize+value.PyInstBaseOff+payloadOff)
+		t.a.emit(0xB8) // mov eax, KDict
+		t.a.u32(uint32(model.KDict))
+		t.a.patchRel32At(t.pyJmp(), back)
+		t.patchAll(slow)
+		t.handoff()
+	})
+	back = t.a.label()
 }
 
 // pyContainsStr is OpPyContains of a str in a str, as strings.Contains finds it: whether slot c's
@@ -1276,15 +1296,14 @@ func (t *tmpl) pyGetItem(a, b, c uint16) {
 	if !t.owe && t.pyTestedDeath(c) {
 		t.pyUncountedReg(pcRCX, &slow)
 	}
-	kernel := t.pyDictKernel(jitcore.GenPyDictSubscr, &slow)
+	hashed := t.pyDictHashed()
 	var nohash []int
 	t.pyElemOrDictSlot(&slow, -1, nil, &nohash)
 	t.pyMem(0x8B, 12, 10, pyElemKind)
 	t.pyMem(0x8B, 13, 10, pyElemKind+payloadOff)
-	kernel = append(kernel, t.pyJmp())
-	t.patchAll(nohash)
-	kernel = append(kernel, t.pyDictKernelRun(jitcore.GenPyDictSubscr, &slow)...)
-	t.patchAll(kernel)
+	answer := 0
+	t.pyDictKernelCold(jitcore.GenPyDictSubscr, append(hashed, nohash...), &answer)
+	answer = t.a.label()
 	t.pyWriteCounted(a, slow)
 	if calls {
 		// The continuation: __getitem__'s result, one reference, is in the out slot; slot a takes it
@@ -1553,37 +1572,37 @@ func (t *tmpl) pyKernelCall(k jitcore.HandKernel, slow *[]int, args [][2]byte, s
 	t.pyArenaMem(true, []byte{0x8B}, pcR13, pcRSI, pcRCX, mem.FrameHeaderSize+payloadOff)
 }
 
-// pyDictKernel is, for a dict (kind RAX, ref R8) and a key of a kind its kernels hash (kind RCX,
-// payload R9) other than a str, kernel k (jitcore.GenPyDictSubscr or GenPyDictHas) run on an
-// operand region past the out slot: the dict and the key its arguments. A kernel that declines hands
-// the instruction off with nothing changed; the answer, kind R12 and payload R13, takes the jumps
-// returned. Any other operands fall through.
-func (t *tmpl) pyDictKernel(k jitcore.HandKernel, slow *[]int) (answered []int) {
+// pyDictHashed returns the jumps taken for a dict (kind RAX, ref R8) and a key of a kind its kernels
+// hash (kind RCX, payload R9) other than a str; any other operands fall through.
+func (t *tmpl) pyDictHashed() (hashed []int) {
 	t.a.emit(0x48, 0x3D) // cmp rax, KDict
 	t.a.u32(uint32(model.KDict))
-	other := []int{t.a.jLongCond(0x85)}
-	var hashed []int
+	other := t.a.jLongCond(0x85)
 	for _, kind := range []uint64{model.KTuple, model.KInt, model.KNone, model.KBool} {
 		t.a.emit(0x48, 0x81, 0xF9) // cmp rcx, kind
 		t.a.u32(uint32(kind))
 		hashed = append(hashed, t.a.jLongCond(0x84))
 	}
-	other = append(other, t.pyJmp())
-	t.patchAll(hashed)
-	answered = t.pyDictKernelRun(k, slow)
-	t.patchAll(other)
-	return answered
+	t.a.patchRel32At(other, t.a.label())
+	return hashed
 }
 
-// pyDictKernelRun is pyDictKernel's kernel run on the dict of ref R8 and the key of kind RCX and
-// payload R9.
-func (t *tmpl) pyDictKernelRun(k jitcore.HandKernel, slow *[]int) []int {
-	t.a.emit(0xB8) // mov eax, KDict
-	t.a.u32(uint32(model.KDict))
-	t.pyRunKernel(k, slow, [2]byte{pcRAX, pcR8}, [2]byte{pcRCX, pcR9})
-	t.a.emit(0x49, 0x83, 0xFC, byte(value.KindMissing)) // cmp r12, KindMissing
-	*slow = append(*slow, t.a.jLongCond(0x84))
-	return []int{t.pyJmp()}
+// pyDictKernelCold runs kernel k (jitcore.GenPyDictSubscr or GenPyDictHas), in the cold part which
+// the jumps at sites enter, on an operand region past the out slot: the dict of ref R8 and the key of
+// kind RCX and payload R9 its arguments. Its answer, kind R12 and payload R13, goes on at *answer, set
+// by the time the cold part is placed; a kernel that declines, and a missing key, hand off.
+func (t *tmpl) pyDictKernelCold(k jitcore.HandKernel, sites []int, answer *int) {
+	t.outOfLine(sites, func() {
+		var slow []int
+		t.a.emit(0xB8) // mov eax, KDict
+		t.a.u32(uint32(model.KDict))
+		t.pyRunKernel(k, &slow, [2]byte{pcRAX, pcR8}, [2]byte{pcRCX, pcR9})
+		t.a.emit(0x49, 0x83, 0xFC, byte(value.KindMissing)) // cmp r12, KindMissing
+		slow = append(slow, t.a.jLongCond(0x84))
+		t.a.patchRel32At(t.pyJmp(), *answer)
+		t.patchAll(slow)
+		t.handoff()
+	})
 }
 
 // pyWriteCounted writes the value of kind R12 and payload R13 to slot a as the interpreter's slot

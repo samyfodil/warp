@@ -575,16 +575,28 @@ func (t *tmpl) pyCompare(op bytecode.Op, a, b, c uint16) {
 	t.a.emit32(0xEB00001F | 12<<16 | 11<<5) // cmp x11, x12
 	t.a.emit32(csetCond(13, intCond))
 	write := []int{t.a.bUncond()}
-	t.patchAll(notInt)
+	floats, written := 0, 0
 	if op == bytecode.OpPyEq || op == bytecode.OpPyNe {
-		notStr := t.pyStrEq(&s)
-		if op == bytecode.OpPyNe {
-			t.a.emit32(0xD24001AD) // eor x13, x13, #1
-		}
-		write = append(write, t.a.bUncond())
-		t.patchAll(notStr)
-		write = append(write, t.pyIdentityEq(op == bytecode.OpPyNe)...)
+		// Strs and identity in the cold part; floats come back.
+		t.outOfLine(pySlow{conds: notInt}, func() {
+			var cs pySlow
+			notStr := t.pyStrEq(&cs)
+			if op == bytecode.OpPyNe {
+				t.a.emit32(0xD24001AD) // eor x13, x13, #1
+			}
+			back := []int{t.a.bUncond()}
+			t.patchAll(notStr)
+			back = append(back, t.pyIdentityEq(op == bytecode.OpPyNe)...)
+			t.a.patchBUncond(t.a.bUncond(), floats)
+			for _, at := range back {
+				t.a.patchBUncond(at, written)
+			}
+			t.pyHandoff(&cs)
+		})
+	} else {
+		t.patchAll(notInt)
 	}
+	floats = len(t.a.buf)
 	t.pyToDoubleExact(0, 9, 11, &s)
 	t.pyToDoubleExact(1, 10, 12, &s)
 	t.a.emit32(0x1E612000) // fcmp d0, d1
@@ -592,6 +604,7 @@ func (t *tmpl) pyCompare(op bytecode.Op, a, b, c uint16) {
 	for _, at := range write {
 		t.a.patchBUncond(at, len(t.a.buf))
 	}
+	written = len(t.a.buf)
 	t.a.movz(14, uint16(model.KBool), 0)
 	t.pyResult(a, &s)
 }
@@ -715,13 +728,13 @@ func (t *tmpl) pyContains(a, b, c uint16) {
 	}
 	t.a.cmpXImm(9, uint32(model.KDict))
 	notDict := t.a.bCond(condNE)
-	kernel := t.pyDictKernel(jitcore.GenPyDictHas, &s)
+	hashed := t.pyDictHashed()
 	var missing, nohash []int
 	t.pyDictSlot(&s, &missing, &nohash, -1)
 	t.a.movz(13, 1, 0)
 	found := []int{t.a.bUncond()}
-	t.patchAll(nohash)
-	kernel = append(kernel, t.pyDictKernelRun(jitcore.GenPyDictHas, &s)...)
+	answer := 0
+	t.pyDictKernelCold(jitcore.GenPyDictHas, append(hashed, nohash...), &answer)
 	t.a.patchBCond(notDict, len(t.a.buf))
 	t.a.cmpXImm(9, uint32(model.KSet))
 	set := t.a.bCond(condEQ)
@@ -729,9 +742,7 @@ func (t *tmpl) pyContains(a, b, c uint16) {
 	s.conds = append(s.conds, t.a.bCond(condNE))
 	t.a.patchBCond(set, len(t.a.buf))
 	t.pyRunKernel(jitcore.GenPySetHas, &s, [2]byte{9, 11}, [2]byte{10, 12})
-	for _, at := range kernel {
-		t.a.patchBUncond(at, len(t.a.buf))
-	}
+	answer = len(t.a.buf)
 	t.a.emit32(0xAA0F03ED) // mov x13, x15: the kernel's answer
 	found = append(found, t.a.bUncond())
 	for _, m := range missing {
@@ -756,24 +767,29 @@ func (t *tmpl) pySubscrBase(s *pySlow, key uint16) {
 		return
 	}
 	t.a.cmpXImm(9, uint32(model.KObj))
-	other := t.a.bCond(condNE)
-	t.a.addX(14, regArena, 11)
-	t.a.movImm64(9, uint64(t.pySite))
-	t.a.addX(9, regArena, 9)
-	t.a.ldrW(12, 9, value.PyICKindOff)
-	t.a.movImm64(13, uint64(value.PyICKindMask))
-	t.a.emit32(0x0A000000 | 13<<16 | 12<<5 | 12) // and w12, w12, w13
-	t.a.cmpXImm(12, value.PyICSubscrBase)
-	s.conds = append(s.conds, t.a.bCond(condNE))
-	t.pyClassGuard(s)
-	t.a.ldrX(12, 14, mem.CellHeaderSize+value.PyInstBaseOff)
-	t.a.cmpXImm(12, uint32(model.KDict))
-	s.conds = append(s.conds, t.a.bCond(condNE))
-	t.a.ldrX(11, 14, mem.CellHeaderSize+value.PyInstBaseOff+payloadOff)
-	t.a.movz(9, uint16(model.KDict), 0)
-	t.ldrAbs(10, regWindow, t.slot(key))
-	t.ldrAbs(12, regWindow, t.slot(key)+payloadOff)
-	t.a.patchBCond(other, len(t.a.buf))
+	back := 0
+	t.outOfLine(pySlow{conds: []int{t.a.bCond(condEQ)}}, func() {
+		var s pySlow
+		t.a.addX(14, regArena, 11)
+		t.a.movImm64(9, uint64(t.pySite))
+		t.a.addX(9, regArena, 9)
+		t.a.ldrW(12, 9, value.PyICKindOff)
+		t.a.movImm64(13, uint64(value.PyICKindMask))
+		t.a.emit32(0x0A000000 | 13<<16 | 12<<5 | 12) // and w12, w12, w13
+		t.a.cmpXImm(12, value.PyICSubscrBase)
+		s.conds = append(s.conds, t.a.bCond(condNE))
+		t.pyClassGuard(&s)
+		t.a.ldrX(12, 14, mem.CellHeaderSize+value.PyInstBaseOff)
+		t.a.cmpXImm(12, uint32(model.KDict))
+		s.conds = append(s.conds, t.a.bCond(condNE))
+		t.a.ldrX(11, 14, mem.CellHeaderSize+value.PyInstBaseOff+payloadOff)
+		t.a.movz(9, uint16(model.KDict), 0)
+		t.ldrAbs(10, regWindow, t.slot(key))
+		t.ldrAbs(12, regWindow, t.slot(key)+payloadOff)
+		t.a.patchBUncond(t.a.bUncond(), back)
+		t.pyHandoff(&s)
+	})
+	back = len(t.a.buf)
 }
 
 // pyContainsStr is OpPyContains of a str in a str, as strings.Contains finds it: whether slot c's
@@ -1178,17 +1194,14 @@ func (t *tmpl) pyGetItem(a, b, c uint16) {
 	if !t.owe && t.pyTestedDeath(c) {
 		t.pyUncountedReg(10, 13, &s)
 	}
-	kernel := t.pyDictKernel(jitcore.GenPyDictSubscr, &s)
+	hashed := t.pyDictHashed()
 	var nohash []int
 	t.pyElemOrDictSlot(&s, -1, nil, &nohash)
 	t.a.ldrX(13, 14, pyElemKind)
 	t.a.ldrX(15, 14, pyElemKind+payloadOff)
-	kernel = append(kernel, t.a.bUncond())
-	t.patchAll(nohash)
-	kernel = append(kernel, t.pyDictKernelRun(jitcore.GenPyDictSubscr, &s)...)
-	for _, at := range kernel {
-		t.a.patchBUncond(at, len(t.a.buf))
-	}
+	answer := 0
+	t.pyDictKernelCold(jitcore.GenPyDictSubscr, append(hashed, nohash...), &answer)
+	answer = len(t.a.buf)
 	t.pyWriteCounted(a, &s)
 	if calls {
 		// The continuation: __getitem__'s result, one reference, is in the out slot; slot a takes it
@@ -1253,36 +1266,33 @@ func (t *tmpl) pySpecialCall(off uint32, x *pyCallExits, obj uint16, args ...uin
 	return true
 }
 
-// pyDictKernel is, for a dict (kind X9, ref X11) and a key of a kind its kernels hash (kind X10,
-// payload X12) other than a str, kernel k (jitcore.GenPyDictSubscr or GenPyDictHas) run on an
-// operand region past the out slot: the dict and the key its arguments. A kernel that declines hands
-// the instruction off with nothing changed; the answer, kind X13 and payload X15, takes the branches
-// returned. Any other operands fall through.
-func (t *tmpl) pyDictKernel(k jitcore.HandKernel, s *pySlow) (answered []int) {
+// pyDictHashed returns the branches taken for a dict (kind X9, ref X11) and a key of a kind its
+// kernels hash (kind X10, payload X12) other than a str; any other operands fall through.
+func (t *tmpl) pyDictHashed() (hashed []int) {
 	t.a.cmpXImm(9, uint32(model.KDict))
 	notDict := t.a.bCond(condNE)
-	var hashed []int
 	for _, kind := range []uint64{model.KTuple, model.KInt, model.KNone, model.KBool} {
 		t.a.cmpXImm(10, uint32(kind))
 		hashed = append(hashed, t.a.bCond(condEQ))
 	}
-	other := t.a.bUncond()
-	for _, at := range hashed {
-		t.a.patchBCond(at, len(t.a.buf))
-	}
-	answered = t.pyDictKernelRun(k, s)
 	t.a.patchBCond(notDict, len(t.a.buf))
-	t.a.patchBUncond(other, len(t.a.buf))
-	return answered
+	return hashed
 }
 
-// pyDictKernelRun is pyDictKernel's kernel run on the dict (kind X9, ref X11) and the key (kind X10,
-// payload X12).
-func (t *tmpl) pyDictKernelRun(k jitcore.HandKernel, s *pySlow) []int {
-	t.pyRunKernel(k, s, [2]byte{9, 11}, [2]byte{10, 12})
-	t.a.cmpXImm(13, value.KindMissing)
-	s.conds = append(s.conds, t.a.bCond(condEQ))
-	return []int{t.a.bUncond()}
+// pyDictKernelCold runs kernel k (jitcore.GenPyDictSubscr or GenPyDictHas), in the cold part which
+// the branches of sites enter, on an operand region past the out slot: the dict (kind X9, ref X11)
+// and the key (kind X10, payload X12) its arguments. Its answer, kind X13 and payload X15, goes on at
+// *answer, set by the time the cold part is placed; a kernel that declines, and a missing key, hand
+// off.
+func (t *tmpl) pyDictKernelCold(k jitcore.HandKernel, sites []int, answer *int) {
+	t.outOfLine(pySlow{conds: sites}, func() {
+		var s pySlow
+		t.pyRunKernel(k, &s, [2]byte{9, 11}, [2]byte{10, 12})
+		t.a.cmpXImm(13, value.KindMissing)
+		s.conds = append(s.conds, t.a.bCond(condEQ))
+		t.a.patchBUncond(t.a.bUncond(), *answer)
+		t.pyHandoff(&s)
+	})
 }
 
 // pySeqAddKinds are the kinds of a left operand whose + PyOpAdd answers: strs, lists and tuples,

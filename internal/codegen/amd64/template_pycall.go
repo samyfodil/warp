@@ -554,7 +554,6 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 	t.pcMem(false, []byte{0x83}, 7, pcRSI, mem.HdrPyDepth) // cmp dword [depth], 0
 	t.a.emit(0)
 	goFrame := t.a.jLongCond(0x84)
-	var plain []int
 	if numRegs > 1 {
 		release := func(idx byte) []int {
 			var skip []int
@@ -578,105 +577,112 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 			return last
 		}
 		// Up to pyReturnUnroll registers are let go of in straight code, each last reference with
-		// RCX at its register; the loop goes on past one that died in the kernel.
-		var unrolled []int
-		if numRegs <= pyReturnUnroll {
-			type stub struct {
-				at int
-				r  uint16
-			}
-			var stubs []stub
+		// RCX at its register; past it, in a loop. In the cold part, the loop goes on past one that
+		// died in the kernel.
+		unrolled := numRegs <= pyReturnUnroll
+		type stub struct {
+			at int
+			r  uint16
+		}
+		var stubs []stub
+		if unrolled {
 			for r := range numRegs {
 				if r != a {
 					stubs = append(stubs, stub{t.pyReleaseSlot(r), r})
 				}
 			}
-			unrolled = append(unrolled, t.pyJmp())
+		}
+		var last []int
+		next := 0
+		loop := func() {
+			at := t.a.label()
+			last = append(last, release(pcRCX)...)
+			next = t.a.label()
+			t.a.emit(0x83, 0xC1, 16) // add ecx, 16
+			t.a.emit(0x81, 0xF9)     // cmp ecx, the registers' bytes
+			t.a.u32(slot(numRegs))
+			t.a.emit(0x0F, 0x82) // jb loop
+			t.a.u32(uint32(int32(at - (t.a.label() + 4))))
+		}
+		if !unrolled {
+			t.a.emit(0x31, 0xC9) // xor ecx, ecx
+			loop()
+		}
+		released := t.a.label()
+		t.outOfLine(nil, func() {
 			for _, s := range stubs {
 				t.a.patchRel32At(s.at, t.a.label())
 				t.a.emit(0xB9) // mov ecx, the register's place
 				t.a.u32(slot(s.r))
-				unrolled = append(unrolled, t.pyJmp())
+				last = append(last, t.pyJmp())
 			}
-		}
-		if numRegs > pyReturnUnroll {
-			t.a.emit(0x31, 0xC9) // xor ecx, ecx
-		}
-		loop := t.a.label()
-		last := release(pcRCX)
-		if numRegs <= pyReturnUnroll {
-			last = append(last, unrolled[1:]...)
-			unrolled = unrolled[:1]
-		}
-		next := t.a.label()
-		t.a.emit(0x83, 0xC1, 16) // add ecx, 16
-		t.a.emit(0x81, 0xF9)     // cmp ecx, the registers' bytes
-		t.a.u32(slot(numRegs))
-		t.a.emit(0x0F, 0x82) // jb loop
-		t.a.u32(uint32(int32(loop - (t.a.label() + 4))))
-		over := t.pyJmp()
+			if unrolled {
+				loop()
+				t.a.patchRel32At(t.pyJmp(), released)
+			}
 
-		// The last reference of kind RAX, payload R8, in the register at RCX.
-		t.patchAll(last)
-		var drops []int
-		for _, kind := range pyDropKinds {
-			t.a.emit(0x48, 0x3D) // cmp rax, kind
-			t.a.u32(uint32(kind))
-			drops = append(drops, t.a.jLongCond(0x84))
-		}
-		clear := []int{t.pyJmp()}
-		t.patchAll(drops)
-		t.pcMem(true, []byte{0x8B}, pcR10, pcRSI, mem.HdrStackSP) // mov r10, sp
-		t.a.emit(0x49, 0x83, 0xC2, byte(mem.FrameHeaderSize+32))  // add r10, past the out slot and the entry
-		t.a.emit(0x4D, 0x8D, 0x5A, 48)                            // lea r11, [r10+48]: the region's end
-		t.pcMem(true, []byte{0x3B}, pcR11, pcRSI, mem.HdrStackLimit)
-		clear = append(clear, t.a.jLongCond(0x87))
-		t.pcMem(true, []byte{0x89}, pcRCX, pcRSI, mem.HdrScratch2) // the register's place, kept
-		t.a.emit(0x0F, 0x57, 0xC0)                                 // xorps xmm0, xmm0
-		for _, at := range []uint32{0, 16} {
+			// The last reference of kind RAX, payload R8, in the register at RCX.
+			t.patchAll(last)
+			var drops []int
+			for _, kind := range pyDropKinds {
+				t.a.emit(0x48, 0x3D) // cmp rax, kind
+				t.a.u32(uint32(kind))
+				drops = append(drops, t.a.jLongCond(0x84))
+			}
+			clear := []int{t.pyJmp()}
+			t.patchAll(drops)
+			t.pcMem(true, []byte{0x8B}, pcR10, pcRSI, mem.HdrStackSP) // mov r10, sp
+			t.a.emit(0x49, 0x83, 0xC2, byte(mem.FrameHeaderSize+32))  // add r10, past the out slot and the entry
+			t.a.emit(0x4D, 0x8D, 0x5A, 48)                            // lea r11, [r10+48]: the region's end
+			t.pcMem(true, []byte{0x3B}, pcR11, pcRSI, mem.HdrStackLimit)
+			clear = append(clear, t.a.jLongCond(0x87))
+			t.pcMem(true, []byte{0x89}, pcRCX, pcRSI, mem.HdrScratch2) // the register's place, kept
+			t.a.emit(0x0F, 0x57, 0xC0)                                 // xorps xmm0, xmm0
+			for _, at := range []uint32{0, 16} {
+				t.a.emit(0xF3)
+				t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR10, at) // the receiver and the callee unbound
+			}
+			t.pyArenaMem(true, []byte{0x89}, pcRAX, pcRSI, pcR10, 32)
+			t.pyArenaMem(true, []byte{0x89}, pcR8, pcRSI, pcR10, 40)
+			t.pyArenaMem(true, []byte{0x8D}, pcR8, pcRSI, pcR10, 0) // lea r8, [rsi+r10]
+			t.a.emit(0x49, 0x29, 0xF8)                              // sub r8, rdi: the region's offset from the window
+			t.a.emit(0x48, 0xB9)                                    // mov rcx, one argument
+			t.a.u64(1 << 32)
+			t.pcMem(true, []byte{0x8B}, pcRAX, pcRSI, mem.HdrJitCore)
+			t.pcMem(true, []byte{0x8B}, pcRAX, pcRAX, uint32(jitcore.GenPyDrop)*8) // mov rax, the kernel
+			t.a.emit(0x4C, 0x8D, 0x1D)                                             // lea r11, [rip+died]
+			died := t.a.label()
+			t.a.u32(0)
+			t.a.emit(0xFF, 0xE0) // jmp rax
+			// A decline comes back HandoffLen bytes before died.
+			left := t.pyJmp()
+			t.a.emit(0x0F, 0x1F, 0x44, 0x00, 0x00, 0x90) // six bytes of no-op
+			t.a.patchRel32At(died, t.a.label())
+			t.pcMem(true, []byte{0x8B}, pcRCX, pcRSI, mem.HdrScratch2)
+			t.a.patchRel32At(t.pyJmp(), next)
+			t.a.patchRel32At(left, t.a.label())
+			t.pcMem(true, []byte{0x8B}, pcRCX, pcRSI, mem.HdrScratch2)
+
+			// The registers below the one at RCX, but slot a, were let go of: they are emptied for Go's
+			// return, which lets go of the rest.
+			t.patchAll(clear)
+			t.a.emit(0x0F, 0x57, 0xC0) // xorps xmm0, xmm0
+			t.a.emit(0x45, 0x31, 0xE4) // xor r12d, r12d
+			cloop := t.a.label()
+			t.a.emit(0x49, 0x39, 0xCC) // cmp r12, rcx
+			plain := t.a.jLongCond(0x83)
+			t.a.emit(0x41, 0x81, 0xFC) // cmp r12d, slot a
+			t.a.u32(slot(a))
+			keep := t.a.jLongCond(0x84)
 			t.a.emit(0xF3)
-			t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR10, at) // the receiver and the callee unbound
-		}
-		t.pyArenaMem(true, []byte{0x89}, pcRAX, pcRSI, pcR10, 32)
-		t.pyArenaMem(true, []byte{0x89}, pcR8, pcRSI, pcR10, 40)
-		t.pyArenaMem(true, []byte{0x8D}, pcR8, pcRSI, pcR10, 0) // lea r8, [rsi+r10]
-		t.a.emit(0x49, 0x29, 0xF8)                              // sub r8, rdi: the region's offset from the window
-		t.a.emit(0x48, 0xB9)                                    // mov rcx, one argument
-		t.a.u64(1 << 32)
-		t.pcMem(true, []byte{0x8B}, pcRAX, pcRSI, mem.HdrJitCore)
-		t.pcMem(true, []byte{0x8B}, pcRAX, pcRAX, uint32(jitcore.GenPyDrop)*8) // mov rax, the kernel
-		t.a.emit(0x4C, 0x8D, 0x1D)                                             // lea r11, [rip+died]
-		died := t.a.label()
-		t.a.u32(0)
-		t.a.emit(0xFF, 0xE0) // jmp rax
-		// A decline comes back HandoffLen bytes before died.
-		left := t.pyJmp()
-		t.a.emit(0x0F, 0x1F, 0x44, 0x00, 0x00, 0x90) // six bytes of no-op
-		t.a.patchRel32At(died, t.a.label())
-		t.pcMem(true, []byte{0x8B}, pcRCX, pcRSI, mem.HdrScratch2)
-		t.a.patchRel32At(t.pyJmp(), next)
-		t.a.patchRel32At(left, t.a.label())
-		t.pcMem(true, []byte{0x8B}, pcRCX, pcRSI, mem.HdrScratch2)
-
-		// The registers below the one at RCX, but slot a, were let go of: they are emptied for Go's
-		// return, which lets go of the rest.
-		t.patchAll(clear)
-		t.a.emit(0x0F, 0x57, 0xC0) // xorps xmm0, xmm0
-		t.a.emit(0x45, 0x31, 0xE4) // xor r12d, r12d
-		cloop := t.a.label()
-		t.a.emit(0x49, 0x39, 0xCC) // cmp r12, rcx
-		plain = append(plain, t.a.jLongCond(0x83))
-		t.a.emit(0x41, 0x81, 0xFC) // cmp r12d, slot a
-		t.a.u32(slot(a))
-		keep := t.a.jLongCond(0x84)
-		t.a.emit(0xF3)
-		t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRDI, pcR12, 0) // movdqu [rdi+r12], xmm0
-		t.a.patchRel32At(keep, t.a.label())
-		t.a.emit(0x49, 0x83, 0xC4, 16) // add r12, 16
-		t.a.emit(0xE9)                 // jmp cloop
-		t.a.u32(uint32(int32(cloop - (t.a.label() + 4))))
-		t.a.patchRel32At(over, t.a.label())
-		t.patchAll(unrolled)
+			t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRDI, pcR12, 0) // movdqu [rdi+r12], xmm0
+			t.a.patchRel32At(keep, t.a.label())
+			t.a.emit(0x49, 0x83, 0xC4, 16) // add r12, 16
+			t.a.emit(0xE9)                 // jmp cloop
+			t.a.u32(uint32(int32(cloop - (t.a.label() + 4))))
+			t.patchAll([]int{plain})
+			t.handoff()
+		})
 	}
 	if a != 0 {
 		// Two words, as the slot was written: a 16-byte load of them would wait for both stores.
@@ -700,12 +706,11 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 	t.pyArenaMem(true, []byte{0x8D}, pcRDI, pcRSI, pcRAX, mem.FrameHeaderSize) // lea rdi, its window
 	t.a.emit(0x48, 0x01, 0xF2)                                                 // add rdx, rsi
 	t.a.emit(0x41, 0xFF, 0xE2)                                                 // jmp r10
-	if len(plain) > 0 {
-		t.patchAll(plain)
-		t.handoff()
-	}
 	t.patchAll([]int{goFrame})
 	t.returned()
+	if len(t.later) > 0 {
+		t.coldTail()
+	}
 }
 
 // PyGoEntryDone and PyGoEntryDeclined are the exits of a Go entry's code (PyGoEntry): the callee

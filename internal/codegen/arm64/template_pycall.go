@@ -761,115 +761,128 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 		t.a.addX(5, regWindow, 5)
 	}
 	// Up to pyReturnUnroll registers are let go of in straight code, each last reference with X3 at
-	// its register; the loop goes on past one that died in the kernel.
-	fast, unrolled := -1, numRegs <= pyReturnUnroll
-	var stubs []int
+	// its register; past it, in a loop. In the cold part, the loop goes on past one that died in the
+	// kernel.
+	unrolled := numRegs <= pyReturnUnroll
+	type stub struct {
+		at int
+		r  uint16
+	}
+	var lasts []stub
 	if unrolled {
-		type stub struct {
-			at int
-			r  uint16
-		}
-		var lasts []stub
 		for r := range numRegs {
 			if r != a {
 				lasts = append(lasts, stub{t.pyReleaseSlot(r), r})
 			}
 		}
-		fast = t.a.bUncond()
+	}
+	var released, lastAt []int
+	nextAt := 0
+	loop := func() {
+		loop := len(t.a.buf)
+		t.a.emit32(0xEB00001F | 4<<16 | 3<<5) // cmp x3, x4
+		released = append(released, t.a.bCond(condHS))
+		var next pySlow
+		t.a.emit32(0xEB00001F | 5<<16 | 3<<5) // cmp x3, x5
+		next.conds = append(next.conds, t.a.bCond(condEQ))
+		t.a.emit32(0xA9400000 | 11<<10 | 3<<5 | 9) // ldp x9, x11, [x3]
+		t.pyCounted(9, 11, &next)
+		t.pyCountWord(11)
+		immortal := len(t.a.buf)
+		t.a.emit32(0x37000000 | 8<<19 | 12)                        // tbnz w12, #8 (pyRCImmortal)
+		t.a.emit32(0xF140001F | uint32(2*pyRCOne)>>12<<10 | 12<<5) // cmp x12, #2*pyRCOne
+		lastAt = append(lastAt, t.a.bCond(condLO))
+		t.a.emit32(0xD1400000 | pyRCOne>>12<<10 | 12<<5 | 12) // sub x12, x12, #pyRCOne
+		t.a.emit32(0xF8206800 | 10<<16 | regArena<<5 | 12)    // str x12, [x1, x10]
+		t.a.patchTbz(immortal, len(t.a.buf))
+		t.pyLand(&next)
+		nextAt = len(t.a.buf)
+		t.a.emit32(0x91004063) // add x3, x3, #16
+		t.a.patchBUncond(t.a.bUncond(), loop)
+	}
+	if !unrolled {
+		bounds()
+		t.a.emit32(0xAA0003E3) // mov x3, x0
+		loop()
+	}
+	tail := len(t.a.buf)
+	t.outOfLine(pySlow{}, func() {
+		var stubs []int
 		for _, l := range lasts {
 			t.a.patchBCond(l.at, len(t.a.buf))
 			bounds()
 			t.a.emit32(0x91000000 | t.slot(l.r)<<10 | regWindow<<5 | 3) // add x3, x0, #the register
 			stubs = append(stubs, t.a.bUncond())
 		}
-	} else {
+		if unrolled {
+			loop()
+		}
+		for _, at := range released {
+			t.a.patchBCond(at, tail)
+		}
+
+		// The last reference of kind X9, payload X11, in the register at X3: a tuple, a list, a dict, an
+		// iterator or a view dies in the kernel.
+		for _, at := range lastAt {
+			t.a.patchBCond(at, len(t.a.buf))
+		}
+		for _, at := range stubs {
+			t.a.patchBUncond(at, len(t.a.buf))
+		}
+		var clear pySlow
+		var drops []int
+		for _, kind := range pyDropKinds {
+			t.a.cmpXImm(9, uint32(kind))
+			drops = append(drops, t.a.bCond(condEQ))
+		}
+		clear.conds = append(clear.conds, t.a.bCond(condAL))
+		for _, d := range drops {
+			t.a.patchBCond(d, len(t.a.buf))
+		}
+		t.ldrAbs(16, regArena, mem.HdrStackSP)
+		t.a.emit32(0x91000000 | (mem.FrameHeaderSize+32)<<10 | 16<<5 | 16) // add x16, x16, #past the out slot and the entry
+		t.a.emit32(0x91000000 | 48<<10 | 16<<5 | 17)                       // add x17, x16, #48: the region's end
+		t.ldrAbs(15, regArena, mem.HdrStackLimit)
+		t.a.emit32(0xEB00001F | 15<<16 | 17<<5) // cmp x17, x15
+		clear.conds = append(clear.conds, t.a.bCond(condHI))
+		t.strAt(3, regArena, mem.HdrScratch2) // the register's place, kept
+		t.a.addX(16, regArena, 16)
+		t.a.emit32(0xA9000000 | 31<<10 | 16<<5 | 31)         // stp xzr, xzr, [x16]: the receiver unbound
+		t.a.emit32(0xA9000000 | 2<<15 | 31<<10 | 16<<5 | 31) // stp xzr, xzr, [x16, #16]: the callee
+		t.a.emit32(0xA9000000 | 4<<15 | 11<<10 | 16<<5 | 9)  // stp x9, x11, [x16, #32]: the tuple
+		t.a.emit32(0xAA1003E3)                               // mov x3, x16
+		t.a.movImm64(9, 1<<32)                               // one argument
+		t.ldrAbs(16, regArena, mem.HdrJitCore)
+		t.a.ldrX(16, 16, uint32(jitcore.GenPyDrop)*8) // the kernel
+		t.a.emit32(0x10000000 | 2<<5 | 17)            // adr x17, the B two instructions on
+		t.a.emit32(0xD61F0000 | 16<<5)                // br x16
+		died := t.a.bUncond()
+		left := t.a.bUncond() // a decline comes back 4 bytes past the return address
+		t.a.patchBUncond(died, len(t.a.buf))
+		t.ldrAbs(3, regArena, mem.HdrScratch2)
 		bounds()
+		t.a.patchBUncond(t.a.bUncond(), nextAt)
+		t.a.patchBUncond(left, len(t.a.buf))
+		t.ldrAbs(3, regArena, mem.HdrScratch2)
+		bounds()
+
+		// The registers below the one at X3, but slot a, were let go of: they are emptied for Go's
+		// return, which lets go of the rest.
+		t.pyLand(&clear)
+		t.a.emit32(0xAA0303E6) // mov x6, x3
 		t.a.emit32(0xAA0003E3) // mov x3, x0
-	}
-	loop := len(t.a.buf)
-	t.a.emit32(0xEB00001F | 4<<16 | 3<<5) // cmp x3, x4
-	released := t.a.bCond(condHS)
-	var next pySlow
-	t.a.emit32(0xEB00001F | 5<<16 | 3<<5) // cmp x3, x5
-	next.conds = append(next.conds, t.a.bCond(condEQ))
-	t.a.emit32(0xA9400000 | 11<<10 | 3<<5 | 9) // ldp x9, x11, [x3]
-	t.pyCounted(9, 11, &next)
-	t.pyCountWord(11)
-	immortal := len(t.a.buf)
-	t.a.emit32(0x37000000 | 8<<19 | 12)                        // tbnz w12, #8 (pyRCImmortal)
-	t.a.emit32(0xF140001F | uint32(2*pyRCOne)>>12<<10 | 12<<5) // cmp x12, #2*pyRCOne
-	last := t.a.bCond(condLO)
-	t.a.emit32(0xD1400000 | pyRCOne>>12<<10 | 12<<5 | 12) // sub x12, x12, #pyRCOne
-	t.a.emit32(0xF8206800 | 10<<16 | regArena<<5 | 12)    // str x12, [x1, x10]
-	t.a.patchTbz(immortal, len(t.a.buf))
-	t.pyLand(&next)
-	nextAt := len(t.a.buf)
-	t.a.emit32(0x91004063) // add x3, x3, #16
-	t.a.patchBUncond(t.a.bUncond(), loop)
-
-	// The last reference of kind X9, payload X11, in the register at X3: a tuple, a list, a dict, an
-	// iterator or a view dies in the kernel.
-	t.a.patchBCond(last, len(t.a.buf))
-	for _, at := range stubs {
-		t.a.patchBUncond(at, len(t.a.buf))
-	}
-	var clear pySlow
-	var drops []int
-	for _, kind := range pyDropKinds {
-		t.a.cmpXImm(9, uint32(kind))
-		drops = append(drops, t.a.bCond(condEQ))
-	}
-	clear.conds = append(clear.conds, t.a.bCond(condAL))
-	for _, d := range drops {
-		t.a.patchBCond(d, len(t.a.buf))
-	}
-	t.ldrAbs(16, regArena, mem.HdrStackSP)
-	t.a.emit32(0x91000000 | (mem.FrameHeaderSize+32)<<10 | 16<<5 | 16) // add x16, x16, #past the out slot and the entry
-	t.a.emit32(0x91000000 | 48<<10 | 16<<5 | 17)                       // add x17, x16, #48: the region's end
-	t.ldrAbs(15, regArena, mem.HdrStackLimit)
-	t.a.emit32(0xEB00001F | 15<<16 | 17<<5) // cmp x17, x15
-	clear.conds = append(clear.conds, t.a.bCond(condHI))
-	t.strAt(3, regArena, mem.HdrScratch2) // the register's place, kept
-	t.a.addX(16, regArena, 16)
-	t.a.emit32(0xA9000000 | 31<<10 | 16<<5 | 31)         // stp xzr, xzr, [x16]: the receiver unbound
-	t.a.emit32(0xA9000000 | 2<<15 | 31<<10 | 16<<5 | 31) // stp xzr, xzr, [x16, #16]: the callee
-	t.a.emit32(0xA9000000 | 4<<15 | 11<<10 | 16<<5 | 9)  // stp x9, x11, [x16, #32]: the tuple
-	t.a.emit32(0xAA1003E3)                               // mov x3, x16
-	t.a.movImm64(9, 1<<32)                               // one argument
-	t.ldrAbs(16, regArena, mem.HdrJitCore)
-	t.a.ldrX(16, 16, uint32(jitcore.GenPyDrop)*8) // the kernel
-	t.a.emit32(0x10000000 | 2<<5 | 17)            // adr x17, the B two instructions on
-	t.a.emit32(0xD61F0000 | 16<<5)                // br x16
-	died := t.a.bUncond()
-	left := t.a.bUncond() // a decline comes back 4 bytes past the return address
-	t.a.patchBUncond(died, len(t.a.buf))
-	t.ldrAbs(3, regArena, mem.HdrScratch2)
-	bounds()
-	t.a.patchBUncond(t.a.bUncond(), nextAt)
-	t.a.patchBUncond(left, len(t.a.buf))
-	t.ldrAbs(3, regArena, mem.HdrScratch2)
-	bounds()
-
-	// The registers below the one at X3, but slot a, were let go of: they are emptied for Go's
-	// return, which lets go of the rest.
-	t.pyLand(&clear)
-	t.a.emit32(0xAA0303E6) // mov x6, x3
-	t.a.emit32(0xAA0003E3) // mov x3, x0
-	cloop := len(t.a.buf)
-	t.a.emit32(0xEB00001F | 6<<16 | 3<<5) // cmp x3, x6
-	s.conds = append(s.conds, t.a.bCond(condHS))
-	var cnext pySlow
-	t.a.emit32(0xEB00001F | 5<<16 | 3<<5) // cmp x3, x5
-	cnext.conds = append(cnext.conds, t.a.bCond(condEQ))
-	t.a.emit32(0xA9000000 | 31<<10 | 3<<5 | 31) // stp xzr, xzr, [x3]
-	t.pyLand(&cnext)
-	t.a.emit32(0x91004063) // add x3, x3, #16
-	t.a.patchBUncond(t.a.bUncond(), cloop)
-
-	t.a.patchBCond(released, len(t.a.buf))
-	if unrolled {
-		t.a.patchBUncond(fast, len(t.a.buf))
-	}
+		cloop := len(t.a.buf)
+		t.a.emit32(0xEB00001F | 6<<16 | 3<<5) // cmp x3, x6
+		s.conds = append(s.conds, t.a.bCond(condHS))
+		var cnext pySlow
+		t.a.emit32(0xEB00001F | 5<<16 | 3<<5) // cmp x3, x5
+		cnext.conds = append(cnext.conds, t.a.bCond(condEQ))
+		t.a.emit32(0xA9000000 | 31<<10 | 3<<5 | 31) // stp xzr, xzr, [x3]
+		t.pyLand(&cnext)
+		t.a.emit32(0x91004063) // add x3, x3, #16
+		t.a.patchBUncond(t.a.bUncond(), cloop)
+		t.pyHandoff(&s)
+	})
 	if a != 0 {
 		// Two words, as the slot was written: a 16-byte load of them would wait for both stores.
 		t.ldrAbs(9, regWindow, t.slot(a))
@@ -898,9 +911,9 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 	t.a.addX(regWindow, regArena, 11)                               // add x0, x1, x11
 	t.a.emit32(0x91000000 | mem.FrameHeaderSize<<10 | regWindow<<5) // add x0, x0, #frameHeaderSize
 	t.a.emit32(0xD61F0000 | 9<<5)                                   // br x9
-	t.pyHandoff(&s)
 	t.a.patchCbz(goFrame, len(t.a.buf))
 	t.returned()
+	t.coldTail()
 }
 
 // pyNewInstance makes the instance of the class in slot b from its construct plan, in the jitcore

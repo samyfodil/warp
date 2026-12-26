@@ -1,4 +1,4 @@
-# 89. Python templates: slow paths out of line
+# 90. Python templates: slow paths out of line
 
 Status: in progress (12-26). Lever 2 of the perf program: the hot machine code must fit the
 instruction cache.
