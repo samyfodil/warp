@@ -82,8 +82,13 @@ func (t *tmpl) recordCallee(base uint16, fb uint32) {
 	t.a.emit(0x83, 0xAE) // sub dword [rsi+fb+4], 1
 	t.a.u32(fb + 4)
 	t.a.emit(1)
-	skip := t.a.jLongCond(0x89) // jns .skip
-	t.a.emit(0xC7, 0x86)        // mov dword [rsi+fb+4], RecordEvery-1
+	rec := t.a.jLongCond(0x88) // js: record, in the cold part
+	back := t.a.label()
+	t.outOfLine([]int{rec}, func() { t.recordCalleeCold(base, fb, back) })
+}
+
+func (t *tmpl) recordCalleeCold(base uint16, fb uint32, back int) {
+	t.a.emit(0xC7, 0x86) // mov dword [rsi+fb+4], RecordEvery-1
 	t.a.u32(fb + 4)
 	t.a.u32(RecordEvery - 1)
 	t.a.emit(0x31, 0xC9)       // xor ecx, ecx
@@ -112,7 +117,7 @@ func (t *tmpl) recordCallee(base uint16, fb uint32) {
 	t.a.emit(0x89, 0x8E) // .store: mov [rsi+fb], ecx
 	t.a.u32(fb)
 	t.a.patchRel32At(done, len(t.a.buf))
-	t.a.patchRel32At(skip, len(t.a.buf))
+	t.jmpTo(back)
 }
 
 // recordKinds ors the kinds of slots b and c into the u32 masks at ref fb and fb+4 (Site.Kinds), once
@@ -121,8 +126,13 @@ func (t *tmpl) recordKinds(b, c uint16, fb uint32) {
 	t.a.emit(0x83, 0xAE) // sub dword [rsi+fb+8], 1
 	t.a.u32(fb + 8)
 	t.a.emit(1)
-	skip := t.a.jLongCond(0x89) // jns .skip
-	t.a.emit(0xC7, 0x86)        // mov dword [rsi+fb+8], RecordEvery-1
+	rec := t.a.jLongCond(0x88) // js: record, in the cold part
+	back := t.a.label()
+	t.outOfLine([]int{rec}, func() { t.recordKindsCold(b, c, fb, back) })
+}
+
+func (t *tmpl) recordKindsCold(b, c uint16, fb uint32, back int) {
+	t.a.emit(0xC7, 0x86) // mov dword [rsi+fb+8], RecordEvery-1
 	t.a.u32(fb + 8)
 	t.a.u32(RecordEvery - 1)
 	for i, r := range [2]uint16{b, c} {
@@ -148,7 +158,7 @@ func (t *tmpl) recordKinds(b, c uint16, fb uint32) {
 		t.a.emit(0x44, 0x09, 0x8E) // .mask: or [rsi+fb+4i], r9d
 		t.a.u32(fb + uint32(4*i))
 	}
-	t.a.patchRel32At(skip, len(t.a.buf))
+	t.jmpTo(back)
 }
 
 // recordRecv ors into the u32 word at ref fb what the receiver in slot b is (Site.Recv).

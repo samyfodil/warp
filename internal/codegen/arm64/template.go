@@ -304,7 +304,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit32(csetCond(regFwdPayload, fpCond[op-bytecode.OpLt]))
 		t.boolResult(a)
 		t.edge(EdgeToNext)
-		t.a.patchCbz(slow, len(t.a.buf))
+		t.coldFrom([]int{slow}) // a CBZ keeps its offset as a B.cond does
 		if op == bytecode.OpLt || op == bytecode.OpLte {
 			t.call(jitcore.HandCompare, jitcore.Ops(a, b, c, uint8(op-bytecode.OpLt)))
 		} else {
@@ -320,7 +320,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.edge(EdgeToTarget)
 		t.a.patchBCond(holds, len(t.a.buf))
 		t.edge(EdgeToNext)
-		t.a.patchCbz(slow, len(t.a.buf))
+		t.coldFrom([]int{slow}) // a CBZ keeps its offset as a B.cond does
 		if op == bytecode.OpJumpIfNotLt || op == bytecode.OpJumpIfNotLte {
 			t.call(jitcore.HandCompare, jitcore.Ops(0, b, c, 2|uint8(op-bytecode.OpJumpIfNotLt)))
 		} else {
@@ -354,7 +354,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.patchBUncond(toStore, len(t.a.buf))
 		t.boolResult(a)
 		t.edge(EdgeToNext)
-		t.a.patchBCond(slow, len(t.a.buf))
+		t.coldFrom([]int{slow})
 		t.call(jitcore.HandTruthy, jitcore.Ops(a, b, 0, 1))
 		t.fwdTail(a)
 	case bytecode.OpEq, bytecode.OpNeq:
@@ -504,7 +504,9 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			t.barrierFree(b, &slow)
 			t.storeBoxLive(b, c&1 == 0, &slow)
 		}
-		t.patchAll(slow)
+		if len(slow) > 0 {
+			t.coldFrom(slow)
+		}
 		t.call(jitcore.HandSetUpval, jitcore.Ops(b, fnObj, a, 0))
 	case bytecode.OpLoadUpvals:
 		// The running closure's upvalue array, its ref the payload of a Number; 0 when it has none.
@@ -554,7 +556,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		slow = append(slow, len(t.a.buf))
 		t.a.emit32(0x34000000 | 9) // cbz w9
 		t.ctxResult(a)
-		t.patchAll(slow)
+		t.coldFrom(slow)
 		t.handoff()
 	case bytecode.OpLoadClosureCtx:
 		// The running closure's context, through its function cell; none hands off.
@@ -570,7 +572,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			t.a.emit32(0x34000000 | 9) // cbz w9
 		}
 		t.ctxResult(a)
-		t.patchAll(slow)
+		t.coldFrom(slow)
 		t.handoff()
 	case bytecode.OpCall:
 		if t.site.Callee != 0 {
@@ -894,6 +896,10 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	}
 	if t.far {
 		return Template{}, false
+	}
+	if len(t.later) > 0 {
+		t.edge(EdgeToNext) // the next instruction, from the end of the code before, cold or not
+		t.coldTail()
 	}
 	t.t.Code = t.a.buf
 	return t.t, true
