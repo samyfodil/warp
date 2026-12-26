@@ -1,7 +1,9 @@
 package main
 
 import (
+	"runtime"
 	"runtime/debug"
+	"runtime/metrics"
 	"sync"
 )
 
@@ -19,6 +21,25 @@ func pauseGC() (resume func()) {
 	debug.SetMemoryLimit(min(lim, bootstrapGoMemory))
 	return sync.OnceFunc(func() {
 		debug.SetMemoryLimit(lim)
-		debug.SetGCPercent(pct)
+		debug.SetGCPercent(firstGoal(pct))
 	})
+}
+
+// firstGoal is the GOGC that puts the next collection where pct would put it had the heap now in
+// use been marked live, and arranges for pct to return once that collection has run. pct itself
+// would collect at once: its goal comes from the heap the last collection, before the bootstrap,
+// found live.
+func firstGoal(pct int) int {
+	if pct <= 0 {
+		return pct
+	}
+	s := []metrics.Sample{{Name: "/gc/heap/live:bytes"}, {Name: "/memory/classes/heap/objects:bytes"}}
+	metrics.Read(s)
+	live, inUse := s[0].Value.Uint64(), s[1].Value.Uint64()
+	if s[0].Value.Kind() != metrics.KindUint64 || s[1].Value.Kind() != metrics.KindUint64 || live == 0 || inUse <= live {
+		return pct
+	}
+	sentinel := new([32]byte)
+	runtime.AddCleanup(sentinel, func(pct int) { debug.SetGCPercent(pct) }, pct)
+	return int(inUse*uint64(100+pct)/live) - 100
 }
