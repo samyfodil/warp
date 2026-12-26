@@ -7,6 +7,7 @@ import (
 
 	"github.com/samyfodil/warp/internal/baseline"
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/tier2"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -27,12 +28,12 @@ func (p *propFeedback) Prop(fn *tier2.Fn, ip int) (int, int, bool) {
 	return e[0], e[1], ok
 }
 
-// withProps is fb with the own entries the property sites of src's feedback f found their names at:
-// the inline-cache entry's own index (value.ICIndexOff), the second always -1, for the GETPROP sites
-// that read plain objects only and the SETPROP sites whose index is past entry 0 (an entry that filled
-// nothing reads as entry 0, as an append leaves it). A site whose entry filled no own index (a
-// prototype's or a chain's hit, a shaped receiver's: a way) has none. fb itself when f has no such
-// site.
+// withProps is fb with the own entries the property sites of src's feedback f found their names at,
+// for the GETPROP sites that read plain objects only and the SETPROP sites: those of the inline-cache
+// entry's field ways (value.ICLoadField, at most two, one for a write) when every way it filled is
+// one, else, when it filled none, its index word (value.ICIndexOff; for a write only past entry 0,
+// as an entry that filled nothing reads as entry 0 and an append leaves it so). A site with a way of
+// another kind (a prototype's or a chain's hit) has none. fb itself when f has no such site.
 func withProps(fb tier2.Feedback, src *tier2.Fn, f *baseline.Feedback) tier2.Feedback {
 	if f == nil {
 		return fb
@@ -40,29 +41,52 @@ func withProps(fb tier2.Feedback, src *tier2.Fn, f *baseline.Feedback) tier2.Fee
 	props := map[int][2]int{}
 	for i := range f.Sites {
 		s := &f.Sites[i]
-		own := int(s.IC[value.ICIndexOff/4])
-		filled := false
+		set := s.Op == bytecode.OpSetProp
+		if !set && (s.Op != bytecode.OpGetProp || s.Recv != baseline.RecvPlain) {
+			continue
+		}
+		e, n, ok := [2]int{-1, -1}, 0, true
 		for w := range value.ICWays {
-			filled = filled || s.IC[(value.ICWayShapeOff+w*value.ICWaySize)/4] != value.ICWayEmpty
-		}
-		switch {
-		case s.Op == bytecode.OpSetProp:
-			if own > 0 && own < value.DirectProps && !filled {
-				props[int(s.PC)] = [2]int{own, -1}
+			shape, h := s.IC[(value.ICWayShapeOff+w*value.ICWaySize)/4], s.IC[(value.ICWayHandlerOff+w*value.ICWaySize)/4]
+			if shape == value.ICWayEmpty {
+				continue
 			}
+			own, field := fieldEntry(h)
+			switch {
+			case !field:
+				ok = false
+			case own == e[0] || own == e[1]:
+			case n == 2:
+				ok = false
+			default:
+				e[n] = own
+				n++
+			}
+		}
+		switch own := int(s.IC[value.ICIndexOff/4]); {
+		case !ok || set && n > 1:
 			continue
-		case s.Op != bytecode.OpGetProp || s.Recv != baseline.RecvPlain:
+		case n == 0 && own < value.DirectProps && (!set || own > 0):
+			e[0] = own
+		case n == 0:
 			continue
 		}
-		if filled && own == 0 || own >= value.DirectProps {
-			continue
-		}
-		props[int(s.PC)] = [2]int{own, -1}
+		props[int(s.PC)] = e
 	}
 	if len(props) == 0 {
 		return fb
 	}
 	return &propFeedback{Feedback: fb, fn: src, props: props}
+}
+
+// fieldEntry is the direct entry a field way's handler h names the value of.
+func fieldEntry(h uint32) (int, bool) {
+	const first = mem.CellHeaderSize + value.ObjEntriesOff + value.PropValueOff
+	if h>>value.ICKindShift != value.ICLoadField || h < first || (h-first)%value.PropEntrySize != 0 {
+		return 0, false
+	}
+	e := int(h-first) / value.PropEntrySize
+	return e, e < value.DirectProps
 }
 
 // fieldLoads counts the field loads (tier2.OpLoadField) compiles emitted.
