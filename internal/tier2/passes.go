@@ -419,7 +419,7 @@ func unbox(f *Func, blk *Block, a *Value, rep Rep) *Value {
 		if a.Op == OpBoxBool {
 			return a.Args[0]
 		}
-		c := f.NewValue(blk, OpConst, RepBool, int(blk.PC))
+		c := f.NewValueAtEnd(blk, OpConst, RepBool, int(blk.PC))
 		c.Aux = int64(a.AuxV.Payload & 1)
 		return c
 	}
@@ -428,12 +428,12 @@ func unbox(f *Func, blk *Block, a *Value, rep Rep) *Value {
 		if rep == RepInt32 {
 			return a.Args[0]
 		}
-		return f.NewValue(blk, OpI32ToF64, RepFloat64, int(blk.PC), a.Args[0])
+		return f.NewValueAtEnd(blk, OpI32ToF64, RepFloat64, int(blk.PC), a.Args[0])
 	case OpBoxF64:
 		return a.Args[0]
 	}
 	x := math.Float64frombits(a.AuxV.Payload)
-	c := f.NewValue(blk, OpConst, rep, int(blk.PC))
+	c := f.NewValueAtEnd(blk, OpConst, rep, int(blk.PC))
 	if rep == RepInt32 {
 		i, _ := exactI32(x)
 		c.Aux = int64(i)
@@ -616,7 +616,7 @@ func foldValue(f *Func, v *Value) {
 		} else {
 			setConst(v, RepBool, boolAux(v.Aux&(1<<kind) != 0))
 		}
-	case OpAddI32, OpSubI32, OpMulI32, OpAndI32, OpOrI32, OpXorI32, OpShlI32, OpSarI32,
+	case OpAddI32, OpSubI32, OpMulI32, OpModI32, OpAndI32, OpOrI32, OpXorI32, OpShlI32, OpSarI32,
 		OpLtI32, OpLeI32, OpGtI32, OpGeI32, OpEqI32, OpNeI32:
 		x, y := arg(0), arg(1)
 		if x.Op != OpConst || y.Op != OpConst {
@@ -647,6 +647,18 @@ func evalI32(op Op, x, y int32) (int64, bool) {
 	case OpMulI32:
 		r = int64(x) * int64(y)
 		if r == 0 && (x < 0 || y < 0) {
+			return 0, false
+		}
+	case OpModI32:
+		if y == 0 {
+			return 0, false
+		}
+		if y == -1 {
+			r = 0
+		} else {
+			r = int64(x % y)
+		}
+		if r == 0 && x < 0 {
 			return 0, false
 		}
 	case OpAndI32:

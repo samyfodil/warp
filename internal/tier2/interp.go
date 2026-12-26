@@ -188,7 +188,7 @@ func (in *Interp) eval(f *Func, v *Value, vals []value.Value, h Host, writeBack 
 			return value.Value{}, true, errControl
 		}
 		return value.Value{}, true, nil
-	case OpAddI32, OpSubI32, OpMulI32:
+	case OpAddI32, OpSubI32, OpMulI32, OpModI32:
 		r, ok := evalI32(v.Op, arg(0).i(), arg(1).i())
 		return i32v(int32(r)), ok, nil
 	case OpNegI32:
@@ -343,7 +343,7 @@ func (in *Interp) recordDeopt(g *Value, vals []value.Value) {
 		return boxed(v.Rep, vals[v.ID]), true
 	}
 	in.Prof.recordOperands(s.Fn, s.PC, op, b, c, reg)
-	if g.Op == OpAddI32 || g.Op == OpSubI32 || g.Op == OpMulI32 || g.Op == OpNegI32 {
+	if g.Op == OpAddI32 || g.Op == OpSubI32 || g.Op == OpMulI32 || g.Op == OpNegI32 || g.Op == OpModI32 {
 		// int32 operands whose result is not one: the site's arithmetic is the doubles'.
 		in.Prof.markDouble(s.Fn, s.PC)
 	}

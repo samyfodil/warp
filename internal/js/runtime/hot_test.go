@@ -174,6 +174,46 @@ func TestHotTierStrictEqNum(t *testing.T) {
 	}
 }
 
+// The SSA tier takes functions whose checks and tests are used again past a safe point, which made
+// them again from their arguments' slots (remat), and int32 % (ModI32), which deopts for a NaN or a -0
+// result: compiled with the feedback their recording bodies kept, every case's functions get tier-2
+// code, and on that feedback and on speculation the results match the bytecode tier's.
+//
+// Ablate: make rematSlot return -1; fib declines. Make ModI32 skip its -0 test; neg differs.
+func TestHotTierRematAndMod(t *testing.T) {
+	cases := []struct {
+		name, src string
+		fns       uint64
+	}{
+		{"fib", `(function(){ function fib(n){ return n < 2 ? n : fib(n - 1) + fib(n - 2); } return fib(20); })()`, 1},
+		{"tr", `(function(){ function id(x){ return x; } function tr(a){ const t = !!a; id(a); return t ? 1 : 2; } const vs = [0, 1, "", "s", null, {}]; let s = 0; for (let k = 0; k < 200; k++) for (let i = 0; i < vs.length; i++) s = (s * 3 + tr(vs[i])) % 1000003; return s; })()`, 1},
+		{"nul", `(function(){ function id(x){ return x; } function nul(a){ const z = a == null; id(a); if (z) return 7; return 9; } let s = ""; for (let k = 0; k < 300; k++) s += [nul(null), nul(0), nul(undefined), nul("")].join(); return s; })()`, 1},
+		{"mod", `(function(){ function m(a, b){ let s = 0; for (let i = 0; i < 40; i++) s += (i * a) % b; return s; } const r = []; for (let k = 0; k < 100; k++) r.push(m(3, 7), m(5, 4), m(2147483647, 1000)); return r.join(); })()`, 1},
+		{"neg", `(function(){ function m(a, b){ const r = a % b; return [r, Object.is(r, -0), 1 / r]; } const out = []; for (let k = 0; k < 60; k++) for (const [a, b] of [[7, 3], [-7, 3], [-6, 3], [6, -3], [-2147483648, -1], [5, 0], [-5, 0], [0, 5], [-3, -1], [3, -1], [9, 4]]) out.push(m(a, b).join(":")); return out.join(); })()`, 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			want, _ := runStringTiers(t, tc.src)
+			got, st := runHotRecorded(t, tc.src, false, 0, 2, 200)
+			if got != want {
+				t.Fatalf("tier 2 (recorded) = %q, bytecode = %q", got, want)
+			}
+			t.Logf("%+v", st)
+			if st.Installed < tc.fns {
+				t.Fatalf("tier 2 compiled %d functions, want %d: %+v", st.Installed, tc.fns, st)
+			}
+			for _, kinds := range []tier2.KindSet{tier2.SeenInt32, tier2.SeenInt32 | tier2.SeenDouble} {
+				if got, _ := runHot(t, tc.src, false, kinds); got != want {
+					t.Fatalf("tier 2 (speculating %b) = %q, bytecode = %q", kinds, got, want)
+				}
+				if gc, _ := runHot(t, tc.src, true, kinds); gc != want {
+					t.Fatalf("tier 2 (speculating %b) gcstress = %q, bytecode = %q", kinds, gc, want)
+				}
+			}
+		})
+	}
+}
+
 // A function that ran a recording body before its compile gets tier-2 code whose returns and
 // interrupts go to its baseline code's stubs: the body's base is the installed code, baseline code and
 // recording body, which the runtime passes with the stubs' offsets (Tier2Code.RetStub, IntrStub).

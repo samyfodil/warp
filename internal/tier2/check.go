@@ -21,7 +21,7 @@ var (
 var sigs = map[Op]sig{
 	OpLoadConst: {nil, RepTagged}, OpLoadReg: {nil, RepTagged}, OpThis: {nil, RepTagged}, OpParam: {nil, RepTagged},
 	OpGenericTest: {nil, RepBool},
-	OpAddI32:      {i32x2, RepInt32}, OpSubI32: {i32x2, RepInt32}, OpMulI32: {i32x2, RepInt32},
+	OpAddI32:      {i32x2, RepInt32}, OpSubI32: {i32x2, RepInt32}, OpMulI32: {i32x2, RepInt32}, OpModI32: {i32x2, RepInt32},
 	OpNegI32: {[]Rep{RepInt32}, RepInt32}, OpAndI32: {i32x2, RepInt32}, OpOrI32: {i32x2, RepInt32},
 	OpXorI32: {i32x2, RepInt32}, OpShlI32: {i32x2, RepInt32}, OpSarI32: {i32x2, RepInt32},
 	OpNotI32: {[]Rep{RepInt32}, RepInt32},

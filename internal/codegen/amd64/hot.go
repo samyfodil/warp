@@ -306,6 +306,36 @@ func (h *HotAsm) IntOp(op, d, x, y int) []int {
 	return fails
 }
 
+// ModI32 is general register d = x % y (int32, the sign of x), and the branch sites taken when y is 0
+// (NaN) or the result is -0 (x negative, y dividing it). RDX, the constant pool, waits in XMM13 across
+// the IDIV; a y of -1 takes no IDIV (MinInt32 / -1 traps).
+func (h *HotAsm) ModI32(d, x, y int) []int {
+	h.alu(0x85, y, y) // test y, y
+	fails := []int{h.a.jLongCond(0x84)}
+	h.rex(false, 0, y)
+	h.a.emit(0x83, 0xF8|byte(y&7), 0xFF) // cmp y, -1
+	h.a.emit(0x75, 4)                    // jne the division
+	h.a.emit(0x31, 0xC9)                 // xor ecx, ecx
+	h.a.emit(0xEB, 0)                    // jmp the sign test
+	skip := len(h.a.buf)
+	h.MoveI(0, x)
+	h.a.emit(0x66, 0x4C, 0x0F, 0x6E, 0xEA) // movq xmm13, rdx
+	h.a.emit(0x99)                         // cdq
+	h.rex(false, 0, y)
+	h.a.emit(0xF7, 0xF8|byte(y&7))         // idiv y
+	h.a.emit(0x89, 0xD1)                   // mov ecx, edx
+	h.a.emit(0x66, 0x4C, 0x0F, 0x7E, 0xEA) // movq rdx, xmm13
+	h.a.buf[skip-1] = byte(len(h.a.buf) - skip)
+	h.a.emit(0x85, 0xC9) // test ecx, ecx
+	h.a.emit(0x75, 0)    // jnz past the -0 test
+	nz := len(h.a.buf)
+	h.alu(0x85, x, x) // test x, x
+	fails = append(fails, h.a.jLongCond(0x88))
+	h.a.buf[nz-1] = byte(len(h.a.buf) - nz)
+	h.MoveI(d, 1)
+	return fails
+}
+
 // NegI is d = -x, and the branch sites taken for -0 (x is 0) and an overflow (x is MinInt32).
 func (h *HotAsm) NegI(d, x int) []int {
 	h.MoveI(0, x)

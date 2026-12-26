@@ -61,6 +61,7 @@ type move struct {
 	dst, src int
 	v        *tier2.Value
 	slot     uint16
+	remat    bool // v made again from its argument in slot (remat)
 }
 
 // A store is one part of a frame state's write-back into slot r: from register reg (holding a value
@@ -72,6 +73,10 @@ type store struct {
 	from int
 	pool int // a copy of constant pool entry pool, -1 for none
 	k    value.Value
+	// remat is a test made again from its argument in slot rslot (rematSlot), when no slot or register
+	// holds it.
+	remat *tier2.Value
+	rslot uint16
 }
 
 // A blockCode is a block's code: its entry registers, once fixed, and the branch sites to it.
@@ -217,7 +222,7 @@ func unsupported(f *tier2.Func) string {
 			}
 			switch v.Op {
 			case tier2.OpConst, tier2.OpLoadReg, tier2.OpCheckI32, tier2.OpCheckF64, tier2.OpCheckBool,
-				tier2.OpF64CheckI32, tier2.OpAddI32, tier2.OpSubI32, tier2.OpMulI32, tier2.OpNegI32,
+				tier2.OpF64CheckI32, tier2.OpAddI32, tier2.OpSubI32, tier2.OpMulI32, tier2.OpNegI32, tier2.OpModI32,
 				tier2.OpAndI32, tier2.OpOrI32, tier2.OpXorI32, tier2.OpShlI32, tier2.OpSarI32, tier2.OpNotI32,
 				tier2.OpAddF64, tier2.OpSubF64, tier2.OpMulF64, tier2.OpDivF64, tier2.OpI32ToF64, tier2.OpNegF64,
 				tier2.OpShrUF64,
@@ -870,10 +875,45 @@ func (e *emitter) load(v *tier2.Value, r int) {
 	}
 	q := e.slotOf(v)
 	if q < 0 {
+		if q = e.rematSlot(e.mem, v); q >= 0 {
+			e.remat(v, r, uint16(q))
+			return
+		}
 		e.fail(fmt.Sprintf("v%d %s %s to load, no slot holds it", v.ID, v.Op, v.Rep))
 		return
 	}
 	e.loadSlot(held(v), r, uint16(q))
+}
+
+// rematSlot is the slot of m holding the argument of v when v is a check or a test made again from
+// it (remat), -1 otherwise: a value a safe point took the register of, and no slot holds.
+func (e *emitter) rematSlot(m []*tier2.Value, v *tier2.Value) int {
+	switch v.Op {
+	case tier2.OpCheckI32, tier2.OpCheckF64, tier2.OpCheckBool, tier2.OpCheckPlain, tier2.OpTruthy, tier2.OpKindIs,
+		tier2.OpIsNullish:
+		a := content(v.Args[0])
+		for r, x := range m {
+			if x == a {
+				return r
+			}
+		}
+	}
+	return -1
+}
+
+// remat makes v in register r again from slot q, which holds its argument (rematSlot): the argument
+// passed v's check before, so it passes again.
+func (e *emitter) remat(v *tier2.Value, r int, q uint16) {
+	switch v.Op {
+	case tier2.OpTruthy:
+		e.h.Patch(e.h.Truthy(r, q), e.h.Len())
+	case tier2.OpKindIs:
+		e.h.KindIn(r, q, uint64(v.Aux))
+	case tier2.OpIsNullish:
+		e.h.KindIn(r, q, 1<<value.KindUndefined|1<<value.KindNull)
+	default:
+		e.loadSlot(held(v), r, q)
+	}
 }
 
 // upvalBox makes upvalue box v into general register r from the closure's slot.
@@ -971,9 +1011,18 @@ func (e *emitter) storeOf(r uint16, src *tier2.Value) (store, bool) {
 	case src.Op == tier2.OpLoadConst:
 		st.pool = int(src.Aux)
 	default:
-		if st.from = e.slotOf(src); st.from < 0 {
+		if st.from = e.slotOf(src); st.from >= 0 {
+			break
+		}
+		q := e.rematSlot(e.mem, src)
+		switch {
+		case q < 0:
 			e.fail("a value to store that no slot or register holds: " + src.Op.String())
 			return st, false
+		case held(src) == heldBool && src.Op != tier2.OpCheckBool:
+			st.remat, st.rslot = src, uint16(q)
+		default:
+			st.from = q // a check stores the value it checked
 		}
 	}
 	return st, true
@@ -1046,7 +1095,7 @@ func (e *emitter) writeBack(sts []store) {
 	}
 	for _, st := range sts {
 		switch {
-		case st.from >= 0:
+		case st.from >= 0, st.remat != nil:
 		case st.pool >= 0:
 			e.h.CopyConst(st.r, uint16(st.pool))
 		case st.reg >= 0:
@@ -1054,6 +1103,20 @@ func (e *emitter) writeBack(sts []store) {
 		default:
 			e.h.StoreTagged(st.r, uint64(st.k.Kind), st.k.Payload)
 		}
+	}
+	// The tests made again read their arguments' slots last, after the stores, none of which writes them.
+	for _, st := range sts {
+		if st.remat == nil {
+			continue
+		}
+		for _, o := range sts {
+			if o.r == st.rslot {
+				e.fail("a write-back over the slot a test is made again from")
+				return
+			}
+		}
+		e.remat(st.remat, gpScratch, st.rslot)
+		e.storeReg(st.r, gpScratch, heldBool)
 	}
 }
 
@@ -1170,7 +1233,7 @@ func (e *emitter) edge(p, s *tier2.Block) ([]move, []store) {
 	for j, v := range bc.vals {
 		r := bc.entry[j]
 		if r < 0 {
-			if v.Op == tier2.OpPhi && v.Block == s || v.Op != tier2.OpUpvalBox && !inMem(e.memIn[si], v) {
+			if v.Op == tier2.OpPhi && v.Block == s || v.Op != tier2.OpUpvalBox && !inMem(e.memIn[si], v) && e.rematSlot(e.memIn[si], v) < 0 {
 				e.fail("a value live into a block with neither a register nor a slot")
 			}
 			continue
@@ -1191,12 +1254,21 @@ func (e *emitter) edge(p, s *tier2.Block) ([]move, []store) {
 			if m.v.Op != tier2.OpConst {
 				q := e.slotOf(src)
 				if q < 0 {
+					q = e.rematSlot(e.mem, src)
+					m.remat = q >= 0
+				}
+				if q < 0 {
 					e.fail(fmt.Sprintf("edge b%d->b%d: v%d %s no slot holds", p.ID, s.ID, src.ID, src.Op))
 					continue
 				}
 				m.slot = uint16(q)
 			}
 			ms = append(ms, m)
+		}
+	}
+	for _, m := range ms {
+		if m.src < 0 && m.v.Op != tier2.OpConst && slices.ContainsFunc(sts, func(st store) bool { return st.r == m.slot }) {
+			e.fail("an edge's store over a slot its move loads from")
 		}
 	}
 	return ms, sts
@@ -1260,6 +1332,8 @@ func (e *emitter) parallel(ms []move) {
 			e.konst(m.v, m.dst)
 		case m.v.Op == tier2.OpUpvalBox:
 			e.h.UpvalBox(m.dst, m.slot, uint16(m.v.Aux))
+		case m.remat:
+			e.remat(m.v, m.dst, m.slot)
 		default:
 			e.loadSlot(held(m.v), m.dst, m.slot)
 		}
@@ -1684,6 +1758,12 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		}
 		e.release(i, j, v)
 		deopt(e.h.IntOp(intOps[v.Op], e.def(v), x, y))
+	case tier2.OpModI32:
+		x := e.use(v.Args[0])
+		y := e.use(v.Args[1])
+		st = e.stores(v.State)
+		e.release(i, j, v)
+		deopt(e.h.ModI32(e.def(v), x, y))
 	case tier2.OpNegI32:
 		x := e.use(v.Args[0])
 		st = e.stores(v.State)

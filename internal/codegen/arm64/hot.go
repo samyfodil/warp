@@ -245,6 +245,20 @@ func (h *HotAsm) IntOp(op, d, x, y int) []int {
 	return fails
 }
 
+// ModI32 is general register d = x % y (int32, the sign of x), and the branch sites taken when y is 0
+// (NaN) or the result is -0 (x negative, y dividing it). SDIV neither traps on 0 nor on MinInt32 / -1.
+func (h *HotAsm) ModI32(d, x, y int) []int {
+	fails := []int{len(h.a.buf)}
+	h.a.emit32(0x34000000 | uint32(y))                                // cbz wy
+	h.a.emit32(0x1AC00C00 | uint32(y)<<16 | uint32(x)<<5 | 9)         // sdiv w9, wx, wy
+	h.a.emit32(0x1B008000 | uint32(y)<<16 | uint32(x)<<10 | 9<<5 | 9) // msub w9, w9, wy, wx
+	h.a.emit32(0x35000000 | 3<<5 | 9)                                 // cbnz w9, past the -0 test
+	h.a.emit32(0x7100001F | uint32(x)<<5)                             // cmp wx, #0
+	fails = append(fails, h.bcond(11))                                // b.lt: -0
+	h.MoveI(d, 9)
+	return fails
+}
+
 // NegI is d = -x, and the branch sites taken for -0 (x is 0) and an overflow (x is MinInt32).
 func (h *HotAsm) NegI(d, x int) []int {
 	h.a.emit32(0x6B0003E0 | uint32(x)<<16 | 9) // negs w9, wx
@@ -311,8 +325,8 @@ func (h *HotAsm) StoreI32(r uint16, g int) {
 
 // StoreBool stores general register g (0 or 1) into window slot r as a Boolean.
 func (h *HotAsm) StoreBool(r uint16, g int) {
-	h.a.movz(9, 1, 0)
-	h.a.strX(9, regWindow, hotSlot(r))
+	h.a.movz(16, 1, 0)
+	h.a.strX(16, regWindow, hotSlot(r))
 	h.a.strX(byte(g), regWindow, hotSlot(r)+payloadOff)
 }
 

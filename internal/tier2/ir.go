@@ -71,6 +71,9 @@ const (
 	OpShlI32
 	OpSarI32
 	OpNotI32 // ~x
+	// OpModI32 is JS % on int32s, the sign of the dividend: it deopts when the divisor is 0 (NaN) or the
+	// result is -0.
+	OpModI32
 
 	// float64 arithmetic, IEEE with JS semantics (OpModF64 is JS %, the sign of the dividend).
 	OpAddF64
@@ -233,7 +236,7 @@ var opNames = [...]string{
 	OpInvalid: "Invalid", OpConst: "Const", OpLoadConst: "LoadConst", OpLoadReg: "LoadReg", OpThis: "This", OpParam: "Param",
 	OpGeneric: "Generic", OpGenericTest: "GenericTest",
 	OpAddI32: "AddI32", OpSubI32: "SubI32", OpMulI32: "MulI32", OpNegI32: "NegI32", OpAndI32: "AndI32",
-	OpOrI32: "OrI32", OpXorI32: "XorI32", OpShlI32: "ShlI32", OpSarI32: "SarI32", OpNotI32: "NotI32",
+	OpOrI32: "OrI32", OpXorI32: "XorI32", OpShlI32: "ShlI32", OpSarI32: "SarI32", OpNotI32: "NotI32", OpModI32: "ModI32",
 	OpAddF64: "AddF64", OpSubF64: "SubF64", OpMulF64: "MulF64", OpDivF64: "DivF64", OpModF64: "ModF64",
 	OpNegF64: "NegF64", OpShrUF64: "ShrUF64",
 	OpI32ToF64: "I32ToF64", OpF64ToI32: "F64ToI32", OpCheckI32: "CheckI32", OpCheckF64: "CheckF64",
@@ -261,7 +264,7 @@ func (o Op) String() string { return opNames[o] }
 // IsGuard reports whether o can deopt: it carries the State it deopts to.
 func (o Op) IsGuard() bool {
 	switch o {
-	case OpAddI32, OpSubI32, OpMulI32, OpNegI32, OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool,
+	case OpAddI32, OpSubI32, OpMulI32, OpNegI32, OpModI32, OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool,
 		OpCheckToken, OpCheckPlain, OpLoadField, OpCheckEpoch, OpCheckCallee, OpCheckInit:
 		return true
 	}
@@ -455,6 +458,16 @@ func (f *Func) NewBlock(kind BlockKind, pc int) *Block {
 func (f *Func) NewValue(b *Block, op Op, rep Rep, pc int, args ...*Value) *Value {
 	v := f.newValue(b, op, rep, pc, args)
 	b.Values = append(b.Values, v)
+	return v
+}
+
+// NewValueAtEnd is NewValue for a value made at the end of b: before its control when that is an
+// OpGenericTest, which stays b's last value.
+func (f *Func) NewValueAtEnd(b *Block, op Op, rep Rep, pc int, args ...*Value) *Value {
+	v := f.NewValue(b, op, rep, pc, args...)
+	if n := len(b.Values); n >= 2 && b.Values[n-2].Op == OpGenericTest && b.Control == b.Values[n-2] {
+		b.Values[n-2], b.Values[n-1] = v, b.Values[n-2]
+	}
 	return v
 }
 

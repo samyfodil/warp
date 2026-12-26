@@ -408,7 +408,7 @@ func (fr *frame) addPhiArgs(phi *Value, r uint16) *Value {
 	for _, p := range blk.Preds {
 		a := fr.readIn(p, r)
 		if a == frameRes {
-			a = fr.b.f.NewValue(p, OpLoadReg, RepTagged, int(p.PC))
+			a = fr.b.f.NewValueAtEnd(p, OpLoadReg, RepTagged, int(p.PC))
 			a.Aux = int64(r)
 			p.bst().defs[r] = a
 		}
@@ -523,7 +523,7 @@ func (fr *frame) taggedAt(blk *Block, v *Value) *Value {
 	case RepBool:
 		op = OpBoxBool
 	}
-	return fr.b.f.NewValue(blk, op, RepTagged, int(blk.PC), v)
+	return fr.b.f.NewValueAtEnd(blk, op, RepTagged, int(blk.PC), v)
 }
 
 func (fr *frame) tagged(v *Value) *Value { return fr.taggedAt(fr.cur, v) }
@@ -754,7 +754,7 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 		x, y := fr.use(b, ip), fr.use(c, ip)
 		kb, kc := fr.operands(ip)
 		switch nk := fr.numKind(ip, x, y, kb, kc); {
-		case nk == 'i' && (op == bytecode.OpAdd || op == bytecode.OpSub || op == bytecode.OpMul):
+		case nk == 'i' && (op == bytecode.OpAdd || op == bytecode.OpSub || op == bytecode.OpMul || op == bytecode.OpMod):
 			xi, yi := fr.i32(x, ip), fr.i32(y, ip)
 			fr.write(a, fr.guard(bcNumOps[op][0], RepInt32, ip, xi, yi))
 		case nk != 0:
@@ -1031,7 +1031,7 @@ func (fr *frame) strictEq(x, y *Value, ip int) *Value {
 // bcNumOps is a bytecode arithmetic, bitwise or compare op's int32 and float64 IR ops.
 var bcNumOps = map[bytecode.Op][2]Op{
 	bytecode.OpAdd: {OpAddI32, OpAddF64}, bytecode.OpSub: {OpSubI32, OpSubF64}, bytecode.OpMul: {OpMulI32, OpMulF64},
-	bytecode.OpDiv: {OpInvalid, OpDivF64}, bytecode.OpMod: {OpInvalid, OpModF64},
+	bytecode.OpDiv: {OpInvalid, OpDivF64}, bytecode.OpMod: {OpModI32, OpModF64},
 	bytecode.OpBitAnd: {OpAndI32}, bytecode.OpBitOr: {OpOrI32}, bytecode.OpBitXor: {OpXorI32},
 	bytecode.OpShl: {OpShlI32}, bytecode.OpShr: {OpSarI32},
 	bytecode.OpLt: {OpLtI32, OpLtF64}, bytecode.OpLte: {OpLeI32, OpLeF64}, bytecode.OpGt: {OpGtI32, OpGtF64},
