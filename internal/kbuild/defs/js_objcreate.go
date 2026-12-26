@@ -28,8 +28,8 @@ func newPlainCell(b *kbuild.B) kbuild.V {
 // plain object of that prototype, defined the properties of a plainObject props as defineProperties
 // does when given one (any other, a null among them, is the Go builtin's), with the
 // shape root the VM gives it (stampRoot): the one of no prototype for null (the sweep mirror's
-// value.MirrorNullRootOff), the first realm's plain root for its %Object.prototype%, and none while
-// shapes are off. Any other prototype, whose root is in Go's table, is the Go builtin's.
+// value.MirrorNullRootOff), the first realm's plain root for its %Object.prototype%, the root table's
+// for any other prototype (shapeRootFor), and none while shapes are off.
 func objectCreate(b *kbuild.B) {
 	other := func() { whole(b, coreout.WholeObjectCreate) }
 	wholeAnswer(b)
@@ -46,7 +46,9 @@ func objectCreate(b *kbuild.B) {
 	b.IfElse(isNull, func() { root.Set(b.Load32(mir, int32(mem.CellHeaderSize+value.MirrorNullRootOff))) }, func() {
 		plain := b.Load32(mir, int32(mem.CellHeaderSize+value.MirrorPlainRootsOff+4*value.DirectProps))
 		b.IfElse(b.And2(b.NonZero(plain), b.Eq(b.Load32(plain, cellBody+value.ShapeProtoOff), ref.Get())), func() { root.Set(plain) }, func() {
-			b.If(b.NonZero(b.Load32(b.Const(0), mem.HdrObjectRootShape)), other)
+			b.If(b.NonZero(b.Load32(b.Const(0), mem.HdrObjectRootShape)), func() {
+				root.Set(shapeRootFor(b, ref.Get(), b.Const(uint64(value.ShapePlainLayout)), other))
+			})
 		})
 	})
 	obj := newPlainCell(b)
@@ -148,4 +150,54 @@ func objectGetOwnPropertyDescriptors(b *kbuild.B) {
 		})
 	}
 	b.AnswerKind(value.KindObject, res)
+}
+
+// shapeRootFor is heap.Heap.ShapeRootFor of (proto, layout): the root the root table
+// (mem.HdrShapeRoots) holds, else one made as Go makes it and put in the table's first empty way; 0,
+// and the object born unshaped, when the budget has no room for it. A table without room past that
+// way (3/4 full) is other's: Go grows it.
+func shapeRootFor(b *kbuild.B, proto, layout kbuild.V, other func()) kbuild.V {
+	zero := b.Const(0)
+	t := b.Var(b.Load32(zero, mem.HdrShapeRoots))
+	b.If(b.Zero(t.Get()), other)
+	capn := b.Var(b.Load32(t.Get(), cellBody+value.ShapeRootsCapOff))
+	mask := b.Var(b.Sub(capn.Get(), b.Const(1)))
+	at := b.Var(transHash(b, proto, layout, mask.Get()))
+	root := b.Var(zero)
+	way := b.Var(zero)
+	b.Loop(func(l *kbuild.Loop) {
+		w := b.Var(b.Add(t.Get(), b.Add(b.Mul(at.Get(), b.Const(value.ShapeRootsEntrySize)), b.Const(cellBody+value.ShapeRootsEntriesOff))))
+		r := b.Var(b.Load32(w.Get(), value.ShapeRootsRootOff))
+		b.If(b.Zero(r.Get()), func() {
+			way.Set(w.Get())
+			l.Break()
+		})
+		b.If(b.And2(b.Eq(b.Load32(w.Get(), 0), proto), b.Eq(b.Load32(w.Get(), 4), layout)), func() {
+			root.Set(r.Get())
+			l.Break()
+		})
+		at.Set(b.And(b.Add(at.Get(), b.Const(1)), mask.Get()))
+	})
+	b.If(b.NonZero(way.Get()), func() {
+		used := b.Var(b.Load32(t.Get(), cellBody+value.ShapeRootsUsedOff))
+		b.If(b.GtU(b.Mul(b.Add(used.Get(), b.Const(1)), b.Const(4)), b.Mul(capn.Get(), b.Const(3))), other)
+		meta := b.Var(b.Load32(zero, mem.HdrShapeMeta))
+		b.If(b.LeU(b.Add(meta.Get(), b.Const(shapeTotal)), b.Load32(zero, mem.HdrShapeMeta+4)), func() {
+			c := b.Var(allocCell(b, value.TagShape, b.Const(shapeTotal)))
+			for off := int32(8); off < shapeTotal; off += 8 {
+				b.Store64(c.Get(), off, zero)
+			}
+			b.Store32(c.Get(), cellBody+value.ShapeProtoOff, proto)
+			b.Store32(c.Get(), cellBody+value.ShapeCountOff, b.Const(1))
+			b.Store32(c.Get(), cellBody+value.ShapeRootOff, c.Get())
+			b.Store32(c.Get(), cellBody+value.ShapeLayoutOff, layout)
+			b.Store32(zero, mem.HdrShapeMeta, b.Add(meta.Get(), b.Const(shapeTotal)))
+			b.Store32(way.Get(), 0, proto)
+			b.Store32(way.Get(), 4, layout)
+			b.Store32(way.Get(), value.ShapeRootsRootOff, c.Get())
+			b.Store32(t.Get(), cellBody+value.ShapeRootsUsedOff, b.Add(used.Get(), b.Const(1)))
+			root.Set(c.Get())
+		})
+	})
+	return root.Get()
 }

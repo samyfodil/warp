@@ -387,6 +387,7 @@ const (
 	TagShape                 uint8 = 66 // a hidden class (docs/45): one edge of a transition tree, which proves an object's keys, their order and attributes, and its prototype (see shape layout); traced
 	TagShapeTrans            uint8 = 67 // a shape's outgoing transitions past the first: an open-addressed table keyed by (key, attributes) (see shape layout); traced
 	TagShapeLookup           uint8 = 68 // a shape's key→entry table (ShapeLookupOff), built lazily; a leaf: its keys are its tree's edges'
+	TagShapeRoots            uint8 = 69 // the heap's shape roots by prototype and layout (mem.HdrShapeRoots, see shape layout); pinned, untraced: a root lives while its prototype does (heap.Tracer.MarkShapeRoots)
 	TagShapeIC               uint8 = 70 // shape-keyed inline cache ways (ShapeICWaySize each); untraced, its refs weak (heap.Tracer.ClearDeadShapes)
 	TagLiteralShapes         uint8 = 72 // reserved (docs/45): an object-literal site's precomputed shapes
 	TagStack                 uint8 = 74 // a thread's frame stack (mem.CellStack): frames pushed and popped LIFO in the body; a leaf, its owner marks the frames it knows are live (docs/56 §7.46)

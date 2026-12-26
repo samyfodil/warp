@@ -55,6 +55,55 @@ func TestShapeDirectValueDisp(t *testing.T) {
 	}
 }
 
+// The root table grows past its 3/4 and keeps every root through it, a forgotten prototype's roots
+// leave it and the others stay found, and a root only the table names, as a kernel puts it, is in
+// the budget's accounting (ShapeMetaHeld) and gives its bytes back when it dies.
+func TestShapeRootTable(t *testing.T) {
+	h, tr := newShapeHeap(t, 1<<20)
+	before := h.ShapeMetaUsed()
+	var protos, roots []uint32
+	for range 3 * value.ShapeRootsMinCap {
+		p := mustObj(t, h, value.DirectProps, 0)
+		protos, roots = append(protos, p), append(roots, h.ShapeRootFor(p, value.ShapePlainLayout))
+	}
+	if c := h.ReadU32(h.shapeRootsRef(), value.ShapeRootsCapOff); c != 4*value.ShapeRootsMinCap {
+		t.Fatalf("table of %d ways for %d roots", c, len(roots))
+	}
+	for i, p := range protos {
+		if roots[i] == 0 || h.ShapeRootOf(p, value.ShapePlainLayout) != roots[i] {
+			t.Fatalf("root %d lost across the growth", i)
+		}
+	}
+	for i := 0; i < len(protos); i += 2 {
+		h.ForgetShapeRoots(protos[i])
+	}
+	for i, p := range protos {
+		if got := h.ShapeRootOf(p, value.ShapePlainLayout); (i%2 == 0) != (got == 0) {
+			t.Fatalf("root %d after forgetting the even ones: %d", i, got)
+		}
+	}
+
+	p := mustObj(t, h, value.DirectProps, 0)
+	r, err := h.Mem.Alloc(value.TagShape, value.ShapeBodySize)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.WriteU32(uint32(r), value.ShapeProtoOff, p)
+	h.WriteU32(uint32(r), value.ShapeCountOff, 1)
+	h.WriteU32(uint32(r), value.ShapeRootOff, uint32(r))
+	h.WriteU32(uint32(r), value.ShapeLayoutOff, value.ShapePlainLayout)
+	h.setShapeMetaUsed(h.ShapeMetaUsed() + h.shapeCellBytes())
+	_, way := h.shapeRootWay(p, value.ShapePlainLayout)
+	h.putShapeRoot(h.shapeRootsRef(), way, p, value.ShapePlainLayout, uint32(r))
+	if h.ShapeRootFor(p, value.ShapePlainLayout) != uint32(r) || h.ShapeMetaHeld() != h.ShapeMetaUsed() {
+		t.Fatalf("a table-only root: found %d, held %d of %d", h.ShapeRootOf(p, value.ShapePlainLayout), h.ShapeMetaHeld(), h.ShapeMetaUsed())
+	}
+	collect(h, tr)
+	if h.ShapeMetaUsed() != before || h.ShapeRootOf(p, value.ShapePlainLayout) != 0 {
+		t.Fatalf("after every prototype died: budget %d, want %d", h.ShapeMetaUsed(), before)
+	}
+}
+
 // A root is interned per (prototype, layout), and its tree records the layout and the direct value
 // displacement of each edge's entry up to the capacity.
 func TestShapeRootsAndLayout(t *testing.T) {
@@ -126,7 +175,9 @@ func TestShapeTreeLifetime(t *testing.T) {
 	if h.ShapeMetaUsed() != before {
 		t.Fatalf("a dead tree kept %d bytes of the budget", h.ShapeMetaUsed()-before)
 	}
-	if len(h.shapes.roots) != 0 || len(h.shapes.trees) != 0 {
+	n := 0
+	h.eachShapeRoot(h.shapeRootsRef(), func(_, _, _ uint32) { n++ })
+	if n != 0 || len(h.shapes.trees) != 0 {
 		t.Fatal("a dead root is still interned")
 	}
 
