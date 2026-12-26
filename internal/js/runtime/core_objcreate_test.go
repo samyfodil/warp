@@ -312,7 +312,7 @@ var n = Object.create(null); n.a = 1; var q = Object.create(Object.prototype); q
 		t.Errorf("%d calls left to Go, want the 6 of the other prototypes", n)
 	}
 
-	v = runShapes(t, src)
+	v = runShapes(t, src, WithoutShapes())
 	for i, s := range shapeOfMade(t, v, "made") {
 		if s != 0 {
 			t.Errorf("object %d has shape %d with shapes off", i, s)
