@@ -445,3 +445,31 @@ lives. Literals already take their shape at birth (`objlit_template.go`).
 
 With `-shapes`, at richards 100 / deltablue 100 / chaos 2M on .13: instructions −5.9% / −2.6% /
 +0.8% against the same flag without the step.
+
+### Step 2: the entry, as it will be built
+
+`value.ICEntrySize` becomes 64, and an entry starts 64-byte aligned in its cell's body (the site table
+pads its header). Words, little-endian u32:
+
+| Off | Name | Meaning |
+| --- | --- | --- |
+| 0 | `ICStateOff` | bits 0-3 site kind (`ICSiteGet`, `ICSiteSet`, `ICSiteKeyed`, Python kinds from step 7); 4-5 state (`ICUninit`, `ICMono`, `ICPoly`, `ICMega`); 6-8 ways used; 16-23 misses (saturating); the rest 0 |
+| 4 | `ICKeyOff` | the interned name; a keyed site's one key, 0 for none or several |
+| 8 | `ICGuardOff` | the chain epoch the LoadProto-deep and LoadAbsent ways were filled under; 0 when none is |
+| 12 | `ICIndexOff` | today's ownIdx: the entry index an unshaped receiver last had the name at |
+| 16 + 12w | `ICWayShapeOff` | way w's shape, `0xFFFFFFFF` empty |
+| 20 + 12w | `ICWayHandlerOff` | bits 0-4 kind, 5-7 flags, 8-31 the value's byte displacement from the cell ref (or the first extension cell) |
+| 24 + 12w | `ICWayDataOff` | the kind's operand (§3.1's table) |
+
+Handler kinds: 0 LoadField, 1 LoadExtField, 2 LoadProto (depth 1: data = the prototype's shape),
+3 LoadProtoDeep (data = holder ref, under `guard`), 4 LoadAbsent (under `guard`), 5 LoadGetter,
+6 LoadLength, 16 StoreField, 17 StoreAppend (data = the new shape), 18 StoreSetter, 31 Mega.
+Kind 0 with no flags is the only one way 0's inline probe takes for a read, 16 for a write.
+
+A reader (tier 2) takes the state word's state and ways used, then each used way's shape and handler.
+A way is complete once its shape matches: fills write handler and data first.
+
+Order of work: today's prototype and chain arms also serve unshaped receivers, which is every
+receiver while shapes are off. Dropping them first would slow the default, so shapes go on (step 5)
+before the entry replaces them, once step 1 makes `-shapes` no slower on the suite. After that an
+unshaped receiver (a dictionary-mode or exotic object) keeps the `index` word and the walk.
