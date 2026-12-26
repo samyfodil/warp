@@ -167,7 +167,7 @@ A miss is the old path, unchanged.
   (TestShapeCheckerHoldsUnderStress); internal-cell demotion (TestShapeInternalDemotes); kernel
   appends (TestShapeKernelAppends); the ways (TestShapeWaysRead). Each was ablated: the kernels'
   demote, ShapeReattr, shapeRemoved, the kernel transition store, either way's hit.
-- `ZZ_SHAPES=1` turns shapes on for the runtime package and the test262 runner; `ZZ_SHAPECHECK=1`
+- `ZZ_SHAPES=0` turns shapes off (on by default since docs/91 step 5) for the runtime package and the test262 runner; `ZZ_SHAPECHECK=1`
   adds the checker at every collection. Under ZZ_SHAPES the tests that count handoffs
   (TestDefinePropExtension, TestSetPropWalk, TestSymbolKeyedSet, TestCollectionNew/grow) see the
   first object's one handoff per edge, and TestPacedNativeAllocOff's collection count moves; both

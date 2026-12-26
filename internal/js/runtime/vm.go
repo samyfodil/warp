@@ -1120,9 +1120,14 @@ func WithJIT() Option {
 	return func(vm *VM) { vm.useNative, vm.jit = true, true }
 }
 
-// WithShapes gives the realms' plain objects hidden classes (docs/45). Off by default.
+// WithShapes gives the realms' plain objects hidden classes (docs/45). On by default.
 func WithShapes() Option {
 	return func(vm *VM) { vm.shapes = true }
+}
+
+// WithoutShapes leaves the realms' plain objects without hidden classes: every receiver is unshaped.
+func WithoutShapes() Option {
+	return func(vm *VM) { vm.shapes = false }
 }
 
 // registerICShapes has the heap clear the shape ways of cell's n value.ICEntrySize entries that name

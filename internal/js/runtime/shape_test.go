@@ -9,11 +9,11 @@ import (
 	"github.com/samyfodil/warp/internal/value"
 )
 
-// ZZ_SHAPES=1 runs the package with hidden classes on; ZZ_SHAPECHECK=1 adds the heap-wide layout
+// ZZ_SHAPES=0 runs the package with hidden classes off (they are on by default); ZZ_SHAPECHECK=1 adds the heap-wide layout
 // checker at every collection (slow).
 func init() {
-	if os.Getenv("ZZ_SHAPES") == "1" {
-		enableShapes = true
+	if os.Getenv("ZZ_SHAPES") == "0" {
+		enableShapes = false
 	}
 	if os.Getenv("ZZ_SHAPECHECK") == "1" {
 		layoutCheckOn = true

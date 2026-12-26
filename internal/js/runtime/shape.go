@@ -15,9 +15,10 @@ import (
 // the shape its keys reach (objlit_template.go). Each later append transitions as above; no birth
 // stamps a shape its stores have not reached yet.
 
-// enableShapes is the shapes setting of the VMs made from now on (tests); WithShapes sets one VM's.
+// enableShapes is the shapes setting of the VMs made from now on (tests); WithShapes and
+// WithoutShapes set one VM's.
 // Off, a VM's first append takes no root: no shape is made and every shape path reads a zero word.
-var enableShapes = false
+var enableShapes = true
 
 // SetShapesForTest flips enableShapes and returns the restore func.
 func SetShapesForTest(on bool) (restore func()) {
