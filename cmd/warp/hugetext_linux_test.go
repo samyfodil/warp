@@ -124,7 +124,9 @@ func TestHugeText(t *testing.T) {
 	if end&^(huge-1) <= at {
 		t.Skip("text spans no whole huge page")
 	}
-	hugeText()
+	if lo, hi := hugeText(); lo != at || hi != end&^(huge-1) {
+		t.Fatalf("moved [%#x, %#x), want [%#x, %#x)", lo, hi, at, end&^(huge-1))
+	}
 	f, err := os.Open("/proc/self/maps")
 	if err != nil {
 		t.Fatal(err)
