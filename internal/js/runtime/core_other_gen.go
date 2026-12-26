@@ -80,6 +80,10 @@ func arrayPrototypeFlatFn(vm *VM, this value.Value, args []value.Value) (value.V
 	return arrayPrototypeFlatGo(vm, this, args)
 }
 
+func arrayFromFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	return arrayFromGo(vm, this, args)
+}
+
 func arrayPrototypeIncludesFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	return arrayPrototypeIncludesGo(vm, this, args)
 }

@@ -24,6 +24,7 @@ var jsCoreOracle = map[[2]string][2]HostFunc{
 	{"Array.prototype", "entries"}:                       {arrayPrototypeEntriesFn, arrayPrototypeEntriesGo},
 	{"Array.prototype", "fill"}:                          {arrayPrototypeFillFn, arrayPrototypeFillGo},
 	{"Array.prototype", "flat"}:                          {arrayPrototypeFlatFn, arrayPrototypeFlatGo},
+	{"Array", "from"}:                                    {arrayFromFn, arrayFromGo},
 	{"Array.prototype", "includes"}:                      {arrayPrototypeIncludesFn, arrayPrototypeIncludesGo},
 	{"Array.prototype", "indexOf"}:                       {arrayPrototypeIndexOfFn, arrayPrototypeIndexOfGo},
 	{"%ArrayIteratorPrototype%", "next"}:                 {arrayIteratorPrototypeNextFn, arrayIteratorPrototypeNextGo},

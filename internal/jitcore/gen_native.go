@@ -43,6 +43,8 @@ func genArrayFill()
 
 func genArrayFlat()
 
+func genArrayFrom()
+
 func genArrayIncludes()
 
 func genArrayIndexOf()

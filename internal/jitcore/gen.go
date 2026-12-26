@@ -24,6 +24,7 @@ const (
 	GenArrayEntries
 	GenArrayFill
 	GenArrayFlat
+	GenArrayFrom
 	GenArrayIncludes
 	GenArrayIndexOf
 	GenArrayIsArray
@@ -620,7 +621,7 @@ const (
 // numJSKernels bounds the kernels a JavaScript function may name: the hand-written ones, then the
 // generated ones with JS bindings. A function cell's flags hold a native builtin's kernel plus one
 // (value.FuncFlagNativeShift).
-const numJSKernels = int(NumHand) + 341
+const numJSKernels = int(NumHand) + 342
 
 const _ = uint(1<<(32-hkNativeShift) - 1 - numJSKernels)
 
@@ -644,6 +645,7 @@ var GenBuiltins = []GenBuiltin{
 	{K: GenArrayEntries, Name: "ArrayEntries", JS: []Binding{{"Array.prototype", "entries"}}, Py: nil, Core: true},
 	{K: GenArrayFill, Name: "ArrayFill", JS: []Binding{{"Array.prototype", "fill"}}, Py: nil, Core: true},
 	{K: GenArrayFlat, Name: "ArrayFlat", JS: []Binding{{"Array.prototype", "flat"}}, Py: nil, Core: true},
+	{K: GenArrayFrom, Name: "ArrayFrom", JS: []Binding{{"Array", "from"}}, Py: nil, Core: true},
 	{K: GenArrayIncludes, Name: "ArrayIncludes", JS: []Binding{{"Array.prototype", "includes"}}, Py: nil, Core: true},
 	{K: GenArrayIndexOf, Name: "ArrayIndexOf", JS: []Binding{{"Array.prototype", "indexOf"}}, Py: nil, Core: true},
 	{K: GenArrayIsArray, Name: "ArrayIsArray", JS: []Binding{{"Array", "isArray"}}, Py: nil},
