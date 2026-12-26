@@ -114,6 +114,8 @@ type Options struct {
 	Out      io.Writer
 	GCStress bool      // collect at every call and back edge (tests: makes a missing root fail every time)
 	Err      io.Writer // sys.stderr; discarded when nil
+	// StartedUp, when set, runs once start-up (the import system, site) is done, before the program.
+	StartedUp func()
 	// GCStressFull makes every collection of GCStress a full one, over a start-up heap sealed as the
 	// tenured prefix (tenure.go), with no generations in the arena. Without it the stress option's
 	// collections are minor ones (younggen.go), of what was allocated since the last, but every
@@ -876,6 +878,10 @@ func (r *Runtime) startUp() error {
 		}
 	}
 	r.tenureStartup()
+	if f := r.opts.StartedUp; f != nil {
+		r.opts.StartedUp = nil
+		f()
+	}
 	return nil
 }
 
