@@ -914,8 +914,11 @@ type tmpl struct {
 	// reach of the kernels; kernels is the kernel Bs of the function being linked, the template's
 	// code at kbase in it (TemplateBuf.KernelsAt).
 	indirect bool
-	kernels  []KernelRef
-	kbase    int32
+	// inline has the Python templates count inline in place of calling the shared kernels, for an
+	// instruction in a loop, whose call and return would run every iteration (TemplateBuf.SetInline).
+	inline  bool
+	kernels []KernelRef
+	kbase   int32
 	// site is the recording site the next template is (TemplateBuf.SiteTemplate), zero for none.
 	site Site
 	// ic is the base of the next property template's own inline cache entry (TemplateBuf.SetIC), 0
@@ -2078,6 +2081,12 @@ func (b *TemplateBuf) Cold() (int, []int) {
 // SetIndirect has b's templates enter kernels through the kernel table (on) or by a B their
 // placement sets (off, the default).
 func (b *TemplateBuf) SetIndirect(on bool) { b.t.indirect = on }
+
+// SetInline has b's Python templates count inline (on) or in the shared kernels (off, the default).
+func (b *TemplateBuf) SetInline(on bool) { b.t.inline = on }
+
+// shared reports whether t calls the shared Python kernels: entered directly and not inline.
+func (t *tmpl) shared() bool { return !t.indirect && !t.inline }
 
 // SetIC gives b's property templates (GETPROP, SETPROP) the inline cache entry whose base is entry, its
 // fields past a cell header from there; 0, the default, is the name's entry in the per-name cell.

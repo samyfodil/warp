@@ -33,6 +33,9 @@ type pyLink struct {
 	// handlers is set when the function's handler stacks are static (bytecode.HandlerStacks): its
 	// push and pop templates are no code, as the driver gives exec the stack at each exit.
 	handlers bool
+	// loop is, per instruction, whether it lies in a loop: between a back edge's target and the back
+	// edge. Its templates count inline in place of calling the shared kernels.
+	loop []bool
 }
 
 // PyGlobals is what a Python function's global loads read: the arena offsets of the globals and the
@@ -53,7 +56,7 @@ func (k *Linker) LinkPy(art *bytecode.Artifact, fi int, deaths [][]uint16, sites
 	fn := &art.Funcs[fi]
 	n := int(fn.Length) / bytecode.InstrSize
 	words := bytecode.Words(art.Code[fn.Entry : fn.Entry+fn.Length])
-	k.py = pyLink{deaths: deaths, sites: sites, names: names, glob: glob, defs: defs, native: make([]bool, n), handlers: bytecode.HandlerStacks(words) != nil}
+	k.py = pyLink{deaths: deaths, sites: sites, names: names, glob: glob, defs: defs, native: make([]bool, n), handlers: bytecode.HandlerStacks(words) != nil, loop: pyLoops(art.Code[fn.Entry:fn.Entry+fn.Length], n)}
 	defer func() { k.py = pyLink{} }()
 	l, err := k.link(art, fi, fi, nil, false)
 	if err != nil {
@@ -86,6 +89,8 @@ func (k *Linker) pyTemplate(pc int, op bytecode.Op, a, b, c uint16) bool {
 	if pc < len(k.py.deaths) {
 		deaths = k.py.deaths[pc]
 	}
+	k.tb.SetInline(pc < len(k.py.loop) && k.py.loop[pc])
+	defer k.tb.SetInline(false)
 	var t template
 	ok := false
 	switch op {
@@ -175,4 +180,22 @@ func pyBackEdge(body []byte, pc int, op bytecode.Op) bool {
 		return true
 	}
 	return op >= pyOps && op.HasTarget() && bytecode.TargetAt(body, pc*bytecode.InstrSize) <= pc*bytecode.InstrSize
+}
+
+// pyLoops is, per instruction of body, which has n, whether it lies between a back branch's target
+// and the branch.
+func pyLoops(body []byte, n int) []bool {
+	loop := make([]bool, n)
+	for pc := range n {
+		op, _, _, _ := bytecode.DecodeAt(body, pc*bytecode.InstrSize)
+		if !op.HasTarget() {
+			continue
+		}
+		if to := bytecode.TargetAt(body, pc*bytecode.InstrSize) / bytecode.InstrSize; to <= pc {
+			for i := to; i <= pc; i++ {
+				loop[i] = true
+			}
+		}
+	}
+	return loop
 }

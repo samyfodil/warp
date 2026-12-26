@@ -204,7 +204,7 @@ func (t *tmpl) pyDeathsCheckKept(slow *[]int, kept uint16) {
 // pyDeathAlive is pyAlive of death r with bound n, in the shared kernel jitcore.HandPyDeathAlive when t
 // enters kernels directly. It uses R11 to R13.
 func (t *tmpl) pyDeathAlive(r uint16, n int, slow *[]int) {
-	if !t.indirect {
+	if t.shared() {
 		t.a.emit(0x41, 0xBC) // mov r12d, slot r
 		t.a.u32(slot(r))
 		t.a.emit(0x41, 0xBD) // mov r13d, n*pyRCOne
@@ -255,7 +255,7 @@ func (t *tmpl) pyRelease() {
 		}
 	} else {
 		for _, r := range t.deaths {
-			if slices.Contains(t.pyLoose, r) && !t.indirect {
+			if slices.Contains(t.pyLoose, r) && t.shared() {
 				t.a.emit(0x41, 0xBC) // mov r12d, slot r
 				t.a.u32(slot(r))
 				t.pyCallStub(jitcore.HandPyDeathRelease)
@@ -1086,7 +1086,7 @@ func (t *tmpl) pyCounted(k, p byte, none *[]int) {
 // revives, joins slow. It uses w; the value of R12 and R13 is counted in the shared kernel
 // jitcore.HandPyIncRef when t enters kernels directly, using no register.
 func (t *tmpl) pyIncRef(k, p, w byte, slow *[]int) {
-	if k == pcR12 && p == pcR13 && !t.indirect {
+	if k == pcR12 && p == pcR13 && t.shared() {
 		t.pyCallStub(jitcore.HandPyIncRef)
 		*slow = append(*slow, t.a.jLongCond(0x85))
 		return
@@ -1646,7 +1646,7 @@ func (t *tmpl) pyWriteCountedNext(a uint16, slow *[]int) {
 	t.pyLoadReg(3, slot(a))
 	t.pyLoadReg(8, slot(a)+payloadOff)
 	switch {
-	case !t.owe && len(t.pyLoose) == 0:
+	case !t.owe && len(t.pyLoose) == 0 && !t.inline:
 		t.pyCallStub(jitcore.HandPyCountedSwap)
 		*slow = append(*slow, t.a.jLongCond(0x85))
 	case !t.owe:
@@ -1661,7 +1661,7 @@ func (t *tmpl) pyWriteCountedNext(a uint16, slow *[]int) {
 	if t.owe {
 		t.pyAlive(3, 8, 11, 2, &last)
 	}
-	if t.owe || len(t.pyLoose) > 0 {
+	if t.owe || len(t.pyLoose) > 0 || t.inline {
 		t.pyDecRef(3, 8, 11)
 	}
 	t.pyRelease()
@@ -2258,7 +2258,7 @@ func (t *tmpl) pyCallStub(k jitcore.HandKernel) {
 // references the shared kernel jitcore.HandPyCountedSwap counts both, the old value moved to RBX and
 // R8. It uses w, or RBX, R8 and R11.
 func (t *tmpl) pySwapCounts(k, p, w byte, slow *[]int, store func()) {
-	if !t.owe && len(t.pyLoose) > 0 {
+	if t.inline || !t.owe && len(t.pyLoose) > 0 {
 		t.pyDecRefCheck(k, p, w, slow)
 		t.pyIncRef(12, 13, w, slow)
 		store()

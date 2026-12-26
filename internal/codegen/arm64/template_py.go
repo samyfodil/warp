@@ -217,7 +217,7 @@ func (t *tmpl) pyDeathsCheckKept(s *pySlow, kept uint16) {
 // pyDeathAlive is pyAlive of death r with bound n, in the shared kernel jitcore.HandPyDeathAlive when t
 // enters kernels directly. It uses X7, X8, X10 and X12, and X17 for the kernel.
 func (t *tmpl) pyDeathAlive(r uint16, n int, s *pySlow) {
-	if !t.indirect {
+	if t.shared() {
 		t.a.movImm64(12, uint64(t.slot(r)))
 		t.a.movImm64(10, uint64(n)*pyRCOne)
 		t.pyCallStub(jitcore.HandPyDeathAlive)
@@ -309,7 +309,7 @@ func (t *tmpl) pyRelease() {
 		}
 	}
 	for _, r := range t.deaths {
-		if slices.Contains(t.pyLoose, r) && !t.indirect {
+		if slices.Contains(t.pyLoose, r) && t.shared() {
 			t.a.movImm64(12, uint64(t.slot(r)))
 			t.pyCallStub(jitcore.HandPyDeathRelease)
 			continue
@@ -1531,7 +1531,7 @@ func (t *tmpl) pyWriteCounted(a uint16, s *pySlow) {
 	t.ldrAbs(7, regWindow, t.slot(a))
 	t.ldrAbs(8, regWindow, t.slot(a)+payloadOff)
 	switch {
-	case !t.owe && len(t.pyLoose) == 0:
+	case !t.owe && len(t.pyLoose) == 0 && !t.inline:
 		t.pyCallStub(jitcore.HandPyCountedSwap)
 		s.conds = append(s.conds, t.a.bCond(condNE))
 	case !t.owe:
@@ -1546,7 +1546,7 @@ func (t *tmpl) pyWriteCounted(a uint16, s *pySlow) {
 	if t.owe {
 		t.pyAlive(7, 8, 2, &last)
 	}
-	if t.owe || len(t.pyLoose) > 0 {
+	if t.owe || len(t.pyLoose) > 0 || t.inline {
 		t.pyDecRef(7, 8)
 	}
 	t.pyRelease()
@@ -2113,7 +2113,7 @@ func (t *tmpl) pyCallStub(k jitcore.HandKernel) {
 // the shared kernel jitcore.HandPyCountedSwap counts both, the old value moved to X7 and X8. It uses
 // X10 and X12, and then X7, X8, X16 and X17.
 func (t *tmpl) pySwapCounts(k, p byte, s *pySlow, store func()) {
-	if !t.owe && len(t.pyLoose) > 0 {
+	if t.inline || !t.owe && len(t.pyLoose) > 0 {
 		t.pyDecRefCheck(k, p, s)
 		t.pyIncRef(13, 15, s)
 		store()
@@ -2134,6 +2134,10 @@ func (t *tmpl) pySwapCounts(k, p byte, s *pySlow, store func()) {
 // pyIncRefShared is pyIncRef of the value of kind X13 and payload X15 in the shared kernel
 // jitcore.HandPyIncRef. It uses X10, X12, X16 and X17.
 func (t *tmpl) pyIncRefShared(s *pySlow) {
+	if t.inline {
+		t.pyIncRef(13, 15, s)
+		return
+	}
 	t.pyCallStub(jitcore.HandPyIncRef)
 	s.conds = append(s.conds, t.a.bCond(condNE))
 }
