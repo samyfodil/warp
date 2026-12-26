@@ -380,14 +380,10 @@ func (t *tmpl) pyGetIter(a, b uint16) bool {
 	t.pyMem(0x89, 13, 10, int8(pyElemKind+mem.SlotSize+payloadOff))
 	t.pyElemStoreImm(2, model.KInt, 0)
 	t.pyNewWrite(a, model.KIter)
+	t.a.patchRel32At(other, t.a.label())
 	restore()
-	t.outOfLine([]int{other}, func() {
-		var s []int
-		t.pyKernelCall(jitcore.GenPyIter, &s, nil, []uint16{b}, t.handoff)
-		t.pyWriteCountedNext(a, &s)
-		t.patchAll(s)
-		t.handoff()
-	})
+	t.pyKernelCall(jitcore.GenPyIter, &slow, nil, []uint16{b}, t.handoff)
+	t.pyWriteCountedNext(a, &slow)
 	t.patchAll(slow)
 	t.handoff()
 	return true
