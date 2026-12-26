@@ -737,7 +737,7 @@ type gvnKey struct {
 // do not (a safe point between can change the object).
 func gvnable(v *Value) bool {
 	switch v.Op {
-	case OpPhi, OpLoadReg, OpParam, OpLoadField, OpLoadProto, OpLoadHolder, OpCheckToken, OpCopy, OpLoadBox:
+	case OpPhi, OpLoadReg, OpParam, OpLoadField, OpLoadProto, OpLoadSlot, OpLoadHolder, OpCheckToken, OpCopy, OpLoadBox:
 		return false
 	case OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool, OpCheckInit, OpCheckCallee:
 		return true // checking an equal value again is checking nothing
@@ -921,7 +921,7 @@ func forwardLoads(f *Func) {
 			for i, a := range v.Args {
 				v.Args[i] = resolve(a)
 			}
-			if v.Op.IsSafePoint() || v.Op == OpStoreField || v.Op == OpStoreBox {
+			if v.Op.IsSafePoint() || v.Op == OpStoreField || v.Op == OpStoreBox || v.Op == OpStoreSlot {
 				clean[b] = false
 			}
 			switch {
@@ -970,6 +970,28 @@ func forwardLoads(f *Func) {
 					}
 				}
 				fields[fieldKey{v.Args[0].ID, v.Aux}] = v.Args[1]
+			case v.Op == OpCheckShape:
+				// A store into an entry changes no shape.
+				k := fieldKey{v.Args[0].ID, -1<<33 - v.Aux}
+				if w, ok := fields[k]; ok {
+					replace(v, w)
+				} else {
+					fields[k] = v
+				}
+			case v.Op == OpLoadSlot:
+				k := fieldKey{v.Args[0].ID, 1<<50 | v.Aux}
+				if w, ok := fields[k]; ok {
+					replace(v, w)
+				} else {
+					fields[k] = v
+				}
+			case v.Op == OpStoreSlot:
+				for k := range fields {
+					if k.idx >= 0 {
+						delete(fields, k)
+					}
+				}
+				fields[fieldKey{v.Args[0].ID, 1<<50 | int64(PropOwn(v.Aux))}] = v.Args[1]
 			}
 		}
 		out[b] = fields

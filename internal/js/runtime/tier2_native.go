@@ -473,7 +473,7 @@ func (vm *VM) tier2FeedbackCell(fn *bytecode.FuncProto, art *bytecode.Artifact) 
 	return cell, nil
 }
 
-// tier2Feedback copies what the sites of warm function fn recorded in its feedback cell. Its GETPROP
+// tier2Feedback copies what the sites of warm function fn recorded in its feedback cell. Its property
 // sites' entries are read from a pinned copy of the cell the code may check shapes against
 // (SiteFeedback.At), whose ways the collector empties as their shapes die.
 func (vm *VM) tier2Feedback(fn *bytecode.FuncProto, art *bytecode.Artifact, cell mem.Ref) *baseline.Feedback {
@@ -497,9 +497,9 @@ func (vm *VM) tier2Feedback(fn *bytecode.FuncProto, art *bytecode.Artifact, cell
 			for w := range s.IC {
 				s.IC[w] = vm.mem.ReadUint32(e + mem.Ref(w)*4)
 			}
+			s.At = uint32(e - cell)
 			if op == bytecode.OpGetProp {
 				s.Recv = vm.mem.ReadUint32(e + value.ICEntrySize)
-				s.At = uint32(e - cell)
 			}
 		}
 		fb.Sites = append(fb.Sites, s)
@@ -512,10 +512,7 @@ func (vm *VM) tier2Feedback(fn *bytecode.FuncProto, art *bytecode.Artifact, cell
 	}
 	for i := range fb.Sites {
 		s := &fb.Sites[i]
-		if s.Op != bytecode.OpGetProp {
-			continue
-		}
-		if snap == 0 {
+		if snap == 0 || s.Op != bytecode.OpGetProp && s.Op != bytecode.OpSetProp {
 			s.At = 0
 			continue
 		}

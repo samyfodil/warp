@@ -317,3 +317,36 @@ func (h *HotAsm) StoreFieldImm(own int, kind uint32, payload uint64) {
 	h.a.movImm64(16, payload)
 	h.a.strX(16, 9, e+value.PropValueOff+payloadOff)
 }
+
+// CheckShape is the branch site taken unless the object whose ref W g holds has the shape the shape
+// word at arena ref at holds (tier2 OpCheckShape).
+func (h *HotAsm) CheckShape(g int, at uint32) int {
+	h.arenaAddr(g)
+	h.a.movImm64(17, uint64(at))
+	h.a.ldrRegW(16, regArena, 17)
+	h.a.ldrW(17, 9, mem.CellHeaderSize+value.ObjShapeOff)
+	h.a.emit32(0x6B11021F) // cmp w16, w17
+	return h.bcond(1)
+}
+
+// LoadSlot is Q x = the value of direct entry own of the object whose ref W g holds, its shape
+// checked (tier2 OpLoadSlot).
+func (h *HotAsm) LoadSlot(x, g, own int) {
+	h.arenaAddr(g)
+	if d := uint32(hotEntries + own*value.PropEntrySize + value.PropValueOff); d <= 0xFF {
+		h.a.emit32(0x3CC00000 | d<<12 | 9<<5 | uint32(x)) // ldur qx, [x9, value]
+	} else {
+		h.a.emit32(0x91000000 | d<<10 | 9<<5 | 16) // add x16, x9, #value
+		h.a.emit32(0x3CC00000 | 16<<5 | uint32(x)) // ldur qx, [x16]
+	}
+}
+
+// StoreSlotCheck is the branch site taken unless direct entry own of the object whose ref W g holds,
+// its shape checked, is writable (tier2 OpStoreSlot). It leaves the cell's address in X9 for
+// StoreFieldVec, StoreFieldNum or StoreFieldImm.
+func (h *HotAsm) StoreSlotCheck(g, own int) int {
+	h.arenaAddr(g)
+	h.a.ldrW(16, 9, uint32(hotEntries+own*value.PropEntrySize+value.PropFlagsOff))
+	h.a.emit32(0x7200001F | logImm32(value.PropWritable) | 16<<5) // tst w16, #writable
+	return h.bcond(0)                                             // b.eq
+}

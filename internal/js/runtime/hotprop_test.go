@@ -162,3 +162,45 @@ func TestHotTierProtoLoads(t *testing.T) {
 		})
 	}
 }
+
+// Property accesses whose receivers all had one shape that held the name in a direct entry are
+// tier-2 shape checks and loads or stores at the entry, the checks shared by the accesses between
+// safe points; a guard of theirs that fails deopts into the access: another shape (an added, deleted
+// or redefined property, a frozen object, another layout), a read-only entry. A shape that dies
+// empties the copy the code compares with.
+//
+// Ablate: have hot.CheckShape skip the compare; otherShape differs (a redefined, read-only or frozen
+// entry changes the shape as well, and a stale read's int32 check deopts). StoreSlotCheck's writable
+// test stands behind the shape, as the template's does: no write here reaches it.
+func TestHotTierShapedAccess(t *testing.T) {
+	const p = `class P { constructor(i){ this.x = i; this.y = 0; this.z = 1; } } const f = [function(o, n){ let t = 0; for (let i = 0; i < n; i++) { t += o.x + o.z; o.y = t & 1023; o.z = i & 3; } return t + o.y; }][0];`
+	cases := []struct{ name, src string }{
+		{"fields", `(function(){ ` + p + ` const os = [new P(1), new P(2)]; let t = 0; for (let k = 0; k < 300; k++) t += f(os[k & 1], 20); return t; })()`},
+		{"otherShape", `(function(){ ` + p + ` const os = [new P(1), new P(2), { z: 5, x: 7, y: 0 }]; let t = 0; for (let k = 0; k < 300; k++) t += f(os[k < 200 ? k & 1 : 2], 20); return t; })()`},
+		{"added", `(function(){ ` + p + ` const os = [new P(1), new P(2)]; let t = 0; for (let k = 0; k < 300; k++) { if (k === 200) os[1].w = 4; t += f(os[k & 1], 20); } return t; })()`},
+		{"deleted", `(function(){ ` + p + ` const os = [new P(1), new P(2)]; let t = 0; for (let k = 0; k < 300; k++) { if (k === 200) delete os[1].x; t += f(os[k & 1], 20) || 0; } return t; })()`},
+		{"accessor", `(function(){ ` + p + ` const os = [new P(1), new P(2)]; let t = 0; for (let k = 0; k < 300; k++) { if (k === 200) Object.defineProperty(os[1], "x", { get(){ return 100; } }); t += f(os[k & 1], 20); } return t; })()`},
+		{"readOnly", `(function(){ ` + p + ` const os = [new P(1), new P(2)]; let t = 0; for (let k = 0; k < 300; k++) { if (k === 200) Object.defineProperty(os[1], "z", { writable: false }); t += f(os[k & 1], 20); } return [t, os[1].z].join(); })()`},
+		{"frozen", `(function(){ ` + p + ` const os = [new P(1), new P(2)]; let t = 0; for (let k = 0; k < 300; k++) { if (k === 200) Object.freeze(os[1]); t += f(os[k & 1], 20); } return [t, os[1].y, os[1].z].join(); })()`},
+		{"bigCell", `(function(){ class T { constructor(i){ this.a = i; this.b = 1; this.c = 2; this.d = 3; this.e = 4; this.f = 5; this.g = 6; this.h = 7; this.j = 8; this.k = 9; } } const g = [function(o){ return o.j + o.k + o.a; }][0]; const os = [new T(1), new T(2)]; let t = 0; for (let i = 0; i < 400; i++) t += g(os[i & 1]); return t; })()`},
+		{"dyingShapes", `(function(){ let t = 0; for (let r = 0; r < 6; r++) { const C = new Function("i", "this.q" + r + " = i; this.v = i + 1;"); const g = [function(o){ return o.v; }][0]; for (let i = 0; i < 200; i++) t += g(new C(i)); } return t; })()`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			want, _ := runStringTiers(t, tc.src)
+			before := hot.ShapeChecksForTest()
+			for _, at := range [][2]uint32{{2, 40}, {5, 120}} {
+				got, st := runHotRecorded(t, tc.src, false, 0, at[0], at[1])
+				if got != want {
+					t.Fatalf("tier 2 (recording from %d to %d) = %q, bytecode = %q (%+v)", at[0], at[1], got, want, st)
+				}
+				if gc, _ := runHotRecorded(t, tc.src, true, 0, at[0], at[1]); gc != want {
+					t.Fatalf("tier 2 (recording from %d to %d) gcstress = %q, bytecode = %q", at[0], at[1], gc, want)
+				}
+			}
+			if hot.ShapeChecksForTest() == before {
+				t.Fatal("no shape check emitted")
+			}
+		})
+	}
+}

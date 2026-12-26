@@ -19,12 +19,19 @@ type propFeedback struct {
 	fn     *tier2.Fn
 	props  map[int][2]int
 	protos map[int]protoSite
+	shaped map[int]shapeSite
 }
 
 // protoSite is a prototype read's shape word (tier2.OpLoadProto) and the prototype's entry.
 type protoSite struct {
 	at  uint32
 	own int
+}
+
+// shapeSite is a shaped access's shape word (tier2.OpCheckShape), the shape, and the direct entry.
+type shapeSite struct {
+	at, shape uint32
+	own       int
 }
 
 func (p *propFeedback) Prop(fn *tier2.Fn, ip int) (int, int, bool) {
@@ -43,6 +50,14 @@ func (p *propFeedback) Proto(fn *tier2.Fn, ip int) (uint32, int, bool) {
 	return s.at, s.own, ok
 }
 
+func (p *propFeedback) Shaped(fn *tier2.Fn, ip int) (uint32, uint32, int, bool) {
+	if fn.Proto != p.fn.Proto {
+		return 0, 0, 0, false
+	}
+	s, ok := p.shaped[ip]
+	return s.at, s.shape, s.own, ok
+}
+
 // withProps is fb with the own entries the property sites of src's feedback f found their names at,
 // for the GETPROP sites that read plain objects only and the SETPROP sites: those of the inline-cache
 // entry's field ways (value.ICLoadField, at most two, one for a write) when every way it filled is
@@ -56,18 +71,23 @@ func withProps(fb tier2.Feedback, src *tier2.Fn, f *baseline.Feedback) tier2.Fee
 	if f == nil {
 		return fb
 	}
-	props, protos := map[int][2]int{}, map[int]protoSite{}
+	props, protos, shaped := map[int][2]int{}, map[int]protoSite{}, map[int]shapeSite{}
 	for i := range f.Sites {
 		s := &f.Sites[i]
 		set := s.Op == bytecode.OpSetProp
 		if !set && (s.Op != bytecode.OpGetProp || s.Recv != baseline.RecvPlain) {
 			continue
 		}
-		if w, ok := protoWay(s); ok && !set {
-			if own := int(s.IC[(value.ICWayHandlerOff+w*value.ICWaySize)/4] & value.ICHandlerIndex); own < value.DirectProps {
-				protos[int(s.PC)] = protoSite{s.At + uint32(value.ICWayShapeOff+w*value.ICWaySize), own}
+		if w, ok := oneWay(s); ok {
+			at, h := s.At+uint32(value.ICWayShapeOff+w*value.ICWaySize), s.IC[(value.ICWayHandlerOff+w*value.ICWaySize)/4]
+			if own, field := fieldEntry(h); field {
+				shaped[int(s.PC)] = shapeSite{at, s.IC[(value.ICWayShapeOff+w*value.ICWaySize)/4], own}
+				continue
 			}
-			continue
+			if own := int(h & value.ICHandlerIndex); !set && h>>value.ICKindShift == value.ICLoadProto && own < value.DirectProps {
+				protos[int(s.PC)] = protoSite{at, own}
+				continue
+			}
 		}
 		e, n, ok := [2]int{-1, -1}, 0, true
 		for w := range value.ICWays {
@@ -97,15 +117,15 @@ func withProps(fb tier2.Feedback, src *tier2.Fn, f *baseline.Feedback) tier2.Fee
 		}
 		props[int(s.PC)] = e
 	}
-	if len(props) == 0 && len(protos) == 0 {
+	if len(props) == 0 && len(protos) == 0 && len(shaped) == 0 {
 		return fb
 	}
-	return &propFeedback{Feedback: fb, fn: src, props: props, protos: protos}
+	return &propFeedback{Feedback: fb, fn: src, props: props, protos: protos, shaped: shaped}
 }
 
-// protoWay is the way of site s's entry when it filled one way only, a prototype's
-// (value.ICLoadProto), and the code may read its copy (SiteFeedback.At).
-func protoWay(s *baseline.SiteFeedback) (int, bool) {
+// oneWay is the way of site s's entry when it filled one way only and the code may read its copy
+// (SiteFeedback.At).
+func oneWay(s *baseline.SiteFeedback) (int, bool) {
 	way := -1
 	for w := range value.ICWays {
 		if s.IC[(value.ICWayShapeOff+w*value.ICWaySize)/4] == value.ICWayEmpty {
@@ -116,8 +136,7 @@ func protoWay(s *baseline.SiteFeedback) (int, bool) {
 		}
 		way = w
 	}
-	ok := way >= 0 && s.At != 0 && s.IC[(value.ICWayHandlerOff+way*value.ICWaySize)/4]>>value.ICKindShift == value.ICLoadProto
-	return way, ok
+	return way, way >= 0 && s.At != 0
 }
 
 // fieldEntry is the direct entry a field way's handler h names the value of, up to a bigger cell's
@@ -139,6 +158,12 @@ var fieldStores atomic.Uint64
 
 // protoLoads counts the prototype loads (tier2.OpLoadProto) compiles emitted.
 var protoLoads atomic.Uint64
+
+// shapeChecks counts the shape checks (tier2.OpCheckShape) compiles emitted.
+var shapeChecks atomic.Uint64
+
+// ShapeChecksForTest is how many shape checks compiles have emitted so far.
+func ShapeChecksForTest() uint64 { return shapeChecks.Load() }
 
 // ProtoLoadsForTest is how many prototype loads compiles have emitted so far.
 func ProtoLoadsForTest() uint64 { return protoLoads.Load() }

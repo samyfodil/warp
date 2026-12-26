@@ -137,6 +137,13 @@ const (
 	// proves the object lacks the name and has that prototype; the collector empties the way when the
 	// shape dies), and unless the prototype's direct entry PropOwn(Aux) holds the name PropKey(Aux) as
 	// OpLoadField's does.
+	// OpCheckShape (none) deopts unless the plain object Args[0] (an OpCheckPlain) checked has the shape
+	// Aux, which the shape word at arena ref AuxV.Payload holds while the shape lives (a way of a
+	// pinned inline-cache cell). OpLoadSlot (tagged) reads direct entry Aux's value of the object
+	// Args[0], whose shape an OpCheckShape before it checked: the shape proves the entry holds the name
+	// as a non-shared data property (no pass moves a load). OpStoreSlot writes Args[1] there (entry
+	// PropOwn(Aux)), with the collector's barrier; it deopts unless the entry is writable, and when the
+	// barrier needs Go.
 	// OpCheckEpoch deopts unless the prototype-chain epoch is Aux; OpLoadHolder reads entry Aux of the
 	// constant holder AuxV under it.
 	OpCheckToken
@@ -144,6 +151,9 @@ const (
 	OpLoadField
 	OpStoreField
 	OpLoadProto
+	OpCheckShape
+	OpLoadSlot
+	OpStoreSlot
 	OpCheckEpoch
 	OpLoadHolder
 
@@ -257,7 +267,8 @@ var opNames = [...]string{
 	OpLtI32: "LtI32", OpLeI32: "LeI32", OpGtI32: "GtI32", OpGeI32: "GeI32", OpEqI32: "EqI32", OpNeI32: "NeI32",
 	OpLtF64: "LtF64", OpLeF64: "LeF64", OpGtF64: "GtF64", OpGeF64: "GeF64", OpEqF64: "EqF64", OpNeF64: "NeF64",
 	OpNot: "Not", OpStrictEq: "StrictEq", OpIsNullish: "IsNullish", OpKindIs: "KindIs",
-	OpCheckToken: "CheckToken", OpCheckPlain: "CheckPlain", OpLoadField: "LoadField", OpStoreField: "StoreField", OpLoadProto: "LoadProto", OpCheckEpoch: "CheckEpoch",
+	OpCheckToken: "CheckToken", OpCheckPlain: "CheckPlain", OpLoadField: "LoadField", OpStoreField: "StoreField", OpLoadProto: "LoadProto", OpCheckShape: "CheckShape", OpLoadSlot: "LoadSlot",
+	OpStoreSlot: "StoreSlot", OpCheckEpoch: "CheckEpoch",
 	OpLoadHolder:  "LoadHolder",
 	OpCheckCallee: "CheckCallee", OpCallDirect: "CallDirect", OpCallKernel: "CallKernel",
 	OpNewObject: "NewObject", OpPoll: "Poll", OpFuncObj: "FuncObj", OpUpvalBox: "UpvalBox", OpLoadBox: "LoadBox",
@@ -277,7 +288,8 @@ func (o Op) String() string { return opNames[o] }
 func (o Op) IsGuard() bool {
 	switch o {
 	case OpAddI32, OpSubI32, OpMulI32, OpNegI32, OpModI32, OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool,
-		OpCheckToken, OpCheckPlain, OpLoadField, OpStoreField, OpLoadProto, OpCheckEpoch, OpCheckCallee, OpCheckInit:
+		OpCheckToken, OpCheckPlain, OpLoadField, OpStoreField, OpLoadProto, OpCheckShape, OpStoreSlot, OpCheckEpoch,
+		OpCheckCallee, OpCheckInit:
 		return true
 	}
 	return false
@@ -302,7 +314,7 @@ func (o Op) IsSafePoint() bool {
 // goes.
 func (o Op) HasEffect() bool {
 	switch o {
-	case OpStoreField, OpStoreBox, OpKStore8, OpKStore32, OpKStore64, OpCheckCallee, OpCheckEpoch, OpCheckToken, OpCheckPlain, OpLoadField, OpLoadProto, OpCheckI32,
+	case OpStoreField, OpStoreBox, OpKStore8, OpKStore32, OpKStore64, OpCheckCallee, OpCheckEpoch, OpCheckToken, OpCheckPlain, OpLoadField, OpLoadProto, OpCheckShape, OpStoreSlot, OpCheckI32,
 		OpCheckF64, OpCheckBool, OpCheckInit:
 		return true
 	}

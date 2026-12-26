@@ -318,3 +318,37 @@ func (h *HotAsm) StoreFieldImm(own int, kind uint32, payload uint64) {
 	h.a.emit(0x48, 0x89, 0x8C, 0x06) // mov [rsi+rax+value's payload], rcx
 	h.a.u32(e + value.PropValueOff + payloadOff)
 }
+
+// CheckShape is the branch site taken unless the object whose ref general register g holds has the
+// shape the shape word at arena ref at holds (tier2 OpCheckShape).
+func (h *HotAsm) CheckShape(g int, at uint32) int {
+	h.MoveI(0, g)
+	h.a.emit(0x8B, 0x8E) // mov ecx, [rsi+at]
+	h.a.u32(at)
+	h.a.emit(0x3B, 0x8C, 0x06) // cmp ecx, [rsi+rax+shape]
+	h.a.u32(uint32(mem.CellHeaderSize) + value.ObjShapeOff)
+	return h.a.jLongCond(0x85)
+}
+
+// LoadSlot is XMM x = the value of direct entry own of the object whose ref general register g holds,
+// its shape checked (tier2 OpLoadSlot).
+func (h *HotAsm) LoadSlot(x, g, own int) {
+	h.MoveI(0, g)
+	h.a.emit(0xF3)
+	if x >= 8 {
+		h.a.emit(0x44)
+	}
+	h.a.emit(0x0F, 0x6F, 0x84|byte(x&7)<<3, 0x06) // movdqu x, [rsi+rax+value]
+	h.a.u32(uint32(hotEntries + own*value.PropEntrySize + value.PropValueOff))
+}
+
+// StoreSlotCheck is the branch site taken unless direct entry own of the object whose ref general
+// register g holds, its shape checked, is writable (tier2 OpStoreSlot). It leaves the ref in RAX for
+// StoreFieldVec, StoreFieldNum or StoreFieldImm.
+func (h *HotAsm) StoreSlotCheck(g, own int) int {
+	h.MoveI(0, g)
+	h.a.emit(0xF7, 0x84, 0x06) // test dword [rsi+rax+flags], writable
+	h.a.u32(uint32(hotEntries + own*value.PropEntrySize + value.PropFlagsOff))
+	h.a.u32(value.PropWritable)
+	return h.a.jLongCond(0x84)
+}

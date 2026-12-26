@@ -960,11 +960,11 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 		}
 		fr.generic(ip, op, a, b, c)
 	case bytecode.OpGetProp:
-		if !fr.getOwn(ip, a, b, c) && !fr.getProto(ip, a, b, c) {
+		if !fr.getShaped(ip, a, b, c) && !fr.getOwn(ip, a, b, c) && !fr.getProto(ip, a, b, c) {
 			fr.generic(ip, op, a, b, c)
 		}
 	case bytecode.OpSetProp:
-		if !fr.setOwn(ip, a, b, c) {
+		if !fr.setShaped(ip, a, b, c) && !fr.setOwn(ip, a, b, c) {
 			fr.generic(ip, op, a, b, c)
 		}
 	case bytecode.OpPushHandler, bytecode.OpPopHandler:
@@ -1002,6 +1002,54 @@ func (fr *frame) getOwn(ip int, a, b, c uint16) bool {
 	ld := fr.guard(OpLoadField, RepTagged, ip, obj)
 	ld.Aux = PropAux(c, own, own2)
 	fr.write(a, ld)
+	return true
+}
+
+// shaped is the plain receiver in register r of property access ip, its shape checked against its
+// feedback's (PropFeedback.Shaped), and the direct entry the name is at; ok false when the site has
+// no such feedback, an entry from limit on, or the register holds no tagged value.
+func (fr *frame) shaped(ip int, r uint16, limit int) (obj *Value, own int, ok bool) {
+	pf, ok := fr.b.fb.(PropFeedback)
+	if !ok || fr.depth > 0 || fr.fn.Art != fr.b.f.Fn.Art {
+		return nil, 0, false
+	}
+	at, shape, own, ok := pf.Shaped(fr.fn, ip)
+	if !ok || own < 0 || own >= limit {
+		return nil, 0, false
+	}
+	recv := fr.use(r, ip)
+	if recv.Rep != RepTagged {
+		return nil, 0, false
+	}
+	obj = fr.guard(OpCheckPlain, RepTagged, ip, recv)
+	check := fr.guard(OpCheckShape, RepNone, ip, obj)
+	check.Aux = int64(shape)
+	check.AuxV = value.Value{Payload: uint64(at)}
+	return obj, own, true
+}
+
+// getShaped builds property read ip (a = b.<constant c>) as a load from the entry the receiver's
+// shape places the name at (fr.shaped). It reports whether it did.
+func (fr *frame) getShaped(ip int, a, b, c uint16) bool {
+	obj, own, ok := fr.shaped(ip, b, value.DirectProps+value.ExtProps)
+	if !ok {
+		return false
+	}
+	ld := fr.val(OpLoadSlot, RepTagged, ip, obj)
+	ld.Aux = int64(own)
+	fr.write(a, ld)
+	return true
+}
+
+// setShaped builds property write ip (a.<constant b> = c) as a store into the entry the receiver's
+// shape places the name at (fr.shaped), its guard deopting to the write. It reports whether it did.
+func (fr *frame) setShaped(ip int, a, b, c uint16) bool {
+	obj, own, ok := fr.shaped(ip, a, value.DirectProps)
+	if !ok {
+		return false
+	}
+	st := fr.guard(OpStoreSlot, RepNone, ip, obj, fr.tagged(fr.use(c, ip)))
+	st.Aux = PropAux(b, own, -1)
 	return true
 }
 

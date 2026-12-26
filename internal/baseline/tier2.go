@@ -77,8 +77,8 @@ type SiteFeedback struct {
 	// Kinds, for an arithmetic, bitwise or compare instruction (KindSite), is per operand, B then C,
 	// the kinds it saw: bit k for a value of value.Kind k, KindNotInt32 for a Number not an int32.
 	Kinds [2]uint32
-	// At, for a GETPROP, is the arena ref of a pinned copy of IC that the code may read, whose ways
-	// the collector empties as their shapes die; 0 for none.
+	// At, for a GETPROP or SETPROP, is the arena ref of a pinned copy of IC that the code may read,
+	// whose ways the collector empties as their shapes die; 0 for none.
 	At uint32
 }
 

@@ -190,7 +190,8 @@ func held(v *tier2.Value) int {
 // inVec reports whether tagged value v is held whole in an FP register: a box's value or a
 // property's.
 func inVec(v *tier2.Value) bool {
-	return v.Rep == tier2.RepTagged && (v.Op == tier2.OpLoadBox || v.Op == tier2.OpCheckInit || v.Op == tier2.OpLoadField || v.Op == tier2.OpLoadProto)
+	return v.Rep == tier2.RepTagged && (v.Op == tier2.OpLoadBox || v.Op == tier2.OpCheckInit || v.Op == tier2.OpLoadField || v.Op == tier2.OpLoadProto ||
+		v.Op == tier2.OpLoadSlot)
 }
 
 func isGP(v *tier2.Value) bool {
@@ -278,7 +279,11 @@ func unsupported(f *tier2.Func) string {
 				if root(v.Args[0]).Op != tier2.OpCheckPlain || int(tier2.PropKey(v.Aux)) > maxConst || v.AuxV.Payload >= 1<<31-value.ICWaySize {
 					return "a prototype load of " + root(v.Args[0]).Op.String() + " (or a name or shape past reach)"
 				}
-			case tier2.OpStoreField:
+			case tier2.OpCheckShape, tier2.OpLoadSlot:
+				if root(v.Args[0]).Op != tier2.OpCheckPlain || v.AuxV.Payload >= 1<<31 {
+					return "a shaped access of " + root(v.Args[0]).Op.String() + " (or a shape past reach)"
+				}
+			case tier2.OpStoreField, tier2.OpStoreSlot:
 				if root(v.Args[0]).Op != tier2.OpCheckPlain || int(tier2.PropKey(v.Aux)) > maxConst {
 					return "a field store into " + root(v.Args[0]).Op.String() + " (or a name past the pool's reach)"
 				}
@@ -1726,7 +1731,16 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		e.release(i, j, v)
 		deopt(e.h.LoadProto(e.def(v), g, tier2.PropKey(v.Aux), tier2.PropOwn(v.Aux), uint32(v.AuxV.Payload)))
 		protoLoads.Add(1)
-	case tier2.OpStoreField:
+	case tier2.OpCheckShape:
+		g := e.use(v.Args[0])
+		e.release(i, j, v)
+		deopt([]int{e.h.CheckShape(g, uint32(v.AuxV.Payload))})
+		shapeChecks.Add(1)
+	case tier2.OpLoadSlot:
+		g := e.use(v.Args[0])
+		e.release(i, j, v)
+		e.h.LoadSlot(e.def(v), g, int(v.Aux))
+	case tier2.OpStoreField, tier2.OpStoreSlot:
 		g := e.use(v.Args[0])
 		own := tier2.PropOwn(v.Aux)
 		c := content(v.Args[1])
@@ -1744,7 +1758,12 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 			x = scratchFP
 			e.h.LoadVec(x, uint16(q))
 		}
-		fails := e.h.StoreFieldCheck(g, tier2.PropKey(v.Aux), own)
+		var fails []int
+		if v.Op == tier2.OpStoreSlot {
+			fails = []int{e.h.StoreSlotCheck(g, own)}
+		} else {
+			fails = e.h.StoreFieldCheck(g, tier2.PropKey(v.Aux), own)
+		}
 		switch {
 		case c.Op == tier2.OpConst:
 			k := constTagged(c)

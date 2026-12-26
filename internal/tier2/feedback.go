@@ -71,6 +71,10 @@ type PropFeedback interface {
 	// in their prototype's own entries, the arena ref of a shape word holding that shape (OpLoadProto)
 	// and the prototype's direct entry the name was at. ok is false for any other site.
 	Proto(fn *Fn, ip int) (at uint32, own int, ok bool)
+	// Shaped is, for property access ip of fn whose receivers all had one shape and held the name in
+	// a direct entry, the arena ref of a shape word holding that shape (OpCheckShape), the shape, and
+	// the entry. ok is false for any other site.
+	Shaped(fn *Fn, ip int) (at, shape uint32, own int, ok bool)
 }
 
 // SiteFeedback is Feedback from per-site records, as a backend gathers them from the runtime's
