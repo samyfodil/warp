@@ -66,8 +66,7 @@ func (b *TemplateBuf) Forwards() (value, boolean bool, reload int) {
 // the slot in XMM0, that only stores it when the instruction before left it there (in).
 func (t *tmpl) copyFwd(base byte, from, to uint32, in bool) {
 	if in {
-		t.a.emit(0xF3, 0x0F, 0x7F, 0x87) // movdqu [rdi+to], xmm0
-		t.a.disp(to)
+		t.a.store16(0, to, 0x87)
 	} else {
 		t.copy16(base, from, to)
 	}

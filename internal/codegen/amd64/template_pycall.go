@@ -206,13 +206,12 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		t.pyArenaMem(true, []byte{0x83}, 7, pcRSI, pcRCX, mem.FrameHeaderSize) // cmp qword [out kind], KNone
 		t.a.emit(byte(model.KNone))
 		notNone := t.a.jLongCond(0x85)
-		t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+b]
-		t.a.u32(slot(b))
-		t.a.emit(0xF3)
-		t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcRCX, mem.FrameHeaderSize) // movdqu [out slot], xmm0
-		t.a.emit(0x0F, 0x57, 0xC9)                                                    // xorps xmm1, xmm1
-		t.a.emit(0xF3, 0x0F, 0x7F, 0x8F)                                              // movdqu [rdi+b], xmm1
-		t.a.u32(slot(b))
+		t.a.load16(0, slot(b), 0x87)
+		t.a.emit(0x66)
+		t.pyArenaMem(false, []byte{0x0F, 0xD6}, 0, pcRSI, pcRCX, mem.FrameHeaderSize)
+		t.pyArenaMem(false, []byte{0x0F, 0x17}, 0, pcRSI, pcRCX, (mem.FrameHeaderSize)+8)
+		t.a.emit(0x0F, 0x57, 0xC9) // xorps xmm1, xmm1
+		t.a.store16(0, slot(b), 0x8F)
 		t.pyCallDone(a, b, c, temp, false)
 		t.a.patchRel32At(notNone, t.a.label())
 		t.handoff()
@@ -393,22 +392,21 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 	t.a.emit(0x0F, 0x57, 0xC9) // xorps xmm1, xmm1
 	move := func(first, n, at uint16) {
 		for i := range n {
-			t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+argument]
-			t.a.u32(slot(first + i))
-			t.a.emit(0xF3)
-			t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR12, mem.FrameHeaderSize+slot(at+i)) // movdqu [callee slot at+i], xmm0
-			t.a.emit(0xF3, 0x0F, 0x7F, 0x8F)                                                         // movdqu [rdi+argument], xmm1
-			t.a.u32(slot(first + i))
+			t.a.load16(0, slot(first+i), 0x87)
+			t.a.emit(0x66)
+			t.pyArenaMem(false, []byte{0x0F, 0xD6}, 0, pcRSI, pcR12, mem.FrameHeaderSize+slot(at+i))
+			t.pyArenaMem(false, []byte{0x0F, 0x17}, 0, pcRSI, pcR12, (mem.FrameHeaderSize+slot(at+i))+8)
+			t.a.store16(0, slot(first+i), 0x8F)
 		}
 		t.a.emit(0x41, 0xBB) // mov r11d, the bytes moved
 		t.a.u32(slot(at + n))
 	}
 	if ctor {
 		// self: the instance, whose reference slot b keeps too.
-		t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+b]
-		t.a.u32(slot(b))
-		t.a.emit(0xF3)
-		t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR12, mem.FrameHeaderSize) // movdqu [callee slot 0], xmm0
+		t.a.load16(0, slot(b), 0x87)
+		t.a.emit(0x66)
+		t.pyArenaMem(false, []byte{0x0F, 0xD6}, 0, pcRSI, pcR12, mem.FrameHeaderSize)
+		t.pyArenaMem(false, []byte{0x0F, 0x17}, 0, pcRSI, pcR12, (mem.FrameHeaderSize)+8)
 		move(b+1, c, 1)
 	} else if special {
 		var never []int // pySpecialCall found none dead
@@ -416,10 +414,10 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 			t.pyLoadReg(pcRAX, slot(s))
 			t.pyLoadReg(pcR8, slot(s)+payloadOff)
 			t.pyIncRef(pcRAX, pcR8, pcR13, &never)
-			t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+argument]
-			t.a.u32(slot(s))
-			t.a.emit(0xF3)
-			t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR12, mem.FrameHeaderSize+slot(uint16(i))) // movdqu [callee slot i], xmm0
+			t.a.load16(0, slot(s), 0x87)
+			t.a.emit(0x66)
+			t.pyArenaMem(false, []byte{0x0F, 0xD6}, 0, pcRSI, pcR12, mem.FrameHeaderSize+slot(uint16(i)))
+			t.pyArenaMem(false, []byte{0x0F, 0x17}, 0, pcRSI, pcR12, (mem.FrameHeaderSize+slot(uint16(i)))+8)
 		}
 		n := uint16(len(t.pySpecial))
 		if t.pySpecialName != 0 {
@@ -441,8 +439,7 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 		t.a.u32(slot(b + 1))
 		t.a.emit(0)
 		self := t.a.jLongCond(0x85)
-		t.a.emit(0xF3, 0x0F, 0x7F, 0x8F) // movdqu [rdi+b+1], xmm1
-		t.a.u32(slot(b + 1))
+		t.a.store16(0, slot(b+1), 0x8F)
 		move(b+2, c-1, 0)
 		done := t.pyJmp()
 		t.a.patchRel32At(self, t.a.label())
@@ -462,14 +459,16 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 	t.pyArenaMem(false, []byte{0x03}, pcR13, pcRSI, pcR9, mem.PyTabDefaultsOff)  // add r13d, [entry values]
 	fill := t.a.label()
 	t.a.emit(0xF3)
-	t.pyArenaMem(false, []byte{0x0F, 0x6F}, 0, pcRSI, pcR13, 0)                // movdqu xmm0, [rsi+r13]
+	t.pyArenaMem(false, []byte{0x0F, 0x7E}, 0, pcRSI, pcR13, 0)
+	t.pyArenaMem(false, []byte{0x0F, 0x16}, 0, pcRSI, pcR13, 8)
 	t.pyArenaMem(true, []byte{0x8D}, pcR10, pcR12, pcR11, mem.FrameHeaderSize) // lea r10, [r12+r11+8]
-	t.a.emit(0xF3)
-	t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR10, 0) // movdqu [rsi+r10], xmm0
-	t.a.emit(0x49, 0x83, 0xC5, 16)                              // add r13, 16
-	t.a.emit(0x49, 0x83, 0xC3, 16)                              // add r11, 16
-	t.a.emit(0x83, 0xE8, 16)                                    // sub eax, 16
-	t.a.emit(0x75, byte(int8(fill-(t.a.label()+2))))            // jnz fill
+	t.a.emit(0x66)
+	t.pyArenaMem(false, []byte{0x0F, 0xD6}, 0, pcRSI, pcR10, 0)
+	t.pyArenaMem(false, []byte{0x0F, 0x17}, 0, pcRSI, pcR10, (0)+8)
+	t.a.emit(0x49, 0x83, 0xC5, 16)                   // add r13, 16
+	t.a.emit(0x49, 0x83, 0xC3, 16)                   // add r11, 16
+	t.a.emit(0x83, 0xE8, 16)                         // sub eax, 16
+	t.a.emit(0x75, byte(int8(fill-(t.a.label()+2)))) // jnz fill
 	t.a.patchRel32At(nofill, t.a.label())
 	// The callee's entry (PyCallEntry) unbinds its other registers.
 	// A closure's running function: its upvalues (a class's __init__ has none).
@@ -488,10 +487,10 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 		t.a.u32(uint32(value.KindFunction))
 		t.pyArenaMem(true, []byte{0x89}, pcR10, pcRSI, pcRAX, payloadOff) // mov [rsi+rax+8], r10
 	} else {
-		t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+b]
-		t.a.u32(slot(b))
-		t.a.emit(0xF3)
-		t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcRAX, 0) // movdqu [rsi+rax], xmm0
+		t.a.load16(0, slot(b), 0x87)
+		t.a.emit(0x66)
+		t.pyArenaMem(false, []byte{0x0F, 0xD6}, 0, pcRSI, pcRAX, 0)
+		t.pyArenaMem(false, []byte{0x0F, 0x17}, 0, pcRSI, pcRAX, (0)+8)
 		t.pyLoadReg(pcR10, slot(b)+payloadOff)
 	}
 	t.pyArenaMem(true, []byte{0x8B}, pcR11, pcRSI, pcR10, pcPrefixDisp)
@@ -630,8 +629,9 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 		t.pcMem(true, []byte{0x89}, pcRCX, pcRSI, mem.HdrScratch2) // the register's place, kept
 		t.a.emit(0x0F, 0x57, 0xC0)                                 // xorps xmm0, xmm0
 		for _, at := range []uint32{0, 16} {
-			t.a.emit(0xF3)
-			t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR10, at) // the receiver and the callee unbound
+			t.a.emit(0x66)
+			t.pyArenaMem(false, []byte{0x0F, 0xD6}, 0, pcRSI, pcR10, at)
+			t.pyArenaMem(false, []byte{0x0F, 0x17}, 0, pcRSI, pcR10, (at)+8)
 		}
 		t.pyArenaMem(true, []byte{0x89}, pcRAX, pcRSI, pcR10, 32)
 		t.pyArenaMem(true, []byte{0x89}, pcR8, pcRSI, pcR10, 40)
@@ -665,8 +665,9 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 		t.a.emit(0x41, 0x81, 0xFC) // cmp r12d, slot a
 		t.a.u32(slot(a))
 		keep := t.a.jLongCond(0x84)
-		t.a.emit(0xF3)
-		t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRDI, pcR12, 0) // movdqu [rdi+r12], xmm0
+		t.a.emit(0x66)
+		t.pyArenaMem(false, []byte{0x0F, 0xD6}, 0, pcRDI, pcR12, 0)
+		t.pyArenaMem(false, []byte{0x0F, 0x17}, 0, pcRDI, pcR12, (0)+8)
 		t.a.patchRel32At(keep, t.a.label())
 		t.a.emit(0x49, 0x83, 0xC4, 16) // add r12, 16
 		t.a.emit(0xE9)                 // jmp cloop
@@ -796,16 +797,14 @@ func (b *TemplateBuf) PyCallEntry(params, numRegs uint16, closure int) []byte {
 	if numRegs-params <= pyEntryUnroll {
 		for r := params; r < numRegs; r++ {
 			if int(r) != closure {
-				t.a.emit(0xF3, 0x0F, 0x7F, 0x87) // movdqu [rdi+r], xmm0
-				t.a.u32(slot(r))
+				t.a.store16(0, slot(r), 0x87)
 			}
 		}
 		return t.a.buf
 	}
 	kept := closure >= int(params) && closure < int(numRegs)
 	if kept {
-		t.a.emit(0xF3, 0x0F, 0x6F, 0x8F) // movdqu xmm1, [rdi+closure]
-		t.a.u32(slot(uint16(closure)))
+		t.a.load16(0, slot(uint16(closure)), 0x8F)
 	}
 	t.a.emit(0x48, 0x8D, 0x87) // lea rax, [rdi+params]
 	t.a.u32(slot(params))
@@ -817,8 +816,7 @@ func (b *TemplateBuf) PyCallEntry(params, numRegs uint16, closure int) []byte {
 	t.a.emit(0x48, 0x39, 0xC8)                       // cmp rax, rcx
 	t.a.emit(0x72, byte(int8(zero-(t.a.label()+2)))) // jb zero
 	if kept {
-		t.a.emit(0xF3, 0x0F, 0x7F, 0x8F) // movdqu [rdi+closure], xmm1
-		t.a.u32(slot(uint16(closure)))
+		t.a.store16(0, slot(uint16(closure)), 0x8F)
 	}
 	return t.a.buf
 }

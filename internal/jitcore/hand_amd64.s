@@ -933,8 +933,8 @@ TEXT ·handGetBox(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ 8(DI)(R8*1), AX
 	CMPQ const_hkBody(SI)(AX*1), $const_hkKindMissing
 	JEQ  handoff
-	MOVOU const_hkBody(SI)(AX*1), X0
-	MOVOU X0, (DI)(R10*1)
+	MOVQ const_hkBody(SI)(AX*1), X0; MOVHPS (const_hkBody+8)(SI)(AX*1), X0
+	MOVQ X0, (DI)(R10*1); MOVHPS X0, 8(DI)(R10*1)
 	JMP  R11
 handoff:
 	HANDOFF
@@ -949,8 +949,8 @@ handoff:
 	CMPQ R9, $const_hkKindString; \
 	JEQ  young; \
 store: \
-	MOVOU (DI)(R8*1), X0; \
-	MOVOU X0, const_hkBody(SI)(AX*1); \
+	MOVQ (DI)(R8*1), X0; MOVHPS 8(DI)(R8*1), X0; \
+	MOVQ X0, const_hkBody(SI)(AX*1); MOVHPS X0, (const_hkBody+8)(SI)(AX*1); \
 	JMP  R11; \
 young: \
 	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1); \
@@ -995,8 +995,8 @@ TEXT ·handGetUpval(SB), NOSPLIT|NOFRAME, $0-0
 	UPVAL
 	CMPQ const_hkBody(SI)(AX*1), $const_hkKindMissing
 	JEQ  handoff
-	MOVOU const_hkBody(SI)(AX*1), X0
-	MOVOU X0, (DI)(R10*1)
+	MOVQ const_hkBody(SI)(AX*1), X0; MOVHPS (const_hkBody+8)(SI)(AX*1), X0
+	MOVQ X0, (DI)(R10*1); MOVHPS X0, 8(DI)(R10*1)
 	JMP  R11
 handoff:
 	HANDOFF
@@ -1028,8 +1028,8 @@ rebump:
 	MOVQ R8, const_hkHeapNext(SI)
 	MOVQ $const_hkBoxHeader, R9
 	MOVQ R9, (SI)(AX*1)
-	MOVOU (DI)(R10*1), X0
-	MOVOU X0, const_hkBody(SI)(AX*1)
+	MOVQ (DI)(R10*1), X0; MOVHPS 8(DI)(R10*1), X0
+	MOVQ X0, const_hkBody(SI)(AX*1); MOVHPS X0, (const_hkBody+8)(SI)(AX*1)
 	MOVQ $const_hkKindBox, (DI)(R10*1)
 	MOVQ AX, 8(DI)(R10*1)
 done:
@@ -1257,10 +1257,10 @@ way1:
 	MOVL const_hkICSlot1(SI)(R10*1), AX
 shaped:
 	ADDQ R12, AX
-	MOVOU (SI)(AX*1), X0
+	MOVQ (SI)(AX*1), X0; MOVHPS 8(SI)(AX*1), X0
 	MOVQ X1, CX
 	SLOTA
-	MOVOU X0, (DI)(R10*1)
+	MOVQ X0, (DI)(R10*1); MOVHPS X0, 8(DI)(R10*1)
 	JMP  R11
 ownidx:
 	// The index's entry, in the direct block while its offset is below the block's size (the cell's
@@ -1337,10 +1337,10 @@ data:
 load:
 	CMPQ (SI)(R10*1), $const_hkKindMissing
 	JEQ  handoff
-	MOVOU (SI)(R10*1), X0
+	MOVQ (SI)(R10*1), X0; MOVHPS 8(SI)(R10*1), X0
 	MOVQ X1, CX
 	SLOTA
-	MOVOU X0, (DI)(R10*1)
+	MOVQ X0, (DI)(R10*1); MOVHPS X0, 8(DI)(R10*1)
 	JMP  R11
 number:
 	CVTSQ2SD AX, X0
@@ -1771,10 +1771,10 @@ data:
 load:
 	CMPQ (SI)(R10*1), $const_hkKindMissing
 	JEQ  handoff
-	MOVOU (SI)(R10*1), X0
+	MOVQ (SI)(R10*1), X0; MOVHPS 8(SI)(R10*1), X0
 	MOVQ X1, CX
 	SLOTA
-	MOVOU X0, (DI)(R10*1)
+	MOVQ X0, (DI)(R10*1); MOVHPS X0, 8(DI)(R10*1)
 	JMP  R11
 ownext:
 	// An entry past the direct block takes the second own way, its index from the receiver's chain
@@ -2324,8 +2324,8 @@ rhdr:
 rcopy:
 	TESTQ AX, AX
 	JEQ  frame
-	MOVOU (DI)(R10*1), X0
-	MOVOU X0, (SI)(R13*1)
+	MOVQ (DI)(R10*1), X0; MOVHPS 8(DI)(R10*1), X0
+	MOVQ X0, (SI)(R13*1); MOVHPS X0, 8(SI)(R13*1)
 	ADDQ $16, R10
 	ADDQ $16, R13
 	DECQ AX
@@ -2349,7 +2349,7 @@ generic:
 	SUBL $const_hkFrameHeader, R10
 	SHRL $4, R10
 	MOVL R10, 4(SI)(AX*1)
-	MOVOU 16(DI)(R8*1), X1
+	MOVQ 16(DI)(R8*1), X1; MOVHPS (16+8)(DI)(R8*1), X1
 	// The supplied arguments, up to the parameters.
 	LEAQ const_hkFrameHeader(SI)(AX*1), R10
 	LEAQ 32(DI)(R8*1), R11
@@ -2362,8 +2362,8 @@ generic:
 	TESTQ CX, CX
 	JEQ  missing
 args:
-	MOVOU (R11), X0
-	MOVOU X0, (R10)
+	MOVQ (R11), X0; MOVHPS 8(R11), X0
+	MOVQ X0, (R10); MOVHPS X0, 8(R10)
 	ADDQ $16, R11
 	ADDQ $16, R10
 	DECQ CX
@@ -2393,21 +2393,21 @@ zero:
 	SUBQ $64, CX
 	JLT  zslots
 zloop:
-	MOVOU X0, (R10)
-	MOVOU X0, 16(R10)
-	MOVOU X0, 32(R10)
-	MOVOU X0, 48(R10)
+	MOVQ X0, (R10); MOVHPS X0, 8(R10)
+	MOVQ X0, 16(R10); MOVHPS X0, (16+8)(R10)
+	MOVQ X0, 32(R10); MOVHPS X0, (32+8)(R10)
+	MOVQ X0, 48(R10); MOVHPS X0, (48+8)(R10)
 	ADDQ $64, R10
 	SUBQ $64, CX
 	JGE  zloop
-	MOVOU X0, 16(R10)(CX*1)
-	MOVOU X0, 32(R10)(CX*1)
-	MOVOU X0, 48(R10)(CX*1)
+	MOVQ X0, 16(R10)(CX*1); MOVHPS X0, (16+8)(R10)(CX*1)
+	MOVQ X0, 32(R10)(CX*1); MOVHPS X0, (32+8)(R10)(CX*1)
+	MOVQ X0, 48(R10)(CX*1); MOVHPS X0, (48+8)(R10)(CX*1)
 	JMP  meta
 zslots:
 	ADDQ $64, CX
 zslot:
-	MOVOU X0, (R10)
+	MOVQ X0, (R10); MOVHPS X0, 8(R10)
 	ADDQ $16, R10
 	SUBQ $16, CX
 	JNE  zslot
@@ -2419,8 +2419,8 @@ meta:
 	MOVQ R10, 8(SI)(CX*1)
 	MOVQ const_hkCurrent(SI), R10
 	MOVQ R10, (SI)(CX*1)
-	MOVOU X2, 16(SI)(CX*1)
-	MOVOU X1, 32(SI)(CX*1)
+	MOVQ X2, 16(SI)(CX*1); MOVHPS X2, (16+8)(SI)(CX*1)
+	MOVQ X1, 32(SI)(CX*1); MOVHPS X1, (32+8)(SI)(CX*1)
 	// An arguments.length-only callee's arguments register holds the count; a rest parameter's
 	// register its array, bumped last, so the cursor less its two cells.
 	TESTL $const_hkFnArgsObj, const_hkFnTabFlags(R9)
@@ -2574,8 +2574,8 @@ aargs:
 	MOVSS (SI)(BX*1), X1
 	MOVSS X1, (SI)(R13*1)
 	MOVL $const_hkDataAttrs, 4(SI)(R13*1)
-	MOVOU (DI)(R10*1), X0
-	MOVOU X0, 8(SI)(R13*1)
+	MOVQ (DI)(R10*1), X0; MOVHPS 8(DI)(R10*1), X0
+	MOVQ X0, 8(SI)(R13*1); MOVHPS X0, (8+8)(SI)(R13*1)
 	ADDQ $4, BX
 	ADDQ $16, R10
 	ADDQ $const_hkPropEntry, R13
@@ -2595,8 +2595,8 @@ aiter:
 	TESTL $const_hkFnStrict, const_hkFnTabFlags(R9)
 	JNE  apoison
 	MOVL $const_hkWCAttrs, 4(SI)(R13*1)
-	MOVOU 16(DI)(R8*1), X0
-	MOVOU X0, 8(SI)(R13*1)
+	MOVQ 16(DI)(R8*1), X0; MOVHPS (16+8)(DI)(R8*1), X0
+	MOVQ X0, 8(SI)(R13*1); MOVHPS X0, (8+8)(SI)(R13*1)
 	JMP  frame
 apoison:
 	MOVL $const_hkPropAccessor, 4(SI)(R13*1)
@@ -2626,7 +2626,7 @@ bound:
 	JNE  handoff
 	MOVL const_hkElemLength(SI)(R13*1), R12
 	MOVL const_hkBoundThis(SI)(AX*1), R9
-	MOVOU const_hkBody(SI)(R9*1), X2
+	MOVQ const_hkBody(SI)(R9*1), X2; MOVHPS (const_hkBody+8)(SI)(R9*1), X2
 	MOVL const_hkBoundTarget(SI)(AX*1), R9
 	MOVL const_hkObjInt(SI)(R9*1), R10
 	TESTL R10, R10
@@ -2674,8 +2674,8 @@ boundjs:
 bcopy:
 	TESTQ R12, R12
 	JEQ  ccall
-	MOVOU (SI)(R13*1), X1
-	MOVOU X1, (SI)(AX*1)
+	MOVQ (SI)(R13*1), X1; MOVHPS 8(SI)(R13*1), X1
+	MOVQ X1, (SI)(AX*1); MOVHPS X1, 8(SI)(AX*1)
 	ADDQ $16, R13
 	ADDQ $16, AX
 	DECQ R12
@@ -2685,8 +2685,8 @@ ccall:
 ccopy:
 	TESTQ R10, R10
 	JEQ  cdone
-	MOVOU (DI)(R13*1), X1
-	MOVOU X1, (SI)(AX*1)
+	MOVQ (DI)(R13*1), X1; MOVHPS 8(DI)(R13*1), X1
+	MOVQ X1, (SI)(AX*1); MOVHPS X1, 8(SI)(AX*1)
 	ADDQ $16, R13
 	ADDQ $16, AX
 	DECQ R10
@@ -2989,8 +2989,8 @@ hoplinked:
 write:
 	MOVL R8, (SI)(BX*1)
 	MOVL $const_hkDataAttrs, 4(SI)(BX*1)
-	MOVOU (DI)(R9*1), X1
-	MOVOU X1, const_hkPropValue(SI)(BX*1)
+	MOVQ (DI)(R9*1), X1; MOVHPS 8(DI)(R9*1), X1
+	MOVQ X1, const_hkPropValue(SI)(BX*1); MOVHPS X1, (const_hkPropValue+8)(SI)(BX*1)
 	INCL const_hkObjCount(SI)(AX*1)
 	MOVL const_hkScratch2(SI), CX
 	MOVL CX, const_hkObjShape(SI)(AX*1)
@@ -3075,9 +3075,9 @@ TEXT ·handGetGlobal(SB), NOSPLIT|NOFRAME, $0-0
 	MOVL const_hkGCacheBox(SI)(R9*1), AX
 	CMPQ const_hkBody(SI)(AX*1), $const_hkKindMissing
 	JEQ  handoff
-	MOVOU const_hkBody(SI)(AX*1), X0
+	MOVQ const_hkBody(SI)(AX*1), X0; MOVHPS (const_hkBody+8)(SI)(AX*1), X0
 	SLOTA
-	MOVOU X0, (DI)(R10*1)
+	MOVQ X0, (DI)(R10*1); MOVHPS X0, 8(DI)(R10*1)
 	JMP  R11
 accessor:
 	MOVL const_hkGCacheGen(SI)(R8*1), AX
@@ -3349,9 +3349,9 @@ kentry:
 	MOVL BX, (SI)(R13*1)
 	LEAQ const_hkBody(SI)(R8*1), R13
 	PXOR X0, X0
-	MOVOU X0, (R13)
-	MOVOU X0, 16(R13)
-	MOVOU X0, 32(R13)
+	MOVQ X0, (R13); MOVHPS X0, 8(R13)
+	MOVQ X0, 16(R13); MOVHPS X0, (16+8)(R13)
+	MOVQ X0, 32(R13); MOVHPS X0, (32+8)(R13)
 	MOVQ $0, 48(R13)
 	JMP  kwalk
 kprobe:
@@ -3418,10 +3418,10 @@ kvalue:
 kload:
 	CMPQ (SI)(R13*1), $const_hkKindMissing
 	JEQ  handoff
-	MOVOU (SI)(R13*1), X0
+	MOVQ (SI)(R13*1), X0; MOVHPS 8(SI)(R13*1), X0
 	MOVQ X1, CX
 	SLOTA
-	MOVOU X0, (DI)(R10*1)
+	MOVQ X0, (DI)(R10*1); MOVHPS X0, 8(DI)(R10*1)
 	JMP  R11
 kwalk:
 	IMUL3Q $const_hkICEntry, R9, AX
@@ -3593,8 +3593,8 @@ number:
 	JEQ  handoff
 	CMPQ R9, $const_hkKindSmi
 	JEQ  handoff
-	MOVOU const_hkElemSlots(SI)(R13*1), X0
-	MOVOU X0, (DI)(R10*1)
+	MOVQ const_hkElemSlots(SI)(R13*1), X0; MOVHPS (const_hkElemSlots+8)(SI)(R13*1), X0
+	MOVQ X0, (DI)(R10*1); MOVHPS X0, 8(DI)(R10*1)
 	JMP  R11
 stride8:
 	SHLQ $3, R13
@@ -3786,8 +3786,8 @@ args:
 argvalue:
 	CMPQ (SI)(CX*1), $const_hkKindMissing
 	JEQ  handoff
-	MOVOU (SI)(CX*1), X0
-	MOVOU X0, (DI)(R10*1)
+	MOVQ (SI)(CX*1), X0; MOVHPS 8(SI)(CX*1), X0
+	MOVQ X0, (DI)(R10*1); MOVHPS X0, 8(DI)(R10*1)
 	JMP  R11
 has:
 	// Selector 1 is OpArrayHas (hand_arm64.s's handGetIndex).
@@ -4018,9 +4018,9 @@ sentry:
 	ADDQ R10, R13
 	LEAQ const_hkBody(SI)(R13*1), R13
 	PXOR X0, X0
-	MOVOU X0, (R13)
-	MOVOU X0, 16(R13)
-	MOVOU X0, 32(R13)
+	MOVQ X0, (R13); MOVHPS X0, 8(R13)
+	MOVQ X0, 16(R13); MOVHPS X0, (16+8)(R13)
+	MOVQ X0, 32(R13); MOVHPS X0, (32+8)(R13)
 	MOVQ $0, 48(R13)
 sheld:
 	IMUL3Q $const_hkICEntry, R9, R12
@@ -4123,8 +4123,8 @@ young:
 holey:
 	ORB  $const_hkElemHoley, const_hkElemFmt(SI)(AX*1)
 store:
-	MOVOU (DI)(R9*1), X0
-	MOVOU X0, const_hkElemSlots(SI)(R10*1)
+	MOVQ (DI)(R9*1), X0; MOVHPS 8(DI)(R9*1), X0
+	MOVQ X0, const_hkElemSlots(SI)(R10*1); MOVHPS X0, (const_hkElemSlots+8)(SI)(R10*1)
 	JMP  R11
 stride8:
 	TESTL $const_hkElemDouble, CX
@@ -4165,7 +4165,7 @@ clean:
 	// An element at the length: handAppend, whose answer goes unread.
 append:
 	MOVL 8(DI)(R10*1), BX
-	MOVOU (DI)(R9*1), X0
+	MOVQ (DI)(R9*1), X0; MOVHPS 8(DI)(R9*1), X0
 	MOVQ (DI)(R9*1), R12
 	JMP  ·handAppend(SB)
 typed:
@@ -4592,8 +4592,8 @@ young:
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R10*1)
 	JEQ  handoff
 store:
-	MOVOU (DI)(CX*1), X0
-	MOVOU X0, const_hkPropValue(SI)(AX*1)
+	MOVQ (DI)(CX*1), X0; MOVHPS 8(DI)(CX*1), X0
+	MOVQ X0, const_hkPropValue(SI)(AX*1); MOVHPS X0, (const_hkPropValue+8)(SI)(AX*1)
 	JMP  R11
 inherited:
 	// A level's own entry: an accessor or a read-only property hands off, a writable one is shadowed.
@@ -4816,8 +4816,8 @@ put:
 	SHRQ $32, CX
 	ANDQ $0xFFFF, CX
 	SHLQ $4, CX
-	MOVOU (DI)(CX*1), X0
-	MOVOU X0, const_hkPropValue(SI)(AX*1)
+	MOVQ (DI)(CX*1), X0; MOVHPS 8(DI)(CX*1), X0
+	MOVQ X0, const_hkPropValue(SI)(AX*1); MOVHPS X0, (const_hkPropValue+8)(SI)(AX*1)
 	INCL R8
 	MOVL R8, const_hkObjCount(SI)(R12*1)
 	MOVL const_hkScratch2(SI), CX
@@ -5538,8 +5538,8 @@ setyoung:
 	ADDQ $16, R8
 	JMP  put
 value:
-	MOVOU 16(SI)(R8*1), X4
-	MOVOU X4, const_hkFrameHeader(CX)
+	MOVQ 16(SI)(R8*1), X4; MOVHPS (16+8)(SI)(R8*1), X4
+	MOVQ X4, const_hkFrameHeader(CX); MOVHPS X4, (const_hkFrameHeader+8)(CX)
 	JMP  R11
 delete:
 	// The entry tombstoned in place (vm.htDelete): a missing key, an undefined value, one fewer live.
@@ -5608,16 +5608,16 @@ put:
 	CMPQ R10, $2
 	JCS  undefval
 	MOVQ X3, R9
-	MOVOU 48(DI)(R9*1), X4
-	MOVOU X4, (SI)(R8*1)
+	MOVQ 48(DI)(R9*1), X4; MOVHPS (48+8)(DI)(R9*1), X4
+	MOVQ X4, (SI)(R8*1); MOVHPS X4, 8(SI)(R8*1)
 	JMP  this
 undefval:
 	MOVQ $const_hkKindUndef, (SI)(R8*1)
 	MOVQ $0, 8(SI)(R8*1)
 this:
 	MOVQ X3, R9
-	MOVOU (DI)(R9*1), X4
-	MOVOU X4, const_hkFrameHeader(CX)
+	MOVQ (DI)(R9*1), X4; MOVHPS 8(DI)(R9*1), X4
+	MOVQ X4, const_hkFrameHeader(CX); MOVHPS X4, (const_hkFrameHeader+8)(CX)
 	JMP  R11
 clear:
 	// htClear's: each used entry's key Missing and a Map's value undefined, each bucket empty, the size
@@ -5682,8 +5682,8 @@ handoff:
 // handContGet: the continuation-preserved data (mem.HdrContinuation).
 TEXT ·handContGet(SB), NOSPLIT|NOFRAME, $0-0
 	OUTSLOT(AX)
-	MOVOU const_hkContinuation(SI), X0
-	MOVOU X0, (AX)
+	MOVQ const_hkContinuation(SI), X0; MOVHPS (const_hkContinuation+8)(SI), X0
+	MOVQ X0, (AX); MOVHPS X0, 8(AX)
 	JMP  R11
 
 // handContSet: the continuation-preserved data replaced by the first argument (undefined when none);
@@ -5693,8 +5693,8 @@ TEXT ·handContSet(SB), NOSPLIT|NOFRAME, $0-0
 	SHRQ $32, R9
 	TESTW R9, R9
 	JEQ  none
-	MOVOU 32(DI)(R8*1), X0
-	MOVOU X0, const_hkContinuation(SI)
+	MOVQ 32(DI)(R8*1), X0; MOVHPS (32+8)(DI)(R8*1), X0
+	MOVQ X0, const_hkContinuation(SI); MOVHPS X0, (const_hkContinuation+8)(SI)
 	JMP  done
 none:
 	MOVQ $const_hkKindUndef, const_hkContinuation(SI)
@@ -5811,8 +5811,8 @@ lower:
 	ORL  $const_hkAsciiYes, BX
 	MOVW BX, const_hkStrAux(SI)(AX*1)
 	OUTSLOT(AX)
-	MOVOU (DI)(R8*1), X0
-	MOVOU X0, (AX)
+	MOVQ (DI)(R8*1), X0; MOVHPS 8(DI)(R8*1), X0
+	MOVQ X0, (AX); MOVHPS X0, 8(AX)
 	JMP  R11
 handoff:
 	HANDOFF
@@ -6094,8 +6094,8 @@ rebump:
 pairs:
 	TESTQ R13, R13
 	JEQ  done
-	MOVOU (DI)(R8*1), X0
-	MOVOU X0, (SI)(CX*1)
+	MOVQ (DI)(R8*1), X0; MOVHPS 8(DI)(R8*1), X0
+	MOVQ X0, (SI)(CX*1); MOVHPS X0, 8(SI)(CX*1)
 	ADDQ $16, R8
 	ADDQ $16, CX
 	DECQ R13
@@ -6435,12 +6435,12 @@ answer:
 	MOVQ R12, 8(DI)(R10*1)
 	JMP  R11
 left:
-	MOVOU (DI)(R8*1), X0
-	MOVOU X0, (DI)(R10*1)
+	MOVQ (DI)(R8*1), X0; MOVHPS 8(DI)(R8*1), X0
+	MOVQ X0, (DI)(R10*1); MOVHPS X0, 8(DI)(R10*1)
 	JMP  R11
 right:
-	MOVOU (DI)(R9*1), X0
-	MOVOU X0, (DI)(R10*1)
+	MOVQ (DI)(R9*1), X0; MOVHPS 8(DI)(R9*1), X0
+	MOVQ X0, (DI)(R10*1); MOVHPS X0, 8(DI)(R10*1)
 	JMP  R11
 convert:
 	// The right side is ToString'd into out slot 0, which stands for slot c from here on. A Number
@@ -6652,8 +6652,8 @@ izero:
 	MOVL BX, const_hkObjProto(SI)(AX*1)
 	MOVQ $const_hkKindObject, (DI)(R8*1)
 	MOVQ AX, 8(DI)(R8*1)
-	MOVOU (DI)(R8*1), X2
-	MOVOU 16(DI)(R8*1), X3
+	MOVQ (DI)(R8*1), X2; MOVHPS 8(DI)(R8*1), X2
+	MOVQ 16(DI)(R8*1), X3; MOVHPS (16+8)(DI)(R8*1), X3
 	BTSQ $48, CX
 	JMP  ·handCallJS(SB)
 derived:
@@ -6663,8 +6663,8 @@ derived:
 	JNE  handoff
 	MOVQ $const_hkKindMissing, (DI)(R8*1)
 	MOVQ $0, 8(DI)(R8*1)
-	MOVOU (DI)(R8*1), X2
-	MOVOU 16(DI)(R8*1), X3
+	MOVQ (DI)(R8*1), X2; MOVHPS 8(DI)(R8*1), X2
+	MOVQ 16(DI)(R8*1), X3; MOVHPS (16+8)(DI)(R8*1), X3
 	BTSQ $48, CX
 	BTSQ $50, CX
 	JMP  ·handCallJS(SB)
@@ -7703,21 +7703,21 @@ zero:
 	SUBQ $64, CX
 	JLT  zslots
 zloop:
-	MOVOU X0, (R10)
-	MOVOU X0, 16(R10)
-	MOVOU X0, 32(R10)
-	MOVOU X0, 48(R10)
+	MOVQ X0, (R10); MOVHPS X0, 8(R10)
+	MOVQ X0, 16(R10); MOVHPS X0, (16+8)(R10)
+	MOVQ X0, 32(R10); MOVHPS X0, (32+8)(R10)
+	MOVQ X0, 48(R10); MOVHPS X0, (48+8)(R10)
 	ADDQ $64, R10
 	SUBQ $64, CX
 	JGE  zloop
-	MOVOU X0, 16(R10)(CX*1)
-	MOVOU X0, 32(R10)(CX*1)
-	MOVOU X0, 48(R10)(CX*1)
+	MOVQ X0, 16(R10)(CX*1); MOVHPS X0, (16+8)(R10)(CX*1)
+	MOVQ X0, 32(R10)(CX*1); MOVHPS X0, (32+8)(R10)(CX*1)
+	MOVQ X0, 48(R10)(CX*1); MOVHPS X0, (48+8)(R10)(CX*1)
 	JMP  meta
 zslots:
 	ADDQ $64, CX
 zslot:
-	MOVOU X0, (R10)
+	MOVQ X0, (R10); MOVHPS X0, 8(R10)
 	ADDQ $16, R10
 	SUBQ $16, CX
 	JNE  zslot
@@ -7827,9 +7827,9 @@ host:
 	MOVL const_hkBody(SI)(AX*1), AX
 	CMPQ const_hkBody(SI)(AX*1), $const_hkKindMissing
 	JEQ  handoff
-	MOVOU const_hkBody(SI)(AX*1), X0
+	MOVQ const_hkBody(SI)(AX*1), X0; MOVHPS (const_hkBody+8)(SI)(AX*1), X0
 	SLOTA
-	MOVOU X0, (DI)(R10*1)
+	MOVQ X0, (DI)(R10*1); MOVHPS X0, 8(DI)(R10*1)
 	JMP  R11
 kernel:
 	// Any other getter with a generated kernel (docs/76), which leaves the scratch words alone, runs it
@@ -7908,9 +7908,9 @@ upval:
 	MOVL const_hkBody(SI)(R10*1), AX
 	CMPQ const_hkBody(SI)(AX*1), $const_hkKindMissing
 	JEQ  call
-	MOVOU const_hkBody(SI)(AX*1), X0
+	MOVQ const_hkBody(SI)(AX*1), X0; MOVHPS (const_hkBody+8)(SI)(AX*1), X0
 	SLOTA
-	MOVOU X0, (DI)(R10*1)
+	MOVQ X0, (DI)(R10*1); MOVHPS X0, 8(DI)(R10*1)
 	JMP  R11
 handoff:
 	HANDOFF
@@ -8016,20 +8016,20 @@ rebump:
 	JEQ  ctx
 	BTL  $31, CX
 	JCS  catch
-	MOVOU 32(DI)(R8*1), X0
-	MOVOU X0, const_hkReactFulfill(SI)(R13*1)
+	MOVQ 32(DI)(R8*1), X0; MOVHPS (32+8)(DI)(R8*1), X0
+	MOVQ X0, const_hkReactFulfill(SI)(R13*1); MOVHPS X0, (const_hkReactFulfill+8)(SI)(R13*1)
 	CMPW CX, $1
 	JEQ  ctx
-	MOVOU 48(DI)(R8*1), X0
-	MOVOU X0, const_hkReactReject(SI)(R13*1)
+	MOVQ 48(DI)(R8*1), X0; MOVHPS (48+8)(DI)(R8*1), X0
+	MOVQ X0, const_hkReactReject(SI)(R13*1); MOVHPS X0, (const_hkReactReject+8)(SI)(R13*1)
 	JMP  ctx
 catch:
 	// handPromiseCatch's: the argument the onRejected handler.
-	MOVOU 32(DI)(R8*1), X0
-	MOVOU X0, const_hkReactReject(SI)(R13*1)
+	MOVQ 32(DI)(R8*1), X0; MOVHPS (32+8)(DI)(R8*1), X0
+	MOVQ X0, const_hkReactReject(SI)(R13*1); MOVHPS X0, (const_hkReactReject+8)(SI)(R13*1)
 ctx:
-	MOVOU const_hkContinuation(SI), X0
-	MOVOU X0, const_hkReactCtx(SI)(R13*1)
+	MOVQ const_hkContinuation(SI), X0; MOVHPS (const_hkContinuation+8)(SI), X0
+	MOVQ X0, const_hkReactCtx(SI)(R13*1); MOVHPS X0, (const_hkReactCtx+8)(SI)(R13*1)
 	MOVL (SI)(R9*1), BX
 	MOVL R13, (SI)(R9*1)
 	TESTL BX, BX
@@ -8132,7 +8132,7 @@ thisglob:
 	MOVQ AX, const_hkScratch2(SI)
 	JMP  push
 thisraw:
-	MOVOU X2, const_hkScratch1(SI)
+	MOVQ X2, const_hkScratch1(SI); MOVHPS X2, (const_hkScratch1+8)(SI)
 push:
 	// A rest parameter's array of the arguments past the parameters (holey with any), bumped here,
 	// before the frame, as restFromSlice builds it: written to its register once the frame is. AX
@@ -8188,8 +8188,8 @@ rhdr:
 rcopy:
 	TESTQ AX, AX
 	JEQ  frame
-	MOVOU (DI)(R10*1), X0
-	MOVOU X0, (SI)(R13*1)
+	MOVQ (DI)(R10*1), X0; MOVHPS 8(DI)(R10*1), X0
+	MOVQ X0, (SI)(R13*1); MOVHPS X0, 8(SI)(R13*1)
 	ADDQ $16, R10
 	ADDQ $16, R13
 	DECQ AX
@@ -8209,8 +8209,8 @@ frame:
 	SHRQ $16, R10
 	ANDQ $0xFFFF, R10
 	SHLQ $4, R10
-	MOVOU 48(DI)(R8*1), X0
-	MOVOU X0, 16(DI)(R10*1)
+	MOVQ 48(DI)(R8*1), X0; MOVHPS (48+8)(DI)(R8*1), X0
+	MOVQ X0, 16(DI)(R10*1); MOVHPS X0, (16+8)(DI)(R10*1)
 pushed:
 	MOVL AX, (SI)(AX*1)
 	MOVL const_hkFnTabFrame(R9), R10
@@ -8230,8 +8230,8 @@ pushed:
 	TESTQ CX, CX
 	JEQ  missing
 args:
-	MOVOU (R11), X0
-	MOVOU X0, (R10)
+	MOVQ (R11), X0; MOVHPS 8(R11), X0
+	MOVQ X0, (R10); MOVHPS X0, 8(R10)
 	ADDQ $16, R11
 	ADDQ $16, R10
 	DECQ CX
@@ -8261,21 +8261,21 @@ zero:
 	SUBQ $64, CX
 	JLT  zslots
 zloop:
-	MOVOU X0, (R10)
-	MOVOU X0, 16(R10)
-	MOVOU X0, 32(R10)
-	MOVOU X0, 48(R10)
+	MOVQ X0, (R10); MOVHPS X0, 8(R10)
+	MOVQ X0, 16(R10); MOVHPS X0, (16+8)(R10)
+	MOVQ X0, 32(R10); MOVHPS X0, (32+8)(R10)
+	MOVQ X0, 48(R10); MOVHPS X0, (48+8)(R10)
 	ADDQ $64, R10
 	SUBQ $64, CX
 	JGE  zloop
-	MOVOU X0, 16(R10)(CX*1)
-	MOVOU X0, 32(R10)(CX*1)
-	MOVOU X0, 48(R10)(CX*1)
+	MOVQ X0, 16(R10)(CX*1); MOVHPS X0, (16+8)(R10)(CX*1)
+	MOVQ X0, 32(R10)(CX*1); MOVHPS X0, (32+8)(R10)(CX*1)
+	MOVQ X0, 48(R10)(CX*1); MOVHPS X0, (48+8)(R10)(CX*1)
 	JMP  meta
 zslots:
 	ADDQ $64, CX
 zslot:
-	MOVOU X0, (R10)
+	MOVQ X0, (R10); MOVHPS X0, 8(R10)
 	ADDQ $16, R10
 	SUBQ $16, CX
 	JNE  zslot
@@ -8291,7 +8291,7 @@ meta:
 	MOVQ R10, 16(SI)(CX*1)
 	MOVQ const_hkScratch2(SI), R10
 	MOVQ R10, 24(SI)(CX*1)
-	MOVOU X1, 32(SI)(CX*1)
+	MOVQ X1, 32(SI)(CX*1); MOVHPS X1, (32+8)(SI)(CX*1)
 	// An unbound this is a derived constructor's construct: new.target, the function, in the slot
 	// past it, which a frame of four metadata slots has.
 	CMPQ const_hkScratch1(SI), $const_hkKindMissing
@@ -8300,7 +8300,7 @@ meta:
 	SUBL const_hkFnTabMeta(R9), R10
 	CMPL R10, $(const_hkFrameHeader+64)
 	JCS  nont
-	MOVOU X1, 48(SI)(CX*1)
+	MOVQ X1, 48(SI)(CX*1); MOVHPS X1, (48+8)(SI)(CX*1)
 nont:
 	// An arguments.length-only callee's arguments register holds the count; a rest parameter's
 	// register its array, bumped last, so the cursor less its two cells.
@@ -8418,7 +8418,7 @@ host:
 	JNE  handoff
 	MOVQ AX, const_hkScratch0(SI)
 	OUTSLOT(R9)
-	MOVOU X2, (R9)
+	MOVQ X2, (R9); MOVHPS X2, 8(R9)
 	LEAQ 32(DI)(R8*1), R9
 	SUBQ SI, R9
 	MOVQ R9, const_hkScratch2(SI)
@@ -8430,7 +8430,7 @@ handoff:
 
 // handFuncCall: Function.prototype.call(thisArg, ...args): handCallThis with the receiver the function.
 TEXT ·handFuncCall(SB), NOSPLIT|NOFRAME, $0-0
-	MOVOU (DI)(R8*1), X3
+	MOVQ (DI)(R8*1), X3; MOVHPS 8(DI)(R8*1), X3
 	JMP  ·handCallThis(SB)
 
 // handCallThis: the function in X3 called with the operands of the call at window displacement R8
@@ -8487,20 +8487,20 @@ TEXT ·handCallThis(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ R13, X0
 	TESTQ R9, R9
 	JEQ  fwdthis
-	MOVOU 32(DI)(R8*1), X0
+	MOVQ 32(DI)(R8*1), X0; MOVHPS (32+8)(DI)(R8*1), X0
 	DECQ R9
 	MOVQ $(1<<32), R13
 	SUBQ R13, CX
 fwdthis:
-	MOVOU X0, (DI)(R10*1)
-	MOVOU X3, 16(DI)(R10*1)
+	MOVQ X0, (DI)(R10*1); MOVHPS X0, 8(DI)(R10*1)
+	MOVQ X3, 16(DI)(R10*1); MOVHPS X3, (16+8)(DI)(R10*1)
 	LEAQ 48(R8), R12
 	LEAQ 32(R10), R13
 fwdcopy:
 	TESTQ R9, R9
 	JEQ  fwdrun
-	MOVOU (DI)(R12*1), X0
-	MOVOU X0, (DI)(R13*1)
+	MOVQ (DI)(R12*1), X0; MOVHPS 8(DI)(R12*1), X0
+	MOVQ X0, (DI)(R13*1); MOVHPS X0, 8(DI)(R13*1)
 	ADDQ $16, R12
 	ADDQ $16, R13
 	DECQ R9
@@ -8517,7 +8517,7 @@ js:
 	SHRQ $32, AX
 	TESTW AX, AX
 	JEQ  this
-	MOVOU 32(DI)(R8*1), X2
+	MOVQ 32(DI)(R8*1), X2; MOVHPS (32+8)(DI)(R8*1), X2
 	MOVQ $(1<<32), AX
 	SUBQ AX, CX
 this:
@@ -8529,7 +8529,7 @@ handoff:
 // handFuncApply: Function.prototype.apply(thisArg, list): handApplyList with the receiver the
 // callee and thisArg (undefined when not passed) its this.
 TEXT ·handFuncApply(SB), NOSPLIT|NOFRAME, $0-0
-	MOVOU (DI)(R8*1), X3
+	MOVQ (DI)(R8*1), X3; MOVHPS 8(DI)(R8*1), X3
 	MOVQ $const_hkKindUndef, AX
 	MOVQ AX, X2
 	MOVQ $const_hkKindUndef, R10
@@ -8537,7 +8537,7 @@ TEXT ·handFuncApply(SB), NOSPLIT|NOFRAME, $0-0
 	SHRQ $32, AX
 	ANDQ $0xFFFF, AX
 	JEQ  this
-	MOVOU 32(DI)(R8*1), X2
+	MOVQ 32(DI)(R8*1), X2; MOVHPS (32+8)(DI)(R8*1), X2
 	CMPQ AX, $1
 	JEQ  this
 	MOVQ 48(DI)(R8*1), R10
@@ -8553,8 +8553,8 @@ TEXT ·handReflectApply(SB), NOSPLIT|NOFRAME, $0-0
 	ANDQ $0xFFFF, AX
 	CMPQ AX, $3
 	JCS  handoff
-	MOVOU 32(DI)(R8*1), X3
-	MOVOU 48(DI)(R8*1), X2
+	MOVQ 32(DI)(R8*1), X3; MOVHPS (32+8)(DI)(R8*1), X3
+	MOVQ 48(DI)(R8*1), X2; MOVHPS (48+8)(DI)(R8*1), X2
 	MOVQ 64(DI)(R8*1), R10
 	MOVQ 72(DI)(R8*1), R12
 	CMPQ R10, $const_hkKindObject
@@ -8656,8 +8656,8 @@ acopy:
 	JNE  handoff
 	CMPQ 8(SI)(R13*1), $const_hkKindBox
 	JEQ  handoff
-	MOVOU 8(SI)(R13*1), X0
-	MOVOU X0, (SI)(R12*1)
+	MOVQ 8(SI)(R13*1), X0; MOVHPS (8+8)(SI)(R13*1), X0
+	MOVQ X0, (SI)(R12*1); MOVHPS X0, 8(SI)(R12*1)
 	ADDQ $4, R9
 	ADDQ $const_hkPropEntry, R13
 	ADDQ $16, R12
@@ -8719,15 +8719,15 @@ applied:
 	JHI  handoff
 	ADDQ SI, R10
 	SUBQ DI, R10
-	MOVOU X2, (DI)(R10*1)
-	MOVOU X3, 16(DI)(R10*1)
+	MOVQ X2, (DI)(R10*1); MOVHPS X2, 8(DI)(R10*1)
+	MOVQ X3, 16(DI)(R10*1); MOVHPS X3, (16+8)(DI)(R10*1)
 	LEAQ 32(R8), R12
 	LEAQ 32(R10), R13
 acopy2:
 	TESTQ R9, R9
 	JEQ  arun
-	MOVOU (DI)(R12*1), X0
-	MOVOU X0, (DI)(R13*1)
+	MOVQ (DI)(R12*1), X0; MOVHPS 8(DI)(R12*1), X0
+	MOVQ X0, (DI)(R13*1); MOVHPS X0, 8(DI)(R13*1)
 	ADDQ $16, R12
 	ADDQ $16, R13
 	DECQ R9
@@ -8752,7 +8752,7 @@ TEXT ·handArrayPush(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ (DI)(R8*1), $const_hkKindObject
 	JNE  handoff
 	MOVL 8(DI)(R8*1), BX
-	MOVOU 32(DI)(R8*1), X0
+	MOVQ 32(DI)(R8*1), X0; MOVHPS (32+8)(DI)(R8*1), X0
 	MOVQ 32(DI)(R8*1), R12
 	JMP  ·handAppend(SB)
 handoff:
@@ -8837,7 +8837,7 @@ store:
 	MOVQ R10, AX
 	SHLQ $4, AX
 	ADDQ R9, AX
-	MOVOU X0, const_hkElemSlots(SI)(AX*1)
+	MOVQ X0, const_hkElemSlots(SI)(AX*1); MOVHPS X0, (const_hkElemSlots+8)(SI)(AX*1)
 	JMP  length
 double:
 	TESTQ R12, R12
@@ -8907,14 +8907,14 @@ copy16:
 	CMPQ AX, CX
 	JEQ  put16
 	LEAQ (R9)(AX*1), R8
-	MOVOU const_hkElemSlots(SI)(R8*1), X1
+	MOVQ const_hkElemSlots(SI)(R8*1), X1; MOVHPS (const_hkElemSlots+8)(SI)(R8*1), X1
 	LEAQ (R12)(AX*1), R8
-	MOVOU X1, const_hkElemSlots(SI)(R8*1)
+	MOVQ X1, const_hkElemSlots(SI)(R8*1); MOVHPS X1, (const_hkElemSlots+8)(SI)(R8*1)
 	ADDQ $16, AX
 	JMP  copy16
 put16:
 	LEAQ (R12)(AX*1), R8
-	MOVOU X0, const_hkElemSlots(SI)(R8*1)
+	MOVQ X0, const_hkElemSlots(SI)(R8*1); MOVHPS X0, (const_hkElemSlots+8)(SI)(R8*1)
 	MOVL const_hkElemCap(SI)(R12*1), CX
 	SHLQ $4, CX
 	ADDQ $16, AX
@@ -8969,8 +8969,8 @@ TEXT ·handSetCtx(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ R9, $const_hkKindString
 	JEQ  young
 store:
-	MOVOU (DI)(R8*1), X0
-	MOVOU X0, const_hkCtxSlots(SI)(R10*1)
+	MOVQ (DI)(R8*1), X0; MOVHPS 8(DI)(R8*1), X0
+	MOVQ X0, const_hkCtxSlots(SI)(R10*1); MOVHPS X0, (const_hkCtxSlots+8)(SI)(R10*1)
 	JMP  R11
 young:
 	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
@@ -9048,8 +9048,8 @@ rebump:
 copy:
 	CMPQ R13, R9
 	JEQ  done
-	MOVOU (R12), X0
-	MOVOU X0, (R13)
+	MOVQ (R12), X0; MOVHPS 8(R12), X0
+	MOVQ X0, (R13); MOVHPS X0, 8(R13)
 	ADDQ $16, R12
 	ADDQ $16, R13
 	JMP  copy
@@ -9177,9 +9177,9 @@ TEXT ·handObjectCall(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ R9, $const_hkKindFunction
 	JNE  handoff
 answer:
-	MOVOU 32(DI)(R8*1), X0
+	MOVQ 32(DI)(R8*1), X0; MOVHPS (32+8)(DI)(R8*1), X0
 	OUTSLOT(AX)
-	MOVOU X0, (AX)
+	MOVQ X0, (AX); MOVHPS X0, 8(AX)
 	JMP  R11
 handoff:
 	HANDOFF
@@ -9532,9 +9532,9 @@ found:
 	CMPQ const_hkPropValue(SI)(R10*1), $const_hkKindBox
 	JNE  handoff
 	MOVL (const_hkPropValue+8)(SI)(R10*1), AX
-	MOVOU const_hkBody(SI)(AX*1), X1
+	MOVQ const_hkBody(SI)(AX*1), X1; MOVHPS (const_hkBody+8)(SI)(AX*1), X1
 	MOVQ X0, R10
-	MOVOU X1, (DI)(R10*1)
+	MOVQ X1, (DI)(R10*1); MOVHPS X1, 8(DI)(R10*1)
 	JMP  R11
 handoff:
 	HANDOFF
@@ -9643,8 +9643,8 @@ rebump2:
 	MOVQ R13, const_hkHeapNext(SI)
 	MOVQ $const_hkBoxHeader, R13
 	MOVQ R13, (SI)(BX*1)
-	MOVOU (DI)(R9*1), X1
-	MOVOU X1, const_hkBody(SI)(BX*1)
+	MOVQ (DI)(R9*1), X1; MOVHPS 8(DI)(R9*1), X1
+	MOVQ X1, const_hkBody(SI)(BX*1); MOVHPS X1, (const_hkBody+8)(SI)(BX*1)
 	MOVQ BX, X3
 	// BX: where the entry goes.
 	MOVQ X0, CX
@@ -9998,8 +9998,8 @@ sameblock:
 move:
 	MOVQ (SI)(AX*1), BX
 	MOVQ BX, (SI)(CX*1)
-	MOVOU const_hkPropValue(SI)(AX*1), X0
-	MOVOU X0, const_hkPropValue(SI)(CX*1)
+	MOVQ const_hkPropValue(SI)(AX*1), X0; MOVHPS (const_hkPropValue+8)(SI)(AX*1), X0
+	MOVQ X0, const_hkPropValue(SI)(CX*1); MOVHPS X0, (const_hkPropValue+8)(SI)(CX*1)
 	MOVQ AX, CX
 	DECL R8
 	DECL R13
@@ -10007,7 +10007,7 @@ move:
 clear:
 	MOVQ $0, (SI)(CX*1)
 	PXOR X0, X0
-	MOVOU X0, const_hkPropValue(SI)(CX*1)
+	MOVQ X0, const_hkPropValue(SI)(CX*1); MOVHPS X0, (const_hkPropValue+8)(SI)(CX*1)
 	DECL const_hkObjCount(SI)(R12*1)
 	ANDL $const_hkNamesKeep, const_hkObjFlags(SI)(R12*1)
 	MOVQ $const_hkKindBool, (DI)(R10*1)
@@ -10031,9 +10031,9 @@ found:
 	CMPQ const_hkPropValue(SI)(R10*1), $const_hkKindBox
 	JNE  handoff
 	MOVL (const_hkPropValue+8)(SI)(R10*1), AX
-	MOVOU const_hkBody(SI)(AX*1), X1
+	MOVQ const_hkBody(SI)(AX*1), X1; MOVHPS (const_hkBody+8)(SI)(AX*1), X1
 	MOVQ X0, R10
-	MOVOU X1, (DI)(R10*1)
+	MOVQ X1, (DI)(R10*1); MOVHPS X1, 8(DI)(R10*1)
 	JMP  R11
 absent:
 	MOVQ X2, R8
@@ -10117,14 +10117,14 @@ TEXT ·handGetPrivateMethod(SB), NOSPLIT|NOFRAME, $0-0
 found:
 	TESTL $const_hkPropAccessor, 4(SI)(R10*1)
 	JNE  getter
-	MOVOU const_hkPropValue(SI)(R10*1), X2
+	MOVQ const_hkPropValue(SI)(R10*1), X2; MOVHPS (const_hkPropValue+8)(SI)(R10*1), X2
 	CMPQ const_hkPropValue(SI)(R10*1), $const_hkKindBox
 	JNE  answer
 	MOVL (const_hkPropValue+8)(SI)(R10*1), AX
-	MOVOU const_hkBody(SI)(AX*1), X2
+	MOVQ const_hkBody(SI)(AX*1), X2; MOVHPS (const_hkBody+8)(SI)(AX*1), X2
 answer:
 	MOVQ X0, R10
-	MOVOU X2, (DI)(R10*1)
+	MOVQ X2, (DI)(R10*1); MOVHPS X2, 8(DI)(R10*1)
 	JMP  R11
 getter:
 	MOVQ R10, AX
@@ -10281,10 +10281,10 @@ TEXT ·handFieldReadGet(SB), NOSPLIT|NOFRAME, $0-0
 	SFIELD(R10, CX, R12)
 	CMPQ const_hkCtxSlots(SI)(R12*1), $const_hkKindUndef
 	JEQ  handoff
-	MOVOU const_hkCtxSlots(SI)(R12*1), X1
+	MOVQ const_hkCtxSlots(SI)(R12*1), X1; MOVHPS (const_hkCtxSlots+8)(SI)(R12*1), X1
 	MOVQ X0, CX
 	SLOTA
-	MOVOU X1, (DI)(R10*1)
+	MOVQ X1, (DI)(R10*1); MOVHPS X1, 8(DI)(R10*1)
 	JMP  R11
 handoff:
 	GETTERMISS
@@ -10434,7 +10434,7 @@ TEXT ·handAppendElem(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ (DI)(R10*1), $const_hkKindObject
 	JNE  handoff
 	MOVL 8(DI)(R10*1), BX
-	MOVOU (DI)(R8*1), X0
+	MOVQ (DI)(R8*1), X0; MOVHPS 8(DI)(R8*1), X0
 	MOVQ (DI)(R8*1), R12
 	JMP  ·handAppend(SB)
 handoff:
@@ -10673,7 +10673,7 @@ cent:
 	TESTL $const_hkPropEnumerable, AX
 	JEQ  cnext
 	MOVL (SI)(R8*1), AX
-	MOVOU const_hkPropValue(SI)(R8*1), X0
+	MOVQ const_hkPropValue(SI)(R8*1), X0; MOVHPS (const_hkPropValue+8)(SI)(R8*1), X0
 	MOVQ const_hkScratch0(SI), R12
 cexcl:
 	CMPQ R12, const_hkScratch1(SI)
@@ -10692,7 +10692,7 @@ cscan:
 	ADDQ $const_hkPropEntry, R12
 	JMP  cscan
 chit:
-	MOVOU X0, const_hkPropValue(SI)(R12*1)
+	MOVQ X0, const_hkPropValue(SI)(R12*1); MOVHPS X0, (const_hkPropValue+8)(SI)(R12*1)
 	JMP  cnext
 cappend:
 	// R12: entry R10, in the direct block or extension cell (R10-DirectProps)/ExtProps.
@@ -10720,7 +10720,7 @@ cext:
 cput:
 	MOVL AX, (SI)(R12*1)
 	MOVL $const_hkPropDefaultData, 4(SI)(R12*1)
-	MOVOU X0, const_hkPropValue(SI)(R12*1)
+	MOVQ X0, const_hkPropValue(SI)(R12*1); MOVHPS X0, (const_hkPropValue+8)(SI)(R12*1)
 	INCQ R10
 cnext:
 	ADDQ $const_hkPropEntry, R8
@@ -10882,8 +10882,8 @@ empty:
 	MOVQ X1, AX
 	ANDQ $0xFFFF, AX
 	SHLQ $4, AX
-	MOVOU (DX)(AX*1), X0
-	MOVOU X0, (DI)(R10*1)
+	MOVQ (DX)(AX*1), X0; MOVHPS 8(DX)(AX*1), X0
+	MOVQ X0, (DI)(R10*1); MOVHPS X0, 8(DI)(R10*1)
 	JMP  R11
 refill:
 	REFILL(rebump)
@@ -11396,11 +11396,11 @@ fkey:
 	JMP  advance
 pair:
 	// AX: the pair's object, BX its elements cell, both bumped from the allocation buffer.
-	MOVOU (SI)(R8*1), X0
+	MOVQ (SI)(R8*1), X0; MOVHPS 8(SI)(R8*1), X0
 	MOVOU X0, X1
 	BTL  $8, R13
 	JCC  palloc
-	MOVOU 16(SI)(R8*1), X1
+	MOVQ 16(SI)(R8*1), X1; MOVHPS (16+8)(SI)(R8*1), X1
 palloc:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ const_hkObjTotal(AX), BX
@@ -11429,8 +11429,8 @@ pzero:
 	MOVQ $0x200000002, CX
 	MOVQ CX, 8(SI)(BX*1)
 	MOVQ $0, 16(SI)(BX*1)
-	MOVOU X0, const_hkElemSlots(SI)(BX*1)
-	MOVOU X1, (const_hkElemSlots+16)(SI)(BX*1)
+	MOVQ X0, const_hkElemSlots(SI)(BX*1); MOVHPS X0, (const_hkElemSlots+8)(SI)(BX*1)
+	MOVQ X1, (const_hkElemSlots+16)(SI)(BX*1); MOVHPS X1, ((const_hkElemSlots+16)+8)(SI)(BX*1)
 	MOVQ AX, CX
 	MOVQ $const_hkKindObject, AX
 advance:
@@ -12328,13 +12328,13 @@ nextch:
 	// The forward: fn in X3, thisArg (undefined when missing) in X2, the arguments past it from R8+32.
 	MOVQ X0, R8
 	MOVQ X1, CX
-	MOVOU 32(DI)(R8*1), X3
+	MOVQ 32(DI)(R8*1), X3; MOVHPS (32+8)(DI)(R8*1), X3
 	MOVQ CX, R9
 	SHRQ $32, R9
 	ANDQ $0xFFFF, R9
 	CMPQ R9, $3
 	JCS  few
-	MOVOU 64(DI)(R8*1), X2
+	MOVQ 64(DI)(R8*1), X2; MOVHPS (64+8)(DI)(R8*1), X2
 	MOVQ $(3<<32), R9
 	SUBQ R9, CX
 	ADDQ $48, R8
@@ -12363,20 +12363,20 @@ handoff:
 // handContExchange: the continuation-preserved data replaced by the first argument (undefined when
 // none); the answer the data it replaced.
 TEXT ·handContExchange(SB), NOSPLIT|NOFRAME, $0-0
-	MOVOU const_hkContinuation(SI), X1
+	MOVQ const_hkContinuation(SI), X1; MOVHPS (const_hkContinuation+8)(SI), X1
 	MOVQ CX, R9
 	SHRQ $32, R9
 	TESTW R9, R9
 	JEQ  none
-	MOVOU 32(DI)(R8*1), X0
-	MOVOU X0, const_hkContinuation(SI)
+	MOVQ 32(DI)(R8*1), X0; MOVHPS (32+8)(DI)(R8*1), X0
+	MOVQ X0, const_hkContinuation(SI); MOVHPS X0, (const_hkContinuation+8)(SI)
 	JMP  done
 none:
 	MOVQ $const_hkKindUndef, const_hkContinuation(SI)
 	MOVQ $0, const_hkContinuation+8(SI)
 done:
 	OUTSLOT(AX)
-	MOVOU X1, (AX)
+	MOVQ X1, (AX); MOVHPS X1, 8(AX)
 	JMP  R11
 
 // handRealmBack: the return stub's switch back from a callee the call kernel entered in another realm
@@ -12407,9 +12407,9 @@ TEXT ·handStringCall(SB), NOSPLIT|NOFRAME, $0-0
 	JEQ  handoff
 	CMPQ 32(DI)(R8*1), $const_hkKindString
 	JNE  handoff
-	MOVOU 32(DI)(R8*1), X0
+	MOVQ 32(DI)(R8*1), X0; MOVHPS (32+8)(DI)(R8*1), X0
 	OUTSLOT(AX)
-	MOVOU X0, (AX)
+	MOVQ X0, (AX); MOVHPS X0, 8(AX)
 	JMP  R11
 handoff:
 	HANDOFF
@@ -12451,9 +12451,9 @@ binding:
 	SHRL $const_hkNativeShift, AX
 	CMPL AX, $(const_hkHandStringCall+1)
 	JNE  handoff
-	MOVOU (DI)(R9*1), X0
+	MOVQ (DI)(R9*1), X0; MOVHPS 8(DI)(R9*1), X0
 	SLOTA
-	MOVOU X0, (DI)(R10*1)
+	MOVQ X0, (DI)(R10*1); MOVHPS X0, 8(DI)(R10*1)
 	JMP  R11
 handoff:
 	HANDOFF
@@ -12573,8 +12573,8 @@ rebump:
 pairs:
 	TESTQ R13, R13
 	JEQ  done
-	MOVOU (DI)(R8*1), X0
-	MOVOU X0, (SI)(CX*1)
+	MOVQ (DI)(R8*1), X0; MOVHPS 8(DI)(R8*1), X0
+	MOVQ X0, (SI)(CX*1); MOVHPS X0, 8(SI)(CX*1)
 	ADDQ $16, R8
 	ADDQ $16, CX
 	DECQ R13
@@ -12705,7 +12705,7 @@ izero:
 	SHLQ $4, R9
 	MOVQ $const_hkKindObject, (DI)(R9*1)
 	MOVQ AX, 8(DI)(R9*1)
-	MOVOU (DI)(R9*1), X2
+	MOVQ (DI)(R9*1), X2; MOVHPS 8(DI)(R9*1), X2
 	MOVQ $const_hkKindFunction, R13
 	MOVQ R13, X3
 	MOVQ R12, X4
@@ -12737,8 +12737,8 @@ hrun:
 	JHI  handoff
 	LEAQ const_hkFrameHeader(SI)(R9*1), R8
 	SUBQ DI, R8
-	MOVOU 32(DI)(R10*1), X0
-	MOVOU X0, 16(DI)(R8*1)
+	MOVQ 32(DI)(R10*1), X0; MOVHPS (32+8)(DI)(R10*1), X0
+	MOVQ X0, 16(DI)(R8*1); MOVHPS X0, (16+8)(DI)(R8*1)
 	MOVQ CX, R9
 	SHRQ $32, R9
 	TESTW R9, R9
@@ -12747,8 +12747,8 @@ hrun:
 	SHRQ $16, R9
 	ANDQ $0xFFFF, R9
 	SHLQ $4, R9
-	MOVOU (DI)(R9*1), X0
-	MOVOU X0, 32(DI)(R8*1)
+	MOVQ (DI)(R9*1), X0; MOVHPS 8(DI)(R9*1), X0
+	MOVQ X0, 32(DI)(R8*1); MOVHPS X0, (32+8)(DI)(R8*1)
 hgo:
 	BTSQ $48, CX
 	MOVQ const_hkJitCore(SI), R9
@@ -12959,8 +12959,8 @@ rebump:
 old:
 	TESTQ R13, R13
 	JEQ  linked
-	MOVOU (R8), X0
-	MOVOU X0, (R10)
+	MOVQ (R8), X0; MOVHPS 8(R8), X0
+	MOVQ X0, (R10); MOVHPS X0, 8(R10)
 	ADDQ $16, R8
 	ADDQ $16, R10
 	DECQ R13
@@ -12986,8 +12986,8 @@ copying:
 c16:
 	TESTL CX, CX
 	JEQ  copied
-	MOVOU (R9), X0
-	MOVOU X0, (AX)
+	MOVQ (R9), X0; MOVHPS 8(R9), X0
+	MOVQ X0, (AX); MOVHPS X0, 8(AX)
 	ADDQ $16, R9
 	ADDQ $16, AX
 	DECL CX
@@ -13020,8 +13020,8 @@ key:
 	JEQ  copied
 	CMPQ (R9), $const_hkKindMissing
 	JEQ  skip
-	MOVOU (R9), X0
-	MOVOU X0, (AX)
+	MOVQ (R9), X0; MOVHPS 8(R9), X0
+	MOVQ X0, (AX); MOVHPS X0, 8(AX)
 	ADDQ $16, AX
 	DECL CX
 skip:
@@ -13321,10 +13321,10 @@ kv:
 	ADDQ AX, R12
 	CMPQ (SI)(R12*1), $const_hkKindMissing
 	JEQ  undef
-	MOVOU (SI)(R12*1), X0
-	MOVOU X0, (DI)(R10*1)
-	MOVOU 16(SI)(R12*1), X0
-	MOVOU X0, 16(DI)(R10*1)
+	MOVQ (SI)(R12*1), X0; MOVHPS 8(SI)(R12*1), X0
+	MOVQ X0, (DI)(R10*1); MOVHPS X0, 8(DI)(R10*1)
+	MOVQ 16(SI)(R12*1), X0; MOVHPS (16+8)(SI)(R12*1), X0
+	MOVQ X0, 16(DI)(R10*1); MOVHPS X0, (16+8)(DI)(R10*1)
 	JMP  R11
 undef:
 	MOVQ $const_hkKindUndef, (DI)(R10*1)
@@ -13491,8 +13491,8 @@ copy:
 c16:
 	TESTQ CX, CX
 	JEQ  done
-	MOVOU (BX), X0
-	MOVOU X0, (R13)
+	MOVQ (BX), X0; MOVHPS 8(BX), X0
+	MOVQ X0, (R13); MOVHPS X0, 8(R13)
 	ADDQ $16, BX
 	ADDQ $16, R13
 	DECQ CX
@@ -13582,9 +13582,9 @@ handoff:
 TEXT ·handStrValueOf(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ (DI)(R8*1), $const_hkKindString
 	JNE  handoff
-	MOVOU (DI)(R8*1), X0
+	MOVQ (DI)(R8*1), X0; MOVHPS 8(DI)(R8*1), X0
 	OUTSLOT(AX)
-	MOVOU X0, (AX)
+	MOVQ X0, (AX); MOVHPS X0, 8(AX)
 	JMP  R11
 handoff:
 	HANDOFF
@@ -13823,9 +13823,9 @@ sized:
 	JNE  cut
 	CMPQ R13, BX
 	JNE  cut
-	MOVOU (DI)(R8*1), X0
+	MOVQ (DI)(R8*1), X0; MOVHPS 8(DI)(R8*1), X0
 	OUTSLOT(R9)
-	MOVOU X0, (R9)
+	MOVQ X0, (R9); MOVHPS X0, 8(R9)
 	JMP  R11
 cut:
 	// R13: the bytes; R10 the cell's size; R8 the cell; R9 where its bytes go, AX where they come from.
@@ -14192,9 +14192,9 @@ measured:
 	JNE  total
 	CMPQ (AX), $const_hkKindString
 	JNE  total
-	MOVOU (AX), X0
+	MOVQ (AX), X0; MOVHPS 8(AX), X0
 	OUTSLOT(R9)
-	MOVOU X0, (R9)
+	MOVQ X0, (R9); MOVHPS X0, 8(R9)
 	JMP  R11
 total:
 	TESTQ R13, R13
@@ -14409,7 +14409,7 @@ args:
 	SHRQ $32, CX
 	TESTW CX, CX
 	JEQ  value
-	MOVOU 32(DI)(R8*1), X0
+	MOVQ 32(DI)(R8*1), X0; MOVHPS (32+8)(DI)(R8*1), X0
 value:
 	CMPQ const_hkBody+8(SI)(R10*1), $0
 	JEQ  unresolved
@@ -14477,11 +14477,11 @@ rebump:
 	SHLQ $32, CX
 	MOVQ CX, 16(SI)(AX*1)
 	MOVQ $0, 24(SI)(AX*1)
-	MOVOU const_hkElemCellBase(SI)(R12*1), X1
-	MOVOU X1, const_hkReactFulfill(SI)(AX*1)
-	MOVOU X0, const_hkReactReject(SI)(AX*1)
-	MOVOU const_hkContinuation(SI), X1
-	MOVOU X1, const_hkReactCtx(SI)(AX*1)
+	MOVQ const_hkElemCellBase(SI)(R12*1), X1; MOVHPS (const_hkElemCellBase+8)(SI)(R12*1), X1
+	MOVQ X1, const_hkReactFulfill(SI)(AX*1); MOVHPS X1, (const_hkReactFulfill+8)(SI)(AX*1)
+	MOVQ X0, const_hkReactReject(SI)(AX*1); MOVHPS X0, (const_hkReactReject+8)(SI)(AX*1)
+	MOVQ const_hkContinuation(SI), X1; MOVHPS (const_hkContinuation+8)(SI), X1
+	MOVQ X1, const_hkReactCtx(SI)(AX*1); MOVHPS X1, (const_hkReactCtx+8)(SI)(AX*1)
 	TESTL R13, R13
 	JNE  rlink
 	MOVL AX, const_hkJobHead(SI)
@@ -14516,7 +14516,7 @@ commit:
 	MOVQ $const_hkKindBool, const_hkBody(SI)(R10*1)
 	MOVQ $1, const_hkBody+8(SI)(R10*1)
 	MOVL BX, const_hkPromState(SI)(R9*1)
-	MOVOU X0, const_hkPromResult(SI)(R9*1)
+	MOVQ X0, const_hkPromResult(SI)(R9*1); MOVHPS X0, (const_hkPromResult+8)(SI)(R9*1)
 	TESTL R12, R12
 	JEQ  answer
 	MOVL const_hkPromTail(SI)(R9*1), CX
@@ -14723,8 +14723,8 @@ header:
 rcopy:
 	TESTQ CX, CX
 	JEQ  shift
-	MOVOU (R9), X0
-	MOVOU X0, (R12)
+	MOVQ (R9), X0; MOVHPS 8(R9), X0
+	MOVQ X0, (R12); MOVHPS X0, 8(R12)
 	ADDQ $16, R9
 	ADDQ $16, R12
 	DECQ CX
@@ -14735,8 +14735,8 @@ shift:
 mcopy:
 	TESTQ CX, CX
 	JEQ  holes
-	MOVOU (R9), X0
-	MOVOU X0, (R10)
+	MOVQ (R9), X0; MOVHPS 8(R9), X0
+	MOVQ X0, (R10); MOVHPS X0, 8(R10)
 	ADDQ $16, R9
 	ADDQ $16, R10
 	DECQ CX
@@ -14806,9 +14806,9 @@ next:
 	DECQ R9
 	JMP  scan
 same:
-	MOVOU 32(DI)(R8*1), X0
+	MOVQ 32(DI)(R8*1), X0; MOVHPS (32+8)(DI)(R8*1), X0
 	OUTSLOT(AX)
-	MOVOU X0, (AX)
+	MOVQ X0, (AX); MOVHPS X0, 8(AX)
 	JMP  R11
 handoff:
 	HANDOFF
@@ -14832,8 +14832,8 @@ loop:
 	CMPQ  (DI)(R10*1), $const_hkKindBox
 	JEQ   next
 	MOVQ  R9, (SI)(AX*1)
-	MOVOU (DI)(R10*1), X0
-	MOVOU X0, const_hkBody(SI)(AX*1)
+	MOVQ (DI)(R10*1), X0; MOVHPS 8(DI)(R10*1), X0
+	MOVQ X0, const_hkBody(SI)(AX*1); MOVHPS X0, (const_hkBody+8)(SI)(AX*1)
 	MOVQ  $const_hkKindBox, (DI)(R10*1)
 	MOVQ  AX, 8(DI)(R10*1)
 	ADDQ  $const_hkBoxTotal, AX
@@ -15297,9 +15297,9 @@ handoff:
 // PCTORCOPY copies the 16 bytes at o in the object at BX to o in both resolving functions' objects of
 // the block at R12 (handPromiseCtor).
 #define PCTORCOPY(o) \
-	MOVOU o(BX), X0; \
-	MOVOU X0, (const_hkPctorResolve+o)(R12); \
-	MOVOU X0, (const_hkPctorReject+o)(R12)
+	MOVQ o(BX), X0; MOVHPS (o+8)(BX), X0; \
+	MOVQ X0, (const_hkPctorResolve+o)(R12); MOVHPS X0, ((const_hkPctorResolve+o)+8)(R12); \
+	MOVQ X0, (const_hkPctorReject+o)(R12); MOVHPS X0, ((const_hkPctorReject+o)+8)(R12)
 
 // handPromiseCtor: new Promise(executor), hand_arm64.s's handPromiseCtor (R8 slot b's displacement,
 // AX the data's elements).
@@ -15400,7 +15400,7 @@ rebump:
 	// The promise in slot b; the executor called with this undefined and the two functions.
 	MOVQ $const_hkKindObject, (DI)(R8*1)
 	MOVQ R13, 8(DI)(R8*1)
-	MOVOU 32(DI)(R8*1), X3
+	MOVQ 32(DI)(R8*1), X3; MOVHPS (32+8)(DI)(R8*1), X3
 	MOVQ $const_hkKindUndef, BX
 	MOVQ BX, X2
 	ADDQ SI, R10
@@ -15424,9 +15424,9 @@ handoff:
 // PFINCOPY copies the 16 bytes at o in the object at BX to o in both thunks' objects of the block at
 // R12 (handPromiseFinally).
 #define PFINCOPY(o) \
-	MOVOU o(BX), X0; \
-	MOVOU X0, (const_hkPfinThen+o)(R12); \
-	MOVOU X0, (const_hkPfinCatch+o)(R12)
+	MOVQ o(BX), X0; MOVHPS (o+8)(BX), X0; \
+	MOVQ X0, (const_hkPfinThen+o)(R12); MOVHPS X0, ((const_hkPfinThen+o)+8)(R12); \
+	MOVQ X0, (const_hkPfinCatch+o)(R12); MOVHPS X0, ((const_hkPfinCatch+o)+8)(R12)
 
 // handPromiseFinally: Promise.prototype.finally(onFinally), hand_arm64.s's handPromiseFinally (R8
 // the operands' displacement, AX the data's elements).
@@ -15502,20 +15502,20 @@ rebump:
 	MOVQ R9, (const_hkPfinCatchArgs+8)(R12)
 	MOVQ $0, (const_hkPfinThenArgs+16)(R12)
 	MOVQ $0, (const_hkPfinCatchArgs+16)(R12)
-	MOVOU 32(DI)(R8*1), X0
-	MOVOU X0, (const_hkPfinThenArgs+24)(R12)
-	MOVOU X0, (const_hkPfinCatchArgs+24)(R12)
-	MOVOU const_hkElemCellBase+16(SI)(AX*1), X0
-	MOVOU X0, (const_hkPfinThenArgs+40)(R12)
-	MOVOU X0, (const_hkPfinCatchArgs+40)(R12)
+	MOVQ 32(DI)(R8*1), X0; MOVHPS (32+8)(DI)(R8*1), X0
+	MOVQ X0, (const_hkPfinThenArgs+24)(R12); MOVHPS X0, ((const_hkPfinThenArgs+24)+8)(R12)
+	MOVQ X0, (const_hkPfinCatchArgs+24)(R12); MOVHPS X0, ((const_hkPfinCatchArgs+24)+8)(R12)
+	MOVQ const_hkElemCellBase+16(SI)(AX*1), X0; MOVHPS (const_hkElemCellBase+16+8)(SI)(AX*1), X0
+	MOVQ X0, (const_hkPfinThenArgs+40)(R12); MOVHPS X0, ((const_hkPfinThenArgs+40)+8)(R12)
+	MOVQ X0, (const_hkPfinCatchArgs+40)(R12); MOVHPS X0, ((const_hkPfinCatchArgs+40)+8)(R12)
 	MOVQ $const_hkKindBool, (const_hkPfinThenArgs+56)(R12)
 	MOVQ $0, (const_hkPfinThenArgs+64)(R12)
 	MOVQ $const_hkKindBool, (const_hkPfinCatchArgs+56)(R12)
 	MOVQ $1, (const_hkPfinCatchArgs+64)(R12)
 	// then(thenFinally, catchFinally) on the receiver.
 	ADDQ SI, R10
-	MOVOU (DI)(R8*1), X0
-	MOVOU X0, (R10)
+	MOVQ (DI)(R8*1), X0; MOVHPS 8(DI)(R8*1), X0
+	MOVQ X0, (R10); MOVHPS X0, 8(R10)
 	MOVQ $const_hkKindFunction, 32(R10)
 	LEAQ const_hkPfinThen(R13), R9
 	MOVQ R9, 40(R10)
@@ -15547,9 +15547,9 @@ TEXT ·handSlotGet(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTBOX
 	CMPQ const_hkBody(SI)(AX*1), $const_hkKindMissing
 	JEQ  handoff
-	MOVOU const_hkBody(SI)(AX*1), X0
+	MOVQ const_hkBody(SI)(AX*1), X0; MOVHPS (const_hkBody+8)(SI)(AX*1), X0
 	OUTSLOT(R9)
-	MOVOU X0, (R9)
+	MOVQ X0, (R9); MOVHPS X0, 8(R9)
 	JMP  R11
 handoff:
 	HANDOFF
@@ -15564,7 +15564,7 @@ TEXT ·handSlotSet(SB), NOSPLIT|NOFRAME, $0-0
 	SHRQ $32, R10
 	TESTW R10, R10
 	JEQ  box
-	MOVOU 32(DI)(R8*1), X0
+	MOVQ 32(DI)(R8*1), X0; MOVHPS (32+8)(DI)(R8*1), X0
 	MOVQ 32(DI)(R8*1), R9
 box:
 	SLOTBOX
@@ -15573,7 +15573,7 @@ box:
 	CMPQ R9, $const_hkKindString
 	JEQ  young
 store:
-	MOVOU X0, const_hkBody(SI)(AX*1)
+	MOVQ X0, const_hkBody(SI)(AX*1); MOVHPS X0, (const_hkBody+8)(SI)(AX*1)
 	OUTSLOT(R9)
 	MOVQ $const_hkKindUndef, (R9)
 	MOVQ $0, 8(R9)
@@ -15625,12 +15625,12 @@ store:
 	MOVB $const_hkElemHoley, const_hkElemFmt(SI)(BX*1)
 	SHLQ $4, R10
 	ADDQ BX, R10
-	MOVOU 32(DI)(R8*1), X0
-	MOVOU X0, const_hkElemSlots(SI)(R10*1)
+	MOVQ 32(DI)(R8*1), X0; MOVHPS (32+8)(DI)(R8*1), X0
+	MOVQ X0, const_hkElemSlots(SI)(R10*1); MOVHPS X0, (const_hkElemSlots+8)(SI)(R10*1)
 	MOVQ $const_hkKindUndef, (const_hkElemSlots+16)(SI)(R10*1)
 	MOVQ $0, (const_hkElemSlots+24)(SI)(R10*1)
-	MOVOU const_hkContinuation(SI), X0
-	MOVOU X0, (const_hkElemSlots+32)(SI)(R10*1)
+	MOVQ const_hkContinuation(SI), X0; MOVHPS (const_hkContinuation+8)(SI), X0
+	MOVQ X0, (const_hkElemSlots+32)(SI)(R10*1); MOVHPS X0, ((const_hkElemSlots+32)+8)(SI)(R10*1)
 	MOVL R12, const_hkElemLength(SI)(BX*1)
 	OUTSLOT(R9)
 	MOVQ $const_hkKindUndef, (R9)
@@ -15898,12 +15898,12 @@ alloc:
 	MOVQ $0, 16(SI)(R8*1)
 	MOVQ const_hkScratch1(SI), R12
 	MOVQ R12, 24(SI)(R8*1)
-	MOVOU (const_hkElemCellBase+384)(SI)(R9*1), X0
-	MOVOU X0, const_hkReactFulfill(SI)(R8*1)
-	MOVOU (const_hkElemCellBase+400)(SI)(R9*1), X0
-	MOVOU X0, const_hkReactReject(SI)(R8*1)
-	MOVOU const_hkContinuation(SI), X0
-	MOVOU X0, const_hkReactCtx(SI)(R8*1)
+	MOVQ (const_hkElemCellBase+384)(SI)(R9*1), X0; MOVHPS ((const_hkElemCellBase+384)+8)(SI)(R9*1), X0
+	MOVQ X0, const_hkReactFulfill(SI)(R8*1); MOVHPS X0, (const_hkReactFulfill+8)(SI)(R8*1)
+	MOVQ (const_hkElemCellBase+400)(SI)(R9*1), X0; MOVHPS ((const_hkElemCellBase+400)+8)(SI)(R9*1), X0
+	MOVQ X0, const_hkReactReject(SI)(R8*1); MOVHPS X0, (const_hkReactReject+8)(SI)(R8*1)
+	MOVQ const_hkContinuation(SI), X0; MOVHPS (const_hkContinuation+8)(SI), X0
+	MOVQ X0, const_hkReactCtx(SI)(R8*1); MOVHPS X0, (const_hkReactCtx+8)(SI)(R8*1)
 	// The transform's backpressure-change promise the new one; its flags.
 	MOVQ X2, R12
 	MOVQ $const_hkKindObject, const_hkCtxSlots(SI)(R12*1)
@@ -15957,12 +15957,12 @@ rebump:
 	MOVQ $const_hkReactCallback, 8(SI)(AX*1)
 	MOVQ $0, 16(SI)(AX*1)
 	MOVQ $0, 24(SI)(AX*1)
-	MOVOU 32(DI)(R8*1), X0
-	MOVOU X0, const_hkReactFulfill(SI)(AX*1)
+	MOVQ 32(DI)(R8*1), X0; MOVHPS (32+8)(DI)(R8*1), X0
+	MOVQ X0, const_hkReactFulfill(SI)(AX*1); MOVHPS X0, (const_hkReactFulfill+8)(SI)(AX*1)
 	MOVQ $const_hkKindUndef, const_hkReactReject(SI)(AX*1)
 	MOVQ $0, (const_hkReactReject+8)(SI)(AX*1)
-	MOVOU const_hkContinuation(SI), X0
-	MOVOU X0, const_hkReactCtx(SI)(AX*1)
+	MOVQ const_hkContinuation(SI), X0; MOVHPS (const_hkContinuation+8)(SI), X0
+	MOVQ X0, const_hkReactCtx(SI)(AX*1); MOVHPS X0, (const_hkReactCtx+8)(SI)(AX*1)
 	TESTL R13, R13
 	JNE  link
 	MOVL AX, const_hkJobHead(SI)
@@ -16179,8 +16179,8 @@ got:
 copy:
 	CMPL CX, $16
 	JB   tail
-	MOVOU (R13), X0
-	MOVOU X0, (R9)
+	MOVQ (R13), X0; MOVHPS 8(R13), X0
+	MOVQ X0, (R9); MOVHPS X0, 8(R9)
 	ADDQ $16, R13
 	ADDQ $16, R9
 	SUBL $16, CX
@@ -16264,8 +16264,8 @@ scanned:
 	TESTL R13, R13
 	JNE  alloc
 	OUTSLOT(AX)
-	MOVOU (DI)(R8*1), X0
-	MOVOU X0, (AX)
+	MOVQ (DI)(R8*1), X0; MOVHPS 8(DI)(R8*1), X0
+	MOVQ X0, (AX); MOVHPS X0, 8(AX)
 	JMP  R11
 alloc:
 	// R10: the length, R12 the block's bytes, R13 the ceiling, CX the births log's body.

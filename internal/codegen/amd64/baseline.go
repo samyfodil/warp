@@ -476,6 +476,41 @@ func (a *asm) dispOf(modrm int, d uint32) {
 	a.u32(d)
 }
 
+// load16 loads the 16-byte value at a memory operand into an XMM register as two 8-byte loads (movq,
+// movhps): rm is the ModRM byte (mod 10) and its SIB byte if any, rex a REX prefix or 0. Values are
+// stored as an 8-byte kind and an 8-byte payload, and a 16-byte load cannot forward from two stores
+// still in the store buffer; each 8-byte half can.
+func (a *asm) load16(rex byte, disp uint32, rm ...byte) {
+	a.emit(0xF3)
+	a.sse(rex, 0x7E, disp, rm)
+	a.sse(rex, 0x16, disp+8, rm)
+}
+
+// store16 stores an XMM register's 16 bytes as two 8-byte stores (movq, movhps), so a later 8-byte
+// load of either half forwards from its own store; operands as in load16.
+func (a *asm) store16(rex byte, disp uint32, rm ...byte) {
+	a.emit(0x66)
+	a.sse(rex, 0xD6, disp, rm)
+	a.sse(rex, 0x17, disp+8, rm)
+}
+
+func (a *asm) sse(rex, op byte, disp uint32, rm []byte) {
+	if rex != 0 {
+		a.emit(rex)
+	}
+	a.emit(0x0F, op)
+	a.emit(rm...)
+	a.dispOf(len(a.buf)-len(rm), disp)
+}
+
+// rexR is the REX prefix that extends the ModRM reg field to register r, or 0.
+func rexR(r int) byte {
+	if r >= 8 {
+		return 0x44
+	}
+	return 0
+}
+
 func (a *asm) label() int { return len(a.buf) }
 
 // jLongCond emits a Jcc rel32 (0F cc) and returns its rel32's offset.
@@ -533,7 +568,7 @@ func (b *TemplateBuf) SiteEntry(at int, params, numRegs uint16, frameSlots, id u
 	meta := uint32(numRegs) * slotSize
 	var other, glob int
 	if strict {
-		a.emit(0x42, 0x0F, 0x10, 0x14, 0x07) // movups xmm2, [rdi+r8]: this as it is
+		a.load16(0x42, 0, 0x94, 0x07) // movups xmm2, [rdi+r8]: this as it is
 	} else {
 		a.emit(0x4A, 0x83, 0x3C, 0x07, value.KindUndefined) // cmp qword [rdi+r8], KindUndefined
 		other = a.jLongCond(0x85)
@@ -565,8 +600,8 @@ func (b *TemplateBuf) SiteEntry(at int, params, numRegs uint16, frameSlots, id u
 		a.emit(0x48, 0x83, 0xE8, value.KindObject)                    // sub rax, KindObject
 		a.emit(0x48, 0x83, 0xF8, value.KindFunction-value.KindObject) // cmp rax: an object or a function, adjacent kinds
 		bail = append(bail, a.jLongCond(0x87))
-		a.emit(0x42, 0x0F, 0x10, 0x14, 0x07) // movups xmm2, [rdi+r8]
-		a.emit(0xE9)                         // jmp bound
+		a.load16(0x42, 0, 0x94, 0x07) // movups xmm2, [rdi+r8]
+		a.emit(0xE9)                  // jmp bound
 		a.u32(uint32(int32(bound - (a.label() + 4))))
 	}
 	for _, at := range bail {
@@ -587,10 +622,8 @@ func (a *asm) frame(params, numRegs uint16, frameSlots uint32, argc bool) {
 	a.u32(frameSlots)
 	a.emit(0x4C, 0x8D, 0x54, sibRAX, mem.FrameHeaderSize) // lea r10, [rsi+rax+frameHeaderSize]
 	for i := range uint32(params) {
-		a.emit(0x42, 0x0F, 0x10, 0x84, 0x07) // movups xmm0, [rdi+r8+argument i]
-		a.dispSIB(32 + 16*i)
-		a.emit(0x41, 0x0F, 0x11, 0x82) // movups [r10+parameter i], xmm0
-		a.disp(16 * i)
+		a.load16(0x42, 32+16*i, 0x84, 0x07)
+		a.store16(0x41, 16*i, 0x82)
 	}
 	if argc && params > 0 {
 		// Every parameter was copied, those past the arguments from the new frame's own slots, which
@@ -627,24 +660,21 @@ func (a *asm) frame(params, numRegs uint16, frameSlots uint32, argc bool) {
 		a.emit(0xB9) // mov ecx, the slots
 		a.u32(uint32(len(zero)))
 		loop := a.label()
-		a.emit(0x41, 0x0F, 0x11, 0x03)               // movups [r11], xmm0
+		a.store16(0x41, 0, 0x83)                     // movups [r11], xmm0
 		a.emit(0x49, 0x83, 0xC3, 0x10)               // add r11, 16
 		a.emit(0xFF, 0xC9)                           // dec ecx
 		a.emit(0x75, byte(int8(loop-(a.label()+2)))) // jnz the loop
 	} else {
 		for _, s := range zero {
-			a.emit(0x41, 0x0F, 0x11, 0x82) // movups [r10+slot], xmm0
-			a.disp(16 * s)
+			a.store16(0x41, 16*s, 0x82)
 		}
 	}
 	a.emit(0x4C, 0x8B, 0x5E, mem.HdrCurrent) // mov r11, [rsi+HdrCurrent]: the record's word0
 	a.emit(0x4D, 0x89, 0x9A)                 // mov [r10+meta], r11
 	a.disp(meta)
-	a.emit(0x41, 0x0F, 0x11, 0x92) // movups [r10+meta+16], xmm2: this
-	a.disp(meta + 16)
-	a.emit(0x42, 0x0F, 0x10, 0x44, 0x07, 0x10) // movups xmm0, [rdi+r8+16]: the function
-	a.emit(0x41, 0x0F, 0x11, 0x82)             // movups [r10+meta+32], xmm0
-	a.disp(meta + 32)
+	a.store16(0x41, meta+16, 0x92)
+	a.load16(0x42, 16, 0x84, 0x07) // movups xmm0, [rdi+r8+16]: the function
+	a.store16(0x41, meta+32, 0x82)
 }
 
 // enter enters a call entry's callee, R11 its flat id<<32: HdrCurrent its frame and id, the window

@@ -1476,18 +1476,19 @@ func (t *tmpl) pyKernelCall(k jitcore.HandKernel, slow *[]int, args [][2]byte, s
 	*slow = append(*slow, t.a.jLongCond(0x87))
 	t.a.emit(0x0F, 0x57, 0xC0) // xorps xmm0, xmm0
 	for _, at := range []uint32{0, 16} {
-		t.a.emit(0xF3)
-		t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR10, at) // the receiver and the callee unbound
+		t.a.emit(0x66)
+		t.pyArenaMem(false, []byte{0x0F, 0xD6}, 0, pcRSI, pcR10, at)
+		t.pyArenaMem(false, []byte{0x0F, 0x17}, 0, pcRSI, pcR10, (at)+8)
 	}
 	for i, a := range args {
 		t.pyArenaMem(true, []byte{0x89}, a[0], pcRSI, pcR10, uint32(32+16*i))
 		t.pyArenaMem(true, []byte{0x89}, a[1], pcRSI, pcR10, uint32(40+16*i))
 	}
 	for i, sl := range slots {
-		t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+the slot]
-		t.a.u32(slot(sl))
-		t.a.emit(0xF3)
-		t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR10, uint32(32+16*(len(args)+i)))
+		t.a.load16(0, slot(sl), 0x87)
+		t.a.emit(0x66)
+		t.pyArenaMem(false, []byte{0x0F, 0xD6}, 0, pcRSI, pcR10, uint32(32+16*(len(args)+i)))
+		t.pyArenaMem(false, []byte{0x0F, 0x17}, 0, pcRSI, pcR10, (uint32(32+16*(len(args)+i)))+8)
 	}
 	t.pyArenaMem(true, []byte{0x8D}, pcR8, pcRSI, pcR10, 0) // lea r8, [rsi+r10]
 	t.a.emit(0x49, 0x29, 0xF8)                              // sub r8, rdi: the region's offset from the window

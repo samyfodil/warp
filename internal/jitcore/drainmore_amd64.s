@@ -49,12 +49,12 @@ bderived:
 	JNE  bpopped
 	MOVL $0, const_hkJobTail(SI)
 bpopped:
-	MOVOU const_hkReactCtx(R8), X0
-	MOVOU X0, const_hkContinuation(SI)
+	MOVQ const_hkReactCtx(R8), X0; MOVHPS (const_hkReactCtx+8)(R8), X0
+	MOVQ X0, const_hkContinuation(SI); MOVHPS X0, (const_hkContinuation+8)(SI)
 	MOVQ AX, const_hkDrainReact(R13)
 	MOVL const_hkReactSource(R8), CX
-	MOVOU const_hkPromResult(SI)(CX*1), X1
-	MOVOU X1, const_hkDrainResult(R13)
+	MOVQ const_hkPromResult(SI)(CX*1), X1; MOVHPS (const_hkPromResult+8)(SI)(CX*1), X1
+	MOVQ X1, const_hkDrainResult(R13); MOVHPS X1, (const_hkDrainResult+8)(R13)
 	MOVL $2, CX
 	RET
 thenable:

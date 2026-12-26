@@ -46,8 +46,8 @@ gobail:
 // PFSTCOPY copies the 16 bytes at o in the object at DX to o in the value thunk's object of the
 // block at BX (drainFinally).
 #define PFSTCOPY(o) \
-	MOVOU o(DX), X0; \
-	MOVOU X0, (const_hkPfstThunk+o)(BX)
+	MOVQ o(DX), X0; MOVHPS (o+8)(DX), X0; \
+	MOVQ X0, (const_hkPfstThunk+o)(BX); MOVHPS X0, ((const_hkPfstThunk+o)+8)(BX)
 
 // func drainFinally()
 //
@@ -106,8 +106,8 @@ alloc:
 	MOVQ R9, CX
 	SHLQ $32, CX
 	MOVQ CX, (const_hkPfstPCell+16)(BX)
-	MOVOU const_hkDrainResult(R13), X0
-	MOVOU X0, (const_hkPfstPCell+24)(BX)
+	MOVQ const_hkDrainResult(R13), X0; MOVHPS (const_hkDrainResult+8)(R13), X0
+	MOVQ X0, (const_hkPfstPCell+24)(BX); MOVHPS X0, ((const_hkPfstPCell+24)+8)(BX)
 	// The value thunk.
 	MOVL (const_hkElemCellBase+8)(R8), DX
 	ADDQ SI, DX
@@ -135,10 +135,10 @@ alloc:
 	MOVQ $(2|2<<32), CX
 	MOVQ CX, (const_hkPfstThunkArgs+8)(BX)
 	MOVQ $0, (const_hkPfstThunkArgs+16)(BX)
-	MOVOU const_hkPromResult(R10), X0
-	MOVOU X0, (const_hkPfstThunkArgs+24)(BX)
-	MOVOU (const_hkElemCellBase+32)(R11), X0
-	MOVOU X0, (const_hkPfstThunkArgs+40)(BX)
+	MOVQ const_hkPromResult(R10), X0; MOVHPS (const_hkPromResult+8)(R10), X0
+	MOVQ X0, (const_hkPfstThunkArgs+24)(BX); MOVHPS X0, ((const_hkPfstThunkArgs+24)+8)(BX)
+	MOVQ (const_hkElemCellBase+32)(R11), X0; MOVHPS ((const_hkElemCellBase+32)+8)(R11), X0
+	MOVQ X0, (const_hkPfstThunkArgs+40)(BX); MOVHPS X0, ((const_hkPfstThunkArgs+40)+8)(BX)
 	// The then's derived promise, pending.
 	MOVQ $const_hkExoObjHeader, CX
 	MOVQ CX, const_hkPfstD(BX)
@@ -172,8 +172,8 @@ alloc:
 	MOVQ CX, (const_hkPfstReact+const_hkReactFulfill+8)(BX)
 	MOVQ $const_hkKindUndef, (const_hkPfstReact+const_hkReactReject)(BX)
 	MOVQ $0, (const_hkPfstReact+const_hkReactReject+8)(BX)
-	MOVOU const_hkContinuation(SI), X0
-	MOVOU X0, (const_hkPfstReact+const_hkReactCtx)(BX)
+	MOVQ const_hkContinuation(SI), X0; MOVHPS (const_hkContinuation+8)(SI), X0
+	MOVQ X0, (const_hkPfstReact+const_hkReactCtx)(BX); MOVHPS X0, ((const_hkPfstReact+const_hkReactCtx)+8)(BX)
 	// Queued: p is fulfilled.
 	LEAQ const_hkPfstReact(R9), CX
 	TESTL R12, R12

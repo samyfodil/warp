@@ -76,9 +76,10 @@ func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, slow *[]int) int {
 	t.a.emit(0x4D, 0x85, 0xED) // test r13, r13
 	*slow = append(*slow, t.a.jLongCond(0x84))
 	t.a.emit(0xF3)
-	t.pyArenaMem(false, []byte{0x0F, 0x6F}, 0, pcRDI, pcR12, 0) // movdqu xmm0, [rdi+r12]
-	t.a.emit(0x49, 0x83, 0xC4, 16)                              // add r12, 16
-	t.a.emit(0x49, 0xFF, 0xCD)                                  // dec r13
+	t.pyArenaMem(false, []byte{0x0F, 0x7E}, 0, pcRDI, pcR12, 0)
+	t.pyArenaMem(false, []byte{0x0F, 0x16}, 0, pcRDI, pcR12, 8)
+	t.a.emit(0x49, 0x83, 0xC4, 16) // add r12, 16
+	t.a.emit(0x49, 0xFF, 0xCD)     // dec r13
 	recv := t.pyJmp()
 	t.a.patchRel32At(norecv, t.a.label())
 	t.a.emit(0x0F, 0x57, 0xC0) // xorps xmm0, xmm0: unbound
@@ -103,26 +104,29 @@ func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, slow *[]int) int {
 	t.pcMem(true, []byte{0x3B}, pcR10, pcRSI, mem.HdrStackLimit) // cmp r10, the limit
 	*slow = append(*slow, t.a.jLongCond(0x87))
 	t.pyArenaMem(true, []byte{0x89}, pcR8, pcRSI, pcR9, 0xFFFFFFF0) // mov [rsi+r9-16], r8: the entry
-	t.a.emit(0xF3)
-	t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR9, 0) // movdqu [rsi+r9], xmm0: the receiver
-	t.a.emit(0xF3, 0x0F, 0x6F, 0x87)                           // movdqu xmm0, [rdi+b]
-	t.a.u32(slot(b))
-	t.a.emit(0xF3)
-	t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR9, 16) // movdqu [rsi+r9+16], xmm0: the callee
-	t.a.emit(0x4D, 0x8D, 0x51, 32)                              // lea r10, [r9+32]
-	t.a.emit(0x4C, 0x89, 0xE9)                                  // mov rcx, r13
+	t.a.emit(0x66)
+	t.pyArenaMem(false, []byte{0x0F, 0xD6}, 0, pcRSI, pcR9, 0)
+	t.pyArenaMem(false, []byte{0x0F, 0x17}, 0, pcRSI, pcR9, (0)+8)
+	t.a.load16(0, slot(b), 0x87)
+	t.a.emit(0x66)
+	t.pyArenaMem(false, []byte{0x0F, 0xD6}, 0, pcRSI, pcR9, 16)
+	t.pyArenaMem(false, []byte{0x0F, 0x17}, 0, pcRSI, pcR9, (16)+8)
+	t.a.emit(0x4D, 0x8D, 0x51, 32) // lea r10, [r9+32]
+	t.a.emit(0x4C, 0x89, 0xE9)     // mov rcx, r13
 	loop := t.a.label()
 	t.a.emit(0x48, 0x85, 0xC9) // test rcx, rcx
 	t.a.emit(0x74, 0)          // jz past
 	past := t.a.label()
 	t.a.emit(0xF3)
-	t.pyArenaMem(false, []byte{0x0F, 0x6F}, 0, pcRDI, pcR12, 0) // movdqu xmm0, [rdi+r12]
-	t.a.emit(0xF3)
-	t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR10, 0) // movdqu [rsi+r10], xmm0
-	t.a.emit(0x49, 0x83, 0xC4, 16)                              // add r12, 16
-	t.a.emit(0x49, 0x83, 0xC2, 16)                              // add r10, 16
-	t.a.emit(0x48, 0xFF, 0xC9)                                  // dec rcx
-	t.a.emit(0xEB, byte(int8(loop-(t.a.label()+2))))            // jmp loop
+	t.pyArenaMem(false, []byte{0x0F, 0x7E}, 0, pcRDI, pcR12, 0)
+	t.pyArenaMem(false, []byte{0x0F, 0x16}, 0, pcRDI, pcR12, 8)
+	t.a.emit(0x66)
+	t.pyArenaMem(false, []byte{0x0F, 0xD6}, 0, pcRSI, pcR10, 0)
+	t.pyArenaMem(false, []byte{0x0F, 0x17}, 0, pcRSI, pcR10, (0)+8)
+	t.a.emit(0x49, 0x83, 0xC4, 16)                   // add r12, 16
+	t.a.emit(0x49, 0x83, 0xC2, 16)                   // add r10, 16
+	t.a.emit(0x48, 0xFF, 0xC9)                       // dec rcx
+	t.a.emit(0xEB, byte(int8(loop-(t.a.label()+2)))) // jmp loop
 	t.a.buf[past-1] = byte(t.a.label() - past)
 	t.pyArenaMem(true, []byte{0x8D}, pcR8, pcRSI, pcR9, 0) // lea r8, [rsi+r9]
 	t.a.emit(0x49, 0x29, 0xF8)                             // sub r8, rdi
@@ -189,15 +193,13 @@ func (t *tmpl) pyBuiltinTail(a, b, c uint16) {
 	}
 	t.a.emit(0x0F, 0x57, 0xC9) // xorps xmm1, xmm1
 	for i := range c + 1 {
-		t.a.emit(0xF3, 0x0F, 0x7F, 0x8F) // movdqu [rdi+b+i], xmm1
-		t.a.u32(slot(b + i))
+		t.a.store16(0, slot(b+i), 0x8F)
 	}
 	if !aDies {
 		t.outSlotTo(a)
 	}
 	for _, r := range t.deaths {
-		t.a.emit(0xF3, 0x0F, 0x7F, 0x8F) // movdqu [rdi+r], xmm1
-		t.a.u32(slot(r))
+		t.a.store16(0, slot(r), 0x8F)
 	}
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)

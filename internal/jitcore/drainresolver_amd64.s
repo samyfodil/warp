@@ -129,8 +129,8 @@ popjob:
 	JNE  popped
 	MOVL $0, const_hkJobTail(SI)
 popped:
-	MOVOU const_hkReactCtx(R8), X0
-	MOVOU X0, const_hkContinuation(SI)
+	MOVQ const_hkReactCtx(R8), X0; MOVHPS (const_hkReactCtx+8)(R8), X0
+	MOVQ X0, const_hkContinuation(SI); MOVHPS X0, (const_hkContinuation+8)(SI)
 	MOVQ AX, const_hkDrainReact(R13)
 	TESTL R12, R12
 	JEQ  done
@@ -140,8 +140,8 @@ popped:
 	JEQ  done
 	// The promise settled; its reactions, DX on, join the queue (R11 its tail).
 	MOVL BX, const_hkPromState(R9)
-	MOVOU const_hkPromResult(R10), X1
-	MOVOU X1, const_hkPromResult(R9)
+	MOVQ const_hkPromResult(R10), X1; MOVHPS (const_hkPromResult+8)(R10), X1
+	MOVQ X1, const_hkPromResult(R9); MOVHPS X1, (const_hkPromResult+8)(R9)
 	TESTL DX, DX
 	JEQ  done
 	MOVL const_hkJobTail(SI), R11
@@ -182,8 +182,8 @@ oyoung:
 	JNE  opopped
 	MOVL $0, const_hkJobTail(SI)
 opopped:
-	MOVOU const_hkReactCtx(R8), X0
-	MOVOU X0, const_hkContinuation(SI)
+	MOVQ const_hkReactCtx(R8), X0; MOVHPS (const_hkReactCtx+8)(R8), X0
+	MOVQ X0, const_hkContinuation(SI); MOVHPS X0, (const_hkContinuation+8)(SI)
 	MOVQ AX, const_hkDrainReact(R13)
 	MOVQ $const_hkKindBool, const_hkBody(DI)
 	MOVQ $1, const_hkBody+8(DI)
@@ -194,8 +194,8 @@ opopped:
 	MOVQ $0, const_hkPromResult+8(SI)(CX*1)
 retarget:
 	MOVL R12, const_hkReactDerived(R8)
-	MOVOU const_hkPromResult(R10), X1
-	MOVOU X1, const_hkDrainResult(R13)
+	MOVQ const_hkPromResult(R10), X1; MOVHPS (const_hkPromResult+8)(R10), X1
+	MOVQ X1, const_hkDrainResult(R13); MOVHPS X1, (const_hkDrainResult+8)(R13)
 	MOVL $2, CX
 	RET
 finally:
@@ -222,11 +222,11 @@ finally:
 	JNE  fpopped
 	MOVL $0, const_hkJobTail(SI)
 fpopped:
-	MOVOU const_hkReactCtx(R8), X0
-	MOVOU X0, const_hkContinuation(SI)
+	MOVQ const_hkReactCtx(R8), X0; MOVHPS (const_hkReactCtx+8)(R8), X0
+	MOVQ X0, const_hkContinuation(SI); MOVHPS X0, (const_hkContinuation+8)(SI)
 	MOVQ AX, const_hkDrainReact(R13)
-	MOVOU const_hkElemCellBase(R11), X1
-	MOVOU X1, const_hkDrainResult(R13)
+	MOVQ const_hkElemCellBase(R11), X1; MOVHPS (const_hkElemCellBase+8)(R11), X1
+	MOVQ X1, const_hkDrainResult(R13); MOVHPS X1, (const_hkDrainResult+8)(R13)
 	MOVL $2, CX
 	RET
 gobail:

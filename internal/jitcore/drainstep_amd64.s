@@ -40,15 +40,15 @@ slots:
 	LEAQ (const_hkFrameHeader+16)(SI)(DI*1), DI
 	MOVQ $const_hkKindUndef, 0(DI)
 	MOVQ $0, 8(DI)
-	MOVOU (R11), X0
-	MOVOU X0, 16(DI)
+	MOVQ (R11), X0; MOVHPS 8(R11), X0
+	MOVQ X0, 16(DI); MOVHPS X0, (16+8)(DI)
 	MOVL const_hkReactGen(R8), R10
 	MOVQ $const_hkKindObject, 32(DI)
 	MOVQ R10, 40(DI)
-	MOVOU const_hkPromResult(SI)(CX*1), X0
-	MOVOU X0, 48(DI)
-	MOVOU const_hkReactCtx(R8), X0
-	MOVOU X0, const_hkContinuation(SI)
+	MOVQ const_hkPromResult(SI)(CX*1), X0; MOVHPS (const_hkPromResult+8)(SI)(CX*1), X0
+	MOVQ X0, 48(DI); MOVHPS X0, (48+8)(DI)
+	MOVQ const_hkReactCtx(R8), X0; MOVHPS (const_hkReactCtx+8)(R8), X0
+	MOVQ X0, const_hkContinuation(SI); MOVHPS X0, (const_hkContinuation+8)(SI)
 	MOVL AX, DX
 	XORL R8, R8
 	MOVQ $(2<<32), CX

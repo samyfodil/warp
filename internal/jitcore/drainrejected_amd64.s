@@ -43,14 +43,14 @@ pop:
 	JNE  popped
 	MOVL $0, const_hkJobTail(SI)
 popped:
-	MOVOU const_hkReactCtx(R8), X0
-	MOVOU X0, const_hkContinuation(SI)
+	MOVQ const_hkReactCtx(R8), X0; MOVHPS (const_hkReactCtx+8)(R8), X0
+	MOVQ X0, const_hkContinuation(SI); MOVHPS X0, (const_hkContinuation+8)(SI)
 	MOVQ AX, const_hkDrainReact(R13)
 	CMPL const_hkPromState(R11), $0
 	JNE  done
 	MOVL $const_hkPromRejected, const_hkPromState(R11)
-	MOVOU const_hkPromResult(R10), X1
-	MOVOU X1, const_hkPromResult(R11)
+	MOVQ const_hkPromResult(R10), X1; MOVHPS (const_hkPromResult+8)(R10), X1
+	MOVQ X1, const_hkPromResult(R11); MOVHPS X1, (const_hkPromResult+8)(R11)
 	TESTL R12, R12
 	JEQ  done
 	MOVL const_hkJobTail(SI), DX

@@ -515,19 +515,18 @@ func (h *HotAsm) CopyConst(to, k uint16) {
 // Tagged values live in XMM registers whole: the kind in the low quadword, the payload in the high.
 
 // LoadVec loads window slot r, a tagged value, into XMM x.
-func (h *HotAsm) LoadVec(x int, r uint16) { h.sseMem(0xF3, 0x6F, x, slot(r)) }
+func (h *HotAsm) LoadVec(x int, r uint16) { h.a.load16(rexR(x), slot(r), 0x87|byte(x&7)<<3) }
 
 // StoreVec stores XMM x, a tagged value, into window slot r.
 func (h *HotAsm) StoreVec(r uint16, x int) { h.sseMem(0xF3, 0x7F, x, slot(r)) }
 
 // LoadBox loads the value of the box whose ref general register g holds into XMM x.
 func (h *HotAsm) LoadBox(x, g int) {
-	h.a.emit(0xF3)
-	if rex := byte(x>>3)<<2 | byte(g>>3)<<1; rex != 0 {
-		h.a.emit(0x40 | rex)
+	var rex byte
+	if r := byte(x>>3)<<2 | byte(g>>3)<<1; r != 0 {
+		rex = 0x40 | r
 	}
-	h.a.emit(0x0F, 0x6F, 0x84|byte(x&7)<<3, byte(g&7)<<3|6) // movdqu x, [rsi+g+body]
-	h.a.u32(uint32(mem.CellHeaderSize))
+	h.a.load16(rex, mem.CellHeaderSize, 0x84|byte(x&7)<<3, byte(g&7)<<3|6)
 }
 
 // UpvalBox is general register g = the ref of upvalue b's box of the closure in window slot fn.

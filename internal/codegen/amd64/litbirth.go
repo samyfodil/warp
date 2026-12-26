@@ -54,10 +54,8 @@ func (t *tmpl) litBirth(a uint16, lb LitBirth) (Template, bool) {
 	img := mem.CellHeaderSize + lb.Off
 	o := uint32(0)
 	for ; o+16 <= lb.N; o += 16 {
-		t.a.emit(0x0F, 0x10, 0x84, 0x0E) // movups xmm0, [rsi+rcx+the image's o]
-		t.a.u32(img + o)
-		t.a.emit(0x0F, 0x11, 0x84, 0x06) // movups [rsi+rax+o], xmm0
-		t.a.u32(o)
+		t.a.load16(0, img+o, 0x84, 0x0E)
+		t.a.store16(0, o, 0x84, 0x06)
 	}
 	if o < lb.N {
 		t.a.emit(0x4C, 0x8B, 0x84, 0x0E) // mov r8, [rsi+rcx+the image's o]
@@ -123,10 +121,8 @@ func (t *tmpl) litStore(a, name, c uint16, i int) (Template, bool) {
 	t.a.u32(d + value.PropNameOff)
 	miss = append(miss, t.a.jLongCond(0x85))
 	t.barrierFree(c, &miss)
-	t.a.emit(0x0F, 0x10, 0x87) // movups xmm0, [rdi+c]
-	t.a.u32(slot(c))
-	t.a.emit(0x0F, 0x11, 0x84, 0x06) // movups [rsi+rax+entry i's value], xmm0
-	t.a.u32(d + value.PropValueOff)
+	t.a.load16(0, slot(c), 0x87)
+	t.a.store16(0, d+value.PropValueOff, 0x84, 0x06)
 	t.a.emit(0xE9) // jmp rel32: past the kernel's call
 	done := len(t.a.buf)
 	t.a.u32(0)

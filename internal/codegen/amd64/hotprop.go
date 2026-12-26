@@ -86,12 +86,7 @@ func (h *HotAsm) LoadField(x, g int, key uint16, own, own2 int) []int {
 			h.a.emit(0x48, 0x83, 0xF9, k) // cmp rcx, k
 			miss = append(miss, h.a.jLongCond(0x84))
 		}
-		h.a.emit(0xF3)
-		if x >= 8 {
-			h.a.emit(0x44)
-		}
-		h.a.emit(0x0F, 0x6F, 0x84|byte(x&7)<<3, 0x06) // movdqu x, [rsi+rax+value]
-		h.a.u32(e + value.PropValueOff)
+		h.a.load16(rexR(x), e+value.PropValueOff, 0x84|byte(x&7)<<3, 0x06)
 		done = append(done, h.Jump())
 	}
 	for _, s := range done {

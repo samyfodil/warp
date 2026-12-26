@@ -50,12 +50,12 @@ commit:
 	MOVL $const_hkReactResolveThenable, const_hkReactKind(R8)
 	MOVL $0, const_hkReactSource(R8)
 	MOVL $0, const_hkReactNext(R8)
-	MOVOU const_hkDrainThen(R13), X0
-	MOVOU X0, const_hkReactFulfill(R8)
-	MOVOU const_hkDrainResult(R13), X0
-	MOVOU X0, const_hkReactReject(R8)
-	MOVOU const_hkContinuation(SI), X0
-	MOVOU X0, const_hkReactCtx(R8)
+	MOVQ const_hkDrainThen(R13), X0; MOVHPS (const_hkDrainThen+8)(R13), X0
+	MOVQ X0, const_hkReactFulfill(R8); MOVHPS X0, (const_hkReactFulfill+8)(R8)
+	MOVQ const_hkDrainResult(R13), X0; MOVHPS (const_hkDrainResult+8)(R13), X0
+	MOVQ X0, const_hkReactReject(R8); MOVHPS X0, (const_hkReactReject+8)(R8)
+	MOVQ const_hkContinuation(SI), X0; MOVHPS (const_hkContinuation+8)(SI), X0
+	MOVQ X0, const_hkReactCtx(R8); MOVHPS X0, (const_hkReactCtx+8)(R8)
 	TESTL R11, R11
 	JNE  link
 	MOVL AX, const_hkJobHead(SI)

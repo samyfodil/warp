@@ -473,10 +473,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0x8B, 0x87) // mov eax, [rdi+a payload]
 		t.a.disp(slot(a) + payloadOff)
 		t.barrierFree(b, &slow)
-		t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+b]
-		t.a.disp(slot(b))
-		t.a.emit(0x0F, 0x11, 0x84, 0x06) // movups [rsi+rax+body], xmm0
-		t.a.dispSIB(mem.CellHeaderSize)
+		t.a.load16(0, slot(b), 0x87)
+		t.a.store16(0, mem.CellHeaderSize, 0x84, 0x06)
 		t.a.emit(0xE9) // jmp rel32: the next instruction
 		t.edge(EdgeToNext)
 		t.coldFrom(slow)
@@ -596,10 +594,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.dispSIB(off)
 		t.a.emit(value.KindMissing)
 		slow = append(slow, t.a.jLongCond(0x84))
-		t.a.emit(0x0F, 0x10, 0x84, 0x06) // movups xmm0, [rsi+rax+off]
-		t.a.dispSIB(off)
-		t.a.emit(0x0F, 0x11, 0x87) // movups [rdi+a], xmm0
-		t.a.disp(slot(a))
+		t.a.load16(0, off, 0x84, 0x06)
+		t.a.store16(0, slot(a), 0x87)
 		t.a.emit(0xE9) // jmp rel32: the next instruction
 		t.edge(EdgeToNext)
 		t.coldFrom(slow)
@@ -872,8 +868,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.t.Exits = append(t.t.Exits, len(t.a.buf))
 		t.a.u64(0)
 		t.a.emit(0x89, 0x4C, 0x06, byte(mem.CellHeaderSize+value.GenNativeOff)) // mov [rsi+rax+native], ecx
-		t.a.emit(0xF3, 0x0F, 0x6F, 0x87)                                        // movdqu xmm0, [rdi+b]
-		t.a.disp(slot(b))
+		t.a.load16(0, slot(b), 0x87)
 		t.a.emit(0xF3, 0x0F, 0x7F, 0x46, byte(mem.HdrScratch2)) // movdqu [rsi+HdrScratch2], xmm0
 		t.a.emit(0xB8)                                          // mov eax, the park's exit code
 		t.a.u32(uint32(ParkExit(c&1 != 0)))
@@ -1081,10 +1076,8 @@ func (t *tmpl) boxValueOf(a uint16, hole bool, slow *[]int) {
 		t.a.emit(value.KindMissing)
 		*slow = append(*slow, t.a.jLongCond(0x84))
 	}
-	t.a.emit(0x0F, 0x10, 0x84, 0x06) // movups xmm0, [rsi+rax+body]
-	t.a.dispSIB(mem.CellHeaderSize)
-	t.a.emit(0x0F, 0x11, 0x87) // movups [rdi+a], xmm0
-	t.a.disp(slot(a))
+	t.a.load16(0, mem.CellHeaderSize, 0x84, 0x06)
+	t.a.store16(0, slot(a), 0x87)
 	t.fwdOut = true
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
@@ -1128,10 +1121,8 @@ func (t *tmpl) storeBoxLive(b uint16, hole bool, slow *[]int) {
 		t.a.emit(value.KindMissing)
 		*slow = append(*slow, t.a.jLongCond(0x84))
 	}
-	t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+b]
-	t.a.disp(slot(b))
-	t.a.emit(0x0F, 0x11, 0x84, 0x06) // movups [rsi+rax+body], xmm0
-	t.a.dispSIB(mem.CellHeaderSize)
+	t.a.load16(0, slot(b), 0x87)
+	t.a.store16(0, mem.CellHeaderSize, 0x84, 0x06)
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
 }
@@ -1197,10 +1188,8 @@ func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32) {
 	t.a.emit(0x48, 0x83, 0xC9, bit)           // or rcx, bit
 	t.a.emit(0x48, 0x83, 0xF9, value.KindBox) // cmp rcx, KindBox
 	slow = append(slow, t.a.jLongCond(0x84))
-	t.a.emit(0x0F, 0x10, 0x84, 0x06) // movups xmm0, [rsi+rax+value]
-	t.a.dispSIB(entries + value.PropValueOff)
-	t.a.emit(0x0F, 0x11, 0x87) // movups [rdi+a], xmm0
-	t.a.disp(slot(a))
+	t.a.load16(0, entries+value.PropValueOff, 0x84, 0x06)
+	t.a.store16(0, slot(a), 0x87)
 	t.fwdOut = true
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
@@ -1470,10 +1459,8 @@ func (t *tmpl) returned() {
 
 // copy16 copies the 16-byte slot at [base+from] (0x87 RDI, 0x82 RDX) to the window slot at to.
 func (t *tmpl) copy16(base byte, from, to uint32) {
-	t.a.emit(0xF3, 0x0F, 0x6F, base) // movdqu xmm0, [base+from]
-	t.a.disp(from)
-	t.a.emit(0xF3, 0x0F, 0x7F, 0x87) // movdqu [rdi+to], xmm0
-	t.a.disp(to)
+	t.a.load16(0, from, base)
+	t.a.store16(0, to, 0x87)
 }
 
 func (t *tmpl) storeImm(disp uint32, imm uint32) {
@@ -1537,22 +1524,22 @@ func (t *tmpl) callFn(dst, base, argc uint16) {
 // outSlotTo copies the out slot (mem.OutSlot(0)), where a call's result comes back, to slot dst.
 func (t *tmpl) outSlotTo(dst uint16) {
 	t.outSlotLoad()
-	t.a.emit(0xF3, 0x0F, 0x7F, 0x87) // movdqu [rdi+dst], xmm0
-	t.a.disp(slot(dst))
+	t.a.store16(0, slot(dst), 0x87)
 }
 
 // landingOutSlotTo is outSlotTo in its 18 bytes whatever dst, for a getter's landing, which the kernel
 // finds by its size (jitcore.GetterLanding).
 func (t *tmpl) landingOutSlotTo(dst uint16) {
-	t.outSlotLoad()
-	t.a.emit(0xF3, 0x0F, 0x7F, 0x87) // movdqu [rdi+dst], xmm0
+	t.a.emit(0x48, 0x8B, 0x4E, byte(mem.HdrStackSP))                  // mov rcx, [rsi+HdrStackSP]
+	t.a.emit(0xF3, 0x0F, 0x6F, 0x44, 0x0E, byte(mem.FrameHeaderSize)) // movdqu xmm0, [rsi+rcx+frameHeaderSize]
+	t.a.emit(0xF3, 0x0F, 0x7F, 0x87)                                  // movdqu [rdi+dst], xmm0
 	t.a.u32(slot(dst))
 }
 
 // outSlotLoad loads the out slot into XMM0, through RCX.
 func (t *tmpl) outSlotLoad() {
-	t.a.emit(0x48, 0x8B, 0x4E, byte(mem.HdrStackSP))                  // mov rcx, [rsi+HdrStackSP]
-	t.a.emit(0xF3, 0x0F, 0x6F, 0x44, 0x0E, byte(mem.FrameHeaderSize)) // movdqu xmm0, [rsi+rcx+frameHeaderSize]
+	t.a.emit(0x48, 0x8B, 0x4E, byte(mem.HdrStackSP)) // mov rcx, [rsi+HdrStackSP]
+	t.a.load16(0, mem.FrameHeaderSize, 0x84, 0x0E)
 }
 
 // construct constructs the function in slot base+1 with the argc slots after it, its result into slot
@@ -1578,9 +1565,8 @@ func (t *tmpl) construct(dst, base, argc uint16) {
 	t.a.emit(0x48, 0x83, 0xF8, value.KindFunction-value.KindObject) // an object or a function, adjacent kinds
 	t.a.emit(0x77, 0)                                               // ja the instance
 	instance := len(t.a.buf)
-	t.a.emit(0xF3, 0x0F, 0x6F, 0x44, 0x0E, byte(mem.FrameHeaderSize)) // movdqu xmm0, [rsi+rcx+frameHeaderSize]
-	t.a.emit(0xF3, 0x0F, 0x7F, 0x87)                                  // movdqu [rdi+dst], xmm0
-	t.a.disp(slot(dst))
+	t.a.load16(0, mem.FrameHeaderSize, 0x84, 0x0E)
+	t.a.store16(0, slot(dst), 0x87)
 	t.a.emit(0xEB, 0) // jmp past it
 	end := len(t.a.buf)
 	t.a.buf[instance-1] = byte(end - instance)
@@ -1598,9 +1584,8 @@ func (t *tmpl) superBind(a, this uint16) {
 	t.a.emit(0x48, 0x83, 0xF8, value.KindFunction-value.KindObject) // an object or a function, adjacent kinds
 	t.a.emit(0x77, 0)                                               // ja past the copy
 	keep := len(t.a.buf)
-	t.a.emit(0xF3, 0x0F, 0x6F, 0x44, 0x0E, byte(mem.FrameHeaderSize)) // movdqu xmm0, [rsi+rcx+frameHeaderSize]
-	t.a.emit(0xF3, 0x0F, 0x7F, 0x87)                                  // movdqu [rdi+a], xmm0
-	t.a.disp(slot(a))
+	t.a.load16(0, mem.FrameHeaderSize, 0x84, 0x0E)
+	t.a.store16(0, slot(a), 0x87)
 	t.a.buf[keep-1] = byte(len(t.a.buf) - keep)
 	t.copy16(0x87, slot(a), slot(this))
 }
@@ -1770,10 +1755,8 @@ func (t *tmpl) birth(a uint16, b Birth, u jitcore.Unit) (Template, bool) {
 			t.a.u64(uint64(value.TagValueBox) | uint64(birthBoxTotal)<<32)
 			t.a.emit(0x48, 0x89, 0x8C, 0x06) // mov [rsi+rax+box], rcx
 			t.a.dispSIB(box)
-			t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+index]
-			t.a.disp(slot(c.Index))
-			t.a.emit(0xF3, 0x0F, 0x7F, 0x84, 0x06) // movdqu [rsi+rax+box+8], xmm0
-			t.a.dispSIB(box + mem.CellHeaderSize)
+			t.a.load16(0, slot(c.Index), 0x87)
+			t.a.store16(0, box+mem.CellHeaderSize, 0x84, 0x06)
 			t.a.emit(0x8D, 0x88) // lea ecx, [rax+box]
 			t.a.disp(box)
 			box += birthBoxTotal

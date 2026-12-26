@@ -82,8 +82,8 @@ fnid:
 	MOVL $0, const_hkJobTail(SI)
 popped:
 	MOVQ AX, const_hkDrainReact(R13)
-	MOVOU const_hkReactCtx(R8), X0
-	MOVOU X0, const_hkContinuation(SI)
+	MOVQ const_hkReactCtx(R8), X0; MOVHPS (const_hkReactCtx+8)(R8), X0
+	MOVQ X0, const_hkContinuation(SI); MOVHPS X0, (const_hkContinuation+8)(SI)
 	MOVBLZX const_hkRealm(SI), DX
 	MOVQ DX, const_hkDrainRealm(R13)
 	MOVQ R12, DX
@@ -103,7 +103,7 @@ popped:
 	JNE  noarg
 	TESTQ R10, R10
 	JEQ  noarg
-	MOVOU const_hkPromResult(R10), X1
+	MOVQ const_hkPromResult(R10), X1; MOVHPS (const_hkPromResult+8)(R10), X1
 	JMP  arg
 noarg:
 	MOVQ $const_hkKindUndef, CX
@@ -113,7 +113,7 @@ arg:
 	MOVQ R12, R9
 	TESTL CX, CX
 	JEQ  zero
-	MOVOU X1, (R9)
+	MOVQ X1, (R9); MOVHPS X1, 8(R9)
 	ADDQ $16, R9
 	DECL CX
 undef:
@@ -135,7 +135,7 @@ zero:
 	JLE  meta
 	XORPS X0, X0
 zloop:
-	MOVOU X0, (R9)
+	MOVQ X0, (R9); MOVHPS X0, 8(R9)
 	ADDQ $16, R9
 	SUBQ $16, CX
 	JNE  zloop
@@ -156,8 +156,8 @@ sloppy:
 	MOVQ const_hkGlobalVal(SI), DX
 	MOVQ DX, 24(CX)
 fn:
-	MOVOU (R11), X0
-	MOVOU X0, 32(CX)
+	MOVQ (R11), X0; MOVHPS 8(R11), X0
+	MOVQ X0, 32(CX); MOVHPS X0, (32+8)(CX)
 	MOVQ const_hkDrainEntry(R13), DX
 	MOVQ DX, const_hkCurrent(SI)
 	MOVQ const_hkHandlerSP(SI), DX
@@ -177,12 +177,12 @@ fn:
 	JNE  exited
 	// Returned: the result from the window's slot 0, the frame popped, the handler stack's depth back.
 	MOVL DX, DX
-	MOVOU const_hkFrameHeader(SI)(DX*1), X1
+	MOVQ const_hkFrameHeader(SI)(DX*1), X1; MOVHPS (const_hkFrameHeader+8)(SI)(DX*1), X1
 	MOVL (SI)(DX*1), CX
 	MOVQ CX, const_hkStackSP(SI)
 	MOVQ const_hkDrainHSP(R13), CX
 	MOVL CX, const_hkHandlerSP(SI)
-	MOVOU X1, const_hkDrainResult(R13)
+	MOVQ X1, const_hkDrainResult(R13); MOVHPS X1, (const_hkDrainResult+8)(R13)
 	MOVBLZX const_hkRealm(SI), CX
 	CMPQ CX, const_hkDrainRealm(R13)
 	JNE  returned
@@ -214,10 +214,10 @@ pass:
 	MOVL $0, const_hkJobTail(SI)
 ppopped:
 	MOVQ AX, const_hkDrainReact(R13)
-	MOVOU const_hkReactCtx(R8), X0
-	MOVOU X0, const_hkContinuation(SI)
-	MOVOU const_hkPromResult(R10), X1
-	MOVOU X1, const_hkDrainResult(R13)
+	MOVQ const_hkReactCtx(R8), X0; MOVHPS (const_hkReactCtx+8)(R8), X0
+	MOVQ X0, const_hkContinuation(SI); MOVHPS X0, (const_hkContinuation+8)(SI)
+	MOVQ const_hkPromResult(R10), X1; MOVHPS (const_hkPromResult+8)(R10), X1
+	MOVQ X1, const_hkDrainResult(R13); MOVHPS X1, (const_hkDrainResult+8)(R13)
 settle:
 	// Fulfill the derived promise R9 with the result, a value no then is read of, unless settled; an
 	// old promise or job-queue tail outside the remembered set goes to Go (mem.Barrier).
@@ -247,8 +247,8 @@ dok:
 	JEQ  returned
 write:
 	MOVL $const_hkPromFulfilled, const_hkPromState(R10)
-	MOVOU const_hkDrainResult(R13), X1
-	MOVOU X1, const_hkPromResult(R10)
+	MOVQ const_hkDrainResult(R13), X1; MOVHPS (const_hkDrainResult+8)(R13), X1
+	MOVQ X1, const_hkPromResult(R10); MOVHPS X1, (const_hkPromResult+8)(R10)
 	TESTL DX, DX
 	JEQ  loop
 	MOVL const_hkPromTail(R10), R12

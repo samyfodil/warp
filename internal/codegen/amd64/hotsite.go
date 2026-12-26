@@ -169,10 +169,8 @@ func (t *tmpl) hotDataEntry(a uint16, sib byte, e uint32, slow *[]int) {
 		t.a.emit(k)
 		*slow = append(*slow, t.a.jLongCond(0x84))
 	}
-	t.a.emit(0x0F, 0x10, 0x84, sib) // movups xmm0, [rsi+reg+value]
-	t.a.u32(e + value.PropValueOff)
-	t.a.emit(0x0F, 0x11, 0x87) // movups [rdi+a], xmm0
-	t.a.u32(slot(a))
+	t.a.load16(0, e+value.PropValueOff, 0x84, sib)
+	t.a.store16(0, slot(a), 0x87)
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
 }
@@ -342,7 +340,7 @@ func (t *tmpl) hotCall(dst, base, argc uint16, s HotSite) {
 		t.a.emit(0x41, 0xBB) // mov r11d, the slots to zero
 		t.a.u32((e.Zero - 16*e.Params) / 16)
 		loop := t.a.label()
-		t.a.emit(0x0F, 0x11, 0x00)       // movups [rax], xmm0
+		t.a.store16(0, 0, 0x80)          // movups [rax], xmm0
 		t.a.emit(0x48, 0x83, 0xC0, 0x10) // add rax, 16
 		t.a.emit(0x41, 0xFF, 0xCB)       // dec r11d
 		t.a.emit(0x75, byte(int8(loop-(t.a.label()+2))))
