@@ -316,6 +316,10 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1208(R3)
 	MOVD $·handPyFillElems(SB), R4
 	MOVD R4, 1216(R3)
+	MOVD $·handPyDeathAlive(SB), R4
+	MOVD R4, 1224(R3)
+	MOVD $·handPyDeathRelease(SB), R4
+	MOVD R4, 1232(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.
@@ -16624,6 +16628,48 @@ store:
 	LSR  $1, R11, R11
 	SUBS $1, R10, R10
 	BNE  loop
+	JMP  (R17)
+
+// handPyDeathAlive: HandPyDeathAlive, returning to R17.
+TEXT ·handPyDeathAlive(SB), NOSPLIT|NOFRAME, $0-0
+	ADD   R0, R12, R12
+	MOVD  (R12), R7
+	ADD   R7, R1, R8
+	MOVBU const_hkHdrPyCounted(R8), R8
+	TBZ   $0, R8, alive
+	MOVD  8(R12), R8
+	CBZ   R8, alive
+	SUB   $const_hkCellPrefix, R8, R8
+	MOVD  (R1)(R8), R8
+	TST   $const_hkPyRCImmortal, R8
+	BNE   alive
+	CMP   R10, R8
+	BLO   dying
+alive:
+	CMP  R12, R12
+	JMP  (R17)
+dying:
+	MOVD $1, R12
+	CMP  $0, R12
+	JMP  (R17)
+
+// handPyDeathRelease: HandPyDeathRelease, returning to R17.
+TEXT ·handPyDeathRelease(SB), NOSPLIT|NOFRAME, $0-0
+	ADD   R0, R12, R12
+	MOVD  (R12), R7
+	ADD   R7, R1, R8
+	MOVBU const_hkHdrPyCounted(R8), R8
+	TBZ   $0, R8, unbind
+	MOVD  8(R12), R8
+	CBZ   R8, unbind
+	SUB   $const_hkCellPrefix, R8, R10
+	MOVD  (R1)(R10), R7
+	TST   $const_hkPyRCImmortal, R7
+	BNE   unbind
+	SUB   $const_hkPyRCOne, R7, R7
+	MOVD  R7, (R1)(R10)
+unbind:
+	STP  (ZR, ZR), (R12)
 	JMP  (R17)
 
 // handTextEnd marks where the kernels' code ends (TextRange).

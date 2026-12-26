@@ -179,9 +179,7 @@ func (t *tmpl) pyDeathsCheck(slow *[]int, tested ...uint16) {
 		return
 	}
 	for _, r := range t.pyLoose {
-		t.pyLoadReg(12, slot(r))
-		t.pyLoadReg(13, slot(r)+payloadOff)
-		t.pyAlive(12, 13, 11, 1+len(t.pyLoose), slow)
+		t.pyDeathAlive(r, 1+len(t.pyLoose), slow)
 	}
 }
 
@@ -199,10 +197,25 @@ func (t *tmpl) pyDeathsCheckKept(slow *[]int, kept uint16) {
 		return
 	}
 	for _, r := range t.pyCheck {
-		t.pyLoadReg(12, slot(r))
-		t.pyLoadReg(13, slot(r)+payloadOff)
-		t.pyAlive(12, 13, 11, 1+len(t.pyCheck), slow)
+		t.pyDeathAlive(r, 1+len(t.pyCheck), slow)
 	}
+}
+
+// pyDeathAlive is pyAlive of death r with bound n, in the shared kernel jitcore.HandPyDeathAlive when t
+// enters kernels directly. It uses R11 to R13.
+func (t *tmpl) pyDeathAlive(r uint16, n int, slow *[]int) {
+	if !t.indirect {
+		t.a.emit(0x41, 0xBC) // mov r12d, slot r
+		t.a.u32(slot(r))
+		t.a.emit(0x41, 0xBD) // mov r13d, n*pyRCOne
+		t.a.u32(uint32(n) * pyRCOne)
+		t.pyCallStub(jitcore.HandPyDeathAlive)
+		*slow = append(*slow, t.a.jLongCond(0x85))
+		return
+	}
+	t.pyLoadReg(12, slot(r))
+	t.pyLoadReg(13, slot(r)+payloadOff)
+	t.pyAlive(12, 13, 11, n, slow)
 }
 
 // pyUncounted joins slow unless the kind in RAX is one of model.UncountedKinds.
@@ -242,6 +255,12 @@ func (t *tmpl) pyRelease() {
 		}
 	} else {
 		for _, r := range t.deaths {
+			if slices.Contains(t.pyLoose, r) && !t.indirect {
+				t.a.emit(0x41, 0xBC) // mov r12d, slot r
+				t.a.u32(slot(r))
+				t.pyCallStub(jitcore.HandPyDeathRelease)
+				continue
+			}
 			if slices.Contains(t.pyLoose, r) {
 				t.pyLoadReg(12, slot(r))
 				t.pyLoadReg(13, slot(r)+payloadOff)

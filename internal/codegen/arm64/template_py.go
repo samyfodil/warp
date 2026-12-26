@@ -192,9 +192,7 @@ func (t *tmpl) pyDeathsCheck(s *pySlow, tested ...uint16) {
 		return
 	}
 	for _, r := range t.pyLoose {
-		t.ldrAbs(7, regWindow, t.slot(r))
-		t.ldrAbs(8, regWindow, t.slot(r)+payloadOff)
-		t.pyAlive(7, 8, 1+len(t.pyLoose), s)
+		t.pyDeathAlive(r, 1+len(t.pyLoose), s)
 	}
 }
 
@@ -212,10 +210,23 @@ func (t *tmpl) pyDeathsCheckKept(s *pySlow, kept uint16) {
 		return
 	}
 	for _, r := range t.pyCheck {
-		t.ldrAbs(7, regWindow, t.slot(r))
-		t.ldrAbs(8, regWindow, t.slot(r)+payloadOff)
-		t.pyAlive(7, 8, 1+len(t.pyCheck), s)
+		t.pyDeathAlive(r, 1+len(t.pyCheck), s)
 	}
+}
+
+// pyDeathAlive is pyAlive of death r with bound n, in the shared kernel jitcore.HandPyDeathAlive when t
+// enters kernels directly. It uses X7, X8, X10 and X12, and X17 for the kernel.
+func (t *tmpl) pyDeathAlive(r uint16, n int, s *pySlow) {
+	if !t.indirect {
+		t.a.movImm64(12, uint64(t.slot(r)))
+		t.a.movImm64(10, uint64(n)*pyRCOne)
+		t.pyCallStub(jitcore.HandPyDeathAlive)
+		s.conds = append(s.conds, t.a.bCond(condNE))
+		return
+	}
+	t.ldrAbs(7, regWindow, t.slot(r))
+	t.ldrAbs(8, regWindow, t.slot(r)+payloadOff)
+	t.pyAlive(7, 8, n, s)
 }
 
 // pyAlive joins slow unless the value of kind X k and payload X p is uncounted, an immortal object or
@@ -298,6 +309,11 @@ func (t *tmpl) pyRelease() {
 		}
 	}
 	for _, r := range t.deaths {
+		if slices.Contains(t.pyLoose, r) && !t.indirect {
+			t.a.movImm64(12, uint64(t.slot(r)))
+			t.pyCallStub(jitcore.HandPyDeathRelease)
+			continue
+		}
 		if slices.Contains(t.pyLoose, r) {
 			t.ldrAbs(7, regWindow, t.slot(r))
 			t.ldrAbs(8, regWindow, t.slot(r)+payloadOff)

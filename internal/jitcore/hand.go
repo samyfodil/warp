@@ -448,6 +448,14 @@ const (
 	// move). The values must be live. Entered as HandPyCountedSwap; uses AX, CX, R8, R9 and R11 to
 	// R13 (R7 to R12, R15 and R16).
 	HandPyFillElems
+	// HandPyDeathAlive checks the value at window displacement R12 (arm64 R12) as codegen pyAlive does, the
+	// bound in R13 (arm64 R10), entered as HandPyCountedSwap: the zero flag clear when it is a mortal
+	// object counted below the bound. Uses R11 (R7, R8 and R12).
+	HandPyDeathAlive
+	// HandPyDeathRelease lets go of the value at window displacement R12 (arm64 R12), which
+	// HandPyDeathAlive found stays alive: a mortal object counted one fewer, the slot unbound. Entered
+	// as HandPyCountedSwap; uses R11 and R13 (R7, R8, R10 and R12).
+	HandPyDeathRelease
 	NumHand
 )
 

@@ -315,6 +315,10 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1208(DI)
 	LEAQ ·handPyFillElems(SB), AX
 	MOVQ AX, 1216(DI)
+	LEAQ ·handPyDeathAlive(SB), AX
+	MOVQ AX, 1224(DI)
+	LEAQ ·handPyDeathRelease(SB), AX
+	MOVQ AX, 1232(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -16660,4 +16664,42 @@ store:
 	ADDQ $16, R12
 	DECQ R13
 	JNE  loop
+	RET
+
+// handPyDeathAlive: HandPyDeathAlive, entered by CALL, returning by RET.
+TEXT ·handPyDeathAlive(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ  (DI)(R12*1), R11
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(R11*1)
+	JEQ   alive
+	MOVQ  8(DI)(R12*1), R11
+	TESTQ R11, R11
+	JEQ   alive
+	MOVQ  -const_hkCellPrefix(SI)(R11*1), R11
+	TESTQ $const_hkPyRCImmortal, R11
+	JNE   alive
+	CMPQ  R11, R13
+	JCS   dying
+alive:
+	CMPQ AX, AX
+	RET
+dying:
+	TESTQ SP, SP
+	RET
+
+// handPyDeathRelease: HandPyDeathRelease, entered by CALL, returning by RET.
+TEXT ·handPyDeathRelease(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ  (DI)(R12*1), R11
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(R11*1)
+	JEQ   unbind
+	MOVQ  8(DI)(R12*1), R13
+	TESTQ R13, R13
+	JEQ   unbind
+	MOVQ  -const_hkCellPrefix(SI)(R13*1), R11
+	TESTQ $const_hkPyRCImmortal, R11
+	JNE   unbind
+	SUBQ  $const_hkPyRCOne, R11
+	MOVQ  R11, -const_hkCellPrefix(SI)(R13*1)
+unbind:
+	MOVQ $0, (DI)(R12*1)
+	MOVQ $0, 8(DI)(R12*1)
 	RET
