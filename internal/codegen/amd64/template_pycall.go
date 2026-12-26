@@ -152,7 +152,7 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		t.a.patchRel32At(notCls, t.a.label())
 		t.a.patchRel32At(noInit, t.a.label())
 	}
-	hostCont := -1
+	hostCont, boundJump := -1, -1
 	if !method {
 		// A host function's call is made in place, R11 the jump to the continuation, past the
 		// call's handoff (jitcore's handGoCall, through mem.HdrGoCall), with the callee's slot and
@@ -164,6 +164,16 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		t.a.u32(slot(b))
 		t.a.u32(uint32(model.KMeth))
 		notMeth := t.a.jLongCond(0x85)
+		// A bound builtin's call runs the builtin's kernel on the method's self (pyBuiltinCall).
+		t.pcMem(false, []byte{0x8B}, pcR10, pcRDI, slot(b)+payloadOff)      // mov r10d, the method record
+		t.pyArenaMem(true, []byte{0x81}, 7, pcRSI, pcR10, pyMethodField(0)) // cmp qword [its function's kind], KBuiltin
+		t.a.u32(uint32(model.KBuiltin))
+		host := t.a.jLongCond(0x85)
+		t.pyArenaMem(true, []byte{0x8B}, pcRAX, pcRSI, pcR10, pyMethodField(0)+payloadOff) // mov rax, the builtin's id
+		t.pcMem(true, []byte{0x8B}, pcR9, pcRSI, mem.HdrPyBuiltinKernels)                  // r9: the entries and their count
+		t.a.emit(0x41, 0xBB, 1, 0, 0, 0)                                                   // mov r11d, 1: bound
+		boundJump = t.pyJmp()
+		t.a.patchRel32At(host, t.a.label())
 		t.pcMem(true, []byte{0xC7}, 0, pcRSI, mem.HdrScratch0) // mov qword [rsi+HdrScratch0], b|c<<16
 		t.a.u32(uint32(b) | uint32(c)<<16)
 		t.a.emit(0x49, 0x89, 0xD3) // mov r11, rdx
@@ -182,7 +192,7 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		t.a.u32(0)
 		t.a.patchRel32At(notMeth, t.a.label())
 	}
-	builtin := t.pyBuiltinCall(method, b, c, &slow)
+	builtin := t.pyBuiltinCall(method, b, c, boundJump, &slow)
 	t.patchAll(slow)
 	t.handoff()
 

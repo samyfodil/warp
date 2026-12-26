@@ -106,7 +106,7 @@ type pyCallExits struct {
 // continuation (Template.Resume), which finishes the call as vm.go's OpPyCall does.
 func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	var x pyCallExits
-	fn, builtin, typed := t.pyBuiltinCall(method, b, c, &x.slow)
+	fn, builtin, typed, entry := t.pyBuiltinCall(method, b, c, &x.slow)
 	t.a.patchBCond(fn, len(t.a.buf))
 	if !method {
 		// A host function's call (x9 the callee's kind) is made in place, X17 the B to the
@@ -117,6 +117,17 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		// arguments let go of and the result in the out slot, and go on at the continuation.
 		t.a.cmpXImm(9, uint32(model.KMeth))
 		notMeth := t.a.bCond(condNE)
+		// A bound builtin's call runs the builtin's kernel on the method's self (pyBuiltinCall).
+		t.ldrWAt(10, regWindow, t.slot(b)+payloadOff)
+		t.a.addX(10, regArena, 10)
+		t.ldrAbs(17, 10, pyMethodField(0))
+		t.a.cmpXImm(17, uint32(model.KBuiltin))
+		host := t.a.bCond(condNE)
+		t.ldrAbs(11, 10, pyMethodField(0)+payloadOff) // x11: the builtin's id
+		t.ldrAbs(16, regArena, mem.HdrPyBuiltinKernels)
+		t.a.movImm64(3, 1) // bound
+		t.a.patchBUncond(t.a.bUncond(), entry)
+		t.a.patchBCond(host, len(t.a.buf))
 		t.a.movImm64(17, uint64(b)|uint64(c)<<16)
 		t.a.emit32(0xF9000000 | uint32(mem.HdrScratch0)/8<<10 | regArena<<5 | 17) // str x17, [x1, HdrScratch0]
 		t.a.emit32(0xCB000000 | regArena<<16 | regConsts<<5 | 17)                 // sub x17, x2, x1: the constant pool's offset
@@ -141,6 +152,7 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		t.a.patchCbz(x.noInit, len(t.a.buf))
 		t.ldrAbs(16, regArena, mem.HdrPyBuiltinKernels)
 		t.a.movImm64(11, 0)
+		t.a.movImm64(3, 0) // not bound
 		t.a.patchBUncond(t.a.bUncond(), typed)
 		t.a.patchBCond(notCls, len(t.a.buf))
 	}
