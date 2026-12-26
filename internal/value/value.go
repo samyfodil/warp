@@ -1366,9 +1366,9 @@ const (
 // A way's shape word is the receiver's shape for ICLoadField, and the ref of the prototype a walk
 // starts at for ICLoadProtoByProto, ICLoadProtoDeep and ICLoadAbsent: a shape and an object are
 // different cells, and every probe checks the handler's kind as well, so a way left by a dead cell
-// whose ref a new one took never answers for it. The handler is the kind in bits 0-4, flags in bits
-// 5-7 (none yet) and in bits 8-31 ICLoadField's value displacement from the receiver's cell ref or
-// the others' entry index in the holder. data is ICLoadProtoDeep's holder ref, 0 for the others.
+// whose ref a new one took never answers for it. The handler is in bits 0-23 ICLoadField's value
+// displacement from the receiver's cell ref or the others' entry index in the holder, and in bits
+// 24-31 the kind (bits 24-28) and flags (none yet): a field way's handler is its displacement. data is ICLoadProtoDeep's holder ref, 0 for the others.
 const (
 	ICEntrySize     = 64
 	ICStateOff      = 0
@@ -1381,8 +1381,8 @@ const (
 	ICWaySize       = 12
 	ICWays          = 4
 	ICWayEmpty      = 0xFFFFFFFF
-	ICHandlerShift  = 8
-	ICHandlerKind   = 1<<5 - 1
+	ICKindShift     = 24
+	ICHandlerIndex  = 1<<ICKindShift - 1
 )
 
 // The handler kinds a way holds (docs/91 §8).

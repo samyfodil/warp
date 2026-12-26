@@ -64,7 +64,7 @@ func (k *Linker) hotSite(f *SiteFeedback, op bytecode.Op) (HotSite, bool) {
 		own := f.IC[value.ICIndexOff/4]
 		for w := 0; op == bytecode.OpGetProp && w < value.ICWays; w++ {
 			tok, h := f.IC[(value.ICWayShapeOff+w*value.ICWaySize)/4], f.IC[(value.ICWayHandlerOff+w*value.ICWaySize)/4]
-			if idx := h >> value.ICHandlerShift; tok != value.ICWayEmpty && h&0xFF == value.ICLoadProtoByProto && idx < value.DirectProps {
+			if idx := h & value.ICHandlerIndex; tok != value.ICWayEmpty && h>>value.ICKindShift == value.ICLoadProtoByProto && idx < value.DirectProps {
 				if s.Proto == 0 {
 					s.Proto, s.ProtoIdx = tok, idx
 				} else if s.Proto2 == 0 && tok != s.Proto {

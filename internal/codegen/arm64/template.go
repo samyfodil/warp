@@ -1214,16 +1214,18 @@ func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32) {
 
 // way0 compares way 0 of the inline cache entry at address X(e), its shape and handler one doubleword,
 // with W(shape), a receiver's shape, into X(t): equal, and a field way (value.ICLoadField, no flags),
-// when the low 40 bits are zero, which the returned b.ne leaves for. X(t)'s top 24 bits are then the
-// value's displacement in the cell (docs/91). An unshaped receiver's shape word, 0, is no way's (an
-// empty way's is value.ICWayEmpty).
+// when bits 0-31 and 56-63 are zero, which the returned b.ne leaves for. X(t) is then the value's
+// displacement in the cell shifted left 32 (docs/91). An unshaped receiver's shape word, 0, is no
+// way's (an empty way's is value.ICWayEmpty).
 func (t *tmpl) way0(e, shape, tr byte) int {
-	if value.ICWayHandlerOff != value.ICWayShapeOff+4 || value.ICHandlerShift != 8 || (mem.CellHeaderSize+value.ICWayShapeOff)%8 != 0 {
+	if value.ICWayHandlerOff != value.ICWayShapeOff+4 || value.ICKindShift != 24 || (mem.CellHeaderSize+value.ICWayShapeOff)%8 != 0 {
 		panic("arm64: an inline cache way's shape and handler are not one doubleword")
 	}
+	// Bits 0-31 and 56-63: 40 ones rotated right by 8.
+	const mask = 1<<22 | 8<<16 | 39<<10
 	t.a.ldrX(tr, e, mem.CellHeaderSize+value.ICWayShapeOff)
 	t.a.emit32(0xCA000000 | uint32(shape)<<16 | uint32(tr)<<5 | uint32(tr)) // eor x(t), x(t), x(shape)
-	t.a.emit32(0xF200001F | logImm64(1<<40-1) | uint32(tr)<<5)              // tst x(t), #(1<<40)-1
+	t.a.emit32(0xF200001F | mask | uint32(tr)<<5)                           // tst x(t), #mask
 	return t.a.bCond(condNE)
 }
 
@@ -1235,7 +1237,7 @@ func (t *tmpl) shapeRead(a, c uint16, nameIC uint32) {
 	t.icRef(12, nameIC, c)
 	t.a.addX(12, 12, regArena)
 	miss := t.way0(12, 11, 13)
-	t.a.emit32(0x8B400000 | 13<<16 | 40<<10 | 10<<5 | 13) // add x13, x10, x13, lsr #40: the value
+	t.a.emit32(0x8B400000 | 13<<16 | 32<<10 | 10<<5 | 13) // add x13, x10, x13, lsr #32: the value
 	t.ldpFwd(13, 0)
 	t.stpFwd(t.slot(a))
 	t.edge(EdgeToNext)
@@ -1259,7 +1261,7 @@ func (t *tmpl) shapeWrite(a, b, c uint16, nameIC uint32) {
 	t.icRef(13, nameIC, b)
 	t.a.addX(13, 13, regArena)
 	miss = append(miss, t.way0(13, 12, 14))
-	t.a.emit32(0x8B400000 | 14<<16 | 40<<10 | 11<<5 | 14) // add x14, x11, x14, lsr #40: the value
+	t.a.emit32(0x8B400000 | 14<<16 | 32<<10 | 11<<5 | 14) // add x14, x11, x14, lsr #32: the value
 	const flags = (value.PropFlagsOff - value.PropValueOff) & 0x1FF
 	t.a.emit32(0xB8400000 | flags<<12 | 14<<5 | 15) // ldur w15, [x14, #flags]: the entry's flags
 	tbz = append(tbz, len(t.a.buf))

@@ -458,7 +458,7 @@ pads its header). Words, little-endian u32:
 | 8 | `ICGuardOff` | the chain epoch the LoadProto-deep and LoadAbsent ways were filled under; 0 when none is |
 | 12 | `ICIndexOff` | today's ownIdx: the entry index an unshaped receiver last had the name at |
 | 16 + 12w | `ICWayShapeOff` | way w's shape, `0xFFFFFFFF` empty |
-| 20 + 12w | `ICWayHandlerOff` | bits 0-4 kind, 5-7 flags, 8-31 the value's byte displacement from the cell ref (or the first extension cell) |
+| 20 + 12w | `ICWayHandlerOff` | bits 0-23 the value's byte displacement from the cell ref (or the first extension cell) or the entry index, 24-28 kind, 29-31 flags (as built: the plan had the kind low) |
 | 24 + 12w | `ICWayDataOff` | the kind's operand (§3.1's table) |
 
 Handler kinds: 0 LoadField, 1 LoadExtField, 2 LoadProto (depth 1: data = the prototype's shape),
@@ -494,9 +494,9 @@ the ways with its prototype's ref as the key.
 | --- | --- |
 | `ownIdx` (+0) | `ICIndexOff` (+12) |
 | `ownIdx2` (+52) | dropped; the index word alone (the kernel's second-index probe goes) |
-| shape ways 0-1 (+12..+24) | ways with kind 0 LoadField / 16 StoreField, handler bits 8-31 the displacement |
-| proto arms 1-2 (+4..+8, +28..+32) | ways with kind 7 LoadProtoByProto: shape word = the prototype's ref, handler bits 8-31 = the entry index in it |
-| chain arm (+36..+48) | a way with kind 3 LoadProtoDeep (data = holder ref, handler bits 8-31 = the index) or 4 LoadAbsent, keyed by the start prototype's ref, under `ICGuardOff` (= today's `chainEpoch`; the start's token moves into the way's shape word) |
+| shape ways 0-1 (+12..+24) | ways with kind 0 LoadField / 16 StoreField, handler bits 0-23 the displacement (as built: kind 0 for both) |
+| proto arms 1-2 (+4..+8, +28..+32) | ways with kind 7 LoadProtoByProto: shape word = the prototype's ref, handler bits 0-23 = the entry index in it |
+| chain arm (+36..+48) | a way with kind 3 LoadProtoDeep (data = holder ref, handler bits 0-23 = the index) or 4 LoadAbsent, keyed by the start prototype's ref, under `ICGuardOff` (= today's `chainEpoch`; the start's token moves into the way's shape word) |
 
 `RegisterShapeRefs` clears a way only when its word names a dead shape; a way keyed by a prototype's
 ref is cleared by the prototype's death the same way (the heap's ref check is by cell, not by tag), so
@@ -520,6 +520,10 @@ at birth; the keyed cache's claim empties the claimed entry). What differs from 
   word is not `ICWayEmpty`. Step 4 gives the word its states with the megamorphic transition.
   `hot/props.go`'s "any way filled" test is that scan, made with the step-2 commit as a compile fix,
   as is `baseline/tier2a.go`'s read of the kind-7 ways (both tier2's files; nothing else changed there).
+- **The kind is the handler's top byte**, bits 24-28 (flags 29-31), the displacement or entry index
+  bits 0-23: a field way's handler is then its displacement, the test for a field way one compare
+  (`ICHandlerIndex`, a value no field way exceeds), and the template's `shr` goes. arm64's doubleword
+  test is bits 0-31 and 56-63 zero; the `add` takes the displacement `lsr #32`.
 - **One field kind for reads and writes.** A shape-keyed way is kind 0 whichever access filled it, and
   a write through it tests the entry's writable flag, as today's shape ways did; kind 16 is not used.
 - **Fills** (`ICFILL` in both kernel files, `VM.icFill` in Go) put the way first: the way already

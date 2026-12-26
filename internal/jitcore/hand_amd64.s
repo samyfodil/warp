@@ -543,7 +543,7 @@ l0: \
 // (ICDEEP); m holds value.ICWayEmpty, t is scratch.
 #define ICDEEPW(e, s, h, t, m) \
 	MOVL h(SI)(e*1), t; \
-	ANDL $const_hkICKind, t; \
+	SHRL $const_hkICKindS, t; \
 	SUBL $const_hkICDeep, t; \
 	CMPL t, $(const_hkICAbsent-const_hkICDeep); \
 	MOVL s(SI)(e*1), t; \
@@ -1339,9 +1339,8 @@ object:
 	TESTL AX, AX
 	JEQ  ownidx
 	ICWAY(R10, AX, CX, R13, ownidx, way1, way2, way3, shaped)
-	TESTB $0xFF, CX
-	JNE  ownidx
-	SHRL $const_hkICHandlerS, CX
+	CMPL CX, $const_hkICIndexM
+	JHI  ownidx
 	ADDQ R12, CX
 	MOVOU (SI)(CX*1), X0
 	MOVQ X1, CX
@@ -1819,7 +1818,6 @@ ownfill:
 	JEQ  value
 	LEAQ const_hkPropValue(AX), R13
 	SUBQ R12, R13
-	SHLL $const_hkICHandlerS, R13
 	ICFILL(R8, R9, R13, $0, CX, wf0, wf1, wf2)
 value:
 	LEAQ const_hkPropValue(AX), R10
@@ -1938,8 +1936,7 @@ fdiv:
 	SHRQ $36, CX
 farm:
 	MOVQ const_hkScratch1(SI), R8
-	SHLL $const_hkICHandlerS, CX
-	ORL  $const_hkICByProto, CX
+	ORL  $(const_hkICByProto<<const_hkICKindS), CX
 	ICFILL(R8, R12, CX, $0, R9, pf0, pf1, pf2)
 pfdone:
 	TESTL $const_hkPropAccessor, 4(SI)(AX*1)
@@ -1968,8 +1965,8 @@ arms:
 	MOVQ const_hkScratch1(SI), R8
 	ICWAY(R8, R12, CX, R9, level, arm1, arm2, arm3, armhit)
 	MOVL CX, R10
-	ANDL $0xFF, R10
-	SHRL $const_hkICHandlerS, CX
+	SHRL $const_hkICKindS, R10
+	ANDL $const_hkICIndexM, CX
 	CMPL R10, $const_hkICByProto
 	JEQ  pidx
 	CMPL R10, $const_hkICDeep
@@ -2193,11 +2190,10 @@ cfdiv:
 cfarm:
 	// A deep way for a holder, an absent one for none, keyed by the walk's start, under the epoch.
 	MOVQ const_hkScratch1(SI), R8
-	SHLL $const_hkICHandlerS, CX
-	ORL  $const_hkICAbsent, CX
+	ORL  $const_hkICAbsentH, CX
 	TESTL R9, R9
 	JEQ  cfkind
-	XORL $(const_hkICAbsent^const_hkICDeep), CX
+	XORL $((const_hkICAbsent^const_hkICDeep)<<const_hkICKindS), CX
 cfkind:
 	MOVL const_hkSweepMirror(SI), R10
 	MOVL const_hkChainEpoch(SI)(R10*1), R10
@@ -4454,9 +4450,8 @@ ordinary:
 	TESTL AX, AX
 	JEQ  oindex
 	ICWAY(R10, AX, R9, R13, oindex, sp1, sp2, sp3, sphit)
-	TESTB $0xFF, R9
-	JNE  oindex
-	SHRL $const_hkICHandlerS, R9
+	CMPL R9, $const_hkICIndexM
+	JHI  oindex
 	LEAQ (-const_hkPropValue)(R12)(R9*1), AX
 	MOVQ R12, R10
 	JMP  write
@@ -4604,7 +4599,6 @@ shapeway:
 	MOVL const_hkScratch1(SI), CX
 	LEAQ const_hkPropValue(AX), R9
 	SUBQ R12, R9
-	SHLL $const_hkICHandlerS, R9
 	ICFILL(CX, R13, R9, $0, R8, sw0, sw1, sw2)
 write:
 	// AX: the entry, R10 its block's cell.
@@ -4682,7 +4676,7 @@ apphashless:
 	JEQ  append
 	MOVL const_hkScratch1(SI), R10
 	ICWAY(R10, R8, R9, R13, up, sa1, sa2, sa3, sahit)
-	ANDL $0xFF, R9
+	SHRL $const_hkICKindS, R9
 	CMPL R9, $const_hkICAbsent
 	JNE  up
 	MOVL const_hkSweepMirror(SI), R9
@@ -4764,7 +4758,7 @@ splain:
 	MOVL const_hkSweepMirror(SI), R9
 	MOVL const_hkChainEpoch(SI)(R9*1), R9
 	ICGUARD(R10, R9, CX, R13, sfguard)
-	ICFILL(R10, R8, $const_hkICAbsent, $0, CX, sf0, sf1, sf2)
+	ICFILL(R10, R8, $const_hkICAbsentH, $0, CX, sf0, sf1, sf2)
 append:
 	// AX: where the entry goes, as handDefineProp places it: the direct block while it has room (its
 	// capacity, R9, from the cell's size), a young or remembered object; else, a young object's, the

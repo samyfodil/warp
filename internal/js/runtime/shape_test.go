@@ -302,7 +302,7 @@ func TestShapeWaysRead(t *testing.T) {
 				for e := 0; table != 0 && e < n*value.ICEntrySize; e += value.ICEntrySize {
 					for w := range value.ICWays {
 						off := value.ICWayShapeOff + w*value.ICWaySize
-						if s := v.readU32(table, e+off); s != value.ICWayEmpty && v.readU32(table, e+off+4)&0xFF == value.ICLoadField {
+						if s := v.readU32(table, e+off); s != value.ICWayEmpty && v.readU32(table, e+off+4)>>value.ICKindShift == value.ICLoadField {
 							ways++
 							if v.mem.Cell(mem.Ref(s)).Tag != value.TagShape {
 								t.Fatalf("a way holds %#x, not a shape", s)

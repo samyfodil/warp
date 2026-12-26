@@ -672,26 +672,27 @@ const (
 	hkICEntry        = value.ICEntrySize
 	// An inline cache entry's words and its four ways' (value.ICEntrySize), past a cell header from
 	// the entry's base.
-	hkICGuard    = mem.CellHeaderSize + value.ICGuardOff
-	hkICIndex    = mem.CellHeaderSize + value.ICIndexOff
-	hkICShape0   = mem.CellHeaderSize + value.ICWayShapeOff
-	hkICHand0    = hkICShape0 + 4
-	hkICData0    = hkICShape0 + 8
-	hkICShape1   = hkICShape0 + value.ICWaySize
-	hkICHand1    = hkICShape1 + 4
-	hkICData1    = hkICShape1 + 8
-	hkICShape2   = hkICShape1 + value.ICWaySize
-	hkICHand2    = hkICShape2 + 4
-	hkICData2    = hkICShape2 + 8
-	hkICShape3   = hkICShape2 + value.ICWaySize
-	hkICHand3    = hkICShape3 + 4
-	hkICData3    = hkICShape3 + 8
-	hkICWays     = mem.CellHeaderSize + value.ICWayShapeOff
-	hkICKind     = value.ICHandlerKind
-	hkICDeep     = value.ICLoadProtoDeep
-	hkICAbsent   = value.ICLoadAbsent
-	hkICByProto  = value.ICLoadProtoByProto
-	hkICHandlerS = value.ICHandlerShift
+	hkICGuard   = mem.CellHeaderSize + value.ICGuardOff
+	hkICIndex   = mem.CellHeaderSize + value.ICIndexOff
+	hkICShape0  = mem.CellHeaderSize + value.ICWayShapeOff
+	hkICHand0   = hkICShape0 + 4
+	hkICData0   = hkICShape0 + 8
+	hkICShape1  = hkICShape0 + value.ICWaySize
+	hkICHand1   = hkICShape1 + 4
+	hkICData1   = hkICShape1 + 8
+	hkICShape2  = hkICShape1 + value.ICWaySize
+	hkICHand2   = hkICShape2 + 4
+	hkICData2   = hkICShape2 + 8
+	hkICShape3  = hkICShape2 + value.ICWaySize
+	hkICHand3   = hkICShape3 + 4
+	hkICData3   = hkICShape3 + 8
+	hkICKindS   = value.ICKindShift
+	hkICIndexM  = value.ICHandlerIndex
+	hkICKindM   = 0xFFFFFFFF &^ value.ICHandlerIndex
+	hkICDeep    = value.ICLoadProtoDeep
+	hkICAbsent  = value.ICLoadAbsent
+	hkICByProto = value.ICLoadProtoByProto
+	hkICAbsentH = value.ICLoadAbsent << value.ICKindShift
 	// The chain epoch the deep and absent ways hold under (value.ICGuardOff), the sweep mirror cell's
 	// word 4; a chain link a walk recorded (value.ObjAppendProto), which gains an entry only on the
 	// bytecode tier (heap.Heap.AppendSlot bumps the epoch).

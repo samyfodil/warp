@@ -13,7 +13,7 @@ func valueDisp(i int) uint32 {
 }
 
 // fieldWay is the handler of a field way (value.ICLoadField) to direct entry i's value.
-func fieldWay(i int) uint32 { return valueDisp(i)<<value.ICHandlerShift | value.ICLoadField }
+func fieldWay(i int) uint32 { return valueDisp(i) | value.ICLoadField<<value.ICKindShift }
 
 // siteEntry is the base of the n-th property site's own inline cache entry (GETPROP and SETPROP in
 // order) of the function named fn, its fields past a cell header from there.

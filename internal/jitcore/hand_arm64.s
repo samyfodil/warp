@@ -529,7 +529,7 @@ l0: \
 // ICDEEPW: hand_amd64.s's.
 #define ICDEEPW(e, s, h, t, m) \
 	MOVWU h(e), t; \
-	AND  $const_hkICKind, t, t; \
+	LSRW $const_hkICKindS, t, t; \
 	SUB  $const_hkICDeep, t, t; \
 	CMPW $(const_hkICAbsent-const_hkICDeep), t; \
 	MOVWU s(e), t; \
@@ -1325,9 +1325,9 @@ object:
 	MOVWU const_hkObjShape(R3), R6
 	CBZ  R6, ownidx
 	ICWAY(R14, R6, R5, R13, ownidx, way1, way2, way3, shaped)
-	TST  $0xFF, R5
+	TSTW $const_hkICKindM, R5
 	BNE  ownidx
-	ADD  R5>>const_hkICHandlerS, R3, R13
+	ADD  R5, R3, R13
 	LDP  (R13), (R14, R15)
 	SLOTA
 	STP  (R14, R15), (R10)
@@ -1787,7 +1787,6 @@ ownfill:
 	BEQ  data
 	SUB  R3, R10, R6
 	ADD  $const_hkPropValue, R6, R6
-	LSLW $const_hkICHandlerS, R6, R6
 	ICFILL(R14, R5, R6, ZR, R15, wf0, wf1, wf2)
 data:
 	ADD  $const_hkPropValue, R10, R13
@@ -1894,8 +1893,7 @@ fext:
 farm:
 	MOVD const_hkScratch1(R1), R14
 	ADD  R14, R1, R14
-	LSLW $const_hkICHandlerS, R13, R6
-	ORRW $const_hkICByProto, R6, R6
+	ORRW $(const_hkICByProto<<const_hkICKindS), R13, R6
 	ICFILL(R14, R4, R6, ZR, R15, pf0, pf1, pf2)
 pfdone:
 	MOVWU 4(R10), R13
@@ -1922,8 +1920,8 @@ arms:
 	MOVD const_hkScratch1(R1), R14
 	ADD  R14, R1, R14
 	ICWAY(R14, R4, R13, R8, level, arm1, arm2, arm3, armhit)
-	AND  $0xFF, R13, R15
-	LSRW $const_hkICHandlerS, R13, R13
+	LSRW $const_hkICKindS, R13, R15
+	ANDW $const_hkICIndexM, R13, R13
 	CMP  $const_hkICByProto, R15
 	BEQ  pidx
 	CMP  $const_hkICDeep, R15
@@ -2145,10 +2143,9 @@ cfarm:
 	// A deep way for a holder, an absent one for none, keyed by the walk's start, under the epoch.
 	MOVD const_hkScratch1(R1), R14
 	ADD  R14, R1, R14
-	LSLW $const_hkICHandlerS, R13, R6
-	ORRW $const_hkICAbsent, R6, R6
+	ORRW $const_hkICAbsentH, R13, R6
 	CBZ  R8, cfkind
-	EORW $(const_hkICAbsent^const_hkICDeep), R6, R6
+	EORW $((const_hkICAbsent^const_hkICDeep)<<const_hkICKindS), R6, R6
 cfkind:
 	MOVWU const_hkSweepMirror(R1), R15
 	ADD  R15, R1, R15
@@ -4374,9 +4371,9 @@ ordinary:
 	MOVWU const_hkObjShape(R4), R13
 	CBZ  R13, oindex
 	ICWAY(R6, R13, R8, R14, oindex, sp1, sp2, sp3, sphit)
-	TST  $0xFF, R8
+	TSTW $const_hkICKindM, R8
 	BNE  oindex
-	ADD  R8>>const_hkICHandlerS, R4, R6
+	ADD  R8, R4, R6
 	SUB  $const_hkPropValue, R6, R6
 	MOVD R3, R11
 	B    write
@@ -4517,7 +4514,6 @@ shapeway:
 	ADD  R14, R1, R14
 	SUB  R4, R6, R15
 	ADD  $const_hkPropValue, R15, R15
-	LSLW $const_hkICHandlerS, R15, R15
 	ICFILL(R14, R13, R15, ZR, R8, sw0, sw1, sw2)
 write:
 	// R6: the entry, R11 its block's cell.
@@ -4596,7 +4592,7 @@ apphashless:
 	MOVWU const_hkScratch1(R1), R14
 	ADD  R14, R1, R14
 	ICWAY(R14, R8, R13, R15, up, sa1, sa2, sa3, sahit)
-	AND  $0xFF, R13, R13
+	LSRW $const_hkICKindS, R13, R13
 	CMP  $const_hkICAbsent, R13
 	BNE  up
 	MOVWU const_hkSweepMirror(R1), R13
@@ -4680,7 +4676,7 @@ splain:
 	ADD  R15, R1, R15
 	MOVWU const_hkChainEpoch(R15), R15
 	ICGUARD(R14, R15, R13, R8, sfguard)
-	MOVD $const_hkICAbsent, R15
+	MOVD $const_hkICAbsentH, R15
 	ICFILL(R14, R6, R15, ZR, R13, sf0, sf1, sf2)
 append:
 	// R7: where the entry goes, as handDefineProp places it: the direct block while it has room (its

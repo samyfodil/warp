@@ -1709,8 +1709,8 @@ func (vm *VM) icProbeProto(objRef, keyRef uint32, icOff int) (value.Value, bool)
 	if p == 0 || vm.objInternal(p) != 0 {
 		return value.Undefined, false
 	}
-	if h, ok := vm.icWay(vm.icRef, icOff, p); ok && h&0xFF == value.ICLoadProtoByProto {
-		if v, ok := vm.icProtoEntry(p, keyRef, h>>value.ICHandlerShift); ok {
+	if h, ok := vm.icWay(vm.icRef, icOff, p); ok && h>>value.ICKindShift == value.ICLoadProtoByProto {
+		if v, ok := vm.icProtoEntry(p, keyRef, h&value.ICHandlerIndex); ok {
 			return v, true
 		}
 	}
@@ -1753,7 +1753,7 @@ func (vm *VM) icScanProto(p, keyRef uint32, icOff int) (value.Value, bool) {
 		if v.IsMissing() {
 			return value.Undefined, false // uninitialized binding on the proto: the full path throws
 		}
-		vm.icFill(vm.icRef, icOff, p, uint32(i)<<value.ICHandlerShift|value.ICLoadProtoByProto, 0)
+		vm.icFill(vm.icRef, icOff, p, uint32(i)|value.ICLoadProtoByProto<<value.ICKindShift, 0)
 		return v, true
 	}
 	return value.Undefined, false

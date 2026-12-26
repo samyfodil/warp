@@ -21,15 +21,14 @@ const (
 )
 
 // way0 compares ECX, a receiver's shape, with way 0 of the entry R8 names and leaves in ECX the
-// displacement of the field way 0 is; it returns the jumps taken when it is another way.
+// displacement of the field way 0 is, its handler; it returns the jumps taken when it is another way.
 func (t *tmpl) way0() []int {
 	t.a.emit(0x42, 0x3B, 0x4C, 0x06, way0Shape) // cmp ecx, [rsi+r8+way 0's shape]
 	miss := []int{t.a.jLongCond(0x85)}
 	t.a.emit(0x42, 0x8B, 0x4C, 0x06, way0Handler) // mov ecx, [rsi+r8+way 0's handler]
-	t.a.emit(0x84, 0xC9)                          // test cl, cl: a field way, no flags
-	miss = append(miss, t.a.jLongCond(0x85))
-	t.a.emit(0xC1, 0xE9, value.ICHandlerShift) // shr ecx, the displacement's shift
-	return miss
+	t.a.emit(0x81, 0xF9)                          // cmp ecx, ICHandlerIndex: a field way, no flags
+	t.a.u32(value.ICHandlerIndex)
+	return append(miss, t.a.jLongCond(0x87)) // ja
 }
 
 // shapeRead is GETPROP's shaped read of name const c into slot a, EAX the object read: way 0's hit
