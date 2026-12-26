@@ -1514,17 +1514,25 @@ func (t *tmpl) pyOldCheck(s *pySlow) {
 func (t *tmpl) pyWriteCounted(a uint16, s *pySlow) {
 	t.ldrAbs(7, regWindow, t.slot(a))
 	t.ldrAbs(8, regWindow, t.slot(a)+payloadOff)
-	if !t.owe {
+	switch {
+	case !t.owe && len(t.pyLoose) == 0:
+		t.pyCallStub(jitcore.HandPyCountedSwap)
+		s.conds = append(s.conds, t.a.bCond(condNE))
+	case !t.owe:
 		t.pyOldCheck(s)
+		fallthrough
+	default:
+		t.pyIncRef(13, 15, s)
 	}
-	t.pyIncRef(13, 15, s)
 	t.strX(13, t.slot(a))
 	t.strX(15, t.slot(a)+payloadOff)
 	var last pySlow
 	if t.owe {
 		t.pyAlive(7, 8, 2, &last)
 	}
-	t.pyDecRef(7, 8)
+	if t.owe || len(t.pyLoose) > 0 {
+		t.pyDecRef(7, 8)
+	}
 	t.pyRelease()
 	t.edge(EdgeToNext)
 	if t.owe {
@@ -1583,11 +1591,10 @@ func (t *tmpl) pySetItem(a, b, c uint16) {
 	t.a.ldrX(11, 14, pyElemKind+payloadOff)
 	t.ldrAbs(13, regWindow, t.slot(c))
 	t.ldrAbs(15, regWindow, t.slot(c)+payloadOff)
-	t.pyDecRefCheck(9, 11, &s)
-	t.pyIncRef(13, 15, &s)
-	t.a.strX(13, 14, pyElemKind)
-	t.a.strX(15, 14, pyElemKind+payloadOff)
-	t.pyDecRef(9, 11)
+	t.pySwapCounts(9, 11, &s, func() {
+		t.a.strX(13, 14, pyElemKind)
+		t.a.strX(15, 14, pyElemKind+payloadOff)
+	})
 	t.pyRelease()
 	t.edge(EdgeToNext)
 	t.pyColdFrom(&s)
@@ -2060,4 +2067,43 @@ func (t *tmpl) pyUnary(op bytecode.Op, a, b uint16) {
 	}
 	t.a.patchBUncond(write, len(t.a.buf))
 	t.pyResult(a, &s)
+}
+
+// pyCallStub calls shared kernel k (jitcore.HandPyCountedSwap) with its return in X17: a B its
+// placement sets, or through the kernel table when t is indirect. It uses X16 and X17.
+func (t *tmpl) pyCallStub(k jitcore.HandKernel) {
+	if !t.indirect {
+		t.a.emit32(0x10000000 | 2<<5 | 17) // adr x17, past the B
+		t.kernels = append(t.kernels, KernelRef{At: t.kbase + int32(len(t.a.buf)), K: k})
+		t.a.emit32(0x14000000) // b the kernel
+		return
+	}
+	t.ldrAbs(16, regArena, uint32(mem.HdrJitCore))
+	t.ldrAbs(16, 16, uint32(8*jitcore.HandIndex(k)))
+	t.a.emit32(0x10000000 | 2<<5 | 17) // adr x17, past the BR
+	t.a.emit32(0xD61F0000 | 16<<5)     // br x16
+}
+
+// pySwapCounts is a counted store's counts around store, which writes the value of kind X13 and
+// payload X15 over the old value of kind X k and payload X p: pyDecRefCheck of the old value,
+// pyIncRef of the new one, store, pyDecRef of the old one. When pyDecRefCheck asks for two references
+// the shared kernel jitcore.HandPyCountedSwap counts both, the old value moved to X7 and X8. It uses
+// X10 and X12, and then X7, X8, X16 and X17.
+func (t *tmpl) pySwapCounts(k, p byte, s *pySlow, store func()) {
+	if !t.owe && len(t.pyLoose) > 0 {
+		t.pyDecRefCheck(k, p, s)
+		t.pyIncRef(13, 15, s)
+		store()
+		t.pyDecRef(k, p)
+		return
+	}
+	if k != 7 {
+		t.a.emit32(0xAA0003E0 | uint32(k)<<16 | 7) // mov x7, k
+	}
+	if p != 8 {
+		t.a.emit32(0xAA0003E0 | uint32(p)<<16 | 8) // mov x8, p
+	}
+	t.pyCallStub(jitcore.HandPyCountedSwap)
+	s.conds = append(s.conds, t.a.bCond(condNE))
+	store()
 }

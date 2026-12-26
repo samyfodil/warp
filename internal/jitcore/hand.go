@@ -424,6 +424,11 @@ const (
 	// stub (code 0) or an await's park (the park's code): the code in AX (arm64 R0), the record's
 	// word1 in R10 (arm64 R6).
 	HandAsyncEnd
+	// HandPyCountedSwap is a Python slot write's counts, entered by a call (amd64) or with its return in R17
+	// (arm64): the new value (amd64 R12, R13; arm64 R13, R15) counted one more, the old one (RBX, R8; R7,
+	// R8) one fewer. It answers with the zero flag set, or clear with nothing changed when the old value's
+	// count would reach zero or the new value is dead (codegen pyWriteCounted).
+	HandPyCountedSwap
 	NumHand
 )
 
@@ -547,6 +552,8 @@ const (
 	hkPyRCImmortalDead = 1<<8 | 1<<9
 	hkPyRCOne          = 1 << 16
 	hkCellPrefix       = mem.CellPrefixSize
+	hkHdrPyCounted     = mem.HdrPyCounted
+	hkPyKindCounted    = model.KindCounted
 	hkPyKObj           = model.KObj
 	hkPyKClass         = model.KClass
 	hkPyKType          = model.KType

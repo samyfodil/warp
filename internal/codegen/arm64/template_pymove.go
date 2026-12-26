@@ -153,11 +153,10 @@ func (b *TemplateBuf) PyProgGlobalTemplate(x uint16, deaths []uint16, at, site, 
 	}
 	t.ldrAbs(9, regWindow, t.slot(x))
 	t.ldrAbs(11, regWindow, t.slot(x)+payloadOff)
-	t.pyDecRefCheck(9, 11, &s)
-	t.pyIncRef(13, 15, &s)
-	t.strX(13, t.slot(x))
-	t.strX(15, t.slot(x)+payloadOff)
-	t.pyDecRef(9, 11)
+	t.pySwapCounts(9, 11, &s, func() {
+		t.strX(13, t.slot(x))
+		t.strX(15, t.slot(x)+payloadOff)
+	})
 	t.pyRelease()
 	t.edge(EdgeToNext)
 	t.pyHandoff(&s)

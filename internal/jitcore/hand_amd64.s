@@ -305,6 +305,8 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1168(DI)
 	LEAQ ·handAsyncEnd(SB), AX
 	MOVQ AX, 1176(DI)
+	LEAQ ·handPyCountedSwap(SB), AX
+	MOVQ AX, 1184(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -16444,4 +16446,47 @@ TEXT ·goCallKernel(SB), NOSPLIT, $0-8
 TEXT ·labRefillKernel(SB), NOSPLIT, $0-8
 	MOVQ $·labRefill(SB), AX
 	MOVQ AX, ret+0(FP)
+	RET
+
+// handPyCountedSwap: HandPyCountedSwap, entered by CALL, returning by RET. The old value is BX, R8,
+// the new one R12, R13. Uses R11.
+TEXT ·handPyCountedSwap(SB), NOSPLIT|NOFRAME, $0-0
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(BX*1)
+	JEQ  incref
+	TESTQ R8, R8
+	JEQ  incref
+	MOVQ -const_hkCellPrefix(SI)(R8*1), R11
+	TESTQ $const_hkPyRCImmortal, R11
+	JNE  incref
+	CMPQ R11, $(2*const_hkPyRCOne)
+	JCS  fail
+incref:
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(R12*1)
+	JEQ  decref
+	TESTQ R13, R13
+	JEQ  decref
+	MOVQ -const_hkCellPrefix(SI)(R13*1), R11
+	TESTQ $const_hkPyRCImmortalDead, R11
+	JNE  special
+	ADDQ $const_hkPyRCOne, R11
+	MOVQ R11, -const_hkCellPrefix(SI)(R13*1)
+	JMP  decref
+special:
+	TESTQ $const_hkPyRCImmortal, R11
+	JEQ  fail
+decref:
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(BX*1)
+	JEQ  done
+	TESTQ R8, R8
+	JEQ  done
+	MOVQ -const_hkCellPrefix(SI)(R8*1), R11
+	TESTQ $const_hkPyRCImmortal, R11
+	JNE  done
+	SUBQ $const_hkPyRCOne, R11
+	MOVQ R11, -const_hkCellPrefix(SI)(R8*1)
+done:
+	XORL R11, R11
+	RET
+fail:
+	TESTQ SP, SP
 	RET

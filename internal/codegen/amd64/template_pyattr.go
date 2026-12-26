@@ -703,11 +703,10 @@ func (t *tmpl) pySetAttr(a, c uint16, site uint32) {
 	t.a.emit(0x49, 0x89, 0xC2) // mov r10, rax: the entry's value
 	t.pyMem(0x8B, pyaR11, pyaR10, 0)
 	t.pyMem(0x8B, pyaR8, pyaR10, payloadOff)
-	t.pyDecRefCheck(pyaR11, pyaR8, pyaR9, &slow)
-	t.pyIncRef(pyaR12, pyaR13, pyaR9, &slow)
-	t.pyMem(0x89, pyaR12, pyaR10, 0)
-	t.pyMem(0x89, pyaR13, pyaR10, payloadOff)
-	t.pyDecRef(pyaR11, pyaR8, pyaR9)
+	t.pySwapCounts(pyaR11, pyaR8, pyaR9, &slow, func() {
+		t.pyMem(0x89, pyaR12, pyaR10, 0)
+		t.pyMem(0x89, pyaR13, pyaR10, payloadOff)
+	})
 	stored = t.a.label()
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction

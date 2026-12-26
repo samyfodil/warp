@@ -165,11 +165,10 @@ func (b *TemplateBuf) PyProgGlobalTemplate(x uint16, deaths []uint16, at, site, 
 	}
 	t.pyLoadReg(pcR11, slot(x))
 	t.pyLoadReg(pcR8, slot(x)+payloadOff)
-	t.pyDecRefCheck(pcR11, pcR8, pcR9, &slow)
-	t.pyIncRef(pcR12, pcR13, pcR9, &slow)
-	t.pyStoreReg(pcR12, slot(x))
-	t.pyStoreReg(pcR13, slot(x)+payloadOff)
-	t.pyDecRef(pcR11, pcR8, pcR9)
+	t.pySwapCounts(pcR11, pcR8, pcR9, &slow, func() {
+		t.pyStoreReg(pcR12, slot(x))
+		t.pyStoreReg(pcR13, slot(x)+payloadOff)
+	})
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
