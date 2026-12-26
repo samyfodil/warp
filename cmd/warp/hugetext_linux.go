@@ -77,26 +77,28 @@ func hugeText() (lo, hi uintptr) {
 		unmap(base, n+huge)
 		return 0, 0
 	}
-	if k, err := self.ReadAt(to, int64(fileOff+start-mapStart)); k != len(to) || err != nil {
-		unmap(base, n+huge)
-		return 0, 0
-	}
-	if err := unix.Mprotect(to, unix.PROT_READ|unix.PROT_EXEC); err != nil {
-		unmap(base, n+huge)
-		return 0, 0
-	}
-	if _, _, e := unix.Syscall6(unix.SYS_MREMAP, base+off, n, n, unix.MREMAP_MAYMOVE|unix.MREMAP_FIXED, start, 0); e != 0 {
-		unmap(base, n+huge)
-		return 0, 0
+	// One huge page at a time, each moved over the text as soon as it is filled, so the process
+	// holds at most one page of the text twice.
+	at := fileOff + start - mapStart
+	var moved uintptr
+	for ; moved < n; moved += huge {
+		page := to[moved : moved+huge]
+		if k, err := self.ReadAt(page, int64(at+moved)); k != len(page) || err != nil {
+			break
+		}
+		if err := unix.Mprotect(page, unix.PROT_READ|unix.PROT_EXEC); err != nil {
+			break
+		}
+		if _, _, e := unix.Syscall6(unix.SYS_MREMAP, base+off+moved, huge, huge, unix.MREMAP_MAYMOVE|unix.MREMAP_FIXED, start+moved, 0); e != 0 {
+			break
+		}
 	}
 	// What is left of the reservation around the part that moved.
 	if off > 0 {
 		unmap(base, off)
 	}
-	if tail := huge - off; tail > 0 {
-		unmap(base+off+n, tail)
-	}
-	return start, end
+	unmap(base+off+moved, n-moved+huge-off)
+	return start, start + moved
 }
 
 // nameText adds the executable's Go functions in [lo, hi) to the process's perf map, from its
