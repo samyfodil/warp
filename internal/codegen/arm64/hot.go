@@ -617,15 +617,36 @@ func (h *HotAsm) ShrU(d, x, y int) {
 	h.a.emit32(0x1E630000 | 9<<5 | uint32(d))                 // ucvtf dd, w9
 }
 
-// ParkCounter sets the function's hotness counter (the u32 at counterDisp in the cell the constant
-// pool's word at constDisp names, as the counting checks find it) as far from running out as it goes.
-func (h *HotAsm) ParkCounter(constDisp, counterDisp uint32) {
+// CountDeopt adds one to the uint32 at arena offset at, a deoptimization counted; once it is limit
+// or more, it sets the uint32 at arena offset flag to 1 and asks for a yield exit at the next back
+// edge (g.stackguard0 set to stackPreempt, as Go's preemption sets it), where the runtime reads flag.
+// past is the branch site taken below limit, for the code that follows to patch.
+func (h *HotAsm) CountDeopt(at, limit, flag uint32) (past int) {
+	h.a.movImm64(17, uint64(at))
+	h.a.emit32(0xB8606800 | 17<<16 | regArena<<5 | 16) // ldr w16, [x1, x17]
+	h.a.emit32(0x11000400 | 16<<5 | 16)                // add w16, w16, #1
+	h.a.emit32(0xB8206800 | 17<<16 | regArena<<5 | 16) // str w16, [x1, x17]
+	h.a.movImm64(17, uint64(limit))
+	h.a.emit32(0x6B11001F | 16<<5) // cmp w16, w17
+	past = h.bcond(3)              // b.lo
+	h.a.movImm64(17, uint64(flag))
+	h.a.emit32(0x52800030)                                   // movz w16, #1
+	h.a.emit32(0xB8206800 | 17<<16 | regArena<<5 | 16)       // str w16, [x1, x17]
+	h.a.emit32(0x92800000 | (-stackPreempt-1)<<5 | 16)       // movn x16, #-stackPreempt-1: x16 = stackPreempt
+	h.a.emit32(0xF9000000 | gStackguard0/8<<10 | 28<<5 | 16) // str x16, [x28, #stackguard0]
+	return past
+}
+
+// SetCounter sets the function's hotness counter (the u32 at counterDisp in the cell the constant
+// pool's word at constDisp names, as the counting checks find it) to v: math.MaxInt32 parks it, as
+// far from running out as it goes; 0 has its next check run out.
+func (h *HotAsm) SetCounter(constDisp, counterDisp, v uint32) {
 	h.a.movImm64(16, uint64(constDisp))
 	h.a.ldrRegW(9, 2, 16) // ldr w9, [x2, x16]
 	h.arenaAddr(9)
 	h.a.movImm64(16, uint64(counterDisp))
 	h.a.addX(9, 9, 16)
-	h.a.movImm64(16, 0x7FFFFFFF)
+	h.a.movImm64(16, uint64(v))
 	h.a.emit32(0xB9000000 | 9<<5 | 16) // str w16, [x9]
 }
 

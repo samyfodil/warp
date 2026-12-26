@@ -271,6 +271,29 @@ func TestTier2SiteEntry(t *testing.T) {
 	}
 }
 
+// A function whose int32 guards keep deoptimizing once its operands turn to doubles is compiled again
+// with those instructions generic, and its results stay the bytecode tier's. (The function is an array element
+// so that the bytecode compiler does not splice it into its callers.)
+//
+// Ablate: make tier2Deopts return at once; Reoptimized stays 0.
+func TestTier2Reoptimize(t *testing.T) {
+	src := `const run = [function(n, x) { let s = 0; for (let i = 0; i < n; i++) s = (s + i * x) % 1000003; return s; }][0];
+		let r = 0; for (let k = 0; k < 20; k++) r += run(50, 3);
+		for (let k = 0; k < 200; k++) r += run(50, k % 2 ? 1.5 : 2.25);
+		for (let k = 0; k < 20; k++) r += run(50, 7); String(r)`
+	want := evalStrTier(t, src)
+	restore, restoreHot := SetTier2ForTest("b", 2), SetTier2HotForTest(10)
+	v := evalTier2VM(t, src)
+	restoreHot()
+	restore()
+	if v.got != want {
+		t.Errorf("tier 2 %q, bytecode %q", v.got, want)
+	}
+	if s, _ := v.vm.Tier2Stats(); s.Reoptimized == 0 || s.Installed < 2 {
+		t.Errorf("%+v, want a function compiled again", s)
+	}
+}
+
 // tier2Capture is a second tier that keeps the requests it gets and compiles as relink does.
 type tier2Capture struct {
 	mu   sync.Mutex
@@ -385,6 +408,72 @@ func TestTier2Feedback(t *testing.T) {
 	if props == 0 || plain != 5 || calls != 1 || adds == 0 || subs != 1 {
 		t.Fatalf("filled property sites %d, reads of plain receivers %d, monomorphic calls of g %d, int32 adds %d, mixed subtractions %d",
 			props, plain, calls, adds, subs)
+	}
+}
+
+// A loop's test records its operands' kinds in a recording body that an activation enters at the
+// loop's back edge (OSR): the recording link does not rotate the loop, whose back edge would run the
+// test unrecorded (baseline.LoopTest).
+//
+// Ablate: let the recording link rotate loops; the JUMPIFNOTLT site records nothing.
+func TestTier2FeedbackLoopTest(t *testing.T) {
+	defer SetTier2ForTest("", 0)()
+	defer SetTier2ThresholdsForTest(20, 400)()
+	defer compiler.SetInlineForTest(false)()
+	src := `function f(n, x) { let s = 0; for (let i = 0; i < n; i++) s = (s + i * x) % 1000003; return s; }
+		let t = 0; for (let k = 0; k < 3; k++) t += f(100000, 3); String(t)`
+	want := evalStrTier(t, src)
+	prog, err := parser.Parse("test.js", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	art, err := compiler.Compile(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := New(mem.New(1<<24, 1<<17), WithNative(), WithTier2("zzcapture"))
+	if err := v.LoadProgram(art); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := v.Run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := v.strContentBE(got.Ref()); s != want {
+		t.Fatalf("tier 2 %q, bytecode %q", s, want)
+	}
+	var req *baseline.Tier2Request
+	for range 100 {
+		tier2Captured.mu.Lock()
+		for _, r := range tier2Captured.reqs {
+			if r.Art == art && r.Art.Funcs[r.Fi].Name == "f" {
+				req = r
+			}
+		}
+		tier2Captured.mu.Unlock()
+		if req != nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if req == nil || req.Feedback == nil {
+		s, _ := v.Tier2Stats()
+		t.Fatalf("no tier-2 request with feedback for f: %+v", s)
+	}
+	tests := 0
+	for _, site := range req.Feedback.Sites {
+		if site.Op == bytecode.OpJumpIfNotLt {
+			if site.Kinds != [2]uint32{1 << value.KindNumber, 1 << value.KindNumber} {
+				t.Fatalf("loop test at pc %d recorded %#x, want int32s", site.PC, site.Kinds)
+			}
+			tests++
+		}
+	}
+	if tests != 1 {
+		t.Fatalf("%d loop tests among the sites, want 1", tests)
 	}
 }
 

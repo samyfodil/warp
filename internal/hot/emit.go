@@ -106,6 +106,8 @@ type stub struct {
 	// park is an OSR entry's failed check: the function's hotness counter is parked, so the loop
 	// does not come back to an entry whose checks fail at every back edge.
 	park bool
+	// origin is the instruction a guard's deopt counts against (emitter.deopts), -1 for none.
+	origin int32
 }
 
 // emitter emits a tier2.Func's body.
@@ -125,6 +127,9 @@ type emitter struct {
 	// fwdIns is the baseline code's forwarded reads (baseline.Linked.FwdIns), which a deoptimization
 	// into one loads first.
 	fwdIns []baseline.FwdIn
+	// deopts is the cell the deopts count in per instruction and deoptFlag the word set past the limit
+	// (baseline.Tier2Request.Deopts), 0 for none.
+	deopts, deoptFlag uint32
 
 	order   []*tier2.Block
 	pos     []int // by block ID: its place in order, -1 when unreachable
@@ -731,9 +736,17 @@ func (e *emitter) run() error {
 			si := e.pos[s.to.ID]
 			e.code[si].sites = append(e.code[si].sites, e.h.Jump())
 		} else {
+			counter, counterAt := uint32(e.art.TierCountersConst())*16+payloadOff, uint32(mem.CellHeaderSize)+uint32(e.fi)*4
+			if at := uint64(e.deopts) + mem.CellHeaderSize + 4*uint64(s.origin); s.origin >= 0 && int(s.origin)+1 < len(e.offsets) && e.deopts != 0 && e.deoptFlag != 0 && at < 1<<31 {
+				// The function's counter runs out too: its own next check yields where Go code the
+				// activation calls first took the yield request.
+				past := e.h.CountDeopt(uint32(at), baseline.DeoptLimit, e.deoptFlag)
+				e.h.SetCounter(counter, counterAt, 0)
+				e.h.Patch(past, e.h.Len())
+			}
 			e.writeBack(s.stores)
 			if s.park {
-				e.h.ParkCounter(uint32(e.art.TierCountersConst())*16+payloadOff, uint32(mem.CellHeaderSize)+uint32(e.fi)*4)
+				e.h.SetCounter(counter, counterAt, math.MaxInt32)
 			}
 			if !e.toBaseline(s.pc) {
 				return ErrDeclined
@@ -1545,7 +1558,7 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 	}
 	deopt := func(sites []int) {
 		if len(sites) > 0 {
-			e.stubs = append(e.stubs, stub{sites: sites, stores: st, pc: v.State.PC})
+			e.stubs = append(e.stubs, stub{sites: sites, stores: st, pc: v.State.PC, origin: v.PC})
 		}
 	}
 	switch v.Op {
@@ -1958,7 +1971,7 @@ func (e *emitter) osrEntries() {
 			}
 		}
 		bc.sites = append(bc.sites, e.h.Jump())
-		e.stubs = append(e.stubs, stub{sites: fails, pc: p.pc, park: true})
+		e.stubs = append(e.stubs, stub{sites: fails, pc: p.pc, park: true, origin: -1})
 		if e.osr == nil {
 			e.osr = make([]int32, len(e.offsets)-1)
 			for i := range e.osr {

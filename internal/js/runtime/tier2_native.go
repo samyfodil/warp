@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"sync"
@@ -31,6 +32,13 @@ type tier2State struct {
 	// ticks of each function with tier-2 code (tier2MaxReturns).
 	cells   map[int]mem.Ref
 	returns map[int]int
+	// deopts is each function's deopt counts (baseline.Tier2Request.Deopts) and deoptFlag the word code
+	// sets past the limit (DeoptFlag), generic the instructions a function's next compile builds with no
+	// guard, recompiles how many times it was compiled again for them.
+	deopts     map[int]mem.Ref
+	deoptFlag  mem.Ref
+	generic    map[int][]bool
+	recompiles map[int]int
 
 	mu      sync.Mutex
 	queue   []*tier2Job
@@ -53,6 +61,9 @@ type Tier2Stats struct {
 	Panics uint64
 	// Reverted functions went back to their baseline code for good (tier2MaxReturns).
 	Reverted uint64
+	// Reoptimized functions were compiled again with the instructions whose guards kept deoptimizing
+	// made generic (tier2Deopts).
+	Reoptimized uint64
 }
 
 // The second tier's per-function states: a warm function's recording body is being compiled
@@ -113,7 +124,8 @@ func (vm *VM) initTier2() {
 	if c == nil {
 		return
 	}
-	t := &tier2State{c: c, sync: sync, warm: tier2Warm, hot: tier2Hot, cells: map[int]mem.Ref{}, returns: map[int]int{}}
+	t := &tier2State{c: c, sync: sync, warm: tier2Warm, hot: tier2Hot, cells: map[int]mem.Ref{}, returns: map[int]int{},
+		deopts: map[int]mem.Ref{}, generic: map[int][]bool{}, recompiles: map[int]int{}}
 	if sync {
 		t.warm, t.hot = calls, max(tier2Forced.hot, calls)
 	}
@@ -160,6 +172,7 @@ func (vm *VM) tier2Counter(idx int) mem.Ref {
 // entry's check, at the instruction's OSR entry for a back edge's. ok is false for any other yield,
 // which the driver takes as Go's stop request.
 func (vm *VM) tier2Yield(idx int, fn *shared.Fn, yield int) (*shared.Fn, int, bool) {
+	vm.tier2Deopts()
 	at := vm.tier2Counter(idx)
 	if int32(vm.mem.ReadUint32(at)) >= 0 {
 		return nil, 0, false
@@ -257,6 +270,10 @@ func (vm *VM) tier2Queue(idx int, record bool) {
 		if cell, ok := t.cells[idx]; ok {
 			j.req.Feedback = vm.tier2Feedback(proto, m.art, cell)
 		}
+		if cell, err := vm.tier2DeoptCell(idx, proto); err == nil {
+			j.req.Deopts, j.req.DeoptFlag = uint32(cell), uint32(t.deoptFlag)+mem.CellHeaderSize
+		}
+		j.req.Generic = slices.Clone(t.generic[idx])
 		t.state[idx] = t2Queued
 		t.stats.Queued++
 	}
@@ -282,6 +299,93 @@ func (vm *VM) tier2Queue(idx int, record bool) {
 	if start {
 		go t.work(vm.mem)
 	}
+}
+
+// tier2MaxRecompiles is how many times a function is compiled again for its deopts (tier2Reoptimize)
+// before it goes back to its baseline code for good.
+const tier2MaxRecompiles = 4
+
+// tier2DeoptCell is flat function idx's deopt counts (baseline.Tier2Request.Deopts), made pinned
+// the first time: one uint32 per instruction of fn. The first one makes the VM's DeoptFlag word too.
+func (vm *VM) tier2DeoptCell(idx int, fn *bytecode.FuncProto) (mem.Ref, error) {
+	t := vm.t2
+	if cell, ok := t.deopts[idx]; ok {
+		return cell, nil
+	}
+	if t.deoptFlag == 0 {
+		flag, err := vm.mem.Alloc(value.TagInlineCache, 4)
+		if err != nil {
+			return 0, err
+		}
+		vm.mem.Pin(flag)
+		t.deoptFlag = flag
+	}
+	cell, err := vm.mem.Alloc(value.TagInlineCache, max(fn.Length/bytecode.InstrSize, 1)*4)
+	if err != nil {
+		return 0, err
+	}
+	vm.mem.Pin(cell)
+	t.deopts[idx] = cell
+	return cell, nil
+}
+
+// tier2Deopts handles the deopts tier-2 code asked about, at a yield exit: when the DeoptFlag word is
+// set, each function whose guards made from one instruction deoptimized baseline.DeoptLimit times
+// since its last compile is compiled again with those instructions generic (docs/92 §4.8), or, past
+// tier2MaxRecompiles, goes back to its baseline code for good; its counts start again.
+func (vm *VM) tier2Deopts() {
+	t := vm.t2
+	flag := t.deoptFlag + mem.CellHeaderSize
+	if t.deoptFlag == 0 || vm.mem.ReadUint32(flag) == 0 {
+		return
+	}
+	vm.mem.WriteUint32(flag, 0)
+	for _, idx := range slices.Sorted(maps.Keys(t.deopts)) {
+		vm.tier2Reoptimize(idx)
+	}
+}
+
+// tier2Reoptimize is tier2Deopts for flat function idx.
+func (vm *VM) tier2Reoptimize(idx int) {
+	t := vm.t2
+	cell := t.deopts[idx]
+	m := vm.modules[vm.fnMid[idx]]
+	n := int(m.art.Funcs[idx-int(m.fnBase)].Length) / bytecode.InstrSize
+	var hits []int
+	for pc := range n {
+		at := cell + mem.CellHeaderSize + mem.Ref(pc)*4
+		if c := vm.mem.ReadUint32(at); c != 0 {
+			if c >= baseline.DeoptLimit {
+				hits = append(hits, pc)
+			}
+			vm.mem.WriteUint32(at, 0)
+		}
+	}
+	if len(hits) == 0 || t.state[idx] != t2Done {
+		return
+	}
+	if t.recompiles[idx] >= tier2MaxRecompiles {
+		if vm.tier2Revert(idx) {
+			t.state[idx] = t2Declined
+			t.stats.Reverted++
+			if vm.perfMapHost != nil {
+				vm.perfMapTier2(idx, "reverted", "its guards kept deoptimizing")
+			}
+		}
+		return
+	}
+	g := t.generic[idx]
+	if g == nil {
+		g = make([]bool, n)
+		t.generic[idx] = g
+	}
+	for _, pc := range hits {
+		g[pc] = true
+	}
+	t.recompiles[idx]++
+	t.returns[idx] = 0
+	t.stats.Reoptimized++
+	vm.tier2Queue(idx, false)
 }
 
 // tier2FeedbackCell makes a warm function's feedback cell: pinned, baseline.SiteEntries entries of

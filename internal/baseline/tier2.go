@@ -41,7 +41,17 @@ type Tier2Request struct {
 	CallSites uint32
 	// Feedback is what the function's sites recorded while it was warm; nil when nothing was.
 	Feedback *Feedback
+	// Deopts is a cell of one uint32 per instruction (0: none), past its header, that the code counts
+	// the deoptimizations of the guards made from each instruction in; past DeoptLimit of one, the code
+	// sets the uint32 at arena offset DeoptFlag and asks for a yield exit. Generic is the instructions
+	// to compile with no guard (true at an instruction index): ones that deoptimized again and again.
+	Deopts, DeoptFlag uint32
+	Generic           []bool
 }
+
+// DeoptLimit is how many times the guards made from one instruction deoptimize before the code asks
+// for its function to be compiled again (Tier2Request.Deopts).
+const DeoptLimit = 16
 
 // A Feedback is a hot function's per-site feedback (docs/74 §2.2), what its recording body saw while
 // it was warm, copied when it went hot.

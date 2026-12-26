@@ -30,6 +30,9 @@ type Options struct {
 	// onto tier-2 code there (a loop's backward jump, not yet run): every register comes from its
 	// slot, and code only the way in from instruction 0 reaches is left out.
 	OSR int
+	// Generic is the instructions of the function's own frame to build as generic ops, with no guard:
+	// ones whose guards deoptimized again and again in an earlier compile (true at an instruction index).
+	Generic []bool
 }
 
 // DefaultOptions are the budgets docs/74 §4 sets.
@@ -648,6 +651,26 @@ func (fr *frame) fill(blk *Block, ip int) (why string) {
 	}
 }
 
+// unguarded reports whether instruction ip of the function's own frame is one Options.Generic names.
+func (fr *frame) unguarded(ip int) bool {
+	g := fr.b.opt.Generic
+	return fr.depth == 0 && ip < len(g) && g[ip]
+}
+
+// genericOp reports whether op's instructions, which speculate on their operands, can be built as
+// an OpGeneric instead (Options.Generic).
+func genericOp(op bytecode.Op) bool {
+	switch op {
+	case bytecode.OpNeg, bytecode.OpBitNot, bytecode.OpToNum, bytecode.OpToNumeric, bytecode.OpInc, bytecode.OpGetProp,
+		bytecode.OpCall, bytecode.OpAdd, bytecode.OpSub, bytecode.OpMul, bytecode.OpDiv, bytecode.OpMod,
+		bytecode.OpBitAnd, bytecode.OpBitOr, bytecode.OpBitXor, bytecode.OpShl, bytecode.OpShr, bytecode.OpUShr,
+		bytecode.OpEq, bytecode.OpNeq, bytecode.OpStrictEq, bytecode.OpStrictNeq, bytecode.OpLt, bytecode.OpLte,
+		bytecode.OpGt, bytecode.OpGte:
+		return true
+	}
+	return false
+}
+
 // generic makes instruction ip an OpGeneric and updates the registers it writes.
 func (fr *frame) generic(ip int, op bytecode.Op, a, b, c uint16) {
 	if fr.depth > 0 {
@@ -682,6 +705,10 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 	op, a, b, c := fr.fn.Instr(ip)
 	if isJump(op) && fr.fn.Target(ip) <= ip {
 		fr.poll(ip)
+	}
+	if fr.unguarded(ip) && genericOp(op) {
+		fr.generic(ip, op, a, b, c)
+		return false, ""
 	}
 	switch op {
 	case bytecode.OpNop:
@@ -869,9 +896,12 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 				jumped = fr.val(OpNot, RepBool, ip, jumped)
 			}
 		default:
-			x, y := fr.use(b, ip), fr.use(c, ip)
-			kb, kc := fr.operands(ip)
-			if v := fr.compare(bytecode.FusedRelOp(op), x, y, kb, kc, ip); v != nil {
+			var v *Value
+			if !fr.unguarded(ip) {
+				kb, kc := fr.operands(ip)
+				v = fr.compare(bytecode.FusedRelOp(op), fr.use(b, ip), fr.use(c, ip), kb, kc, ip)
+			}
+			if v != nil {
 				jumped = fr.val(OpNot, RepBool, ip, v)
 			} else {
 				if fr.depth > 0 {

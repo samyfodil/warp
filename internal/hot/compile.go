@@ -58,6 +58,7 @@ func (c *Compiler) Compile(req *baseline.Tier2Request) (*baseline.Tier2Code, err
 	}
 	opt := tier2.DefaultOptions()
 	opt.Inline = false
+	opt.Generic = req.Generic
 	src := &tier2.Fn{Art: art, Idx: fi, Ref: uint32(req.Self), Proto: fn}
 	fb := withProps(siteFeedback(src, req), src, req.Feedback)
 	f, err := tier2.Build(src, fb, opt)
@@ -76,7 +77,7 @@ func (c *Compiler) Compile(req *baseline.Tier2Request) (*baseline.Tier2Code, err
 	c.h.Reset()
 	e := &emitter{f: f, h: &c.h, k: &c.k, art: art, fi: fi, self: req.Self, base: len(base.Code), offsets: base.Offsets,
 		covered: c.k.CoveredInstrs(art, fi), retStub: int(base.RetStub), intr: int(base.IntrStub), nregs: int(fn.NumRegs),
-		fwdIns: base.FwdIns}
+		fwdIns: base.FwdIns, deopts: req.Deopts, deoptFlag: req.DeoptFlag}
 	if err := e.run(); err != nil {
 		return nil, err
 	}

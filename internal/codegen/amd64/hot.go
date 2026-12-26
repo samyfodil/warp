@@ -781,14 +781,35 @@ func (h *HotAsm) ShrU(d, x, y int) {
 	h.a.emit(0xF2, 0x48|byte(d>>3)<<2, 0x0F, 0x2A, 0xC0|byte(d&7)<<3) // cvtsi2sd d, rax: the high word is clear
 }
 
-// ParkCounter sets the function's hotness counter (the u32 at counterDisp in the cell the constant
-// pool's word at constDisp names, as the counting checks find it) as far from running out as it goes.
-func (h *HotAsm) ParkCounter(constDisp, counterDisp uint32) {
+// CountDeopt adds one to the uint32 at arena offset at, a deoptimization counted; once it is limit
+// or more, it sets the uint32 at arena offset flag to 1 and asks for a yield exit at the next back
+// edge (g.stackguard0 set to stackPreempt, as Go's preemption sets it), where the runtime reads flag.
+// past is the branch site taken below limit, for the code that follows to patch.
+func (h *HotAsm) CountDeopt(at, limit, flag uint32) (past int) {
+	h.a.emit(0x83, 0x86) // add dword [rsi+at], 1
+	h.a.u32(at)
+	h.a.emit(1)
+	h.a.emit(0x81, 0xBE) // cmp dword [rsi+at], limit
+	h.a.u32(at)
+	h.a.u32(limit)
+	past = h.a.jLongCond(0x82) // jb
+	h.a.emit(0xC7, 0x86)       // mov dword [rsi+flag], 1
+	h.a.u32(flag)
+	h.a.u32(1)
+	h.a.emit(0x49, 0xC7, 0x46, gStackguard0) // mov qword [r14+stackguard0], stackPreempt
+	h.a.u32(stackPreempt & 0xFFFFFFFF)
+	return past
+}
+
+// SetCounter sets the function's hotness counter (the u32 at counterDisp in the cell the constant
+// pool's word at constDisp names, as the counting checks find it) to v: math.MaxInt32 parks it, as
+// far from running out as it goes; 0 has its next check run out.
+func (h *HotAsm) SetCounter(constDisp, counterDisp, v uint32) {
 	h.a.emit(0x8B, 0x82) // mov eax, [rdx+constDisp]
 	h.a.u32(constDisp)
-	h.a.emit(0xC7, 0x84, 0x06) // mov dword [rsi+rax+counterDisp], MaxInt32
+	h.a.emit(0xC7, 0x84, 0x06) // mov dword [rsi+rax+counterDisp], v
 	h.a.u32(counterDisp)
-	h.a.u32(math.MaxInt32)
+	h.a.u32(v)
 }
 
 // A HotOperand is a tagged operand: window slot At, constant pool entry At (Pool), the constant

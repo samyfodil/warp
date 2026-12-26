@@ -397,8 +397,8 @@ func printCensus(census map[string]int) {
 
 // printTier2 prints what the second tier did (-jitstats with -tier2) on stderr.
 func printTier2(s jsruntime.Tier2Stats) {
-	fmt.Fprintf(os.Stderr, "warp: tier 2: %d warm, %d hot, %d installed, %d declined (%d panics), %d reverted; %d entries, %d OSR\n",
-		s.Recording, s.Queued, s.Installed, s.Declined, s.Panics, s.Reverted, s.Entries, s.OSR)
+	fmt.Fprintf(os.Stderr, "warp: tier 2: %d warm, %d hot, %d installed, %d declined (%d panics), %d reverted, %d reoptimized; %d entries, %d OSR\n",
+		s.Recording, s.Queued, s.Installed, s.Declined, s.Panics, s.Reverted, s.Reoptimized, s.Entries, s.OSR)
 }
 
 // describe renders a thrown value the way a host would report it: "Name: message" for an Error, and
