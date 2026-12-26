@@ -473,3 +473,38 @@ Order of work: today's prototype and chain arms also serve unshaped receivers, w
 receiver while shapes are off. Dropping them first would slow the default, so shapes go on (step 5)
 before the entry replaces them, once step 1 makes `-shapes` no slower on the suite. After that an
 unshaped receiver (a dictionary-mode or exotic object) keeps the `index` word and the walk.
+
+### Step 5 first: shapes on by default
+
+`enableShapes` is true; `WithoutShapes` (runtime and `js`), `-shapes=false` (CLI, which passes
+`-X shapes=0` to Python) and `ZZ_SHAPES=0` (runtime package and test262 runner) turn them off.
+`js.TestErrOutOfMemory`, which failed with shapes on in docs/45 §8, passes with them on now. Its gate
+(no suite benchmark slower in a paired A/B, Next instructions per request not up) is the A/B of
+step 1 with `-shapes` against the base without it.
+
+### Step 2: what the 64-byte entry keeps of today's arms
+
+Today's arms that serve receivers without a shape stay, as ways. A way's shape word holds either a
+shape's ref or, for an unshaped receiver, its prototype's ref: the two are different cells, so no
+prototype ref equals a live shape's ref and one compare serves both. An unshaped receiver (an array,
+a function, a dictionary-mode object, a primitive whose walk starts at its kind's prototype) probes
+the ways with its prototype's ref as the key.
+
+| Today | In the entry |
+| --- | --- |
+| `ownIdx` (+0) | `ICIndexOff` (+12) |
+| `ownIdx2` (+52) | dropped; the index word alone (the kernel's second-index probe goes) |
+| shape ways 0-1 (+12..+24) | ways with kind 0 LoadField / 16 StoreField, handler bits 8-31 the displacement |
+| proto arms 1-2 (+4..+8, +28..+32) | ways with kind 7 LoadProtoByProto: shape word = the prototype's ref, handler bits 8-31 = the entry index in it |
+| chain arm (+36..+48) | a way with kind 3 LoadProtoDeep (data = holder ref, handler bits 8-31 = the index) or 4 LoadAbsent, keyed by the start prototype's ref, under `ICGuardOff` (= today's `chainEpoch`; the start's token moves into the way's shape word) |
+
+`RegisterShapeRefs` clears a way only when its word names a dead shape; a way keyed by a prototype's
+ref is cleared by the prototype's death the same way (the heap's ref check is by cell, not by tag), so
+the registration becomes "the four way shape words" for both.
+
+Tier 2 reads (its scope; the exact change it needs):
+- `baseline/tier2a.go:64-74`: `own` = `IC[ICIndexOff/4]`; `tok, idx` = the first used way with
+  handler kind 7: `IC[(ICWayShapeOff+12w)/4]`, `IC[(ICWayHandlerOff+12w)/4] >> 8`; `tok2, idx2` the
+  second such way; `own2` goes (no second own index).
+- `hot/props.go:44-45`: `own` = `IC[ICIndexOff/4]`, `own2` = 0; the "any prototype/shape/chain arm
+  filled" test becomes `IC[ICStateOff/4]>>6&7 != 0` (ways used).
