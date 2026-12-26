@@ -130,6 +130,10 @@ func cleanup(f *Func) {
 		for _, v := range b.Values {
 			fix(v.State)
 		}
+		for i, v := range b.Rechecks {
+			b.Rechecks[i] = resolve(v)
+		}
+		b.Rechecks = slices.Compact(b.Rechecks)
 	}
 	dce(f)
 }
@@ -1067,8 +1071,16 @@ func ShapedAccessesForTest() uint64 { return shapedAccesses.Load() }
 // whose arguments come from outside the loop, from any block of it, and the numeric guards of such
 // arguments from the blocks every iteration runs (they dominate the back edges). A hoisted guard
 // deopts with the loop header's entry state, its phis taken at their preheader inputs: baseline code
-// then runs the loop from its first instruction. The headers' entry states are dropped after.
+// then runs the loop from its first instruction. A loop whose only safe points are its polls (an
+// exit to baseline code, which comes back through an OSR entry) changes no object's shape: its shape
+// checks of objects from outside it move too, and every header inside it gets them as Rechecks. The
+// headers' entry states are dropped after.
 func hoist(f *Func) {
+	type loop struct {
+		in     map[*Block]bool
+		checks []*Value
+	}
+	var shaped []loop
 	idom := dominators(f)
 	dominates := func(a, b *Block) bool {
 		for ; b != nil; b = idom[b] {
@@ -1117,13 +1129,20 @@ func hoist(f *Func) {
 			}
 			return true
 		}
+		polls := true
+		for b := range inLoop {
+			for _, v := range b.Values {
+				polls = polls && (!v.Op.IsSafePoint() || v.Op == OpPoll)
+			}
+		}
+		var checks []*Value
 		for _, b := range f.Blocks {
 			if !inLoop[b] {
 				continue
 			}
 			kept := b.Values[:0]
 			for _, v := range b.Values {
-				if !hoistable(v, inLoop) || (v.Op.IsGuard() && !everyIter(b)) {
+				if !hoistable(v, inLoop, polls) || (v.Op.IsGuard() && !everyIter(b)) {
 					kept = append(kept, v)
 					continue
 				}
@@ -1136,11 +1155,25 @@ func hoist(f *Func) {
 					}
 					v.State = st
 				}
+				if v.Op == OpCheckShape {
+					hoistedShapes.Add(1)
+					checks = append(checks, v)
+				}
 				v.Block = pre
 				pre.Values = append(pre.Values, v)
 			}
 			clear(b.Values[len(kept):])
 			b.Values = kept
+		}
+		if len(checks) > 0 {
+			shaped = append(shaped, loop{inLoop, checks})
+		}
+	}
+	for _, l := range shaped {
+		for b := range l.in {
+			if b.Entry != nil {
+				b.Rechecks = append(b.Rechecks, l.checks...)
+			}
 		}
 	}
 	for _, b := range f.Blocks {
@@ -1148,11 +1181,22 @@ func hoist(f *Func) {
 	}
 }
 
+// hoistedShapes counts the shape checks hoist moved out of a loop.
+var hoistedShapes atomic.Uint64
+
+// HoistedShapesForTest is how many shape checks builds moved out of their loops so far.
+func HoistedShapesForTest() uint64 { return hoistedShapes.Load() }
+
 // hoistable reports whether v may run before its loop: pure, or a guard on an immutable value's
-// representation or a plain object's being one, with every argument defined outside the loop.
-func hoistable(v *Value, inLoop map[*Block]bool) bool {
+// representation or a plain object's being one, or, in a loop whose only safe points are polls
+// (polls), a shape check, with every argument defined outside the loop.
+func hoistable(v *Value, inLoop map[*Block]bool, polls bool) bool {
 	switch v.Op {
 	case OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool, OpCheckPlain:
+	case OpCheckShape:
+		if !polls {
+			return false
+		}
 	default:
 		if !gvnable(v) || v.Op.IsGuard() || v.Op.HasEffect() || v.Op == OpConst || v.State != nil {
 			return false

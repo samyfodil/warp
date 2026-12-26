@@ -239,3 +239,39 @@ func TestHotTierShapeProvesOtherNames(t *testing.T) {
 		})
 	}
 }
+
+// A shape check of an object from outside a loop whose only safe points are its polls runs once,
+// before the loop; an OSR entry into the loop (after its check failed or a poll exited) checks the
+// shape again. A loop with a call keeps its check, the call may change the shape.
+//
+// Ablate: drop the OSR entry's shape checks (osrEntries' shapes); otherOrder and nested read y for x.
+// Have hoist take every loop for polls-only; called reads the slot an accessor replaced.
+func TestHotTierShapeHoist(t *testing.T) {
+	const f = `const f = [function(o, n){ let s = 0; for (let i = 0; i < n; i++) { s += o.x; o.y = s & 1023; } return s + o.y; }][0];`
+	const g = `const g = [function(o, n){ let s = 0; for (let j = 0; j < n; j++) { for (let i = 0; i < 50; i++) { s += o.x; o.y = s & 1023; } } return s + o.y; }][0];`
+	const h = `const h = [function(o, n, c){ let s = 0; for (let i = 0; i < n; i++) { s += o.x; o.y = s & 1023; c(o, i); } return s + o.y; }][0];`
+	cases := []struct{ name, src string }{
+		{"loop", `(function(){ ` + f + ` const a = { x: 1, y: 0 }; let t = 0; for (let k = 0; k < 300; k++) t += f(a, 20); return t; })()`},
+		{"otherOrder", `(function(){ ` + f + ` const a = { x: 1, y: 0 }; let t = 0; for (let k = 0; k < 300; k++) t += f(a, 20); return t + f({ y: 5, x: 3 }, 20000); })()`},
+		{"nested", `(function(){ ` + g + ` const a = { x: 1, y: 0 }; let t = 0; for (let k = 0; k < 300; k++) t += g(a, 2); return t + g({ y: 5, x: 3 }, 400); })()`},
+		{"called", `(function(){ ` + h + ` const a = { x: 1, y: 0 }; let t = 0; const c = (o, i) => { if (i === 7000) Object.defineProperty(o, "x", { get(){ return 100; } }); }; for (let k = 0; k < 300; k++) t += h({ x: 1, y: 0 }, 20, c); return t + h(a, 20000, c); })()`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			want, _ := runStringTiers(t, tc.src)
+			before := tier2.HoistedShapesForTest()
+			for _, at := range [][2]uint32{{2, 40}, {5, 120}} {
+				got, st := runHotRecorded(t, tc.src, false, 0, at[0], at[1])
+				if got != want {
+					t.Fatalf("tier 2 (recording from %d to %d) = %q, bytecode = %q (%+v)", at[0], at[1], got, want, st)
+				}
+				if gc, _ := runHotRecorded(t, tc.src, true, 0, at[0], at[1]); gc != want {
+					t.Fatalf("tier 2 (recording from %d to %d) gcstress = %q, bytecode = %q", at[0], at[1], gc, want)
+				}
+			}
+			if hoisted := tier2.HoistedShapesForTest() != before; hoisted == (tc.name == "called") {
+				t.Fatalf("shape checks hoisted: %v", hoisted)
+			}
+		})
+	}
+}

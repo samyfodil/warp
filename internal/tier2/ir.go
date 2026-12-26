@@ -431,7 +431,10 @@ type Block struct {
 	// Entry is a loop header's frame state at its first instruction, for the guards Optimize
 	// hoists out of the loop; nil elsewhere and after Optimize.
 	Entry *FrameState
-	bs    *bstate
+	// Rechecks is a loop header's shape checks Optimize hoisted out of its loop or a loop around it:
+	// an entry into the loop that skips the preheaders (OSR) runs them again.
+	Rechecks []*Value
+	bs       *bstate
 }
 
 // bstate is the builder's state of a block: nil once Build returns.

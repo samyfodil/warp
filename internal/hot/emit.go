@@ -2028,7 +2028,8 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 // holds a constant in still holds it, makes the slots hold what the header's code expects of them
 // (copies from the live registers' slots), loads the header's entry registers, and checks every
 // number it relies on to have its representation (baseline code may have left a double where tier 2
-// holds an int32): a check that fails goes back to the baseline code of the jump. A header that
+// holds an int32), and the shapes of the checks hoisted out of the loop (Block.Rechecks), which
+// baseline code may have changed: a check that fails goes back to the baseline code of the jump. A header that
 // expects a value the jump's live registers do not hold has no entry.
 func (e *emitter) osrEntries() {
 	for _, p := range e.polls {
@@ -2111,6 +2112,19 @@ func (e *emitter) osrEntries() {
 			}
 			checks = append(checks, check{v, q, bc.entry[j]})
 		}
+		type shape struct {
+			slot uint16
+			at   uint32
+		}
+		var shapes []shape
+		for _, s := range p.header.Rechecks {
+			q := at(root(s.Args[0]))
+			if q < 0 || q >= e.nregs {
+				ok = false
+				break
+			}
+			shapes = append(shapes, shape{uint16(q), uint32(s.AuxV.Payload)})
+		}
 		if !ok {
 			continue
 		}
@@ -2118,6 +2132,10 @@ func (e *emitter) osrEntries() {
 		var fails []int
 		for _, c := range consts {
 			fails = append(fails, e.h.SlotIs(c.r, uint64(c.k.Kind), c.k.Payload)...)
+		}
+		for _, s := range shapes {
+			fails = append(fails, e.h.CheckPlain(gpScratch, s.slot)...)
+			fails = append(fails, e.h.CheckShape(gpScratch, s.at))
 		}
 		e.writeBack(copies)
 		for _, c := range checks {
