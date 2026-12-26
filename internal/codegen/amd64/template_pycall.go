@@ -315,6 +315,9 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 		t.a.emit(0x41, 0x81, 0xED)                                                // sub r13d, n: the parameters left
 		t.a.u32(uint32(n))
 		*slow = append(*slow, t.a.jLongCond(0x82))
+		t.pyArenaMem(false, []byte{0x3B}, pcR13, pcRSI, pcR9, mem.PyTabKwOnlyOff) // cmp r13d, [entry keyword-only]: none bound by position
+		*slow = append(*slow, t.a.jLongCond(0x82))
+		t.a.emit(0x45, 0x85, 0xED) // test r13d, r13d
 		all := t.a.jLongCond(0x84)
 		t.pyArenaMem(false, []byte{0x3B}, pcR13, pcRSI, pcR9, mem.PyTabDefaultsNOff) // cmp r13d, [entry defaults]
 		*slow = append(*slow, t.a.jLongCond(0x87))

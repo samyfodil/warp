@@ -466,11 +466,15 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	t.ldrWAt(16, 4, mem.FnTabParamsOff)
 	t.a.emit32(0x71000000 | uint32(moved)<<10 | 16<<5 | 16) // subs w16, w16, #moved: the parameters left
 	s.conds = append(s.conds, t.a.bCond(condLO))
-	all := t.a.bCond(condEQ)
+	t.ldrWAt(17, 4, mem.PyTabKwOnlyOff)
+	t.a.emit32(0x6B00001F | 17<<16 | 16<<5) // cmp w16, w17: no keyword-only parameter bound by position
+	s.conds = append(s.conds, t.a.bCond(condLO))
+	all := len(t.a.buf)
+	t.a.emit32(0x34000000 | 16) // cbz w16
 	t.ldrWAt(17, 4, mem.PyTabDefaultsNOff)
 	t.a.emit32(0x6B00001F | 17<<16 | 16<<5) // cmp w16, w17
 	s.conds = append(s.conds, t.a.bCond(condHI))
-	t.a.patchBCond(all, len(t.a.buf))
+	t.a.patchCbz(all, len(t.a.buf))
 	// A callee linked for globals and builtins: the function's own must be the same, builtins the
 	// builtins module's.
 	dicts := len(t.a.buf)
