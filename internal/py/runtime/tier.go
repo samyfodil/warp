@@ -259,6 +259,12 @@ func newNativeFn(code *load.CompiledFn, offs []int32, native []bool, words []uin
 		n.start[pc] = run[pc] >= minIsland || loops[pc] && run[pc] > 0
 		some = some || n.start[pc]
 	}
+	// A resume goes on after its yield.
+	for pc := range native {
+		if native[pc] && bytecode.WordOp(words[pc]) == bytecode.OpPyYield && pc+1 < len(native) && native[pc+1] {
+			n.start[pc+1] = true
+		}
+	}
 	n.entry = len(native) > 0 && native[0]
 	if !some && !n.entry {
 		return nil

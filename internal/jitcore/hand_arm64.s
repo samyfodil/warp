@@ -312,6 +312,8 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1192(R3)
 	MOVD $·handYieldStarResume(SB), R4
 	MOVD R4, 1200(R3)
+	MOVD $·handPyGenResume(SB), R4
+	MOVD R4, 1208(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.
@@ -7846,6 +7848,7 @@ handoff:
 
 #include "asynccall_arm64.h"
 #include "gencall_arm64.h"
+#include "pygen_arm64.h"
 
 // handCallJS: the call of the JavaScript function in the scratch words hkScratch2 with this in
 // hkScratch0 and the c arguments from R3+32, as handCall's JS arm makes it: the forwarding builtins'

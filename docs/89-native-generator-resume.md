@@ -177,6 +177,36 @@ dominate are Go builtins. The order that follows from it:
 4. **`yield from`** as JavaScript's YIELDSTARRESUME: the delegating frame resumes its delegate from
    its own code, which replaces most of `runParked` for chains machine code entered.
 
+### 4.2 What is built (pieces 1-3, both arches)
+
+- **The park** (`PyYieldTemplate`): a frame Go entered exits to Go's yield (`returned`, exec dispatches
+  it, no handoff); a frame the resume pushed (its record's generator word, `mem.PyRecGenOff`, set),
+  at a yield whose static handler stack is empty (`pyParks`) and with no `send` value register (c 0),
+  moves its registers back to the TagFrame, writes GenPcOff, GenYieldOff, the next instruction's code
+  offset (GenNativeOff, a patched exit word as JavaScript's), GenSuspended, the value counted once more
+  in the out slot, and pops to the record's continuation. Go's own suspend of a native yield writes
+  GenNativeOff too (`yieldSignal.native`), so a generator Go stepped once resumes natively after.
+- **The resume** (`jitcore.HandPyGenResume`): a Suspended generator with a code offset, young or
+  remembered, whose function has code, no frame object and an uncounted value in the yield's register,
+  is pushed as `pyEnter` pushes a callee (the frame, the registers moved in, None in the yield's
+  register, the record with the consumer's instruction and the generator) and entered at the offset;
+  the depth limit and a full stack decline. `PyReturnTemplate(gen)` completes the generator on a None
+  return (the out slot unbound tells the continuation); any other return is Go's.
+- **PYFORITER's KGen arm** (`pyForIterGen`): the kernel's continuation takes the out slot into the
+  loop register or exits to the target; a release reaching zero exits CALL-DONE (`finishCall`).
+- **The builtins** step generators through **one Go entry** (`PyGoGenEntry`, `genIn` in
+  `resumeStep`) rather than per-builtin kernels: every Go consumer (`sum`, `max`, `min`, `list`,
+  `tuple`, `"".join`, `next`, unpacking) resumes a native park with a trampoline call instead of
+  `resumeIn`'s frame push, register moves and `exec`. Kernels for the hottest builtins can still
+  replace the trampoline later; the Go entry covers all of them now.
+- **The Go boundary**: an exit inside a natively resumed frame materializes it (`materializeFrames`
+  gives it a `genLive` entry) and `runChain` ends it as `resumeIn` does (`genStepEnded`: suspend on a
+  yield, complete otherwise, StopIteration becoming RuntimeError), then finishes the consumer's
+  PYFORITER (`finishGenStep`).
+
+Not built yet: `yield from` (piece 4), `send` of a value, generator creation (PYGETITER of a class
+whose `__iter__` is a generator, `newGenBody`).
+
 ## 5. Not here
 
 Value-move widths (agent `values`), slow-path placement (`icache`), other handoffs (`jsho`, `pyho`).

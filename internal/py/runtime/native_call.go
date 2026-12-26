@@ -49,6 +49,7 @@ func (r *Runtime) publishNative(u *codeUnit, fi int, n *nativeFn) {
 	e := t.Tab + mem.CellHeaderSize + mem.Ref(fi)*mem.FnTabEntrySize
 	regs := uint32(f.NumRegs) * mem.SlotSize
 	r.m.WriteUint64(e+mem.FnTabAddrOff, n.code.EntryAddr()+uint64(n.callEntry))
+	r.m.WriteUint64(e+mem.PyTabCodeOff, n.code.EntryAddr())
 	r.m.WriteUint64(e+mem.FnTabFrameOff, uint64(mem.FrameHeaderSize+regs+mem.PyRecSlots*mem.SlotSize)|uint64(regs)<<32)
 	r.m.WriteUint64(e+mem.FnTabParamsOff, uint64(f.NumParams)|uint64(flags)<<32)
 	r.m.WriteUint64(e+mem.FnTabConstsOff, uint64(u.consts+mem.CellHeaderSize)|uint64(n.env)<<32)
@@ -168,10 +169,22 @@ func (r *Runtime) materializeFrames(root, top mem.Ref, fi int) {
 		f := &r.frames[n]
 		*f = activeFrame{frame: c.frame, fi: c.fi, globals: g, builtins: b}
 		r.holdRecord(f)
+		if gen := r.recGen(c.frame, c.fi); gen.Kind != 0 {
+			r.genLive = append(r.genLive, genLive{r.genCell(gen), c.frame})
+		}
 	}
 	r.Stats.Materialized += len(chain)
 	clear(chain)
 	r.natChain = chain[:0]
+}
+
+// recGen is the generator a frame a call template pushed runs for: the one machine code resumed in it
+// (mem.PyRecGenOff), none (kind 0) for a call's frame.
+func (r *Runtime) recGen(frame mem.Ref, fi int) Value {
+	if g := r.m.ReadUint32(r.recordAt(frame, fi) + mem.PyRecGenOff); g != 0 {
+		return Value{Kind: model.KGen, Payload: uint64(g)}
+	}
+	return Value{}
 }
 
 type natFrame struct {
@@ -196,6 +209,10 @@ func (r *Runtime) finishCall(frame mem.Ref, fi, pc int, v Value, counted bool) e
 	case bytecode.OpPyCall, bytecode.OpPyCallMethod:
 	case bytecode.OpPyCallKw:
 		n = 1 + c&0xFF + 2*(c>>8&0x7F)
+	case bytecode.OpPyForIter:
+		// A generator machine code resumed yielded v, the loop's next item.
+		r.setResult(frame, c, v, counted)
+		return r.callFinished(x, frame, pc)
 	case bytecode.OpPyGetItem, bytecode.OpPySetItem, bytecode.OpPyGetAttr:
 		if op != bytecode.OpPySetItem {
 			r.setResult(frame, a, v, counted)
@@ -278,25 +295,65 @@ func (r *Runtime) runChain(root, pc int, pending error) (int, error) {
 		top := len(r.frames) - 1
 		t := &r.frames[top]
 		frame, fi := t.frame, t.fi
+		gen := r.recGen(frame, fi)
 		hs := r.handlersOf(fi, r.takeHandlers(), pc)
 		v, err := r.resumeFrom(fi, frame, pc, &hs, pending)
+		done := false
+		if gen.Kind != 0 {
+			v, done, err = r.genStepEnded(gen, frame, v, err, hs)
+		}
 		r.putHandlers(hs)
 		r.popFrame(frame)
 		p := &r.frames[top-1]
 		at := p.pc
-		if err == nil {
-			err = r.finishCall(p.frame, p.fi, at, v, false)
-		} else {
+		next := at + 1
+		switch {
+		case err != nil:
 			err = r.getattrFallback(p.frame, p.fi, at, err)
+		case gen.Kind != 0:
+			next = r.finishGenStep(p.frame, p.fi, at, v, done)
+		default:
+			err = r.finishCall(p.frame, p.fi, at, v, false)
 		}
 		if top-1 == root {
-			return at + 1, err
+			return next, err
 		}
-		pc, pending = at+1, err
+		pc, pending = next, err
 		if err != nil {
 			pc = at
 		}
 	}
+}
+
+// genStepEnded ends, as resumeIn does, the step of generator gen machine code resumed in frame
+// (HandPyGenResume) once its activation ran to v and err in Go: a yield suspends it, its value the
+// step's; a return or a raise finishes it, a StopIteration out of it a RuntimeError.
+func (r *Runtime) genStepEnded(gen Value, frame mem.Ref, v Value, err error, hs []handler) (Value, bool, error) {
+	ref := r.genCell(gen)
+	defer r.genStopped(ref, frame)
+	if y, ok := err.(*yieldSignal); ok {
+		if err := r.suspend(gen, ref, frame, y, hs); err != nil {
+			return Value{}, false, err
+		}
+		return y.v, false, nil
+	}
+	r.setGenState(ref, genDone)
+	if pe, ok := err.(*PyError); ok && pe.Type == "StopIteration" {
+		return Value{}, false, r.fromCause(raise("RuntimeError", "%s raised %s", genKindName(gen), pe.Type), pe)
+	}
+	return v, err == nil, err
+}
+
+// finishGenStep is the rest of for loop step pc of function fi in frame, which machine code resumed a
+// generator for, once the step gave v (done: the generator returned): the loop's next item into its
+// register, or at the end the loop's exit. It returns the instruction to go on at.
+func (r *Runtime) finishGenStep(frame mem.Ref, fi, pc int, v Value, done bool) int {
+	w := r.execOf(r.unitOf(fi), fi).words[pc]
+	if done {
+		return bytecode.WordTarget(w)
+	}
+	r.set(frame, int(uint16(w>>48)), v)
+	return pc + 1
 }
 
 // Why a call instruction's code left a call to Go (Stats.CallHandoffs): its callee was a builtin,
