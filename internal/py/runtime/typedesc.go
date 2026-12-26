@@ -746,6 +746,11 @@ func (r *Runtime) attrDescGet(d, obj Value) (Value, error) {
 	if !r.instanceOfType(obj, t) {
 		return Value{}, raise("TypeError", "descriptor '%s' for '%s' objects doesn't apply to a '%s' object", n, types[t].name, r.typeName(obj))
 	}
+	if t == tyType && obj.Kind == model.KClass {
+		if v, ok, err := r.classGetSet(obj, n); ok || err != nil {
+			return v, err
+		}
+	}
 	return r.getAttrPlain(obj, n)
 }
 

@@ -1,0 +1,9 @@
+(<class 'int'>,) renamed 7 ('desc', 'Meta')
+(<class 'int'>,) renamed 7
+(<class 'object'>,) D
+True
+False True True
+True True 1
+False mappingproxy
+C None
+(<class 'object'>,) E True True

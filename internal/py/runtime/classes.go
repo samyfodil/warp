@@ -128,6 +128,12 @@ func (r *Runtime) makeClass(name, bases, ns Value) (Value, error) {
 		for i := range bs {
 			bs[i] = r.tupleAt(mem.Ref(bases.Payload), i)
 		}
+	} else {
+		// No bases are object's, as type_new makes them: __bases__ is (object,).
+		var err error
+		if bases, err = r.newTuple(bs); err != nil {
+			return Value{}, err
+		}
 	}
 	var seqs [][]Value
 	for _, b := range bs {
