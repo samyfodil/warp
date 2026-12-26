@@ -49,15 +49,18 @@ func hugeText() (lo, hi uintptr) {
 	if thp, err := os.ReadFile("/sys/kernel/mm/transparent_hugepage/enabled"); err != nil || bytes.Contains(thp, []byte("[never]")) {
 		return 0, 0
 	}
-	start, end, ok := textRange()
+	exe, mapStart, end, fileOff, ok := textRange()
 	const huge = 2 << 20
-	start = (start + huge - 1) &^ (huge - 1)
+	start := (mapStart + huge - 1) &^ (huge - 1)
 	end &^= huge - 1
 	if !ok || end <= start {
 		return 0, 0
 	}
 	n := end - start
-	self, err := os.Open("/proc/self/mem")
+	// The copy is read from the executable, not through /proc/self/mem: the file's pages then stay
+	// in the page cache instead of all faulting into this process while the copy fills, which
+	// held the text twice at the peak.
+	self, err := os.Open(exe)
 	if err != nil {
 		return 0, 0
 	}
@@ -74,7 +77,7 @@ func hugeText() (lo, hi uintptr) {
 		unmap(base, n+huge)
 		return 0, 0
 	}
-	if k, err := self.ReadAt(to, int64(start)); k != len(to) || err != nil {
+	if k, err := self.ReadAt(to, int64(fileOff+start-mapStart)); k != len(to) || err != nil {
 		unmap(base, n+huge)
 		return 0, 0
 	}
@@ -136,15 +139,16 @@ func nameText(lo, hi uintptr) {
 	jsruntime.PerfMapName(hostos.Real(), b)
 }
 
-// textRange is the executable's text mapping in /proc/self/maps.
-func textRange() (start, end uintptr, ok bool) {
+// textRange is the executable's path and its text mapping in /proc/self/maps: the mapping's
+// addresses and the file offset it starts at.
+func textRange() (exe string, start, end, off uintptr, ok bool) {
 	exe, err := os.Executable()
 	if err != nil {
-		return 0, 0, false
+		return "", 0, 0, 0, false
 	}
 	f, err := os.Open("/proc/self/maps")
 	if err != nil {
-		return 0, 0, false
+		return "", 0, 0, 0, false
 	}
 	defer f.Close()
 	sc := bufio.NewScanner(f)
@@ -156,7 +160,8 @@ func textRange() (start, end uintptr, ok bool) {
 		lo, hi, found := strings.Cut(fields[0], "-")
 		s, err1 := strconv.ParseUint(lo, 16, 64)
 		e, err2 := strconv.ParseUint(hi, 16, 64)
-		return uintptr(s), uintptr(e), found && err1 == nil && err2 == nil
+		o, err3 := strconv.ParseUint(fields[2], 16, 64)
+		return exe, uintptr(s), uintptr(e), uintptr(o), found && err1 == nil && err2 == nil && err3 == nil
 	}
-	return 0, 0, false
+	return "", 0, 0, 0, false
 }
