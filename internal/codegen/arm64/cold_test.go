@@ -178,6 +178,10 @@ func TestPyColdParts(t *testing.T) {
 			tp, ok := b.PySubscrTemplate(op, 1, 2, 3, d, 4096, 7)
 			check("subscr "+op.String(), tp, ok)
 		}
+		b.DropKernels(0)
+		b.KernelsAt(0)
+		tp, ok := b.PyGlobalTemplate(1, d, 4096, 8192, 12288, 16384)
+		check("global", tp, ok)
 		for _, op := range []bytecode.Op{bytecode.OpPyCall, bytecode.OpPyCallMethod} {
 			b.DropKernels(0)
 			b.KernelsAt(0)
@@ -185,7 +189,7 @@ func TestPyColdParts(t *testing.T) {
 			check("call "+op.String(), tp, ok)
 		}
 	}
-	for _, name := range []string{"PYADD", "PYSUB", "PYMUL", "attr PYGETATTR", "attr PYLOADMETHOD", "attr PYSETATTR"} {
+	for _, name := range []string{"PYADD", "PYSUB", "PYMUL", "attr PYGETATTR", "attr PYLOADMETHOD", "attr PYSETATTR", "global"} {
 		if !split[name] {
 			t.Errorf("%s: not split", name)
 		}

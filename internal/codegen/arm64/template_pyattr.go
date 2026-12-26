@@ -834,28 +834,33 @@ func (t *tmpl) pyGetGlobal(a uint16, site, g, bi, epoch uint32) {
 	t.a.ldrW(13, 14, mem.CellHeaderSize+value.ObjInternalOff)
 	t.a.emit32(0x6B0D017F) // cmp w11, w13
 	s.conds = append(s.conds, t.a.bCond(condNE))
-	table := t.a.bUncond()
-	t.a.patchBCond(builtin, len(t.a.buf))
-	t.a.movImm64(13, uint64(epoch))
-	t.a.addX(13, regArena, 13)
-	t.a.ldrW(13, 13, 0)
-	t.a.ldrW(12, 9, value.PyICVersionOff)
-	t.a.emit32(0x6B0D019F) // cmp w12, w13
-	s.conds = append(s.conds, t.a.bCond(condNE))
-	t.a.ldrW(13, 14, mem.CellHeaderSize+value.ObjFlagsOff)
-	t.a.movImm64(12, value.ObjAppendProto)
-	t.a.emit32(0x6A0C01BF) // tst w13, w12: g watched
-	s.conds = append(s.conds, t.a.bCond(condEQ))
-	t.a.ldrW(12, 9, value.PyICAuxOff)
-	t.a.movImm64(13, uint64(bi))
-	t.a.emit32(0x6B0D019F) // cmp w12, w13
-	s.conds = append(s.conds, t.a.bCond(condNE))
-	t.a.addX(13, regArena, 13) // bi's cell
-	t.a.ldrW(11, 9, value.PyICTableOff)
-	t.a.ldrW(13, 13, mem.CellHeaderSize+value.ObjInternalOff)
-	t.a.emit32(0x6B0D017F) // cmp w11, w13
-	s.conds = append(s.conds, t.a.bCond(condNE))
-	t.a.patchBUncond(table, len(t.a.buf))
+	// A builtin's entry, in the cold part, comes back to table; its misses go to pyWriteCounted's
+	// handoff, where the cold part starts.
+	table := len(t.a.buf)
+	t.outOfLine(pySlow{conds: []int{builtin}}, func() {
+		var s pySlow
+		t.a.movImm64(13, uint64(epoch))
+		t.a.addX(13, regArena, 13)
+		t.a.ldrW(13, 13, 0)
+		t.a.ldrW(12, 9, value.PyICVersionOff)
+		t.a.emit32(0x6B0D019F) // cmp w12, w13
+		s.conds = append(s.conds, t.a.bCond(condNE))
+		t.a.ldrW(13, 14, mem.CellHeaderSize+value.ObjFlagsOff)
+		t.a.movImm64(12, value.ObjAppendProto)
+		t.a.emit32(0x6A0C01BF) // tst w13, w12: g watched
+		s.conds = append(s.conds, t.a.bCond(condEQ))
+		t.a.ldrW(12, 9, value.PyICAuxOff)
+		t.a.movImm64(13, uint64(bi))
+		t.a.emit32(0x6B0D019F) // cmp w12, w13
+		s.conds = append(s.conds, t.a.bCond(condNE))
+		t.a.addX(13, regArena, 13) // bi's cell
+		t.a.ldrW(11, 9, value.PyICTableOff)
+		t.a.ldrW(13, 13, mem.CellHeaderSize+value.ObjInternalOff)
+		t.a.emit32(0x6B0D017F) // cmp w11, w13
+		s.conds = append(s.conds, t.a.bCond(condNE))
+		t.jmpTo(table)
+		t.patchTo(&s, t.cold)
+	})
 	t.pyTableValue(&s)
 	t.pyWriteCounted(a, &s)
 }

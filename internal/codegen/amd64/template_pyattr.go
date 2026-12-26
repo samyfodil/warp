@@ -832,27 +832,32 @@ func (t *tmpl) pyGetGlobal(a uint16, site, g, bi, epoch uint32) {
 	t.a.u32(g)
 	t.pyArenaMem(false, []byte{0x3B}, pyaR11, pyaRSI, pyaRCX, mem.CellHeaderSize+value.ObjInternalOff)
 	slow = append(slow, t.a.jLongCond(0x85))
-	table := t.pyJmp()
-	t.a.patchRel32At(builtin, t.a.label())
-	t.a.emit(0xB9) // mov ecx, the epoch's word
-	t.a.u32(epoch)
-	t.pyArenaMem(false, []byte{0x8B}, pyaRAX, pyaRSI, pyaRCX, 0)
-	t.pyArenaMem(false, []byte{0x3B}, pyaRAX, pyaRSI, pyaR10, value.PyICVersionOff)
-	slow = append(slow, t.a.jLongCond(0x85))
-	t.a.emit(0xB9) // mov ecx, g
-	t.a.u32(g)
-	t.pyArenaMem(false, []byte{0xF7}, 0, pyaRSI, pyaRCX, mem.CellHeaderSize+value.ObjFlagsOff)
-	t.a.u32(value.ObjAppendProto) // test dword [g's flags], watched
-	slow = append(slow, t.a.jLongCond(0x84))
-	t.pyArenaMem(false, []byte{0x81}, 7, pyaRSI, pyaR10, value.PyICAuxOff) // cmp dword [entry aux], bi
-	t.a.u32(bi)
-	slow = append(slow, t.a.jLongCond(0x85))
-	t.pyArenaMem(false, []byte{0x8B}, pyaR11, pyaRSI, pyaR10, value.PyICTableOff)
-	t.a.emit(0xB9) // mov ecx, bi
-	t.a.u32(bi)
-	t.pyArenaMem(false, []byte{0x3B}, pyaR11, pyaRSI, pyaRCX, mem.CellHeaderSize+value.ObjInternalOff)
-	slow = append(slow, t.a.jLongCond(0x85))
-	t.a.patchRel32At(table, t.a.label())
+	// A builtin's entry, in the cold part, comes back to table; its misses go to pyWriteCounted's
+	// handoff, where the cold part starts.
+	table := t.a.label()
+	t.outOfLine([]int{builtin}, func() {
+		var s []int
+		t.a.emit(0xB9) // mov ecx, the epoch's word
+		t.a.u32(epoch)
+		t.pyArenaMem(false, []byte{0x8B}, pyaRAX, pyaRSI, pyaRCX, 0)
+		t.pyArenaMem(false, []byte{0x3B}, pyaRAX, pyaRSI, pyaR10, value.PyICVersionOff)
+		s = append(s, t.a.jLongCond(0x85))
+		t.a.emit(0xB9) // mov ecx, g
+		t.a.u32(g)
+		t.pyArenaMem(false, []byte{0xF7}, 0, pyaRSI, pyaRCX, mem.CellHeaderSize+value.ObjFlagsOff)
+		t.a.u32(value.ObjAppendProto) // test dword [g's flags], watched
+		s = append(s, t.a.jLongCond(0x84))
+		t.pyArenaMem(false, []byte{0x81}, 7, pyaRSI, pyaR10, value.PyICAuxOff) // cmp dword [entry aux], bi
+		t.a.u32(bi)
+		s = append(s, t.a.jLongCond(0x85))
+		t.pyArenaMem(false, []byte{0x8B}, pyaR11, pyaRSI, pyaR10, value.PyICTableOff)
+		t.a.emit(0xB9) // mov ecx, bi
+		t.a.u32(bi)
+		t.pyArenaMem(false, []byte{0x3B}, pyaR11, pyaRSI, pyaRCX, mem.CellHeaderSize+value.ObjInternalOff)
+		s = append(s, t.a.jLongCond(0x85))
+		t.jmpTo(table)
+		t.patchTo(s, t.cold)
+	})
 	t.pyTableValue(&slow)
 	t.pyWriteCounted(a, slow)
 }
