@@ -554,3 +554,6 @@ probes the receiver's ways and on a kind 2-4 way enters the walk at the prototyp
 (`hkWalkArms`), so a method read skips the receiver's own lookup and its index probe. Kind 2 is §3.3's
 depth-1 LoadProto with the holder checked by name instead of by its shape: prototypes are not shaped
 yet. `baseline/tier2a.go` reads a kind-2 way's prototype from its data (tier 2's file, two lines).
+A shape-keyed probe takes no kind 7: the collector clears ways only in a collection where a shape
+tree died, so a kind-7 way may outlive its prototype, whose ref a shape can then take. Kinds 3 and 4
+under such a ref are safe: every sweep moves the epoch they hold under.
