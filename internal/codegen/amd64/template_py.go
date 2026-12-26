@@ -1268,7 +1268,7 @@ func (t *tmpl) pyGetItem(a, b, c uint16) {
 	var slow []int
 	t.pyDeathsCheck(&slow, a, c)
 	t.pyLoad(b, c)
-	cont := t.pySpecialCall(mem.PyCtorGetItemOff, &slow, b, c)
+	calls := t.pySpecialCallCold(mem.PyCtorGetItemOff, b, c)
 	t.pyOpKernel(jitcore.GenPyStrSubscr, []uint64{value.KindString}, a, b, c)
 	t.pySubscrBase(&slow)
 	// The dict kernel hashes a tuple too: one that dies here is let go of as any death, or joins slow.
@@ -1286,12 +1286,11 @@ func (t *tmpl) pyGetItem(a, b, c uint16) {
 	kernel = append(kernel, t.pyDictKernelRun(jitcore.GenPyDictSubscr, &slow)...)
 	t.patchAll(kernel)
 	t.pyWriteCounted(a, slow)
-	if cont >= 0 {
+	if calls {
 		// The continuation: __getitem__'s result, one reference, is in the out slot; slot a takes it
 		// as the slot write does, and the operands that die are let go of as any death.
 		t.t.Resume = t.a.label()
 		t.done = true
-		t.a.patchRel32At(cont, t.t.Resume)
 		defer t.pyLooseOperands(b, c)()
 		t.pyLoadReg(11, slot(a))
 		t.pyLoadReg(8, slot(a)+payloadOff)
@@ -1317,20 +1316,50 @@ func (t *tmpl) pySpecialCall(off uint32, slow *[]int, obj uint16, args ...uint16
 	t.a.emit(0x48, 0x3D) // cmp rax, KObj
 	t.a.u32(uint32(model.KObj))
 	other = append(other, t.a.jLongCond(0x85))
+	cont := t.pySpecialEnter(off, slow, &other, obj, args...)
+	t.patchAll(other)
+	return cont
+}
+
+// pySpecialCallCold is pySpecialCall with the call in the cold part, an instance's jump to it the
+// only code inline, for a template whose handoff starts its cold part: true when the template makes
+// calls, its continuation (Template.Resume) set by the time the cold part is placed.
+func (t *tmpl) pySpecialCallCold(off uint32, obj uint16, args ...uint16) bool {
+	if !t.pyCalls {
+		return false
+	}
+	t.a.emit(0x48, 0x3D) // cmp rax, KObj
+	t.a.u32(uint32(model.KObj))
+	inst := t.a.jLongCond(0x84)
+	back := t.a.label()
+	args = slices.Clone(args)
+	t.outOfLine([]int{inst}, func() {
+		var slow, other []int
+		cont := t.pySpecialEnter(off, &slow, &other, obj, args...)
+		t.a.patchRel32At(cont, t.t.Resume)
+		t.patchTo(other, back)
+		t.patchTo(slow, t.cold)
+	})
+	return true
+}
+
+// pySpecialEnter is pySpecialCall's call of an instance's special method, the jumps of anything
+// else in other.
+func (t *tmpl) pySpecialEnter(off uint32, slow, other *[]int, obj uint16, args ...uint16) int {
 	t.pyArenaMem(true, []byte{0x8B}, pcR10, pcRSI, pcR8, mem.CellHeaderSize+value.PyInstClassOff) // mov r10, the class's kind
 	t.a.emit(0x49, 0x81, 0xFA)                                                                    // cmp r10, KClass
 	t.a.u32(uint32(model.KClass))
-	other = append(other, t.a.jLongCond(0x85))
+	*other = append(*other, t.a.jLongCond(0x85))
 	t.pyArenaMem(false, []byte{0x8B}, pcR10, pcRSI, pcR8, mem.CellHeaderSize+value.PyInstClassOff+payloadOff) // mov r10d, the class
 	t.pyArenaMem(false, []byte{0x8B}, pcR11, pcRSI, pcR10, mem.CellHeaderSize+value.PyClsPlanOff+payloadOff)  // mov r11d, its plan
 	t.a.emit(0x45, 0x85, 0xDB)                                                                                // test r11d, r11d
-	other = append(other, t.a.jLongCond(0x84))
+	*other = append(*other, t.a.jLongCond(0x84))
 	t.pyArenaMem(false, []byte{0x8B}, pcR13, pcRSI, pcR11, mem.PyCtorVersionOff)                                // mov r13d, its version tag
 	t.pyArenaMem(false, []byte{0x3B}, pcR13, pcRSI, pcR10, mem.CellHeaderSize+value.PyClsVersionOff+payloadOff) // cmp r13d, the class's
-	other = append(other, t.a.jLongCond(0x85))
+	*other = append(*other, t.a.jLongCond(0x85))
 	t.pyArenaMem(false, []byte{0x8B}, pcR10, pcRSI, pcR11, off) // mov r10d, the method
 	t.a.emit(0x45, 0x85, 0xD2)                                  // test r10d, r10d
-	other = append(other, t.a.jLongCond(0x84))
+	*other = append(*other, t.a.jLongCond(0x84))
 	for _, s := range args {
 		t.pyLoadReg(pcR12, slot(s))
 		t.pyLoadReg(pcR13, slot(s)+payloadOff)
@@ -1343,7 +1372,6 @@ func (t *tmpl) pySpecialCall(off uint32, slow *[]int, obj uint16, args ...uint16
 	}
 	cont := t.pyEnter(false, false, 0, obj, uint16(n), t.pyPC, false, slow)
 	t.pySpecial = t.pySpecial[:0]
-	t.patchAll(other)
 	return cont
 }
 
@@ -1828,8 +1856,8 @@ func (t *tmpl) pyForIter(b, c uint16) {
 
 	// A reversed list's iterator (RecRevIter) counts its position down: the element before it, the
 	// end at position 0 or past, a list that shrank below the position left to Go; a reversed tuple's
-	// steps in the kernel.
-	t.a.patchRel32At(reversed, t.a.label())
+	// steps in the kernel. They, the other iterators and the end are in the cold part.
+	t.coldFrom([]int{reversed})
 	t.a.emit(0x4D, 0x89, 0xC2)                                                  // mov r10, r8: the record
 	t.a.emit(0x42, 0x83, 0x7C, 0x16, mem.CellHeaderSize+value.ElemLengthOff, 3) // cmp dword [rsi+r10+length], 3
 	slow = append(slow, t.a.jLongCond(0x85))

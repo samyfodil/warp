@@ -1713,8 +1713,8 @@ func (t *tmpl) pyForIter(b, c uint16) {
 
 	// A reversed list's iterator (RecRevIter) counts its position down: the element before it, the
 	// end at position 0 or past, a list that shrank below the position left to Go; a reversed tuple's
-	// steps in the kernel.
-	t.a.patchBCond(reversed, len(t.a.buf))
+	// steps in the kernel. They, the other iterators and the end are in the cold part.
+	t.coldFrom([]int{reversed})
 	t.a.ldrW(12, 9, mem.CellHeaderSize+value.ElemLengthOff)
 	t.a.cmpXImm(12, 3)
 	s.conds = append(s.conds, t.a.bCond(condNE))
