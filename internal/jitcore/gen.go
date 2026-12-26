@@ -37,6 +37,7 @@ const (
 	GenArrayReverse
 	GenArrayShift
 	GenArraySlice
+	GenArraySplice
 	GenArrayToReversed
 	GenArrayToSpliced
 	GenArrayUnshift
@@ -533,6 +534,7 @@ const (
 	GenPyOct
 	GenPyOpAdd
 	GenPyOpMod
+	GenPyOpPow
 	GenPyOperatorEq
 	GenPyOperatorGe
 	GenPyOperatorGetItem
@@ -618,7 +620,7 @@ const (
 // numJSKernels bounds the kernels a JavaScript function may name: the hand-written ones, then the
 // generated ones with JS bindings. A function cell's flags hold a native builtin's kernel plus one
 // (value.FuncFlagNativeShift).
-const numJSKernels = int(NumHand) + 340
+const numJSKernels = int(NumHand) + 341
 
 const _ = uint(1<<(32-hkNativeShift) - 1 - numJSKernels)
 
@@ -655,6 +657,7 @@ var GenBuiltins = []GenBuiltin{
 	{K: GenArrayReverse, Name: "ArrayReverse", JS: []Binding{{"Array.prototype", "reverse"}}, Py: nil, Core: true},
 	{K: GenArrayShift, Name: "ArrayShift", JS: []Binding{{"Array.prototype", "shift"}}, Py: nil, Core: true},
 	{K: GenArraySlice, Name: "ArraySlice", JS: []Binding{{"Array.prototype", "slice"}}, Py: nil, Core: true},
+	{K: GenArraySplice, Name: "ArraySplice", JS: []Binding{{"Array.prototype", "splice"}}, Py: nil, Core: true},
 	{K: GenArrayToReversed, Name: "ArrayToReversed", JS: []Binding{{"Array.prototype", "toReversed"}}, Py: nil, Core: true},
 	{K: GenArrayToSpliced, Name: "ArrayToSpliced", JS: []Binding{{"Array.prototype", "toSpliced"}}, Py: nil, Core: true},
 	{K: GenArrayUnshift, Name: "ArrayUnshift", JS: []Binding{{"Array.prototype", "unshift"}}, Py: nil, Core: true, Raises: []coreout.Raise{{Exc: "TypeError", Msg: "Array length exceeds the maximum safe integer"}}},
@@ -1151,6 +1154,7 @@ var GenBuiltins = []GenBuiltin{
 	{K: GenPyOct, Name: "PyOct", JS: nil, Py: []Binding{{"builtins", "oct"}}, Core: true, Raises: []coreout.Raise{{Exc: "TypeError", Msg: "oct() takes exactly one argument (%d given)"}}},
 	{K: GenPyOpAdd, Name: "PyOpAdd", JS: nil, Py: nil},
 	{K: GenPyOpMod, Name: "PyOpMod", JS: nil, Py: nil},
+	{K: GenPyOpPow, Name: "PyOpPow", JS: nil, Py: nil},
 	{K: GenPyOperatorEq, Name: "PyOperatorEq", JS: nil, Py: []Binding{{"_operator", "eq"}}},
 	{K: GenPyOperatorGe, Name: "PyOperatorGe", JS: nil, Py: []Binding{{"_operator", "ge"}}},
 	{K: GenPyOperatorGetItem, Name: "PyOperatorGetItem", JS: nil, Py: []Binding{{"_operator", "getitem"}}},

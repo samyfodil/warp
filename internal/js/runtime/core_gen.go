@@ -131,6 +131,10 @@ func arrayPrototypeSliceFn(vm *VM, this value.Value, args []value.Value) (value.
 	return vm.core(jitcore.GenArraySlice, this, args)
 }
 
+func arrayPrototypeSpliceFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	return vm.core(jitcore.GenArraySplice, this, args)
+}
+
 func arrayPrototypeToReversedFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	return vm.core(jitcore.GenArrayToReversed, this, args)
 }

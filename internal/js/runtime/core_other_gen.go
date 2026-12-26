@@ -128,6 +128,10 @@ func arrayPrototypeSliceFn(vm *VM, this value.Value, args []value.Value) (value.
 	return arrayPrototypeSliceGo(vm, this, args)
 }
 
+func arrayPrototypeSpliceFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	return arrayPrototypeSpliceGo(vm, this, args)
+}
+
 func arrayPrototypeToReversedFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	return arrayPrototypeToReversedGo(vm, this, args)
 }

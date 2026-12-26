@@ -69,6 +69,8 @@ func genArrayShift()
 
 func genArraySlice()
 
+func genArraySplice()
+
 func genArrayToReversed()
 
 func genArrayToSpliced()
@@ -1060,6 +1062,8 @@ func genPyOct()
 func genPyOpAdd()
 
 func genPyOpMod()
+
+func genPyOpPow()
 
 func genPyOperatorEq()
 

@@ -36,6 +36,7 @@ var jsCoreOracle = map[[2]string][2]HostFunc{
 	{"Array.prototype", "reverse"}:                       {arrayPrototypeReverseFn, arrayPrototypeReverseGo},
 	{"Array.prototype", "shift"}:                         {arrayPrototypeShiftFn, arrayPrototypeShiftGo},
 	{"Array.prototype", "slice"}:                         {arrayPrototypeSliceFn, arrayPrototypeSliceGo},
+	{"Array.prototype", "splice"}:                        {arrayPrototypeSpliceFn, arrayPrototypeSpliceGo},
 	{"Array.prototype", "toReversed"}:                    {arrayPrototypeToReversedFn, arrayPrototypeToReversedGo},
 	{"Array.prototype", "toSpliced"}:                     {arrayPrototypeToSplicedFn, arrayPrototypeToSplicedGo},
 	{"Array.prototype", "unshift"}:                       {arrayPrototypeUnshiftFn, arrayPrototypeUnshiftGo},
