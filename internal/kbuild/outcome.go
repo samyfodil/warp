@@ -76,17 +76,14 @@ func (b *B) Callback(c coreout.Call, state, aux V, x, y Pair) {
 	b.out(coreout.OutCall, uint32(c))
 }
 
-// MaxCallJSArgs is the most arguments a CallJS passes.
-const MaxCallJSArgs = 3
-
 // CallJS ends the path asking for the call of fn with this and args, a JavaScript call that machine
 // code makes in a frame of its own (coreout.OutCallJS, docs/94): the next run resumes at state (never
 // 0) and aux (ResumeCall, ResumeAux) with the call's answer (CallAnswer) and first (CallFirst), which
 // the frame holds while the callee runs. As after a Callback, the path may have written what the
 // state stands for.
 func (b *B) CallJS(state, aux V, first, fn, this Pair, args ...Pair) {
-	if len(args) > MaxCallJSArgs {
-		b.fail("CallJS takes at most %d arguments, given %d", MaxCallJSArgs, len(args))
+	if len(args) > coreout.MaxCallJSArgs {
+		b.fail("CallJS takes at most %d arguments, given %d", coreout.MaxCallJSArgs, len(args))
 		return
 	}
 	w := b.Add(b.Load64(b.Const(0), int32(mem.HdrStackSP)), b.Const(mem.FrameHeaderSize))

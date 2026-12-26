@@ -2,6 +2,7 @@ package jitcore
 
 import (
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/coreout"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
@@ -747,6 +748,25 @@ const (
 	hkScratch1     = mem.HdrScratch1
 	hkScratch2     = mem.HdrScratch2
 	hkScratch3     = mem.HdrScratch3
+	// A builtin kernel's call of a JavaScript function machine code makes (docs/94): the core header
+	// words, the outcome and the run's word, and the byte displacements of the continuation frame's
+	// window slots.
+	hkCoreOut       = mem.HdrCoreOut
+	hkCoreResume    = mem.HdrCoreResume
+	hkCoreResumeAux = mem.HdrCoreResumeAux
+	hkCoreCallX     = mem.HdrCoreCallX
+	hkCoreCallY     = mem.HdrCoreCallY
+	hkCorePending   = mem.HdrCorePending
+	hkKernelCont    = mem.HdrKernelCont
+	hkOutCallJS     = uint32(coreout.OutCallJS)
+	hkInResume      = uint32(coreout.InResume)
+	hkCJState       = coreout.CallJSState * mem.SlotSize
+	hkCJAux         = coreout.CallJSAux * mem.SlotSize
+	hkCJFirst       = coreout.CallJSFirst * mem.SlotSize
+	hkCJOps         = coreout.CallJSOps * mem.SlotSize
+	hkCJThis        = coreout.CallJSThis * mem.SlotSize
+	hkCJFn          = coreout.CallJSFn * mem.SlotSize
+	hkCJArgs        = coreout.CallJSArgs * mem.SlotSize
 	// An object's flags; the flags under which a define takes the bytecode tier
 	// (defineOwnProp's non-extensible refusal, a scope object's shared slots, a typed array's length, an
 	// object a protector watches); a literal's attributes.

@@ -66,7 +66,7 @@ func arrayFrom(b *kbuild.B) {
 	wholeAnswer(b)
 	other := func() { whole(b, coreout.WholeArrayFrom) }
 	z := b.Const(0)
-	iterKey := b.Load32(realmSlot(b, value.RealmArgsIterSlot, z), cellBody)
+	iterKey := b.Load32(z, mem.HdrIteratorSym)
 	argc := b.Argc()
 	thisK, thisP := b.Var(b.Const(value.KindUndefined)), b.Var(z)
 	b.If(b.GeU(argc, b.Const(3)), func() {

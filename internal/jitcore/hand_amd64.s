@@ -16370,7 +16370,7 @@ TEXT ·handGetterKernelRet(SB), NOSPLIT|NOFRAME, $0-0
 // decline's two instructions and the 2-byte nop are HandoffLen bytes.
 TEXT ·handNativeLand(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ const_hkScratch2(SI), R11
-	JMP  ·handGoCall(SB)
+	JMP  ·handNativeDecline(SB)
 	BYTE $0x66; BYTE $0x90
 	MOVQ const_hkScratch2(SI), R11
 	JMP  R11
@@ -16381,6 +16381,237 @@ TEXT ·nativeLandKernel(SB), NOSPLIT, $0-8
 	MOVQ AX, ret+0(FP)
 	RET
 
+
+// handNativeDecline is handNativeLand's decline: a builtin kernel's call of a JavaScript function
+// (coreout.OutCallJS) machine code makes once the continuation's function is (handKernelCall); any
+// other Go makes in place (handGoCall), the run made again there from its start.
+TEXT ·handNativeDecline(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ const_hkCoreOut(SI), AX
+	CMPL AX, $const_hkOutCallJS
+	JNE  gocall
+	MOVQ $0, const_hkCoreOut(SI)
+	CMPL const_hkKernelCont(SI), $0
+	JEQ  gocall
+	JMP  ·handKernelCall(SB)
+gocall:
+	JMP  ·handGoCall(SB)
+
+// handKernelLand is where a kernel handKernelResume runs again returns, HandoffLen bytes in: its
+// answer, the run pending no more, to the call site's resume (hkScratch2); its decline, at the
+// start (handKernelDecline). The decline's two instructions and the 2-byte nop are HandoffLen bytes.
+TEXT ·handKernelLand(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ const_hkScratch2(SI), R11
+	JMP  ·handKernelDecline(SB)
+	BYTE $0x66; BYTE $0x90
+	MOVL $0, const_hkCorePending(SI)
+	MOVQ $0, const_hkCoreOut(SI)
+	MOVQ const_hkScratch2(SI), R11
+	JMP  R11
+
+// handKernelDecline is handKernelLand's decline: a JavaScript call machine code makes
+// (handKernelCall); anything else Go goes on with in place (handGoCall), running the kernel again
+// with the run's header words (mem.HdrCorePending).
+TEXT ·handKernelDecline(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ const_hkCoreOut(SI), AX
+	MOVQ $0, const_hkCoreOut(SI)
+	CMPL AX, $const_hkOutCallJS
+	JEQ  call
+	JMP  ·handGoCall(SB)
+call:
+	JMP  ·handKernelCall(SB)
+
+// handKernelCall makes a builtin kernel's call of a JavaScript function laid out in the out slots
+// (coreout.OutCallJS, AX the outcome word, the count in its high half), R11 the call site's resume:
+// a frame of the continuation's function (mem.HdrKernelCont) over them, slot 0 the builtin's
+// function cell, the pending run's word (mem.HdrCorePending, cleared while the callee runs) and the
+// count, slot CallJSOps the builtin call's operands, its record the builtin's caller and the call
+// site's resume with dst, this and the function the builtin call's, the rest of it zeroed; the
+// callee entered from it (handCallJS), returning to handKernelResume. A callee but a JavaScript
+// function's, another realm and a full stack leave the call to Go (handGoCall).
+TEXT ·handKernelCall(SB), NOSPLIT|NOFRAME, $0-0
+	SHRQ $32, AX
+	MOVQ const_hkStackSP(SI), BX
+	LEAQ const_hkFrameHeader(SI)(BX*1), R12
+	CMPQ const_hkCJFn(R12), $const_hkKindFunction
+	JNE  togo
+	MOVL const_hkCJFn+8(R12), R10
+	MOVL const_hkObjFlags(SI)(R10*1), R10
+	SHRL $const_hkFuncIDShift, R10
+	JEQ  togo
+	MOVL const_hkKernelCont(SI), R9
+	DECL R9
+	SHLQ $const_hkFnTabShift, R9
+	MOVL const_hkFnTab(SI), R10
+	ADDQ R10, R9
+	ADDQ SI, R9
+	MOVBLZX const_hkFnTabFlags+1(R9), R10
+	CMPB R10, const_hkRealm(SI)
+	JNE  togo
+	MOVL const_hkFnTabFrame(R9), R10
+	ADDQ BX, R10
+	CMPQ R10, const_hkStackLimit(SI)
+	JHI  togo
+	MOVQ R10, const_hkStackSP(SI)
+	MOVL BX, (SI)(BX*1)
+	MOVL const_hkFnTabFrame(R9), R13
+	SUBL $const_hkFrameHeader, R13
+	SHRL $4, R13
+	MOVL R13, 4(SI)(BX*1)
+	// The window past the arguments, to the frame's end, zeroed.
+	ADDQ SI, R10
+	MOVQ AX, R13
+	SHLQ $4, R13
+	LEAQ const_hkCJArgs(R12)(R13*1), R13
+	PXOR X0, X0
+zero:
+	CMPQ R13, R10
+	JCC  zeroed
+	MOVOU X0, (R13)
+	ADDQ $16, R13
+	JMP  zero
+zeroed:
+	MOVL const_hkScratch0(SI), R10
+	MOVL const_hkCorePending(SI), R13
+	ANDL $0xFFFF, R13
+	SHLQ $32, R13
+	ORQ  R13, R10
+	MOVQ AX, R13
+	SHLQ $48, R13
+	ORQ  R13, R10
+	MOVQ $0, (R12)
+	MOVQ R10, 8(R12)
+	MOVL $0, const_hkCorePending(SI)
+	MOVQ $0, const_hkCJOps(R12)
+	MOVQ const_hkScratch1(SI), R10
+	MOVQ R10, const_hkCJOps+8(R12)
+	MOVL const_hkFnTabMeta(R9), R13
+	ADDQ R12, R13
+	MOVQ const_hkCurrent(SI), CX
+	MOVQ CX, (R13)
+	SHRQ $32, CX
+	SHLQ $const_hkFnTabShift, CX
+	MOVL const_hkFnTab(SI), R10
+	ADDQ R10, CX
+	MOVQ R11, R10
+	SUBQ (SI)(CX*1), R10
+	MOVQ const_hkScratch1(SI), CX
+	ANDQ $0xFFFF, CX
+	SHLQ $32, CX
+	ORQ  CX, R10
+	MOVQ R10, 8(R13)
+	MOVOU (DI)(R8*1), X0
+	MOVOU X0, 16(R13)
+	MOVOU 16(DI)(R8*1), X0
+	MOVOU X0, 32(R13)
+	MOVL const_hkKernelCont(SI), CX
+	DECL CX
+	SHLQ $32, CX
+	ORQ  BX, CX
+	MOVQ CX, const_hkCurrent(SI)
+	MOVQ R12, DI
+	MOVL const_hkFnTabConsts(R9), DX
+	ADDQ SI, DX
+	MOVOU const_hkCJFn(DI), X3
+	MOVOU const_hkCJThis(DI), X2
+	MOVQ AX, CX
+	SHLQ $32, CX
+	MOVQ $const_hkCJThis, R8
+	MOVQ (R9), R11
+	ADDQ $const_hkHandoffLen, R11
+	JMP  ·handCallJS(SB)
+togo:
+	JMP  ·handGoCall(SB)
+
+// KCPOP pops the continuation frame whose window DI is: the builtin call's function cell, operands
+// and the call site's resume to the scratch words (hkScratch0 to hkScratch2; the resume in R11 too),
+// HdrCurrent, the window and the constant pool its caller's, CX the operands.
+#define KCPOP \
+	MOVL 8(DI), AX; \
+	MOVQ AX, const_hkScratch0(SI); \
+	MOVQ const_hkCJOps+8(DI), CX; \
+	MOVQ CX, const_hkScratch1(SI); \
+	MOVL const_hkKernelCont(SI), R9; \
+	DECL R9; \
+	SHLQ $const_hkFnTabShift, R9; \
+	MOVL const_hkFnTab(SI), R10; \
+	ADDQ R10, R9; \
+	MOVL const_hkFnTabMeta(SI)(R9*1), R10; \
+	ADDQ DI, R10; \
+	LEAQ -const_hkFrameHeader(DI), R12; \
+	SUBQ SI, R12; \
+	MOVQ R12, const_hkStackSP(SI); \
+	MOVQ (R10), AX; \
+	MOVQ AX, const_hkCurrent(SI); \
+	MOVQ 8(R10), BX; \
+	MOVL AX, R12; \
+	LEAQ const_hkFrameHeader(SI)(R12*1), DI; \
+	SHRQ $32, AX; \
+	SHLQ $const_hkFnTabShift, AX; \
+	MOVL const_hkFnTab(SI), R12; \
+	ADDQ R12, AX; \
+	MOVL const_hkFnTabConsts(SI)(AX*1), DX; \
+	ADDQ SI, DX; \
+	MOVL BX, BX; \
+	ADDQ (SI)(AX*1), BX; \
+	MOVQ BX, const_hkScratch2(SI); \
+	MOVQ BX, R11
+
+// handKernelResume is where a continuation frame's call returns, its answer in the out slot past the
+// frame: the kernel run again (coreout.InResume) with the frame's state, aux and first operand and
+// the answer, the frame popped, the run pending (mem.HdrCorePending) until it ends at
+// handKernelLand.
+TEXT ·handKernelResume(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ const_hkStackSP(SI), AX
+	MOVOU const_hkFrameHeader(SI)(AX*1), X0
+	MOVOU X0, const_hkCoreCallX(SI)
+	MOVQ const_hkCJState+8(DI), AX
+	MOVQ AX, const_hkCoreResume(SI)
+	MOVQ const_hkCJAux+8(DI), AX
+	MOVQ AX, const_hkCoreResumeAux(SI)
+	MOVOU const_hkCJFirst(DI), X0
+	MOVOU X0, const_hkCoreCallY(SI)
+	MOVL $const_hkInResume, AX
+	MOVQ AX, const_hkCoreOut(SI)
+	KCPOP
+	MOVL const_hkScratch0(SI), AX
+	MOVL const_hkFuncFlags(SI)(AX*1), R9
+	SHRL $const_hkNativeShift, R9
+	MOVL R9, const_hkCorePending(SI)
+	MOVQ CX, R8
+	SHRQ $16, R8
+	ANDQ $0xFFFF, R8
+	SHLQ $4, R8
+	LEAQ ·handKernelLand+const_hkHandoffLen(SB), R11
+	MOVQ const_hkJitCore(SI), R10
+	MOVQ -8(R10)(R9*8), R10
+	JMP  R10
+
+// handKernelHandoff is where a continuation frame's call hands off: the frame popped, the pending
+// run's word back, and the run Go's, in place (handGoCall).
+TEXT ·handKernelHandoff(SB), NOSPLIT|NOFRAME, $0-0
+	MOVL 12(DI), AX
+	ANDL $0xFFFF, AX
+	MOVL AX, const_hkCorePending(SI)
+	KCPOP
+	JMP  ·handGoCall(SB)
+
+// kernelResumeKernel is handKernelResume's address.
+TEXT ·kernelResumeKernel(SB), NOSPLIT, $0-8
+	MOVQ $·handKernelResume(SB), AX
+	MOVQ AX, ret+0(FP)
+	RET
+
+// kernelHandoffKernel is handKernelHandoff's address.
+TEXT ·kernelHandoffKernel(SB), NOSPLIT, $0-8
+	MOVQ $·handKernelHandoff(SB), AX
+	MOVQ AX, ret+0(FP)
+	RET
+
+// kernelLandKernel is handKernelLand's address.
+TEXT ·kernelLandKernel(SB), NOSPLIT, $0-8
+	MOVQ $·handKernelLand(SB), AX
+	MOVQ AX, ret+0(FP)
+	RET
 // getterKernelRetKernel is handGetterKernelRet's address.
 TEXT ·getterKernelRetKernel(SB), NOSPLIT, $0-8
 	MOVQ $·handGetterKernelRet(SB), AX

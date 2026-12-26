@@ -16335,12 +16335,211 @@ answered:
 TEXT ·handNativeLand(SB), NOSPLIT|NOFRAME, $0-0
 	B    answered
 	MOVD const_hkScratch2(R1), R17
-	MOVD const_hkGoCall(R1), R16
-	JMP  (R16)
+	B    ·handNativeDecline(SB)
 answered:
 	MOVD const_hkScratch2(R1), R17
 	JMP  (R17)
 
+
+// handNativeDecline is handNativeLand's decline: hand_amd64.s's.
+TEXT ·handNativeDecline(SB), NOSPLIT|NOFRAME, $0-0
+	MOVD const_hkCoreOut(R1), R4
+	MOVWU R4, R5
+	CMP  $const_hkOutCallJS, R5
+	BNE  gocall
+	MOVD ZR, const_hkCoreOut(R1)
+	MOVWU const_hkKernelCont(R1), R5
+	CBZW R5, gocall
+	B    ·handKernelCall(SB)
+gocall:
+	MOVD const_hkGoCall(R1), R16
+	JMP  (R16)
+
+// handKernelLand is where a kernel handKernelResume runs again returns: its answer, the run pending
+// no more, to the call site's resume (hkScratch2); its decline, 4 bytes on (handKernelDecline).
+TEXT ·handKernelLand(SB), NOSPLIT|NOFRAME, $0-0
+	B    answered
+	MOVD const_hkScratch2(R1), R17
+	B    ·handKernelDecline(SB)
+answered:
+	MOVW ZR, const_hkCorePending(R1)
+	MOVD ZR, const_hkCoreOut(R1)
+	MOVD const_hkScratch2(R1), R17
+	JMP  (R17)
+
+// handKernelDecline is handKernelLand's decline: hand_amd64.s's.
+TEXT ·handKernelDecline(SB), NOSPLIT|NOFRAME, $0-0
+	MOVD const_hkCoreOut(R1), R4
+	MOVD ZR, const_hkCoreOut(R1)
+	MOVWU R4, R5
+	CMP  $const_hkOutCallJS, R5
+	BNE  gocall
+	B    ·handKernelCall(SB)
+gocall:
+	MOVD const_hkGoCall(R1), R16
+	JMP  (R16)
+
+// handKernelCall: hand_amd64.s's, R4 the outcome word, R17 the call site's resume and R3 the builtin
+// call's operands; the callee in hkScratch2 and this in hkScratch0 for handCallJS.
+TEXT ·handKernelCall(SB), NOSPLIT|NOFRAME, $0-0
+	LSR  $32, R4, R4
+	MOVD const_hkStackSP(R1), R5
+	ADD  R5, R1, R12
+	ADD  $const_hkFrameHeader, R12, R12
+	MOVD const_hkCJFn(R12), R7
+	CMP  $const_hkKindFunction, R7
+	BNE  togo
+	MOVWU const_hkCJFn+8(R12), R7
+	ADD  R7, R1, R7
+	MOVWU const_hkObjFlags(R7), R7
+	LSRW $const_hkFuncIDShift, R7, R7
+	CBZW R7, togo
+	MOVWU const_hkKernelCont(R1), R6
+	SUBW $1, R6, R6
+	MOVWU const_hkFnTab(R1), R7
+	ADD  R1, R7, R7
+	ADD  R6<<const_hkFnTabShift, R7, R6
+	MOVBU const_hkFnTabFlags+1(R6), R7
+	MOVBU const_hkRealm(R1), R8
+	CMP  R8, R7
+	BNE  togo
+	MOVWU const_hkFnTabFrame(R6), R7
+	ADD  R5, R7, R7
+	MOVD const_hkStackLimit(R1), R8
+	CMP  R8, R7
+	BHI  togo
+	MOVD R7, const_hkStackSP(R1)
+	ADD  R5, R1, R8
+	MOVW R5, (R8)
+	MOVWU const_hkFnTabFrame(R6), R10
+	SUB  $const_hkFrameHeader, R10, R10
+	LSR  $4, R10, R10
+	MOVW R10, 4(R8)
+	// The window past the arguments, to the frame's end, zeroed.
+	ADD  R7, R1, R11
+	ADD  $const_hkCJArgs, R12, R10
+	ADD  R4<<4, R10, R10
+zero:
+	CMP  R11, R10
+	BHS  zeroed
+	STP  (ZR, ZR), (R10)
+	ADD  $16, R10, R10
+	B    zero
+zeroed:
+	MOVWU const_hkScratch0(R1), R10
+	MOVWU const_hkCorePending(R1), R11
+	AND  $0xFFFF, R11, R11
+	ORR  R11<<32, R10, R10
+	ORR  R4<<48, R10, R10
+	STP  (ZR, R10), (R12)
+	MOVW ZR, const_hkCorePending(R1)
+	MOVD const_hkScratch1(R1), R10
+	STP  (ZR, R10), const_hkCJOps(R12)
+	MOVWU const_hkFnTabMeta(R6), R13
+	ADD  R12, R13, R13
+	MOVD const_hkCurrent(R1), R10
+	LSR  $32, R10, R11
+	MOVWU const_hkFnTab(R1), R14
+	ADD  R1, R14, R14
+	ADD  R11<<const_hkFnTabShift, R14, R14
+	MOVD (R14), R14
+	SUB  R14, R17, R11
+	MOVD const_hkScratch1(R1), R14
+	AND  $0xFFFF, R14, R14
+	ORR  R14<<32, R11, R11
+	STP  (R10, R11), (R13)
+	LDP  (R3), (R10, R11)
+	STP  (R10, R11), 16(R13)
+	LDP  16(R3), (R10, R11)
+	STP  (R10, R11), 32(R13)
+	MOVWU const_hkKernelCont(R1), R10
+	SUB  $1, R10, R10
+	ORR  R10<<32, R5, R10
+	MOVD R10, const_hkCurrent(R1)
+	MOVD R12, R0
+	MOVWU const_hkFnTabConsts(R6), R2
+	ADD  R1, R2, R2
+	LDP  const_hkCJFn(R0), (R10, R11)
+	STP  (R10, R11), const_hkScratch2(R1)
+	LDP  const_hkCJThis(R0), (R10, R11)
+	STP  (R10, R11), const_hkScratch0(R1)
+	ADD  $const_hkCJThis, R0, R3
+	LSL  $32, R4, R9
+	MOVD (R6), R17
+	B    ·handCallJS(SB)
+togo:
+	MOVD const_hkGoCall(R1), R16
+	JMP  (R16)
+
+// KCPOP: hand_amd64.s's, the window R0, the constant pool R2, R9 the operands and the resume in R17.
+#define KCPOP \
+	MOVWU 8(R0), R4; \
+	MOVD R4, const_hkScratch0(R1); \
+	MOVD const_hkCJOps+8(R0), R9; \
+	MOVD R9, const_hkScratch1(R1); \
+	MOVWU const_hkKernelCont(R1), R6; \
+	SUBW $1, R6, R6; \
+	MOVWU const_hkFnTab(R1), R7; \
+	ADD  R1, R7, R7; \
+	ADD  R6<<const_hkFnTabShift, R7, R6; \
+	MOVWU const_hkFnTabMeta(R6), R10; \
+	ADD  R0, R10, R10; \
+	SUB  R1, R0, R11; \
+	SUB  $const_hkFrameHeader, R11, R11; \
+	MOVD R11, const_hkStackSP(R1); \
+	LDP  (R10), (R11, R12); \
+	MOVD R11, const_hkCurrent(R1); \
+	MOVWU R11, R13; \
+	ADD  R13, R1, R0; \
+	ADD  $const_hkFrameHeader, R0, R0; \
+	LSR  $32, R11, R11; \
+	MOVWU const_hkFnTab(R1), R13; \
+	ADD  R1, R13, R13; \
+	ADD  R11<<const_hkFnTabShift, R13, R13; \
+	MOVWU const_hkFnTabConsts(R13), R2; \
+	ADD  R1, R2, R2; \
+	MOVWU R12, R12; \
+	MOVD (R13), R14; \
+	ADD  R14, R12, R17; \
+	MOVD R17, const_hkScratch2(R1)
+
+// handKernelResume: hand_amd64.s's.
+TEXT ·handKernelResume(SB), NOSPLIT|NOFRAME, $0-0
+	MOVD const_hkStackSP(R1), R4
+	ADD  R4, R1, R4
+	LDP  const_hkFrameHeader(R4), (R5, R6)
+	STP  (R5, R6), const_hkCoreCallX(R1)
+	MOVD const_hkCJState+8(R0), R5
+	MOVD R5, const_hkCoreResume(R1)
+	MOVD const_hkCJAux+8(R0), R5
+	MOVD R5, const_hkCoreResumeAux(R1)
+	LDP  const_hkCJFirst(R0), (R5, R6)
+	STP  (R5, R6), const_hkCoreCallY(R1)
+	MOVW $const_hkInResume, R5
+	MOVD R5, const_hkCoreOut(R1)
+	KCPOP
+	MOVWU const_hkScratch0(R1), R4
+	ADD  R4, R1, R4
+	MOVWU const_hkFuncFlags(R4), R7
+	LSRW $const_hkNativeShift, R7, R7
+	MOVW R7, const_hkCorePending(R1)
+	SUB  $1, R7, R7
+	LSR  $16, R9, R3
+	AND  $0xFFFF, R3, R3
+	ADD  R3<<4, R0, R3
+	MOVD $·handKernelLand(SB), R17
+	MOVD const_hkJitCore(R1), R16
+	MOVD (R16)(R7<<3), R16
+	JMP  (R16)
+
+// handKernelHandoff: hand_amd64.s's.
+TEXT ·handKernelHandoff(SB), NOSPLIT|NOFRAME, $0-0
+	MOVWU 12(R0), R4
+	AND  $0xFFFF, R4, R4
+	MOVW R4, const_hkCorePending(R1)
+	KCPOP
+	MOVD const_hkGoCall(R1), R16
+	JMP  (R16)
 // handSiteMiss: hand_amd64.s's, the miss path's address in R17.
 TEXT ·handSiteMiss(SB), NOSPLIT|NOFRAME, $0-0
 	JMP  (R17)
@@ -16469,4 +16668,16 @@ TEXT ·textRange(SB), NOSPLIT, $0-16
 	MOVD $·handTextEnd(SB), R4
 	SUB  R3, R4, R4
 	MOVD R4, n+8(FP)
+	RET
+
+// kernelResumeKernel is handKernelResume's address.
+TEXT ·kernelResumeKernel(SB), NOSPLIT, $0-8
+	MOVD $·handKernelResume(SB), R0
+	MOVD R0, ret+0(FP)
+	RET
+
+// kernelHandoffKernel is handKernelHandoff's address.
+TEXT ·kernelHandoffKernel(SB), NOSPLIT, $0-8
+	MOVD $·handKernelHandoff(SB), R0
+	MOVD R0, ret+0(FP)
 	RET

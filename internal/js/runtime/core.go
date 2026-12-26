@@ -186,16 +186,24 @@ func (vm *VM) core(k jitcore.HandKernel, this value.Value, args []value.Value) (
 			region[i] = v
 			hold(v)
 		case coreout.OutCallJS:
+			if !vm.kernelContTried {
+				// Making the function runs script, past the stack top the call is laid out at: the run is
+				// made again.
+				vm.installKernelCont()
+				if vm.kernelContTried {
+					continue
+				}
+			}
 			slot := func(i int) value.Value { return value.FromPair(vm.mem.ReadSlot(vm.mem.OutSlot(i))) }
 			state, aux, first = slot(coreout.CallJSState).Payload, slot(coreout.CallJSAux).Payload, slot(coreout.CallJSFirst)
 			holdFirst(first)
-			fn, recv := slot(coreout.CallJSFn), slot(coreout.CallJSThis)
-			argv, mark := vm.argTake(int(w >> 32))
-			for i := range argv {
-				argv[i] = slot(coreout.CallJSArgs + i)
+			// The call (this, the function, the arguments), copied off the out slots its frames take.
+			call, mark := vm.argTake(2 + int(w>>32))
+			for i := range call {
+				call[i] = slot(coreout.CallJSThis + i)
 			}
 			vm.coreCalls++
-			v, err := vm.Call(fn, recv, argv)
+			v, err := vm.Call(call[1], call[0], call[2:])
 			vm.argRelease(mark)
 			if err != nil {
 				return value.Undefined, err
@@ -835,7 +843,7 @@ type corePending struct {
 // takeCorePending takes the pending run of kernel k, if any: the header words the run machine code
 // made read, as it found them.
 func (vm *VM) takeCorePending(k jitcore.HandKernel) corePending {
-	if vm.mem.ReadUint32(mem.HdrCorePending) != uint32(k) {
+	if vm.mem.ReadUint32(mem.HdrCorePending) != uint32(k)+1 {
 		return corePending{}
 	}
 	vm.mem.WriteUint32(mem.HdrCorePending, 0)

@@ -75,6 +75,12 @@ const (
 	CallJSArgs
 )
 
+// MaxCallJSArgs is the most arguments a CallJS passes, CallJSSlots the slots its window takes.
+const (
+	MaxCallJSArgs = 3
+	CallJSSlots   = CallJSArgs + MaxCallJSArgs
+)
+
 // ArgcSaturated is the argument count a kernel's ops register holds for a run of more arguments than
 // its 16 bits count: a core builtin's Go entry leaves the count at mem.HdrCoreArgc.
 const ArgcSaturated = 1<<16 - 1
