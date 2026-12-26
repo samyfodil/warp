@@ -318,7 +318,12 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 	t.pyArenaMem(false, []byte{0x8B}, pcRBX, pcRSI, pcR9, mem.FnTabFlagsOff) // mov ebx, its flags
 	t.a.emit(0xF7, 0xC3)                                                     // test ebx, NoDirect
 	t.a.u32(mem.FnTabFlagNoDirect)
-	*slow = append(*slow, t.a.jLongCond(0x85))
+	// A plain call enters a callee whose *args alone keeps it from direct calls (pyVarArgs).
+	varargs := !ctor && !bound && !special && kw == 0 && !t.pyGoEntry
+	noDirect := t.a.jLongCond(0x85)
+	if !varargs {
+		*slow = append(*slow, noDirect)
+	}
 	if ctor {
 		t.a.emit(0xF7, 0xC3) // test ebx, a closure's register
 		t.a.u32(0xFFFF << mem.FnTabPyClosureShift)
@@ -366,6 +371,7 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 		t.pyArenaMem(false, []byte{0x3B}, pcR13, pcRSI, pcR9, mem.PyTabDefaultsNOff) // cmp r13d, [entry defaults]
 		*slow = append(*slow, t.a.jLongCond(0x87))
 	}
+	dicts := t.a.label()
 	t.a.emit(0xF7, 0xC3) // test ebx, PyDicts
 	t.a.u32(mem.FnTabFlagPyDicts)
 	nodict := t.a.jLongCond(0x84)
@@ -387,8 +393,14 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 	if ctor {
 		t.pyNewInstance(b, slow)
 	}
+	pack := -1
+	if varargs {
+		t.a.emit(0xF6, 0xC7, mem.FnTabFlagPyVarArgs>>8) // test bh, PyVarArgs
+		pack = t.a.jLongCond(0x85)
+	}
 
 	// No way back from here: the frame, as mem.PushFrameNoZero writes it.
+	pushed := t.a.label()
 	t.pcMem(true, []byte{0x89}, pcR13, pcRSI, mem.HdrStackSP)                  // mov [sp], r13
 	t.pyArenaMem(false, []byte{0x89}, pcR12, pcRSI, pcR12, 0)                  // mov [frame], r12d: prevSP
 	t.pyArenaMem(false, []byte{0x8B}, pcR13, pcRSI, pcR9, mem.PyTabSlotsOff)   // mov r13d, the frame's slots
@@ -432,6 +444,11 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 		t.storeImm(slot(a)+payloadOff, 0)
 	}
 	t.a.emit(0x0F, 0x57, 0xC9) // xorps xmm1, xmm1
+	varMove := -1
+	if varargs {
+		t.a.emit(0xF6, 0xC7, mem.FnTabFlagPyVarArgs>>8) // test bh, PyVarArgs
+		varMove = t.a.jLongCond(0x85)
+	}
 	move := func(first, n, at uint16) {
 		for i := range n {
 			t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+argument]
@@ -529,6 +546,7 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 	t.a.emit(0x83, 0xE8, 16)                                    // sub eax, 16
 	t.a.emit(0x75, byte(int8(fill-(t.a.label()+2))))            // jnz fill
 	t.a.patchRel32At(nofill, t.a.label())
+	moved := t.a.label()
 	if kw != 0 {
 		// Each keyword's value: to the parameter the cache entry names.
 		t.a.emit(0x49, 0xBB) // mov r11, the cache entry
@@ -580,7 +598,100 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 	t.pyArenaMem(false, []byte{0x8B}, pcRDX, pcRSI, pcR9, mem.FnTabConstsOff)  // mov edx, its constants
 	t.a.emit(0x48, 0x01, 0xF2)                                                 // add rdx, rsi
 	t.a.emit(0xFF, 0xE1)                                                       // jmp rcx
+	if varargs {
+		t.pyVarArgs(method, b, c, noDirect, dicts, pack, pushed, varMove, moved, slow)
+	}
 	return cont
+}
+
+// pyVarArgs is pyEnter's way for a callee whose entry has FnTabFlagPyVarArgs (its NoDirect jump at
+// noDirect), out of line: more arguments than its parameters, the checks from dicts on, the tuple of
+// the arguments past the parameters made in the jitcore (HandPyPackArgs, at pack) in the slot of the
+// first of them, then from pushed the frame, and at varMove the parameters and the tuple moved into
+// it, going on at moved with no defaults to fill.
+func (t *tmpl) pyVarArgs(method bool, b, c uint16, noDirect, dicts, pack, pushed, varMove, moved int, slow *[]int) {
+	// first: rdi+r10 the first argument, r12d how many (without self, one fewer from slot b+2).
+	first := func() {
+		t.a.emit(0x41, 0xBA) // mov r10d, the first argument's offset
+		t.a.u32(slot(b + 1))
+		t.a.emit(0x41, 0xBC) // mov r12d, the arguments
+		t.a.u32(uint32(c))
+		if method {
+			t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+b+1 kind], 0: no self
+			t.a.u32(slot(b + 1))
+			t.a.emit(0)
+			self := t.a.jLongCond(0x85)
+			t.a.emit(0x41, 0x83, 0xC2, 16) // add r10d, 16
+			t.a.emit(0x41, 0xFF, 0xCC)     // dec r12d
+			t.a.patchRel32At(self, t.a.label())
+		}
+	}
+	t.a.patchRel32At(noDirect, t.a.label())
+	t.a.emit(0xF6, 0xC7, mem.FnTabFlagPyVarArgs>>8) // test bh, PyVarArgs
+	*slow = append(*slow, t.a.jLongCond(0x84))
+	first()
+	t.pyArenaMem(false, []byte{0x3B}, pcR12, pcRSI, pcR9, mem.FnTabParamsOff) // cmp r12d, [entry params]
+	*slow = append(*slow, t.a.jLongCond(0x86))
+	t.a.patchRel32At(t.pyJmp(), dicts)
+
+	t.a.patchRel32At(pack, t.a.label())
+	first()
+	t.a.emit(0x48, 0x8B, 0x86) // mov rax, [rsi+HdrJitCore]
+	t.a.u32(uint32(mem.HdrJitCore))
+	t.a.emit(0x48, 0x8B, 0x80) // mov rax, [rax+8*index]
+	t.a.u32(uint32(8 * jitcore.HandIndex(jitcore.HandPyPackArgs)))
+	t.a.emit(0x4C, 0x8D, 0x1D) // lea r11, [rip+packed]
+	packed := t.a.label()
+	t.a.u32(0)
+	t.a.emit(0xFF, 0xE0) // jmp rax
+	// The kernel's handoff, its HandoffLen bytes: the call's.
+	*slow = append(*slow, t.pyJmp())
+	for range jitcore.HandoffLen - 5 {
+		t.a.emit(0xCC)
+	}
+	t.a.patchRel32At(packed, t.a.label())
+	t.pyReloadEntry()
+	t.a.patchRel32At(t.pyJmp(), pushed)
+
+	// The parameters and the tuple after them.
+	t.a.patchRel32At(varMove, t.a.label())
+	t.a.emit(0x4C, 0x8D, 0x97) // lea r10, [rdi+b+1]
+	t.a.u32(slot(b + 1))
+	if method {
+		t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+b+1 kind], 0: no self
+		t.a.u32(slot(b + 1))
+		t.a.emit(0)
+		self := t.a.jLongCond(0x85)
+		t.a.emit(0xF3, 0x41, 0x0F, 0x7F, 0x0A) // movdqu [r10], xmm1
+		t.a.emit(0x49, 0x83, 0xC2, 16)         // add r10, 16
+		t.a.patchRel32At(self, t.a.label())
+	}
+	t.pyArenaMem(true, []byte{0x8D}, pcR13, pcRSI, pcR12, mem.FrameHeaderSize) // lea r13, the callee's window
+	t.pyArenaMem(false, []byte{0x8B}, pcRAX, pcRSI, pcR9, mem.FnTabParamsOff)  // mov eax, [entry params]
+	t.a.emit(0xFF, 0xC0)                                                       // inc eax
+	t.a.emit(0xC1, 0xE0, 0x04)                                                 // shl eax, 4: the bytes to move
+	t.a.emit(0x45, 0x31, 0xDB)                                                 // xor r11d, r11d
+	loop := t.a.label()
+	t.a.emit(0xF3, 0x43, 0x0F, 0x6F, 0x04, 0x1A)       // movdqu xmm0, [r10+r11]
+	t.a.emit(0xF3, 0x43, 0x0F, 0x7F, 0x44, 0x1D, 0x00) // movdqu [r13+r11], xmm0
+	t.a.emit(0xF3, 0x43, 0x0F, 0x7F, 0x0C, 0x1A)       // movdqu [r10+r11], xmm1
+	t.a.emit(0x49, 0x83, 0xC3, 16)                     // add r11, 16
+	t.a.emit(0x41, 0x39, 0xC3)                         // cmp r11d, eax
+	t.a.emit(0x72, byte(int8(loop-(t.a.label()+2))))   // jb loop
+	t.a.patchRel32At(t.pyJmp(), moved)
+}
+
+// pyReloadEntry loads again what the frame's push reads of the callee (r8 its index) once a kernel
+// used the registers: r12 the stack pointer, r9 the entry, rcx its code and r13 past the frame.
+func (t *tmpl) pyReloadEntry() {
+	t.pcMem(true, []byte{0x8B}, pcR12, pcRSI, mem.HdrStackSP)              // mov r12, sp
+	t.pcMem(false, []byte{0x8B}, pcR9, pcRSI, mem.HdrFnTable)              // mov r9d, the table's body
+	t.a.emit(0x4C, 0x89, 0xC1)                                             // mov rcx, r8
+	t.a.emit(0x48, 0xC1, 0xE1, mem.FnTabEntryShift)                        // shl rcx, FnTabEntryShift
+	t.a.emit(0x49, 0x01, 0xC9)                                             // add r9, rcx: the entry
+	t.pyArenaMem(true, []byte{0x8B}, pcRCX, pcRSI, pcR9, mem.FnTabAddrOff) // mov rcx, its code
+	t.pyArenaMem(false, []byte{0x8B}, pcR13, pcRSI, pcR9, mem.FnTabFrameOff)
+	t.a.emit(0x4D, 0x01, 0xE5) // add r13, r12
 }
 
 // pyNewInstance makes the instance of the class in slot b from its construct plan, in the jitcore
@@ -826,7 +937,9 @@ func (b *TemplateBuf) PyGoEntry(n uint16) []byte {
 		t.pyIncRefLive(pcRAX, pcR8, pcR11)
 	}
 	t.pcMem(false, []byte{0x8B}, pcR10, pcRDI, slot(1)+payloadOff) // mov r10d, the function object
+	t.pyGoEntry = true
 	cont := t.pyEnter(false, false, 0, 1, n, 0, false, &slow)
+	t.pyGoEntry = false
 	if len(t.t.Exits) != 0 {
 		panic("amd64: a Go entry's way in exits")
 	}

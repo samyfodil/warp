@@ -396,6 +396,11 @@ const (
 	// FnTabRealmShift places the callee's realm number (HdrRealmID) in the flags word's bits 8-15:
 	// the call stub enters it only from code of the same realm.
 	FnTabRealmShift = 8
+	// FnTabFlagPyVarArgs: a Python entry (which has no realm) with FnTabFlagNoDirect for its *args
+	// parameter alone (no **kwargs, no keyword-only parameter, neither a generator nor a coroutine).
+	// A plain call template enters it with more arguments than its parameters: those past them make
+	// the tuple in the register after the parameters (jitcore's HandPyPackArgs).
+	FnTabFlagPyVarArgs = 1 << 8
 	// FnTabUpvalShift: for a callee with neither FnTabFlagArgc nor FnTabFlagRest, the flags word's
 	// high 16 bits are 1 + the upvalue whose value is all its code returns (get() { return v; }), 0
 	// for any other: a getter call answers that upvalue's value without a frame.

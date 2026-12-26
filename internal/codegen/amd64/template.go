@@ -1402,7 +1402,10 @@ type tmpl struct {
 	pySpecial []uint16
 	// pyBound is a call template's call of a bound method of a Python function: self, from the method,
 	// counted one more, is the first parameter and the function the record's.
-	pyBound       bool
+	pyBound bool
+	// pyGoEntry is a Go entry's way in (PyGoEntry), whose arguments Go still holds: a *args tuple
+	// made of them would not be their last holder, as CPython's is, so such a callee is left to Go.
+	pyGoEntry     bool
 	pySpecialName uint32
 	pyName        uint32
 	// pyHeld is the registers a call lets go of whose objects something else keeps (a keyword call's
