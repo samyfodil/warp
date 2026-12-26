@@ -13,6 +13,31 @@ import (
 // name, a deleted entry.
 const propHidden = value.PropAccessor | value.PropPrivate | value.PropDeleted
 
+// plainCellSize is a plain object cell's size, value.DirectProps entries.
+const plainCellSize = (mem.CellHeaderSize + value.ObjBodySize + 7) &^ 7
+
+// probe is an entry a field load tries: the direct entry idx, or ext, the first extension cell's entry
+// idx-value.DirectProps.
+type probe struct {
+	idx int
+	ext bool
+}
+
+// probes is the entries a field load of own, else own2, tries: an index past the direct ones names
+// the direct entry of a cell with more, else the extension cell's.
+func probes(own, own2 int) []probe {
+	var ps []probe
+	for _, idx := range []int{own, own2} {
+		if idx >= 0 {
+			ps = append(ps, probe{idx, false})
+		}
+		if idx >= value.DirectProps {
+			ps = append(ps, probe{idx, true})
+		}
+	}
+	return ps
+}
+
 // CheckPlain is general register g = the ref of the plain object (an object cell with no internal
 // cell) window slot r holds, and the branch sites taken when it holds anything else.
 func (h *HotAsm) CheckPlain(g int, r uint16) []int {
@@ -54,6 +79,30 @@ func (h *HotAsm) StoreObjRef(r uint16, g int) {
 // name or a deleted entry, a shared slot or a hole.
 func (h *HotAsm) LoadField(x, g int, key uint16, own, own2 int) []int {
 	h.arenaAddr(g)
+	return h.field(x, key, own, own2)
+}
+
+// LoadProto is Q x = the data property at direct entry own of the prototype the shape word at arena
+// ref at proves the plain object whose ref W g holds has, the way's data word (tier2 OpLoadProto);
+// and the branch sites taken when the object has another shape or the entry does not hold the name
+// as LoadField's must.
+func (h *HotAsm) LoadProto(x, g int, key uint16, own int, at uint32) []int {
+	h.arenaAddr(g)
+	h.a.movImm64(17, uint64(at))
+	h.a.ldrRegW(16, regArena, 17) // the shape
+	h.a.ldrW(17, 9, mem.CellHeaderSize+value.ObjShapeOff)
+	h.a.emit32(0x6B11021F) // cmp w16, w17
+	miss := []int{h.bcond(1)}
+	h.a.movImm64(17, uint64(at+value.ICWayDataOff-value.ICWayShapeOff))
+	h.a.ldrRegW(16, regArena, 17) // the prototype
+	h.arenaAddr(16)
+	return append(miss, h.field(x, key, own, -1)...)
+}
+
+// field is LoadField of the object whose cell X9 addresses. An index past the direct ones is a direct
+// entry of a bigger cell or one of the first extension cell of a plain object cell of the usual size,
+// whose address then replaces the object's in X9: such an index is the only one.
+func (h *HotAsm) field(x int, key uint16, own, own2 int) []int {
 	if d := uint32(key)*slotSize + payloadOff; d/8 <= 0xFFF {
 		h.a.ldrX(17, regConsts, d) // the key's ref, the payload's low word
 	} else {
@@ -62,17 +111,25 @@ func (h *HotAsm) LoadField(x, g int, key uint16, own, own2 int) []int {
 	}
 	hidden := logImm32(propHidden)
 	var done, miss []int
-	for _, idx := range []int{own, own2} {
-		if idx < 0 {
-			continue
-		}
+	for _, p := range probes(own, own2) {
+		idx := p.idx
 		for _, s := range miss {
 			h.Patch(s, h.Len())
 		}
 		e := uint32(hotEntries + idx*value.PropEntrySize)
-		h.a.ldrW(16, 9, 4)                                           // the cell's size
-		h.a.emit32(0x7100001F | (e+value.PropEntrySize)<<10 | 16<<5) // cmp w16, #end of the entry
-		miss = []int{h.bcond(3)}                                     // b.lo
+		h.a.ldrW(16, 9, 4) // the cell's size
+		if !p.ext {
+			h.a.emit32(0x7100001F | (e+value.PropEntrySize)<<10 | 16<<5) // cmp w16, #end of the entry
+			miss = []int{h.bcond(3)}                                     // b.lo
+		} else {
+			h.a.emit32(0x7100001F | plainCellSize<<10 | 16<<5) // cmp w16, #a plain object cell's size
+			miss = []int{h.bcond(1)}
+			h.a.ldrW(16, 9, mem.CellHeaderSize+value.ObjNextOff)
+			miss = append(miss, len(h.a.buf))
+			h.a.emit32(0x34000000 | 16) // cbz w16
+			h.arenaAddr(16)
+			e = uint32(mem.CellHeaderSize + value.ExtEntriesOff + (idx-value.DirectProps)*value.PropEntrySize)
+		}
 		h.a.ldrW(16, 9, e+value.PropNameOff)
 		h.a.emit32(0x6B11021F) // cmp w16, w17
 		miss = append(miss, h.bcond(1))
@@ -84,7 +141,12 @@ func (h *HotAsm) LoadField(x, g int, key uint16, own, own2 int) []int {
 			h.a.cmpXImm(16, k)
 			miss = append(miss, h.bcond(0))
 		}
-		h.a.emit32(0x3CC00000 | (e+value.PropValueOff)<<12 | 9<<5 | uint32(x)) // ldur qx, [x9, value]
+		if d := e + value.PropValueOff; d <= 0xFF {
+			h.a.emit32(0x3CC00000 | d<<12 | 9<<5 | uint32(x)) // ldur qx, [x9, value]
+		} else {
+			h.a.emit32(0x91000000 | d<<10 | 9<<5 | 16) // add x16, x9, #value
+			h.a.emit32(0x3CC00000 | 16<<5 | uint32(x)) // ldur qx, [x16]
+		}
 		done = append(done, h.Jump())
 	}
 	for _, s := range done {

@@ -960,7 +960,7 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 		}
 		fr.generic(ip, op, a, b, c)
 	case bytecode.OpGetProp:
-		if !fr.getOwn(ip, a, b, c) {
+		if !fr.getOwn(ip, a, b, c) && !fr.getProto(ip, a, b, c) {
 			fr.generic(ip, op, a, b, c)
 		}
 	case bytecode.OpSetProp:
@@ -991,7 +991,7 @@ func (fr *frame) getOwn(ip int, a, b, c uint16) bool {
 		return false
 	}
 	own, own2, ok := pf.Prop(fr.fn, ip)
-	if !ok || own < 0 || own >= value.DirectProps || own2 >= value.DirectProps || own2 == own {
+	if !ok || own < 0 || own >= value.DirectProps+value.ExtProps || own >= value.DirectProps && own2 >= 0 || own2 >= value.DirectProps || own2 == own {
 		return false
 	}
 	recv := fr.use(b, ip)
@@ -1001,6 +1001,30 @@ func (fr *frame) getOwn(ip int, a, b, c uint16) bool {
 	obj := fr.guard(OpCheckPlain, RepTagged, ip, recv)
 	ld := fr.guard(OpLoadField, RepTagged, ip, obj)
 	ld.Aux = PropAux(c, own, own2)
+	fr.write(a, ld)
+	return true
+}
+
+// getProto builds property read ip (a = b.<constant c>) as a load from the prototype the receiver's
+// shape proves it has and lacks the name in (PropFeedback.Proto), each guard deopting to the read. It
+// reports whether it did.
+func (fr *frame) getProto(ip int, a, b, c uint16) bool {
+	pf, ok := fr.b.fb.(PropFeedback)
+	if !ok || fr.depth > 0 || fr.fn.Art != fr.b.f.Fn.Art {
+		return false
+	}
+	at, own, ok := pf.Proto(fr.fn, ip)
+	if !ok || own < 0 || own >= value.DirectProps {
+		return false
+	}
+	recv := fr.use(b, ip)
+	if recv.Rep != RepTagged {
+		return false
+	}
+	obj := fr.guard(OpCheckPlain, RepTagged, ip, recv)
+	ld := fr.guard(OpLoadProto, RepTagged, ip, obj)
+	ld.Aux = PropAux(c, own, -1)
+	ld.AuxV = value.Value{Payload: uint64(at)}
 	fr.write(a, ld)
 	return true
 }

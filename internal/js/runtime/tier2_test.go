@@ -15,6 +15,7 @@ import (
 	"github.com/samyfodil/warp/internal/baseline"
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/compiler"
+	"github.com/samyfodil/warp/internal/hot"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/parser"
 	"github.com/samyfodil/warp/internal/value"
@@ -313,6 +314,49 @@ func TestTier2ReoptimizeByName(t *testing.T) {
 	}
 	if s, _ := v.vm.Tier2Stats(); s.Reoptimized != 1 || s.Reverted != 0 {
 		t.Errorf("%+v, want one recompile", s)
+	}
+}
+
+// A function called once, whose one activation ticks warm on its baseline code, gets its recording
+// body installed at another function's yield (g's loop ticks it far more often); it moves onto the
+// body at its next tick (OSR), which records the window after, so its compile waits for that window:
+// its property read is a field load.
+//
+// Ablate: make tier2MaxWaits 0; f compiles with nothing recorded and emits no field load.
+func TestTier2WaitsForRecording(t *testing.T) {
+	defer SetTier2ForTest("", 0)()
+	defer SetTier2ThresholdsForTest(20, 400)()
+	defer compiler.SetInlineForTest(false)()
+	src := `const g = [function(i) { let r = 0; for (let k = 0; k < 16; k++) r += k & i; return r; }][0];
+		function f(o, n) { let s = 0; for (let i = 0; i < n; i++) s += o.x + g(i); return s; }
+		String(f({ x: 1 }, 2000000))`
+	want := evalStrTier(t, src)
+	prog, err := parser.Parse("test.js", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	art, err := compiler.Compile(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := hot.FieldLoadsForTest()
+	v := New(mem.New(1<<24, 1<<17), WithNative(), WithTier2("b"))
+	if err := v.LoadProgram(art); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := v.Run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := v.strContentBE(got.Ref()); s != want {
+		t.Fatalf("tier 2 %q, bytecode %q", s, want)
+	}
+	if hot.FieldLoadsForTest() == before {
+		s, _ := v.Tier2Stats()
+		t.Fatalf("f emitted no field load: %+v", s)
 	}
 }
 

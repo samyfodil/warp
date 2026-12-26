@@ -67,6 +67,10 @@ type PropFeedback interface {
 	// last one own and the one before own2 (-1 for none). ok is false when the site has no such
 	// feedback: it never read a plain receiver's own property.
 	Prop(fn *Fn, ip int) (own, own2 int, ok bool)
+	// Proto is, for property read ip of fn whose plain receivers all had one shape and found the name
+	// in their prototype's own entries, the arena ref of a shape word holding that shape (OpLoadProto)
+	// and the prototype's direct entry the name was at. ok is false for any other site.
+	Proto(fn *Fn, ip int) (at uint32, own int, ok bool)
 }
 
 // SiteFeedback is Feedback from per-site records, as a backend gathers them from the runtime's

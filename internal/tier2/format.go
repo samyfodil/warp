@@ -62,7 +62,7 @@ func (v *Value) LongString() string {
 		default:
 			fmt.Fprintf(&sb, " %d", v.Aux)
 		}
-	case OpLoadConst, OpLoadReg, OpParam, OpGeneric, OpGenericTest, OpKindIs, OpCheckToken, OpLoadField, OpStoreField,
+	case OpLoadConst, OpLoadReg, OpParam, OpGeneric, OpGenericTest, OpKindIs, OpCheckToken, OpLoadField, OpStoreField, OpLoadProto,
 		OpCheckEpoch, OpLoadHolder, OpCallKernel, OpUpvalBox, OpCheckCallee, OpKArgKind, OpKArgPayload, OpKLoad8,
 		OpKLoad16, OpKLoad32, OpKLoad64, OpKStore8, OpKStore32, OpKStore64, OpKShl, OpKShrU, OpKSar, OpKArgAt:
 		fmt.Fprintf(&sb, " [%d]", v.Aux)

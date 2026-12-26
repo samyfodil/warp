@@ -38,7 +38,7 @@ var sigs = map[Op]sig{
 	OpEqF64: {f64x2, RepBool}, OpNeF64: {f64x2, RepBool},
 	OpNot: {[]Rep{RepBool}, RepBool}, OpStrictEq: {[]Rep{RepTagged, RepTagged}, RepBool},
 	OpIsNullish: {tag1, RepBool}, OpKindIs: {tag1, RepBool},
-	OpCheckToken: {tag1, RepTagged}, OpCheckPlain: {tag1, RepTagged}, OpLoadField: {tag1, RepTagged},
+	OpCheckToken: {tag1, RepTagged}, OpCheckPlain: {tag1, RepTagged}, OpLoadField: {tag1, RepTagged}, OpLoadProto: {tag1, RepTagged},
 	OpStoreField: {[]Rep{RepTagged, RepTagged}, RepNone}, OpCheckEpoch: {nil, RepNone},
 	OpLoadHolder: {nil, RepTagged}, OpCheckCallee: {tag1, RepTagged}, OpNewObject: {nil, RepTagged},
 	OpPoll: {nil, RepNone}, OpFuncObj: {nil, RepTagged}, OpUpvalBox: {tag1, RepTagged}, OpLoadBox: {tag1, RepTagged},

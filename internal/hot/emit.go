@@ -190,7 +190,7 @@ func held(v *tier2.Value) int {
 // inVec reports whether tagged value v is held whole in an FP register: a box's value or a
 // property's.
 func inVec(v *tier2.Value) bool {
-	return v.Rep == tier2.RepTagged && (v.Op == tier2.OpLoadBox || v.Op == tier2.OpCheckInit || v.Op == tier2.OpLoadField)
+	return v.Rep == tier2.RepTagged && (v.Op == tier2.OpLoadBox || v.Op == tier2.OpCheckInit || v.Op == tier2.OpLoadField || v.Op == tier2.OpLoadProto)
 }
 
 func isGP(v *tier2.Value) bool {
@@ -273,6 +273,10 @@ func unsupported(f *tier2.Func) string {
 			case tier2.OpLoadField:
 				if root(v.Args[0]).Op != tier2.OpCheckPlain || int(tier2.PropKey(v.Aux)) > maxConst {
 					return "a field load of " + root(v.Args[0]).Op.String() + " (or a name past the pool's reach)"
+				}
+			case tier2.OpLoadProto:
+				if root(v.Args[0]).Op != tier2.OpCheckPlain || int(tier2.PropKey(v.Aux)) > maxConst || v.AuxV.Payload >= 1<<31-value.ICWaySize {
+					return "a prototype load of " + root(v.Args[0]).Op.String() + " (or a name or shape past reach)"
 				}
 			case tier2.OpStoreField:
 				if root(v.Args[0]).Op != tier2.OpCheckPlain || int(tier2.PropKey(v.Aux)) > maxConst {
@@ -1717,6 +1721,11 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		e.release(i, j, v)
 		deopt(e.h.LoadField(e.def(v), g, tier2.PropKey(v.Aux), tier2.PropOwn(v.Aux), tier2.PropOwn2(v.Aux)))
 		fieldLoads.Add(1)
+	case tier2.OpLoadProto:
+		g := e.use(v.Args[0])
+		e.release(i, j, v)
+		deopt(e.h.LoadProto(e.def(v), g, tier2.PropKey(v.Aux), tier2.PropOwn(v.Aux), uint32(v.AuxV.Payload)))
+		protoLoads.Add(1)
 	case tier2.OpStoreField:
 		g := e.use(v.Args[0])
 		own := tier2.PropOwn(v.Aux)

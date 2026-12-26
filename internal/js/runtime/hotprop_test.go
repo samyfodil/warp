@@ -18,7 +18,8 @@ import (
 // have been emitted.
 //
 // Ablate: have hot.LoadField read the entry after the one it checks, or a vector operand's payload
-// load (HotAsm.load, Vec) read its kind; the sums differ.
+// load (HotAsm.load, Vec) read its kind; the sums differ. Have it read the entry after an index past
+// the direct ones; extEntries differs.
 func TestHotTierFieldLoads(t *testing.T) {
 	cases := []struct{ name, src string }{
 		{"chain", `(function(){ function f(o, n){ let t = 0; for (let i = 0; i < n; i++) { if (o.on) t += o.v; if (o.next && o.next.v > 1) t += o.next.v; } return t; } const o = { on: true, v: 2, next: { v: 3 } }; return [f(o, 200), f({ on: 0, v: 9, next: null }, 50), f(o, 10)]; })()`},
@@ -36,6 +37,7 @@ func TestHotTierFieldLoads(t *testing.T) {
 		{"thisRead", `(function(){ class P { constructor(x){ this.x = x; this.y = x + 1; } sum(n){ let t = 0; for (let i = 0; i < n; i++) t += this.x * this.y; return t; } } const ps = [new P(1), new P(2)]; let t = 0; for (let i = 0; i < 100; i++) t += ps[i & 1].sum(3); return t; })()`},
 		{"storeBetween", `(function(){ function f(o, n){ let t = 0; for (let i = 0; i < n; i++) { t += o.v; o.v = i; t += o.v; } return t; } return f({ v: 5 }, 300); })()`},
 		{"bigObject", `(function(){ function f(o){ return o.p9 + o.p0; } const o = {}; for (let i = 0; i < 12; i++) o["p" + i] = i; let t = 0; for (let i = 0; i < 300; i++) t += f(o); return t; })()`},
+		{"extEntries", `(function(){ class T { constructor(i){ this.a = i; this.b = 1; this.c = 2; this.d = 3; this.e = 4; this.f = 5; this.g = 6; this.h = 7; this.j = 8; this.k = 9; } } const get = [function(o){ return o.j + o.k; }][0]; const lit = { a: 0, b: 1, c: 2, d: 3, e: 4, f: 5, g: 6, h: 7 }; lit.j = 1; lit.k = 2; const os = [new T(1), new T(2), lit, { j: 1, k: 2 }]; let t = 0; for (let i = 0; i < 400; i++) { if (i === 200) delete os[1].a; if (i === 300) os[0].k = "s"; t += get(os[i < 350 ? i % 3 : 3]); } return t; })()`},
 	}
 	before := hot.FieldLoadsForTest()
 	for _, tc := range cases {
@@ -117,6 +119,45 @@ func TestHotTierFieldStores(t *testing.T) {
 			}
 			if hot.FieldStoresForTest() == before {
 				t.Fatal("no field store emitted")
+			}
+		})
+	}
+}
+
+// Property reads whose receivers had one shape and found the name in their prototype's own entries
+// are tier-2 shape checks and prototype loads; a guard of theirs that fails deopts into the read:
+// another shape (an own property that shadows the name, another prototype), the prototype's entry
+// changed (a deleted, moved or accessor property). A prototype's value written meanwhile is read.
+//
+// Ablate: have hot.LoadProto skip the shape compare; shadowed and otherProto differ. Have it skip
+// the name test; moved differs.
+func TestHotTierProtoLoads(t *testing.T) {
+	const c = `class C { constructor(i){ this.i = i; } m(){ return this.i; } } C.prototype.v = 3; const get = [function(o){ return o.m() + (o.v || 0); }][0]; const os = [new C(1), new C(2)]; let t = 0;`
+	cases := []struct{ name, src string }{
+		{"methods", `(function(){ ` + c + ` for (let i = 0; i < 400; i++) t += get(os[i & 1]); return t; })()`},
+		{"written", `(function(){ ` + c + ` for (let i = 0; i < 400; i++) { if (i === 200) C.prototype.v = 10; t += get(os[i & 1]); } return t; })()`},
+		{"shadowed", `(function(){ ` + c + ` for (let i = 0; i < 400; i++) { if (i === 200) { os[1].v = 100; os[1].m = function(){ return 50; }; } t += get(os[i & 1]); } return t; })()`},
+		{"otherProto", `(function(){ ` + c + ` class D { m(){ return 20; } } D.prototype.v = 7; for (let i = 0; i < 400; i++) { if (i === 200) Object.setPrototypeOf(os[1], D.prototype); t += get(os[i & 1]); } return t; })()`},
+		{"deleted", `(function(){ ` + c + ` for (let i = 0; i < 400; i++) { if (i === 200) delete C.prototype.v; t += get(os[i & 1]); } return t; })()`},
+		{"moved", `(function(){ ` + c + ` for (let i = 0; i < 400; i++) { if (i === 200) { delete C.prototype.v; C.prototype.x = 9; C.prototype.v = 4; } t += get(os[i & 1]); } return [t, Object.keys(C.prototype).join()].join(); })()`},
+		{"accessor", `(function(){ ` + c + ` for (let i = 0; i < 400; i++) { if (i === 200) Object.defineProperty(C.prototype, "v", { get(){ return 9; } }); t += get(os[i & 1]); } return t; })()`},
+		{"fresh", `(function(){ ` + c + ` for (let i = 0; i < 400; i++) t += get(new C(i)); return t; })()`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			want, _ := runStringTiers(t, tc.src)
+			before := hot.ProtoLoadsForTest()
+			for _, at := range [][2]uint32{{2, 40}, {5, 120}} {
+				got, st := runHotRecorded(t, tc.src, false, 0, at[0], at[1])
+				if got != want {
+					t.Fatalf("tier 2 (recording from %d to %d) = %q, bytecode = %q (%+v)", at[0], at[1], got, want, st)
+				}
+				if gc, _ := runHotRecorded(t, tc.src, true, 0, at[0], at[1]); gc != want {
+					t.Fatalf("tier 2 (recording from %d to %d) gcstress = %q, bytecode = %q", at[0], at[1], gc, want)
+				}
+			}
+			if hot.ProtoLoadsForTest() == before {
+				t.Fatal("no prototype load emitted")
 			}
 		})
 	}

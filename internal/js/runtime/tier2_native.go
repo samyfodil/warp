@@ -39,6 +39,8 @@ type tier2State struct {
 	deoptFlag  mem.Ref
 	generic    map[int][]bool
 	recompiles map[int]int
+	// waits counts the windows a warm function's recording body recorded nothing in (tier2MaxWaits).
+	waits map[int]int
 
 	mu      sync.Mutex
 	queue   []*tier2Job
@@ -125,7 +127,7 @@ func (vm *VM) initTier2() {
 		return
 	}
 	t := &tier2State{c: c, sync: sync, warm: tier2Warm, hot: tier2Hot, cells: map[int]mem.Ref{}, returns: map[int]int{},
-		deopts: map[int]mem.Ref{}, generic: map[int][]bool{}, recompiles: map[int]int{}}
+		deopts: map[int]mem.Ref{}, generic: map[int][]bool{}, recompiles: map[int]int{}, waits: map[int]int{}}
 	if sync {
 		t.warm, t.hot = calls, max(tier2Forced.hot, calls)
 	}
@@ -217,6 +219,13 @@ func (vm *VM) tier2Tick(idx int, at mem.Ref) {
 		// No calls between warm and hot to record (SetTier2ForTest): straight to the compile.
 		vm.tier2Queue(idx, false)
 	case t2Warm:
+		// A long activation that ticked on its baseline code moves onto its recording body (OSR) only
+		// now: it records the next window.
+		if t.waits[idx] < tier2MaxWaits && !vm.tier2Recorded(idx) {
+			t.waits[idx]++
+			next = t.hot - t.warm
+			break
+		}
 		vm.tier2Queue(idx, false)
 	case t2Done:
 		// Only activations off the body tick now, to move onto it (OSR): at SetTier2ForTest's hot of a
@@ -235,6 +244,39 @@ func (vm *VM) tier2Tick(idx int, at mem.Ref) {
 		next = math.MaxInt32
 	}
 	vm.mem.WriteUint32(at, next-1)
+}
+
+// tier2MaxWaits is how many more windows a warm function whose recording body recorded nothing gets
+// before its compile.
+const tier2MaxWaits = 4
+
+// tier2Recorded reports whether warm function idx's recording body recorded anything: a word of its
+// feedback cell is not what newICCell left.
+func (vm *VM) tier2Recorded(idx int) bool {
+	cell, ok := vm.t2.cells[idx]
+	if !ok {
+		return true
+	}
+	m := vm.modules[vm.fnMid[idx]]
+	fn := &m.art.Funcs[idx-int(m.fnBase)]
+	n := 0
+	for at := fn.Entry; at+bytecode.InstrSize <= fn.Entry+fn.Length; at += bytecode.InstrSize {
+		if op, _, _, _ := bytecode.DecodeAt(m.art.Code, int(at)); baseline.IsSite(op) {
+			n += baseline.SiteEntries(op)
+		}
+	}
+	body := cell + mem.CellHeaderSize
+	for at := mem.Ref(0); at < mem.Ref(n)*value.ICEntrySize; at += 4 {
+		w, way := vm.mem.ReadUint32(body+at), at%value.ICEntrySize
+		empty := uint32(0)
+		if way >= value.ICWayShapeOff && (way-value.ICWayShapeOff)%value.ICWaySize == 0 {
+			empty = value.ICWayEmpty
+		}
+		if w != empty {
+			return true
+		}
+	}
+	return false
 }
 
 // tier2Queue starts flat function idx's compile, its recording body's (record) or its tier-2 code's:
@@ -431,7 +473,9 @@ func (vm *VM) tier2FeedbackCell(fn *bytecode.FuncProto, art *bytecode.Artifact) 
 	return cell, nil
 }
 
-// tier2Feedback copies what the sites of warm function fn recorded in its feedback cell.
+// tier2Feedback copies what the sites of warm function fn recorded in its feedback cell. Its GETPROP
+// sites' entries are read from a pinned copy of the cell the code may check shapes against
+// (SiteFeedback.At), whose ways the collector empties as their shapes die.
 func (vm *VM) tier2Feedback(fn *bytecode.FuncProto, art *bytecode.Artifact, cell mem.Ref) *baseline.Feedback {
 	fb := &baseline.Feedback{}
 	body := art.Code[fn.Entry : fn.Entry+fn.Length]
@@ -455,9 +499,30 @@ func (vm *VM) tier2Feedback(fn *bytecode.FuncProto, art *bytecode.Artifact, cell
 			}
 			if op == bytecode.OpGetProp {
 				s.Recv = vm.mem.ReadUint32(e + value.ICEntrySize)
+				s.At = uint32(e - cell)
 			}
 		}
 		fb.Sites = append(fb.Sites, s)
+	}
+	snap, err := vm.newICCell(uint32(n)*value.ICEntrySize, uint32(n))
+	if err == nil {
+		vm.mem.Pin(snap)
+		b := vm.mem.Bytes()
+		copy(b[snap+mem.CellHeaderSize:], b[cell+mem.CellHeaderSize:cell+mem.CellHeaderSize+mem.Ref(n)*value.ICEntrySize])
+	}
+	for i := range fb.Sites {
+		s := &fb.Sites[i]
+		if s.Op != bytecode.OpGetProp {
+			continue
+		}
+		if snap == 0 {
+			s.At = 0
+			continue
+		}
+		s.At += uint32(snap)
+		for w := range s.IC {
+			s.IC[w] = vm.mem.ReadUint32(mem.Ref(s.At) + mem.Ref(w)*4)
+		}
 	}
 	return fb
 }
