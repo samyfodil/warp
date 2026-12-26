@@ -513,6 +513,9 @@ const (
 	KeyByteLength = 1 << 5
 	KeyByteOffset = 1 << 6
 	KeyBuffer     = 1 << 7
+	// KeyExotic is the keys whose reads are mostly of exotic receivers (arrays, views), which a site's
+	// shaped read would only miss.
+	KeyExotic = KeyLength | KeyByteLength | KeyByteOffset | KeyBuffer
 	// keyHas is an in operator's walk, past the selector Ops packs: whether the key is found, never
 	// its value, and no getter called (handIn). keyOwn stops it at the receiver (hasOwnProperty), and
 	// keyOut puts the answer in the out slot, a native builtin's, rather than slot a.

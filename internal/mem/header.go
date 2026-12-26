@@ -42,6 +42,7 @@ import "unsafe"
 //	HdrRemSet      mem and the write barrier's machine code (the remembered set's cursor, docs/95)
 //	HdrShapeMeta   the heap (its shape metadata bytes and limit; kernels that make a shape add to it)
 //	HdrMegaIC      the VM (the megamorphic cache's body offset, 0 until made)
+//	HdrShapeRoots  the heap (the shape root table; kernels that make a root put it there)
 //	HdrRealmID         the VM (the running realm's number, published by loadRealm)
 //	HdrHostCall        the call kernel sets it, the native driver clears it (a handoff's host callee)
 //	HdrRealmProtos     the VM (the wrapper-prototype table cell's ref, written when it is made)
@@ -295,6 +296,9 @@ const (
 	HdrShapeMeta = HdrRemSet + 16
 	// HdrMegaIC is the JavaScript megamorphic cache's body offset (u32, value.MegaSet), 0 for none.
 	HdrMegaIC = HdrShapeMeta + 8
+	// HdrShapeRoots is the heap's shape root table's cell ref (u32, value.TagShapeRoots), 0 until made,
+	// where a kernel finds the root of a prototype and layout or puts the one it makes.
+	HdrShapeRoots = HdrMegaIC + 4
 	// HeaderSize is the machine-visible header's size, where the reserved zone ends.
 	HeaderSize = HdrShapeMeta + 16
 	// StrCursorMin is the bytes of the shortest string the string cursor is kept for: a shorter one

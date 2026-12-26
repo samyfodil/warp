@@ -107,6 +107,17 @@ const (
 	ShapeTransEntrySize  = 16
 )
 
+// TagShapeRoots body: {cap u32, used u32, cap × {proto u32, layout u32, root u32, _ u32}}, probed as a
+// transition table by (proto, layout) (ShapeTransHash); root 0 marks an empty way (proto 0 is none).
+const (
+	ShapeRootsCapOff     = 0
+	ShapeRootsUsedOff    = 4
+	ShapeRootsEntriesOff = 8
+	ShapeRootsEntrySize  = 16
+	ShapeRootsRootOff    = 8
+	ShapeRootsMinCap     = 64
+)
+
 // MirrorPlainRootsOff is the body offset, in the sweep-gen mirror cell (mem.HdrSweepMirror), of the
 // running realm's %Object.prototype% roots by direct capacity: a u32 for each capacity 0 through
 // PlainExactMax, 0 for one no plain object is born with. A kernel's first append to an empty object

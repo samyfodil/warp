@@ -658,3 +658,12 @@ The kbuild appends (`assignAppend`: `Object.assign`, `Object.defineProperty`, `d
 (`shapeMake`, `shapeNew`, with `remember`, kbuild's arena barrier), one allocation for a child and the
 table it may need. The census tests that counted each case's first call left to Go
 (`TestCoreObject*Shapes`) now want none, and the narrow set has no handoff left from shapes.
+
+The interned roots moved into the arena as well: the root table (`value.TagShapeRoots`, a pinned
+cell named by `mem.HdrShapeRoots`), `{cap, used, ways of {proto, layout, root}}`, probed as a
+transition table by `(proto, layout)`, replaces Go's map. `ShapeRootFor`, `ShapeRootOf`,
+`ForgetShapeRoots`, the ephemeron mark (`markShapeRoots`) and `ClearDeadShapes` read and rebuild it
+in place; Go grows it past 3/4. `Object.create(p)` of any prototype finds `p`'s root there, or makes
+one as Go does and puts it in the first empty way (kbuild `shapeRootFor`), so no `Object.create`
+reaches Go; Go adopts a kernel-made root into its set of trees (`adoptShapeRoots`) before it counts
+the budget or clears dead trees.
