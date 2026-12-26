@@ -692,6 +692,15 @@ const (
 	hkDataEdge        = 0
 	hkPrivEdge        = value.ShapeHasPrivate | value.ShapeHasShared
 	hkTagSymbol       = value.TagSymbol
+	// The megamorphic cache (value.MegaSet): its header word, a set's hash, a slot's size and words
+	hkMegaIC       = mem.HdrMegaIC
+	hkMegaSetBits  = value.MegaSetBits
+	hkMegaSetShift = value.MegaSetShift
+	hkMegaSlot     = value.MegaSlotSize
+	hkMegaKey      = value.MegaKeyOff
+	hkMegaHandler  = value.MegaHandlerOff
+	hkMegaData     = value.MegaDataOff
+	hkMegaGuard    = value.MegaGuardOff
 	// An inline cache entry's words and its four ways' (value.ICEntrySize), past a cell header from
 	// the entry's base.
 	hkICGuard   = mem.CellHeaderSize + value.ICGuardOff
@@ -1151,17 +1160,24 @@ const (
 	// the selector bit (50) that tells handCallJS the construct's this is unbound.
 	hkDerivedEnterBit = 8
 	hkDerivedEnter    = value.FuncFlagDerivedEnter
+	hkDerivedChecked  = value.FuncFlagDerivedChecked
 	// The instance super() births for a JavaScript base constructor (handSuperCall): a plain object of
-	// the default direct capacity, as ordinaryCreateFromConstructor makes one for another new.target.
+	// the default direct capacity, as ordinaryCreateFromConstructor makes one for another new.target,
+	// and its root's layout (noteDerived).
 	hkSuperCap    = value.DirectProps
 	hkSuperTotal  = hkEntriesStart + value.DirectProps*value.PropEntrySize
 	hkSuperHeader = uint64(value.TagObject) | uint64(hkSuperTotal)<<32
+	hkSuperLayout = value.ShapePlainLayout
 
 	// An array iterator's birth (handGetIter): the for-of table's Array.prototype[@@iterator] and
 	// %ArrayIteratorPrototype%.next latch, and a private slot's flags.
 	hkForOfPatched = value.ObjForOfProtoPatched
 	hkPrivSlot     = value.PropPrivate | value.PropWritable
 )
+
+// A megamorphic cache slot stands for the inline cache entry a deep or an absent way's guard is read
+// from (handPropWalk's chain): their guards are at one offset.
+var _ = [1]struct{}{}[hkICGuard-hkMegaGuard]
 
 // The realm's %String.prototype% (its protos cell's word for the String kind), which a string's index
 // past its length reads through (handGetIndex).

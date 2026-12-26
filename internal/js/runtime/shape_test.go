@@ -259,10 +259,11 @@ func TestShapeKernelAppends(t *testing.T) {
 
 // TestShapeKernelTransitions: machine code makes the transitions its appends take from a young or
 // remembered shape with no child yet, as the bytecode tier makes them, for property writes, a symbol
-// key and private fields, and makes none for a literal's define of a key the object holds: the
-// first object of a tree hands off only an edge from a parent that is old or has a child, the trees
-// match edge for edge, and the checker holds under a collection at every allocation exit, its budget
-// clause (S8) through constructors whose trees die with their kernel-made shapes.
+// key, private fields and a derived class's instances (born shaped by the super call), and makes
+// none for a literal's define of a key the object holds: the first object of a tree hands off only
+// an edge from a parent that is old or has a child, the trees match edge for edge, and the checker
+// holds under a collection at every allocation exit, its budget clause (S8) through constructors
+// whose trees die with their kernel-made shapes.
 func TestShapeKernelTransitions(t *testing.T) {
 	defer SetShapesForTest(true)()
 	defer SetLayoutCheckForTest(true)()
@@ -271,9 +272,10 @@ func TestShapeKernelTransitions(t *testing.T) {
 		function mk(i) { var o = new Object(); o.ka = i; o.kb = i; o.kc = i; o.kd = i; o.ke = i; o.kf = i; o.kg = i; o.kh = i; o.ki = i; o.kj = i; return o; }
 		function ms(i) { var o = new Object(); o.sa = i; o[sym] = i; o.sb = i; o.sc = i; return o; }
 		class K { #p = 1; #q = 2; #r = 3; constructor() { this.f = 1; this.g = 2; } m() { return this.#p + this.#q + this.#r; } }
+		class L extends K { constructor() { super(); this.h = 3; } }
 		function mkp(i) { function C(i) { this.x = i; this.y = i; this.z = i; } return new C(i); }
 		function dup(i) { var o = {p: i, q: i, ["p"]: i + 1}; o.r = i; return o; }
-		var a = mk(1), b = mk(2), c = ms(1), d = ms(2), k = new K(), k2 = new K(), e = dup(1), f = dup(2);
+		var a = mk(1), b = mk(2), c = ms(1), d = ms(2), k = new K(), k2 = new K(), l = new L(), l2 = new L(), e = dup(1), f = dup(2);
 		for (var j = 0; j < 30; j++) mkp(j);`
 	type edge struct {
 		key                                string
@@ -301,7 +303,7 @@ func TestShapeKernelTransitions(t *testing.T) {
 	ZZBaselineStepHook = nil
 	nv := shapeVM(t, src, true)
 	bv := shapeVM(t, src, false)
-	for _, p := range [][2]string{{"a", "b"}, {"c", "d"}, {"k", "k2"}, {"e", "f"}} {
+	for _, p := range [][2]string{{"a", "b"}, {"c", "d"}, {"k", "k2"}, {"l", "l2"}, {"e", "f"}} {
 		if s := nv.globalShape(t, p[0]); s == 0 || s != nv.globalShape(t, p[1]) {
 			t.Errorf("%s %#x, %s %#x: want one shape", p[0], s, p[1], nv.globalShape(t, p[1]))
 		}
@@ -319,6 +321,90 @@ func TestShapeKernelTransitions(t *testing.T) {
 	// realm's root is old and has a table. A constructor's root is young.
 	if n > 2 {
 		t.Errorf("%d append handoffs, want at most 2", n)
+	}
+}
+
+// TestShapeMegaCache: sites whose receivers have more shapes than an entry has ways read through the
+// megamorphic cache: own fields, depth-1 and deep prototype reads and absent names, as the bytecode
+// tier reads them, also once a method is replaced, a name lands on a prototype a way passed, a method
+// is deleted and another prototype gains one. A read past its ways takes the cache's slot: once the
+// slots of a field are made to name another field, the reads the ways miss give the other field.
+func TestShapeMegaCache(t *testing.T) {
+	defer SetShapesForTest(true)()
+	p := compileProgram(t, `
+		function C() {}
+		C.prototype.m = function () { return 1; };
+		function D() {}
+		D.prototype = Object.create(C.prototype);
+		function mk(F, k) { var o = new F(); for (var j = 0; j < k; j++) o["a" + j] = j; o.v = k; return o; }
+		var objs = [];
+		for (var k = 0; k < 8; k++) { objs.push(mk(C, k)); objs.push(mk(D, k)); }
+		function rd(o) { return o.v; }
+		function rm(o) { return o.m; }
+		function rz(o) { return o.zz; }
+		function round() {
+			var r = 0;
+			for (var i = 0; i < objs.length; i++) {
+				var o = objs[i], m = rm(o);
+				r += rd(o) + (m ? m() : 100) + (rz(o) === undefined ? 0 : 1000);
+			}
+			return r;
+		}
+		var s = "";
+		for (var t = 0; t < 30; t++) s += round() + ",";
+		C.prototype.m = function () { return 2; };
+		s += round() + ",";
+		Object.prototype.zz = 5;
+		s += round() + ",";
+		delete C.prototype.m;
+		s += round() + ",";
+		D.prototype.m = function () { return 3; };
+		s + round()`)
+	if got, want := runGetPropProgram(t, p, true), runGetPropProgram(t, p, false); got != want {
+		t.Fatalf("native %q, bytecode %q", got, want)
+	}
+
+	v := New(mem.New(1<<24, 1<<18), boolOpt(true)...)
+	if err := v.LoadProgram(compileProgram(t, `
+		function mk(k) { var o = new Object(); for (var j = 0; j < k; j++) o["a" + j] = j + 100; o.v = k; return o; }
+		var objs = [];
+		for (var k = 1; k <= 8; k++) objs.push(mk(k));
+		function rd(o) { return o.v; }
+		function all() { var r = 0; for (var i = 0; i < objs.length; i++) r += rd(objs[i]); return r; }
+		for (var t = 0; t < 20; t++) all();`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.Run(); err != nil {
+		t.Fatal(err)
+	}
+	key, ok, err := v.heap.LookupPropKey("v")
+	if !ok || err != nil || v.megaICRef == 0 {
+		t.Fatalf("key %#x %v %v, cache %#x", key, ok, err, v.megaICRef)
+	}
+	n := 0
+	for s := 0; s < value.MegaSlots; s++ {
+		off := s * value.MegaSlotSize
+		if v.readU32(v.megaICRef, off+value.MegaKeyOff) == key && v.readU32(v.megaICRef, off+value.MegaHandlerOff)>>value.ICKindShift == value.ICLoadField {
+			v.writeU32(v.megaICRef, off+value.MegaHandlerOff, value.ShapeDirectValueDisp(0))
+			n++
+		}
+	}
+	if n < 4 {
+		t.Fatalf("the cache holds %d field ways of v, want at least the 4 past the ways", n)
+	}
+	all, err := v.getMember(v.GlobalThis().Ref(), "all")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := v.Call(all, value.Undefined, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := v.ToString(r); got == "36" {
+		t.Fatalf("all() = %s: no read past the ways took the cache's slot", got)
 	}
 }
 

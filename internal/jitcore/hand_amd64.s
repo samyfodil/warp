@@ -665,6 +665,69 @@ l3: \
 	MOVL const_hkICData3(SI)(e*1), d; \
 lh:
 
+// MEGASET leaves in u the arena offset of the megamorphic cache's set of shape and key (value.MegaSet)
+// and goes to none when there is no cache. t is scratch.
+#define MEGASET(shape, key, u, t, none) \
+	MOVL const_hkMegaIC(SI), u; \
+	TESTL u, u; \
+	JEQ  none; \
+	LEAL (shape)(key*1), t; \
+	IMUL3L $-1640531535, t, t; \
+	SHRL $(32-const_hkMegaSetBits), t; \
+	SHLL $const_hkMegaSetShift, t; \
+	ADDL t, u
+
+// MEGAPROBE leaves in slot the arena offset of the megamorphic cache's slot of shape and key (both
+// zero-extended), and goes to miss when no slot of their set holds them. t is scratch; hit is a label.
+#define MEGAPROBE(shape, key, slot, t, miss, hit) \
+	MEGASET(shape, key, slot, t, miss); \
+	MOVL key, t; \
+	SHLQ $32, t; \
+	ORQ  shape, t; \
+	CMPQ t, (SI)(slot*1); \
+	JEQ  hit; \
+	ADDL $const_hkMegaSlot, slot; \
+	CMPQ t, (SI)(slot*1); \
+	JEQ  hit; \
+	ADDL $const_hkMegaSlot, slot; \
+	CMPQ t, (SI)(slot*1); \
+	JEQ  hit; \
+	ADDL $const_hkMegaSlot, slot; \
+	CMPQ t, (SI)(slot*1); \
+	JNE  miss; \
+hit:
+
+// MEGAFILL makes the way (shape, h, d) for key the first slot of its set in the megamorphic cache,
+// under the chain epoch, when the inline cache entry e it is filled in has every way used and key is
+// pinned: the others move down one and the last drops out. t and u are scratch, and X0; skip is a
+// label.
+#define MEGAFILL(e, shape, key, h, d, t, u, skip) \
+	CMPL const_hkICShape3(SI)(e*1), $-1; \
+	JEQ  skip; \
+	TESTB $const_hkPinned, const_hkGCFlags(SI)(key*1); \
+	JEQ  skip; \
+	MEGASET(shape, key, u, t, skip); \
+	MOVOU 64(SI)(u*1), X0; \
+	MOVOU X0, 96(SI)(u*1); \
+	MOVOU 80(SI)(u*1), X0; \
+	MOVOU X0, 112(SI)(u*1); \
+	MOVOU 32(SI)(u*1), X0; \
+	MOVOU X0, 64(SI)(u*1); \
+	MOVOU 48(SI)(u*1), X0; \
+	MOVOU X0, 80(SI)(u*1); \
+	MOVOU (SI)(u*1), X0; \
+	MOVOU X0, 32(SI)(u*1); \
+	MOVOU 16(SI)(u*1), X0; \
+	MOVOU X0, 48(SI)(u*1); \
+	MOVL h, const_hkMegaHandler(SI)(u*1); \
+	MOVL d, const_hkMegaData(SI)(u*1); \
+	MOVL const_hkSweepMirror(SI), t; \
+	MOVL const_hkChainEpoch(SI)(t*1), t; \
+	MOVL t, const_hkMegaGuard(SI)(u*1); \
+	MOVL key, const_hkMegaKey(SI)(u*1); \
+	MOVL shape, (SI)(u*1); \
+skip:
+
 // handArith: R[a] = R[b] op R[c] for two Numbers, op + - * / % by the selector (0-3, 6), or R[b] + 1
 // (4) or R[b] - 1 (5) for a Number, NaN canonical. A Boolean, undefined or null is its Number
 // (ToNumber runs no code for them), unless a string makes + a concatenation. % takes two integers
@@ -1413,7 +1476,7 @@ object:
 	MOVL const_hkObjShape(SI)(R12*1), AX
 	TESTL AX, AX
 	JEQ  ownidx
-	ICWAY(R10, AX, CX, R13, ownidx, way1, way2, way3, shaped)
+	ICWAY(R10, AX, CX, R13, rmega, way1, way2, way3, shaped)
 	CMPL CX, $const_hkICIndexM
 	JHI  shproto
 	ADDQ R12, CX
@@ -1436,6 +1499,12 @@ shproto:
 	MOVQ CX, R12
 	MOVQ $(1|const_hkWalkArms), R13
 	JMP  ·handPropWalk(SB)
+rmega:
+	// Past the ways, the megamorphic cache (docs/91 §3.4).
+	MEGAPROBE(AX, BX, CX, R13, ownidx, rmhit)
+	MOVL const_hkMegaData(SI)(CX*1), R13
+	MOVL const_hkMegaHandler(SI)(CX*1), CX
+	JMP  shaped
 ownidx:
 	// The index's entry, in the direct block while its offset is below the block's size (the cell's
 	// size past the entries' start: a plain cell's capacity is its own).
@@ -1908,6 +1977,7 @@ ownfill:
 	JEQ  value
 	LEAQ const_hkPropValue(AX), R13
 	SUBQ R12, R13
+	MEGAFILL(R8, R9, BX, R13, $0, CX, R10, wfm)
 	ICFILL(R8, R9, R13, $0, CX, wf0, wf1, wf2)
 value:
 	LEAQ const_hkPropValue(AX), R10
@@ -2035,6 +2105,7 @@ farm:
 	JMP  pfdone
 fshape:
 	ORL  $(const_hkICProto<<const_hkICKindS), CX
+	MEGAFILL(R8, R10, BX, CX, R12, R9, R13, psm)
 	ICFILL(R8, R10, CX, R12, R9, ps0, ps1, ps2)
 pfdone:
 	TESTL $const_hkPropAccessor, 4(SI)(AX*1)
@@ -2071,7 +2142,7 @@ arms:
 	MOVL R12, const_hkScratch3(SI)
 	MOVL R10, const_hkWayKey(SI)
 	MOVQ const_hkScratch1(SI), R8
-	ICWAY(R8, R10, CX, R9, level, arm1, arm2, arm3, armhit)
+	ICWAY(R8, R10, CX, R9, amega, arm1, arm2, arm3, armhit)
 	MOVL CX, R10
 	SHRL $const_hkICKindS, R10
 	ANDL $const_hkICIndexM, CX
@@ -2089,6 +2160,15 @@ akind:
 	CMPL R10, $const_hkICAbsent
 	JEQ  chain
 	JMP  level
+amega:
+	// Past the ways keyed by the receiver's shape, the megamorphic cache's (docs/91 §3.4): R8 its slot,
+	// whose guard a deep or an absent way's chain reads as an entry's.
+	CMPL R10, R12
+	JEQ  level
+	MEGAPROBE(R10, BX, R8, CX, level, amhit)
+	MOVL const_hkMegaHandler(SI)(R8*1), CX
+	MOVL const_hkMegaData(SI)(R8*1), R9
+	JMP  armhit
 pidx:
 	// CX: the arm's index in the prototype R12, its direct block first and then its extension cells
 	// (hand_arm64.s's pidx).
@@ -2314,6 +2394,9 @@ cfkind:
 	MOVL const_hkChainEpoch(SI)(R10*1), R10
 	ICGUARD(R8, R10, R13, R12, cfguard)
 	MOVL const_hkWayKey(SI), R10
+	CMPL R10, const_hkScratch3(SI)
+	JEQ  cfm
+	MEGAFILL(R8, R10, BX, CX, R9, R13, R12, cfm)
 	ICFILL(R8, R10, CX, R9, R13, cf0, cf1, cf2)
 cfdone:
 	TESTL R9, R9
@@ -12836,6 +12919,20 @@ protofound:
 	TESTL $const_hkFnPlainCtor, const_hkFnTabFlags(R9)
 	JEQ  handoff
 	// AX: the instance, as handNewObject births one.
+	// A derived new.target's first super call is Go's, which notes its root (noteDerived).
+	MOVL 40(DI)(R10*1), R9
+	MOVL const_hkObjInt(SI)(R9*1), R9
+	TESTL R9, R9
+	JEQ  rebump
+	CMPB (SI)(R9*1), $const_hkTagFuncCell
+	JNE  rebump
+	CMPL const_hkFuncKind(SI)(R9*1), $const_hkFuncKindJS
+	JNE  rebump
+	MOVL const_hkFuncFlags(SI)(R9*1), R13
+	TESTL $const_hkDerivedChecked, R13
+	JEQ  rebump
+	SHRL $const_hkCtorCapShift, R13
+	JEQ  handoff
 rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ const_hkSuperTotal(AX), R9
@@ -12855,6 +12952,23 @@ izero:
 	DECQ R13
 	JNE  izero
 	MOVL BX, const_hkObjProto(SI)(AX*1)
+	// new.target's root (value.FuncCtorShapeOff, noteDerived) of this capacity, while it is its
+	// prototype's.
+	MOVL 40(DI)(R10*1), R9
+	MOVL const_hkObjInt(SI)(R9*1), R9
+	TESTL R9, R9
+	JEQ  sshaped
+	CMPB (SI)(R9*1), $const_hkTagFuncCell
+	JNE  sshaped
+	MOVL const_hkFuncCtorShape(SI)(R9*1), R9
+	TESTL R9, R9
+	JEQ  sshaped
+	CMPL const_hkShapeProto(SI)(R9*1), BX
+	JNE  sshaped
+	CMPL const_hkShapeLayout(SI)(R9*1), $const_hkSuperLayout
+	JNE  sshaped
+	MOVL R9, const_hkObjShape(SI)(AX*1)
+sshaped:
 	MOVQ CX, R9
 	ANDQ $0xFFFF, R9
 	SHLQ $4, R9

@@ -316,6 +316,9 @@ func (vm *VM) construct(ctor value.Value, args []value.Value, newTarget value.Va
 				vm.noteCtorShape(cell, t.Ref())
 			}
 		}
+		if newTarget != ctor {
+			vm.noteDerived(newTarget, t.Ref())
+		}
 		thisVal = t
 	}
 	// 10.2.2 step 4 is PrepareForOrdinaryCall, whose step 5 sets calleeContext's Realm to F.[[Realm]]:

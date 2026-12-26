@@ -661,6 +661,71 @@ l3: \
 	MOVWU const_hkICData3(e), d; \
 lh:
 
+// MEGASET: hand_amd64.s's, u the set's address.
+#define MEGASET(shape, key, u, t, none) \
+	ADDW key, shape, t; \
+	MOVW $-1640531535, u; \
+	MULW u, t, t; \
+	LSRW $(32-const_hkMegaSetBits), t, t; \
+	MOVWU const_hkMegaIC(R1), u; \
+	CBZW u, none; \
+	ADD  t<<const_hkMegaSetShift, u, u; \
+	ADD  R1, u, u
+
+// MEGAPROBE: hand_amd64.s's, slot the slot's address; v is scratch.
+#define MEGAPROBE(shape, key, slot, t, v, miss, hit) \
+	MEGASET(shape, key, slot, t, miss); \
+	MOVWU shape, t; \
+	ORR  key<<32, t, t; \
+	MOVD (slot), v; \
+	CMP  v, t; \
+	BEQ  hit; \
+	ADD  $const_hkMegaSlot, slot, slot; \
+	MOVD (slot), v; \
+	CMP  v, t; \
+	BEQ  hit; \
+	ADD  $const_hkMegaSlot, slot, slot; \
+	MOVD (slot), v; \
+	CMP  v, t; \
+	BEQ  hit; \
+	ADD  $const_hkMegaSlot, slot, slot; \
+	MOVD (slot), v; \
+	CMP  v, t; \
+	BNE  miss; \
+hit:
+
+// MEGAFILL: hand_amd64.s's, e the entry's address, h and d registers (ZR for 0); v is scratch.
+#define MEGAFILL(e, shape, key, h, d, t, u, v, skip) \
+	MOVWU const_hkICShape3(e), t; \
+	CMNW $1, t; \
+	BEQ  skip; \
+	ADD  key, R1, t; \
+	MOVBU const_hkGCFlags(t), t; \
+	TSTW $const_hkPinned, t; \
+	BEQ  skip; \
+	MEGASET(shape, key, u, t, skip); \
+	LDP  64(u), (t, v); \
+	STP  (t, v), 96(u); \
+	LDP  80(u), (t, v); \
+	STP  (t, v), 112(u); \
+	LDP  32(u), (t, v); \
+	STP  (t, v), 64(u); \
+	LDP  48(u), (t, v); \
+	STP  (t, v), 80(u); \
+	LDP  (u), (t, v); \
+	STP  (t, v), 32(u); \
+	LDP  16(u), (t, v); \
+	STP  (t, v), 48(u); \
+	MOVW h, const_hkMegaHandler(u); \
+	MOVW d, const_hkMegaData(u); \
+	MOVWU const_hkSweepMirror(R1), t; \
+	ADD  t, R1, t; \
+	MOVWU const_hkChainEpoch(t), t; \
+	MOVW t, const_hkMegaGuard(u); \
+	MOVW key, const_hkMegaKey(u); \
+	MOVW shape, (u); \
+skip:
+
 // handArith: R[a] = R[b] op R[c] for two Numbers, op + - * / % by the selector (0-3, 6), or R[b] + 1
 // (4) or R[b] - 1 (5) for a Number, NaN canonical. A Boolean, undefined or null is its Number
 // (ToNumber runs no code for them), unless a string makes + a concatenation. % takes two integers
@@ -1407,7 +1472,7 @@ object:
 	// (docs/45, docs/91).
 	MOVWU const_hkObjShape(R3), R6
 	CBZ  R6, ownidx
-	ICWAY(R14, R6, R5, R13, ownidx, way1, way2, way3, shaped)
+	ICWAY(R14, R6, R5, R13, rmega, way1, way2, way3, shaped)
 	TSTW $const_hkICKindM, R5
 	BNE  shproto
 	ADD  R5, R3, R13
@@ -1426,6 +1491,12 @@ shproto:
 	MOVW R5, R4
 	MOVD $(1|const_hkWalkArms), R7
 	B    ·handPropWalk(SB)
+rmega:
+	// Past the ways, the megamorphic cache (hand_amd64.s's rmega).
+	MEGAPROBE(R6, R12, R5, R13, R15, ownidx, rmhit)
+	MOVWU const_hkMegaData(R5), R13
+	MOVWU const_hkMegaHandler(R5), R5
+	B    shaped
 ownidx:
 	// The index's entry, in the direct block while its offset is below the block's size (the cell's
 	// size past the entries' start: a plain cell's capacity is its own).
@@ -1882,6 +1953,7 @@ ownfill:
 	BEQ  data
 	SUB  R3, R10, R6
 	ADD  $const_hkPropValue, R6, R6
+	MEGAFILL(R14, R5, R12, R6, ZR, R15, R13, R16, wfm)
 	ICFILL(R14, R5, R6, ZR, R15, wf0, wf1, wf2)
 data:
 	ADD  $const_hkPropValue, R10, R13
@@ -1997,6 +2069,7 @@ farm:
 	B    pfdone
 fshape:
 	ORRW $(const_hkICProto<<const_hkICKindS), R13, R6
+	MEGAFILL(R14, R5, R12, R6, R4, R15, R13, R16, psm)
 	ICFILL(R14, R5, R6, R4, R15, ps0, ps1, ps2)
 pfdone:
 	MOVWU 4(R10), R13
@@ -2032,7 +2105,7 @@ arms:
 	MOVW R10, const_hkWayKey(R1)
 	MOVD const_hkScratch1(R1), R14
 	ADD  R14, R1, R14
-	ICWAY(R14, R10, R13, R8, level, arm1, arm2, arm3, armhit)
+	ICWAY(R14, R10, R13, R8, amega, arm1, arm2, arm3, armhit)
 	LSRW $const_hkICKindS, R13, R15
 	ANDW $const_hkICIndexM, R13, R13
 	// Kind 7 only under its prototype's key (hand_amd64.s's arms).
@@ -2049,6 +2122,14 @@ akind:
 	CMP  $const_hkICAbsent, R15
 	BEQ  chain
 	B    level
+amega:
+	// The megamorphic cache's way (hand_amd64.s's amega): R14 its slot, whose guard chain reads.
+	CMPW R4, R10
+	BEQ  level
+	MEGAPROBE(R10, R12, R14, R15, R16, level, amhit)
+	MOVWU const_hkMegaHandler(R14), R13
+	MOVWU const_hkMegaData(R14), R8
+	B    armhit
 pidx:
 	// R13: the arm's index in the prototype, its direct block first and then its extension cells.
 	ADD  R4, R1, R6
@@ -2272,6 +2353,10 @@ cfkind:
 	MOVWU const_hkChainEpoch(R15), R15
 	ICGUARD(R14, R15, R5, R13, cfguard)
 	MOVWU const_hkWayKey(R1), R15
+	MOVWU const_hkScratch3(R1), R13
+	CMPW R13, R15
+	BEQ  cfm
+	MEGAFILL(R14, R15, R12, R6, R8, R5, R13, R16, cfm)
 	ICFILL(R14, R15, R6, R8, R5, cf0, cf1, cf2)
 cfdone:
 	CBZ  R8, absent
@@ -12745,6 +12830,22 @@ protofound:
 	TST  $const_hkFnPlainCtor, R7
 	BEQ  handoff
 	// R13: the instance, as handNewObject births one.
+	// A derived new.target's first super call is Go's (hand_amd64.s's).
+	ADD  R6, R1, R7
+	MOVWU const_hkObjInt(R7), R7
+	CBZ  R7, rebump
+	ADD  R7, R1, R7
+	MOVBU (R7), R10
+	CMP  $const_hkTagFuncCell, R10
+	BNE  rebump
+	MOVWU const_hkFuncKind(R7), R10
+	CMP  $const_hkFuncKindJS, R10
+	BNE  rebump
+	MOVWU const_hkFuncFlags(R7), R10
+	TST  $const_hkDerivedChecked, R10
+	BEQ  rebump
+	LSR  $const_hkCtorCapShift, R10, R10
+	CBZ  R10, handoff
 rebump:
 	MOVD const_hkHeapNext(R1), R13
 	ADD  $const_hkSuperTotal, R13, R14
@@ -12765,6 +12866,25 @@ izero:
 	SUB  $1, R12, R12
 	CBNZ R12, izero
 	MOVW R8, const_hkObjProto(R14)
+	// new.target's root (hand_amd64.s's).
+	ADD  R6, R1, R7
+	MOVWU const_hkObjInt(R7), R7
+	CBZ  R7, sshaped
+	ADD  R7, R1, R7
+	MOVBU (R7), R10
+	CMP  $const_hkTagFuncCell, R10
+	BNE  sshaped
+	MOVWU const_hkFuncCtorShape(R7), R7
+	CBZ  R7, sshaped
+	ADD  R7, R1, R10
+	MOVWU const_hkShapeProto(R10), R12
+	CMP  R8, R12
+	BNE  sshaped
+	MOVWU const_hkShapeLayout(R10), R12
+	CMP  $const_hkSuperLayout, R12
+	BNE  sshaped
+	MOVW R7, const_hkObjShape(R14)
+sshaped:
 	AND  $0xFFFF, R9, R7
 	ADD  R7<<4, R0, R7
 	MOVD $const_hkKindObject, R15

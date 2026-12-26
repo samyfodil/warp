@@ -581,3 +581,35 @@ What still hands off (shift 4 census of the failing tests' handoffs, Go's `Shape
 handoff, by the parent's state): almost every remaining edge is from an old parent with a table, the
 realm's root of a capacity (old, unremembered or remembered), plus a few old parents with one child.
 The second half needs the kernel barrier (perf-arena-remset) and table inserts in the kernel.
+
+### Derived instances born shaped
+
+A derived class's instance is the base's construct's `this` with `new.target`'s prototype. The
+super-call kernel (`handSuperCall`) birthed it unshaped, so every read of it skipped the ways and
+scanned (deltablue's and richards' classes all extend one another: 35M of deltablue's 37M walks from
+`handGetProp` were of unshaped receivers). Go's base construct for another `new.target` now records
+in that derived constructor's cell (`noteDerived`) the capacity a super call gives (`DirectProps`,
+in the flags' capacity byte, which a derived constructor's own constructs never take) and, with
+shapes, the root its instance was born with (`FuncCtorShapeOff`). The kernel hands a derived
+`new.target`'s first super call to Go (capacity byte 0) and stamps that root on the next ones while
+it is still the root of the prototype and of the plain layout. Instructions on .13 (warp5 = step 3
+first half): deltablue 26.30G → 23.96G, richards 19.55G → 17.60G.
+
+### Step 4: the megamorphic cache
+
+`value.MegaSet` hashes (shape, key) to one of 512 sets of 4 slots of 32 bytes: shape and key (one u64
+compare), handler, data, and the chain epoch it was filled under at the IC entry's guard offset, so
+a deep or an absent way's `chain` check reads a slot as it reads an entry. The cell is made with the
+keyed cache when shapes are on, pinned, its address in `mem.HdrMegaIC` (0 for none), and registered
+with `RegisterShapeRefs`, so `ClearDeadShapes` empties a slot naming a dead shape as it does a way.
+
+- **Probe**: `handGetProp` after the receiver's ways miss (`rmega`), and the walk's arms after the ways
+  keyed by the receiver's shape miss (`amega`, not for a primitive's prototype key).
+- **Fill**: with the entry's own fill (field, prototype and deep or absent ways), only when the entry's
+  four ways are full and the key is pinned (an interned name; a symbol can die and its slot would
+  name a freed key). The set is MRU: the new slot first, the last drops out.
+- Every kind keeps its own check on a hit: a field's shape proves the displacement, a prototype way's
+  entry is checked by name, a deep or absent way's chain by the epoch.
+
+Deltablue's rise was not megamorphic sites: its walks were the derived receivers above. The cache
+takes 3K probes there (1.9K hits) and none in richards; it is for Next and json_bench (§5 step 6).

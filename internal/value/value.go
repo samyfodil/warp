@@ -1402,6 +1402,33 @@ const (
 	ICLoadProtoByProto = 7
 )
 
+// The megamorphic cache (docs/91 §3.4, V8's megamorphic stub cache) is one VM-wide TagInlineCache
+// cell, mem.HdrMegaIC's, of MegaSlots slots in sets of MegaWays: a way an inline cache entry with all
+// its ways used fills is also filled in the slots of the set MegaSet gives its shape and key, the most
+// recently filled first, and a probe past the ways of any site finds it there. A slot is the shape
+// (MegaShapeOff, ICWayEmpty or 0 for none) and the key, then the way's handler and data, and the chain
+// epoch it was filled under (MegaGuardOff, an ICLoadProtoDeep's or ICLoadAbsent's guard). Only pinned
+// keys fill, whose ref no other cell takes, and the collector empties a slot whose shape died.
+const (
+	MegaSetBits    = 9
+	MegaWays       = 4
+	MegaSlots      = MegaWays << MegaSetBits
+	MegaSlotSize   = 32
+	MegaSetShift   = 7 // log2(MegaWays * MegaSlotSize)
+	MegaICSize     = MegaSlots * MegaSlotSize
+	MegaShapeOff   = 0
+	MegaKeyOff     = 4
+	MegaHandlerOff = 8
+	MegaDataOff    = 12
+	MegaGuardOff   = 16
+	MegaHash       = 0x9E3779B1
+)
+
+// MegaSet is the body offset of the megamorphic cache's set of shape and key, its first slot.
+func MegaSet(shape, key uint32) uint32 {
+	return (shape + key) * MegaHash >> (32 - MegaSetBits) << MegaSetShift
+}
+
 // The keyed inline cache (mem.HdrKeyedIC) is one VM-wide TagInlineCache cell of KeyedICEntries entries
 // in the per-name format, then a u32 key per entry: a computed key (an interned name or a symbol) owns
 // the entry its ref hashes to (the multiplicative hash's top KeyedICBits bits) while the entry's key is
@@ -1744,7 +1771,8 @@ const (
 	FuncFlagNativeMask  = 1<<(32-FuncFlagNativeShift) - 1
 	// FuncFlagCtorCapShift is where a JS function's instance capacity sits in its flags (the byte a
 	// host function keeps its native builtin in): the direct capacity a construct gives its instances
-	// (PlainCap of the properties its body stores into this), 0 until the first construct takes it.
+	// (PlainCap of the properties its body stores into this), 0 until the first construct takes it; a
+	// derived constructor's, DirectProps once a base's construct has made its instance (noteDerived).
 	FuncFlagCtorCapShift = 24
 	// FuncFlagRealmShift is where a host function's realm sits in its flags: bits 12 to 19 hold the
 	// number of the realm it was made in (its [[Realm]]) plus one, 0 when that realm has no number of
