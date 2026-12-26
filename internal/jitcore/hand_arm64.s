@@ -4531,11 +4531,7 @@ write:
 	CMP  $const_hkKindString, R13
 	BNE  store
 young:
-	ADD  R11, R1, R13
-	MOVBU const_hkGCFlags(R13), R13
-	TBZ  $const_hkOldBit, R13, store
-	TBNZ $const_hkRememberedBit, R13, store
-	REMPUSH(R11, R13, R14, handoff)
+	REMEMBER(R11, R13, R14, handoff)
 store:
 	LDP  (R12), (R13, R14)
 	STP  (R13, R14), (R6)

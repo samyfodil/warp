@@ -4606,11 +4606,7 @@ write:
 	CMPQ R9, $const_hkKindString
 	JNE  store
 young:
-	TESTB $const_hkOld, const_hkGCFlags(SI)(R10*1)
-	JEQ  store
-	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R10*1)
-	JNE  store
-	REMPUSH(R10, R13, handoff)
+	REMEMBER(R10, R13, handoff)
 store:
 	MOVOU (DI)(CX*1), X0
 	MOVOU X0, const_hkPropValue(SI)(AX*1)
@@ -4770,11 +4766,7 @@ append:
 room:
 	CMPQ R8, R9
 	JCC  ext
-	TESTB $const_hkOld, const_hkGCFlags(SI)(R12*1)
-	JEQ  direct
-	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R12*1)
-	JNE  direct
-	REMPUSH(R12, AX, handoff)
+	REMEMBER(R12, AX, handoff)
 direct:
 	IMUL3Q $const_hkPropEntry, R8, AX
 	ADDQ R12, AX
