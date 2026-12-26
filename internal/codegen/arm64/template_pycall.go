@@ -128,6 +128,13 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		t.a.movImm64(3, 1) // bound
 		t.a.patchBUncond(t.a.bUncond(), entry)
 		t.a.patchBCond(host, len(t.a.buf))
+		// A bound Python function's: self, then the arguments.
+		t.a.cmpXImm(17, value.KindFunction)
+		host = t.a.bCond(condNE)
+		t.pyBound = true
+		t.pyCallWith(a, b, b+1, c, pc, nlocals, &x, false)
+		t.pyBound = false
+		t.a.patchBCond(host, len(t.a.buf))
 		t.a.movImm64(17, uint64(b)|uint64(c)<<16)
 		t.a.emit32(0xF9000000 | uint32(mem.HdrScratch0)/8<<10 | regArena<<5 | 17) // str x17, [x1, HdrScratch0]
 		t.a.emit32(0xCB000000 | regArena<<16 | regConsts<<5 | 17)                 // sub x17, x2, x1: the constant pool's offset
@@ -417,6 +424,10 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	sb := t.slot(b)
 	special := len(t.pySpecial) != 0
 	moved := n
+	bound := t.pyBound
+	if bound {
+		moved++
+	}
 	if ctor {
 		moved++
 		t.ldrWAt(14, regWindow, sb+payloadOff)
@@ -432,6 +443,8 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 		t.ldrWAt(14, 16, mem.PyCtorInitOff)
 		x.noInit = len(t.a.buf)
 		t.a.emit32(0x34000000 | 14) // cbz w14: no __init__
+	} else if bound {
+		t.ldrWAt(14, 10, pyMethodField(0)+payloadOff)
 	} else if special {
 		// pySpecialCall left the method in w14.
 	} else {
@@ -549,6 +562,14 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 		t.a.emit32(0x3D800000 | 8<<5)                     // str q0, [x8]
 		at = 1
 	}
+	if bound {
+		t.pyMethodRec(9, sb)
+		t.ldrAbs(11, 9, pyMethodField(1)+payloadOff)
+		t.ldrAbs(9, 9, pyMethodField(1))
+		t.pyIncRefLive(9, 11)
+		t.a.emit32(0xA9000000 | 11<<10 | 8<<5 | 9) // stp x9, x11, [x8]: self
+		at = 1
+	}
 	for i := range uint32(n) {
 		if special {
 			// A special method's arguments are copied, each counted one more (pySpecialCall found
@@ -596,7 +617,11 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 		t.a.emit32(0x34000000 | 17)                         // cbz w17
 		t.a.emit32(0x51000400 | 17<<5 | 17)                 // sub w17, w17, #1
 		t.a.emit32(0x8B000000 | 17<<16 | 4<<10 | 8<<5 | 17) // add x17, x8, x17, lsl #4
-		if special {
+		if bound {
+			t.pyMethodRec(11, sb)
+			t.ldrWAt(11, 11, pyMethodField(0)+payloadOff)
+			t.a.movImm64(9, value.KindFunction)
+		} else if special {
 			t.pySpecialFunc(11, sb)
 			t.a.movImm64(9, value.KindFunction)
 		} else {
@@ -632,6 +657,10 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 		t.ldrWAt(9, 9, mem.CellHeaderSize+value.PyClsPlanOff+payloadOff)
 		t.a.addX(9, regArena, 9)
 		t.ldrWAt(9, 9, mem.PyCtorInitOff)
+		t.strAt(9, 10, mem.PyRecFuncOff)
+	} else if bound {
+		t.pyMethodRec(9, sb)
+		t.ldrWAt(9, 9, pyMethodField(0)+payloadOff)
 		t.strAt(9, 10, mem.PyRecFuncOff)
 	} else if special {
 		// The method the frame runs, from the instance's class's plan.
@@ -956,4 +985,10 @@ func (t *tmpl) pySpecialFunc(r byte, sb uint32) {
 	t.ldrWAt(r, r, mem.CellHeaderSize+value.PyClsPlanOff+payloadOff)
 	t.a.addX(r, regArena, r)
 	t.ldrWAt(r, r, t.pySpecialOff)
+}
+
+// pyMethodRec loads into register r the arena address of the bound method in the slot at sb.
+func (t *tmpl) pyMethodRec(r byte, sb uint32) {
+	t.ldrWAt(r, regWindow, sb+payloadOff)
+	t.a.addX(r, regArena, r)
 }

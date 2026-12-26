@@ -152,7 +152,7 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		t.a.patchRel32At(notCls, t.a.label())
 		t.a.patchRel32At(noInit, t.a.label())
 	}
-	hostCont, boundJump := -1, -1
+	hostCont, boundJump, boundCont := -1, -1, -1
 	if !method {
 		// A host function's call is made in place, R11 the jump to the continuation, past the
 		// call's handoff (jitcore's handGoCall, through mem.HdrGoCall), with the callee's slot and
@@ -173,6 +173,15 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		t.pcMem(true, []byte{0x8B}, pcR9, pcRSI, mem.HdrPyBuiltinKernels)                  // r9: the entries and their count
 		t.a.emit(0x41, 0xBB, 1, 0, 0, 0)                                                   // mov r11d, 1: bound
 		boundJump = t.pyJmp()
+		t.a.patchRel32At(host, t.a.label())
+		// A bound Python function's: self, then the arguments.
+		t.pyArenaMem(true, []byte{0x81}, 7, pcRSI, pcR10, pyMethodField(0)) // cmp qword [its function's kind], KindFunction
+		t.a.u32(uint32(value.KindFunction))
+		host = t.a.jLongCond(0x85)
+		t.pyArenaMem(false, []byte{0x8B}, pcR10, pcRSI, pcR10, pyMethodField(0)+payloadOff) // mov r10d, the function
+		t.pyBound = true
+		boundCont = t.pyEnter(false, false, a, b, c, pc, temp, &slow)
+		t.pyBound = false
 		t.a.patchRel32At(host, t.a.label())
 		t.pcMem(true, []byte{0xC7}, 0, pcRSI, mem.HdrScratch0) // mov qword [rsi+HdrScratch0], b|c<<16
 		t.a.u32(uint32(b) | uint32(c)<<16)
@@ -201,6 +210,9 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	t.a.patchRel32At(cont, t.t.Resume)
 	if hostCont >= 0 {
 		t.a.patchRel32At(hostCont, t.t.Resume)
+	}
+	if boundCont >= 0 {
+		t.a.patchRel32At(boundCont, t.t.Resume)
 	}
 	t.pyCallDone(a, b, c, temp, true)
 
@@ -286,6 +298,7 @@ func (t *tmpl) pyKwGuard(method bool, b uint16, slow *[]int) {
 // caller to patch.
 func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, slow *[]int) int {
 	special := len(t.pySpecial) != 0
+	bound := t.pyBound
 	t.pyArenaMem(false, []byte{0x8B}, pcRAX, pcRSI, pcR10, mem.CellHeaderSize+value.ObjInternalOff) // mov eax, its cell
 	t.pyArenaMem(false, []byte{0x8B}, pcR8, pcRSI, pcRAX, mem.CellHeaderSize+value.FuncTargetOff)   // mov r8d, fi
 	if t.pySite != 0 && !special {
@@ -333,7 +346,7 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 		t.a.patchRel32At(self, t.a.label())
 		params(c)
 		t.a.patchRel32At(done, t.a.label())
-	} else if ctor {
+	} else if ctor || bound {
 		params(c + 1)
 	} else {
 		params(c)
@@ -384,7 +397,7 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 		t.pyArenaMem(false, []byte{0x8B}, pcR11, pcRSI, pcR11, mem.CellHeaderSize+value.PyClsPlanOff+payloadOff)   // its plan
 		t.pyArenaMem(false, []byte{0x8B}, pcR11, pcRSI, pcR11, mem.PyCtorInitOff)                                  // its __init__
 		t.pyArenaMem(true, []byte{0x89}, pcR11, pcRSI, pcR13, mem.PyRecFuncOff)                                    // mov [record func], r11
-	} else if special {
+	} else if special || bound {
 		t.pyArenaMem(true, []byte{0x89}, pcR10, pcRSI, pcR13, mem.PyRecFuncOff) // mov [record func], r10
 	} else {
 		t.pyArenaMem(true, []byte{0xC7}, 0, pcRSI, pcR13, mem.PyRecFuncOff) // mov qword [record func], 0
@@ -422,6 +435,17 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 		t.a.u32(slot(b))
 		t.a.emit(0xF3)
 		t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR12, mem.FrameHeaderSize) // movdqu [callee slot 0], xmm0
+		move(b+1, c, 1)
+	} else if bound {
+		// self: the method's, counted one more (the method keeps it alive).
+		var never []int
+		t.pcMem(false, []byte{0x8B}, pcR10, pcRDI, slot(b)+payloadOff)                    // mov r10d, the method record
+		t.pyArenaMem(true, []byte{0x8B}, pcRAX, pcRSI, pcR10, pyMethodField(1))           // mov rax, its self's kind
+		t.pyArenaMem(true, []byte{0x8B}, pcR8, pcRSI, pcR10, pyMethodField(1)+payloadOff) // mov r8, its payload
+		t.pyIncRef(pcRAX, pcR8, pcR13, &never)
+		t.patchAll(never)
+		t.pyArenaMem(true, []byte{0x89}, pcRAX, pcRSI, pcR12, mem.FrameHeaderSize)           // mov [callee slot 0], rax
+		t.pyArenaMem(true, []byte{0x89}, pcR8, pcRSI, pcR12, mem.FrameHeaderSize+payloadOff) // mov [callee slot 0+8], r8
 		move(b+1, c, 1)
 	} else if special {
 		var never []int // pySpecialCall found none dead
@@ -492,7 +516,7 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 	t.a.emit(0xFF, 0xC8)                                                       // dec eax
 	t.a.emit(0xC1, 0xE0, 4)                                                    // shl eax, 4
 	t.pyArenaMem(true, []byte{0x8D}, pcRAX, pcR12, pcRAX, mem.FrameHeaderSize) // lea rax, [r12+rax+8]
-	if special {
+	if special || bound {
 		// A special method's function is its record's.
 		t.pyArenaMem(false, []byte{0x8B}, pcR10, pcRSI, pcR9, mem.FnTabMetaOff)    // mov r10d, the record's displacement
 		t.pyArenaMem(true, []byte{0x8D}, pcR10, pcR12, pcR10, mem.FrameHeaderSize) // lea r10, [r12+r10+8]: the record
