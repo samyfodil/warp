@@ -55,12 +55,13 @@ func (b *TemplateBuf) PyCallTemplate(op bytecode.Op, x, y, z uint16, pc uint32, 
 
 // PyCallKwTemplate is the template of keyword call instruction pc (OpPyCallKw x, y, z) whose cache
 // entry is at arena offset site: a plain function of the code the entry holds (value.PyICCallKw),
-// whose keywords name the parameters after the positionals in order, is called as PyCallTemplate's
-// call of the positionals and the keyword values in register order, letting go of the names after.
+// whose keywords name parameters past the positionals, is called as PyCallTemplate's call of the
+// positionals, each keyword value moved to the parameter the entry maps it to, letting go of the
+// names after.
 func (b *TemplateBuf) PyCallKwTemplate(x, y, z uint16, pc uint32, nlocals uint16, deaths []uint16, site uint32) (Template, bool) {
 	npos, nkw, method := z&0xFF, z>>8&0x7F, z&0x8000 != 0
 	c := npos + nkw
-	if c > 16 || nkw == 0 || method && npos == 0 || x >= y && x <= y+c+nkw || x < nlocals && slices.Contains(deaths, x) {
+	if c > 16 || nkw == 0 || nkw > value.PyCallKwMax || method && npos == 0 || x >= y && x <= y+c+nkw || x < nlocals && slices.Contains(deaths, x) {
 		return Template{}, false
 	}
 	t := b.reset()
@@ -74,7 +75,7 @@ func (b *TemplateBuf) PyCallKwTemplate(x, y, z uint16, pc uint32, nlocals uint16
 	for r := y + c + 1; r <= y+c+nkw; r++ {
 		t.pyHeld = append(t.pyHeld, r)
 	}
-	t.pySite = site
+	t.pySite, t.pyKw = site, nkw
 	t.pyCallKw(method, x, y, c, pc, nlocals)
 	t.deaths, t.pyHeld = nil, t.pyHeld[:0]
 	t.t.Code = t.a.buf
@@ -299,6 +300,7 @@ func (t *tmpl) pyKwGuard(method bool, b uint16, slow *[]int) {
 func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, slow *[]int) int {
 	special := len(t.pySpecial) != 0
 	bound := t.pyBound
+	kw := t.pyKw
 	t.pyArenaMem(false, []byte{0x8B}, pcRAX, pcRSI, pcR10, mem.CellHeaderSize+value.ObjInternalOff) // mov eax, its cell
 	t.pyArenaMem(false, []byte{0x8B}, pcR8, pcRSI, pcRAX, mem.CellHeaderSize+value.FuncTargetOff)   // mov r8d, fi
 	if t.pySite != 0 && !special {
@@ -330,6 +332,9 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 		*slow = append(*slow, t.a.jLongCond(0x82))
 		t.pyArenaMem(false, []byte{0x3B}, pcR13, pcRSI, pcR9, mem.PyTabKwOnlyOff) // cmp r13d, [entry keyword-only]: none bound by position
 		*slow = append(*slow, t.a.jLongCond(0x82))
+		if kw != 0 {
+			return
+		}
 		t.a.emit(0x45, 0x85, 0xED) // test r13d, r13d
 		all := t.a.jLongCond(0x84)
 		t.pyArenaMem(false, []byte{0x3B}, pcR13, pcRSI, pcR9, mem.PyTabDefaultsNOff) // cmp r13d, [entry defaults]
@@ -341,15 +346,25 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 		t.a.u32(slot(b + 1))
 		t.a.emit(0)
 		self := t.a.jLongCond(0x85)
-		params(c - 1)
+		params(c - 1 - kw)
 		done := t.pyJmp()
 		t.a.patchRel32At(self, t.a.label())
-		params(c)
+		params(c - kw)
 		t.a.patchRel32At(done, t.a.label())
 	} else if ctor || bound {
 		params(c + 1)
 	} else {
-		params(c)
+		params(c - kw)
+	}
+	if kw != 0 {
+		// The parameters from the entry's first not named on take their linked defaults.
+		t.a.emit(0x49, 0xBB) // mov r11, the entry
+		t.a.u64(uint64(t.pySite))
+		t.pyArenaMem(false, []byte{0x8B}, pcR13, pcRSI, pcR9, mem.FnTabParamsOff) // mov r13d, [entry params]
+		t.pyArenaMem(false, []byte{0x2B}, pcR13, pcRSI, pcR11, value.PyICAuxOff)  // sub r13d, [cache entry first unnamed]
+		*slow = append(*slow, t.a.jLongCond(0x82))
+		t.pyArenaMem(false, []byte{0x3B}, pcR13, pcRSI, pcR9, mem.PyTabDefaultsNOff) // cmp r13d, [entry defaults]
+		*slow = append(*slow, t.a.jLongCond(0x87))
 	}
 	t.a.emit(0xF7, 0xC3) // test ebx, PyDicts
 	t.a.u32(mem.FnTabFlagPyDicts)
@@ -480,13 +495,19 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 		self := t.a.jLongCond(0x85)
 		t.a.emit(0xF3, 0x0F, 0x7F, 0x8F) // movdqu [rdi+b+1], xmm1
 		t.a.u32(slot(b + 1))
-		move(b+2, c-1, 0)
+		move(b+2, c-1-kw, 0)
 		done := t.pyJmp()
 		t.a.patchRel32At(self, t.a.label())
-		move(b+1, c, 0)
+		move(b+1, c-kw, 0)
 		t.a.patchRel32At(done, t.a.label())
 	} else {
-		move(b+1, c, 0)
+		move(b+1, c-kw, 0)
+	}
+	if kw != 0 {
+		t.a.emit(0x49, 0xBB) // mov r11, the cache entry
+		t.a.u64(uint64(t.pySite))
+		t.pyArenaMem(false, []byte{0x8B}, pcR11, pcRSI, pcR11, value.PyICAuxOff) // mov r11d, its first unnamed parameter
+		t.a.emit(0x41, 0xC1, 0xE3, 0x04)                                         // shl r11d, 4: the bytes not to fill
 	}
 	// The parameters past the arguments: the last of the linked defaults, immortal or uncounted.
 	t.pyArenaMem(false, []byte{0x8B}, pcRAX, pcRSI, pcR9, mem.FnTabParamsOff) // mov eax, [entry params]
@@ -508,6 +529,23 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 	t.a.emit(0x83, 0xE8, 16)                                    // sub eax, 16
 	t.a.emit(0x75, byte(int8(fill-(t.a.label()+2))))            // jnz fill
 	t.a.patchRel32At(nofill, t.a.label())
+	if kw != 0 {
+		// Each keyword's value: to the parameter the cache entry names.
+		t.a.emit(0x49, 0xBB) // mov r11, the cache entry
+		t.a.u64(uint64(t.pySite))
+		for i := range kw {
+			from := slot(b + c - kw + 1 + i)
+			t.pyArenaMem(false, []byte{0x0F, 0xB6}, pcRAX, pcRSI, pcR11, value.PyICKeyOff+uint32(i)) // movzx eax, byte [its parameter]
+			t.a.emit(0xC1, 0xE0, 0x04)                                                               // shl eax, 4
+			t.pyArenaMem(true, []byte{0x8D}, pcR10, pcR12, pcRAX, mem.FrameHeaderSize)               // lea r10, [r12+rax+8]
+			t.a.emit(0xF3, 0x0F, 0x6F, 0x87)                                                         // movdqu xmm0, [rdi+value]
+			t.a.u32(from)
+			t.a.emit(0xF3)
+			t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR10, 0) // movdqu [rsi+r10], xmm0
+			t.a.emit(0xF3, 0x0F, 0x7F, 0x8F)                            // movdqu [rdi+value], xmm1
+			t.a.u32(from)
+		}
+	}
 	// The callee's entry (PyCallEntry) unbinds its other registers.
 	// A closure's running function: its upvalues (a class's __init__ has none).
 	t.a.emit(0x89, 0xD8)     // mov eax, ebx

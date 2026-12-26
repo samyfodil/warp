@@ -1388,6 +1388,8 @@ type tmpl struct {
 	// pySite is the cache entry of a subscript, a store to one or a membership test
 	// (PySubscrTemplate), or of a keyword call (PyCallKwTemplate), 0 for none.
 	pySite uint32
+	// pyKw is a keyword call's count of keywords, the last arguments (PyCallKwTemplate).
+	pyKw uint16
 	// pyInPlace is whether the op is an in-place one (+= on a list extends it).
 	pyInPlace bool
 	// pyCalls is whether a subscript's template may call its container's __getitem__ (PySubscrTemplate),
@@ -1930,6 +1932,7 @@ func (b *TemplateBuf) reset() *tmpl {
 		HostCalls: b.t.t.HostCalls[:0]}
 	b.t.owe = false
 	b.t.pySite = 0
+	b.t.pyKw = 0
 	b.t.pyCalls = false
 	b.t.pyPC = 0
 	b.t.pySpecial = b.t.pySpecial[:0]

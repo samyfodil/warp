@@ -37,12 +37,13 @@ func (b *TemplateBuf) PyCallTemplate(op bytecode.Op, x, y, z uint16, pc uint32, 
 
 // PyCallKwTemplate is the template of keyword call instruction pc (OpPyCallKw x, y, z) whose cache
 // entry is at arena offset site: a plain function of the code the entry holds (value.PyICCallKw),
-// whose keywords name the parameters after the positionals in order, is called as PyCallTemplate's
-// call of the positionals and the keyword values in register order, letting go of the names after.
+// whose keywords name parameters past the positionals, is called as PyCallTemplate's call of the
+// positionals, each keyword value moved to the parameter the entry maps it to, letting go of the
+// names after.
 func (b *TemplateBuf) PyCallKwTemplate(x, y, z uint16, pc uint32, nlocals uint16, deaths []uint16, site uint32) (Template, bool) {
 	npos, nkw, method := z&0xFF, z>>8&0x7F, z&0x8000 != 0
 	c := npos + nkw
-	if c > 16 || nkw == 0 || method && npos == 0 || x >= y && x <= y+c+nkw || x < nlocals && slices.Contains(deaths, x) {
+	if c > 16 || nkw == 0 || nkw > value.PyCallKwMax || method && npos == 0 || x >= y && x <= y+c+nkw || x < nlocals && slices.Contains(deaths, x) {
 		return Template{}, false
 	}
 	t := b.reset()
@@ -56,7 +57,7 @@ func (b *TemplateBuf) PyCallKwTemplate(x, y, z uint16, pc uint32, nlocals uint16
 	for r := y + c + 1; r <= y+c+nkw; r++ {
 		t.pyHeld = append(t.pyHeld, r)
 	}
-	t.pySite = site
+	t.pySite, t.pyKw = site, nkw
 	t.pyCallKw(method, x, y, c, pc, nlocals)
 	t.deaths, t.pyHeld = nil, t.pyHeld[:0]
 	if t.far {
@@ -167,11 +168,11 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		t.ldrAbs(9, regWindow, t.slot(b+1))
 		noSelf := len(t.a.buf)
 		t.a.emit32(0xB4000000 | 9) // cbz x9: no self
-		t.pyCallWith(a, b, b+1, c, pc, nlocals, &x, false)
+		t.pyCallWith(a, b, b+1, c-t.pyKw, pc, nlocals, &x, false)
 		t.a.patchCbz(noSelf, len(t.a.buf))
-		t.pyCallWith(a, b, b+2, c-1, pc, nlocals, &x, false)
+		t.pyCallWith(a, b, b+2, c-1-t.pyKw, pc, nlocals, &x, false)
 	} else {
-		t.pyCallWith(a, b, b+1, c, pc, nlocals, &x, false)
+		t.pyCallWith(a, b, b+1, c-t.pyKw, pc, nlocals, &x, false)
 	}
 	t.pyCallResume(&x)
 	t.pyCallReturned(a, b, c, nlocals, true)
@@ -425,6 +426,7 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	special := len(t.pySpecial) != 0
 	moved := n
 	bound := t.pyBound
+	kw := t.pyKw
 	if bound {
 		moved++
 	}
@@ -482,6 +484,15 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	t.ldrWAt(17, 4, mem.PyTabKwOnlyOff)
 	t.a.emit32(0x6B00001F | 17<<16 | 16<<5) // cmp w16, w17: no keyword-only parameter bound by position
 	s.conds = append(s.conds, t.a.bCond(condLO))
+	if kw != 0 {
+		// The parameters from the cache entry's first not named on take their linked defaults.
+		t.a.movImm64(9, uint64(t.pySite))
+		t.a.addX(9, regArena, 9)
+		t.ldrWAt(17, 9, value.PyICAuxOff)
+		t.ldrWAt(16, 4, mem.FnTabParamsOff)
+		t.a.emit32(0x6B000000 | 17<<16 | 16<<5 | 16) // subs w16, w16, w17
+		s.conds = append(s.conds, t.a.bCond(condLO))
+	}
 	all := len(t.a.buf)
 	t.a.emit32(0x34000000 | 16) // cbz w16
 	t.ldrWAt(17, 4, mem.PyTabDefaultsNOff)
@@ -594,10 +605,20 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	}
 	// The parameters past the arguments: the last of the linked defaults, immortal or uncounted.
 	t.ldrWAt(16, 4, mem.FnTabParamsOff)
-	t.a.emit32(0x71000000 | uint32(moved)<<10 | 16<<5 | 16) // subs w16, w16, #moved
-	nofill := t.a.bCond(condEQ)
-	t.a.movImm64(9, uint64(moved)*16)
-	t.a.addX(9, 8, 9)
+	var nofill int
+	if kw != 0 {
+		t.a.movImm64(9, uint64(t.pySite))
+		t.a.addX(9, regArena, 9)
+		t.ldrWAt(10, 9, value.PyICAuxOff)
+		t.a.emit32(0x6B000000 | 10<<16 | 16<<5 | 16) // subs w16, w16, w10: from the first unnamed
+		nofill = t.a.bCond(condEQ)
+		t.a.emit32(0x8B000000 | 10<<16 | 4<<10 | 8<<5 | 9) // add x9, x8, x10, lsl #4
+	} else {
+		t.a.emit32(0x71000000 | uint32(moved)<<10 | 16<<5 | 16) // subs w16, w16, #moved
+		nofill = t.a.bCond(condEQ)
+		t.a.movImm64(9, uint64(moved)*16)
+		t.a.addX(9, 8, 9)
+	}
 	t.ldrWAt(14, 4, mem.PyTabDefaultsNOff)
 	t.a.emit32(0x4B000000 | 16<<16 | 14<<5 | 14) // sub w14, w14, w16: the first to copy
 	t.ldrWAt(12, 4, mem.PyTabDefaultsOff)
@@ -609,6 +630,20 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	t.a.emit32(0x71000400 | 16<<5 | 16) // subs w16, w16, #1
 	t.a.patchBCond(t.a.bCond(condNE), fill)
 	t.a.patchBCond(nofill, len(t.a.buf))
+	if kw != 0 {
+		// Each keyword's value: to the parameter the cache entry names.
+		t.a.movImm64(9, uint64(t.pySite))
+		t.a.addX(9, regArena, 9)
+		for i := range uint32(kw) {
+			from := t.slot(first + n + uint16(i))
+			t.a.emit32(0x39400000 | (uint32(value.PyICKeyOff)+i)<<10 | 9<<5 | 10) // ldrb w10, [x9, its parameter]
+			t.a.emit32(0x8B000000 | 10<<16 | 4<<10 | 8<<5 | 11)                   // add x11, x8, x10, lsl #4
+			t.a.emit32(0x3DC00000 | from/16<<10 | regWindow<<5)                   // ldr q0, [x0, from]
+			t.a.emit32(0x3D800000 | 11<<5)                                        // str q0, [x11]
+			t.strX(31, from)
+			t.strX(31, from+payloadOff)
+		}
+	}
 	// The callee's entry (PyCallEntry) unbinds its other registers.
 	// A closure's register: the running function, counted once more; a special method's is its
 	// class's plan's.
