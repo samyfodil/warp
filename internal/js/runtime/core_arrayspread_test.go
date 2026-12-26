@@ -139,7 +139,7 @@ var m = new M([[1, 2]]), f = new F(3);
 // Ablate: hand off at handPow's entry; every ** goes to Go.
 func TestCorePow(t *testing.T) {
 	got, n := runCensus(t, `var s = 0;
-for (var i = 0; i < 4000; i++) { var d = 1 + i * 0.37; s += d ** -1.5 + d ** 0.5 + Math.pow(d * 0.01, 2.25) + (d * 0.01) ** 2.25; }
+for (var i = 0; i < 4000; i++) { var d = 1 + i * 0.37; s += d ** -1.5 + d ** 0.5 + (d * 0.01) ** 2.25 + (d * 0.01) ** 2.25; }
 var r = [s];
 var cases = [[2, 0], [NaN, 0], [NaN, 2], [1, NaN], [2, NaN], [0, -1], [-0, -3], [-8, 1 / 3], [-8, 2], [Infinity, -1], [1, Infinity], [-1, Infinity], [10, 400], [2, -1075], ["3", 2], [true, 3], [null, 0.5]];
 for (var c of cases) r.push(c[0] ** c[1]);

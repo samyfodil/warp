@@ -1,6 +1,8 @@
 package defs
 
 import (
+	"math"
+
 	"github.com/samyfodil/warp/internal/kbuild"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
@@ -13,6 +15,7 @@ func init() {
 	kbuild.Register(kbuild.Def{Name: "PyOpMod", Build: pyOpMod})
 	kbuild.Register(kbuild.Def{Name: "PyStrSubscr", Build: pyStrSubscr})
 	kbuild.Register(kbuild.Def{Name: "PyGetSlice", Build: pyGetSlice})
+	kbuild.Register(kbuild.Def{Name: "PyOpPow", Build: pyOpPow(false), NoFMA: pyOpPow(true)})
 }
 
 // pyCopyCounted copies n values from elements slots at src to those at dst, each counted one
@@ -309,4 +312,40 @@ func pyGetSlice(b *kbuild.B) {
 		b.AnswerKind(model.KList, v)
 	})
 	b.Decline()
+}
+
+// pyOpIrOps is irOps for an op kernel, which has no builtin for Go to run whole: a huge argument's
+// reduction declines.
+type pyOpIrOps struct{ irOps }
+
+func (o pyOpIrOps) Scratch(int) kbuild.V {
+	o.Decline()
+	return o.Const(0)
+}
+
+// pyOpPow is ** of two floats, as py/runtime floatPow: libm's pow, its special cases first. What
+// raises there (a zero to a negative power, an overflow) declines, and so does a negative base, whose
+// non-integral powers are complex.
+func pyOpPow(unfused bool) func(b *kbuild.B) {
+	return func(b *kbuild.B) {
+		b.If(b.Ne(b.Argc(), b.Const(2)), b.Decline)
+		xa, ya := b.Arg(0), b.Arg(1)
+		b.If(b.Ne(xa.Kind, b.Const(model.KFloat)), b.Decline)
+		b.If(b.Ne(ya.Kind, b.Const(model.KFloat)), b.Decline)
+		x, y := xa.Payload, ya.Payload
+		xm, ym := b.And(x, b.Const(pyMathMag)), b.And(y, b.Const(pyMathMag))
+		one := b.Const(math.Float64bits(1))
+		b.If(b.Zero(ym), func() { b.AnswerKind(model.KFloat, one) })
+		b.If(b.GtU(xm, b.Const(pyMathInf)), func() { b.AnswerKind(model.KFloat, x) })
+		b.If(b.GtU(ym, b.Const(pyMathInf)), func() {
+			b.If(b.Eq(x, one), func() { b.AnswerKind(model.KFloat, one) })
+			b.AnswerKind(model.KFloat, y)
+		})
+		b.If(b.Zero(xm), func() { b.If(b.NonZero(b.ShrU(y, 63)), b.Decline) })
+		b.If(b.And2(b.NonZero(xm), b.NonZero(b.ShrU(x, 63))), b.Decline)
+		r := irM{O: pyOpIrOps{irOps{b}}, Unfused: unfused}.Pow(x, y)
+		rm := b.And(r, b.Const(pyMathMag))
+		b.If(b.And2(b.Eq(rm, b.Const(pyMathInf)), b.And2(b.Ne(xm, b.Const(pyMathInf)), b.Ne(ym, b.Const(pyMathInf)))), b.Decline)
+		b.AnswerKind(model.KFloat, r)
+	}
 }
