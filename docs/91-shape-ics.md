@@ -508,3 +508,32 @@ Tier 2 reads (its scope; the exact change it needs):
   second such way; `own2` goes (no second own index).
 - `hot/props.go:44-45`: `own` = `IC[ICIndexOff/4]`, `own2` = 0; the "any prototype/shape/chain arm
   filled" test becomes `IC[ICStateOff/4]>>6&7 != 0` (ways used).
+
+### Step 2 as built
+
+The entry is the 64-byte one above in every cell that holds entries: a function's site table, a
+module's per-name cell, the keyed cache and a tier-2 feedback cell (`VM.newICCell` empties their ways
+at birth; the keyed cache's claim empties the claimed entry). What differs from the plan:
+
+- **No state word yet.** Ways used and the state are not kept: the collector and a guard change
+  (below) can empty any way, so a reader scans the four shape words, a way being used when its shape
+  word is not `ICWayEmpty`. Step 4 gives the word its states with the megamorphic transition.
+  `hot/props.go`'s "any way filled" test is that scan, made with the step-2 commit as a compile fix,
+  as is `baseline/tier2a.go`'s read of the kind-7 ways (both tier2's files; nothing else changed there).
+- **One field kind for reads and writes.** A shape-keyed way is kind 0 whichever access filled it, and
+  a write through it tests the entry's writable flag, as today's shape ways did; kind 16 is not used.
+- **Fills** (`ICFILL` in both kernel files, `VM.icFill` in Go) put the way first: the way already
+  keyed so moves to the front, else every way moves down one and way 3 drops out. A key has at most
+  one way, so a prototype's kind-7 way and its kind-3/4 way replace each other.
+- **The guard is one word for every deep and absent way.** A fill under a chain epoch other than the
+  guard first empties the entry's kind-3 and kind-4 ways (`ICGUARD`), which that epoch already
+  retired, so a new guard never revives them.
+- **Probes check the kind.** A dead prototype's ref may come back as a shape's, and the collector
+  empties only ways naming dead shapes, so the template and the kernels take a shape-keyed way only
+  when its kind is 0, and a prototype-keyed one only as kind 7, 3 or 4 (which revalidate by name, or
+  by the epoch every sweep moves).
+- **Templates probe way 0 only** (step 3's inline half): GETPROP and SETPROP compare the receiver's
+  shape word with way 0's and test the handler's low byte, with no test for an unshaped receiver (its
+  0 is no way's). arm64 loads way 0's shape and handler as one doubleword, `eor`s the shape and
+  `tst`s the low 40 bits. `handGetProp` and `handPropSet` probe all four ways before the index.
+- The 64-byte alignment of the site table is not in this step.

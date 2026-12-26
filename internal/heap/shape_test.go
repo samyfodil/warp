@@ -157,7 +157,7 @@ func TestShapeTreeLifetime(t *testing.T) {
 	}
 }
 
-// Inline caches hold shapes weakly: a registered cell's way naming a dead shape is zeroed with its slot,
+// Inline caches hold shapes weakly: a registered cell's way naming a dead shape is emptied with its handler,
 // one naming a live shape is kept, and a shape IC way naming any dead cell is zeroed whole.
 func TestShapeRefsWeak(t *testing.T) {
 	h, tr := newShapeHeap(t, 1<<20)
@@ -173,15 +173,16 @@ func TestShapeRefsWeak(t *testing.T) {
 	}
 	cell := uint32(ic)
 	h.Mem.Pin(ic)
-	h.RegisterShapeRefs(cell, value.ICEntrySize, 2, value.ICShape0Off, value.ICShape1Off)
+	const way1 = value.ICWayShapeOff + value.ICWaySize
+	h.RegisterShapeRefs(cell, value.ICEntrySize, 2, value.ICWayShapeOff, way1)
 	put := func(e, off int, s uint32) {
 		h.WriteU32(cell, e*value.ICEntrySize+off, s)
 		h.WriteU32(cell, e*value.ICEntrySize+off+4, 77)
 	}
-	put(0, value.ICShape0Off, sl)
-	put(0, value.ICShape1Off, sd)
-	put(1, value.ICShape0Off, sd)
-	h.WriteU32(cell, value.ICEntrySize+value.ICOwnIdxOff, 5)
+	put(0, value.ICWayShapeOff, sl)
+	put(0, way1, sd)
+	put(1, value.ICWayShapeOff, sd)
+	h.WriteU32(cell, value.ICEntrySize+value.ICIndexOff, 5)
 
 	ways, err := h.NewShapeICCell(3)
 	if err != nil {
@@ -200,15 +201,15 @@ func TestShapeRefsWeak(t *testing.T) {
 	way(2, sl, dead)
 
 	collect(h, tr, live)
-	if h.ReadU32(cell, value.ICShape0Off) != sl || h.ReadU32(cell, value.ICSlot0Off) != 77 {
+	if h.ReadU32(cell, value.ICWayShapeOff) != sl || h.ReadU32(cell, value.ICWayHandlerOff) != 77 {
 		t.Fatal("a live shape's way was cleared")
 	}
-	for _, off := range []int{value.ICShape1Off, value.ICEntrySize + value.ICShape0Off} {
-		if h.ReadU32(cell, off) != 0 || h.ReadU32(cell, off+4) != 0 {
+	for _, off := range []int{way1, value.ICEntrySize + value.ICWayShapeOff} {
+		if h.ReadU32(cell, off) != value.ICWayEmpty || h.ReadU32(cell, off+4) != 0 {
 			t.Fatalf("a dead shape's way at +%d survived", off)
 		}
 	}
-	if h.ReadU32(cell, value.ICEntrySize+value.ICOwnIdxOff) != 5 {
+	if h.ReadU32(cell, value.ICEntrySize+value.ICIndexOff) != 5 {
 		t.Fatal("a word that is not a shape ref was cleared")
 	}
 	if h.ReadU32(ways, value.ShapeICShapeOff) != sl || h.ReadU32(ways, value.ShapeICLocOff) == 0 {

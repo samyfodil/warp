@@ -427,10 +427,10 @@ func (t *Tracer) pushTransChildren(tr uint32) {
 }
 
 // RegisterShapeRefs records that cell holds shape refs weakly: in each of its n entries of stride
-// bytes, the u32 at each of offs (body offsets in the entry) is 0 or a shape, and the u32 after it
-// that shape's slot. After a mark a ref to a dead shape is zeroed with its slot before the sweep
-// (Tracer.ClearDeadShapes), so a ref a freed shape left behind never matches a shape born there
-// later. A cell dying in a sweep is forgotten then; one freed otherwise is unregistered first.
+// bytes, the u32 at each of offs (body offsets in the entry) is an inline cache way's shape word (a
+// shape, an object's ref or value.ICWayEmpty), and the u32 after it the way's handler. After a mark a
+// way naming a dead cell is emptied before the sweep (Tracer.ClearDeadShapes), so a ref a freed shape
+// left behind never matches a shape born there later. A cell dying in a sweep is forgotten then; one freed otherwise is unregistered first.
 func (h *Heap) RegisterShapeRefs(cell, stride, n uint32, offs ...uint32) {
 	if h.shapes.regs == nil {
 		h.shapes.regs = map[uint32]shapeRefs{}
@@ -535,8 +535,8 @@ func (t *Tracer) ClearDeadShapes() {
 		for i := range g.n {
 			for _, off := range g.offs {
 				o := int(i*g.stride + off)
-				if s := m.ReadU32(mem.Ref(cell), o); s != 0 && !t.live(s) {
-					m.WriteU32(mem.Ref(cell), o, 0)
+				if s := m.ReadU32(mem.Ref(cell), o); s != 0 && s != value.ICWayEmpty && !t.live(s) {
+					m.WriteU32(mem.Ref(cell), o, value.ICWayEmpty)
 					m.WriteU32(mem.Ref(cell), o+4, 0)
 				}
 			}

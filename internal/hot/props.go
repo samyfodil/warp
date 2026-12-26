@@ -28,9 +28,9 @@ func (p *propFeedback) Prop(fn *tier2.Fn, ip int) (int, int, bool) {
 }
 
 // withProps is fb with the own entries the GETPROP sites of src's feedback f found their names at,
-// for the sites that read plain objects only: the inline-cache entry's last own index and, when it
-// moved, the one before it (value.ICOwnIdx2Off). A site whose entry filled no own index (a
-// prototype's or a chain's hit, a shaped receiver's) has none. fb itself when f has no such site.
+// for the sites that read plain objects only: the inline-cache entry's own index (value.ICIndexOff),
+// the second always -1. A site whose entry filled no own index (a prototype's or a chain's hit, a
+// shaped receiver's: a way) has none. fb itself when f has no such site.
 func withProps(fb tier2.Feedback, src *tier2.Fn, f *baseline.Feedback) tier2.Feedback {
 	if f == nil {
 		return fb
@@ -41,19 +41,15 @@ func withProps(fb tier2.Feedback, src *tier2.Fn, f *baseline.Feedback) tier2.Fee
 		if s.Op != bytecode.OpGetProp || s.Recv != baseline.RecvPlain {
 			continue
 		}
-		own, own2 := int(s.IC[value.ICOwnIdxOff/4]), int(s.IC[value.ICOwnIdx2Off/4])
-		if s.IC[value.ICProtoTokOff/4] != 0 || s.IC[value.ICShape0Off/4] != 0 || s.IC[value.ICChainTokOff/4] != 0 {
-			if own == 0 {
-				continue
-			}
+		own := int(s.IC[value.ICIndexOff/4])
+		filled := false
+		for w := range value.ICWays {
+			filled = filled || s.IC[(value.ICWayShapeOff+w*value.ICWaySize)/4] != value.ICWayEmpty
 		}
-		if own >= value.DirectProps {
+		if filled && own == 0 || own >= value.DirectProps {
 			continue
 		}
-		if own2 == own || own2 >= value.DirectProps {
-			own2 = -1
-		}
-		props[int(s.PC)] = [2]int{own, own2}
+		props[int(s.PC)] = [2]int{own, -1}
 	}
 	if len(props) == 0 {
 		return fb

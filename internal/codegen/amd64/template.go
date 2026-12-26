@@ -1156,11 +1156,11 @@ func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32) {
 	t.a.dispSIB(mem.CellHeaderSize + value.ObjInternalOff)
 	t.a.emit(0)
 	slow = append(slow, t.a.jLongCond(0x85))
-	if e := t.siteIC(); e != 0 && e < 1<<31-mem.CellHeaderSize {
-		t.a.emit(0x8B, 0x8E) // mov ecx, [rsi+the site's inline cache entry]: the cached index
-		t.a.u32(e + mem.CellHeaderSize)
+	if e := t.siteIC(); e != 0 && e < 1<<31-mem.CellHeaderSize-value.ICIndexOff {
+		t.a.emit(0x8B, 0x8E) // mov ecx, [rsi+the site's inline cache entry's index]: the cached index
+		t.a.u32(e + mem.CellHeaderSize + value.ICIndexOff)
 	} else {
-		ic := uint32(mem.CellHeaderSize)
+		ic := uint32(mem.CellHeaderSize + value.ICIndexOff)
 		if e != 0 {
 			t.a.emit(0xB9) // mov ecx, the site's inline cache entry
 			t.a.u32(e)
