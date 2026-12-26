@@ -108,6 +108,8 @@ type stub struct {
 	park bool
 	// origin is the instruction a guard's deopt counts against (emitter.deopts), -1 for none.
 	origin int32
+	// undo, when set, emits first what gives the write-back an operand its guard overwrote back.
+	undo func()
 }
 
 // emitter emits a tier2.Func's body.
@@ -415,7 +417,8 @@ func (e *emitter) orderBlocks() {
 	for len(stack) > 0 {
 		top := &stack[len(stack)-1]
 		if top.i < len(top.b.Succs) {
-			s := top.b.Succs[top.i]
+			// The last successor first: the first, a loop's body, then follows its block.
+			s := top.b.Succs[len(top.b.Succs)-1-top.i]
 			top.i++
 			if !seen[s.ID] {
 				seen[s.ID] = true
@@ -754,6 +757,9 @@ func (e *emitter) run() error {
 			si := e.pos[s.to.ID]
 			e.code[si].sites = append(e.code[si].sites, e.h.Jump())
 		} else {
+			if s.undo != nil {
+				s.undo()
+			}
 			counter, counterAt := uint32(e.art.TierCountersConst())*16+payloadOff, uint32(mem.CellHeaderSize)+uint32(e.fi)*4
 			if at := uint64(e.deopts) + mem.CellHeaderSize + 4*uint64(s.origin); s.origin >= 0 && int(s.origin)+1 < len(e.offsets) && e.deopts != 0 && e.deoptFlag != 0 && at < 1<<31 {
 				// The function's counter runs out too: its own next check yields where Go code the
@@ -1002,6 +1008,16 @@ func (e *emitter) use(v *tier2.Value) int {
 	return r
 }
 
+// defAt gives v, being defined, general register r when it is free (an operand's, given up), else
+// another.
+func (e *emitter) defAt(v *tier2.Value, r int) int {
+	if !isFP(v) && e.gpv[r] == nil {
+		e.set(v, r)
+		return r
+	}
+	return e.def(v)
+}
+
 // def gives v, being defined, a register.
 func (e *emitter) def(v *tier2.Value) int {
 	r := e.take(v, nil)
@@ -1231,6 +1247,20 @@ func (e *emitter) decide(s, p *tier2.Block) {
 		bc.entry[j] = r
 		claimed[classKey(v, r)] = true
 	}
+	// A value p holds in no register that s's slots do not hold either (a safe point in p wrote it
+	// back): its edges load it into a register.
+	for j, v := range bc.vals {
+		if bc.entry[j] >= 0 || p == nil || v.Op == tier2.OpUpvalBox || inMem(e.memIn[si], v) || e.rematSlot(e.memIn[si], v) >= 0 {
+			continue
+		}
+		r := e.take(v, claimed)
+		if r < 0 {
+			e.fail("out of registers for a live value")
+			return
+		}
+		bc.entry[j] = r
+		claimed[classKey(v, r)] = true
+	}
 }
 
 // edge is the parallel move from block p, with the registers now, into block s's entry registers,
@@ -1436,6 +1466,45 @@ func (e *emitter) compare(v *tier2.Value) []int {
 	return []int{e.h.BranchI(sel)}
 }
 
+// compareHolds is compare with the branch sites taken when v holds, for an int32 compare; false for
+// the others.
+func (e *emitter) compareHolds(v *tier2.Value) ([]int, bool) {
+	sel, fp, _ := cmpSel(v.Op)
+	if _, _, ok := numConstEq(v); ok || fp {
+		return nil, false
+	}
+	x := e.use(v.Args[0])
+	y := e.use(v.Args[1])
+	e.h.CmpI(x, y)
+	return []int{e.h.BranchIHolds(sel)}, true
+}
+
+// twoWay ends block b with its two-way branch: to yes when the test holds, else to no. The test
+// branches on failing (fails) to no and goes on to yes, unless no comes next and the edge to yes
+// needs no moves: then it branches on holding (holds) and falls into no.
+func (e *emitter) twoWay(b, yes, no, next *tier2.Block, fails func() []int, holds func() ([]int, bool)) {
+	if next == no && yes != no {
+		if ms, sts := e.edge(b, yes); len(ms) == 0 && len(sts) == 0 {
+			if sites, ok := holds(); ok {
+				branchFlips.Add(1)
+				e.branch(sites, b, yes)
+				e.goTo(b, no, next)
+				return
+			}
+		}
+	}
+	e.branch(fails(), b, no)
+	e.goTo(b, yes, next)
+}
+
+// constI32 is v's value when it is an int32 constant.
+func constI32(v *tier2.Value) (int32, bool) {
+	if v.Op == tier2.OpConst && v.Rep == tier2.RepInt32 {
+		return int32(v.Aux), true
+	}
+	return 0, false
+}
+
 // fused reports whether compare v is only its block's control, directly or through a Not used
 // nowhere else, so the branch tests it and it is never made a boolean.
 func fused(b *tier2.Block, v *tier2.Value) bool {
@@ -1517,14 +1586,14 @@ func (e *emitter) block(b *tier2.Block, i int) {
 		case c.Op == tier2.OpGenericTest:
 			// generic emitted the template and both edges.
 		case fused(b, c):
-			e.branch(e.compare(c), b, b.Succs[1])
-			e.goTo(b, b.Succs[0], next)
+			e.twoWay(b, b.Succs[0], b.Succs[1], next, func() []int { return e.compare(c) }, func() ([]int, bool) { return e.compareHolds(c) })
 		case c.Op == tier2.OpNot && fused(b, root(c.Args[0])):
-			e.branch(e.compare(root(c.Args[0])), b, b.Succs[0])
-			e.goTo(b, b.Succs[1], next)
+			x := root(c.Args[0])
+			e.twoWay(b, b.Succs[1], b.Succs[0], next, func() []int { return e.compare(x) }, func() ([]int, bool) { return e.compareHolds(x) })
 		default:
-			e.branch([]int{e.h.TestBool(e.use(c))}, b, b.Succs[1])
-			e.goTo(b, b.Succs[0], next)
+			g := e.use(c)
+			e.twoWay(b, b.Succs[0], b.Succs[1], next, func() []int { return []int{e.h.TestBool(g)} },
+				func() ([]int, bool) { return []int{e.h.TestBoolSet(g)}, true })
 		}
 	case tier2.BlockReturn:
 		e.ret(root(b.Control))
@@ -1574,11 +1643,15 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		v.Op == tier2.OpStoreBox) {
 		st = e.stores(v.State)
 	}
-	deopt := func(sites []int) {
+	deoptUndo := func(sites []int, undo func()) {
 		if len(sites) > 0 {
-			e.stubs = append(e.stubs, stub{sites: sites, stores: st, pc: v.State.PC, origin: v.PC})
+			if undo != nil {
+				overflowUndos.Add(1)
+			}
+			e.stubs = append(e.stubs, stub{sites: sites, stores: st, pc: v.State.PC, origin: v.PC, undo: undo})
 		}
 	}
+	deopt := func(sites []int) { deoptUndo(sites, nil) }
 	switch v.Op {
 	case tier2.OpConst, tier2.OpLoadConst, tier2.OpBoxI32, tier2.OpBoxF64, tier2.OpBoxBool:
 		// Made where they are used or stored.
@@ -1740,6 +1813,7 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		g := e.use(v.Args[0])
 		e.release(i, j, v)
 		e.h.LoadSlot(e.def(v), g, int(v.Aux))
+		slotLoads.Add(1)
 	case tier2.OpStoreField, tier2.OpStoreSlot:
 		g := e.use(v.Args[0])
 		own := tier2.PropOwn(v.Aux)
@@ -1836,13 +1910,44 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		deopt(e.h.F64CheckI32(e.def(v), x))
 	case tier2.OpAddI32, tier2.OpSubI32, tier2.OpMulI32, tier2.OpAndI32, tier2.OpOrI32, tier2.OpXorI32,
 		tier2.OpShlI32, tier2.OpSarI32:
-		x := e.use(v.Args[0])
-		y := e.use(v.Args[1])
+		op := intOps[v.Op]
+		a, c := root(v.Args[0]), root(v.Args[1])
+		if _, ok := constI32(a); ok && op != hotSub && op != hotShl && op != hotSar {
+			a, c = c, a
+		}
+		x := e.use(a)
+		if k, ok := constI32(c); ok && e.h.IntImm(op, k) {
+			if v.State != nil {
+				st = e.stores(v.State) // the operands' registers, before they are given up
+			}
+			e.release(i, j, v)
+			d := e.defAt(v, x)
+			sites := e.h.IntOpImm(op, d, x, k)
+			if d == x {
+				deoptUndo(sites, func() { e.h.IntUndoImm(op, d, k) })
+			} else {
+				deopt(sites)
+			}
+			break
+		}
+		y := e.use(c)
 		if v.State != nil {
-			st = e.stores(v.State) // the operands' registers, before they are given up
+			st = e.stores(v.State)
 		}
 		e.release(i, j, v)
-		deopt(e.h.IntOp(intOps[v.Op], e.def(v), x, y))
+		d := e.defAt(v, x)
+		switch {
+		case op == hotMul && (d == x || d == y), op <= hotSub && x == y && d == x, op == hotSub && d == y:
+			deopt(e.h.IntOp(op, d, x, y)) // through the scratch register
+		case d == x || d == y:
+			o := y
+			if d != x {
+				o = x
+			}
+			deoptUndo(e.h.IntOpTo(op, d, x, y), func() { e.h.IntUndo(op, d, o) })
+		default:
+			deopt(e.h.IntOpTo(op, d, x, y))
+		}
 	case tier2.OpModI32:
 		x := e.use(v.Args[0])
 		y := e.use(v.Args[1])
@@ -1940,6 +2045,12 @@ func (e *emitter) osrEntries() {
 		at := func(v *tier2.Value) int {
 			if v.Op == tier2.OpPhi && v.Block == p.header {
 				return int(v.Aux) // its register holds the back edge's input there
+			}
+			if have[v] == 0 {
+				switch v.Op {
+				case tier2.OpCheckPlain, tier2.OpCheckI32, tier2.OpCheckF64, tier2.OpCheckBool:
+					return have[content(v.Args[0])] - 1 // checked again from its argument's slot
+				}
 			}
 			return have[v] - 1
 		}

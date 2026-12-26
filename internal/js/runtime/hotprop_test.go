@@ -204,3 +204,38 @@ func TestHotTierShapedAccess(t *testing.T) {
 		})
 	}
 }
+
+// A property read whose site recorded no shape (its template found the name at the entry its index
+// word names, inline) reads the entry that a shape check of the same object, before it or later
+// between the same safe points, proves the name at; a later check moves up to the read. A receiver of
+// another shape deopts at the check.
+//
+// Ablate: have shapeAccesses leave a later check where it is; otherOrder reads y for x.
+func TestHotTierShapeProvesOtherNames(t *testing.T) {
+	const f = `const f = [function(o, n){ let s = 0; for (let i = 0; i < n; i++) { s += o.x; o.y = s & 1023; } return s + o.y; }][0];`
+	cases := []struct{ name, src string }{
+		{"loop", `(function(){ ` + f + ` const a = { x: 1, y: 0 }; let t = 0; for (let k = 0; k < 300; k++) t += f(a, 20); return t; })()`},
+		{"otherOrder", `(function(){ ` + f + ` const os = [{ x: 1, y: 0 }, { x: 2, y: 0 }, { y: 5, x: 3 }]; let t = 0; for (let k = 0; k < 300; k++) t += f(os[k < 200 ? k & 1 : 2], 20); return t; })()`},
+		{"added", `(function(){ ` + f + ` const a = { x: 1, y: 0 }; let t = 0; for (let k = 0; k < 300; k++) { if (k === 200) a.w = 1; t += f(a, 20); } return t; })()`},
+		{"accessor", `(function(){ ` + f + ` const a = { x: 1, y: 0 }; let t = 0; for (let k = 0; k < 300; k++) { if (k === 200) Object.defineProperty(a, "x", { get(){ return 7; } }); t += f(a, 20); } return t; })()`},
+		{"double", `(function(){ ` + f + ` const os = [{ x: 1, y: 0 }, { x: 2.5, y: 0 }]; let t = 0; for (let k = 0; k < 300; k++) t += f(os[k < 200 ? 0 : 1], 20); return t; })()`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			want, _ := runStringTiers(t, tc.src)
+			before := tier2.ShapedAccessesForTest()
+			for _, at := range [][2]uint32{{2, 40}, {5, 120}} {
+				got, st := runHotRecorded(t, tc.src, false, 0, at[0], at[1])
+				if got != want {
+					t.Fatalf("tier 2 (recording from %d to %d) = %q, bytecode = %q (%+v)", at[0], at[1], got, want, st)
+				}
+				if gc, _ := runHotRecorded(t, tc.src, true, 0, at[0], at[1]); gc != want {
+					t.Fatalf("tier 2 (recording from %d to %d) gcstress = %q, bytecode = %q", at[0], at[1], gc, want)
+				}
+			}
+			if tier2.ShapedAccessesForTest() == before {
+				t.Fatal("no access made a slot access by another site's shape check")
+			}
+		})
+	}
+}

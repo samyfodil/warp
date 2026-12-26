@@ -75,6 +75,10 @@ type PropFeedback interface {
 	// a direct entry, the arena ref of a shape word holding that shape (OpCheckShape), the shape, and
 	// the entry. ok is false for any other site.
 	Shaped(fn *Fn, ip int) (at, shape uint32, own int, ok bool)
+	// ShapeOwn is the direct entry an object of shape, one of the shapes Shaped gives, holds property
+	// access ip's name at as a data property in place (for a write, a writable one). ok is false when
+	// the shape has no such entry or is not known.
+	ShapeOwn(fn *Fn, ip int, shape uint32, write bool) (own int, ok bool)
 }
 
 // SiteFeedback is Feedback from per-site records, as a backend gathers them from the runtime's

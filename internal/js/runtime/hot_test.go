@@ -3,8 +3,12 @@
 package runtime
 
 import (
+	"fmt"
 	"os"
+	"runtime"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/samyfodil/warp/internal/hot"
 	"github.com/samyfodil/warp/internal/mem"
@@ -402,5 +406,98 @@ func TestHotTierDeclinedStopsRecording(t *testing.T) {
 	}
 	if st, _ := v.Tier2Stats(); declined == 0 || st.Recording == 0 {
 		t.Errorf("%+v, want a function declined after recording", st)
+	}
+}
+
+// An int32 + or - that overflows deopts with its operands as they were: one computed in an operand's
+// register is undone before the frame state is written back.
+//
+// Ablate: make IntUndo and IntUndoImm emit nothing; commuted (38656015789 for 107375486125) and
+// imm differ.
+func TestHotTierOverflowUndo(t *testing.T) {
+	cases := []struct{ name, src string }{
+		{"add", `(function(){ const f = [function(a, b, n){ let s = a; for (let i = 0; i < n; i++) { s = s + b; s = s + b; } return s; }][0]; let r = 0; for (let k = 0; k < 300; k++) r += f(k < 250 ? k : k & 1 ? 2147483000 : -2147483000, k < 250 ? 7 : k & 1 ? 400 : -400, 30); return r; })()`},
+		{"commuted", `(function(){ const f = [function(a, b, n){ let s = a; for (let i = 0; i < n; i++) { s = b + s; s = b + s; } return s; }][0]; let r = 0; for (let k = 0; k < 300; k++) r += f(k < 250 ? k : 2147483000, k < 250 ? 7 : 400, 30); return r; })()`},
+		{"sub", `(function(){ const f = [function(a, b, n){ let s = a; for (let i = 0; i < n; i++) { s = s - b; s = s - b; } return s; }][0]; let r = 0; for (let k = 0; k < 300; k++) r += f(k < 250 ? k : k & 1 ? -2147483000 : 2147483000, k < 250 ? 7 : k & 1 ? 400 : -400, 30); return r; })()`},
+		{"imm", `(function(){ const f = [function(a, n){ let s = a; for (let i = 0; i < n; i++) { s = s + 1; s = s + 100000000; } return s; }][0]; const g = [function(a, n){ let s = a; for (let i = 0; i < n; i++) { s = s - 1; s = s - 100000000; } return s; }][0]; let r = 0; for (let k = 0; k < 300; k++) r += f(k < 250 ? k : 2100000000, 3) + g(k < 250 ? k : -2100000000, 3); return r; })()`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			want, _ := runStringTiers(t, tc.src)
+			before := hot.OverflowUndosForTest()
+			for _, at := range [][2]uint32{{2, 40}, {5, 120}} {
+				if got, st := runHotRecorded(t, tc.src, false, 0, at[0], at[1]); got != want {
+					t.Fatalf("tier 2 (recording from %d to %d) = %q, bytecode = %q (%+v)", at[0], at[1], got, want, st)
+				}
+			}
+			if hot.OverflowUndosForTest() == before {
+				t.Fatal("no + or - computed into an operand's register")
+			}
+		})
+	}
+}
+
+// A long activation that left its tier-2 body at a back edge's check (Go's preemption request, which
+// collections running meanwhile raise) comes back at the loop's OSR entry, which checks again from
+// their arguments' slots the checked values the loop holds in registers (a hoisted check of a
+// parameter, a plain object's).
+//
+// Ablate: have osrEntries' at give -1 for a value the jump's state does not hold; no OSR entry.
+func TestHotTierOSRReentry(t *testing.T) {
+	const n = 3000000
+	src := fmt.Sprintf(`(function(){ function f(o, n){ let s = 0; for (let i = 0; i < n; i++) { s = (s + o.x + i) & 0xffffff; } return s; } return f({ x: 3 }, %d); })()`, n)
+	s := 0
+	for i := range n {
+		s = (s + 3 + i) & 0xffffff
+	}
+	want := strconv.Itoa(s)
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				runtime.GC()
+				time.Sleep(200 * time.Microsecond)
+			}
+		}
+	}()
+	got, st := runHotRecorded(t, src, false, 0, 2, 40)
+	if got != want {
+		t.Fatalf("tier 2 = %q, want %q (%+v)", got, want, st)
+	}
+	t.Logf("%+v", st)
+	if st.OSR < 2 {
+		t.Fatalf("%+v: want the loop entered again", st)
+	}
+}
+
+// A two-way branch whose false successor comes next branches when its test holds and falls into
+// that successor (an int32 compare, a boolean); a float compare, false on NaN, branches when it fails.
+//
+// Ablate: make BranchIHolds branch on its compare failing (BranchI); int differs.
+func TestHotTierBranchHolds(t *testing.T) {
+	cases := []struct{ name, src string }{
+		{"float", `(function(){ function f(a, b, n){ let c = 0; for (let i = 0; i < n; i++) { if (!(a < b)) c += 1; if (!(a <= b)) c += 2; if (!(a > b)) c += 4; if (!(a >= b)) c += 8; if (!(a == b)) c += 16; if (!(a != b)) c += 32; a += 0.5; } return c; } const xs = [0, 0.5, NaN, -0, 1e300, -Infinity, 2.5]; const r = []; for (let k = 0; k < 300; k++) r.push(f(xs[k % 7], xs[(k * 5) % 7], 4)); return r.join(); })()`},
+		{"int", `(function(){ function f(a, b, n){ let c = 0; for (let i = 0; i < n; i++) { if (!(a < b)) c += 1; if (!(a <= b)) c += 2; if (!(a > b)) c += 4; if (!(a >= b)) c += 8; if (!(a === b)) c += 16; if (!(a !== b)) c += 32; a = (a + 1) | 0; } return c; } const r = []; for (let k = 0; k < 300; k++) r.push(f(k % 7, (k * 5) % 7, 4)); return r.join(); })()`},
+		{"bool", `(function(){ function f(a, n){ let c = 0; for (let i = 0; i < n; i++) { const p = (a & i) > 1; if (!p) c += 1; else c += 3; } return c; } let r = 0; for (let k = 0; k < 300; k++) r += f(k, 9); return r; })()`},
+		{"doWhile", `(function(){ function f(a, b, n){ let c = 0, i = 0; do { c += 1; a += 0.5; i++; } while (a < b && i < n); do { c += 2; a -= 0.25; i++; } while (!(a <= b) && i < 2 * n); return c; } const xs = [0, 0.5, NaN, -0, 1e300, -Infinity, 2.5]; let r = 0; for (let k = 0; k < 300; k++) r += f(xs[k % 7], xs[(k * 5) % 7], 6); return r; })()`},
+		{"breaks", `(function(){ function f(a, b, n){ let c = 0; for (let i = 0; i < n; i++) { if (a > b) break; if (a != b) continue; c += i; a += 0.5; } return c; } const xs = [0, 0.5, NaN, -0, 2.5]; let r = 0; for (let k = 0; k < 300; k++) r += f(xs[k % 5], xs[(k * 3) % 5], 6); return r; })()`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			want, _ := runStringTiers(t, tc.src)
+			before := hot.BranchFlipsForTest()
+			for _, at := range [][2]uint32{{2, 40}, {5, 120}} {
+				if got, st := runHotRecorded(t, tc.src, false, 0, at[0], at[1]); got != want {
+					t.Fatalf("tier 2 (recording from %d to %d) = %q, bytecode = %q (%+v)", at[0], at[1], got, want, st)
+				}
+			}
+			if hot.BranchFlipsForTest() == before && tc.name == "int" {
+				t.Fatal("no branch on a test holding")
+			}
+		})
 	}
 }

@@ -58,6 +58,16 @@ const DeoptLimit = 16
 type Feedback struct {
 	// Sites is one entry per site, a GETPROP, SETPROP or CALL instruction (IsSite), in instruction order.
 	Sites []SiteFeedback
+	// Layouts is, by shape, the entries of the shapes the property sites' ways hold, copied while
+	// they lived: what a check of the shape proves of an object's other names.
+	Layouts map[uint32]ShapeLayout
+}
+
+// A ShapeLayout is a shape's entries in order, each one's key and attributes (value.ShapeAttrsOff),
+// and how many of them are direct (value.ShapeLayoutCap).
+type ShapeLayout struct {
+	Keys, Attrs []uint32
+	Direct      int
 }
 
 // A SiteFeedback is what one site saw.
@@ -80,6 +90,8 @@ type SiteFeedback struct {
 	// At, for a GETPROP or SETPROP, is the arena ref of a pinned copy of IC that the code may read,
 	// whose ways the collector empties as their shapes die; 0 for none.
 	At uint32
+	// Key, for a GETPROP or SETPROP, is its name's key, as a shape's entries hold it.
+	Key uint32
 }
 
 // KindNotInt32 is a Kinds bit: the operand was a Number that is not an int32.

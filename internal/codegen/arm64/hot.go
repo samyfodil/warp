@@ -245,6 +245,74 @@ func (h *HotAsm) IntOp(op, d, x, y int) []int {
 	return fails
 }
 
+// IntOpTo is IntOp computed in d itself: d may be x but for *, and y but for - and *. When + or -
+// overflows into a d that was an operand, IntUndo makes it that operand again.
+func (h *HotAsm) IntOpTo(op, d, x, y int) []int {
+	if op == HotMul {
+		return h.IntOp(op, d, x, y)
+	}
+	h.a.emit32(hotIntOps[op] | uint32(y)<<16 | uint32(x)<<5 | uint32(d))
+	if op <= HotSub {
+		return []int{h.bcond(6)} // b.vs
+	}
+	return nil
+}
+
+// IntUndo is general register d = d - y after an IntOpTo + overflowed into it, d + y after a -.
+func (h *HotAsm) IntUndo(op, d, y int) {
+	if op == HotAdd {
+		h.a.emit32(0x4B000000 | uint32(y)<<16 | uint32(d)<<5 | uint32(d)) // sub wd, wd, wy
+		return
+	}
+	h.a.emit32(0x0B000000 | uint32(y)<<16 | uint32(d)<<5 | uint32(d)) // add wd, wd, wy
+}
+
+// IntImm reports whether IntOpImm has operator op with constant k: + and - of up to 12 bits, the
+// shifts.
+func (h *HotAsm) IntImm(op int, k int32) bool {
+	switch op {
+	case HotAdd, HotSub:
+		return k > -4096 && k < 4096
+	case HotShl, HotSar:
+		return true
+	}
+	return false
+}
+
+// IntOpImm is IntOpTo with the constant k for y (IntImm).
+func (h *HotAsm) IntOpImm(op, d, x int, k int32) []int {
+	switch op {
+	case HotShl:
+		s := uint32(k & 31)
+		h.a.emit32(0x53000000 | (-s&31)<<16 | (31-s)<<10 | uint32(x)<<5 | uint32(d)) // lsl wd, wx, #s
+		return nil
+	case HotSar:
+		h.a.emit32(0x13000000 | uint32(k&31)<<16 | 31<<10 | uint32(x)<<5 | uint32(d)) // asr wd, wx, #s
+		return nil
+	}
+	if op == HotSub {
+		k = -k
+	}
+	if k >= 0 {
+		h.a.emit32(0x31000000 | uint32(k)<<10 | uint32(x)<<5 | uint32(d)) // adds wd, wx, #k
+	} else {
+		h.a.emit32(0x71000000 | uint32(-k)<<10 | uint32(x)<<5 | uint32(d)) // subs wd, wx, #-k
+	}
+	return []int{h.bcond(6)}
+}
+
+// IntUndoImm is IntUndo of an IntOpImm.
+func (h *HotAsm) IntUndoImm(op, d int, k int32) {
+	if op == HotSub {
+		k = -k
+	}
+	if k >= 0 {
+		h.a.emit32(0x51000000 | uint32(k)<<10 | uint32(d)<<5 | uint32(d)) // sub wd, wd, #k
+	} else {
+		h.a.emit32(0x11000000 | uint32(-k)<<10 | uint32(d)<<5 | uint32(d)) // add wd, wd, #-k
+	}
+}
+
 // ModI32 is general register d = x % y (int32, the sign of x), and the branch sites taken when y is 0
 // (NaN) or the result is -0 (x negative, y dividing it). SDIV neither traps on 0 nor on MinInt32 / -1.
 func (h *HotAsm) ModI32(d, x, y int) []int {
@@ -275,19 +343,16 @@ func (h *HotAsm) NotI(d, x int) { h.a.emit32(0x2A2003E0 | uint32(x)<<16 | uint32
 // I32ToF64 is D x = float64(general register g).
 func (h *HotAsm) I32ToF64(x, g int) { h.a.emit32(0x1E620000 | uint32(g)<<5 | uint32(x)) }
 
-// F64CheckI32 is general register g = D x as an int32, and the branch sites taken when x is not one:
-// not integral, out of range, NaN or -0.
+// F64CheckI32 is general register g = D x as an int32, and the branch site taken when x is not one:
+// not integral, out of range, NaN or -0, which the round trip through the int32 does not give back bit
+// for bit. g is written before the branch.
 func (h *HotAsm) F64CheckI32(g, x int) []int {
-	h.a.emit32(0x1E780000 | uint32(x)<<5 | 9)      // fcvtzs w9, dx
-	h.a.emit32(0x1E620000 | 9<<5 | 31)             // scvtf d31, w9
-	h.a.emit32(0x1E602000 | uint32(x)<<16 | 31<<5) // fcmp d31, dx
-	fails := []int{h.bcond(1)}                     // b.ne: unordered too
-	h.a.emit32(0x35000000 | 3<<5 | 9)              // cbnz w9, past the -0 test
-	h.a.emit32(0x9E660000 | uint32(x)<<5 | 16)     // fmov x16, dx
-	fails = append(fails, len(h.a.buf))
-	h.a.emit32(0xB5000000 | 16) // cbnz x16: -0
-	h.MoveI(g, 9)
-	return fails
+	h.a.emit32(0x1E780000 | uint32(x)<<5 | uint32(g)) // fcvtzs wg, dx
+	h.a.emit32(0x1E620000 | uint32(g)<<5 | 31)        // scvtf d31, wg
+	h.a.emit32(0x9E660000 | 31<<5 | 16)               // fmov x16, d31
+	h.a.emit32(0x9E660000 | uint32(x)<<5 | 17)        // fmov x17, dx
+	h.a.emit32(0xEB00001F | 17<<16 | 16<<5)           // cmp x16, x17
+	return []int{h.bcond(1)}                          // b.ne
 }
 
 // CheckI32 is general register g = window slot r as an int32, and the branch sites taken when the
@@ -363,6 +428,16 @@ func (h *HotAsm) CmpF(sel, x, y int) []int {
 		return []int{h.bcond(1)} // b.ne: unordered too
 	}
 	return []int{h.bcond(0)} // b.eq: equal and ordered
+}
+
+// BranchIHolds is a branch site taken when the CmpI before it holds for sel.
+func (h *HotAsm) BranchIHolds(sel int) int { return h.bcond(hotIntCond[sel]) }
+
+// TestBoolSet is a branch site taken when general register g is not 0.
+func (h *HotAsm) TestBoolSet(g int) int {
+	at := len(h.a.buf)
+	h.a.emit32(0x35000000 | uint32(g)) // cbnz wg
+	return at
 }
 
 // TestBool is a branch site taken when general register g is 0.

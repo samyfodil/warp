@@ -310,7 +310,7 @@ func (vm *VM) tier2Queue(idx int, record bool) {
 		t.stats.Recording++
 	} else {
 		if cell, ok := t.cells[idx]; ok {
-			j.req.Feedback = vm.tier2Feedback(proto, m.art, cell)
+			j.req.Feedback = vm.tier2Feedback(proto, m, cell)
 		}
 		if cell, err := vm.tier2DeoptCell(idx, proto); err == nil {
 			j.req.Deopts, j.req.DeoptFlag = uint32(cell), uint32(t.deoptFlag)+mem.CellHeaderSize
@@ -476,14 +476,21 @@ func (vm *VM) tier2FeedbackCell(fn *bytecode.FuncProto, art *bytecode.Artifact) 
 // tier2Feedback copies what the sites of warm function fn recorded in its feedback cell. Its property
 // sites' entries are read from a pinned copy of the cell the code may check shapes against
 // (SiteFeedback.At), whose ways the collector empties as their shapes die.
-func (vm *VM) tier2Feedback(fn *bytecode.FuncProto, art *bytecode.Artifact, cell mem.Ref) *baseline.Feedback {
+func (vm *VM) tier2Feedback(fn *bytecode.FuncProto, m *module, cell mem.Ref) *baseline.Feedback {
 	fb := &baseline.Feedback{}
-	body := art.Code[fn.Entry : fn.Entry+fn.Length]
+	body := m.art.Code[fn.Entry : fn.Entry+fn.Length]
 	n := 0
 	for at := 0; at+bytecode.InstrSize <= len(body); at += bytecode.InstrSize {
-		op, _, _, _ := bytecode.DecodeAt(body, at)
+		op, _, b, c := bytecode.DecodeAt(body, at)
 		if !baseline.IsSite(op) {
 			continue
+		}
+		var key uint16
+		switch op {
+		case bytecode.OpGetProp:
+			key = c
+		case bytecode.OpSetProp:
+			key = b
 		}
 		e := cell + mem.CellHeaderSize + mem.Ref(n)*value.ICEntrySize
 		n += baseline.SiteEntries(op)
@@ -500,6 +507,14 @@ func (vm *VM) tier2Feedback(fn *bytecode.FuncProto, art *bytecode.Artifact, cell
 			s.At = uint32(e - cell)
 			if op == bytecode.OpGetProp {
 				s.Recv = vm.mem.ReadUint32(e + value.ICEntrySize)
+			}
+			if uint32(key) < m.numConsts {
+				s.Key = vm.mem.ReadUint32(mem.Ref(m.constsRef) + mem.CellHeaderSize + mem.Ref(key)*mem.SlotSize + payloadOff)
+			}
+			for w := range value.ICWays {
+				if sh := s.IC[(value.ICWayShapeOff+w*value.ICWaySize)/4]; sh != value.ICWayEmpty {
+					vm.tier2Layout(fb, sh)
+				}
 			}
 		}
 		fb.Sites = append(fb.Sites, s)
@@ -522,6 +537,30 @@ func (vm *VM) tier2Feedback(fn *bytecode.FuncProto, art *bytecode.Artifact, cell
 		}
 	}
 	return fb
+}
+
+// tier2Layout adds live shape s's entries to fb's layouts, read up its chain of parents.
+func (vm *VM) tier2Layout(fb *baseline.Feedback, s uint32) {
+	if _, ok := fb.Layouts[s]; ok {
+		return
+	}
+	n := vm.readU32(s, value.ShapeNPropsOff)
+	if n > value.MaxShapedProps {
+		return
+	}
+	l := baseline.ShapeLayout{Keys: make([]uint32, n), Attrs: make([]uint32, n),
+		Direct: int(value.ShapeLayoutCap(vm.readU32(s, value.ShapeLayoutOff)))}
+	for e := s; e != 0; e = vm.readU32(e, value.ShapeParentOff) {
+		i := vm.readU32(e, value.ShapeNPropsOff)
+		if i == 0 || i > n {
+			break
+		}
+		l.Keys[i-1], l.Attrs[i-1] = vm.readU32(e, value.ShapeKeyOff), vm.readU32(e, value.ShapeAttrsOff)
+	}
+	if fb.Layouts == nil {
+		fb.Layouts = map[uint32]baseline.ShapeLayout{}
+	}
+	fb.Layouts[s] = l
 }
 
 // work runs the queued compiles, publishing each for the JS thread (m's JITReady word), and ends when

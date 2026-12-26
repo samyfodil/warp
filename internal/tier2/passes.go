@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"sync/atomic"
 
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -998,6 +999,70 @@ func forwardLoads(f *Func) {
 	}
 }
 
+// shapeAccesses makes each name-checked field access (OpLoadField, OpStoreField) of an object whose
+// shape a check proves a slot access at the entry the shape holds the name at (PropFeedback.ShapeOwn):
+// an access after the check in its block, or before a later one there that no safe point separates
+// it from, which then moves up to the access (a store into an entry changes no shape) and deopts with
+// the access's state.
+func shapeAccesses(f *Func, pf PropFeedback) {
+	base := func(v *Value) *Value {
+		if v = resolve(v); v.Op == OpCheckPlain {
+			return resolve(v.Args[0])
+		}
+		return v
+	}
+	for _, b := range f.Blocks {
+		known := map[*Value]*Value{}
+		for i := 0; i < len(b.Values); i++ {
+			v := b.Values[i]
+			switch {
+			case v.Op == OpCheckShape:
+				known[base(v.Args[0])] = v
+				continue
+			case v.Op.IsSafePoint():
+				clear(known)
+				continue
+			case v.Op != OpLoadField && v.Op != OpStoreField || v.State == nil:
+				continue
+			}
+			o := base(v.Args[0])
+			chk, later := known[o], -1
+			for j := i + 1; chk == nil && j < len(b.Values) && !b.Values[j].Op.IsSafePoint(); j++ {
+				if w := b.Values[j]; w.Op == OpCheckShape && base(w.Args[0]) == o {
+					chk, later = w, j
+				}
+			}
+			if chk == nil {
+				continue
+			}
+			own, ok := pf.ShapeOwn(v.State.Fn, int(v.PC), uint32(chk.Aux), v.Op == OpStoreField)
+			if !ok {
+				continue
+			}
+			if later >= 0 {
+				copy(b.Values[i+1:later+1], b.Values[i:later])
+				b.Values[i] = chk
+				chk.Args[0], chk.State, chk.PC = v.Args[0], v.State, v.PC
+				known[o] = chk
+				i++
+			}
+			shapedAccesses.Add(1)
+			if v.Op == OpLoadField {
+				v.Op, v.Aux, v.State = OpLoadSlot, int64(own), nil
+			} else {
+				v.Op, v.Aux = OpStoreSlot, PropAux(PropKey(v.Aux), own, -1)
+			}
+		}
+	}
+}
+
+// shapedAccesses counts the field accesses shapeAccesses made slot accesses.
+var shapedAccesses atomic.Uint64
+
+// ShapedAccessesForTest is how many field accesses builds made slot accesses by another site's shape
+// check so far.
+func ShapedAccessesForTest() uint64 { return shapedAccesses.Load() }
+
 // hoist moves the loop-invariant work of each loop with a preheader into the preheader: pure values
 // whose arguments come from outside the loop, from any block of it, and the numeric guards of such
 // arguments from the blocks every iteration runs (they dominate the back edges). A hoisted guard
@@ -1084,10 +1149,10 @@ func hoist(f *Func) {
 }
 
 // hoistable reports whether v may run before its loop: pure, or a guard on an immutable value's
-// representation, with every argument defined outside the loop.
+// representation or a plain object's being one, with every argument defined outside the loop.
 func hoistable(v *Value, inLoop map[*Block]bool) bool {
 	switch v.Op {
-	case OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool:
+	case OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool, OpCheckPlain:
 	default:
 		if !gvnable(v) || v.Op.IsGuard() || v.Op.HasEffect() || v.Op == OpConst || v.State != nil {
 			return false

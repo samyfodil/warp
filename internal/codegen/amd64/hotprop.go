@@ -107,7 +107,8 @@ func (h *HotAsm) LoadProto(x, g int, key uint16, own int, at uint32) []int {
 // whose ref then replaces the object's in RAX: such an index is the only one.
 func (h *HotAsm) field(x int, key uint16, own, own2 int) []int {
 	var done, miss []int
-	for _, p := range probes(own, own2) {
+	ps := probes(own, own2)
+	for n, p := range ps {
 		idx := p.idx
 		for _, s := range miss {
 			h.Patch(s, h.Len())
@@ -150,7 +151,9 @@ func (h *HotAsm) field(x int, key uint16, own, own2 int) []int {
 		}
 		h.a.emit(0x0F, 0x6F, 0x84|byte(x&7)<<3, 0x06) // movdqu x, [rsi+rax+value]
 		h.a.u32(e + value.PropValueOff)
-		done = append(done, h.Jump())
+		if n+1 < len(ps) {
+			done = append(done, h.Jump())
+		}
 	}
 	for _, s := range done {
 		h.Patch(s, h.Len())

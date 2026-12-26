@@ -20,6 +20,8 @@ type propFeedback struct {
 	props  map[int][2]int
 	protos map[int]protoSite
 	shaped map[int]shapeSite
+	keys   map[int]uint32
+	layout map[uint32]baseline.ShapeLayout
 }
 
 // protoSite is a prototype read's shape word (tier2.OpLoadProto) and the prototype's entry.
@@ -58,6 +60,29 @@ func (p *propFeedback) Shaped(fn *tier2.Fn, ip int) (uint32, uint32, int, bool) 
 	return s.at, s.shape, s.own, ok
 }
 
+func (p *propFeedback) ShapeOwn(fn *tier2.Fn, ip int, shape uint32, write bool) (int, bool) {
+	key, ok := p.keys[ip]
+	l, lok := p.layout[shape]
+	if fn.Proto != p.fn.Proto || !ok || !lok || key == 0 {
+		return 0, false
+	}
+	limit := l.Direct
+	if write {
+		limit = min(limit, value.DirectProps)
+	}
+	for i, k := range l.Keys {
+		if k != key {
+			continue
+		}
+		a := l.Attrs[i]
+		if i >= limit || a&(value.PropAccessor|value.PropPrivate|value.ShapeAttrShared) != 0 || write && a&value.PropWritable == 0 {
+			return 0, false
+		}
+		return i, true
+	}
+	return 0, false
+}
+
 // withProps is fb with the own entries the property sites of src's feedback f found their names at,
 // for the GETPROP sites that read plain objects only and the SETPROP sites: those of the inline-cache
 // entry's field ways (value.ICLoadField, at most two, one for a write) when every way it filled is
@@ -72,12 +97,14 @@ func withProps(fb tier2.Feedback, src *tier2.Fn, f *baseline.Feedback) tier2.Fee
 		return fb
 	}
 	props, protos, shaped := map[int][2]int{}, map[int]protoSite{}, map[int]shapeSite{}
+	keys := map[int]uint32{}
 	for i := range f.Sites {
 		s := &f.Sites[i]
 		set := s.Op == bytecode.OpSetProp
 		if !set && (s.Op != bytecode.OpGetProp || s.Recv != baseline.RecvPlain) {
 			continue
 		}
+		keys[int(s.PC)] = s.Key
 		if w, ok := oneWay(s); ok {
 			at, h := s.At+uint32(value.ICWayShapeOff+w*value.ICWaySize), s.IC[(value.ICWayHandlerOff+w*value.ICWaySize)/4]
 			if own, field := fieldEntry(h); field {
@@ -120,7 +147,7 @@ func withProps(fb tier2.Feedback, src *tier2.Fn, f *baseline.Feedback) tier2.Fee
 	if len(props) == 0 && len(protos) == 0 && len(shaped) == 0 {
 		return fb
 	}
-	return &propFeedback{Feedback: fb, fn: src, props: props, protos: protos, shaped: shaped}
+	return &propFeedback{Feedback: fb, fn: src, props: props, protos: protos, shaped: shaped, keys: keys, layout: f.Layouts}
 }
 
 // oneWay is the way of site s's entry when it filled one way only and the code may read its copy
@@ -162,6 +189,12 @@ var protoLoads atomic.Uint64
 // shapeChecks counts the shape checks (tier2.OpCheckShape) compiles emitted.
 var shapeChecks atomic.Uint64
 
+// slotLoads counts the slot loads (tier2.OpLoadSlot) compiles emitted.
+var slotLoads atomic.Uint64
+
+// SlotLoadsForTest is how many slot loads compiles have emitted so far.
+func SlotLoadsForTest() uint64 { return slotLoads.Load() }
+
 // ShapeChecksForTest is how many shape checks compiles have emitted so far.
 func ShapeChecksForTest() uint64 { return shapeChecks.Load() }
 
@@ -173,3 +206,17 @@ func FieldLoadsForTest() uint64 { return fieldLoads.Load() }
 
 // FieldStoresForTest is how many field stores compiles have emitted so far.
 func FieldStoresForTest() uint64 { return fieldStores.Load() }
+
+// branchFlips counts the two-way branches compiles emitted branching when their test holds.
+var branchFlips atomic.Uint64
+
+// BranchFlipsForTest is how many two-way branches compiles have emitted branching when their test
+// holds, falling into their false successor.
+func BranchFlipsForTest() uint64 { return branchFlips.Load() }
+
+// overflowUndos counts the int32 + and - compiles emitted computing into an operand's register.
+var overflowUndos atomic.Uint64
+
+// OverflowUndosForTest is how many int32 + and - compiles have emitted computing into an operand's
+// register, undone where they overflow.
+func OverflowUndosForTest() uint64 { return overflowUndos.Load() }

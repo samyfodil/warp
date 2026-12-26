@@ -118,6 +118,9 @@ func Build(fn *Fn, fb Feedback, opt Options) (*Func, error) {
 		blk.bs = nil
 	}
 	cleanup(b.f)
+	if pf, ok := fb.(PropFeedback); ok {
+		shapeAccesses(b.f, pf)
+	}
 	return b.f, nil
 }
 

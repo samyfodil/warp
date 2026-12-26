@@ -111,7 +111,8 @@ func (h *HotAsm) field(x int, key uint16, own, own2 int) []int {
 	}
 	hidden := logImm32(propHidden)
 	var done, miss []int
-	for _, p := range probes(own, own2) {
+	ps := probes(own, own2)
+	for n, p := range ps {
 		idx := p.idx
 		for _, s := range miss {
 			h.Patch(s, h.Len())
@@ -147,7 +148,9 @@ func (h *HotAsm) field(x int, key uint16, own, own2 int) []int {
 			h.a.emit32(0x91000000 | d<<10 | 9<<5 | 16) // add x16, x9, #value
 			h.a.emit32(0x3CC00000 | 16<<5 | uint32(x)) // ldur qx, [x16]
 		}
-		done = append(done, h.Jump())
+		if n+1 < len(ps) {
+			done = append(done, h.Jump())
+		}
 	}
 	for _, s := range done {
 		h.Patch(s, h.Len())
