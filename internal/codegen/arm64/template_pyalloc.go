@@ -381,9 +381,13 @@ func (t *tmpl) pyGetIter(a, b uint16) bool {
 	t.a.strX(8, 15, pyElemAt(1)+payloadOff)
 	t.pyElemStoreImm(2, model.KInt, 0)
 	t.pyNewWrite(a, model.KIter)
-	t.a.patchBCond(other, len(t.a.buf))
 	restore()
-	t.pyKernelCall(jitcore.GenPyIter, &s, nil, []uint16{b}, t.handoff)
-	t.pyWriteCounted(a, &s)
+	t.outOfLine(pySlow{conds: []int{other}}, func() {
+		var ks pySlow
+		t.pyKernelCall(jitcore.GenPyIter, &ks, nil, []uint16{b}, t.handoff)
+		t.pyWriteCounted(a, &ks)
+	})
+	t.pyColdFrom(&s)
+	t.handoff()
 	return true
 }

@@ -833,7 +833,7 @@ func (b *TemplateBuf) PyCallEntry(params, numRegs uint16, closure int) []byte {
 }
 
 // pyReturnUnroll is the most registers a return lets go of in straight code.
-const pyReturnUnroll = 16
+const pyReturnUnroll = 3
 
 // pyReleaseSlot counts the value in register r one reference fewer, unless it is the last, whose jump
 // it returns with the value's kind in RAX and payload in R8. It uses R11.
