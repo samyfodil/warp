@@ -437,6 +437,55 @@ func TestHotTierOverflowUndo(t *testing.T) {
 	}
 }
 
+// Code a function gets from the second tier, its recording body's and its tier-2 body's, and the
+// baseline code it goes back to keep the function's site tables: the templates of the instructions
+// the tier hands off read their caches there, a call template with none taking the call kernel's
+// lookup at every call.
+//
+// Ablate: leave Sites and CallSites out of tier2InstallJob's Fn; the tables are 0.
+func TestHotTierKeepsSiteTables(t *testing.T) {
+	src := `(function(){ function g(o){ return o.x + 1; } function f(n){ const o = {x: 1}; let s = 0; for (let i = 0; i < n; i++) s += g(o) + o.x; return s; } let r = 0; for (let k = 0; k < 300; k++) r += f(30); return r; })()`
+	defer SetTier2ForTest("b", 2)()
+	defer SetTier2HotForTest(40)()
+	p := compileProgram(t, "String("+src+")")
+	v := New(mem.New(1<<25, 1<<19), WithNative())
+	if err := v.LoadProgram(p); err != nil {
+		t.Fatalf("LoadProgram: %v", err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatalf("InstallBuiltins: %v", err)
+	}
+	if _, err := v.Run(); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	type tables struct{ sites, calls uint32 }
+	n := 0
+	for i, f := range v.nat.Fns {
+		if f == nil || f.Tier2 == nil {
+			continue
+		}
+		n++
+		m := v.modules[v.fnMid[i]]
+		fi := i - int(m.fnBase)
+		var want tables
+		if m.siteCells != nil {
+			want.sites = m.siteCells[fi]
+		}
+		if m.callSites != nil {
+			want.calls = m.callSites[fi]
+		}
+		if want.sites == 0 && want.calls == 0 {
+			t.Fatalf("function %d has no site table", i)
+		}
+		if got := (tables{f.Sites, f.CallSites}); got != want {
+			t.Errorf("function %d: site tables %+v, its module's %+v", i, got, want)
+		}
+	}
+	if n == 0 {
+		t.Fatal("no function got tier-2 code")
+	}
+}
+
 // A long activation that left its tier-2 body at a back edge's check (Go's preemption request, which
 // collections running meanwhile raise) comes back at the loop's OSR entry, which checks again from
 // their arguments' slots the checked values the loop holds in registers (a hoisted check of a
