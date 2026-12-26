@@ -9,7 +9,7 @@ import (
 // pyexpat.expat_CAPI). Their consumers here are Go code that calls the module directly, so a
 // capsule carries only its name: field 0 of its record, None for NULL.
 
-func init() {
+func lazyInit10() {
 	ioDef("builtins.PyCapsule", "__repr__", func(r *Runtime, args []Value) (Value, error) {
 		if len(args) != 1 {
 			return Value{}, raise("TypeError", "expected 0 arguments, got %d", max(len(args)-1, 0))
@@ -52,3 +52,5 @@ func (r *Runtime) newCapsule(name string) (Value, error) {
 	}
 	return r.ioNew(cls, ioCapsule, n)
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit10) }

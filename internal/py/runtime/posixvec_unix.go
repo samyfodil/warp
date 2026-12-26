@@ -229,7 +229,7 @@ func (r *Runtime) vecAt(args []Value) (int64, int, error) {
 	return off, flags, nil
 }
 
-func init() {
+func lazyInit73() {
 	posixFn("readv", 2, 2, func(r *Runtime, args []Value) (Value, error) {
 		fio, fioErr := r.fdIOCap()
 		return r.vecOp("readv", args[0], args[1], false, true, nil, func(h int, bufs [][]byte) (int, error) {
@@ -295,3 +295,5 @@ func init() {
 		})
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit73) }

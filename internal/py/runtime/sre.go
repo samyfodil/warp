@@ -511,7 +511,7 @@ func (r *Runtime) indexOf(v Value) (int64, error) {
 	return 0, raise("TypeError", "'%s' object cannot be interpreted as an integer", r.typeName(v))
 }
 
-func init() {
+func lazyInit89() {
 	pm := func(name string, fn func(r *Runtime, p *srePat, args []Value, kwn []string, kwv []Value) (Value, error)) {
 		srePatternMembers = append(srePatternMembers, member{name, methodKw(name, func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
 			if len(args) == 0 {
@@ -984,3 +984,5 @@ func (r *Runtime) sreGroupSlice(x *sreRun, string Value, t sreText, index int, e
 	}
 	return r.sreSlice(string, t, m[i], m[i+1])
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit89) }

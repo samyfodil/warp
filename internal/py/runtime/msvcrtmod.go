@@ -88,7 +88,7 @@ func (r *Runtime) crtWChar(fn string, v Value) (uint16, error) {
 	return 0, raise("TypeError", "%s() argument must be a unicode character, not %s", fn, r.argTypeName(v))
 }
 
-func init() {
+func lazyInit45() {
 	spec("msvcrt").present = func(r *Runtime) bool { return r.platform() == "windows" }
 
 	modFn("msvcrt", "heapmin", func(r *Runtime, args []Value) (Value, error) {
@@ -399,3 +399,5 @@ func (r *Runtime) voidPtr(v Value) (uintptr, error) {
 	}
 	return uintptr(n.Uint64()), nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit45) }

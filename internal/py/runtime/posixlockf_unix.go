@@ -46,7 +46,7 @@ func lockf(fc hostos.FileControl, pid, h, cmd int, n int64) error {
 	return syscall.EINVAL
 }
 
-func init() {
+func lazyInit61() {
 	posixFn("lockf", 3, 3, func(r *Runtime, args []Value) (Value, error) {
 		fd, err := r.clinicInt(args[0])
 		if err != nil {
@@ -78,3 +78,5 @@ func init() {
 		return None, r.fdCallErr(err)
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit61) }

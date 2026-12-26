@@ -94,7 +94,7 @@ func (r *Runtime) dbName(v Value, fn string) (string, error) {
 	return b, nil
 }
 
-func init() {
+func lazyInit76() {
 	modFn("pwd", "getpwuid", func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("getpwuid", args, 1, 1); err != nil {
 			return Value{}, err
@@ -225,3 +225,5 @@ func init() {
 		return []moduleConst{{"struct_group", t}}, err
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit76) }

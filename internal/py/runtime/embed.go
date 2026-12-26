@@ -32,7 +32,7 @@ type hostFunc struct {
 // builtin_function_or_method, as an embedder's C function is.
 var hostCallID int
 
-func init() {
+func lazyInit17() {
 	hostCallID = len(builtins)
 	builtins = append(builtins, builtin{name: "hostcall", fn: func(r *Runtime, args []Value) (Value, error) {
 		if len(args) == 0 {
@@ -530,3 +530,5 @@ func (r *Runtime) ExecCompiled(art *bytecode.Artifact) error {
 	_, err = r.call(r.builtinRef("exec"), []Value{code, Value{Kind: model.KGlobals, Payload: 0}})
 	return err
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit17) }

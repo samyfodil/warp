@@ -12,7 +12,7 @@ import (
 // Unicode form of: ASCII case mapping, expandtabs, splitlines, zfill, removeprefix/suffix,
 // maketrans; and their buffer and pickling methods (docs/56 §7.60).
 
-func init() {
+func lazyInit9() {
 	defBoth("capitalize", bytesCapitalizeFn, bytearrayCapitalizeFn)
 	defBoth("title", bytesTitleFn, bytearrayTitleFn)
 	defBoth("istitle", bytesIstitleFn, bytearrayIstitleFn)
@@ -161,3 +161,5 @@ func (r *Runtime) baAlloc(ref mem.Ref) int {
 	}
 	return int(r.m.ReadU32(d, value.ABMaxByteLenOff)) + 1
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit9) }

@@ -80,7 +80,7 @@ func (r *Runtime) getrandbits(g *mt19937, k int) (Value, error) {
 	return r.newBig(x)
 }
 
-func init() {
+func lazyInit79() {
 	add := func(name string, lo, hi int, fn func(r *Runtime, g *mt19937, args []Value) (Value, error)) {
 		randomMembers = append(randomMembers, member{name, methodFn(name, func(r *Runtime, args []Value) (Value, error) {
 			if err := arity(name, args[1:], lo, hi); err != nil {
@@ -179,3 +179,5 @@ func init() {
 		return []moduleConst{{"Random", cls}}, nil
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit79) }

@@ -192,7 +192,7 @@ func (r *Runtime) weakProxyRepr(p Value) string {
 	return "<weakproxy at " + idHex(p) + " to " + r.typeName(t) + " at " + idHex(t) + ">"
 }
 
-func init() {
+func lazyInit114() {
 	add := func(name string, fn func(r *Runtime, args []Value) (Value, error)) {
 		proxyMembers = append(proxyMembers, member{name, methodFn(name, fn)})
 	}
@@ -378,3 +378,5 @@ func init() {
 
 	modFn("_weakref", "proxy", func(r *Runtime, args []Value) (Value, error) { return r.newWeakProxy(args) })
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit114) }

@@ -657,6 +657,7 @@ type Stats struct {
 
 // New loads a Python artifact.
 func New(art *bytecode.Artifact, opts Options) (*Runtime, error) {
+	registered()
 	if art.Lang != bytecode.LangPy {
 		return nil, fmt.Errorf("py: a %v artifact", art.Lang)
 	}

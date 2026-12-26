@@ -39,7 +39,7 @@ type ucdFunc struct {
 
 var ucdMembers []member
 
-func init() {
+func lazyInit112() {
 	char := func(name string, f func(r *Runtime, old bool, c rune, args []Value) (Value, error), min, max int) ucdFunc {
 		return ucdFunc{name, min, max, func(r *Runtime, old bool, args []Value) (Value, error) {
 			c, err := r.ucdChar(name, args[0])
@@ -253,3 +253,5 @@ func runesString(rs []rune) string {
 	}
 	return string(b)
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit112) }

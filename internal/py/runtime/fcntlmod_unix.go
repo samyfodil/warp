@@ -177,7 +177,7 @@ func (r *Runtime) fcntlBuf(fd, cmd int, buf []byte) error {
 	return nil
 }
 
-func init() {
+func lazyInit20() {
 	fn := func(name string, lo, hi int, f func(r *Runtime, args []Value) (Value, error)) {
 		modFn("fcntl", name, func(r *Runtime, args []Value) (Value, error) {
 			if len(args) < lo || len(args) > hi {
@@ -470,3 +470,5 @@ func (r *Runtime) strOrBuffer(v Value) (string, bool, error) {
 	b, err := r.ioBuffer(v, "")
 	return string(b), err == nil, err
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit20) }

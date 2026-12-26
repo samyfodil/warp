@@ -174,7 +174,7 @@ func (r *Runtime) dropLocals(ident int64) {
 	r.threadLocals = kept
 }
 
-func init() {
+func lazyInit99() {
 	readOnly := func(r *Runtime, self Value, name string) error {
 		return raise("AttributeError", "'%s' object attribute '%s' is read-only", r.tpName(r.classOf(self)), name)
 	}
@@ -242,3 +242,5 @@ func init() {
 		})},
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit99) }

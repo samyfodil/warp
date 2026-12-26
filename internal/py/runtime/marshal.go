@@ -667,7 +667,7 @@ func (r *Runtime) stubSource(key unitcache.Key, file, pkg string, fi int) (Value
 	return r.codeObject(u.base + fi)
 }
 
-func init() {
+func lazyInit36() {
 	dumps := func(r *Runtime, v Value, version Value) (string, error) {
 		ver := marshalVersion
 		if version.Kind != 0 {
@@ -774,3 +774,5 @@ func init() {
 		return []moduleConst{{"version", Int(marshalVersion)}}, nil
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit36) }

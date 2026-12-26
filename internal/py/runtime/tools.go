@@ -131,7 +131,7 @@ const (
 // partialBuiltin is the builtin that makes a functools.partial, the type's constructor.
 var partialBuiltin int
 
-func init() {
+func lazyInit102() {
 	// _functools is the accelerator CPython's functools.py uses when present (docs/56 §7.62).
 	spec("_functools").accelerator = true
 	spec("_functools").consts = func(r *Runtime) ([]moduleConst, error) {
@@ -516,7 +516,9 @@ func operatorModule() {
 	}
 }
 
-func init() {
+func lazyInit103() {
 	functoolsModule()
 	operatorModule()
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit102, lazyInit103) }

@@ -107,7 +107,7 @@ var typeKinds = map[int]uint64{tyStr: value.KindString, tyList: model.KList, tyD
 // typeIDs maps a builtin type's name to its index.
 var typeIDs = map[string]int{}
 
-func init() {
+func lazyInit110() {
 	for _, e := range [][2]string{
 		{"SystemExit", "BaseException"}, {"KeyboardInterrupt", "BaseException"}, {"GeneratorExit", "BaseException"},
 		{"Exception", "BaseException"}, {"StopIteration", "Exception"}, {"ArithmeticError", "Exception"},
@@ -2079,3 +2079,5 @@ func typeDictHas(t int, name string) bool {
 	}
 	return false
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit110) }

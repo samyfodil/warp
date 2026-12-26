@@ -386,7 +386,7 @@ var mathBodies = [coreout.NumMath]mathBody{
 	coreout.MathLgamma:      mathGamma("lgamma", fdM.Lgamma),
 }
 
-func init() {
+func lazyInit38() {
 	for _, f := range []struct {
 		name string
 		fn   mathBody
@@ -405,3 +405,5 @@ func init() {
 		modFn("math", f.name, f.fn)
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit38) }

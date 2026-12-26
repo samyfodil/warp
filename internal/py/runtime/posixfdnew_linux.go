@@ -49,7 +49,7 @@ func (r *Runtime) eventfdIO(fdv Value, write bool, buf []byte) error {
 	return err
 }
 
-func init() {
+func lazyInit58() {
 	posixKw("eventfd", []string{"initval", "flags"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
 		initval, err := r.clinicUnsigned(kwOr(kw, args, 0, "initval", Value{}), 32)
 		if err != nil {
@@ -135,3 +135,5 @@ func init() {
 		return r.hostFD(f, false, false), nil
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit58) }

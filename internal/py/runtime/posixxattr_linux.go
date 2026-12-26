@@ -68,7 +68,7 @@ func xattrSized(sizes []int, fill func([]byte) (int, error)) ([]byte, error) {
 
 const xattrSizeMax = 65536 // XATTR_SIZE_MAX and XATTR_LIST_MAX
 
-func init() {
+func lazyInit75() {
 	posixKw("getxattr", []string{"path", "attribute", "follow_symlinks"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
 		pv, err := required("getxattr", kw, args, 0, "path")
 		if err != nil {
@@ -198,3 +198,5 @@ func init() {
 		return r.newList(names)
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit75) }

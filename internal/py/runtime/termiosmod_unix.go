@@ -81,7 +81,7 @@ func termiosArgs(name string, args []Value, n int) error {
 	return raise("TypeError", "%s expected %d arguments, got %d", name, n, len(args))
 }
 
-func init() {
+func lazyInit97() {
 	icanon, vmin, vtime := uint64(termiosConsts["ICANON"]), int(termiosConsts["VMIN"]), int(termiosConsts["VTIME"])
 	modFn("termios", "tcgetattr", func(r *Runtime, args []Value) (Value, error) {
 		if err := termiosArgs("tcgetattr", args, 1); err != nil {
@@ -302,3 +302,5 @@ func init() {
 		return out, nil
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit97) }

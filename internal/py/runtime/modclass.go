@@ -183,7 +183,7 @@ func (r *Runtime) moduleSetAttr(obj Value, name string, v Value) (bool, error) {
 	return false, nil
 }
 
-func init() {
+func lazyInit41() {
 	defType(tyModule, "__init__", func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("__init__", args[1:], 1, 2); err != nil {
 			return Value{}, err
@@ -295,3 +295,5 @@ func (r *Runtime) moduleRepr(m Value) (string, error) {
 	}
 	return "<module " + ns + ">", nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit41) }
