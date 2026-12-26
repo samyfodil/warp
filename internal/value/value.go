@@ -1390,7 +1390,11 @@ const (
 	// ICLoadField: a shaped receiver's own data property, its value at the displacement; the write
 	// side takes it too, testing the entry's writable flag.
 	ICLoadField = 0
+	// ICLoadProto: a shaped receiver, which its shape proves lacks the name and has the prototype data,
+	// finds it in that prototype's own entry at the index.
+	ICLoadProto = 2
 	// ICLoadProtoDeep: the name is first found past the start prototype, in data's entry at the index.
+	// The start is the way's key, or the prototype of a receiver whose shape is the key.
 	ICLoadProtoDeep = 3
 	// ICLoadAbsent: no object from the start prototype on has the name.
 	ICLoadAbsent = 4

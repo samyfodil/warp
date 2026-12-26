@@ -1325,6 +1325,7 @@ primitive:
 	TESTL R12, R12
 	JEQ  handoff
 	// The walk starts past the receiver, at its kind's prototype, whose ways it probes first.
+	MOVL R12, R10
 	MOVQ $(1|const_hkWalkArms), R13
 	JMP  ·handPropWalk(SB)
 object:
@@ -1340,13 +1341,23 @@ object:
 	JEQ  ownidx
 	ICWAY(R10, AX, CX, R13, ownidx, way1, way2, way3, shaped)
 	CMPL CX, $const_hkICIndexM
-	JHI  ownidx
+	JHI  shproto
 	ADDQ R12, CX
 	MOVOU (SI)(CX*1), X0
 	MOVQ X1, CX
 	SLOTA
 	MOVOU X0, (DI)(R10*1)
 	JMP  R11
+shproto:
+	// A way past the receiver its shape proves (kinds 2-4): the walk starts at the prototype, its ways
+	// keyed by the shape.
+	MOVL const_hkObjProto(SI)(R12*1), CX
+	TESTL CX, CX
+	JEQ  ownidx
+	MOVL AX, R10
+	MOVQ CX, R12
+	MOVQ $(1|const_hkWalkArms), R13
+	JMP  ·handPropWalk(SB)
 ownidx:
 	// The index's entry, in the direct block while its offset is below the block's size (the cell's
 	// size past the entries' start: a plain cell's capacity is its own).
@@ -1430,7 +1441,8 @@ handoff:
 // with the selector in its top half; mem.HdrScratch1 the inline cache's cell when the key is a name
 // const. With keyHas it is handIn's [[HasProperty]]: slot a is whether the walk finds the key.
 TEXT ·handPropWalk(SB), NOSPLIT|NOFRAME, $0-0
-	// R13 with hkWalkArms: R12 is a primitive's prototype, at depth 1, whose arms answer first.
+	// R13 with hkWalkArms: R12 is the prototype at depth 1 of a primitive or of a shaped receiver a way
+	// of its shape names, R10 the key of the ways that answer first.
 	BTQ  $const_hkWalkArmsBit, R13
 	JCC  level
 	ANDQ $(const_hkWalkArms-1), R13
@@ -1935,9 +1947,17 @@ fdiv:
 	IMULQ R8, CX
 	SHRQ $36, CX
 farm:
+	// Keyed by the prototype, kind 7; by the receiver's shape, kind 2, the prototype its data.
 	MOVQ const_hkScratch1(SI), R8
+	MOVL const_hkWayKey(SI), R10
+	CMPL R10, R12
+	JNE  fshape
 	ORL  $(const_hkICByProto<<const_hkICKindS), CX
 	ICFILL(R8, R12, CX, $0, R9, pf0, pf1, pf2)
+	JMP  pfdone
+fshape:
+	ORL  $(const_hkICProto<<const_hkICKindS), CX
+	ICFILL(R8, R10, CX, R12, R9, ps0, ps1, ps2)
 pfdone:
 	TESTL $const_hkPropAccessor, 4(SI)(AX*1)
 	JNE  getter
@@ -1946,28 +1966,40 @@ next:
 	MOVQ X1, CX
 	BTQ  $const_hkKeyOwnBit, CX
 	JCS  absent
+	// R10: the receiver's shape, while it has no internal cell (which may own a numeric name).
+	MOVL const_hkObjShape(SI)(R12*1), R10
+	CMPL const_hkObjInt(SI)(R12*1), $0
+	JEQ  nkey
+	XORL R10, R10
+nkey:
 	MOVL const_hkObjProto(SI)(R12*1), R12
 	TESTL R12, R12
 	JEQ  undefined
 	INCQ R13
 	CMPQ R13, $64
 	JCC  handoff
-	// Past the receiver, a way keyed by its prototype may hold the prototype's entry (hand_arm64.s's next).
+	// Past the receiver, the ways keyed by its shape, which proves the receiver lacks the name, or by its
+	// prototype may hold the prototype's entry (hand_arm64.s's next).
 	CMPQ R13, $1
 	JNE  level
+	TESTL R10, R10
+	CMOVLEQ R12, R10
 arms:
 	MOVQ X1, CX
 	BTQ  $50, CX
 	JCS  level
-	// The walk's start past the receiver, which a deep or an absent way the walk fills is keyed by
-	// (chainfill). The way keyed by it: CX its handler, R9 its data.
+	// The walk's start past the receiver, whose links a deep or an absent way the walk fills marks
+	// (chainfill), and the ways' key R10. The way keyed so: CX its handler, R9 its data.
 	MOVL R12, const_hkScratch3(SI)
+	MOVL R10, const_hkWayKey(SI)
 	MOVQ const_hkScratch1(SI), R8
-	ICWAY(R8, R12, CX, R9, level, arm1, arm2, arm3, armhit)
+	ICWAY(R8, R10, CX, R9, level, arm1, arm2, arm3, armhit)
 	MOVL CX, R10
 	SHRL $const_hkICKindS, R10
 	ANDL $const_hkICIndexM, CX
 	CMPL R10, $const_hkICByProto
+	JEQ  pidx
+	CMPL R10, $const_hkICProto
 	JEQ  pidx
 	CMPL R10, $const_hkICDeep
 	JEQ  chain
@@ -2188,7 +2220,7 @@ cfdiv:
 	IMULQ R8, CX
 	SHRQ $36, CX
 cfarm:
-	// A deep way for a holder, an absent one for none, keyed by the walk's start, under the epoch.
+	// A deep way for a holder, an absent one for none, keyed by the ways' key, under the epoch.
 	MOVQ const_hkScratch1(SI), R8
 	ORL  $const_hkICAbsentH, CX
 	TESTL R9, R9
@@ -2198,7 +2230,7 @@ cfkind:
 	MOVL const_hkSweepMirror(SI), R10
 	MOVL const_hkChainEpoch(SI)(R10*1), R10
 	ICGUARD(R8, R10, R13, R12, cfguard)
-	MOVL const_hkScratch3(SI), R10
+	MOVL const_hkWayKey(SI), R10
 	ICFILL(R8, R10, CX, R9, R13, cf0, cf1, cf2)
 cfdone:
 	TESTL R9, R9

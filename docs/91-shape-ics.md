@@ -541,3 +541,16 @@ at birth; the keyed cache's claim empties the claimed entry). What differs from 
   0 is no way's). arm64 loads way 0's shape and handler as one doubleword, `eor`s the shape and
   `tst`s the low 40 bits. `handGetProp` and `handPropSet` probe all four ways before the index.
 - The 64-byte alignment of the site table is not in this step.
+
+### Prototype ways keyed by the receiver's shape
+
+A shaped receiver's shape proves it lacks the name and proves its prototype (docs/45 D2), so the
+ways past it are keyed by the shape: `handPropWalk` keys them by the receiver's shape while the
+receiver has no internal cell (one may own a numeric name), by its prototype's ref otherwise
+(`hkWayKey`, the high word of `mem.HdrScratch3`, whose low word keeps the walk's start for the links
+`chainfill` marks). A hit at depth 1 fills kind 2 `ICLoadProto` (data = the prototype, the entry index
+in the handler, checked by name as kind 7's is); deep and absent ways take the same key. `handGetProp`
+probes the receiver's ways and on a kind 2-4 way enters the walk at the prototype's ways
+(`hkWalkArms`), so a method read skips the receiver's own lookup and its index probe. Kind 2 is §3.3's
+depth-1 LoadProto with the holder checked by name instead of by its shape: prototypes are not shaped
+yet. `baseline/tier2a.go` reads a kind-2 way's prototype from its data (tier 2's file, two lines).

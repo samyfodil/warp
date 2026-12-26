@@ -1311,6 +1311,7 @@ primitive:
 	MOVWU const_hkBody(R4), R4
 	CBZ  R4, handoff
 	// The walk starts past the receiver, at its kind's prototype, whose ways it probes first.
+	MOVW R4, R10
 	MOVD $(1|const_hkWalkArms), R7
 	B    ·handPropWalk(SB)
 object:
@@ -1326,12 +1327,20 @@ object:
 	CBZ  R6, ownidx
 	ICWAY(R14, R6, R5, R13, ownidx, way1, way2, way3, shaped)
 	TSTW $const_hkICKindM, R5
-	BNE  ownidx
+	BNE  shproto
 	ADD  R5, R3, R13
 	LDP  (R13), (R14, R15)
 	SLOTA
 	STP  (R14, R15), (R10)
 	JMP  (R17)
+shproto:
+	// hand_amd64.s's shproto: the walk starts at the prototype, its ways keyed by the shape.
+	MOVWU const_hkObjProto(R3), R5
+	CBZ  R5, ownidx
+	MOVW R6, R10
+	MOVW R5, R4
+	MOVD $(1|const_hkWalkArms), R7
+	B    ·handPropWalk(SB)
 ownidx:
 	// The index's entry, in the direct block while its offset is below the block's size (the cell's
 	// size past the entries' start: a plain cell's capacity is its own).
@@ -1426,7 +1435,8 @@ handoff:
 // is whether the walk finds the key; with keyOwn too it is [[GetOwnProperty]]'s (hasOwnProperty), a
 // typed array handing off, whose length is its prototype's; keyOut answers in the out slot.
 TEXT ·handPropWalk(SB), NOSPLIT|NOFRAME, $0-0
-	// R7 with hkWalkArms: R4 is a primitive's prototype, at depth 1, whose arms answer first.
+	// R7 with hkWalkArms: R4 is the prototype at depth 1 of a primitive or of a shaped receiver a way of
+	// its shape names, R10 the key of the ways that answer first.
 	TBZ  $const_hkWalkArmsBit, R7, level
 	AND  $(const_hkWalkArms-1), R7, R7
 	ADD  R4, R1, R3
@@ -1891,10 +1901,18 @@ fcell:
 fext:
 	ADD  R5, R13, R13
 farm:
+	// Keyed by the prototype, kind 7; by the receiver's shape, kind 2, the prototype its data.
 	MOVD const_hkScratch1(R1), R14
 	ADD  R14, R1, R14
+	MOVWU const_hkWayKey(R1), R5
+	CMPW R4, R5
+	BNE  fshape
 	ORRW $(const_hkICByProto<<const_hkICKindS), R13, R6
 	ICFILL(R14, R4, R6, ZR, R15, pf0, pf1, pf2)
+	B    pfdone
+fshape:
+	ORRW $(const_hkICProto<<const_hkICKindS), R13, R6
+	ICFILL(R14, R5, R6, R4, R15, ps0, ps1, ps2)
 pfdone:
 	MOVWU 4(R10), R13
 	TST  $const_hkPropAccessor, R13
@@ -1902,27 +1920,39 @@ pfdone:
 	B    data
 next:
 	TBNZ $const_hkKeyOwnBit, R9, absent
+	// R10: the receiver's shape, while it has no internal cell (which may own a numeric name).
+	MOVWU const_hkObjShape(R3), R10
+	MOVWU const_hkObjInt(R3), R13
+	CBZ  R13, nkey
+	MOVD ZR, R10
+nkey:
 	MOVWU const_hkObjProto(R3), R4
 	CBZ  R4, undefined
 	ADD  $1, R7, R7
 	CMP  $64, R7
 	BHS  handoff
-	// Past the receiver, a way keyed by its prototype may hold the prototype's entry: the entry at the
-	// way's index, the key with a data value (icProbeProto's way).
+	// Past the receiver, the ways keyed by its shape, which proves the receiver lacks the name, or by its
+	// prototype may hold the prototype's entry: the entry at the way's index, the key with a data value
+	// (icProbeProto's way).
 	CMP  $1, R7
 	BNE  level
+	CMPW $0, R10
+	CSELW EQ, R4, R10, R10
 arms:
 	LSR  $48, R9, R13
 	TBNZ $2, R13, level
-	// The walk's start past the receiver, which a deep or an absent way the walk fills is keyed by
-	// (chainfill). The way keyed by it: R13 its handler, R8 its data.
+	// The walk's start past the receiver, whose links a deep or an absent way the walk fills marks
+	// (chainfill), and the ways' key R10. The way keyed so: R13 its handler, R8 its data.
 	MOVW R4, const_hkScratch3(R1)
+	MOVW R10, const_hkWayKey(R1)
 	MOVD const_hkScratch1(R1), R14
 	ADD  R14, R1, R14
-	ICWAY(R14, R4, R13, R8, level, arm1, arm2, arm3, armhit)
+	ICWAY(R14, R10, R13, R8, level, arm1, arm2, arm3, armhit)
 	LSRW $const_hkICKindS, R13, R15
 	ANDW $const_hkICIndexM, R13, R13
 	CMP  $const_hkICByProto, R15
+	BEQ  pidx
+	CMP  $const_hkICProto, R15
 	BEQ  pidx
 	CMP  $const_hkICDeep, R15
 	BEQ  chain
@@ -2140,7 +2170,7 @@ cfcell:
 cfext:
 	ADD  R5, R13, R13
 cfarm:
-	// A deep way for a holder, an absent one for none, keyed by the walk's start, under the epoch.
+	// A deep way for a holder, an absent one for none, keyed by the ways' key, under the epoch.
 	MOVD const_hkScratch1(R1), R14
 	ADD  R14, R1, R14
 	ORRW $const_hkICAbsentH, R13, R6
@@ -2151,7 +2181,7 @@ cfkind:
 	ADD  R15, R1, R15
 	MOVWU const_hkChainEpoch(R15), R15
 	ICGUARD(R14, R15, R5, R13, cfguard)
-	MOVWU const_hkScratch3(R1), R15
+	MOVWU const_hkWayKey(R1), R15
 	ICFILL(R14, R15, R6, R8, R5, cf0, cf1, cf2)
 cfdone:
 	CBZ  R8, absent

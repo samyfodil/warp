@@ -689,6 +689,7 @@ const (
 	hkICKindS   = value.ICKindShift
 	hkICIndexM  = value.ICHandlerIndex
 	hkICKindM   = 0xFFFFFFFF &^ value.ICHandlerIndex
+	hkICProto   = value.ICLoadProto
 	hkICDeep    = value.ICLoadProtoDeep
 	hkICAbsent  = value.ICLoadAbsent
 	hkICByProto = value.ICLoadProtoByProto
@@ -746,6 +747,8 @@ const (
 	hkScratch1     = mem.HdrScratch1
 	hkScratch2     = mem.HdrScratch2
 	hkScratch3     = mem.HdrScratch3
+	// handPropWalk's way key past the receiver: its shape, or its prototype's ref (docs/91 §8).
+	hkWayKey = mem.HdrScratch3 + 4
 	// An object's flags; the flags under which a define takes the bytecode tier
 	// (defineOwnProp's non-extensible refusal, a scope object's shared slots, a typed array's length, an
 	// object a protector watches); a literal's attributes.

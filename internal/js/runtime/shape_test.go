@@ -288,32 +288,88 @@ func TestShapeWaysRead(t *testing.T) {
 		if !native {
 			continue
 		}
-		// The baseline sites' own entries (VM.siteTables): a function's GETPROPs and SETPROPs in order.
 		ways := 0
-		for _, m := range v.modules {
-			for fi, table := range m.siteCells {
-				fn := &m.art.Funcs[fi]
-				n := 0
-				for at := fn.Entry; at < fn.Entry+fn.Length; at += bytecode.InstrSize {
-					if op, _, _, _ := bytecode.DecodeAt(m.art.Code, int(at)); op == bytecode.OpGetProp || op == bytecode.OpSetProp {
-						n++
-					}
+		siteWays(v, func(s, h, d uint32) {
+			if h>>value.ICKindShift == value.ICLoadField {
+				ways++
+				if v.mem.Cell(mem.Ref(s)).Tag != value.TagShape {
+					t.Fatalf("a way holds %#x, not a shape", s)
 				}
-				for e := 0; table != 0 && e < n*value.ICEntrySize; e += value.ICEntrySize {
-					for w := range value.ICWays {
-						off := value.ICWayShapeOff + w*value.ICWaySize
-						if s := v.readU32(table, e+off); s != value.ICWayEmpty && v.readU32(table, e+off+4)>>value.ICKindShift == value.ICLoadField {
-							ways++
-							if v.mem.Cell(mem.Ref(s)).Tag != value.TagShape {
-								t.Fatalf("a way holds %#x, not a shape", s)
-							}
-						}
+			}
+		})
+		if ways == 0 {
+			t.Fatal("no shape way was filled")
+		}
+	}
+}
+
+// siteWays calls f with each used way of v's baseline sites' entries (VM.siteTables: a function's
+// GETPROPs and SETPROPs in order): its shape word, handler and data.
+func siteWays(v *VM, f func(s, h, d uint32)) {
+	for _, m := range v.modules {
+		for fi, table := range m.siteCells {
+			fn := &m.art.Funcs[fi]
+			n := 0
+			for at := fn.Entry; at < fn.Entry+fn.Length; at += bytecode.InstrSize {
+				if op, _, _, _ := bytecode.DecodeAt(m.art.Code, int(at)); op == bytecode.OpGetProp || op == bytecode.OpSetProp {
+					n++
+				}
+			}
+			for e := 0; table != 0 && e < n*value.ICEntrySize; e += value.ICEntrySize {
+				for w := range value.ICWays {
+					off := e + value.ICWayShapeOff + w*value.ICWaySize
+					if s := v.readU32(table, off); s != value.ICWayEmpty {
+						f(s, v.readU32(table, off+4), v.readU32(table, off+8))
 					}
 				}
 			}
 		}
+	}
+}
+
+// TestShapeProtoWay: a shaped receiver's read of its prototype's property takes a way keyed by its
+// shape (value.ICLoadProto, the prototype its data), and every change the shape does not see still
+// reads right: the method replaced, the property deleted, then found further up, an accessor, an own
+// property.
+func TestShapeProtoWay(t *testing.T) {
+	defer SetShapesForTest(true)()
+	src := `function P(x) { this.x = x; }
+		P.prototype.m = function () { return this.x; };
+		P.prototype.k = 5;
+		function rm(o) { return o.m(); }
+		function rk(o) { return o.k; }
+		var s = 0, a = new P(1), b = new P(2);
+		for (var r = 0; r < 100; r++) s += rm(a) + rk(b);
+		P.prototype.m = function () { return 10 * this.x; }; s += rm(a);
+		delete P.prototype.k; s += rk(b) === undefined ? 1000 : -1;
+		Object.prototype.k = 7; s += rk(b);
+		Object.defineProperty(P.prototype, "k", {get() { return 3 * this.x; }, configurable: true}); s += rk(b);
+		Object.defineProperty(b, "k", {value: 40}); s += rk(b);
+		delete Object.prototype.k;
+		s`
+	for _, native := range []bool{false, true} {
+		v := shapeVM(t, src, native)
+		got, err := v.getMember(v.GlobalThis().Ref(), "s")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := 100.0*(1+5) + 10 + 1000 + 7 + 6 + 40; got.Number() != want {
+			t.Fatalf("native %v: s = %v, want %v", native, got.Number(), want)
+		}
+		if !native {
+			continue
+		}
+		ways := 0
+		siteWays(v, func(s, h, d uint32) {
+			if h>>value.ICKindShift == value.ICLoadProto {
+				ways++
+				if v.mem.Cell(mem.Ref(s)).Tag != value.TagShape || v.readU32(s, value.ShapeProtoOff) != d {
+					t.Fatalf("a prototype way keyed %#x holds %#x", s, d)
+				}
+			}
+		})
 		if ways == 0 {
-			t.Fatal("no shape way was filled")
+			t.Fatal("no prototype way keyed by a shape was filled")
 		}
 	}
 }
