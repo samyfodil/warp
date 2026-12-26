@@ -287,6 +287,60 @@ every invocation (a CLI, a test runner, a serverless handler) starts with the fe
 code its previous runs earned.
 
 
+### 5.1 Measured after steps 1-4 and 7 (branch perf-startup)
+
+.13, under `flock ~/heavy.lock`, 25 alternating rounds of base 84c759e36 against head 01466ec65,
+each a hello world pinned to cores 4-7; medians, and the median of the per-round paired wall delta.
+The box was loaded (load average 7-12), so wall times are noisy; CPU and instructions are not.
+
+| | wall ms | paired wall delta | CPU ms | user instructions | max RSS MB |
+| --- | --- | --- | --- | --- | --- |
+| warp node, base → head | 39.1 → 36.3 | −2.2 (18/25 rounds faster) | 33.2 → 26.9 | 217M → 143M | 65.0 → 56.0 |
+| warp py, base → head | 42.6 → 42.7 | −1.5 (14/25) | 38.4 → 30.8 | 283M → 194M | 63.7 → 58.8 |
+| warp js, base → head | | | | | 48.5 → 40.8 |
+
+Benchmark peak RSS (median of 3): node richards 300 139 → 88 MB, node calls 3M 98 → 77 MB, py
+richards 100 144 → 96 MB. The text is read with `pread` and moved one 2 MiB page at a time (each
+`mremap`ed over its file pages once filled), so the peak holds one page twice instead of the whole
+copy beside the touched file text; `pread` alone gave 141 → 118 MB.
+
+- Step 1: the peaks above. Checked on linux/amd64 (.13), linux/arm64 (colima on the M4) and macOS
+  (no huge pages there; unchanged).
+- Step 2 (arena huge pages past 16 MiB of heap): part of the hello world's −9 MB.
+- Step 3: the collector is paused until node's `markBootstrapComplete` or the end of Python's
+  start-up, with a 64 MiB limit as the backstop. Restoring GOGC as it was collected at once (its goal
+  comes from the heap marked before the bootstrap), so the first goal counts the heap in use as
+  live. Only the collection during package init, before `main`, is left.
+- Step 4: the 119 init functions of `internal/py/runtime` run at the first `New`.
+- Step 5: not done. With the collector paused, growth by doubling no longer starts collections; it
+  costs the dead halves' RSS only.
+
+### 5.2 The two numbers for decision 1
+
+- **What is left of the bootstrap: about 12.5 ms of CPU** (warp node less warp js, 60-run profiles
+  of each at head, 18.7K samples at 25 kHz). By where the samples land: kernel (faults, mmap) 2.2K,
+  Go allocation and maps 2.8K, other Go runtime 1.4K, JS engine object work 3.6K, arena (mem, heap)
+  2.4K, compile/link/unit cache 2.0K, the `js` API's pins 1.7K, JSON decoding of embedded tables
+  1.3K (node's option table is a 54 KB JSON decoded at every start), nodejs installers 0.6K.
+- **What a replay would keep: about 7-8 ms of it** (estimated from that split, not built). Replay
+  runs every installer for its Go closures but writes nothing to the arena: it keeps the Go
+  allocation, runtime, JSON, installer and kernel samples and about half of the pins (9.2K samples,
+  7.3 ms). The image would remove the rest, about 5-6 ms of CPU, under half the bootstrap.
+
+So an image buys at most ~5-6 ms of CPU for the coupling decision 1 describes. Cheaper at that
+remainder: the JSON tables as generated Go tables (~1.5 ms), and step 6. warp already loads fewer
+internal modules than node (41 against 66, 23 bindings against 33, `process.moduleLoadList` of
+`-e 0`), so step 6's work is in what each module builds, not in which modules load.
+
+### 5.3 Persisted feedback (step 7, first part)
+
+A unit from the unit cache keeps a profile record beside it (`unitcache.SaveProfile` under
+`ProfileKey` of its key, sealed as units are): one byte per function, whether tier 2 took it hot or
+declined or reverted it, with an age. At the next load a hot function's counter starts at the tick,
+a declined one's never ticks; a record no run confirms for three runs is dropped. Records are
+written at `VM.Close`, only with a second tier. Not persisted yet: §3.2's site feedback and symbolic
+shapes, which wait on docs/91's entry format, so a hot function still records before it compiles.
+
 ## 6. Risks
 
 | Risk | Guard |
