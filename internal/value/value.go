@@ -599,7 +599,11 @@ const (
 	ForOfSetProtoID     = forOfSetSlot0 + 0 // %Set.prototype%
 	ForOfSetIterProtoID = forOfSetSlot0 + 1 // %SetIteratorPrototype%
 
-	ForOfTableSlots    = forOfSetSlot0 + 2
+	// %GeneratorPrototype%.next, the next whose step the ITERNEXT kernel makes a resume of the
+	// generator in machine code (jitcore's handGenResume); pinned (installIterStepBlock).
+	ForOfGenNextID = forOfSetSlot0 + 2
+
+	ForOfTableSlots    = forOfSetSlot0 + 3
 	ForOfTableBodySize = ForOfTableSlots * 4 // × u32 refs
 )
 

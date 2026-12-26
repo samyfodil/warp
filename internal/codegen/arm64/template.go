@@ -795,7 +795,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		// The park: the resume point (c and d, jitcore.ParkOperands), its code offset and the register
 		// the resume value lands in on the running generator, the operand in the scratch words, and a
 		// ParkExit to the driver; an await of an async function's first segment the call kernel
-		// entered (the record's word1, its charge frame) ends the call (jitcore.HandAsyncEnd).
+		// entered (the record's word1, its charge frame) ends the call (jitcore.HandAsyncEnd), and a
+		// yield of a generator machine code resumed ends the resume (jitcore.HandGenEnd).
 		t.ldrWAt(9, regWindow, uint32(numRegs)*slotSize)
 		none := len(t.a.buf)
 		t.a.emit32(0x34000000 | 9) // cbz w9, the handoff
@@ -812,16 +813,16 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.ldrAbs(11, regWindow, t.slot(b)+payloadOff)
 		t.strAt(10, regArena, mem.HdrScratch2)
 		t.strAt(11, regArena, mem.HdrScratch3)
-		if c&1 != 0 {
-			t.a.ldrXFar(6, regWindow, uint32(numRegs)*slotSize+8)
-		}
+		t.a.ldrXFar(6, regWindow, uint32(numRegs)*slotSize+8)
 		t.a.movImm64(regWindow, ParkExit(c&1 != 0))
+		plain := len(t.a.buf)
+		t.a.emit32(0xB4000000 | 6) // cbz x6, the ret
+		end := jitcore.HandGenEnd
 		if c&1 != 0 {
-			plain := len(t.a.buf)
-			t.a.emit32(0xB4000000 | 6) // cbz x6, the ret
-			t.a.asyncEnd()
-			t.a.patchCbz(plain, len(t.a.buf))
+			end = jitcore.HandAsyncEnd
 		}
+		t.a.handEnd(end)
+		t.a.patchCbz(plain, len(t.a.buf))
 		t.a.ret()
 		t.a.patchCbz(none, len(t.a.buf))
 		t.handoff()
@@ -2025,6 +2026,6 @@ func (b *TemplateBuf) Switch(disc, temp uint16, values []int16) (Template, bool)
 }
 
 // Stubs is BaselineStubs' code, in b's buffers.
-func (b *TemplateBuf) Stubs(metaBase uint16, async bool) (code []byte, retStub, intrStub int) {
-	return b.reset().a.stubs(metaBase, async)
+func (b *TemplateBuf) Stubs(metaBase uint16, end jitcore.HandKernel) (code []byte, retStub, intrStub int) {
+	return b.reset().a.stubs(metaBase, end)
 }

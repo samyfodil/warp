@@ -645,7 +645,15 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 	off[n] = int32(len(l.Code))
 	l.Offsets = off
 	l.FwdIns, l.Counts = k.fwdIns, k.counts
-	stubs, retStub, intrStub := k.tb.Stubs(fn.NumRegs, fn.IsAsync && !fn.IsGenerator && !py)
+	end := jitcore.NumHand
+	switch {
+	case py:
+	case fn.IsAsync && !fn.IsGenerator:
+		end = jitcore.HandAsyncEnd
+	case fn.IsGenerator && !fn.IsAsync:
+		end = jitcore.HandGenEnd
+	}
+	stubs, retStub, intrStub := k.tb.Stubs(fn.NumRegs, end)
 	stubBase := int32(len(l.Code))
 	l.RetStub, l.IntrStub = stubBase+int32(retStub), stubBase+int32(intrStub)
 	l.Code = append(l.Code, stubs...)

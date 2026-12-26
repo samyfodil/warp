@@ -42,6 +42,34 @@ const (
 	AsyncCallSwapped = 1 << 63
 )
 
+// A generator's resume from machine code (handGenResume, docs/89) is an async call's twin: its
+// charge frame keeps the same slots, with GenCallFlag in AsyncCallSite, the generator object in
+// AsyncCallReact and, in a slot past them, the object the consumer reads the step from (GenCallOut).
+// Its body always runs on its own handler stack (AsyncCallSwapped), and its yields and its return
+// end the resume (handGenEnd).
+const (
+	// GenCallFlag marks AsyncCallSite of a generator's resume.
+	GenCallFlag = 1 << 63
+	// GenCallOut: the iterator result the end fills (the VM's scratch result of a for-of's step).
+	GenCallOut = mem.FrameHeaderSize + 9*mem.SlotSize + 8
+	// GenCallSlots: the frame's slots.
+	GenCallSlots = 10
+)
+
+// handGenResume's and handGenEnd's constants: the charge frame, the native table entry's flag, the
+// cells they read, the for-of table's word and the handoff's mark.
+const (
+	hkGenAcct         = mem.FrameHeaderSize + GenCallSlots*mem.SlotSize
+	hkGenAcctHeader   = uint64(GenCallSlots) << 32
+	hkGCOut           = GenCallOut
+	hkFnTabFlagGen    = mem.FnTabFlagGen
+	hkFnTabFlagGenBit = 29
+	hkTagGenerator    = value.TagGenerator
+	hkForOfGenNext    = mem.CellHeaderSize + 4*value.ForOfGenNextID
+	hkHostCallGen     = mem.HostCallGen
+	hkGenYieldStarBit = 31
+)
+
 // handAsyncCall's constants: the flags that name its callee, the cells it makes and their headers.
 const (
 	hkAsyncMask       = mem.FnTabFlagNoDirect | mem.FnTabFlagPy | mem.FnTabFlagArgc | mem.FnTabFlagRest | mem.FnTabFlagAsync
@@ -76,4 +104,6 @@ var (
 	_ [1<<hkAsyncTryBit - mem.FnTabFlagAsyncTry]struct{}
 	_ [hkPinned - 1<<hkPinnedBit]struct{}
 	_ [1<<hkPinnedBit - hkPinned]struct{}
+	_ [hkFnTabFlagGen - 1<<hkFnTabFlagGenBit]struct{}
+	_ [1<<hkFnTabFlagGenBit - hkFnTabFlagGen]struct{}
 )

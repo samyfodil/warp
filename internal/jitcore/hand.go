@@ -195,8 +195,9 @@ const (
 	HandEncodeInto
 	HandValidateFunction
 	// HandIterNext is OpIterNext whose result a sync for-of reads at once: a built-in Map, Set or Array
-	// iterator's step (vm.builtinIterNextScratch) into the VM's scratch result in slot a, the module's
-	// for-of table cell's ref and the scratch result's mirror cell's ref in registers.
+	// iterator's step (vm.builtinIterNextScratch) or a generator's resumed in machine code (handGenResume)
+	// into the VM's scratch result in slot a, the module's for-of table cell's ref and the scratch
+	// result's mirror cell's ref in registers.
 	HandIterNext
 	HandEncode
 	// HandU8New is new Uint8Array(buffer[, byteOffset[, length]]), entered by HandConstruct.
@@ -424,6 +425,11 @@ const (
 	// stub (code 0) or an await's park (the park's code): the code in AX (arm64 R0), the record's
 	// word1 in R10 (arm64 R6).
 	HandAsyncEnd
+	// HandGenEnd is the end of a generator's resume machine code made (handGenResume: its frame's
+	// record names the resume's charge frame, AsyncCall* with GenCallFlag), from its return stub (code
+	// 0) or a yield's park (the park's code): the code in AX (arm64 R0), the record's word1 in R10
+	// (arm64 R6).
+	HandGenEnd
 	NumHand
 )
 
