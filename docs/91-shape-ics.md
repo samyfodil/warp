@@ -613,3 +613,22 @@ with `RegisterShapeRefs`, so `ClearDeadShapes` empties a slot naming a dead shap
 
 Deltablue's rise was not megamorphic sites: its walks were the derived receivers above. The cache
 takes 3K probes there (1.9K hits) and none in richards; it is for Next and json_bench (§5 step 6).
+
+### Step 3, second half: old parents and tables, through the arena barrier
+
+With the remembered set in the arena (docs/95, merged from perf-arena-remset), `SHAPESTEP` takes an
+old parent: it runs `REMEMBER` on the parent before linking the child into its trans word, and on a
+parent whose transitions are a table with room past the new way (below 3/4 full), it finds the
+first empty way by the table's hash before allocating, keeps it in `hkScratch2` across the
+allocation, remembers the table and writes the way (key, attributes, child) and the table's count
+after the child is whole. A parent with one child still hands off: the table it needs is a tree's
+table bytes, which Go keeps by root. `handDefineProp` and `handAddPrivate` remember an old object
+whose direct block takes the entry instead of handing off, as `handPropSet` does, and
+`handSetProtoObj` demotes a shaped literal (`heap.ShapeDemote`, as Go's `opSetProtoObj`) and
+remembers an old one instead of handing off.
+
+Still handing off in the narrow set: a parent's second child (one table per parent, made by Go:
+`TestSetIndexKeyed/appends`, `TestDefineIndexKeyed/prototype_setter`), the kbuild Whole kernel's
+first `Object.defineProperty` transition (`TestCoreObjectDefinePropertyInMachineCode`), and the
+spread kernels' shaped targets (`handObjSpread` takes only an unshaped target;
+`TestObjectSpreadExtKernel`, `TestSpreadKernelFromGo`).

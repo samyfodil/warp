@@ -661,6 +661,7 @@ const (
 	hkShapeClosed    = value.ShapeClosed
 	hkShapeClosedBit = value.ShapeClosedBit
 	hkSTCap          = mem.CellHeaderSize + value.ShapeTransCapOff
+	hkSTUsed         = mem.CellHeaderSize + value.ShapeTransUsedOff
 	hkSTEntries      = mem.CellHeaderSize + value.ShapeTransEntriesOff
 	hkUnshapedFlags  = 0x7FFFFFFF &^ value.ShapedObjFlags
 	hkDataAttrsHi    = value.DefaultDataAttrs << 24

@@ -451,11 +451,13 @@ pstr: \
 // unshaped, empty, plain object with the realm's Object.prototype, the realm's root of its capacity
 // (SHROOT). An unshaped object otherwise stays so (0). A closed shape (value.ShapeClosed) demotes the
 // object, as the bytecode tier's append would. A transition not made yet is made here as
-// heap.Heap.ShapeChild makes it, the parent's only child, when the parent has none, is young or
-// remembered (its trans word takes the child's ref with no barrier), lacks the key on its path (a
-// caller may skip its scan for the name on a transition), and the tree's bound, the budget and the
-// allocation buffer have room; otherwise it hands off, and the bytecode tier's append makes it. obj
-// is the object's ref, cnt its count; s, t, i and w are scratch.
+// heap.Heap.ShapeChild makes it, when the parent lacks the key on its path (a caller may skip its
+// scan for the name on a transition) and has no child yet, which its trans word takes, or a table
+// with room (below 3/4 full past the new way), which takes it in its first empty way, the word or
+// the table remembered (REMEMBER) when old, and the tree's bound, the budget and the allocation
+// buffer have room; otherwise (one child, a full table) it hands off, and the bytecode tier's append
+// makes it. The table's way waits in hkScratch2 across the allocation. obj is the object's ref, cnt
+// its count; s, t, i and w are scratch.
 #define SHAPESTEP(obj, key, cnt, s, t, i, w, attrs, attrsHi, edge) \
 	MOVL const_hkObjShape(SI)(obj*1), s; \
 	TESTL s, s; \
@@ -514,8 +516,6 @@ shmiss: \
 shclosed: \
 	TESTL $const_hkShapeClosed, const_hkShapeFlags(SI)(s*1); \
 	JNE  shnone; \
-	CMPL const_hkShapeTrans(SI)(s*1), $0; \
-	JNE  handoff; \
 	CMPL const_hkShapeNProps(SI)(s*1), cnt; \
 	JNE  handoff; \
 	MOVL s, t; \
@@ -525,10 +525,41 @@ shwalk: \
 	MOVL const_hkShapeParent(SI)(t*1), t; \
 	TESTL t, t; \
 	JNE  shwalk; \
-	TESTB $const_hkOld, const_hkGCFlags(SI)(s*1); \
-	JEQ  shyoung; \
-	TESTB $const_hkRemembered, const_hkGCFlags(SI)(s*1); \
+	MOVL const_hkShapeTrans(SI)(s*1), t; \
+	TESTL t, t; \
+	JEQ  shlink; \
+	CMPB (SI)(t*1), $const_hkTagShape; \
 	JEQ  handoff; \
+	MOVL const_hkSTUsed(SI)(t*1), i; \
+	LEAL 4(i*4), i; \
+	MOVL const_hkSTCap(SI)(t*1), w; \
+	LEAL (w)(w*2), w; \
+	CMPL i, w; \
+	JHI  handoff; \
+	MOVL key, i; \
+	XORL $attrsHi, i; \
+	MOVL $0x9E3779B1, w; \
+	IMULL w, i; \
+	SHRL $7, i; \
+	MOVL const_hkSTCap(SI)(t*1), w; \
+	DECL w; \
+	ANDL w, i; \
+	SHLL $4, i; \
+	SHLL $4, w; \
+shtfree: \
+	LEAL (t)(i*1), i; \
+	CMPL const_hkSTEntries(SI)(i*1), $0; \
+	JEQ  shtfound; \
+	SUBL t, i; \
+	ADDL $16, i; \
+	ANDL w, i; \
+	JMP  shtfree; \
+shtfound: \
+	MOVL i, const_hkScratch2(SI); \
+	REMEMBER(t, i, handoff); \
+	JMP  shyoung; \
+shlink: \
+	REMEMBER(s, t, handoff); \
 shyoung: \
 	MOVL const_hkShapeRoot(SI)(s*1), i; \
 	CMPL const_hkShapeCount(SI)(i*1), $const_hkShapeTreeBudget; \
@@ -579,7 +610,17 @@ shsym: \
 	ORL  $const_hkShapeClosed, i; \
 shopen: \
 	MOVL i, const_hkShapeFlags(SI)(t*1); \
+	MOVL const_hkShapeTrans(SI)(s*1), i; \
+	TESTL i, i; \
+	JNE  shtput; \
 	MOVL t, const_hkShapeTrans(SI)(s*1); \
+	JMP  shdone; \
+shtput: \
+	INCL const_hkSTUsed(SI)(i*1); \
+	MOVL const_hkScratch2(SI), w; \
+	MOVL key, const_hkSTEntries(SI)(w*1); \
+	MOVL $attrs, (const_hkSTEntries+4)(SI)(w*1); \
+	MOVL t, (const_hkSTEntries+8)(SI)(w*1); \
 	JMP  shdone; \
 shrefill: \
 	REFILL(shbump); \
@@ -3189,10 +3230,7 @@ place:
 	MOVQ X0, CX
 	CMPQ CX, R12
 	JCC  ext
-	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
-	JEQ  direct
-	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
-	JEQ  handoff
+	REMEMBER(AX, R10, handoff)
 direct:
 	MOVQ AX, R10
 	IMUL3Q $const_hkPropEntry, CX, BX
@@ -9901,10 +9939,7 @@ rebump2:
 	MOVQ X0, CX
 	CMPQ CX, R12
 	JCC  ext
-	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
-	JEQ  direct
-	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
-	JEQ  handoff
+	REMEMBER(AX, R10, handoff)
 direct:
 	MOVQ AX, R10
 	IMUL3Q $const_hkPropEntry, CX, BX
@@ -10644,16 +10679,14 @@ handoff:
 
 // handSetProtoObj: OpSetProtoObj of an object literal's `__proto__: R[b]`, R[a] the literal's plain
 // object, which no code has seen: its prototype word R[b] for an object or a function, 0 for null,
-// left for anything else, as opSetProtoObj does with no cache to retire. A shaped object or a chain
-// link hands off.
+// left for anything else, as opSetProtoObj does with no cache to retire; a new prototype demotes a
+// shaped object (heap.ShapeDemote). A chain link hands off.
 TEXT ·handSetProtoObj(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	CMPQ (DI)(R10*1), $const_hkKindObject
 	JNE  handoff
 	MOVL 8(DI)(R10*1), AX
 	CMPL const_hkObjInt(SI)(AX*1), $0
-	JNE  handoff
-	CMPL const_hkObjShape(SI)(AX*1), $0
 	JNE  handoff
 	TESTL $const_hkChainLink, const_hkObjFlags(SI)(AX*1)
 	JNE  handoff
@@ -10665,15 +10698,13 @@ TEXT ·handSetProtoObj(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ BX, $const_hkKindNull
 	JNE  done
 	MOVL $0, const_hkObjProto(SI)(AX*1)
+	MOVL $0, const_hkObjShape(SI)(AX*1)
 	JMP  R11
 proto:
-	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
-	JEQ  store
-	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
-	JEQ  handoff
-store:
+	REMEMBER(AX, BX, handoff)
 	MOVL 8(DI)(R8*1), BX
 	MOVL BX, const_hkObjProto(SI)(AX*1)
+	MOVL $0, const_hkObjShape(SI)(AX*1)
 done:
 	JMP  R11
 handoff:

@@ -432,8 +432,8 @@ pstr: \
 	CMP  w, t; \
 	BNE  shnone
 
-// SHAPESTEP is an append's shape step (docs/45), hand_amd64.s's, the transition it makes too. obj is
-// the object's address, cnt its count; s, t, i, w and m are scratch.
+// SHAPESTEP is an append's shape step (docs/45), hand_amd64.s's, the transition it makes too, into the
+// parent's word or table. obj is the object's address, cnt its count; s, t, i, w and m are scratch.
 #define SHAPESTEP(obj, key, cnt, s, t, i, w, m, attrs, attrsHi, edge) \
 	MOVWU const_hkObjShape(obj), s; \
 	CBNZ s, shstep; \
@@ -495,8 +495,6 @@ shclosed: \
 	ADD  s, R1, t; \
 	MOVWU const_hkShapeFlags(t), i; \
 	TBNZ $const_hkShapeClosedBit, i, shnone; \
-	MOVWU const_hkShapeTrans(t), i; \
-	CBNZ i, handoff; \
 	MOVWU const_hkShapeNProps(t), i; \
 	CMP  cnt, i; \
 	BNE  handoff; \
@@ -508,9 +506,42 @@ shwalk: \
 	MOVWU const_hkShapeParent(w), i; \
 	ADD  i, R1, w; \
 	CBNZ i, shwalk; \
-	MOVBU const_hkGCFlags(t), i; \
-	TBZ  $const_hkOldBit, i, shyoung; \
-	TBZ  $const_hkRememberedBit, i, handoff; \
+	MOVWU const_hkShapeTrans(t), i; \
+	CBZ  i, shlink; \
+	ADD  i, R1, w; \
+	MOVBU (w), m; \
+	CMP  $const_hkTagShape, m; \
+	BEQ  handoff; \
+	MOVWU const_hkSTUsed(w), m; \
+	ADD  $1, m, m; \
+	LSL  $2, m, m; \
+	MOVWU const_hkSTCap(w), s; \
+	ADD  s<<1, s, s; \
+	CMP  s, m; \
+	BHI  handoff; \
+	MOVWU const_hkSTCap(w), m; \
+	SUB  $1, m, m; \
+	EORW $attrsHi, key, i; \
+	MOVW $0x9E3779B1, s; \
+	MULW s, i, i; \
+	LSRW $7, i, i; \
+	AND  m, i, i; \
+shtfree: \
+	ADD  i<<4, w, s; \
+	MOVWU const_hkSTEntries(s), s; \
+	CBZ  s, shtfound; \
+	ADD  $1, i, i; \
+	AND  m, i, i; \
+	B    shtfree; \
+shtfound: \
+	ADD  i<<4, w, s; \
+	SUB  R1, s, s; \
+	MOVW s, const_hkScratch2(R1); \
+	SUB  R1, w, s; \
+	REMEMBER(s, i, m, handoff); \
+	B    shyoung; \
+shlink: \
+	REMEMBER(s, i, w, handoff); \
 shyoung: \
 	MOVWU const_hkShapeRoot(t), i; \
 	ADD  i, R1, m; \
@@ -577,7 +608,22 @@ shopen: \
 	ORR  $const_hkShapeHasSymbol, s, s; \
 shsym: \
 	MOVW s, const_hkShapeFlags(w); \
+	MOVWU const_hkShapeTrans(t), m; \
+	CBNZ m, shtput; \
 	MOVW i, const_hkShapeTrans(t); \
+	MOVD i, t; \
+	B    shdone; \
+shtput: \
+	ADD  m, R1, m; \
+	MOVWU const_hkSTUsed(m), s; \
+	ADD  $1, s, s; \
+	MOVW s, const_hkSTUsed(m); \
+	MOVWU const_hkScratch2(R1), s; \
+	ADD  s, R1, s; \
+	MOVW key, const_hkSTEntries(s); \
+	MOVD $attrs, m; \
+	MOVW m, (const_hkSTEntries+4)(s); \
+	MOVW i, (const_hkSTEntries+8)(s); \
 	MOVD i, t; \
 	B    shdone; \
 shrefill: \
@@ -3059,11 +3105,7 @@ place:
 	// R7: where the entry goes.
 	CMP  R8, R6
 	BHS  ext
-	ADD  R3, R1, R13
-	MOVBU const_hkGCFlags(R13), R13
-	TBZ  $const_hkOldBit, R13, direct
-	MOVBU const_hkGCFlags(R4), R13
-	TBZ  $const_hkRememberedBit, R13, handoff
+	REMEMBER(R3, R13, R11, handoff)
 direct:
 	MOVD R4, R11
 	MOVD $const_hkPropEntry, R13
@@ -9688,11 +9730,7 @@ rebump2:
 	// R7: where the entry goes.
 	CMP  R8, R6
 	BHS  ext
-	ADD  R3, R1, R13
-	MOVBU const_hkGCFlags(R13), R13
-	TBZ  $const_hkOldBit, R13, direct
-	MOVBU const_hkGCFlags(R4), R13
-	TBZ  $const_hkRememberedBit, R13, handoff
+	REMEMBER(R3, R13, R11, handoff)
 direct:
 	MOVD R4, R11
 	MOVD $const_hkPropEntry, R13
@@ -10449,8 +10487,8 @@ handoff:
 
 // handSetProtoObj: OpSetProtoObj of an object literal's `__proto__: R[b]`, R[a] the literal's plain
 // object, which no code has seen: its prototype word R[b] for an object or a function, 0 for null,
-// left for anything else, as opSetProtoObj does with no cache to retire. A shaped object or a chain
-// link hands off.
+// left for anything else, as opSetProtoObj does with no cache to retire; a new prototype demotes a
+// shaped object (hand_amd64.s's). A chain link hands off.
 TEXT ·handSetProtoObj(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	MOVD (R10), R13
@@ -10459,8 +10497,6 @@ TEXT ·handSetProtoObj(SB), NOSPLIT|NOFRAME, $0-0
 	MOVWU 8(R10), R13
 	ADD  R13, R1, R13
 	MOVWU const_hkObjInt(R13), R14
-	CBNZW R14, handoff
-	MOVWU const_hkObjShape(R13), R14
 	CBNZW R14, handoff
 	MOVWU const_hkObjFlags(R13), R14
 	TSTW $const_hkChainLink, R14
@@ -10473,14 +10509,14 @@ TEXT ·handSetProtoObj(SB), NOSPLIT|NOFRAME, $0-0
 	CMP  $const_hkKindNull, R14
 	BNE  done
 	MOVW ZR, const_hkObjProto(R13)
+	MOVW ZR, const_hkObjShape(R13)
 	JMP  (R17)
 proto:
-	MOVBU const_hkGCFlags(R13), R15
-	TBZ  $const_hkOldBit, R15, store
-	TBZ  $const_hkRememberedBit, R15, handoff
-store:
+	MOVWU 8(R10), R15
+	REMEMBER(R15, R14, R12, handoff)
 	MOVWU 8(R11), R14
 	MOVW R14, const_hkObjProto(R13)
+	MOVW ZR, const_hkObjShape(R13)
 done:
 	JMP  (R17)
 handoff:
