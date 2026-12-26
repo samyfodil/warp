@@ -335,6 +335,27 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD const_hkLabSave(R1), R30; \
 	BEQ  again
 
+// REMEMBER and REMPUSH: hand_amd64.s's, with t and u scratch.
+#define REMEMBER(ref, t, u, full) \
+	ADD  ref, R1, u; \
+	MOVBU const_hkGCFlags(u), t; \
+	TBZ  $const_hkOldBit, t, 13(PC); \
+	TBNZ $const_hkRememberedBit, t, 12(PC); \
+	REMPUSH(ref, t, u, full)
+
+#define REMPUSH(ref, t, u, full) \
+	MOVWU const_hkRemSet(R1), t; \
+	MOVWU const_hkRemSet+4(R1), u; \
+	CMP  u, t; \
+	BHS  full; \
+	MOVW ref, (R1)(t); \
+	ADD  $4, t, t; \
+	MOVW t, const_hkRemSet(R1); \
+	ADD  ref, R1, u; \
+	MOVBU const_hkGCFlags(u), t; \
+	ORR  $const_hkRemembered, t, t; \
+	MOVB t, const_hkGCFlags(u)
+
 // PRIMSTR leaves in R3 the interned string the realm holds for the undefined, null or Boolean at
 // slot's address, and hands off for any other kind or while the block is unpublished. It uses R4 and
 // the label pstr.
@@ -4737,12 +4758,7 @@ write:
 	CMP  $const_hkKindString, R13
 	BNE  store
 young:
-	ADD  R11, R1, R13
-	MOVBU const_hkGCFlags(R13), R13
-	TBZ  $const_hkOldBit, R13, store
-	ADD  R11, R1, R13
-	MOVBU const_hkGCFlags(R13), R13
-	TBZ  $const_hkRememberedBit, R13, handoff
+	REMEMBER(R11, R13, R14, handoff)
 store:
 	LDP  (R12), (R13, R14)
 	STP  (R13, R14), (R6)
@@ -4904,7 +4920,9 @@ room:
 	BHS  ext
 	MOVBU const_hkGCFlags(R4), R13
 	TBZ  $const_hkOldBit, R13, direct
-	TBZ  $const_hkRememberedBit, R13, handoff
+	TBNZ $const_hkRememberedBit, R13, direct
+	SUB  R1, R4, R7
+	REMPUSH(R7, R13, R14, handoff)
 direct:
 	MOVD $const_hkPropEntry, R14
 	MADD R14, R4, R6, R7

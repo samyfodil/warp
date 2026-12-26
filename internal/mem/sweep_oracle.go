@@ -75,7 +75,7 @@ func (m *Memory) cloneForOracle() *Memory {
 	for k := range m.freeLarge {
 		c.freeLarge[k] = slices.Clone(m.freeLarge[k])
 	}
-	c.remembered = slices.Clone(m.remembered)
+	c.remSpill, c.remJoin = slices.Clone(m.remSpill), nil
 	c.young = slices.Clone(m.young)
 	c.youngGo = slices.Clone(m.youngGo)
 	c.demoted = slices.Clone(m.demoted)
