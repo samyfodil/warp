@@ -81,3 +81,43 @@ func TestHotTierTruthyNumbersDeadZone(t *testing.T) {
 		}
 	}
 }
+
+// Property writes whose recorded feedback saw the name at a direct entry past the first are field
+// stores on tier-2 code: an int32, a float64, a boolean, a constant or a tagged value written in
+// place, a ref with the collector's barrier (into an old object only once Go remembered it). Every
+// guard of theirs that fails deopts into the write's baseline code: another layout, an accessor, a
+// read-only or deleted property, a frozen or non-plain receiver, an old receiver not remembered.
+//
+// Ablate: have hot.StoreFieldCheck skip the writable test; frozen and accessor differ. Have
+// StoreFieldVec store into the entry after own; accessor differs and the collector panics on a broken
+// cell. Have claimSlots count a loop header's back edges; sloppyReadOnly declines.
+func TestHotTierFieldStores(t *testing.T) {
+	cases := []struct{ name, src string }{
+		{"kinds", `(function(){ function P(){ this.a = 0; this.b = 0; this.c = null; this.d = 0; this.e = false; } function set(o, i){ o.b = i; o.c = i & 1 ? o : "s" + (i & 7); o.d = i * 0.5; o.e = i > 3; o.d = o.d + 0.25; o.c = null; o.c = i & 2 ? {i} : o.c; return o.b + o.d + (o.e ? 1 : 0); } const ps = [new P(), new P()]; let t = 0; for (let i = 0; i < 400; i++) t += set(ps[i & 1], i); return [t, ps[0].b, ps[1].d, typeof ps[0].c, ps[1].c && ps[1].c.i, ps[0].e].join(); })()`},
+		{"frozen", `(function(){ "use strict"; function set(o, v){ o.y = v; return o.y; } const a = { x: 1, y: 2 }; let t = 0, errs = 0; for (let i = 0; i < 300; i++) { if (i === 200) Object.freeze(a); try { t += set(a, i); } catch (e) { errs++; } } return [t, errs, a.y].join(); })()`},
+		{"sloppyReadOnly", `(function(){ function set(o, v){ o.y = v; return o.y; } const a = { x: 1, y: 2 }; let t = 0; for (let i = 0; i < 300; i++) { if (i === 200) Object.defineProperty(a, "y", { writable: false }); t += set(a, i); } return [t, a.y].join(); })()`},
+		{"accessor", `(function(){ let seen = 0; function set(o, v){ o.y = v; } const a = { x: 1, y: 2 }; for (let i = 0; i < 300; i++) { if (i === 200) Object.defineProperty(a, "y", { set(v){ seen += v; }, get(){ return -1; } }); set(a, i); } return [seen, a.y].join(); })()`},
+		{"layouts", `(function(){ function set(o, v){ o.y = v; return o.x + o.y; } const a = { x: 1, y: 2 }, b = { y: 0, x: 5 }, c = { x: 1, z: 0, y: 3 }; let t = 0; for (let i = 0; i < 400; i++) t += set(i < 250 ? a : i & 1 ? b : c, i); return [t, a.y, b.y, c.y].join(); })()`},
+		{"deleted", `(function(){ function set(o, v){ o.y = v; return o.y; } const os = [{ x: 0, y: 0 }, { x: 1, y: 0 }]; let t = 0; for (let i = 0; i < 300; i++) { if (i === 200) delete os[1].y; t += set(os[i & 1], i); } return [t, Object.keys(os[1]).join(""), os[1].y].join(); })()`},
+		{"nonPlain", `(function(){ function set(o, v){ o.y = v; return o.y; } let t = 0; const arr = [1]; arr.y = 0; for (let i = 0; i < 300; i++) t += set(i < 200 ? { x: 0, y: 0 } : arr, i); return [t, arr.y].join(); })()`},
+		{"oldReceiver", `(function(){ function set(o, v){ o.y = v; return o; } const keep = { x: 0, y: null }; const junk = []; for (let i = 0; i < 300; i++) { set(keep, { i }); if (i % 50 === 0) for (let k = 0; k < 2000; k++) junk.push({ k }); } let n = 0; for (let k = 0; k < junk.length; k += 997) n += junk[k].k; return [keep.y.i, n].join(); })()`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			want, _ := runStringTiers(t, tc.src)
+			before := hot.FieldStoresForTest()
+			for _, at := range [][2]uint32{{2, 40}, {5, 120}} {
+				got, st := runHotRecorded(t, tc.src, false, 0, at[0], at[1])
+				if got != want {
+					t.Fatalf("tier 2 (recording from %d to %d) = %q, bytecode = %q (%+v)", at[0], at[1], got, want, st)
+				}
+				if gc, _ := runHotRecorded(t, tc.src, true, 0, at[0], at[1]); gc != want {
+					t.Fatalf("tier 2 (recording from %d to %d) gcstress = %q, bytecode = %q", at[0], at[1], gc, want)
+				}
+			}
+			if hot.FieldStoresForTest() == before {
+				t.Fatal("no field store emitted")
+			}
+		})
+	}
+}

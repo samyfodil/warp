@@ -165,3 +165,98 @@ func (h *HotAsm) TruthyNum(g, x int, fp bool) {
 	h.a.emit(0x0F, 0xB6, 0xC0) // movzx eax, al
 	h.MoveI(g, 0)
 }
+
+// StoreFieldCheck is the test of a store into the own data property of the plain object whose ref
+// general register g holds, its name constant key, at direct entry own: the branch sites taken unless
+// the entry, in the cell, holds the name as a writable data property in place (no accessor, deleted
+// entry or shared slot) of an object neither watched nor a module namespace. It leaves the ref in RAX
+// for StoreFieldVec, StoreFieldNum or StoreFieldImm.
+func (h *HotAsm) StoreFieldCheck(g int, key uint16, own int) []int {
+	h.MoveI(0, g)
+	e := uint32(hotEntries + own*value.PropEntrySize)
+	h.a.emit(0xF7, 0x84, 0x06) // test dword [rsi+rax+flags], namespace|watched
+	h.a.u32(uint32(mem.CellHeaderSize) + value.ObjFlagsOff)
+	h.a.u32(value.ObjModuleNamespace | value.ObjWatched)
+	fails := []int{h.a.jLongCond(0x85)}
+	h.a.emit(0x81, 0xBC, 0x06) // cmp dword [rsi+rax+size], end of the entry
+	h.a.u32(4)
+	h.a.u32(e + value.PropEntrySize)
+	fails = append(fails, h.a.jLongCond(0x82)) // jb
+	h.a.emit(0x8B, 0x8C, 0x06)                 // mov ecx, [rsi+rax+name]
+	h.a.u32(e + value.PropNameOff)
+	h.a.emit(0x3B, 0x8A) // cmp ecx, [rdx+key's payload]
+	h.a.u32(slot(key) + payloadOff)
+	fails = append(fails, h.a.jLongCond(0x85))
+	h.a.emit(0x8B, 0x8C, 0x06) // mov ecx, [rsi+rax+flags]
+	h.a.u32(e + value.PropFlagsOff)
+	h.a.emit(0x81, 0xE1) // and ecx, accessor|deleted|writable
+	h.a.u32(value.PropAccessor | value.PropDeleted | value.PropWritable)
+	h.a.emit(0x83, 0xF9, value.PropWritable) // cmp ecx, writable
+	fails = append(fails, h.a.jLongCond(0x85))
+	h.a.emit(0x48, 0x83, 0xBC, 0x06) // cmp qword [rsi+rax+value's kind], KindBox
+	h.a.u32(e + value.PropValueOff)
+	h.a.emit(value.KindBox)
+	return append(fails, h.a.jLongCond(0x84))
+}
+
+// StoreFieldVec stores XMM x, a tagged value, into direct entry own of the object whose ref RAX holds
+// (StoreFieldCheck), with the collector's barrier as SETPROP has it: a value holding a ref goes into an
+// old object only when the object is already remembered; the branch site is taken otherwise (Go
+// remembers it).
+func (h *HotAsm) StoreFieldVec(own, x int) []int {
+	e := uint32(hotEntries + own*value.PropEntrySize)
+	h.a.emit(0x66, 0x48|byte(x>>3)<<2, 0x0F, 0x7E, 0xC1|byte(x&7)<<3) // movq rcx, x: the kind
+	h.a.emit(0x48, 0x83, 0xF9, value.KindNull)                        // cmp rcx, KindNull
+	ref := h.a.jLongCond(0x87)                                        // ja: a ref
+	h.a.emit(0x48, 0x83, 0xF9, value.KindString)                      // cmp rcx, KindString
+	str := h.a.jLongCond(0x84)
+	plain := h.Jump()
+	h.Patch(ref, h.Len())
+	h.Patch(str, h.Len())
+	h.a.emit(0xF6, 0x44, 0x06, 1, mem.FlagOld) // test byte [rsi+rax+gcflags], FlagOld: a young object
+	young := h.a.jLongCond(0x84)
+	h.a.emit(0xF6, 0x44, 0x06, 1, mem.FlagRemembered) // test byte [rsi+rax+gcflags], FlagRemembered
+	fails := []int{h.a.jLongCond(0x84)}
+	h.Patch(plain, h.Len())
+	h.Patch(young, h.Len())
+	h.a.emit(0xF3)
+	if x >= 8 {
+		h.a.emit(0x44)
+	}
+	h.a.emit(0x0F, 0x7F, 0x84|byte(x&7)<<3, 0x06) // movdqu [rsi+rax+value], x
+	h.a.u32(e + value.PropValueOff)
+	return fails
+}
+
+// StoreFieldNum stores a value that holds no ref (no barrier) into direct entry own of the object
+// whose ref RAX holds (StoreFieldCheck): kind, and the payload in XMM x (fp) or general register x.
+func (h *HotAsm) StoreFieldNum(own int, kind uint32, x int, fp bool) {
+	e := uint32(hotEntries + own*value.PropEntrySize)
+	h.a.emit(0x48, 0xC7, 0x84, 0x06) // mov qword [rsi+rax+value's kind], kind
+	h.a.u32(e + value.PropValueOff)
+	h.a.u32(kind)
+	if fp {
+		h.a.emit(0xF2)
+		if x >= 8 {
+			h.a.emit(0x44)
+		}
+		h.a.emit(0x0F, 0x11, 0x84|byte(x&7)<<3, 0x06) // movsd [rsi+rax+value's payload], x
+	} else {
+		h.rex(true, x, 0)
+		h.a.emit(0x89, 0x84|byte(x&7)<<3, 0x06) // mov [rsi+rax+value's payload], x
+	}
+	h.a.u32(e + value.PropValueOff + payloadOff)
+}
+
+// StoreFieldImm stores the constant kind, payload, which holds no ref (no barrier), into direct entry
+// own of the object whose ref RAX holds (StoreFieldCheck).
+func (h *HotAsm) StoreFieldImm(own int, kind uint32, payload uint64) {
+	e := uint32(hotEntries + own*value.PropEntrySize)
+	h.a.emit(0x48, 0xC7, 0x84, 0x06) // mov qword [rsi+rax+value's kind], kind
+	h.a.u32(e + value.PropValueOff)
+	h.a.u32(kind)
+	h.a.emit(0x48, 0xB9) // mov rcx, payload
+	h.a.u64(payload)
+	h.a.emit(0x48, 0x89, 0x8C, 0x06) // mov [rsi+rax+value's payload], rcx
+	h.a.u32(e + value.PropValueOff + payloadOff)
+}

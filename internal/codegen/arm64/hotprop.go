@@ -173,3 +173,85 @@ func (h *HotAsm) TruthyNum(g, x int, fp bool) {
 	h.a.emit32(0x1E602008 | HotScratch<<5)             // fcmp d30, #0.0: NaN is unordered
 	h.a.emit32(0x1A9F07E0 | 0xD<<12 | uint32(g))       // cset wg, gt
 }
+
+// StoreFieldCheck is the test of a store into the own data property of the plain object whose ref
+// W g holds, its name constant key, at direct entry own: the branch sites taken unless the entry, in
+// the cell, holds the name as a writable data property in place (no accessor, deleted entry or shared
+// slot) of an object neither watched nor a module namespace. It leaves the cell's address in X9 for
+// StoreFieldVec, StoreFieldNum or StoreFieldImm.
+func (h *HotAsm) StoreFieldCheck(g int, key uint16, own int) []int {
+	h.arenaAddr(g)
+	e := uint32(hotEntries + own*value.PropEntrySize)
+	h.a.ldrW(16, 9, mem.CellHeaderSize+value.ObjFlagsOff)
+	h.a.movImm64(17, value.ObjModuleNamespace|value.ObjWatched)
+	h.a.emit32(0x6A11021F)                                       // tst w16, w17
+	fails := []int{h.bcond(1)}                                   // b.ne
+	h.a.ldrW(16, 9, 4)                                           // the cell's size
+	h.a.emit32(0x7100001F | (e+value.PropEntrySize)<<10 | 16<<5) // cmp w16, #end of the entry
+	fails = append(fails, h.bcond(3))                            // b.lo
+	if d := uint32(key)*slotSize + payloadOff; d/8 <= 0xFFF {
+		h.a.ldrX(17, regConsts, d) // the key's ref, the payload's low word
+	} else {
+		h.a.movImm64(17, uint64(d))
+		h.a.ldrRegW(17, regConsts, 17)
+	}
+	h.a.ldrW(16, 9, e+value.PropNameOff)
+	h.a.emit32(0x6B11021F) // cmp w16, w17
+	fails = append(fails, h.bcond(1))
+	h.a.ldrW(16, 9, e+value.PropFlagsOff)
+	h.a.movImm64(17, value.PropAccessor|value.PropDeleted|value.PropWritable)
+	h.a.emit32(0x0A110210)                                  // and w16, w16, w17
+	h.a.emit32(0x7100001F | value.PropWritable<<10 | 16<<5) // cmp w16, #writable
+	fails = append(fails, h.bcond(1))
+	h.a.ldrX(16, 9, e+value.PropValueOff)
+	h.a.cmpXImm(16, value.KindBox)
+	return append(fails, h.bcond(0))
+}
+
+// StoreFieldVec stores Q x, a tagged value, into direct entry own of the object whose cell X9
+// addresses (StoreFieldCheck), with the collector's barrier as SETPROP has it: a value holding a ref
+// goes into an old object only when the object is already remembered; the branch site is taken
+// otherwise (Go remembers it).
+func (h *HotAsm) StoreFieldVec(own, x int) []int {
+	e := uint32(hotEntries + own*value.PropEntrySize)
+	h.a.emit32(0x9E660000 | uint32(x)<<5 | 16)            // fmov x16, dx: the kind
+	h.a.emit32(0xF100001F | value.KindNull<<10 | 16<<5)   // cmp x16, #KindNull
+	ref := h.bcond(8)                                     // b.hi: a ref
+	h.a.emit32(0xF100001F | value.KindString<<10 | 16<<5) // cmp x16, #KindString
+	str := h.bcond(0)
+	plain := h.Jump()
+	h.Patch(ref, h.Len())
+	h.Patch(str, h.Len())
+	h.a.emit32(0x39400000 | 1<<10 | 9<<5 | 17)   // ldrb w17, [x9, #1]: the GC flags
+	h.a.emit32(0x72000000 | 17<<5 | 31)          // tst w17, #FlagOld (1<<0)
+	young := h.bcond(0)                          // b.eq: a young object
+	h.a.emit32(0x72000000 | 30<<16 | 17<<5 | 31) // tst w17, #FlagRemembered (1<<2)
+	fails := []int{h.bcond(0)}
+	h.Patch(plain, h.Len())
+	h.Patch(young, h.Len())
+	h.a.emit32(0x3C800000 | (e+value.PropValueOff)<<12 | 9<<5 | uint32(x)) // stur qx, [x9, value]
+	return fails
+}
+
+// StoreFieldNum stores a value that holds no ref (no barrier) into direct entry own of the object
+// whose cell X9 addresses (StoreFieldCheck): kind, and the payload in D x (fp) or general register x.
+func (h *HotAsm) StoreFieldNum(own int, kind uint32, x int, fp bool) {
+	e := uint32(hotEntries + own*value.PropEntrySize)
+	h.a.movz(16, uint16(kind), 0)
+	h.a.strX(16, 9, e+value.PropValueOff)
+	if fp {
+		h.a.emit32(0xFD000000 | (e+value.PropValueOff+payloadOff)/8<<10 | 9<<5 | uint32(x)) // str dx, [x9, payload]
+	} else {
+		h.a.strX(byte(x), 9, e+value.PropValueOff+payloadOff)
+	}
+}
+
+// StoreFieldImm stores the constant kind, payload, which holds no ref (no barrier), into direct entry
+// own of the object whose cell X9 addresses (StoreFieldCheck).
+func (h *HotAsm) StoreFieldImm(own int, kind uint32, payload uint64) {
+	e := uint32(hotEntries + own*value.PropEntrySize)
+	h.a.movImm64(16, uint64(kind))
+	h.a.strX(16, 9, e+value.PropValueOff)
+	h.a.movImm64(16, payload)
+	h.a.strX(16, 9, e+value.PropValueOff+payloadOff)
+}

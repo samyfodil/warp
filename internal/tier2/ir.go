@@ -126,8 +126,12 @@ const (
 	// OpCheckPlain) checked: the name, constant PropKey(Aux), at direct entry PropOwn(Aux), else at
 	// PropOwn2(Aux); it deopts unless one of them holds the name as a data property in place (not an
 	// accessor, a private name or a deleted entry, no shared slot and no hole). OpStoreField writes
-	// Args[1] to own entry Aux (with the collector's barrier). OpCheckEpoch deopts unless the
-	// prototype-chain epoch is Aux; OpLoadHolder reads entry Aux of the constant holder AuxV under it.
+	// Args[1] to the own data property of the plain object Args[0] (an OpCheckPlain) checked, name
+	// PropKey(Aux) at direct entry PropOwn(Aux), with the collector's barrier; it deopts unless the
+	// entry holds the name as a writable data property in place of an object neither watched nor a
+	// module namespace, and when the barrier needs Go (a ref into an old object not remembered).
+	// OpCheckEpoch deopts unless the prototype-chain epoch is Aux; OpLoadHolder reads entry Aux of the
+	// constant holder AuxV under it.
 	OpCheckToken
 	OpCheckPlain
 	OpLoadField
@@ -265,7 +269,7 @@ func (o Op) String() string { return opNames[o] }
 func (o Op) IsGuard() bool {
 	switch o {
 	case OpAddI32, OpSubI32, OpMulI32, OpNegI32, OpModI32, OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool,
-		OpCheckToken, OpCheckPlain, OpLoadField, OpCheckEpoch, OpCheckCallee, OpCheckInit:
+		OpCheckToken, OpCheckPlain, OpLoadField, OpStoreField, OpCheckEpoch, OpCheckCallee, OpCheckInit:
 		return true
 	}
 	return false

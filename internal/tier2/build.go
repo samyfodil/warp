@@ -963,6 +963,10 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 		if !fr.getOwn(ip, a, b, c) {
 			fr.generic(ip, op, a, b, c)
 		}
+	case bytecode.OpSetProp:
+		if !fr.setOwn(ip, a, b, c) {
+			fr.generic(ip, op, a, b, c)
+		}
 	case bytecode.OpPushHandler, bytecode.OpPopHandler:
 		fr.generic(ip, op, a, b, c)
 	default:
@@ -998,6 +1002,29 @@ func (fr *frame) getOwn(ip int, a, b, c uint16) bool {
 	ld := fr.guard(OpLoadField, RepTagged, ip, obj)
 	ld.Aux = PropAux(c, own, own2)
 	fr.write(a, ld)
+	return true
+}
+
+// setOwn builds property write ip (a.<constant b> = c) as a store into the own data property of the
+// plain receiver at the direct entry its feedback names (PropFeedback), the guards deopting to the
+// write. It reports whether it did: not for a site with no such feedback or a receiver that is no
+// tagged value.
+func (fr *frame) setOwn(ip int, a, b, c uint16) bool {
+	pf, ok := fr.b.fb.(PropFeedback)
+	if !ok || fr.depth > 0 || fr.fn.Art != fr.b.f.Fn.Art {
+		return false
+	}
+	own, _, ok := pf.Prop(fr.fn, ip)
+	if !ok || own < 0 || own >= value.DirectProps {
+		return false
+	}
+	recv := fr.use(a, ip)
+	if recv.Rep != RepTagged {
+		return false
+	}
+	obj := fr.guard(OpCheckPlain, RepTagged, ip, recv)
+	st := fr.guard(OpStoreField, RepNone, ip, obj, fr.tagged(fr.use(c, ip)))
+	st.Aux = PropAux(b, own, -1)
 	return true
 }
 

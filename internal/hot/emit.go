@@ -250,7 +250,7 @@ func unsupported(f *tier2.Func) string {
 				if a := root(v.Args[0]); a.Op != tier2.OpUpvalBox && !inSlot(a) {
 					return "a box store into " + a.Op.String()
 				}
-				if c := content(v.Args[1]); !(inReg(c) && c.Op != tier2.OpUpvalBox || (inSlot(c) || inVec(c)) && v.State != nil ||
+				if c := content(v.Args[1]); !(inReg(c) && c.Op != tier2.OpUpvalBox && c.Op != tier2.OpCheckPlain || (inSlot(c) || inVec(c)) && v.State != nil ||
 					c.Op == tier2.OpConst && jitcore.PlainKinds&^(1<<value.KindString|1<<value.KindBigInt)&(1<<constTagged(c).Kind) != 0) {
 					return "a box store of " + c.Op.String() + " (or with no frame state for the barrier)"
 				}
@@ -273,6 +273,14 @@ func unsupported(f *tier2.Func) string {
 			case tier2.OpLoadField:
 				if root(v.Args[0]).Op != tier2.OpCheckPlain || int(tier2.PropKey(v.Aux)) > maxConst {
 					return "a field load of " + root(v.Args[0]).Op.String() + " (or a name past the pool's reach)"
+				}
+			case tier2.OpStoreField:
+				if root(v.Args[0]).Op != tier2.OpCheckPlain || int(tier2.PropKey(v.Aux)) > maxConst {
+					return "a field store into " + root(v.Args[0]).Op.String() + " (or a name past the pool's reach)"
+				}
+				if c := content(v.Args[1]); !(inReg(c) && c.Op != tier2.OpUpvalBox && c.Op != tier2.OpCheckPlain || inSlot(c) ||
+					c.Op == tier2.OpConst && jitcore.PlainKinds&^(1<<value.KindString|1<<value.KindBigInt)&(1<<constTagged(c).Kind) != 0) {
+					return "a field store of " + c.Op.String()
 				}
 			case tier2.OpLtI32, tier2.OpLeI32, tier2.OpGtI32, tier2.OpGeI32, tier2.OpEqI32, tier2.OpNeI32,
 				tier2.OpLtF64, tier2.OpLeF64, tier2.OpGtF64, tier2.OpGeF64, tier2.OpEqF64, tier2.OpNeF64:
@@ -552,8 +560,8 @@ func (e *emitter) memFlow() {
 
 // claimSlots gives a tagged value that is live into a block, and in a slot at the end of every
 // predecessor but not one slot in all of them, the slot it has at the end of one: the edges from the
-// others copy it there (edge), and memFixpoint keeps it there (forced). It reports whether it claimed
-// one.
+// others copy it there (edge), and memFixpoint keeps it there (forced). A loop header's back edges do
+// not count: what they leave follows from what the header has. It reports whether it claimed one.
 func (e *emitter) claimSlots(forced []map[int]*tier2.Value, out [][]*tier2.Value) bool {
 	claimed := false
 	for i, b := range e.order {
@@ -569,7 +577,8 @@ func (e *emitter) claimSlots(forced []map[int]*tier2.Value, out [][]*tier2.Value
 			slot := -1
 			for _, p := range b.Preds {
 				pi := e.pos[p.ID]
-				if pi < 0 || out[pi] == nil {
+				if pi < 0 || out[pi] == nil || pi >= i {
+					// A back edge's end is what the loop leaves, which a slot claimed here makes.
 					continue
 				}
 				at := -1
@@ -1708,6 +1717,41 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		e.release(i, j, v)
 		deopt(e.h.LoadField(e.def(v), g, tier2.PropKey(v.Aux), tier2.PropOwn(v.Aux), tier2.PropOwn2(v.Aux)))
 		fieldLoads.Add(1)
+	case tier2.OpStoreField:
+		g := e.use(v.Args[0])
+		own := tier2.PropOwn(v.Aux)
+		c := content(v.Args[1])
+		var x int
+		switch {
+		case c.Op == tier2.OpConst:
+		case inVec(c) || isGP(c) || c.Rep == tier2.RepFloat64:
+			x = e.use(c)
+		default:
+			q := e.slotOf(c)
+			if q < 0 {
+				e.fail("a field store of a value no slot holds")
+				return
+			}
+			x = scratchFP
+			e.h.LoadVec(x, uint16(q))
+		}
+		fails := e.h.StoreFieldCheck(g, tier2.PropKey(v.Aux), own)
+		switch {
+		case c.Op == tier2.OpConst:
+			k := constTagged(c)
+			e.h.StoreFieldImm(own, uint32(k.Kind), k.Payload)
+		case !isGP(c) && c.Rep != tier2.RepFloat64:
+			fails = append(fails, e.h.StoreFieldVec(own, x)...)
+		case held(c) == heldI32:
+			e.h.I32ToF64(scratchFP, x)
+			e.h.StoreFieldNum(own, value.KindNumber, scratchFP, true)
+		case held(c) == heldF64:
+			e.h.StoreFieldNum(own, value.KindNumber, x, true)
+		default:
+			e.h.StoreFieldNum(own, value.KindBool, x, false)
+		}
+		deopt(fails)
+		fieldStores.Add(1)
 	case tier2.OpCheckInit:
 		if a := root(v.Args[0]); !inVec(a) {
 			q := e.slotOf(a)
