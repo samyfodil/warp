@@ -45,7 +45,7 @@ func (vm *VM) noteArrayChainKey(objRef, keyRef uint32) {
 			continue
 		}
 		if !vm.isSymbolKey(keyRef) {
-			if _, ok := canonicalIndexString(vm.keyIndexName(keyRef)); ok {
+			if _, ok := canonicalIndexString(vm.keyIndexView(keyRef)); ok {
 				return
 			}
 		}
@@ -84,7 +84,7 @@ func (vm *VM) onlyIndexEntries(objRef uint32) bool {
 	vm.heap.ForEachEntry(objRef, func(_ uint32, _ int, keyRef uint32) bool {
 		if vm.isSymbolKey(keyRef) {
 			only = false
-		} else if _, ok := canonicalIndexString(vm.keyIndexName(keyRef)); !ok {
+		} else if _, ok := canonicalIndexString(vm.keyIndexView(keyRef)); !ok {
 			only = false
 		}
 		return only

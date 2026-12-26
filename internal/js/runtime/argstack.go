@@ -81,6 +81,14 @@ func (vm *VM) call3(fn, this, a, b, c value.Value) (value.Value, error) {
 	return r, err
 }
 
+func (vm *VM) call4(fn, this, a, b, c, d value.Value) (value.Value, error) {
+	argv, mark := vm.argTake(4)
+	argv[0], argv[1], argv[2], argv[3] = a, b, c, d
+	r, err := vm.Call(fn, this, argv)
+	vm.argRelease(mark)
+	return r, err
+}
+
 // exitScratch is the native driver's room for a call exit's operand region, carried values and
 // argument vector, taken from the top as argStack is. They are dead once the exit's call is
 // dispatched, because the registry entry and the callee hold copies, so a driver resets the scratch to

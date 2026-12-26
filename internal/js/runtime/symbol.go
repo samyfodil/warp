@@ -55,7 +55,7 @@ func hostSymbolFor(vm *VM, _ value.Value, args []value.Value) (value.Value, erro
 		if err != nil {
 			return value.Undefined, err
 		}
-		if vm.keyIndexName(keyRef) == "" {
+		if vm.keyIndexView(keyRef) == "" {
 			if existing, e := vm.readMember(vm.refValue(vm.symbolRegistry), vm.symbolRegistry, keyRef); e == nil && existing.IsSymbol() {
 				return existing, nil
 			}
