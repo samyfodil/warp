@@ -661,7 +661,7 @@ func (fr *frame) unguarded(ip int) bool {
 // an OpGeneric instead (Options.Generic).
 func genericOp(op bytecode.Op) bool {
 	switch op {
-	case bytecode.OpNeg, bytecode.OpBitNot, bytecode.OpToNum, bytecode.OpToNumeric, bytecode.OpInc, bytecode.OpGetProp,
+	case bytecode.OpNeg, bytecode.OpBitNot, bytecode.OpToNum, bytecode.OpToNumeric, bytecode.OpInc, bytecode.OpGetProp, bytecode.OpSetProp,
 		bytecode.OpCall, bytecode.OpAdd, bytecode.OpSub, bytecode.OpMul, bytecode.OpDiv, bytecode.OpMod,
 		bytecode.OpBitAnd, bytecode.OpBitOr, bytecode.OpBitXor, bytecode.OpShl, bytecode.OpShr, bytecode.OpUShr,
 		bytecode.OpEq, bytecode.OpNeq, bytecode.OpStrictEq, bytecode.OpStrictNeq, bytecode.OpLt, bytecode.OpLte,

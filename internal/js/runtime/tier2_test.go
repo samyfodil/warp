@@ -294,14 +294,15 @@ func TestTier2Reoptimize(t *testing.T) {
 	}
 }
 
-// A field load speculated at entry 0 for a name the receiver holds past its direct entries deopts at
-// its first site; the recompile makes every access of that name generic, not one site per compile.
+// Field accesses speculated at the entry a name had while warming up deopt at the first of them once
+// receivers hold it elsewhere; the recompile makes every access of that name generic, not one site
+// per compile.
 //
 // Ablate: have tier2Reoptimize mark the failing instruction alone; it compiles again once per site.
+// Have genericOp leave SETPROP out; the write keeps its field store, and the function reverts.
 func TestTier2ReoptimizeByName(t *testing.T) {
-	src := `const mk = [function(i) { const o = { a: 0, b: 1, c: 2, d: 3, e: 4, f: 5, g: 6, h: 7 }; o.count = i; return o; }][0];
-		const run = [function(o, n) { let s = 0; for (let i = 0; i < n; i++) { s += o.count; o.count = o.count + 1; if (o.count > 1000) o.count = 0; s += o.count & 7; } return s + o.a; }][0];
-		let r = 0; const o = mk(1); for (let k = 0; k < 300; k++) r += run(o, 20); String(r)`
+	src := `const run = [function(o, n) { let s = 0; for (let i = 0; i < n; i++) { s += o.count; o.count = o.count + 1; if (o.count > 1000) o.count = 0; s += o.count & 7; } return s; }][0];
+		let r = 0; const p = { count: 1, a: 2 }, q = { a: 2, count: 1 }; for (let k = 0; k < 300; k++) r += run(k < 150 ? p : q, 20); String(r)`
 	want := evalStrTier(t, src)
 	restore, restoreHot := SetTier2ForTest("b", 2), SetTier2HotForTest(10)
 	v := evalTier2VM(t, src)
