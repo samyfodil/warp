@@ -24,6 +24,10 @@ const (
 	ShapeValueDispOff = 44
 	ShapeBodySize     = 48
 
+	// ShapeTableBytesOff is a root's attributes word, which a root has no edge for: the bytes of its
+	// tree's transition and lookup tables, which a kernel that makes a table adds to.
+	ShapeTableBytesOff = ShapeAttrsOff
+
 	// ShapeAttrShared marks an edge whose entry's value is a shared slot (a KindBox).
 	ShapeAttrShared = 1 << 8
 	// ShapeAttrMask is the part of an entry's PropFlags an edge records: all but PropDeleted, which a

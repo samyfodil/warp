@@ -23,12 +23,12 @@ func (h *Heap) ShapeDemote(objRef uint32) {
 
 // shapeTable is a heap's shape bookkeeping: its interned roots, the metadata budget, and the cells
 // that hold shape refs weakly. The bytes across every tree and the limit in force are the machine
-// header's (mem.HdrShapeMeta), where a kernel that makes a shape counts it; a tree's shapes are its
-// root's count (value.ShapeCountOff) of shapeCellBytes each, which a kernel's shape adds to, and its
-// tables are bytes.
+// header's (mem.HdrShapeMeta), where a kernel that makes a shape or a table counts it; a tree's
+// shapes are its root's count (value.ShapeCountOff) of shapeCellBytes each and its tables the bytes
+// in its root's value.ShapeTableBytesOff, which a kernel adds to as well.
 type shapeTable struct {
 	roots map[uint64]uint32    // proto<<32 | layout -> the tree's root
-	bytes map[uint32]uint32    // root -> the bytes of its tree's tables (every live root has one)
+	trees map[uint32]struct{}  // every live root
 	limit uint32               // the budget, 0 = the default (shapeMetaLimit)
 	regs  map[uint32]shapeRefs // registered cell -> where its shape refs are
 }
@@ -69,8 +69,8 @@ func (h *Heap) setShapeMetaUsed(n uint32) { h.Mem.WriteUint32(mem.HdrShapeMeta, 
 // counts' shapes, which ShapeMetaUsed equals.
 func (h *Heap) ShapeMetaHeld() uint32 {
 	var n uint32
-	for r, b := range h.shapes.bytes {
-		n += b + h.ReadU32(r, value.ShapeCountOff)*h.shapeCellBytes()
+	for r := range h.shapes.trees {
+		n += h.ReadU32(r, value.ShapeTableBytesOff) + h.ReadU32(r, value.ShapeCountOff)*h.shapeCellBytes()
 	}
 	return n
 }
@@ -101,15 +101,15 @@ func (h *Heap) allocShapeMeta(root uint32, tag uint8, size uint32) uint32 {
 	if err != nil {
 		return 0
 	}
-	if h.shapes.bytes == nil {
-		h.shapes.bytes = map[uint32]uint32{}
+	if h.shapes.trees == nil {
+		h.shapes.trees = map[uint32]struct{}{}
 	}
 	h.setShapeMetaUsed(used + total)
 	switch {
 	case root == 0:
-		h.shapes.bytes[uint32(c)] = 0
+		h.shapes.trees[uint32(c)] = struct{}{}
 	case tag != value.TagShape:
-		h.shapes.bytes[root] += total
+		h.WriteU32(root, value.ShapeTableBytesOff, h.ReadU32(root, value.ShapeTableBytesOff)+total)
 	}
 	return uint32(c)
 }
@@ -535,10 +535,10 @@ func (t *Tracer) ClearDeadShapes() {
 	}
 	st := &t.H.shapes
 	died := false
-	for r, n := range st.bytes {
+	for r := range st.trees {
 		if !t.live(r) {
-			t.H.setShapeMetaUsed(t.H.ShapeMetaUsed() - n - t.H.ReadU32(r, value.ShapeCountOff)*t.H.shapeCellBytes())
-			delete(st.bytes, r)
+			t.H.setShapeMetaUsed(t.H.ShapeMetaUsed() - t.H.ReadU32(r, value.ShapeTableBytesOff) - t.H.ReadU32(r, value.ShapeCountOff)*t.H.shapeCellBytes())
+			delete(st.trees, r)
 			died = true
 		}
 	}

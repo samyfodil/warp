@@ -160,7 +160,7 @@ func TestCoreObjectAssignBarrier(t *testing.T) {
 }
 
 // TestCoreObjectAssignShapes: with shapes on, the objects Object.assign appends to take the shapes
-// the same keys added by assignment give, in machine code once Go made each transition: from an empty
+// the same keys added by assignment give, in machine code, which makes each transition: from an empty
 // object's root (a literal's, and the one an object born unshaped takes by its capacity), past a
 // shape's one child of another key or of other attributes, through a transition table, string keys
 // before symbols. No object takes a shape of another prototype: none of no prototype nor of another
@@ -225,8 +225,8 @@ var bare = Object.assign(Object.create(null), {a: 1}); 0`
 		}
 	}
 	shape(global("bare"))
-	if n := v.HandoffCensus()[fmt.Sprintf("Whole %d", coreout.WholeObjectAssign)]; n != cases+1 {
-		t.Errorf("%d calls left to Go, want each case's first and the object of no prototype's", n)
+	if n := v.HandoffCensus()[fmt.Sprintf("Whole %d", coreout.WholeObjectAssign)]; n != 0 {
+		t.Errorf("%d calls left to Go, want none", n)
 	}
 	other, err := v.CreateRealm()
 	if err != nil {

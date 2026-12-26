@@ -677,20 +677,31 @@ const (
 	// bytes of the budget, its root's count's), the tree's bound, the budget's header words, the
 	// direct entry's value displacement, and what an edge of a data or a private entry adds to the
 	// flags (heap.Heap.ShapeEdgeFlags) but for a symbol key's bit.
-	hkShapeNProps     = mem.CellHeaderSize + value.ShapeNPropsOff
-	hkShapeCount      = mem.CellHeaderSize + value.ShapeCountOff
-	hkShapeRoot       = mem.CellHeaderSize + value.ShapeRootOff
-	hkShapeLayout     = mem.CellHeaderSize + value.ShapeLayoutOff
-	hkShapeLookup     = mem.CellHeaderSize + value.ShapeLookupOff
-	hkShapeValueDisp  = mem.CellHeaderSize + value.ShapeValueDispOff
-	hkShapeTotal      = mem.CellHeaderSize + value.ShapeBodySize
-	hkShapeHeader     = uint64(value.TagShape) | hkShapeTotal<<32
+	hkShapeNProps    = mem.CellHeaderSize + value.ShapeNPropsOff
+	hkShapeCount     = mem.CellHeaderSize + value.ShapeCountOff
+	hkShapeRoot      = mem.CellHeaderSize + value.ShapeRootOff
+	hkShapeLayout    = mem.CellHeaderSize + value.ShapeLayoutOff
+	hkShapeLookup    = mem.CellHeaderSize + value.ShapeLookupOff
+	hkShapeValueDisp = mem.CellHeaderSize + value.ShapeValueDispOff
+	hkShapeTotal     = mem.CellHeaderSize + value.ShapeBodySize
+	hkShapeHeader    = uint64(value.TagShape) | hkShapeTotal<<32
+	// The tables SHAPEMAKE births beside a shape (heap.Heap.shapeTransAdd): one of 4 ways for a second
+	// child, its cell, header and capacity and count words holding two ways; a table's head, before its
+	// ways, and tag; the root's word for its tables' bytes.
+	hkTrans4Total     = mem.CellHeaderSize + value.ShapeTransEntriesOff + 4*value.ShapeTransEntrySize
+	hkTrans4Header    = uint64(value.TagShapeTrans) | hkTrans4Total<<32
+	hkTrans4Words     = 4 | 2<<32
+	hkShapePairTotal  = hkShapeTotal + hkTrans4Total
+	hkShapeTableBytes = mem.CellHeaderSize + value.ShapeTableBytesOff
+	hkTransHead       = mem.CellHeaderSize + value.ShapeTransEntriesOff
+	hkTagShapeTrans   = value.TagShapeTrans
 	hkShapeTreeBudget = value.ShapeTreeBudget
 	hkShapeMetaUsed   = mem.HdrShapeMeta
 	hkShapeMetaLimit  = mem.HdrShapeMeta + 4
 	hkMaxShapedProps  = value.MaxShapedProps
 	hkShapeDispBase   = mem.CellHeaderSize + value.ObjEntriesOff + value.PropValueOff
 	hkShapeHasSymbol  = value.ShapeHasSymbol
+	hkShapeHasShared  = value.ShapeHasShared
 	hkShapeInherited  = value.ShapeClosed - 1
 	hkDataEdge        = 0
 	hkPrivEdge        = value.ShapeHasPrivate | value.ShapeHasShared

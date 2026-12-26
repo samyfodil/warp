@@ -432,8 +432,8 @@ pstr: \
 	CMP  w, t; \
 	BNE  shnone
 
-// SHAPESTEP is an append's shape step (docs/45), hand_amd64.s's, the transition it makes too, into the
-// parent's word or table. obj is the object's address, cnt its count; s, t, i, w and m are scratch.
+// SHAPESTEP is an append's shape step (docs/45), hand_amd64.s's, the transition it makes too
+// (SHAPEMAKE). obj is the object's address, cnt its count; s, t, i, w and m are scratch.
 #define SHAPESTEP(obj, key, cnt, s, t, i, w, m, attrs, attrsHi, edge) \
 	MOVWU const_hkObjShape(obj), s; \
 	CBNZ s, shstep; \
@@ -498,11 +498,62 @@ shclosed: \
 	MOVWU const_hkShapeNProps(t), i; \
 	CMP  cnt, i; \
 	BNE  handoff; \
+	SHAPEMAKE(key, s, t, i, w, m, const_hkScratch2, attrs, attrsHi, edge, handoff, shdone); \
+shhit: \
+	MOVWU (const_hkSTEntries+8)(s), t; \
+	B    shdone; \
+shnone: \
+	MOVD ZR, t; \
+shdone: \
+	MOVD t, const_hkScratch2(R1)
+
+// SHAPEFIND: hand_amd64.s's, s a ref (kept), the child's ref left in t; i, w and m are scratch.
+#define SHAPEFIND(key, s, t, i, w, m, attrs, attrsHi, miss, found) \
+	ADD  s, R1, t; \
+	MOVWU const_hkShapeTrans(t), t; \
+	CBZ  t, miss; \
+	ADD  t, R1, w; \
+	MOVBU (w), i; \
+	CMP  $const_hkTagShape, i; \
+	BNE  sftable; \
+	MOVWU const_hkShapeKey(w), i; \
+	CMP  key, i; \
+	BNE  miss; \
+	MOVWU const_hkShapeAttrs(w), i; \
+	CMP  $attrs, i; \
+	BNE  miss; \
+	B    found; \
+sftable: \
+	EORW $attrsHi, key, i; \
+	MOVW $0x9E3779B1, m; \
+	MULW m, i, i; \
+	LSRW $7, i, i; \
+sfprobe: \
+	MOVWU const_hkSTCap(w), m; \
+	SUB  $1, m, m; \
+	AND  m, i, i; \
+	ADD  i<<4, w, t; \
+	MOVWU const_hkSTEntries(t), m; \
+	CBZ  m, miss; \
+	CMP  key, m; \
+	BNE  sfnext; \
+	MOVWU (const_hkSTEntries+4)(t), m; \
+	CMP  $attrs, m; \
+	BNE  sfnext; \
+	MOVWU (const_hkSTEntries+8)(t), t; \
+	B    found; \
+sfnext: \
+	ADD  $1, i, i; \
+	B    sfprobe
+
+// SHAPEMAKE: hand_amd64.s's, s the parent's ref and t its address in, the child's ref left in t;
+// s, i, w and m are scratch.
+#define SHAPEMAKE(key, s, t, i, w, m, tmp, attrs, attrsHi, edge, off, done) \
 	MOVD t, w; \
 shwalk: \
 	MOVWU const_hkShapeKey(w), i; \
 	CMP  key, i; \
-	BEQ  handoff; \
+	BEQ  off; \
 	MOVWU const_hkShapeParent(w), i; \
 	ADD  i, R1, w; \
 	CBNZ i, shwalk; \
@@ -511,14 +562,14 @@ shwalk: \
 	ADD  i, R1, w; \
 	MOVBU (w), m; \
 	CMP  $const_hkTagShape, m; \
-	BEQ  handoff; \
+	BEQ  shpair; \
 	MOVWU const_hkSTUsed(w), m; \
 	ADD  $1, m, m; \
 	LSL  $2, m, m; \
 	MOVWU const_hkSTCap(w), s; \
 	ADD  s<<1, s, s; \
 	CMP  s, m; \
-	BHI  handoff; \
+	BHI  shgrow; \
 	MOVWU const_hkSTCap(w), m; \
 	SUB  $1, m, m; \
 	EORW $attrsHi, key, i; \
@@ -536,23 +587,105 @@ shtfree: \
 shtfound: \
 	ADD  i<<4, w, s; \
 	SUB  R1, s, s; \
-	MOVW s, const_hkScratch2(R1); \
+	MOVW s, tmp(R1); \
+	MOVW ZR, (tmp+4)(R1); \
 	SUB  R1, w, s; \
-	REMEMBER(s, i, m, handoff); \
+	REMEMBER(s, i, m, off); \
 	B    shyoung; \
+shpair: \
+	MOVWU const_hkShapeRoot(t), i; \
+	ADD  i, R1, m; \
+	MOVWU const_hkShapeCount(m), w; \
+	CMP  $const_hkShapeTreeBudget, w; \
+	BHS  off; \
+	MOVWU const_hkShapeMetaUsed(R1), w; \
+	ADD  $const_hkShapePairTotal, w, w; \
+	MOVWU const_hkShapeMetaLimit(R1), i; \
+	CMP  i, w; \
+	BHI  off; \
+	REMEMBER(s, i, w, off); \
+shpbump: \
+	MOVD const_hkHeapNext(R1), i; \
+	ADD  $const_hkShapePairTotal, i, w; \
+	MOVD const_hkHeapLimit(R1), s; \
+	CMP  s, w; \
+	BHI  shprefill; \
+	MOVD w, const_hkHeapNext(R1); \
+	ADD  i, R1, w; \
+	MOVD $const_hkTrans4Header, s; \
+	MOVD s, const_hkShapeTotal(w); \
+	MOVD $const_hkTrans4Words, s; \
+	MOVD s, (const_hkShapeTotal+const_hkSTCap)(w); \
+	STP  (ZR, ZR), (const_hkShapeTotal+const_hkSTEntries)(w); \
+	STP  (ZR, ZR), (const_hkShapeTotal+const_hkSTEntries+16)(w); \
+	STP  (ZR, ZR), (const_hkShapeTotal+const_hkSTEntries+32)(w); \
+	STP  (ZR, ZR), (const_hkShapeTotal+const_hkSTEntries+48)(w); \
+	MOVWU const_hkShapeTableBytes(m), s; \
+	ADD  $const_hkTrans4Total, s, s; \
+	MOVW s, const_hkShapeTableBytes(m); \
+	MOVWU const_hkShapeMetaUsed(R1), s; \
+	ADD  $const_hkTrans4Total, s, s; \
+	MOVW s, const_hkShapeMetaUsed(R1); \
+	B    shmade; \
+shgrow: \
+	MOVWU const_hkShapeRoot(t), i; \
+	ADD  i, R1, m; \
+	MOVWU const_hkShapeCount(m), s; \
+	CMP  $const_hkShapeTreeBudget, s; \
+	BHS  off; \
+	MOVWU const_hkSTCap(w), s; \
+	LSL  $5, s, s; \
+	ADD  $(const_hkShapeTotal+const_hkTransHead), s, s; \
+	MOVW s, tmp(R1); \
+	MOVD $1, i; \
+	MOVW i, (tmp+4)(R1); \
+	MOVWU const_hkShapeMetaUsed(R1), i; \
+	ADD  s, i, i; \
+	MOVWU const_hkShapeMetaLimit(R1), s; \
+	CMP  s, i; \
+	BHI  off; \
+	SUB  R1, t, s; \
+	REMEMBER(s, i, w, off); \
+shgbump: \
+	MOVD const_hkHeapNext(R1), i; \
+	MOVWU tmp(R1), w; \
+	ADD  i, w, w; \
+	MOVD const_hkHeapLimit(R1), s; \
+	CMP  s, w; \
+	BHI  shgrefill; \
+	MOVD w, const_hkHeapNext(R1); \
+	SUB  i, w, s; \
+	SUB  $const_hkShapeTotal, s, s; \
+	MOVWU const_hkShapeTableBytes(m), w; \
+	ADD  s, w, w; \
+	MOVW w, const_hkShapeTableBytes(m); \
+	MOVWU const_hkShapeMetaUsed(R1), w; \
+	ADD  s, w, w; \
+	MOVW w, const_hkShapeMetaUsed(R1); \
+	ADD  i, R1, w; \
+	LSL  $32, s, s; \
+	ORR  $const_hkTagShapeTrans, s, s; \
+	MOVD s, const_hkShapeTotal(w); \
+	MOVWU tmp(R1), s; \
+shgzero: \
+	SUB  $8, s, s; \
+	MOVD ZR, (w)(s); \
+	CMP  $(const_hkShapeTotal+8), s; \
+	BHI  shgzero; \
+	B    shmade; \
 shlink: \
-	REMEMBER(s, i, w, handoff); \
+	REMEMBER(s, i, w, off); \
 shyoung: \
 	MOVWU const_hkShapeRoot(t), i; \
 	ADD  i, R1, m; \
 	MOVWU const_hkShapeCount(m), w; \
 	CMP  $const_hkShapeTreeBudget, w; \
-	BHS  handoff; \
+	BHS  off; \
 	MOVWU const_hkShapeMetaUsed(R1), w; \
 	ADD  $const_hkShapeTotal, w, w; \
 	MOVWU const_hkShapeMetaLimit(R1), i; \
 	CMP  i, w; \
-	BHI  handoff; \
+	BHI  off; \
 shbump: \
 	MOVD const_hkHeapNext(R1), i; \
 	ADD  $const_hkShapeTotal, i, w; \
@@ -561,6 +694,7 @@ shbump: \
 	BHI  shrefill; \
 	MOVD w, const_hkHeapNext(R1); \
 	ADD  i, R1, w; \
+shmade: \
 	MOVD $const_hkShapeHeader, s; \
 	MOVD s, (w); \
 	MOVWU const_hkShapeCount(m), s; \
@@ -612,30 +746,142 @@ shsym: \
 	CBNZ m, shtput; \
 	MOVW i, const_hkShapeTrans(t); \
 	MOVD i, t; \
-	B    shdone; \
+	B    done; \
 shtput: \
 	ADD  m, R1, m; \
+	MOVBU (m), s; \
+	CMP  $const_hkTagShape, s; \
+	BEQ  shtpair; \
+	MOVWU (tmp+4)(R1), s; \
+	CBNZ s, shtgrow; \
 	MOVWU const_hkSTUsed(m), s; \
 	ADD  $1, s, s; \
 	MOVW s, const_hkSTUsed(m); \
-	MOVWU const_hkScratch2(R1), s; \
+	MOVWU tmp(R1), s; \
 	ADD  s, R1, s; \
 	MOVW key, const_hkSTEntries(s); \
 	MOVD $attrs, m; \
 	MOVW m, (const_hkSTEntries+4)(s); \
 	MOVW i, (const_hkSTEntries+8)(s); \
 	MOVD i, t; \
-	B    shdone; \
+	B    done; \
+shtpair: \
+	ADD  $const_hkShapeTotal, i, s; \
+	MOVW s, const_hkShapeTrans(t); \
+	ADD  $const_hkShapeTotal, w, w; \
+	MOVWU const_hkShapeAttrs(m), s; \
+	MOVWU const_hkShapeKey(m), t; \
+	EORW s<<24, t, s; \
+	MOVW $0x9E3779B1, t; \
+	MULW t, s, s; \
+	LSRW $7, s, s; \
+	AND  $3, s, s; \
+	ADD  s<<4, w, s; \
+	MOVWU const_hkShapeKey(m), t; \
+	MOVW t, const_hkSTEntries(s); \
+	MOVWU const_hkShapeAttrs(m), t; \
+	MOVW t, (const_hkSTEntries+4)(s); \
+	SUB  R1, m, t; \
+	MOVW t, (const_hkSTEntries+8)(s); \
+	EORW $attrsHi, key, t; \
+	MOVW $0x9E3779B1, m; \
+	MULW m, t, t; \
+	LSRW $7, t, t; \
+	AND  $3, t, t; \
+	ADD  t<<4, w, t; \
+	CMP  s, t; \
+	BNE  shtpfree; \
+	SUB  w, t, t; \
+	ADD  $16, t, t; \
+	AND  $48, t, t; \
+	ADD  t, w, t; \
+shtpfree: \
+	MOVW key, const_hkSTEntries(t); \
+	MOVD $attrs, m; \
+	MOVW m, (const_hkSTEntries+4)(t); \
+	MOVW i, (const_hkSTEntries+8)(t); \
+	MOVD i, t; \
+	B    done; \
+shtgrow: \
+	ADD  $const_hkShapeTotal, w, w; \
+	MOVWU const_hkSTCap(m), s; \
+	LSL  $1, s, s; \
+	MOVW s, const_hkSTCap(w); \
+	MOVWU const_hkSTUsed(m), s; \
+	ADD  $1, s, s; \
+	MOVW s, const_hkSTUsed(w); \
+	MOVD ZR, s; \
+shgcopy: \
+	MOVWU const_hkSTCap(m), key; \
+	LSL  $4, key, key; \
+	CMP  key, s; \
+	BHS  shgdone; \
+	ADD  s, m, key; \
+	MOVWU const_hkSTEntries(key), t; \
+	CBZ  t, shgnext; \
+	MOVWU (const_hkSTEntries+4)(key), i; \
+	EORW i<<24, t, i; \
+	MOVW $0x9E3779B1, key; \
+	MULW key, i, i; \
+	LSRW $7, i, i; \
+shgprobe: \
+	MOVWU const_hkSTCap(w), key; \
+	SUB  $1, key, key; \
+	AND  key, i, i; \
+	ADD  i<<4, w, key; \
+	MOVWU const_hkSTEntries(key), key; \
+	CBZ  key, shgput; \
+	ADD  $1, i, i; \
+	B    shgprobe; \
+shgput: \
+	ADD  i<<4, w, key; \
+	MOVW t, const_hkSTEntries(key); \
+	ADD  s, m, i; \
+	MOVWU (const_hkSTEntries+4)(i), t; \
+	MOVW t, (const_hkSTEntries+4)(key); \
+	MOVWU (const_hkSTEntries+8)(i), t; \
+	MOVW t, (const_hkSTEntries+8)(key); \
+shgnext: \
+	ADD  $16, s, s; \
+	B    shgcopy; \
+shgdone: \
+	SUB  $const_hkShapeTotal, w, m; \
+	MOVWU const_hkShapeKey(m), key; \
+	SUB  R1, m, i; \
+	EORW $attrsHi, key, s; \
+	MOVW $0x9E3779B1, t; \
+	MULW t, s, s; \
+	LSRW $7, s, s; \
+shgprobe2: \
+	MOVWU const_hkSTCap(w), t; \
+	SUB  $1, t, t; \
+	AND  t, s, s; \
+	ADD  s<<4, w, t; \
+	MOVWU const_hkSTEntries(t), t; \
+	CBZ  t, shgput2; \
+	ADD  $1, s, s; \
+	B    shgprobe2; \
+shgput2: \
+	ADD  s<<4, w, t; \
+	MOVW key, const_hkSTEntries(t); \
+	MOVD $attrs, s; \
+	MOVW s, (const_hkSTEntries+4)(t); \
+	MOVW i, (const_hkSTEntries+8)(t); \
+	MOVWU const_hkShapeParent(m), s; \
+	ADD  s, R1, s; \
+	SUB  R1, w, t; \
+	MOVW t, const_hkShapeTrans(s); \
+	MOVD i, t; \
+	B    done; \
 shrefill: \
 	REFILL(shbump); \
-	B    handoff; \
-shhit: \
-	MOVWU (const_hkSTEntries+8)(s), t; \
-	B    shdone; \
-shnone: \
-	MOVD ZR, t; \
-shdone: \
-	MOVD t, const_hkScratch2(R1)
+	B    off; \
+shprefill: \
+	REFILL(shpbump); \
+	B    off; \
+shgrefill: \
+	REFILL(shgbump); \
+	B    off
 
 // ICFILL: hand_amd64.s's, e the entry's base address, h and d registers (ZR for 0).
 #define ICFILL(e, key, h, d, t, l0, l1, l2) \
@@ -10544,9 +10790,11 @@ handoff:
 // plain data entry, takes the value in place, and the others append, past the direct block into
 // extension cells born for them. No getter runs, so that is CopyDataProperties' result. Excluded keys
 // of any other kind, any other source or entry, a key the target has as anything but a plain data
-// entry, a result past hkAppendMax entries (the hash index's), and a target that is not an unshaped,
-// young plain object with only its direct block hand off, the entries all vetted before one is copied
-// so the step finds the target as it was.
+// entry, a result past hkAppendMax entries (the hash index's), and a target that is not a young plain
+// object with only its direct block hand off, the entries all vetted before one is copied so the step
+// finds the target as it was. A shaped target takes its shape's transition for each appended entry,
+// made when the tree lacks it (SHAPEMAKE); one past the vetting it cannot make demotes the target, and
+// a target whose entries hold shared slots, which a merge would write over, hands off.
 TEXT ·handObjSpread(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	MOVD (R11), R13
@@ -10575,7 +10823,7 @@ object:
 	TST  $(const_hkObjBoxedProps|const_hkObjNamespace), R13
 	BEQ  done
 target:
-	// R3: the target, young, unshaped and plain, its entries in its direct block; R12 their count.
+	// R3: the target, young and plain, its entries in its direct block; R12 their count.
 	MOVD (R10), R13
 	CMP  $const_hkKindObject, R13
 	BNE  handoff
@@ -10591,7 +10839,12 @@ target:
 	MOVWU const_hkObjInt(R3), R13
 	CBNZ R13, handoff
 	MOVWU const_hkObjShape(R3), R13
-	CBNZ R13, handoff
+	CBZ  R13, unshaped
+	ADD  R13, R1, R13
+	MOVWU const_hkShapeFlags(R13), R13
+	TST  $const_hkShapeHasShared, R13
+	BNE  handoff
+unshaped:
 	MOVWU const_hkObjFlags(R3), R13
 	TST  $const_hkDefineFlags, R13
 	BNE  handoff
@@ -10786,6 +11039,8 @@ ccap:
 	CMP  R7, R5
 	CSEL LO, R5, R7, R7
 	MOVWU const_hkObjCount(R3), R8
+	// R9: the target's shape as the entries land, 0 for none.
+	MOVWU const_hkObjShape(R3), R9
 centry:
 	CBNZ R7, cent
 	CBZ  R5, counted
@@ -10855,6 +11110,19 @@ cput:
 	LDP  const_hkPropValue(R6), (R13, R16)
 	STP  (R13, R16), const_hkPropValue(R15)
 	ADD  $1, R8, R8
+	// The shape's transition for the entry, found or made (SHAPEMAKE); one it cannot make, past the
+	// vetting, demotes the target (0).
+	CBZ  R9, cnext
+	SHAPEFIND(R14, R9, R10, R13, R15, R16, const_hkDataAttrs, const_hkDataAttrsHi, cmiss, cstep)
+cmiss:
+	ADD  R9, R1, R10
+	MOVWU const_hkShapeFlags(R10), R13
+	TBNZ $const_hkShapeClosedBit, R13, cdemote
+	SHAPEMAKE(R14, R9, R10, R13, R15, R16, const_hkScratch2, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge, cdemote, cstep)
+cdemote:
+	MOVD ZR, R10
+cstep:
+	MOVD R10, R9
 cnext:
 	ADD  $const_hkPropEntry, R6, R6
 	SUB  $1, R7, R7
@@ -10862,6 +11130,7 @@ cnext:
 	B    centry
 counted:
 	MOVW R8, const_hkObjCount(R3)
+	MOVW R9, const_hkObjShape(R3)
 done:
 	JMP  (R17)
 refill:

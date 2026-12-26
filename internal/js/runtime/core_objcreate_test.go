@@ -324,7 +324,7 @@ var n = Object.create(null); n.a = 1; var q = Object.create(Object.prototype); q
 }
 
 // TestCoreObjectDefinePropertiesShapes: with shapes on, the objects defineProperties appends to take
-// the shapes the same defines made one by one take, in machine code once Go made each transition.
+// the shapes the same defines made one by one take, in machine code, which makes each transition.
 func TestCoreObjectDefinePropertiesShapes(t *testing.T) {
 	src := `var made = [], one = [], k = Symbol('k'), f = function () {};
 var da = {value: 1, enumerable: true}, db = {get: f, configurable: true}, dk = {value: 2, writable: true};
@@ -341,8 +341,8 @@ for (var i = 0; i < 3; i++) {
 			t.Errorf("round %d: defineProperties gave shape %d, the defines one by one %d", i, made[i], one[i])
 		}
 	}
-	if n := v.HandoffCensus()[fmt.Sprintf("Whole %d", coreout.WholeObjectDefineProperties)]; n != 1 {
-		t.Errorf("%d calls left to Go, want the first's", n)
+	if n := v.HandoffCensus()[fmt.Sprintf("Whole %d", coreout.WholeObjectDefineProperties)]; n != 0 {
+		t.Errorf("%d calls left to Go, want none", n)
 	}
 }
 
@@ -432,8 +432,8 @@ for (var i = 0; i < 3; i++) {
 			t.Errorf("object %d has shape %d, the defines one by one %d", i, made[i], one[i])
 		}
 	}
-	if n := v.HandoffCensus()[fmt.Sprintf("Whole %d", coreout.WholeObjectCreate)]; n != 2 {
-		t.Errorf("%d calls left to Go, want each prototype's first", n)
+	if n := v.HandoffCensus()[fmt.Sprintf("Whole %d", coreout.WholeObjectCreate)]; n != 0 {
+		t.Errorf("%d calls left to Go, want none", n)
 	}
 }
 

@@ -257,13 +257,13 @@ func TestShapeKernelAppends(t *testing.T) {
 	}
 }
 
-// TestShapeKernelTransitions: machine code makes the transitions its appends take from a young or
-// remembered shape with no child yet, as the bytecode tier makes them, for property writes, a symbol
-// key, private fields and a derived class's instances (born shaped by the super call), and makes
-// none for a literal's define of a key the object holds: the first object of a tree hands off only
-// an edge from a parent that is old or has a child, the trees match edge for edge, and the checker
-// holds under a collection at every allocation exit, its budget clause (S8) through constructors
-// whose trees die with their kernel-made shapes.
+// TestShapeKernelTransitions: machine code makes the transitions its appends take, as the bytecode
+// tier makes them, for property writes, a symbol key, private fields, a derived class's instances
+// (born shaped by the super call) and a parent's second and third children (a table of 4 ways born
+// beside the second, the third in its next way), and makes none for a literal's define of a key the
+// object holds: no append hands off, the trees match edge for edge, and the checker holds under a
+// collection at every allocation exit, its budget clause (S8) through constructors whose trees die
+// with their kernel-made shapes.
 func TestShapeKernelTransitions(t *testing.T) {
 	defer SetShapesForTest(true)()
 	defer SetLayoutCheckForTest(true)()
@@ -275,7 +275,8 @@ func TestShapeKernelTransitions(t *testing.T) {
 		class L extends K { constructor() { super(); this.h = 3; } }
 		function mkp(i) { function C(i) { this.x = i; this.y = i; this.z = i; } return new C(i); }
 		function dup(i) { var o = {p: i, q: i, ["p"]: i + 1}; o.r = i; return o; }
-		var a = mk(1), b = mk(2), c = ms(1), d = ms(2), k = new K(), k2 = new K(), l = new L(), l2 = new L(), e = dup(1), f = dup(2);
+		function D(i) { this.u = i; if (i % 3 == 0) this.v = i; else if (i % 3 == 1) this.w = i; else this.y = i; this.z = i; }
+		var a = mk(1), b = mk(2), c = ms(1), d = ms(2), k = new K(), k2 = new K(), l = new L(), l2 = new L(), e = dup(1), f = dup(2), g = new D(0), g2 = new D(3), h = new D(1), h2 = new D(4), m = new D(2), m2 = new D(5);
 		for (var j = 0; j < 30; j++) mkp(j);`
 	type edge struct {
 		key                                string
@@ -303,7 +304,7 @@ func TestShapeKernelTransitions(t *testing.T) {
 	ZZBaselineStepHook = nil
 	nv := shapeVM(t, src, true)
 	bv := shapeVM(t, src, false)
-	for _, p := range [][2]string{{"a", "b"}, {"c", "d"}, {"k", "k2"}, {"l", "l2"}, {"e", "f"}} {
+	for _, p := range [][2]string{{"a", "b"}, {"c", "d"}, {"k", "k2"}, {"l", "l2"}, {"e", "f"}, {"g", "g2"}, {"h", "h2"}, {"m", "m2"}} {
 		if s := nv.globalShape(t, p[0]); s == 0 || s != nv.globalShape(t, p[1]) {
 			t.Errorf("%s %#x, %s %#x: want one shape", p[0], s, p[1], nv.globalShape(t, p[1]))
 		}
@@ -317,10 +318,9 @@ func TestShapeKernelTransitions(t *testing.T) {
 			}
 		}
 	}
-	// With no collection between them, only the first edges of mk's and ms's trees hand off: the
-	// realm's root is old and has a table. A constructor's root is young.
-	if n > 2 {
-		t.Errorf("%d append handoffs, want at most 2", n)
+	// No append hands off: machine code makes every edge, from the realm's old root and its table too.
+	if n != 0 {
+		t.Errorf("%d append handoffs, want none", n)
 	}
 }
 

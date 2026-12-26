@@ -450,14 +450,9 @@ pstr: \
 // hkScratch2: its shape's transition for the entry, the one child or the table's way; for an
 // unshaped, empty, plain object with the realm's Object.prototype, the realm's root of its capacity
 // (SHROOT). An unshaped object otherwise stays so (0). A closed shape (value.ShapeClosed) demotes the
-// object, as the bytecode tier's append would. A transition not made yet is made here as
-// heap.Heap.ShapeChild makes it, when the parent lacks the key on its path (a caller may skip its
-// scan for the name on a transition) and has no child yet, which its trans word takes, or a table
-// with room (below 3/4 full past the new way), which takes it in its first empty way, the word or
-// the table remembered (REMEMBER) when old, and the tree's bound, the budget and the allocation
-// buffer have room; otherwise (one child, a full table) it hands off, and the bytecode tier's append
-// makes it. The table's way waits in hkScratch2 across the allocation. obj is the object's ref, cnt
-// its count; s, t, i and w are scratch.
+// object, as the bytecode tier's append would. A transition not made yet is made here (SHAPEMAKE)
+// when the shape has the object's count; SHAPEMAKE's refusals hand off, and the bytecode tier's
+// append makes it. obj is the object's ref, cnt its count; s, t, i and w are scratch.
 #define SHAPESTEP(obj, key, cnt, s, t, i, w, attrs, attrsHi, edge) \
 	MOVL const_hkObjShape(SI)(obj*1), s; \
 	TESTL s, s; \
@@ -518,10 +513,72 @@ shclosed: \
 	JNE  shnone; \
 	CMPL const_hkShapeNProps(SI)(s*1), cnt; \
 	JNE  handoff; \
+	SHAPEMAKE(key, s, t, i, w, const_hkScratch2, attrs, attrsHi, edge, handoff, shdone); \
+shhit: \
+	MOVL (const_hkSTEntries+8)(SI)(w*1), t; \
+	JMP  shdone; \
+shnone: \
+	XORL t, t; \
+shdone: \
+	MOVQ t, const_hkScratch2(SI)
+
+// SHAPEFIND leaves in t the transition shape s (a ref, kept) has for the entry key of the attributes
+// attrs and goes to found, or goes to miss for none yet: its one child, or its table's way. i and w
+// are scratch.
+#define SHAPEFIND(key, s, t, i, w, attrs, attrsHi, miss, found) \
+	MOVL const_hkShapeTrans(SI)(s*1), t; \
+	TESTL t, t; \
+	JEQ  miss; \
+	CMPB (SI)(t*1), $const_hkTagShape; \
+	JNE  sftable; \
+	CMPL const_hkShapeKey(SI)(t*1), key; \
+	JNE  miss; \
+	CMPL const_hkShapeAttrs(SI)(t*1), $attrs; \
+	JNE  miss; \
+	JMP  found; \
+sftable: \
+	MOVL key, i; \
+	XORL $attrsHi, i; \
+	MOVL $0x9E3779B1, w; \
+	IMULL w, i; \
+	SHRL $7, i; \
+sfprobe: \
+	MOVL const_hkSTCap(SI)(t*1), w; \
+	DECL w; \
+	ANDL w, i; \
+	MOVL i, w; \
+	SHLL $4, w; \
+	ADDL t, w; \
+	CMPL const_hkSTEntries(SI)(w*1), $0; \
+	JEQ  miss; \
+	CMPL const_hkSTEntries(SI)(w*1), key; \
+	JNE  sfnext; \
+	CMPL (const_hkSTEntries+4)(SI)(w*1), $attrs; \
+	JNE  sfnext; \
+	MOVL (const_hkSTEntries+8)(SI)(w*1), t; \
+	JMP  found; \
+sfnext: \
+	INCL i; \
+	JMP  sfprobe
+
+// SHAPEMAKE makes the transition from shape s (a ref, open, with the object's count of entries, kept)
+// for the entry key of the attributes attrs, as heap.Heap.ShapeChild makes it, leaves it in t and
+// goes to done. It goes to off instead when s holds key on its path (a caller may skip its scan for
+// the name on a transition, so an edge must never name a key the object holds), when the tree's
+// bound, the budget or the allocation buffer has no room, or the remembered set's buffer is full.
+// The child is bump-allocated and written whole and recorded as heap.Heap.shapeTransAdd records it:
+// in s's trans word when it has none, in a table with room past the new way (below 3/4 full) at its
+// first empty way, or in a table born with it in the same allocation, of 4 ways beside s's one child
+// or of twice a full table's ways, which takes that table's children (the tree's root counting the
+// born table's bytes, value.ShapeTableBytesOff). The word or the table it changes is remembered
+// (REMEMBER) when old; a born table is young. The spill slot tmp keeps the table's way, or the born
+// table's size and end, across the allocation, and its second word whether the table grows. key
+// is reloaded from the child after a growth's copy; i and w are scratch.
+#define SHAPEMAKE(key, s, t, i, w, tmp, attrs, attrsHi, edge, off, done) \
 	MOVL s, t; \
 shwalk: \
 	CMPL const_hkShapeKey(SI)(t*1), key; \
-	JEQ  handoff; \
+	JEQ  off; \
 	MOVL const_hkShapeParent(SI)(t*1), t; \
 	TESTL t, t; \
 	JNE  shwalk; \
@@ -529,13 +586,13 @@ shwalk: \
 	TESTL t, t; \
 	JEQ  shlink; \
 	CMPB (SI)(t*1), $const_hkTagShape; \
-	JEQ  handoff; \
+	JEQ  shpair; \
 	MOVL const_hkSTUsed(SI)(t*1), i; \
 	LEAL 4(i*4), i; \
 	MOVL const_hkSTCap(SI)(t*1), w; \
 	LEAL (w)(w*2), w; \
 	CMPL i, w; \
-	JHI  handoff; \
+	JHI  shgrow; \
 	MOVL key, i; \
 	XORL $attrsHi, i; \
 	MOVL $0x9E3779B1, w; \
@@ -555,25 +612,92 @@ shtfree: \
 	ANDL w, i; \
 	JMP  shtfree; \
 shtfound: \
-	MOVL i, const_hkScratch2(SI); \
-	REMEMBER(t, i, handoff); \
+	MOVL i, tmp(SI); \
+	MOVL $0, (tmp+4)(SI); \
+	REMEMBER(t, i, off); \
 	JMP  shyoung; \
+shpair: \
+	MOVL const_hkShapeRoot(SI)(s*1), i; \
+	CMPL const_hkShapeCount(SI)(i*1), $const_hkShapeTreeBudget; \
+	JCC  off; \
+	MOVL const_hkShapeMetaUsed(SI), w; \
+	ADDL $const_hkShapePairTotal, w; \
+	CMPL w, const_hkShapeMetaLimit(SI); \
+	JHI  off; \
+	REMEMBER(s, w, off); \
+shpbump: \
+	MOVQ const_hkHeapNext(SI), t; \
+	LEAQ const_hkShapePairTotal(t), w; \
+	CMPQ w, const_hkHeapLimit(SI); \
+	JHI  shprefill; \
+	MOVQ w, const_hkHeapNext(SI); \
+	MOVQ $const_hkTrans4Header, w; \
+	MOVQ w, const_hkShapeTotal(SI)(t*1); \
+	MOVQ $const_hkTrans4Words, w; \
+	MOVQ w, (const_hkShapeTotal+const_hkSTCap)(SI)(t*1); \
+	MOVQ $0, (const_hkShapeTotal+const_hkSTEntries)(SI)(t*1); \
+	MOVQ $0, (const_hkShapeTotal+const_hkSTEntries+8)(SI)(t*1); \
+	MOVQ $0, (const_hkShapeTotal+const_hkSTEntries+16)(SI)(t*1); \
+	MOVQ $0, (const_hkShapeTotal+const_hkSTEntries+24)(SI)(t*1); \
+	MOVQ $0, (const_hkShapeTotal+const_hkSTEntries+32)(SI)(t*1); \
+	MOVQ $0, (const_hkShapeTotal+const_hkSTEntries+40)(SI)(t*1); \
+	MOVQ $0, (const_hkShapeTotal+const_hkSTEntries+48)(SI)(t*1); \
+	MOVQ $0, (const_hkShapeTotal+const_hkSTEntries+56)(SI)(t*1); \
+	ADDL $const_hkTrans4Total, const_hkShapeTableBytes(SI)(i*1); \
+	ADDL $const_hkTrans4Total, const_hkShapeMetaUsed(SI); \
+	JMP  shmade; \
+shgrow: \
+	MOVL const_hkShapeRoot(SI)(s*1), i; \
+	CMPL const_hkShapeCount(SI)(i*1), $const_hkShapeTreeBudget; \
+	JCC  off; \
+	MOVL const_hkSTCap(SI)(t*1), w; \
+	SHLL $5, w; \
+	ADDL $(const_hkShapeTotal+const_hkTransHead), w; \
+	MOVL w, tmp(SI); \
+	MOVL $1, (tmp+4)(SI); \
+	ADDL const_hkShapeMetaUsed(SI), w; \
+	CMPL w, const_hkShapeMetaLimit(SI); \
+	JHI  off; \
+	REMEMBER(s, w, off); \
+shgbump: \
+	MOVQ const_hkHeapNext(SI), t; \
+	MOVL tmp(SI), w; \
+	ADDQ t, w; \
+	CMPQ w, const_hkHeapLimit(SI); \
+	JHI  shgrefill; \
+	MOVQ w, const_hkHeapNext(SI); \
+	MOVL w, tmp(SI); \
+	SUBL t, w; \
+	SUBL $const_hkShapeTotal, w; \
+	ADDL w, const_hkShapeTableBytes(SI)(i*1); \
+	ADDL w, const_hkShapeMetaUsed(SI); \
+	SHLQ $32, w; \
+	ORQ  $const_hkTagShapeTrans, w; \
+	MOVQ w, const_hkShapeTotal(SI)(t*1); \
+	LEAL (const_hkShapeTotal+const_hkSTCap)(t), w; \
+shgzero: \
+	MOVQ $0, (SI)(w*1); \
+	ADDL $8, w; \
+	CMPL w, tmp(SI); \
+	JCS  shgzero; \
+	JMP  shmade; \
 shlink: \
-	REMEMBER(s, t, handoff); \
+	REMEMBER(s, t, off); \
 shyoung: \
 	MOVL const_hkShapeRoot(SI)(s*1), i; \
 	CMPL const_hkShapeCount(SI)(i*1), $const_hkShapeTreeBudget; \
-	JCC  handoff; \
+	JCC  off; \
 	MOVL const_hkShapeMetaUsed(SI), w; \
 	ADDL $const_hkShapeTotal, w; \
 	CMPL w, const_hkShapeMetaLimit(SI); \
-	JHI  handoff; \
+	JHI  off; \
 shbump: \
 	MOVQ const_hkHeapNext(SI), t; \
 	LEAQ const_hkShapeTotal(t), w; \
 	CMPQ w, const_hkHeapLimit(SI); \
 	JHI  shrefill; \
 	MOVQ w, const_hkHeapNext(SI); \
+shmade: \
 	MOVQ $const_hkShapeHeader, w; \
 	MOVQ w, (SI)(t*1); \
 	INCL const_hkShapeCount(SI)(i*1); \
@@ -614,24 +738,132 @@ shopen: \
 	TESTL i, i; \
 	JNE  shtput; \
 	MOVL t, const_hkShapeTrans(SI)(s*1); \
-	JMP  shdone; \
+	JMP  done; \
 shtput: \
+	CMPB (SI)(i*1), $const_hkTagShape; \
+	JEQ  shtpair; \
+	CMPL (tmp+4)(SI), $0; \
+	JNE  shtgrow; \
 	INCL const_hkSTUsed(SI)(i*1); \
-	MOVL const_hkScratch2(SI), w; \
+	MOVL tmp(SI), w; \
 	MOVL key, const_hkSTEntries(SI)(w*1); \
 	MOVL $attrs, (const_hkSTEntries+4)(SI)(w*1); \
 	MOVL t, (const_hkSTEntries+8)(SI)(w*1); \
-	JMP  shdone; \
+	JMP  done; \
+shtpair: \
+	LEAL const_hkShapeTotal(t), w; \
+	MOVL w, const_hkShapeTrans(SI)(s*1); \
+	MOVQ s, tmp(SI); \
+	MOVL const_hkShapeAttrs(SI)(i*1), s; \
+	SHLL $24, s; \
+	XORL const_hkShapeKey(SI)(i*1), s; \
+	MOVL $0x9E3779B1, w; \
+	IMULL w, s; \
+	SHRL $7, s; \
+	ANDL $3, s; \
+	SHLL $4, s; \
+	LEAL const_hkShapeTotal(t)(s*1), s; \
+	MOVL i, (const_hkSTEntries+8)(SI)(s*1); \
+	MOVL const_hkShapeKey(SI)(i*1), w; \
+	MOVL w, const_hkSTEntries(SI)(s*1); \
+	MOVL const_hkShapeAttrs(SI)(i*1), w; \
+	MOVL w, (const_hkSTEntries+4)(SI)(s*1); \
+	MOVL key, i; \
+	XORL $attrsHi, i; \
+	MOVL $0x9E3779B1, w; \
+	IMULL w, i; \
+	SHRL $7, i; \
+	ANDL $3, i; \
+	SHLL $4, i; \
+	LEAL const_hkShapeTotal(t)(i*1), i; \
+	CMPL i, s; \
+	JNE  shtpfree; \
+	SUBL t, i; \
+	ADDL $(16-const_hkShapeTotal), i; \
+	ANDL $48, i; \
+	LEAL const_hkShapeTotal(t)(i*1), i; \
+shtpfree: \
+	MOVL key, const_hkSTEntries(SI)(i*1); \
+	MOVL $attrs, (const_hkSTEntries+4)(SI)(i*1); \
+	MOVL t, (const_hkSTEntries+8)(SI)(i*1); \
+	MOVQ tmp(SI), s; \
+	JMP  done; \
+shtgrow: \
+	MOVL const_hkSTCap(SI)(i*1), w; \
+	LEAL (w)(w*1), s; \
+	MOVL s, (const_hkShapeTotal+const_hkSTCap)(SI)(t*1); \
+	MOVL const_hkSTUsed(SI)(i*1), s; \
+	INCL s; \
+	MOVL s, (const_hkShapeTotal+const_hkSTUsed)(SI)(t*1); \
+	SHLL $4, w; \
+	ADDL i, w; \
+	MOVL w, tmp(SI); \
+	MOVL i, s; \
+shgcopy: \
+	MOVL const_hkSTEntries(SI)(s*1), key; \
+	TESTL key, key; \
+	JEQ  shgnext; \
+	MOVL (const_hkSTEntries+4)(SI)(s*1), i; \
+	SHLL $24, i; \
+	XORL key, i; \
+	MOVL $0x9E3779B1, w; \
+	IMULL w, i; \
+	SHRL $7, i; \
+shgprobe: \
+	MOVL (const_hkShapeTotal+const_hkSTCap)(SI)(t*1), w; \
+	DECL w; \
+	ANDL w, i; \
+	MOVL i, w; \
+	SHLL $4, w; \
+	ADDL t, w; \
+	CMPL (const_hkShapeTotal+const_hkSTEntries)(SI)(w*1), $0; \
+	JEQ  shgput; \
+	INCL i; \
+	JMP  shgprobe; \
+shgput: \
+	MOVL key, (const_hkShapeTotal+const_hkSTEntries)(SI)(w*1); \
+	MOVL (const_hkSTEntries+4)(SI)(s*1), key; \
+	MOVL key, (const_hkShapeTotal+const_hkSTEntries+4)(SI)(w*1); \
+	MOVL (const_hkSTEntries+8)(SI)(s*1), key; \
+	MOVL key, (const_hkShapeTotal+const_hkSTEntries+8)(SI)(w*1); \
+shgnext: \
+	ADDL $16, s; \
+	CMPL s, tmp(SI); \
+	JCS  shgcopy; \
+	MOVL const_hkShapeKey(SI)(t*1), key; \
+	MOVL key, i; \
+	XORL $attrsHi, i; \
+	MOVL $0x9E3779B1, w; \
+	IMULL w, i; \
+	SHRL $7, i; \
+shgprobe2: \
+	MOVL (const_hkShapeTotal+const_hkSTCap)(SI)(t*1), w; \
+	DECL w; \
+	ANDL w, i; \
+	MOVL i, w; \
+	SHLL $4, w; \
+	ADDL t, w; \
+	CMPL (const_hkShapeTotal+const_hkSTEntries)(SI)(w*1), $0; \
+	JEQ  shgput2; \
+	INCL i; \
+	JMP  shgprobe2; \
+shgput2: \
+	MOVL key, (const_hkShapeTotal+const_hkSTEntries)(SI)(w*1); \
+	MOVL $attrs, (const_hkShapeTotal+const_hkSTEntries+4)(SI)(w*1); \
+	MOVL t, (const_hkShapeTotal+const_hkSTEntries+8)(SI)(w*1); \
+	MOVL const_hkShapeParent(SI)(t*1), s; \
+	LEAL const_hkShapeTotal(t), w; \
+	MOVL w, const_hkShapeTrans(SI)(s*1); \
+	JMP  done; \
 shrefill: \
 	REFILL(shbump); \
-	JMP  handoff; \
-shhit: \
-	MOVL (const_hkSTEntries+8)(SI)(w*1), t; \
-	JMP  shdone; \
-shnone: \
-	XORL t, t; \
-shdone: \
-	MOVQ t, const_hkScratch2(SI)
+	JMP  off; \
+shprefill: \
+	REFILL(shpbump); \
+	JMP  off; \
+shgrefill: \
+	REFILL(shgbump); \
+	JMP  off
 
 // ICFILL makes key's way the first of the inline cache entry e (value.ICEntrySize: its base, its
 // fields past a cell header), with handler h and data d: the way holding key moves to the front, else
@@ -10750,7 +10982,7 @@ object:
 	TESTL $(const_hkObjBoxedProps|const_hkObjNamespace), const_hkObjFlags(SI)(AX*1)
 	JEQ  done
 target:
-	// BX: the target, young, unshaped and plain; R10 its entry count, then the count the copy leaves.
+	// BX: the target, young and plain; R10 its entry count, then the count the copy leaves.
 	CMPQ (DI)(R10*1), $const_hkKindObject
 	JNE  handoff
 	MOVL 8(DI)(R10*1), BX
@@ -10763,8 +10995,14 @@ target:
 	JNE  handoff
 	CMPL const_hkObjInt(SI)(BX*1), $0
 	JNE  handoff
-	CMPL const_hkObjShape(SI)(BX*1), $0
+	// A shaped target takes a shape step for each entry the copy appends; one whose entries hold
+	// shared slots, which a merge would write over, is Go's.
+	MOVL const_hkObjShape(SI)(BX*1), AX
+	TESTL AX, AX
+	JEQ  unshaped
+	TESTL $const_hkShapeHasShared, const_hkShapeFlags(SI)(AX*1)
 	JNE  handoff
+unshaped:
 	TESTL $const_hkDefineFlags, const_hkObjFlags(SI)(BX*1)
 	JNE  handoff
 	CMPL const_hkCellSize(SI)(BX*1), $const_hkObjTotal
@@ -10934,6 +11172,9 @@ copy:
 	CMPQ R13, R9
 	CMOVQCS R13, R9
 	MOVL const_hkObjCount(SI)(BX*1), R10
+	// X1: the target's shape as the entries land, 0 for none.
+	MOVL const_hkObjShape(SI)(BX*1), AX
+	MOVQ AX, X1
 centry:
 	TESTQ R9, R9
 	JNE  cent
@@ -11004,6 +11245,29 @@ cput:
 	MOVL $const_hkPropDefaultData, 4(SI)(R12*1)
 	MOVOU X0, const_hkPropValue(SI)(R12*1)
 	INCQ R10
+	// The shape's transition for the entry, found or made (SHAPEMAKE, CX the child); one it cannot
+	// make, past the vetting, demotes the target (0). R8 and R9 wait in X0 and X2, and CX, the end
+	// of the target's entries, is found again from its count, which the copy has not moved.
+	MOVQ X1, R12
+	TESTQ R12, R12
+	JEQ  cnext
+	MOVQ R8, X0
+	MOVQ R9, X2
+	SHAPEFIND(AX, R12, CX, R8, R9, const_hkDataAttrs, const_hkDataAttrsHi, cmiss, cstep)
+cmiss:
+	TESTL $const_hkShapeClosed, const_hkShapeFlags(SI)(R12*1)
+	JNE  cdemote
+	SHAPEMAKE(AX, R12, CX, R8, R9, const_hkScratch3, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge, cdemote, cstep)
+cdemote:
+	XORL CX, CX
+cstep:
+	MOVQ CX, X1
+	MOVQ X0, R8
+	MOVQ X2, R9
+	MOVL const_hkObjCount(SI)(BX*1), CX
+	LEAQ (CX)(CX*2), CX
+	SHLQ $3, CX
+	LEAQ const_hkEntriesStart(BX)(CX*1), CX
 cnext:
 	ADDQ $const_hkPropEntry, R8
 	DECQ R9
@@ -11011,6 +11275,8 @@ cnext:
 	JMP  centry
 counted:
 	MOVL R10, const_hkObjCount(SI)(BX*1)
+	MOVQ X1, AX
+	MOVL AX, const_hkObjShape(SI)(BX*1)
 done:
 	JMP  R11
 refill:

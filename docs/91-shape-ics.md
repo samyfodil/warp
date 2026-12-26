@@ -621,14 +621,40 @@ old parent: it runs `REMEMBER` on the parent before linking the child into its t
 parent whose transitions are a table with room past the new way (below 3/4 full), it finds the
 first empty way by the table's hash before allocating, keeps it in `hkScratch2` across the
 allocation, remembers the table and writes the way (key, attributes, child) and the table's count
-after the child is whole. A parent with one child still hands off: the table it needs is a tree's
-table bytes, which Go keeps by root. `handDefineProp` and `handAddPrivate` remember an old object
+after the child is whole. `handDefineProp` and `handAddPrivate` remember an old object
 whose direct block takes the entry instead of handing off, as `handPropSet` does, and
 `handSetProtoObj` demotes a shaped literal (`heap.ShapeDemote`, as Go's `opSetProtoObj`) and
 remembers an old one instead of handing off.
 
-Still handing off in the narrow set: a parent's second child (one table per parent, made by Go:
-`TestSetIndexKeyed/appends`, `TestDefineIndexKeyed/prototype_setter`), the kbuild Whole kernel's
-first `Object.defineProperty` transition (`TestCoreObjectDefinePropertyInMachineCode`), and the
-spread kernels' shaped targets (`handObjSpread` takes only an unshaped target;
-`TestObjectSpreadExtKernel`, `TestSpreadKernelFromGo`).
+### Step 3, the rest: tables made in machine code, the spread and the kbuild appends
+
+A tree's table bytes moved out of Go: a root's attributes word, which a root has no edge for, is
+`value.ShapeTableBytesOff`, the bytes of its tree's transition and lookup tables. Go keeps only the
+set of live roots (`shapeTable.trees`, for `ClearDeadShapes`), and S8 sums the roots' words. A
+kernel that births a table adds its bytes there and to `mem.HdrShapeMeta`.
+
+`SHAPESTEP`'s making half is `SHAPEMAKE` (both kernel files), which records a child as
+`heap.Heap.shapeTransAdd` does in every case:
+
+- no child yet: the trans word;
+- a table with room past the new way: its first empty way;
+- one child: a table of 4 ways born in the child's allocation (shape then table, one bump), taking
+  the old child and the new one, the parent remembered;
+- a full table (3/4): a table of twice its ways born the same way, which takes every way of the old
+  table by its hash and then the new child; the old table is garbage, its bytes stay counted, as Go's
+  growth leaves them.
+
+The only refusals left are a key on the parent's path, the tree's bound and the budget, a full
+remembered set and a refill the allocation buffer refuses. `SHAPEFIND` is the lookup half for a
+caller holding the parent in a register.
+
+`handObjSpread` takes a shaped target (a literal `{x, ...s}`, a Go-made `{}`): after the vetting,
+each appended entry steps the target's shape (`SHAPEFIND`, then `SHAPEMAKE`), and a step it cannot
+make demotes the target, as no handoff is possible past the vetting. A target whose shape has shared
+slots hands off, since a merge writes values in place.
+
+The kbuild appends (`assignAppend`: `Object.assign`, `Object.defineProperty`, `defineProperties`,
+`Object.create` with properties, `__defineGetter__`/`__defineSetter__`) make transitions the same way
+(`shapeMake`, `shapeNew`, with `remember`, kbuild's arena barrier), one allocation for a child and the
+table it may need. The census tests that counted each case's first call left to Go
+(`TestCoreObject*Shapes`) now want none, and the narrow set has no handoff left from shapes.

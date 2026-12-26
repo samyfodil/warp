@@ -126,7 +126,7 @@ func TestShapeTreeLifetime(t *testing.T) {
 	if h.ShapeMetaUsed() != before {
 		t.Fatalf("a dead tree kept %d bytes of the budget", h.ShapeMetaUsed()-before)
 	}
-	if len(h.shapes.roots) != 0 || len(h.shapes.bytes) != 0 {
+	if len(h.shapes.roots) != 0 || len(h.shapes.trees) != 0 {
 		t.Fatal("a dead root is still interned")
 	}
 

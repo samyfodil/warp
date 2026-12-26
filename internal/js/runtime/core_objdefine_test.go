@@ -168,7 +168,7 @@ func TestCoreObjectDefinePropertyInMachineCode(t *testing.T) {
 }
 
 // TestCoreObjectDefinePropertyShapes: with shapes on, the objects defineProperty appends to take the
-// shapes Go gives them, in machine code once Go made each transition: data properties of each
+// shapes Go gives them, in machine code, which makes each transition: data properties of each
 // attributes (all set, the shape assignment gives), accessors, a symbol key, and an object born
 // unshaped taking its root by capacity. No object takes a shape of another prototype.
 func TestCoreObjectDefinePropertyShapes(t *testing.T) {
@@ -227,8 +227,8 @@ var g = {}; g.a = 0; var bare = Object.defineProperty(Object.create(null), 'a', 
 		}
 	}
 	shape(global("bare"))
-	if n := v.HandoffCensus()[fmt.Sprintf("Whole %d", coreout.WholeObjectDefineProperty)]; n != cases+1 {
-		t.Errorf("%d calls left to Go, want each case's first and the object of no prototype's", n)
+	if n := v.HandoffCensus()[fmt.Sprintf("Whole %d", coreout.WholeObjectDefineProperty)]; n != 0 {
+		t.Errorf("%d calls left to Go, want none", n)
 	}
 }
 
