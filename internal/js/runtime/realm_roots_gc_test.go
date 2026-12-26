@@ -135,7 +135,7 @@ func TestEveryRealmFieldIsRooted(t *testing.T) {
 		case f.Kind() == reflect.Uint8:
 			return // a number (the realm's id), no ref
 		case f.Kind() == reflect.Bool:
-			return // a flag (spliceArmed), no ref
+			return // a flag (promiseResolveArmed), no ref
 		case f.Kind() == reflect.Int:
 			return // a module's id (moduleByPath), no ref
 		case name == "hostSlot":

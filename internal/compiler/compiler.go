@@ -9516,9 +9516,11 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			if id, ok := n.Callee.(*ast.Ident); ok && id.Name == "eval" && fc.directEvalOK() && !n.Optional {
 				spreadOp = bytecode.OpDirectEvalSpread
 			}
-			fc.e.Emit(spreadOp, base, base, 0)
 			if spreadOp == bytecode.OpDirectEvalSpread {
+				fc.e.Emit(spreadOp, base, base, 0)
 				fc.noteEval()
+			} else {
+				fc.emitCallSpread(base)
 			}
 			fc.popTo(base + 1) // result in base; this/fn/argsArray reclaimed
 			return base

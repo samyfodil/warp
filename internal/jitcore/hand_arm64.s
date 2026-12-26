@@ -228,83 +228,83 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 856(R3)
 	MOVD $·handPromiseResolve(SB), R4
 	MOVD R4, 864(R3)
-	MOVD $·handArraySplice(SB), R4
-	MOVD R4, 872(R3)
 	MOVD $·handEncodeURIComponent(SB), R4
-	MOVD R4, 880(R3)
+	MOVD R4, 872(R3)
 	MOVD $·handLastIndexOf(SB), R4
-	MOVD R4, 888(R3)
+	MOVD R4, 880(R3)
 	MOVD $·handStrToUpper(SB), R4
-	MOVD R4, 896(R3)
+	MOVD R4, 888(R3)
 	MOVD $·handBoxLocals(SB), R4
-	MOVD R4, 904(R3)
+	MOVD R4, 896(R3)
 	MOVD $·handFieldBits(SB), R4
-	MOVD R4, 912(R3)
+	MOVD R4, 904(R3)
 	MOVD $·handStreamStarted(SB), R4
-	MOVD R4, 920(R3)
+	MOVD R4, 912(R3)
 	MOVD $·handWritableStarted(SB), R4
-	MOVD R4, 928(R3)
+	MOVD R4, 920(R3)
 	MOVD $·handSinkWrote(SB), R4
-	MOVD R4, 936(R3)
+	MOVD R4, 928(R3)
 	MOVD $·handPromiseCtor(SB), R4
-	MOVD R4, 944(R3)
+	MOVD R4, 936(R3)
 	MOVD $·handPromiseFinally(SB), R4
-	MOVD R4, 952(R3)
+	MOVD R4, 944(R3)
 	MOVD $·handSlotGet(SB), R4
-	MOVD R4, 960(R3)
+	MOVD R4, 952(R3)
 	MOVD $·handSlotSet(SB), R4
-	MOVD R4, 968(R3)
+	MOVD R4, 960(R3)
 	MOVD $·handQueueCallback(SB), R4
-	MOVD R4, 976(R3)
+	MOVD R4, 968(R3)
 	MOVD $·handPipeRead(SB), R4
-	MOVD R4, 984(R3)
+	MOVD R4, 976(R3)
 	MOVD $·handQueueJob(SB), R4
-	MOVD R4, 992(R3)
+	MOVD R4, 984(R3)
 	MOVD $·handSinkClosed(SB), R4
-	MOVD R4, 1000(R3)
+	MOVD R4, 992(R3)
 	MOVD $·handIsInstance(SB), R4
-	MOVD R4, 1008(R3)
+	MOVD R4, 1000(R3)
 	MOVD $·handGetLength(SB), R4
-	MOVD R4, 1016(R3)
+	MOVD R4, 1008(R3)
 	MOVD $·handMapSize(SB), R4
-	MOVD R4, 1024(R3)
+	MOVD R4, 1016(R3)
 	MOVD $·handSetSize(SB), R4
-	MOVD R4, 1032(R3)
+	MOVD R4, 1024(R3)
 	MOVD $·handSetProtoObj(SB), R4
-	MOVD R4, 1040(R3)
+	MOVD R4, 1032(R3)
 	MOVD $·handGetPrivate(SB), R4
-	MOVD R4, 1048(R3)
+	MOVD R4, 1040(R3)
 	MOVD $·handSetPrivate(SB), R4
-	MOVD R4, 1056(R3)
+	MOVD R4, 1048(R3)
 	MOVD $·handFieldGetter(SB), R4
-	MOVD R4, 1064(R3)
+	MOVD R4, 1056(R3)
 	MOVD $·handFieldRead(SB), R4
-	MOVD R4, 1072(R3)
+	MOVD R4, 1064(R3)
 	MOVD $·handClosureUpvalBox(SB), R4
-	MOVD R4, 1080(R3)
+	MOVD R4, 1072(R3)
 	MOVD $·handListAppend(SB), R4
-	MOVD R4, 1088(R3)
+	MOVD R4, 1080(R3)
 	MOVD $·handPyNewInstance(SB), R4
-	MOVD R4, 1096(R3)
+	MOVD R4, 1088(R3)
 	MOVD $·handPyStrLower(SB), R4
-	MOVD R4, 1104(R3)
+	MOVD R4, 1096(R3)
 	MOVD $·handPyStrUpper(SB), R4
-	MOVD R4, 1112(R3)
+	MOVD R4, 1104(R3)
 	MOVD $·handSiteMiss(SB), R4
-	MOVD R4, 1120(R3)
+	MOVD R4, 1112(R3)
 	MOVD $·handAddPrivate(SB), R4
-	MOVD R4, 1128(R3)
+	MOVD R4, 1120(R3)
 	MOVD $·handHasPrivate(SB), R4
-	MOVD R4, 1136(R3)
+	MOVD R4, 1128(R3)
 	MOVD $·handGetPrivateMethod(SB), R4
-	MOVD R4, 1144(R3)
+	MOVD R4, 1136(R3)
 	MOVD $·handNewRegExp(SB), R4
-	MOVD R4, 1152(R3)
+	MOVD R4, 1144(R3)
 	MOVD $·handDeleteIndex(SB), R4
-	MOVD R4, 1160(R3)
+	MOVD R4, 1152(R3)
 	MOVD $·handToString(SB), R4
-	MOVD R4, 1168(R3)
+	MOVD R4, 1160(R3)
 	MOVD $·handAsyncEnd(SB), R4
+	MOVD R4, 1168(R3)
+	MOVD $·handCallSpread(SB), R4
 	MOVD R4, 1176(R3)
 	RET
 
@@ -7840,6 +7840,86 @@ handoff:
 
 #include "asynccall_arm64.h"
 
+// handCallSpread: OpCallSpread (hand.go's HandCallSpread). R3: slot b, R4 its address, R5 the
+// elements, R6 their count, R8 the copy's end, R12 the count left.
+TEXT ·handCallSpread(SB), NOSPLIT|NOFRAME, $0-0
+	LSR  $16, R9, R3
+	AND  $0xFFFF, R3, R3
+	ADD  R3<<4, R0, R4
+	MOVD 32(R4), R7
+	CMP  $const_hkKindObject, R7
+	BNE  handoff
+	MOVWU 40(R4), R5
+	ADD  R5, R1, R5
+	MOVWU const_hkObjInt(R5), R5
+	CBZ  R5, handoff
+	ADD  R5, R1, R5
+	MOVBU (R5), R7
+	CMP  $const_hkTagElements, R7
+	BNE  handoff
+	MOVBU const_hkElemFmt(R5), R13
+	MOVWU const_hkElemLength(R5), R6
+	MOVWU const_hkElemCap(R5), R7
+	CMP  R7, R6
+	BHI  handoff
+	LSR  $32, R9, R7
+	AND  $0xFFFF, R7, R7
+	CMP  R7, R6
+	BHI  handoff
+	LDP  (R4), (R10, R11)
+	STP  (R10, R11), 48(R4)
+	LDP  16(R4), (R10, R11)
+	STP  (R10, R11), 64(R4)
+	ADD  $const_hkElemCellBase, R5, R5
+	ADD  $80, R4, R8
+	MOVD R6, R12
+	MOVD $const_hkKindNumber, R10
+	CMP  $const_hkElemFmtHoley, R13
+	BLS  copy
+	CMP  $const_hkElemFmtDouble, R13
+	BEQ  dcopy
+	CMP  $const_hkElemFmtInt32, R13
+	BNE  handoff
+icopy:
+	CBZ  R12, call
+	MOVD 8(R5), R11
+	SCVTFD R11, F0
+	FMOVD F0, R11
+	STP  (R10, R11), (R8)
+	ADD  $8, R5, R5
+	ADD  $16, R8, R8
+	SUB  $1, R12, R12
+	B    icopy
+dcopy:
+	CBZ  R12, call
+	MOVD 8(R5), R11
+	STP  (R10, R11), (R8)
+	ADD  $8, R5, R5
+	ADD  $16, R8, R8
+	SUB  $1, R12, R12
+	B    dcopy
+copy:
+	CBZ  R12, call
+	LDP  (R5), (R10, R11)
+	CMP  $const_hkKindMissing, R10
+	BEQ  handoff
+	CMP  $const_hkKindElemDesc, R10
+	BEQ  handoff
+	STP  (R10, R11), (R8)
+	ADD  $16, R5, R5
+	ADD  $16, R8, R8
+	SUB  $1, R12, R12
+	B    copy
+call:
+	AND  $0xFFFF, R9, R9
+	ADD  $3, R3, R3
+	ORR  R3<<16, R9, R9
+	ORR  R6<<32, R9, R9
+	MOVD ZR, R15
+	B    ·handCall(SB)
+handoff:
+	HANDOFF
+
 // handCallJS: the call of the JavaScript function in the scratch words hkScratch2 with this in
 // hkScratch0 and the c arguments from R3+32, as handCall's JS arm makes it: the forwarding builtins'
 // (Function.prototype.call and apply, Reflect.apply) last act. A host function with no kernel of its
@@ -14420,215 +14500,6 @@ answer:
 	OUTSLOT(R6)
 	MOVD $const_hkKindUndef, R7
 	STP  (R7, ZR), (R6)
-	JMP  (R17)
-refill:
-	REFILL(rebump)
-handoff:
-	HANDOFF
-
-// SPLICEREF leaves the array slice fold's ref i (bytecode.SliceRef*), a Number in slot i of the data
-// elements cell's slots at R4, in r.
-#define SPLICEREF(i, r) \
-	FMOVD (8+16*i)(R4), F0; \
-	FCVTZUD F0, r
-
-// handArraySplice: Array.prototype.splice(start[, deleteCount]) removing from an array whose species is
-// %Array%: an array object with no own named entry over %Array.prototype% (its internal cell an
-// elements cell of 16-byte slots, its length writable and within the capacity), the function's data
-// (value.FuncFastDataOff) the array slice fold's refs (bytecode.SliceRef*, as Numbers), whose recorded
-// entries are re-read as arraySpeciesDefaultFold reads them (S1-S6): ArraySpeciesCreate is then
-// ArrayCreate. start and deleteCount are Numbers, truncated: start counted from the end when negative,
-// deleteCount clamped to what follows start (all of it when not passed). From start on no element is a
-// hole or a descriptor. The removed elements go to a new array over an elements cell of exactly that
-// many slots, both bumped from the allocation buffer (the array's prototype the function's realm's
-// %Array.prototype%, its data's, which is the receiver's); the rest move down within the cell, the length
-// drops and the vacated slots read as holes (truncateDense). Items to insert, no argument, a position to
-// coerce, more than hkNewArrayMax removed, an array of more than hkScanMax bytes of slots and a full
-// buffer hand off. R10: the receiver, R11 its
-// elements cell, R7 the length, R12 the start, R13 the count removed.
-TEXT ·handArraySplice(SB), NOSPLIT|NOFRAME, $0-0
-	LSR  $32, R9, R5
-	AND  $0xFFFF, R5, R5
-	CBZ  R5, handoff
-	CMP  $2, R5
-	BHI  handoff
-	FASTDATA(R4, 8, R6)
-	ADD  $const_hkElemSlots, R4, R4
-	MOVD (R3), R6
-	CMP  $const_hkKindObject, R6
-	BNE  handoff
-	MOVWU 8(R3), R10
-	ADD  R10, R1, R10
-	MOVWU const_hkObjCount(R10), R6
-	CBNZ R6, handoff
-	MOVWU const_hkObjProto(R10), R6
-	SPLICEREF(1, R7)
-	CMP  R7, R6
-	BNE  handoff
-	// S1-S3: %Array.prototype%.constructor a data property holding %Array%.
-	SPLICEREF(3, R7)
-	CBZ  R7, handoff
-	ADD  R7, R1, R7
-	MOVWU const_hkProbeName(R7), R6
-	SPLICEREF(4, R8)
-	CMP  R8, R6
-	BNE  handoff
-	MOVWU const_hkProbeFlags(R7), R6
-	TST  $const_hkSpeciesBad, R6
-	BNE  handoff
-	MOVD const_hkProbeValue(R7), R6
-	CMP  $const_hkKindFunction, R6
-	BNE  handoff
-	MOVWU const_hkProbeValue+8(R7), R6
-	SPLICEREF(2, R8)
-	CMP  R8, R6
-	BNE  handoff
-	// S4-S6: %Array%[@@species] an accessor whose getter is the built-in one.
-	SPLICEREF(5, R7)
-	CBZ  R7, handoff
-	ADD  R7, R1, R7
-	MOVWU const_hkProbeName(R7), R6
-	SPLICEREF(6, R8)
-	CMP  R8, R6
-	BNE  handoff
-	MOVWU const_hkProbeFlags(R7), R6
-	AND  $const_hkSpeciesBad, R6, R6
-	CMP  $const_hkPropAccessor, R6
-	BNE  handoff
-	MOVWU const_hkProbeValue+8(R7), R6
-	ADD  R6, R1, R6
-	MOVD const_hkAccGetter(R6), R8
-	CMP  $const_hkKindFunction, R8
-	BNE  handoff
-	MOVWU const_hkAccGetter+8(R6), R8
-	SPLICEREF(7, R6)
-	CMP  R6, R8
-	BNE  handoff
-	// The receiver's elements.
-	MOVWU const_hkObjInt(R10), R11
-	CBZ  R11, handoff
-	ADD  R11, R1, R11
-	MOVBU (R11), R6
-	CMP  $const_hkTagElements, R6
-	BNE  handoff
-	MOVBU const_hkElemFmt(R11), R6
-	TST  $const_hkElemStride8, R6
-	BNE  handoff
-	MOVWU const_hkElemFlags(R11), R6
-	TST  $const_hkArrayLenRO, R6
-	BNE  handoff
-	MOVWU const_hkElemLength(R11), R7
-	MOVWU const_hkElemCap(R11), R6
-	CMP  R6, R7
-	BHI  handoff
-	LSL  $4, R7, R6
-	CMP  $const_hkScanMax, R6
-	BHI  handoff
-	MOVD 32(R3), R6
-	CBNZ R6, handoff
-	FMOVD 40(R3), F0
-	FCVTZSD F0, R12
-	TBZ  $63, R12, spos
-	ADDS R7, R12, R12
-	CSEL MI, ZR, R12, R12
-	B    count
-spos:
-	CMP  R7, R12
-	CSEL HI, R7, R12, R12
-count:
-	SUB  R12, R7, R13
-	CMP  $1, R5
-	BEQ  counted
-	MOVD 48(R3), R6
-	CBNZ R6, handoff
-	FMOVD 56(R3), F0
-	FCVTZSD F0, R6
-	CMP  $0, R6
-	CSEL LT, ZR, R6, R6
-	CMP  R13, R6
-	CSEL LT, R6, R13, R13
-counted:
-	CMP  $const_hkNewArrayMax, R13
-	BHI  handoff
-	// R14: the start's slot; no hole or descriptor from it to the end.
-	ADD  $const_hkElemSlots, R11, R14
-	ADD  R12<<4, R14, R14
-	SUB  R12, R7, R15
-	MOVD R14, R16
-scan:
-	CBZ  R15, scanned
-	MOVD (R16), R6
-	CMP  $const_hkKindMissing, R6
-	BEQ  handoff
-	CMP  $const_hkKindElemDesc, R6
-	BEQ  handoff
-	ADD  $16, R16, R16
-	SUB  $1, R15, R15
-	B    scan
-scanned:
-	// R8: the removed array, R9 its elements cell, R5 that cell's size.
-	LSL  $4, R13, R5
-	ADD  $const_hkElemCellBase, R5, R5
-rebump:
-	MOVD const_hkHeapNext(R1), R8
-	ADD  $const_hkExoObjTotal, R8, R9
-	ADD  R5, R9, R15
-	MOVD const_hkHeapLimit(R1), R6
-	CMP  R6, R15
-	BHI  refill
-	MOVD R15, const_hkHeapNext(R1)
-	ADD  R8, R1, R6
-	MOVD $const_hkExoObjHeader, R15
-	MOVD R15, (R6)
-	STP  (ZR, ZR), 8(R6)
-	MOVD ZR, 24(R6)
-	MOVD ZR, const_hkEntriesStart(R6)
-	SPLICEREF(1, R15)
-	MOVW R15, const_hkObjProto(R6)
-	MOVW R9, const_hkObjInt(R6)
-	ADD  R9, R1, R6
-	MOVD $const_hkTagElements, R15
-	CBZ  R13, header
-	ORR  $(const_hkElemFmtHoley<<24), R15, R15
-header:
-	ORR  R5<<32, R15, R15
-	MOVD R15, (R6)
-	ORR  R13<<32, R13, R15
-	MOVD R15, 8(R6)
-	MOVD ZR, 16(R6)
-	ADD  $const_hkElemSlots, R6, R6
-	// The removed slots, then the rest down over them, then holes where the tail was.
-	MOVD R13, R15
-	MOVD R14, R16
-rcopy:
-	CBZ  R15, shift
-	LDP.P 16(R16), (R5, R10)
-	STP.P (R5, R10), 16(R6)
-	SUB  $1, R15, R15
-	B    rcopy
-shift:
-	SUB  R12, R7, R15
-	SUB  R13, R15, R15
-mcopy:
-	CBZ  R15, holes
-	LDP.P 16(R16), (R5, R10)
-	STP.P (R5, R10), 16(R14)
-	SUB  $1, R15, R15
-	B    mcopy
-holes:
-	MOVD $const_hkKindMissing, R5
-	MOVD R13, R15
-hloop:
-	CBZ  R15, length
-	STP.P (R5, ZR), 16(R14)
-	SUB  $1, R15, R15
-	B    hloop
-length:
-	SUB  R13, R7, R7
-	MOVW R7, const_hkElemLength(R11)
-	OUTSLOT(R5)
-	MOVD $const_hkKindObject, R6
-	STP  (R6, R8), (R5)
 	JMP  (R17)
 refill:
 	REFILL(rebump)

@@ -3479,9 +3479,7 @@ func hostArrayToSorted(vm *VM, this value.Value, args []value.Value) (value.Valu
 }
 
 func hostArraySplice(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	if err := vm.armSplice(); err != nil {
-		return value.Undefined, err
-	}
+	vm.armArray()
 	objRef, length, err := vm.seqLen(this)
 	if err != nil {
 		return value.Undefined, err

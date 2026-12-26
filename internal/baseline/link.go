@@ -226,7 +226,7 @@ func (k *Linker) linkSplit(l *Linked, t *template, pc int, op bytecode.Op, cold,
 	for _, x := range t.Exits {
 		h := islandHandoff{Handoff: Handoff{At: cb + x - cold, SourcePC: uint32(pc), Owed: slices.Contains(t.Owed, x),
 			Return: slices.Contains(t.Returns, x)}}
-		h.Call = !h.Owed && op == bytecode.OpCall
+		h.Call = !h.Owed && (op == bytecode.OpCall || op == bytecode.OpCallSpread)
 		if reload > 0 {
 			h.NextOff, h.reload = int32(cb+reload-cold), true
 		}
@@ -621,7 +621,7 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 		for _, x := range t.Exits {
 			// A Python call's exits past its continuation are its CALL-DONE: the callee returned.
 			h := Handoff{At: base + x, SourcePC: uint32(pc), Owed: slices.Contains(t.Owed, x), Return: slices.Contains(t.Returns, x)}
-			h.Call = !h.Owed && (op == bytecode.OpCall || py && t.Resume > 0 && x > t.Resume)
+			h.Call = !h.Owed && (op == bytecode.OpCall || op == bytecode.OpCallSpread || py && t.Resume > 0 && x > t.Resume)
 			if reload > 0 {
 				h.NextOff = int32(base + reload) // the reload of a forwarded result
 			}

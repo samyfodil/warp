@@ -662,24 +662,27 @@ const (
 // array words that follow them. A jitcore builtin's match of a regexp reads RealmReWatchSlot, nonzero
 // while the realm's regexp protector stands, and the interned "lastIndex" at RealmReLastIndexSlot, and
 // notes the match it makes at RealmReLastSlot, ReLastWords words (ReLast*).
+// RealmArraySpeciesSlot is nonzero while an Array with no own properties over %Array.prototype% has
+// %Array% for species constructor.
 const (
-	RealmABProtoSlot     = RealmArgsIndexSlot + RealmArgsIndexKeys
-	RealmTAProtoSlot     = RealmABProtoSlot + 1
-	RealmTACtorSlot      = RealmTAProtoSlot + TAKindCount
-	RealmTypedArraySlot  = RealmTACtorSlot + TAKindCount
-	RealmTASpeciesSlot   = RealmTypedArraySlot + 1
-	RealmABSpeciesSlot   = RealmTASpeciesSlot + 1
-	RealmIterProtoSlot   = RealmABSpeciesSlot + 1
-	RealmResultSlot      = RealmIterProtoSlot + RealmIterWords
-	RealmReProtoSlot     = RealmResultSlot + ResultLayouts*ResultStride
-	RealmReLitSlot       = RealmReProtoSlot + 1
-	RealmCollSlot        = RealmReLitSlot + 1
-	RealmPrimStrSlot     = RealmCollSlot + 2*CollFields
-	RealmCollArrSlot     = RealmPrimStrSlot + PrimStrs
-	RealmReWatchSlot     = RealmCollArrSlot + CollArrFields
-	RealmReLastIndexSlot = RealmReWatchSlot + 1
-	RealmReLastSlot      = RealmReLastIndexSlot + 1
-	RealmProtoCellSize   = (RealmReLastSlot + ReLastWords) * 4
+	RealmABProtoSlot      = RealmArgsIndexSlot + RealmArgsIndexKeys
+	RealmTAProtoSlot      = RealmABProtoSlot + 1
+	RealmTACtorSlot       = RealmTAProtoSlot + TAKindCount
+	RealmTypedArraySlot   = RealmTACtorSlot + TAKindCount
+	RealmTASpeciesSlot    = RealmTypedArraySlot + 1
+	RealmABSpeciesSlot    = RealmTASpeciesSlot + 1
+	RealmIterProtoSlot    = RealmABSpeciesSlot + 1
+	RealmResultSlot       = RealmIterProtoSlot + RealmIterWords
+	RealmReProtoSlot      = RealmResultSlot + ResultLayouts*ResultStride
+	RealmReLitSlot        = RealmReProtoSlot + 1
+	RealmCollSlot         = RealmReLitSlot + 1
+	RealmPrimStrSlot      = RealmCollSlot + 2*CollFields
+	RealmCollArrSlot      = RealmPrimStrSlot + PrimStrs
+	RealmReWatchSlot      = RealmCollArrSlot + CollArrFields
+	RealmReLastIndexSlot  = RealmReWatchSlot + 1
+	RealmReLastSlot       = RealmReLastIndexSlot + 1
+	RealmArraySpeciesSlot = RealmReLastSlot + ReLastWords
+	RealmProtoCellSize    = (RealmArraySpeciesSlot + 1) * 4
 )
 
 // The words of the realm's last match a jitcore builtin made (RealmReLastSlot), which the legacy

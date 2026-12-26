@@ -642,6 +642,9 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			t.recordCallee(b, t.site.Callee)
 		}
 		t.callFn(a, b, c)
+	case bytecode.OpCallSpread:
+		t.siteRecord(a)
+		t.callVia(jitcore.HandCallSpread, a, b, c)
 	case bytecode.OpStrCharCodeAt, bytecode.OpArrayPush, bytecode.OpIsArray, bytecode.OpIsInteger,
 		bytecode.OpIsFinite, bytecode.OpIsNaN, bytecode.OpMathFloor, bytecode.OpMathCeil, bytecode.OpMathTrunc,
 		bytecode.OpMathAbs, bytecode.OpMathSqrt, bytecode.OpMathRound:
@@ -1484,16 +1487,27 @@ func (t *tmpl) storeImm(disp uint32, imm uint32) {
 
 func (t *tmpl) storeKind(s uint32, kind uint32) { t.storeImm(s, kind) }
 
+// siteRecord moves the callee's record word1 to R10: the resume's offset in the code, and dst.
+func (t *tmpl) siteRecord(dst uint16) {
+	t.a.emit(0x49, 0xBA) // mov r10, imm64
+	t.edge(EdgeSite)
+	t.a.u32(uint32(dst))
+}
+
+// callVia calls by kernel k with no cache, R10 set (siteRecord): HandCall, or HandCallSpread, whose
+// arguments are the elements of the array in slot base+2.
+func (t *tmpl) callVia(k jitcore.HandKernel, dst, base, argc uint16) {
+	t.a.emit(0x45, 0x31, 0xE4) // xor r12d, r12d: no cache
+	t.call(k, jitcore.Ops(dst, base, argc, 0))
+	t.outSlotTo(dst)
+}
+
 // callFn calls the function in slot base+1 with this in slot base and the argc slots after it, its
 // result into slot dst.
 func (t *tmpl) callFn(dst, base, argc uint16) {
-	t.a.emit(0x49, 0xBA) // mov r10, the callee's record word1: the resume's offset in the code, and dst
-	t.edge(EdgeSite)
-	t.a.u32(uint32(dst))
+	t.siteRecord(dst)
 	if t.callSite == 0 {
-		t.a.emit(0x45, 0x31, 0xE4) // xor r12d, r12d: no cache
-		t.call(jitcore.HandCall, jitcore.Ops(dst, base, argc, 0))
-		t.outSlotTo(dst)
+		t.callVia(jitcore.HandCall, dst, base, argc)
 		return
 	}
 	// A callee the cache names, a JavaScript function whose object's flags carry its flat id, is
@@ -1611,7 +1625,7 @@ func (t *tmpl) superBind(a, this uint16) {
 func (t *tmpl) call(k jitcore.HandKernel, ops uint64) {
 	ok := t.enter(k, ops)
 	t.handoff()
-	if k == jitcore.HandCall || k == jitcore.HandConstruct || k == jitcore.HandSuperCall {
+	if k == jitcore.HandCall || k == jitcore.HandCallSpread || k == jitcore.HandConstruct || k == jitcore.HandSuperCall {
 		t.t.Resume = len(t.a.buf) // where the callee's return stub comes back to
 	}
 	t.a.patchRel32At(ok, len(t.a.buf))

@@ -434,6 +434,7 @@ func (vm *VM) coreCall(c coreout.Call, x, y value.Value, region []value.Value, c
 	case coreout.CallArraySwap:
 		return value.Undefined, vm.arraySwap(region[0].Ref(), int64(y.Payload), int64(y.Kind))
 	case coreout.CallArraySpecies:
+		vm.armArray()
 		return value.Bool(vm.plainArraySpecies(region[0].Ref())), nil
 	case coreout.CallArraySliceGeneric:
 		return vm.arraySliceGeneric(region[0].Ref(), int64(y.Payload), int64(y.Kind))

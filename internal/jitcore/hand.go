@@ -290,10 +290,6 @@ const (
 	// HandPromiseResolve is Promise.resolve with this the realm's %Promise% (its function's data:
 	// %Promise%, %Promise.prototype%) while the realm's promise protector holds.
 	HandPromiseResolve
-	// HandArraySplice is Array.prototype.splice, a native builtin removing from an array whose
-	// species is %Array% (its data: the array slice fold's refs, bytecode.SliceRef*, set by its first
-	// call in Go).
-	HandArraySplice
 	// HandEncodeURIComponent is encodeURIComponent, a native builtin answering a String with nothing
 	// to escape with itself.
 	HandEncodeURIComponent
@@ -424,6 +420,11 @@ const (
 	// stub (code 0) or an await's park (the park's code): the code in AX (arm64 R0), the record's
 	// word1 in R10 (arm64 R6).
 	HandAsyncEnd
+	// HandCallSpread is OpCallSpread, R[a] = R[b+1](...R[b+2]) with this R[b], R[b+2] an array of at most c
+	// elements in 16-byte slots, none a hole or an accessor: this, the function and the elements
+	// copied into the frame from slot b+3 on (the compiler keeps c+2 slots free there), then HandCall
+	// of that region. Anything else hands off, slots b to b+2 as they were.
+	HandCallSpread
 	NumHand
 )
 
@@ -992,6 +993,7 @@ const (
 	hkArrayProto      = mem.HdrArrayProto
 	hkElemFmtDouble   = value.ElemFmtDouble
 	hkElemFmtHoley    = value.ElemFmtHoley
+	hkElemFmtInt32    = value.ElemFmtInt32
 	hkElemCellBase    = mem.CellHeaderSize + value.ElemSlotsOff
 	hkNewArrayMax     = 64
 	hkTagPropExt      = value.TagPropExt
