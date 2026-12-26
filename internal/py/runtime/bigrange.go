@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"fmt"
 	"math"
 	"math/big"
 
@@ -30,12 +31,31 @@ func (r *Runtime) toIndex(v Value) (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
-		if !isIntLike(iv) {
-			return Value{}, raise("TypeError", "__index__ returned non-int (type %s)", r.typeName(iv))
-		}
-		return r.toIndex(iv)
+		return r.intResult(iv, "__index__")
 	}
 	return Value{}, raise("TypeError", "'%s' object cannot be interpreted as an integer", r.typeName(v))
+}
+
+// intResult is the int that special method name returned, as PyNumber_Index and PyNumber_Long take
+// it: an exact int as it is, an instance of a strict subclass (bool too) as the int it carries,
+// with CPython's DeprecationWarning, and anything else a TypeError.
+func (r *Runtime) intResult(res Value, name string) (Value, error) {
+	if res.Kind == model.KInt || res.Kind == value.KindBigInt {
+		return res, nil
+	}
+	b, ok := r.baseOf(res)
+	switch {
+	case res.Kind == model.KBool:
+		b = Int(int64(res.Payload))
+	case !ok || !isIntLike(b):
+		return Value{}, raise("TypeError", "%s returned non-int (type %s)", name, r.typeName(res))
+	}
+	// The warning can run Python, and res, which nothing else holds, carries b.
+	mark := len(r.roots)
+	r.hold(res)
+	err := r.warn("DeprecationWarning", fmt.Sprintf("%s returned non-int (type %s).  The ability to return an instance of a strict subclass of int is deprecated, and may be removed in a future version of Python.", name, r.typeName(res)))
+	r.dropRoots(mark)
+	return b, err
 }
 
 // makeRange is range(stop) or range(start, stop[, step]).
@@ -46,6 +66,7 @@ func (r *Runtime) makeRange(args []Value) (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
+		r.hold(v) // across the next bound's __index__, which can run Python
 		vals[i] = v
 	}
 	start, stop, step := Int(0), vals[0], Int(1)

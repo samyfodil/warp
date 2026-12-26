@@ -273,15 +273,7 @@ func init() {
 				return None, nil
 			}
 		}
-		parts := make([]string, len(args))
-		for i, a := range args {
-			s, err := r.toStr(a)
-			if err != nil {
-				return Value{}, err
-			}
-			parts[i] = s
-		}
-		if err := r.printTo(file, parts, sep, end); err != nil {
+		if err := r.printTo(file, len(args), func(i int) (string, error) { return r.toStr(args[i]) }, sep, end); err != nil {
 			return Value{}, err
 		}
 		if f, ok := kw["flush"]; ok {

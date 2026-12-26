@@ -110,16 +110,36 @@ func (r *Runtime) aWithEnter(mgr Value) (Value, Value, error) {
 	if !ok2 {
 		return Value{}, Value{}, raise("TypeError", "'%s' object does not support the asynchronous context manager protocol (missed __aexit__ method)", r.typeName(mgr))
 	}
-	bound, err := r.newMethod(model.KMeth, exit, mgr)
-	if err != nil {
-		return Value{}, Value{}, err
-	}
-	res, err := r.callSpecial(enter, mgr)
+	res, bound, err := r.withEnter(mgr, enter, exit)
 	if err != nil {
 		return Value{}, Value{}, err
 	}
 	aw, err := r.awaitable(res)
 	return aw, bound, err
+}
+
+// withEnter is a with statement's entry, of mgr whose class has enter and exit: both read through
+// mgr, enter first, as _PyObject_LookupSpecial reads them (a descriptor's __get__ runs Python), then
+// enter called. bound is exit read through mgr, which the statement's end calls.
+func (r *Runtime) withEnter(mgr, enter, exit Value) (res, bound Value, err error) {
+	// A function binds without running Python, so it is called with mgr instead.
+	fn := isMethod(enter)
+	if !fn {
+		if enter, err = r.bindSpecial(enter, mgr); err != nil {
+			return Value{}, Value{}, err
+		}
+		r.hold(enter)
+	}
+	if bound, err = r.bindSpecial(exit, mgr); err != nil {
+		return Value{}, Value{}, err
+	}
+	r.hold(bound)
+	if fn {
+		res, err = r.callSpecial(enter, mgr)
+	} else {
+		res, err = r.call(enter, nil)
+	}
+	return res, bound, err
 }
 
 // callAwaitable calls fn and makes its result awaitable, as __aexit__'s is.

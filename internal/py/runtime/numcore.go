@@ -31,20 +31,23 @@ func (r *Runtime) divmod(a, b Value) (Value, error) {
 			return v, err
 		}
 	}
-	number := func(v Value) bool { v = r.unwrap(v); return isIntLike(v) || v.Kind == model.KFloat }
-	if !number(a) || !number(b) {
+	// The builtin numbers' nb_divmod computes on the numbers a subclass's instances carry, never
+	// through the subclass's own // and %.
+	ua, ub := r.unwrap(a), r.unwrap(b)
+	number := func(v Value) bool { return isIntLike(v) || v.Kind == model.KFloat }
+	if !number(ua) || !number(ub) {
 		return Value{}, raise("TypeError", "unsupported operand type(s) for divmod(): '%s' and '%s'", r.typeName(a), r.typeName(b))
 	}
-	if ua, ub := r.unwrap(a), r.unwrap(b); ua.Kind == model.KFloat || ub.Kind == model.KFloat {
+	if ua.Kind == model.KFloat || ub.Kind == model.KFloat {
 		if z, err := r.truth(ub); err == nil && !z {
 			return Value{}, raise("ZeroDivisionError", "float divmod()")
 		}
 	}
-	q, err := r.binary(bytecode.OpPyFloorDiv, a, b)
+	q, err := r.binary(bytecode.OpPyFloorDiv, ua, ub)
 	if err != nil {
 		return Value{}, err
 	}
-	m, err := r.binary(bytecode.OpPyMod, a, b)
+	m, err := r.binary(bytecode.OpPyMod, ua, ub)
 	if err != nil {
 		return Value{}, err
 	}

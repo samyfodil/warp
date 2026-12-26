@@ -114,7 +114,7 @@ func (vm *VM) numericBinop(op bytecode.Op, lhs, rhs value.Value) (value.Value, e
 	if lhs.IsSymbol() {
 		return value.Undefined, vm.throwType("Cannot convert a Symbol value to a number")
 	}
-	if rhs, err = vm.toPrimitiveErr(rhs, hintNumber); err != nil {
+	if rhs, err = vm.toPrimitiveAfter(lhs, rhs, hintNumber); err != nil {
 		return value.Undefined, err
 	}
 	if rhs.IsSymbol() {
@@ -148,7 +148,7 @@ func (vm *VM) bitBinop(op bytecode.Op, lhs, rhs value.Value) (value.Value, error
 	if lhs.IsSymbol() {
 		return value.Undefined, vm.throwType("Cannot convert a Symbol value to a number")
 	}
-	if rhs, err = vm.toPrimitiveErr(rhs, hintNumber); err != nil {
+	if rhs, err = vm.toPrimitiveAfter(lhs, rhs, hintNumber); err != nil {
 		return value.Undefined, err
 	}
 	if rhs.IsSymbol() {

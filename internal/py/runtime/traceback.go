@@ -1575,7 +1575,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		if err := r.printTo(out, []string{text}, "", "\n"); err != nil {
+		if err := r.printTo(out, 1, func(int) (string, error) { return text, nil }, "", "\n"); err != nil {
 			if !r.errIs(err, "UnicodeEncodeError") {
 				return Value{}, err
 			}
@@ -1600,7 +1600,7 @@ func init() {
 					return Value{}, err
 				}
 			}
-			if err := r.printTo(out, nil, "", "\n"); err != nil {
+			if err := r.printTo(out, 0, nil, "", "\n"); err != nil {
 				return Value{}, err
 			}
 		}

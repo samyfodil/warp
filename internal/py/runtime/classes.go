@@ -563,23 +563,32 @@ func (r *Runtime) callSpecialKw(fn, self Value, args []Value, kwn []string, kwv 
 	case fn.Kind == model.KDesc && r.descKind(fn) == descClass:
 		return r.callKw(r.descFn(fn, 0), append([]Value{r.classOf(self)}, args...), kwn, kwv)
 	}
-	if r.isDataDesc(fn) {
-		bound, err := r.dataDescGet(fn, self, "")
-		if err != nil {
-			return Value{}, err
-		}
-		r.hold(bound)
-		return r.callKw(bound, args, kwn, kwv)
+	bound, err := r.bindSpecial(fn, self)
+	if err != nil {
+		return Value{}, err
+	}
+	r.hold(bound)
+	return r.callKw(bound, args, kwn, kwv)
+}
+
+// bindSpecial is fn, a special method found on self's class, read through self as
+// _PyObject_LookupSpecial reads it: what a descriptor's __get__ returns, a function bound to self,
+// and anything without a __get__ as it is.
+func (r *Runtime) bindSpecial(fn, self Value) (Value, error) {
+	switch {
+	case isMethod(fn):
+		return r.newMethod(model.KMeth, fn, self)
+	case fn.Kind == model.KDesc && r.descKind(fn) == descStatic:
+		return r.descFn(fn, 0), nil
+	case fn.Kind == model.KDesc && r.descKind(fn) == descClass:
+		return r.newMethod(model.KMeth, r.descFn(fn, 0), r.classOf(self))
+	case r.isDataDesc(fn):
+		return r.dataDescGet(fn, self, "")
 	}
 	if get, _, ok := r.userDescriptor(fn); ok {
-		bound, err := r.call(get, []Value{fn, self, r.classOf(self)})
-		if err != nil {
-			return Value{}, err
-		}
-		r.hold(bound)
-		return r.callKw(bound, args, kwn, kwv)
+		return r.call(get, []Value{fn, self, r.classOf(self)})
 	}
-	return r.callKw(fn, args, kwn, kwv)
+	return fn, nil
 }
 
 var binDunders = map[bytecode.Op][2]string{

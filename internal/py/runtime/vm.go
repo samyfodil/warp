@@ -3002,15 +3002,11 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			if !ok2 {
 				return Value{}, raise("TypeError", "'%s' object does not support the context manager protocol (missed __exit__ method)", r.typeName(mgr))
 			}
-			bound, err := r.newMethod(model.KMeth, exit, mgr)
+			v, bound, err := r.withEnter(mgr, enter, exit)
 			if err != nil {
 				return Value{}, err
 			}
 			r.set(frame, int(c), bound)
-			v, err := r.callSpecial(enter, mgr)
-			if err != nil {
-				return Value{}, err
-			}
 			r.set(frame, int(a), v)
 		case bytecode.OpPyWithExit:
 			if _, err := r.call(r.get(frame, int(a)), []Value{None, None, None}); err != nil {

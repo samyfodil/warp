@@ -1388,7 +1388,7 @@ func (vm *VM) setGlobalRef(keyRef uint32, v value.Value) error {
 	g := vm.globalObj
 	if e, target := vm.globalInterceptor(); e != nil {
 		// V8 initializes a declared global with a store, which the setter sees before the global does.
-		hit, err := e.named.Set(value.NewObject(e.global), vm.keyValue(keyRef), v, true, false)
+		hit, err := vm.icCallSet(e.named, value.NewObject(e.global), vm.keyValue(keyRef), v, true, false)
 		if err != nil || hit {
 			return err
 		}
@@ -2446,7 +2446,7 @@ func (vm *VM) relational(op bytecode.Op, a, b value.Value) (bool, error) {
 	if a, err = vm.toPrimitiveErr(a, hintNumber); err != nil { // ToPrimitive(number): user valueOf/toString
 		return false, err
 	}
-	if b, err = vm.toPrimitiveErr(b, hintNumber); err != nil {
+	if b, err = vm.toPrimitiveAfter(a, b, hintNumber); err != nil {
 		return false, err
 	}
 	if a.IsSymbol() || b.IsSymbol() { // a symbol operand is not a string, so it reaches ToNumber and throws
@@ -2668,7 +2668,7 @@ func (vm *VM) jsAdd(l, r value.Value) (value.Value, error) {
 	if err != nil {
 		return value.Undefined, err
 	}
-	rhs, err := vm.toPrimitiveInline(r, hintDefault)
+	rhs, err := vm.toPrimitiveAfter(lhs, r, hintDefault)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -4768,9 +4768,13 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				err = vm.notCallableError(callee, vm.siteAt(curFunc, pc, entry))
 			}
 			if err == nil {
+				// A lone f(...x) reads x's own elements, which x need not keep: script run before a
+				// callee frame takes them (a proxy's trap lookup) can empty x.
+				mark := vm.holdRoots(args...)
 				vm.pubCall(frame, pc, entry)
 				res, err = vm.Call(vm.getReg(frame, b+1), vm.getReg(frame, b), args)
 				vm.callIPFrame = 0
+				vm.releaseRoots(mark)
 			}
 			if err != nil {
 				if catch(err) {

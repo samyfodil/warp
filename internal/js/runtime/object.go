@@ -933,6 +933,7 @@ func (vm *VM) createDataOnReceiver(keyRef uint32, v, receiver value.Value) (bool
 		if err != nil {
 			return false, err
 		}
+		t, h, _ = vm.proxyParts(rref) // the trap may have revoked it
 		if existing != value.Undefined {
 			if hasG, _ := vm.descGet(existing, "get"); hasG { // accessor descriptor
 				return false, nil
@@ -1322,7 +1323,7 @@ func (vm *VM) enumKeys(v value.Value) (value.Value, error) {
 			}
 			// A proxy level is NOT re-sorted: [[OwnPropertyKeys]] for a proxy is the trap's list verbatim
 			// (the index-first reordering is OrdinaryOwnPropertyKeys, which a trap bypasses).
-			proto, perr := vm.proxyGetProto(t, h)
+			proto, perr := vm.getProtoResult(o) // through o: the ownKeys trap may have revoked it
 			if perr != nil {
 				return value.Undefined, perr
 			}
@@ -2541,7 +2542,7 @@ func (vm *VM) forInVisit(objRef, keyRef uint32, name string) (bool, error) {
 			_, ev := vm.descGet(desc, "enumerable")
 			return vm.toBoolean(ev), nil
 		}
-		proto, perr := vm.proxyGetProto(t, h)
+		proto, perr := vm.getProtoResult(o) // through o: the trap may have revoked it
 		if perr != nil {
 			return false, perr
 		}
@@ -2735,6 +2736,8 @@ func (vm *VM) opSpread(dst, src value.Value, excluded []value.Value) error {
 		if err != nil {
 			return err
 		}
+		// The keys live in Go alone while each key's traps and getter run.
+		defer vm.releaseRoots(vm.holdRoots(keys...))
 		for _, k := range keys {
 			kr, name, kerr := vm.propKeyArg(k)
 			if kerr != nil {
@@ -2743,7 +2746,7 @@ func (vm *VM) opSpread(dst, src value.Value, excluded []value.Value) error {
 			if skip(kr) { // step 6.b — excluded BEFORE [[GetOwnProperty]]
 				continue
 			}
-			desc, derr := vm.proxyGetOwnProperty(t, h, kr)
+			desc, derr := vm.ownDescriptorResult(srcRef, kr) // through src: a trap may have revoked it
 			if derr != nil {
 				return derr
 			}

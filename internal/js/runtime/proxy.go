@@ -624,6 +624,8 @@ func (vm *VM) proxyOwnKeys(targetRef, handlerRef uint32) ([]value.Value, error) 
 	if err != nil {
 		return nil, err
 	}
+	// The keys live in Go alone, and a proxy target's traps below run JS.
+	defer vm.releaseRoots(vm.holdRoots(keys...))
 	seen := make(map[uint32]bool, len(keys))
 	for _, k := range keys {
 		if !k.IsString() && !k.IsSymbol() {
@@ -730,10 +732,13 @@ func (vm *VM) proxyGetOwnProperty(targetRef, handlerRef, keyRef uint32) (value.V
 	if res != value.Undefined && !res.IsObjectLike() {
 		return value.Undefined, vm.throwType("'getOwnPropertyDescriptor' on proxy: trap result is neither an object nor undefined")
 	}
+	// The result and the target's descriptor live in Go alone while a proxy target's traps run.
+	defer vm.releaseRoots(vm.holdRoots(res))
 	targetDesc, err := vm.ownDescriptorResult(targetRef, keyRef) // target.[[GetOwnProperty]] (proxy-aware)
 	if err != nil {
 		return value.Undefined, err
 	}
+	vm.holdRoots(targetDesc)
 	targetFound := targetDesc != value.Undefined
 	extensible, err := vm.isExtensibleResult(targetRef)
 	if err != nil {
@@ -813,6 +818,9 @@ func (vm *VM) proxyDefineOwnPropertyWith(targetRef, handlerRef, keyRef uint32, d
 			return false, err
 		}
 	}
+	// descObj, which may have just been made from rec, and the target's descriptor live in Go alone
+	// while the trap and a proxy target's traps run.
+	defer vm.releaseRoots(vm.holdRoots(descObj))
 	res, err := vm.call3(trap, vm.refValue(handlerRef), vm.refValue(targetRef), vm.keyValue(keyRef), descObj)
 	if err != nil {
 		return false, err
@@ -824,6 +832,7 @@ func (vm *VM) proxyDefineOwnPropertyWith(targetRef, handlerRef, keyRef uint32, d
 	if err != nil {
 		return false, err
 	}
+	vm.holdRoots(targetDesc)
 	extensible, err := vm.isExtensibleResult(targetRef)
 	if err != nil {
 		return false, err
@@ -861,11 +870,15 @@ func (vm *VM) proxyDefineOwnPropertyWith(targetRef, handlerRef, keyRef uint32, d
 
 // proxyEnumerableStringKeys is EnumerableOwnPropertyNames for a proxy (Object.keys / for-in / JSON):
 // the own string keys whose [[GetOwnProperty]] descriptor exists and is enumerable, in trap order.
-func (vm *VM) proxyEnumerableStringKeys(targetRef, handlerRef uint32) ([]value.Value, error) {
-	keys, err := vm.proxyOwnKeys(targetRef, handlerRef)
+// Each step reads the proxy's handler afresh, as a trap may have revoked it.
+func (vm *VM) proxyEnumerableStringKeys(proxyRef uint32) ([]value.Value, error) {
+	t, h, _ := vm.proxyParts(proxyRef)
+	keys, err := vm.proxyOwnKeys(t, h)
 	if err != nil {
 		return nil, err
 	}
+	// The keys live in Go alone while each getOwnPropertyDescriptor trap runs.
+	defer vm.releaseRoots(vm.holdRoots(keys...))
 	var out []value.Value
 	for _, k := range keys {
 		if !k.IsString() {
@@ -875,7 +888,7 @@ func (vm *VM) proxyEnumerableStringKeys(targetRef, handlerRef uint32) ([]value.V
 		if err != nil {
 			return nil, err
 		}
-		desc, err := vm.proxyGetOwnProperty(targetRef, handlerRef, kr)
+		desc, err := vm.ownDescriptorResult(proxyRef, kr)
 		if err != nil {
 			return nil, err
 		}
@@ -1005,6 +1018,7 @@ func (vm *VM) proxyGetProto(targetRef, handlerRef uint32) (value.Value, error) {
 	if res != value.Null && !res.IsObjectLike() {
 		return value.Undefined, vm.throwType("'getPrototypeOf' on proxy: trap returned neither object nor null")
 	}
+	defer vm.releaseRoots(vm.holdRoots(res)) // in Go alone while a proxy target's traps run
 	ext, err := vm.isExtensibleResult(targetRef)
 	if err != nil {
 		return value.Undefined, err

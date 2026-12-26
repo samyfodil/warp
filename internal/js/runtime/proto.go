@@ -174,6 +174,9 @@ func (vm *VM) ordinaryHasInstance(c, o value.Value) (bool, error) {
 	if !target.IsObjectLike() {
 		return false, vm.throwType("the right-hand side of 'instanceof' has a non-object prototype")
 	}
+	// A getter or a proxy trap may have made target, which then only Go holds while the walk's traps
+	// run and can collect, as V8's OrdinaryHasInstance holds it in a handle.
+	defer vm.releaseRoots(vm.holdRoots(target))
 	// Walk o's prototype chain via [[GetPrototypeOf]] — a proxy link (here or further up) consults
 	// its getPrototypeOf trap rather than the raw ObjProtoOff slot.
 	for cur := o.Ref(); ; {

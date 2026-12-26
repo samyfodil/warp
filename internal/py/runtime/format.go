@@ -833,6 +833,7 @@ func (r *Runtime) strFormat(format string, args []Value, kw map[string]Value, ma
 			if !p.hasField {
 				continue
 			}
+			mark := len(r.roots)
 			v, err := r.formatField(p.field, args, kw, mapping, &auto, &manual)
 			if err != nil {
 				return "", err
@@ -844,11 +845,13 @@ func (r *Runtime) strFormat(format string, args []Value, kw map[string]Value, ma
 			}
 			spec := p.spec
 			if p.expand {
+				r.hold(v) // across the spec's own fields, which can run Python
 				if spec, err = build(spec, depth-1); err != nil {
 					return "", err
 				}
 			}
 			s, err := r.format(v, spec)
+			r.dropRoots(mark)
 			if err != nil {
 				return "", err
 			}

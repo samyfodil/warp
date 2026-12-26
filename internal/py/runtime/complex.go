@@ -270,38 +270,44 @@ func (r *Runtime) complexNew(args []Value, kw map[string]Value) (Value, error) {
 		}
 		return r.newComplex(c)
 	}
-	part := func(v Value, which string) (cplx, error) {
-		if fn, ok := r.special(v, "__complex__"); ok {
+	// As complex_new: the first argument through its __complex__, the second never; either one a
+	// complex as it is, else its float. The bool reports a complex part.
+	part := func(v Value, first bool) (cplx, bool, error) {
+		var err error
+		if fn, ok := r.special(v, "__complex__"); ok && first {
 			res, err := r.callSpecial(fn, v)
 			if err != nil {
-				return cplx{}, err
+				return cplx{}, false, err
 			}
-			v = res
+			if u := r.unwrap(res); u.Kind == model.KComplex {
+				return r.cplxOf(u), true, nil
+			}
+			return cplx{}, false, raise("TypeError", "__complex__ returned non-complex (type %s)", r.typeName(res))
+		}
+		if u := r.unwrap(v); u.Kind == model.KComplex {
+			return r.cplxOf(u), true, nil
 		}
 		if fn, ok := r.special(v, "__float__"); ok {
-			res, err := r.callSpecial(fn, v)
-			if err != nil {
-				return cplx{}, err
+			if v, err = r.callSpecial(fn, v); err != nil {
+				return cplx{}, false, err
 			}
-			v = res
 		}
 		c, ok, err := r.asCplx(v)
 		if err == nil && !ok {
-			if which == "first argument" {
-				which += " must be a string or a number"
-			} else {
-				which += " must be a number"
+			which := "second argument must be a number"
+			if first {
+				which = "first argument must be a string or a number"
 			}
 			err = raise("TypeError", "complex() %s, not '%s'", which, r.typeName(v))
 		}
-		return c, err
+		return c, false, err
 	}
-	// As complex_new: the cross terms only when an argument is itself complex, so a signed zero
-	// survives.
-	var a, b cplx
+	// The cross terms only when a part is complex, so a signed zero survives.
+	var a cplx
+	var aComplex bool
 	var err error
 	if okRe {
-		if a, err = part(re, "first argument"); err != nil {
+		if a, aComplex, err = part(re, true); err != nil {
 			return Value{}, err
 		}
 	}
@@ -309,14 +315,15 @@ func (r *Runtime) complexNew(args []Value, kw map[string]Value) (Value, error) {
 		if im.Kind == value.KindString {
 			return Value{}, raise("TypeError", "complex() second arg can't be a string")
 		}
-		if b, err = part(im, "second argument"); err != nil {
+		b, bComplex, err := part(im, false)
+		if err != nil {
 			return Value{}, err
 		}
 		res := cplx{a.re, b.re}
-		if im.Kind == model.KComplex {
+		if bComplex {
 			res.re -= b.im
 		}
-		if re.Kind == model.KComplex {
+		if aComplex {
 			res.im += a.im
 		}
 		return r.newComplex(res)

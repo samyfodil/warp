@@ -196,15 +196,23 @@ func (r *Runtime) mathProd(args []Value) (Value, error) {
 	if len(args) == 2 {
 		acc = args[1]
 	}
+	mark := len(r.roots)
 	for {
 		x, ok, err := r.next(it)
 		if err != nil || !ok {
 			return acc, err
 		}
+		// The item is held across the product: the left operand's method can let go of it and run
+		// Python before the item's reflected one is called.
+		r.hold(x)
 		if acc, err = r.binary(bytecode.OpPyMul, acc, x); err != nil {
 			return Value{}, err
 		}
-		r.hold(acc)
+		// The last product and the item are let go of, as math_prod's Py_SETREF and Py_DECREF.
+		r.keepRoots(mark, acc)
+		if r.gcDue() {
+			r.autoGC()
+		}
 	}
 }
 
@@ -408,7 +416,11 @@ func (r *Runtime) mathSumprod(args []Value) (Value, error) {
 	intUsed, fltUsed := false, false
 	var flt tripleLength
 	pdone, qdone := false, false
+	mark := len(r.roots)
 	for {
+		// What the last step held is let go of, the total kept, so a long input's items and products
+		// do not pile up.
+		r.keepRoots(mark, total)
 		var p, q Value
 		var pok, qok bool
 		if !pdone {
@@ -416,12 +428,18 @@ func (r *Runtime) mathSumprod(args []Value) (Value, error) {
 				return Value{}, err
 			}
 			pdone = !pok
+			if pok {
+				r.hold(p) // across the next of the second iterator and the product, which can run Python
+			}
 		}
 		if !qdone {
 			if q, qok, err = r.next(qit); err != nil {
 				return Value{}, err
 			}
 			qdone = !qok
+			if qok {
+				r.hold(q)
+			}
 		}
 		finished := !pok && !qok
 		if !finished && (!pok || !qok) {

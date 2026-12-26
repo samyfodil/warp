@@ -91,13 +91,30 @@ func (r *Runtime) nextTool(ref mem.Ref) (Value, bool, error) {
 	if fn.Kind == model.KNone {
 		return Value{}, false, nil
 	}
+	// As calliter_iternext: a StopIteration from the callable ends the iteration as the sentinel does,
+	// and either lets go of both.
 	v, err := r.call(fn, nil)
+	if r.errIs(err, "StopIteration") {
+		r.setTS(ref, 0, None)
+		r.setTS(ref, 1, None)
+		return Value{}, false, nil
+	}
 	if err != nil {
 		return Value{}, false, err
 	}
-	if eq, err := r.equal(v, r.ts(ref, 1)); err != nil || eq {
-		r.setTS(ref, 0, None)
+	// The result is held across the comparison, which can run Python; the sentinel's __eq__ goes
+	// first, as calliter_iternext compares.
+	mark := len(r.roots)
+	r.hold(v)
+	eq, err := r.equal(r.ts(ref, 1), v)
+	r.dropRoots(mark)
+	if err != nil {
 		return Value{}, false, err
+	}
+	if eq {
+		r.setTS(ref, 0, None)
+		r.setTS(ref, 1, None)
+		return Value{}, false, nil
 	}
 	return v, true, nil
 }
@@ -257,6 +274,7 @@ func (r *Runtime) getterCall(f Value, obj Value) (Value, error) {
 		if vals[i], err = one(a); err != nil {
 			return Value{}, err
 		}
+		r.hold(vals[i]) // across the next item's or attribute's lookup, which can run Python
 	}
 	return r.newTuple(vals)
 }
@@ -270,28 +288,40 @@ func functoolsModule() {
 		if err != nil {
 			return Value{}, err
 		}
-		var acc Value
-		if len(args) == 3 {
+		// The result so far and the last call's arguments, which CPython's args tuple keeps until the
+		// next call, are held across the iterator's __next__ and the function: both run Python, which
+		// can collect.
+		mark := len(r.roots)
+		acc, started := Value{}, len(args) == 3
+		if started {
 			acc = args[2]
-		} else {
+		}
+		for {
 			x, ok, err := r.next(it)
 			if err != nil {
 				return Value{}, err
 			}
 			if !ok {
-				return Value{}, raise("TypeError", "reduce() of empty iterable with no initial value")
+				break
 			}
-			acc = x
-		}
-		for {
-			x, ok, err := r.next(it)
-			if err != nil || !ok {
-				return acc, err
+			if !started {
+				acc, started = x, true
+				r.keepRoots(mark, acc)
+				continue
+			}
+			r.keepRoots(mark, acc, x)
+			if r.gcDue() {
+				r.autoGC()
 			}
 			if acc, err = r.call(args[0], []Value{acc, x}); err != nil {
 				return Value{}, err
 			}
+			r.hold(acc)
 		}
+		if !started {
+			return Value{}, raise("TypeError", "reduce() of empty iterable with no initial value")
+		}
+		return acc, nil
 	})
 	partial := modFn("_functools", "partial", nil)
 	partialBuiltin = partial

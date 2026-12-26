@@ -39,24 +39,50 @@ func (r *Runtime) sliceBound(v Value) (int64, bool, error) {
 // sliceIndices resolves bounds against a sequence of length n as PySlice_Unpack and
 // PySlice_AdjustIndices do: the first index, the stop, the step and how many items the slice has.
 func (r *Runtime) sliceIndices(lo, hi, st Value, n int) (start, stop, step int64, length int, err error) {
-	step, ok, err := r.sliceBound(st)
+	b, err := r.sliceUnpack(lo, hi, st)
 	if err != nil {
 		return 0, 0, 0, 0, err
+	}
+	start, stop, step, length = b.adjust(n)
+	return start, stop, step, length, nil
+}
+
+// sliceBounds are a slice's bounds as PySlice_Unpack gives them. Their __index__ can run Python, which
+// can change a list, so its length is read after them (adjust).
+type sliceBounds struct {
+	start, stop, step int64
+	hasStart, hasStop bool
+}
+
+func (r *Runtime) sliceUnpack(lo, hi, st Value) (sliceBounds, error) {
+	var b sliceBounds
+	step, ok, err := r.sliceBound(st)
+	if err != nil {
+		return b, err
 	}
 	switch {
 	case !ok:
 		step = 1
 	case step == 0:
-		return 0, 0, 0, 0, raise("ValueError", "slice step cannot be zero")
+		return b, raise("ValueError", "slice step cannot be zero")
 	case step < -math.MaxInt64:
 		step = -math.MaxInt64
 	}
-	adjust := func(v Value, def int64) (int64, error) {
-		x, ok, err := r.sliceBound(v)
-		if err != nil || !ok {
-			return def, err
+	b.step = step
+	if b.start, b.hasStart, err = r.sliceBound(lo); err != nil {
+		return b, err
+	}
+	b.stop, b.hasStop, err = r.sliceBound(hi)
+	return b, err
+}
+
+// adjust is PySlice_AdjustIndices: the bounds against a sequence of length n.
+func (b sliceBounds) adjust(n int) (start, stop, step int64, length int) {
+	ln, step := int64(n), b.step
+	clamp := func(x int64, ok bool, def int64) int64 {
+		if !ok {
+			return def
 		}
-		ln := int64(n)
 		switch {
 		case x < 0:
 			if x += ln; x < 0 {
@@ -71,25 +97,20 @@ func (r *Runtime) sliceIndices(lo, hi, st Value, n int) (start, stop, step int64
 				x = ln - 1
 			}
 		}
-		return x, nil
+		return x
 	}
-	defStart, defStop := int64(0), int64(n)
+	defStart, defStop := int64(0), ln
 	if step < 0 {
-		defStart, defStop = int64(n)-1, -1
+		defStart, defStop = ln-1, -1
 	}
-	if start, err = adjust(lo, defStart); err != nil {
-		return 0, 0, 0, 0, err
-	}
-	if stop, err = adjust(hi, defStop); err != nil {
-		return 0, 0, 0, 0, err
-	}
+	start, stop = clamp(b.start, b.hasStart, defStart), clamp(b.stop, b.hasStop, defStop)
 	switch {
 	case step > 0 && start < stop:
 		length = int((stop-start-1)/step + 1)
 	case step < 0 && stop < start:
 		length = int((start-stop-1)/-step + 1)
 	}
-	return start, stop, step, length, nil
+	return start, stop, step, length
 }
 
 func (r *Runtime) getSlice(obj, lo, hi, st Value) (Value, error) {
@@ -111,19 +132,22 @@ func (r *Runtime) getSlice(obj, lo, hi, st Value) (Value, error) {
 	if isBytesLike(obj) {
 		return r.bytesSlice(obj, lo, hi, st)
 	}
-	var n int
 	switch obj.Kind {
-	case model.KList, model.KTuple, model.KRange:
-		n, _ = r.length(obj)
-	case value.KindString:
-		n = r.strTextOf(mem.Ref(obj.Payload)).len()
+	case model.KList, model.KTuple, model.KRange, value.KindString:
 	default:
 		return Value{}, raise("TypeError", "'%s' object is not subscriptable", r.typeName(obj))
 	}
-	start, stop, step, length, err := r.sliceIndices(lo, hi, st, n)
+	b, err := r.sliceUnpack(lo, hi, st)
 	if err != nil {
 		return Value{}, err
 	}
+	var n int
+	if obj.Kind == value.KindString {
+		n = r.strTextOf(mem.Ref(obj.Payload)).len()
+	} else {
+		n, _ = r.length(obj)
+	}
+	start, stop, step, length := b.adjust(n)
 	whole := step == 1 && start == 0 && length == n
 	switch obj.Kind {
 	case model.KRange:
@@ -206,11 +230,11 @@ func (r *Runtime) setSlice(obj, lo, hi, st, val Value) error {
 		return raise("TypeError", "'%s' object does not support item assignment", r.typeName(obj))
 	}
 	ref := mem.Ref(obj.Payload)
-	n := r.listLen(ref)
-	start, stop, step, length, err := r.sliceIndices(lo, hi, st, n)
+	b, err := r.sliceUnpack(lo, hi, st)
 	if err != nil {
 		return err
 	}
+	start, stop, step, length := b.adjust(r.listLen(ref))
 	msg := "can only assign an iterable"
 	if step != 1 {
 		msg = "must assign iterable to extended slice"
@@ -222,16 +246,28 @@ func (r *Runtime) setSlice(obj, lo, hi, st, val Value) error {
 	if err != nil {
 		return err
 	}
+	// Iterating val ran Python, which can have changed the list: a step-1 slice is clamped to its
+	// length as list_ass_slice does, and an extended one that no longer fits is measured again.
+	n := r.listLen(ref)
 	if step != 1 {
-		if len(xs) != length {
+		mismatch := func() error {
 			return raise("ValueError", "attempt to assign sequence of size %d to extended slice of size %d", len(xs), length)
+		}
+		if len(xs) != length {
+			return mismatch()
+		}
+		if last := start + int64(length-1)*step; length > 0 && max(start, last) >= int64(n) {
+			if start, _, step, length = b.adjust(n); len(xs) != length {
+				return mismatch()
+			}
 		}
 		for i, x := range xs {
 			r.listSet(ref, int(start+int64(i)*step), x)
 		}
 		return nil
 	}
-	lo64, hi64 := start, max(stop, start)
+	lo64 := min(start, int64(n))
+	hi64 := min(max(stop, lo64), int64(n))
 	if err := r.listReserve(ref, max(len(xs)-int(hi64-lo64), 0)); err != nil {
 		return err
 	}
@@ -508,6 +544,7 @@ func (r *Runtime) enumerate(v, start Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
+	r.hold(start) // across the iterable's __iter__
 	it, err := r.getIter(v)
 	if err != nil {
 		return Value{}, err
@@ -562,8 +599,12 @@ func (r *Runtime) nextZip(ref mem.Ref) (Value, bool, error) {
 	}
 	strict := r.intField(ref, 0) != 0
 	xs := make([]Value, n)
+	mark := len(r.roots)
 	for i := range xs {
 		x, ok, err := r.next(r.field(ref, 1+i))
+		if err != nil || !ok {
+			r.dropRoots(mark)
+		}
 		if err != nil {
 			return Value{}, false, err
 		}
@@ -593,10 +634,17 @@ func (r *Runtime) nextZip(ref mem.Ref) (Value, bool, error) {
 			}
 			return Value{}, false, nil
 		}
+		if i < n-1 {
+			r.hold(x) // across the next iterator's __next__, until the tuple holds it
+		}
 		xs[i] = x
 	}
 	t, err := r.newTuple(xs)
-	return t, err == nil, err
+	if err != nil {
+		return Value{}, false, err
+	}
+	r.keepRoots(mark, t)
+	return t, true, nil
 }
 
 // releaseIterSeq drops an ended iterator's instance sequence, and the instance it holds (iterOwner), as
@@ -758,9 +806,13 @@ func (r *Runtime) delSlice(obj, lo, hi, st Value) error {
 		return raise("TypeError", "'%s' object does not support item deletion", r.typeName(obj))
 	}
 	ref := mem.Ref(obj.Payload)
-	start, _, step, length, err := r.sliceIndices(lo, hi, st, r.listLen(ref))
-	if err != nil || length == 0 {
+	b, err := r.sliceUnpack(lo, hi, st)
+	if err != nil {
 		return err
+	}
+	start, _, step, length := b.adjust(r.listLen(ref))
+	if length == 0 {
+		return nil
 	}
 	if step == 1 {
 		return r.listDelete(ref, int(start), int(start)+length)

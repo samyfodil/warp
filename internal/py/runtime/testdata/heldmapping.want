@@ -1,0 +1,25 @@
+display [(1, 1), (2, 2)] ['delk 1', 'delv 1', 'delk 2', 'delv 2']
+dict [(1, 1), (2, 2)] ['delk 1', 'delv 1', 'delk 2', 'delv 2']
+update [(1, 1), (2, 2)] []
+call [('k', 1), ('kk', 2)] ['delk 1', 'delv 1', 'delk 2', 'delv 2', 'delv 1', 'delv 2']
+call dict [('k', 1), ('kk', 2)] ['delv 1', 'delv 2']
+collide dict mutated during update ['eq a', 'eq a', 'delc', 'delv 1']
+plain [('a', 'aa'), ('b', 'bb')]
+dup TypeError __main__.f() got multiple values for keyword argument 'a'
+dup2 TypeError __main__.f() got multiple values for keyword argument 'a'
+nonstr TypeError keywords must be strings
+nonstrdup TypeError __main__.f() got multiple values for keyword argument '1'
+notmapping TypeError __main__.f() argument after ** must be a mapping, not int
+keysattr TypeError __main__.f() argument after ** must be a mapping, not M
+getitemkey TypeError __main__.f() got multiple values for keyword argument 'a'
+keysnoniter TypeError M.keys() returned a non-iterable (type int)
+dictsub [('x', 1)]
+DI.keys
+DI.getitem q
+dictsubiter [('q', 7)]
+ordered [('a', 2), ('b', 1)]
+defaultdict [('c', 3)]
+gen [('g', 'gg'), ('h', 'hh')]
+displaymap {'a': 'aa'}
+displaynotmap TypeError M.keys() missing 1 required positional argument: 'self'
+nonstrfn TypeError keywords must be strings
