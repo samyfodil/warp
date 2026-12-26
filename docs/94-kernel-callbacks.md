@@ -67,48 +67,80 @@ instructions (2,520 an element), against 323 for the same loop written in JavaSc
 12.3M of comprehensions' 17.3M instructions a round (Sparkplug: 8.7M a round). Most of a call's cost
 is Go's entry into machine code (callIn, enterJS, the arg copy) and the collector work it causes.
 
-## The continuation frame
+## The continuation frame (built, shift 3)
 
-A kernel asks for a call with `B.CallJS(state, aux, first, fn, this, args...)`, the same in both
-kinds of run: it writes the call into the slots past the stack pointer (mem.OutSlot) laid out as the
-window of the frame below, and ends with `coreout.OutCallJS`.
+A kernel asks for a call with `B.CallJS(state, aux, first, fn, this, args...)` (at most
+`coreout.MaxCallJSArgs` arguments), the same in both kinds of run: it writes the call into the slots
+past the stack pointer (mem.OutSlot) laid out as the window of a frame (`coreout.CallJS*`), and ends
+with `coreout.OutCallJS`. A run that resumes reads its state with `B.ResumeCall`, the answer with
+`B.CallAnswer` and first with `B.CallFirst`, in a run from Go and in one machine code made again.
 
-- A run from the Go entry: Go makes the call from those slots (vm.Call) and runs the kernel again
-  with the answer, as after OutCall.
-- A run from machine code: the decline lands in handNativeLand, which sends OutCallJS to
-  handKernelCall. That writes a frame header at the stack pointer over the slots the kernel wrote,
-  so they become the window of a frame of the continuation function (below), and enters the callee
-  through handCallJS with the continuation frame as the caller.
+- A run from the Go entry: `vm.core` copies the call off the slots and makes it (vm.Call), then
+  runs the kernel again with the answer, as after OutCall. The first such call makes the
+  continuation function (`installKernelCont`) and runs the kernel again before it reads the slots,
+  because making the function runs script past the stack top.
+- A run from machine code: the decline lands in handNativeLand, whose decline path
+  (handNativeDecline) sends OutCallJS to handKernelCall once the continuation function exists
+  (mem.HdrKernelCont). handKernelCall writes a frame header at the stack pointer over the slots, so
+  they become the window of a frame of the continuation function, and enters the callee through
+  handCallJS with that frame as the caller.
 
-The continuation function is a flat function the VM compiles once (a JavaScript function of ten
-parameters, so its window has the slots below). Its native table entry's code address is
-handKernelResume, and its `shared.Fn` is a two-instruction stub that jumps there, for the driver's
-returns. Its frame is a real frame: the collector walks its slots as values, the unwinder pops it
-through its record, and the error stack shows it as the builtin's frame.
+The continuation function is an empty JavaScript function of `coreout.CallJSSlots` parameters,
+compiled once in the main realm and pinned. Its code is not its own: `jitcore.KernelContCode`, a
+handoff to handKernelHandoff and, where the call returns, a jump to handKernelResume (amd64: the
+handoff's HandoffLen bytes before the return; arm64: a `B` at the return and the handoff 4 bytes on).
+Its frame is a real frame: the collector walks its slots, the unwinder pops it through its record
+(it has no handlers), a trace shows it as the builtin's frame (kernelContTrace), and a callback's
+legacy `arguments` and `caller` read through it.
 
 | Window slot | Holds |
 | --- | --- |
-| 0 | the answer (the callee's out slot when a return goes through Go) |
+| 0 | raw, Number's kind: the builtin's function cell, the pending word (HdrCorePending) from bit 32 and the argument count from bit 48 |
 | 1, 2 | state and aux, raw words with Number's kind |
-| 3 | the first operand (map's result array): a value, a root while the callee runs |
-| 4 | the builtin call's ops word (CX), raw |
-| 5, 6, 7.. | the callee's this, the callee, up to three arguments |
-| NumRegs | the record: the builtin's caller (HdrCurrent) and its site's resume offset |
+| 3 | the first operand (Array.from's new array): a value, a root while the callee runs |
+| 4 | the builtin call's operands word (handCall's CX), raw |
+| 5, 6, 7.. | the callee's this, the callee, its arguments; the rest of the window zeroed |
+| NumRegs | the record: the builtin's caller (HdrCurrent) and the call site's resume offset with dst |
 | NumRegs+1, +2 | the builtin's this and its function object |
 
-The record makes the continuation frame look like an activation the builtin's call site made: a
-throw that unwinds through it reaches the caller at the call instruction, as for any callee.
+handKernelResume (the callee's return, the answer in the out slot past the frame) copies state,
+aux, first and the answer to the header words a resumed run reads (HdrCoreResume,
+HdrCoreResumeAux, HdrCoreCallY, HdrCoreCallX), writes `coreout.InResume` to HdrCoreOut, pops the
+frame, puts back the caller's window, constant pool, HdrCurrent and the scratch words handCall's host
+arm left (the function cell, the operands, the site's resume), and runs the kernel again, returning
+to handKernelLand with HdrCorePending set to the builtin's native field.
 
-handKernelResume (the callee's return, with the answer in the out slot) copies state, aux, first
-and the answer to the header words a resumed run reads (HdrCoreResume, HdrCoreResumeAux,
-HdrCoreCallY, HdrCoreCallX), pops the continuation frame, puts back the caller's window, constant
-pool and HdrCurrent, writes `coreout.InResume` to HdrCoreOut, and runs the kernel again from the
-call site's registers, returning to handKernelLand. `B.ResumeCall` reads the header words in a run
-from Go and in a resumed one.
+A run made again that declines must not start the builtin again in Go: its callbacks already ran.
+handKernelLand's answer clears HdrCorePending and HdrCoreOut; its decline (handKernelDecline) sends a
+further OutCallJS to handKernelCall and makes any other the host call in place (handGoCall), where
+`vm.core` takes the pending word and runs the kernel in Go with the header words the machine run
+found, as the next run of its loop. A run made again must therefore be one that can be made again,
+which every Callback path already is. handKernelCall clears the pending word while the callee runs
+(a nested call of the same builtin from the callee is a fresh one) and keeps it in slot 0; a callee
+handCallJS does not enter (a host or bound function, a generator, another realm, a full stack)
+hands off to handKernelHandoff, which pops the frame, puts the pending word back and leaves the run
+to Go the same way. So machine code makes no call it could not finish, and Go never reads a call
+laid out in slots a frame may have taken.
 
-A resumed run that declines must not start the builtin again in Go, because its callbacks already
-ran. handKernelLand's decline path sets HdrCorePending (the kernel and the stack pointer) and makes
-the host call in place (handGoCall): `vm.core` then continues the kernel's loop in Go from the
-header words, making the pending call first when the decline was an OutCallJS that machine code
-could not make (a callee that is not a plain JavaScript function with code, a stack that cannot take
-the frames).
+## Measured (.13, warp node, instructions:u)
+
+| | before | after |
+| --- | --- | --- |
+| Array.from({length: 1000}, fn), a call | 2.49M (2,490 an element) | 0.62M (620 an element) |
+| float n=100000 | 1.905G, 27,704 handoffs | 1.344G, 461 handoffs |
+| comprehensions 50 | 1.108G, 3,142 handoffs | 0.977G, 2,241 handoffs |
+| chaos 100000 | 818M | 822M (noise; one Array.from) |
+
+float's handoffs were the constructs its Array.from callback makes: a callback Go calls runs with a
+host call pending, where a construct hands off.
+
+## Next
+
+- The rest of an element's 620 instructions is mostly the kernel run made again: its prologue's
+  guards and the chain walk (fromIndexFree) run once an element. A run that resumes can skip the
+  guards a fresh one made, and the chain walk can be one test of a protector.
+- Typed array callbacks (js_tacb.go, CallTAEach and kin) move to CallJS: a predicate's ToBoolean and
+  map's ToNumber in the kernel (a Callback where they run script), filter keeping kValue in its
+  scratch array before the call; reduce needs MaxCallJSArgs 4.
+- sort(cmp): a resumable merge sort kernel (TimSort's runs and merges as states), each comparison a
+  CallJS; comprehensions' 197 sorts a round are 8.7M instructions in Go now.
