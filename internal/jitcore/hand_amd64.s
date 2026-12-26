@@ -4592,7 +4592,7 @@ young:
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R10*1)
 	JEQ  handoff
 store:
-	MOVOU (DI)(CX*1), X0
+	MOVQ (DI)(CX*1), X0; MOVHPS 8(DI)(CX*1), X0
 	MOVOU X0, const_hkPropValue(SI)(AX*1)
 	JMP  R11
 inherited:
@@ -4816,7 +4816,7 @@ put:
 	SHRQ $32, CX
 	ANDQ $0xFFFF, CX
 	SHLQ $4, CX
-	MOVOU (DI)(CX*1), X0
+	MOVQ (DI)(CX*1), X0; MOVHPS 8(DI)(CX*1), X0
 	MOVOU X0, const_hkPropValue(SI)(AX*1)
 	INCL R8
 	MOVL R8, const_hkObjCount(SI)(R12*1)
@@ -6652,8 +6652,8 @@ izero:
 	MOVL BX, const_hkObjProto(SI)(AX*1)
 	MOVQ $const_hkKindObject, (DI)(R8*1)
 	MOVQ AX, 8(DI)(R8*1)
-	MOVOU (DI)(R8*1), X2
-	MOVOU 16(DI)(R8*1), X3
+	MOVQ (DI)(R8*1), X2; MOVHPS 8(DI)(R8*1), X2
+	MOVQ 16(DI)(R8*1), X3; MOVHPS 24(DI)(R8*1), X3
 	BTSQ $48, CX
 	JMP  ·handCallJS(SB)
 derived:
@@ -6663,8 +6663,8 @@ derived:
 	JNE  handoff
 	MOVQ $const_hkKindMissing, (DI)(R8*1)
 	MOVQ $0, 8(DI)(R8*1)
-	MOVOU (DI)(R8*1), X2
-	MOVOU 16(DI)(R8*1), X3
+	MOVQ (DI)(R8*1), X2; MOVHPS 8(DI)(R8*1), X2
+	MOVQ 16(DI)(R8*1), X3; MOVHPS 24(DI)(R8*1), X3
 	BTSQ $48, CX
 	BTSQ $50, CX
 	JMP  ·handCallJS(SB)
@@ -12705,7 +12705,7 @@ izero:
 	SHLQ $4, R9
 	MOVQ $const_hkKindObject, (DI)(R9*1)
 	MOVQ AX, 8(DI)(R9*1)
-	MOVOU (DI)(R9*1), X2
+	MOVQ (DI)(R9*1), X2; MOVHPS 8(DI)(R9*1), X2
 	MOVQ $const_hkKindFunction, R13
 	MOVQ R13, X3
 	MOVQ R12, X4

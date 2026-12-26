@@ -393,8 +393,7 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 	t.a.emit(0x0F, 0x57, 0xC9) // xorps xmm1, xmm1
 	move := func(first, n, at uint16) {
 		for i := range n {
-			t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+argument]
-			t.a.u32(slot(first + i))
+			t.a.load16(0, slot(first+i), 0x87)
 			t.a.emit(0xF3)
 			t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR12, mem.FrameHeaderSize+slot(at+i)) // movdqu [callee slot at+i], xmm0
 			t.a.emit(0xF3, 0x0F, 0x7F, 0x8F)                                                         // movdqu [rdi+argument], xmm1
@@ -405,8 +404,7 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 	}
 	if ctor {
 		// self: the instance, whose reference slot b keeps too.
-		t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+b]
-		t.a.u32(slot(b))
+		t.a.load16(0, slot(b), 0x87)
 		t.a.emit(0xF3)
 		t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR12, mem.FrameHeaderSize) // movdqu [callee slot 0], xmm0
 		move(b+1, c, 1)
@@ -416,8 +414,7 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 			t.pyLoadReg(pcRAX, slot(s))
 			t.pyLoadReg(pcR8, slot(s)+payloadOff)
 			t.pyIncRef(pcRAX, pcR8, pcR13, &never)
-			t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+argument]
-			t.a.u32(slot(s))
+			t.a.load16(0, slot(s), 0x87)
 			t.a.emit(0xF3)
 			t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR12, mem.FrameHeaderSize+slot(uint16(i))) // movdqu [callee slot i], xmm0
 		}
@@ -488,8 +485,7 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 		t.a.u32(uint32(value.KindFunction))
 		t.pyArenaMem(true, []byte{0x89}, pcR10, pcRSI, pcRAX, payloadOff) // mov [rsi+rax+8], r10
 	} else {
-		t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+b]
-		t.a.u32(slot(b))
+		t.a.load16(0, slot(b), 0x87)
 		t.a.emit(0xF3)
 		t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcRAX, 0) // movdqu [rsi+rax], xmm0
 		t.pyLoadReg(pcR10, slot(b)+payloadOff)

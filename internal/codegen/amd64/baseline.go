@@ -476,6 +476,26 @@ func (a *asm) dispOf(modrm int, d uint32) {
 	a.u32(d)
 }
 
+// load16 loads the 16-byte value at a memory operand into XMM0 as two 8-byte loads (movq, movhps): rm
+// is the ModRM byte (mod 10, reg 0) and its SIB byte if any, rex a REX prefix or 0. A frame slot's
+// kind and payload are mostly stored apart, and a 16-byte load cannot forward from two stores still
+// in the store buffer (it waits for both to commit); each 8-byte half can, and from a slot stored
+// whole too.
+func (a *asm) load16(rex byte, disp uint32, rm ...byte) {
+	a.emit(0xF3)
+	a.sse(rex, 0x7E, disp, rm)
+	a.sse(rex, 0x16, disp+8, rm)
+}
+
+func (a *asm) sse(rex, op byte, disp uint32, rm []byte) {
+	if rex != 0 {
+		a.emit(rex)
+	}
+	a.emit(0x0F, op)
+	a.emit(rm...)
+	a.dispOf(len(a.buf)-len(rm), disp)
+}
+
 func (a *asm) label() int { return len(a.buf) }
 
 // jLongCond emits a Jcc rel32 (0F cc) and returns its rel32's offset.
@@ -587,9 +607,8 @@ func (a *asm) frame(params, numRegs uint16, frameSlots uint32, argc bool) {
 	a.u32(frameSlots)
 	a.emit(0x4C, 0x8D, 0x54, sibRAX, mem.FrameHeaderSize) // lea r10, [rsi+rax+frameHeaderSize]
 	for i := range uint32(params) {
-		a.emit(0x42, 0x0F, 0x10, 0x84, 0x07) // movups xmm0, [rdi+r8+argument i]
-		a.dispSIB(32 + 16*i)
-		a.emit(0x41, 0x0F, 0x11, 0x82) // movups [r10+parameter i], xmm0
+		a.load16(0x42, 32+16*i, 0x84, 0x07) // argument i, which the caller may have stored in halves
+		a.emit(0x41, 0x0F, 0x11, 0x82)      // movups [r10+parameter i], xmm0
 		a.disp(16 * i)
 	}
 	if argc && params > 0 {
