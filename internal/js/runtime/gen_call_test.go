@@ -57,16 +57,19 @@ function run() {
   for (const o of objs(200)) { os += o.i; if (o.i % 50 === 0) ss += o.s; }
   log.push(os + ss);
   log.push(sum(exits(100)));
+  let w = 0;
+  for (let j = 0; j < 50; j++) for (const v of range(3)) w += v;
+  log.push(w);
   log.push(sum(build(0, 60)));
 }
 for (let i = 0; i < 3; i++) run();`
 
 // TestGenCallResumes steps generators from a for-of in machine code (handGenResume, handGenEnd):
 // the log is the bytecode tier's, with and without a collection at every allocation, and the steps
-// mostly bypass Go (genBaselineRuns counts the resumes Go drove).
+// mostly bypass Go (genBaselineRuns counts the resumes Go drove, genCallGoEnds the ends Go made).
 //
-// Ablate: leave value.ForOfGenNextID out of the for-of table (installIterStepBlock); every step goes
-// through Go.
+// Ablate: leave value.ForOfGenNextID out of the for-of table (installIterStepBlock), and every step
+// goes through Go; give a generator's return no template (the linker), and every last step ends in Go.
 func TestGenCallResumes(t *testing.T) {
 	want := ""
 	for _, native := range []bool{false, true} {
@@ -84,11 +87,14 @@ func TestGenCallResumes(t *testing.T) {
 			if s != want {
 				t.Errorf("native=%v stress=%v:\n got %s\nwant %s", native, stress, s, want)
 			}
-			// Three runs step generators over 4,000 times; Go drives the first step of each and the
-			// resumes of a delegating park.
-			t.Logf("native=%v stress=%v: %d resumes Go drove", native, stress, v.genBaselineRuns)
-			if native && v.genBaselineRuns > 1500 {
+			// Three runs step generators over 4,000 times; Go drives the resumes of a delegating park.
+			t.Logf("native=%v stress=%v: %d resumes Go drove, %d ends Go made", native, stress, v.genBaselineRuns, v.genCallGoEnds)
+			if native && v.genBaselineRuns > 1200 {
 				t.Errorf("native=%v stress=%v: Go drove %d resumes, want most in machine code", native, stress, v.genBaselineRuns)
+			}
+			// A generator's return ends its last step in machine code too (the return template).
+			if native && v.genCallGoEnds > 40 {
+				t.Errorf("native=%v stress=%v: Go made %d ends of resumes, want most in machine code", native, stress, v.genCallGoEnds)
 			}
 		}
 	}

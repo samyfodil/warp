@@ -770,7 +770,7 @@ func (k *Linker) instrTemplate(pc int, op bytecode.Op, a, b, c uint16) bool {
 	case op == bytecode.OpDefineProp && indexLikeKey(art, b):
 		// The kernel appends without the choke point that marks an object holding an index-like
 		// named key (value.ObjHasIndexedEntry), which the hole-skipping array methods consult.
-	case op != bytecode.OpReturn || !(covered != nil && covered[pc]) && !fn.IsGenerator && fn.DerivedThisBoxReg == 0:
+	case op != bytecode.OpReturn || !(covered != nil && covered[pc]) && !(fn.IsGenerator && fn.IsAsync) && fn.DerivedThisBoxReg == 0:
 		switch op {
 		case bytecode.OpGetProp:
 			d = keyFlags(art, c)
@@ -788,10 +788,10 @@ func (k *Linker) instrTemplate(pc int, op bytecode.Op, a, b, c uint16) bool {
 			if fn.DerivedCtor && fn.EnvRole == bytecode.EnvNone && !fn.TopLevelEval {
 				d = 1
 			}
-			// An async function's return leaves its code offset on the generator, as a park leaves
-			// its resume point (b 1, c and d jitcore.ParkOperands): there the promise hooks see the
-			// frame as its promise is resolved.
-			if fn.IsAsync {
+			// An async function's or a generator's return leaves its code offset on the generator, as a
+			// park leaves its resume point (b 1, c and d jitcore.ParkOperands): there the promise hooks
+			// see the frame as its promise is resolved, and a trace sees a generator's.
+			if fn.IsAsync || fn.IsGenerator {
 				b = 1
 				c, d = jitcore.ParkOperands(fn.Entry+uint32(pc+1)*bytecode.InstrSize, 0)
 			}

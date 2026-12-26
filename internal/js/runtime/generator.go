@@ -213,6 +213,7 @@ func (vm *VM) makeGenerator(fnVal value.Value, args []value.Value, this value.Va
 	if eerr := vm.runEntry(genCell); eerr != nil {
 		return value.Undefined, eerr
 	}
+	vm.noteGenStartNative(genCell)
 	obj, err := vm.newObjectSized(value.ExoObjBodySize)
 	if err != nil {
 		return value.Undefined, err

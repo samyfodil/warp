@@ -68,6 +68,7 @@ func (vm *VM) genCallEnd(dead, acct mem.Ref, v value.Value, done bool) (mem.Ref,
 	if done {
 		state = value.GenCompleted
 	}
+	vm.genCallGoEnds++
 	gen := vm.leaveGenCall(acct, state)
 	vm.mem.PopFrame(acct)
 	vm.retargetThrowingExit(dead, cf, cfi, off)
@@ -94,6 +95,7 @@ func (vm *VM) genCallOp(frame mem.Ref, idx int, ip uint32, acct mem.Ref) (uint32
 	if done {
 		state = value.GenCompleted
 	}
+	vm.genCallGoEnds++
 	gen := vm.leaveGenCall(acct, state)
 	vm.mem.PopFrame(acct)
 	vm.adoptFnRealm(idx)
@@ -148,6 +150,24 @@ func (vm *VM) markGenCharge(acct mem.Ref) {
 	vm.markGeneratorFrame(gen)
 	vm.tracer.Mark(mem.Ref(uint32(vm.mem.ReadUint64(acct + jitcore.AsyncCallHStack))))
 	vm.tracer.Mark(mem.Ref(uint32(vm.mem.ReadUint64(acct + jitcore.GenCallOut))))
+}
+
+// noteGenStartNative records on genCell, a generator parked at its start, the code offset its first
+// resume enters its function's machine code at, as a yield's template records its park's, so that
+// machine code resumes it (handGenResume) from the first step.
+func (vm *VM) noteGenStartNative(genCell uint32) {
+	if vm.readU32(genCell, value.GenStateOff) != value.GenStart {
+		return
+	}
+	target := vm.readU32(genCell, value.GenFuncOff)
+	f := vm.nativeFn(int(target))
+	if f == nil {
+		return
+	}
+	at := (vm.readU32(genCell, value.GenPcOff) - vm.protoRef(target).Entry) / bytecode.InstrSize
+	if int(at) < len(f.Offsets) {
+		vm.writeU32(genCell, value.GenNativeOff, uint32(f.Offsets[at]))
+	}
 }
 
 // lendIterScratch readies the VM's scratch iterator result for the step of a generator ITERNEXT's
