@@ -1575,8 +1575,7 @@ func (t *tmpl) pySetItem(a, b, c uint16) {
 	var s pySlow
 	t.pyDeathsCheck(&s, b)
 	t.pyLoad(a, b)
-	var x pyCallExits
-	calls := t.pySpecialCall(mem.PyCtorSetItemOff, &x, a, b, c)
+	calls := t.pySpecialCallCold(mem.PyCtorSetItemOff, a, b, c)
 	t.pySubscrBase(&s, b)
 	var store []int
 	t.pyElemOrDictSlot(&s, int(c), &store, &store)
@@ -1591,24 +1590,28 @@ func (t *tmpl) pySetItem(a, b, c uint16) {
 	t.pyDecRef(9, 11)
 	t.pyRelease()
 	t.edge(EdgeToNext)
+	t.pyColdFrom(&s)
+	t.handoff()
 	t.patchAll(store)
+	var ks pySlow
 	t.pyLoad(a, b)
-	t.pySubscrBase(&s, b)
+	t.pySubscrBase(&ks, b)
 	// The store kernel takes any key it hashes, a tuple, a function, a class or a module too: one
 	// that dies here is let go of as any death, or joins slow.
 	restore := t.pyLooseOperands(b, c)
 	if !t.owe && t.pyTestedDeath(b) {
-		t.pyUncountedReg(10, 13, &s)
+		t.pyUncountedReg(10, 13, &ks)
 	}
-	t.pyKernelCall(jitcore.GenPyDictStore, &s, [][2]byte{{9, 11}, {10, 12}}, []uint16{c}, t.handoff)
+	t.pyKernelCall(jitcore.GenPyDictStore, &ks, [][2]byte{{9, 11}, {10, 12}}, []uint16{c}, t.handoff)
 	t.pyRelease()
 	t.edge(EdgeToNext)
 	restore()
-	t.pyHandoff(&s)
+	t.pyHandoff(&ks)
 	if calls {
 		// The continuation: __setitem__ returned None, which the store drops, and the deaths go as
 		// any store's; another result is Go's to let go of.
-		t.pyCallResume(&x)
+		t.t.Resume = len(t.a.buf)
+		t.done = true
 		defer t.pyLooseOperands(b, c)()
 		t.ldrAbs(10, regArena, mem.HdrStackSP)
 		t.a.addX(10, regArena, 10)

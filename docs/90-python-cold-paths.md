@@ -54,12 +54,17 @@ As V8's deferred code and JSC's slow-path generators:
   the decline slot), owed exits, deaths one by one, the concat kernels, other kinds' truth, other
   cache-entry kinds, appends, class/host/builtin callees.
 
-Hot bytes after (amd64): ADD 265, JUMPIF 82, GETATTR 667, LOADMETHOD 576, SETATTR 698, CALL 831.
+Hot bytes after (amd64): ADD 265, JUMPIF 82, GETATTR 667, LOADMETHOD 576, SETATTR 698, CALL 831,
+RETURN of 8 registers 637 (was 1110, all inline), EQ 241 (524), GETITEM 963 (1341), CONTAINS 915
+(1288). RETURN keeps only the unrolled releases inline; a last reference, the loop that goes on past
+it and the clear-and-hand-off go cold. EQ/NE keep ints and floats; strs and identity go cold. The
+dict kernels' runs (a non-str key, a str key not yet hashed) and a dict subclass's base go cold.
+arm64 CALL: the builtin call and a class's construct are cold blocks; their ADRs point back to the
+continuation (an ADR's offset may be negative).
 
 ## Limits and next steps
 
 - The hot paths are still hundreds of bytes: a frame push, reference counts and guards inline. Past
   layout, the next lever is sharing: the call's frame push, the attribute guards and the counted
   write behind shared stubs or kernels, as Sparkplug calls builtins and CPython runs one interpreter.
-- RETURN, GETGLOBAL, GETITEM, FORITER, BUILDTUPLE and UNPACK are not split yet; arm64's CALL keeps its
-  order (its ADR continuations are patched by hand).
+- Not split yet: SETITEM, UNPACK, BUILD*, GETITER.

@@ -1683,7 +1683,7 @@ func (t *tmpl) pySetItem(a, b, c uint16) {
 	var slow []int
 	t.pyDeathsCheck(&slow, b)
 	t.pyLoad(a, b)
-	cont := t.pySpecialCall(mem.PyCtorSetItemOff, &slow, a, b, c)
+	calls := t.pySpecialCallCold(mem.PyCtorSetItemOff, a, b, c)
 	t.pySubscrBase(&slow)
 	var store []int
 	t.pyElemOrDictSlot(&slow, int(c), &store, &store)
@@ -1699,28 +1699,30 @@ func (t *tmpl) pySetItem(a, b, c uint16) {
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
+	t.coldFrom(slow)
+	t.handoff()
 	t.patchAll(store)
+	var kslow []int
 	t.pyLoad(a, b)
-	t.pySubscrBase(&slow)
+	t.pySubscrBase(&kslow)
 	// The store kernel takes any key it hashes, a tuple, a function, a class or a module too: one
 	// that dies here is let go of as any death, or joins slow.
 	restore := t.pyLooseOperands(b, c)
 	if !t.owe && t.pyTestedDeath(b) {
-		t.pyUncountedReg(pcRCX, &slow)
+		t.pyUncountedReg(pcRCX, &kslow)
 	}
-	t.pyRunKernelFrom(jitcore.GenPyDictStore, &slow, [][2]byte{{pcRAX, pcR8}, {pcRCX, pcR9}}, c)
+	t.pyRunKernelFrom(jitcore.GenPyDictStore, &kslow, [][2]byte{{pcRAX, pcR8}, {pcRCX, pcR9}}, c)
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
 	restore()
-	t.patchAll(slow)
+	t.patchAll(kslow)
 	t.handoff()
-	if cont >= 0 {
+	if calls {
 		// The continuation: __setitem__ returned None, which the store drops, and the deaths go as
 		// any store's; another result is Go's to let go of.
 		t.t.Resume = t.a.label()
 		t.done = true
-		t.a.patchRel32At(cont, t.t.Resume)
 		defer t.pyLooseOperands(b, c)()
 		t.a.emit(0x48, 0x8B, 0x4E, byte(mem.HdrStackSP)) // mov rcx, [rsi+HdrStackSP]
 		t.pyArenaMem(true, []byte{0x8B}, pcRAX, pcRSI, pcRCX, mem.FrameHeaderSize)
