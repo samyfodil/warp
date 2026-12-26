@@ -488,6 +488,97 @@ shnone: \
 shdone: \
 	MOVD t, const_hkScratch2(R1)
 
+// ICFILL: hand_amd64.s's, e the entry's base address, h and d registers (ZR for 0).
+#define ICFILL(e, key, h, d, t, l0, l1, l2) \
+	MOVWU const_hkICShape0(e), t; \
+	CMPW key, t; \
+	BEQ  l0; \
+	MOVWU const_hkICShape1(e), t; \
+	CMPW key, t; \
+	BEQ  l1; \
+	MOVWU const_hkICShape2(e), t; \
+	CMPW key, t; \
+	BEQ  l2; \
+	MOVWU const_hkICData2(e), t; \
+	MOVW t, const_hkICData3(e); \
+	MOVD const_hkICShape2(e), t; \
+	MOVD t, const_hkICShape3(e); \
+l2: \
+	MOVWU const_hkICData1(e), t; \
+	MOVW t, const_hkICData2(e); \
+	MOVD const_hkICShape1(e), t; \
+	MOVD t, const_hkICShape2(e); \
+l1: \
+	MOVWU const_hkICData0(e), t; \
+	MOVW t, const_hkICData1(e); \
+	MOVD const_hkICShape0(e), t; \
+	MOVD t, const_hkICShape1(e); \
+l0: \
+	MOVW h, const_hkICHand0(e); \
+	MOVW d, const_hkICData0(e); \
+	MOVW key, const_hkICShape0(e)
+
+// ICEMPTY: hand_amd64.s's, t scratch.
+#define ICEMPTY(r, t) \
+	STP  (ZR, ZR), (r); \
+	MOVD $-1, t; \
+	STP  (t, t), 16(r); \
+	STP  (t, t), 32(r); \
+	STP  (t, t), 48(r)
+
+// ICDEEPW: hand_amd64.s's.
+#define ICDEEPW(e, s, h, t, m) \
+	MOVWU h(e), t; \
+	LSRW $const_hkICKindS, t, t; \
+	SUB  $const_hkICDeep, t, t; \
+	CMPW $(const_hkICAbsent-const_hkICDeep), t; \
+	MOVWU s(e), t; \
+	CSELW LS, m, t, t; \
+	MOVW t, s(e)
+
+// ICGUARD: hand_amd64.s's.
+#define ICGUARD(e, ep, t, m, l) \
+	MOVWU const_hkICGuard(e), t; \
+	CMPW ep, t; \
+	BEQ  l; \
+	MOVW ep, const_hkICGuard(e); \
+	MOVD $-1, m; \
+	ICDEEPW(e, const_hkICShape0, const_hkICHand0, t, m); \
+	ICDEEPW(e, const_hkICShape1, const_hkICHand1, t, m); \
+	ICDEEPW(e, const_hkICShape2, const_hkICHand2, t, m); \
+	ICDEEPW(e, const_hkICShape3, const_hkICHand3, t, m); \
+l:
+
+// ICWAY: hand_amd64.s's.
+#define ICWAY(e, key, h, d, miss, l1, l2, l3, lh) \
+	MOVWU const_hkICShape0(e), h; \
+	CMPW key, h; \
+	BNE  l1; \
+	MOVWU const_hkICHand0(e), h; \
+	MOVWU const_hkICData0(e), d; \
+	B    lh; \
+l1: \
+	MOVWU const_hkICShape1(e), h; \
+	CMPW key, h; \
+	BNE  l2; \
+	MOVWU const_hkICHand1(e), h; \
+	MOVWU const_hkICData1(e), d; \
+	B    lh; \
+l2: \
+	MOVWU const_hkICShape2(e), h; \
+	CMPW key, h; \
+	BNE  l3; \
+	MOVWU const_hkICHand2(e), h; \
+	MOVWU const_hkICData2(e), d; \
+	B    lh; \
+l3: \
+	MOVWU const_hkICShape3(e), h; \
+	CMPW key, h; \
+	BNE  miss; \
+	MOVWU const_hkICHand3(e), h; \
+	MOVWU const_hkICData3(e), d; \
+lh:
+
 // handArith: R[a] = R[b] op R[c] for two Numbers, op + - * / % by the selector (0-3, 6), or R[b] + 1
 // (4) or R[b] - 1 (5) for a Number, NaN canonical. A Boolean, undefined or null is its Number
 // (ToNumber runs no code for them), unless a string makes + a concatenation. % takes two integers
@@ -1219,41 +1310,44 @@ primitive:
 	ADD  R14<<2, R4, R4
 	MOVWU const_hkBody(R4), R4
 	CBZ  R4, handoff
-	// The walk starts past the receiver, at its kind's prototype, whose proto arms it probes first.
+	// The walk starts past the receiver, at its kind's prototype, whose ways it probes first.
+	MOVW R4, R10
 	MOVD $(1|const_hkWalkArms), R7
 	B    ·handPropWalk(SB)
 object:
-	// The inline cache: the plain receiver's own entry at the second cached index, the template
-	// having probed the first.
+	// The inline cache: a plain receiver's way, then its own entry at the cached index.
 	MOVWU 8(R11), R4
 	ADD  R4, R1, R3
 	MOVWU const_hkObjInt(R3), R5
 	CBNZ R5, receiver
 	ADD  R15, R1, R14
-	// A shaped receiver: a shape way names the value's displacement in the cell, a plain data entry's
-	// (docs/45).
+	// A shaped receiver: a field way names the value's displacement in the cell, a plain data entry's
+	// (docs/45, docs/91).
 	MOVWU const_hkObjShape(R3), R6
 	CBZ  R6, ownidx
-	MOVWU const_hkICShape0(R14), R5
-	CMP  R5, R6
-	BNE  way1
-	MOVWU const_hkICSlot0(R14), R5
-	B    shaped
-way1:
-	MOVWU const_hkICShape1(R14), R5
-	CMP  R5, R6
-	BNE  ownidx
-	MOVWU const_hkICSlot1(R14), R5
-shaped:
+	ICWAY(R14, R6, R5, R13, ownidx, way1, way2, way3, shaped)
+	TSTW $const_hkICKindM, R5
+	BNE  shproto
 	ADD  R5, R3, R13
 	LDP  (R13), (R14, R15)
 	SLOTA
 	STP  (R14, R15), (R10)
 	JMP  (R17)
+shproto:
+	// hand_amd64.s's shproto: the walk starts at the prototype, its ways keyed by the shape.
+	LSRW $const_hkICKindS, R5, R5
+	CMP  $const_hkICByProto, R5
+	BEQ  ownidx
+	MOVWU const_hkObjProto(R3), R5
+	CBZ  R5, ownidx
+	MOVW R6, R10
+	MOVW R5, R4
+	MOVD $(1|const_hkWalkArms), R7
+	B    ·handPropWalk(SB)
 ownidx:
 	// The index's entry, in the direct block while its offset is below the block's size (the cell's
 	// size past the entries' start: a plain cell's capacity is its own).
-	MOVWU const_hkICOwnIdx2(R14), R5
+	MOVWU const_hkICIndex(R14), R5
 	MOVD $const_hkPropEntry, R6
 	MUL  R6, R5, R13
 	MOVWU const_hkCellSize(R3), R6
@@ -1297,8 +1391,8 @@ oentry:
 	B    receiver
 fnrecv:
 	// A function's own entries are a plain object's, in a cell its size gives the direct block of,
-	// while its internal cell is a function's (a callable proxy's is not): the inline cache's first
-	// index, which no template probed, then the second.
+	// while its internal cell is a function's (a callable proxy's is not): the inline cache's index,
+	// which no template probed.
 	MOVWU 8(R11), R4
 	ADD  R4, R1, R3
 	MOVWU const_hkObjInt(R3), R5
@@ -1307,21 +1401,7 @@ fnrecv:
 	CMP  $const_hkTagFuncCell, R5
 	BNE  receiver
 	ADD  R15, R1, R14
-	MOVWU const_hkBody(R14), R5
-	MOVD $const_hkPropEntry, R6
-	MUL  R6, R5, R13
-	MOVWU const_hkCellSize(R3), R6
-	SUB  $const_hkEntriesStart, R6, R6
-	CMP  R6, R13
-	BHS  ownidx
-	ADD  R3, R13, R10
-	ADD  $const_hkEntriesStart, R10, R10
-	MOVWU (R10), R5
-	CMP  R12, R5
-	BNE  ownidx
-	MOVWU 4(R10), R5
-	TST  $(const_hkPropAccessor|const_hkPropHidden), R5
-	BEQ  data
+	B    ownidx
 receiver:
 	MOVWU 8(R11), R4
 	MOVD ZR, R7
@@ -1358,7 +1438,8 @@ handoff:
 // is whether the walk finds the key; with keyOwn too it is [[GetOwnProperty]]'s (hasOwnProperty), a
 // typed array handing off, whose length is its prototype's; keyOut answers in the out slot.
 TEXT ·handPropWalk(SB), NOSPLIT|NOFRAME, $0-0
-	// R7 with hkWalkArms: R4 is a primitive's prototype, at depth 1, whose arms answer first.
+	// R7 with hkWalkArms: R4 is the prototype at depth 1 of a primitive or of a shaped receiver a way of
+	// its shape names, R10 the key of the ways that answer first.
 	TBZ  $const_hkWalkArmsBit, R7, level
 	AND  $(const_hkWalkArms-1), R7, R7
 	ADD  R4, R1, R3
@@ -1684,8 +1765,8 @@ bump:
 found:
 	// R10: the entry; R11 its block's cell (0 from the hash index). An accessor's getter is called.
 	TBNZ $const_hkKeyHasBit, R9, has
-	// A direct-block hit on a plain receiver is cached, one on its plain prototype in the proto arms,
-	// one past it in the chain arm.
+	// A direct-block hit on a plain receiver is cached, one on its plain prototype in a way keyed by it,
+	// one past it in a deep way.
 	CBNZ R7, protofill
 	MOVWU 4(R10), R13
 	TST  $const_hkPropAccessor, R13
@@ -1710,30 +1791,16 @@ ownfill:
 	UDIV R14, R13, R13
 	MOVD const_hkScratch1(R1), R14
 	ADD  R14, R1, R14
-	// The index takes the first way, the first's moving to the second.
-	MOVWU const_hkBody(R14), R15
-	CMP  R15, R13
-	BEQ  owned
-	MOVW R15, const_hkICOwnIdx2(R14)
-	MOVW R13, const_hkBody(R14)
-owned:
-	// A shaped receiver's non-shared entry fills shape way 0, the old way 0 moving to way 1.
+	MOVW R13, const_hkICIndex(R14)
+	// A shaped receiver's non-shared entry takes a field way: the value's displacement in the cell.
 	MOVWU const_hkObjShape(R3), R5
 	CBZ  R5, data
 	MOVD const_hkPropValue(R10), R6
 	CMP  $const_hkKindBox, R6
 	BEQ  data
-	MOVWU const_hkICShape0(R14), R6
-	CMP  R6, R5
-	BEQ  wayset
-	MOVW R6, const_hkICShape1(R14)
-	MOVWU const_hkICSlot0(R14), R6
-	MOVW R6, const_hkICSlot1(R14)
-wayset:
-	MOVW R5, const_hkICShape0(R14)
 	SUB  R3, R10, R6
 	ADD  $const_hkPropValue, R6, R6
-	MOVW R6, const_hkICSlot0(R14)
+	ICFILL(R14, R5, R6, ZR, R15, wf0, wf1, wf2)
 data:
 	ADD  $const_hkPropValue, R10, R13
 	MOVD (R13), R14
@@ -1751,8 +1818,8 @@ load:
 	STP  (R14, R15), (R10)
 	JMP  (R17)
 ownext:
-	// An entry past the direct block takes the second own way, its index from the receiver's chain
-	// (handGetProp's ownext), counted from the direct block's capacity.
+	// An entry past the direct block takes the index too, counted from the direct block's capacity
+	// along the receiver's chain (handGetProp's ownext).
 	MOVWU const_hkCellSize(R3), R15
 	SUB  $const_hkEntriesStart, R15, R15
 	MOVD $const_hkPropEntry, R14
@@ -1773,14 +1840,13 @@ oxfound:
 	ADD  R5, R13, R13
 	MOVD const_hkScratch1(R1), R14
 	ADD  R14, R1, R14
-	MOVW R13, const_hkICOwnIdx2(R14)
+	MOVW R13, const_hkICIndex(R14)
 	B    data
 protofill:
-	// R7 1: the receiver missed, and its prototype R4 (cell R3) holds the entry R10: the proto arms
-	// take its index, in the direct block or past it in the extension cells, as fillProtoIC fills
-	// them: arm 1 when empty or this prototype's, else arm 2 when empty or this prototype's, else arm 2
-	// moves to arm 1 and this prototype takes arm 2. A prototype with an internal cell is cached but
-	// for the keys the cell answers (protoKeyOK).
+	// R7 1: the receiver missed, and its prototype R4 (cell R3) holds the entry R10: a way keyed by the
+	// prototype takes its index, in the direct block or past it in the extension cells, as icFill
+	// fills it. A prototype with an internal cell is cached but for the keys the cell answers
+	// (protoKeyOK).
 	CMP  $1, R7
 	BNE  chainfound
 	LSR  $48, R9, R13
@@ -1838,26 +1904,18 @@ fcell:
 fext:
 	ADD  R5, R13, R13
 farm:
+	// Keyed by the prototype, kind 7; by the receiver's shape, kind 2, the prototype its data.
 	MOVD const_hkScratch1(R1), R14
 	ADD  R14, R1, R14
-	MOVWU const_hkICTok(R14), R15
-	CBZ  R15, parm1
-	CMP  R4, R15
-	BEQ  parm1
-	MOVWU const_hkICTok2(R14), R15
-	CBZ  R15, parm2
-	CMP  R4, R15
-	BEQ  parm2
-	MOVWU const_hkICIdx2(R14), R6
-	MOVW R15, const_hkICTok(R14)
-	MOVW R6, const_hkICIdx(R14)
-parm2:
-	MOVW R4, const_hkICTok2(R14)
-	MOVW R13, const_hkICIdx2(R14)
+	MOVWU const_hkWayKey(R1), R5
+	CMPW R4, R5
+	BNE  fshape
+	ORRW $(const_hkICByProto<<const_hkICKindS), R13, R6
+	ICFILL(R14, R4, R6, ZR, R15, pf0, pf1, pf2)
 	B    pfdone
-parm1:
-	MOVW R4, const_hkICTok(R14)
-	MOVW R13, const_hkICIdx(R14)
+fshape:
+	ORRW $(const_hkICProto<<const_hkICKindS), R13, R6
+	ICFILL(R14, R5, R6, R4, R15, ps0, ps1, ps2)
 pfdone:
 	MOVWU 4(R10), R13
 	TST  $const_hkPropAccessor, R13
@@ -1865,32 +1923,50 @@ pfdone:
 	B    data
 next:
 	TBNZ $const_hkKeyOwnBit, R9, absent
+	// R10: the receiver's shape, while it has no internal cell (which may own a numeric name).
+	MOVWU const_hkObjShape(R3), R10
+	MOVWU const_hkObjInt(R3), R13
+	CBZ  R13, nkey
+	MOVD ZR, R10
+nkey:
 	MOVWU const_hkObjProto(R3), R4
 	CBZ  R4, undefined
 	ADD  $1, R7, R7
 	CMP  $64, R7
 	BHS  handoff
-	// Past the receiver, the name's proto arms may hold its prototype's entry: the prototype's entry at
-	// an arm's index, the key with a data value (icProbeProto's arms).
+	// Past the receiver, the ways keyed by its shape, which proves the receiver lacks the name, or by its
+	// prototype may hold the prototype's entry: the entry at the way's index, the key with a data value
+	// (icProbeProto's way).
 	CMP  $1, R7
 	BNE  level
+	CMPW $0, R10
+	CSELW EQ, R4, R10, R10
 arms:
 	LSR  $48, R9, R13
 	TBNZ $2, R13, level
-	// The walk's start past the receiver, which a chain arm the walk fills records (chainfill).
+	// The walk's start past the receiver, whose links a deep or an absent way the walk fills marks
+	// (chainfill), and the ways' key R10. The way keyed so: R13 its handler, R8 its data.
 	MOVW R4, const_hkScratch3(R1)
+	MOVW R10, const_hkWayKey(R1)
 	MOVD const_hkScratch1(R1), R14
 	ADD  R14, R1, R14
-	MOVWU const_hkICTok(R14), R13
-	CMP  R4, R13
-	BNE  ptok2
-	MOVWU const_hkICIdx(R14), R13
+	ICWAY(R14, R10, R13, R8, level, arm1, arm2, arm3, armhit)
+	LSRW $const_hkICKindS, R13, R15
+	ANDW $const_hkICIndexM, R13, R13
+	// Kind 7 only under its prototype's key (hand_amd64.s's arms).
+	CMP  $const_hkICByProto, R15
+	BNE  akind
+	CMPW R4, R10
+	BNE  level
 	B    pidx
-ptok2:
-	MOVWU const_hkICTok2(R14), R13
-	CMP  R4, R13
-	BNE  chain
-	MOVWU const_hkICIdx2(R14), R13
+akind:
+	CMP  $const_hkICProto, R15
+	BEQ  pidx
+	CMP  $const_hkICDeep, R15
+	BEQ  chain
+	CMP  $const_hkICAbsent, R15
+	BEQ  chain
+	B    level
 pidx:
 	// R13: the arm's index in the prototype, its direct block first and then its extension cells.
 	ADD  R4, R1, R6
@@ -1963,21 +2039,16 @@ pcheck:
 	BNE  getter
 	B    data
 chain:
-	// R14: the name's entry, whose chain arm holds from this prototype while the chain epoch does: the
-	// name in the holder's entry at the arm's index, its direct block first and then its extension
-	// cells, still there by name and flags; or nowhere, for no holder.
-	MOVWU const_hkICChainTok(R14), R13
-	CMP  R4, R13
+	// R14: the inline cache entry, whose deep or absent way from this prototype holds while the chain
+	// epoch is its guard: the name in the holder R8's entry at index R13, its direct block first and
+	// then its extension cells, still there by name and flags; or nowhere, for no holder.
+	MOVWU const_hkSweepMirror(R1), R15
+	ADD  R15, R1, R15
+	MOVWU const_hkChainEpoch(R15), R15
+	MOVWU const_hkICGuard(R14), R6
+	CMP  R15, R6
 	BNE  level
-	MOVWU const_hkSweepMirror(R1), R13
-	ADD  R13, R1, R13
-	MOVWU const_hkChainEpoch(R13), R13
-	MOVWU const_hkICChainEpoch(R14), R15
-	CMP  R13, R15
-	BNE  level
-	MOVWU const_hkICChainHolder(R14), R8
 	CBZ  R8, absent
-	MOVWU const_hkICChainIdx(R14), R13
 	ADD  R8, R1, R6
 	MOVWU const_hkCellSize(R6), R15
 	MOVD $const_hkDirectProps, R5
@@ -2025,14 +2096,14 @@ chainfound:
 	MOVD R4, R8
 	B    chainfill
 undefined:
-	// The chain ended past the receiver's prototype: the chain arm records the name absent.
+	// The chain ended past the receiver's prototype: an absent way records the name.
 	CBZ  R7, absent
 	MOVD ZR, R8
 chainfill:
-	// R8: the holder R7 levels up whose entry R10 (in cell R3) the walk found, or 0 for none: the chain
-	// arm records it from the walk's start (mem.HdrScratch3) when the key is a name const that no
-	// internal cell on the way answers (protoKeyOK), and marks each link value.ObjAppendProto, which
-	// makes a new entry or prototype there bump the chain epoch the arm holds under.
+	// R8: the holder R7 levels up whose entry R10 (in cell R3) the walk found, or 0 for none: a deep
+	// or an absent way records it from the walk's start (mem.HdrScratch3) when the key is a name const
+	// that no internal cell on the way answers (protoKeyOK), and marks each link value.ObjAppendProto,
+	// which makes a new entry or prototype there bump the chain epoch the way holds under.
 	TBNZ $const_hkKeyHasBit, R9, cfdone
 	LSR  $48, R9, R13
 	TST  $7, R13
@@ -2107,16 +2178,19 @@ cfcell:
 cfext:
 	ADD  R5, R13, R13
 cfarm:
+	// A deep way for a holder, an absent one for none, keyed by the ways' key, under the epoch.
 	MOVD const_hkScratch1(R1), R14
 	ADD  R14, R1, R14
-	MOVWU const_hkScratch3(R1), R15
-	MOVW R15, const_hkICChainTok(R14)
-	MOVW R8, const_hkICChainHolder(R14)
-	MOVW R13, const_hkICChainIdx(R14)
+	ORRW $const_hkICAbsentH, R13, R6
+	CBZ  R8, cfkind
+	EORW $((const_hkICAbsent^const_hkICDeep)<<const_hkICKindS), R6, R6
+cfkind:
 	MOVWU const_hkSweepMirror(R1), R15
 	ADD  R15, R1, R15
 	MOVWU const_hkChainEpoch(R15), R15
-	MOVW R15, const_hkICChainEpoch(R14)
+	ICGUARD(R14, R15, R5, R13, cfguard)
+	MOVWU const_hkWayKey(R1), R15
+	ICFILL(R14, R15, R6, R8, R5, cf0, cf1, cf2)
 cfdone:
 	CBZ  R8, absent
 	MOVWU 4(R10), R13
@@ -3238,10 +3312,7 @@ kentry:
 	BEQ  kprobe
 	MOVW R12, (R14)(R16<<2)
 	ADD  $const_hkBody, R6, R13
-	STP  (ZR, ZR), (R13)
-	STP  (ZR, ZR), 16(R13)
-	STP  (ZR, ZR), 32(R13)
-	MOVD ZR, 48(R13)
+	ICEMPTY(R13, R14)
 	B    kwalk
 kprobe:
 	ADD  R4, R1, R3
@@ -3253,22 +3324,12 @@ kprobe:
 	CMP  $const_hkTagFuncCell, R13
 	BNE  kwalk
 kplain:
-	// Each own index's entry, in the direct block while its offset is below the block's size (the
-	// cell's size past the entries' start: a plain cell's capacity is its own).
+	// The index's entry, in the direct block while its offset is below the block's size (the cell's
+	// size past the entries' start: a plain cell's capacity is its own).
 	MOVWU const_hkCellSize(R3), R14
 	SUB  $const_hkEntriesStart, R14, R14
 	MOVD $const_hkPropEntry, R7
-	MOVWU const_hkBody(R6), R13
-	MUL  R7, R13, R13
-	CMP  R14, R13
-	BHS  kidx2
-	ADD  R3, R13, R10
-	ADD  $const_hkEntriesStart, R10, R10
-	MOVWU (R10), R13
-	CMP  R12, R13
-	BEQ  kown
-kidx2:
-	MOVWU const_hkICOwnIdx2(R6), R13
+	MOVWU const_hkICIndex(R6), R13
 	MUL  R7, R13, R13
 	CMP  R14, R13
 	BHS  kext
@@ -3282,7 +3343,7 @@ kext:
 	// An index past the direct block, below the count: the entry in the extension cell it falls in,
 	// R13 its offset past the direct block's end (handGetProp's ownext).
 	SUB  R14, R13, R13
-	MOVWU const_hkICOwnIdx2(R6), R10
+	MOVWU const_hkICIndex(R6), R10
 	MOVWU const_hkObjCount(R3), R14
 	CMP  R14, R10
 	BHS  kwalk
@@ -3930,10 +3991,7 @@ sentry:
 	ADD  R15, R13, R13
 	ADD  R13, R1, R13
 	ADD  $const_hkBody, R13, R13
-	STP  (ZR, ZR), (R13)
-	STP  (ZR, ZR), 16(R13)
-	STP  (ZR, ZR), 32(R13)
-	MOVD ZR, 48(R13)
+	ICEMPTY(R13, R14)
 sheld:
 	MOVD $const_hkICEntry, R13
 	MADD R13, R15, R16, R13
@@ -4347,8 +4405,19 @@ ordinary:
 	TBNZ $const_hkKeyComputedBit, R13, own
 	MOVWU const_hkScratch1(R1), R6
 	ADD  R6, R1, R6
+	// A shaped receiver's field way, whose entry the write checks as it would a found one's.
+	MOVWU const_hkObjShape(R4), R13
+	CBZ  R13, oindex
+	ICWAY(R6, R13, R8, R14, oindex, sp1, sp2, sp3, sphit)
+	TSTW $const_hkICKindM, R8
+	BNE  oindex
+	ADD  R8, R4, R6
+	SUB  $const_hkPropValue, R6, R6
+	MOVD R3, R11
+	B    write
+oindex:
 	// The cached index's entry, while it lies in the cell's direct block.
-	MOVWU const_hkBody(R6), R6
+	MOVWU const_hkICIndex(R6), R6
 	MOVD $const_hkPropEntry, R8
 	MUL  R8, R6, R6
 	MOVWU const_hkCellSize(R4), R8
@@ -4465,11 +4534,10 @@ found:
 	BHS  shapeway
 	MOVWU const_hkScratch1(R1), R14
 	ADD  R14, R1, R14
-	MOVW R13, const_hkBody(R14)
+	MOVW R13, const_hkICIndex(R14)
 shapeway:
-	// A shaped receiver's writable data entry R6 in its direct block, no shared slot, fills shape way 0
-	// with its value's displacement in the cell, the old way 0 moving to way 1 (the template's write
-	// takes it, docs/45).
+	// A shaped receiver's writable data entry R6 in its direct block, no shared slot, takes a field way:
+	// its value's displacement in the cell (the template's write takes it, docs/45, docs/91).
 	MOVWU const_hkObjShape(R4), R13
 	CBZ  R13, write
 	MOVWU 4(R6), R14
@@ -4482,17 +4550,9 @@ shapeway:
 	BEQ  write
 	MOVWU const_hkScratch1(R1), R14
 	ADD  R14, R1, R14
-	MOVWU const_hkICShape0(R14), R8
-	CMP  R8, R13
-	BEQ  swayset
-	MOVW R8, const_hkICShape1(R14)
-	MOVWU const_hkICSlot0(R14), R8
-	MOVW R8, const_hkICSlot1(R14)
-swayset:
-	MOVW R13, const_hkICShape0(R14)
 	SUB  R4, R6, R15
 	ADD  $const_hkPropValue, R15, R15
-	MOVW R15, const_hkICSlot0(R14)
+	ICFILL(R14, R13, R15, ZR, R8, sw0, sw1, sw2)
 write:
 	// R6: the entry, R11 its block's cell.
 	MOVWU 4(R6), R13
@@ -4561,23 +4621,22 @@ symbol:
 apphashless:
 	MOVD $1, R16
 	MOVD R3, R7
-	// The chain arm (handPropWalk's chain): from the receiver's prototype the key is nowhere while the
-	// chain epoch holds, so the entry is appended with no walk.
+	// An absent way (handPropWalk's chain): from the receiver's prototype the key is nowhere while the
+	// chain epoch is the guard, so the entry is appended with no walk.
 	LSR  $48, R9, R13
 	TBNZ $const_hkKeyComputedBit, R13, up
 	MOVWU const_hkObjProto(R4), R8
 	CBZ  R8, append
 	MOVWU const_hkScratch1(R1), R14
 	ADD  R14, R1, R14
-	MOVWU const_hkICChainTok(R14), R13
-	CMP  R8, R13
+	ICWAY(R14, R8, R13, R15, up, sa1, sa2, sa3, sahit)
+	LSRW $const_hkICKindS, R13, R13
+	CMP  $const_hkICAbsent, R13
 	BNE  up
-	MOVWU const_hkICChainHolder(R14), R13
-	CBNZ R13, up
 	MOVWU const_hkSweepMirror(R1), R13
 	ADD  R13, R1, R13
 	MOVWU const_hkChainEpoch(R13), R13
-	MOVWU const_hkICChainEpoch(R14), R15
+	MOVWU const_hkICGuard(R14), R15
 	CMP  R13, R15
 	BNE  up
 	B    append
@@ -4616,7 +4675,7 @@ upmeta:
 	BNE  handoff
 	B    own
 upend:
-	// The chain ended with no link holding the key: the chain arm records it absent from the
+	// The chain ended with no link holding the key: an absent way records it from the
 	// receiver's prototype on, marking each link as handPropWalk's chainfill does.
 	CMP  $2, R16
 	BLO  append
@@ -4651,13 +4710,12 @@ splain:
 	CBNZ R8, sflink
 	MOVWU const_hkScratch1(R1), R14
 	ADD  R14, R1, R14
-	MOVW R6, const_hkICChainTok(R14)
-	MOVW ZR, const_hkICChainHolder(R14)
-	MOVW ZR, const_hkICChainIdx(R14)
 	MOVWU const_hkSweepMirror(R1), R15
 	ADD  R15, R1, R15
 	MOVWU const_hkChainEpoch(R15), R15
-	MOVW R15, const_hkICChainEpoch(R14)
+	ICGUARD(R14, R15, R13, R8, sfguard)
+	MOVD $const_hkICAbsentH, R15
+	ICFILL(R14, R6, R15, ZR, R13, sf0, sf1, sf2)
 append:
 	// R7: where the entry goes, as handDefineProp places it: the direct block while it has room (its
 	// capacity, R8, from the cell's size), a young or remembered object; else, a young object's, the
@@ -6475,6 +6533,15 @@ izero:
 	SUB  $1, R12, R12
 	CBNZ R12, izero
 	MOVW R8, const_hkObjProto(R14)
+	// The constructor's instance root (value.FuncCtorShapeOff), while it is still its prototype's.
+	MOVWU const_hkFuncCtorShape(R4), R12
+	CBZ  R12, ishaped
+	ADD  R12, R1, R11
+	MOVWU const_hkShapeProto(R11), R11
+	CMPW R8, R11
+	BNE  ishaped
+	MOVW R12, const_hkObjShape(R14)
+ishaped:
 	MOVD $const_hkKindObject, R15
 	STP  (R15, R13), (R3)
 	STP  (R15, R13), const_hkScratch0(R1)
@@ -8981,7 +9048,7 @@ up:
 	CBNZ R5, chain
 keyok:
 	// The keyed inline cache (handGetIndex's), probed only: a plain object c's own entry at the key's
-	// first own index answers.
+	// index answers.
 	MOVWU const_hkKeyedIC(R1), R16
 	CBZ  R16, kmiss
 	MOVD $const_hkPHMul, R6
@@ -8998,7 +9065,7 @@ keyok:
 	MOVD $const_hkICEntry, R13
 	MADD R13, R14, R6, R14
 	// The index's entry, while its offset lies in the cell's direct block.
-	MOVWU const_hkBody(R14), R13
+	MOVWU const_hkICIndex(R14), R13
 	MOVD $const_hkPropEntry, R7
 	MUL  R7, R13, R13
 	MOVWU const_hkCellSize(R3), R7

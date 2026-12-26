@@ -914,7 +914,7 @@ type tmpl struct {
 	ic uint32
 	// callSite is the arena offset of the next call template's cache of its callee (SetCallSite).
 	callSite uint32
-	// shapes is whether the property templates probe the inline cache's shape ways (TemplateBuf.SetShapes).
+	// shapes is whether the property templates probe the inline cache's way 0 (TemplateBuf.SetShapes).
 	shapes bool
 	// fin is the operands the template reads from the forward registers, and fbool whether the one
 	// there is a Boolean (ForwardTemplate).
@@ -1164,10 +1164,10 @@ func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32) {
 		t.a.emit32(0x35000000 | 11) // cbnz w11
 	}
 	if e := t.siteIC(); e != 0 {
-		t.a.movImm64(12, uint64(e)+mem.CellHeaderSize)
+		t.a.movImm64(12, uint64(e)+mem.CellHeaderSize+value.ICIndexOff)
 		t.a.ldrRegW(12, regArena, 12) // ldr w12, [x1, x12]
 	} else {
-		ic := uint32(mem.CellHeaderSize) + uint32(c)*value.ICEntrySize
+		ic := uint32(mem.CellHeaderSize+value.ICIndexOff) + uint32(c)*value.ICEntrySize
 		t.ldrConstRef(12, nameIC)
 		t.a.addX(12, 12, regArena)
 		if ic/4 <= 0xFFF {
@@ -1212,42 +1212,45 @@ func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32) {
 	t.coldFrom(slow) // the kernel's call
 }
 
-// shapeRead is the read of a plain receiver, X10 its cell's address, W11 its shape: when that is one
-// of the inline cache entry's two shape ways, the way's displacement in the cell is that of name
-// const c's direct entry's value, a data value (docs/45: the shape proves it), which goes to slot a
-// and the next instruction. Anything else goes on past it.
+// way0 compares way 0 of the inline cache entry at address X(e), its shape and handler one doubleword,
+// with W(shape), a receiver's shape, into X(t): equal, and a field way (value.ICLoadField, no flags),
+// when bits 0-31 and 56-63 are zero, which the returned b.ne leaves for. X(t) is then the value's
+// displacement in the cell shifted left 32 (docs/91). An unshaped receiver's shape word, 0, is no
+// way's (an empty way's is value.ICWayEmpty).
+func (t *tmpl) way0(e, shape, tr byte) int {
+	if value.ICWayHandlerOff != value.ICWayShapeOff+4 || value.ICKindShift != 24 || (mem.CellHeaderSize+value.ICWayShapeOff)%8 != 0 {
+		panic("arm64: an inline cache way's shape and handler are not one doubleword")
+	}
+	// Bits 0-31 and 56-63: 40 ones rotated right by 8.
+	const mask = 1<<22 | 8<<16 | 39<<10
+	t.a.ldrX(tr, e, mem.CellHeaderSize+value.ICWayShapeOff)
+	t.a.emit32(0xCA000000 | uint32(shape)<<16 | uint32(tr)<<5 | uint32(tr)) // eor x(t), x(t), x(shape)
+	t.a.emit32(0xF200001F | mask | uint32(tr)<<5)                           // tst x(t), #mask
+	return t.a.bCond(condNE)
+}
+
+// shapeRead is the read of a plain receiver, X10 its cell's address, W11 its shape: when that is the
+// shape of the inline cache entry's way 0, a field way, the way's displacement in the cell is that of
+// name const c's direct entry's value, a data value (docs/45: the shape proves it), which goes to slot
+// a and the next instruction. Anything else goes on past it.
 func (t *tmpl) shapeRead(a, c uint16, nameIC uint32) {
-	const ic = mem.CellHeaderSize
-	miss := []int{len(t.a.buf)}
-	t.a.emit32(0x34000000 | 11) // cbz w11: unshaped
 	t.icRef(12, nameIC, c)
 	t.a.addX(12, 12, regArena)
-	t.a.ldrW(13, 12, ic+value.ICShape0Off)
-	t.a.emit32(0x6B0D017F) // cmp w11, w13
-	way1 := t.a.bCond(condNE)
-	t.a.ldrW(13, 12, ic+value.ICSlot0Off)
-	hit := len(t.a.buf)
-	t.a.addX(13, 10, 13) // the value
+	miss := t.way0(12, 11, 13)
+	t.a.emit32(0x8B400000 | 13<<16 | 32<<10 | 10<<5 | 13) // add x13, x10, x13, lsr #32: the value
 	t.ldpFwd(13, 0)
 	t.stpFwd(t.slot(a))
 	t.edge(EdgeToNext)
-	t.a.patchBCond(way1, len(t.a.buf))
-	t.a.ldrW(13, 12, ic+value.ICShape1Off)
-	t.a.emit32(0x6B0D017F) // cmp w11, w13
-	miss = append(miss, t.a.bCond(condNE))
-	t.a.ldrW(13, 12, ic+value.ICSlot1Off)
-	t.a.patchBUncond(t.a.bUncond(), hit)
-	t.patchAll(miss)
+	t.a.patchBCond(miss, len(t.a.buf))
 }
 
 // shapeWrite is SETPROP's write of slot c into the shaped receiver in slot a: when the receiver's
-// shape is one of the inline cache entry's two shape ways, the way's displacement in the cell is
+// shape is that of the inline cache entry's way 0, a field way, the way's displacement in the cell is
 // that of name const b's direct entry's value, a data value (docs/45), which, writable, takes slot
 // c's value in place when it needs no barrier (no reference, or a young or remembered receiver, as
 // mem.Barrier) and goes on to the next instruction. Anything else goes on past it. A shaped object
 // carries no flag a write must stop at (value.ShapedObjFlags).
 func (t *tmpl) shapeWrite(a, b, c uint16, nameIC uint32) {
-	const ic = mem.CellHeaderSize
 	var miss, tbz []int
 	t.ldrAbs(9, regWindow, t.slot(a))
 	t.a.cmpXImm(9, value.KindObject)
@@ -1255,16 +1258,10 @@ func (t *tmpl) shapeWrite(a, b, c uint16, nameIC uint32) {
 	t.ldrWAt(10, regWindow, t.slot(a)+payloadOff)
 	t.a.addX(11, 10, regArena)
 	t.a.ldrW(12, 11, mem.CellHeaderSize+value.ObjShapeOff)
-	miss = append(miss, len(t.a.buf))
-	t.a.emit32(0x34000000 | 12) // cbz w12: unshaped
 	t.icRef(13, nameIC, b)
 	t.a.addX(13, 13, regArena)
-	t.a.ldrW(14, 13, ic+value.ICShape0Off)
-	t.a.emit32(0x6B0E019F) // cmp w12, w14
-	way1 := t.a.bCond(condNE)
-	t.a.ldrW(14, 13, ic+value.ICSlot0Off)
-	hit := len(t.a.buf)
-	t.a.addX(14, 11, 14) // the value
+	miss = append(miss, t.way0(13, 12, 14))
+	t.a.emit32(0x8B400000 | 14<<16 | 32<<10 | 11<<5 | 14) // add x14, x11, x14, lsr #32: the value
 	const flags = (value.PropFlagsOff - value.PropValueOff) & 0x1FF
 	t.a.emit32(0xB8400000 | flags<<12 | 14<<5 | 15) // ldur w15, [x14, #flags]: the entry's flags
 	tbz = append(tbz, len(t.a.buf))
@@ -1273,12 +1270,6 @@ func (t *tmpl) shapeWrite(a, b, c uint16, nameIC uint32) {
 	t.ldrAbs(16, regWindow, t.slot(c)+payloadOff)
 	t.a.emit32(0xA9000000 | 16<<10 | 14<<5 | 9) // stp x9, x16, [x14]
 	t.edge(EdgeToNext)
-	t.a.patchBCond(way1, len(t.a.buf))
-	t.a.ldrW(14, 13, ic+value.ICShape1Off)
-	t.a.emit32(0x6B0E019F) // cmp w12, w14
-	miss = append(miss, t.a.bCond(condNE))
-	t.a.ldrW(14, 13, ic+value.ICSlot1Off)
-	t.a.patchBUncond(t.a.bUncond(), hit)
 	t.patchAll(miss)
 	for _, at := range tbz {
 		t.a.patchTbz(at, len(t.a.buf))

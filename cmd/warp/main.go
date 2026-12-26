@@ -114,7 +114,7 @@ func jsMain(args []string) int {
 		cacheDir = fs.String("compile-cache", "", "with -node, keep compiled modules in this directory (default: warp/units in the user's cache directory; Python takes -X compile_cache=DIR)")
 		perfMap  = fs.Bool("perf-map", false, "name the machine code for Linux perf in /tmp/perf-PID.map (and each function's opcode counts in /tmp/perf-PID.ops, its instructions' code offsets in /tmp/perf-PID.pcs)")
 		tier2    = fs.String("tier2", "", "with -tier aot or jit, compile hot functions again with this second-tier compiler (relink; default: none)")
-		shapes   = fs.Bool("shapes", false, "give objects hidden classes (docs/45; off by default)")
+		shapes   = fs.Bool("shapes", true, "give objects hidden classes (docs/45; -shapes=false leaves them off)")
 		jitStats = fs.Bool("jitstats", false, "on exit, print the instructions machine code handed to Go, by op and callee, on stderr")
 		gen      = fs.Bool("gen", true, "collect JavaScript garbage by generations (docs/82; -gen=false collects the whole heap every time; Python always does)")
 		inc      = fs.Bool("incremental", true, "mark JavaScript garbage in steps between the program's own and sweep it lazily (docs/83; -incremental=false collects in one pause; Python takes -X incremental=0)")
@@ -153,8 +153,8 @@ func jsMain(args []string) int {
 				pyArgs = append(pyArgs, "-X", fmt.Sprintf("mem=%d", *memMiB))
 			}
 		})
-		if *shapes {
-			pyArgs = append(pyArgs, "-X", "shapes")
+		if !*shapes {
+			pyArgs = append(pyArgs, "-X", "shapes=0")
 		}
 		if !*bigPages {
 			pyArgs = append(pyArgs, "-X", "largepages=0")
@@ -193,8 +193,8 @@ func jsMain(args []string) int {
 	if *tier2 != "" {
 		opts = append(opts, jsruntime.WithTier2(*tier2))
 	}
-	if *shapes {
-		opts = append(opts, jsruntime.WithShapes())
+	if !*shapes {
+		opts = append(opts, jsruntime.WithoutShapes())
 	}
 	if *jitStats {
 		opts = append(opts, jsruntime.WithHandoffCensus())
@@ -278,8 +278,8 @@ func mainNode(evalSrc string, asModule, doPrint bool, outPath, tier string, memM
 	if tier2 != "" {
 		opts = append(opts, js.WithTier2(tier2))
 	}
-	if shapes {
-		opts = append(opts, js.WithShapes())
+	if !shapes {
+		opts = append(opts, js.WithoutShapes())
 	}
 	if jitStats {
 		opts = append(opts, js.WithHandoffCensus())

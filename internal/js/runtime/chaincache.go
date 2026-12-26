@@ -10,10 +10,11 @@ import (
 // did in a direct-mapped cache; the newest fill takes way 0 and pushes the older pair to way 1.
 const chainCacheBits = 11
 
-// A chainEntry is readMember's cache of a lookup past the receiver, the Go side of the kernels'
-// chain arm (value.ICChainTokOff), which no name const indexes here: from the prototype start, key is
-// first found in holder's entry at logical index idx, or nowhere for holder 0, while epoch is the
-// chain epoch (bumpChainEpoch). The fill marks every link value.ObjAppendProto, as the arm's does.
+// A chainEntry is readMember's cache of a lookup past the receiver, the Go side of the kernels' deep
+// and absent ways (value.ICLoadProtoDeep), which no name const indexes here: from the prototype
+// start, key is first found in holder's entry at logical index idx, or nowhere for holder 0, while
+// epoch is the chain epoch (bumpChainEpoch). The fill marks every link value.ObjAppendProto, as the
+// kernels' does.
 type chainEntry struct{ start, key, holder, idx, epoch uint32 }
 
 // chainSet is the set (start, key) maps to.

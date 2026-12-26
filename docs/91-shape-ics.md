@@ -429,3 +429,131 @@ is the claim.
    megamorphic site reading a name shares the hits.
 5. **Initial shapes at birth** for constructors and literal sites (§3.2), instead of a transition
    per append. Recommended: this is the step that makes shapes pay (§2).
+
+## 8. As built
+
+### Step 1: constructor births
+
+A JavaScript function's cell word 28 (`value.FuncCtorShapeOff`, the word a Python function keeps its
+builtins in) holds the root its constructs give their instances: the root of (its prototype, its
+instance capacity), 0 for none. Go's construct path (`noteCtorShape`, called after `stampRoot`) writes
+it with a write barrier; the construct kernels (`handConstruct`, both arches) stamp it on the
+instance they birth while its prototype word still equals the prototype the kernel found, so a
+replaced `F.prototype` never takes the old root. The collector marks the word as a shape when its
+cell is a shape (`Tracer.MarkShape`), so the root cannot die and its ref be reused while the function
+lives. Literals already take their shape at birth (`objlit_template.go`).
+
+With `-shapes`, at richards 100 / deltablue 100 / chaos 2M on .13: instructions −5.9% / −2.6% /
++0.8% against the same flag without the step.
+
+### Step 2: the entry, as it will be built
+
+`value.ICEntrySize` becomes 64, and an entry starts 64-byte aligned in its cell's body (the site table
+pads its header). Words, little-endian u32:
+
+| Off | Name | Meaning |
+| --- | --- | --- |
+| 0 | `ICStateOff` | bits 0-3 site kind (`ICSiteGet`, `ICSiteSet`, `ICSiteKeyed`, Python kinds from step 7); 4-5 state (`ICUninit`, `ICMono`, `ICPoly`, `ICMega`); 6-8 ways used; 16-23 misses (saturating); the rest 0 |
+| 4 | `ICKeyOff` | the interned name; a keyed site's one key, 0 for none or several |
+| 8 | `ICGuardOff` | the chain epoch the LoadProto-deep and LoadAbsent ways were filled under; 0 when none is |
+| 12 | `ICIndexOff` | today's ownIdx: the entry index an unshaped receiver last had the name at |
+| 16 + 12w | `ICWayShapeOff` | way w's shape, `0xFFFFFFFF` empty |
+| 20 + 12w | `ICWayHandlerOff` | bits 0-23 the value's byte displacement from the cell ref (or the first extension cell) or the entry index, 24-28 kind, 29-31 flags (as built: the plan had the kind low) |
+| 24 + 12w | `ICWayDataOff` | the kind's operand (§3.1's table) |
+
+Handler kinds: 0 LoadField, 1 LoadExtField, 2 LoadProto (depth 1: data = the prototype's shape),
+3 LoadProtoDeep (data = holder ref, under `guard`), 4 LoadAbsent (under `guard`), 5 LoadGetter,
+6 LoadLength, 16 StoreField, 17 StoreAppend (data = the new shape), 18 StoreSetter, 31 Mega.
+Kind 0 with no flags is the only one way 0's inline probe takes for a read, 16 for a write.
+
+A reader (tier 2) takes the state word's state and ways used, then each used way's shape and handler.
+A way is complete once its shape matches: fills write handler and data first.
+
+Order of work: today's prototype and chain arms also serve unshaped receivers, which is every
+receiver while shapes are off. Dropping them first would slow the default, so shapes go on (step 5)
+before the entry replaces them, once step 1 makes `-shapes` no slower on the suite. After that an
+unshaped receiver (a dictionary-mode or exotic object) keeps the `index` word and the walk.
+
+### Step 5 first: shapes on by default
+
+`enableShapes` is true; `WithoutShapes` (runtime and `js`), `-shapes=false` (CLI, which passes
+`-X shapes=0` to Python) and `ZZ_SHAPES=0` (runtime package and test262 runner) turn them off.
+`js.TestErrOutOfMemory`, which failed with shapes on in docs/45 §8, passes with them on now. Its gate
+(no suite benchmark slower in a paired A/B, Next instructions per request not up) is the A/B of
+step 1 with `-shapes` against the base without it.
+
+### Step 2: what the 64-byte entry keeps of today's arms
+
+Today's arms that serve receivers without a shape stay, as ways. A way's shape word holds either a
+shape's ref or, for an unshaped receiver, its prototype's ref: the two are different cells, so no
+prototype ref equals a live shape's ref and one compare serves both. An unshaped receiver (an array,
+a function, a dictionary-mode object, a primitive whose walk starts at its kind's prototype) probes
+the ways with its prototype's ref as the key.
+
+| Today | In the entry |
+| --- | --- |
+| `ownIdx` (+0) | `ICIndexOff` (+12) |
+| `ownIdx2` (+52) | dropped; the index word alone (the kernel's second-index probe goes) |
+| shape ways 0-1 (+12..+24) | ways with kind 0 LoadField / 16 StoreField, handler bits 0-23 the displacement (as built: kind 0 for both) |
+| proto arms 1-2 (+4..+8, +28..+32) | ways with kind 7 LoadProtoByProto: shape word = the prototype's ref, handler bits 0-23 = the entry index in it |
+| chain arm (+36..+48) | a way with kind 3 LoadProtoDeep (data = holder ref, handler bits 0-23 = the index) or 4 LoadAbsent, keyed by the start prototype's ref, under `ICGuardOff` (= today's `chainEpoch`; the start's token moves into the way's shape word) |
+
+`RegisterShapeRefs` clears a way only when its word names a dead shape; a way keyed by a prototype's
+ref is cleared by the prototype's death the same way (the heap's ref check is by cell, not by tag), so
+the registration becomes "the four way shape words" for both.
+
+Tier 2 reads (its scope; the exact change it needs):
+- `baseline/tier2a.go:64-74`: `own` = `IC[ICIndexOff/4]`; `tok, idx` = the first used way with
+  handler kind 7: `IC[(ICWayShapeOff+12w)/4]`, `IC[(ICWayHandlerOff+12w)/4] >> 8`; `tok2, idx2` the
+  second such way; `own2` goes (no second own index).
+- `hot/props.go:44-45`: `own` = `IC[ICIndexOff/4]`, `own2` = 0; the "any prototype/shape/chain arm
+  filled" test becomes `IC[ICStateOff/4]>>6&7 != 0` (ways used).
+
+### Step 2 as built
+
+The entry is the 64-byte one above in every cell that holds entries: a function's site table, a
+module's per-name cell, the keyed cache and a tier-2 feedback cell (`VM.newICCell` empties their ways
+at birth; the keyed cache's claim empties the claimed entry). What differs from the plan:
+
+- **No state word yet.** Ways used and the state are not kept: the collector and a guard change
+  (below) can empty any way, so a reader scans the four shape words, a way being used when its shape
+  word is not `ICWayEmpty`. Step 4 gives the word its states with the megamorphic transition.
+  `hot/props.go`'s "any way filled" test is that scan, made with the step-2 commit as a compile fix,
+  as is `baseline/tier2a.go`'s read of the kind-7 ways (both tier2's files; nothing else changed there).
+- **The kind is the handler's top byte**, bits 24-28 (flags 29-31), the displacement or entry index
+  bits 0-23: a field way's handler is then its displacement, the test for a field way one compare
+  (`ICHandlerIndex`, a value no field way exceeds), and the template's `shr` goes. arm64's doubleword
+  test is bits 0-31 and 56-63 zero; the `add` takes the displacement `lsr #32`.
+- **One field kind for reads and writes.** A shape-keyed way is kind 0 whichever access filled it, and
+  a write through it tests the entry's writable flag, as today's shape ways did; kind 16 is not used.
+- **Fills** (`ICFILL` in both kernel files, `VM.icFill` in Go) put the way first: the way already
+  keyed so moves to the front, else every way moves down one and way 3 drops out. A key has at most
+  one way, so a prototype's kind-7 way and its kind-3/4 way replace each other.
+- **The guard is one word for every deep and absent way.** A fill under a chain epoch other than the
+  guard first empties the entry's kind-3 and kind-4 ways (`ICGUARD`), which that epoch already
+  retired, so a new guard never revives them.
+- **Probes check the kind.** A dead prototype's ref may come back as a shape's, and the collector
+  empties only ways naming dead shapes, so the template and the kernels take a shape-keyed way only
+  when its kind is 0, and a prototype-keyed one only as kind 7, 3 or 4 (which revalidate by name, or
+  by the epoch every sweep moves).
+- **Templates probe way 0 only** (step 3's inline half): GETPROP and SETPROP compare the receiver's
+  shape word with way 0's and test the handler's low byte, with no test for an unshaped receiver (its
+  0 is no way's). arm64 loads way 0's shape and handler as one doubleword, `eor`s the shape and
+  `tst`s the low 40 bits. `handGetProp` and `handPropSet` probe all four ways before the index.
+- The 64-byte alignment of the site table is not in this step.
+
+### Prototype ways keyed by the receiver's shape
+
+A shaped receiver's shape proves it lacks the name and proves its prototype (docs/45 D2), so the
+ways past it are keyed by the shape: `handPropWalk` keys them by the receiver's shape while the
+receiver has no internal cell (one may own a numeric name), by its prototype's ref otherwise
+(`hkWayKey`, the high word of `mem.HdrScratch3`, whose low word keeps the walk's start for the links
+`chainfill` marks). A hit at depth 1 fills kind 2 `ICLoadProto` (data = the prototype, the entry index
+in the handler, checked by name as kind 7's is); deep and absent ways take the same key. `handGetProp`
+probes the receiver's ways and on a kind 2-4 way enters the walk at the prototype's ways
+(`hkWalkArms`), so a method read skips the receiver's own lookup and its index probe. Kind 2 is §3.3's
+depth-1 LoadProto with the holder checked by name instead of by its shape: prototypes are not shaped
+yet. `baseline/tier2a.go` reads a kind-2 way's prototype from its data (tier 2's file, two lines).
+A shape-keyed probe takes no kind 7: the collector clears ways only in a collection where a shape
+tree died, so a kind-7 way may outlive its prototype, whose ref a shape can then take. Kinds 3 and 4
+under such a ref are safe: every sweep moves the epoch they hold under.

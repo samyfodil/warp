@@ -423,12 +423,11 @@ func (vm *VM) tier2FeedbackCell(fn *bytecode.FuncProto, art *bytecode.Artifact) 
 	if n == 0 {
 		return 0, nil
 	}
-	cell, err := vm.mem.Alloc(value.TagInlineCache, uint32(n)*value.ICEntrySize)
+	cell, err := vm.newICCell(uint32(n)*value.ICEntrySize, uint32(n))
 	if err != nil {
 		return 0, err
 	}
 	vm.mem.Pin(cell)
-	vm.registerICShapes(uint32(cell), uint32(n))
 	return cell, nil
 }
 

@@ -12,6 +12,9 @@ func valueDisp(i int) uint32 {
 	return uint32(mem.CellHeaderSize + value.ObjEntriesOff + i*value.PropEntrySize + value.PropValueOff)
 }
 
+// fieldWay is the handler of a field way (value.ICLoadField) to direct entry i's value.
+func fieldWay(i int) uint32 { return valueDisp(i) | value.ICLoadField<<value.ICKindShift }
+
 // siteEntry is the base of the n-th property site's own inline cache entry (GETPROP and SETPROP in
 // order) of the function named fn, its fields past a cell header from there.
 func (vm *VM) siteEntry(t *testing.T, fn string, n int) uint32 {
@@ -74,16 +77,16 @@ func TestShapeTemplateRead(t *testing.T) {
 		t.Fatalf("shapes a %#x b %#x", sa, sb)
 	}
 	ways := map[uint32]int{}
-	for _, w := range []int{value.ICShape0Off, value.ICShape1Off} {
-		ways[v.readU32(e, w)] = w
+	for w := range value.ICWays {
+		ways[v.readU32(e, value.ICWayShapeOff+w*value.ICWaySize)] = value.ICWayShapeOff + w*value.ICWaySize
 	}
 	wa, oka := ways[sa]
 	wb, okb := ways[sb]
-	if !oka || !okb || v.readU32(e, wa+4) != valueDisp(1) || v.readU32(e, wb+4) != valueDisp(2) {
+	if !oka || !okb || v.readU32(e, wa+4) != fieldWay(1) || v.readU32(e, wb+4) != fieldWay(2) {
 		t.Fatalf("ways %v: want a's shape at entry 1's value, b's at entry 2's", ways)
 	}
-	v.writeU32(e, wa+4, valueDisp(0))
-	v.writeU32(e, wb+4, valueDisp(1))
+	v.writeU32(e, wa+4, fieldWay(0))
+	v.writeU32(e, wb+4, fieldWay(1))
 	if got := v.callGlobal(t, "rx", a); got != 101 {
 		t.Errorf("rx(a) through a way at a's entry 0 = %v, want 101 (the shape probe did not run)", got)
 	}
@@ -129,16 +132,16 @@ func TestShapeTemplateWrite(t *testing.T) {
 	e := v.siteEntry(t, "wx", 0)
 	sa, sb := v.globalShape(t, "a"), v.globalShape(t, "b")
 	ways := map[uint32]int{}
-	for _, w := range []int{value.ICShape0Off, value.ICShape1Off} {
-		ways[v.readU32(e, w)] = w
+	for w := range value.ICWays {
+		ways[v.readU32(e, value.ICWayShapeOff+w*value.ICWaySize)] = value.ICWayShapeOff + w*value.ICWaySize
 	}
 	wa, oka := ways[sa]
 	wb, okb := ways[sb]
-	if !oka || !okb || v.readU32(e, wa+4) != valueDisp(1) || v.readU32(e, wb+4) != valueDisp(2) {
+	if !oka || !okb || v.readU32(e, wa+4) != fieldWay(1) || v.readU32(e, wb+4) != fieldWay(2) {
 		t.Fatalf("ways %v: want a's shape at entry 1's value, b's at entry 2's", ways)
 	}
-	v.writeU32(e, wa+4, valueDisp(0))
-	v.writeU32(e, wb+4, valueDisp(1))
+	v.writeU32(e, wa+4, fieldWay(0))
+	v.writeU32(e, wb+4, fieldWay(1))
 	v.callGlobal(t, "wx", a, value.Number(7))
 	v.callGlobal(t, "wx", b, value.Number(8))
 	for _, c := range []struct {

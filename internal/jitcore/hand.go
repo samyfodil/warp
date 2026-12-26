@@ -670,25 +670,35 @@ const (
 	hkPropNotData    = value.PropAccessor | value.PropDeleted
 	hkDirectProps    = value.DirectProps
 	hkICEntry        = value.ICEntrySize
-	hkICTok          = mem.CellHeaderSize + value.ICProtoTokOff
-	hkICIdx          = mem.CellHeaderSize + value.ICProtoIdxOff
-	hkICTok2         = mem.CellHeaderSize + value.ICProtoTok2Off
-	hkICIdx2         = mem.CellHeaderSize + value.ICProtoIdx2Off
-	hkICShape0       = mem.CellHeaderSize + value.ICShape0Off
-	hkICSlot0        = mem.CellHeaderSize + value.ICSlot0Off
-	hkICShape1       = mem.CellHeaderSize + value.ICShape1Off
-	hkICSlot1        = mem.CellHeaderSize + value.ICSlot1Off
-	// The chain arm (value.ICChainTokOff) and the chain epoch it holds under, the sweep mirror cell's
-	// word 4; a chain link it recorded (value.ObjAppendProto), which gains an entry only on the
+	// An inline cache entry's words and its four ways' (value.ICEntrySize), past a cell header from
+	// the entry's base.
+	hkICGuard   = mem.CellHeaderSize + value.ICGuardOff
+	hkICIndex   = mem.CellHeaderSize + value.ICIndexOff
+	hkICShape0  = mem.CellHeaderSize + value.ICWayShapeOff
+	hkICHand0   = hkICShape0 + 4
+	hkICData0   = hkICShape0 + 8
+	hkICShape1  = hkICShape0 + value.ICWaySize
+	hkICHand1   = hkICShape1 + 4
+	hkICData1   = hkICShape1 + 8
+	hkICShape2  = hkICShape1 + value.ICWaySize
+	hkICHand2   = hkICShape2 + 4
+	hkICData2   = hkICShape2 + 8
+	hkICShape3  = hkICShape2 + value.ICWaySize
+	hkICHand3   = hkICShape3 + 4
+	hkICData3   = hkICShape3 + 8
+	hkICKindS   = value.ICKindShift
+	hkICIndexM  = value.ICHandlerIndex
+	hkICKindM   = 0xFFFFFFFF &^ value.ICHandlerIndex
+	hkICProto   = value.ICLoadProto
+	hkICDeep    = value.ICLoadProtoDeep
+	hkICAbsent  = value.ICLoadAbsent
+	hkICByProto = value.ICLoadProtoByProto
+	hkICAbsentH = value.ICLoadAbsent << value.ICKindShift
+	// The chain epoch the deep and absent ways hold under (value.ICGuardOff), the sweep mirror cell's
+	// word 4; a chain link a walk recorded (value.ObjAppendProto), which gains an entry only on the
 	// bytecode tier (heap.Heap.AppendSlot bumps the epoch).
-	hkICChainTok    = mem.CellHeaderSize + value.ICChainTokOff
-	hkICChainHolder = mem.CellHeaderSize + value.ICChainHolderOff
-	hkICChainIdx    = mem.CellHeaderSize + value.ICChainIdxOff
-	hkICChainEpoch  = mem.CellHeaderSize + value.ICChainEpochOff
-	hkChainEpoch    = mem.CellHeaderSize + 16
-	hkChainLink     = value.ObjAppendProto
-	// The second own index (value.ICOwnIdx2Off).
-	hkICOwnIdx2 = mem.CellHeaderSize + value.ICOwnIdx2Off
+	hkChainEpoch = mem.CellHeaderSize + 16
+	hkChainLink  = value.ObjAppendProto
 	// The function cell, the native function table, the frame and the call's header words.
 	hkTagFuncCell = value.TagFuncCell
 	hkTagBound    = value.TagBound
@@ -737,6 +747,8 @@ const (
 	hkScratch1     = mem.HdrScratch1
 	hkScratch2     = mem.HdrScratch2
 	hkScratch3     = mem.HdrScratch3
+	// handPropWalk's way key past the receiver: its shape, or its prototype's ref (docs/91 §8).
+	hkWayKey = mem.HdrScratch3 + 4
 	// An object's flags; the flags under which a define takes the bytecode tier
 	// (defineOwnProp's non-extensible refusal, a scope object's shared slots, a typed array's length, an
 	// object a protector watches); a literal's attributes.
@@ -953,6 +965,7 @@ const (
 	hkPropAccessor       = value.PropAccessor
 	hkPropValue          = value.PropValueOff
 	hkFuncFlags          = mem.CellHeaderSize + value.FuncFlagsOff
+	hkFuncCtorShape      = mem.CellHeaderSize + value.FuncCtorShapeOff
 	hkNativeShift        = value.FuncFlagNativeShift
 	hkGoCallee           = mem.HdrGoCallee
 	hkGoCall             = mem.HdrGoCall

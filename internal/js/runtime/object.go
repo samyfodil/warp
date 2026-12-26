@@ -1602,8 +1602,8 @@ func (vm *VM) opGetProp(frame mem.Ref, a, b, c uint16) error {
 		return badNameIndex(c)
 	}
 	recv := vm.getReg(frame, b)
-	// Per-name inline cache: the module's IC cell holds {ownIdx, protoToken, protoIdx} per
-	// name-const (value.ICEntrySize); the name+flags guard re-validates on every probe, so a
+	// Per-name inline cache: the module's IC cell holds an entry per name-const (value.ICEntrySize:
+	// its index word and its ways); the name+flags guard re-validates on every probe, so a
 	// cold/stale/wrong-object entry cleanly misses. Only PLAIN objects (no internal-data cell) are
 	// probed: an exotic receiver's special keys (a boxed String's length/indices, an array's
 	// length, a proxy's traps) take priority over entry-chain lookups — e.g. a sloppy write to a
@@ -1615,7 +1615,7 @@ func (vm *VM) opGetProp(frame mem.Ref, a, b, c uint16) error {
 	if recv.IsObjectLike() && vm.icRef != 0 && vm.objInternal(recv.Ref()) == 0 {
 		objRef := recv.Ref()
 		icOff := int(c) * value.ICEntrySize
-		if eOff, ok := vm.directEntryOff(objRef, vm.readU32(vm.icRef, icOff)); ok && vm.readU32(objRef, eOff+value.PropNameOff) == keyRef {
+		if eOff, ok := vm.directEntryOff(objRef, vm.readU32(vm.icRef, icOff+value.ICIndexOff)); ok && vm.readU32(objRef, eOff+value.PropNameOff) == keyRef {
 			if vm.readU32(objRef, eOff+value.PropFlagsOff)&(value.PropAccessor|value.PropDeleted) == 0 {
 				// A Missing here is an UNINITIALIZED binding read through a scope object or a module
 				// namespace, never an ordinary value: fall to the full path, which classifies it and
@@ -1688,49 +1688,39 @@ func (vm *VM) icScanDirect(objRef, keyRef uint32, icOff int) (value.Value, int) 
 		if v.IsMissing() {
 			return value.Undefined, icFoundNotData // uninitialized binding: the full path throws
 		}
-		vm.writeU32(vm.icRef, icOff, uint32(i))
+		vm.writeU32(vm.icRef, icOff+value.ICIndexOff, uint32(i))
 		return v, icHit
 	}
 	return value.Undefined, icAbsent
 }
 
-// icProbeProto resolves a complete own-miss against the receiver's IMMEDIATE prototype via the
-// per-name cache's proto words — the class-method dispatch shape (instance → C.prototype.m). The
-// cached protoToken is an identity token, never dereferenced: it must equal the receiver's LIVE
-// proto ref, so every read below is on the live proto object, and the name+flags recheck at the
-// cached slot validates the entry (staleness from delete-shift/compaction degrades to a miss).
-// Only a PLAIN proto is served (objInternal==0, checked live — exotic own keys and proxy traps
-// outrank entries), and only a plain-data direct-block slot is ever cached, mirroring the own
-// cache's discipline. A probe miss rescans the proto's direct block once (icScanProto) to recache;
-// anything else falls to the full path — which also covers depth≥2 hits (e.g. Object.prototype),
-// deliberately left uncached.
+// icProbeProto resolves a complete own-miss against the receiver's IMMEDIATE prototype through the
+// per-name entry's way keyed by that prototype (value.ICLoadProtoByProto) — the class-method dispatch
+// shape (instance → C.prototype.m). The way's key is an identity token, never dereferenced: it must
+// equal the receiver's LIVE proto ref, so every read below is on the live proto object, and the
+// name+flags recheck at the way's index validates the entry (staleness from delete-shift/compaction
+// degrades to a miss). Only a PLAIN proto is served (objInternal==0, checked live — exotic own keys
+// and proxy traps outrank entries), and only a plain-data direct-block slot is ever cached, mirroring
+// the own cache's discipline. A probe miss rescans the proto's direct block once (icScanProto) to
+// recache; anything else falls to the full path — which also covers depth≥2 hits (e.g.
+// Object.prototype), deliberately left uncached.
 func (vm *VM) icProbeProto(objRef, keyRef uint32, icOff int) (value.Value, bool) {
 	p := vm.readU32(objRef, value.ObjProtoOff)
 	if p == 0 || vm.objInternal(p) != 0 {
 		return value.Undefined, false
 	}
-	// 2-way proto cache: try arm 1 ({protoToken, protoIdx}), then arm 2 ({protoToken2,
-	// protoIdx2}) — a site whose receiver alternates between two classes caches BOTH protos, so
-	// neither class thrashes the single token to a rescan. Both miss → rescan the proto's direct
-	// block once (icScanProto) to recache under the same 2-way fill policy.
-	if v, ok := vm.icProtoArm(p, keyRef, icOff+value.ICProtoTokOff, icOff+value.ICProtoIdxOff); ok {
-		return v, true
-	}
-	if v, ok := vm.icProtoArm(p, keyRef, icOff+value.ICProtoTok2Off, icOff+value.ICProtoIdx2Off); ok {
-		return v, true
+	if h, ok := vm.icWay(vm.icRef, icOff, p); ok && h>>value.ICKindShift == value.ICLoadProtoByProto {
+		if v, ok := vm.icProtoEntry(p, keyRef, h&value.ICHandlerIndex); ok {
+			return v, true
+		}
 	}
 	return vm.icScanProto(p, keyRef, icOff)
 }
 
-// icProtoArm probes ONE proto-cache arm: the cached token at tokOff must equal the LIVE proto p
-// (identity only, never dereferenced), and the slot at idxOff must still hold keyRef as a
-// plain-data direct-block entry. Any mismatch is a clean miss (returns !ok) — the caller tries the
-// other arm, then rescans.
-func (vm *VM) icProtoArm(p, keyRef uint32, tokOff, idxOff int) (value.Value, bool) {
-	if vm.readU32(vm.icRef, tokOff) != p {
-		return value.Undefined, false
-	}
-	if eOff, ok := vm.directEntryOff(p, vm.readU32(vm.icRef, idxOff)); ok {
+// icProtoEntry reads the prototype p's entry at index idx when it is still keyRef's plain-data
+// direct-block entry. Any mismatch is a clean miss (returns !ok) — the caller rescans.
+func (vm *VM) icProtoEntry(p, keyRef, idx uint32) (value.Value, bool) {
+	if eOff, ok := vm.directEntryOff(p, idx); ok {
 		if vm.readU32(p, eOff+value.PropNameOff) == keyRef &&
 			vm.readU32(p, eOff+value.PropFlagsOff)&(value.PropAccessor|value.PropDeleted) == 0 {
 			// A Missing is an UNINITIALIZED binding seen through the PROTOTYPE — Object.create(ns).x
@@ -1744,8 +1734,8 @@ func (vm *VM) icProtoArm(p, keyRef uint32, tokOff, idxOff int) (value.Value, boo
 	return value.Undefined, false
 }
 
-// icScanProto is the proto words' recache path: scan the (live, plain) proto's DIRECT entry block
-// for keyRef; a plain data-property find stores {protoToken, protoIdx} and returns the value. An
+// icScanProto is the proto way's recache path: scan the (live, plain) proto's DIRECT entry block
+// for keyRef; a plain data-property find fills a way keyed by p (icFill) and returns the value. An
 // accessor, tombstone, or absent name reports !ok — the full path resolves (getter with the right
 // receiver, grand-proto walk, …) and nothing is cached.
 func (vm *VM) icScanProto(p, keyRef uint32, icOff int) (value.Value, bool) {
@@ -1763,7 +1753,7 @@ func (vm *VM) icScanProto(p, keyRef uint32, icOff int) (value.Value, bool) {
 		if v.IsMissing() {
 			return value.Undefined, false // uninitialized binding on the proto: the full path throws
 		}
-		vm.fillProtoIC(vm.icRef, icOff, p, uint32(i)) // 2-way fill: arm 1 if free/same, else arm 2 (LRU)
+		vm.icFill(vm.icRef, icOff, p, uint32(i)|value.ICLoadProtoByProto<<value.ICKindShift, 0)
 		return v, true
 	}
 	return value.Undefined, false
@@ -2134,7 +2124,7 @@ func (vm *VM) opSetProp(frame mem.Ref, a, b, c uint16, strict bool) error {
 	// exotics ([[Set]] must fail there regardless of entries).
 	if obj.IsObjectLike() && vm.icRef != 0 && vm.objInternal(obj.Ref()) == 0 {
 		objRef := obj.Ref()
-		if eOff, ok := vm.directEntryOff(objRef, vm.readU32(vm.icRef, int(b)*value.ICEntrySize)); ok && vm.readU32(objRef, eOff+value.PropNameOff) == keyRef {
+		if eOff, ok := vm.directEntryOff(objRef, vm.readU32(vm.icRef, int(b)*value.ICEntrySize+value.ICIndexOff)); ok && vm.readU32(objRef, eOff+value.PropNameOff) == keyRef {
 			flags := vm.readU32(objRef, eOff+value.PropFlagsOff)
 			if flags&(value.PropAccessor|value.PropDeleted) == 0 && flags&value.PropWritable != 0 &&
 				vm.readU32(objRef, value.ObjFlagsOff)&value.ObjModuleNamespace == 0 {

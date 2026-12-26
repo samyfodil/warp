@@ -312,6 +312,9 @@ func (vm *VM) construct(ctor value.Value, args []value.Value, newTarget value.Va
 		// internal cell, which demotes.
 		if vm.shapes {
 			vm.stampRoot(t.Ref())
+			if newTarget == ctor {
+				vm.noteCtorShape(cell, t.Ref())
+			}
 		}
 		thisVal = t
 	}

@@ -1120,18 +1120,43 @@ func WithJIT() Option {
 	return func(vm *VM) { vm.useNative, vm.jit = true, true }
 }
 
-// WithShapes gives the realms' plain objects hidden classes (docs/45). Off by default.
+// WithShapes gives the realms' plain objects hidden classes (docs/45). On by default.
 func WithShapes() Option {
 	return func(vm *VM) { vm.shapes = true }
 }
 
-// registerICShapes has the heap clear the shape ways of cell's n value.ICEntrySize entries that name
-// a dead shape (heap.RegisterShapeRefs), on a VM with shapes: a way left naming a freed shape could
-// match the next shape born at its ref.
+// WithoutShapes leaves the realms' plain objects without hidden classes: every receiver is unshaped.
+func WithoutShapes() Option {
+	return func(vm *VM) { vm.shapes = false }
+}
+
+// registerICShapes has the heap empty the ways of cell's n value.ICEntrySize entries that name a dead
+// cell (heap.RegisterShapeRefs), on a VM with shapes: a way left naming a freed shape could match the
+// next shape born at its ref.
 func (vm *VM) registerICShapes(cell, n uint32) {
 	if vm.shapes {
-		vm.heap.RegisterShapeRefs(cell, value.ICEntrySize, n, value.ICShape0Off, value.ICShape1Off)
+		var ways [value.ICWays]uint32
+		for w := range ways {
+			ways[w] = uint32(value.ICWayShapeOff + w*value.ICWaySize)
+		}
+		vm.heap.RegisterShapeRefs(cell, value.ICEntrySize, n, ways[:]...)
 	}
+}
+
+// newICCell makes a TagInlineCache cell of size bytes whose first n value.ICEntrySize entries are born
+// cold, their ways empty (value.ICWayEmpty), registered with the collector (registerICShapes).
+func (vm *VM) newICCell(size, n uint32) (mem.Ref, error) {
+	cell, err := vm.mem.Alloc(value.TagInlineCache, size)
+	if err != nil {
+		return 0, err
+	}
+	for i := range int(n) {
+		for w := range value.ICWays {
+			vm.writeU32(uint32(cell), i*value.ICEntrySize+value.ICWayShapeOff+w*value.ICWaySize, value.ICWayEmpty)
+		}
+	}
+	vm.registerICShapes(uint32(cell), n)
+	return cell, nil
 }
 
 // WithCannotBlock gives this agent [[CanBlock]] = false: Atomics.wait throws a TypeError on it rather
@@ -1718,12 +1743,11 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 	put(art.LitTemplateConst(), value.NewObject(uint32(ltCell)))
 	// The per-name property inline cache (NameICConst, module.icRef): one value.ICEntrySize entry per
 	// name-const, born cold. Pinned and ref-free.
-	icNames, icErr := vm.mem.Alloc(value.TagInlineCache, uint32(n)*uint32(value.ICEntrySize))
+	icNames, icErr := vm.newICCell(uint32(n)*value.ICEntrySize, uint32(n))
 	if icErr != nil {
 		return 0, 0, 0, 0, icErr
 	}
 	vm.pinOwned(icNames)
-	vm.registerICShapes(uint32(icNames), uint32(n))
 	put(art.NameICConst(), value.NewObject(uint32(icNames)))
 	counters, cErr := vm.tier2Counters(art)
 	if cErr != nil {
@@ -1795,12 +1819,11 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 	}
 	put(art.SweepGenMirrorConst(), value.NewObject(vm.sweepMirrorRef))
 	if vm.keyedICRef == 0 {
-		kiCell, kiErr := vm.mem.Alloc(value.TagInlineCache, value.KeyedICSize)
+		kiCell, kiErr := vm.newICCell(value.KeyedICSize, value.KeyedICEntries)
 		if kiErr != nil {
 			return 0, 0, 0, 0, kiErr
 		}
 		vm.mem.Pin(kiCell)
-		vm.registerICShapes(uint32(kiCell), value.KeyedICEntries)
 		vm.keyedICRef = uint32(kiCell)
 		vm.mem.WriteUint32(mem.HdrKeyedIC, uint32(kiCell))
 	}
@@ -2029,7 +2052,7 @@ func (vm *VM) publishSweepGen() {
 		vm.mem.WriteU32(mem.Ref(vm.sweepMirrorRef), 8, uint32(vm.mem.TenureBase()))
 	}
 	vm.bumpForOfEpoch() // a Sweep may free a cached for-of receiver and hand its address to a new object
-	vm.bumpChainEpoch() // ... and a chain arm's prototype or holder
+	vm.bumpChainEpoch() // ... and a deep way's prototype or holder
 }
 
 // ensureSweepMirror makes the mirror cell if the VM has none: machine code reads the young/tenured
@@ -2058,10 +2081,10 @@ func (vm *VM) ensureSweepMirror() error {
 // (value.MirrorNullRootOff).
 const mirrorWords = value.MirrorNullRootOff/4 + 1
 
-// bumpChainEpoch retires every [[Get]] chain arm (value.ICChainTokOff; word 4 of the mirror cell): every
-// sweep, and a new entry or a new prototype on an object an arm recorded as a chain link
-// (value.ObjAppendProto). The first bump, when the mirror cell is made, makes the epoch 1, which no
-// zeroed arm holds.
+// bumpChainEpoch retires every deep and absent inline cache way (value.ICGuardOff; word 4 of the
+// mirror cell): every sweep, and a new entry or a new prototype on an object a way recorded as a chain
+// link (value.ObjAppendProto). The first bump, when the mirror cell is made, makes the epoch 1, which
+// no cold entry's guard is.
 func (vm *VM) bumpChainEpoch() {
 	vm.chainEpoch++
 	if vm.sweepMirrorRef != 0 {
@@ -2084,7 +2107,7 @@ func (vm *VM) noteProtoChange(objRef uint32) {
 }
 
 // chainLinkAppended is told that objRef, a chain link (value.ObjAppendProto), is about to gain an
-// entry: it retires the chain arms, and the global box caches when a forwarded global read rests on
+// entry: it retires the deep and absent ways, and the global box caches when a forwarded global read rests on
 // objRef, whose new entry may shadow the name.
 func (vm *VM) chainLinkAppended(objRef uint32) {
 	vm.bumpChainEpoch()
@@ -2249,32 +2272,38 @@ func (vm *VM) extGenMirror() uint32 {
 	return vm.mem.ReadU32(mem.Ref(vm.sweepMirrorRef), 0)
 }
 
-// fillProtoIC applies the 2-way proto-token fill policy to IC cell `ref` at the entry's base byte offset
-// `disp`, with LRU eviction (arm2 = most recently filled): write arm1 ({protoToken, protoIdx} at
-// +4/+8) when empty or already caching this proto; else arm2 ({protoToken2, protoIdx2} at +28/+32)
-// when empty or matching; else evict the LRU by rotating arm2's pair into arm1 and installing this
-// proto as arm2.
-//
-// The rotation (not a plain arm2 overwrite) is load-bearing: a token from a previous activation is a
-// stale identity that never matches again, and a sticky arm1 would let it block that arm forever.
-// Every probe revalidates proto identity + name+flags live, so eviction only costs a miss. Serves both
-// the lowered per-site cell (maybeCacheProtoSite) and the bytecode per-name cell (icScanProto).
-func (vm *VM) fillProtoIC(ref uint32, disp int, p, idx uint32) {
-	if t1 := vm.readU32(ref, disp+value.ICProtoTokOff); t1 == 0 || t1 == p {
-		vm.writeU32(ref, disp+value.ICProtoTokOff, p)
-		vm.writeU32(ref, disp+value.ICProtoIdxOff, idx)
-		return
+// icFill makes key's way the first of the inline cache entry at body offset disp of cell ref, with
+// handler h and data d: the way holding key moves to the front, else every way moves down one and the
+// last drops out, as the kernels' ICFILL does. A way's handler and data are written before its shape.
+func (vm *VM) icFill(ref uint32, disp int, key, h, d uint32) {
+	way := func(w int) int { return disp + value.ICWayShapeOff + w*value.ICWaySize }
+	k := value.ICWays - 1
+	for w := range value.ICWays - 1 {
+		if vm.readU32(ref, way(w)) == key {
+			k = w
+			break
+		}
 	}
-	if t2 := vm.readU32(ref, disp+value.ICProtoTok2Off); t2 == 0 || t2 == p {
-		vm.writeU32(ref, disp+value.ICProtoTok2Off, p)
-		vm.writeU32(ref, disp+value.ICProtoIdx2Off, idx)
-		return
+	for w := k; w > 0; w-- {
+		from, to := way(w-1), way(w)
+		vm.writeU32(ref, to+4, vm.readU32(ref, from+4))
+		vm.writeU32(ref, to+8, vm.readU32(ref, from+8))
+		vm.writeU32(ref, to, vm.readU32(ref, from))
 	}
-	// Neither arm caches this proto: evict LRU (arm1) by rotating arm2 -> arm1, then install p as arm2.
-	vm.writeU32(ref, disp+value.ICProtoTokOff, vm.readU32(ref, disp+value.ICProtoTok2Off))
-	vm.writeU32(ref, disp+value.ICProtoIdxOff, vm.readU32(ref, disp+value.ICProtoIdx2Off))
-	vm.writeU32(ref, disp+value.ICProtoTok2Off, p)
-	vm.writeU32(ref, disp+value.ICProtoIdx2Off, idx)
+	vm.writeU32(ref, way(0)+4, h)
+	vm.writeU32(ref, way(0)+8, d)
+	vm.writeU32(ref, way(0), key)
+}
+
+// icWay is the handler of the way of the inline cache entry at body offset disp of cell ref whose
+// shape word is key; ok false when no way's is.
+func (vm *VM) icWay(ref uint32, disp int, key uint32) (h uint32, ok bool) {
+	for w := range value.ICWays {
+		if o := disp + value.ICWayShapeOff + w*value.ICWaySize; vm.readU32(ref, o) == key {
+			return vm.readU32(ref, o+4), true
+		}
+	}
+	return 0, false
 }
 
 // toNumber applies JS ToNumber: a boxed primitive is first unwrapped (ToPrimitive), a heap string's

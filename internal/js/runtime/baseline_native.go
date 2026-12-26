@@ -63,13 +63,12 @@ func (vm *VM) siteTable(m *module, fi int) (uint32, error) {
 		return t, nil
 	}
 	n := m.sites[fi]
-	cell, err := vm.mem.Alloc(value.TagInlineCache, n*value.ICEntrySize)
+	cell, err := vm.newICCell(n*value.ICEntrySize, n)
 	if err != nil {
 		return 0, err
 	}
 	vm.mem.Pin(cell)
 	m.pins = append(m.pins, uint32(cell))
-	vm.registerICShapes(uint32(cell), n)
 	m.siteCells[fi] = uint32(cell)
 	return uint32(cell), nil
 }

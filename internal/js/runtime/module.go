@@ -80,10 +80,9 @@ type module struct {
 	constsRef   uint32 // mem ref of this module's resolved TagConsts pool
 	numConsts   uint32
 	// icRef is this module's per-name property inline cache: a pinned TagInlineCache cell of
-	// numConsts {ownIdx, protoToken, protoIdx, …, protoToken2, protoIdx2} entries (value.ICEntrySize),
-	// indexed by a property name's const-pool index (OpGetProp operand C / OpSetProp operand B).
-	// Two prototype-slot hits are cached (2-way), each token identity-compared to the receiver's live
-	// proto, never dereferenced. The name+flags guard re-validates every probe, so a cold, stale, or
+	// numConsts value.ICEntrySize entries, indexed by a property name's const-pool index (OpGetProp
+	// operand C / OpSetProp operand B). A prototype-slot hit takes a way keyed by the prototype, its ref
+	// identity-compared to the receiver's live proto, never dereferenced. The name+flags guard re-validates every probe, so a cold, stale, or
 	// wrong-object entry cleanly misses. No traced refs, so the collector skips it.
 	icRef uint32
 	// sites is, per function, its count of property sites (VM.siteTables), and siteCells its table of
