@@ -3844,7 +3844,7 @@ func (r *Runtime) ToValue(x any) (Value, error) {
 	case nil:
 		return Value{r: r, v: value.Null}, nil
 	case string:
-		return r.alloc(func() (Value, error) { return r.wrapErr(r.str(v)) })
+		return r.String(v)
 	}
 	r.maybeCollect()
 	return r.toValue(x)

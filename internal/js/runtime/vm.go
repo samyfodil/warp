@@ -2295,7 +2295,8 @@ func (vm *VM) toNumber(v value.Value) float64 {
 func (vm *VM) toString(v value.Value) string {
 	v = vm.toPrimitive(v)
 	if v.IsString() {
-		return vm.strContentBE(v.Ref())
+		s, _ := vm.StringContent(v)
+		return s
 	}
 	if v.IsSymbol() {
 		return vm.symbolString(v) // spec ToString(symbol) throws; we render it (Symbol.prototype.toString)
@@ -3398,12 +3399,13 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				vm.setReg(frame, a, res)
 			} else if vm.mem.Cell(mem.Ref(cell)).Tag == value.TagProxy {
 				// A callable proxy: gather the args and divert to the apply trap (this = R[b]).
-				args := make([]value.Value, c)
+				args, mark := vm.argTake(int(c))
 				for i := range args {
 					args[i] = vm.getReg(frame, b+2+uint16(i))
 				}
 				vm.pubCall(frame, pc, entry)
 				res, perr := vm.proxyCall(vm.readU32(cell, value.ProxyTargetOff), vm.readU32(cell, value.ProxyHandlerOff), vm.getReg(frame, b), args)
+				vm.argRelease(mark)
 				vm.callIPFrame = 0
 				if perr != nil {
 					if catch(perr) {
@@ -3414,12 +3416,13 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				vm.setReg(frame, a, res)
 			} else if vm.mem.Cell(mem.Ref(cell)).Tag == value.TagWrappedFunc {
 				// A ShadowRealm wrapped function: gather the args and forward across the realm boundary.
-				args := make([]value.Value, c)
+				args, mark := vm.argTake(int(c))
 				for i := range args {
 					args[i] = vm.getReg(frame, b+2+uint16(i))
 				}
 				vm.pubCall(frame, pc, entry)
 				res, werr := vm.callWrapped(cell, args)
+				vm.argRelease(mark)
 				vm.callIPFrame = 0
 				if werr != nil {
 					if catch(werr) {
@@ -4300,12 +4303,13 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				}
 			}
 		case bytecode.OpSuperCall:
-			args := make([]value.Value, c)
+			args, mark := vm.argTake(int(c))
 			for i := range args {
 				args[i] = vm.getReg(frame, b+uint16(i))
 			}
 			vm.pubCall(frame, pc, entry)
 			serr := vm.superCall(frame, vm.art.Funcs[curFunc].NumRegs, args)
+			vm.argRelease(mark)
 			vm.callIPFrame = 0
 			if serr != nil {
 				if catch(serr) {

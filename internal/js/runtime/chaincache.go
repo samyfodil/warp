@@ -117,7 +117,7 @@ func (vm *VM) chainFill(start, holder, key, cell uint32, off int) {
 			switch vm.mem.Cell(mem.Ref(in)).Tag {
 			case value.TagFuncCell:
 			case value.TagElements, value.TagArrayDict, value.TagPrimitive:
-				if vm.keyIndexName(key) != "" {
+				if vm.keyIndexView(key) != "" {
 					return
 				}
 			default:
