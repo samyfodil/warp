@@ -89,7 +89,7 @@ func (c *Compiler) Compile(req *baseline.Tier2Request) (*baseline.Tier2Code, err
 	return &baseline.Tier2Code{Code: code, Kernels: append(slices.Clone(req.BaseKernels), c.k.Kernels()...),
 		Yields: slices.Clone(base.Yields), Entry: len(base.Code), OSR: e.osr, PCs: pcs,
 		CallResumes: base.CallResumes, RetStub: base.RetStub, IntrStub: base.IntrStub, FwdIns: base.FwdIns,
-		Counts: base.Counts}, nil
+		Counts: base.Counts, CallEntry: base.CallEntry, SiteEntry: base.SiteEntry}, nil
 }
 
 // siteFeedback is what req's function's sites recorded while it was warm (req.Feedback), as the

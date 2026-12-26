@@ -176,11 +176,13 @@ type Tier2Code struct {
 	PCs []PCRange
 	// CallResumes is Base's (Linked.CallResumes), the baseline code's call resumes, RetStub and
 	// IntrStub Base's return and interrupt stubs, and FwdIns and Counts its forwarded reads and
-	// counts, for the next body.
-	CallResumes       []PCRange
-	RetStub, IntrStub int32
-	FwdIns            []FwdIn
-	Counts            []CountCheck
+	// counts, for the next body. CallEntry and SiteEntry are Base's call and site entries
+	// (Linked.CallEntry, SiteEntry), 0 for none: they enter the code at offset 0, the body's entry jump.
+	CallResumes          []PCRange
+	RetStub, IntrStub    int32
+	FwdIns               []FwdIn
+	Counts               []CountCheck
+	CallEntry, SiteEntry int32
 }
 
 // A PCRange is the code of instruction PC: from Off to the next range's Off.
@@ -271,7 +273,7 @@ func (k *Linker) body(req *Tier2Request, l *Linked) *Tier2Code {
 	n := len(l.Offsets) - 1
 	c := &Tier2Code{Code: slices.Clone(l.Code), Yields: l.Yields, Entry: len(req.Base.Code), OSR: l.Offsets[:n],
 		CallResumes: req.Base.CallResumes, RetStub: req.Base.RetStub, IntrStub: req.Base.IntrStub, FwdIns: req.Base.FwdIns,
-		Counts: req.Base.Counts}
+		Counts: req.Base.Counts, CallEntry: req.Base.CallEntry, SiteEntry: req.Base.SiteEntry}
 	c.Kernels = append(slices.Clone(req.BaseKernels), k.Kernels()...)
 	c.PCs = make([]PCRange, n)
 	for pc := range n {

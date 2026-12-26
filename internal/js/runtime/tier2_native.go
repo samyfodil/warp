@@ -264,7 +264,8 @@ func (vm *VM) tier2Queue(idx int, record bool) {
 		src := f.Tier2.Src.(*tier2Src)
 		j.req.Base = &baseline.Linked{Code: src.code.Code, Yields: src.code.Yields, NumRegs: f.NumRegs, FrameSlots: f.Code.FrameSlots(),
 			NeedsNewTarget: f.NeedsNewTarget, Offsets: f.Offsets, ColdOffs: f.ColdOffs, ColdPCs: f.ColdPCs, CallResumes: src.code.CallResumes,
-			RetStub: src.code.RetStub, IntrStub: src.code.IntrStub, FwdIns: src.code.FwdIns, Counts: src.code.Counts}
+			RetStub: src.code.RetStub, IntrStub: src.code.IntrStub, FwdIns: src.code.FwdIns, Counts: src.code.Counts,
+			CallEntry: src.code.CallEntry, SiteEntry: src.code.SiteEntry}
 		j.req.BaseKernels = src.code.Kernels
 		j.entry0 = src.entry0
 	}

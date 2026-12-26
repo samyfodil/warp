@@ -234,6 +234,43 @@ func TestTier2Revert(t *testing.T) {
 	}
 }
 
+// TestTier2SiteEntry: a function with tier-2 code keeps its baseline code's call and site entries in
+// its native table entry, so calls from code enter it directly rather than through the call kernel's
+// miss path.
+func TestTier2SiteEntry(t *testing.T) {
+	src := `function add(a, b) { return a + b; }
+		function run(n) { let s = 0; for (let i = 0; i < n; i++) s = add(s, i); return s; }
+		let r = 0; for (let k = 0; k < 20; k++) r += run(500); String(r)`
+	want := evalStrTier(t, src)
+	for _, name := range []string{"relink", "b"} {
+		restore := SetTier2ForTest(name, 2)
+		v := evalTier2VM(t, src)
+		restore()
+		if v.got != want {
+			t.Errorf("%s: tier 2 %q, bytecode %q", name, v.got, want)
+		}
+		vm, direct := v.vm, 0
+		for idx, st := range vm.t2.state {
+			if st != t2Done {
+				continue
+			}
+			e := vm.nat.Tab + mem.Ref(mem.CellHeaderSize) + mem.Ref(idx)*mem.FnTabEntrySize
+			site, call := vm.mem.ReadUint64(e+mem.FnTabSiteOff), vm.mem.ReadUint64(e+mem.FnTabCallOff)
+			if site == vm.nat.SiteMiss {
+				continue
+			}
+			if code := vm.nat.Fns[idx].Code; site != code.SiteEntryAddr() || call != code.CallEntryAddr() || call == 0 {
+				t.Errorf("%s: function %d's entry: site %#x call %#x, code's %#x %#x", name, idx, site, call,
+					code.SiteEntryAddr(), code.CallEntryAddr())
+			}
+			direct++
+		}
+		if s, _ := vm.Tier2Stats(); s.Installed == 0 || direct == 0 {
+			t.Errorf("%s: %+v, %d functions with tier-2 code entered directly, want some", name, s, direct)
+		}
+	}
+}
+
 // tier2Capture is a second tier that keeps the requests it gets and compiles as relink does.
 type tier2Capture struct {
 	mu   sync.Mutex
