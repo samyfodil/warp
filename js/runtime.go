@@ -2492,7 +2492,21 @@ func (r *Runtime) callDirect(d *direct, fn, this Value, args []Value) (Value, er
 	}
 	r.bodies = append(r.bodies, d.kind)
 	r.depth++
+	returned := false
+	defer func() {
+		// A body that throws by panicking still ends its call: left open, the caller's lifted hold on
+		// collection stays lifted, and every builtin below it collects under its Go locals.
+		if !returned {
+			r.depth--
+			r.bodies = r.bodies[:frames]
+			r.args = r.args[:argTop]
+			r.vm.TruncateHostLocals(locals)
+			r.vm.EndHostCall(&hc)
+			r.leaveJS(entry)
+		}
+	}()
 	out, ferr := d.fn(FunctionCall{This: this, Arguments: r.args[argTop:len(r.args):len(r.args)]})
+	returned = true
 	r.depth--
 	var res value.Value
 	if ferr == nil {
