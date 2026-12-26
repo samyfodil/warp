@@ -308,6 +308,10 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1176(R3)
 	MOVD $·handGenEnd(SB), R4
 	MOVD R4, 1184(R3)
+	MOVD $·handGenNext(SB), R4
+	MOVD R4, 1192(R3)
+	MOVD $·handYieldStarResume(SB), R4
+	MOVD R4, 1200(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.

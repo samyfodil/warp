@@ -307,6 +307,10 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1176(DI)
 	LEAQ ·handGenEnd(SB), AX
 	MOVQ AX, 1184(DI)
+	LEAQ ·handGenNext(SB), AX
+	MOVQ AX, 1192(DI)
+	LEAQ ·handYieldStarResume(SB), AX
+	MOVQ AX, 1200(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.

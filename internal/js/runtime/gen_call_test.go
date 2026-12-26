@@ -4,12 +4,15 @@ package runtime
 
 import "testing"
 
-// genCallSrc resumes generators from machine code (handGenResume, docs/89) in every way a for-of
-// steps them: plain yields, nested pipelines whose bodies are themselves resumed so, a return, a
-// covered return whose finally runs, a throw out of a body (alone, through a pipeline, with its
-// stack), a try in a body that catches, an early exit that calls return(), throw() and next() from
+// genCallSrc resumes generators from machine code (handGenResume, docs/89) in every way a for-of,
+// next(v) (called, through call and apply) and yield* step them: plain yields, nested pipelines whose
+// bodies are themselves resumed so, a return, a covered return whose finally runs, a throw out of a
+// body (alone, through a pipeline and a yield*, from next(), with its stack), a try in a body that
+// catches, an early exit that calls return(), throw() and next() from
 // Go on a frame machine code parked and the reverse, yield* (a tree walk and a delegate's return
-// value), objects yielded under collection, and exits in bodies (a host call, a JS getter).
+// value; return(), throw() and an early exit on a delegating park; a delegate that is not a
+// generator), objects yielded under collection, exits in bodies (a host call, a JS getter), and a
+// generator with an environment, which machine code does not resume.
 const genCallSrc = `var log = [];
 function* range(n) { for (let i = 0; i < n; i++) yield i; }
 function* squares(it) { for (const x of it) yield x * x; }
@@ -31,6 +34,13 @@ class Tree {
   *[Symbol.iterator]() { if (this.l) yield* this.l; yield this.v; if (this.r) yield* this.r; }
 }
 function build(lo, hi) { if (lo >= hi) return null; const m = (lo + hi) >> 1; return new Tree(build(lo, m), m, build(m + 1, hi)); }
+function* acc() { let t = 0; while (true) { const v = yield t; if (v === undefined) return t; t += v; } }
+function* inner2() { try { yield "i1"; yield "i2"; yield "i3"; } finally { log.push("inner2-fin"); } }
+function* outer2() { try { yield* inner2(); } finally { log.push("outer2-fin"); } }
+function* dthrow() { yield 0; yield* thrower(10); }
+function* toArr() { yield* [7, 8]; yield* range(2); yield* "ab"; }
+function* deleg() { const v = yield* acc(); yield "got" + v; }
+function mkEnv(n) { let c = 0; const bump = () => ++c; return (function* () { for (let i = 0; i < n; i++) yield bump() + i; })(); }
 function run() {
   log.push(sum(range(500)));
   log.push(sum(squares(evens(range(300)))));
@@ -60,6 +70,32 @@ function run() {
   let w = 0;
   for (let j = 0; j < 50; j++) for (const v of range(3)) w += v;
   log.push(w);
+  const a = acc();
+  a.next();
+  let r1 = a.next(1), r2 = a.next(2);
+  log.push([r1.value, r1.done, r2.value, r1 !== r2, a.next(3).value, a.next().done, a.next().value].join());
+  const big = acc();
+  big.next();
+  for (let i = 0; i < 100; i++) big.next(i);
+  log.push(big.next().value);
+  const n = acc(), nx = n.next;
+  nx.call(n); nx.call(n, 5); nx.apply(n, [6]);
+  log.push(n.next(0).value);
+  let ds = 0;
+  for (const v of deleg()) { ds += 1; if (typeof v === "string") log.push(v); if (ds > 3) break; }
+  const d = deleg(); d.next(); d.next(4); log.push(d.next(5).value, d.next().value);
+  const o2 = outer2();
+  log.push(o2.next().value, o2.next().value);
+  log.push(JSON.stringify(o2.return(9)), JSON.stringify(o2.next()));
+  for (const v of outer2()) { if (v === "i2") break; }
+  const o3 = outer2(); o3.next();
+  try { o3.throw(new Error("t3")); } catch (e) { log.push("o3 " + e.message); }
+  try { sum(dthrow()); } catch (e) { log.push(e.stack.split("\n").slice(0, 6).join(";")); }
+  try { const tt = thrower(10); for (;;) tt.next(); } catch (e) { log.push(e.stack.split("\n").slice(0, 4).join(";")); }
+  log.push([...toArr()].join());
+  log.push(sum(mkEnv(30)));
+  const e = mkEnv(5); let es = 0; for (let i = 0; i < 7; i++) { const s = e.next(); es += s.done ? 100 : s.value; }
+  log.push(es);
   log.push(sum(build(0, 60)));
 }
 for (let i = 0; i < 3; i++) run();`
@@ -69,7 +105,9 @@ for (let i = 0; i < 3; i++) run();`
 // mostly bypass Go (genBaselineRuns counts the resumes Go drove, genCallGoEnds the ends Go made).
 //
 // Ablate: leave value.ForOfGenNextID out of the for-of table (installIterStepBlock), and every step
-// goes through Go; give a generator's return no template (the linker), and every last step ends in Go.
+// goes through Go; give a generator's return no template (the linker), and every last step ends in Go;
+// leave %GeneratorPrototype%.next without its kernel (armGenNext), or yield* without templates (the
+// linker), and Go drives those steps.
 func TestGenCallResumes(t *testing.T) {
 	want := ""
 	for _, native := range []bool{false, true} {
@@ -87,9 +125,9 @@ func TestGenCallResumes(t *testing.T) {
 			if s != want {
 				t.Errorf("native=%v stress=%v:\n got %s\nwant %s", native, stress, s, want)
 			}
-			// Three runs step generators over 4,000 times; Go drives the resumes of a delegating park.
+			// Three runs step generators over 5,000 times, from for-of, next(v) and yield*.
 			t.Logf("native=%v stress=%v: %d resumes Go drove, %d ends Go made", native, stress, v.genBaselineRuns, v.genCallGoEnds)
-			if native && v.genBaselineRuns > 1200 {
+			if native && v.genBaselineRuns > 250 {
 				t.Errorf("native=%v stress=%v: Go drove %d resumes, want most in machine code", native, stress, v.genBaselineRuns)
 			}
 			// A generator's return ends its last step in machine code too (the return template).

@@ -767,6 +767,8 @@ func (k *Linker) instrTemplate(pc int, op bytecode.Op, a, b, c uint16) bool {
 		!fn.IsGenerator && !fn.IsAsync && !fn.DerivedCtor:
 		// A derived constructor's undefined gives its bound this (RETURN's derived form).
 		*t, ok = k.tb.ReturnUndef()
+	case (op == bytecode.OpYieldStar || op == bytecode.OpYieldStarResume) && (!fn.IsGenerator || fn.IsAsync):
+		// An async generator's delegation awaits each step: the bytecode tier's.
 	case op == bytecode.OpDefineProp && indexLikeKey(art, b):
 		// The kernel appends without the choke point that marks an object holding an index-like
 		// named key (value.ObjHasIndexedEntry), which the hole-skipping array methods consult.
@@ -781,7 +783,7 @@ func (k *Linker) instrTemplate(pc int, op bytecode.Op, a, b, c uint16) bool {
 			}
 		case bytecode.OpPushHandler:
 			d = uint16(bytecode.TargetAt(body, pc*bytecode.InstrSize) / bytecode.InstrSize >> 16)
-		case bytecode.OpYield:
+		case bytecode.OpYield, bytecode.OpYieldStar:
 			c, d = jitcore.ParkOperands(fn.Entry+uint32(pc+1)*bytecode.InstrSize, c)
 		case bytecode.OpReturn:
 			// A derived constructor's return gives the bound this for undefined (derivedResult).

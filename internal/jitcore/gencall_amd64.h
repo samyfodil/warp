@@ -1,15 +1,15 @@
-// handGenResume: a generator's step resumed in machine code (docs/89), from ITERNEXT's kernel for a
-// generator whose next is %GeneratorPrototype%.next: R13 the generator object, R12 the object the
-// step's result goes in (0: none yet), R10 the record word1 of the consumer's call (the resume's offset
-// in its code and dst), R11 the resume address, X1 the value the resume delivers. A sync generator
-// of the running realm, with code its heap frame holds, parked at a plain yield (or at its start with
-// the code offset known), young or remembered, is entered at its park's code offset as a direct callee
+// handGenResume: a generator's step resumed in machine code (docs/89), from ITERNEXT's kernel and
+// handGenStep for a generator whose next is %GeneratorPrototype%.next: R13 the generator object,
+// R12 the object the step's result goes in (0: none yet), R10 the record word1 of the consumer's call
+// (the resume's offset in its code and dst), R11 the resume address, X1 the value the resume
+// delivers. A sync generator of the running realm, with code its heap frame holds, parked at a yield (or at its start with the
+// code offset known), young or remembered, is entered at its park's code offset as a direct callee
 // is: its activation charged to the call stack by a frame that keeps the resume's state
 // (jitcore.AsyncCall* with GenCallFlag, GenCallOut), whose ref is its record's word1 next to the
 // sentinel naming its generator; running on its own handler stack (a spare when it has none), as
-// drain_await swaps it in; the value in the yield's register. Its exits go to whatever entered the
-// consumer's activation; its yields and its return end the resume (handGenEnd). Anything else, and a
-// full stack, hand off.
+// drain_await swaps it in; the value in the yield's register (a delegating park's, with mode next in
+// the register after it). Its exits go to whatever entered the consumer's activation; its yields and
+// its return end the resume (handGenEnd). Anything else, and a full stack, hand off.
 TEXT ·handGenResume(SB), NOSPLIT|NOFRAME, $0-0
 	// R15: the generator's cell, R8 its address; BX the code offset of its park.
 	MOVL const_hkObjInt(SI)(R13*1), R15
@@ -23,13 +23,9 @@ TEXT ·handGenResume(SB), NOSPLIT|NOFRAME, $0-0
 	JEQ  handoff
 	MOVL const_hkGenState(R8), AX
 	CMPL AX, $const_hkGenSuspended
-	JEQ  plain
+	JEQ  young
 	TESTL AX, AX
 	JNE  handoff
-	JMP  young
-plain:
-	BTL  $const_hkGenYieldStarBit, const_hkGenYield(R8)
-	JCS  handoff
 young:
 	TESTB $const_hkOld, const_hkGCFlags(R8)
 	JEQ  fn
@@ -63,13 +59,20 @@ fn:
 	ADDQ $const_hkGenAcct, AX
 	CMPQ AX, const_hkStackLimit(SI)
 	JHI  handoff
-	// Taken: the value in the yield's register (none at the start).
+	// Taken: the value in the yield's register (none at the start), and a delegating park's mode
+	// next (Number 0) in the register after it.
 	CMPL const_hkGenState(R8), $const_hkGenSuspended
 	JNE  charge
 	MOVL const_hkGenYield(R8), AX
+	MOVL AX, DI
+	BTRL $const_hkGenYieldStarBit, AX
 	SHLQ $4, AX
 	ADDQ CX, AX
 	MOVOU X1, const_hkCellHeader(SI)(AX*1)
+	TESTL DI, DI
+	JNS  charge
+	MOVQ $0, (const_hkCellHeader+16)(SI)(AX*1)
+	MOVQ $0, (const_hkCellHeader+24)(SI)(AX*1)
 charge:
 	// AX: the charge frame, its slots numbers until written.
 	MOVQ const_hkStackSP(SI), AX
@@ -218,6 +221,18 @@ realm:
 	MOVBLZX const_hkRealm(SI), BX
 	CMPB BL, const_hkACHStack+4(SI)(R15*1)
 	JNE  togo
+	// A delegating park's operand, an object (its inner step's result), is the step's result itself.
+	TESTQ AX, AX
+	JEQ  result
+	BTL  $const_hkGenYieldStarBit, const_hkGenYield(R11)
+	JCC  result
+	MOVQ X1, BX
+	CMPQ BX, $const_hkKindObject
+	JNE  togo
+	MOVHLPS X1, X0
+	MOVQ X0, R8
+	JMP  pop
+result:
 	// R8: the result object, which takes a reference while young or remembered.
 	MOVL const_hkGCOut(SI)(R15*1), R8
 	TESTL R8, R8
@@ -235,6 +250,7 @@ out:
 done:
 	MOVQ $const_hkKindBool, (const_hkEntValue+const_hkPropEntry)(SI)(R8*1)
 	MOVQ BX, (const_hkEntValue+const_hkPropEntry+8)(SI)(R8*1)
+pop:
 	// The charge frame popped, the consumer's activation back, the result object in the out slot.
 	MOVQ R15, const_hkStackSP(SI)
 	MOVQ const_hkACResume(SI)(R15*1), R11
@@ -260,4 +276,110 @@ togo:
 	MOVQ AX, const_hkCurrent(SI)
 	MOVL AX, DI
 	LEAQ const_hkFrameHeader(SI)(DI*1), DI
+	HANDOFF
+
+// handGenNext: %GeneratorPrototype%.next(v) called (HandGenNext, handCall's host arm), this R[b] at
+// displacement R8 and v the call's first argument: the generator's step resumed in machine code
+// (handGenStep), its result the call's.
+TEXT ·handGenNext(SB), NOSPLIT|NOFRAME, $0-0
+	CMPQ (DI)(R8*1), $const_hkKindObject
+	JNE  handoff
+	MOVL 8(DI)(R8*1), R13
+	MOVQ $const_hkKindUndef, AX
+	MOVQ AX, X1
+	MOVQ CX, AX
+	SHRQ $32, AX
+	TESTW AX, AX
+	JEQ  word
+	MOVOU 32(DI)(R8*1), X1
+word:
+	// R10: the resume's record word1, the resume's offset in the caller's code and dst.
+	MOVL const_hkCurrent+4(SI), R10
+	SHLQ $const_hkFnTabShift, R10
+	ADDL const_hkFnTab(SI), R10
+	MOVQ R11, AX
+	SUBQ (SI)(R10*1), AX
+	MOVQ CX, R10
+	ANDQ $0xFFFF, R10
+	SHLQ $32, R10
+	ORQ  AX, R10
+	JMP  ·handGenStep(SB)
+handoff:
+	HANDOFF
+
+// handYieldStarResume: R[a] = the next step of a yield*'s inner generator R[b] whose cached next
+// R[b+1] is %GeneratorPrototype%.next, its body resumed in machine code (handGenStep) with R[c] when
+// the mode R[c+1] is next (Number 0), and R[a+1] = 0, R8 the module's for-of table cell's ref. Any
+// other iterator, method or mode hands off.
+TEXT ·handYieldStarResume(SB), NOSPLIT|NOFRAME, $0-0
+	MOVL R8, BX
+	SLOTS
+	CMPQ 16(DI)(R9*1), $const_hkKindNumber
+	JNE  handoff
+	CMPQ 24(DI)(R9*1), $0
+	JNE  handoff
+	CMPQ 16(DI)(R8*1), $const_hkKindFunction
+	JNE  handoff
+	MOVL 24(DI)(R8*1), AX
+	CMPL AX, const_hkForOfGenNext(SI)(BX*1)
+	JNE  handoff
+	CMPQ (DI)(R8*1), $const_hkKindObject
+	JNE  handoff
+	MOVL 8(DI)(R8*1), R13
+	MOVOU (DI)(R9*1), X1
+	XORPS X0, X0
+	MOVOU X0, 16(DI)(R10*1)
+	// R10: the resume's record word1, the resume's offset in the caller's code and dst.
+	MOVL const_hkCurrent+4(SI), R10
+	SHLQ $const_hkFnTabShift, R10
+	ADDL const_hkFnTab(SI), R10
+	MOVQ R11, AX
+	SUBQ (SI)(R10*1), AX
+	MOVQ CX, R10
+	ANDQ $0xFFFF, R10
+	SHLQ $32, R10
+	ORQ  AX, R10
+	JMP  ·handGenStep(SB)
+handoff:
+	HANDOFF
+
+// handGenStep: handGenResume with the step's result a new iterator result object of the running realm
+// in R12 (value undefined and done false until the end writes them), bumped from the allocation
+// buffer as kbuild's newResult makes it. A realm block not yet published and a buffer that cannot
+// refill hand off.
+TEXT ·handGenStep(SB), NOSPLIT|NOFRAME, $0-0
+	MOVL const_hkRealmProtos(SI), BX
+	TESTL BX, BX
+	JEQ  handoff
+bump:
+	MOVQ const_hkHeapNext(SI), R12
+	LEAQ const_hkResultIterTotal(R12), AX
+	CMPQ AX, const_hkHeapLimit(SI)
+	JHI  refill
+	MOVQ AX, const_hkHeapNext(SI)
+	MOVQ $const_hkResultIterHeader, AX
+	MOVQ AX, (SI)(R12*1)
+	XORPS X0, X0
+	MOVOU X0, 8(SI)(R12*1)
+	MOVOU X0, 24(SI)(R12*1)
+	MOVOU X0, 40(SI)(R12*1)
+	MOVOU X0, 56(SI)(R12*1)
+	MOVQ $0, 72(SI)(R12*1)
+	MOVL $2, const_hkObjCount(SI)(R12*1)
+	MOVL const_hkObjectProto(SI), AX
+	MOVL AX, const_hkObjProto(SI)(R12*1)
+	MOVL const_hkResultIterShape(SI)(BX*1), AX
+	MOVL AX, const_hkObjShape(SI)(R12*1)
+	MOVL (const_hkResultIterShape+4)(SI)(BX*1), AX
+	MOVL AX, const_hkEntName(SI)(R12*1)
+	MOVL $const_hkDataAttrs, const_hkEntFlags(SI)(R12*1)
+	MOVQ $const_hkKindUndef, const_hkEntValue(SI)(R12*1)
+	MOVL (const_hkResultIterShape+8)(SI)(BX*1), AX
+	MOVL AX, (const_hkEntName+const_hkPropEntry)(SI)(R12*1)
+	MOVL $const_hkDataAttrs, (const_hkEntFlags+const_hkPropEntry)(SI)(R12*1)
+	MOVQ $const_hkKindBool, (const_hkEntValue+const_hkPropEntry)(SI)(R12*1)
+	JMP  ·handGenResume(SB)
+refill:
+	REFILL(bump)
+handoff:
 	HANDOFF

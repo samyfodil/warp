@@ -68,6 +68,11 @@ const (
 	hkForOfGenNext    = mem.CellHeaderSize + 4*value.ForOfGenNextID
 	hkHostCallGen     = mem.HostCallGen
 	hkGenYieldStarBit = 31
+	// A new iterator result object of the running realm (kbuild's newResult of value.ResultIter):
+	// its size, header, and its shape's and keys' words in the realm block.
+	hkResultIterTotal  = (mem.CellHeaderSize + value.ObjEntriesOff + 2*value.PropEntrySize + 7) &^ 7
+	hkResultIterHeader = uint64(value.TagObject) | uint64(hkResultIterTotal)<<32
+	hkResultIterShape  = mem.CellHeaderSize + 4*value.RealmResultSlot
 )
 
 // handAsyncCall's constants: the flags that name its callee, the cells it makes and their headers.
@@ -106,4 +111,10 @@ var (
 	_ [1<<hkPinnedBit - hkPinned]struct{}
 	_ [hkFnTabFlagGen - 1<<hkFnTabFlagGenBit]struct{}
 	_ [1<<hkFnTabFlagGenBit - hkFnTabFlagGen]struct{}
+	// handGenStep zeroes the 80 bytes of the iterator result object it makes, the first layout's.
+	_ [hkResultIterTotal - 80]struct{}
+	_ [80 - hkResultIterTotal]struct{}
+	_ [-value.ResultIter]struct{}
+	_ [value.GenYieldStar - 1<<hkGenYieldStarBit]struct{}
+	_ [1<<hkGenYieldStarBit - value.GenYieldStar]struct{}
 )

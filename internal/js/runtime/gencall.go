@@ -86,7 +86,7 @@ func (vm *VM) genCallEnd(dead, acct mem.Ref, v value.Value, done bool) (mem.Ref,
 // (suspended) or a return's (completed), give the step's iterator result as the instruction's.
 func (vm *VM) genCallOp(frame mem.Ref, idx int, ip uint32, acct mem.Ref) (uint32, error) {
 	op, a, _, _ := bytecode.DecodeAt(vm.art.Code, int(vm.protoRef(uint32(idx)).Entry)+int(ip)*bytecode.InstrSize)
-	if op != bytecode.OpIterNext && !callResultOp(op) {
+	if op != bytecode.OpIterNext && op != bytecode.OpYieldStarResume && !callResultOp(op) {
 		return 0, fmt.Errorf("%w: a generator resume handed off by %v", ErrUnknownOpcode, op)
 	}
 	done := vm.mem.ReadUint64(acct+jitcore.AsyncCallCode) == 0
@@ -104,6 +104,9 @@ func (vm *VM) genCallOp(frame mem.Ref, idx int, ip uint32, acct mem.Ref) (uint32
 		return 0, err
 	}
 	vm.setReg(frame, a, res)
+	if op == bytecode.OpYieldStarResume {
+		vm.setReg(frame, a+1, value.Number(0))
+	}
 	return ip + 1, nil
 }
 
@@ -167,6 +170,14 @@ func (vm *VM) noteGenStartNative(genCell uint32) {
 	at := (vm.readU32(genCell, value.GenPcOff) - vm.protoRef(target).Entry) / bytecode.InstrSize
 	if int(at) < len(f.Offsets) {
 		vm.writeU32(genCell, value.GenNativeOff, uint32(f.Offsets[at]))
+	}
+}
+
+// armGenNext gives the realm's %GeneratorPrototype%.next its builtin kernel (jitcore.HandGenNext),
+// which resumes the generator in machine code.
+func (vm *VM) armGenNext() {
+	if g := vm.generatorMethods[resumeNext]; g != 0 {
+		vm.setNativeKernel(value.NewFunction(g), jitcore.HandGenNext)
 	}
 }
 

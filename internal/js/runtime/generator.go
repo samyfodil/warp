@@ -519,7 +519,7 @@ func (vm *VM) genRun(frame mem.Ref, fn, pc int) (value.Value, error) {
 // genYieldStarBit marks a GenYieldOff value as a DELEGATING (yield*) park: stepFrame then delivers the
 // resume value and mode into R[dst]/R[dst+1] for any resume mode rather than injecting a throw / running
 // a finally. The dst register is < 2^16, so the top bit is free.
-const genYieldStarBit uint32 = 1 << 31
+const genYieldStarBit = value.GenYieldStar
 
 // yieldStarResume performs one inner next/throw/return step of `yield* src` (the OpYieldStarResume op):
 // it forwards `v` to the inner iterator in `modeV` (resumeNext/Throw/Return). Returns (innerResult,

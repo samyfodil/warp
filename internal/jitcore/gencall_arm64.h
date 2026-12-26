@@ -14,12 +14,8 @@ TEXT ·handGenResume(SB), NOSPLIT|NOFRAME, $0-0
 	CBZ  R20, handoff
 	MOVWU const_hkGenState(R8), R7
 	CMP  $const_hkGenSuspended, R7
-	BEQ  plain
+	BEQ  young
 	CBNZ R7, handoff
-	B    young
-plain:
-	MOVWU const_hkGenYield(R8), R7
-	TBNZ $const_hkGenYieldStarBit, R7, handoff
 young:
 	MOVBU const_hkGCFlags(R8), R7
 	TBZ  $const_hkOldBit, R7, fn
@@ -56,15 +52,19 @@ fn:
 	MOVD const_hkStackLimit(R1), R4
 	CMP  R4, R7
 	BHI  handoff
-	// Taken: the value in the yield's register (none at the start).
+	// Taken: the value in the yield's register (none at the start), and a delegating park's mode
+	// next (Number 0) in the register after it.
 	MOVWU const_hkGenState(R8), R7
 	CMP  $const_hkGenSuspended, R7
 	BNE  charge
 	MOVWU const_hkGenYield(R8), R7
+	AND  $0x7FFFFFFF, R7, R11
 	ADD  R16, R1, R4
 	ADD  $const_hkCellHeader, R4, R4
-	ADD  R7<<4, R4, R4
+	ADD  R11<<4, R4, R4
 	STP  (R21, R22), (R4)
+	TBZ  $const_hkGenYieldStarBit, R7, charge
+	STP  (ZR, ZR), 16(R4)
 charge:
 	// R4: the charge frame's address, R7 its ref, its slots numbers until written.
 	MOVD const_hkStackSP(R1), R7
@@ -201,6 +201,15 @@ realm:
 	MOVBU const_hkACHStack+4(R4), R10
 	CMP  R9, R10
 	BNE  togo
+	// A delegating park's operand, an object (its inner step's result), is the step's result itself.
+	CBZ  R0, result
+	MOVWU const_hkGenYield(R6), R9
+	TBZ  $const_hkGenYieldStarBit, R9, result
+	CMP  $const_hkKindObject, R21
+	BNE  togo
+	MOVD R22, R13
+	B    pop
+result:
 	// R13: the result object, R8 its address, which takes a reference while young or remembered.
 	MOVWU const_hkGCOut(R4), R13
 	CBZ  R13, togo
@@ -216,6 +225,7 @@ out:
 done:
 	MOVD $const_hkKindBool, R7
 	STP  (R7, R9), (const_hkEntValue+const_hkPropEntry)(R8)
+pop:
 	// The charge frame popped, the consumer's activation back, the result object in the out slot.
 	SUB  R1, R4, R7
 	MOVD R7, const_hkStackSP(R1)
@@ -247,4 +257,107 @@ togo:
 	MOVWU R7, R9
 	ADD  R9, R1, R0
 	ADD  $const_hkFrameHeader, R0, R0
+	HANDOFF
+
+// handGenNext: gencall_amd64.h's, this R[b] at R3, the call's operands in R9.
+TEXT ·handGenNext(SB), NOSPLIT|NOFRAME, $0-0
+	MOVD (R3), R4
+	CMP  $const_hkKindObject, R4
+	BNE  handoff
+	MOVWU 8(R3), R13
+	MOVD $const_hkKindUndef, R21
+	MOVD ZR, R22
+	LSR  $32, R9, R4
+	AND  $0xFFFF, R4, R4
+	CBZ  R4, word
+	LDP  32(R3), (R21, R22)
+word:
+	// R14: the resume's record word1, the resume's offset in the caller's code and dst.
+	MOVWU const_hkCurrent+4(R1), R11
+	MOVWU const_hkFnTab(R1), R7
+	ADD  R1, R7, R7
+	ADD  R11<<const_hkFnTabShift, R7, R7
+	MOVD (R7), R7
+	SUB  R7, R17, R14
+	AND  $0xFFFF, R9, R7
+	ORR  R7<<32, R14, R14
+	B    ·handGenStep(SB)
+handoff:
+	HANDOFF
+
+// handYieldStarResume: gencall_amd64.h's, R15 the module's for-of table cell's ref.
+TEXT ·handYieldStarResume(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	ADD  R15, R1, R15
+	LDP  16(R12), (R4, R5)
+	CMP  $const_hkKindNumber, R4
+	BNE  handoff
+	CBNZ R5, handoff
+	MOVD 16(R11), R4
+	CMP  $const_hkKindFunction, R4
+	BNE  handoff
+	MOVWU 24(R11), R4
+	MOVWU const_hkForOfGenNext(R15), R5
+	CMP  R5, R4
+	BNE  handoff
+	MOVD (R11), R4
+	CMP  $const_hkKindObject, R4
+	BNE  handoff
+	MOVWU 8(R11), R13
+	LDP  (R12), (R21, R22)
+	STP  (ZR, ZR), 16(R10)
+	// R14: the resume's record word1, the resume's offset in the caller's code and dst.
+	MOVWU const_hkCurrent+4(R1), R11
+	MOVWU const_hkFnTab(R1), R7
+	ADD  R1, R7, R7
+	ADD  R11<<const_hkFnTabShift, R7, R7
+	MOVD (R7), R7
+	SUB  R7, R17, R14
+	AND  $0xFFFF, R9, R7
+	ORR  R7<<32, R14, R14
+	B    ·handGenStep(SB)
+handoff:
+	HANDOFF
+
+// handGenStep: gencall_amd64.h's, the result object's ref in R15.
+TEXT ·handGenStep(SB), NOSPLIT|NOFRAME, $0-0
+	MOVWU const_hkRealmProtos(R1), R5
+	CBZW R5, handoff
+	ADD  R5, R1, R5
+bump:
+	MOVD const_hkHeapNext(R1), R15
+	ADD  $const_hkResultIterTotal, R15, R4
+	MOVD const_hkHeapLimit(R1), R6
+	CMP  R6, R4
+	BHI  refill
+	MOVD R4, const_hkHeapNext(R1)
+	ADD  R15, R1, R4
+	MOVD $const_hkResultIterHeader, R6
+	MOVD R6, (R4)
+	STP  (ZR, ZR), 8(R4)
+	STP  (ZR, ZR), 24(R4)
+	STP  (ZR, ZR), 40(R4)
+	STP  (ZR, ZR), 56(R4)
+	MOVD ZR, 72(R4)
+	MOVD $2, R6
+	MOVW R6, const_hkObjCount(R4)
+	MOVWU const_hkObjectProto(R1), R6
+	MOVW R6, const_hkObjProto(R4)
+	MOVWU const_hkResultIterShape(R5), R6
+	MOVW R6, const_hkObjShape(R4)
+	MOVWU (const_hkResultIterShape+4)(R5), R6
+	MOVW R6, const_hkEntName(R4)
+	MOVWU (const_hkResultIterShape+8)(R5), R6
+	MOVW R6, (const_hkEntName+const_hkPropEntry)(R4)
+	MOVD $const_hkDataAttrs, R6
+	MOVW R6, const_hkEntFlags(R4)
+	MOVW R6, (const_hkEntFlags+const_hkPropEntry)(R4)
+	MOVD $const_hkKindUndef, R6
+	MOVD R6, const_hkEntValue(R4)
+	MOVD $const_hkKindBool, R6
+	MOVD R6, (const_hkEntValue+const_hkPropEntry)(R4)
+	B    ·handGenResume(SB)
+refill:
+	REFILL(bump)
+handoff:
 	HANDOFF

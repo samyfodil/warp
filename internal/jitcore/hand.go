@@ -430,6 +430,14 @@ const (
 	// 0) or a yield's park (the park's code): the code in AX (arm64 R0), the record's word1 in R10
 	// (arm64 R6).
 	HandGenEnd
+	// HandGenNext is %GeneratorPrototype%.next(v) called (handCall's host arm): a generator's step
+	// resumed in machine code (handGenResume) with v, its result a new iterator result object.
+	HandGenNext
+	// HandYieldStarResume is OpYieldStarResume's next step of a yield* over a generator whose next is
+	// %GeneratorPrototype%.next: the inner generator resumed in machine code with R[c], its result a
+	// new iterator result object in slot a and status 0 in slot a+1, the module's for-of table cell's
+	// ref in a register.
+	HandYieldStarResume
 	NumHand
 )
 
