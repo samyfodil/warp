@@ -438,6 +438,16 @@ const (
 	// with nothing taken, for a full births log or allocation off or out. Uses R9, R12 and R13 (R12,
 	// R15 and R16).
 	HandPyAlloc
+	// HandPyAliveRange checks the R13 (arm64 R10) values from window displacement R12 on, entered as
+	// HandPyCountedSwap: the zero flag clear when one is a dead object, which one more reference
+	// would revive (codegen pyIncRefCheck). Uses R9, R12 and R13 (R7, R8, R10 and R12).
+	HandPyAliveRange
+	// HandPyFillElems copies the R13 (arm64 R10) values from window displacement R12 on into the
+	// slots of the elements cell R11 names (arm64: whose block starts at address R15), each counted one
+	// more, or, for a set bit of the mask in R9 (arm64 R11), its source slot emptied instead (a
+	// move). The values must be live. Entered as HandPyCountedSwap; uses AX, CX, R8, R9 and R11 to
+	// R13 (R7 to R12, R15 and R16).
+	HandPyFillElems
 	NumHand
 )
 
@@ -559,6 +569,8 @@ const (
 	hkPyCountedHigh    = model.CountedHigh
 	hkPyRCImmortal     = 1 << 8
 	hkPyRCImmortalDead = 1<<8 | 1<<9
+	hkPyRCDead         = 1 << 9
+	hkPyElemKind       = mem.CellHeaderSize + value.ElemSlotsOff
 	hkPyRCOne          = 1 << 16
 	hkCellPrefix       = mem.CellPrefixSize
 	hkHdrPyCounted     = mem.HdrPyCounted

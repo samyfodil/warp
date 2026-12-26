@@ -312,6 +312,10 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1192(R3)
 	MOVD $·handPyAlloc(SB), R4
 	MOVD R4, 1200(R3)
+	MOVD $·handPyAliveRange(SB), R4
+	MOVD R4, 1208(R3)
+	MOVD $·handPyFillElems(SB), R4
+	MOVD R4, 1216(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.
@@ -16563,6 +16567,63 @@ refill:
 fail:
 	MOVD $1, R12
 	CMP  $0, R12
+	JMP  (R17)
+
+// handPyAliveRange: HandPyAliveRange, returning to R17.
+TEXT ·handPyAliveRange(SB), NOSPLIT|NOFRAME, $0-0
+	ADD  R0, R12, R12
+loop:
+	MOVD (R12), R7
+	ADD  R7, R1, R8
+	MOVBU const_hkHdrPyCounted(R8), R8
+	TBZ  $0, R8, next
+	MOVD 8(R12), R8
+	CBZ  R8, next
+	SUB  $const_hkCellPrefix, R8, R8
+	MOVD (R1)(R8), R8
+	AND  $const_hkPyRCImmortalDead, R8, R8
+	CMP  $const_hkPyRCDead, R8
+	BEQ  dead
+next:
+	ADD  $16, R12, R12
+	SUBS $1, R10, R10
+	BNE  loop
+	JMP  (R17)
+dead:
+	MOVD $1, R12
+	CMP  $0, R12
+	JMP  (R17)
+
+// handPyFillElems: HandPyFillElems, returning to R17.
+TEXT ·handPyFillElems(SB), NOSPLIT|NOFRAME, $0-0
+	ADD  R0, R12, R12
+	ADD  $(const_hkCellPrefix+const_hkPyElemKind), R15, R15
+loop:
+	MOVD (R12), R7
+	MOVD 8(R12), R8
+	TBZ  $0, R11, count
+	MOVD ZR, (R12)
+	MOVD ZR, 8(R12)
+	B    store
+count:
+	ADD  R7, R1, R9
+	MOVBU const_hkHdrPyCounted(R9), R9
+	TBZ  $0, R9, store
+	CBZ  R8, store
+	SUB  $const_hkCellPrefix, R8, R9
+	MOVD (R1)(R9), R16
+	TST  $const_hkPyRCImmortal, R16
+	BNE  store
+	ADD  $const_hkPyRCOne, R16
+	MOVD R16, (R1)(R9)
+store:
+	MOVD R7, (R15)
+	MOVD R8, 8(R15)
+	ADD  $16, R15, R15
+	ADD  $16, R12, R12
+	LSR  $1, R11, R11
+	SUBS $1, R10, R10
+	BNE  loop
 	JMP  (R17)
 
 // handTextEnd marks where the kernels' code ends (TextRange).

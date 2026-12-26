@@ -226,25 +226,10 @@ func (t *tmpl) pyBuildTuple(a, b, c uint16) bool {
 	defer restore()
 	var slow []int
 	t.pyDeathsCheck(&slow)
-	for i := range c {
-		t.pyLoadReg(12, slot(b+i))
-		t.pyLoadReg(13, slot(b+i)+payloadOff)
-		t.pyIncRefCheck(12, 13, 9, &slow)
-	}
+	t.pySeqAlive(b, c, &slow)
 	t.pyElemsCheck(int(c), &slow)
 	t.pyElemsBirth(int(c))
-	for i := range c {
-		t.pyLoadReg(12, slot(b+i))
-		t.pyLoadReg(13, slot(b+i)+payloadOff)
-		if moved(b + i) {
-			t.storeImm(slot(b+i), 0)
-			t.storeImm(slot(b+i)+payloadOff, 0)
-		} else {
-			t.pyIncRef(12, 13, 9, &slow)
-		}
-		t.pyMem(0x89, 12, 10, int8(pyElemKind+int(i)*mem.SlotSize))
-		t.pyMem(0x89, 13, 10, int8(pyElemKind+int(i)*mem.SlotSize+payloadOff))
-	}
+	t.pySeqFill(b, c, 10, moved, &slow)
 	t.pyNewWrite(a, model.KTuple)
 	t.patchAll(slow)
 	t.handoff()
@@ -270,11 +255,7 @@ func (t *tmpl) pyBuildList(a, b, c uint16) bool {
 	defer restore()
 	var slow []int
 	t.pyDeathsCheck(&slow)
-	for i := range c {
-		t.pyLoadReg(12, slot(b+i))
-		t.pyLoadReg(13, slot(b+i)+payloadOff)
-		t.pyIncRefCheck(12, 13, 9, &slow)
-	}
+	t.pySeqAlive(b, c, &slow)
 	t.pyAllocCells([]uint32{pyListObjTotal, pyElemsTotal(capacity)}, []byte{10, 11}, &slow)
 	t.a.emit(0x49, 0xB9) // mov r9, the object's prefix word
 	t.a.u64(uint64(mem.TagPrefix) | pyRCOne)
@@ -307,18 +288,7 @@ func (t *tmpl) pyBuildList(a, b, c uint16) bool {
 		t.a.u32(0)
 	}
 	t.pyLogBirth()
-	for i := range c {
-		t.pyLoadReg(12, slot(b+i))
-		t.pyLoadReg(13, slot(b+i)+payloadOff)
-		if moved(b + i) {
-			t.storeImm(slot(b+i), 0)
-			t.storeImm(slot(b+i)+payloadOff, 0)
-		} else {
-			t.pyIncRef(12, 13, 9, &slow)
-		}
-		t.pyMem(0x89, 12, 11, int8(pyElemKind+int(i)*mem.SlotSize))
-		t.pyMem(0x89, 13, 11, int8(pyElemKind+int(i)*mem.SlotSize+payloadOff))
-	}
+	t.pySeqFill(b, c, 11, moved, &slow)
 	t.pyNewWrite(a, model.KList)
 	t.patchAll(slow)
 	t.handoff()
@@ -421,4 +391,66 @@ func (t *tmpl) pyGetIter(a, b uint16) bool {
 	t.patchAll(slow)
 	t.handoff()
 	return true
+}
+
+// pySeqAlive is pyIncRefCheck of the c values in slots b on: in the shared kernel
+// jitcore.HandPyAliveRange when t enters kernels directly. It uses R9, R12 and R13.
+func (t *tmpl) pySeqAlive(b, c uint16, slow *[]int) {
+	if c == 0 {
+		return
+	}
+	if !t.indirect {
+		t.a.emit(0x41, 0xBC) // mov r12d, slot b
+		t.a.u32(slot(b))
+		t.a.emit(0x41, 0xBD) // mov r13d, c
+		t.a.u32(uint32(c))
+		t.pyCallStub(jitcore.HandPyAliveRange)
+		*slow = append(*slow, t.a.jLongCond(0x85))
+		return
+	}
+	for i := range c {
+		t.pyLoadReg(12, slot(b+i))
+		t.pyLoadReg(13, slot(b+i)+payloadOff)
+		t.pyIncRefCheck(12, 13, 9, slow)
+	}
+}
+
+// pySeqFill writes the c live values in slots b on into the first slots of the elements cell
+// register dst names, each counted one more or, when moved, its slot emptied: in the shared kernel
+// jitcore.HandPyFillElems when t enters kernels directly. It uses RAX, RCX, R8, R9 and R11 to R13.
+func (t *tmpl) pySeqFill(b, c uint16, dst byte, moved func(uint16) bool, slow *[]int) {
+	if c == 0 {
+		return
+	}
+	if !t.indirect {
+		var mask uint32
+		for i := range c {
+			if moved(b + i) {
+				mask |= 1 << i
+			}
+		}
+		if dst != 11 {
+			t.a.emit(0x49|dst>>3<<2, 0x89, 0xC3|dst&7<<3) // mov r11, dst
+		}
+		t.a.emit(0x41, 0xBC) // mov r12d, slot b
+		t.a.u32(slot(b))
+		t.a.emit(0x41, 0xBD) // mov r13d, c
+		t.a.u32(uint32(c))
+		t.a.emit(0x41, 0xB9) // mov r9d, the moves
+		t.a.u32(mask)
+		t.pyCallStub(jitcore.HandPyFillElems)
+		return
+	}
+	for i := range c {
+		t.pyLoadReg(12, slot(b+i))
+		t.pyLoadReg(13, slot(b+i)+payloadOff)
+		if moved(b + i) {
+			t.storeImm(slot(b+i), 0)
+			t.storeImm(slot(b+i)+payloadOff, 0)
+		} else {
+			t.pyIncRef(12, 13, 9, slow)
+		}
+		t.pyMem(0x89, 12, dst, int8(pyElemKind+int(i)*mem.SlotSize))
+		t.pyMem(0x89, 13, dst, int8(pyElemKind+int(i)*mem.SlotSize+payloadOff))
+	}
 }

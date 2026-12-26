@@ -143,25 +143,10 @@ func (t *tmpl) pyBuildTuple(a, b, c uint16) bool {
 	defer restore()
 	var s pySlow
 	t.pyDeathsCheck(&s)
-	for i := range c {
-		t.ldrAbs(7, regWindow, t.slot(b+i))
-		t.ldrAbs(8, regWindow, t.slot(b+i)+payloadOff)
-		t.pyIncRefCheck(7, 8, &s)
-	}
+	t.pySeqAlive(b, c, &s)
 	t.pyElemsCheck(int(c), &s)
 	t.pyElemsBirth(int(c))
-	for i := range c {
-		t.ldrAbs(7, regWindow, t.slot(b+i))
-		t.ldrAbs(8, regWindow, t.slot(b+i)+payloadOff)
-		if moved(b + i) {
-			t.strX(31, t.slot(b+i))
-			t.strX(31, t.slot(b+i)+payloadOff)
-		} else {
-			t.pyIncRef(7, 8, &s)
-		}
-		t.a.strX(7, 15, pyElemAt(int(i)))
-		t.a.strX(8, 15, pyElemAt(int(i))+payloadOff)
-	}
+	t.pySeqFill(b, c, 15, moved)
 	t.pyNewWrite(a, model.KTuple)
 	t.pyHandoff(&s)
 	return true
@@ -186,11 +171,7 @@ func (t *tmpl) pyBuildList(a, b, c uint16) bool {
 	defer restore()
 	var s pySlow
 	t.pyDeathsCheck(&s)
-	for i := range c {
-		t.ldrAbs(7, regWindow, t.slot(b+i))
-		t.ldrAbs(8, regWindow, t.slot(b+i)+payloadOff)
-		t.pyIncRefCheck(7, 8, &s)
-	}
+	t.pySeqAlive(b, c, &s)
 	t.pyAllocCells([]uint32{pyListObjTotal, pyElemsTotal(capacity)}, &s)
 	t.a.addX(15, regArena, 13)
 	t.a.addX(16, regArena, 14)
@@ -218,18 +199,7 @@ func (t *tmpl) pyBuildList(a, b, c uint16) bool {
 	}
 	t.a.emit32(0x91000000 | mem.CellPrefixSize<<10 | 13<<5 | 13) // add x13, x13, #CellPrefixSize
 	t.pyLogBirth()
-	for i := range c {
-		t.ldrAbs(7, regWindow, t.slot(b+i))
-		t.ldrAbs(8, regWindow, t.slot(b+i)+payloadOff)
-		if moved(b + i) {
-			t.strX(31, t.slot(b+i))
-			t.strX(31, t.slot(b+i)+payloadOff)
-		} else {
-			t.pyIncRef(7, 8, &s)
-		}
-		t.a.strX(7, 16, pyElemAt(int(i)))
-		t.a.strX(8, 16, pyElemAt(int(i))+payloadOff)
-	}
+	t.pySeqFill(b, c, 16, moved)
 	t.pyNewWrite(a, model.KList)
 	t.pyHandoff(&s)
 	return true
@@ -321,4 +291,38 @@ func (t *tmpl) pyGetIter(a, b uint16) bool {
 	t.pyColdFrom(&s)
 	t.handoff()
 	return true
+}
+
+// pySeqAlive is pyIncRefCheck of the c values in slots b on, in the shared kernel
+// jitcore.HandPyAliveRange. It uses X7, X8, X10, X12, X16 and X17.
+func (t *tmpl) pySeqAlive(b, c uint16, s *pySlow) {
+	if c == 0 {
+		return
+	}
+	t.a.movImm64(12, uint64(t.slot(b)))
+	t.a.movImm64(10, uint64(c))
+	t.pyCallStub(jitcore.HandPyAliveRange)
+	s.conds = append(s.conds, t.a.bCond(condNE))
+}
+
+// pySeqFill writes the c live values in slots b on into the first slots of the elements cell whose
+// block starts at address X dst, each counted one more or, when moved, its slot emptied, in the
+// shared kernel jitcore.HandPyFillElems. It uses X7 to X12 and X15 to X17.
+func (t *tmpl) pySeqFill(b, c uint16, dst byte, moved func(uint16) bool) {
+	if c == 0 {
+		return
+	}
+	var mask uint64
+	for i := range c {
+		if moved(b + i) {
+			mask |= 1 << i
+		}
+	}
+	if dst != 15 {
+		t.a.emit32(0xAA0003E0 | uint32(dst)<<16 | 15) // mov x15, dst
+	}
+	t.a.movImm64(12, uint64(t.slot(b)))
+	t.a.movImm64(10, uint64(c))
+	t.a.movImm64(11, mask)
+	t.pyCallStub(jitcore.HandPyFillElems)
 }

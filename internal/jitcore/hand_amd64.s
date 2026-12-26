@@ -311,6 +311,10 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1192(DI)
 	LEAQ ·handPyAlloc(SB), AX
 	MOVQ AX, 1200(DI)
+	LEAQ ·handPyAliveRange(SB), AX
+	MOVQ AX, 1208(DI)
+	LEAQ ·handPyFillElems(SB), AX
+	MOVQ AX, 1216(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -16604,4 +16608,56 @@ refill:
 	JEQ  again
 fail:
 	TESTQ SP, SP
+	RET
+
+// handPyAliveRange: HandPyAliveRange, entered by CALL, returning by RET.
+TEXT ·handPyAliveRange(SB), NOSPLIT|NOFRAME, $0-0
+loop:
+	MOVQ (DI)(R12*1), R9
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(R9*1)
+	JEQ  next
+	MOVQ 8(DI)(R12*1), R9
+	TESTQ R9, R9
+	JEQ  next
+	MOVQ -const_hkCellPrefix(SI)(R9*1), R9
+	ANDQ $const_hkPyRCImmortalDead, R9
+	CMPQ R9, $const_hkPyRCDead
+	JEQ  dead
+next:
+	ADDQ $16, R12
+	DECQ R13
+	JNE  loop
+	RET
+dead:
+	TESTQ SP, SP
+	RET
+
+// handPyFillElems: HandPyFillElems, entered by CALL, returning by RET.
+TEXT ·handPyFillElems(SB), NOSPLIT|NOFRAME, $0-0
+	LEAQ const_hkPyElemKind(SI)(R11*1), R11
+loop:
+	MOVQ (DI)(R12*1), AX
+	MOVQ 8(DI)(R12*1), CX
+	SHRQ $1, R9
+	JCS  moved
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(AX*1)
+	JEQ  store
+	TESTQ CX, CX
+	JEQ  store
+	MOVQ -const_hkCellPrefix(SI)(CX*1), R8
+	TESTQ $const_hkPyRCImmortal, R8
+	JNE  store
+	ADDQ $const_hkPyRCOne, R8
+	MOVQ R8, -const_hkCellPrefix(SI)(CX*1)
+	JMP  store
+moved:
+	MOVQ $0, (DI)(R12*1)
+	MOVQ $0, 8(DI)(R12*1)
+store:
+	MOVQ AX, (R11)
+	MOVQ CX, 8(R11)
+	ADDQ $16, R11
+	ADDQ $16, R12
+	DECQ R13
+	JNE  loop
 	RET
