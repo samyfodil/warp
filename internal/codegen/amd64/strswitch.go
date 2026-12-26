@@ -155,11 +155,11 @@ func (b *TemplateBuf) ConstEq(op bytecode.Op, a, x, y, v uint16, kc Const) (Temp
 	}
 	// v holds another kind: unequal when it is a plain kind.
 	t.a.patchRel32At(other, t.a.label())
-	t.a.emit(0x48, 0x83, 0xF8, 63) // cmp rax, 63
+	t.a.emit(0x48, 0x83, 0xF8, 31) // cmp rax, 31
 	slow = append(slow, t.a.jLongCond(0x87))
-	t.a.emit(0x49, 0xB8) // mov r8, the plain kinds
-	t.a.u64(jitcore.PlainKinds)
-	t.a.emit(0x49, 0x0F, 0xA3, 0xC0) // bt r8, rax
+	t.a.emit(0x41, 0xB8) // mov r8d, the plain kinds
+	t.a.u32(plainKinds)
+	t.a.emit(0x41, 0x0F, 0xA3, 0xC0) // bt r8d, eax
 	slow = append(slow, t.a.jLongCond(0x83))
 	t.patchAll(unequal)
 	if jump {

@@ -976,6 +976,13 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	return t.t, true
 }
 
+// identityKinds and plainKinds are jitcore's kind masks as u32 immediates: every kind they hold is
+// below 32, which the conversions check.
+const (
+	identityKinds = uint32(jitcore.IdentityKinds)
+	plainKinds    = uint32(jitcore.PlainKinds)
+)
+
 // strictEq compares slots b and c the way handStrictEq does where no call is needed, leaving AL 1
 // exactly when they are equal: the same identity kind by payload and two Numbers as doubles (NaN
 // unequal, ±0 equal). It returns the rel32 of the jump taken for two different kinds and those of the
@@ -989,11 +996,11 @@ func (t *tmpl) strictEq(b, c uint16) (differ int, slow []int) {
 	differ = t.a.jLongCond(0x85)
 	t.a.emit(0x48, 0x85, 0xC0) // test rax, rax: a Number
 	number := t.a.jLongCond(0x84)
-	t.a.emit(0x48, 0x83, 0xF8, 63) // cmp rax, 63
+	t.a.emit(0x48, 0x83, 0xF8, 31) // cmp rax, 31
 	slow = append(slow, t.a.jLongCond(0x87))
-	t.a.emit(0x49, 0xB8) // mov r8, the identity kinds
-	t.a.u64(jitcore.IdentityKinds)
-	t.a.emit(0x49, 0x0F, 0xA3, 0xC0) // bt r8, rax
+	t.a.emit(0x41, 0xB8) // mov r8d, the identity kinds
+	t.a.u32(identityKinds)
+	t.a.emit(0x41, 0x0F, 0xA3, 0xC0) // bt r8d, eax
 	slow = append(slow, t.a.jLongCond(0x83))
 	t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+b payload]
 	t.a.disp(slot(b) + payloadOff)
@@ -1018,15 +1025,15 @@ func (t *tmpl) strictEq(b, c uint16) (differ int, slow []int) {
 // plainKindsOrSlow follows strictEq's different-kinds jump (RAX and RCX the kinds): two kinds the kernel
 // would answer unequal for (handStrictEq's plain kinds) fall through, any other pair joins slow.
 func (t *tmpl) plainKindsOrSlow(slow *[]int) {
-	t.a.emit(0x48, 0x83, 0xF8, 63) // cmp rax, 63
+	t.a.emit(0x48, 0x83, 0xF8, 31) // cmp rax, 31
 	*slow = append(*slow, t.a.jLongCond(0x87))
-	t.a.emit(0x48, 0x83, 0xF9, 63) // cmp rcx, 63
+	t.a.emit(0x48, 0x83, 0xF9, 31) // cmp rcx, 31
 	*slow = append(*slow, t.a.jLongCond(0x87))
-	t.a.emit(0x49, 0xB8) // mov r8, the plain kinds
-	t.a.u64(jitcore.PlainKinds)
-	t.a.emit(0x49, 0x0F, 0xA3, 0xC0) // bt r8, rax
+	t.a.emit(0x41, 0xB8) // mov r8d, the plain kinds
+	t.a.u32(plainKinds)
+	t.a.emit(0x41, 0x0F, 0xA3, 0xC0) // bt r8d, eax
 	*slow = append(*slow, t.a.jLongCond(0x83))
-	t.a.emit(0x49, 0x0F, 0xA3, 0xC8) // bt r8, rcx
+	t.a.emit(0x41, 0x0F, 0xA3, 0xC8) // bt r8d, ecx
 	*slow = append(*slow, t.a.jLongCond(0x83))
 }
 
