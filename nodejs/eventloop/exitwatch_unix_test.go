@@ -24,23 +24,29 @@ import (
 // Ablate: have the kqueue's wait drop EVFILT_PROC events; the child that ends while watched never
 // ends.
 func TestExitWatcher(t *testing.T) {
-	t.Run("ends while watched", func(t *testing.T) { exitWatch(t, "sleep 0.2; exit 7", 0, false) })
+	t.Run("ends while watched", func(t *testing.T) { exitWatch(t, "read x; exit 7", 0, false) })
 	t.Run("ended before", func(t *testing.T) { exitWatch(t, "exit 7", 100*time.Millisecond, true) })
 }
 
 // exitWatch runs script in a child, waits settle, then watches its stdout's end and its exit; early
-// says it may have ended before the watch.
+// says it may have ended before the watch. The child's stdin ends once the watch is set, so a script
+// that reads it ends while watched however long the loop took to start.
 func exitWatch(t *testing.T, script string, settle time.Duration, early bool) {
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer r.Close()
+	in, release, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
 	cmd := exec.Command("/bin/sh", "-c", script)
-	cmd.Stdout = w
+	cmd.Stdin, cmd.Stdout = in, w
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
+	in.Close()
 	w.Close()
 	pid := cmd.Process.Pid
 	reaped := false
@@ -49,6 +55,7 @@ func exitWatch(t *testing.T, script string, settle time.Duration, early bool) {
 			cmd.Wait()
 		}
 	}()
+	defer release.Close()
 	time.Sleep(settle)
 
 	loop := newLoop(t)
@@ -113,6 +120,7 @@ func exitWatch(t *testing.T, script string, settle time.Duration, early bool) {
 			pipe.Stop()
 			h.Close()
 		}
+		release.Close()
 	})
 	if errors.Is(startErr, errors.ErrUnsupported) {
 		t.Skip("the loop's readiness queue does not wait for processes")
