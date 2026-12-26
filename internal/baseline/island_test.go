@@ -19,7 +19,11 @@ var coldOps = map[bytecode.Op]bool{bytecode.OpGetProp: true, bytecode.OpGetGloba
 	bytecode.OpJumpIfTrue: true, bytecode.OpJumpIfFalse: true,
 	bytecode.OpAdd: true, bytecode.OpSub: true, bytecode.OpMul: true, bytecode.OpDiv: true, bytecode.OpInc: true,
 	bytecode.OpNeg: true, bytecode.OpBitAnd: true, bytecode.OpBitOr: true, bytecode.OpBitXor: true, bytecode.OpShl: true,
-	bytecode.OpShr: true, bytecode.OpUShr: true, bytecode.OpBitNot: true}
+	bytecode.OpShr: true, bytecode.OpUShr: true, bytecode.OpBitNot: true,
+	bytecode.OpMod: true, bytecode.OpEq: true, bytecode.OpNeq: true, bytecode.OpCall: true,
+	bytecode.OpLt: true, bytecode.OpLte: true, bytecode.OpGt: true, bytecode.OpGte: true,
+	bytecode.OpJumpIfNotLt: true, bytecode.OpJumpIfNotLte: true, bytecode.OpJumpIfNotGt: true, bytecode.OpJumpIfNotGte: true,
+	bytecode.OpNot: true, bytecode.OpSetUpval: true, bytecode.OpCtxParent: true, bytecode.OpLoadClosureCtx: true}
 
 // TestIslandHoldsColdParts: a baseline link gathers its templates' cold parts (TemplateBuf.Cold) in
 // islands between instructions, at most islandSpan of code apart (none past a span longer than the
