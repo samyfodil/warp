@@ -239,7 +239,10 @@ the VM's flag word (`DeoptFlag`), runs the function's hotness counter out, and a
 the way Go's preemption does (`g.stackguard0 = stackPreempt`). At the next yield exit the runtime
 reads the flag, clears every count, and queues each function with an instruction at the limit for a
 compile that builds those instructions generic (`Options.Generic`). The function keeps its tier-2
-code meanwhile; the new body is appended as any recompile's is. After four recompiles a function
+code meanwhile; the new body is appended as any recompile's is. A property access at the limit
+makes every access of its name in the function generic: today's entries cannot tell an own hit at
+entry 0 from no hit (an out-of-line property, an append), so a wrong speculation on one name repeats
+at each of its sites, and a deopt leaves the function at the first. After eight recompiles a function
 reverts as before. The recompile does not yet read new feedback: the recording cell is the one from
 warm-up, so "generic" stands in for "feedback moved on" until the docs/91 entries are read (step 4).
 

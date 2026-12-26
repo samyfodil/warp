@@ -303,7 +303,7 @@ func (vm *VM) tier2Queue(idx int, record bool) {
 
 // tier2MaxRecompiles is how many times a function is compiled again for its deopts (tier2Reoptimize)
 // before it goes back to its baseline code for good.
-const tier2MaxRecompiles = 4
+const tier2MaxRecompiles = 8
 
 // tier2DeoptCell is flat function idx's deopt counts (baseline.Tier2Request.Deopts), made pinned
 // the first time: one uint32 per instruction of fn. The first one makes the VM's DeoptFlag word too.
@@ -379,13 +379,35 @@ func (vm *VM) tier2Reoptimize(idx int) {
 		g = make([]bool, n)
 		t.generic[idx] = g
 	}
+	fn := &m.art.Funcs[idx-int(m.fnBase)]
+	body := m.art.Code[fn.Entry : fn.Entry+fn.Length]
 	for _, pc := range hits {
 		g[pc] = true
+		// A property access whose guards keep failing finds its name elsewhere than its feedback said
+		// (an entry the inline cache cannot name): the function's other accesses of the name do too.
+		if name, ok := propName(body, pc); ok {
+			for q := range n {
+				if other, ok := propName(body, q); ok && other == name {
+					g[q] = true
+				}
+			}
+		}
 	}
 	t.recompiles[idx]++
 	t.returns[idx] = 0
 	t.stats.Reoptimized++
 	vm.tier2Queue(idx, false)
+}
+
+// propName is the name constant of instruction pc of body when it is a GETPROP or a SETPROP.
+func propName(body []byte, pc int) (uint16, bool) {
+	switch op, _, b, c := bytecode.DecodeAt(body, pc*bytecode.InstrSize); op {
+	case bytecode.OpGetProp:
+		return c, true
+	case bytecode.OpSetProp:
+		return b, true
+	}
+	return 0, false
 }
 
 // tier2FeedbackCell makes a warm function's feedback cell: pinned, baseline.SiteEntries entries of

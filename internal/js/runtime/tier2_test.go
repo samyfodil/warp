@@ -294,6 +294,27 @@ func TestTier2Reoptimize(t *testing.T) {
 	}
 }
 
+// A field load speculated at entry 0 for a name the receiver holds past its direct entries deopts at
+// its first site; the recompile makes every access of that name generic, not one site per compile.
+//
+// Ablate: have tier2Reoptimize mark the failing instruction alone; it compiles again once per site.
+func TestTier2ReoptimizeByName(t *testing.T) {
+	src := `const mk = [function(i) { const o = { a: 0, b: 1, c: 2, d: 3, e: 4, f: 5, g: 6, h: 7 }; o.count = i; return o; }][0];
+		const run = [function(o, n) { let s = 0; for (let i = 0; i < n; i++) { s += o.count; o.count = o.count + 1; if (o.count > 1000) o.count = 0; s += o.count & 7; } return s + o.a; }][0];
+		let r = 0; const o = mk(1); for (let k = 0; k < 300; k++) r += run(o, 20); String(r)`
+	want := evalStrTier(t, src)
+	restore, restoreHot := SetTier2ForTest("b", 2), SetTier2HotForTest(10)
+	v := evalTier2VM(t, src)
+	restoreHot()
+	restore()
+	if v.got != want {
+		t.Errorf("tier 2 %q, bytecode %q", v.got, want)
+	}
+	if s, _ := v.vm.Tier2Stats(); s.Reoptimized != 1 || s.Reverted != 0 {
+		t.Errorf("%+v, want one recompile", s)
+	}
+}
+
 // tier2Capture is a second tier that keeps the requests it gets and compiles as relink does.
 type tier2Capture struct {
 	mu   sync.Mutex
