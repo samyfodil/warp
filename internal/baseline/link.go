@@ -158,11 +158,6 @@ type island struct {
 	placed   struct{ offs, pcs []int32 }
 }
 
-// islandSpan is the most code the instructions run between islands, and the most an island gathers
-// before it is placed: a slow path stays a few pages at most from its fast path, and in a branch's
-// reach (arm64's B.cond: 1 MiB).
-const islandSpan = 4 << 10
-
 // due reports whether the island is to be placed where the code ends at end.
 func (in *island) due(end int) bool {
 	return len(in.code) > 0 && (end-in.since >= islandSpan || len(in.code) >= islandSpan)

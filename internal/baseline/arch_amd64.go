@@ -105,6 +105,11 @@ var nextJmp = [...]byte{0xE9, 0, 0, 0, 0}
 
 const nextJmpEdge = 1
 
+// islandSpan is the most code the instructions run between islands, and the most an island gathers
+// before it is placed. A rel32 reaches any island, so a function's cold parts all go after its code:
+// the code the instructions run stays dense, in as few cache lines and pages as it can.
+const islandSpan = 1 << 30
+
 // patchCold points the rel32 at code[at:], of a jump between a template's cold part and the rest, to
 // code[target:]; a rel32 reaches any.
 func patchCold(code []byte, at, target int) bool {

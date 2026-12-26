@@ -107,6 +107,11 @@ var nextJmp = [...]byte{0, 0, 0, 0x14}
 
 const nextJmpEdge = 0
 
+// islandSpan is the most code the instructions run between islands, and the most an island gathers
+// before it is placed: a TBZ (32 KiB) and a B.cond (1 MiB) between a part and its island stay in
+// reach, and the code the instructions run stays dense.
+const islandSpan = 12 << 10
+
 // patchCold points the branch at code[at:], between a template's cold part and the rest, to
 // code[target:], false when that is past its reach.
 func patchCold(code []byte, at, target int) bool { return arm64.PatchBranch(code, at, target) }

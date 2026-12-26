@@ -22,9 +22,10 @@ var coldOps = map[bytecode.Op]bool{bytecode.OpGetProp: true, bytecode.OpGetGloba
 	bytecode.OpShr: true, bytecode.OpUShr: true, bytecode.OpBitNot: true}
 
 // TestIslandHoldsColdParts: a baseline link gathers its templates' cold parts (TemplateBuf.Cold) in
-// islands between instructions, at most islandSpan of code apart, and after the rest of the code, so
-// the code its instructions run shrinks by them; Linked.ColdOffs and ColdPCs map each part to its
-// instruction and mark where each island ends. Every function of linkBenchFiles is linked split and
+// islands between instructions, at most islandSpan of code apart (none past a span longer than the
+// code), and after the rest of the code, so the code its instructions run shrinks by them;
+// Linked.ColdOffs and ColdPCs map each part to its instruction and mark where each island ends.
+// Every function of linkBenchFiles is linked split and
 // whole (unsplit).
 func TestIslandHoldsColdParts(t *testing.T) {
 	var k Linker
@@ -101,7 +102,7 @@ func TestIslandHoldsColdParts(t *testing.T) {
 			run += r
 		}
 	}
-	if parts == 0 || between == 0 || run >= whole {
+	if parts == 0 || between == 0 && whole > islandSpan || run >= whole {
 		t.Fatalf("%d parts, %d islands between instructions; %d bytes where the instructions run, %d whole", parts, between, run, whole)
 	}
 	t.Logf("%d instructions, %d cold parts in %d islands, %d between instructions: %.1f bytes per instruction where they run, %.1f whole",
