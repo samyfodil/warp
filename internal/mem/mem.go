@@ -677,6 +677,19 @@ func (m *Memory) allocFree(tag uint8, total uintptr, zero bool) (Ref, bool) {
 		m.fillLABBatch()
 		return m.birth(next, tag, uint32(total), zero), true
 	}
+	// With no block of labMin bytes, the smallest block that holds the cell is the buffer and more of
+	// them its batch, so the inline allocators, which only bump, reuse the small blocks too, without a
+	// Go call a cell: under warp node, chaos (n=1000000) made 46,000 objects in Go here, one cell each.
+	// Not with cell prefixes, where the inline allocators pop a cell of the exact size first, as above.
+	if labRefill && m.prefix == 0 && tot32 < labMin {
+		if sz, ref, ok := m.bestFitTake(tot32); ok {
+			m.installLAB(ref, sz)
+			next := m.heapNext()
+			m.setHeapNext(next + total)
+			m.fillLABBatchOf(tot32)
+			return m.birth(next, tag, uint32(total), zero), true
+		}
+	}
 
 	// Exact-size fast path: a block of exactly `total` needs no best-fit search and no split.
 	if ref, ok := m.freePopExact(tot32); ok {
@@ -865,7 +878,10 @@ func (m *Memory) batch() (next, end uintptr) {
 // instructions a request than with them counted as free as the buffer's remainder is: the cycle
 // ends before it allocates from the smallest holes. A memory with cell prefixes but no births log
 // has no inline allocation to keep going.
-func (m *Memory) fillLABBatch() {
+func (m *Memory) fillLABBatch() { m.fillLABBatchOf(labMin) }
+
+// fillLABBatchOf is fillLABBatch of free blocks of at least the given bytes.
+func (m *Memory) fillLABBatchOf(least uint32) {
 	end := m.labEnd()
 	if !labBatch || !labRefill || end == 0 || m.prefix != 0 && !m.birthLog || m.gcStress || m.allocBlack || m.obs.o != nil {
 		return
@@ -879,8 +895,8 @@ func (m *Memory) fillLABBatch() {
 	}
 	room := m.gcNextAt - held
 	e := uintptr(HdrLabEntries)
-	for ; e < HdrLabEntries+LabBatchMax*LabEntrySize && room >= labMin; e += LabEntrySize {
-		size, ref, ok := m.bestFitTake(labMin)
+	for ; e < HdrLabEntries+LabBatchMax*LabEntrySize && room >= uintptr(least); e += LabEntrySize {
+		size, ref, ok := m.bestFitTake(least)
 		if !ok {
 			break
 		}
