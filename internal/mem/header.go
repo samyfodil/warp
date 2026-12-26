@@ -39,6 +39,7 @@ import "unsafe"
 //	HdrIdxFreeProto    the VM (the prototype whose chain holds no indexed property, vm.protoChainIndexed)
 //	HdrLabEnd .. HdrLabEntries mem and the inline allocators' refill (jitcore labRefill), which
 //	               moves the buffer on to the batch's next block as Go does (Memory.advanceLAB)
+//	HdrRemSet      mem and the write barrier's machine code (the remembered set's cursor, docs/95)
 //	HdrRealmID         the VM (the running realm's number, published by loadRealm)
 //	HdrHostCall        the call kernel sets it, the native driver clears it (a handoff's host callee)
 //	HdrRealmProtos     the VM (the wrapper-prototype table cell's ref, written when it is made)
@@ -281,8 +282,14 @@ const (
 	HdrLabEntries = HdrLabCall + 8
 	LabBatchMax   = 8
 	LabEntrySize  = 16
+	// HdrRemSet is the remembered set's buffer (docs/95): the u32 offset where the next cell's ref
+	// goes and the u32 offset where the buffer ends, then at HdrRemBase the u32 offset of its first
+	// ref (0 before the first) and a u32 of 0. A barrier that finds the cursor at the end takes Go's,
+	// which grows the buffer.
+	HdrRemSet  = HdrLabEntries + LabBatchMax*LabEntrySize
+	HdrRemBase = HdrRemSet + 8
 	// HeaderSize is the machine-visible header's size, where the reserved zone ends.
-	HeaderSize = HdrLabEntries + LabBatchMax*LabEntrySize
+	HeaderSize = HdrRemSet + 16
 	// StrCursorMin is the bytes of the shortest string the string cursor is kept for: a shorter one
 	// is walked from its start.
 	StrCursorMin = 64

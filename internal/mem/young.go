@@ -390,44 +390,6 @@ func (m *Memory) endCycle(keep []span) {
 	m.frontierAtGC = m.frontier()
 }
 
-// clearRemembered empties the remembered set but for the sealed prefix's cells, which no marking
-// reaches: only the set finds what they hold. Its cells are live: a cell leaves the set as it is
-// freed (forget), and a collection that sweeps begins with only the prefix's (BeginCollection) or
-// keeps every cell in it marked (a minor one).
-func (m *Memory) clearRemembered() {
-	kept := m.remembered[:0]
-	for _, ref := range m.remembered {
-		if uintptr(ref) < m.tenureBase {
-			kept = append(kept, ref)
-			continue
-		}
-		m.cellAt(uintptr(ref)).GCFlags &^= FlagRemembered
-	}
-	m.remembered = kept
-}
-
-// Forget takes the cell at ref out of the remembered set, if it is in it: what it holds no longer
-// keeps anything (its owner died).
-func (m *Memory) Forget(ref Ref) {
-	if m.cellAt(uintptr(ref)).GCFlags&FlagRemembered != 0 {
-		m.forget(ref)
-	}
-}
-
-// forget takes ref out of the remembered set: the cell dies. The set is scanned from its end, where
-// the cells remembered last are; it holds what was stored into since the last collection.
-func (m *Memory) forget(ref Ref) {
-	m.cellAt(uintptr(ref)).GCFlags &^= FlagRemembered
-	for i := len(m.remembered) - 1; i >= 0; i-- {
-		if m.remembered[i] == ref {
-			last := len(m.remembered) - 1
-			m.remembered[i] = m.remembered[last]
-			m.remembered = m.remembered[:last]
-			return
-		}
-	}
-}
-
 // Unmark unmarks the cell at ref: in generational mode, a cell a runtime keeps from the free-list
 // although it died must not stay old. An old one is demoted: it is young now but lies outside the
 // young memory.

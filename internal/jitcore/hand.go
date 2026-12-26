@@ -640,6 +640,8 @@ const (
 	hkLabBatch     = mem.HdrLabBatch
 	hkLabSave      = mem.HdrLabSave
 	hkLabEntrySize = mem.LabEntrySize
+	// The remembered set's cursor and end (u32 each), where REMEMBER pushes a cell (docs/95).
+	hkRemSet = mem.HdrRemSet
 	// An object's count, prototype and direct entries, and an entry's name, flags and value, from
 	// the cell; an inline cache entry's fields, from the entry's base.
 	hkObjCount = mem.CellHeaderSize + value.ObjCountOff

@@ -337,6 +337,25 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	CALL ·labRefill(SB); \
 	JEQ  again
 
+// REMEMBER is mem.Barrier of the cell whose ref is in ref (docs/95): an old cell not yet remembered
+// goes in the remembered set, and the code goes on; with no room in the set's buffer it goes to full,
+// normally handoff, where Go's barrier grows the buffer. t is scratch.
+#define REMEMBER(ref, t, full) \
+	TESTB $const_hkOld, const_hkGCFlags(SI)(ref*1); \
+	JEQ  9(PC); \
+	TESTB $const_hkRemembered, const_hkGCFlags(SI)(ref*1); \
+	JNE  7(PC); \
+	REMPUSH(ref, t, full)
+
+// REMPUSH is REMEMBER of a cell the caller found old and not remembered.
+#define REMPUSH(ref, t, full) \
+	MOVL const_hkRemSet(SI), t; \
+	CMPL t, const_hkRemSet+4(SI); \
+	JCC  full; \
+	MOVL ref, (SI)(t*1); \
+	ADDL $4, const_hkRemSet(SI); \
+	ORB  $const_hkRemembered, const_hkGCFlags(SI)(ref*1)
+
 // PRIMSTR leaves in AX the interned string the realm holds for the undefined, null or Boolean at
 // (DI)(slot*1), and hands off for any other kind or while the block is unpublished. It uses BX and R12
 // and the label pstr.
@@ -4590,7 +4609,8 @@ young:
 	TESTB $const_hkOld, const_hkGCFlags(SI)(R10*1)
 	JEQ  store
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R10*1)
-	JEQ  handoff
+	JNE  store
+	REMPUSH(R10, R13, handoff)
 store:
 	MOVOU (DI)(CX*1), X0
 	MOVOU X0, const_hkPropValue(SI)(AX*1)
@@ -4753,7 +4773,8 @@ room:
 	TESTB $const_hkOld, const_hkGCFlags(SI)(R12*1)
 	JEQ  direct
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R12*1)
-	JEQ  handoff
+	JNE  direct
+	REMPUSH(R12, AX, handoff)
 direct:
 	IMUL3Q $const_hkPropEntry, R8, AX
 	ADDQ R12, AX
