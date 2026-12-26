@@ -160,3 +160,16 @@ func (vm *VM) stampRoot(objRef uint32) {
 		vm.writeU32(objRef, value.ObjShapeOff, root)
 	}
 }
+
+// noteCtorShape keeps in the constructor's cell (value.FuncCtorShapeOff) the root its instance inst
+// was just born with, so the construct kernel births the next instances shaped. A root of another
+// capacity than the constructor's instance capacity is not kept.
+func (vm *VM) noteCtorShape(cell, inst uint32) {
+	s := vm.readU32(inst, value.ObjShapeOff)
+	if s == 0 || uint32(vm.directCap(inst)) != vm.readU32(cell, value.FuncFlagsOff)>>value.FuncFlagCtorCapShift ||
+		vm.readU32(cell, value.FuncCtorShapeOff) == s {
+		return
+	}
+	vm.writeU32(cell, value.FuncCtorShapeOff, s)
+	vm.mem.Barrier(mem.Ref(cell))
+}

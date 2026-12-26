@@ -1757,10 +1757,13 @@ const (
 	FuncEnvOff     = 20 // u32: captured defining-LexEnv ref (TagEnv; 0 = none)
 	FuncPrivEnvOff = 24 // u32: captured PrivateEnvironment ref (0 = none)
 	// FuncBuiltinsOff is a Python function's builtins, taken when it was made (docs/56 §7.96): the
-	// dict's ref, 0 for the builtins module's. JS functions leave it 0. 8+32 bytes round to the same
-	// 40-byte cell as 8+28 did.
+	// dict's ref, 0 for the builtins module's. 8+32 bytes round to the same 40-byte cell as 8+28 did.
 	FuncBuiltinsOff = 28 // u32: captured builtins dict ref (0 = the builtins module's)
-	FuncBodySize    = 32
+	// FuncCtorShapeOff is the same word of a JS function: the root shape its constructs give their
+	// instances at birth (docs/91 §3.2), the root of (its prototype, its instance capacity); 0 = none.
+	// The collector marks it as a shape.
+	FuncCtorShapeOff = FuncBuiltinsOff
+	FuncBodySize     = 32
 
 	FuncFlagNonCtor uint32 = 1 // bit 0: this host function has no [[Construct]] — `new` on it throws
 	// FuncFlagNativeShift is where a host function's native builtin sits in its flags (docs/69): the

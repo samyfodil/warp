@@ -477,7 +477,7 @@ func (b *graphBuilder) internalEdges(internal uint32) {
 		if pe := vm.readU32(internal, value.FuncPrivEnvOff); pe != 0 {
 			b.valueEdge(EdgeInternal, "private_scope", 0, value.NewEnv(pe))
 		}
-		if bi := vm.readU32(internal, value.FuncBuiltinsOff); bi != 0 {
+		if bi := vm.readU32(internal, value.FuncBuiltinsOff); bi != 0 && vm.mem.Cell(mem.Ref(bi)).Tag != value.TagShape {
 			b.valueEdge(EdgeInternal, "builtins", 0, value.NewObject(bi))
 		}
 		return

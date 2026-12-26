@@ -6650,6 +6650,16 @@ izero:
 	DECQ R10
 	JNE  izero
 	MOVL BX, const_hkObjProto(SI)(AX*1)
+	// The constructor's instance root (value.FuncCtorShapeOff), while it is still its prototype's.
+	MOVL 24(DI)(R8*1), R10
+	MOVL const_hkObjInt(SI)(R10*1), R10
+	MOVL const_hkFuncCtorShape(SI)(R10*1), R10
+	TESTL R10, R10
+	JEQ  ishaped
+	CMPL const_hkShapeProto(SI)(R10*1), BX
+	JNE  ishaped
+	MOVL R10, const_hkObjShape(SI)(AX*1)
+ishaped:
 	MOVQ $const_hkKindObject, (DI)(R8*1)
 	MOVQ AX, 8(DI)(R8*1)
 	MOVOU (DI)(R8*1), X2

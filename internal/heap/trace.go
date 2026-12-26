@@ -673,7 +673,11 @@ func (t *Tracer) MarkInternalCell(internal uint32) {
 			t.MarkEnv(pe)
 		}
 		if b := t.H.ReadU32(internal, value.FuncBuiltinsOff); b != 0 {
-			t.MarkPush(value.NewObject(b))
+			if t.H.Mem.Cell(mem.Ref(b)).Tag == value.TagShape {
+				t.MarkShape(b)
+			} else {
+				t.MarkPush(value.NewObject(b))
+			}
 		}
 	case value.TagArrayBuffer:
 		// A leaf for tracing: a non-shared buffer's bytes are inline, and a SHARED one's live

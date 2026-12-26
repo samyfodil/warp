@@ -6475,6 +6475,15 @@ izero:
 	SUB  $1, R12, R12
 	CBNZ R12, izero
 	MOVW R8, const_hkObjProto(R14)
+	// The constructor's instance root (value.FuncCtorShapeOff), while it is still its prototype's.
+	MOVWU const_hkFuncCtorShape(R4), R12
+	CBZ  R12, ishaped
+	ADD  R12, R1, R11
+	MOVWU const_hkShapeProto(R11), R11
+	CMPW R8, R11
+	BNE  ishaped
+	MOVW R12, const_hkObjShape(R14)
+ishaped:
 	MOVD $const_hkKindObject, R15
 	STP  (R15, R13), (R3)
 	STP  (R15, R13), const_hkScratch0(R1)

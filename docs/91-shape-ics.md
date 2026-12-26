@@ -429,3 +429,19 @@ is the claim.
    megamorphic site reading a name shares the hits.
 5. **Initial shapes at birth** for constructors and literal sites (§3.2), instead of a transition
    per append. Recommended: this is the step that makes shapes pay (§2).
+
+## 8. As built
+
+### Step 1: constructor births
+
+A JavaScript function's cell word 28 (`value.FuncCtorShapeOff`, the word a Python function keeps its
+builtins in) holds the root its constructs give their instances: the root of (its prototype, its
+instance capacity), 0 for none. Go's construct path (`noteCtorShape`, called after `stampRoot`) writes
+it with a write barrier; the construct kernels (`handConstruct`, both arches) stamp it on the
+instance they birth while its prototype word still equals the prototype the kernel found, so a
+replaced `F.prototype` never takes the old root. The collector marks the word as a shape when its
+cell is a shape (`Tracer.MarkShape`), so the root cannot die and its ref be reused while the function
+lives. Literals already take their shape at birth (`objlit_template.go`).
+
+With `-shapes`, at richards 100 / deltablue 100 / chaos 2M on .13: instructions −5.9% / −2.6% /
++0.8% against the same flag without the step.

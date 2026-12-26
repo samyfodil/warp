@@ -953,6 +953,7 @@ const (
 	hkPropAccessor       = value.PropAccessor
 	hkPropValue          = value.PropValueOff
 	hkFuncFlags          = mem.CellHeaderSize + value.FuncFlagsOff
+	hkFuncCtorShape      = mem.CellHeaderSize + value.FuncCtorShapeOff
 	hkNativeShift        = value.FuncFlagNativeShift
 	hkGoCallee           = mem.HdrGoCallee
 	hkGoCall             = mem.HdrGoCall
