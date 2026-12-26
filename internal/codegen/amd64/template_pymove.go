@@ -176,6 +176,6 @@ func (b *TemplateBuf) PyProgGlobalTemplate(x uint16, deaths []uint16, at, site, 
 	t.patchAll(slow)
 	t.handoff()
 	t.deaths = nil
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }

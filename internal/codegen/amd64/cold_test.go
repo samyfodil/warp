@@ -118,14 +118,11 @@ func checkCold(tp Template, cold int, refs []int, reload int, kernels []KernelRe
 					}
 				}
 			}
-			switch target := next + disp; {
-			case at < cold && target >= cold:
-				if !slices.Contains(refs, site) || target != cold || in.PCRel != 4 {
-					return fmt.Errorf("%v at %d reaches %d in the cold part but not as a jump Cold names", in, at, target)
+			if target := next + disp; (at < cold) != (target < cold) {
+				if !slices.Contains(refs, site) || in.PCRel != 4 {
+					return fmt.Errorf("%v at %d reaches %d across the cold part but not as a rel32 Cold names", in, at, target)
 				}
 				seen[site] = true
-			case at >= cold && target < cold:
-				return fmt.Errorf("%v at %d in the cold part reaches back to %d", in, at, target)
 			}
 		}
 		at = next
@@ -139,4 +136,53 @@ func checkCold(tp Template, cold int, refs []int, reload int, kernels []KernelRe
 		}
 	}
 	return nil
+}
+
+// TestPyColdParts is TestColdParts for the Python templates: each one the linker would split (no exit
+// before its cold part, no call resumed) is checked, with and without deaths.
+func TestPyColdParts(t *testing.T) {
+	var b TemplateBuf
+	split := map[string]bool{}
+	check := func(name string, tp Template, ok bool) {
+		cold, refs := b.Cold()
+		if !ok || cold == 0 || slices.ContainsFunc(tp.Exits, func(x int) bool { return x < cold }) {
+			return
+		}
+		split[name] = true
+		tp.Resume, tp.HostCalls = 0, nil // a Python call's continuation may be in either part
+		if err := checkCold(tp, cold, refs, 0, b.Kernels()); err != nil {
+			t.Errorf("%s: %v\n% x", name, err, tp.Code)
+		}
+	}
+	for _, d := range [][]uint16{nil, {3}, {2, 3}} {
+		for op := bytecode.OpPyAdd; op < bytecode.Op(bytecode.NumOps); op++ {
+			b.DropKernels(0)
+			b.KernelsAt(0)
+			tp, ok := b.PyTemplate(op, 1, 2, 3, d)
+			check(op.String(), tp, ok)
+		}
+		for _, op := range []bytecode.Op{bytecode.OpPyGetAttr, bytecode.OpPyLoadMethod, bytecode.OpPySetAttr} {
+			b.DropKernels(0)
+			b.KernelsAt(0)
+			tp, ok := b.PyAttrTemplate(op, 1, 2, 3, d, 4096, 7, 0)
+			check("attr "+op.String(), tp, ok)
+		}
+		for _, op := range []bytecode.Op{bytecode.OpPyGetItem, bytecode.OpPySetItem} {
+			b.DropKernels(0)
+			b.KernelsAt(0)
+			tp, ok := b.PySubscrTemplate(op, 1, 2, 3, d, 4096, 7)
+			check("subscr "+op.String(), tp, ok)
+		}
+		for _, op := range []bytecode.Op{bytecode.OpPyCall, bytecode.OpPyCallMethod} {
+			b.DropKernels(0)
+			b.KernelsAt(0)
+			tp, ok := b.PyCallTemplate(op, 1, 2, 2, 7, 1, d)
+			check("call "+op.String(), tp, ok)
+		}
+	}
+	for _, name := range []string{"PYADD", "PYSUB", "PYMUL", "attr PYGETATTR", "call PYCALL", "call PYCALLMETHOD"} {
+		if !split[name] {
+			t.Errorf("%s: not split", name)
+		}
+	}
 }

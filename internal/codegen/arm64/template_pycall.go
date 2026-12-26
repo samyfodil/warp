@@ -192,6 +192,7 @@ func (t *tmpl) pyCallResume(x *pyCallExits) {
 	}
 	t.pyHandoff(&x.slow)
 	t.t.Resume = len(t.a.buf)
+	t.done = true
 	for _, at := range x.continueAt {
 		to := t.t.Resume - at
 		w := binary.LittleEndian.Uint32(t.a.buf[at:])

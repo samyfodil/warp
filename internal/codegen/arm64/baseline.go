@@ -734,3 +734,51 @@ func (a *asm) enter(at int) {
 	a.emit32(0x8B000000 | regArena<<16 | regConsts<<5 | regConsts) // add x2, x2, x1
 	a.emit32(0x14000000 | uint32(-(at+len(a.buf))/4)&0x3FFFFFF)    // b the code's start
 }
+
+// BranchTarget is where the B, B.cond, CBZ, CBNZ, TBZ, TBNZ or ADR at code[at:] goes.
+func BranchTarget(code []byte, at int) int {
+	w := binary.LittleEndian.Uint32(code[at:])
+	switch {
+	case w&0xFC000000 == 0x14000000:
+		return at + int(int32(w<<6)>>6)*4
+	case w&0xFF000010 == 0x54000000, w&0x7E000000 == 0x34000000:
+		return at + int(int32(w<<8)>>13)*4
+	case w&0x7E000000 == 0x36000000:
+		return at + int(int32(w<<13)>>18)*4
+	case w&0x9F000000 == 0x10000000:
+		return at + (int(int32(w<<8)>>13)<<2 | int(w>>29&3))
+	}
+	panic("arm64: no branch to retarget")
+}
+
+// PatchBranch points the branch or ADR at code[at:] (BranchTarget) to code[target:], false when that
+// is past its reach.
+func PatchBranch(code []byte, at, target int) bool {
+	w, d := binary.LittleEndian.Uint32(code[at:]), target-at
+	var bits uint
+	switch {
+	case w&0xFC000000 == 0x14000000:
+		bits = 26
+	case w&0x7E000000 == 0x36000000:
+		bits = 14
+	case w&0x9F000000 == 0x10000000:
+		if d >= 1<<20 || d < -1<<20 {
+			return false
+		}
+		w = w&^(3<<29|0x7FFFF<<5) | uint32(d)&3<<29 | uint32(d>>2)&0x7FFFF<<5
+		binary.LittleEndian.PutUint32(code[at:], w)
+		return true
+	default:
+		bits = 19
+	}
+	if d >= 1<<(bits+1) || d < -1<<(bits+1) {
+		return false
+	}
+	shift := uint32(5)
+	if bits == 26 {
+		shift = 0
+	}
+	mask := uint32(1)<<bits - 1
+	binary.LittleEndian.PutUint32(code[at:], w&^(mask<<shift)|uint32(d/4)&mask<<shift)
+	return true
+}

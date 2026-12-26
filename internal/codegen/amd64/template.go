@@ -3,7 +3,9 @@
 package amd64
 
 import (
+	"encoding/binary"
 	"math"
+	"slices"
 
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/jitcore"
@@ -28,6 +30,8 @@ type Template struct {
 	// HostCalls is the exits of Exits that are a host function's call (mem.HdrHostCall), whose exit
 	// code names the call's continuation (Resume) for the trampoline's hook to go on at.
 	HostCalls []int
+	// Done is the exits of Exits past a Python call's return, its CALL-DONE: the callee returned.
+	Done []int
 	// Resume is where a call's or a construct's callee returns to, its call record's offset (0: no
 	// call).
 	Resume int
@@ -1322,12 +1326,58 @@ func (t *tmpl) patchAll(sites []int) {
 	}
 }
 
-// coldFrom starts the template's cold part here, the jumps at slow its only way in, and points them
-// to it (TemplateBuf.Cold). The code before it must end in an unconditional jump and reach nothing
-// past it but through slow; nothing in the part may jump back before it.
+// coldFrom starts the template's cold part here, the jumps at slow its way in, and points them to it
+// (TemplateBuf.Cold). The code before it must end in an unconditional jump.
 func (t *tmpl) coldFrom(slow []int) {
-	t.cold, t.coldRefs = len(t.a.buf), append(t.coldRefs[:0], slow...)
+	if t.cold == 0 {
+		t.cold = len(t.a.buf)
+	}
 	t.patchAll(slow)
+}
+
+// A coldBlock is code outOfLine leaves for the cold part, which the jumps at sites enter, and the
+// Python deaths state it is written with.
+type coldBlock struct {
+	sites                []int
+	emit                 func()
+	deaths, loose, check []uint16
+	done                 bool
+}
+
+// outOfLine leaves emit's code, which the rel32 jumps at sites enter and which ends in a jump or an
+// exit, for the template's cold part (coldTail): V8's deferred code.
+func (t *tmpl) outOfLine(sites []int, emit func()) {
+	t.later = append(t.later, coldBlock{slices.Clone(sites), emit, t.deaths, slices.Clone(t.pyLoose), slices.Clone(t.pyCheck), t.done})
+}
+
+// coldTail starts the cold part here, unless it has started, past the unconditional jump the code
+// before ends in, and places in it the blocks outOfLine left, those they leave included.
+func (t *tmpl) coldTail() {
+	if t.cold == 0 {
+		t.cold = len(t.a.buf)
+	}
+	for i := 0; i < len(t.later); i++ {
+		c := t.later[i]
+		d, l, k, done := t.deaths, t.pyLoose, t.pyCheck, t.done
+		t.deaths, t.pyLoose, t.pyCheck, t.done = c.deaths, c.loose, c.check, c.done
+		t.patchAll(c.sites)
+		c.emit()
+		t.deaths, t.pyLoose, t.pyCheck, t.done = d, l, k, done
+	}
+	t.later = t.later[:0]
+}
+
+// finish ends a Python template: the blocks outOfLine left go to its cold part, past a jump to the
+// next instruction when the cold part has not started.
+func (t *tmpl) finish() {
+	if len(t.later) > 0 {
+		if t.cold == 0 {
+			t.a.emit(0xE9) // jmp rel32: the next instruction
+			t.edge(EdgeToNext)
+		}
+		t.coldTail()
+	}
+	t.t.Code = t.a.buf
 }
 
 // boolBit is the Boolean payload of "unequal" under the operator: true for !==.
@@ -1374,9 +1424,13 @@ type tmpl struct {
 	fwdOut, fwdBool bool
 	reload          int
 	// cold, when it is not 0, is where the template's cold part starts, the code only its slow paths
-	// run, and coldRefs the rel32s of the jumps to it, its only way in (coldFrom, TemplateBuf.Cold).
+	// run, and coldRefs the rel32s of the jumps between it and the rest (coldFrom, TemplateBuf.Cold).
+	// later is the blocks outOfLine left for the cold part.
 	cold     int
 	coldRefs []int
+	// done is whether the exits being written are a Python call's CALL-DONE (Template.Done).
+	done  bool
+	later []coldBlock
 	// deaths is the temporaries a Python template lets go of after its instruction (PyTemplate), and
 	// pyLoose those of them it counts one fewer (pyDeathsCheck).
 	deaths, pyLoose []uint16
@@ -1451,6 +1505,9 @@ func (t *tmpl) handoffUnlessKind(s uint32, kind uint8) {
 func (t *tmpl) handoff() {
 	t.a.emit(0x48, 0xB8) // mov rax, the exit code (HandoffExit)
 	t.t.Exits = append(t.t.Exits, len(t.a.buf))
+	if t.done {
+		t.t.Done = append(t.t.Done, len(t.a.buf))
+	}
 	t.a.u64(0)
 	t.a.emit(0xC3) // ret
 }
@@ -1923,8 +1980,9 @@ type TemplateBuf struct{ t tmpl }
 
 func (b *TemplateBuf) reset() *tmpl {
 	b.t.a.buf = b.t.a.buf[:0]
+	b.t.a.rel = b.t.a.rel[:0]
 	b.t.t = Template{Edges: b.t.t.Edges[:0], Exits: b.t.t.Exits[:0], Owed: b.t.t.Owed[:0], Returns: b.t.t.Returns[:0],
-		HostCalls: b.t.t.HostCalls[:0]}
+		HostCalls: b.t.t.HostCalls[:0], Done: b.t.t.Done[:0]}
 	b.t.owe = false
 	b.t.pySite = 0
 	b.t.pyCalls = false
@@ -1934,7 +1992,7 @@ func (b *TemplateBuf) reset() *tmpl {
 	b.t.sw = b.t.sw[:0]
 	b.t.fin, b.t.fbool, b.t.ftail = 0, false, false
 	b.t.fwdOut, b.t.fwdBool, b.t.reload = false, false, 0
-	b.t.cold, b.t.coldRefs = 0, b.t.coldRefs[:0]
+	b.t.cold, b.t.coldRefs, b.t.later, b.t.done = 0, b.t.coldRefs[:0], b.t.later[:0], false
 	return &b.t
 }
 
@@ -1942,7 +2000,20 @@ func (b *TemplateBuf) reset() *tmpl {
 // to it: the linker may place the part, the code from there to the template's end, apart from the
 // rest, out of the way of the code the instructions run (docs/84). The code before the part ends in
 // an unconditional jump, so nothing falls into it; the part's end goes on to the next instruction.
-func (b *TemplateBuf) Cold() (int, []int) { return b.t.cold, b.t.coldRefs }
+func (b *TemplateBuf) Cold() (int, []int) {
+	t := &b.t
+	if t.cold == 0 {
+		return 0, nil
+	}
+	t.coldRefs = t.coldRefs[:0]
+	for _, at := range t.a.rel {
+		target := at + 4 + int(int32(binary.LittleEndian.Uint32(t.a.buf[at:])))
+		if (at < t.cold) != (target < t.cold) && !slices.Contains(t.coldRefs, at) {
+			t.coldRefs = append(t.coldRefs, at)
+		}
+	}
+	return t.cold, t.coldRefs
+}
 
 // SetIndirect has b's templates enter kernels through the kernel table (on) or by a jmp their
 // placement sets (off, the default).
@@ -1997,4 +2068,19 @@ func (b *TemplateBuf) Switch(disc, temp uint16, values []int16) (Template, bool)
 // Stubs is BaselineStubs' code, in b's buffers.
 func (b *TemplateBuf) Stubs(metaBase uint16, async bool) (code []byte, retStub, intrStub int) {
 	return b.reset().a.stubs(metaBase, async)
+}
+
+// jmpTo jumps to label, code the template has placed.
+func (t *tmpl) jmpTo(label int) {
+	t.a.emit(0xE9) // jmp rel32
+	at := t.a.label()
+	t.a.u32(0)
+	t.a.patchRel32At(at, label)
+}
+
+// patchTo points the rel32s at sites to label.
+func (t *tmpl) patchTo(sites []int, label int) {
+	for _, at := range sites {
+		t.a.patchRel32At(at, label)
+	}
 }

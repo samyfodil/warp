@@ -49,7 +49,7 @@ func (b *TemplateBuf) PyCallTemplate(op bytecode.Op, x, y, z uint16, pc uint32, 
 	t.deaths = deaths
 	t.pyCall(op == bytecode.OpPyCallMethod, x, y, z, pc, nlocals)
 	t.deaths = nil
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }
 
@@ -77,7 +77,7 @@ func (b *TemplateBuf) PyCallKwTemplate(x, y, z uint16, pc uint32, nlocals uint16
 	t.pySite = site
 	t.pyCallKw(method, x, y, c, pc, nlocals)
 	t.deaths, t.pyHeld = nil, t.pyHeld[:0]
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }
 
@@ -91,7 +91,7 @@ func (b *TemplateBuf) PyReturnTemplate(a, numRegs uint16) (Template, bool) {
 	}
 	t := b.reset()
 	t.pyReturn(a, numRegs)
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }
 
@@ -129,7 +129,14 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	notFn := t.a.jLongCond(0x85)
 	t.pcMem(false, []byte{0x8B}, pcR10, pcRDI, slot(b)+payloadOff) // mov r10d, the function object
 	cont := t.pyEnter(method, false, a, b, c, pc, temp, &slow)
-	t.a.patchRel32At(notFn, t.a.label())
+	// The continuation: the callee's result, one reference, is in the out slot. The other callees
+	// are in the cold part.
+	t.t.Resume = t.a.label()
+	t.done = true
+	t.a.patchRel32At(cont, t.t.Resume)
+	t.pyCallDone(a, b, c, temp, true)
+	t.coldFrom([]int{notFn})
+	t.done = false
 	var ctorCont int
 	if !method {
 		// A class with a construct plan (mem.PyCtor*) for its version tag: its __init__ called on an
@@ -185,14 +192,10 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	builtin := t.pyBuiltinCall(method, b, c, &slow)
 	t.patchAll(slow)
 	t.handoff()
-
-	// The continuation: the callee's result, one reference, is in the out slot.
-	t.t.Resume = t.a.label()
-	t.a.patchRel32At(cont, t.t.Resume)
 	if hostCont >= 0 {
 		t.a.patchRel32At(hostCont, t.t.Resume)
 	}
-	t.pyCallDone(a, b, c, temp, true)
+	t.done = true
 
 	t.a.patchRel32At(builtin, t.a.label())
 	t.pyBuiltinTail(a, b, c)
@@ -238,6 +241,7 @@ func (t *tmpl) pyCallKw(method bool, a, b, c uint16, pc uint32, nlocals uint16) 
 	t.patchAll(slow)
 	t.handoff()
 	t.t.Resume = t.a.label()
+	t.done = true
 	t.a.patchRel32At(cont, t.t.Resume)
 	t.pyCallDone(a, b, c, temp, true)
 }
@@ -931,16 +935,18 @@ func (t *tmpl) pyCallDone(a, b, c uint16, temp, withB bool) {
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
-	if len(undo) != 0 {
-		t.patchAll(undo)
-		t.pyLoadReg(pcRAX, slot(b))
-		t.pyLoadReg(pcR8, slot(b)+payloadOff)
-		var never []int // the callee is alive: slot b still holds it
-		t.pyIncRef(pcRAX, pcR8, pcR11, &never)
-		t.patchAll(never)
-	}
-	t.patchAll(done)
-	t.handoff()
+	t.outOfLine(nil, func() {
+		if len(undo) != 0 {
+			t.patchAll(undo)
+			t.pyLoadReg(pcRAX, slot(b))
+			t.pyLoadReg(pcR8, slot(b)+payloadOff)
+			var never []int // the callee is alive: slot b still holds it
+			t.pyIncRef(pcRAX, pcR8, pcR11, &never)
+			t.patchAll(never)
+		}
+		t.patchAll(done)
+		t.handoff()
+	})
 }
 
 // pyCallDeaths leaves in t.deaths, until the func it returns puts them back, the deaths a call's

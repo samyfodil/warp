@@ -38,7 +38,7 @@ func (b *TemplateBuf) pyTemplate(op bytecode.Op, x, y, z uint16, deaths []uint16
 	if !ok {
 		return Template{}, false
 	}
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }
 
@@ -254,22 +254,21 @@ func (t *tmpl) pyRelease() {
 	t.pyOwed(owed)
 }
 
-// pyOwed places the owed exit the rel32s at sites take out of line, past a JMP the code before it
-// takes.
+// pyOwed places the owed exit the rel32s at sites take in the cold part: the deaths let go of one by
+// one, coming back here, when the template owes.
 func (t *tmpl) pyOwed(sites []int) {
 	if len(sites) == 0 {
 		return
 	}
-	t.a.emit(0xE9) // jmp rel32: past the exit
-	done := t.a.label()
-	t.a.u32(0)
-	t.patchAll(sites)
-	if t.owe {
-		t.pyDeathsOneByOne()
-	} else {
-		t.owed()
+	back := t.a.label()
+	if !t.owe {
+		t.outOfLine(sites, t.owed)
+		return
 	}
-	t.a.patchRel32At(done, t.a.label())
+	t.outOfLine(sites, func() {
+		t.pyDeathsOneByOne()
+		t.jmpTo(back)
+	})
 }
 
 // pyDeathsOneByOne lets go of the deaths one at a time, each unbound as it goes, a counted one whose
@@ -431,7 +430,7 @@ func (t *tmpl) pyWrite(a uint16, slow []int) {
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
-	t.patchAll(slow)
+	t.coldFrom(slow)
 	t.handoff()
 }
 
@@ -444,7 +443,7 @@ func (t *tmpl) pyArith(op bytecode.Op, a, b, c uint16) {
 	t.pyDeathsCheck(&slow, a, b, c)
 	t.pyLoad(b, c)
 	if op == bytecode.OpPyAdd {
-		t.pyOpKernel(jitcore.GenPyOpAdd, t.pySeqAddKinds(), a, b, c, &slow)
+		t.pyOpKernel(jitcore.GenPyOpAdd, t.pySeqAddKinds(), a, b, c)
 	}
 	t.pyBoolAsInt()
 	notInt := t.pyBothInt()
@@ -515,7 +514,7 @@ func (t *tmpl) pyDivMod(mod bool, a, b, c uint16) {
 	t.pyDeathsCheck(&slow, a, b, c)
 	t.pyLoad(b, c)
 	if mod {
-		t.pyOpKernel(jitcore.GenPyOpMod, []uint64{value.KindString}, a, b, c, &slow)
+		t.pyOpKernel(jitcore.GenPyOpMod, []uint64{value.KindString}, a, b, c)
 	}
 	slow = append(slow, t.pyBothInt()...)
 	t.a.emit(0x4D, 0x85, 0xC9) // test r9, r9
@@ -831,14 +830,17 @@ func (t *tmpl) pyContainsStr(a, b, c uint16) {
 	t.pyWrite(a, slow)
 }
 
-// pyTruth sorts slot b by its truth where it needs no call: it returns the jumps taken for an int, a
-// bool, a str, a list or a tuple (true when R8, its payload or its length, is not 0) and for a falsy value
-// (None, unbound, a zero float), falls through for a truthy one (a float other than ±0, NaN included,
-// or a value of pyTrueKinds), asks jitcore's PyTruth of pyTruthKernelKinds, and joins slow for any
-// other kind. A counted value that dies here takes only the int, str and falsy tests unless the caller
-// lets go of its reference (held).
-func (t *tmpl) pyTruth(b uint16, slow *[]int, held bool) (intLike, falsy []int) {
-	var truthy []int
+// pyTruthAt is where the kinds pyTruth tests in the cold part go on, labels its caller sets: the
+// int-like test (R8 not 0 is true), the falsy and the truthy paths, and the handoff.
+type pyTruthAt struct{ intLike, falsy, truthy, handoff int }
+
+// pyTruth sorts slot b by its truth where it needs no call: it returns the jumps taken for an int or a
+// bool (true when R8, its payload, is not 0) and for None or unbound (falsy). Every other kind goes on
+// in the cold part, to at's labels: a str, a list or a tuple to the int-like test with its length in
+// R8, a zero float to falsy, any other float (NaN included) or a value of pyTrueKinds to truthy; it
+// asks jitcore's PyTruth of pyTruthKernelKinds, and hands off for any other kind. A counted value that
+// dies here takes only the int, str and falsy tests unless the caller lets go of its reference (held).
+func (t *tmpl) pyTruth(b uint16, held bool, at *pyTruthAt) (intLike, falsy []int) {
 	t.pyLoadReg(pyKindB, slot(b))
 	t.pyLoadReg(pyPayloadB, slot(b)+payloadOff)
 	t.pyCmpImm(pyKindB, model.KBool)
@@ -849,66 +851,68 @@ func (t *tmpl) pyTruth(b uint16, slow *[]int, held bool) (intLike, falsy []int) 
 	falsy = append(falsy, t.a.jLongCond(0x84))
 	t.a.emit(0x48, 0x85, 0xC0) // test rax, rax: unbound
 	falsy = append(falsy, t.a.jLongCond(0x84))
-	// A str is true when it has bytes (its length in R8); the null ref reads as "" (ReadString).
-	t.pyCmpImm(pyKindB, value.KindString)
-	notStr := t.a.jLongCond(0x85)
-	t.a.emit(0x4D, 0x85, 0xC0) // test r8, r8
-	falsy = append(falsy, t.a.jLongCond(0x84))
-	t.a.emit(0x46, 0x8B, 0x44, 0x06, mem.CellHeaderSize) // mov r8d, [rsi+r8+length]
-	t.a.emit(0xE9)                                       // jmp rel32: an int's test
-	intLike = append(intLike, t.a.label())
-	t.a.u32(0)
-	t.a.patchRel32At(notStr, t.a.label())
-	if held || !slices.Contains(t.deaths, b) {
-		// A list or a tuple is true when it has elements (its length in R8).
-		t.a.emit(0x48, 0x3D) // cmp rax, KList
-		t.a.u32(uint32(model.KList))
-		notList := t.a.jLongCond(0x85)
-		t.a.emit(0x46, 0x8B, 0x44, 0x06, mem.CellHeaderSize+value.ObjInternalOff) // mov r8d, [rsi+r8+internal]
-		elems := t.pyJmp()
-		t.a.patchRel32At(notList, t.a.label())
-		t.a.emit(0x48, 0x3D) // cmp rax, KTuple
-		t.a.u32(uint32(model.KTuple))
-		notTuple := t.a.jLongCond(0x85)
-		t.a.patchRel32At(elems, t.a.label())
-		t.a.emit(0x46, 0x8B, 0x44, 0x06, mem.CellHeaderSize+value.ElemLengthOff) // mov r8d, [rsi+r8+length]
-		t.a.emit(0xE9)                                                           // jmp rel32: an int's test
-		intLike = append(intLike, t.a.label())
-		t.a.u32(0)
-		t.a.patchRel32At(notTuple, t.a.label())
-		// The kinds that are always true are.
-		for _, k := range pyTrueKinds {
-			t.a.emit(0x48, 0x89, 0xC1) // mov rcx, rax
-			t.a.emit(0x48, 0x81, 0xE9) // sub rcx, the range's first kind
-			t.a.u32(uint32(k[0]))
-			t.a.emit(0x48, 0x83, 0xF9, byte(k[1]-k[0])) // cmp rcx, the range's width
-			truthy = append(truthy, t.a.jLongCond(0x86))
+	containers := held || !slices.Contains(t.deaths, b)
+	t.outOfLine([]int{t.pyJmp()}, func() {
+		var intLike, falsy, truthy, slow []int
+		// A str is true when it has bytes (its length in R8); the null ref reads as "" (ReadString).
+		t.pyCmpImm(pyKindB, value.KindString)
+		notStr := t.a.jLongCond(0x85)
+		t.a.emit(0x4D, 0x85, 0xC0) // test r8, r8
+		falsy = append(falsy, t.a.jLongCond(0x84))
+		t.a.emit(0x46, 0x8B, 0x44, 0x06, mem.CellHeaderSize) // mov r8d, [rsi+r8+length]
+		intLike = append(intLike, t.pyJmp())
+		t.a.patchRel32At(notStr, t.a.label())
+		if containers {
+			// A list or a tuple is true when it has elements (its length in R8).
+			t.a.emit(0x48, 0x3D) // cmp rax, KList
+			t.a.u32(uint32(model.KList))
+			notList := t.a.jLongCond(0x85)
+			t.a.emit(0x46, 0x8B, 0x44, 0x06, mem.CellHeaderSize+value.ObjInternalOff) // mov r8d, [rsi+r8+internal]
+			elems := t.pyJmp()
+			t.a.patchRel32At(notList, t.a.label())
+			t.a.emit(0x48, 0x3D) // cmp rax, KTuple
+			t.a.u32(uint32(model.KTuple))
+			notTuple := t.a.jLongCond(0x85)
+			t.a.patchRel32At(elems, t.a.label())
+			t.a.emit(0x46, 0x8B, 0x44, 0x06, mem.CellHeaderSize+value.ElemLengthOff) // mov r8d, [rsi+r8+length]
+			intLike = append(intLike, t.pyJmp())
+			t.a.patchRel32At(notTuple, t.a.label())
+			// The kinds that are always true are.
+			for _, k := range pyTrueKinds {
+				t.a.emit(0x48, 0x89, 0xC1) // mov rcx, rax
+				t.a.emit(0x48, 0x81, 0xE9) // sub rcx, the range's first kind
+				t.a.u32(uint32(k[0]))
+				t.a.emit(0x48, 0x83, 0xF9, byte(k[1]-k[0])) // cmp rcx, the range's width
+				truthy = append(truthy, t.a.jLongCond(0x86))
+			}
+			// A dict's, a set's and an instance's truth are jitcore's PyTruth's.
+			var kern []int
+			for _, k := range pyTruthKernelKinds {
+				t.a.emit(0x48, 0x3D) // cmp rax, k
+				t.a.u32(uint32(k))
+				kern = append(kern, t.a.jLongCond(0x84))
+			}
+			other := t.pyJmp()
+			t.patchAll(kern)
+			t.pyKernelCall(jitcore.GenPyTruth, &slow, nil, []uint16{b}, t.handoff)
+			t.a.emit(0x4D, 0x89, 0xE8) // mov r8, r13
+			intLike = append(intLike, t.pyJmp())
+			t.a.patchRel32At(other, t.a.label())
 		}
-		// A dict's, a set's and an instance's truth are jitcore's PyTruth's.
-		var kern []int
-		for _, k := range pyTruthKernelKinds {
-			t.a.emit(0x48, 0x3D) // cmp rax, k
-			t.a.u32(uint32(k))
-			kern = append(kern, t.a.jLongCond(0x84))
-		}
-		other := t.pyJmp()
-		t.patchAll(kern)
-		t.pyKernelCall(jitcore.GenPyTruth, slow, nil, []uint16{b}, t.handoff)
-		t.a.emit(0x4D, 0x89, 0xE8) // mov r8, r13
-		t.a.emit(0xE9)             // jmp rel32: an int's test
-		intLike = append(intLike, t.a.label())
-		t.a.u32(0)
-		t.a.patchRel32At(other, t.a.label())
-	}
-	t.pyCmpImm(pyKindB, model.KFloat)
-	*slow = append(*slow, t.a.jLongCond(0x85))
-	t.a.emit(0x66, 0x49, 0x0F, 0x6E, 0xC0) // movq xmm0, r8
-	t.a.emit(0x66, 0x0F, 0x57, 0xC9)       // xorpd xmm1, xmm1
-	t.a.emit(0x66, 0x0F, 0x2E, 0xC1)       // ucomisd xmm0, xmm1
-	nan := t.a.jLongCond(0x8A)             // jp: NaN is true
-	falsy = append(falsy, t.a.jLongCond(0x84))
-	t.a.patchRel32At(nan, t.a.label())
-	t.patchAll(truthy)
+		t.pyCmpImm(pyKindB, model.KFloat)
+		slow = append(slow, t.a.jLongCond(0x85))
+		t.a.emit(0x66, 0x49, 0x0F, 0x6E, 0xC0) // movq xmm0, r8
+		t.a.emit(0x66, 0x0F, 0x57, 0xC9)       // xorpd xmm1, xmm1
+		t.a.emit(0x66, 0x0F, 0x2E, 0xC1)       // ucomisd xmm0, xmm1
+		nan := t.a.jLongCond(0x8A)             // jp: NaN is true
+		falsy = append(falsy, t.a.jLongCond(0x84))
+		t.a.patchRel32At(nan, t.a.label())
+		t.jmpTo(at.truthy)
+		t.patchTo(intLike, at.intLike)
+		t.patchTo(falsy, at.falsy)
+		t.patchTo(truthy, at.truthy)
+		t.patchTo(slow, at.handoff)
+	})
 	return intLike, falsy
 }
 
@@ -936,7 +940,8 @@ func (t *tmpl) pyJumpIf(when bool, b uint16) {
 		t.pyLoadReg(13, slot(b)+payloadOff)
 		t.pyDecRefCheck(12, 13, 11, &slow)
 	}
-	intLike, falsy := t.pyTruth(b, &slow, dies)
+	var at pyTruthAt
+	intLike, falsy := t.pyTruth(b, dies, &at)
 	truthy, untruthy := EdgeToNext, EdgeToTarget
 	if when {
 		truthy, untruthy = EdgeToTarget, EdgeToNext
@@ -949,9 +954,7 @@ func (t *tmpl) pyJumpIf(when bool, b uint16) {
 		}
 		t.pyRelease()
 	}
-	release()
-	t.a.emit(0xE9)
-	t.edge(truthy)
+	at.intLike = t.a.label()
 	t.patchAll(intLike)
 	release()
 	t.a.emit(0x4D, 0x85, 0xC0) // test r8, r8
@@ -962,11 +965,17 @@ func (t *tmpl) pyJumpIf(when bool, b uint16) {
 	}
 	t.a.emit(0xE9)
 	t.edge(EdgeToNext)
+	at.falsy = t.a.label()
 	t.patchAll(falsy)
 	release()
 	t.a.emit(0xE9)
 	t.edge(untruthy)
-	t.patchAll(slow)
+	at.truthy = t.a.label()
+	release()
+	t.a.emit(0xE9)
+	t.edge(truthy)
+	t.coldFrom(slow)
+	at.handoff = t.a.label()
 	t.handoff()
 }
 
@@ -974,21 +983,26 @@ func (t *tmpl) pyJumpIf(when bool, b uint16) {
 func (t *tmpl) pyNot(a, b uint16) {
 	var slow []int
 	t.pyDeathsCheck(&slow, a, b)
-	intLike, falsy := t.pyTruth(b, &slow, false)
-	t.a.emit(0x45, 0x31, 0xD2) // xor r10d, r10d
-	truthy := t.pyJmp()
+	var at pyTruthAt
+	intLike, falsy := t.pyTruth(b, false, &at)
+	at.intLike = t.a.label()
 	t.patchAll(intLike)
 	t.a.emit(0x45, 0x31, 0xD2)       // xor r10d, r10d
 	t.a.emit(0x4D, 0x85, 0xC0)       // test r8, r8
 	t.a.emit(0x41, 0x0F, 0x94, 0xC2) // sete r10b
 	write := t.pyJmp()
+	at.falsy = t.a.label()
 	t.patchAll(falsy)
 	t.a.emit(0x41, 0xBA) // mov r10d, 1
 	t.a.u32(1)
-	t.a.patchRel32At(truthy, t.a.label())
+	one := t.pyJmp()
+	at.truthy = t.a.label()
+	t.a.emit(0x45, 0x31, 0xD2) // xor r10d, r10d
 	t.a.patchRel32At(write, t.a.label())
+	t.a.patchRel32At(one, t.a.label())
 	t.pyKind(model.KBool)
 	t.pyWrite(a, slow)
+	at.handoff = t.cold // pyWrite's handoff starts the cold part
 }
 
 // Reference counts in a counted cell's prefix word (py/runtime rc.go, docs/65): the flags, then the
@@ -1255,7 +1269,7 @@ func (t *tmpl) pyGetItem(a, b, c uint16) {
 	t.pyDeathsCheck(&slow, a, c)
 	t.pyLoad(b, c)
 	cont := t.pySpecialCall(mem.PyCtorGetItemOff, &slow, b, c)
-	t.pyOpKernel(jitcore.GenPyStrSubscr, []uint64{value.KindString}, a, b, c, &slow)
+	t.pyOpKernel(jitcore.GenPyStrSubscr, []uint64{value.KindString}, a, b, c)
 	t.pySubscrBase(&slow)
 	// The dict kernel hashes a tuple too: one that dies here is let go of as any death, or joins slow.
 	defer t.pyLooseOperands(b, c)()
@@ -1276,6 +1290,7 @@ func (t *tmpl) pyGetItem(a, b, c uint16) {
 		// The continuation: __getitem__'s result, one reference, is in the out slot; slot a takes it
 		// as the slot write does, and the operands that die are let go of as any death.
 		t.t.Resume = t.a.label()
+		t.done = true
 		t.a.patchRel32At(cont, t.t.Resume)
 		defer t.pyLooseOperands(b, c)()
 		t.pyLoadReg(11, slot(a))
@@ -1341,14 +1356,14 @@ func (t *tmpl) pySeqAddKinds() []uint64 {
 	return []uint64{value.KindString, model.KList, model.KTuple}
 }
 
-// pyOpKernel runs kernel k on slots b and c when slot b's value (kind RAX, after pyLoad) is of one of
-// kinds, and writes its answer to slot a as the slot write does (pyWriteCountedNext): an op its own
+// pyOpKernel runs kernel k, in the cold part, on slots b and c when slot b's value (kind RAX, after
+// pyLoad) is of one of kinds, and writes its answer to slot a as the slot write does (pyWriteCountedNext): an op its own
 // path leaves to Go. A kernel that declines hands off; a kernel's answer is never a dead object, so
 // the write's checks hold. A target among the deaths keeps the handoff; an operand among them that
 // the template's own path takes for uncounted (pyDeathsCheck's tested) is let go of as any other
 // death, which in a template that does not owe must be uncounted. Any other kind falls through with
 // the operands' registers as they were.
-func (t *tmpl) pyOpKernel(k jitcore.HandKernel, kinds []uint64, a, b, c uint16, slow *[]int) {
+func (t *tmpl) pyOpKernel(k jitcore.HandKernel, kinds []uint64, a, b, c uint16) {
 	if slices.Contains(t.deaths, a) {
 		return
 	}
@@ -1358,21 +1373,23 @@ func (t *tmpl) pyOpKernel(k jitcore.HandKernel, kinds []uint64, a, b, c uint16, 
 		t.a.u32(uint32(kind))
 		hit = append(hit, t.a.jLongCond(0x84))
 	}
-	other := t.pyJmp()
-	t.patchAll(hit)
-	t.pyLoad(b, c)
-	defer t.pyLooseOperands(b, c)()
-	if !t.owe {
-		if t.pyTestedDeath(b) {
-			t.pyUncountedReg(pyKindB, slow)
+	t.outOfLine(hit, func() {
+		var slow []int
+		t.pyLoad(b, c)
+		defer t.pyLooseOperands(b, c)()
+		if !t.owe {
+			if t.pyTestedDeath(b) {
+				t.pyUncountedReg(pyKindB, &slow)
+			}
+			if t.pyTestedDeath(c) {
+				t.pyUncountedReg(pyKindC, &slow)
+			}
 		}
-		if t.pyTestedDeath(c) {
-			t.pyUncountedReg(pyKindC, slow)
-		}
-	}
-	t.pyRunKernel(k, slow, [2]byte{pcRAX, pcR8}, [2]byte{pcRCX, pcR9})
-	t.pyWriteCountedNext(a, slow)
-	t.a.patchRel32At(other, t.a.label())
+		t.pyRunKernel(k, &slow, [2]byte{pcRAX, pcR8}, [2]byte{pcRCX, pcR9})
+		t.pyWriteCountedNext(a, &slow)
+		t.patchAll(slow)
+		t.handoff()
+	})
 }
 
 // pyTestedDeath is whether slot r dies at the instruction and pyDeathsCheck took it for uncounted.
@@ -1465,7 +1482,7 @@ func (t *tmpl) pyRunKernelFrom(k jitcore.HandKernel, slow *[]int, args [][2]byte
 	t.pyKernelCall(k, slow, args, slots, t.handoff)
 }
 
-// pyKernelCall is pyRunKernelFrom whose decline runs decline's code, HandoffLen bytes of it.
+// pyKernelCall is pyRunKernelFrom whose decline runs decline's code, out of line.
 func (t *tmpl) pyKernelCall(k jitcore.HandKernel, slow *[]int, args [][2]byte, slots []uint16, decline func()) {
 	n := len(args) + len(slots)
 	t.pcMem(true, []byte{0x8B}, pcR10, pcRSI, mem.HdrStackSP) // mov r10, sp
@@ -1499,7 +1516,9 @@ func (t *tmpl) pyKernelCall(k jitcore.HandKernel, slow *[]int, args [][2]byte, s
 	answer := t.a.label()
 	t.a.u32(0)
 	t.a.emit(0xFF, 0xE0) // jmp rax
-	decline()
+	// The decline, HandoffLen bytes before the answer: a jump to its code in the cold part.
+	t.outOfLine([]int{t.pyJmp()}, decline)
+	t.a.emit(0x66, 0x0F, 0x1F, 0x44, 0x00, 0x00) // nop word [rax+rax]
 	t.a.patchRel32At(answer, t.a.label())
 	t.pcMem(true, []byte{0x8B}, pcRCX, pcRSI, mem.HdrStackSP)
 	t.pyArenaMem(true, []byte{0x8B}, pcR12, pcRSI, pcRCX, mem.FrameHeaderSize)
@@ -1545,7 +1564,7 @@ func (t *tmpl) pyDictKernelRun(k jitcore.HandKernel, slow *[]int) []int {
 // and the code goes on to the next instruction. It uses RAX, RCX, RBX, R8 and R11.
 func (t *tmpl) pyWriteCounted(a uint16, slow []int) {
 	t.pyWriteCountedNext(a, &slow)
-	t.patchAll(slow)
+	t.coldFrom(slow)
 	t.handoff()
 }
 
@@ -1569,11 +1588,12 @@ func (t *tmpl) pyWriteCountedNext(a uint16, slow *[]int) {
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
 	if t.owe {
-		t.patchAll(last)
-		t.pyStoreArena(3, mem.HdrPyOwed)
-		t.pyStoreArena(8, mem.HdrPyOwed+payloadOff)
-		t.pyDropOwed(nil)
-		t.owed()
+		t.outOfLine(last, func() {
+			t.pyStoreArena(3, mem.HdrPyOwed)
+			t.pyStoreArena(8, mem.HdrPyOwed+payloadOff)
+			t.pyDropOwed(nil)
+			t.owed()
+		})
 	}
 }
 
@@ -1652,6 +1672,7 @@ func (t *tmpl) pySetItem(a, b, c uint16) {
 		// The continuation: __setitem__ returned None, which the store drops, and the deaths go as
 		// any store's; another result is Go's to let go of.
 		t.t.Resume = t.a.label()
+		t.done = true
 		t.a.patchRel32At(cont, t.t.Resume)
 		defer t.pyLooseOperands(b, c)()
 		t.a.emit(0x48, 0x8B, 0x4E, byte(mem.HdrStackSP)) // mov rcx, [rsi+HdrStackSP]

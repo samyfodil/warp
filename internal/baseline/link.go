@@ -142,7 +142,7 @@ type Linker struct {
 // jump over it, once islandSpan of their code or of its own has gathered, and after the rest of the
 // code (placeIsland). What it holds is counted from its start: fixes, handoffs, the kernel jumps in it
 // (indexes of TemplateBuf.Kernels), and each part's start and instruction; jumps is the branches to it
-// from the rest. since is where the code stood when the last island was placed, and placed every part
+// from the rest, and backs its branches back to the rest. since is where the code stood when the last island was placed, and placed every part
 // placed so far and each island's end (Linked.ColdOffs, ColdPCs).
 type island struct {
 	code     []byte
@@ -152,6 +152,8 @@ type island struct {
 	offs     []int32
 	pcs      []int32
 	jumps    []coldJump
+	backs    []coldJump
+	sites    []coldSite
 	since    int
 	placed   struct{ offs, pcs []int32 }
 }
@@ -175,19 +177,27 @@ type islandHandoff struct {
 // A coldJump is the branch at at, in the code before the island, to its offset to.
 type coldJump struct{ at, to int32 }
 
+// A coldSite is a call's site word at at (EdgeSite), naming its continuation at to: each an offset in
+// the island when its isl flag is set, else in the code.
+type coldSite struct {
+	at, to       int32
+	atIsl, toIsl bool
+}
+
 // reset empties the island, which the code of a link starts at since.
 func (in *island) reset(since int) {
 	in.code, in.fixes, in.handoffs, in.kernels = in.code[:0], in.fixes[:0], in.handoffs[:0], in.kernels[:0]
-	in.offs, in.pcs, in.jumps = in.offs[:0], in.pcs[:0], in.jumps[:0]
+	in.offs, in.pcs, in.jumps, in.backs, in.sites = in.offs[:0], in.pcs[:0], in.jumps[:0], in.backs[:0], in.sites[:0]
 	in.since, in.placed.offs, in.placed.pcs = since, in.placed.offs[:0], in.placed.pcs[:0]
 }
 
 // coldPart is where template t of a split link, reloading a forwarded result at reload, starts its
 // cold part (TemplateBuf.Cold), 0 to link it whole: a template that marks none, has an exit before it
-// or reloads there, or resumes a call.
+// or reloads there, calls the host, or resumes a call (but in Python's, which keep a call's pc in its
+// record, and do not count).
 func (k *Linker) coldPart(t *template, reload int) int {
 	cold, _ := k.tb.Cold()
-	if cold == 0 || t.Resume != 0 || len(t.HostCalls) != 0 || reload != 0 && reload < cold {
+	if cold == 0 || (t.Resume != 0 || len(t.HostCalls) != 0) && (k.at.art.Lang != bytecode.LangPy || k.counting) || reload != 0 && reload < cold {
 		return 0
 	}
 	for _, x := range t.Exits {
@@ -206,6 +216,19 @@ func (k *Linker) linkSplit(l *Linked, t *template, pc int, op bytecode.Op, cold,
 	hot := t.Code[:cold]
 	for _, e := range t.Edges {
 		switch {
+		case e.Kind == edgeSite:
+			s := coldSite{at: int32(e.Off), to: int32(t.Resume), atIsl: e.Off >= cold, toIsl: t.Resume >= cold}
+			if s.atIsl {
+				s.at += int32(cb - cold)
+			} else {
+				s.at += int32(base)
+			}
+			if s.toIsl {
+				s.to += int32(cb - cold)
+			} else {
+				s.to += int32(base)
+			}
+			in.sites = append(in.sites, s)
 		case e.Off >= cold:
 			in.fixes = append(in.fixes, fix{at: int32(cb + e.Off - cold), kind: e.Kind, pc: int32(pc)})
 		case e.Kind == edgeToNext && e.Off == cold-len(nextJmp)+nextJmpEdge:
@@ -217,7 +240,13 @@ func (k *Linker) linkSplit(l *Linked, t *template, pc int, op bytecode.Op, cold,
 	l.Code = append(l.Code, hot...)
 	_, refs := k.tb.Cold()
 	for _, r := range refs {
-		in.jumps = append(in.jumps, coldJump{at: int32(base + r), to: int32(cb)})
+		to := coldTarget(t.Code, r)
+		if r < cold {
+			in.jumps = append(in.jumps, coldJump{at: int32(base + r), to: int32(cb + to - cold)})
+		} else {
+			// Back to the code before the part, or to the next instruction's past the dropped jump.
+			in.backs = append(in.backs, coldJump{at: int32(cb + r - cold), to: int32(base + min(to, len(hot)))})
+		}
 	}
 	in.offs, in.pcs = append(in.offs, int32(cb)), append(in.pcs, int32(pc))
 	in.code = append(in.code, t.Code[cold:]...)
@@ -226,9 +255,16 @@ func (k *Linker) linkSplit(l *Linked, t *template, pc int, op bytecode.Op, cold,
 	for _, x := range t.Exits {
 		h := islandHandoff{Handoff: Handoff{At: cb + x - cold, SourcePC: uint32(pc), Owed: slices.Contains(t.Owed, x),
 			Return: slices.Contains(t.Returns, x)}}
-		h.Call = !h.Owed && op == bytecode.OpCall
+		h.Call = !h.Owed && (op == bytecode.OpCall || slices.Contains(t.Done, x))
 		if reload > 0 {
 			h.NextOff, h.reload = int32(cb+reload-cold), true
+		}
+		if slices.Contains(t.HostCalls, x) {
+			if t.Resume >= cold {
+				h.NextOff, h.reload = int32(cb+t.Resume-cold), true
+			} else {
+				h.NextOff = int32(base + t.Resume)
+			}
 		}
 		in.handoffs = append(in.handoffs, h)
 	}
@@ -255,6 +291,20 @@ func (k *Linker) placeIsland(l *Linked) bool {
 		}
 	}
 	l.Code = append(l.Code, in.code...)
+	for _, j := range in.backs {
+		if !patchCold(l.Code, int(at+j.at), int(j.to)) {
+			return false
+		}
+	}
+	for _, s := range in.sites {
+		if s.atIsl {
+			s.at += at
+		}
+		if s.toIsl {
+			s.to += at
+		}
+		patchSite(l.Code, int(s.at), uint32(s.to))
+	}
 	for _, f := range in.fixes {
 		f.at += at
 		k.fixes = append(k.fixes, f)
@@ -275,7 +325,7 @@ func (k *Linker) placeIsland(l *Linked) bool {
 	}
 	in.placed.offs, in.placed.pcs = append(in.placed.offs, int32(len(l.Code))), append(in.placed.pcs, -1)
 	in.code, in.fixes, in.handoffs, in.kernels = in.code[:0], in.fixes[:0], in.handoffs[:0], in.kernels[:0]
-	in.offs, in.pcs, in.jumps = in.offs[:0], in.pcs[:0], in.jumps[:0]
+	in.offs, in.pcs, in.jumps, in.backs, in.sites = in.offs[:0], in.pcs[:0], in.jumps[:0], in.backs[:0], in.sites[:0]
 	in.since = len(l.Code)
 	return true
 }
@@ -517,8 +567,8 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 	k.targetsMade = false
 	py := art.Lang == bytecode.LangPy
 	// Templates' cold parts go to islands in a baseline link, not a tier-2 one or a recording body
-	// (which other code jumps into at its baseline offsets alone) nor Python's.
-	split := prefix == nil && k.hot == nil && k.recording == 0 && !py && !k.unsplit
+	// (which other code jumps into at its baseline offsets alone).
+	split := prefix == nil && k.hot == nil && k.recording == 0 && !k.unsplit
 	var covered []bool
 	if !py {
 		covered = k.coveredInstrs(body)
@@ -619,9 +669,9 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 			l.CallResumes = append(l.CallResumes, PCRange{Off: int32(base + t.Resume), PC: int32(pc)})
 		}
 		for _, x := range t.Exits {
-			// A Python call's exits past its continuation are its CALL-DONE: the callee returned.
+			// A Python call's CALL-DONE exits (Template.Done): the callee returned.
 			h := Handoff{At: base + x, SourcePC: uint32(pc), Owed: slices.Contains(t.Owed, x), Return: slices.Contains(t.Returns, x)}
-			h.Call = !h.Owed && (op == bytecode.OpCall || py && t.Resume > 0 && x > t.Resume)
+			h.Call = !h.Owed && (op == bytecode.OpCall || slices.Contains(t.Done, x))
 			if reload > 0 {
 				h.NextOff = int32(base + reload) // the reload of a forwarded result
 			}

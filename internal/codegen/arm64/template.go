@@ -28,6 +28,8 @@ type Template struct {
 	// HostCalls is the exits of Exits that are a host function's call (mem.HdrHostCall), whose exit
 	// code names the call's continuation (Resume) for the trampoline's hook to go on at.
 	HostCalls []int
+	// Done is the exits of Exits past a Python call's return, its CALL-DONE: the callee returned.
+	Done []int
 	// Resume is where a call's or a construct's callee returns to, its call record's offset (0: no
 	// call).
 	Resume int
@@ -934,6 +936,8 @@ type tmpl struct {
 	// run, and coldRefs the B.conds that jump to it, its only way in (coldFrom, TemplateBuf.Cold).
 	cold     int
 	coldRefs []int
+	// done is whether the exits being written are a Python call's CALL-DONE (Template.Done).
+	done bool
 	// deaths is the temporaries a Python template lets go of after its instruction (PyTemplate), and
 	// pyLoose those of them it counts one fewer (pyDeathsCheck).
 	deaths, pyLoose []uint16
@@ -1464,6 +1468,9 @@ func HandoffTemplate() Template {
 // handoff is the exit that steps the instruction on the bytecode tier.
 func (t *tmpl) handoff() {
 	t.t.Exits = append(t.t.Exits, len(t.a.buf))
+	if t.done {
+		t.t.Done = append(t.t.Done, len(t.a.buf))
+	}
 	t.a.movImm64Full(0, 0)
 	t.a.ret()
 }
@@ -1958,7 +1965,7 @@ type TemplateBuf struct{ t tmpl }
 func (b *TemplateBuf) reset() *tmpl {
 	b.t.a.buf = b.t.a.buf[:0]
 	b.t.t = Template{Edges: b.t.t.Edges[:0], Exits: b.t.t.Exits[:0], Owed: b.t.t.Owed[:0], Returns: b.t.t.Returns[:0],
-		HostCalls: b.t.t.HostCalls[:0]}
+		HostCalls: b.t.t.HostCalls[:0], Done: b.t.t.Done[:0]}
 	b.t.owe = false
 	b.t.pySite = 0
 	b.t.pyCalls, b.t.pySpecialName, b.t.pyName = false, 0, 0
@@ -1966,7 +1973,7 @@ func (b *TemplateBuf) reset() *tmpl {
 	b.t.sw = b.t.sw[:0]
 	b.t.fin, b.t.fbool, b.t.ftail = 0, false, false
 	b.t.fwdOut, b.t.fwdBool, b.t.reload = false, false, 0
-	b.t.cold, b.t.coldRefs = 0, b.t.coldRefs[:0]
+	b.t.cold, b.t.coldRefs, b.t.done = 0, b.t.coldRefs[:0], false
 	return &b.t
 }
 
