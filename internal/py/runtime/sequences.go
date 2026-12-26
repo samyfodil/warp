@@ -262,8 +262,16 @@ func (r *Runtime) setSlice(obj, lo, hi, st, val Value) error {
 				return mismatch()
 			}
 		}
+		// list_ass_subscript lets go of the old items after the store, from the first.
+		e := r.listItems(ref)
+		old := make([]Value, len(xs))
 		for i, x := range xs {
-			r.listSet(ref, int(start+int64(i)*step), x)
+			at := int(start + int64(i)*step)
+			old[i] = r.elemAt(e, at)
+			r.setElemFresh(e, at, x)
+		}
+		for _, v := range old {
+			r.decRef(v)
 		}
 		return nil
 	}
