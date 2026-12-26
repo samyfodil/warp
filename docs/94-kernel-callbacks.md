@@ -54,3 +54,61 @@ The gain is the per-element Go round trip. Comprehensions runs about 10 callback
 zero) and instructions per round on .13 against Sparkplug. The test for each method compares the
 compiled run with the interpreter's (`runCensus`), including a callback that throws, one that
 changes the array's length, and one that nests the same method.
+
+## What is in Go today (measured, shift 3)
+
+The direct calls `recv.map(cb)`, `filter`, `forEach`, `reduce`, `find`, `findIndex`, `some` and
+`every` are not Go handoffs: the compiler lowers them at the call site into an indexed loop behind
+`OpArrayMethodGuard` (compiler/arraymethod.go). The callbacks still called from Go on the
+benchmarks are `Array.from(arrayLike, fn)` (comprehensions 22 calls a round, float 2 x n, chaos)
+and `sort(cmp)` (comprehensions). On .13, warp node: Array.from of 1000 elements costs 2.52M
+instructions (2,520 an element), against 323 for the same loop written in JavaScript; a sort of
+1000 pairs makes 7,257 comparator calls for 8.7M instructions, about 1,200 a call. Together they are
+12.3M of comprehensions' 17.3M instructions a round (Sparkplug: 8.7M a round). Most of a call's cost
+is Go's entry into machine code (callIn, enterJS, the arg copy) and the collector work it causes.
+
+## The continuation frame
+
+A kernel asks for a call with `B.CallJS(state, aux, first, fn, this, args...)`, the same in both
+kinds of run: it writes the call into the slots past the stack pointer (mem.OutSlot) laid out as the
+window of the frame below, and ends with `coreout.OutCallJS`.
+
+- A run from the Go entry: Go makes the call from those slots (vm.Call) and runs the kernel again
+  with the answer, as after OutCall.
+- A run from machine code: the decline lands in handNativeLand, which sends OutCallJS to
+  handKernelCall. That writes a frame header at the stack pointer over the slots the kernel wrote,
+  so they become the window of a frame of the continuation function (below), and enters the callee
+  through handCallJS with the continuation frame as the caller.
+
+The continuation function is a flat function the VM compiles once (a JavaScript function of ten
+parameters, so its window has the slots below). Its native table entry's code address is
+handKernelResume, and its `shared.Fn` is a two-instruction stub that jumps there, for the driver's
+returns. Its frame is a real frame: the collector walks its slots as values, the unwinder pops it
+through its record, and the error stack shows it as the builtin's frame.
+
+| Window slot | Holds |
+| --- | --- |
+| 0 | the answer (the callee's out slot when a return goes through Go) |
+| 1, 2 | state and aux, raw words with Number's kind |
+| 3 | the first operand (map's result array): a value, a root while the callee runs |
+| 4 | the builtin call's ops word (CX), raw |
+| 5, 6, 7.. | the callee's this, the callee, up to three arguments |
+| NumRegs | the record: the builtin's caller (HdrCurrent) and its site's resume offset |
+| NumRegs+1, +2 | the builtin's this and its function object |
+
+The record makes the continuation frame look like an activation the builtin's call site made: a
+throw that unwinds through it reaches the caller at the call instruction, as for any callee.
+
+handKernelResume (the callee's return, with the answer in the out slot) copies state, aux, first
+and the answer to the header words a resumed run reads (HdrCoreResume, HdrCoreResumeAux,
+HdrCoreCallY, HdrCoreCallX), pops the continuation frame, puts back the caller's window, constant
+pool and HdrCurrent, writes `coreout.InResume` to HdrCoreOut, and runs the kernel again from the
+call site's registers, returning to handKernelLand. `B.ResumeCall` reads the header words in a run
+from Go and in a resumed one.
+
+A resumed run that declines must not start the builtin again in Go, because its callbacks already
+ran. handKernelLand's decline path sets HdrCorePending (the kernel and the stack pointer) and makes
+the host call in place (handGoCall): `vm.core` then continues the kernel's loop in Go from the
+header words, making the pending call first when the decline was an OutCallJS that machine code
+could not make (a callee that is not a plain JavaScript function with code, a stack that cannot take
+the frames).

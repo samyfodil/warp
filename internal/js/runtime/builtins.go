@@ -320,7 +320,7 @@ func (vm *VM) installBuiltins() error {
 	vm.mem.WriteUint64(mem.HdrArrayProto, uint64(vm.arrayProto))
 	arrCtor, err := vm.installCtor("Array", arrProto, hostArrayCtor, map[string]HostFunc{
 		"isArray":   hostArrayIsArray,
-		"from":      hostArrayFrom,
+		"from":      arrayFromFn,
 		"fromAsync": hostArrayFromAsync,
 		"of":        arrayOfFn,
 	})

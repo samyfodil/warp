@@ -228,6 +228,10 @@ const (
 	// HdrRawJSONKey is the interned ref of the private key an object JSON.rawJSON makes has its
 	// [[IsRawJSON]] slot under (u32).
 	HdrRawJSONKey = HdrStringIterKeys + 8
+	// HdrCorePending is the jitcore builtin (u32, its HandKernel) whose run machine code made again
+	// past a callback declined (docs/94): its Go entry goes on from the header words, as the next run
+	// of its loop, and does not start the builtin again. 0 for none.
+	HdrCorePending = HdrRawJSONKey + 4
 	// HdrMathRandom is the two u64 words of Math.random's xorshift128+ state, seeded with the realm's
 	// Math.
 	HdrMathRandom = HdrRawJSONKey + 8

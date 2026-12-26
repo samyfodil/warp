@@ -663,7 +663,7 @@ const (
 // while the realm's regexp protector stands, and the interned "lastIndex" at RealmReLastIndexSlot, and
 // notes the match it makes at RealmReLastSlot, ReLastWords words (ReLast*).
 // RealmArraySpeciesSlot is nonzero while an Array with no own properties over %Array.prototype% has
-// %Array% for species constructor.
+// %Array% for species constructor. RealmArrayCtorSlot is the realm's %Array%.
 const (
 	RealmABProtoSlot      = RealmArgsIndexSlot + RealmArgsIndexKeys
 	RealmTAProtoSlot      = RealmABProtoSlot + 1
@@ -682,7 +682,8 @@ const (
 	RealmReLastIndexSlot  = RealmReWatchSlot + 1
 	RealmReLastSlot       = RealmReLastIndexSlot + 1
 	RealmArraySpeciesSlot = RealmReLastSlot + ReLastWords
-	RealmProtoCellSize    = (RealmArraySpeciesSlot + 1) * 4
+	RealmArrayCtorSlot    = RealmArraySpeciesSlot + 1
+	RealmProtoCellSize    = (RealmArrayCtorSlot + 1) * 4
 )
 
 // The words of the realm's last match a jitcore builtin made (RealmReLastSlot), which the legacy

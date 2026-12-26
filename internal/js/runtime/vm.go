@@ -1963,6 +1963,7 @@ func (vm *VM) publishRealmProtos() {
 	for i, w := range iters {
 		vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), (int(value.RealmIterProtoSlot)+i)*4, w)
 	}
+	vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), int(value.RealmArrayCtorSlot)*4, vm.arrayIntrinsicCtor)
 	for l := range value.ResultLayouts {
 		at := int(value.ResultSlot(l)) * 4
 		vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), at, vm.resultShapes[l])
