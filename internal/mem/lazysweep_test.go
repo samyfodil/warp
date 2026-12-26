@@ -31,6 +31,24 @@ func TestLazySweepRandom(t *testing.T) {
 	}
 }
 
+// A pinned 4 KB cell outside the graph, allocated right after Tenure as a runtime's own buffer is,
+// shifts the heap so that a young cell revived (MakeOld) and freed again before a minor sweep is one
+// the sweep frees a second time: the block was listed twice, and a live cell was born over another.
+//
+// Ablate: as TestFreeRevivedYoungCell — seed 3 fails.
+func TestLazySweepRandomPinnedAfterTenure(t *testing.T) {
+	defer smallSweepChunks()()
+	for _, inc := range []bool{false, true} {
+		for seed := range uint64(6) {
+			w := newGenWorld(t, false, seed)
+			w.incremental, w.lazy, w.tenure, w.pinAfterTenure = inc, true, 400, 4096
+			if err := w.run(3000); err != nil {
+				t.Fatalf("incremental %v seed %d: %v", inc, seed, err)
+			}
+		}
+	}
+}
+
 // smallSweepChunks makes a lazy sweep's chunks small, so that a test's small heap takes many, and
 // returns the restore func.
 func smallSweepChunks() (restore func()) {
