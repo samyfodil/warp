@@ -90,8 +90,8 @@ func patchHandoff(code []byte, at int, pc uint32, next int32, call, owed, ret bo
 	arm64.PatchChain(code, at, x)
 }
 
-// patchIntr points the CBNZ at code[at:] to code[target:].
-func patchIntr(code []byte, at, target int) { arm64.PatchCbnz(code, at, target) }
+// patchIntr points the CBNZ at code[at:] to code[target:], false when that is past its 19-bit reach.
+func patchIntr(code []byte, at, target int) bool { return patchCold(code, at, target) }
 
 // patchSite writes off, a call's resume offset, into the record word1 its template loads at code[at:].
 func patchSite(code []byte, at int, off uint32) { arm64.PatchSite(code, at, off) }

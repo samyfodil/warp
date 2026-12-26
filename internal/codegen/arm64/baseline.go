@@ -471,8 +471,21 @@ func PatchChain(code []byte, at int, x uint64) {
 	}
 }
 
-// asm accumulates encoded instructions.
-type asm struct{ buf []byte }
+// asm accumulates encoded instructions. far is set when the code reaches past what an instruction
+// encodes, a slot past tmplMaxSlot addressed inline or a branch patched past its offset's bits: such
+// code is wrong, and a template that is far is refused (the linker hands the instruction off).
+type asm struct {
+	buf []byte
+	far bool
+}
+
+// reach marks the code far unless the byte displacement d fits a branch's signed offset of bits bits,
+// counted in instructions.
+func (a *asm) reach(d, bits int) {
+	if w := d / 4; w >= 1<<(bits-1) || w < -1<<(bits-1) {
+		a.far = true
+	}
+}
 
 func (a *asm) emit32(w uint32) { a.buf = binary.LittleEndian.AppendUint32(a.buf, w) }
 
@@ -529,11 +542,13 @@ func (a *asm) bUncond() int {
 }
 
 func (a *asm) patchBUncond(at, target int) {
+	a.reach(target-at, 26)
 	binary.LittleEndian.PutUint32(a.buf[at:], 0x14000000|uint32((target-at)/4)&0x3FFFFFF)
 }
 
 // patchAdr points the ADR at at, forward, to target.
 func (a *asm) patchAdr(at, target int) {
+	a.reach(target-at, 19)
 	off := uint32(target - at)
 	w := binary.LittleEndian.Uint32(a.buf[at:])
 	binary.LittleEndian.PutUint32(a.buf[at:], w|(off&3)<<29|(off>>2&0x7FFFF)<<5)
@@ -547,14 +562,19 @@ func (a *asm) bCond(cond byte) int {
 }
 
 func (a *asm) patchBCond(at, target int) {
+	a.reach(target-at, 19)
 	w := binary.LittleEndian.Uint32(a.buf[at:])
 	binary.LittleEndian.PutUint32(a.buf[at:], w&^(0x7FFFF<<5)|uint32((target-at)/4)&0x7FFFF<<5)
 }
 
-func (a *asm) patchCbz(at, target int) { PatchCbnz(a.buf, at, target) }
+func (a *asm) patchCbz(at, target int) {
+	a.reach(target-at, 19)
+	PatchCbnz(a.buf, at, target)
+}
 
 // patchTbz points the TBZ or TBNZ at at to target.
 func (a *asm) patchTbz(at, target int) {
+	a.reach(target-at, 14)
 	w := binary.LittleEndian.Uint32(a.buf[at:])
 	binary.LittleEndian.PutUint32(a.buf[at:], w&^(0x3FFF<<5)|uint32((target-at)/4)&0x3FFF<<5)
 }

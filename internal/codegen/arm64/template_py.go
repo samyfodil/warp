@@ -36,7 +36,7 @@ func (b *TemplateBuf) pyTemplate(op bytecode.Op, x, y, z uint16, deaths []uint16
 	t.owe = pyOwes(op)
 	ok := t.py(op, x, y, z)
 	t.deaths = nil
-	if !ok || t.far {
+	if !ok || t.a.far {
 		return Template{}, false
 	}
 	t.t.Code = t.a.buf

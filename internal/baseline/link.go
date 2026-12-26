@@ -677,15 +677,19 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 		}
 		patchHandoff(l.Code, h.At, h.SourcePC, h.NextOff, h.Call, h.Owed, h.Return)
 	}
+	for _, at := range k.intrs {
+		// Code past an interrupt branch's reach of the stub after it (arm64's CBNZ: 1 MiB) is not
+		// linked. Stub copies placed within reach (as islands are) would lift that ceiling.
+		if !patchIntr(l.Code, at, int(stubBase)+intrStub) {
+			return nil, fmt.Errorf("function %d: a back edge %d bytes before its interrupt stub", fi, int(stubBase)+intrStub-at)
+		}
+	}
 	l.Handoffs = k.handoffs
 	k.code = l.Code
 	if n >= reserveFrom {
 		k.linked.instrs += n
 		k.linked.code += len(l.Code)
 		k.linked.handoffs += len(l.Handoffs)
-	}
-	for _, at := range k.intrs {
-		patchIntr(l.Code, at, int(stubBase)+intrStub)
 	}
 	for _, f := range k.fixes {
 		var dst int32
