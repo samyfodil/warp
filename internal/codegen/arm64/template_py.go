@@ -1185,8 +1185,7 @@ func (t *tmpl) pyGetItem(a, b, c uint16) {
 	var s pySlow
 	t.pyDeathsCheck(&s, a, c)
 	t.pyLoad(b, c)
-	var x pyCallExits
-	calls := t.pySpecialCall(mem.PyCtorGetItemOff, &x, b, c)
+	calls := t.pySpecialCallCold(mem.PyCtorGetItemOff, b, c)
 	t.pyOpKernel(jitcore.GenPyStrSubscr, []uint64{value.KindString}, a, b, c)
 	t.pySubscrBase(&s, c)
 	// The dict kernel hashes a tuple too: one that dies here is let go of as any death, or joins slow.
@@ -1206,7 +1205,8 @@ func (t *tmpl) pyGetItem(a, b, c uint16) {
 	if calls {
 		// The continuation: __getitem__'s result, one reference, is in the out slot; slot a takes it
 		// as the slot write does, and the operands that die are let go of as any death.
-		t.pyCallResume(&x)
+		t.t.Resume = len(t.a.buf)
+		t.done = true
 		defer t.pyLooseOperands(b, c)()
 		t.ldrAbs(9, regWindow, t.slot(a))
 		t.ldrAbs(11, regWindow, t.slot(a)+payloadOff)
@@ -1216,6 +1216,32 @@ func (t *tmpl) pyGetItem(a, b, c uint16) {
 		t.ldrAbs(13, 10, mem.FrameHeaderSize+payloadOff)
 		t.pyWriteOver(a)
 	}
+}
+
+// pySpecialCallCold is pySpecialCall with the call in the cold part, an instance's branch to it the
+// only code inline: true when the template makes calls, its continuation (Template.Resume) set by
+// the time the cold part is placed.
+func (t *tmpl) pySpecialCallCold(off uint32, obj uint16, args ...uint16) bool {
+	if !t.pyCalls {
+		return false
+	}
+	t.a.cmpXImm(9, uint32(model.KObj))
+	inst := t.a.bCond(condEQ)
+	back := len(t.a.buf)
+	args = slices.Clone(args)
+	t.outOfLine(pySlow{conds: []int{inst}}, func() {
+		var x pyCallExits
+		t.pySpecialCall(off, &x, obj, args...)
+		t.a.patchBUncond(t.a.bUncond(), back)
+		for _, at := range x.tbs {
+			t.a.patchTbz(at, len(t.a.buf))
+		}
+		t.pyHandoff(&x.slow)
+		for _, at := range x.continueAt {
+			t.a.patchAdr(at, t.t.Resume)
+		}
+	})
+	return true
 }
 
 // pySpecialCall calls the special method at offset off of the plan of the class of the instance in

@@ -105,8 +105,21 @@ type pyCallExits struct {
 // continuation (Template.Resume), which finishes the call as vm.go's OpPyCall does.
 func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	var x pyCallExits
-	fn, builtin, typed := t.pyBuiltinCall(method, b, c, &x.slow)
-	t.a.patchBCond(fn, len(t.a.buf))
+	// A builtin's call and a class's construct are in the cold part.
+	t.ldrAbs(9, regWindow, t.slot(b))
+	t.a.cmpXImm(9, uint32(model.KBuiltin))
+	toBuiltin := []int{t.a.bCond(condEQ)}
+	t.a.cmpXImm(9, uint32(model.KType))
+	toBuiltin = append(toBuiltin, t.a.bCond(condEQ))
+	fnAt, tailAt, ctorAt, typed := len(t.a.buf), 0, 0, 0
+	t.outOfLine(pySlow{conds: toBuiltin}, func() {
+		var s pySlow
+		var fn, tail int
+		fn, tail, typed = t.pyBuiltinCall(method, b, c, &s)
+		t.a.patchBCond(fn, fnAt)
+		t.a.patchBUncond(tail, tailAt)
+		t.pyHandoff(&s)
+	})
 	if !method {
 		// A host function's call (x9 the callee's kind) is made in place, X17 the B to the
 		// continuation, the call's handoff past it (jitcore's handGoCall, through mem.HdrGoCall),
@@ -135,13 +148,24 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		// __init__ takes object's kernel entry.
 		t.ldrAbs(9, regWindow, t.slot(b))
 		t.a.cmpXImm(9, uint32(model.KClass))
-		notCls := t.a.bCond(condNE)
-		t.pyCallWith(a, b, b+1, c, pc, nlocals, &x, true)
-		t.a.patchCbz(x.noInit, len(t.a.buf))
-		t.ldrAbs(16, regArena, mem.HdrPyBuiltinKernels)
-		t.a.movImm64(11, 0)
-		t.a.patchBUncond(t.a.bUncond(), typed)
-		t.a.patchBCond(notCls, len(t.a.buf))
+		t.outOfLine(pySlow{conds: []int{t.a.bCond(condEQ)}}, func() {
+			var y pyCallExits
+			t.pyCallWith(a, b, b+1, c, pc, nlocals, &y, true)
+			t.a.patchCbz(y.noInit, len(t.a.buf))
+			t.ldrAbs(16, regArena, mem.HdrPyBuiltinKernels)
+			t.a.movImm64(11, 0)
+			t.a.patchBUncond(t.a.bUncond(), typed)
+			for _, at := range y.tbs {
+				t.a.patchTbz(at, len(t.a.buf))
+			}
+			t.pyHandoff(&y.slow)
+			for _, at := range y.continueAt {
+				t.a.patchAdr(at, t.t.Resume)
+			}
+			for _, at := range y.ctorAt {
+				t.a.patchAdr(at, ctorAt)
+			}
+		})
 	}
 	if method {
 		t.ldrAbs(9, regWindow, t.slot(b+1))
@@ -155,7 +179,7 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	}
 	t.pyCallResume(&x)
 	t.pyCallReturned(a, b, c, nlocals, true)
-	t.a.patchBUncond(builtin, len(t.a.buf))
+	tailAt = len(t.a.buf)
 	t.pyBuiltinTail(a, b, c)
 	if method {
 		return
@@ -163,9 +187,7 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	// A construct's continuation: __init__ returned None, the call's result is the instance, moved
 	// from slot b to the out slot, and the call finishes with no callee to let go of; anything else
 	// leaves the TypeError to Go.
-	for _, at := range x.ctorAt {
-		t.a.patchAdr(at, len(t.a.buf))
-	}
+	ctorAt = len(t.a.buf)
 	sb := t.slot(b)
 	t.ldrAbs(9, regArena, mem.HdrStackSP)
 	t.a.addX(9, regArena, 9)
