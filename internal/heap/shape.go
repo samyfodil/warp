@@ -22,11 +22,13 @@ func (h *Heap) ShapeDemote(objRef uint32) {
 }
 
 // shapeTable is a heap's shape bookkeeping: its interned roots, the metadata budget, and the cells
-// that hold shape refs weakly.
+// that hold shape refs weakly. The bytes across every tree and the limit in force are the machine
+// header's (mem.HdrShapeMeta), where a kernel that makes a shape or a table counts it; a tree's
+// shapes are its root's count (value.ShapeCountOff) of shapeCellBytes each and its tables the bytes
+// in its root's value.ShapeTableBytesOff, which a kernel adds to as well.
 type shapeTable struct {
 	roots map[uint64]uint32    // proto<<32 | layout -> the tree's root
-	bytes map[uint32]uint32    // root -> the metadata bytes its tree holds
-	used  uint32               // metadata bytes across every tree
+	trees map[uint32]struct{}  // every live root
 	limit uint32               // the budget, 0 = the default (shapeMetaLimit)
 	regs  map[uint32]shapeRefs // registered cell -> where its shape refs are
 }
@@ -45,7 +47,10 @@ type shapeRefs struct {
 func shapeRootKey(proto, layout uint32) uint64 { return uint64(proto)<<32 | uint64(layout) }
 
 // SetShapeMetaLimit sets the VM-wide shape metadata budget in bytes, 0 = the default.
-func (h *Heap) SetShapeMetaLimit(n uint32) { h.shapes.limit = n }
+func (h *Heap) SetShapeMetaLimit(n uint32) {
+	h.shapes.limit = n
+	h.Mem.WriteUint32(mem.HdrShapeMeta+4, h.shapeMetaLimit())
+}
 
 // shapeMetaLimit is the budget: value.ShapeMetaBudget, at most an eighth of the arena.
 func (h *Heap) shapeMetaLimit() uint32 {
@@ -56,7 +61,24 @@ func (h *Heap) shapeMetaLimit() uint32 {
 }
 
 // ShapeMetaUsed is the shape metadata bytes live trees hold.
-func (h *Heap) ShapeMetaUsed() uint32 { return h.shapes.used }
+func (h *Heap) ShapeMetaUsed() uint32 { return h.Mem.ReadUint32(mem.HdrShapeMeta) }
+
+func (h *Heap) setShapeMetaUsed(n uint32) { h.Mem.WriteUint32(mem.HdrShapeMeta, n) }
+
+// ShapeMetaHeld is the bytes the trees in the budget hold by their roots, their tables' and their
+// counts' shapes, which ShapeMetaUsed equals.
+func (h *Heap) ShapeMetaHeld() uint32 {
+	var n uint32
+	for r := range h.shapes.trees {
+		n += h.ReadU32(r, value.ShapeTableBytesOff) + h.ReadU32(r, value.ShapeCountOff)*h.shapeCellBytes()
+	}
+	return n
+}
+
+// shapeCellBytes is what one shape takes of the budget.
+func (h *Heap) shapeCellBytes() uint32 {
+	return mem.CellTotal(value.ShapeBodySize) + uint32(h.Mem.CellPrefix())
+}
 
 // AllocShapeMeta allocates a zeroed metadata cell of tag for shape s's tree (a lookup table, a
 // transition table): 0 when the budget is spent or the arena refuses. It never collects and never
@@ -65,23 +87,30 @@ func (h *Heap) AllocShapeMeta(s uint32, tag uint8, size uint32) uint32 {
 	return h.allocShapeMeta(h.ReadU32(s, value.ShapeRootOff), tag, size)
 }
 
+// allocShapeMeta allocates for root's tree, or a new root when root is 0. A shape's bytes are its
+// root's count's: the caller counts it there.
 func (h *Heap) allocShapeMeta(root uint32, tag uint8, size uint32) uint32 {
 	total := mem.CellTotal(size) + uint32(h.Mem.CellPrefix())
-	if h.shapes.used+total > h.shapeMetaLimit() {
+	limit := h.shapeMetaLimit()
+	h.Mem.WriteUint32(mem.HdrShapeMeta+4, limit)
+	used := h.ShapeMetaUsed()
+	if used+total > limit {
 		return 0
 	}
 	c, err := h.Mem.Alloc(tag, size)
 	if err != nil {
 		return 0
 	}
-	if root == 0 {
-		root = uint32(c)
+	if h.shapes.trees == nil {
+		h.shapes.trees = map[uint32]struct{}{}
 	}
-	if h.shapes.bytes == nil {
-		h.shapes.bytes = map[uint32]uint32{}
+	h.setShapeMetaUsed(used + total)
+	switch {
+	case root == 0:
+		h.shapes.trees[uint32(c)] = struct{}{}
+	case tag != value.TagShape:
+		h.WriteU32(root, value.ShapeTableBytesOff, h.ReadU32(root, value.ShapeTableBytesOff)+total)
 	}
-	h.shapes.used += total
-	h.shapes.bytes[root] += total
 	return uint32(c)
 }
 
@@ -244,7 +273,7 @@ func (h *Heap) ShapeChild(s, key, attrs uint32) uint32 {
 	}
 	layout := h.ReadU32(s, value.ShapeLayoutOff)
 	np := h.ReadU32(s, value.ShapeNPropsOff) + 1
-	flags := h.ReadU32(s, value.ShapeFlagsOff)&^value.ShapeClosed | h.shapeEdgeFlags(key, attrs)
+	flags := h.ReadU32(s, value.ShapeFlagsOff)&^value.ShapeClosed | h.ShapeEdgeFlags(key, attrs)
 	if np == value.MaxShapedProps {
 		flags |= value.ShapeClosed
 	}
@@ -260,14 +289,15 @@ func (h *Heap) ShapeChild(s, key, attrs uint32) uint32 {
 		h.WriteU32(c, value.ShapeValueDispOff, value.ShapeDirectValueDisp(np-1))
 	}
 	if !h.shapeTransAdd(s, t, key, attrs, c) {
+		h.setShapeMetaUsed(h.ShapeMetaUsed() - h.shapeCellBytes())
 		return 0 // c is unreachable and the next sweep frees it
 	}
 	h.WriteU32(root, value.ShapeCountOff, n+1)
 	return c
 }
 
-// shapeEdgeFlags is the ShapeFlag bits one edge contributes.
-func (h *Heap) shapeEdgeFlags(key, attrs uint32) uint32 {
+// ShapeEdgeFlags is the ShapeFlag bits one edge contributes.
+func (h *Heap) ShapeEdgeFlags(key, attrs uint32) uint32 {
 	var f uint32
 	if attrs&value.PropAccessor != 0 {
 		f |= value.ShapeHasAccessor
@@ -505,10 +535,10 @@ func (t *Tracer) ClearDeadShapes() {
 	}
 	st := &t.H.shapes
 	died := false
-	for r, n := range st.bytes {
+	for r := range st.trees {
 		if !t.live(r) {
-			st.used -= n
-			delete(st.bytes, r)
+			t.H.setShapeMetaUsed(t.H.ShapeMetaUsed() - t.H.ReadU32(r, value.ShapeTableBytesOff) - t.H.ReadU32(r, value.ShapeCountOff)*t.H.shapeCellBytes())
+			delete(st.trees, r)
 			died = true
 		}
 	}

@@ -654,7 +654,7 @@ func (h *Heap) OwnEntry(objRef, keyRef, skipFlags uint32) (entryCell uint32, ent
 	// A shaped object returns from its own path: a call here that fell through to the scan would make
 	// the scan reload what it has in registers. No shape metadata, no shaped object.
 	count := h.ReadU32(objRef, value.ObjCountOff)
-	if count >= ShapeLookupMin && h.shapes.used != 0 {
+	if count >= ShapeLookupMin && h.ShapeMetaUsed() != 0 {
 		if s := h.Shape(objRef); s != 0 {
 			return h.shapedOwnEntry(objRef, s, keyRef, skipFlags)
 		}

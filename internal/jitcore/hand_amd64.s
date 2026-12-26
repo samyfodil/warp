@@ -337,6 +337,25 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	CALL ·labRefill(SB); \
 	JEQ  again
 
+// REMEMBER is mem.Barrier of the cell whose ref is in ref (docs/95): an old cell not yet remembered
+// goes in the remembered set, and the code goes on; with no room in the set's buffer it goes to full,
+// normally handoff, where Go's barrier grows the buffer. t is scratch.
+#define REMEMBER(ref, t, full) \
+	TESTB $const_hkOld, const_hkGCFlags(SI)(ref*1); \
+	JEQ  9(PC); \
+	TESTB $const_hkRemembered, const_hkGCFlags(SI)(ref*1); \
+	JNE  7(PC); \
+	REMPUSH(ref, t, full)
+
+// REMPUSH is REMEMBER of a cell the caller found old and not remembered.
+#define REMPUSH(ref, t, full) \
+	MOVL const_hkRemSet(SI), t; \
+	CMPL t, const_hkRemSet+4(SI); \
+	JCC  full; \
+	MOVL ref, (SI)(t*1); \
+	ADDL $4, const_hkRemSet(SI); \
+	ORB  $const_hkRemembered, const_hkGCFlags(SI)(ref*1)
+
 // PRIMSTR leaves in AX the interned string the realm holds for the undefined, null or Boolean at
 // (DI)(slot*1), and hands off for any other kind or while the block is unpublished. It uses BX and R12
 // and the label pstr.
@@ -426,13 +445,15 @@ pstr: \
 	JNE  shnone
 
 // SHAPESTEP is an append's shape step (docs/45): the shape an object takes when it gains the entry
-// key of the attributes attrs (attrsHi their term of the table's hash: hkDataAttrs and hkDataAttrsHi
-// for a data entry), left in hkScratch2: its shape's transition for the entry, the one child or the table's way; for an unshaped, empty, plain object with the realm's
-// Object.prototype, the realm's root of its capacity (SHROOT). An unshaped object otherwise stays so
-// (0). A transition not made yet hands off, and the bytecode tier's append makes it, unless the shape
-// is closed (value.ShapeClosed): then the object demotes, as the bytecode tier's would. obj is the
-// object's ref, cnt its count; s, t, i and w are scratch.
-#define SHAPESTEP(obj, key, cnt, s, t, i, w, attrs, attrsHi) \
+// key of the attributes attrs (attrsHi their term of the table's hash, edge what its edge adds to the
+// flags but a symbol key's bit: hkDataAttrs, hkDataAttrsHi and hkDataEdge for a data entry), left in
+// hkScratch2: its shape's transition for the entry, the one child or the table's way; for an
+// unshaped, empty, plain object with the realm's Object.prototype, the realm's root of its capacity
+// (SHROOT). An unshaped object otherwise stays so (0). A closed shape (value.ShapeClosed) demotes the
+// object, as the bytecode tier's append would. A transition not made yet is made here (SHAPEMAKE)
+// when the shape has the object's count; SHAPEMAKE's refusals hand off, and the bytecode tier's
+// append makes it. obj is the object's ref, cnt its count; s, t, i and w are scratch.
+#define SHAPESTEP(obj, key, cnt, s, t, i, w, attrs, attrsHi, edge) \
 	MOVL const_hkObjShape(SI)(obj*1), s; \
 	TESTL s, s; \
 	JNE  shstep; \
@@ -489,8 +510,10 @@ shmiss: \
 	SHROOT(obj, s, t); \
 shclosed: \
 	TESTL $const_hkShapeClosed, const_hkShapeFlags(SI)(s*1); \
-	JEQ  handoff; \
-	JMP  shnone; \
+	JNE  shnone; \
+	CMPL const_hkShapeNProps(SI)(s*1), cnt; \
+	JNE  handoff; \
+	SHAPEMAKE(key, s, t, i, w, const_hkScratch2, attrs, attrsHi, edge, handoff, shdone); \
 shhit: \
 	MOVL (const_hkSTEntries+8)(SI)(w*1), t; \
 	JMP  shdone; \
@@ -498,6 +521,349 @@ shnone: \
 	XORL t, t; \
 shdone: \
 	MOVQ t, const_hkScratch2(SI)
+
+// SHAPEFIND leaves in t the transition shape s (a ref, kept) has for the entry key of the attributes
+// attrs and goes to found, or goes to miss for none yet: its one child, or its table's way. i and w
+// are scratch.
+#define SHAPEFIND(key, s, t, i, w, attrs, attrsHi, miss, found) \
+	MOVL const_hkShapeTrans(SI)(s*1), t; \
+	TESTL t, t; \
+	JEQ  miss; \
+	CMPB (SI)(t*1), $const_hkTagShape; \
+	JNE  sftable; \
+	CMPL const_hkShapeKey(SI)(t*1), key; \
+	JNE  miss; \
+	CMPL const_hkShapeAttrs(SI)(t*1), $attrs; \
+	JNE  miss; \
+	JMP  found; \
+sftable: \
+	MOVL key, i; \
+	XORL $attrsHi, i; \
+	MOVL $0x9E3779B1, w; \
+	IMULL w, i; \
+	SHRL $7, i; \
+sfprobe: \
+	MOVL const_hkSTCap(SI)(t*1), w; \
+	DECL w; \
+	ANDL w, i; \
+	MOVL i, w; \
+	SHLL $4, w; \
+	ADDL t, w; \
+	CMPL const_hkSTEntries(SI)(w*1), $0; \
+	JEQ  miss; \
+	CMPL const_hkSTEntries(SI)(w*1), key; \
+	JNE  sfnext; \
+	CMPL (const_hkSTEntries+4)(SI)(w*1), $attrs; \
+	JNE  sfnext; \
+	MOVL (const_hkSTEntries+8)(SI)(w*1), t; \
+	JMP  found; \
+sfnext: \
+	INCL i; \
+	JMP  sfprobe
+
+// SHAPEMAKE makes the transition from shape s (a ref, open, with the object's count of entries, kept)
+// for the entry key of the attributes attrs, as heap.Heap.ShapeChild makes it, leaves it in t and
+// goes to done. It goes to off instead when s holds key on its path (a caller may skip its scan for
+// the name on a transition, so an edge must never name a key the object holds), when the tree's
+// bound, the budget or the allocation buffer has no room, or the remembered set's buffer is full.
+// The child is bump-allocated and written whole and recorded as heap.Heap.shapeTransAdd records it:
+// in s's trans word when it has none, in a table with room past the new way (below 3/4 full) at its
+// first empty way, or in a table born with it in the same allocation, of 4 ways beside s's one child
+// or of twice a full table's ways, which takes that table's children (the tree's root counting the
+// born table's bytes, value.ShapeTableBytesOff). The word or the table it changes is remembered
+// (REMEMBER) when old; a born table is young. The spill slot tmp keeps the table's way, or the born
+// table's size and end, across the allocation, and its second word whether the table grows. key
+// is reloaded from the child after a growth's copy; i and w are scratch.
+#define SHAPEMAKE(key, s, t, i, w, tmp, attrs, attrsHi, edge, off, done) \
+	MOVL s, t; \
+shwalk: \
+	CMPL const_hkShapeKey(SI)(t*1), key; \
+	JEQ  off; \
+	MOVL const_hkShapeParent(SI)(t*1), t; \
+	TESTL t, t; \
+	JNE  shwalk; \
+	MOVL const_hkShapeTrans(SI)(s*1), t; \
+	TESTL t, t; \
+	JEQ  shlink; \
+	CMPB (SI)(t*1), $const_hkTagShape; \
+	JEQ  shpair; \
+	MOVL const_hkSTUsed(SI)(t*1), i; \
+	LEAL 4(i*4), i; \
+	MOVL const_hkSTCap(SI)(t*1), w; \
+	LEAL (w)(w*2), w; \
+	CMPL i, w; \
+	JHI  shgrow; \
+	MOVL key, i; \
+	XORL $attrsHi, i; \
+	MOVL $0x9E3779B1, w; \
+	IMULL w, i; \
+	SHRL $7, i; \
+	MOVL const_hkSTCap(SI)(t*1), w; \
+	DECL w; \
+	ANDL w, i; \
+	SHLL $4, i; \
+	SHLL $4, w; \
+shtfree: \
+	LEAL (t)(i*1), i; \
+	CMPL const_hkSTEntries(SI)(i*1), $0; \
+	JEQ  shtfound; \
+	SUBL t, i; \
+	ADDL $16, i; \
+	ANDL w, i; \
+	JMP  shtfree; \
+shtfound: \
+	MOVL i, tmp(SI); \
+	MOVL $0, (tmp+4)(SI); \
+	REMEMBER(t, i, off); \
+	JMP  shyoung; \
+shpair: \
+	MOVL const_hkShapeRoot(SI)(s*1), i; \
+	CMPL const_hkShapeCount(SI)(i*1), $const_hkShapeTreeBudget; \
+	JCC  off; \
+	MOVL const_hkShapeMetaUsed(SI), w; \
+	ADDL $const_hkShapePairTotal, w; \
+	CMPL w, const_hkShapeMetaLimit(SI); \
+	JHI  off; \
+	REMEMBER(s, w, off); \
+shpbump: \
+	MOVQ const_hkHeapNext(SI), t; \
+	LEAQ const_hkShapePairTotal(t), w; \
+	CMPQ w, const_hkHeapLimit(SI); \
+	JHI  shprefill; \
+	MOVQ w, const_hkHeapNext(SI); \
+	MOVQ $const_hkTrans4Header, w; \
+	MOVQ w, const_hkShapeTotal(SI)(t*1); \
+	MOVQ $const_hkTrans4Words, w; \
+	MOVQ w, (const_hkShapeTotal+const_hkSTCap)(SI)(t*1); \
+	MOVQ $0, (const_hkShapeTotal+const_hkSTEntries)(SI)(t*1); \
+	MOVQ $0, (const_hkShapeTotal+const_hkSTEntries+8)(SI)(t*1); \
+	MOVQ $0, (const_hkShapeTotal+const_hkSTEntries+16)(SI)(t*1); \
+	MOVQ $0, (const_hkShapeTotal+const_hkSTEntries+24)(SI)(t*1); \
+	MOVQ $0, (const_hkShapeTotal+const_hkSTEntries+32)(SI)(t*1); \
+	MOVQ $0, (const_hkShapeTotal+const_hkSTEntries+40)(SI)(t*1); \
+	MOVQ $0, (const_hkShapeTotal+const_hkSTEntries+48)(SI)(t*1); \
+	MOVQ $0, (const_hkShapeTotal+const_hkSTEntries+56)(SI)(t*1); \
+	ADDL $const_hkTrans4Total, const_hkShapeTableBytes(SI)(i*1); \
+	ADDL $const_hkTrans4Total, const_hkShapeMetaUsed(SI); \
+	JMP  shmade; \
+shgrow: \
+	MOVL const_hkShapeRoot(SI)(s*1), i; \
+	CMPL const_hkShapeCount(SI)(i*1), $const_hkShapeTreeBudget; \
+	JCC  off; \
+	MOVL const_hkSTCap(SI)(t*1), w; \
+	SHLL $5, w; \
+	ADDL $(const_hkShapeTotal+const_hkTransHead), w; \
+	MOVL w, tmp(SI); \
+	MOVL $1, (tmp+4)(SI); \
+	ADDL const_hkShapeMetaUsed(SI), w; \
+	CMPL w, const_hkShapeMetaLimit(SI); \
+	JHI  off; \
+	REMEMBER(s, w, off); \
+shgbump: \
+	MOVQ const_hkHeapNext(SI), t; \
+	MOVL tmp(SI), w; \
+	ADDQ t, w; \
+	CMPQ w, const_hkHeapLimit(SI); \
+	JHI  shgrefill; \
+	MOVQ w, const_hkHeapNext(SI); \
+	MOVL w, tmp(SI); \
+	SUBL t, w; \
+	SUBL $const_hkShapeTotal, w; \
+	ADDL w, const_hkShapeTableBytes(SI)(i*1); \
+	ADDL w, const_hkShapeMetaUsed(SI); \
+	SHLQ $32, w; \
+	ORQ  $const_hkTagShapeTrans, w; \
+	MOVQ w, const_hkShapeTotal(SI)(t*1); \
+	LEAL (const_hkShapeTotal+const_hkSTCap)(t), w; \
+shgzero: \
+	MOVQ $0, (SI)(w*1); \
+	ADDL $8, w; \
+	CMPL w, tmp(SI); \
+	JCS  shgzero; \
+	JMP  shmade; \
+shlink: \
+	REMEMBER(s, t, off); \
+shyoung: \
+	MOVL const_hkShapeRoot(SI)(s*1), i; \
+	CMPL const_hkShapeCount(SI)(i*1), $const_hkShapeTreeBudget; \
+	JCC  off; \
+	MOVL const_hkShapeMetaUsed(SI), w; \
+	ADDL $const_hkShapeTotal, w; \
+	CMPL w, const_hkShapeMetaLimit(SI); \
+	JHI  off; \
+shbump: \
+	MOVQ const_hkHeapNext(SI), t; \
+	LEAQ const_hkShapeTotal(t), w; \
+	CMPQ w, const_hkHeapLimit(SI); \
+	JHI  shrefill; \
+	MOVQ w, const_hkHeapNext(SI); \
+shmade: \
+	MOVQ $const_hkShapeHeader, w; \
+	MOVQ w, (SI)(t*1); \
+	INCL const_hkShapeCount(SI)(i*1); \
+	ADDL $const_hkShapeTotal, const_hkShapeMetaUsed(SI); \
+	MOVL s, const_hkShapeParent(SI)(t*1); \
+	MOVL key, const_hkShapeKey(SI)(t*1); \
+	MOVL $attrs, const_hkShapeAttrs(SI)(t*1); \
+	MOVQ $0, const_hkShapeTrans(SI)(t*1); \
+	MOVL i, const_hkShapeRoot(SI)(t*1); \
+	MOVQ $0, const_hkShapeLookup(SI)(t*1); \
+	MOVL const_hkShapeProto(SI)(s*1), w; \
+	MOVL w, const_hkShapeProto(SI)(t*1); \
+	MOVL const_hkShapeLayout(SI)(s*1), w; \
+	MOVL w, const_hkShapeLayout(SI)(t*1); \
+	MOVL const_hkShapeNProps(SI)(s*1), w; \
+	INCL w; \
+	MOVL w, const_hkShapeNProps(SI)(t*1); \
+	MOVBLZX const_hkShapeLayout(SI)(s*1), i; \
+	CMPL w, i; \
+	JHI  shextent; \
+	IMUL3L $const_hkPropEntry, w, i; \
+	ADDL $(const_hkShapeDispBase-const_hkPropEntry), i; \
+	MOVL i, const_hkShapeValueDisp(SI)(t*1); \
+shextent: \
+	MOVL const_hkShapeFlags(SI)(s*1), i; \
+	ANDL $const_hkShapeInherited, i; \
+	ORL  $edge, i; \
+	CMPB (SI)(key*1), $const_hkTagSymbol; \
+	JNE  shsym; \
+	ORL  $const_hkShapeHasSymbol, i; \
+shsym: \
+	CMPL w, $const_hkMaxShapedProps; \
+	JNE  shopen; \
+	ORL  $const_hkShapeClosed, i; \
+shopen: \
+	MOVL i, const_hkShapeFlags(SI)(t*1); \
+	MOVL const_hkShapeTrans(SI)(s*1), i; \
+	TESTL i, i; \
+	JNE  shtput; \
+	MOVL t, const_hkShapeTrans(SI)(s*1); \
+	JMP  done; \
+shtput: \
+	CMPB (SI)(i*1), $const_hkTagShape; \
+	JEQ  shtpair; \
+	CMPL (tmp+4)(SI), $0; \
+	JNE  shtgrow; \
+	INCL const_hkSTUsed(SI)(i*1); \
+	MOVL tmp(SI), w; \
+	MOVL key, const_hkSTEntries(SI)(w*1); \
+	MOVL $attrs, (const_hkSTEntries+4)(SI)(w*1); \
+	MOVL t, (const_hkSTEntries+8)(SI)(w*1); \
+	JMP  done; \
+shtpair: \
+	LEAL const_hkShapeTotal(t), w; \
+	MOVL w, const_hkShapeTrans(SI)(s*1); \
+	MOVQ s, tmp(SI); \
+	MOVL const_hkShapeAttrs(SI)(i*1), s; \
+	SHLL $24, s; \
+	XORL const_hkShapeKey(SI)(i*1), s; \
+	MOVL $0x9E3779B1, w; \
+	IMULL w, s; \
+	SHRL $7, s; \
+	ANDL $3, s; \
+	SHLL $4, s; \
+	LEAL const_hkShapeTotal(t)(s*1), s; \
+	MOVL i, (const_hkSTEntries+8)(SI)(s*1); \
+	MOVL const_hkShapeKey(SI)(i*1), w; \
+	MOVL w, const_hkSTEntries(SI)(s*1); \
+	MOVL const_hkShapeAttrs(SI)(i*1), w; \
+	MOVL w, (const_hkSTEntries+4)(SI)(s*1); \
+	MOVL key, i; \
+	XORL $attrsHi, i; \
+	MOVL $0x9E3779B1, w; \
+	IMULL w, i; \
+	SHRL $7, i; \
+	ANDL $3, i; \
+	SHLL $4, i; \
+	LEAL const_hkShapeTotal(t)(i*1), i; \
+	CMPL i, s; \
+	JNE  shtpfree; \
+	SUBL t, i; \
+	ADDL $(16-const_hkShapeTotal), i; \
+	ANDL $48, i; \
+	LEAL const_hkShapeTotal(t)(i*1), i; \
+shtpfree: \
+	MOVL key, const_hkSTEntries(SI)(i*1); \
+	MOVL $attrs, (const_hkSTEntries+4)(SI)(i*1); \
+	MOVL t, (const_hkSTEntries+8)(SI)(i*1); \
+	MOVQ tmp(SI), s; \
+	JMP  done; \
+shtgrow: \
+	MOVL const_hkSTCap(SI)(i*1), w; \
+	LEAL (w)(w*1), s; \
+	MOVL s, (const_hkShapeTotal+const_hkSTCap)(SI)(t*1); \
+	MOVL const_hkSTUsed(SI)(i*1), s; \
+	INCL s; \
+	MOVL s, (const_hkShapeTotal+const_hkSTUsed)(SI)(t*1); \
+	SHLL $4, w; \
+	ADDL i, w; \
+	MOVL w, tmp(SI); \
+	MOVL i, s; \
+shgcopy: \
+	MOVL const_hkSTEntries(SI)(s*1), key; \
+	TESTL key, key; \
+	JEQ  shgnext; \
+	MOVL (const_hkSTEntries+4)(SI)(s*1), i; \
+	SHLL $24, i; \
+	XORL key, i; \
+	MOVL $0x9E3779B1, w; \
+	IMULL w, i; \
+	SHRL $7, i; \
+shgprobe: \
+	MOVL (const_hkShapeTotal+const_hkSTCap)(SI)(t*1), w; \
+	DECL w; \
+	ANDL w, i; \
+	MOVL i, w; \
+	SHLL $4, w; \
+	ADDL t, w; \
+	CMPL (const_hkShapeTotal+const_hkSTEntries)(SI)(w*1), $0; \
+	JEQ  shgput; \
+	INCL i; \
+	JMP  shgprobe; \
+shgput: \
+	MOVL key, (const_hkShapeTotal+const_hkSTEntries)(SI)(w*1); \
+	MOVL (const_hkSTEntries+4)(SI)(s*1), key; \
+	MOVL key, (const_hkShapeTotal+const_hkSTEntries+4)(SI)(w*1); \
+	MOVL (const_hkSTEntries+8)(SI)(s*1), key; \
+	MOVL key, (const_hkShapeTotal+const_hkSTEntries+8)(SI)(w*1); \
+shgnext: \
+	ADDL $16, s; \
+	CMPL s, tmp(SI); \
+	JCS  shgcopy; \
+	MOVL const_hkShapeKey(SI)(t*1), key; \
+	MOVL key, i; \
+	XORL $attrsHi, i; \
+	MOVL $0x9E3779B1, w; \
+	IMULL w, i; \
+	SHRL $7, i; \
+shgprobe2: \
+	MOVL (const_hkShapeTotal+const_hkSTCap)(SI)(t*1), w; \
+	DECL w; \
+	ANDL w, i; \
+	MOVL i, w; \
+	SHLL $4, w; \
+	ADDL t, w; \
+	CMPL (const_hkShapeTotal+const_hkSTEntries)(SI)(w*1), $0; \
+	JEQ  shgput2; \
+	INCL i; \
+	JMP  shgprobe2; \
+shgput2: \
+	MOVL key, (const_hkShapeTotal+const_hkSTEntries)(SI)(w*1); \
+	MOVL $attrs, (const_hkShapeTotal+const_hkSTEntries+4)(SI)(w*1); \
+	MOVL t, (const_hkShapeTotal+const_hkSTEntries+8)(SI)(w*1); \
+	MOVL const_hkShapeParent(SI)(t*1), s; \
+	LEAL const_hkShapeTotal(t), w; \
+	MOVL w, const_hkShapeTrans(SI)(s*1); \
+	JMP  done; \
+shrefill: \
+	REFILL(shbump); \
+	JMP  off; \
+shprefill: \
+	REFILL(shpbump); \
+	JMP  off; \
+shgrefill: \
+	REFILL(shgbump); \
+	JMP  off
 
 // ICFILL makes key's way the first of the inline cache entry e (value.ICEntrySize: its base, its
 // fields past a cell header), with handler h and data d: the way holding key moves to the front, else
@@ -590,6 +956,69 @@ l3: \
 	MOVL const_hkICHand3(SI)(e*1), h; \
 	MOVL const_hkICData3(SI)(e*1), d; \
 lh:
+
+// MEGASET leaves in u the arena offset of the megamorphic cache's set of shape and key (value.MegaSet)
+// and goes to none when there is no cache. t is scratch.
+#define MEGASET(shape, key, u, t, none) \
+	MOVL const_hkMegaIC(SI), u; \
+	TESTL u, u; \
+	JEQ  none; \
+	LEAL (shape)(key*1), t; \
+	IMUL3L $-1640531535, t, t; \
+	SHRL $(32-const_hkMegaSetBits), t; \
+	SHLL $const_hkMegaSetShift, t; \
+	ADDL t, u
+
+// MEGAPROBE leaves in slot the arena offset of the megamorphic cache's slot of shape and key (both
+// zero-extended), and goes to miss when no slot of their set holds them. t is scratch; hit is a label.
+#define MEGAPROBE(shape, key, slot, t, miss, hit) \
+	MEGASET(shape, key, slot, t, miss); \
+	MOVL key, t; \
+	SHLQ $32, t; \
+	ORQ  shape, t; \
+	CMPQ t, (SI)(slot*1); \
+	JEQ  hit; \
+	ADDL $const_hkMegaSlot, slot; \
+	CMPQ t, (SI)(slot*1); \
+	JEQ  hit; \
+	ADDL $const_hkMegaSlot, slot; \
+	CMPQ t, (SI)(slot*1); \
+	JEQ  hit; \
+	ADDL $const_hkMegaSlot, slot; \
+	CMPQ t, (SI)(slot*1); \
+	JNE  miss; \
+hit:
+
+// MEGAFILL makes the way (shape, h, d) for key the first slot of its set in the megamorphic cache,
+// under the chain epoch, when the inline cache entry e it is filled in has every way used and key is
+// pinned: the others move down one and the last drops out. t and u are scratch, and X0; skip is a
+// label.
+#define MEGAFILL(e, shape, key, h, d, t, u, skip) \
+	CMPL const_hkICShape3(SI)(e*1), $-1; \
+	JEQ  skip; \
+	TESTB $const_hkPinned, const_hkGCFlags(SI)(key*1); \
+	JEQ  skip; \
+	MEGASET(shape, key, u, t, skip); \
+	MOVOU 64(SI)(u*1), X0; \
+	MOVOU X0, 96(SI)(u*1); \
+	MOVOU 80(SI)(u*1), X0; \
+	MOVOU X0, 112(SI)(u*1); \
+	MOVOU 32(SI)(u*1), X0; \
+	MOVOU X0, 64(SI)(u*1); \
+	MOVOU 48(SI)(u*1), X0; \
+	MOVOU X0, 80(SI)(u*1); \
+	MOVOU (SI)(u*1), X0; \
+	MOVOU X0, 32(SI)(u*1); \
+	MOVOU 16(SI)(u*1), X0; \
+	MOVOU X0, 48(SI)(u*1); \
+	MOVL h, const_hkMegaHandler(SI)(u*1); \
+	MOVL d, const_hkMegaData(SI)(u*1); \
+	MOVL const_hkSweepMirror(SI), t; \
+	MOVL const_hkChainEpoch(SI)(t*1), t; \
+	MOVL t, const_hkMegaGuard(SI)(u*1); \
+	MOVL key, const_hkMegaKey(SI)(u*1); \
+	MOVL shape, (SI)(u*1); \
+skip:
 
 // handArith: R[a] = R[b] op R[c] for two Numbers, op + - * / % by the selector (0-3, 6), or R[b] + 1
 // (4) or R[b] - 1 (5) for a Number, NaN canonical. A Boolean, undefined or null is its Number
@@ -1339,7 +1768,7 @@ object:
 	MOVL const_hkObjShape(SI)(R12*1), AX
 	TESTL AX, AX
 	JEQ  ownidx
-	ICWAY(R10, AX, CX, R13, ownidx, way1, way2, way3, shaped)
+	ICWAY(R10, AX, CX, R13, rmega, way1, way2, way3, shaped)
 	CMPL CX, $const_hkICIndexM
 	JHI  shproto
 	ADDQ R12, CX
@@ -1362,6 +1791,12 @@ shproto:
 	MOVQ CX, R12
 	MOVQ $(1|const_hkWalkArms), R13
 	JMP  ·handPropWalk(SB)
+rmega:
+	// Past the ways, the megamorphic cache (docs/91 §3.4).
+	MEGAPROBE(AX, BX, CX, R13, ownidx, rmhit)
+	MOVL const_hkMegaData(SI)(CX*1), R13
+	MOVL const_hkMegaHandler(SI)(CX*1), CX
+	JMP  shaped
 ownidx:
 	// The index's entry, in the direct block while its offset is below the block's size (the cell's
 	// size past the entries' start: a plain cell's capacity is its own).
@@ -1834,6 +2269,7 @@ ownfill:
 	JEQ  value
 	LEAQ const_hkPropValue(AX), R13
 	SUBQ R12, R13
+	MEGAFILL(R8, R9, BX, R13, $0, CX, R10, wfm)
 	ICFILL(R8, R9, R13, $0, CX, wf0, wf1, wf2)
 value:
 	LEAQ const_hkPropValue(AX), R10
@@ -1961,6 +2397,7 @@ farm:
 	JMP  pfdone
 fshape:
 	ORL  $(const_hkICProto<<const_hkICKindS), CX
+	MEGAFILL(R8, R10, BX, CX, R12, R9, R13, psm)
 	ICFILL(R8, R10, CX, R12, R9, ps0, ps1, ps2)
 pfdone:
 	TESTL $const_hkPropAccessor, 4(SI)(AX*1)
@@ -1997,7 +2434,7 @@ arms:
 	MOVL R12, const_hkScratch3(SI)
 	MOVL R10, const_hkWayKey(SI)
 	MOVQ const_hkScratch1(SI), R8
-	ICWAY(R8, R10, CX, R9, level, arm1, arm2, arm3, armhit)
+	ICWAY(R8, R10, CX, R9, amega, arm1, arm2, arm3, armhit)
 	MOVL CX, R10
 	SHRL $const_hkICKindS, R10
 	ANDL $const_hkICIndexM, CX
@@ -2015,6 +2452,15 @@ akind:
 	CMPL R10, $const_hkICAbsent
 	JEQ  chain
 	JMP  level
+amega:
+	// Past the ways keyed by the receiver's shape, the megamorphic cache's (docs/91 §3.4): R8 its slot,
+	// whose guard a deep or an absent way's chain reads as an entry's.
+	CMPL R10, R12
+	JEQ  level
+	MEGAPROBE(R10, BX, R8, CX, level, amhit)
+	MOVL const_hkMegaHandler(SI)(R8*1), CX
+	MOVL const_hkMegaData(SI)(R8*1), R9
+	JMP  armhit
 pidx:
 	// CX: the arm's index in the prototype R12, its direct block first and then its extension cells
 	// (hand_arm64.s's pidx).
@@ -2240,6 +2686,9 @@ cfkind:
 	MOVL const_hkChainEpoch(SI)(R10*1), R10
 	ICGUARD(R8, R10, R13, R12, cfguard)
 	MOVL const_hkWayKey(SI), R10
+	CMPL R10, const_hkScratch3(SI)
+	JEQ  cfm
+	MEGAFILL(R8, R10, BX, CX, R9, R13, R12, cfm)
 	ICFILL(R8, R10, CX, R9, R13, cf0, cf1, cf2)
 cfdone:
 	TESTL R9, R9
@@ -2955,7 +3404,7 @@ hashless:
 	JCC  handoff
 keyed:
 	MOVQ CX, X0
-	SHAPESTEP(AX, R8, CX, BX, R12, R13, R10, const_hkDataAttrs, const_hkDataAttrsHi)
+	SHAPESTEP(AX, R8, CX, BX, R12, R13, R10, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge)
 	// R12: the direct block's capacity, from the cell's size.
 	MOVL const_hkCellSize(SI)(AX*1), R12
 	CMPL R12, $const_hkObjTotal
@@ -3013,10 +3462,7 @@ place:
 	MOVQ X0, CX
 	CMPQ CX, R12
 	JCC  ext
-	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
-	JEQ  direct
-	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
-	JEQ  handoff
+	REMEMBER(AX, R10, handoff)
 direct:
 	MOVQ AX, R10
 	IMUL3Q $const_hkPropEntry, CX, BX
@@ -4660,10 +5106,7 @@ write:
 	CMPQ R9, $const_hkKindString
 	JNE  store
 young:
-	TESTB $const_hkOld, const_hkGCFlags(SI)(R10*1)
-	JEQ  store
-	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R10*1)
-	JEQ  handoff
+	REMEMBER(R10, R13, handoff)
 store:
 	MOVOU (DI)(CX*1), X0
 	MOVOU X0, const_hkPropValue(SI)(AX*1)
@@ -4809,7 +5252,7 @@ append:
 	MOVL const_hkObjCount(SI)(R12*1), R8
 	CMPQ R8, $const_hkAppendMax
 	JCC  handoff
-	SHAPESTEP(R12, BX, R8, AX, R9, R10, R13, const_hkDataAttrs, const_hkDataAttrsHi)
+	SHAPESTEP(R12, BX, R8, AX, R9, R10, R13, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge)
 	MOVL const_hkCellSize(SI)(R12*1), AX
 	MOVL $const_hkDirectProps, R9
 	CMPL AX, $const_hkObjTotal
@@ -4821,10 +5264,7 @@ append:
 room:
 	CMPQ R8, R9
 	JCC  ext
-	TESTB $const_hkOld, const_hkGCFlags(SI)(R12*1)
-	JEQ  direct
-	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R12*1)
-	JEQ  handoff
+	REMEMBER(R12, AX, handoff)
 direct:
 	IMUL3Q $const_hkPropEntry, R8, AX
 	ADDQ R12, AX
@@ -9666,7 +10106,7 @@ hashless:
 	CMPQ CX, $const_hkAppendMax
 	JCC  handoff
 	MOVQ CX, X0
-	SHAPESTEP(AX, R8, CX, BX, R12, R13, R10, const_hkPrivAttrs, const_hkPrivAttrsHi)
+	SHAPESTEP(AX, R8, CX, BX, R12, R13, R10, const_hkPrivAttrs, const_hkPrivAttrsHi, const_hkPrivEdge)
 	// R12: the direct block's capacity, from the cell's size.
 	MOVL const_hkCellSize(SI)(AX*1), R12
 	CMPL R12, $const_hkObjTotal
@@ -9731,10 +10171,7 @@ rebump2:
 	MOVQ X0, CX
 	CMPQ CX, R12
 	JCC  ext
-	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
-	JEQ  direct
-	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
-	JEQ  handoff
+	REMEMBER(AX, R10, handoff)
 direct:
 	MOVQ AX, R10
 	IMUL3Q $const_hkPropEntry, CX, BX
@@ -10474,16 +10911,14 @@ handoff:
 
 // handSetProtoObj: OpSetProtoObj of an object literal's `__proto__: R[b]`, R[a] the literal's plain
 // object, which no code has seen: its prototype word R[b] for an object or a function, 0 for null,
-// left for anything else, as opSetProtoObj does with no cache to retire. A shaped object or a chain
-// link hands off.
+// left for anything else, as opSetProtoObj does with no cache to retire; a new prototype demotes a
+// shaped object (heap.ShapeDemote). A chain link hands off.
 TEXT ·handSetProtoObj(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	CMPQ (DI)(R10*1), $const_hkKindObject
 	JNE  handoff
 	MOVL 8(DI)(R10*1), AX
 	CMPL const_hkObjInt(SI)(AX*1), $0
-	JNE  handoff
-	CMPL const_hkObjShape(SI)(AX*1), $0
 	JNE  handoff
 	TESTL $const_hkChainLink, const_hkObjFlags(SI)(AX*1)
 	JNE  handoff
@@ -10495,15 +10930,13 @@ TEXT ·handSetProtoObj(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ BX, $const_hkKindNull
 	JNE  done
 	MOVL $0, const_hkObjProto(SI)(AX*1)
+	MOVL $0, const_hkObjShape(SI)(AX*1)
 	JMP  R11
 proto:
-	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
-	JEQ  store
-	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
-	JEQ  handoff
-store:
+	REMEMBER(AX, BX, handoff)
 	MOVL 8(DI)(R8*1), BX
 	MOVL BX, const_hkObjProto(SI)(AX*1)
+	MOVL $0, const_hkObjShape(SI)(AX*1)
 done:
 	JMP  R11
 handoff:
@@ -10549,7 +10982,7 @@ object:
 	TESTL $(const_hkObjBoxedProps|const_hkObjNamespace), const_hkObjFlags(SI)(AX*1)
 	JEQ  done
 target:
-	// BX: the target, young, unshaped and plain; R10 its entry count, then the count the copy leaves.
+	// BX: the target, young and plain; R10 its entry count, then the count the copy leaves.
 	CMPQ (DI)(R10*1), $const_hkKindObject
 	JNE  handoff
 	MOVL 8(DI)(R10*1), BX
@@ -10562,8 +10995,14 @@ target:
 	JNE  handoff
 	CMPL const_hkObjInt(SI)(BX*1), $0
 	JNE  handoff
-	CMPL const_hkObjShape(SI)(BX*1), $0
+	// A shaped target takes a shape step for each entry the copy appends; one whose entries hold
+	// shared slots, which a merge would write over, is Go's.
+	MOVL const_hkObjShape(SI)(BX*1), AX
+	TESTL AX, AX
+	JEQ  unshaped
+	TESTL $const_hkShapeHasShared, const_hkShapeFlags(SI)(AX*1)
 	JNE  handoff
+unshaped:
 	TESTL $const_hkDefineFlags, const_hkObjFlags(SI)(BX*1)
 	JNE  handoff
 	CMPL const_hkCellSize(SI)(BX*1), $const_hkObjTotal
@@ -10733,6 +11172,9 @@ copy:
 	CMPQ R13, R9
 	CMOVQCS R13, R9
 	MOVL const_hkObjCount(SI)(BX*1), R10
+	// X1: the target's shape as the entries land, 0 for none.
+	MOVL const_hkObjShape(SI)(BX*1), AX
+	MOVQ AX, X1
 centry:
 	TESTQ R9, R9
 	JNE  cent
@@ -10803,6 +11245,29 @@ cput:
 	MOVL $const_hkPropDefaultData, 4(SI)(R12*1)
 	MOVOU X0, const_hkPropValue(SI)(R12*1)
 	INCQ R10
+	// The shape's transition for the entry, found or made (SHAPEMAKE, CX the child); one it cannot
+	// make, past the vetting, demotes the target (0). R8 and R9 wait in X0 and X2, and CX, the end
+	// of the target's entries, is found again from its count, which the copy has not moved.
+	MOVQ X1, R12
+	TESTQ R12, R12
+	JEQ  cnext
+	MOVQ R8, X0
+	MOVQ R9, X2
+	SHAPEFIND(AX, R12, CX, R8, R9, const_hkDataAttrs, const_hkDataAttrsHi, cmiss, cstep)
+cmiss:
+	TESTL $const_hkShapeClosed, const_hkShapeFlags(SI)(R12*1)
+	JNE  cdemote
+	SHAPEMAKE(AX, R12, CX, R8, R9, const_hkScratch3, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge, cdemote, cstep)
+cdemote:
+	XORL CX, CX
+cstep:
+	MOVQ CX, X1
+	MOVQ X0, R8
+	MOVQ X2, R9
+	MOVL const_hkObjCount(SI)(BX*1), CX
+	LEAQ (CX)(CX*2), CX
+	SHLQ $3, CX
+	LEAQ const_hkEntriesStart(BX)(CX*1), CX
 cnext:
 	ADDQ $const_hkPropEntry, R8
 	DECQ R9
@@ -10810,6 +11275,8 @@ cnext:
 	JMP  centry
 counted:
 	MOVL R10, const_hkObjCount(SI)(BX*1)
+	MOVQ X1, AX
+	MOVL AX, const_hkObjShape(SI)(BX*1)
 done:
 	JMP  R11
 refill:
@@ -12762,6 +13229,20 @@ protofound:
 	TESTL $const_hkFnPlainCtor, const_hkFnTabFlags(R9)
 	JEQ  handoff
 	// AX: the instance, as handNewObject births one.
+	// A derived new.target's first super call is Go's, which notes its root (noteDerived).
+	MOVL 40(DI)(R10*1), R9
+	MOVL const_hkObjInt(SI)(R9*1), R9
+	TESTL R9, R9
+	JEQ  rebump
+	CMPB (SI)(R9*1), $const_hkTagFuncCell
+	JNE  rebump
+	CMPL const_hkFuncKind(SI)(R9*1), $const_hkFuncKindJS
+	JNE  rebump
+	MOVL const_hkFuncFlags(SI)(R9*1), R13
+	TESTL $const_hkDerivedChecked, R13
+	JEQ  rebump
+	SHRL $const_hkCtorCapShift, R13
+	JEQ  handoff
 rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ const_hkSuperTotal(AX), R9
@@ -12781,6 +13262,23 @@ izero:
 	DECQ R13
 	JNE  izero
 	MOVL BX, const_hkObjProto(SI)(AX*1)
+	// new.target's root (value.FuncCtorShapeOff, noteDerived) of this capacity, while it is its
+	// prototype's.
+	MOVL 40(DI)(R10*1), R9
+	MOVL const_hkObjInt(SI)(R9*1), R9
+	TESTL R9, R9
+	JEQ  sshaped
+	CMPB (SI)(R9*1), $const_hkTagFuncCell
+	JNE  sshaped
+	MOVL const_hkFuncCtorShape(SI)(R9*1), R9
+	TESTL R9, R9
+	JEQ  sshaped
+	CMPL const_hkShapeProto(SI)(R9*1), BX
+	JNE  sshaped
+	CMPL const_hkShapeLayout(SI)(R9*1), $const_hkSuperLayout
+	JNE  sshaped
+	MOVL R9, const_hkObjShape(SI)(AX*1)
+sshaped:
 	MOVQ CX, R9
 	ANDQ $0xFFFF, R9
 	SHLQ $4, R9

@@ -117,8 +117,9 @@ func writableData(b *kbuild.B, e kbuild.V) kbuild.C {
 // the transition its shape has for the entry (heap.ShapeAppended), an empty object of the VM's first
 // realm's %Object.prototype% first taking that prototype's root of its capacity
 // (value.MirrorPlainRootsOff) when it has one, and an empty one of no such root (shapes off, another
-// prototype) stays unshaped, which claims nothing. A shape with no such transition yet, an object with
-// a property index and one the entry would give one (heap.PropHashThreshold) are the Go builtin's.
+// prototype) stays unshaped, which claims nothing; a transition the tree lacks is made (shapeMake). An
+// object with a property index and one the entry would give one (heap.PropHashThreshold) are the Go
+// builtin's.
 func assignAppend(b *kbuild.B, to, key kbuild.V, v kbuild.Pair, attrs kbuild.V, other func()) {
 	count := b.Load32(to, cellBody+value.ObjCountOff)
 	size := b.Load32(to, cellSize)
@@ -138,10 +139,7 @@ func assignAppend(b *kbuild.B, to, key kbuild.V, v kbuild.Pair, attrs kbuild.V, 
 			b.If(b.Eq(b.Load32(root.Get(), cellBody+value.ShapeProtoOff), b.Load32(to, cellBody+value.ObjProtoOff)), func() { s.Set(root.Get()) })
 		})
 	})
-	b.If(b.NonZero(s.Get()), func() {
-		shape.Set(shapeChild(b, s.Get(), key, attrs))
-		b.If(b.Zero(shape.Get()), other)
-	})
+	b.If(b.NonZero(s.Get()), func() { shape.Set(shapeMake(b, s.Get(), key, attrs, other)) })
 	direct := pyDirectCap(b, size)
 	at := b.Var(b.Add(to, b.Add(b.Mul(count, b.Const(value.PropEntrySize)), b.Const(cellBody+value.ObjEntriesOff))))
 	b.If(b.GeU(count, direct), func() { at.Set(extSlot(b, to, count, direct, other)) })
@@ -211,8 +209,7 @@ func shapeChild(b *kbuild.B, s, key, attrs kbuild.V) kbuild.V {
 		}, func() {
 			capn := b.Load32(t, cellBody+value.ShapeTransCapOff)
 			mask := b.Sub(capn, b.Const(1))
-			h := b.And(b.Mul(b.Xor(key, b.Shl(attrs, 24)), b.Const(0x9E3779B1)), b.Const(0xffffffff))
-			at := b.Var(b.And(b.ShrU(h, 7), mask))
+			at := b.Var(transHash(b, key, attrs, mask))
 			left := b.Var(capn)
 			b.Loop(func(l *kbuild.Loop) {
 				b.If(b.Zero(left.Get()), l.Break)
@@ -229,4 +226,184 @@ func shapeChild(b *kbuild.B, s, key, attrs kbuild.V) kbuild.V {
 		})
 	})
 	return c.Get()
+}
+
+// A shape's cell and header; a transition table's cell is transTableHead plus its ways.
+const (
+	shapeTotal     = mem.CellHeaderSize + value.ShapeBodySize
+	shapeHeader    = uint64(value.TagShape) | shapeTotal<<32
+	transTableHead = mem.CellHeaderSize + value.ShapeTransEntriesOff
+)
+
+// shapeMake is shapeChild's transition, made as heap.Heap.ShapeChild makes it when the tree lacks one
+// (the hand-written kernels' SHAPEMAKE): 0 when s is closed, which demotes the object. s has its
+// object's count of entries. A key on s's path (an object's caller skips its scan for the name on a
+// transition), a tree or budget without room and a full remembered set are other's.
+func shapeMake(b *kbuild.B, s, key, attrs kbuild.V, other func()) kbuild.V {
+	c := b.Var(shapeChild(b, s, key, attrs))
+	b.If(b.Zero(c.Get()), func() {
+		b.If(b.Zero(b.And(b.Load32(s, cellBody+value.ShapeFlagsOff), b.Const(value.ShapeClosed))), func() {
+			c.Set(shapeNew(b, s, key, attrs, other))
+		})
+	})
+	return c.Get()
+}
+
+// shapeNew makes shape s's child for (key, attrs), as heap.Heap.shapeTransAdd records it: in s's
+// trans word when it has none, in its table's first empty way when the table has room past it (below
+// 3/4 full), else in a table born with the child in one allocation, of 4 ways beside s's one child
+// or of twice the full table's ways, which takes its children; the root counts a born table's bytes
+// (value.ShapeTableBytesOff). The word or the table written is remembered when old (remember).
+func shapeNew(b *kbuild.B, s, key, attrs kbuild.V, other func()) kbuild.V {
+	zero := b.Const(0)
+	e := b.Var(s)
+	b.Loop(func(l *kbuild.Loop) {
+		b.If(b.Zero(e.Get()), l.Break)
+		b.If(b.Eq(b.Load32(e.Get(), cellBody+value.ShapeKeyOff), key), other)
+		e.Set(b.Load32(e.Get(), cellBody+value.ShapeParentOff))
+	})
+	root := b.Var(b.Load32(s, cellBody+value.ShapeRootOff))
+	n := b.Var(b.Load32(root.Get(), cellBody+value.ShapeCountOff))
+	b.If(b.GeU(n.Get(), b.Const(value.ShapeTreeBudget)), other)
+	t := b.Var(b.Load32(s, cellBody+value.ShapeTransOff))
+	way := b.Var(zero)
+	ncap := b.Var(zero)
+	b.If(b.NonZero(t.Get()), func() {
+		b.IfElse(b.Eq(b.Load8(t.Get(), 0), b.Const(uint64(value.TagShape))), func() { ncap.Set(b.Const(4)) }, func() {
+			capn := b.Load32(t.Get(), cellBody+value.ShapeTransCapOff)
+			used := b.Load32(t.Get(), cellBody+value.ShapeTransUsedOff)
+			b.IfElse(b.GtU(b.Mul(b.Add(used, b.Const(1)), b.Const(4)), b.Mul(capn, b.Const(3))), func() {
+				ncap.Set(b.Mul(capn, b.Const(2)))
+			}, func() { way.Set(transFree(b, t.Get(), key, attrs)) })
+		})
+	})
+	tbytes := b.Var(zero)
+	b.If(b.NonZero(ncap.Get()), func() {
+		tbytes.Set(b.Add(b.Mul(ncap.Get(), b.Const(value.ShapeTransEntrySize)), b.Const(transTableHead)))
+	})
+	need := b.Var(b.Add(tbytes.Get(), b.Const(shapeTotal)))
+	meta := b.Var(b.Load32(zero, mem.HdrShapeMeta))
+	b.If(b.GtU(b.Add(meta.Get(), need.Get()), b.Load32(zero, mem.HdrShapeMeta+4)), other)
+	b.IfElse(b.NonZero(way.Get()), func() { remember(b, t.Get(), other) }, func() { remember(b, s, other) })
+	c := b.Var(allocCell(b, value.TagShape, need.Get()))
+	b.Store64(c.Get(), 0, b.Const(shapeHeader))
+	np := b.Var(b.Add(b.Load32(s, cellBody+value.ShapeNPropsOff), b.Const(1)))
+	layout := b.Var(b.Load32(s, cellBody+value.ShapeLayoutOff))
+	flags := b.Var(b.Or(b.And(b.Load32(s, cellBody+value.ShapeFlagsOff), b.Const(value.ShapeClosed-1)), shapeEdgeFlags(b, key, attrs)))
+	b.If(b.Eq(np.Get(), b.Const(value.MaxShapedProps)), func() { flags.Set(b.Or(flags.Get(), b.Const(value.ShapeClosed))) })
+	disp := b.Var(zero)
+	b.If(b.LeU(np.Get(), b.And(layout.Get(), b.Const(value.ShapeLayoutCapMask))), func() {
+		disp.Set(b.Add(b.Mul(np.Get(), b.Const(value.PropEntrySize)), b.Const(uint64(value.ShapeDirectValueDisp(0)-value.PropEntrySize))))
+	})
+	for _, w := range []struct {
+		off int32
+		v   kbuild.V
+	}{
+		{value.ShapeParentOff, s}, {value.ShapeKeyOff, key}, {value.ShapeAttrsOff, attrs}, {value.ShapeNPropsOff, np.Get()},
+		{value.ShapeFlagsOff, flags.Get()}, {value.ShapeProtoOff, b.Load32(s, cellBody+value.ShapeProtoOff)}, {value.ShapeTransOff, zero},
+		{value.ShapeCountOff, zero}, {value.ShapeRootOff, root.Get()}, {value.ShapeLayoutOff, layout.Get()}, {value.ShapeLookupOff, zero},
+		{value.ShapeValueDispOff, disp.Get()},
+	} {
+		b.Store32(c.Get(), cellBody+w.off, w.v)
+	}
+	b.Store32(root.Get(), cellBody+value.ShapeCountOff, b.Add(n.Get(), b.Const(1)))
+	b.Store32(zero, mem.HdrShapeMeta, b.Add(meta.Get(), need.Get()))
+	b.IfElse(b.NonZero(way.Get()), func() {
+		b.Store32(way.Get(), 0, key)
+		b.Store32(way.Get(), 4, attrs)
+		b.Store32(way.Get(), 8, c.Get())
+		b.Store32(t.Get(), cellBody+value.ShapeTransUsedOff, b.Add(b.Load32(t.Get(), cellBody+value.ShapeTransUsedOff), b.Const(1)))
+	}, func() {
+		b.IfElse(b.NonZero(ncap.Get()), func() {
+			tb := b.Var(b.Add(c.Get(), b.Const(shapeTotal)))
+			b.Store64(tb.Get(), 0, b.Or(b.Shl(tbytes.Get(), 32), b.Const(uint64(value.TagShapeTrans))))
+			b.Store32(tb.Get(), cellBody+value.ShapeTransCapOff, ncap.Get())
+			b.Store32(tb.Get(), cellBody+value.ShapeTransUsedOff, zero)
+			at := b.Var(b.Add(tb.Get(), b.Const(transTableHead)))
+			end := b.Var(b.Add(tb.Get(), tbytes.Get()))
+			b.Loop(func(l *kbuild.Loop) {
+				b.If(b.GeU(at.Get(), end.Get()), l.Break)
+				b.Store64(at.Get(), 0, zero)
+				at.Set(b.Add(at.Get(), b.Const(8)))
+			})
+			b.IfElse(b.Eq(b.Load8(t.Get(), 0), b.Const(uint64(value.TagShape))), func() {
+				transPut(b, tb.Get(), b.Load32(t.Get(), cellBody+value.ShapeKeyOff), b.Load32(t.Get(), cellBody+value.ShapeAttrsOff), t.Get())
+			}, func() {
+				w := b.Var(b.Add(t.Get(), b.Const(transTableHead)))
+				wend := b.Var(b.Add(w.Get(), b.Mul(b.Load32(t.Get(), cellBody+value.ShapeTransCapOff), b.Const(value.ShapeTransEntrySize))))
+				b.Loop(func(l *kbuild.Loop) {
+					b.If(b.GeU(w.Get(), wend.Get()), l.Break)
+					k := b.Load32(w.Get(), 0)
+					b.If(b.NonZero(k), func() { transPut(b, tb.Get(), k, b.Load32(w.Get(), 4), b.Load32(w.Get(), 8)) })
+					w.Set(b.Add(w.Get(), b.Const(value.ShapeTransEntrySize)))
+				})
+			})
+			transPut(b, tb.Get(), key, attrs, c.Get())
+			b.Store32(root.Get(), cellBody+value.ShapeTableBytesOff, b.Add(b.Load32(root.Get(), cellBody+value.ShapeTableBytesOff), tbytes.Get()))
+			b.Store32(s, cellBody+value.ShapeTransOff, tb.Get())
+		}, func() {
+			b.Store32(s, cellBody+value.ShapeTransOff, c.Get())
+		})
+	})
+	return c.Get()
+}
+
+// transPut puts (key, attrs) -> child in its first empty way of table t, which has room.
+func transPut(b *kbuild.B, t, key, attrs, child kbuild.V) {
+	w := b.Var(transFree(b, t, key, attrs))
+	b.Store32(w.Get(), 0, key)
+	b.Store32(w.Get(), 4, attrs)
+	b.Store32(w.Get(), 8, child)
+	b.Store32(t, cellBody+value.ShapeTransUsedOff, b.Add(b.Load32(t, cellBody+value.ShapeTransUsedOff), b.Const(1)))
+}
+
+// transHash is value.ShapeTransHash of (key, attrs) for a table whose capacity less one is mask.
+func transHash(b *kbuild.B, key, attrs, mask kbuild.V) kbuild.V {
+	h := b.And(b.Mul(b.Xor(key, b.Shl(attrs, 24)), b.Const(0x9E3779B1)), b.Const(0xffffffff))
+	return b.And(b.ShrU(h, 7), mask)
+}
+
+// transFree is the address of the first empty way of table t from (key, attrs)'s hash, which a table
+// below 3/4 full has.
+func transFree(b *kbuild.B, t, key, attrs kbuild.V) kbuild.V {
+	mask := b.Var(b.Sub(b.Load32(t, cellBody+value.ShapeTransCapOff), b.Const(1)))
+	at := b.Var(transHash(b, key, attrs, mask.Get()))
+	way := b.Var(b.Const(0))
+	b.Loop(func(l *kbuild.Loop) {
+		w := b.Add(t, b.Add(b.Mul(at.Get(), b.Const(value.ShapeTransEntrySize)), b.Const(cellBody+value.ShapeTransEntriesOff)))
+		b.If(b.Zero(b.Load32(w, 0)), func() {
+			way.Set(w)
+			l.Break()
+		})
+		at.Set(b.And(b.Add(at.Get(), b.Const(1)), mask.Get()))
+	})
+	return way.Get()
+}
+
+// shapeEdgeFlags is heap.Heap.ShapeEdgeFlags: the ShapeFlag bits an edge of key and attrs adds.
+func shapeEdgeFlags(b *kbuild.B, key, attrs kbuild.V) kbuild.V {
+	f := b.Var(b.Const(0))
+	for _, m := range []struct{ attr, flag uint64 }{
+		{value.PropAccessor, value.ShapeHasAccessor}, {value.PropPrivate, value.ShapeHasPrivate}, {value.ShapeAttrShared, value.ShapeHasShared},
+	} {
+		b.If(b.NonZero(b.And(attrs, b.Const(m.attr))), func() { f.Set(b.Or(f.Get(), b.Const(m.flag))) })
+	}
+	b.IfElse(b.Eq(b.Load8(key, 0), b.Const(uint64(value.TagSymbol))), func() { f.Set(b.Or(f.Get(), b.Const(value.ShapeHasSymbol))) }, func() {
+		b.If(b.Zero(b.And(attrs, b.Const(value.PropEnumerable|value.PropPrivate))), func() { f.Set(b.Or(f.Get(), b.Const(value.ShapeHasNonEnum))) })
+	})
+	return f.Get()
+}
+
+// remember is mem.Barrier of the cell at ref in the kernel (docs/95, the hand-written kernels'
+// REMEMBER): an old cell not yet remembered goes in the remembered set's buffer, and a full buffer,
+// which Go's barrier grows, is full's.
+func remember(b *kbuild.B, ref kbuild.V, full func()) {
+	b.If(needsBarrier(b, ref), func() {
+		zero := b.Const(0)
+		at := b.Var(b.Load32(zero, mem.HdrRemSet))
+		b.If(b.GeU(at.Get(), b.Load32(zero, mem.HdrRemSet+4)), full)
+		b.Store32(at.Get(), 0, ref)
+		b.Store32(zero, mem.HdrRemSet, b.Add(at.Get(), b.Const(4)))
+		b.Store8(ref, 1, b.Or(b.Load8(ref, 1), b.Const(uint64(mem.FlagRemembered))))
+	})
 }

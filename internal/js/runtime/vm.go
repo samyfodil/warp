@@ -437,6 +437,9 @@ type VM struct {
 	// keyedICRef is the keyed inline cache's cell (value.KeyedICEntries, mem.HdrKeyedIC), made with the
 	// first module's constants.
 	keyedICRef uint32
+	// megaICRef is the megamorphic cache's cell (value.MegaICSize, mem.HdrMegaIC), made with the keyed
+	// cache on a VM with shapes.
+	megaICRef  uint32
 	forOfEpoch uint32 // see bumpForOfEpoch; never reset, so a value never repeats across realms
 	chainEpoch uint32 // see bumpChainEpoch
 	chainCache [1 << chainCacheBits][2]chainEntry
@@ -1826,6 +1829,16 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 		vm.mem.Pin(kiCell)
 		vm.keyedICRef = uint32(kiCell)
 		vm.mem.WriteUint32(mem.HdrKeyedIC, uint32(kiCell))
+	}
+	if vm.megaICRef == 0 && vm.shapes {
+		mc, err := vm.mem.Alloc(value.TagInlineCache, value.MegaICSize)
+		if err != nil {
+			return 0, 0, 0, 0, err
+		}
+		vm.mem.Pin(mc)
+		vm.heap.RegisterShapeRefs(uint32(mc), value.MegaSlotSize, value.MegaSlots, value.MegaShapeOff)
+		vm.megaICRef = uint32(mc)
+		vm.mem.WriteUint32(mem.HdrMegaIC, uint32(mc)+mem.CellHeaderSize)
 	}
 	// Predicate-method ref table (IntrinsicPredTableConst) for the lowered `Array.isArray(x)` /
 	// `Number.isInteger(x)` guards: a pinned TagPredMethods cell of 2 u32 refs, born zeroed for the MAIN

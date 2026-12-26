@@ -557,3 +557,104 @@ yet. `baseline/tier2a.go` reads a kind-2 way's prototype from its data (tier 2's
 A shape-keyed probe takes no kind 7: the collector clears ways only in a collection where a shape
 tree died, so a kind-7 way may outlive its prototype, whose ref a shape can then take. Kinds 3 and 4
 under such a ref are safe: every sweep moves the epoch they hold under.
+
+### Step 3, first half: transitions made in the kernel
+
+`SHAPESTEP` (both kernel files: `handDefineProp`, `handPropSet`'s append, `handAddPrivate`) makes a
+transition the tree lacks, as `heap.Heap.ShapeChild` makes it, when the parent is not closed, has no
+child yet (trans word 0), has the object's count of entries, lacks the key on its path (a caller
+skips its scan for the name on a transition, so an edge must never name a key the object holds), is
+young or remembered (its trans word takes the child's ref with no barrier), and the tree's bound
+(`ShapeTreeBudget`), the metadata budget and the allocation buffer (with `labRefill`) have room. The
+child is bump-allocated and written whole: parent, key, attributes, count, flags (the parent's but
+closed, the edge's, closed at `MaxShapedProps`), prototype, root, layout and the direct value's
+displacement. Anything else hands off as before.
+
+The budget moved where a kernel can count against it: the bytes and the limit are the header's
+`mem.HdrShapeMeta` words, and a tree's shapes are its root's count of shapes, so the kernel's shape is
+one `INCL` of the root's count and one add to the header word, neither a ref, so neither needs a
+barrier. Go keeps only a tree's tables (transition and lookup) by its root, and a dead root returns
+its tables' bytes and its count's shapes. The layout checker gained S7 (an edge's flags) and S8 (the
+budget equals what the trees hold).
+
+What still hands off (shift 4 census of the failing tests' handoffs, Go's `ShapeChild` run from a
+handoff, by the parent's state): almost every remaining edge is from an old parent with a table, the
+realm's root of a capacity (old, unremembered or remembered), plus a few old parents with one child.
+The second half needs the kernel barrier (perf-arena-remset) and table inserts in the kernel.
+
+### Derived instances born shaped
+
+A derived class's instance is the base's construct's `this` with `new.target`'s prototype. The
+super-call kernel (`handSuperCall`) birthed it unshaped, so every read of it skipped the ways and
+scanned (deltablue's and richards' classes all extend one another: 35M of deltablue's 37M walks from
+`handGetProp` were of unshaped receivers). Go's base construct for another `new.target` now records
+in that derived constructor's cell (`noteDerived`) the capacity a super call gives (`DirectProps`,
+in the flags' capacity byte, which a derived constructor's own constructs never take) and, with
+shapes, the root its instance was born with (`FuncCtorShapeOff`). The kernel hands a derived
+`new.target`'s first super call to Go (capacity byte 0) and stamps that root on the next ones while
+it is still the root of the prototype and of the plain layout. Instructions on .13 (warp5 = step 3
+first half): deltablue 26.30G → 23.96G, richards 19.55G → 17.60G.
+
+### Step 4: the megamorphic cache
+
+`value.MegaSet` hashes (shape, key) to one of 512 sets of 4 slots of 32 bytes: shape and key (one u64
+compare), handler, data, and the chain epoch it was filled under at the IC entry's guard offset, so
+a deep or an absent way's `chain` check reads a slot as it reads an entry. The cell is made with the
+keyed cache when shapes are on, pinned, its address in `mem.HdrMegaIC` (0 for none), and registered
+with `RegisterShapeRefs`, so `ClearDeadShapes` empties a slot naming a dead shape as it does a way.
+
+- **Probe**: `handGetProp` after the receiver's ways miss (`rmega`), and the walk's arms after the ways
+  keyed by the receiver's shape miss (`amega`, not for a primitive's prototype key).
+- **Fill**: with the entry's own fill (field, prototype and deep or absent ways), only when the entry's
+  four ways are full and the key is pinned (an interned name; a symbol can die and its slot would
+  name a freed key). The set is MRU: the new slot first, the last drops out.
+- Every kind keeps its own check on a hit: a field's shape proves the displacement, a prototype way's
+  entry is checked by name, a deep or absent way's chain by the epoch.
+
+Deltablue's rise was not megamorphic sites: its walks were the derived receivers above. The cache
+takes 3K probes there (1.9K hits) and none in richards; it is for Next and json_bench (§5 step 6).
+
+### Step 3, second half: old parents and tables, through the arena barrier
+
+With the remembered set in the arena (docs/95, merged from perf-arena-remset), `SHAPESTEP` takes an
+old parent: it runs `REMEMBER` on the parent before linking the child into its trans word, and on a
+parent whose transitions are a table with room past the new way (below 3/4 full), it finds the
+first empty way by the table's hash before allocating, keeps it in `hkScratch2` across the
+allocation, remembers the table and writes the way (key, attributes, child) and the table's count
+after the child is whole. `handDefineProp` and `handAddPrivate` remember an old object
+whose direct block takes the entry instead of handing off, as `handPropSet` does, and
+`handSetProtoObj` demotes a shaped literal (`heap.ShapeDemote`, as Go's `opSetProtoObj`) and
+remembers an old one instead of handing off.
+
+### Step 3, the rest: tables made in machine code, the spread and the kbuild appends
+
+A tree's table bytes moved out of Go: a root's attributes word, which a root has no edge for, is
+`value.ShapeTableBytesOff`, the bytes of its tree's transition and lookup tables. Go keeps only the
+set of live roots (`shapeTable.trees`, for `ClearDeadShapes`), and S8 sums the roots' words. A
+kernel that births a table adds its bytes there and to `mem.HdrShapeMeta`.
+
+`SHAPESTEP`'s making half is `SHAPEMAKE` (both kernel files), which records a child as
+`heap.Heap.shapeTransAdd` does in every case:
+
+- no child yet: the trans word;
+- a table with room past the new way: its first empty way;
+- one child: a table of 4 ways born in the child's allocation (shape then table, one bump), taking
+  the old child and the new one, the parent remembered;
+- a full table (3/4): a table of twice its ways born the same way, which takes every way of the old
+  table by its hash and then the new child; the old table is garbage, its bytes stay counted, as Go's
+  growth leaves them.
+
+The only refusals left are a key on the parent's path, the tree's bound and the budget, a full
+remembered set and a refill the allocation buffer refuses. `SHAPEFIND` is the lookup half for a
+caller holding the parent in a register.
+
+`handObjSpread` takes a shaped target (a literal `{x, ...s}`, a Go-made `{}`): after the vetting,
+each appended entry steps the target's shape (`SHAPEFIND`, then `SHAPEMAKE`), and a step it cannot
+make demotes the target, as no handoff is possible past the vetting. A target whose shape has shared
+slots hands off, since a merge writes values in place.
+
+The kbuild appends (`assignAppend`: `Object.assign`, `Object.defineProperty`, `defineProperties`,
+`Object.create` with properties, `__defineGetter__`/`__defineSetter__`) make transitions the same way
+(`shapeMake`, `shapeNew`, with `remember`, kbuild's arena barrier), one allocation for a child and the
+table it may need. The census tests that counted each case's first call left to Go
+(`TestCoreObject*Shapes`) now want none, and the narrow set has no handoff left from shapes.

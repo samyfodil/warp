@@ -174,3 +174,24 @@ func (vm *VM) noteCtorShape(cell, inst uint32) {
 	vm.writeU32(cell, value.FuncCtorShapeOff, s)
 	vm.mem.Barrier(mem.Ref(cell))
 }
+
+// noteDerived records in the cell of newTarget, a derived constructor, its base's construct of inst:
+// the capacity a super call gives instances (value.DirectProps) in the flags' capacity byte, which
+// a derived constructor's own constructs never take, and with shapes the root inst was born with,
+// so the super-call kernel, which hands the first super call to Go, births the next ones shaped.
+func (vm *VM) noteDerived(newTarget value.Value, inst uint32) {
+	cell := vm.objInternal(newTarget.Ref())
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) != value.FuncKindJS ||
+		!vm.protoRef(vm.readU32(cell, value.FuncTargetOff)).DerivedCtor {
+		return
+	}
+	if flags := vm.readU32(cell, value.FuncFlagsOff); flags>>value.FuncFlagCtorCapShift == 0 {
+		vm.writeU32(cell, value.FuncFlagsOff, flags|value.DirectProps<<value.FuncFlagCtorCapShift)
+	}
+	s := vm.readU32(inst, value.ObjShapeOff)
+	if !vm.shapes || s == 0 || vm.directCap(inst) != value.DirectProps || vm.readU32(cell, value.FuncCtorShapeOff) == s {
+		return
+	}
+	vm.writeU32(cell, value.FuncCtorShapeOff, s)
+	vm.mem.Barrier(mem.Ref(cell))
+}
