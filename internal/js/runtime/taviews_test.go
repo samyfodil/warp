@@ -295,6 +295,9 @@ func TestTypedArrayNewClearsRecycledMemory(t *testing.T) {
 	if err := vm.InstallBuiltins(); err != nil {
 		t.Fatal(err)
 	}
+	if err := vm.mem.Room(1 << 16); err != nil {
+		t.Fatal(err)
+	}
 	next := int(vm.mem.ReadUint64(mem.HdrHeapNext))
 	b := vm.mem.Bytes()
 	for i := next; i < next+1<<16; i++ {

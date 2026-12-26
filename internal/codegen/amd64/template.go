@@ -746,7 +746,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpDefineProp:
 		t.call(jitcore.HandDefineProp, jitcore.Ops(a, b, c, 0))
 	case bytecode.OpGetProp:
-		t.ownEntryProbe(a, b, c, u.NameIC)
+		t.ownEntryProbe(a, b, c, u.NameIC, t.shapes && d&jitcore.KeyExotic == 0)
 		t.icRefR8(u.NameIC, c)
 		t.callLanding(jitcore.GetPropKernel(d), jitcore.PropOps(a, b, c, d), a)
 		t.fwdTail(a)
@@ -1140,8 +1140,8 @@ func (t *tmpl) storeBoxLive(b uint16, hole bool, slow *[]int) {
 // whose direct entry at the index the site's inline cache entry holds (siteIC, else name const c's in
 // cell nameIC) is name const c with a plain data value, it copies the value to slot a and goes on to
 // the next instruction; anything else falls past it. The index is direct while its entry lies in the
-// cell, whose size tells its capacity.
-func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32) {
+// cell, whose size tells its capacity. With shaped, a shaped receiver is first read through way 0.
+func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32, shaped bool) {
 	const entries = mem.CellHeaderSize + value.ObjEntriesOff
 	t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+b kind], KindObject
 	t.a.disp(slot(b))
@@ -1149,7 +1149,7 @@ func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32) {
 	slow := []int{t.a.jLongCond(0x85)}
 	t.a.emit(0x8B, 0x87) // mov eax, [rdi+b payload]: the receiver
 	t.a.disp(slot(b) + payloadOff)
-	if t.shapes {
+	if shaped {
 		t.shapeRead(a, c, nameIC)
 	}
 	t.a.emit(0x83, 0xBC, 0x06) // cmp dword [rsi+rax+internal], 0
