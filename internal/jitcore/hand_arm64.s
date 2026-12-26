@@ -310,6 +310,8 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1184(R3)
 	MOVD $·handPyIncRef(SB), R4
 	MOVD R4, 1192(R3)
+	MOVD $·handPyAlloc(SB), R4
+	MOVD R4, 1200(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.
@@ -16457,6 +16459,110 @@ special:
 	BNE  done
 	MOVD $1, R10
 	CMP  $0, R10
+	JMP  (R17)
+
+// handPyAlloc: HandPyAlloc, returning to R17. R11 serves as a scratch until the end.
+TEXT ·handPyAlloc(SB), NOSPLIT|NOFRAME, $0-0
+	MOVD const_hkBirthLog(R1), R9
+	LSR  $32, R9, R11
+	MOVWU R9, R16
+	ADD  R1, R16, R16
+	MOVWU const_hkBirthLogRoom(R16), R12
+	CMPW R12, R11
+	BHS  fail
+	MOVD const_hkPrefixLimit(R1), R12
+	CBZ  R12, fail
+again:
+	// R12: the bytes the buffer gives, for the blocks no free list has.
+	MOVD ZR, R12
+	LSR  $3, R13, R15
+	CMP  $const_hkFreeArenaMin, R15
+	BLO  bufA
+	CMP  $const_hkFreeArenaMax, R15
+	BHI  bufA
+	ADD  R15<<2, R16, R15
+	ADD  $const_hkFreeHeadsBase, R15, R15
+	MOVWU (R15), R15
+	CBNZ R15, needB
+bufA:
+	ADD  R13, R12, R12
+needB:
+	CBZ  R14, room
+	LSR  $3, R14, R15
+	CMP  $const_hkFreeArenaMin, R15
+	BLO  bufB
+	CMP  $const_hkFreeArenaMax, R15
+	BHI  bufB
+	ADD  R15<<2, R16, R15
+	ADD  $const_hkFreeHeadsBase, R15, R15
+	MOVWU (R15), R15
+	CBNZ R15, room
+bufB:
+	ADD  R14, R12, R12
+room:
+	MOVD const_hkHeapNext(R1), R15
+	ADD  R15, R12, R12
+	MOVD const_hkPrefixLimit(R1), R15
+	CMP  R15, R12
+	BHI  refill
+	LSR  $3, R13, R15
+	CMP  $const_hkFreeArenaMin, R15
+	BLO  bumpA
+	CMP  $const_hkFreeArenaMax, R15
+	BHI  bumpA
+	ADD  R15<<2, R16, R15
+	ADD  $const_hkFreeHeadsBase, R15, R15
+	MOVWU (R15), R12
+	CBZ  R12, bumpA
+	ADD  R12, R1, R11
+	MOVWU const_hkFreeLink(R11), R11
+	MOVW R11, (R15)
+	MOVD const_hkFreePopped(R16), R11
+	ADD  R13, R11, R11
+	MOVD R11, const_hkFreePopped(R16)
+	MOVD R12, R13
+	B    takeB
+bumpA:
+	MOVD const_hkHeapNext(R1), R12
+	ADD  R12, R13, R11
+	MOVD R11, const_hkHeapNext(R1)
+	MOVD R12, R13
+takeB:
+	CBZ  R14, done
+	LSR  $3, R14, R15
+	CMP  $const_hkFreeArenaMin, R15
+	BLO  bumpB
+	CMP  $const_hkFreeArenaMax, R15
+	BHI  bumpB
+	ADD  R15<<2, R16, R15
+	ADD  $const_hkFreeHeadsBase, R15, R15
+	MOVWU (R15), R12
+	CBZ  R12, bumpB
+	ADD  R12, R1, R11
+	MOVWU const_hkFreeLink(R11), R11
+	MOVW R11, (R15)
+	MOVD const_hkFreePopped(R16), R11
+	ADD  R14, R11, R11
+	MOVD R11, const_hkFreePopped(R16)
+	MOVD R12, R14
+	B    done
+bumpB:
+	MOVD const_hkHeapNext(R1), R12
+	ADD  R12, R14, R11
+	MOVD R11, const_hkHeapNext(R1)
+	MOVD R12, R14
+done:
+	LSR  $32, R9, R11
+	CMP  R11, R11
+	JMP  (R17)
+refill:
+	MOVD R30, const_hkLabSave(R1)
+	CALL ·labRefill(SB)
+	MOVD const_hkLabSave(R1), R30
+	BEQ  again
+fail:
+	MOVD $1, R12
+	CMP  $0, R12
 	JMP  (R17)
 
 // handTextEnd marks where the kernels' code ends (TextRange).

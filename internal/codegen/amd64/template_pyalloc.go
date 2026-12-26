@@ -15,13 +15,27 @@ import (
 // displacement of the cell.
 const pyBuildMax = 6
 
-// pyAllocCells joins slow unless the births log has room for one more cell (mem.BirthLogRoom) and allocation is on
+// pyAllocCells (the shared kernel jitcore.HandPyAlloc when t enters kernels directly, which also
+// zeroes r11 for one block) joins slow unless the births log has room for one more cell (mem.BirthLogRoom) and allocation is on
 // (mem.HdrPrefixLimit is not 0), then takes a block of each of totals' bytes into the register of
 // regs alongside (r10 or r11): off its class's free list in the arena when that is not empty
 // (mem.FreeArenaMin to mem.FreeArenaMax), as Go's allocator takes an exact fit first, else from the
 // allocation buffer, whose room under the ceiling it checks for those blocks before any write. It
 // leaves the births log's word in rax and the cells logged in rcx, and uses r9, r12 and r13.
 func (t *tmpl) pyAllocCells(totals []uint32, regs []byte, slow *[]int) {
+	if !t.indirect {
+		t.a.emit(0x41, 0xBA) // mov r10d, totals[0]
+		t.a.u32(totals[0])
+		if len(totals) > 1 {
+			t.a.emit(0x41, 0xBB) // mov r11d, totals[1]
+			t.a.u32(totals[1])
+		} else {
+			t.a.emit(0x45, 0x31, 0xDB) // xor r11d, r11d
+		}
+		t.pyCallStub(jitcore.HandPyAlloc)
+		*slow = append(*slow, t.a.jLongCond(0x85))
+		return
+	}
 	t.a.emit(0x48, 0x8B, 0x86) // mov rax, [rsi+HdrBirthLog]
 	t.a.u32(mem.HdrBirthLog)
 	t.a.emit(0x48, 0x89, 0xC1)               // mov rcx, rax

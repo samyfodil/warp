@@ -432,6 +432,12 @@ const (
 	// HandPyIncRef counts one more reference to the value of kind R12 and payload R13 (arm64 R13, R15),
 	// entered as HandPyCountedSwap: the zero flag clear, with nothing changed, for a dead object.
 	HandPyIncRef
+	// HandPyAlloc is codegen's pyAllocCells, entered as HandPyCountedSwap: blocks of R10's and R11's
+	// bytes (arm64 R13, R14; the second 0 for none, the two of different sizes) into those registers,
+	// the births log's word in AX (R9) and the cells logged in CX (R11), the zero flag set; clear,
+	// with nothing taken, for a full births log or allocation off or out. Uses R9, R12 and R13 (R12,
+	// R15 and R16).
+	HandPyAlloc
 	NumHand
 )
 

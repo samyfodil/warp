@@ -309,6 +309,8 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1184(DI)
 	LEAQ ·handPyIncRef(SB), AX
 	MOVQ AX, 1192(DI)
+	LEAQ ·handPyAlloc(SB), AX
+	MOVQ AX, 1200(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -16508,5 +16510,98 @@ done:
 special:
 	TESTQ $const_hkPyRCImmortal, -const_hkCellPrefix(SI)(R13*1)
 	JNE  done
+	TESTQ SP, SP
+	RET
+
+// handPyAlloc: HandPyAlloc, entered by CALL, returning by RET.
+TEXT ·handPyAlloc(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ const_hkBirthLog(SI), AX
+	MOVQ AX, CX
+	SHRQ $32, CX
+	MOVL AX, R9
+	CMPL CX, const_hkBirthLogRoom(SI)(R9*1)
+	JAE  fail
+	CMPQ const_hkPrefixLimit(SI), $0
+	JEQ  fail
+again:
+	// R12: the bytes the buffer gives, for the blocks no free list has.
+	XORL R12, R12
+	MOVQ R10, R13
+	SHRQ $3, R13
+	CMPQ R13, $const_hkFreeArenaMin
+	JB   bufA
+	CMPQ R13, $const_hkFreeArenaMax
+	JA   bufA
+	LEAQ const_hkFreeHeadsBase(R9)(R13*4), R13
+	CMPL (SI)(R13*1), $0
+	JNE  needB
+bufA:
+	ADDQ R10, R12
+needB:
+	TESTQ R11, R11
+	JEQ  room
+	MOVQ R11, R13
+	SHRQ $3, R13
+	CMPQ R13, $const_hkFreeArenaMin
+	JB   bufB
+	CMPQ R13, $const_hkFreeArenaMax
+	JA   bufB
+	LEAQ const_hkFreeHeadsBase(R9)(R13*4), R13
+	CMPL (SI)(R13*1), $0
+	JNE  room
+bufB:
+	ADDQ R11, R12
+room:
+	ADDQ const_hkHeapNext(SI), R12
+	CMPQ R12, const_hkPrefixLimit(SI)
+	JHI  refill
+	MOVQ R10, R13
+	SHRQ $3, R13
+	CMPQ R13, $const_hkFreeArenaMin
+	JB   bumpA
+	CMPQ R13, $const_hkFreeArenaMax
+	JA   bumpA
+	LEAQ const_hkFreeHeadsBase(R9)(R13*4), R13
+	MOVL (SI)(R13*1), R12
+	TESTL R12, R12
+	JEQ  bumpA
+	ADDQ R10, const_hkFreePopped(SI)(R9*1)
+	MOVL const_hkFreeLink(SI)(R12*1), R10
+	MOVL R10, (SI)(R13*1)
+	MOVQ R12, R10
+	JMP  takeB
+bumpA:
+	MOVQ const_hkHeapNext(SI), R12
+	ADDQ R10, const_hkHeapNext(SI)
+	MOVQ R12, R10
+takeB:
+	TESTQ R11, R11
+	JEQ  done
+	MOVQ R11, R13
+	SHRQ $3, R13
+	CMPQ R13, $const_hkFreeArenaMin
+	JB   bumpB
+	CMPQ R13, $const_hkFreeArenaMax
+	JA   bumpB
+	LEAQ const_hkFreeHeadsBase(R9)(R13*4), R13
+	MOVL (SI)(R13*1), R12
+	TESTL R12, R12
+	JEQ  bumpB
+	ADDQ R11, const_hkFreePopped(SI)(R9*1)
+	MOVL const_hkFreeLink(SI)(R12*1), R11
+	MOVL R11, (SI)(R13*1)
+	MOVQ R12, R11
+	JMP  done
+bumpB:
+	MOVQ const_hkHeapNext(SI), R12
+	ADDQ R11, const_hkHeapNext(SI)
+	MOVQ R12, R11
+done:
+	CMPQ AX, AX
+	RET
+refill:
+	CALL ·labRefill(SB)
+	JEQ  again
+fail:
 	TESTQ SP, SP
 	RET
