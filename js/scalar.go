@@ -19,6 +19,16 @@ func (r *Runtime) Bool(b bool) Value {
 	return v
 }
 
+// String is the Value of s, its bytes copied into the arena once and nothing allocated on the Go
+// heap (ToValue boxes its argument in an interface). It returns ErrOutOfMemory on a full arena.
+func (r *Runtime) String(s string) (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	r.maybeCollect()
+	return r.wrapErr(r.vm.AllocString(s))
+}
+
 // NewObjectWithPrototype returns a new plain object whose prototype is proto, without the host data
 // NewHostObject gives it: Object.create(proto).
 func (r *Runtime) NewObjectWithPrototype(proto Value) (Value, error) {

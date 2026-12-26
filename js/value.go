@@ -128,6 +128,20 @@ func (v Value) String() string {
 	return v.r.vm.ToString(v.val())
 }
 
+// AppendString appends String() of v to dst. A string's bytes are copied from where it lies in the
+// arena, with no Go string in between, for a host that parses, compares or forwards the text
+// without keeping it.
+func (v Value) AppendString(dst []byte) ([]byte, error) {
+	if v.r != nil && v.r.faultErr != nil {
+		return dst, v.r.faultErr
+	}
+	if !v.IsString() {
+		return append(dst, v.String()...), nil
+	}
+	dst, err := v.r.vm.AppendString(dst, v.val())
+	return dst, v.r.convertErr(err)
+}
+
 // ToNumber is ToNumber(v) as a float64. For an object it runs valueOf / toString /
 // Symbol.toPrimitive; if one of those throws (or v is a BigInt or a Symbol) it returns the
 // *Exception, which a host function returning it propagates as the JS throw it is.
