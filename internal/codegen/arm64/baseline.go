@@ -472,7 +472,12 @@ func PatchChain(code []byte, at int, x uint64) {
 }
 
 // asm accumulates encoded instructions.
-type asm struct{ buf []byte }
+// rel is the branches the patch functions pointed within buf: the ones TemplateBuf.Cold finds
+// crossing a template's cold part.
+type asm struct {
+	buf []byte
+	rel []int
+}
 
 func (a *asm) emit32(w uint32) { a.buf = binary.LittleEndian.AppendUint32(a.buf, w) }
 
@@ -529,11 +534,13 @@ func (a *asm) bUncond() int {
 }
 
 func (a *asm) patchBUncond(at, target int) {
+	a.rel = append(a.rel, at)
 	binary.LittleEndian.PutUint32(a.buf[at:], 0x14000000|uint32((target-at)/4)&0x3FFFFFF)
 }
 
 // patchAdr points the ADR at at, forward, to target.
 func (a *asm) patchAdr(at, target int) {
+	a.rel = append(a.rel, at)
 	off := uint32(target - at)
 	w := binary.LittleEndian.Uint32(a.buf[at:])
 	binary.LittleEndian.PutUint32(a.buf[at:], w|(off&3)<<29|(off>>2&0x7FFFF)<<5)
@@ -547,14 +554,19 @@ func (a *asm) bCond(cond byte) int {
 }
 
 func (a *asm) patchBCond(at, target int) {
+	a.rel = append(a.rel, at)
 	w := binary.LittleEndian.Uint32(a.buf[at:])
 	binary.LittleEndian.PutUint32(a.buf[at:], w&^(0x7FFFF<<5)|uint32((target-at)/4)&0x7FFFF<<5)
 }
 
-func (a *asm) patchCbz(at, target int) { PatchCbnz(a.buf, at, target) }
+func (a *asm) patchCbz(at, target int) {
+	a.rel = append(a.rel, at)
+	PatchCbnz(a.buf, at, target)
+}
 
 // patchTbz points the TBZ or TBNZ at at to target.
 func (a *asm) patchTbz(at, target int) {
+	a.rel = append(a.rel, at)
 	w := binary.LittleEndian.Uint32(a.buf[at:])
 	binary.LittleEndian.PutUint32(a.buf[at:], w&^(0x3FFF<<5)|uint32((target-at)/4)&0x3FFF<<5)
 }

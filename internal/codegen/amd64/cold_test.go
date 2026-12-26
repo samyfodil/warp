@@ -39,7 +39,7 @@ func TestColdParts(t *testing.T) {
 	}
 	for _, shapes := range []bool{false, true} {
 		b.SetShapes(shapes)
-		for op := range bytecode.Op(bytecode.NumOps) {
+		for op := range bytecode.OpPyAdd { // Python's ops: TestPyColdParts
 			for _, o := range [][4]uint16{{1, 2, 3, 0}, {1, 2, 3, 1}, {1, 2, 1, 0}, {1, 2, 2, 0}, {1, 2, 0, 3}} {
 				for _, f := range []struct {
 					in           uint8
@@ -166,6 +166,10 @@ func TestPyColdParts(t *testing.T) {
 			b.KernelsAt(0)
 			tp, ok := b.PyAttrTemplate(op, 1, 2, 3, d, 4096, 7, 0)
 			check("attr "+op.String(), tp, ok)
+			b.DropKernels(0)
+			b.KernelsAt(0)
+			tp, ok = b.PyAttrTemplate(op, 1, 5, 3, d, 4096, 7, 0)
+			check("attr self "+op.String(), tp, ok)
 		}
 		for _, op := range []bytecode.Op{bytecode.OpPyGetItem, bytecode.OpPySetItem} {
 			b.DropKernels(0)

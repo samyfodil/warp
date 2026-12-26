@@ -165,6 +165,6 @@ func (b *TemplateBuf) PyProgGlobalTemplate(x uint16, deaths []uint16, at, site, 
 	if t.far {
 		return Template{}, false
 	}
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }

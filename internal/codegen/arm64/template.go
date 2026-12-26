@@ -4,6 +4,7 @@ package arm64
 
 import (
 	"math"
+	"slices"
 
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/jitcore"
@@ -933,9 +934,11 @@ type tmpl struct {
 	fwdOut, fwdBool bool
 	reload          int
 	// cold, when it is not 0, is where the template's cold part starts, the code only its slow paths
-	// run, and coldRefs the B.conds that jump to it, its only way in (coldFrom, TemplateBuf.Cold).
+	// run, and coldRefs the branches between it and the rest (coldFrom, TemplateBuf.Cold).
 	cold     int
 	coldRefs []int
+	// later is the blocks outOfLine left for the cold part.
+	later []coldBlock
 	// done is whether the exits being written are a Python call's CALL-DONE (Template.Done).
 	done bool
 	// deaths is the temporaries a Python template lets go of after its instruction (PyTemplate), and
@@ -1390,12 +1393,82 @@ func (t *tmpl) patchAll(sites []int) {
 	}
 }
 
-// coldFrom starts the template's cold part here, the B.conds at slow its only way in, and points them
-// to it (TemplateBuf.Cold). The code before it must end in an unconditional branch and reach nothing
-// past it but through slow; nothing in the part may branch back before it.
+// coldFrom starts the template's cold part here, unless it has started, the B.conds at slow its way in,
+// and points them to it (TemplateBuf.Cold). The code before it must end in an unconditional branch.
 func (t *tmpl) coldFrom(slow []int) {
-	t.cold, t.coldRefs = len(t.a.buf), append(t.coldRefs[:0], slow...)
+	if t.cold == 0 {
+		t.cold = len(t.a.buf)
+	}
 	t.patchAll(slow)
+}
+
+// pyColdFrom is coldFrom of a Python template's slow branches.
+func (t *tmpl) pyColdFrom(s *pySlow) {
+	if t.cold == 0 {
+		t.cold = len(t.a.buf)
+	}
+	t.pyLand(s)
+}
+
+// A coldBlock is code outOfLine leaves for the cold part, which the branches of sites enter, and the
+// Python state it is written with.
+type coldBlock struct {
+	sites                pySlow
+	emit                 func()
+	deaths, loose, check []uint16
+	done                 bool
+}
+
+// outOfLine leaves emit's code, which the branches of sites enter and which ends in a branch or an
+// exit, for the template's cold part (coldTail): V8's deferred code.
+func (t *tmpl) outOfLine(sites pySlow, emit func()) {
+	sites = pySlow{slices.Clone(sites.conds), slices.Clone(sites.cbs), slices.Clone(sites.tbs)}
+	t.later = append(t.later, coldBlock{sites, emit, t.deaths, slices.Clone(t.pyLoose), slices.Clone(t.pyCheck), t.done})
+}
+
+// coldTail starts the cold part here, unless it has started, past the unconditional branch the code
+// before ends in, and places in it the blocks outOfLine left, those they leave included.
+func (t *tmpl) coldTail() {
+	if t.cold == 0 {
+		t.cold = len(t.a.buf)
+	}
+	for i := 0; i < len(t.later); i++ {
+		c := t.later[i]
+		d, l, k, done := t.deaths, t.pyLoose, t.pyCheck, t.done
+		t.deaths, t.pyLoose, t.pyCheck, t.done = c.deaths, c.loose, c.check, c.done
+		t.pyLand(&c.sites)
+		c.emit()
+		t.deaths, t.pyLoose, t.pyCheck, t.done = d, l, k, done
+	}
+	t.later = t.later[:0]
+}
+
+// finish ends a Python template: the blocks outOfLine left go to its cold part, past a branch to the
+// next instruction when the cold part has not started.
+func (t *tmpl) finish() {
+	if len(t.later) > 0 {
+		if t.cold == 0 {
+			t.edge(EdgeToNext)
+		}
+		t.coldTail()
+	}
+	t.t.Code = t.a.buf
+}
+
+// jmpTo branches to label, code the template has placed.
+func (t *tmpl) jmpTo(label int) { t.a.patchBUncond(t.a.bUncond(), label) }
+
+// patchTo points the branches of s to label.
+func (t *tmpl) patchTo(s *pySlow, label int) {
+	for _, at := range s.conds {
+		t.a.patchBCond(at, label)
+	}
+	for _, at := range s.cbs {
+		t.a.patchCbz(at, label)
+	}
+	for _, at := range s.tbs {
+		t.a.patchTbz(at, label)
+	}
 }
 
 // cset is CSET X r, NE when neq else EQ: the flags of a comparison as a Boolean payload.
@@ -1964,6 +2037,7 @@ type TemplateBuf struct{ t tmpl }
 
 func (b *TemplateBuf) reset() *tmpl {
 	b.t.a.buf = b.t.a.buf[:0]
+	b.t.a.rel = b.t.a.rel[:0]
 	b.t.t = Template{Edges: b.t.t.Edges[:0], Exits: b.t.t.Exits[:0], Owed: b.t.t.Owed[:0], Returns: b.t.t.Returns[:0],
 		HostCalls: b.t.t.HostCalls[:0], Done: b.t.t.Done[:0]}
 	b.t.owe = false
@@ -1973,7 +2047,7 @@ func (b *TemplateBuf) reset() *tmpl {
 	b.t.sw = b.t.sw[:0]
 	b.t.fin, b.t.fbool, b.t.ftail = 0, false, false
 	b.t.fwdOut, b.t.fwdBool, b.t.reload = false, false, 0
-	b.t.cold, b.t.coldRefs, b.t.done = 0, b.t.coldRefs[:0], false
+	b.t.cold, b.t.coldRefs, b.t.later, b.t.done = 0, b.t.coldRefs[:0], b.t.later[:0], false
 	return &b.t
 }
 
@@ -1981,7 +2055,19 @@ func (b *TemplateBuf) reset() *tmpl {
 // to it: the linker may place the part, the code from there to the template's end, apart from the
 // rest, out of the way of the code the instructions run (docs/84). The code before the part ends in
 // an unconditional branch, so nothing falls into it; the part's end goes on to the next instruction.
-func (b *TemplateBuf) Cold() (int, []int) { return b.t.cold, b.t.coldRefs }
+func (b *TemplateBuf) Cold() (int, []int) {
+	t := &b.t
+	if t.cold == 0 {
+		return 0, nil
+	}
+	t.coldRefs = t.coldRefs[:0]
+	for _, at := range t.a.rel {
+		if target := BranchTarget(t.a.buf, at); (at < t.cold) != (target < t.cold) && !slices.Contains(t.coldRefs, at) {
+			t.coldRefs = append(t.coldRefs, at)
+		}
+	}
+	return t.cold, t.coldRefs
+}
 
 // SetIndirect has b's templates enter kernels through the kernel table (on) or by a B their
 // placement sets (off, the default).

@@ -3,7 +3,6 @@
 package arm64
 
 import (
-	"encoding/binary"
 	"slices"
 
 	"github.com/samyfodil/warp/internal/bytecode"
@@ -31,7 +30,7 @@ func (b *TemplateBuf) PyCallTemplate(op bytecode.Op, x, y, z uint16, pc uint32, 
 	if t.far {
 		return Template{}, false
 	}
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }
 
@@ -62,7 +61,7 @@ func (b *TemplateBuf) PyCallKwTemplate(x, y, z uint16, pc uint32, nlocals uint16
 	if t.far {
 		return Template{}, false
 	}
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }
 
@@ -79,7 +78,7 @@ func (b *TemplateBuf) PyReturnTemplate(a, numRegs uint16) (Template, bool) {
 	if t.far {
 		return Template{}, false
 	}
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }
 
@@ -165,9 +164,7 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	// from slot b to the out slot, and the call finishes with no callee to let go of; anything else
 	// leaves the TypeError to Go.
 	for _, at := range x.ctorAt {
-		to := len(t.a.buf) - at
-		w := binary.LittleEndian.Uint32(t.a.buf[at:])
-		binary.LittleEndian.PutUint32(t.a.buf[at:], w|uint32(to&3)<<29|uint32(to>>2&0x7FFFF)<<5)
+		t.a.patchAdr(at, len(t.a.buf))
 	}
 	sb := t.slot(b)
 	t.ldrAbs(9, regArena, mem.HdrStackSP)
@@ -194,9 +191,7 @@ func (t *tmpl) pyCallResume(x *pyCallExits) {
 	t.t.Resume = len(t.a.buf)
 	t.done = true
 	for _, at := range x.continueAt {
-		to := t.t.Resume - at
-		w := binary.LittleEndian.Uint32(t.a.buf[at:])
-		binary.LittleEndian.PutUint32(t.a.buf[at:], w|uint32(to&3)<<29|uint32(to>>2&0x7FFFF)<<5)
+		t.a.patchAdr(at, t.t.Resume)
 	}
 	for _, at := range x.hostB {
 		t.a.patchBUncond(at, t.t.Resume)
@@ -274,9 +269,7 @@ func (b *TemplateBuf) PyGoEntry(n uint16) []byte {
 	t.a.movImm64(0, PyGoEntryDeclined)
 	t.a.emit32(0xD65F03C0) // ret
 	for _, at := range x.continueAt {
-		to := len(t.a.buf) - at
-		w := binary.LittleEndian.Uint32(t.a.buf[at:])
-		binary.LittleEndian.PutUint32(t.a.buf[at:], w|uint32(to&3)<<29|uint32(to>>2&0x7FFFF)<<5)
+		t.a.patchAdr(at, len(t.a.buf))
 	}
 	t.a.movImm64(0, PyGoEntryDone)
 	t.a.emit32(0xD65F03C0) // ret

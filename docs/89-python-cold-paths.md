@@ -1,0 +1,65 @@
+# 89. Python templates: slow paths out of line
+
+Status: in progress (12-26). Lever 2 of the perf program: the hot machine code must fit the
+instruction cache.
+
+## The problem
+
+Python on warp misses the L1 i-cache 54 times per 1,000 instructions on Zen 4 (18-91 by benchmark),
+CPython 2.0; 45% of pipeline slots are frontend-bound, CPython's 25%. On richards warp runs 0.63x
+CPython's instructions at IPC 2.47 against 3.77. The misses are spread thinly over ~470 KB of
+machine code: no single hot spot, too many bytes touched per bytecode instruction.
+
+A Python template carried every path inline, in emission order. Measured per template (amd64, no
+deaths; "hot" is the code before the template's cold part, the most a fast path can touch):
+
+| template | bytes | what made it large |
+| --- | --- | --- |
+| ADD | 959 | the str/list/tuple concat kernel call (680 bytes) between the int check and the int add |
+| JUMPIF | 635 | str, list, tuple, always-true kinds, the PyTruth kernel and float, before the bool test's target |
+| GETATTR | 3632 | eight cache-entry kinds, each guarded inline; the shaped-instance path jumped over the rest |
+| LOADMETHOD | 1694 | the same for methods: class, mega, type method, module, own value |
+| SETATTR | 1651 | the plain instance store and the append (with its kernel) between the shaped store and its write |
+| CALL | 3143 | function, class, host and builtin callees in turn; the continuation after all of them |
+
+A death added ~1 KB to any template that owes: the deaths let go of one by one, with a PyDrop kernel
+call per death, sat inline behind a jump. Every kernel call carried its 11-byte decline handoff in
+the hot path.
+
+The linker already moved JavaScript templates' cold parts into islands (cold code gathered every
+4 KiB, out of the fall-through path), but not Python's, and a cold part could only be entered at its
+start and never jump back.
+
+## The fix
+
+As V8's deferred code and JSC's slow-path generators:
+
+- **Two-way cold parts.** The jumps between a template's cold part and the rest may go either way and
+  land anywhere. `TemplateBuf.Cold` finds them among the branches the template patched (each arch's
+  assembler records them), and the linker retargets each to the island or back (amd64 rel32; arm64
+  `BranchTarget`/`PatchBranch`: B, B.cond, CBZ, TBZ, ADR). A branch out of reach links the function
+  whole, as before.
+- **outOfLine.** A template leaves a block for its cold part; it is emitted after the hot code ends,
+  with the deaths state it was written for. Its misses go to the template's one handoff, its result
+  back to a label in the hot code.
+- **CALL-DONE is explicit.** A Python call's exits after its continuation were its CALL-DONE by
+  position; the cold part moves exits past the continuation, so `Template.Done` names them.
+- **Calls and host calls split too.** Python keeps a call's pc in its record, so a template that
+  resumes a call or calls the host may split; its call-site word and host continuation follow the
+  continuation into the island.
+- **Per template.** The common case stays inline, ordered so the fast path falls straight through:
+  the int path of arithmetic, bool and int truth, the shaped instance's attribute, the shaped
+  class's function, the store to an existing shaped entry, a Python function's call with its
+  continuation right after the frame push. Everything else is cold: the kernel declines (a jump in
+  the decline slot), owed exits, deaths one by one, the concat kernels, other kinds' truth, other
+  cache-entry kinds, appends, class/host/builtin callees.
+
+Hot bytes after (amd64): ADD 265, JUMPIF 82, GETATTR 667, LOADMETHOD 576, SETATTR 698, CALL 831.
+
+## Limits and next steps
+
+- The hot paths are still hundreds of bytes: a frame push, reference counts and guards inline. Past
+  layout, the next lever is sharing: the call's frame push, the attribute guards and the counted
+  write behind shared stubs or kernels, as Sparkplug calls builtins and CPython runs one interpreter.
+- RETURN, GETGLOBAL, GETITEM, FORITER, BUILDTUPLE and UNPACK are not split yet; arm64's CALL keeps its
+  order (its ADR continuations are patched by hand).
