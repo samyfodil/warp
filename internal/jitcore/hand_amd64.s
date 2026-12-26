@@ -1351,6 +1351,10 @@ object:
 shproto:
 	// A way past the receiver its shape proves (kinds 2-4): the walk starts at the prototype, its ways
 	// keyed by the shape.
+	// A kind-7 way's key is a prototype's ref that died and a shape took, which proves nothing.
+	SHRL $const_hkICKindS, CX
+	CMPL CX, $const_hkICByProto
+	JEQ  ownidx
 	MOVL const_hkObjProto(SI)(R12*1), CX
 	TESTL CX, CX
 	JEQ  ownidx
@@ -1997,8 +2001,13 @@ arms:
 	MOVL CX, R10
 	SHRL $const_hkICKindS, R10
 	ANDL $const_hkICIndexM, CX
+	// Kind 7 only under its prototype's key: a shape's ref that a dead prototype had proves nothing.
 	CMPL R10, $const_hkICByProto
-	JEQ  pidx
+	JNE  akind
+	CMPL const_hkWayKey(SI), R12
+	JNE  level
+	JMP  pidx
+akind:
 	CMPL R10, $const_hkICProto
 	JEQ  pidx
 	CMPL R10, $const_hkICDeep

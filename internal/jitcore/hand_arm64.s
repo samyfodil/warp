@@ -1335,6 +1335,9 @@ object:
 	JMP  (R17)
 shproto:
 	// hand_amd64.s's shproto: the walk starts at the prototype, its ways keyed by the shape.
+	LSRW $const_hkICKindS, R5, R5
+	CMP  $const_hkICByProto, R5
+	BEQ  ownidx
 	MOVWU const_hkObjProto(R3), R5
 	CBZ  R5, ownidx
 	MOVW R6, R10
@@ -1950,8 +1953,13 @@ arms:
 	ICWAY(R14, R10, R13, R8, level, arm1, arm2, arm3, armhit)
 	LSRW $const_hkICKindS, R13, R15
 	ANDW $const_hkICIndexM, R13, R13
+	// Kind 7 only under its prototype's key (hand_amd64.s's arms).
 	CMP  $const_hkICByProto, R15
-	BEQ  pidx
+	BNE  akind
+	CMPW R4, R10
+	BNE  level
+	B    pidx
+akind:
 	CMP  $const_hkICProto, R15
 	BEQ  pidx
 	CMP  $const_hkICDeep, R15
