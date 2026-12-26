@@ -16390,6 +16390,75 @@ out:
 	MOVD const_hkLabSave+40(R1), R7
 	RET
 
+// handPyCountedSwap: HandPyCountedSwap, returning to R17. The old value is R7, R8, the new one R13,
+// R15. Uses R10 and R12.
+TEXT ·handPyCountedSwap(SB), NOSPLIT|NOFRAME, $0-0
+	ADD  R7, R1, R10
+	MOVBU const_hkHdrPyCounted(R10), R10
+	TBZ  $0, R10, incref
+	CBZ  R8, incref
+	SUB  $const_hkCellPrefix, R8, R10
+	MOVD (R1)(R10), R12
+	TST  $const_hkPyRCImmortal, R12
+	BNE  incref
+	CMP  $(2*const_hkPyRCOne), R12
+	BLO  fail
+incref:
+	ADD  R13, R1, R10
+	MOVBU const_hkHdrPyCounted(R10), R10
+	TBZ  $0, R10, decref
+	CBZ  R15, decref
+	SUB  $const_hkCellPrefix, R15, R10
+	MOVD (R1)(R10), R12
+	TST  $const_hkPyRCImmortalDead, R12
+	BNE  special
+	ADD  $const_hkPyRCOne, R12
+	MOVD R12, (R1)(R10)
+	B    decref
+special:
+	TST  $const_hkPyRCImmortal, R12
+	BEQ  fail
+decref:
+	ADD  R7, R1, R10
+	MOVBU const_hkHdrPyCounted(R10), R10
+	TBZ  $0, R10, done
+	CBZ  R8, done
+	SUB  $const_hkCellPrefix, R8, R10
+	MOVD (R1)(R10), R12
+	TST  $const_hkPyRCImmortal, R12
+	BNE  done
+	SUB  $const_hkPyRCOne, R12
+	MOVD R12, (R1)(R10)
+done:
+	CMP  R10, R10
+	JMP  (R17)
+fail:
+	MOVD $1, R10
+	CMP  $0, R10
+	JMP  (R17)
+
+// handPyIncRef: HandPyIncRef, returning to R17. Uses R10 and R12.
+TEXT ·handPyIncRef(SB), NOSPLIT|NOFRAME, $0-0
+	ADD  R13, R1, R10
+	MOVBU const_hkHdrPyCounted(R10), R10
+	TBZ  $0, R10, done
+	CBZ  R15, done
+	SUB  $const_hkCellPrefix, R15, R10
+	MOVD (R1)(R10), R12
+	TST  $const_hkPyRCImmortalDead, R12
+	BNE  special
+	ADD  $const_hkPyRCOne, R12
+	MOVD R12, (R1)(R10)
+done:
+	CMP  R10, R10
+	JMP  (R17)
+special:
+	TST  $const_hkPyRCImmortal, R12
+	BNE  done
+	MOVD $1, R10
+	CMP  $0, R10
+	JMP  (R17)
+
 // handTextEnd marks where the kernels' code ends (TextRange).
 TEXT ·handTextEnd(SB), NOSPLIT|NOFRAME, $0-0
 	RET
@@ -16460,70 +16529,3 @@ TEXT ·textRange(SB), NOSPLIT, $0-16
 	SUB  R3, R4, R4
 	MOVD R4, n+8(FP)
 	RET
-
-// handPyCountedSwap: HandPyCountedSwap, returning to R17. The old value is R7, R8, the new one R13,
-// R15. Uses R10 and R12.
-TEXT ·handPyCountedSwap(SB), NOSPLIT|NOFRAME, $0-0
-	ADD  R7, R1, R10
-	MOVBU const_hkHdrPyCounted(R10), R10
-	TBZ  $0, R10, incref
-	CBZ  R8, incref
-	SUB  $const_hkCellPrefix, R8, R10
-	MOVD (R1)(R10), R12
-	TST  $const_hkPyRCImmortal, R12
-	BNE  incref
-	CMP  $(2*const_hkPyRCOne), R12
-	BLO  fail
-incref:
-	ADD  R13, R1, R10
-	MOVBU const_hkHdrPyCounted(R10), R10
-	TBZ  $0, R10, decref
-	CBZ  R15, decref
-	SUB  $const_hkCellPrefix, R15, R10
-	MOVD (R1)(R10), R12
-	TST  $const_hkPyRCImmortalDead, R12
-	BNE  special
-	ADD  $const_hkPyRCOne, R12
-	MOVD R12, (R1)(R10)
-	B    decref
-special:
-	TST  $const_hkPyRCImmortal, R12
-	BEQ  fail
-decref:
-	ADD  R7, R1, R10
-	MOVBU const_hkHdrPyCounted(R10), R10
-	TBZ  $0, R10, done
-	CBZ  R8, done
-	SUB  $const_hkCellPrefix, R8, R10
-	MOVD (R1)(R10), R12
-	TST  $const_hkPyRCImmortal, R12
-	BNE  done
-	SUB  $const_hkPyRCOne, R12
-	MOVD R12, (R1)(R10)
-done:
-	CMP  ZR, ZR
-	JMP  (R17)
-fail:
-	CMN  $1, ZR
-	JMP  (R17)
-
-// handPyIncRef: HandPyIncRef, returning to R17. Uses R10 and R12.
-TEXT ·handPyIncRef(SB), NOSPLIT|NOFRAME, $0-0
-	ADD  R13, R1, R10
-	MOVBU const_hkHdrPyCounted(R10), R10
-	TBZ  $0, R10, done
-	CBZ  R15, done
-	SUB  $const_hkCellPrefix, R15, R10
-	MOVD (R1)(R10), R12
-	TST  $const_hkPyRCImmortalDead, R12
-	BNE  special
-	ADD  $const_hkPyRCOne, R12
-	MOVD R12, (R1)(R10)
-done:
-	CMP  ZR, ZR
-	JMP  (R17)
-special:
-	TST  $const_hkPyRCImmortal, R12
-	BNE  done
-	CMN  $1, ZR
-	JMP  (R17)

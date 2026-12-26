@@ -68,3 +68,27 @@ continuation (an ADR's offset may be negative).
   layout, the next lever is sharing: the call's frame push, the attribute guards and the counted
   write behind shared stubs or kernels, as Sparkplug calls builtins and CPython runs one interpreter.
 - Not split yet: SETITEM, UNPACK, BUILD*, GETITER.
+
+## Shared kernels for repeated sequences
+
+Layout moves the slow paths out, but the fast paths still repeat the same reference-count code at
+every site. As Sparkplug calls shared builtins and CPython keeps one copy of each op, the sequences
+every site repeats are now one hand kernel each (jitcore/hand_<arch>.s), entered from the site:
+
+- **HandPyCountedSwap**: a counted store's counts, the old value's check (it must stay alive), the new
+  value's incref (a dead one declines) and the old value's decref. Used by the slot write, FOR_ITER's
+  write, SETITEM's element store, SETATTR's entry store and the store to a cell, whenever the old
+  value's check asks for two references (no counted deaths, or a template that owes). A site is the
+  call (5 bytes, or a table call when code is placed out of reach) and a `jnz` to its slow path, where
+  it carried about 150 bytes.
+- **HandPyIncRef**: the incref of the value in R12/R13 (arm64 X13/X15), using no register on amd64,
+  so every amd64 site with those registers uses it; arm64 uses it where X16/X17 are free.
+
+Convention. amd64 uses `call rel32` and `ret`: the return-stack buffer predicts every return, where the
+kernels' `jmp r11` return, shared by every site, is one indirect branch with many targets. The answer
+is the zero flag (set: done; clear: nothing changed, take the slow path), so a site needs no result
+register. arm64 keeps X30 for Go's unwinder, so it enters as the other kernels do (ADR X17, B) and
+returns by `BR X17`.
+
+Unrolled loops become loops: RETURN lets go of up to 3 registers in straight code (was 16, about 65
+bytes each) and runs its release loop past that.
