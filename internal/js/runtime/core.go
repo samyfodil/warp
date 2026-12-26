@@ -508,6 +508,8 @@ func (vm *VM) coreCall(c coreout.Call, x, y value.Value, region []value.Value, c
 	case coreout.CallFlatten:
 		_, err := vm.flattenStr(x.Ref())
 		return value.Undefined, err
+	case coreout.CallArraySortBack:
+		return vm.arraySortBack(region[0], x, y)
 	case coreout.CallArrayFlatGeneric:
 		return vm.arrayFlatGeneric(region[0], int64(y.Kind), int64(y.Payload))
 	case coreout.CallArrayOf:
@@ -589,6 +591,8 @@ func (vm *VM) whole(which uint64, this value.Value, args []value.Value) (value.V
 		return hostArrayToReversed(vm, this, args)
 	case coreout.WholeArrayFrom:
 		return hostArrayFrom(vm, this, args)
+	case coreout.WholeArraySort:
+		return hostArraySort(vm, this, args)
 	case coreout.WholeArrayWith:
 		return hostArrayWith(vm, this, args)
 	case coreout.WholeArrayCopyWithin:

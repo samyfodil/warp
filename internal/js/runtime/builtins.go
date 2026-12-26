@@ -364,7 +364,7 @@ func (vm *VM) installBuiltins() error {
 		"unshift":        arrayPrototypeUnshiftFn,
 		"copyWithin":     arrayPrototypeCopyWithinFn,
 		"with":           arrayPrototypeWithFn,
-		"sort":           hostArraySort,
+		"sort":           arrayPrototypeSortFn,
 		"toSorted":       hostArrayToSorted,
 		"splice":         hostArraySplice,
 		"toSpliced":      arrayPrototypeToSplicedFn,

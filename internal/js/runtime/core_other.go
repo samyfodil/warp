@@ -2106,6 +2106,10 @@ func arrayOfGo(vm *VM, this value.Value, args []value.Value) (value.Value, error
 	return hostArrayOf(vm, this, args)
 }
 
+func arrayPrototypeSortGo(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	return hostArraySort(vm, this, args)
+}
+
 func arrayFromGo(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	return hostArrayFrom(vm, this, args)
 }

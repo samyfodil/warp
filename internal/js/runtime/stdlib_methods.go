@@ -3442,6 +3442,29 @@ func hostArraySort(vm *VM, this value.Value, args []value.Value) (value.Value, e
 	return vm.refValue(objRef), nil
 }
 
+// arraySortBack is the write-back of the sort kernel (coreout.CallArraySortBack) into a receiver that
+// is no longer the dense array it sorted: the m sorted elements of scratch from index off on, then
+// undefined up to n.
+func (vm *VM) arraySortBack(this, scratch, y value.Value) (value.Value, error) {
+	off, m, n := int64(y.Kind), int64(uint32(y.Payload)), int64(y.Payload>>32)
+	for i := int64(0); i < n; i++ {
+		if err := vm.poll(); err != nil {
+			return value.Undefined, err
+		}
+		v := value.Undefined
+		if i < m {
+			var err error
+			if v, err = vm.idxGet(scratch.Ref(), off+i); err != nil {
+				return value.Undefined, err
+			}
+		}
+		if err := vm.idxSetThrow(this.Ref(), i, v); err != nil {
+			return value.Undefined, err
+		}
+	}
+	return value.Undefined, nil
+}
+
 func hostArrayToSorted(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	cmp := arg(args, 0)
 	if cmp != value.Undefined && !cmp.IsFunction() {

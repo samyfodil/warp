@@ -334,6 +334,9 @@ const (
 	CallArrayCreateData
 	// CallFromGet is Get(the first argument, y.Payload): Array.from's Get of an array-like's element.
 	CallFromGet
+	// CallArraySortBack is the write-back of sort: Set(receiver, i, x[y.Kind+i], true) for each i below
+	// the low word of y.Payload, then Set(receiver, i, undefined, true) up to its high word.
+	CallArraySortBack
 	// CallArrayFlatGeneric is the rest of flat to depth y.Payload (a signed word) over the receiver of
 	// length y.Kind: ArraySpeciesCreate and FlattenIntoArray; it answers the new array.
 	CallArrayFlatGeneric
@@ -502,6 +505,7 @@ const (
 	WholeArrayBufferSlice
 	WholeRegExpTest
 	WholeArrayFrom
+	WholeArraySort
 	// The ids above, from iota, stay below WholeAtomics.
 	//
 	// WholeAtomics plus an operation (load, store, add, sub, and, or, xor, exchange,
