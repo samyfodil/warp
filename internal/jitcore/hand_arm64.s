@@ -16098,11 +16098,13 @@ handoff:
 // plan's bytes off its free list or out of the allocation buffer, as the templates' allocations take
 // one, its prefix word holding two references (the call's slot b and __init__'s self), the plan's
 // mold copied into it, its class counted once more (the instance holds two references to it, slot b's
-// passing to it), and its birth logged. R10 is then the instance. A full births log, allocation off
-// and a full buffer hand off. It uses R8, R9, R11, R12, R14 and R16.
+// passing to it), and its birth logged, and, when the plan names slot values, their tuple, the block's
+// rest, named by the instance and its birth logged. R10 is then the instance. A full births log,
+// allocation off and a full buffer hand off. It uses R8, R9, R11, R12, R14 and R16.
 TEXT ·handPyNewInstance(SB), NOSPLIT|NOFRAME, $0-0
 	MOVD const_hkBirthLog(R1), R8
 	LSR  $32, R8, R9
+	ADD  $1, R9, R9
 	MOVWU R8, R11
 	ADD  R11, R1, R11
 	MOVWU const_hkBirthLogRoom(R11), R11
@@ -16174,6 +16176,17 @@ classed:
 	MOVW R14, (R12)
 	MOVD $0x100000000, R9
 	ADD  R9, R8, R8
+	MOVWU const_hkCtorSlots(R10), R11
+	CBZ  R11, logged
+	LSR  $16, R11, R16
+	ADD  R14, R16, R16
+	AND  $0xFFFF, R11, R11
+	ADD  R14, R11, R11
+	ADD  R11, R1, R11
+	MOVW R16, (R11)
+	MOVW R16, 4(R12)
+	ADD  R9, R8, R8
+logged:
 	MOVD R8, const_hkBirthLog(R1)
 	MOVD R14, R10
 	JMP  (R17)

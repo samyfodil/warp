@@ -449,11 +449,14 @@ const (
 // A Python class's plan (value.PyClsPlanOff) is a pinned raw cell the templates read to make an
 // instance in machine code and to call its special methods: the class's version tag it holds for, the
 // __init__ function object a construct calls (0: the class is not constructed so), the class, the
-// bytes of an instance's block (prefix included), the offset of the free list of such blocks' head
+// bytes of an instance's block (prefix included; its slot values' too), the offset of the free list of such blocks' head
 // from the births log's body (0: none), the __getitem__ and __setitem__ functions a subscript and a
 // store to one call (0: none such), how a call with no __init__ to call constructs (PyCtorKind*), the
-// __getattribute__ function an attribute load calls (0: none such), then the instance's cell as one
-// is born, from its header on, uncounted. The plan holds a count of each function it names.
+// __getattribute__ function an attribute load calls (0: none such), the instance's slot values (0: none;
+// else the offset from the instance of its entry's payload word in the low half and the offset from
+// the instance of the slot values' tuple in the high half), then the instance's cell as one is born,
+// from its header on, uncounted, and, with slot values, the tuple's block, its prefix counted once.
+// The plan holds a count of each function it names.
 const (
 	PyCtorVersionOff = 0
 	PyCtorInitOff    = 4
@@ -464,6 +467,7 @@ const (
 	PyCtorSetItemOff = 24
 	PyCtorKindOff    = 28
 	PyCtorGetAttrOff = 32
+	PyCtorSlotsOff   = 36
 	PyCtorMoldOff    = 40
 )
 

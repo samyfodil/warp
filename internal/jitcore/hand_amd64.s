@@ -16135,12 +16135,14 @@ handoff:
 // plan's bytes off its free list or out of the allocation buffer, as the templates' allocations take
 // one, its prefix word holding two references (the call's slot b and __init__'s self), the plan's
 // mold copied into it, its class counted once more (the instance holds two references to it, slot b's
-// passing to it), and its birth logged. R10 is then the instance. A full births log, allocation off
-// and a full buffer hand off. It uses AX, CX, R9, R12, R13 and X0.
+// passing to it), and its birth logged, and, when the plan names slot values, their tuple, the block's
+// rest, named by the instance and its birth logged. R10 is then the instance. A full births log,
+// allocation off and a full buffer hand off. It uses AX, CX, R9, R12, R13 and X0.
 TEXT ·handPyNewInstance(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ const_hkBirthLog(SI), AX
 	MOVQ AX, CX
 	SHRQ $32, CX
+	INCL CX
 	MOVL AX, R9
 	CMPL CX, const_hkBirthLogRoom(SI)(R9*1)
 	JAE  handoff
@@ -16201,10 +16203,23 @@ classed:
 	MOVQ AX, CX
 	SHRQ $32, CX
 	MOVL AX, R9
-	LEAQ (R9)(CX*4), R9
-	MOVL R12, (SI)(R9*1)
+	LEAQ (R9)(CX*4), R13
+	MOVL R12, (SI)(R13*1)
 	MOVQ $0x100000000, R9
 	ADDQ R9, AX
+	MOVL const_hkCtorSlots(SI)(R10*1), CX
+	TESTL CX, CX
+	JEQ  logged
+	MOVL CX, R9
+	SHRL $16, R9
+	ADDL R12, R9
+	ANDL $0xFFFF, CX
+	ADDL R12, CX
+	MOVL R9, (SI)(CX*1)
+	MOVL R9, 4(SI)(R13*1)
+	MOVQ $0x100000000, R9
+	ADDQ R9, AX
+logged:
 	MOVQ AX, const_hkBirthLog(SI)
 	MOVQ R12, R10
 	JMP  R11

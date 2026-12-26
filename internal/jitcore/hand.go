@@ -559,6 +559,7 @@ const (
 	hkCtorTotal    = mem.PyCtorTotalOff
 	hkCtorFree     = mem.PyCtorFreeOff
 	hkCtorMold     = mem.PyCtorMoldOff
+	hkCtorSlots    = mem.PyCtorSlotsOff
 	hkBirthLog     = mem.HdrBirthLog
 	hkBirthLogRoom = mem.BirthLogRoom
 	hkPrefixLimit  = mem.HdrPrefixLimit
