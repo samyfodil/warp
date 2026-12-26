@@ -217,9 +217,10 @@ const (
 	// HandStringCall is String called as a function, a native builtin: a String first argument is the
 	// answer; everything else, and a construct, hands off.
 	HandStringCall
-	// HandStrCall is OpStrCall, String(b) as a value into slot a: b itself for a String b while the
-	// global name const c is an intrinsic %String% (a function whose native kernel is HandStringCall),
-	// read through the module's global box cache, whose cell's ref is in a register.
+	// HandStrCall is OpStrCall, String(b) as a value into out slot 0, the template's landing copying it
+	// into slot a, while the global name const c is an intrinsic %String% (a function whose native
+	// kernel is HandStringCall), read through the module's global box cache, whose cell's ref is in a
+	// register: b itself for a String b, HandToString's answer for a Number, undefined, null or a Boolean.
 	HandStrCall
 	// HandArrayCtor is Array called or constructed, a native builtin: Array(n) of a Number n, an array
 	// of n holes, or Array(...items) of no item, several, or one that is not a Number, an array of the
@@ -425,6 +426,14 @@ const (
 	// copied into the frame from slot b+3 on (the compiler keeps c+2 slots free there), then HandCall
 	// of that region. Anything else hands off, slots b to b+2 as they were.
 	HandCallSpread
+	// HandSuperCallSpread is OpSuperCallSpread, super(...R[b]) into slot a, R[b] an array as HandCallSpread
+	// takes one: its elements copied into the frame from slot a+1 on (the compiler keeps c slots free
+	// there), then HandSuperCall of them. Anything else hands off, slot b as it was.
+	HandSuperCallSpread
+	// HandPow is OpPow of two Numbers into out slot 0, the template's landing copying it into slot a:
+	// the MathPow kernel over a copy of the two past the stack pointer, so the answer is Math.pow's.
+	// Anything else, a full stack too, hands off.
+	HandPow
 	NumHand
 )
 
@@ -871,6 +880,7 @@ const (
 	hkKeyComputedBit  = 2
 	hkABNoWrite       = hkABNotInline | value.ABImmutable
 	hkHandMapNew      = HandMapNew
+	hkGenMathPow      = GenMathPow
 	hkHandFuncCall    = HandFuncCall
 	hkHandFuncApply   = HandFuncApply
 	hkHandReflect     = HandReflectApply

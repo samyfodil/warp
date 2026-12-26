@@ -104,3 +104,68 @@ r.join()`, "CALLSPREAD")
 		t.Errorf("%d of 11000 spread calls left to Go", n)
 	}
 }
+
+// TestCoreDerivedSuper: a default derived constructor passes its arguments on with no iteration, and
+// a super call whose super-constructor is itself derived enters it in machine code, new.target kept.
+//
+// Ablate: hand off sderived in handSuperCall; every derived super call goes to Go.
+func TestCoreDerivedSuper(t *testing.T) {
+	got, n := runCensus(t, `class A { constructor(x, y) { this.x = x; this.y = y; this.nt = new.target.name; } }
+class B extends A {}
+class C extends B { constructor(x, ...r) { super(x, ...r); this.c = r.length; } }
+class D extends C {}
+class E extends B { constructor(a, b) { super(a * 2, b, 9); } }
+var s = 0, last;
+for (var i = 0; i < 3000; i++) {
+  var b = new B(i, 1), c = new C(i, 2, 3), d = new D(1, i), e = new E(i, 0.5);
+  s += b.x + b.y + c.x + c.y + c.c + d.x + d.y + d.c + e.x + e.y;
+  last = [b.nt, c.nt, d.nt, e.nt, d instanceof A, Object.getPrototypeOf(d) === D.prototype].join("/");
+}
+class M extends Map {}
+class F extends Array {}
+var m = new M([[1, 2]]), f = new F(3);
+[s, last, m.get(1), m instanceof M, f.length, f instanceof F, B.length, D.length].join()`, "derived", "APPENDSPREAD", "Whole")
+	if want := "22515000,B/C/D/E/true/true,2,true,3,true,0,0"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	if n > 20 {
+		t.Errorf("%d of 15000 derived super calls left to Go", n)
+	}
+}
+
+// TestCorePow: ** of two Numbers runs the MathPow kernel (HandPow), Math.pow's answer; a string, a
+// Boolean, null and a BigInt still go to Go.
+//
+// Ablate: hand off at handPow's entry; every ** goes to Go.
+func TestCorePow(t *testing.T) {
+	got, n := runCensus(t, `var s = 0;
+for (var i = 0; i < 4000; i++) { var d = 1 + i * 0.37; s += d ** -1.5 + d ** 0.5 + Math.pow(d * 0.01, 2.25) + (d * 0.01) ** 2.25; }
+var r = [s];
+var cases = [[2, 0], [NaN, 0], [NaN, 2], [1, NaN], [2, NaN], [0, -1], [-0, -3], [-8, 1 / 3], [-8, 2], [Infinity, -1], [1, Infinity], [-1, Infinity], [10, 400], [2, -1075], ["3", 2], [true, 3], [null, 0.5]];
+for (var c of cases) r.push(c[0] ** c[1]);
+r.push(2n ** 10n, String(Object.is((-0) ** 3, -0)));
+r.join()`, "POW")
+	if want := "1162108.5734712447,1,1,NaN,NaN,NaN,Infinity,-Infinity,NaN,64,0,NaN,NaN,Infinity,0,9,1,0,1024,true"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	if n > 20 {
+		t.Errorf("%d of 8000 ** left to Go", n)
+	}
+}
+
+// TestCoreStrCall: String(x) of a Number, undefined, null or a Boolean answers in machine code
+// (HandStrCall through HandToString); a symbol and an object still go to Go.
+//
+// Ablate: hand off at handStrCall's other; every String(number) goes to Go.
+func TestCoreStrCall(t *testing.T) {
+	got, n := runCensus(t, `var s = 0, last = "";
+for (var i = 0; i < 4000; i++) { var t = String(i).padStart(5, "0") + String(i * 0.5) + String(-i / 7); s += t.length; last = t; }
+var r = [s, last, String(undefined), String(null), String(true), String(false), String(-0), String(1e21), String(NaN), String("x"), String(Symbol("k")), String({ toString() { return "o"; } }), String([1, 2])];
+r.join("|")`, "STRCALL")
+	if want := "103903|039991999.5-571.2857142857143|undefined|null|true|false|0|1e+21|NaN|x|Symbol(k)|o|1,2"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	if n > 20 {
+		t.Errorf("%d of 12000 String() calls left to Go", n)
+	}
+}

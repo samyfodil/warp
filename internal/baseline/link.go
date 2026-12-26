@@ -787,7 +787,7 @@ func (k *Linker) instrTemplate(pc int, op bytecode.Op, a, b, c uint16) bool {
 				b = 1
 				c, d = jitcore.ParkOperands(fn.Entry+uint32(pc+1)*bytecode.InstrSize, 0)
 			}
-		case bytecode.OpSuperCall:
+		case bytecode.OpSuperCall, bytecode.OpSuperCallSpread:
 			// The super call's kernel binds this in the frame alone: none of a field initializer, a box
 			// arrows share this through, or an environment a direct eval binds it in.
 			if fn.DerivedCtor && fn.FieldInit == 0 && fn.DerivedThisBoxReg == 0 && fn.EnvRole == bytecode.EnvNone && !fn.TopLevelEval {

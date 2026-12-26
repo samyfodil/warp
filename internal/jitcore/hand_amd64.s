@@ -305,6 +305,10 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1168(DI)
 	LEAQ ·handCallSpread(SB), AX
 	MOVQ AX, 1176(DI)
+	LEAQ ·handSuperCallSpread(SB), AX
+	MOVQ AX, 1184(DI)
+	LEAQ ·handPow(SB), AX
+	MOVQ AX, 1192(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -498,6 +502,35 @@ shnone: \
 	XORL t, t; \
 shdone: \
 	MOVQ t, const_hkScratch2(SI)
+
+// handPow: OpPow (hand.go's HandPow), the MathPow kernel entered as handToString enters its own, its
+// two arguments copied from slots b and c to R8+32 and R8+48, R8 past the stack pointer.
+TEXT ·handPow(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	CMPQ (DI)(R8*1), $const_hkKindNumber
+	JNE  handoff
+	CMPQ (DI)(R9*1), $const_hkKindNumber
+	JNE  handoff
+	MOVQ const_hkStackSP(SI), R12
+	LEAQ (const_hkFrameHeader+64)(R12), R13
+	CMPQ R13, const_hkStackLimit(SI)
+	JHI  handoff
+	LEAQ const_hkFrameHeader(SI)(R12*1), R12
+	SUBQ DI, R12
+	MOVOU (DI)(R8*1), X0
+	MOVOU X0, 32(DI)(R12*1)
+	MOVOU (DI)(R9*1), X0
+	MOVOU X0, 48(DI)(R12*1)
+	MOVQ R12, R8
+	ANDQ $0xFFFF, CX
+	MOVQ $2, R9
+	SHLQ $32, R9
+	ORQ  R9, CX
+	MOVQ const_hkJitCore(SI), R9
+	MOVQ (const_hkGenMathPow*8)(R9), R9
+	JMP  R9
+handoff:
+	HANDOFF
 
 // handArith: R[a] = R[b] op R[c] for two Numbers, op + - * / % by the selector (0-3, 6), or R[b] + 1
 // (4) or R[b] - 1 (5) for a Number, NaN canonical. A Boolean, undefined or null is its Number
@@ -6665,6 +6698,7 @@ derived:
 	MOVQ $0, 8(DI)(R8*1)
 	MOVOU (DI)(R8*1), X2
 	MOVOU 16(DI)(R8*1), X3
+	MOVOU X3, X5
 	BTSQ $48, CX
 	BTSQ $50, CX
 	JMP  ·handCallJS(SB)
@@ -8376,7 +8410,7 @@ meta:
 	MOVQ const_hkScratch2(SI), R10
 	MOVQ R10, 24(SI)(CX*1)
 	MOVOU X1, 32(SI)(CX*1)
-	// An unbound this is a derived constructor's construct: new.target, the function, in the slot
+	// An unbound this is a derived constructor's construct: new.target (X5), in the slot
 	// past it, which a frame of four metadata slots has.
 	CMPQ const_hkScratch1(SI), $const_hkKindMissing
 	JNE  nont
@@ -8384,7 +8418,7 @@ meta:
 	SUBL const_hkFnTabMeta(R9), R10
 	CMPL R10, $(const_hkFrameHeader+64)
 	JCS  nont
-	MOVOU X1, 48(SI)(CX*1)
+	MOVOU X5, 48(SI)(CX*1)
 nont:
 	// An arguments.length-only callee's arguments register holds the count; a rest parameter's
 	// register its array, bumped last, so the cursor less its two cells.
@@ -12505,8 +12539,6 @@ TEXT ·handStrCall(SB), NOSPLIT|NOFRAME, $0-0
 	SHRQ $16, R9
 	ANDQ $0xFFFF, R9
 	SHLQ $4, R9
-	CMPQ (DI)(R9*1), $const_hkKindString
-	JNE  handoff
 	MOVQ CX, R10
 	SHRQ $32, R10
 	ANDQ $0xFFFF, R10
@@ -12535,10 +12567,14 @@ binding:
 	SHRL $const_hkNativeShift, AX
 	CMPL AX, $(const_hkHandStringCall+1)
 	JNE  handoff
+	CMPQ (DI)(R9*1), $const_hkKindString
+	JNE  other
 	MOVOU (DI)(R9*1), X0
-	SLOTA
-	MOVOU X0, (DI)(R10*1)
+	OUTSLOT(R10)
+	MOVOU X0, (R10)
 	JMP  R11
+other:
+	JMP  ·handToString(SB)
 handoff:
 	HANDOFF
 
@@ -12703,6 +12739,89 @@ refill:
 handoff:
 	HANDOFF
 
+// handSuperCallSpread: OpSuperCallSpread (hand.go's HandSuperCallSpread), R10 the derived
+// constructor's this slot's displacement, kept for handSuperCall. R8: slot b's displacement, then
+// slot a+1's; R9 the elements, BX their count, AX the copy's end, R13 the count left.
+TEXT ·handSuperCallSpread(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ CX, R8
+	SHRQ $16, R8
+	ANDQ $0xFFFF, R8
+	SHLQ $4, R8
+	CMPQ (DI)(R8*1), $const_hkKindObject
+	JNE  handoff
+	MOVL 8(DI)(R8*1), R9
+	MOVL const_hkObjInt(SI)(R9*1), R9
+	TESTL R9, R9
+	JEQ  handoff
+	CMPB (SI)(R9*1), $const_hkTagElements
+	JNE  handoff
+	MOVL const_hkElemLength(SI)(R9*1), BX
+	CMPL BX, const_hkElemCap(SI)(R9*1)
+	JHI  handoff
+	MOVQ CX, AX
+	SHRQ $32, AX
+	ANDQ $0xFFFF, AX
+	CMPQ BX, AX
+	JHI  handoff
+	MOVQ CX, R8
+	ANDQ $0xFFFF, R8
+	INCQ R8
+	SHLQ $4, R8
+	LEAQ const_hkElemCellBase(SI)(R9*1), R9
+	LEAQ (DI)(R8*1), AX
+	MOVQ BX, R13
+	MOVBLZX const_hkElemFmt-const_hkElemCellBase(R9), R12
+	CMPQ R12, $const_hkElemFmtHoley
+	JLS  copy
+	CMPQ R12, $const_hkElemFmtDouble
+	JEQ  dcopy
+	CMPQ R12, $const_hkElemFmtInt32
+	JNE  handoff
+icopy:
+	TESTQ R13, R13
+	JEQ  call
+	CVTSQ2SD 8(R9), X0
+	MOVQ $const_hkKindNumber, (AX)
+	MOVSD X0, 8(AX)
+	ADDQ $8, R9
+	ADDQ $16, AX
+	DECQ R13
+	JMP  icopy
+dcopy:
+	TESTQ R13, R13
+	JEQ  call
+	MOVQ 8(R9), R12
+	MOVQ $const_hkKindNumber, (AX)
+	MOVQ R12, 8(AX)
+	ADDQ $8, R9
+	ADDQ $16, AX
+	DECQ R13
+	JMP  dcopy
+copy:
+	TESTQ R13, R13
+	JEQ  call
+	MOVQ (R9), R12
+	CMPQ R12, $const_hkKindMissing
+	JEQ  handoff
+	CMPQ R12, $const_hkKindElemDesc
+	JEQ  handoff
+	MOVOU (R9), X0
+	MOVOU X0, (AX)
+	ADDQ $16, R9
+	ADDQ $16, AX
+	DECQ R13
+	JMP  copy
+call:
+	ANDQ $0xFFFF, CX
+	SHRQ $4, R8
+	SHLQ $16, R8
+	ORQ  R8, CX
+	SHLQ $32, BX
+	ORQ  BX, CX
+	JMP  ·handSuperCall(SB)
+handoff:
+	HANDOFF
+
 // handSuperCall: super(R[b], ..., R[b+c-1]) into slot a (HandSuperCall), R10 the displacement of the
 // derived constructor's this slot: hand_arm64.s's handSuperCall, the arguments R8+32 past the window.
 TEXT ·handSuperCall(SB), NOSPLIT|NOFRAME, $0-0
@@ -12762,6 +12881,9 @@ protofound:
 	ADDQ SI, R9
 	CMPQ (R9), $0
 	JEQ  handoff
+	MOVL const_hkObjInt(SI)(R12*1), AX
+	TESTL $const_hkDerivedEnter, const_hkFuncFlags(SI)(AX*1)
+	JNE  sderived
 	TESTL $const_hkFnPlainCtor, const_hkFnTabFlags(R9)
 	JEQ  handoff
 	// AX: the instance, as handNewObject births one.
@@ -12800,6 +12922,31 @@ izero:
 	SHLQ $4, R8
 	SUBQ $32, R8
 	BTSQ $48, CX
+	JMP  ·handCallJS(SB)
+sderived:
+	// A derived super-constructor of the running realm, entered with this unbound as handConstruct
+	// enters one, new.target the frame's (X5, for handCallJS's frame).
+	MOVBLZX const_hkFnTabFlags+1(R9), AX
+	CMPB AL, const_hkRealm(SI)
+	JNE  handoff
+	MOVOU 32(DI)(R10*1), X5
+	MOVQ CX, R9
+	ANDQ $0xFFFF, R9
+	SHLQ $4, R9
+	MOVQ $const_hkKindMissing, (DI)(R9*1)
+	MOVQ $0, 8(DI)(R9*1)
+	MOVOU (DI)(R9*1), X2
+	MOVQ $const_hkKindFunction, R13
+	MOVQ R13, X3
+	MOVQ R12, X4
+	PUNPCKLQDQ X4, X3
+	MOVQ CX, R8
+	SHRQ $16, R8
+	ANDQ $0xFFFF, R8
+	SHLQ $4, R8
+	SUBQ $32, R8
+	BTSQ $48, CX
+	BTSQ $50, CX
 	JMP  ·handCallJS(SB)
 host:
 	MOVL const_hkFuncFlags(SI)(AX*1), AX

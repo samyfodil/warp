@@ -6931,19 +6931,22 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 	}
 
 	// The constructor. An explicit one compiles its params+body; a derived class with no explicit
-	// constructor gets the default `constructor(...args) { super(...args); }` (args forwarded through
-	// `arguments`); a base class with none gets an empty function (compileFunc adds the trailing
+	// constructor gets the default `constructor(...args) { super(...args); }` (args passed on as they
+	// came, SuperCallExpr.Forward); a base class with none gets an empty function (compileFunc adds the trailing
 	// return). OpMakeFunc auto-creates the .prototype (with a .constructor backlink).
 	var ctorParams []ast.Param
 	var ctorBody []ast.Stmt
+	ctorRest := ce.CtorRest
 	switch {
 	case ce.HasCtor:
 		ctorParams, ctorBody = ce.CtorParams, ce.CtorBody
 	case derived:
-		// V8's default constructor, its super call included, is at the class's position.
+		// V8's default constructor, its super call included, is at the class's position. Its rest
+		// parameter has a name no field initializer can refer to.
 		pos := fc.literalPos(ce)
+		ctorRest = defaultCtorArgs
 		ctorBody = []ast.Stmt{&ast.ExprStmt{Pos: pos, X: &ast.SuperCallExpr{
-			Args: []ast.Expr{&ast.SpreadExpr{X: &ast.Ident{Name: "arguments"}}}, Pos: pos,
+			Args: []ast.Expr{&ast.SpreadExpr{X: &ast.Ident{Name: defaultCtorArgs}}}, Pos: pos, Forward: true,
 		}}}
 	}
 	// A constructor allows super.x (it has a [[HomeObject]]); a DERIVED constructor also allows super().
@@ -6961,7 +6964,7 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 	if ce.HasCtor {
 		fc.c.nextEntry = ce.CtorPos
 	}
-	cidx := fc.c.compileFunc(className, ctorParams, ce.CtorRest, ctorBody)
+	cidx := fc.c.compileFunc(className, ctorParams, ctorRest, ctorBody)
 	fc.c.funcs[cidx].derivedCtor = derived
 	fc.c.funcs[cidx].classCtor = true
 	fc.c.funcs[cidx].fieldInitsInBody = fieldInitsInBody
@@ -9570,6 +9573,17 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 				hasSpread = true
 			}
 		}
+		if n.Forward {
+			// The arguments array, slot dst past it for the kernel's copy (emitSuperCallSpread).
+			r := fc.pushTemp()
+			src := fc.compileExpr(n.Args[0].(*ast.SpreadExpr).X)
+			dst := fc.pushTemp()
+			fc.emitSuperCallSpread(dst, src)
+			fc.refreshThisBox()
+			fc.e.Emit(bytecode.OpMov, r, dst, 0)
+			fc.popTo(r + 1)
+			return r
+		}
 		if hasSpread {
 			arr := fc.pushTemp()
 			fc.e.Emit(bytecode.OpNewArray, arr, arr, 0)
@@ -9584,8 +9598,10 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 				}
 				fc.popTo(arr + 1)
 			}
-			fc.e.Emit(bytecode.OpSuperCallSpread, arr, arr, 0)
+			dst := fc.pushTemp()
+			fc.emitSuperCallSpread(dst, arr)
 			fc.refreshThisBox()
+			fc.e.Emit(bytecode.OpMov, arr, dst, 0)
 			fc.popTo(arr + 1)
 			return arr
 		}

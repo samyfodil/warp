@@ -690,6 +690,18 @@ func (fc *funcCompiler) compileArrayMethodNamedSplice(n *ast.CallExpr, m *ast.Me
 // slots the frame keeps for it.
 const spreadRoom = 16
 
+// defaultCtorArgs names the default derived constructor's rest parameter.
+const defaultCtorArgs = "%args"
+
+// emitSuperCallSpread emits OpSuperCallSpread of the array in slot src into slot dst, its arguments
+// copied from slot dst+1 on (jitcore.HandSuperCallSpread); src is below dst.
+func (fc *funcCompiler) emitSuperCallSpread(dst, src uint16) {
+	mark := fc.top
+	fc.reserveTo(dst + 1 + spreadRoom)
+	fc.popTo(mark)
+	fc.e.Emit(bytecode.OpSuperCallSpread, dst, src, spreadRoom)
+}
+
 // emitCallSpread emits OpCallSpread over the call frame at base.
 func (fc *funcCompiler) emitCallSpread(base uint16) {
 	mark := fc.top
