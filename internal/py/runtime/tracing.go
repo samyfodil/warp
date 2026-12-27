@@ -409,11 +409,15 @@ func (r *Runtime) traceReturn(i int, v Value, err error) error {
 	r.hold(arg)
 	r.cur.yielding = yielding
 	defer func() { r.cur.yielding = false }()
-	if perr := r.profile(i, evReturn, arg); perr != nil {
-		return perr
+	// The hooks run code, where the exception ending the frame, which nothing counts, stays alive.
+	pe := r.fly(err)
+	herr := r.profile(i, evReturn, arg)
+	if herr == nil {
+		herr = r.localTrace(i, evReturn, arg)
 	}
-	if terr := r.localTrace(i, evReturn, arg); terr != nil {
-		return terr
+	r.landed(pe)
+	if herr != nil {
+		return herr
 	}
 	return err
 }
@@ -440,7 +444,12 @@ func (r *Runtime) profileC(i int, fn Value, call func() (Value, error)) (Value, 
 	v, err := call()
 	r.hold(v)
 	if err != nil {
-		if perr := r.profile(i, evCException, fn); perr != nil {
+		// The profile function runs code, where the call's exception, which nothing counts, stays
+		// alive.
+		pe := r.fly(err)
+		perr := r.profile(i, evCException, fn)
+		r.landed(pe)
+		if perr != nil {
 			return Value{}, perr
 		}
 		return Value{}, err

@@ -1853,7 +1853,11 @@ func (r *Runtime) runFrom(fi int, frame mem.Ref, pc int, handlers *[]handler, pe
 	if r.tracers != 0 {
 		top := len(r.frames) - 1
 		r.frames[top].pc = pc
-		if err := r.traceEnter(top); err != nil {
+		// The call event runs code, where the exception to raise, which nothing counts, stays alive.
+		pe := r.fly(pending)
+		err := r.traceEnter(top)
+		r.landed(pe)
+		if err != nil {
 			pending = err
 		}
 		if r.frames[top].jumping {
