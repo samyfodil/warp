@@ -212,7 +212,9 @@ func (r *Runtime) aThrow(aw, sent Value) (Value, bool, error) {
 				return Value{}, false, err
 			}
 		}
-		v, done, wrapped, err = r.resumeW(g, None, thrown)
+		// What an await is on gets the exception thrown in rather than closed: the generator may
+		// still await while it finishes.
+		v, done, wrapped, err = r.resumeStep(g, None, thrown, nil, false)
 	} else {
 		v, done, wrapped, err = r.resumeW(g, sent, nil)
 	}
