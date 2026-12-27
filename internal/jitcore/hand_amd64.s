@@ -2777,6 +2777,8 @@ host:
 	SHRL $const_hkNativeShift, R9
 	TESTL R9, R9
 	JEQ  hostexit
+	CMPL R9, $(const_hkHandGenNext+1)
+	JEQ  gennext
 	CMPL R9, $const_hkNumHand
 	JLS  hostkernel
 	MOVQ AX, const_hkScratch0(SI)
@@ -2788,6 +2790,10 @@ hostkernel:
 	MOVQ const_hkJitCore(SI), R9
 	MOVQ -8(R9)(AX*8), R9
 	JMP  R9
+gennext:
+	MOVQ AX, const_hkScratch0(SI)
+	MOVQ CX, const_hkScratch1(SI)
+	JMP  ·handGenNextHost(SB)
 hostexit:
 	MOVQ AX, const_hkScratch0(SI)
 	MOVQ CX, const_hkScratch1(SI)

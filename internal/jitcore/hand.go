@@ -892,6 +892,7 @@ const (
 	hkABNoWrite       = hkABNotInline | value.ABImmutable
 	hkHandMapNew      = HandMapNew
 	hkHandFuncCall    = HandFuncCall
+	hkHandGenNext     = HandGenNext
 	hkHandFuncApply   = HandFuncApply
 	hkHandReflect     = HandReflectApply
 	hkHandStringCall  = HandStringCall

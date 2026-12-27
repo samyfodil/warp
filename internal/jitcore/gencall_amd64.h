@@ -278,6 +278,32 @@ togo:
 	LEAQ const_hkFrameHeader(SI)(DI*1), DI
 	HANDOFF
 
+// handGenNextHost: handGenNext from handCall's host arm, the function cell and the operands in
+// hkScratch0 and hkScratch1, as hostexit leaves them: a generator whose function has no machine-code
+// body (FnTabFlagGen clear, as a direct eval's environment leaves it) is stepped by Go in place
+// (handGoCall) instead of handing off, as for any host function.
+TEXT ·handGenNextHost(SB), NOSPLIT|NOFRAME, $0-0
+	CMPQ (DI)(R8*1), $const_hkKindObject
+	JNE  gocall
+	MOVL 8(DI)(R8*1), AX
+	MOVL const_hkObjInt(SI)(AX*1), AX
+	TESTL AX, AX
+	JEQ  gocall
+	CMPB (SI)(AX*1), $const_hkTagGenerator
+	JNE  gocall
+	MOVL const_hkGenFunc(SI)(AX*1), AX
+	CMPL AX, const_hkFnTab+4(SI)
+	JCC  gocall
+	SHLQ $const_hkFnTabShift, AX
+	ADDL const_hkFnTab(SI), AX
+	CMPQ (SI)(AX*1), $0
+	JEQ  gocall
+	TESTL $const_hkFnTabFlagGen, const_hkFnTabFlags(SI)(AX*1)
+	JEQ  gocall
+	JMP  ·handGenNext(SB)
+gocall:
+	JMP  ·handGoCall(SB)
+
 // handGenNext: %GeneratorPrototype%.next(v) called (HandGenNext, handCall's host arm), this R[b] at
 // displacement R8 and v the call's first argument: the generator's step resumed in machine code
 // (handGenStep), its result the call's.

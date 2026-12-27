@@ -2692,6 +2692,8 @@ host:
 	LSR  $const_hkNativeShift, R16, R7
 	CBZ  R7, hostexit
 	SUB  $1, R7, R7
+	CMP  $const_hkHandGenNext, R7
+	BEQ  gennext
 	MOVD const_hkJitCore(R1), R16
 	MOVD (R16)(R7<<3), R16
 	CMP  $const_hkNumHand, R7
@@ -2703,6 +2705,11 @@ host:
 	MOVD $·handNativeLand(SB), R17
 hostkernel:
 	JMP  (R16)
+gennext:
+	SUB  R1, R4, R7
+	MOVD R7, const_hkScratch0(R1)
+	MOVD R9, const_hkScratch1(R1)
+	B    ·handGenNextHost(SB)
 hostexit:
 	SUB  R1, R4, R7
 	MOVD R7, const_hkScratch0(R1)
