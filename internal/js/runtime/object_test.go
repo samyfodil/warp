@@ -146,6 +146,9 @@ func TestObjectGCTraceReachesGraph(t *testing.T) {
 	// The global lexical environment record (script-level let/const) is a sibling root.
 	v.markReachable(value.NewObject(v.globalObj))
 	v.markReachable(value.NewObject(v.globalLexicalObj))
+	// The mark phase's ephemeron step (collect) also marks the shape trees the root table keeps
+	// while their prototypes live.
+	v.tracer.MarkEphemerons()
 
 	if !m.IsMarked(root.Ref()) {
 		t.Fatal("root object not marked")
