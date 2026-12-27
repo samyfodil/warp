@@ -153,6 +153,9 @@ func (vm *VM) leaveAsyncCall(h mem.Ref, hi int, acct mem.Ref) {
 // slot. It returns where the caller resumes, as nativeReturn does. dead is the frame of the throwing
 // exit, whose registry entry is the caller's from here (retargetThrowingExit).
 func (vm *VM) asyncEnd(dead, h mem.Ref, hi int, acct mem.Ref, v value.Value, thrown bool) (mem.Ref, int, int, error) {
+	if vm.genCall(acct) {
+		return vm.genCallEnd(dead, acct, v, true)
+	}
 	react := uint32(vm.mem.ReadUint64(acct + jitcore.AsyncCallReact))
 	caller := vm.mem.ReadUint64(acct + jitcore.AsyncCallCaller)
 	off := int(uint32(vm.mem.ReadUint64(acct + jitcore.AsyncCallSite)))
@@ -204,7 +207,11 @@ func (vm *VM) abandonAsync(termFrame, frame mem.Ref, fnIdx int) {
 			return
 		}
 		caller := vm.mem.ReadUint64(acct + jitcore.AsyncCallCaller)
-		vm.leaveAsyncCall(h, hi, acct)
+		if vm.genCall(acct) {
+			vm.leaveGenCall(acct, value.GenCompleted)
+		} else {
+			vm.leaveAsyncCall(h, hi, acct)
+		}
 		frame, fnIdx = mem.Ref(uint32(caller)), int(uint32(caller>>32))
 	}
 }
@@ -213,6 +220,10 @@ func (vm *VM) abandonAsync(termFrame, frame mem.Ref, fnIdx int) {
 // runs: its reaction (the generator, whose frame the parked walk maps, and the result promise) and,
 // for a body on a stack of its own, the caller's handler stack.
 func (vm *VM) markAsyncCharge(acct mem.Ref) {
+	if vm.genCall(acct) {
+		vm.markGenCharge(acct)
+		return
+	}
 	vm.markReaction(uint32(vm.mem.ReadUint64(acct + jitcore.AsyncCallReact)))
 	if hs := vm.mem.ReadUint64(acct + jitcore.AsyncCallHStack); hs&jitcore.AsyncCallSwapped != 0 {
 		vm.tracer.Mark(mem.Ref(uint32(hs)))

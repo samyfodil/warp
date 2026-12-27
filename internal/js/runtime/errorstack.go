@@ -456,7 +456,7 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 			if !vm.emitInlined(t, emit) {
 				return false
 			}
-			if g, found := vm.genStepFrame(frame); found && !emit(g) {
+			if g, found := vm.genStepFrame(frame, fn, native); found && !emit(g) {
 				return false
 			}
 			if !ok { // the segment's Go-entered root, under the builtin that entered it

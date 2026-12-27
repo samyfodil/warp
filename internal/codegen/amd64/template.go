@@ -854,11 +854,17 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0x83, 0x7C, 0x06, byte(mem.CellHeaderSize+value.GenStateOff), byte(value.GenRunning)) // cmp dword [rsi+rax+state], GenRunning
 		t.a.emit(0x74, jitcore.HandoffLen)                                                             // je past the handoff
 		t.handoff()
-	case bytecode.OpYield:
+	case bytecode.OpYield, bytecode.OpYieldStar:
 		// The park: the resume point (c and d, jitcore.ParkOperands), its code offset and the register
-		// the resume value lands in on the running generator, the operand in the scratch words, and a
-		// ParkExit to the driver; an await of an async function's first segment the call kernel
-		// entered (the record's word1, its charge frame) ends the call (jitcore.HandAsyncEnd).
+		// the resume value lands in on the running generator (a delegating park's marked
+		// value.GenYieldStar), the operand in the scratch words, and a ParkExit to the driver; an await
+		// of an async function's first segment the call kernel entered (the record's word1, its charge
+		// frame) ends the call (jitcore.HandAsyncEnd), and a yield of a generator machine code resumed
+		// ends the resume (jitcore.HandGenEnd).
+		yield := uint32(a)
+		if op == bytecode.OpYieldStar {
+			yield |= value.GenYieldStar
+		}
 		t.a.emit(0x8B, 0x87) // mov eax, [rdi+record]
 		t.a.disp(uint32(numRegs) * slotSize)
 		t.a.emit(0x85, 0xC0, 0x74, 0) // test eax, eax; jz the handoff
@@ -866,7 +872,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0xC7, 0x44, 0x06, byte(mem.CellHeaderSize+value.GenPcOff)) // mov dword [rsi+rax+pc], resume
 		t.a.u32(jitcore.ParkResume(c, d))
 		t.a.emit(0xC7, 0x44, 0x06, byte(mem.CellHeaderSize+value.GenYieldOff)) // mov dword [rsi+rax+yield], a
-		t.a.u32(uint32(a))
+		t.a.u32(yield)
 		// The next instruction's code offset, the low word of the exit code the linker patches in.
 		t.a.emit(0x48, 0xB9) // mov rcx, the exit code
 		t.t.Exits = append(t.t.Exits, len(t.a.buf))
@@ -877,15 +883,17 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0xF3, 0x0F, 0x7F, 0x46, byte(mem.HdrScratch2)) // movdqu [rsi+HdrScratch2], xmm0
 		t.a.emit(0xB8)                                          // mov eax, the park's exit code
 		t.a.u32(uint32(ParkExit(c&1 != 0)))
+		t.a.emit(0x4C, 0x8B, 0x97) // mov r10, [rdi+record+8]
+		t.a.disp(uint32(numRegs)*slotSize + 8)
+		t.a.emit(0x4D, 0x85, 0xD2) // test r10, r10
+		plain := t.a.label()
+		t.a.emit(0x74, 0) // jz the ret
+		end := jitcore.HandGenEnd
 		if c&1 != 0 {
-			t.a.emit(0x4C, 0x8B, 0x97) // mov r10, [rdi+record+8]
-			t.a.disp(uint32(numRegs)*slotSize + 8)
-			t.a.emit(0x4D, 0x85, 0xD2) // test r10, r10
-			plain := t.a.label()
-			t.a.emit(0x74, 0) // jz the ret
-			t.a.asyncEnd()
-			t.a.patchRel8(plain, t.a.label())
+			end = jitcore.HandAsyncEnd
 		}
+		t.a.handEnd(end)
+		t.a.patchRel8(plain, t.a.label())
 		t.a.emit(0xC3) // ret
 		t.a.buf[none-1] = byte(len(t.a.buf) - none)
 		t.handoff()
@@ -958,6 +966,13 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0x44, 0x8B, 0x82) // mov r8d, [rdx+d]: the for-of table cell's ref
 		t.a.disp(u.ForOfTable*slotSize + payloadOff)
 		t.call(jitcore.HandIterToArray, jitcore.Ops(a, b, c, 0))
+	case bytecode.OpYieldStarResume:
+		// A sync generator's yield* step (the linker's word): an inner generator whose next is the
+		// intrinsic resumed in machine code in mode next, its result back in the out slot.
+		t.a.emit(0x44, 0x8B, 0x82) // mov r8d, [rdx+d]: the for-of table cell's ref
+		t.a.disp(u.ForOfTable*slotSize + payloadOff)
+		t.call(jitcore.HandYieldStarResume, jitcore.Ops(a, b, c, 0))
+		t.outSlotTo(a)
 	default:
 		if !t.py(op, a, b, c) {
 			t.handoff()
@@ -1998,6 +2013,6 @@ func (b *TemplateBuf) Switch(disc, temp uint16, values []int16) (Template, bool)
 }
 
 // Stubs is BaselineStubs' code, in b's buffers.
-func (b *TemplateBuf) Stubs(metaBase uint16, async bool) (code []byte, retStub, intrStub int) {
-	return b.reset().a.stubs(metaBase, async)
+func (b *TemplateBuf) Stubs(metaBase uint16, end jitcore.HandKernel) (code []byte, retStub, intrStub int) {
+	return b.reset().a.stubs(metaBase, end)
 }

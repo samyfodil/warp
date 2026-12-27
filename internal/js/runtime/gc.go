@@ -342,6 +342,9 @@ func (vm *VM) markRootSet() {
 	for _, v := range vm.closeRoots {
 		vm.markReachable(v)
 	}
+	for _, v := range vm.args.buf[:vm.args.sp] {
+		vm.markReachable(v)
+	}
 	// Exit-protocol roots: the rtVal-store staging slot (live between two ADJACENT service
 	// exits) and the pinned for-of scratch result, whose value entry references live cells
 	// (pinning exempts the cell from sweep but does not mark its referents).
