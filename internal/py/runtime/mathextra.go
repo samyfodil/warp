@@ -1,5 +1,7 @@
 package runtime
 
-func init() {
+func lazyInit37() {
 	modFn("math", "sumprod", mathSumprodFn)
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit37) }

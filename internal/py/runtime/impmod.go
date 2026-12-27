@@ -123,7 +123,7 @@ func sipHash13(k0, k1 uint64, src []byte) uint64 {
 	return v0 ^ v1 ^ v2 ^ v3
 }
 
-func init() {
+func lazyInit26() {
 	impFn := func(name string, lo, hi int, fn func(r *Runtime, args []Value) (Value, error)) {
 		modFn("_imp", name, func(r *Runtime, args []Value) (Value, error) {
 			if err := arity(name, args, lo, hi); err != nil {
@@ -325,3 +325,5 @@ func (r *Runtime) acquireImportLock() error {
 	r.importLockFree = make(chan struct{})
 	return nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit26) }

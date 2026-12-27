@@ -82,6 +82,8 @@ func (loop *EventLoop) rendered(ex *js.Exception) error { return errors.New(ex.E
 
 type EventLoop struct {
 	vm *js.Runtime
+	// bootstrapped runs once, when node's bootstrap is complete (WithBootstrapped).
+	bootstrapped func()
 	// frame is the async context frame currentFrame kept last, which the handles and requests made
 	// in the same context share instead of a pin each.
 	frame js.Value
@@ -381,6 +383,12 @@ func WithStderr(w io.Writer) Option {
 // console.log). The default is os.Stdout.
 func WithStdout(w io.Writer) Option {
 	return func(loop *EventLoop) { loop.stdout = w }
+}
+
+// WithBootstrapped calls f once, on the loop, when node's bootstrap is complete (its
+// markBootstrapComplete), just before the program's own code runs.
+func WithBootstrapped(f func()) Option {
+	return func(loop *EventLoop) { loop.bootstrapped = f }
 }
 
 // Stdout is the writer WithStdout set.

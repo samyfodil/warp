@@ -148,7 +148,7 @@ func (r *Runtime) jsonDecodeError(msg string, doc Value, pos int) error {
 	return r.excError(exc)
 }
 
-func init() {
+func lazyInit34() {
 	spec("_json").accelerator = true
 	modKw("_json", "scanstring", []string{"strict"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
 		if err := arity("scanstring", args, 2, 3); err != nil {
@@ -1074,3 +1074,5 @@ func (r *Runtime) dictPairs(ref mem.Ref) ([]Value, []Value) {
 	}
 	return keys, vals
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit34) }

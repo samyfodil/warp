@@ -614,7 +614,7 @@ func (r *Runtime) csvWriteRow(self, row Value) (Value, error) {
 var csvDialectMembers, csvReaderMembers, csvWriterMembers []member
 var csvDialectAttrs, csvReaderAttrs, csvWriterAttrs []nativeAttr
 
-func init() {
+func lazyInit14() {
 	csvDialectMembers = []member{
 		{"__new__", methodKw("__new__", func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
 			if len(args) == 0 || !isClass(args[0]) {
@@ -891,3 +891,5 @@ func init() {
 		return consts, nil
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit14) }

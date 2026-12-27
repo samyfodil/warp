@@ -229,7 +229,7 @@ func (r *Runtime) textEncoding(encoding Value, stacklevel int) (Value, error) {
 	return r.newStr("locale")
 }
 
-func init() {
+func lazyInit31() {
 	// builtins.open is io.open itself, as init_set_builtins_open makes it.
 	id := modKw("_io", "open", []string{"file", "mode", "buffering", "encoding", "errors", "newline", "closefd", "opener"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) { return r.ioOpen(args, kw) })
 	globalBuiltins["open"] = id
@@ -504,3 +504,5 @@ func (r *Runtime) flushStdio() {
 		}
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit31) }

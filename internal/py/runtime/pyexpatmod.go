@@ -956,7 +956,7 @@ func xpFlag(name string, field func(x *xmlParser) *bool, after func(x *xmlParser
 	})
 }
 
-func init() {
+func lazyInit78() {
 	xpMethod("Parse", 2, 1, 2, func(r *Runtime, x *xmlParser, a []Value) (Value, error) {
 		isFinal := false
 		if a[1].Kind != 0 {
@@ -1427,3 +1427,5 @@ func (r *Runtime) xpErrorsModule() (Value, error) {
 	}
 	return m, nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit78) }

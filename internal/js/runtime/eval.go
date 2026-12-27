@@ -272,6 +272,9 @@ func (vm *VM) evalSourceNamed(name, source string, deletable bool, origin unitOr
 		e = &evalCacheEntry{art: a}
 		evalCachePut(key, e)
 	}
+	if store != nil && (origin.wrapped || name != "" && !deletable) {
+		vm.noteProfiled(e.art, store, key)
+	}
 	return vm.evalUnit(e.art, deletable, key, name, origin)
 }
 

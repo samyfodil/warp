@@ -10,7 +10,7 @@ import (
 // protocol (__reduce_ex__, __reduce__, __getstate__), __sizeof__, __dir__, __subclasshook__, and
 // type's mro, __subclasses__, __prepare__ and __dir__.
 
-func init() {
+func lazyInit49() {
 	defType(tyObject, "__reduce_ex__", func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("__reduce_ex__", args, 2, 2); err != nil {
 			return Value{}, err
@@ -493,3 +493,5 @@ func (r *Runtime) moduleDir(m Value) (Value, error) {
 	keys, _ := r.dictRecords(d)
 	return r.newList(keys)
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit49) }

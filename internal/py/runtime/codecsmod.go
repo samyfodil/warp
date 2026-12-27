@@ -753,7 +753,7 @@ func (r *Runtime) codecPair(out string, n int, isStr bool) (Value, error) {
 	return r.newTuple([]Value{v, Int(int64(n))})
 }
 
-func init() {
+func lazyInit12() {
 	codecFn := func(name string, lo, hi int, fn func(r *Runtime, args []Value) (Value, error)) {
 		modFn("_codecs", name, func(r *Runtime, args []Value) (Value, error) {
 			if err := arity(name, args, lo, hi); err != nil {
@@ -1917,3 +1917,5 @@ func (r *Runtime) dropCodecCache() {
 	}
 	r.codecCache = nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit12) }

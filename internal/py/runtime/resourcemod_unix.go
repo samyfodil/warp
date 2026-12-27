@@ -25,7 +25,7 @@ var rlimInfinity, rlimits = func() (uint64, int) {
 	return math.MaxUint64, 16
 }()
 
-func init() {
+func lazyInit80() {
 	limiter := func(r *Runtime) (hostos.Limiter, error) {
 		l, ok := r.hostOS().Proc.(hostos.Limiter)
 		if !ok {
@@ -241,3 +241,5 @@ func (r *Runtime) structRusage(ru hostos.Rusage) (Value, error) {
 	r.hold(items...)
 	return r.newStructSeq(t, items)
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit80) }

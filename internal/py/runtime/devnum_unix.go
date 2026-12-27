@@ -20,7 +20,7 @@ func (r *Runtime) devConverter(v Value) (uint64, error) {
 	return devTrunc(n.Uint64()), nil
 }
 
-func init() {
+func lazyInit16() {
 	for _, f := range []struct {
 		name string
 		fn   func(uint64) uint32
@@ -45,3 +45,5 @@ func init() {
 		return r.devValue(devMake(uint32(major), uint32(minor)))
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit16) }

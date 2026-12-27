@@ -44,7 +44,7 @@ func hookValue(v Value) Value {
 	return v
 }
 
-func init() {
+func lazyInit107() {
 	for _, trace := range []bool{true, false} {
 		set, get, all := "settrace", "gettrace", "_settraceallthreads"
 		if !trace {
@@ -476,3 +476,5 @@ func (r *Runtime) localsToFast(i int) {
 		r.set(af.frame, reg, v)
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit107) }

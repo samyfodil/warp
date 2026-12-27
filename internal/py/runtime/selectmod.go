@@ -23,7 +23,7 @@ const (
 	plRunning        // a poll() is in progress
 )
 
-func init() {
+func lazyInit83() {
 	modFn("select", "select", func(r *Runtime, args []Value) (Value, error) {
 		if len(args) < 3 || len(args) > 4 {
 			return Value{}, checkPositional("select", len(args), 3, 4)
@@ -498,3 +498,5 @@ func (r *Runtime) selectSelect(rl, wl, xl, timeout Value) (Value, error) {
 	}
 	return r.newTuple(res[:])
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit83) }

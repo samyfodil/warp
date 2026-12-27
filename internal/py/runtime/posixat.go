@@ -29,7 +29,7 @@ func (r *Runtime) pathArgs(args []Value, kw map[string]Value, ps ...*pathT) erro
 	return nil
 }
 
-func init() {
+func lazyInit52() {
 	posixKw("listdir", []string{"path"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
 		p, err := r.dirArg("listdir", args, kw)
 		if err != nil {
@@ -421,3 +421,5 @@ func (r *Runtime) removeAt(p *pathT, dirFd int, dir bool) error {
 	}
 	return r.hostOS().FS.Remove(host)
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit52) }

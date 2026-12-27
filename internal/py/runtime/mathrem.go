@@ -7,7 +7,7 @@ import (
 	"github.com/samyfodil/warp/internal/py/model"
 )
 
-func init() {
+func lazyInit39() {
 	modFn("math", "fmod", mathFmodFn)
 	modFn("math", "remainder", mathRemainderFn)
 	modFn("math", "modf", mathModfFn)
@@ -161,3 +161,5 @@ func (r *Runtime) isclose(args []Value) (Value, error) {
 	d := math.Abs(b - a)
 	return Bool(d <= math.Abs(rel*b) || d <= math.Abs(rel*a) || d <= abs), nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit39) }
