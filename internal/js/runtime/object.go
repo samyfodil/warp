@@ -689,7 +689,7 @@ func (vm *VM) readMember(recv value.Value, objRef, keyRef uint32) (value.Value, 
 						return f(vm, recv, nil)
 					}
 				}
-				if numIdx, ok := canonicalNumericIndex(vm.keyIndexName(keyRef)); ok {
+				if numIdx, ok := canonicalNumericIndex(vm.keyIndexView(keyRef)); ok {
 					if !vm.validIntegerIndex(ta, numIdx) {
 						return value.Undefined, nil
 					}
@@ -815,7 +815,7 @@ func (vm *VM) setInherited(objRef, keyRef uint32, v value.Value) (bool, error) {
 			// success (no coercion, no consulting %TypedArray.prototype%'s accessors), a valid one shadows
 			// onto the Receiver as a fresh own data property (break).
 			if ta := vm.typedArrayParts(p); ta != 0 && !vm.isSymbolKey(keyRef) {
-				if numIdx, ok := canonicalNumericIndex(vm.keyIndexName(keyRef)); ok {
+				if numIdx, ok := canonicalNumericIndex(vm.keyIndexView(keyRef)); ok {
 					if !vm.validIntegerIndex(ta, numIdx) {
 						return true, nil
 					}
@@ -960,7 +960,7 @@ func (vm *VM) createDataOnReceiver(keyRef uint32, v, receiver value.Value) (bool
 		return false, err
 	}
 	if ta := vm.typedArrayParts(rref); ta != 0 && !vm.isSymbolKey(keyRef) { // TypedArray receiver: [[DefineOwnProperty]] (invalid index → false, no coercion)
-		if idx, ok := canonicalNumericIndex(vm.keyIndexName(keyRef)); ok {
+		if idx, ok := canonicalNumericIndex(vm.keyIndexView(keyRef)); ok {
 			return vm.typedArrayDefineIndex(ta, idx, dataDescriptor(v))
 		}
 	}
@@ -1218,6 +1218,7 @@ func (vm *VM) enumKeys(v value.Value) (value.Value, error) {
 		// (trap, or a forward to the target) continues the walk. Reading the slot stopped the walk dead
 		// at a proxy — a Proxy used as a prototype contributed NO keys, and a Proxy source contributed
 		// only its own level, silently losing every inherited key.
+		defer vm.releaseRoots(vm.holdRoots())
 		for o, proxyLinks := v.Ref(), 0; o != 0; {
 			levelStart := len(keys) // OrdinaryOwnPropertyKeys order is per-object: index keys ascending first
 			t, h, isProxy := vm.proxyParts(o)
@@ -1228,7 +1229,9 @@ func (vm *VM) enumKeys(v value.Value) (value.Value, error) {
 				}
 				// Only [[OwnPropertyKeys]] runs here. EnumerateObjectProperties calls [[GetOwnProperty]] on
 				// each key AT VISIT TIME (forInAlive, see forInVisit), so running the trap up front would
-				// freeze enumerability early and emit the traps in the wrong order.
+				// freeze enumerability early and emit the traps in the wrong order. The level, which a
+				// getPrototypeOf trap may have made, is held by nothing else while that trap runs.
+				vm.holdRoots(vm.refValue(o))
 				pk, err := vm.proxyOwnKeys(t, h)
 				if err != nil {
 					return value.Undefined, err
@@ -1445,11 +1448,11 @@ func (vm *VM) deleteProp(objRef, keyRef uint32) bool {
 	// cannot be deleted). The entry walk below only sees named properties, never the dense vector.
 	if !vm.isSymbolKey(keyRef) {
 		if cell, isDict := vm.arrayInternal(objRef); cell != 0 {
-			if vm.keyIndexName(keyRef) == "length" {
+			if vm.keyIndexView(keyRef) == "length" {
 				return false // an array's "length" is a non-configurable own property — never deletable
 			}
 			if isDict {
-				if idx, ok := canonicalIndexString(vm.keyIndexName(keyRef)); ok {
+				if idx, ok := canonicalIndexString(vm.keyIndexView(keyRef)); ok {
 					if _, flags, found := vm.dictGet(cell, idx); found {
 						if flags&value.PropConfigurable == 0 {
 							return false // a non-configurable index can't be deleted
@@ -1465,7 +1468,7 @@ func (vm *VM) deleteProp(objRef, keyRef uint32) bool {
 				// Only an index within the dense capacity is a real dense slot; an index in the sparse tail
 				// [cap, length) is a hole or a named entry — rawSlot/setElemAt there would read/write out of
 				// bounds, so let it fall through to the entry walk below.
-				if idx, ok := canonicalIndexString(vm.keyIndexName(keyRef)); ok && idx < vm.readU32(elems, value.ElemCapOff) {
+				if idx, ok := canonicalIndexString(vm.keyIndexView(keyRef)); ok && idx < vm.readU32(elems, value.ElemCapOff) {
 					if vm.densePresent(elems, idx) {
 						if vm.elemFlags(elems, idx)&value.PropConfigurable == 0 {
 							return false
@@ -1520,7 +1523,7 @@ func (vm *VM) deleteProp(objRef, keyRef uint32) bool {
 	// (the shared box survives on the parameter; the index is gone). Drop it from the [[ParameterMap]].
 	// An object with no internal cell is no Arguments object: its key's text is not read.
 	if vm.objInternal(objRef) != 0 && !vm.isSymbolKey(keyRef) {
-		if idx, ok := canonicalIndexString(vm.keyIndexName(keyRef)); ok {
+		if idx, ok := canonicalIndexString(vm.keyIndexView(keyRef)); ok {
 			vm.argUnmap(objRef, idx)
 		}
 	}
@@ -2395,6 +2398,15 @@ func (vm *VM) keyName(keyRef uint32) string {
 // key or "length" for: "" for a symbol and for an interned key that is neither "length" nor canonical
 // numeric, which no such case matches, so that text is not copied.
 func (vm *VM) keyIndexName(keyRef uint32) string {
+	if s := vm.keyIndexView(keyRef); s == "" || keyRef == vm.lengthKey && keyRef != 0 {
+		return s
+	}
+	return vm.mem.ReadString(mem.Ref(keyRef))
+}
+
+// keyIndexView is keyIndexName without the copy: the text aliases the arena, good until it next
+// allocates, for a test that keeps nothing of it.
+func (vm *VM) keyIndexView(keyRef uint32) string {
 	if vm.isSymbolKey(keyRef) {
 		return ""
 	}
@@ -2404,7 +2416,7 @@ func (vm *VM) keyIndexName(keyRef uint32) string {
 		}
 		return ""
 	}
-	return vm.mem.ReadString(keyRef)
+	return vm.mem.ViewString(mem.Ref(keyRef))
 }
 
 // internedKey reports whether keyRef is an interned string, the one key its text has.
@@ -2516,6 +2528,7 @@ func (vm *VM) chainHasProxy(objRef uint32) bool {
 // non-enumerable implicit `length`, and let an out-of-range index walk past a typed array that
 // [[HasProperty]] stops dead.
 func (vm *VM) forInVisit(objRef, keyRef uint32, name string) (bool, error) {
+	defer vm.releaseRoots(vm.holdRoots())
 	for o, proxyLinks := objRef, 0; o != 0; {
 		t, h, isProxy := vm.proxyParts(o)
 		if !isProxy {
@@ -2534,6 +2547,7 @@ func (vm *VM) forInVisit(objRef, keyRef uint32, name string) (bool, error) {
 		if proxyLinks > enumMaxProxyLinks { // only a proxy link can close a cycle — see enumMaxProxyLinks
 			return false, vm.throwRange("Maximum call stack size exceeded")
 		}
+		vm.holdRoots(vm.refValue(o)) // as enumKeys holds a level across its trap
 		desc, err := vm.proxyGetOwnProperty(t, h, keyRef)
 		if err != nil {
 			return false, err // a revoked proxy, or a throwing trap: the visit propagates it

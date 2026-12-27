@@ -93,8 +93,10 @@ func (vm *VM) beginCensuses() {
 	vm.tracer.Weak = vm.tracer.Weak[:0]
 }
 
-// driven reports whether genCell's frame is being driven (genRoots).
-func (vm *VM) driven(genCell uint32) bool { return slices.Contains(vm.genRoots, genCell) }
+// driven reports whether genCell's frame is being driven (genRoots, or a resume machine code made).
+func (vm *VM) driven(genCell uint32) bool {
+	return slices.Contains(vm.genRoots, genCell) || vm.genCallDriven(genCell)
+}
 
 // verifyMarking checks an incremental mark at its final pause (tests, incVerifyForTest), before the
 // weak passes and the sweep: every cell a fresh marking from the roots reaches must be marked or

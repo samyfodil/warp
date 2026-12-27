@@ -99,7 +99,7 @@ func (vm *VM) targetSet(targetRef, keyRef uint32, v value.Value) (bool, error) {
 	if vm.isSymbolKey(keyRef) {
 		return vm.setPropResult(targetRef, keyRef, v)
 	}
-	if vm.internedKey(keyRef) && vm.keyIndexName(keyRef) == "" {
+	if vm.internedKey(keyRef) && vm.keyIndexView(keyRef) == "" {
 		return vm.setMemberRefResult(targetRef, keyRef, v)
 	}
 	return vm.setMemberResult(targetRef, vm.mem.ReadString(keyRef), v) // array-aware
@@ -165,7 +165,7 @@ func (vm *VM) proxySet(targetRef, handlerRef, keyRef uint32, v, receiver value.V
 		// write land on the receiver, not the target. targetSet would wrongly use the target.
 		return vm.setWithReceiver(vm.refValue(targetRef), keyRef, v, receiver)
 	}
-	res, err := vm.Call(trap, vm.refValue(handlerRef), []value.Value{vm.refValue(targetRef), vm.keyValue(keyRef), v, receiver})
+	res, err := vm.call4(trap, vm.refValue(handlerRef), vm.refValue(targetRef), vm.keyValue(keyRef), v, receiver)
 	if err != nil {
 		return false, err
 	}
@@ -1137,7 +1137,18 @@ func (vm *VM) proxyOwnKeysFiltered(targetRef, handlerRef uint32, wantSymbols boo
 
 // ── trap dispatchers (apply / construct — callable proxies) ───────────────────────────
 
+// holdProxyParts holds a called proxy's target and handler (closeRoots) and returns the mark that
+// releases them: the proxy may be held by Go alone (a trap, a super constructor), and the trap's
+// lookup runs script that can collect. A revoked proxy has no handler, and getTrap throws for it.
+func (vm *VM) holdProxyParts(targetRef, handlerRef uint32) int {
+	if handlerRef == 0 {
+		return vm.holdRoots()
+	}
+	return vm.holdRoots(vm.refValue(targetRef), vm.refValue(handlerRef))
+}
+
 func (vm *VM) proxyCall(targetRef, handlerRef uint32, thisArg value.Value, args []value.Value) (value.Value, error) {
+	defer vm.releaseRoots(vm.holdProxyParts(targetRef, handlerRef))
 	trap, err := vm.getTrap(handlerRef, "apply")
 	if err != nil {
 		return value.Undefined, err
@@ -1153,6 +1164,7 @@ func (vm *VM) proxyCall(targetRef, handlerRef uint32, thisArg value.Value, args 
 }
 
 func (vm *VM) proxyConstruct(targetRef, handlerRef uint32, args []value.Value, newTarget value.Value) (value.Value, error) {
+	defer vm.releaseRoots(vm.holdProxyParts(targetRef, handlerRef))
 	trap, err := vm.getTrap(handlerRef, "construct")
 	if err != nil {
 		return value.Undefined, err

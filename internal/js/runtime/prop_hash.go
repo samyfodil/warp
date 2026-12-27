@@ -60,7 +60,7 @@ func (vm *VM) objHashAfterAppend(objRef, keyRef, cellRef uint32, eOff int, newCo
 	// (read on %Object.prototype% by the fold's inherited-index guard). Set-only, never cleared on
 	// delete. A symbol key is never an index, and ReadString on a symbol cell would be garbage.
 	if !vm.isSymbolKey(keyRef) {
-		if _, ok := canonicalIndexString(vm.keyIndexName(keyRef)); ok {
+		if _, ok := canonicalIndexString(vm.keyIndexView(keyRef)); ok {
 			vm.writeU32(objRef, value.ObjFlagsOff, vm.readU32(objRef, value.ObjFlagsOff)|value.ObjHasIndexedEntry)
 			vm.dropIdxMemo()
 		}

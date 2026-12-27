@@ -897,7 +897,11 @@ func (r *Runtime) fillSetAttr(s *icSites, e int, obj Value, name string) {
 		return
 	}
 	if p, ok := r.lookup(cls, name); ok && r.isMember(p) {
-		// A __slots__ member: setAttrPlain's memberSet.
+		// A __slots__ member: setAttrPlain's memberSet, located in the slot values as a load's is.
+		if key, j, i, ok := r.memberSite(obj, p); ok {
+			r.icSet(s, e, value.PyICDataDesc, version, uint32(cls.Payload), key, j, i+1, p)
+			return
+		}
 		r.icSet(s, e, value.PyICDataDesc, version, uint32(cls.Payload), k, 0, 0, p)
 		return
 	} else if ok && (r.isNativeAttr(p) || r.isProperty(p) || isInstance(p)) {

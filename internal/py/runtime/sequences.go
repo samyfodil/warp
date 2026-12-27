@@ -3,6 +3,7 @@ package runtime
 import (
 	"math"
 	"math/bits"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -261,8 +262,16 @@ func (r *Runtime) setSlice(obj, lo, hi, st, val Value) error {
 				return mismatch()
 			}
 		}
+		// list_ass_subscript lets go of the old items after the store, from the first.
+		e := r.listItems(ref)
+		old := make([]Value, len(xs))
 		for i, x := range xs {
-			r.listSet(ref, int(start+int64(i)*step), x)
+			at := int(start + int64(i)*step)
+			old[i] = r.elemAt(e, at)
+			r.setElemFresh(e, at, x)
+		}
+		for _, v := range old {
+			r.decRef(v)
 		}
 		return nil
 	}
@@ -272,9 +281,16 @@ func (r *Runtime) setSlice(obj, lo, hi, st, val Value) error {
 		return err
 	}
 	e := r.listItems(ref)
+	// list_ass_slice lets go of the old items after the store, from the last.
+	old := make([]Value, 0, hi64-lo64)
 	for i := lo64; i < hi64; i++ {
-		r.decRef(r.elemAt(e, int(i)))
+		old = append(old, r.elemAt(e, int(i)))
 	}
+	defer func() {
+		for _, v := range slices.Backward(old) {
+			r.decRef(v)
+		}
+	}()
 	body := r.elemSlots(e)
 	tail := body[mem.SlotSize*hi64 : mem.SlotSize*n]
 	copy(body[mem.SlotSize*(lo64+int64(len(xs))):], tail)

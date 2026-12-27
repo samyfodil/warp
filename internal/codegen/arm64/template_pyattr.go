@@ -633,12 +633,11 @@ func (t *tmpl) pyGetAttr(a, b uint16, site uint32) {
 	t.pyWriteOver(a)
 }
 
-// pyMemberValue loads into X13 and X15 the slot member's value a PyICDataDesc cache entry at X9
-// locates (its aux the member's index plus one) in the slot values of the receiver, cell address X14,
-// a plain instance of the entry's class (py/runtime memberGet); an entry of another descriptor, slot
-// values at another entry or too short, or a member with no value joins slow. It uses X10, X12 to
-// X14.
-func (t *tmpl) pyMemberValue(s *pySlow) {
+// pyMemberSlot leaves in X10 the slot member's slot of a PyICDataDesc cache entry at X9 (its aux the
+// member's index plus one) less the elements' header and slots offset, in the slot values of the
+// receiver (cell address X14), whose cell address it leaves in X14; an entry of another descriptor
+// or slot values at another entry or too short join slow. It uses X12 and X13.
+func (t *tmpl) pyMemberSlot(s *pySlow) {
 	t.a.ldrW(12, 9, value.PyICAuxOff)
 	s.cbs = append(s.cbs, len(t.a.buf))
 	t.a.emit32(0x34000000 | 12) // cbz w12: another descriptor
@@ -652,7 +651,17 @@ func (t *tmpl) pyMemberValue(s *pySlow) {
 	t.a.ldrW(13, 10, mem.CellHeaderSize+value.ElemLengthOff)
 	t.a.emit32(0x6B0D019F) // cmp w12, w13
 	s.conds = append(s.conds, t.a.bCond(condHS))
+	t.a.emit32(0xAA0A03EE)                               // mov x14, x10
 	t.a.emit32(0x8B000000 | 12<<16 | 4<<10 | 10<<5 | 10) // add x10, x10, x12, lsl #4
+}
+
+// pyMemberValue loads into X13 and X15 the slot member's value a PyICDataDesc cache entry at X9
+// locates (its aux the member's index plus one) in the slot values of the receiver, cell address X14,
+// a plain instance of the entry's class (py/runtime memberGet); an entry of another descriptor, slot
+// values at another entry or too short, or a member with no value joins slow. It uses X10, X12 to
+// X14.
+func (t *tmpl) pyMemberValue(s *pySlow) {
+	t.pyMemberSlot(s)
 	t.a.ldrX(13, 10, mem.CellHeaderSize+value.ElemSlotsOff)
 	t.a.ldrX(15, 10, mem.CellHeaderSize+value.ElemSlotsOff+payloadOff)
 	t.a.cmpXImm(13, uint32(value.KindMissing))
@@ -677,6 +686,7 @@ func (t *tmpl) pySetAttr(a, c uint16, site uint32) {
 	t.a.cmpXImm(8, uint32(model.KObj))
 	s.conds = append(s.conds, t.a.bCond(condNE))
 	plain := t.pyKindIs(value.PyICInstStore)
+	member := t.pyKindIs(value.PyICDataDesc)
 	t.pyKindNot(value.PyICInstStore|value.PyICShaped, &s)
 	t.a.ldrW(12, 9, value.PyICAuxOff)
 	t.a.ldrW(13, 14, mem.CellHeaderSize+value.ObjShapeOff)
@@ -715,6 +725,14 @@ func (t *tmpl) pySetAttr(a, c uint16, site uint32) {
 		t.pyPlainGuard(s)
 		t.pyAttrBarrier(c, s)
 		t.pyDirectEntry(s, false)
+		t.jmpTo(found)
+	})
+	cold([]int{member}, func(s *pySlow) {
+		// A slot member's: its slot in the slot values, the cell the barrier sees.
+		t.pyPlainGuard(s)
+		t.pyMemberSlot(s)
+		t.pyAttrBarrier(c, s)
+		t.a.emit32(0x91000000 | (mem.CellHeaderSize+value.ElemSlotsOff)<<10 | 10<<5 | 12) // add x12, x10, the slots
 		t.jmpTo(found)
 	})
 	cold([]int{appended}, func(s *pySlow) {

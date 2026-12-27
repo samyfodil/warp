@@ -207,7 +207,7 @@ func modKw(mod, name string, names []string, impl kwImpl) int {
 	sig, checked := cpythonSigs[mod+"."+name]
 	builtins[id].kw = func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
 		if checked {
-			if _, err := sig.check(r.publishedName(mod), name, args, kwn, kwv); err != nil {
+			if err := sig.valid(r.publishedName(mod), name, args, kwn, kwv); err != nil {
 				return Value{}, err
 			}
 		}

@@ -106,14 +106,16 @@ func pyEnumerate(b *kbuild.B) {
 // pyIntDigits is the most decimal digits of a str int() parses; a longer one declines.
 const pyIntDigits = 18
 
-// pyInt is int(), int(x) of an int or a bool, and int(s) of an exact str of an optional sign and one
-// to pyIntDigits ASCII decimal digits, as py/runtime's toInt makes them: an int.
+// pyInt is int(), int(x) of an int or a bool, int(f) of a float, truncated as float.__trunc__ does,
+// and int(s) of an exact str of an optional sign and one to pyIntDigits ASCII decimal digits, as
+// py/runtime's toInt makes them: an int.
 func pyInt(b *kbuild.B) {
 	b.If(b.Zero(b.Argc()), func() { b.AnswerKind(model.KInt, b.Const(0)) })
 	b.If(b.Ne(b.Argc(), b.Const(1)), b.Decline)
 	x := b.Arg(0)
 	b.If(b.Eq(x.Kind, b.Const(model.KInt)), func() { b.Answer(x.Kind, x.Payload) })
 	b.If(b.Eq(x.Kind, b.Const(model.KBool)), func() { b.AnswerKind(model.KInt, x.Payload) })
+	b.If(b.Eq(x.Kind, b.Const(model.KFloat)), func() { pyFloatToIntOf(b, x.Payload, 0) })
 	s := pyExactStr(b, x)
 	n := b.Load32(s, cellBody)
 	p := pyStrBytes(b, s)
