@@ -21,7 +21,10 @@ import (
 // rest of the call (pyBuiltinTail), and typed, where a class's call whose plan has no __init__ comes
 // in with X16 the table's word and X11 object's type id: object's entry, whose kernel makes its
 // instance.
-func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, s *pySlow) (fn, tail, typed int) {
+func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, s *pySlow) (fn, tail, typed, entry int) {
+	if !method {
+		t.a.movImm64(3, 0) // not bound
+	}
 	sb := t.slot(b)
 	t.ldrAbs(9, regWindow, sb)
 	t.ldrAbs(11, regWindow, sb+payloadOff) // x11: the builtin's id
@@ -36,6 +39,7 @@ func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, s *pySlow) (fn, tail, typ
 	t.a.emit32(0xB85F8000 | 17<<5 | 17)          // ldur w17, [x17, #-8]: the builtins' count
 	t.a.emit32(0x8B000000 | 17<<16 | 11<<5 | 11) // add x11, x11, x17: the type's entry
 	t.a.patchBCond(builtin, len(t.a.buf))
+	entry = len(t.a.buf)
 	t.a.emit32(0xD340FC00 | 32<<16 | 16<<5 | 17) // lsr x17, x16, #32: the entries
 	t.a.emit32(0xEB00001F | 17<<16 | 11<<5)      // cmp x11, x17
 	s.conds = append(s.conds, t.a.bCond(condHS))
@@ -59,6 +63,22 @@ func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, s *pySlow) (fn, tail, typ
 		t.a.patchCbz(bound, len(t.a.buf))
 	}
 	t.a.addX(14, regWindow, 14)
+	var boundRecv []int
+	if !method {
+		// Bound: self is the receiver when the entry takes one, else the first argument (X3 2).
+		plain := len(t.a.buf)
+		t.a.emit32(0xB4000000 | 3) // cbz x3: not bound
+		withRecv := len(t.a.buf)
+		t.a.emit32(0x37000000 | 24<<19 | 12) // tbnz w12, #24: a receiver
+		t.a.emit32(0x91000400 | 15<<5 | 15)  // add x15, x15, #1
+		t.a.movImm64(3, 2)
+		t.a.emit32(0x6F00E400) // movi v0.2d, #0: unbound
+		boundRecv = append(boundRecv, t.a.bUncond())
+		t.a.patchTbz(withRecv, len(t.a.buf))
+		t.pyMethodFieldQ(b, 1, 10)
+		boundRecv = append(boundRecv, t.a.bUncond())
+		t.a.patchCbz(plain, len(t.a.buf))
+	}
 	norecv := len(t.a.buf)
 	t.a.emit32(0x36000000 | 24<<19 | 12) // tbz w12, #24: no receiver
 	s.cbs = append(s.cbs, len(t.a.buf))
@@ -69,6 +89,9 @@ func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, s *pySlow) (fn, tail, typ
 	t.a.patchTbz(norecv, len(t.a.buf))
 	t.a.emit32(0x6F00E400) // movi v0.2d, #0: unbound
 	t.a.patchBUncond(recv, len(t.a.buf))
+	for _, j := range boundRecv {
+		t.a.patchBUncond(j, len(t.a.buf))
+	}
 	t.a.emit32(0x53105C00 | 12<<5 | 10) // ubfx w10, w12, #16, #8: the count the kernel takes
 	t.a.cmpXImm(10, mem.PyBKAnyArgc)
 	anyc := t.a.bCond(condEQ)
@@ -88,9 +111,23 @@ func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, s *pySlow) (fn, tail, typ
 	t.a.emit32(0xF81F0000 | 16<<5 | 4)                // stur x4, [x16, #-16]: the entry
 	t.a.emit32(0x3D800000 | 16<<5)                    // str q0, [x16]: the receiver
 	t.a.emit32(0x3DC00000 | sb/16<<10 | regWindow<<5) // ldr q0, [x0, b]
-	t.a.emit32(0x3D800000 | 1<<10 | 16<<5)            // str q0, [x16, #16]: the callee
-	t.a.emit32(0x91000000 | 32<<10 | 16<<5 | 17)      // add x17, x16, #32
-	t.a.emit32(0xAA0F03EA)                            // mov x10, x15
+	if !method {
+		plain := len(t.a.buf)
+		t.a.emit32(0xB4000000 | 3) // cbz x3: not bound
+		t.pyMethodFieldQ(b, 0, 10)
+		t.a.patchCbz(plain, len(t.a.buf))
+	}
+	t.a.emit32(0x3D800000 | 1<<10 | 16<<5)       // str q0, [x16, #16]: the callee
+	t.a.emit32(0x91000000 | 32<<10 | 16<<5 | 17) // add x17, x16, #32
+	t.a.emit32(0xAA0F03EA)                       // mov x10, x15
+	if !method {
+		t.a.cmpXImm(3, 2) // self the first argument
+		notFirst := t.a.bCond(condNE)
+		t.pyMethodFieldQ(b, 1, 7)
+		t.a.emit32(0x3C810400 | 17<<5)      // str q0, [x17], #16
+		t.a.emit32(0xD1000400 | 10<<5 | 10) // sub x10, x10, #1
+		t.a.patchBCond(notFirst, len(t.a.buf))
+	}
 	loop := len(t.a.buf)
 	done := len(t.a.buf)
 	t.a.emit32(0xB4000000 | 10)         // cbz x10
@@ -122,7 +159,7 @@ func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, s *pySlow) (fn, tail, typ
 	t.ldrWAt(10, 16, mem.PyBKHitsOff)
 	t.a.emit32(0x11000400 | 10<<5 | 10) // add w10, w10, #1
 	t.strWAt(10, 16, mem.PyBKHitsOff)
-	return fn, t.a.bUncond(), typed
+	return fn, t.a.bUncond(), typed, entry
 }
 
 // pyLetResult stands in the list of references a builtin call lets go of for the answer itself, in
@@ -204,4 +241,17 @@ func (t *tmpl) pyBuiltinTail(a, b, c uint16) {
 		t.pyIncRefLive(7, 8)
 	}
 	t.handoff()
+}
+
+// pyMethodFieldQ loads into Q0 field i of the bound method record (model.RecMethod) in slot b: 0 its
+// function, 1 its self. It uses register r.
+func (t *tmpl) pyMethodFieldQ(b uint16, i uint32, r byte) {
+	t.ldrWAt(r, regWindow, t.slot(b)+payloadOff)
+	t.a.addX(r, regArena, r)
+	t.a.emit32(0x3CC00000 | pyMethodField(i)<<12 | uint32(r)<<5) // ldur q0, [r, #field i]| pyMethodField(i)<<12 | 10<<5) // ldur q0, [x10, #field i]
+}
+
+// pyMethodField is the offset in a bound method's record of field i's kind.
+func pyMethodField(i uint32) uint32 {
+	return mem.CellHeaderSize + value.ElemSlotsOff + (i+1)*mem.SlotSize
 }

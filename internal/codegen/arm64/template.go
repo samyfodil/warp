@@ -964,9 +964,12 @@ type tmpl struct {
 	// instruction, records; pySpecial is the slots such a call copies to its callee's parameters, the
 	// method at pySpecialOff in its class's plan, pySpecialName, when not 0, the interned key of a str
 	// it passes after them, and pyName the name of an attribute load's attribute (0: unknown).
-	pyCalls       bool
-	pyPC          uint32
-	pySpecial     []uint16
+	pyCalls   bool
+	pyPC      uint32
+	pySpecial []uint16
+	// pyBound is a call template's call of a bound method of a Python function: self, from the method,
+	// counted one more, is the first parameter and the function the record's.
+	pyBound       bool
 	pySpecialOff  uint32
 	pySpecialName uint32
 	pyName        uint32
