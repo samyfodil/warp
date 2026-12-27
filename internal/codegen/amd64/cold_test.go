@@ -114,7 +114,7 @@ func checkCold(tp Template, cold int, refs []int, reload int, kernels []KernelRe
 					disp = int(a)
 				case x86asm.Mem:
 					if a.Base == x86asm.RIP {
-						disp = int(a.Disp)
+						disp = int(int32(a.Disp))
 					}
 				}
 			}
