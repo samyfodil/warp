@@ -150,6 +150,9 @@ func (u *codeUnit) constAt(r *Runtime, i int) Value { return r.slot(u.consts, me
 type fnCall struct {
 	slots, params  int
 	simple, direct bool
+	// kwonly: keyword-only parameters, each with a constant default, and no *args or **kwargs: a
+	// call template binds the positionals and fills the rest from the linked defaults.
+	kwonly bool
 }
 
 // noCall is the fnCall of a dropped unit's function.
@@ -167,6 +170,9 @@ func fnCalls(art *bytecode.Artifact) []fnCall {
 			slots: int(f.NumRegs), params: int(f.NumParams),
 			simple: !pf.VarArgs && !pf.VarKw && pf.KwOnly == 0,
 			direct: pf.Frees == 0 && !pf.Generator && !pf.Coroutine,
+		}
+		if !pf.VarArgs && !pf.VarKw && pf.KwOnly != 0 && len(pf.KwDefaults) == int(pf.KwOnly) && !slices.Contains(pf.KwDefaults, -1) {
+			out[i].kwonly = true
 		}
 	}
 	return out

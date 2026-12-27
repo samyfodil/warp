@@ -453,6 +453,11 @@ const (
 // PushFrameNoZero writes it in the frame's header.
 const PyTabSlotsOff = 48
 
+// PyTabKwOnlyOff is a Python entry's u32 count of keyword-only parameters, the last of its parameters
+// (FnTabParamsOff), which no positional argument binds: a call template fills them from the linked
+// defaults.
+const PyTabKwOnlyOff = 52
+
 // A Python call record is the two slots after the callee's registers (at FnTabMetaOff in its window),
 // written by the call template: the caller's HdrCurrent word, the address the return jumps to, the
 // call instruction, the caller's constant pool offset and, for a class call, the __init__ function
