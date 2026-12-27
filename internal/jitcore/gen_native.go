@@ -1107,6 +1107,8 @@ func genPySetIsSuperset()
 
 func genPySetRemove()
 
+func genPySetSlice()
+
 func genPySorted()
 
 func genPySortedKw()

@@ -21,7 +21,10 @@ import (
 // the out slot, which is counted one reference more (a dead object hands off as a decline does) and
 // the entry's count of answered calls one more. It returns the jump to the rest of the call
 // (pyBuiltinTail).
-func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, slow *[]int) int {
+func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, boundJump int, slow *[]int) int {
+	if boundJump >= 0 {
+		t.a.emit(0x45, 0x31, 0xDB) // xor r11d, r11d: not bound
+	}
 	t.pyLoadReg(pcRAX, slot(b)+payloadOff)                            // rax: the builtin's id
 	t.pcMem(true, []byte{0x8B}, pcR9, pcRSI, mem.HdrPyBuiltinKernels) // r9: the entries and their count
 	t.a.emit(0x48, 0x81, 0xBF)                                        // cmp qword [rdi+b kind], KBuiltin
@@ -44,6 +47,9 @@ func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, slow *[]int) int {
 	t.pyArenaMem(false, []byte{0x8B}, pcR10, pcRSI, pcR10, 0xFFFFFFF8) // mov r10d, the builtins' count
 	t.a.emit(0x4C, 0x01, 0xD0)                                         // add rax, r10: the type's entry
 	t.a.patchRel32At(builtin, t.a.label())
+	if boundJump >= 0 {
+		t.a.patchRel32At(boundJump, t.a.label())
+	}
 	t.a.emit(0x4D, 0x89, 0xCA)     // mov r10, r9
 	t.a.emit(0x49, 0xC1, 0xEA, 32) // shr r10, 32
 	t.a.emit(0x4C, 0x39, 0xD0)     // cmp rax, r10
@@ -71,6 +77,24 @@ func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, slow *[]int) int {
 		t.a.u32(uint32(c - 1))
 		t.a.patchRel32At(bound, t.a.label())
 	}
+	var boundRecv []int
+	if boundJump >= 0 {
+		// Bound: self is the receiver when the entry takes one, else the first argument (R11D 2).
+		t.a.emit(0x45, 0x85, 0xDB) // test r11d, r11d
+		plain := t.a.jLongCond(0x84)
+		t.a.emit(0x0F, 0xBA, 0xE3, 24) // bt ebx, the receiver bit
+		withRecv := t.a.jLongCond(0x82)
+		t.a.emit(0x49, 0xFF, 0xC5)       // inc r13
+		t.a.emit(0x41, 0xBB, 2, 0, 0, 0) // mov r11d, 2
+		t.a.emit(0x0F, 0x57, 0xC0)       // xorps xmm0, xmm0: unbound
+		first := t.pyJmp()
+		t.a.patchRel32At(withRecv, t.a.label())
+		t.pcMem(false, []byte{0x8B}, pcR10, pcRDI, slot(b)+payloadOff) // mov r10d, the method record
+		t.a.emit(0xF3)
+		t.pyArenaMem(false, []byte{0x0F, 0x6F}, 0, pcRSI, pcR10, pyMethodField(1)) // movdqu xmm0, its self
+		boundRecv = append(boundRecv, first, t.pyJmp())
+		t.a.patchRel32At(plain, t.a.label())
+	}
 	t.a.emit(0x0F, 0xBA, 0xE3, 24) // bt ebx, the receiver bit
 	norecv := t.a.jLongCond(0x83)
 	t.a.emit(0x4D, 0x85, 0xED) // test r13, r13
@@ -83,6 +107,7 @@ func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, slow *[]int) int {
 	t.a.patchRel32At(norecv, t.a.label())
 	t.a.emit(0x0F, 0x57, 0xC0) // xorps xmm0, xmm0: unbound
 	t.a.patchRel32At(recv, t.a.label())
+	t.patchAll(boundRecv)
 	t.a.emit(0x89, 0xD8)       // mov eax, ebx
 	t.a.emit(0xC1, 0xE8, 16)   // shr eax, 16
 	t.a.emit(0x0F, 0xB6, 0xC0) // movzx eax, al: the count the kernel takes
@@ -107,10 +132,30 @@ func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, slow *[]int) int {
 	t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR9, 0) // movdqu [rsi+r9], xmm0: the receiver
 	t.a.emit(0xF3, 0x0F, 0x6F, 0x87)                           // movdqu xmm0, [rdi+b]
 	t.a.u32(slot(b))
+	if boundJump >= 0 {
+		t.a.emit(0x45, 0x85, 0xDB) // test r11d, r11d
+		plain := t.a.jLongCond(0x84)
+		t.pcMem(false, []byte{0x8B}, pcR10, pcRDI, slot(b)+payloadOff) // mov r10d, the method record
+		t.a.emit(0xF3)
+		t.pyArenaMem(false, []byte{0x0F, 0x6F}, 0, pcRSI, pcR10, pyMethodField(0)) // movdqu xmm0, its function
+		t.a.patchRel32At(plain, t.a.label())
+	}
 	t.a.emit(0xF3)
 	t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR9, 16) // movdqu [rsi+r9+16], xmm0: the callee
 	t.a.emit(0x4D, 0x8D, 0x51, 32)                              // lea r10, [r9+32]
 	t.a.emit(0x4C, 0x89, 0xE9)                                  // mov rcx, r13
+	if boundJump >= 0 {
+		t.a.emit(0x41, 0x83, 0xFB, 2) // cmp r11d, 2: self the first argument
+		notFirst := t.a.jLongCond(0x85)
+		t.pcMem(false, []byte{0x8B}, pcRAX, pcRDI, slot(b)+payloadOff) // mov eax, the method record
+		t.a.emit(0xF3)
+		t.pyArenaMem(false, []byte{0x0F, 0x6F}, 0, pcRSI, pcRAX, pyMethodField(1)) // movdqu xmm0, its self
+		t.a.emit(0xF3)
+		t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcR10, 0) // movdqu [rsi+r10], xmm0
+		t.a.emit(0x49, 0x83, 0xC2, 16)                              // add r10, 16
+		t.a.emit(0x48, 0xFF, 0xC9)                                  // dec rcx
+		t.a.patchRel32At(notFirst, t.a.label())
+	}
 	loop := t.a.label()
 	t.a.emit(0x48, 0x85, 0xC9) // test rcx, rcx
 	t.a.emit(0x74, 0)          // jz past
@@ -233,4 +278,10 @@ func (t *tmpl) pyLoadLet(r uint16) {
 	t.pcMem(true, []byte{0x8B}, pcRCX, pcRSI, mem.HdrStackSP)
 	t.pyArenaMem(true, []byte{0x8B}, pcR12, pcRSI, pcRCX, mem.FrameHeaderSize)
 	t.pyArenaMem(true, []byte{0x8B}, pcR13, pcRSI, pcRCX, mem.FrameHeaderSize+payloadOff)
+}
+
+// pyMethodField is the offset in a bound method's record (model.RecMethod) of field i's kind: 0 the
+// function, 1 its self.
+func pyMethodField(i uint32) uint32 {
+	return mem.CellHeaderSize + value.ElemSlotsOff + (i+1)*mem.SlotSize
 }

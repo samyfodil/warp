@@ -33,7 +33,8 @@ func (r *Runtime) publishNative(u *codeUnit, fi int, n *nativeFn) {
 	}
 	pf := r.pyFunc(fi)
 	flags := uint32(mem.FnTabFlagPy)
-	if !r.callOf(fi).simple || pf.Generator || pf.Coroutine {
+	c := r.callOf(fi)
+	if !c.simple && !c.kwonly || pf.Generator || pf.Coroutine {
 		flags |= mem.FnTabFlagNoDirect
 	}
 	// Code linked for __main__'s globals is entered for a function with no globals dict (env 0).
@@ -50,9 +51,14 @@ func (r *Runtime) publishNative(u *codeUnit, fi int, n *nativeFn) {
 	regs := uint32(f.NumRegs) * mem.SlotSize
 	r.m.WriteUint64(e+mem.FnTabAddrOff, n.code.EntryAddr()+uint64(n.callEntry))
 	r.m.WriteUint64(e+mem.FnTabFrameOff, uint64(mem.FrameHeaderSize+regs+mem.PyRecSlots*mem.SlotSize)|uint64(regs)<<32)
-	r.m.WriteUint64(e+mem.FnTabParamsOff, uint64(f.NumParams)|uint64(flags)<<32)
+	var kwonly uint32
+	if c.kwonly {
+		kwonly = uint32(pf.KwOnly)
+	}
+	r.m.WriteUint64(e+mem.FnTabParamsOff, uint64(uint32(f.NumParams)+kwonly)|uint64(flags)<<32)
 	r.m.WriteUint64(e+mem.FnTabConstsOff, uint64(u.consts+mem.CellHeaderSize)|uint64(n.env)<<32)
 	r.m.WriteUint32(e+mem.PyTabSlotsOff, uint32(f.NumRegs)+mem.PyRecSlots)
+	r.m.WriteUint32(e+mem.PyTabKwOnlyOff, kwonly)
 	r.linkDefaults(fi, e)
 }
 
@@ -63,28 +69,33 @@ func (r *Runtime) linkDefaults(fi int, e mem.Ref) {
 	r.m.WriteUint64(e+mem.PyTabDefaultsOff, 0)
 	r.unlinkDefaults(fi)
 	pf := r.pyFunc(fi)
-	if len(pf.Defaults) == 0 || r.ownDefaults[fi] {
+	defs := pf.Defaults
+	if r.callOf(fi).kwonly {
+		// The keyword-only parameters come last: their defaults follow the positionals'.
+		defs = append(slices.Clip(defs), pf.KwDefaults...)
+	}
+	if len(defs) == 0 || r.ownDefaults[fi] {
 		return
 	}
 	u := r.unitOf(fi)
-	for _, c := range pf.Defaults {
+	for _, c := range defs {
 		if _, ok := r.refCount(u.constAt(r, int(c))); ok {
 			return
 		}
 	}
-	cell, err := r.m.Alloc(value.TagNativeFnTable, uint32(len(pf.Defaults))*mem.SlotSize)
+	cell, err := r.m.Alloc(value.TagNativeFnTable, uint32(len(defs))*mem.SlotSize)
 	if err != nil {
 		return
 	}
 	r.m.Pin(cell)
-	for i, c := range pf.Defaults {
+	for i, c := range defs {
 		r.m.WriteSlot(cell+mem.CellHeaderSize+mem.Ref(i)*mem.SlotSize, u.constAt(r, int(c)).Pair())
 	}
 	if r.defaultCells == nil {
 		r.defaultCells = map[int]mem.Ref{}
 	}
 	r.defaultCells[fi] = cell
-	r.m.WriteUint64(e+mem.PyTabDefaultsOff, uint64(cell+mem.CellHeaderSize)|uint64(len(pf.Defaults))<<32)
+	r.m.WriteUint64(e+mem.PyTabDefaultsOff, uint64(cell+mem.CellHeaderSize)|uint64(len(defs))<<32)
 }
 
 // unlinkDefaults lets go of function fi's defaults cell.
