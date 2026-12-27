@@ -30,6 +30,8 @@ type ctorInfo struct {
 	// getattribute is the class's __getattribute__, customGA whether it is not object's.
 	getattribute Value
 	customGA     bool
+	// slots is the slot values an instance has (slotCount), which it is born with.
+	slots int
 	// shape is the shape a plain instance is born with (shapeInstance), 0 until the first.
 	shape uint32
 	// plans are the plans made for the class (noteCtorPlan, noteSpecialPlan), the last its current
@@ -55,6 +57,7 @@ func (r *Runtime) ctorOf(cls Value) (*ctorInfo, bool) {
 		return nil, false
 	}
 	ci := &ctorInfo{version: v}
+	ci.slots = r.slotCount(cls)
 	if ok {
 		ci.plans = old.plans
 	}
@@ -166,7 +169,7 @@ func (r *Runtime) noteObjectPlan(inst Value) {
 	r.m.Pin(cell)
 	body := cell + mem.CellHeaderSize
 	r.m.WriteUint32(body+mem.PyCtorKindOff, mem.PyCtorKindBare)
-	r.planMold(body, inst)
+	r.planMold(body, inst, 0)
 	r.m.WriteUint32(at, uint32(body))
 }
 
@@ -210,9 +213,13 @@ var planSpecials = [...]struct {
 // inst, an instance just born, as kind says (its __init__ called for PyCtorKindNone), unless inst is
 // unset.
 func (r *Runtime) makePlan(cls Value, ci *ctorInfo, inst Value, kind uint32) {
-	var size uint32
+	var size, slots uint32
 	if inst.Kind != 0 {
-		size = r.m.Cell(mem.Ref(inst.Payload)).Size
+		var ok bool
+		// Only an __init__ call constructs an instance with slot values in machine code.
+		if size, slots, ok = r.moldSize(inst); !ok || slots != 0 && kind != mem.PyCtorKindNone {
+			inst, size, slots = Value{}, 0, 0
+		}
 	}
 	cell, err := r.m.Alloc(value.TagNativeFnTable, mem.PyCtorMoldOff+size)
 	if err != nil {
@@ -223,7 +230,7 @@ func (r *Runtime) makePlan(cls Value, ci *ctorInfo, inst Value, kind uint32) {
 	r.m.WriteUint32(body+mem.PyCtorVersionOff, ci.version)
 	r.m.WriteUint32(body+mem.PyCtorClassOff, uint32(cls.Payload))
 	if inst.Kind != 0 {
-		r.planMold(body, inst)
+		r.planMold(body, inst, slots)
 		r.m.WriteUint32(body+mem.PyCtorKindOff, kind)
 		switch kind {
 		case mem.PyCtorKindNone:
@@ -245,21 +252,54 @@ func (r *Runtime) makePlan(cls Value, ci *ctorInfo, inst Value, kind uint32) {
 	r.heap.WriteCellValue(uint32(cls.Payload), leadOff(clsPlan), Int(int64(body)))
 }
 
+// moldSize is the bytes of inst's mold: its cell, and, when it has slot values, their tuple's block
+// after it; slots is the plan's word for them (mem.PyCtorSlotsOff). ok is false for slot values whose
+// entry is not in inst's own cell.
+func (r *Runtime) moldSize(inst Value) (size, slots uint32, ok bool) {
+	obj := mem.Ref(inst.Payload)
+	size = r.m.Cell(obj).Size
+	cell, off, has := r.privateEntry(obj, pkSlots)
+	if !has {
+		return size, 0, true
+	}
+	if mem.Ref(cell) != obj {
+		return 0, 0, false
+	}
+	t := mem.Ref(r.heap.EntryRaw(cell, off).Payload)
+	at := mem.CellHeaderSize + uint32(off) + value.PropValueOff + 8
+	return size + mem.CellPrefixSize + r.m.Cell(t).Size, at | (size+mem.CellPrefixSize)<<16, true
+}
+
 // planMold writes inst, an instance just born, into the plan whose body is body as the instances it
-// makes are born: its block's bytes, their free list's head and its cell, uncounted.
-func (r *Runtime) planMold(body mem.Ref, inst Value) {
+// makes are born: its block's bytes, their free list's head and its cell, uncounted, then, for slots
+// (moldSize's word) not 0, its slot values' block, the tuple counted once (by the instance).
+func (r *Runtime) planMold(body mem.Ref, inst Value, slots uint32) {
 	obj := mem.Ref(inst.Payload)
 	size := r.m.Cell(obj).Size
 	total := size + mem.CellPrefixSize
+	mold := body + mem.PyCtorMoldOff
+	if slots != 0 {
+		t := mem.Ref(r.m.ReadUint64(obj + mem.Ref(slots&0xffff)))
+		at := mold + mem.Ref(slots>>16)
+		r.m.WriteUint64(at-mem.CellPrefixSize, uint64(mem.TagPrefix)|rcOne)
+		r.moldCell(body, at, t)
+		total += mem.CellPrefixSize + r.m.Cell(t).Size
+	}
 	var free uint32
 	if g := total >> 3; g >= mem.FreeArenaMin && g <= mem.FreeArenaMax {
 		free = mem.BirthLogFreeHeads + 4*(g-mem.FreeArenaMin)
 	}
 	r.m.WriteUint32(body+mem.PyCtorTotalOff, total)
 	r.m.WriteUint32(body+mem.PyCtorFreeOff, free)
-	// The header as birth writes it: no collector flags.
-	r.m.WriteUint64(body+mem.PyCtorMoldOff, r.m.ReadUint64(obj)&^0xFF00)
-	copy(r.m.Body(body - mem.CellHeaderSize)[mem.PyCtorMoldOff+mem.CellHeaderSize:], r.m.Body(obj))
+	r.m.WriteUint32(body+mem.PyCtorSlotsOff, slots)
+	r.moldCell(body, mold, obj)
+}
+
+// moldCell copies cell c to at, in the plan whose body is body, as it is born: its header without
+// collector flags, then its body.
+func (r *Runtime) moldCell(body, at, c mem.Ref) {
+	r.m.WriteUint64(at, r.m.ReadUint64(c)&^0xFF00)
+	copy(r.m.Body(body - mem.CellHeaderSize)[at+mem.CellHeaderSize-body:], r.m.Body(c))
 }
 
 // ctorWhy says why a call of class cls has no construct plan the call template takes, for the call

@@ -123,10 +123,15 @@ const (
 	// OpPyContains) of an instance of class owner at version, whose special method is dict's own: the
 	// instance's builtin base dict answers.
 	PyICSubscrBase = 12
-	// PyICCallKw is a keyword call (OpPyCallKw) of a plain function of code owner whose keywords name
-	// the parameters after its positionals, in order: the call binds as one of its arguments in
-	// register order would. version is 1, or 2 for a method call whose self slot is unbound.
+	// PyICCallKw is a keyword call (OpPyCallKw) of a function of code owner with no *args or
+	// **kwargs, each keyword naming a parameter past the positionals: the call template moves the
+	// positionals to the first parameters, fills the parameters from aux on from the linked defaults,
+	// then moves keyword i's value to the parameter byte PyICKeyOff+i of the entry holds (key and
+	// index, 8 bytes). aux is the first parameter past the positionals that no keyword names. version
+	// is 1, or 2 for a method call whose self slot is unbound.
 	PyICCallKw = 13
+	// PyCallKwMax is the most keywords a PyICCallKw entry maps.
+	PyCallKwMax = 8
 )
 
 // PyMegaSet is the megamorphic cache's body offset of the set of the site whose entry is at arena
