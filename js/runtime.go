@@ -2499,13 +2499,13 @@ func (r *Runtime) callDirect(d *direct, fn, this Value, args []Value) (Value, er
 	}
 	r.bodies = append(r.bodies, d.kind)
 	r.depth++
-	out, ferr := d.fn(FunctionCall{This: this, Arguments: r.args[argTop:len(r.args):len(r.args)]})
+	out, panicked, ferr := r.runDirect(d, FunctionCall{This: this, Arguments: r.args[argTop:len(r.args):len(r.args)]})
 	r.depth--
 	var res value.Value
 	if ferr == nil {
 		res, ferr = r.raw(out)
 	}
-	if ferr != nil {
+	if ferr != nil && !panicked {
 		ferr = r.toThrow(ferr) // while the body's locals, which a throw's value may be, are live
 	}
 	r.bodies = r.bodies[:frames]
@@ -2520,6 +2520,19 @@ func (r *Runtime) callDirect(d *direct, fn, this Value, args []Value) (Value, er
 		return Value{}, r.convertErr(ferr)
 	}
 	return r.wrap(res)
+}
+
+// runDirect runs d's body as the VM's call of a host function does (localHostFunc): a body that
+// throws by panicking gives back what that call would have thrown, converted while the body's locals
+// are live, so the direct call ends as the VM's would and Call returns the throw as its error.
+func (r *Runtime) runDirect(d *direct, call FunctionCall) (out Value, panicked bool, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			out, panicked, err = Value{}, true, r.fromPanic(p)
+		}
+	}()
+	out, err = d.fn(call)
+	return out, false, err
 }
 
 // newHostFunction makes a function named name for a host function in the VM's form.

@@ -214,6 +214,9 @@ type VM struct {
 	// genBaselineRuns counts the resumes of suspendable bodies on baseline code (genRunBaseline,
 	// docs/68); test signal.
 	genBaselineRuns uint64
+	// genCallGoEnds counts the ends of machine-code generator resumes Go made (genCallEnd, genCallOp);
+	// test signal.
+	genCallGoEnds uint64
 	// derivedBaselineRuns counts derived constructors construct ran on baseline code
 	// (runBaselineDerived); test signal.
 	derivedBaselineRuns uint64

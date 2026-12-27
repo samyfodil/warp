@@ -645,7 +645,15 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 	off[n] = int32(len(l.Code))
 	l.Offsets = off
 	l.FwdIns, l.Counts = k.fwdIns, k.counts
-	stubs, retStub, intrStub := k.tb.Stubs(fn.NumRegs, fn.IsAsync && !fn.IsGenerator && !py)
+	end := jitcore.NumHand
+	switch {
+	case py:
+	case fn.IsAsync && !fn.IsGenerator:
+		end = jitcore.HandAsyncEnd
+	case fn.IsGenerator && !fn.IsAsync:
+		end = jitcore.HandGenEnd
+	}
+	stubs, retStub, intrStub := k.tb.Stubs(fn.NumRegs, end)
 	stubBase := int32(len(l.Code))
 	l.RetStub, l.IntrStub = stubBase+int32(retStub), stubBase+int32(intrStub)
 	l.Code = append(l.Code, stubs...)
@@ -759,10 +767,12 @@ func (k *Linker) instrTemplate(pc int, op bytecode.Op, a, b, c uint16) bool {
 		!fn.IsGenerator && !fn.IsAsync && !fn.DerivedCtor:
 		// A derived constructor's undefined gives its bound this (RETURN's derived form).
 		*t, ok = k.tb.ReturnUndef()
+	case (op == bytecode.OpYieldStar || op == bytecode.OpYieldStarResume) && (!fn.IsGenerator || fn.IsAsync):
+		// An async generator's delegation awaits each step: the bytecode tier's.
 	case op == bytecode.OpDefineProp && indexLikeKey(art, b):
 		// The kernel appends without the choke point that marks an object holding an index-like
 		// named key (value.ObjHasIndexedEntry), which the hole-skipping array methods consult.
-	case op != bytecode.OpReturn || !(covered != nil && covered[pc]) && !fn.IsGenerator && fn.DerivedThisBoxReg == 0:
+	case op != bytecode.OpReturn || !(covered != nil && covered[pc]) && !(fn.IsGenerator && fn.IsAsync) && fn.DerivedThisBoxReg == 0:
 		switch op {
 		case bytecode.OpGetProp:
 			d = keyFlags(art, c)
@@ -773,17 +783,17 @@ func (k *Linker) instrTemplate(pc int, op bytecode.Op, a, b, c uint16) bool {
 			}
 		case bytecode.OpPushHandler:
 			d = uint16(bytecode.TargetAt(body, pc*bytecode.InstrSize) / bytecode.InstrSize >> 16)
-		case bytecode.OpYield:
+		case bytecode.OpYield, bytecode.OpYieldStar:
 			c, d = jitcore.ParkOperands(fn.Entry+uint32(pc+1)*bytecode.InstrSize, c)
 		case bytecode.OpReturn:
 			// A derived constructor's return gives the bound this for undefined (derivedResult).
 			if fn.DerivedCtor && fn.EnvRole == bytecode.EnvNone && !fn.TopLevelEval {
 				d = 1
 			}
-			// An async function's return leaves its code offset on the generator, as a park leaves
-			// its resume point (b 1, c and d jitcore.ParkOperands): there the promise hooks see the
-			// frame as its promise is resolved.
-			if fn.IsAsync {
+			// An async function's or a generator's return leaves its code offset on the generator, as a
+			// park leaves its resume point (b 1, c and d jitcore.ParkOperands): there the promise hooks
+			// see the frame as its promise is resolved, and a trace sees a generator's.
+			if fn.IsAsync || fn.IsGenerator {
 				b = 1
 				c, d = jitcore.ParkOperands(fn.Entry+uint32(pc+1)*bytecode.InstrSize, 0)
 			}
