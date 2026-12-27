@@ -316,8 +316,10 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1208(R3)
 	MOVD $·handYieldStarResume(SB), R4
 	MOVD R4, 1216(R3)
-	MOVD $·handPyPackArgs(SB), R4
+	MOVD $·handPyGenResume(SB), R4
 	MOVD R4, 1224(R3)
+	MOVD $·handPyPackArgs(SB), R4
+	MOVD R4, 1232(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.
@@ -3277,6 +3279,8 @@ host:
 	LSR  $const_hkNativeShift, R16, R7
 	CBZ  R7, hostexit
 	SUB  $1, R7, R7
+	CMP  $const_hkHandGenNext, R7
+	BEQ  gennext
 	MOVD const_hkJitCore(R1), R16
 	MOVD (R16)(R7<<3), R16
 	CMP  $const_hkNumHand, R7
@@ -3288,6 +3292,11 @@ host:
 	MOVD $·handNativeLand(SB), R17
 hostkernel:
 	JMP  (R16)
+gennext:
+	SUB  R1, R4, R7
+	MOVD R7, const_hkScratch0(R1)
+	MOVD R9, const_hkScratch1(R1)
+	B    ·handGenNextHost(SB)
 hostexit:
 	SUB  R1, R4, R7
 	MOVD R7, const_hkScratch0(R1)
@@ -8451,6 +8460,7 @@ handoff:
 
 #include "asynccall_arm64.h"
 #include "gencall_arm64.h"
+#include "pygen_arm64.h"
 
 // handCallSpread: OpCallSpread (hand.go's HandCallSpread). R3: slot b, R4 its address, R5 the
 // elements, R6 their count, R8 the copy's end, R12 the count left.

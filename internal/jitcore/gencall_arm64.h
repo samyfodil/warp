@@ -259,6 +259,35 @@ togo:
 	ADD  $const_hkFrameHeader, R0, R0
 	HANDOFF
 
+// handGenNextHost: gencall_amd64.h's, this R[b] at R3.
+TEXT ·handGenNextHost(SB), NOSPLIT|NOFRAME, $0-0
+	MOVD (R3), R7
+	CMP  $const_hkKindObject, R7
+	BNE  gocall
+	MOVWU 8(R3), R5
+	ADD  R5, R1, R7
+	MOVWU const_hkObjInt(R7), R5
+	CBZ  R5, gocall
+	ADD  R5, R1, R8
+	MOVBU (R8), R7
+	CMP  $const_hkTagGenerator, R7
+	BNE  gocall
+	MOVWU const_hkGenFunc(R8), R5
+	MOVWU const_hkFnTab+4(R1), R7
+	CMP  R7, R5
+	BHS  gocall
+	MOVWU const_hkFnTab(R1), R6
+	ADD  R1, R6, R6
+	ADD  R5<<const_hkFnTabShift, R6, R6
+	MOVD (R6), R7
+	CBZ  R7, gocall
+	MOVWU const_hkFnTabFlags(R6), R7
+	TBZ  $const_hkFnTabFlagGenBit, R7, gocall
+	B    ·handGenNext(SB)
+gocall:
+	MOVD const_hkGoCall(R1), R16
+	JMP  (R16)
+
 // handGenNext: gencall_amd64.h's, this R[b] at R3, the call's operands in R9.
 TEXT ·handGenNext(SB), NOSPLIT|NOFRAME, $0-0
 	MOVD (R3), R4

@@ -46,6 +46,10 @@ type genWorld struct {
 	lazy   bool
 	pinned []Ref
 	doomed map[Ref]uint32
+
+	// pinAfterTenure is the body size of a cell outside the graph that is allocated and pinned right
+	// after Tenure, as a runtime's own buffer is, or 0.
+	pinAfterTenure uint32
 }
 
 func newGenWorld(t *testing.T, prefix bool, seed uint64) *genWorld {
@@ -200,7 +204,8 @@ func (w *genWorld) collect(minor bool) {
 	}
 }
 
-// check reports the first reachable cell the heap no longer holds as the shadow says, or a cell the
+// check reports the first reachable cell the heap no longer holds as the shadow says, a free list
+// that is not what the memory counts, or a cell the
 // collection should have freed: unreachable and, after a minor collection, young in the young memory
 // (a demoted cell lies outside it and waits for a full collection).
 func (w *genWorld) check(minor bool) error {
@@ -210,6 +215,9 @@ func (w *genWorld) check(minor bool) error {
 		return true
 	})
 	if err := w.intact(cells); err != nil {
+		return err
+	}
+	if err := checkFreeLists(w.m); err != nil {
 		return err
 	}
 	if len(cells) == 0 {
@@ -284,6 +292,13 @@ func (w *genWorld) run(steps int) error {
 				w.collect(false)
 			}
 			w.m.Tenure()
+			if w.pinAfterTenure != 0 {
+				r, err := w.m.Alloc(2, w.pinAfterTenure)
+				if err != nil {
+					return err
+				}
+				w.m.Pin(r)
+			}
 			if err := w.check(false); err != nil {
 				return fmt.Errorf("step %d, tenure: %w", s, err)
 			}
@@ -552,6 +567,36 @@ func TestGenerationalRandomNeedsBarrier(t *testing.T) {
 		}
 	}
 	t.Fatal("no seed lost a cell without the barrier: the random test cannot see a missing barrier")
+}
+
+// A young cell a runtime brings back from death (Unmark, then MakeOld, as Python's revive does) is
+// old inside the young memory. Freed then, it goes on Go's lists, and the minor sweep after, which
+// sweeps the young memory, must leave its block there: freed again with the dead cells around it,
+// the block was listed twice, and two live cells were born in it.
+//
+// Ablate: push the block of an old cell Free frees with freePushGo, which notes no youngGo.
+func TestFreeRevivedYoungCell(t *testing.T) {
+	for _, prefix := range []bool{false, true} {
+		m := New(8<<20, 1<<12)
+		if prefix {
+			m.SetCellPrefix()
+		}
+		m.SetGenerational(true)
+		root := mustAlloc(t, m, 1, 48)
+		m.BeginCollection()
+		m.Mark(root)
+		m.Sweep()
+		revived, after := mustAlloc(t, m, 1, 40), mustAlloc(t, m, 1, 40)
+		m.Unmark(revived)
+		m.MakeOld(revived)
+		m.Free(revived)
+		m.BeginMinor()
+		m.Mark(after)
+		m.SweepMinor()
+		if err := checkFreeLists(m); err != nil {
+			t.Fatalf("prefix %v: %v", prefix, err)
+		}
+	}
 }
 
 // live reports whether ref is a live block of the heap, not just a header left past the frontier

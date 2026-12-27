@@ -464,6 +464,11 @@ const (
 	PyTabDefaultsNOff = 44
 )
 
+// PyTabCodeOff is a Python entry's u64 start address of its code (FnTabCallOff, which Python entries
+// have no other use for): the offsets a plain generator's park leaves (value.GenNativeOff) count from
+// it, which machine code resumes the generator at.
+const PyTabCodeOff = FnTabCallOff
+
 // PyTabSlotsOff is a Python entry's u32 frame slot count, its registers and call record, as
 // PushFrameNoZero writes it in the frame's header.
 const PyTabSlotsOff = 48
@@ -483,7 +488,10 @@ const (
 	PyRecPCOff     = 16
 	PyRecConstsOff = 20
 	PyRecFuncOff   = 24
-	PyRecSlots     = 2
+	// PyRecGenOff is the u32 ref of the generator object a resume in machine code runs the frame for
+	// (jitcore's HandPyGenResume), 0 for a call's frame.
+	PyRecGenOff = 28
+	PyRecSlots  = 2
 )
 
 // A Python class's plan (value.PyClsPlanOff) is a pinned raw cell the templates read to make an
