@@ -24,7 +24,9 @@ function runWorker() {
   report('shape', w.id, w.state, cluster.isWorker, cluster.isMaster, cluster.isPrimary, keys(cluster), keys(w),
     w.process === process, w.isConnected(), w.isDead(), w.exitedAfterDisconnect, w instanceof cluster.Worker,
     'NODE_UNIQUE_ID' in process.env, process.env.EXTRA, JSON.stringify(process.argv.slice(2)));
-  w.on('disconnect', () => {});
+  // After the channel's end the worker lives until the primary, told of that end, closes its stdin:
+  // otherwise a busy primary can read the end after the worker's exit and emit 'exit' first.
+  w.on('disconnect', () => process.stdin.resume());
   let server, udp;
   process.on('message', (m) => {
     switch (m.do) {
@@ -122,6 +124,7 @@ function runPrimary() {
   t('bare kill', () => bare.kill());
   t('bare disconnect', () => bare.disconnect());
 
+  cluster.on('disconnect', (worker) => worker.process.stdin.end());
   for (const ev of ['fork', 'online', 'listening', 'disconnect']) {
     cluster.on(ev, (worker, ...a) => line(ev, worker, [ev, ...[worker, ...a].map(fmt)].join(' ')));
   }
@@ -149,7 +152,7 @@ function runPrimary() {
   };
 
   (async () => {
-    cluster.setupPrimary({ exec: __filename, args: ['worker-arg'] });
+    cluster.setupPrimary({ exec: __filename, args: ['worker-arg'], stdio: ['pipe', 'inherit', 'inherit', 'ipc'] });
     print('settings', keys(cluster.settings));
     await until('setup');
 
