@@ -99,10 +99,11 @@ all`
 			if got != want {
 				t.Fatalf("results %q; the bytecode tier answers %q", got, want)
 			}
-			// Three rounds of: 21 resumes of g, the steps of h, k, outer and inner, 11 of a1, ag's and
-			// useAg's: well over a hundred.
-			if resumes < 100 {
-				t.Fatalf("%d resumes on baseline code, want the bodies' (over 100)", resumes)
+			// Three rounds of the resumes Go makes: the steps of h and k that return() and throw()
+			// take, 11 of a1, ag's and useAg's; the next() steps of g, outer and inner machine code
+			// makes itself (docs/89).
+			if resumes < 25 {
+				t.Fatalf("%d resumes on baseline code, want the bodies' (over 25)", resumes)
 			}
 		})
 	}
