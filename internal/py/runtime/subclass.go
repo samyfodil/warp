@@ -108,6 +108,7 @@ func (r *Runtime) constructInstance(cls Value, args []Value, kwn []string, kwv [
 	}
 	var inst Value
 	var err error
+	based := false
 	switch {
 	case userNew:
 		if inst, err = r.callKw(newFn, append([]Value{cls}, args...), kwn, kwv); err != nil {
@@ -116,10 +117,6 @@ func (r *Runtime) constructInstance(cls Value, args []Value, kwn []string, kwv [
 		// type_call's PyObject_TypeCheck: the real type, never a metaclass's __instancecheck__.
 		if !r.isSubclass(r.classOf(inst), cls) {
 			return inst, nil
-		}
-		// type_call runs Py_TYPE(obj)->tp_init: a subclass instance's own __init__.
-		if c := r.classOf(inst); c != cls {
-			init, _ = r.lookup(c, "__init__")
 		}
 	case isExcType(base):
 		if len(kwn) > 0 && r.isTypeMethod(init, tyBaseException, "__init__") && !isImportErrorType(base) && !nameFieldsOK(base) {
@@ -182,9 +179,7 @@ func (r *Runtime) constructInstance(cls Value, args []Value, kwn []string, kwv [
 			r.isTypeMethod(newFn, tyStr, "__new__") {
 			r.noteStrPlan(cls, inst)
 		}
-		if r.isTypeMethod(init, base, "__init__") || r.isTypeMethod(init, tyObject, "__init__") {
-			return inst, nil
-		}
+		based = true
 	default:
 		if err := r.abstractCheck(cls); err != nil {
 			return Value{}, err
@@ -192,6 +187,16 @@ func (r *Runtime) constructInstance(cls Value, args []Value, kwn []string, kwv [
 		if inst, err = r.newInstance(cls, None); err != nil {
 			return Value{}, err
 		}
+	}
+	// type_call reads tp_init once tp_new has returned, on the instance's type: __new__ or the base's
+	// constructor may have run Python that replaced __init__ and let go of the one read above.
+	of := cls
+	if userNew {
+		of = r.classOf(inst)
+	}
+	init, _ = r.lookup(of, "__init__")
+	if based && (r.isTypeMethod(init, base, "__init__") || r.isTypeMethod(init, tyObject, "__init__")) {
+		return inst, nil
 	}
 	if r.isTypeMethod(init, tyObject, "__init__") {
 		if !userNew && (len(args) > 0 || len(kwn) > 0) {

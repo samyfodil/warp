@@ -241,11 +241,19 @@ type genStep struct {
 // genStepFrame is the frame of the builtin that runs frame when it is a generator's, stepped: V8
 // shows "at g.next (<anonymous>)" under a generator's frame whether a for-of, a spread or a call of
 // next resumed it.
-func (vm *VM) genStepFrame(frame mem.Ref) (traceFrame, bool) {
+func (vm *VM) genStepFrame(frame mem.Ref, fn uint32, native bool) (traceFrame, bool) {
 	for i := len(vm.genSteps) - 1; i >= 0; i-- {
 		if s := vm.genSteps[i]; s.frame == frame {
 			f := vm.inlinedBuiltinFrame(vm.generatorMethods[s.mode])
 			f.recv = s.gen
+			return f, true
+		}
+	}
+	if native && !vm.inStack(frame) {
+		// A resume machine code made (gencall.go) is next's.
+		if acct := vm.asyncCharge(frame, int(fn)); acct != 0 && vm.genCall(acct) {
+			f := vm.inlinedBuiltinFrame(vm.generatorMethods[resumeNext])
+			f.recv, _ = vm.genCallGen(acct)
 			return f, true
 		}
 	}

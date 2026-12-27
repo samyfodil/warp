@@ -791,18 +791,24 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.patchCbz(none, len(t.a.buf))
 		t.handoff()
 		t.a.patchBCond(running, len(t.a.buf))
-	case bytecode.OpYield:
+	case bytecode.OpYield, bytecode.OpYieldStar:
 		// The park: the resume point (c and d, jitcore.ParkOperands), its code offset and the register
-		// the resume value lands in on the running generator, the operand in the scratch words, and a
-		// ParkExit to the driver; an await of an async function's first segment the call kernel
-		// entered (the record's word1, its charge frame) ends the call (jitcore.HandAsyncEnd).
+		// the resume value lands in on the running generator (a delegating park's marked
+		// value.GenYieldStar), the operand in the scratch words, and a ParkExit to the driver; an await
+		// of an async function's first segment the call kernel entered (the record's word1, its charge
+		// frame) ends the call (jitcore.HandAsyncEnd), and a yield of a generator machine code resumed
+		// ends the resume (jitcore.HandGenEnd).
+		yield := uint32(a)
+		if op == bytecode.OpYieldStar {
+			yield |= value.GenYieldStar
+		}
 		t.ldrWAt(9, regWindow, uint32(numRegs)*slotSize)
 		none := len(t.a.buf)
 		t.a.emit32(0x34000000 | 9) // cbz w9, the handoff
 		t.a.addX(9, 9, regArena)
 		t.a.movImm64(10, uint64(jitcore.ParkResume(c, d)))
 		t.strWAt(10, 9, mem.CellHeaderSize+value.GenPcOff)
-		t.a.movImm64(10, uint64(a))
+		t.a.movImm64(10, uint64(yield))
 		t.strWAt(10, 9, mem.CellHeaderSize+value.GenYieldOff)
 		// The next instruction's code offset, the low word of the exit code the linker patches in.
 		t.t.Exits = append(t.t.Exits, len(t.a.buf))
@@ -812,16 +818,16 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.ldrAbs(11, regWindow, t.slot(b)+payloadOff)
 		t.strAt(10, regArena, mem.HdrScratch2)
 		t.strAt(11, regArena, mem.HdrScratch3)
-		if c&1 != 0 {
-			t.a.ldrXFar(6, regWindow, uint32(numRegs)*slotSize+8)
-		}
+		t.a.ldrXFar(6, regWindow, uint32(numRegs)*slotSize+8)
 		t.a.movImm64(regWindow, ParkExit(c&1 != 0))
+		plain := len(t.a.buf)
+		t.a.emit32(0xB4000000 | 6) // cbz x6, the ret
+		end := jitcore.HandGenEnd
 		if c&1 != 0 {
-			plain := len(t.a.buf)
-			t.a.emit32(0xB4000000 | 6) // cbz x6, the ret
-			t.a.asyncEnd()
-			t.a.patchCbz(plain, len(t.a.buf))
+			end = jitcore.HandAsyncEnd
 		}
+		t.a.handEnd(end)
+		t.a.patchCbz(plain, len(t.a.buf))
 		t.a.ret()
 		t.a.patchCbz(none, len(t.a.buf))
 		t.handoff()
@@ -884,6 +890,12 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpIterToArray:
 		t.ldrConstRef(15, u.ForOfTable)
 		t.call(jitcore.HandIterToArray, jitcore.Ops(a, b, c, 0))
+	case bytecode.OpYieldStarResume:
+		// A sync generator's yield* step (the linker's word): an inner generator whose next is the
+		// intrinsic resumed in machine code in mode next, its result back in the out slot.
+		t.ldrConstRef(15, u.ForOfTable)
+		t.call(jitcore.HandYieldStarResume, jitcore.Ops(a, b, c, 0))
+		t.outSlotTo(a)
 	default:
 		if !t.py(op, a, b, c) {
 			t.handoff()
@@ -2024,6 +2036,6 @@ func (b *TemplateBuf) Switch(disc, temp uint16, values []int16) (Template, bool)
 }
 
 // Stubs is BaselineStubs' code, in b's buffers.
-func (b *TemplateBuf) Stubs(metaBase uint16, async bool) (code []byte, retStub, intrStub int) {
-	return b.reset().a.stubs(metaBase, async)
+func (b *TemplateBuf) Stubs(metaBase uint16, end jitcore.HandKernel) (code []byte, retStub, intrStub int) {
+	return b.reset().a.stubs(metaBase, end)
 }

@@ -385,15 +385,16 @@ func (a *asm) countDown(constDisp, counterDisp, weight uint32) {
 // The return stub returns the value a return left in window slot 0: to the driver (exit code 0) when
 // the frame's call record is the Go-entered sentinel's, else to the caller, popping the frame,
 // switching the window and the constant pool to the caller's and jumping to its resume, where the
-// value is in the caller's out slot (mem.OutSlot(0)). An async function's (async) whose sentinel's
-// word1 names the call kernel's charge frame ends the call there (jitcore.HandAsyncEnd).
-func BaselineStubs(metaBase uint16, async bool) (code []byte, retStub, intrStub int) {
+// value is in the caller's out slot (mem.OutSlot(0)). An async function's or a generator's whose
+// sentinel's word1 names a kernel's charge frame ends the call or the resume at kernel end
+// (jitcore.HandAsyncEnd, HandGenEnd; jitcore.NumHand for any other function).
+func BaselineStubs(metaBase uint16, end jitcore.HandKernel) (code []byte, retStub, intrStub int) {
 	var a asm
-	return a.stubs(metaBase, async)
+	return a.stubs(metaBase, end)
 }
 
 // stubs is BaselineStubs into a, which is empty.
-func (a *asm) stubs(metaBase uint16, async bool) (code []byte, retStub, intrStub int) {
+func (a *asm) stubs(metaBase uint16, end jitcore.HandKernel) (code []byte, retStub, intrStub int) {
 	recDisp := uint32(metaBase) * slotSize // record word0; word1 at +8
 	retStub = len(a.buf)
 	a.ldrXFar(3, regWindow, recDisp) // word0
@@ -402,12 +403,12 @@ func (a *asm) stubs(metaBase uint16, async bool) (code []byte, retStub, intrStub
 	a.emit32(0xD340FC00 | 32<<16 | 3<<5 | 4) // lsr x4, x3, #32 (callerFunc)
 	a.emit32(0x3100001F | 1<<10 | 4<<5)      // cmn w4, #1 (the Go-entry sentinel)
 	direct := a.bCond(condNE)
-	if async {
+	if end != jitcore.NumHand {
 		a.ldrXFar(6, regWindow, recDisp+8) // word1: the charge frame, or 0
 		plain := len(a.buf)
 		a.emit32(0xB4000000 | 6) // cbz x6, .exit
 		a.movz(regWindow, 0, 0)  // x0 = 0: a return
-		a.asyncEnd()
+		a.handEnd(end)
 		a.patchCbz(plain, len(a.buf))
 	}
 	a.patchCbz(toExit, len(a.buf))
@@ -450,10 +451,11 @@ func (a *asm) realmBack() {
 	a.emit32(0xD61F0000 | 16<<5)     // br x16
 }
 
-// asyncEnd branches to jitcore.HandAsyncEnd, the code in X0 and the record's word1 in X6.
-func (a *asm) asyncEnd() {
+// handEnd branches to end, jitcore.HandAsyncEnd or HandGenEnd, the code in X0 and the record's word1
+// in X6.
+func (a *asm) handEnd(end jitcore.HandKernel) {
 	a.ldrX(16, regArena, mem.HdrJitCore)
-	a.ldrX(16, 16, uint32(8*jitcore.HandIndex(jitcore.HandAsyncEnd)))
+	a.ldrX(16, 16, uint32(8*jitcore.HandIndex(end)))
 	a.emit32(0xD61F0000 | 16<<5) // br x16
 }
 
