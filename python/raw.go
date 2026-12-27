@@ -144,6 +144,16 @@ func (c RawCall) Str(x Raw) (string, error) {
 	return c.Lend(x).Str()
 }
 
+// AppendString appends Str(x) to dst: a str's text is copied from where the runtime holds it, with
+// no Go string in between, for a function that parses, compares or forwards the text without keeping
+// it.
+func (c RawCall) AppendString(dst []byte, x Raw) ([]byte, error) {
+	if v := x.val(); c.rt.r.IsStr(v) {
+		return c.rt.r.AppendStr(dst, v), nil
+	}
+	return c.Lend(x).AppendString(dst)
+}
+
 // Int is n as a Python int, good until the call returns.
 func (c RawCall) Int(n int64) (x Raw, err error) {
 	if x = (Raw{model.KInt, uint64(n)}); !model.IsSmall(n) {

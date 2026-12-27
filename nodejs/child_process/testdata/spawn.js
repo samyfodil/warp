@@ -78,14 +78,23 @@ task('kill', (done) => {
 });
 
 task('kill named signal', (done) => {
-  const child = cp.spawn('sh', ['-c', 'trap "echo got USR1; exit 7" USR1; while :; do sleep 0.01; done']);
+  // The signal goes once the shell says its trap is set: a fixed delay lost that race on slow
+  // runners, and the shell died of the signal.
+  const child = cp.spawn('sh', ['-c', 'trap "echo got USR1; exit 7" USR1; echo ready; while :; do sleep 0.01; done']);
   let out = '';
-  child.stdout.on('data', (d) => { out += d; });
+  let sent = false;
+  child.stdout.on('data', (d) => {
+    out += d;
+    if (!sent && out.startsWith('ready\n')) {
+      sent = true;
+      out = out.slice('ready\n'.length);
+      child.kill('SIGUSR1');
+    }
+  });
   child.on('close', (code, sig) => {
     print('SIGUSR1', JSON.stringify(out), code, sig);
     done();
   });
-  setTimeout(() => child.kill('SIGUSR1'), 100);
 });
 
 task('bad signal', (done) => {

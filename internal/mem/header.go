@@ -123,6 +123,9 @@ const (
 	HdrHostCall = 201
 	// HostCallAsync is HdrHostCall's mark for an async function's call (jitcore's handAsyncCall).
 	HostCallAsync = 2
+	// HostCallGen is HdrHostCall's mark for the end of a generator's resume machine code made that it
+	// did not finish (jitcore's handGenResume), the frame that charges the resume in HdrScratch0.
+	HostCallGen = 3
 	// HdrLegacyPow is 1 (u8) in the arena of a VM whose Math.pow is V8's own pow (fdlibm.LegacyPow,
 	// V8's --no-use-std-math-pow), 0 in one whose is the C library's.
 	HdrLegacyPow = 202
@@ -417,6 +420,10 @@ const (
 	// Such an entry's high half holds no upvalue (FnTabUpvalShift) or register.
 	FnTabFlagAsync    = 1 << 30
 	FnTabFlagAsyncTry = 1 << 31
+	// FnTabFlagGen: with FnTabFlagNoDirect, a JavaScript sync generator of no environment, whose
+	// parked heap frame machine code may resume (jitcore's handGenResume). Such an entry's high half
+	// holds no upvalue or register but this bit.
+	FnTabFlagGen = 1 << 29
 	// FnTabPyClosureShift: a Python entry's flags word's high 16 bits are 1 + the register a closure's
 	// call puts the running function in (PyFunc.ClosureReg), 0 for a function with no free variables.
 	FnTabPyClosureShift = 16
@@ -437,6 +444,11 @@ const (
 // PyTabSlotsOff is a Python entry's u32 frame slot count, its registers and call record, as
 // PushFrameNoZero writes it in the frame's header.
 const PyTabSlotsOff = 48
+
+// PyTabKwOnlyOff is a Python entry's u32 count of keyword-only parameters, the last of its parameters
+// (FnTabParamsOff), which no positional argument binds: a call template fills them from the linked
+// defaults.
+const PyTabKwOnlyOff = 52
 
 // A Python call record is the two slots after the callee's registers (at FnTabMetaOff in its window),
 // written by the call template: the caller's HdrCurrent word, the address the return jumps to, the

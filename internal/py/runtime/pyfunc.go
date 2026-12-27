@@ -152,7 +152,7 @@ func (r *Runtime) fnProp(fn Value, name string) (Value, bool) {
 
 // setFnProp writes one of a function's internal properties.
 func (r *Runtime) setFnProp(fn Value, name string, v Value) error {
-	if name == pkDefaults {
+	if name == pkDefaults || name == pkKwDefaults {
 		r.noteOwnDefaults(fn)
 	}
 	k, err := r.internKey(name)

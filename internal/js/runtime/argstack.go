@@ -10,6 +10,10 @@ import "github.com/samyfodil/warp/internal/value"
 //
 // Slots are taken and released in LIFO order (argMark / argRelease). A slice is capped at its length, so an append
 // by the callee reallocates, and a buffer that has to grow is replaced, not resized.
+//
+// The taken slots are roots (markRootSet): a callee can run script that collects before its frame takes them (a
+// proxy's trap lookup). So a taker fills its slots before anything that can collect, and a replacing buffer starts
+// with a copy of the taken ones, which their owners, holding slices of the old buffer, no longer write.
 type argStack struct {
 	buf []value.Value
 	sp  int
@@ -28,7 +32,9 @@ func (vm *VM) argTake(n int) ([]value.Value, int) {
 		for size < s.sp+n {
 			size *= 2
 		}
-		s.buf = make([]value.Value, size)
+		buf := make([]value.Value, size)
+		copy(buf, s.buf[:s.sp])
+		s.buf = buf
 	}
 	v := s.buf[s.sp : s.sp+n : s.sp+n]
 	s.sp += n
@@ -76,6 +82,14 @@ func SetArgPoisonForTest(v bool) (restore func()) {
 func (vm *VM) call3(fn, this, a, b, c value.Value) (value.Value, error) {
 	argv, mark := vm.argTake(3)
 	argv[0], argv[1], argv[2] = a, b, c
+	r, err := vm.Call(fn, this, argv)
+	vm.argRelease(mark)
+	return r, err
+}
+
+func (vm *VM) call4(fn, this, a, b, c, d value.Value) (value.Value, error) {
+	argv, mark := vm.argTake(4)
+	argv[0], argv[1], argv[2], argv[3] = a, b, c, d
 	r, err := vm.Call(fn, this, argv)
 	vm.argRelease(mark)
 	return r, err

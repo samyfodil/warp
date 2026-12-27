@@ -116,7 +116,8 @@ type Runtime struct {
 	closed bool
 	units  *unitcache.Dir // WithCompileCache's store, flushed by Close
 	dead   *deadPins
-	args   []Value // the arguments of the Go functions' calls, a stack
+	unpin  func(slot int) // dead.add, made once: a method value is an allocation each time it is taken
+	args   []Value        // the arguments of the Go functions' calls, a stack
 }
 
 // deadPins are the slots of the Values Go dropped, to unpin. A pending cleanup's function and
@@ -142,6 +143,7 @@ func New(opts ...Option) (*Runtime, error) {
 		return nil, err
 	}
 	rt := &Runtime{dead: &deadPins{}}
+	rt.unpin = rt.dead.add
 	if len(c.modules) > 0 {
 		c.opts.Modules = map[string]func(pyrt.Value) error{}
 		for name, init := range c.modules {
@@ -493,7 +495,7 @@ func (rt *Runtime) wrap(v pyrt.Value) Value {
 func (rt *Runtime) wrapPinned(v pyrt.Value) Value {
 	slot := rt.r.Pin(v)
 	p := &pin{slot: slot}
-	runtime.AddCleanup(p, rt.dead.add, slot)
+	runtime.AddCleanup(p, rt.unpin, slot)
 	return Value{rt: rt, v: v, p: p}
 }
 

@@ -559,6 +559,7 @@ const (
 	GenPySetIsSubset
 	GenPySetIsSuperset
 	GenPySetRemove
+	GenPySetSlice
 	GenPySorted
 	GenPySortedKw
 	GenPyStr
@@ -1063,7 +1064,7 @@ var GenBuiltins = []GenBuiltin{
 	{K: GenPyHasattr, Name: "PyHasattr", JS: nil, Py: []Binding{{"builtins", "hasattr"}}},
 	{K: GenPyHex, Name: "PyHex", JS: nil, Py: []Binding{{"builtins", "hex"}}, Core: true, Raises: []coreout.Raise{{Exc: "TypeError", Msg: "hex() takes exactly one argument (%d given)"}}},
 	{K: GenPyId, Name: "PyId", JS: nil, Py: []Binding{{"builtins", "id"}}},
-	{K: GenPyInt, Name: "PyInt", JS: nil, Py: []Binding{{"builtins", "int"}}},
+	{K: GenPyInt, Name: "PyInt", JS: nil, Py: []Binding{{"builtins", "int"}}, Raises: []coreout.Raise{{Exc: "OverflowError", Msg: "cannot convert float infinity to integer"}, {Exc: "ValueError", Msg: "cannot convert float NaN to integer"}}},
 	{K: GenPyIntAsIntegerRatio, Name: "PyIntAsIntegerRatio", JS: nil, Py: []Binding{{"int", "as_integer_ratio"}}, Core: true, Raises: []coreout.Raise{{Exc: "TypeError", Msg: "descriptor 'as_integer_ratio' of 'int' object needs an argument"}, {Exc: "TypeError", Msg: "int.as_integer_ratio() takes no arguments (%d given)"}}},
 	{K: GenPyIntBitCount, Name: "PyIntBitCount", JS: nil, Py: []Binding{{"int", "bit_count"}}, Core: true, Raises: []coreout.Raise{{Exc: "TypeError", Msg: "descriptor 'bit_count' of 'int' object needs an argument"}, {Exc: "TypeError", Msg: "int.bit_count() takes no arguments (%d given)"}}},
 	{K: GenPyIntBitLength, Name: "PyIntBitLength", JS: nil, Py: []Binding{{"int", "bit_length"}}, Core: true, Raises: []coreout.Raise{{Exc: "TypeError", Msg: "descriptor 'bit_length' of 'int' object needs an argument"}, {Exc: "TypeError", Msg: "int.bit_length() takes no arguments (%d given)"}}},
@@ -1180,6 +1181,7 @@ var GenBuiltins = []GenBuiltin{
 	{K: GenPySetIsSubset, Name: "PySetIsSubset", JS: nil, Py: []Binding{{"set", "issubset"}, {"frozenset", "issubset"}}},
 	{K: GenPySetIsSuperset, Name: "PySetIsSuperset", JS: nil, Py: []Binding{{"set", "issuperset"}, {"frozenset", "issuperset"}}},
 	{K: GenPySetRemove, Name: "PySetRemove", JS: nil, Py: []Binding{{"set", "remove"}}, Core: true, Mutates: true, Raises: []coreout.Raise{{Exc: "TypeError", Msg: "set.remove() takes exactly one argument (%d given)"}}},
+	{K: GenPySetSlice, Name: "PySetSlice", JS: nil, Py: nil},
 	{K: GenPySorted, Name: "PySorted", JS: nil, Py: []Binding{{"builtins", "sorted"}}, Core: true, Raises: []coreout.Raise{{Exc: "TypeError", Msg: "sorted expected 1 argument, got %d"}, {Exc: "TypeError", Msg: "list.copy() takes no arguments (%d given)"}}},
 	{K: GenPySortedKw, Name: "PySortedKw", JS: nil, Py: nil},
 	{K: GenPyStr, Name: "PyStr", JS: nil, Py: []Binding{{"builtins", "str"}}},

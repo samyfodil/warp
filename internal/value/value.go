@@ -599,7 +599,11 @@ const (
 	ForOfSetProtoID     = forOfSetSlot0 + 0 // %Set.prototype%
 	ForOfSetIterProtoID = forOfSetSlot0 + 1 // %SetIteratorPrototype%
 
-	ForOfTableSlots    = forOfSetSlot0 + 2
+	// %GeneratorPrototype%.next, the next whose step the ITERNEXT kernel makes a resume of the
+	// generator in machine code (jitcore's handGenResume); pinned (installIterStepBlock).
+	ForOfGenNextID = forOfSetSlot0 + 2
+
+	ForOfTableSlots    = forOfSetSlot0 + 3
 	ForOfTableBodySize = ForOfTableSlots * 4 // × u32 refs
 )
 
@@ -1257,11 +1261,14 @@ const (
 	// swaps this in while the frame runs. Both 0 for a frame that never installs a handler.
 	GenHandlersOff  = 20 // u32: the frame's own TagHandlers cell ref (0 = none)
 	GenHandlerSPOff = 24 // u32: that handler stack's depth when parked
-	// The baseline code offset an await parked by machine code resumes at (OpYield's template writes
-	// it, with GenPcOff), 0 when the park was any other's: what the job queue's machine-code drain
-	// resumes the frame at.
+	// The baseline code offset a park by machine code resumes at (OpYield's template writes it, with
+	// GenPcOff), 0 when the park was any other's: what the job queue's machine-code drain and a
+	// generator's resume in machine code (jitcore's handGenResume) enter the frame at.
 	GenNativeOff = 28 // u32
 	GenBodySize  = 32
+	// GenYieldStar marks a GenYieldOff word as a delegating (yield*) park's: a resume delivers its
+	// value and its mode to the register and the one after it.
+	GenYieldStar uint32 = 1 << 31
 
 	GenStart     uint32 = 0 // not yet started (first .next runs from the entry)
 	GenSuspended uint32 = 1 // suspended at a yield

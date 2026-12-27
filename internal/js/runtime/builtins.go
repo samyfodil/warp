@@ -784,6 +784,7 @@ func (vm *VM) installWrappers() error {
 			vm.generatorMethods[mode] = fn.Ref()
 		}
 	}
+	vm.armGenNext()
 
 	// %ArrayIteratorPrototype%: the iterator GetIterator(array) returns inherits .next from it (for-of
 	// / spread / yield* over an array). Iterating a generator uses the generator itself, not this.
