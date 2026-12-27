@@ -620,6 +620,18 @@ func (t *tmpl) pyGetAttr(a, b uint16, site uint32) {
 // instance of the entry's class (py/runtime memberGet); an entry of another descriptor, slot values
 // at another entry or too short, or a member with no value joins slow. It uses RAX, RCX and R11.
 func (t *tmpl) pyMemberValue(slow *[]int) {
+	t.pyMemberSlot(slow)
+	t.pyArenaMem(true, []byte{0x8B}, pyaR12, pyaRSI, pyaRAX, mem.CellHeaderSize+value.ElemSlotsOff)
+	t.pyArenaMem(true, []byte{0x8B}, pyaR13, pyaRSI, pyaRAX, mem.CellHeaderSize+value.ElemSlotsOff+payloadOff)
+	t.pyRegImm(7, pyaR12, uint32(value.KindMissing))
+	*slow = append(*slow, t.a.jLongCond(0x84))
+}
+
+// pyMemberSlot leaves in RAX the slot member's slot of a PyICDataDesc cache entry at R10 (its aux the
+// member's index plus one) less the elements' header and slots offset, in the slot values of the receiver
+// (ref R8), whose ref it leaves in R11; an entry of another descriptor or slot values at another
+// entry or too short join slow. It uses RCX.
+func (t *tmpl) pyMemberSlot(slow *[]int) {
 	t.pyArenaMem(false, []byte{0x83}, 7, pyaRSI, pyaR10, value.PyICAuxOff) // cmp dword [aux], 0
 	t.a.emit(0)
 	*slow = append(*slow, t.a.jLongCond(0x84))
@@ -631,12 +643,9 @@ func (t *tmpl) pyMemberValue(slow *[]int) {
 	t.a.emit(0xFF, 0xC9) // dec ecx: the member's index
 	t.pyArenaMem(false, []byte{0x3B}, pyaRCX, pyaRSI, pyaRAX, mem.CellHeaderSize+value.ElemLengthOff)
 	*slow = append(*slow, t.a.jLongCond(0x83)) // jae
+	t.a.emit(0x49, 0x89, 0xC3)                 // mov r11, rax
 	t.a.emit(0x48, 0xC1, 0xE1, 0x04)           // shl rcx, 4
 	t.a.emit(0x48, 0x01, 0xC8)                 // add rax, rcx
-	t.pyArenaMem(true, []byte{0x8B}, pyaR12, pyaRSI, pyaRAX, mem.CellHeaderSize+value.ElemSlotsOff)
-	t.pyArenaMem(true, []byte{0x8B}, pyaR13, pyaRSI, pyaRAX, mem.CellHeaderSize+value.ElemSlotsOff+payloadOff)
-	t.pyRegImm(7, pyaR12, uint32(value.KindMissing))
-	*slow = append(*slow, t.a.jLongCond(0x84))
 }
 
 // pyClassConstKinds are the kinds of a class attribute an instance's attribute load gives as it is:
@@ -657,6 +666,7 @@ func (t *tmpl) pySetAttr(a, c uint16, site uint32) {
 	t.pyRegImm(7, pyaR9, uint32(model.KObj))
 	slow = append(slow, t.a.jLongCond(0x85))
 	plain := t.pyKindIs(value.PyICInstStore)
+	member := t.pyKindIs(value.PyICDataDesc)
 	t.a.emit(0x3D) // cmp eax, a shaped instance store
 	t.a.u32(value.PyICInstStore | value.PyICShaped)
 	slow = append(slow, t.a.jLongCond(0x85))
@@ -666,10 +676,19 @@ func (t *tmpl) pySetAttr(a, c uint16, site uint32) {
 	t.pyShapeGuard(value.PyICAuxOff, &slow)
 	t.pyEntryValue(&slow)
 	found := t.pyJmp()
+	// A slot member's: its slot in the slot values, the cell the barrier sees.
+	t.a.patchRel32At(member, t.a.label())
+	t.pyPlainGuard(&slow)
+	t.pyMemberSlot(&slow)
+	t.a.emit(0x48, 0x8D, 0x80) // lea rax, [rax+the slots]
+	t.a.u32(mem.CellHeaderSize + value.ElemSlotsOff)
+	t.a.emit(0x4D, 0x89, 0xD8) // mov r8, r11
+	memberFound := t.pyJmp()
 	t.a.patchRel32At(plain, t.a.label())
 	t.pyPlainGuard(&slow)
 	t.pyDirectEntry(&slow, false)
 	t.a.patchRel32At(found, t.a.label())
+	t.a.patchRel32At(memberFound, t.a.label())
 	t.pyLoadReg(pyaR12, slot(c))
 	t.pyLoadReg(pyaR13, slot(c)+payloadOff)
 	t.pyStoreBarrier(pyaR8, pyaR12, pyaR13, pyaR9, &slow)

@@ -565,7 +565,7 @@ func (r *Runtime) callSpecialKw(fn, self Value, args []Value, kwn []string, kwv 
 		}
 		return r.callKw(fn, append([]Value{self}, args...), kwn, kwv)
 	case fn.Kind == model.KDesc && r.descKind(fn) == descStatic:
-		return r.callKw(r.descFn(fn, 0), args, kwn, kwv)
+		return r.callKwStaged(r.descFn(fn, 0), args, kwn, kwv)
 	case fn.Kind == model.KDesc && r.descKind(fn) == descClass:
 		return r.callKw(r.descFn(fn, 0), append([]Value{r.classOf(self)}, args...), kwn, kwv)
 	}
@@ -574,7 +574,21 @@ func (r *Runtime) callSpecialKw(fn, self Value, args []Value, kwn []string, kwv 
 		return Value{}, err
 	}
 	r.hold(bound)
-	return r.callKw(bound, args, kwn, kwv)
+	return r.callKwStaged(bound, args, kwn, kwv)
+}
+
+// callKwStaged is callKw with pos copied onto the running thread's argument stack: pos does not
+// escape, as callKw's does, so callSpecial's variadic arguments stay on its caller's stack.
+func (r *Runtime) callKwStaged(callee Value, pos []Value, kwn []string, kwv []Value) (Value, error) {
+	if len(kwn) == 0 {
+		return r.call(callee, pos)
+	}
+	t := r.cur
+	base := len(t.args)
+	t.args = append(t.args, pos...)
+	v, err := r.callKw(callee, t.args[base:len(t.args):len(t.args)], kwn, kwv)
+	t.args = t.args[:base]
+	return v, err
 }
 
 // bindSpecial is fn, a special method found on self's class, read through self as
@@ -919,7 +933,7 @@ func (r *Runtime) dictStrIndex(t mem.Ref, s string) (uint32, uint32, bool) {
 		if r.heap.HtHash(g, i) != h {
 			continue
 		}
-		if k := r.heap.HtKey(g.Ref, g.DataBase, g.Stride, i); k.Kind == value.KindString && r.m.ReadString(mem.Ref(k.Payload)) == s {
+		if k := r.heap.HtKey(g.Ref, g.DataBase, g.Stride, i); k.Kind == value.KindString && r.m.ViewString(mem.Ref(k.Payload)) == s {
 			return i, uint32(k.Payload), true
 		}
 	}

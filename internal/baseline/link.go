@@ -532,12 +532,19 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 	}
 	k.check(l, entry)
 	if py {
-		closure := -1
-		if fi < len(art.PyFuncs) && art.PyFuncs[fi].Frees != 0 {
-			closure = int(art.PyFuncs[fi].ClosureReg)
+		closure, params := -1, fn.NumParams
+		if fi < len(art.PyFuncs) {
+			pf := &art.PyFuncs[fi]
+			if pf.Frees != 0 {
+				closure = int(pf.ClosureReg)
+			}
+			if !pf.VarArgs && !pf.VarKw {
+				// A call template fills the keyword-only parameters too (py/runtime fnCall.kwonly).
+				params += pf.KwOnly
+			}
 		}
 		l.PyEntry = int32(len(l.Code))
-		l.Code = append(l.Code, k.tb.PyCallEntry(fn.NumParams, fn.NumRegs, closure)...)
+		l.Code = append(l.Code, k.tb.PyCallEntry(params, fn.NumRegs, closure)...)
 	}
 	k.at = instrAt{art: art, fn: &art.Funcs[fi], fi: fi, self: self, body: body, covered: covered, unit: unitOf(art)}
 	// Results are forwarded in registers (forwarded), but not in a tier-2 relink or a recording body;
