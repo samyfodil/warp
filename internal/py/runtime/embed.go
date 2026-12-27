@@ -457,8 +457,36 @@ func (r *Runtime) BigIntOf(v Value) *big.Int { return new(big.Int).Set(r.bigOf(r
 // FloatOf is a float's value.
 func (r *Runtime) FloatOf(v Value) float64 { return math.Float64frombits(r.unwrap(v).Payload) }
 
-// StrOf is a str's text, its UTF-8 (a lone surrogate as Python's surrogatepass would write it).
-func (r *Runtime) StrOf(v Value) string { return r.m.ReadString(mem.Ref(r.unwrap(v).Payload)) }
+// StrOf is a str's text, its UTF-8 (a lone surrogate as Python's surrogatepass would write it). A
+// short one comes from a table of the texts read last, so a host that reads the same short text again
+// gets the same Go string, not a new copy.
+func (r *Runtime) StrOf(v Value) string {
+	ref := mem.Ref(r.unwrap(v).Payload)
+	view := r.m.ViewString(ref)
+	if len(view) == 0 || len(view) > hostStrMax {
+		return r.m.ReadString(ref)
+	}
+	h := uint32(2166136261)
+	for i := range len(view) {
+		h = (h ^ uint32(view[i])) * 16777619
+	}
+	slot := &r.hostStrs[(h^h>>15)%hostStrSlots]
+	if *slot != view {
+		*slot = r.m.ReadString(ref)
+	}
+	return *slot
+}
+
+// StrOf's table: its slots and the longest text it keeps.
+const (
+	hostStrSlots = 1024
+	hostStrMax   = 32
+)
+
+// AppendStr appends the text of v, a str, to dst: StrOf's text read where it lies, no Go string made.
+func (r *Runtime) AppendStr(dst []byte, v Value) []byte {
+	return append(dst, r.m.ViewString(mem.Ref(r.unwrap(v).Payload))...)
+}
 
 // BytesOf is a bytes or bytearray's content, copied.
 func (r *Runtime) BytesOf(v Value) []byte { return []byte(r.bytesOf(r.unwrap(v))) }

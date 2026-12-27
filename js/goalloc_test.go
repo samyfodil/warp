@@ -53,6 +53,49 @@ func TestStringReadsShareShortStrings(t *testing.T) {
 	}
 }
 
+func TestStringValueAndAppendString(t *testing.T) {
+	r, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	const long = "a string that is longer than thirty-two bytes"
+	v, err := r.String(long)
+	if err != nil || !v.IsString() || v.String() != long {
+		t.Fatalf("String: %v %v", v, err)
+	}
+	r.Set("s", v)
+	if eq, err := r.RunString(`s === "a string that is longer than " + "thirty-two bytes"`); err != nil || !eq.ToBoolean() {
+		t.Fatalf("String's value is not the literal: %v %v", eq, err)
+	}
+	for _, src := range []string{`"da" + "ta".repeat(20)`, `""`, `"\u00e9\ud83d\ude00"`, `"\ud800"`, `42`, `null`, `({})`} {
+		x, err := r.RunString(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := x.AppendString([]byte("pre:"))
+		if err != nil || string(got) != "pre:"+x.String() {
+			t.Fatalf("%s: AppendString %q, String %q (%v)", src, got, x.String(), err)
+		}
+	}
+	buf := make([]byte, 0, 64)
+	if n := testing.AllocsPerRun(100, func() { buf, _ = v.AppendString(buf[:0]) }); n != 0 || string(buf) != long {
+		t.Fatalf("AppendString allocated %v times, want 0 (%q)", n, buf)
+	}
+	f, err := r.NewLentFunction("f", func(c FunctionCall) (Value, error) { return r.String(long) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Set("f", f)
+	loop, err := r.RunString(`(function () { let k = 0; for (let i = 0; i < 100; i++) k += f().length; return k })`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := testing.AllocsPerRun(20, func() { r.Call(loop, Value{}) }); n >= 1 {
+		t.Fatalf("100 host calls returning String allocated %v times, want none per call", n)
+	}
+}
+
 func TestDeleteAndRunCallbacksNoGoAlloc(t *testing.T) {
 	r, err := New()
 	if err != nil {

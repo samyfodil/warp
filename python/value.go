@@ -11,6 +11,7 @@ import (
 
 	"github.com/samyfodil/warp/internal/py/model"
 	pyrt "github.com/samyfodil/warp/internal/py/runtime"
+	"github.com/samyfodil/warp/internal/value"
 )
 
 // Value is a Python object held from Go. It stays alive while Go holds it. The zero Value is None.
@@ -425,10 +426,33 @@ func (v Value) Bool() (bool, error) {
 func (v Value) Str() (string, error) {
 	var s string
 	err := v.do(func(r *pyrt.Runtime) (err error) {
+		if v.v.Kind == value.KindString {
+			s = r.StrOf(v.v)
+			return nil
+		}
 		s, err = r.Str(v.raw())
 		return err
 	})
 	return s, err
+}
+
+// AppendString appends Str() of v to dst. A str's text is copied from where it lies in the arena,
+// with no Go string in between, for a host that parses, compares or forwards the text without keeping
+// it.
+func (v Value) AppendString(dst []byte) ([]byte, error) {
+	if v.rt == nil {
+		return append(dst, "None"...), nil
+	}
+	err := v.do(func(r *pyrt.Runtime) error {
+		if v.v.Kind == value.KindString {
+			dst = r.AppendStr(dst, v.v)
+			return nil
+		}
+		s, err := r.Str(v.v)
+		dst = append(dst, s...)
+		return err
+	})
+	return dst, err
 }
 
 // Repr is repr(v).
