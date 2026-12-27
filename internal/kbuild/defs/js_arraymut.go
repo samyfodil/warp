@@ -580,26 +580,27 @@ func arrayReverse(b *kbuild.B) {
 // named properties, a writable length, a clean chain and %Array% for species (arrSpeciesProven):
 // the removed elements copied into a new plain array, the rest moved in place, the cell regrown
 // (arrGrowCell) when the items need room, and the items stored. Any other call, and an array longer
-// than pollChunk, is the Go builtin's.
+// than pollChunk, is the Go builtin's, run whole (CallWhole).
 func arraySplice(b *kbuild.B) {
+	wholeAnswer(b)
 	this := b.Recv()
-	b.If(b.NotC(isObjectKind(b, this.Kind)), b.Decline)
+	b.If(b.NotC(isObjectKind(b, this.Kind)), func() { whole(b, coreout.WholeArraySplice) })
 	obj := this.Payload
 	argc := b.Argc()
 	for i := range 2 {
-		b.If(arrNeedsCoercion(b, i), b.Decline)
+		b.If(arrNeedsCoercion(b, i), func() { whole(b, coreout.WholeArraySplice) })
 	}
 	v := newArrView(b, obj)
-	b.If(b.Zero(v.elems.Get()), b.Decline)
+	b.If(b.Zero(v.elems.Get()), func() { whole(b, coreout.WholeArraySplice) })
 	e := v.elems.Get()
 	length := b.Load32(e, cellBody+value.ElemLengthOff)
-	b.If(b.Or2(b.GtU(length, b.Load32(e, cellBody+value.ElemCapOff)), b.GtU(length, b.Const(pollChunk))), b.Decline)
-	b.If(b.NotC(v.writable()), b.Decline)
-	b.If(b.NonZero(b.And(b.Load32(obj, mem.CellHeaderSize+value.ObjFlagsOff), b.Const(value.ObjNonExtensible))), b.Decline)
-	b.If(b.NotC(arrSpeciesProven(b, obj)), b.Decline)
-	b.If(b.Zero(arrCleanChain(b, obj)), b.Decline)
-	b.If(b.Zero(arrPlainRun(b, v, length)), b.Decline)
-	b.If(b.Zero(arrArgsFit(b, v.fmt, b.Const(2))), b.Decline)
+	b.If(b.Or2(b.GtU(length, b.Load32(e, cellBody+value.ElemCapOff)), b.GtU(length, b.Const(pollChunk))), func() { whole(b, coreout.WholeArraySplice) })
+	b.If(b.NotC(v.writable()), func() { whole(b, coreout.WholeArraySplice) })
+	b.If(b.NonZero(b.And(b.Load32(obj, mem.CellHeaderSize+value.ObjFlagsOff), b.Const(value.ObjNonExtensible))), func() { whole(b, coreout.WholeArraySplice) })
+	b.If(b.NotC(arrSpeciesProven(b, obj)), func() { whole(b, coreout.WholeArraySplice) })
+	b.If(b.Zero(arrCleanChain(b, obj)), func() { whole(b, coreout.WholeArraySplice) })
+	b.If(b.Zero(arrPlainRun(b, v, length)), func() { whole(b, coreout.WholeArraySplice) })
+	b.If(b.Zero(arrArgsFit(b, v.fmt, b.Const(2))), func() { whole(b, coreout.WholeArraySplice) })
 	start := arrFromArg(b, 0, length, b.Const(0))
 	dc := b.Var(b.Const(0))
 	b.If(b.Eq(argc, b.Const(1)), func() { dc.Set(b.Sub(length, start)) })
@@ -609,7 +610,7 @@ func arraySplice(b *kbuild.B) {
 	items := b.Var(b.Const(0))
 	b.If(b.GtU(argc, b.Const(2)), func() { items.Set(b.Sub(argc, b.Const(2))) })
 	newLen := b.Sub(b.Add(length, items.Get()), dc.Get())
-	b.If(b.GtU(newLen, b.Const(value.MaxDenseElems)), b.Decline)
+	b.If(b.GtU(newLen, b.Const(value.MaxDenseElems)), func() { whole(b, coreout.WholeArraySplice) })
 	b.If(b.NonZero(items.Get()), func() {
 		arrBarrier(b, v, length, b.Const(0))
 		b.If(b.GtU(newLen, b.Load32(v.elems.Get(), cellBody+value.ElemCapOff)), func() { arrGrowCell(b, v, obj, length, newLen) })

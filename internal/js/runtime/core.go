@@ -595,6 +595,8 @@ func (vm *VM) whole(which uint64, this value.Value, args []value.Value) (value.V
 		return hostArrayCopyWithin(vm, this, args)
 	case coreout.WholeArrayToSpliced:
 		return hostArrayToSpliced(vm, this, args)
+	case coreout.WholeArraySplice:
+		return hostArraySplice(vm, this, args)
 	case coreout.WholeTypedArrayLength:
 		return hostTAlength(vm, this, args)
 	case coreout.WholeTypedArrayByteLength:

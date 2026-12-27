@@ -1,6 +1,11 @@
 package runtime
 
-import "testing"
+import (
+	"strconv"
+	"testing"
+
+	"github.com/samyfodil/warp/internal/value"
+)
 
 // TestArraySpliceKernel: Array.prototype.splice(start[, deleteCount]) removing from a dense array
 // whose species is %Array% answers in machine code (negative, fractional, NaN, infinite and huge
@@ -50,4 +55,40 @@ var e4 = [1, 2, 3].splice(0, 1); out.push(e4 instanceof MyArr, e4.join());
 return JSON.stringify(out);
 })()`,
 		`[48826,"293,295,296,295,296,297,297,298,299,298,299,300,299,300,301","[3,4]","1,2,5,6","[5]","1,2,6","[]","1,2,6","[]","1,2,6","[2,6]","1",3,1,null,null,"a|e|1.5",true,true,true,3,"0,1/2,3,4","0,1/2,3,4","0,1/2,3,4","0,1/2,3,4","/0,1,2,3,4","0,1/2,3,4","/0,1,2,3,4","0,1/2,3,4","3,4/0,1,2","/0,1,2,3,4","/0,1,2,3,4","/0,1,2,3,4","/0,1,2,3,4","1,2,3,4/0","/0,1,2,3,4","1,2,3,4/0","/0,1,2,3,4","1,2,3/0,4","[2]",3,false,"[0]",3,false,"[1,null,3]","[2]","1,x,y,3","[]","1,2","[2]","1,3",true,"2,3","1,4","own ctor ok","TypeError",3,"TypeError","TypeError",3,"TypeError",2,1,2,2,"TypeError",3,"get ran","[{\"a\":2}]",2,70,30,80,99,"[2.5]","1.5,3.5","[\"b\"]",true,false,true,true,false,"1"]`}})
+}
+
+// TestArraySpliceCoreEntry: splice's kernel is a Core kernel, so its Go entry answers every call the
+// machine code does not take (an empty or holey array, a position to coerce) through the Go
+// builtin instead of throwing that the kernel declined.
+func TestArraySpliceCoreEntry(t *testing.T) {
+	vm := kbuildVM(t)
+	cases := []struct{ self, args, want string }{
+		{"[]", "", "[]|[]"},
+		{"[]", "0, null", "[]|[]"},
+		{"[1, , 3]", "0, 2", "[1,null]|[3]"},
+		{"[1, 2, 3]", "{valueOf() { return 1 }}, 1", "[2]|[1,3]"},
+	}
+	for _, c := range cases {
+		list := c.self
+		if c.args != "" {
+			list += ", " + c.args
+		}
+		parts := coreEval(t, vm, "__sp = ["+list+"]; __sp")
+		self, _ := vm.getMember(parts.Ref(), "0")
+		var args []value.Value
+		n, _ := vm.getMember(parts.Ref(), "length")
+		for i := 1; i < int(n.Number()); i++ {
+			a, _ := vm.getMember(parts.Ref(), strconv.Itoa(i))
+			args = append(args, a)
+		}
+		got, err := arrayPrototypeSpliceFn(vm, self, args)
+		if err != nil {
+			t.Fatalf("%s.splice(%s): %s", c.self, c.args, coreThrown(t, vm, err))
+		}
+		vm.setMember(vm.globalObj, "__r", got)
+		vm.setMember(vm.globalObj, "__s", self)
+		if s := vm.toString(coreEval(t, vm, "JSON.stringify(__r) + '|' + JSON.stringify(__s)")); s != c.want {
+			t.Fatalf("%s.splice(%s) = %s, want %s", c.self, c.args, s, c.want)
+		}
+	}
 }

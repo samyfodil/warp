@@ -189,6 +189,7 @@ var (
 	arrayPrototypeWithGo           = hostArrayWith
 	arrayPrototypeCopyWithinGo     = hostArrayCopyWithin
 	arrayPrototypeToSplicedGo      = hostArrayToSpliced
+	arrayPrototypeSpliceGo         = hostArraySplice
 )
 
 // Number statics. isNaN/isInteger/isFinite/isSafeInteger do NOT coerce (unlike the globals): a

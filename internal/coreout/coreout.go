@@ -502,6 +502,7 @@ const (
 	WholeArrayBufferSlice
 	WholeRegExpTest
 	WholeArrayFrom
+	WholeArraySplice
 	// The ids above, from iota, stay below WholeAtomics.
 	//
 	// WholeAtomics plus an operation (load, store, add, sub, and, or, xor, exchange,
