@@ -1,5 +1,10 @@
 package jitcore
 
+import (
+	"encoding/binary"
+	"unsafe"
+)
+
 // GetterLanding is where a property read's landing starts relative to the address its kernel returns
 // to: the landing (the out slot's 18-byte copy and a 2-byte jump) and the handoff before it.
 const GetterLanding = -20 - HandoffLen
@@ -26,3 +31,28 @@ func nativeLandKernel() *byte
 
 // getterKernelRetKernel is handGetterKernelRet's address.
 func getterKernelRetKernel() *byte
+
+// kernelResumeKernel and kernelHandoffKernel are handKernelResume's and handKernelHandoff's
+// addresses.
+func kernelResumeKernel() *byte
+func kernelHandoffKernel() *byte
+
+// kernelLandKernel is handKernelLand's address.
+func kernelLandKernel() *byte
+
+// KernelContCode is the code of the function a kernel's continuation frame is a frame of (docs/94):
+// the handoff of the call the frame makes, HandoffLen bytes, to handKernelHandoff, then the call's
+// return, at HandoffLen, to handKernelResume.
+func KernelContCode() []byte {
+	c := []byte{
+		0xE9, 19, 0, 0, 0, // jmp +19, to the handoff's jump
+		0x66, 0x0F, 0x1F, 0x44, 0x00, 0x00, // 6-byte nop
+		0x49, 0xBB, 0, 0, 0, 0, 0, 0, 0, 0, // mov r11, handKernelResume
+		0x41, 0xFF, 0xE3, // jmp r11
+		0x49, 0xBB, 0, 0, 0, 0, 0, 0, 0, 0, // mov r11, handKernelHandoff
+		0x41, 0xFF, 0xE3, // jmp r11
+	}
+	binary.LittleEndian.PutUint64(c[13:], uint64(uintptr(unsafe.Pointer(kernelResumeKernel()))))
+	binary.LittleEndian.PutUint64(c[26:], uint64(uintptr(unsafe.Pointer(kernelHandoffKernel()))))
+	return c
+}

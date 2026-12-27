@@ -46,11 +46,39 @@ const (
 	// of 2 does that and gives the run made again the pair at mem.HdrCoreCallX as its first operand,
 	// as after an OutCall whose x it was.
 	OutPoll
+	// OutCallJS asks for the call of a function laid out in the out slots (the window of a frame past
+	// the stack pointer, mem.OutSlot): the state and aux words in slots 1 and 2, the first operand in 3,
+	// this in 5, the function in 6 and the operand's count of arguments from 7. The caller makes it and
+	// runs the kernel again as after OutCall, the answer at mem.HdrCoreCallX and the first operand at
+	// mem.HdrCoreCallY. Machine code makes it in a frame of its own (docs/94).
+	OutCallJS
 
 	// InGo is the outcome word a builtin's Go entry writes before it runs the kernel: a path that
 	// would decline for want of Go's help (a reference that may be its object's last) takes it
 	// instead, and a plain decline leaves it, which reads as OutNone.
 	InGo Out = 1<<32 - 1
+	// InResume is the outcome word machine code writes before it runs a kernel again past an OutCallJS
+	// it made (docs/94): the header words hold what a run from Go would find there.
+	InResume Out = 1<<32 - 2
+)
+
+// The slots of the window OutCallJS lays its call out in (docs/94): CallJSAnswer is where machine
+// code finds the answer of a return through Go, CallJSOps the builtin call's operands it keeps.
+const (
+	CallJSAnswer = iota
+	CallJSState
+	CallJSAux
+	CallJSFirst
+	CallJSOps
+	CallJSThis
+	CallJSFn
+	CallJSArgs
+)
+
+// MaxCallJSArgs is the most arguments a CallJS passes, CallJSSlots the slots its window takes.
+const (
+	MaxCallJSArgs = 3
+	CallJSSlots   = CallJSArgs + MaxCallJSArgs
 )
 
 // ArgcSaturated is the argument count a kernel's ops register holds for a run of more arguments than
@@ -304,6 +332,8 @@ const (
 	CallArrayOfCreate
 	// CallArrayCreateData is CreateDataPropertyOrThrow(x, y.Payload, the argument that number).
 	CallArrayCreateData
+	// CallFromGet is Get(the first argument, y.Payload): Array.from's Get of an array-like's element.
+	CallFromGet
 	// CallArrayFlatGeneric is the rest of flat to depth y.Payload (a signed word) over the receiver of
 	// length y.Kind: ArraySpeciesCreate and FlattenIntoArray; it answers the new array.
 	CallArrayFlatGeneric
@@ -471,6 +501,8 @@ const (
 	WholeArrayBufferSliceToImmutable
 	WholeArrayBufferSlice
 	WholeRegExpTest
+	WholeArrayFrom
+	WholeArraySplice
 	// The ids above, from iota, stay below WholeAtomics.
 	//
 	// WholeAtomics plus an operation (load, store, add, sub, and, or, xor, exchange,

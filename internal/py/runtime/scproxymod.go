@@ -35,7 +35,7 @@ func (r *Runtime) systemProxies(pc hostos.ProxyConfig) (*hostos.Proxies, error) 
 	return p, err
 }
 
-func init() {
+func lazyInit82() {
 	spec("_scproxy").present = func(r *Runtime) bool {
 		_, ok := r.proxyConfig()
 		return ok
@@ -103,3 +103,5 @@ func init() {
 		return d, nil
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit82) }

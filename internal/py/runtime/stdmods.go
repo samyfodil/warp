@@ -547,7 +547,7 @@ func floorDiv(a, b *big.Int) *big.Int {
 
 // _heapq and _bisect are the accelerators CPython's heapq.py and bisect.py use when present
 // (docs/56 §7.62).
-func init() {
+func lazyInit91() {
 	spec("_heapq").accelerator = true
 	spec("_bisect").accelerator = true
 	// The heap is a list or an instance of a subclass (subclass_of='&PyList_Type'); the argument count
@@ -660,3 +660,5 @@ func (r *Runtime) bytesOrStr(v Value) string {
 	}
 	return r.bytesOf(v)
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit91) }

@@ -90,7 +90,7 @@ func goHash(h hash.Hash) hashState { return h.(hashState) }
 
 var hashAlgos = map[string]*hashAlgo{}
 
-func init() {
+func lazyInit23() {
 	for _, a := range []*hashAlgo{
 		{name: "md5", digest: 16, block: 64, mk: func() hashState { return goHash(md5.New()) }},
 		{name: "sha1", digest: 20, block: 64, mk: func() hashState { return goHash(sha1.New()) }},
@@ -474,7 +474,7 @@ type hashClass struct {
 
 func (r *Runtime) hashClass(key string) Value { return r.hostClasses[key] }
 
-func init() {
+func lazyInit24() {
 	method := func(name string, fn func(r *Runtime, st mem.Ref, a *hashAlgo, self Value, args []Value) (Value, error)) member {
 		return member{name, methodFn(name, func(r *Runtime, args []Value) (Value, error) {
 			st, a, err := r.hashSelf(args[0], name)
@@ -1241,3 +1241,5 @@ func init() {
 			moduleConst{"BLAKE2S_MAX_KEY_SIZE", Int(32)}, moduleConst{"BLAKE2S_MAX_DIGEST_SIZE", Int(32)}), nil
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit23, lazyInit24) }

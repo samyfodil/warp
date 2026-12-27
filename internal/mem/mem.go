@@ -344,6 +344,10 @@ type Memory struct {
 	// reserve is the full-cap address-space reservation `mem` is a prefix of (nil where the platform
 	// could not make one — then mem is an ordinary Go slice and grow copies). See reserve().
 	reserve []byte
+	// advisedHuge is whether the reservation asks for huge pages yet: only once the heap has grown
+	// past hugeAfter, since every first touch of a 2 MiB range then commits all of it, and a small
+	// heap (a hello world uses 2.5 MB) would pay 12 MB for it (docs/93 §4 item 2).
+	advisedHuge bool
 	// side is the reservation markBits, pinBits, spareBits and their summaries are prefixes of, each
 	// sized for the whole cap, so that a grow lengthens them in place as it does mem, and only the
 	// words a collection writes take memory, none of it the Go heap's (nil where reserve is, or the
@@ -684,6 +688,19 @@ func (m *Memory) allocFree(tag uint8, total uintptr, zero bool) (Ref, bool) {
 		m.fillLABBatch()
 		return m.birth(next, tag, uint32(total), zero), true
 	}
+	// With no block of labMin bytes, the smallest block that holds the cell is the buffer and more of
+	// them its batch, so the inline allocators, which only bump, reuse the small blocks too, without a
+	// Go call a cell: under warp node, chaos (n=1000000) made 46,000 objects in Go here, one cell each.
+	// Not with cell prefixes, where the inline allocators pop a cell of the exact size first, as above.
+	if labRefill && m.prefix == 0 && tot32 < labMin {
+		if sz, ref, ok := m.bestFitTake(tot32); ok {
+			m.installLAB(ref, sz)
+			next := m.heapNext()
+			m.setHeapNext(next + total)
+			m.fillLABBatchOf(tot32)
+			return m.birth(next, tag, uint32(total), zero), true
+		}
+	}
 
 	// Exact-size fast path: a block of exactly `total` needs no best-fit search and no split.
 	if ref, ok := m.freePopExact(tot32); ok {
@@ -872,7 +889,10 @@ func (m *Memory) batch() (next, end uintptr) {
 // instructions a request than with them counted as free as the buffer's remainder is: the cycle
 // ends before it allocates from the smallest holes. A memory with cell prefixes but no births log
 // has no inline allocation to keep going.
-func (m *Memory) fillLABBatch() {
+func (m *Memory) fillLABBatch() { m.fillLABBatchOf(labMin) }
+
+// fillLABBatchOf is fillLABBatch of free blocks of at least the given bytes.
+func (m *Memory) fillLABBatchOf(least uint32) {
 	end := m.labEnd()
 	if !labBatch || !labRefill || end == 0 || m.prefix != 0 && !m.birthLog || m.gcStress || m.allocBlack || m.obs.o != nil {
 		return
@@ -886,8 +906,8 @@ func (m *Memory) fillLABBatch() {
 	}
 	room := m.gcNextAt - held
 	e := uintptr(HdrLabEntries)
-	for ; e < HdrLabEntries+LabBatchMax*LabEntrySize && room >= labMin; e += LabEntrySize {
-		size, ref, ok := m.bestFitTake(labMin)
+	for ; e < HdrLabEntries+LabBatchMax*LabEntrySize && room >= uintptr(least); e += LabEntrySize {
+		size, ref, ok := m.bestFitTake(least)
 		if !ok {
 			break
 		}
@@ -1720,6 +1740,11 @@ func (m *Memory) grow(need uintptr) bool {
 			return false
 		}
 		m.mem = m.reserve[:n:n] // same memory, so no copy and no relocation
+		if !m.advisedHuge && n >= m.heapBase+hugeAfter {
+			m.advisedHuge = true
+			adviseHuge(m.reserve)
+			adviseHuge(m.side)
+		}
 	} else {
 		nm := make([]byte, n)
 		copy(nm[:HdrInterrupt], m.mem[:HdrInterrupt])

@@ -115,7 +115,7 @@ func TestHugeText(t *testing.T) {
 	if thp, err := os.ReadFile("/sys/kernel/mm/transparent_hugepage/enabled"); err != nil || bytes.Contains(thp, []byte("[never]")) {
 		t.Skip("transparent huge pages are off")
 	}
-	start, end, ok := textRange()
+	_, start, end, _, ok := textRange()
 	if !ok {
 		t.Fatal("no text mapping in /proc/self/maps")
 	}
@@ -124,7 +124,9 @@ func TestHugeText(t *testing.T) {
 	if end&^(huge-1) <= at {
 		t.Skip("text spans no whole huge page")
 	}
-	hugeText()
+	if lo, hi := hugeText(); lo != at || hi != end&^(huge-1) {
+		t.Fatalf("moved [%#x, %#x), want [%#x, %#x)", lo, hi, at, end&^(huge-1))
+	}
 	f, err := os.Open("/proc/self/maps")
 	if err != nil {
 		t.Fatal(err)

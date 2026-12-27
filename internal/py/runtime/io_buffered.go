@@ -399,7 +399,7 @@ func (r *Runtime) bufUndoReadAhead(st mem.Ref) error {
 func (r *Runtime) bufCanRead(kind int) bool  { return kind == ioBufReader || kind == ioBufRandom }
 func (r *Runtime) bufCanWrite(kind int) bool { return kind == ioBufWriter || kind == ioBufRandom }
 
-func init() {
+func lazyInit27() {
 	kinds := map[string]int{"BufferedReader": ioBufReader, "BufferedWriter": ioBufWriter, "BufferedRandom": ioBufRandom}
 	for _, cls := range bufferedClasses {
 		kind := kinds[cls]
@@ -520,11 +520,15 @@ func init() {
 				}
 			}
 			_, ferr := r.callMethod(self, "flush")
+			pe := r.fly(ferr)
 			_, cerr := r.callMethod(r.bufRaw(st), "close")
 			r.bufSetRead(st, nil)
+			if ferr != nil && cerr != nil {
+				r.chainContext(cerr, ferr)
+			}
+			r.landed(pe)
 			if ferr != nil {
 				if cerr != nil {
-					r.chainContext(cerr, ferr)
 					return Value{}, cerr
 				}
 				return Value{}, ferr
@@ -1006,10 +1010,14 @@ func init() {
 			return Value{}, err
 		}
 		_, werr := r.callMethod(r.ioField(st, bfWriter), "close")
+		pe := r.fly(werr)
 		_, rerr := r.callMethod(r.ioField(st, bfReader), "close")
+		if werr != nil && rerr != nil {
+			r.chainContext(rerr, werr)
+		}
+		r.landed(pe)
 		if werr != nil {
 			if rerr != nil {
-				r.chainContext(rerr, werr)
 				return Value{}, rerr
 			}
 			return Value{}, werr
@@ -1050,3 +1058,5 @@ func (r *Runtime) chainContext(err, cause error) {
 		r.setExcField(mem.Ref(exc.Payload), excContextF, prev)
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit27) }

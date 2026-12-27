@@ -7,7 +7,7 @@ import (
 )
 
 // os.getrandom (Linux): getrandom(2) into a bytes of size, retried after a signal.
-func init() {
+func lazyInit65() {
 	parser := &clinicParser{"getrandom", 0, []string{"size", "flags"}}
 	posixClinic("getrandom", func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
 		a, err := parser.unpack(args, kwn, kwv, 1, 2)
@@ -50,3 +50,5 @@ func init() {
 		}
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit65) }

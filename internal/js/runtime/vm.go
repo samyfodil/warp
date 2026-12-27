@@ -310,6 +310,9 @@ type VM struct {
 	// globalWatch is the objects a forwarded global box cache entry rests on (watchForGlobals).
 	globalWatch map[uint32]bool
 	unitCache   UnitCache // the embedder's store of compiled units (unitcache.go)
+	// profiled is the cached units whose profile records the second tier reads and writes
+	// (tier2_profile.go).
+	profiled map[*bytecode.Artifact]*profiledUnit
 
 	consoleDelegate  ConsoleDelegate
 	consoleContextID int
@@ -659,6 +662,10 @@ type VM struct {
 
 	// coreCalls counts the callbacks a core builtin's machine code has asked for (docs/80).
 	coreCalls uint64
+	// kernelCont is one more than the flat id of the function a kernel's continuation frame is a frame
+	// of (mem.HdrKernelCont, docs/94), 0 until installKernelCont made it; kernelContTried that it tried.
+	kernelCont      uint32
+	kernelContTried bool
 
 	// mapIters lists the Map and Set Iterators made over each collection, by its object ref, and mapWalks
 	// the Go walks running over one: what a grow that packs a table must move (remapMapCursors). Weak:
@@ -2002,6 +2009,7 @@ func (vm *VM) publishRealmProtos() {
 	for i, w := range iters {
 		vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), (int(value.RealmIterProtoSlot)+i)*4, w)
 	}
+	vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), int(value.RealmArrayCtorSlot)*4, vm.arrayIntrinsicCtor)
 	for l := range value.ResultLayouts {
 		at := int(value.ResultSlot(l)) * 4
 		vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), at, vm.resultShapes[l])

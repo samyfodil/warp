@@ -235,6 +235,11 @@ const (
 	// HdrRawJSONKey is the interned ref of the private key an object JSON.rawJSON makes has its
 	// [[IsRawJSON]] slot under (u32).
 	HdrRawJSONKey = HdrStringIterKeys + 8
+	// HdrCorePending is the jitcore builtin (u32, its function cell's native field: its HandKernel one
+	// more) whose run machine code made again past a CallJS (docs/94) declined: its Go entry runs the
+	// kernel with the header words that run found, as the next run of its loop, and does not start the
+	// builtin again. 0 for none.
+	HdrCorePending = HdrRawJSONKey + 4
 	// HdrMathRandom is the two u64 words of Math.random's xorshift128+ state, seeded with the realm's
 	// Math.
 	HdrMathRandom = HdrRawJSONKey + 8
@@ -302,8 +307,13 @@ const (
 	// HdrShapeRoots is the heap's shape root table's cell ref (u32, value.TagShapeRoots), 0 until made,
 	// where a kernel finds the root of a prototype and layout or puts the one it makes.
 	HdrShapeRoots = HdrMegaIC + 4
+	// HdrKernelCont is one more than the flat id of the function a kernel's continuation frame is a
+	// frame of (u32, docs/94): while it is 0, machine code leaves a kernel's CallJS to Go.
+	HdrKernelCont = HdrShapeMeta + 16
+	// HdrIteratorSym is @@iterator's ref (u32), as HdrToStringTagSym is @@toStringTag's.
+	HdrIteratorSym = HdrKernelCont + 4
 	// HeaderSize is the machine-visible header's size, where the reserved zone ends.
-	HeaderSize = HdrShapeMeta + 16
+	HeaderSize = HdrKernelCont + 16
 	// StrCursorMin is the bytes of the shortest string the string cursor is kept for: a shorter one
 	// is walked from its start.
 	StrCursorMin = 64

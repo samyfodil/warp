@@ -6,7 +6,7 @@ package jitcore
 
 // genNoFMA are the generated kernels with code of their own for a machine without fused
 // multiply-add.
-var genNoFMA = [...]HandKernel{GenMathPow, GenPyMathDist, GenPyMatherf, GenPyMatherfc, GenPyMathexp, GenPyMathgamma, GenPyMathhypot, GenPyMathlgamma, GenPyMathlog, GenPyMathlog10, GenPyMathpow}
+var genNoFMA = [...]HandKernel{GenMathPow, GenPyMathDist, GenPyMatherf, GenPyMatherfc, GenPyMathexp, GenPyMathgamma, GenPyMathhypot, GenPyMathlgamma, GenPyMathlog, GenPyMathlog10, GenPyMathpow, GenPyOpPow}
 
 // genNoFMAEntries stores that code's addresses in t, in genNoFMA's order.
 func genNoFMAEntries(t *[len(genNoFMA)]uintptr)
@@ -32,3 +32,5 @@ func genPyMathlogNoFMA()
 func genPyMathlog10NoFMA()
 
 func genPyMathpowNoFMA()
+
+func genPyOpPowNoFMA()

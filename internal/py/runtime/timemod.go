@@ -648,7 +648,7 @@ func (r *Runtime) nanosValue(d time.Duration) (Value, error) {
 	return r.newBig(big.NewInt(int64(d)))
 }
 
-func init() {
+func lazyInit100() {
 	clock := func(name string, read func(r *Runtime) (time.Duration, error)) {
 		modFn("time", name, func(r *Runtime, args []Value) (Value, error) {
 			if err := arity(name, args, 0, 0); err != nil {
@@ -1027,3 +1027,5 @@ func init() {
 		return consts, nil
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit100) }

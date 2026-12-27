@@ -10,7 +10,7 @@ import (
 
 // str.maketrans and str.translate: docs/56 §7.19 (the string module is frozen Python).
 
-func init() {
+func lazyInit90() {
 	defType(tyStr, "maketrans", func(r *Runtime, args []Value) (Value, error) { return r.strMaketrans(args) })
 	def("translate", value.KindString, func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("translate", args[1:], 1, 1); err != nil {
@@ -110,3 +110,5 @@ func (r *Runtime) strTranslate(s string, table Value) (Value, error) {
 	}
 	return r.newStr(sb.String())
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit90) }

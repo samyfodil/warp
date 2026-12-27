@@ -135,7 +135,7 @@ func (b *TemplateBuf) FwdReload(r uint16, isBool bool) (Template, bool) {
 	t.ftail = true
 	t.fwdTail(r)
 	t.t.Code = t.a.buf
-	return t.t, !t.far
+	return t.t, !t.a.far
 }
 
 // boolResult stores the Boolean whose payload is in X6 to slot a, its kind through X5, which leaves

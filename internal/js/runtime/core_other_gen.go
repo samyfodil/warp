@@ -80,6 +80,10 @@ func arrayPrototypeFlatFn(vm *VM, this value.Value, args []value.Value) (value.V
 	return arrayPrototypeFlatGo(vm, this, args)
 }
 
+func arrayFromFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	return arrayFromGo(vm, this, args)
+}
+
 func arrayPrototypeIncludesFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	return arrayPrototypeIncludesGo(vm, this, args)
 }
@@ -126,6 +130,10 @@ func arrayPrototypeShiftFn(vm *VM, this value.Value, args []value.Value) (value.
 
 func arrayPrototypeSliceFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	return arrayPrototypeSliceGo(vm, this, args)
+}
+
+func arrayPrototypeSpliceFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	return arrayPrototypeSpliceGo(vm, this, args)
 }
 
 func arrayPrototypeToReversedFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {

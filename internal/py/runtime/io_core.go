@@ -384,7 +384,7 @@ func (r *Runtime) writeInto(b Value, data []byte) (int, error) {
 	return 0, raise("TypeError", "readinto() argument must be read-write bytes-like object, not %s", r.typeName(b))
 }
 
-func init() {
+func lazyInit29() {
 	// _IOBase
 	ioDef("_IOBase", "seek", func(r *Runtime, args []Value) (Value, error) {
 		return Value{}, r.unsupported("seek")
@@ -413,7 +413,12 @@ func init() {
 			return None, err
 		}
 		_, ferr := r.callMethod(self, "flush")
-		if err := r.setAttr(self, "__IOBase_closed", Bool(true)); err != nil {
+		// The flag's store runs the instance's __setattr__, where flush's exception, which nothing
+		// counts until a handler binds it, must stay alive.
+		pe := r.fly(ferr)
+		err := r.setAttr(self, "__IOBase_closed", Bool(true))
+		r.landed(pe)
+		if err != nil {
 			return Value{}, err
 		}
 		return None, ferr
@@ -734,3 +739,5 @@ func (r *Runtime) iobaseReadlines(self Value, hint int) (Value, error) {
 	}
 	return r.newList(lines)
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit29) }

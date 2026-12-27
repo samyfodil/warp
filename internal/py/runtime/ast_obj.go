@@ -53,7 +53,7 @@ func (n *anode) ident(name string) (string, bool) {
 // astSum is each abstract node class's constructors, in definition order.
 var astSum = map[string][]string{}
 
-func init() {
+func lazyInit5() {
 	for _, c := range astClasses {
 		if c.base != "" && c.base != "AST" || c.base == "AST" && c.fields != nil && len(c.fields) == 0 && c.attributes != nil {
 			astSum[c.base] = append(astSum[c.base], c.name)
@@ -1487,3 +1487,5 @@ func (b *astBuilder) pattern(p *anode) parser.Pattern {
 	}
 	return &parser.MatchAs{At: at}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit5) }

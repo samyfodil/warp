@@ -31,7 +31,7 @@ const (
 	kqMap        // host descriptor -> program descriptor, for the events that come back
 )
 
-func init() {
+func lazyInit84() {
 	for k, v := range map[string]int64{
 		"KQ_FILTER_READ": unix.EVFILT_READ, "KQ_FILTER_WRITE": unix.EVFILT_WRITE, "KQ_FILTER_AIO": unix.EVFILT_AIO,
 		"KQ_FILTER_VNODE": unix.EVFILT_VNODE, "KQ_FILTER_PROC": unix.EVFILT_PROC, "KQ_FILTER_SIGNAL": unix.EVFILT_SIGNAL,
@@ -542,3 +542,5 @@ func kqueueInit() {
 		return r.newList(out)
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit84) }

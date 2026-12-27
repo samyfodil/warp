@@ -118,7 +118,7 @@ func jsMain(args []string) int {
 		jitStats = fs.Bool("jitstats", false, "on exit, print the instructions machine code handed to Go, by op and callee, on stderr")
 		gen      = fs.Bool("gen", true, "collect JavaScript garbage by generations (docs/82; -gen=false collects the whole heap every time; Python always does)")
 		inc      = fs.Bool("incremental", true, "mark JavaScript garbage in steps between the program's own and sweep it lazily (docs/83; -incremental=false collects in one pause; Python takes -X incremental=0)")
-		bigPages = fs.Bool("largepages", true, "on Linux, move warp's own code onto 2 MiB pages once the process has run two seconds: fewer instruction TLB misses for a long-running server, for about 26 MiB more memory (-largepages=false keeps 4 KiB pages)")
+		bigPages = fs.Bool("largepages", true, "on Linux, move warp's own code onto 2 MiB pages once the process has run two seconds: fewer instruction TLB misses for a long-running server, for about 22 MiB more memory once moved (-largepages=false keeps 4 KiB pages)")
 	)
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "usage: warp py [option] ... [-c cmd | -m mod | file | -] [arg] ...\n       warp js [flags] <script.js | app.wjs | -> [args...]\n       warp node [flags] [node's options] [app.js | -e code | -] [args...]\n       warp <file> [args...]\n       warp -o <app.wjs | prog.wpy> <source>\n\nJavaScript flags:\n")

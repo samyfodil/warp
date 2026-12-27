@@ -80,7 +80,7 @@ func dunderID(t int, name string) int {
 	return dunderIDs[typeKey{t, name}]
 }
 
-func init() {
+func lazyInit108() {
 	byType := map[int][]string{-1: iterDunders}
 	for t, names := range slotDunders {
 		byType[t] = names
@@ -204,3 +204,5 @@ func (r *Runtime) typeAttr(obj Value, name string) (Value, bool, error) {
 	}
 	return Value{}, false, nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit108) }

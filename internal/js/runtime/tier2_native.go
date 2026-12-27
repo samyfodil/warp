@@ -141,7 +141,11 @@ func (vm *VM) tier2Counters(art *bytecode.Artifact) (value.Value, error) {
 	}
 	vm.pinOwned(cell)
 	for i := range n {
-		vm.mem.WriteUint32(cell+mem.CellHeaderSize+mem.Ref(i)*4, vm.t2.warm-1)
+		c := vm.t2.warm - 1
+		if p, ok := vm.profiledCounter(art, i); ok {
+			c = p
+		}
+		vm.mem.WriteUint32(cell+mem.CellHeaderSize+mem.Ref(i)*4, c)
 	}
 	return value.NewObject(uint32(cell)), nil
 }
