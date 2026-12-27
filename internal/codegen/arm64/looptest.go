@@ -53,7 +53,7 @@ func (t *tmpl) loopTest(loads []LoopLoad, op bytecode.Op, b, c, numRegs uint16) 
 	t.edge(EdgeToNext)
 	t.a.patchCbz(slow, len(t.a.buf))
 	t.handoff()
-	if t.far {
+	if t.a.far {
 		return Template{}, false
 	}
 	t.t.Code = t.a.buf

@@ -92,7 +92,9 @@ type Linker struct {
 	fwdIns   []FwdIn
 	counts   []CountCheck
 	fixes    []fix
-	intrs    []int // branches to the interrupt stub
+	intrs    []intrBranch
+	tramps   []int // jumps to the interrupt stub, for branches that cannot reach it
+	intrDone int   // intrs before it branch to a jump of tramps
 	covered  []bool
 	depths   []int32
 	work     []seed
@@ -416,10 +418,31 @@ func (k *Linker) check(l *Linked, c baselineCheck) {
 		patchWord(l.Code, at+c.Yield, uint64(yieldExitFlag)|uint64(len(l.Yields)))
 		l.Yields = append(l.Yields, at+len(c.Code))
 	}
-	k.intrs = append(k.intrs, at+c.Intr)
+	k.intrs = append(k.intrs, intrBranch{at: at + c.Intr, via: -1})
 	if c.Count != 0 {
 		k.counts = append(k.counts, CountCheck{At: int32(at + c.Count), End: int32(at + len(c.Code))})
 	}
+}
+
+// An intrBranch is a check's branch at code offset at to the interrupt stub, or to the jump to it
+// tramps[via] when via is not -1.
+type intrBranch struct{ at, via int }
+
+// intrFar reports whether code ending at end is half an interrupt branch's reach past the first
+// branch no jump to the stub serves yet.
+func (k *Linker) intrFar(end int) bool {
+	return k.intrDone < len(k.intrs) && end-k.intrs[k.intrDone].at >= intrReach/2
+}
+
+// placeTramp appends a jump to the interrupt stub, patched at the end of the link, for the interrupt
+// branches since the last one.
+func (k *Linker) placeTramp(l *Linked) {
+	for i := k.intrDone; i < len(k.intrs); i++ {
+		k.intrs[i].via = len(k.tramps)
+	}
+	k.intrDone = len(k.intrs)
+	k.tramps = append(k.tramps, len(l.Code))
+	l.Code = append(l.Code, nextJmp[:]...)
 }
 
 // Link links function fi of art, function self of the VM's table, with a Linker of its own.
@@ -451,6 +474,7 @@ func (k *Linker) Trim() {
 	k.counts = trim(k.counts)
 	k.fixes = trim(k.fixes)
 	k.intrs = trim(k.intrs)
+	k.tramps = trim(k.tramps)
 	k.covered = trim(k.covered)
 	k.depths = trim(k.depths)
 	k.work = trim(k.work)
@@ -512,6 +536,7 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 		l.Yields = append(l.Yields, prefix.Yields...)
 	}
 	k.handoffs, k.fixes, k.intrs, k.fwdIns, k.counts = k.handoffs[:0], k.fixes[:0], k.intrs[:0], k.fwdIns[:0], k.counts[:0]
+	k.tramps, k.intrDone = k.tramps[:0], 0
 	k.tb.DropKernels(0)
 	k.isl.reset(len(l.Code))
 	k.targetsMade = false
@@ -564,6 +589,12 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 			if !k.placeIsland(l) {
 				return k.linkUnsplit(art, fi, self, prefix, plain)
 			}
+		}
+		if pc > 0 && pc >= chainEnd && pc >= strEnd && k.intrFar(len(l.Code)) {
+			// A jump to the interrupt stub for the branches before it, the code jumping over it.
+			k.fixes = append(k.fixes, fix{at: int32(len(l.Code) + nextJmpEdge), kind: edgeToNext, pc: int32(pc - 1)})
+			l.Code = append(l.Code, nextJmp[:]...)
+			k.placeTramp(l)
 		}
 		off[pc] = int32(len(l.Code))
 		if pc < chainEnd {
@@ -695,15 +726,24 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 		}
 		patchHandoff(l.Code, h.At, h.SourcePC, h.NextOff, h.Call, h.Owed, h.Return)
 	}
+	for _, at := range k.tramps {
+		patchEdge(l.Code, at+nextJmpEdge, int(stubBase)+intrStub)
+	}
+	for _, b := range k.intrs {
+		to := int(stubBase) + intrStub
+		if b.via >= 0 {
+			to = k.tramps[b.via]
+		}
+		if !patchIntr(l.Code, b.at, to) {
+			return nil, fmt.Errorf("function %d: an interrupt branch %d bytes before its target", fi, to-b.at)
+		}
+	}
 	l.Handoffs = k.handoffs
 	k.code = l.Code
 	if n >= reserveFrom {
 		k.linked.instrs += n
 		k.linked.code += len(l.Code)
 		k.linked.handoffs += len(l.Handoffs)
-	}
-	for _, at := range k.intrs {
-		patchIntr(l.Code, at, int(stubBase)+intrStub)
 	}
 	for _, f := range k.fixes {
 		var dst int32

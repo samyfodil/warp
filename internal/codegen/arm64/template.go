@@ -901,7 +901,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			t.handoff()
 		}
 	}
-	if t.far {
+	if t.a.far {
 		return Template{}, false
 	}
 	t.t.Code = t.a.buf
@@ -909,10 +909,9 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 }
 
 type tmpl struct {
-	a   asm
-	t   Template
-	far bool // a slot past tmplMaxSlot was addressed inline
-	sw  []caseBranch
+	a  asm
+	t  Template
+	sw []caseBranch
 	// indirect is a kernel entered through the table at HdrJitCore, for code placed out of a B's
 	// reach of the kernels; kernels is the kernel Bs of the function being linked, the template's
 	// code at kbase in it (TemplateBuf.KernelsAt).
@@ -1435,7 +1434,7 @@ func boolBit(neq bool) uint16 {
 
 // slot is window register r's displacement from X0.
 func (t *tmpl) slot(r uint16) uint32 {
-	t.far = t.far || r >= tmplMaxSlot
+	t.a.far = t.a.far || r >= tmplMaxSlot
 	return uint32(r) * 16
 }
 
@@ -1741,7 +1740,7 @@ func (t *tmpl) concat(dst, base uint16, segs []uint16) (Template, bool) {
 	t.a.movImm64(4, packed[1])
 	t.call(jitcore.HandConcatTemplate, jitcore.Ops(dst, 0, base, uint8(len(segs)-1)))
 	t.t.Code = t.a.buf
-	return t.t, !t.far
+	return t.t, !t.a.far
 }
 
 // EmitBirth is MAKEFUNC's or MAKECLOSURE's template for function birth b into slot a in a unit u:
@@ -1789,7 +1788,7 @@ func (t *tmpl) birth(a uint16, b Birth, u jitcore.Unit) (Template, bool) {
 	}
 	if len(b.Captures) == 0 {
 		t.t.Code = t.a.buf
-		return t.t, !t.far
+		return t.t, !t.a.far
 	}
 	// X9: the birth; X10 its address. The upvalue array after the FuncCell, and the FuncCell's ref to it.
 	up := uint32(birthObjTotal + birthCellTotal)
@@ -1838,24 +1837,24 @@ func (t *tmpl) birth(a uint16, b Birth, u jitcore.Unit) (Template, bool) {
 		}
 	}
 	t.t.Code = t.a.buf
-	return t.t, !t.far
+	return t.t, !t.a.far
 }
 
 // strAt stores X r at [X n + d], d a multiple of 8.
 func (t *tmpl) strAt(r, n byte, d uint32) {
-	t.far = t.far || d/8 > 0xFFF
+	t.a.far = t.a.far || d/8 > 0xFFF
 	t.a.emit32(0xF9000000 | d/8<<10 | uint32(n)<<5 | uint32(r))
 }
 
 // strWAt stores W r at [X n + d], d a multiple of 4.
 func (t *tmpl) strWAt(r, n byte, d uint32) {
-	t.far = t.far || d/4 > 0xFFF
+	t.a.far = t.a.far || d/4 > 0xFFF
 	t.a.emit32(0xB9000000 | d/4<<10 | uint32(n)<<5 | uint32(r))
 }
 
 // ldrWAt loads W r from [X n + d], d a multiple of 4.
 func (t *tmpl) ldrWAt(r, n byte, d uint32) {
-	t.far = t.far || d/4 > 0xFFF
+	t.a.far = t.a.far || d/4 > 0xFFF
 	t.a.emit32(0xB9400000 | d/4<<10 | uint32(n)<<5 | uint32(r))
 }
 
@@ -1944,7 +1943,7 @@ func (t *tmpl) switchChain(disc, temp uint16, values []int16) (Template, bool) {
 		t.patchCases(i)
 		t.edge(EdgeToTarget)
 	}
-	if t.far || len(t.a.buf) >= 1<<20 {
+	if t.a.far || len(t.a.buf) >= 1<<20 {
 		return Template{}, false
 	}
 	t.t.Code = t.a.buf
@@ -1983,7 +1982,7 @@ func (b *TemplateBuf) reset() *tmpl {
 	b.t.pySite = 0
 	b.t.pyKw = 0
 	b.t.pyCalls, b.t.pySpecialName, b.t.pyName = false, 0, 0
-	b.t.far = false
+	b.t.a.far = false
 	b.t.sw = b.t.sw[:0]
 	b.t.fin, b.t.fbool, b.t.ftail = 0, false, false
 	b.t.fwdOut, b.t.fwdBool, b.t.reload = false, false, 0

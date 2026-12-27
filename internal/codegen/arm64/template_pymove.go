@@ -162,7 +162,7 @@ func (b *TemplateBuf) PyProgGlobalTemplate(x uint16, deaths []uint16, at, site, 
 	t.edge(EdgeToNext)
 	t.pyHandoff(&s)
 	t.deaths = nil
-	if t.far {
+	if t.a.far {
 		return Template{}, false
 	}
 	t.t.Code = t.a.buf

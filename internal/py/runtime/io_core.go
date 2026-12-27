@@ -413,7 +413,12 @@ func lazyInit29() {
 			return None, err
 		}
 		_, ferr := r.callMethod(self, "flush")
-		if err := r.setAttr(self, "__IOBase_closed", Bool(true)); err != nil {
+		// The flag's store runs the instance's __setattr__, where flush's exception, which nothing
+		// counts until a handler binds it, must stay alive.
+		pe := r.fly(ferr)
+		err := r.setAttr(self, "__IOBase_closed", Bool(true))
+		r.landed(pe)
+		if err != nil {
 			return Value{}, err
 		}
 		return None, ferr

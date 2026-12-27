@@ -88,8 +88,14 @@ func patchHandoff(code []byte, at int, pc uint32, next int32, call, owed, ret bo
 	amd64.PatchImm64(code, at, x)
 }
 
-// patchIntr points the rel32 at code[at:] to code[target:].
-func patchIntr(code []byte, at, target int) { amd64.PatchRel32(code, at, target) }
+// intrReach is how far an interrupt branch reaches: a rel32's.
+const intrReach = 1 << 31
+
+// patchIntr points the rel32 at code[at:] to code[target:], which it always reaches.
+func patchIntr(code []byte, at, target int) bool {
+	amd64.PatchRel32(code, at, target)
+	return true
+}
 
 // patchSite writes off, a call's resume offset, into the record word1 its template loads at code[at:].
 func patchSite(code []byte, at int, off uint32) { amd64.PatchSite(code, at, off) }

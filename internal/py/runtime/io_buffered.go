@@ -520,11 +520,15 @@ func lazyInit27() {
 				}
 			}
 			_, ferr := r.callMethod(self, "flush")
+			pe := r.fly(ferr)
 			_, cerr := r.callMethod(r.bufRaw(st), "close")
 			r.bufSetRead(st, nil)
+			if ferr != nil && cerr != nil {
+				r.chainContext(cerr, ferr)
+			}
+			r.landed(pe)
 			if ferr != nil {
 				if cerr != nil {
-					r.chainContext(cerr, ferr)
 					return Value{}, cerr
 				}
 				return Value{}, ferr
@@ -1006,10 +1010,14 @@ func lazyInit27() {
 			return Value{}, err
 		}
 		_, werr := r.callMethod(r.ioField(st, bfWriter), "close")
+		pe := r.fly(werr)
 		_, rerr := r.callMethod(r.ioField(st, bfReader), "close")
+		if werr != nil && rerr != nil {
+			r.chainContext(rerr, werr)
+		}
+		r.landed(pe)
 		if werr != nil {
 			if rerr != nil {
-				r.chainContext(rerr, werr)
 				return Value{}, rerr
 			}
 			return Value{}, werr
