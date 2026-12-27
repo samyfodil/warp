@@ -39,7 +39,7 @@ function th(i) { try { throw i; } finally { out.push("th" + i); } }
 			function* h() { try { yield 1; yield 2; } finally { t(3); out.push("hfin"); } }
 			for (var k = 0; k < 10; k++) { var it = h(); it.next(); it.return(5); } out.push(t(14));`, 2},
 		{"generator throw and return", `function* g() { try { yield t(1); yield t(2); } catch (e) { yield "caught" + e; } finally { out.push("gf"); t(3); } }
-			var s = ""; for (var k = 0; k < 10; k++) { var it = g(); s += it.next().value; s += it.throw("x").value; s += it.next().done; it = g(); it.next(); s += it.return(9).value; } out.push(s);`, 0},
+			var s = ""; for (var k = 0; k < 10; k++) { var it = g(); s += it.next().value; s += it.throw("x").value; s += it.next().done; it = g(); it.next(); s += it.return(9).value; } out.push(s);`, 1},
 		{"async try", `async function a(i) { try { await i; t(i); await 0; throw new Error("e" + i); } catch (e) { await 0; return e.message + t(i); } finally { t(i + 1); } }
 			async function b(i) { await 0; try { await th2(i); } catch (e) { return "b" + e; } }
 			async function th2(i) { await 0; th(i); }

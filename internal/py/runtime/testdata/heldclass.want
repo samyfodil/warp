@@ -1,0 +1,6 @@
+user __new__ ['old __init__ died', 'new __init__ C 1', 'new __init__ C 2'] None
+subclass __new__ ['new __init__ D 1']
+tuple base (1, 2) ['new __init__ T 1']
+str base named ['new __init__ S 1']
+__init__ deleted []
+abc bases ['getattr B1 __abstractmethods__', 'getattr B2 __abstractmethods__', 'getattr B3 __abstractmethods__'] (<class '__main__.N'>,)

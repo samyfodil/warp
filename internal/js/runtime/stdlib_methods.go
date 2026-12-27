@@ -2103,6 +2103,10 @@ func (vm *VM) spreadArgs(arr value.Value) ([]value.Value, error) {
 	}
 	r := arr.Ref()
 	var out []value.Value
+	// The elements read so far live in Go alone while a later index's getter runs, which can empty
+	// arr and collect, so each is held (closeRoots) until the list is complete.
+	mark := vm.holdRoots()
+	defer vm.releaseRoots(mark)
 	for k := int64(0); ; k++ {
 		if k&(pollBlock-1) == 0 && k > 0 {
 			if err := vm.pollBy(pollBlock); err != nil {
@@ -2124,7 +2128,9 @@ func (vm *VM) spreadArgs(arr value.Value) ([]value.Value, error) {
 		}
 		if elems != 0 && uint32(k) < vm.readU32(elems, value.ElemCapOff) {
 			if s := vm.rawSlot(elems, uint32(k)); !s.IsMissing() && !s.IsElemDesc() {
-				out = append(out, vm.elemAt(elems, uint32(k)))
+				el := vm.elemAt(elems, uint32(k))
+				out = append(out, el)
+				vm.holdRoots(el)
 				continue
 			}
 		}
@@ -2133,6 +2139,7 @@ func (vm *VM) spreadArgs(arr value.Value) ([]value.Value, error) {
 			return nil, err
 		}
 		out = append(out, v)
+		vm.holdRoots(v)
 	}
 }
 

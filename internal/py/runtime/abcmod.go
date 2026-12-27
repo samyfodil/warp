@@ -177,6 +177,8 @@ func (r *Runtime) abcComputeAbstracts(self Value) error {
 	if bases.Kind != model.KTuple {
 		return raise("TypeError", "__bases__ is not tuple")
 	}
+	// A base's __abstractmethods__ can run Python that gives self other bases and collects these.
+	r.hold(bases)
 	for _, b := range r.tupleItems(bases) {
 		inherited, err := r.getAttr(b, "__abstractmethods__")
 		if err != nil {

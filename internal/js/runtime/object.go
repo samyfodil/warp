@@ -1218,6 +1218,7 @@ func (vm *VM) enumKeys(v value.Value) (value.Value, error) {
 		// (trap, or a forward to the target) continues the walk. Reading the slot stopped the walk dead
 		// at a proxy — a Proxy used as a prototype contributed NO keys, and a Proxy source contributed
 		// only its own level, silently losing every inherited key.
+		defer vm.releaseRoots(vm.holdRoots())
 		for o, proxyLinks := v.Ref(), 0; o != 0; {
 			levelStart := len(keys) // OrdinaryOwnPropertyKeys order is per-object: index keys ascending first
 			t, h, isProxy := vm.proxyParts(o)
@@ -1228,7 +1229,9 @@ func (vm *VM) enumKeys(v value.Value) (value.Value, error) {
 				}
 				// Only [[OwnPropertyKeys]] runs here. EnumerateObjectProperties calls [[GetOwnProperty]] on
 				// each key AT VISIT TIME (forInAlive, see forInVisit), so running the trap up front would
-				// freeze enumerability early and emit the traps in the wrong order.
+				// freeze enumerability early and emit the traps in the wrong order. The level, which a
+				// getPrototypeOf trap may have made, is held by nothing else while that trap runs.
+				vm.holdRoots(vm.refValue(o))
 				pk, err := vm.proxyOwnKeys(t, h)
 				if err != nil {
 					return value.Undefined, err
@@ -2516,6 +2519,7 @@ func (vm *VM) chainHasProxy(objRef uint32) bool {
 // non-enumerable implicit `length`, and let an out-of-range index walk past a typed array that
 // [[HasProperty]] stops dead.
 func (vm *VM) forInVisit(objRef, keyRef uint32, name string) (bool, error) {
+	defer vm.releaseRoots(vm.holdRoots())
 	for o, proxyLinks := objRef, 0; o != 0; {
 		t, h, isProxy := vm.proxyParts(o)
 		if !isProxy {
@@ -2534,6 +2538,7 @@ func (vm *VM) forInVisit(objRef, keyRef uint32, name string) (bool, error) {
 		if proxyLinks > enumMaxProxyLinks { // only a proxy link can close a cycle — see enumMaxProxyLinks
 			return false, vm.throwRange("Maximum call stack size exceeded")
 		}
+		vm.holdRoots(vm.refValue(o)) // as enumKeys holds a level across its trap
 		desc, err := vm.proxyGetOwnProperty(t, h, keyRef)
 		if err != nil {
 			return false, err // a revoked proxy, or a throwing trap: the visit propagates it
