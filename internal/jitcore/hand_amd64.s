@@ -452,8 +452,9 @@ pstr: \
 // (SHROOT). An unshaped object otherwise stays so (0). A closed shape (value.ShapeClosed) demotes the
 // object, as the bytecode tier's append would. A transition not made yet is made here (SHAPEMAKE)
 // when the shape has the object's count; SHAPEMAKE's refusals hand off, and the bytecode tier's
-// append makes it. obj is the object's ref, cnt its count; s, t, i and w are scratch.
-#define SHAPESTEP(obj, key, cnt, s, t, i, w, attrs, attrsHi, edge) \
+// append makes it. A shape that holds key goes to held: handoff, or shnone for a caller that scans
+// for the key. obj is the object's ref, cnt its count; s, t, i and w are scratch.
+#define SHAPESTEP(obj, key, cnt, s, t, i, w, attrs, attrsHi, edge, held) \
 	MOVL const_hkObjShape(SI)(obj*1), s; \
 	TESTL s, s; \
 	JNE  shstep; \
@@ -513,7 +514,7 @@ shclosed: \
 	JNE  shnone; \
 	CMPL const_hkShapeNProps(SI)(s*1), cnt; \
 	JNE  handoff; \
-	SHAPEMAKE(key, s, t, i, w, const_hkScratch2, attrs, attrsHi, edge, handoff, shdone); \
+	SHAPEMAKE(key, s, t, i, w, const_hkScratch2, attrs, attrsHi, edge, held, handoff, shdone); \
 shhit: \
 	MOVL (const_hkSTEntries+8)(SI)(w*1), t; \
 	JMP  shdone; \
@@ -563,9 +564,9 @@ sfnext: \
 
 // SHAPEMAKE makes the transition from shape s (a ref, open, with the object's count of entries, kept)
 // for the entry key of the attributes attrs, as heap.Heap.ShapeChild makes it, leaves it in t and
-// goes to done. It goes to off instead when s holds key on its path (a caller may skip its scan for
-// the name on a transition, so an edge must never name a key the object holds), when the tree's
-// bound, the budget or the allocation buffer has no room, or the remembered set's buffer is full.
+// goes to done. It goes to held instead when s holds key on its path (a caller may skip its scan
+// for the name on a transition, so an edge must never name a key the object holds), and to off when
+// the tree's bound, the budget or the allocation buffer has no room, or the remembered set's buffer is full.
 // The child is bump-allocated and written whole and recorded as heap.Heap.shapeTransAdd records it:
 // in s's trans word when it has none, in a table with room past the new way (below 3/4 full) at its
 // first empty way, or in a table born with it in the same allocation, of 4 ways beside s's one child
@@ -574,11 +575,11 @@ sfnext: \
 // (REMEMBER) when old; a born table is young. The spill slot tmp keeps the table's way, or the born
 // table's size and end, across the allocation, and its second word whether the table grows. key
 // is reloaded from the child after a growth's copy; i and w are scratch.
-#define SHAPEMAKE(key, s, t, i, w, tmp, attrs, attrsHi, edge, off, done) \
+#define SHAPEMAKE(key, s, t, i, w, tmp, attrs, attrsHi, edge, held, off, done) \
 	MOVL s, t; \
 shwalk: \
 	CMPL const_hkShapeKey(SI)(t*1), key; \
-	JEQ  off; \
+	JEQ  held; \
 	MOVL const_hkShapeParent(SI)(t*1), t; \
 	TESTL t, t; \
 	JNE  shwalk; \
@@ -3366,13 +3367,14 @@ out:
 	HANDOFF
 
 // handDefineProp: R[a].name = R[c] as CreateDataProperty, name const b, for a plain, extensible
-// object with no hash index and no scope or typed-array flags that holds no entry of the name
-// (defineOwnProp's append): the entry {name, writable | enumerable | configurable, value} at the
-// count, in the direct block or the extension cell it falls in (one born and linked at the chain's
-// end when the count opens it), and the count one more. A direct-block append takes a young or
-// remembered object (mem.Barrier), one past the direct block a young one (whose extension cells
-// are young too). Past hkAppendMax entries (the hash index's threshold) and everything else hands
-// off. X0 keeps the count.
+// object with no scope or typed-array flags (defineOwnProp): with no entry of the name, its append, the
+// entry {name, writable | enumerable | configurable, value} at the count, in the direct block or the
+// extension cell it falls in (one born and linked at the chain's end when the count opens it), and the
+// count one more; with an unboxed entry of those attributes, the value written over its own, the shape
+// kept. A direct-block write takes a young or remembered object (mem.Barrier), one past the direct
+// block a young one (whose extension cells are young too). An object with a hash index is asked for
+// the name there (hand_arm64.s's); the append that makes the index and everything else hands off. X0
+// keeps the count.
 TEXT ·handDefineProp(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	CMPQ (DI)(R10*1), $const_hkKindObject
@@ -3404,7 +3406,7 @@ hashless:
 	JCC  handoff
 keyed:
 	MOVQ CX, X0
-	SHAPESTEP(AX, R8, CX, BX, R12, R13, R10, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge)
+	SHAPESTEP(AX, R8, CX, BX, R12, R13, R10, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge, shnone)
 	// R12: the direct block's capacity, from the cell's size.
 	MOVL const_hkCellSize(SI)(AX*1), R12
 	CMPL R12, $const_hkObjTotal
@@ -3439,7 +3441,7 @@ block:
 	SUBQ R13, CX
 entry:
 	CMPL (SI)(BX*1), R8
-	JEQ  handoff
+	JEQ  found
 	ADDQ $const_hkPropEntry, BX
 	DECQ R13
 	JNE  entry
@@ -3457,6 +3459,23 @@ linked:
 	LEAQ const_hkExtEntries(R10), BX
 	MOVL $const_hkExtProps, R13
 	JMP  block
+found:
+	// The name's entry BX, in the cell R10.
+	CMPL 4(SI)(BX*1), $const_hkDataAttrs
+	JNE  handoff
+	CMPQ const_hkPropValue(SI)(BX*1), $const_hkKindBox
+	JEQ  handoff
+	CMPQ R10, AX
+	JNE  foundext
+	REMEMBER(AX, R10, handoff)
+	JMP  over
+foundext:
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JNE  handoff
+over:
+	MOVOU (DI)(R9*1), X1
+	MOVOU X1, const_hkPropValue(SI)(BX*1)
+	JMP  R11
 place:
 	// BX: where the entry goes.
 	MOVQ X0, CX
@@ -3550,14 +3569,21 @@ hbucket:
 	LEAQ (R13)(R13*2), R12
 	SHLQ $2, R12
 	ADDQ R10, R12
-	MOVL const_hkPHBuckets(SI)(R12*1), R12
-	TESTL R12, R12
+	MOVL const_hkPHBuckets(SI)(R12*1), CX
+	TESTL CX, CX
 	JEQ  hroom
-	CMPL R12, R8
-	JEQ  handoff
+	CMPL CX, R8
+	JEQ  hfound
 	INCL R13
 	ANDL BX, R13
 	JMP  hbucket
+hfound:
+	MOVL (const_hkPHBuckets+4)(SI)(R12*1), R10
+	MOVL (const_hkPHBuckets+8)(SI)(R12*1), BX
+	LEAQ const_hkBody(R10)(BX*1), BX
+	CMPL (SI)(BX*1), R8
+	JNE  handoff
+	JMP  found
 hroom:
 	MOVQ X1, R12
 	JMP  place
@@ -5252,7 +5278,7 @@ append:
 	MOVL const_hkObjCount(SI)(R12*1), R8
 	CMPQ R8, $const_hkAppendMax
 	JCC  handoff
-	SHAPESTEP(R12, BX, R8, AX, R9, R10, R13, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge)
+	SHAPESTEP(R12, BX, R8, AX, R9, R10, R13, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge, handoff)
 	MOVL const_hkCellSize(SI)(R12*1), AX
 	MOVL $const_hkDirectProps, R9
 	CMPL AX, $const_hkObjTotal
@@ -10106,7 +10132,7 @@ hashless:
 	CMPQ CX, $const_hkAppendMax
 	JCC  handoff
 	MOVQ CX, X0
-	SHAPESTEP(AX, R8, CX, BX, R12, R13, R10, const_hkPrivAttrs, const_hkPrivAttrsHi, const_hkPrivEdge)
+	SHAPESTEP(AX, R8, CX, BX, R12, R13, R10, const_hkPrivAttrs, const_hkPrivAttrsHi, const_hkPrivEdge, handoff)
 	// R12: the direct block's capacity, from the cell's size.
 	MOVL const_hkCellSize(SI)(AX*1), R12
 	CMPL R12, $const_hkObjTotal
@@ -11257,7 +11283,7 @@ cput:
 cmiss:
 	TESTL $const_hkShapeClosed, const_hkShapeFlags(SI)(R12*1)
 	JNE  cdemote
-	SHAPEMAKE(AX, R12, CX, R8, R9, const_hkScratch3, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge, cdemote, cstep)
+	SHAPEMAKE(AX, R12, CX, R8, R9, const_hkScratch3, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge, cdemote, cdemote, cstep)
 cdemote:
 	XORL CX, CX
 cstep:
