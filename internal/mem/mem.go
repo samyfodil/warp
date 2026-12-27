@@ -1136,9 +1136,9 @@ func (m *Memory) freePushGo(sz uint32, ref Ref) {
 	m.freePush(sz, ref)
 }
 
-// pushYoung is freePush of a block of the young memory. In generational mode one of a class the
-// arena keeps no list of goes on Go's lists, and stays there through a minor sweep, which must not
-// join it to the dead cells around it: youngGo notes it for that sweep (sweepYoung).
+// pushYoung is freePush of a block that may be of the young memory. In generational mode one of a
+// class the arena keeps no list of goes on Go's lists, and stays there through a minor sweep, which
+// must not join it to the dead cells around it: youngGo notes it for that sweep (sweepYoung).
 func (m *Memory) pushYoung(sz uint32, ref Ref) {
 	m.freePush(sz, ref)
 	if m.generational && m.arenaHead(int(sz>>3)) == 0 {
@@ -1360,15 +1360,14 @@ func (m *Memory) Free(ref Ref) {
 		sz += uint32(m.prefix)
 		*m.cellAt(uintptr(ref)) = CellHeader{Tag: TagFree, Size: sz}
 	}
-	switch {
-	case !outside:
-		m.pushYoung(sz, ref)
-	case m.arenaHead(int(sz>>3)) != 0:
+	// An old or demoted cell may lie outside the young memory, the only memory the arena's lists hold:
+	// a block of their classes becomes young memory. A block of Go's lists is noted as young either
+	// way: a young cell MakeOld made old lies inside it, and the minor sweep must leave the block
+	// listed, not free it again. The sweep ignores the note of a block outside it.
+	if outside && m.arenaHead(int(sz>>3)) != 0 {
 		m.recordYoung(uintptr(ref), uintptr(ref)+uintptr(sz))
-		m.freePush(sz, ref)
-	default:
-		m.freePushGo(sz, ref)
 	}
+	m.pushYoung(sz, ref)
 	m.freeBytes += uintptr(sz)
 	m.freedSince += uintptr(sz)
 	if atomic.LoadUint32(&m.attnReq)&AttnGC != 0 {
