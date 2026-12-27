@@ -116,6 +116,8 @@ func (t *tmpl) py(op bytecode.Op, a, b, c uint16) bool {
 		t.pyBuildDict(a, b, c)
 	case bytecode.OpPyExcMatch:
 		t.pyExcMatch(a, b, c)
+	case bytecode.OpPySetSlice:
+		t.pySetSlice(a, b, c)
 	case bytecode.OpPyGetSlice:
 		t.pyGetSlice(a, b, c)
 	case bytecode.OpPyCheckBound:
@@ -1346,6 +1348,17 @@ func (t *tmpl) pyGetSlice(a, b, c uint16) {
 	t.ldrAbs(7, regWindow, t.slot(c+2)+payloadOff)
 	t.pyRunKernel(jitcore.GenPyGetSlice, &s, [2]byte{9, 11}, [2]byte{10, 12}, [2]byte{4, 5}, [2]byte{6, 7})
 	t.pyWriteCounted(a, &s)
+	t.pyHandoff(&s)
+}
+
+// pySetSlice is OpPySetSlice: slot a's slice by slots b to b+2 takes slot c's items, in jitcore's
+// PySetSlice; a kernel that declines hands off.
+func (t *tmpl) pySetSlice(a, b, c uint16) {
+	var s pySlow
+	t.pyDeathsCheck(&s)
+	t.pyKernelCall(jitcore.GenPySetSlice, &s, nil, []uint16{a, b, b + 1, b + 2, c}, t.handoff)
+	t.pyRelease()
+	t.edge(EdgeToNext)
 	t.pyHandoff(&s)
 }
 
