@@ -122,7 +122,6 @@ type realmFields struct {
 	foldMethodRefs      []uint32 // rebuilt (never mutated in place) by each realm's installFoldTable
 	methodGuardRefs     []uint32 // likewise, by installMethodGuardTable
 	reGuardRefs         []uint32 // likewise, by installRegExpGuardTable
-	spliceArmed         bool     // Array.prototype.splice's kernel has its data (armSplice)
 	promiseResolveArmed bool     // Promise.resolve has its kernel (promiseResolveKernel)
 	promiseCtorArmed    bool     // %Promise% has its constructing kernel (promiseCtorKernel)
 	promiseFinallyArmed bool     // Promise.prototype.finally has its kernel (promiseFinallyKernel)

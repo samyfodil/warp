@@ -575,3 +575,90 @@ func arrayReverse(b *kbuild.B) {
 	r := b.Recv()
 	b.Answer(r.Kind, r.Payload)
 }
+
+// arraySplice is splice(start, deleteCount, ...items) over a dense array of plain elements with no
+// named properties, a writable length, a clean chain and %Array% for species (arrSpeciesProven):
+// the removed elements copied into a new plain array, the rest moved in place, the cell regrown
+// (arrGrowCell) when the items need room, and the items stored. Any other call, and an array longer
+// than pollChunk, is the Go builtin's, run whole (CallWhole).
+func arraySplice(b *kbuild.B) {
+	wholeAnswer(b)
+	this := b.Recv()
+	b.If(b.NotC(isObjectKind(b, this.Kind)), func() { whole(b, coreout.WholeArraySplice) })
+	obj := this.Payload
+	argc := b.Argc()
+	for i := range 2 {
+		b.If(arrNeedsCoercion(b, i), func() { whole(b, coreout.WholeArraySplice) })
+	}
+	v := newArrView(b, obj)
+	b.If(b.Zero(v.elems.Get()), func() { whole(b, coreout.WholeArraySplice) })
+	e := v.elems.Get()
+	length := b.Load32(e, cellBody+value.ElemLengthOff)
+	b.If(b.Or2(b.GtU(length, b.Load32(e, cellBody+value.ElemCapOff)), b.GtU(length, b.Const(pollChunk))), func() { whole(b, coreout.WholeArraySplice) })
+	b.If(b.NotC(v.writable()), func() { whole(b, coreout.WholeArraySplice) })
+	b.If(b.NonZero(b.And(b.Load32(obj, mem.CellHeaderSize+value.ObjFlagsOff), b.Const(value.ObjNonExtensible))), func() { whole(b, coreout.WholeArraySplice) })
+	b.If(b.NotC(arrSpeciesProven(b, obj)), func() { whole(b, coreout.WholeArraySplice) })
+	b.If(b.Zero(arrCleanChain(b, obj)), func() { whole(b, coreout.WholeArraySplice) })
+	b.If(b.Zero(arrPlainRun(b, v, length)), func() { whole(b, coreout.WholeArraySplice) })
+	b.If(b.Zero(arrArgsFit(b, v.fmt, b.Const(2))), func() { whole(b, coreout.WholeArraySplice) })
+	start := arrFromArg(b, 0, length, b.Const(0))
+	dc := b.Var(b.Const(0))
+	b.If(b.Eq(argc, b.Const(1)), func() { dc.Set(b.Sub(length, start)) })
+	b.If(b.GtU(argc, b.Const(1)), func() {
+		dc.Set(mins(b, maxs(b, jsIntArg(b, 1, b.Const(0)), b.Const(0)), b.Sub(length, start)))
+	})
+	items := b.Var(b.Const(0))
+	b.If(b.GtU(argc, b.Const(2)), func() { items.Set(b.Sub(argc, b.Const(2))) })
+	newLen := b.Sub(b.Add(length, items.Get()), dc.Get())
+	b.If(b.GtU(newLen, b.Const(value.MaxDenseElems)), func() { whole(b, coreout.WholeArraySplice) })
+	b.If(b.NonZero(items.Get()), func() {
+		arrBarrier(b, v, length, b.Const(0))
+		b.If(b.GtU(newLen, b.Load32(v.elems.Get(), cellBody+value.ElemCapOff)), func() { arrGrowCell(b, v, obj, length, newLen) })
+	})
+	d := newArrayFmt(b, dc.Get(), value.ElemFmtPacked)
+	holey := b.Var(b.Const(0))
+	i := b.Var(b.Const(0))
+	b.Loop(func(l *kbuild.Loop) {
+		b.If(b.GeU(i.Get(), dc.Get()), l.Break)
+		b.If(b.NonZero(arrCopyOut(b, v.elems.Get(), v.fmt, b.Add(start, i.Get()), d, i.Get())), func() { holey.Set(b.Const(1)) })
+		i.Set(b.Add(i.Get(), b.Const(1)))
+	})
+	b.If(b.NonZero(holey.Get()), func() { b.Store8(d, value.ElemFmtByteOff, b.Const(uint64(value.ElemFmtHoley))) })
+	from := b.Add(start, dc.Get())
+	to := b.Add(start, items.Get())
+	b.If(b.LtU(items.Get(), dc.Get()), func() {
+		k := b.Var(from)
+		b.Loop(func(l *kbuild.Loop) {
+			b.If(b.GeU(k.Get(), length), l.Break)
+			arrCopySlot(b, v, k.Get(), b.Sub(b.Add(k.Get(), to), from))
+			k.Set(b.Add(k.Get(), b.Const(1)))
+		})
+		b.If(b.NotC(v.stride8()), func() {
+			k := b.Var(newLen)
+			b.Loop(func(l *kbuild.Loop) {
+				b.If(b.GeU(k.Get(), length), l.Break)
+				slot := b.Add(v.elems.Get(), b.Shl(k.Get(), 4))
+				b.Store64(slot, elemCellBase, b.Const(value.KindMissing))
+				b.Store64(slot, elemCellBase+8, b.Const(0))
+				k.Set(b.Add(k.Get(), b.Const(1)))
+			})
+		})
+	})
+	b.If(b.GtU(items.Get(), dc.Get()), func() {
+		k := b.Var(length)
+		b.Loop(func(l *kbuild.Loop) {
+			b.If(b.LeU(k.Get(), from), l.Break)
+			k.Set(b.Sub(k.Get(), b.Const(1)))
+			arrCopySlot(b, v, k.Get(), b.Sub(b.Add(k.Get(), to), from))
+		})
+	})
+	j := b.Var(b.Const(0))
+	b.Loop(func(l *kbuild.Loop) {
+		b.If(b.GeU(j.Get(), items.Get()), l.Break)
+		arrStore(b, v, b.Add(start, j.Get()), b.ArgAt(b.Add(j.Get(), b.Const(2))))
+		j.Set(b.Add(j.Get(), b.Const(1)))
+	})
+	b.Store32(v.elems.Get(), cellBody+value.ElemLengthOff, newLen)
+	b.If(b.And2(b.Zero(length), b.NonZero(newLen)), func() { b.Store64(b.Const(0), mem.HdrIdxFreeProto, b.Const(0)) })
+	b.AnswerKind(value.KindObject, b.Sub(d, b.Const(exoObjTotal)))
+}

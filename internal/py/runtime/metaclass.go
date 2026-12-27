@@ -16,6 +16,80 @@ func (r *Runtime) metaOf(cls Value) Value {
 	return r.clsField(mem.Ref(cls.Payload), clsMeta)
 }
 
+// metaShadows reports whether class cls's metaclass, or a class it derives from ahead of type,
+// defines name, one of type's getsets and members a class answers from its own fields: what the
+// metaclass defines comes first (type_getattro). __module__ is not one: the class's dict holds its
+// own, which only a data descriptor of the metaclass's comes before.
+func (r *Runtime) metaShadows(cls Value, name string) bool {
+	switch name {
+	case "__name__", "__qualname__", "__bases__", "__abstractmethods__", "__base__", "__mro__", "__flags__", "__dict__", "__type_params__":
+	default:
+		return false
+	}
+	meta := r.metaOf(cls)
+	if meta.Kind != model.KClass {
+		return false
+	}
+	var buf [8]Value
+	for _, c := range r.linearizationBuf(buf[:], meta) {
+		if c.Kind != model.KClass {
+			return false
+		}
+		if _, ok := r.dictGetStr(r.clsDict(mem.Ref(c.Payload)), name); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// classGetSet is type's getset or member name read from class cls, from the class's own fields: what
+// type's getset_descriptor answers whatever the class's metaclass defines.
+func (r *Runtime) classGetSet(cls Value, name string) (Value, bool, error) {
+	ref := mem.Ref(cls.Payload)
+	switch name {
+	case "__name__":
+		return r.clsField(ref, clsNameF), true, nil
+	case "__qualname__":
+		return r.clsField(ref, clsQual), true, nil
+	case "__bases__":
+		return r.clsField(ref, clsBases), true, nil
+	case "__module__":
+		if v, ok := r.dictGetStr(r.clsDict(ref), name); !ok || r.isNativeAttr(v) {
+			if m, ok := r.nativeModules[cls]; ok {
+				v, err := r.newStr(m)
+				return v, true, err
+			}
+		}
+	case "__abstractmethods__":
+		// type_abstractmethods: the class's own, never one it inherits.
+		if v, ok := r.dictGetStr(r.clsDict(ref), name); ok {
+			return v, true, nil
+		}
+		return Value{}, true, raise("AttributeError", "__abstractmethods__")
+	case "__base__":
+		b, err := r.bestBase(r.tupleItems(r.clsField(ref, clsBases)))
+		if err == nil && b.Kind == 0 {
+			b = typeValue(tyObject)
+		}
+		return b, true, err
+	case "__mro__":
+		return r.clsField(ref, clsMROF), true, nil
+	case "__flags__":
+		return Int(int64(r.typeFlags(cls))), true, nil
+	case "__dict__":
+		v, err := r.newProxy(Value{Kind: model.KDict, Payload: uint64(ref)})
+		return v, true, err
+	case "__type_params__":
+		// The class's own, as type's getset reads it: a subclass does not inherit them.
+		if v, ok := r.dictGetStr(r.clsDict(ref), name); ok {
+			return v, true, nil
+		}
+		v, err := r.newTuple(nil)
+		return v, true, err
+	}
+	return Value{}, false, nil
+}
+
 // metaSpecial finds a dunder on a class's metaclass, which serves the class as a class's serve its
 // instances.
 func (r *Runtime) metaSpecial(cls Value, name string) (Value, bool) {

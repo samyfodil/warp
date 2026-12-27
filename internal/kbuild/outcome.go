@@ -76,6 +76,44 @@ func (b *B) Callback(c coreout.Call, state, aux V, x, y Pair) {
 	b.out(coreout.OutCall, uint32(c))
 }
 
+// CallJS ends the path asking for the call of fn with this and args, a JavaScript call that machine
+// code makes in a frame of its own (coreout.OutCallJS, docs/94): the next run resumes at state (never
+// 0) and aux (ResumeCall, ResumeAux) with the call's answer (CallAnswer) and first (CallFirst), which
+// the frame holds while the callee runs. As after a Callback, the path may have written what the
+// state stands for.
+func (b *B) CallJS(state, aux V, first, fn, this Pair, args ...Pair) {
+	if len(args) > coreout.MaxCallJSArgs {
+		b.fail("CallJS takes at most %d arguments, given %d", coreout.MaxCallJSArgs, len(args))
+		return
+	}
+	w := b.Add(b.Load64(b.Const(0), int32(mem.HdrStackSP)), b.Const(mem.FrameHeaderSize))
+	put := func(slot int32, p Pair) {
+		b.Store64(w, slot*mem.SlotSize, p.Kind)
+		b.Store64(w, slot*mem.SlotSize+8, p.Payload)
+	}
+	num := b.Const(0)
+	put(coreout.CallJSState, Pair{num, state})
+	put(coreout.CallJSAux, Pair{num, aux})
+	put(coreout.CallJSFirst, first)
+	put(coreout.CallJSThis, this)
+	put(coreout.CallJSFn, fn)
+	for i, a := range args {
+		put(coreout.CallJSArgs+int32(i), a)
+	}
+	b.out(coreout.OutCallJS, uint32(len(args)))
+}
+
+// ResumeCall is Resume for a kernel that calls through CallJS: a run machine code makes again past
+// one (coreout.InResume) resumes as a run from Go does.
+func (b *B) ResumeCall() V {
+	s := b.Var(b.Const(0))
+	out := b.Zext32(b.Load64(b.Const(0), int32(mem.HdrCoreOut)))
+	b.If(b.Or2(b.Eq(out, b.Const(uint64(coreout.InGo))), b.Eq(out, b.Const(uint64(coreout.InResume)))), func() {
+		s.Set(b.Load64(b.Const(0), int32(mem.HdrCoreResume)))
+	})
+	return s.Get()
+}
+
 // Resume is the state the run resumes at after a Callback, 0 for a fresh run.
 func (b *B) Resume() V {
 	s := b.Var(b.Const(0))

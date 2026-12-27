@@ -2,6 +2,7 @@ package jitcore
 
 import (
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/coreout"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
@@ -218,9 +219,10 @@ const (
 	// HandStringCall is String called as a function, a native builtin: a String first argument is the
 	// answer; everything else, and a construct, hands off.
 	HandStringCall
-	// HandStrCall is OpStrCall, String(b) as a value into slot a: b itself for a String b while the
-	// global name const c is an intrinsic %String% (a function whose native kernel is HandStringCall),
-	// read through the module's global box cache, whose cell's ref is in a register.
+	// HandStrCall is OpStrCall, String(b) as a value into out slot 0, the template's landing copying it
+	// into slot a, while the global name const c is an intrinsic %String% (a function whose native
+	// kernel is HandStringCall), read through the module's global box cache, whose cell's ref is in a
+	// register: b itself for a String b, HandToString's answer for a Number, undefined, null or a Boolean.
 	HandStrCall
 	// HandArrayCtor is Array called or constructed, a native builtin: Array(n) of a Number n, an array
 	// of n holes, or Array(...items) of no item, several, or one that is not a Number, an array of the
@@ -291,10 +293,6 @@ const (
 	// HandPromiseResolve is Promise.resolve with this the realm's %Promise% (its function's data:
 	// %Promise%, %Promise.prototype%) while the realm's promise protector holds.
 	HandPromiseResolve
-	// HandArraySplice is Array.prototype.splice, a native builtin removing from an array whose
-	// species is %Array% (its data: the array slice fold's refs, bytecode.SliceRef*, set by its first
-	// call in Go).
-	HandArraySplice
 	// HandEncodeURIComponent is encodeURIComponent, a native builtin answering a String with nothing
 	// to escape with itself.
 	HandEncodeURIComponent
@@ -425,6 +423,19 @@ const (
 	// stub (code 0) or an await's park (the park's code): the code in AX (arm64 R0), the record's
 	// word1 in R10 (arm64 R6).
 	HandAsyncEnd
+	// HandCallSpread is OpCallSpread, R[a] = R[b+1](...R[b+2]) with this R[b], R[b+2] an array of at most c
+	// elements in 16-byte slots, none a hole or an accessor: this, the function and the elements
+	// copied into the frame from slot b+3 on (the compiler keeps c+2 slots free there), then HandCall
+	// of that region. Anything else hands off, slots b to b+2 as they were.
+	HandCallSpread
+	// HandSuperCallSpread is OpSuperCallSpread, super(...R[b]) into slot a, R[b] an array as HandCallSpread
+	// takes one: its elements copied into the frame from slot a+1 on (the compiler keeps c slots free
+	// there), then HandSuperCall of them. Anything else hands off, slot b as it was.
+	HandSuperCallSpread
+	// HandPow is OpPow of two Numbers into out slot 0, the template's landing copying it into slot a:
+	// the MathPow kernel over a copy of the two past the stack pointer, so the answer is Math.pow's.
+	// Anything else, a full stack too, hands off.
+	HandPow
 	// HandGenEnd is the end of a generator's resume machine code made (handGenResume: its frame's
 	// record names the resume's charge frame, AsyncCall* with GenCallFlag), from its return stub (code
 	// 0) or a yield's park (the park's code): the code in AX (arm64 R0), the record's word1 in R10
@@ -770,6 +781,25 @@ const (
 	hkScratch1     = mem.HdrScratch1
 	hkScratch2     = mem.HdrScratch2
 	hkScratch3     = mem.HdrScratch3
+	// A builtin kernel's call of a JavaScript function machine code makes (docs/94): the core header
+	// words, the outcome and the run's word, and the byte displacements of the continuation frame's
+	// window slots.
+	hkCoreOut       = mem.HdrCoreOut
+	hkCoreResume    = mem.HdrCoreResume
+	hkCoreResumeAux = mem.HdrCoreResumeAux
+	hkCoreCallX     = mem.HdrCoreCallX
+	hkCoreCallY     = mem.HdrCoreCallY
+	hkCorePending   = mem.HdrCorePending
+	hkKernelCont    = mem.HdrKernelCont
+	hkOutCallJS     = uint32(coreout.OutCallJS)
+	hkInResume      = uint32(coreout.InResume)
+	hkCJState       = coreout.CallJSState * mem.SlotSize
+	hkCJAux         = coreout.CallJSAux * mem.SlotSize
+	hkCJFirst       = coreout.CallJSFirst * mem.SlotSize
+	hkCJOps         = coreout.CallJSOps * mem.SlotSize
+	hkCJThis        = coreout.CallJSThis * mem.SlotSize
+	hkCJFn          = coreout.CallJSFn * mem.SlotSize
+	hkCJArgs        = coreout.CallJSArgs * mem.SlotSize
 	// An object's flags; the flags under which a define takes the bytecode tier
 	// (defineOwnProp's non-extensible refusal, a scope object's shared slots, a typed array's length, an
 	// object a protector watches); a literal's attributes.
@@ -903,6 +933,7 @@ const (
 	hkKeyComputedBit  = 2
 	hkABNoWrite       = hkABNotInline | value.ABImmutable
 	hkHandMapNew      = HandMapNew
+	hkGenMathPow      = GenMathPow
 	hkHandFuncCall    = HandFuncCall
 	hkHandGenNext     = HandGenNext
 	hkHandFuncApply   = HandFuncApply
@@ -1026,6 +1057,7 @@ const (
 	hkArrayProto      = mem.HdrArrayProto
 	hkElemFmtDouble   = value.ElemFmtDouble
 	hkElemFmtHoley    = value.ElemFmtHoley
+	hkElemFmtInt32    = value.ElemFmtInt32
 	hkElemCellBase    = mem.CellHeaderSize + value.ElemSlotsOff
 	hkNewArrayMax     = 64
 	hkTagPropExt      = value.TagPropExt

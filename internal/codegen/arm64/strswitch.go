@@ -46,7 +46,7 @@ func (b *TemplateBuf) StrSwitch(disc, temp uint16, consts []uint16) (Template, b
 		t.edge(EdgeToTarget)
 	}
 	t.patchAll(slow)
-	if t.far || len(t.a.buf) >= 1<<20 {
+	if t.a.far || len(t.a.buf) >= 1<<20 {
 		return Template{}, false
 	}
 	t.t.Code = t.a.buf
@@ -63,7 +63,7 @@ func (b *TemplateBuf) BoolBranch(op bytecode.Op, r uint16) (Template, bool) {
 	} else {
 		t.jumpUnless(0xB4000000) // cbz x9: false
 	}
-	if t.far {
+	if t.a.far {
 		return Template{}, false
 	}
 	t.t.Code = t.a.buf
@@ -174,7 +174,7 @@ func (b *TemplateBuf) ConstEq(op bytecode.Op, a, x, y, v uint16, kc Const) (Temp
 		t.coldFrom(slow)
 		t.call(jitcore.HandStrictEq, jitcore.Ops(a, x, y, uint8(op-bytecode.OpStrictEq)))
 	}
-	if t.far {
+	if t.a.far {
 		return Template{}, false
 	}
 	t.t.Code = t.a.buf
