@@ -315,6 +315,8 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1208(DI)
 	LEAQ ·handYieldStarResume(SB), AX
 	MOVQ AX, 1216(DI)
+	LEAQ ·handPyPackArgs(SB), AX
+	MOVQ AX, 1224(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -16183,12 +16185,14 @@ handoff:
 // plan's bytes off its free list or out of the allocation buffer, as the templates' allocations take
 // one, its prefix word holding two references (the call's slot b and __init__'s self), the plan's
 // mold copied into it, its class counted once more (the instance holds two references to it, slot b's
-// passing to it), and its birth logged. R10 is then the instance. A full births log, allocation off
-// and a full buffer hand off. It uses AX, CX, R9, R12, R13 and X0.
+// passing to it), and its birth logged, and, when the plan names slot values, their tuple, the block's
+// rest, named by the instance and its birth logged. R10 is then the instance. A full births log,
+// allocation off and a full buffer hand off. It uses AX, CX, R9, R12, R13 and X0.
 TEXT ·handPyNewInstance(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ const_hkBirthLog(SI), AX
 	MOVQ AX, CX
 	SHRQ $32, CX
+	INCL CX
 	MOVL AX, R9
 	CMPL CX, const_hkBirthLogRoom(SI)(R9*1)
 	JAE  handoff
@@ -16249,12 +16253,115 @@ classed:
 	MOVQ AX, CX
 	SHRQ $32, CX
 	MOVL AX, R9
-	LEAQ (R9)(CX*4), R9
-	MOVL R12, (SI)(R9*1)
+	LEAQ (R9)(CX*4), R13
+	MOVL R12, (SI)(R13*1)
 	MOVQ $0x100000000, R9
 	ADDQ R9, AX
+	MOVL const_hkCtorSlots(SI)(R10*1), CX
+	TESTL CX, CX
+	JEQ  logged
+	MOVL CX, R9
+	SHRL $16, R9
+	ADDL R12, R9
+	ANDL $0xFFFF, CX
+	ADDL R12, CX
+	MOVL R9, (SI)(CX*1)
+	MOVL R9, 4(SI)(R13*1)
+	MOVQ $0x100000000, R9
+	ADDQ R9, AX
+logged:
 	MOVQ AX, const_hkBirthLog(SI)
 	MOVQ R12, R10
+	JMP  R11
+refill:
+	REFILL(buffer)
+handoff:
+	HANDOFF
+
+// handPyPackArgs: the *args tuple of a Python call (FnTabFlagPyVarArgs), R9 the callee's entry, R10
+// the window offset of the call's first argument and R12 the argument count n. More arguments than
+// the entry's P parameters make a tuple of the n-P past them, born as a call template's tuple is
+// (pyElemsBirth: one reference, its birth logged) off its class's free list or out of the allocation
+// buffer, each argument's reference moved into it and its slot emptied; the tuple takes the first
+// one's slot. n <= P, a full births log, allocation off and a full buffer hand off before any write.
+// It uses AX, CX, R9, R10, R12, R13, X0 and X1.
+TEXT ·handPyPackArgs(SB), NOSPLIT|NOFRAME, $0-0
+	MOVL const_hkFnTabParams(SI)(R9*1), R13
+	SUBL R13, R12
+	JLS  handoff
+	SHLL $4, R13
+	ADDL R13, R10
+	MOVQ const_hkBirthLog(SI), AX
+	MOVQ AX, CX
+	SHRQ $32, CX
+	MOVL AX, R9
+	CMPL CX, const_hkBirthLogRoom(SI)(R9*1)
+	JAE  handoff
+	CMPQ const_hkPrefixLimit(SI), $0
+	JEQ  handoff
+	// R9: the block's bytes, the class of its free list in CX.
+	MOVL R12, R9
+	SHLL $4, R9
+	ADDL $const_hkPyElemsBase, R9
+	MOVL R9, CX
+	SHRL $3, CX
+	CMPL CX, $const_hkFreeArenaMax
+	JHI  buffer
+	MOVL AX, R13
+	LEAQ const_hkFreeHeadsBase(R13)(CX*4), R13
+	MOVL (SI)(R13*1), CX
+	TESTL CX, CX
+	JEQ  buffer
+	MOVL const_hkFreeLink(SI)(CX*1), R12
+	MOVL R12, (SI)(R13*1)
+	MOVL AX, R13
+	ADDQ R9, const_hkFreePopped(SI)(R13*1)
+	MOVL CX, R12
+	JMP  got
+buffer:
+	MOVQ const_hkHeapNext(SI), R12
+	LEAQ (R12)(R9*1), R13
+	CMPQ R13, const_hkPrefixLimit(SI)
+	JHI  refill
+	MOVQ R13, const_hkHeapNext(SI)
+got:
+	// R12: the block, then its cell; R9 the count of items.
+	MOVQ $const_hkPyPrefixOne, R13
+	MOVQ R13, (SI)(R12*1)
+	ADDQ $const_hkCellPrefix, R12
+	LEAQ -const_hkCellPrefix(R9), R13
+	SHLQ $32, R13
+	MOVQ $const_hkPyElemsHeader, CX
+	ORQ  CX, R13
+	MOVQ R13, (SI)(R12*1)
+	SUBL $const_hkPyElemsBase, R9
+	SHRL $4, R9
+	MOVQ R9, R13
+	SHLQ $32, R13
+	ORQ  R9, R13
+	MOVQ R13, const_hkElemLength(SI)(R12*1)
+	MOVQ $0, const_hkElemFlags(SI)(R12*1)
+	MOVQ AX, CX
+	SHRQ $32, CX
+	MOVL AX, R13
+	LEAQ (R13)(CX*4), R13
+	MOVL R12, (SI)(R13*1)
+	MOVQ $0x100000000, R13
+	ADDQ R13, AX
+	MOVQ AX, const_hkBirthLog(SI)
+	LEAQ const_hkElemSlots(SI)(R12*1), R13
+	LEAQ (DI)(R10*1), CX
+	PXOR X1, X1
+move:
+	MOVOU (CX), X0
+	MOVOU X0, (R13)
+	MOVOU X1, (CX)
+	ADDQ $16, CX
+	ADDQ $16, R13
+	DECL R9
+	JNE  move
+	MOVQ $const_hkPyKTuple, (DI)(R10*1)
+	MOVQ R12, 8(DI)(R10*1)
 	JMP  R11
 refill:
 	REFILL(buffer)

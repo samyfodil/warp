@@ -61,6 +61,11 @@ func (r *Runtime) newInstanceOf(cls, base Value, ci *ctorInfo) (Value, error) {
 		if ok && !r.opts.NoShapes && base.Kind == model.KNone {
 			r.shapeInstance(obj, cls, ci)
 		}
+		if ok && ci.slots > 0 {
+			if _, err := r.slotsCell(inst, true); err != nil {
+				return Value{}, err
+			}
+		}
 	}
 	return inst, nil
 }
