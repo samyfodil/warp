@@ -33,7 +33,7 @@ func runTemplate(t *testing.T, op bytecode.Op, a, b, c uint16, deaths []uint16, 
 	for _, at := range tm.Owed {
 		amd64.PatchImm64(code, at, owedExit)
 	}
-	fn, err := amd64.NewBaselineFn(code, nil, nil, 0, 0)
+	fn, err := amd64.NewBaselineFn(code, tb.Kernels(), nil, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
