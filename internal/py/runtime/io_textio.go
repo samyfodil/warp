@@ -553,8 +553,16 @@ func (r *Runtime) textTell(self Value, st mem.Ref) (Value, error) {
 		}
 		return r.packCookie(startPos, startFlags, bytesFed, needEOF, charsToSkip)
 	}()
-	if rerr := restore(); rerr != nil && err == nil {
-		err = rerr
+	// The decoder's setstate runs code, where the exception, which nothing counts, stays alive. One
+	// setstate raises goes up with it as its context, as _PyErr_ChainExceptions1 does.
+	pe := r.fly(err)
+	rerr := restore()
+	if rerr != nil && err != nil {
+		r.chainContext(rerr, err)
+	}
+	r.landed(pe)
+	if rerr != nil {
+		return Value{}, rerr
 	}
 	return cookie, err
 }
