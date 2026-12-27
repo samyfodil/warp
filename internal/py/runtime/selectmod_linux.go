@@ -17,7 +17,7 @@ import (
 // epFd is an epoll object's record field: its descriptor, -1 once closed.
 const epFd = 0
 
-func init() {
+func lazyInit85() {
 	for k, v := range map[string]int64{
 		"EPOLLIN": unix.EPOLLIN, "EPOLLOUT": unix.EPOLLOUT, "EPOLLPRI": unix.EPOLLPRI, "EPOLLERR": unix.EPOLLERR,
 		"EPOLLHUP": unix.EPOLLHUP, "EPOLLET": unix.EPOLLET & 0xffffffff, "EPOLLONESHOT": unix.EPOLLONESHOT,
@@ -330,3 +330,5 @@ func init() {
 		return []moduleConst{{"epoll", c}}, nil
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit85) }

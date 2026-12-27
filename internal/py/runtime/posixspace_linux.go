@@ -31,7 +31,7 @@ func (r *Runtime) optOffset(v Value) (*int64, error) {
 	return &n, err
 }
 
-func init() {
+func lazyInit68() {
 	posixFn("posix_fallocate", 3, 3, func(r *Runtime, args []Value) (Value, error) {
 		h, err := r.hostFd(args[0])
 		if err != nil {
@@ -146,3 +146,5 @@ func init() {
 		return x.Splice(src, so, dst, do, count, flags)
 	}, true)
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit68) }

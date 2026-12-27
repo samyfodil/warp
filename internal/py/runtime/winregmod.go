@@ -356,7 +356,7 @@ func (r *Runtime) optInt(args []Value, i int, def int) (int, error) {
 	return r.clinicInt(args[i])
 }
 
-func init() {
+func lazyInit117() {
 	spec("winreg").present = func(r *Runtime) bool { return r.platform() == "windows" }
 	fail := func(r *Runtime, args []Value) (Value, error) { return Value{}, raise("TypeError", "bad operand type") }
 	for _, n := range []string{"__add__", "__radd__", "__sub__", "__rsub__", "__mul__", "__rmul__", "__mod__", "__rmod__",
@@ -954,3 +954,5 @@ func init() {
 		return Bool(on), err
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit117) }

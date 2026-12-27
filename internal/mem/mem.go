@@ -338,6 +338,10 @@ type Memory struct {
 	// reserve is the full-cap address-space reservation `mem` is a prefix of (nil where the platform
 	// could not make one — then mem is an ordinary Go slice and grow copies). See reserve().
 	reserve []byte
+	// advisedHuge is whether the reservation asks for huge pages yet: only once the heap has grown
+	// past hugeAfter, since every first touch of a 2 MiB range then commits all of it, and a small
+	// heap (a hello world uses 2.5 MB) would pay 12 MB for it (docs/93 §4 item 2).
+	advisedHuge bool
 	// side is the reservation markBits, pinBits, spareBits and their summaries are prefixes of, each
 	// sized for the whole cap, so that a grow lengthens them in place as it does mem, and only the
 	// words a collection writes take memory, none of it the Go heap's (nil where reserve is, or the
@@ -1716,6 +1720,11 @@ func (m *Memory) grow(need uintptr) bool {
 			return false
 		}
 		m.mem = m.reserve[:n:n] // same memory, so no copy and no relocation
+		if !m.advisedHuge && n >= m.heapBase+hugeAfter {
+			m.advisedHuge = true
+			adviseHuge(m.reserve)
+			adviseHuge(m.side)
+		}
 	} else {
 		nm := make([]byte, n)
 		copy(nm[:HdrInterrupt], m.mem[:HdrInterrupt])

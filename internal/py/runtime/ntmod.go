@@ -15,7 +15,7 @@ import (
 // ntFuncs are the functions posixmodule.c has on Windows (CPython 3.12.3).
 var ntFuncs = map[string]bool{}
 
-func init() {
+func lazyInit47() {
 	for _, n := range strings.Fields(`_add_dll_directory _exit _getdiskusage _getfinalpathname _getfullpathname
 		_getvolumepathname _path_exists _path_isdevdrive _path_isdir _path_isfile _path_islink _path_normpath
 		_path_splitroot _remove_dll_directory abort access chdir chmod close closerange cpu_count device_encoding dup dup2
@@ -54,7 +54,7 @@ func (r *Runtime) ntCPUCount() (Value, error) {
 	return Int(int64(len(cpus))), nil
 }
 
-func init() {
+func lazyInit48() {
 	for _, n := range []string{"_path_splitroot", "_path_exists", "_path_isdir", "_path_isfile", "_path_islink", "_getdiskusage", "_getfullpathname"} {
 		onlyOn("posix", n, "windows")
 	}
@@ -297,3 +297,5 @@ func pyNormpath(path []rune, windows bool) []rune {
 	}
 	return b[start:end]
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit47, lazyInit48) }

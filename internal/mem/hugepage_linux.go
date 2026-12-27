@@ -8,3 +8,6 @@ import "golang.org/x/sys/unix"
 // The cost: khugepaged may fill a huge page again around pages a sweep gave back (releasePages),
 // while a 2 MiB range given back whole stays given back.
 func adviseHuge(r []byte) { unix.Madvise(r, unix.MADV_HUGEPAGE) }
+
+// hugeAfter is how far the heap grows before the arena asks for huge pages (Memory.advisedHuge).
+const hugeAfter = 16 << 20

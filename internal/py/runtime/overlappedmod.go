@@ -93,7 +93,7 @@ func (o *iocpOverlapped) clear(r *Runtime, st mem.Ref) {
 	o.typ = ovNotStarted
 }
 
-func init() {
+func lazyInit50() {
 	spec("_overlapped").present = func(r *Runtime) bool { return r.platform() == "windows" }
 
 	modFn("_overlapped", "CreateIoCompletionPort", func(r *Runtime, args []Value) (Value, error) {
@@ -1156,3 +1156,5 @@ func (r *Runtime) storeMem(u Value) []byte {
 	}
 	return r.m.StringBytes(mem.Ref(u.Payload))
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit50) }

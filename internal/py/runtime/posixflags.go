@@ -19,7 +19,7 @@ func (r *Runtime) atFS() (hostos.AtFS, bool) {
 	return a, ok
 }
 
-func init() {
+func lazyInit59() {
 	posixKw("access", []string{"path", "mode", "dir_fd", "effective_ids", "follow_symlinks"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
 		p := newPathT("access", "path", false, false)
 		if err := r.pathArgs(args, kw, p); err != nil {
@@ -332,3 +332,5 @@ func (r *Runtime) asTimeT(v Value) (int64, error) {
 	}
 	return n.Int64(), nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit59) }

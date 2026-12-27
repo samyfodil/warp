@@ -114,7 +114,7 @@ func floatFromHex(s string) (float64, error) {
 	return f, nil
 }
 
-func init() {
+func lazyInit21() {
 	def("hex", model.KFloat, selfUnwrapped(floatHexFn))
 	defType(tyFloat, "fromhex", func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("fromhex", args, 2, 2); err != nil {
@@ -145,3 +145,5 @@ func init() {
 		return Value{}, raise("ValueError", "__getformat__() argument 1 must be 'double' or 'float'")
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit21) }

@@ -22,7 +22,7 @@ const (
 
 var tokenizeIterParser = &clinicParser{"tokenizeriter", 1, []string{"extra_tokens", "encoding"}}
 
-func init() {
+func lazyInit101() {
 	cls := "_tokenize.TokenizerIter"
 	ioKw(cls, "__new__", func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
 		if len(args) == 0 {
@@ -405,3 +405,5 @@ func (r *Runtime) tokenizerError(t *pytok.Tok) error {
 	}
 	return r.raiseValue(exc, None, false)
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit101) }

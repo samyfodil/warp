@@ -775,7 +775,7 @@ func (r *Runtime) checkNewline(newline Value) error {
 // localeEncoding is what encoding "locale" means: warp runs in a UTF-8 locale.
 func (r *Runtime) localeEncoding() (Value, error) { return r.newStr("UTF-8") }
 
-func init() {
+func lazyInit33() {
 	ioNewDef("TextIOWrapper", func(r *Runtime, args []Value) (Value, error) {
 		if len(args) == 0 {
 			return Value{}, raise("TypeError", "TextIOWrapper.__new__(): not enough arguments")
@@ -1443,3 +1443,5 @@ func init() {
 		return nil
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit33) }

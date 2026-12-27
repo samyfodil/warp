@@ -184,7 +184,7 @@ func (r *Runtime) winHostent(af int, lookup func(ws hostos.WinSockets) (hostos.H
 	return r.gethostCommon(he.Name, he.Aliases, addrs)
 }
 
-func init() {
+func lazyInit87() {
 	sfn := func(name string, fn func(r *Runtime, args []Value) (Value, error)) { modFn("_socket", name, fn) }
 	noArgs := func(name string, fn func(r *Runtime) (Value, error)) {
 		sfn(name, func(r *Runtime, args []Value) (Value, error) {
@@ -945,3 +945,5 @@ func inetPton6(s string) ([16]byte, bool) {
 	}
 	return ip.As16(), true
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit87) }

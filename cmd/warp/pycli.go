@@ -602,7 +602,11 @@ func reportCompile(err error, name, src string) int {
 
 // runPy makes the runtime for o and runs it with run, returning the exit status.
 func runPy(o *pyOptions, art *bytecode.Artifact, run func(*pyruntime.Runtime) error) int {
-	r, err := pyruntime.New(art, o.runtimeOptions())
+	resumeGC := pauseGC()
+	defer resumeGC()
+	opts := o.runtimeOptions()
+	opts.StartedUp = resumeGC
+	r, err := pyruntime.New(art, opts)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "warp:", err)
 		return exitUsage

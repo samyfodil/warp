@@ -7,7 +7,7 @@ import (
 
 func vecFlagsCheck(string, int) func() error { return nil }
 
-func init() {
+func lazyInit72() {
 	// os.pipe2 (os_pipe2_impl): the kernel checks the flags. Host descriptors stay close-on-exec
 	// and blocking; O_CLOEXEC and O_NONBLOCK become each end's inheritable and nonblock.
 	posixFn("pipe2", 1, 1, func(r *Runtime, args []Value) (Value, error) {
@@ -27,3 +27,5 @@ func init() {
 		return r.newTuple(fds)
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit72) }

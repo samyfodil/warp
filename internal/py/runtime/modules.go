@@ -703,7 +703,7 @@ func checked(res float64, args ...float64) (Value, error) {
 	return Float(res), nil
 }
 
-func init() {
+func lazyInit42() {
 	modFn("math", "gcd", mathGcdFn)
 	modFn("math", "lcm", mathLcmFn)
 	modFn("math", "factorial", mathFactorialFn)
@@ -932,7 +932,7 @@ func (r *Runtime) mainModule() (Value, error) {
 
 func isMainModule(r *Runtime, m Value) bool { return r.moduleDictValue(m).Kind == model.KGlobals }
 
-func init() {
+func lazyInit43() {
 	// __import__(name, globals=None, locals=None, fromlist=(), level=0) imports a compiled-in
 	// module: the top-level package of a dotted name unless fromlist names something.
 	importImpl := func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
@@ -1225,7 +1225,7 @@ func (r *Runtime) namespaceObject(class string, attrs ...moduleConst) (Value, er
 	return obj, nil
 }
 
-func init() {
+func lazyInit44() {
 	for name, v := range map[string]string{"getdefaultencoding": "utf-8", "getfilesystemencoding": "utf-8"} {
 		v := v
 		modFn("sys", name, func(r *Runtime, args []Value) (Value, error) { return r.newStr(v) })
@@ -1374,3 +1374,5 @@ func (r *Runtime) specModule(m Value, name string) error {
 	_, err := r.call(init, []Value{spec, m})
 	return err
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit42, lazyInit43, lazyInit44) }

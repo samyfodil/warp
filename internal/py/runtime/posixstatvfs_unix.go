@@ -40,7 +40,7 @@ func (r *Runtime) fdStatFS(fd int) (hostos.FSStat, error) {
 	return s.FstatFS(h)
 }
 
-func init() {
+func lazyInit69() {
 	posixKw("statvfs", []string{"path"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
 		p := newPathT("statvfs", "path", false, have("HAVE_FSTATVFS"))
 		if err := r.pathArgs(args, kw, p); err != nil {
@@ -80,3 +80,5 @@ func init() {
 		return r.statvfsValue(st)
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit69) }
