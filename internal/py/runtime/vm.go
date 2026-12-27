@@ -777,9 +777,12 @@ func (r *Runtime) Run() error {
 	}
 	_, err = r.call(main, nil)
 	// A file or standard input runs through pyrun_simple_file, which flushes the streams before it
-	// reports the exception; a -c program does not.
+	// reports the exception; a -c program does not. A stream's flush can run code, where the
+	// exception, which nothing counts, stays alive.
 	if r.mainFile() != "<string>" {
+		pe := r.fly(err)
 		r.flushIO()
+		r.landed(pe)
 	}
 	if err == nil || r.opts.Config.Flags.Inspect == 0 {
 		return r.finish(err)

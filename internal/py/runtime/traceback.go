@@ -1332,6 +1332,9 @@ func (r *Runtime) reportUncaught(pe *PyError) {
 	if r.opts.Err == nil {
 		return
 	}
+	// The hook and the report run code, where pe, which nothing counts, stays alive.
+	held := r.fly(pe)
+	defer r.landed(held)
 	if pe.Type == "SystemExit" {
 		if _, msg, _ := r.ExitCode(pe); msg != "" {
 			fmt.Fprintln(r.opts.Err, msg)
@@ -1363,6 +1366,10 @@ func (r *Runtime) FormatException(err error) string {
 	if !ok {
 		return err.Error() + "\n"
 	}
+	// The report runs code (str() of each exception in the chain, notes), where the exception,
+	// which nothing counts, stays alive.
+	held := r.fly(pe)
+	defer r.landed(held)
 	var sb strings.Builder
 	if pe.Exc.Kind != model.KExc && pe.Args != nil {
 		// The line is the str() of its arguments; when that fails the Go message stands.
