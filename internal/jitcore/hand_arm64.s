@@ -312,20 +312,22 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1192(R3)
 	MOVD $·handYieldStarResume(SB), R4
 	MOVD R4, 1200(R3)
-	MOVD $·handPyCountedSwap(SB), R4
+	MOVD $·handPyPackArgs(SB), R4
 	MOVD R4, 1208(R3)
-	MOVD $·handPyIncRef(SB), R4
+	MOVD $·handPyCountedSwap(SB), R4
 	MOVD R4, 1216(R3)
-	MOVD $·handPyAlloc(SB), R4
+	MOVD $·handPyIncRef(SB), R4
 	MOVD R4, 1224(R3)
-	MOVD $·handPyAliveRange(SB), R4
+	MOVD $·handPyAlloc(SB), R4
 	MOVD R4, 1232(R3)
-	MOVD $·handPyFillElems(SB), R4
+	MOVD $·handPyAliveRange(SB), R4
 	MOVD R4, 1240(R3)
-	MOVD $·handPyDeathAlive(SB), R4
+	MOVD $·handPyFillElems(SB), R4
 	MOVD R4, 1248(R3)
-	MOVD $·handPyDeathRelease(SB), R4
+	MOVD $·handPyDeathAlive(SB), R4
 	MOVD R4, 1256(R3)
+	MOVD $·handPyDeathRelease(SB), R4
+	MOVD R4, 1264(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.
@@ -16150,11 +16152,13 @@ handoff:
 // plan's bytes off its free list or out of the allocation buffer, as the templates' allocations take
 // one, its prefix word holding two references (the call's slot b and __init__'s self), the plan's
 // mold copied into it, its class counted once more (the instance holds two references to it, slot b's
-// passing to it), and its birth logged. R10 is then the instance. A full births log, allocation off
-// and a full buffer hand off. It uses R8, R9, R11, R12, R14 and R16.
+// passing to it), and its birth logged, and, when the plan names slot values, their tuple, the block's
+// rest, named by the instance and its birth logged. R10 is then the instance. A full births log,
+// allocation off and a full buffer hand off. It uses R8, R9, R11, R12, R14 and R16.
 TEXT ·handPyNewInstance(SB), NOSPLIT|NOFRAME, $0-0
 	MOVD const_hkBirthLog(R1), R8
 	LSR  $32, R8, R9
+	ADD  $1, R9, R9
 	MOVWU R8, R11
 	ADD  R11, R1, R11
 	MOVWU const_hkBirthLogRoom(R11), R11
@@ -16226,8 +16230,103 @@ classed:
 	MOVW R14, (R12)
 	MOVD $0x100000000, R9
 	ADD  R9, R8, R8
+	MOVWU const_hkCtorSlots(R10), R11
+	CBZ  R11, logged
+	LSR  $16, R11, R16
+	ADD  R14, R16, R16
+	AND  $0xFFFF, R11, R11
+	ADD  R14, R11, R11
+	ADD  R11, R1, R11
+	MOVW R16, (R11)
+	MOVW R16, 4(R12)
+	ADD  R9, R8, R8
+logged:
 	MOVD R8, const_hkBirthLog(R1)
 	MOVD R14, R10
+	JMP  (R17)
+refill:
+	REFILL(buffer)
+handoff:
+	HANDOFF
+
+// handPyPackArgs: hand_amd64.s's, R4 the callee's entry (its address), R10 the window offset of the
+// call's first argument and R11 the argument count. It uses R8-R12, R14 and R16.
+TEXT ·handPyPackArgs(SB), NOSPLIT|NOFRAME, $0-0
+	MOVWU const_hkFnTabParams(R4), R9
+	SUBSW R9, R11, R11
+	BLS  handoff
+	ADD  R9<<4, R10, R10
+	ADD  R0, R10, R10
+	MOVD const_hkBirthLog(R1), R8
+	LSR  $32, R8, R9
+	MOVWU R8, R12
+	ADD  R12, R1, R12
+	MOVWU const_hkBirthLogRoom(R12), R12
+	CMP  R12, R9
+	BHS  handoff
+	MOVD const_hkPrefixLimit(R1), R12
+	CBZ  R12, handoff
+	// R9: the block's bytes, the class of its free list in R12.
+	LSL  $4, R11, R9
+	ADD  $const_hkPyElemsBase, R9, R9
+	LSR  $3, R9, R12
+	CMP  $const_hkFreeArenaMax, R12
+	BHI  buffer
+	MOVWU R8, R14
+	ADD  R12<<2, R14, R14
+	ADD  $const_hkFreeHeadsBase, R14, R14
+	ADD  R14, R1, R14
+	MOVWU (R14), R12
+	CBZ  R12, buffer
+	ADD  R12, R1, R16
+	MOVWU const_hkFreeLink(R16), R16
+	MOVW R16, (R14)
+	MOVWU R8, R14
+	ADD  R14, R1, R14
+	MOVD const_hkFreePopped(R14), R16
+	ADD  R9, R16, R16
+	MOVD R16, const_hkFreePopped(R14)
+	B    got
+buffer:
+	MOVD const_hkHeapNext(R1), R12
+	ADD  R12, R9, R14
+	MOVD const_hkPrefixLimit(R1), R16
+	CMP  R16, R14
+	BHI  refill
+	MOVD R14, const_hkHeapNext(R1)
+got:
+	// R12: the block, then its cell; R16 the cell's address.
+	ADD  R12, R1, R16
+	MOVD $const_hkPyPrefixOne, R14
+	MOVD R14, (R16)
+	ADD  $const_hkCellPrefix, R12, R12
+	ADD  $const_hkCellPrefix, R16, R16
+	SUB  $const_hkCellPrefix, R9, R14
+	LSL  $32, R14, R14
+	MOVD $const_hkPyElemsHeader, R9
+	ORR  R9, R14, R14
+	MOVD R14, (R16)
+	ORR  R11<<32, R11, R14
+	MOVD R14, const_hkElemLength(R16)
+	MOVD ZR, const_hkElemFlags(R16)
+	LSR  $32, R8, R9
+	MOVWU R8, R14
+	ADD  R9<<2, R14, R14
+	ADD  R14, R1, R14
+	MOVW R12, (R14)
+	MOVD $0x100000000, R9
+	ADD  R9, R8, R8
+	MOVD R8, const_hkBirthLog(R1)
+	ADD  $const_hkElemSlots, R16, R14
+	MOVD R10, R9
+move:
+	LDP  (R9), (R8, R16)
+	STP.P (R8, R16), 16(R14)
+	STP.P (ZR, ZR), 16(R9)
+	SUBS $1, R11, R11
+	BNE  move
+	MOVD $const_hkPyKTuple, R8
+	STP  (R8, R12), (R10)
 	JMP  (R17)
 refill:
 	REFILL(buffer)

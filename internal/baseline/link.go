@@ -586,6 +586,9 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 			if !pf.VarArgs && !pf.VarKw {
 				// A call template fills the keyword-only parameters too (py/runtime fnCall.kwonly).
 				params += pf.KwOnly
+			} else if pf.VarArgs && !pf.VarKw && pf.KwOnly == 0 {
+				// And the *args tuple's register (mem.FnTabFlagPyVarArgs).
+				params++
 			}
 		}
 		l.PyEntry = int32(len(l.Code))

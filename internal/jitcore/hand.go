@@ -438,6 +438,10 @@ const (
 	// new iterator result object in slot a and status 0 in slot a+1, the module's for-of table cell's
 	// ref in a register.
 	HandYieldStarResume
+	// HandPyPackArgs is a call template's tuple of the arguments past a Python callee's parameters,
+	// for its *args register (mem.FnTabFlagPyVarArgs): R9 (X4) the callee's entry, R10 (X10) the
+	// window offset of the call's first argument and R12 (X11) the argument count.
+	HandPyPackArgs
 	// HandPyCountedSwap is a Python slot write's counts, entered by a call (amd64) or with its return in R17
 	// (arm64): the new value (amd64 R12, R13; arm64 R13, R15) counted one more, the old one (RBX, R8; R7,
 	// R8) one fewer. It answers with the zero flag set, or clear with nothing changed when the old value's
@@ -609,6 +613,7 @@ const (
 	hkCtorTotal    = mem.PyCtorTotalOff
 	hkCtorFree     = mem.PyCtorFreeOff
 	hkCtorMold     = mem.PyCtorMoldOff
+	hkCtorSlots    = mem.PyCtorSlotsOff
 	hkBirthLog     = mem.HdrBirthLog
 	hkBirthLogRoom = mem.BirthLogRoom
 	hkPrefixLimit  = mem.HdrPrefixLimit
@@ -625,6 +630,13 @@ const (
 	hkFreeArenaMin  = mem.FreeArenaMin
 	hkFreeArenaMax  = mem.FreeArenaMax
 	hkFreeHeadsBase = mem.BirthLogFreeHeads - 4*mem.FreeArenaMin
+
+	// A tuple (an elements cell of holey format), as a call template's: its block's bytes but its
+	// slots', its header word but the size, and a newborn's prefix, the one reference of its slot.
+	hkPyKTuple      = model.KTuple
+	hkPyElemsBase   = mem.CellPrefixSize + mem.CellHeaderSize + value.ElemSlotsOff
+	hkPyElemsHeader = uint64(value.TagElements) | uint64(value.ElemFmtHoley)<<value.ElemFmtAuxShift<<16
+	hkPyPrefixOne   = uint64(mem.TagPrefix) | hkPyRCOne
 )
 
 // PyPlanBits is the log of the attribute plan table's entries, and of the method plan table's, whose

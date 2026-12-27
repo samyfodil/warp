@@ -175,6 +175,7 @@ func handListAppend()
 func handPyNewInstance()
 func handPyStrLower()
 func handPyStrUpper()
+func handPyPackArgs()
 func handSiteMiss()
 func labRefill()
 func labRefillKernel() uintptr

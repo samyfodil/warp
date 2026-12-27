@@ -1,15 +1,19 @@
 package runtime
 
 import (
+	"encoding/binary"
+	"slices"
+
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 )
 
 // fillCallKw records at entry e of a keyword call in frame (the callee in slot b, its positionals
 // from slot first, npos slots of them counting an unbound self, then nkw values and their names)
-// that a plain function's keywords name its parameters right after the positionals, in order: such
-// a call binds as a call of the positionals and the values would, which the call template makes
-// for a callee of the same code. No keyword may name a positional-only parameter.
+// which parameter of a function with no *args or **kwargs each keyword names (value.PyICCallKw),
+// for the call template to bind them for a callee of the same code. No keyword may name a
+// positional or a positional-only parameter, nor two the same; the parameters no keyword names past
+// the positionals take their linked defaults, which the template checks are there.
 func (r *Runtime) fillCallKw(s *icSites, e int, frame mem.Ref, b, first, npos, nkw int) {
 	callee := r.get(frame, b)
 	if e < 0 || callee.Kind != value.KindFunction || !r.icTakesFills(s, e) {
@@ -23,16 +27,31 @@ func (r *Runtime) fillCallKw(s *icSites, e int, frame mem.Ref, b, first, npos, n
 	}
 	c := r.callOf(fi)
 	pf := r.pyFunc(fi)
+	params := c.params
+	if c.kwonly {
+		params += int(pf.KwOnly)
+	}
 	n := b + 1 + npos - first
-	if !c.simple || n < int(pf.PosOnly) || n+nkw > c.params || n+nkw > len(pf.Params) {
+	if !c.simple && !c.kwonly || nkw > value.PyCallKwMax || n+nkw > params || params > len(pf.Params) || params > 64 {
 		return
 	}
+	var to [value.PyCallKwMax]byte
+	var named uint64
 	for i := range nkw {
-		if r.nameString(mem.Ref(r.get(frame, b+1+npos+nkw+i).Payload)) != pf.Params[n+i] {
+		p := slices.Index(pf.Params[:params], r.nameString(mem.Ref(r.get(frame, b+1+npos+nkw+i).Payload)))
+		if p < n || p < int(pf.PosOnly) || named&(1<<p) != 0 {
 			return
 		}
+		named |= 1 << p
+		to[i] = byte(p)
 	}
-	r.icSet(s, e, value.PyICCallKw, ver, uint32(fi), 0, 0, 0, Value{})
+	u := n
+	for u < params && named&(1<<u) != 0 {
+		u++
+	}
+	key := binary.LittleEndian.Uint32(to[:4])
+	index := binary.LittleEndian.Uint32(to[4:])
+	r.icSet(s, e, value.PyICCallKw, ver, uint32(fi), key, index, uint32(u), Value{})
 }
 
 // callKwWhy says what of function fi's parameters keeps a keyword call of it out of fillCallKw: a

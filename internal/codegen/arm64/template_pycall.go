@@ -36,12 +36,13 @@ func (b *TemplateBuf) PyCallTemplate(op bytecode.Op, x, y, z uint16, pc uint32, 
 
 // PyCallKwTemplate is the template of keyword call instruction pc (OpPyCallKw x, y, z) whose cache
 // entry is at arena offset site: a plain function of the code the entry holds (value.PyICCallKw),
-// whose keywords name the parameters after the positionals in order, is called as PyCallTemplate's
-// call of the positionals and the keyword values in register order, letting go of the names after.
+// whose keywords name parameters past the positionals, is called as PyCallTemplate's call of the
+// positionals, each keyword value moved to the parameter the entry maps it to, letting go of the
+// names after.
 func (b *TemplateBuf) PyCallKwTemplate(x, y, z uint16, pc uint32, nlocals uint16, deaths []uint16, site uint32) (Template, bool) {
 	npos, nkw, method := z&0xFF, z>>8&0x7F, z&0x8000 != 0
 	c := npos + nkw
-	if c > 16 || nkw == 0 || method && npos == 0 || x >= y && x <= y+c+nkw || x < nlocals && slices.Contains(deaths, x) {
+	if c > 16 || nkw == 0 || nkw > value.PyCallKwMax || method && npos == 0 || x >= y && x <= y+c+nkw || x < nlocals && slices.Contains(deaths, x) {
 		return Template{}, false
 	}
 	t := b.reset()
@@ -55,7 +56,7 @@ func (b *TemplateBuf) PyCallKwTemplate(x, y, z uint16, pc uint32, nlocals uint16
 	for r := y + c + 1; r <= y+c+nkw; r++ {
 		t.pyHeld = append(t.pyHeld, r)
 	}
-	t.pySite = site
+	t.pySite, t.pyKw = site, nkw
 	t.pyCallKw(method, x, y, c, pc, nlocals)
 	t.deaths, t.pyHeld = nil, t.pyHeld[:0]
 	if t.far {
@@ -242,19 +243,21 @@ func (t *tmpl) pyCallResume(x *pyCallExits) {
 	}
 }
 
-// pyCallKw is PyCallKwTemplate's code: pyCall's of a function, c arguments, each way checking the
-// cache entry (pyKwGuard).
+// pyCallKw is PyCallKwTemplate's code: pyCall's of a function, c arguments of which the last t.pyKw
+// are the keyword values pyCallWith moves to their parameters, each way checking the cache entry
+// (pyKwGuard).
 func (t *tmpl) pyCallKw(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	var x pyCallExits
+	pos := c - t.pyKw
 	if method {
 		t.ldrAbs(9, regWindow, t.slot(b+1))
 		noSelf := len(t.a.buf)
 		t.a.emit32(0xB4000000 | 9) // cbz x9: no self
-		t.pyCallWith(a, b, b+1, c, pc, nlocals, &x, false)
+		t.pyCallWith(a, b, b+1, pos, pc, nlocals, &x, false)
 		t.a.patchCbz(noSelf, len(t.a.buf))
-		t.pyCallWith(a, b, b+2, c-1, pc, nlocals, &x, false)
+		t.pyCallWith(a, b, b+2, pos-1, pc, nlocals, &x, false)
 	} else {
-		t.pyCallWith(a, b, b+1, c, pc, nlocals, &x, false)
+		t.pyCallWith(a, b, b+1, pos, pc, nlocals, &x, false)
 	}
 	t.pyCallResume(&x)
 	t.pyCallReturned(a, b, c, nlocals, true)
@@ -302,7 +305,9 @@ func (b *TemplateBuf) PyGoEntry(n uint16) []byte {
 		t.ldrAbs(11, regWindow, t.slot(2+i)+payloadOff)
 		t.pyIncRefLive(9, 11)
 	}
+	t.pyGoEntry = true
 	t.pyCallWith(0, 1, 2, n, 0, 1, &x, false)
+	t.pyGoEntry = false
 	if len(t.t.Exits) != 0 {
 		panic("arm64: a Go entry's way in exits")
 	}
@@ -444,6 +449,7 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	special := len(t.pySpecial) != 0
 	moved := n
 	bound := t.pyBound
+	kw := t.pyKw
 	if bound {
 		moved++
 	}
@@ -492,7 +498,12 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	s.cbs = append(s.cbs, len(t.a.buf))
 	t.a.emit32(0xB4000000 | 13) // cbz x13: no code
 	t.ldrWAt(5, 4, mem.FnTabFlagsOff)
-	x.tbs = append(x.tbs, len(t.a.buf))
+	// A plain call enters a callee whose *args alone keeps it from direct calls (pyVarArgs).
+	varargs := !ctor && !bound && !special && kw == 0 && !t.pyGoEntry
+	noDirect := len(t.a.buf)
+	if !varargs {
+		x.tbs = append(x.tbs, noDirect)
+	}
 	t.a.emit32(0x37000000 | 2<<19 | 5) // tbnz w5, #2 (FnTabFlagNoDirect)
 	// The n arguments bind the parameters, or the first of them when the linked defaults have the rest.
 	t.ldrWAt(16, 4, mem.FnTabParamsOff)
@@ -501,6 +512,15 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	t.ldrWAt(17, 4, mem.PyTabKwOnlyOff)
 	t.a.emit32(0x6B00001F | 17<<16 | 16<<5) // cmp w16, w17: no keyword-only parameter bound by position
 	s.conds = append(s.conds, t.a.bCond(condLO))
+	if kw != 0 {
+		// The parameters from the cache entry's first not named on take their linked defaults.
+		t.a.movImm64(9, uint64(t.pySite))
+		t.a.addX(9, regArena, 9)
+		t.ldrWAt(17, 9, value.PyICAuxOff)
+		t.ldrWAt(16, 4, mem.FnTabParamsOff)
+		t.a.emit32(0x6B000000 | 17<<16 | 16<<5 | 16) // subs w16, w16, w17
+		s.conds = append(s.conds, t.a.bCond(condLO))
+	}
 	all := len(t.a.buf)
 	t.a.emit32(0x34000000 | 16) // cbz w16
 	t.ldrWAt(17, 4, mem.PyTabDefaultsNOff)
@@ -558,8 +578,13 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	if ctor {
 		t.pyNewInstance(b)
 	}
+	pack := len(t.a.buf)
+	if varargs {
+		t.a.emit32(0x37000000 | 8<<19 | 5) // tbnz w5, #8 (FnTabFlagPyVarArgs)
+	}
 
 	// No way back from here.
+	pushed := len(t.a.buf)
 	if temp {
 		t.ldrAbs(9, regWindow, sa)
 		t.ldrAbs(11, regWindow, sa+payloadOff)
@@ -574,6 +599,10 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	t.a.emit32(0xAA000000 | 16<<16 | 32<<10 | 6<<5 | 16) // orr x16, x6, x16, lsl #32
 	t.strAt(16, 8, 0)
 	t.a.emit32(0x91000000 | mem.FrameHeaderSize<<10 | 8<<5 | 8) // add x8, x8, #frameHeaderSize
+	varMove := len(t.a.buf)
+	if varargs {
+		t.a.emit32(0x37000000 | 8<<19 | 5) // tbnz w5, #8 (FnTabFlagPyVarArgs)
+	}
 	// The arguments' references move, after self, the instance slot b keeps too.
 	at := uint32(0)
 	if ctor {
@@ -613,10 +642,20 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	}
 	// The parameters past the arguments: the last of the linked defaults, immortal or uncounted.
 	t.ldrWAt(16, 4, mem.FnTabParamsOff)
-	t.a.emit32(0x71000000 | uint32(moved)<<10 | 16<<5 | 16) // subs w16, w16, #moved
-	nofill := t.a.bCond(condEQ)
-	t.a.movImm64(9, uint64(moved)*16)
-	t.a.addX(9, 8, 9)
+	var nofill int
+	if kw != 0 {
+		t.a.movImm64(9, uint64(t.pySite))
+		t.a.addX(9, regArena, 9)
+		t.ldrWAt(10, 9, value.PyICAuxOff)
+		t.a.emit32(0x6B000000 | 10<<16 | 16<<5 | 16) // subs w16, w16, w10: from the first unnamed
+		nofill = t.a.bCond(condEQ)
+		t.a.emit32(0x8B000000 | 10<<16 | 4<<10 | 8<<5 | 9) // add x9, x8, x10, lsl #4
+	} else {
+		t.a.emit32(0x71000000 | uint32(moved)<<10 | 16<<5 | 16) // subs w16, w16, #moved
+		nofill = t.a.bCond(condEQ)
+		t.a.movImm64(9, uint64(moved)*16)
+		t.a.addX(9, 8, 9)
+	}
 	t.ldrWAt(14, 4, mem.PyTabDefaultsNOff)
 	t.a.emit32(0x4B000000 | 16<<16 | 14<<5 | 14) // sub w14, w14, w16: the first to copy
 	t.ldrWAt(12, 4, mem.PyTabDefaultsOff)
@@ -628,6 +667,21 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	t.a.emit32(0x71000400 | 16<<5 | 16) // subs w16, w16, #1
 	t.a.patchBCond(t.a.bCond(condNE), fill)
 	t.a.patchBCond(nofill, len(t.a.buf))
+	filled := len(t.a.buf)
+	if kw != 0 {
+		// Each keyword's value: to the parameter the cache entry names.
+		t.a.movImm64(9, uint64(t.pySite))
+		t.a.addX(9, regArena, 9)
+		for i := range uint32(kw) {
+			from := t.slot(first + n + uint16(i))
+			t.a.emit32(0x39400000 | (uint32(value.PyICKeyOff)+i)<<10 | 9<<5 | 10) // ldrb w10, [x9, its parameter]
+			t.a.emit32(0x8B000000 | 10<<16 | 4<<10 | 8<<5 | 11)                   // add x11, x8, x10, lsl #4
+			t.a.emit32(0x3DC00000 | from/16<<10 | regWindow<<5)                   // ldr q0, [x0, from]
+			t.a.emit32(0x3D800000 | 11<<5)                                        // str q0, [x11]
+			t.strX(31, from)
+			t.strX(31, from+payloadOff)
+		}
+	}
 	// The callee's entry (PyCallEntry) unbinds its other registers.
 	// A closure's register: the running function, counted once more; a special method's is its
 	// class's plan's.
@@ -698,6 +752,53 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	t.ldrWAt(regConsts, 4, mem.FnTabConstsOff)
 	t.a.addX(regConsts, regArena, regConsts)
 	t.a.emit32(0xD61F0000 | 13<<5) // br x13
+	if varargs {
+		t.pyVarArgs(first, n, noDirect, dicts, pack, pushed, varMove, filled, x)
+	}
+}
+
+// pyVarArgs is pyCallWith's way for a callee whose entry has FnTabFlagPyVarArgs (its NoDirect TBNZ
+// at noDirect), out of line: more than its parameters of the n arguments from slot first, the checks
+// from dicts on, the tuple of the arguments past the parameters made in the jitcore
+// (HandPyPackArgs, at pack) in the slot of the first of them, then from pushed the frame, and at
+// varMove the parameters and the tuple moved into it, going on at moved with no defaults to fill.
+func (t *tmpl) pyVarArgs(first, n uint16, noDirect, dicts, pack, pushed, varMove, moved int, x *pyCallExits) {
+	s := &x.slow
+	t.a.patchTbz(noDirect, len(t.a.buf))
+	x.tbs = append(x.tbs, len(t.a.buf))
+	t.a.emit32(0x36000000 | 8<<19 | 5) // tbz w5, #8 (FnTabFlagPyVarArgs)
+	t.ldrWAt(16, 4, mem.FnTabParamsOff)
+	t.a.emit32(0x7100001F | uint32(n)<<10 | 16<<5) // cmp w16, #n
+	s.conds = append(s.conds, t.a.bCond(condHS))
+	t.a.patchBUncond(t.a.bUncond(), dicts)
+
+	t.a.patchTbz(pack, len(t.a.buf))
+	t.a.movImm64(10, uint64(t.slot(first)))
+	t.a.movImm64(11, uint64(n))
+	t.ldrAbs(16, regArena, mem.HdrJitCore)
+	t.ldrAbs(16, 16, uint32(8*jitcore.HandIndex(jitcore.HandPyPackArgs)))
+	t.a.emit32(0x10000000 | 2<<5 | 17) // adr x17, the B two instructions on
+	t.a.emit32(0xD61F0000 | 16<<5)     // br x16
+	packed := t.a.bUncond()
+	s.conds = append(s.conds, t.a.bCond(condAL)) // the kernel's handoff: the call's
+	t.a.patchBUncond(packed, len(t.a.buf))
+	t.a.emit32(0x53007C00 | 16<<16 | 5<<5 | 17) // lsr w17, w5, #16: the closure's register, again
+	t.a.patchBUncond(t.a.bUncond(), pushed)
+
+	// The parameters and the tuple after them.
+	t.a.patchTbz(varMove, len(t.a.buf))
+	t.ldrWAt(16, 4, mem.FnTabParamsOff)
+	t.a.emit32(0x11000400 | 16<<5 | 16) // add w16, w16, #1
+	t.a.movImm64(9, uint64(t.slot(first)))
+	t.a.addX(9, regWindow, 9)
+	t.a.emit32(0xAA0803EC) // mov x12, x8
+	loop := len(t.a.buf)
+	t.a.emit32(0x3DC00000 | 9<<5)                       // ldr q0, [x9]
+	t.a.emit32(0x3C810400 | 12<<5)                      // str q0, [x12], #16
+	t.a.emit32(0xA8800000 | 2<<15 | 31<<10 | 9<<5 | 31) // stp xzr, xzr, [x9], #16
+	t.a.emit32(0x71000400 | 16<<5 | 16)                 // subs w16, w16, #1
+	t.a.patchBCond(t.a.bCond(condNE), loop)
+	t.a.patchBUncond(t.a.bUncond(), moved)
 }
 
 // pyCallReturned is a call's continuation, where the callee's return comes back with the window and
