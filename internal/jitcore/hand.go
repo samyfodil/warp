@@ -195,8 +195,9 @@ const (
 	HandEncodeInto
 	HandValidateFunction
 	// HandIterNext is OpIterNext whose result a sync for-of reads at once: a built-in Map, Set or Array
-	// iterator's step (vm.builtinIterNextScratch) into the VM's scratch result in slot a, the module's
-	// for-of table cell's ref and the scratch result's mirror cell's ref in registers.
+	// iterator's step (vm.builtinIterNextScratch) or a generator's resumed in machine code (handGenResume)
+	// into the VM's scratch result in slot a, the module's for-of table cell's ref and the scratch
+	// result's mirror cell's ref in registers.
 	HandIterNext
 	HandEncode
 	// HandU8New is new Uint8Array(buffer[, byteOffset[, length]]), entered by HandConstruct.
@@ -424,6 +425,19 @@ const (
 	// stub (code 0) or an await's park (the park's code): the code in AX (arm64 R0), the record's
 	// word1 in R10 (arm64 R6).
 	HandAsyncEnd
+	// HandGenEnd is the end of a generator's resume machine code made (handGenResume: its frame's
+	// record names the resume's charge frame, AsyncCall* with GenCallFlag), from its return stub (code
+	// 0) or a yield's park (the park's code): the code in AX (arm64 R0), the record's word1 in R10
+	// (arm64 R6).
+	HandGenEnd
+	// HandGenNext is %GeneratorPrototype%.next(v) called (handCall's host arm): a generator's step
+	// resumed in machine code (handGenResume) with v, its result a new iterator result object.
+	HandGenNext
+	// HandYieldStarResume is OpYieldStarResume's next step of a yield* over a generator whose next is
+	// %GeneratorPrototype%.next: the inner generator resumed in machine code with R[c], its result a
+	// new iterator result object in slot a and status 0 in slot a+1, the module's for-of table cell's
+	// ref in a register.
+	HandYieldStarResume
 	// HandPyPackArgs is a call template's tuple of the arguments past a Python callee's parameters,
 	// for its *args register (mem.FnTabFlagPyVarArgs): R9 (X4) the callee's entry, R10 (X10) the
 	// window offset of the call's first argument and R12 (X11) the argument count.

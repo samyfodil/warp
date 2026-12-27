@@ -67,8 +67,8 @@ func emitConcat(dst, base uint16, segs []uint16) (template, bool) {
 	return arm64.EmitConcat(dst, base, segs)
 }
 
-func baselineStubs(metaBase uint16, async bool) ([]byte, int, int) {
-	return arm64.BaselineStubs(metaBase, async)
+func baselineStubs(metaBase uint16, end jitcore.HandKernel) ([]byte, int, int) {
+	return arm64.BaselineStubs(metaBase, end)
 }
 
 // patchWord sets the movz/movk chain at code[at:] to x.

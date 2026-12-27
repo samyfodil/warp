@@ -17,6 +17,10 @@ var ZZBaselineStepHook func(op bytecode.Op)
 // stepReturned is baselineOp's answer for a return that ended the activation with its value.
 const stepReturned = ^uint32(0)
 
+// stepParked is genBodyOp's answer for a park of a generator's body machine code resumed, with the
+// parked value.
+const stepParked = ^uint32(1)
+
 // baselineOp runs instruction ip of flat function idx on the bytecode tier, in the function's
 // frame, and returns the instruction the function continues at: a baseline function's handoff
 // (visa.SvcBaselineOp). The frame is a bytecode frame between instructions, so the interpreter's
@@ -53,7 +57,7 @@ func (vm *VM) baselineOp(frame mem.Ref, idx int, ip uint32) (uint32, value.Value
 		// The heap frame parks: the bytecode tier's arm, which records where the resume continues (and
 		// for a yield or an await the register the resume value lands in) on the generator. The first
 		// segment of an async call machine code made parks in its templates, which find its generator.
-		if vm.asyncCharge(frame, idx) != 0 {
+		if acct := vm.asyncCharge(frame, idx); acct != 0 && !vm.genCall(acct) {
 			return 0, value.Undefined, fmt.Errorf("%w: %v stepped in an async call's first segment", ErrUnknownOpcode, op)
 		}
 		if vm.curGen == 0 {
@@ -234,6 +238,9 @@ func (vm *VM) directOp(frame mem.Ref, idx int, fn *bytecode.FuncProto, op byteco
 			if res, ok := vm.builtinIterNextScratch(vm.getReg(frame, b), vm.getReg(frame, c)); ok {
 				vm.setReg(frame, a, res)
 				return nil
+			}
+			if nx := vm.getReg(frame, c); nx.IsFunction() && nx.Ref() == vm.generatorMethods[resumeNext] {
+				vm.lendIterScratch()
 			}
 		}
 		res, err := vm.iterCallNext(vm.getReg(frame, b), vm.getReg(frame, c), vm.siteOf(idx, ip))

@@ -128,6 +128,46 @@ def ioclosed(n):
     for i in range(n):
         if raw.closed:
             raise RuntimeError("closed")
+
+def g3(a, b, c, d=1):
+    return a
+
+def defaults3(n):
+    for i in range(n):
+        g3(i, i, i)
+
+class Specials:
+    def __setattr__(self, k, v):
+        object.__setattr__(self, k, v)
+    def __getattr__(self, k):
+        return 1
+    def __setitem__(self, k, v):
+        pass
+    def __getitem__(self, k):
+        return k
+    def __eq__(self, o):
+        return True
+
+sp = Specials()
+
+def specials(n):
+    for i in range(n):
+        sp.x = i
+        sp.absent
+        sp[i] = i
+        sp[i]
+        sp == i
+
+HAY = "a haystack longer than the short strings, with a needle inside"
+
+def contains(n):
+    for i in range(n):
+        "needle" in HAY
+
+def checked(n):
+    for i in range(n):
+        "a b".split()
+        "ab".startswith("a")
 `
 
 func allocsRuntime(t *testing.T) *Runtime {
@@ -173,19 +213,22 @@ func TestMROWalkAllocatesNothing(t *testing.T) {
 }
 
 // A loop's calls bind the defaults they use, pass keywords (to a builtin too), run a special method
-// and name an attribute to hasattr or getattr without a Go allocation each: the loops allocate no
-// more than their own fixed few.
+// (__setattr__, __getattr__, __setitem__, __getitem__, __eq__ too), name an attribute to hasattr or
+// getattr, test a str for a substring and pass a builtin's argument check without a Go allocation
+// each: the loops allocate no more than their own fixed few.
 //
 // Ablate: plainLookup makes the AttributeError of a module, class or type miss again (drop the quiet
 // returns), bindArgs builds the keyword-only defaults map again (kwDefaults), run takes no handler
 // stack from the free list (takeHandlers makes one), bindArgs builds the defaults slice again (posDefaults with a nil buffer), callKwRegs makes
 // its slices again, callSpecialKw allocates the argument slice again, callKwRegs skips
-// callBuiltinKwRegs, takeKwMap makes a map per call, nameString reads a name's text again; each
-// loop allocates per iteration.
+// callBuiltinKwRegs, takeKwMap makes a map per call, nameString reads a name's text again,
+// callFuncFrom makes the argument slice of a call it does not bind simply again, callSpecialKw passes
+// its variadic arguments to callKw again, contains copies the strs it tests again, argSig.valid
+// unpacks the arguments it discards again; each loop allocates per iteration.
 func TestCallsAllocateNothingPerIteration(t *testing.T) {
 	r := allocsRuntime(t)
 	const n = 200
-	for _, name := range []string{"defaults", "keywords", "special", "kwbuiltin", "attrnames", "absentattrs", "kwonlydefaults", "tryloop"} {
+	for _, name := range []string{"defaults", "keywords", "special", "kwbuiltin", "attrnames", "absentattrs", "kwonlydefaults", "tryloop", "defaults3", "specials", "contains", "checked"} {
 		t.Run(name, func(t *testing.T) {
 			fn, err := r.globalGet(name)
 			if err != nil {

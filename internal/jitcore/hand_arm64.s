@@ -306,8 +306,14 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1168(R3)
 	MOVD $·handAsyncEnd(SB), R4
 	MOVD R4, 1176(R3)
-	MOVD $·handPyPackArgs(SB), R4
+	MOVD $·handGenEnd(SB), R4
 	MOVD R4, 1184(R3)
+	MOVD $·handGenNext(SB), R4
+	MOVD R4, 1192(R3)
+	MOVD $·handYieldStarResume(SB), R4
+	MOVD R4, 1200(R3)
+	MOVD $·handPyPackArgs(SB), R4
+	MOVD R4, 1208(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.
@@ -7841,6 +7847,7 @@ handoff:
 	HANDOFF
 
 #include "asynccall_arm64.h"
+#include "gencall_arm64.h"
 
 // handCallJS: the call of the JavaScript function in the scratch words hkScratch2 with this in
 // hkScratch0 and the c arguments from R3+32, as handCall's JS arm makes it: the forwarding builtins'
@@ -11136,7 +11143,8 @@ handoff:
 // %MapIteratorPrototype%.next or %SetIteratorPrototype%.next, as builtinIterNextScratch steps it, R15
 // the module's for-of table cell's ref, R14 the scratch result's mirror cell's; any other next in R[b+1]
 // is called with this R[b] and no arguments (handCall), its result coming back to the out slot, which
-// the ITERRESULTCHECK after the step tests. An array iterator's values step reads a present element of a genuine array below its
+// the ITERRESULTCHECK after the step tests; a generator's step resumes its body in machine code
+// (handGenResume), which ends it in the scratch result. An array iterator's values step reads a present element of a genuine array below its
 // length and capacity, and at the length finishes the iterator; a Map or Set iterator's step scans the
 // table from its cursor past tombstones to a keys, values or entries step (a pair of the table's
 // realm's Array.prototype, bumped from the allocation buffer), or at the table's end finishes the
@@ -11160,6 +11168,9 @@ TEXT ·handIterNext(SB), NOSPLIT|NOFRAME, $0-0
 	MOVWU const_hkForOfSetNext(R15), R6
 	CMP  R6, R3
 	BEQ  builtin
+	MOVWU const_hkForOfGenNext(R15), R6
+	CMP  R6, R3
+	BEQ  gen
 	// next() called: the window from slot b, this, then the function (c is b+1), no arguments.
 	LSR  $16, R9, R6
 	AND  $0xFFFF, R6, R6
@@ -11182,6 +11193,33 @@ TEXT ·handIterNext(SB), NOSPLIT|NOFRAME, $0-0
 	ORR  R7<<32, R14, R14
 	MOVD ZR, R15
 	B    ·handCall(SB)
+gen:
+	// A generator's step, its body resumed in machine code (handGenResume) with no value, the step's
+	// result the scratch result's (R15), which takes a reference while young or remembered.
+	MOVD (R11), R4
+	CMP  $const_hkKindObject, R4
+	BNE  handoff
+	ADD  R14, R1, R14
+	MOVWU const_hkBody(R14), R15
+	CBZ  R15, handoff
+	ADD  R15, R1, R6
+	MOVBU const_hkGCFlags(R6), R6
+	TBZ  $const_hkOldBit, R6, gscratch
+	TBZ  $const_hkRememberedBit, R6, handoff
+gscratch:
+	MOVWU 8(R11), R13
+	// R14: the resume's record word1, the resume's offset in the caller's code and dst.
+	MOVWU const_hkCurrent+4(R1), R11
+	MOVWU const_hkFnTab(R1), R7
+	ADD  R1, R7, R7
+	ADD  R11<<const_hkFnTabShift, R7, R7
+	MOVD (R7), R7
+	SUB  R7, R17, R14
+	AND  $0xFFFF, R9, R7
+	ORR  R7<<32, R14, R14
+	MOVD $const_hkKindUndef, R21
+	MOVD ZR, R22
+	B    ·handGenResume(SB)
 builtin:
 	MOVD (R11), R4
 	CMP  $const_hkKindObject, R4

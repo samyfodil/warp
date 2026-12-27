@@ -310,7 +310,7 @@ func (vm *VM) TemplateKeys(names []value.Value) (*InstanceKeys, error) {
 		if k == vm.returnKey || k == vm.symIterator || vm.taGetterKey(k) {
 			ik.plain = false
 		} else if !vm.isSymbolKey(k) {
-			if _, ok := canonicalIndexString(vm.keyIndexName(k)); ok {
+			if _, ok := canonicalIndexString(vm.keyIndexView(k)); ok {
 				ik.plain = false
 			}
 		}
