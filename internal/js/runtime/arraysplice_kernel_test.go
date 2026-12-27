@@ -92,3 +92,14 @@ func TestArraySpliceCoreEntry(t *testing.T) {
 		}
 	}
 }
+
+// TestArraySpliceShrunkByStart: a start whose conversion shrinks the array removes deleteCount from
+// the length read before it and sets the length from that one, as node prints (0 and 101), where the
+// dense path used to wrap the length to 2^32 - 100.
+func TestArraySpliceShrunkByStart(t *testing.T) {
+	vm := kbuildVM(t)
+	got := vm.toString(coreEval(t, vm, "var a = [1]; a[100] = 2; var r = a.splice({valueOf() { a.length = 1; return 0 }}); a.length + '|' + r.length"))
+	if got != "0|101" {
+		t.Fatalf("got %s, want 0|101", got)
+	}
+}
