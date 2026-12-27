@@ -20,6 +20,19 @@ func (vm *VM) StringEquals(v value.Value, s string) (bool, error) {
 	return arenastr.EqualString(vm.mem, v.Ref(), s)
 }
 
+// AppendString appends the bytes of the string v to dst, read where it lies; nothing for a value that
+// is no string.
+func (vm *VM) AppendString(dst []byte, v value.Value) ([]byte, error) {
+	if !v.IsString() {
+		return dst, nil
+	}
+	s, err := arenastr.View(vm.mem, v.Ref())
+	if err != nil {
+		return dst, err
+	}
+	return append(dst, s...), nil
+}
+
 // StringUnitLength is the string v's length in UTF-16 code units, 0 for a value that is no string.
 func (vm *VM) StringUnitLength(v value.Value) (int, error) {
 	if !v.IsString() {
