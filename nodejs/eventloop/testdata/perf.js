@@ -10,6 +10,7 @@ print(performance.getEntriesByType('mark').map((e) => e.name).join(','));
 const obs = new PerformanceObserver((list) => {
   print('observed', list.getEntries().map((e) => e.entryType + ':' + e.name).join(','));
   obs.disconnect();
+  later();
 });
 obs.observe({ entryTypes: ['mark'] });
 performance.mark('c');
@@ -20,7 +21,7 @@ print(typeof elu.idle, typeof elu.active, typeof elu.utilization);
 print(Object.getOwnPropertyDescriptor(globalThis, 'performance').enumerable, Object.keys(performance.toJSON()).sort().join(','));
 const t = performance.timerify(function f(x) { return x + 1; });
 print(t(1), t.name);
-setTimeout(() => {
+const later = () => setTimeout(() => {
   const nt2 = performance.nodeTiming;
   print('later', nt2.loopStart > 0, nt2.loopExit);
   print(JSON.stringify(Object.keys(nt2.toJSON())));
