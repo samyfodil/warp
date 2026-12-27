@@ -139,6 +139,74 @@ than adding one:
 This is larger than the JavaScript part (the Go frame stack, frame objects, tracers, `yieldSignal`), so
 it is its own increment after JavaScript's pieces 1-3, with the pycorpus gate on both arches.
 
+### 4.1 Where Python's generator time goes (measured after JavaScript's pieces)
+
+`py/generators.py 150` on .13 (perf, user time): Go 88.8%, machine code 4.7%. Inclusive, 76% is under
+`callBuiltinRegs` → `items`/`next` → `resumeW`: builtins (`sum`, `max`) stepping a generator in Go;
+50% is `runParked`, the tree walk's `yield from` chain (depth ~10); 15.6% is `getIter` of a `Tree`
+(`__iter__` making a generator, `newGenBody` 9.2%). Handoffs at 100: PYYIELD dstdies 448K + PYYIELD
+50K (every yield: no template), PYFORITER generator 200K, PYGETITER Tree 99K, builtin send 50K.
+
+So a for loop's resume (PYFORITER) alone moves the inner pipeline loops only; the consumers that
+dominate are Go builtins. The order that follows from it:
+
+1. **PYYIELD parks in its template** for a frame Go entered (HdrPyDepth 0, no frame object, no
+   tracer, the static handler stack at the yield empty): the value in the scratch words, GenPcOff,
+   a ParkExit; `runNativeFrom` returns the yield and `exec` returns the `yieldSignal` without stepping
+   the instruction. Alone it saves only exec's step of the yield (the benchmark's ~6500 items an
+   iteration take ~0.4 µs each in warp, ~65 ns in CPython 3.12: 0.26 s vs 0.043 s at 100 on .13);
+   it is the template piece 2's marked-frame arm extends.
+2. **The native resume** (§4 bullets 1-3) as a call template's frame: PYFORITER's KGen arm and
+   `send` push the generator's frame as `pyEnter` pushes a callee's (header, the n registers moved
+   in from the TagFrame, the PyRec record with a generator mark and the TagGenerator cell in the
+   record's free word at 28), enter at the instruction GenPcOff names through a code offset the
+   native park writes (GenNativeOff, as JavaScript's), and PYYIELD's template, finding the mark,
+   moves the registers back, parks and jumps to the consumer's continuation. GenStart stays a Go
+   step: its first suspend adds the generator to `delFinList`.
+   - Handlers need no swap: native code keeps no handler stack (`nativeFn.hmap` is static per pc,
+     `handlersAt`), so a natively parked frame's TagHandlers is what the map says at the yield; the
+     first cut parks natively only where that stack is empty.
+   - The Go boundary is `materializeFrames`/`runChain`: a marked frame materializes with its
+     function from the TagFrame's slot n and a `genLive` entry, and `runChain` ends it as
+     `resumeIn` does (a yieldSignal suspends it and finishes the consumer's PYFORITER with the
+     value; a return completes it and the loop exits; a raise completes it, StopIteration becoming
+     RuntimeError).
+3. **The builtins' loop** (`sum`, `max`, `min`, `list`, `tuple`, `"".join` over a generator) through
+   the same resume from their jitcore kernels, which today decline a generator (`sum (declined)
+   generator`).
+4. **`yield from`** as JavaScript's YIELDSTARRESUME: the delegating frame resumes its delegate from
+   its own code, which replaces most of `runParked` for chains machine code entered.
+
+### 4.2 What is built (pieces 1-3, both arches)
+
+- **The park** (`PyYieldTemplate`): a frame Go entered exits to Go's yield (`returned`, exec dispatches
+  it, no handoff); a frame the resume pushed (its record's generator word, `mem.PyRecGenOff`, set),
+  at a yield whose static handler stack is empty (`pyParks`) and with no `send` value register (c 0),
+  moves its registers back to the TagFrame, writes GenPcOff, GenYieldOff, the next instruction's code
+  offset (GenNativeOff, a patched exit word as JavaScript's), GenSuspended, the value counted once more
+  in the out slot, and pops to the record's continuation. Go's own suspend of a native yield writes
+  GenNativeOff too (`yieldSignal.native`), so a generator Go stepped once resumes natively after.
+- **The resume** (`jitcore.HandPyGenResume`): a Suspended generator with a code offset, young or
+  remembered, whose function has code, no frame object and an uncounted value in the yield's register,
+  is pushed as `pyEnter` pushes a callee (the frame, the registers moved in, None in the yield's
+  register, the record with the consumer's instruction and the generator) and entered at the offset;
+  the depth limit and a full stack decline. `PyReturnTemplate(gen)` completes the generator on a None
+  return (the out slot unbound tells the continuation); any other return is Go's.
+- **PYFORITER's KGen arm** (`pyForIterGen`): the kernel's continuation takes the out slot into the
+  loop register or exits to the target; a release reaching zero exits CALL-DONE (`finishCall`).
+- **The builtins** step generators through **one Go entry** (`PyGoGenEntry`, `genIn` in
+  `resumeStep`) rather than per-builtin kernels: every Go consumer (`sum`, `max`, `min`, `list`,
+  `tuple`, `"".join`, `next`, unpacking) resumes a native park with a trampoline call instead of
+  `resumeIn`'s frame push, register moves and `exec`. Kernels for the hottest builtins can still
+  replace the trampoline later; the Go entry covers all of them now.
+- **The Go boundary**: an exit inside a natively resumed frame materializes it (`materializeFrames`
+  gives it a `genLive` entry) and `runChain` ends it as `resumeIn` does (`genStepEnded`: suspend on a
+  yield, complete otherwise, StopIteration becoming RuntimeError), then finishes the consumer's
+  PYFORITER (`finishGenStep`).
+
+Not built yet: `yield from` (piece 4), `send` of a value, generator creation (PYGETITER of a class
+whose `__iter__` is a generator, `newGenBody`).
+
 ## 5. Not here
 
 Value-move widths (agent `values`), slow-path placement (`icache`), other handoffs (`jsho`, `pyho`).

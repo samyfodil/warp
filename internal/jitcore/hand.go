@@ -449,6 +449,13 @@ const (
 	// new iterator result object in slot a and status 0 in slot a+1, the module's for-of table cell's
 	// ref in a register.
 	HandYieldStarResume
+	// HandPyGenResume is a Python for loop's step of a plain generator parked at a yield machine code
+	// can resume (value.GenNativeOff): its frame pushed as a call template pushes a callee's, its
+	// registers moved in from its parked window, its call record naming the generator
+	// (mem.PyRecGenOff), and its code entered at the park; its yield's or return's template pops it
+	// back to the continuation in R11 (arm64 R17, a decline returning 4 bytes past it). R13 (arm64 R4)
+	// holds the generator, R10 (arm64 R6) the consumer's instruction.
+	HandPyGenResume
 	// HandPyPackArgs is a call template's tuple of the arguments past a Python callee's parameters,
 	// for its *args register (mem.FnTabFlagPyVarArgs): R9 (X4) the callee's entry, R10 (X10) the
 	// window offset of the call's first argument and R12 (X11) the argument count.
@@ -928,6 +935,7 @@ const (
 	hkHandMapNew      = HandMapNew
 	hkGenMathPow      = GenMathPow
 	hkHandFuncCall    = HandFuncCall
+	hkHandGenNext     = HandGenNext
 	hkHandFuncApply   = HandFuncApply
 	hkHandReflect     = HandReflectApply
 	hkHandStringCall  = HandStringCall

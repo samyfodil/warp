@@ -27,6 +27,12 @@ func (b *TemplateBuf) PySubscrTemplate(op bytecode.Op, x, y, z uint16, deaths []
 	return b.pyTemplate(op, x, y, z, deaths, site, pc, op == bytecode.OpPyGetItem || op == bytecode.OpPySetItem)
 }
 
+// PyForIterTemplate is PyTemplate for for-loop step instruction pc, whose iterator may be a generator
+// machine code resumes (pyForIterGen).
+func (b *TemplateBuf) PyForIterTemplate(x, y, z uint16, deaths []uint16, pc uint32) (Template, bool) {
+	return b.pyTemplate(bytecode.OpPyForIter, x, y, z, deaths, 0, pc, false)
+}
+
 func (b *TemplateBuf) pyTemplate(op bytecode.Op, x, y, z uint16, deaths []uint16, site, pc uint32, calls bool) (Template, bool) {
 	t := b.reset()
 	t.pySite = site
@@ -1735,7 +1741,7 @@ func (t *tmpl) pyForIter(b, c uint16) {
 	t.pyLoadReg(8, slot(b)+payloadOff)
 	t.a.emit(0x48, 0x3D) // cmp rax, KIter
 	t.a.u32(uint32(model.KIter))
-	slow = append(slow, t.a.jLongCond(0x85))
+	notIter := t.a.jLongCond(0x85)
 	t.a.emit(0x42, 0x0F, 0xB6, 0x4C, 0x06, pyIterVariant) // movzx ecx, byte [rsi+r8+variant]
 	t.a.emit(0x48, 0x81, 0xF9)                            // cmp rcx, RecRevIter
 	t.a.u32(uint32(model.RecRevIter))
@@ -1903,6 +1909,7 @@ func (t *tmpl) pyForIter(b, c uint16) {
 	t.a.emit(0xE9) // jmp rel32: the target
 	t.edge(EdgeToTarget)
 	t.pyIterKernel(b, c, kslow, slow)
+	t.pyForIterGen(c, notIter)
 }
 
 // pyIterKernel is pyForIter's step of an iterator its own path leaves (kslow's branches), jitcore's
@@ -2143,6 +2150,54 @@ func (t *tmpl) pyUnary(op bytecode.Op, a, b uint16) {
 	}
 	t.a.patchRel32At(write, t.a.label())
 	t.pyWrite(a, slow)
+}
+
+// pyForIterGen is pyForIter's step of a generator (notIter's branch, the iterator's kind in RAX and
+// its object in R8): jitcore's HandPyGenResume resumes it in machine code, its continuation the
+// template's (Template.Resume). The step's value, one reference in the out slot, goes into slot c,
+// whose old value is let go of; the generator's end (the out slot unbound) goes to the target. A
+// release that would reach zero exits past the step, Go writing the value (finishCall). A declined
+// resume, a step with deaths and any other iterator hand off with nothing changed.
+func (t *tmpl) pyForIterGen(c uint16, notIter int) {
+	t.a.patchRel32At(notIter, t.a.label())
+	if len(t.deaths) != 0 {
+		t.handoff()
+		return
+	}
+	t.a.emit(0x48, 0x3D) // cmp rax, KGen
+	t.a.u32(uint32(model.KGen))
+	other := t.a.jLongCond(0x85)
+	t.a.emit(0x4D, 0x89, 0xC5) // mov r13, r8: the generator
+	t.a.emit(0x41, 0xBA)       // mov r10d, pc
+	t.a.u32(t.pyPC)
+	t.pcMem(true, []byte{0x8B}, pcRAX, pcRSI, mem.HdrJitCore)
+	t.pcMem(true, []byte{0x8B}, pcRAX, pcRAX, uint32(jitcore.HandPyGenResume)*8) // mov rax, the kernel
+	t.a.emit(0x4C, 0x8D, 0x1D)                                                   // lea r11, [rip+continuation]
+	cont := t.a.label()
+	t.a.u32(0)
+	t.a.emit(0xFF, 0xE0) // jmp rax
+	t.a.patchRel32At(other, t.a.label())
+	t.handoff() // a decline comes back HandoffLen bytes before the continuation
+	t.a.patchRel32At(cont, t.a.label())
+	t.t.Resume = t.a.label()
+	t.pcMem(true, []byte{0x8B}, pcRCX, pcRSI, mem.HdrStackSP)
+	t.pyArenaMem(true, []byte{0x8B}, pcR12, pcRSI, pcRCX, mem.FrameHeaderSize)
+	t.pyArenaMem(true, []byte{0x8B}, pcR13, pcRSI, pcRCX, mem.FrameHeaderSize+payloadOff)
+	t.a.emit(0x4D, 0x85, 0xE4) // test r12, r12
+	end := t.a.jLongCond(0x84)
+	var done []int
+	t.pyLoadReg(pcRAX, slot(c))
+	t.pyLoadReg(pcR8, slot(c)+payloadOff)
+	t.pyAliveDecRef(pcRAX, pcR8, pcR11, 2, &done)
+	t.pyStoreReg(12, slot(c))
+	t.pyStoreReg(13, slot(c)+payloadOff)
+	t.a.emit(0xE9) // jmp rel32: the next instruction
+	t.edge(EdgeToNext)
+	t.a.patchRel32At(end, t.a.label())
+	t.a.emit(0xE9) // jmp rel32: the target
+	t.edge(EdgeToTarget)
+	t.patchAll(done)
+	t.handoff()
 }
 
 // pyPow is ** (OpPyPow) of two floats, the PyOpPow kernel's; anything else hands off.

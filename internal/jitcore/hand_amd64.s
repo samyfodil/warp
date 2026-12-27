@@ -315,8 +315,10 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1208(DI)
 	LEAQ ·handYieldStarResume(SB), AX
 	MOVQ AX, 1216(DI)
-	LEAQ ·handPyPackArgs(SB), AX
+	LEAQ ·handPyGenResume(SB), AX
 	MOVQ AX, 1224(DI)
+	LEAQ ·handPyPackArgs(SB), AX
+	MOVQ AX, 1232(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -2810,6 +2812,8 @@ host:
 	SHRL $const_hkNativeShift, R9
 	TESTL R9, R9
 	JEQ  hostexit
+	CMPL R9, $(const_hkHandGenNext+1)
+	JEQ  gennext
 	CMPL R9, $const_hkNumHand
 	JLS  hostkernel
 	MOVQ AX, const_hkScratch0(SI)
@@ -2821,6 +2825,10 @@ hostkernel:
 	MOVQ const_hkJitCore(SI), R9
 	MOVQ -8(R9)(AX*8), R9
 	JMP  R9
+gennext:
+	MOVQ AX, const_hkScratch0(SI)
+	MOVQ CX, const_hkScratch1(SI)
+	JMP  ·handGenNextHost(SB)
 hostexit:
 	MOVQ AX, const_hkScratch0(SI)
 	MOVQ CX, const_hkScratch1(SI)
@@ -8092,6 +8100,7 @@ handoff:
 
 #include "asynccall_amd64.h"
 #include "gencall_amd64.h"
+#include "pygen_amd64.h"
 
 // handCallSpread: OpCallSpread (hand.go's HandCallSpread). R8: slot b's displacement, R9 the
 // elements, BX their count, AX the copy's end, R13 the count left.
