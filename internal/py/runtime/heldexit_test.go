@@ -48,8 +48,8 @@ sys.stdout = Out(sys.stdout)
 sys.stderr = Out(sys.stderr)
 `
 
-// heldExitHook is a sys.excepthook that raises an exception whose str() collects: its report runs
-// before the original exception's.
+// heldExitHook is a sys.excepthook that lets go of its arguments, then raises an exception whose
+// str() collects: its report runs before the original exception's, which only Go holds by then.
 const heldExitHook = `
 import sys
 
@@ -60,7 +60,9 @@ class HookError(Exception):
         return "the hook failed"
 
 
-def hook(*args):
+def hook(t, v, tb):
+    del t, v, tb
+    churn(200)
     raise HookError()
 
 
