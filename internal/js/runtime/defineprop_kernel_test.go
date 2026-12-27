@@ -54,3 +54,48 @@ func TestDefinePropExtension(t *testing.T) {
 		})
 	}
 }
+
+// TestDefinePropOverwrite: a define of a name the object holds as a plain data entry writes the value
+// over the entry's in machine code, in the direct block, an extension cell or through the hash index,
+// shaped or not, and keeps the entry's place; other entries of the name are left to the bytecode tier.
+func TestDefinePropOverwrite(t *testing.T) {
+	lit := func(n int, extra string) string {
+		var b strings.Builder
+		b.WriteString("{")
+		for i := range n {
+			fmt.Fprintf(&b, "k%d: i + %d, ", i, i)
+		}
+		b.WriteString(extra + "}")
+		return b.String()
+	}
+	for _, c := range []struct {
+		name, src string
+		handoffs  int
+	}{
+		{"direct", `function f(i) { return {a: i, b: 2, a: i + 1, c: 3, b: "x" + i}; } var r = ""; for (var i = 0; i < 50; i++) { var o = f(i); r = JSON.stringify(o) + Object.keys(o).join(); } r`, 0},
+		{"computed", `var k = "a"; function f(i) { return {a: i, b: 2, [k]: i + 1}; } var r = ""; for (var i = 0; i < 50; i++) { var o = f(i); r = JSON.stringify(o); } r`, 0},
+		{"extension", `function f(i) { return ` + lit(12, `k10: "x" + i, k0: [i]`) + `; } var r = ""; for (var i = 0; i < 50; i++) { var o = f(i); r = Object.entries(o).join(";"); } r`, 0},
+		{"hash index", `function f(i) { return ` + lit(40, `k35: "x" + i, k2: {i: i}`) + `; } var r = ""; for (var i = 0; i < 50; i++) { var o = f(i); r = JSON.stringify(o); } r`, 50}, // the append that makes the index
+		{"spread", `var base = {a: 0, b: 1, c: 2}; function f(i) { return {...base, b: i}; } var r = ""; for (var i = 0; i < 50; i++) { var o = f(i); r = JSON.stringify(o) + Object.keys(o).join(); } r`, 0},
+		{"accessor", `function f(i) { return {get a() { return 1; }, a: i}; } var r = ""; for (var i = 0; i < 50; i++) { var o = f(i); r = JSON.stringify(Object.getOwnPropertyDescriptor(o, "a")); } r`, 50},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := compileProgram(t, c.src)
+			want := runGetPropProgram(t, p, false)
+			n := 0
+			ZZBaselineStepHook = func(op bytecode.Op) {
+				if op == bytecode.OpDefineProp || op == bytecode.OpDefineIndex {
+					n++
+				}
+			}
+			got := runGetPropProgram(t, p, true)
+			ZZBaselineStepHook = nil
+			if got != want {
+				t.Fatalf("native %q, bytecode %q", got, want)
+			}
+			if n > c.handoffs {
+				t.Fatalf("%d DEFINEPROP handoffs, want at most %d", n, c.handoffs)
+			}
+		})
+	}
+}

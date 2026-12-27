@@ -306,6 +306,12 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1168(R3)
 	MOVD $·handAsyncEnd(SB), R4
 	MOVD R4, 1176(R3)
+	MOVD $·handGenEnd(SB), R4
+	MOVD R4, 1184(R3)
+	MOVD $·handGenNext(SB), R4
+	MOVD R4, 1192(R3)
+	MOVD $·handYieldStarResume(SB), R4
+	MOVD R4, 1200(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.
@@ -434,7 +440,7 @@ pstr: \
 
 // SHAPESTEP is an append's shape step (docs/45), hand_amd64.s's, the transition it makes too
 // (SHAPEMAKE). obj is the object's address, cnt its count; s, t, i, w and m are scratch.
-#define SHAPESTEP(obj, key, cnt, s, t, i, w, m, attrs, attrsHi, edge) \
+#define SHAPESTEP(obj, key, cnt, s, t, i, w, m, attrs, attrsHi, edge, held) \
 	MOVWU const_hkObjShape(obj), s; \
 	CBNZ s, shstep; \
 	CBNZ cnt, shnone; \
@@ -498,7 +504,7 @@ shclosed: \
 	MOVWU const_hkShapeNProps(t), i; \
 	CMP  cnt, i; \
 	BNE  handoff; \
-	SHAPEMAKE(key, s, t, i, w, m, const_hkScratch2, attrs, attrsHi, edge, handoff, shdone); \
+	SHAPEMAKE(key, s, t, i, w, m, const_hkScratch2, attrs, attrsHi, edge, held, handoff, shdone); \
 shhit: \
 	MOVWU (const_hkSTEntries+8)(s), t; \
 	B    shdone; \
@@ -548,12 +554,12 @@ sfnext: \
 
 // SHAPEMAKE: hand_amd64.s's, s the parent's ref and t its address in, the child's ref left in t;
 // s, i, w and m are scratch.
-#define SHAPEMAKE(key, s, t, i, w, m, tmp, attrs, attrsHi, edge, off, done) \
+#define SHAPEMAKE(key, s, t, i, w, m, tmp, attrs, attrsHi, edge, held, off, done) \
 	MOVD t, w; \
 shwalk: \
 	MOVWU const_hkShapeKey(w), i; \
 	CMP  key, i; \
-	BEQ  off; \
+	BEQ  held; \
 	MOVWU const_hkShapeParent(w), i; \
 	ADD  i, R1, w; \
 	CBNZ i, shwalk; \
@@ -3259,15 +3265,16 @@ handoff:
 	HANDOFF
 
 // handDefineProp: R[a].name = R[c] as CreateDataProperty, name const b (or, keyComputed, handSetIndex's
-// OpDefineIndex, slot b's interned name or symbol), for a plain, extensible object with no hash index
-// and no scope or typed-array flags that holds no entry of the name
-// (defineOwnProp's append): the entry {name, writable | enumerable | configurable, value} at the
-// count, in the direct block or the extension cell it falls in (one born and linked at the chain's
-// end when the count opens it), and the count one more. A direct-block append takes a young or
-// remembered object (mem.Barrier), one past the direct block a young one (whose extension cells
-// are young too). An object with a hash index (past hkAppendMax entries) is asked for the name there,
-// and the entry put in it as phPut puts it, at its probe's first empty bucket, unless that would load
-// the index past 3/4 (a rehash). The append that makes the index, and everything else, hands off.
+// OpDefineIndex, slot b's interned name or symbol), for a plain, extensible object with no scope or
+// typed-array flags (defineOwnProp): with no entry of the name, its append, the entry {name, writable |
+// enumerable | configurable, value} at the count, in the direct block or the extension cell it falls in
+// (one born and linked at the chain's end when the count opens it), and the count one more; with an
+// unboxed entry of those attributes, the value written over its own, the shape kept. A direct-block
+// write takes a young or remembered object (mem.Barrier), one past the direct block a young one (whose
+// extension cells are young too). An object with a hash index (past hkAppendMax entries) is asked for
+// the name there, and an appended entry put in it as phPut puts it, at its probe's first empty bucket,
+// unless that would load the index past 3/4 (a rehash). The append that makes the index, and
+// everything else, hands off.
 TEXT ·handDefineProp(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	MOVD (R10), R13
@@ -3303,7 +3310,7 @@ keyed:
 slotkey:
 	MOVWU 8(R11), R5
 key:
-	SHAPESTEP(R4, R5, R6, R13, R14, R15, R16, R7, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge)
+	SHAPESTEP(R4, R5, R6, R13, R14, R15, R16, R7, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge, shnone)
 	// R8: the direct block's capacity, from the cell's size.
 	MOVWU const_hkCellSize(R4), R13
 	MOVD $const_hkDirectProps, R8
@@ -3335,7 +3342,7 @@ block:
 entry:
 	MOVWU (R7), R13
 	CMP  R5, R13
-	BEQ  handoff
+	BEQ  found
 	ADD  $const_hkPropEntry, R7, R7
 	SUBS $1, R14, R14
 	BNE  entry
@@ -3347,6 +3354,25 @@ entry:
 	MOVD $const_hkExtProps, R13
 	MOVD $const_hkExtNext, R15
 	B    block
+found:
+	// The name's entry R7, in the cell R11.
+	MOVWU 4(R7), R13
+	CMP  $const_hkDataAttrs, R13
+	BNE  handoff
+	MOVD const_hkPropValue(R7), R13
+	CMP  $const_hkKindBox, R13
+	BEQ  handoff
+	CMP  R4, R11
+	BNE  foundext
+	REMEMBER(R3, R13, R11, handoff)
+	B    over
+foundext:
+	MOVBU const_hkGCFlags(R4), R13
+	TBNZ $const_hkOldBit, R13, handoff
+over:
+	LDP  (R12), (R13, R14)
+	STP  (R13, R14), const_hkPropValue(R7)
+	JMP  (R17)
 place:
 	// R7: where the entry goes.
 	CMP  R8, R6
@@ -3431,13 +3457,23 @@ hprobe:
 hbucket:
 	MOVD $const_hkPHBucket, R16
 	MADD R16, R13, R15, R16
-	MOVWU const_hkPHBuckets(R16), R16
-	CBZ  R16, place
-	CMP  R5, R16
-	BEQ  handoff
+	MOVWU const_hkPHBuckets(R16), R7
+	CBZ  R7, place
+	CMP  R5, R7
+	BEQ  hfound
 	ADD  $1, R15, R15
 	AND  R14, R15, R15
 	B    hbucket
+hfound:
+	MOVWU (const_hkPHBuckets+4)(R16), R11
+	ADD  R11, R1, R11
+	MOVWU (const_hkPHBuckets+8)(R16), R7
+	ADD  R11, R7, R7
+	ADD  $const_hkBody, R7, R7
+	MOVWU (R7), R13
+	CMP  R5, R13
+	BNE  handoff
+	B    found
 hput:
 	// The entry R7 of the cell R11 into the probe's first empty bucket.
 	ADD  R10, R1, R13
@@ -5195,7 +5231,7 @@ append:
 	MOVWU const_hkObjCount(R4), R6
 	CMP  $const_hkAppendMax, R6
 	BHS  handoff
-	SHAPESTEP(R4, R5, R6, R13, R14, R15, R16, R7, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge)
+	SHAPESTEP(R4, R5, R6, R13, R14, R15, R16, R7, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge, handoff)
 	MOVWU const_hkCellSize(R4), R13
 	MOVD $const_hkDirectProps, R8
 	CMP  $const_hkObjTotal, R13
@@ -8379,6 +8415,7 @@ handoff:
 	HANDOFF
 
 #include "asynccall_arm64.h"
+#include "gencall_arm64.h"
 
 // handCallJS: the call of the JavaScript function in the scratch words hkScratch2 with this in
 // hkScratch0 and the c arguments from R3+32, as handCall's JS arm makes it: the forwarding builtins'
@@ -9918,7 +9955,7 @@ hashless:
 	CMP  $const_hkAppendMax, R6
 	BHS  handoff
 	MOVWU 8(R11), R5
-	SHAPESTEP(R4, R5, R6, R13, R14, R15, R16, R7, const_hkPrivAttrs, const_hkPrivAttrsHi, const_hkPrivEdge)
+	SHAPESTEP(R4, R5, R6, R13, R14, R15, R16, R7, const_hkPrivAttrs, const_hkPrivAttrsHi, const_hkPrivEdge, handoff)
 	// R8: the direct block's capacity, from the cell's size.
 	MOVWU const_hkCellSize(R4), R13
 	MOVD $const_hkDirectProps, R8
@@ -11118,7 +11155,7 @@ cmiss:
 	ADD  R9, R1, R10
 	MOVWU const_hkShapeFlags(R10), R13
 	TBNZ $const_hkShapeClosedBit, R13, cdemote
-	SHAPEMAKE(R14, R9, R10, R13, R15, R16, const_hkScratch2, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge, cdemote, cstep)
+	SHAPEMAKE(R14, R9, R10, R13, R15, R16, const_hkScratch2, const_hkDataAttrs, const_hkDataAttrsHi, const_hkDataEdge, cdemote, cdemote, cstep)
 cdemote:
 	MOVD ZR, R10
 cstep:
@@ -11691,7 +11728,8 @@ handoff:
 // %MapIteratorPrototype%.next or %SetIteratorPrototype%.next, as builtinIterNextScratch steps it, R15
 // the module's for-of table cell's ref, R14 the scratch result's mirror cell's; any other next in R[b+1]
 // is called with this R[b] and no arguments (handCall), its result coming back to the out slot, which
-// the ITERRESULTCHECK after the step tests. An array iterator's values step reads a present element of a genuine array below its
+// the ITERRESULTCHECK after the step tests; a generator's step resumes its body in machine code
+// (handGenResume), which ends it in the scratch result. An array iterator's values step reads a present element of a genuine array below its
 // length and capacity, and at the length finishes the iterator; a Map or Set iterator's step scans the
 // table from its cursor past tombstones to a keys, values or entries step (a pair of the table's
 // realm's Array.prototype, bumped from the allocation buffer), or at the table's end finishes the
@@ -11715,6 +11753,9 @@ TEXT ·handIterNext(SB), NOSPLIT|NOFRAME, $0-0
 	MOVWU const_hkForOfSetNext(R15), R6
 	CMP  R6, R3
 	BEQ  builtin
+	MOVWU const_hkForOfGenNext(R15), R6
+	CMP  R6, R3
+	BEQ  gen
 	// next() called: the window from slot b, this, then the function (c is b+1), no arguments.
 	LSR  $16, R9, R6
 	AND  $0xFFFF, R6, R6
@@ -11737,6 +11778,33 @@ TEXT ·handIterNext(SB), NOSPLIT|NOFRAME, $0-0
 	ORR  R7<<32, R14, R14
 	MOVD ZR, R15
 	B    ·handCall(SB)
+gen:
+	// A generator's step, its body resumed in machine code (handGenResume) with no value, the step's
+	// result the scratch result's (R15), which takes a reference while young or remembered.
+	MOVD (R11), R4
+	CMP  $const_hkKindObject, R4
+	BNE  handoff
+	ADD  R14, R1, R14
+	MOVWU const_hkBody(R14), R15
+	CBZ  R15, handoff
+	ADD  R15, R1, R6
+	MOVBU const_hkGCFlags(R6), R6
+	TBZ  $const_hkOldBit, R6, gscratch
+	TBZ  $const_hkRememberedBit, R6, handoff
+gscratch:
+	MOVWU 8(R11), R13
+	// R14: the resume's record word1, the resume's offset in the caller's code and dst.
+	MOVWU const_hkCurrent+4(R1), R11
+	MOVWU const_hkFnTab(R1), R7
+	ADD  R1, R7, R7
+	ADD  R11<<const_hkFnTabShift, R7, R7
+	MOVD (R7), R7
+	SUB  R7, R17, R14
+	AND  $0xFFFF, R9, R7
+	ORR  R7<<32, R14, R14
+	MOVD $const_hkKindUndef, R21
+	MOVD ZR, R22
+	B    ·handGenResume(SB)
 builtin:
 	MOVD (R11), R4
 	CMP  $const_hkKindObject, R4
