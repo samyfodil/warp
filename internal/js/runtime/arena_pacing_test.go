@@ -120,8 +120,9 @@ func TestEvalUnitTableGrowthIsNotQuadratic(t *testing.T) {
 			t.Fatalf("eval #%d of %d: %v", i, n, err)
 		}
 	}
-	// Retention is linear (~1.25 KB per unit); the bound is far below the quadratic.
-	if used := m.Used(); used > 6<<20 {
+	// Retention is linear (~3.3 KB per unit, most of it the units' 64-byte inline cache entries); the
+	// bound is far below the quadratic.
+	if used := m.Used(); used > 7<<20 {
 		t.Fatalf("%d eval units retain %d bytes — the fn table is being exact-sized again", n, used)
 	} else {
 		t.Logf("%d eval units, arena used %d bytes (%.0f B/unit)", n, used, float64(used)/n)
