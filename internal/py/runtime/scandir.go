@@ -153,7 +153,7 @@ func (r *Runtime) entryTest(self Value, follow bool, want uint32) (Value, error)
 	return Bool(t == want), nil
 }
 
-func init() {
+func lazyInit81() {
 	add := func(cls, name string, id int) { hostMembers[cls] = append(hostMembers[cls], member{name, id}) }
 	followKw := func(name string, fn func(r *Runtime, self Value, kw map[string]Value) (Value, error)) int {
 		return methodKw(name, func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
@@ -239,3 +239,5 @@ func init() {
 	add("ScandirIterator", "close", methodFn("close", closeIt))
 	add("ScandirIterator", "__exit__", methodFn("__exit__", closeIt))
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit81) }

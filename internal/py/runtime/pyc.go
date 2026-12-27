@@ -73,7 +73,7 @@ const cacheBytecodeSrc = `def _make(stub_pyc):
 
 var stubPycID int
 
-func init() {
+func lazyInit77() {
 	stubPycID = len(builtins)
 	builtins = append(builtins, builtin{name: "_stub_pyc", fn: func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("_stub_pyc", args, 2, 2); err != nil {
@@ -123,3 +123,5 @@ func (r *Runtime) installCacheBytecode(ext Value) error {
 	}
 	return r.setAttr(cls, "_cache_bytecode", fn)
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit77) }

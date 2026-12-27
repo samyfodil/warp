@@ -14,7 +14,7 @@ import (
 
 const stdPrinterClass = "builtins.stderrprinter"
 
-func init() {
+func lazyInit92() {
 	ioDef(stdPrinterClass, "__repr__", func(r *Runtime, args []Value) (Value, error) {
 		fd, err := stdPrinterFD(r, args, "__repr__")
 		if err != nil {
@@ -147,3 +147,5 @@ func (r *Runtime) preliminaryStderr() error {
 	}
 	return nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit92) }

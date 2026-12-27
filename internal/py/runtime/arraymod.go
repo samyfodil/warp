@@ -483,7 +483,7 @@ func (r *Runtime) arrayIndexArg(v Value, n int) (int, error) {
 	return i, nil
 }
 
-func init() {
+func lazyInit2() {
 	cls := "array.array"
 	meth := func(name string, fn func(r *Runtime, self Value, st mem.Ref, d *arrayDescr, args []Value) (Value, error)) {
 		ioDef(cls, name, func(r *Runtime, args []Value) (Value, error) {
@@ -1593,3 +1593,5 @@ func (r *Runtime) arrayCompare(st mem.Ref, d *arrayDescr, w Value, op bytecode.O
 	}
 	return Bool(res), nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit2) }

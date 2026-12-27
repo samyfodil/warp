@@ -39,7 +39,7 @@ type gcState struct {
 	birthsCap              int // the list's length that has deaths compact it (compactBirths)
 }
 
-func init() {
+func lazyInit22() {
 	spec("gc").consts = func(r *Runtime) ([]moduleConst, error) {
 		g, err := r.newList(nil)
 		if err != nil {
@@ -381,3 +381,5 @@ func (r *Runtime) forObjects(fn func(mem.Ref, Value)) {
 		}
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit22) }

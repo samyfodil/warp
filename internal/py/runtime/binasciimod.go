@@ -103,7 +103,7 @@ func (r *Runtime) simpleBuffer(v Value) (string, error) {
 	return string(b), err
 }
 
-func init() {
+func lazyInit7() {
 	binasciiPositional("a2b_uu", 1, 1, func(r *Runtime, a []Value) (Value, error) {
 		data, err := r.asciiBuffer(a[0])
 		if err != nil {
@@ -553,3 +553,5 @@ func isASCII(s string) bool {
 	}
 	return true
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit7) }

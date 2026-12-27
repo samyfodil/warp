@@ -8,7 +8,7 @@ import (
 
 // os.sendfile on Linux (os_sendfile_impl): count bytes of in_fd from offset, or from and moving its
 // position when offset is None, to out_fd, waiting as a write to out_fd would (fdIO).
-func init() {
+func lazyInit67() {
 	p := &clinicParser{"sendfile", 0, []string{"out_fd", "in_fd", "offset", "count"}}
 	posixClinic("sendfile", func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
 		a, err := p.unpack(args, kwn, kwv, 4, 4)
@@ -61,3 +61,5 @@ func init() {
 		return Int(int64(n)), nil
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit67) }

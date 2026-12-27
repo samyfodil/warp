@@ -310,6 +310,9 @@ type VM struct {
 	// globalWatch is the objects a forwarded global box cache entry rests on (watchForGlobals).
 	globalWatch map[uint32]bool
 	unitCache   UnitCache // the embedder's store of compiled units (unitcache.go)
+	// profiled is the cached units whose profile records the second tier reads and writes
+	// (tier2_profile.go).
+	profiled map[*bytecode.Artifact]*profiledUnit
 
 	consoleDelegate  ConsoleDelegate
 	consoleContextID int

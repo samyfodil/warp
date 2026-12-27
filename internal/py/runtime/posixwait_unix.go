@@ -14,7 +14,7 @@ import (
 // wait4 with WNOHANG while the GIL is released, so the program's signal handlers run between polls
 // (PEP 475) and an interrupted wait leaves the child for the next one, as waitpid(2) does.
 
-func init() {
+func lazyInit74() {
 	statusFn := func(name string, fn func(s int) Value) {
 		p := &clinicParser{name, 0, []string{"status"}}
 		posixClinic(name, func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
@@ -159,3 +159,5 @@ func (r *Runtime) wait4(pid, options int) (int, int, hostos.Rusage, error) {
 		backoff = min(2*backoff, 50*time.Millisecond)
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit74) }

@@ -416,7 +416,7 @@ func metaclassMethods() {
 	})
 }
 
-func init() {
+func lazyInit40() {
 	// __build_class__(func, name, /, *bases, metaclass=None, **kwds) is the class statement as a call,
 	// its keywords in the order given.
 	build := func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
@@ -498,3 +498,5 @@ func (r *Runtime) typeCall(args []Value, kwn []string, kwv []Value) (Value, erro
 	}
 	return cls, nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit40) }

@@ -399,7 +399,7 @@ func (r *Runtime) bufUndoReadAhead(st mem.Ref) error {
 func (r *Runtime) bufCanRead(kind int) bool  { return kind == ioBufReader || kind == ioBufRandom }
 func (r *Runtime) bufCanWrite(kind int) bool { return kind == ioBufWriter || kind == ioBufRandom }
 
-func init() {
+func lazyInit27() {
 	kinds := map[string]int{"BufferedReader": ioBufReader, "BufferedWriter": ioBufWriter, "BufferedRandom": ioBufRandom}
 	for _, cls := range bufferedClasses {
 		kind := kinds[cls]
@@ -1058,3 +1058,5 @@ func (r *Runtime) chainContext(err, cause error) {
 		r.setExcField(mem.Ref(exc.Payload), excContextF, prev)
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit27) }

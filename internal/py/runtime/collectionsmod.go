@@ -278,7 +278,7 @@ func (r *Runtime) dequeIndex(st mem.Ref, key Value) (int, error) {
 	return i, nil
 }
 
-func init() {
+func lazyInit13() {
 	dq := "collections.deque"
 	meth := func(name string, lo, hi int, fn func(r *Runtime, self Value, st mem.Ref, args []Value) (Value, error)) {
 		ioDef(dq, name, func(r *Runtime, args []Value) (Value, error) {
@@ -1373,3 +1373,5 @@ func (r *Runtime) repeatCount(v Value) (int, error) {
 	}
 	return int(n.Int64()), nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit13) }

@@ -40,6 +40,8 @@ func nodeEngine(memMiB int, host *hostos.Host, o *node.Options) []js.Option {
 // ends it. The exit status is node's: 9 (or 12) for a command line it refuses, process.exitCode,
 // process.exit()'s code, or 1 after an uncaught exception (the loop has already reported it).
 func runNode(args []string, memMiB int, opts []js.Option) (int, error) {
+	resumeGC := pauseGC()
+	defer resumeGC()
 	host := hostos.Real()
 	cl := node.ParseCommandLine(args, host)
 	if code, done := node.Early(cl, args, os.Args[0], host, os.Stdout, os.Stderr); done {
@@ -61,7 +63,7 @@ func runNode(args []string, memMiB int, opts []js.Option) (int, error) {
 	opts = append(opts, node.WithOptions(cl.Options), process.WithInvocation(process.Invocation{
 		Argv0: os.Args[0], Argv: append([]string{os.Args[0]}, cl.Rest...), ExecPath: exe, NodeArgs: []string{"node"},
 		ExecArgv: cl.Options.ExecArgv, CommandLine: os.Args}))
-	loop, err := eventloop.NewEventLoop(eventloop.WithEngineOptions(opts...))
+	loop, err := eventloop.NewEventLoop(eventloop.WithEngineOptions(opts...), eventloop.WithBootstrapped(resumeGC))
 	var ee *eventloop.ExitError
 	if errors.As(err, &ee) {
 		if ee.Signal != 0 {

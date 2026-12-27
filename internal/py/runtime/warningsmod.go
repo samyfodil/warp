@@ -579,7 +579,7 @@ func (r *Runtime) warnSourceLine(globals Value, lineno int) (Value, error) {
 	return r.listAt(ref, lineno-1), nil
 }
 
-func init() {
+func lazyInit113() {
 	spec("_warnings").consts = func(r *Runtime) ([]moduleConst, error) {
 		if err := r.warningsState(); err != nil {
 			return nil, err
@@ -676,3 +676,5 @@ func init() {
 		return None, nil
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit113) }

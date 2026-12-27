@@ -199,7 +199,7 @@ func (r *Runtime) sioLine(st mem.Ref, limit int) []rune {
 	return rest[:end]
 }
 
-func init() {
+func lazyInit32() {
 	ioNewDef("StringIO", func(r *Runtime, args []Value) (Value, error) {
 		if len(args) == 0 {
 			return Value{}, raise("TypeError", "StringIO.__new__(): not enough arguments")
@@ -708,3 +708,5 @@ func (r *Runtime) builtinMethodOf(self Value, name string) Value {
 	v, _ := r.lookup(r.classOf(self), name)
 	return v
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit32) }
