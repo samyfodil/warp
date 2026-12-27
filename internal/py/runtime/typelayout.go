@@ -184,6 +184,12 @@ var subtypeDictGet, subtypeDictSet, subtypeWeakrefGet int
 func init() {
 	subtypeDictGet = len(builtins)
 	builtins = append(builtins, builtin{name: "__dict__", fn: func(r *Runtime, args []Value) (Value, error) {
+		// A class's is its builtin base's, type's own getset, as subtype_dict reads it: a metaclass's
+		// mixin finds this one first.
+		if args[0].Kind == model.KClass {
+			v, _, err := r.classGetSet(args[0], "__dict__")
+			return v, err
+		}
 		return r.getAttr(args[0], "__dict__")
 	}})
 	subtypeDictSet = len(builtins)

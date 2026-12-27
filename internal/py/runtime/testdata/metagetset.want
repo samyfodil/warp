@@ -7,3 +7,7 @@ True True 1
 False mappingproxy
 C None
 (<class 'object'>,) E True True
+mappingproxy 2 True
+F F True (<class 'object'>,) <class 'object'>
+True True
+G Q

@@ -50,3 +50,32 @@ class E(metaclass=Plain):
 
 
 print(E.__bases__, E.__name__, E.__mro__ == (E, object), E.__module__ == __name__)
+
+
+# A mixin's own __dict__ getset comes first in the metaclass's MRO, and reads a class's through type.
+class Mixin:
+    pass
+
+
+class MixedMeta(Mixin, type):
+    pass
+
+
+class F(metaclass=MixedMeta):
+    y = 2
+
+
+print(type(F.__dict__).__name__, F.__dict__["y"], "__dict__" in Mixin.__dict__)
+print(F.__name__, F.__qualname__, F.__mro__ == (F, object), F.__bases__, F.__base__)
+print(F.__flags__ == type.__dict__["__flags__"].__get__(F), F.__module__ == __name__)
+
+
+class QualMeta(type):
+    __qualname__ = "Q"
+
+
+class G(metaclass=QualMeta):
+    pass
+
+
+print(G.__qualname__, QualMeta.__qualname__)
