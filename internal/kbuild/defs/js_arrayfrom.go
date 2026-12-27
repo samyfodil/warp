@@ -74,6 +74,7 @@ func arrayFrom(b *kbuild.B) {
 		thisP.Set(b.Arg(2).Payload)
 	})
 	mapThis := func() kbuild.Pair { return kbuild.Pair{Kind: thisK.Get(), Payload: thisP.Get()} }
+	b.If(b.Zero(argc), other)
 	items := objRef(b, b.Arg(0).Payload)
 	st := b.ResumeCall()
 	b.If(b.NonZero(st), func() { fromResume(b, st, items, mapThis) })
@@ -81,13 +82,15 @@ func arrayFrom(b *kbuild.B) {
 	this := b.Recv()
 	ctor := b.Load32(realmSlot(b, value.RealmArrayCtorSlot, z), cellBody)
 	b.If(b.Or2(b.Ne(this.Kind, b.Const(value.KindFunction)), b.Zero(ctor), b.Ne(objRef(b, this.Payload), ctor)), other)
-	b.If(b.Zero(argc), other)
 	b.If(b.Ne(b.Arg(0).Kind, b.Const(value.KindObject)), other)
 	mapping := b.Var(z)
 	b.If(b.GeU(argc, b.Const(2)), func() {
-		b.If(b.Ne(b.Arg(1).Kind, b.Const(value.KindUndefined)), func() { mapping.Set(b.Const(1)) })
+		f := b.Arg(1).Kind
+		b.If(b.Ne(f, b.Const(value.KindUndefined)), func() {
+			mapping.Set(b.Const(1))
+			b.If(b.Ne(f, b.Const(value.KindFunction)), other)
+		})
 	})
-	b.If(b.And2(b.NonZero(mapping.Get()), b.Ne(b.Arg(1).Kind, b.Const(value.KindFunction))), other)
 	b.If(b.Zero(iterKey), other)
 	b.If(b.NotC(fromIndexFree(b, items, iterKey, true)), other)
 	lenV := chainGet(b, items, b.Load32(z, mem.HdrLengthKey), other)
