@@ -1731,11 +1731,11 @@ func (r *Runtime) contains(item, coll Value) (bool, error) {
 		_, ok, err := r.dictGet(mem.Ref(coll.Payload), item)
 		return ok, err
 	case value.KindString:
-		sub, ok := r.strValue(item)
-		if !ok {
+		sub := r.unwrap(item)
+		if sub.Kind != value.KindString {
 			return false, raise("TypeError", "'in <string>' requires string as left operand, not %s", r.typeName(item))
 		}
-		return strings.Contains(r.m.ReadString(mem.Ref(coll.Payload)), sub), nil
+		return strings.Contains(r.m.ViewString(mem.Ref(coll.Payload)), r.m.ViewString(mem.Ref(sub.Payload))), nil
 	case model.KRange:
 		if !isIntLike(item) {
 			break

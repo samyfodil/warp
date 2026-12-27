@@ -99,7 +99,7 @@ func (vm *VM) targetSet(targetRef, keyRef uint32, v value.Value) (bool, error) {
 	if vm.isSymbolKey(keyRef) {
 		return vm.setPropResult(targetRef, keyRef, v)
 	}
-	if vm.internedKey(keyRef) && vm.keyIndexName(keyRef) == "" {
+	if vm.internedKey(keyRef) && vm.keyIndexView(keyRef) == "" {
 		return vm.setMemberRefResult(targetRef, keyRef, v)
 	}
 	return vm.setMemberResult(targetRef, vm.mem.ReadString(keyRef), v) // array-aware
@@ -165,7 +165,7 @@ func (vm *VM) proxySet(targetRef, handlerRef, keyRef uint32, v, receiver value.V
 		// write land on the receiver, not the target. targetSet would wrongly use the target.
 		return vm.setWithReceiver(vm.refValue(targetRef), keyRef, v, receiver)
 	}
-	res, err := vm.Call(trap, vm.refValue(handlerRef), []value.Value{vm.refValue(targetRef), vm.keyValue(keyRef), v, receiver})
+	res, err := vm.call4(trap, vm.refValue(handlerRef), vm.refValue(targetRef), vm.keyValue(keyRef), v, receiver)
 	if err != nil {
 		return false, err
 	}

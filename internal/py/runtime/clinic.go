@@ -21,6 +21,18 @@ func (p *clinicParser) unpack(args []Value, kwn []string, kwv []Value, minpos, m
 // unpackKw is _PyArg_UnpackKeywords: the arguments by parameter, a zero Value for one not given,
 // the first minkw keyword-only parameters required.
 func (p *clinicParser) unpackKw(args []Value, kwn []string, kwv []Value, minpos, maxpos, minkw int) ([]Value, error) {
+	return p.parseKw(true, args, kwn, kwv, minpos, maxpos, minkw)
+}
+
+// checkKw is unpackKw's check alone, for a caller that keeps nothing of it: the arguments by
+// parameter are not made.
+func (p *clinicParser) checkKw(args []Value, kwn []string, kwv []Value, minpos, maxpos, minkw int) error {
+	_, err := p.parseKw(false, args, kwn, kwv, minpos, maxpos, minkw)
+	return err
+}
+
+// parseKw is unpackKw, its result made only when keep is set.
+func (p *clinicParser) parseKw(keep bool, args []Value, kwn []string, kwv []Value, minpos, maxpos, minkw int) ([]Value, error) {
 	maxargs := p.posonly + len(p.keywords)
 	minposonly := min(p.posonly, minpos)
 	reqlimit := minpos
@@ -29,6 +41,9 @@ func (p *clinicParser) unpackKw(args []Value, kwn []string, kwv []Value, minpos,
 	}
 	nargs, nkw := len(args), len(kwn)
 	if nkw == 0 && minkw == 0 && minpos <= nargs && nargs <= maxpos {
+		if !keep {
+			return nil, nil
+		}
 		out := make([]Value, maxargs)
 		copy(out, args)
 		return out, nil
@@ -57,8 +72,11 @@ func (p *clinicParser) unpackKw(args []Value, kwn []string, kwv []Value, minpos,
 		}
 		return nil, raise("TypeError", "%s() takes %s %d positional argument%s (%d given)", p.fname, how, minposonly, plural(minposonly), nargs)
 	}
-	out := make([]Value, maxargs)
-	copy(out, args)
+	var out []Value
+	if keep {
+		out = make([]Value, maxargs)
+		copy(out, args)
+	}
 	left := nkw
 	for i := max(nargs, p.posonly); i < maxargs; i++ {
 		var cur Value
@@ -69,7 +87,9 @@ func (p *clinicParser) unpackKw(args []Value, kwn []string, kwv []Value, minpos,
 		} else if i >= reqlimit {
 			break
 		}
-		out[i] = cur
+		if keep {
+			out[i] = cur
+		}
 		if cur.Kind != 0 {
 			left--
 		} else if i < minpos || maxpos <= i && i < reqlimit {

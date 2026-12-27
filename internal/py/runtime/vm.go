@@ -327,6 +327,8 @@ type Runtime struct {
 		ref mem.Ref
 		s   string
 	}
+	// hostStrs are the texts of the short strs StrOf read last, by content.
+	hostStrs [hostStrSlots]string
 	// warnState is _warnings' state (warningsmod.go); warnVersion its filters version.
 	warnState   [wsFields]Value
 	warnVersion int64
