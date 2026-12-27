@@ -168,11 +168,11 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		t.ldrAbs(9, regWindow, t.slot(b+1))
 		noSelf := len(t.a.buf)
 		t.a.emit32(0xB4000000 | 9) // cbz x9: no self
-		t.pyCallWith(a, b, b+1, c-t.pyKw, pc, nlocals, &x, false)
+		t.pyCallWith(a, b, b+1, c, pc, nlocals, &x, false)
 		t.a.patchCbz(noSelf, len(t.a.buf))
-		t.pyCallWith(a, b, b+2, c-1-t.pyKw, pc, nlocals, &x, false)
+		t.pyCallWith(a, b, b+2, c-1, pc, nlocals, &x, false)
 	} else {
-		t.pyCallWith(a, b, b+1, c-t.pyKw, pc, nlocals, &x, false)
+		t.pyCallWith(a, b, b+1, c, pc, nlocals, &x, false)
 	}
 	t.pyCallResume(&x)
 	t.pyCallReturned(a, b, c, nlocals, true)
@@ -222,19 +222,21 @@ func (t *tmpl) pyCallResume(x *pyCallExits) {
 	}
 }
 
-// pyCallKw is PyCallKwTemplate's code: pyCall's of a function, c arguments, each way checking the
-// cache entry (pyKwGuard).
+// pyCallKw is PyCallKwTemplate's code: pyCall's of a function, c arguments of which the last t.pyKw
+// are the keyword values pyCallWith moves to their parameters, each way checking the cache entry
+// (pyKwGuard).
 func (t *tmpl) pyCallKw(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	var x pyCallExits
+	pos := c - t.pyKw
 	if method {
 		t.ldrAbs(9, regWindow, t.slot(b+1))
 		noSelf := len(t.a.buf)
 		t.a.emit32(0xB4000000 | 9) // cbz x9: no self
-		t.pyCallWith(a, b, b+1, c, pc, nlocals, &x, false)
+		t.pyCallWith(a, b, b+1, pos, pc, nlocals, &x, false)
 		t.a.patchCbz(noSelf, len(t.a.buf))
-		t.pyCallWith(a, b, b+2, c-1, pc, nlocals, &x, false)
+		t.pyCallWith(a, b, b+2, pos-1, pc, nlocals, &x, false)
 	} else {
-		t.pyCallWith(a, b, b+1, c, pc, nlocals, &x, false)
+		t.pyCallWith(a, b, b+1, pos, pc, nlocals, &x, false)
 	}
 	t.pyCallResume(&x)
 	t.pyCallReturned(a, b, c, nlocals, true)
