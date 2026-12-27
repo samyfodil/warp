@@ -445,6 +445,10 @@ const (
 	// back to the continuation in R11 (arm64 R17, a decline returning 4 bytes past it). R13 (arm64 R4)
 	// holds the generator, R10 (arm64 R6) the consumer's instruction.
 	HandPyGenResume
+	// HandPyPackArgs is a call template's tuple of the arguments past a Python callee's parameters,
+	// for its *args register (mem.FnTabFlagPyVarArgs): R9 (X4) the callee's entry, R10 (X10) the
+	// window offset of the call's first argument and R12 (X11) the argument count.
+	HandPyPackArgs
 	NumHand
 )
 
@@ -580,6 +584,7 @@ const (
 	hkCtorTotal    = mem.PyCtorTotalOff
 	hkCtorFree     = mem.PyCtorFreeOff
 	hkCtorMold     = mem.PyCtorMoldOff
+	hkCtorSlots    = mem.PyCtorSlotsOff
 	hkBirthLog     = mem.HdrBirthLog
 	hkBirthLogRoom = mem.BirthLogRoom
 	hkPrefixLimit  = mem.HdrPrefixLimit
@@ -596,6 +601,13 @@ const (
 	hkFreeArenaMin  = mem.FreeArenaMin
 	hkFreeArenaMax  = mem.FreeArenaMax
 	hkFreeHeadsBase = mem.BirthLogFreeHeads - 4*mem.FreeArenaMin
+
+	// A tuple (an elements cell of holey format), as a call template's: its block's bytes but its
+	// slots', its header word but the size, and a newborn's prefix, the one reference of its slot.
+	hkPyKTuple      = model.KTuple
+	hkPyElemsBase   = mem.CellPrefixSize + mem.CellHeaderSize + value.ElemSlotsOff
+	hkPyElemsHeader = uint64(value.TagElements) | uint64(value.ElemFmtHoley)<<value.ElemFmtAuxShift<<16
+	hkPyPrefixOne   = uint64(mem.TagPrefix) | hkPyRCOne
 )
 
 // PyPlanBits is the log of the attribute plan table's entries, and of the method plan table's, whose

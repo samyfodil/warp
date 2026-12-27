@@ -36,13 +36,16 @@ func (r *Runtime) publishNative(u *codeUnit, fi int, n *nativeFn) {
 	c := r.callOf(fi)
 	if !c.simple && !c.kwonly || pf.Generator || pf.Coroutine {
 		flags |= mem.FnTabFlagNoDirect
+		if c.varargs && !pf.Generator && !pf.Coroutine {
+			flags |= mem.FnTabFlagPyVarArgs
+		}
 	}
 	// Code linked for __main__'s globals is entered for a function with no globals dict (env 0).
 	if n.g != 0 || n.prog {
 		flags |= mem.FnTabFlagPyDicts
 	}
 	if n.g != 0 && n.b != r.builtinsDict {
-		flags |= mem.FnTabFlagNoDirect
+		flags = flags&^mem.FnTabFlagPyVarArgs | mem.FnTabFlagNoDirect
 	}
 	if pf.Frees > 0 {
 		flags |= uint32(pf.ClosureReg+1) << mem.FnTabPyClosureShift
@@ -506,13 +509,16 @@ func (r *Runtime) callReason(callee, x, y Value, n int) int {
 	e := t.Tab + mem.CellHeaderSize + mem.Ref(fi)*mem.FnTabEntrySize
 	params, flags := r.m.ReadUint32(e+mem.FnTabParamsOff), r.m.ReadUint32(e+mem.FnTabFlagsOff)
 	cell := r.funcCell(callee)
+	varargs := flags&mem.FnTabFlagPyVarArgs != 0
 	switch {
-	case flags&mem.FnTabFlagNoDirect != 0:
+	case varargs && uint32(n) <= params:
+		return CallArgs
+	case flags&mem.FnTabFlagNoDirect != 0 && !varargs:
 		if pf := r.pyFunc(fi); pf.Generator || pf.Coroutine {
 			return CallGen
 		}
 		return CallNoDirect
-	case uint32(n) > params || params-uint32(n) > r.m.ReadUint32(e+mem.PyTabDefaultsNOff):
+	case !varargs && (uint32(n) > params || params-uint32(n) > r.m.ReadUint32(e+mem.PyTabDefaultsNOff)):
 		return CallArgs
 	case flags&mem.FnTabFlagPyDicts != 0 && (r.heap.ReadU32(cell, value.FuncEnvOff) != r.m.ReadUint32(e+mem.PyTabGlobalsOff) || r.heap.ReadU32(cell, value.FuncBuiltinsOff) != 0):
 		return CallDicts
