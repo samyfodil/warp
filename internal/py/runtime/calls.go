@@ -615,7 +615,8 @@ func (r *Runtime) pushFuncFrame(fn Value) (int, mem.Ref, error) {
 // callFuncFrom is call of fn, a Python function, with the n arguments in the caller's registers from
 // first on. A call that binds simply moves them into the callee's frame: the references go with the
 // values, as CPython's vectorcall steals them, so nothing is counted twice and the registers are left
-// empty. Any other (defaults, *args, keywords) takes callFunc.
+// empty. Any other (defaults, *args, keywords) takes callFunc, the arguments copied onto the thread's
+// argument stack.
 func (r *Runtime) callFuncFrom(fn Value, caller mem.Ref, first, n int) (Value, error) {
 	if r.m.InterruptRequested() {
 		return Value{}, ErrInterrupted
@@ -626,11 +627,14 @@ func (r *Runtime) callFuncFrom(fn Value, caller mem.Ref, first, n int) (Value, e
 		}
 	}
 	if !r.simple(r.funcIndex(fn), n) {
-		args := make([]Value, n)
-		for i := range args {
-			args[i] = r.get(caller, first+i)
+		t := r.cur
+		base := len(t.args)
+		for i := range n {
+			t.args = append(t.args, r.get(caller, first+i))
 		}
-		return r.callFunc(fn, args, nil, nil)
+		v, err := r.callFunc(fn, t.args[base:len(t.args):len(t.args)], nil, nil)
+		t.args = t.args[:base]
+		return v, err
 	}
 	fi, frame, err := r.pushFuncFrame(fn)
 	if err != nil {

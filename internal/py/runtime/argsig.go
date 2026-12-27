@@ -67,6 +67,24 @@ func (s *argSig) check(mod, name string, args []Value, kwn []string, kwv []Value
 	return s.checkAs(mod, name, args, kwn, kwv)
 }
 
+// valid is check for a caller that keeps nothing of it: the arguments by parameter are not made.
+func (s *argSig) valid(mod, name string, args []Value, kwn []string, kwv []Value) error {
+	if mod == "builtins" {
+		mod = ""
+	}
+	return s.validAs(mod, name, args, kwn, kwv)
+}
+
+// validAs is checkAs for a caller that keeps nothing of it.
+func (s *argSig) validAs(owner, name string, args []Value, kwn []string, kwv []Value) error {
+	if s.style == sigKw {
+		p := clinicParser{name, s.posonly, s.keywords}
+		return p.checkKw(args, kwn, kwv, s.minpos, s.maxpos, s.minkw)
+	}
+	_, err := s.checkAs(owner, name, args, kwn, kwv)
+	return err
+}
+
 // checkAs is check with the qualified name the messages of METH_NOARGS and METH_O give: owner.name, or
 // name when owner is empty, joined only for a message (a call that passes its check makes no string).
 func (s *argSig) checkAs(owner, name string, args []Value, kwn []string, kwv []Value) ([]Value, error) {
@@ -133,7 +151,7 @@ func (s *argSig) checkAs(owner, name string, args []Value, kwn []string, kwv []V
 // keywords.
 func (s *argSig) positional(mod, name string, fn func(r *Runtime, args []Value) (Value, error)) func(r *Runtime, args []Value) (Value, error) {
 	return func(r *Runtime, args []Value) (Value, error) {
-		if _, err := s.check(r.publishedName(mod), name, args, nil, nil); err != nil {
+		if err := s.valid(r.publishedName(mod), name, args, nil, nil); err != nil {
 			return Value{}, err
 		}
 		return fn(r, args)
@@ -172,7 +190,7 @@ func applyBuiltinSigs() {
 			switch kw := b.kw; {
 			case kw != nil:
 				b.kw = func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
-					if _, err := s.check("builtins", name, args, kwn, kwv); err != nil {
+					if err := s.valid("builtins", name, args, kwn, kwv); err != nil {
 						return Value{}, err
 					}
 					return kw(r, args, kwn, kwv)
@@ -201,7 +219,7 @@ func applyBuiltinSigs() {
 // class it is bound to.
 func (s *argSig) method(tname, mname string, b *builtin, classMethod bool) {
 	fn, kw := b.fn, b.kw
-	check := func(r *Runtime, args []Value, kwn []string, kwv []Value) ([]Value, error) {
+	check := func(r *Runtime, args []Value, kwn []string, kwv []Value, keep bool) ([]Value, error) {
 		qual := tname
 		if tname == "type" || classMethod {
 			switch c := args[0]; c.Kind {
@@ -211,12 +229,15 @@ func (s *argSig) method(tname, mname string, b *builtin, classMethod bool) {
 				qual = types[c.Payload].name
 			}
 		}
+		if !keep {
+			return nil, s.validAs(qual, mname, args[1:], kwn, kwv)
+		}
 		return s.checkAs(qual, mname, args[1:], kwn, kwv)
 	}
 	if fn != nil {
 		b.fn = func(r *Runtime, args []Value) (Value, error) {
 			if len(args) > 0 {
-				if _, err := check(r, args, nil, nil); err != nil {
+				if _, err := check(r, args, nil, nil, false); err != nil {
 					return Value{}, err
 				}
 			}
@@ -227,7 +248,7 @@ func (s *argSig) method(tname, mname string, b *builtin, classMethod bool) {
 	case kw != nil:
 		b.kw = func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
 			if len(args) > 0 {
-				if _, err := check(r, args, kwn, kwv); err != nil {
+				if _, err := check(r, args, kwn, kwv, false); err != nil {
 					return Value{}, err
 				}
 			}
@@ -238,7 +259,7 @@ func (s *argSig) method(tname, mname string, b *builtin, classMethod bool) {
 			if len(args) == 0 {
 				return fn(r, args)
 			}
-			out, err := check(r, args, kwn, kwv)
+			out, err := check(r, args, kwn, kwv, true)
 			if err != nil {
 				return Value{}, err
 			}

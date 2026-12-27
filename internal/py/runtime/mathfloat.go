@@ -25,8 +25,7 @@ func fd1(f func(fdM, uint64) uint64) func(float64) float64 {
 // mathArity checks a call of math's name by its CPython parser.
 func mathArity(name string, args []Value) error {
 	s := cpythonSigs["math."+name]
-	_, err := s.check("math", name, args, nil, nil)
-	return err
+	return s.valid("math", name, args, nil, nil)
 }
 
 // mathResult1 is math_1's check of the result res of x: a NaN from a number is a domain error, an
@@ -133,7 +132,7 @@ func (r *Runtime) logArg(v Value, f func(float64) float64) (float64, error) {
 
 func mathLog(r *Runtime, args []Value) (Value, error) {
 	sig := argSig{style: sigPositional, minpos: 1, maxpos: 2}
-	if _, err := sig.check("math", "log", args, nil, nil); err != nil {
+	if err := sig.valid("math", "log", args, nil, nil); err != nil {
 		return Value{}, err
 	}
 	logf := fd1(fdM.LibmLog)
