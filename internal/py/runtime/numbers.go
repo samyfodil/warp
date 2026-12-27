@@ -7,6 +7,7 @@ import (
 
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/fdlibm"
+	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -102,6 +103,11 @@ func (r *Runtime) pow(a, b Value) (Value, error) {
 			}
 			return r.newBig(new(big.Int).Exp(x, y, nil))
 		}
+	}
+	// ** in machine code runs the PyOpPow kernel, which hands off until the math table is pinned; a
+	// pin that fails leaves it handing off.
+	if r.m.ReadUint64(mem.HdrMathTab) == 0 {
+		r.m.PinTable(value.TagHandlers, fdlibm.Table(), mem.HdrMathTab)
 	}
 	return floatPow(r.toFloat(a), r.toFloat(b))
 }

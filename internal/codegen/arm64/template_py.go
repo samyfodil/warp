@@ -36,7 +36,7 @@ func (b *TemplateBuf) pyTemplate(op bytecode.Op, x, y, z uint16, deaths []uint16
 	t.owe = pyOwes(op)
 	ok := t.py(op, x, y, z)
 	t.deaths = nil
-	if !ok || t.far {
+	if !ok || t.a.far {
 		return Template{}, false
 	}
 	t.t.Code = t.a.buf
@@ -54,7 +54,7 @@ func (t *tmpl) py(op bytecode.Op, a, b, c uint16) bool {
 	switch op {
 	case bytecode.OpPyInPlaceAdd, bytecode.OpPyInPlaceSub, bytecode.OpPyInPlaceMul, bytecode.OpPyInPlaceTrueDiv,
 		bytecode.OpPyInPlaceFloorDiv, bytecode.OpPyInPlaceMod, bytecode.OpPyInPlaceAnd, bytecode.OpPyInPlaceOr,
-		bytecode.OpPyInPlaceXor, bytecode.OpPyInPlaceLShift, bytecode.OpPyInPlaceRShift:
+		bytecode.OpPyInPlaceXor, bytecode.OpPyInPlaceLShift, bytecode.OpPyInPlaceRShift, bytecode.OpPyInPlacePow:
 		// An int or a float has no in-place method: += is + (inPlace), &= is &.
 		op = bytecode.PyInPlaceBinary[op]
 	}
@@ -63,6 +63,8 @@ func (t *tmpl) py(op bytecode.Op, a, b, c uint16) bool {
 		t.pyArith(op, a, b, c)
 	case bytecode.OpPyFloorDiv, bytecode.OpPyMod:
 		t.pyDivMod(op == bytecode.OpPyMod, a, b, c)
+	case bytecode.OpPyPow:
+		t.pyPow(a, b, c)
 	case bytecode.OpPyAnd, bytecode.OpPyOr, bytecode.OpPyXor, bytecode.OpPyLShift, bytecode.OpPyRShift:
 		t.pyBits(op, a, b, c)
 	case bytecode.OpPyLt, bytecode.OpPyLe, bytecode.OpPyGt, bytecode.OpPyGe, bytecode.OpPyEq, bytecode.OpPyNe:
@@ -228,9 +230,23 @@ func (t *tmpl) pyAlive(k, p byte, n int, s *pySlow) {
 	t.pyCountWord(p)
 	t.a.emit32(0xF278019F) // tst x12, #pyRCImmortal
 	none.conds = append(none.conds, t.a.bCond(condNE))
-	t.a.emit32(0xF140001F | uint32(n)*pyRCOne>>12<<10 | 12<<5) // cmp x12, #n*pyRCOne
+	t.pyCmpRefs(p, n)
 	s.conds = append(s.conds, t.a.bCond(condLO))
 	t.pyLand(&none)
+}
+
+// pyCmpRefs compares the prefix word pyCountWord left in X12 with n references. CMP's immediate,
+// 12 bits shifted by 12, holds n*pyRCOne only below 256 references; a larger n, an instruction that
+// lets go of that many temporaries, is compared through X10, which then names the prefix word of the
+// object at X p again.
+func (t *tmpl) pyCmpRefs(p byte, n int) {
+	if imm := uint64(n) * pyRCOne >> 12; imm <= 0xFFF {
+		t.a.emit32(0xF140001F | uint32(imm)<<10 | 12<<5) // cmp x12, #n*pyRCOne
+		return
+	}
+	t.a.movImm64(10, uint64(n)*pyRCOne)
+	t.a.emit32(0xEB00001F | 10<<16 | 12<<5)                             // cmp x12, x10
+	t.a.emit32(0xD1000000 | mem.CellPrefixSize<<10 | uint32(p)<<5 | 10) // sub x10, p, #CellPrefixSize
 }
 
 // pyAliveDecRef is pyAlive and then pyDecRef of the value in one test of its kind: one reference
@@ -242,7 +258,7 @@ func (t *tmpl) pyAliveDecRef(k, p byte, n int, s *pySlow) {
 	t.pyCountWord(p)
 	t.a.emit32(0xF278019F) // tst x12, #pyRCImmortal
 	none.conds = append(none.conds, t.a.bCond(condNE))
-	t.a.emit32(0xF140001F | uint32(n)*pyRCOne>>12<<10 | 12<<5) // cmp x12, #n*pyRCOne
+	t.pyCmpRefs(p, n)
 	s.conds = append(s.conds, t.a.bCond(condLO))
 	t.a.emit32(0xD1400000 | pyRCOne>>12<<10 | 12<<5 | 12) // sub x12, x12, #pyRCOne
 	t.a.emit32(0xF8206800 | 10<<16 | regArena<<5 | 12)    // str x12, [x1, x10]
@@ -2001,4 +2017,13 @@ func (t *tmpl) pyUnary(op bytecode.Op, a, b uint16) {
 	}
 	t.a.patchBUncond(write, len(t.a.buf))
 	t.pyResult(a, &s)
+}
+
+// pyPow is ** (OpPyPow) of two floats, the PyOpPow kernel's; anything else hands off.
+func (t *tmpl) pyPow(a, b, c uint16) {
+	var s pySlow
+	t.pyDeathsCheck(&s, a, b, c)
+	t.pyLoad(b, c)
+	t.pyOpKernel(jitcore.GenPyOpPow, []uint64{model.KFloat}, a, b, c, &s)
+	t.pyHandoff(&s)
 }

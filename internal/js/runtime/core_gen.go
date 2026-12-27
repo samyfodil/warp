@@ -83,6 +83,10 @@ func arrayPrototypeFlatFn(vm *VM, this value.Value, args []value.Value) (value.V
 	return vm.core(jitcore.GenArrayFlat, this, args)
 }
 
+func arrayFromFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	return vm.core(jitcore.GenArrayFrom, this, args)
+}
+
 func arrayPrototypeIncludesFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	return vm.core(jitcore.GenArrayIncludes, this, args)
 }
@@ -129,6 +133,10 @@ func arrayPrototypeShiftFn(vm *VM, this value.Value, args []value.Value) (value.
 
 func arrayPrototypeSliceFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	return vm.core(jitcore.GenArraySlice, this, args)
+}
+
+func arrayPrototypeSpliceFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	return vm.core(jitcore.GenArraySplice, this, args)
 }
 
 func arrayPrototypeToReversedFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {

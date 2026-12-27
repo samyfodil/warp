@@ -681,6 +681,19 @@ func (m *Memory) allocFree(tag uint8, total uintptr, zero bool) (Ref, bool) {
 		m.fillLABBatch()
 		return m.birth(next, tag, uint32(total), zero), true
 	}
+	// With no block of labMin bytes, the smallest block that holds the cell is the buffer and more of
+	// them its batch, so the inline allocators, which only bump, reuse the small blocks too, without a
+	// Go call a cell: under warp node, chaos (n=1000000) made 46,000 objects in Go here, one cell each.
+	// Not with cell prefixes, where the inline allocators pop a cell of the exact size first, as above.
+	if labRefill && m.prefix == 0 && tot32 < labMin {
+		if sz, ref, ok := m.bestFitTake(tot32); ok {
+			m.installLAB(ref, sz)
+			next := m.heapNext()
+			m.setHeapNext(next + total)
+			m.fillLABBatchOf(tot32)
+			return m.birth(next, tag, uint32(total), zero), true
+		}
+	}
 
 	// Exact-size fast path: a block of exactly `total` needs no best-fit search and no split.
 	if ref, ok := m.freePopExact(tot32); ok {
@@ -869,7 +882,10 @@ func (m *Memory) batch() (next, end uintptr) {
 // instructions a request than with them counted as free as the buffer's remainder is: the cycle
 // ends before it allocates from the smallest holes. A memory with cell prefixes but no births log
 // has no inline allocation to keep going.
-func (m *Memory) fillLABBatch() {
+func (m *Memory) fillLABBatch() { m.fillLABBatchOf(labMin) }
+
+// fillLABBatchOf is fillLABBatch of free blocks of at least the given bytes.
+func (m *Memory) fillLABBatchOf(least uint32) {
 	end := m.labEnd()
 	if !labBatch || !labRefill || end == 0 || m.prefix != 0 && !m.birthLog || m.gcStress || m.allocBlack || m.obs.o != nil {
 		return
@@ -883,8 +899,8 @@ func (m *Memory) fillLABBatch() {
 	}
 	room := m.gcNextAt - held
 	e := uintptr(HdrLabEntries)
-	for ; e < HdrLabEntries+LabBatchMax*LabEntrySize && room >= labMin; e += LabEntrySize {
-		size, ref, ok := m.bestFitTake(labMin)
+	for ; e < HdrLabEntries+LabBatchMax*LabEntrySize && room >= uintptr(least); e += LabEntrySize {
+		size, ref, ok := m.bestFitTake(least)
 		if !ok {
 			break
 		}
@@ -1120,9 +1136,9 @@ func (m *Memory) freePushGo(sz uint32, ref Ref) {
 	m.freePush(sz, ref)
 }
 
-// pushYoung is freePush of a block of the young memory. In generational mode one of a class the
-// arena keeps no list of goes on Go's lists, and stays there through a minor sweep, which must not
-// join it to the dead cells around it: youngGo notes it for that sweep (sweepYoung).
+// pushYoung is freePush of a block that may be of the young memory. In generational mode one of a
+// class the arena keeps no list of goes on Go's lists, and stays there through a minor sweep, which
+// must not join it to the dead cells around it: youngGo notes it for that sweep (sweepYoung).
 func (m *Memory) pushYoung(sz uint32, ref Ref) {
 	m.freePush(sz, ref)
 	if m.generational && m.arenaHead(int(sz>>3)) == 0 {
@@ -1344,15 +1360,14 @@ func (m *Memory) Free(ref Ref) {
 		sz += uint32(m.prefix)
 		*m.cellAt(uintptr(ref)) = CellHeader{Tag: TagFree, Size: sz}
 	}
-	switch {
-	case !outside:
-		m.pushYoung(sz, ref)
-	case m.arenaHead(int(sz>>3)) != 0:
+	// An old or demoted cell may lie outside the young memory, the only memory the arena's lists hold:
+	// a block of their classes becomes young memory. A block of Go's lists is noted as young either
+	// way: a young cell MakeOld made old lies inside it, and the minor sweep must leave the block
+	// listed, not free it again. The sweep ignores the note of a block outside it.
+	if outside && m.arenaHead(int(sz>>3)) != 0 {
 		m.recordYoung(uintptr(ref), uintptr(ref)+uintptr(sz))
-		m.freePush(sz, ref)
-	default:
-		m.freePushGo(sz, ref)
 	}
+	m.pushYoung(sz, ref)
 	m.freeBytes += uintptr(sz)
 	m.freedSince += uintptr(sz)
 	if atomic.LoadUint32(&m.attnReq)&AttnGC != 0 {

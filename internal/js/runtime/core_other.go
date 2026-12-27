@@ -189,6 +189,7 @@ var (
 	arrayPrototypeWithGo           = hostArrayWith
 	arrayPrototypeCopyWithinGo     = hostArrayCopyWithin
 	arrayPrototypeToSplicedGo      = hostArrayToSpliced
+	arrayPrototypeSpliceGo         = hostArraySplice
 )
 
 // Number statics. isNaN/isInteger/isFinite/isSafeInteger do NOT coerce (unlike the globals): a
@@ -2104,6 +2105,10 @@ func arrayPrototypeJoinGo(vm *VM, this value.Value, args []value.Value) (value.V
 
 func arrayOfGo(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	return hostArrayOf(vm, this, args)
+}
+
+func arrayFromGo(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	return hostArrayFrom(vm, this, args)
 }
 
 func arrayPrototypeFlatGo(vm *VM, this value.Value, args []value.Value) (value.Value, error) {

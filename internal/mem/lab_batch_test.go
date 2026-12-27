@@ -95,6 +95,49 @@ func TestLABBatchFillsBehindTheBuffer(t *testing.T) {
 	}
 }
 
+// With holes below labMin the only free blocks, an allocation makes the smallest one that holds it
+// the buffer and the next ones its batch, which the inline allocators bump through.
+func TestLABFromSmallHoles(t *testing.T) {
+	const cells = 3
+	m := New(1<<22, 1<<12)
+	m.SetGenerational(false)
+	var live []Ref
+	for range holeGroups {
+		for range cells {
+			if _, err := m.Alloc(1, 56); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ref, err := m.Alloc(1, 56)
+		if err != nil {
+			t.Fatal(err)
+		}
+		live = append(live, ref)
+	}
+	markAll(m, live)
+	m.Sweep()
+	if m.labEnd() != 0 {
+		t.Fatalf("after the sweep the buffer ends at %d, want the tail: no hole has labMin bytes", m.labEnd())
+	}
+	ref, err := m.Alloc(1, 56)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if end := m.labEnd(); end == 0 || uintptr(ref) != end-cells*64 {
+		t.Fatalf("the cell at %d, the buffer ends at %d: want the cell's hole of %d bytes the buffer", ref, end, cells*64)
+	}
+	es := batchEntries(m)
+	if len(es) != LabBatchMax {
+		t.Fatalf("the batch holds %d blocks, want %d of the %d holes", len(es), LabBatchMax, holeGroups)
+	}
+	for _, e := range es {
+		if e.size != cells*64 {
+			t.Fatalf("entry [%d, +%d), want a hole of %d bytes", e.start, e.size, cells*64)
+		}
+	}
+	checkFreeCount(t, m, "after the fill")
+}
+
 func TestLABBatchMovesOnAndSettles(t *testing.T) {
 	defer SetSweepOracleForTest(true)()
 	m, live := holeFixture(t, false)

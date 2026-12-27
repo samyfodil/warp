@@ -1075,10 +1075,14 @@ func lazyInit33() {
 			}
 		}
 		_, ferr := r.callMethod(self, "flush")
+		pe := r.fly(ferr)
 		_, cerr := r.callMethod(r.textBuf(st), "close")
+		if ferr != nil && cerr != nil {
+			r.chainContext(cerr, ferr)
+		}
+		r.landed(pe)
 		if ferr != nil {
 			if cerr != nil {
-				r.chainContext(cerr, ferr)
 				return Value{}, cerr
 			}
 			return Value{}, ferr
