@@ -572,6 +572,8 @@ type Runtime struct {
 	// without the native tier or under GC stress.
 	goCode *load.CompiledFn
 	goOffs []int
+	// goGenOff is the way genIn enters, a generator's step (-1: none).
+	goGenOff int
 	// defaultCells holds the pinned cell of each published function's positional defaults
 	// (linkDefaults); ownDefaults marks the functions an object of which has held defaults of its own.
 	defaultCells map[int]mem.Ref
@@ -701,8 +703,12 @@ func New(art *bytecode.Artifact, opts Options) (*Runtime, error) {
 	r := &Runtime{m: mem.New(opts.MemCap, opts.MaxStack), art: art, opts: opts, modules: map[string]Value{},
 		csvFieldLimit: 128 * 1024, sigWake: make(chan struct{}, 1), attrEpoch: 1, dictEpoch: 1}
 	r.hook.Handler = r
+	r.goGenOff = -1
 	if !opts.NoNative && !opts.GCStress {
 		r.goCode, r.goOffs = goEntryCode()
+		if n := len(r.goOffs); n > 0 {
+			r.goOffs, r.goGenOff = r.goOffs[:n-1], r.goOffs[n-1]
+		}
 	}
 	r.m.SetCellPrefix() // the reference count's word (docs/65)
 	if !opts.GCStress || !opts.GCStressFull {
@@ -2038,7 +2044,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				if fast && len(r.roots) == rootMark && len(r.pend) == pendMark && len(r.zero) == 0 && !r.zeroDue && r.zeroKept == 0 && r.tracers == 0 {
 					fr = &r.frames[top]
 					fr.pc = pc
-					if exit == nativeReturned {
+					if exit == nativeReturned && bytecode.WordOp(words[pc]) == bytecode.OpReturn {
 						return r.get(frame, int(uint16(words[pc]>>16))), nil
 					}
 					last = pc
@@ -2776,7 +2782,12 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			}
 			r.set(frame, int(a), v)
 		case bytecode.OpPyYield:
-			return Value{}, r.yielded(yieldSignal{v: r.get(frame, int(b)), pc: pc, wrapped: c == 1})
+			y := yieldSignal{v: r.get(frame, int(b)), pc: pc, wrapped: c == 1}
+			if nat != nil && nat.native[at] && len(*hs) == 0 && r.tracers == 0 && pf.Generator && !pf.Coroutine {
+				// Its template parks the frame so too: machine code can resume it there.
+				y.native, y.dst = uint32(nat.offs[pc]), a
+			}
+			return Value{}, r.yielded(y)
 		case bytecode.OpPyYieldFrom:
 			sub := r.get(frame, int(b))
 			v, done, err := r.delegate(sub, r.get(frame, int(a)))
