@@ -228,8 +228,12 @@ function runPrimary() {
     }
 
     const w3 = await start();
+    // The worker's destroy() exits right after disconnecting, so node too emits the two in either order.
+    held = new Map([[w3.id, []]]);
+    const gone3 = Promise.all([until('disconnect', w3), until('exit', w3)]);
     w3.send({ do: 'destroy' });
-    await until('exit', w3);
+    await gone3;
+    print(...held.get(w3.id).sort());
     print(fmt(w3), w3.state, w3.exitedAfterDisconnect);
 
     const w4 = await start();

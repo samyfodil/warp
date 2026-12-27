@@ -83,8 +83,7 @@ setup args,exec,execArgv,silent,stdio true ["worker-arg"] [] false
 fork w6
 online w6
 w6 shape 6 online true false false _events,_eventsCount,_maxListeners,isWorker,isMaster,isPrimary,worker,Worker,_setupWorker,_getServer _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true true false undefined true false undefined ["worker-arg"]
-disconnect w6
-exit w6 0
+disconnect w6 exit w6 0
 w6 dead true
 forked w7 none _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true false 1,7 true number
 setup args,exec,execArgv,silent,stdio true ["worker-arg"] [] false

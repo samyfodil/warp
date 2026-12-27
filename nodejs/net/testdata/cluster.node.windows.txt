@@ -72,8 +72,7 @@ setup args,exec,execArgv,silent,stdio true ["worker-arg"] [] false
 fork w5
 online w5
 w5 shape 5 online true false false _events,_eventsCount,_maxListeners,isWorker,isMaster,isPrimary,worker,Worker,_setupWorker,_getServer _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true true false undefined true false undefined ["worker-arg"]
-disconnect w5
-exit w5 0
+disconnect w5 exit w5 0
 w5 dead true
 forked w6 none _events,_eventsCount,_maxListeners,exitedAfterDisconnect,state,id,process true false 1,6 true number
 setup args,exec,execArgv,silent,stdio true ["worker-arg"] [] false
